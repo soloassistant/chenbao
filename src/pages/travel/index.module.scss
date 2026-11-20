@@ -82,6 +82,19 @@
   line-height: 1.6;
 }
 
+/* 2026-11-20 合并 WorkBuddy 版：结论卡底部的诚实边界声明。
+   只用主题变量（$color-text-secondary = var(--dm-text-secondary, ...)）⇒ 深浅色自动跟随，
+   不需要进 .page:global(.theme-dark) 覆盖块。 */
+.conclusionNote {
+  display: block;
+  margin-top: $spacing-xs;
+  padding-top: $spacing-xs;
+  border-top: 1PX solid $color-divider;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+  line-height: 1.7;
+}
+
 /* ── 参数区 ── */
 
 .section {

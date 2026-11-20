@@ -246,6 +246,9 @@ export default function TravelPage() {
               {t('travel.unverifiedCount', { n: UNVERIFIED_ITEMS.length })}
             </Text>
           </View>
+          {/* 2026-11-20 合并 WorkBuddy 版：把「行程是规则生成的、不含票价等易变信息」写进结论卡。
+              之前只有「金额是估算」这一句，读者仍可能把逐日行程当成实时攻略。 */}
+          <Text className={styles.conclusionNote}>{t('travel.disclaimer')}</Text>
         </View>
       ) : null}
 
@@ -409,7 +412,7 @@ export default function TravelPage() {
             </Text>
           </View>
 
-          <Text className={styles.tip}>{pick(selected.tip, selected.tipEn)}</Text>
+          <Text className={styles.tip}>{t('travel.tip', { text: pick(selected.tip, selected.tipEn) })}</Text>
 
           {/* 天气：实时数据，取数时间显式展示 */}
           <View className={styles.weatherRow}>

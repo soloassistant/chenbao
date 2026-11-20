@@ -392,6 +392,30 @@ const DEST_LIST = DESTS.TRAVEL_DESTINATIONS;
   );
 }
 
+/* ── A24–A25：诚实边界声明（2026-11-20 合并 WorkBuddy 版 release/travel-live）──
+   合并前的缺口：页面只声明了「金额是估算」，**没说逐日行程是规则生成的** ——
+   读者完全可能把行程当成实时攻略（与「写死票价」同一类错误：一个看起来很确定的
+   旧信息，比一句「请自行核对」更有害）。WorkBuddy 版有 travel.disclaimer 一句，
+   本次合并把它并进来，并加门禁钉死（删掉声明 ⇒ A24 立刻红）。 */
+{
+  const zhDisclaimer = (zhBlock.match(/'travel\.disclaimer':\s*'([^']*)'/) || [])[1] || '';
+  const enDisclaimer = (enBlock.match(/'travel\.disclaimer':\s*'([^']*)'/) || [])[1] || '';
+  t(
+    'A24 页面显式声明「行程为规则生成、不含票价等易变信息」（中英齐全且真的渲染）',
+    pageSrc.includes("t('travel.disclaimer')") &&
+      zhDisclaimer.includes('规则生成') &&
+      enDisclaimer.toLowerCase().includes('fixed template'),
+    `zh="${zhDisclaimer.slice(0, 24)}" / en="${enDisclaimer.slice(0, 24)}"`
+  );
+  const zhTip = (zhBlock.match(/'travel\.tip':\s*'([^']*)'/) || [])[1] || '';
+  const enTip = (enBlock.match(/'travel\.tip':\s*'([^']*)'/) || [])[1] || '';
+  t(
+    'A25 目的地提示有显式标签（travel.tip 带 {text} 占位，不让提示混进正文）',
+    pageSrc.includes("t('travel.tip'") && zhTip.includes('{text}') && enTip.includes('{text}'),
+    `zh="${zhTip}" / en="${enTip}"`
+  );
+}
+
 /* ───────────────────────── B 组：真浏览器 ───────────────────────── */
 
 const CHROME_CANDIDATES = [

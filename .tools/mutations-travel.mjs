@@ -78,5 +78,22 @@ export default [
     from: "${plan.originCity ? originCityEn(plan.originCity) : 'not set'}",
     to: "${plan.originCity ?? 'not set'}",
     cmd: 'node .tools/verify-travel.mjs'
+  },
+  {
+    // 2026-11-20 合并 WorkBuddy 版（release/travel-live）带进来的两条：
+    // ① 删掉「行程为规则生成」的声明 ⇒ 逐日行程会被读成实时攻略（诚实边界塌了）
+    label: '删掉「行程为规则生成」声明（变成冒充实时攻略）',
+    file: 'src/pages/travel/index.tsx',
+    from: "          <Text className={styles.conclusionNote}>{t('travel.disclaimer')}</Text>\n",
+    to: '',
+    cmd: 'node .tools/verify-travel.mjs'
+  },
+  {
+    // ② 删掉路由注册 ⇒ 页面还在、门禁也还在，但用户进不去
+    label: '删掉路由注册（页面存在但进不去）',
+    file: 'src/app.config.ts',
+    from: "    'pages/travel/index',\n",
+    to: '',
+    cmd: 'node .tools/verify-travel.mjs'
   }
 ];

@@ -1691,6 +1691,10 @@ const zh = {
   'mine.gridTravel': '旅行规划',
   'travel.title': '旅行规划',
   'travel.subtitle': '选好参数，行程、预算明细、风险矩阵与行前清单一次给出。所有金额都是估算，不是报价。',
+  // 2026-11-20 合并 WorkBuddy 版（release/travel-live）：补「行程是规则生成」的显式声明。
+  // 原文：只说「金额是估算」，读者仍可能把逐日行程当成实时攻略 —— 这一句把边界钉死。
+  'travel.disclaimer': '行程为规则生成，不含票价、营业时间与预约状态；出行前请自行核对。',
+  'travel.tip': '提示：{text}',
   'travel.conclusionLabel': '结论先行',
   'travel.conclusionBudget': '预算估算',
   'travel.conclusionRisk': '头号风险',
@@ -3372,6 +3376,10 @@ const en: Record<keyof typeof zh, string> = {
   'mine.gridTravel': 'Travel',
   'travel.title': 'Travel planner',
   'travel.subtitle': 'Pick your parameters; the itinerary, budget breakdown, risk matrix and pre-travel checklist come out together. All amounts are estimates, not quotes.',
+  // 2026-11-20 merged from the WorkBuddy build (release/travel-live): state outright that the
+  // itinerary comes from a fixed rule template — without it the day plan reads like a live guide.
+  'travel.disclaimer': 'Generated from a fixed template; no ticket prices, opening hours or booking status. Verify before you go.',
+  'travel.tip': 'Tip: {text}',
   'travel.conclusionLabel': 'Bottom line first',
   'travel.conclusionBudget': 'Budget estimate',
   'travel.conclusionRisk': 'Top risk',
