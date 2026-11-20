@@ -1,12 +1,16 @@
 @use '@/styles/variables.scss' as *;
 
-/* 二级页返回条：高度 88rpx（44px）达标，视觉是一行轻量文字链接，
-   与 search 页的返回键同形，不抢正文权重。 */
+/* 二级页返回条：高度用 **44PX**（真实 CSS px），视觉是一行轻量文字链接，
+   与 search 页的返回键同形，不抢正文权重。
+   ⚠️ 2026-11-20 修正：原来写的是 88rpx，注释说「44px 达标」—— **那只在 375 视口成立**。
+      Taro H5 里 1rpx = 视口宽/750，320 视口下 88rpx 只有 **37.5px**，低于 44px 命中下限
+      （真浏览器实测：320×640 下本条 293×38）。命中下限是 CSS px，不该随设计稿缩放。
+      375 视口下 44PX 与原来的 88rpx 等值，视觉不变。 */
 .bar {
   display: flex;
   align-items: center;
   gap: $spacing-xs;
-  min-height: 88rpx;
+  min-height: 44PX;
   /* 左侧不再叠一层 16px 内边距：「返回」贴条左缘，与 learn/search 的返回键对齐 */
   padding: 0 $page-padding 0 0;
   color: $color-text-secondary;
