@@ -6,8 +6,8 @@
     "pages/assistant/index@768": 0,
     "pages/assistant/index@1280": 0,
     "pages/assistant/index@1440": 0,
-    "pages/briefing/index@320": 13,
-    "pages/briefing/index@375": 11,
+    "pages/briefing/index@320": 4,
+    "pages/briefing/index@375": 2,
     "pages/briefing/index@390": 8,
     "pages/briefing/index@768": 6,
     "pages/briefing/index@1280": 6,
@@ -473,5 +473,5 @@
     "pages/trade/index@1280": [],
     "pages/trade/index@1440": []
   },
-  "total": 227
+  "total": 209
 }
