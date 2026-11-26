@@ -146,12 +146,53 @@ export default [
     to: '.filter((b) => b)',
     cmd: 'node .tools/verify-interaction-fixes.mjs'
   },
-  {
-    // P 组：促销码到期日比较翻转（过期码也能兑 —— 活动截止闸失效）
-    label: '促销码 goodUntil 比较翻转（过期码可兑）',
-    file: 'src/utils/promo.ts',
-    from: "if (todayStr() > hit.goodUntil) return { ok: false, reason: 'expired' };",
-    to: 'if (false) return { ok: false, reason: \'expired\' };',
-    cmd: 'node .tools/verify-interaction-fixes.mjs'
-  }
-];
+    {
+      // P 组：促销码到期日比较翻转（过期码也能兑 —— 活动截止闸失效）
+      label: '促销码 goodUntil 比较翻转（过期码可兑）',
+      file: 'src/utils/promo.ts',
+      from: "if (todayStr() > hit.goodUntil) return { ok: false, reason: 'expired' };",
+      to: 'if (false) return { ok: false, reason: \'expired\' };',
+      cmd: 'node .tools/verify-interaction-fixes.mjs'
+    },
+    {
+      // M103 组（2026-11-27 复验 P1-2）：ref 守卫上界改回候选池长度
+      //   ⇒ 模型只看见前 8 条素材，却能引用第 9/10 条 ⇒ 贴上"从未见过"的素材链接（假溯源）
+      label: 'ref 守卫上界改回 newsItems.length（模型没见过的素材链接会被贴上）',
+      file: 'cloudfunctions/webSearch/intel-url.js',
+      from: 'const maxRef = Math.min(LLM_MATERIAL_WINDOW, pool.length);',
+      to: 'const maxRef = pool.length;',
+      cmd: 'node .tools/verify-interaction-fixes.mjs'
+    },
+    {
+      // M103 组：来源一致性校验被摘掉 ⇒ ref 指到别的素材也照样贴链接（来源标注与链接双双贴错）
+      label: '去掉来源一致性校验（ref 指到别的素材也照样贴链接）',
+      file: 'cloudfunctions/webSearch/intel-url.js',
+      from: 'const sourceOk = sourceInPool && sameAsRef;',
+      to: 'const sourceOk = true;',
+      cmd: 'node .tools/verify-interaction-fixes.mjs'
+    },
+    {
+      // M103 组：素材窗口被放大到超过候选池 ⇒ 又能引用模型没见过的第 9/10 条
+      label: '素材窗口常量被放大到 20（又能引用模型没见过的素材）',
+      file: 'cloudfunctions/webSearch/intel-url.js',
+      from: 'const LLM_MATERIAL_WINDOW = 8;',
+      to: 'const LLM_MATERIAL_WINDOW = 20;',
+      cmd: 'node .tools/verify-interaction-fixes.mjs'
+    },
+    {
+      // M103 组：素材切片写死 8（与提示词/守卫不再同源 ⇒ 窗口一旦漂移就复发）
+      label: '素材切片写死 8（不再用窗口常量）',
+      file: 'cloudfunctions/webSearch/index.js',
+      from: 'newsItems.slice(0, LLM_MATERIAL_WINDOW)',
+      to: 'newsItems.slice(0, 8)',
+      cmd: 'node .tools/verify-interaction-fixes.mjs'
+    },
+    {
+      // M103 组：提示词里的编号范围写死 1-8（与守卫上界不再同源）
+      label: '提示词里的 ref 范围写死 1-8（不再用窗口常量）',
+      file: 'cloudfunctions/webSearch/index.js',
+      from: "（1-' + LLM_MATERIAL_WINDOW + '）",
+      to: '（1-8）',
+      cmd: 'node .tools/verify-interaction-fixes.mjs'
+    }
+  ];

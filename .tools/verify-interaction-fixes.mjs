@@ -1502,7 +1502,14 @@ if (typeof feedMod.feedRetryDelay === 'function') {
 {
   const ws = read('cloudfunctions/webSearch/index.js');
   ok('M99a 云函数解析 RSS 时清洗链接（id 不再基于原始 URL）', ws.includes('const link = cleanUrl(pickLink(b))'));
-  ok('M99b AI 情报按 ref 回填原文 url', ws.includes('const ref = Number(it.ref)') && ws.includes('...(url ? { url } : {})'));
+    // 2026-11-27（复验 P1-2）：回填逻辑收口到 cloudfunctions/webSearch/intel-url.js，
+    //   这里锚点随之更新（意图不变：按模型声明的 ref 回填原文 url，且只在有链接时展开）。
+    //   行为级判据见 M103（真 require 该模块跑：ref 越界/来源不符一律不给链接）。
+    const intelUrlSrc = read('cloudfunctions/webSearch/intel-url.js');
+    ok('M99b AI 情报按 ref 回填原文 url',
+      intelUrlSrc.includes('pool[ref - 1]') &&
+      ws.includes('resolveIntelUrl(it, newsItems, cleanUrl)') &&
+      ws.includes('...(url ? { url } : {})'));
   const bf = read('src/pages/briefing/index.tsx');
   ok('M99c 晨报通知按内容指纹去重（不再按日期）',
     bf.includes('const contentKey') && bf.includes('dedupeKey: `briefing:${contentKey}`') && !bf.includes('briefing:${todayKey}'));
@@ -1529,6 +1536,45 @@ if (typeof feedMod.feedRetryDelay === 'function') {
   ok('M102a H5 无偏好走「中文优先 + 同源去重」', ps.includes('diversify(cjkFirst(sorted), max)') && ps.includes('CJK_RE'));
   const ws = read('cloudfunctions/webSearch/index.js');
   ok('M102b 云端 selectForUser 同口径', ws.includes('diversify(cjkFirst(sorted), max)'));
+}
+
+/* M103（2026-11-27，复验 P1-2）：LLM 情报条目的**原文链接回填守卫**。
+ * 缺陷形态（实测）：提示词只喂前 8 条素材，而守卫按 newsItems.length（可达 10）判越界
+ * ⇒ ref=9/10 会贴上模型**从未见过**的第 9/10 条素材的链接（假溯源：来源标注与链接双双贴错）；
+ * 且旧实现没有来源一致性校验，模型自述来源与被引用素材可以不是一回事。
+ * 修法：口径收口到 cloudfunctions/webSearch/intel-url.js（素材窗口常量 + 来源双校验）。
+ * 本组是**行为级**断言（真 require 该模块跑真实判断），不是"文件里出现过某符号"。 */
+{
+  const intelUrl = createRequire(import.meta.url)(path.join(ROOT, 'cloudfunctions/webSearch/intel-url.js'));
+  const ws = read('cloudfunctions/webSearch/index.js');
+  // 候选池 10 条（= HOTSPOT_ITEMS_LIMIT），其中只有前 8 条会被喂给模型
+  const pool10 = Array.from({ length: 10 }, (_, i) => ({
+    source: '源' + (i + 1),
+    url: 'https://example.com/' + (i + 1) + '?utm_source=rss'
+  }));
+  const stripQuery = (u) => String(u).replace(/\?.*$/, '');
+  const r = (it) => intelUrl.resolveIntelUrl(it, pool10, stripQuery);
+
+  ok('M103a 合法 ref + 自述来源同源 ⇒ 给 url（且经过清洗）',
+    r({ source: '源3', ref: 3 }).url === 'https://example.com/3');
+  ok('M103b ref=9（超出素材窗口 8）⇒ 不给 url（复验抓到的缺陷形态）',
+    r({ source: '源9', ref: 9 }).url === undefined);
+  ok('M103c ref=10（候选池确有 10 条）⇒ 仍不给 url',
+    r({ source: '源10', ref: 10 }).url === undefined);
+  ok('M103d ref 与自述来源不一致 ⇒ 不给 url',
+    r({ source: '源1', ref: 3 }).url === undefined);
+  ok('M103e 自述来源不在素材来源集合内（编造来源）⇒ 不给 url',
+    r({ source: '不存在媒体', ref: 1 }).url === undefined);
+  ok('M103f 无 ref / ref=0 ⇒ 不给 url',
+    r({ source: '源1' }).url === undefined && r({ source: '源1', ref: 0 }).url === undefined);
+  ok('M103g 来源归一容错（空白差异不算不同来源）',
+    r({ source: ' 源 1 ', ref: 1 }).url === 'https://example.com/1');
+  ok('M103h 素材切片用窗口常量（不再写死 8）',
+    ws.includes('newsItems.slice(0, LLM_MATERIAL_WINDOW)') && !ws.includes('newsItems.slice(0, 8)'));
+  ok('M103i 提示词里的编号范围用窗口常量（不再写死 1-8）',
+    ws.includes("' + LLM_MATERIAL_WINDOW + '") && !ws.includes('（1-8）'));
+  ok('M103j 守卫调用收口到 resolveIntelUrl（index.js 不再按 newsItems.length 判 ref 上界）',
+    ws.includes('resolveIntelUrl(it, newsItems, cleanUrl)') && !/ref <= newsItems\.length/.test(ws));
 }
 
 console.log(`\nPASS ${pass} / FAIL ${fail}（共 ${pass + fail} 条断言）`);

@@ -423,6 +423,9 @@ const { assessNewsItem, filterNewsItems, newsTextOf, findMixedScriptToken } = re
 // 机构归一口径（alsoFrom 只记机构，中新网子 feed 互抄不算多家媒体佐证）——
 // 与 news-trust.js 同理由放在本目录内：云函数部署只打包自身目录。
 const { orgOfSource, ALSO_FROM_MAX } = require('./cross-source.js');
+// LLM 情报条目的原文链接回填守卫（素材窗口 / ref 上界 / 来源一致性）—— 口径收口在一处，
+// 门禁可直接 require 本模块做行为级验证。2026-11-27 新增（复验 P1-2）。
+const { LLM_MATERIAL_WINDOW, resolveIntelUrl } = require('./intel-url.js');
 
 /* ---------------- F29 全网资讯搜索（Bing News RSS 主通道 + LLM 联网兜底） ---------------- */
 
@@ -1327,10 +1330,13 @@ async function summarize(weather, newsItems) {
   if (!apiKey) throw new Error('LLM_API_KEY not configured');
   const base = process.env.LLM_BASE_URL || 'https://api.deepseek.com';
   const model = process.env.LLM_MODEL || 'deepseek-chat';
-  const material = [
-    weather ? `[天气] ${weather.text}` : '',
-    ...newsItems.slice(0, 8).map((n, i) => `[${i + 1}][${n.source}] ${n.title}：${n.summary}`)
-  ]
+    const material = [
+      weather ? `[天气] ${weather.text}` : '',
+      // 素材窗口只有 LLM_MATERIAL_WINDOW 条 ⇒ 提示词里的编号范围与守卫上界必须同源
+      // （2026-11-27 修：此处曾写死 8，而守卫按 newsItems.length（可达 10）判越界 ⇒ ref=9/10
+      //   会贴上模型从未见过的素材链接。窗口常量见 ./intel-url.js。）
+      ...newsItems.slice(0, LLM_MATERIAL_WINDOW).map((n, i) => `[${i + 1}][${n.source}] ${n.title}：${n.summary}`)
+    ]
     .filter(Boolean)
     .join('\n');
   const payload = JSON.stringify({
@@ -1342,7 +1348,7 @@ async function summarize(weather, newsItems) {
         role: 'system',
         content:
           '你是私人晨报编辑。基于给定天气与资讯素材，输出两样东西：' +
-          '① items：3-5 条「今日情报」短句，每条 ≤40 字，说清事件与对用户的实际影响或建议，source 标注该条来源媒体名（必须来自素材），ref 填该条依据的素材编号（1-8）；' +
+            '① items：3-5 条「今日情报」短句，每条 ≤40 字，说清事件与对用户的实际影响或建议，source 标注该条来源媒体名（必须来自素材），ref 填该条依据的素材编号（1-' + LLM_MATERIAL_WINDOW + '）；' +
           '② groups：2-4 个主题分组，每组含 title（主题名，≤12 字）、lead（1-2 句导语，≤60 字，说明该主题下的整体态势）、' +
           'items（该组下的资讯条目，每条含 text ≤40 字与 source）。' +
           '导语 lead 中如需引用本组条目，必须用 [n] 标记（n 为本组 items 的 1-based 序号，如 [1]、[2]），不得引用不存在的序号。' +
@@ -1392,17 +1398,23 @@ async function summarize(weather, newsItems) {
   const items = parsed.items
     .filter((it) => it && it.text)
     .slice(0, 5)
-    .map((it) => {
-      // ref 是模型声明的素材编号（1-based）；越界/缺失就不给 url，绝不猜一条链接贴上去
-      const ref = Number(it.ref);
-      const src = Number.isInteger(ref) && ref >= 1 && ref <= newsItems.length ? newsItems[ref - 1] : null;
-      const url = src && src.url ? cleanUrl(src.url) : undefined;
-      return {
-        text: clampSummary(it.text, INTEL_ITEM_TEXT_MAX),
-        source: String(it.source || '综合'),
-        ...(url ? { url } : {})
-      };
-    });
+      .map((it) => {
+        // ref 是模型声明的素材编号（1-based）；越界/缺失就不给 url，绝不猜一条链接贴上去。
+        // ★ 2026-11-27（复验 P1-2）：守卫口径收口到 ./intel-url.js ——
+        //   ① 上界用**素材窗口**（模型实际看见的条数 LLM_MATERIAL_WINDOW），不是 newsItems.length
+        //      （候选池长度，可达 HOTSPOT_ITEMS_LIMIT=10）⇒ 旧实现会让 ref=9/10 贴上模型
+        //      **从未见过**的第 9/10 条素材的链接（假溯源）。
+        //   ② 新增**来源一致性**双校验：自述来源必须命中窗口内素材的来源集合、且与被引用素材同源；
+        //      不一致说明它引用错了素材（或编了来源）⇒ 不给 url。
+        //      取舍同本函数上方 createTime 那段注释：宁可少一个链接，也不给可能指错的链接。
+        const resolved = resolveIntelUrl(it, newsItems, cleanUrl);
+        const url = resolved.url;
+        return {
+          text: clampSummary(it.text, INTEL_ITEM_TEXT_MAX),
+          source: String(it.source || '综合'),
+          ...(url ? { url } : {})
+        };
+      });
   if (!items.length) throw new Error('LLM output empty');
   // 分组为**可选增强**：LLM 未按结构返回时降级为 []（前端会走本地兜底），不影响 intelItems 主链路
   const groups = normalizeLlmGroups(parsed.groups);
