@@ -103,6 +103,12 @@ jobs:
         # 用仓库内的冻结夹具，而不是 .tools/cache/hotspot.json —— 后者是 gitignore 的本机缓存，CI 里不存在。
         run: node .tools/analyze-intel.js .tools/fixtures/hotspot-sample.json
 
+      - name: 情报分组语义与原文链接回填回归
+        # 2026-11-27 接进 CI：这条门禁此前是孤儿（不在 package.json、CI 也不调），
+        # 且它的 esbuild 没开 bundle ⇒ 产物里留着 require('./imageUrl') ⇒ 加载即失败，
+        # **它的断言从未真正跑过**（订阅档分组条目丢 url 就是这么漏过去的）。
+        run: npm run verify:intel-degraded
+
       - name: 外链门禁回归（isSafeExternalUrl）
         # 这条是「外链白名单不许被调松」的守门人。该函数是 H5 端 window.open 的唯一屏障，
         # url 来自 RSS 抓回的外部内容；2026-10-12 已被改坏过两次（先是误拒站内路径打死省心买入口，

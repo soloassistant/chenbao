@@ -194,5 +194,21 @@ export default [
       from: "（1-' + LLM_MATERIAL_WINDOW + '）",
       to: '（1-8）',
       cmd: 'node .tools/verify-interaction-fixes.mjs'
+    },
+    {
+      // M104 组（复验 P1-1）：组内条目不再回填 url ⇒ 订阅档分组卡里没有原文链接、也不渲染分享按钮
+      label: '分组条目不再回填 url（订阅档分组卡失去原文链接）',
+      file: 'cloudfunctions/webSearch/index.js',
+      from: "source: String(it.source || '综合').slice(0, 20),\n                ...(resolved.url ? { url: resolved.url } : {})",
+      to: "source: String(it.source || '综合').slice(0, 20)",
+      cmd: 'node .tools/verify-interaction-fixes.mjs'
+    },
+    {
+      // M104 组：提示词里分组条目不再要求 ref ⇒ 云端拿不到素材编号，url 无法回填
+      label: '提示词里分组条目不再要求 ref（云端拿不到素材编号）',
+      file: 'cloudfunctions/webSearch/index.js',
+      from: "'items（该组下的资讯条目，每条含 text ≤40 字、source，以及 ref 填该条依据的素材编号（1-' + LLM_MATERIAL_WINDOW + '）——与 ① 的 items 同一套编号）。'",
+      to: "'items（该组下的资讯条目，每条含 text ≤40 字与 source）。'",
+      cmd: 'node .tools/verify-interaction-fixes.mjs'
     }
   ];

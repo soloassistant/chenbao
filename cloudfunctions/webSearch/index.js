@@ -1297,17 +1297,33 @@ const INTEL_GROUP_TITLE_MAX = 12;
 const INTEL_LEAD_MAX = 60;
 
 /** 校验并收敛 LLM 返回的分组（不抛错；不合规则返回 []，由前端降级兜底） */
-function normalizeLlmGroups(raw) {
-  if (!Array.isArray(raw)) return [];
-  const groups = [];
-  for (const g of raw) {
-    if (!g || typeof g !== 'object') continue;
-    const items = Array.isArray(g.items)
-      ? g.items
-          .filter((it) => it && it.text)
-          .slice(0, INTEL_GROUP_ITEMS_MAX)
-          .map((it) => ({ text: clampSummary(it.text, INTEL_ITEM_TEXT_MAX), source: String(it.source || '综合').slice(0, 20) }))
-      : [];
+  /**
+   * 归一 LLM 返回的分组结构（组标题 + 导语 + 组内条目）。
+   *
+   * ★ 2026-11-27（复验 P1-1）：组内条目**也要回填原文链接**。
+   *   改前只保留 `{text, source}` ⇒ url 被丢弃 ⇒ 前端分组卡里既不能点原文，
+   *   也不渲染分享按钮（`IntelGroupCard` 的分享按钮按 `item.url` 决定渲染与否）。
+   *   守卫与平铺 `items` 走**同一个** `resolveIntelUrl`（同一套窗口/上界/来源一致性口径），
+   *   不会出现"平铺有链接、分组没有"的两套口径。
+   */
+  function normalizeLlmGroups(raw, newsItems) {
+    if (!Array.isArray(raw)) return [];
+    const groups = [];
+    for (const g of raw) {
+      if (!g || typeof g !== 'object') continue;
+      const items = Array.isArray(g.items)
+        ? g.items
+            .filter((it) => it && it.text)
+            .slice(0, INTEL_GROUP_ITEMS_MAX)
+            .map((it) => {
+              const resolved = resolveIntelUrl(it, newsItems, cleanUrl);
+              return {
+                text: clampSummary(it.text, INTEL_ITEM_TEXT_MAX),
+                source: String(it.source || '综合').slice(0, 20),
+                ...(resolved.url ? { url: resolved.url } : {})
+              };
+            })
+        : [];
     if (!items.length) continue;
     const lead = String(g.lead || '').slice(0, INTEL_LEAD_MAX).trim();
     if (!lead) continue;
@@ -1349,10 +1365,10 @@ async function summarize(weather, newsItems) {
         content:
           '你是私人晨报编辑。基于给定天气与资讯素材，输出两样东西：' +
             '① items：3-5 条「今日情报」短句，每条 ≤40 字，说清事件与对用户的实际影响或建议，source 标注该条来源媒体名（必须来自素材），ref 填该条依据的素材编号（1-' + LLM_MATERIAL_WINDOW + '）；' +
-          '② groups：2-4 个主题分组，每组含 title（主题名，≤12 字）、lead（1-2 句导语，≤60 字，说明该主题下的整体态势）、' +
-          'items（该组下的资讯条目，每条含 text ≤40 字与 source）。' +
-          '导语 lead 中如需引用本组条目，必须用 [n] 标记（n 为本组 items 的 1-based 序号，如 [1]、[2]），不得引用不存在的序号。' +
-          '输出 JSON：{"items":[{"text":"...","source":"来源名","ref":1}],"groups":[{"title":"...","lead":"...","items":[{"text":"...","source":"来源名"}]}]}。' +
+            '② groups：2-4 个主题分组，每组含 title（主题名，≤12 字）、lead（1-2 句导语，≤60 字，说明该主题下的整体态势）、' +
+            'items（该组下的资讯条目，每条含 text ≤40 字、source，以及 ref 填该条依据的素材编号（1-' + LLM_MATERIAL_WINDOW + '）——与 ① 的 items 同一套编号）。' +
+            '导语 lead 中如需引用本组条目，必须用 [n] 标记（n 为本组 items 的 1-based 序号，如 [1]、[2]），不得引用不存在的序号。' +
+            '输出 JSON：{"items":[{"text":"...","source":"来源名","ref":1}],"groups":[{"title":"...","lead":"...","items":[{"text":"...","source":"来源名","ref":1}]}]}。' +
           '不得编造素材里没有的信息。'
       },
       { role: 'user', content: material }
@@ -1416,8 +1432,9 @@ async function summarize(weather, newsItems) {
         };
       });
   if (!items.length) throw new Error('LLM output empty');
-  // 分组为**可选增强**：LLM 未按结构返回时降级为 []（前端会走本地兜底），不影响 intelItems 主链路
-  const groups = normalizeLlmGroups(parsed.groups);
+    // 分组为**可选增强**：LLM 未按结构返回时降级为 []（前端会走本地兜底），不影响 intelItems 主链路
+    // ★ 2026-11-27（复验 P1-1）：传入 newsItems —— 组内条目要用同一套守卫回填原文链接
+    const groups = normalizeLlmGroups(parsed.groups, newsItems);
   return { items, groups };
 }
 

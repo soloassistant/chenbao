@@ -1585,5 +1585,29 @@ if (typeof feedMod.feedRetryDelay === 'function') {
     intelUrlSrc.includes('const maxRef = Math.min(LLM_MATERIAL_WINDOW, pool.length);'));
 }
 
+/* M104（2026-11-27，复验 P1-1）：订阅档的**分组**条目也要能溯源。
+ * 改前行为：云端 normalizeLlmGroups 只保留 {text, source} ⇒ url 被丢弃
+ *   ⇒ 前端分组卡里既不能点原文，也不渲染分享按钮（IntelGroupCard 按 item.url 决定渲染与否）。
+ * 改后行为：提示词让分组条目也带 ref（与平铺同一套素材编号），归一时用**同一个**
+ *   resolveIntelUrl 回填 url（同一套窗口/上界/来源一致性口径，不会有两套口径）。 */
+{
+  const ws = read('cloudfunctions/webSearch/index.js');
+  ok('M104a 提示词让分组条目也带 ref（与平铺同一套素材编号）',
+    /items（该组下的资讯条目[^']*ref 填该条依据的素材编号/.test(ws));
+  ok('M104b 分组条目用同一个 resolveIntelUrl 回填 url',
+    ws.includes('const resolved = resolveIntelUrl(it, newsItems, cleanUrl);') &&
+    ws.includes('...(resolved.url ? { url: resolved.url } : {})'));
+  ok('M104c 调用点把 newsItems 传给 normalizeLlmGroups',
+    ws.includes('normalizeLlmGroups(parsed.groups, newsItems)'));
+  // 行为级：用「组内条目」的数据形态再验一遍守卫（ref 同源 ⇒ 有 url；无 ref / 来源不符 ⇒ 无 url）
+  const intelUrl = createRequire(import.meta.url)(path.join(ROOT, 'cloudfunctions/webSearch/intel-url.js'));
+  const pool = Array.from({ length: 10 }, (_, i) => ({ source: '源' + (i + 1), url: 'https://example.com/' + (i + 1) }));
+  const g = (it) => intelUrl.resolveIntelUrl(it, pool, (u) => String(u));
+  ok('M104d 组内条目 ref 同源 ⇒ 有 url',
+    g({ source: '源3', ref: 3 }).url === 'https://example.com/3');
+  ok('M104e 组内条目无 ref / 来源不符 ⇒ 无 url',
+    g({ source: '源3' }).url === undefined && g({ source: '源1', ref: 3 }).url === undefined);
+}
+
 console.log(`\nPASS ${pass} / FAIL ${fail}（共 ${pass + fail} 条断言）`);
 process.exit(fail === 0 ? 0 : 1);

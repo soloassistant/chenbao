@@ -123,7 +123,9 @@ for (const f of mutFiles) {
       typeof c.cmd === 'string' && c.cmd.length > 0 &&
       c.from !== c.to;
     if (!shapeOk) badShape.push(`${f}: ${c.label || '(无 label)'}`);
-    const target = (String(c.cmd || '').match(/\.tools\/[\w.-]+\.(mjs|js)/) || [])[0];
+      // 2026-11-27：正则补上 cjs —— .cjs 也是真实的 harness（verify-intel-degraded-semantics.cjs
+      //   就是 .cjs），旧正则只认 mjs|js ⇒ 指向 .cjs 的 cmd 会被误判成"harness 不存在"。
+      const target = (String(c.cmd || '').match(/\.tools\/[\w.-]+\.(mjs|js|cjs)/) || [])[0];
     if (!target || !fs.existsSync(path.join(ROOT, target))) badCmd.push(`${f}: ${c.label} → ${c.cmd}`);
   }
 }

@@ -331,7 +331,42 @@ export function groupIntelLocally(items: unknown): IntelGroup[] {
  *
  * @param intel 云端 `BriefingIntel`（宽化读取，允许未知字段）
  */
-export function resolveIntelGroups(intel: unknown): IntelGroupsPayload {
+  /**
+   * 云端分组缺 url 时，用**平铺 intelItems** 按「文本 + 来源」回填原文链接（兜底）。
+   *
+   * ★ 2026-11-27（复验 P1-1）：云端已改为按 ref 回填分组条目的链接（与平铺同一守卫），
+   *   但前端仍要兜底：① 云函数未部署新版时分组条目没有 url；② LLM 有时不吐 ref。
+   *   兜底只认**完全一致的文本 + 来源**，匹配不上就仍然没有链接 —— 不猜、不串台
+   *   （来源对不上而链接指到另一篇，就是"假溯源"，比没有链接更伤信任）。
+   *
+   * @param payload 分组载荷
+   * @param rawItems 平铺情报条目（可能含脏数据）
+   * @returns 补过 url 的载荷（没有可补内容时原样返回）
+   */
+  function backfillGroupUrls(payload: IntelGroupsPayload, rawItems: unknown): IntelGroupsPayload {
+    if (!Array.isArray(rawItems) || rawItems.length === 0) return payload;
+    const pool = rawItems
+      .map(normalizeRef)
+      .filter((r): r is IntelSourceRef => r !== null && !!r.url);
+    if (!pool.length) return payload;
+    let changed = false;
+    const groups = payload.groups.map((g) => {
+      let groupChanged = false;
+      const items = g.items.map((it) => {
+        if (it.url) return it;
+        const hit = pool.find((p) => p.text === it.text && p.source === it.source);
+        if (!hit) return it;
+        groupChanged = true;
+        return { ...it, url: hit.url, image: it.image || hit.image };
+      });
+      if (!groupChanged) return g;
+      changed = true;
+      return { ...g, items };
+    });
+    return changed ? { ...payload, groups } : payload;
+  }
+
+  export function resolveIntelGroups(intel: unknown): IntelGroupsPayload {
   if (!intel || typeof intel !== 'object') {
     return { groups: [], degraded: true, aiEnabled: true, localFallback: false };
   }
@@ -340,11 +375,13 @@ export function resolveIntelGroups(intel: unknown): IntelGroupsPayload {
   // 缺省 true：旧服务端没有该字段时保守按「本该有 AI」处理，保持旧行为不回归
   const aiEnabled = typeof obj.aiEnabled === 'boolean' ? obj.aiEnabled : true;
 
-  // ① 云端分组优先（LLM 语义聚类，质量最高）
-  if (Array.isArray(obj.groups) && obj.groups.length > 0) {
-    const payload = normalizeGroups(obj.groups, degradedHint, aiEnabled);
-    if (payload.groups.length > 0) return payload;
-  }
+    // ① 云端分组优先（LLM 语义聚类，质量最高）
+    if (Array.isArray(obj.groups) && obj.groups.length > 0) {
+      const payload = normalizeGroups(obj.groups, degradedHint, aiEnabled);
+      // ★ 2026-11-27（复验 P1-1）：组内条目若没有 url，用平铺 intelItems 按「文本+来源」回填
+      //   （云端未升级 / LLM 未吐 ref 时的兜底；匹配不上就不给，不猜）
+      if (payload.groups.length > 0) return backfillGroupUrls(payload, obj.intelItems);
+    }
 
   // ② 无分组 → 本地关键词兜底。仅当本档位**本该有 AI** 时才算降级
   const local = groupIntelLocally(obj.intelItems);
