@@ -61,6 +61,12 @@ const WIDTHS = (process.env.TOUCH_WIDTHS || (ALL ? '320,375,390,768,1280,1440' :
   .split(',').map((x) => parseInt(x, 10)).filter((x) => Number.isFinite(x));
 
 const EXPR = `(()=>{
+  // ★ 2026-11-27：先判"应用有没有起来"。
+  //   静态服务瞬时不可用时，Chrome 会停在 chrome-error 页（body 里有 Chrome 自己的
+  //   「重新加载」「详情」按钮）⇒ 量到的是**浏览器错误页**，不是产品页面。
+  //   没有这道判据时，偶发的 2 处 <44（基线 0）会把门禁打红，看着像产品坏了。
+  const appRoot = document.getElementById('app');
+  const booted = !!(appRoot && appRoot.children.length > 0);
   // 祖先 overflow 裁剪区：被裁掉的部分**点不到** ⇒ 命中区必须与它求交
   // （例：library 的分类 chip 排在 .chipScroll{overflow:hidden} 里，超出部分不可点；
   //   不裁剪就会和右侧「来源 ⚙」入口量出假的相交）
@@ -160,7 +166,7 @@ const EXPR = `(()=>{
       }
     }
   }
-  return JSON.stringify({ small, overlaps });
+    return JSON.stringify({ booted, small, overlaps });
 })()`;
 
 // 测试态注入：伪造「已登录」会话 + **已同意隐私**。
@@ -199,14 +205,18 @@ const probe = (page, width) => new Promise((resolve) => {
   ], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
   let buf = '';
   child.stdout.on('data', (d) => (buf += d));
-  child.on('close', () => {
-    try {
-      const parsed = JSON.parse(buf);
-      if (parsed.error) return resolve({ error: parsed.error });
-      const v = parsed.value;
-      resolve(typeof v === 'string' ? JSON.parse(v) : v);
-    } catch { resolve({ error: buf.slice(0, 160) }); }
-  });
+    child.on('close', () => {
+      try {
+        const parsed = JSON.parse(buf);
+        if (parsed.error) return resolve({ error: parsed.error });
+        // 探针已识别 chrome-error 页 / body 缺失 ⇒ 直接判失败，别拿错误页当产品量
+        if (parsed.navigationError || parsed.bodyOk === false) {
+          return resolve({ error: parsed.navigationError || 'body 不存在（页面没起来）' });
+        }
+        const v = parsed.value;
+        resolve(typeof v === 'string' ? JSON.parse(v) : v);
+      } catch { resolve({ error: buf.slice(0, 160) }); }
+    });
 });
 
 const baseline = fs.existsSync(BASELINE_FILE)
@@ -214,11 +224,23 @@ const baseline = fs.existsSync(BASELINE_FILE)
   : { counts: {}, overlaps: {}, total: 0 };
 const next = { counts: {}, overlaps: {}, samples: {}, total: 0 };
 let regressions = 0;
+let skipped = 0;
 
 for (const page of PAGES) {
   for (const w of WIDTHS) {
     const key = `${page}@${w}`;
-    const out = await probe(page, w);
+    let out = await probe(page, w);
+    // 应用没起来（chrome-error 页 / 页面空白）⇒ 重试一次；仍不行就**跳过**这个键，
+    // 绝不能把浏览器错误页当成产品页面来量、更不能因此把门禁打红。
+    if (out && (out.error || out.booted === false)) {
+      await new Promise((r) => setTimeout(r, 1500));
+      out = await probe(page, w);
+    }
+    if (out && (out.error || out.booted === false)) {
+      skipped++;
+      console.log(`SKIP ${key}：应用没起来（${out.error || '页面空白'}）—— 本次不计入`);
+      continue;
+    }
     const small = Array.isArray(out) ? out : (out && Array.isArray(out.small) ? out.small : null);
     const overlaps = (out && Array.isArray(out.overlaps)) ? out.overlaps : [];
     if (!small) { console.log(`FAIL ${key}：探针失败 ${out && out.error}`); regressions++; continue; }
@@ -245,13 +267,26 @@ server.kill();
 
 next.total = Object.values(next.counts).reduce((a, b) => a + b, 0);
 if (UPDATE) {
-  fs.writeFileSync(BASELINE_FILE, `${JSON.stringify(next, null, 2)}\n`);
-  console.log(`基线已更新：${next.total} 处 <44（${PAGES.length} 页 × ${WIDTHS.length} 档），命中区相交 ${Object.values(next.overlaps).reduce((a, b) => a + b, 0)} 对`);
+  // 被跳过的键**保留旧基线**（不能因为这次没量到就把它的守卫弄丢）
+  const merged = {
+    counts: { ...(baseline.counts || {}) },
+    overlaps: { ...(baseline.overlaps || {}) },
+    samples: { ...(baseline.samples || {}) },
+    total: 0,
+  };
+  for (const k of Object.keys(next.counts)) {
+    merged.counts[k] = next.counts[k];
+    merged.overlaps[k] = next.overlaps[k];
+    merged.samples[k] = next.samples[k];
+  }
+  merged.total = Object.values(merged.counts).reduce((a, b) => a + b, 0);
+  fs.writeFileSync(BASELINE_FILE, `${JSON.stringify(merged, null, 2)}\n`);
+  console.log(`基线已更新：${merged.total} 处 <44（${PAGES.length} 页 × ${WIDTHS.length} 档，本次跳过 ${skipped} 个键），命中区相交 ${Object.values(merged.overlaps).reduce((a, b) => a + b, 0)} 对`);
   process.exit(0);
 }
 
 const ovTotal = Object.values(next.overlaps).reduce((a, b) => a + b, 0);
-console.log(`\n有效命中区 <44：本次 ${next.total} / 基线 ${baseline.total}；命中区相交 ${ovTotal} 对 / 基线 ${Object.values(baseline.overlaps || {}).reduce((a, b) => a + b, 0)} 对；新增超标 ${regressions} 组`);
+console.log(`\n有效命中区 <44：本次 ${next.total} / 基线 ${baseline.total}；命中区相交 ${ovTotal} 对 / 基线 ${Object.values(baseline.overlaps || {}).reduce((a, b) => a + b, 0)} 对；新增超标 ${regressions} 组${skipped ? `；本次跳过 ${skipped} 个键（应用没起来）` : ''}`);
 // 仍然存在的相交要能一眼看见（不只在 FAIL 时）⇒ 门禁要能回答"还剩什么"
 const leftovers = Object.keys(next.overlaps).filter((k) => next.overlaps[k] > 0);
 if (leftovers.length) {

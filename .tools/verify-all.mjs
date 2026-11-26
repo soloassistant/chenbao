@@ -465,7 +465,15 @@ for (const name of list) {
     // 最后一口气掐死在还原前 → 退出码 -1 看起来像变异逃逸。900s ≈ 实测 × 1.6。
     // verify:routes 同理放宽：27 路由 × 3 视口 × ~3.5s ≈ 300s+，默认 300s 必然把
     // 正常跑完的那一次判成超时（2026-11-19 实测 300.0s 被杀）。
-    timeout: MUTATING.has(name) || name === 'verify:routes' || name === 'verify:theme-dark' ? 900000 : 300000,
+    // 命中区门禁同理（2026-11-27 实测）：
+    //   verify:touch-target（默认集 13 页 × 4 档）每次探针要拉起一次真 Chrome
+    //   ⇒ 实测 350~450s，300s 上限会把它判成超时（退出码 -1，像门禁坏了，其实没坏）；
+    //   verify:touch-target:all（26 页 × 6 档 = 156 次探针）实测约 20 分钟 ⇒ 1800s。
+    timeout: MUTATING.has(name) || name === 'verify:routes' || name === 'verify:theme-dark'
+      ? 900000
+      : name === 'verify:touch-target:all' ? 1800000
+      : name === 'verify:touch-target' ? 900000
+      : 300000,
     maxBuffer: 64 * 1024 * 1024,
     env: { ...process.env, FORCE_COLOR: '0' }
   });
