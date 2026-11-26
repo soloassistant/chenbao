@@ -10,7 +10,11 @@
 }
 
 .header { display: flex; align-items: center; gap: $spacing-sm; margin-bottom: $spacing-lg; }
-.back { @include hit-expand-min(44PX, 16PX); display: inline-flex; align-items: center; gap: 4rpx; flex: 0 0 auto; cursor: pointer; }
+  // 2026-11-27（命中区相交实测）：`.back` 只有 ~19px 高，hit-expand 的 44px 透明带会向下
+  // 溢出 ~12px ⇒ 压到下方 chips 行的第一个 chip（实测题库页 ‹返回 × 我的题库：x 重叠 53px、
+  // y 重叠 10px；导入页 ‹返回 × 「选择 JSON / CSV」：x 49px、y 10px）⇒ **点返回键下缘会命中下面的 chip**。
+  // 改法与 library 一致：命中区改**实尺寸 44PX**（盒子=命中区，不再外溢）。
+  .back { @include hit-expand-min(44PX, 16PX); display: inline-flex; align-items: center; gap: 4rpx; flex: 0 0 auto; min-height: 44PX; cursor: pointer; }
 .backIcon { font-size: 34rpx; line-height: 1; color: $color-text-tertiary; }
 .backText { font-size: $font-size-sm; color: $color-text-tertiary; }
 .title { flex: 1; min-width: 0; font-size: $font-size-xxl; font-weight: $font-weight-semibold; }
@@ -27,7 +31,9 @@
   box-sizing: border-box;
 }
 .chips { display: flex; flex-wrap: wrap; gap: $spacing-xs; margin-bottom: $spacing-sm; }
-.chip { @include hit-expand-min(44PX, 8rpx); padding: 8rpx $spacing-sm; border-radius: $radius-tier-sm; background: $color-bg-hover; font-size: $font-size-sm; color: $color-text-secondary; cursor: pointer; }
+  // 2026-11-27（命中区相交实测）：chip 只有 ~30px 高，44px 透明带跨行相撞
+  // （实测「我的题库」× 「历年真题」y 重叠 59px）⇒ 改实尺寸 44PX，命中区=盒子，不再跨行外溢。
+  .chip { @include hit-expand-min(44PX, 8rpx); min-height: 44PX; display: inline-flex; align-items: center; padding: 8rpx $spacing-sm; border-radius: $radius-tier-sm; background: $color-bg-hover; font-size: $font-size-sm; color: $color-text-secondary; cursor: pointer; }
 .chipActive { background: $color-brand-solid; color: #fff; }
 .count { display: block; margin-bottom: $spacing-sm; font-size: $font-size-xs; color: $color-text-tertiary; }
 .card {

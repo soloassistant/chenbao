@@ -62,17 +62,23 @@ $paper-active-ink: #a82c13;
   margin-bottom: $spacing-sm;
 }
 
-.tab {
-  @include hit-expand-min(44PX, 0);
-  display: flex;
-  align-items: center;
-  min-height: 64rpx;
-  padding: 0 $spacing-md;
-  border-radius: $radius-button;
-  background: $color-bg-card;
-  border: 1rpx solid $color-border;
-  cursor: pointer;
-}
+  .tab {
+    // 2026-11-27（复验实测）：命中区改**实尺寸 44PX**、不再靠透明外扩
+    // （沿用 library 页 chips 的既有做法，见该文件「实尺寸后不再需要透明外扩」注释）。
+    // 改前的实测缺陷：元素只有 34px 高，hit-expand 的 44px 透明命中带会向下溢出约 28px，
+    // 而「考试局」行（y=113）与「科目」行（y=156）只隔 9px ⇒ **两行的命中区在垂直方向交叠**
+    // ⇒ **点上面那行页签的下边缘会命中下面那行的页签**（桌面 21 对 / 移动 5 对）。
+    // 命中区 = 可见元素本身 ⇒ 不外溢 ⇒ 不与相邻行相交。
+    @include hit-expand-min(44PX, 0);
+    display: flex;
+    align-items: center;
+    min-height: 44PX;
+    padding: 0 $spacing-md;
+    border-radius: $radius-button;
+    background: $color-bg-card;
+    border: 1rpx solid $color-border;
+    cursor: pointer;
+  }
 
 .tabActive {
   background: $color-brand-solid;
@@ -89,17 +95,18 @@ $paper-active-ink: #a82c13;
   font-weight: $font-weight-semibold;
 }
 
-.tabSm {
-  @include hit-expand-min(44PX, 0);
-  display: flex;
-  align-items: center;
-  min-height: 56rpx;
-  padding: 0 $spacing-md;
-  border-radius: $radius-button;
-  background: $color-bg-card;
-  border: 1rpx solid $color-border;
-  cursor: pointer;
-}
+  .tabSm {
+    // 2026-11-27：同上（`.tab` 的注释）—— 实尺寸 44PX ⇒ 命中区不外溢 ⇒ 不与相邻行相交
+    @include hit-expand-min(44PX, 0);
+    display: flex;
+    align-items: center;
+    min-height: 44PX;
+    padding: 0 $spacing-md;
+    border-radius: $radius-button;
+    background: $color-bg-card;
+    border: 1rpx solid $color-border;
+    cursor: pointer;
+  }
 
 .tabSmActive {
   border-color: $color-primary-strong;
