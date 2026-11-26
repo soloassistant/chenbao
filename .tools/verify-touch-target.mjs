@@ -198,6 +198,36 @@ const server = spawn(process.execPath, [path.join(ROOT, '.tools', 'static-server
 });
 if (!(await waitServer())) { console.log('SKIP：静态服务没起来'); server.kill(); process.exit(2); }
 
+// ── 固定输入：测量期间把热点数据换成仓库内的**冻结夹具** ────────────────
+// 为什么（实测）：晨报页 / 热点页渲染的是**当前热点快照**，条目数与文字长度随数据变化
+//   ⇒ 同一份代码在不同构建产物下量出的「<44 处数」会漂（实测 briefing@1280：6 → 10）
+//   ⇒ 门禁会"因为数据变了"而飘红 —— 一个会飘的门禁比没有门禁更坏。
+// 先例：`.tools/analyze-intel.js` 在 CI 里同样改用 `.tools/fixtures/hotspot-sample.json`。
+// 影响：测量期间 dist/api/hotspot.json 被临时替换，结束（或异常退出）时还原。
+const HOTSPOT_FIXTURE = path.join(ROOT, '.tools', 'fixtures', 'hotspot-sample.json');
+const HOTSPOT_LIVE = path.join(ROOT, 'dist', 'api', 'hotspot.json');
+let hotspotBackup = null;
+const restoreHotspot = () => {
+  try {
+    if (hotspotBackup && fs.existsSync(hotspotBackup)) {
+      fs.copyFileSync(hotspotBackup, HOTSPOT_LIVE);
+      fs.rmSync(hotspotBackup, { force: true });
+      hotspotBackup = null;
+    }
+  } catch { /* 还原失败不阻断，但已尽力 */ }
+};
+if (fs.existsSync(HOTSPOT_LIVE) && fs.existsSync(HOTSPOT_FIXTURE)) {
+  hotspotBackup = path.join(os.tmpdir(), `hotspot-backup-${process.pid}.json`);
+  fs.copyFileSync(HOTSPOT_LIVE, hotspotBackup);
+  fs.copyFileSync(HOTSPOT_FIXTURE, HOTSPOT_LIVE);
+  console.log(`已固定输入：热点数据换成冻结夹具（${path.relative(ROOT, HOTSPOT_FIXTURE)}）`);
+  // 被 Ctrl-C / 杀掉时也要还原 dist（否则产物里留着夹具）
+  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+    process.on(sig, () => { restoreHotspot(); process.exit(1); });
+  }
+  process.on('uncaughtException', (err) => { restoreHotspot(); console.error(err); process.exit(1); });
+}
+
 const probe = (page, width) => new Promise((resolve) => {
   const child = spawn(process.execPath, [
     PROBE, `http://127.0.0.1:${PORT}/#/${page}`, String(width), '844',
@@ -282,6 +312,7 @@ if (UPDATE) {
   merged.total = Object.values(merged.counts).reduce((a, b) => a + b, 0);
   fs.writeFileSync(BASELINE_FILE, `${JSON.stringify(merged, null, 2)}\n`);
   console.log(`基线已更新：${merged.total} 处 <44（${PAGES.length} 页 × ${WIDTHS.length} 档，本次跳过 ${skipped} 个键），命中区相交 ${Object.values(merged.overlaps).reduce((a, b) => a + b, 0)} 对`);
+  restoreHotspot();
   process.exit(0);
 }
 
@@ -297,4 +328,5 @@ if (leftovers.length) {
   }
 }
 console.log(regressions === 0 ? 'PASS（无新增）' : `FAIL ${regressions} 组`);
+restoreHotspot();
 process.exit(regressions === 0 ? 0 : 1);
