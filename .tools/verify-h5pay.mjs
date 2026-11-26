@@ -13,8 +13,14 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, '$1'), '..');
+// ★ 2026-11-27 修：`new URL(import.meta.url).pathname` **不解码**百分号编码，
+//   而本仓路径含中文（`D:/Agent/晨报`）⇒ pathname 里是 `/D:/Agent/%E6%99%A8%E6%8A%A5/...`
+//   ⇒ ROOT 落在一个不存在的目录 ⇒ 之后每个 read() 都 ENOENT ⇒ 这条门禁**必红**
+//   （2026-11-27 复验发现：它从来没绿过）。
+//   fileURLToPath 会正确解码，且是本仓其它脚本的写法（如 verify-interaction-fixes.mjs）。
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8').replace(/\r\n/g, '\n');
 
 let pass = 0;

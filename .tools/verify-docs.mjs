@@ -273,23 +273,52 @@ ok(
 /* B2（2026-11-21）：仓库改名后，.tools 里任何「可执行」的旧名都必须清掉。
  * ①②（deploy 自救地址 / verify-docs 死变量）都是同一类残留；只查注释不算，
  * 只盯两种会真发请求/真推仓库的写法。 */
-{
-  const offenders = [];
-  const walk = (dir) => {
-    for (const name of fs.readdirSync(dir)) {
-      const full = path.join(dir, name);
-      const st = fs.statSync(full);
-      if (st.isDirectory()) { walk(full); continue; }
-      if (!/\.(mjs|js|py|cjs)$/.test(name)) continue;
-      const src = fs.readFileSync(full, 'utf8');
-      if (/REPO\s*=\s*["']9-8["']/.test(src) || /github\.io\/9-8/.test(src)) {
-        offenders.push(path.relative(ROOT, full));
+  {
+    const offenders = [];
+    // ★ 2026-11-27 修：无环检测的递归 walk 会被 **Junction** 打死 ——
+    //   本机 `.tools/DailyHotApi/node_modules/morning-brief` 是一个指向 `D:\Agent`
+    //   的 junction ⇒ walk 进去 → 又是 .tools → 又进 junction ⇒ 无限递归 ⇒
+    //   这条门禁在本机**永远跑不完**（verify-all 300s 超时，单跑 >600s 仍在跑）。
+    //   两道防护：① lstat 见到符号链接/Junction 直接跳过（不进）；② 按 realpath 去重（防其它环）。
+    const visited = new Set();
+    const walk = (dir) => {
+      let real;
+      try {
+        real = fs.realpathSync(dir);
+      } catch {
+        return;
       }
-    }
-  };
-  walk(path.join(ROOT, '.tools'));
-  ok(offenders.length === 0, 'B4 .tools 里没有会真发请求的旧仓库名（9-8）', offenders.join(', '));
-}
+      if (visited.has(real)) return;
+      visited.add(real);
+      let names = [];
+      try {
+        names = fs.readdirSync(dir);
+      } catch {
+        return;
+      }
+      for (const name of names) {
+        const full = path.join(dir, name);
+        let st;
+        try {
+          st = fs.lstatSync(full);
+        } catch {
+          continue;
+        }
+        if (st.isSymbolicLink()) continue; // Junction / 符号链接：不进（会成环）
+        if (st.isDirectory()) {
+          walk(full);
+          continue;
+        }
+        if (!/\.(mjs|js|py|cjs)$/.test(name)) continue;
+        const src = fs.readFileSync(full, 'utf8');
+        if (/REPO\s*=\s*["']9-8["']/.test(src) || /github\.io\/9-8/.test(src)) {
+          offenders.push(path.relative(ROOT, full));
+        }
+      }
+    };
+    walk(path.join(ROOT, '.tools'));
+    ok(offenders.length === 0, 'B4 .tools 里没有会真发请求的旧仓库名（9-8）', offenders.join(', '));
+  }
 
 /* B5（2026-11-21）：文档里的同步键数量必须等于代码实际值。
  * 漂移过两次（18 / 45 都写过），靠人眼对不齐，直接比数组长度。 */
