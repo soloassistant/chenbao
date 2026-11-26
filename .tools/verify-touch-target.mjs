@@ -10,6 +10,15 @@
  * 基线：`.tools/touch-target-baseline.json`。门禁只拦「比基线更差」——
  * 既有 30 个去重缺陷已登记，修完一个就把基线调低，不许反弹。
  *
+ * ★ 2026-11-27：两处补强（复验实测驱动）
+ *   ① **宽度补上电脑版**：原来只跑 320/375/390 ⇒ 桌面布局（≥768）的命中区问题
+ *      **从没有门禁覆盖过**（实测桌面 <44 的处数是移动的 2–3 倍）。
+ *   ② **新增「命中区相交」判据**：原来只量「<44px」，**不量两个控件的有效命中区是否重叠**
+ *      ⇒ 「点控件的侧边命中隔壁」这种绕行完全抓不到（实测：papers 页桌面 21 对、
+ *      library 页 2 对，移动端反而更少 —— 桌面没人看，所以没人报）。
+ *      口径：有效命中区 = 元素矩形 + ::before 外扩（与 hit-expand-min 一致），
+ *      两两重叠 >2px（双向）且非祖先/后代关系 ⇒ 记为一次相交。
+ *
  * 用法: node .tools/verify-touch-target.mjs [--update-baseline]
  * 退出码: 0 通过 / 1 有新增违规 / 2 harness 失败
  */
@@ -22,29 +31,72 @@ import path from 'node:path';
 const ROOT = path.resolve(import.meta.dirname, '..');
 const PROBE = path.join(ROOT, '.tools', 'cdp-probe.mjs');
 const PORT = 8142;
-const BASELINE_FILE = path.join(ROOT, '.tools', 'touch-target-baseline.json');
+// 基线放 .tools/fixtures/ 而不是 .tools/ 根下：
+//   `.tools/*` 是默认忽略 + 白名单放行，白名单里**没有 *.json** ⇒ 放根下会静默不进仓
+//   ⇒ CI 拉不到基线 ⇒ 每个 key 都以当前值为基线 ⇒ **门禁恒绿、等于没有牙**
+//   （先例：.tools/dedupe-golden.json、.tools/fixtures/pref-pool.json 都是被跟踪的 json）
+const BASELINE_FILE = path.join(ROOT, '.tools', 'fixtures', 'touch-target-baseline.json');
 const UPDATE = process.argv.includes('--update-baseline');
 
-const PAGES = (process.env.TOUCH_PAGES ||
-  'pages/briefing/index,pages/inbox/index,pages/library/index,pages/calendar/index,pages/mine/index,pages/assistant/index,pages/ledger/index,pages/membership/index,pages/prefs/index'
-).split(',').filter(Boolean);
-const WIDTHS = [320, 375, 390];
+// 默认门禁集：主导航 9 页 + 4 个「相交重灾页」（papers / questionBank / questionBankImport / trade）
+//   —— 默认 13 页 × 4 档 ≈ 50 次探针（CI 里 browser job 的耗时可控）。
+//   全量 26 页 × 6 档走 `npm run verify:touch-target:all`（TOUCH_PAGES=all）。
+const ALL_PAGES = [
+  'pages/assistant/index', 'pages/briefing/index', 'pages/calendar/index', 'pages/inbox/index',
+  'pages/learn/index', 'pages/learnCommunity/index', 'pages/learnDetail/index', 'pages/ledger/index',
+  'pages/library/index', 'pages/membership/index', 'pages/mine/index', 'pages/mockExam/index',
+  'pages/mockExamResult/index', 'pages/notify/index', 'pages/papers/index', 'pages/prefs/index',
+  'pages/questionBank/index', 'pages/questionBankAnswer/index', 'pages/questionBankImport/index',
+  'pages/questionBankMistakes/index', 'pages/report/index', 'pages/search/index', 'pages/shopping/index',
+  'pages/sport/index', 'pages/sxm/index', 'pages/trade/index',
+];
+// `--all`：全量 26 页 × 6 档（320/375/390/768/1280/1440），用于一次扫完所有页面的桌面/移动命中区
+const ALL = process.argv.includes('--all');
+const PAGES = (ALL ? ALL_PAGES.join(',') : (process.env.TOUCH_PAGES ||
+  'pages/briefing/index,pages/inbox/index,pages/library/index,pages/calendar/index,pages/mine/index,pages/assistant/index,pages/ledger/index,pages/membership/index,pages/prefs/index,pages/papers/index,pages/questionBank/index,pages/questionBankImport/index,pages/trade/index'
+)).split(',').filter(Boolean);
+// 宽度档：移动 320/375/390 + 电脑版 1280（桌面默认档）；
+//   768 / 1440 留给全量扫描（--all）。
+const WIDTHS = (process.env.TOUCH_WIDTHS || (ALL ? '320,375,390,768,1280,1440' : '320,375,390,1280'))
+  .split(',').map((x) => parseInt(x, 10)).filter((x) => Number.isFinite(x));
 
 const EXPR = `(()=>{
-  const parse = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : 0; };
-  const eff = (el) => {
+  const effectiveBox = (el) => {
     const r = el.getBoundingClientRect();
     let l = r.left, t = r.top, rr = r.right, b = r.bottom;
-    const before = getComputedStyle(el, '::before');
-    if (before && before.content && before.content !== 'none' && before.position === 'absolute') {
-      const top = parse(before.top), right = parse(before.right), bottom = parse(before.bottom), left = parse(before.left);
-      // 负值才是外扩；百分比/auto 解析成 0，不影响结论
-      if (top < 0) t += top;
-      if (left < 0) l += left;
-      if (right < 0) rr -= right;
-      if (bottom < 0) b -= bottom;
+    const cs = getComputedStyle(el, '::before');
+    if (cs && cs.content && cs.content !== 'none' && cs.content !== 'normal' && cs.position === 'absolute') {
+      // ★ 2026-11-27 修（测量口径 bug）：hit-expand-min 的 ::before 是
+      //   「top:50% + height:44PX + transform:translateY(-50%)」⇒ 命中带是**居中**的。
+      //   原实现只读 computed 的 top/bottom、**漏了 transform** ⇒ 把带子算低了 22px
+      //   ⇒ 相交量被高估（papers 桌面报 21 对、真实只有 3px 级）。
+      // 现在把 translateY 解析出来一起算。
+      let ty = 0;
+      const mm = /matrix\(([^)]+)\)/.exec(cs.transform || '');
+      if (mm) {
+        const p = mm[1].split(',').map((x) => parseFloat(x));
+        if (p.length >= 6 && Number.isFinite(p[5])) ty = p[5];
+      }
+      const len = (v, base) => {
+        if (!v || v === 'auto') return null;
+        const pm = /^(-?[\d.]+)%$/.exec(String(v).trim());
+        if (pm) return parseFloat(pm[1]) / 100 * base;
+        const n = parseFloat(v);
+        return Number.isFinite(n) ? n : null;
+      };
+      const top = len(cs.top, r.height), bottom = len(cs.bottom, r.height), h = len(cs.height, r.height);
+      let bt = null, bb = null;
+      if (top != null && h != null) { bt = t + top + ty; bb = bt + h; }
+      else if (bottom != null && h != null) { bb = b - bottom - ty; bt = bb - h; }
+      const left = len(cs.left, r.width), right = len(cs.right, r.width), w = len(cs.width, r.width);
+      let bl = null, br = null;
+      if (left != null && w != null) { bl = l + left; br = bl + w; }
+      else if (right != null && w != null) { br = r - right; bl = br - w; }
+      if (bt != null && bb != null && bl != null && br != null) {
+        l = Math.min(l, bl); t = Math.min(t, bt); rr = Math.max(rr, br); b = Math.max(b, bb);
+      }
     }
-    return { w: Math.round((rr - l) * 10) / 10, h: Math.round((b - t) * 10) / 10 };
+    return { l, t, r: rr, b, w: Math.round((rr - l) * 10) / 10, h: Math.round((b - t) * 10) / 10 };
   };
   const visible = (el) => {
     const cs = getComputedStyle(el);
@@ -59,21 +111,60 @@ const EXPR = `(()=>{
     el.getAttribute('role') === 'button' ||
     el.hasAttribute('data-pressable') ||
     el.hasAttribute('tabindex') && el.getAttribute('tabindex') === '0';
-  const out = [];
+  // 被祖先 overflow 裁掉的元素**不可点**（视觉上不在那里），量它的矩形是假阳性
+  // （例：library 的分类 chip 排在 .chipScroll{overflow:hidden} 里，超出部分点不到）
+  const clippedAway = (el) => {
+    const r = el.getBoundingClientRect();
+    let top = r.top, bottom = r.bottom, left = r.left, right = r.right;
+    let p = el.parentElement;
+    while (p) {
+      const cs = getComputedStyle(p);
+      if (cs.overflowY !== 'visible') { top = Math.max(top, p.getBoundingClientRect().top); bottom = Math.min(bottom, p.getBoundingClientRect().bottom); }
+      if (cs.overflowX !== 'visible') { left = Math.max(left, p.getBoundingClientRect().left); right = Math.min(right, p.getBoundingClientRect().right); }
+      p = p.parentElement;
+    }
+    return (right - left) <= 1 || (bottom - top) <= 1;
+  };
+  const small = [];
+  const items = [];
   for (const el of document.querySelectorAll('*')) {
     if (!isInteractive(el) || !visible(el)) continue;
     if (el.closest('[disabled], [aria-disabled="true"]')) continue;
-    const e = eff(el);
-    if (e.w >= 44 && e.h >= 44) continue;
+    if (clippedAway(el)) continue;
+    const bx = effectiveBox(el);
     const cls = typeof el.className === 'string' ? el.className.split(' ')[0] : '';
-    out.push({ cls: cls.slice(0, 50), text: (el.textContent || '').trim().slice(0, 16), w: e.w, h: e.h });
+    if (bx.w < 44 || bx.h < 44) {
+      small.push({ cls: cls.slice(0, 50), text: (el.textContent || '').trim().slice(0, 16), w: bx.w, h: bx.h });
+    }
+    items.push({ el, bx, cls: cls.slice(0, 44), text: (el.textContent || '').trim().slice(0, 12) });
   }
-  return JSON.stringify(out);
+  // 命中区相交：「点控件的侧边命中隔壁」就是这里出来的
+  const overlaps = [];
+  for (let i = 0; i < items.length; i++) {
+    for (let j = i + 1; j < items.length; j++) {
+      const A = items[i], B = items[j];
+      if (A.el.contains(B.el) || B.el.contains(A.el)) continue;
+      const ox = Math.min(A.bx.r, B.bx.r) - Math.max(A.bx.l, B.bx.l);
+      const oy = Math.min(A.bx.b, B.bx.b) - Math.max(A.bx.t, B.bx.t);
+      if (ox > 2 && oy > 2) {
+        overlaps.push({ a: A.text + ' .' + A.cls, b: B.text + ' .' + B.cls, ox: Math.round(ox), oy: Math.round(oy) });
+      }
+    }
+  }
+  return JSON.stringify({ small, overlaps });
 })()`;
 
+// 测试态注入：伪造「已登录」会话 + **已同意隐私**。
+// ⚠️ 2026-11-27 修：原来种的是 `privacy-consent = {data:true}` —— 形状不对
+//   （`hasAgreedConsent()` 要的是 `{data:{agreed:true,version:LEGAL_CONSENT_VERSION}}`）
+//   ⇒ 每次量命中区，**合规同意层都盖在页面上**（遮罩的两个按钮也被量进去）
+//   ⇒ 量到的数字是「遮罩 + 页面」的混合值，与真实页面无关。
+const legalSrc = fs.readFileSync(path.join(ROOT, 'src', 'data', 'legal-consent.ts'), 'utf8');
+const legalConsentVersion = (legalSrc.match(/LEGAL_CONSENT_VERSION\s*=\s*'([^']+)'/) || [])[1] || '';
 const INIT = path.join(os.tmpdir(), `touch-init-${process.pid}.js`);
 fs.writeFileSync(INIT, `${fs.readFileSync(path.join(ROOT, '.tools', 'cdp-probe-session.js'), 'utf8')}
-try{localStorage.setItem('onboarded-v2', JSON.stringify({data:true}));localStorage.setItem('privacy-consent', JSON.stringify({data:true}));}catch(e){}`);
+try{localStorage.setItem('onboarded-v2', JSON.stringify({data:true}));
+localStorage.setItem('privacy-consent', JSON.stringify({data:{agreed:true,version:${JSON.stringify(legalConsentVersion)},time:Date.now()}}));}catch(e){}`);
 
 function waitServer(tries = 40) {
   return new Promise((resolve) => {
@@ -111,22 +202,31 @@ const probe = (page, width) => new Promise((resolve) => {
 
 const baseline = fs.existsSync(BASELINE_FILE)
   ? JSON.parse(fs.readFileSync(BASELINE_FILE, 'utf8'))
-  : { counts: {}, total: 0 };
-const next = { counts: {}, total: 0 };
+  : { counts: {}, overlaps: {}, total: 0 };
+const next = { counts: {}, overlaps: {}, samples: {}, total: 0 };
 let regressions = 0;
 
 for (const page of PAGES) {
   for (const w of WIDTHS) {
     const key = `${page}@${w}`;
     const out = await probe(page, w);
-    if (!Array.isArray(out)) { console.log(`FAIL ${key}：探针失败 ${out && out.error}`); regressions++; continue; }
-    next.counts[key] = out.length;
-    next.total += out.length;
-    const base = baseline.counts[key] ?? out.length; // 新页面默认以当前为基线
-    if (out.length > base) {
+    const small = Array.isArray(out) ? out : (out && Array.isArray(out.small) ? out.small : null);
+    const overlaps = (out && Array.isArray(out.overlaps)) ? out.overlaps : [];
+    if (!small) { console.log(`FAIL ${key}：探针失败 ${out && out.error}`); regressions++; continue; }
+    next.counts[key] = small.length;
+    next.overlaps[key] = overlaps.length;
+    next.samples[key] = overlaps.slice(0, 3);
+    const base = baseline.counts[key] ?? small.length; // 新页面默认以当前为基线
+    if (small.length > base) {
       regressions++;
-      console.log(`FAIL ${key}：${out.length} 处 <44（基线 ${base}）`);
-      for (const x of out.slice(0, 5)) console.log(`  "${x.text}" ${x.w}×${x.h} .${x.cls}`);
+      console.log(`FAIL ${key}：${small.length} 处 <44（基线 ${base}）`);
+      for (const x of small.slice(0, 5)) console.log(`  "${x.text}" ${x.w}×${x.h} .${x.cls}`);
+    }
+    const baseOv = (baseline.overlaps && baseline.overlaps[key] != null) ? baseline.overlaps[key] : overlaps.length;
+    if (overlaps.length > baseOv) {
+      regressions++;
+      console.log(`FAIL ${key}：命中区相交 ${overlaps.length} 对（基线 ${baseOv}）—— 点侧边会命中隔壁`);
+      for (const x of overlaps.slice(0, 5)) console.log(`  "${x.a}" × "${x.b}" 重叠 ${x.ox}×${x.oy}`);
     }
   }
 }
@@ -134,13 +234,23 @@ for (const page of PAGES) {
 try { fs.rmSync(INIT, { force: true }); } catch { /* ignore */ }
 server.kill();
 
+next.total = Object.values(next.counts).reduce((a, b) => a + b, 0);
 if (UPDATE) {
-  next.total = Object.values(next.counts).reduce((a, b) => a + b, 0);
   fs.writeFileSync(BASELINE_FILE, `${JSON.stringify(next, null, 2)}\n`);
-  console.log(`基线已更新：${next.total} 处（${PAGES.length} 页 × ${WIDTHS.length} 档）`);
+  console.log(`基线已更新：${next.total} 处 <44（${PAGES.length} 页 × ${WIDTHS.length} 档），命中区相交 ${Object.values(next.overlaps).reduce((a, b) => a + b, 0)} 对`);
   process.exit(0);
 }
 
-console.log(`\n有效命中区 <44：本次 ${next.total} / 基线 ${baseline.total}；新增超标 ${regressions} 组`);
+const ovTotal = Object.values(next.overlaps).reduce((a, b) => a + b, 0);
+console.log(`\n有效命中区 <44：本次 ${next.total} / 基线 ${baseline.total}；命中区相交 ${ovTotal} 对 / 基线 ${Object.values(baseline.overlaps || {}).reduce((a, b) => a + b, 0)} 对；新增超标 ${regressions} 组`);
+// 仍然存在的相交要能一眼看见（不只在 FAIL 时）⇒ 门禁要能回答"还剩什么"
+const leftovers = Object.keys(next.overlaps).filter((k) => next.overlaps[k] > 0);
+if (leftovers.length) {
+  console.log(`仍存在的命中区相交 ${leftovers.length} 个键（合计 ${ovTotal} 对）：`);
+  for (const k of leftovers) {
+    console.log(`  ${k}：${next.overlaps[k]} 对`);
+    for (const x of next.samples[k] || []) console.log(`    "${x.a}" × "${x.b}" 重叠 ${x.ox}×${x.oy}`);
+  }
+}
 console.log(regressions === 0 ? 'PASS（无新增）' : `FAIL ${regressions} 组`);
 process.exit(regressions === 0 ? 0 : 1);
