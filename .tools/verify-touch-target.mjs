@@ -61,6 +61,23 @@ const WIDTHS = (process.env.TOUCH_WIDTHS || (ALL ? '320,375,390,768,1280,1440' :
   .split(',').map((x) => parseInt(x, 10)).filter((x) => Number.isFinite(x));
 
 const EXPR = `(()=>{
+  // 祖先 overflow 裁剪区：被裁掉的部分**点不到** ⇒ 命中区必须与它求交
+  // （例：library 的分类 chip 排在 .chipScroll{overflow:hidden} 里，超出部分不可点；
+  //   不裁剪就会和右侧「来源 ⚙」入口量出假的相交）
+  const clipRect = (el) => {
+    let l = -Infinity, t = -Infinity, r = Infinity, b = Infinity;
+    let p = el.parentElement;
+    while (p) {
+      const cs = getComputedStyle(p);
+      if (cs.overflowY !== 'visible' || cs.overflowX !== 'visible') {
+        const pr = p.getBoundingClientRect();
+        if (cs.overflowY !== 'visible') { t = Math.max(t, pr.top); b = Math.min(b, pr.bottom); }
+        if (cs.overflowX !== 'visible') { l = Math.max(l, pr.left); r = Math.min(r, pr.right); }
+      }
+      p = p.parentElement;
+    }
+    return l === -Infinity ? null : { l, t, r, b };
+  };
   const effectiveBox = (el) => {
     const r = el.getBoundingClientRect();
     let l = r.left, t = r.top, rr = r.right, b = r.bottom;
@@ -96,6 +113,12 @@ const EXPR = `(()=>{
         l = Math.min(l, bl); t = Math.min(t, bt); rr = Math.max(rr, br); b = Math.max(b, bb);
       }
     }
+    // 与祖先裁剪区求交：不可见的部分点不到
+    const clip = clipRect(el);
+    if (clip) {
+      l = Math.max(l, clip.l); t = Math.max(t, clip.t);
+      rr = Math.min(rr, clip.r); b = Math.min(b, clip.b);
+    }
     return { l, t, r: rr, b, w: Math.round((rr - l) * 10) / 10, h: Math.round((b - t) * 10) / 10 };
   };
   const visible = (el) => {
@@ -111,27 +134,13 @@ const EXPR = `(()=>{
     el.getAttribute('role') === 'button' ||
     el.hasAttribute('data-pressable') ||
     el.hasAttribute('tabindex') && el.getAttribute('tabindex') === '0';
-  // 被祖先 overflow 裁掉的元素**不可点**（视觉上不在那里），量它的矩形是假阳性
-  // （例：library 的分类 chip 排在 .chipScroll{overflow:hidden} 里，超出部分点不到）
-  const clippedAway = (el) => {
-    const r = el.getBoundingClientRect();
-    let top = r.top, bottom = r.bottom, left = r.left, right = r.right;
-    let p = el.parentElement;
-    while (p) {
-      const cs = getComputedStyle(p);
-      if (cs.overflowY !== 'visible') { top = Math.max(top, p.getBoundingClientRect().top); bottom = Math.min(bottom, p.getBoundingClientRect().bottom); }
-      if (cs.overflowX !== 'visible') { left = Math.max(left, p.getBoundingClientRect().left); right = Math.min(right, p.getBoundingClientRect().right); }
-      p = p.parentElement;
-    }
-    return (right - left) <= 1 || (bottom - top) <= 1;
-  };
   const small = [];
   const items = [];
   for (const el of document.querySelectorAll('*')) {
     if (!isInteractive(el) || !visible(el)) continue;
     if (el.closest('[disabled], [aria-disabled="true"]')) continue;
-    if (clippedAway(el)) continue;
     const bx = effectiveBox(el);
+    if (bx.w <= 1 || bx.h <= 1) continue; // 被祖先裁掉 ⇒ 不可点
     const cls = typeof el.className === 'string' ? el.className.split(' ')[0] : '';
     if (bx.w < 44 || bx.h < 44) {
       small.push({ cls: cls.slice(0, 50), text: (el.textContent || '').trim().slice(0, 16), w: bx.w, h: bx.h });
