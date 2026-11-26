@@ -270,15 +270,17 @@ const KNOWN_GAPS = new Map([
       '同一张表两套身份 → weapp 注销按 openid 删不到 H5 写的那批。' +
       '修法是数据模型决策（H5 的反馈另起一张表，或两端统一 owner_id），不是客户端能改的。'
   ],
-  [
-    'I3b',
-    'H5 的「注销」只调 kv_clear（清 user_kv），而 H5 还会直接写 llm_events / feedback / ' +
-      'client_errors 三张表 ⇒ 这三张表在 H5 注销后原样留在云端（2026-10-29 审计实测）。' +
-      '修法：新增一个按 auth.uid() 删除的云函数（llm_events / feedback 的行都有 ' +
-      'owner_id = auth.uid()，技术上可按 owner 删），并把 H5 的注销调用切过去；' +
-      '但云函数当前无法部署验证（主体未注册），写上去只是「看起来查了」，属于假覆盖 —— ' +
-      '所以先登记为已知缺口，等有部署凭据再做。'
-  ]
+    [
+      'I3b',
+      'H5 的「注销」只调 kv_clear（清 user_kv），而 H5 还会直接写 llm_events / feedback / ' +
+        'support_tickets / client_errors **四张表** ⇒ 这四张表在 H5 注销后原样留在云端' +
+        '（2026-10-29 审计实测；2026-11-27 复验复核：线上版实测残留面为 ' +
+        'llm_events / feedback / support_tickets / client_errors —— 本条原写「三张表」已过期）。' +
+        '修法：新增一个按 auth.uid() 删除的云函数（llm_events / feedback 的行都有 ' +
+        'owner_id = auth.uid()，技术上可按 owner 删），并把 H5 的注销调用切过去；' +
+        '但云函数当前无法部署验证（主体未注册），写上去只是「看起来查了」，属于假覆盖 —— ' +
+        '所以先登记为已知缺口，等有部署凭据再做。'
+    ]
 ]);
 
 ok('I1a', 'I1 注销清单非空（解析没失效）', deleteCollections.length >= 10);
