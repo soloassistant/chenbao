@@ -71,7 +71,11 @@ const BROWSER = new Map([
   ['verify:inputs', 'cdp-probe 驱动真 Chrome，量所有输入框的左边缘/内边距/高度/溢出'],
   ['verify:layout-pages', 'cdp-probe 驱动真 Chrome，逐页量 5 个内页的面板几何与像素'],
   ['verify:overlap', 'cdp-probe 驱动真 Chrome，量文字可见矩形并检查两两重叠（papers / library）'],
-  ['verify:touch-target', 'cdp-probe 驱动真 Chrome，量 9 页 × 3 档视口的有效命中区（::before 外扩）']
+  ['verify:touch-target', 'cdp-probe 驱动真 Chrome，量 9 页 × 3 档视口的有效命中区（::before 外扩）'],
+  // 2026-11-27：全量命中区扫描（26 页 × 6 档，含桌面 768/1280/1440）。
+  // 同样需要真 Chrome，且**耗时约 20 分钟**（156 次探针，每次要拉起一次 Chrome）
+  // ⇒ 放在 BROWSER 组（默认套件不带 --with-browser 时跳过），并登记 CI 豁免。
+  ['verify:touch-target:all', 'cdp-probe 驱动真 Chrome，量 26 页 × 6 档视口（含桌面 768/1280/1440）的有效命中区与命中区相交；约 20 分钟，默认套件不带']
 ]);
 // 会临时改写源码，必须排在所有只读门禁之后（否则后面的门禁验的是被变异过的代码）。
 const MUTATING = new Map([['verify:mutation', '临时改写源码跑变异测试']]);
@@ -174,8 +178,15 @@ const CI_EXEMPT = new Map([
   ['verify:calendar-edit', '专项行为回归（日程编辑落库 + 回读校验，esbuild + stubs），由 verify:all 覆盖'],
   ['verify:local-write', '专项行为回归（账本/购物/收藏写盘失败必须显式失败，stubs），由 verify:all 覆盖'],
   ['verify:account-purge', '专项静态回归（v2 匿名收紧 / v3 注销清偿 SQL 与客户端接线），由 verify:all 覆盖'],
-  ['verify:content-safety', '专项行为回归（H5 AI 红线护栏 + 输入输出接线），由 verify:all 覆盖'],
-]);
+    ['verify:content-safety', '专项行为回归（H5 AI 红线护栏 + 输入输出接线），由 verify:all 覆盖'],
+    // 2026-11-27 新增：命中区**全量**扫描（26 页 × 6 档）。不接 CI 的理由是可核查的：
+    //   一次 156 次探针、每次拉起一次真 Chrome ⇒ 实测约 20 分钟（2026-11-27 实测 19 分钟），
+    //   远超 CI 单作业可接受的时长；checks 工作流里跑的是**默认集**
+    //   `npm run verify:touch-target`（13 页 × 4 档，含桌面 1280，几分钟内完成），
+    //   它与全量共用同一份基线 `.tools/fixtures/touch-target-baseline.json`
+    //   ⇒ 默认集覆盖不到的那几页，靠本地 `npm run verify:touch-target:all` 定期扫。
+    ['verify:touch-target:all', '全量命中区扫描约 20 分钟（156 次真 Chrome 探针），CI 只跑默认集 verify:touch-target（共用同一基线）'],
+  ]);
 
 export function checkCiParity(ciText, scripts, exempt = CI_EXEMPT) {
   // ⚠️ 必须先剥掉 YAML 注释再匹配。checks.yml 顶部有一整段「**故意不放进这里**」的说明，

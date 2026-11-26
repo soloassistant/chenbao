@@ -1234,13 +1234,20 @@ if (typeof feedMod.feedRetryDelay === 'function') {
     ) && read('src/store/language.en.ts').includes("'voice.startFailed':"));
 }
 
-/* M68（2026-11-23）：题库 chip 与真题行触控目标 ≥44px。 */
-{
-  const qb = read('src/pages/questionBank/shared.module.scss');
-  const papers = read('src/pages/papers/index.module.scss');
-  ok('M68a 题库 chip 用 hit-expand-min 扩到 44PX', qb.includes('hit-expand-min(44PX'));
-  ok('M68b 真题行最小高度 88rpx（≈44px）', papers.includes('min-height: 88rpx'));
-}
+  /* M68（2026-11-23）：题库 chip 与真题行触控目标 ≥44px。
+     2026-11-27 更新：chip 的命中区改为**实尺寸 44PX**（不再用 hit-expand 透明外扩——
+     44px 的带子会横向/纵向溢出到相邻 chip ⇒ 点侧边命中隔壁）⇒ 断言改成验**结果**、不验写法。 */
+  {
+    const qb = read('src/pages/questionBank/shared.module.scss');
+    const papers = read('src/pages/papers/index.module.scss');
+    const chipBlock = (qb.match(/\.chip\s*\{[^}]*\}/) || [''])[0];
+    ok('M68a 题库 chip 命中区 ≥44px（实尺寸 44PX，或 hit-expand-min 扩出 44PX）',
+      /hit-expand-min\(44PX/.test(chipBlock) ||
+      (/min-height:\s*44PX/.test(chipBlock) && /min-width:\s*44PX/.test(chipBlock)));
+    ok('M68c 题库 chip 不用透明外扩（命中区不许溢出到相邻 chip）',
+      !/hit-expand-min/.test(chipBlock) || /content:\s*none/.test(chipBlock));
+    ok('M68b 真题行最小高度 88rpx（≈44px）', papers.includes('min-height: 88rpx'));
+  }
 
 /* M69（2026-11-23）：社区点赞是可点元素，要有 44px 热区与键盘可达。 */
 {

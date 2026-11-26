@@ -638,9 +638,13 @@ jobs:
         # 2026-11-25：本门禁此前的 CI 豁免到期条件已满足（本 job 会构建 H5 产物）。
         run: npm run verify:startup-perf
 
-      - name: 有效命中区（320/375/390 三档）
-        # 口径 = 元素矩形 + ::before 外扩；基线只降不升，防「rpx 外扩在窄屏失效」回归。
-        run: npm run verify:touch-target
+        - name: 有效命中区（320/375/390 + 桌面 1280，含命中区相交判据）
+          # 口径 = 元素矩形 ∪ ::before 命中带（并与祖先 overflow 裁剪区求交）；基线只降不升。
+          # 2026-11-27：默认档位补上**电脑版 1280**（此前只跑移动三档 ⇒ 桌面布局从无门禁覆盖），
+          # 并新增「相邻控件命中区相交」判据（点控件侧边命中隔壁这类绕行原先结构性看不见）。
+          # 全量 26 页 × 6 档见 `npm run verify:touch-target:all`（约 20 分钟，CI 不跑，
+          # 豁免理由登记在 .tools/verify-all.mjs 的 CI_EXEMPT）。
+          run: npm run verify:touch-target
 
       - name: 文字两两重叠（papers / library）
         # 对比度门禁发现不了「文字被另一个元素盖住」；这里按可见矩形判，滚动容器裁掉的部分不算。
