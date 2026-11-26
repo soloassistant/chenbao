@@ -1575,6 +1575,14 @@ if (typeof feedMod.feedRetryDelay === 'function') {
     ws.includes("' + LLM_MATERIAL_WINDOW + '") && !ws.includes('（1-8）'));
   ok('M103j 守卫调用收口到 resolveIntelUrl（index.js 不再按 newsItems.length 判 ref 上界）',
     ws.includes('resolveIntelUrl(it, newsItems, cleanUrl)') && !/ref <= newsItems\.length/.test(ws));
+  // M103k：模块内部的守卫上界也必须用窗口常量。
+  //   为什么单独锁：来源校验（sourceInPool/sameAsRef）本身就能挡住"引用窗口外素材"，
+  //   所以只把上界改回 pool.length 时**行为不变**（无害变异，测试杀不死）。
+  //   但"上界与窗口同源"是口径不漂移的不变量，仍要用静态断言钉住 ——
+  //   否则哪天有人删掉来源校验，上界就会悄悄变成唯一的防线。
+  const intelUrlSrc = read('cloudfunctions/webSearch/intel-url.js');
+  ok('M103k 守卫上界用素材窗口（模块内不得脱离 LLM_MATERIAL_WINDOW）',
+    intelUrlSrc.includes('const maxRef = Math.min(LLM_MATERIAL_WINDOW, pool.length);'));
 }
 
 console.log(`\nPASS ${pass} / FAIL ${fail}（共 ${pass + fail} 条断言）`);
