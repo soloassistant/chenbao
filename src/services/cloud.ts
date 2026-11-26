@@ -150,21 +150,38 @@ export async function refreshHotspotPayload(): Promise<HotspotPayload | null> {
   const gen = ++hotspotGeneration
   hotspotCache = null
   hotspotInFlight = null
-  // 只给跨域实时源加时间戳：同源静态文件带 query 在部分托管上会 404 / 回落 index.html，
-  // 而它本来只在重新发布时才会变，绕缓存对它没有意义。
-  const [same, live] = await Promise.all([
-    fetchHotspotJson(SAME_ORIGIN_HOTSPOT_URL),
-    fetchHotspotJson(`${LIVE_HOTSPOT_URL}?t=${Date.now()}`)
-  ])
-  const picked = !same
-    ? live
-    : !live
-      ? same
-      : !same.updatedAt || !live.updatedAt
+  // ★ 2026-11-27（用户实测「刷新没反应」）：原先**并行**发同源 + 跨域两个请求，
+  //   页面要等**两个都回来**才出结果。而线上这两个 URL 其实是**同一个文件**
+  //   （copy-assets 就是从 gh-pages 拷的同源副本）⇒ 跨域那次纯属白付往返；
+  //   更要命的是跨域被墙/慢时要**等满 4s 超时**才回落 ⇒ 用户点了刷新，
+  //   4 秒内看不到任何反馈 ⇒ 表现为「点了没反应」。
+  //   改法与首屏路径（loadHotspotPayload）一致：**先取同源，够新就不问跨域**。
+  const same = await fetchHotspotJson(SAME_ORIGIN_HOTSPOT_URL)
+  const sameTs = same?.updatedAt ? Date.parse(same.updatedAt) : NaN
+  const sameUsable = !!same && same.items.length > 0
+  const sameFresh =
+    sameUsable && (!Number.isFinite(sameTs) || Date.now() - sameTs < HOTSPOT_FRESH_MS)
+  let picked: HotspotPayload | null = sameUsable ? same : null
+  if (!sameFresh) {
+    // 同源缺失或已过期：再问跨域实时源（本地预览 / 自托管时它才是更新的那份）。
+    // 只给跨域实时源加时间戳：同源静态文件带 query 在部分托管上会 404 / 回落 index.html，
+    // 而它本来只在重新发布时才会变，绕缓存对它没有意义。
+    const live = await fetchHotspotJson(`${LIVE_HOTSPOT_URL}?t=${Date.now()}`)
+    if (live && live.items.length) {
+      picked = !picked
         ? live
-        : Date.parse(live.updatedAt) > Date.parse(same.updatedAt)
+        : !picked.updatedAt || !live.updatedAt
           ? live
-          : same
+          : Date.parse(live.updatedAt) > Date.parse(picked.updatedAt)
+            ? live
+            : picked
+    }
+  }
+  if (!picked) {
+    // 两份都没有可用内容：最后试本地后端聚合接口（带后端部署时才有）
+    const local = await fetchHotspotJson(LOCAL_API_HOTSPOT_URL)
+    if (local && local.items.length) picked = local
+  }
   if (!picked) return null
   const filtered = applySourcePrefs(picked)
   if (!filtered) return null

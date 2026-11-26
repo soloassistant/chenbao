@@ -211,6 +211,9 @@ function LibraryPage() {
   const [news, setNews] = useState<HotspotNews[]>([]);
   const [hotMeta, setHotMeta] = useState<ReturnType<typeof getHotspotMeta>>(null);
   const [hotspotRefreshing, setHotspotRefreshing] = useState(false);
+  /** 刷新结果留痕（2026-11-27）：toast ~2 秒就没了，用户眼里"点了没反应" ⇒
+   *  结果另存一份常驻在页面上，直到下一次刷新。kind: updated / same / fail */
+  const [refreshNote, setRefreshNote] = useState<{ kind: 'updated' | 'same' | 'fail'; count?: number; updatedAt?: string } | null>(null);
   const refreshingRef = useRef(false);
   /** 视频精选（2026-10-25）：webSearch action=videoNews 的 B 站热榜；空数组 = 板块隐藏 */
   const [videos, setVideos] = useState<HotspotNews[]>([]);
@@ -562,6 +565,13 @@ function LibraryPage() {
    * 主动取新（2026-11-19）：GH Actions 的 30 分钟 cron 实测被排队到 8 小时一次，
    * 惰性「35 分钟内不查远端」救不了。手动点或每 10 分钟在页面可见时静默取一次，
    * 两份源里挑 updatedAt 更新的那份；失败保留现有列表并如实提示。
+   *
+   * ★ 2026-11-27（用户实测「刷新之后没有反应」）：H5 上这份数据来自**静态快照**
+   *   （cron 每 30 分钟往 gh-pages 推一次 api/hotspot.json），不是实时聚合；
+   *   小程序端走云函数 webSearch 才是实时 RSS 聚合 ⇒ **两端行为本来就不一致**。
+   *   所以刷新多半真的"没有新内容可取"，而反馈只有一个 ~2 秒就消失的 toast ⇒
+   *   用户眼里就是"点了没反应"。现在把结果**留在页面上**（refreshNote），
+   *   并说清是"已更新 / 已是最新（数据多久前）/ 失败"。
    */
   const handleRefreshHotspot = useCallback(
     async (silent = false) => {
@@ -573,26 +583,36 @@ function LibraryPage() {
         const payload = await refreshHotspotPayload();
         if (!payload) {
           if (!silent) Taro.showToast({ title: t('library.refreshFail'), icon: 'none' });
+          if (!silent) setRefreshNote({ kind: 'fail' });
           return;
         }
+        const beforeIds = new Set(news.map((n) => n.id));
+        const freshCount = payload.items.filter((n) => !beforeIds.has(n.id)).length;
         setNews(filterBlocked(payload.items, blockRules));
         const nextMeta = getHotspotMeta();
         setHotMeta(nextMeta);
+        const changed = !!nextMeta?.updatedAt && nextMeta.updatedAt !== before;
         if (!silent) {
           Taro.showToast({
-            title: nextMeta?.updatedAt && nextMeta.updatedAt !== before ? t('library.refreshDone') : t('library.refreshSame'),
+            title: changed ? t('library.refreshDone') : t('library.refreshSame'),
             icon: 'none'
           });
+          setRefreshNote(
+            changed
+              ? { kind: 'updated', count: freshCount }
+              : { kind: 'same', updatedAt: nextMeta?.updatedAt || '' }
+          );
         }
       } catch (err) {
         console.warn('[LibraryPage] hotspot refresh failed:', err);
         if (!silent) Taro.showToast({ title: t('library.refreshFail'), icon: 'none' });
+        if (!silent) setRefreshNote({ kind: 'fail' });
       } finally {
         refreshingRef.current = false;
         setHotspotRefreshing(false);
       }
     },
-    [blockRules, hotMeta?.updatedAt, t]
+    [blockRules, hotMeta?.updatedAt, t, news]
   );
 
   // 页面开着时每 10 分钟静默取新一次；切后台不请求
@@ -1463,6 +1483,22 @@ function LibraryPage() {
                   return ` · ${t('library.dataSources')}${shown}${rest > 0 ? t('library.dataSourcesMore').replace('{n}', String(rest)) : ''}`;
                 })()}
               </Text>
+              {/* 2026-11-27：刷新结果**留痕**。toast 只活 ~2 秒，而"刷新"多半真的
+                  没有新内容可取（H5 取的是 cron 每 30 分钟推的静态快照）⇒
+                  只弹 toast 时，用户看到的就是"点了没反应"。这里常驻一行，
+                  说清是「已更新 / 已是最新（数据多久前）/ 刷新失败」。 */}
+              {refreshNote ? (
+                <View className={styles.refreshNote}>
+                  {refreshNote.kind === 'updated'
+                    ? t('library.refreshNoteUpdated').replace('{n}', String(refreshNote.count ?? 0))
+                    : refreshNote.kind === 'same'
+                      ? t('library.refreshNoteSame').replace(
+                          '{t}',
+                          refreshNote.updatedAt ? fromNow(refreshNote.updatedAt) : t('library.dataUpdatedUnknown')
+                        )
+                      : t('library.refreshNoteFail')}
+                </View>
+              ) : null}
             </View>
           ) : null}
           {/* 竞品分析 L2：aiFilterEnabled=false 时不渲染 AI 精选面板（不展示 AI 筛选标记，列表即全部） */}

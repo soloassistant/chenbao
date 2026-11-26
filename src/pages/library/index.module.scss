@@ -127,10 +127,19 @@
   @include hit-expand-min(44PX, 8PX);
 }
 
-.dataMetaText {
-  font-size: $font-size-xs;
-  color: $color-text-tertiary; // 5.02:1（原误用禁用灰 1.5:1）
-}
+  .dataMetaText {
+    font-size: $font-size-xs;
+    color: $color-text-tertiary; // 5.02:1（原误用禁用灰 1.5:1）
+  }
+
+  /* 2026-11-27：刷新结果留痕行（常驻）。toast ~2 秒就消失，用户眼里"点了没反应"
+     ⇒ 结果必须留在页面上。视觉是 meta 行的同族小字，不能抢列表的注意力。 */
+  .refreshNote {
+    display: block;
+    margin-top: 4rpx;
+    font-size: $font-size-xs;
+    color: $color-text-tertiary;
+  }
 
 /* 2026-11-03（J3）：桌面阅读列与右侧辅助栏。
    手机/平板（<1024）保持单列原样，辅助栏不渲染（display:none）。 */

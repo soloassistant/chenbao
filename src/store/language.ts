@@ -804,9 +804,14 @@ const zh = {
   'library.hotHint': '按你的偏好聚合 · 标注来源',
   'library.refresh': '刷新',
   'library.refreshing': '刷新中…',
-  'library.refreshDone': '已更新',
-  'library.refreshSame': '暂无更新',
-  'library.refreshFail': '刷新失败，稍后再试',
+    'library.refreshDone': '已更新',
+    'library.refreshSame': '暂无更新',
+    'library.refreshFail': '刷新失败，稍后再试',
+    // 2026-11-27：刷新结果留痕（H5 上热点是 cron 每 30 分钟推的静态快照，
+    // 手动刷新多半真的"没有新内容" ⇒ 必须说清楚，而不是只弹一个转瞬即逝的 toast）。
+    'library.refreshNoteUpdated': '已刷新 · 新增 {n} 条',
+    'library.refreshNoteSame': '已刷新 · 暂无新内容（数据 {t}，每 30 分钟聚合一次）',
+    'library.refreshNoteFail': '刷新失败 · 网络或数据源不可用，已保留原列表',
   'library.dataUpdated': '数据更新于',
   'library.dataUpdatedUnknown': '更新时间未知',
   'library.dataStale': '离线缓存 · 实时源暂时不可用',

@@ -759,9 +759,14 @@ export const en: Record<LangKey, string> = {
   'library.hotHint': 'Curated by your interests · sources labeled',
   'library.refresh': 'Refresh',
   'library.refreshing': 'Refreshing…',
-  'library.refreshDone': 'Updated',
-  'library.refreshSame': 'No newer data yet',
-  'library.refreshFail': 'Refresh failed, try again later',
+    'library.refreshDone': 'Updated',
+    'library.refreshSame': 'No newer data yet',
+    'library.refreshFail': 'Refresh failed, try again later',
+    // 2026-11-27: keep the refresh result on the page (H5 hotspot data is a
+    // cron-published snapshot every 30 min, so "no new items" is the normal case).
+    'library.refreshNoteUpdated': 'Refreshed · {n} new item(s)',
+    'library.refreshNoteSame': 'Refreshed · nothing new (data from {t}; aggregated every 30 min)',
+    'library.refreshNoteFail': 'Refresh failed · network or source unavailable, list kept as-is',
   'library.dataUpdated': 'Data updated ',
   'library.dataUpdatedUnknown': 'Update time unknown',
   'library.dataStale': 'offline cache · live sources unavailable',
