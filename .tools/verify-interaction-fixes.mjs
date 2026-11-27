@@ -1718,6 +1718,35 @@ if (typeof feedMod.feedRetryDelay === 'function') {
       srs.isMastered({ stage: 2, dueAt: now, lapses: 0, streak: 2, lastAt: now }) === false &&
       srs.isMastered(undefined) === false);
   }
+  /* M107（2026-11-27）：「省钱 → 记账」的接线 —— 购物清单里已买的条目能一键记一笔。
+     守的是三件容易被改坏的事：
+       ① 金额口径 = **各平台比价记录里的最低价**（这才是"省下来的那笔"），
+          改成最高价就等于按贵的那家记账 ⇒ 用户的账会虚高；
+       ② 分类必须是「购物」（cat_shopping）且方向=支出 ⇒ 写成别的类或方向错会被 addEntry 拒；
+       ③ 只在**已买**时出现按钮 —— 清单是"想买"，账本是"已花"，混在一起会污染月度统计。 */
+  {
+    const shop = read('src/pages/shopping/index.tsx');
+    ok('M107a 记一笔写进账本（走 apiLedgerAdd）', shop.includes('apiLedgerAdd('), '');
+    ok('M107b 金额取各平台比价记录里的**最低价**',
+        shop.includes('Math.min(...prices)') && !shop.includes('Math.max(...prices)'), '');
+    ok('M107c 分类是「购物」且方向=支出',
+      shop.includes("LEDGER_CATEGORY_SHOPPING = 'cat_shopping'") &&
+        shop.includes("kind: 'expense'"), '');
+    ok('M107d 按钮只在已买条目上出现',
+      /item\.bought\s*\?\s*\(/.test(shop) && shop.includes('recordExpense(item)'), '');
+    ok('M107e 没有比价也没有目标价时会问用户金额（不编金额）',
+      shop.includes("kind: 'expense'") && shop.includes('recordExpenseAmountTitle'), '');
+    ok('M107f 记一笔失败有提示（不静默）',
+      shop.includes('recordExpenseFail'), '');
+    const zhS = read('src/store/language.ts');
+    const enS = read('src/store/language.en.ts');
+    for (const k of ['recordExpense', 'recordExpenseDone', 'recordExpenseFail', 'recordExpenseAmountTitle', 'recordExpenseAmountPlaceholder']) {
+        ok(`M107g i18n 双语存在：shopping.${k}`,
+          zhS.includes(`'shopping.${k}':`) && enS.includes(`'shopping.${k}':`), '');
+    }
+  }
+
+
 
   console.log(`\nPASS ${pass} / FAIL ${fail}（共 ${pass + fail} 条断言）`);
 process.exit(fail === 0 ? 0 : 1);
