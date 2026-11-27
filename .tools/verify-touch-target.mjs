@@ -38,6 +38,21 @@ const PORT = 8142;
 const BASELINE_FILE = path.join(ROOT, '.tools', 'fixtures', 'touch-target-baseline.json');
 const UPDATE = process.argv.includes('--update-baseline');
 
+/**
+ * 固定输入：测量期间用仓库内的**冻结夹具**当热点数据。
+ * 为什么（实测）：晨报页 / 热点页渲染的是**当前热点快照**，条目数与文字长度随数据变化
+ *   ⇒ 同一份代码在不同构建产物下量出的「<44 处数」会漂（实测 briefing@1280：6 → 10）
+ *   ⇒ 门禁会"因为数据变了"而飘红 —— 一个会飘的门禁比没有门禁更坏。
+ * 先例：`.tools/analyze-intel.js` 在 CI 里同样改用 `.tools/fixtures/hotspot-sample.json`。
+ *
+ * ⚠️ 2026-11-27：**不碰 dist**。
+ *   原实现把夹具拷进 dist/api/hotspot.json、测完再还原 ⇒ 与**并行跑的其他门禁**抢同一份产物：
+ *   实测把 verify:a11y-keyboard 的「卡片配图」判据打红过（夹具整份无图）。
+ *   现在由静态服务按环境变量只对本进程提供夹具（见 .tools/static-server.js 的 HOTSPOT_FIXTURE），
+ *   dist 一个字节都不动 ⇒ 与谁并行都不会互相干扰。
+ */
+const HOTSPOT_FIXTURE = path.join(ROOT, '.tools', 'fixtures', 'hotspot-sample.json');
+
 // 默认门禁集：主导航 9 页 + 4 个「相交重灾页」（papers / questionBank / questionBankImport / trade）
 //   —— 默认 13 页 × 4 档 ≈ 50 次探针（CI 里 browser job 的耗时可控）。
 //   全量 26 页 × 6 档走 `npm run verify:touch-target:all`（TOUCH_PAGES=all）。
@@ -228,18 +243,7 @@ const server = spawn(process.execPath, [path.join(ROOT, '.tools', 'static-server
 });
 if (!(await waitServer())) { console.log('SKIP：静态服务没起来'); server.kill(); process.exit(2); }
 
-  // ── 固定输入：测量期间用仓库内的**冻结夹具**当热点数据 ──────────────────
-  // 为什么（实测）：晨报页 / 热点页渲染的是**当前热点快照**，条目数与文字长度随数据变化
-  //   ⇒ 同一份代码在不同构建产物下量出的「<44 处数」会漂（实测 briefing@1280：6 → 10）
-  //   ⇒ 门禁会"因为数据变了"而飘红 —— 一个会飘的门禁比没有门禁更坏。
-  // 先例：`.tools/analyze-intel.js` 在 CI 里同样改用 `.tools/fixtures/hotspot-sample.json`。
-  //
-  // ⚠️ 2026-11-27 改法：**不碰 dist**。
-  //   原实现把夹具拷进 dist/api/hotspot.json、测完再还原 ⇒ 与**并行跑的其他门禁**抢同一份产物：
-  //   实测把 verify:a11y-keyboard 的「卡片配图」判据打红过（夹具整份无图）。
-  //   现在由静态服务按环境变量只对本进程提供夹具（见 .tools/static-server.js 的 HOTSPOT_FIXTURE），
-  //   dist 一个字节都不动 ⇒ 与谁并行都不会互相干扰。
-  const HOTSPOT_FIXTURE = path.join(ROOT, '.tools', 'fixtures', 'hotspot-sample.json');
+  // ── 固定输入：见文件头 HOTSPOT_FIXTURE 的说明（只对本进程的静态服务生效，不改 dist）──
   if (fs.existsSync(HOTSPOT_FIXTURE)) {
     console.log(`已固定输入：热点数据用冻结夹具（${path.relative(ROOT, HOTSPOT_FIXTURE)}，只对本进程的静态服务生效）`);
   }
