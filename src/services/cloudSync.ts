@@ -24,7 +24,7 @@ import Taro from '@tarojs/taro';
 import { getSession, onAuthStateChange } from './cloudAuth';
 import { kvDeleteKeys, kvGetAll, kvGetVersions, kvSetMany } from './cloudDb';
 import type { KvRow, KvVersion } from './cloudDb';
-import { classifyPull, mergeConflicts, withoutConflicts, valueHash, type SyncConflict } from '../utils/syncConflict';
+import { classifyPullWithSkew, estimateClockSkew, isClockSkewed, mergeConflicts, withoutConflicts, valueHash, type ClockSample, type SyncConflict } from '../utils/syncConflict';
 
 const META_KEY = 'cloud-sync-meta'; // { [storageKey]: ts } 本地各 key 最后一次确认同步的时间
 const CONFIRM_KEY = 'cloud-sync-confirm'; // { [storageKey]: hash } 各 key 上次成功推送的值哈希（冲突检测用）
@@ -462,14 +462,84 @@ export function dismissSyncOwnerNotice(): void {
   emitOwnerNotice();
 }
 
-/** 订阅换账号提示：订阅时立即回调一次当前值，返回取消订阅函数 */
-export function subscribeSyncOwnerNotice(cb: (notice: SyncOwnerNotice | null) => void): () => void {
-  ownerNoticeListeners.add(cb);
-  cb(ownerNoticeCache);
-  return () => {
-    ownerNoticeListeners.delete(cb);
-  };
-}
+  /** 订阅换账号提示：订阅时立即回调一次当前值，返回取消订阅函数 */
+  export function subscribeSyncOwnerNotice(cb: (notice: SyncOwnerNotice | null) => void): () => void {
+    ownerNoticeListeners.add(cb);
+    cb(ownerNoticeCache);
+    return () => {
+      ownerNoticeListeners.delete(cb);
+    };
+  }
+
+  /* ---------------- 设备时钟偏差提示（G12，2026-11-27） ----------------
+   *
+   * 为什么要单独提示：整条「新者赢」都建立在 `client_ts`（**写入设备**的时钟）上。
+   * 设备时钟被改 / 时区错 / NTP 没同步时，另一台设备的修改会被**静默覆盖**
+   * （本地干净 → 走 overwrite，连冲突提示都不出）⇒ 用户的数据就这么没了。
+   * 修复：拿服务端写库时间（updated_at）当参照，偏差超过阈值就不许静默覆盖，
+   * 一律降级成冲突交给用户裁决 —— 并且**如实告诉用户去校准时间**。
+   */
+  export interface SyncClockSkewNotice {
+    /** 设备时钟 − 服务端时钟（ms，正数 = 设备快） */
+    skewMs: number;
+    /** 本次采样条数 */
+    samples: number;
+    at: number;
+  }
+
+  const CLOCK_SKEW_KEY = 'cloud-sync-clock-skew';
+  const clockSkewListeners = new Set<(n: SyncClockSkewNotice | null) => void>();
+  let clockSkewCache: SyncClockSkewNotice | null = rawGetJSON<SyncClockSkewNotice | null>(CLOCK_SKEW_KEY, null);
+
+  function emitClockSkew(): void {
+    const snapshot = clockSkewCache;
+    clockSkewListeners.forEach((cb) => {
+      try {
+        cb(snapshot);
+      } catch (err) {
+        console.error('[cloudSync] clock skew listener failed:', err);
+      }
+    });
+  }
+
+  /** 当前待展示的时钟偏差提示（供 UI 订阅前读取） */
+  export function getSyncClockSkew(): SyncClockSkewNotice | null {
+    return clockSkewCache;
+  }
+
+  /** 用户确认看到（或已校准时间）后清掉提示 */
+  export function dismissSyncClockSkew(): void {
+    if (!clockSkewCache) return;
+    clockSkewCache = null;
+    rawSet(CLOCK_SKEW_KEY, '');
+    emitClockSkew();
+  }
+
+  /** 订阅时钟偏差提示：订阅时立即回调一次当前值 */
+  export function subscribeSyncClockSkew(cb: (n: SyncClockSkewNotice | null) => void): () => void {
+    clockSkewListeners.add(cb);
+    cb(clockSkewCache);
+    return () => {
+      clockSkewListeners.delete(cb);
+    };
+  }
+
+  /** 记录一次偏差观测：超过阈值才提示（正常偏差不该打扰用户） */
+  function noteClockSkew(skewMs: number, samples: number): void {
+    if (!isClockSkewed(skewMs)) return;
+    const minutes = Math.round(Math.abs(skewMs) / 60000);
+    // console.error 而非 console.warn：后者会被生产构建剔除，线上零痕迹（铁律）
+    console.error(
+      `[cloudSync] 设备时钟与服务端相差约 ${minutes} 分钟（${skewMs > 0 ? '设备快' : '设备慢'}）` +
+      '⇒ "新者赢"的判定不可信，本轮已改为由用户裁决'
+    );
+    const prev = clockSkewCache;
+    if (prev && Math.abs(prev.skewMs - skewMs) < 60 * 1000) return; // 没变化就不重复提示
+    clockSkewCache = { skewMs, samples, at: Date.now() };
+    rawSet(CLOCK_SKEW_KEY, JSON.stringify(clockSkewCache));
+    emitClockSkew();
+  }
+
 
 /* ---------------- 单键超限提示（2026-11-04，缺陷 X5：512KB 静默丢弃） ----------------
  *
@@ -1115,13 +1185,25 @@ export function subscribeSyncApplied(cb: SyncAppliedHandler): () => void {
  *
  * 抽成纯函数是为了可单测：传输层从 /api 换成云数据库后，**合并口径保持不变**。
  */
-function applyRemoteData(remote: KvRow[]): number {
-  const meta = readMeta();
-  const confirm = readConfirm();
-  const newConflicts: SyncConflict[] = [];
-  let restored = 0;
-  /** 本次真正写进本机的 key（2026-11-05 SY-03）：供「已应用」事件通知页面重读 */
-  const appliedKeys: string[] = [];
+  function applyRemoteData(remote: KvRow[]): number {
+    const meta = readMeta();
+    const confirm = readConfirm();
+    const newConflicts: SyncConflict[] = [];
+    let restored = 0;
+    /** 本次真正写进本机的 key（2026-11-05 SY-03）：供「已应用」事件通知页面重读 */
+    const appliedKeys: string[] = [];
+    // G12（2026-11-27）：先估「设备时钟 − 服务端时钟」的偏差。
+    // client_ts 是写入设备的时钟；设备时钟一偏，"新者赢"就判错 ⇒ 别的设备的修改会被
+    // **静默覆盖**（本地干净时走 overwrite，连冲突提示都不出）。服务端写库时本来就有
+    // updated_at（DEFAULT now()）⇒ 拿它当参照，偏差过大就不许静默覆盖。
+    const skewSamples: ClockSample[] = [];
+    for (const row of remote) {
+      if (row && typeof row.clientTs === 'number' && typeof row.serverTs === 'number') {
+        skewSamples.push({ clientTs: row.clientTs, serverTs: row.serverTs });
+      }
+    }
+    const skewMs = estimateClockSkew(skewSamples);
+    if (skewSamples.length >= 2) noteClockSkew(skewMs, skewSamples.length);
   for (const row of remote) {
     if (!row || typeof row.key !== 'string' || !('value' in row)) continue;
     // 缺陷 B3：墓碑行（`<key>#deletedAt`）——显式删除的唯一可信来源。
@@ -1138,7 +1220,7 @@ function applyRemoteData(remote: KvRow[]): number {
       const localRaw = rawGet(base);
       const localValue = localRaw ? taroUnwrap(localRaw) : undefined;
       const placeholder = REMOVE_PLACEHOLDER[base] ?? [];
-      const outcome = classifyPull({ remoteTs, metaTs, localValue, confirmedHash: confirm[base] });
+      const outcome = classifyPullWithSkew({ remoteTs, metaTs, localValue, confirmedHash: confirm[base], skewMs });
       if (outcome === 'skip') continue;
       if (outcome === 'conflict') {
         newConflicts.push({
@@ -1178,7 +1260,7 @@ function applyRemoteData(remote: KvRow[]): number {
       console.warn('[cloudSync] 远端为空数组，拒绝覆盖本地非空数据:', row.key);
       continue;
     }
-    const outcome = classifyPull({ remoteTs, metaTs, localValue, confirmedHash: confirm[row.key] });
+    const outcome = classifyPullWithSkew({ remoteTs, metaTs, localValue, confirmedHash: confirm[row.key], skewMs });
     if (outcome === 'skip') continue;
     if (outcome === 'conflict') {
       // 双端都有未同步修改：不覆盖任何一端，留给用户裁决（remoteValue 快照供「采用云端」落地）

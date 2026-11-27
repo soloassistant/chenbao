@@ -72,21 +72,48 @@ if (d) {
   t('合并冲突：同键旧 localTs 不覆盖新记录', JSON.stringify(d.mergeResult) === JSON.stringify(['a:1', 'b:2']), JSON.stringify(d.mergeResult));
   t('合并冲突：同键新 localTs 胜出', JSON.stringify(d.mergeNewerWins) === JSON.stringify(['a:2']), JSON.stringify(d.mergeNewerWins));
   t('移除冲突：只删指定键', JSON.stringify(d.withoutResult) === JSON.stringify(['b']), JSON.stringify(d.withoutResult));
+
+  // G12（2026-11-27）：冲突判定不能只信写入设备的本地时钟
+  t('时钟偏差：正常量级（+0.1s）估计值很小', Math.abs(d.skewNormal) <= 1000, String(d.skewNormal));
+  t('时钟偏差：设备快 1 小时 ⇒ 估计为负且约 -1h', d.skewDeviceAhead <= -3500000 && d.skewDeviceAhead >= -3700000, String(d.skewDeviceAhead));
+  t('时钟偏差：离群行不影响中位数（抗离群）', Math.abs(d.skewWithOutlier) <= 1000, String(d.skewWithOutlier));
+  t('时钟偏差：无采样 ⇒ 0', d.skewEmpty === 0, String(d.skewEmpty));
+  t('时钟偏差判定：1 分钟不算偏、1 小时算偏', d.skewedSmall === false && d.skewedBig === true, `${d.skewedSmall}/${d.skewedBig}`);
+  t('★偏差过大 + 本地干净 ⇒ 不静默覆盖，改判 conflict', d.pullOverwriteCleanSkewed === 'conflict', d.pullOverwriteCleanSkewed);
+  t('偏差正常 + 本地干净 ⇒ 照旧 overwrite', d.pullOverwriteCleanNotSkewed === 'overwrite', d.pullOverwriteCleanNotSkewed);
+  t('偏差过大 + 本机无此键 ⇒ 照旧 restore（不破坏任何东西）', d.pullRestoreSkewed === 'restore', d.pullRestoreSkewed);
+  t('偏差过大 + 远端不比本地新 ⇒ 照旧 skip（不破坏）', d.pullSkipSkewed === 'skip', d.pullSkipSkewed);
 }
 
 // ---- B1. cloudSync 接线（读源码）----
 const syncSrc = read('src/services/cloudSync.ts');
-t('cloudSync 引入 classifyPull', syncSrc.includes("import { classifyPull, mergeConflicts, withoutConflicts, valueHash"), 'import');
+// 2026-11-27（G12）：判定改走 classifyPullWithSkew（时钟偏差过大时不静默覆盖），
+//   但"判定必须来自纯模块 utils/syncConflict"这条不变 ⇒ 断言按意图收紧，不锁死 import 写法。
+t('cloudSync 引入 syncConflict 的判定与合并工具',
+  /from '\.\.\/utils\/syncConflict'/.test(syncSrc) &&
+  syncSrc.includes('classifyPullWithSkew') && syncSrc.includes('mergeConflicts') &&
+  syncSrc.includes('withoutConflicts') && syncSrc.includes('valueHash'), 'import');
 t('applyRemoteData 按判定分流（restore/overwrite 才落地）', /outcome === 'conflict'/.test(syncSrc) && /const outcome = classifyPull/.test(syncSrc), 'applyRemoteData');
 t('pushNow 落确认哈希', /confirm\[it\.key\] = valueHash\(it\.value\)/.test(syncSrc), 'pushNow');
 t('collectLocal 跳过未裁决冲突键', /conflicted\.has\(k\)\)\s*continue/.test(syncSrc), 'collectLocal');
 t('冲突持久化 + 订阅导出', syncSrc.includes('cloud-sync-conflict') && syncSrc.includes('export function subscribeSyncConflicts'), 'storage/listeners');
 t('裁决函数导出（local/remote 两分支）', /export async function resolveSyncConflicts/.test(syncSrc) && syncSrc.includes("choice === 'remote'") && syncSrc.includes("choice === 'local'"), 'resolveSyncConflicts');
+// ---- B1b. G12：时钟偏差接线 ----
+t('cloudSync 用上 classifyPullWithSkew（偏差过大时不静默覆盖）', /classifyPullWithSkew\(\{/.test(syncSrc), 'classifyPullWithSkew');
+t('cloudSync 拉取时估计时钟偏差（estimateClockSkew）', /estimateClockSkew\(/.test(syncSrc), 'estimateClockSkew');
+t('clockDb 取回服务端时间（updated_at → serverTs）', read('src/services/cloudDb.ts').includes('updated_at') && read('src/services/cloudDb.ts').includes('serverTs'), 'cloudDb');
+t('时钟偏差提示可订阅 + 可清除（导出 get/subscribe/dismiss）',
+  /export function getSyncClockSkew/.test(syncSrc) &&
+  /export function subscribeSyncClockSkew/.test(syncSrc) &&
+  /export function dismissSyncClockSkew/.test(syncSrc), 'clock skew api');
 
 // ---- B2. UI 接线（读源码）----
 const compSrc = read('src/components/SyncConflictHint/index.tsx');
 t('组件订阅冲突状态', compSrc.includes('subscribeSyncConflicts'), 'component');
 t('组件两个裁决按钮都接 resolveSyncConflicts', /handleResolve\(c\.key, 'local'\)/.test(compSrc) && /handleResolve\(c\.key, 'remote'\)/.test(compSrc), 'buttons');
+t('组件展示时钟偏差提示并可清除（G12）',
+  compSrc.includes('subscribeSyncClockSkew') && compSrc.includes('dismissSyncClockSkew') &&
+  compSrc.includes('syncConflict.clockSkewTitle'), 'clock skew notice');
 t('mine 页挂载组件', read('src/pages/mine/index.tsx').includes('import SyncConflictHint') && read('src/pages/mine/index.tsx').includes('<SyncConflictHint />'), 'mine page');
 
 // ---- B3. i18n：SYNC_KEYS 每个键都要有中英可读标签 ----

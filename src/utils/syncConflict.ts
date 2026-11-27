@@ -81,10 +81,12 @@ export interface PullInput {
   remoteTs: number;
   /** 本机 meta 记录的该键时间（本地写入时间 / 上次同步确认时间） */
   metaTs: number;
-  /** 解信封后的本地值；undefined = 本机没有这个键 */
+  /** 解壳后的本地值；undefined = 本机没有这个键 */
   localValue: unknown;
   /** 该键上次成功推送的值哈希；undefined = 这个键从未推送过 */
   confirmedHash: string | undefined;
+  /** 设备时钟相对服务端的偏差（毫秒，正数=设备快）；G12：偏差过大时不允许静默覆盖 */
+  skewMs?: number;
 }
 
 /** 拉取判定（纯函数，矩阵见文件头注释） */
@@ -97,6 +99,69 @@ export function classifyPull(input: PullInput): PullOutcome {
     return 'overwrite';
   }
   return 'conflict';
+}
+
+/* ------------------------------------------------------------------ *
+ * G12（2026-11-27）：冲突判定**不能只信写入设备的本地时钟**。
+ *
+ * 背景：`client_ts` 是**写入那台设备**的时钟。整条"新者赢"的判定都建立在它上面 ⇒
+ * 一旦某台设备时钟被改、时区错、或 NTP 没同步：
+ *   · 那台设备的写入永远"更新" ⇒ 另一台设备的修改会被**静默覆盖**（本地干净时走 overwrite，
+ *     **连冲突提示都不出** ⇒ 用户的数据就这么没了）；
+ *   · 反向更糟：时钟慢的设备写的真实新数据会被当成旧的 ⇒ 永久不生效。
+ *
+ * 处置：服务端写库时本来就有 `updated_at`（DEFAULT now()）⇒ 拿它当**服务端时间**，
+ * 与该行自己的 `client_ts` 相减，就得到「这台设备的时钟相对服务端偏了多少」。
+ * 偏差超过阈值 ⇒ "谁更新"不可信 ⇒ **不许静默覆盖**，一律降级成冲突交给用户裁决，
+ * 同时如实告诉用户"你本机时间与服务端差 X 分钟，请先校准时间"。
+ *
+ * 只降级**破坏性**的判定（overwrite = 覆盖本机数据）：
+ *   · 'restore'（本机没这个键 ⇒ 用远端填上）不破坏任何东西 ⇒ 照旧；
+ *   · 'skip'（远端不比本地新）只是"没更新" ⇒ 照旧（最多是数据偏旧，不会丢）。
+ */
+
+/** 时钟偏差阈值：5 分钟。低于它可认为两台设备时钟基本一致（网络往返误差远小于此）。 */
+export const CLOCK_SKEW_THRESHOLD_MS = 5 * 60 * 1000;
+
+/** 一次写入的时间采样：客户端写的时间戳 + 服务端收到的时间戳 */
+export interface ClockSample {
+  clientTs: number;
+  serverTs: number;
+}
+
+/**
+ * 估计「设备时钟 − 服务端时钟」的偏差（毫秒，正数=设备快）。
+ * 取**中位数**：一次拉取里可能有几行是异常值（网络抖动/并发写），中位数比均值抗离群。
+ */
+export function estimateClockSkew(samples: ClockSample[]): number {
+  const diffs = (samples || [])
+    .map((s) => Number(s && s.serverTs) - Number(s && s.clientTs))
+    .filter((n) => Number.isFinite(n) && Math.abs(n) < 365 * 24 * 60 * 60 * 1000)
+    .sort((a, b) => a - b);
+  if (!diffs.length) return 0;
+  const mid = Math.floor(diffs.length / 2);
+  return diffs.length % 2 ? diffs[mid] : Math.round((diffs[mid - 1] + diffs[mid]) / 2);
+}
+
+/** 时钟偏差是否大到"不能信 client_ts 判新旧" */
+export function isClockSkewed(skewMs: number | undefined, thresholdMs: number = CLOCK_SKEW_THRESHOLD_MS): boolean {
+  const s = Number(skewMs);
+  if (!Number.isFinite(s)) return false;
+  return Math.abs(s) > thresholdMs;
+}
+
+/**
+ * 带时钟偏差的拉取判定。
+ * 与 classifyPull 的唯一差别：偏差过大时，**overwrite 降级为 conflict**（不覆盖本机数据，
+ * 交给用户裁决）；restore / skip 语义不变。
+ */
+export function classifyPullWithSkew(
+  input: PullInput & { skewMs?: number },
+  thresholdMs: number = CLOCK_SKEW_THRESHOLD_MS
+): PullOutcome {
+  const outcome = classifyPull(input);
+  if (outcome === 'overwrite' && isClockSkewed(input.skewMs, thresholdMs)) return 'conflict';
+  return outcome;
 }
 
 /** 冲突列表合并：同 key 只保留**新记录**的一条（后到的本地写入时间更大） */
