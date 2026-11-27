@@ -54,5 +54,37 @@ export default [
     from: '  if (APP_CSV_HEADER_LOWER.every((h) => head.includes(h))) return \'app-csv\';',
     to: '  /* MUT: app-csv not detected */',
     cmd: 'node .tools/verify-ledger-import.mjs'
+  },
+  {
+    // GBK 分支被去掉 ⇒ 支付宝账单（GBK）整批拒收 ⇒ 用户看到的就是"导入不了"
+    label: '去掉 GBK 分支（支付宝账单整批拒收）',
+    file: 'src/utils/ledgerImport/decode.ts',
+    from: '  try {\n    const gbk = factory(\'gbk\');',
+    to: '  try {\n    if (true) throw new Error(\'MUT: no gbk\');\n    const gbk = factory(\'gbk\');',
+    cmd: 'node .tools/verify-ledger-import.mjs'
+  },
+  {
+    // 表头定位用精确匹配 ⇒ 微信账单的「金额(元)」列认不出 ⇒ 表头行找不到 ⇒ 整批拒收
+    label: '表头定位用精确匹配（认不出「金额(元)」列）',
+    file: 'src/utils/ledgerImport.ts',
+    from: '    if (hasAlias(head, BILL_ALIASES.date) && hasAlias(head, BILL_ALIASES.amount)) return i;',
+    to: '    if (BILL_ALIASES.date.some((n) => head.includes(n.toLowerCase())) && BILL_ALIASES.amount.some((n) => head.includes(n.toLowerCase()))) return i; /* MUT: exact */',
+    cmd: 'node .tools/verify-ledger-import.mjs'
+  },
+  {
+    // 去重不看交易单号 ⇒ 同一天两笔同额的真实消费被误删（用户的钱少了但页面没报错）
+    label: '去重不看交易单号（同额两笔真实消费被误删）',
+    file: 'src/utils/ledgerImport.ts',
+    from: "    e.externalId ? `ext:${e.externalId}` : `cmp:${dupKey(e.date, e.kind, e.amount, e.categoryId)}`;",
+    to: '    `cmp:${dupKey(e.date, e.kind, e.amount, e.categoryId)}`; /* MUT: ignore externalId */',
+    cmd: 'node .tools/verify-ledger-import.mjs'
+  },
+  {
+    // xlsx 读取被跳过 ⇒ 微信账单（.xlsx）整批拒收
+    label: '不读 xlsx（微信账单整批拒收）',
+    file: 'src/utils/ledgerImport.ts',
+    from: '      if (isZipContainer(input)) {',
+    to: '      if (false && isZipContainer(input)) { /* MUT: no xlsx */',
+    cmd: 'node .tools/verify-ledger-import.mjs'
   }
 ];

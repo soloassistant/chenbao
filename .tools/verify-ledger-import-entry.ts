@@ -6,9 +6,13 @@ import {
   normalizeLedgerDate,
   normalizeLedgerAmount,
   resolveLedgerCategoryId,
-  detectLedgerImportFormat
+  detectLedgerImportFormat,
+  findHeaderRow
 } from '@/utils/ledgerImport';
+import { decodeLedgerBytes, looksLikeBrokenUtf8 } from '@/utils/ledgerImport/decode';
+import { excelSerialToDate, parseXlsxRows, isZipContainer } from '@/utils/ledgerImport/xlsx';
 import { buildLedgerCsv, buildLedgerExportJson } from '@/utils/ledgerExport';
+import { zipSync, strToU8 } from 'fflate';
 import type { LedgerCategory, LedgerEntry } from '@/types';
 
 const NOW = '2026-11-27T00:00:00.000Z';
@@ -116,6 +120,89 @@ const out = {
   rejectBatch: (() => {
     const r = parseLedgerImport('随便一段文字', { categories, existing: [], now: NOW });
     return { count: r.rejected.length, reason: r.rejected[0] ? r.rejected[0].reason : '' };
-  })()
+  })(),
+  // 7. 编码判定（2026-11-27：支付宝导出的账单是 GBK，按 UTF-8 硬读会整批拒收）
+  gbk: (() => {
+    // 假解码器：utf-8 严格模式抛错（模拟非法 UTF-8 字节），gbk 返回可读文本
+    const calls: string[] = [];
+    const factory = (label: string) => {
+      calls.push(label);
+      if (label === 'utf-8') {
+        return {
+          decode: () => {
+            throw new Error('invalid utf-8');
+          }
+        };
+      }
+      return { decode: () => '交易时间,交易金额\n2026-11-20,12.50' };
+    };
+    const bytes = new Uint8Array([0xd6, 0xd0, 0xcc, 0xec, 0xca, 0xd0, 0xb5]);
+    const r = decodeLedgerBytes(bytes, { factory });
+    return { encoding: r.encoding, ok: r.ok, tried: calls.join('>') };
+  })(),
+  gbkUnsupported: (() => {
+    // 环境不支持 GBK（如微信小程序基础库没有 TextDecoder）：必须**如实说解不了**，不能给乱码
+    const factory = (label: string) => {
+      if (label === 'utf-8') return { decode: () => { throw new Error('invalid utf-8'); } };
+      throw new Error('unsupported label');
+    };
+    const r = decodeLedgerBytes(new Uint8Array([0xd6, 0xd0]), { factory });
+    return { encoding: r.encoding, ok: r.ok, text: r.text };
+  })(),
+  mojibake: looksLikeBrokenUtf8('交易时间 ä½ å¥½ çš„è´¢'),
+  // 8. xlsx（微信账单）：zip 容器 + 表头行不在第 1 行
+  xlsx: (() => {
+    const sheet = [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<worksheet><sheetData>',
+      '<row r="1"><c r="A1" t="inlineStr"><is><t>微信支付账单明细</t></is></c></row>',
+      '<row r="2"><c r="A2" t="inlineStr"><is><t>导出说明：仅供个人对账使用</t></is></c></row>',
+      '<row r="3"><c r="A3" t="inlineStr"><is><t>统计说明</t></is></c></row>',
+      '<row r="4"><c r="A4" t="inlineStr"><is><t>常见问题</t></is></c></row>',
+      '<row r="5"><c r="A5" t="inlineStr"><is><t>交易时间</t></is></c><c r="B5" t="inlineStr"><is><t>交易类型</t></is></c><c r="C5" t="inlineStr"><is><t>交易对方</t></is></c><c r="D5" t="inlineStr"><is><t>商品</t></is></c><c r="E5" t="inlineStr"><is><t>收/支</t></is></c><c r="F5" t="inlineStr"><is><t>金额(元)</t></is></c><c r="G5" t="inlineStr"><is><t>交易单号</t></is></c></row>',
+      '<row r="6"><c r="A6" t="inlineStr"><is><t>2026-11-20 12:30:00</t></is></c><c r="B6" t="inlineStr"><is><t>商户消费</t></is></c><c r="C6" t="inlineStr"><is><t>楼下便利店</t></is></c><c r="D6" t="inlineStr"><is><t>午饭</t></is></c><c r="E6" t="inlineStr"><is><t>支出</t></is></c><c r="F6"><v>12.5</v></c><c r="G6" t="inlineStr"><is><t>4200001234567890</t></is></c></row>',
+      '<row r="7"><c r="A7" t="inlineStr"><is><t>2026-11-21 09:00:00</t></is></c><c r="B7" t="inlineStr"><is><t>转账</t></is></c><c r="C7" t="inlineStr"><is><t>工资</t></is></c><c r="D7" t="inlineStr"><is><t>月薪</t></is></c><c r="E7" t="inlineStr"><is><t>收入</t></is></c><c r="F7"><v>8000</v></c><c r="G7" t="inlineStr"><is><t>4200009999999999</t></is></c></row>',
+      '</sheetData></worksheet>'
+    ].join('');
+    const bytes = zipSync({
+      'xl/worksheets/sheet1.xml': strToU8(sheet),
+      '[Content_Types].xml': strToU8('<?xml version="1.0"?><Types/>')
+    });
+    const rows = parseXlsxRows(bytes);
+    const headerIdx = findHeaderRow(rows);
+    const parsed = parseLedgerImport(bytes, { categories, existing: [], now: NOW });
+    return {
+      isZip: isZipContainer(bytes),
+      rowCount: rows.length,
+      headerIdx,
+      format: parsed.format,
+      count: parsed.entries.length,
+      rejected: parsed.rejected.length,
+      firstAmount: parsed.entries[0] ? parsed.entries[0].amount : null,
+      firstKind: parsed.entries[0] ? parsed.entries[0].kind : null,
+      firstExternalId: parsed.entries[0] ? parsed.entries[0].externalId || '' : null,
+      secondKind: parsed.entries[1] ? parsed.entries[1].kind : null
+    };
+  })(),
+  // 9. 交易单号作为**首选去重键**：同一天两笔同额但号不同 ⇒ 两条都要留
+  extIdDedupe: (() => {
+    const csv = [
+      '交易时间,交易金额,收/支,交易分类,商品说明,交易单号',
+      '2026-11-20,12.50,支出,餐饮,午饭,A1',
+      '2026-11-20,12.50,支出,餐饮,午饭,B2'
+    ].join('\n');
+    const r = parseLedgerImport(csv, { categories, existing: [], now: NOW });
+    return { count: r.entries.length, duplicates: r.duplicates, ids: r.entries.map((e) => e.externalId || '').join('|') };
+  })(),
+  extIdSame: (() => {
+    const csv = [
+      '交易时间,交易金额,收/支,交易分类,商品说明,交易单号',
+      '2026-11-20,12.50,支出,餐饮,午饭,A1',
+      '2026-11-20,12.50,支出,餐饮,午饭（重复导出）,A1'
+    ].join('\n');
+    const r = parseLedgerImport(csv, { categories, existing: [], now: NOW });
+    return { count: r.entries.length, duplicates: r.duplicates };
+  })(),
+  excelSerial: excelSerialToDate(45999)
 };
 console.log(JSON.stringify(out));

@@ -39,7 +39,10 @@ function LedgerImportPage() {
   const theme = useThemeStore((s) => s.theme);
   const { resolved } = useThemeMode();
   const [phase, setPhase] = useState<Phase>({ kind: 'input' });
-  const [text, setText] = useState('');
+  /** 粘贴的文本（走字符串解析） */
+  const [pasteText, setPasteText] = useState('');
+  /** 选中的文件字节（走 xlsx / GBK 判定） */
+  const [fileBytes, setFileBytes] = useState<Uint8Array | null>(null);
   const [fileName, setFileName] = useState('');
   const [sources, setSources] = useState<LedgerAuthSource[]>([]);
   const [sourceName, setSourceName] = useState('');
@@ -64,23 +67,28 @@ function LedgerImportPage() {
     [t]
   );
 
-  const applyFile = useCallback((name: string, content: string) => {
-    setFileName(name);
-    setText(content);
-  }, []);
+    const applyFile = useCallback((name: string, bytes: Uint8Array) => {
+      setFileName(name);
+      setFileBytes(bytes);
+    }, []);
 
-  /** 选文件：小程序走会话文件，H5 走真实 <input type="file">（照题库导入页的同一范式） */
+  /** 选文件：小程序走会话文件，H5 走真实 <input type="file">（照题库导入页的同一范式）
+   *  读的是**字节**而不是字符串：微信账单是 .xlsx（zip），支付宝账单是 GBK 编码的 CSV
+   *  ⇒ 只有拿到字节才能判断格式与编码（2026-11-27 的实测坑：按 UTF-8 硬读会整批拒收）。 */
   const pickFile = useCallback(() => {
     if (isWeapp) {
       Taro.chooseMessageFile({
         count: 1,
         type: 'file',
+        extension: ['csv', 'json', 'xlsx'],
         fail: readFail,
         success: (res) => {
           const file = res.tempFiles && res.tempFiles[0];
           if (!file) return;
           try {
-            applyFile(file.name, String(Taro.getFileSystemManager().readFileSync(file.path, 'utf8')));
+            // arrayBuffer：保留原始字节，交给导入管线自己判格式与编码
+            const buf = Taro.getFileSystemManager().readFileSync(file.path, 'arrayBuffer' as unknown as 'utf8') as unknown as ArrayBuffer;
+            applyFile(file.name, new Uint8Array(buf));
           } catch (err) {
             readFail(err);
           }
@@ -90,10 +98,12 @@ function LedgerImportPage() {
     }
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = '.json,.csv,application/json,text/csv';
+    input.accept = '.json,.csv,.xlsx,application/json,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
     input.onchange = () => {
       const file = input.files && input.files[0];
-      if (file) void file.text().then((content) => applyFile(file.name, content)).catch(readFail);
+      if (file) {
+        void file.arrayBuffer().then((buf) => applyFile(file.name, new Uint8Array(buf))).catch(readFail);
+      }
     };
     input.click();
   }, [applyFile, readFail]);
@@ -102,13 +112,14 @@ function LedgerImportPage() {
   const preview = useCallback(async () => {
     try {
       const [cats, list] = await Promise.all([apiLedgerCategories(), apiLedgerEntries()]);
-      const result = parseLedgerImport(text, { categories: cats, existing: list });
+      const source: string | Uint8Array = fileBytes ?? pasteText;
+      const result = parseLedgerImport(source, { categories: cats, existing: list });
       setPhase({ kind: 'confirm', result, sourceName: fileName || sourceName });
     } catch (err) {
       console.error('[LedgerImport] preview failed:', err);
       Taro.showToast({ title: t('ledgerImport.importFailed'), icon: 'none' });
     }
-  }, [fileName, sourceName, t, text]);
+  }, [fileBytes, fileName, pasteText, sourceName, t]);
 
   /** 确认导入：逐条走既有写入通道（apiLedgerAdd）⇒ 同步钩子与统计口径都不需要额外照顾 */
   const confirmImport = useCallback(async () => {
@@ -157,6 +168,7 @@ function LedgerImportPage() {
   }, []);
 
   const pendingRemote = listSourcesWithoutProvider();
+  const hasContent = fileBytes ? fileBytes.length > 0 : !!pasteText.trim();
 
   return (
     <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>
@@ -176,16 +188,16 @@ function LedgerImportPage() {
             </Button>
             {fileName ? <Text className={styles.fileName}>{fileName}</Text> : null}
           </View>
-          <Textarea
-            className={styles.textarea}
-            value={text}
-            maxlength={-1}
-            placeholder={t('ledgerImport.pastePlaceholder')}
-            onInput={(e) => setText(e.detail.value)}
-          />
-          <Button className={styles.primaryBtn} disabled={disabledAttr(!text.trim())} onClick={() => void preview()}>
-            {t('ledgerImport.preview')}
-          </Button>
+            <Textarea
+              className={styles.textarea}
+              value={pasteText}
+              maxlength={-1}
+              placeholder={t('ledgerImport.pastePlaceholder')}
+              onInput={(e) => setPasteText(e.detail.value)}
+            />
+            <Button className={styles.primaryBtn} disabled={disabledAttr(!hasContent)} onClick={() => void preview()}>
+              {t('ledgerImport.preview')}
+            </Button>
         </View>
       ) : null}
 

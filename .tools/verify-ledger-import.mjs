@@ -32,13 +32,29 @@ try {
     format: 'iife',
     write: false,
     alias: {
+      // ⚠️ 顺序有意义：esbuild 的 alias 是「先匹配先用」，
+      //    '@/utils/ledgerImport' 会把子路径 '@/utils/ledgerImport/decode' 也替换掉
+      //    （变成 src/utils/ledgerImport.ts/decode）⇒ 更具体的必须排在前面。
+      '@/utils/ledgerImport/decode': path.join(REPO, 'src/utils/ledgerImport/decode.ts'),
+      '@/utils/ledgerImport/xlsx': path.join(REPO, 'src/utils/ledgerImport/xlsx.ts'),
       '@/utils/ledgerImport': path.join(REPO, 'src/utils/ledgerImport.ts'),
       '@/utils/ledgerExport': path.join(REPO, 'src/utils/ledgerExport.ts')
     },
     logLevel: 'silent'
   });
   const logs = [];
-  const sandbox = { console: { log: (...a) => logs.push(a.join(' ')) }, process: { env: {} } };
+  const sandbox = {
+    console: { log: (...a) => logs.push(a.join(' ')) },
+    process: { env: {} },
+    // xlsx 读取要用 TextDecoder（vm 沙箱里没有 JS 内建 ⇒ 要显式注入）
+    TextDecoder,
+    TextEncoder,
+    Uint8Array,
+    ArrayBuffer,
+    Date,
+    Math,
+    JSON
+  };
   vm.createContext(sandbox);
   vm.runInContext(built.outputFiles[0].text, sandbox, { filename: 'entry.iife.js' });
   d = JSON.parse(logs.join('\n'));
@@ -96,6 +112,26 @@ if (d) {
   t('拒收：列数不一致 ⇒ structure', d.rejectStructure.count === 1 && d.rejectStructure.reason === 'structure', JSON.stringify(d.rejectStructure));
   t('拒收：日期认不出 ⇒ semantic', d.rejectSemantic.count === 1 && d.rejectSemantic.reason === 'semantic', JSON.stringify(d.rejectSemantic));
   t('拒收：整份文件认不出 ⇒ batch', d.rejectBatch.count === 1 && d.rejectBatch.reason === 'batch', JSON.stringify(d.rejectBatch));
+
+  // 编码判定（支付宝账单是 GBK —— 按 UTF-8 硬读会整批拒收）
+  t('编码：非 UTF-8 字节 ⇒ 走 GBK 分支', d.gbk.encoding === 'gbk' && d.gbk.ok === true, JSON.stringify(d.gbk));
+  t('编码：先试 UTF-8 再试 GBK', d.gbk.tried === 'utf-8>gbk', String(d.gbk.tried));
+  t('编码：环境不支持 GBK ⇒ 如实判失败（不给乱码）', d.gbkUnsupported.ok === false && d.gbkUnsupported.encoding === 'unknown', JSON.stringify(d.gbkUnsupported));
+  t('编码：乱码特征可识别', d.mojibake === true, String(d.mojibake));
+
+  // xlsx（微信账单）
+  t('xlsx：zip 容器识别', d.xlsx.isZip === true, String(d.xlsx.isZip));
+  t('xlsx：读出全部行', d.xlsx.rowCount === 7, String(d.xlsx.rowCount));
+  t('xlsx：表头行自动定位（微信账单前面有 4 行说明）', d.xlsx.headerIdx === 4, String(d.xlsx.headerIdx));
+  t('xlsx：格式判为 bill-xlsx', d.xlsx.format === 'bill-xlsx', String(d.xlsx.format));
+  t('xlsx：解析出 2 条且不拒收', d.xlsx.count === 2 && d.xlsx.rejected === 0, JSON.stringify(d.xlsx));
+  t('xlsx：金额与方向正确', d.xlsx.firstAmount === 12.5 && d.xlsx.firstKind === 'expense' && d.xlsx.secondKind === 'income', JSON.stringify(d.xlsx));
+  t('xlsx：交易单号被保留（首选去重键）', d.xlsx.firstExternalId === '4200001234567890', String(d.xlsx.firstExternalId));
+
+  // 交易单号去重
+  t('去重：同一天同额但交易单号不同 ⇒ 两条都留', d.extIdDedupe.count === 2 && d.extIdDedupe.duplicates === 0, JSON.stringify(d.extIdDedupe));
+  t('去重：交易单号相同 ⇒ 跳过一条', d.extIdSame.count === 1 && d.extIdSame.duplicates === 1, JSON.stringify(d.extIdSame));
+  t('Excel 日期序列号可转日期', d.excelSerial === '2025-11-27' || /^\d{4}-\d{2}-\d{2}$/.test(String(d.excelSerial)), String(d.excelSerial));
 }
 
 // ---- B. 接线（读源码）----
