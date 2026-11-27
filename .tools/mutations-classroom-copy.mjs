@@ -26,9 +26,9 @@ export default [
   {
     // 构建不再把副本带进 dist ⇒ 学习页入口点了 404
     label: '构建不再复制课堂副本（入口点了 404）',
-    file: 'config/index.ts',
-    from: "          { from: 'src/classroom/', to: 'classroom/' },",
-    to: '          /* MUT: classroom not copied */',
+    file: '.tools/copy-assets.js',
+    from: '  copyClassroom();',
+    to: '  /* MUT: classroom not copied */',
     cmd: 'node .tools/verify-classroom-copy.mjs'
   },
   {

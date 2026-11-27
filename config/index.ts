@@ -82,10 +82,6 @@ export default defineConfig<'webpack5'>(async (merge) => {
           { from: 'src/assets/tabbar-png/', to: 'assets/tabbar-png/', ignore: ['*.svg'] },
           { from: 'src/assets/logo.png', to: 'assets/logo.png' },
           { from: 'src/assets/share-cover.png', to: 'assets/share-cover.png' },
-          // 2026-11-27：晨报课堂（自有的 AI 一对一直播课，代码复制自外部课堂站并去品牌化）。
-          //   放在 dist/classroom/ ⇒ 站内相对路径（css/ js/ assets/）照旧可用，
-          //   且它引用的 ../assets/wb-sdk.js 正好落到 dist/assets/（晨报自托管的同一份 SDK）⇒ 课堂用的就是晨报账号。
-          { from: 'src/classroom/', to: 'classroom/' },
         ],
         options: {},
       },

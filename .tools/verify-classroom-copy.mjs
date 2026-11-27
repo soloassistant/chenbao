@@ -86,10 +86,16 @@ t('小程序端有如实提示文案',
   read('src/store/language.ts').includes('partner.classroomUnsupported') &&
   read('src/store/language.en.ts').includes('partner.classroomUnsupported'), '');
 
-/* ---- D. 构建期把副本带进 dist ---- */
-const taroCfg = read('config/index.ts');
-t('构建复制规则含 src/classroom → classroom',
-  /from:\s*'src\/classroom\/',\s*to:\s*'classroom\/'/.test(taroCfg.replace(/\s+/g, ' ')), '');
+/* ---- D. 构建期把副本带进 dist（copy-assets 的白名单，与省心买子页同一套机制） ---- */
+const copyAssets = read('.tools/copy-assets.js');
+t('copy-assets 里有课堂的白名单复制（src/classroom → dist/classroom）',
+  copyAssets.includes("const CLASSROOM_SRC = path.resolve(root, 'src/classroom')") &&
+  copyAssets.includes("'css/style.css'") &&
+  copyAssets.includes("'js/app.js'") &&
+  copyAssets.includes('copyClassroom();'), '');
+t('课堂白名单里的文件都真实存在',
+  ['index.html', 'css/style.css', 'js/app.js', 'assets/teacher-avatar.jpg', 'assets/teacher-thumb.jpg']
+    .every((f) => exists(path.join('src/classroom', f))), '');
 
 /* ---- E. 课堂所需的三张表有 DDL 交付（执行是平台侧的事） ---- */
 const sqlPath = '.tools/sql/v11-classroom-tables.sql';
