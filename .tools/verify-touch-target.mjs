@@ -115,15 +115,29 @@ const EXPR = `(async ()=>{
   // 祖先 overflow 裁剪区：被裁掉的部分**点不到** ⇒ 命中区必须与它求交
   // （例：library 的分类 chip 排在 .chipScroll{overflow:hidden} 里，超出部分不可点；
   //   不裁剪就会和右侧「来源 ⚙」入口量出假的相交）
+  //
+  // ★ 2026-11-27 修（裁剪口径）：**按轴判定能不能被滚出来**。
+  //   往上走时一旦遇到某轴上**可滚动**的祖先（overflow-y/x: auto|scroll），
+  //   说明用户能滚到它 ⇒ 那条轴上、更外层的裁剪就不算（.taro_page 是滚动容器，
+  //   .taro-tabbar__panel / .taro-tabbar__container / body 的 overflow:hidden
+  //   并不真的裁掉内容）。
+  //   实测此前把 .taro-tabbar__panel 当裁剪区 ⇒ 学习页路径卡真实 93px 被裁成
+  //   31.9px ⇒ 假阳性（learn@768 报「1 处 <44（基线 0）」）。
+  //   横向独立判定：library 的 chip 排确实是 overflow:hidden（不可滚）⇒ 横向照裁。
   const clipRect = (el) => {
     let l = -Infinity, t = -Infinity, r = Infinity, b = Infinity;
+    let revealedY = false, revealedX = false;
     let p = el.parentElement;
     while (p) {
       const cs = getComputedStyle(p);
       if (cs.overflowY !== 'visible' || cs.overflowX !== 'visible') {
         const pr = p.getBoundingClientRect();
-        if (cs.overflowY !== 'visible') { t = Math.max(t, pr.top); b = Math.min(b, pr.bottom); }
-        if (cs.overflowX !== 'visible') { l = Math.max(l, pr.left); r = Math.min(r, pr.right); }
+        const scrollY = cs.overflowY === 'auto' || cs.overflowY === 'scroll';
+        const scrollX = cs.overflowX === 'auto' || cs.overflowX === 'scroll';
+        if (scrollY) revealedY = true;
+        if (scrollX) revealedX = true;
+        if (cs.overflowY !== 'visible' && !scrollY && !revealedY) { t = Math.max(t, pr.top); b = Math.min(b, pr.bottom); }
+        if (cs.overflowX !== 'visible' && !scrollX && !revealedX) { l = Math.max(l, pr.left); r = Math.min(r, pr.right); }
       }
       p = p.parentElement;
     }
@@ -189,12 +203,6 @@ const EXPR = `(async ()=>{
   const items = [];
   for (const el of document.querySelectorAll('*')) {
     if (!isInteractive(el) || !visible(el)) continue;
-    // ★ 2026-11-27 修（测量假阳性）：**先把它滚进视口再量**。
-    //   之前直接在页面顶部量，于是「在首屏之下」的控件被滚动容器
-    //   （.taro-tabbar__panel overflow:hidden）裁掉 ⇒ 实测学习页路径卡
-    //   真实高度 93px，却被裁成 31.9px 记成 <44（假阳性）。
-    //   用户是能滚动到它再点的 ⇒ 量测必须假设它**已经在视口里**。
-    try { el.scrollIntoView({ block: 'center', inline: 'nearest' }); } catch (e) {}
     if (el.closest('[disabled], [aria-disabled="true"]')) continue;
     const bx = effectiveBox(el);
     if (bx.w <= 1 || bx.h <= 1) continue; // 被祖先裁掉 ⇒ 不可点
