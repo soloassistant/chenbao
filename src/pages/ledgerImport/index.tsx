@@ -6,6 +6,7 @@ import { useT } from '@/store/language';
 import { brandVars, themeModeClass, useThemeMode, useThemeStore } from '@/store/theme';
 import { apiLedgerAdd, apiLedgerCategories, apiLedgerEntries, apiLedgerInit } from '@/services/api';
 import { parseLedgerImport, type LedgerImportResult } from '@/utils/ledgerImport';
+import { disabledAttr } from '@/utils/buttonDisabled';
 import {
   grantLedgerSource,
   listLedgerSources,
@@ -182,7 +183,7 @@ function LedgerImportPage() {
             placeholder={t('ledgerImport.pastePlaceholder')}
             onInput={(e) => setText(e.detail.value)}
           />
-          <Button className={styles.primaryBtn} disabled={!text.trim()} onClick={() => void preview()}>
+          <Button className={styles.primaryBtn} disabled={disabledAttr(!text.trim())} onClick={() => void preview()}>
             {t('ledgerImport.preview')}
           </Button>
         </View>
@@ -270,7 +271,7 @@ function LedgerImportPage() {
             placeholder={t('ledgerImport.sourceName')}
             onInput={(e) => setSourceName(e.detail.value)}
           />
-          <Button className={styles.primaryBtn} disabled={!sourceName.trim()} onClick={handleGrant}>
+          <Button className={styles.primaryBtn} disabled={disabledAttr(!sourceName.trim())} onClick={handleGrant}>
             {t('ledgerImport.grant')}
           </Button>
         </View>

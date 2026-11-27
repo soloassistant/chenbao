@@ -79,6 +79,10 @@ const DEVICE_ONLY_KEYS = {
   'sxm-phone-bind-dismissed': '绑定引导状态（设备级）',
   'sxm-remember-login': '记住登录（会话/设备级）',
   'sxm-dial-code': '拨号区号偏好（设备级）',
+  // 2026-11-27：记账「数据来源授权」记录（utils/ledgerAuth.ts）。
+  //   授权 = 「**这台设备**上我允许它处理哪类账单」的同意，不是账目内容 ⇒ 必须设备级：
+  //   跟着账号同步会把 A 设备的授权带到 B 设备，等于替用户在新设备上开了权限。
+  'mb_ledger_sources': '记账数据来源授权（设备级同意态；同步等于替用户在新设备开权限）',
   'llm-conversation-id': '对话会话 id（会话级）',
   'mb-cat-affinity-ab': 'A/B 分流计数器（代码注释已写明不上云）',
   'briefing-archive': '晨报定版存档，近 7 天回看（端上体验；整包体积大，跨端收益低——用户核心数据已由各自的 SYNC 键同步）',
