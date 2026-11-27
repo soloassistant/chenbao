@@ -60,7 +60,25 @@ const PAGES = (ALL ? ALL_PAGES.join(',') : (process.env.TOUCH_PAGES ||
 const WIDTHS = (process.env.TOUCH_WIDTHS || (ALL ? '320,375,390,768,1280,1440' : '320,375,390,1280'))
   .split(',').map((x) => parseInt(x, 10)).filter((x) => Number.isFinite(x));
 
-const EXPR = `(()=>{
+const EXPR = `(async ()=>{
+  // ★ 2026-11-27：量之前先**等页面稳定**。
+  //   实测：晨报页的计数在 4~14 之间跳 —— 有些轮次在页面还停在骨架屏时就量了
+  //   （按钮还没渲染出来）⇒ 量到的是"半张页面"。
+  //   判据：DOM 签名（元素数 / 正文长度 / 图片数）连续两次（间隔 500ms）相同即视为稳定，
+  //   最多等 20 次（10s）。探针的 --expr 带 awaitPromise ⇒ 这里可以 await。
+  const sig = () => {
+    const els = document.querySelectorAll('*').length;
+    const txt = (document.body && document.body.innerText ? document.body.innerText.length : 0);
+    const imgs = document.querySelectorAll('img').length;
+    return els + '|' + txt + '|' + imgs;
+  };
+  let last = sig();
+  for (let i = 0; i < 20; i++) {
+    await new Promise((r) => setTimeout(r, 500));
+    const now = sig();
+    if (now === last) break;
+    last = now;
+  }
   // ★ 2026-11-27：先判"应用有没有起来"。
   //   静态服务瞬时不可用时，Chrome 会停在 chrome-error 页（body 里有 Chrome 自己的
   //   「重新加载」「详情」按钮）⇒ 量到的是**浏览器错误页**，不是产品页面。
@@ -231,7 +249,7 @@ if (fs.existsSync(HOTSPOT_LIVE) && fs.existsSync(HOTSPOT_FIXTURE)) {
 const probe = (page, width) => new Promise((resolve) => {
   const child = spawn(process.execPath, [
     PROBE, `http://127.0.0.1:${PORT}/#/${page}`, String(width), '844',
-    '--init-script', INIT, '--dismiss-splash', '--expr', EXPR, '--wait', '5000'
+      '--init-script', INIT, '--dismiss-splash', '--expr', EXPR, '--wait', '3000'
   ], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
   let buf = '';
   child.stdout.on('data', (d) => (buf += d));
