@@ -146,6 +146,13 @@ t('授权记录是设备级且不进云同步',
   !read('src/services/cloudSync.ts').includes('mb_ledger_sources'), 'device level');
 t('远程来源未接入时要如实说明（不假装已开通）',
   read('src/utils/ledgerAuth.ts').includes('listSourcesWithoutProvider') && pageSrc.includes('remotePending'), 'honest gating');
+// 2026-11-27：真实账单文件必须走**字节**（xlsx 是 zip、支付宝是 GBK）⇒ 只读字符串一定导不进来。
+t('导入页读的是字节（支持 xlsx / GBK），不是只读字符串',
+  pageSrc.includes('arrayBuffer') && pageSrc.includes('.xlsx') && pageSrc.includes('Uint8Array'), 'bytes path');
+t('解析入口同时接受字符串与字节',
+  read('src/utils/ledgerImport.ts').includes('input: string | Uint8Array'), 'parse input');
+t('GBK / xlsx 判定有独立模块且被门禁覆盖',
+  read('src/utils/ledgerImport/decode.ts').includes('gbk') && read('src/utils/ledgerImport/xlsx.ts').includes('parseXlsxRows'), 'modules');
 
 const failed = cases.filter((c) => !c.ok);
 for (const c of cases) console.log(`${c.ok ? 'PASS' : 'FAIL'}  ${c.name}${c.ok || !c.detail ? '' : '  |  ' + c.detail}`);
