@@ -186,7 +186,7 @@
   line-height: 1.6;
 }
 
-.lingxi {
+.classroom {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -202,12 +202,12 @@
   cursor: pointer;
 }
 
-.lingxiTitle {
+.classroomTitle {
   font-size: $font-size-sm;
   color: $color-primary-strong;
 }
 
-.lingxiDesc {
+.classroomDesc {
   font-size: $font-size-xs;
   color: $color-text-secondary;
   line-height: 1.5;

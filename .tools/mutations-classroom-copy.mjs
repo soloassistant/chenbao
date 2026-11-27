@@ -24,6 +24,14 @@ export default [
     cmd: 'node .tools/verify-classroom-copy.mjs'
   },
   {
+    // ASCII 标识符漏回（它自己的 localStorage 键）⇒ 抄进来还挂着外部产品的痕迹
+    label: '课堂副本里混进外部产品的存储键（lingxi_*）',
+    file: 'src/classroom/js/app.js',
+    from: "const CONSENT_KEY = 'chenbao_consent_v1';",
+    to: "const CONSENT_KEY = 'lingxi_consent_v1'; /* MUT */",
+    cmd: 'node .tools/verify-classroom-copy.mjs'
+  },
+  {
     // 构建不再把副本带进 dist ⇒ 学习页入口点了 404
     label: '构建不再复制课堂副本（入口点了 404）',
     file: '.tools/copy-assets.js',

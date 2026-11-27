@@ -15,7 +15,7 @@
  * - 省心买用它的 GitHub Pages —— 上游 `index.html` 自己也把分享卡片钉在这一套上
  *   （理由写在上游注释里：沙箱部署被回收的话，已发出去的分享卡片会一起掉图）。
  * - 灵犀课堂用它当前的 WorkBuddy 发布域。它的旧自定义域
- *   `https://lingxi-class.app.workbuddy.host/` 已实测 404，不要再用。
+ *   `https://classroom-class.app.workbuddy.host/` 已实测 404，不要再用。
  */
 
 /** H5：同源子页。显式带 `index.html`，不依赖静态服务的「目录索引」行为。 */

@@ -230,9 +230,9 @@ export default function MockExamResultPage() {
         </View>
       ))}
 
-      <View className={styles.lingxi} onClick={() => void goClassroom()} {...pressableProps(t('qb.lingxiCta'))}>
-        <Text className={styles.lingxiTitle}>{t('mock.lingxiAfter')} →</Text>
-        <Text className={styles.lingxiDesc}>{t('qb.lingxiHint')}</Text>
+      <View className={styles.classroom} onClick={() => void goClassroom()} {...pressableProps(t('qb.classroomCta'))}>
+        <Text className={styles.classroomTitle}>{t('mock.classroomAfter')} →</Text>
+        <Text className={styles.classroomDesc}>{t('qb.classroomHint')}</Text>
       </View>
 
       <View className={styles.actions}>

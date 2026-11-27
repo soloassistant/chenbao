@@ -825,7 +825,7 @@ const DOCS = {
 };
 
 /* 同意状态持久化：勾选后记住，但政策版本变化需重新确认 */
-const CONSENT_KEY = 'lingxi_consent_v1';
+const CONSENT_KEY = 'chenbao_consent_v1';
 function hasConsent() {
   try {
     const raw = localStorage.getItem(CONSENT_KEY);
@@ -1414,7 +1414,7 @@ async function exportMyData() {
     const blob = new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'lingxi-my-data-' + new Date().toISOString().slice(0, 10) + '.json';
+    a.download = 'chenbao-my-data-' + new Date().toISOString().slice(0, 10) + '.json';
     document.body.appendChild(a);
     a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
@@ -1456,7 +1456,7 @@ async function deleteMyAccount() {
   }
 
   // 清空本机数据
-  try { localStorage.removeItem('lingxi_courses_v1'); } catch (_) {}
+  try { localStorage.removeItem('chenbao_courses_v1'); } catch (_) {}
   state.courses = [];
   try { renderCourses(); } catch (_) {}
 
@@ -1740,7 +1740,7 @@ function toggleTTS(on) {
     btn.querySelector('.mt-ico').textContent = TTS.enabled ? '🔊' : '🔈';
     btn.querySelector('.mt-label').textContent = TTS.enabled ? '朗读中' : '语音';
   }
-  try { localStorage.setItem('lingxi_tts', TTS.enabled ? '1' : '0'); } catch (_) {}
+  try { localStorage.setItem('chenbao_tts', TTS.enabled ? '1' : '0'); } catch (_) {}
   if (!TTS.enabled) { stopSpeech(); toast('已关闭语音朗读'); return; }
   if (!TTS.supported) { toast('当前浏览器不支持语音朗读', 'err'); TTS.enabled = false; return; }
   if (!TTS.voice) TTS.voice = pickVoice();
@@ -1757,7 +1757,7 @@ function toggleTTS(on) {
 function restoreTTSPref() {
   if (!TTS.supported) return;
   let saved = null;
-  try { saved = localStorage.getItem('lingxi_tts'); } catch (_) {}
+  try { saved = localStorage.getItem('chenbao_tts'); } catch (_) {}
   if (saved === '1') {
     TTS.enabled = true;
     const btn = $('#tb-voice');
@@ -1774,7 +1774,7 @@ function setGuide(level, opts) {
   const o = opts || {};
   if (!GUIDE_PROFILES[level]) level = 'balanced';
   state.guide = level;
-  try { localStorage.setItem('lingxi_guide', level); } catch (_) {}
+  try { localStorage.setItem('chenbao_guide', level); } catch (_) {}
   renderGuideBtn();
   if (o.silent) return;
   const g = GUIDE_PROFILES[level];
@@ -1801,17 +1801,17 @@ function renderGuideBtn() {
 
 function restoreGuidePref() {
   let saved = null;
-  try { saved = localStorage.getItem('lingxi_guide'); } catch (_) {}
+  try { saved = localStorage.getItem('chenbao_guide'); } catch (_) {}
   if (saved && GUIDE_PROFILES[saved]) state.guide = saved;
   let meta = null;
-  try { meta = localStorage.getItem('lingxi_meta'); } catch (_) {}
+  try { meta = localStorage.getItem('chenbao_meta'); } catch (_) {}
   if (meta === '0') state.meta = false;
   renderGuideBtn();
 }
 
 function toggleMeta(on) {
   state.meta = typeof on === 'boolean' ? on : !state.meta;
-  try { localStorage.setItem('lingxi_meta', state.meta ? '1' : '0'); } catch (_) {}
+  try { localStorage.setItem('chenbao_meta', state.meta ? '1' : '0'); } catch (_) {}
   const btn = $('#guide-meta');
   if (btn) {
     btn.classList.toggle('on', state.meta);
@@ -2048,7 +2048,7 @@ function persistRecording(course, recording, durationSec) {
   const idx = state.courses.findIndex((c) => c.id === course.id);
   if (idx >= 0) { state.courses[idx] = course; }
   try {
-    localStorage.setItem('lingxi_courses_v1', JSON.stringify(state.courses));
+    localStorage.setItem('chenbao_courses_v1', JSON.stringify(state.courses));
   } catch (_) {}
 }
 
@@ -2380,7 +2380,7 @@ async function generateAvatarVideo() {
   course.avatarVideo = { url: url, poster: AVATAR.photo, createdAt: Date.now() };
   const i = state.courses.findIndex((c) => c.id === course.id);
   if (i >= 0) { state.courses[i] = course; }
-  try { localStorage.setItem('lingxi_courses_v1', JSON.stringify(state.courses)); } catch (_) {}
+  try { localStorage.setItem('chenbao_courses_v1', JSON.stringify(state.courses)); } catch (_) {}
 
   applyAvatarVideo(course);
   renderCourses();
@@ -2513,7 +2513,7 @@ const MODEL_PREFERENCE = [
   'deepseek-v4-flash',
   'kimi-k2.6',
 ];
-const MODEL_KEY = 'lingxi_model_v1';
+const MODEL_KEY = 'chenbao_model_v1';
 const MIN_OUTPUT_TOKENS = 16000;   // 一次要产出 7~10 页课件 JSON，输出空间太小会被截断
 
 function isChatModel(m) {
@@ -4108,7 +4108,7 @@ function saveCourse(course, notify) {
   course.saved = true;
   if (idx >= 0) state.courses[idx] = course; else state.courses.unshift(course);
   try {
-    localStorage.setItem('lingxi_courses_v1', JSON.stringify(state.courses));
+    localStorage.setItem('chenbao_courses_v1', JSON.stringify(state.courses));
   } catch (_) { /* 存储满时静默，仅影响本地列表 */ }
   if (notify) {
     toast('已保存到「我的课程」', 'ok');
@@ -4119,7 +4119,7 @@ function saveCourse(course, notify) {
 
 function loadCourses() {
   try {
-    state.courses = JSON.parse(localStorage.getItem('lingxi_courses_v1') || '[]');
+    state.courses = JSON.parse(localStorage.getItem('chenbao_courses_v1') || '[]');
     if (!Array.isArray(state.courses)) state.courses = [];
   } catch (_) { state.courses = []; }
 }
@@ -4501,7 +4501,7 @@ async function startLive(course) {
 /* 会议号：由课程 id 派生的 9 位数字，形如 532 617 842 */
 function meetNo(course) {
   let h = 0;
-  const s = String(course.id || course.title || 'lingxi');
+  const s = String(course.id || course.title || 'chenbao');
   for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) & 0x7fffffff;
   const n = String(100000000 + (h % 900000000));
   return n.slice(0, 3) + ' ' + n.slice(3, 6) + ' ' + n.slice(6, 9);
@@ -5764,7 +5764,7 @@ function bindModalEvents() {
     delete c.replay;
     const i = state.courses.findIndex((x) => x.id === c.id);
     if (i >= 0) { state.courses[i] = c; }
-    try { localStorage.setItem('lingxi_courses_v1', JSON.stringify(state.courses)); } catch (_) {}
+    try { localStorage.setItem('chenbao_courses_v1', JSON.stringify(state.courses)); } catch (_) {}
     closeReplay();
     renderCourses();
     toast('已删除本节回放');
@@ -5838,7 +5838,7 @@ function bindCourseListEvents() {
       const c = state.courses.find((x) => x.id === id);
       if (c && window.confirm('确定删除课程《' + c.title + '》吗？')) {
         state.courses = state.courses.filter((x) => x.id !== id);
-        try { localStorage.setItem('lingxi_courses_v1', JSON.stringify(state.courses)); } catch (_) {}
+        try { localStorage.setItem('chenbao_courses_v1', JSON.stringify(state.courses)); } catch (_) {}
         renderCourses();
         toast('已删除');
       }

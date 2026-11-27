@@ -166,9 +166,9 @@ export default function QuestionBankPage() {
             <Text className={styles.primaryText}>{t('qb.seedCta')}</Text>
           </View>
           <Text className={styles.stateNote}>{t('qb.seedNote')}</Text>
-          <View className={styles.lingxi} onClick={() => void goClassroom()} {...pressableProps(t('qb.lingxiCta'))}>
-            <Text className={styles.lingxiTitle}>{t('qb.lingxiCta')} →</Text>
-            <Text className={styles.lingxiDesc}>{t('qb.lingxiHint')}</Text>
+          <View className={styles.classroom} onClick={() => void goClassroom()} {...pressableProps(t('qb.classroomCta'))}>
+            <Text className={styles.classroomTitle}>{t('qb.classroomCta')} →</Text>
+            <Text className={styles.classroomDesc}>{t('qb.classroomHint')}</Text>
           </View>
         </View>
       );

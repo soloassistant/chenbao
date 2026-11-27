@@ -165,11 +165,11 @@ export default function QuestionBankAnswerPage() {
             <Text className={styles.explanation}>{question.explanation}</Text>
           </View>
         ) : null}
-        <View className={styles.lingxi} onClick={() => void goClassroom()} {...pressableProps(t('qb.lingxiCta'))}>
-          <Text className={styles.lingxiTitle}>
-            {t(result ? 'qb.lingxiMore' : 'qb.explainHelp')} →
+        <View className={styles.classroom} onClick={() => void goClassroom()} {...pressableProps(t('qb.classroomCta'))}>
+          <Text className={styles.classroomTitle}>
+            {t(result ? 'qb.classroomMore' : 'qb.explainHelp')} →
           </Text>
-          <Text className={styles.lingxiDesc}>{t('qb.lingxiHint')}</Text>
+          <Text className={styles.classroomDesc}>{t('qb.classroomHint')}</Text>
         </View>
         <View className={styles.actions}>
           <View className={styles.secondaryBtn} onClick={() => { setResponse(initialResponse(question)); setResult(null); }}>

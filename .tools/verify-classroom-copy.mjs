@@ -37,11 +37,33 @@ for (const f of FILES) {
   t(`副本文件在位：${f}`, exists(f), f);
 }
 
-/* ---- B. 去灵犀化：三个文件里都不能有「灵犀」 ---- */
+/* ---- B. 去灵犀化：中文与 ASCII 标识符都不能残留 ---- */
 for (const f of ['src/classroom/index.html', 'src/classroom/js/app.js', 'src/classroom/css/style.css']) {
   if (!exists(f)) continue;
   const n = (read(f).match(/灵犀/g) || []).length;
   t(`副本里没有「灵犀」字样：${f}`, n === 0, `${n} 处`);
+  // ⚠️ 上一轮只查了中文，漏了 ASCII 标识符：它自己的 localStorage 键
+  //    （lingxi_courses_v1 / lingxi_consent_v1 / lingxi_model_v1 …）与下载文件名
+  //    ⇒ 那些键在外部产品域名下是它自己的数据；留着就等于"抄进来还挂着它的痕迹"。
+  const a = (read(f).match(/lingxi/gi) || []).length;
+  t(`副本里没有 ASCII「lingxi」标识符：${f}`, a === 0, `${a} 处`);
+}
+// 晨报自己的源码也不该再挂着外部产品的键名/类名
+{
+  const stack = [];
+  (function walk(dir) {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (/\.(ts|tsx|scss|js|html)$/.test(e.name)) stack.push(p);
+    }
+  })(path.join(REPO, 'src'));
+  let hits = 0;
+  for (const f of stack) {
+    const s = fs.readFileSync(f, 'utf8');
+    if (/lingxi/i.test(s)) { hits += 1; t(`源码里没有 lingxi 标识符：${path.relative(REPO, f)}`, false, ''); }
+  }
+  t('晨报源码里没有 lingxi 标识符（i18n 键名 / CSS 类名都已改口径）', hits === 0, `${hits} 个文件`);
 }
 // 外部课堂环境的域名也不许留在副本里
 const classroomJs = exists('src/classroom/js/app.js') ? read('src/classroom/js/app.js') : '';
