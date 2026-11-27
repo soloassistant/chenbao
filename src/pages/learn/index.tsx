@@ -227,7 +227,7 @@ function LearnPage() {
       {track === 'language' ? (
         <>
           {/* 今日任务（多邻国式）：新词 / 复习 / 打卡 / XP —— 一眼看到"今天该做什么" */}
-          <View className={styles.todayCard}>
+          <View className={styles.todayPanel}>
             <View className={styles.todayHead}>
               <Text className={styles.todayTitle}>{t('learn.todayTitle')}</Text>
               <Text className={styles.todayXp}>⚡ {xp} XP</Text>
@@ -426,20 +426,23 @@ function LearnPage() {
             <Text className={styles.sourceHeadDesc}>{t('learn.subjectDesc')}</Text>
           </View>
 
-          <View className={styles.statsCard}>
-            <View className={styles.statItem}>
-              <Text className={styles.statNum}>{qbStats.answeredQuestions}</Text>
-              <Text className={styles.statLabel}>{t('learn.subjectAnswered')}</Text>
+          {/* 学科侧的统计用**独立类名**：语言侧的 statsCard 全页只出现一次
+              （verify:learn-sources 的既有不变量：学习页只有一份统计与进度条），
+              两条赛道的统计各自独立、互不冒充。 */}
+          <View className={styles.subjectStats}>
+            <View className={styles.subjectStat}>
+              <Text className={styles.subjectStatNum}>{qbStats.answeredQuestions}</Text>
+              <Text className={styles.subjectStatLabel}>{t('learn.subjectAnswered')}</Text>
             </View>
-            <View className={styles.statDivider} />
-            <View className={styles.statItem}>
-              <Text className={styles.statNum}>{Math.round(qbStats.correctRate * 100)}%</Text>
-              <Text className={styles.statLabel}>{t('learn.subjectAccuracy')}</Text>
+            <View className={styles.subjectStatDivider} />
+            <View className={styles.subjectStat}>
+              <Text className={styles.subjectStatNum}>{Math.round(qbStats.correctRate * 100)}%</Text>
+              <Text className={styles.subjectStatLabel}>{t('learn.subjectAccuracy')}</Text>
             </View>
-            <View className={styles.statDivider} />
-            <View className={styles.statItem}>
-              <Text className={styles.statNum}>{qbStats.wrongQuestions}</Text>
-              <Text className={styles.statLabel}>{t('learn.subjectWrong')}</Text>
+            <View className={styles.subjectStatDivider} />
+            <View className={styles.subjectStat}>
+              <Text className={styles.subjectStatNum}>{qbStats.wrongQuestions}</Text>
+              <Text className={styles.subjectStatLabel}>{t('learn.subjectWrong')}</Text>
             </View>
           </View>
 

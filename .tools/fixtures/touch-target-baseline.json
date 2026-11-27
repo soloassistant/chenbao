@@ -24,12 +24,12 @@
     "pages/inbox/index@768": 0,
     "pages/inbox/index@1280": 0,
     "pages/inbox/index@1440": 0,
-    "pages/learn/index@320": 1,
-    "pages/learn/index@375": 0,
-    "pages/learn/index@390": 1,
-    "pages/learn/index@768": 1,
-    "pages/learn/index@1280": 0,
-    "pages/learn/index@1440": 0,
+    "pages/learn/index@320": 3,
+    "pages/learn/index@375": 1,
+    "pages/learn/index@390": 0,
+    "pages/learn/index@768": 0,
+    "pages/learn/index@1280": 1,
+    "pages/learn/index@1440": 1,
     "pages/learnCommunity/index@320": 4,
     "pages/learnCommunity/index@375": 2,
     "pages/learnCommunity/index@390": 1,
@@ -155,7 +155,13 @@
     "pages/trade/index@390": 2,
     "pages/trade/index@768": 2,
     "pages/trade/index@1280": 1,
-    "pages/trade/index@1440": 1
+    "pages/trade/index@1440": 1,
+    "pages/learnWords/index@320": 0,
+    "pages/learnWords/index@375": 0,
+    "pages/learnWords/index@390": 0,
+    "pages/learnWords/index@768": 0,
+    "pages/learnWords/index@1280": 0,
+    "pages/learnWords/index@1440": 0
   },
   "overlaps": {
     "pages/assistant/index@320": 0,
@@ -313,7 +319,13 @@
     "pages/trade/index@390": 0,
     "pages/trade/index@768": 0,
     "pages/trade/index@1280": 0,
-    "pages/trade/index@1440": 0
+    "pages/trade/index@1440": 0,
+    "pages/learnWords/index@320": 0,
+    "pages/learnWords/index@375": 0,
+    "pages/learnWords/index@390": 0,
+    "pages/learnWords/index@768": 0,
+    "pages/learnWords/index@1280": 0,
+    "pages/learnWords/index@1440": 0
   },
   "samples": {
     "pages/assistant/index@320": [],
@@ -471,7 +483,13 @@
     "pages/trade/index@390": [],
     "pages/trade/index@768": [],
     "pages/trade/index@1280": [],
-    "pages/trade/index@1440": []
+    "pages/trade/index@1440": [],
+    "pages/learnWords/index@320": [],
+    "pages/learnWords/index@375": [],
+    "pages/learnWords/index@390": [],
+    "pages/learnWords/index@768": [],
+    "pages/learnWords/index@1280": [],
+    "pages/learnWords/index@1440": []
   },
-  "total": 221
+  "total": 224
 }

@@ -790,3 +790,39 @@
   font-size: $font-size-xs;
   color: $color-text-tertiary;
 }
+/* 学科赛道的统计（独立类名：语言侧的 statsCard 全页只出现一次，
+   见 verify:learn-sources 的既有不变量「学习页只有一份统计与进度条」） */
+.subjectStats {
+  display: flex;
+  align-items: center;
+  margin: 0 $page-padding $spacing-lg;
+  padding: $spacing-md $spacing-sm;
+  background: $color-bg-card;
+  border-radius: $radius-xl;
+  border: 1rpx solid $color-card-border;
+}
+
+.subjectStat {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.subjectStatDivider {
+  width: 1rpx;
+  height: 44rpx;
+  background: $color-border;
+  margin: 0 $spacing-sm;
+}
+
+.subjectStatNum {
+  font-size: $font-size-xl;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.subjectStatLabel {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
