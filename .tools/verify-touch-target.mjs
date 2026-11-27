@@ -61,11 +61,21 @@ const WIDTHS = (process.env.TOUCH_WIDTHS || (ALL ? '320,375,390,768,1280,1440' :
   .split(',').map((x) => parseInt(x, 10)).filter((x) => Number.isFinite(x));
 
 const EXPR = `(async ()=>{
-  // ★ 2026-11-27：量之前先**等页面稳定**。
-  //   实测：晨报页的计数在 4~14 之间跳 —— 有些轮次在页面还停在骨架屏时就量了
-  //   （按钮还没渲染出来）⇒ 量到的是"半张页面"。
-  //   判据：DOM 签名（元素数 / 正文长度 / 图片数）连续两次（间隔 500ms）相同即视为稳定，
-  //   最多等 20 次（10s）。探针的 --expr 带 awaitPromise ⇒ 这里可以 await。
+  // ★ 2026-11-27：量之前先**等页面就绪**。
+  //   实测：晨报页的计数在 4 与 14 之间跳 —— 差别在于**测的时候页面画完了没有**：
+  //   骨架屏阶段按钮还没渲染（4 处），画完之后是 14 处；冷启动那次反而更准（因为慢）。
+  //   只靠「DOM 签名稳定 500ms」不够：骨架屏本身就很稳定 ⇒ 会提前放行。
+  //   判据改为两条同时满足：
+  //     ① 应用自己的就绪标记 —— #boot-skeleton 被移除（src/utils/bootSkeleton.ts：
+  //        首帧画出后才淡出并从 DOM 删掉）
+  //     ② DOM 签名（元素数 / 正文长度 / 图片数）连续两次（间隔 500ms）相同
+  //   最多等 24 次（12s）。探针的 --expr 带 awaitPromise ⇒ 这里可以 await。
+  const skeletonGone = () => {
+    const s = document.getElementById('boot-skeleton');
+    if (!s) return true;
+    const cs = getComputedStyle(s);
+    return cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0;
+  };
   const sig = () => {
     const els = document.querySelectorAll('*').length;
     const txt = (document.body && document.body.innerText ? document.body.innerText.length : 0);
@@ -73,11 +83,12 @@ const EXPR = `(async ()=>{
     return els + '|' + txt + '|' + imgs;
   };
   let last = sig();
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < 24; i++) {
     await new Promise((r) => setTimeout(r, 500));
     const now = sig();
-    if (now === last) break;
+    const stable = now === last;
     last = now;
+    if (stable && skeletonGone()) break;
   }
   // ★ 2026-11-27：先判"应用有没有起来"。
   //   静态服务瞬时不可用时，Chrome 会停在 chrome-error 页（body 里有 Chrome 自己的
