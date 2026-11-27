@@ -309,27 +309,18 @@ html.theme-dark {
 // .taro_page 露出**白底**，而文字颜色走 var(--dm-text-*) 已经是浅色
 // ⇒ 变成「浅底浅字」，几乎看不见（截图实测：ledgerImport 整页白底 + 浅色字）。
 // 这里在**外壳层**一次性修好，比一页页补 .page 背景更不容易漏。
-.theme-dark .taro_page {
+//
+// ⚠️ 选择器必须压过 Taro 运行时注入的那条：Taro H5 会往 <head> 里塞
+//    `.taro_router > .taro_page { background-color: #fff }`（同特异性 0,2,0）
+//    ⇒ 只写 `.theme-dark .taro_page` 会**输给它**（实测仍是白底）。
+//    ⇒ 这里用 `.theme-dark .taro_router > .taro_page`（0,3,0）才压得住。
+.theme-dark .taro_router > .taro_page {
   background: var(--dm-bg-page, #faf6f0);
 }
 
-// 深色模式：导航条在 app.config.ts 里写死 #FFF3EC + 黑字（navigationBarTextStyle: black）
-// ⇒ 每个页面顶部都挂一条**浅色带**。H5 的导航条颜色是 Taro 写死的内联样式，
-// 必须 !important 才压得住；小程序端没有这个 DOM，走 store/theme.ts 的
-// setNavigationBarColor（原生导航条）。
-.theme-dark .taro-navigation-bar {
-  background: var(--dm-bg-header, #241a14) !important;
-  color: var(--dm-text-primary, #f5efe7) !important;
-}
-
-.theme-dark .taro-navigation-bar-title-wrap {
-  color: var(--dm-text-primary, #f5efe7) !important;
-}
-
-.theme-dark .taro-navigation-bar svg path {
-  stroke: var(--dm-text-primary, #f5efe7);
-  fill: var(--dm-text-primary, #f5efe7);
-}
+// 深色模式与导航条：H5 上 Taro 的导航条**一律 display:none**（实测 login/briefing/
+// papers/trade/ledger/mine 六页，高度都是 0 —— 各页都自绘了头部）⇒ H5 不需要
+// 导航条样式；小程序端是**原生导航条**，走 store/theme.ts 的 setNavigationBarColor。
 
 // 外壳导航接管（≥600px）：自绘左栏 DesktopNav（10 项）取代 Taro tabBar
 // ------------------------------------------------------------
