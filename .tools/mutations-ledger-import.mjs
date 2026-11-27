@@ -43,8 +43,8 @@ export default [
     // 认不出格式时不再拒收（整批）⇒ 脏数据被当成 0 条"成功导入"，用户以为导进去了
     label: '认不出格式时静默通过（脏数据被当成成功导入）',
     file: 'src/utils/ledgerImport.ts',
-    from: "    result.rejected.push({ row: 0, reason: 'batch', detail: '认不出这份文件的格式（既不是本机导出的 JSON/CSV，也不是带常见账单表头的 CSV）' });",
-    to: '    /* MUT: no batch rejection */',
+    from: "      result.rejected.push({ row: 0, reason: 'batch', detail: '这份文件里找不到账单表头（需要同时有「日期/交易时间」与「金额」两列）' });",
+    to: '      /* MUT: no batch rejection */',
     cmd: 'node .tools/verify-ledger-import.mjs'
   },
   {
