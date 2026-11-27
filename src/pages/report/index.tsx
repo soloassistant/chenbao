@@ -13,6 +13,7 @@ import { readUsageSummary } from '@/utils/usageLog';
 import { countBriefingOpenDays, listBriefingArchive, type BriefingArchiveEntry } from '@/utils/briefingArchive';
 import SubPageHeader from '@/components/SubPageHeader';
 import styles from '../mine/index.module.scss';
+import FlowNextSteps from '@/components/FlowNextSteps';
 
 /**
  * 周报与晨报存档（2026-10-31，产品评估 §7.2 A/B）。
@@ -160,6 +161,7 @@ function ReportPage() {
           ))
         )}
       </View>
+      <FlowNextSteps from="report" />
     </View>
   );
 }

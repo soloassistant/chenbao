@@ -45,6 +45,7 @@ import {
 import type { Habit, HabitGuardRecord, HabitNotice } from '@/utils/habit';
 import { FEEDBACK_TEXT, FEEDBACK_TYPES, type FeedbackType } from './feedbackText';
 import styles from './index.module.scss';
+import FlowNextSteps from '@/components/FlowNextSteps';
 
 const isWeapp = process.env.TARO_ENV === 'weapp';
 const isH5 = process.env.TARO_ENV === 'h5';
@@ -2317,6 +2318,7 @@ function MinePage() {
         onConfirm={(value) => void confirmDeleteAccount(value)}
         onCancel={() => setDeleteOpen(false)}
       />
+      <FlowNextSteps from="mine" />
     </View>
   );
 }

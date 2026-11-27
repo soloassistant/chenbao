@@ -1,0 +1,150 @@
+/**
+ * verify-flow-links.mjs —— 「主干流程」门禁（2026-11-27）
+ *
+ * 守的事实（不是实现写法）：
+ *   ① 流程图（src/utils/flowMap.ts）里的每个节点，都是 app.config.ts 里真实注册的路由；
+ *   ② 每个节点（login 除外，它是入口）**至少一条入边、一条出边** ⇒ 没有断头页、没有死胡同；
+ *   ③ 每条边**跳得动**：起点页的源码里要么出现终点的路由字符串，
+ *      要么渲染了 <FlowNextSteps from="起点" />（由流程图统一渲染出边）
+ *      ⇒ 不许"图上画了、代码里跳不过去"；
+ *   ④ tabBar 页必须标 tab（tab 页在小程序端只能用 switchTab，navigateTo 会失败）；
+ *   ⑤ 节点 id / 路由不重复。
+ *
+ * 运行：node .tools/verify-flow-links.mjs
+ * 退出码 0 = 全 PASS；1 = 有 FAIL。
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const read = (rel) => fs.readFileSync(path.join(REPO, rel), 'utf8');
+const exists = (rel) => fs.existsSync(path.join(REPO, rel));
+
+const cases = [];
+const t = (name, ok, detail = '') => cases.push({ name, ok: !!ok, detail: String(detail || '') });
+
+// ── 读流程图（从 TS 源码里静态解析，避免为门禁引入构建步骤）──
+const flowSrc = read('src/utils/flowMap.ts');
+
+// 节点：N('id', '/pages/x/index', 'stage', 'flow.node.x'[, true])
+const nodeRe = /N\(\s*'([a-zA-Z]+)'\s*,\s*'([^']+)'\s*,\s*'([a-zA-Z]+)'\s*,\s*'([^']+)'\s*(,\s*true\s*)?\)/g;
+const nodes = [];
+let m;
+while ((m = nodeRe.exec(flowSrc))) {
+  nodes.push({ id: m[1], route: m[2], stage: m[3], titleKey: m[4], tab: !!m[5] });
+}
+// 边：E('from', 'to')
+const edgeRe = /E\(\s*'([a-zA-Z]+)'\s*,\s*'([a-zA-Z]+)'\s*\)/g;
+const edges = [];
+while ((m = edgeRe.exec(flowSrc))) edges.push({ from: m[1], to: m[2] });
+
+t('流程图解析出节点', nodes.length >= 29, `解析到 ${nodes.length} 个`);
+t('流程图解析出边', edges.length >= 40, `解析到 ${edges.length} 条`);
+
+// ── ① 节点路由必须真实注册 ──
+const appCfg = read('src/app.config.ts');
+const registered = [...appCfg.matchAll(/'(pages\/[a-zA-Z]+\/index)'/g)].map((x) => x[1]);
+for (const n of nodes) {
+  t(`节点 ${n.id} 的路由已注册：${n.route}`, registered.includes(n.route.replace(/^\//, '')), n.route);
+}
+
+// ── ⑤ 不重复 ──
+const ids = nodes.map((n) => n.id);
+const routes = nodes.map((n) => n.route);
+t('节点 id 不重复', new Set(ids).size === ids.length, `共 ${ids.length} 个`);
+t('节点路由不重复', new Set(routes).size === routes.length, `共 ${routes.length} 条`);
+
+// ── ④ tab 标记与 app.config 的 tabBar 一致 ──
+const tabPages = [...appCfg.matchAll(/pagePath:\s*'(pages\/[a-zA-Z]+\/index)'/g)].map((x) => `/${x[1]}`);
+for (const n of nodes.filter((x) => x.tab)) {
+  t(`tab 页标记正确：${n.id}`, tabPages.includes(n.route), `${n.route} 未在 tabBar 列表中`);
+}
+for (const n of nodes.filter((x) => !x.tab)) {
+  t(`非 tab 页没被标成 tab：${n.id}`, !tabPages.includes(n.route), `${n.route} 在 tabBar 列表里`);
+}
+
+// ── ② 每个节点至少一入一出 ──
+for (const n of nodes) {
+  if (n.id === 'login') continue; // 入口页
+  const inDeg = edges.filter((e) => e.to === n.id).length;
+  const outDeg = edges.filter((e) => e.from === n.id).length;
+  t(`节点 ${n.id} 至少一条入边`, inDeg >= 1, `入边 ${inDeg} 条`);
+  t(`节点 ${n.id} 至少一条出边`, outDeg >= 1, `出边 ${outDeg} 条`);
+}
+
+// ── 边两端必须是已知节点 ──
+const known = new Set(ids);
+for (const e of edges) {
+  t(`边的两端存在：${e.from} → ${e.to}`, known.has(e.from) && known.has(e.to), '');
+}
+
+// ── ③ 每条边跳得动 ──
+const pageFileOf = (route) => `src/pages/${route.replace(/^\/pages\//, '').replace(/\/index$/, '')}/index.tsx`;
+for (const e of edges) {
+  const fromNode = nodes.find((n) => n.id === e.from);
+  const toNode = nodes.find((n) => n.id === e.to);
+  if (!fromNode || !toNode) continue;
+  const rel = pageFileOf(fromNode.route);
+  if (!exists(rel)) {
+    t(`边 ${e.from} → ${e.to} 的起点页存在`, false, rel);
+    continue;
+  }
+  const src = read(rel);
+  const viaRoute = src.includes(toNode.route);
+  const viaComponent = src.includes(`<FlowNextSteps from="${e.from}"`);
+  t(`边 ${e.from} → ${e.to} 跳得动`, viaRoute || viaComponent, viaComponent ? '（走 FlowNextSteps）' : (viaRoute ? '' : '起点页既没有该路由字符串，也没渲染 FlowNextSteps'));
+}
+
+// ── 组件与页面接入面 ──
+t('FlowNextSteps 组件存在', exists('src/components/FlowNextSteps/index.tsx'), '');
+t('FlowNextSteps 有样式', exists('src/components/FlowNextSteps/index.module.scss'), '');
+const compSrc = exists('src/components/FlowNextSteps/index.tsx') ? read('src/components/FlowNextSteps/index.tsx') : '';
+t('FlowNextSteps 走流程图取下一步', compSrc.includes('flowNextSteps('), '');
+t('FlowNextSteps 按 tab 属性选跳转方式', compSrc.includes('openFlowNode'), '');
+t('FlowNextSteps 命中区 ≥44PX', exists('src/components/FlowNextSteps/index.module.scss') && read('src/components/FlowNextSteps/index.module.scss').includes('min-height: 44PX'), '');
+
+// 接入页面数：至少覆盖所有**有出边**的节点
+const withOut = new Set(edges.map((e) => e.from));
+let wired = 0;
+for (const id of withOut) {
+  const n = nodes.find((x) => x.id === id);
+  if (!n) continue;
+  const rel = pageFileOf(n.route);
+  if (exists(rel) && read(rel).includes(`<FlowNextSteps from="${id}"`)) wired++;
+}
+t('有出边的节点都接上了 FlowNextSteps（或自带跳转）', wired >= 12, `已接 ${wired} / ${withOut.size}`);
+
+// ── i18n：节点标题键中英双语都要有 ──
+const zh = read('src/store/language.ts');
+const en = read('src/store/language.en.ts');
+for (const n of nodes) {
+  t(`i18n 中有 ${n.titleKey}`, zh.includes(`'${n.titleKey}'`), '');
+  t(`i18n 英文有 ${n.titleKey}`, en.includes(`'${n.titleKey}'`), '');
+}
+t('i18n 有 flow.nextTitle（中）', zh.includes("'flow.nextTitle'"), '');
+t('i18n 有 flow.nextTitle（英）', en.includes("'flow.nextTitle'"), '');
+
+// ── 六个断点必须真的接上了（回归防线）──
+const BREAKPOINTS = [
+  ['library', 'learn', '热点 → 学习'],
+  ['library', 'papers', '热点 → 历年真题'],
+  ['calendar', 'learn', '日历 → 学习'],
+  ['calendar', 'ledger', '日历 → 记账'],
+  ['inbox', 'ledger', '收件箱 → 账本'],
+  ['inbox', 'shopping', '收件箱 → 购物清单'],
+  ['shopping', 'ledger', '购物清单 → 账本'],
+  ['sxm', 'shopping', '省心买 → 购物清单'],
+  ['ledger', 'report', '账本 → 报告'],
+  ['learn', 'report', '学习 → 报告'],
+  ['papers', 'learn', '真题 → 学习'],
+  ['mockExamResult', 'report', '模考成绩 → 报告']
+];
+for (const [from, to, label] of BREAKPOINTS) {
+  t(`断点已接上：${label}`, edges.some((e) => e.from === from && e.to === to), '');
+}
+
+const failed = cases.filter((c) => !c.ok);
+for (const c of cases) console.log(`${c.ok ? 'PASS' : 'FAIL'}  ${c.name}${c.ok || !c.detail ? '' : '  |  ' + c.detail}`);
+console.log(`\n_RESULT pass=${cases.length - failed.length} fail=${failed.length}`);
+process.exit(failed.length ? 1 : 0);

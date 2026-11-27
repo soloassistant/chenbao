@@ -69,6 +69,7 @@ import shareCover from '@/assets/share-cover.png';
 // 订阅模板 id 集中配置（上线三件事）：空串 = 未配置，promptSubscribe 内部 noop
 import { SUBSCRIBE_CONFIGURED, SUBSCRIBE_TEMPLATE_ID } from '@/config/subscribe';
 import styles from './index.module.scss';
+import FlowNextSteps from '@/components/FlowNextSteps';
 
 const isWeapp = process.env.TARO_ENV === 'weapp';
 /** H5 预览端底部有 50px TabBar，输入栏需避让 */
@@ -2149,6 +2150,7 @@ function BriefingPage() {
           </View>
         </View>
       </View>
+      <FlowNextSteps from="briefing" />
     </View>
   );
 }

@@ -4,6 +4,7 @@ import AiAssistant from '@/components/AiAssistant';
 import SubPageHeader from '@/components/SubPageHeader';
 import { brandVars, themeModeClass, useThemeMode, useThemeStore } from '@/store/theme';
 import styles from './index.module.scss';
+import FlowNextSteps from '@/components/FlowNextSteps';
 
 /**
  * AI 助手（2026-10-27 新增）。
@@ -26,6 +27,7 @@ export default function AssistantPage() {
     <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>
       <SubPageHeader />
       <AiAssistant embedded />
+      <FlowNextSteps from="assistant" />
     </View>
   );
 }

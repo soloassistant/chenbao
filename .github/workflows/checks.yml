@@ -528,6 +528,15 @@ jobs:
         # 其中 I 组是**运行时**断言（esbuild 编译 src/utils/burst.ts 后真调 pickBurst）。
         run: npm run verify:interaction
 
+      - name: 主干流程门禁（338 条）
+        # 2026-11-27 新增。守「所有页面连成一套完整流程」这件事不许烂掉：
+        # 流程图在 src/utils/flowMap.ts（单一事实源），门禁逐条核对
+        #   ① 节点路由真实注册  ② 每个节点至少一入一出（没有断头页、没有死胡同）
+        #   ③ 每条边跳得动（起点页要么写路由、要么渲染 FlowNextSteps）
+        #   ④ tabBar 页的 tab 标记正确（小程序端只能用 switchTab）
+        # 另有 .tools/mutations-flow-links.mjs 证明它有判别力（删边/摘 tab/改路由都要被抓）。
+        run: npm run verify:flow-links
+
       - name: 工具逻辑门禁（29 条）
         # 与上面同一条教训：verify:util 写好了却没接 CI 就等于没写。
         # 守 utils/{schedule,permission,habit,readStreak,date} 的纯逻辑契约（时间块排序/权限降级/

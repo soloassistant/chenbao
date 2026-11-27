@@ -17,6 +17,7 @@ import { safetyRefusal, screenContent } from '@/utils/contentSafety';
 import { AiSchemaError } from '@/utils/aiSchema';
 import { useSubmitHotkey } from '@/hooks/useHotkeys';
 import styles from './index.module.scss';
+import FlowNextSteps from '@/components/FlowNextSteps';
 
 const isWeapp = process.env.TARO_ENV === 'weapp';
 const isH5 = process.env.TARO_ENV === 'h5';
@@ -865,6 +866,7 @@ function InboxPage() {
           )}
         </View>
       </View>
+      <FlowNextSteps from="inbox" />
     </View>
   );
 }

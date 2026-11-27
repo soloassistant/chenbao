@@ -9,6 +9,7 @@ import { brandVars, themeModeClass, useThemeMode, useThemeStore } from '@/store/
 import type { Briefing, CollectionItem, HotspotNews } from '@/types';
 import { useT, useLanguageStore } from '@/store/language';
 import styles from './index.module.scss';
+import FlowNextSteps from '@/components/FlowNextSteps';
 
 /** H5 预览端：nativeProps 键盘语义仅在 H5 生效（小程序端忽略，无副作用） */
 const isH5 = process.env.TARO_ENV === 'h5';
@@ -285,6 +286,7 @@ function SearchPage() {
           ) : null}
         </ScrollView>
       )}
+      <FlowNextSteps from="search" />
     </View>
   );
 }

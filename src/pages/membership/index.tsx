@@ -35,6 +35,7 @@ import { clearReadStreak, getReadFreezeCards, getReadStreak } from '@/utils/read
 import { claimH5Order, createH5Order, queryH5Order, readReturnedOrderId, redirectToPayUrl } from '@/services/h5Pay';
 import SubPageHeader from '@/components/SubPageHeader';
 import styles from '../mine/index.module.scss';
+import FlowNextSteps from '@/components/FlowNextSteps';
 
 /**
  * 会员中心（2026-10-26 从「我的」页拆出）。
@@ -1206,6 +1207,7 @@ function MembershipPage() {
           </View>
         </View>
       ) : null}
+      <FlowNextSteps from="membership" />
     </View>
   );
 }

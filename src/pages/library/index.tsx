@@ -56,6 +56,7 @@ import {
   type BlockOptionGroups
 } from '@/utils/blocklist';
 import styles from './index.module.scss';
+import FlowNextSteps from '@/components/FlowNextSteps';
 
 const TYPE_ICONS: Record<CollectionItem['sourceType'], string> = {
   article: '📄',
@@ -1846,6 +1847,7 @@ function LibraryPage() {
 
       {/* 站内文章视图（2026-10-25）：点资讯卡先进这里读，想看全文再「阅读原文」出站 */}
       {article ? renderArticleView(article) : null}
+      <FlowNextSteps from="library" />
     </View>
   );
 }

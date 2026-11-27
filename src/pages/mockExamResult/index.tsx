@@ -18,6 +18,7 @@ import { formatAnswerKey } from '@/utils/questionBankGrading';
 import { openClassroom } from '@/utils/openClassroom';
 import { pressableProps } from '@/utils/a11y';
 import styles from '@/pages/questionBank/shared.module.scss';
+import FlowNextSteps from '@/components/FlowNextSteps';
 
 export default function MockExamResultPage() {
   const { resolved } = useThemeMode();
@@ -240,6 +241,7 @@ export default function MockExamResultPage() {
           <Text>{t('mock.backToBank')}</Text>
         </View>
       </View>
+      <FlowNextSteps from="mockExamResult" />
     </View>
   );
 }
