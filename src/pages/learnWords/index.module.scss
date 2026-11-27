@@ -1,6 +1,6 @@
 /* 词汇记忆页（百词斩式）—— 2026-11-27 学习页重组新增。
    视觉基调沿用 learnDetail 的卡牌（同一套 token），但配色跟着语种 accent 走。 */
-@use '@/styles/variables' as *;
+@use '@/styles/variables.scss' as *;
 
 .page {
   min-height: 100vh;
