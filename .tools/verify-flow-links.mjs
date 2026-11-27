@@ -26,18 +26,25 @@ const t = (name, ok, detail = '') => cases.push({ name, ok: !!ok, detail: String
 
 // ── 读流程图（从 TS 源码里静态解析，避免为门禁引入构建步骤）──
 const flowSrc = read('src/utils/flowMap.ts');
+// ⚠️ 解析前先去掉注释行：否则**被注释掉的边也会被当成真边**
+//    （变异用例「删掉某条边」就是注释掉那行 ⇒ 门禁当时没抓住 ⇒ 说明门禁有洞）。
+//    ⇒ 现在按行去掉 // 注释，再解析。
+const flowCode = flowSrc
+  .split(/\r?\n/)
+  .filter((l) => !/^\s*\/\//.test(l))
+  .join('\n');
 
 // 节点：N('id', '/pages/x/index', 'stage', 'flow.node.x'[, true])
 const nodeRe = /N\(\s*'([a-zA-Z]+)'\s*,\s*'([^']+)'\s*,\s*'([a-zA-Z]+)'\s*,\s*'([^']+)'\s*(,\s*true\s*)?\)/g;
 const nodes = [];
 let m;
-while ((m = nodeRe.exec(flowSrc))) {
+while ((m = nodeRe.exec(flowCode))) {
   nodes.push({ id: m[1], route: m[2], stage: m[3], titleKey: m[4], tab: !!m[5] });
 }
 // 边：E('from', 'to')
 const edgeRe = /E\(\s*'([a-zA-Z]+)'\s*,\s*'([a-zA-Z]+)'\s*\)/g;
 const edges = [];
-while ((m = edgeRe.exec(flowSrc))) edges.push({ from: m[1], to: m[2] });
+while ((m = edgeRe.exec(flowCode))) edges.push({ from: m[1], to: m[2] });
 
 t('流程图解析出节点', nodes.length >= 29, `解析到 ${nodes.length} 个`);
 t('流程图解析出边', edges.length >= 40, `解析到 ${edges.length} 条`);
