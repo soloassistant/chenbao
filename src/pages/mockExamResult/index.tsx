@@ -15,8 +15,7 @@ import { loadMockExamSession, gradeMockExam, type MockExamSession, type MockExam
 import { loadStoredReview, reviewWrongAnswers, saveStoredReview, type ReviewItem } from '@/services/mockReview';
 import { createQuestionBankProgress } from '@/data/questionBankProgress';
 import { formatAnswerKey } from '@/utils/questionBankGrading';
-import { LINGXI_ENTRY_URL } from '@/config/partners';
-import { openExternalPage } from '@/utils/externalLink';
+import { openClassroom } from '@/utils/openClassroom';
 import { pressableProps } from '@/utils/a11y';
 import styles from '@/pages/questionBank/shared.module.scss';
 
@@ -122,11 +121,11 @@ export default function MockExamResultPage() {
     Taro.reLaunch({ url: '/pages/questionBank/index' });
   };
 
-  const goLingxi = async () => {
-    const res = await openExternalPage(LINGXI_ENTRY_URL);
-    if (res === 'copied') Taro.showToast({ title: t('qb.lingxiCopied'), icon: 'none', duration: 2500 });
-    if (res === 'failed') Taro.showToast({ title: t('qb.lingxiFailed'), icon: 'none' });
-  };
+  const goClassroom = () => {
+      const res = openClassroom();
+      if (res === 'unsupported') Taro.showToast({ title: t('partner.classroomUnsupported'), icon: 'none', duration: 3000 });
+      if (res === 'failed') Taro.showToast({ title: t('partner.classroomOpenFail'), icon: 'none' });
+    };
 
   if (missing || !session || !result) {
     return (
@@ -231,7 +230,7 @@ export default function MockExamResultPage() {
         </View>
       ))}
 
-      <View className={styles.lingxi} onClick={() => void goLingxi()} {...pressableProps(t('qb.lingxiCta'))}>
+      <View className={styles.lingxi} onClick={() => void goClassroom()} {...pressableProps(t('qb.lingxiCta'))}>
         <Text className={styles.lingxiTitle}>{t('mock.lingxiAfter')} →</Text>
         <Text className={styles.lingxiDesc}>{t('qb.lingxiHint')}</Text>
       </View>

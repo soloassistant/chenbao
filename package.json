@@ -26,6 +26,7 @@
     "verify:ledger-aggregate": "node .tools/verify-ledger-aggregate.mjs",
     "verify:ledger-export": "node .tools/verify-ledger-export.mjs",
     "verify:ledger-import": "node .tools/verify-ledger-import.mjs",
+    "verify:classroom-copy": "node .tools/verify-classroom-copy.mjs",
     "verify:login-bind": "node .tools/verify-login-bind-gate.mjs",
     "verify:sxm": "node .tools/verify-sxm-decision.mjs",
     "verify:sync": "node .tools/verify-sync-conflict.mjs",

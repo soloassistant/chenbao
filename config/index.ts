@@ -76,15 +76,19 @@ export default defineConfig<'webpack5'>(async (merge) => {
       // 对照：上面的 TARO_APP_CLOUD_ENV 在 app.tsx 里就是以裸标识符引用的，故用裸键。
       'process.env.H5_PAY_GATEWAY': JSON.stringify(process.env.H5_PAY_GATEWAY || ''),
     },
-    copy: {
-      patterns: [
-        // TabBar PNG（微信 tabBar 仅支持 PNG，F30）+ 品牌 Logo/分享封面：H5 端 config 引用不会被自动打包，需显式拷贝
-        { from: 'src/assets/tabbar-png/', to: 'assets/tabbar-png/', ignore: ['*.svg'] },
-        { from: 'src/assets/logo.png', to: 'assets/logo.png' },
-        { from: 'src/assets/share-cover.png', to: 'assets/share-cover.png' },
-      ],
-      options: {},
-    },
+      copy: {
+        patterns: [
+          // TabBar PNG（微信 tabBar 仅支持 PNG，F30）+ 品牌 Logo/分享封面：H5 端 config 引用不会被自动打包，需显式拷贝
+          { from: 'src/assets/tabbar-png/', to: 'assets/tabbar-png/', ignore: ['*.svg'] },
+          { from: 'src/assets/logo.png', to: 'assets/logo.png' },
+          { from: 'src/assets/share-cover.png', to: 'assets/share-cover.png' },
+          // 2026-11-27：晨报课堂（自有的 AI 一对一直播课，代码复制自外部课堂站并去品牌化）。
+          //   放在 dist/classroom/ ⇒ 站内相对路径（css/ js/ assets/）照旧可用，
+          //   且它引用的 ../assets/wb-sdk.js 正好落到 dist/assets/（晨报自托管的同一份 SDK）⇒ 课堂用的就是晨报账号。
+          { from: 'src/classroom/', to: 'classroom/' },
+        ],
+        options: {},
+      },
     framework: 'react',
     compiler: {
       type: 'webpack5',

@@ -14,8 +14,7 @@ import type { Question } from '@/types/questionBank';
 import { loadQuestionBank } from '@/data/questionBankQuery';
 import { createQuestionBankProgress } from '@/data/questionBankProgress';
 import { formatAnswerKey, gradeAnswer, isResponseComplete, type UserResponse } from '@/utils/questionBankGrading';
-import { LINGXI_ENTRY_URL } from '@/config/partners';
-import { openExternalPage } from '@/utils/externalLink';
+import { openClassroom } from '@/utils/openClassroom';
 import { pressableProps } from '@/utils/a11y';
 import styles from '../questionBank/shared.module.scss';
 
@@ -90,11 +89,11 @@ export default function QuestionBankAnswerPage() {
   };
 
   /** 解析看不懂时的下一步：把「这道题」和「课程」接上，而不是让用户自己去找 */
-  const goLingxi = async () => {
-    const res = await openExternalPage(LINGXI_ENTRY_URL);
-    if (res === 'copied') Taro.showToast({ title: t('qb.lingxiCopied'), icon: 'none', duration: 2500 });
-    if (res === 'failed') Taro.showToast({ title: t('qb.lingxiFailed'), icon: 'none' });
-  };
+  const goClassroom = () => {
+      const res = openClassroom();
+      if (res === 'unsupported') Taro.showToast({ title: t('partner.classroomUnsupported'), icon: 'none', duration: 3000 });
+      if (res === 'failed') Taro.showToast({ title: t('partner.classroomOpenFail'), icon: 'none' });
+    };
 
   const chooseOption = (key: string) => {
     if (!question) return;
@@ -166,7 +165,7 @@ export default function QuestionBankAnswerPage() {
             <Text className={styles.explanation}>{question.explanation}</Text>
           </View>
         ) : null}
-        <View className={styles.lingxi} onClick={() => void goLingxi()} {...pressableProps(t('qb.lingxiCta'))}>
+        <View className={styles.lingxi} onClick={() => void goClassroom()} {...pressableProps(t('qb.lingxiCta'))}>
           <Text className={styles.lingxiTitle}>
             {t(result ? 'qb.lingxiMore' : 'qb.explainHelp')} →
           </Text>

@@ -188,6 +188,10 @@ jobs:
         # 以及「认不出格式」必须整批拒收而不是假装导入成功。
         # 关键往返：**本机导出的 JSON/CSV 能被自己导回来**（换设备/备份恢复的闭环）。
         run: npm run verify:ledger-import
+      - name: 晨报课堂自有化回归
+        # 守的是「课堂是本仓自有的」：副本无外部品牌、云环境指向晨报自己的、
+        # 四个入口都走本地副本、三张表有 DDL 交付。
+        run: npm run verify:classroom-copy
 
       - name: 登录绑定门禁回归
         # 守的是「邮箱登录不得被绑定手机号反复强弹」：旧判据在 H5 会话里恒 undefined，
