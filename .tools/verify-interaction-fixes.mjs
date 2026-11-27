@@ -1729,9 +1729,10 @@ if (typeof feedMod.feedRetryDelay === 'function') {
     ok('M107a 记一笔写进账本（走 apiLedgerAdd）', shop.includes('apiLedgerAdd('), '');
     ok('M107b 金额取各平台比价记录里的**最低价**',
         shop.includes('Math.min(...prices)') && !shop.includes('Math.max(...prices)'), '');
-    ok('M107c 分类是「购物」且方向=支出',
-      shop.includes("LEDGER_CATEGORY_SHOPPING = 'cat_shopping'") &&
-        shop.includes("kind: 'expense'"), '');
+      ok('M107c 分类是「购物」且方向=支出（只看 apiLedgerAdd 调用块）',
+        shop.includes("LEDGER_CATEGORY_SHOPPING = 'cat_shopping'") &&
+        ledgerCallBlock(shop).includes("kind: 'expense'") &&
+        ledgerCallBlock(shop).includes('categoryId: LEDGER_CATEGORY_SHOPPING'), '');
     ok('M107d 按钮只在已买条目上出现',
       /item\.bought\s*\?\s*\(/.test(shop) && shop.includes('recordExpense(item)'), '');
     ok('M107e 没有比价也没有目标价时会问用户金额（不编金额）',
@@ -1750,3 +1751,11 @@ if (typeof feedMod.feedRetryDelay === 'function') {
 
   console.log(`\nPASS ${pass} / FAIL ${fail}（共 ${pass + fail} 条断言）`);
 process.exit(fail === 0 ? 0 : 1);
+
+
+/** 取购物页里 apiLedgerAdd 调用块（从调用处往后 300 字符）—— 方向/分类必须在**这个块里**判，
+ *  否则页面别处也有 kind 字样，断言就抓不住"把调用里的方向改错"这种变异。 */
+function ledgerCallBlock(src) {
+  const i = src.indexOf('apiLedgerAdd({');
+  return i < 0 ? "" : src.slice(i, i + 300);
+}
