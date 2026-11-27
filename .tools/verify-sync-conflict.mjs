@@ -100,8 +100,17 @@ t('冲突持久化 + 订阅导出', syncSrc.includes('cloud-sync-conflict') && s
 t('裁决函数导出（local/remote 两分支）', /export async function resolveSyncConflicts/.test(syncSrc) && syncSrc.includes("choice === 'remote'") && syncSrc.includes("choice === 'local'"), 'resolveSyncConflicts');
 // ---- B1b. G12：时钟偏差接线 ----
 t('cloudSync 用上 classifyPullWithSkew（偏差过大时不静默覆盖）', /classifyPullWithSkew\(\{/.test(syncSrc), 'classifyPullWithSkew');
+// ⚠️ 必须连 skewMs 一起查：只查出现了 classifyPullWithSkew( 的话，
+//    「把 skewMs 删掉」这个变异抓不住（实测 NOT-CAUGHT）⇒ 断言要落到"真的把偏差传进去了"。
+t('cloudSync 拉取时**真的把偏差传进判定**', /classifyPullWithSkew\(\{[^}]*skewMs/s.test(syncSrc), 'skewMs 传入');
 t('cloudSync 拉取时估计时钟偏差（estimateClockSkew）', /estimateClockSkew\(/.test(syncSrc), 'estimateClockSkew');
-t('clockDb 取回服务端时间（updated_at → serverTs）', read('src/services/cloudDb.ts').includes('updated_at') && read('src/services/cloudDb.ts').includes('serverTs'), 'cloudDb');
+// 同理：updated_at 必须**两处 select 都取**且映射成 serverTs，
+//    只查"文件里出现过 updated_at"的话，去掉其中一处也抓不住。
+const dbSrc = read('src/services/cloudDb.ts');
+const dbSelects = (dbSrc.match(/select\([^)]*updated_at[^)]*\)/g) || []).length;
+t('cloudDb 两处取数都带回服务端时间（updated_at → serverTs）',
+  dbSelects >= 2 && /toServerTs\(row\.updated_at\)/.test(dbSrc) && /serverTs\?: number/.test(dbSrc),
+  `selects=${dbSelects}`);
 t('时钟偏差提示可订阅 + 可清除（导出 get/subscribe/dismiss）',
   /export function getSyncClockSkew/.test(syncSrc) &&
   /export function subscribeSyncClockSkew/.test(syncSrc) &&
