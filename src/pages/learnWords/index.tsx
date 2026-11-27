@@ -7,7 +7,8 @@ import {
   getDailyWordQueue,
   getLangWordStats,
   gradeWord,
-  checkInToday
+  checkInToday,
+  addXp
 } from '@/utils/learn';
 import { useT } from '@/store/language';
 import { brandVars, themeModeClass, useThemeMode, useThemeStore } from '@/store/theme';
@@ -69,6 +70,9 @@ function LearnWordsPage() {
     if (!current) return;
     const q = getDailyWordQueue(langId);
     gradeWord(current.id, grade, q.courseOf[current.id]);
+    // XP 只在**真实学习动作**后加（评了一个词）：记住了/太简单算 5 分，其余 2 分。
+    // 不做签到送分、不做"打开页面就送"——那样 XP 就不是学习量的度量了。
+    addXp(grade === 'good' || grade === 'easy' ? 5 : 2);
     if (grade === 'good' || grade === 'easy') {
       setMastered((n) => n + 1);
       setCombo((n) => n + 1);
