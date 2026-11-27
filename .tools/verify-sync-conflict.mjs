@@ -100,9 +100,11 @@ t('冲突持久化 + 订阅导出', syncSrc.includes('cloud-sync-conflict') && s
 t('裁决函数导出（local/remote 两分支）', /export async function resolveSyncConflicts/.test(syncSrc) && syncSrc.includes("choice === 'remote'") && syncSrc.includes("choice === 'local'"), 'resolveSyncConflicts');
 // ---- B1b. G12：时钟偏差接线 ----
 t('cloudSync 用上 classifyPullWithSkew（偏差过大时不静默覆盖）', /classifyPullWithSkew\(\{/.test(syncSrc), 'classifyPullWithSkew');
-// ⚠️ 必须连 skewMs 一起查：只查出现了 classifyPullWithSkew( 的话，
-//    「把 skewMs 删掉」这个变异抓不住（实测 NOT-CAUGHT）⇒ 断言要落到"真的把偏差传进去了"。
-t('cloudSync 拉取时**真的把偏差传进判定**', /classifyPullWithSkew\(\{[^}]*skewMs/s.test(syncSrc), 'skewMs 传入');
+// ⚠️ 必须连 skewMs 一起查、且**两个调用点都要查**：
+//    只查出现了 classifyPullWithSkew( 的话，"把 skewMs 删掉"抓不住（实测 NOT-CAUGHT）；
+//    只查其中一个调用点的话，另一个还带着 skewMs 也抓不住（实测 NOT-CAUGHT）。
+const skewCallSites = (syncSrc.match(/classifyPullWithSkew\(\{[^}]*skewMs/gs) || []).length;
+t('cloudSync 拉取时**两个判定点都真的把偏差传进去了**', skewCallSites >= 2, `callSites=${skewCallSites}`);
 t('cloudSync 拉取时估计时钟偏差（estimateClockSkew）', /estimateClockSkew\(/.test(syncSrc), 'estimateClockSkew');
 // 同理：updated_at 必须**两处 select 都取**且映射成 serverTs，
 //    只查"文件里出现过 updated_at"的话，去掉其中一处也抓不住。
