@@ -1,0 +1,117 @@
+/**
+ * 验证「记账导入管线」（2026-11-27）。
+ *
+ * 为什么导入要有门禁：导入是**最容易静默算错账**的一段（日期口径、金额正负、分类方向、
+ * 去重、脏数据）。静态断言证明不了「导出的文件能被自己导回来」，所以这里**真跑**：
+ *   A. 纯逻辑（utils/ledgerImport.ts + utils/ledgerExport.ts）：编译后真调一遍；
+ *      关键往返 = **本机导出的 JSON/CSV 能被自己导回来**（导出→导入闭环）。
+ *   B. 接线：页面有「导入」入口、路由已注册、授权记录是设备级（不进云同步）。
+ *
+ * 运行：node .tools/verify-ledger-import.mjs
+ * 退出码 0 = 全 PASS；1 = 有 FAIL。
+ */
+import * as esbuild from 'esbuild';
+import vm from 'node:vm';
+import path from 'node:path';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const HERE = path.join(REPO, '.tools');
+const entry = path.join(HERE, 'verify-ledger-import-entry.ts');
+
+const cases = [];
+const t = (name, ok, detail) => cases.push({ name, ok: ok === true, detail });
+const read = (rel) => fs.readFileSync(path.join(REPO, rel), 'utf8');
+
+let d = null;
+try {
+  const built = await esbuild.build({
+    entryPoints: [entry],
+    bundle: true,
+    format: 'iife',
+    write: false,
+    alias: {
+      '@/utils/ledgerImport': path.join(REPO, 'src/utils/ledgerImport.ts'),
+      '@/utils/ledgerExport': path.join(REPO, 'src/utils/ledgerExport.ts')
+    },
+    logLevel: 'silent'
+  });
+  const logs = [];
+  const sandbox = { console: { log: (...a) => logs.push(a.join(' ')) }, process: { env: {} } };
+  vm.createContext(sandbox);
+  vm.runInContext(built.outputFiles[0].text, sandbox, { filename: 'entry.iife.js' });
+  d = JSON.parse(logs.join('\n'));
+} catch (err) {
+  t('编译求值 ledgerImport', false, String(err));
+}
+
+if (d) {
+  // 归一化
+  t('日期：2026/1/5 ⇒ 2026-01-05', d.dateSlash === '2026-01-05', String(d.dateSlash));
+  t('日期：2026年1月5日 ⇒ 2026-01-05', d.dateCn === '2026-01-05', String(d.dateCn));
+  t('日期：2026-02-30（不存在）⇒ null', d.dateBad === null, String(d.dateBad));
+  t('日期：非日期文本 ⇒ null', d.dateGarbage === null, String(d.dateGarbage));
+  t('金额：¥12.30 ⇒ 12.3', d.amountYuan === 12.3, String(d.amountYuan));
+  t('金额：1,234.50 ⇒ 1234.5', d.amountComma === 1234.5, String(d.amountComma));
+  t('金额：-45 ⇒ -45（符号保留，方向另判）', d.amountNeg === -45, String(d.amountNeg));
+  t('金额：非数字 ⇒ null', d.amountBad === null, String(d.amountBad));
+  t('金额：0 ⇒ null（0 元不是一笔账）', d.amountZero === null, String(d.amountZero));
+
+  // 分类解析：方向必须一致
+  t('分类：餐饮(支出) ⇒ cat_food', d.catMatched === 'cat_food', String(d.catMatched));
+  t('分类：本机没有的「医疗」⇒ 兜底 cat_other_exp', d.catUnknown === 'cat_other_exp', String(d.catUnknown));
+  t('分类：工资用在**支出**方向 ⇒ 不匹配收入类（落兜底）', d.catWrongKind === 'cat_other_exp', String(d.catWrongKind));
+  t('分类：工资用在收入方向 ⇒ cat_salary', d.catIncome === 'cat_salary', String(d.catIncome));
+
+  // 格式识别
+  t('格式：导出 JSON ⇒ app-json', d.fmtJson === 'app-json', String(d.fmtJson));
+  t('格式：导出 CSV ⇒ app-csv', d.fmtAppCsv === 'app-csv', String(d.fmtAppCsv));
+  t('格式：通用账单 CSV ⇒ bill-csv', d.fmtBillCsv === 'bill-csv', String(d.fmtBillCsv));
+  t('格式：无关文本 ⇒ unknown', d.fmtGarbage === 'unknown', String(d.fmtGarbage));
+
+  // 往返（本机导出 → 自己导回来）
+  t('往返：导出 JSON → 导入，条目数一致', d.roundTripJson.count === 2, JSON.stringify(d.roundTripJson));
+  t('往返：金额与分类原样回来',
+    d.roundTripJson.summary === '2026-11-20|expense|12.5|cat_food;2026-11-21|income|8000|cat_salary',
+    JSON.stringify(d.roundTripJson));
+  t('往返：导出 JSON 不产生拒收', d.roundTripJson.rejected === 0, String(d.roundTripJson.rejected));
+  t('往返：导出 CSV → 导入，条目数一致', d.roundTripCsv.count === 2, JSON.stringify(d.roundTripCsv));
+  t('往返：CSV 往返金额一致', d.roundTripCsv.amounts === '12.5,8000', String(d.roundTripCsv.amounts));
+  t('往返：CSV 往返方向一致', d.roundTripCsv.kinds === 'expense,income', String(d.roundTripCsv.kinds));
+  t('往返：CSV 往返不产生拒收', d.roundTripCsv.rejected === 0, String(d.roundTripCsv.rejected));
+
+  // 通用账单
+  t('账单：3 行解析出 3 条', d.bill.count === 3, JSON.stringify(d.bill));
+  t('账单：不产生拒收', d.bill.rejected === 0, String(d.bill.rejected));
+  t('账单：方向按「收/支」列（支出,收入,支出）', d.bill.kinds === 'expense,income,expense', String(d.bill.kinds));
+  t('账单：本机没有的分类被回报（医疗）', d.bill.unknown === '医疗', String(d.bill.unknown));
+  t('账单：分类落到兜底/已有分类', d.bill.cats === 'cat_food,cat_salary,cat_other_exp', String(d.bill.cats));
+  t('账单：日期归一（三种写法都认）', d.bill.dates === '2026-11-20,2026-11-21,2026-11-22', String(d.bill.dates));
+
+  // 去重
+  t('去重：与本机已有 + 批内重复都跳过', d.dedupe.count === 1 && d.dedupe.duplicates === 2, JSON.stringify(d.dedupe));
+
+  // 拒收分层
+  t('拒收：列数不一致 ⇒ structure', d.rejectStructure.count === 1 && d.rejectStructure.reason === 'structure', JSON.stringify(d.rejectStructure));
+  t('拒收：日期认不出 ⇒ semantic', d.rejectSemantic.count === 1 && d.rejectSemantic.reason === 'semantic', JSON.stringify(d.rejectSemantic));
+  t('拒收：整份文件认不出 ⇒ batch', d.rejectBatch.count === 1 && d.rejectBatch.reason === 'batch', JSON.stringify(d.rejectBatch));
+}
+
+// ---- B. 接线（读源码）----
+const pageSrc = read('src/pages/ledgerImport/index.tsx');
+t('导入页路由已注册', read('src/app.config.ts').includes("'pages/ledgerImport/index'"), 'app.config');
+t('记账页有导入入口', read('src/pages/ledger/index.tsx').includes('/pages/ledgerImport/index'), 'ledger page');
+t('导入页先预览再写入（确认前不写账）',
+  pageSrc.includes('kind: \'confirm\'') && pageSrc.includes('apiLedgerAdd') && /preview[\s\S]*?setPhase\(\{ kind: 'confirm'/.test(pageSrc), 'phase machine');
+t('导入页支持选文件与粘贴两条路', pageSrc.includes('chooseMessageFile') && pageSrc.includes('createElement') && pageSrc.includes('Textarea'), 'pick file');
+t('授权记录是设备级且不进云同步',
+  read('src/utils/ledgerAuth.ts').includes("'mb_ledger_sources'") &&
+  !read('src/services/cloudSync.ts').includes('mb_ledger_sources'), 'device level');
+t('远程来源未接入时要如实说明（不假装已开通）',
+  read('src/utils/ledgerAuth.ts').includes('listSourcesWithoutProvider') && pageSrc.includes('remotePending'), 'honest gating');
+
+const failed = cases.filter((c) => !c.ok);
+for (const c of cases) console.log(`${c.ok ? 'PASS' : 'FAIL'}  ${c.name}${c.ok || !c.detail ? '' : '  |  ' + c.detail}`);
+console.log(`\n_RESULT pass=${cases.length - failed.length} fail=${failed.length}`);
+process.exit(failed.length ? 1 : 0);

@@ -1,0 +1,282 @@
+import { useCallback, useEffect, useState } from 'react';
+import { View, Text, Textarea, Input, Button, ScrollView } from '@tarojs/components';
+import Taro from '@tarojs/taro';
+import classnames from 'classnames';
+import { useT } from '@/store/language';
+import { brandVars, themeModeClass, useThemeMode, useThemeStore } from '@/store/theme';
+import { apiLedgerAdd, apiLedgerCategories, apiLedgerEntries, apiLedgerInit } from '@/services/api';
+import { parseLedgerImport, type LedgerImportResult } from '@/utils/ledgerImport';
+import {
+  grantLedgerSource,
+  listLedgerSources,
+  listSourcesWithoutProvider,
+  revokeLedgerSource,
+  type LedgerAuthSource
+} from '@/utils/ledgerAuth';
+import styles from './index.module.scss';
+
+const isWeapp = process.env.TARO_ENV === 'weapp';
+
+type Phase =
+  | { kind: 'input' }
+  | { kind: 'confirm'; result: LedgerImportResult; sourceName: string }
+  | { kind: 'done'; imported: number };
+
+/**
+ * 记账导入 + 数据来源授权（2026-11-27）。
+ *
+ * 两条路（用户诉求：「记账可不可以导入或者由用户授权数据」）：
+ *  · **导入**：本机导出的 JSON/CSV（换设备、备份恢复）或带常见表头的账单 CSV（支付宝/微信等）。
+ *    判定在 utils/ledgerImport.ts（纯函数）⇒ 页面只负责「选文件 → 预览 → 确认」。
+ *  · **授权**：用户授权某个数据来源后，本机记住（设备级、不上云、可撤回）；
+ *    远程自动拉取需要第三方账单服务的资质与密钥 ⇒ 没有就**如实说不可用**（不假装已开通）。
+ *
+ * 数据流向：**文件只在本机解析**，不上传、不出网（导入记录与授权记录都不进云同步）。
+ */
+function LedgerImportPage() {
+  const t = useT();
+  const theme = useThemeStore((s) => s.theme);
+  const { resolved } = useThemeMode();
+  const [phase, setPhase] = useState<Phase>({ kind: 'input' });
+  const [text, setText] = useState('');
+  const [fileName, setFileName] = useState('');
+  const [sources, setSources] = useState<LedgerAuthSource[]>([]);
+  const [sourceName, setSourceName] = useState('');
+
+  /** 读本机账目与分类（api 层返回 Promise ⇒ 必须 await） */
+  const reload = useCallback(async () => {
+    apiLedgerInit();
+    // 分类与条目在预览时另行读取；这里只需要刷新"已授权来源"列表
+    await Promise.all([apiLedgerCategories(), apiLedgerEntries()]);
+    setSources(listLedgerSources());
+  }, []);
+
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  const readFail = useCallback(
+    (err: unknown) => {
+      console.error('[LedgerImport] read file failed:', err);
+      Taro.showToast({ title: t('ledgerImport.fileReadFailed'), icon: 'none' });
+    },
+    [t]
+  );
+
+  const applyFile = useCallback((name: string, content: string) => {
+    setFileName(name);
+    setText(content);
+  }, []);
+
+  /** 选文件：小程序走会话文件，H5 走真实 <input type="file">（照题库导入页的同一范式） */
+  const pickFile = useCallback(() => {
+    if (isWeapp) {
+      Taro.chooseMessageFile({
+        count: 1,
+        type: 'file',
+        fail: readFail,
+        success: (res) => {
+          const file = res.tempFiles && res.tempFiles[0];
+          if (!file) return;
+          try {
+            applyFile(file.name, String(Taro.getFileSystemManager().readFileSync(file.path, 'utf8')));
+          } catch (err) {
+            readFail(err);
+          }
+        }
+      });
+      return;
+    }
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json,.csv,application/json,text/csv';
+    input.onchange = () => {
+      const file = input.files && input.files[0];
+      if (file) void file.text().then((content) => applyFile(file.name, content)).catch(readFail);
+    };
+    input.click();
+  }, [applyFile, readFail]);
+
+  /** 预览：只解析不写入，用户看得懂统计再决定 */
+  const preview = useCallback(async () => {
+    try {
+      const [cats, list] = await Promise.all([apiLedgerCategories(), apiLedgerEntries()]);
+      const result = parseLedgerImport(text, { categories: cats, existing: list });
+      setPhase({ kind: 'confirm', result, sourceName: fileName || sourceName });
+    } catch (err) {
+      console.error('[LedgerImport] preview failed:', err);
+      Taro.showToast({ title: t('ledgerImport.importFailed'), icon: 'none' });
+    }
+  }, [fileName, sourceName, t, text]);
+
+  /** 确认导入：逐条走既有写入通道（apiLedgerAdd）⇒ 同步钩子与统计口径都不需要额外照顾 */
+  const confirmImport = useCallback(async () => {
+    if (phase.kind !== 'confirm') return;
+    const { result, sourceName: srcName } = phase;
+    let written = 0;
+    for (const e of result.entries) {
+      const ok = await apiLedgerAdd({
+        amount: e.amount,
+        kind: e.kind,
+        categoryId: e.categoryId,
+        note: e.note,
+        date: e.date
+      });
+      if (ok) written += 1;
+    }
+    // 授权：把这次来源记下来（设备级、不上云、可撤回）
+    const name = (srcName || '').trim();
+    if (name) grantLedgerSource(name, 'file', t('ledgerImport.sourceDesc'));
+    await reload();
+    setPhase({ kind: 'done', imported: written });
+    Taro.showToast({ title: t('ledgerImport.imported', { n: String(written) }), icon: 'success' });
+  }, [phase, reload, t]);
+
+  const handleGrant = useCallback(() => {
+    const name = sourceName.trim();
+    if (!name) return;
+    grantLedgerSource(name, 'file', t('ledgerImport.sourceDesc'));
+    setSources(listLedgerSources());
+    setSourceName('');
+    Taro.showToast({ title: t('ledgerImport.granted', { name }), icon: 'success' });
+  }, [sourceName, t]);
+
+  const handleRevoke = useCallback((id: string) => {
+    revokeLedgerSource(id);
+    setSources(listLedgerSources());
+  }, []);
+
+  const handleBack = useCallback(() => {
+    const pages = Taro.getCurrentPages();
+    if (pages.length > 1) {
+      Taro.navigateBack().catch(() => Taro.reLaunch({ url: '/pages/ledger/index' }));
+      return;
+    }
+    Taro.reLaunch({ url: '/pages/ledger/index' });
+  }, []);
+
+  const pendingRemote = listSourcesWithoutProvider();
+
+  return (
+    <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>
+      <View className={styles.backButton} onClick={handleBack}>
+        <Text className={styles.backIcon}>‹</Text>
+        <Text className={styles.backText}>{t('common.back')}</Text>
+      </View>
+
+      <Text className={styles.title}>{t('ledgerImport.title')}</Text>
+      <Text className={styles.intro}>{t('ledgerImport.intro')}</Text>
+
+      {phase.kind === 'input' ? (
+        <View>
+          <View className={styles.fileRow}>
+            <Button className={styles.primaryBtn} onClick={pickFile}>
+              {t('ledgerImport.chooseFile')}
+            </Button>
+            {fileName ? <Text className={styles.fileName}>{fileName}</Text> : null}
+          </View>
+          <Textarea
+            className={styles.textarea}
+            value={text}
+            maxlength={-1}
+            placeholder={t('ledgerImport.pastePlaceholder')}
+            onInput={(e) => setText(e.detail.value)}
+          />
+          <Button className={styles.primaryBtn} disabled={!text.trim()} onClick={() => void preview()}>
+            {t('ledgerImport.preview')}
+          </Button>
+        </View>
+      ) : null}
+
+      {phase.kind === 'confirm' ? (
+        <View>
+          <Text className={styles.previewTitle}>{t('ledgerImport.previewTitle')}</Text>
+          <Text className={styles.statLine}>
+            {t('ledgerImport.willImport', { n: String(phase.result.entries.length) })}
+          </Text>
+          {phase.result.duplicates > 0 ? (
+            <Text className={styles.statLine}>
+              {t('ledgerImport.skippedDup', { n: String(phase.result.duplicates) })}
+            </Text>
+          ) : null}
+          {phase.result.rejected.length > 0 ? (
+            <Text className={styles.statLine}>
+              {t('ledgerImport.rejectedCount', { n: String(phase.result.rejected.length) })}
+            </Text>
+          ) : null}
+          {phase.result.unknownCategories.length > 0 ? (
+            <Text className={styles.warnLine}>
+              {t('ledgerImport.unknownCats', { names: phase.result.unknownCategories.join('、') })}
+            </Text>
+          ) : null}
+          {phase.result.rejected.length > 0 ? (
+            <ScrollView className={styles.rejectList} scrollY>
+              {phase.result.rejected.slice(0, 20).map((r, i) => (
+                <Text key={`${r.row}-${i}`} className={styles.rejectLine}>
+                  {r.row} · {r.detail}
+                </Text>
+              ))}
+            </ScrollView>
+          ) : null}
+          <View className={styles.actions}>
+            <Button className={styles.primaryBtn} onClick={() => void confirmImport()}>
+              {t('ledgerImport.confirm')}
+            </Button>
+            <Button className={styles.ghostBtn} onClick={() => setPhase({ kind: 'input' })}>
+              {t('common.cancel')}
+            </Button>
+          </View>
+        </View>
+      ) : null}
+
+      {phase.kind === 'done' ? (
+        <View>
+          <Text className={styles.statLine}>{t('ledgerImport.imported', { n: String(phase.imported) })}</Text>
+          <Button className={styles.primaryBtn} onClick={() => setPhase({ kind: 'input' })}>
+            {t('ledgerImport.preview')}
+          </Button>
+        </View>
+      ) : null}
+
+      {/* 数据来源授权 */}
+      <View className={styles.sourceBlock}>
+        <Text className={styles.previewTitle}>{t('ledgerImport.sourceTitle')}</Text>
+        <Text className={styles.intro}>{t('ledgerImport.sourceDesc')}</Text>
+        {sources.length === 0 ? <Text className={styles.statLine}>{t('ledgerImport.noSources')}</Text> : null}
+        {sources.map((s) => (
+          <View key={s.id} className={styles.sourceRow}>
+            <View className={styles.sourceMain}>
+              <Text className={styles.sourceName}>{s.name}</Text>
+              {s.revokedAt ? (
+                <Text className={styles.sourceMeta}>{t('ledgerImport.revoked')}</Text>
+              ) : null}
+            </View>
+            {s.revokedAt ? null : (
+              <Text className={styles.sourceAction} onClick={() => handleRevoke(s.id)}>
+                {t('ledgerImport.revoke')}
+              </Text>
+            )}
+          </View>
+        ))}
+        {pendingRemote.map((s) => (
+          <Text key={`pending-${s.id}`} className={styles.warnLine}>
+            {t('ledgerImport.remotePending', { name: s.name })}
+          </Text>
+        ))}
+        <View className={styles.fileRow}>
+          <Input
+            className={styles.sourceInput}
+            value={sourceName}
+            placeholder={t('ledgerImport.sourceName')}
+            onInput={(e) => setSourceName(e.detail.value)}
+          />
+          <Button className={styles.primaryBtn} disabled={!sourceName.trim()} onClick={handleGrant}>
+            {t('ledgerImport.grant')}
+          </Button>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+export default LedgerImportPage;

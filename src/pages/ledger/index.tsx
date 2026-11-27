@@ -410,6 +410,14 @@ function LedgerPage() {
 
       {/* AI 月度消费点评（2026-10-31，产品评估 §7.2 D）：自包含组件，吃当前 entries */}
       <MonthReview entries={entries} />
+      {/* 导入入口（2026-11-27）：记账支持导入账单文件 + 授权数据来源。
+          放在录入区之后、月度汇总之前 —— 不占首屏最上面的位置（首屏第一眼仍是"能记账"）。 */}
+      <View className={styles.dataTools}>
+        <Text className={styles.dataToolLink} onClick={() => Taro.navigateTo({ url: '/pages/ledgerImport/index' })}>
+          {t('ledgerImport.title')}
+        </Text>
+        <Text className={styles.dataToolHint}>{t('ledgerImport.intro')}</Text>
+      </View>
       <View className={styles.head}>
         <View className={styles.monthRow}>
           <Text className={styles.monthLabel}>

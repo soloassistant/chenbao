@@ -633,3 +633,29 @@
   background: var(--dm-brand-solid, #a82c13);
   color: #fff;
 }
+
+/* 导入/授权入口（2026-11-27）：放在录入区之后，不抢首屏 */
+.dataTools {
+  margin: 0 $page-padding $spacing-md;
+  padding: $spacing-sm $spacing-md;
+  background: $color-bg-card;
+  border-radius: $radius-lg;
+  border: 1rpx solid $color-card-border;
+}
+
+.dataToolLink {
+  display: inline-flex;
+  align-items: center;
+  /* 命中区：实尺寸 44PX（不用透明外扩） */
+  min-height: 44PX;
+  font-size: $font-size-md;
+  color: $color-brand-solid;
+  cursor: pointer;
+}
+
+.dataToolHint {
+  display: block;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  line-height: 1.5;
+}

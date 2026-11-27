@@ -1,0 +1,58 @@
+/**
+ * 变异用例：证明「记账导入管线」这条门禁**有判别力**。
+ *
+ * 2026-11-27 新增。导入是**最容易静默算错账**的一段：日期口径、金额正负、分类方向、
+ * 去重、脏数据。任何一条判错，用户看到的账就是错的，而页面不会报错 ⇒ 只能靠行为级断言守。
+ *
+ * 契约同 mutations-*.mjs：从正例出现一次 / 目标文件无未提交改动 / 基线绿。
+ */
+export default [
+  {
+    // 金额归一不认负号 ⇒ 支出被记成收入（用户看到月汇总凭空多出一大截）
+    label: '金额归一丢掉负号（支出被记成收入）',
+    file: 'src/utils/ledgerImport.ts',
+    from: '  const n = Number(s);',
+    to: '  const n = Math.abs(Number(s)); /* MUT */',
+    cmd: 'node .tools/verify-ledger-import.mjs'
+  },
+  {
+    // 日期归一不校验真实存在性 ⇒ '2026-02-30' 变成 3 月 2 日（账记到错误那天）
+    label: '日期归一不校验真实日期（2 月 30 日落到 3 月）',
+    file: 'src/utils/ledgerImport.ts',
+    from: "  if (dt.getFullYear() !== y || dt.getMonth() + 1 !== mo || dt.getDate() !== d) return null;",
+    to: '  /* MUT: no real-date check */',
+    cmd: 'node .tools/verify-ledger-import.mjs'
+  },
+  {
+    // 分类解析不校验方向 ⇒ 「工资」这种收入分类能被记成支出（月度汇总出现荒谬抵消）
+    label: '分类解析不校验方向（收入分类能被记成支出）',
+    file: 'src/utils/ledgerImport.ts',
+    from: '    const hit = categories.find((c) => c.name === want && c.kind === kind);',
+    to: '    const hit = categories.find((c) => c.name === want); /* MUT */',
+    cmd: 'node .tools/verify-ledger-import.mjs'
+  },
+  {
+    // 去重被跳过 ⇒ 同一笔账重复导入会翻倍（用户看到同一顿饭付了两次）
+    label: '去重被跳过（同一笔账重复导入会翻倍）',
+    file: 'src/utils/ledgerImport.ts',
+    from: '    if (seen.has(key)) {',
+    to: '    if (false && seen.has(key)) { /* MUT */',
+    cmd: 'node .tools/verify-ledger-import.mjs'
+  },
+  {
+    // 认不出格式时不再拒收（整批）⇒ 脏数据被当成 0 条"成功导入"，用户以为导进去了
+    label: '认不出格式时静默通过（脏数据被当成成功导入）',
+    file: 'src/utils/ledgerImport.ts',
+    from: "    result.rejected.push({ row: 0, reason: 'batch', detail: '认不出这份文件的格式（既不是本机导出的 JSON/CSV，也不是带常见账单表头的 CSV）' });",
+    to: '    /* MUT: no batch rejection */',
+    cmd: 'node .tools/verify-ledger-import.mjs'
+  },
+  {
+    // 本机导出 CSV 的表头认不出来 ⇒ 自己导出的文件导不回来（换设备/备份恢复断链）
+    label: '认不出本机导出的 CSV 表头（导出的文件导不回来）',
+    file: 'src/utils/ledgerImport.ts',
+    from: '  if (APP_CSV_HEADER_LOWER.every((h) => head.includes(h))) return \'app-csv\';',
+    to: '  /* MUT: app-csv not detected */',
+    cmd: 'node .tools/verify-ledger-import.mjs'
+  }
+];

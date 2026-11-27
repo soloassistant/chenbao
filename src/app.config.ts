@@ -27,7 +27,9 @@ export default defineAppConfig({
     'pages/search/index',
     // pages/history 已于 2026-10-25 并入热点页「最近浏览」区（IA 瘦身：13 → 12 页）
     'pages/shopping/index',
-    'pages/ledger/index',
+      'pages/ledger/index',
+      // 记账导入 + 数据来源授权（2026-11-27）：文件只在本机解析，不上传
+      'pages/ledgerImport/index',
     // 省心买 · 小程序原生页（阶段 B 第一期）：小程序端不再复制外链，改为跳本页
     'pages/sxm/index',
       'pages/learn/index',
