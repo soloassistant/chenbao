@@ -43,7 +43,8 @@ const UPDATE = process.argv.includes('--update-baseline');
 //   全量 26 页 × 6 档走 `npm run verify:touch-target:all`（TOUCH_PAGES=all）。
 const ALL_PAGES = [
   'pages/assistant/index', 'pages/briefing/index', 'pages/calendar/index', 'pages/inbox/index',
-  'pages/learn/index', 'pages/learnCommunity/index', 'pages/learnDetail/index', 'pages/ledger/index',
+  'pages/learn/index', 'pages/learnWords/index', 'pages/learnCommunity/index',
+  'pages/learnDetail/index', 'pages/ledger/index',
   'pages/library/index', 'pages/membership/index', 'pages/mine/index', 'pages/mockExam/index',
   'pages/mockExamResult/index', 'pages/notify/index', 'pages/papers/index', 'pages/prefs/index',
   'pages/questionBank/index', 'pages/questionBankAnswer/index', 'pages/questionBankImport/index',
@@ -53,7 +54,7 @@ const ALL_PAGES = [
 // `--all`：全量 26 页 × 6 档（320/375/390/768/1280/1440），用于一次扫完所有页面的桌面/移动命中区
 const ALL = process.argv.includes('--all');
 const PAGES = (ALL ? ALL_PAGES.join(',') : (process.env.TOUCH_PAGES ||
-  'pages/briefing/index,pages/inbox/index,pages/library/index,pages/calendar/index,pages/mine/index,pages/assistant/index,pages/ledger/index,pages/membership/index,pages/prefs/index,pages/papers/index,pages/questionBank/index,pages/questionBankImport/index,pages/trade/index'
+  'pages/briefing/index,pages/inbox/index,pages/library/index,pages/calendar/index,pages/mine/index,pages/assistant/index,pages/ledger/index,pages/membership/index,pages/prefs/index,pages/papers/index,pages/questionBank/index,pages/questionBankImport/index,pages/trade/index,pages/learn/index,pages/learnWords/index'
 )).split(',').filter(Boolean);
 // 宽度档：移动 320/375/390 + 电脑版 1280（桌面默认档）；
 //   768 / 1440 留给全量扫描（--all）。
