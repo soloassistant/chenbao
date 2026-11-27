@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text } from '@tarojs/components';
 import Taro, { useDidShow } from '@tarojs/taro';
 import { useSyncRefresh } from '@/hooks/useSyncRefresh';
@@ -16,14 +16,36 @@ import {
   getFreezeCards,
   canMakeup,
   makeupMissed,
-  LearnStore
+  getDailyWordQueue,
+  getLangWordStats,
+  getLearnTrack,
+  setLearnTrack,
+  getTotalXp,
+  type LearnStore,
+  type LearnTrack
 } from '@/utils/learn';
 import { useT, useLanguageStore } from '@/store/language';
 import { brandVars, themeModeClass, useThemeMode, useThemeStore } from '@/store/theme';
+import { appStorage } from '@/utils/appStorage';
+import { createQuestionBankProgress } from '@/data/questionBankProgress';
 import LearnSources from '@/components/LearnSources';
 import styles from './index.module.scss';
 
-/** 语言学习主页（MVP）：语种切换 + 分级课程 + 进度与打卡 */
+/**
+ * 学习主页（2026-11-27 重构）：分成**语言学习**与**学科学习**两条赛道。
+ *
+ * 为什么重构成两条赛道（用户诉求）：原先这页是纯语言学习（语桥课程 + 单词），
+ * 学科资源（题库 / A Level 真题 / 社区）散在页面底部，两类学习互相稀释，
+ * 用户进来分不清"我是来背单词的还是来做题的"。
+ *
+ * 语言学习（多邻国 + 百词斩的组合）：
+ *  · 今日任务（新词 / 复习 / 打卡 / XP）+ 多邻国式关卡路径（锁定-可学-完成）
+ *  · 单词记忆走百词斩式四档评分 + 间隔重复（在 pages/learnWords）
+ * 学科学习：把已有的题库 / 错题本 / A Level 真题 / 模拟考 / 社区聚成入口，
+ * 并如实显示题库练习进度（已练、正确率、错题）。
+ *
+ * 两条赛道的进度**互不干扰**：语言赛道记 learnStore，学科赛道记题库自己的进度。
+ */
 function LearnPage() {
   const t = useT();
   const uiLang = useLanguageStore((s) => s.lang);
@@ -32,9 +54,11 @@ function LearnPage() {
   const [langId, setLangId] = useState<LearnLangId>(() => readLearnStore().activeLang || 'en');
   // 只需 setStore 触发重渲染（渲染数据走 getLangStats/getCourseProgress 直读工具层）；store 值本身不使用
   const [, setStore] = useState<LearnStore>(() => readLearnStore());
+  const [track, setTrack] = useState<LearnTrack>(() => getLearnTrack());
   const [streak, setStreak] = useState(0);
   const [checkedIn, setCheckedIn] = useState(false);
   const [freezeCards, setFreezeCards] = useState(0);
+  const [xp, setXp] = useState(0);
   const [makeup, setMakeup] = useState<{ ok: boolean; date: string | null; reason: string }>({
     ok: false,
     date: null,
@@ -48,11 +72,12 @@ function LearnPage() {
     setCheckedIn(isTodayCheckedIn());
     setFreezeCards(getFreezeCards());
     setMakeup(canMakeup());
+    setXp(getTotalXp());
   };
 
   useEffect(refresh, []);
 
-  // 从课程页返回后刷新进度；同时做惰性结算（补算漏打卡 + 发冻结卡，PRD Q5）
+  // 从课程页/词汇页返回后刷新进度；同时做惰性结算（补算漏打卡 + 发冻结卡，PRD Q5）
   useDidShow(() => {
     const settled = settleStreakOnOpen();
     if (settled.frozenDates.length > 0) {
@@ -94,6 +119,11 @@ function LearnPage() {
     setActiveLang(id);
   };
 
+  const handleTrackChange = (next: LearnTrack) => {
+    setTrack(next);
+    setLearnTrack(next);
+  };
+
   const openCourse = (course: LearnCourse) => {
     Taro.navigateTo({ url: `/pages/learnDetail/index?courseId=${course.id}` }).catch((err) =>
       console.warn('[LearnPage] navigate failed:', err)
@@ -111,11 +141,47 @@ function LearnPage() {
     }
   };
 
-  /** 题库入口：列表 → 搜索/筛选 → 答题 → 结果 → 错题本，入口统一从学习页进 */
-  const openQuestionBank = () => {
-    Taro.navigateTo({ url: '/pages/questionBank/index' }).catch((err) =>
-      console.warn('[LearnPage] question bank navigate failed:', err)
+  /**
+   * 多邻国式关卡路径：由 level（单元）+ course（关卡）派生，**不复制数据**。
+   * 解锁规则：上一关完成才开下一关；第一关永远可学（否则新用户进来全是锁）。
+   */
+  const pathNodes = useMemo(() => {
+    const nodes: {
+      key: string;
+      levelName: string;
+      course: LearnCourse;
+      learned: number;
+      state: 'done' | 'current' | 'locked';
+    }[] = [];
+    let unlocked = true;
+    for (const level of lang.levels) {
+      for (const course of level.courses) {
+        const learned = getCourseProgress(course.id).learned.length;
+        const total = course.words.length;
+        const done = total > 0 && learned >= total;
+        const state: 'done' | 'current' | 'locked' = done ? 'done' : unlocked ? 'current' : 'locked';
+        nodes.push({ key: course.id, levelName: level.name, course, learned, state });
+        if (!done) unlocked = false;
+      }
+    }
+    return nodes;
+  }, [langId, readLearnStore().progress]);
+
+  // 今日词汇队列（新词 + 到期复习）
+  const queue = getDailyWordQueue(langId);
+  const wordStats = getLangWordStats(langId);
+
+  // 学科侧：题库练习进度（本地题库自己的进度，不并入语言赛道）
+  const qbStats = createQuestionBankProgress(appStorage()).stats();
+
+  const openWords = () => {
+    Taro.navigateTo({ url: `/pages/learnWords/index?lang=${langId}` }).catch((err) =>
+      console.warn('[LearnPage] learnWords navigate failed:', err)
     );
+  };
+
+  const openPage = (url: string) => {
+    Taro.navigateTo({ url }).catch((err) => console.warn('[LearnPage] navigate failed:', err));
   };
 
   /**
@@ -139,176 +205,286 @@ function LearnPage() {
         <Text className={styles.backIcon}>‹</Text>
         <Text className={styles.backText}>{t('common.back')}</Text>
       </View>
-      {/* 语种切换 */}
-      {/* ⚠️ 激活项用该语种自己的 accent 填底 + 白字（原因写在 .langTabActive 的注释里）。
-          不要再往这里加 `color: l.accent`：内联色会盖掉 class 的白字，
-          实测「英语」的蓝字压在自己的彩色底上只有 1.50:1。 */}
-      <View className={styles.langBar}>
-        {LEARN_LANGS.map((l) => (
-          <View
-            key={l.id}
-            className={classnames(styles.langTab, l.id === langId && styles.langTabActive)}
-            style={l.id === langId ? { background: l.accent, borderColor: l.accent } : undefined}
-            onClick={() => handleLangChange(l.id)}
-          >
-            <Text className={styles.langDot} style={{ background: l.accent }} />
-            <Text>{uiLang === 'en' ? l.nameEn : l.name}</Text>
-          </View>
-        ))}
-      </View>
 
-      {/* 唯一进度源：LX 课程。Plus 与灵犀课堂的进度都不并入这里 */}
-      <View className={styles.sourceHead}>
-        <Text className={styles.sourceHeadTitle}>{t('learn.practiceTitle')}</Text>
-        <Text className={styles.sourceHeadDesc}>{t('learn.practiceDesc')}</Text>
-      </View>
-
-      {/* 打卡与进度 */}
-      <View className={styles.statsCard}>
-        <View className={styles.statItem}>
-          <Text className={styles.statNum}>{streak}</Text>
-          <Text className={styles.statLabel}>{t('learn.streak')}</Text>
+      {/* 两条赛道（2026-11-27）：语言学习 / 学科学习 —— 用户进来先选"我要干嘛" */}
+      <View className={styles.trackBar}>
+        <View
+          className={classnames(styles.trackTab, track === 'language' && styles.trackTabActive)}
+          onClick={() => handleTrackChange('language')}
+        >
+          <Text className={styles.trackIcon}>🅰️</Text>
+          <Text className={styles.trackName}>{t('learn.trackLanguage')}</Text>
         </View>
-        <View className={styles.statDivider} />
-        <View className={styles.statItem}>
-          <Text className={styles.statNum}>
-            {stats.learned}
-            <Text className={styles.statUnit}>/{stats.total}</Text>
-          </Text>
-          <Text className={styles.statLabel}>{t('learn.wordsLearned')}</Text>
-        </View>
-        <View className={styles.statDivider} />
-        <View className={styles.statItem}>
-          <Text className={classnames(styles.statNum, checkedIn && styles.statNumOn)}>
-            {checkedIn ? '✓' : '·'}
-          </Text>
-          <Text className={styles.statLabel}>{checkedIn ? t('learn.checkedIn') : t('learn.notCheckedIn')}</Text>
+        <View
+          className={classnames(styles.trackTab, track === 'subject' && styles.trackTabActive)}
+          onClick={() => handleTrackChange('subject')}
+        >
+          <Text className={styles.trackIcon}>📐</Text>
+          <Text className={styles.trackName}>{t('learn.trackSubject')}</Text>
         </View>
       </View>
-      {/* v2.1：主 streak 已改挂「每日读晨报」，此处明示学习连续为已归档口径，避免用户误以为数据丢失 */}
-      <Text className={styles.progressHint}>{t('learn.streakArchived')}</Text>
-      <View className={styles.progressTrack}>
-        <View className={styles.progressFill} style={{ width: `${stats.percent}%`, background: lang.accent }} />
-      </View>
-      <Text className={styles.progressHint}>
-        {t('learn.progressHint', { percent: stats.percent, done: stats.coursesDone, total: stats.coursesTotal })}
-      </Text>
 
-      {/* 题库入口（接入批次 6/6）：本机题库；列表/搜索/答题/错题本都在这个二级页内 */}
-      <View className={styles.recCard} onClick={openQuestionBank}>
-        <View className={styles.recHeader}>
-          <Text className={styles.recTitle}>📚 {t('qb.learnEntryTitle')}</Text>
-          <Text className={styles.recGo}>›</Text>
-        </View>
-        <Text className={styles.recHint}>{t('qb.learnEntryHint')}</Text>
-      </View>
-
-      {/* 冻结卡 + 补签（L-01 / L-02） */}
-      <View className={styles.streakToolbar}>
-        <View className={styles.freezeBadge} onClick={() => setRuleOpen((v) => !v)}>
-          <Text className={styles.freezeText}>{t('learn.freezeLabel', { n: freezeCards })}</Text>
-        </View>
-        {makeup.ok || makeup.reason === 'exhausted' ? (
-          <View
-            className={classnames(styles.makeupBtn, !makeup.ok && styles.makeupDisabled)}
-            onClick={handleMakeup}
-          >
-            <Text className={styles.makeupText}>
-              {makeup.ok ? t('learn.makeupBtn') : t('learn.makeupExhausted')}
-            </Text>
-          </View>
-        ) : null}
-      </View>
-      {ruleOpen ? <Text className={styles.ruleText}>{t('learn.freezeRule')}{'\n'}{t('learn.makeupRule')}</Text> : null}
-
-      {/* 个性化学习路径推荐 */}
-      {path.length > 0 ? (
-        <View className={styles.recCard}>
-          <View className={styles.recHeader}>
-            <Text className={styles.recTitle}>✨ {t('learn.recommendTitle')}</Text>
-            <Text className={styles.recHint}>{t('learn.recommendHint')}</Text>
-          </View>
-          {path.map((step, idx) => (
-            <View
-              key={step.courseId + step.type}
-              className={styles.recStep}
-              onClick={() => openCourseById(step.courseId)}
-            >
-              <Text className={styles.recBadge} style={{ background: lang.accent, opacity: 1 - idx * 0.18 }}>
-                {recBadgeLabel[step.type]}
-              </Text>
-              <View className={styles.recBody}>
-                <Text className={styles.recCourse}>{step.title}</Text>
-                <Text className={styles.recReason}>{step.reason}</Text>
+      {track === 'language' ? (
+        <>
+          {/* 今日任务（多邻国式）：新词 / 复习 / 打卡 / XP —— 一眼看到"今天该做什么" */}
+          <View className={styles.todayCard}>
+            <View className={styles.todayHead}>
+              <Text className={styles.todayTitle}>{t('learn.todayTitle')}</Text>
+              <Text className={styles.todayXp}>⚡ {xp} XP</Text>
+            </View>
+            <View className={styles.todayStats}>
+              <View className={styles.todayStat}>
+                <Text className={styles.todayNum}>{queue.newCount}</Text>
+                <Text className={styles.todayLabel}>{t('learn.todayNew')}</Text>
               </View>
+              <View className={styles.todayStat}>
+                <Text className={styles.todayNum}>{queue.dueCount}</Text>
+                <Text className={styles.todayLabel}>{t('learn.todayReview')}</Text>
+              </View>
+              <View className={styles.todayStat}>
+                <Text className={styles.todayNum}>{streak}</Text>
+                <Text className={styles.todayLabel}>{t('learn.streak')}</Text>
+              </View>
+            </View>
+            <View
+              className={classnames(styles.todayBtn, (queue.newCount + queue.dueCount) === 0 && styles.todayBtnDone)}
+              onClick={openWords}
+            >
+              <Text className={styles.todayBtnText}>
+                {(queue.newCount + queue.dueCount) === 0 ? t('learn.todayDone') : t('learn.todayStart')}
+              </Text>
+            </View>
+          </View>
+
+          {/* 语种切换 */}
+          {/* ⚠️ 激活项用该语种自己的 accent 填底 + 白字（原因写在 .langTabActive 的注释里）。
+              不要再往这里加 `color: l.accent`：内联色会盖掉 class 的白字，
+              实测「英语」的蓝字压在自己的彩色底上只有 1.50:1。 */}
+          <View className={styles.langBar}>
+            {LEARN_LANGS.map((l) => (
+              <View
+                key={l.id}
+                className={classnames(styles.langTab, l.id === langId && styles.langTabActive)}
+                style={l.id === langId ? { background: l.accent, borderColor: l.accent } : undefined}
+                onClick={() => handleLangChange(l.id)}
+              >
+                <Text className={styles.langDot} style={{ background: l.accent }} />
+                <Text>{uiLang === 'en' ? l.nameEn : l.name}</Text>
+              </View>
+            ))}
+          </View>
+
+          {/* 多邻国式关卡路径：单元 → 关卡（锁定 / 可学 / 已完成） */}
+          <View className={styles.pathBlock}>
+            <View className={styles.pathHead}>
+              <Text className={styles.pathTitle}>{t('learn.pathTitle')}</Text>
+              <Text className={styles.pathHint}>{t('learn.pathHint')}</Text>
+            </View>
+            {pathNodes.map((node) => {
+              const total = node.course.words.length;
+              const percent = total > 0 ? Math.round((node.learned / total) * 100) : 0;
+              return (
+                <View key={node.key} className={styles.pathRow}>
+                  <View
+                    className={classnames(
+                      styles.pathNode,
+                      node.state === 'done' && styles.pathNodeDone,
+                      node.state === 'current' && styles.pathNodeCurrent,
+                      node.state === 'locked' && styles.pathNodeLocked
+                    )}
+                  >
+                    <Text className={styles.pathNodeIcon}>
+                      {node.state === 'done' ? '✓' : node.state === 'locked' ? '🔒' : '★'}
+                    </Text>
+                  </View>
+                  <View
+                    className={classnames(styles.pathBody, node.state === 'locked' && styles.pathBodyLocked)}
+                    onClick={() => {
+                      if (node.state !== 'locked') openCourse(node.course);
+                    }}
+                  >
+                    <Text className={styles.pathCourse}>{node.course.title}</Text>
+                    <Text className={styles.pathMeta}>
+                      {node.levelName} · {node.course.theme}
+                    </Text>
+                    <View className={styles.pathBar}>
+                      <View
+                        className={styles.pathBarFill}
+                        style={{ width: `${percent}%`, background: lang.accent }}
+                      />
+                    </View>
+                    <Text className={styles.pathStat}>
+                      {node.learned}/{total} {t('learn.wordsUnit')}
+                    </Text>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+
+          {/* 唯一进度源：LX 课程。Plus 与灵犀课堂的进度都不并入这里 */}
+          <View className={styles.sourceHead}>
+            <Text className={styles.sourceHeadTitle}>{t('learn.practiceTitle')}</Text>
+            <Text className={styles.sourceHeadDesc}>{t('learn.practiceDesc')}</Text>
+          </View>
+
+          {/* 打卡与进度 */}
+          <View className={styles.statsCard}>
+            <View className={styles.statItem}>
+              <Text className={styles.statNum}>{streak}</Text>
+              <Text className={styles.statLabel}>{t('learn.streak')}</Text>
+            </View>
+            <View className={styles.statDivider} />
+            <View className={styles.statItem}>
+              <Text className={styles.statNum}>
+                {wordStats.mastered}
+                <Text className={styles.statUnit}>/{wordStats.total}</Text>
+              </Text>
+              <Text className={styles.statLabel}>{t('learn.wordsLearned')}</Text>
+            </View>
+            <View className={styles.statDivider} />
+            <View className={styles.statItem}>
+              <Text className={classnames(styles.statNum, checkedIn && styles.statNumOn)}>
+                {checkedIn ? '✓' : '·'}
+              </Text>
+              <Text className={styles.statLabel}>{checkedIn ? t('learn.checkedIn') : t('learn.notCheckedIn')}</Text>
+            </View>
+          </View>
+          {/* v2.1：主 streak 已改挂「每日读晨报」，此处明示学习连续为已归档口径，避免用户误以为数据丢失 */}
+          <Text className={styles.progressHint}>{t('learn.streakArchived')}</Text>
+          <View className={styles.progressTrack}>
+            <View className={styles.progressFill} style={{ width: `${stats.percent}%`, background: lang.accent }} />
+          </View>
+          <Text className={styles.progressHint}>
+            {t('learn.progressHint', { percent: stats.percent, done: stats.coursesDone, total: stats.coursesTotal })}
+          </Text>
+
+          {/* 冻结卡 + 补签（L-01 / L-02） */}
+          <View className={styles.streakToolbar}>
+            <View className={styles.freezeBadge} onClick={() => setRuleOpen((v) => !v)}>
+              <Text className={styles.freezeText}>{t('learn.freezeLabel', { n: freezeCards })}</Text>
+            </View>
+            {makeup.ok || makeup.reason === 'exhausted' ? (
+              <View
+                className={classnames(styles.makeupBtn, !makeup.ok && styles.makeupDisabled)}
+                onClick={handleMakeup}
+              >
+                <Text className={styles.makeupText}>
+                  {makeup.ok ? t('learn.makeupBtn') : t('learn.makeupExhausted')}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+          {ruleOpen ? <Text className={styles.ruleText}>{t('learn.freezeRule')}{'\n'}{t('learn.makeupRule')}</Text> : null}
+
+          {/* 个性化学习路径推荐 */}
+          {path.length > 0 ? (
+            <View className={styles.recCard}>
+              <View className={styles.recHeader}>
+                <Text className={styles.recTitle}>✨ {t('learn.recommendTitle')}</Text>
+                <Text className={styles.recHint}>{t('learn.recommendHint')}</Text>
+              </View>
+              {path.map((step, idx) => (
+                <View
+                  key={step.courseId + step.type}
+                  className={styles.recStep}
+                  onClick={() => openCourseById(step.courseId)}
+                >
+                  <Text className={styles.recBadge} style={{ background: lang.accent, opacity: 1 - idx * 0.18 }}>
+                    {recBadgeLabel[step.type]}
+                  </Text>
+                  <View className={styles.recBody}>
+                    <Text className={styles.recCourse}>{step.title}</Text>
+                    <Text className={styles.recReason}>{step.reason}</Text>
+                  </View>
+                  <Text className={styles.recGo}>›</Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
+
+          <View className={styles.footer}>
+            {/* 外部来源统一入口：Plus 升级层 + 灵犀课堂课程源（都不展示进度） */}
+            <LearnSources />
+
+            <View className={styles.communityEntry} onClick={() => Taro.navigateTo({ url: '/pages/learnCommunity/index' })}>
+              <Text className={styles.communityIcon}>🏅</Text>
+              <View className={styles.communityTextWrap}>
+                <Text className={styles.communityTitle}>{t('community.entryTitle')}</Text>
+                <Text className={styles.communityDesc}>{t('community.entryDesc')}</Text>
+              </View>
+              <Text className={styles.courseArrow}>›</Text>
+            </View>
+            <Text className={styles.footerText}>{t('learn.moreComing')}</Text>
+          </View>
+        </>
+      ) : (
+        <>
+          {/* 学科学习：已有学科资源聚成入口 + 如实的练习进度 */}
+          <View className={styles.sourceHead}>
+            <Text className={styles.sourceHeadTitle}>{t('learn.subjectTitle')}</Text>
+            <Text className={styles.sourceHeadDesc}>{t('learn.subjectDesc')}</Text>
+          </View>
+
+          <View className={styles.statsCard}>
+            <View className={styles.statItem}>
+              <Text className={styles.statNum}>{qbStats.answeredQuestions}</Text>
+              <Text className={styles.statLabel}>{t('learn.subjectAnswered')}</Text>
+            </View>
+            <View className={styles.statDivider} />
+            <View className={styles.statItem}>
+              <Text className={styles.statNum}>{Math.round(qbStats.correctRate * 100)}%</Text>
+              <Text className={styles.statLabel}>{t('learn.subjectAccuracy')}</Text>
+            </View>
+            <View className={styles.statDivider} />
+            <View className={styles.statItem}>
+              <Text className={styles.statNum}>{qbStats.wrongQuestions}</Text>
+              <Text className={styles.statLabel}>{t('learn.subjectWrong')}</Text>
+            </View>
+          </View>
+
+          <View className={styles.recCard} onClick={() => openPage('/pages/questionBank/index')}>
+            <View className={styles.recHeader}>
+              <Text className={styles.recTitle}>📚 {t('qb.learnEntryTitle')}</Text>
               <Text className={styles.recGo}>›</Text>
             </View>
-          ))}
-        </View>
-      ) : null}
-
-      {/* 分级课程 */}
-      {lang.levels.map((level) => (
-        <View key={level.id} className={styles.levelBlock}>
-          <View className={styles.levelHeader}>
-            <Text className={styles.levelName} style={{ color: resolved === 'dark' ? 'var(--dm-secondary-strong)' : lang.accent }}>
-              {level.name}
-            </Text>
-            <Text className={styles.levelDesc}>{level.desc}</Text>
+            <Text className={styles.recHint}>{t('qb.learnEntryHint')}</Text>
           </View>
-          {level.courses.map((course) => {
-            const prog = getCourseProgress(course.id);
-            const done = course.words.length > 0 && prog.learned.length >= course.words.length;
-            const percent = Math.round((prog.learned.length / course.words.length) * 100);
-            return (
-              <View key={course.id} className={styles.courseCard} onClick={() => openCourse(course)}>
-                <View className={styles.courseMain}>
-                  <View className={styles.courseTitleRow}>
-                    <Text className={styles.courseTitle}>{course.title}</Text>
-                    {done ? <Text className={styles.doneBadge}>{t('learn.done')}</Text> : null}
-                  </View>
-                  <Text className={styles.courseTheme}>{course.theme}</Text>
-                  <View className={styles.courseBar}>
-                    <View
-                      className={styles.courseBarFill}
-                      style={{ width: `${percent}%`, background: lang.accent }}
-                    />
-                  </View>
-                  <Text className={styles.courseStat}>
-                    {prog.learned.length}/{course.words.length} {t('learn.wordsUnit')}
-                  </Text>
-                </View>
-                <Text className={styles.courseArrow}>›</Text>
-              </View>
-            );
-          })}
-        </View>
-      ))}
 
-      <View className={styles.footer}>
-        {/* 外部来源统一入口：Plus 升级层 + 灵犀课堂课程源（都不展示进度） */}
-        <LearnSources />
-
-        <View className={styles.communityEntry} onClick={() => Taro.navigateTo({ url: '/pages/learnCommunity/index' })}>
-          <Text className={styles.communityIcon}>🏅</Text>
-          <View className={styles.communityTextWrap}>
-            <Text className={styles.communityTitle}>{t('community.entryTitle')}</Text>
-            <Text className={styles.communityDesc}>{t('community.entryDesc')}</Text>
+          <View className={styles.recCard} onClick={() => openPage('/pages/questionBankMistakes/index')}>
+            <View className={styles.recHeader}>
+              <Text className={styles.recTitle}>🔁 {t('learn.subjectMistakes')}</Text>
+              <Text className={styles.recGo}>›</Text>
+            </View>
+            <Text className={styles.recHint}>{t('learn.subjectMistakesHint')}</Text>
           </View>
-          <Text className={styles.courseArrow}>›</Text>
-        </View>
 
-        {/* A Level 真题库：试卷在第三方站点，页内只做索引与跳转 */}
-        <View className={styles.papersEntry} onClick={() => Taro.navigateTo({ url: '/pages/papers/index' })}>
-          <Text className={styles.papersIcon}>📄</Text>
-          <View className={styles.papersTextWrap}>
-            <Text className={styles.papersTitle}>{t('papers.entryTitle')}</Text>
-            <Text className={styles.papersDesc}>{t('papers.entryDesc')}</Text>
+          <View className={styles.recCard} onClick={() => openPage('/pages/papers/index')}>
+            <View className={styles.recHeader}>
+              <Text className={styles.recTitle}>📄 {t('papers.entryTitle')}</Text>
+              <Text className={styles.recGo}>›</Text>
+            </View>
+            <Text className={styles.recHint}>{t('papers.entryDesc')}</Text>
           </View>
-          <Text className={styles.courseArrow}>›</Text>
-        </View>
-        <Text className={styles.footerText}>{t('learn.moreComing')}</Text>
-      </View>
+
+          <View className={styles.recCard} onClick={() => openPage('/pages/mockExam/index')}>
+            <View className={styles.recHeader}>
+              <Text className={styles.recTitle}>🖊️ {t('learn.subjectMock')}</Text>
+              <Text className={styles.recGo}>›</Text>
+            </View>
+            <Text className={styles.recHint}>{t('learn.subjectMockHint')}</Text>
+          </View>
+
+          <View className={styles.communityEntry} onClick={() => Taro.navigateTo({ url: '/pages/learnCommunity/index' })}>
+            <Text className={styles.communityIcon}>🏅</Text>
+            <View className={styles.communityTextWrap}>
+              <Text className={styles.communityTitle}>{t('community.entryTitle')}</Text>
+              <Text className={styles.communityDesc}>{t('community.entryDesc')}</Text>
+            </View>
+            <Text className={styles.courseArrow}>›</Text>
+          </View>
+        </>
+      )}
     </View>
   );
 }
