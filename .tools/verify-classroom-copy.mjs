@@ -132,6 +132,15 @@ if (!exists(sqlPath)) {
   t('DDL 标注了「待平台执行」', sql.includes('待平台执行'), '');
 }
 
+/* ---- F. 别让「忽略规则」把正本静默吞掉 ----
+   上一轮踩过：.gitignore 里加的 `classroom/`（**没锚定根目录**）会同时匹配
+   `src/classroom/` ⇒ 副本里新增的**未跟踪**文件会被 git 静默忽略（提交时才发现"没进去"）。
+   ⇒ 断言：忽略规则必须是 `/classroom/`（只管根目录那个陈旧副本）。 */
+const gitignore = read('.gitignore');
+const bareRule = gitignore.split('\n').some((l) => l.trim() === 'classroom/');
+t('忽略规则锚定到根目录（/classroom/），不会误伤 src/classroom/ 的新文件', !bareRule, '');
+t('根目录那个陈旧副本仍被忽略', /^\/classroom\/$/m.test(gitignore), '');
+
 const failed = cases.filter((c) => !c.ok);
 for (const c of cases) console.log(`${c.ok ? 'PASS' : 'FAIL'}  ${c.name}${c.ok || !c.detail ? '' : '  |  ' + c.detail}`);
 console.log(`\n_RESULT pass=${cases.length - failed.length} fail=${failed.length}`);
