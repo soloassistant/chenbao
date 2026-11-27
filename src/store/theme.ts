@@ -263,6 +263,22 @@ export function useTabBarTheme() {
     if (typeof document !== 'undefined') {
       document.documentElement.style.setProperty('--dm-tabbar-active', dark ? theme.onDark : '#C7371A');
     }
+    // 原生导航条（小程序端）：app.config.ts 写死 #FFF3EC + 黑字，
+    // 深色下必须同步成深色底 + 浅色字，否则每个页面顶部都挂一条浅色带。
+    // H5 端导航条是 DOM + Taro 内联样式 ⇒ 走 app.scss 的 !important 规则（那里已有）。
+    const navApi = Taro as unknown as {
+      setNavigationBarColor?: (opts: { backgroundColor: string; frontColor: string }) => void;
+    };
+    if (typeof navApi.setNavigationBarColor === 'function') {
+      try {
+        navApi.setNavigationBarColor({
+          backgroundColor: dark ? '#241a14' : '#FFF3EC',
+          frontColor: dark ? '#f5efe7' : '#000000'
+        });
+      } catch (err) {
+        console.warn('[ThemeMode] 导航条样式同步失败:', err);
+      }
+    }
     if (typeof api.setTabBarStyle !== 'function') return;
     const apply = () => {
       try {

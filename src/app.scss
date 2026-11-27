@@ -302,6 +302,35 @@ html.theme-dark {
 }
 
 // ============================================================
+// 深色模式：Taro 自带的 .taro_page 是**白底**（2026-11-27 UI 全检实测）
+// ------------------------------------------------------------
+// 页面自己的 .page 若没写 background（learn / learnWords / ledgerImport /
+// learnDetail / learnCommunity 这 5 页都是新页、都没写），深色下就会从
+// .taro_page 露出**白底**，而文字颜色走 var(--dm-text-*) 已经是浅色
+// ⇒ 变成「浅底浅字」，几乎看不见（截图实测：ledgerImport 整页白底 + 浅色字）。
+// 这里在**外壳层**一次性修好，比一页页补 .page 背景更不容易漏。
+.theme-dark .taro_page {
+  background: var(--dm-bg-page, #faf6f0);
+}
+
+// 深色模式：导航条在 app.config.ts 里写死 #FFF3EC + 黑字（navigationBarTextStyle: black）
+// ⇒ 每个页面顶部都挂一条**浅色带**。H5 的导航条颜色是 Taro 写死的内联样式，
+// 必须 !important 才压得住；小程序端没有这个 DOM，走 store/theme.ts 的
+// setNavigationBarColor（原生导航条）。
+.theme-dark .taro-navigation-bar {
+  background: var(--dm-bg-header, #241a14) !important;
+  color: var(--dm-text-primary, #f5efe7) !important;
+}
+
+.theme-dark .taro-navigation-bar-title-wrap {
+  color: var(--dm-text-primary, #f5efe7) !important;
+}
+
+.theme-dark .taro-navigation-bar svg path {
+  stroke: var(--dm-text-primary, #f5efe7);
+  fill: var(--dm-text-primary, #f5efe7);
+}
+
 // 外壳导航接管（≥600px）：自绘左栏 DesktopNav（10 项）取代 Taro tabBar
 // ------------------------------------------------------------
 // 为什么换掉 Taro tabBar：`app.config.ts` 的 tabBar 最多 5 项、不能分组、不能加计数。

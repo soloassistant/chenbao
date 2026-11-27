@@ -189,6 +189,12 @@ const EXPR = `(async ()=>{
   const items = [];
   for (const el of document.querySelectorAll('*')) {
     if (!isInteractive(el) || !visible(el)) continue;
+    // ★ 2026-11-27 修（测量假阳性）：**先把它滚进视口再量**。
+    //   之前直接在页面顶部量，于是「在首屏之下」的控件被滚动容器
+    //   （.taro-tabbar__panel overflow:hidden）裁掉 ⇒ 实测学习页路径卡
+    //   真实高度 93px，却被裁成 31.9px 记成 <44（假阳性）。
+    //   用户是能滚动到它再点的 ⇒ 量测必须假设它**已经在视口里**。
+    try { el.scrollIntoView({ block: 'center', inline: 'nearest' }); } catch (e) {}
     if (el.closest('[disabled], [aria-disabled="true"]')) continue;
     const bx = effectiveBox(el);
     if (bx.w <= 1 || bx.h <= 1) continue; // 被祖先裁掉 ⇒ 不可点

@@ -649,7 +649,9 @@
   /* 命中区：实尺寸 44PX（不用透明外扩） */
   min-height: 44PX;
   font-size: $font-size-md;
-  color: $color-brand-solid;
+  // 深色下品牌实色 #a82c13 只有 2.42:1（实测 rgb(168,44,19) on rgb(33,29,24)）
+  // ⇒ 用 --brand-strong：深色下是浅品牌色（晨光橙 #FFB59A，9.8:1），浅色下是深红。
+  color: var(--brand-strong, #{$color-brand-solid});
   cursor: pointer;
 }
 
