@@ -260,7 +260,13 @@ if (fs.existsSync(HOTSPOT_LIVE) && fs.existsSync(HOTSPOT_FIXTURE)) {
 const probe = (page, width) => new Promise((resolve) => {
   const child = spawn(process.execPath, [
     PROBE, `http://127.0.0.1:${PORT}/#/${page}`, String(width), '844',
-      '--init-script', INIT, '--dismiss-splash', '--expr', EXPR, '--wait', '3000'
+      '--init-script', INIT, '--dismiss-splash', '--expr', EXPR, '--wait', '3000',
+      // ★ 2026-11-27：等**网络静默**再量 —— 页面"画完"不等于"数据到齐"：
+      //   异步数据到达前后同一页量到的元素数能差一倍以上（晨报页 4 vs 14）。
+      // 外部源（天气/行情/图片）也一并屏蔽：它们落地与否会改变版式 ⇒ 同样是噪声。
+      '--idle-wait', '1500',
+      '--block-url', '*open-meteo.com*', '*bigdatacloud.net*', '*gtimg.cn*', '*hdslb.com*',
+      '*soloassistant.github.io*', '*mchost.guru*'
   ], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
   let buf = '';
   child.stdout.on('data', (d) => (buf += d));
