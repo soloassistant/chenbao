@@ -646,8 +646,10 @@
 }
 
 .swatch {
-  width: 48rpx;
-  height: 48rpx;
+  // 2026-11-28（命中区门禁）：48rpx 在 390 档只有 25px（实测 28×29 含边框）
+  // ⇒ 改为实尺寸 44PX（一共 4 个色板，排得下）
+  width: 44PX;
+  height: 44PX;
   border-radius: $radius-round;
   display: flex;
   align-items: center;

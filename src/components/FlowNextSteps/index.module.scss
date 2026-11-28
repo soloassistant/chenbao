@@ -10,6 +10,13 @@
   border: 1rpx solid $color-card-border;
 }
 
+/* 右下角有固定定位的圆形按钮（账本页的「记账」FAB）时，整块往左让开
+   ⇒ 行的可点范围不会横穿 FAB ⇒ 点行尾不会点到 FAB 上
+   （命中区门禁实测：320 档 FAB 与行重叠 45×35）。 */
+.blockFabSafe {
+  margin-right: calc(#{-padding} + 72PX);
+}
+
 .title {
   display: block;
   font-size: $font-size-lg;

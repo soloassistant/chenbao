@@ -26,7 +26,8 @@
 .proBadge {
   flex-shrink: 0;
   padding: 2rpx 14rpx;
-  height: 34rpx;
+  // 2026-11-28（命中区门禁）：可点徽标只有 34rpx（17px）⇒ 抬到 44PX
+  min-height: 44PX;
   font-size: 20rpx;
   font-weight: $font-weight-semibold;
   color: #5a3200;

@@ -122,6 +122,19 @@ for (const id of withOut) {
 }
 t('有出边的节点都接上了 FlowNextSteps（或自带跳转）', wired >= 12, `已接 ${wired} / ${withOut.size}`);
 
+// ── 带固定 FAB 的页面必须避开 FAB（否则行的可点范围会横穿 FAB）──
+const fabPages = ['ledger'];
+for (const id of fabPages) {
+  const n = nodes.find((x) => x.id === id);
+  if (!n) continue;
+  const rel = pageFileOf(n.route);
+  const src = exists(rel) ? read(rel) : '';
+  t(
+    `带 FAB 的页面 ${id} 给「接下来」传了 avoidFab`,
+    src.includes(`<FlowNextSteps from="${id}" avoidFab`),
+    '右下角固定 FAB 会与「接下来」的行重叠（命中区门禁实测 320 档 45×35）'
+  );
+}
 // ── i18n：节点标题键中英双语都要有 ──
 const zh = read('src/store/language.ts');
 const en = read('src/store/language.en.ts');

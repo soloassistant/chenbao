@@ -63,6 +63,9 @@ $paper-active-ink: #a82c13;
 }
 
   .tab {
+    // 2026-11-28（命中区门禁）：**宽度**也要 ≥44PX。
+    //   实测 320 档下 .tab「AP」只有 37.3px 宽、.tabSm「数学」43px
+    //   ⇒ 命中带左右外扩又被祖先 overflow 裁掉 ⇒ 实际可点宽度不足。
     // 2026-11-27（复验实测）：命中区改**实尺寸 44PX**、不再靠透明外扩
     // （沿用 library 页 chips 的既有做法，见该文件「实尺寸后不再需要透明外扩」注释）。
     // 改前的实测缺陷：元素只有 34px 高，hit-expand 的 44px 透明命中带会向下溢出约 28px，
@@ -73,6 +76,7 @@ $paper-active-ink: #a82c13;
     display: flex;
     align-items: center;
     min-height: 44PX;
+    min-width: 44PX; // 2026-11-28（命中区门禁）：宽度 ≥44PX（320 档实测「AP」只有 37.3px，命中带左右外扩又被祖先裁掉）
     padding: 0 $spacing-md;
     border-radius: $radius-button;
     background: $color-bg-card;
@@ -101,6 +105,7 @@ $paper-active-ink: #a82c13;
     display: flex;
     align-items: center;
     min-height: 44PX;
+    min-width: 44PX; // 2026-11-28：宽度 ≥44PX（320 档实测「数学」43px）
     padding: 0 $spacing-md;
     border-radius: $radius-button;
     background: $color-bg-card;
@@ -252,7 +257,8 @@ $paper-active-ink: #a82c13;
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 56rpx;
+  min-height: 44PX;
+  min-width: 44PX; // 2026-11-28：宽度 ≥44PX（320 档实测 41px）
   padding: 0 $spacing-md;
   border-radius: $radius-button;
   background: $color-brand-solid;
@@ -269,7 +275,8 @@ $paper-active-ink: #a82c13;
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 56rpx;
+  min-height: 44PX;
+  min-width: 44PX; // 2026-11-28：宽度 ≥44PX（320 档实测 43px）
   padding: 0 $spacing-md;
   border-radius: $radius-button;
   // 白底 + 描边：之前用页面底色，落在白卡上几乎看不出来，像被禁用

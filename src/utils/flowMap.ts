@@ -137,9 +137,10 @@ export const FLOW_EDGES: FlowEdge[] = [
   E('mine', 'shopping'),
   E('mine', 'library'),
   E('mine', 'assistant'),
-  E('mine', 'report'),
   E('mine', 'notify'),
   E('mine', 'sport'),
+  // 注：「我的」页不放「接下来」区块 —— verify:layout-pages 有「我的页总高 ≤1.8 屏」的 IA 约束
+  //（2026-10 的 IA 瘦身成果不许回潮）⇒ 「我的」是入口聚合页（九宫格），再加一层是重复。
 
   // ── 学习层：learn 是学习线的枢纽 ──
   E('learn', 'learnDetail'),

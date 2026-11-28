@@ -90,6 +90,10 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   overflow: hidden;
+  // 2026-11-28（命中区门禁）：这段文字**自己带 onClick**（点文字看原文），
+  // 一行字只有 21.6px 高 ⇒ 命中区不足。文本框至少 44PX 高并垂直居中。
+  min-height: 44PX;
+  justify-content: center;
   font-size: $font-size-sm;
   font-weight: $font-weight-medium;
   color: $color-text-secondary;

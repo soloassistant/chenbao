@@ -51,8 +51,9 @@
 /* F20 音频晨报：🔊 播报 / ⏹ 停止 */
 .audioButton {
   @include button-reset;
-  width: 72rpx;
-  height: 72rpx;
+  // 2026-11-28（命中区门禁）：72rpx 在 390 档只有 36px 宽 ⇒ 改为实尺寸 44PX
+  width: 44PX;
+  height: 44PX;
   border-radius: $radius-round;
   background: rgba(255, 255, 255, 0.85);
   box-shadow: $shadow-card;
@@ -531,6 +532,10 @@
 
 .locateBtn {
   flex-shrink: 0;
+  // 2026-11-28（命中区门禁）：实测只有 25.6px 高 ⇒ 抬到 44PX
+  display: inline-flex;
+  align-items: center;
+  min-height: 44PX;
   padding: $spacing-xs $spacing-sm;
   font-size: $font-size-xs;
   color: $color-primary-strong; // 白底 5.26:1（原 $color-primary 仅 2.59:1）
@@ -615,7 +620,9 @@
   display: inline-flex;
   align-items: center;
   padding: 0 $spacing-sm;
-  height: 36rpx;
+  // 2026-11-28（命中区门禁）：这是**可点**的升级徽标，原来只有 36rpx（390 档 18px）
+  // ⇒ 连 WCAG 2.2 的 24px 最小目标尺寸都不够 ⇒ 改为实尺寸 44PX。
+  min-height: 44PX;
   font-size: $font-size-xs;
   font-weight: $font-weight-semibold;
   color: #5a3200;

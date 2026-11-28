@@ -689,7 +689,7 @@ function LedgerPage() {
         onConfirm={(value) => void saveBudget(value)}
         onCancel={() => setBudgetEdit(null)}
       />
-      <FlowNextSteps from="ledger" />
+      <FlowNextSteps from="ledger" avoidFab />
     </View>
   );
 }
