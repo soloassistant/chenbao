@@ -28,7 +28,19 @@
 .backIcon { font-size: 34rpx; line-height: 1; color: $color-text-tertiary; }
 .backText { font-size: $font-size-sm; color: $color-text-tertiary; }
 .title { flex: 1; min-width: 0; font-size: $font-size-xxl; font-weight: $font-weight-semibold; }
-.headerAction { flex: 0 0 auto; font-size: $font-size-sm; color: $color-primary-strong; cursor: pointer; }
+// 2026-11-28（命中区实测）：`.headerAction`（「导入题目 / 错题本」文字链）原来是纯行内文本，
+// 有效命中区高度只有 16.4~20.5px（320~1440 各档）⇒ 低于 WCAG 2.2 AA 的 24px 最小目标尺寸。
+// 改法与本文件 .chip / .back 一致：行内盒上 min-height 不生效，先用 inline-flex 脱离行内流，
+// 再给 min-height: 44PX（大写 PX = 真实 CSS px，不随 Taro pxtransform 换算），盒子 = 命中区。
+.headerAction {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44PX;
+  flex: 0 0 auto;
+  font-size: $font-size-sm;
+  color: $color-primary-strong;
+  cursor: pointer;
+}
 .headerLinks { display: flex; align-items: center; gap: $spacing-md; flex: 0 0 auto; }
 .search {
   padding: 0 $spacing-md;

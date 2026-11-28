@@ -39,7 +39,12 @@
   grid-template-columns: 260PX 1fr;
   // 2026-11-19：底条 44PX → 48PX。工具页签改成实高 44PX，44 的条子扣掉 1PX 上边框后只剩 43，
   // 会被 overflow:hidden 裁掉 1PX；48 给足余量，顶栏与底条同高也更整齐。
-  grid-template-rows: 48PX 1fr 48PX;
+  // 2026-11-28（命中区门禁）：顶栏行改成 minmax(48PX, auto) —— 行情失败时 .feedAlert 里
+  // 装的是实高 44PX 的「重试」按钮，告警条本身 = 44 + 3PX*2 内边距 + 1PX*2 边框 = 52PX；
+  // 顶栏是 overflow:hidden 的固定 48PX 行 ⇒ 52PX 的告警条会被裁掉上下边框（金线整条消失，
+  // 截图实测只剩按钮自己的两条金线）。minmax 让顶栏**在告警出现时才长高**到 53PX：
+  // 正常态（无告警）内容只有 45PX，仍是 48PX，与底条同高不变；失败态才让出这 5PX。
+  grid-template-rows: minmax(48PX, auto) 1fr 48PX;
   background: var(--t-bg);
   color: var(--t-text);
   font-family: 'SF Mono', 'Cascadia Mono', Consolas, 'Courier New', monospace;
@@ -222,6 +227,16 @@
   }
 
   .feedRetry {
+    // 2026-11-28（命中区门禁）：「重试」是**可点**按钮，实测有效命中区只有 36×21.6px
+    // ⇒ 连 WCAG 2.2 的 24px 最小目标尺寸都不够 ⇒ 抬到实尺寸 44PX（大写 PX = 真 CSS px，
+    // 不随 Taro pxtransform 换算），与 papers 的 .action / mine 的 .payLegalLink 同一范式。
+    // display:inline-flex 是必需的：行内盒上的 min-height / min-width 不生效（须先脱离行内流）。
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box; // 44PX 即整个盒（含 padding/border）⇒ 命中区 = 视觉盒，不虚胖
+    min-height: 44PX;
+    min-width: 44PX;
     flex: 0 0 auto;
     padding: 1PX 6PX;
     border: 1PX solid var(--t-gold);

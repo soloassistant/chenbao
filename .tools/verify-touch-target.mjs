@@ -19,6 +19,30 @@
  *      口径：有效命中区 = 元素矩形 + ::before 外扩（与 hit-expand-min 一致），
  *      两两重叠 >2px（双向）且非祖先/后代关系 ⇒ 记为一次相交。
  *
+ * ★ 2026-11-28：**「尺寸」与「相交」拆成两套框**（测量口径再修，热点页 chip 行触发）
+ *   背景：热点页分类标签行 .chipScroll（src/pages/library/index.module.scss）
+ *     从 overflow:hidden 改成 overflow-x:auto（2026-11-28 修「手势划不动」的真 bug），
+ *     里面的 .chip **布局盒**比 scrollport 宽（实测 scrollWidth 1119 vs clientWidth 292）
+ *     ⇒ chip 的布局盒伸到 scrollport 之外，而 scrollport 右边紧挨着容器**外面**的
+ *     「来源 ⚙」按钮 ⇒ 门禁报出 8 对「chip × 来源」相交 ⇒ **假阳性**：
+ *       · chip 在滚动容器里是**被绘制裁切**的（scrollport 之外的像素根本不画）；
+ *       · 滚到最右（scrollLeft 827/575）时 0 对 —— chip 只会向左走，离「来源」更远；
+ *       · 实测点「来源」按钮中心命中的确是 sourceEntry，不是 chip。
+ *   改法：**两套框**（同一个元素量两次）
+ *     ① 尺寸口径（<44）＝**完整布局盒** + 命中带
+ *        可滚祖先**不**收缩尺寸：用户能把它滚进视口 ⇒ 它能完整显示。
+ *        ★ 2026-11-27 修过的假阳性不许回退：首屏之下（.taro_page 纵向可滚）的控件
+ *          不能因为 .taro-tabbar__panel{overflow:hidden} 被裁成 <44（learn@768 必须仍为 0）。
+ *     ② 相交口径（点侧边会命中隔壁）＝**实际绘制区**
+ *        可滚祖先在**它能滚的那条轴**上按 scrollport（client box）裁：
+ *        scrollport 之外的像素永远不会被画出来 ⇒ 与 scrollport **之外**的元素不算相交。
+ *        不可滚的 overflow:hidden/clip 照旧裁（那种情况被切出去的像素**确实点不到**）。
+ *        ★ 为什么不会漏判真实相交（判据见 clipRects() 上方注释）：
+ *          同一滚动容器里的两个元素**一起平移** ⇒ 相对位置与滚动位置无关
+ *          ⇒ 它们的相交用**布局盒**判定（不会被 scrollport 裁没）；
+ *          跨滚动容器的两个元素，被裁的那个**画不出 scrollport 之外** ⇒ 永远不可能撞上
+ *          scrollport 外的邻居。
+ *
  * 用法: node .tools/verify-touch-target.mjs [--update-baseline]
  * 退出码: 0 通过 / 1 有新增违规 / 2 harness 失败
  */
@@ -112,21 +136,32 @@ const EXPR = `(async ()=>{
   //   没有这道判据时，偶发的 2 处 <44（基线 0）会把门禁打红，看着像产品坏了。
   const appRoot = document.getElementById('app');
   const booted = !!(appRoot && appRoot.children.length > 0);
-  // 祖先 overflow 裁剪区：被裁掉的部分**点不到** ⇒ 命中区必须与它求交
-  // （例：library 的分类 chip 排在 .chipScroll{overflow:hidden} 里，超出部分不可点；
-  //   不裁剪就会和右侧「来源 ⚙」入口量出假的相交）
+  // 祖先裁剪区：**两套口径**（2026-11-28 修测量口径）
+  //   sz ＝**尺寸口径**：元素完整布局盒 + 命中带，只被「不可滚」的裁剪祖先收缩。
+  //       可滚祖先不收缩尺寸：用户能把它滚进视口 ⇒ 它能完整显示
+  //       （2026-11-27 修过的假阳性：首屏之下、.taro_page 纵向可滚的控件，
+  //         曾经被 .taro-tabbar__panel{overflow:hidden} 裁成 31.9px ⇒ 假阳性）。
+  //   pt ＝**绘制口径**（相交判定用）：额外被「可滚祖先的 scrollport（client box）」收缩
+  //       —— scrollport 之外的像素**永远不会被画出来**
+  //       （实测：热点页 chip 的布局盒伸出 scrollport 292px ⇒ 与容器外的「来源 ⚙」量出假相交；
+  //         滚到最右时 chip 只会向左走、离「来源」更远 ⇒ 那 8 对是假阳性）。
+  //   ★ 不可滚的 overflow:hidden/clip 仍然照裁（那种情况被切出去的像素**确实点不到**）：
+  //     例：library 的 .chipScroll 以前是 overflow:hidden ⇒ 切出去的 chip 点不到 ⇒ 裁。
   //
-  // ★ 2026-11-27 修（裁剪口径）：**按轴判定能不能被滚出来**。
-  //   往上走时一旦遇到某轴上**可滚动**的祖先（overflow-y/x: auto|scroll），
-  //   说明用户能滚到它 ⇒ 那条轴上、更外层的裁剪就不算（.taro_page 是滚动容器，
-  //   .taro-tabbar__panel / .taro-tabbar__container / body 的 overflow:hidden
-  //   并不真的裁掉内容）。
-  //   实测此前把 .taro-tabbar__panel 当裁剪区 ⇒ 学习页路径卡真实 93px 被裁成
-  //   31.9px ⇒ 假阳性（learn@768 报「1 处 <44（基线 0）」）。
-  //   横向独立判定：library 的 chip 排确实是 overflow:hidden（不可滚）⇒ 横向照裁。
-  const clipRect = (el) => {
-    let l = -Infinity, t = -Infinity, r = Infinity, b = Infinity;
+  // ★ 为什么「相交」用绘制区不会漏判真实相交（判据）：
+  //   ① **同一滚动容器**里的两个元素**一起平移** ⇒ 相对位置与 scrollLeft/scrollTop 无关
+  //      ⇒ 它们的相交关系是**滚动不变**的 ⇒ 这一对用**布局盒**判定（见下面的 overlap 比较），
+  //         不会被 scrollport 裁没 ⇒ 首屏之下（还没滚到）的控件之间的真实重叠照样抓得到。
+  //   ② **跨滚动容器**的两个元素：被裁的那个**画不出 scrollport 之外**
+  //      （scrollport ⊆ 容器盒 ⊆ 祖先盒）⇒ 它与 scrollport 外的邻居**永远不会**撞上
+  //      ⇒ 用绘制区判定不会漏，只会去掉「根本不在同一片可见区域」的假相交。
+  //   ③ 滚动只平移、不缩放 ⇒ scrollport 的边界在容器自身坐标系里是固定的
+  //      ⇒ 「画得出来 / 画不出来」这件事与当前滚动位置无关（除了元素自身被移出视口）。
+  const clipRects = (el) => {
+    const sz = { l: -Infinity, t: -Infinity, r: Infinity, b: Infinity };  // 尺寸口径
+    const pt = { l: -Infinity, t: -Infinity, r: Infinity, b: Infinity };  // 绘制口径
     let revealedY = false, revealedX = false;
+    let ctx = null;   // 最近的「可滚祖先」＝ 这个元素跟谁一起平移
     let p = el.parentElement;
     while (p) {
       const cs = getComputedStyle(p);
@@ -134,57 +169,84 @@ const EXPR = `(async ()=>{
         const pr = p.getBoundingClientRect();
         const scrollY = cs.overflowY === 'auto' || cs.overflowY === 'scroll';
         const scrollX = cs.overflowX === 'auto' || cs.overflowX === 'scroll';
+        // 往上走到可滚祖先 ⇒ 这条轴上的内容**能被滚出来** ⇒ 更外层的裁剪不算
         if (scrollY) revealedY = true;
         if (scrollX) revealedX = true;
-        if (cs.overflowY !== 'visible' && !scrollY && !revealedY) { t = Math.max(t, pr.top); b = Math.min(b, pr.bottom); }
-        if (cs.overflowX !== 'visible' && !scrollX && !revealedX) { l = Math.max(l, pr.left); r = Math.min(r, pr.right); }
+        if (!ctx && (scrollY || scrollX)) ctx = p;
+        if (cs.overflowY !== 'visible') {
+          if (scrollY) {
+            // 可滚祖先：scrollport（client box）＝ 绘制区边界（**只影响相交口径**）
+            const top = pr.top + p.clientTop;
+            const bot = Math.min(pr.bottom, top + p.clientHeight);
+            pt.t = Math.max(pt.t, top); pt.b = Math.min(pt.b, bot);
+          } else if (!revealedY) {
+            // 不可滚的裁剪（hidden/clip）⇒ 真被切掉了 ⇒ 两套口径都裁
+            sz.t = Math.max(sz.t, pr.top); sz.b = Math.min(sz.b, pr.bottom);
+            pt.t = Math.max(pt.t, pr.top); pt.b = Math.min(pt.b, pr.bottom);
+          }
+        }
+        if (cs.overflowX !== 'visible') {
+          if (scrollX) {
+            const left = pr.left + p.clientLeft;
+            const right = Math.min(pr.right, left + p.clientWidth);
+            pt.l = Math.max(pt.l, left); pt.r = Math.min(pt.r, right);
+          } else if (!revealedX) {
+            sz.l = Math.max(sz.l, pr.left); sz.r = Math.min(sz.r, pr.right);
+            pt.l = Math.max(pt.l, pr.left); pt.r = Math.min(pt.r, pr.right);
+          }
+        }
       }
       p = p.parentElement;
     }
-    return l === -Infinity ? null : { l, t, r, b };
+    return { sz, pt, ctx };
   };
+  // 命中带：hit-expand-min 的 ::before（top:50% + height:44PX + transform:translateY(-50%)）
+  //   是**居中**的 ⇒ 必须把 transform 的平移量一起算进来（2026-11-27 修过的测量 bug：
+  //   漏了 transform 会把带子算低 22px ⇒ 相交量被高估）。
+  const hitBand = (el, r) => {
+    const cs = getComputedStyle(el, '::before');
+    if (!(cs && cs.content && cs.content !== 'none' && cs.content !== 'normal' && cs.position === 'absolute')) return null;
+    let ty = 0;
+    const mm = /matrix\(([^)]+)\)/.exec(cs.transform || '');
+    if (mm) {
+      const p = mm[1].split(',').map((x) => parseFloat(x));
+      if (p.length >= 6 && Number.isFinite(p[5])) ty = p[5];
+    }
+    const len = (v, base) => {
+      if (!v || v === 'auto') return null;
+      const pm = /^(-?[\d.]+)%$/.exec(String(v).trim());
+      if (pm) return parseFloat(pm[1]) / 100 * base;
+      const n = parseFloat(v);
+      return Number.isFinite(n) ? n : null;
+    };
+    const top = len(cs.top, r.height), bottom = len(cs.bottom, r.height), h = len(cs.height, r.height);
+    let bt = null, bb = null;
+    if (top != null && h != null) { bt = r.top + top + ty; bb = bt + h; }
+    else if (bottom != null && h != null) { bb = r.bottom - bottom - ty; bt = bb - h; }
+    const left = len(cs.left, r.width), right = len(cs.right, r.width), w = len(cs.width, r.width);
+    let bl = null, br = null;
+    if (left != null && w != null) { bl = r.left + left; br = bl + w; }
+    else if (right != null && w != null) { br = r.right - right; bl = br - w; }
+    if (bt == null || bb == null || bl == null || br == null) return null;
+    return { l: bl, t: bt, r: br, b: bb };
+  };
+  const rect = (l, t, r, b) => ({ l, t, r, b, w: Math.round((r - l) * 10) / 10, h: Math.round((b - t) * 10) / 10 });
   const effectiveBox = (el) => {
     const r = el.getBoundingClientRect();
     let l = r.left, t = r.top, rr = r.right, b = r.bottom;
-    const cs = getComputedStyle(el, '::before');
-    if (cs && cs.content && cs.content !== 'none' && cs.content !== 'normal' && cs.position === 'absolute') {
-      // ★ 2026-11-27 修（测量口径 bug）：hit-expand-min 的 ::before 是
-      //   「top:50% + height:44PX + transform:translateY(-50%)」⇒ 命中带是**居中**的。
-      //   原实现只读 computed 的 top/bottom、**漏了 transform** ⇒ 把带子算低了 22px
-      //   ⇒ 相交量被高估（papers 桌面报 21 对、真实只有 3px 级）。
-      // 现在把 translateY 解析出来一起算。
-      let ty = 0;
-      const mm = /matrix\(([^)]+)\)/.exec(cs.transform || '');
-      if (mm) {
-        const p = mm[1].split(',').map((x) => parseFloat(x));
-        if (p.length >= 6 && Number.isFinite(p[5])) ty = p[5];
-      }
-      const len = (v, base) => {
-        if (!v || v === 'auto') return null;
-        const pm = /^(-?[\d.]+)%$/.exec(String(v).trim());
-        if (pm) return parseFloat(pm[1]) / 100 * base;
-        const n = parseFloat(v);
-        return Number.isFinite(n) ? n : null;
-      };
-      const top = len(cs.top, r.height), bottom = len(cs.bottom, r.height), h = len(cs.height, r.height);
-      let bt = null, bb = null;
-      if (top != null && h != null) { bt = t + top + ty; bb = bt + h; }
-      else if (bottom != null && h != null) { bb = b - bottom - ty; bt = bb - h; }
-      const left = len(cs.left, r.width), right = len(cs.right, r.width), w = len(cs.width, r.width);
-      let bl = null, br = null;
-      if (left != null && w != null) { bl = l + left; br = bl + w; }
-      else if (right != null && w != null) { br = r - right; bl = br - w; }
-      if (bt != null && bb != null && bl != null && br != null) {
-        l = Math.min(l, bl); t = Math.min(t, bt); rr = Math.max(rr, br); b = Math.max(b, bb);
-      }
+    const band = hitBand(el, r);
+    if (band) {
+      l = Math.min(l, band.l); t = Math.min(t, band.t);
+      rr = Math.max(rr, band.r); b = Math.max(b, band.b);
     }
-    // 与祖先裁剪区求交：不可见的部分点不到
-    const clip = clipRect(el);
-    if (clip) {
-      l = Math.max(l, clip.l); t = Math.max(t, clip.t);
-      rr = Math.min(rr, clip.r); b = Math.min(b, clip.b);
-    }
-    return { l, t, r: rr, b, w: Math.round((rr - l) * 10) / 10, h: Math.round((b - t) * 10) / 10 };
+    const { sz, pt, ctx } = clipRects(el);
+    return {
+      // 尺寸口径：完整布局盒（可滚祖先不收缩）
+      size: rect(Math.max(l, sz.l), Math.max(t, sz.t), Math.min(rr, sz.r), Math.min(b, sz.b)),
+      // 绘制口径：再被可滚祖先的 scrollport 裁（相交判定用）
+      paint: rect(Math.max(l, pt.l), Math.max(t, pt.t), Math.min(rr, pt.r), Math.min(b, pt.b)),
+      ctx,
+    };
   };
   const visible = (el) => {
     const cs = getComputedStyle(el);
@@ -205,21 +267,30 @@ const EXPR = `(async ()=>{
     if (!isInteractive(el) || !visible(el)) continue;
     if (el.closest('[disabled], [aria-disabled="true"]')) continue;
     const bx = effectiveBox(el);
-    if (bx.w <= 1 || bx.h <= 1) continue; // 被祖先裁掉 ⇒ 不可点
+    if (bx.size.w <= 1 || bx.size.h <= 1) continue; // 被祖先裁掉 ⇒ 不可点
     const cls = typeof el.className === 'string' ? el.className.split(' ')[0] : '';
-    if (bx.w < 44 || bx.h < 44) {
-      small.push({ cls: cls.slice(0, 50), text: (el.textContent || '').trim().slice(0, 16), w: bx.w, h: bx.h });
+    // ★ 尺寸判定用**尺寸口径**（完整布局盒 + 命中带）
+    if (bx.size.w < 44 || bx.size.h < 44) {
+      small.push({ cls: cls.slice(0, 50), text: (el.textContent || '').trim().slice(0, 16), w: bx.size.w, h: bx.size.h });
     }
-    items.push({ el, bx, cls: cls.slice(0, 44), text: (el.textContent || '').trim().slice(0, 12) });
+    items.push({ el, size: bx.size, paint: bx.paint, ctx: bx.ctx, cls: cls.slice(0, 44), text: (el.textContent || '').trim().slice(0, 12) });
   }
   // 命中区相交：「点控件的侧边命中隔壁」就是这里出来的
+  // ★ 2026-11-28：**按「两个元素是不是在同一个滚动容器里」选框**
+  //   · 同一个滚动容器（ctx 相同）⇒ 两者**一起平移** ⇒ 相对位置与滚动位置无关
+  //     ⇒ 用**布局盒**判定（不会被 scrollport 裁没 ⇒ 首屏之下的真实重叠照样抓得到）。
+  //   · 跨滚动容器 ⇒ 用**绘制区**判定：被裁的那个画不出 scrollport 之外
+  //     ⇒ 与 scrollport 外的邻居永远撞不上（热点页 chip × 「来源 ⚙」的 8 对假阳性由此消掉）。
   const overlaps = [];
   for (let i = 0; i < items.length; i++) {
     for (let j = i + 1; j < items.length; j++) {
       const A = items[i], B = items[j];
       if (A.el.contains(B.el) || B.el.contains(A.el)) continue;
-      const ox = Math.min(A.bx.r, B.bx.r) - Math.max(A.bx.l, B.bx.l);
-      const oy = Math.min(A.bx.b, B.bx.b) - Math.max(A.bx.t, B.bx.t);
+      const sameCtx = A.ctx === B.ctx;
+      const a = sameCtx ? A.size : A.paint;
+      const b = sameCtx ? B.size : B.paint;
+      const ox = Math.min(a.r, b.r) - Math.max(a.l, b.l);
+      const oy = Math.min(a.b, b.b) - Math.max(a.t, b.t);
       if (ox > 2 && oy > 2) {
         overlaps.push({ a: A.text + ' .' + A.cls, b: B.text + ' .' + B.cls, ox: Math.round(ox), oy: Math.round(oy) });
       }

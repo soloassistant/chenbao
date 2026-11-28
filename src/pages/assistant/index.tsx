@@ -1,10 +1,10 @@
 import classnames from 'classnames';
 import { View } from '@tarojs/components';
 import AiAssistant from '@/components/AiAssistant';
+import FlowNextSteps from '@/components/FlowNextSteps';
 import SubPageHeader from '@/components/SubPageHeader';
 import { brandVars, themeModeClass, useThemeMode, useThemeStore } from '@/store/theme';
 import styles from './index.module.scss';
-import FlowNextSteps from '@/components/FlowNextSteps';
 
 /**
  * AI 助手（2026-10-27 新增）。
@@ -26,8 +26,16 @@ export default function AssistantPage() {
   return (
     <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>
       <SubPageHeader />
-      <AiAssistant embedded />
-      <FlowNextSteps from="assistant" />
+      {/* 对话区单独一层：自己占满「返回条之外」的一屏高度，
+          不与下面的「接下来」抢高度（详见 index.module.scss 的 .chat / .flow）。 */}
+      <View className={styles.chat}>
+        <AiAssistant embedded />
+      </View>
+      {/* 「接下来」排在对话区**之下**：不叠在对话区上，也不压在输入行上；
+          页面下滑即可完整露出、可点（滚动容器是 Taro 的 .taro_page）。 */}
+      <View className={styles.flow}>
+        <FlowNextSteps from='assistant' />
+      </View>
     </View>
   );
 }

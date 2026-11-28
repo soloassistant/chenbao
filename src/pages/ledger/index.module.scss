@@ -375,6 +375,54 @@
   }
 }
 
+// ============================================================
+// 桌面端（≥600px）FAB 锚点：跟着**内容列**走，不跟着视口走
+// ------------------------------------------------------------
+// 现象（2026-11-28 实测）：1280/1440 档 FAB 右缘超出内容列（.taro_page 的
+//   overflow-x:hidden）约 14.9px ⇒ 有效命中区只剩 41.1×56（56 宽只露 41）。
+// 原因：`position: fixed` 的定位基准是**视口**，而桌面端内容列是居中的窄列
+//   （app.scss：左栏 64/232/240 + 列宽 min(100vw - 左栏 - 间距, 上限)），
+//   视口右缘比内容列右缘还靠右 16~240px，FAB 的右半边落在列外被裁。
+// 修法：right 改成「视口右缘 → 内容列右缘内侧 16PX」的距离，
+//   即 right = 右留白(gutter) + 16PX；gutter 由 app.scss 的列宽公式反推：
+//     600-747  : 列宽 = 100vw - 96          ⇒ gutter 恒 16
+//     748-1199 : 列宽 = min(100vw-280, 720)  ⇒ gutter = max(24, (100vw-952)/2)
+//     ≥1200    : 列宽 = min(100vw-304, 1200) ⇒ gutter = max(32, (100vw-1440)/2)
+//   移动端（<600px）内容列 = 视口宽（gutter 0）⇒ 以下媒体查询一行都不生效，
+//   手机端 FAB 仍是「右下角悬浮、距底 96PX」，行为零变化。
+$fab-right-600: 32PX;                                 // = 16(gutter) + 16
+$fab-right-748: max(40PX, calc((100vw - 920PX) / 2)); // = max(24+16, (100vw-952)/2+16)
+$fab-right-1200: max(48PX, calc((100vw - 1408PX) / 2)); // = max(32+16, (100vw-1440)/2+16)
+
+@media (min-width: 600px) {
+  .fab {
+    right: $fab-right-600;
+  }
+}
+
+@media (min-width: 748px) {
+  .fab {
+    right: $fab-right-748;
+  }
+}
+
+@media (min-width: 1200px) {
+  .fab {
+    right: $fab-right-1200;
+  }
+}
+
+// 「接下来」块（FlowNextSteps avoidFab）的避让外边距：桌面端 FAB 恒定内缩在
+// 内容列右缘内侧 16PX（上面三档算出来的都是 16PX 内缩），块右缘必须落在
+// FAB 左缘之外 ⇒ margin-right = 16PX(内缩) + 56PX(FAB 宽) + 16PX(让开) = 88PX。
+// 与移动端同一条语义（那边是 32rpx + 72PX ≈ 89px，让开 16px），只是桌面端
+// FAB 相对**内容列**的位置恒定，所以取常数即可。
+@media (min-width: 600px) {
+  .page :global([class*='blockFabSafe']) {
+    margin-right: 88PX;
+  }
+}
+
 /* 分类选择弹层 */
 .mask {
   position: fixed;

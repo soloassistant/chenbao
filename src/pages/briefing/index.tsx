@@ -68,8 +68,8 @@ import { readPrefs } from '@/utils/prefs';
 import shareCover from '@/assets/share-cover.png';
 // 订阅模板 id 集中配置（上线三件事）：空串 = 未配置，promptSubscribe 内部 noop
 import { SUBSCRIBE_CONFIGURED, SUBSCRIBE_TEMPLATE_ID } from '@/config/subscribe';
-import styles from './index.module.scss';
 import FlowNextSteps from '@/components/FlowNextSteps';
+import styles from './index.module.scss';
 
 const isWeapp = process.env.TARO_ENV === 'weapp';
 /** H5 预览端底部有 50px TabBar，输入栏需避让 */
@@ -1914,7 +1914,7 @@ function BriefingPage() {
         <View style={{ margin: `0 ${r2r(32)} ${r2r(24)}`, background: 'var(--dm-bg-card, #fff)', border: '1rpx solid var(--card-border, rgba(29,33,41,0.06))', borderRadius: r2r(24), padding: r2r(24) }}>
           <View style={{ display: 'flex', alignItems: 'center', gap: r2r(12) }}>
             <Text style={{ fontSize: r2r(32), fontWeight: '600', flex: 1 }}>{t('briefing.quoteTitle')}</Text>
-            <Text style={{ fontSize: r2r(24), color: 'var(--brand-strong, #c7371a)' }} onClick={() => setQuoteOpen(!quoteOpen)}>
+            <Text className={styles.quoteManageBtn} style={{ fontSize: r2r(24), color: 'var(--brand-strong, #c7371a)' }} onClick={() => setQuoteOpen(!quoteOpen)}>
               {quoteOpen ? t('briefing.quoteManageClose') : t('briefing.quoteManage')}
             </Text>
           </View>
@@ -2122,6 +2122,15 @@ function BriefingPage() {
 
       {/* C-02 位置权限说明弹窗：仅用户点击定位时触发，App 启动不弹 */}
       <PermissionDialog visible={showLocDialog} name='location' onAgree={handleLocAgree} onCancel={handleLocCancel} />
+
+      {/* 「接下来」区块（2026-11-28 布局修正）：原来挂在 root(.page) 的**最后**，即
+          桌面三栏(≥1024px) flex 行里的**第 4 个子项** —— 它被排到右栏**外侧**、
+          压成一条窄列（实测 1440 下宽 133px，还把主列从 673px 挤到 458px）。
+          改挂在主列末尾：宽度自动等于主列宽（内容下方的整条横幅），右栏也不再被它挤。
+          移动端 .page 是块级流、主列宽度=页面内容宽 ⇒ 移动端观感与之前完全一致。 */}
+      <View className={styles.flowSlot}>
+        <FlowNextSteps from='briefing' />
+      </View>
       </View>
 
       {/* 桌面端右栏（≥1024px 才显示，移动端 display:none）：天气卡（真实 briefing.intel.weather）
@@ -2150,7 +2159,6 @@ function BriefingPage() {
           </View>
         </View>
       </View>
-      <FlowNextSteps from="briefing" />
     </View>
   );
 }

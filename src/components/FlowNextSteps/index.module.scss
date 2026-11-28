@@ -14,7 +14,7 @@
    ⇒ 行的可点范围不会横穿 FAB ⇒ 点行尾不会点到 FAB 上
    （命中区门禁实测：320 档 FAB 与行重叠 45×35）。 */
 .blockFabSafe {
-  margin-right: calc(#{-padding} + 72PX);
+  margin-right: calc(#{$page-padding} + 72PX);
 }
 
 .title {

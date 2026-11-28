@@ -64,7 +64,10 @@ const BROWSER = new Map([
   ['verify-inputs.mjs', 'CDP 驱动真 Chrome 量输入框几何（rect/计算样式，Node 里造不出来）'],
   // 2026-11-25：文字重叠门禁 —— 需要真实布局（rect + overflow 裁剪），Node 里造不出来。
   ['verify-overlap.mjs', 'CDP 驱动真 Chrome 量文字可见矩形与两两重叠（渲染布局，Node 里造不出来）'],
-  ['verify-touch-target.mjs', 'CDP 驱动真 Chrome 量有效命中区（::before 伪元素外扩，Node 里造不出来）'],
+  // 2026-11-28：命中区门禁原先登记在下面的 BROWSER 豁免表里（它整体要真 Chrome）。
+//   现在它**有**变异覆盖了（.tools/mutations-touch-clip.mjs，只量 library@768 + learn@768
+//   两个键，约 17 秒，不必跑完整 27 页 × 6 档）⇒ 按 C1 规则「已被变异覆盖的要从豁免表移出」，
+//   这里把它从豁免表移出。完整跑仍需要 Chrome（.tools/cdp-probe.mjs）。
 ]);
 
 // ── 承认的缺口：纯静态、可变异，但还没配。**上限锁死**，只许减不许增 ──
