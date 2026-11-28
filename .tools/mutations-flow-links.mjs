@@ -29,5 +29,31 @@ export default [
     from: "N('report', '/pages/report/index', 'review', 'flow.node.report')",
     to: "N('report', '/pages/reportX/index', 'review', 'flow.node.report') /* MUT */",
     cmd: 'node .tools/verify-flow-links.mjs'
+  },
+  {
+    // 参数被摘掉（2026-11-28）：learn → learnDetail 必须带 courseId，
+    // 缺了目标页就进「课程缺失」空页 —— 边还在，但目的地是空的。
+    label: '摘掉「学习 → 课程详情」边的 courseId 参数要求',
+    file: 'src/utils/flowMap.ts',
+    from: "E('learn', 'learnDetail', { requires: ['courseId'] })",
+    to: "E('learn', 'learnDetail') /* MUT: 缺 courseId */",
+    cmd: 'node .tools/verify-flow-links.mjs'
+  },
+  {
+    // 页面不再提供参数（2026-11-28）：即使边声明了 requires，页面不给也等于没带。
+    label: '学习页不再把 courseId 交给「接下来」',
+    file: 'src/pages/learn/index.tsx',
+    from: 'params={{ courseId: flowCourseId, lang: langId }}',
+    to: 'params={{ lang: langId }} /* MUT: 不给 courseId */',
+    cmd: 'node .tools/verify-flow-links.mjs'
+  },
+  {
+    // 小程序端回路被摘（2026-11-28）：learnCommunity 只剩 H5 能回学习，
+    // weapp 端这页变成断头页。
+    label: '摘掉 learnCommunity 的「接下来」（小程序端会没回路）',
+    file: 'src/pages/learnCommunity/index.tsx',
+    from: '<FlowNextSteps from="learnCommunity" />',
+    to: '{/* MUT: 摘掉 */}',
+    cmd: 'node .tools/verify-flow-links.mjs'
   }
 ];

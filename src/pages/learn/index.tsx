@@ -168,6 +168,15 @@ function LearnPage() {
     return nodes;
   }, [langId, readLearnStore().progress]);
 
+  // 「接下来」跳转需要的参数（2026-11-28 独立复核发现：经组件跳转会丢参）：
+  //   courseId —— 课程详情页按 ?courseId= 找课程，缺了就进「课程缺失」空页
+  //   lang     —— 背单词页按 ?lang= 选语种，缺了就强制落英语
+  // 取当前推荐路径里**下一个该学**的关卡（没有就退到第一个）。
+  const flowCourseId = useMemo(() => {
+    const next = pathNodes.find((n) => n.state === 'current') || pathNodes[0];
+    return next ? next.course.id : '';
+  }, [pathNodes]);
+  
   // 今日词汇队列（新词 + 到期复习）
   const queue = getDailyWordQueue(langId);
   const wordStats = getLangWordStats(langId);
@@ -489,9 +498,9 @@ function LearnPage() {
           </View>
         </>
       )}
-      <FlowNextSteps from="learn" />
-    </View>
-  );
-}
-
-export default LearnPage;
+        <FlowNextSteps from="learn" params={{ courseId: flowCourseId, lang: langId }} />
+      </View>
+    );
+  }
+  
+  export default LearnPage;

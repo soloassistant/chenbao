@@ -1,5 +1,5 @@
 /**
- * verify-flow-links.mjs —— 「主干流程」门禁（2026-11-27）
+ * verify-flow-links.mjs —— 「主干流程」门禁（2026-11-27；2026-11-28 补参数语义）
  *
  * 守的事实（不是实现写法）：
  *   ① 流程图（src/utils/flowMap.ts）里的每个节点，都是 app.config.ts 里真实注册的路由；
@@ -9,6 +9,10 @@
  *      ⇒ 不许"图上画了、代码里跳不过去"；
  *   ④ tabBar 页必须标 tab（tab 页在小程序端只能用 switchTab，navigateTo 会失败）；
  *   ⑤ 节点 id / 路由不重复。
+ *   ⑥（2026-11-28）**每条边该带的查询参数必须带到位**：
+ *      目标页靠参数取数据（learnDetail 要 courseId、learnWords 要 lang、prefs 要 focus），
+ *      缺了就进空态 —— 「跳过去了但目的地是空的」也算断。
+ *   ⑦（2026-11-28）页面上写的 from="X" 必须是已知节点 id（拼错会静默不渲染）。
  *
  * 运行：node .tools/verify-flow-links.mjs
  * 退出码 0 = 全 PASS；1 = 有 FAIL。
@@ -21,12 +25,8 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(REPO, rel), 'utf8');
 const exists = (rel) => fs.existsSync(path.join(REPO, rel));
 
-
-// ★ 引号无关：页面里写 from="briefing" 还是 from='briefing' 都算数
-//   （上一版用字符串包含 ⇒ agent 把引号换成单引号就判红，是门禁自己的脆弱点）
-// ★ 匹配方式：先把源码里的空白（含换行）压成单空格，再用正则匹配。
-//   上一版用字符串包含 ⇒ 页面把 from="briefing" 写成 from='briefing'（或把属性换行）就判红，
-//   是门禁自己的脆弱点，不是产品缺陷。
+// ★ 引号无关 + 空白无关：页面里写 from="briefing" 还是 from='briefing'、
+//   属性换不换行，都算数（上一版用字符串包含 ⇒ agent 换个引号就判红，是门禁自己的脆弱点）。
 const flatSrc = (s) => s.replace(/\s+/g, ' ');
 const flowTagRe = (id, extra) =>
   new RegExp("<FlowNextSteps from=[\'\\\"]" + id + "[\'\\\"]" + (extra ? "[^>]*" + extra : ''));
@@ -38,7 +38,6 @@ const t = (name, ok, detail = '') => cases.push({ name, ok: !!ok, detail: String
 const flowSrc = read('src/utils/flowMap.ts');
 // ⚠️ 解析前先去掉注释行：否则**被注释掉的边也会被当成真边**
 //    （变异用例「删掉某条边」就是注释掉那行 ⇒ 门禁当时没抓住 ⇒ 说明门禁有洞）。
-//    ⇒ 现在按行去掉 // 注释，再解析。
 const flowCode = flowSrc
   .split(/\r?\n/)
   .filter((l) => !/^\s*\/\//.test(l))
@@ -51,10 +50,26 @@ let m;
 while ((m = nodeRe.exec(flowCode))) {
   nodes.push({ id: m[1], route: m[2], stage: m[3], titleKey: m[4], tab: !!m[5] });
 }
-// 边：E('from', 'to')
-const edgeRe = /E\(\s*'([a-zA-Z]+)'\s*,\s*'([a-zA-Z]+)'\s*\)/g;
+
+// 边：E('from', 'to') 或 E('from', 'to', { requires: [...], params: {...} })
+// ⚠️ 第三个参数里**有嵌套花括号**（params 是对象）⇒ 不能用 `[^{}]*` 匹配，
+//    否则带参的边会被整条漏掉（那等于把「参数语义」这半边门禁废掉）。
+const edgeRe = /E\(\s*'([a-zA-Z]+)'\s*,\s*'([a-zA-Z]+)'\s*(?:,\s*([\s\S]*?))?\s*\)/g;
 const edges = [];
-while ((m = edgeRe.exec(flowCode))) edges.push({ from: m[1], to: m[2] });
+while ((m = edgeRe.exec(flowCode))) {
+  const opt = m[3] || '';
+  const reqMatch = opt.match(/requires:\s*\[([^\]]*)\]/);
+  const requires = reqMatch ? Array.from(reqMatch[1].matchAll(/'([^']+)'/g)).map((x) => x[1]) : [];
+  const parMatch = opt.match(/params:\s*\{([^}]*)\}/);
+  const params = {};
+  if (parMatch) {
+    for (const kv of parMatch[1].split(',')) {
+      const kv2 = kv.match(/(\w+)\s*:\s*'([^']*)'/);
+      if (kv2) params[kv2[1]] = kv2[2];
+    }
+  }
+  edges.push({ from: m[1], to: m[2], requires, params });
+}
 
 t('流程图解析出节点', nodes.length >= 29, `解析到 ${nodes.length} 个`);
 t('流程图解析出边', edges.length >= 40, `解析到 ${edges.length} 条`);
@@ -96,8 +111,9 @@ for (const e of edges) {
   t(`边的两端存在：${e.from} → ${e.to}`, known.has(e.from) && known.has(e.to), '');
 }
 
-// ── ③ 每条边跳得动 ──
 const pageFileOf = (route) => `src/pages/${route.replace(/^\/pages\//, '').replace(/\/index$/, '')}/index.tsx`;
+
+// ── ③ 每条边跳得动 ──
 for (const e of edges) {
   const fromNode = nodes.find((n) => n.id === e.from);
   const toNode = nodes.find((n) => n.id === e.to);
@@ -113,6 +129,49 @@ for (const e of edges) {
   t(`边 ${e.from} → ${e.to} 跳得动`, viaRoute || viaComponent, viaComponent ? '（走 FlowNextSteps）' : (viaRoute ? '' : '起点页既没有该路由字符串，也没渲染 FlowNextSteps'));
 }
 
+// ── ⑥ 参数必须带到位（2026-11-28）──
+// 页面传给 FlowNextSteps 的参数键（只认字面量对象：params={{ a: x, b: y }}）
+const pageParamKeys = (src) => {
+  const flat = flatSrc(src);
+  const out = new Set();
+  const re = /<FlowNextSteps[^>]*params=\{\{([^}]*)\}\}/g;
+  let mm;
+  while ((mm = re.exec(flat))) {
+    for (const kv of mm[1].split(',')) {
+      const kv2 = kv.match(/(\w+)\s*:/);
+      if (kv2) out.add(kv2[1]);
+    }
+  }
+  return out;
+};
+
+for (const e of edges) {
+  if (!e.requires.length) continue;
+  const fromNode = nodes.find((n) => n.id === e.from);
+  if (!fromNode) continue;
+  const rel = pageFileOf(fromNode.route);
+  const src = exists(rel) ? read(rel) : '';
+  const supplied = new Set([...pageParamKeys(src), ...Object.keys(e.params)]);
+  // 页面自己实现跳转（没挂组件）时，参数必须写在其源码里
+  if (!flowTagRe(e.from).test(flatSrc(src))) {
+    for (const k of e.requires) {
+      t(`边 ${e.from} → ${e.to} 的参数 ${k} 在起点页写明`, src.includes(k), '起点页没挂 FlowNextSteps ⇒ 必须自己带这个参数');
+    }
+    continue;
+  }
+  for (const k of e.requires) {
+    t(`边 ${e.from} → ${e.to} 的参数 ${k} 供给到位`, supplied.has(k), '起点页没提供这个参数 ⇒ 目标页会进空态');
+  }
+}
+
+// tab 边不能带参数（switchTab 不接受 query）
+for (const e of edges) {
+  const toNode = nodes.find((n) => n.id === e.to);
+  if (toNode && toNode.tab && e.requires.length) {
+    t(`tab 边不该带参数：${e.from} → ${e.to}`, false, 'switchTab 不接受 query，参数会丢');
+  }
+}
+
 // ── 组件与页面接入面 ──
 t('FlowNextSteps 组件存在', exists('src/components/FlowNextSteps/index.tsx'), '');
 t('FlowNextSteps 有样式', exists('src/components/FlowNextSteps/index.module.scss'), '');
@@ -120,6 +179,20 @@ const compSrc = exists('src/components/FlowNextSteps/index.tsx') ? read('src/com
 t('FlowNextSteps 走流程图取下一步', compSrc.includes('flowNextSteps('), '');
 t('FlowNextSteps 按 tab 属性选跳转方式', compSrc.includes('openFlowNode'), '');
 t('FlowNextSteps 命中区 ≥44PX', exists('src/components/FlowNextSteps/index.module.scss') && read('src/components/FlowNextSteps/index.module.scss').includes('min-height: 44PX'), '');
+// 堵「viaComponent 让所有出边无条件绿」的洞：组件的跳转必须用节点自己的 route
+const flowSrcAll = read('src/utils/flowMap.ts');
+t('跳转用的是节点自己的 route（不是写死的字符串）', /node\.route/.test(flowSrcAll) && /buildFlowUrl/.test(flowSrcAll), '');
+t('组件把页面给的参数传给跳转', /openFlowNode\(\s*node\s*,\s*params\s*\)/.test(compSrc), '');
+
+// ── ⑦ 页面上写的 from 必须是已知节点 ──
+for (const n of nodes) {
+  const rel = pageFileOf(n.route);
+  if (!exists(rel)) continue;
+  const src = read(rel);
+  for (const mm of src.matchAll(/<FlowNextSteps\s+from=[\'\"]([A-Za-z0-9_]+)[\'\"]/g)) {
+    t(`页面 ${n.id} 的 from 值 ${mm[1]} 是已知节点`, known.has(mm[1]), '拼错的 id 会让组件静默不渲染');
+  }
+}
 
 // 接入页面数：至少覆盖所有**有出边**的节点
 const withOut = new Set(edges.map((e) => e.from));
@@ -130,7 +203,7 @@ for (const id of withOut) {
   const rel = pageFileOf(n.route);
   if (exists(rel) && flowTagRe(id).test(flatSrc(read(rel)))) wired++;
 }
-t('有出边的节点都接上了 FlowNextSteps（或自带跳转）', wired >= 12, `已接 ${wired} / ${withOut.size}`);
+t('有出边的节点都接上了 FlowNextSteps（或自带跳转）', wired >= 15, `已接 ${wired} / ${withOut.size}`);
 
 // ── 带固定 FAB 的页面必须避开 FAB（否则行的可点范围会横穿 FAB）──
 const fabPages = ['ledger'];
@@ -172,6 +245,19 @@ const BREAKPOINTS = [
 ];
 for (const [from, to, label] of BREAKPOINTS) {
   t(`断点已接上：${label}`, edges.some((e) => e.from === from && e.to === to), '');
+}
+
+// ── 小程序端页内回路（2026-11-28 独立复核发现：learnCommunity 只有 H5 能回学习）──
+for (const id of ['learnCommunity']) {
+  const n = nodes.find((x) => x.id === id);
+  if (!n) continue;
+  const rel = pageFileOf(n.route);
+  const src = exists(rel) ? read(rel) : '';
+  t(
+    `${id} 挂了 FlowNextSteps（小程序端也要有页内回路）`,
+    flowTagRe(id).test(flatSrc(src)),
+    'SubPageHeader 只在 H5 渲染 ⇒ 小程序端这页会没有回到学习的入口'
+  );
 }
 
 const failed = cases.filter((c) => !c.ok);
