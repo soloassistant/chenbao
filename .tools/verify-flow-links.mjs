@@ -21,6 +21,16 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(REPO, rel), 'utf8');
 const exists = (rel) => fs.existsSync(path.join(REPO, rel));
 
+
+// ★ 引号无关：页面里写 from="briefing" 还是 from='briefing' 都算数
+//   （上一版用字符串包含 ⇒ agent 把引号换成单引号就判红，是门禁自己的脆弱点）
+// ★ 匹配方式：先把源码里的空白（含换行）压成单空格，再用正则匹配。
+//   上一版用字符串包含 ⇒ 页面把 from="briefing" 写成 from='briefing'（或把属性换行）就判红，
+//   是门禁自己的脆弱点，不是产品缺陷。
+const flatSrc = (s) => s.replace(/\s+/g, ' ');
+const flowTagRe = (id, extra) =>
+  new RegExp("<FlowNextSteps from=[\'\\\"]" + id + "[\'\\\"]" + (extra ? "[^>]*" + extra : ''));
+
 const cases = [];
 const t = (name, ok, detail = '') => cases.push({ name, ok: !!ok, detail: String(detail || '') });
 
@@ -99,7 +109,7 @@ for (const e of edges) {
   }
   const src = read(rel);
   const viaRoute = src.includes(toNode.route);
-  const viaComponent = src.includes(`<FlowNextSteps from="${e.from}"`);
+  const viaComponent = flowTagRe(e.from).test(flatSrc(src));
   t(`边 ${e.from} → ${e.to} 跳得动`, viaRoute || viaComponent, viaComponent ? '（走 FlowNextSteps）' : (viaRoute ? '' : '起点页既没有该路由字符串，也没渲染 FlowNextSteps'));
 }
 
@@ -118,7 +128,7 @@ for (const id of withOut) {
   const n = nodes.find((x) => x.id === id);
   if (!n) continue;
   const rel = pageFileOf(n.route);
-  if (exists(rel) && read(rel).includes(`<FlowNextSteps from="${id}"`)) wired++;
+  if (exists(rel) && flowTagRe(id).test(flatSrc(read(rel)))) wired++;
 }
 t('有出边的节点都接上了 FlowNextSteps（或自带跳转）', wired >= 12, `已接 ${wired} / ${withOut.size}`);
 
@@ -131,7 +141,7 @@ for (const id of fabPages) {
   const src = exists(rel) ? read(rel) : '';
   t(
     `带 FAB 的页面 ${id} 给「接下来」传了 avoidFab`,
-    src.includes(`<FlowNextSteps from="${id}" avoidFab`),
+    flowTagRe(id, 'avoidFab').test(flatSrc(src)),
     '右下角固定 FAB 会与「接下来」的行重叠（命中区门禁实测 320 档 45×35）'
   );
 }
