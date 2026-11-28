@@ -210,6 +210,24 @@ export const FLOW_EDGES: FlowEdge[] = [
   E('login', 'briefing')
 ];
 
+/**
+ * 目标页**必须**带的入参（缺了就进空态）。
+ *
+ * 为什么单列一张表（而不是塞进节点定义）：
+ *   · 节点定义要保持一行可读（29 个节点全在里面，塞参数会变成一堵墙）；
+ *   · 这张表是**门禁能解析的**（.tools/verify-flow-links.mjs）——
+ *     边可以偷偷把 requires 删掉，只有「目标页声明需要什么」才能反查出来。
+ *
+ * 判准：**缺了这个参数，目标页就只能显示空态**。
+ *   learnDetail —— 没有 courseId 就 findCourse('') ⇒ 「课程缺失」空页
+ *   learnWords  —— 没有 lang 就强制落英语（日/韩/中学习者拿错词表）
+ * ⚠️ prefs 的 focus=sources 是**可选**（带了就自动展开来源面板，不带也能用）⇒ 不在这里。
+ */
+export const FLOW_NODE_REQUIRES: Record<string, string[]> = {
+  learnDetail: ['courseId'],
+  learnWords: ['lang']
+};
+
 const NODE_BY_ID = new Map(FLOW_NODES.map((n) => [n.id, n]));
 
 export function flowNode(id: string): FlowNode | undefined {
@@ -239,6 +257,16 @@ export function flowPrevSteps(to: string): FlowNode[] {
     .filter((n): n is FlowNode => !!n);
 }
 
+/** 这条边会带哪些参数：requires（声明必须带的）∪ params（静态参数）∪ 目标页的必需入参 */
+export function flowParamKeys(node: FlowStep): string[] {
+  const keys = new Set<string>(node.requires || []);
+  for (const k of Object.keys(node.params || {})) keys.add(k);
+  // 目标页自己声明的必需入参也带上 —— 双保险：
+  // 就算某条边忘了写 requires，运行时也不会把人送进空态（门禁另外会把这处漂移打红）。
+  for (const k of FLOW_NODE_REQUIRES[node.id] || []) keys.add(k);
+  return Array.from(keys);
+}
+
 /**
  * 拼目标页 URL：**只拼这条边声明需要的参数**。
  *
@@ -250,11 +278,8 @@ export function flowPrevSteps(to: string): FlowNode[] {
  * 缺参就不拼 —— 门禁负责保证不会缺（requires 的参数必须由起点页提供）。
  */
 export function buildFlowUrl(node: FlowStep, extraParams?: Record<string, string>): string {
-  const keys = node.requires && node.requires.length
-    ? node.requires
-    : Object.keys(node.params || {});
   const q: string[] = [];
-  for (const k of keys) {
+  for (const k of flowParamKeys(node)) {
     const v = extraParams?.[k] ?? node.params?.[k];
     if (v === undefined || v === null || v === '') continue;
     q.push(`${k}=${encodeURIComponent(String(v))}`);
@@ -279,13 +304,10 @@ export function openFlowNode(node: FlowStep, extraParams?: Record<string, string
     });
     return;
   }
-  const keys = node.requires && node.requires.length
-    ? node.requires
-    : Object.keys(node.params || {});
-  const missing = keys.filter((k) => {
-    const v = extraParams?.[k] ?? node.params?.[k];
-    return v === undefined || v === null || v === '';
-  });
+    const missing = flowParamKeys(node).filter((k) => {
+      const v = extraParams?.[k] ?? node.params?.[k];
+      return v === undefined || v === null || v === '';
+    });
   if (missing.length) {
     console.warn('[flow] missing required params for', node.route, missing);
     Taro.showToast({ title: '页面打开失败', icon: 'none' });

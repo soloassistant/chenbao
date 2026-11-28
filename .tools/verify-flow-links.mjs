@@ -71,6 +71,19 @@ while ((m = edgeRe.exec(flowCode))) {
   edges.push({ from: m[1], to: m[2], requires, params });
 }
 
+// 目标页的必需入参：FLOW_NODE_REQUIRES = { learnDetail: ['courseId'], ... }
+// ⚠️ 必须解析它 —— 否则「把边上的 requires 偷偷删掉」这种变异抓不住
+//    （边不再声明参数 ⇒ 页面提供的参数用不上 ⇒ 目标页进空态，但门禁看不出来）。
+const nodeRequires = {};
+{
+  const blk = flowCode.match(/FLOW_NODE_REQUIRES[^=]*=\s*\{([\s\S]*?)\n\};/);
+  if (blk) {
+    for (const mm of blk[1].matchAll(/(\w+)\s*:\s*\[([^\]]*)\]/g)) {
+      nodeRequires[mm[1]] = Array.from(mm[2].matchAll(/'([^']+)'/g)).map((x) => x[1]);
+    }
+  }
+}
+
 t('流程图解析出节点', nodes.length >= 29, `解析到 ${nodes.length} 个`);
 t('流程图解析出边', edges.length >= 40, `解析到 ${edges.length} 条`);
 
@@ -161,6 +174,20 @@ for (const e of edges) {
   }
   for (const k of e.requires) {
     t(`边 ${e.from} → ${e.to} 的参数 ${k} 供给到位`, supplied.has(k), '起点页没提供这个参数 ⇒ 目标页会进空态');
+  }
+}
+
+// ── 目标页的必需入参必须被指向它的边声明（2026-11-28）──
+// 这条是「边偷偷删掉 requires」的防线：光看页面提供了参数不够，
+// 还要看**边有没有声明要带** —— 不声明就等于运行时不会拼进去。
+for (const e of edges) {
+  const toNode = nodes.find((n) => n.id === e.to);
+  if (!toNode) continue;
+  const need = nodeRequires[toNode.id] || [];
+  if (!need.length) continue;
+  const declared = new Set([...e.requires, ...Object.keys(e.params)]);
+  for (const k of need) {
+    t(`边 ${e.from} → ${e.to} 声明了 ${toNode.id} 必需的参数 ${k}`, declared.has(k), '目标页缺这个参数就会进空态 ⇒ 这条边必须声明要带它');
   }
 }
 
