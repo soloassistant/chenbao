@@ -1035,6 +1035,23 @@
   margin-bottom: $spacing-xs;
 }
 
+/* 2026-11-28：H5 没有在线支付通道时，价格区必须**如实说明「不可在线购买」**。
+   起因：实测发现 H5 的支付网关地址在**构建期就没注入**（process.env.H5_PAY_GATEWAY 为空串）
+   ⇒ `getPayChannel()` 恒返回 null ⇒ 点「立即订阅」只会弹出「网页版如何开通」说明层，
+   **零网络请求**；而页面照常显示三档价格（¥6.9 / ¥9.9 / ¥88）⇒ 用户以为是自己操作错了。
+   这里挂在价格区正上方；颜色走主题令牌（深浅色都达标）。 */
+.h5NoPurchase {
+  display: block;
+  margin-bottom: $spacing-sm;
+  padding: $spacing-xs $spacing-sm;
+  border-radius: $radius-button;
+  background: $color-bg-card;
+  border: 1rpx solid $color-card-border;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+  line-height: $line-height-normal;
+}
+
 .lockTitle {
   font-size: $font-size-sm;
   font-weight: $font-weight-semibold;

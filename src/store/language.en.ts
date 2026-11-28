@@ -529,6 +529,8 @@ export const en: Record<LangKey, string> = {
   'mine.planMonthly': 'Monthly',
   'mine.planYearly': 'Yearly',
   'mine.planEarlyBirdTag': 'Early Bird',
+  // 2026-11-28: honest notice when the web build has no online payment channel
+  'mine.h5NoPurchase': 'Online purchase is not available on web yet — redeem a promo code below instead',
   'mine.planPerMonth': '/mo',
   'mine.planPerYear': '/yr',
   'mine.payChannelWechat': 'WeChat Pay',

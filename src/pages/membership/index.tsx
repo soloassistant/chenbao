@@ -841,6 +841,12 @@ function MembershipPage() {
         ) : null}
 
         {/* ① 方案卡片横排（替换原 Picker） */}
+        {/* 2026-11-28：H5 没有在线支付通道时，价格区上方必须如实说明「不可在线购买」
+            （实测：H5 的支付网关地址在构建期没注入 ⇒ 点订阅只会弹说明层，零网络请求；
+              而页面照常显示三档价格 ⇒ 用户以为是自己操作错了）。 */}
+        {isH5 && !currentPayChannel ? (
+          <Text className={styles.h5NoPurchase}>{t('mine.h5NoPurchase')}</Text>
+        ) : null}
         <View className={styles.planList}>
           {PLAN_LIST.map((p) => {
             const active = p.id === planId;

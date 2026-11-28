@@ -539,6 +539,8 @@ const zh = {
   'mine.planMonthly': '月付',
   'mine.planYearly': '年付',
   'mine.planEarlyBirdTag': '早鸟',
+  // 2026-11-28：H5 未开通在线支付时的诚实提示（价格可看但不可买，避免用户以为是自己操作错了）
+  'mine.h5NoPurchase': '网页版暂不可在线购买，可用促销码开通（见下方「输入促销码」）',
   'mine.planPerMonth': '/月',
   'mine.planPerYear': '/年',
   'mine.payChannelWechat': '微信支付',
