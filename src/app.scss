@@ -196,7 +196,15 @@ html {
     }
   }
   .taro-tabbar__tabbar .weui-tabbar__item:focus-visible {
-    outline: 2PX solid var(--brand, #ff7a45);
+    // 2026-11-28 焦点环可达性修复（浅色主题下 WCAG 2.2 §1.4.11 不达标）：
+    // 改前是 `var(--brand, #ff7a45)`（sunrise 的品牌色）—— 浅色下压页面底 #faf6f0 只有 2.40:1
+    // （压纯白 2.59:1），低于「UI 组件/状态指示 ≥3:1」；深色下反而有 7.16:1 ⇒ 问题是浅色下专有的。
+    // 改成 `var(--brand-strong, #c7371a)`：浅色 = theme.strong（sunrise #C7371A ⇒ 4.59:1），
+    // 深色 = theme.onDark（#FFB59A ⇒ 8.92:1）⇒ 天生随主题切换，深色那边零变化。
+    // 依据：ConsentGate 主按钮早就用 --brand-strong（注释里记着 2.59:1 的教训），全站口径一致。
+    // ⚠️ 回退色也从 #ff7a45 改成 #c7371a：原来这里写 #ff7a45、下面两处焦点环写 #c7371a，
+    //    同一条「焦点环」规则两种回退色 —— 在没定义 --brand 的页面（登录/官网）上露馅。
+    outline: 2PX solid var(--brand-strong, #c7371a);
     outline-offset: -2PX;
   }
   // 选中项：暖橙药丸底（Taro 4 选中类是 weui-bar__item_on，不是 --active；
@@ -504,12 +512,24 @@ body.is-login-page .taro-tabbar__panel {
    全站可操作元素补了 role=button + tabIndex + data-pressable（见 utils/a11y.ts），
    这里给它们统一的可见焦点环。用 :focus-visible 而不是 :focus —— 鼠标点击不闪框，
    只有键盘 Tab 过来才显示，这也是 W3C「焦点可见」与「别打扰鼠标用户」的折中。
-   brand 变量在部分页面（登录/官网）没定义，所以带字面回退色。 */
+   brand 变量在部分页面（登录/官网）没定义，所以带字面回退色。
+
+   ★ 2026-11-28 焦点环颜色升级（浅色主题下 WCAG 2.2 §1.4.11 不达标）：
+     改前用 `var(--brand, #c7371a)`（回退色）⇒ 浅色下压页面底 #faf6f0 只有 2.40:1
+     （压纯白 2.59:1），低于「UI 组件/状态指示 ≥3:1」；四套主题里 sunrise/forest/sakura
+     三套浅色都不达标，ocean 3.23:1 只是贴线。
+     改后统一用 `var(--brand-strong, #c7371a)`：浅色 = theme.strong（≥4.49:1），
+     深色 = theme.onDark（≥8.9:1）⇒ 随主题自动切换，深色那边零变化。
+     门禁：.tools/verify-contrast-render.mjs 的「焦点环」组（真 Chrome 量真实渲染出来的
+     焦点环与背景的对比度，阈值 3.0）+ .tools/verify-a11y-keyboard.mjs 的 A7/A7b（静态）。
+     ⚠️ 改 `outline-offset` 救不了：这几处元素背景都是 transparent，内外两侧背后是同一块
+     页面底 ⇒ 对比度不变；而且对「自身有实心底」的元素改内侧反而更差（页签 #c7371a → 2.04:1）。
+     ⇒ 只能改色。 */
 [data-pressable] {
   cursor: pointer;
 }
 [data-pressable]:focus-visible {
-  outline: 2PX solid var(--brand, #c7371a);
+  outline: 2PX solid var(--brand-strong, #c7371a);
   outline-offset: 2PX;
   border-radius: 8PX;
 }
@@ -521,7 +541,7 @@ body.is-login-page .taro-tabbar__panel {
 .weui-input:focus-visible,
 .weui-textarea:focus-visible,
 .weui-switch:focus-visible {
-  outline: 2PX solid var(--brand, #c7371a);
+  outline: 2PX solid var(--brand-strong, #c7371a);
   outline-offset: 2PX;
   border-radius: 8PX;
 }
