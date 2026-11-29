@@ -16,6 +16,8 @@ const https = require('https');
 const { URL } = require('url');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
+// 原子计数（_.inc）：读-改-写（usage.intelUsed + 1）在并发下会互相覆盖 ⇒ 计数丢失 ⇒ 日限额可被绕过
+const _ = db.command;
 
 const INTEL_DAILY_LIMIT = 10;
 const HOTSPOT_CACHE_MS = 60 * 60 * 1000; // 热点缓存 1 小时
@@ -429,6 +431,77 @@ const { LLM_MATERIAL_WINDOW, resolveIntelUrl } = require('./intel-url.js');
 
 /* ---------------- F29 全网资讯搜索（Bing News RSS 主通道 + LLM 联网兜底） ---------------- */
 
+/** 搜索关键词长度上限（与前端 kw.slice(0, 30) 同口径；服务端自己把关，不靠前端自律） */
+const SEARCH_KEYWORD_MAX = 30;
+/** 搜索结果缓存 TTL（10 分钟）：同一关键词短时间内不重复打 LLM（也不重复打 Bing） */
+const SEARCH_CACHE_MS = 10 * 60 * 1000;
+/** 搜索缓存的固定文档 _id（存在 hotspotCache 集合里：同集合不同文档，不新建集合） */
+const SEARCH_CACHE_ID = 'search';
+
+/**
+ * 关键词字符集白名单：字母/数字/下划线 + 中日韩文字 + 空白 + 常见标点。
+ *
+ * 改前关键词是**用户完全可控**的原始串，原样拼进外部 LLM 的 prompt（searchNewsByLLM），
+ * 长度也不设上限（前端 slice(0, 30) 只是前端自律，改包客户端不受约束）⇒
+ * 可以往外部 LLM 里塞超长串 / 控制字符 / 指令注入片段。
+ * 现在服务端自己把关：长度上限 + 字符集白名单（挡住 { } < > $ \ ` 等注入字符与控制符）。
+ */
+const SEARCH_KEYWORD_RE =
+  /^[\w一-龥぀-ヿ가-힯\s\-_.,;:!?'"()、，。！？：；（）《》【】·]+$/;
+
+/** 校验并归一搜索关键词；不合法时返回 { ok: false, message }（调用方据此明确拒绝） */
+function normalizeSearchKeyword(raw) {
+  const kw = String(raw || '').trim();
+  if (!kw) return { ok: false, message: 'keyword required' };
+  if (kw.length > SEARCH_KEYWORD_MAX) return { ok: false, message: 'keyword too long' };
+  if (!SEARCH_KEYWORD_RE.test(kw)) return { ok: false, message: 'invalid keyword' };
+  return { ok: true, keyword: kw };
+}
+
+/**
+ * 搜索结果缓存（短期，10 分钟）：同一关键词短时间内不重复打 LLM。
+ *
+ * 为什么放进 hotspotCache 集合（而不是新建一个集合）：
+ *   ① 云开发集合要先在控制台建好才能写 —— 新建集合等于给每次部署加一道人工前置条件；
+ *   ② 注销清单门禁会扫描「按 openid 写入却没登记进注销清单」的集合 —— 新建集合要多一处登记。
+ * hotspotCache 已经是「全用户共享的资讯缓存池」，用固定 _id 的另一条文档放搜索缓存，
+ * 与 hotspot / video 两条互不覆盖（读路径都按固定 _id 取，回退查询按 key 过滤）。
+ * 文档里**不存 openid**（关键词与结果都不是用户私有数据）。
+ */
+async function readSearchCache(cacheKey) {
+  try {
+    const res = await db.collection('hotspotCache').doc(SEARCH_CACHE_ID).get();
+    const entries = (res && res.data && res.data.entries) || {};
+    const hit = entries[cacheKey];
+    if (!hit || !Array.isArray(hit.items)) return null;
+    // 过期即视为未命中（宁可多打一次，也不要给用户 10 分钟前的旧闻却说是新的）
+    if (Date.now() - Number(hit.ts || 0) > SEARCH_CACHE_MS) return null;
+    return hit.items;
+  } catch (err) {
+    // 集合/文档不存在（还没写过）⇒ 按无缓存处理，不阻塞搜索
+    return null;
+  }
+}
+
+/** 写搜索缓存（顺手清掉过期项，避免文档无限膨胀） */
+async function writeSearchCache(cacheKey, items) {
+  try {
+    const now = Date.now();
+    const res = await db.collection('hotspotCache').doc(SEARCH_CACHE_ID).get();
+    const old = (res && res.data && res.data.entries) || {};
+    const entries = {};
+    for (const [k, v] of Object.entries(old)) {
+      if (v && now - Number(v.ts || 0) <= SEARCH_CACHE_MS) entries[k] = v;
+    }
+    entries[cacheKey] = { ts: now, items };
+    await db.collection('hotspotCache').doc(SEARCH_CACHE_ID).set({
+      data: { key: 'search', entries, updateTime: new Date().toISOString() }
+    });
+  } catch (err) {
+    console.warn('[webSearch] writeSearchCache failed:', err && err.message);
+  }
+}
+
 /** LLM 联网搜索兜底（通义 DashScope enable_search，需 LLM_WEB_API_KEY）；未配置/失败返回 [] */
 async function searchNewsByLLM(keyword) {
   const apiKey = process.env.LLM_WEB_API_KEY;
@@ -503,19 +576,53 @@ async function searchNewsByLLM(keyword) {
   }
 }
 
-/** 全网新闻检索瀑布：① Bing News RSS（免费直连）→ ② LLM 联网兜底；全部失败返回 []，不阻塞 */
-async function searchNewsOnline(keyword) {
-  const kw = String(keyword || '').trim().slice(0, 30);
-  if (!kw) return [];
+/**
+ * 全网新闻检索瀑布：① 短期缓存命中 → ② Bing News RSS（免费直连）→ ③ LLM 联网兜底。
+ * 全部失败返回空数组，不阻塞。
+ *
+ * 2026-11-29 补：③ 这一步会带 `Authorization: Bearer <key>` 打**外部 LLM**（通义联网搜索），
+ * 改前**既无缓存也无额度** ⇒ 改包客户端可以无限刷外部 LLM（关键词还是用户可控的）。
+ * 现在：
+ *   · ① 缓存命中直接返回（10 分钟内同一关键词不再打 LLM，也不重复打 Bing）；
+ *   · ③ 之前查日额度 —— 与「今日情报」共用同一个日计数器（intelUsed / intelDate，
+ *     限 INTEL_DAILY_LIMIT 次/天），本函数里三处 LLM（摘要 / AI 精选 / 搜索兜底）
+ *     因此共享**同一个**日预算，不会各花各的。
+ */
+async function searchNewsOnline(keyword, options) {
+  const kw = String(keyword || '').trim();
+  if (!kw) return { items: [], limited: false, cached: false };
+  const cacheKey = shortHash(kw);
+  const cached = await readSearchCache(cacheKey);
+  if (cached && cached.length) return { items: cached, limited: false, cached: true };
+
   const url = `https://cn.bing.com/news/search?q=${encodeURIComponent(kw)}&format=RSS&setmkt=zh-CN`;
   try {
     const xml = await fetchText(url);
     const items = parseFeed(xml, '必应新闻', '搜索').filter((it) => it.title);
-    if (items.length) return items.slice(0, 10).map(toNews);
+    if (items.length) {
+      const out = items.slice(0, 10).map(toNews);
+      await writeSearchCache(cacheKey, out);
+      return { items: out, limited: false, cached: false };
+    }
   } catch (err) {
     console.warn('[webSearch] searchNews bing failed:', err && err.message);
   }
-  return searchNewsByLLM(kw);
+
+  // ③ LLM 联网兜底：要身份（额度按人记）+ 要日额度（额度用尽 ⇒ 明确 limited，不打 LLM）
+  const openid = (options && options.openid) || '';
+  if (!openid) return { items: [], limited: true, cached: false };
+  const quota = await checkIntelQuota(openid);
+  if (quota.limited) {
+    console.warn('[webSearch] searchNews llm fallback blocked by daily quota');
+    return { items: [], limited: true, cached: false };
+  }
+  // 计数在调 LLM **之前**（fail-closed）：额度用尽就不该产生 LLM 调用
+  await consumeIntelQuota(quota.usage).catch((err) =>
+    console.warn('[webSearch] consume quota failed:', err && err.message)
+  );
+  const out = await searchNewsByLLM(kw);
+  if (out.length) await writeSearchCache(cacheKey, out);
+  return { items: out, limited: false, cached: false };
 }
 
 /* ---------------- 源健康检查 + 新鲜度守卫 + 配额选取 ---------------- */
@@ -979,47 +1086,90 @@ function todayStr() {
   return new Date().toLocaleDateString('sv-SE');
 }
 
-/** 月度 usage 文档（与 chat/getUsage 同一集合约定）。
- *  配额读写失败一律「放行」：宁可失去限额保护，也不能让整包情报（新闻+天气+LLM 都正常）因
- *  一次 usage 写失败而整体返回 code:-1 —— 这与文件头「每一步失败均降级，绝不阻塞调用方」一致。
- *  降级态返回的文档**无 _id**，下游 consumeIntelQuota 依此跳过写入。 */
+/**
+ * 本月 usage 文档（可能不止一条：并发首访会各建一条）。
+ *
+ * 返回 { doc, docs }：
+ *   · doc  = 计数要落到的那条（_id 最小 ⇒ 稳定的 canonical）；
+ *   · docs = 本月**全部** usage 文档 —— 额度判定必须对它**求和**：
+ *     并发首访建出的第二条文档如果不被算进来，用量就被藏起来了 ⇒ 日限额翻倍。
+ *
+ * 配额读写失败一律「放行」：宁可失去限额保护，也不能让整包情报（新闻+天气+LLM 都正常）因
+ * 一次 usage 写失败而整体返回 code:-1 —— 这与文件头「每一步失败均降级，绝不阻塞调用方」一致。
+ * 降级态返回的文档**无 _id**，下游 consumeIntelQuota 依此跳过写入。
+ */
 async function getUsageDoc(openid) {
   const month = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-01`;
   let res;
   try {
-    res = await db.collection('usage').where({ openid, month }).limit(1).get();
+    res = await db.collection('usage').where({ openid, month }).get();
   } catch (err) {
     console.warn('[webSearch] usage read failed, quota disabled:', err && err.message);
-    return { openid, month, voiceUsed: 0 }; // 无 _id：标记「不可写」
+    return { doc: { openid, month, voiceUsed: 0 }, docs: [] }; // 无 _id：标记「不可写」
   }
-  if (res.data.length > 0) return res.data[0];
+  const docs = res.data || [];
+  if (docs.length > 0) return { doc: canonicalUsageDoc(docs), docs };
   const doc = { openid, month, voiceUsed: 0, updatedAt: new Date().toISOString() };
   try {
     const added = await db.collection('usage').add({ data: doc });
-    return { _id: added._id, ...doc };
+    return { doc: { _id: added._id, ...doc }, docs: [{ _id: added._id, ...doc }] };
   } catch (err) {
     // usage 写失败不应让整包情报失败：降级为内存态文档（无 _id），配额检查放行、不消耗
     console.warn('[webSearch] usage create failed, quota disabled:', err && err.message);
-    return doc;
+    return { doc, docs: [] };
   }
 }
 
-/** 检查今日情报限额（日 10 次）；返回 { allowed, limited }，不消耗额度（只有真调 LLM 才计费） */
-async function checkIntelQuota(openid) {
-  const usage = await getUsageDoc(openid);
-  const used = usage.intelDate === todayStr() ? usage.intelUsed || 0 : 0;
-  return { allowed: used < INTEL_DAILY_LIMIT, limited: used >= INTEL_DAILY_LIMIT, usage };
+/** 计数要落到的那条：_id 最小的那条（稳定 canonical，避免并发建出多条后计数分散） */
+function canonicalUsageDoc(docs) {
+  let c = docs[0];
+  for (const d of docs) {
+    if (String(d._id) < String(c._id)) c = d;
+  }
+  return c;
 }
 
-/** 消耗一次今日情报额度。配额不可写（降级态，无 _id）时直接跳过，不阻塞也不抛错 */
+/**
+ * 检查 LLM 日限额（日 10 次）；返回 { allowed, limited }，不消耗额度（只有真调 LLM 才计费）。
+ *
+ * ⚠️ 口径说明（2026-11-29）：本函数里的**三处** LLM 调用 —— 今日情报摘要、action=aiFilter 的
+ * AI 精选、全网搜索的 LLM 兜底 —— **共用这一个日计数器**（intelUsed / intelDate）。
+ * 这样 webSearch 对单个用户每天最多花 10 次 LLM，而不是每处各花 10 次。
+ */
+async function checkIntelQuota(openid) {
+  const { doc, docs } = await getUsageDoc(openid);
+  const today = todayStr();
+  // 求和而不是只看一条：并发首访会建出第二条 usage 文档，
+  // 只看其中一条 ⇒ 用量被藏起来 ⇒ 日限额翻倍（限额被绕过的一种形态）。
+  const used = docs.reduce((sum, d) => sum + (d.intelDate === today ? Number(d.intelUsed || 0) : 0), 0);
+  return { allowed: used < INTEL_DAILY_LIMIT, limited: used >= INTEL_DAILY_LIMIT, usage: doc };
+}
+
+/**
+ * 消耗一次 LLM 日额度（intelUsed / intelDate，限 INTEL_DAILY_LIMIT 次/天）。
+ *
+ * 改前是**读-改-写**：`const intelUsed = usage.intelUsed + 1` —— 并发请求读到同一个旧值、
+ * 互相覆盖 ⇒ 计数丢失 ⇒ 10 次/天的限额实际能被打出远超 10 次（改包客户端并发即可绕过）。
+ * 现在同日走 **_.inc 原子加**（服务端在同一条 update 内完成「读 + 写」，并发不丢计数）。
+ *
+ * 跨天（每日 0 点）需要把计数器归零 —— 归零是「set」而不是「+1」：
+ * 这里承认一个已知的边界：跨天瞬间的并发请求可能把计数压回 1（少算一次），
+ * 但方向是「宁可少算」，绝不会把计数清零后放过一串超额请求。
+ */
 async function consumeIntelQuota(usage) {
   if (!usage || !usage._id) return;
   const today = todayStr();
-  const intelUsed = usage.intelDate === today ? (usage.intelUsed || 0) + 1 : 1;
-  await db
-    .collection('usage')
-    .doc(usage._id)
-    .update({ data: { intelUsed, intelDate: today, updatedAt: new Date().toISOString() } });
+  if (usage.intelDate === today) {
+    // 同日：纯原子 +1
+    await db.collection('usage').doc(usage._id).update({
+      data: { intelUsed: _.inc(1), updatedAt: new Date().toISOString() }
+    });
+    return;
+  }
+  // 跨天：归零 + 记今天（今天第一次）
+  await db.collection('usage').doc(usage._id).update({
+    data: { intelUsed: 1, intelDate: today, updatedAt: new Date().toISOString() }
+  });
 }
 
 /** Open-Meteo 现况（免 key、免配置）；失败返回 null，不阻塞。
@@ -1593,6 +1743,11 @@ function resolveCallerOpenid(ctx, event) {
 exports.main = async (event) => {
   const action = (event && event.action) || 'hotspot';
   try {
+    // 身份解析（2026-11-29 提到入口）：只有「涉及用户数据与额度」的动作才用它 ——
+    // 公开内容分支（hotspot / videoNews）仍然免身份（老口径不变）。
+    // feedback 分支保留自己那次调用（既有代码不动），其余要身份的动作共用这一份。
+    const ctx = cloud.getWXContext();
+    const callerOpenid = resolveCallerOpenid(ctx, event);
     if (action === 'hotspot') {
       const { items, sourceHealth } = await getHotspotNews();
       // 缓存池已扩到 HOTSPOT_POOL_SIZE（供 briefing 按偏好选位），热点页对外仍是 10 条，
@@ -1613,15 +1768,25 @@ exports.main = async (event) => {
 
     if (action === 'searchNews') {
       // F29 全网搜索：Bing News RSS 按关键词全网检索，结果带来源标注（合规）
-      const kw = String((event && event.keyword) || '').trim();
-      if (!kw) return { code: -1, message: 'keyword required', data: null };
-      const items = await searchNewsOnline(kw);
-      return { code: 0, message: 'ok', data: items };
+      //
+      // 2026-11-29 补三道闸门（改前这一分支一道都没有）：
+      //   ① **身份**：LLM 兜底要花钱、额度要按人记 ⇒ 必须有 openid
+      //      （公开内容分支 hotspot / videoNews 仍免身份，老口径不变）；
+      //   ② **关键词**：长度 + 字符集由**服务端**把关 —— 改前只有前端 slice(0,30) 自律，
+      //      改包客户端不受约束，关键词原样拼进外部 LLM 的 prompt；
+      //   ③ **额度 + 缓存**：见 searchNewsOnline（10 分钟短期缓存 + 日额度）。
+      const openid = callerOpenid;
+      if (!openid) return { code: -1, message: 'no openid', data: null };
+      const kw = normalizeSearchKeyword(event && event.keyword);
+      if (!kw.ok) return { code: -1, message: kw.message, data: null };
+      const res = await searchNewsOnline(kw.keyword, { openid });
+      // 额度用尽 ⇒ 明确失败（不是"没有结果"）：前端据此显示失败态而不是空态
+      if (res.limited) return { code: -1, message: 'search quota exceeded', data: null };
+      return { code: 0, message: 'ok', data: res.items };
     }
 
     if (action === 'feedback') {
       // F22 资讯反馈：记录 👍/👎 到 newsFeedback 集合，数据驱动内容瘦身
-      const ctx = cloud.getWXContext();
       const openid = resolveCallerOpenid(ctx, event);
       if (!openid) return { code: -1, message: 'no openid', data: null };
       const newsId = String((event && event.id) || '').slice(0, 64);
@@ -1644,10 +1809,16 @@ exports.main = async (event) => {
     // **候选由前端自带**（event.candidates），不在这里重新抓热点：客户端列表可能已按用户
     // 偏好排序 / 过滤，服务端再抓一份会出现「页面显示的 A、模型挑的 B」对不上的情况。
     //
-    // 本分支**不涉及任何用户数据**，故不需要 openid —— 这也是它能被 H5 安全调用的前提。
     // 2 小时单槽缓存与「同类目硬去重」都留在前端做：云函数是无状态的，进程内缓存不可靠，
     // 而客户端本来就有 categoryOf() 与该批条目，去重放在数据所在处最自然。
+    //
+    // ⚠️ 2026-11-29 更正上面那段「不涉及任何用户数据，故不需要 openid」的旧结论：
+    //   event.interests / custom / signals **就是**用户的兴趣画像（不是纯内容转换），
+    //   而且这一分支直接打 LLM（max_tokens 2600、候选上限 110）⇒ 改包客户端可无限刷 LLM。
+    //   现在与 briefing / feedback 同口径：**要身份 + 要日额度**（额度与今日情报共用同一计数器）。
     if (action === 'aiFilter') {
+      const openid = callerOpenid;
+      if (!openid) return { code: -1, message: 'no openid', data: null };
       const interests = Array.isArray(event && event.interests)
         ? event.interests.map((s) => String(s).slice(0, 12)).filter(Boolean).slice(0, 8)
         : [];
@@ -1664,6 +1835,14 @@ exports.main = async (event) => {
       if (!apiKey) return { code: -1, message: 'LLM_API_KEY not configured', data: null };
       const base = process.env.LLM_BASE_URL || 'https://api.deepseek.com';
       const model = process.env.LLM_MODEL || 'deepseek-chat';
+
+      // 额度判定与计数都在**打 LLM 之前**：额度用尽就不该产生 LLM 调用。
+      // 与「今日情报」共用 intelUsed / intelDate（INTEL_DAILY_LIMIT 次/天）。
+      const quota = await checkIntelQuota(openid);
+      if (quota.limited) return { code: -1, message: 'ai quota exceeded', data: null };
+      await consumeIntelQuota(quota.usage).catch((err) =>
+        console.warn('[webSearch] consume quota failed:', err && err.message)
+      );
 
       const systemContent =
         '你是新闻筛选助手。根据用户兴趣画像，从候选新闻中挑出最值得看的条目，按相关度从高到低排序，最多输出 20 条。' +
@@ -1756,8 +1935,7 @@ exports.main = async (event) => {
     if (action === 'briefing') {
       // openid：优先且只认微信上下文；无上下文时需带 INTERNAL_CALL_TOKEN 才是服务端代传
       // （getBriefing 定时/聚合路径）—— 客户端自传 openid 一律忽略
-      const ctx = cloud.getWXContext();
-      const openid = resolveCallerOpenid(ctx, event);
+      const openid = callerOpenid;
       if (!openid) return { code: -1, message: 'no openid', data: null };
 
       const user = await getUser(openid);
