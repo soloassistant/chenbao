@@ -2101,8 +2101,8 @@ function MinePage() {
                 maxlength={4}
                 value={pinInput}
                 placeholder={t('mine.pinPlaceholder')}
-              onInput={(e) => setPinInput(e.detail.value)}
-            />
+                onInput={(e) => setPinInput(e.detail.value)}
+              />
             <View className={styles.pinActions}>
               <Button className={styles.pinCancel} onClick={closePinOverlay}>
                 {t('cancel')}
