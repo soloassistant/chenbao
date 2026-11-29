@@ -56,7 +56,9 @@ function loadFromSource(src, cloud) {
 
 function boot(seed) {
   const cloud = createMockCloud({
-    context: { OPENID: 'openid-admin', APPID: 'wx-mock', UNIONID: '', ENV: 'mock' },
+      // 2026-11-29：该函数已加 assertTrustedInvocation（G22 口径）—— 带终端用户 OPENID 的调用会被拒。
+      // 本用例模拟的是**定时器**（服务端对账）⇒ 身份为空才是正常形态。
+      context: { OPENID: '', APPID: 'wx-mock', UNIONID: '', ENV: 'mock' },
     seed
   });
   return { cloud, main: loadFromSource(fs.readFileSync(FN_FILE, 'utf8'), cloud) };

@@ -27,6 +27,21 @@ export interface KvRow {
   value: unknown;
   /** 客户端写入时间戳（epoch ms），跨设备「新者赢」用 */
   clientTs: number;
+  /**
+   * 服务端写入时间戳（epoch ms，取自 user_kv.updated_at）。
+   * G12：client_ts 是**写入设备**的时钟，设备时钟一偏，"新者赢"就判错 ⇒
+   * 拿服务端时间做参照，才能发现时钟偏差（偏差过大时不允许静默覆盖）。
+   * 后端还没返回这一列时为 undefined（兼容旧库：退化回原来的判定）。
+   */
+  serverTs?: number;
+}
+
+/** 把 updated_at（ISO 串或时间戳）转成 epoch ms；拿不到就 undefined */
+function toServerTs(raw: unknown): number | undefined {
+  if (raw == null) return undefined;
+  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : undefined;
+  const parsed = Date.parse(String(raw));
+  return Number.isFinite(parsed) ? parsed : undefined;
 }
 
 /** llm_events.kind 的合法值 */
@@ -50,7 +65,7 @@ function unwrap<T>(res: DbResponse<T>, what: string): T | null {
 export async function kvGetAll(signal?: AbortSignal): Promise<KvRow[] | null> {
   const db = await getCloudDatabase();
   if (!db) return null;
-  let q = db.from('user_kv').select('key, value, client_ts').order('key');
+  let q = db.from('user_kv').select('key, value, client_ts, updated_at').order('key');
   if (signal) q = q.abortSignal(signal);
   const res = await q;
   const rows = unwrap(res, 'kvGetAll');
@@ -61,7 +76,8 @@ export async function kvGetAll(signal?: AbortSignal): Promise<KvRow[] | null> {
     return {
       key: String(row.key || ''),
       value: row.value,
-      clientTs: Number(row.client_ts) || 0
+      clientTs: Number(row.client_ts) || 0,
+      serverTs: toServerTs(row.updated_at)
     };
   });
 }
@@ -70,6 +86,8 @@ export async function kvGetAll(signal?: AbortSignal): Promise<KvRow[] | null> {
 export interface KvVersion {
   key: string;
   clientTs: number;
+  /** 服务端写入时间戳（epoch ms）—— G12：用于估计设备时钟偏差 */
+  serverTs?: number;
 }
 
 /**
@@ -83,7 +101,7 @@ export interface KvVersion {
 export async function kvGetVersions(signal?: AbortSignal): Promise<KvVersion[] | null> {
   const db = await getCloudDatabase();
   if (!db) return null;
-  let q = db.from('user_kv').select('key, client_ts').order('key');
+  let q = db.from('user_kv').select('key, client_ts, updated_at').order('key');
   if (signal) q = q.abortSignal(signal);
   const res = await q;
   const rows = unwrap(res, 'kvGetVersions');
@@ -91,7 +109,11 @@ export async function kvGetVersions(signal?: AbortSignal): Promise<KvVersion[] |
   if (!Array.isArray(rows)) return [];
   return rows.map((r) => {
     const row = r as Record<string, unknown>;
-    return { key: String(row.key || ''), clientTs: Number(row.client_ts) || 0 };
+    return {
+      key: String(row.key || ''),
+      clientTs: Number(row.client_ts) || 0,
+      serverTs: toServerTs(row.updated_at)
+    };
   });
 }
 

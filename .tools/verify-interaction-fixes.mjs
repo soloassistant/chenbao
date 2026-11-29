@@ -1234,13 +1234,20 @@ if (typeof feedMod.feedRetryDelay === 'function') {
     ) && read('src/store/language.en.ts').includes("'voice.startFailed':"));
 }
 
-/* M68（2026-11-23）：题库 chip 与真题行触控目标 ≥44px。 */
-{
-  const qb = read('src/pages/questionBank/shared.module.scss');
-  const papers = read('src/pages/papers/index.module.scss');
-  ok('M68a 题库 chip 用 hit-expand-min 扩到 44PX', qb.includes('hit-expand-min(44PX'));
-  ok('M68b 真题行最小高度 88rpx（≈44px）', papers.includes('min-height: 88rpx'));
-}
+  /* M68（2026-11-23）：题库 chip 与真题行触控目标 ≥44px。
+     2026-11-27 更新：chip 的命中区改为**实尺寸 44PX**（不再用 hit-expand 透明外扩——
+     44px 的带子会横向/纵向溢出到相邻 chip ⇒ 点侧边命中隔壁）⇒ 断言改成验**结果**、不验写法。 */
+  {
+    const qb = read('src/pages/questionBank/shared.module.scss');
+    const papers = read('src/pages/papers/index.module.scss');
+    const chipBlock = (qb.match(/\.chip\s*\{[^}]*\}/) || [''])[0];
+    ok('M68a 题库 chip 命中区 ≥44px（实尺寸 44PX，或 hit-expand-min 扩出 44PX）',
+      /hit-expand-min\(44PX/.test(chipBlock) ||
+      (/min-height:\s*44PX/.test(chipBlock) && /min-width:\s*44PX/.test(chipBlock)));
+    ok('M68c 题库 chip 不用透明外扩（命中区不许溢出到相邻 chip）',
+      !/hit-expand-min/.test(chipBlock) || /content:\s*none/.test(chipBlock));
+    ok('M68b 真题行最小高度 88rpx（≈44px）', papers.includes('min-height: 88rpx'));
+  }
 
 /* M69（2026-11-23）：社区点赞是可点元素，要有 44px 热区与键盘可达。 */
 {
@@ -1502,7 +1509,14 @@ if (typeof feedMod.feedRetryDelay === 'function') {
 {
   const ws = read('cloudfunctions/webSearch/index.js');
   ok('M99a 云函数解析 RSS 时清洗链接（id 不再基于原始 URL）', ws.includes('const link = cleanUrl(pickLink(b))'));
-  ok('M99b AI 情报按 ref 回填原文 url', ws.includes('const ref = Number(it.ref)') && ws.includes('...(url ? { url } : {})'));
+    // 2026-11-27（复验 P1-2）：回填逻辑收口到 cloudfunctions/webSearch/intel-url.js，
+    //   这里锚点随之更新（意图不变：按模型声明的 ref 回填原文 url，且只在有链接时展开）。
+    //   行为级判据见 M103（真 require 该模块跑：ref 越界/来源不符一律不给链接）。
+    const intelUrlSrc = read('cloudfunctions/webSearch/intel-url.js');
+    ok('M99b AI 情报按 ref 回填原文 url',
+      intelUrlSrc.includes('pool[ref - 1]') &&
+      ws.includes('resolveIntelUrl(it, newsItems, cleanUrl)') &&
+      ws.includes('...(url ? { url } : {})'));
   const bf = read('src/pages/briefing/index.tsx');
   ok('M99c 晨报通知按内容指纹去重（不再按日期）',
     bf.includes('const contentKey') && bf.includes('dedupeKey: `briefing:${contentKey}`') && !bf.includes('briefing:${todayKey}'));
@@ -1531,5 +1545,217 @@ if (typeof feedMod.feedRetryDelay === 'function') {
   ok('M102b 云端 selectForUser 同口径', ws.includes('diversify(cjkFirst(sorted), max)'));
 }
 
-console.log(`\nPASS ${pass} / FAIL ${fail}（共 ${pass + fail} 条断言）`);
+/* M103（2026-11-27，复验 P1-2）：LLM 情报条目的**原文链接回填守卫**。
+ * 缺陷形态（实测）：提示词只喂前 8 条素材，而守卫按 newsItems.length（可达 10）判越界
+ * ⇒ ref=9/10 会贴上模型**从未见过**的第 9/10 条素材的链接（假溯源：来源标注与链接双双贴错）；
+ * 且旧实现没有来源一致性校验，模型自述来源与被引用素材可以不是一回事。
+ * 修法：口径收口到 cloudfunctions/webSearch/intel-url.js（素材窗口常量 + 来源双校验）。
+ * 本组是**行为级**断言（真 require 该模块跑真实判断），不是"文件里出现过某符号"。 */
+{
+  const intelUrl = createRequire(import.meta.url)(path.join(ROOT, 'cloudfunctions/webSearch/intel-url.js'));
+  const ws = read('cloudfunctions/webSearch/index.js');
+  // 候选池 10 条（= HOTSPOT_ITEMS_LIMIT），其中只有前 8 条会被喂给模型
+  const pool10 = Array.from({ length: 10 }, (_, i) => ({
+    source: '源' + (i + 1),
+    url: 'https://example.com/' + (i + 1) + '?utm_source=rss'
+  }));
+  const stripQuery = (u) => String(u).replace(/\?.*$/, '');
+  const r = (it) => intelUrl.resolveIntelUrl(it, pool10, stripQuery);
+
+  ok('M103a 合法 ref + 自述来源同源 ⇒ 给 url（且经过清洗）',
+    r({ source: '源3', ref: 3 }).url === 'https://example.com/3');
+  ok('M103b ref=9（超出素材窗口 8）⇒ 不给 url（复验抓到的缺陷形态）',
+    r({ source: '源9', ref: 9 }).url === undefined);
+  ok('M103c ref=10（候选池确有 10 条）⇒ 仍不给 url',
+    r({ source: '源10', ref: 10 }).url === undefined);
+  ok('M103d ref 与自述来源不一致 ⇒ 不给 url',
+    r({ source: '源1', ref: 3 }).url === undefined);
+  ok('M103e 自述来源不在素材来源集合内（编造来源）⇒ 不给 url',
+    r({ source: '不存在媒体', ref: 1 }).url === undefined);
+  ok('M103f 无 ref / ref=0 ⇒ 不给 url',
+    r({ source: '源1' }).url === undefined && r({ source: '源1', ref: 0 }).url === undefined);
+  ok('M103g 来源归一容错（空白差异不算不同来源）',
+    r({ source: ' 源 1 ', ref: 1 }).url === 'https://example.com/1');
+  ok('M103h 素材切片用窗口常量（不再写死 8）',
+    ws.includes('newsItems.slice(0, LLM_MATERIAL_WINDOW)') && !ws.includes('newsItems.slice(0, 8)'));
+  ok('M103i 提示词里的编号范围用窗口常量（不再写死 1-8）',
+    ws.includes("' + LLM_MATERIAL_WINDOW + '") && !ws.includes('（1-8）'));
+  ok('M103j 守卫调用收口到 resolveIntelUrl（index.js 不再按 newsItems.length 判 ref 上界）',
+    ws.includes('resolveIntelUrl(it, newsItems, cleanUrl)') && !/ref <= newsItems\.length/.test(ws));
+  // M103k：模块内部的守卫上界也必须用窗口常量。
+  //   为什么单独锁：来源校验（sourceInPool/sameAsRef）本身就能挡住"引用窗口外素材"，
+  //   所以只把上界改回 pool.length 时**行为不变**（无害变异，测试杀不死）。
+  //   但"上界与窗口同源"是口径不漂移的不变量，仍要用静态断言钉住 ——
+  //   否则哪天有人删掉来源校验，上界就会悄悄变成唯一的防线。
+  const intelUrlSrc = read('cloudfunctions/webSearch/intel-url.js');
+  ok('M103k 守卫上界用素材窗口（模块内不得脱离 LLM_MATERIAL_WINDOW）',
+    intelUrlSrc.includes('const maxRef = Math.min(LLM_MATERIAL_WINDOW, pool.length);'));
+}
+
+/* M104（2026-11-27，复验 P1-1）：订阅档的**分组**条目也要能溯源。
+ * 改前行为：云端 normalizeLlmGroups 只保留 {text, source} ⇒ url 被丢弃
+ *   ⇒ 前端分组卡里既不能点原文，也不渲染分享按钮（IntelGroupCard 按 item.url 决定渲染与否）。
+ * 改后行为：提示词让分组条目也带 ref（与平铺同一套素材编号），归一时用**同一个**
+ *   resolveIntelUrl 回填 url（同一套窗口/上界/来源一致性口径，不会有两套口径）。 */
+{
+  const ws = read('cloudfunctions/webSearch/index.js');
+  ok('M104a 提示词让分组条目也带 ref（与平铺同一套素材编号）',
+    /items（该组下的资讯条目[^']*ref 填该条依据的素材编号/.test(ws));
+  ok('M104b 分组条目用同一个 resolveIntelUrl 回填 url',
+    ws.includes('const resolved = resolveIntelUrl(it, newsItems, cleanUrl);') &&
+    ws.includes('...(resolved.url ? { url: resolved.url } : {})'));
+  ok('M104c 调用点把 newsItems 传给 normalizeLlmGroups',
+    ws.includes('normalizeLlmGroups(parsed.groups, newsItems)'));
+  // 行为级：用「组内条目」的数据形态再验一遍守卫（ref 同源 ⇒ 有 url；无 ref / 来源不符 ⇒ 无 url）
+  const intelUrl = createRequire(import.meta.url)(path.join(ROOT, 'cloudfunctions/webSearch/intel-url.js'));
+  const pool = Array.from({ length: 10 }, (_, i) => ({ source: '源' + (i + 1), url: 'https://example.com/' + (i + 1) }));
+  const g = (it) => intelUrl.resolveIntelUrl(it, pool, (u) => String(u));
+  ok('M104d 组内条目 ref 同源 ⇒ 有 url',
+    g({ source: '源3', ref: 3 }).url === 'https://example.com/3');
+  ok('M104e 组内条目无 ref / 来源不符 ⇒ 无 url',
+    g({ source: '源3' }).url === undefined && g({ source: '源1', ref: 3 }).url === undefined);
+}
+
+  /* M105（2026-11-27 学习页重组）：语言学习 / 学科学习 两条赛道 + 百词斩式词汇记忆。
+     用户诉求原文：「学习页面需要重新构思主要分成语言学习和学科学习，
+     语言学习我想要＝多邻国加百词斩」。
+     静态断言只证明"代码里写了这些词"，证明不了"SRS 真的按间隔表推进" ⇒
+     M106 用 esbuild 编译后**真调一遍**（与 burst 的口径一致）。 */
+  {
+    const learnPage = read('src/pages/learn/index.tsx');
+    const wordsPage = read('src/pages/learnWords/index.tsx');
+    const appCfg = read('src/app.config.ts');
+
+    ok('M105a 学习页有「语言学习 / 学科学习」两条赛道，且切换会落盘',
+      learnPage.includes("'learn.trackLanguage'") &&
+      learnPage.includes("'learn.trackSubject'") &&
+      learnPage.includes('setLearnTrack(') &&
+      learnPage.includes("track === 'language'") &&
+      learnPage.includes("track === 'subject'"));
+    ok('M105b 学科赛道用题库自己的进度（不并入语言赛道，两条赛道互不干扰）',
+      learnPage.includes('createQuestionBankProgress(') &&
+      learnPage.includes('qbStats.answeredQuestions') &&
+      learnPage.includes('qbStats.correctRate'));
+    ok('M105c 今日任务同时给出新词数与待复习数（百词斩的"今天学这些"）',
+      learnPage.includes('getDailyWordQueue(') &&
+      learnPage.includes('queue.newCount') &&
+      learnPage.includes('queue.dueCount'));
+    ok('M105d 关卡路径有三态（done / current / locked）且按完成情况解锁',
+      learnPage.includes("state: 'done' | 'current' | 'locked'") &&
+      learnPage.includes('unlocked = false'));
+    ok('M105e 词汇页是翻卡 + 四档评分（百词斩）',
+      wordsPage.includes('setFlipped(') &&
+      wordsPage.includes('handleGrade(') &&
+      ["'forgot'", "'hard'", "'good'", "'easy'"].every((g) => wordsPage.includes(g)));
+    ok('M105f 词汇页把评分写进 SRS（不是只存在页面 state 里）',
+      wordsPage.includes('gradeWord('));
+    ok('M105g app.config 注册了 pages/learnWords/index（否则路由不存在）',
+      appCfg.includes("'pages/learnWords/index'"));
+  }
+
+  /* M106（行为级）：把 src/utils/learnSrs.ts 编译后真调一遍，
+     验四档评分与间隔表 —— 这是"百词斩"的核心，静态断言验不了。 */
+  {
+    const built = await esbuild.build({
+      entryPoints: [path.join(ROOT, 'src/utils/learnSrs.ts')],
+      bundle: true,
+      write: false,
+      format: 'cjs',
+      platform: 'node',
+      target: 'node18',
+      logLevel: 'silent'
+    });
+    const sandbox = {
+      module: { exports: {} },
+      exports: {},
+      console: { log: () => {}, warn: () => {}, error: () => {} },
+      JSON,
+      Math,
+      Array,
+      String,
+      Number,
+      Object
+    };
+    sandbox.globalThis = sandbox;
+    vm.createContext(sandbox);
+    vm.runInContext(built.outputFiles[0].text, sandbox, { filename: 'src/utils/learnSrs.ts' });
+    const srs = sandbox.module.exports;
+    const now = 1700000000000;
+    const DAY = 86400000;
+
+    ok('M106a 间隔表是 10min / 1d / 2d / 4d / 7d / 15d / 30d',
+      Array.isArray(srs.SRS_INTERVALS) && srs.SRS_INTERVALS.length === 7 &&
+      srs.SRS_INTERVALS[0] === 10 * 60 * 1000 && srs.SRS_INTERVALS[1] === DAY &&
+      srs.SRS_INTERVALS[6] === 30 * DAY);
+
+    const forgot = srs.srsNext(undefined, 'forgot', now);
+    ok('M106b 「忘了」⇒ 阶段清零 + 10 分钟后当天重来 + 遗忘计数 +1',
+      forgot.stage === 0 && forgot.dueAt === now + 10 * 60 * 1000 && forgot.lapses === 1 && forgot.streak === 0);
+
+    const good1 = srs.srsNext(undefined, 'good', now);
+    ok('M106c 「记住了」⇒ 阶段 +1，1 天后到期',
+      good1.stage === 1 && good1.dueAt === now + DAY && good1.streak === 1);
+
+    const easy = srs.srsNext(good1, 'easy', now);
+    ok('M106d 「太简单」⇒ 阶段 +2（跳一档）：stage 1 → 3，按第 3 档 4 天后到期',
+      easy.stage === 3 && easy.dueAt === now + 4 * DAY);
+
+    const hard = srs.srsNext(good1, 'hard', now);
+    ok('M106e 「有点难」⇒ 阶段不升，仍按当前档到期',
+      hard.stage === 1 && hard.dueAt === now + DAY);
+
+    const again = srs.srsNext(forgot, 'good', now);
+    ok('M106f 忘了之后再答对 ⇒ 阶段从 0 重新 +1（不是接着旧的算）',
+      again.stage === 1 && again.dueAt === now + DAY);
+
+    ok('M106g 到期判定只看 dueAt（未来不到期、过去到期）',
+      srs.isDue({ stage: 1, dueAt: now - 1, lapses: 0, streak: 1, lastAt: now }, now) === true &&
+      srs.isDue({ stage: 1, dueAt: now + 1000, lapses: 0, streak: 1, lastAt: now }, now) === false &&
+      srs.isDue(undefined, now) === false);
+
+    ok('M106h 掌握判定：阶段 ≥3（间隔 ≥4 天）才算掌握',
+      srs.isMastered({ stage: 3, dueAt: now, lapses: 0, streak: 3, lastAt: now }) === true &&
+      srs.isMastered({ stage: 2, dueAt: now, lapses: 0, streak: 2, lastAt: now }) === false &&
+      srs.isMastered(undefined) === false);
+  }
+  /* M107（2026-11-27）：「省钱 → 记账」的接线 —— 购物清单里已买的条目能一键记一笔。
+     守的是三件容易被改坏的事：
+       ① 金额口径 = **各平台比价记录里的最低价**（这才是"省下来的那笔"），
+          改成最高价就等于按贵的那家记账 ⇒ 用户的账会虚高；
+       ② 分类必须是「购物」（cat_shopping）且方向=支出 ⇒ 写成别的类或方向错会被 addEntry 拒；
+       ③ 只在**已买**时出现按钮 —— 清单是"想买"，账本是"已花"，混在一起会污染月度统计。 */
+  {
+    const shop = read('src/pages/shopping/index.tsx');
+    ok('M107a 记一笔写进账本（走 apiLedgerAdd）', shop.includes('apiLedgerAdd('), '');
+    ok('M107b 金额取各平台比价记录里的**最低价**',
+        shop.includes('Math.min(...prices)') && !shop.includes('Math.max(...prices)'), '');
+      ok('M107c 分类是「购物」且方向=支出（只看 apiLedgerAdd 调用块）',
+        shop.includes("LEDGER_CATEGORY_SHOPPING = 'cat_shopping'") &&
+        ledgerCallBlock(shop).includes("kind: 'expense'") &&
+        ledgerCallBlock(shop).includes('categoryId: LEDGER_CATEGORY_SHOPPING'), '');
+    ok('M107d 按钮只在已买条目上出现',
+      /item\.bought\s*\?\s*\(/.test(shop) && shop.includes('recordExpense(item)'), '');
+    ok('M107e 没有比价也没有目标价时会问用户金额（不编金额）',
+      shop.includes("kind: 'expense'") && shop.includes('recordExpenseAmountTitle'), '');
+    ok('M107f 记一笔失败有提示（不静默）',
+      shop.includes('recordExpenseFail'), '');
+    const zhS = read('src/store/language.ts');
+    const enS = read('src/store/language.en.ts');
+    for (const k of ['recordExpense', 'recordExpenseDone', 'recordExpenseFail', 'recordExpenseAmountTitle', 'recordExpenseAmountPlaceholder']) {
+        ok(`M107g i18n 双语存在：shopping.${k}`,
+          zhS.includes(`'shopping.${k}':`) && enS.includes(`'shopping.${k}':`), '');
+    }
+  }
+
+
+
+  console.log(`\nPASS ${pass} / FAIL ${fail}（共 ${pass + fail} 条断言）`);
 process.exit(fail === 0 ? 0 : 1);
+
+
+/** 取购物页里 apiLedgerAdd 调用块（从调用处往后 300 字符）—— 方向/分类必须在**这个块里**判，
+ *  否则页面别处也有 kind 字样，断言就抓不住"把调用里的方向改错"这种变异。 */
+function ledgerCallBlock(src) {
+  const i = src.indexOf('apiLedgerAdd({');
+  return i < 0 ? "" : src.slice(i, i + 300);
+}

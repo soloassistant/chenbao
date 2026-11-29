@@ -17,6 +17,7 @@ import {
   apiShoppingAddPrice,
   apiShoppingSetTargetPrice,
   apiShoppingClearTargetPrice,
+    apiLedgerAdd,
   type ShoppingItem
 } from '@/services/api';
 import {
@@ -26,7 +27,11 @@ import {
   clearNotified,
   type PricedItem
 } from '@/utils/price';
+import FlowNextSteps from '@/components/FlowNextSteps';
 import styles from './index.module.scss';
+  /** 记账里「购物」分类的 id（与 data/ledger.ts 的内置分类一致；方向写错会被 addEntry 拒） */
+  const LEDGER_CATEGORY_SHOPPING = 'cat_shopping';
+
 
 /** 记价弹窗的输入示例（格式：平台 价格） */
 const PRICE_INPUT_SAMPLE = '例：京东 2599';
@@ -78,8 +83,22 @@ function ShoppingPage() {
   const [targetPrice, setTargetPrice] = useState('');
   /** 输入弹窗：add = 记一条比价，target = 改心理价位 */
   const [priceDialog, setPriceDialog] = useState<
-    { kind: 'add'; item: ShoppingItem } | { kind: 'target'; item: ShoppingItem } | null
+    { kind: 'add'; item: ShoppingItem } | { kind: 'target'; item: ShoppingItem } | { kind: 'expense'; item: ShoppingItem } | null
   >(null);
+
+  /** 弹窗标题 / 占位按 kind 分流（add=记价格 / target=心理价位 / expense=记一笔的金额） */
+  const dialogTitle =
+    priceDialog?.kind === 'add'
+      ? `给「${priceDialog.item.name}」记价格`
+      : priceDialog?.kind === 'expense'
+        ? t('shopping.recordExpenseAmountTitle', { name: priceDialog.item.name })
+        : t('shopping.targetSet');
+  const dialogPlaceholder =
+    priceDialog?.kind === 'add'
+      ? PRICE_INPUT_SAMPLE
+      : priceDialog?.kind === 'expense'
+        ? t('shopping.recordExpenseAmountPlaceholder')
+        : t('shopping.targetPlaceholder');
 
   // 真机走云函数（云端按 openid），H5 走本地 mock storage，保证两端读到的是同一份清单
   const load = useCallback(async () => {
@@ -177,11 +196,65 @@ function ShoppingPage() {
     setPriceDialog({ kind: 'target', item });
   };
 
+  /**
+   * 记一笔到账本（2026-11-27：把「省钱」与「记账」接起来）。
+   *
+   * 金额口径：**各平台比价记录里的最低价**（这才是"省下来的那笔"）⇒ 没有比价记录时
+   * 用心理价位（目标价）⇒ 两者都没有就问用户（页内 PromptModal；不用 showModal editable，
+   * 它在 H5 上拿不到 content ⇒ 输入会被当空串丢弃）。
+   *
+   * 为什么**不自动**入账：购物清单是"想买"，账本是"已花" ⇒ 自动混用会污染月度统计。
+   * 所以是**显式一键**，且只在已买的条目上出现。
+   */
+  const recordExpense = (item: ShoppingItem) => {
+    const prices = (item.prices || [])
+      .map((p) => Number(p.price))
+      .filter((p) => Number.isFinite(p) && p > 0);
+    const amount = prices.length > 0 ? Math.min(...prices) : Number(item.targetPrice || 0);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      // 没有可用价格 ⇒ 让用户填（分类固定为"购物"，方向=支出）
+      setPriceDialog({ kind: 'expense', item });
+      return;
+    }
+    void writeExpense(item, amount);
+  };
+
+  /** 写入账本：分类固定「购物」、方向支出、备注带商品名（与最低价来源平台） */
+  const writeExpense = async (item: ShoppingItem, amount: number) => {
+    const platform = (item.prices || [])
+      .filter((p) => Number.isFinite(Number(p.price)) && Number(p.price) > 0)
+      .sort((a, b) => Number(a.price) - Number(b.price))[0]?.platform;
+    const note = platform ? `${item.name}（${platform}）` : item.name;
+    const entry = await apiLedgerAdd({
+      amount,
+      kind: 'expense',
+      categoryId: LEDGER_CATEGORY_SHOPPING,
+      note
+    });
+    if (!entry) {
+      Taro.showToast({ title: t('shopping.recordExpenseFail'), icon: 'none' });
+      return;
+    }
+    Taro.showToast({ title: t('shopping.recordExpenseDone', { price: String(amount) }), icon: 'success' });
+  };
+
   /** PromptModal 确认：按打开时的 kind 分流到原有两个写入路径 */
   const submitPriceDialog = async (raw: string) => {
     if (!priceDialog) return;
     const { kind, item } = priceDialog;
     const input = raw.trim();
+
+    if (kind === 'expense') {
+      // 记一笔的金额输入：只认数字（允许千分位），金额必须 > 0
+      const price = Number(input.replace(/,/g, '').replace(/[^\d.]/g, ''));
+      if (!input || !Number.isFinite(price) || price <= 0) {
+        Taro.showToast({ title: t('shopping.invalidPrice'), icon: 'none' });
+        return;
+      }
+      await writeExpense(item, price);
+      setPriceDialog(null);
+      return;
+    }
 
     if (kind === 'add') {
       const m = input.match(PRICE_PATTERN);
@@ -355,6 +428,14 @@ function ShoppingPage() {
                   <View className={styles.actionBtn} onClick={() => toggleBought(item.id)}>
                     {item.bought ? t('shopping.unbought') : t('shopping.bought')}
                   </View>
+                  {/* 已买 ⇒ 可以记一笔到账本（2026-11-27：把"省钱"与"记账"接起来）。
+                      只在**已买**时出现：清单是"想买"，账本是"已花" ⇒ 自动入账会污染账目，
+                      所以做成**显式一键**，由用户决定。 */}
+                  {item.bought ? (
+                    <View className={styles.actionBtn} onClick={() => recordExpense(item)}>
+                      {t('shopping.recordExpense')}
+                    </View>
+                  ) : null}
                   <View className={styles.removeBtn} onClick={() => removeItem(item.id)}>
                     {t('shopping.removeShort')}
                   </View>
@@ -401,8 +482,8 @@ function ShoppingPage() {
 
       <PromptModal
         visible={priceDialog !== null}
-        title={priceDialog?.kind === 'add' ? `给「${priceDialog.item.name}」记价格` : t('shopping.targetSet')}
-        placeholder={priceDialog?.kind === 'add' ? PRICE_INPUT_SAMPLE : t('shopping.targetPlaceholder')}
+        title={dialogTitle}
+        placeholder={dialogPlaceholder}
         initialValue={
           priceDialog?.kind === 'target' && priceDialog.item.targetPrice ? String(priceDialog.item.targetPrice) : ''
         }
@@ -411,6 +492,7 @@ function ShoppingPage() {
         onConfirm={(value) => void submitPriceDialog(value)}
         onCancel={() => setPriceDialog(null)}
       />
+      <FlowNextSteps from='shopping' />
     </View>
   );
 }

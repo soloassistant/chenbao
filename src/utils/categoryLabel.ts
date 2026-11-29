@@ -49,6 +49,11 @@ export const CATEGORY_LABEL_KEYS: Record<string, LangKey> = {
   独立开发: 'cat.indie',
   生活: 'cat.daily',
   出行: 'cat.travel',
+  // ★ 2026-11-29：原始 tag「热榜」（垂类热榜的 tags 是 ['热榜', 类目]）。
+  //   `categoryOf()` 会把它剔掉并归成「综合热榜」，但**筛选 chip 用的是原始 tag**
+  //   （library 的 newsTags 直接取 n.tags），此前这张表没有「热榜」这一条
+  //   ⇒ categoryLabel 原样返回中文「热榜」，英文界面下的筛选条漏中文。
+  热榜: 'cat.hotTag',
   [CATEGORY_MIXED]: 'cat.hotlist',
   [CATEGORY_UNKNOWN]: 'cat.unknown'
 };

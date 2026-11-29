@@ -26,7 +26,8 @@
 .proBadge {
   flex-shrink: 0;
   padding: 2rpx 14rpx;
-  height: 34rpx;
+  // 2026-11-28（命中区门禁）：可点徽标只有 34rpx（17px）⇒ 抬到 44PX
+  min-height: 44PX;
   font-size: 20rpx;
   font-weight: $font-weight-semibold;
   color: #5a3200;
@@ -127,10 +128,19 @@
   @include hit-expand-min(44PX, 8PX);
 }
 
-.dataMetaText {
-  font-size: $font-size-xs;
-  color: $color-text-tertiary; // 5.02:1（原误用禁用灰 1.5:1）
-}
+  .dataMetaText {
+    font-size: $font-size-xs;
+    color: $color-text-tertiary; // 5.02:1（原误用禁用灰 1.5:1）
+  }
+
+  /* 2026-11-27：刷新结果留痕行（常驻）。toast ~2 秒就消失，用户眼里"点了没反应"
+     ⇒ 结果必须留在页面上。视觉是 meta 行的同族小字，不能抢列表的注意力。 */
+  .refreshNote {
+    display: block;
+    margin-top: 4rpx;
+    font-size: $font-size-xs;
+    color: $color-text-tertiary;
+  }
 
 /* 2026-11-03（J3）：桌面阅读列与右侧辅助栏。
    手机/平板（<1024）保持单列原样，辅助栏不渲染（display:none）。 */
@@ -402,16 +412,66 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: $spacing-sm;
+  /* 2026-11-28：右缘渐隐遮罩（.filterBar::after）的定位上下文 */
+  position: relative;
+}
+
+/* 2026-11-28（热点页分类标签行 · 右缘渐隐）
+   ------------------------------------------------------------
+   标签列改成可横向滚之后，原来「overflow:hidden 把 chip 切一半」那种靠**裁切**的
+   暗示就消失了 ⇒ 改成盖在标签列右缘的**独立遮罩层**（不再依赖裁切）：
+     · position:absolute + grid-area 落在第 1 列（标签列）内、justify-self:end
+       ⇒ 正好贴在标签列右缘，不会盖到第 2 列的「来源 ⚙」入口（实测 overlay 右缘
+       = 标签列右缘 < 「来源」左缘）；
+     · pointer-events:none ⇒ 不吃掉底下 chip 的点击；
+     · 容器尾部留了 padding-right（见 .chipScroll）⇒ 最后一个 chip 能滚到遮罩之外，
+       不会被永久遮住。
+   渐隐色用 $color-bg-page（= var(--dm-bg-page, #faf6f0)）⇒ 深/浅主题都跟页面底色一致。 */
+.filterBar::after {
+  content: '';
+  position: absolute;
+  grid-area: 1 / 1 / 2 / 2;
+  justify-self: end;
+  align-self: center;
+  width: 32PX;
+  height: 44PX;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent 0%, $color-bg-page 100%);
 }
 
 .chipScroll {
   min-width: 0;
   width: 100%;
-  overflow: hidden;
+  /* 2026-11-28（真 bug：手势划不动）
+     原来 overflow:hidden 把 Taro <ScrollView scrollX> 自带的 overflow-x:scroll 覆盖了
+     ⇒ 实测容器 overflow-x:hidden、scrollWidth 1138（390 档）/ 990（320 档）
+       远大于 clientWidth 292 / 239，但手势和滚轮都滑不动 ⇒ 右边的
+       「开发者 / 科学」根本够不着。改回可横向滚动。
+     overflow-x / overflow-y 必须分开写：CSS 里只要有一轴是 auto/scroll，
+     另一轴写 visible 会被强制算成 auto。 */
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  /* 尾部留白：让最后一个 chip 能滚到右缘渐隐层之外（不被永久遮住）。
+     实测滚到最右时最后一个 chip 的右缘离容器右缘 48px（40 padding + 8 margin），
+     32PX 的渐隐带盖不到它。 */
+  padding-right: 40PX;
+  /* Taro H5 的 ScrollView 渲染成自定义元素 taro-scroll-view-core，
+     src/styles/compat.scss 的 border-box 兜底只认小程序标签名 <scroll-view>
+     ⇒ 这里必须自己声明，否则 width:100% + padding-right 会把容器撑出所在列。 */
+  box-sizing: border-box;
+  /* 横向滚动条不占位：Chrome 桌面端默认会画一条 15px 高的滚动条，把 44px 的 chip 切掉 */
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 /* J9：筛选条右侧的「来源 ⚙」一键入口 */
 .sourceEntry {
+  min-width: 44PX; /* 命中区实测补宽：文字链宽度不足 44 */
   flex-shrink: 0;
   // 2026-11-04：72rpx（375 下 36px）+描边仍不足 44px；视觉保持，外扩到 44
   @include hit-expand-min(44PX, 8PX);

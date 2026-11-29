@@ -1,6 +1,11 @@
 /**
  * 语言学习课程数据（MVP）：本地静态数据，零成本起步。
  * 结构：3 语种 × 3 级 × 每级 2 课 × 每课 6 词；后续可迁云数据库（结构保持一致）。
+ *
+ * ★ 2026-11-29 英文界面漏中文：语言名本来就有 `nameEn`，但**级别与课程没有** ——
+ * 「入门 A1」「问候与自我介绍」「第一次见面就能开口」全是中文常量，
+ * 英文界面下整条学习路径露中文。现在每个 level 补 `nameEn`/`descEn`，
+ * 每个 course 补 `titleEn`/`themeEn`（字段必填 ⇒ 漏写编译期就报错）。
  */
 
 export interface LearnWord {
@@ -20,19 +25,34 @@ export interface LearnWord {
 
 export interface LearnCourse {
   id: string;
+  /** 中文课程名（zh 界面） */
   title: string;
+  /** 英文界面下的课程名（英文界面必须用它，否则漏中文） */
+  titleEn: string;
+  /** 中文副标题 */
   theme: string;
+  /** 英文界面下的副标题 */
+  themeEn: string;
   words: LearnWord[];
 }
 
 export interface LearnLevel {
   id: string;
+  /** 中文级别名（zh 界面） */
   name: string;
+  /** 英文界面下的级别名 */
+  nameEn: string;
+  /** 中文级别说明 */
   desc: string;
+  /** 英文界面下的级别说明 */
+  descEn: string;
   courses: LearnCourse[];
 }
 
 export type LearnLangId = 'en' | 'ja' | 'ko';
+
+/** 界面语言（只取这两个值，避免为了一个枚举去 import store） */
+export type LearnUiLang = 'zh' | 'en';
 
 export interface LearnLang {
   id: LearnLangId;
@@ -41,6 +61,28 @@ export interface LearnLang {
   nameEn: string;
   accent: string;
   levels: LearnLevel[];
+}
+
+/* ---------------- 显示名解析（英文界面用 *En 字段） ---------------- */
+
+/** 级别名：英文界面用 nameEn（缺值时回退中文，不静默变空） */
+export function learnLevelName(level: LearnLevel, lang: LearnUiLang): string {
+  return lang === 'en' && level.nameEn ? level.nameEn : level.name;
+}
+
+/** 级别说明：英文界面用 descEn */
+export function learnLevelDesc(level: LearnLevel, lang: LearnUiLang): string {
+  return lang === 'en' && level.descEn ? level.descEn : level.desc;
+}
+
+/** 课程名：英文界面用 titleEn */
+export function learnCourseTitle(course: LearnCourse, lang: LearnUiLang): string {
+  return lang === 'en' && course.titleEn ? course.titleEn : course.title;
+}
+
+/** 课程副标题：英文界面用 themeEn */
+export function learnCourseTheme(course: LearnCourse, lang: LearnUiLang): string {
+  return lang === 'en' && course.themeEn ? course.themeEn : course.theme;
 }
 
 const w = (
@@ -72,12 +114,16 @@ export const LEARN_LANGS: LearnLang[] = [
       {
         id: 'en-a1',
         name: '入门 A1',
+        nameEn: 'Starter A1',
         desc: '零基础起步，掌握高频问候与基础表达',
+        descEn: 'Start from scratch: everyday greetings and basic expressions',
         courses: [
           {
             id: 'en-a1-1',
             title: '问候与自我介绍',
+            titleEn: 'Greetings & Introductions',
             theme: '第一次见面就能开口',
+            themeEn: 'Speak on your first meeting',
             words: [
               w('en', 'a1', 1, 1, 'hello', '你好', 'Hello, nice to meet you!', '你好，很高兴认识你！'),
               w('en', 'a1', 1, 2, 'name', '名字', 'My name is Lily.', '我的名字叫莉莉。'),
@@ -90,7 +136,9 @@ export const LEARN_LANGS: LearnLang[] = [
           {
             id: 'en-a1-2',
             title: '数字与时间',
+            titleEn: 'Numbers & Time',
             theme: '报时问路都能应付',
+            themeEn: 'Tell the time and ask for directions',
             words: [
               w('en', 'a1', 2, 1, 'one', '一', 'I have one question.', '我有一个问题。'),
               w('en', 'a1', 2, 2, 'two', '二', 'Two coffees, please.', '请给我两杯咖啡。'),
@@ -105,12 +153,16 @@ export const LEARN_LANGS: LearnLang[] = [
       {
         id: 'en-a2',
         name: '进阶 A2',
+        nameEn: 'Elementary A2',
         desc: '生活场景对话，吃住行全覆盖',
+        descEn: 'Everyday conversations: food, lodging and transport',
         courses: [
           {
             id: 'en-a2-1',
             title: '餐厅点餐',
+            titleEn: 'Ordering at a Restaurant',
             theme: '出国吃饭不慌张',
+            themeEn: 'Eat out abroad without panicking',
             words: [
               w('en', 'a2', 1, 1, 'menu', '菜单', 'Can I see the menu?', '我能看看菜单吗？'),
               w('en', 'a2', 1, 2, 'order', '点单', 'I would like to order now.', '我现在想点餐。'),
@@ -123,7 +175,9 @@ export const LEARN_LANGS: LearnLang[] = [
           {
             id: 'en-a2-2',
             title: '问路与交通',
+            titleEn: 'Directions & Transport',
             theme: '迷路也能顺利到达',
+            themeEn: 'Get there even when you are lost',
             words: [
               w('en', 'a2', 2, 1, 'left', '左', 'Turn left at the corner.', '在拐角左转。'),
               w('en', 'a2', 2, 2, 'right', '右', 'The bank is on your right.', '银行在你的右边。'),
@@ -138,12 +192,16 @@ export const LEARN_LANGS: LearnLang[] = [
       {
         id: 'en-b1',
         name: '冲刺 B1',
+        nameEn: 'Upper-intermediate B1',
         desc: '职场与深度表达，沟通更自信',
+        descEn: 'Workplace and in-depth expression, communicate with confidence',
         courses: [
           {
             id: 'en-b1-1',
             title: '职场沟通',
+            titleEn: 'Workplace Communication',
             theme: '会议邮件都用得上',
+            themeEn: 'Useful in meetings and emails',
             words: [
               w('en', 'b1', 1, 1, 'schedule', '安排/日程', 'Let us schedule a meeting.', '我们安排一个会议吧。'),
               w('en', 'b1', 1, 2, 'deadline', '截止日期', 'The deadline is Friday.', '截止日期是周五。'),
@@ -156,7 +214,9 @@ export const LEARN_LANGS: LearnLang[] = [
           {
             id: 'en-b1-2',
             title: '旅行计划',
+            titleEn: 'Travel Planning',
             theme: '深度游自由行必备',
+            themeEn: 'Essential for independent travel',
             words: [
               w('en', 'b1', 2, 1, 'reservation', '预订', 'I have a reservation tonight.', '我今晚有一个预订。'),
               w('en', 'b1', 2, 2, 'itinerary', '行程', 'Our itinerary includes three cities.', '我们的行程包含三个城市。'),
@@ -179,12 +239,16 @@ export const LEARN_LANGS: LearnLang[] = [
       {
         id: 'ja-a1',
         name: '入门 N5',
+        nameEn: 'Starter N5',
         desc: '五十音起步，掌握基础寒暄',
+        descEn: 'Start with the 50 sounds and master basic greetings',
         courses: [
           {
             id: 'ja-a1-1',
             title: '寒暄与问候',
+            titleEn: 'Small Talk & Greetings',
             theme: '开口第一句',
+            themeEn: 'Your very first sentence',
             words: [
               w('ja', 'a1', 1, 1, 'こんにちは', '你好（白天）', 'こんにちは、田中さん。', '你好，田中先生。', 'konnichiwa'),
               w('ja', 'a1', 1, 2, 'ありがとう', '谢谢', 'ありがとうございます。', '非常感谢。', 'arigatou'),
@@ -197,7 +261,9 @@ export const LEARN_LANGS: LearnLang[] = [
           {
             id: 'ja-a1-2',
             title: '数字与购物',
+            titleEn: 'Numbers & Shopping',
             theme: '买东西会用数字',
+            themeEn: 'Use numbers while shopping',
             words: [
               w('ja', 'a1', 2, 1, 'いち', '一', 'いち、に、さん。', '一、二、三。', 'ichi'),
               w('ja', 'a1', 2, 2, 'これ', '这个', 'これをください。', '请给我这个。', 'kore'),
@@ -212,12 +278,16 @@ export const LEARN_LANGS: LearnLang[] = [
       {
         id: 'ja-a2',
         name: '进阶 N4',
+        nameEn: 'Elementary N4',
         desc: '生活场景日语，便利店到车站',
+        descEn: 'Everyday Japanese, from the convenience store to the station',
         courses: [
           {
             id: 'ja-a2-1',
             title: '便利店日语',
+            titleEn: 'Convenience Store Japanese',
             theme: '店员说的都能听懂',
+            themeEn: 'Understand what the staff says',
             words: [
               w('ja', 'a2', 1, 1, '袋', '袋子', '袋はいりますか。', '需要袋子吗？（店员常用语）', 'fukuro'),
               w('ja', 'a2', 1, 2, '温める', '加热', 'これを温めてください。', '请帮我加热这个。', 'atatameru'),
@@ -230,7 +300,9 @@ export const LEARN_LANGS: LearnLang[] = [
           {
             id: 'ja-a2-2',
             title: '乘车出行',
+            titleEn: 'Getting Around by Train',
             theme: '电车新干线不迷路',
+            themeEn: 'Never get lost on trains and shinkansen',
             words: [
               w('ja', 'a2', 2, 1, '電車', '电车', '次の電車は十時です。', '下一班电车是十点。', 'densha'),
               w('ja', 'a2', 2, 2, '切符', '车票', '切符を買いました。', '我买了车票。', 'kippu'),
@@ -245,12 +317,16 @@ export const LEARN_LANGS: LearnLang[] = [
       {
         id: 'ja-b1',
         name: '冲刺 N3',
+        nameEn: 'Upper-intermediate N3',
         desc: '商务与深度表达，进阶自由对话',
+        descEn: 'Business and in-depth expression, hold free conversation',
         courses: [
           {
             id: 'ja-b1-1',
             title: '商务寒暄',
+            titleEn: 'Business Small Talk',
             theme: '职场第一印象',
+            themeEn: 'Make a good first impression at work',
             words: [
               w('ja', 'b1', 1, 1, 'お世話になる', '承蒙关照', 'いつもお世話になっております。', '一直以来承蒙关照。', 'osewa'),
               w('ja', 'b1', 1, 2, 'よろしく', '请多关照', '今後ともよろしくお願いします。', '今后也请多多关照。', 'yoroshiku'),
@@ -263,7 +339,9 @@ export const LEARN_LANGS: LearnLang[] = [
           {
             id: 'ja-b1-2',
             title: '旅行安排',
+            titleEn: 'Travel Arrangements',
             theme: '自由行深度表达',
+            themeEn: 'Express yourself on an independent trip',
             words: [
               w('ja', 'b1', 2, 1, '予約', '预约', 'ホテルを予約しました。', '我预订了酒店。', 'yoyaku'),
               w('ja', 'b1', 2, 2, '日程', '日程', '日程を立てましょう。', '我们来定日程吧。', 'nittei'),
@@ -286,12 +364,16 @@ export const LEARN_LANGS: LearnLang[] = [
       {
         id: 'ko-a1',
         name: '入门 1 级',
+        nameEn: 'Starter Level 1',
         desc: '韩语字母起步，掌握基础问候',
+        descEn: 'Start with the Korean alphabet and master basic greetings',
         courses: [
           {
             id: 'ko-a1-1',
             title: '问候与介绍',
+            titleEn: 'Greetings & Introductions',
             theme: '开口第一句',
+            themeEn: 'Your very first sentence',
             words: [
               w('ko', 'a1', 1, 1, '안녕하세요', '你好', '안녕하세요, 김선생님.', '你好，金老师。', 'annyeonghaseyo'),
               w('ko', 'a1', 1, 2, '감사합니다', '谢谢', '감사합니다.', '谢谢您。', 'gamsahamnida'),
@@ -304,7 +386,9 @@ export const LEARN_LANGS: LearnLang[] = [
           {
             id: 'ko-a1-2',
             title: '数字与购物',
+            titleEn: 'Numbers & Shopping',
             theme: '砍价付钱都方便',
+            themeEn: 'Haggle and pay with ease',
             words: [
               w('ko', 'a1', 2, 1, '하나', '一', '하나, 둘, 셋.', '一、二、三。', 'hana'),
               w('ko', 'a1', 2, 2, '이거', '这个', '이거 주세요.', '请给我这个。', 'igeo'),
@@ -319,12 +403,16 @@ export const LEARN_LANGS: LearnLang[] = [
       {
         id: 'ko-a2',
         name: '进阶 2 级',
+        nameEn: 'Elementary Level 2',
         desc: '生活场景韩语，吃饭出行都会说',
+        descEn: 'Everyday Korean for dining and getting around',
         courses: [
           {
             id: 'ko-a2-1',
             title: '餐厅点餐',
+            titleEn: 'Ordering at a Restaurant',
             theme: '吃遍韩国不踩坑',
+            themeEn: 'Order confidently across Korea',
             words: [
               w('ko', 'a2', 1, 1, '메뉴', '菜单', '메뉴 좀 주세요.', '请给我菜单。', 'menyu'),
               w('ko', 'a2', 1, 2, '주문', '点单', '주문할게요.', '我要点餐。', 'jumun'),
@@ -337,7 +425,9 @@ export const LEARN_LANGS: LearnLang[] = [
           {
             id: 'ko-a2-2',
             title: '交通出行',
+            titleEn: 'Getting Around',
             theme: '地铁公交随便坐',
+            themeEn: 'Ride the subway and buses with ease',
             words: [
               w('ko', 'a2', 2, 1, '지하철', '地铁', '지하철로 가요.', '坐地铁去。', 'jihacheol'),
               w('ko', 'a2', 2, 2, '표', '票', '표를 샀어요.', '我买好票了。', 'pyo'),
@@ -352,12 +442,16 @@ export const LEARN_LANGS: LearnLang[] = [
       {
         id: 'ko-b1',
         name: '冲刺 3 级',
+        nameEn: 'Upper-intermediate Level 3',
         desc: '职场与旅行深度表达',
+        descEn: 'In-depth expression for work and travel',
         courses: [
           {
             id: 'ko-b1-1',
             title: '职场韩语',
+            titleEn: 'Workplace Korean',
             theme: '韩国职场混得开',
+            themeEn: 'Get by at a Korean workplace',
             words: [
               w('ko', 'b1', 1, 1, '회의', '会议', '오후에 회의가 있어요.', '下午有个会议。', 'hoeui'),
               w('ko', 'b1', 1, 2, '보고서', '报告', '보고서를 제출했어요.', '报告已提交。', 'bogoseo'),
@@ -370,7 +464,9 @@ export const LEARN_LANGS: LearnLang[] = [
           {
             id: 'ko-b1-2',
             title: '旅行计划',
+            titleEn: 'Travel Planning',
             theme: '自由行深度表达',
+            themeEn: 'Express yourself on an independent trip',
             words: [
               w('ko', 'b1', 2, 1, '예약', '预订', '호텔을 예약했어요.', '我预订了酒店。', 'yeyak'),
               w('ko', 'b1', 2, 2, '일정', '日程', '일정을 짜세요.', '来排一下日程吧。', 'iljeong'),

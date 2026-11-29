@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Image, Text } from '@tarojs/components';
+import { View, Text } from '@tarojs/components';
+import SafeImage from '@/components/SafeImage';
 import { useT } from '@/store/language';
 import styles from './index.module.scss';
 
@@ -8,8 +9,11 @@ import styles from './index.module.scss';
  * 透传到内层 `<img>` 的入口是 `nativeProps`（见 @tarojs/components/dist/collection/components/image/image.js：
  * `h("img", {...nativeProps})`）；类型里的 `imgProps` 在 4.1.9 的 H5 实现里**根本没有被读取**，
  * 用它写 alt 属于假修。`nativeProps` 官方标注仅 h5 支持，故只在 H5 端传。
+ *
+ * ★ 2026-11-29：图片改走 `SafeImage`（它内部统一处理 alt / decoding / loading / fetchPriority
+ * 与失败占位），本页不再直接渲染 `<Image>` ⇒ 这段 nativeProps 说明保留在文件里作为
+ * 「为什么当初要这么绕」的背景，但**已无直接调用点**。
  */
-const isH5 = process.env.TARO_ENV === 'h5';
 /** 品牌 logo 纯装饰（标题文字已表达同样信息）→ 空 alt + aria-hidden */
 
 /** 自动退场时间：落在 800–1200ms 区间，取 900ms 给低端机主线程延迟留余量 */
@@ -98,16 +102,16 @@ function Splash({ onGone }: SplashProps) {
       onTransitionEnd={onFaded}
     >
       <View className={styles.inner}>
-        <Image
+        {/* ★ 2026-11-29：裸 `<Image>` → SafeImage（自带 onError→同尺寸占位 / alt / decoding / priority）。
+            改前行为：logo 加载失败是浏览器破图图标，开屏第一帧就是一个破图。
+            SafeImage 的 priority=true 对应 eager + fetchPriority=high（首屏必现，不能懒加载）；
+            alt='' 保持「纯装饰图」（标题文字已表达同样信息）。 */}
+        <SafeImage
           className={styles.logo}
           src={require('@/assets/logo.png')}
           mode='aspectFit'
-          // 首屏必现的图：eager + high priority（默认懒加载会把它排到后面，开屏第一帧就空一块）
-          nativeProps={
-            isH5
-              ? { alt: '', 'aria-hidden': true, decoding: 'async', loading: 'eager', fetchPriority: 'high' }
-              : undefined
-          }
+          alt=''
+          priority
         />
         <Text className={styles.title}>{t('app.title')}</Text>
         <Text className={styles.slogan}>{t('app.slogan')}</Text>

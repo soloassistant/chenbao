@@ -646,8 +646,10 @@
 }
 
 .swatch {
-  width: 48rpx;
-  height: 48rpx;
+  // 2026-11-28（命中区门禁）：48rpx 在 390 档只有 25px（实测 28×29 含边框）
+  // ⇒ 改为实尺寸 44PX（一共 4 个色板，排得下）
+  width: 44PX;
+  height: 44PX;
   border-radius: $radius-round;
   display: flex;
   align-items: center;
@@ -786,6 +788,13 @@
 }
 
 .payLegalLink {
+  min-width: 44PX; /* 命中区实测补宽：文字链宽度不足 44 */
+  // 2026-11-28（命中区门禁）：这是**可点**的法务文字链（用户协议 / 隐私政策），实测盒高只有 14~17px
+  // ⇒ 连 WCAG 2.2 的 24px 最小目标尺寸都不够 ⇒ 与 .intelNoteCta 同一修法：提到实尺寸 44PX。
+  // display:inline-flex 是必需的：行内盒上的 min-height 不生效（须先脱离行内流）。
+  display: inline-flex;
+  align-items: center;
+  min-height: 44PX;
   font-size: $font-size-xs;
   color: $color-text-white;
   text-decoration: underline;
@@ -1025,6 +1034,23 @@
   align-items: center;
   gap: $spacing-sm;
   margin-bottom: $spacing-xs;
+}
+
+/* 2026-11-28：H5 没有在线支付通道时，价格区必须**如实说明「不可在线购买」**。
+   起因：实测发现 H5 的支付网关地址在**构建期就没注入**（process.env.H5_PAY_GATEWAY 为空串）
+   ⇒ `getPayChannel()` 恒返回 null ⇒ 点「立即订阅」只会弹出「网页版如何开通」说明层，
+   **零网络请求**；而页面照常显示三档价格（¥6.9 / ¥9.9 / ¥88）⇒ 用户以为是自己操作错了。
+   这里挂在价格区正上方；颜色走主题令牌（深浅色都达标）。 */
+.h5NoPurchase {
+  display: block;
+  margin-bottom: $spacing-sm;
+  padding: $spacing-xs $spacing-sm;
+  border-radius: $radius-button;
+  background: $color-bg-card;
+  border: 1rpx solid $color-card-border;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+  line-height: $line-height-normal;
 }
 
 .lockTitle {
@@ -1636,16 +1662,20 @@
    原来用 $color-primary-strong(#c7371a) —— 深红字压深红底，实测几乎看不见，
    等于「促销码兑换入口」对用户不可用。改成与同块 .renewNote 一致的 92% 白：
    深底上 5.9:1（该色值已由 D4 计算验证）。 */
-.promoEntry {
-  display: block;
-  // 2026-11-19：实测一行 19px（375）/ 16px（320）；视觉不变，纵向补到 44px
-  // 上文是说明文字（非交互），纵向扩展不会抢别的控件
-  @include hit-expand-min(44PX);
-  margin-top: $spacing-sm;
-  font-size: $font-size-sm;
-  color: rgba(255, 255, 255, 0.92);
-  text-decoration: underline;
-}
+  .promoEntry {
+    display: block;
+    // 2026-11-19：实测一行 19px（375）/ 16px（320）；视觉不变，纵向补到 44px
+    // 上文是说明文字（非交互），纵向扩展不会抢别的控件
+    @include hit-expand-min(44PX);
+    // 2026-11-27（命中区相交实测）：44px 透明带向下溢出 ~12px，而下方「套餐卡」顶部只差 ~9px
+    //   ⇒ 两条命中区垂直相交 3px（实测 x 重叠 120~350px）⇒ **点套餐卡上缘会命中促销码入口**。
+    //   补 12px 让出间距（不改成实尺寸：保持这一行文字的视觉高度不变）。
+    margin-bottom: 12px;
+    margin-top: $spacing-sm;
+    font-size: $font-size-sm;
+    color: rgba(255, 255, 255, 0.92);
+    text-decoration: underline;
+  }
 
 /* 推送偏好卡片顶部如实说明（2026-10-26）：当前无推送通道，整卡偏好暂不产生行为。
    弱化显示（三级文字、小字号），不抢标题与开关的注意力；推送上线后连同 key 一并删。 */

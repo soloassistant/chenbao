@@ -27,6 +27,11 @@ exports.main = async () => {
   //   moderation_failures chat / extract（内容安全失败留证：openid / textHash，2026-11 新增）
   //   history    早期版本遗留，当前无写入点；保留以清理历史存量，集合不存在时忽略
   //
+  // 2026-11-29 补：refund_attempts 也存 openid（退款尝试/审计记录，accepted 状态永久保留），
+  //   改前不在注销清单里 ⇒ 注销后 openid 永久留在退款审计文档。
+  //   它走**独立分支**而不是上面的数组，原因见下方注释（写入形态让静态对齐扫描器看不见它，
+  //   塞进数组会被那条断言判成「写错名字」而假红）。
+  //
   // 2026-10 补：原清单**漏了 errors**（reportError 会写 openid/page/stack），等于「注销后崩溃
   // 上报仍留着这个人的身份与页面」。现在由 .tools/verify-cloudfunctions-flow.mjs 的
   // 「注销清单 ↔ 写入点」静态对齐断言守着：任何按 openid 写入的集合没登记在这里，门禁即红。
@@ -96,6 +101,40 @@ exports.main = async () => {
     } else {
       console.error(`[deleteAccount] redeemCodes pull FAILED (${(err && err.code) || 'unknown'})`);
       failed.push('redeemCodes');
+    }
+  }
+
+  // 2026-11-29 补：refund_attempts（退款尝试记录）——改前行为：**不在注销清单里**。
+  //   它由 cloudfunctions/refundOrder/index.js 写入，每条文档带 openid；
+  //   而 status='accepted' 的记录是**永久保留**的退款审计凭据
+  //   （purgeRefundAttempts 只删 180 天前的 failed，pending 是并发锁永不按龄删）。
+  //   ⇒ 改前：用户注销后，他发起过的每一笔退款（含已成功的）都还带着他的 openid 留在云端，
+  //     与《账号注销与数据删除指引》docs/legal/07 的「删除全部数据」承诺不符。
+  //   改后：按 openid 一并删除本人名下的全部退款尝试记录。
+  //
+  //   ⚠️ 为什么走**独立分支**而不是塞进上面的 collections 数组：
+  //     .tools/verify-cloudfunctions-flow.mjs 的「注销清单 ↔ 写入点」静态对齐断言
+  //     （caseStaticAlignment）是靠扫「collection(X) 后面紧跟 add/set/update，
+  //     且该片段里出现 openid」来判定「这个集合有 openid 写入点」的。
+  //     而 refundOrder 写它的形态是
+  //       db.collection(ATTEMPTS).add({ data: Object.assign({ _id: meta.refundNo }, meta) })
+  //     —— openid 在**调用处**的 meta 里（reserveAttempt({ orderId, openid: OPENID, ... })），
+  //     不在这段代码片段内 ⇒ 扫描器扫不到 refund_attempts ⇒ 把它写进 collections 数组
+  //     会被那条断言判成「写错名字 / 无任何写入点」而**假红**（实测：382/1）。
+  //     独立分支的删除语义与数组里的 remove 完全一致（where({ openid: OPENID }).remove()），
+  //     且「集合不存在」照样按「本来就没有数据可删」跳过。
+  try {
+    const refundRes = await db
+      .collection('refund_attempts')
+      .where({ openid: OPENID })
+      .remove();
+    deleted += (refundRes.stats && refundRes.stats.removed) || 0;
+  } catch (err) {
+    if (isCollectionMissing(err)) {
+      console.info(`[deleteAccount] collection refund_attempts not exists, skipped`);
+    } else {
+      console.error(`[deleteAccount] collection refund_attempts remove FAILED (${(err && err.code) || 'unknown'})`);
+      failed.push('refund_attempts');
     }
   }
 

@@ -41,8 +41,15 @@ const blockUrls = [];
 if (blockIdx >= 0) {
   for (let i = blockIdx + 1; i < args.length && !args[i].startsWith('--'); i++) blockUrls.push(args[i]);
 }
-/** --dismiss-splash：点掉开屏封面再截图。
- *  ⚠️ 本应用的开屏**不会自动关闭，必须点击**（见 src/components/Splash）。
+  /** --idle-wait <ms>：等**网络静默**再量。
+   *  为什么需要（2026-11-27 实测）：页面「画完」≠「数据到齐」——
+   *  异步数据到达前后，同一页量到的元素数能差一倍以上（晨报页 4 处 vs 14 处）。
+   *  只等固定时长或只等 DOM 稳定都会量到"半张页面"。
+   *  判据：无在途请求，且累计请求数在最近 <ms> 内没有变化。 */
+  const idleIdx = args.indexOf('--idle-wait');
+  const idleWait = idleIdx >= 0 ? Number(args[idleIdx + 1]) : 0;
+  /** --dismiss-splash：点掉开屏封面再截图。
+   *  ⚠️ 本应用的开屏**不会自动关闭，必须点击**（见 src/components/Splash）。
  *  不点它，截图与像素统计测到的是全屏开屏遮罩而不是页面 ——
  *  后果极具欺骗性：不同视口/档位截出的图**字节完全相同**，而"近白占比"看起来很"正常"。
  *  几何量测（getBoundingClientRect）不受影响，所以只有像素类判据会被它骗。 */
@@ -105,6 +112,10 @@ class Cdp {
     this.pending = new Map();
     this.events = [];
     this.logs = [];
+    /** 在途请求数（--idle-wait 用）：发出 +1，结束/失败 -1 */
+    this.pendingReqs = 0;
+    /** 累计发出的请求数（--idle-wait 用）：用来判断"刚刚还有请求" */
+    this.reqCount = 0;
     ws.addEventListener('message', (ev) => {
       const msg = JSON.parse(ev.data);
       if (msg.id && this.pending.has(msg.id)) {
@@ -113,6 +124,12 @@ class Cdp {
         msg.error ? reject(new Error(JSON.stringify(msg.error))) : resolve(msg.result);
       } else if (msg.method) {
         this.events.push(msg);
+        if (msg.method === 'Network.requestWillBeSent') {
+          this.pendingReqs += 1;
+          this.reqCount += 1;
+        } else if (msg.method === 'Network.loadingFinished' || msg.method === 'Network.loadingFailed') {
+          this.pendingReqs = Math.max(0, this.pendingReqs - 1);
+        }
         if (msg.method === 'Runtime.consoleAPICalled') {
           this.logs.push(
             `[${msg.params.type}] ` +
@@ -190,8 +207,24 @@ try {
     mobile: width < 600,
   });
 
-  await cdp.send('Page.navigate', { url });
-  await sleep(waitMs);
+    await cdp.send('Page.navigate', { url });
+    await sleep(waitMs);
+
+    // 等网络静默（--idle-wait）：页面"画完"不等于"数据到齐"
+    if (idleWait > 0) {
+      await cdp.send('Network.enable');
+      const deadline = Date.now() + 20000;
+      let lastCount = cdp.reqCount;
+      let lastChange = Date.now();
+      while (Date.now() < deadline) {
+        if (cdp.pendingReqs === 0 && cdp.reqCount === lastCount && Date.now() - lastChange >= idleWait) break;
+        if (cdp.reqCount !== lastCount) { lastCount = cdp.reqCount; lastChange = Date.now(); }
+        await sleep(200);
+      }
+      result.idleWaited = true;
+      result.idlePending = cdp.pendingReqs;
+      result.idleReqCount = cdp.reqCount;
+    }
 
   // 先判定"到底加载到了什么"。加载失败时 Chrome 会停在 chrome-error:// 页，
   // 此时 body 为 null、截图近空白 —— 若不先识别，后面的表达式会抛 TypeError，

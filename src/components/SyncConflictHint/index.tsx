@@ -2,20 +2,23 @@ import { useEffect, useState } from 'react';
 import { Text, View } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import {
-  dismissSyncOwnerNotice,
-  dismissSyncSizeNotice,
-  getSyncConflicts,
-  getSyncDisabledState,
-  getSyncOwnerNotice,
-  getSyncSizeNotice,
-  resolveSyncConflicts,
-  retrySync,
-  subscribeSyncConflicts,
-  subscribeSyncDisabled,
-  subscribeSyncOwnerNotice,
-  subscribeSyncSizeNotice
-} from '@/services/cloudSync';
-import type { SyncDisabledState, SyncOwnerNotice, SyncSizeNotice } from '@/services/cloudSync';
+    dismissSyncClockSkew,
+    dismissSyncOwnerNotice,
+    dismissSyncSizeNotice,
+    getSyncClockSkew,
+    getSyncConflicts,
+    getSyncDisabledState,
+    getSyncOwnerNotice,
+    getSyncSizeNotice,
+    resolveSyncConflicts,
+    retrySync,
+    subscribeSyncClockSkew,
+    subscribeSyncConflicts,
+    subscribeSyncDisabled,
+    subscribeSyncOwnerNotice,
+    subscribeSyncSizeNotice
+  } from '@/services/cloudSync';
+  import type { SyncClockSkewNotice, SyncDisabledState, SyncOwnerNotice, SyncSizeNotice } from '@/services/cloudSync';
 import { useT } from '@/store/language';
 import type { LangKey } from '@/store/language';
 import type { SyncConflict } from '@/utils/syncConflict';
@@ -50,6 +53,8 @@ function SyncConflictHint() {
   const [ownerNotice, setOwnerNotice] = useState<SyncOwnerNotice | null>(() => getSyncOwnerNotice());
   const [sizeNotice, setSizeNotice] = useState<SyncSizeNotice | null>(() => getSyncSizeNotice());
   const [disabledState, setDisabledState] = useState<SyncDisabledState>(() => getSyncDisabledState());
+  /** G12：设备时钟偏差提示（服务端时间与本机时间差得太多 ⇒ 同步判定不可信） */
+  const [clockSkew, setClockSkew] = useState<SyncClockSkewNotice | null>(() => getSyncClockSkew());
 
   // subscribeSyncConflicts 订阅时立即回调一次当前快照，并返回取消订阅函数
   useEffect(() => subscribeSyncConflicts(setConflicts), []);
@@ -59,8 +64,10 @@ function SyncConflictHint() {
   useEffect(() => subscribeSyncSizeNotice(setSizeNotice), []);
   // 熔断（连续 5 次云端硬失败）：必须告诉用户「同步已暂停」，不能继续装作正常（缺陷 X6）
   useEffect(() => subscribeSyncDisabled(setDisabledState), []);
+  // 时钟偏差：必须可见（否则用户的数据会被反复静默覆盖）
+  useEffect(() => subscribeSyncClockSkew(setClockSkew), []);
 
-  if (conflicts.length === 0 && !ownerNotice && !sizeNotice && !disabledState.disabled) return null;
+  if (conflicts.length === 0 && !ownerNotice && !sizeNotice && !disabledState.disabled && !clockSkew) return null;
 
   const handleResolve = async (key: string, choice: 'local' | 'remote') => {
     try {
@@ -132,6 +139,19 @@ function SyncConflictHint() {
           <Text className={styles.desc}>{t('syncConflict.sizeDesc')}</Text>
           <Text className={styles.ownerDismiss} onClick={dismissSyncSizeNotice}>
             {t('syncConflict.sizeDismiss')}
+          </Text>
+        </View>
+      )}
+      {/* G12（2026-11-27）：设备时钟与服务端偏差过大 ⇒ 「谁更新」不可信，
+          已改为由用户裁决；必须让用户看见并去校准时间（否则数据会一直被覆盖）。 */}
+      {clockSkew && (
+        <View className={styles.ownerNotice}>
+          <Text className={styles.title}>{t('syncConflict.clockSkewTitle')}</Text>
+          <Text className={styles.desc}>
+            {t('syncConflict.clockSkewDesc', { n: String(Math.round(Math.abs(clockSkew.skewMs) / 60000)) })}
+          </Text>
+          <Text className={styles.ownerDismiss} onClick={dismissSyncClockSkew}>
+            {t('syncConflict.clockSkewDismiss')}
           </Text>
         </View>
       )}

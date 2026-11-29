@@ -32,6 +32,20 @@
 }
 
 .topAction {
+  // 2026-11-28（命中区门禁 .tools/verify-consent-hitarea.mjs）：
+  // 改前**没有任何高度声明** —— 就是一行 24rpx 的文字（行盒 ≈ 15px），
+  // 可点（Text onClick：第 1 步「跳过」/ 第 2 步「上一步」）但远低于 44px 命中区下限。
+  // ⚠️ 它是 <Text>（渲染成 taro-text-core）⇒ **不吃** app.scss 里
+  //    `taro-button-core { min-height: 44PX }` 那条全局兜底 ⇒ 这是真的不够。
+  // 改法与全站一致（briefing 的 .locateBtn 同款）：inline-flex + 实尺寸 44PX ——
+  //    Text 默认是行内元素，min-height 对行内元素不生效 ⇒ 必须先转成 flex。
+  // min-width: 44PX —— 「跳过」两字只有 24px 宽（英文 "Skip" 约 22px），
+  //    只修高度不够，横向也得够 44px。
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44PX;
+  min-width: 44PX;
   font-size: $font-size-sm;
   color: $color-text-tertiary;
   cursor: pointer;
@@ -229,6 +243,10 @@
   align-items: center;
   justify-content: center;
   height: 96rpx;
+  // 2026-11-28（命中区门禁）：96rpx 在 375 档折合 48px（够），但 **320 窄屏只剩 41px**
+  // ⇒ 低于 44。命中下限是 CSS px、不随视口缩放 ⇒ 补一条实尺寸 min-height 兜住窄屏
+  //（375 及以上仍是 48px，视觉不变；它也是 <View>，不吃全局 taro-button-core 兜底）。
+  min-height: 44PX;
   border-radius: $radius-button;
   // ⚠️ 不能用 $color-primary(#ff7a45) 打底配白字：实测 2.59:1，低于 WCAG AA 4.5。
   // 全站主按钮统一走 $gradient-emphasis（白字 5.26:1），这里与晨报/收件箱/登录同源。
@@ -248,10 +266,18 @@
 }
 
 .laterBtn {
-  display: block;
+  // 2026-11-28（命中区门禁 .tools/verify-consent-hitarea.mjs）：
+  // 改前是 `display: block` 的一行 24rpx 文字（行盒 ≈ 18px），可点（Text onClick「稍后再说」）
+  // 但远低于 44px 命中区下限；同样是 <Text> ⇒ 不吃全局 taro-button-core 兜底 ⇒ 真缺陷。
+  // 改法与 .primaryBtn 同款：flex 居中 + 实尺寸 44PX 最小高度（文字仍居中，视觉不变）；
+  // min-width: 44PX —— 英文 "Later" 只有 ≈30px 宽，横向也得够 44px。
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44PX;
+  min-width: 44PX;
   margin-top: $spacing-md;
   font-size: $font-size-sm;
-  text-align: center;
   color: $color-text-tertiary;
   cursor: pointer;
 }

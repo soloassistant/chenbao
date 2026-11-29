@@ -20,7 +20,7 @@
  */
 import Taro from '@tarojs/taro';
 import dayjs from 'dayjs';
-import type { LedgerCategory, LedgerEntry, LedgerKind, LedgerBudget } from '../types';
+import type { LedgerCategory, LedgerEntry, LedgerKind, LedgerBudget, LedgerRecord, SyncTombstone } from '../types';
 import { buildLedgerCsv, buildLedgerExportJson, buildExportFilename } from '../utils/ledgerExport';
 
 export const LEDGER_KEYS = {
@@ -114,16 +114,56 @@ export function loadCategories(): LedgerCategory[] {
   return DEFAULT_CATEGORIES;
 }
 
+/** 活条目（不含墓碑）—— 页面/统计/导出都只看这些 */
 export function loadEntries(): LedgerEntry[] {
-  const list = readRaw<LedgerEntry[]>(LEDGER_KEYS.entries, []);
-  return Array.isArray(list) ? list.filter(isValidEntry) : [];
+  const list = readRaw<LedgerRecord[]>(LEDGER_KEYS.entries, []);
+  if (!Array.isArray(list)) return [];
+  return list.filter((e): e is LedgerEntry => isValidEntry(e));
+}
+
+/**
+ * 原始数组（**含墓碑**）—— 写路径必须用它，否则下一次写入会把删除记录抹掉。
+ *
+ * 2026-11-29（G14）：条目级合并是「两边取并集」，删除必须能传过去，
+ * 所以删除一条不是「从数组里去掉」，而是「换成一条墓碑 `{ id, deletedAt }`」。
+ */
+export function loadRecords(): LedgerRecord[] {
+  const list = readRaw<LedgerRecord[]>(LEDGER_KEYS.entries, []);
+  return Array.isArray(list) ? list : [];
+}
+
+/** 是否是墓碑（删除标记） */
+function isTombstoneRecord(e: unknown): e is SyncTombstone {
+  return !!e && typeof e === 'object' && typeof (e as { deletedAt?: unknown }).deletedAt === 'number';
+}
+
+/**
+ * 把「本次删除掉的条目」写成墓碑，其余条目（含历史墓碑）原样保留。
+ * 为什么不直接 filter 掉：另一台设备还留着这条，直接删会让它在合并时**复活**。
+ */
+function withTombstone(records: LedgerRecord[], id: string, deletedAt: number): LedgerRecord[] {
+  const out: LedgerRecord[] = [];
+  let marked = false;
+  for (const r of records) {
+    const rid = r && typeof r === 'object' ? (r as { id?: unknown }).id : undefined;
+    if (rid === id && !isTombstoneRecord(r)) {
+      out.push({ id, deletedAt });
+      marked = true;
+      continue;
+    }
+    out.push(r);
+  }
+  if (!marked) out.push({ id, deletedAt });
+  return out;
 }
 
 /** 条目结构校验：老数据/手改storage/云同步回来的脏数据都要挡掉，
- *  否则渲染时会因缺字段崩（LedgerEntry 全字段都是必需的）。 */
+ *  否则渲染时会因缺字段崩（LedgerEntry 全字段都是必需的）。
+ *  墓碑（删除标记）**不是**条目：一律挡掉，否则会被当成 0 元支出混进统计。 */
 export function isValidEntry(e: unknown): e is LedgerEntry {
   if (!e || typeof e !== 'object') return false;
   const o = e as Record<string, unknown>;
+  if (typeof o.deletedAt === 'number') return false; // 墓碑
   if (typeof o.id !== 'string' || !o.id) return false;
   if (typeof o.amount !== 'number' || !Number.isFinite(o.amount) || o.amount <= 0) return false;
   if (o.kind !== 'expense' && o.kind !== 'income') return false;
@@ -179,9 +219,12 @@ export function addEntry(payload: AddEntryPayload): LedgerEntry | null {
     categoryId: cat.id,
     ...(note ? { note } : {}),
     date,
-    createdAt: new Date().toISOString()
+    createdAt: new Date().toISOString(),
+    // 2026-11-29（G14）：条目级合并凭据。没有它，跨设备合并只能按「整键谁新谁赢」，
+    // 于是另一台设备记一笔账就会把本机整个账本换掉。
+    updatedAt: Date.now()
   };
-  const list = loadEntries();
+  const list = loadRecords();
   if (!writeRaw(LEDGER_KEYS.entries, [entry, ...list])) return null;
   return entry;
 }
@@ -190,10 +233,12 @@ export function updateEntry(
   id: string,
   patch: Partial<Pick<LedgerEntry, 'amount' | 'categoryId' | 'note' | 'date'>>
 ): LedgerEntry | null {
-  const list = loadEntries();
-  const idx = list.findIndex((e) => e.id === id);
+  // 2026-11-29（G14）：用**原始数组**（含墓碑）改，不能用 loadEntries() ——
+  // 后者过滤掉了墓碑，一改就把删除记录抹了（删除会复活）。
+  const list = loadRecords();
+  const idx = list.findIndex((e) => e.id === id && !isTombstoneRecord(e));
   if (idx < 0) return null;
-  const prev = list[idx];
+  const prev = list[idx] as LedgerEntry;
   const amount = patch.amount === undefined ? prev.amount : Number(patch.amount);
   if (!Number.isFinite(amount) || amount <= 0) return null;
   if (patch.date !== undefined && !isValidLedgerDate(patch.date)) return null;
@@ -210,7 +255,9 @@ export function updateEntry(
     amount: Math.round(amount * 100) / 100,
     categoryId,
     date: patch.date === undefined ? prev.date : patch.date,
-    ...(note ? { note } : {})
+    ...(note ? { note } : {}),
+    // 2026-11-29（G14）：改动即刷新条目时间戳，条目级合并才知道「这一条更新了」
+    updatedAt: Date.now()
   };
   const out = [...list];
   out[idx] = next;
@@ -218,10 +265,17 @@ export function updateEntry(
   return next;
 }
 
+/**
+ * 删除一条：**写墓碑，不直接抹掉**（2026-11-29 G14）。
+ *
+ * 为什么改：条目级合并是「两边取并集」。直接抹掉的话，另一台设备还留着这条，
+ * 合并后它又回来了（用户看到「删了又复活」）。墓碑把「这条被删了」一起同步过去。
+ * 读侧（loadEntries）会过滤掉墓碑 ⇒ 界面照常看不到它。
+ */
 export function removeEntry(id: string): boolean {
-  const list = loadEntries();
-  if (!list.some((e) => e.id === id)) return false;
-  return writeRaw(LEDGER_KEYS.entries, list.filter((e) => e.id !== id));
+  const list = loadRecords();
+  if (!list.some((e) => e.id === id && !isTombstoneRecord(e))) return false;
+  return writeRaw(LEDGER_KEYS.entries, withTombstone(list, id, Date.now()));
 }
 
 /** 保存预算；storage 写失败返回 null（调用方必须提示，不能假装已保存）。 */

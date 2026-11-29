@@ -19,8 +19,7 @@ import { filterQuestions, examSystemsOf, loadQuestionBank, subjectsOf } from '@/
 import { createQuestionBankRepo } from '@/data/questionBankRepo';
 import { createQuestionBankProgress } from '@/data/questionBankProgress';
 import { SEED_QUESTIONS } from '@/data/questionBankSeed';
-import { LINGXI_ENTRY_URL } from '@/config/partners';
-import { openExternalPage } from '@/utils/externalLink';
+import { openClassroom } from '@/utils/openClassroom';
 import { pressableProps } from '@/utils/a11y';
 import PaperLibrary from '@/components/PaperLibrary';
 import { startMockExam } from '@/utils/mockExamNav';
@@ -126,11 +125,11 @@ export default function QuestionBankPage() {
     );
   };
 
-  const goLingxi = async () => {
-    const res = await openExternalPage(LINGXI_ENTRY_URL);
-    if (res === 'copied') Taro.showToast({ title: t('qb.lingxiCopied'), icon: 'none', duration: 2500 });
-    if (res === 'failed') Taro.showToast({ title: t('qb.lingxiFailed'), icon: 'none' });
-  };
+  const goClassroom = () => {
+      const res = openClassroom();
+      if (res === 'unsupported') Taro.showToast({ title: t('partner.classroomUnsupported'), icon: 'none', duration: 3000 });
+      if (res === 'failed') Taro.showToast({ title: t('partner.classroomOpenFail'), icon: 'none' });
+    };
 
   const changeSystem = (next: ExamSystem | null) => {
     setSystem(next);
@@ -167,9 +166,9 @@ export default function QuestionBankPage() {
             <Text className={styles.primaryText}>{t('qb.seedCta')}</Text>
           </View>
           <Text className={styles.stateNote}>{t('qb.seedNote')}</Text>
-          <View className={styles.lingxi} onClick={() => void goLingxi()} {...pressableProps(t('qb.lingxiCta'))}>
-            <Text className={styles.lingxiTitle}>{t('qb.lingxiCta')} →</Text>
-            <Text className={styles.lingxiDesc}>{t('qb.lingxiHint')}</Text>
+          <View className={styles.classroom} onClick={() => void goClassroom()} {...pressableProps(t('qb.classroomCta'))}>
+            <Text className={styles.classroomTitle}>{t('qb.classroomCta')} →</Text>
+            <Text className={styles.classroomDesc}>{t('qb.classroomHint')}</Text>
           </View>
         </View>
       );

@@ -3,6 +3,8 @@ const crypto = require('crypto');
 const { callLLM } = require('./llm');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
+// 原子计数（_.inc）：读-改-写（usage.xxxUsed + 1）在并发下会互相覆盖 ⇒ 计数丢失 ⇒ 限额可被绕过
+const _ = db.command;
 
 const SYSTEM_PROMPT = `你是私人晨报助理的提取引擎。分析用户转发的微信消息/文章，输出 JSON（不要输出任何其他文本）：
 {
@@ -30,6 +32,35 @@ const SECURITY_UNAVAILABLE_MSG = '内容暂时无法校验，请稍后再试。'
 /** 明确违规话术（不透露具体命中类别） */
 const SECURITY_VIOLATION_MSG = '内容未通过安全检查，请修改后再试。';
 const MODERATION_COLLECTION = 'moderation_failures';
+
+/* ---------------- 额度闸门（2026-11-29 补：改前完全没有） ---------------- */
+
+/**
+ * 提取额度。
+ *
+ * 改前：全文**没有** usage 集合的读写、**没有**额度判定，main 里直接
+ * `await callLLM(...)` 把用户内容发给了模型 ⇒ 改包客户端可以无限刷 LLM
+ * （带截图时刷的还是更贵的视觉模型）。同族口径：chat 有 FREE_VOICE_QUOTA = 20、
+ * webSearch 有 INTEL_DAILY_LIMIT = 10 —— 只有 extract 是裸奔的。
+ *
+ * 现在与 chat 同口径：
+ *   · 免费档每月 20 次（订阅档不限次，同 chat：订阅未过期即不限次数）；
+ *   · **带截图走更贵档位**：视觉模型是独立供应商（默认智谱 GLM-4V-Flash）、单价更高
+ *     ⇒ 单独一个更严的额度（EXTRACT_VISION_MONTHLY_LIMIT）；
+ *   · 判定与计数都在调 LLM **之前**（额度用尽就不该产生 LLM 调用）；
+ *   · 计数用 _.inc 原子加：写成 `usage.xxxUsed + 1` 的读-改-写会被并发覆盖。
+ */
+const EXTRACT_MONTHLY_LIMIT = 20;
+const EXTRACT_VISION_MONTHLY_LIMIT = 5;
+
+/**
+ * 额度分档表：字段名即计数器名（usage 文档上的独立字段），
+ * 与 chat 的 voiceUsed、webSearch 的 intelUsed 互不干扰。
+ */
+const EXTRACT_TIERS = {
+  text: { field: 'extractUsed', limit: EXTRACT_MONTHLY_LIMIT },
+  vision: { field: 'extractVisionUsed', limit: EXTRACT_VISION_MONTHLY_LIMIT }
+};
 
 /** 文本指纹：sha256 前 32 位。同一段文本可归因，但无法还原原文。 */
 function textHash(text) {
@@ -105,6 +136,102 @@ function safeParse(text) {
   }
 }
 
+/* ---------------- 额度：usage 文档 + 原子计数 ---------------- */
+
+function monthStart() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
+}
+
+/**
+ * 本月 usage 文档（可能不止一条：并发首访会各建一条）。
+ *
+ * 返回 { doc, docs }：
+ *   · doc  = 计数要落到的那条（_id 最小 ⇒ 稳定的 canonical）；
+ *   · docs = 本月**全部** usage 文档 —— 额度判定必须对它**求和**：
+ *     并发首访建出的第二条文档如果不被算进来，用量就被藏起来了 ⇒ 额度翻倍。
+ */
+async function getUsageDoc(openid) {
+  const month = monthStart();
+  let res;
+  try {
+    res = await db.collection('usage').where({ openid, month }).get();
+  } catch (err) {
+    // 集合不存在（-502005，部署漏建 usage）⇒ 当作「还没有用量」，建一条开始计；
+    // 其它读失败（网络/超时）⇒ 无法确认当前用量 ⇒ fail-closed：直接抛，
+    // 宁可这次提取失败，也不能在「读不到账」的情况下当成 0 次放行。
+    if (!isCollectionMissing(err)) throw err;
+    console.warn('[extract] usage collection missing, starting a new usage doc');
+    res = { data: [] };
+  }
+  const docs = res.data || [];
+  if (docs.length > 0) return { doc: canonicalUsageDoc(docs), docs };
+  const doc = { openid, month, voiceUsed: 0, updatedAt: new Date().toISOString() };
+  const added = await db.collection('usage').add({ data: doc });
+  return { doc: { _id: added._id, ...doc }, docs: [{ _id: added._id, ...doc }] };
+}
+
+/** 计数要落到的那条：_id 最小的那条（稳定 canonical，避免并发建出多条后计数分散） */
+function canonicalUsageDoc(docs) {
+  let c = docs[0];
+  for (const d of docs) {
+    if (String(d._id) < String(c._id)) c = d;
+  }
+  return c;
+}
+
+/** 集合不存在（真实错误码 -502005 / 集合不存在）：当作「还没有这一份数据」 */
+function isCollectionMissing(err) {
+  const code = err && (err.errCode !== undefined ? err.errCode : err.code);
+  if (code === -502005) return true;
+  const msg = String((err && (err.errMsg || err.message)) || '');
+  return /collection not exist|集合不存在|not exists/i.test(msg);
+}
+
+/** 订阅档不限次（与 chat 同口径：订阅未过期即不限次数） */
+async function isSubscribedUser(openid) {
+  try {
+    const res = await db.collection('users').where({ openid }).limit(1).get();
+    const user = res.data[0] || null;
+    return !!(user && user.subscribed && user.expiredAt && new Date(user.expiredAt) > new Date());
+  } catch (err) {
+    // 读不到档案 ⇒ 按免费档处理（fail-closed 到**更严**的那一档）：
+    // 宁可少给额度，也绝不因为一次读失败就把付费用户当成不限次。
+    console.warn('[extract] user read failed, treat as free tier:', err && (err.errMsg || err.message));
+    return false;
+  }
+}
+
+/**
+ * 额度判定（读）。返回 { allowed, limit, used, tier, spec, doc }。
+ * used 是判断时刻的快照：并发请求可能一起通过判定，但随后的计数是原子的
+ * ⇒ 超出的那部分照样记进账里，不会被"忘记"。
+ * doc = 计数要落到的那条 usage 文档（canonical）。
+ */
+async function checkExtractQuota(openid, tier) {
+  const spec = EXTRACT_TIERS[tier] || EXTRACT_TIERS.text;
+  const { doc, docs } = await getUsageDoc(openid);
+  // 求和而不是只看一条：并发首访会建出第二条 usage 文档，
+  // 只看其中一条 ⇒ 用量被藏起来 ⇒ 额度翻倍（这正是「限额被绕过」的一种形态）。
+  const used = docs.reduce((sum, d) => sum + Number(d[spec.field] || 0), 0);
+  return { allowed: used < spec.limit, limit: spec.limit, used, tier, spec, doc };
+}
+
+/**
+ * 消耗一次额度：**原子计数**（_.inc）。
+ * 绝不写成 `usage.xxxUsed + 1` 的读-改-写 —— 那是本条闸门最大的坑：
+ * 多个并发请求读到同一个旧值、互相覆盖 ⇒ 计数丢失 ⇒ 限额被绕过。
+ */
+async function consumeExtractQuota(quota) {
+  // 记不上账就拒绝（fail-closed）：宁可这次提取失败，也不能退化成"无限额度"。
+  if (!quota || !quota.doc || !quota.doc._id) {
+    throw new Error('extract usage doc unavailable');
+  }
+  await db.collection('usage').doc(quota.doc._id).update({
+    data: { [quota.spec.field]: _.inc(1), updatedAt: new Date().toISOString() }
+  });
+}
+
 exports.main = async (event) => {
   // 身份只认微信上下文：本函数跑在微信云开发里，`cloud.getWXContext().OPENID` 才是权威身份。
   // **不接受 event.openid** —— 接受调用方自传的身份，等于让调用方自证身份（谁都能填别人的 openid）；
@@ -129,6 +256,21 @@ exports.main = async (event) => {
 
   const now = new Date();
   const nowStr = `${now.toLocaleDateString('sv-SE')} ${now.toTimeString().slice(0, 5)}`;
+
+  // ── 额度闸门（2026-11-29 补）──────────────────────────────────────────────
+  // 改前这里**什么都没有**：没有额度判定、没有计数，直接 callLLM(...)
+  // ⇒ 改包客户端可无限刷 LLM（带截图时刷的还是更贵的视觉模型）。
+  //
+  // 现在的口径（与 chat 同口径，判定与计数都在**调 LLM 之前**）：
+  //   · 分档：带截图 ⇒ vision 档（视觉模型单价更高，额度更严）；纯文本 ⇒ text 档；
+  //   · 免费档按月计数（EXTRACT_TIERS），订阅档不限次（同 chat）；
+  //   · 计数用 _.inc 原子加（读-改-写会被并发覆盖 ⇒ 限额可被绕过）。
+  const tier = images.length > 0 ? 'vision' : 'text';
+  if (!(await isSubscribedUser(OPENID))) {
+    const quota = await checkExtractQuota(OPENID, tier);
+    if (!quota.allowed) throw new Error('extract quota exceeded');
+    await consumeExtractQuota(quota);
+  }
 
   // 多模态：有截图时切换视觉模型（GLM-4V-Flash 免费且国内备案；可用 LLM_VISION_MODEL/LLM_VISION_BASE_URL 覆盖）
   let userMessage;

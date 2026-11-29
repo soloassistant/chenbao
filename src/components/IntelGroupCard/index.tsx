@@ -1,6 +1,6 @@
 import { View, Text, Button } from '@tarojs/components';
 import Taro from '@tarojs/taro';
-import { splitLeadSegments } from '@/utils/intelGroups';
+import { splitLeadSegments, resolveIntelGroupTitle } from '@/utils/intelGroups';
 import type { IntelGroup, IntelLeadSegment, IntelSourceRef } from '@/utils/intelGroups';
 import { openExternalPage } from '@/utils/externalLink';
 import SafeImage from '@/components/SafeImage';
@@ -27,8 +27,27 @@ interface IntelGroupCardProps {
 }
 
 export default function IntelGroupCard({ group, citeHint, onCiteClick }: IntelGroupCardProps) {
+  const t = useT();
+  /**
+   * 组标题 + 导语的显示文案。
+   *
+   * ★ 2026-11-29 英文界面漏中文：
+   *   · 组标题是**中文常量**（科技前沿 / 综合资讯 …，本地兜底分组用），
+   *     此前一路原样渲染 ⇒ 英文界面下露中文。现在按 INTEL_GROUP_TITLE_KEYS 覆盖
+   *     （云端 LLM 产出的标题不在表内 → 原样显示，不猜）。
+   *   · 本地兜底导语是**中文模板**（「{标题}：共 N 条相关资讯」），
+   *     现在走 group.leadKey + group.leadParams 的 i18n 模板。
+   */
+  const titleText = resolveIntelGroupTitle(group.title, t);
+  const leadText = (() => {
+    if (!group.leadKey) return group.lead;
+    const params = { ...(group.leadParams || {}) };
+    // 模板里的 {title} 也要跟着语言走（否则英文模板里夹一个中文组名）
+    if (typeof params.title === 'string') params.title = resolveIntelGroupTitle(params.title, t);
+    return t(group.leadKey, params);
+  })();
   // 越界校验用条目数：`[n]` 序号超出此值 → 降级为纯文本，不让 UI 崩
-  const segments: IntelLeadSegment[] = splitLeadSegments(group.lead, group.items.length);
+  const segments: IntelLeadSegment[] = splitLeadSegments(leadText, group.items.length);
 
   /** 点击引用：仅当引用段带合法 index 时回调（越界段为纯文本，无 index） */
   const handleCite = (seg: IntelLeadSegment) => {
@@ -40,7 +59,7 @@ export default function IntelGroupCard({ group, citeHint, onCiteClick }: IntelGr
   return (
     <View className={styles.card}>
       <View className={styles.head}>
-        <Text className={styles.title}>{group.title}</Text>
+        <Text className={styles.title}>{titleText}</Text>
       </View>
 
       {/* AI 导语：分段渲染，引用段为嵌套 <Text>（点击定位来源）。
@@ -49,7 +68,7 @@ export default function IntelGroupCard({ group, citeHint, onCiteClick }: IntelGr
             · 渲染层再判一次条数，是因为云端分组路径（LLM 产出）仍可能给单条配一句
               「本组共 1 条」式导语，而它同样与标题重复、对单条无意义。
           导语真正的价值在多条时：串联 + 内联引用 [n]。 */}
-      {group.items.length > 1 && group.lead ? (
+      {group.items.length > 1 && leadText ? (
         <Text className={styles.lead}>
           {segments.map((seg, i) =>
             seg.type === 'cite' ? (
@@ -111,7 +130,8 @@ export function IntelItemRow({ item, index }: { item: IntelSourceRef; index?: nu
    *  不存在「AI 生成内容未标识」问题，故不挂 AI 后缀。 */
   const handleShare = () => {
     if (!item.url) return;
-    const text = `${item.text}（来自${item.source}）\n${item.url}`;
+    // ★ 2026-11-29 英文界面漏中文：分享文案此前是硬编码中文「（来自X）」。
+    const text = `${item.text}${t('intel.shareFrom', { source: item.source })}\n${item.url}`;
     Taro.setClipboardData({
       data: text,
       success: () => Taro.showToast({ title: t('library.linkCopied'), icon: 'none' })
@@ -142,7 +162,8 @@ export function IntelItemRow({ item, index }: { item: IntelSourceRef; index?: nu
       </View>
       {/* 卡片底行：来源 chip（合规：来源必须可见）+ 分享按钮（有原文链接才给分享） */}
       <View className={styles.itemFoot}>
-        <Text className={styles.itemSource}>{`来源：${item.source}`}</Text>
+        {/* ★ 2026-11-29 英文界面漏中文：「来源：X」此前是硬编码中文串。 */}
+        <Text className={styles.itemSource}>{t('intel.sourceLabel', { source: item.source })}</Text>
         {item.url ? (
           isWeapp ? (
             <Button
@@ -151,11 +172,11 @@ export function IntelItemRow({ item, index }: { item: IntelSourceRef; index?: nu
               data-intel-title={item.text}
               data-intel-url={item.url}
             >
-              分享
+              {t('intel.share')}
             </Button>
           ) : (
             <Text className={styles.shareBtn} onClick={handleShare}>
-              分享
+              {t('intel.share')}
             </Text>
           )
         ) : null}

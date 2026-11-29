@@ -27,8 +27,11 @@
 .searchButton {
   @include button-reset;
   // U-03：37×37 低于 44px 触控下限，提到 88rpx（44px）
-  width: 88rpx;
-  height: 88rpx;
+  // 2026-11-28（命中区门禁）：88rpx 在 320 档只有 37.5×37.5px ⇒ 仍不到 44px 触控下限
+  // （WCAG 2.2 的 24px 最小目标尺寸虽然达标，但项目自定标准是 44×44）。
+  // ⇒ 与同文件的 .audioButton 同一修法：改**实尺寸** 44PX（rpx 随视口缩放，PX 不缩放）。
+  width: 44PX;
+  height: 44PX;
   flex-shrink: 0;
   border-radius: $radius-round;
   background: rgba(255, 255, 255, 0.85);
@@ -51,8 +54,9 @@
 /* F20 音频晨报：🔊 播报 / ⏹ 停止 */
 .audioButton {
   @include button-reset;
-  width: 72rpx;
-  height: 72rpx;
+  // 2026-11-28（命中区门禁）：72rpx 在 390 档只有 36px 宽 ⇒ 改为实尺寸 44PX
+  width: 44PX;
+  height: 44PX;
   border-radius: $radius-round;
   background: rgba(255, 255, 255, 0.85);
   box-shadow: $shadow-card;
@@ -531,6 +535,10 @@
 
 .locateBtn {
   flex-shrink: 0;
+  // 2026-11-28（命中区门禁）：实测只有 25.6px 高 ⇒ 抬到 44PX
+  display: inline-flex;
+  align-items: center;
+  min-height: 44PX;
   padding: $spacing-xs $spacing-sm;
   font-size: $font-size-xs;
   color: $color-primary-strong; // 白底 5.26:1（原 $color-primary 仅 2.59:1）
@@ -603,6 +611,12 @@
 }
 
 .intelNoteCta {
+  // 2026-11-28（命中区门禁）：这是**可点**的订阅入口（跳订阅），实测盒高只有 14~17px
+  // ⇒ 连 WCAG 2.2 的 24px 最小目标尺寸都不够 ⇒ 与 .proBadge 同一修法：提到实尺寸 44PX。
+  // display:inline-flex 是必需的：行内盒上的 min-height 不生效（须先脱离行内流）。
+  display: inline-flex;
+  align-items: center;
+  min-height: 44PX;
   font-size: $font-size-xs;
   color: $color-primary-strong; // 白底 5.26:1（原 $color-primary 仅 2.59:1）
   font-weight: $font-weight-semibold;
@@ -610,12 +624,26 @@
   margin-left: auto;
 }
 
+/* ---------- 自选股行情：「管理 / 收起」切换（2026-11-28 命中区门禁） ----------
+   这个入口原来只有内联样式（font-size / color）、**没有类名** ⇒ 命中区门禁量到盒高
+   16.4~20.5px ⇒ 连 WCAG 2.2 的 24px 最小目标尺寸都不够。
+   修法与 .proBadge / .intelNoteCta 同一范式：提到实尺寸 44PX。
+   字号仍由内联 fontSize 控制（类里不写 font-size）⇒ 视觉只多出上下留白，字号不变。 */
+.quoteManageBtn {
+  min-width: 44PX; /* 命中区实测补宽：文字链宽度不足 44 */
+  display: inline-flex;
+  align-items: center;
+  min-height: 44PX;
+}
+
 // ========== PRO 角标体系（订阅态标识 + 升级引导） ==========
 .proBadge {
   display: inline-flex;
   align-items: center;
   padding: 0 $spacing-sm;
-  height: 36rpx;
+  // 2026-11-28（命中区门禁）：这是**可点**的升级徽标，原来只有 36rpx（390 档 18px）
+  // ⇒ 连 WCAG 2.2 的 24px 最小目标尺寸都不够 ⇒ 改为实尺寸 44PX。
+  min-height: 44PX;
   font-size: $font-size-xs;
   font-weight: $font-weight-semibold;
   color: #5a3200;
@@ -991,6 +1019,17 @@
   min-width: 0;
 }
 
+/* ---------- 「接下来」区块的落位（2026-11-28 布局修正） ----------
+   组件原本挂在 root(.page) 的**最后**，即桌面三栏(≥1024px) flex 行里的
+   **第 4 个 flex 子项** ⇒ 被排到右栏**外侧**、压成一条窄列
+   （1440 实测：宽 133px，且把主列从 673px 挤到 458px）。
+   现在它挂在**主列末尾**：宽度自动等于主列宽（= 内容列下方的整条横幅），
+   右栏也不再被它挤。
+   .flowSlot 自身不加外边距 —— 组件自带 margin，移动端观感与之前完全一致。 */
+.flowSlot {
+  min-width: 0;
+}
+
 @media (min-width: 1024px) {
   .page {
     display: flex;
@@ -1004,6 +1043,15 @@
 
   .mainCol {
     flex: 1;
+  }
+
+  /* 桌面端：横幅铺满主列 —— 抵消组件自带的左右外边距($page-padding)，
+     让左右缘与主列齐平（宽度 == 主列宽）。
+     写成 `.mainCol .flowSlot > *` 是为了**提高特异性**压过组件自己的
+     margin 声明 —— 不依赖 CSS 产物里两个模块样式表的先后顺序。 */
+  .mainCol .flowSlot > * {
+    margin-left: 0;
+    margin-right: 0;
   }
 
   .desktopNav {

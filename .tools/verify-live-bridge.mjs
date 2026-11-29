@@ -137,6 +137,8 @@ assert(
 const apiTs = stripJsComments(read('src/services/api.ts'));
 const libraryTsx = stripJsComments(read('src/pages/library/index.tsx'));
 const cloudTs = stripJsComments(read('src/services/cloud.ts'));
+/** SafeImage 组件源码：它默认就是懒加载（lazyLoad={!priority}） */
+const safeImageTsx = stripJsComments(read('src/components/SafeImage/index.tsx'));
 
 /** 取某个顶层函数的函数体（从 `function <name>(` 到顶格 `}`）。
  *  用来判「某个调用点是否在本函数的 H5 早退分支之后」。 */
@@ -313,9 +315,18 @@ assert(
     'C4 parseRss 把 image 放进条目（不是抽了不用）',
     /const image = pickImage\(b\)/.test(fetchData) && /\.\.\.\(image \? \{ image \} : \{\}\)/.test(fetchData)
   );
+  // ★ 2026-11-29：断言跟着**实现形态**走，但**意图不变**（首屏预算：图片不许阻塞首屏）。
+  //   改前行为：library 页的文章图直接写 `<Image ... lazyLoad />` ⇒ 判据是「本页出现 lazyLoad」。
+  //   改后行为：library 页的图片全部走 SafeImage（自带 onError→同尺寸占位 / alt / decoding），
+  //   懒加载由 SafeImage 内部的 `lazyLoad={!priority}` 提供 ⇒ 本页不再出现 lazyLoad 字面量。
+  //   所以判据改成「本页直接写 lazyLoad」**或**「本页用 SafeImage 且 SafeImage 自己懒加载」——
+  //   后者与改前等价（都是懒加载），不是把判据放宽成「随便怎样都行」。
+  const lazyViaPage = /lazyLoad/.test(libraryTsx);
+  const lazyViaSafeImage = /<SafeImage/.test(libraryTsx) && /lazyLoad/.test(safeImageTsx);
   assert(
-    'C5 热点卡片渲染 item.image 且 lazyLoad（首屏预算：图片不许阻塞首屏）',
-    /item\.image \?/.test(libraryTsx) && /lazyLoad/.test(libraryTsx)
+    'C5 热点卡片渲染 item.image 且懒加载（首屏预算：图片不许阻塞首屏）',
+    /item\.image \?/.test(libraryTsx) && (lazyViaPage || lazyViaSafeImage),
+    `lazyViaPage=${lazyViaPage} lazyViaSafeImage=${lazyViaSafeImage}`
   );
 }
 

@@ -103,6 +103,12 @@ jobs:
         # 用仓库内的冻结夹具，而不是 .tools/cache/hotspot.json —— 后者是 gitignore 的本机缓存，CI 里不存在。
         run: node .tools/analyze-intel.js .tools/fixtures/hotspot-sample.json
 
+      - name: 情报分组语义与原文链接回填回归
+        # 2026-11-27 接进 CI：这条门禁此前是孤儿（不在 package.json、CI 也不调），
+        # 且它的 esbuild 没开 bundle ⇒ 产物里留着 require('./imageUrl') ⇒ 加载即失败，
+        # **它的断言从未真正跑过**（订阅档分组条目丢 url 就是这么漏过去的）。
+        run: npm run verify:intel-degraded
+
       - name: 外链门禁回归（isSafeExternalUrl）
         # 这条是「外链白名单不许被调松」的守门人。该函数是 H5 端 window.open 的唯一屏障，
         # url 来自 RSS 抓回的外部内容；2026-10-12 已被改坏过两次（先是误拒站内路径打死省心买入口，
@@ -175,6 +181,17 @@ jobs:
         # 守的是导出文件的两类硬伤：CSV 字段转义（RFC4180）与公式注入前置（= + - @ 开头必须转义），
         # 以及空数据短路、文件名口径、H5 下载与小程序剪贴板两条分支不被合并成一条。
         run: npm run verify:ledger-export
+
+      - name: 记账导入回归
+        # 守的是导入**静默算错账**的几类硬伤：金额符号（支出被记成收入）、日期口径
+        # （2026-02-30 落到 3 月）、分类方向（收入分类被记成支出）、去重（同一笔翻倍）、
+        # 以及「认不出格式」必须整批拒收而不是假装导入成功。
+        # 关键往返：**本机导出的 JSON/CSV 能被自己导回来**（换设备/备份恢复的闭环）。
+        run: npm run verify:ledger-import
+      - name: 晨报课堂自有化回归
+        # 守的是「课堂是本仓自有的」：副本无外部品牌、云环境指向晨报自己的、
+        # 四个入口都走本地副本、三张表有 DDL 交付。
+        run: npm run verify:classroom-copy
 
       - name: 登录绑定门禁回归
         # 守的是「邮箱登录不得被绑定手机号反复强弹」：旧判据在 H5 会话里恒 undefined，
@@ -489,6 +506,13 @@ jobs:
         # 这里逐调用点解析字面量与 i18n 实际值，超限即红。
         run: npm run verify:modal-text
 
+      - name: 同意层 / 引导层 命中区门禁
+        # 2026-11-28：命中区门禁（verify:touch-target）测量时会**先种下同意层的同意标记**
+        # ⇒ 同意层与引导层根本不出现在测量里 ⇒ 这两层的按钮长期没人管。
+        # 实测过：同意层按钮 80rpx（375 档 40px）、引导层「跳过/稍后再说」是一行文字（≈15/18px）。
+        # 这条门禁静态解析它们的样式声明，断言命中高度 ≥44px。
+        run: npm run verify:consent-hitarea
+
       - name: 定位失败文案分类门禁
         # 拒绝 / 永久拒绝 / 非安全上下文 / 超时 必须给不同文案：原来 geolocation 的
         # 所有失败都被吞成 false，页面只会说「未授权定位」，用户照着去改系统权限也永远修不好。
@@ -510,6 +534,15 @@ jobs:
         # 全网搜索失败≠空态、意见反馈不谎报成功、天气城市先校验后落库、突发横幅不冒充推送。
         # 其中 I 组是**运行时**断言（esbuild 编译 src/utils/burst.ts 后真调 pickBurst）。
         run: npm run verify:interaction
+
+      - name: 主干流程门禁（338 条）
+        # 2026-11-27 新增。守「所有页面连成一套完整流程」这件事不许烂掉：
+        # 流程图在 src/utils/flowMap.ts（单一事实源），门禁逐条核对
+        #   ① 节点路由真实注册  ② 每个节点至少一入一出（没有断头页、没有死胡同）
+        #   ③ 每条边跳得动（起点页要么写路由、要么渲染 FlowNextSteps）
+        #   ④ tabBar 页的 tab 标记正确（小程序端只能用 switchTab）
+        # 另有 .tools/mutations-flow-links.mjs 证明它有判别力（删边/摘 tab/改路由都要被抓）。
+        run: npm run verify:flow-links
 
       - name: 工具逻辑门禁（29 条）
         # 与上面同一条教训：verify:util 写好了却没接 CI 就等于没写。
@@ -558,7 +591,32 @@ jobs:
         # 这一步不查产品，只查「42 个 verify 脚本里哪些从没被变异碰过」：
         # 要么有变异指向它，要么证明它依赖浏览器（变异框架驱动不了），要么登记成债务。
         # 债务上限锁死 14，只许减不许增 —— 新增门禁必须同时配一条反向变异。
+
         run: npm run verify:mutation-coverage
+      - name: 晨报定时触发入口门禁（定时分支鉴权 / 推送去重 / 43101 不改授权位）
+        run: npm run verify:getbriefing-trigger
+
+      - name: 支付回调 fail-closed 门禁（微信分支缺签名即拒 / 凭据不回传）
+        run: npm run verify:pay-failclosed
+
+      - name: LLM 调用额度门禁（extract / aiFilter / searchNews 都有上限且原子计数）
+        run: npm run verify:llm-quota
+
+      - name: 云函数加固门禁（入参上限 / 管理函数鉴权 / 下单幂等 / 失败不伪装 0）
+        run: npm run verify:cf-hardening
+
+      - name: 条目级合并门禁（用户云数据不冲突：墓碑 / 计数取大 / 保险箱合并）
+        run: npm run verify:merge-items
+
+      - name: 数据库迁移门禁（v12：RLS / DDL / 幂等 / 列一致性）
+        run: npm run verify:db-migrations
+
+      - name: 弹层交互门禁（背景关闭 / Esc / 滚动锁 / 滚动恢复 / 软键盘）
+        run: npm run verify:dialog-ux
+
+      - name: 页面三态门禁（失败不伪装空数据 / 图片固定尺寸 / 英文不漏中文）
+        run: npm run verify:ui-states
+
 
       - name: 门禁入口与 CI 的一致性（静态，3 条）
         # 2026-10-24 新增。上面这三十来步是**手写清单**，而 verify:contrast 与 verify:util
@@ -632,8 +690,12 @@ jobs:
         # 2026-11-25：本门禁此前的 CI 豁免到期条件已满足（本 job 会构建 H5 产物）。
         run: npm run verify:startup-perf
 
-      - name: 有效命中区（320/375/390 三档）
-        # 口径 = 元素矩形 + ::before 外扩；基线只降不升，防「rpx 外扩在窄屏失效」回归。
+      - name: 有效命中区（320/375/390 + 桌面 1280，含命中区相交判据）
+        # 口径 = 元素矩形 ∪ ::before 命中带（并与祖先 overflow 裁剪区求交）；基线只降不升。
+        # 2026-11-27：默认档位补上**电脑版 1280**（此前只跑移动三档 ⇒ 桌面布局从无门禁覆盖），
+        # 并新增「相邻控件命中区相交」判据（点控件侧边命中隔壁这类绕行原先结构性看不见）。
+        # 全量 26 页 × 6 档见 `npm run verify:touch-target:all`（约 20 分钟，CI 不跑，
+        # 豁免理由登记在 .tools/verify-all.mjs 的 CI_EXEMPT）。
         run: npm run verify:touch-target
 
       - name: 文字两两重叠（papers / library）

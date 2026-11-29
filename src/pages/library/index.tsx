@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, ScrollView, Input, Image, Button } from '@tarojs/components';
+import { View, Text, ScrollView, Input, Button } from '@tarojs/components';
 import Taro, { useShareAppMessage, useDidHide, useDidShow } from '@tarojs/taro';
 import { isPageForeground } from '@/utils/pageRoute';
 import { useSyncRefresh } from '@/hooks/useSyncRefresh';
@@ -55,6 +55,7 @@ import {
   type BlockRule,
   type BlockOptionGroups
 } from '@/utils/blocklist';
+import FlowNextSteps from '@/components/FlowNextSteps';
 import styles from './index.module.scss';
 
 const TYPE_ICONS: Record<CollectionItem['sourceType'], string> = {
@@ -90,7 +91,6 @@ const LOAD_FRESH_MS = 60_000;
 const LIBRARY_PAGE_PATH = '/pages/library/index';
 /** 竞品分析 L1：是否小程序端（决定分享按钮走原生转发还是 H5 复制链接） */
 const isWeapp = process.env.TARO_ENV === 'weapp';
-const isH5 = process.env.TARO_ENV === 'h5';
 /** 竞品分析 X11：未成年人模式屏蔽的话题关键词（命中任一 tag 即过滤） */
 const MINOR_BLOCK_KEYWORDS = ['财经', '股票', '投资', '社会'];
 
@@ -211,6 +211,9 @@ function LibraryPage() {
   const [news, setNews] = useState<HotspotNews[]>([]);
   const [hotMeta, setHotMeta] = useState<ReturnType<typeof getHotspotMeta>>(null);
   const [hotspotRefreshing, setHotspotRefreshing] = useState(false);
+  /** 刷新结果留痕（2026-11-27）：toast ~2 秒就没了，用户眼里"点了没反应" ⇒
+   *  结果另存一份常驻在页面上，直到下一次刷新。kind: updated / same / fail */
+  const [refreshNote, setRefreshNote] = useState<{ kind: 'updated' | 'same' | 'fail'; count?: number; updatedAt?: string } | null>(null);
   const refreshingRef = useRef(false);
   /** 视频精选（2026-10-25）：webSearch action=videoNews 的 B 站热榜；空数组 = 板块隐藏 */
   const [videos, setVideos] = useState<HotspotNews[]>([]);
@@ -562,6 +565,13 @@ function LibraryPage() {
    * 主动取新（2026-11-19）：GH Actions 的 30 分钟 cron 实测被排队到 8 小时一次，
    * 惰性「35 分钟内不查远端」救不了。手动点或每 10 分钟在页面可见时静默取一次，
    * 两份源里挑 updatedAt 更新的那份；失败保留现有列表并如实提示。
+   *
+   * ★ 2026-11-27（用户实测「刷新之后没有反应」）：H5 上这份数据来自**静态快照**
+   *   （cron 每 30 分钟往 gh-pages 推一次 api/hotspot.json），不是实时聚合；
+   *   小程序端走云函数 webSearch 才是实时 RSS 聚合 ⇒ **两端行为本来就不一致**。
+   *   所以刷新多半真的"没有新内容可取"，而反馈只有一个 ~2 秒就消失的 toast ⇒
+   *   用户眼里就是"点了没反应"。现在把结果**留在页面上**（refreshNote），
+   *   并说清是"已更新 / 已是最新（数据多久前）/ 失败"。
    */
   const handleRefreshHotspot = useCallback(
     async (silent = false) => {
@@ -573,26 +583,36 @@ function LibraryPage() {
         const payload = await refreshHotspotPayload();
         if (!payload) {
           if (!silent) Taro.showToast({ title: t('library.refreshFail'), icon: 'none' });
+          if (!silent) setRefreshNote({ kind: 'fail' });
           return;
         }
+        const beforeIds = new Set(news.map((n) => n.id));
+        const freshCount = payload.items.filter((n) => !beforeIds.has(n.id)).length;
         setNews(filterBlocked(payload.items, blockRules));
         const nextMeta = getHotspotMeta();
         setHotMeta(nextMeta);
+        const changed = !!nextMeta?.updatedAt && nextMeta.updatedAt !== before;
         if (!silent) {
           Taro.showToast({
-            title: nextMeta?.updatedAt && nextMeta.updatedAt !== before ? t('library.refreshDone') : t('library.refreshSame'),
+            title: changed ? t('library.refreshDone') : t('library.refreshSame'),
             icon: 'none'
           });
+          setRefreshNote(
+            changed
+              ? { kind: 'updated', count: freshCount }
+              : { kind: 'same', updatedAt: nextMeta?.updatedAt || '' }
+          );
         }
       } catch (err) {
         console.warn('[LibraryPage] hotspot refresh failed:', err);
         if (!silent) Taro.showToast({ title: t('library.refreshFail'), icon: 'none' });
+        if (!silent) setRefreshNote({ kind: 'fail' });
       } finally {
         refreshingRef.current = false;
         setHotspotRefreshing(false);
       }
     },
-    [blockRules, hotMeta?.updatedAt, t]
+    [blockRules, hotMeta?.updatedAt, t, news]
   );
 
   // 页面开着时每 10 分钟静默取新一次；切后台不请求
@@ -1197,12 +1217,20 @@ function LibraryPage() {
           ) : null}
         </View>
         {item.image ? (
-          <Image
+          // ★ 2026-11-29 布局稳定性 + 失败占位：
+          //   改前行为：`<Image mode='widthFix' className={styles.articleImage} />`，
+          //   而 .articleImage 只有 width:100%（没有 height / aspect-ratio）
+          //   ⇒ widthFix 的高度 = 图片自然高 ⇒ 加载前 0 高、加载后跳（CLS）；
+          //   且**没有 onError、没有 alt** ⇒ 加载失败是浏览器破图图标。
+          //   现在改走 SafeImage（自带 onError→同尺寸占位 / alt / lazyLoad / decoding），
+          //   并复用 .newsImage 的 `aspect-ratio: 16 / 9` 固定占位（成功态与失败态同一个 class
+          //   ⇒ 尺寸一致，不跳版）。mode 从 widthFix 改成 aspectFill：固定比例下按比例裁切。
+          <SafeImage
             src={item.image}
-            mode='widthFix'
-            lazyLoad
-            className={styles.articleImage}
-            nativeProps={isH5 ? { referrerPolicy: 'no-referrer' } : undefined}
+            source={item.source}
+            alt={item.title}
+            mode='aspectFill'
+            className={`${styles.articleImage} ${styles.newsImage}`}
           />
         ) : null}
         {/* 2026-11-03：30 秒 / 3 分钟 / 全文三档，只是同一份文本的不同截断长度。 */}
@@ -1463,6 +1491,22 @@ function LibraryPage() {
                   return ` · ${t('library.dataSources')}${shown}${rest > 0 ? t('library.dataSourcesMore').replace('{n}', String(rest)) : ''}`;
                 })()}
               </Text>
+              {/* 2026-11-27：刷新结果**留痕**。toast 只活 ~2 秒，而"刷新"多半真的
+                  没有新内容可取（H5 取的是 cron 每 30 分钟推的静态快照）⇒
+                  只弹 toast 时，用户看到的就是"点了没反应"。这里常驻一行，
+                  说清是「已更新 / 已是最新（数据多久前）/ 刷新失败」。 */}
+              {refreshNote ? (
+                <View className={styles.refreshNote}>
+                  {refreshNote.kind === 'updated'
+                    ? t('library.refreshNoteUpdated').replace('{n}', String(refreshNote.count ?? 0))
+                    : refreshNote.kind === 'same'
+                      ? t('library.refreshNoteSame').replace(
+                          '{t}',
+                          refreshNote.updatedAt ? fromNow(refreshNote.updatedAt) : t('library.dataUpdatedUnknown')
+                        )
+                      : t('library.refreshNoteFail')}
+                </View>
+              ) : null}
             </View>
           ) : null}
           {/* 竞品分析 L2：aiFilterEnabled=false 时不渲染 AI 精选面板（不展示 AI 筛选标记，列表即全部） */}
@@ -1810,6 +1854,7 @@ function LibraryPage() {
 
       {/* 站内文章视图（2026-10-25）：点资讯卡先进这里读，想看全文再「阅读原文」出站 */}
       {article ? renderArticleView(article) : null}
+      <FlowNextSteps from='library' />
     </View>
   );
 }

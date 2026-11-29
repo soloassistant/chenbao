@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { PropsWithChildren } from 'react';
 import Taro, { useDidShow } from '@tarojs/taro';
 import Splash from '@/components/Splash';
@@ -21,6 +21,15 @@ import { useUserStore } from '@/store/user';
 import { dismissBootSkeletonAfterPaint } from '@/utils/bootSkeleton';
 import { showBootFailure } from '@/utils/bootFailure';
 import { activatePressable, observePressables } from '@/utils/a11y';
+// 页面滚动位置的保存/恢复（2026-11-29）：改前任何一次路由切换都把滚动位置归零
+import {
+  findScrollContainer,
+  readScrollTop,
+  restoreScrollPosition,
+  routeToScrollKey,
+  saveScrollPosition,
+  watchScrollPosition
+} from '@/utils/scrollRestore';
 import { reportCrash, installH5CrashHandlers } from '@/services/crashReport';
 import type { CrashPayload } from '@/services/crashReport';
 import { clientErrorInsert } from '@/services/cloudDb';
@@ -428,6 +437,39 @@ function App(props: PropsWithChildren) {
     };
   }, [handleHelpKey]);
 
+  /* ================================================================== */
+  /* 页面滚动位置：切走时保存、切回时恢复（2026-11-29）                  */
+  /* ================================================================== */
+  /**
+   * 改前行为：**任何一次路由切换都把滚动位置归零**。实测：热点页 `.taro_page`
+   * 滚到 2000 → 跳 `#/pages/report/index` → 跳回 `#/pages/library/index` →
+   * `scrollTop = 0`，而该页 `scrollHeight = 129869`。用户每次返回都要重新滚一遍。
+   *
+   * 原因：Taro H5 的 hash 路由每次跳回都会新建页面实例，浏览器不保留滚动位置；
+   * 而本仓此前全仓 grep `scrollTop / scrollIntoView / scrollRestoration / savedScroll`
+   * 只命中 AI 对话组件内部的消息列表 —— 页面级滚动位置**从来没有被保存过**。
+   *
+   * 现在：切走前记下当前页的 scrollTop，切回后在**内容渲染完成**（scrollHeight 到位）
+   * 再把它设回去。实现见 utils/scrollRestore（rAF 重试 + 硬性超时，不阻塞渲染）。
+   */
+  const scrollKey = routeToScrollKey(route);
+  const scrollKeyRef = useRef(scrollKey);
+  scrollKeyRef.current = scrollKey;
+  const restoreCancelRef = useRef<(() => void) | null>(null);
+
+  /**
+   * 在导航**发生前**把当前页的滚动位置存下来。
+   * 必须赶在 DOM 切换之前：Taro 的 hash 路由是「先 history.replaceState，
+   * 再回调渲染」，所以包在 pushState / replaceState 里正好卡在切换之前。
+   */
+  const captureScroll = useCallback(() => {
+    const key = scrollKeyRef.current;
+    if (!key) return;
+    const el = findScrollContainer(key);
+    if (!el) return;
+    saveScrollPosition(key, readScrollTop(el));
+  }, []);
+
   /**
    * H5 路由跟随 —— **必须自己订阅导航，不能依赖 useDidShow**。
    *
@@ -449,7 +491,12 @@ function App(props: PropsWithChildren) {
   useEffect(() => {
     if (process.env.TARO_ENV !== 'h5' || typeof window === 'undefined') return;
 
-    const syncRoute = () => setRoute(window.location.hash || '');
+    const syncRoute = () => {
+      // 切走前把当前页的滚动位置存下来（hashchange / popstate 路径：
+      // Taro 的监听器先跑，DOM 可能已经切了，但旧页元素还在、scrollTop 还在，照样能取到）
+      captureScroll();
+      setRoute(window.location.hash || '');
+    };
     syncRoute(); // 挂载时对齐一次（首帧的 useState 初值可能已过期，例如门禁重定向发生在首帧之后）
 
     window.addEventListener('hashchange', syncRoute);
@@ -460,6 +507,8 @@ function App(props: PropsWithChildren) {
     type HistoryArgs = Parameters<typeof window.history.pushState>;
     const wrap = (orig: typeof window.history.pushState) =>
       function (this: History, ...args: HistoryArgs) {
+        // ★ 导航前存滚动位置：此刻 DOM 还没切，读到的一定是「离开的那一页」的位置
+        captureScroll();
         const ret = orig.apply(this, args);
         syncRoute(); // replaceState 是同步的，返回时 location.hash 已是新值
         return ret;
@@ -473,7 +522,39 @@ function App(props: PropsWithChildren) {
       window.history.pushState = pushOrig;
       window.history.replaceState = replaceOrig;
     };
-  }, []);
+  }, [captureScroll]);
+
+  /**
+   * 切回某页后还原滚动位置。
+   *
+   * ★ 恢复**必须等数据渲染完成**：内容没到位时设 `scrollTop` 会被浏览器
+   *   夹到当前最大可滚动距离（几乎为 0），等于白设。
+   *   utils/scrollRestore 内部用 requestAnimationFrame 重试并带硬性超时，
+   *   既不阻塞渲染，也不会无限等待（超时即放弃，位置没还原总比卡住首屏好）。
+   */
+  useEffect(() => {
+    if (process.env.TARO_ENV !== 'h5' || typeof window === 'undefined') return;
+    if (!scrollKey || isLoginPage) return;
+    restoreCancelRef.current?.();
+    restoreCancelRef.current = restoreScrollPosition(scrollKey, { timeoutMs: 4000 });
+    return () => {
+      restoreCancelRef.current?.();
+      restoreCancelRef.current = null;
+    };
+  }, [scrollKey, isLoginPage]);
+
+  /**
+   * 实时记录当前页的滚动位置（兜底）。
+   * 「导航前存一次」已经能覆盖绝大多数路径；这一层是为了「离开时旧页元素已经被移除」
+   * 的那种路径也不丢位置（实时记一份，离开时直接用）。
+   */
+  useEffect(() => {
+    if (process.env.TARO_ENV !== 'h5' || typeof window === 'undefined') return;
+    if (!scrollKey) return;
+    const el = findScrollContainer(scrollKey);
+    if (!el) return;
+    return watchScrollPosition(scrollKey, el);
+  }, [scrollKey]);
 
   // 语言变化（含恢复本地选择）时同步 TabBar 文案；延迟执行等 H5 TabBar 渲染就绪，否则刷新后仍为默认文案
   useEffect(() => {

@@ -148,3 +148,9 @@ deliverables/
 star-empire-qa-*/
 
 dist.bak*/
+
+# 2026-11-27：根目录 classroom/ 是**陈旧副本**（那条没生效的 Taro copy 规则留下的，
+#   文件比 src/classroom/ 旧）。课堂的正本在 src/classroom/，发布走 .tools/copy-assets.js
+#   的白名单（dist/classroom/）。这里忽略掉，防止它被误提交。
+#   （本应删除，但删除工具不可用 ⇒ 先忽略 + 登记，见 COORDINATION §27）
+/classroom/

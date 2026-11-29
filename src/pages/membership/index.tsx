@@ -34,6 +34,9 @@ import { readUsageSummary } from '@/utils/usageLog';
 import { clearReadStreak, getReadFreezeCards, getReadStreak } from '@/utils/readStreak';
 import { claimH5Order, createH5Order, queryH5Order, readReturnedOrderId, redirectToPayUrl } from '@/services/h5Pay';
 import SubPageHeader from '@/components/SubPageHeader';
+import { useEscapeKey } from '@/hooks/useHotkeys';
+import { lockBackgroundScroll } from '@/utils/scrollRestore';
+import FlowNextSteps from '@/components/FlowNextSteps';
 import styles from '../mine/index.module.scss';
 
 /**
@@ -740,6 +743,27 @@ function MembershipPage() {
     });
   };
 
+  /* ================================================================== */
+  /* 弹层：Esc 关闭 + 背景滚动锁（2026-11-29）                          */
+  /* ================================================================== */
+  /**
+   * Esc 关掉当前这一层（改前行为：本页 3 处 docMask **只接了背景点击**，
+   * 按 Esc 毫无反应）。每层各挂一个 useEscapeKey：它内部有层栈，
+   * 只让最上层响应 Esc，多层同开时不会一次关两层。
+   */
+  useEscapeKey(() => setPayGuideOpen(false), payGuideOpen);
+  useEscapeKey(() => setPromoOpen(false), promoOpen);
+  useEscapeKey(() => setDocView(null), docView !== null);
+
+  /**
+   * 弹层打开时锁住背景滚动（改前行为：弹层开着时遮罩下的页面仍能被滚轮滚走）。
+   */
+  const anyDialogOpen = payGuideOpen || promoOpen || docView !== null;
+  useEffect(() => {
+    if (!anyDialogOpen) return;
+    return lockBackgroundScroll();
+  }, [anyDialogOpen]);
+
   return (
     <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>
       {/* H5 二级页返回入口（原生导航栏不渲染） */}
@@ -840,6 +864,12 @@ function MembershipPage() {
         ) : null}
 
         {/* ① 方案卡片横排（替换原 Picker） */}
+        {/* 2026-11-28：H5 没有在线支付通道时，价格区上方必须如实说明「不可在线购买」
+            （实测：H5 的支付网关地址在构建期没注入 ⇒ 点订阅只会弹说明层，零网络请求；
+              而页面照常显示三档价格 ⇒ 用户以为是自己操作错了）。 */}
+        {isH5 && !currentPayChannel ? (
+          <Text className={styles.h5NoPurchase}>{t('mine.h5NoPurchase')}</Text>
+        ) : null}
         <View className={styles.planList}>
           {PLAN_LIST.map((p) => {
             const active = p.id === planId;
@@ -1206,6 +1236,7 @@ function MembershipPage() {
           </View>
         </View>
       ) : null}
+      <FlowNextSteps from='membership' />
     </View>
   );
 }

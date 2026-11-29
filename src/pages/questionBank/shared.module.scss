@@ -10,11 +10,38 @@
 }
 
 .header { display: flex; align-items: center; gap: $spacing-sm; margin-bottom: $spacing-lg; }
-.back { @include hit-expand-min(44PX, 16PX); display: inline-flex; align-items: center; gap: 4rpx; flex: 0 0 auto; cursor: pointer; }
+  // 2026-11-27（命中区相交实测）：`.back` 原来只有 ~19px 高、靠 ::before 上下外扩到 44px
+  // ⇒ 命中带会向下溢出 ~12px 压到下方 chips 行的第一个 chip（实测题库页 x53/y10、
+  // 导入页 x49/y10）⇒ **点返回键下缘会命中下面的 chip**；横向还外扩 16PX，同样会吃到邻居。
+  // 改法与 library 一致：命中区改**实尺寸 44PX**（盒子=命中区，不再外溢）。
+  .back {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 4rpx;
+    flex: 0 0 auto;
+    min-height: 44PX;
+    min-width: 44PX;
+    cursor: pointer;
+    &::before { content: none; }
+  }
 .backIcon { font-size: 34rpx; line-height: 1; color: $color-text-tertiary; }
 .backText { font-size: $font-size-sm; color: $color-text-tertiary; }
 .title { flex: 1; min-width: 0; font-size: $font-size-xxl; font-weight: $font-weight-semibold; }
-.headerAction { flex: 0 0 auto; font-size: $font-size-sm; color: $color-primary-strong; cursor: pointer; }
+// 2026-11-28（命中区实测）：`.headerAction`（「导入题目 / 错题本」文字链）原来是纯行内文本，
+// 有效命中区高度只有 16.4~20.5px（320~1440 各档）⇒ 低于 WCAG 2.2 AA 的 24px 最小目标尺寸。
+// 改法与本文件 .chip / .back 一致：行内盒上 min-height 不生效，先用 inline-flex 脱离行内流，
+// 再给 min-height: 44PX（大写 PX = 真实 CSS px，不随 Taro pxtransform 换算），盒子 = 命中区。
+.headerAction {
+  min-width: 44PX; /* 命中区实测补宽：文字链宽度不足 44 */
+  display: inline-flex;
+  align-items: center;
+  min-height: 44PX;
+  flex: 0 0 auto;
+  font-size: $font-size-sm;
+  color: $color-primary-strong;
+  cursor: pointer;
+}
 .headerLinks { display: flex; align-items: center; gap: $spacing-md; flex: 0 0 auto; }
 .search {
   padding: 0 $spacing-md;
@@ -27,7 +54,24 @@
   box-sizing: border-box;
 }
 .chips { display: flex; flex-wrap: wrap; gap: $spacing-xs; margin-bottom: $spacing-sm; }
-.chip { @include hit-expand-min(44PX, 8rpx); padding: 8rpx $spacing-sm; border-radius: $radius-tier-sm; background: $color-bg-hover; font-size: $font-size-sm; color: $color-text-secondary; cursor: pointer; }
+  // 2026-11-27（命中区相交实测）：chip 原来靠 ::before 横向外扩 8rpx(4px)，
+  // 而 chips 行的 gap 只有 4px ⇒ **相邻 chip 的命中带横向重叠 4px**
+  // （实测「我的题库」×「历年真题」重叠 4×44 ⇒ 点 chip 侧边会命中隔壁）。
+  // 统一口径：命中区改**实尺寸 44PX**（含最小宽度），**不再用透明外扩**。
+  .chip {
+    position: relative;
+    min-height: 44PX;
+    min-width: 44PX;
+    display: inline-flex;
+    align-items: center;
+    padding: 8rpx $spacing-sm;
+    border-radius: $radius-tier-sm;
+    background: $color-bg-hover;
+    font-size: $font-size-sm;
+    color: $color-text-secondary;
+    cursor: pointer;
+    &::before { content: none; }
+  }
 .chipActive { background: $color-brand-solid; color: #fff; }
 .count { display: block; margin-bottom: $spacing-sm; font-size: $font-size-xs; color: $color-text-tertiary; }
 .card {
@@ -155,7 +199,7 @@
   line-height: 1.6;
 }
 
-.lingxi {
+.classroom {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -171,12 +215,12 @@
   cursor: pointer;
 }
 
-.lingxiTitle {
+.classroomTitle {
   font-size: $font-size-sm;
   color: $color-primary-strong;
 }
 
-.lingxiDesc {
+.classroomDesc {
   font-size: $font-size-xs;
   color: $color-text-secondary;
   line-height: 1.5;

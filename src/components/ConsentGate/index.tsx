@@ -3,6 +3,8 @@ import { View, Text, ScrollView, Button } from '@tarojs/components';
 import { useT, useLanguageStore } from '@/store/language';
 import { saveConsent } from '@/data/legal-consent';
 import { PRIVACY_TEXT, TERMS_TEXT, AI_SERVICES_TEXT } from '@/data/legal';
+import { useEscapeKey } from '@/hooks/useHotkeys';
+import { lockBackgroundScroll } from '@/utils/scrollRestore';
 import styles from './index.module.scss';
 
 const isH5 = process.env.TARO_ENV === 'h5';
@@ -89,6 +91,34 @@ export default function ConsentGate({ onAgree }: ConsentGateProps) {
     window.setTimeout(() => restoreFocus(0), 30);
   };
   const handleDecline = () => setDeclined(true);
+
+  /**
+   * Esc 的语义（2026-11-29 补）：**关不掉，只挪焦点**。
+   *
+   * 为什么不能像其它弹层那样 Esc = 关闭：
+   *   这一层是合规同意门禁 —— 一旦 Esc 能把它关掉，用户就在「没有同意」的
+   *   状态下继续使用应用，等于把同意层变成可绕过的装饰。所以它必须**只能**通过
+   *   「同意」或「不同意」两个按钮离开。
+   *
+   * 为什么还要接 useEscapeKey（而不是不管）：
+   *   Esc 会被全局快捷键层当成「把焦点从输入框里放出来」，用户会以为下面已经
+   *   可以操作了。接上之后 Esc 被这一层吃掉，语义变成「焦点移到『不同意』」
+   *   ——与本层初始焦点（第一个可操作项 = 不同意）一致，不给用户错觉。
+   */
+  useEscapeKey(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    const first = panel.querySelector<HTMLElement>('taro-button-core, button');
+    if (first) first.focus();
+  }, true);
+
+  /**
+   * 同意层是全屏的，背景页面不该还能滚（改前行为：同意层开着时
+   * 遮罩下的页面仍能被滚轮带着走）。锁在弹层挂载期间生效，卸载即恢复。
+   */
+  useEffect(() => {
+    return lockBackgroundScroll();
+  }, []);
 
   if (!isH5) return null;
 

@@ -12,11 +12,13 @@
  *   3. p20 的「通知提醒 / 每天 7:30 推送晨报」——浏览器通知只能在页面存活时发，
  *      App 关掉就收不到。开关保留（它控制的是"要不要提醒"），但副标题如实写清边界。
  */
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { View, Text, Switch } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import { useT } from '@/store/language';
 import { brandVars, useThemeStore } from '@/store/theme';
+import { useEscapeKey } from '@/hooks/useHotkeys';
+import { lockBackgroundScroll } from '@/utils/scrollRestore';
 // 标记读写拆到 ./state：入口只需要布尔，不该因此把整屏组件与样式拉进入口 chunk
 import { markOnboarded } from './state';
 import styles from './index.module.scss';
@@ -119,7 +121,33 @@ export default function Onboarding({ onDone }: OnboardingProps) {
     patchSettings({ voiceEnabled: next });
   }, []);
 
+  /**
+   * Esc = 跳过引导（2026-11-29 补）。
+   *
+   * 产品语义判断：**引导是可跳过的** —— 第 1 步右上角就有「跳过」，
+   * 第 2 步底部有「稍后再说」，两条路径都会调 `finish()`（写 onboarded 标记 + 退出）。
+   * 所以 Esc 归到「跳过」这一侧：它不给用户任何按钮之外的额外能力，
+   * 只是把已有的「跳过」做成键盘可达。
+   *
+   * ⚠️ 与 PromptModal 的区别（别照抄）：
+   *   · PromptModal 是**输入型弹层**，点背景 = 取消是行业惯例，遮罩可点；
+   *   · Onboarding 是**引导层**，产品上允许跳过，但**点背景不关**是有意的 ——
+   *     引导要一次讲完，点遮罩误触就丢掉引导体验。
+   *   两者都接 Esc，但语义不同：PromptModal 的 Esc = 取消输入，
+   *   Onboarding 的 Esc = 跳过（等价于点「跳过」）。
+   */
+  useEscapeKey(finish, true);
+
+  /**
+   * 引导层是全屏的，背景页面不该还能滚（改前行为：引导开着时
+   * 遮罩下的页面仍能被滚轮带着走）。锁在弹层挂载期间生效，卸载即恢复。
+   */
+  useEffect(() => {
+    return lockBackgroundScroll();
+  }, []);
+
   return (
+    // ⚠️ 遮罩**故意没有 onClick**：点背景不关引导（见上面 useEscapeKey 处的说明）。
     <View className={styles.mask} style={brandVars(theme)}>
       <View className={styles.panel}>
         {/* 顶部动作：第 1 步可跳过，第 2 步可回上一步 */}

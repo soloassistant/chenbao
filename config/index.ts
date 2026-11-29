@@ -76,15 +76,15 @@ export default defineConfig<'webpack5'>(async (merge) => {
       // 对照：上面的 TARO_APP_CLOUD_ENV 在 app.tsx 里就是以裸标识符引用的，故用裸键。
       'process.env.H5_PAY_GATEWAY': JSON.stringify(process.env.H5_PAY_GATEWAY || ''),
     },
-    copy: {
-      patterns: [
-        // TabBar PNG（微信 tabBar 仅支持 PNG，F30）+ 品牌 Logo/分享封面：H5 端 config 引用不会被自动打包，需显式拷贝
-        { from: 'src/assets/tabbar-png/', to: 'assets/tabbar-png/', ignore: ['*.svg'] },
-        { from: 'src/assets/logo.png', to: 'assets/logo.png' },
-        { from: 'src/assets/share-cover.png', to: 'assets/share-cover.png' },
-      ],
-      options: {},
-    },
+      copy: {
+        patterns: [
+          // TabBar PNG（微信 tabBar 仅支持 PNG，F30）+ 品牌 Logo/分享封面：H5 端 config 引用不会被自动打包，需显式拷贝
+          { from: 'src/assets/tabbar-png/', to: 'assets/tabbar-png/', ignore: ['*.svg'] },
+          { from: 'src/assets/logo.png', to: 'assets/logo.png' },
+          { from: 'src/assets/share-cover.png', to: 'assets/share-cover.png' },
+        ],
+        options: {},
+      },
     framework: 'react',
     compiler: {
       type: 'webpack5',

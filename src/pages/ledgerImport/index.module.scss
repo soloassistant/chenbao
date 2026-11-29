@@ -1,0 +1,216 @@
+/* 记账导入页（2026-11-27）：选文件/粘贴 → 预览 → 确认；底部是数据来源授权。 */
+
+@use '@/styles/variables.scss' as *;
+
+.page {
+  min-height: 100vh;
+  padding: 0 $page-padding 64rpx;
+  box-sizing: border-box;
+}
+
+.backButton {
+  display: flex;
+  align-items: center;
+  gap: $spacing-xs;
+  min-height: 44PX;
+  margin-bottom: $spacing-xs;
+  color: $color-text-secondary;
+  cursor: pointer;
+  user-select: none;
+
+  /* 返回控件贴页面左/上边缘时，2px 外描边会被 .taro_page 的 overflow 裁掉
+     （与 learn/search/shopping 等页同款覆盖；改前本文件漏了这条，
+     键盘 Tab 到返回键时外描边被裁掉一半，焦点环看不见 ⇒ 焦点位置不可辨） */
+  &[data-pressable]:focus-visible {
+    outline-offset: -2PX;
+  }
+
+  &:active {
+    opacity: 0.6;
+  }
+}
+
+.backIcon {
+  font-size: $font-size-xl;
+  line-height: 1;
+}
+
+.backText {
+  font-size: $font-size-md;
+}
+
+.title {
+  display: block;
+  font-size: $font-size-xl;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.intro {
+  display: block;
+  margin-top: $spacing-xs;
+  font-size: $font-size-sm;
+  color: $color-text-tertiary;
+  line-height: 1.5;
+}
+
+.fileRow {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  margin: $spacing-md 0;
+}
+
+.fileName {
+  flex: 1;
+  min-width: 0;
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.textarea {
+  width: 100%;
+  min-height: 220rpx;
+  margin-bottom: $spacing-md;
+  padding: $spacing-sm;
+  background: $color-bg-card;
+  border-radius: $radius-md;
+  border: 1rpx solid $color-card-border;
+  font-size: $font-size-sm;
+  box-sizing: border-box;
+}
+
+.primaryBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* 命中区：实尺寸 44PX（不用透明外扩，避免与相邻按钮互相抢点击） */
+  min-height: 88rpx;
+  padding: 0 $spacing-md;
+  border-radius: $radius-button;
+  background: $color-brand-solid;
+  font-size: $font-size-md;
+  color: #fff;
+  cursor: pointer;
+}
+
+.ghostBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 88rpx;
+  padding: 0 $spacing-md;
+  border-radius: $radius-button;
+  background: $color-bg-hover;
+  font-size: $font-size-md;
+  color: $color-text-secondary;
+  cursor: pointer;
+}
+
+.actions {
+  display: flex;
+  gap: $spacing-sm;
+  margin-top: $spacing-md;
+}
+
+.actions .primaryBtn,
+.actions .ghostBtn {
+  flex: 1;
+}
+
+.previewTitle {
+  display: block;
+  margin-top: $spacing-md;
+  font-size: $font-size-lg;
+  font-weight: $font-weight-medium;
+  color: $color-text-primary;
+}
+
+.statLine {
+  display: block;
+  margin-top: $spacing-xs;
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
+.warnLine {
+  display: block;
+  margin-top: $spacing-xs;
+  font-size: $font-size-sm;
+  color: #b26a00;
+  line-height: 1.5;
+}
+
+.rejectList {
+  max-height: 320rpx;
+  margin-top: $spacing-sm;
+  padding: $spacing-sm;
+  background: $color-bg-card;
+  border-radius: $radius-md;
+  border: 1rpx solid $color-card-border;
+}
+
+.rejectLine {
+  display: block;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  line-height: 1.6;
+}
+
+.sourceBlock {
+  margin-top: $spacing-xl;
+  padding-top: $spacing-lg;
+  border-top: 1rpx solid $color-border;
+}
+
+.sourceRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-sm;
+  margin-top: $spacing-sm;
+  padding: $spacing-sm 0;
+}
+
+.sourceMain {
+  flex: 1;
+  min-width: 0;
+}
+
+.sourceName {
+  display: block;
+  font-size: $font-size-md;
+  color: $color-text-primary;
+}
+
+.sourceMeta {
+  display: block;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.sourceAction {
+  flex: 0 0 auto;
+  font-size: $font-size-sm;
+  color: $color-brand-solid;
+  cursor: pointer;
+  /* 命中区：实尺寸 44PX */
+  min-height: 44PX;
+  display: flex;
+  align-items: center;
+}
+
+.sourceInput {
+  flex: 1;
+  min-width: 0;
+  height: 88rpx;
+  padding: 0 $spacing-sm;
+  background: $color-bg-card;
+  border-radius: $radius-button;
+  border: 1rpx solid $color-card-border;
+  font-size: $font-size-sm;
+  box-sizing: border-box;
+}

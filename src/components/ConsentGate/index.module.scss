@@ -85,8 +85,18 @@
   @include button-reset;
   flex: 1;
   width: auto;
-  height: 80rpx;
-  line-height: 80rpx;
+  // 2026-11-28（命中区门禁 .tools/verify-consent-hitarea.mjs）：
+  // 改前是 `height: 80rpx; line-height: 80rpx;` —— 80rpx 在 375 视口折合 **40px**
+  // （390 档 41.6px、320 档 34.1px），低于 44px 命中区下限。
+  // 这是**每个新用户看到的第一个按钮**（首启合规同意层，14 个路由都能命中）。
+  // 改法与全站一致（src/styles/variables.scss 的 hit-expand-min 注释、
+  // src/pages/library 的 .proBadge、src/pages/sxm 的 .tab）：用**实尺寸 44PX** ——
+  // 大写 PX 不随视口缩放（Taro 的 pxtransform 只转小写 px/rpx），rpx 会缩。
+  // ⚠️ 刻意**不写** min-height：min-height 会顶赢 height，把「高度又写小了」这个回归
+  // **掩盖掉**（全局兜底一来门禁就抓不到了）—— 高度就用 height 定死，
+  // line-height 同步跟上做垂直居中（不一致的话文字会偏）。
+  height: 44PX;
+  line-height: 44PX;
   border-radius: $radius-round;
   background: $color-bg-page;
   color: $color-text-secondary;
@@ -98,8 +108,12 @@
   @include button-reset;
   flex: 1;
   width: auto;
-  height: 80rpx;
-  line-height: 80rpx;
+  // 2026-11-28（命中区门禁 .tools/verify-consent-hitarea.mjs）：与 .consentDecline 同款修法 ——
+  // 改前 `height: 80rpx; line-height: 80rpx;`（375 档只有 40px，低于 44px 命中区下限）。
+  // 同意层是**每个新用户看到的第一个按钮** ⇒ 高度必须自己达标，
+  // 不能只靠 app.scss 那条 `taro-button-core { min-height: 44PX }` 的**过渡期兜底**。
+  height: 44PX;
+  line-height: 44PX;
   border-radius: $radius-round;
   // 2026-10-24（运行时巡检实测）：`--brand`（#FF7A45）上压白字只有 **2.59:1**，
   // 而这是**每个新用户看到的第一个按钮**（首启合规同意层，14 个路由都能命中）。

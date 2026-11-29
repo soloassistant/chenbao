@@ -19,6 +19,9 @@ const ROOT = process.argv[2]
   : process.env.PREVIEW_ROOT
     ? path.resolve(__dirname, '..', process.env.PREVIEW_ROOT)
     : path.join(__dirname, '..', 'dist');
+/** ★ 2026-11-27：固定热点输入用的夹具路径（命中区门禁通过环境变量传入；只对本进程生效） */
+const HOTSPOT_FIXTURE = process.env.HOTSPOT_FIXTURE || '';
+
 const PORT = Number(process.env.STATIC_PORT) || 8137; // 避开 8080：Trae 体系内 8080 有代理/缓存干扰，曾返回「Add to Chat」占位页
 // LLM 代理端口默认 8138；仅测试时用 LLM_PROXY_PORT 指向 mock（生产/预览不设该 env，行为不变）
 const LLM_PROXY_PORT = Number(process.env.LLM_PROXY_PORT) || 8138;
@@ -792,6 +795,20 @@ async function fetchWeather(city) {
 
 http.createServer(async (req, res) => {
   const urlPath = decodeURIComponent(req.url.split('?')[0]);
+
+  // ★ 2026-11-27：固定输入（命中区门禁用）。
+  //   为什么在这里做、而不是把夹具拷进 dist：改 dist 会和**并行跑的其他门禁**抢同一份产物
+  //   —— 实测把 verify:a11y-keyboard 的「卡片配图」判据打红过（夹具整份无图）。
+  //   现在只对本进程生效：环境变量指到夹具 ⇒ /api/hotspot.json 直接回它，dist 一个字节都不动。
+  if (HOTSPOT_FIXTURE && urlPath === '/api/hotspot.json') {
+    try {
+      const fixture = fs.readFileSync(HOTSPOT_FIXTURE);
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
+      return res.end(fixture);
+    } catch (e) {
+      console.warn('[static-server] HOTSPOT_FIXTURE 读取失败，落回正常文件:', e && e.message);
+    }
+  }
 
   // /api/chat 同源反代 → 本地 LLM 代理（8138，DeepSeek）：公网访客走隧道也能用 AI，key 始终留在本机
   if (req.method === 'POST' && urlPath === '/api/chat') {

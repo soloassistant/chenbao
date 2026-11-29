@@ -11,6 +11,7 @@ import { useT } from '@/store/language';
 import { brandVars, useThemeMode, useThemeStore, themeModeClass } from '@/store/theme';
 import { startMockExam } from '@/utils/mockExamNav';
 import type { ExamSystem } from '@/types/questionBank';
+import FlowNextSteps from '@/components/FlowNextSteps';
 
 export default function PapersPage() {
   const t = useT();
@@ -34,6 +35,7 @@ export default function PapersPage() {
           )
         }
       />
+      <FlowNextSteps from='papers' />
     </View>
   );
 }

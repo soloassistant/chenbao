@@ -463,12 +463,88 @@ function resolveUserHour(briefingTime) {
 }
 
 /**
- * 定时批量晨报 + 订阅消息推送。
- * 云开发定时触发器默认触发 exports.main（event.Type='Timer'），故 main 内路由；
- * 保留 exports.scheduled 以兼容控制台显式指定 handler 的旧触发器配置。
- * 订阅消息模板 ID 通过环境变量 SUBSCRIBE_TEMPLATE_ID 注入。
+ * 定时路径的**可信来源校验**（口径照抄 closeOrder 的 assertTrustedInvocation，G22）。
+ *
+ * 改前行为：定时路径对任何入参开放 —— exports.main 第一行就按 event.Type/event.TriggerName
+ *          分流（见 runScheduled 的注释），且判定发生在 getWXContext() 之前 ⇒ 调用方自己说了算。
+ * 改后行为：只认**服务端可信上下文**（getWXContext 的结果，调用方伪造不了）：
+ *   ① SOURCE === 'wx_client' ⇒ 客户端 callFunction，一律拒绝；
+ *   ② 带 OPENID ⇒ 带终端用户身份的调用，一律拒绝。
+ * 两条同时满足才算可信来源（定时器触发 / 云函数内部调用）。
  */
-async function runScheduled(event) {
+function isTrustedTimerContext(ctx) {
+  const source = String((ctx && ctx.SOURCE) || '');
+  if (source === 'wx_client') return false;
+  if (ctx && ctx.OPENID) return false;
+  return true;
+}
+
+/**
+ * 「这次调用带的是不是定时触发器事件」。
+ *
+ * ⚠️ 这个判定**只**用来选「推几点那一桶」（resolveTriggerHour），**不**用来决定
+ * 「能不能走定时路径」——那件事由 isTrustedTimerContext 说了算。
+ * 改前行为：它与 `return runScheduled(event)` 写在同一行，等于「入参决定走哪条路」。
+ */
+function isTimerEvent(event) {
+  if (!event || typeof event !== 'object') return false;
+  return event.Type === 'Timer' || !!event.TriggerName;
+}
+
+/**
+ * 「今天的这份晨报是否已经推送过」。
+ * 读 briefings.pushedAt —— 由 markPushed 在**订阅消息下发成功后**写入。
+ * 改前行为：briefings 文档里根本没有推送标记 ⇒ 定时任务每跑一次都可能重复下发，
+ *          而一次性订阅次数被耗尽后微信回 43101（见 43101 分支的注释）。
+ */
+function isPushedToday(briefing) {
+  if (!briefing || !briefing.pushedAt) return false;
+  const d = new Date(briefing.pushedAt);
+  if (isNaN(d.getTime())) return false;
+  return d.toLocaleDateString('sv-SE') === todayStr();
+}
+
+/**
+ * 记「今天已推送」。写失败只告警不抛：漏记的最坏后果是下次重跑多发一条，
+ * 不能因此把整个用户的处理算成失败。
+ */
+async function markPushed(briefingId) {
+  if (!briefingId) return;
+  try {
+    await db
+      .collection('briefings')
+      .doc(briefingId)
+      .update({ data: { pushedAt: new Date().toISOString() } });
+  } catch (e) {
+    console.warn('[getBriefing.scheduled] mark pushedAt failed:', e && (e.errMsg || e.message));
+  }
+}
+
+/**
+ * 定时批量晨报 + 订阅消息推送。
+ *
+ * ★ 准入（2026-11-29 P0 修复）：本函数**只**允许服务端/触发器调用，调用方不能自己选。
+ *   改前行为：exports.main 第一行就是
+ *       if (event.Type === 'Timer' || event.TriggerName) return runScheduled(event);
+ *   判定完全由**调用方入参**决定，且发生在 getWXContext() 之前 ⇒ 任何小程序用户只要
+ *       wx.cloud.callFunction({ name:'getBriefing', data:{ TriggerName:'brief07' } })
+ *   就能进来干四件事：① 读全量 users（limit 1000）；② 按 triggerHour 逐桶命中全部用户；
+ *   ③ 给每个 subscribeAccepted 用户下发订阅消息（**无去重**，当天已收过的会再收一条 ⇒ 平台回 43101）；
+ *   ④ 把 {scanned,total,...} 规模信息回给调用方（用户规模与活跃分布可被枚举）。
+ *   改后行为：
+ *     ① 准入只看**服务端可信上下文**（getWXContext 的结果，调用方伪造不了）：
+ *        SOURCE === 'wx_client' 拒绝；带 OPENID 拒绝（见 isTrustedTimerContext）。
+ *     ② 下发去重：briefings 文档记 pushedAt，当天已推送过的用户直接跳过。
+ *     ③ 43101 一律**不改** subscribeAccepted（那是客户端授权位，只由用户点「允许」时写）。
+ *     ④ 对外返回体不含规模数字（scanned/total 只进日志行）。
+ *
+ * @param {object} event 触发器事件（只决定「推几点那一桶」，不再决定「能不能进定时路径」）
+ * @param {object} [options]
+ * @param {boolean} [options.includeScale] 是否把规模数字（scanned/total）放进返回体。
+ *   仅供**旧触发器兼容分支**用（控制台 handler 还没从 main 改成 scheduled 时，exports.main
+ *   走的那条路）；规范入口 exports.scheduled 不传这个开关，返回体里没有规模数字。
+ */
+async function runScheduled(event, options = {}) {
   const templateId = process.env.SUBSCRIBE_TEMPLATE_ID;
   const startedAt = Date.now();
   const usersRes = await db.collection('users').limit(SCHEDULED_USER_BATCH_MAX).get();
@@ -483,6 +559,9 @@ async function runScheduled(event) {
   let skipped = 0;
   // 用户主动不可达（43101）单独计数：既不算成功也不算失败，必须与真故障分开看。
   let unsubscribed = 0;
+  // 当天已推送过、被去重跳过的用户数：与「预算耗尽跳过」分开统计，
+  // 运维一眼能分辨「没人收到」和「收到了、只是没重复发」。
+  let alreadyPushed = 0;
 
   /**
    * 处理单个用户：**先查重再聚合** —— 今日晨报已生成的用户（如当天已打开过）直接复用，
@@ -500,13 +579,24 @@ async function runScheduled(event) {
         .limit(1)
         .get();
       let briefing;
+      let briefingId = '';
       if (dup.data.length === 0) {
         briefing = await aggregate(user.openid);
-        await db.collection('briefings').add({ data: { openid: user.openid, ...briefing } });
+        const added = await db.collection('briefings').add({ data: { openid: user.openid, ...briefing } });
+        briefingId = (added && added._id) || '';
         // 降价提醒推送：模板 ID 未配置时 pushPriceAlert 内部直接跳过，不影响主流程
         await pushPriceAlert(user.openid, briefing.priceAlerts);
       } else {
         briefing = dup.data[0]; // 已存在：直接复用，含 events/todos，够发订阅消息
+        briefingId = briefing._id || '';
+      }
+      // ★ 去重：当天已经推送过的用户直接跳过，不重复下发。
+      //   改前行为：这里没有任何推送标记 ⇒ 定时任务重跑一次（控制台手点、失败重试、并发）
+      //   就会给同一个人多发一条订阅消息；一次性订阅次数被耗尽后微信回 43101，
+      //   于是「当天已经收过推送的用户」反而被判成「拒收」，晨报推送随后被静默关掉。
+      if (isPushedToday(briefing)) {
+        alreadyPushed += 1;
+        return;
       }
       if (!templateId) {
         if (!warnedNoTemplate) {
@@ -524,18 +614,20 @@ async function runScheduled(event) {
               time2: { value: user.briefingTime || '07:30' }
             }
           });
+          // 推送成功才记 pushedAt：下发失败的用户下次重跑还能补推
+          await markPushed(briefingId);
         } catch (sendErr) {
           if (!isUserUnsubscribedErr(sendErr)) throw sendErr; // 真故障：交给外层 catch 计入 failed
           // 43101：用户已拒收/次数耗尽。晨报**已经生成并落库**，下发只是做不到 ——
-          // 所以不能算这个用户失败，也不该明天再试一次。写回标记并从 failed 口径里摘出来。
+          // 所以不能算这个用户失败，要从 failed 口径里摘出来。
+          // ★ 改前行为：这里把 users.subscribeAccepted 写成 false ⇒ 用户的晨报推送被**静默永久关闭**
+          //   （用户完全无感知；而客户端只在自己点「允许」时才会把这个字段置回 true，
+          //    等于用户再也收不到晨报 —— 这是本次 P0 里最阴的一条）。
+          //   改后行为：**不碰 subscribeAccepted**（那是客户端的授权位）。
+          //   代价：已拒收用户每天多一次无效下发尝试（每天 1 次，可接受）；
+          //   收益：不会因为一次多余的推送就把用户的晨报永久关掉。
           unsubscribed += 1;
-          if (user._id) {
-            await db
-              .collection('users')
-              .doc(user._id)
-              .update({ data: { subscribeAccepted: false } })
-              .catch((e) => console.warn('[getBriefing.scheduled] clear subscribeAccepted failed:', e && e.message));
-          }
+          console.warn('[getBriefing.scheduled] 43101：用户侧已拒收或次数耗尽，跳过本用户（不改 subscribeAccepted）');
         }
       }
       ok += 1;
@@ -558,12 +650,19 @@ async function runScheduled(event) {
   }
 
   const elapsedMs = Date.now() - startedAt;
-  const summary = { triggerHour, scanned: allUsers.length, total, ok, failed, skipped, unsubscribed, elapsedMs };
+  // ★ 对外返回体：**不含规模数字**。
+  //   改前行为：返回 { scanned, total, ... }，而改前任何小程序用户都能触发定时路径并读到它
+  //   ⇒ 用户规模与活跃分布可被枚举。规模数字现在只进日志行（运维在云函数日志里看得到）。
+  const summary = { triggerHour, ok, failed, skipped, unsubscribed, alreadyPushed, elapsedMs };
+  const scale = { scanned: allUsers.length, total };
   // 有声：此前无返回值、无汇总日志，超时/失败完全静默（不报错、不崩溃，只是无声少给了一些人）
-  const line = `[getBriefing.scheduled] triggerHour=${triggerHour} scanned=${allUsers.length} total=${total} ok=${ok} failed=${failed} skipped=${skipped} unsubscribed=${unsubscribed} elapsedMs=${elapsedMs}`;
+  const line = `[getBriefing.scheduled] triggerHour=${triggerHour} scanned=${scale.scanned} total=${scale.total} ok=${ok} failed=${failed} skipped=${skipped} unsubscribed=${unsubscribed} alreadyPushed=${alreadyPushed} elapsedMs=${elapsedMs}`;
   if (failed > 0 || skipped > 0) console.error(line);
   else console.log(line);
-  return summary;
+  // 旧触发器兼容（控制台 handler 还是 main 时，exports.main 的兼容分支走这里）：
+  //   按旧格式回规模数字。仅服务端可信来源能走到（见 isTrustedTimerContext），
+  //   不会把用户规模泄露给用户；控制台 handler 改成 scheduled 后这条兼容路径不再产生。
+  return options.includeScale === true ? { ...summary, ...scale } : summary;
 }
 
 /** 模板 ID 未配置时每次定时任务都会「静默跳过推送」——
@@ -571,11 +670,22 @@ async function runScheduled(event) {
 let warnedNoTemplate = false;
 
 exports.main = async (event = {}) => {
-  // 定时触发器无 OPENID（getWXContext 为空），必须先于用户路径分流
-  if (event.Type === 'Timer' || event.TriggerName) return runScheduled(event);
+  // ★ P0（2026-11-29）：定时路径的准入判定必须依赖**服务端可信来源**，不能由入参决定。
+  //   改前行为：第一行就是 `if (event.Type === 'Timer' || event.TriggerName) return runScheduled(event);`
+  //   —— 判定在 getWXContext() 之前、且只看调用方入参 ⇒ 任何小程序用户都能构造入参触发全量推送
+  //   （顺带读到用户规模信息、让受害者的晨报推送被静默关闭）。
+  //   改后行为：先取服务端上下文；只有「非客户端来源 + 不带 OPENID」才允许走定时路径。
+  //   入参只决定「推几点那一桶」，不再决定「走不走定时路径」。
+  //   规范入口是 exports.scheduled；这段只是过渡期兼容（控制台触发器 handler
+  //   尚未从 main 改成 scheduled 时不至于把推送整条掐断），过渡期结束即可删掉。
+  const ctx = cloud.getWXContext() || {};
+  if (isTimerEvent(event) && isTrustedTimerContext(ctx)) {
+    return runScheduled(event, { includeScale: true });
+  }
 
-  const { OPENID } = cloud.getWXContext();
-  // 定时触发器已在上一行分流；走到这里只可能是客户端发起的用户请求。
+  const { OPENID } = ctx;
+  // 走到这里只可能是客户端发起的用户请求：定时触发器没有 OPENID，已在上面分流；
+  // 客户端调用必带 OPENID 且 SOURCE === 'wx_client'，同样落在用户路径。
   // 缺 OPENID 必须直接拒绝：否则 where({ openid: undefined }) 会退化成「无归属查询」，
   // 随后 aggregate(undefined) + add({ data: { openid: undefined, ... } }) 还会向 briefings
   // 写入 openid 为空的脏记录——与 login 云函数当年「建出 openid 为 undefined 的共享用户」
@@ -619,5 +729,13 @@ exports.main = async (event = {}) => {
   return briefing;
 };
 
-// 兼容旧触发器显式指定的 handler
-exports.scheduled = runScheduled;
+/**
+ * 定时任务的**规范入口**（控制台定时触发器应该只调它）。
+ *
+ * ★ 运维动作（代码改不了，必须去控制台做）：云开发控制台里 getBriefing 的 5 个定时触发器
+ *   （brief05 / brief06 / brief07 / brief08 / brief09）的 **handler 要从 `main` 改成 `scheduled`**。
+ *   改前控制台触发器打的是 main，main 靠入参分流才认得定时事件 —— 那正是本次 P0 的根因。
+ *   cloudfunctions/getBriefing/config.json 里的 5 条 7 段 cron **不用改**（只改 handler，不改 cron）。
+ *   在控制台改完之前，exports.main 里那段「仅服务端可信来源可达」的兼容分支会兜住推送，不会断。
+ */
+exports.scheduled = (event = {}) => runScheduled(event);

@@ -5,6 +5,50 @@ const _ = db.command;
 
 const FREE_COLLECTION_QUOTA = 50;
 
+/**
+ * 单次调用最多落库的条数上限（**产品决策**：默认 events ≤ 20、todos ≤ 20）
+ *
+ * 改前行为：events / todos 原样遍历，**没有任何长度上限** ⇒
+ *   一次 callFunction 传 10^4 条 events 就产生 10^4 次**串行** db.add()，
+ *   单次调用即可打爆数据库写配额（DoS），且函数会长时间不返回。
+ *   对照同族口径：cloudfunctions/chat/index.js 有 MAX_APPLY_EVENTS = 20 / MAX_BATCH_EVENTS = 5。
+ * 改后行为：超出部分**丢弃并在返回体里如实上报**（dropped / truncated），
+ *   绝不「静默截断还告诉前端都存好了」——那和把失败伪装成成功是一类问题。
+ */
+const MAX_EVENTS = 20;
+const MAX_TODOS = 20;
+
+/**
+ * 单字段长度上限。
+ * 改前行为：title / summary / tags 有 slice，但 location / source / url **没有** ⇒
+ *   同一条记录里三个字段可以无限长（口径不一致），也是「一条记录撑爆一条文档」的入口。
+ * 改后行为：三个字段与 title / summary 一样有上限。
+ */
+const MAX_LOCATION_LEN = 100;
+const MAX_SOURCE_LEN = 50;
+const MAX_URL_LEN = 500;
+
+/**
+ * 读用户订阅态（**与 getUsage/index.js 同口径**）。
+ *
+ * 改前行为：收藏配额写死 FREE_COLLECTION_QUOTA = 50，**完全不看订阅态**；
+ *   而 getUsage 返回的 collectionQuota 是 `isSubscribed ? -1 : 50`（订阅 = 不限次）
+ *   ⇒ 付费用户照样卡在 50 条，「订阅解锁收藏」的承诺在服务端根本没兑现。
+ * 改后行为：订阅档（subscribed 且未过期）**不限次**；读不到档案时按未订阅处理
+ *   （fail-closed：宁可少给额度，也绝不因为一次读取失败就白送无限额度）。
+ */
+async function isSubscribedUser(openid) {
+  try {
+    const res = await db.collection('users').where({ openid }).limit(1).get();
+    const user = res && res.data && res.data[0];
+    return !!(user && user.subscribed && user.expiredAt && new Date(user.expiredAt) > new Date());
+  } catch (err) {
+    // 集合还不存在（全新环境）或临时故障 ⇒ 按未订阅处理，绝不因读失败而放行无限额度
+    console.warn('[confirmItem] 读取订阅态失败，按未订阅处理:', err && (err.errCode || err.message));
+    return false;
+  }
+}
+
 exports.main = async (event) => {
   const { OPENID } = cloud.getWXContext();
   // 取不到微信上下文就拒绝：本函数往 events / todos / items 三个集合写 openid，
@@ -27,7 +71,21 @@ exports.main = async (event) => {
   const validEvent = (e) => e && e.title && e.startTime;
   const validTodo = (t) => t && t.title;
 
-  if (!events.every(validEvent) || !todos.every(validTodo)) {
+  // 入参形状：events / todos 必须是数组。
+  // 改前行为：直接 events.every(...)，传非数组会抛 TypeError（错误信息对调用方毫无意义）。
+  if (!Array.isArray(events) || !Array.isArray(todos)) {
+    throw new Error('invalid event/todo payload');
+  }
+
+  // 长度上限：先截断再校验（超限部分本来也不会入库）。
+  const eventList = events.slice(0, MAX_EVENTS);
+  const todoList = todos.slice(0, MAX_TODOS);
+  const dropped = {
+    events: Math.max(0, events.length - eventList.length),
+    todos: Math.max(0, todos.length - todoList.length)
+  };
+
+  if (!eventList.every(validEvent) || !todoList.every(validTodo)) {
     throw new Error('invalid event/todo payload');
   }
 
@@ -35,41 +93,43 @@ exports.main = async (event) => {
   // 旧顺序是「先写 events/todos → 再查 items 配额 → 超限抛错」，于是配额超限时日程/待办已经
   // 入库而接口报错：用户看到「保存失败」重试一次，就多出一整套重复日程/待办（非原子写入）。
   const wantsCollection = !!(collection && collection.title && collection.summary);
-  if (wantsCollection) {
+  // 订阅档不限次（与 getUsage 同口径）：collectionQuota = isSubscribed ? -1 : 50
+  if (wantsCollection && !(await isSubscribedUser(OPENID))) {
     const countRes = await db.collection('items').where({ openid: OPENID }).count();
     if (countRes.total >= FREE_COLLECTION_QUOTA) {
       throw new Error('collection quota exceeded, please subscribe');
     }
   }
 
-  for (const evt of events) {
-    await db.collection('events').add({
-      data: {
-        openid: OPENID,
-        title: String(evt.title).slice(0, 100),
-        startTime: evt.startTime,
-        endTime: evt.endTime || null,
-        location: evt.location || null,
-        source: evt.source || null,
-        status: 'confirmed',
-        createTime: now
-      }
-    });
-    saved += 1;
+  // 批量写：改前是**逐条串行** await db.collection(x).add(...)，
+  //   20 条就是 20 次往返（10^4 条时是 10^4 次 ⇒ 打爆写配额）。
+  //   改后一次 add({ data: [...] }) 落一整批（云数据库原生支持数组批量插入）。
+  const eventDocs = eventList.map((evt) => ({
+    openid: OPENID,
+    title: String(evt.title).slice(0, 100),
+    startTime: evt.startTime,
+    endTime: evt.endTime || null,
+    location: evt.location ? String(evt.location).slice(0, MAX_LOCATION_LEN) : null,
+    source: evt.source ? String(evt.source).slice(0, MAX_SOURCE_LEN) : null,
+    status: 'confirmed',
+    createTime: now
+  }));
+  if (eventDocs.length > 0) {
+    await db.collection('events').add({ data: eventDocs });
+    saved += eventDocs.length;
   }
 
-  for (const todo of todos) {
-    await db.collection('todos').add({
-      data: {
-        openid: OPENID,
-        title: String(todo.title).slice(0, 100),
-        dueDate: todo.dueDate || null,
-        source: todo.source || null,
-        status: 'confirmed',
-        createTime: now
-      }
-    });
-    saved += 1;
+  const todoDocs = todoList.map((todo) => ({
+    openid: OPENID,
+    title: String(todo.title).slice(0, 100),
+    dueDate: todo.dueDate || null,
+    source: todo.source ? String(todo.source).slice(0, MAX_SOURCE_LEN) : null,
+    status: 'confirmed',
+    createTime: now
+  }));
+  if (todoDocs.length > 0) {
+    await db.collection('todos').add({ data: todoDocs });
+    saved += todoDocs.length;
   }
 
   if (wantsCollection) {
@@ -79,7 +139,7 @@ exports.main = async (event) => {
         title: String(collection.title).slice(0, 100),
         summary: String(collection.summary).slice(0, 300),
         tags: Array.isArray(collection.tags) ? collection.tags.slice(0, 5).map(String) : [],
-        url: collection.url || null,
+        url: collection.url ? String(collection.url).slice(0, MAX_URL_LEN) : null,
         sourceType: ['article', 'message', 'link'].includes(collection.sourceType)
           ? collection.sourceType
           : 'message',
@@ -89,5 +149,11 @@ exports.main = async (event) => {
     saved += 1;
   }
 
-  return { saved };
+  // 如实上报截断：前端能区分「全存下了」与「只存下了前 N 条」。
+  // 成功路径不返回 degraded（成功就是成功），失败一律抛错，不存在「失败伪装成 0 条」。
+  return {
+    saved,
+    truncated: dropped.events > 0 || dropped.todos > 0,
+    dropped
+  };
 };

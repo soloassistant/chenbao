@@ -6,12 +6,23 @@
  */
 import Taro from '@tarojs/taro';
 import dayjs from 'dayjs';
-import { LEARN_LANGS, LearnLangId, type LearnCourse } from '@/data/learn';
+import { LEARN_LANGS, LearnLangId, type LearnCourse, type LearnWord } from '@/data/learn';
 import { createStreakEngine, toStreakDateStr } from './readStreak';
 import { currentMonth } from './date';
+import {
+  srsNext,
+  isDue,
+  isMastered,
+  SRS_INTERVALS,
+  type LearnTrack,
+  type SrsGrade,
+  type SrsState
+} from './learnSrs';
 
 /** 语种 id 类型：对外转发导出，页面可直接从 utils/learn 引用 */
 export type { LearnLangId };
+export type { LearnTrack, SrsGrade, SrsState };
+export { SRS_INTERVALS, srsNext, isDue, isMastered };
 
 const LEARN_STORE_KEY = 'learnStore';
 const DAY_LIMIT = 180;
@@ -76,6 +87,12 @@ export interface LearnStore {
   activeLang?: LearnLangId;
   /** 练习统计（语法/听力/口语）：courseId -> 各类最高得分 */
   drill?: Record<string, Record<DrillKind, number>>;
+  /** 词汇记忆状态（SRS）：wordId -> 记忆阶段/到期时间（2026-11-27 新增，向后兼容：可缺省） */
+  words?: Record<string, import('./learnSrs').SrsState>;
+  /** 学习板块（2026-11-27）：语言学习 / 学科学习 的当前板块 */
+  track?: import('./learnSrs').LearnTrack;
+  /** 累计经验（2026-11-27）：多邻国式激励；只在真实学习动作后累加，不做假分 */
+  xp?: number;
 }
 
 /** 练习类型：语法填空 / 听力选义 / 口语跟读 */
@@ -108,7 +125,10 @@ export function readLearnStore(): LearnStore {
               : { month: '', used: 0, dates: [] }
         },
         activeLang: raw.activeLang,
-        drill: raw.drill && typeof raw.drill === 'object' ? raw.drill : {}
+        drill: raw.drill && typeof raw.drill === 'object' ? raw.drill : {},
+        words: raw.words && typeof raw.words === 'object' ? raw.words : {},
+        track: raw.track === 'subject' ? 'subject' : raw.track === 'language' ? 'language' : undefined,
+        xp: typeof raw.xp === 'number' && Number.isFinite(raw.xp) ? Math.max(0, Math.round(raw.xp)) : 0
       };
     }
   } catch (err) {
@@ -117,7 +137,10 @@ export function readLearnStore(): LearnStore {
   return {
     progress: {},
     streak: { days: [], freeze: { cards: 0, granted: 0, usedDates: [] }, makeup: { month: '', used: 0, dates: [] } },
-    drill: {}
+    drill: {},
+    words: {},
+    track: undefined,
+    xp: 0
   };
 }
 
@@ -170,7 +193,14 @@ export function markWords(courseId: string, wordIds: string[], learned: boolean)
 export function setCourseCompleted(courseId: string, completed: boolean, totalWords: number) {
   const store = readLearnStore();
   const cur = store.progress[courseId] || { learned: [] };
-  store.progress[courseId] = { ...cur, completed: completed && cur.learned.length >= totalWords };
+  store.progress[courseId] = {
+    ...cur,
+    completed: completed && cur.learned.length >= totalWords,
+    // 2026-11-29（G14）：改了内容就要刷新时间戳。
+    // 课程进度是条目级合并的 map 值，时间字段是 lastAt —— 不刷新的话，
+    // 「标记完成」与另一端的改动会被判成「同一时刻的两次修改」⇒ 误报冲突。
+    lastAt: new Date().toISOString()
+  };
   writeLearnStore(store);
 }
 
@@ -391,7 +421,146 @@ export function addDrillResult(courseId: string, kind: DrillKind, scorePct: numb
   checkInToday();
 }
 
-/** 读取某课练习最高分（无记录返回 0） */
-export function getDrillScore(courseId: string, kind: DrillKind): number {
-  return readLearnStore().drill?.[courseId]?.[kind] || 0;
-}
+  /** 读取某课练习最高分（无记录返回 0） */
+  export function getDrillScore(courseId: string, kind: DrillKind): number {
+    return readLearnStore().drill?.[courseId]?.[kind] || 0;
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 词汇记忆（SRS）—— 2026-11-27：学习页重组为两条赛道后，
+   * 词汇从"课程里翻卡片"变成**每天有到期队列**的一等公民。
+   * 核心判定在 utils/learnSrs.ts（纯函数，可被门禁编译后直接跑）；
+   * 这里只负责读写存储与组装队列。
+   * ------------------------------------------------------------------ */
+
+  /** 取全部词汇记忆状态 */
+  export function getWordsSrsMap(): Record<string, SrsState> {
+    return readLearnStore().words || {};
+  }
+
+  /** 取单个词的记忆状态 */
+  export function getWordSrs(wordId: string): SrsState | undefined {
+    return readLearnStore().words?.[wordId];
+  }
+
+  /**
+   * 记录一次评分（百词斩四档），并同步课程进度：
+   * 「记住了 / 太简单」算已掌握，「忘了 / 有点难」不算。
+   */
+  export function gradeWord(
+    wordId: string,
+    grade: SrsGrade,
+    courseId?: string,
+    now: number = Date.now()
+  ): SrsState {
+    const store = readLearnStore();
+    const words = store.words || {};
+    const next = srsNext(words[wordId], grade, now);
+    words[wordId] = next;
+    store.words = words;
+    writeLearnStore(store);
+    if (courseId) {
+      const known = grade === 'good' || grade === 'easy';
+      markWords(courseId, [wordId], known);
+    }
+    return next;
+  }
+
+  /** 该语种的全部词（按课程顺序） */
+  export function getLangWords(langId: LearnLangId): { word: LearnWord; courseId: string; courseTitle: string }[] {
+    const lang = LEARN_LANGS.find((l) => l.id === langId) || LEARN_LANGS[0];
+    const out: { word: LearnWord; courseId: string; courseTitle: string }[] = [];
+    for (const level of lang.levels) {
+      for (const course of level.courses) {
+        for (const word of course.words) out.push({ word, courseId: course.id, courseTitle: course.title });
+      }
+    }
+    return out;
+  }
+
+  /**
+   * 今日队列：新词 + 到期复习词（百词斩式"今天学这些"）。
+   *  - newWords：该语种还没学过的词，按课程顺序
+   *  - reviewWords：到期（dueAt <= now）的已学词
+   * 每天新词上限 DAILY_NEW_LIMIT（避免一天灌 100 个词，等于没记）。
+   */
+  export const DAILY_NEW_LIMIT = 12;
+
+  export interface DailyWordQueue {
+    newWords: LearnWord[];
+    reviewWords: LearnWord[];
+    /** 新词所属课程（用于回写进度） */
+    courseOf: Record<string, string>;
+    dueCount: number;
+    newCount: number;
+  }
+
+  export function getDailyWordQueue(langId: LearnLangId, now: number = Date.now()): DailyWordQueue {
+    const all = getLangWords(langId);
+    const srs = getWordsSrsMap();
+    const courseOf: Record<string, string> = {};
+    const newWords: LearnWord[] = [];
+    const reviewWords: LearnWord[] = [];
+    for (const item of all) {
+      courseOf[item.word.id] = item.courseId;
+      const st = srs[item.word.id];
+      if (!st) {
+        if (newWords.length < DAILY_NEW_LIMIT) newWords.push(item.word);
+      } else if (isDue(st, now)) {
+        reviewWords.push(item.word);
+      }
+    }
+    return {
+      newWords,
+      reviewWords,
+      courseOf,
+      dueCount: reviewWords.length,
+      newCount: newWords.length
+    };
+  }
+
+  /** 语种维度词汇统计（今日待复习 / 未学总数 / 已掌握） */
+  export function getLangWordStats(langId: LearnLangId, now: number = Date.now()) {
+    const all = getLangWords(langId);
+    const srs = getWordsSrsMap();
+    let due = 0;
+    let unseen = 0;
+    let mastered = 0;
+    for (const item of all) {
+      const st = srs[item.word.id];
+      if (!st) unseen += 1;
+      else {
+        if (isDue(st, now)) due += 1;
+        if (isMastered(st)) mastered += 1;
+      }
+    }
+    return { total: all.length, due, unseen, mastered };
+  }
+
+  /** 当前赛道（语言学习 / 学科学习） */
+  export function getLearnTrack(): LearnTrack {
+    return readLearnStore().track || 'language';
+  }
+
+  export function setLearnTrack(track: LearnTrack) {
+    const store = readLearnStore();
+    store.track = track;
+    writeLearnStore(store);
+  }
+
+  /**
+   * 累计经验（2026-11-27）：多邻国式激励。
+   * 只在**真实学习动作**后累加（评了一个词 / 完成一课），不做假分、不做签到送分。
+   */
+  export function addXp(amount: number): number {
+    if (!Number.isFinite(amount) || amount <= 0) return getTotalXp();
+    const store = readLearnStore();
+    store.xp = Math.max(0, Math.round((store.xp || 0) + amount));
+    writeLearnStore(store);
+    return store.xp;
+  }
+
+  export function getTotalXp(): number {
+    const xp = readLearnStore().xp;
+    return typeof xp === 'number' && Number.isFinite(xp) ? xp : 0;
+  }

@@ -22,8 +22,9 @@ export default [
     file: 'src/services/cloudSync.ts',
     // 锚点要**唯一**：只写 `'mb_locked_price'` 会在 REMOVE_PLACEHOLDER 里再命中一次
     // ⇒ 框架报「锚点出现 2 次」直接拒绝执行这条变异（实测踩过）。
-    from: "  'mb_locked_price'       // 早鸟终身锁价",
-    to: "  // 'mb_locked_price'       // 早鸟终身锁价",
+    // 行内逗号/注释随 2026-10-30 改动变过，锚点只取到注释开头
+    from: "  'mb_locked_price',      // 早鸟终身锁价",
+    to: "  // 'mb_locked_price',      // 早鸟终身锁价",
     cmd: 'node .tools/verify-h5-coverage.mjs'
   },
   {

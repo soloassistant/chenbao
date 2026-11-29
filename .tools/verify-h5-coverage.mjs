@@ -59,7 +59,9 @@ const CROSS_DEVICE_KEYS = [
   'mb-prefs', 'mb_personalization', 'ai_chat_usage', 'notify-log', 'mb_tts_voice',
   'mb_renew_remind', 'mb_renew_remind_day', 'mb_locked_price',
   // 2026-10-31：追踪关键词（用户盯的词，跨设备一致）
-  'intel-watchlist'
+  'intel-watchlist',
+  // 2026-11-29：题库与答题进度接入跨设备同步（G14，豁免的「到期条件」已到）
+  'questionBank', 'questionBankProgress'
 ];
 
 /** **不该**上云的键：合规同意 / 设备级引导 / 实验分流 / 缓存 / 派生值。逐个都有理由。 */
@@ -79,6 +81,10 @@ const DEVICE_ONLY_KEYS = {
   'sxm-phone-bind-dismissed': '绑定引导状态（设备级）',
   'sxm-remember-login': '记住登录（会话/设备级）',
   'sxm-dial-code': '拨号区号偏好（设备级）',
+  // 2026-11-27：记账「数据来源授权」记录（utils/ledgerAuth.ts）。
+  //   授权 = 「**这台设备**上我允许它处理哪类账单」的同意，不是账目内容 ⇒ 必须设备级：
+  //   跟着账号同步会把 A 设备的授权带到 B 设备，等于替用户在新设备上开了权限。
+  'mb_ledger_sources': '记账数据来源授权（设备级同意态；同步等于替用户在新设备开权限）',
   'llm-conversation-id': '对话会话 id（会话级）',
   'mb-cat-affinity-ab': 'A/B 分流计数器（代码注释已写明不上云）',
   'briefing-archive': '晨报定版存档，近 7 天回看（端上体验；整包体积大，跨端收益低——用户核心数据已由各自的 SYNC 键同步）',
@@ -95,15 +101,15 @@ const DEVICE_ONLY_KEYS = {
   // 2026-11-04：界面搜索历史与健康数据单独同意（合规数据，绝不上云）
   'library-search-history': '检索历史（设备级缓存，换设备无意义）',
   'health-data-consent': '健康数据单独同意（合规，设备级，不可上云）',
-  // 2026-11-05：题库本地仓储（PR-2 只落本地层；跨端同步留待单独 PR 接入 SYNC_KEYS）
-  // ⏳ **到期条件（不是永久豁免）**：题库接入 cloudSync / SYNC_KEYS 的那一笔 PR 必须**同时删除本条目**
-  //    并把它挪进 CROSS_DEVICE_KEYS —— 否则题库会永久跳过「换设备是否失忆」的覆盖检查。
-  //    约束写在 AGENTS.md §6.2「豁免必须带到期条件」。
-  questionBank: '题库本地仓储，PR-2 只做本地 CRUD 与迁移骨架、尚未接入 cloudSync（到期条件见上方注释）',
-  // 2026-11-05：题库答题记录 / 错题本（接入批次 5/6）。与本机题库同源，答题记录先只落本机。
-  // ⏳ **到期条件**：题库进度接入 cloudSync / SYNC_KEYS 的那一笔 PR 必须同时删除本条目并挪进
-  //    CROSS_DEVICE_KEYS —— 否则错题本会永久跳过「换设备是否失忆」的检查。
-  questionBankProgress: '题库答题记录 / 错题本（设备级，未接入 cloudSync；到期条件见上方注释）',
+    // 2026-11-05：题库本地仓储（PR-2 只落本地层；跨端同步留待单独 PR 接入 SYNC_KEYS）
+    // ⏳ **到期条件（不是永久豁免）**：题库接入 cloudSync / SYNC_KEYS 的那一笔 PR 必须**同时删除本条目**
+    //    并把它挪进 CROSS_DEVICE_KEYS —— 否则题库会永久跳过「换设备是否失忆」的覆盖检查。
+    //    约束写在 AGENTS.md §6.2「豁免必须带到期条件」。
+    // ✅ 2026-11-29：到期条件已到 —— questionBank 已接入 SYNC_KEYS，条目已移入 CROSS_DEVICE_KEYS。
+    // 2026-11-05：题库答题记录 / 错题本（接入批次 5/6）。与本机题库同源，答题记录先只落本机。
+    // ⏳ **到期条件**：题库进度接入 cloudSync / SYNC_KEYS 的那一笔 PR 必须同时删除本条目并挪进
+    //    CROSS_DEVICE_KEYS —— 否则错题本会永久跳过「换设备是否失忆」的检查。
+    // ✅ 2026-11-29：到期条件已到 —— questionBankProgress 已接入 SYNC_KEYS，条目已移入 CROSS_DEVICE_KEYS。
   // 2026-11-08：模拟考会话（真题库 → 组卷 → 作答 → 成绩的那条链）。
   //   一次性会话：卷面快照 + 当场作答 + 开始时间戳。**刻意不跨设备同步** —— 换设备续考
   //   没有产品价值（计时起点与已答题都断档），而且会话体量随题量增长。

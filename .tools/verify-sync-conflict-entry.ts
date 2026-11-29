@@ -5,6 +5,9 @@ import {
   stableStringify,
   valueHash,
   classifyPull,
+  classifyPullWithSkew,
+  estimateClockSkew,
+  isClockSkewed,
   mergeConflicts,
   withoutConflicts
 } from '@/utils/syncConflict';
@@ -67,6 +70,56 @@ const out = {
       { key: 'b', remoteTs: 1, remoteValue: 1, localTs: 10, at: 1 }
     ],
     ['a']
-  ).map((c) => c.key)
+  ).map((c) => c.key),
+  // 5. G12（2026-11-27）：时钟偏差 ⇒ 不许静默覆盖
+  //   偏差估计：取中位数（抗离群），正数 = 设备快
+  skewNormal: estimateClockSkew([
+    { clientTs: 1000000, serverTs: 1000100 },
+    { clientTs: 2000000, serverTs: 2000200 }
+  ]),
+  skewDeviceAhead: estimateClockSkew([
+    { clientTs: 1000000, serverTs: 1000000 - 3600000 }, // 设备快 1 小时
+    { clientTs: 2000000, serverTs: 2000000 - 3600000 }
+  ]),
+  skewWithOutlier: estimateClockSkew([
+    { clientTs: 1000000, serverTs: 1000100 },
+    { clientTs: 2000000, serverTs: 2000200 },
+    { clientTs: 3000000, serverTs: 3000000 - 86400000 } // 一行离群（网络/并发）
+  ]),
+  skewEmpty: estimateClockSkew([]),
+  // 偏差阈值判定
+  skewedSmall: isClockSkewed(60 * 1000),
+  skewedBig: isClockSkewed(60 * 60 * 1000),
+  // 判定降级：本地干净 + 远端更新 + 偏差过大 ⇒ 不覆盖，改成冲突交人裁决
+  pullOverwriteCleanSkewed: classifyPullWithSkew({
+    remoteTs: 300,
+    metaTs: 200,
+    localValue: { v: 1 },
+    confirmedHash: valueHash({ v: 1 }),
+    skewMs: 60 * 60 * 1000
+  }),
+  pullOverwriteCleanNotSkewed: classifyPullWithSkew({
+    remoteTs: 300,
+    metaTs: 200,
+    localValue: { v: 1 },
+    confirmedHash: valueHash({ v: 1 }),
+    skewMs: 30 * 1000
+  }),
+  // 偏差过大时，restore（本地没这个键）仍照旧：用远端填上不破坏任何东西
+  pullRestoreSkewed: classifyPullWithSkew({
+    remoteTs: 300,
+    metaTs: 200,
+    localValue: undefined,
+    confirmedHash: undefined,
+    skewMs: 60 * 60 * 1000
+  }),
+  // 偏差过大时，skip（远端不比本地新）仍照旧：不破坏
+  pullSkipSkewed: classifyPullWithSkew({
+    remoteTs: 100,
+    metaTs: 200,
+    localValue: { v: 1 },
+    confirmedHash: 'zzz',
+    skewMs: 60 * 60 * 1000
+  })
 };
 console.log(JSON.stringify(out));

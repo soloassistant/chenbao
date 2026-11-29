@@ -17,7 +17,7 @@ import { NAV_MAIN, NAV_MORE, type Item as NavItem } from '@/components/DesktopNa
 import { recordBriefingArchive } from '@/utils/briefingArchive';
 import { matchWatchItems } from '@/utils/intelWatch';
 import { readWatchKeywords } from '@/utils/intelWatchStore';
-import { resolveIntelGroups, safeMediaUrl } from '@/utils/intelGroups';
+import { resolveIntelGroups, resolveIntelGroupTitle, safeMediaUrl } from '@/utils/intelGroups';
 import type { IntelSourceRef } from '@/utils/intelGroups';
 import { formatPlayCount } from '@/utils/videoNews';
 import type { VideoNewsItem } from '@/utils/videoNews';
@@ -68,6 +68,7 @@ import { readPrefs } from '@/utils/prefs';
 import shareCover from '@/assets/share-cover.png';
 // 订阅模板 id 集中配置（上线三件事）：空串 = 未配置，promptSubscribe 内部 noop
 import { SUBSCRIBE_CONFIGURED, SUBSCRIBE_TEMPLATE_ID } from '@/config/subscribe';
+import FlowNextSteps from '@/components/FlowNextSteps';
 import styles from './index.module.scss';
 
 const isWeapp = process.env.TARO_ENV === 'weapp';
@@ -321,6 +322,13 @@ function BriefingPage() {
   const habitToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // briefing 引用：useDidShow 时可能尚未拿到最新 briefing，用 ref 兜住「返回页面」场景
   const briefingRef = useRef<Briefing | null>(null);
+  /**
+   * ★ 2026-11-29 手动刷新的 in-flight 守卫。
+   * 改前行为：🔄 按钮直接 `loadBriefing(true)`，**没有并发守卫** ⇒ 连点几下就并发触发
+   * 多个 apiGetBriefing（云函数被重复调用、响应乱序时后到的旧响应会覆盖新数据）。
+   * 参照 library 页 218 / 579-580 的 refreshingRef 模式（同一仓已有先例）。
+   */
+  const refreshingRef = useRef(false);
 
 
   // 转发分享（F30）：带品牌分享封面
@@ -448,6 +456,23 @@ function BriefingPage() {
     },
     [t, runHabitGuard]
   );
+
+  /**
+   * ★ 2026-11-29 手动刷新（🔄 按钮）的入口。
+   *
+   * 改前行为：按钮直接 `loadBriefing(true)`，**无 in-flight 守卫** ⇒ 连点会并发触发
+   * 多个 apiGetBriefing（云函数被重复调用；响应乱序时旧响应会覆盖新数据）。
+   * 现在有 refreshingRef 守卫：已经在飞就直接返回。
+   */
+  const handleRefreshBriefing = useCallback(async () => {
+    if (refreshingRef.current) return;
+    refreshingRef.current = true;
+    try {
+      await loadBriefing(true);
+    } finally {
+      refreshingRef.current = false;
+    }
+  }, [loadBriefing]);
 
   /**
    * 突发可见性（2026-11-19）：BurstBanner 只在打开页面时评估一次，
@@ -1140,7 +1165,10 @@ function BriefingPage() {
       const ref = group?.items?.[itemIndex];
       if (!ref) return;
       Taro.showModal({
-        title: group.title,
+        // ★ 2026-11-29 英文界面漏中文：group.title 是本地兜底分组的中文常量
+        //   （科技前沿 / 综合资讯 …），此前弹窗标题直接原样显示 ⇒ 英文界面露中文。
+        //   现在统一按 INTEL_GROUP_TITLE_KEYS 覆盖（云端 LLM 标题不在表内 → 原样显示）。
+        title: resolveIntelGroupTitle(group.title, t),
         content: `${ref.text}\n\n${t('briefing.refSource', { source: ref.source })}`,
         showCancel: false
       });
@@ -1393,12 +1421,26 @@ function BriefingPage() {
                 {isSpeaking ? '⏹' : '🔊'}
               </Button>
             ) : null}
-            <Button className={styles.searchButton} onClick={handleGoSearch}>
+            {/* ★ 2026-11-29 无障碍：这两个按钮**只画了一个 emoji**，此前没有 aria-label。
+                Taro 在 H5 下拿 textContent 兜底当无障碍名 ⇒ 实测 DOM 是 aria-label="🔍"，
+                读屏念的是「放大镜」而不是「搜索」。同页紧邻的音频按钮本来就有 aria-label
+                ⇒ 这是漏写，不是设计。两条都补上可读名（中英各一条）。 */}
+            <Button
+              className={styles.searchButton}
+              onClick={handleGoSearch}
+              aria-label={t('briefing.searchBtn')}
+            >
               🔍
             </Button>
             {/* ⑤ 手动刷新（竞品倒推 2026-10-25，SmartNews 模式）：force=true 跳过当日缓存重拉。
-                与下拉刷新同一通道；不加 loading 转圈（apiGetBriefing 秒级返回,骨架已有） */}
-            <Button className={styles.searchButton} onClick={() => void loadBriefing(true)}>
+                与下拉刷新同一通道；不加 loading 转圈（apiGetBriefing 秒级返回,骨架已有）。
+                ★ 2026-11-29 加 in-flight 守卫（refreshingRef）：此前无守卫，可连点并发触发
+                多个 apiGetBriefing（参照 library 页 218/579-580 的 refreshingRef 模式）。 */}
+            <Button
+              className={styles.searchButton}
+              onClick={() => void handleRefreshBriefing()}
+              aria-label={t('briefing.refreshBtn')}
+            >
               🔄
             </Button>
           </View>
@@ -1913,7 +1955,7 @@ function BriefingPage() {
         <View style={{ margin: `0 ${r2r(32)} ${r2r(24)}`, background: 'var(--dm-bg-card, #fff)', border: '1rpx solid var(--card-border, rgba(29,33,41,0.06))', borderRadius: r2r(24), padding: r2r(24) }}>
           <View style={{ display: 'flex', alignItems: 'center', gap: r2r(12) }}>
             <Text style={{ fontSize: r2r(32), fontWeight: '600', flex: 1 }}>{t('briefing.quoteTitle')}</Text>
-            <Text style={{ fontSize: r2r(24), color: 'var(--brand-strong, #c7371a)' }} onClick={() => setQuoteOpen(!quoteOpen)}>
+            <Text className={styles.quoteManageBtn} style={{ fontSize: r2r(24), color: 'var(--brand-strong, #c7371a)' }} onClick={() => setQuoteOpen(!quoteOpen)}>
               {quoteOpen ? t('briefing.quoteManageClose') : t('briefing.quoteManage')}
             </Text>
           </View>
@@ -2121,6 +2163,15 @@ function BriefingPage() {
 
       {/* C-02 位置权限说明弹窗：仅用户点击定位时触发，App 启动不弹 */}
       <PermissionDialog visible={showLocDialog} name='location' onAgree={handleLocAgree} onCancel={handleLocCancel} />
+
+      {/* 「接下来」区块（2026-11-28 布局修正）：原来挂在 root(.page) 的**最后**，即
+          桌面三栏(≥1024px) flex 行里的**第 4 个子项** —— 它被排到右栏**外侧**、
+          压成一条窄列（实测 1440 下宽 133px，还把主列从 673px 挤到 458px）。
+          改挂在主列末尾：宽度自动等于主列宽（内容下方的整条横幅），右栏也不再被它挤。
+          移动端 .page 是块级流、主列宽度=页面内容宽 ⇒ 移动端观感与之前完全一致。 */}
+      <View className={styles.flowSlot}>
+        <FlowNextSteps from='briefing' />
+      </View>
       </View>
 
       {/* 桌面端右栏（≥1024px 才显示，移动端 display:none）：天气卡（真实 briefing.intel.weather）
