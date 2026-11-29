@@ -471,6 +471,7 @@
 
 /* J9：筛选条右侧的「来源 ⚙」一键入口 */
 .sourceEntry {
+  min-width: 44PX; /* 命中区实测补宽：文字链宽度不足 44 */
   flex-shrink: 0;
   // 2026-11-04：72rpx（375 下 36px）+描边仍不足 44px；视觉保持，外扩到 44
   @include hit-expand-min(44PX, 8PX);

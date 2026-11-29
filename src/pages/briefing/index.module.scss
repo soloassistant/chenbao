@@ -630,6 +630,7 @@
    修法与 .proBadge / .intelNoteCta 同一范式：提到实尺寸 44PX。
    字号仍由内联 fontSize 控制（类里不写 font-size）⇒ 视觉只多出上下留白，字号不变。 */
 .quoteManageBtn {
+  min-width: 44PX; /* 命中区实测补宽：文字链宽度不足 44 */
   display: inline-flex;
   align-items: center;
   min-height: 44PX;

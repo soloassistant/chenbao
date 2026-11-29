@@ -147,6 +147,7 @@ $paper-active-ink: #a82c13;
 }
 
 .unitChip {
+  min-height: 44PX; /* 命中区实测补宽：文字链宽度不足 44 */
   @include hit-expand-min(44PX, 0);
   display: flex;
   flex-direction: column;

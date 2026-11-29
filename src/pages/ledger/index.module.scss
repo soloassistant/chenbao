@@ -709,6 +709,7 @@ $fab-right-1200: max(48PX, calc((100vw - 1408PX) / 2)); // = max(32+16, (100vw-1
 }
 
 .dataToolLink {
+  min-width: 44PX; /* 命中区实测补宽：文字链宽度不足 44 */
   display: inline-flex;
   align-items: center;
   /* 命中区：实尺寸 44PX（不用透明外扩） */
