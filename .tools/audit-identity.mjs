@@ -115,6 +115,17 @@ const deleteCollections = [...delListRaw.matchAll(/'([^']+)'/g)].map((m) => m[1]
 // **非文档删除**分支 —— 它不在上面的文档清单里，但同样是注销覆盖。识别依据：
 // collection('redeemCodes') 与 _.pull 在同一源文件内同时出现，缺一个即视为未覆盖。
 const pullCovered = /collection\('redeemCodes'\)[\s\S]*?_\.pull\(/.test(delSrc) ? ['redeemCodes'] : [];
+// 2026-11-29：deleteAccount 还有**独立删除分支**（不在 collections 数组里）：
+//   refund_attempts 走 `collection('refund_attempts').where({ openid: OPENID }).remove()`。
+//   它不在数组里是因为另一条门禁（verify-cloudfunctions-flow 的「注销清单 ↔ 写入点」
+//   静态对齐扫描器）认不出「openid 写在调用处 meta 里」的写入形态
+//   ⇒ 塞进数组会被那条判成「写错名字 / 无任何写入点」而假红（实测 382/1）。
+//   但它**确实是**注销覆盖 ⇒ 审计必须认出来，否则会把这个正确的修复报成「漏删」。
+//   识别依据：同一源文件里出现 collection('X') + where({…openid…}) + remove()。
+const branchCovered = [];
+for (const m of delSrc.matchAll(/collection\('([^']+)'\)\s*\.where\(\{[^}]*openid[^}]*\}\)\s*\.remove\(\)/g)) {
+  if (!deleteCollections.includes(m[1]) && !branchCovered.includes(m[1])) branchCovered.push(m[1]);
+}
 
 // H5 传输层白名单
 const dsSrc = read('src/services/dataSource.ts');
@@ -218,12 +229,13 @@ const rows = [...collections.keys()].sort().map((c) => {
   const identity = rec.ownerId && rec.openid ? 'openid+owner_id' : rec.ownerId ? 'owner_id' : rec.openid ? 'openid' : '(按 _id)';
   const inDel = deleteCollections.includes(c);
   const pullHit = pullCovered.includes(c);
+  const branchHit = branchCovered.includes(c);
   const h5Reachable = rec.writers.size > 0 && [...rec.writers].some((w) => rpcAllow.includes(w));
   return {
     collection: c,
     identity,
     writers: [...rec.writers].sort().join(','),
-    weappDelete: inDel ? 'yes' : pullHit ? 'pull' : 'NO',
+    weappDelete: inDel ? 'yes' : pullHit ? 'pull' : branchHit ? 'branch' : 'NO',
     h5Reachable: h5Reachable ? 'yes' : 'NO'
   };
 });
@@ -238,7 +250,8 @@ for (const r of rows) {
 // 只有**含个人身份字段**的集合才属于「该不该删」的范围；
 // 判据是「非豁免就必须在注销清单里」——宁可多删，不许默默漏人。
 const leakedForWeapp = [...collections.keys()]
-  .filter((c) => !PERSONAL_EXEMPT.has(c) && !deleteCollections.includes(c) && !pullCovered.includes(c))
+  .filter((c) => !PERSONAL_EXEMPT.has(c) && !deleteCollections.includes(c) && !pullCovered.includes(c)
+    && !branchCovered.includes(c))
   .sort();
 const nonPersonal = [...PERSONAL_EXEMPT.keys()].filter((c) => collections.has(c));
 const h5OwnTables = h5Tables.filter((t) => t !== 'kv_clear');
