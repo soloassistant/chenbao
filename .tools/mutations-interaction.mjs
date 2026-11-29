@@ -191,8 +191,9 @@ export default [
       // M103 组：提示词里的编号范围写死 1-8（与守卫上界不再同源）
       label: '提示词里的 ref 范围写死 1-8（不再用窗口常量）',
       file: 'cloudfunctions/webSearch/index.js',
-      from: "（1-' + LLM_MATERIAL_WINDOW + '）",
-      to: '（1-8）',
+      // ① items 与 groups 两处都写 ref 范围 ⇒ 带上「① items」这一句才唯一
+      from: "ref 填该条依据的素材编号（1-' + LLM_MATERIAL_WINDOW + '）；",
+      to: "ref 填该条依据的素材编号（1-8）；",
       cmd: 'node .tools/verify-interaction-fixes.mjs'
     },
     {

@@ -428,6 +428,13 @@ if (UPDATE) {
 }
 
 const ovTotal = Object.values(next.overlaps).reduce((a, b) => a + b, 0);
+// 所有目标键都因「应用没起来」被跳过 ⇒ 没有任何测量，必须 SKIP(2)，
+// 否则在无 dist 的 CI 变异任务里会输出 PASS，让变异用例变成 NOT-CAUGHT。
+if (next.total === 0 && skipped > 0) {
+  console.log(`SKIP：${skipped} 个键全部未测量（应用没起来），本次不做判定`);
+  process.exit(2);
+}
+
 console.log(`\n有效命中区 <44：本次 ${next.total} / 基线 ${baseline.total}；命中区相交 ${ovTotal} 对 / 基线 ${Object.values(baseline.overlaps || {}).reduce((a, b) => a + b, 0)} 对；新增超标 ${regressions} 组${skipped ? `；本次跳过 ${skipped} 个键（应用没起来）` : ''}`);
 // 仍然存在的相交要能一眼看见（不只在 FAIL 时）⇒ 门禁要能回答"还剩什么"
 const leftovers = Object.keys(next.overlaps).filter((k) => next.overlaps[k] > 0);
