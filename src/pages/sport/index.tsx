@@ -13,9 +13,10 @@
  */
 import classnames from 'classnames';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Image } from '@tarojs/components';
+import { View, Text } from '@tarojs/components';
 import Taro, { useDidShow } from '@tarojs/taro';
 import { useT } from '@/store/language';
+import SafeImage from '@/components/SafeImage';
 import { brandVars, useThemeStore, useThemeMode, themeModeClass } from '@/store/theme';
 import {
   DEFAULT_GOAL_KM,
@@ -46,9 +47,6 @@ import {
   hasHealthConsent
 } from '@/services/healthConsent';
 import styles from './index.module.scss';
-
-/** H5 才透传 `decoding`（Taro 的 nativeProps 仅 h5 生效；weapp 走原生图片解码） */
-const isH5 = process.env.TARO_ENV === 'h5';
 
 type ViewName = 'home' | 'recording' | 'detail' | 'records';
 type GeoState = 'idle' | 'waiting' | 'ok' | 'denied' | 'unsupported';
@@ -632,11 +630,13 @@ export default function SportPage() {
             </View>
             {recordingRouteUrl ? (
               <View className={styles.mapBox}>
-                <Image
+                {/* ★ 2026-11-29：裸 `<Image>` → SafeImage（自带 onError→同尺寸占位 / alt / decoding）。
+                    改前加载失败是浏览器破图图标，路线图区直接空一块。 */}
+                <SafeImage
                   className={styles.mapImg}
                   src={recordingRouteUrl}
                   mode='aspectFit'
-                  nativeProps={isH5 ? { decoding: 'async' } : undefined}
+                  alt={t('sport.route')}
                 />
               </View>
             ) : (
@@ -694,11 +694,12 @@ export default function SportPage() {
             </View>
             {detailRouteUrl ? (
               <View className={styles.mapBox}>
-                <Image
+                {/* ★ 2026-11-29：裸 `<Image>` → SafeImage（失败时给同尺寸占位而不是破图） */}
+                <SafeImage
                   className={styles.mapImg}
                   src={detailRouteUrl}
                   mode='aspectFit'
-                  nativeProps={isH5 ? { decoding: 'async' } : undefined}
+                  alt={t('sport.route')}
                 />
               </View>
             ) : (
@@ -710,11 +711,12 @@ export default function SportPage() {
             <Text className={styles.cardLabel}>{t('sport.paceCurve')}</Text>
             {detailPaceUrl ? (
               <View className={styles.curveBox}>
-                <Image
+                {/* ★ 2026-11-29：裸 `<Image>` → SafeImage（失败时给同尺寸占位而不是破图） */}
+                <SafeImage
                   className={styles.curveImg}
                   src={detailPaceUrl}
                   mode='aspectFit'
-                  nativeProps={isH5 ? { decoding: 'async' } : undefined}
+                  alt={t('sport.paceCurve')}
                 />
               </View>
             ) : (

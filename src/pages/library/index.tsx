@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, ScrollView, Input, Image, Button } from '@tarojs/components';
+import { View, Text, ScrollView, Input, Button } from '@tarojs/components';
 import Taro, { useShareAppMessage, useDidHide, useDidShow } from '@tarojs/taro';
 import { isPageForeground } from '@/utils/pageRoute';
 import { useSyncRefresh } from '@/hooks/useSyncRefresh';
@@ -91,7 +91,6 @@ const LOAD_FRESH_MS = 60_000;
 const LIBRARY_PAGE_PATH = '/pages/library/index';
 /** 竞品分析 L1：是否小程序端（决定分享按钮走原生转发还是 H5 复制链接） */
 const isWeapp = process.env.TARO_ENV === 'weapp';
-const isH5 = process.env.TARO_ENV === 'h5';
 /** 竞品分析 X11：未成年人模式屏蔽的话题关键词（命中任一 tag 即过滤） */
 const MINOR_BLOCK_KEYWORDS = ['财经', '股票', '投资', '社会'];
 
@@ -1218,12 +1217,20 @@ function LibraryPage() {
           ) : null}
         </View>
         {item.image ? (
-          <Image
+          // ★ 2026-11-29 布局稳定性 + 失败占位：
+          //   改前行为：`<Image mode='widthFix' className={styles.articleImage} />`，
+          //   而 .articleImage 只有 width:100%（没有 height / aspect-ratio）
+          //   ⇒ widthFix 的高度 = 图片自然高 ⇒ 加载前 0 高、加载后跳（CLS）；
+          //   且**没有 onError、没有 alt** ⇒ 加载失败是浏览器破图图标。
+          //   现在改走 SafeImage（自带 onError→同尺寸占位 / alt / lazyLoad / decoding），
+          //   并复用 .newsImage 的 `aspect-ratio: 16 / 9` 固定占位（成功态与失败态同一个 class
+          //   ⇒ 尺寸一致，不跳版）。mode 从 widthFix 改成 aspectFill：固定比例下按比例裁切。
+          <SafeImage
             src={item.image}
-            mode='widthFix'
-            lazyLoad
-            className={styles.articleImage}
-            nativeProps={isH5 ? { referrerPolicy: 'no-referrer' } : undefined}
+            source={item.source}
+            alt={item.title}
+            mode='aspectFill'
+            className={`${styles.articleImage} ${styles.newsImage}`}
           />
         ) : null}
         {/* 2026-11-03：30 秒 / 3 分钟 / 全文三档，只是同一份文本的不同截断长度。 */}

@@ -34,6 +34,8 @@ import { readUsageSummary } from '@/utils/usageLog';
 import { clearReadStreak, getReadFreezeCards, getReadStreak } from '@/utils/readStreak';
 import { claimH5Order, createH5Order, queryH5Order, readReturnedOrderId, redirectToPayUrl } from '@/services/h5Pay';
 import SubPageHeader from '@/components/SubPageHeader';
+import { useEscapeKey } from '@/hooks/useHotkeys';
+import { lockBackgroundScroll } from '@/utils/scrollRestore';
 import styles from '../mine/index.module.scss';
 import FlowNextSteps from '@/components/FlowNextSteps';
 
@@ -740,6 +742,27 @@ function MembershipPage() {
       }
     });
   };
+
+  /* ================================================================== */
+  /* 弹层：Esc 关闭 + 背景滚动锁（2026-11-29）                          */
+  /* ================================================================== */
+  /**
+   * Esc 关掉当前这一层（改前行为：本页 3 处 docMask **只接了背景点击**，
+   * 按 Esc 毫无反应）。每层各挂一个 useEscapeKey：它内部有层栈，
+   * 只让最上层响应 Esc，多层同开时不会一次关两层。
+   */
+  useEscapeKey(() => setPayGuideOpen(false), payGuideOpen);
+  useEscapeKey(() => setPromoOpen(false), promoOpen);
+  useEscapeKey(() => setDocView(null), docView !== null);
+
+  /**
+   * 弹层打开时锁住背景滚动（改前行为：弹层开着时遮罩下的页面仍能被滚轮滚走）。
+   */
+  const anyDialogOpen = payGuideOpen || promoOpen || docView !== null;
+  useEffect(() => {
+    if (!anyDialogOpen) return;
+    return lockBackgroundScroll();
+  }, [anyDialogOpen]);
 
   return (
     <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>

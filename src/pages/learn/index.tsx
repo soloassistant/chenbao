@@ -3,7 +3,7 @@ import { View, Text } from '@tarojs/components';
 import Taro, { useDidShow } from '@tarojs/taro';
 import { useSyncRefresh } from '@/hooks/useSyncRefresh';
 import classnames from 'classnames';
-import { LEARN_LANGS, LearnLangId, LearnCourse } from '@/data/learn';
+import { LEARN_LANGS, LearnLangId, LearnCourse, learnLevelName, learnCourseTitle, learnCourseTheme } from '@/data/learn';
 import {
   getLangStats,
   getStreak,
@@ -161,12 +161,15 @@ function LearnPage() {
         const total = course.words.length;
         const done = total > 0 && learned >= total;
         const state: 'done' | 'current' | 'locked' = done ? 'done' : unlocked ? 'current' : 'locked';
-        nodes.push({ key: course.id, levelName: level.name, course, learned, state });
+        // ★ 2026-11-29 英文界面漏中文：级别名此前是中文常量（入门 A1 / 冲刺 B1 …），
+        //   英文界面下整条学习路径露中文 ⇒ 按界面语言取 nameEn。
+        nodes.push({ key: course.id, levelName: learnLevelName(level, uiLang), course, learned, state });
         if (!done) unlocked = false;
       }
     }
     return nodes;
-  }, [langId, readLearnStore().progress]);
+  // ★ 2026-11-29：uiLang 进依赖 —— 切语言后级别名要跟着换（此前 deps 里没有它）。
+  }, [langId, uiLang, readLearnStore().progress]);
 
   // 「接下来」跳转需要的参数（2026-11-28 独立复核发现：经组件跳转会丢参）：
   //   courseId —— 课程详情页按 ?courseId= 找课程，缺了就进「课程缺失」空页
@@ -313,9 +316,11 @@ function LearnPage() {
                       if (node.state !== 'locked') openCourse(node.course);
                     }}
                   >
-                    <Text className={styles.pathCourse}>{node.course.title}</Text>
+                    {/* ★ 2026-11-29 英文界面漏中文：课程名 / 副标题此前是中文常量
+                        （问候与自我介绍 / 第一次见面就能开口 …）⇒ 按界面语言取 *En 字段。 */}
+                    <Text className={styles.pathCourse}>{learnCourseTitle(node.course, uiLang)}</Text>
                     <Text className={styles.pathMeta}>
-                      {node.levelName} · {node.course.theme}
+                      {node.levelName} · {learnCourseTheme(node.course, uiLang)}
                     </Text>
                     <View className={styles.pathBar}>
                       <View

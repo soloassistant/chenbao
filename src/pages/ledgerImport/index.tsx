@@ -7,6 +7,7 @@ import { brandVars, themeModeClass, useThemeMode, useThemeStore } from '@/store/
 import { apiLedgerAdd, apiLedgerCategories, apiLedgerEntries, apiLedgerInit } from '@/services/api';
 import { parseLedgerImport, type LedgerImportResult } from '@/utils/ledgerImport';
 import { disabledAttr } from '@/utils/buttonDisabled';
+import type { LedgerEntry } from '@/types';
 import {
   grantLedgerSource,
   listLedgerSources,
@@ -18,10 +19,26 @@ import styles from './index.module.scss';
 
 const isWeapp = process.env.TARO_ENV === 'weapp';
 
+/**
+ * ★ 2026-11-29 单条写入失败记录。
+ * 改前行为：逐条 `await apiLedgerAdd`，失败**静默跳过**，done 阶段只显示成功数
+ * ⇒ **部分失败被吞**，用户以为全部导入了。现在逐条记账，done 阶段报「成功 N / 失败 M」
+ * 并列出失败行（还能只重试失败的那些）。
+ */
+interface LedgerImportFailure {
+  /** 第几条（从 1 开始，与预览列表同序） */
+  row: number;
+  /** 失败原因（可读文案） */
+  note: string;
+  /** 原始条目（供「只重试失败的」用） */
+  entry: LedgerEntry;
+}
+
 type Phase =
   | { kind: 'input' }
   | { kind: 'confirm'; result: LedgerImportResult; sourceName: string }
-  | { kind: 'done'; imported: number };
+  | { kind: 'importing'; done: number; total: number }
+  | { kind: 'done'; imported: number; failed: LedgerImportFailure[] };
 
 /**
  * 记账导入 + 数据来源授权（2026-11-27）。
@@ -121,27 +138,83 @@ function LedgerImportPage() {
     }
   }, [fileBytes, fileName, pasteText, sourceName, t]);
 
-  /** 确认导入：逐条走既有写入通道（apiLedgerAdd）⇒ 同步钩子与统计口径都不需要额外照顾 */
+  /** 确认导入：逐条走既有写入通道（apiLedgerAdd）⇒ 同步钩子与统计口径都不需要额外照顾
+   *
+   *  ★ 2026-11-29 两处补齐：
+   *   ① **「正在导入」阶段 + 进度**：改前没有这一步，页面像卡住了，用户不知道在做什么；
+   *   ② **失败不再静默跳过**：改前 `if (ok) written += 1;` 之外什么都不做，
+   *      部分失败被吞、done 阶段只报成功数。现在逐条记账并报「成功 N / 失败 M」。 */
   const confirmImport = useCallback(async () => {
     if (phase.kind !== 'confirm') return;
     const { result, sourceName: srcName } = phase;
+    const entries = result.entries;
+    const total = entries.length;
+    // 先切到「正在导入」态，让进度先渲染出来（否则 await 期间页面毫无反馈）
+    setPhase({ kind: 'importing', done: 0, total });
     let written = 0;
-    for (const e of result.entries) {
-      const ok = await apiLedgerAdd({
-        amount: e.amount,
-        kind: e.kind,
-        categoryId: e.categoryId,
-        note: e.note,
-        date: e.date
-      });
-      if (ok) written += 1;
+    const failed: LedgerImportFailure[] = [];
+    for (let i = 0; i < entries.length; i++) {
+      const e = entries[i];
+      try {
+        const ok = await apiLedgerAdd({
+          amount: e.amount,
+          kind: e.kind,
+          categoryId: e.categoryId,
+          note: e.note,
+          date: e.date
+        });
+        if (ok) written += 1;
+        else failed.push({ row: i + 1, note: t('ledgerImport.writeRejected'), entry: e });
+      } catch (err) {
+        console.error('[LedgerImport] write row failed:', err);
+        failed.push({ row: i + 1, note: t('ledgerImport.writeRejected'), entry: e });
+      }
+      setPhase({ kind: 'importing', done: i + 1, total });
     }
     // 授权：把这次来源记下来（设备级、不上云、可撤回）
     const name = (srcName || '').trim();
     if (name) grantLedgerSource(name, 'file', t('ledgerImport.sourceDesc'));
     await reload();
-    setPhase({ kind: 'done', imported: written });
-    Taro.showToast({ title: t('ledgerImport.imported', { n: String(written) }), icon: 'success' });
+    setPhase({ kind: 'done', imported: written, failed });
+    // 有失败时**不报成功**（否则「成功 N 条」在吞掉 M 条失败）
+    Taro.showToast({
+      title:
+        failed.length > 0
+          ? t('ledgerImport.importedPartial', { ok: String(written), fail: String(failed.length) })
+          : t('ledgerImport.imported', { n: String(written) }),
+      icon: failed.length > 0 ? 'none' : 'success'
+    });
+  }, [phase, reload, t]);
+
+  /** 只重试上次没写进去的条目（成功的不要重复写） */
+  const retryFailed = useCallback(async () => {
+    if (phase.kind !== 'done' || phase.failed.length === 0) return;
+    const pending = phase.failed;
+    const total = pending.length;
+    setPhase({ kind: 'importing', done: 0, total });
+    const failed: LedgerImportFailure[] = [];
+    let written = 0;
+    for (let i = 0; i < pending.length; i++) {
+      const f = pending[i];
+      const e = f.entry;
+      try {
+        const ok = await apiLedgerAdd({
+          amount: e.amount,
+          kind: e.kind,
+          categoryId: e.categoryId,
+          note: e.note,
+          date: e.date
+        });
+        if (ok) written += 1;
+        else failed.push({ row: f.row, note: t('ledgerImport.writeRejected'), entry: e });
+      } catch (err) {
+        console.error('[LedgerImport] retry row failed:', err);
+        failed.push({ row: f.row, note: t('ledgerImport.writeRejected'), entry: e });
+      }
+      setPhase({ kind: 'importing', done: i + 1, total });
+    }
+    await reload();
+    setPhase({ kind: 'done', imported: phase.imported + written, failed });
   }, [phase, reload, t]);
 
   const handleGrant = useCallback(() => {
@@ -242,9 +315,43 @@ function LedgerImportPage() {
         </View>
       ) : null}
 
+      {/* ★ 2026-11-29：导入中（进度可见）。改前没有这一态，await 期间页面毫无反馈。 */}
+      {phase.kind === 'importing' ? (
+        <View>
+          <Text className={styles.statLine}>{t('ledgerImport.importing')}</Text>
+          <Text className={styles.statLine}>
+            {t('ledgerImport.progress', { done: String(phase.done), total: String(phase.total) })}
+          </Text>
+        </View>
+      ) : null}
+
       {phase.kind === 'done' ? (
         <View>
           <Text className={styles.statLine}>{t('ledgerImport.imported', { n: String(phase.imported) })}</Text>
+          {/* ★ 2026-11-29：失败必须**说出来**。改前只报成功数 ⇒ 部分失败被吞。 */}
+          {phase.failed.length > 0 ? (
+            <View>
+              <Text className={styles.warnLine}>
+                {t('ledgerImport.importedPartial', {
+                  ok: String(phase.imported),
+                  fail: String(phase.failed.length)
+                })}
+              </Text>
+              <Text className={styles.statLine}>
+                {t('ledgerImport.failedTitle', { n: String(phase.failed.length) })}
+              </Text>
+              <ScrollView className={styles.rejectList} scrollY>
+                {phase.failed.slice(0, 20).map((f, i) => (
+                  <Text key={`${f.row}-${i}`} className={styles.rejectLine}>
+                    {t('ledgerImport.failedLine', { row: String(f.row), note: f.note })}
+                  </Text>
+                ))}
+              </ScrollView>
+              <Button className={styles.ghostBtn} onClick={() => void retryFailed()}>
+                {t('ledgerImport.retryFailed')}
+              </Button>
+            </View>
+          ) : null}
           <Button className={styles.primaryBtn} onClick={() => setPhase({ kind: 'input' })}>
             {t('ledgerImport.preview')}
           </Button>

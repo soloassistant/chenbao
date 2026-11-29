@@ -25,6 +25,8 @@ import { fromNow, dayKey } from '@/utils/date';
 import { getActivityLogs } from '@/utils/activityLog';
 import type { ActivityLogItem } from '@/utils/activityLog';
 import { getPersonalization, setPersonalization } from '@/utils/permission';
+import { useEscapeKey } from '@/hooks/useHotkeys';
+import { lockBackgroundScroll } from '@/utils/scrollRestore';
 import { resolveRenewal, shouldRemind } from '@/utils/renewal';
 import { clearMemory, deleteMemory, readMemory, setMemoryEnabled, truncateSummary } from '@/utils/memory';
 import type { MemoryItem, MemoryStore } from '@/utils/memory';
@@ -583,7 +585,7 @@ function MinePage() {
   const handleAvatarTap = () => {
     // 第三项「上传照片」单独放在这一层：Taro H5 的 showActionSheet 上限 6 项，
     // 塞进预设 emoji 那一层会变成 7 项而被 API 拒绝（历史 bug：点更换头像无反应）。
-    Taro.showActionSheet({ itemList: ['更换头像', '浏览历史', t('mine.avatarUpload')] })
+      Taro.showActionSheet({ itemList: [t('mine.avatarChange'), t('mine.browseHistory'), t('mine.avatarUpload')] })
       .then((res) => {
         if (res.tapIndex === 0) doChangeAvatar();
         else if (res.tapIndex === 2) pickAndUploadAvatar();
@@ -867,15 +869,15 @@ function MinePage() {
       title: t('settings.pinReset'),
       content: t('settings.pinResetConfirm'),
       cancelText: t('cancel'),
-      confirmText: '继续',
-      confirmColor: DANGER_COLOR,
-      success: (res) => {
-        if (!res.confirm) return;
-        Taro.showModal({
-          title: '再次确认',
-          content: '确定要重置家长密码吗？重置后未成年人模式将关闭。',
-          cancelText: t('cancel'),
-          confirmText: '确认重置',
+        confirmText: t('mine.continue'),
+        confirmColor: DANGER_COLOR,
+        success: (res) => {
+          if (!res.confirm) return;
+          Taro.showModal({
+            title: t('mine.pinResetAgain'),
+            content: t('mine.pinResetBody'),
+            cancelText: t('cancel'),
+            confirmText: t('mine.pinResetConfirm'),
           confirmColor: DANGER_COLOR,
           success: (res2) => {
             if (!res2.confirm) return;
@@ -1313,6 +1315,38 @@ function MinePage() {
       <View className={styles.rowValue}>{valueNode}</View>
     </View>
   );
+
+  /* ================================================================== */
+  /* 弹层：Esc 关闭 + 背景滚动锁（2026-11-29）                          */
+  /* ================================================================== */
+  /**
+   * Esc 关掉当前这一层（改前行为：本页 5 处 docMask **只接了背景点击**，
+   * 按 Esc 毫无反应 —— 全仓只有 HotkeyHelp 接了 useEscapeKey）。
+   *
+   * 每层各挂一个 useEscapeKey：它内部有层栈，只让**最上层**响应 Esc，
+   * 所以多层同时开着时 Esc 只关最上面那个，不会一次关掉两层。
+   * 关闭动作与「点遮罩」完全一致（同一批 closeXxx），语义不分裂。
+   */
+  useEscapeKey(() => setDocView(null), docView !== null);
+  useEscapeKey(() => closePinOverlay(), pinOverlay !== null);
+  useEscapeKey(() => closeFeedback(), fbOpen);
+  useEscapeKey(() => {
+    if (!tk || tk.sending) return;
+    setTk(null);
+  }, tk !== null);
+  useEscapeKey(() => closeClosureDone(), closeDone !== null);
+  useEscapeKey(() => setPwdOpen(false), pwdOpen);
+
+  /**
+   * 弹层打开时锁住背景滚动（改前行为：本页弹层开着时，遮罩下的页面仍能被滚轮滚走）。
+   * 任一弹层开着就锁，全部关掉才恢复（lockBackgroundScroll 内部按层数计）。
+   */
+  const anyDialogOpen =
+    docView !== null || pinOverlay !== null || fbOpen || tk !== null || closeDone !== null || pwdOpen;
+  useEffect(() => {
+    if (!anyDialogOpen) return;
+    return lockBackgroundScroll();
+  }, [anyDialogOpen]);
 
   return (
     <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>
@@ -1902,7 +1936,7 @@ function MinePage() {
         </View>
         <View className={styles.row}>
           <Text className={styles.rowLabel}>{t('settings.parentPin')}</Text>
-          <Text className={styles.valueText}>{appPrefs.parentPin ? t('settings.parentPinSet') : '未设置'}</Text>
+            <Text className={styles.valueText}>{appPrefs.parentPin ? t('settings.parentPinSet') : t('settings.parentPinNotSet')}</Text>
         </View>
         {appPrefs.parentPin ? (
           <View className={styles.memoryActions}>
@@ -2058,17 +2092,15 @@ function MinePage() {
               {pinOverlay.mode === 'set' ? t('settings.pinSetTitle') : t('settings.pinVerifyTitle')}
             </Text>
             <Text className={styles.pinHint}>
-              {pinOverlay.mode === 'set'
-                ? '设置 4 位数字密码，仅用于家长控制，非安全凭据'
-                : '请输入已设置的 4 位家长密码以关闭未成年人模式'}
-            </Text>
-            <Input
-              className={styles.pinInput}
-              type='number'
-              password
-              maxlength={4}
-              value={pinInput}
-              placeholder='4 位数字'
+                {pinOverlay.mode === 'set' ? t('mine.pinSetupHint') : t('mine.pinEnterHint')}
+              </Text>
+              <Input
+                className={styles.pinInput}
+                type='number'
+                password
+                maxlength={4}
+                value={pinInput}
+                placeholder={t('mine.pinPlaceholder')}
               onInput={(e) => setPinInput(e.detail.value)}
             />
             <View className={styles.pinActions}>

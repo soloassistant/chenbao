@@ -17,7 +17,7 @@ import { NAV_MAIN, NAV_MORE, type Item as NavItem } from '@/components/DesktopNa
 import { recordBriefingArchive } from '@/utils/briefingArchive';
 import { matchWatchItems } from '@/utils/intelWatch';
 import { readWatchKeywords } from '@/utils/intelWatchStore';
-import { resolveIntelGroups, safeMediaUrl } from '@/utils/intelGroups';
+import { resolveIntelGroups, resolveIntelGroupTitle, safeMediaUrl } from '@/utils/intelGroups';
 import type { IntelSourceRef } from '@/utils/intelGroups';
 import { formatPlayCount } from '@/utils/videoNews';
 import type { VideoNewsItem } from '@/utils/videoNews';
@@ -322,6 +322,13 @@ function BriefingPage() {
   const habitToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // briefing 引用：useDidShow 时可能尚未拿到最新 briefing，用 ref 兜住「返回页面」场景
   const briefingRef = useRef<Briefing | null>(null);
+  /**
+   * ★ 2026-11-29 手动刷新的 in-flight 守卫。
+   * 改前行为：🔄 按钮直接 `loadBriefing(true)`，**没有并发守卫** ⇒ 连点几下就并发触发
+   * 多个 apiGetBriefing（云函数被重复调用、响应乱序时后到的旧响应会覆盖新数据）。
+   * 参照 library 页 218 / 579-580 的 refreshingRef 模式（同一仓已有先例）。
+   */
+  const refreshingRef = useRef(false);
 
 
   // 转发分享（F30）：带品牌分享封面
@@ -449,6 +456,23 @@ function BriefingPage() {
     },
     [t, runHabitGuard]
   );
+
+  /**
+   * ★ 2026-11-29 手动刷新（🔄 按钮）的入口。
+   *
+   * 改前行为：按钮直接 `loadBriefing(true)`，**无 in-flight 守卫** ⇒ 连点会并发触发
+   * 多个 apiGetBriefing（云函数被重复调用；响应乱序时旧响应会覆盖新数据）。
+   * 现在有 refreshingRef 守卫：已经在飞就直接返回。
+   */
+  const handleRefreshBriefing = useCallback(async () => {
+    if (refreshingRef.current) return;
+    refreshingRef.current = true;
+    try {
+      await loadBriefing(true);
+    } finally {
+      refreshingRef.current = false;
+    }
+  }, [loadBriefing]);
 
   /**
    * 突发可见性（2026-11-19）：BurstBanner 只在打开页面时评估一次，
@@ -1141,7 +1165,10 @@ function BriefingPage() {
       const ref = group?.items?.[itemIndex];
       if (!ref) return;
       Taro.showModal({
-        title: group.title,
+        // ★ 2026-11-29 英文界面漏中文：group.title 是本地兜底分组的中文常量
+        //   （科技前沿 / 综合资讯 …），此前弹窗标题直接原样显示 ⇒ 英文界面露中文。
+        //   现在统一按 INTEL_GROUP_TITLE_KEYS 覆盖（云端 LLM 标题不在表内 → 原样显示）。
+        title: resolveIntelGroupTitle(group.title, t),
         content: `${ref.text}\n\n${t('briefing.refSource', { source: ref.source })}`,
         showCancel: false
       });
@@ -1394,12 +1421,26 @@ function BriefingPage() {
                 {isSpeaking ? '⏹' : '🔊'}
               </Button>
             ) : null}
-            <Button className={styles.searchButton} onClick={handleGoSearch}>
+            {/* ★ 2026-11-29 无障碍：这两个按钮**只画了一个 emoji**，此前没有 aria-label。
+                Taro 在 H5 下拿 textContent 兜底当无障碍名 ⇒ 实测 DOM 是 aria-label="🔍"，
+                读屏念的是「放大镜」而不是「搜索」。同页紧邻的音频按钮本来就有 aria-label
+                ⇒ 这是漏写，不是设计。两条都补上可读名（中英各一条）。 */}
+            <Button
+              className={styles.searchButton}
+              onClick={handleGoSearch}
+              aria-label={t('briefing.searchBtn')}
+            >
               🔍
             </Button>
             {/* ⑤ 手动刷新（竞品倒推 2026-10-25，SmartNews 模式）：force=true 跳过当日缓存重拉。
-                与下拉刷新同一通道；不加 loading 转圈（apiGetBriefing 秒级返回,骨架已有） */}
-            <Button className={styles.searchButton} onClick={() => void loadBriefing(true)}>
+                与下拉刷新同一通道；不加 loading 转圈（apiGetBriefing 秒级返回,骨架已有）。
+                ★ 2026-11-29 加 in-flight 守卫（refreshingRef）：此前无守卫，可连点并发触发
+                多个 apiGetBriefing（参照 library 页 218/579-580 的 refreshingRef 模式）。 */}
+            <Button
+              className={styles.searchButton}
+              onClick={() => void handleRefreshBriefing()}
+              aria-label={t('briefing.refreshBtn')}
+            >
               🔄
             </Button>
           </View>

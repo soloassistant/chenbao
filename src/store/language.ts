@@ -73,6 +73,9 @@ const zh = {
   'mine.payRetry': '这次没付成，可以再试一次',
   'mine.payOrderFail': '没能下单，网络或服务暂时不通，稍后再试',
   'inbox.addedShot': '已添加截图',
+  // ★ 2026-11-29：截图缩略图的 alt 此前是硬编码中文「已上传截图 N」（源码注释里写着
+  //   「language.ts 目前没有对应 key」——现在补上了，英文界面不再漏中文）。
+  'inbox.uploadedShotAlt': '已上传截图 {n}',
   'inbox.pasteHintH5': '粘贴文字，或 Ctrl+V 粘贴截屏',
   'inbox.pasteHintTouch': '粘贴文字，或点下方添加截图',
   'inbox.pasteHint': '先粘贴内容或添加截图',
@@ -95,6 +98,17 @@ const zh = {
   'mine.avatarSaved': '头像已更新',
   'mine.avatarTempOnly': '头像仅在本次使用期间显示',
   'mine.avatarUpload': '上传照片',
+  // 2026-11-29（英文界面漏中文修复）：这些是「我的」页此前硬编码的中文，改走 i18n
+  'mine.avatarChange': '更换头像',
+  'mine.browseHistory': '浏览历史',
+  'mine.continue': '继续',
+  'mine.pinResetAgain': '再次确认',
+  'mine.pinResetBody': '确定要重置家长密码吗？重置后未成年人模式将关闭。',
+  'mine.pinResetConfirm': '确认重置',
+  'mine.pinSetupHint': '设置 4 位数字密码，仅用于家长控制，非安全凭据',
+  'mine.pinEnterHint': '请输入已设置的 4 位家长密码以关闭未成年人模式',
+  'mine.pinPlaceholder': '4 位数字',
+  'settings.parentPinNotSet': '未设置',
   'mine.avatarNoSession': '登录后才能把头像存到云端',
   'mine.avatarTooLarge': '图片不能超过 8MB',
   'mine.avatarTooLargeCompressed': '压缩后仍然太大，换一张试试',
@@ -414,6 +428,9 @@ const zh = {
   'qbImport.failedBatches': '第 {batches} 批写入失败；已成功的批次已保留，没有回滚。',
   'qbImport.fileReadFailed': '文件读取失败',
   'qbImport.readFailed': '题库读取失败，无法导入',
+  // ★ 2026-11-29：读文件 / 写入失败此前**只 toast**（1.5s 后消失），页面回到输入态，
+  //   用户既看不到失败原因、也没有重试入口。现在保留一条**常驻错误行**（带重试按钮）。
+  'qbImport.stickyError': '上一次导入没有完成：{reason}',
   'learn.courseMissing': '课程不存在或已下架',
   'learn.backToPick': '回到课程列表重新选择',
   'learn.tapToFlip': '点卡片查看释义与例句',
@@ -709,6 +726,20 @@ const zh = {
   'briefing.intelGroupLead': '— 以下导语由 AI 生成 —',
   'briefing.intelCiteHint': '查看引用来源',
   'briefing.intelDegradedGroup': '已降级为原始资讯，未做主题归并',
+  // ★ 2026-11-29 英文界面漏中文（IntelGroupCard / intelGroups）：
+  //   · 来源 chip 与分享按钮此前是硬编码中文「来源：X」「分享」「（来自…）」；
+  //   · 本地兜底分组的标题（科技前沿 / 综合资讯 …）是**中文常量**，
+  //     utils/intelGroups.ts 的注释写着「英文界面下前端可用 i18n 覆盖标题」——**实际没做**。
+  //   现在统一走 t()：组标题按 intel.group.* 映射覆盖，LLM 云端标题不在映射表内则原样显示。
+  'intel.sourceLabel': '来源：{source}',
+  'intel.share': '分享',
+  'intel.shareFrom': '（来自{source}）',
+  'intel.group.mixed': '综合资讯',
+  'intel.group.tech': '科技前沿',
+  'intel.group.business': '商业财经',
+  'intel.group.policy': '时事政策',
+  'intel.group.lifestyle': '产品生活',
+  'intel.group.localLead': '{title}：共 {n} 条相关资讯',
   'briefing.videoSection': '视频新闻',
   'briefing.videoPlays': '播放 {n}',
   'briefing.videoDisclaimer': '来自哔哩哔哩热榜 · 点击跳转原视频页（本站不转载视频内容）',
@@ -806,6 +837,12 @@ const zh = {
   'greet.empty': '今天没有安排',
   'briefing.audioPlay': '听晨报',
   'briefing.audioStop': '停止播报',
+  // ★ 2026-11-29 无障碍：这两个按钮**只画了一个 emoji**（🔍 / 🔄），没有 aria-label。
+  //   Taro 在 H5 下会拿 textContent 兜底当无障碍名 ⇒ 实测 DOM 是 aria-label="🔍"，
+  //   读屏念出来是「放大镜」而不是「搜索」。同页紧邻的音频按钮本来就有 aria-label ⇒ 属漏写。
+  //   两条都必须是非 emoji 的可读名。
+  'briefing.searchBtn': '搜索日程、待办与收藏',
+  'briefing.refreshBtn': '刷新晨报',
 
   /* ---- v1.3 · AI 生成合成内容标识（P0-2 合规硬门槛，2025-09-01 强制施行）----
      2026-10-13：删掉 `ai.labelAudio` / `ai.labelSummary` —— 它们只被 aiLabel.ts 的
@@ -950,6 +987,11 @@ const zh = {
   'search.groupTodos': '✅ 待办 · {n}',
   'search.groupFavorites': '🔖 收藏 · {n}',
   'search.noDue': '无截止',
+  // ★ 2026-11-29 失败态：初始加载失败此前只 showToast（1.5s 后消失），
+  //   页面随即与「找不回任何东西」的空态**无法区分**，且没有重试入口
+  //   （useEffect deps 为 []，只跑一次）。现在留一条常驻错误块 + 可点重试。
+  'search.loadFailedTitle': '日程、待办与收藏没能加载出来',
+  'search.loadFailedHint': '下面看到的可能是空数据，不是真的没有内容。点右边重试。',
 
   // history.* 两键已随 pages/history 并入热点页移除（2026-10-25），文案落在 library.recent*
   'shopping.title': '购物清单',
@@ -996,7 +1038,7 @@ const zh = {
   'prefs.vaultExportHint': "H5 下载文件 · 小程序复制到剪贴板",
   'prefs.vaultImport': "导入备份",
   'prefs.vaultImportHint': "粘贴备份 JSON 恢复",
-  'prefs.vaultImportDesc': "粘贴此前导出的备份 JSON。导入会覆盖同名数据，请确认来源可信。",
+  'prefs.vaultImportDesc': "粘贴此前导出的备份 JSON。导入会合并同名数据，请确认来源可信。",
   'prefs.vaultImportPlaceholder': "粘贴备份 JSON（以 { 开头）",
   'prefs.vaultImportGo': "开始导入",
   'prefs.vaultImportOk': "已恢复 {n} 项数据",
@@ -1060,6 +1102,14 @@ const zh = {
   'report.archiveTitle': "晨报存档（近 7 天）",
   'report.archiveEmpty': "还没有存档；打开一次晨报就有了",
   'report.archiveDigest': "日程 {n} · 待办 {m}",
+  // ★ 2026-11-29 失败态（U-05 同类）：此前 apiGetBriefing 异常被 catch 吞掉（只 console.warn），
+  //   events/todos 留空数组后照常渲染「完成待办 0 项 / 日程项数 0 项」——
+  //   **失败被伪装成「真的 0 项」**。H5 走本地 mock 几乎不失败，但小程序端走云函数会失败。
+  //   现在把「加载失败」与「真的是 0」分成两条分支：失败给独立错误态 + 可点的重试。
+  'report.loadFailedTitle': "本周价值账没能加载出来",
+  'report.loadFailedHint': "晨报数据没有取到，下面的数字暂时不可信；点右边重试。",
+  'report.loadStaleHint': "这次刷新失败了，下面显示的是上一次成功加载的数据。",
+  'report.retry': "重新加载",
   'ledger.reviewBtn': "✨ AI 月度点评",
   'ledger.reviewBusy': "正在点评…",
   'ledger.reviewQuota': "本月对话额度已用完",
@@ -1118,6 +1168,16 @@ const zh = {
   'ledgerImport.rejectedCount': '拒收 {n} 条',
   'ledgerImport.unknownCats': '本机没有的分类：{names}（已归入「其他支出 / 其他收入」）',
   'ledgerImport.imported': '已导入 {n} 条',
+  // ★ 2026-11-29 进度与失败计数：确认导入此前**没有「正在导入」阶段、没有进度**，
+  //   逐条 await apiLedgerAdd 失败则**静默跳过**，done 阶段只显示成功数
+  //   ⇒ 部分失败被吞掉，用户以为全部导入了。
+  'ledgerImport.importing': '正在导入…',
+  'ledgerImport.progress': '已导入 {done}/{total} 条',
+  'ledgerImport.importedPartial': '成功 {ok} 条，失败 {fail} 条',
+  'ledgerImport.failedTitle': '以下 {n} 条没有写入',
+  'ledgerImport.failedLine': '第 {row} 条 · {note}',
+  'ledgerImport.writeRejected': '写入失败',
+  'ledgerImport.retryFailed': '重试未写入的条目',
   'ledgerImport.importFailed': '导入失败，请检查文件格式',
   'ledgerImport.readFailed': '文件读取失败',
   'ledgerImport.sourceTitle': '数据来源授权',
@@ -1476,6 +1536,10 @@ const zh = {
   'cat.film': '影视',
   'cat.hotlist': '综合热榜',
   'cat.unknown': '未分类',
+  // ★ 2026-11-29：筛选 chip 上的原始 tag「热榜」（垂类热榜的 tags 是 ['热榜', 类目]）。
+  //   library 的 newsTags 直接取**原始 tag**（不走 categoryOf），此前这张表里没有「热榜」这一条
+  //   ⇒ categoryLabel 原样返回中文「热榜」，英文界面下筛选条漏中文。
+  'cat.hotTag': '热榜',
   // U-04：频道/兴趣标签是「数据层中文串」，展示时统一经 categoryLabel 过这张表
   'cat.all': '全部',
   'cat.miniprogram': '小程序',
@@ -1675,6 +1739,11 @@ const zh = {
   'sync.key.mb_renew_remind': '续费提醒',
   'sync.key.mb_renew_remind_day': '续费提醒记录',
   'sync.key.mb_locked_price': '早鸟锁价',
+  // ★ 2026-11-29：questionBank / questionBankProgress 已进 SYNC_KEYS，
+  //   但这两条的可读名漏了 ⇒ 同步冲突提示里会露出 storageKey 原文
+  //   （门禁 verify:sync 的 B3 组「每个 SYNC_KEYS 键都要有中英可读标签」当时是红的）。
+  'sync.key.questionBank': '题库',
+  'sync.key.questionBankProgress': '题库答题记录',
   'common.cancel': '取消',
   'common.delete': '删除',
   'library.removeFavTitle': '删除收藏',

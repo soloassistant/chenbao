@@ -67,6 +67,8 @@ export const en: Record<LangKey, string> = {
   'mine.payRetry': 'Payment didn\'t go through — you can try again',
   'mine.payOrderFail': 'Couldn\'t create the order. Network or service unavailable, try later',
   'inbox.addedShot': 'Screenshot added',
+  // ★ 2026-11-29: the thumbnail alt was a hardcoded Chinese literal; now it is translated.
+  'inbox.uploadedShotAlt': 'Uploaded screenshot {n}',
   'inbox.pasteHintTouch': 'Paste text, or tap below to add screenshots',
   'inbox.pasteHintH5': 'Paste text, or Ctrl+V a screenshot',
   'inbox.pasteHint': 'Paste text or add a screenshot first',
@@ -88,6 +90,17 @@ export const en: Record<LangKey, string> = {
   'mine.avatarSaved': 'Avatar updated',
   'mine.avatarTempOnly': 'Avatar shown for this session only',
   'mine.avatarUpload': 'Upload photo',
+  // 2026-11-29 (fix for Chinese text leaking into the English UI)
+  'mine.avatarChange': 'Change avatar',
+  'mine.browseHistory': 'Browse history',
+  'mine.continue': 'Continue',
+  'mine.pinResetAgain': 'Confirm again',
+  'mine.pinResetBody': 'Reset the parent PIN? Doing so turns off minor mode.',
+  'mine.pinResetConfirm': 'Reset',
+  'mine.pinSetupHint': 'Set a 4-digit PIN for parental control only — not a security credential',
+  'mine.pinEnterHint': 'Enter the 4-digit parent PIN to turn off minor mode',
+  'mine.pinPlaceholder': '4 digits',
+  'settings.parentPinNotSet': 'Not set',
   'mine.avatarNoSession': 'Sign in to store your avatar in the cloud',
   'mine.avatarTooLarge': 'Image must be under 8MB',
   'mine.avatarTooLargeCompressed': 'Still too large after compressing. Try another image',
@@ -406,6 +419,9 @@ export const en: Record<LangKey, string> = {
   'qbImport.failedBatches': 'Batch(es) {batches} failed to write; successful batches were kept (no rollback).',
   'qbImport.fileReadFailed': 'Could not read the file',
   'qbImport.readFailed': 'Could not load the question bank, so import is unavailable',
+  // ★ 2026-11-29: read/write failures used to be toast-only; now a persistent error row
+  //   (with a retry) stays on the page so the failure is not forgotten.
+  'qbImport.stickyError': 'The last import did not finish: {reason}',
   'learn.courseMissing': 'Course missing or removed',
   'learn.backToPick': 'Back to course list',
   'learn.tapToFlip': 'Tap card for meaning & example',
@@ -682,6 +698,18 @@ export const en: Record<LangKey, string> = {
   'briefing.intelGroupLead': '— The lead-ins below are AI-generated —',
   'briefing.intelCiteHint': 'View citation source',
   'briefing.intelDegradedGroup': 'Fell back to raw news, no topic grouping applied',
+  // ★ 2026-11-29 English UI leaked Chinese: the source chip / share button were hardcoded
+  //   Chinese literals, and the local-fallback group titles (科技前沿 / 综合资讯 …) are
+  //   Chinese constants that were never mapped to i18n.
+  'intel.sourceLabel': 'Source: {source}',
+  'intel.share': 'Share',
+  'intel.shareFrom': '(from {source})',
+  'intel.group.mixed': 'Mixed news',
+  'intel.group.tech': 'Tech & AI',
+  'intel.group.business': 'Business & finance',
+  'intel.group.policy': 'Policy & world',
+  'intel.group.lifestyle': 'Products & life',
+  'intel.group.localLead': '{title}: {n} related items',
   'briefing.videoSection': 'Video News',
   'briefing.videoPlays': '{n} plays',
   'briefing.videoDisclaimer': 'From Bilibili trending · Tap to open the original video (no video content is reposted here)',
@@ -766,6 +794,10 @@ export const en: Record<LangKey, string> = {
   'greet.empty': 'Nothing scheduled today',
   'briefing.audioPlay': 'Listen',
   'briefing.audioStop': 'Stop',
+  // ★ 2026-11-29 a11y: these two buttons render only an emoji (🔍 / 🔄) and had no aria-label,
+  //   so screen readers announced the emoji itself. Both need a readable, non-emoji name.
+  'briefing.searchBtn': 'Search events, todos and collections',
+  'briefing.refreshBtn': 'Refresh briefing',
 
   /* ---- v1.3 · AI-generated content labeling (P0-2 compliance, mandatory since 2025-09-01) ----
      2026-10-13: removed `ai.labelAudio` / `ai.labelSummary` — they were referenced only by the
@@ -906,6 +938,10 @@ export const en: Record<LangKey, string> = {
   'search.groupTodos': '✅ To-dos · {n}',
   'search.groupFavorites': '🔖 Saved · {n}',
   'search.noDue': 'No due date',
+  // ★ 2026-11-29 failure state: the initial load failure used to be a 1.5s toast only,
+  //   indistinguishable from "nothing found" and with no retry entry point.
+  'search.loadFailedTitle': 'Events, to-dos and saved items failed to load',
+  'search.loadFailedHint': 'What you see below may be empty data rather than genuinely empty. Tap to retry.',
 
   // history.* 两键已随 pages/history 并入热点页移除（2026-10-25）
 
@@ -951,7 +987,7 @@ export const en: Record<LangKey, string> = {
   'prefs.vaultExportHint': "H5 downloads a file · mini-program copies to clipboard",
   'prefs.vaultImport': "Import backup",
   'prefs.vaultImportHint': "Paste a backup JSON to restore",
-  'prefs.vaultImportDesc': "Paste a previously exported backup JSON. Importing overwrites matching keys — make sure you trust the source.",
+  'prefs.vaultImportDesc': "Paste a previously exported backup JSON. Importing merges matching keys — make sure you trust the source.",
   'prefs.vaultImportPlaceholder': "Paste backup JSON (starts with {)",
   'prefs.vaultImportGo': "Import",
   'prefs.vaultImportOk': "Restored {n} keys",
@@ -1012,6 +1048,12 @@ export const en: Record<LangKey, string> = {
   'report.archiveTitle': "Briefing archive (last 7 days)",
   'report.archiveEmpty': "No archive yet — open the briefing once",
   'report.archiveDigest': "{n} events · {m} todos",
+  // ★ 2026-11-29 failure state: the briefing fetch used to be swallowed and rendered as
+  //   "0 todos / 0 events". Now a load failure gets its own state with a retry button.
+  'report.loadFailedTitle': "This week's value summary failed to load",
+  'report.loadFailedHint': "Briefing data could not be fetched, so the numbers below are not reliable. Tap to retry.",
+  'report.loadStaleHint': "This refresh failed; the numbers below are from the last successful load.",
+  'report.retry': "Reload",
   'ledger.reviewBtn': "✨ AI monthly review",
   'ledger.reviewBusy': "Reviewing…",
   'ledger.reviewQuota': "Chat quota used up this month",
@@ -1071,6 +1113,15 @@ export const en: Record<LangKey, string> = {
   'ledgerImport.rejectedCount': '{n} rejected',
   'ledgerImport.unknownCats': 'Categories not on this device: {names} (filed under Other expense / Other income)',
   'ledgerImport.imported': 'Imported {n} entries',
+  // ★ 2026-11-29 progress + failure count: per-row failures used to be skipped silently,
+  //   so the "done" screen only showed the success count (partial failures were swallowed).
+  'ledgerImport.importing': 'Importing…',
+  'ledgerImport.progress': 'Imported {done}/{total} entries',
+  'ledgerImport.importedPartial': '{ok} succeeded, {fail} failed',
+  'ledgerImport.failedTitle': '{n} entries were not written',
+  'ledgerImport.failedLine': 'Row {row} · {note}',
+  'ledgerImport.writeRejected': 'Write failed',
+  'ledgerImport.retryFailed': 'Retry the entries that failed',
   'ledgerImport.importFailed': 'Import failed, please check the file format',
   'ledgerImport.readFailed': 'Failed to read the file',
   'ledgerImport.sourceTitle': 'Data source authorization',
@@ -1422,6 +1473,9 @@ export const en: Record<LangKey, string> = {
   'cat.film': 'Film & TV',
   'cat.hotlist': 'Trending',
   'cat.unknown': 'Other',
+  // ★ 2026-11-29: the raw tag「热榜」(hot list) was missing from the category label map,
+  //   so the English filter bar leaked the Chinese word "热榜".
+  'cat.hotTag': 'Hot list',
   'cat.all': 'All',
   'cat.miniprogram': 'Mini apps',
   'cat.productivity': 'Productivity',
@@ -1603,6 +1657,10 @@ export const en: Record<LangKey, string> = {
   'sync.key.mb_renew_remind': 'Renewal reminder',
   'sync.key.mb_renew_remind_day': 'Renewal reminder record',
   'sync.key.mb_locked_price': 'Early-bird price lock',
+  // ★ 2026-11-29: questionBank / questionBankProgress joined SYNC_KEYS without readable
+  //   labels ⇒ the sync conflict list showed the raw storage key.
+  'sync.key.questionBank': 'Question bank',
+  'sync.key.questionBankProgress': 'Question bank progress',
   'common.cancel': 'Cancel',
   'common.delete': 'Delete',
   'library.removeFavTitle': 'Delete saved item',

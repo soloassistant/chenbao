@@ -1,10 +1,11 @@
 import { pressableProps } from '@/utils/a11y';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, ScrollView, Input, Image } from '@tarojs/components';
+import { View, Text, ScrollView, Input } from '@tarojs/components';
 import type { ITouchEvent } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import dayjs from 'dayjs';
 import classnames from 'classnames';
+import SafeImage from '@/components/SafeImage';
 import { apiChat, apiChatStream, apiApplyPlan, apiGetBriefing } from '@/services/api';
 import { runAiAction } from '@/services/aiActionExec';
 import { bumpLocalUsage, canChat, getAiQuota } from '@/services/aiQuota';
@@ -813,14 +814,16 @@ function AiAssistant({ context = '', activeHint, offset = 0, embedded = false }:
                   className={classnames(styles.msgBubble, m.role === 'user' ? styles.msgBubbleUser : styles.msgBubbleAi)}
                 >
                   <Text className={styles.msgText}>{m.content}</Text>
-                  {/* AI 发图（F25）：点击全屏预览 */}
+                  {/* AI 发图（F25）：点击全屏预览
+                      ★ 2026-11-29：裸 `<Image>` → SafeImage（自带 onError→同尺寸占位 / alt / decoding）。
+                      改前图片加载失败是浏览器破图图标；且失败时仍然挂着预览点击（点开一张 403 图没意义），
+                      SafeImage 的失败态不挂 onClick，正好符合「预览一张 403 图无意义」的既有口径。 */}
                   {m.image ? (
-                    <Image
+                    <SafeImage
                       src={m.image}
                       mode='aspectFill'
-                      lazyLoad
                       className={styles.msgImage}
-                      nativeProps={isH5 ? { decoding: 'async' } : undefined}
+                      alt={m.content}
                       onClick={() => previewImage(m.image)}
                     />
                   ) : null}

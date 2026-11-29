@@ -39,27 +39,40 @@ function SearchPage() {
   const [briefing, setBriefing] = useState<Briefing | null>(null);
   const [library, setLibrary] = useState<CollectionItem[]>([]);
   const [loading, setLoading] = useState(true);
+  /**
+   * ★ 2026-11-29 失败态（常驻）。
+   *
+   * 改前行为：初始加载失败只 `showToast`（1.5s 后消失），页面随即与
+   * 「找不回任何东西」的空态**无法区分**，且**没有重试入口**
+   * （useEffect deps 为 []，只跑一次 ⇒ 失败后永远不再拉）。
+   * ⇒ 用户看到「搜不到」，实际是「没加载上」。
+   *
+   * 现在：失败 ⇒ 一条**常驻**的可点错误块（点一下重试），不再只靠 toast。
+   */
+  const [loadError, setLoadError] = useState(false);
+
+  const loadData = useCallback(async () => {
+    setLoadError(false);
+    setLoading(true);
+    try {
+      const [b, lib] = await Promise.all([apiGetBriefing(), apiGetLibrary()]);
+      setBriefing(b);
+      setLibrary(lib);
+    } catch (err) {
+      // 错误痕迹与是否已卸载无关，始终记录
+      console.error('[SearchPage] load data failed:', err);
+      // toast 只是提醒；真正的载体是下面那条常驻错误块（带重试）
+      setLoadError(true);
+      Taro.showToast({ title: t('common.loadFailed'), icon: 'none' });
+    } finally {
+      setLoading(false);
+    }
+  }, [t]);
 
   useEffect(() => {
-    let alive = true;
-    (async () => {
-      try {
-        const [b, lib] = await Promise.all([apiGetBriefing(), apiGetLibrary()]);
-        if (!alive) return;
-        setBriefing(b);
-        setLibrary(lib);
-      } catch (err) {
-        // 错误痕迹与是否已卸载无关，始终记录
-        console.error('[SearchPage] load data failed:', err);
-        if (alive) Taro.showToast({ title: t('common.loadFailed'), icon: 'none' });
-      } finally {
-        if (alive) setLoading(false);
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-    // t 仅用于失败提示文案；本 effect 负责加载数据，语言切换无需重跑请求
+    void loadData();
+    // loadData 依赖 t（语言切换会重建它），但本页的职责只是加载数据，
+    // 语言切换无需重跑请求 ⇒ 这里刻意只跑一次（与改前一致）。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -189,6 +202,17 @@ function SearchPage() {
           </View>
         ))}
       </View>
+
+      {/* ★ 2026-11-29 常驻错误行：加载失败时一直挂在这里（可点重试），
+          不再只靠 1.5s 的 toast —— 否则失败与「真的没搜到」无法区分。 */}
+      {loadError ? (
+        <View className={styles.hint} onClick={() => void loadData()}>
+          <Text className={styles.hintIcon}>📡</Text>
+          <Text>{t('search.loadFailedTitle')}</Text>
+          <Text className={styles.hintSub}>{t('search.loadFailedHint')}</Text>
+          <Text className={styles.hintSub}>{`${t('common.retry')} ›`}</Text>
+        </View>
+      ) : null}
 
       {loading ? (
         <View className={styles.hint}>

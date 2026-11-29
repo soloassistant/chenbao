@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { View, Text, Textarea, Input, Button, Image } from '@tarojs/components';
+import { View, Text, Textarea, Input, Button } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import dayjs from 'dayjs';
 import classnames from 'classnames';
 import EmptyState from '@/components/EmptyState';
 import DemoDataHint from '@/components/DemoDataHint';
+import SafeImage from '@/components/SafeImage';
 import { apiExtract, apiConfirmItem, apiGetBriefing, apiChat, apiLedgerAdd, apiShoppingAdd, type WorkAction } from '@/services/api';
 import { useUserStore } from '@/store/user';
 import { brandVars, useThemeStore, useThemeMode, themeModeClass } from '@/store/theme';
@@ -603,14 +604,16 @@ function InboxPage() {
               <View className={styles.imageRow}>
                 {images.map((src, idx) => (
                   <View key={src.slice(-24) + idx} className={styles.imageThumb}>
-                    {/* 有信息量的图片（用户上传的待提取截图）：给可辨识的 alt。
-                        Taro 的 Image 无 alt 属性，只能经 nativeProps 透传到内层 <img>，且仅 H5 支持。
-                        ⚠️ 这里用的是字面量而非 i18n —— language.ts 目前没有对应 key（见交付说明）。 */}
-                    <Image
+                    {/* ★ 2026-11-29：改用 SafeImage。
+                        改前行为：裸 `<Image>`，**没有 onError** ⇒ 加载失败是浏览器破图图标；
+                        alt 还是硬编码中文「已上传截图 N」（英文界面漏中文）。
+                        SafeImage 自带 onError→同尺寸占位 / alt / decoding / lazyLoad，
+                        且 alt 现在走 i18n（inbox.uploadedShotAlt）。 */}
+                    <SafeImage
                       className={styles.imagePic}
                       src={src}
                       mode='aspectFill'
-                      nativeProps={isH5 ? { alt: `已上传截图 ${idx + 1}`, decoding: 'async' } : undefined}
+                      alt={t('inbox.uploadedShotAlt', { n: idx + 1 })}
                     />
                     <View className={styles.imageRemove} onClick={() => removeImage(idx)}>
                       <Text className={styles.imageRemoveText}>×</Text>
