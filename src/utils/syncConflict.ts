@@ -21,16 +21,27 @@
 
 /** 待裁决的同步冲突（持久化在 localStorage，刷新页面不丢提示） */
 export interface SyncConflict {
-  /** 同步键（SYNC_KEYS 之一） */
+  /** 同步键（SYNC_KEYS 之一）。
+   *  ⚠️ **条目级冲突也用所属的同步键**（不是拼出来的复合键）：
+   *   ① `collectLocal` 按「键」跳过未裁决的键 —— 用复合键会让「这个键还有冲突没裁决」
+   *      这层保护失效（未裁决的合并结果会被推上云，把云端那份覆盖掉）；
+   *   ② UI 组件（SyncConflictHint）按 `sync.key.<键>` 取可读标签，复合键会显示成裸 id。
+   *  同一条键上的**多个**条目冲突靠 `itemId` 区分（见 mergeConflicts 的去重口径）。 */
   key: string;
   /** 云端版本的写入时间（另一台设备的写入） */
   remoteTs: number;
-  /** 云端版本的值快照（「采用云端」时落地用） */
+  /** 云端版本的值快照（「采用云端」时落地用）。
+   *  键级冲突 = 整键快照；**条目级冲突 = 那一条的云端版本**（裁决时只替换这一条）。 */
   remoteValue: unknown;
   /** 发现冲突时本机版本的写入时间 */
   localTs: number;
   /** 冲突记录时间（epoch ms） */
   at: number;
+  /** 条目级冲突：冲突条目的定位串（顶层数组=条目 id；嵌套用 '#' 连接，如 `events#evt-1`）。
+   *  undefined = 整键冲突（沿用旧语义）。 */
+  itemId?: string;
+  /** 条目级冲突：本机那一条的版本（裁决「保留本机」时用它核对，不覆盖别的条目） */
+  localValue?: unknown;
 }
 
 /**
@@ -164,18 +175,86 @@ export function classifyPullWithSkew(
   return outcome;
 }
 
-/** 冲突列表合并：同 key 只保留**新记录**的一条（后到的本地写入时间更大） */
+/** 冲突列表合并：同 key 只保留**新记录**的一条（后到的本地写入时间更大）。
+ *
+ * 2026-11-29（G14 条目级合并）：去重口径从「key」升级为「key + 条目 id」——
+ * 同一个键上可能同时存在**多条**条目级冲突（手机改了 A 条、平板改了 B 条），
+ * 按 key 去重会把它们压成一条 ⇒ 另一条冲突被**静默丢弃**（正是这次要消灭的行为）。 */
 export function mergeConflicts(existing: SyncConflict[], incoming: SyncConflict[]): SyncConflict[] {
-  const byKey = new Map(existing.map((c) => [c.key, c]));
+  const dedupeKey = (c: SyncConflict) => `${c.key} ${c.itemId ?? ''}`;
+  const byKey = new Map(existing.map((c) => [dedupeKey(c), c]));
   for (const c of incoming) {
-    const prev = byKey.get(c.key);
-    if (!prev || (Number(c.localTs) || 0) >= (Number(prev.localTs) || 0)) byKey.set(c.key, c);
+    const prev = byKey.get(dedupeKey(c));
+    if (!prev || (Number(c.localTs) || 0) >= (Number(prev.localTs) || 0)) byKey.set(dedupeKey(c), c);
   }
   return Array.from(byKey.values());
 }
 
-/** 从冲突列表移除指定 key（裁决完成后调用） */
+/** 从冲突列表移除指定 key（裁决完成后调用）。
+ *  条目级冲突的 key 与所属同步键相同 ⇒ 整键裁决会一并清掉该键下的条目冲突。 */
 export function withoutConflicts(list: SyncConflict[], keys: string[]): SyncConflict[] {
   const drop = new Set(keys);
   return list.filter((c) => !drop.has(c.key));
+}
+
+/* ------------------------------------------------------------------ *
+ * 条目级判定（2026-11-29，G14）
+ *
+ * 【为什么要把上面的矩阵下沉到条目级】
+ * 整键判定回答的是「这个**键**能不能被云端覆盖」；但集合型键（记账条目 / 收藏 /
+ * 日程 / 学习进度 / 题库）真正的语义是「**这一条**能不能被覆盖」。
+ * 用整键判定去管集合 ⇒ 在别的设备加一条账，本机这一整份账就被换掉（条目级丢失）。
+ * ⇒ 判定必须能落到单条上：同 id 的两条，谁新取谁；判不出来就进冲突队列。
+ * ------------------------------------------------------------------ */
+
+/** 条目级判定结果（与整键判定同一套语义，只是作用在一条上） */
+export type ItemOutcome =
+  /** 云端这条不必管（本地没有 / 内容相同 / 只有本地有） */
+  | 'skip'
+  /** 本机没有这一条 ⇒ 直接收下云端的 */
+  | 'restore'
+  /** 时间可判定 ⇒ 取新的一边（内容相同也走这里：写回的值一样） */
+  | 'overwrite'
+  /** 判不出来（时间相同 / 缺时间戳 / 时钟不可信）⇒ 交用户裁决，不静默覆盖 */
+  | 'conflict';
+
+export interface ItemInput {
+  /** 本机那一条；undefined = 本机没有这一条 */
+  localValue: unknown;
+  /** 云端那一条；undefined = 云端没有这一条 */
+  remoteValue: unknown;
+  /** 本机条目的更新时间（epoch ms）；undefined = 未知（老数据没有时间戳） */
+  localTs?: number;
+  /** 云端条目的更新时间（epoch ms）；undefined = 未知 */
+  remoteTs?: number;
+  /** 时间戳整体不可信（设备时钟与服务端偏差过大）⇒ 一律判冲突 */
+  timeUnreliable?: boolean;
+}
+
+/**
+ * 条目级判定（纯函数）。
+ *
+ * 矩阵：
+ *   · 本机没有这条            → `restore`（收下云端的）
+ *   · 云端没有这条 / 内容相同 → `skip`（不用动）
+ *   · 两边时间都已知且不等    → `overwrite`（取新的一边）
+ *   · 时间相同 / 缺时间戳     → `conflict`（**不静默覆盖**，交用户裁决）
+ *   · 时钟不可信              → `conflict`（同 G12：不可信的"谁更新"不许当依据）
+ *
+ * 与整键判定的关键差别：整键判定有 confirmedHash（本地是否改过）这一层，
+ * 条目级没有 —— 条目自带 updatedAt 就是它的时间凭据；缺时间戳的老数据按「未知」处理，
+ * **不因为缺字段就整键覆盖**（那正是本次要修的丢数据路径）。
+ */
+export function classifyItem(input: ItemInput): ItemOutcome {
+  if (input.remoteValue === undefined) return 'skip';
+  if (input.localValue === undefined) return 'restore';
+  if (stableStringify(input.localValue) === stableStringify(input.remoteValue)) return 'skip';
+  const l = Number(input.localTs);
+  const r = Number(input.remoteTs);
+  const lKnown = Number.isFinite(l);
+  const rKnown = Number.isFinite(r);
+  if (input.timeUnreliable) return 'conflict';
+  if (!lKnown || !rKnown) return 'conflict';
+  if (l === r) return 'conflict';
+  return 'overwrite';
 }

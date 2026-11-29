@@ -193,7 +193,14 @@ export function markWords(courseId: string, wordIds: string[], learned: boolean)
 export function setCourseCompleted(courseId: string, completed: boolean, totalWords: number) {
   const store = readLearnStore();
   const cur = store.progress[courseId] || { learned: [] };
-  store.progress[courseId] = { ...cur, completed: completed && cur.learned.length >= totalWords };
+  store.progress[courseId] = {
+    ...cur,
+    completed: completed && cur.learned.length >= totalWords,
+    // 2026-11-29（G14）：改了内容就要刷新时间戳。
+    // 课程进度是条目级合并的 map 值，时间字段是 lastAt —— 不刷新的话，
+    // 「标记完成」与另一端的改动会被判成「同一时刻的两次修改」⇒ 误报冲突。
+    lastAt: new Date().toISOString()
+  };
   writeLearnStore(store);
 }
 
