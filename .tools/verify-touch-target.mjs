@@ -372,10 +372,10 @@ for (const page of PAGES) {
   for (const w of WIDTHS) {
     const key = `${page}@${w}`;
     let out = await probe(page, w);
-    // 应用没起来（chrome-error 页 / 页面空白）⇒ 重试一次；仍不行就**跳过**这个键，
-    // 绝不能把浏览器错误页当成产品页面来量、更不能因此把门禁打红。
-    if (out && (out.error || out.booted === false)) {
-      await new Promise((r) => setTimeout(r, 1500));
+    // 应用没起来（chrome-error 页 / 页面空白）⇒ 重试（CI 上 768 档偶发空白，
+    // 单次 1.5s 等待不够；重试 3 次、间隔递增）。仍不行才跳过这个键。
+    for (let attempt = 1; attempt <= 3 && out && (out.error || out.booted === false); attempt++) {
+      await new Promise((r) => setTimeout(r, 1500 * attempt));
       out = await probe(page, w);
     }
     if (out && (out.error || out.booted === false)) {
