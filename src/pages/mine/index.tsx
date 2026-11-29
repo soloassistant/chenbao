@@ -16,6 +16,17 @@ import { apiDeleteAccount, apiApplyPlan, apiSubmitFeedback } from '@/services/ap
 import { signOut, resetPasswordForOld, getSession } from '@/services/cloudAuth';
 import { feedbackListMine, kvClear, purgeMyH5Data, supportTicketInsert, type MyFeedbackRow } from '@/services/cloudDb';
 import { TERMS_TEXT, PRIVACY_TEXT, AI_SERVICES_TEXT } from '@/data/legal';
+// 「最近登录」取数层 + 本地双语字典（2026-11-29 新增）。
+// ⚠️ 文案**不走** src/store/language.ts —— 那个文件正被另一条会话占用（并行改动），
+//    往里插键会连带把对方未完成的改动一起入库；本地字典的范式见 ./feedbackText.ts。
+import {
+  LOGIN_SESSION_TEXT,
+  clearLoginSessions,
+  fetchLoginSessions,
+  formatLoginSessionTime,
+  loginSessionDeviceLabel,
+  type LoginSessionRow
+} from '@/data/loginSessions';
 import { AI_LABEL_VERSION } from '@/utils/aiLabel';
 import { disabledAttr } from '@/utils/buttonDisabled';
 import { openExternalPage } from '@/utils/externalLink';
@@ -53,6 +64,8 @@ const isH5 = process.env.TARO_ENV === 'h5';
 const AVATAR_KEY = 'user-avatar';
 /** H5 预览端可选的预设头像 */
 const AVATAR_PRESETS = ['🌅', '🌞', '🌱', '🐳', '🦊', '🐼'];
+/** 「最近登录」最多展示几条（服务端保留 20 条，界面只列最近 5 条 —— 再多就成流水账了） */
+const LOGIN_SESSION_DISPLAY_LIMIT = 5;
 
 /** 通道标签 i18n key 映射 */
 
@@ -308,6 +321,61 @@ function MinePage() {
   /** X11 家长密码弹层：set = 首次开启设置密码；verify = 关闭前校验 */
   const [pinOverlay, setPinOverlay] = useState<null | { mode: 'set' | 'verify' }>(null);
   const [pinInput, setPinInput] = useState('');
+  /* 「最近登录」（2026-11-29 新增）：异地 / 新设备 登录的告知链路。
+   * 此前全仓没有任何实现 ⇒ 用户在别的设备上登过号，事后无从查证。
+   * 诚实性：sessionsDegraded=true 表示**取不到**（不是「只有本机登录过」）——
+   *   那种情况下界面必须说「暂时取不到登录记录」并给重试，不能显示成空列表。 */
+  const [loginSessions, setLoginSessions] = useState<LoginSessionRow[]>([]);
+  const [sessionsDegraded, setSessionsDegraded] = useState(false);
+  const [sessionsLoading, setSessionsLoading] = useState(false);
+  const [sessionsClearing, setSessionsClearing] = useState(false);
+  /** 本地双语字典（不占 src/store/language.ts，见文件头 import 处的说明） */
+  const sessionCopy = LOGIN_SESSION_TEXT[lang] || LOGIN_SESSION_TEXT.zh;
+
+  /** 拉取最近登录记录。失败一律降级（空列表 + degraded），**不谎报**「只有这一台设备」。 */
+  const loadLoginSessions = async () => {
+    setSessionsLoading(true);
+    const res = await fetchLoginSessions();
+    setSessionsLoading(false);
+    setLoginSessions(res.degraded ? [] : res.sessions);
+    setSessionsDegraded(res.degraded);
+  };
+
+  /** 手动重试（取不到时唯一的出路 —— 必须给，否则用户只能干等） */
+  const handleReloadSessions = () => {
+    void loadLoginSessions();
+  };
+
+  /** 清除这些记录：服务端只删**自己**的（按上下文里的身份算，客户端传不了别人的）。
+   *  失败必须说「清除失败」—— 谎报「已清除」会让用户以为记录没了其实还在。 */
+  const handleClearSessions = () => {
+    void (async () => {
+      const confirmRes = await Taro.showModal({
+        title: sessionCopy.clearConfirmTitle,
+        content: sessionCopy.clearConfirm,
+        // ⚠️ 按钮文案写成 zh/en 三元字面量（不是字典项）：
+        //   ① Taro h5 的 showModal 对按钮文案有硬上限（中文 ≤4 个汉字 / 其它 ≤8 字符）；
+        //   ② .tools/verify-modal-text.mjs 只能静态解析 t('key') 或 zh/en 字面量三元 ——
+        //      变量（sessionCopy.xxx）它解析不出来，会判「无法静态解析成文案」而红。
+        //   ③ 本轮不能往 src/store/language.ts 加键（那个文件正被另一条会话占用）。
+        //   同文件既有先例：反馈复制结果弹窗的 confirmText 就是这么写的。
+        confirmText: lang === 'zh' ? '清除' : 'Clear',
+        cancelText: t('cancel'),
+        confirmColor: DANGER_COLOR
+      });
+      if (!confirmRes.confirm) return;
+      setSessionsClearing(true);
+      const res = await clearLoginSessions();
+      setSessionsClearing(false);
+      if (res.degraded) {
+        console.error('[MinePage] clear login sessions degraded:', res.reason);
+        Taro.showToast({ title: sessionCopy.clearFailed, icon: 'none' });
+        return;
+      }
+      Taro.showToast({ title: sessionCopy.cleared, icon: 'success' });
+      await loadLoginSessions();
+    })();
+  };
 
   useEffect(() => {
     init();
@@ -341,6 +409,9 @@ function MinePage() {
     setAppPrefs(readPrefs());
     // 续费提醒开关在「会员中心」页改，回到本页要重读 —— 否则本页的到期提示会按旧开关走
     setRemindOn(readRenewRemindPref());
+    // 最近登录：每次切回「我的」页重拉一次（登录记录是**跨设备**的事实，
+    // 本机缓存看不到别的设备上刚发生的登录）。
+    void loadLoginSessions();
   });
 
   /* ---------------- 续费管理（2026-10-24） ---------------- */
@@ -2043,6 +2114,60 @@ function MinePage() {
 
         </>
       ) : null}
+
+      {/* 「最近登录」（2026-11-29 新增）：异地 / 新设备 登录的**告知**。
+          改前行为：全仓 grep「异地|新设备|上次登录|登录设备|会话记录」只命中三条注释 ⇒
+          **零处理**，用户在别的设备上登过号，事后无从查证。
+          文案全部来自本地双语字典（src/data/loginSessions.ts），本页不新增硬编码中文界面文案。
+          诚实性：取不到时显示「暂时取不到登录记录」并给重试，
+          **绝不**显示成「只有本机登录过」—— 那是反向谎言（用户据此以为账号没被别人碰过）。 */}
+      {/* LOGIN-SESSIONS-BLOCK-START */}
+      <View className={styles.card}>
+        <Text className={styles.cardTitle}>{sessionCopy.title}</Text>
+        <Text className={styles.valueHint}>{sessionCopy.hint}</Text>
+        {sessionsDegraded ? (
+          <>
+            <Text className={styles.valueText}>{sessionCopy.degraded}</Text>
+            <Text className={styles.linkText} onClick={handleReloadSessions}>
+              {sessionCopy.retry} ›
+            </Text>
+          </>
+        ) : sessionsLoading && loginSessions.length === 0 ? (
+          <Text className={styles.valueText}>{sessionCopy.loading}</Text>
+        ) : loginSessions.length === 0 ? (
+          <Text className={styles.valueText}>{sessionCopy.empty}</Text>
+        ) : (
+          <>
+            {loginSessions.slice(0, LOGIN_SESSION_DISPLAY_LIMIT).map((row, idx) => (
+              <View className={styles.row} key={row.sessionId || `${row.at}-${idx}`}>
+                <Text className={styles.rowLabel}>{loginSessionDeviceLabel(row, lang)}</Text>
+                <View className={styles.rowValue}>
+                  {/* 最新一条 = 本次登录写下的那条 ⇒ 标「当前会话」 */}
+                  {idx === 0 ? (
+                    <View className={styles.tag}>
+                      <Text className={styles.tagText}>{sessionCopy.current}</Text>
+                    </View>
+                  ) : null}
+                  <Text className={styles.valueText}>{formatLoginSessionTime(row.at)}</Text>
+                </View>
+              </View>
+            ))}
+            {/* 身份标识只给**脱敏**形式（服务端已 mask，原文不出服务端） */}
+            {loginSessions[0] && loginSessions[0].openid ? (
+              <View className={styles.row}>
+                <Text className={styles.rowLabel}>{sessionCopy.account}</Text>
+                <View className={styles.rowValue}>
+                  <Text className={styles.valueText}>{loginSessions[0].openid}</Text>
+                </View>
+              </View>
+            ) : null}
+            <Text className={styles.linkText} onClick={handleClearSessions}>
+              {sessionsClearing ? sessionCopy.clearing : sessionCopy.clear} ›
+            </Text>
+          </>
+        )}
+      </View>
+      {/* LOGIN-SESSIONS-BLOCK-END */}
 
       {/* 退出登录（2026-10-15）：与「注销账号」严格分开的两件事。
           此前**只有注销、没有登出** —— 用户想只是退出登录（换账号、把设备给别人），
