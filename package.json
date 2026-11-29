@@ -94,6 +94,8 @@
     "verify:db-migrations": "node .tools/verify-db-migrations.mjs",
     "verify:dialog-ux": "node .tools/verify-dialog-ux.mjs",
     "verify:ui-states": "node .tools/verify-ui-states.mjs",
+    "verify:conflict-item-ui": "node .tools/verify-conflict-item-ui.mjs",
+    "verify:login-sessions": "node .tools/verify-login-sessions.mjs",
     "verify:mutation-coverage": "node .tools/verify-mutation-coverage.mjs",
     "verify:docs": "node .tools/verify-docs.mjs",
     "verify:learn-sources": "node .tools/verify-learn-sources.mjs",

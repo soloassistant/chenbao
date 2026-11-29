@@ -593,6 +593,11 @@ jobs:
         # 债务上限锁死 14，只许减不许增 —— 新增门禁必须同时配一条反向变异。
 
         run: npm run verify:mutation-coverage
+      - name: 跨设备冲突逐条裁决门禁（条目摘要 / 逐条保留或采用 / 敏感字段不入摘要）
+        run: npm run verify:conflict-item-ui
+
+      - name: 登录会话记录门禁（异地新设备记录 / 不存位置 / 脱敏 / 失败如实降级）
+        run: npm run verify:login-sessions
       - name: 晨报定时触发入口门禁（定时分支鉴权 / 推送去重 / 43101 不改授权位）
         run: npm run verify:getbriefing-trigger
 
