@@ -372,10 +372,10 @@ for (const page of PAGES) {
   for (const w of WIDTHS) {
     const key = `${page}@${w}`;
     let out = await probe(page, w);
-    // 应用没起来（chrome-error 页 / 页面空白）⇒ 重试一次；仍不行就**跳过**这个键，
-    // 绝不能把浏览器错误页当成产品页面来量、更不能因此把门禁打红。
-    if (out && (out.error || out.booted === false)) {
-      await new Promise((r) => setTimeout(r, 1500));
+    // 应用没起来（chrome-error 页 / 页面空白）⇒ 重试（CI 上 768 档偶发空白，
+    // 单次 1.5s 等待不够；重试 3 次、间隔递增）。仍不行才跳过这个键。
+    for (let attempt = 1; attempt <= 3 && out && (out.error || out.booted === false); attempt++) {
+      await new Promise((r) => setTimeout(r, 1500 * attempt));
       out = await probe(page, w);
     }
     if (out && (out.error || out.booted === false)) {
@@ -428,6 +428,13 @@ if (UPDATE) {
 }
 
 const ovTotal = Object.values(next.overlaps).reduce((a, b) => a + b, 0);
+// 所有目标键都因「应用没起来」被跳过 ⇒ 没有任何测量，必须 SKIP(2)，
+// 否则在无 dist 的 CI 变异任务里会输出 PASS，让变异用例变成 NOT-CAUGHT。
+if (next.total === 0 && skipped > 0) {
+  console.log(`SKIP：${skipped} 个键全部未测量（应用没起来），本次不做判定`);
+  process.exit(2);
+}
+
 console.log(`\n有效命中区 <44：本次 ${next.total} / 基线 ${baseline.total}；命中区相交 ${ovTotal} 对 / 基线 ${Object.values(baseline.overlaps || {}).reduce((a, b) => a + b, 0)} 对；新增超标 ${regressions} 组${skipped ? `；本次跳过 ${skipped} 个键（应用没起来）` : ''}`);
 // 仍然存在的相交要能一眼看见（不只在 FAIL 时）⇒ 门禁要能回答"还剩什么"
 const leftovers = Object.keys(next.overlaps).filter((k) => next.overlaps[k] > 0);

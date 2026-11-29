@@ -36,8 +36,8 @@ import { claimH5Order, createH5Order, queryH5Order, readReturnedOrderId, redirec
 import SubPageHeader from '@/components/SubPageHeader';
 import { useEscapeKey } from '@/hooks/useHotkeys';
 import { lockBackgroundScroll } from '@/utils/scrollRestore';
-import styles from '../mine/index.module.scss';
 import FlowNextSteps from '@/components/FlowNextSteps';
+import styles from '../mine/index.module.scss';
 
 /**
  * 会员中心（2026-10-26 从「我的」页拆出）。
@@ -1236,7 +1236,7 @@ function MembershipPage() {
           </View>
         </View>
       ) : null}
-      <FlowNextSteps from="membership" />
+      <FlowNextSteps from='membership' />
     </View>
   );
 }

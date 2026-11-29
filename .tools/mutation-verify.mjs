@@ -228,8 +228,16 @@ async function main() {
   // ⓪ 基线先行：每个 cmd 在干净状态必须绿。基线红/harness 缺失 → 直接退出，
   // 绝不变异（否则非零退出会被当成"变异被抓到"，假绿）。
   const cmdsForBaseline = [...new Set(allCases.map((c) => c.cmd))];
+  const skippedCmds = [];
   for (const cmd of cmdsForBaseline) {
     const r = runCmd(cmd);
+    // 退出码 2 = 门禁明确 SKIP（环境不足：Chrome 没起来 / dist 缺失）。
+    // 跳过不是红，也不能变异（变异后非零会被误当成 CAUGHT）；整组用例标 SKIP。
+    if (r.status === 2) {
+      console.log(`SKIP        ${cmd}  —— 环境不足（exit 2），本组不变异`);
+      skippedCmds.push(cmd);
+      continue;
+    }
     if (r.status !== 0) {
       console.error(
         `ERROR  基线就是红的（signal=${r.signal}, exit=${r.status}），拒绝变异 —— ` +
@@ -240,6 +248,10 @@ async function main() {
       process.exit(EXIT.CASE_ERROR);
     }
     console.log(`BASELINE    ${cmd}  —— 干净态退出码 0`);
+  }
+
+  if (skippedCmds.length) {
+    allCases = allCases.filter((c) => !skippedCmds.includes(c.cmd));
   }
 
   const results = [];

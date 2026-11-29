@@ -130,8 +130,10 @@
  * 热区 ≥44px（88rpx）：修遗留项「热区 32/44px 那一批」—— 原 library 分享按钮
  * 行高仅约 20px，拇指根本点不中。min-height 保证纵向达标，横向 padding 兜底。 */
 .shareBtn {
+  min-width: 44PX; /* 命中区实测补宽：文字链宽度不足 44 */
   padding: 0 $spacing-md;
-  min-height: 88rpx;
+  /* 320 档 88rpx 只有 37.5px（CI 实测）⇒ 用真实 px，避免小屏缩水 */
+  min-height: 44PX;
   display: flex;
   align-items: center;
   font-size: $font-size-xs;

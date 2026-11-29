@@ -27,8 +27,8 @@ import {
   clearNotified,
   type PricedItem
 } from '@/utils/price';
-import styles from './index.module.scss';
 import FlowNextSteps from '@/components/FlowNextSteps';
+import styles from './index.module.scss';
   /** 记账里「购物」分类的 id（与 data/ledger.ts 的内置分类一致；方向写错会被 addEntry 拒） */
   const LEDGER_CATEGORY_SHOPPING = 'cat_shopping';
 
@@ -492,7 +492,7 @@ function ShoppingPage() {
         onConfirm={(value) => void submitPriceDialog(value)}
         onCancel={() => setPriceDialog(null)}
       />
-      <FlowNextSteps from="shopping" />
+      <FlowNextSteps from='shopping' />
     </View>
   );
 }

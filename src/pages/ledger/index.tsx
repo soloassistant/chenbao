@@ -30,9 +30,9 @@ import {
   summarize,
   todayStr
 } from '@/utils/ledgerAggregate';
+import FlowNextSteps from '@/components/FlowNextSteps';
 import MonthReview from './MonthReview';
 import styles from './index.module.scss';
-import FlowNextSteps from '@/components/FlowNextSteps';
 
 /** 金额展示：整数部分带千分位，**统一两位小数**（2026-11-04 UI 口径统一）。
  *  历史行为是「有小数才显示」（¥80 / ¥80.5），与晨报卡片的 ¥80.00 不一致，用户对不上账。 */
@@ -689,7 +689,7 @@ function LedgerPage() {
         onConfirm={(value) => void saveBudget(value)}
         onCancel={() => setBudgetEdit(null)}
       />
-      <FlowNextSteps from="ledger" avoidFab />
+      <FlowNextSteps from='ledger' avoidFab />
     </View>
   );
 }

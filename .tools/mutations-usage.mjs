@@ -123,8 +123,9 @@ export default [
     // 哪条变红：D4 促销码入口在深底上必须用亮色。
     label: '促销码入口退回深红字（深底上 1.06:1，看不见）',
     file: 'src/pages/mine/index.module.scss',
-    from: '  color: rgba(255, 255, 255, 0.92);\n  text-decoration: underline;',
-    to: '  color: $color-primary-strong;\n  text-decoration: underline;',
+    // 实际缩进是 4 空格（嵌套在媒体查询里）
+    from: '    color: rgba(255, 255, 255, 0.92);\n    text-decoration: underline;',
+    to: '    color: $color-primary-strong;\n    text-decoration: underline;',
     cmd: 'node .tools/verify-usage-renewal.mjs'
   },
 

@@ -35,7 +35,7 @@ export default function PapersPage() {
           )
         }
       />
-      <FlowNextSteps from="papers" />
+      <FlowNextSteps from='papers' />
     </View>
   );
 }

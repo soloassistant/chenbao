@@ -29,8 +29,8 @@ import {
   buildRailUrl,
   type FlightUrlResult
 } from '@/utils/sxmDecision';
-import styles from './index.module.scss';
 import FlowNextSteps from '@/components/FlowNextSteps';
+import styles from './index.module.scss';
 
 /** 复制链接 toast 停留时长（ms），与 PartnerEntry 保持一致 */
 const TOAST_MS = 3000;
@@ -412,7 +412,7 @@ function SxmPage() {
           </View>
         ) : null}
       </ScrollView>
-      <FlowNextSteps from="sxm" />
+      <FlowNextSteps from='sxm' />
     </View>
   );
 }

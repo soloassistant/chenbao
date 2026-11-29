@@ -241,7 +241,7 @@ export default function MockExamResultPage() {
           <Text>{t('mock.backToBank')}</Text>
         </View>
       </View>
-      <FlowNextSteps from="mockExamResult" />
+      <FlowNextSteps from='mockExamResult' />
     </View>
   );
 }

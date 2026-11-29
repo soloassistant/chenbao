@@ -52,7 +52,7 @@ export default [
     // weapp 端这页变成断头页。
     label: '摘掉 learnCommunity 的「接下来」（小程序端会没回路）',
     file: 'src/pages/learnCommunity/index.tsx',
-    from: '<FlowNextSteps from="learnCommunity" />',
+    from: "<FlowNextSteps from='learnCommunity' />",
     to: '{/* MUT: 摘掉 */}',
     cmd: 'node .tools/verify-flow-links.mjs'
   }

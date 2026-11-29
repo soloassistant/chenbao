@@ -126,8 +126,9 @@ export default [
   {
     label: '热点载荷把远端排到同源前面（首屏又变成一次跨域 + 一次 404 往返）',
     file: 'src/services/cloud.ts',
-    from: 'const same = await fetchHotspotJson(SAME_ORIGIN_HOTSPOT_URL)',
-    to: 'const same = await fetchHotspotJson(LIVE_HOTSPOT_URL)',
+    // 门禁验的是**首屏**请求顺序 ⇒ 变异打在 loadHotspotPayload（刷新路径不在其断言范围）
+    from: 'async function loadHotspotPayload(): Promise<HotspotPayload | null> {\n  const same = await fetchHotspotJson(SAME_ORIGIN_HOTSPOT_URL)',
+    to: 'async function loadHotspotPayload(): Promise<HotspotPayload | null> {\n  const same = await fetchHotspotJson(LIVE_HOTSPOT_URL)',
     cmd: 'node .tools/verify-live-bridge.mjs'
   }
 ];

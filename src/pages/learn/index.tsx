@@ -29,8 +29,8 @@ import { brandVars, themeModeClass, useThemeMode, useThemeStore } from '@/store/
 import { appStorage } from '@/utils/appStorage';
 import { createQuestionBankProgress } from '@/data/questionBankProgress';
 import LearnSources from '@/components/LearnSources';
-import styles from './index.module.scss';
 import FlowNextSteps from '@/components/FlowNextSteps';
+import styles from './index.module.scss';
 
 /**
  * 学习主页（2026-11-27 重构）：分成**语言学习**与**学科学习**两条赛道。
@@ -503,7 +503,7 @@ function LearnPage() {
           </View>
         </>
       )}
-        <FlowNextSteps from="learn" params={{ courseId: flowCourseId, lang: langId }} />
+        <FlowNextSteps from='learn' params={{ courseId: flowCourseId, lang: langId }} />
       </View>
     );
   }

@@ -384,8 +384,9 @@ try {
   ok('K3 条目正文保持 secondary 色 + medium 字重（醒目但不抢导语层级）',
     textBlocks.length > 0 && textBlocks.some((b) => b.includes('$color-text-secondary') && b.includes('$font-weight-medium')));
   const shareBlocks = blocksOf(scss, 'shareBtn');
-  ok('K4 分享按钮热区 min-height: 88rpx（≥44px，修遗留「热区 32/44px」；原 library 分享按钮行高约 20px 点不中）',
-    shareBlocks.length > 0 && shareBlocks.some((b) => b.includes('min-height: 88rpx')));
+  ok('K4 分享按钮热区 ≥44px（88rpx 或 44PX；320 档 88rpx 只有 37.5px，故允许真实 px）',
+    shareBlocks.length > 0 &&
+      shareBlocks.some((b) => b.includes('min-height: 44PX') || b.includes('min-height: 88rpx')));
 } catch (e) {
   ok('K 组读取失败: ' + e.message, false);
 }

@@ -15,8 +15,8 @@ import type { PlanProposal, PlanApplyEvent } from '@/utils/schedule';
 import type { Briefing, ScheduleEvent, TodoItem } from '@/types';
 import { buildIcs } from '@/utils/icsExport';
 import { useT, useLanguageStore } from '@/store/language';
-import styles from './index.module.scss';
 import FlowNextSteps from '@/components/FlowNextSteps';
+import styles from './index.module.scss';
 
 const isWeapp = process.env.TARO_ENV === 'weapp';
 const WEEKDAYS_FULL_ZH = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
@@ -641,7 +641,7 @@ function CalendarPage() {
           </>
         )}
       </View>
-      <FlowNextSteps from="calendar" />
+      <FlowNextSteps from='calendar' />
     </View>
   );
 }

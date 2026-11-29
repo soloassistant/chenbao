@@ -33,6 +33,7 @@
 // 改法与本文件 .chip / .back 一致：行内盒上 min-height 不生效，先用 inline-flex 脱离行内流，
 // 再给 min-height: 44PX（大写 PX = 真实 CSS px，不随 Taro pxtransform 换算），盒子 = 命中区。
 .headerAction {
+  min-width: 44PX; /* 命中区实测补宽：文字链宽度不足 44 */
   display: inline-flex;
   align-items: center;
   min-height: 44PX;
