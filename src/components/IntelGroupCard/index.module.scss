@@ -132,7 +132,8 @@
 .shareBtn {
   min-width: 44PX; /* 命中区实测补宽：文字链宽度不足 44 */
   padding: 0 $spacing-md;
-  min-height: 88rpx;
+  /* 320 档 88rpx 只有 37.5px（CI 实测）⇒ 用真实 px，避免小屏缩水 */
+  min-height: 44PX;
   display: flex;
   align-items: center;
   font-size: $font-size-xs;
