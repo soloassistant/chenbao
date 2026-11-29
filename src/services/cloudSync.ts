@@ -24,14 +24,17 @@ import Taro from '@tarojs/taro';
 import { getSession, onAuthStateChange } from './cloudAuth';
 import { kvDeleteKeys, kvGetAll, kvGetVersions, kvSetMany } from './cloudDb';
 import type { KvRow, KvVersion } from './cloudDb';
-import { classifyPullWithSkew, estimateClockSkew, isClockSkewed, mergeConflicts, withoutConflicts, valueHash, type ClockSample, type SyncConflict } from '../utils/syncConflict';
+import { classifyPullWithSkew, estimateClockSkew, isClockSkewed, mergeConflicts, withoutConflicts, withoutResolvedConflicts, valueHash, type ClockSample, type SyncConflict, type SyncConflictTarget } from '../utils/syncConflict';
 import {
   SYNC_MERGE_SPECS,
   applyItemOverride,
   deepEqual,
   hasMergeSpec,
-  mergeBySpec
+  itemIdOf,
+  mergeBySpec,
+  toEpoch
 } from '../utils/mergeItems';
+import type { MergeSpec } from '../utils/mergeItems';
 
 const META_KEY = 'cloud-sync-meta'; // { [storageKey]: ts } 本地各 key 最后一次确认同步的时间
 const CONFIRM_KEY = 'cloud-sync-confirm'; // { [storageKey]: hash } 各 key 上次成功推送的值哈希（冲突检测用）
@@ -242,6 +245,27 @@ function isSyncEmptyValue(key: string, v: unknown): boolean {
     return deepEqual(v, placeholder);
   }
   return false;
+}
+
+/** 键级冲突记录里允许保存的「本机那一份」的最大序列化长度（字符）。
+ *  为什么有上限：冲突记录持久化在 localStorage，把整个键抄一份会让记录体积翻倍
+ *  （ai-memory / browseHistory 这类键能到几百 KB）⇒ 超出就只保留键名展示。 */
+const KEY_CONFLICT_SNAPSHOT_MAX = 1024;
+
+/**
+ * 键级冲突的「本机那一份」快照（可能返回 undefined = 不存）。
+ * 标量（城市、语言…）总是值得存的 —— 它小，而且正是用户要看的差异；
+ * 对象/数组只在小体积时存。
+ */
+function smallSnapshot(v: unknown): unknown {
+  if (v === undefined || v === null) return undefined;
+  if (typeof v !== 'object') return v;
+  try {
+    const s = JSON.stringify(v);
+    return s.length <= KEY_CONFLICT_SNAPSHOT_MAX ? v : undefined;
+  } catch {
+    return undefined; // 循环引用等异常值：不存，别让冲突记录写不进去
+  }
 }
 
 let pushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -1447,6 +1471,12 @@ function applyItemMerge(
         remoteTs,
         remoteValue: row.value,
         localTs: metaTs,
+        // 2026-11-29（G15）：键级冲突也要带**本机那一份**的快照 ——
+        // 冲突卡要能同时显示「本机这条」与「云端这条」的摘要；
+        // 之前只存了云端那份 ⇒ 用户只能看到一半信息。
+        // ⚠️ 但只存**小值**：冲突记录持久化在 localStorage，把整个键抄一份会让记录翻倍
+        // （ai-memory 这类键能到几百 KB）⇒ 大值退回按键名展示（见 smallSnapshot）。
+        localValue: smallSnapshot(localValue),
         at: Date.now()
       });
       continue;
@@ -1480,20 +1510,32 @@ function applyItemMerge(
 /**
  * 裁决同步冲突（UI 的「保留本机 / 采用云端」按钮调用）。
  *
- * - `remote`：把云端版本落到本机。**会放弃该键在本机未上传的修改**（这正是按钮的语义），
+ * - `remote`：把云端版本落到本机。**会放弃该条目在本机未上传的修改**（这正是按钮的语义），
  *   云端值取拉取时记录的快照，并尽量重新拉一次最新值——设备 B 在提示挂起期间可能又写过，
  *   用过期快照落地会「复活」旧版本。
  * - `local`：保留本机版本。版本取 max(当前时间, 云端版本+1, 本机历史+1)，
  *   不依赖设备墙上时钟是否准确（时钟回拨也能盖过云端）。
  *
- * keys 省略 = 处理全部冲突。未裁决前该键不推送（collectLocal 跳过），
+ * 【粒度（2026-11-29 G15）】targets 可以是：
+ *   · 字符串 `'ledgerEntries'` —— **整键**裁决（向后兼容旧调用方：该键下所有条目冲突一并裁决）；
+ *   · 对象 `{ key, itemId }`   —— **逐条**裁决：只处理那一条，同键的其它条目**不受影响**。
+ * targets 省略 = 处理全部冲突。未裁决前该键不推送（collectLocal 跳过），
  * 因此冲突会一直挂着直到用户选择——这是有意的：宁停同步，不静默丢数据。
  */
-export async function resolveSyncConflicts(choice: 'local' | 'remote', keys?: string[]): Promise<void> {
-  const targets = keys && keys.length > 0
-    ? conflictCache.filter((c) => keys.includes(c.key))
+export async function resolveSyncConflicts(
+  choice: 'local' | 'remote',
+  targets?: Array<string | SyncConflictTarget>
+): Promise<void> {
+  // 归一化目标：字符串 = 整键；对象 = 逐条（itemId 缺省时也按整键）
+  const wanted: SyncConflictTarget[] = (targets || []).map((t) =>
+    typeof t === 'string' ? { key: t } : { key: t.key, itemId: t.itemId }
+  );
+  const selected = wanted.length
+    ? conflictCache.filter((c) =>
+        wanted.some((w) => w.key === c.key && (w.itemId === undefined || w.itemId === c.itemId))
+      )
     : conflictCache.slice();
-  if (targets.length === 0) return;
+  if (selected.length === 0) return;
 
   const meta = readMeta();
   const confirm = readConfirm();
@@ -1511,8 +1553,8 @@ export async function resolveSyncConflicts(choice: 'local' | 'remote', keys?: st
     //   整键冲突：整键换成云端版本（沿用旧语义）；
     //   条目级冲突：**只把那一条**换成云端版本，其余条目保持合并后的结果
     //   （否则「采用云端」会把本机独有的条目一起抹掉 —— 那正是本次要消灭的丢数据）。
-    const itemLevel = targets.filter((c) => !!c.itemId);
-    const keyLevel = targets.filter((c) => !c.itemId);
+    const itemLevel = selected.filter((c) => !!c.itemId);
+    const keyLevel = selected.filter((c) => !c.itemId);
     for (const c of keyLevel) {
       const fresh = rows?.find((r) => r.key === c.key);
       const value = fresh && 'value' in fresh ? fresh.value : c.remoteValue;
@@ -1542,25 +1584,77 @@ export async function resolveSyncConflicts(choice: 'local' | 'remote', keys?: st
   } else {
     // 本机历史最大版本：即使设备时钟被往回拨，也不能让「保留本机」推出版本更小的值
     const maxLocalTs = Object.values(meta).reduce((m, v) => Math.max(m, Number(v) || 0), 0);
-    for (const c of targets) {
+    for (const c of selected) {
       // 三个来源取最大：当前时间 / 云端版本+1 / 本机历史+1。
       // 前两个解决「设备时钟落后于云端」，第三个解决「设备时钟被回拨」。
       const remoteTs = Number(c.remoteTs) || 0;
       meta[c.key] = Math.max(now, remoteTs + 1, maxLocalTs + 1);
     }
+    // 2026-11-29（G15）：条目级「保留本机」必须**把那一条自己的时间戳抬高并落盘**。
+    // 【改前是什么行为】条目级冲突的「保留本机」只抬了**键级** meta，
+    //   那一条的 updatedAt 原封不动 ⇒ 下一次拉取时本机那条仍被判成「与云端同时刻」
+    //   ⇒ 冲突反复出现，用户裁了也白裁（而且每次都重新弹）。
+    // 【为什么不能只抬键级】条目级合并判新旧看的是**条目自己的 updatedAt**，
+    //   键级 meta 只影响「这个键要不要推」，不参与条目之间的比较。
+    const itemLevel = selected.filter((c) => !!c.itemId);
+    const byKey = new Map<string, SyncConflict[]>();
+    for (const c of itemLevel) {
+      const list = byKey.get(c.key) || [];
+      list.push(c);
+      byKey.set(c.key, list);
+    }
+    for (const [key, list] of byKey) {
+      const spec = SYNC_MERGE_SPECS[key];
+      if (!spec) continue;
+      const raw = rawGet(key);
+      let value = raw ? taroUnwrap(raw) : undefined;
+      let touched = false;
+      for (const c of list) {
+        const conflictId = c.itemId as string;
+        // 取**当前**那一条（不是冲突记录里的旧快照）——
+        // 用户在冲突挂起期间又改过这一条时，不能用旧快照把它改回去。
+        const current = pickItemByConflictId(value, spec, conflictId);
+        if (current === undefined || current === null || typeof current !== 'object') continue;
+        const timeField = timeFieldOf(spec, conflictId);
+        const curTs = toEpoch((current as Record<string, unknown>)[timeField]) ?? 0;
+        // 远端那一条的时间戳：优先取**条目自己的**（updatedAt/lastAt…），
+        // 拿不到才退回键级时间戳。
+        // ⚠️ `Number(x) ?? 0` 是错的：Number(undefined) 是 NaN，?? 不会兜住 NaN ⇒
+        //    后面 Math.max 会算出 NaN，时间戳就废了。这里用 `|| 0` 才兜得住。
+        const remoteItemTs = toEpoch(((c.remoteValue ?? {}) as Record<string, unknown>)[timeField]);
+        const remoteTs = remoteItemTs ?? (Number(c.remoteTs) || 0);
+        const nextTs = Math.max(now, remoteTs + 1, curTs + 1);
+        value = applyItemOverride(value, spec, conflictId, {
+          ...(current as Record<string, unknown>),
+          [timeField]: nextTs
+        });
+        touched = true;
+      }
+      if (!touched) continue;
+      rawSet(key, JSON.stringify({ data: value }));
+      confirm[key] = valueHash(value);
+    }
   }
 
   writeMeta(meta);
   writeConfirm(confirm);
-  conflictCache = withoutConflicts(conflictCache, targets.map((c) => c.key));
+  // 2026-11-29（G15）：逐条裁决**只**移除被裁决的那几条；
+  // 同键上尚未裁决的条目冲突必须留在队列里（否则那条冲突再也不会提示用户 = 静默丢失）。
+  //   · 键级冲突：整键移除（沿用 withoutConflicts 的整键语义）；
+  //   · 条目级冲突：只移除 key + itemId 都相等的那几条（withoutResolvedConflicts）。
+  const keyLevelRemoved = selected.filter((c) => !c.itemId).map((c) => c.key);
+  const itemLevelRemoved = selected
+    .filter((c) => !!c.itemId)
+    .map((c) => ({ key: c.key, itemId: c.itemId }));
+  conflictCache = withoutResolvedConflicts(withoutConflicts(conflictCache, keyLevelRemoved), itemLevelRemoved);
   writeConflicts(conflictCache);
   emitConflicts();
   // 采用云端后 UI 要立刻变（否则要等切页/刷新，与本次修复的「打开态不更新」是同一问题）
-  if (choice === 'remote') emitApplied(targets.map((c) => c.key));
+  if (choice === 'remote') emitApplied(selected.map((c) => c.key));
   if (choice === 'local') {
     // 本机选择「保留」时若该键恰好被用户清空，普通推送会被 collectLocal 跳过空数组，
     // 云端旧值下次登录又拉回来。这里只对空数组补 force，非空值仍走普通推送。
-    const emptyKeys = targets
+    const emptyKeys = selected
       .filter((c) => {
         const raw = rawGet(c.key);
         return raw ? isSyncEmptyValue(c.key, taroUnwrap(raw)) : false;
@@ -1569,6 +1663,48 @@ export async function resolveSyncConflicts(choice: 'local' | 'remote', keys?: st
     if (emptyKeys.length > 0) void pushNow(emptyKeys);
     else schedulePush(0); // 保留本机：立刻推上去，别等下一个防抖/轮询
   }
+}
+
+/**
+ * 按冲突定位串取出**当前**本机那一条（2026-11-29 G15）。
+ *
+ * 定位串格式与 mergeItems 一致：`路径#条目id`（顶层数组就是条目 id，如 `events#evt-1`）。
+ * 为什么要自己走一遍路径：mergeItems 的 overrideAt 是私有的，而「保留本机」需要先读到
+ * 那一条**当前**的内容（用户可能在冲突挂起期间又改过它）才能给它抬时间戳。
+ */
+function pickItemByConflictId(root: unknown, spec: MergeSpec, conflictId: string): unknown {
+  const segs = String(conflictId).split('#');
+  const itemId = segs.pop() ?? '';
+  let cur: unknown = root;
+  for (const seg of segs) {
+    if (!cur || typeof cur !== 'object') return undefined;
+    cur = (cur as Record<string, unknown>)[seg];
+  }
+  if (Array.isArray(cur)) {
+    const idField = spec.kind === 'array' ? spec.idField ?? 'id' : 'id';
+    return cur.find((it) => itemIdOf(it, idField) === itemId);
+  }
+  if (cur && typeof cur === 'object') return (cur as Record<string, unknown>)[itemId];
+  return undefined;
+}
+
+/**
+ * 找出冲突定位串对应条目的**时间字段名**（updatedAt / lastAt / lastAnsweredAt…）。
+ * 为什么要按规格取而不是写死 updatedAt：学习进度用 lastAt、题库答题记录用 lastAnsweredAt，
+ * 抬错字段 ⇒ 那一条的时间戳没抬 ⇒ 下一次合并仍判成冲突（用户裁了也白裁）。
+ */
+function timeFieldOf(spec: MergeSpec, conflictId: string): string {
+  const segs = String(conflictId).split('#');
+  segs.pop(); // 去掉条目 id 本身，剩下的就是字段路径
+  let cur: MergeSpec = spec;
+  for (const seg of segs) {
+    if (cur.kind !== 'object') return 'updatedAt';
+    const child = cur.fields[seg];
+    if (!child) return 'updatedAt';
+    cur = child;
+  }
+  if (cur.kind === 'array' || cur.kind === 'map') return cur.timeField ?? 'updatedAt';
+  return 'updatedAt';
 }
 
 /**

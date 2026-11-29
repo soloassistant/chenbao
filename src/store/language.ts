@@ -1669,8 +1669,17 @@ const zh = {
   'syncConflict.group.library': '收藏与资讯',
   'syncConflict.group.learn': '学习与题库',
   'syncConflict.group.settings': '设置与偏好',
-  'syncConflict.resolveAll': '全部以较新者为准',
+  'syncConflict.resolveAll': '逐条以较新者为准',
   'syncConflict.toastAll': '已按较新版本处理',
+  // 2026-11-29（G15）：逐条冲突。摘要只含标识性字段（金额/分类/日期、标题/时间），
+  // 不含备注与正文原文；aria 名字里必须带摘要（否则读屏用户不知道在裁决哪一条）。
+  'syncConflict.itemCount': '共 {n} 条冲突',
+  'syncConflict.item.local': '本机：{v}',
+  'syncConflict.item.remote': '云端：{v}',
+  'syncConflict.item.localMissing': '本机：已删除',
+  'syncConflict.item.remoteMissing': '云端：已删除',
+  'syncConflict.item.unknown': '内容无法读取',
+  'syncConflict.item.aria': '冲突条目：{local}；{remote}',
   'syncConflict.clockSkewTitle': '设备时间与服务端不一致',
   'syncConflict.clockSkewDesc': '本机时间与服务端相差约 {n} 分钟，「谁更新」的判断不可靠：同期数据冲突已改为由你逐条选择，不会再静默覆盖。',
   'syncConflict.clockSkewDismiss': '我已校准时间，知道了',

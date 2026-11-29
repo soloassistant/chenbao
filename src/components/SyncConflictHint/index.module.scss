@@ -41,19 +41,40 @@
   font-weight: $font-weight-medium;
 }
 
+// 一条冲突：左边是「本机那条 / 云端那条」两行摘要，右边两个操作。
+// 2026-11-29（G15）：改前是一行键级标签（flex 居中），没有摘要 ⇒ 用户看不出是哪一条。
 .item {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   margin-top: $spacing-sm;
   padding-top: $spacing-sm;
   border-top: 1rpx solid $color-divider;
 }
 
-.itemLabel {
+// 摘要列：必须 min-width:0，否则长摘要会把右边的操作按钮挤出屏幕（flex 行的既有坑）
+.itemBody {
   flex: 1;
-  min-width: 0; // flex 行里防文字把操作区挤出屏幕
+  min-width: 0;
+}
+
+// 摘要行：单行截断 + 省略号 —— 320px 视口下不换行撑破卡片，也不横向溢出
+.itemSummary {
+  display: block;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+  line-height: $line-height-normal;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// 同步键分组的标题（sync.key.<键>）：模块分组下面再按键分组，一眼看出是哪个功能在冲突
+.keyTitle {
+  display: block;
+  margin-top: $spacing-sm;
   font-size: $font-size-sm;
+  font-weight: $font-weight-medium;
   color: $color-text-primary;
 }
 
