@@ -280,7 +280,30 @@ ok(
     //   的 junction ⇒ walk 进去 → 又是 .tools → 又进 junction ⇒ 无限递归 ⇒
     //   这条门禁在本机**永远跑不完**（verify-all 300s 超时，单跑 >600s 仍在跑）。
     //   两道防护：① lstat 见到符号链接/Junction 直接跳过（不进）；② 按 realpath 去重（防其它环）。
+    //
+    // ★ 2026-11-29 补：加**明确的剪枝**（实测依据见下）。
+    //   实测（本机）：不剪枝时 walk 要进 24,262 个目录、整份读进 47,847 个
+    //   .js/.mjs/.py/.cjs（共 416MB）—— 热缓存 50s、冷缓存 127s；
+    //   而这条门禁的其余部分加起来不到 1s ⇒ **walk 就是这条门禁的全部耗时**。
+    //   机器一忙（内存被占满、开始换页）就顶破 verify-all 的 300s 超时（退出码 -1）。
+    //   剪枝依据（**判据强度不变**）：这条断言查的是「**本仓库自己写的脚本**里
+    //   有没有写死旧仓库名」—— 第三方依赖（node_modules）、包管理器下载缓存
+    //   （npm/yarn cache）、随包带进来的运行时与 CLI（node / vercel-cli）、
+    //   构建缓存（.cache）**都不是仓库脚本**，它们写死什么都不归这条门禁管，
+    //   扫它们只是白扫 416MB。
+    //   ⚠️ 剪枝**只剪目录**：仓库自己写的脚本一个都不少扫 ——
+    //   .tools 根下 316 个脚本（含 .tools/lib、.tools/stubs、.tools/fixtures、.tools/sql
+    //   等全部子目录）仍然逐个读完 ⇒ 判据覆盖面不变，只是把 47,847 个文件缩到 316 个。
+    const VENDOR_DIRS = new Set([
+      'node_modules',     // 第三方依赖
+      '.cache',           // 构建缓存（esbuild 等）
+      'npm-cache-fresh',  // npm 下载缓存（_cacache 里是展开后的包）
+      'yarn-cache',       // yarn 下载缓存
+      'node',             // 随包带进来的 Node 运行时（node.exe / npm / corepack）
+      'vercel-cli'        // 随包带进来的 vercel-cli（自带 node_modules）
+    ]);
     const visited = new Set();
+    let scannedFiles = 0;
     const walk = (dir) => {
       let real;
       try {
@@ -306,10 +329,12 @@ ok(
         }
         if (st.isSymbolicLink()) continue; // Junction / 符号链接：不进（会成环）
         if (st.isDirectory()) {
+          if (VENDOR_DIRS.has(name)) continue; // 第三方 / 缓存 / 随包运行时：不是仓库脚本
           walk(full);
           continue;
         }
         if (!/\.(mjs|js|py|cjs)$/.test(name)) continue;
+        scannedFiles += 1;
         const src = fs.readFileSync(full, 'utf8');
         if (/REPO\s*=\s*["']9-8["']/.test(src) || /github\.io\/9-8/.test(src)) {
           offenders.push(path.relative(ROOT, full));
@@ -318,6 +343,8 @@ ok(
     };
     walk(path.join(ROOT, '.tools'));
     ok(offenders.length === 0, 'B4 .tools 里没有会真发请求的旧仓库名（9-8）', offenders.join(', '));
+    // 剪枝的**自证**：扫描的文件数必须是「仓库脚本」的量级 —— 剪得太狠会把判据剪没了。
+    ok(scannedFiles >= 100, 'B4 扫描覆盖了 .tools 下的仓库脚本（剪枝没有把判据剪没）', `实际扫描 ${scannedFiles} 个脚本文件`);
   }
 
 /* B5（2026-11-21）：文档里的同步键数量必须等于代码实际值。

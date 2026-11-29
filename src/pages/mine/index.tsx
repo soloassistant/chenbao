@@ -37,6 +37,7 @@ import { getActivityLogs } from '@/utils/activityLog';
 import type { ActivityLogItem } from '@/utils/activityLog';
 import { getPersonalization, setPersonalization } from '@/utils/permission';
 import { useEscapeKey } from '@/hooks/useHotkeys';
+import { pressableProps } from '@/utils/a11y';
 import { lockBackgroundScroll } from '@/utils/scrollRestore';
 import { resolveRenewal, shouldRemind } from '@/utils/renewal';
 import { clearMemory, deleteMemory, readMemory, setMemoryEnabled, truncateSummary } from '@/utils/memory';
@@ -329,6 +330,8 @@ function MinePage() {
   const [sessionsDegraded, setSessionsDegraded] = useState(false);
   const [sessionsLoading, setSessionsLoading] = useState(false);
   const [sessionsClearing, setSessionsClearing] = useState(false);
+  /** 「最近登录」区块是否展开（2026-11-29）：**默认收起** —— 见 JSX 处的 IA 约束说明。 */
+  const [sessionsOpen, setSessionsOpen] = useState(false);
   /** 本地双语字典（不占 src/store/language.ts，见文件头 import 处的说明） */
   const sessionCopy = LOGIN_SESSION_TEXT[lang] || LOGIN_SESSION_TEXT.zh;
 
@@ -376,6 +379,20 @@ function MinePage() {
       await loadLoginSessions();
     })();
   };
+
+  /** 收起态那一行的摘要（2026-11-29）：**说真话**，四种状态各说各的。
+   *  · 取不到  → 明说取不到（不是「只有本机登录过」那种反向谎言）
+   *  · 正在取  → 明说在取
+   *  · 一条没有 → 明说没有
+   *  · 取到了  → 显示**最近一次**登录的时间（用户要判断的是「有没有我没印象的那次」）
+   * 文案全部来自本地双语字典（src/data/loginSessions.ts），本页不新增硬编码中文界面文案。 */
+  const sessionSummary = sessionsDegraded
+    ? sessionCopy.degraded
+    : sessionsLoading && loginSessions.length === 0
+      ? sessionCopy.loading
+      : loginSessions.length === 0
+        ? sessionCopy.empty
+        : formatLoginSessionTime(loginSessions[0].at);
 
   useEffect(() => {
     init();
@@ -2120,52 +2137,75 @@ function MinePage() {
           **零处理**，用户在别的设备上登过号，事后无从查证。
           文案全部来自本地双语字典（src/data/loginSessions.ts），本页不新增硬编码中文界面文案。
           诚实性：取不到时显示「暂时取不到登录记录」并给重试，
-          **绝不**显示成「只有本机登录过」—— 那是反向谎言（用户据此以为账号没被别人碰过）。 */}
+          **绝不**显示成「只有本机登录过」—— 那是反向谎言（用户据此以为账号没被别人碰过）。
+
+          ⚠️ 2026-11-29 改成**默认收起**（只留一行入口，展开才渲染列表）。
+             为什么：这块新增后把「我的」页总高顶破了 —— 实测 375 视口 1510px、640 视口 1453px，
+             而 IA 约束是「总高 ≤ 1.8 屏」（上限分别是 1462px / 1440px，
+             见 .tools/verify-layout-pages.mjs 的「我的页总高 ≤ 1.8 屏」断言）。
+             那条上限是 2026-10 瘦身（交易与偏好拆到 membership / prefs 两页）的成果，**不许放宽**；
+             改默认值是唯一正确的解法 —— 与本页习惯 / AI / 推送 / 账号四个低频区同一套折叠交互。
+             **展开态的高度不受约束**：那是用户主动打开的，默认页高里根本没有它。
+             收起态那行仍把状态说清楚（取不到 / 在取 / 没有 / 最近一次何时）⇒ 收起不等于隐瞒。 */}
       {/* LOGIN-SESSIONS-BLOCK-START */}
       <View className={styles.card}>
-        <Text className={styles.cardTitle}>{sessionCopy.title}</Text>
-        <Text className={styles.valueHint}>{sessionCopy.hint}</Text>
-        {sessionsDegraded ? (
+        {/* 折叠入口：标题 + 摘要 + 箭头，整行可点（点一下展开/收起）。
+            行高 44PX（.row 的既有实尺）⇒ 命中区达标；不靠透明外扩，命中区不会压到邻居。 */}
+        <View
+          className={styles.row}
+          onClick={() => setSessionsOpen((v) => !v)}
+          {...pressableProps(sessionCopy.title)}
+        >
+          <Text className={styles.cardTitle}>{sessionCopy.title}</Text>
+          <Text className={styles.sessionSummary}>{sessionSummary}</Text>
+          <Text className={styles.arrow}>{sessionsOpen ? '▾' : '›'}</Text>
+        </View>
+        {sessionsOpen ? (
           <>
-            <Text className={styles.valueText}>{sessionCopy.degraded}</Text>
-            <Text className={styles.linkText} onClick={handleReloadSessions}>
-              {sessionCopy.retry} ›
-            </Text>
-          </>
-        ) : sessionsLoading && loginSessions.length === 0 ? (
-          <Text className={styles.valueText}>{sessionCopy.loading}</Text>
-        ) : loginSessions.length === 0 ? (
-          <Text className={styles.valueText}>{sessionCopy.empty}</Text>
-        ) : (
-          <>
-            {loginSessions.slice(0, LOGIN_SESSION_DISPLAY_LIMIT).map((row, idx) => (
-              <View className={styles.row} key={row.sessionId || `${row.at}-${idx}`}>
-                <Text className={styles.rowLabel}>{loginSessionDeviceLabel(row, lang)}</Text>
-                <View className={styles.rowValue}>
-                  {/* 最新一条 = 本次登录写下的那条 ⇒ 标「当前会话」 */}
-                  {idx === 0 ? (
-                    <View className={styles.tag}>
-                      <Text className={styles.tagText}>{sessionCopy.current}</Text>
+            <Text className={styles.valueHint}>{sessionCopy.hint}</Text>
+            {sessionsDegraded ? (
+              <>
+                {/* 摘要行已经说了「取不到」，这里只给重试入口（不重复同一句话） */}
+                <Text className={styles.sessionLink} onClick={handleReloadSessions}>
+                  {sessionCopy.retry} ›
+                </Text>
+              </>
+            ) : sessionsLoading && loginSessions.length === 0 ? (
+              <Text className={styles.valueText}>{sessionCopy.loading}</Text>
+            ) : loginSessions.length === 0 ? (
+              <Text className={styles.valueText}>{sessionCopy.empty}</Text>
+            ) : (
+              <>
+                {loginSessions.slice(0, LOGIN_SESSION_DISPLAY_LIMIT).map((row, idx) => (
+                  <View className={styles.row} key={row.sessionId || `${row.at}-${idx}`}>
+                    <Text className={styles.rowLabel}>{loginSessionDeviceLabel(row, lang)}</Text>
+                    <View className={styles.rowValue}>
+                      {/* 最新一条 = 本次登录写下的那条 ⇒ 标「当前会话」 */}
+                      {idx === 0 ? (
+                        <View className={styles.tag}>
+                          <Text className={styles.tagText}>{sessionCopy.current}</Text>
+                        </View>
+                      ) : null}
+                      <Text className={styles.valueText}>{formatLoginSessionTime(row.at)}</Text>
                     </View>
-                  ) : null}
-                  <Text className={styles.valueText}>{formatLoginSessionTime(row.at)}</Text>
-                </View>
-              </View>
-            ))}
-            {/* 身份标识只给**脱敏**形式（服务端已 mask，原文不出服务端） */}
-            {loginSessions[0] && loginSessions[0].openid ? (
-              <View className={styles.row}>
-                <Text className={styles.rowLabel}>{sessionCopy.account}</Text>
-                <View className={styles.rowValue}>
-                  <Text className={styles.valueText}>{loginSessions[0].openid}</Text>
-                </View>
-              </View>
-            ) : null}
-            <Text className={styles.linkText} onClick={handleClearSessions}>
-              {sessionsClearing ? sessionCopy.clearing : sessionCopy.clear} ›
-            </Text>
+                  </View>
+                ))}
+                {/* 身份标识只给**脱敏**形式（服务端已 mask，原文不出服务端） */}
+                {loginSessions[0] && loginSessions[0].openid ? (
+                  <View className={styles.row}>
+                    <Text className={styles.rowLabel}>{sessionCopy.account}</Text>
+                    <View className={styles.rowValue}>
+                      <Text className={styles.valueText}>{loginSessions[0].openid}</Text>
+                    </View>
+                  </View>
+                ) : null}
+                <Text className={styles.sessionLink} onClick={handleClearSessions}>
+                  {sessionsClearing ? sessionCopy.clearing : sessionCopy.clear} ›
+                </Text>
+              </>
+            )}
           </>
-        )}
+        ) : null}
       </View>
       {/* LOGIN-SESSIONS-BLOCK-END */}
 
@@ -2226,8 +2266,8 @@ function MinePage() {
                 maxlength={4}
                 value={pinInput}
                 placeholder={t('mine.pinPlaceholder')}
-              onInput={(e) => setPinInput(e.detail.value)}
-            />
+                onInput={(e) => setPinInput(e.detail.value)}
+              />
             <View className={styles.pinActions}>
               <Button className={styles.pinCancel} onClick={closePinOverlay}>
                 {t('cancel')}

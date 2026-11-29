@@ -131,11 +131,21 @@ function sanitizeDeviceHint(raw, fallback) {
 }
 
 exports.main = async (event) => {
-  const ctx = cloud.getWXContext();
-  const OPENID = ctx.OPENID;
+  // 身份只认微信上下文：OPENID 直接从上下文**解构**（与其它云函数同款口径）。
+  // 改前行为：`const ctx = cloud.getWXContext(); const OPENID = ctx.OPENID;`
+  //   —— 语义完全等价（同样只认服务端上下文），但与全仓其它云函数的写法不一致：
+  //   静态门禁 .tools/verify-prelaunch-fixes.js 的 E 组要求
+  //   「OPENID 从 getWXContext() 解构出来 + 紧接着缺了就拒绝」，
+  //   认不出 `const OPENID = ctx.OPENID` 这种写法 ⇒ 把一条**已经守住了**的要求判成假红（实测 85/1）。
+  //   统一成解构写法即可（门禁不动、判据不放松）。
+  const { OPENID } = cloud.getWXContext();
   // 取不到微信上下文就拒绝：否则会建出 openid 为 undefined 的「用户」，随后所有人的
   // 查询都命中这一条共享档案（昵称、订阅状态、偏好全部串在一起）。
   if (!OPENID) throw new Error('no openid');
+  // 平台判定（normalizePlatform）还要用上下文里的 SOURCE / APPID ——
+  // 它们不在上面的解构里（OPENID 是唯一的身份来源，单独一眼可辨）⇒ 这里再取一次上下文。
+  // getWXContext() 是纯读（同一份上下文返回等价副本），取两次无副作用。
+  const ctx = cloud.getWXContext();
   const action = String((event && event.action) || '').trim();
   // 只读自己的记录 / 清除自己的记录：**归属一律由服务端从上下文算**，
   // 客户端就算在 event 里塞了别人的身份参数也读不到、删不掉别人的数据。

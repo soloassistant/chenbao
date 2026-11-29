@@ -1824,10 +1824,38 @@ async function caseStaticAlignment() {
   // 不在文档清单里但同样覆盖。识别依据与 audit-identity 保持同款（两处判据必须同步改）：
   // collection('redeemCodes') 与 _.pull 在 deleteAccount 源码内同时出现。
   const pullCovered = /collection\('redeemCodes'\)[\s\S]*?_\.pull\(/.test(src) ? ['redeemCodes'] : [];
+
+  // 2026-11-29：deleteAccount 还有**独立删除分支**（不在 collections 数组里）：
+  //   refund_attempts 走 `collection('refund_attempts').where({ openid: OPENID }).remove()`。
+  //   它不在数组里，是因为**本文件**的写入点扫描器认不出「openid 写在调用处 meta 里」的写入形态
+  //   （refundOrder 的写入是 `add({ data: Object.assign({ _id: meta.refundNo }, meta) })`，
+  //     openid 在**调用处**的 meta 里，不在这段代码片段内）
+  //   ⇒ 塞进数组会被下面「注销清单里没有写错名字 / 无写入点的集合」判成假红（实测 382/1）。
+  //   但它**确实是**注销覆盖 ⇒ 本断言必须认得这条分支，否则会把正确的修复报成「漏删」。
+  //   识别口径与 .tools/audit-identity.mjs 的 branchCovered 同源（两处判据必须同步改）：
+  //   同一源文件里出现 collection('X') + where({…openid…}) + remove()。
+  //   ⚠️ 这里比 audit-identity 的同款正则多一个 \b：那边判的是「注销有没有覆盖」
+  //   （要豁免 login_sessions 这种**按哈希归属**的集合 ⇒ openidHash 也算数）；
+  //   这边判的是「有没有按 openid 写入」⇒ 必须与写入点扫描器同口径（都用 \bopenid\b），
+  //   否则 openidHash 会被误当成 openid ⇒ 一旦哪个集合改成存 openid 原文，门禁会假绿。
+  const branchCovered = [];
+  for (const m of src.matchAll(/collection\('([^']+)'\)\s*\.where\(\{[^}]*\bopenid\b[^}]*\}\)\s*\.remove\(\)/g)) {
+    if (!listed.includes(m[1]) && !branchCovered.includes(m[1])) branchCovered.push(m[1]);
+  }
+  ok('deleteAccount 的独立删除分支（where({openid}).remove()）被识别为已覆盖',
+    branchCovered.length > 0 && branchCovered.every((c) => found.has(c)),
+    `branchCovered=${branchCovered.join(', ') || '(无)'}｜found=${[...found].join(', ')}`);
+
   ok('redeemCodes 的 pull 分支存在且被识别为已覆盖（usedBy 是数组成员，remove 语义够不着）',
     pullCovered.length === 1 && found.has('redeemCodes'), json({ pullCovered, found: [...found] }));
 
-  const missing = [...found].filter((c) => !listed.includes(c) && !GLOBAL_COLLECTIONS.has(c) && !pullCovered.includes(c));
+  const missing = [...found].filter(
+    (c) =>
+      !listed.includes(c) &&
+      !GLOBAL_COLLECTIONS.has(c) &&
+      !pullCovered.includes(c) &&
+      !branchCovered.includes(c)
+  );
   ok(
     '所有按 openid 写入的集合都已登记进注销清单',
     missing.length === 0,
