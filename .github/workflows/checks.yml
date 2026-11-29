@@ -591,7 +591,32 @@ jobs:
         # 这一步不查产品，只查「42 个 verify 脚本里哪些从没被变异碰过」：
         # 要么有变异指向它，要么证明它依赖浏览器（变异框架驱动不了），要么登记成债务。
         # 债务上限锁死 14，只许减不许增 —— 新增门禁必须同时配一条反向变异。
+
         run: npm run verify:mutation-coverage
+      - name: 晨报定时触发入口门禁（定时分支鉴权 / 推送去重 / 43101 不改授权位）
+        run: npm run verify:getbriefing-trigger
+
+      - name: 支付回调 fail-closed 门禁（微信分支缺签名即拒 / 凭据不回传）
+        run: npm run verify:pay-failclosed
+
+      - name: LLM 调用额度门禁（extract / aiFilter / searchNews 都有上限且原子计数）
+        run: npm run verify:llm-quota
+
+      - name: 云函数加固门禁（入参上限 / 管理函数鉴权 / 下单幂等 / 失败不伪装 0）
+        run: npm run verify:cf-hardening
+
+      - name: 条目级合并门禁（用户云数据不冲突：墓碑 / 计数取大 / 保险箱合并）
+        run: npm run verify:merge-items
+
+      - name: 数据库迁移门禁（v12：RLS / DDL / 幂等 / 列一致性）
+        run: npm run verify:db-migrations
+
+      - name: 弹层交互门禁（背景关闭 / Esc / 滚动锁 / 滚动恢复 / 软键盘）
+        run: npm run verify:dialog-ux
+
+      - name: 页面三态门禁（失败不伪装空数据 / 图片固定尺寸 / 英文不漏中文）
+        run: npm run verify:ui-states
+
 
       - name: 门禁入口与 CI 的一致性（静态，3 条）
         # 2026-10-24 新增。上面这三十来步是**手写清单**，而 verify:contrast 与 verify:util
@@ -665,13 +690,13 @@ jobs:
         # 2026-11-25：本门禁此前的 CI 豁免到期条件已满足（本 job 会构建 H5 产物）。
         run: npm run verify:startup-perf
 
-        - name: 有效命中区（320/375/390 + 桌面 1280，含命中区相交判据）
-          # 口径 = 元素矩形 ∪ ::before 命中带（并与祖先 overflow 裁剪区求交）；基线只降不升。
-          # 2026-11-27：默认档位补上**电脑版 1280**（此前只跑移动三档 ⇒ 桌面布局从无门禁覆盖），
-          # 并新增「相邻控件命中区相交」判据（点控件侧边命中隔壁这类绕行原先结构性看不见）。
-          # 全量 26 页 × 6 档见 `npm run verify:touch-target:all`（约 20 分钟，CI 不跑，
-          # 豁免理由登记在 .tools/verify-all.mjs 的 CI_EXEMPT）。
-          run: npm run verify:touch-target
+      - name: 有效命中区（320/375/390 + 桌面 1280，含命中区相交判据）
+        # 口径 = 元素矩形 ∪ ::before 命中带（并与祖先 overflow 裁剪区求交）；基线只降不升。
+        # 2026-11-27：默认档位补上**电脑版 1280**（此前只跑移动三档 ⇒ 桌面布局从无门禁覆盖），
+        # 并新增「相邻控件命中区相交」判据（点控件侧边命中隔壁这类绕行原先结构性看不见）。
+        # 全量 26 页 × 6 档见 `npm run verify:touch-target:all`（约 20 分钟，CI 不跑，
+        # 豁免理由登记在 .tools/verify-all.mjs 的 CI_EXEMPT）。
+        run: npm run verify:touch-target
 
       - name: 文字两两重叠（papers / library）
         # 对比度门禁发现不了「文字被另一个元素盖住」；这里按可见矩形判，滚动容器裁掉的部分不算。
