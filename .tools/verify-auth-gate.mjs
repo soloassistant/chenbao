@@ -48,9 +48,21 @@ ok('A2 全屏墙条件：未确认即拦（authed !== true）',
 ok('A2b 墙是全屏 fixed 层（不是卸载 children —— 卸载会打断 Taro 生命周期实测白屏）',
   appSrc.includes('{langReady ? props.children : null}') &&
   appSrc.includes("position: 'fixed'"), '');
-ok('A2c 墙叠在同意层之下（法务先行：新访客先看到同意层）',
-  appSrc.indexOf('aria-label="需要登录"') >= 0 &&
-  appSrc.indexOf('aria-label="需要登录"') < appSrc.indexOf('<ConsentGate'), '');
+ok('A2c 墙用独立层级变量 --z-auth-gate（不与同意层共用层级）',
+  appSrc.includes('--z-auth-gate'), '');
+/* A2c2 验真实层级，而不是源码位置顺序：
+   同 z-index 时谁在上面只取决于 DOM 顺序（巧合，不是契约）⇒ 必须比数值。
+   解析 app.scss 里的 CSS 变量定义，两条断言都对引号/缩进不敏感。 */
+const cssSrc = read('src/app.scss');
+function cssVarNum(name) {
+  const m = cssSrc.match(new RegExp('--' + name + '\\s*:\\s*(\\d+)'));
+  return m ? Number(m[1]) : null;
+}
+const zConsent = cssVarNum('z-consent');
+const zGate = cssVarNum('z-auth-gate');
+ok('A2c2 同意层层级高于门禁墙（法务先行：新访客先看到同意层）',
+  zConsent !== null && zGate !== null && zConsent > zGate &&
+  appSrc.includes('var(--z-auth-gate'), '');
 ok('A2d 墙上的「去登录」先 markGateRedirect 再 reLaunch（与门禁同口径）',
   appSrc.includes("void Taro.reLaunch({ url: '/pages/login/index' });") &&
   appSrc.includes('markGateRedirect();'), '');
