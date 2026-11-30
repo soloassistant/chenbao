@@ -580,6 +580,13 @@ jobs:
         # C 文档里的数字必须等于现查值。新增「踩过的错话」直接加进 B 组。
         run: npm run verify:docs
 
+      - name: 上下文包（生成 + 校验，7 条）
+        # 只证明「生成器 + 校验器」是活的：CI 上先 pack 再 verify，HEAD 必然一致。
+        # 提交进库的 STATE 是否新鲜，由发布前 `npm run verify:context` 看（发布机才有 dist）。
+        run: |
+          npm run context:pack
+          npm run verify:context
+
       - name: 学习模块整合（静态，3 条）
         run: npm run verify:learn-sources
 

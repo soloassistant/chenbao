@@ -97,6 +97,8 @@
     "verify:mutation-coverage": "node .tools/verify-mutation-coverage.mjs",
     "verify:docs": "node .tools/verify-docs.mjs",
     "verify:learn-sources": "node .tools/verify-learn-sources.mjs",
+    "context:pack": "node .tools/context-pack.mjs",
+    "verify:context": "node .tools/verify-context-pack.mjs",
     "verify:all": "node .tools/verify-all.mjs",
     "verify:parity": "node .tools/verify-all.mjs --parity",
     "verify:identity": "node .tools/audit-identity.mjs",
