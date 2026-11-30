@@ -28,6 +28,7 @@
     "verify:ledger-import": "node .tools/verify-ledger-import.mjs",
     "verify:classroom-copy": "node .tools/verify-classroom-copy.mjs",
     "verify:login-bind": "node .tools/verify-login-bind-gate.mjs",
+    "verify:auth-gate": "node .tools/verify-auth-gate.mjs",
     "verify:sxm": "node .tools/verify-sxm-decision.mjs",
     "verify:sync": "node .tools/verify-sync-conflict.mjs",
     "verify:sync-pull": "node .tools/verify-sync-pull.mjs",
