@@ -42,5 +42,21 @@ export default [
     from: "        console.error('[App] 会话检查失败:', err);\n        setAuthed(false);",
     to: "        console.error('[App] 会话检查失败:', err);\n        /* MUT: 不判负 —— 检查失败就放行 */",
     cmd: 'node .tools/verify-auth-gate.mjs'
+  },
+  {
+    // 门禁墙层级与同意层同级 ⇒ 同 z-index 时谁在上面只靠 DOM 顺序（法务层可能被墙盖住）
+    label: '门禁墙与同意层同层级（法务层可能被盖住）',
+    file: 'src/app.scss',
+    from: '  --z-auth-gate: 1500;',
+    to: '  --z-auth-gate: 2000; /* MUT: 同层 */',
+    cmd: 'node .tools/verify-auth-gate.mjs'
+  },
+  {
+    // 直接删掉层级变量 ⇒ 墙回落 fallback，与同意层同级（且不再是独立层级）
+    label: '删掉 --z-auth-gate 层级变量（墙回落同层）',
+    file: 'src/app.scss',
+    from: '  --z-auth-gate: 1500;\n',
+    to: '',
+    cmd: 'node .tools/verify-auth-gate.mjs'
   }
 ];
