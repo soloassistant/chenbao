@@ -17,7 +17,7 @@ import { execFileSync } from 'node:child_process';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const INDEX = path.join(ROOT, 'docs/context/INDEX.md');
-const STATE = path.join(ROOT, 'docs/context/STATE.md');
+const STATE = path.resolve(ROOT, process.env.CONTEXT_STATE || 'docs/context/STATE.md');
 
 let pass = 0;
 let fail = 0;
