@@ -580,6 +580,14 @@ jobs:
         # C 文档里的数字必须等于现查值。新增「踩过的错话」直接加进 B 组。
         run: npm run verify:docs
 
+      - name: 上下文包（生成 + 校验，7 条）
+        # 只证明「生成器 + 校验器」是活的：CI 上先 pack 再 verify，HEAD 必然一致。
+        # 提交进库的 STATE 是否新鲜，由发布前 `npm run verify:context` 看（发布机才有 dist）。
+        # 生成到 .tmp-verify（git 忽略），避免把工作区弄脏导致变异任务拒绝执行。
+        run: |
+          node .tools/context-pack.mjs --out .tmp-verify/context/STATE.md
+          CONTEXT_STATE=.tmp-verify/context/STATE.md node .tools/verify-context-pack.mjs
+
       - name: 学习模块整合（静态，3 条）
         run: npm run verify:learn-sources
 
