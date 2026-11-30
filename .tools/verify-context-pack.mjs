@@ -65,8 +65,17 @@ function parentsOf(sha) {
   }
   return [];
 }
-const ancestors = new Set([head, ...parentsOf(head)]);
-if (head) parentsOf(head).forEach((p) => parentsOf(p).forEach((q) => ancestors.add(q)));
+// 覆盖到 3 层：merge 头 → 分支 tip → STATE 所在提交（入库时 STATE 天然落后 1 个）。
+const ancestors = new Set();
+let frontier = head ? [head] : [];
+for (let depth = 0; depth < 3 && frontier.length; depth++) {
+  const next = [];
+  for (const sha of frontier) {
+    ancestors.add(sha);
+    for (const p of parentsOf(sha)) if (!ancestors.has(p)) next.push(p);
+  }
+  frontier = next;
+}
 const lagOk = !!head && ancestors.has(stateHead);
 ok('A3 STATE 的 HEAD 与工作区一致（允许入库/清理造成的 ≤2 个提交滞后）', lagOk);
 
@@ -95,7 +104,8 @@ if (fs.existsSync(distIndex)) {
   const hash = (html.match(/app\.[a-f0-9]+\.js/) || [])[0] || '';
   ok('A5 发布机：STATE 线上产物 == dist/index.html', !!hash && state.includes(`> 线上产物：${hash}`));
 } else {
-  ok('A5 发布机：本机无发布目录 → 跳过比对（不假绿）', /^> 线上产物：未检测/m.test(state));
+  skip++;
+console.log('  SKIP  A5 本机无发布目录，无法核对线上产物（不假绿，也不误判过期）');
 }
 
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
