@@ -53,8 +53,21 @@ function parentOf(sha) {
   }
   return '';
 }
-const ancestors = [head, parentOf(head), parentOf(parentOf(head) || 'x')].filter(Boolean);
-const lagOk = !!head && ancestors.includes(stateHead);
+// PR 上 HEAD 是 merge commit：stateHead 可能在**任一父提交**里（branch tip），
+// 不在第一父（main）。所以把所有父提交都算作可接受的滞后锚点。
+function parentsOf(sha) {
+  const cands = ['git', 'C:/Users/geral/.local/bin/mingit/cmd/git.exe', 'C:/Program Files/Git/cmd/git.exe'];
+  for (const b of cands) {
+    try {
+      return execFileSync(b, ['rev-list', '--parents', '-n', '1', sha], { cwd: ROOT, encoding: 'utf8' })
+        .trim().split(/\s+/).slice(1);
+    } catch {}
+  }
+  return [];
+}
+const ancestors = new Set([head, ...parentsOf(head)]);
+if (head) parentsOf(head).forEach((p) => parentsOf(p).forEach((q) => ancestors.add(q)));
+const lagOk = !!head && ancestors.has(stateHead);
 ok('A3 STATE 的 HEAD 与工作区一致（允许入库/清理造成的 ≤2 个提交滞后）', lagOk);
 
 const commitLines = state.split('\n').filter((l) => /^- [0-9a-f]{7,} \d{4}-\d{2}-\d{2} /.test(l));
