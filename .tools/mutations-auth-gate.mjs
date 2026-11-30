@@ -4,10 +4,10 @@
  */
 export default [
   {
-    // 墙条件判反 ⇒ 未登录不拦、已登录被拦（用户实测的「拦不住」原样回归）
-    label: '门禁墙条件判反（未登录不拦）',
+    // 墙条件只拦「检查中」不拦「明确未登录」⇒ 未登录仍能进能点
+    label: '门禁墙只拦检查中（明确未登录反而不拦）',
     file: 'src/app.tsx',
-    from: 'needsAuthGate && authed === false && !isLoginPage',
+    from: 'needsAuthGate && authed !== true && !isLoginPage',
     to: 'needsAuthGate && authed !== false && !isLoginPage /* MUT */',
     cmd: 'node .tools/verify-auth-gate.mjs'
   },
@@ -33,6 +33,14 @@ export default [
     file: 'src/services/cloudAuth.ts',
     from: 'export const needsAuthGate = H5;',
     to: 'export const needsAuthGate = true; /* MUT */',
+    cmd: 'node .tools/verify-auth-gate.mjs'
+  },
+  {
+    // 会话检查失败不判负 ⇒ promise 失败/挂起时用户卡在「正在验证登录状态…」或直接放行
+    label: '会话检查失败不判负（fail-open 回归）',
+    file: 'src/app.tsx',
+    from: "        console.error('[App] 会话检查失败:', err);\n        setAuthed(false);",
+    to: "        console.error('[App] 会话检查失败:', err);\n        /* MUT: 不判负 —— 检查失败就放行 */",
     cmd: 'node .tools/verify-auth-gate.mjs'
   }
 ];
