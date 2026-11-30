@@ -691,12 +691,12 @@ function App(props: PropsWithChildren) {
               （fail-open），这是「拦住」的关键 —— 不是等判负才拦。 */}
           {needsAuthGate && authed !== true && !isLoginPage ? (
             <div
-              role="alertdialog"
-              aria-label="需要登录"
+              role='alertdialog'
+              aria-label='需要登录'
               style={{
                 position: 'fixed',
                 inset: 0,
-                zIndex: 'var(--z-auth-gate, 2000)',
+                  zIndex: 'var(--z-auth-gate, 1500)',
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
@@ -717,7 +717,7 @@ function App(props: PropsWithChildren) {
                 <p style={{ margin: 0, fontSize: '16PX', fontWeight: 600 }}>正在验证登录状态…</p>
               )}
               <button
-                type="button"
+                type='button'
                 onClick={() => {
                   markGateRedirect();
                   void Taro.reLaunch({ url: '/pages/login/index' });
