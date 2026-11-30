@@ -98,6 +98,7 @@
     "verify:docs": "node .tools/verify-docs.mjs",
     "verify:learn-sources": "node .tools/verify-learn-sources.mjs",
     "context:pack": "node .tools/context-pack.mjs",
+    "context:brief": "node .tools/context-brief.mjs",
     "verify:context": "node .tools/verify-context-pack.mjs",
     "verify:all": "node .tools/verify-all.mjs",
     "verify:parity": "node .tools/verify-all.mjs --parity",
