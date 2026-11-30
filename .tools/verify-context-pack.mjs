@@ -53,8 +53,9 @@ function parentOf(sha) {
   }
   return '';
 }
-const lagOk = !!head && (stateHead === head || stateHead === parentOf(head));
-ok('A3 STATE 的 HEAD 与工作区一致（允许入库造成的 1 个提交滞后）', lagOk);
+const ancestors = [head, parentOf(head), parentOf(parentOf(head) || 'x')].filter(Boolean);
+const lagOk = !!head && ancestors.includes(stateHead);
+ok('A3 STATE 的 HEAD 与工作区一致（允许入库/清理造成的 ≤2 个提交滞后）', lagOk);
 
 const commitLines = state.split('\n').filter((l) => /^- [0-9a-f]{7,} \d{4}-\d{2}-\d{2} /.test(l));
 // GitHub Actions 默认 fetch-depth=1（shallow），历史只有 1 条 —— 这不是 STATE 过期，
