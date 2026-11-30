@@ -1,0 +1,69 @@
+/**
+ * 门禁：登录门禁「拦得住」（2026-11-30）
+ *
+ * 守的是用户实测的两件事：「不登录可以直接进」「热点随时登录刷新」。
+ * 改前：门禁只在 App.useDidShow 里异步 reLaunch —— ① children 无条件渲染，
+ * 重定向前受保护页已渲染、数据已加载，访客能看能用；② H5 导航不触发
+ * useDidShow（app.tsx 内实测注释），会话过期后应用内导航不再过门禁。
+ *
+ * 现在：① 门禁抽成 runAuthGate，H5 路由跟随时每次导航复查；
+ *       ② authed 三态（null=恢复中 / true / false），明确判负时渲染全屏墙
+ *          （盖在 children 之上、同意层之下 —— 不卸载 children，避免 Taro
+ *          页面生命周期被打断的白屏坑）；③ needsAuthGate 仍只对 H5 开启。
+ *
+ * 判别力自证：AUTH_APP_SRC=<改动前 app.tsx> 跑同一脚本必须 FAIL。
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+
+let pass = 0, fail = 0;
+const ok = (name, cond, detail) => {
+  if (cond) { pass++; console.log(`  PASS ${name}`); }
+  else { fail++; console.log(`  FAIL ${name}${detail ? `  | ${detail}` : ''}`); }
+};
+
+// 支持 AUTH_APP_SRC 指向改动前的 app.tsx（判别力自证）；绝对路径直接用
+const appSrcPath = process.env.AUTH_APP_SRC && path.isAbsolute(process.env.AUTH_APP_SRC)
+  ? process.env.AUTH_APP_SRC
+  : path.join(ROOT, process.env.AUTH_APP_SRC || 'src/app.tsx');
+const appSrc = fs.readFileSync(appSrcPath, 'utf8');
+const authSrc = read('src/services/cloudAuth.ts');
+
+/* A1 门禁跟随路由：H5 每次导航都复查（修「应用内导航不触发门禁」） */
+ok('A1 门禁抽成 runAuthGate 并在 useDidShow 调用',
+  appSrc.includes('const runAuthGate = useCallback((currentRoute: string) => {') &&
+  appSrc.includes('runAuthGate(nextRoute);'), '');
+ok('A1b H5 路由跟随 effect 每次导航复查门禁（在 runAuthGate 定义之后）',
+  appSrc.includes('runAuthGate(route);') && appSrc.includes('[route, runAuthGate]'), '');
+
+/* A2 未登录明确判负 ⇒ 全屏墙（修「不登录可以直接进」） */
+ok('A2 全屏墙条件：needsAuthGate && authed===false && !isLoginPage',
+  appSrc.includes('needsAuthGate && authed === false && !isLoginPage'), '');
+ok('A2b 墙是全屏 fixed 层（不是卸载 children —— 卸载会打断 Taro 生命周期实测白屏）',
+  appSrc.includes("{langReady ? props.children : null}") &&
+  appSrc.includes("position: 'fixed'"), '');
+ok('A2c 墙叠在同意层之下（法务先行：新访客先看到同意层）',
+  appSrc.indexOf('aria-label="需要登录"') >= 0 &&
+  appSrc.indexOf('aria-label="需要登录"') < appSrc.indexOf('<ConsentGate'), '');
+ok('A2d 墙上的「去登录」先 markGateRedirect 再 reLaunch（与门禁同口径）',
+  appSrc.includes("void Taro.reLaunch({ url: '/pages/login/index' });") &&
+  appSrc.includes('markGateRedirect();'), '');
+
+/* A3 authed 三态：null=恢复中不闪墙（登录用户不闪登录墙） */
+ok('A3 authed 初值三态（H5=null 未知，weapp=true）',
+  appSrc.includes('useState<boolean | null>(() => (needsAuthGate ? null : true))'), '');
+
+/* A4 门禁仍只对 H5 开启（weapp 身份由微信提供） */
+ok('A4 needsAuthGate 仍 = H5（weapp 不拦）',
+  authSrc.includes('export const needsAuthGate = H5'), '');
+
+/* A5 原有重定向语义保留（reLaunch + 失败留痕） */
+ok('A5 门禁重定向失败必须留痕（console.error，不会被生产构建剔除）',
+  appSrc.includes("console.error('[App] 门禁重定向登录页失败:', err);"), '');
+
+console.log(`\n_RESULT pass=${pass} fail=${fail} total=${pass + fail}`);
+process.exit(fail === 0 ? 0 : 1);

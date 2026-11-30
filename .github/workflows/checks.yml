@@ -203,6 +203,13 @@ jobs:
         # 且绑定成功从不落标记，形成每次登录都强弹的死循环（2026-10-21 实证）。
         # 用 esbuild 就地编译纯函数 bindPhoneGate.ts，并跑变异版确认断言抓得住回归。
         run: npm run verify:login-bind
+      - name: 登录门禁拦得住回归（H5 未登录全屏墙 + 门禁跟随路由）
+        # 守的是用户实测的两件事：「不登录可以直接进」「热点随时登录刷新」。
+        # ① 门禁只异步 reLaunch 时，重定向前受保护页已渲染 ⇒ 访客能看能用；
+        #   现在 authed 明确判负时渲染全屏墙（盖在 children 之上，不卸载 —— 卸载实测白屏）；
+        # ② H5 导航不触发 App.useDidShow ⇒ 门禁复查挂在路由跟随时每次导航都跑。
+        # 判别力自证：AUTH_APP_SRC=<改动前 app.tsx> 跑同一脚本必须 FAIL。
+        run: npm run verify:auth-gate
 
       - name: 省心买决策纯逻辑回归
         # 守的是「拿不到就必须如实失败」：resolveCityName 认不出返回 null、给不出深链返回 ok:false，
