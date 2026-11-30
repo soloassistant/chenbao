@@ -666,8 +666,9 @@ Expected version ">=22.0.0". Got "20.20.2"
 | L1 索引与未决 | `docs/context/INDEX.md` | 人工 | 入口路径失效、未决项被解决却没删 |
 | L2 结论与坑 | `MEMORY.md` | 人工 | 结论被推翻仍留旧结论 |
 
-**续接旧任务的标准动作**：`context:pack` → 读 INDEX → 用关键词 Grep（`MEMORY.md` / `docs/`）
-→ 只读命中窗口 → 收尾再 `context:pack`。
+**开场**：`npm run context:brief`（只读，实时 HEAD/线上/落后几个提交）→ 读 INDEX。
+**续接**：`context:pack` → 用关键词 Grep（`MEMORY.md` / `docs/`）→ 只读命中窗口。
+**收尾**：更新 INDEX 的「上次会话停在哪」+ `context:pack`，再提交。
 
 ⚠️ STATE 只放机器可验证的事实，不许写判断。判断写 INDEX 的「未决」或 MEMORY。
 ⚠️ 上下文包自己也要小：两份文件都 ≤120 行，超了就是又制造了一个需要整读的大文件。
