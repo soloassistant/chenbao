@@ -625,8 +625,7 @@ function App(props: PropsWithChildren) {
         Taro.reLaunch({ url: '/pages/login/index' }).catch((err) => {
           // 门禁重定向失败 = 未登录用户仍停留在受保护页，属真故障，必须留痕
           // （用 console.error：console.warn 会被生产构建剔除）
-            console.error('[App] 门禁重定向登录页失败:', err);
-          });
+          console.error('[App] 门禁重定向登录页失败:', err);
         });
       }).catch((err) => {
         // 会话检查本身失败（网络抖动/后端不可达）⇒ 按「未登录」处理并放行登录墙。
