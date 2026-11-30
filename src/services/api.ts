@@ -609,6 +609,9 @@ export interface LedgerAddPayload {
   categoryId: string;
   note?: string;
   date?: string;
+  /** 外部交易号（银行/支付宝流水号）。导入时带上来并落库 ⇒ 重复导入按它去重；
+   *  缺了它，同一笔账单每次导入都会全量再写一遍（2026-11-29 P0-B）。 */
+  externalId?: string;
 }
 
 export function apiLedgerInit(): void {

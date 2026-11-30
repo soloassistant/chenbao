@@ -75,8 +75,8 @@ export default [
     // 去重不看交易单号 ⇒ 同一天两笔同额的真实消费被误删（用户的钱少了但页面没报错）
     label: '去重不看交易单号（同额两笔真实消费被误删）',
     file: 'src/utils/ledgerImport.ts',
-    from: "    e.externalId ? `ext:${e.externalId}` : `cmp:${dupKey(e.date, e.kind, e.amount, e.categoryId)}`;",
-    to: '    `cmp:${dupKey(e.date, e.kind, e.amount, e.categoryId)}`; /* MUT: ignore externalId */',
+    from: "    e.externalId ? `ext:${e.externalId}` : `cmp:${dupKey(e.date, e.kind, e.amount, e.categoryId, e.note)}`;",
+    to: '    `cmp:${dupKey(e.date, e.kind, e.amount, e.categoryId, e.note)}`; /* MUT: ignore externalId */',
     cmd: 'node .tools/verify-ledger-import.mjs'
   },
   {

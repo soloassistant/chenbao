@@ -171,6 +171,9 @@ export function isValidEntry(e: unknown): e is LedgerEntry {
   if (!isValidLedgerDate(o.date)) return false;
   if (typeof o.createdAt !== 'string') return false;
   if (o.note !== undefined && typeof o.note !== 'string') return false;
+  // 2026-11-29（P0-B）：externalId 是去重的首选键，脏数据（不是字符串）会让键变成 "[object Object]"
+  // ⇒ 两条不同的账被判成同一笔。脏的挡掉，不让它进统计。
+  if (o.externalId !== undefined && typeof o.externalId !== 'string') return false;
   return true;
 }
 
@@ -196,6 +199,19 @@ export interface AddEntryPayload {
   categoryId: string;
   note?: string;
   date?: string;
+  /**
+   * 外部交易号（支付宝/微信账单里的「交易单号」「商户订单号」等）。
+   *
+   * ★ 2026-11-29（P0-B）：这个字段**必须落库**，否则导入的去重键在写盘后就丢了：
+   *   导入时的首选去重键是「交易号」，但改前 addEntry 落库的字段只有
+   *   id/amount/kind/categoryId/note/date/createdAt/updatedAt —— **不含 externalId**。
+   *   ⇒ 首次导入后本机条目只剩「同日同额」键，再解析同一份文件仍是「交易号」键
+   *   ⇒ 键永不相等 ⇒ 同一份账单重复导入会把**全部条目再写一遍**（收入/支出翻倍，
+   *   预算假超支，且没有撤销入口）。实测 reimportSameBill: count=3 / duplicates=0。
+   *
+   *   手记的账没有这个号 ⇒ 不传即可（不写这个 key）。
+   */
+  externalId?: string;
 }
 
 /** 新增一笔。返回落库后的条目，校验不过返回 null（调用方负责提示）。 */
@@ -212,12 +228,16 @@ export function addEntry(payload: AddEntryPayload): LedgerEntry | null {
   const date = payload.date ?? dayjs().format('YYYY-MM-DD');
   if (!isValidLedgerDate(date)) return null;
   const note = typeof payload.note === 'string' ? payload.note.trim().slice(0, 100) : '';
+  // 2026-11-29（P0-B）：外部交易号要**落库**（见 AddEntryPayload 的说明：
+  // 不落库 ⇒ 重复导入时去重键对不上 ⇒ 同一份账单被写两遍）。
+  const externalId = typeof payload.externalId === 'string' ? payload.externalId.trim().slice(0, 64) : '';
   const entry: LedgerEntry = {
     id: newId('lg'),
     amount: Math.round(amount * 100) / 100,
     kind: payload.kind,
     categoryId: cat.id,
     ...(note ? { note } : {}),
+    ...(externalId ? { externalId } : {}),
     date,
     createdAt: new Date().toISOString(),
     // 2026-11-29（G14）：条目级合并凭据。没有它，跨设备合并只能按「整键谁新谁赢」，
