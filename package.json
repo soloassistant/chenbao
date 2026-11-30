@@ -92,6 +92,7 @@
     "verify:llm-quota": "node .tools/verify-llm-quota.mjs",
     "verify:cf-hardening": "node .tools/verify-cf-hardening.mjs",
     "verify:merge-items": "node .tools/verify-merge-items.mjs",
+    "verify:learn-domain": "node .tools/verify-learn-domain.mjs",
     "verify:db-migrations": "node .tools/verify-db-migrations.mjs",
     "verify:dialog-ux": "node .tools/verify-dialog-ux.mjs",
     "verify:ui-states": "node .tools/verify-ui-states.mjs",

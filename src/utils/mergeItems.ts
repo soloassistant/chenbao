@@ -139,6 +139,18 @@ export interface MergeOptions {
    */
   countFields?: string[];
   /**
+   * 计数型字段的合并口径（2026-11-29 审计 P1-6）：
+   *  · 'max'（默认，历史行为）：逐字段取大。**改前题库进度用的就是这个**，
+   *    两端各答同一题（手机 attempts=3/correct=3，平板 attempts=2/wrong=2）时
+   *    合并出 attempts=3、correct=3、wrong=2 ⇒ correct+wrong(5) > attempts(3)
+   *    ⇒ 正确率恒 100%、两端的错题被抹掉。
+   *  · 'sum'：**可加**。两端互不包含（各有各的贡献）时相加；
+   *    一端是另一端的**子集**（同一台设备的历史前缀）时取超集，**不相加**
+   *    （否则同一批记录会被数两遍）。
+   *    两种情形下 `correctCount + wrongCount === attempts` 都成立。
+   */
+  countMode?: 'max' | 'sum';
+  /**
    * 并集型字段：这些字段是**集合**（如课程进度里已掌握的词 id 列表），
    * 合并时取**并集**而不是整值 LWW —— 否则另一端新掌握的词会被整份覆盖掉。
    */
@@ -183,6 +195,60 @@ function applyCounters<T>(base: T, other: T, countFields: string[] | undefined):
     }
   }
   return (changed ? (out as T) : base);
+}
+
+/** 取计数型字段的数值（缺失 / 非有限数按 0 算） */
+function countValue(src: Record<string, unknown> | undefined, field: string): number {
+  const v = src?.[field];
+  return typeof v === 'number' && Number.isFinite(v) ? v : 0;
+}
+
+/**
+ * 计数型字段**可加**合并（2026-11-29 审计 P1-6）。
+ *
+ * 改前是什么行为：题库进度走 applyCounters 的「逐字段取大」——
+ * 两端各答同一题（手机 attempts=3/correct=3，平板 attempts=2/wrong=2）时
+ * 合并出 attempts=3、correct=3、wrong=2 ⇒ **correct+wrong(5) > attempts(3)**，
+ * 正确率恒 100%，平板那两道错题被抹掉。
+ *
+ * 改后：
+ *  · 一端是另一端的**子集**（同一台设备的更早历史）⇒ 取超集，**不相加**
+ *    （否则同一批记录被数两遍：手机把自己的 3 次又加了一遍）；
+ *  · 两端**互不包含**（各有各的贡献）⇒ 相加。
+ * 两种情形都保证 `correctCount + wrongCount === attempts`（各端自身一致时）。
+ */
+function applyCounterSum<T>(base: T, other: T, countFields: string[]): T {
+  const b = base as unknown as Record<string, unknown>;
+  const o = other as unknown as Record<string, unknown>;
+  if (!b || typeof b !== 'object') return base;
+  const baseIsSubsetOfOther = countFields.every((f) => countValue(b, f) <= countValue(o, f));
+  const otherIsSubsetOfBase = countFields.every((f) => countValue(o, f) <= countValue(b, f));
+  let changed = false;
+  const out: Record<string, unknown> = { ...b };
+  for (const f of countFields) {
+    const bv = countValue(b, f);
+    const ov = countValue(o, f);
+    let next: number;
+    if (baseIsSubsetOfOther) next = ov;
+    else if (otherIsSubsetOfBase) next = bv;
+    else next = bv + ov;
+    if (bv !== next) {
+      out[f] = next;
+      changed = true;
+    }
+  }
+  return (changed ? (out as T) : base);
+}
+
+/** 按口径分派计数型字段的合并 */
+function mergeCounters<T>(
+  base: T,
+  other: T,
+  countFields: string[] | undefined,
+  mode: 'max' | 'sum' | undefined
+): T {
+  if (!countFields || countFields.length === 0) return base;
+  return mode === 'sum' ? applyCounterSum(base, other, countFields) : applyCounters(base, other, countFields);
 }
 
 /** 并集型字段取并集（去重，保持本机顺序优先） */
@@ -232,7 +298,11 @@ function mergePair<T>(
 
   // 内容相同 ⇒ 没有实质冲突（计数/并集字段仍取大/取并集）
   if (deepEqual(localItem, remoteItem)) {
-    const v = applyUnions(applyCounters(localItem, remoteItem, opts.countFields), remoteItem, opts.unionFields);
+    const v = applyUnions(
+      mergeCounters(localItem, remoteItem, opts.countFields, opts.countMode),
+      remoteItem,
+      opts.unionFields
+    );
     return { value: v };
   }
 
@@ -248,13 +318,27 @@ function mergePair<T>(
     // 判定为「可覆盖」⇒ 取时间较新的一边（计数/并集字段另行取大/取并集）
     const newer = (lTime ?? 0) >= (rTime ?? 0) ? localItem : remoteItem;
     const older = newer === localItem ? remoteItem : localItem;
-    return { value: applyUnions(applyCounters(newer, older, opts.countFields), older, opts.unionFields) };
+    return {
+      value: applyUnions(
+        mergeCounters(newer, older, opts.countFields, opts.countMode),
+        older,
+        opts.unionFields
+      )
+    };
   }
 
   // conflict / restore / skip 都落到这里：无法判定 ⇒ **不静默丢弃**，交给用户裁决。
   // 两个版本都按计数/并集口径预处理过，用户无论选哪边都不会丢掉累计计数。
-  const localVariant = applyUnions(applyCounters(localItem, remoteItem, opts.countFields), remoteItem, opts.unionFields);
-  const remoteVariant = applyUnions(applyCounters(remoteItem, localItem, opts.countFields), localItem, opts.unionFields);
+  const localVariant = applyUnions(
+    mergeCounters(localItem, remoteItem, opts.countFields, opts.countMode),
+    remoteItem,
+    opts.unionFields
+  );
+  const remoteVariant = applyUnions(
+    mergeCounters(remoteItem, localItem, opts.countFields, opts.countMode),
+    localItem,
+    opts.unionFields
+  );
   const keep = opts.prefer === 'remote' ? remoteVariant : localVariant;
   const reason: MergeConflictReason = opts.timeUnreliable
     ? 'time-unreliable'
@@ -386,9 +470,9 @@ export function mergeMap<T>(
 /** 集合字段的形状 */
 export type MergeSpec =
   /** 数组：按 id 合并条目 */
-  | { kind: 'array'; idField?: string; timeField?: string; countFields?: string[]; unionFields?: string[] }
+  | { kind: 'array'; idField?: string; timeField?: string; countFields?: string[]; countMode?: 'max' | 'sum'; unionFields?: string[] }
   /** map：键取并集 + 值 LWW */
-  | { kind: 'map'; timeField?: string; countFields?: string[]; unionFields?: string[] }
+  | { kind: 'map'; timeField?: string; countFields?: string[]; countMode?: 'max' | 'sum'; unionFields?: string[] }
   /** 集合（set）：同 id 只保留信息更全的那份，不产生冲突（如打卡日期列表） */
   | { kind: 'set'; idField?: string }
   /** 嵌套对象：逐字段按各自的形状合并 */
@@ -413,7 +497,14 @@ export function mergeBySpec(
       const r = mergeById(
         Array.isArray(local) ? local : [],
         Array.isArray(remote) ? remote : [],
-        { ...opts, idField: spec.idField, timeField: spec.timeField, countFields: spec.countFields, unionFields: spec.unionFields },
+        {
+          ...opts,
+          idField: spec.idField,
+          timeField: spec.timeField,
+          countFields: spec.countFields,
+          countMode: spec.countMode,
+          unionFields: spec.unionFields
+        },
         path
       );
       return { merged: r.merged, conflicts: r.conflicts };
@@ -422,7 +513,13 @@ export function mergeBySpec(
       const r = mergeMap(
         isPlainObject(local) ? local : {},
         isPlainObject(remote) ? remote : {},
-        { ...opts, timeField: spec.timeField, countFields: spec.countFields, unionFields: spec.unionFields },
+        {
+          ...opts,
+          timeField: spec.timeField,
+          countFields: spec.countFields,
+          countMode: spec.countMode,
+          unionFields: spec.unionFields
+        },
         path
       );
       return { merged: r.merged, conflicts: r.conflicts };
@@ -527,10 +624,13 @@ export const SYNC_MERGE_SPECS: Record<string, MergeSpec> = {
   },
   // 学习进度：对象型键。progress/words 是 map 型（键取并集 + 值 LWW），
   // streak.days 是集合（打卡日期并集），xp 是累计计数（取大）。
+  // ⚠️ 每日新词/复习配额（dailyNewCount / dailyReviewCount）**刻意不进规格**：
+  //   配额是**设备本地**的一天额度（每台设备各记各的），跨端相加会凭空翻倍。
+  //   不写进规格 ⇒ 合并时走「本机有就本机优先」，不会被云端值覆盖。
   learnStore: {
     kind: 'object',
     fields: {
-      progress: { kind: 'map', timeField: 'lastAt', unionFields: ['learned'] },
+      progress: { kind: 'map', timeField: 'lastAt', unionFields: ['learned', 'forgotten'] },
       words: { kind: 'map', timeField: 'lastAt' },
       drill: { kind: 'counterMap' },
       streak: {
@@ -568,8 +668,13 @@ export const SYNC_MERGE_SPECS: Record<string, MergeSpec> = {
       questions: { kind: 'array', idField: 'id', timeField: 'updatedAt' }
     }
   },
-  // 题库进度：**累计计数**（attempts/correctCount/wrongCount）⇒ 计数型字段取大，
-  // 绝不能按时间戳 LWW（否则另一端的历史计数会被抹掉）。
+  // 题库进度：**累计计数**（attempts/correctCount/wrongCount）。
+  // ★ 2026-11-29 审计 P1-6：口径从「逐字段取大」改成**可加**（countMode: 'sum'）。
+  // 改前是什么行为：手机 attempts=3/correct=3，平板 attempts=2/wrong=2 ⇒
+  // 取大得 attempts=3、correct=3、wrong=2 ⇒ **correct+wrong(5) > attempts(3)**，
+  // 正确率恒 100%、平板那两道错题被抹掉。
+  // 改后：两端互不包含时相加（5/3/2 ⇒ 3+2=5 ✓）；一端是另一端子集时取超集（不相加，
+  // 免得同一台设备把自己的历史再数一遍）。
   questionBankProgress: {
     kind: 'object',
     fields: {
@@ -578,7 +683,8 @@ export const SYNC_MERGE_SPECS: Record<string, MergeSpec> = {
         kind: 'array',
         idField: 'questionId',
         timeField: 'lastAnsweredAt',
-        countFields: ['attempts', 'correctCount', 'wrongCount']
+        countFields: ['attempts', 'correctCount', 'wrongCount'],
+        countMode: 'sum'
       }
     }
   }

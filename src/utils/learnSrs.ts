@@ -96,6 +96,30 @@ export function isDue(state: SrsState | undefined, now: number): boolean {
   return (state.dueAt || 0) <= now;
 }
 
+/**
+ * 「忘了」之后的**重新学习窗口**（毫秒）。
+ *
+ * 为什么需要它（2026-11-29 审计 P1-3）：
+ *   srsNext 把 forgot 的 dueAt 推到 **10 分钟后**，而每日队列是**进入时的快照**
+ *   ⇒ 用户评完「忘了」立刻重建队列时，这个词还不到期、于是本轮不会再出现 ——
+ *   与本文件头部「必须在**本次学习内**再遇到一次」的自述直接矛盾。
+ *   有了这个窗口，队列就能判定「这个词还在重新学习窗口内」⇒ 立刻把它排回复习队列。
+ *   窗口长度刻意等于 SRS_INTERVALS[0]（10 分钟）：到期后 isDue 也会命中，两条路一致。
+ */
+export const RELEARN_WINDOW_MS = SRS_INTERVALS[0];
+
+/**
+ * 该词是否处于「忘了之后、重新学一遍」的窗口内。
+ * 判据：最近一次评分是 forgot，且距今不超过 RELEARN_WINDOW_MS。
+ */
+export function isInRelearnWindow(state: SrsState | undefined, now: number): boolean {
+  if (!state) return false;
+  if (state.lastGrade !== 'forgot') return false;
+  const last = Number.isFinite(state.lastAt) ? state.lastAt : 0;
+  if (!last) return false;
+  return now - last <= RELEARN_WINDOW_MS;
+}
+
 /** 是否已"掌握"（进入间隔表的第 3 档及以上 ⇒ 间隔 ≥4 天） */
 export function isMastered(state: SrsState | undefined): boolean {
   return !!state && (state.stage || 0) >= 3;

@@ -617,6 +617,9 @@ jobs:
 
       - name: 条目级合并门禁（用户云数据不冲突：墓碑 / 计数取大 / 保险箱合并）
         run: npm run verify:merge-items
+      - name: 学习与题库域门禁（学习页白屏 / SRS 反向删进度 / 每日配额 / 忘了的词不再出现 / 模拟考入口 / 模考重复记账 / 题库进度跨端合并 / 英文漏中文 / 题库改删）
+        # 判别力自证：LEARN_SRC=<改动前的 src> 跑同一脚本必须 FAIL。
+        run: npm run verify:learn-domain
 
       - name: 数据库迁移门禁（v12：RLS / DDL / 幂等 / 列一致性）
         run: npm run verify:db-migrations
