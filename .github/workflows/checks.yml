@@ -211,6 +211,11 @@ jobs:
         # 判别力自证：AUTH_APP_SRC=<改动前 app.tsx> 跑同一脚本必须 FAIL。
         run: npm run verify:auth-gate
 
+      - name: H5 访客态数据面（访客不得拿到编造内容；mock 兜底只允许真实本地数据）
+        # 守两件：① 明确未登录的访客不得拿到 src/data 里的假热点/假聊天兜底；
+        # ② 通用 mock 兜底只允许读本机真实数据的 4 个 action（假订单/假 openid/假注销成功一律拒绝）。
+        run: npm run verify:h5-auth-data
+
       - name: 省心买决策纯逻辑回归
         # 守的是「拿不到就必须如实失败」：resolveCityName 认不出返回 null、给不出深链返回 ok:false，
         # 不允许静默降级成一个看起来能点的假链接；产出的 URL 必须落在 12306 / 淘宝官方域。
