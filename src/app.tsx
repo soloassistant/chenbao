@@ -625,8 +625,16 @@ function App(props: PropsWithChildren) {
         Taro.reLaunch({ url: '/pages/login/index' }).catch((err) => {
           // 门禁重定向失败 = 未登录用户仍停留在受保护页，属真故障，必须留痕
           // （用 console.error：console.warn 会被生产构建剔除）
-          console.error('[App] 门禁重定向登录页失败:', err);
+            console.error('[App] 门禁重定向登录页失败:', err);
+          });
         });
+      }).catch((err) => {
+        // 会话检查本身失败（网络抖动/后端不可达）⇒ 按「未登录」处理并放行登录墙。
+        // 改前没有 catch：promise 一直 pending ⇒ authed 永远是 null ⇒ 用户既进不去
+        // 也出不来（登录墙只在 authed===false 时出现，null 时不出现）——
+        // 这是「登录还是拦不住」的另一半：门禁对失败是 fail-open。
+        console.error('[App] 会话检查失败:', err);
+        setAuthed(false);
       });
     };
     runGateCheck();
@@ -673,7 +681,16 @@ function App(props: PropsWithChildren) {
               用「盖在 children 之上的全屏层」而不是不渲染 children —— 不渲染会打断 Taro
               页面生命周期（实测白屏，见 useDidShow 门禁注释）。叠放顺序：压在正文之上、
               同意层之下（法务先行，新访客先看到同意层）。 */}
-          {needsAuthGate && authed === false && !isLoginPage ? (
+          {/* 登录门禁墙（2026-11-30）：H5 上会话**未确认**（authed !== true：null=检查中 / false=明确未登录）
+              且不在登录页时全屏拦住。
+              改前门禁只异步 reLaunch，重定向前受保护页已渲染、数据已加载 ⇒ 访客能看能用
+              （用户实测「不登录可以直接进」「热点随时刷新」）。
+              用「盖在 children 之上的全屏层」而不是不渲染 children —— 不渲染会打断 Taro
+              页面生命周期（实测白屏，见 useDidShow 门禁注释）。叠放顺序：压在正文之上、
+              同意层之下（法务先行，新访客先看到同意层）。
+              ★ null 态也必须拦：否则 getSession() 一直 pending 时用户能进能点
+              （fail-open），这是「拦住」的关键 —— 不是等判负才拦。 */}
+          {needsAuthGate && authed !== true && !isLoginPage ? (
             <div
               role="alertdialog"
               aria-label="需要登录"
@@ -692,8 +709,14 @@ function App(props: PropsWithChildren) {
                 color: 'var(--dm-text-primary, #1c1c1e)'
               }}
             >
-              <p style={{ margin: 0, fontSize: '16PX', fontWeight: 600 }}>请先登录后再使用</p>
-              <p style={{ margin: 0, fontSize: '14PX', opacity: 0.75 }}>登录后才能查看你的晨报与数据</p>
+              {authed === false ? (
+                <>
+                  <p style={{ margin: 0, fontSize: '16PX', fontWeight: 600 }}>请先登录后再使用</p>
+                  <p style={{ margin: 0, fontSize: '14PX', opacity: 0.75 }}>登录后才能查看你的晨报与数据</p>
+                </>
+              ) : (
+                <p style={{ margin: 0, fontSize: '16PX', fontWeight: 600 }}>正在验证登录状态…</p>
+              )}
               <button
                 type="button"
                 onClick={() => {
