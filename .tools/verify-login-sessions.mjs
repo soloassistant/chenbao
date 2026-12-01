@@ -267,6 +267,29 @@ ok('A9 集合的运维动作写在代码注释里（控制台创建）', /控制
 ok('A9 集合的运维动作写了权限口径（客户端不可直读）', /客户端/.test(loginSrc) && /权限/.test(loginSrc),
   '注释里没有写权限口径');
 
+/* A11（2026-12-01）：降级时**不该**给「点不动的重试」。
+ * 背景：H5 上「最近登录」这条通道**恒不可用**（login_sessions 集合在微信云开发里，
+ * H5 走 WorkBuddy 云库，两套运行时）⇒ 改前只要降级就一律给「重试 ›」，点了必然再失败。
+ * 仓库自己批评过这个模式（src/services/cloudOrders.ts：「页面还给了一个
+ * **点多少次都不会成功的『重试』按钮**」），本模块一直没被一并修掉。
+ * ⚠️ mine 页是 tsx ⇒ 只能静态断言；静态断言必须锚在**结构**上：
+ *    「重试」必须在 shouldOfferRetry 的**真分支**，「本端不支持」必须在**假分支** ——
+ *    只断言「出现了 shouldOfferRetry」的话，把两个分支写反照样绿。 */
+{
+  ok('A11 mine 页引入了 shouldOfferRetry（降级出口的判据）',
+    /import\s*\{[^}]*shouldOfferRetry[^}]*\}\s*from\s*'@\/data\/loginSessions'/.test(mineSrc),
+    'mine 页没有 import shouldOfferRetry');
+  const degradedIdx = mineSrc.indexOf('sessionsDegraded ? (');
+  // ⚠️ 必须**从降级分支之后**找下一个分支的锚点：`sessionsLoading && loginSessions.length === 0`
+  //   在本文件更早处（加载态那套 UI）也出现过一次，用 indexOf 会切出空片段 ⇒ 断言恒红。
+  const loadingIdx = mineSrc.indexOf('sessionsLoading && loginSessions.length === 0', degradedIdx);
+  const branch = degradedIdx >= 0 && loadingIdx > degradedIdx ? mineSrc.slice(degradedIdx, loadingIdx) : '';
+  ok('A11 降级分支按 shouldOfferRetry 分流，且「重试」与「本端不支持」分处两个分支',
+    /shouldOfferRetry\(\s*sessionsReason\s*\)\s*\?\s*\([\s\S]{0,600}?sessionCopy\.retry[\s\S]{0,600}?\)\s*:\s*\([\s\S]{0,600}?sessionCopy\.unavailableHint/.test(branch),
+    '降级分支里没有「shouldOfferRetry ? (重试) : (本端不支持)」这个结构 ⇒ ' +
+    '本端结构性不可用时仍会给一个点多少次都不会成功的重试按钮');
+}
+
 /* ------------------------------------------------------------------ *
  * B. 行为断言（云函数）
  * ------------------------------------------------------------------ */
@@ -556,6 +579,25 @@ export async function callFunction(name, data) {
       clearDenied.reason === resDenied.reason && clearFault.reason === resFault.reason,
       `clear=${json(clearDenied.reason)}/${json(clearFault.reason)} ` +
       `fetch=${json(resDenied.reason)}/${json(resFault.reason)} —— 两处口径不一致 ⇒ 页面层没法判`);
+
+    /* ── C7：降级时**该不该**给「重试」（2026-12-01）──────────────────────
+     * 契约：本端结构性不可用（H5 恒不可用）⇒ **不给重试**（点多少次都没用）；
+     *      真故障（网络/服务端）⇒ 仍然给（那才是重试有意义的情况）。 */
+    ok('C7 本端结构性不可用 ⇒ 不给重试入口',
+      mod.shouldOfferRetry(mod.REASON_CHANNEL_UNAVAILABLE) === false,
+      `shouldOfferRetry(${mod.REASON_CHANNEL_UNAVAILABLE}) 必须是 false`);
+    ok('C7 真故障 ⇒ 仍然给重试',
+      mod.shouldOfferRetry(mod.REASON_CALL_FAILED) === true,
+      `shouldOfferRetry(${mod.REASON_CALL_FAILED}) 必须是 true`);
+    ok('C7 没有原因 ⇒ 仍给重试（不能凭空判成不可用）',
+      mod.shouldOfferRetry(undefined) === true,
+      'shouldOfferRetry(undefined) 必须是 true');
+    ok('C7 策略拒绝的取数结果 ⇒ 不该给重试（与降级原因口径一致）',
+      mod.shouldOfferRetry(resDenied.reason) === false,
+      `reason=${json(resDenied.reason)}`);
+    ok('C7 真故障的取数结果 ⇒ 该给重试',
+      mod.shouldOfferRetry(resFault.reason) === true,
+      `reason=${json(resFault.reason)}`);
   }
 
   mod.setMode('ok');

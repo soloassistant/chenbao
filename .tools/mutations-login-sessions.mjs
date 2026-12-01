@@ -133,6 +133,42 @@ export default [
     cmd: 'node .tools/verify-login-sessions.mjs'
   },
   {
+    // 2026-12-01：把「本端结构性不可用」也当成可重试的失败 ⇒ H5 上又出现那个
+    //   「点多少次都不会成功的重试按钮」。预期：C7 组判红。
+    label: 'shouldOfferRetry 恒返回 true（本端不可用时仍给点不动的重试）',
+    file: 'src/data/loginSessions.ts',
+    from: '  return !isChannelUnavailable(reason);',
+    to: '  return true; // MUT: 本端不可用也给重试',
+    cmd: 'node .tools/verify-login-sessions.mjs'
+  },
+  {
+    // 反向：真故障也不给重试 ⇒ 用户连「再试一次」的出路都没有。
+    //   预期：C7 组「真故障 ⇒ 仍然给重试」判红。
+    label: 'shouldOfferRetry 恒返回 false（真故障也没有重试出路）',
+    file: 'src/data/loginSessions.ts',
+    from: '  return !isChannelUnavailable(reason);',
+    to: '  return false; // MUT: 一律不给重试',
+    cmd: 'node .tools/verify-login-sessions.mjs'
+  },
+  {
+    // 页面层绕过判据，直接无条件给「重试」⇒ 回到改前那个点不动的按钮。
+    //   预期：A11 组（降级分支必须按 shouldOfferRetry 分流）判红。
+    label: 'mine 页绕过 shouldOfferRetry（无条件给重试按钮）',
+    file: 'src/pages/mine/index.tsx',
+    from: '              shouldOfferRetry(sessionsReason) ? (',
+    to: '              true ? ( // MUT: 无条件给重试',
+    cmd: 'node .tools/verify-login-sessions.mjs'
+  },
+  {
+    // 反向：把两个分支写反（重试给到「本端不可用」那一侧）。
+    //   预期：A11 组（重试与「本端不支持」必须分处两个分支）判红。
+    label: 'mine 页把重试与「本端不支持」写反（重试又落到不可用那一侧）',
+    file: 'src/pages/mine/index.tsx',
+    from: '                <Text className={styles.valueHint}>{sessionCopy.unavailableHint}</Text>',
+    to: '                <Text className={styles.sessionLink} onClick={handleReloadSessions}>{sessionCopy.retry} ›</Text>',
+    cmd: 'node .tools/verify-login-sessions.mjs'
+  },
+  {
     // 守卫的判定被改坏：把「被策略拒绝」认成真故障 ⇒ 上面那条分流整个失效。
     //   预期：C6 组判红。
     label: 'isPolicyDenial 恒返回 false（策略拒绝被认成真故障 ⇒ 分流失效）',
