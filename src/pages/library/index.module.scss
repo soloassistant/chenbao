@@ -6,6 +6,15 @@
 
 /* 深色模式：搜索条/清除钮不再靠白卡阴影区分层级 */
 .page:global(.theme-dark) {
+  .staleBanner {
+    background: rgba(255, 180, 80, 0.14);
+    border-color: rgba(255, 180, 80, 0.38);
+  }
+
+  .staleBannerText {
+    color: #ffd8a8;
+  }
+
   .searchBar {
     box-shadow: none;
   }
@@ -13,6 +22,35 @@
   .searchClear {
     background: var(--dm-bg-hover);
   }
+}
+
+.staleBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-sm;
+  margin: 0 $page-padding $spacing-sm;
+  padding: $spacing-sm $spacing-md;
+  border-radius: $radius-md;
+  /* 浅色下琥珀底；深色模式由 .theme-dark 覆盖（避免浅底黑字在暗页里突兀） */
+  background: #fff4e5;
+  border: 1rpx solid #f0c48a;
+}
+
+.staleBannerText {
+  flex: 1;
+  font-size: $font-size-sm;
+  color: #8a4b00;
+}
+
+.staleBannerAction {
+  flex-shrink: 0;
+  min-height: 44PX;
+  display: inline-flex;
+  align-items: center;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  color: $color-primary-strong;
 }
 
 .sectionBar {

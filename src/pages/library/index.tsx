@@ -1463,6 +1463,25 @@ function LibraryPage() {
             </Text>
             <Text className={styles.sectionBarHint}>{searchMode ? t('library.searchOnlineHint') : t('library.hotHint')}</Text>
           </View>
+          {!searchMode && hotMeta && (hotMeta.stale || (hotMeta.updatedAt && new Date(hotMeta.updatedAt).toDateString() !== new Date().toDateString())) ? (
+            // 2026-12-01 审查：整页写「今日热点」，数据却是 2 天前的，只在 12px 小字里说
+            // 「实时源不可用」——用户会把旧闻当今日转发。过期就抬到标题下面，说清日期。
+            <View className={styles.staleBanner}>
+              <Text className={styles.staleBannerText}>
+                {t('library.staleBanner').replace(
+                  '{t}',
+                  hotMeta.updatedAt ? formatDate(hotMeta.updatedAt, true) : t('library.dataUpdatedUnknown')
+                )}
+              </Text>
+              <Text
+                className={styles.staleBannerAction}
+                onClick={() => void handleRefreshHotspot()}
+                {...pressableProps(t('library.refresh'))}
+              >
+                {hotspotRefreshing ? t('library.refreshing') : t('library.refresh')}
+              </Text>
+            </View>
+          ) : null}
           {!searchMode && hotMeta ? (
             <View className={styles.dataMetaBar}>
               {/* 源名**必须限量**：登录态实测 640px 视口下 23 个源名铺满 4 行，
@@ -1474,7 +1493,6 @@ function LibraryPage() {
                 {hotMeta.updatedAt
                   ? `${t('library.dataUpdated')} ${formatDate(hotMeta.updatedAt, true)}`
                   : t('library.dataUpdatedUnknown')}
-                {hotMeta.stale ? ` · ${t('library.dataStale')}` : ''}
                 {/* 主动刷新：cron 实测常延迟到 8 小时，给用户一个能自己取新的入口 */}
                 <Text
                   className={styles.refreshEntry}

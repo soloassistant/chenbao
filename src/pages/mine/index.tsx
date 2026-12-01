@@ -19,6 +19,7 @@ import { TERMS_TEXT, PRIVACY_TEXT, AI_SERVICES_TEXT } from '@/data/legal';
 import { AI_LABEL_VERSION } from '@/utils/aiLabel';
 import { disabledAttr } from '@/utils/buttonDisabled';
 import { openExternalPage } from '@/utils/externalLink';
+import { pressableProps } from '@/utils/a11y';
 import { AVATAR_CLOUD_PREFIX, deleteAvatar, resolveAvatarUrl, uploadAvatar } from '@/services/cloudStorage';
 import { SXM_ENTRY_URL } from '@/config/partners';
 import { fromNow, dayKey } from '@/utils/date';
@@ -1770,6 +1771,7 @@ function MinePage() {
                 className={classnames(styles.swatch, theme.id === preset.id && styles.swatchActive)}
                 style={{ background: preset.color }}
                 onClick={() => setTheme(preset.id)}
+                {...pressableProps(`${t('mine.uiColor')}：${preset.name}`)}
               >
                 {theme.id === preset.id ? <Text className={styles.swatchCheck}>✓</Text> : null}
               </View>
