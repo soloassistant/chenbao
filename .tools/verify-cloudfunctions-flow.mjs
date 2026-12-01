@@ -1254,7 +1254,7 @@ async function caseGetBriefing() {
     const briefings = cloud.__docs('briefings');
     eq('只落库 1 条晨报', briefings.length, 1);
     eq('落库归属 7 点档用户', briefings[0].openid, OWNER);
-    ok('未配置模板 ID 时不调用 openapi（不假装推送）', cloud.__called('unsupported', 'openapi').length === 0, json(cloud.__called('unsupported')));
+    ok('未配置模板 ID 时不调用 openapi（不假装推送）', cloud.__called('unsupported', 'openapi.subscribeMessage.send').length === 0, json(cloud.__called('unsupported')));
   }
 }
 
