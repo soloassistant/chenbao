@@ -7,7 +7,7 @@
  * 两个页面都渲染它。样式也直接复用 pages/papers 的 module.scss，不复制第二份。
  *
  * 只做「索引 + 跳转原站」：试卷与评分标准都在第三方站点上，本组件不存副本、不解析题目。
- * 版权归各考试局（Pearson Edexcel / AQA / College Board / 中国教育在线），
+ * 版权归各考试局（Pearson Edexcel / AQA / Cambridge International / College Board / 中国教育在线），
  * 来源与版权说明必须保留 —— 这不是装饰，删了就等于把别人的卷子包装成自己的。
  */
 import { useCallback, useMemo, useState } from 'react';
@@ -28,7 +28,9 @@ const BOARD_SOURCE: Record<string, string> = {
   edexcel: 'https://alevelclouds.com',
   aqa: 'https://alevelclouds.com',
   gaokao: 'https://gaokao.eol.cn/e_html/gk/gkst/',
-  ap: 'https://apcentral.collegeboard.org/'
+  ap: 'https://apcentral.collegeboard.org/',
+  // CAIE：落到 pastpapers.papacambridge.com 的 CAIE 索引页（直链本身在该站的 download 目录）
+  cie: 'https://pastpapers.papacambridge.com/caie/cambridge-advanced'
 };
 
 export interface PaperLibraryProps {

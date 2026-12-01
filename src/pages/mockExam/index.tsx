@@ -5,9 +5,21 @@
  * 卷面必须如实写清这一点 —— 用户看到「模拟卷」很容易理解成「原卷」，那是欺骗。
  *
  * 流程：组卷 → 计时作答 → 交卷 → 结果页判分（判据复用题库 gradeAnswer）。
+ *
+ * ★ 真题模式（2026-12-01 升级）：站内作答 + AI 按评分标准批改。
+ *   以前真题模式只能外链 PDF：站内计时 + 两个外链按钮，作答区与判分都没有。
+ *   现在真题的结构化数据（`src/data/paperStructures.json`）到位后：
+ *     · 命中结构化数据 → **站内作答**：按题型渲染选项/输入框/文本域，站内计时、交卷、
+ *       客观题本地判分、解答题 AI 按评分标准批改；
+ *     · 未命中（该卷还没被流水线结构化）→ **回落到今天的行为**（外链 PDF + 计时），
+ *       页面不崩、不白屏，并如实说明"这卷暂不支持站内作答"。
+ *
+ *   为什么结构化数据是前提：真题是数学解答题，从 PDF 文本层抽出来是 `(cid:24)` 残缺，
+ *   **残缺题比没有题更糟**。所以数据由离线流水线（PDF → 页图 → 视觉模型）预先做好，
+ *   站内只负责按数据出题与判分。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text } from '@tarojs/components';
+import { View, Text, Input, Textarea } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import classnames from 'classnames';
 import { useT } from '@/store/language';
@@ -17,6 +29,20 @@ import { createQuestionBankRepo } from '@/data/questionBankRepo';
 import { generateQuestions } from '@/services/paperGen';
 import { appStorage } from '@/utils/appStorage';
 import { buildMockExam, saveMockExamSession, type MockExamPlan } from '@/data/mockExam';
+import {
+  buildPaperQuestionViews,
+  getPaperDurationMin,
+  getPaperStructure,
+  gradePaperObjective,
+  loadPaperExamSession,
+  resolvePaperTiming,
+  savePaperExamSession,
+  type PaperExamSession,
+  type PaperObjectiveGrade,
+  type PaperResponses,
+  type PaperStructure
+} from '@/services/paperExam';
+import { gradeWrittenWithAi, type AiGradeQuestion } from '@/services/paperAiGrading';
 import type { Board, ExamSystem, Level, Question } from '@/types/questionBank';
 import type { UserResponse } from '@/utils/questionBankGrading';
 import { pressableProps } from '@/utils/a11y';
@@ -57,18 +83,35 @@ export default function MockExamPage() {
   const [genMsg, setGenMsg] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
   /* 真题模式（2026-11-16）：从「历年真题」点进来时带 qp（试卷 PDF）/ ms（评分标准 PDF）。
-   * 为什么不做「提取题目文本」：真题是数学解答题，PDF 里第 2 题是算法流程图，文本化后
-   * 变成「START STOP INPUT A 10 A Let B 1 () 2」——残缺题比没有题更糟。
-   * 所以保留原卷：站内只负责计时与交卷，卷面在浏览器原生 PDF 里看。 */
+   * 2026-12-01 起：命中结构化数据时**站内作答**；未命中则回落到外链模式。 */
   const [paper, setPaper] = useState<{ qp: string; ms: string; title: string } | null>(null);
+  /** 站内作答用的结构化卷面（null = 这卷还没结构化 ⇒ 外链模式） */
+  const [paperStructure, setPaperStructure] = useState<PaperStructure | null>(null);
+  /** 真题模式内部阶段：exam=作答中，graded=已交卷（批改视图） */
+  const [paperPhase, setPaperPhase] = useState<'exam' | 'graded'>('exam');
+  /** 真题作答（题号 → 作答） */
+  const [paperAnswers, setPaperAnswers] = useState<PaperResponses>({});
+  /** 客观题本地判分结果 */
+  const [paperObjective, setPaperObjective] = useState<PaperObjectiveGrade[]>([]);
+  /** 解答题 AI 批改结果（题号 → 判定） */
+  const [paperAiGrades, setPaperAiGrades] = useState<Record<string, AiGradeQuestion>>({});
+  const [paperAiState, setPaperAiState] = useState<'idle' | 'busy' | 'fail' | 'done'>('idle');
+  const [paperAiMsg, setPaperAiMsg] = useState('');
+  /** 额度用尽 ⇒ AI 批改按钮禁用（并说明原因） */
+  const [paperQuotaBlocked, setPaperQuotaBlocked] = useState(false);
+  /** 存档损坏 / 保存失败的可见提示（失败必须出声） */
+  const [paperNotice, setPaperNotice] = useState('');
 
   const startedAt = useRef(Date.now());
   const finishing = useRef(false);
   const responsesRef = useRef<Record<string, UserResponse>>({});
+  /** 真题作答的镜像（提交/保存时读最新值，不依赖 state 的闭包时机） */
+  const paperAnswersRef = useRef<PaperResponses>({});
 
   useEffect(() => {
     /* 真题模式优先：有 qp 就不碰本地题库（用户没导入题也能开考）。
-     * 1.5 小时是按 Edexcel 单卷标准时长给的，PDF 首页写着 Time: 1 hour 30 minutes。 */
+     * 时长以结构化数据的 durationMin 为准，缺失则 90 分钟
+     * （Edexcel 单卷标准时长，PDF 首页写着 Time: 1 hour 30 minutes）。 */
     const qpParam = readParams().qp;
     const msParam = readParams().ms;
     const titleParam = readParams().title;
@@ -85,7 +128,43 @@ export default function MockExamPage() {
         }
       }
       setPaper({ qp: qpParam, ms: msParam || '', title: decoded });
-      setLeft(90 * 60);
+
+      /* 结构化数据命中 ⇒ 站内作答；未命中 ⇒ 外链模式（今天的行为） */
+      const structure = getPaperStructure(qpParam);
+      setPaperStructure(structure);
+      const durationMin = getPaperDurationMin(structure);
+
+      /* 恢复上次的作答（同 qp 的未交卷会话）：刷新/退出会话都不丢进度。
+       * 读不出来（存档损坏）要**明确提示**，不能让用户以为还在考试。 */
+      let session: PaperExamSession | null = null;
+      try {
+        const loaded = loadPaperExamSession(appStorage(), qpParam);
+        if (loaded.status === 'corrupt') {
+          setPaperNotice(t('mock.paperResumeFailed'));
+        } else if (loaded.status === 'ok' && loaded.session && loaded.session.qp === qpParam) {
+          session = loaded.session;
+        }
+      } catch (err) {
+        console.error('[MockExam] paper session read failed:', err);
+        setPaperNotice(t('mock.paperResumeFailed'));
+      }
+
+      /* 倒计时与阶段统一由 resolvePaperTiming 判定（2026-12-01 修复）：
+       * 此前新会话（无存档）不给 left 赋初值 ⇒ 保持 useState 的初值 0 ⇒
+       * 计时器首秒就判定"到点"并自动交卷，还把 finishedAt 写盘 ⇒
+       * 再进这卷永远只能看批改结果。新会话必须给足 durationMin*60 秒。 */
+      const timing = resolvePaperTiming({ durationMin, session, now: Date.now() });
+      startedAt.current = timing.startedAt;
+      setLeft(timing.left);
+      setPaperPhase(timing.phase);
+      if (session) {
+        paperAnswersRef.current = session.answers || {};
+        setPaperAnswers(paperAnswersRef.current);
+        /* 上次已交卷 ⇒ 回到批改视图（AI 批改不自动重跑，不偷偷扣额度） */
+        if (timing.phase === 'graded' && structure) {
+          setPaperObjective(gradePaperObjective(structure, session.answers || {}));
+        }
+      }
       setStatus('paper');
       return;
     }
@@ -127,6 +206,105 @@ export default function MockExamPage() {
     });
   }, [plan, questions]);
 
+  /* ---------------- 真题模式：站内作答 ---------------- */
+
+  const paperViews = useMemo(() => buildPaperQuestionViews(paperStructure), [paperStructure]);
+  const paperWrittenNos = useMemo(
+    () => paperViews.filter((v) => v.kind === 'written').map((v) => v.no),
+    [paperViews]
+  );
+
+  /** 保存真题作答进度（写失败必须出声：用户会以为存上了） */
+  const persistPaperAnswers = useCallback(
+    (next: PaperResponses, finishedAt?: number) => {
+      try {
+        const okSaved = savePaperExamSession(appStorage(), {
+          qp: paper ? paper.qp : '',
+          startedAt: startedAt.current,
+          answers: next,
+          ...(typeof finishedAt === 'number' ? { finishedAt } : {})
+        });
+        if (!okSaved) setPaperNotice(t('mock.paperSaveFailed'));
+      } catch (err) {
+        console.error('[MockExam] paper session write failed:', err);
+        setPaperNotice(t('mock.paperSaveFailed'));
+      }
+    },
+    [paper, t]
+  );
+
+  const setPaperAnswer = useCallback(
+    (no: string, value: string | string[]) => {
+      const next = { ...paperAnswersRef.current, [no]: value };
+      paperAnswersRef.current = next;
+      setPaperAnswers(next);
+      persistPaperAnswers(next);
+    },
+    [persistPaperAnswers]
+  );
+
+  /** 真题交卷：客观题本地判分，切到批改视图（**不跳 mockExamResult** —— 那是本地题库模式的路径） */
+  const submitPaper = useCallback(() => {
+    if (!paperStructure || !paper) return;
+    const answers = paperAnswersRef.current;
+    setPaperObjective(gradePaperObjective(paperStructure, answers));
+    setPaperPhase('graded');
+    persistPaperAnswers(answers, Date.now());
+  }, [paper, paperStructure, persistPaperAnswers]);
+
+  /**
+   * AI 按评分标准批改解答题。
+   *
+   * ★ 一次批改 = **一次批量 LLM 调用**：把本卷所有 written 题的学生答案 + 对应给分点
+   *   一起发出去（`gradeWrittenWithAi` 内部只调一次模型），省调用次数与成本。
+   *   每道大题上的按钮与顶部的总按钮走的是同一条路径 —— 批一次，全卷解答题一起出分。
+   *   批改成功过就不再重复调用（结果已在本页 state 里）。
+   */
+  const runAiGrading = useCallback(async () => {
+    if (paperAiState === 'busy') return;
+    if (!paperStructure) return;
+    const pending = paperWrittenNos.filter((no) => !paperAiGrades[no]);
+    if (!pending.length) {
+      setPaperAiState('done');
+      return;
+    }
+    setPaperAiState('busy');
+    setPaperAiMsg('');
+    try {
+      const out = await gradeWrittenWithAi({
+        structure: paperStructure,
+        answers: paperAnswersRef.current,
+        questionNos: pending
+      });
+      if (out.ok) {
+        const map: Record<string, AiGradeQuestion> = { ...paperAiGrades };
+        for (const r of out.result.results) map[r.no] = r;
+        setPaperAiGrades(map);
+        setPaperAiState('done');
+        setPaperAiMsg('');
+        return;
+      }
+      /* 失败必须出声：不写任何分数（绝不显示编造的分数），并保留原答案 */
+      setPaperAiState('fail');
+      if (out.reason === 'quota') {
+        setPaperQuotaBlocked(true);
+        setPaperAiMsg(t('mock.paperAiQuota'));
+      } else if (out.reason === 'unsafe') {
+        setPaperAiMsg(t('mock.paperAiUnsafe'));
+      } else if (out.reason === 'ai-unavailable') {
+        setPaperAiMsg(t('mock.paperAiUnavailable'));
+      } else if (out.reason === 'ai-bad-json') {
+        setPaperAiMsg(t('mock.paperAiBadJson'));
+      } else {
+        setPaperAiMsg(t('mock.paperAiInvalid'));
+      }
+    } catch (err) {
+      console.error('[MockExam] AI grading failed:', err);
+      setPaperAiState('fail');
+      setPaperAiMsg(t('mock.paperAiUnavailable'));
+    }
+  }, [paperAiGrades, paperAiState, paperStructure, paperWrittenNos, t]);
+
   // 计时：到点自动交卷（考试不能因为用户走神而永远挂着）
   useEffect(() => {
     if (status !== 'ready' && status !== 'paper') return;
@@ -134,15 +312,16 @@ export default function MockExamPage() {
       setLeft((v) => {
         if (v <= 1) {
           clearInterval(timer);
-          // 真题模式没有判分逻辑，到点只是停表（finish 依赖 plan，会崩）
+          // 真题模式：到点自动交卷 → 进入批改视图（本地题库模式才跳结果页）
           if (status === 'ready') setTimeout(finish, 0);
+          else if (paperPhase === 'exam') setTimeout(submitPaper, 0);
           return 0;
         }
         return v - 1;
       });
     }, 1000);
     return () => clearInterval(timer);
-  }, [status, finish]);
+  }, [status, finish, paperPhase, submitPaper]);
 
   const choose = (q: Question, v: UserResponse) => {
     responsesRef.current = { ...responsesRef.current, [q.id]: v };
@@ -233,6 +412,105 @@ export default function MockExamPage() {
         });
       });
     };
+
+    /* ---------- 未命中结构化数据 ⇒ 回落到今天的行为（外链 PDF + 计时） ---------- */
+    if (!paperStructure) {
+      return (
+        <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>
+          <View className={styles.header}>
+            <View className={styles.back} onClick={back} {...pressableProps(t('common.back'))}>
+              <Text className={styles.backIcon}>‹</Text>
+              <Text className={styles.backText}>{t('common.back')}</Text>
+            </View>
+            <Text className={styles.title}>{t('mock.title')}</Text>
+          </View>
+          <View className={styles.state}>
+            <Text className={styles.stateIcon}>📄</Text>
+            <Text className={styles.stateTitle}>{paper.title}</Text>
+            <Text className={styles.stateDesc}>{t('mock.paperHint')}</Text>
+            <Text className={styles.stateDesc}>{t('mock.paperInlineUnavailable')}</Text>
+            <Text className={styles.stateDesc}>{`⏱ ${pm}:${ps}`}</Text>
+            <View className={styles.retry} onClick={() => open(paper.qp)}>
+              <Text className={styles.retryText}>{t('mock.paperOpen')}</Text>
+            </View>
+            {paper.ms ? (
+              <View className={styles.retry} onClick={() => open(paper.ms)}>
+                <Text className={styles.retryText}>{t('mock.paperAnswer')}</Text>
+              </View>
+            ) : null}
+            <Text className={styles.stateDesc}>{t('mock.paperTip')}</Text>
+          </View>
+        </View>
+      );
+    }
+
+    /* ---------- 命中结构化数据 ⇒ 站内作答 / 批改 ---------- */
+    const objectiveAwarded = paperObjective.reduce((s, g) => s + g.awarded, 0);
+    const objectiveMax = paperObjective.reduce((s, g) => s + g.mark, 0);
+    const aiAwarded = Object.keys(paperAiGrades).reduce(
+      (s, no) => s + (paperAiGrades[no] ? paperAiGrades[no].awarded : 0),
+      0
+    );
+    const aiMax = paperViews
+      .filter((v) => v.kind === 'written')
+      .reduce((s, v) => s + v.mark, 0);
+    const answeredCount = paperViews.filter((v) => {
+      const r = paperAnswers[v.no];
+      if (r === null || r === undefined) return false;
+      if (Array.isArray(r)) return r.length > 0;
+      return String(r).trim() !== '';
+    }).length;
+
+    const renderQuestionInput = (v: (typeof paperViews)[number]) => {
+      const current = paperAnswers[v.no];
+      if (v.inputType === 'single' || v.inputType === 'multiple') {
+        const picked = Array.isArray(current) ? current : current ? [current] : [];
+        const multiple = v.inputType === 'multiple';
+        return (
+          <View>
+            {v.options.map((opt) => {
+              const active = multiple ? picked.includes(opt) : picked[0] === opt;
+              return (
+                <View
+                  key={opt}
+                  className={active ? `${styles.option} ${styles.optionActive}` : styles.option}
+                  onClick={() => {
+                    if (!multiple) {
+                      setPaperAnswer(v.no, opt);
+                      return;
+                    }
+                    const next = active ? picked.filter((x) => x !== opt) : [...picked, opt];
+                    setPaperAnswer(v.no, next);
+                  }}
+                  {...pressableProps(opt)}
+                >
+                  <Text className={styles.optionText}>{opt}</Text>
+                </View>
+              );
+            })}
+          </View>
+        );
+      }
+      if (v.inputType === 'number') {
+        return (
+          <Input
+            className={styles.fillInput}
+            value={typeof current === 'string' ? current : ''}
+            placeholder={t('mock.paperNumericPlaceholder')}
+            onInput={(e) => setPaperAnswer(v.no, e.detail.value)}
+          />
+        );
+      }
+      return (
+        <Textarea
+          className={styles.importTextarea}
+          value={typeof current === 'string' ? current : ''}
+          placeholder={t('mock.paperWrittenPlaceholder')}
+          onInput={(e) => setPaperAnswer(v.no, e.detail.value)}
+        />
+      );
+    };
+
     return (
       <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>
         <View className={styles.header}>
@@ -241,22 +519,163 @@ export default function MockExamPage() {
             <Text className={styles.backText}>{t('common.back')}</Text>
           </View>
           <Text className={styles.title}>{t('mock.title')}</Text>
-        </View>
-        <View className={styles.state}>
-          <Text className={styles.stateIcon}>📄</Text>
-          <Text className={styles.stateTitle}>{paper.title}</Text>
-          <Text className={styles.stateDesc}>{t('mock.paperHint')}</Text>
-          <Text className={styles.stateDesc}>{`⏱ ${pm}:${ps}`}</Text>
-          <View className={styles.retry} onClick={() => open(paper.qp)}>
-            <Text className={styles.retryText}>{t('mock.paperOpen')}</Text>
-          </View>
-          {paper.ms ? (
-            <View className={styles.retry} onClick={() => open(paper.ms)}>
-              <Text className={styles.retryText}>{t('mock.paperAnswer')}</Text>
-            </View>
+          {paperPhase === 'exam' ? (
+            <Text className={styles.headerAction} data-contrast-ignore={undefined}>
+              {`⏱ ${pm}:${ps}`}
+            </Text>
           ) : null}
-          <Text className={styles.stateDesc}>{t('mock.paperTip')}</Text>
         </View>
+
+        <Text className={styles.stateDesc}>{paper.title}</Text>
+        {paperNotice ? <Text className={styles.stateDesc}>{paperNotice}</Text> : null}
+
+        {paperPhase === 'exam' ? (
+          <View>
+            <View className={styles.meta}>
+              <Text className={styles.badge}>{t('mock.paperTotalMarks', { n: String(paperStructure.totalMarks) })}</Text>
+              <Text className={styles.badge}>
+                {t('mock.paperDuration', { n: String(getPaperDurationMin(paperStructure)) })}
+              </Text>
+              <Text className={styles.badge}>{t('mock.paperProgress', { done: answeredCount, total: paperViews.length })}</Text>
+            </View>
+
+            {paperViews.map((v) => (
+              <View key={v.no} className={styles.card}>
+                <View className={styles.meta}>
+                  <Text className={styles.badge}>{t('mock.paperQuestion', { no: v.no })}</Text>
+                  <Text className={styles.badge}>{t('mock.paperMarks', { n: String(v.mark) })}</Text>
+                </View>
+                <Text className={styles.questionStem}>{v.stem}</Text>
+                {v.command ? (
+                  <Text className={styles.stateDesc}>{t('mock.paperCommand', { text: v.command })}</Text>
+                ) : null}
+                {renderQuestionInput(v)}
+              </View>
+            ))}
+
+            <View className={styles.actions}>
+              <View className={styles.secondaryBtn} onClick={back} {...pressableProps(t('common.back'))}>
+                <Text>{t('common.back')}</Text>
+              </View>
+              <View className={styles.primaryBtn} onClick={submitPaper} {...pressableProps(t('mock.paperSubmit'))}>
+                <Text className={styles.primaryText}>{t('mock.paperSubmit')}</Text>
+              </View>
+            </View>
+          </View>
+        ) : (
+          /* ---------------- 批改视图（同一页，不跳结果页） ---------------- */
+          <View>
+            <View className={styles.result}>
+              <Text className={styles.countValue}>
+                {t('mock.paperTotalScore', {
+                  awarded: String(objectiveAwarded + aiAwarded),
+                  max: String(objectiveMax + aiMax)
+                })}
+              </Text>
+              <View className={styles.counts}>
+                <View className={styles.countItem}>
+                  <Text className={styles.countValue}>{`${objectiveAwarded}/${objectiveMax}`}</Text>
+                  <Text className={styles.countLabel}>{t('mock.paperObjective')}</Text>
+                </View>
+                <View className={styles.countItem}>
+                  <Text className={styles.countValue}>{`${aiAwarded}/${aiMax}`}</Text>
+                  <Text className={styles.countLabel}>{t('mock.paperWritten')}</Text>
+                </View>
+                <View className={styles.countItem}>
+                  <Text className={styles.countValue}>
+                    {`${String(Math.floor((Date.now() - startedAt.current) / 60000))}:${String(
+                      Math.floor(((Date.now() - startedAt.current) % 60000) / 1000)
+                    ).padStart(2, '0')}`}
+                  </Text>
+                  <Text className={styles.countLabel}>{t('mock.used')}</Text>
+                </View>
+              </View>
+            </View>
+
+            {paperWrittenNos.length ? (
+              /* 额度用尽 ⇒ 按钮**禁用**（不挂 onClick、不给可聚焦语义），并由下面的
+               * 提示语说明原因 —— 不能让用户点了没反应。 */
+              <View
+                className={styles.actionRow}
+                style={paperQuotaBlocked ? { opacity: 0.5 } : undefined}
+                onClick={paperQuotaBlocked ? undefined : () => void runAiGrading()}
+                {...(paperQuotaBlocked ? {} : pressableProps(t('mock.paperAiGradeAll')))}
+              >
+                <Text className={paperQuotaBlocked ? styles.stateDesc : styles.actionText}>
+                  {paperAiState === 'busy' ? t('mock.paperAiBusy') : t('mock.paperAiGradeAll')}
+                </Text>
+              </View>
+            ) : null}
+            {paperAiState === 'busy' ? <Text className={styles.stateDesc}>{t('mock.paperAiBusy')}</Text> : null}
+            {paperAiMsg ? <Text className={styles.stateDesc}>{paperAiMsg}</Text> : null}
+
+            {paperViews.map((v) => {
+              const objective = paperObjective.find((g) => g.no === v.no);
+              const ai = paperAiGrades[v.no];
+              const graded = !!objective || !!ai;
+              return (
+                <View key={v.no} className={styles.card}>
+                  <View className={styles.meta}>
+                    <Text className={styles.badge}>{t('mock.paperQuestion', { no: v.no })}</Text>
+                    <Text className={styles.badge}>{t('mock.paperMarks', { n: String(v.mark) })}</Text>
+                    {objective ? (
+                      <Text className={objective.correct ? styles.resultGood : styles.resultBad}>
+                        {t(objective.correct ? 'qb.correct' : 'qb.wrong')}
+                      </Text>
+                    ) : null}
+                    {ai ? (
+                      <Text className={styles.resultGood}>
+                        {t('mock.paperScore', { awarded: String(ai.awarded), max: String(ai.maxMark) })}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <Text className={styles.stem}>{v.stem}</Text>
+                  {objective ? (
+                    <Text className={styles.detailRow}>
+                      {t('mock.mine')}：{paperAnswers[v.no] ? String(paperAnswers[v.no]) : t('mock.unanswered')}
+                    </Text>
+                  ) : null}
+                  {ai ? (
+                    <View>
+                      <Text className={styles.badge}>{t('mock.paperMarkScheme')}</Text>
+                      {ai.points.map((p) => (
+                        <Text key={p.code} className={styles.detailRow}>
+                          {`${p.code} · ${t(p.hit ? 'mock.paperPointHit' : 'mock.paperPointMiss')}${
+                            p.comment ? ` · ${p.comment}` : ''
+                          }`}
+                        </Text>
+                      ))}
+                      {ai.comment ? (
+                        <Text className={styles.detailRow}>{`${t('mock.paperComment')}：${ai.comment}`}</Text>
+                      ) : null}
+                    </View>
+                  ) : null}
+                  {v.kind === 'written' && !ai ? (
+                    <View
+                      className={styles.actionRow}
+                      style={paperQuotaBlocked ? { opacity: 0.5 } : undefined}
+                      onClick={paperQuotaBlocked ? undefined : () => void runAiGrading()}
+                      {...(paperQuotaBlocked ? {} : pressableProps(t('mock.paperAiGrade')))}
+                    >
+                      <Text className={paperQuotaBlocked ? styles.stateDesc : styles.actionText}>
+                        {paperAiState === 'busy' ? t('mock.paperAiBusy') : t('mock.paperAiGrade')}
+                      </Text>
+                    </View>
+                  ) : null}
+                  {!graded && v.kind === 'written' ? (
+                    <Text className={styles.detailRow}>{t('mock.paperNotGraded')}</Text>
+                  ) : null}
+                </View>
+              );
+            })}
+
+            <View className={styles.actions}>
+              <View className={styles.secondaryBtn} onClick={back} {...pressableProps(t('mock.backToBank'))}>
+                <Text>{t('mock.backToBank')}</Text>
+              </View>
+            </View>
+          </View>
+        )}
       </View>
     );
   }
@@ -369,7 +788,7 @@ export default function MockExamPage() {
             return (
               <View
                 key={o.key}
-                className={classnames(styles.option, active && styles.optionActive)}
+                className={active ? `${styles.option} ${styles.optionActive}` : styles.option}
                 onClick={() => choose(current, o.key)}
                 {...pressableProps(`${o.key}. ${o.text}`)}
               >
