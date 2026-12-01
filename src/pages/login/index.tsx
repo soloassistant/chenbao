@@ -905,16 +905,31 @@ export default function LoginPage() {
               className={styles.input}
               password
               value={password}
-              placeholder={t('auth.passwordPlaceholder')}
+              placeholder={t('auth.loginPasswordPlaceholder')}
               onInput={(e) => setPassword(String(e.detail.value || ''))}
             />
             {/* 手机号也能重置密码（2026-10-29）：服务端 /v1/verification 支持
                 usage=PASSWORD_RESET + phone_number，SDK 只是没封装。入口切到 forgot tab，
                 走「短信验证码 → 新密码 → 自动登录」，与邮箱流程同一段 UI。 */}
             {channel === 'phone' && IS_H5 ? (
-              <View className={styles.forgotPhoneRow} onClick={() => switchTab('forgot')}>
-                <Text className={styles.forgotPhoneText}>{t('auth.forgotPhoneHint')}</Text>
-              </View>
+              <>
+                {/* 2026-12-01：手机号首次用验证码注册的账号**没有密码**，
+                    直接来密码登录只会得到「账号或密码不正确」。先给一条明路。 */}
+                <View
+                  className={styles.forgotPhoneRow}
+                  onClick={() => switchTab('otp')}
+                  {...pressableProps(t('auth.noPasswordHint'))}
+                >
+                  <Text className={styles.forgotPhoneText}>{t('auth.noPasswordHint')}</Text>
+                </View>
+                <View
+                  className={styles.forgotPhoneRow}
+                  onClick={() => switchTab('forgot')}
+                  {...pressableProps(t('auth.forgotPhoneHint'))}
+                >
+                  <Text className={styles.forgotPhoneText}>{t('auth.forgotPhoneHint')}</Text>
+                </View>
+              </>
             ) : null}
           </View>
         ) : null}
