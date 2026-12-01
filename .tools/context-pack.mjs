@@ -9,6 +9,7 @@
  * 用法：node .tools/context-pack.mjs [--out docs/context/STATE.md]
  */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
@@ -21,7 +22,7 @@ const OUT = (() => {
 function gitBin() {
   const cands = [
     'git',
-    'C:/Users/geral/.local/bin/mingit/cmd/git.exe',
+    path.join(os.homedir(), '.local/bin/mingit/cmd/git.exe'),
     'C:/Program Files/Git/cmd/git.exe'
   ];
   for (const b of cands) {

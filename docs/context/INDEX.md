@@ -19,7 +19,7 @@ npm run verify:context   # 校验 STATE 与 git/产物一致、索引链完整
 | 2 | `MEMORY.md` | 反复踩过的坑与硬结论（不在版本库） | 只读相关小节 |
 | 3 | `AGENTS.md` §1–§6 | 构建/发布/验证/多会话规程 | 按关键词 Grep 定位 |
 | 4 | `docs/` 下专题文档 | 某条链路的完整论证与证据 | 先 Grep，再 `offset/limit` |
-| 5 | 工作区 `.workbuddy/memory/YYYY-MM-DD.md` | 逐轮操作日志（最细） | 只看当天/相邻几天 |
+| 5 | 工作区 `.workbuddy/memory/YYYY-MM-DD.md` | 逐轮操作日志（最细，**仅本机，不入库**） | 只看当天/相邻几天 |
 
 **禁止**：整读 `MEMORY.md`、整读日志、把大文件贴进对话。先 `Grep` 拿行号，再读窗口。
 

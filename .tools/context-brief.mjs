@@ -6,12 +6,13 @@
  * 避免把「STATE 里的旧 HEAD」当成现状。输出控制在 15 行内。
  */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 function gitBin() {
-  for (const b of ['git', 'C:/Users/geral/.local/bin/mingit/cmd/git.exe', 'C:/Program Files/Git/cmd/git.exe']) {
+  for (const b of ['git', path.join(os.homedir(), '.local/bin/mingit/cmd/git.exe'), 'C:/Program Files/Git/cmd/git.exe']) {
     try { execFileSync(b, ['--version'], { stdio: 'ignore' }); return b; } catch {}
   }
   throw new Error('找不到 git');
@@ -26,7 +27,8 @@ const dirty = git(['status', '--porcelain']).split('\n').filter(Boolean).length;
 
 let ab = '';
 try {
-  const [ahead, behind] = git(['rev-list', '--left-right', '--count', 'origin/main...HEAD']).split(/\s+/);
+  // A...B 输出「A 独有\tB 独有」= 落后\t领先（第一版写反，单提交实测暴露）
+  const [behind, ahead] = git(['rev-list', '--left-right', '--count', 'origin/main...HEAD']).split(/\s+/);
   ab = `领先 ${ahead} / 落后 ${behind}`;
 } catch { ab = '无法对比 origin/main'; }
 
