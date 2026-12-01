@@ -231,6 +231,39 @@ ok('A8 字典里有中英两版', /LOGIN_SESSION_TEXT:\s*Record<'zh'\s*\|\s*'en'
 
 ok('A9 集合的运维动作写在代码注释里（控制台创建）', /控制台/.test(loginSrc) && /login_sessions/.test(loginSrc),
   '注释里没有写「控制台创建」这条运维动作');
+
+/* ── A10：页面层的降级分流（2026-11-30 审查发现的 P1） ──────────────────
+ * P1 原文：数据层（loginSessions.ts）已把「策略拒绝」与「真故障」分开上报，
+ * 但 mine 页的**清除**分支仍是无条件 console.error ⇒ 策略拒绝照样打出 error
+ * ⇒ 违反 verify-routes 的 R2 判据（页面上不许有 console.error）。
+ *
+ * ⚠️ 为什么这里是**静态**断言（不是行为级）：mine 页是 tsx，import Taro 与一堆组件，
+ *    离线 esbuild 打包跑不起来（浏览器类豁免同款理由）⇒ 只能读源码。
+ *    静态断言必须锚在**结构**上（分支里必须出现 isChannelUnavailable 判定），
+ *    否则「把分流挪到别处」也能骗过它 —— 所以额外要求 console.error 与
+ *    isChannelUnavailable 判定**出现在同一个降级分支里**。 */
+{
+  // 定位清除分支：从 clearLoginSessions() 调用点到该 if 块的结尾
+  const clearCallIdx = mineSrc.indexOf('await clearLoginSessions()');
+  const clearBranchIdx = clearCallIdx >= 0 ? mineSrc.indexOf('if (res.degraded)', clearCallIdx) : -1;
+  if (clearBranchIdx < 0) {
+    ok('A10 mine 页清除分支可定位', false, '找不到 clearLoginSessions 调用点或它后面的 if (res.degraded)');
+  } else {
+    // 该 if 块的正文（到下一个同级 "    }" 为止）
+    let braceEnd = mineSrc.indexOf('\n    }', clearBranchIdx);
+    if (braceEnd < 0) braceEnd = clearBranchIdx + 600;
+    const branch = mineSrc.slice(clearBranchIdx, braceEnd);
+    ok('A10 mine 页清除分支按降级原因分流（策略拒绝不按故障上报）',
+      /isChannelUnavailable\(\s*res\.reason\s*\)/.test(branch),
+      '清除分支里没有按 res.reason 判定 ⇒ 策略拒绝仍会打出 console.error（P1）');
+    ok('A10 清除分支仍对真故障留 console.error 痕迹',
+      /console\.error\(/.test(branch),
+      '清除分支里没有 console.error ⇒ 真故障不留痕（违反 AGENTS.md「不静默失败」）');
+    ok('A10 mine 页从 @/data/loginSessions 引入了分流判据',
+      /import\s*\{[^}]*isChannelUnavailable[^}]*\}\s*from\s*'@\/data\/loginSessions'/.test(mineSrc),
+      "mine 页没有 import isChannelUnavailable");
+  }
+}
 ok('A9 集合的运维动作写了权限口径（客户端不可直读）', /客户端/.test(loginSrc) && /权限/.test(loginSrc),
   '注释里没有写权限口径');
 
@@ -471,6 +504,22 @@ export async function callFunction(name, data) {
     const faultErrors = seen.error.length;
     const faultWarns = seen.warn.length;
 
+    /* 清除路径必须**同样**分流（2026-11-30 审查发现 P1 的第二层）：
+     * 只测取数路径会漏掉「清除也走同一个通道」这一半。 */
+    seen.error.length = 0;
+    seen.warn.length = 0;
+    mod.setMode('denied');
+    const clearDenied = await mod.clearLoginSessions();
+    const clearDeniedErrors = seen.error.length;
+    const clearDeniedWarns = seen.warn.length;
+
+    seen.error.length = 0;
+    seen.warn.length = 0;
+    mod.setMode('throw');
+    const clearFault = await mod.clearLoginSessions();
+    const clearFaultErrors = seen.error.length;
+    const clearFaultWarns = seen.warn.length;
+
     console.error = origError;
     console.warn = origWarn;
 
@@ -489,6 +538,24 @@ export async function callFunction(name, data) {
       typeof resFault.reason === 'string' && resFault.reason.length > 0 &&
       resDenied.reason !== resFault.reason,
       `denied=${json(resDenied.reason)} fault=${json(resFault.reason)}`);
+
+    /* ── C6b：**清除**路径必须同样分流 ───────────────────────────────────
+     * 2026-11-30 审查发现：P1 只修了「取数」这一半 —— 数据层的 clear 也写了分流，
+     * 但**断言只覆盖了取数** ⇒ 改坏 clear 不会被任何门禁发现。 */
+    ok('C6b 清除路径：策略拒绝 ⇒ 走 console.warn，不走 console.error',
+      clearDeniedWarns >= 1 && clearDeniedErrors === 0,
+      `warn=${clearDeniedWarns} error=${clearDeniedErrors} —— 清除路径的预期降级被按故障上报`);
+    ok('C6b 清除路径：真故障 ⇒ 走 console.error（必须留痕）',
+      clearFaultErrors >= 1 && clearFaultWarns === 0,
+      `error=${clearFaultErrors} warn=${clearFaultWarns} —— 真故障必须留 error 痕迹`);
+    ok('C6b 清除路径：两种失败都如实降级（不谎报「已清除」）',
+      clearDenied.degraded === true && clearDenied.cleared === 0 &&
+      clearFault.degraded === true && clearFault.cleared === 0,
+      `denied=${json(clearDenied)} fault=${json(clearFault)}`);
+    ok('C6b 清除路径：降级原因与取数路径**同一套口径**（页面层据此分流）',
+      clearDenied.reason === resDenied.reason && clearFault.reason === resFault.reason,
+      `clear=${json(clearDenied.reason)}/${json(clearFault.reason)} ` +
+      `fetch=${json(resDenied.reason)}/${json(resFault.reason)} —— 两处口径不一致 ⇒ 页面层没法判`);
   }
 
   mod.setMode('ok');

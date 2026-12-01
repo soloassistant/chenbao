@@ -24,6 +24,7 @@ import {
   clearLoginSessions,
   fetchLoginSessions,
   formatLoginSessionTime,
+  isChannelUnavailable,
   loginSessionDeviceLabel,
   type LoginSessionRow
 } from '@/data/loginSessions';
@@ -371,7 +372,16 @@ function MinePage() {
       const res = await clearLoginSessions();
       setSessionsClearing(false);
       if (res.degraded) {
-        console.error('[MinePage] clear login sessions degraded:', res.reason);
+        // ⚠️ 按**降级原因**分流，不是一律 error（2026-11-30 审查修复）：
+        //   「通道本端结构性不可用」= 设计内的边界（H5 上 login_sessions 在微信云开发里，
+        //   两套运行时）⇒ 按故障上报会把「我的」页判红
+        //   （verify-routes 的 R2 判据：页面上不许有 console.error）。
+        //   真故障（网络/服务端/代码异常）才留 error 痕迹（生产构建只保留 error）。
+        if (isChannelUnavailable(res.reason)) {
+          console.warn('[MinePage] clear login sessions unavailable (channel):', res.reason);
+        } else {
+          console.error('[MinePage] clear login sessions degraded:', res.reason);
+        }
         Taro.showToast({ title: sessionCopy.clearFailed, icon: 'none' });
         return;
       }

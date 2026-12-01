@@ -76,6 +76,40 @@ export interface ClearLoginSessionsResult {
 }
 
 /* ------------------------------------------------------------------ *
+ * 降级原因（契约）
+ * ------------------------------------------------------------------ */
+
+/**
+ * 「这条通道本端结构性不可用」——**设计内的边界**，不是故障。
+ *
+ * H5 上 `login_sessions` 集合在**微信云开发**里，而 H5 走 WorkBuddy 云库，
+ * 是两套运行时（COORDINATION §33.4.4 已登记为运维待办）⇒ H5 上取不到是**恒定**的。
+ * 它不是「这次没取到」，而是「这台端取不到」。
+ *
+ * ⚠️ 这个区分必须贯穿到**页面层**：调用方据此决定要不要按故障留痕。
+ * 改前 `detectReason` 用 `channel-unavailable` 表达同一件事，但那条路径在
+ * `login` 的 mock 兜底被封之后已经**走不到**了（拿不到 mock 档案 ⇒ 只会抛错），
+ * 且它是**靠 payload 形状**猜出来的（靠不靠 `nickname`/`openid` 字段判别）
+ * —— 形状猜法在响应结构一变就失配。⇒ 改由**抛出的错误自带 code** 来判定。
+ */
+export const REASON_CHANNEL_UNAVAILABLE = 'channel-unavailable';
+
+/**
+ * 本次调用真失败了（网络/服务端/代码异常）—— 需要人工介入。
+ */
+export const REASON_CALL_FAILED = 'call-failed';
+
+/**
+ * 这个降级是不是「通道结构性不可用」（预期内，不是故障）。
+ *
+ * 页面层用它决定日志等级：**预期内 ⇒ warn**（生产构建会剔除 warn，
+ * 不污染线上错误统计）；**真故障 ⇒ error**（生产构建只保留 error，必须留痕）。
+ */
+export function isChannelUnavailable(reason?: string): boolean {
+  return reason === REASON_CHANNEL_UNAVAILABLE;
+}
+
+/* ------------------------------------------------------------------ *
  * 本地双语字典
  * ------------------------------------------------------------------ */
 
@@ -225,16 +259,18 @@ function normalizeRow(raw: unknown): LoginSessionRow | null {
 /**
  * 区分「响应形状不对」与「通道不可用」。
  *
- * H5 端的 `callFunction` 在 RPC 被白名单拒绝后会回落到 `src/data/login.ts` 的
- * **本地 mock 档案**（一份用户档案，不是会话列表）——
- * 不做这一步区分，界面会把「通道不可用」显示成「数据异常」；
- * 更糟的是有人可能把那份 mock 档案当成真数据。
+ * ⚠️ 2026-11-30：这条路径**已成死代码** —— `login` 的 mock 兜底被封之后
+ * （通用兜底只允许读本机真实数据的 action），H5 上 `callFunction('login')`
+ * 只可能抛错，**永远拿不到** mock 档案 ⇒ 这个「靠 payload 形状猜」的分法走不到。
+ * 而且它本来也脆：响应结构一变（字段改名/换类型）就静默失配。
+ * ⇒ 通道不可用改由**抛出的错误自带 code** 判定（见 `isPolicyDenial`），
+ *   这里保留它只为兜住「服务端真返回了怪形状」——那仍属**数据异常**（真故障）。
  */
 function detectReason(res: unknown): string {
   if (res && typeof res === 'object') {
     const r = res as Record<string, unknown>;
     if (!Array.isArray(r.sessions)) {
-      if (typeof r.nickname === 'string' || typeof r.openid === 'string') return 'channel-unavailable';
+      if (typeof r.nickname === 'string' || typeof r.openid === 'string') return REASON_CHANNEL_UNAVAILABLE;
     }
   }
   return 'bad-payload';
@@ -273,10 +309,10 @@ export async function fetchLoginSessions(): Promise<LoginSessionsResult> {
   } catch (err) {
     if (isPolicyDenial(err)) {
       console.warn('[loginSessions] channel unavailable (policy denied):', err);
-      return emptyResult('policy-denied');
+      return emptyResult(REASON_CHANNEL_UNAVAILABLE);
     }
     console.error('[loginSessions] fetch failed:', err);
-    return emptyResult('call-failed');
+    return emptyResult(REASON_CALL_FAILED);
   }
 }
 
@@ -300,9 +336,9 @@ export async function clearLoginSessions(): Promise<ClearLoginSessionsResult> {
   } catch (err) {
     if (isPolicyDenial(err)) {
       console.warn('[loginSessions] clear channel unavailable (policy denied):', err);
-      return { cleared: 0, degraded: true, reason: 'policy-denied' };
+      return { cleared: 0, degraded: true, reason: REASON_CHANNEL_UNAVAILABLE };
     }
     console.error('[loginSessions] clear failed:', err);
-    return { cleared: 0, degraded: true, reason: 'call-failed' };
+    return { cleared: 0, degraded: true, reason: REASON_CALL_FAILED };
   }
 }

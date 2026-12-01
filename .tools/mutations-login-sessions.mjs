@@ -72,6 +72,43 @@ export default [
     cmd: 'node .tools/verify-login-sessions.mjs'
   },
   {
+    // 2026-11-30 审查修复：P1 —— mine 页的**清除**分支仍是无条件 console.error，
+    //   策略拒绝照样打 error ⇒ 违反 verify-routes 的 R2 判据（页面上不许有 console.error）。
+    //   预期：verify-login-sessions 的 A10 组判红（清除分支没按 res.reason 分流）。
+    label: 'mine 页清除分支不再分流（策略拒绝又被打成 console.error ⇒ P1 复现）',
+    file: 'src/pages/mine/index.tsx',
+    from: "        if (isChannelUnavailable(res.reason)) {\n          console.warn('[MinePage] clear login sessions unavailable (channel):', res.reason);\n        } else {\n          console.error('[MinePage] clear login sessions degraded:', res.reason);\n        }",
+    to: "        console.error('[MinePage] clear login sessions degraded:', res.reason);",
+    cmd: 'node .tools/verify-login-sessions.mjs'
+  },
+  {
+    // P1 的另一半：把分流判据从清除分支挪走（判定还在，但不在降级分支里）
+    //   ⇒ 静态断言必须锚在「同一分支内」才抓得住。预期：A10 组判红。
+    label: 'mine 页的分流判据被挪出降级分支（判定存在但不在分支里 ⇒ 页面层分流失效）',
+    file: 'src/pages/mine/index.tsx',
+    from: "        if (isChannelUnavailable(res.reason)) {\n          console.warn('[MinePage] clear login sessions unavailable (channel):', res.reason);\n        } else {\n          console.error('[MinePage] clear login sessions degraded:', res.reason);\n        }",
+    to: "        console.warn('[MinePage] clear login sessions unavailable (channel):', res.reason);\n        console.error('[MinePage] clear login sessions degraded:', res.reason);",
+    cmd: 'node .tools/verify-login-sessions.mjs'
+  },
+  {
+    // P2：清除路径的分流被改坏（数据层）—— C6b 组专测这一半。
+    //   预期：C6b「清除路径：策略拒绝 ⇒ 走 console.warn」判红。
+    label: '清除路径的策略拒绝被按故障上报（C6b 覆盖的那一半被改坏）',
+    file: 'src/data/loginSessions.ts',
+    from: "    if (isPolicyDenial(err)) {\n      console.warn('[loginSessions] clear channel unavailable (policy denied):', err);",
+    to: "    if (isPolicyDenial(err)) {\n      console.error('[loginSessions] clear channel unavailable (policy denied):', err);",
+    cmd: 'node .tools/verify-login-sessions.mjs'
+  },
+  {
+    // P2：两条路径的降级口径被改成不一致 ⇒ 页面层没法用同一个判据分流。
+    //   预期：C6b「降级原因与取数路径同一套口径」判红。
+    label: '清除路径与取数路径的降级口径不一致（页面层无法用同一判据分流）',
+    file: 'src/data/loginSessions.ts',
+    from: "      return { cleared: 0, degraded: true, reason: REASON_CHANNEL_UNAVAILABLE };",
+    to: "      return { cleared: 0, degraded: true, reason: 'cleared-channel-down' };",
+    cmd: 'node .tools/verify-login-sessions.mjs'
+  },
+  {
     // 2026-11-30：把「策略拒绝」也按故障上报（console.error）——
     //   这正是 CI 的 contrast-render job 3/87 红的成因（mine 页 × 3 档视口，
     //   因为 verify-routes 的 R2 判据是「页面上不许有 console.error」）。
