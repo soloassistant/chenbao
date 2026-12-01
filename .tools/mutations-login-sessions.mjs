@@ -70,5 +70,52 @@ export default [
     from: '<Text className={styles.cardTitle}>{sessionCopy.title}</Text>',
     to: '<Text className={styles.cardTitle}>最近登录</Text>',
     cmd: 'node .tools/verify-login-sessions.mjs'
+  },
+  {
+    // 2026-11-30：把「策略拒绝」也按故障上报（console.error）——
+    //   这正是 CI 的 contrast-render job 3/87 红的成因（mine 页 × 3 档视口，
+    //   因为 verify-routes 的 R2 判据是「页面上不许有 console.error」）。
+    //   预期：verify-login-sessions 的 C6 组判红（策略拒绝 ⇒ 不走 console.error）。
+    label: '策略拒绝被按故障上报（预期降级 → console.error ⇒ 路由门禁判红）',
+    file: 'src/data/loginSessions.ts',
+    from: "    if (isPolicyDenial(err)) {\n      console.warn('[loginSessions] channel unavailable (policy denied):', err);",
+    to: "    if (isPolicyDenial(err)) {\n      console.error('[loginSessions] channel unavailable (policy denied):', err);",
+    cmd: 'node .tools/verify-login-sessions.mjs'
+  },
+  {
+    // 反向：把真故障也降级成 warn ⇒ 线上零痕迹（生产构建剔除 warn），
+    //   真出事时查不到。预期：C6 组「真故障 ⇒ 走 console.error」判红。
+    label: '真故障不再留 console.error 痕迹（线上零痕迹，故障不可查）',
+    file: 'src/data/loginSessions.ts',
+    from: "    console.error('[loginSessions] fetch failed:', err);",
+    to: "    console.warn('[loginSessions] fetch failed:', err);",
+    cmd: 'node .tools/verify-login-sessions.mjs'
+  },
+  {
+    // 守卫的判定被改坏：把「被策略拒绝」认成真故障 ⇒ 上面那条分流整个失效。
+    //   预期：C6 组判红。
+    label: 'isPolicyDenial 恒返回 false（策略拒绝被认成真故障 ⇒ 分流失效）',
+    file: 'src/utils/visitorGuard.ts',
+    from: '  return code === MOCK_FALLBACK_DENIED || code === VISITOR_DATA_DENIED',
+    to: '  return false /* MUT: 认不出策略拒绝 */',
+    cmd: 'node .tools/verify-login-sessions.mjs'
+  },
+  {
+    // 守卫的判定被改坏：把「真故障」也认成策略拒绝 ⇒ 所有错误都只 warn ⇒ 线上零痕迹。
+    //   预期：C6 组判红。
+    label: 'isPolicyDenial 恒返回 true（真故障也被当成策略拒绝 ⇒ 线上零痕迹）',
+    file: 'src/utils/visitorGuard.ts',
+    from: '  return code === MOCK_FALLBACK_DENIED || code === VISITOR_DATA_DENIED',
+    to: '  return true /* MUT: 全当策略拒绝 */',
+    cmd: 'node .tools/verify-login-sessions.mjs'
+  },
+  {
+    // 错误对象不再带机器可读 code ⇒ 调用方只能 match message（文案一改就静默失配）。
+    //   预期：C6 组判红（策略拒绝被认成真故障 ⇒ 又走 console.error）。
+    label: '错误对象不带 code（只能 match message ⇒ 文案一改就静默失配）',
+    file: 'src/utils/visitorGuard.ts',
+    from: '  const err = new Error(message) as CodedError\n  err.code = code',
+    to: '  const err = new Error(message) as CodedError',
+    cmd: 'node .tools/verify-login-sessions.mjs'
   }
 ];

@@ -370,13 +370,25 @@ console.log('\n── C. 行为断言（客户端取数层 · esbuild + 桩 · �
 
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'login-sessions-'));
 try {
+  // 桩里的「策略拒绝」错误必须由**真实的** visitorGuard 造出来（不能用假 Error 顶替），
+  // 否则本组断言验的是「我自己造的错被我自己的判定认出来」—— 那种断言没有判别力。
+  // 2026-11-30：H5 的「最近登录」就是这条路径 ⇒ 它的上报等级错了会让路由门禁判红
+  // （contrast-render 那次 CI 红：mine 页 × 3 视口全红）。
+  const guardSrc = `
+export * from '${path.relative(tmpDir, path.join(ROOT, 'src', 'utils', 'visitorGuard.ts')).split(path.sep).join('/')}';
+`;
+  const guardPath = path.join(tmpDir, 'guard-stub.js');
+  fs.writeFileSync(guardPath, guardSrc, 'utf8');
+
   const stubSrc = `
+import { mockFallbackDeniedError } from './guard-stub.js';
 export const calls = [];
 let mode = 'ok';
 export function setMode(m) { mode = m; }
 export async function callFunction(name, data) {
   calls.push({ name, data });
   if (mode === 'throw') throw new Error('cloud-function-unreachable');
+  if (mode === 'denied') throw mockFallbackDeniedError('login');
   if (mode === 'bad') return { nickname: '晨友', openid: 'mock-openid' };
   return {
     degraded: false,
@@ -429,6 +441,55 @@ export async function callFunction(name, data) {
   mod.setMode('bad');
   const res3 = await mod.fetchLoginSessions();
   ok('C3 响应形状不对 ⇒ 同样降级（不谎报有数据）', res3.sessions.length === 0 && res3.degraded === true, json(res3));
+
+  /* ── C6：上报等级分流（2026-11-30 CI 红的根因那一组） ──────────────────
+   * 背景：H5 上「最近登录」这条通道**结构性不可用**（login_sessions 集合在微信云开发里，
+   * H5 走 WorkBuddy 云库，两套运行时）⇒ cloud.ts 的通用兜底按白名单拒绝它 ⇒
+   * 数据层 catch 到的是「被策略拒绝」，不是「坏了」。
+   * 改前：该错误被 console.error 上报 ⇒ verify-routes 的 R2 判据（页面不许有 console.error）
+   *       把「我的」页判红 ⇒ CI 的 contrast-render job 3/87 红（mine 页 × 3 档视口）。
+   * 契约：**策略拒绝 ⇒ warn（生产构建会剔除，不污染线上错误统计）；真故障 ⇒ error（必须留痕）**。
+   * ⚠️ 判据验的是「分流真的发生了」，不是「代码里出现了 isPolicyDenial」——
+   *    后者把判定挪个位置照样绿。 */
+  {
+    // 计数用的 console 替身（生产构建里 console.warn 会被剔除 ⇒ 这里只关心「走了哪一等」）
+    const origError = console.error;
+    const origWarn = console.warn;
+    const seen = { error: [], warn: [] };
+    console.error = (...a) => { seen.error.push(a.map(String).join(' ')); };
+    console.warn = (...a) => { seen.warn.push(a.map(String).join(' ')); };
+
+    mod.setMode('denied');
+    const resDenied = await mod.fetchLoginSessions();
+    const deniedErrors = seen.error.length;
+    const deniedWarns = seen.warn.length;
+
+    seen.error.length = 0;
+    seen.warn.length = 0;
+    mod.setMode('throw');
+    const resFault = await mod.fetchLoginSessions();
+    const faultErrors = seen.error.length;
+    const faultWarns = seen.warn.length;
+
+    console.error = origError;
+    console.warn = origWarn;
+
+    ok('C6 策略拒绝 ⇒ 仍如实降级（空列表 + degraded）',
+      resDenied.sessions.length === 0 && resDenied.degraded === true, json(resDenied));
+    ok('C6 策略拒绝 ⇒ 走 console.warn，**不**走 console.error',
+      deniedWarns >= 1 && deniedErrors === 0,
+      `warn=${deniedWarns} error=${deniedErrors} —— 预期内降级被按故障上报（这就是 CI 红的成因）`);
+    ok('C6 真故障 ⇒ 走 console.error（必须留痕，生产构建只保留 error）',
+      faultErrors >= 1 && faultWarns === 0,
+      `error=${faultErrors} warn=${faultWarns} —— 真故障必须留 error 痕迹`);
+    ok('C6 真故障 ⇒ 同样如实降级（不谎报有数据）',
+      resFault.sessions.length === 0 && resFault.degraded === true, json(resFault));
+    ok('C6 降级结果带原因（可与真故障区分）',
+      typeof resDenied.reason === 'string' && resDenied.reason.length > 0 &&
+      typeof resFault.reason === 'string' && resFault.reason.length > 0 &&
+      resDenied.reason !== resFault.reason,
+      `denied=${json(resDenied.reason)} fault=${json(resFault.reason)}`);
+  }
 
   mod.setMode('ok');
   const clearRes = await mod.clearLoginSessions();

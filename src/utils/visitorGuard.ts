@@ -13,9 +13,10 @@
  *      `chat.ts` 的规则兜底）—— 以真实资讯的形态出现，用户无法分辨真假，
  *      那是**内容层面的谎**，不该发给任何人（尤其是不该发给连门禁都没过的访客）。
  *
- * 所以本模块只回答两个纯问题（不碰网络、不碰 Taro ⇒ 可被门禁直接编译运行）：
+ * 所以本模块只回答三个纯问题（不碰网络、不碰 Taro ⇒ 可被门禁直接编译运行）：
  *   Q1 是不是「明确未登录的访客」（而不是「后端不可达 / 离线」）；
- *   Q2 某个 action 允不允许走本地 mock 兜底。
+ *   Q2 某个 action 允不允许走本地 mock 兜底；
+ *   Q3 某个错误是不是「被策略拒绝」（预期内的降级，而不是故障）。
  */
 
 /** 访客判定所需的两个事实 */
@@ -62,12 +63,45 @@ export const MOCK_FALLBACK_DENIED = 'mock-not-allowed'
 /** 访客态请求被拒时的错误码 */
 export const VISITOR_DATA_DENIED = 'visitor-data-denied'
 
+/**
+ * 带**机器可读错误码**的错误。
+ *
+ * 为什么要 code 而不是让调用方去 match message：
+ *   message 是给人看的（可能随时改文案），code 是给代码看的（契约）。
+ *   调用方要据错误种类选择「留痕等级」——预期内的拒绝不该按故障上报，
+ *   真故障必须留痕（生产构建只保留 console.error，warn 会被剔除 ⇒ 线上零痕迹）。
+ *   一旦靠 match message，文案一改就静默失配 ⇒ 该上报的不上报了。
+ */
+export interface CodedError extends Error {
+  code?: string
+}
+
+function withCode(message: string, code: string): CodedError {
+  const err = new Error(message) as CodedError
+  err.code = code
+  return err
+}
+
 /** 构造 mock 兜底被拒的错误（消息里带 action 名，便于排障） */
-export function mockFallbackDeniedError(name: string): Error {
-  return new Error(`${MOCK_FALLBACK_DENIED}: ${name}`)
+export function mockFallbackDeniedError(name: string): CodedError {
+  return withCode(`${MOCK_FALLBACK_DENIED}: ${name}`, MOCK_FALLBACK_DENIED)
 }
 
 /** 构造访客态数据被拒的错误 */
-export function visitorDataDeniedError(name: string): Error {
-  return new Error(`${VISITOR_DATA_DENIED}: ${name}`)
+export function visitorDataDeniedError(name: string): CodedError {
+  return withCode(`${VISITOR_DATA_DENIED}: ${name}`, VISITOR_DATA_DENIED)
+}
+
+/**
+ * 这个错误是不是「被守卫按策略拒绝」——**预期内**的降级，不是故障。
+ *
+ * 两种拒绝都是设计上的边界，不是坏了：
+ *   · mock-not-allowed  —— 该 action 不允许走本地 mock 兜底（防假成功）；
+ *   · visitor-data-denied —— 访客态不得拿编造内容。
+ * 调用方据此选择日志等级：预期内拒绝走 warn（生产被剔除、不污染线上错误统计），
+ * 真故障走 error（留痕）。**不要**在这里吞掉错误 —— 降级与否由调用方决定。
+ */
+export function isPolicyDenial(err: unknown): boolean {
+  const code = (err as { code?: unknown } | null | undefined)?.code
+  return code === MOCK_FALLBACK_DENIED || code === VISITOR_DATA_DENIED
 }

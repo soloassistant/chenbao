@@ -39,6 +39,7 @@
  */
 
 import { callFunction } from '@/services/cloud';
+import { isPolicyDenial } from '@/utils/visitorGuard';
 
 /** 云函数名（与 `src/services/api.ts` 里 `callFunction` 的用法同一套通道） */
 const LOGIN_FUNCTION = 'login';
@@ -244,6 +245,21 @@ function detectReason(res: unknown): string {
  *
  * ⚠️ 请求体**只有** `action` —— **不传身份标识**（客户端也不该知道/传得了它）。
  * ⚠️ 失败一律降级成 `{ sessions: [], degraded: true }`，绝不返回「空列表但不标记」。
+ *
+ * **失败分两类，留痕等级不同**（2026-11-30）：
+ *   · **策略拒绝**（`mock-not-allowed` / `visitor-data-denied`）—— 设计内的边界：
+ *     H5 没有微信云上下文 ⇒ 这条通道结构性不可用（`login_sessions` 集合在微信云开发里，
+ *     H5 走 WorkBuddy 云库，两套运行时，见 COORDINATION §33.4）。
+ *     这**不是故障**：用户看得到「暂时取不到登录记录」+ 重试，界面已经如实降级。
+ *     ⇒ 只用 `console.warn` 记一笔（生产构建会剔除 warn，不污染线上错误统计）。
+ *   · **真故障**（网络/服务端/代码异常）—— 需要人工介入 ⇒ `console.error` 留痕
+ *     （生产构建只保留 console.error，见 AGENTS.md「不静默失败」）。
+ *
+ * ⚠️ 为什么要分清：`verify-routes.mjs` 的 R2 判据是「页面上不能有 console.error」
+ * （它把 console.error 当成「这个页面白屏/报错的信号」）。若把**预期内**的降级
+ * 也按 error 上报，H5 的「我的」页每次打开都会红 —— 这正是 2026-11-30 那次
+ * CI 红（contrast-render 3/87，mine 页 × 3 视口）的成因。
+ * ⇒ 判据落在**错误的种类**上，不是把「页面不许有 console.error」这条规矩放松。
  */
 export async function fetchLoginSessions(): Promise<LoginSessionsResult> {
   try {
@@ -255,6 +271,10 @@ export async function fetchLoginSessions(): Promise<LoginSessionsResult> {
     const rows = r.sessions.map(normalizeRow).filter((x): x is LoginSessionRow => x !== null);
     return { sessions: rows, degraded: false };
   } catch (err) {
+    if (isPolicyDenial(err)) {
+      console.warn('[loginSessions] channel unavailable (policy denied):', err);
+      return emptyResult('policy-denied');
+    }
     console.error('[loginSessions] fetch failed:', err);
     return emptyResult('call-failed');
   }
@@ -264,6 +284,7 @@ export async function fetchLoginSessions(): Promise<LoginSessionsResult> {
  * 清除自己的登录记录（「我的 → 最近登录 → 清除这些记录」）。
  *
  * ⚠️ 失败一律 degraded，**不谎报**「已清除」。
+ * 失败分类与留痕等级同 `fetchLoginSessions`（策略拒绝 = warn，真故障 = error）。
  */
 export async function clearLoginSessions(): Promise<ClearLoginSessionsResult> {
   try {
@@ -277,6 +298,10 @@ export async function clearLoginSessions(): Promise<ClearLoginSessionsResult> {
       degraded: false
     };
   } catch (err) {
+    if (isPolicyDenial(err)) {
+      console.warn('[loginSessions] clear channel unavailable (policy denied):', err);
+      return { cleared: 0, degraded: true, reason: 'policy-denied' };
+    }
     console.error('[loginSessions] clear failed:', err);
     return { cleared: 0, degraded: true, reason: 'call-failed' };
   }
