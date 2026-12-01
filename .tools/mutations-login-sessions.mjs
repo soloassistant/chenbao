@@ -58,10 +58,14 @@ export default [
     cmd: 'node .tools/verify-login-sessions.mjs'
   },
   {
+    // ⚠️ 锚点随实现更新过（2026-12-01 审查修复）：取数失败那行从
+    //    `return emptyResult('call-failed')` 改成了 `emptyResult(REASON_CALL_FAILED)`
+    //    （统一降级口径，页面层要用同一个判据分流）⇒ 锚点跟着改，**语义不变**：
+    //    仍是「取不到时谎报『只有这一台设备』」。
     label: '去掉降级标记（取不到时谎报「只有这一台设备」）',
     file: 'src/data/loginSessions.ts',
-    from: "    return emptyResult('call-failed');",
-    to: "    return { sessions: [], degraded: false, reason: 'call-failed' };",
+    from: "    return emptyResult(REASON_CALL_FAILED);",
+    to: "    return { sessions: [], degraded: false, reason: REASON_CALL_FAILED };",
     cmd: 'node .tools/verify-login-sessions.mjs'
   },
   {
