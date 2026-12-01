@@ -9,7 +9,7 @@ const FREE_COLLECTION_QUOTA = 50;
 const EARLYBIRD_PRICE = {
   earlybird_monthly: 6.9,
   monthly: 9.9,
-  yearly: 88
+  yearly: 79
 };
 
 /** 默认方案（无方案记录时按早鸟月付推导锁价） */

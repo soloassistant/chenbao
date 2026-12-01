@@ -455,23 +455,36 @@ function PrefsPage() {
             <Text className={styles.valueText}>{nickname || '—'}</Text>
           )
         )}
-        <Picker mode='time' value={profile?.briefingTime || '07:30'} onChange={handleChangeTime}>
-          {renderRow(
-            t('mine.briefingTime'),
-            <>
-              <Text className={styles.valueText}>{profile?.briefingTime || '07:30'}</Text>
-              <Text className={styles.arrow}>›</Text>
-            </>
-          )}
-        </Picker>
+        {isWeapp ? (
+          <Picker mode='time' value={profile?.briefingTime || '07:30'} onChange={handleChangeTime}>
+            {renderRow(
+              t('mine.briefingTime'),
+              <>
+                <Text className={styles.valueText}>{profile?.briefingTime || '07:30'}</Text>
+                <Text className={styles.arrow}>›</Text>
+              </>
+            )}
+          </Picker>
+        ) : (
+          // H5 没有定时推送，时间选择器同样是死控件：整行不显示，避免设置一个不会生效的时间。
+          null
+        )}
         {renderRow(
           t('mine.briefingRemind'),
-          <Switch
-            checked={custom.morningReminderEnabled}
-            color={theme.color}
-            onChange={(e) => persistCustom({ morningReminderEnabled: e.detail.value })}
-          />
+          isWeapp ? (
+            <Switch
+              checked={custom.morningReminderEnabled}
+              color={theme.color}
+              onChange={(e) => persistCustom({ morningReminderEnabled: e.detail.value })}
+            />
+          ) : (
+            // 2026-12-01 审查 P0：H5 没有定时推送（无 Service Worker / 无服务端 web push），
+            // 这个开关此前默认为「开」，用户开了也永远收不到提醒 —— 假开关。
+            // 网页版如实显示「暂不支持」，需要提醒的引导去小程序。
+            <Text className={styles.valueText}>{t('prefs.remindH5')}</Text>
+          )
         )}
+        {!isWeapp ? <Text className={styles.platformHint}>{t('prefs.remindH5Hint')}</Text> : null}
         {/* 追踪关键词：命中进晨报「追踪」区；存 intel-watchlist（与自选股 watchlist 是两码事） */}
         {renderRow(
           t('prefs.watchTitle'),
