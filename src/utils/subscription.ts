@@ -26,13 +26,17 @@ export const LOCKED_PRICE_KEY = 'mb_locked_price';
 export const PRICE_NOTICES_KEY = 'mb_price_notices';
 
 /**
- * 早鸟锁价参考价（PRD 5.3：月付 ¥9.9 / 年付 ¥88）。
+ * 早鸟锁价参考价（PRD 5.3：月付 ¥9.9 / 年付 ¥79）。
+ *
+ * ⚠️ 2026-12-01 审查：年付原为 ¥88，而早鸟月付 ¥6.9 × 12 = ¥82.8 ⇒ **年付比按月买还贵**，
+ * 用户选「更划算的年付」反而多付 5.2 元。年付必须低于任何月付组合：
+ * 6.9×12=82.8，取 ¥79（≈6.58/月，仍高于早鸟月单价，不破坏早鸟吸引力）。
  * 早鸟月付沿用其在售价格；实际锁价以首次成功订阅时的成交价 `lockPrice(planId, price)` 为准。
  */
 export const EARLYBIRD_PRICE: Record<PlanId, number> = {
   earlybird_monthly: 6.9,
   monthly: 9.9,
-  yearly: 88
+  yearly: 79
 };
 
 /** 日期格式：'YYYY-MM-DD'（设计文档第六章 C） */
@@ -41,7 +45,7 @@ type DateStr = string;
 /** 早鸟锁价记录 */
 export interface LockedPriceInfo {
   planId: PlanId;
-  /** 锁定价格（月付 ¥9.9 / 年付 ¥88，早鸟月付取成交价） */
+  /** 锁定价格（月付 ¥9.9 / 年付 ¥79，早鸟月付取成交价） */
   price: number;
   /** 锁定时间 'YYYY-MM-DD' */
   lockedAt: DateStr;

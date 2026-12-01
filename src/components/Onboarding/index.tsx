@@ -53,6 +53,8 @@ const STEPS = [
   { n: 3, titleKey: 'onb.s3.title', descKey: 'onb.s3.desc' }
 ] as const;
 
+const isWeapp = process.env.TARO_ENV === 'weapp';
+
 export default function Onboarding({ onDone }: OnboardingProps) {
   const t = useT();
   const { theme } = useThemeStore();
@@ -61,6 +63,8 @@ export default function Onboarding({ onDone }: OnboardingProps) {
   // 但浏览器还没给权限时如果也显示"开"，用户会以为提醒已经生效 —— 那是个假开关。
   // 只有「权限已授予 且 偏好没关」才算真的开着。
   const [remind, setRemind] = useState(() => {
+    // H5 没有定时推送（无 SW / 无 web push）⇒ 默认就是关，别再让用户以为开了。
+    if (!isWeapp) return false;
     if (readSettings().morningReminderEnabled === false) return false;
     if (typeof window === 'undefined') return false;
     const N = (window as unknown as { Notification?: typeof Notification }).Notification;
@@ -82,6 +86,12 @@ export default function Onboarding({ onDone }: OnboardingProps) {
         setRemind(false);
         patchSettings({ morningReminderEnabled: false });
         setPermHint('');
+        return;
+      }
+      if (!isWeapp) {
+        // 网页版：不申请通知权限（申请了也不会有人按时推送），只解释清楚。
+        setRemind(false);
+        setPermHint(t('onb.remindH5'));
         return;
       }
       const N = typeof window !== 'undefined' ? (window as unknown as { Notification?: typeof Notification }).Notification : undefined;
@@ -195,7 +205,7 @@ export default function Onboarding({ onDone }: OnboardingProps) {
               <Text className={styles.bellIcon}>🔔</Text>
             </View>
             <Text className={styles.titleCenter}>{t('onb.step2Title')}</Text>
-            <Text className={styles.leadCenter}>{t('onb.step2Lead')}</Text>
+            <Text className={styles.leadCenter}>{isWeapp ? t('onb.step2Lead') : t('onb.step2LeadH5')}</Text>
 
             <View className={styles.settingCard}>
               <View className={styles.settingRow}>
@@ -203,7 +213,11 @@ export default function Onboarding({ onDone }: OnboardingProps) {
                   <Text className={styles.settingTitle}>{t('onb.remind')}</Text>
                   <Text className={styles.settingDesc}>{t('onb.remindDesc')}</Text>
                 </View>
-                <Switch checked={remind} color='#ff7a45' onChange={(e) => toggleRemind(!!e.detail.value)} />
+                {isWeapp ? (
+                  <Switch checked={remind} color='#ff7a45' onChange={(e) => toggleRemind(!!e.detail.value)} />
+                ) : (
+                  <Text className={styles.settingDesc}>{t('onb.remindH5')}</Text>
+                )}
               </View>
               <View className={styles.settingDivider} />
               <View className={styles.settingRow}>
