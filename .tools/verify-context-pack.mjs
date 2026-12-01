@@ -12,6 +12,7 @@
  *  A7 两份文件都 ≤ 120 行（防止「上下文包」自己变成需要整读的大文件）
  */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
@@ -28,7 +29,7 @@ const ok = (name, cond) => {
 };
 
 function gitHead() {
-  const cands = ['git', 'C:/Users/geral/.local/bin/mingit/cmd/git.exe', 'C:/Program Files/Git/cmd/git.exe'];
+  const cands = ['git', path.join(os.homedir(), '.local/bin/mingit/cmd/git.exe'), 'C:/Program Files/Git/cmd/git.exe'];
   for (const b of cands) {
     try { return execFileSync(b, ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim(); } catch {}
   }
@@ -48,11 +49,15 @@ const stateHead = (state.match(/^> HEAD：([0-9a-f]{40})$/m) || [])[1] || '';
 //   stateHead 必须是 HEAD 的祖先（不要求固定落后几个提交 —— PR 的 merge 头会拉长距离）。
 //   A3 只抓「STATE 指向不存在/未来/别的分支的提交」；新鲜度由发布时 context:pack 负责。
 function gitTry(args) {
-  const cands = ['git', 'C:/Users/geral/.local/bin/mingit/cmd/git.exe', 'C:/Program Files/Git/cmd/git.exe'];
+  const cands = ['git', path.join(os.homedir(), '.local/bin/mingit/cmd/git.exe'), 'C:/Program Files/Git/cmd/git.exe'];
   for (const b of cands) {
     try { return { ok: true, out: execFileSync(b, args, { cwd: ROOT, encoding: 'utf8' }).trim() }; } catch (e) { return { ok: false, err: e }; }
   }
   return { ok: false };
+}
+function isShallow() {
+  const r = gitTry(['rev-parse', '--is-shallow-repository']);
+  return r.ok && r.out === 'true';
 }
 let a3ok = false;
 let a3skip = false;
@@ -63,20 +68,26 @@ if (!head || !stateHead) {
 } else {
   const anc = gitTry(['merge-base', '--is-ancestor', stateHead, head]);
   if (anc.ok) a3ok = true;
-  else if (/not a valid|unknown revision|bad revision/i.test(String(anc.err && anc.err.stderr))) a3skip = true;
+  else if (isShallow()) a3skip = true; // 浅克隆缺对象 ≠ 伪造
 }
 if (a3skip) {
   skip++;
-  console.log('  SKIP  A3 本机历史里找不到 STATE 记录的提交（shallow clone），不可判定');
+  console.log('  SKIP  A3 浅克隆里找不到 STATE 记录的提交，不可判定');
 } else {
-  ok('A3 STATE 的 HEAD 是当前 HEAD 的祖先（不是未来/别的分支）', a3ok);
+  ok('A3 STATE 的 HEAD 必须是当前历史里的祖先（伪造/别的分支 ⇒ 红）', a3ok);
+  if (a3ok && head && stateHead !== head) {
+    const c = gitTry(['rev-list', '--count', `${stateHead}..${head}`]);
+    const lag = c.ok ? Number(c.out) : NaN;
+    if (Number.isFinite(lag) && lag > 50) console.log(`  WARN  STATE 落后 ${lag} 个提交，建议重新 context:pack`);
+  }
 }
+
 
 const commitLines = state.split('\n').filter((l) => /^- [0-9a-f]{7,} \d{4}-\d{2}-\d{2} /.test(l));
 // GitHub Actions 默认 fetch-depth=1（shallow），历史只有 1 条 —— 这不是 STATE 过期，
 // 是**拿不到历史**。判为 SKIP 而不是 FAIL，也不冒充「≥5 条」。
 const shallow = (() => {
-  const cands = ['git', 'C:/Users/geral/.local/bin/mingit/cmd/git.exe', 'C:/Program Files/Git/cmd/git.exe'];
+  const cands = ['git', path.join(os.homedir(), '.local/bin/mingit/cmd/git.exe'), 'C:/Program Files/Git/cmd/git.exe'];
   for (const b of cands) {
     try {
       return execFileSync(b, ['rev-parse', '--is-shallow-repository'], { cwd: ROOT, encoding: 'utf8' }).trim() === 'true';
