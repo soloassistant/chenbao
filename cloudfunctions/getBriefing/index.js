@@ -1,5 +1,7 @@
 const cloud = require('wx-server-sdk');
 const maskId = require('./maskId');
+// X3 推送偏好：纯逻辑（清洗 / 免打扰判定 / 模块与数量裁剪）独立成文件，便于门禁确定性验收。
+const pushPrefs = require('./pushPrefs');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 const _ = db.command;
@@ -352,8 +354,29 @@ function hasIntelContent(intel) {
   return n > 0 || !!intel.weather;
 }
 
+/**
+ * X3：读该用户的推送偏好（user_prefs 集合；chat 云函数的 savePrefs 按 openid upsert 到那里）。
+ *
+ * ★ 改前行为：偏好**只存不用** —— chat 云函数把 dndStart/dndEnd/weekendQuiet/pushFreq/modules
+ *   写进 user_prefs，但本文件从头到尾没读过这个集合 ⇒ 用户在「我的 → 推送设置」里改的
+ *   免打扰时段、周末免打扰、数量三档、模块开关全是装饰（前端也只拿它们显示状态，从不裁剪）。
+ * ★ 改后行为：定时推送据此决定「推不推」，晨报载荷据此决定「推什么」。
+ * ★ 读不到 / 无记录 / 脏数据 ⇒ 返回 null（= 用户没设置过 ⇒ 保持改前行为，不替他猜默认值）。
+ */
+async function readUserPrefs(openid) {
+  try {
+    const res = await db.collection(pushPrefs.PREFS_COLLECTION).where({ openid }).limit(1).get();
+    const row = res && res.data && res.data[0];
+    if (!row) return null;
+    return pushPrefs.sanitizeServerPrefs(row);
+  } catch (err) {
+    console.warn('[getBriefing] readUserPrefs failed:', err && (err.errMsg || err.message));
+    return null;
+  }
+}
+
 /** 聚合某用户的晨报数据 */
-async function aggregate(openid) {
+async function aggregate(openid, prefs) {
   // 三次查询互不依赖：并发发出，省掉 2 个串行 RTT
   // （定时路径上百用户、以及用户首次打开晨报，都走这里）
   // 查询条件/排序/limit 与改动前逐字一致；任一 reject 行为与原串行一致，由上层统一处理
@@ -410,7 +433,7 @@ async function aggregate(openid) {
   // X6 周末轻量版 + X7 冷知识：工作日不标记 weekendEdition（缺省），trivia 按日期确定性选取
   const weekendEdition = isWeekendToday();
 
-  return {
+  const briefing = {
     date: todayStr(),
     greeting,
     events: eventsRes.data,
@@ -423,6 +446,9 @@ async function aggregate(openid) {
     ...(weekendEdition ? { weekendEdition: true } : {}),
     ...(weeklyReview ? { weeklyReview } : {})
   };
+  // X3：模块开关在服务端生效 —— 关掉的模块不进晨报（前端拿到的就是裁剪后的载荷）。
+  //   待办是独立模块（UI 上没有它的开关）⇒ 不受 modules.events 影响。
+  return pushPrefs.applyBriefingModules(briefing, prefs);
 }
 
 /**
@@ -562,6 +588,9 @@ async function runScheduled(event, options = {}) {
   // 当天已推送过、被去重跳过的用户数：与「预算耗尽跳过」分开统计，
   // 运维一眼能分辨「没人收到」和「收到了、只是没重复发」。
   let alreadyPushed = 0;
+  // X3 免打扰命中（免打扰时段 / 周末免打扰）：**不是失败**，是用户主动要求别打扰。
+  //   单独计数，否则会被误读成「推送链路坏了」。
+  let quiet = 0;
 
   /**
    * 处理单个用户：**先查重再聚合** —— 今日晨报已生成的用户（如当天已打开过）直接复用，
@@ -578,10 +607,12 @@ async function runScheduled(event, options = {}) {
         .where({ openid: user.openid, date: todayStr() })
         .limit(1)
         .get();
+      // X3：读该用户的推送偏好（无记录 ⇒ null ⇒ 保持改前行为）
+      const prefs = await readUserPrefs(user.openid);
       let briefing;
       let briefingId = '';
       if (dup.data.length === 0) {
-        briefing = await aggregate(user.openid);
+        briefing = await aggregate(user.openid, prefs);
         const added = await db.collection('briefings').add({ data: { openid: user.openid, ...briefing } });
         briefingId = (added && added._id) || '';
         // 降价提醒推送：模板 ID 未配置时 pushPriceAlert 内部直接跳过，不影响主流程
@@ -598,6 +629,17 @@ async function runScheduled(event, options = {}) {
         alreadyPushed += 1;
         return;
       }
+      // ★ X3 免打扰：处于免打扰时段或开了周末免打扰 ⇒ **不下发订阅消息**。
+      //   改前行为：dndStart/dndEnd/weekendQuiet 只存不用 ⇒ 用户设的免打扰完全无效。
+      //   改后行为：
+      //     ① 晨报**照常生成并落库**（用户打开 App 仍看得到完整晨报 —— 免打扰是「别弹我」，
+      //        不是「别给我」）；
+      //     ② 不写 pushedAt —— 当天若在非免打扰时段重跑（控制台手点 / 失败重试）仍可补推；
+      //     ③ 单独计数 quiet，不混进 failed（不是故障）。
+      if (pushPrefs.isPushQuiet(prefs, new Date())) {
+        quiet += 1;
+        return;
+      }
       if (!templateId) {
         if (!warnedNoTemplate) {
           console.warn('[getBriefing.scheduled] SUBSCRIBE_TEMPLATE_ID 未配置，本次跳过全部推送');
@@ -610,7 +652,7 @@ async function runScheduled(event, options = {}) {
             templateId,
             page: 'pages/briefing/index',
             data: {
-              thing1: { value: `你有 ${briefing.events.length} 个日程、${briefing.todos.length} 项待办` },
+              thing1: { value: pushPrefs.pushSummaryText(briefing, prefs) },
               time2: { value: user.briefingTime || '07:30' }
             }
           });
@@ -653,10 +695,10 @@ async function runScheduled(event, options = {}) {
   // ★ 对外返回体：**不含规模数字**。
   //   改前行为：返回 { scanned, total, ... }，而改前任何小程序用户都能触发定时路径并读到它
   //   ⇒ 用户规模与活跃分布可被枚举。规模数字现在只进日志行（运维在云函数日志里看得到）。
-  const summary = { triggerHour, ok, failed, skipped, unsubscribed, alreadyPushed, elapsedMs };
+  const summary = { triggerHour, ok, failed, skipped, unsubscribed, alreadyPushed, quiet, elapsedMs };
   const scale = { scanned: allUsers.length, total };
   // 有声：此前无返回值、无汇总日志，超时/失败完全静默（不报错、不崩溃，只是无声少给了一些人）
-  const line = `[getBriefing.scheduled] triggerHour=${triggerHour} scanned=${scale.scanned} total=${scale.total} ok=${ok} failed=${failed} skipped=${skipped} unsubscribed=${unsubscribed} alreadyPushed=${alreadyPushed} elapsedMs=${elapsedMs}`;
+  const line = `[getBriefing.scheduled] triggerHour=${triggerHour} scanned=${scale.scanned} total=${scale.total} ok=${ok} failed=${failed} skipped=${skipped} unsubscribed=${unsubscribed} alreadyPushed=${alreadyPushed} quiet=${quiet} elapsedMs=${elapsedMs}`;
   if (failed > 0 || skipped > 0) console.error(line);
   else console.log(line);
   // 旧触发器兼容（控制台 handler 还是 main 时，exports.main 的兼容分支走这里）：
@@ -693,6 +735,11 @@ exports.main = async (event = {}) => {
   if (!OPENID) throw new Error('no openid');
   const today = todayStr();
 
+  // X3：读推送偏好（无记录 ⇒ null ⇒ 保持改前行为，不替用户猜默认值）
+  const prefs = await readUserPrefs(OPENID);
+  // 资讯与天气都被关掉 ⇒ 不拉情报（拉了也没有展示的地方，还白花一次 webSearch 调用与 LLM 成本）
+  const wantIntel = pushPrefs.shouldAttachIntel(prefs);
+
   // 已有今日晨报直接返回
   const existing = await db
     .collection('briefings')
@@ -702,26 +749,58 @@ exports.main = async (event = {}) => {
   if (existing.data.length > 0) {
     const doc = existing.data[0];
     // 晨报已有但缺今日情报（如由定时器生成）：首次打开时懒加载补充
-    if (!doc.intel) {
+    if (!doc.intel && wantIntel) {
       const rawIntel = await attachIntel(OPENID, doc.adaptive && doc.adaptive.tripCity);
       if (rawIntel) {
-        // X6：周末生成的晨报补挂情报时同步减量（与 aggregate 生成口径一致）
-        const intel = doc.weekendEdition === true ? trimIntelForWeekend(rawIntel) : rawIntel;
+        const trimmed = doc.weekendEdition === true ? trimIntelForWeekend(rawIntel) : rawIntel;
+        const intel = pushPrefs.applyIntelPrefs(trimmed, prefs);
         doc.intel = intel; // 本次请求照常返回给用户
         if (hasIntelContent(intel)) {
           // 仅非空情报落库，避免「源临时全挂」被缓存一整天
           await db.collection('briefings').doc(doc._id).update({ data: { intel } }).catch(() => {});
         }
       }
+    } else if (doc.intel) {
+      // ★ 情报已在库里，但用户可能在生成之后改了模块开关/数量档位 ⇒ 按当前偏好重新裁剪（幂等）。
+      //   裁完若没有可展示内容 ⇒ 整块去掉（否则会残留「AI 提炼暂不可用」之类的空提示）。
+      const shaped = pushPrefs.applyIntelPrefs(doc.intel, prefs);
+      if (shaped !== doc.intel) {
+        const empty = !hasIntelContent(shaped);
+        if (empty) delete doc.intel;
+        else doc.intel = shaped;
+        await db
+          .collection('briefings')
+          .doc(doc._id)
+          .update({ data: { intel: empty ? null : shaped } })
+          .catch(() => {});
+      }
+    }
+    // ★ 模块开关同样对已落库的晨报生效（用户可能在晨报生成后才关掉日程/复盘）
+    const shapedDoc = pushPrefs.applyBriefingModules(doc, prefs);
+    if (shapedDoc !== doc) {
+      await db
+        .collection('briefings')
+        .doc(doc._id)
+        .update({
+          data: {
+            events: shapedDoc.events,
+            ...(shapedDoc.weeklyReview ? { weeklyReview: shapedDoc.weeklyReview } : { weeklyReview: null })
+          }
+        })
+        .catch(() => {});
+      return shapedDoc;
     }
     return doc;
   }
 
-  const briefing = await aggregate(OPENID);
-  const intel = await attachIntel(OPENID, briefing.adaptive && briefing.adaptive.tripCity);
-  if (intel) {
-    // X6：周末轻量版情报减量（min 2 条）
-    briefing.intel = briefing.weekendEdition === true ? trimIntelForWeekend(intel) : intel;
+  const briefing = await aggregate(OPENID, prefs);
+  if (wantIntel) {
+    const intel = await attachIntel(OPENID, briefing.adaptive && briefing.adaptive.tripCity);
+    if (intel) {
+      // X6：周末轻量版情报减量（min 2 条）；X3：模块开关与数量档位裁剪
+      const trimmed = briefing.weekendEdition === true ? trimIntelForWeekend(intel) : intel;
+      briefing.intel = pushPrefs.applyIntelPrefs(trimmed, prefs);
+    }
   }
   await db.collection('briefings').add({ data: { openid: OPENID, ...briefing } });
   // 新生成的晨报顺带推送降价提醒；未配置 PRICE_ALERT_TEMPLATE_ID 时静默跳过
