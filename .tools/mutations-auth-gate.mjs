@@ -42,5 +42,45 @@ export default [
     from: "        console.error('[App] 会话检查失败:', err);\n        setAuthed(false);",
     to: "        console.error('[App] 会话检查失败:', err);\n        /* MUT: 不判负 —— 检查失败就放行 */",
     cmd: 'node .tools/verify-auth-gate.mjs'
+  },
+  {
+    // 删掉本地过期预判 ⇒ SDK 刷新会话的网络往返里受保护内容可见可点（实测窗口）
+    label: '路由复查前不先盖墙（refresh 往返窗口暴露内容）',
+    file: 'src/app.tsx',
+    from: '    if (isStoredSessionExpiring()) setAuthed(null);\n',
+    to: '    /* MUT: 不先盖墙 */\n',
+    cmd: 'node .tools/verify-auth-gate.mjs'
+  },
+  {
+    // INITIAL_SESSION 也当真 ⇒ 门禁刚判负又被翻回 true（假绿，墙被撤掉）
+    label: 'INITIAL_SESSION 也当真（门禁判负后被翻回可进入）',
+    file: 'src/app.tsx',
+    from: "      if (event === 'INITIAL_SESSION') return;\n",
+    to: '      /* MUT: INITIAL_SESSION 也当真 */\n',
+    cmd: 'node .tools/verify-auth-gate.mjs'
+  },
+  {
+    // 超时兜底删掉 ⇒ 永不 settle 时用户永远卡在「正在验证登录状态…」
+    label: '会话检查无超时兜底（永远转圈）',
+    file: 'src/app.tsx',
+    from: '          timedOut = true;\n',
+    to: '          /* MUT: 无超时兜底 */\n',
+    cmd: 'node .tools/verify-auth-gate.mjs'
+  },
+  {
+    // 本地过期预判退化成恒 false ⇒ 等于没做这层加固
+    label: '本地过期预判恒 false（等于没做）',
+    file: 'src/services/cloudAuth.ts',
+    from: '    return parsed.expiresAt - Date.now() < SESSION_EXPIRY_LEEWAY_MS;',
+    to: '    return false; /* MUT */',
+    cmd: 'node .tools/verify-auth-gate.mjs'
+  },
+  {
+    // 超时当未登录 ⇒ 误杀成「重新输密码」（2026-10-31 用户实测 #3 的老坑）
+    label: '超时当未登录（误杀成重新输密码）',
+    file: 'src/app.tsx',
+    from: '          setAuthed(null);\n        }, SESSION_CHECK_TIMEOUT_MS);',
+    to: '          setAuthed(false);\n        }, SESSION_CHECK_TIMEOUT_MS);',
+    cmd: 'node .tools/verify-auth-gate.mjs'
   }
 ];
