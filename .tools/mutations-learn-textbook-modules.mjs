@@ -34,6 +34,9 @@
  *   ⑳ 单词模块进度不按词书算           ⇒ 换词书后进度还是别的词表的
  *   ㉑ 词汇页点单词书 Tab 不换          ⇒ 点了还是原来那本
  *   ㉒ 词汇页不渲染单词书 Tab           ⇒ 无处切词书
+ *
+ * 第四轮（复习池跨词书）：
+ *   ㉓ 复习池不跨词书                    ⇒ 换词书后到期的词被丢掉（复习计划消失）
  */
 export default [
   {
@@ -219,6 +222,14 @@ export default [
     file: 'src/pages/learnWords/index.tsx',
     from: '{wordBooks.length > 1 ? (',
     to: '{false && wordBooks.length > 1 ? (',
+    cmd: 'node .tools/verify-learn-textbook-modules.mjs'
+  },
+  {
+    // ㉓ 复习池必须跨词书
+    label: '复习池不跨词书（换词书后到期的词被丢掉）',
+    file: 'src/utils/learn.ts',
+    from: '    for (const item of allWords) {',
+    to: '    for (const item of bookWords) { /* MUT: 复习池不跨词书 */',
     cmd: 'node .tools/verify-learn-textbook-modules.mjs'
   }
 ];

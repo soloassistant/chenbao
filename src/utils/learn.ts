@@ -555,6 +555,27 @@ export function getWordBookWords(
 }
 
 /**
+ * 该语种**全部单词书**的词（按 id 去重，带课程归属）。
+ *
+ * ★ 2026-12-02：为什么需要它 —— **复习池必须跨词书**。
+ * 改前队列只扫当前词书 ⇒ 用户换一本词书后，另一本里"评过忘了 / 到期该复习"的词
+ * **静默消失**（界面上表现为"今日待复习 0"，像是复习完了，实际那批词没复习）。
+ * SRS 记忆状态是**跨词书**的（词书 ①② 与教材共用同一批词 id）⇒ 复习也必须跨词书。
+ */
+export function getAllLangWords(langId: LearnLangId): { word: LearnWord; courseId?: string }[] {
+  const seen = new Set<string>();
+  const out: { word: LearnWord; courseId?: string }[] = [];
+  for (const book of getLangWordBooks(langId)) {
+    for (const word of book.words) {
+      if (seen.has(word.id)) continue;
+      seen.add(word.id);
+      out.push({ word, courseId: courseIdOfWord(langId, word.id) });
+    }
+  }
+  return out;
+}
+
+/**
  * 某本单词书的进度统计。
  *
  * ⚠️ 「学过」的判据：SRS 里 **stage ≥ 1**（至少被记住过一次：good +1 / easy +2 / forgot 归 0）。
@@ -1252,8 +1273,12 @@ export function getModuleScoreOfCourse(courseId: string, module: LearnModuleId):
   }
 
   export function getDailyWordQueue(langId: LearnLangId, now: number = Date.now()): DailyWordQueue {
-    // ★ 2026-12-02 单词书维度：队列来自**当前单词书**（不再是当前教材的课内词）。
-    const all = getWordBookWords(langId);
+    // ★ 2026-12-02 单词书维度：
+    //   · **新词**只来自当前单词书（换词书 ⇒ 换一批新词）
+    //   · **复习词**跨全部单词书（SRS 记忆状态是跨词书的；
+    //     只扫当前词书 ⇒ 换词书后另一本里到期的词被静默丢掉，复习计划消失）
+    const bookWords = getWordBookWords(langId);
+    const allWords = getAllLangWords(langId);
     const store = readLearnStore();
     const srs = store.words || {};
     const today = dayjs(now).format('YYYY-MM-DD');
@@ -1266,17 +1291,19 @@ export function getModuleScoreOfCourse(courseId: string, module: LearnModuleId):
     // 「忘了」的词优先排进复习队列（本轮必须再遇到一次），再接普通到期词
     const relearnWords: LearnWord[] = [];
     const dueWords: LearnWord[] = [];
-    for (const item of all) {
+    // 新词：当前词书里还没学过的（受当日新词额度）
+    for (const item of bookWords) {
       // 只在词确实属于某门课时才登记 courseOf（否则评分会往课程进度里塞陌生词 id）
       if (item.courseId) courseOf[item.word.id] = item.courseId;
+      if (!srs[item.word.id] && newWords.length < newQuota) newWords.push(item.word);
+    }
+    // 复习词：**全部词书**里已学且到期（或还在"忘了之后"的重新学习窗口）的词
+    for (const item of allWords) {
+      if (item.courseId) courseOf[item.word.id] = item.courseId;
       const st = srs[item.word.id];
-      if (!st) {
-        if (newWords.length < newQuota) newWords.push(item.word);
-      } else if (isInRelearnWindow(st, now)) {
-        relearnWords.push(item.word);
-      } else if (isDue(st, now)) {
-        dueWords.push(item.word);
-      }
+      if (!st) continue;
+      if (isInRelearnWindow(st, now)) relearnWords.push(item.word);
+      else if (isDue(st, now)) dueWords.push(item.word);
     }
     const reviewWords = [...relearnWords, ...dueWords].slice(0, reviewQuota);
     return {
@@ -1290,22 +1317,30 @@ export function getModuleScoreOfCourse(courseId: string, module: LearnModuleId):
     };
   }
 
-  /** 单词书维度词汇统计（今日待复习 / 未学总数 / 已掌握） */
+  /**
+   * 单词书维度词汇统计。
+   * ⚠️ 口径混合但每个数字含义明确：
+   *   · total / unseen / mastered = **当前单词书**（"这本背到哪了"）
+   *   · due = **全部词书**里到期的词（与每日队列同口径 ⇒ 界面不会出现
+   *     "待复习 0"但队列里其实有复习词的矛盾）
+   */
   export function getLangWordStats(langId: LearnLangId, now: number = Date.now()) {
-    const all = getWordBookWords(langId);
+    const bookWords = getWordBookWords(langId);
+    const allWords = getAllLangWords(langId);
     const srs = getWordsSrsMap();
     let due = 0;
     let unseen = 0;
     let mastered = 0;
-    for (const item of all) {
+    for (const item of allWords) {
+      const st = srs[item.word.id];
+      if (st && isDue(st, now)) due += 1;
+    }
+    for (const item of bookWords) {
       const st = srs[item.word.id];
       if (!st) unseen += 1;
-      else {
-        if (isDue(st, now)) due += 1;
-        if (isMastered(st)) mastered += 1;
-      }
+      else if (isMastered(st)) mastered += 1;
     }
-    return { total: all.length, due, unseen, mastered };
+    return { total: bookWords.length, due, unseen, mastered };
   }
 
   /** 当前赛道（语言学习 / 学科学习） */

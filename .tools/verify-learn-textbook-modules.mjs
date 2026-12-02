@@ -1024,7 +1024,7 @@ if (app) {
   const qWb = Learn.getDailyWordQueue('en');
   const freqIds = new Set((freqBook ? freqBook.words : []).map((w) => w.id));
   t(
-    'T-15 每日队列**只发当前单词书的词**（换词书 ⇒ 背的不是同一批）',
+    'T-15 每日队列的**新词**只来自当前单词书（换词书 ⇒ 换一批新词）',
     qWb.newWords.length > 0 && qWb.newWords.every((w) => freqIds.has(w.id)),
     JSON.stringify({ n: qWb.newWords.length, sample: qWb.newWords.slice(0, 3).map((w) => w.term) })
   );
@@ -1105,6 +1105,70 @@ if (app) {
       wbRowText.some((x) => /\d+\/\d+/.test(x)),
     JSON.stringify(wbRowText)
   );
+
+  /* ── T-16：复习池**跨词书**（换词书不丢复习计划） ──
+   * 改前队列只扫当前词书 ⇒ 换一本词书后，另一本里"到期该复习 / 刚标忘了"的词
+   * 静默消失（界面表现为"今日待复习 0"，像是复习完了，实际没复习）。 */
+  put('learnStore', emptyStore());
+  const enWb16 = Learn.getLangWordBooks('en');
+  const coreB16 = enWb16.find((b) => b.id.endsWith('-wb-core'));
+  const freqB16 = enWb16.find((b) => b.id.endsWith('-wb-freq'));
+  const freqIds16 = new Set(freqB16.words.map((w) => w.id));
+  t(
+    'T-16 取词书与词书 id 都存在（前置条件）',
+    !!coreB16 && !!freqB16 && coreB16.words.length > 0,
+    JSON.stringify({ core: !!coreB16, freq: !!freqB16 })
+  );
+  if (coreB16 && freqB16) {
+    // ① 在「核心基础」里制造一个**已到期**的词（SRS 里 dueAt 在过去）
+    const PAST = Date.now() - 60 * 60 * 1000;
+    put('learnStore', {
+      ...emptyStore(),
+      words: {
+        [coreB16.words[0].id]: {
+          stage: 1,
+          dueAt: PAST,
+          lapses: 0,
+          streak: 1,
+          lastGrade: 'good',
+          lastAt: PAST
+        }
+      }
+    });
+    Learn.setActiveWordBook('en', freqB16.id);
+    const qCross = Learn.getDailyWordQueue('en');
+    t(
+      'T-16 到期复习词**跨词书**（在别的词书里学的，到期了照样要复习）',
+      qCross.reviewWords.some((w) => w.id === coreB16.words[0].id),
+      JSON.stringify({ reviews: qCross.reviewWords.map((w) => w.term) })
+    );
+    t(
+      'T-16 该复习词确实**不在当前词书里**（否则这条断言是空转）',
+      !freqIds16.has(coreB16.words[0].id),
+      'inCurrent=' + freqIds16.has(coreB16.words[0].id)
+    );
+    t(
+      'T-16 新词仍**只来自当前单词书**（换词书 ⇒ 换一批新词）',
+      qCross.newWords.length > 0 && qCross.newWords.every((w) => freqIds16.has(w.id)),
+      JSON.stringify({ n: qCross.newWords.length, sample: qCross.newWords.slice(0, 3).map((w) => w.term) })
+    );
+    const stCross = Learn.getLangWordStats('en');
+    t(
+      'T-16 「今日待复习」统计**跨词书**（不会界面显示 0、队列里却还有复习词）',
+      stCross.due >= 1 && qCross.reviewWords.length >= 1,
+      JSON.stringify({ due: stCross.due, reviews: qCross.reviewWords.length })
+    );
+    // ② 标「忘了」的词有 10 分钟重新学习窗口 ⇒ 换词书后也必须再遇到一次
+    put('learnStore', emptyStore());
+    Learn.gradeWord(coreB16.words[1].id, 'forgot', undefined, Date.now());
+    Learn.setActiveWordBook('en', freqB16.id);
+    const qForgot = Learn.getDailyWordQueue('en');
+    t(
+      'T-16 换词书后，刚标「忘了」的词**仍会再出现一次**（重新学习窗口跨词书）',
+      qForgot.reviewWords.some((w) => w.id === coreB16.words[1].id),
+      JSON.stringify({ reviews: qForgot.reviewWords.map((w) => w.term) })
+    );
+  }
 
 }
 
