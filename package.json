@@ -30,6 +30,8 @@
     "verify:ledger-invariants": "node .tools/verify-ledger-invariants.mjs",
     "verify:ledger-input": "node .tools/verify-ledger-input.mjs",
     "verify:ledger-pages": "node .tools/verify-ledger-pages.mjs",
+    "verify:ledger-page": "node .tools/verify-ledger-page.mjs",
+    "verify:ledger-briefing": "node .tools/verify-ledger-briefing.mjs",
     "verify:classroom-copy": "node .tools/verify-classroom-copy.mjs",
     "verify:login-bind": "node .tools/verify-login-bind-gate.mjs",
     "verify:auth-gate": "node .tools/verify-auth-gate.mjs",

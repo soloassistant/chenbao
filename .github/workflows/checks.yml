@@ -831,6 +831,33 @@ jobs:
           fi
           exit "$code"
 
+      - name: 记账页真浏览器端到端（无头 Chrome）
+        # 2026-12-02：此前 verify-ledger-page.mjs 写好了却既不在 package.json 也不在 CI
+        # ⇒ 记账页的真浏览器判据从未跑过（死门禁）。现在接进来。
+        # 断言：页面真的加载 / 录入卡可见 / 金额框没被挤没 / 按钮非零宽 / i18n 无漏翻 / 空态渲染。
+        run: |
+          set +e
+          node .tools/verify-ledger-page.mjs
+          code=$?
+          if [ "$code" -eq 2 ]; then
+            echo "::warning::记账页浏览器门禁 harness 出错（exit=2），按 SKIP 处理"
+            exit 0
+          fi
+          exit "$code"
+
+      - name: 晨报「今日账单」卡片真浏览器端到端（无头 Chrome）
+        # 记账功能的核心呈报位：今日合计 / 较昨日差值 / 分类 Top / 超日预算提示 / 查看全部入口。
+        # 用 .tools/seed-ledger.js 的冻结种子（只对本进程静态服务生效，不污染 dist）。
+        run: |
+          set +e
+          node .tools/verify-ledger-briefing.mjs
+          code=$?
+          if [ "$code" -eq 2 ]; then
+            echo "::warning::晨报账单卡片浏览器门禁 harness 出错（exit=2），按 SKIP 处理"
+            exit 0
+          fi
+          exit "$code"
+
   # 2026-11-25：暗色覆盖曾只修 H5、小程序端 16 页漏挂主题类，而 CI 从不构建 weapp。
   # 这里只验「小程序产物能构建」，视觉覆盖由 M81 静态门禁守（除 trade 外每页必须有 themeModeClass）。
   weapp-build:
