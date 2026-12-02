@@ -119,7 +119,7 @@ export default function MockExamPage() {
       /* title 必须在 URL 解码后才能显示 —— 上一版直接用了 params.title，
        * 页面上标题变成 %E7%88%B1%E5%BE%B7%E6%80%9D…（2026-11-16 实测截到）。
        * 解码失败（畸形编码）就回落到默认标题，不要让整页崩掉。 */
-      let decoded = t('mock.title');
+      let decoded = t('mock.paperTitle');
       if (titleParam) {
         try {
           decoded = decodeURIComponent(titleParam);
@@ -422,7 +422,7 @@ export default function MockExamPage() {
               <Text className={styles.backIcon}>‹</Text>
               <Text className={styles.backText}>{t('common.back')}</Text>
             </View>
-            <Text className={styles.title}>{t('mock.title')}</Text>
+            <Text className={styles.title}>{t('mock.paperTitle')}</Text>
           </View>
           <View className={styles.state}>
             <Text className={styles.stateIcon}>📄</Text>
@@ -518,7 +518,7 @@ export default function MockExamPage() {
             <Text className={styles.backIcon}>‹</Text>
             <Text className={styles.backText}>{t('common.back')}</Text>
           </View>
-          <Text className={styles.title}>{t('mock.title')}</Text>
+          <Text className={styles.title}>{t('mock.paperTitle')}</Text>
           {paperPhase === 'exam' ? (
             <Text className={styles.headerAction} data-contrast-ignore={undefined}>
               {`⏱ ${pm}:${ps}`}

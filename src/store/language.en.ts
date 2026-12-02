@@ -313,6 +313,7 @@ export const en: Record<LangKey, string> = {
   'mock.paperOpen': 'Open paper (PDF)',
   'mock.paperAnswer': 'View mark scheme',
   'mock.paperTip': 'Self-mark with the mark scheme when done — scores are not auto-graded.',
+  'mock.paperTitle': 'Past paper',
   'mock.paperNoLink': 'No PDF link for this paper yet',
   'mock.genBtn': 'AI-generated paper for this unit',
   'mock.genBusy': 'Generating… (~20s)',

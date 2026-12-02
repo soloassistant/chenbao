@@ -324,6 +324,7 @@ const zh = {
   'mock.paperOpen': '打开原卷（PDF）',
   'mock.paperAnswer': '查看评分标准',
   'mock.paperTip': '做完后点「查看评分标准」自评；成绩不会自动判分。',
+  'mock.paperTitle': '历年真题',
   'mock.paperNoLink': '这套卷还没有 PDF 链接',
   'mock.genBtn': 'AI 按本卷考点出一套',
   'mock.genBusy': '正在出题…（约 20 秒）',

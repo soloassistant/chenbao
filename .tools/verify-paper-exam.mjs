@@ -1020,6 +1020,31 @@ console.log('\n── D. 真题列表的按钮口径（用户点之前就知道�
   );
 }
 
+/* D5 真题作答页的标题不能说自己是「模拟卷」
+ * 同一个页面承担两种模式：本地题库组出来的模拟卷（status !== 'paper'）、
+ * 以及真题开考（status === 'paper'）。真题分支的标题必须说「历年真题」，
+ * 否则用户从真题列表点进来，页面顶上写着「模拟卷」—— 与来源对不上。 */
+{
+  const pageSrc = read('src/pages/mockExam/index.tsx');
+  const pageCode = stripComments(pageSrc);
+  /* 真题分支的两个页头（外链回落 + 站内作答）都用 mock.paperTitle */
+  const paperTitles = (pageCode.match(/t\('mock\.paperTitle'\)/g) || []).length;
+  ok('D5a 真题模式的页头用 mock.paperTitle（至少两处）', paperTitles >= 2, `实际 ${paperTitles} 处`);
+  /* 真题分支里不能再出现 mock.title（范围：paper 分支 → 下一个 status 分支） */
+  const paperBranchStart = pageCode.indexOf("status === 'paper'");
+  const paperBranchEnd = pageCode.indexOf("status === 'error'", paperBranchStart);
+  const paperBranch = pageCode.slice(paperBranchStart, paperBranchEnd > 0 ? paperBranchEnd : undefined);
+  ok(
+    'D5b 真题分支的页头标题不再是「模拟卷」',
+    !/t\('mock\.title'\)/.test(paperBranch)
+  );
+  /* 词条中英齐全 */
+  const langZh = read('src/store/language.ts');
+  const langEn = read('src/store/language.en.ts');
+  ok('D5c mock.paperTitle 中文侧齐全', langZh.includes("'mock.paperTitle':"));
+  ok('D5d mock.paperTitle 英文侧齐全', langEn.includes("'mock.paperTitle':"));
+}
+
 /* C9 计时初始化接线（2026-12-01 修复）
  * 判定逻辑在服务层（A7 行为级验证），这里守"页面真的用它"：
  * 真题分支必须把 resolvePaperTiming 的结果喂给 setLeft —— 旧写法是新会话

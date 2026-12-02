@@ -136,5 +136,12 @@ export default [
     from: "'papers.mockStart': '按本单元考点组一套模拟卷',",
     to: "'papers.mockStart': '按这套真题的考卷结构组一套模拟卷',",
     cmd: 'node .tools/verify-paper-exam.mjs'
+  },
+  {
+    label: '真题作答页标题又写回「模拟卷」（用户从真题点进来，页头说自己是模拟卷）',
+    file: 'src/pages/mockExam/index.tsx',
+    from: '          <Text className={styles.title}>{t(\'mock.paperTitle\')}</Text>\n          {paperPhase === \'exam\' ? (',
+    to: '          <Text className={styles.title}>{t(\'mock.title\')}</Text>\n          {paperPhase === \'exam\' ? (',
+    cmd: 'node .tools/verify-paper-exam.mjs'
   }
 ];
