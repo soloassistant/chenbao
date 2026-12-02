@@ -948,7 +948,7 @@ console.log('\n── D. 真题列表的按钮口径（用户点之前就知道�
   ok('D2a 列表页引入了 paperExam 服务的 hasPaperStructure', /from '@\/services\/paperExam'/.test(libCode) && /hasPaperStructure\(/.test(libCode));
   ok(
     'D2b 列表页按 hasPaperStructure 的结果**分两套文案**（站内作答 / 仅原卷）',
-    /hasPaperStructure\(/.test(libCode) && /papers\.inlineStart/.test(libCode) && /papers\.pdfOnlyStart/.test(libCode)
+    /hasPaperStructure\(/.test(libCode) && /papers\.inlineStart/.test(libCode) && /papers\.pdfOnlyTag/.test(libCode)
   );
   ok(
     'D2c 列表页不再对每套卷显示同一句「组模拟卷」（那句话说的是另一件事，与实际动作对不上）',
@@ -957,7 +957,7 @@ console.log('\n── D. 真题列表的按钮口径（用户点之前就知道�
   /* 新文案键中英齐全 */
   const langZh = read('src/store/language.ts');
   const langEn = read('src/store/language.en.ts');
-  const newKeys = ['papers.inlineStart', 'papers.pdfOnlyStart'];
+  const newKeys = ['papers.inlineStart', 'papers.pdfOnlyTag'];
   const missingZh = newKeys.filter((k) => !langZh.includes(`'${k}':`));
   const missingEn = newKeys.filter((k) => !langEn.includes(`'${k}':`));
   ok('D2d 列表按钮文案键中文侧齐全', missingZh.length === 0, missingZh.join(','));
@@ -969,6 +969,34 @@ console.log('\n── D. 真题列表的按钮口径（用户点之前就知道�
     !libCjk,
     libCjk ? `出现 ${libCjk.length} 个中文字：${[...new Set(libCjk)].slice(0, 20).join('')}` : ''
   );
+}
+
+/* D3 仅原卷的行不许跳作答页（一次点击只做一件事）
+ * 之前的实现：所有卷都渲染一个「开考」按钮，点无结构化题面的卷会跳到作答页，
+ * 再被告知「这套卷还没有站内题目」—— 一次点击做两件事，中间页是纯噪音；
+ * 而同排的「试卷」按钮本来就是 PDF 入口。
+ * 期望：站内作答按钮**只**给有结构化题面的卷；其余的卷只显示不可点的状态标签。 */
+{
+  const libCode = stripComments(read('src/components/PaperLibrary/index.tsx'));
+  /* 站内作答按钮必须被 rowCanInline（= hasPaperStructure）把门 */
+  ok(
+    'D3a 站内作答按钮受 rowCanInline 把门（无结构化题面的卷不给这个按钮）',
+    /rowCanInline\(row\.qp\)\s*\?/.test(libCode)
+  );
+  /* 无结构化题面的分支渲染的是不可点的标签（PdfOnlyTag），不是 onStartPaper 按钮 */
+  ok(
+    'D3b 无结构化题面的卷渲染 PdfOnlyTag 状态标签，而不是又一个可点的作答按钮',
+    /rowCanInline\(row\.qp\)\s*\?\s*\([\s\S]{0,2000}?\)\s*:\s*\(\s*<PdfOnlyTag\s*\//.test(libCode)
+  );
+  /* PdfOnlyTag 自身不可点：只有 styles.pdfOnlyTag + Text，没有 onClick */
+  const tagDef = libCode.slice(
+    libCode.indexOf('const PdfOnlyTag'),
+    libCode.indexOf('const PdfOnlyTag') + 400
+  );
+  ok('D3c PdfOnlyTag 不可点（纯状态标签，没有 onClick）', !/onClick/.test(tagDef));
+  /* 标签样式必须存在（含深色适配） */
+  const scss = read('src/pages/papers/index.module.scss');
+  ok('D3d 仅有原卷标签的样式（含深色适配）', /\.pdfOnlyTag/.test(scss) && /\.theme-dark[\s\S]*?\.pdfOnlyTag/.test(scss));
 }
 
 /* C9 计时初始化接线（2026-12-01 修复）

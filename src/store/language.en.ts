@@ -302,7 +302,7 @@ export const en: Record<LangKey, string> = {
   'papers.mockUnsupported': 'No syllabus mapping for this unit yet — a mock exam would pull unrelated questions',
   // Start button on each paper row: the label must say what the tap actually does
   'papers.inlineStart': 'Answer in app',
-  'papers.pdfOnlyStart': 'Open PDF',
+  'papers.pdfOnlyTag': 'PDF only',
   // Mock exam
   'mock.title': 'Mock exam',
   'mock.loading': 'Building the paper…',

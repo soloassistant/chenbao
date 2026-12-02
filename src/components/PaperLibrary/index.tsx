@@ -104,17 +104,23 @@ export default function PaperLibrary({ showHeader = true, onStartMock, onStartPa
   );
 
   /**
-   * 某套卷的按钮文案：**说清这次点击会发生什么**。
-   *
-   * 真题索引里有几千套卷，但结构化题面只覆盖其中一部分 ⇒
-   *   · 有结构化数据 ⇒ 站内作答（可交卷、AI 按评分标准批改）
-   *   · 没有       ⇒ 只能开原卷 PDF（作答页会明说「这套卷还没有站内题目」）
-   *
-   * 口径与作答页**同一个查表函数**（`hasPaperStructure`）⇒ 两处不会分叉：
-   * 列表说「站内作答」的，进作答页一定查得到卷面。
+   * 某套卷能不能站内作答 —— 与作答页**同一个查表函数**（`hasPaperStructure`），
+   * 两处不会分叉：列表说能站内作答的，进作答页一定查得到卷面。
    */
-  const rowInlineLabel = useCallback(
-    (qp: string) => (hasPaperStructure(qp) ? t('papers.inlineStart') : t('papers.pdfOnlyStart')),
+  const rowCanInline = useCallback((qp: string) => hasPaperStructure(qp), []);
+
+  /**
+   * 仅原卷的行：**不给假入口，也不做二次跳转**。
+   *
+   * 之前这些行显示一个「打开原卷」按钮，点进去却跳到作答页，再被告知
+   * 「这套卷还没有站内题目」—— 一次点击做两件事，中间那一页是纯噪音；
+   * 而同排的「试卷」按钮本来就是 PDF 入口。
+   * 所以这里只说明状态（不可点），PDF 仍由旁边的「试卷」按钮直达。
+   */
+  const PdfOnlyTag = useMemo(
+    () => () => (
+      <Text className={styles.pdfOnlyTag}>{t('papers.pdfOnlyTag')}</Text>
+    ),
     [t]
   );
 
@@ -268,27 +274,30 @@ export default function PaperLibrary({ showHeader = true, onStartMock, onStartPa
                 </View>
                 <View className={styles.rowActions}>
                   {onStartPaper && row.qp ? (
-                    <View
-                      className={styles.action}
-                      onClick={() =>
-                        onStartPaper({
-                          title: `${board.nameCn} ${subject.name} · ${row.code} · ${row.y}-${row.m}`,
-                          qp: row.qp,
-                          ms: row.ms || '',
-                          // 真实体系/学科：AI 出题要用它去匹配题库闭集（alevel 的数学是 'mathematics' 不是 'maths'）
-                          examSystem: (bindingForUnit(board.id, subject.id, active.base) || mockBinding)?.examSystem || 'alevel',
-                          subject: (bindingForUnit(board.id, subject.id, active.base) || mockBinding)?.subject || 'mathematics',
-                          board: boardMeta,
-                          level: levelMeta
-                        })
-                      }
-                      {...pressableProps(`${rowInlineLabel(row.qp)}：${row.code} ${row.y}-${row.m}`)}
-                    >
-                      {/* 按钮文案必须说清这次点击会发生什么：
-                       * 有结构化题面 ⇒ 站内作答（可交卷批改）；没有 ⇒ 只能开原卷 PDF。
-                       * 之前所有卷都显示同一句「组一套模拟卷」，与实际动作（开考原卷）也对不上。 */}
-                      <Text className={styles.actionText}>{rowInlineLabel(row.qp)}</Text>
-                    </View>
+                    rowCanInline(row.qp) ? (
+                      <View
+                        className={styles.action}
+                        onClick={() =>
+                          onStartPaper({
+                            title: `${board.nameCn} ${subject.name} · ${row.code} · ${row.y}-${row.m}`,
+                            qp: row.qp,
+                            ms: row.ms || '',
+                            // 真实体系/学科：AI 出题要用它去匹配题库闭集（alevel 的数学是 'mathematics' 不是 'maths'）
+                            examSystem: (bindingForUnit(board.id, subject.id, active.base) || mockBinding)?.examSystem || 'alevel',
+                            subject: (bindingForUnit(board.id, subject.id, active.base) || mockBinding)?.subject || 'mathematics',
+                            board: boardMeta,
+                            level: levelMeta
+                          })
+                        }
+                        {...pressableProps(`${t('papers.inlineStart')}：${row.code} ${row.y}-${row.m}`)}
+                      >
+                        {/* 按钮文案必须说清这次点击会发生什么：
+                         * 只有「有结构化题面」的卷才给这个按钮 —— 点了就是站内作答（可交卷、AI 按评分标准批改）。 */}
+                        <Text className={styles.actionText}>{t('papers.inlineStart')}</Text>
+                      </View>
+                    ) : (
+                      <PdfOnlyTag />
+                    )
                   ) : null}
                   <View
                     className={classnames(styles.action, !row.qp && styles.actionDisabled)}

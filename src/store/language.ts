@@ -311,7 +311,7 @@ const zh = {
   'papers.mockUnsupported': '该单元暂未建立考点映射，组不了模拟卷（考点对不上，硬抽会抽到不相干的题）',
   // 真题列表里每套卷的开考按钮：文案必须说清这次点击会发生什么
   'papers.inlineStart': '站内作答',
-  'papers.pdfOnlyStart': '开考原卷',
+  'papers.pdfOnlyTag': '仅原卷',
   // 模拟考试
   'mock.aiReviewStart': '获取 AI 错题讲解',
   'mock.aiReviewUnsafe': '内容检查未通过，讲解未生成',
