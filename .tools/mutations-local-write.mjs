@@ -3,8 +3,8 @@ export default [
   {
     label: '账本 addEntry 忽略写盘结果（失败也返回条目）',
     file: 'src/data/ledger.ts',
-    from: '  if (!writeRaw(LEDGER_KEYS.entries, [entry, ...list])) return null;\n  return entry;',
-    to: '  writeRaw(LEDGER_KEYS.entries, [entry, ...list]); /* MUT */\n  return entry;',
+    from: '  if (!writeShard(shardKey, [entry, ...list])) return null;\n  return entry;',
+    to: '  writeShard(shardKey, [entry, ...list]); /* MUT */\n  return entry;',
     cmd: 'node .tools/verify-local-write.js'
   },
   {

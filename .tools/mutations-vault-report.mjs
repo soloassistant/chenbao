@@ -64,9 +64,19 @@ export default [
   },
   {
     // DV9：调用点绕过白名单（函数再对也挡不住「调用页全量写」）
+    // 2026-12-02（按月分片）：白名单扩成「SYNC_KEYS + 旧版账本单键 + 备份里自带的分片键」，
+    //   锚点跟着改（改的是调用形状，不是「要不要白名单」这件事）。
     label: '导入调用点绕过 pickVaultKeys',
     file: 'src/pages/prefs/index.tsx',
-    from: '    const { accepted, skipped } = pickVaultKeys(res.payload.keys, SYNC_KEYS);',
+    from: [
+      '    const { accepted, skipped } = pickVaultKeys(res.payload.keys, [',
+      '      ...SYNC_KEYS,',
+      '      // 旧版备份的账本单键：导入后由数据层一次性迁移成分片 ✓',
+      '      LEDGER_LEGACY_ENTRIES_KEY,',
+      '      // 备份里自带的分片键（动态键，本机可能还没有 ⇒ 不能只按本机现有键放行）',
+      '      ...filterSyncFamilyKeys(Object.keys(res.payload.keys || {}))',
+      '    ]);'
+    ].join('\n'),
     to: '    const accepted: Record<string, unknown> = res.payload.keys; const skipped: string[] = []; /* MUT */',
     cmd: 'node .tools/verify-vault-report.mjs'
   },

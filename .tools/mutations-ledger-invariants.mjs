@@ -19,8 +19,9 @@ export default [
   {
     label: 'removeEntry 直接抹掉条目（不再写墓碑 ⇒ 跨端会复活）',
     file: 'src/data/ledger.ts',
-    from: '  return writeRaw(LEDGER_KEYS.entries, withTombstone(list, id, Date.now()));',
-    to: '  return writeRaw(LEDGER_KEYS.entries, list.filter((e) => e.id !== id));',
+    // 2026-12-02（按月分片）：删除写进**条目所在的那个分片**，锚点跟着改。
+    from: '    return writeShard(key, withTombstone(recs, id, Date.now()));',
+    to: '    return writeShard(key, recs.filter((e) => e.id !== id));',
     cmd: 'node .tools/verify-ledger-invariants.mjs'
   },
   {

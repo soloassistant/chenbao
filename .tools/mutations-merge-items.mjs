@@ -25,7 +25,7 @@ export default [
   {
     label: '删掉条目级合并分支（退回整键 overwrite）',
     file: 'src/services/cloudSync.ts',
-    from: `    if (hasMergeSpec(row.key)) {
+    from: `    if (hasMergeSpecFor(row.key)) {
       const res = applyItemMerge(row.key, row.value, remoteTs, meta, confirm, skewMs);
       newConflicts.push(...res.conflicts);
       if (res.applied) {
