@@ -1,13 +1,13 @@
 /**
  * mutations-learn-textbook-modules.mjs —— 证明「教材 + 模块」门禁
- * （.tools/verify-learn-textbook-modules.mjs）**有判别力**（2026-12-02）。
+ * （.tools/verify-learn-textbook-modules.mjs）**有判别力**。
  *
  * 契约同族里的 mutations-*.mjs：
  *   · 从正例出现一次（锚点必须唯一，改 case 的 from，别猜）；
  *   · 目标文件无未提交改动（由 .tools/mutation-verify.mjs 强制）；
  *   · 基线绿（干净态跑一次门禁必须退出码 0）。
  *
- * 每条对应本轮修的一个判据（改坏就红）：
+ * 第一轮（教材 / 模块维度）：
  *   ① 教材选择不落盘                ⇒ 刷新后回到默认教材（选了等于没选）
  *   ② 教材选择存成全局一份           ⇒ 英语选进阶会把日语也改成进阶（串台）
  *   ③ 进度统计算全部教材的合计       ⇒ 换教材后进度条还是另一本教材的
@@ -17,6 +17,16 @@
  *   ⑦ 写作判分不看关键词命中         ⇒ 只写关键词也拿满分
  *   ⑧ 写作没写也给分                 ⇒ 空句被判高分
  *   ⑨ 显式语法题被忽略               ⇒ 新教材的语法退回无脑挖词填空
+ *
+ * 第二轮（模块 Tab 真正驱动界面 / 语种切换 / 返回兜底 / 存储层"练过"判定）：
+ *   ⑩ 模块 Tab 不驱动界面            ⇒ 选了模块路径还是单词口径（看着像没生效）
+ *   ⑪ 「开始练该模块」不带 ?module=   ⇒ 进课程页开错练习
+ *   ⑫ 模块级进度不区分模块            ⇒ 五个模块进度一模一样
+ *   ⑬ "练了 0 分"被当成"没练过"       ⇒ 模块进度虚高
+ *   ⑭ addDrillResult 预填 0 占位      ⇒ 没练的课也算练过
+ *   ⑮ 词汇页不能切语种                ⇒ 进错语种只能退回重进
+ *   ⑯ 课程页返回兜底回「我的」        ⇒ 把用户甩到跟语言学习无关的页面
+ *   ⑰ 词汇页返回兜底回晨报首页        ⇒ 同上
  */
 export default [
   {
@@ -89,6 +99,86 @@ export default [
     file: 'src/utils/learnDrills.ts',
     from: '  if (course.grammar && course.grammar.length > 0) {',
     to: '  if (false && course.grammar && course.grammar.length > 0) { /* MUT: 忽略显式语法题 */',
+    cmd: 'node .tools/verify-learn-textbook-modules.mjs'
+  },
+  {
+    // ⑩ 模块 Tab 必须真的驱动界面
+    label: '模块 Tab 不驱动界面（路径仍显示单词口径，选模块毫无变化）',
+    file: 'src/pages/learn/index.tsx',
+    from: `              const percent = moduleId === 'words'
+                ? total > 0 ? Math.round((node.learned / total) * 100) : 0
+                : node.modulePercent;`,
+    to: `              const percent = total > 0 ? Math.round((node.learned / total) * 100) : 0; /* MUT: 模块不驱动路径 */`,
+    cmd: 'node .tools/verify-learn-textbook-modules.mjs'
+  },
+  {
+    // ⑪ 「开始练该模块」必须带 ?module=
+    label: '「开始练该模块」不带 ?module=（进课程页开错练习）',
+    file: 'src/pages/learn/index.tsx',
+    from: '    Taro.navigateTo({ url: `/pages/learnDetail/index?courseId=${course.id}&module=${moduleId}` }).catch(',
+    to: '    Taro.navigateTo({ url: `/pages/learnDetail/index?courseId=${course.id}` }).catch( /* MUT: 不带 module */',
+    cmd: 'node .tools/verify-learn-textbook-modules.mjs'
+  },
+  {
+    // ⑫ 模块级进度必须按模块算（不能所有模块都一样）
+    label: '模块级进度不区分模块（所有模块共用单词口径）',
+    file: 'src/utils/learn.ts',
+    from: `    const percent =
+      module === 'words'
+        ? totalWords
+          ? Math.round((learnedWords / totalWords) * 100)
+          : 0
+        : totalCourses
+          ? Math.round((doneCourses / totalCourses) * 100)
+          : 0;`,
+    to: '    const percent = totalWords ? Math.round((learnedWords / totalWords) * 100) : 0; /* MUT: 不分模块 */',
+    cmd: 'node .tools/verify-learn-textbook-modules.mjs'
+  },
+  {
+    // ⑬ 存储层：必须能区分「没练过」与「练了 0 分」
+    label: '「没练过」与「练了 0 分」分不开（0 分也当没练，模块进度虚高）',
+    file: 'src/utils/learn.ts',
+    from: '  return (Object.keys(record) as DrillKind[]).filter((k) => !!MODULE_DRILL_KIND[k] && Number(record[k]) > 0);',
+    to: '  return (Object.keys(record) as DrillKind[]).filter((k) => !!MODULE_DRILL_KIND[k] && Number(record[k]) >= 0); /* MUT: 0 分也算没练 */',
+    cmd: 'node .tools/verify-learn-textbook-modules.mjs'
+  },
+  {
+    // ⑭ addDrillResult 不能预填占位 0（否则"练过"判定失真）
+    label: 'addDrillResult 预填未练 kind 的 0 占位（没练的课也算练过）',
+    file: 'src/utils/learn.ts',
+    from: '  const cur: Partial<Record<DrillKind, number>> = store.drill?.[courseId] || {};',
+    to: '  const cur: Partial<Record<DrillKind, number>> = store.drill?.[courseId] || { grammar: 0, writing: 0, listening: 0, speaking: 0 }; /* MUT: 预填占位 */',
+    cmd: 'node .tools/verify-learn-textbook-modules.mjs'
+  },
+  {
+    // ⑮ 词汇页必须能切语种
+    label: '词汇页不能切语种（进错语种只能退回重进）',
+    file: 'src/pages/learnWords/index.tsx',
+    from: `  const handleLangChange = (id: LearnLangId) => {
+    if (id === langId) return;`,
+    to: `  const handleLangChange = (id: LearnLangId) => {
+    if (id === langId) return;
+    if (id !== langId) return; /* MUT: 切不动 */`,
+    cmd: 'node .tools/verify-learn-textbook-modules.mjs'
+  },
+  {
+    // ⑯ 课程页返回兜底必须回学习页
+    label: '课程页返回兜底回「我的」（把用户甩到跟语言学习无关的页面）',
+    file: 'src/pages/learnDetail/index.tsx',
+    from: `      Taro.reLaunch({ url: '/pages/learn/index' }).catch((err) =>
+        console.warn('[LearnDetail] back failed:', err)
+      );`,
+    to: `      Taro.switchTab({ url: '/pages/mine/index' }).catch((err) =>
+        console.warn('[LearnDetail] back failed:', err)
+      ); /* MUT: 回「我的」 */`,
+    cmd: 'node .tools/verify-learn-textbook-modules.mjs'
+  },
+  {
+    // ⑰ 词汇页返回兜底必须回学习页（不是晨报首页）
+    label: '词汇页返回失败兜底回晨报首页（跟语言学习无关）',
+    file: 'src/pages/learnWords/index.tsx',
+    from: "      Taro.navigateBack().catch(() => Taro.reLaunch({ url: '/pages/learn/index' }));",
+    to: "      Taro.navigateBack().catch(() => Taro.reLaunch({ url: '/pages/briefing/index' })); /* MUT: 回晨报首页 */",
     cmd: 'node .tools/verify-learn-textbook-modules.mjs'
   }
 ];

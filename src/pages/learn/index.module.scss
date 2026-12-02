@@ -757,6 +757,68 @@
   color: #fff;
 }
 
+/* 模块 Tab 上的进度徽标（★ 2026-12-02：选了模块就能看到练到哪） */
+.moduleTabBadge {
+  margin-left: 6rpx;
+  padding: 0 8rpx;
+  border-radius: $radius-tier-sm;
+  background: $color-bg-hover;
+  color: $color-text-secondary;
+  font-size: $font-size-xs;
+  line-height: 32rpx;
+}
+
+.moduleTabActive .moduleTabBadge {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+
+/* ============ 模块进度面板（2026-12-02） ============ */
+.modulePanel {
+  margin: $spacing-md $page-padding 0;
+  padding: $spacing-md;
+  border-radius: $radius-xl;
+  background: $color-bg-card;
+  border: 2rpx solid $color-card-border;
+}
+
+.modulePanelHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.modulePanelTitle {
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.modulePanelStat {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
+/* 面板内的进度条：去掉全局 progressTrack 的左右外边距（面板已有内边距） */
+.modulePanel .progressTrack {
+  margin: $spacing-sm 0 0;
+}
+
+.moduleStartBtn {
+  margin-top: $spacing-md;
+  min-height: 44PX;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: $radius-button;
+}
+
+.moduleStartText {
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
 .pathBlock {
   margin: 0 $page-padding $spacing-lg;
 }

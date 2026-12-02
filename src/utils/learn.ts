@@ -12,6 +12,7 @@ import {
   type LearnCourse,
   type LearnWord,
   type LearnTextbook,
+  type LearnModuleId,
   learnCourseTitle
 } from '@/data/learn';
 import { createQuestionBankProgress, type ProgressStorage } from '@/data/questionBankProgress';
@@ -111,7 +112,13 @@ export interface LearnStore {
    */
   activeTextbook?: Partial<Record<LearnLangId, string>>;
   /** 练习统计（语法/听力/口语）：courseId -> 各类最高得分 */
-  drill?: Record<string, Record<DrillKind, number>>;
+  drill?: Record<string, Partial<Record<DrillKind, number>>>;
+  /**
+   * 显式的"练过哪些模块"标记（★ 2026-12-02）。
+   * 没有它就只能靠"记录里有没有这个 key"来猜，而旧结构会给未练的 kind 写 0 占位
+   * ⇒ 猜不出"没练过"。旧数据没有这个字段 ⇒ 回退到"分数 > 0 才算练过"。
+   */
+  drillDone?: Record<string, DrillKind[]>;
   /** 词汇记忆状态（SRS）：wordId -> 记忆阶段/到期时间（2026-11-27 新增，向后兼容：可缺省） */
   words?: Record<string, import('./learnSrs').SrsState>;
   /** 学习板块（2026-11-27）：语言学习 / 学科学习 的当前板块 */
@@ -212,6 +219,17 @@ export interface LearnTextPack {
   writingClose: string;
   /** 写作鼓励（差距大） */
   writingRetry: string;
+  /* ---- 模块（2026-12-02） ---- */
+  /** 模块进度的「已练/总数」 */
+  moduleProgress: string;
+  /** 模块还没开始练 */
+  moduleNotStarted: string;
+  /** 模块最佳分 */
+  moduleBest: string;
+  /** 开始练习该模块 */
+  moduleStart: string;
+  /** 词汇页的语种切换说明 */
+  wordsLangHint: string;
 }
 
 export const LEARN_TEXT: Record<LearnUiLang, LearnTextPack> = {
@@ -244,7 +262,12 @@ export const LEARN_TEXT: Record<LearnUiLang, LearnTextPack> = {
     writingEmpty: '还没写内容，先写一句再提交',
     writingGood: '写得很准，表达也自然',
     writingClose: '意思对上了，措辞再打磨一下更好',
-    writingRetry: '差得有点多，看看参考句怎么写的'
+    writingRetry: '差得有点多，看看参考句怎么写的',
+    moduleProgress: '{done}/{total}',
+    moduleNotStarted: '未开始',
+    moduleBest: '最佳 {score}%',
+    moduleStart: '开始练{module}',
+    wordsLangHint: '换语种'
   },
   en: {
     pathContinue: 'You have mastered {learned}/{total} words — finish this lesson',
@@ -276,7 +299,12 @@ export const LEARN_TEXT: Record<LearnUiLang, LearnTextPack> = {
     writingEmpty: 'Nothing written yet — write a sentence and submit',
     writingGood: 'Spot on, and it reads naturally',
     writingClose: 'The meaning is right — polish the wording',
-    writingRetry: 'Quite far off — look at how the reference says it'
+    writingRetry: 'Quite far off — look at how the reference says it',
+    moduleProgress: '{done}/{total}',
+    moduleNotStarted: 'Not started',
+    moduleBest: 'Best {score}%',
+    moduleStart: 'Practise {module}',
+    wordsLangHint: 'Switch language'
   }
 };
 
@@ -298,6 +326,34 @@ export function learnText(
 /** 当前界面语言（读侧单点：src/utils/langRuntime.ts；不 import store ⇒ 纯工具仍可离线加载） */
 export function currentLearnUiLang(): LearnUiLang {
   return runtimeIsEn() ? 'en' : 'zh';
+}
+
+/**
+ * 归一化 drill 记录（★ 2026-12-02）。
+ *
+ * 为什么要这一步：旧版 addDrillResult 会把未练的 kind 也写成 0 占位，
+ * 于是"这课练过写作"和"这课什么都没练"在存储里长得一样
+ * ⇒ 模块级进度无法区分"练过但 0 分"与"没练过"。
+ *
+ * 规则：旧结构（四个 kind 齐全 ⇒ 说明是占位写出来的）里**值为 0 的 key 是占位**，
+ * 删掉；只有 >0 的是真练过。新结构（只含实际练过的 kind）原样保留，
+ * 因此"练过但 0 分"（单 key = 0）仍能被认出来。
+ */
+function normalizeDrill(raw: unknown): Record<string, Partial<Record<DrillKind, number>>> {
+  const out: Record<string, Partial<Record<DrillKind, number>>> = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const [courseId, rec] of Object.entries(raw as Record<string, unknown>)) {
+    if (!rec || typeof rec !== 'object') continue;
+    const next: Partial<Record<DrillKind, number>> = {};
+    for (const [k, v] of Object.entries(rec as Record<string, unknown>)) {
+      const num = Number(v);
+      if (!Number.isFinite(num)) continue;
+      // 分数原样保留（含 0）："练过"由 drillDone 判定，不靠分数猜
+      next[k as DrillKind] = num;
+    }
+    if (Object.keys(next).length > 0) out[courseId] = next;
+  }
+  return out;
 }
 
 export function readLearnStore(): LearnStore {
@@ -331,7 +387,11 @@ export function readLearnStore(): LearnStore {
           raw.activeTextbook && typeof raw.activeTextbook === 'object'
             ? (raw.activeTextbook as Partial<Record<LearnLangId, string>>)
             : undefined,
-        drill: raw.drill && typeof raw.drill === 'object' ? raw.drill : {},
+        drill: normalizeDrill(raw.drill),
+        drillDone:
+          raw.drillDone && typeof raw.drillDone === 'object'
+            ? (raw.drillDone as Record<string, DrillKind[]>)
+            : undefined,
         words: raw.words && typeof raw.words === 'object' ? raw.words : {},
         track: raw.track === 'subject' ? 'subject' : raw.track === 'language' ? 'language' : undefined,
         xp: typeof raw.xp === 'number' && Number.isFinite(raw.xp) ? Math.max(0, Math.round(raw.xp)) : 0,
@@ -734,11 +794,19 @@ export function getRecommendedPath(
 /** 记录一次练习成绩（取该课该类型历史最高分）；完成练习即自动打卡 */
 export function addDrillResult(courseId: string, kind: DrillKind, scorePct: number) {
   const store = readLearnStore();
-  const cur = store.drill?.[courseId] || { grammar: 0, writing: 0, listening: 0, speaking: 0 };
+  // ★ 2026-12-02：不预填其它 kind 的占位 0。
+  // 改前这里写死 { grammar:0, writing:0, listening:0, speaking:0 } ⇒ 练一次写作后
+  // 该课记录里四个 kind 的 key 全在 ⇒ "有没有记录"永远为真 ⇒
+  // 模块进度把**没练过**的课也算练过（且"练了 0 分"与"没练"分不开）。
+  const cur: Partial<Record<DrillKind, number>> = store.drill?.[courseId] || {};
   store.drill = {
     ...(store.drill || {}),
     [courseId]: { ...cur, [kind]: Math.max(cur[kind] || 0, Math.round(scorePct)) }
   };
+  // ★ 2026-12-02：显式记录"练过"（分数为 0 也算练过 —— 练了但全错也是练了）
+  const done = new Set<DrillKind>(store.drillDone?.[courseId] || []);
+  done.add(kind);
+  store.drillDone = { ...(store.drillDone || {}), [courseId]: Array.from(done) };
   writeLearnStore(store);
   checkInToday();
 }
@@ -747,6 +815,164 @@ export function addDrillResult(courseId: string, kind: DrillKind, scorePct: numb
   export function getDrillScore(courseId: string, kind: DrillKind): number {
     return readLearnStore().drill?.[courseId]?.[kind] || 0;
   }
+
+/* ------------------------------------------------------------------ *
+ * 模块级进度（2026-12-02 教材维度）
+ *
+ * 为什么需要它：模块 Tab 之前只是"下次点课默认开哪个 Tab"，自己不驱动界面
+ * ⇒ 用户选完模块看不到这个模块练到哪了（看着像没生效）。
+ * 现在每个模块都有可展示的进度：
+ *   · 单词：已掌握词 / 总词（与课程掌握集同一口径）
+ *   · 语法 / 写作 / 听力 / 口语：**练过该模块的课数 / 总课数**
+ *     （"练过"= 该课该模块有成绩记录 ⇒ addDrillResult 写过 key；
+ *      即使得分 0 也算练过 —— 练了但全错也是练了）
+ * ------------------------------------------------------------------ */
+
+/** 教材内五个模块的固定顺序（展示顺序 = 教材声明顺序，这里是兜底） */
+export const ALL_MODULES: LearnModuleId[] = ['grammar', 'words', 'writing', 'listening', 'speaking'];
+
+/** 模块 → 练习成绩的记录类型（单词模块不走 drill，走课程掌握集） */
+const MODULE_DRILL_KIND: Partial<Record<LearnModuleId, DrillKind>> = {
+  grammar: 'grammar',
+  writing: 'writing',
+  listening: 'listening',
+  speaking: 'speaking'
+};
+
+/** 某门课在某个模块上的状态（首页模块 Tab 逐课渲染用） */
+export interface ModuleCourseState {
+  courseId: string;
+  /** 该模块在这门课上**练过**（单词=掌握过任一词；其余=有成绩记录） */
+  practiced: boolean;
+  /** 该模块在这门课上**完成**（单词=全部掌握；其余=有成绩记录即算完成） */
+  done: boolean;
+  /** 单词模块：已掌握词数 */
+  learned: number;
+  /** 单词模块：总词数 */
+  total: number;
+  /** 进度条百分比 0-100（单词=词数占比；其余=最高分占比） */
+  percent: number;
+  /** 非单词模块：最高分（**没练过 = null**，别把"没练"当成 0 分） */
+  score: number | null;
+}
+
+/** 某教材内所有课在某个模块上的状态 */
+export function getModuleCourseStates(
+  langId: LearnLangId,
+  textbookId: string | undefined,
+  module: LearnModuleId
+): ModuleCourseState[] {
+  const targetId = textbookId || getActiveTextbookId(langId);
+  const book = getLangTextbooks(langId).find((b) => b.id === targetId);
+  const store = readLearnStore();
+  const out: ModuleCourseState[] = [];
+  if (!book) return out;
+  const kind = MODULE_DRILL_KIND[module];
+  for (const level of book.levels) {
+    for (const course of level.courses) {
+      const total = course.words.length;
+      const learned = store.progress[course.id]?.learned.length || 0;
+      if (module === 'words') {
+        out.push({
+          courseId: course.id,
+          practiced: learned > 0,
+          done: total > 0 && learned >= total,
+          learned,
+          total,
+          percent: total > 0 ? Math.round((learned / total) * 100) : 0,
+          score: null
+        });
+        continue;
+      }
+      // ⚠️ 用显式的 drillDone 标记（而不是"记录里有没有这个 key"）：
+      // 旧结构会给未练的 kind 写 0 占位 ⇒ 按 key 判会把没练的课算成练过；
+      // 按"分数 > 0"判又会把"练了但全错（0 分）"当成没练。
+      const practicedKinds = getDrillKinds(course.id);
+      const has = !!kind && practicedKinds.includes(kind);
+      const record = store.drill?.[course.id];
+      const score = has ? Number(record?.[kind as DrillKind] ?? 0) : null;
+      out.push({
+        courseId: course.id,
+        practiced: has,
+        done: has,
+        learned,
+        total,
+        percent: score === null ? 0 : Math.max(0, Math.min(100, score)),
+        score
+      });
+    }
+  }
+  return out;
+}
+
+/** 某本教材的**模块级进度**（每个模块一条，可直接渲染） */
+export interface ModuleProgress {
+  module: LearnModuleId;
+  /** 该教材内含此模块的课数 */
+  totalCourses: number;
+  /** 已练过此模块的课数（单词模块 = 已掌握的课数） */
+  doneCourses: number;
+  /** 已掌握词数（单词模块口径） */
+  learnedWords: number;
+  /** 总词数（单词模块口径） */
+  totalWords: number;
+  /** 百分比 0-100（单词模块按词数算，其余按课数算） */
+  percent: number;
+}
+
+export function getModuleProgress(
+  langId: LearnLangId,
+  textbookId?: string
+): Record<LearnModuleId, ModuleProgress> {
+  const out = {} as Record<LearnModuleId, ModuleProgress>;
+  for (const module of ALL_MODULES) {
+    const states = getModuleCourseStates(langId, textbookId, module);
+    let doneCourses = 0;
+    let learnedWords = 0;
+    let totalWords = 0;
+    for (const st of states) {
+      if (st.done) doneCourses += 1;
+      learnedWords += st.learned;
+      totalWords += st.total;
+    }
+    const totalCourses = states.length;
+    const percent =
+      module === 'words'
+        ? totalWords
+          ? Math.round((learnedWords / totalWords) * 100)
+          : 0
+        : totalCourses
+          ? Math.round((doneCourses / totalCourses) * 100)
+          : 0;
+    out[module] = { module, totalCourses, doneCourses, learnedWords, totalWords, percent };
+  }
+  return out;
+}
+
+/**
+ * 某门课**练过**哪些练习模块（显式标记 drillDone；旧数据回退"分数 > 0"）。
+ * 单词模块不走这条路 ⇒ 永远不在列表里。
+ */
+export function getDrillKinds(courseId: string): DrillKind[] {
+  const store = readLearnStore();
+  const done = store.drillDone?.[courseId];
+  if (done && Array.isArray(done) && done.length > 0) {
+    return done.filter((k): k is DrillKind => !!MODULE_DRILL_KIND[k]);
+  }
+  // 旧数据（无 drillDone）：只有分数 > 0 的才算练过（旧结构把未练的 kind 写成 0 占位）
+  const record = store.drill?.[courseId];
+  if (!record) return [];
+  return (Object.keys(record) as DrillKind[]).filter((k) => !!MODULE_DRILL_KIND[k] && Number(record[k]) > 0);
+}
+
+/** 某门课在某模块上的最高分（**没练过 = null**；单词模块不走这条路 ⇒ 永远 null） */
+export function getModuleScoreOfCourse(courseId: string, module: LearnModuleId): number | null {
+  const kind = MODULE_DRILL_KIND[module];
+  if (!kind) return null;
+  if (!getDrillKinds(courseId).includes(kind)) return null;
+  const record = readLearnStore().drill?.[courseId];
+  return Number(record?.[kind] ?? 0);
+}
 
   /* ------------------------------------------------------------------ *
    * 词汇记忆（SRS）—— 2026-11-27：学习页重组为两条赛道后，

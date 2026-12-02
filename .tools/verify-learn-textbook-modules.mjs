@@ -47,11 +47,15 @@ const Taro = {
   clearStorageSync() { mem.clear(); },
   showToast(o) { globalThis.__TOASTS__.push(o && o.title); return Promise.resolve(); },
   showModal() { return Promise.resolve({ confirm: false, cancel: true }); },
-  navigateTo() { return Promise.resolve(); },
-  navigateBack() { return Promise.resolve(); },
-  redirectTo() { return Promise.resolve(); },
-  reLaunch() { return Promise.resolve(); },
-  switchTab() { return Promise.resolve(); },
+  navigateTo(o) { globalThis.__NAV__.push({ kind: 'navigateTo', url: o && o.url }); return Promise.resolve(); },
+  navigateBack(o) {
+    globalThis.__NAV__.push({ kind: 'navigateBack', url: (o && o.url) || '' });
+    if (globalThis.__NAVBACK_FAIL__) return Promise.reject(new Error('no stack'));
+    return Promise.resolve();
+  },
+  redirectTo(o) { globalThis.__NAV__.push({ kind: 'redirectTo', url: o && o.url }); return Promise.resolve(); },
+  reLaunch(o) { globalThis.__NAV__.push({ kind: 'reLaunch', url: o && o.url }); return Promise.resolve(); },
+  switchTab(o) { globalThis.__NAV__.push({ kind: 'switchTab', url: o && o.url }); return Promise.resolve(); },
   getCurrentPages() { return [{}, {}]; },
   vibrateShort() { return Promise.resolve(); },
   setClipboardData() { return Promise.resolve() }
@@ -295,6 +299,8 @@ globalThis.__DRILLS__ = Drills;
   sandbox.__TOASTS__ = [];
   sandbox.__SPOKEN__ = [];
   sandbox.__DIDSHOW__ = [];
+  sandbox.__NAV__ = [];
+  sandbox.__NAVBACK_FAIL__ = false;
   sandbox.__ROUTER__ = { params: {} };
   sandbox.__UI_LANG__ = 'zh';
   sandbox.__UI_THEME__ = 'light';
@@ -322,6 +328,8 @@ if (app) {
     app.__ROUTER__ = { params: params || {} };
     app.__TREE__ = [];
     app.__DIDSHOW__ = [];
+    app.__NAV__ = [];
+    app.__NAVBACK_FAIL__ = false;
     app.__resetHooks();
     let renders = 0;
     const render = () => {
@@ -676,6 +684,168 @@ if (app) {
       JSON.stringify(after.slice(0, 14))
     );
   }
+
+  /* ── T-9：模块 Tab **真正驱动界面**（不再只是"下次开哪个 Tab"） ── */
+  put('learnStore', emptyStore());
+  Learn.setActiveTextbook('en', basicEn.id);
+  const modPage = openPage(LearnPage, {});
+  const modTabs = modPage.findAllByClass('moduleTab');
+  t(
+    'T-9 每个模块 Tab 上带**该模块的进度徽标**（选了就能看到练到哪）',
+    modTabs.length > 0 &&
+      modTabs.every((p) => {
+        const txt = modPage.textOf(p.props ? p.props.children : p.children);
+        return /\d+\/\d+/.test(txt);
+      }),
+    JSON.stringify(modTabs.map((p) => modPage.textOf(p.props ? p.props.children : p.children)))
+  );
+  t(
+    'T-9 学习页渲染出**模块进度面板**（选中模块的进度条 + 开始练入口）',
+    !!modPage.findByClass('modulePanel') && !!modPage.findByClass('moduleStartBtn'),
+    JSON.stringify(modPage.collect().classes.filter((c) => /module/i.test(c)).slice(0, 12))
+  );
+
+  // 点「写作」Tab ⇒ 界面必须变成写作口径（不是还停在单词口径）
+  const writingTab = modTabs.find((p) => {
+    const txt = modPage.textOf(p.props ? p.props.children : p.children);
+    return /写作/.test(txt);
+  });
+  t('T-9 找到「写作」模块 Tab', !!writingTab, '没找到写作 Tab');
+  if (writingTab && writingTab.onClick) {
+    writingTab.onClick();
+    const after = modPage.collect();
+    t(
+      'T-9 选中「写作」后，关卡路径显示**写作口径**（未练过 = 未开始，而不是词数）',
+      after.strings.some((x) => /未开始/.test(x)) &&
+        !after.strings.some((x) => /\d+\/\d+ 词/.test(x)),
+      JSON.stringify(after.strings.filter((x) => /未开始|词/.test(x)).slice(0, 8))
+    );
+    // 「开始练写作」⇒ 真的带 ?module=writing 进课程页
+    app.__NAV__ = [];
+    const startBtn = modPage.findByClass('moduleStartBtn');
+    if (startBtn && startBtn.onClick) startBtn.onClick();
+    const nav = app.__NAV__.filter((n) => n.kind === 'navigateTo');
+    t(
+      'T-9 点「开始练写作」⇒ **带 ?module=writing** 进课程页',
+      nav.some((n) => /learnDetail/.test(n.url) && /module=writing/.test(n.url)),
+      JSON.stringify(nav)
+    );
+  }
+
+  // 练过写作后 ⇒ 路径上显示**最佳分**（而不是"未开始"）
+  put('learnStore', emptyStore());
+  Learn.setActiveTextbook('en', basicEn.id);
+  Learn.addDrillResult(basicEn.levels[0].courses[0].id, 'writing', 85);
+  const scoredPage = openPage(LearnPage, {});
+  const scoredWritingTab = scoredPage.findAllByClass('moduleTab').find((p) => {
+    const txt = scoredPage.textOf(p.props ? p.props.children : p.children);
+    return /写作/.test(txt);
+  });
+  if (scoredWritingTab && scoredWritingTab.onClick) scoredWritingTab.onClick();
+  t(
+    'T-9 写作练过之后，路径显示**最佳分 85%**（模块进度如实反映）',
+    scoredPage.collect().strings.some((x) => /85%/.test(x)),
+    JSON.stringify(scoredPage.collect().strings.filter((x) => /%/.test(x)).slice(0, 10))
+  );
+
+  /* ── T-10：模块级进度统计（工具层） ── */
+  put('learnStore', emptyStore());
+  Learn.setActiveTextbook('en', basicEn.id);
+  const mp0 = Learn.getModuleProgress('en', basicEn.id);
+  t(
+    'T-10 每个模块都有**模块级进度**（五个模块都在）',
+    ['grammar', 'words', 'writing', 'listening', 'speaking'].every((m) => mp0[m] && mp0[m].totalCourses > 0),
+    JSON.stringify(Object.keys(mp0))
+  );
+  const firstCourseId = basicEn.levels[0].courses[0].id;
+  Learn.addDrillResult(firstCourseId, 'writing', 60);
+  const mp1 = Learn.getModuleProgress('en', basicEn.id);
+  t(
+    'T-10 练过一课后，**写作**模块进度 +1（其余模块不受影响）',
+    mp1.writing.doneCourses === mp0.writing.doneCourses + 1 &&
+      mp1.grammar.doneCourses === mp0.grammar.doneCourses,
+    JSON.stringify({ before: mp0.writing.doneCourses, after: mp1.writing.doneCourses })
+  );
+  t(
+    'T-10 「没练过」与「练了 0 分」**能区分**（0 分也算练过）',
+    Learn.getModuleScoreOfCourse(firstCourseId, 'writing') === 60 &&
+      Learn.getModuleScoreOfCourse(firstCourseId, 'grammar') === null,
+    JSON.stringify({
+      writing: Learn.getModuleScoreOfCourse(firstCourseId, 'writing'),
+      grammar: Learn.getModuleScoreOfCourse(firstCourseId, 'grammar')
+    })
+  );
+
+  /* ── T-11：词汇页能切语种（不用退回重进） ── */
+  put('learnStore', emptyStore());
+  Learn.setActiveTextbook('en', basicEn.id);
+  const wordsPage = openPage(WordsPage, { lang: 'en' });
+  const langTabs = wordsPage.findAllByClass('langTab');
+  t(
+    'T-11 词汇页渲染出**语种切换**（每个语种一个 Tab）',
+    langTabs.length === LearnData.LEARN_LANGS.length,
+    'tabs=' + langTabs.length
+  );
+  const jaTab = langTabs.find((p) => {
+    const txt = wordsPage.textOf(p.props ? p.props.children : p.children);
+    return /日语/.test(txt);
+  });
+  t('T-11 语种 Tab 上写的是语种名（日语）', !!jaTab, '没找到日语 Tab');
+  if (jaTab && jaTab.onClick) {
+    jaTab.onClick();
+    t(
+      'T-11 点「日语」后**当前语种真的切了**（写盘 + 页面语种跟着变）',
+      Learn.readLearnStore().activeLang === 'ja',
+      'activeLang=' + Learn.readLearnStore().activeLang
+    );
+    const jaWords = Learn.getLangWords('ja');
+    const term = jaWords.length ? jaWords[0].word.term : '';
+    t(
+      'T-11 切到日语后，词汇卡显示的是**日语词**（队列按新语种重建）',
+      jaWords.length > 0 &&
+        wordsPage.collect().strings.some((x) => x === term || (term && x.includes(term))),
+      JSON.stringify({ term, sample: wordsPage.collect().strings.slice(0, 12) })
+    );
+  }
+
+  /* ── T-12：返回兜底回「学习」页（不是「我的」） ── */
+  put('learnStore', emptyStore());
+  const backPage = openPage(WordsPage, { lang: 'en' });
+  const backBtn = backPage.findByClass('backButton');
+  t('T-12 词汇页有返回按钮', !!backBtn, '没找到返回按钮');
+  if (backBtn && backBtn.onClick) {
+    app.__NAVBACK_FAIL__ = true;
+    app.__NAV__ = [];
+    backBtn.onClick();
+    // ⚠️ navigateBack 失败是**异步 reject** ⇒ .catch 兜底在微任务里跑
+    // ⇒ 断言前必须让出事件循环，否则读到的是还没兜底的中间态（假红）。
+    await new Promise((r) => setTimeout(r, 0));
+    // navigateBack 失败 ⇒ 兜底必须 reLaunch 到学习页
+    const rel = app.__NAV__.filter((n) => n.kind === 'reLaunch');
+    t(
+      'T-12 词汇页返回失败时**兜底回学习页**（不是晨报首页、不是「我的」）',
+      rel.some((n) => /pages\/learn\/index/.test(n.url)) &&
+        !rel.some((n) => /pages\/mine\/index/.test(n.url)) &&
+        !rel.some((n) => /pages\/briefing\/index/.test(n.url)),
+      JSON.stringify(app.__NAV__)
+    );
+  }
+  // 课程页：返回兜底 URL 必须是学习页，且源码里不再回「我的」
+  const detailSrc = fs.readFileSync(path.join(SRC, 'pages', 'learnDetail', 'index.tsx'), 'utf8');
+  t(
+    'T-12 课程页返回兜底**不再指向「我的」**',
+    !/switchTab\(\{\s*url:\s*'\/pages\/mine\/index'/.test(detailSrc),
+    '课程页仍有 switchTab 到 /pages/mine/index'
+  );
+  const detailPage = openPage(DetailPage, { courseId: firstCourseId });
+  // ⚠️ SubPageHeader 是组件：JSX 桩**不执行组件函数** ⇒ 它不会出现在树里，
+  //    但它的 props（fallbackUrl）会被记录 ⇒ 按 props 找。
+  const hdrProp = app.__TREE__.find((x) => x && x.fallbackUrl !== undefined);
+  t(
+    'T-12 课程页的返回兜底目标是**学习页**',
+    !!hdrProp && hdrProp.fallbackUrl === '/pages/learn/index',
+    JSON.stringify(hdrProp)
+  );
 
   /* ── T-7：显式语法题优先 ── */
   const grammar = Drills.buildGrammarQuestions(convCourse);

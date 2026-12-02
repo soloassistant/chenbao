@@ -9,6 +9,7 @@ import {
   getLangTextbooks,
   getActiveTextbookId,
   setActiveTextbook,
+  setActiveLang,
   gradeWord,
   gradeConsolidation,
   checkInToday,
@@ -49,7 +50,11 @@ function LearnWordsPage() {
   // 界面语言（取自语言 store：跟着全局语言切换走，与 learnDetail 同口径）
   const uiLang = useLanguageStore((s) => s.lang) as 'zh' | 'en';
 
-  const langId = (router.params.lang || 'en') as LearnLangId;
+  // ★ 2026-12-02：语种改为**可切换**（此前只有 ?lang= 一个入口，
+  // 进错语种只能退回学习页重进 ⇒ 用户在词汇页无法纠正）。
+  const [langId, setLangId] = useState<LearnLangId>(
+    () => (router.params.lang || 'en') as LearnLangId
+  );
   const lang = LEARN_LANGS.find((l) => l.id === langId) || LEARN_LANGS[0];
 
   const [queue, setQueue] = useState<LearnWord[]>([]);
@@ -74,6 +79,27 @@ function LearnWordsPage() {
   const [textbookId, setTextbookId] = useState<string>(() => getActiveTextbookId(langId));
   const textbook = textbooks.find((b) => b.id === textbookId) || textbooks[0] || null;
 
+  /**
+   * 切换语种：队列 / 教材 / 统计全部换成那个语种的。
+   * 同时写盘当前语种（setActiveLang）⇒ 回到学习页时看到的也是这个语种。
+   */
+  const handleLangChange = (id: LearnLangId) => {
+    if (id === langId) return;
+    setActiveLang(id);
+    setLangId(id);
+    setTextbookId(getActiveTextbookId(id));
+    setQueue([]);
+    setRoundWords([]);
+    setConsolidating(false);
+    setIndex(0);
+    setFlipped(false);
+    setDone(0);
+    setMastered(0);
+    setCombo(0);
+    setFinished(false);
+    buildQueue(id);
+  };
+
   /** 切换教材：写盘 + 重建队列（队列是按教材算的） */
   const handleTextbookChange = (id: string) => {
     if (!setActiveTextbook(langId, id)) return;
@@ -90,9 +116,9 @@ function LearnWordsPage() {
     buildQueue();
   };
 
-  /** 组装今天的队列：到期复习优先，再接新词 */
-  const buildQueue = useCallback(() => {
-    const q = getDailyWordQueue(langId);
+  /** 组装今天的队列：到期复习优先，再接新词（可指定语种：切语种时按新语种重建） */
+  const buildQueue = useCallback((targetLang?: LearnLangId) => {
+    const q = getDailyWordQueue(targetLang || langId);
     const list = [...q.reviewWords, ...q.newWords];
     setQueue(list);
     setRoundWords(list);
@@ -190,7 +216,9 @@ function LearnWordsPage() {
   const handleBack = useCallback(() => {
     const pages = Taro.getCurrentPages();
     if (pages.length > 1) {
-      Taro.navigateBack().catch(() => Taro.reLaunch({ url: '/pages/briefing/index' }));
+      // ★ 2026-12-02：兜底回**学习页**（此前回「晨报」首页 ⇒ 从词汇页退回后
+      // 落到一个跟语言学习无关的页面，等于把用户甩出去了）。
+      Taro.navigateBack().catch(() => Taro.reLaunch({ url: '/pages/learn/index' }));
       return;
     }
     Taro.reLaunch({ url: '/pages/learn/index' });
@@ -207,6 +235,19 @@ function LearnWordsPage() {
         <View className={styles.backButton} onClick={handleBack}>
           <Text className={styles.backIcon}>‹</Text>
           <Text className={styles.backText}>{t('common.back')}</Text>
+        </View>
+        {/* ★ 2026-12-02 语种切换：进错语种不用退回重进。 */}
+        <View className={styles.langTabs}>
+          {LEARN_LANGS.map((l) => (
+            <View
+              key={l.id}
+              className={classnames(styles.langTab, l.id === langId && styles.langTabActive)}
+              style={l.id === langId ? { background: lang.accent, borderColor: lang.accent } : undefined}
+              onClick={() => handleLangChange(l.id)}
+            >
+              <Text className={styles.langTabText}>{uiLang === 'en' ? l.nameEn : l.name}</Text>
+            </View>
+          ))}
         </View>
         {/* ★ 2026-12-02 教材维度：词汇页跟随当前教材，并可就地切换。
             换教材 ⇒ 队列、进度统计都换成那本教材的（进度按教材分开记）。 */}

@@ -190,8 +190,11 @@ function LearnDetailPage() {
   };
 
   const back = () => {
+    // ★ 2026-12-02：兜底回**学习页**。
+    // 改前兜底是 switchTab('/pages/mine/index')（「我的」是 tabBar 页）⇒
+    // 用户从课程页返回却被丢到个人中心，与语言学习毫无关系。
     Taro.navigateBack().catch(() => {
-      Taro.switchTab({ url: '/pages/mine/index' }).catch((err) =>
+      Taro.reLaunch({ url: '/pages/learn/index' }).catch((err) =>
         console.warn('[LearnDetail] back failed:', err)
       );
     });
