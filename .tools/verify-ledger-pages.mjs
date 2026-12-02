@@ -85,7 +85,9 @@ t('编辑既有账目时回填备注与日期', () => {
   return (hasNote && hasDate) || `note回填=${hasNote} date回填=${hasDate}`;
 });
 t('编辑态强制展开备注/日期行（否则用户看不到原值，一保存就被清空）', () => {
-  return /moreOpen\s*\|\|\s*editingId/.test(ledgerPage) || '编辑态没有强制展开';
+  // ⚠️ 判据要落在**渲染条件**上：`{moreOpen || editingId ? (` 这一处。
+  // 只查「moreOpen || editingId 出现过」会被折叠按钮上的同款表达式骗过。
+  return /\{moreOpen \|\| editingId \? \(/.test(ledgerPage) || '渲染条件上没有强制展开';
 });
 t('备注/日期输入的热区 ≥44px（SCSS 里用 44PX 实尺寸）', () => {
   const scss = fs.readFileSync(path.join(SRC, 'pages/ledger/index.module.scss'), 'utf8');
