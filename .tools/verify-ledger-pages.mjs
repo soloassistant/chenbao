@@ -51,8 +51,11 @@ t('api 门面的内置判定转发到数据层（不是自己写死）', () => {
   if (!m) return '找不到 apiLedgerIsBuiltinCategory 的实现';
   return /ledgerIsBuiltinCategory\(id\)/.test(m[1]) || `实现里没调用数据层: ${m[1].trim()}`;
 });
-t('记账页用 apiLedgerIsBuiltinCategory 决定是否渲染删除入口', () => {
-  return ledgerPage.includes('apiLedgerIsBuiltinCategory') || '页面没用 apiLedgerIsBuiltinCategory 判断';
+t('记账页在渲染处用 apiLedgerIsBuiltinCategory 决定是否渲染删除入口', () => {
+  // ⚠️ 只查「页面里出现过这个函数名」不够：那可能只是 import 还在（变异把调用换掉也照样通过）。
+  // 判据必须落在**渲染处**：内置分类 → 不渲染删除入口。
+  const guarded = /apiLedgerIsBuiltinCategory\(\s*c\.id\s*\)\s*\?/.test(ledgerPage);
+  return guarded === true || '删除入口的渲染处没有用 apiLedgerIsBuiltinCategory 判断';
 });
 
 const failed = cases.filter((c) => !c.ok);
