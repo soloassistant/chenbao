@@ -212,6 +212,11 @@ jobs:
         # ② 记账页不许给不可删除的内置分类渲染删除入口（点了必然失败）。
         # 判别力由 .tools/mutations-ledger-pages.mjs 的变异用例保证。
         run: npm run verify:ledger-pages
+      - name: 导出列提示与 CSV 表头逐列对齐
+        # 守的是「文案与数据各说各话」：改前提示说「含 id 与创建时间两列」，
+        # 实际 CSV 是 9 列（多出 categoryId / externalId）⇒ 用户按提示找不到列。
+        # 判据：把提示文案里的列名经显式映射后，与 CSV_HEADER 做双向集合比对（不多不少）。
+        run: npm run verify:ledger-export-hint
       - name: 晨报课堂自有化回归
         # 守的是「课堂是本仓自有的」：副本无外部品牌、云环境指向晨报自己的、
         # 四个入口都走本地副本、三张表有 DDL 交付。
