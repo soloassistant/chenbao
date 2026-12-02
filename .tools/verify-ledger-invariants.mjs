@@ -56,9 +56,25 @@ globalThis.__setMemo = (k, v) => { mem.set(k, JSON.stringify({ data: v === undef
 export default Taro;
 `;
 
+/**
+ * 被测模块的导出（追加一段取导出的尾巴）。
+ * ⚠️ 用 typeof 取：判别力自证时会拿**改动前**的 src 来跑，那时还没有 isBuiltinCategory ——
+ *   直接引用会 ReferenceError（harness 自身出错 ≠ 断言失败）。
+ */
 const TAIL = `
-globalThis.__ledger = { DEFAULT_CATEGORIES, isBuiltinCategory, ensureCategories, loadCategories,
-  loadEntries, loadRecords, addEntry, updateEntry, removeEntry, addCategory, removeCategory };
+globalThis.__ledger = {
+  DEFAULT_CATEGORIES: typeof DEFAULT_CATEGORIES !== 'undefined' ? DEFAULT_CATEGORIES : [],
+  isBuiltinCategory: typeof isBuiltinCategory === 'function' ? isBuiltinCategory : undefined,
+  ensureCategories: typeof ensureCategories === 'function' ? ensureCategories : undefined,
+  loadCategories: typeof loadCategories === 'function' ? loadCategories : undefined,
+  loadEntries: typeof loadEntries === 'function' ? loadEntries : undefined,
+  loadRecords: typeof loadRecords === 'function' ? loadRecords : undefined,
+  addEntry: typeof addEntry === 'function' ? addEntry : undefined,
+  updateEntry: typeof updateEntry === 'function' ? updateEntry : undefined,
+  removeEntry: typeof removeEntry === 'function' ? removeEntry : undefined,
+  addCategory: typeof addCategory === 'function' ? addCategory : undefined,
+  removeCategory: typeof removeCategory === 'function' ? removeCategory : undefined
+};
 `;
 
 const stubPlugin = {
