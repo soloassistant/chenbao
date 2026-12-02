@@ -130,14 +130,7 @@ export default [
     // ⑫ 模块级进度必须按模块算（不能所有模块都一样）
     label: '模块级进度不区分模块（所有模块共用单词口径）',
     file: 'src/utils/learn.ts',
-    from: `    const percent =
-      module === 'words'
-        ? totalWords
-          ? Math.round((learnedWords / totalWords) * 100)
-          : 0
-        : totalCourses
-          ? Math.round((doneCourses / totalCourses) * 100)
-          : 0;`,
+    from: `    const percent = totalCourses ? Math.round((doneCourses / totalCourses) * 100) : 0;`,
     to: '    const percent = totalWords ? Math.round((learnedWords / totalWords) * 100) : 0; /* MUT: 不分模块 */',
     cmd: 'node .tools/verify-learn-textbook-modules.mjs'
   },
