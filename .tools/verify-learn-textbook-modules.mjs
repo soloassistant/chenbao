@@ -238,6 +238,8 @@ import * as WordsPage from '@/pages/learnWords/index';
 import * as Learn from '@/utils/learn';
 import * as LearnData from '@/data/learn';
 import * as Drills from '@/utils/learnDrills';
+import WritingDrill from '@/pages/learnDetail/WritingDrill';
+globalThis.__WRITING_DRILL__ = WritingDrill;
 globalThis.__LEARN_PAGE__ = LearnPage.default;
 globalThis.__DETAIL_PAGE__ = DetailPage.default;
 globalThis.__WORDS_PAGE__ = WordsPage.default;
@@ -590,6 +592,90 @@ if (app) {
     empty === 0,
     `empty=${empty}`
   );
+
+  /* ── T-8：写作模块**真的能写、能提交、能看到分数** ──
+   * ⚠️ 为什么直接调用组件而不是从页面上找：
+   *   门禁的 JSX 桩只**记录**元素，不执行子组件函数（React 才做这件事）
+   *   ⇒ 页面上只会看到 <WritingDrill .../> 这个元素，看不到它内部的输入框。
+   *   所以这里按 React 的做法**直接调用组件**（等价于渲染它）。 */
+  put('learnStore', emptyStore());
+  const WritingDrill = app.__WRITING_DRILL__;
+  app.__TREE__ = [];
+  app.__resetHooks();
+  // 重渲染要**真的重跑组件**（React 的行为）：状态变了界面才变，
+  // 否则门禁看到的永远是首帧（提交后看不到分数）。
+  const writeProps = {
+    course: enConv.levels[0].courses[0],
+    accent: '#2F6DB5',
+    best: 0
+  };
+  app.__RERENDER__ = () => {
+    app.__TREE__ = [];
+    app.__beginRender();
+    WritingDrill(writeProps);
+  };
+  WritingDrill(writeProps);
+  const writePage = {
+    collect: () => {
+      const out = { strings: [], classes: [] };
+      const walk = (node, o) => {
+        if (node === null || node === undefined) return;
+        if (typeof node === 'string' || typeof node === 'number') { o.strings.push(String(node)); return; }
+        if (Array.isArray(node)) { node.forEach((n) => walk(n, o)); return; }
+        if (typeof node === 'object') {
+          if (node.props) { walk(node.props, o); return; }
+          for (const k of Object.keys(node)) {
+            const v = node[k];
+            if (k === 'children') walk(v, o);
+            else if (k === 'className' && typeof v === 'string') o.classes.push(v);
+            else if (typeof v === 'string' || typeof v === 'number') o.strings.push(String(v));
+          }
+        }
+      };
+      for (const props of app.__TREE__) walk(props, out);
+      return out;
+    },
+    findByClass: (needle) => {
+      const has = (cls) => String(cls || '').split(/\s+/).includes(needle);
+      return app.__TREE__.find((p) => has(p.className)) || null;
+    }
+  };
+  const writeInput = writePage.findByClass('writeInput');
+  t(
+    'T-8 写作练习渲染出**输入框**（用户能真的写）',
+    !!writeInput,
+    JSON.stringify(writePage.collect().classes.slice(0, 18))
+  );
+  const submitBtn = writePage.findByClass('btnPrimary');
+  t('T-8 写作练习有「提交」按钮', !!submitBtn, '没找到提交按钮');
+  if (writeInput && submitBtn) {
+    // ⚠️ 每次交互后都要**重新取一次节点**：
+    // 重新渲染后，旧的 onClick 闭包捕获的是**上一次渲染的 state**（旧 draft），
+    // 拿旧节点去点 ⇒ 点到的是空句（门禁会误判成"写完不给分"）。
+    const setVal = (v) => {
+      const input = writePage.findByClass('writeInput');
+      if (input && input.onInput) input.onInput({ detail: { value: v } });
+    };
+    const clickSubmit = () => {
+      const btn = writePage.findByClass('btnPrimary');
+      if (btn && btn.onClick) btn.onClick({});
+    };
+    setVal('');
+    clickSubmit();
+    t(
+      'T-8 什么都没写就提交 ⇒ **不出现分数**（空句不给分）',
+      !writePage.collect().strings.some((x) => /\d+%/.test(x)),
+      JSON.stringify(writePage.collect().strings.slice(0, 10))
+    );
+    setVal(tasks[0].reference);
+    clickSubmit();
+    const after = writePage.collect().strings;
+    t(
+      'T-8 照着参考句提交 ⇒ **出现相似度分数**（写完真的判分了）',
+      after.some((x) => /\d+%/.test(x)),
+      JSON.stringify(after.slice(0, 14))
+    );
+  }
 
   /* ── T-7：显式语法题优先 ── */
   const grammar = Drills.buildGrammarQuestions(convCourse);
