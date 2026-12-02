@@ -19,7 +19,8 @@ import {
   apiLedgerRemove,
   apiLedgerRemoveCategory,
   apiLedgerSaveBudget,
-  apiLedgerUpdate
+  apiLedgerUpdate,
+  apiLedgerUpdateCategory
 } from '@/services/api';
 import type { LedgerBudget, LedgerCategory, LedgerEntry, LedgerKind } from '@/types';
 import { syncNow } from '@/services/cloudSync';
@@ -56,6 +57,18 @@ function budgetRatio(used: number, limit?: number): number {
 }
 
 /**
+ * 分类图标候选（2026-12-02）。
+ * 改前自建分类的图标永远是默认的 📦/📥（addCategory 硬编码）⇒ 用户没法区分
+ * 「自己建的餐饮」和「自己建的另一个分类」。
+ * 选一组覆盖常见消费/收入场景的 emoji；不引第三方图标库（一个 emoji 字体就够，
+ * 免得多几 MB 的首屏体积）。
+ */
+const CATEGORY_ICONS = [
+  '🍜', '🍚', '☕', '🍺', '🛒', '🚌', '🚇', '🚗', '⛽', '🏠',
+  '🔁', '🎮', '🎬', '💊', '📚', '✈️', '🏋️', '🎁', '💰', '📈'
+] as const;
+
+/**
  * 记账页。
  *
  * 设计取向：**首笔账只要两步**（金额 + 分类），备注/日期都可留空。
@@ -85,6 +98,10 @@ function LedgerPage() {
   const [exportBusy, setExportBusy] = useState(false);
   /** 预算编辑弹窗：记录正在编辑哪一档，null = 关闭 */
   const [budgetEdit, setBudgetEdit] = useState<'daily' | 'monthly' | null>(null);
+  /** 正在改名的分类（2026-12-02）；null = 没在改名 */
+  const [renameTarget, setRenameTarget] = useState<LedgerCategory | null>(null);
+  /** 正在换图标的分类 id（2026-12-02）；null = 没在换图标 */
+  const [iconTarget, setIconTarget] = useState<string | null>(null);
   /** 2026-11-03：正在编辑的账目 id。点行进入编辑，金额/分类回填到首屏录入区，FAB 变成「保存」。 */
   const [editingId, setEditingId] = useState<string | null>(null);
 
@@ -327,6 +344,42 @@ function LedgerPage() {
       setCategories(await apiLedgerCategories());
     },
     [t]
+  );
+
+  /** 改名 / 换图标的入口（2026-12-02）：只对自建分类开放 */
+  const openRename = useCallback((c: LedgerCategory) => {
+    setRenameTarget(c);
+  }, []);
+
+  const confirmRename = useCallback(
+    async (value: string) => {
+      if (!renameTarget) return;
+      const updated = await apiLedgerUpdateCategory(renameTarget.id, { name: value });
+      if (!updated) {
+        Taro.showToast({
+          title: value.trim() ? t('ledger.catNameDuplicate') : t('ledger.catUpdateFailed'),
+          icon: 'none'
+        });
+        return;
+      }
+      setRenameTarget(null);
+      setCategories(await apiLedgerCategories());
+    },
+    [renameTarget, t]
+  );
+
+  const pickIcon = useCallback(
+    async (icon: string) => {
+      if (!iconTarget) return;
+      const updated = await apiLedgerUpdateCategory(iconTarget, { icon });
+      setIconTarget(null);
+      if (!updated) {
+        Taro.showToast({ title: t('ledger.catUpdateFailed'), icon: 'none' });
+        return;
+      }
+      setCategories(await apiLedgerCategories());
+    },
+    [iconTarget, t]
   );
 
   // 导出：ActionSheet 选 CSV / JSON → apiLedgerExport → 四态各自 toast。
@@ -698,9 +751,17 @@ function LedgerPage() {
                       {/* 内置分类不可删除（data/ledger.ts removeCategory）⇒ 不给一个
                           点了必然失败的按钮；想整理分类的用户删的是自己建的分类。 */}
                       {apiLedgerIsBuiltinCategory(c.id) ? null : (
-                        <Text className={styles.delBtn} onClick={() => void delCat(c.id)}>
-                          {t('ledger.delete')}
-                        </Text>
+                        <View className={styles.manageActions}>
+                          <Text className={styles.manageAction} onClick={() => openRename(c)}>
+                            {t('ledger.renameCat')}
+                          </Text>
+                          <Text className={styles.manageAction} onClick={() => setIconTarget(c.id)}>
+                            {t('ledger.catIcon')}
+                          </Text>
+                          <Text className={styles.delBtn} onClick={() => void delCat(c.id)}>
+                            {t('ledger.delete')}
+                          </Text>
+                        </View>
                       )}
                     </View>
                   ))}
@@ -776,6 +837,38 @@ function LedgerPage() {
         onConfirm={(value) => void saveBudget(value)}
         onCancel={() => setBudgetEdit(null)}
       />
+
+      {/* 分类改名（2026-12-02）：只对**自建分类**开放（内置分类名是冲突摘要的事实源）。
+          说明里提醒一句：导出用 JSON 才能保留分类对应关系（CSV 按分类名匹配）。 */}
+      <PromptModal
+        visible={renameTarget !== null}
+        title={t('ledger.renameCatTitle')}
+        description={t('ledger.renameCatDesc')}
+        placeholder={t('ledger.newCatPlaceholder')}
+        initialValue={renameTarget ? renameTarget.name : ''}
+        confirmText={t('ledger.renameCat')}
+        cancelText={t('cancel')}
+        onConfirm={(value) => void confirmRename(value)}
+        onCancel={() => setRenameTarget(null)}
+      />
+
+      {/* 分类图标选择（2026-12-02）：自建分类的图标此前永远是默认的 📦/📥 */}
+      {iconTarget ? (
+        <View className={styles.mask} onClick={() => setIconTarget(null)}>
+          <View className={styles.sheet} onClick={(e) => e.stopPropagation()}>
+            <Text className={styles.sheetTitle}>{t('ledger.catIconTitle')}</Text>
+            <ScrollView className={styles.catGrid} scrollY>
+              <View className={styles.iconGrid}>
+                {CATEGORY_ICONS.map((ic) => (
+                  <Text key={ic} className={styles.iconCell} onClick={() => void pickIcon(ic)}>
+                    {ic}
+                  </Text>
+                ))}
+              </View>
+            </ScrollView>
+          </View>
+        </View>
+      ) : null}
       <FlowNextSteps from='ledger' avoidFab />
     </View>
   );

@@ -157,6 +157,46 @@ t('inbox 页的「已记 N 笔」走 t()', () => {
   return usesT && noHard && !hard || `t()=${usesT} 还硬编码=${!noHard}`;
 });
 
+/* 分类改名 / 换图标入口（2026-12-02 第四轮） */
+t('记账页有分类改名入口（渲染处调 openRename）', () => {
+  // ⚠️ 判据落在**渲染处**的调用上：只查「页面里出现过 openRename」会被
+  // 「把 onClick 换成空函数」骗过（函数定义还在页面里）。
+  return /onClick=\{\(\) => openRename\(c\)\}/.test(ledgerPage) || '没有改名入口（渲染处没调用 openRename）';
+});
+t('记账页有分类图标选择（渲染处调 setIconTarget + CATEGORY_ICONS）', () => {
+  const call = /onClick=\{\(\) => setIconTarget\(c\.id\)\}/.test(ledgerPage);
+  const list = ledgerPage.includes('CATEGORY_ICONS');
+  return call && list || `call=${call} list=${list}`;
+});
+t('改名/换图标走 apiLedgerUpdateCategory', () => {
+  return ledgerPage.includes('apiLedgerUpdateCategory') || '页面没调用更新分类的 api';
+});
+t('改名/换图标入口只对非内置分类渲染（内置分类名是冲突摘要的事实源）', () => {
+  const guard = ledgerPage.indexOf('apiLedgerIsBuiltinCategory(c.id) ? null :');
+  const actions = ledgerPage.indexOf('styles.manageActions');
+  return guard >= 0 && actions > guard || `guard=${guard} actions=${actions}`;
+});
+t('分类改名/图标相关的 i18n 键中英都有且非空', () => {
+  const zh = readSrc('store/language.ts');
+  const en = readSrc('store/language.en.ts');
+  const keys = [
+    'ledger.renameCat',
+    'ledger.renameCatTitle',
+    'ledger.renameCatDesc',
+    'ledger.catIcon',
+    'ledger.catIconTitle',
+    'ledger.catNameDuplicate',
+    'ledger.catUpdateFailed'
+  ];
+  const missing = [];
+  for (const k of keys) {
+    const z = new RegExp(`'${k.replace('.', '\\.')}':\\s*'([^']*)'`).exec(zh);
+    const e = new RegExp(`'${k.replace('.', '\\.')}':\\s*'([^']*)'`).exec(en);
+    if (!z || !e || !z[1].trim() || !e[1].trim()) missing.push(k);
+  }
+  return missing.length === 0 || `缺/空: ${missing.join(', ')}`;
+});
+
 const failed = cases.filter((c) => !c.ok);
 for (const c of cases) console.log(`${c.ok ? 'PASS' : 'FAIL'}  ${c.name}${c.ok ? '' : `  —— ${c.detail}`}`);
 console.log(`\n${cases.length - failed.length}/${cases.length} 通过`);

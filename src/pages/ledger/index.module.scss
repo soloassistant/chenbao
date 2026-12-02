@@ -614,6 +614,44 @@ $fab-right-1200: max(48PX, calc((100vw - 1408PX) / 2)); // = max(32+16, (100vw-1
   padding: 6rpx $spacing-xs;
 }
 
+/* 分类管理行的操作区（改名 / 换图标 / 删除）—— 2026-12-02 */
+.manageActions {
+  display: flex;
+  gap: $spacing-xs;
+  align-items: center;
+  margin-left: auto;
+}
+
+.manageAction {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+  padding: 6rpx $spacing-xs;
+  /* 可点区域 ≥44px（2026-11-21 起统一口径） */
+  min-height: 44PX;
+  display: inline-flex;
+  align-items: center;
+}
+
+.iconGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-xs;
+  padding: $spacing-xs 0;
+}
+
+.iconCell {
+  font-size: 28PX;
+  line-height: 1;
+  width: 44PX;
+  height: 44PX;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: $radius-button;
+  background: $color-bg-card;
+  border: 1rpx solid $color-border;
+}
+
 .addCatRow {
   display: flex;
   gap: $spacing-xs;
