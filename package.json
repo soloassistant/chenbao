@@ -28,6 +28,7 @@
     "verify:ledger-import": "node .tools/verify-ledger-import.mjs",
     "verify:ledger-import-p0": "node .tools/verify-ledger-import-p0.mjs",
     "verify:ledger-invariants": "node .tools/verify-ledger-invariants.mjs",
+    "verify:ledger-shards": "node .tools/verify-ledger-shards.mjs",
     "verify:ledger-input": "node .tools/verify-ledger-input.mjs",
     "verify:ledger-pages": "node .tools/verify-ledger-pages.mjs",
     "verify:ledger-export-hint": "node .tools/verify-ledger-export-hint.mjs",
