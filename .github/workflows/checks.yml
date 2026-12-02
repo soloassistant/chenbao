@@ -661,6 +661,10 @@ jobs:
         # 判别力自证：LEARN_SRC=<改动前的 src> 跑同一脚本必须 FAIL。
         run: npm run verify:learn-domain
 
+      - name: 语言学习 · 词汇记忆闭环门禁（还没记住⇒进复习队列 / 再来一轮不是空按钮 / 巩固轮不占额度 / 队列为空如实说明 / 本轮进度不重置 / 发音按钮）
+        # 判别力自证：LEARN_SRC=<改动前的 src> 跑同一脚本必须 FAIL
+        run: npm run verify:learn-words-loop
+
       - name: 数据库迁移门禁（v12：RLS / DDL / 幂等 / 列一致性）
         run: npm run verify:db-migrations
 

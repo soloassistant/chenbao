@@ -136,6 +136,25 @@
   text-align: center;
 }
 
+/* 发音按钮（2026-12-02）：端不支持该语种时不渲染
+   ⇒ 命中区给足 44PX，且独立于卡牌点击（stopPropagation） */
+.speakBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44PX;
+  min-width: 44PX;
+  padding: 0 $spacing-sm;
+  border-radius: $radius-button;
+  background: $color-bg-hover;
+  cursor: pointer;
+}
+
+.speakBtnText {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
 .flipHint {
   margin-top: $spacing-md;
   font-size: $font-size-xs;

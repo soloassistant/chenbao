@@ -5,9 +5,9 @@ import classnames from 'classnames';
 import EmptyState from '@/components/EmptyState';
 import SubPageHeader from '@/components/SubPageHeader';
 import { LEARN_LANGS, findCourse, learnCourseTitle } from '@/data/learn';
-import { getCourseProgress, markWords, setCourseCompleted, getDrillScore, learnText, LearnLangId } from '@/utils/learn';
+import { getCourseProgress, markWords, markWordForReview, setCourseCompleted, getDrillScore, learnText, LearnLangId } from '@/utils/learn';
 import { langToTts } from '@/utils/learnDrills';
-import { isTtsLangSupported, stopSpeak } from '@/utils/tts';
+import { isTtsLangSupported, startSpeak, stopSpeak } from '@/utils/tts';
 import { pressableProps } from '@/utils/a11y';
 import { useT, useLanguageStore } from '@/store/language';
 import { brandVars, themeModeClass, useThemeMode, useThemeStore } from '@/store/theme';
@@ -112,6 +112,21 @@ function LearnDetailPage() {
     setMode(next);
   };
 
+  /** ★ 2026-12-02：单词卡加**发音**（改前单词模式只有听力 Tab 有声音，
+   * 用户在单词卡上看不到读音 ⇒ 无法确认怎么读；百词斩/多邻国的核心体验缺失）。
+   * 端不支持该语种时不出按钮（weapp 端 ja/ko 无发音能力）。 */
+  const speakWord = (text: string) => {
+    if (!audioSupported || !text) return;
+    stopSpeak();
+    startSpeak(
+      [text],
+      {
+        onError: (msg) => Taro.showToast({ title: msg, icon: 'none' })
+      },
+      { lang: ttsLang, rate: 0.9, scene: 'learning' }
+    );
+  };
+
   const handleMark = (isKnown: boolean) => {
     if (!word) return;
     const next = new Set(learned);
@@ -123,6 +138,11 @@ function LearnDetailPage() {
       // 掌握集**单调**：不再 delete(word.id)（改前会把这个词从 learned 里删掉，
       // 于是「已通关的课」被打回未通关、下一关重新上锁、路径倒退）。
       nextForgot.add(word.id);
+      // ★ 2026-12-02：点「还没记住」时**真的把它排进复习队列**（写 SRS）。
+      // 改前只写课程进度里的 forgotten，而词汇页的今日队列只认 SRS
+      // ⇒ 界面写着「已排进复习」，实际这个词再也不会出现在词汇页队列里
+      // ⇒ 学习闭环断裂（承诺与行为不一致）。现在两条路径都写 ⇒ 文案为真。
+      markWordForReview(word.id);
     }
     setLearned(next);
     setForgotten(nextForgot);
@@ -191,12 +211,23 @@ function LearnDetailPage() {
         {/* 单词卡：点按翻转 */}
         <View className={styles.cardWrap} onClick={() => setFlipped(!flipped)}>
           <View className={classnames(styles.card, flipped && styles.cardFlipped)}>
-            {!flipped ? (
+              {!flipped ? (
               <View className={styles.cardFront}>
                 <Text className={styles.term} style={{ color: accentText }}>
                   {word.term}
                 </Text>
                 {word.reading ? <Text className={styles.reading}>{word.reading}</Text> : null}
+                {audioSupported ? (
+                  <View
+                    className={styles.speakBtn}
+                    onClick={(e) => {
+                      e.stopPropagation?.();
+                      speakWord(word.term);
+                    }}
+                  >
+                    <Text className={styles.speakBtnText}>🔊 {t('learn.speakPlay')}</Text>
+                  </View>
+                ) : null}
                 <Text className={styles.flipHint}>{t('learn.tapToFlip')}</Text>
               </View>
             ) : (

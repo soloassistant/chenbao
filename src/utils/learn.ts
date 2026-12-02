@@ -148,6 +148,18 @@ export interface LearnTextPack {
   mockExamNoBank: string;
   /** 「还没记住」的词数提示 */
   forgottenHint: string;
+  /** 词汇卡发音按钮（无障碍标签） */
+  wordSpeak: string;
+  /** 巩固轮标题：本轮已学完，再练一遍刚学的词 */
+  consolidateTitle: string;
+  /** 巩固轮提示：这一轮不消耗当日新词/复习额度 */
+  consolidateHint: string;
+  /** 今日新词额度已用完 */
+  quotaNewDone: string;
+  /** 今日复习额度已用完 */
+  quotaReviewDone: string;
+  /** 今天的队列一开始就是空的（如实说明，不假装「学完了」） */
+  queueEmptyToday: string;
 }
 
 export const LEARN_TEXT: Record<LearnUiLang, LearnTextPack> = {
@@ -158,7 +170,13 @@ export const LEARN_TEXT: Record<LearnUiLang, LearnTextPack> = {
     pathStart: '零基础从这里开口，先迈出第一步',
     qbProgressBroken: '题库练习进度读取失败（数据损坏或版本不符），本板块暂不可用。',
     mockExamNoBank: '本地题库里还没有能组卷的题，先去题库导入或载入示例题。',
-    forgottenHint: '还没记住 {n} 个（已排进复习）'
+    forgottenHint: '还没记住 {n} 个（已排进复习）',
+    wordSpeak: '朗读',
+    consolidateTitle: '再来一轮',
+    consolidateHint: '这一轮复习刚学过的词，不消耗今日新词额度',
+    quotaNewDone: '今日新词额度已用完（{limit} 个），明天再来',
+    quotaReviewDone: '今日复习额度已用完（{limit} 个）',
+    queueEmptyToday: '今天没有到期的词了，明天再来'
   },
   en: {
     pathContinue: 'You have mastered {learned}/{total} words — finish this lesson',
@@ -168,7 +186,13 @@ export const LEARN_TEXT: Record<LearnUiLang, LearnTextPack> = {
     qbProgressBroken:
       'Question-bank progress could not be read (corrupt data or unsupported version). This section is unavailable.',
     mockExamNoBank: 'No questions in your local bank can make an exam yet — import or seed the question bank first.',
-    forgottenHint: '{n} not remembered yet (queued for review)'
+    forgottenHint: '{n} not remembered yet (queued for review)',
+    wordSpeak: 'Play pronunciation',
+    consolidateTitle: 'Another round',
+    consolidateHint: 'This round reviews the words you just learned — no new-word quota used',
+    quotaNewDone: "Today's new-word quota is used up ({limit}); come back tomorrow",
+    quotaReviewDone: "Today's review quota is used up ({limit})",
+    queueEmptyToday: 'No words are due today — come back tomorrow'
   }
 };
 
@@ -638,6 +662,56 @@ export function addDrillResult(courseId: string, kind: DrillKind, scorePct: numb
       const known = grade === 'good' || grade === 'easy';
       markWords(courseId, [wordId], known);
     }
+    return next;
+  }
+
+  /**
+   * 巩固轮评分（「再来一轮」用）：**不写 SRS 阶段、不占每日额度**。
+   *
+   * ★ 2026-12-02：巩固轮的语义是"再练一遍刚学的词"，不是新的学习量。
+   * 改前若复用 gradeWord：① 同一天反复评「记住了」会把阶段一路推高
+   *   ⇒ 一个词当天下午就变成"已掌握"（掌握度虚高）；
+   *   ② 每次评分都吃当日新词/复习额度 ⇒ 用户点一次「再来一轮」就把额度吃掉，
+   *   当天该学的新词被挤掉。
+   * 现在：只有评「忘了 / 有点难」才把词排回复习队列（不推阶段、不占额度）；
+   * 评「记住了 / 太简单」只记课程进度，不动 SRS。
+   */
+  export function gradeConsolidation(
+    wordId: string,
+    grade: SrsGrade,
+    courseId?: string,
+    now: number = Date.now()
+  ): SrsState | undefined {
+    if (grade === 'forgot' || grade === 'hard') {
+      return markWordForReview(wordId, now);
+    }
+    if (courseId) {
+      markWords(courseId, [wordId], true);
+    }
+    return undefined;
+  }
+
+  /**
+   * 把一个词排进**复习队列**（课程页「还没记住」用）。
+   *
+   * ★ 2026-12-02：改前课程页点「还没记住」只写课程进度里的 forgotten，
+   * 而词汇页的今日队列**只认 SRS**（getDailyWordQueue 只看 store.words）
+   * ⇒ 界面写着「已排进复习」，实际这个词再也不会出现在词汇页的队列里
+   * ⇒ 学习闭环断裂（承诺与行为不一致）。
+   *
+   * 现在：写一条 SRS 状态，口径与「评『忘了』」一致（阶段清零、10 分钟后再见），
+   * 且落在**重新学习窗口**内 ⇒ 今天的词汇页队列里真的能看到它。
+   *
+   * 不占用「每日新词配额」：这不是词汇页队列发的新词，
+   * 只是把一个已在课程里见过的词标记为待复习（否则用户会凭空少 12 个新词）。
+   */
+  export function markWordForReview(wordId: string, now: number = Date.now()): SrsState {
+    const store = readLearnStore();
+    const words = store.words || {};
+    const next = srsNext(words[wordId], 'forgot', now);
+    words[wordId] = next;
+    store.words = words;
+    writeLearnStore(store);
     return next;
   }
 

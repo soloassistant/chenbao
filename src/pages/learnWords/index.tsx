@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { View, Text } from '@tarojs/components';
 import Taro, { useDidShow, useRouter } from '@tarojs/taro';
 import classnames from 'classnames';
@@ -7,11 +7,17 @@ import {
   getDailyWordQueue,
   getLangWordStats,
   gradeWord,
+  gradeConsolidation,
   checkInToday,
   addXp,
-  nextQueueAfterGrade
+  nextQueueAfterGrade,
+  learnText,
+  DAILY_NEW_LIMIT,
+  DAILY_REVIEW_LIMIT
 } from '@/utils/learn';
-import { useT } from '@/store/language';
+import { langToTts } from '@/utils/learnDrills';
+import { isTtsLangSupported, startSpeak, stopSpeak } from '@/utils/tts';
+import { useT, useLanguageStore } from '@/store/language';
 import { brandVars, themeModeClass, useThemeMode, useThemeStore } from '@/store/theme';
 import styles from './index.module.scss';
 
@@ -25,12 +31,20 @@ import styles from './index.module.scss';
  *  · 结果留在 SRS 里 ⇒ 明天打开还会遇到今天"忘了"的词
  *  · ★ 2026-11-29（P1-3）：评「忘了」的词**本轮就会再出现一次**
  *    （就地重新入队，见 handleGrade）—— 与页脚「今天标『忘了』的词今晚还会出现」一致。
+ *  · ★ 2026-12-02：
+ *      ① 「再来一轮」不再是空按钮 —— 改走**巩固轮**（复习刚学过的词），
+ *         巩固轮不消耗当日新词/复习额度，也不推进 SRS 阶段（避免同一天把词刷成"已掌握"）。
+ *      ② 卡片加了**发音**（TTS），端不支持该语种时不出按钮（weapp 端 ja/ko 无发音能力）。
+ *      ③ 队列一开始就是空的时**如实说明**（今天没到期的词），并显示今日额度用了多少。
+ *      ④ 离开页面再回来**不重置本轮进度**（原先 useDidShow 每次都重建队列并清零计数）。
  */
 function LearnWordsPage() {
   const t = useT();
   const router = useRouter();
   const theme = useThemeStore((s) => s.theme);
   const { resolved } = useThemeMode();
+  // 界面语言（取自语言 store：跟着全局语言切换走，与 learnDetail 同口径）
+  const uiLang = useLanguageStore((s) => s.lang) as 'zh' | 'en';
 
   const langId = (router.params.lang || 'en') as LearnLangId;
   const lang = LEARN_LANGS.find((l) => l.id === langId) || LEARN_LANGS[0];
@@ -42,35 +56,53 @@ function LearnWordsPage() {
   const [mastered, setMastered] = useState(0);
   const [combo, setCombo] = useState(0);
   const [finished, setFinished] = useState(false);
+  /** 本轮词表（巩固轮的来源） */
+  const [roundWords, setRoundWords] = useState<LearnWord[]>([]);
+  /** 当前这一轮是不是「巩固轮」（复习刚学的词，不消耗额度、不推进 SRS 阶段） */
+  const [consolidating, setConsolidating] = useState(false);
+  /** 是否已经建过队列（避免 useDidShow 反复重建 ⇒ 本轮统计被清零） */
+  const builtRef = useRef(false);
+
+  const ttsLang = langToTts(langId);
+  const audioSupported = isTtsLangSupported(ttsLang);
 
   /** 组装今天的队列：到期复习优先，再接新词 */
   const buildQueue = useCallback(() => {
     const q = getDailyWordQueue(langId);
     const list = [...q.reviewWords, ...q.newWords];
     setQueue(list);
+    setRoundWords(list);
+    setConsolidating(false);
     setIndex(0);
     setFlipped(false);
     setDone(0);
     setMastered(0);
     setCombo(0);
     setFinished(list.length === 0);
-    if (list.length === 0) {
-      // 没有到期的词也没有新词时，如实说明（而不是空白页）
-      setFinished(true);
-    }
+    builtRef.current = true;
   }, [langId]);
 
   useDidShow(() => {
+    // ★ 2026-12-02：只在第一次进入时建队列。
+    // 改前每次 useDidShow 都重建队列并把 done/mastered/combo 清零
+    // ⇒ 用户中途离开再回来，本轮进度（已学几个、连击）全部归零。
+    if (builtRef.current) return;
     buildQueue();
   });
 
   const stats = useMemo(() => getLangWordStats(langId), [langId, queue.length]);
+  const quota = useMemo(() => getDailyWordQueue(langId), [langId, queue.length, done]);
   const current = queue[index];
 
   const handleGrade = (grade: 'forgot' | 'hard' | 'good' | 'easy') => {
     if (!current) return;
-    const q = getDailyWordQueue(langId);
-    gradeWord(current.id, grade, q.courseOf[current.id]);
+    if (consolidating) {
+      // 巩固轮：不写 SRS 阶段、不占额度；只有「忘了 / 有点难」才回到复习队列。
+      gradeConsolidation(current.id, grade);
+    } else {
+      const q = getDailyWordQueue(langId);
+      gradeWord(current.id, grade, q.courseOf[current.id]);
+    }
     // XP 只在**真实学习动作**后加（评了一个词）：记住了/太简单算 5 分，其余 2 分。
     // 不做签到送分、不做"打开页面就送"——那样 XP 就不是学习量的度量了。
     addXp(grade === 'good' || grade === 'easy' ? 5 : 2);
@@ -97,6 +129,40 @@ function LearnWordsPage() {
     }
   };
 
+  /**
+   * ★ 2026-12-02：完成页的「再来一轮」改走**巩固轮**。
+   * 改前是什么行为：按钮调 buildQueue() 重算当日队列，而当日新词额度已被本轮吃光、
+   * 评「记住了」的词到期时间在未来 ⇒ 重建出来的队列**必为空** ⇒ 点了毫无反应，
+   * 用户以为功能坏了。
+   * 现在：巩固轮直接复用**本轮刚学过的词表**（roundWords），
+   * 且不消耗当日新词/复习额度、不推进 SRS 阶段（同一天不该把词刷成"已掌握"）。
+   */
+  const startConsolidation = useCallback(() => {
+    const list = roundWords;
+    if (!list.length) return;
+    setQueue(list);
+    setConsolidating(true);
+    setIndex(0);
+    setFlipped(false);
+    setDone(0);
+    setMastered(0);
+    setCombo(0);
+    setFinished(false);
+  }, [roundWords]);
+
+  /** 发音：TTS（端不支持该语种时按钮不出现，weapp 端 ja/ko 无该语种发音能力） */
+  const speak = useCallback(() => {
+    if (!current || !audioSupported) return;
+    stopSpeak();
+    startSpeak(
+      [current.term],
+      {
+        onError: (msg) => Taro.showToast({ title: msg, icon: 'none' })
+      },
+      { lang: ttsLang, rate: 0.9, scene: 'learning' }
+    );
+  }, [current, audioSupported, ttsLang]);
+
   const handleBack = useCallback(() => {
     const pages = Taro.getCurrentPages();
     if (pages.length > 1) {
@@ -108,6 +174,8 @@ function LearnWordsPage() {
 
   const total = queue.length;
   const percent = total > 0 ? Math.round((done / total) * 100) : 0;
+  const newQuotaUsed = DAILY_NEW_LIMIT - quota.newQuotaLeft;
+  const reviewQuotaUsed = DAILY_REVIEW_LIMIT - quota.reviewQuotaLeft;
 
   return (
     <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>
@@ -131,12 +199,37 @@ function LearnWordsPage() {
 
       {finished ? (
         <View className={styles.finishCard}>
-          <Text className={styles.finishIcon}>🎉</Text>
-          <Text className={styles.finishTitle}>{t('learnWords.finishTitle')}</Text>
-          <Text className={styles.finishSub}>
-            {t('learnWords.finishMastered', { mastered: mastered, total: total })}
+          <Text className={styles.finishIcon}>{total === 0 ? '📭' : '🎉'}</Text>
+          {/* ★ 2026-12-02：队列一开始就是空的 ⇒ 如实说「今天没有到期的词」，
+           * 而不是显示「这轮学完啦」+ 0/0（看起来像学完了，其实是压根没东西可学）。 */}
+          <Text className={styles.finishTitle}>
+            {total === 0
+              ? learnText(uiLang, 'queueEmptyToday')
+              : consolidating
+                ? learnText(uiLang, 'consolidateTitle')
+                : t('learnWords.finishTitle')}
           </Text>
-          <Text className={styles.finishSub}>{t('learnWords.finishHint')}</Text>
+          {total > 0 ? (
+            <Text className={styles.finishSub}>
+              {t('learnWords.finishMastered', { mastered: mastered, total: total })}
+            </Text>
+          ) : null}
+          {consolidating ? (
+            <Text className={styles.finishSub}>{learnText(uiLang, 'consolidateHint')}</Text>
+          ) : (
+            <Text className={styles.finishSub}>{t('learnWords.finishHint')}</Text>
+          )}
+          {/* 今日额度用了多少（如实展示，别让用户以为「没词了」是数据丢了） */}
+          {newQuotaUsed > 0 ? (
+            <Text className={styles.finishSub}>
+              {learnText(uiLang, 'quotaNewDone', { limit: DAILY_NEW_LIMIT })}
+            </Text>
+          ) : null}
+          {reviewQuotaUsed > 0 ? (
+            <Text className={styles.finishSub}>
+              {learnText(uiLang, 'quotaReviewDone', { limit: DAILY_REVIEW_LIMIT })}
+            </Text>
+          ) : null}
           <View className={styles.statsRow}>
             <View className={styles.statItem}>
               <Text className={styles.statNum}>{stats.due}</Text>
@@ -149,9 +242,12 @@ function LearnWordsPage() {
             </View>
           </View>
           <View className={styles.finishActions}>
-            <View className={styles.primaryBtn} onClick={buildQueue}>
-              <Text className={styles.primaryBtnText}>{t('learnWords.again')}</Text>
-            </View>
+            {/* 「再来一轮」只在有词可复习时才是真动作（否则点了毫无反应） */}
+            {roundWords.length > 0 ? (
+              <View className={styles.primaryBtn} onClick={startConsolidation}>
+                <Text className={styles.primaryBtnText}>{learnText(uiLang, 'consolidateTitle')}</Text>
+              </View>
+            ) : null}
             <View className={styles.ghostBtn} onClick={handleBack}>
               <Text className={styles.ghostBtnText}>{t('learn.backCourses')}</Text>
             </View>
@@ -166,6 +262,18 @@ function LearnWordsPage() {
                 <View className={styles.cardFront}>
                   <Text className={styles.cardTerm}>{current.term}</Text>
                   {current.reading ? <Text className={styles.cardReading}>{current.reading}</Text> : null}
+                  {/* ★ 2026-12-02：发音按钮（端不支持该语种时不出，避免点了没声音） */}
+                  {audioSupported ? (
+                    <View
+                      className={styles.speakBtn}
+                      onClick={(e) => {
+                        e.stopPropagation?.();
+                        speak();
+                      }}
+                    >
+                      <Text className={styles.speakBtnText}>🔊 {learnText(uiLang, 'wordSpeak')}</Text>
+                    </View>
+                  ) : null}
                   <Text className={styles.flipHint}>{t('learnWords.tapToFlip')}</Text>
                 </View>
               ) : (
