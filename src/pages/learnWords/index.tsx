@@ -8,7 +8,8 @@ import {
   getLangWordStats,
   gradeWord,
   checkInToday,
-  addXp
+  addXp,
+  nextQueueAfterGrade
 } from '@/utils/learn';
 import { useT } from '@/store/language';
 import { brandVars, themeModeClass, useThemeMode, useThemeStore } from '@/store/theme';
@@ -22,8 +23,8 @@ import styles from './index.module.scss';
  *  · 评分是**四档**（忘了 / 有点难 / 记住了 / 太简单）⇒ 走 SRS 间隔重复
  *    （核心判定在 utils/learnSrs.ts，纯函数、门禁可直接编译后跑）
  *  · 结果留在 SRS 里 ⇒ 明天打开还会遇到今天"忘了"的词
- *
- * 今天的词从哪来：同语种全部课程，按课程顺序；复习词来自 SRS 到期。
+ *  · ★ 2026-11-29（P1-3）：评「忘了」的词**本轮就会再出现一次**
+ *    （就地重新入队，见 handleGrade）—— 与页脚「今天标『忘了』的词今晚还会出现」一致。
  */
 function LearnWordsPage() {
   const t = useT();
@@ -81,11 +82,18 @@ function LearnWordsPage() {
     }
     setDone((n) => n + 1);
     setFlipped(false);
-    if (index + 1 >= queue.length) {
+    /* ★ 2026-11-29 审计 P1-3：评「忘了」的词**就地重新入队**。
+     * 改前是什么行为：队列是进入时的快照，评完「忘了」这个词 dueAt=now+10min，
+     * 立刻重建队列时它还不到期 ⇒ 本轮不会再出现 —— 与 learnSrs.ts 自述的
+     * 「必须在本次学习内再遇到一次」以及本页「忘了的词明天还会遇到」的文案矛盾。
+     * 现在：把该词插回当前位置的下一个 ⇒ 本轮一定会再遇到它。 */
+    const adv = nextQueueAfterGrade(queue, index, current, grade);
+    setQueue(adv.queue);
+    if (adv.index >= adv.queue.length) {
       setFinished(true);
       checkInToday();
     } else {
-      setIndex((i) => i + 1);
+      setIndex(adv.index);
     }
   };
 

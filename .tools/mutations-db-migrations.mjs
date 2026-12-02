@@ -107,13 +107,16 @@ export default [
   {
     label: 'deleteAccount 里摘掉 refund_attempts 的删除动作（⇒ 注销后 openid 永久留在退款审计文档）',
     file: 'cloudfunctions/deleteAccount/index.js',
+    // 锚点用**当前真实缩进**（8 空格）：上一轮给 deleteAccount 加「按 openidHash
+    // 删除 login_sessions」分支时重排过这段，缩进变了 ⇒ 锚点出现 0 次，
+    // 变异在 CI 上报 ERROR（exit 2 ⇒ checks job 失败）。改 case 别猜。
     from:
-      "      .collection('refund_attempts')\n" +
-      '      .where({ openid: OPENID })\n' +
-      '      .remove();',
+      "        .collection('refund_attempts')\n" +
+      '        .where({ openid: OPENID })\n' +
+      '        .remove();',
     to:
-      "      .collection('refund_attempts')\n" +
-      '      .where({ openid: OPENID });',
+      "        .collection('refund_attempts')\n" +
+      '        .where({ openid: OPENID });',
     cmd: 'node .tools/verify-db-migrations.mjs'
   },
   {

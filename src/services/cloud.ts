@@ -11,6 +11,7 @@ import { readProfileSettings } from './localProfile'
 import { invoke, isWeapp } from './dataSource'
 import { chatViaCloudLlm, extractViaCloudLlm, typewriter, cloudLlmChat } from './cloudLlm'
 import { recordUsage } from '../utils/usageLog'
+import { isVisitorState, mockFallbackAllowed, mockFallbackDeniedError, visitorDataDeniedError } from '../utils/visitorGuard'
 
 /** 热点数据来源元信息（服务端 /api/hotspot 附带，mock/真机路径为 null） */
 export interface HotspotMeta {
@@ -47,6 +48,34 @@ const degradedListeners = new Set<(actions: string[]) => void>()
  *  注释与**它自身的行为**一致，矛盾在于**调用路径把他当 mock**。
  *  新增本地模块时请同步维护本表。 */
 const REAL_LOCAL_ACTIONS = new Set(['getLibrary', 'shopping', 'confirmItem', 'getUsage'])
+
+/**
+ * 访客态判定（2026-11-30）。
+ *
+ * **只对 H5 生效**（`process.env.TARO_ENV === 'h5'`）：小程序端身份由微信提供，
+ * 不用这里判。注意不能用 `!isWeapp` —— 那会把 alipay/tt/swan 一并算进来，
+ * 而 CI 只构建 h5+weapp，发现不了这个差异。
+ *
+ * 「访客」= **明确未登录**，不是「后端不可达」：SDK 没就绪 / 断网时返回 false，
+ * 离线用户仍按原样拿到演示数据 + 诚实的降级提示（这是既有行为，不改）。
+ *
+ * cloudAuth 用**动态 import**：它是 SDK 装载层，静态 import 会被打进所有端的首屏包体，
+ * 而这里只在**已经要降级**的罕见路径上才需要它。
+ */
+async function isVisitor(): Promise<boolean> {
+  if (process.env.TARO_ENV !== 'h5') return false
+  try {
+    const { getSession, isCloudReady } = await import('./cloudAuth')
+    const ready = await isCloudReady()
+    if (!ready) return false
+    const session = await getSession()
+    return isVisitorState({ ready, hasSession: !!session })
+  } catch {
+    // 取不到会话 ≠ 未登录：宁可放行（保持离线可用），也不要因为一次网络抖动
+    // 就把已登录用户当成访客（那会让内容突然消失，比现在更糟）。
+    return false
+  }
+}
 
 function emitDegraded(): void {
   const snapshot = Array.from(degradedActions)
@@ -566,6 +595,12 @@ export async function callFunction<T = unknown>(
         return selectForDisplay(payload.items, prefs, payload.items.length) as T
       }
       hotspotMeta = null
+      // 2026-11-30：访客（明确未登录）不得拿到 src/data/getHotspot.ts 的
+      // 5 条写死假新闻 + 假配图 —— 那是以真实资讯形态出现的**编造内容**，
+      // 不是「降级」。后端不可达/离线仍按原样给演示数据 + 诚实横幅。
+      if (await isVisitor()) {
+        throw visitorDataDeniedError('getHotspot')
+      }
       markDegraded('getHotspot')
       const mockModule = await import('../data/getHotspot')
       return mockModule.default() as T
@@ -644,6 +679,14 @@ export async function callFunction<T = unknown>(
         return ai
       }
       console.warn(`[Cloud] all AI paths unavailable, fallback to mock: ${name}`)
+      // 2026-11-30：访客不得拿到 src/data/chat.ts 的写死兜底 ——
+      // 它的 handleNewsQuery() 会把 src/data/getHotspot.ts 的 5 条假新闻
+      // 写成「今天值得看的热点」，那是编造内容。
+      // extract 的 mock **不拦**：它已是诚实失败（空产出 + note 说明原因），
+      // 且被 verify-honesty-sample.js 的 E1–E7 逐条锁死。
+      if (name === 'chat' && (await isVisitor())) {
+        throw visitorDataDeniedError('chat')
+      }
       markDegraded(name)
       const mockModule = await import(`../data/${name}`)
       return mockModule.default(data) as T
@@ -657,6 +700,13 @@ export async function callFunction<T = unknown>(
       return viaCloud
     } catch (err) {
       console.warn(`[Cloud] ${name} via cloud rpc failed, fallback to mock:`, err)
+    }
+    // 2026-11-30：通用兜底**只允许**读本机真实数据的 action（REAL_LOCAL_ACTIONS）。
+    // 其余 src/data/<name>.ts 里是**假成功**（createOrder 的假订单、updateSettings 的
+    // 假 openid、login 的假档案、deleteAccount 的假 {deleted:true}）—— 一旦有人删掉
+    // api.ts 里的 !isWeapp 分流就会把假成功发给访客。故此处直接拒绝，不再动态 import。
+    if (!mockFallbackAllowed(name, REAL_LOCAL_ACTIONS)) {
+      throw mockFallbackDeniedError(name)
     }
     markDegraded(name)
     const mockModule = await import(`../data/${name}`)

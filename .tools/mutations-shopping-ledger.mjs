@@ -1,16 +1,16 @@
 /**
  * 变异用例：证明「购物清单 → 记账」的接线**有判别力**（2026-11-27）。
  *
- * 这条链路的三个要害（金额取最低价 / 分类与方向正确 / 真的写进账本），
+ * 这条链路的三个要害（金额问用户实际成交价 / 分类与方向正确 / 真的写进账本），
  * 任何一条写错，用户的账都会错，而页面**不会报错** ⇒ 只能靠行为级断言守。
  */
 export default [
   {
-    // 金额按最高价记 ⇒ 用户的账虚高（"省下来的"反而记成最贵的）
-    label: '记一笔的金额取最高比价（不是最低价）',
+    // 金额不按用户填的实际成交价入账 ⇒ 记的是心理价位/比价最低价，账不是真实消费
+    label: '记一笔的金额用目标价兜底（不问用户实际成交价）',
     file: 'src/pages/shopping/index.tsx',
-    from: 'const amount = prices.length > 0 ? Math.min(...prices) : Number(item.targetPrice || 0);',
-    to: 'const amount = prices.length > 0 ? Math.max(...prices) : Number(item.targetPrice || 0); /* MUT */',
+    from: 'await writeExpense(item, parsed.price, parsed.platform);',
+    to: 'await writeExpense(item, Number(item.targetPrice || 0), parsed.platform); /* MUT */',
     cmd: 'node .tools/verify-interaction-fixes.mjs'
   },
   {

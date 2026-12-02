@@ -188,6 +188,11 @@ jobs:
         # 以及「认不出格式」必须整批拒收而不是假装导入成功。
         # 关键往返：**本机导出的 JSON/CSV 能被自己导回来**（换设备/备份恢复的闭环）。
         run: npm run verify:ledger-import
+      - name: 记账导入 P0 回归（方向兜底恒等式 + externalId 落库）
+        # 守的是两件事：① 账单没有「收/支」列时方向不再恒等兜底成支出（收入被记成支出）；
+        # ② externalId 真的落库 —— 不然重复导入把同一笔全量再写一遍。
+        # 判别力自证：改动前版本跑同一脚本必须 FAIL。
+        run: npm run verify:ledger-import-p0
       - name: 晨报课堂自有化回归
         # 守的是「课堂是本仓自有的」：副本无外部品牌、云环境指向晨报自己的、
         # 四个入口都走本地副本、三张表有 DDL 交付。
@@ -205,6 +210,11 @@ jobs:
         # ② H5 导航不触发 App.useDidShow ⇒ 门禁复查挂在路由跟随时每次导航都跑。
         # 判别力自证：AUTH_APP_SRC=<改动前 app.tsx> 跑同一脚本必须 FAIL。
         run: npm run verify:auth-gate
+
+      - name: H5 访客态数据面（访客不得拿到编造内容；mock 兜底只允许真实本地数据）
+        # 守两件：① 明确未登录的访客不得拿到 src/data 里的假热点/假聊天兜底；
+        # ② 通用 mock 兜底只允许读本机真实数据的 4 个 action（假订单/假 openid/假注销成功一律拒绝）。
+        run: npm run verify:h5-auth-data
 
       - name: 省心买决策纯逻辑回归
         # 守的是「拿不到就必须如实失败」：resolveCityName 认不出返回 null、给不出深链返回 ok:false，
@@ -608,6 +618,11 @@ jobs:
         # 债务上限锁死 14，只许减不许增 —— 新增门禁必须同时配一条反向变异。
 
         run: npm run verify:mutation-coverage
+      - name: 跨设备冲突逐条裁决门禁（条目摘要 / 逐条保留或采用 / 敏感字段不入摘要）
+        run: npm run verify:conflict-item-ui
+
+      - name: 登录会话记录门禁（异地新设备记录 / 不存位置 / 脱敏 / 失败如实降级）
+        run: npm run verify:login-sessions
       - name: 晨报定时触发入口门禁（定时分支鉴权 / 推送去重 / 43101 不改授权位）
         run: npm run verify:getbriefing-trigger
 
@@ -622,6 +637,9 @@ jobs:
 
       - name: 条目级合并门禁（用户云数据不冲突：墓碑 / 计数取大 / 保险箱合并）
         run: npm run verify:merge-items
+      - name: 学习与题库域门禁（学习页白屏 / SRS 反向删进度 / 每日配额 / 忘了的词不再出现 / 模拟考入口 / 模考重复记账 / 题库进度跨端合并 / 英文漏中文 / 题库改删）
+        # 判别力自证：LEARN_SRC=<改动前的 src> 跑同一脚本必须 FAIL。
+        run: npm run verify:learn-domain
 
       - name: 数据库迁移门禁（v12：RLS / DDL / 幂等 / 列一致性）
         run: npm run verify:db-migrations

@@ -16,6 +16,19 @@ import { apiDeleteAccount, apiApplyPlan, apiSubmitFeedback } from '@/services/ap
 import { signOut, resetPasswordForOld, getSession } from '@/services/cloudAuth';
 import { feedbackListMine, kvClear, purgeMyH5Data, supportTicketInsert, type MyFeedbackRow } from '@/services/cloudDb';
 import { TERMS_TEXT, PRIVACY_TEXT, AI_SERVICES_TEXT } from '@/data/legal';
+// 「最近登录」取数层 + 本地双语字典（2026-11-29 新增）。
+// ⚠️ 文案**不走** src/store/language.ts —— 那个文件正被另一条会话占用（并行改动），
+//    往里插键会连带把对方未完成的改动一起入库；本地字典的范式见 ./feedbackText.ts。
+import {
+  LOGIN_SESSION_TEXT,
+  clearLoginSessions,
+  fetchLoginSessions,
+  formatLoginSessionTime,
+  isChannelUnavailable,
+  loginSessionDeviceLabel,
+  shouldOfferRetry,
+  type LoginSessionRow
+} from '@/data/loginSessions';
 import { AI_LABEL_VERSION } from '@/utils/aiLabel';
 import { disabledAttr } from '@/utils/buttonDisabled';
 import { openExternalPage } from '@/utils/externalLink';
@@ -54,6 +67,8 @@ const isH5 = process.env.TARO_ENV === 'h5';
 const AVATAR_KEY = 'user-avatar';
 /** H5 预览端可选的预设头像 */
 const AVATAR_PRESETS = ['🌅', '🌞', '🌱', '🐳', '🦊', '🐼'];
+/** 「最近登录」最多展示几条（服务端保留 20 条，界面只列最近 5 条 —— 再多就成流水账了） */
+const LOGIN_SESSION_DISPLAY_LIMIT = 5;
 
 /** 通道标签 i18n key 映射 */
 
@@ -309,6 +324,95 @@ function MinePage() {
   /** X11 家长密码弹层：set = 首次开启设置密码；verify = 关闭前校验 */
   const [pinOverlay, setPinOverlay] = useState<null | { mode: 'set' | 'verify' }>(null);
   const [pinInput, setPinInput] = useState('');
+  /* 「最近登录」（2026-11-29 新增）：异地 / 新设备 登录的告知链路。
+   * 此前全仓没有任何实现 ⇒ 用户在别的设备上登过号，事后无从查证。
+   * 诚实性：sessionsDegraded=true 表示**取不到**（不是「只有本机登录过」）——
+   *   那种情况下界面必须说「暂时取不到登录记录」并给重试，不能显示成空列表。 */
+  const [loginSessions, setLoginSessions] = useState<LoginSessionRow[]>([]);
+  const [sessionsDegraded, setSessionsDegraded] = useState(false);
+  /**
+   * 降级原因（2026-12-01 新增）：用来区分「暂时取不到」（真故障/网络）与
+   * 「**本端结构性不可用**」（H5：login_sessions 在微信云开发里，这条通道恒不可用）。
+   * 两者在页面上**不能给同样的出口** —— 后者点「重试」多少次都不会成功。
+   */
+  const [sessionsReason, setSessionsReason] = useState<string | undefined>(undefined);
+  const [sessionsLoading, setSessionsLoading] = useState(false);
+  const [sessionsClearing, setSessionsClearing] = useState(false);
+  /** 「最近登录」区块是否展开（2026-11-29）：**默认收起** —— 见 JSX 处的 IA 约束说明。 */
+  const [sessionsOpen, setSessionsOpen] = useState(false);
+  /** 本地双语字典（不占 src/store/language.ts，见文件头 import 处的说明） */
+  const sessionCopy = LOGIN_SESSION_TEXT[lang] || LOGIN_SESSION_TEXT.zh;
+
+  /** 拉取最近登录记录。失败一律降级（空列表 + degraded），**不谎报**「只有这一台设备」。 */
+  const loadLoginSessions = async () => {
+    setSessionsLoading(true);
+    const res = await fetchLoginSessions();
+    setSessionsLoading(false);
+    setLoginSessions(res.degraded ? [] : res.sessions);
+    setSessionsDegraded(res.degraded);
+    setSessionsReason(res.degraded ? res.reason : undefined);
+  };
+
+  /** 手动重试（取不到时唯一的出路 —— 必须给，否则用户只能干等） */
+  const handleReloadSessions = () => {
+    void loadLoginSessions();
+  };
+
+  /** 清除这些记录：服务端只删**自己**的（按上下文里的身份算，客户端传不了别人的）。
+   *  失败必须说「清除失败」—— 谎报「已清除」会让用户以为记录没了其实还在。 */
+  const handleClearSessions = () => {
+    void (async () => {
+      const confirmRes = await Taro.showModal({
+        title: sessionCopy.clearConfirmTitle,
+        content: sessionCopy.clearConfirm,
+        // ⚠️ 按钮文案写成 zh/en 三元字面量（不是字典项）：
+        //   ① Taro h5 的 showModal 对按钮文案有硬上限（中文 ≤4 个汉字 / 其它 ≤8 字符）；
+        //   ② .tools/verify-modal-text.mjs 只能静态解析 t('key') 或 zh/en 字面量三元 ——
+        //      变量（sessionCopy.xxx）它解析不出来，会判「无法静态解析成文案」而红。
+        //   ③ 本轮不能往 src/store/language.ts 加键（那个文件正被另一条会话占用）。
+        //   同文件既有先例：反馈复制结果弹窗的 confirmText 就是这么写的。
+        confirmText: lang === 'zh' ? '清除' : 'Clear',
+        cancelText: t('cancel'),
+        confirmColor: DANGER_COLOR
+      });
+      if (!confirmRes.confirm) return;
+      setSessionsClearing(true);
+      const res = await clearLoginSessions();
+      setSessionsClearing(false);
+      if (res.degraded) {
+        // ⚠️ 按**降级原因**分流，不是一律 error（2026-11-30 审查修复）：
+        //   「通道本端结构性不可用」= 设计内的边界（H5 上 login_sessions 在微信云开发里，
+        //   两套运行时）⇒ 按故障上报会把「我的」页判红
+        //   （verify-routes 的 R2 判据：页面上不许有 console.error）。
+        //   真故障（网络/服务端/代码异常）才留 error 痕迹（生产构建只保留 error）。
+        if (isChannelUnavailable(res.reason)) {
+          console.warn('[MinePage] clear login sessions unavailable (channel):', res.reason);
+        } else {
+          console.error('[MinePage] clear login sessions degraded:', res.reason);
+        }
+        Taro.showToast({ title: sessionCopy.clearFailed, icon: 'none' });
+        return;
+      }
+      Taro.showToast({ title: sessionCopy.cleared, icon: 'success' });
+      await loadLoginSessions();
+    })();
+  };
+
+  /** 收起态那一行的摘要（2026-11-29）：**说真话**，四种状态各说各的。
+   *  · 取不到  → 明说取不到（不是「只有本机登录过」那种反向谎言）
+   *  · 正在取  → 明说在取
+   *  · 一条没有 → 明说没有
+   *  · 取到了  → 显示**最近一次**登录的时间（用户要判断的是「有没有我没印象的那次」）
+   * 文案全部来自本地双语字典（src/data/loginSessions.ts），本页不新增硬编码中文界面文案。 */
+  const sessionSummary = sessionsDegraded
+    ? isChannelUnavailable(sessionsReason)
+      ? sessionCopy.unavailable
+      : sessionCopy.degraded
+    : sessionsLoading && loginSessions.length === 0
+      ? sessionCopy.loading
+      : loginSessions.length === 0
+        ? sessionCopy.empty
+        : formatLoginSessionTime(loginSessions[0].at);
 
   useEffect(() => {
     init();
@@ -342,6 +446,9 @@ function MinePage() {
     setAppPrefs(readPrefs());
     // 续费提醒开关在「会员中心」页改，回到本页要重读 —— 否则本页的到期提示会按旧开关走
     setRemindOn(readRenewRemindPref());
+    // 最近登录：每次切回「我的」页重拉一次（登录记录是**跨设备**的事实，
+    // 本机缓存看不到别的设备上刚发生的登录）。
+    void loadLoginSessions();
   });
 
   /* ---------------- 续费管理（2026-10-24） ---------------- */
@@ -2045,6 +2152,91 @@ function MinePage() {
 
         </>
       ) : null}
+
+      {/* 「最近登录」（2026-11-29 新增）：异地 / 新设备 登录的**告知**。
+          改前行为：全仓 grep「异地|新设备|上次登录|登录设备|会话记录」只命中三条注释 ⇒
+          **零处理**，用户在别的设备上登过号，事后无从查证。
+          文案全部来自本地双语字典（src/data/loginSessions.ts），本页不新增硬编码中文界面文案。
+          诚实性：取不到时显示「暂时取不到登录记录」并给重试，
+          **绝不**显示成「只有本机登录过」—— 那是反向谎言（用户据此以为账号没被别人碰过）。
+
+          ⚠️ 2026-11-29 改成**默认收起**（只留一行入口，展开才渲染列表）。
+             为什么：这块新增后把「我的」页总高顶破了 —— 实测 375 视口 1510px、640 视口 1453px，
+             而 IA 约束是「总高 ≤ 1.8 屏」（上限分别是 1462px / 1440px，
+             见 .tools/verify-layout-pages.mjs 的「我的页总高 ≤ 1.8 屏」断言）。
+             那条上限是 2026-10 瘦身（交易与偏好拆到 membership / prefs 两页）的成果，**不许放宽**；
+             改默认值是唯一正确的解法 —— 与本页习惯 / AI / 推送 / 账号四个低频区同一套折叠交互。
+             **展开态的高度不受约束**：那是用户主动打开的，默认页高里根本没有它。
+             收起态那行仍把状态说清楚（取不到 / 在取 / 没有 / 最近一次何时）⇒ 收起不等于隐瞒。 */}
+      {/* LOGIN-SESSIONS-BLOCK-START */}
+      <View className={styles.card}>
+        {/* 折叠入口：标题 + 摘要 + 箭头，整行可点（点一下展开/收起）。
+            行高 44PX（.row 的既有实尺）⇒ 命中区达标；不靠透明外扩，命中区不会压到邻居。 */}
+        <View
+          className={styles.row}
+          onClick={() => setSessionsOpen((v) => !v)}
+          {...pressableProps(sessionCopy.title)}
+        >
+          <Text className={styles.cardTitle}>{sessionCopy.title}</Text>
+          <Text className={styles.sessionSummary}>{sessionSummary}</Text>
+          <Text className={styles.arrow}>{sessionsOpen ? '▾' : '›'}</Text>
+        </View>
+        {sessionsOpen ? (
+          <>
+            <Text className={styles.valueHint}>{sessionCopy.hint}</Text>
+            {sessionsDegraded ? (
+              shouldOfferRetry(sessionsReason) ? (
+                <>
+                  {/* 摘要行已经说了「取不到」，这里只给重试入口（不重复同一句话）。
+                      ⚠️ 只有**真故障**才给重试：本端结构性不可用（H5）时那条通道恒不可用，
+                      点了必然再失败 —— 见 src/data/loginSessions.ts 的 shouldOfferRetry。 */}
+                  <Text className={styles.sessionLink} onClick={handleReloadSessions}>
+                    {sessionCopy.retry} ›
+                  </Text>
+                </>
+              ) : (
+                /* 本端结构性不可用（H5：这条通道恒不可用）⇒ **不给「重试」**。
+                   如实说「本端不支持」并说明为什么，比给一个点不动的按钮更可信。 */
+                <Text className={styles.valueHint}>{sessionCopy.unavailableHint}</Text>
+              )
+            ) : sessionsLoading && loginSessions.length === 0 ? (
+              <Text className={styles.valueText}>{sessionCopy.loading}</Text>
+            ) : loginSessions.length === 0 ? (
+              <Text className={styles.valueText}>{sessionCopy.empty}</Text>
+            ) : (
+              <>
+                {loginSessions.slice(0, LOGIN_SESSION_DISPLAY_LIMIT).map((row, idx) => (
+                  <View className={styles.row} key={row.sessionId || `${row.at}-${idx}`}>
+                    <Text className={styles.rowLabel}>{loginSessionDeviceLabel(row, lang)}</Text>
+                    <View className={styles.rowValue}>
+                      {/* 最新一条 = 本次登录写下的那条 ⇒ 标「当前会话」 */}
+                      {idx === 0 ? (
+                        <View className={styles.tag}>
+                          <Text className={styles.tagText}>{sessionCopy.current}</Text>
+                        </View>
+                      ) : null}
+                      <Text className={styles.valueText}>{formatLoginSessionTime(row.at)}</Text>
+                    </View>
+                  </View>
+                ))}
+                {/* 身份标识只给**脱敏**形式（服务端已 mask，原文不出服务端） */}
+                {loginSessions[0] && loginSessions[0].openid ? (
+                  <View className={styles.row}>
+                    <Text className={styles.rowLabel}>{sessionCopy.account}</Text>
+                    <View className={styles.rowValue}>
+                      <Text className={styles.valueText}>{loginSessions[0].openid}</Text>
+                    </View>
+                  </View>
+                ) : null}
+                <Text className={styles.sessionLink} onClick={handleClearSessions}>
+                  {sessionsClearing ? sessionCopy.clearing : sessionCopy.clear} ›
+                </Text>
+              </>
+            )}
+          </>
+        ) : null}
+      </View>
+      {/* LOGIN-SESSIONS-BLOCK-END */}
 
       {/* 退出登录（2026-10-15）：与「注销账号」严格分开的两件事。
           此前**只有注销、没有登出** —— 用户想只是退出登录（换账号、把设备给别人），

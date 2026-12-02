@@ -1593,8 +1593,19 @@ export const en: Record<LangKey, string> = {
   'syncConflict.group.library': 'Saved & news',
   'syncConflict.group.learn': 'Learning',
   'syncConflict.group.settings': 'Settings',
-  'syncConflict.resolveAll': 'Use the newer for all',
+  'syncConflict.resolveAll': 'Use the newer copy for each item',
   'syncConflict.toastAll': 'Resolved with newer versions',
+  // 2026-11-29 (G15): per-entry conflicts. Summaries only carry identifying fields
+  // (amount/category/date, title/time) — never the note or the body text.
+  // The accessible name must contain the summary, otherwise a screen-reader user
+  // cannot tell which entry they are deciding about.
+  'syncConflict.itemCount': '{n} conflicting entr(y/ies)',
+  'syncConflict.item.local': 'This device: {v}',
+  'syncConflict.item.remote': 'Cloud: {v}',
+  'syncConflict.item.localMissing': 'This device: deleted',
+  'syncConflict.item.remoteMissing': 'Cloud: deleted',
+  'syncConflict.item.unknown': 'Content unavailable',
+  'syncConflict.item.aria': 'Conflicting entry: {local}; {remote}',
   'syncConflict.clockSkewTitle': 'Device clock differs from server',
   'syncConflict.clockSkewDesc': 'Your clock is about {n} minutes off, so the newer-wins rule is unreliable: conflicting entries now wait for your choice instead of being silently overwritten.',
   'syncConflict.clockSkewDismiss': 'I fixed my clock, got it',

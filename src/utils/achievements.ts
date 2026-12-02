@@ -5,6 +5,7 @@
 import Taro from '@tarojs/taro';
 import { LEARN_LANGS } from '@/data/learn';
 import { readLearnStore, getStreak } from './learn';
+import { runtimeIsEn } from './langRuntime';
 
 const ACHIEVE_STORE_KEY = 'learnAchievements';
 
@@ -17,6 +18,38 @@ export interface Achievement {
   /** 0-100 解锁进度（未解锁时展示） */
   progress: number;
 }
+
+/**
+ * 徽章文案的双语字典（2026-11-29 审计 P1-7：英文界面漏中文）。
+ *
+ * 为什么不进 src/store/language.ts：那一个文件本轮由别的会话持有未提交改动，
+ * 此刻插键会把对方未完成的键一起带进提交（同款范式见 src/pages/mine/feedbackText.ts）。
+ *
+ * 改前是什么行为：8 枚徽章的 name / desc 全部硬编码中文
+ * ⇒ 英文界面下整块「成就」露中文。
+ */
+export const ACHIEVEMENT_TEXT: Record<'zh' | 'en', Record<string, { name: string; desc: string }>> = {
+  zh: {
+    'first-word': { name: '开口第一词', desc: '掌握第一个单词' },
+    'words-20': { name: '词汇新手', desc: '累计掌握 20 个单词' },
+    'words-60': { name: '词汇达人', desc: '累计掌握 60 个单词' },
+    'streak-3': { name: '三日之约', desc: '连续打卡 3 天' },
+    'streak-7': { name: '一周不断', desc: '连续打卡 7 天' },
+    'first-course': { name: '首课通关', desc: '完成第一门课程' },
+    'courses-3': { name: '课程三连', desc: '完成 3 门课程' },
+    polyglot: { name: '多语之星', desc: '在 2 个语种都有学习记录' }
+  },
+  en: {
+    'first-word': { name: 'First Word', desc: 'Master your first word' },
+    'words-20': { name: 'Word Starter', desc: 'Master 20 words in total' },
+    'words-60': { name: 'Word Expert', desc: 'Master 60 words in total' },
+    'streak-3': { name: 'Three-Day Pact', desc: 'Check in 3 days in a row' },
+    'streak-7': { name: 'Full Week', desc: 'Check in 7 days in a row' },
+    'first-course': { name: 'First Course Done', desc: 'Finish your first course' },
+    'courses-3': { name: 'Course Trio', desc: 'Finish 3 courses' },
+    polyglot: { name: 'Polyglot', desc: 'Practise in 2 languages' }
+  }
+};
 
 /** 全语种聚合统计 */
 function totalStats() {
@@ -42,72 +75,77 @@ function totalStats() {
 /** 评估中间态：带命中标记 */
 type EvaluatedAchievement = Achievement & { hit: boolean };
 
-/** 成就定义与判定（streak/词数/课数/语种广度） */
-function evaluate(): EvaluatedAchievement[] {
+/** 成就定义与判定（streak/词数/课数/语种广度）
+ *
+ * ★ 2026-11-29（P1-7）：name / desc 不再硬编码中文，改由 ACHIEVEMENT_TEXT 按界面语言取。
+ * 判定逻辑（hit / progress）保持不变。
+ */
+function evaluate(lang: 'zh' | 'en'): EvaluatedAchievement[] {
   const total = totalStats();
   const streak = getStreak();
+  const copy = ACHIEVEMENT_TEXT[lang] || ACHIEVEMENT_TEXT.zh;
   const defs: Array<Omit<Achievement, 'unlockedAt'> & { hit: boolean }> = [
     {
       id: 'first-word',
       icon: '🌱',
-      name: '开口第一词',
-      desc: '掌握第一个单词',
+      name: copy['first-word'].name,
+      desc: copy['first-word'].desc,
       hit: total.learned >= 1,
       progress: Math.min(100, total.learned * 100)
     },
     {
       id: 'words-20',
       icon: '📚',
-      name: '词汇新手',
-      desc: '累计掌握 20 个单词',
+      name: copy['words-20'].name,
+      desc: copy['words-20'].desc,
       hit: total.learned >= 20,
       progress: Math.min(100, Math.round((total.learned / 20) * 100))
     },
     {
       id: 'words-60',
       icon: '🎓',
-      name: '词汇达人',
-      desc: '累计掌握 60 个单词',
+      name: copy['words-60'].name,
+      desc: copy['words-60'].desc,
       hit: total.learned >= 60,
       progress: Math.min(100, Math.round((total.learned / 60) * 100))
     },
     {
       id: 'streak-3',
       icon: '🔥',
-      name: '三日之约',
-      desc: '连续打卡 3 天',
+      name: copy['streak-3'].name,
+      desc: copy['streak-3'].desc,
       hit: streak >= 3,
       progress: Math.min(100, Math.round((streak / 3) * 100))
     },
     {
       id: 'streak-7',
       icon: '⚡',
-      name: '一周不断',
-      desc: '连续打卡 7 天',
+      name: copy['streak-7'].name,
+      desc: copy['streak-7'].desc,
       hit: streak >= 7,
       progress: Math.min(100, Math.round((streak / 7) * 100))
     },
     {
       id: 'first-course',
       icon: '🏁',
-      name: '首课通关',
-      desc: '完成第一门课程',
+      name: copy['first-course'].name,
+      desc: copy['first-course'].desc,
       hit: total.coursesDone >= 1,
       progress: Math.min(100, Math.round((total.coursesDone / 1) * 100))
     },
     {
       id: 'courses-3',
       icon: '🏆',
-      name: '课程三连',
-      desc: '完成 3 门课程',
+      name: copy['courses-3'].name,
+      desc: copy['courses-3'].desc,
       hit: total.coursesDone >= 3,
       progress: Math.min(100, Math.round((total.coursesDone / 3) * 100))
     },
     {
       id: 'polyglot',
       icon: '🌍',
-      name: '多语之星',
-      desc: '在 2 个语种都有学习记录',
+      name: copy.polyglot.name,
+      desc: copy.polyglot.desc,
       hit: total.langsTouched >= 2,
       progress: Math.min(100, Math.round((total.langsTouched / 2) * 100))
     }
@@ -115,8 +153,14 @@ function evaluate(): EvaluatedAchievement[] {
   return defs.map(({ hit, ...d }) => ({ ...d, hit, unlockedAt: null as string | null }));
 }
 
-/** 读取成就列表：解锁状态即时计算，解锁时间落库固化 */
-export function getAchievements(): Achievement[] {
+/**
+ * 读取成就列表：解锁状态即时计算，解锁时间落库固化。
+ *
+ * ★ 2026-11-29（P1-7）：lang 缺省时按**当前界面语言**取（读侧单点 src/utils/langRuntime.ts）——
+ * 调用方（pages/learnCommunity）不在本轮可改范围里，所以语言必须在这里自取。
+ */
+export function getAchievements(lang?: 'zh' | 'en'): Achievement[] {
+  const uiLang: 'zh' | 'en' = lang || (runtimeIsEn() ? 'en' : 'zh');
   let saved: Record<string, string> = {};
   try {
     const raw = Taro.getStorageSync(ACHIEVE_STORE_KEY);
@@ -124,7 +168,7 @@ export function getAchievements(): Achievement[] {
   } catch (err) {
     console.warn('[achievements] read failed:', err);
   }
-  const evaluated = evaluate();
+  const evaluated = evaluate(uiLang);
   const result: Achievement[] = [];
   let changed = false;
   evaluated.forEach((a) => {

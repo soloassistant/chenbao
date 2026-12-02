@@ -35,8 +35,61 @@ import styles from './index.module.scss';
 
 /** 记价弹窗的输入示例（格式：平台 价格） */
 const PRICE_INPUT_SAMPLE = '例：京东 2599';
-/** 平台 + 价格（支持千分位）提取正则 */
-const PRICE_PATTERN = /([一-龥A-Za-z]+)\s*([\d.,]+)/;
+
+/**
+ * 解析「平台 + 价格」。
+ *
+ * ★ 2026-11-29（P1-4）：改前用 `PRICE_PATTERN = /([一-龥A-Za-z]+)\s*([\d.,]+)/`
+ *   取的是串里**第一组数字** ⇒ "iPhone 15 Pro 256G" 被当成「平台 iPhone / 价格 15 元」，
+ *   而这个错价还会经「记一笔」**直接写进账本**（用户的钱少记/错记，页面不报错）。
+ *   现在的规矩：金额必须是**串尾**的**唯一**一个数字组，
+ *   串里出现**多个数字组一律拒收**（"iPhone 15 Pro 256G" ⇒ 拒收，让用户按「平台 金额」重填）。
+ */
+export function parsePlatformPrice(input: string): { platform: string; price: number } | null {
+  const text = String(input || '').trim();
+  if (!text) return null;
+  const groups = text.match(/\d+(?:[.,]\d+)*/g) || [];
+  if (groups.length !== 1) return null; // 多数字组一律拒收
+  const num = groups[0];
+  const at = text.indexOf(num);
+  // 平台名里不该带货币符号（'¥2599' 不是平台+金额 ⇒ 拒收，让用户按「平台 金额」重填）
+  const head = text.slice(0, at).trim().replace(/^[¥￥元块\s]+/, '').trim();
+  const tail = text.slice(at + num.length).trim();
+  if (!head) return null; // 强制「平台 金额」两段式
+  if (!/^[¥￥元块]*$/.test(tail)) return null; // 价格必须是串尾
+  const price = parsePriceNumber(num);
+  if (price == null) return null;
+  return { platform: head, price };
+}
+
+/** 金额串 → 数字（允许千分位；「1,23」这种欧洲写法不认 ⇒ 别把 1.23 读成 123） */
+function parsePriceNumber(raw: string): number | null {
+  const text = String(raw || '').replace(/[¥￥元块\s]/g, '');
+  if (!text) return null;
+  const parts = text.split(',');
+  if (parts.length > 1 && !parts.slice(1).every((p) => p.length === 3)) return null;
+  const digits = parts.join('');
+  if (!/^\d+(\.\d{1,2})?$/.test(digits)) return null;
+  const n = Number(digits);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/**
+ * 解析「实际成交价」（记一笔用）：只要金额，平台可选（写了平台就一并记进备注）。
+ *
+ * ★ 2026-11-29（P1-3/P1-4）：改前「记一笔」直接取**比价记录里的最低价**当成交价
+ *   ⇒ 用户按贵的那家买时账本少记，备注还写着最低价那家的平台。
+ *   现在：**一律问用户实际成交价**，绝不默认取最低价。
+ */
+export function parsePaidPrice(input: string): { price: number; platform: string } | null {
+  const text = String(input || '').trim();
+  if (!text) return null;
+  const withPlatform = parsePlatformPrice(text);
+  if (withPlatform) return { price: withPlatform.price, platform: withPlatform.platform };
+  const price = parsePriceNumber(text);
+  if (price == null) return null;
+  return { price, platform: '' };
+}
 /** 降价提醒 toast 停留时长（ms） */
 const ALERT_TOAST_MS = 3000;
 
@@ -197,33 +250,23 @@ function ShoppingPage() {
   };
 
   /**
-   * 记一笔到账本（2026-11-27：把「省钱」与「记账」接起来）。
+   * 记一笔到账本（2026-11-27 引入；2026-11-29 P1-3 改口径）。
    *
-   * 金额口径：**各平台比价记录里的最低价**（这才是"省下来的那笔"）⇒ 没有比价记录时
-   * 用心理价位（目标价）⇒ 两者都没有就问用户（页内 PromptModal；不用 showModal editable，
-   * 它在 H5 上拿不到 content ⇒ 输入会被当空串丢弃）。
+   * ★ 改前行为：金额口径 = **各平台比价记录里的最低价**（`Math.min(...prices)`）
+   *   ⇒ 用户按贵的那家买时，账本少记一截，备注还写着最低价那家的平台（备注也写错）；
+   *   而且这个错价没有任何提示，页面不报错。
+   *   现在：**一律问用户「实际成交价」**（比价记录只是参考，绝不默认取最低价）。
    *
    * 为什么**不自动**入账：购物清单是"想买"，账本是"已花" ⇒ 自动混用会污染月度统计。
    * 所以是**显式一键**，且只在已买的条目上出现。
    */
   const recordExpense = (item: ShoppingItem) => {
-    const prices = (item.prices || [])
-      .map((p) => Number(p.price))
-      .filter((p) => Number.isFinite(p) && p > 0);
-    const amount = prices.length > 0 ? Math.min(...prices) : Number(item.targetPrice || 0);
-    if (!Number.isFinite(amount) || amount <= 0) {
-      // 没有可用价格 ⇒ 让用户填（分类固定为"购物"，方向=支出）
-      setPriceDialog({ kind: 'expense', item });
-      return;
-    }
-    void writeExpense(item, amount);
+    // 无论有没有比价记录，都问用户实际成交价（绝不替他决定花了多少）
+    setPriceDialog({ kind: 'expense', item });
   };
 
-  /** 写入账本：分类固定「购物」、方向支出、备注带商品名（与最低价来源平台） */
-  const writeExpense = async (item: ShoppingItem, amount: number) => {
-    const platform = (item.prices || [])
-      .filter((p) => Number.isFinite(Number(p.price)) && Number(p.price) > 0)
-      .sort((a, b) => Number(a.price) - Number(b.price))[0]?.platform;
+  /** 写入账本：分类固定「购物」、方向支出、备注带商品名（平台是用户自己填的，不再猜最低价那家） */
+  const writeExpense = async (item: ShoppingItem, amount: number, platform?: string) => {
     const note = platform ? `${item.name}（${platform}）` : item.name;
     const entry = await apiLedgerAdd({
       amount,
@@ -245,31 +288,26 @@ function ShoppingPage() {
     const input = raw.trim();
 
     if (kind === 'expense') {
-      // 记一笔的金额输入：只认数字（允许千分位），金额必须 > 0
-      const price = Number(input.replace(/,/g, '').replace(/[^\d.]/g, ''));
-      if (!input || !Number.isFinite(price) || price <= 0) {
+      // 实际成交价：用户自己填（可以带平台「京东 2599」，也可以只填金额）
+      const parsed = parsePaidPrice(input);
+      if (!parsed) {
         Taro.showToast({ title: t('shopping.invalidPrice'), icon: 'none' });
         return;
       }
-      await writeExpense(item, price);
+      await writeExpense(item, parsed.price, parsed.platform);
       setPriceDialog(null);
       return;
     }
 
     if (kind === 'add') {
-      const m = input.match(PRICE_PATTERN);
+      const parsed = parsePlatformPrice(input);
       // 空输入与格式不合都必须给用户看见提示：旧实现 `if (!input) return` 在 H5 上
       // 因为拿不到 content 而静默失败，用户点了确认却什么都没发生
-      if (!input || !m) {
+      if (!parsed) {
         Taro.showToast({ title: t('shopping.priceFormat'), icon: 'none' });
         return;
       }
-      const price = Number(m[2].replace(/,/g, ''));
-      if (!Number.isFinite(price) || price <= 0) {
-        Taro.showToast({ title: t('shopping.priceFormat'), icon: 'none' });
-        return;
-      }
-      const done = await apiShoppingAddPrice(item.id, m[1], price);
+      const done = await apiShoppingAddPrice(item.id, parsed.platform, parsed.price);
       if (!done) {
         Taro.showToast({ title: t('common.saveFailed'), icon: 'none' });
         return;

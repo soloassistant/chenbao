@@ -6,13 +6,17 @@
  */
 import Taro from '@tarojs/taro';
 import dayjs from 'dayjs';
-import { LEARN_LANGS, LearnLangId, type LearnCourse, type LearnWord } from '@/data/learn';
+import { LEARN_LANGS, LearnLangId, type LearnCourse, type LearnWord, learnCourseTitle } from '@/data/learn';
+import { createQuestionBankProgress, type ProgressStorage } from '@/data/questionBankProgress';
+import type { Question } from '@/types/questionBank';
 import { createStreakEngine, toStreakDateStr } from './readStreak';
 import { currentMonth } from './date';
+import { runtimeIsEn } from './langRuntime';
 import {
   srsNext,
   isDue,
   isMastered,
+  isInRelearnWindow,
   SRS_INTERVALS,
   type LearnTrack,
   type SrsGrade,
@@ -22,7 +26,7 @@ import {
 /** 语种 id 类型：对外转发导出，页面可直接从 utils/learn 引用 */
 export type { LearnLangId };
 export type { LearnTrack, SrsGrade, SrsState };
-export { SRS_INTERVALS, srsNext, isDue, isMastered };
+export { SRS_INTERVALS, srsNext, isDue, isMastered, isInRelearnWindow };
 
 const LEARN_STORE_KEY = 'learnStore';
 const DAY_LIMIT = 180;
@@ -32,8 +36,15 @@ const LEARN_FREEZE_INTERVAL_DAYS = 7;
 const LEARN_FREEZE_MAX_CARDS = 2;
 
 export interface CourseProgress {
-  /** 已掌握的词 id */
+  /**
+   * 已掌握的词 id —— **只增不减**的掌握集（2026-11-29 审计 P1-1）。
+   * 为什么单调：解锁门用这个集合判「本课已通关」，若它能被「忘了 / 有点难」删掉，
+   * 用户复习一次就会把已通关的课打回未通关 ⇒ **下一关重新上锁、路径倒退**。
+   * 「还没记住」不再删除掌握集，改记到 forgotten 里。
+   */
   learned: string[];
+  /** 记为「还没记住」的词 id（可增可减；掌握集单调，遗忘另记） */
+  forgotten?: string[];
   lastAt?: string;
   completed?: boolean;
 }
@@ -93,10 +104,93 @@ export interface LearnStore {
   track?: import('./learnSrs').LearnTrack;
   /** 累计经验（2026-11-27）：多邻国式激励；只在真实学习动作后累加，不做假分 */
   xp?: number;
+  /**
+   * 每日新词配额（2026-11-29 审计 P1-2）：按**日历日**记当日已发的新词数。
+   * 为什么要有：改前 DAILY_NEW_LIMIT 只作用于「还没有 SRS 状态」的词 ⇒
+   * 学完 12 个新词后再取队列又是 12 个新词 ⇒ 同一天可以无限灌新词（等于没记）。
+   * 日期不同 ⇒ 计数自动归零（新的一天重新给配额）。
+   */
+  dailyNewDate?: string;
+  dailyNewCount?: number;
+  /** 每日复习配额（与新词分开限额，避免复习把当天额度吃光） */
+  dailyReviewDate?: string;
+  dailyReviewCount?: number;
 }
 
 /** 练习类型：语法填空 / 听力选义 / 口语跟读 */
 export type DrillKind = 'grammar' | 'listening' | 'speaking';
+
+/* ------------------------------------------------------------------ *
+ * 本地双语字典（2026-11-29 审计 P1-7：英文界面漏中文）
+ * ------------------------------------------------------------------ *
+ * 为什么不进 src/store/language.ts：本轮那个文件由另一条会话持有未提交改动，
+ * 此刻往里插键，提交时只能连带把对方未完成的键一起入库（项目里已因此返工过一次）。
+ * 同款范式见 src/pages/mine/feedbackText.ts。
+ *
+ * 改前是什么行为：getRecommendedPath 返回的 reason 是硬编码中文
+ * （「已掌握 3/6 词，接着学完这课」…），title 用的是课程的中文名 ⇒
+ * 英文界面下整块「推荐路径」露中文。
+ */
+export type LearnUiLang = 'zh' | 'en';
+
+export interface LearnTextPack {
+  /** 续学：已掌握 n/m 词 */
+  pathContinue: string;
+  /** 复习：隔了 n 天没复习 */
+  pathReview: string;
+  /** 推进下一课 */
+  pathNext: string;
+  /** 零基础起步 */
+  pathStart: string;
+  /** 题库进度读不出来（失败态，不是白屏） */
+  qbProgressBroken: string;
+  /** 本地题库组不出卷时的引导 */
+  mockExamNoBank: string;
+  /** 「还没记住」的词数提示 */
+  forgottenHint: string;
+}
+
+export const LEARN_TEXT: Record<LearnUiLang, LearnTextPack> = {
+  zh: {
+    pathContinue: '已掌握 {learned}/{total} 词，接着学完这课',
+    pathReview: '隔了 {days} 天没复习，巩固 {learned} 个词',
+    pathNext: '当前级别推进下一课，循序渐进',
+    pathStart: '零基础从这里开口，先迈出第一步',
+    qbProgressBroken: '题库练习进度读取失败（数据损坏或版本不符），本板块暂不可用。',
+    mockExamNoBank: '本地题库里还没有能组卷的题，先去题库导入或载入示例题。',
+    forgottenHint: '还没记住 {n} 个（已排进复习）'
+  },
+  en: {
+    pathContinue: 'You have mastered {learned}/{total} words — finish this lesson',
+    pathReview: '{days} days without review — refresh {learned} words',
+    pathNext: 'Move on to the next lesson in this level, step by step',
+    pathStart: 'Start from scratch and get your first words out',
+    qbProgressBroken:
+      'Question-bank progress could not be read (corrupt data or unsupported version). This section is unavailable.',
+    mockExamNoBank: 'No questions in your local bank can make an exam yet — import or seed the question bank first.',
+    forgottenHint: '{n} not remembered yet (queued for review)'
+  }
+};
+
+/** 取本地双语文案（{k} 占位符插值，与 store/language.ts 的 t() 同款口径） */
+export function learnText(
+  lang: LearnUiLang,
+  key: keyof LearnTextPack,
+  params?: Record<string, string | number>
+): string {
+  let s = LEARN_TEXT[lang][key] ?? LEARN_TEXT.zh[key];
+  if (params) {
+    Object.entries(params).forEach(([k, v]) => {
+      s = s.split(`{${k}}`).join(String(v));
+    });
+  }
+  return s;
+}
+
+/** 当前界面语言（读侧单点：src/utils/langRuntime.ts；不 import store ⇒ 纯工具仍可离线加载） */
+export function currentLearnUiLang(): LearnUiLang {
+  return runtimeIsEn() ? 'en' : 'zh';
+}
 
 export function readLearnStore(): LearnStore {
   try {
@@ -128,7 +222,18 @@ export function readLearnStore(): LearnStore {
         drill: raw.drill && typeof raw.drill === 'object' ? raw.drill : {},
         words: raw.words && typeof raw.words === 'object' ? raw.words : {},
         track: raw.track === 'subject' ? 'subject' : raw.track === 'language' ? 'language' : undefined,
-        xp: typeof raw.xp === 'number' && Number.isFinite(raw.xp) ? Math.max(0, Math.round(raw.xp)) : 0
+        xp: typeof raw.xp === 'number' && Number.isFinite(raw.xp) ? Math.max(0, Math.round(raw.xp)) : 0,
+        // 每日配额（2026-11-29 P1-2）：日期不是合法串就当「没记过」，计数非负整数才认
+        dailyNewDate: typeof raw.dailyNewDate === 'string' ? raw.dailyNewDate : undefined,
+        dailyNewCount:
+          typeof raw.dailyNewCount === 'number' && Number.isFinite(raw.dailyNewCount)
+            ? Math.max(0, Math.floor(raw.dailyNewCount))
+            : 0,
+        dailyReviewDate: typeof raw.dailyReviewDate === 'string' ? raw.dailyReviewDate : undefined,
+        dailyReviewCount:
+          typeof raw.dailyReviewCount === 'number' && Number.isFinite(raw.dailyReviewCount)
+            ? Math.max(0, Math.floor(raw.dailyReviewCount))
+            : 0
       };
     }
   } catch (err) {
@@ -140,7 +245,11 @@ export function readLearnStore(): LearnStore {
     drill: {},
     words: {},
     track: undefined,
-    xp: 0
+    xp: 0,
+    dailyNewDate: undefined,
+    dailyNewCount: 0,
+    dailyReviewDate: undefined,
+    dailyReviewCount: 0
   };
 }
 
@@ -173,13 +282,38 @@ export function checkInToday(): boolean {
   return true;
 }
 
-/** 掌握/取消掌握单词；全课掌握时标记 completed 并自动打卡 */
+/**
+ * 掌握/取消掌握单词；全课掌握时标记 completed 并自动打卡。
+ *
+ * ★ 2026-11-29 审计 P1-1：**掌握集改成「只增不减」**。
+ * 改前是什么行为：`learned=false`（评「忘了 / 有点难」或课程页点「还没记住」）
+ * 会把这个词从 `learned` 里**删掉** ⇒ 6 个词学完（learned=6, coursesDone=1），
+ * 复习评一次「有点难」就变 5、评一次「忘了」就变 4 ⇒ coursesDone 归零 ⇒
+ * **已解锁的下一关重新上锁、路径倒退**。
+ * 改后：`learned=false` **不再删除掌握集**，改记到 `forgotten`（遗忘另记），
+ * 解锁门用的 `learned` 因此是单调量（只会前进，不会倒退）。
+ */
 export function markWords(courseId: string, wordIds: string[], learned: boolean) {
   const store = readLearnStore();
   const cur = store.progress[courseId] || { learned: [] };
   const set = new Set(cur.learned);
-  wordIds.forEach((id) => (learned ? set.add(id) : set.delete(id)));
-  const next: CourseProgress = { learned: Array.from(set), lastAt: new Date().toISOString() };
+  const forgot = new Set(cur.forgotten || []);
+  wordIds.forEach((id) => {
+    if (learned) {
+      set.add(id);
+      forgot.delete(id);
+    } else {
+      // 掌握集单调：不再删除，只记「还没记住」
+      forgot.add(id);
+    }
+  });
+  const next: CourseProgress = {
+    learned: Array.from(set),
+    forgotten: Array.from(forgot),
+    lastAt: new Date().toISOString(),
+    // completed 是**闩锁**：一旦通关就不因后续的「还没记住」掉回去（否则路径会倒退）
+    ...(cur.completed ? { completed: true } : {})
+  };
   store.progress[courseId] = next;
   // 顺序不可调换：writeLearnStore 是整体覆盖而非 merge，checkInToday() 内部会 read 一份新 store
   // 再写盘。若先 checkInToday() 再 writeLearnStore(store)，本次写盘会用上面的旧 store 整体覆盖，
@@ -189,13 +323,24 @@ export function markWords(courseId: string, wordIds: string[], learned: boolean)
   return next;
 }
 
-/** 课程完成判定（由调用方在掌握全部词后写入） */
+/** 该课当前记为「还没记住」的词 id（遗忘另记；掌握集不受影响） */
+export function getForgottenWords(courseId: string): string[] {
+  return readLearnStore().progress[courseId]?.forgotten || [];
+}
+
+/**
+ * 课程完成判定（由调用方在掌握全部词后写入）
+ *
+ * ★ 2026-11-29（P1-1）：`completed` 现在是**闩锁** —— 一旦为 true 就不会再变回 false。
+ * 改前是什么行为：任何一次 markWords(..., false) 都会把掌握集改小、completed 被重算成 false，
+ * 于是「已通关的课」被打回未通关、下一关重新上锁。
+ */
 export function setCourseCompleted(courseId: string, completed: boolean, totalWords: number) {
   const store = readLearnStore();
   const cur = store.progress[courseId] || { learned: [] };
   store.progress[courseId] = {
     ...cur,
-    completed: completed && cur.learned.length >= totalWords,
+    completed: (completed && cur.learned.length >= totalWords) || cur.completed === true,
     // 2026-11-29（G14）：改了内容就要刷新时间戳。
     // 课程进度是条目级合并的 map 值，时间字段是 lastAt —— 不刷新的话，
     // 「标记完成」与另一端的改动会被判成「同一时刻的两次修改」⇒ 误报冲突。
@@ -343,8 +488,13 @@ type StaleCourse = { course: LearnCourse; progress: CourseProgress & { lastAt: s
 /**
  * 个性化学习路径推荐（规则引擎，零成本）：按语种分析进度，
  * 优先级 续学未完成课 > 隔 ≥3 天复习已学课 > 开启下一门新课 > 零基础起步。
+ *
+ * ★ 2026-11-29 审计 P1-7：文案按界面语言出。
+ * 改前是什么行为：title 直接用 course.title（中文常量）、reason 硬编码中文
+ * ⇒ 英文界面下整块「推荐路径」露中文。现在 title 走 learnCourseTitle(course, lang)，
+ * reason 走本地双语字典 LEARN_TEXT。
  */
-export function getRecommendedPath(langId: LearnLangId): PathStep[] {
+export function getRecommendedPath(langId: LearnLangId, uiLang: LearnUiLang = currentLearnUiLang()): PathStep[] {
   const lang = LEARN_LANGS.find((l) => l.id === langId);
   if (!lang) return [];
   const store = readLearnStore();
@@ -364,8 +514,11 @@ export function getRecommendedPath(langId: LearnLangId): PathStep[] {
     steps.push({
       type: 'continue',
       courseId: course.id,
-      title: course.title,
-      reason: `已掌握 ${progress.learned.length}/${course.words.length} 词，接着学完这课`
+      title: learnCourseTitle(course, uiLang),
+      reason: learnText(uiLang, 'pathContinue', {
+        learned: progress.learned.length,
+        total: course.words.length
+      })
     });
   }
 
@@ -387,8 +540,8 @@ export function getRecommendedPath(langId: LearnLangId): PathStep[] {
     steps.push({
       type: 'review',
       courseId: course.id,
-      title: course.title,
-      reason: `隔了 ${days} 天没复习，巩固 ${progress.learned.length} 个词`
+      title: learnCourseTitle(course, uiLang),
+      reason: learnText(uiLang, 'pathReview', { days, learned: progress.learned.length })
     });
   }
 
@@ -398,11 +551,13 @@ export function getRecommendedPath(langId: LearnLangId): PathStep[] {
     steps.push({
       type: 'next',
       courseId: nextCourse.id,
-      title: nextCourse.title,
-      reason:
+      title: learnCourseTitle(nextCourse, uiLang),
+      reason: learnText(
+        uiLang,
         store.progress && flat.some((c) => (store.progress[c.id]?.learned.length || 0) > 0)
-          ? '当前级别推进下一课，循序渐进'
-          : '零基础从这里开口，先迈出第一步'
+          ? 'pathNext'
+          : 'pathStart'
+      )
     });
   }
 
@@ -445,7 +600,15 @@ export function addDrillResult(courseId: string, kind: DrillKind, scorePct: numb
 
   /**
    * 记录一次评分（百词斩四档），并同步课程进度：
-   * 「记住了 / 太简单」算已掌握，「忘了 / 有点难」不算。
+   * 「记住了 / 太简单」算已掌握；「忘了 / 有点难」**不再从掌握集里删词**。
+   *
+   * ★ 2026-11-29 审计 P1-1：改前 `markWords(courseId, [wordId], known)` 里 known=false
+   * 会把这个词从课程 `learned` 集合删掉 ⇒ 复习评一次「有点难」learned 6→5、
+   * 评一次「忘了」6→4 且 coursesDone 归零 ⇒ **已解锁的下一关重新上锁、路径倒退**。
+   * 改后：评「忘了 / 有点难」只把词记进 `forgotten`（遗忘另记），掌握集单调不减。
+   *
+   * ★ 2026-11-29 审计 P1-2：评分时按**日历日**累加当日配额（新词 / 复习分开计），
+   * 于是「学完 12 个新词后再取队列又是 12 个新词」这个无限灌新词的漏洞被堵住。
    */
   export function gradeWord(
     wordId: string,
@@ -455,15 +618,49 @@ export function addDrillResult(courseId: string, kind: DrillKind, scorePct: numb
   ): SrsState {
     const store = readLearnStore();
     const words = store.words || {};
-    const next = srsNext(words[wordId], grade, now);
+    const prev = words[wordId];
+    const next = srsNext(prev, grade, now);
     words[wordId] = next;
     store.words = words;
+    // 每日配额：新词（有/无 SRS 状态决定）与复习分开计；日期变了自动重置
+    const today = dayjs(now).format('YYYY-MM-DD');
+    if (!prev) {
+      const used = store.dailyNewDate === today ? store.dailyNewCount || 0 : 0;
+      store.dailyNewDate = today;
+      store.dailyNewCount = used + 1;
+    } else {
+      const used = store.dailyReviewDate === today ? store.dailyReviewCount || 0 : 0;
+      store.dailyReviewDate = today;
+      store.dailyReviewCount = used + 1;
+    }
     writeLearnStore(store);
     if (courseId) {
       const known = grade === 'good' || grade === 'easy';
       markWords(courseId, [wordId], known);
     }
     return next;
+  }
+
+  /**
+   * 评分后推进本轮队列（纯函数，页面直接调用）。
+   *
+   * ★ 2026-11-29 审计 P1-3：评「忘了」的词必须**本轮再遇到一次**。
+   * 改前是什么行为：队列是进入时的快照，评完「忘了」这个词 dueAt=now+10min，
+   * 立刻重建队列时它还不到期 ⇒ 本轮不再出现（与 learnSrs.ts 的自述矛盾）。
+   * 改后：把该词**就地插回队列**（当前位置的下一个）⇒ 本轮一定会再遇到它。
+   */
+  export function nextQueueAfterGrade(
+    queue: LearnWord[],
+    index: number,
+    word: LearnWord,
+    grade: SrsGrade
+  ): { queue: LearnWord[]; index: number } {
+    if (grade === 'forgot') {
+      const next = queue.slice();
+      next.splice(index + 1, 0, word);
+      return { queue: next, index: index + 1 };
+    }
+    return { queue, index: index + 1 };
   }
 
   /** 该语种的全部词（按课程顺序） */
@@ -481,10 +678,16 @@ export function addDrillResult(courseId: string, kind: DrillKind, scorePct: numb
   /**
    * 今日队列：新词 + 到期复习词（百词斩式"今天学这些"）。
    *  - newWords：该语种还没学过的词，按课程顺序
-   *  - reviewWords：到期（dueAt <= now）的已学词
-   * 每天新词上限 DAILY_NEW_LIMIT（避免一天灌 100 个词，等于没记）。
+   *  - reviewWords：到期（dueAt <= now）的已学词 + 「忘了之后还在重新学习窗口内」的词
+   *
+   * ★ 2026-11-29 审计 P1-2：每日配额按**日历日**记（dailyNewDate/dailyNewCount），
+   * 改前 DAILY_NEW_LIMIT 只作用于「还没有 SRS 状态」的词 ⇒ 学完 12 个新词后再取队列
+   * 又是 12 个新词（同一天可以无限灌新词）。现在当日已学的新词数会吃掉配额。
+   * 复习词另设 DAILY_REVIEW_LIMIT（与新词分开限额）。
    */
   export const DAILY_NEW_LIMIT = 12;
+  /** 每日复习上限（与新词分开限额；2026-11-29 P1-2） */
+  export const DAILY_REVIEW_LIMIT = 30;
 
   export interface DailyWordQueue {
     newWords: LearnWord[];
@@ -493,29 +696,46 @@ export function addDrillResult(courseId: string, kind: DrillKind, scorePct: numb
     courseOf: Record<string, string>;
     dueCount: number;
     newCount: number;
+    /** 当日剩余新词配额（页面可据此说明「今天到上限了」） */
+    newQuotaLeft: number;
+    /** 当日剩余复习配额 */
+    reviewQuotaLeft: number;
   }
 
   export function getDailyWordQueue(langId: LearnLangId, now: number = Date.now()): DailyWordQueue {
     const all = getLangWords(langId);
-    const srs = getWordsSrsMap();
+    const store = readLearnStore();
+    const srs = store.words || {};
+    const today = dayjs(now).format('YYYY-MM-DD');
+    const usedNew = store.dailyNewDate === today ? store.dailyNewCount || 0 : 0;
+    const usedReview = store.dailyReviewDate === today ? store.dailyReviewCount || 0 : 0;
+    const newQuota = Math.max(0, DAILY_NEW_LIMIT - usedNew);
+    const reviewQuota = Math.max(0, DAILY_REVIEW_LIMIT - usedReview);
     const courseOf: Record<string, string> = {};
     const newWords: LearnWord[] = [];
-    const reviewWords: LearnWord[] = [];
+    // 「忘了」的词优先排进复习队列（本轮必须再遇到一次），再接普通到期词
+    const relearnWords: LearnWord[] = [];
+    const dueWords: LearnWord[] = [];
     for (const item of all) {
       courseOf[item.word.id] = item.courseId;
       const st = srs[item.word.id];
       if (!st) {
-        if (newWords.length < DAILY_NEW_LIMIT) newWords.push(item.word);
+        if (newWords.length < newQuota) newWords.push(item.word);
+      } else if (isInRelearnWindow(st, now)) {
+        relearnWords.push(item.word);
       } else if (isDue(st, now)) {
-        reviewWords.push(item.word);
+        dueWords.push(item.word);
       }
     }
+    const reviewWords = [...relearnWords, ...dueWords].slice(0, reviewQuota);
     return {
       newWords,
       reviewWords,
       courseOf,
       dueCount: reviewWords.length,
-      newCount: newWords.length
+      newCount: newWords.length,
+      newQuotaLeft: Math.max(0, newQuota - newWords.length),
+      reviewQuotaLeft: Math.max(0, reviewQuota - reviewWords.length)
     };
   }
 
@@ -564,3 +784,79 @@ export function addDrillResult(courseId: string, kind: DrillKind, scorePct: numb
     const xp = readLearnStore().xp;
     return typeof xp === 'number' && Number.isFinite(xp) ? xp : 0;
   }
+
+/* ------------------------------------------------------------------ *
+ * 学科赛道：题库进度的安全读取 + 模拟考入口的组卷参数
+ * （2026-11-29 审计 A-P0 / P1-4）
+ * ------------------------------------------------------------------ */
+
+export interface QuestionBankStatsSafe {
+  /** 读失败时是全 0（页面据此显示失败态，不是白屏） */
+  stats: { answeredQuestions: number; attempts: number; correctRate: number; wrongQuestions: number };
+  /** 读取失败的原因（成功时为 null） */
+  error: string | null;
+}
+
+/**
+ * 安全地读题库练习进度。
+ *
+ * ★ 2026-11-29 审计 A-P0（学习页整页白屏）：
+ * 改前是什么行为：学习页在**渲染期**直接 `createQuestionBankProgress(appStorage()).stats()`，
+ * 而 stats() → readDoc 在「数据损坏 / 版本≠1」时**抛异常**
+ * （questionBankProgress.ts:50,53），全仓又没有 ErrorBoundary
+ * ⇒ 打开「学习」页就抛错 ⇒ 整页白屏、没有失败态也没有重试。
+ * （题库页与错题本页都有失败态，唯独学习页没有。）
+ * 改后：读失败返回全 0 + error 文案，页面渲染失败态（与题库页口径对齐）。
+ */
+export function safeQuestionBankStats(storage: ProgressStorage): QuestionBankStatsSafe {
+  const empty = { answeredQuestions: 0, attempts: 0, correctRate: 0, wrongQuestions: 0 };
+  try {
+    return { stats: createQuestionBankProgress(storage).stats(), error: null };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error('[learn] questionBankProgress read failed:', err);
+    return { stats: empty, error: message };
+  }
+}
+
+export interface MockExamEntry {
+  /** 考试页 URL（带真实的体系 / 学科 / 考点） */
+  url: string;
+  examSystem: string;
+  subject: string;
+  tags: string[];
+}
+
+/**
+ * 从本地题库推导一个**能组出卷**的模拟考入口参数（纯函数）。
+ *
+ * ★ 2026-11-29 审计 P1-4（模拟考入口必进「无法开考」错误页）：
+ * 改前是什么行为：学习页的模拟考入口 `openPage('/pages/mockExam/index')` **不带任何 query**，
+ * 而考试页取默认 `examSystem='alevel', subject='', tags=[]`
+ * ⇒ buildMockExam 的 `q.subject === ''` 恒不匹配 ⇒ 返 null ⇒ 用户点进去必见「无法开考」。
+ * 改后：按题库里**真实存在**的一道客观题（单选/判断）取出它的体系 / 学科 / 考点，
+ * 拼成带 query 的 URL ⇒ buildMockExam 一定能组出卷。
+ * 题库里一道客观题都没有时返回 null（由页面改跳题库页选卷，如实说明而不是给一个必然报错的空卷）。
+ */
+export function buildMockExamEntry(questions: Question[]): MockExamEntry | null {
+  const q = (questions || []).find(
+    (it) =>
+      !!it &&
+      (it.type === 'single' || it.type === 'judge') &&
+      Array.isArray(it.knowledgeTags) &&
+      it.knowledgeTags.length > 0
+  );
+  if (!q) return null;
+  const tags = q.knowledgeTags.slice();
+  const enc = (s: string) => encodeURIComponent(s);
+  return {
+    examSystem: q.examSystem,
+    subject: q.subject,
+    tags,
+    url:
+      `/pages/mockExam/index?examSystem=${enc(q.examSystem)}` +
+      `&subject=${enc(q.subject)}` +
+      `&tags=${enc(tags.join('|'))}` +
+      `&title=${enc(q.subject)}`
+  };
+}

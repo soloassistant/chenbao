@@ -21,13 +21,17 @@ import {
   getLearnTrack,
   setLearnTrack,
   getTotalXp,
+  safeQuestionBankStats,
+  buildMockExamEntry,
+  learnText,
   type LearnStore,
   type LearnTrack
 } from '@/utils/learn';
 import { useT, useLanguageStore } from '@/store/language';
 import { brandVars, themeModeClass, useThemeMode, useThemeStore } from '@/store/theme';
 import { appStorage } from '@/utils/appStorage';
-import { createQuestionBankProgress } from '@/data/questionBankProgress';
+import { loadQuestionBank } from '@/data/questionBankQuery';
+import type { Question } from '@/types/questionBank';
 import LearnSources from '@/components/LearnSources';
 import FlowNextSteps from '@/components/FlowNextSteps';
 import styles from './index.module.scss';
@@ -107,8 +111,8 @@ function LearnPage() {
 
   const lang = LEARN_LANGS.find((l) => l.id === langId) || LEARN_LANGS[0];
   const stats = getLangStats(langId);
-  // 个性化学习路径：随进度/打卡状态实时刷新
-  const path = getRecommendedPath(langId);
+  // 个性化学习路径：随进度/打卡状态实时刷新（★ 文案按界面语言出，2026-11-29 P1-7）
+  const path = getRecommendedPath(langId, uiLang);
   const recBadgeLabel: Record<string, string> = {
     continue: t('learn.recContinue'),
     next: t('learn.recNext'),
@@ -185,7 +189,23 @@ function LearnPage() {
   const wordStats = getLangWordStats(langId);
 
   // 学科侧：题库练习进度（本地题库自己的进度，不并入语言赛道）
-  const qbStats = createQuestionBankProgress(appStorage()).stats();
+  // ★ 2026-11-29 审计 A-P0（学习页整页白屏）：改前这里是**裸调用**
+  //   `createQuestionBankProgress(appStorage()).stats()`，而 stats() 在「数据损坏 / 版本≠1」
+  //   时会抛异常（questionBankProgress.ts:50,53）⇒ 打开学习页即抛 ⇒ 整页白屏、无失败态。
+  //   现在走 safeQuestionBankStats：读失败返回 0 + error，页面渲染失败态（与题库页口径对齐）。
+  //   appStorage() 本身在没有可用存储时也会抛 ⇒ 一并兜住，绝不让渲染期抛错。
+  const qb = (() => {
+    try {
+      return safeQuestionBankStats(appStorage());
+    } catch (err) {
+      return {
+        stats: { answeredQuestions: 0, attempts: 0, correctRate: 0, wrongQuestions: 0 },
+        error: err instanceof Error ? err.message : String(err)
+      };
+    }
+  })();
+  const qbStats = qb.stats;
+  const qbError = qb.error;
 
   const openWords = () => {
     Taro.navigateTo({ url: `/pages/learnWords/index?lang=${langId}` }).catch((err) =>
@@ -195,6 +215,35 @@ function LearnPage() {
 
   const openPage = (url: string) => {
     Taro.navigateTo({ url }).catch((err) => console.warn('[LearnPage] navigate failed:', err));
+  };
+
+  /**
+   * 模拟考入口（★ 2026-11-29 审计 P1-4）。
+   *
+   * 改前是什么行为：`openPage('/pages/mockExam/index')` **不带任何 query** ⇒
+   * 考试页取默认 `examSystem='alevel', subject='', tags=[]`
+   * ⇒ buildMockExam 的 `q.subject === ''` 恒不匹配 ⇒ 返 null
+   * ⇒ 用户点「模拟考」**必进「无法开考」错误页**。
+   *
+   * 改后：按本地题库里**真实存在**的一道客观题取体系/学科/考点，带 query 进去 ⇒ 能组出卷；
+   * 本地题库一道客观题都没有（如实读不到 / 库是空的）⇒ 改跳题库页去导入或载入示例题，
+   * 而不是把用户丢进一个必然报错的空卷。
+   */
+  const openMockExam = () => {
+    let questions: Question[] = [];
+    try {
+      const res = loadQuestionBank(appStorage());
+      if (res.status === 'ok') questions = res.questions;
+    } catch (err) {
+      console.warn('[LearnPage] mock exam entry read bank failed:', err);
+    }
+    const entry = buildMockExamEntry(questions);
+    if (entry) {
+      openPage(entry.url);
+      return;
+    }
+    Taro.showToast({ title: learnText(uiLang, 'mockExamNoBank'), icon: 'none', duration: 3000 });
+    openPage('/pages/questionBank/index');
   };
 
   /**
@@ -443,23 +492,30 @@ function LearnPage() {
 
           {/* 学科侧的统计用**独立类名**：语言侧的 statsCard 全页只出现一次
               （verify:learn-sources 的既有不变量：学习页只有一份统计与进度条），
-              两条赛道的统计各自独立、互不冒充。 */}
-          <View className={styles.subjectStats}>
-            <View className={styles.subjectStat}>
-              <Text className={styles.subjectStatNum}>{qbStats.answeredQuestions}</Text>
-              <Text className={styles.subjectStatLabel}>{t('learn.subjectAnswered')}</Text>
+              两条赛道的统计各自独立、互不冒充。
+              ★ 2026-11-29 A-P0：读不出来时**渲染失败态**（不是白屏、也不是假装 0 题）。 */}
+          {qbError ? (
+            <View className={styles.recCard}>
+              <Text className={styles.recHint}>{learnText(uiLang, 'qbProgressBroken')}</Text>
             </View>
-            <View className={styles.subjectStatDivider} />
-            <View className={styles.subjectStat}>
-              <Text className={styles.subjectStatNum}>{Math.round(qbStats.correctRate * 100)}%</Text>
-              <Text className={styles.subjectStatLabel}>{t('learn.subjectAccuracy')}</Text>
+          ) : (
+            <View className={styles.subjectStats}>
+              <View className={styles.subjectStat}>
+                <Text className={styles.subjectStatNum}>{qbStats.answeredQuestions}</Text>
+                <Text className={styles.subjectStatLabel}>{t('learn.subjectAnswered')}</Text>
+              </View>
+              <View className={styles.subjectStatDivider} />
+              <View className={styles.subjectStat}>
+                <Text className={styles.subjectStatNum}>{Math.round(qbStats.correctRate * 100)}%</Text>
+                <Text className={styles.subjectStatLabel}>{t('learn.subjectAccuracy')}</Text>
+              </View>
+              <View className={styles.subjectStatDivider} />
+              <View className={styles.subjectStat}>
+                <Text className={styles.subjectStatNum}>{qbStats.wrongQuestions}</Text>
+                <Text className={styles.subjectStatLabel}>{t('learn.subjectWrong')}</Text>
+              </View>
             </View>
-            <View className={styles.subjectStatDivider} />
-            <View className={styles.subjectStat}>
-              <Text className={styles.subjectStatNum}>{qbStats.wrongQuestions}</Text>
-              <Text className={styles.subjectStatLabel}>{t('learn.subjectWrong')}</Text>
-            </View>
-          </View>
+          )}
 
           <View className={styles.recCard} onClick={() => openPage('/pages/questionBank/index')}>
             <View className={styles.recHeader}>
@@ -485,7 +541,7 @@ function LearnPage() {
             <Text className={styles.recHint}>{t('papers.entryDesc')}</Text>
           </View>
 
-          <View className={styles.recCard} onClick={() => openPage('/pages/mockExam/index')}>
+          <View className={styles.recCard} onClick={openMockExam}>
             <View className={styles.recHeader}>
               <Text className={styles.recTitle}>🖊️ {t('learn.subjectMock')}</Text>
               <Text className={styles.recGo}>›</Text>

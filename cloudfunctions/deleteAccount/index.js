@@ -1,4 +1,5 @@
 const cloud = require('wx-server-sdk');
+const crypto = require('crypto');
 const maskId = require('./maskId');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
@@ -123,20 +124,44 @@ exports.main = async () => {
   //     会被那条断言判成「写错名字 / 无任何写入点」而**假红**（实测：382/1）。
   //     独立分支的删除语义与数组里的 remove 完全一致（where({ openid: OPENID }).remove()），
   //     且「集合不存在」照样按「本来就没有数据可删」跳过。
-  try {
-    const refundRes = await db
-      .collection('refund_attempts')
-      .where({ openid: OPENID })
-      .remove();
-    deleted += (refundRes.stats && refundRes.stats.removed) || 0;
-  } catch (err) {
-    if (isCollectionMissing(err)) {
-      console.info(`[deleteAccount] collection refund_attempts not exists, skipped`);
-    } else {
-      console.error(`[deleteAccount] collection refund_attempts remove FAILED (${(err && err.code) || 'unknown'})`);
-      failed.push('refund_attempts');
+    try {
+      const refundRes = await db
+        .collection('refund_attempts')
+        .where({ openid: OPENID })
+        .remove();
+      deleted += (refundRes.stats && refundRes.stats.removed) || 0;
+    } catch (err) {
+      if (isCollectionMissing(err)) {
+        console.info(`[deleteAccount] collection refund_attempts not exists, skipped`);
+      } else {
+        console.error(`[deleteAccount] collection refund_attempts remove FAILED (${(err && err.code) || 'unknown'})`);
+        failed.push('refund_attempts');
+      }
     }
-  }
+
+    // 2026-11-29 补：login_sessions（登录会话记录）。
+    //   该集合**按哈希归属**（`openidHash = sha256(openid) 前 32 位`）—— 落库不存身份标识原文。
+    //   ⇒ 上面那种 `where({ openid: OPENID })` **删不到它** ⇒ 注销后登录记录会残留
+    //      （与《账号注销与数据删除指引》docs/legal/07「删除全部数据」的承诺不符）。
+    //   ⇒ 这里按同一哈希口径删除，且**只删自己的**（哈希由服务端从 OPENID 现算，客户端传不了）。
+    //   改前行为：本集合根本不在注销覆盖范围内。
+    try {
+      const ownerHash = crypto.createHash('sha256').update(String(OPENID)).digest('hex').slice(0, 32);
+      const sessionRes = await db
+        .collection('login_sessions')
+        .where({ openidHash: ownerHash })
+        .remove();
+      deleted += (sessionRes.stats && sessionRes.stats.removed) || 0;
+    } catch (err) {
+      if (isCollectionMissing(err)) {
+        // 集合还没在控制台建（2026-11-29 新增）⇒ 「本来就没有数据可删」⇒ 不算失败。
+        console.info(`[deleteAccount] collection login_sessions not exists, skipped`);
+      } else {
+        console.error(`[deleteAccount] collection login_sessions remove FAILED (${(err && err.code) || 'unknown'})`);
+        failed.push('login_sessions');
+      }
+    }
+
 
   // 2026-11-19：OpenID 是用户标识，绝不进日志。只留尾 4 位用于把同一请求的多行日志串起来，
   // 且这 4 位不足以定位到个人；失败原因只写表名，不拼原始异常对象（异常里可能带标识）。

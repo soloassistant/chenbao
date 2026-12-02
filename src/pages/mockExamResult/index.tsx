@@ -6,24 +6,80 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { View, Text } from '@tarojs/components';
-import Taro from '@tarojs/taro';
+import Taro, { useRouter } from '@tarojs/taro';
 import classnames from 'classnames';
 import { useT } from '@/store/language';
 import { brandVars, useThemeStore, useThemeMode, themeModeClass } from '@/store/theme';
 import { appStorage } from '@/utils/appStorage';
-import { loadMockExamSession, gradeMockExam, type MockExamSession, type MockExamResult } from '@/data/mockExam';
+import {
+  loadMockExamSession,
+  gradeMockExam,
+  saveMockExamSession,
+  type MockExamSession,
+  type MockExamResult,
+  type MockExamDetail
+} from '@/data/mockExam';
 import { loadStoredReview, reviewWrongAnswers, saveStoredReview, type ReviewItem } from '@/services/mockReview';
 import { createQuestionBankProgress } from '@/data/questionBankProgress';
-import { formatAnswerKey } from '@/utils/questionBankGrading';
+import { formatAnswerKey, isResponseComplete } from '@/utils/questionBankGrading';
+import type { QuestionBankStorage } from '@/data/questionBankRepo';
 import { openClassroom } from '@/utils/openClassroom';
 import { pressableProps } from '@/utils/a11y';
 import styles from '@/pages/questionBank/shared.module.scss';
 import FlowNextSteps from '@/components/FlowNextSteps';
 
+/**
+ * 判分后的会话：多一个 `graded` 标记。
+ *
+ * ★ 2026-11-29 审计 P1-5：改前是什么行为 ——
+ *   结果页 useEffect([]) 每次进入都把整卷 20 条 progress.record() 写一遍；
+ *   session 用**全局单键** `mock-exam-session` 且**从不消费**
+ *   ⇒ H5 刷新 / 后退再进 ⇒ 同一批题 attempts 再 +1、wrongCount 再 +1
+ *   ⇒ 正确率被稀释、错题本翻倍；而且**未作答的题也按错记入错题本**。
+ * 改后：判分后写 `graded: true` ⇒ 二次进入跳过记账（幂等）；未作答单列、不计入错题。
+ */
+type GradedMockExamSession = MockExamSession & { graded?: boolean };
+
+/**
+ * 判分后记账（幂等 + 未作答单列）。可被门禁直接调用。
+ *
+ * @param storage  本机存储（注入 ⇒ 门禁能用假存储跑）
+ * @param session  本次考试会话
+ * @param details  判分后的逐题明细
+ */
+export function recordMockExamProgress(
+  storage: QuestionBankStorage,
+  session: GradedMockExamSession,
+  details: MockExamDetail[]
+): { recorded: boolean; recordedIds: string[]; unansweredIds: string[]; error: string | null } {
+  const answered = details.filter((d) => isResponseComplete(d.question, d.response));
+  const unanswered = details.filter((d) => !isResponseComplete(d.question, d.response));
+  const unansweredIds = unanswered.map((d) => d.question.id);
+  // 已经判过分 ⇒ 不再重复记账（改前这里没有任何幂等标记）
+  if (session.graded) {
+    return { recorded: false, recordedIds: [], unansweredIds, error: null };
+  }
+  try {
+    const progress = createQuestionBankProgress(storage);
+    for (const d of answered) progress.record(d.question.id, d.correct);
+    const marked: GradedMockExamSession = { ...session, graded: true };
+    saveMockExamSession(storage, marked);
+    return { recorded: true, recordedIds: answered.map((d) => d.question.id), unansweredIds, error: null };
+  } catch (err) {
+    // 写不进错题本不该让整张成绩页失败 —— 如实留痕，其余照常展示
+    const message = err instanceof Error ? err.message : String(err);
+    console.error('[MockExam] progress write failed:', err);
+    return { recorded: false, recordedIds: [], unansweredIds, error: message };
+  }
+}
+
 export default function MockExamResultPage() {
   const { resolved } = useThemeMode();
   const t = useT();
   const { theme } = useThemeStore();
+  const router = useRouter();
+  /** URL 上的卷 id（考试页交卷时带上）：用来校验「这份结果是不是这一卷的」 */
+  const routeId = String((router?.params?.id || '')).trim();
   const [session, setSession] = useState<MockExamSession | null>(null);
   const [result, setResult] = useState<MockExamResult | null>(null);
   const [missing, setMissing] = useState(false);
@@ -34,18 +90,31 @@ export default function MockExamResultPage() {
   const [rvMsg, setRvMsg] = useState('');
   /** 错题清单只在判分时算一次；「获取讲解」按钮显式触发，不再进页面就花钱 */
   const [wrongItems, setWrongItems] = useState<ReviewItem[]>([]);
+  /** ★ 2026-11-29（P1-5）：未作答的题单列（不算错、不进错题本） */
+  const [unansweredIds, setUnansweredIds] = useState<string[]>([]);
 
   useEffect(() => {
-    const s = loadMockExamSession(appStorage());
+    let s: GradedMockExamSession | null = null;
+    try {
+      s = loadMockExamSession(appStorage()) as GradedMockExamSession | null;
+    } catch (err) {
+      console.error('[MockExam] session read failed:', err);
+    }
     if (!s) {
+      setMissing(true);
+      return;
+    }
+    // ★ 按 id 校验：URL 上的卷 id 必须与存储里的会话一致（改前完全不校验，
+    //   任何一次进入结果页都会把「上一次那卷」重新判分并重新记账）。
+    if (routeId && s.id !== routeId) {
       setMissing(true);
       return;
     }
     setSession(s);
     const r = gradeMockExam(s.questions, s.responses, s.plan.scorePerQuestion);
     setResult(r);
-    // 只讲错题；全对时没有可讲的，不花这次调用
-    const wrong = r.details.filter((d) => !d.correct);
+    // 只讲错题；**未作答不算错**（改前未作答的题被当成错题，既进错题本又要花钱讲）
+    const wrong = r.details.filter((d) => !d.correct && isResponseComplete(d.question, d.response));
     setWrongItems(wrong);
     if (!wrong.length) {
       setRvState('done');
@@ -62,15 +131,16 @@ export default function MockExamResultPage() {
       // 否则留在 idle：等用户明确点「获取 AI 讲解」再调用
     }
     try {
-      const progress = createQuestionBankProgress(appStorage());
-      for (const d of r.details) progress.record(d.question.id, d.correct);
+      // 记账：幂等（会话已判过分就跳过）+ 未作答单列不计入错题
+      const outcome = recordMockExamProgress(appStorage(), s, r.details);
+      setUnansweredIds(outcome.unansweredIds);
     } catch (err) {
-      // 写不进错题本不该让整张成绩页失败 —— 如实留痕，其余照常展示
-      console.error('[MockExam] progress write failed:', err);
+      console.error('[MockExam] record failed:', err);
     }
     /* 依赖数组刻意留空：这个 effect 是「进页面判分一次」。
      * 把 t 加进来会在语言切换/重渲染时重跑 —— 那会重新调一次 AI 讲解（花钱且重复）。
-     * 代价是切换语言后本页文案不即时刷新，可接受（用户重进页面就好）。 */
+     * 代价是切换语言后本页文案不即时刷新，可接受（用户重进页面就好）。
+     * ★ 2026-11-29：路由 id 只在挂载时读一次（与 routeId 常量一致，不需要进依赖）。 */
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -182,6 +252,12 @@ export default function MockExamResultPage() {
 
       <Text className={styles.stateDesc}>{session.plan.title}</Text>
       <Text className={styles.stateDesc}>{session.plan.sourceNote}</Text>
+      {/* 未作答单列（不算错、不进错题本）—— 如实告诉用户哪几题没做 */}
+      {unansweredIds.length > 0 ? (
+        <Text className={styles.stateDesc}>
+          {t('mock.unanswered')}：{unansweredIds.length}
+        </Text>
+      ) : null}
 
       {/* AI 讲解：用户明确点才调用模型；已有结果时不再出现按钮（2026-11-19） */}
       {rvState === 'idle' && wrongItems.length ? (
@@ -202,14 +278,21 @@ export default function MockExamResultPage() {
       ) : null}
 
       {/* 逐题明细 */}
-      {result.details.map((d, i) => (
+      {result.details.map((d, i) => {
+        /* ★ 未作答单列：改前未作答的题会被判成「答错」并进错题本（P1-5） */
+        const unanswered = !isResponseComplete(d.question, d.response);
+        return (
         <View key={d.question.id} className={styles.card}>
           <View className={styles.meta}>
             <Text className={styles.badge}>{t('mock.qno', { n: i + 1, total: result.total })}</Text>
             <Text className={styles.badge}>{d.question.subject}</Text>
-            <Text className={d.correct ? styles.resultGood : styles.resultBad}>
-              {t(d.correct ? 'qb.correct' : 'qb.wrong')}
-            </Text>
+            {unanswered ? (
+              <Text className={styles.badge}>{t('mock.unanswered')}</Text>
+            ) : (
+              <Text className={d.correct ? styles.resultGood : styles.resultBad}>
+                {t(d.correct ? 'qb.correct' : 'qb.wrong')}
+              </Text>
+            )}
           </View>
           <Text className={styles.stem}>{d.question.stem}</Text>
           <Text className={styles.detailRow}>
@@ -229,7 +312,8 @@ export default function MockExamResultPage() {
             </>
           ) : null}
         </View>
-      ))}
+        );
+      })}
 
       <View className={styles.classroom} onClick={() => void goClassroom()} {...pressableProps(t('qb.classroomCta'))}>
         <Text className={styles.classroomTitle}>{t('mock.classroomAfter')} →</Text>

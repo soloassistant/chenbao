@@ -17,8 +17,16 @@
  */
 import type { LedgerBudget, LedgerCategory, LedgerEntry } from '../types';
 
-/** CSV 表头（固定，勿改 —— 下游脚本/Excel 可能按列名取数） */
-const CSV_HEADER = 'id,date,kind,categoryId,categoryName,amount,note,createdAt';
+/**
+ * CSV 表头（固定，勿改 —— 下游脚本/Excel 可能按列名取数）
+ *
+ * ★ 2026-11-29（P0-B）：末尾补了 `externalId`（外部交易号）。
+ *   为什么补：导入的去重**首选键**是交易号（同一笔账在两台设备/两次导出里号是一样的）；
+ *   不导出它 ⇒ 换设备/备份恢复后，同一笔账在新设备上没有稳定的身份键，
+ *   只能退回「同日同额」这种会误删真实消费的去重。
+ *   为什么**加在末尾**：已有列的下标不能动（下游脚本按列名/下标取数）。
+ */
+const CSV_HEADER = 'id,date,kind,categoryId,categoryName,amount,note,createdAt,externalId';
 
 /** 分类解析不到时的兜底名（用户自建分类也可能被删，不能不兜） */
 const UNKNOWN_CATEGORY_NAME = '未分类';
@@ -88,7 +96,10 @@ export function buildLedgerCsv(entries: LedgerEntry[], categories: LedgerCategor
       e.amount.toFixed(2),
       // note 缺省 → 空串（不出 'undefined'）
       csvTextField(typeof e.note === 'string' ? e.note : ''),
-      escapeCsvField(e.createdAt)
+      escapeCsvField(e.createdAt),
+      // 2026-11-29（P0-B）：外部交易号（导入去重的首选键）。
+      //   走 csvTextField：交易号来自**外部文件**，不是机器生成 ⇒ 同样要防公式注入。
+      csvTextField(typeof e.externalId === 'string' ? e.externalId : '')
     ];
     lines.push(row.join(','));
   }

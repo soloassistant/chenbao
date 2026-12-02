@@ -53,7 +53,12 @@ ok('A2c 墙用独立层级变量 --z-auth-gate（不与同意层共用层级）'
 /* A2c2 验真实层级，而不是源码位置顺序：
    同 z-index 时谁在上面只取决于 DOM 顺序（巧合，不是契约）⇒ 必须比数值。
    解析 app.scss 里的 CSS 变量定义，两条断言都对引号/缩进不敏感。 */
-const cssSrc = read('src/app.scss');
+/* app.scss 同样可指向改动前的版本（判别力自证 / CSS 变异需要）。
+   否则层级变量被改坏 ⇒ 这类改动门禁看不见（读的是当前文件，篡改）。 */
+const cssSrcPath = process.env.AUTH_CSS_SRC && path.isAbsolute(process.env.AUTH_CSS_SRC)
+  ? process.env.AUTH_CSS_SRC
+  : path.join(ROOT, process.env.AUTH_CSS_SRC || 'src/app.scss');
+const cssSrc = fs.readFileSync(cssSrcPath, 'utf8');
 function cssVarNum(name) {
   const m = cssSrc.match(new RegExp('--' + name + '\\s*:\\s*(\\d+)'));
   return m ? Number(m[1]) : null;

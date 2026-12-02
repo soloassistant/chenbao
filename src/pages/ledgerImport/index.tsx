@@ -4,10 +4,10 @@ import Taro from '@tarojs/taro';
 import classnames from 'classnames';
 import { useT } from '@/store/language';
 import { brandVars, themeModeClass, useThemeMode, useThemeStore } from '@/store/theme';
-import { apiLedgerAdd, apiLedgerCategories, apiLedgerEntries, apiLedgerInit } from '@/services/api';
+import { apiLedgerAdd, apiLedgerAddCategory, apiLedgerCategories, apiLedgerEntries, apiLedgerInit, type LedgerAddPayload } from '@/services/api';
 import { parseLedgerImport, type LedgerImportResult } from '@/utils/ledgerImport';
 import { disabledAttr } from '@/utils/buttonDisabled';
-import type { LedgerEntry } from '@/types';
+import type { LedgerCategory, LedgerEntry } from '@/types';
 import {
   grantLedgerSource,
   listLedgerSources,
@@ -36,9 +36,97 @@ interface LedgerImportFailure {
 
 type Phase =
   | { kind: 'input' }
-  | { kind: 'confirm'; result: LedgerImportResult; sourceName: string }
+  | { kind: 'confirm'; result: LedgerImportResult; sourceName: string; categories: LedgerCategory[] }
   | { kind: 'importing'; done: number; total: number }
   | { kind: 'done'; imported: number; failed: LedgerImportFailure[] };
+
+/**
+ * 导入写入用的载荷类型。
+ * ⚠ `api.ts` 的 `LedgerAddPayload` 目前**没有** externalId 字段（api.ts 不在本次改动范围内），
+ *   但 `apiLedgerAdd` 是**整体透传**（api.ts:626 → `ledgerAddEntry(payload)`）
+ *   ⇒ 运行时 externalId 会原样传到 addEntry 并**落库**（P0-B 的关键：落库了重复导入才去得掉重）。
+ *   这里用交叉类型把它声明出来；等 api.ts 补上 `externalId?: string` 后可以删掉这段。
+ */
+type LedgerAddPayloadWithExternalId = LedgerAddPayload & { externalId?: string };
+
+/** 预览行（一行 = 一条将写入的账） */
+export interface LedgerPreviewRow {
+  /** React key */
+  key: string;
+  /** 记账日期 */
+  date: string;
+  /** 方向文案（收入/支出） */
+  kindText: string;
+  /** 金额文案（¥x.xx） */
+  amountText: string;
+  /** 分类名（本机没有的用导出里带回来的名字） */
+  categoryName: string;
+  /** 方向是**推断**得出（账单没写「收/支」）⇒ 必须让用户看见 */
+  inferred: boolean;
+}
+
+/** 预览最多列多少行（再多页面也读不完；但要如实告诉用户「共 N 条」） */
+export const LEDGER_PREVIEW_LIMIT = 50;
+
+/**
+ * 生成确认页的预览行（**纯函数**）。
+ *
+ * ★ 2026-11-29（P1-5）：改前行为：确认页**只给一个总数**（willImport N 条），
+ *   不列将写入的每一行 ⇒ P0 类错误（收入被记成支出、重复导入翻倍）**完全不可察觉** ——
+ *   用户点「确认」就把错账写进去了，而且页面不报错。
+ *   现在：列出前 50 条的日期/方向/金额/分类名，**方向靠推断得出的行单独标出来**。
+ *
+ * 抽成纯函数（而不是写在 JSX 里）是为了能**脱离页面**被门禁直接验：
+ * 「真的列出了每一行」「推断行真的被标出来」都要能证伪，而不是靠人眼看代码。
+ */
+export function buildLedgerPreviewRows(
+  result: LedgerImportResult,
+  categories: LedgerCategory[]
+): LedgerPreviewRow[] {
+  const inferred = new Set(result.inferredEntryIds || []);
+  return result.entries.slice(0, LEDGER_PREVIEW_LIMIT).map((e, i) => ({
+    key: `${e.id}-${i}`,
+    date: e.date,
+    kindText: e.kind === 'income' ? '收入' : '支出',
+    amountText: `¥${e.amount.toFixed(2)}`,
+    categoryName: categoryNameOf(e.categoryId, categories, result),
+    inferred: inferred.has(e.id)
+  }));
+}
+
+/**
+ * 换设备/恢复备份：导出文件里**带回来的分类**本机可能还没有 ⇒ 先在本机建出来，
+ * 否则这些分类下的条目会被整批拒收（P1-1；实测 jsonOnFreshDevice imported=1/rejected=1）。
+ *
+ * 建好后要把条目上的「导出 id」换成「本机 id」（本机新建分类的 id 是新生成的）。
+ * 返回映射表（导出 id → 本机 id）。
+ *
+ * ⚠ `addCategory` 是**注入**的（不直接依赖 api 层）⇒ 门禁能在不接 Taro 的情况下
+ *   真的跑一遍「建分类 + 回填 id」，而不是只能读源码猜它写没写。
+ */
+export async function ensureImportedCategories(
+  missing: LedgerCategory[],
+  known: LedgerCategory[],
+  addCategory: (name: string, kind: LedgerCategory['kind'], icon?: string) => Promise<LedgerCategory | null>
+): Promise<Record<string, string>> {
+  const map: Record<string, string> = {};
+  for (const c of missing) {
+    // 本机已经有同名同向的分类 ⇒ 直接用它，别建出两个「餐饮」
+    const same = known.find((x) => x.name === c.name && x.kind === c.kind);
+    if (same) {
+      map[c.id] = same.id;
+      continue;
+    }
+    const created = await addCategory(c.name, c.kind, c.icon);
+    if (created) map[c.id] = created.id;
+  }
+  return map;
+}
+
+/** 预览里显示的是**分类名**（不是 id）：本机没有的（导出带回来的）用导出里的名字 */
+function categoryNameOf(id: string, cats: LedgerCategory[], result: LedgerImportResult): string {
+  return cats.find((c) => c.id === id)?.name || result.missingCategories.find((c) => c.id === id)?.name || id;
+}
 
 /**
  * 记账导入 + 数据来源授权（2026-11-27）。
@@ -131,12 +219,19 @@ function LedgerImportPage() {
       const [cats, list] = await Promise.all([apiLedgerCategories(), apiLedgerEntries()]);
       const source: string | Uint8Array = fileBytes ?? pasteText;
       const result = parseLedgerImport(source, { categories: cats, existing: list });
-      setPhase({ kind: 'confirm', result, sourceName: fileName || sourceName });
+      setPhase({ kind: 'confirm', result, sourceName: fileName || sourceName, categories: cats });
     } catch (err) {
       console.error('[LedgerImport] preview failed:', err);
       Taro.showToast({ title: t('ledgerImport.importFailed'), icon: 'none' });
     }
   }, [fileBytes, fileName, pasteText, sourceName, t]);
+
+  /**
+   * 换设备/恢复备份：导出文件里**带回来的分类**本机可能还没有 ⇒ 先在本机建出来，
+   * 否则这些分类下的条目会被整批拒收（P1-1；实测 jsonOnFreshDevice imported=1/rejected=1）。
+   *
+   * 实现见模块级的 ensureImportedCategories（纯逻辑，api 层由调用处注入）。
+   */
 
   /** 确认导入：逐条走既有写入通道（apiLedgerAdd）⇒ 同步钩子与统计口径都不需要额外照顾
    *
@@ -146,8 +241,13 @@ function LedgerImportPage() {
    *      部分失败被吞、done 阶段只报成功数。现在逐条记账并报「成功 N / 失败 M」。 */
   const confirmImport = useCallback(async () => {
     if (phase.kind !== 'confirm') return;
-    const { result, sourceName: srcName } = phase;
-    const entries = result.entries;
+    const { result, sourceName: srcName, categories: cats } = phase;
+    // ★ 2026-11-29（P1-1）：先把导出里带回来、本机还没有的分类建出来，
+    //   再把条目上的「导出 id」换成「本机 id」—— 否则这些条目写不进去（分类不存在会被 addEntry 拒）。
+    const idMap = await ensureImportedCategories(result.missingCategories, cats, apiLedgerAddCategory);
+    const entries = result.entries.map((e) =>
+      idMap[e.categoryId] ? { ...e, categoryId: idMap[e.categoryId] } : e
+    );
     const total = entries.length;
     // 先切到「正在导入」态，让进度先渲染出来（否则 await 期间页面毫无反馈）
     setPhase({ kind: 'importing', done: 0, total });
@@ -156,13 +256,18 @@ function LedgerImportPage() {
     for (let i = 0; i < entries.length; i++) {
       const e = entries[i];
       try {
-        const ok = await apiLedgerAdd({
+        // ★ 2026-11-29（P0-B）：**必须带上交易号**。
+        //   改前行为：交易号只活在解析结果里，写盘时丢掉 ⇒ 本机条目只剩「同日同额」键，
+        //   再导入同一份文件时键对不上 ⇒ 全部条目再写一遍（收入/支出翻倍，且没有撤销入口）。
+        const payload: LedgerAddPayloadWithExternalId = {
           amount: e.amount,
           kind: e.kind,
           categoryId: e.categoryId,
           note: e.note,
-          date: e.date
-        });
+          date: e.date,
+          externalId: e.externalId
+        };
+        const ok = await apiLedgerAdd(payload);
         if (ok) written += 1;
         else failed.push({ row: i + 1, note: t('ledgerImport.writeRejected'), entry: e });
       } catch (err) {
@@ -198,13 +303,16 @@ function LedgerImportPage() {
       const f = pending[i];
       const e = f.entry;
       try {
-        const ok = await apiLedgerAdd({
+        // 重试也要带交易号（P0-B）：否则重试出来的条目没有稳定的去重键
+        const payload: LedgerAddPayloadWithExternalId = {
           amount: e.amount,
           kind: e.kind,
           categoryId: e.categoryId,
           note: e.note,
-          date: e.date
-        });
+          date: e.date,
+          externalId: e.externalId
+        };
+        const ok = await apiLedgerAdd(payload);
         if (ok) written += 1;
         else failed.push({ row: f.row, note: t('ledgerImport.writeRejected'), entry: e });
       } catch (err) {
@@ -290,10 +398,48 @@ function LedgerImportPage() {
               {t('ledgerImport.rejectedCount', { n: String(phase.result.rejected.length) })}
             </Text>
           ) : null}
+          {/* 「不计收支 / 转账」：跳过不是拒收 —— 但必须让用户看见有多少行没进来 */}
+          {phase.result.skipped.length > 0 ? (
+            <Text className={styles.statLine}>
+              {`${phase.result.skipped.length} 行不计收支/转账，已跳过（不记入任何方向）`}
+            </Text>
+          ) : null}
           {phase.result.unknownCategories.length > 0 ? (
             <Text className={styles.warnLine}>
               {t('ledgerImport.unknownCats', { names: phase.result.unknownCategories.join('、') })}
             </Text>
+          ) : null}
+          {/* 换设备/恢复备份：导出带回来的分类本机还没有 ⇒ 导入时会先建出来 */}
+          {phase.result.missingCategories.length > 0 ? (
+            <Text className={styles.warnLine}>
+              {`将新建 ${phase.result.missingCategories.length} 个分类：${phase.result.missingCategories
+                .map((c) => c.name)
+                .join('、')}`}
+            </Text>
+          ) : null}
+          {/*
+            ★ 2026-11-29（P1-5）：确认页必须**列出将写入的每一行**。
+            改前行为：只给一个总数（willImport N 条）⇒ P0 类错误（收入被记成支出、重复导入翻倍）
+            完全不可察觉 —— 用户点「确认」就把错账写进去了。
+            现在预览前 50 条（日期 / 方向 / 金额 / 分类名），
+            **方向靠推断得出的行单独标出来**（账单没写「收/支」，是按金额符号推的）。
+            行数据由纯函数 buildLedgerPreviewRows 生成（门禁能脱离页面直接验）。
+          */}
+          {phase.result.entries.length > 0 ? (
+            <View>
+              <Text className={styles.statLine}>
+                {`将写入的条目（前 ${Math.min(LEDGER_PREVIEW_LIMIT, phase.result.entries.length)} 条 / 共 ${phase.result.entries.length} 条）`}
+              </Text>
+              <ScrollView className={styles.rejectList} scrollY>
+                {buildLedgerPreviewRows(phase.result, phase.categories).map((row) => (
+                  <Text key={row.key} className={styles.statLine}>
+                    {`${row.date} · ${row.kindText} · ${row.amountText} · ${row.categoryName}${
+                      row.inferred ? ' · 方向由推断得出' : ''
+                    }`}
+                  </Text>
+                ))}
+              </ScrollView>
+            </View>
           ) : null}
           {phase.result.rejected.length > 0 ? (
             <ScrollView className={styles.rejectList} scrollY>

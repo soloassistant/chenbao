@@ -13,6 +13,7 @@ import Taro from '@tarojs/taro';
 import classnames from 'classnames';
 import { appStorage } from '@/utils/appStorage';
 import { useT } from '@/store/language';
+import { runtimeIsEn } from '@/utils/langRuntime';
 import { brandVars, useThemeStore, useThemeMode, themeModeClass } from '@/store/theme';
 import type { ExamSystem, Question } from '@/types/questionBank';
 import { filterQuestions, examSystemsOf, loadQuestionBank, subjectsOf } from '@/data/questionBankQuery';
@@ -31,6 +32,30 @@ type ViewState =
   | { status: 'ready'; questions: Question[] };
 
 const NO_QUESTIONS: Question[] = [];
+
+/**
+ * 题库页本地双语字典（2026-11-29 审计 P1-8：题目录错了既改不了也删不掉）。
+ *
+ * 为什么不进 src/store/language.ts：本轮那个文件由另一条会话持有未提交改动，
+ * 此刻往里插键，提交时只能连带把对方未完成的键一起入库（同款范式见
+ * src/pages/mine/feedbackText.ts）。这里就地放一份页内字典，不新建文件。
+ */
+export const QB_PAGE_TEXT: Record<'zh' | 'en', {
+  deleteTitle: string;
+  deleteBody: string;
+  deleted: string;
+}> = {
+  zh: {
+    deleteTitle: '删除这道题？',
+    deleteBody: '删除后这道题会从本机题库移除，无法恢复（已产生的答题记录仍会保留）。',
+    deleted: '已删除'
+  },
+  en: {
+    deleteTitle: 'Delete this question?',
+    deleteBody: 'It will be removed from your local question bank and cannot be restored (answer history is kept).',
+    deleted: 'Deleted'
+  }
+};
 
 export default function QuestionBankPage() {
   const { resolved } = useThemeMode();
@@ -79,6 +104,47 @@ export default function QuestionBankPage() {
     Taro.navigateTo({ url: `/pages/questionBankAnswer/index?id=${q.id}` }).catch((err) =>
       console.warn('[QuestionBank] navigate failed:', err)
     );
+  };
+
+  /**
+   * 删除一道题（★ 2026-11-29 审计 P1-8：题目录错了既改不了也删不掉）。
+   *
+   * 改前是什么行为：仓储层的 `repo.remove` **没有任何 UI 调用点** ⇒ 用户看到错题
+   * 只能干看着，既改不了也删不掉。
+   * 改后：每道题旁给一个删除入口（确认后才删）；「改」由重新导入承担 ——
+   * 导入层现在会把「同题干、内容改了」的题**就地更新**（id 不变 ⇒ 作答记录不断链）。
+   */
+  const removeQuestion = (q: Question) => {
+    /* 界面语言读**运行时单点**（src/utils/langRuntime.ts），本页**不订阅语言 store**：
+     * 既有门禁 verify:interaction-fixes 的 M66b 明确要求「题库页不读界面语言来改写题干」
+     * （题目正文必须原样渲染，翻译题干会改变题义）。
+     * 这里读语言只用于**删除确认框**的文案，不碰题目正文。 */
+    const copy = QB_PAGE_TEXT[runtimeIsEn() ? 'en' : 'zh'];
+    void Taro.showModal({
+      title: copy.deleteTitle,
+      content: copy.deleteBody,
+      confirmText: t('common.delete'),
+      cancelText: t('common.cancel')
+    })
+      .then((res) => {
+        if (!res || !res.confirm) return;
+        try {
+          const repo = createQuestionBankRepo(appStorage());
+          const ok = repo.remove(q.id);
+          if (!ok) {
+            Taro.showToast({ title: t('common.writeFailed'), icon: 'none' });
+            return;
+          }
+          Taro.showToast({ title: copy.deleted, icon: 'none' });
+          load();
+        } catch (err) {
+          console.error('[QuestionBank] remove failed:', err);
+          Taro.showToast({ title: t('common.writeFailed'), icon: 'none' });
+        }
+      })
+      .catch((err) => {
+        console.warn('[QuestionBank] remove confirm failed:', err);
+      });
   };
 
   /** 载入内置示例题：逐题 add，已存在（同 id）跳过；失败只说失败，不假装成功 */
@@ -189,6 +255,17 @@ export default function QuestionBankPage() {
           <Text className={styles.badge}>{t(`qb.system.${q.examSystem}`)}</Text>
           <Text className={styles.badge}>{q.subject}</Text>
           <Text className={styles.badge}>{t('qb.difficulty', { n: q.difficulty })}</Text>
+          {/* 删除入口（★ P1-8）：此前 repo.remove 没有任何 UI 调用点，题目录错了删不掉 */}
+          <Text
+            className={styles.headerAction}
+            onClick={(e) => {
+              e.stopPropagation();
+              removeQuestion(q);
+            }}
+            {...pressableProps(t('common.delete'))}
+          >
+            {t('common.delete')}
+          </Text>
         </View>
       </View>
     ));

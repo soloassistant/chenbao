@@ -9,10 +9,12 @@
 export default [
   {
     // 金额归一不认负号 ⇒ 支出被记成收入（用户看到月汇总凭空多出一大截）
+    // （2026-11-29 锚点更新：normalizeLedgerAmount 重写后符号拆到 sign 变量，
+    //   原锚点 `const n = Number(s)` 已不存在；改锚到符号应用行，变异语义不变）
     label: '金额归一丢掉负号（支出被记成收入）',
     file: 'src/utils/ledgerImport.ts',
-    from: '  const n = Number(s);',
-    to: '  const n = Math.abs(Number(s)); /* MUT */',
+    from: '  return Math.round(sign * n * 100) / 100;',
+    to: '  return Math.round(Math.abs(sign) * n * 100) / 100; /* MUT */',
     cmd: 'node .tools/verify-ledger-import.mjs'
   },
   {
@@ -75,8 +77,8 @@ export default [
     // 去重不看交易单号 ⇒ 同一天两笔同额的真实消费被误删（用户的钱少了但页面没报错）
     label: '去重不看交易单号（同额两笔真实消费被误删）',
     file: 'src/utils/ledgerImport.ts',
-    from: "    e.externalId ? `ext:${e.externalId}` : `cmp:${dupKey(e.date, e.kind, e.amount, e.categoryId)}`;",
-    to: '    `cmp:${dupKey(e.date, e.kind, e.amount, e.categoryId)}`; /* MUT: ignore externalId */',
+    from: "    e.externalId ? `ext:${e.externalId}` : `cmp:${dupKey(e.date, e.kind, e.amount, e.categoryId, e.note)}`;",
+    to: '    `cmp:${dupKey(e.date, e.kind, e.amount, e.categoryId, e.note)}`; /* MUT: ignore externalId */',
     cmd: 'node .tools/verify-ledger-import.mjs'
   },
   {
