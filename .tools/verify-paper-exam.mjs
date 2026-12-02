@@ -913,6 +913,64 @@ ok('C6c AI 批改只用底层 cloudLlmChat（不是助手协议 chatViaCloudLlm�
   );
 }
 
+/* ────────────────────────── D. 真题列表：区分「站内作答」与「仅原卷」 ────────────────────────── */
+
+console.log('\n── D. 真题列表的按钮口径（用户点之前就知道会发生什么） ──');
+
+/* D1 服务层口径（行为级）
+ * 真题索引里有几千套卷，结构化题面只覆盖一部分 ⇒ 列表页必须能问出
+ * 「这套卷能不能站内作答」，且答案必须与作答页的查表**完全一致**
+ * （同一个查表函数 ⇒ 两处不会分叉：列表说能站内作答，进作答页一定查得到卷面）。 */
+{
+  ok('D1a 有结构化题面的卷 ⇒ hasPaperStructure 为真', PE.hasPaperStructure(QP_URL) === true);
+  ok(
+    'D1b 没有结构化题面的卷 ⇒ hasPaperStructure 为假',
+    PE.hasPaperStructure('https://example.test/别的卷.pdf') === false
+  );
+  ok(
+    'D1c 畸形百分号编码不抛异常（decodeURIComponent 会抛 ⇒ 必须被接住）',
+    PE.hasPaperStructure('%E0%A4%A') === false
+  );
+  /* 口径一致性：hasPaperStructure 的答案必须等于 getPaperStructure 是否查到 */
+  const probes = [QP_URL, 'https://example.test/别的卷.pdf', '', '   ', '%E0%A4%A'];
+  const consistent = probes.every(
+    (p) => PE.hasPaperStructure(p) === (PE.getPaperStructure(p) !== null)
+  );
+  ok('D1d 列表口径与作答页口径一致（hasPaperStructure ⇔ getPaperStructure 非空）', consistent);
+}
+
+/* D2 列表页接线（源码结构级：组件引 Taro，离线打包跑不起来）
+ * 列表页必须真的调用 hasPaperStructure 来**分文案**，
+ * 而不是对所有卷显示同一句（用户点进去才发现「这套卷还没有站内题目」＝ 点进去才知道的坏体验）。 */
+{
+  const libSrc = read('src/components/PaperLibrary/index.tsx');
+  const libCode = stripComments(libSrc);
+  ok('D2a 列表页引入了 paperExam 服务的 hasPaperStructure', /from '@\/services\/paperExam'/.test(libCode) && /hasPaperStructure\(/.test(libCode));
+  ok(
+    'D2b 列表页按 hasPaperStructure 的结果**分两套文案**（站内作答 / 仅原卷）',
+    /hasPaperStructure\(/.test(libCode) && /papers\.inlineStart/.test(libCode) && /papers\.pdfOnlyStart/.test(libCode)
+  );
+  ok(
+    'D2c 列表页不再对每套卷显示同一句「组模拟卷」（那句话说的是另一件事，与实际动作对不上）',
+    !/t\('papers\.mockStart'\)\}：\$\{row\.code\}/.test(libCode)
+  );
+  /* 新文案键中英齐全 */
+  const langZh = read('src/store/language.ts');
+  const langEn = read('src/store/language.en.ts');
+  const newKeys = ['papers.inlineStart', 'papers.pdfOnlyStart'];
+  const missingZh = newKeys.filter((k) => !langZh.includes(`'${k}':`));
+  const missingEn = newKeys.filter((k) => !langEn.includes(`'${k}':`));
+  ok('D2d 列表按钮文案键中文侧齐全', missingZh.length === 0, missingZh.join(','));
+  ok('D2e 列表按钮文案键英文侧齐全', missingEn.length === 0, missingEn.join(','));
+  /* 列表页不得硬编码中文 */
+  const libCjk = libCode.match(/[\u4e00-\u9fff]/g);
+  ok(
+    'D2f 列表页代码里没有硬编码中文（文案一律走 t()）',
+    !libCjk,
+    libCjk ? `出现 ${libCjk.length} 个中文字：${[...new Set(libCjk)].slice(0, 20).join('')}` : ''
+  );
+}
+
 /* C9 计时初始化接线（2026-12-01 修复）
  * 判定逻辑在服务层（A7 行为级验证），这里守"页面真的用它"：
  * 真题分支必须把 resolvePaperTiming 的结果喂给 setLeft —— 旧写法是新会话

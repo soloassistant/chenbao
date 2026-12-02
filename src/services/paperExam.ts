@@ -330,6 +330,20 @@ export function listPaperStructures(): Record<string, PaperStructure> {
   return { ...STRUCTURE_INDEX };
 }
 
+/**
+ * 这套卷**能不能站内作答**（有结构化题面 ⇒ 能；没有 ⇒ 只能开原卷 PDF）。
+ *
+ * 为什么列表页要问这个：真题索引里有几千套卷，但结构化数据只覆盖其中一部分。
+ * 若列表页对所有卷显示同一个按钮，用户点进去才发现「这套卷还没有站内题目」——
+ * 那是**点进去才知道**的坏体验。列表页据此区分「站内作答」与「开考（原卷 PDF）」。
+ *
+ * ⚠️ 判定口径与 `getPaperStructure` **完全一致**（同一个查表函数）⇒
+ *    列表页说「能站内作答」时，作答页一定能查到卷面；两处不会分叉。
+ */
+export function hasPaperStructure(qp: string): boolean {
+  return findPaperStructure(STRUCTURE_INDEX, qp) !== null;
+}
+
 /** 考试时长（分钟）：结构化数据优先，缺失兜底 90。 */
 export function getPaperDurationMin(structure: PaperStructure | null): number {
   if (!structure) return PAPER_DEFAULT_DURATION_MIN;

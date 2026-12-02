@@ -18,6 +18,7 @@ import { useT } from '@/store/language';
 import { brandVars, themeModeClass, useThemeMode, useThemeStore } from '@/store/theme';
 import { PAPER_BOARDS, PAPERS_SOURCE, groupUnits, totalPapers, type SessionRow } from '@/data/papers';
 import { bindingForSubject, bindingForUnit, type PaperExamBinding } from '@/data/paperExamMap';
+import { hasPaperStructure } from '@/services/paperExam';
 import type { Board, Level } from '@/types/questionBank';
 import { openExternalPage } from '@/utils/externalLink';
 import { pressableProps } from '@/utils/a11y';
@@ -100,6 +101,21 @@ export default function PaperLibrary({ showHeader = true, onStartMock, onStartPa
   const mockBinding = useMemo(
     () => bindingForUnit(board.id, subject.id, active.base) || bindingForSubject(board.id, subject.id),
     [board.id, subject.id, active.base]
+  );
+
+  /**
+   * 某套卷的按钮文案：**说清这次点击会发生什么**。
+   *
+   * 真题索引里有几千套卷，但结构化题面只覆盖其中一部分 ⇒
+   *   · 有结构化数据 ⇒ 站内作答（可交卷、AI 按评分标准批改）
+   *   · 没有       ⇒ 只能开原卷 PDF（作答页会明说「这套卷还没有站内题目」）
+   *
+   * 口径与作答页**同一个查表函数**（`hasPaperStructure`）⇒ 两处不会分叉：
+   * 列表说「站内作答」的，进作答页一定查得到卷面。
+   */
+  const rowInlineLabel = useCallback(
+    (qp: string) => (hasPaperStructure(qp) ? t('papers.inlineStart') : t('papers.pdfOnlyStart')),
+    [t]
   );
 
   const back = useCallback(() => {
@@ -266,9 +282,12 @@ export default function PaperLibrary({ showHeader = true, onStartMock, onStartPa
                           level: levelMeta
                         })
                       }
-                      {...pressableProps(`${t('papers.mockStart')}：${row.code} ${row.y}-${row.m}`)}
+                      {...pressableProps(`${rowInlineLabel(row.qp)}：${row.code} ${row.y}-${row.m}`)}
                     >
-                      <Text className={styles.actionText}>{t('papers.mockStart')}</Text>
+                      {/* 按钮文案必须说清这次点击会发生什么：
+                       * 有结构化题面 ⇒ 站内作答（可交卷批改）；没有 ⇒ 只能开原卷 PDF。
+                       * 之前所有卷都显示同一句「组一套模拟卷」，与实际动作（开考原卷）也对不上。 */}
+                      <Text className={styles.actionText}>{rowInlineLabel(row.qp)}</Text>
                     </View>
                   ) : null}
                   <View

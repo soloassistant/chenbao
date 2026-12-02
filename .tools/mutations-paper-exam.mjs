@@ -94,5 +94,26 @@ export default [
     from: '      setLeft(timing.left);',
     to: '      setLeft(0);',
     cmd: 'node .tools/verify-paper-exam.mjs'
+  },
+  {
+    label: 'hasPaperStructure 恒真（所有卷都自称「站内作答」⇒ 点进去才发现只能看 PDF）',
+    file: 'src/services/paperExam.ts',
+    from: 'export function hasPaperStructure(qp: string): boolean {\n  return findPaperStructure(STRUCTURE_INDEX, qp) !== null;\n}',
+    to: 'export function hasPaperStructure(qp: string): boolean {\n  return true;\n}',
+    cmd: 'node .tools/verify-paper-exam.mjs'
+  },
+  {
+    label: 'hasPaperStructure 恒假（所有卷都自称「仅原卷」⇒ 能站内作答的卷也点不进去）',
+    file: 'src/services/paperExam.ts',
+    from: 'export function hasPaperStructure(qp: string): boolean {\n  return findPaperStructure(STRUCTURE_INDEX, qp) !== null;\n}',
+    to: 'export function hasPaperStructure(qp: string): boolean {\n  return false;\n}',
+    cmd: 'node .tools/verify-paper-exam.mjs'
+  },
+  {
+    label: '列表页对所有卷显示同一句按钮文案（取消「站内作答 / 仅原卷」的区分）',
+    file: 'src/components/PaperLibrary/index.tsx',
+    from: '    (qp: string) => (hasPaperStructure(qp) ? t(\'papers.inlineStart\') : t(\'papers.pdfOnlyStart\')),',
+    to: '    (qp: string) => t(\'papers.inlineStart\'),',
+    cmd: 'node .tools/verify-paper-exam.mjs'
   }
 ];
