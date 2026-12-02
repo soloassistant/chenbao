@@ -228,7 +228,7 @@ export default [
     // ㉓ 复习池必须跨词书
     label: '复习池不跨词书（换词书后到期的词被丢掉）',
     file: 'src/utils/learn.ts',
-    from: '    for (const item of allWords) {',
+    from: '    for (const item of allWords) {\n      if (item.courseId) courseOf[item.word.id] = item.courseId;\n      const st = srs[item.word.id];\n      if (!st) continue;',
     to: '    for (const item of bookWords) { /* MUT: 复习池不跨词书 */',
     cmd: 'node .tools/verify-learn-textbook-modules.mjs'
   }
