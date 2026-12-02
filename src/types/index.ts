@@ -127,6 +127,22 @@ export interface WeeklyReview {
   keywords: string[];
 }
 
+/**
+ * 降价提醒条目（P-01）。
+ *
+ * 由 src/utils/price.ts 的 evaluatePriceAlerts 产出（前端与 getBriefing 云函数同一套规则）。
+ * canonical 定义放这里，utils/price.ts 从这里 import 再 re-export，
+ * 避免「页面用一份、工具函数用另一份」的结构体漂移。
+ */
+export interface PriceAlert {
+  itemId: string;
+  name: string;
+  /** 命中的最新低价 */
+  price: number;
+  targetPrice: number;
+  platform: string;
+}
+
 /** 晨报 */
 export interface Briefing {
   /** 'YYYY-MM-DD' */
@@ -148,6 +164,13 @@ export interface Briefing {
   weekendEdition?: boolean;
   /** 已读标记 */
   read: boolean;
+  /**
+   * 降价提醒（P-01 时机②：晨报生成时比对心理价位）。
+   *
+   * ⚠️ 可选字段：旧缓存 / 旧云函数返回体里没有它 ⇒ 消费侧必须按「缺失 = 没有提醒」处理，
+   * 不能假设它一定存在（与 intel / weeklyReview 同口径）。
+   */
+  priceAlerts?: PriceAlert[];
 }
 
 /** AI 提取结果（收件箱处理产物） */

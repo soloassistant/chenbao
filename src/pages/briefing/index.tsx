@@ -47,6 +47,7 @@ import { brandVars, useThemeStore, useThemeMode, themeModeClass } from '@/store/
 import { dayKey, formatEventTime } from '@/utils/date';
 import { logActivity } from '@/utils/activityLog';
 import { computeAdaptive } from '@/utils/adaptive';
+import { formatAlert } from '@/utils/price';
 import { sceneByHour, splitTtsChunks, startSpeak, stopSpeak } from '@/utils/tts';
 import {
   beginReadSession,
@@ -1054,11 +1055,21 @@ function BriefingPage() {
   const hasIntel =
     Boolean(briefing?.intel?.intelItems && briefing.intel.intelItems.length > 0) ||
     Boolean(briefing?.intel?.weather);
+  /**
+   * 降价提醒（P-01 时机②）也算「今天有内容」。
+   *
+   * ⚠️ 2026-12-01：此前晨报页**完全不渲染** briefing.priceAlerts ⇒
+   *   「用户设了心理价位、记了价格，晨报里却一条提醒都没有」——
+   *   云端算好了、推送通道也有，唯独页面不显示（PRD P-01 的验收项「晨报内出现一条提醒」未落地）。
+   *   而且它必须计入 hasContent：只有降价提醒、没有日程待办的用户，
+   *   否则会落进「今天还没有安排」空态，提醒照样看不见。
+   */
+  const hasPriceAlerts = (briefing?.priceAlerts?.length ?? 0) > 0;
   const hasContent =
     briefing &&
     (todaySchedule.length > 0 ||
       (briefing.todos?.length ?? 0) > 0 ||
-      (briefing.digest?.length ?? 0) > 0 || hasIntel);
+      (briefing.digest?.length ?? 0) > 0 || hasIntel || hasPriceAlerts);
 
   /* ---------------- v2.1 习惯守护：入口与撤销 ---------------- */
   /** 把今日某条日程「设为习惯」（默认不开启自动守护，需用户到「我的」页显式开启） */
@@ -1719,6 +1730,32 @@ function BriefingPage() {
                     }}
                   >
                     {t('briefing.favToTodo')}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
+
+          {/* 降价提醒（P-01 时机②，PRD：「晨报内出现一条『💰 降价提醒：<商品名> 已到 ¥X（你的心理价位 ¥Y）』」）。
+              ⚠️ 2026-12-01：此前本页**完全没有**这段渲染 —— 云端算好了 priceAlerts、
+              订阅消息通道也有，唯独页面不显示 ⇒ 用户设了心理价位也永远看不到提醒。
+              位置放在 contentFade 内（与日程/待办同级）：它属于「今天的内容」，不是附加卡片。
+              点一行直达购物清单（二级页 ⇒ navigateTo，不是 tabBar 页）。 */}
+          {(briefing?.priceAlerts?.length ?? 0) > 0 ? (
+            <View className={styles.section}>
+              {(briefing?.priceAlerts || []).map((alert) => (
+                <View
+                  key={alert.itemId}
+                  className={styles.digestItem}
+                  {...pressableProps(t('shopping.alertToast', {
+                    name: alert.name,
+                    price: alert.price,
+                    target: alert.targetPrice
+                  }))}
+                  onClick={() => Taro.navigateTo({ url: '/pages/shopping/index' })}
+                >
+                  <Text style={{ fontSize: r2r(26), color: 'var(--dm-text-secondary, #4e5969)', lineHeight: r2r(40) }}>
+                    {formatAlert(alert, t)}
                   </Text>
                 </View>
               ))}

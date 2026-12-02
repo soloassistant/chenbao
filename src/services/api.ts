@@ -593,6 +593,24 @@ export function apiShoppingClearTargetPrice(id: string): Promise<{ id: string } 
   return callFunction<{ id: string } | null>('shopping', { action: 'clearTargetPrice', id });
 }
 
+/**
+ * 标记「已提醒价」（P-01 去重的服务端落点）。
+ *
+ * 改前行为：手动记价命中后只写客户端本地 storage ⇒ 服务端 lastNotifiedPrice 恒空
+ *   ⇒ 次日晨报对同一价位再次提醒，重复打扰用户。
+ * 现在两端口径一致：真机写云端 shopping 集合，H5 写本地 mock 清单。
+ */
+export function apiShoppingMarkNotified(
+  id: string,
+  price: number
+): Promise<{ id: string; lastNotifiedPrice: number } | null> {
+  return callFunction<{ id: string; lastNotifiedPrice: number } | null>('shopping', {
+    action: 'markNotified',
+    id,
+    price
+  });
+}
+
 /* ---------------- 记账（v2.0 F23）----------------
  * 形态与购物清单一致：H5 走 src/data/ledger.ts 的本地实现（callFunction 会先试
  * invoke，而 ledger 不在 RPC 白名单，必然失败后落到本地）。
