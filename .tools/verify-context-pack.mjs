@@ -50,10 +50,16 @@ const stateHead = (state.match(/^> HEAD：([0-9a-f]{40})$/m) || [])[1] || '';
 //   A3 只抓「STATE 指向不存在/未来/别的分支的提交」；新鲜度由发布时 context:pack 负责。
 function gitTry(args) {
   const cands = ['git', path.join(os.homedir(), '.local/bin/mingit/cmd/git.exe'), 'C:/Program Files/Git/cmd/git.exe'];
+  let lastErr = null;
   for (const b of cands) {
-    try { return { ok: true, out: execFileSync(b, args, { cwd: ROOT, encoding: 'utf8' }).trim() }; } catch (e) { return { ok: false, err: e }; }
+    // ⚠️ 2026-12-02：catch 里必须 **continue** 而不是 return ——
+    //   候选列表是「PATH 的 git → PortableGit → Program Files」的降级链，
+    //   改前第一个候选失败（PATH 里没有 git 时是 ENOENT）就整体放弃，
+    //   后面的 PortableGit 根本没被尝试 ⇒ A3 把「祖先关系成立」误判为红。
+    //   本机（PATH 无 git、只有 PortableGit）实测必现。
+    try { return { ok: true, out: execFileSync(b, args, { cwd: ROOT, encoding: 'utf8' }).trim() }; } catch (e) { lastErr = e; }
   }
-  return { ok: false };
+  return { ok: false, err: lastErr };
 }
 function isShallow() {
   const r = gitTry(['rev-parse', '--is-shallow-repository']);

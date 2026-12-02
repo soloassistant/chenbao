@@ -22,3 +22,26 @@ export const SUBSCRIBE_CONFIGURED =
   SUBSCRIBE_TEMPLATE_ID.length >= 10 &&
   !SUBSCRIBE_TEMPLATE_ID.startsWith('TODO') &&
   /^[A-Za-z0-9_-]+$/.test(SUBSCRIBE_TEMPLATE_ID);
+
+/* ------------------------------------------------------------------ *
+ * 降价提醒模板（P-01 · 比价）
+ * ------------------------------------------------------------------ *
+ *
+ * ⚠️ 微信「一次性订阅」是**逐模板**授权的：用户点一次「允许」，只给他**这一个**模板
+ *   一次下发机会；晨报模板的授权**不能**用来发降价提醒模板。
+ *   ⇒ 必须为降价提醒模板**单独**申请授权，否则云端 pushPriceAlert 必然收到 43101。
+ *
+ * 云函数 getBriefing 侧通过环境变量 PRICE_ALERT_TEMPLATE_ID 读同一个 id，
+ * 两处必须填同一个值（详见 docs/云函数部署指南.md）。
+ *
+ * 空串 = 未配置：此时提醒只落在晨报内展示（PRD P-01 明确允许的降级形态）。
+ */
+const ENV_PRICE_ALERT_TEMPLATE_ID = (process.env.TARO_APP_PRICE_ALERT_TEMPLATE_ID || '').trim();
+
+export const PRICE_ALERT_TEMPLATE_ID = ENV_PRICE_ALERT_TEMPLATE_ID;
+
+/** 同 SUBSCRIBE_CONFIGURED 的口径：非空、非 TODO 占位、形状合法。 */
+export const PRICE_ALERT_CONFIGURED =
+  PRICE_ALERT_TEMPLATE_ID.length >= 10 &&
+  !PRICE_ALERT_TEMPLATE_ID.startsWith('TODO') &&
+  /^[A-Za-z0-9_-]+$/.test(PRICE_ALERT_TEMPLATE_ID);

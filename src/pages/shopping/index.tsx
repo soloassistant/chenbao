@@ -28,6 +28,8 @@ import {
   clearNotified,
   type PricedItem
 } from '@/utils/price';
+import { canPromptSubscribe, promptPriceAlertSubscribe } from '@/utils/subscribe';
+import { PRICE_ALERT_CONFIGURED } from '@/config/subscribe';
 import FlowNextSteps from '@/components/FlowNextSteps';
 import styles from './index.module.scss';
   /** 记账里「购物」分类的 id（与 data/ledger.ts 的内置分类一致；方向写错会被 addEntry 拒） */
@@ -296,6 +298,22 @@ function ShoppingPage() {
     Taro.showToast({ title: t('shopping.recordExpenseDone', { price: String(amount) }), icon: 'success' });
   };
 
+  /**
+   * 申请降价提醒模板的订阅授权（仅小程序端；H5 没有订阅消息通道）。
+   * 不抛错、不打断主流程：授权只是让提醒多一条推送通道，拿不到也不影响晨报内展示。
+   */
+  const requestPriceAlertAuth = async () => {
+    try {
+      if (process.env.TARO_ENV !== 'weapp') return;
+      if (!PRICE_ALERT_CONFIGURED) return;
+      // 只在用户还没给过终态时自动弹；用户拒绝过就不再打扰（手动入口可 force 重来）
+      if (!canPromptSubscribe('priceAlert')) return;
+      await promptPriceAlertSubscribe();
+    } catch (err) {
+      console.warn('[ShoppingPage] price alert subscribe failed:', err);
+    }
+  };
+
   /** PromptModal 确认：按打开时的 kind 分流到原有两个写入路径 */
   const submitPriceDialog = async (raw: string) => {
     if (!priceDialog) return;
@@ -351,6 +369,11 @@ function ShoppingPage() {
     setList((prev) => prev.map((it) => (it.id === item.id ? { ...it, targetPrice: done.targetPrice } : it)));
     runPriceCheck(next);
     setPriceDialog(null);
+    // P-01：设了心理价位 = 用户想要「到价提醒」⇒ 在这里为**降价提醒模板**申请订阅授权。
+    // ⚠️ 必须与晨报模板分开申请：微信一次性订阅逐模板授权，晨报模板的授权对降价提醒无效
+    //   （此前只在晨报页申请晨报模板 ⇒ 云端 pushPriceAlert 必然 43101，推送形同虚设）。
+    // 失败/拒绝都不阻断：心理价位已保存，提醒仍会出现在晨报里（P-01 的降级形态）。
+    void requestPriceAlertAuth();
   };
 
   /** 清除心理价位（P-01）：同时清掉该商品的已提醒价，避免残留去重记录 */
