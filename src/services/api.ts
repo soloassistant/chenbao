@@ -5,6 +5,7 @@ import {
   addEntry as ledgerAddEntry,
   ensureCategories as ledgerEnsureCategories,
   exportLedgerData as ledgerExportData,
+  isBuiltinCategory as ledgerIsBuiltinCategory,
   loadBudget as ledgerLoadBudget,
   loadCategories as ledgerLoadCategories,
   loadEntries as ledgerLoadEntries,
@@ -650,6 +651,11 @@ export function apiLedgerAddCategory(
 }
 export function apiLedgerRemoveCategory(id: string): Promise<boolean> {
   return Promise.resolve(ledgerRemoveCategory(id));
+}
+/** 该分类是否内置（内置分类不可删除）—— 页面据此**不渲染**删除入口，
+ *  避免给用户一个点了必然失败的按钮。数据层另有兜底（removeCategory 拒绝内置）。 */
+export function apiLedgerIsBuiltinCategory(id: string): boolean {
+  return ledgerIsBuiltinCategory(id);
 }
 /** 导出记账数据（CSV/JSON）。四态语义与双端能力差异见 data/ledger.ts。 */
 export function apiLedgerExport(format: 'csv' | 'json'): Promise<LedgerExportResult> {

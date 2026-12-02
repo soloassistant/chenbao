@@ -15,6 +15,7 @@ import {
   apiLedgerEntries,
   apiLedgerExport,
   apiLedgerInit,
+  apiLedgerIsBuiltinCategory,
   apiLedgerRemove,
   apiLedgerRemoveCategory,
   apiLedgerSaveBudget,
@@ -612,9 +613,13 @@ function LedgerPage() {
                       <Text className={styles.manageName}>
                         {c.icon} {c.name}
                       </Text>
-                      <Text className={styles.delBtn} onClick={() => void delCat(c.id)}>
-                        {t('ledger.delete')}
-                      </Text>
+                      {/* 内置分类不可删除（data/ledger.ts removeCategory）⇒ 不给一个
+                          点了必然失败的按钮；想整理分类的用户删的是自己建的分类。 */}
+                      {apiLedgerIsBuiltinCategory(c.id) ? null : (
+                        <Text className={styles.delBtn} onClick={() => void delCat(c.id)}>
+                          {t('ledger.delete')}
+                        </Text>
+                      )}
                     </View>
                   ))}
                   <View className={styles.addCatRow}>

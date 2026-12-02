@@ -1,12 +1,11 @@
 import { useCallback, useRef, useState } from 'react';
 import classnames from 'classnames';
 import { View, Text } from '@tarojs/components';
-import Taro, { useDidShow } from '@tarojs/taro';
+import { useDidShow } from '@tarojs/taro';
 import { brandVars, themeModeClass, useThemeMode, useThemeStore } from '@/store/theme';
 import { useT } from '@/store/language';
-import { apiGetBriefing } from '@/services/api';
+import { apiGetBriefing, apiLedgerEntries } from '@/services/api';
 import { computeValueReport } from '@/utils/valueReport';
-import type { LedgerEntry } from '@/types';
 import { filterByRange, summarize } from '@/utils/ledgerAggregate';
 import { getReadStreak } from '@/utils/readStreak';
 import { readUsageSummary } from '@/utils/usageLog';
@@ -75,7 +74,11 @@ function ReportPage() {
     // 记账：近 7 天窗口，口径 = ledgerAggregate（分单位累加，避免浮点尾差）
     let ledger: { income: number; expense: number; count: number } | null = null;
     try {
-      const entries = (Taro.getStorageSync('ledgerEntries') || []) as LedgerEntry[];
+      // 2026-12-02：改走统一读侧 apiLedgerEntries()，不再直读 storage。
+      // 直读会拿到**墓碑**（删除标记 {id, deletedAt}）与未校验的脏数据 ——
+      // 现在靠 summarize 恰好跳过「没有 amount 的墓碑」才没算错，
+      // 那是下游巧合兜住的，不是读侧统一过滤（口径一变就会算错）。
+      const entries = await apiLedgerEntries();
       const now = new Date();
       const p = (n: number) => String(n).padStart(2, '0');
       const to = `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
