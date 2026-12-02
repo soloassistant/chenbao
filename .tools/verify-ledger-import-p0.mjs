@@ -78,6 +78,7 @@ export const apiShoppingRemove = async () => false;
 export const apiShoppingAddPrice = async () => null;
 export const apiShoppingSetTargetPrice = async () => null;
 export const apiShoppingClearTargetPrice = async () => null;
+export const apiShoppingMarkNotified = async () => null;
 export default {};
 `;
 

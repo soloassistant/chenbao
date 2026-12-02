@@ -222,6 +222,13 @@ jobs:
         # 就地 bundle src 源码（不走 dist，避免 terser 重命名导致断言失焦）。
         run: npm run verify:sxm
 
+      - name: 比价 / 降价提醒回归（P-01）
+        # 守三件：① 晨报页真的渲染降价提醒（时机②此前只算不显示，用户永远看不到）；
+        # ② 「同一价位不重复提醒」的落点在**服务端清单**上（此前只写客户端 storage
+        #    ⇒ 次日晨报对同一价位重复打扰）；③ 云函数侧真写库、越权拒写。
+        # 纯离线（esbuild 就地编译 + wx-server-sdk 内存实现），可安全进 CI。
+        run: npm run verify:price-alerts
+
       - name: 同步冲突回归
         # 守的是「跨设备冲突不再静默覆盖」：classifyPull 判定矩阵、未裁决键不参与推送、
         # 冲突列表合并与裁决入口，以及 21 个同步键在中英文案里都有可读标签（防 storageKey 裸奔）。

@@ -2,7 +2,7 @@ import Taro from '@tarojs/taro'
 import type { Briefing, BriefingIntel, HotspotNews } from '../types'
 import type { UserPrefs } from '../utils/prefs'
 import { fetchWeatherDirect } from '../utils/weather'
-import { evaluatePriceAlerts, type PricedItem, type PriceAlert } from '../utils/price'
+import { type PriceAlert } from '../utils/price'
 import { categoryOf } from '../utils/categoryLabel'
 import { selectByPreference, type PrefSelectItem } from '../utils/prefSelect'
 import { mixExploration } from '../utils/exploreMix'
@@ -497,12 +497,15 @@ async function callChatOrExtract<T>(name: string, data?: Record<string, unknown>
 /**
  * H5 端晨报的降价提醒（P-01 时机② 晨报生成时）：
  * 读 mock 购物清单里已有的价格记录，按 utils/price.ts 的同一规则比对心理价位，失败降级为空数组。
+ *
+ * ⚠️ 2026-12-01：改为复用 data/getBriefing 的**同一个** collect 实现（去重回写 + 当日缓存都在里面）。
+ * 改前这里自己调 evaluatePriceAlerts ⇒ 不回写已提醒价、不读当日缓存
+ * ⇒ 与 mock 晨报那份分叉：走这条兜底时同一价位会重复提醒、刷新即消失。
  */
 async function loadMockPriceAlerts(): Promise<PriceAlert[]> {
   try {
-    const shopModule = await import('../data/shopping')
-    const items = shopModule.default({ action: 'list' }) as unknown as PricedItem[]
-    return evaluatePriceAlerts(Array.isArray(items) ? items : [])
+    const mod = await import('../data/getBriefing')
+    return mod.collectMockPriceAlerts()
   } catch (err) {
     console.warn('[Cloud] price alerts failed:', err)
     return []
