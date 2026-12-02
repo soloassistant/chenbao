@@ -134,6 +134,13 @@ t('删掉的自定义分类不会被 ensureCategories 写回来', () => {
   const after = L.ensureCategories();
   return !after.some((c) => c.id === cat.id) || `复活了: ${after.map((c) => c.id).join(',')}`;
 });
+t('ensureCategories 不覆盖用户已有的分类（不会把自定义分类抹掉）', () => {
+  reset();
+  const cat = L.addCategory('保留类', 'expense');
+  if (!cat) return 'addCategory 返回 null';
+  L.ensureCategories();
+  return L.loadCategories().some((c) => c.id === cat.id) || '自定义分类被写掉了';
+});
 t('分类表永不为空 ⇒「空表 ⇒ 写回默认」的复活路径不可达', () => {
   reset();
   for (const c of L.loadCategories().slice()) L.removeCategory(c.id);
