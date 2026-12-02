@@ -56,6 +56,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  // ⚠️ 命中区不能只有文字宽：320 视口下「英语」只有 36px < 44px（真浏览器实测）。
+  //   横向一排三个语种 ⇒ 视口越窄越挤 ⇒ 命中区必须给足下限。
+  //   下限必须写 CSS px（大写 PX）：rpx 会随视口缩放，320 下 88rpx 只有 37.5px。
+  //   放不下就横向滚动（.langTabs 已 overflow-x: auto）。
+  min-width: 44PX;
   min-height: 44PX;
   padding: 0 $spacing-sm;
   border-radius: $radius-button;
@@ -63,6 +68,7 @@
   background: $color-bg-card;
   white-space: nowrap;
   box-sizing: border-box;
+  flex: 0 0 auto;
 }
 
 .langTabActive {

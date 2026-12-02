@@ -799,9 +799,19 @@
   color: $color-text-secondary;
 }
 
-/* 面板内的进度条：去掉全局 progressTrack 的左右外边距（面板已有内边距） */
-.modulePanel .progressTrack {
-  margin: $spacing-sm 0 0;
+/* 模块进度条（独立类名，区别于课程总进度的 progressTrack） */
+.moduleProgressTrack {
+  height: 10rpx;
+  margin-top: $spacing-sm;
+  border-radius: $radius-round;
+  background: $color-bg-card;
+  overflow: hidden;
+}
+
+.moduleProgressFill {
+  height: 100%;
+  border-radius: $radius-round;
+  transition: width $transition-base;
 }
 
 .moduleStartBtn {

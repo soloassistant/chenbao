@@ -518,9 +518,11 @@ function LearnPage() {
                     : `${activeModule.doneCourses}/${activeModule.totalCourses}`}
                 </Text>
               </View>
-              <View className={styles.progressTrack}>
+              {/* 模块进度条用**独立类名**：学习页的 progressTrack 是"课程总进度"，
+                  只有一份（既有不变量）；模块进度是另一个维度，不能混用同一个类名。 */}
+              <View className={styles.moduleProgressTrack}>
                 <View
-                  className={styles.progressFill}
+                  className={styles.moduleProgressFill}
                   style={{ width: `${activeModule.percent}%`, background: lang.accent }}
                 />
               </View>
