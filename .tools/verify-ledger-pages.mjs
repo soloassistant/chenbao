@@ -58,6 +58,47 @@ t('记账页在渲染处用 apiLedgerIsBuiltinCategory 决定是否渲染删除�
   return guarded === true || '删除入口的渲染处没有用 apiLedgerIsBuiltinCategory 判断';
 });
 
+/* 补记 / 备注入口（2026-12-02 第二轮） */
+t('记账页渲染了备注输入与日期输入', () => {
+  // ⚠️ 用正则而不是 includes：includes('styles.entryNoteInput') 会被
+  // 'styles.entryNoteInputMUT' 这类改名字骗过。
+  const note = /className=\{styles\.entryNoteInput\}/.test(ledgerPage);
+  const date = /className=\{styles\.entryDateInput\}/.test(ledgerPage);
+  return (note && date) || `note=${note} date=${date}`;
+});
+t('备注与日期输入用的是 i18n 文案（不是硬编码中文）', () => {
+  return (
+    ledgerPage.includes("t('ledger.notePlaceholder')") &&
+    ledgerPage.includes("t('ledger.datePlaceholder')")
+  ) || 'placeholder 没走 i18n';
+});
+t('录入载荷走纯函数 buildLedgerEntryPayload / buildLedgerEntryPatch', () => {
+  // ⚠️ 查**调用点**（带括号），不是查 import 里出现过名字 ——
+  // 否则「把调用换成自己拼载荷」这种变异骗得过 includes。
+  const a = /buildLedgerEntryPayload\(/.test(ledgerPage);
+  const b = /buildLedgerEntryPatch\(/.test(ledgerPage);
+  return (a && b) || `payload=${a} patch=${b}`;
+});
+t('编辑既有账目时回填备注与日期', () => {
+  const hasNote = /setNote\(\s*e\.note\s*\?\?\s*''\s*\)/.test(ledgerPage);
+  const hasDate = /setDate\(\s*e\.date\s*\)/.test(ledgerPage);
+  return (hasNote && hasDate) || `note回填=${hasNote} date回填=${hasDate}`;
+});
+t('编辑态强制展开备注/日期行（否则用户看不到原值，一保存就被清空）', () => {
+  return /moreOpen\s*\|\|\s*editingId/.test(ledgerPage) || '编辑态没有强制展开';
+});
+t('备注/日期输入的热区 ≥44px（SCSS 里用 44PX 实尺寸）', () => {
+  const scss = fs.readFileSync(path.join(SRC, 'pages/ledger/index.module.scss'), 'utf8');
+  const block = (name) => {
+    const m = new RegExp(`\\.${name}\\s*\\{([^}]*)\\}`).exec(scss);
+    return m ? m[1] : '';
+  };
+  const note = block('entryNoteInput');
+  const date = block('entryDateInput');
+  const ok = /44PX/.test(note) && /44PX/.test(date);
+  return ok || `note=${/44PX/.test(note)} date=${/44PX/.test(date)}`;
+});
+
 const failed = cases.filter((c) => !c.ok);
 for (const c of cases) console.log(`${c.ok ? 'PASS' : 'FAIL'}  ${c.name}${c.ok ? '' : `  —— ${c.detail}`}`);
 console.log(`\n${cases.length - failed.length}/${cases.length} 通过`);

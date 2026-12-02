@@ -31,6 +31,8 @@ import {
   summarize,
   todayStr
 } from '@/utils/ledgerAggregate';
+import { buildLedgerEntryPatch, buildLedgerEntryPayload, LEDGER_NOTE_MAX } from '@/utils/ledgerInput';
+import type { LedgerEntryPayload } from '@/utils/ledgerInput';
 import FlowNextSteps from '@/components/FlowNextSteps';
 import MonthReview from './MonthReview';
 import styles from './index.module.scss';
@@ -67,6 +69,12 @@ function LedgerPage() {
   const [categories, setCategories] = useState<LedgerCategory[]>([]);
   const [budget, setBudget] = useState<LedgerBudget>({});
   const [amount, setAmount] = useState('');
+  /** 备注（选填，≤100 字）—— 2026-12-02 补上：原先 note 只有导入/收件箱/购物三条外部链路会写 */
+  const [note, setNote] = useState('');
+  /** 记账日期（选填，留空 = 今天）—— 2026-12-02 补上：类型注释承诺「支持补记」但 UI 一直没有入口 */
+  const [date, setDate] = useState('');
+  /** 「备注与日期」是否展开（默认收起：首笔账仍然只要金额+分类两步） */
+  const [moreOpen, setMoreOpen] = useState(false);
   const [tab, setTab] = useState<LedgerKind>('expense');
   const [pickedCategory, setPickedCategory] = useState('');
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -124,32 +132,61 @@ function LedgerPage() {
     []
   );
 
-  /** 点行进入编辑：回填金额/分类/方向到首屏录入区；删除改由行尾独立按钮触发。 */
+  /** 点行进入编辑：回填金额/分类/方向/备注/日期到首屏录入区；删除改由行尾独立按钮触发。 */
   const beginEdit = useCallback((e: LedgerEntry) => {
     setEditingId(e.id);
     setAmount(String(e.amount));
     setTab(e.kind);
     setPickedCategory(e.categoryId);
+    // 2026-12-02：备注与日期也要回填 —— 否则用户点「编辑」看不到原来写的内容，
+    // 一保存就把备注清空、日期改成今天。
+    setNote(e.note ?? '');
+    setDate(e.date);
   }, []);
 
   const cancelEdit = useCallback(() => {
     setEditingId(null);
     setAmount('');
     setPickedCategory('');
+    setNote('');
+    setDate('');
   }, []);
 
   const submit = useCallback(async () => {
-    const n = Number(amount);
-    if (!Number.isFinite(n) || n <= 0) {
-      Taro.showToast({ title: t('ledger.invalidAmount'), icon: 'none' });
+    const editing = editingId ? entries.find((e) => e.id === editingId) : undefined;
+    // 2026-12-02：载荷构造走纯函数（utils/ledgerInput.ts）——
+    // 页面与数据层用同一套日期/备注判定，避免「页面以为合法、数据层拒绝 ⇒ 只看到『保存失败』」。
+    let reason: 'amount' | 'date' | null = null;
+    let patch: { amount: number; categoryId: string; note?: string; date?: string } | null = null;
+    let payload: LedgerEntryPayload | null = null;
+    if (editingId) {
+      const r = buildLedgerEntryPatch(
+        { amount, kind: tab, categoryId: pickedCategory, note, date },
+        editing?.date ?? today
+      );
+      if (r.ok) patch = r.patch;
+      else reason = r.reason;
+    } else {
+      const r = buildLedgerEntryPayload(
+        { amount, kind: tab, categoryId: pickedCategory, note, date },
+        today
+      );
+      if (r.ok) payload = r.payload;
+      else reason = r.reason;
+    }
+    if (reason) {
+      Taro.showToast({
+        title: reason === 'date' ? t('ledger.dateInvalid') : t('ledger.invalidAmount'),
+        icon: 'none'
+      });
       return;
     }
     if (!pickedCategory) {
       Taro.showToast({ title: t('ledger.pickCategory'), icon: 'none' });
       return;
     }
-    if (editingId) {
-      const updated = await apiLedgerUpdate(editingId, { amount: n, categoryId: pickedCategory });
+    if (editingId && patch) {
+      const updated = await apiLedgerUpdate(editingId, patch);
       if (!updated) {
         Taro.showToast({ title: t('common.saveFailed'), icon: 'none' });
         return;
@@ -157,16 +194,20 @@ function LedgerPage() {
       setEditingId(null);
       setAmount('');
       setPickedCategory('');
+      setNote('');
+      setDate('');
       await reload();
       Taro.showToast({ title: t('ledger.edited'), icon: 'success' });
       return;
     }
-    const created = await apiLedgerAdd({ amount: n, kind: tab, categoryId: pickedCategory });
+    const created = payload ? await apiLedgerAdd(payload) : null;
     if (!created) {
       Taro.showToast({ title: t('ledger.addFailed'), icon: 'none' });
       return;
     }
     setAmount('');
+    setNote('');
+    setDate('');
     await reload();
     // 超预算即时提示：晨报卡片是「事后呈报」，这里给「当场反馈」，
     // 避免用户记完超支了却要等到第二天才知道。
@@ -176,7 +217,7 @@ function LedgerPage() {
     } else {
       Taro.showToast({ title: t('ledger.added'), icon: 'success' });
     }
-  }, [amount, pickedCategory, tab, today, reload, t, editingId]);
+  }, [amount, pickedCategory, tab, today, reload, t, editingId, note, date, entries]);
 
   const remove = useCallback(
     (id: string) => {
@@ -390,23 +431,49 @@ function LedgerPage() {
           原顺序把 198px 高的 AI 月度点评放在最上面，录入区固定在底部，
           用户打开记账页看到的第一屏是点评而不是输入框。
           现在把「金额输入 + 分类」提到点评卡之前，记账按钮固定在右下拇指区。 */}
-      <View className={styles.entryCard}>
-        <Input
-          className={styles.entryInput}
-          type='digit'
-          value={amount}
-          placeholder={t('ledger.amountPlaceholder')}
-          focus={false}
-          nativeProps={{ inputMode: 'decimal' }}
-          onInput={(e) => setAmount(e.detail.value)}
-        />
-        <Button className={styles.entryCatBtn} onClick={() => setSheetOpen(true)}>
-          {pickedCategory ? resolveCategory(categories, pickedCategory).name : t('ledger.pickCategory')}
-        </Button>
-        {editingId ? (
-          <Text className={styles.editCancel} onClick={cancelEdit}>
-            {t('ledger.editCancel')}
-          </Text>
+      <View className={styles.entryBlock}>
+        <View className={styles.entryCard}>
+          <Input
+            className={styles.entryInput}
+            type='digit'
+            value={amount}
+            placeholder={t('ledger.amountPlaceholder')}
+            focus={false}
+            nativeProps={{ inputMode: 'decimal' }}
+            onInput={(e) => setAmount(e.detail.value)}
+          />
+          <Button className={styles.entryCatBtn} onClick={() => setSheetOpen(true)}>
+            {pickedCategory ? resolveCategory(categories, pickedCategory).name : t('ledger.pickCategory')}
+          </Button>
+          {editingId ? (
+            <Text className={styles.editCancel} onClick={cancelEdit}>
+              {t('ledger.editCancel')}
+            </Text>
+          ) : null}
+        </View>
+        {/* 2026-12-02：备注与日期入口。
+            设计取舍：**默认收起** —— 首笔账仍然只要「金额+分类」两步（记账最大的失败模式
+            是录入太麻烦所以没人用）；需要补记或写备注时再展开。
+            编辑既有账目时**强制展开**：否则用户看不到原来的备注与日期，一保存就被清空/改成今天。 */}
+        <Text className={styles.entryMoreToggle} onClick={() => setMoreOpen((v) => !v)}>
+          {moreOpen || editingId ? t('ledger.moreHide') : t('ledger.more')}
+        </Text>
+        {moreOpen || editingId ? (
+          <View className={styles.entryExtraRow}>
+            <Input
+              className={styles.entryNoteInput}
+              value={note}
+              maxlength={LEDGER_NOTE_MAX}
+              placeholder={t('ledger.notePlaceholder')}
+              onInput={(e) => setNote(e.detail.value)}
+            />
+            <Input
+              className={styles.entryDateInput}
+              value={date}
+              placeholder={t('ledger.datePlaceholder')}
+              onInput={(e) => setDate(e.detail.value)}
+            />
+          </View>
         ) : null}
       </View>
 

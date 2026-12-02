@@ -1180,6 +1180,12 @@ const zh = {
   'ledger.manageCategories': '管理分类（增删）',
   'ledger.newCatPlaceholder': '新分类名（≤8字）',
   'ledger.addCat': '添加',
+  // 2026-12-02：备注与日期入口（原先 note/date 只有导入等外部链路会写，用户无法补记）
+  'ledger.more': '备注与日期',
+  'ledger.moreHide': '收起',
+  'ledger.notePlaceholder': '备注（选填）',
+  'ledger.datePlaceholder': '日期 YYYY-MM-DD（默认今天）',
+  'ledger.dateInvalid': '日期格式不对，请填 YYYY-MM-DD（如 2026-12-01）',
   'ledger.delete': '删除',
   'ledger.catDuplicate': '同名分类已存在',
   'ledger.catInUse': '该分类下已有账目，不能删除',

@@ -1124,6 +1124,12 @@ export const en: Record<LangKey, string> = {
   'ledger.manageCategories': 'Manage categories',
   'ledger.newCatPlaceholder': 'New category (≤8 chars)',
   'ledger.addCat': 'Add',
+  // 2026-12-02：备注与日期入口（原先 note/date 只有导入等外部链路会写，用户无法补记）
+  'ledger.more': 'Note & date',
+  'ledger.moreHide': 'Hide',
+  'ledger.notePlaceholder': 'Note (optional)',
+  'ledger.datePlaceholder': 'Date YYYY-MM-DD (today by default)',
+  'ledger.dateInvalid': 'Invalid date — use YYYY-MM-DD (e.g. 2026-12-01)',
   'ledger.delete': 'Delete',
   'ledger.catDuplicate': 'That category already exists',
   'ledger.catInUse': 'Cannot delete: this category has entries',
