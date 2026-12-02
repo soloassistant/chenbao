@@ -84,8 +84,8 @@
   color: #fff;
 }
 
-/* 教材切换（2026-12-02 教材维度）：词汇页可就地换教材 */
-.bookTabs {
+/* 单词书切换（2026-12-02 单词书维度）：词汇页可就地换词书 */
+.wordBookTabs {
   display: flex;
   gap: $spacing-xs;
   flex: 0 1 auto;
@@ -93,10 +93,12 @@
   overflow-x: auto;
 }
 
-.bookTab {
+.wordBookTab {
   display: flex;
   align-items: center;
   justify-content: center;
+  // 命中区下限 44 CSS px（rpx 会随视口缩放 ⇒ 320 视口下 88rpx 只有 37.5px）
+  min-width: 44PX;
   min-height: 44PX;
   padding: 0 $spacing-sm;
   border-radius: $radius-button;
@@ -104,22 +106,23 @@
   background: $color-bg-card;
   white-space: nowrap;
   box-sizing: border-box;
+  flex: 0 0 auto;
 }
 
-.bookTabActive {
+.wordBookTabActive {
   border-color: transparent;
 }
 
-.bookTabText {
+.wordBookTabText {
   font-size: $font-size-sm;
   color: $color-text-secondary;
 }
 
-.bookTabActive .bookTabText {
+.wordBookTabActive .wordBookTabText {
   color: #fff;
 }
 
-.bookName {
+.wordBookName {
   font-size: $font-size-xs;
   color: $color-text-tertiary;
   flex: 0 0 auto;

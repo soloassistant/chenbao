@@ -976,3 +976,49 @@
   font-size: $font-size-xs;
   color: $color-text-tertiary;
 }
+
+/* ============ 单词书列表（2026-12-02 单词书维度） ============ */
+.wordBookList {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+  margin-top: $spacing-sm;
+}
+
+.wordBookRow {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  min-height: 44PX;
+  padding: $spacing-sm;
+  border-radius: $radius-button;
+  border: 2rpx solid $color-card-border;
+  background: $color-bg-card;
+  box-sizing: border-box;
+}
+
+.wordBookRowActive {
+  background: $color-bg-hover;
+}
+
+.wordBookRowName {
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+  flex: 0 0 auto;
+}
+
+.wordBookRowMeta {
+  flex: 1;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  line-height: $line-height-loose;
+}
+
+.wordBookRowStat {
+  flex: 0 0 auto;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+  font-variant-numeric: tabular-nums;
+}
+

@@ -32,6 +32,10 @@ import {
   getLangTextbooks,
   getActiveTextbookId,
   setActiveTextbook,
+  getLangWordBooks,
+  getActiveWordBookId,
+  setActiveWordBook,
+  getWordBookStats,
   getModuleProgress,
   getModuleCourseStates,
   safeQuestionBankStats,
@@ -116,6 +120,10 @@ function LearnPage() {
   );
   // ★ 2026-12-02 模块维度：教材内的能力模块（语法 / 单词 / 写作 / 听力 / 口语）
   const [moduleId, setModuleId] = useState<LearnModuleId>('words');
+  // ★ 2026-12-02 单词书维度：当前选中的单词书（每语种各存一份）
+  const [wordBookId, setWordBookId] = useState<string>(() =>
+    getActiveWordBookId((readLearnStore().activeLang || 'en') as LearnLangId)
+  );
 
   const refresh = () => {
     setStore(readLearnStore());
@@ -159,6 +167,9 @@ function LearnPage() {
   // ★ 2026-12-02：教材列表与当前教材（进度统计按教材分开）
   const textbooks = getLangTextbooks(langId);
   const textbook = textbooks.find((b) => b.id === textbookId) || textbooks[0] || null;
+  // ★ 2026-12-02 单词书维度：单词书与教材**互不决定**（教材管课，单词书管背词）
+  const wordBooks = getLangWordBooks(langId);
+  const activeWordBook = wordBooks.find((b) => b.id === wordBookId) || wordBooks[0] || null;
   const stats = getLangStats(langId, textbook?.id);
   // ★ 2026-12-02 模块维度：模块级进度 + 逐课状态（让模块 Tab 真正驱动界面）
   const moduleProgress = getModuleProgress(langId, textbook?.id);
@@ -180,7 +191,16 @@ function LearnPage() {
     setActiveLang(id);
     // ★ 2026-12-02：教材是**每语种各存一份**的偏好 ⇒ 切语种要切到那个语种自己的教材
     // （否则会出现"英语会话进阶 / 日语基础入门"串台）。
+    // 单词书同理（英语背高频常用 / 日语背核心基础 互不影响）。
     setTextbookId(getActiveTextbookId(id));
+    setWordBookId(getActiveWordBookId(id));
+  };
+
+  /** 切换单词书（写盘 + 立即生效，背词页与单词模块进度都跟着换） */
+  const handleWordBookChange = (id: string) => {
+    if (!setActiveWordBook(langId, id)) return;
+    setWordBookId(id);
+    refresh();
   };
 
   /** 切换教材（写盘 + 立即生效，进度/路径/关卡都跟着换） */
@@ -526,6 +546,37 @@ function LearnPage() {
                   style={{ width: `${activeModule.percent}%`, background: lang.accent }}
                 />
               </View>
+              {/* ★ 2026-12-02 单词书维度：单词模块下列出该语种的**单词书**（可切换）。
+                  背词按词书走 ⇒ 这里必须能选词书，否则"换个词书"这件事无处发生。 */}
+              {moduleId === 'words' ? (
+                <View className={styles.wordBookList}>
+                  {wordBooks.map((b) => {
+                    const s = getWordBookStats(langId, b.id);
+                    const active = b.id === (activeWordBook?.id || '');
+                    return (
+                      <View
+                        key={b.id}
+                        className={classnames(styles.wordBookRow, active && styles.wordBookRowActive)}
+                        style={active ? { borderColor: lang.accent } : undefined}
+                        onClick={() => handleWordBookChange(b.id)}
+                      >
+                        <Text
+                          className={styles.wordBookRowName}
+                          style={active ? { color: lang.accent } : undefined}
+                        >
+                          {uiLang === 'en' ? b.nameEn : b.name}
+                        </Text>
+                        <Text className={styles.wordBookRowMeta}>
+                          {uiLang === 'en' ? b.descEn : b.desc}
+                        </Text>
+                        <Text className={styles.wordBookRowStat}>
+                          {s.learned}/{s.total}
+                        </Text>
+                      </View>
+                    );
+                  })}
+                </View>
+              ) : null}
               <View className={styles.moduleStartBtn} onClick={startModule}>
                 <Text className={styles.moduleStartText}>
                   {learnText(uiLang, 'moduleStart', {
@@ -542,6 +593,11 @@ function LearnPage() {
               <Text className={styles.pathTitle}>{t('learn.pathTitle')}</Text>
               <Text className={styles.pathHint}>{t('learn.pathHint')}</Text>
             </View>
+            {/* 路径始终是**课程路径**（单元 → 关卡）。
+                ⚠️ 单词模块也列课程，不列单词书：
+                课程路径承担着「掌握集单调 ⇒ 已通关的课不倒退/下一关不锁」的界面表达，
+                换成单词书就把这个不变量从界面上抹掉了。
+                单词书在**模块面板**里选（见上），词汇页也有单词书 Tab。 */}
             {pathNodes.map((node) => {
               const total = node.course.words.length;
               // ★ 2026-12-02：进度条与数字按**选中模块**显示

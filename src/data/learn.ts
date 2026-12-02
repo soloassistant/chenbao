@@ -14,6 +14,7 @@
  */
 
 import { CONV_TEXTBOOKS } from './learnTextbooks';
+import { FREQ_WORD_BOOKS } from './learnWordBooks';
 
 export interface LearnWord {
   /** 全局唯一：{courseId}-{n}（courseId 已含教材前缀 ⇒ 跨教材不撞） */
@@ -125,6 +126,35 @@ export interface LearnTextbook {
 }
 
 export type LearnLangId = 'en' | 'ja' | 'ko';
+
+/**
+ * 单词书：同一语种下**可切换的词表**（背单词的来源）。
+ *
+ * ★ 2026-12-02 引入单词书维度。用户诉求：「单词，按照单词书来背，可以选择不同单词书」。
+ *
+ * 与教材的分工（别混）：
+ *   · 教材 = 「学什么课」（语法 / 写作 / 听力 / 口语的课 + 课内词卡）
+ *   · 单词书 = 「背哪本词」（背单词页的队列来源）
+ * 两者**互不决定**：换教材不会换掉背的词表，换单词书也不会换课程路径。
+ * 词书 ①「核心基础」/ ②「会话场景」直接复用两本教材里的词（**同一批 LearnWord 对象**
+ * ⇒ SRS 的 wordId 一致 ⇒ 在课里掌握过的词，在词书里也认识，不会重复记一遍）。
+ */
+export interface LearnWordBook {
+  /** 全局唯一：{lang}-wb-{name} */
+  id: string;
+  /** 所属语种 */
+  langId: LearnLangId;
+  /** 中文书名 */
+  name: string;
+  /** 英文书名 */
+  nameEn: string;
+  /** 中文一句话说明 */
+  desc: string;
+  /** 英文一句话说明 */
+  descEn: string;
+  /** 词表（数组顺序 = 背诵顺序） */
+  words: LearnWord[];
+}
 
 /** 界面语言（只取这两个值，避免为了一个枚举去 import store） */
 export type LearnUiLang = 'zh' | 'en';
@@ -607,6 +637,60 @@ export const LEARN_LANGS: LearnLang[] = [
 for (const lang of LEARN_LANGS) {
   lang.textbooks.push(...CONV_TEXTBOOKS.filter((b) => b.langId === lang.id));
 }
+
+/**
+ * 语种 → 单词书列表（★ 2026-12-02 单词书维度）。
+ *
+ * 每语种 3 本：
+ *   ① 核心基础 —— 基础入门教材的全部词（零基础必背）
+ *   ② 会话场景 —— 会话进阶教材的全部词（真实对话里用得上的）
+ *   ③ 高频常用 —— 跨场景的通用高频词（data/learnWordBooks.ts 里新写的）
+ *
+ * ⚠️ ①② 复用教材里的**同一批 LearnWord 对象**（不是复制）⇒ SRS 的 wordId 一致
+ * ⇒ 在课程里掌握过的词，在词书里也算认识 ⇒ 不会把同一个词记两遍。
+ */
+export const LEARN_WORD_BOOKS: Record<LearnLangId, LearnWordBook[]> = (() => {
+  const out = {} as Record<LearnLangId, LearnWordBook[]>;
+  const flatten = (book?: LearnTextbook): LearnWord[] =>
+    book ? book.levels.flatMap((lv) => lv.courses.flatMap((c) => c.words)) : [];
+  for (const lang of LEARN_LANGS) {
+    const books: LearnWordBook[] = [];
+    const base = lang.textbooks.find((b) => b.id === `${lang.id}-basic`);
+    const conv = lang.textbooks.find((b) => b.id === `${lang.id}-conv`);
+    books.push({
+      id: `${lang.id}-wb-core`,
+      langId: lang.id,
+      name: '核心基础',
+      nameEn: 'Core Words',
+      desc: '零基础必背的日常核心词：问候、数字、点餐、问路、职场基础表达。',
+      descEn: 'The everyday core words every beginner needs: greetings, numbers, dining, directions and basic work phrases.',
+      words: flatten(base)
+    });
+    books.push({
+      id: `${lang.id}-wb-conv`,
+      langId: lang.id,
+      name: '会话场景',
+      nameEn: 'Conversation Words',
+      desc: '真实对话里会用到的词：点单、问路、职场沟通。',
+      descEn: 'The words you actually use when speaking: ordering, directions and workplace conversations.',
+      words: flatten(conv)
+    });
+    const freq = FREQ_WORD_BOOKS.find((b) => b.langId === lang.id);
+    if (freq) {
+      books.push({
+        id: freq.id,
+        langId: lang.id,
+        name: freq.name,
+        nameEn: freq.nameEn,
+        desc: freq.desc,
+        descEn: freq.descEn,
+        words: freq.words
+      });
+    }
+    out[lang.id] = books;
+  }
+  return out;
+})();
 
 /** 按课程 id 找课（跨教材查找：courseId 全局唯一） */
 export function findCourse(

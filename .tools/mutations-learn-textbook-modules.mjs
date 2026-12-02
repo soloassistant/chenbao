@@ -27,6 +27,13 @@
  *   ⑮ 词汇页不能切语种                ⇒ 进错语种只能退回重进
  *   ⑯ 课程页返回兜底回「我的」        ⇒ 把用户甩到跟语言学习无关的页面
  *   ⑰ 词汇页返回兜底回晨报首页        ⇒ 同上
+ *
+ * 第三轮（单词书维度：单词按单词书来背，可切换）：
+ *   ⑱ 单词书选择不落盘                ⇒ 刷新后回到默认词书（选了等于没选）
+ *   ⑲ 单词书选择存成全局一份           ⇒ 英语选了会把日语也改掉
+ *   ⑳ 单词模块进度不按词书算           ⇒ 换词书后进度还是别的词表的
+ *   ㉑ 词汇页点单词书 Tab 不换          ⇒ 点了还是原来那本
+ *   ㉒ 词汇页不渲染单词书 Tab           ⇒ 无处切词书
  */
 export default [
   {
@@ -62,11 +69,11 @@ export default [
     cmd: 'node .tools/verify-learn-textbook-modules.mjs'
   },
   {
-    // ⑤ 词汇队列必须按教材过滤
-    label: '词汇队列不按教材过滤（背的不是自己选的那本教材）',
+    // ⑤ 词汇队列必须按**单词书**过滤（背的是自己选的那本词书）
+    label: '词汇队列不按单词书过滤（背的不是自己选的那本词书）',
     file: 'src/utils/learn.ts',
-    from: '    for (const book of getLangTextbooks(langId)) {\n      if (book.id !== targetId) continue;\n      for (const level of book.levels) {',
-    to: '    for (const book of getLangTextbooks(langId)) {\n      /* MUT: 不按教材过滤 */\n      for (const level of book.levels) {',
+    from: '  const book = getLangWordBooks(langId).find((b) => b.id === targetId);',
+    to: '  const book = getLangWordBooks(langId)[0]; /* MUT: 不按词书过滤 */',
     cmd: 'node .tools/verify-learn-textbook-modules.mjs'
   },
   {
@@ -179,6 +186,46 @@ export default [
     file: 'src/pages/learnWords/index.tsx',
     from: "      Taro.navigateBack().catch(() => Taro.reLaunch({ url: '/pages/learn/index' }));",
     to: "      Taro.navigateBack().catch(() => Taro.reLaunch({ url: '/pages/briefing/index' })); /* MUT: 回晨报首页 */",
+    cmd: 'node .tools/verify-learn-textbook-modules.mjs'
+  },
+  {
+    // ⑱ 单词书选择必须落盘
+    label: '单词书选择不落盘（刷新后回到默认词书）',
+    file: 'src/utils/learn.ts',
+    from: '  store.activeWordBook = { ...(store.activeWordBook || {}), [langId]: wordBookId };',
+    to: '  /* MUT: 不落盘 */',
+    cmd: 'node .tools/verify-learn-textbook-modules.mjs'
+  },
+  {
+    // ⑲ 单词书选择必须每语种各存一份
+    label: '单词书选择存成全局一份（英语选了会把日语也改掉）',
+    file: 'src/utils/learn.ts',
+    from: '  store.activeWordBook = { ...(store.activeWordBook || {}), [langId]: wordBookId };',
+    to: "  store.activeWordBook = { ...(store.activeWordBook || {}), ['en']: wordBookId }; /* MUT: 全局一份 */",
+    cmd: 'node .tools/verify-learn-textbook-modules.mjs'
+  },
+  {
+    // ⑳ 单词模块进度必须按词书算
+    label: '单词模块进度不按词书算（换词书后进度还是别的词表的）',
+    file: 'src/utils/learn.ts',
+    from: '      const stats = getWordBookStats(langId);',
+    to: '      const stats = { total: 0, learned: 0, mastered: 0, due: 0, unseen: 0 }; /* MUT: 不按词书算 */',
+    cmd: 'node .tools/verify-learn-textbook-modules.mjs'
+  },
+  {
+    // ㉑ 词汇页点单词书 Tab 必须真的换
+    label: '词汇页点单词书 Tab 不换（点了还是原来那本）',
+    file: 'src/pages/learnWords/index.tsx',
+    from: '    if (!setActiveWordBook(langId, id)) return;',
+    to: '    /* MUT: 点了不换 */',
+    cmd: 'node .tools/verify-learn-textbook-modules.mjs'
+  },
+  {
+    // ㉒ 词汇页必须渲染出单词书 Tab
+    label: '词汇页不渲染单词书 Tab（无处切词书）',
+    file: 'src/pages/learnWords/index.tsx',
+    from: '{wordBooks.length > 1 ? (',
+    to: '{false && wordBooks.length > 1 ? (',
     cmd: 'node .tools/verify-learn-textbook-modules.mjs'
   }
 ];

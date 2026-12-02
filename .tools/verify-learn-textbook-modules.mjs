@@ -472,16 +472,25 @@ if (app) {
     pathConv.length > 0 && pathBasic.length > 0 && pathConv[0].courseId !== pathBasic[0].courseId,
     JSON.stringify({ conv: pathConv[0] && pathConv[0].courseId, basic: pathBasic[0] && pathBasic[0].courseId })
   );
-  // 词汇队列：只发当前教材的词
-  const wordsConv = Learn.getLangWords('en', enConv.id);
-  const wordsBasic = Learn.getLangWords('en', basicEn.id);
+  // 词汇队列：按**单词书**发（★ 2026-12-02 单词书维度：教材与单词书是两个维度，
+  //   背词跟**词书**走 ⇒ 换教材不会换词表，换词书才换词表）
+  const enWbBooks = Learn.getLangWordBooks('en');
+  const coreBookOf = enWbBooks.find((b) => b.id.endsWith('-wb-core'));
+  const convBookOf = enWbBooks.find((b) => b.id.endsWith('-wb-conv'));
+  const coreIdsOf = new Set((coreBookOf ? coreBookOf.words : []).map((w) => w.id));
+  const convIdsOf = new Set((convBookOf ? convBookOf.words : []).map((w) => w.id));
   t(
-    'T-3 词汇队列**按教材分开**（只发该教材的词）',
-    wordsConv.length > 0 &&
-      wordsBasic.length > 0 &&
-      wordsConv.every((w) => enConv.levels.some((lv) => lv.courses.some((c) => c.id === w.courseId))) &&
-      wordsBasic.every((w) => basicEn.levels.some((lv) => lv.courses.some((c) => c.id === w.courseId))),
-    JSON.stringify({ conv: wordsConv.length, basic: wordsBasic.length })
+    'T-3 词汇队列**按单词书分开**（两本词书的词不重叠）',
+    !!coreBookOf &&
+      !!convBookOf &&
+      coreBookOf.words.length > 0 &&
+      convBookOf.words.length > 0 &&
+      coreBookOf.words.every((w) => !convIdsOf.has(w.id)) &&
+      convBookOf.words.every((w) => !coreIdsOf.has(w.id)),
+    JSON.stringify({
+      core: coreBookOf ? coreBookOf.words.length : 0,
+      conv: convBookOf ? convBookOf.words.length : 0
+    })
   );
   // 真正的隔离保证：**课程 id 全局唯一**（同一门课不可能出现在两本教材里 ⇒ 进度不会串）
   const allCourseIds = allBooks.flatMap((b) => b.levels.flatMap((lv) => lv.courses.map((c) => c.id)));
@@ -860,7 +869,7 @@ if (app) {
       Learn.readLearnStore().activeLang === 'ja',
       'activeLang=' + Learn.readLearnStore().activeLang
     );
-    const jaWords = Learn.getLangWords('ja');
+    const jaWords = Learn.getWordBookWords('ja');
     const term = jaWords.length ? jaWords[0].word.term : '';
     t(
       'T-11 切到日语后，词汇卡显示的是**日语词**（队列按新语种重建）',
@@ -928,6 +937,175 @@ if (app) {
     grammarBasic.length > 0 && grammarBasic.every((q) => !q.point),
     JSON.stringify(grammarBasic.length)
   );
+  /* ── T-15：单词书维度（★ 2026-12-02：单词按单词书来背，可切换） ── */
+  put('learnStore', emptyStore());
+  const enWb = Learn.getLangWordBooks('en');
+  const jaWb = Learn.getLangWordBooks('ja');
+  t(
+    'T-15 每个语种都有**多本单词书**（可切换）',
+    enWb.length >= 2 && jaWb.length >= 2,
+    JSON.stringify({ en: enWb.map((b) => b.id), ja: jaWb.map((b) => b.id) })
+  );
+  const allWb = LearnData.LEARN_LANGS.flatMap((l) => Learn.getLangWordBooks(l.id));
+  t(
+    'T-15 单词书 id **全局唯一**（不会两本词书撞 id ⇒ 进度串台）',
+    new Set(allWb.map((b) => b.id)).size === allWb.length,
+    JSON.stringify(allWb.map((b) => b.id))
+  );
+  t(
+    'T-15 单词书 id 带语种前缀（选词书不会串到别的语种）',
+    allWb.every((b) => b.id.startsWith(b.langId)),
+    JSON.stringify(allWb.map((b) => ({ id: b.id, langId: b.langId })))
+  );
+  t(
+    'T-15 每本单词书的**词表非空**',
+    allWb.every((b) => b.words.length > 0),
+    JSON.stringify(allWb.map((b) => ({ id: b.id, n: b.words.length })))
+  );
+  const allWbWordIds = allWb.flatMap((b) => b.words.map((w) => w.id));
+  t(
+    'T-15 词 id **全局唯一**（SRS 记忆状态不会跨词书串）',
+    new Set(allWbWordIds).size === allWbWordIds.length,
+    `共 ${allWbWordIds.length} 个词 id`
+  );
+  const coreBook = enWb.find((b) => b.id.endsWith('-wb-core'));
+  const convBook = enWb.find((b) => b.id.endsWith('-wb-conv'));
+  const freqBook = enWb.find((b) => b.id.endsWith('-wb-freq'));
+  t(
+    'T-15 核心词书 = 基础教材的词、场景词书 = 会话教材的词（**同一批词 id** ⇒ 记忆状态共享，不记两遍）',
+    !!coreBook &&
+      !!convBook &&
+      coreBook.words.some((w) =>
+        basicEn.levels.some((lv) => lv.courses.some((c) => c.words.some((cw) => cw.id === w.id)))
+      ) &&
+      convBook.words.some((w) =>
+        enConv.levels.some((lv) => lv.courses.some((c) => c.words.some((cw) => cw.id === w.id)))
+      ),
+    JSON.stringify({
+      core: coreBook ? coreBook.words.length : 0,
+      conv: convBook ? convBook.words.length : 0
+    })
+  );
+  t(
+    'T-15 不同词书之间**词不重复**（同一本词书里不会有两个一样的词）',
+    !!coreBook &&
+      !!convBook &&
+      !!freqBook &&
+      coreBook.words.every((w) => !freqBook.words.some((x) => x.term === w.term)) &&
+      convBook.words.every((w) => !freqBook.words.some((x) => x.term === w.term)),
+    JSON.stringify({
+      core: coreBook ? coreBook.words.length : 0,
+      conv: convBook ? convBook.words.length : 0,
+      freq: freqBook ? freqBook.words.length : 0
+    })
+  );
+  // 单词书选择：落盘 / 每语种各存一份 / 拒绝非法 id
+  const enFreqId = freqBook ? freqBook.id : '';
+  const jaConvWbId = (jaWb.find((b) => b.id.endsWith('-wb-conv')) || {}).id || '';
+  Learn.setActiveWordBook('en', enFreqId);
+  Learn.setActiveWordBook('ja', jaConvWbId);
+  t(
+    'T-15 单词书选择**落盘**（刷新后仍生效）',
+    Learn.getActiveWordBookId('en') === enFreqId,
+    `${Learn.getActiveWordBookId('en')} != ${enFreqId}`
+  );
+  t(
+    'T-15 单词书是**每语种各存一份**（英语选了高频常用，不会把日语也改掉）',
+    Learn.getActiveWordBookId('ja') === jaConvWbId && Learn.getActiveWordBookId('en') === enFreqId,
+    `en=${Learn.getActiveWordBookId('en')} ja=${Learn.getActiveWordBookId('ja')}`
+  );
+  t(
+    'T-15 选不存在的单词书**不写脏值**（落回默认词书）',
+    Learn.setActiveWordBook('en', 'not-a-book') === false &&
+      Learn.getActiveWordBookId('en') === enFreqId,
+    `active=${Learn.getActiveWordBookId('en')}`
+  );
+  // 队列 / 统计 / 模块进度都按**当前词书**
+  const qWb = Learn.getDailyWordQueue('en');
+  const freqIds = new Set((freqBook ? freqBook.words : []).map((w) => w.id));
+  t(
+    'T-15 每日队列**只发当前单词书的词**（换词书 ⇒ 背的不是同一批）',
+    qWb.newWords.length > 0 && qWb.newWords.every((w) => freqIds.has(w.id)),
+    JSON.stringify({ n: qWb.newWords.length, sample: qWb.newWords.slice(0, 3).map((w) => w.term) })
+  );
+  const stWb = Learn.getLangWordStats('en');
+  t(
+    'T-15 词汇统计**按当前单词书**（总数 = 那本词书的词数）',
+    stWb.total === (freqBook ? freqBook.words.length : -1),
+    JSON.stringify({ stats: stWb.total, book: freqBook ? freqBook.words.length : -1 })
+  );
+  const textbookWordTotal = basicEn.levels
+    .flatMap((lv) => lv.courses)
+    .reduce((a, c) => a + c.words.length, 0);
+  const mpWb = Learn.getModuleProgress('en', basicEn.id);
+  t(
+    'T-15 单词模块进度**按当前单词书**（总词数 = 那本词书的词数，不是教材的）',
+    mpWb.words.totalWords === (freqBook ? freqBook.words.length : -1) &&
+      mpWb.words.totalWords !== textbookWordTotal,
+    JSON.stringify({ module: mpWb.words.totalWords, book: freqBook ? freqBook.words.length : -1, textbook: textbookWordTotal })
+  );
+  const learnedBefore = Learn.getModuleProgress('en', basicEn.id).words.learnedWords;
+  if (freqBook && freqBook.words.length) {
+    Learn.gradeWord(freqBook.words[0].id, 'good', undefined, Date.now());
+  }
+  const learnedAfter = Learn.getModuleProgress('en', basicEn.id).words.learnedWords;
+  t(
+    'T-15 背过的词**计入单词书进度**（不是只记教材课程进度）',
+    learnedAfter === learnedBefore + 1,
+    `before=${learnedBefore} after=${learnedAfter}`
+  );
+  // 词汇页：渲染单词书 Tab，且**不再**按教材切换
+  put('learnStore', emptyStore());
+  Learn.setActiveWordBook('en', coreBook ? coreBook.id : '');
+  const wbPage = openPage(WordsPage, { lang: 'en' });
+  const wbTabs = wbPage.findAllByClass('wordBookTab');
+  t(
+    'T-15 词汇页渲染出**单词书切换**（每本词书一个 Tab）',
+    wbTabs.length === enWb.length,
+    'tabs=' + wbTabs.length
+  );
+  t(
+    'T-15 词汇页**不再按教材切换**（词表跟词书走，不是跟教材走）',
+    wbPage.findAllByClass('bookTab').length === 0,
+    '还有教材 Tab：' + wbPage.findAllByClass('bookTab').length
+  );
+  const freqTab = wbTabs.find((p) =>
+    /高频常用/.test(wbPage.textOf(p.props ? p.props.children : p.children))
+  );
+  t('T-15 单词书 Tab 上写的是书名（高频常用）', !!freqTab, '没找到高频常用 Tab');
+  if (freqTab && freqTab.onClick) {
+    freqTab.onClick();
+    t(
+      'T-15 点「高频常用」后**单词书真的切了**（写盘）',
+      Learn.getActiveWordBookId('en') === enFreqId,
+      'active=' + Learn.getActiveWordBookId('en')
+    );
+    const shown = wbPage.collect().strings;
+    t(
+      'T-15 切换后页面上是**高频常用**的词（不是核心词的词）',
+      !!freqBook &&
+        shown.some((x) => freqBook.words.some((w) => w.term === String(x).trim())),
+      JSON.stringify({ sample: shown.slice(0, 10) })
+    );
+  }
+  // 学习页：单词模块面板列出该语种的每一本单词书
+  put('learnStore', emptyStore());
+  Learn.setActiveWordBook('en', coreBook ? coreBook.id : '');
+  const learnPageWb = openPage(LearnPage, {});
+  const wbRows = learnPageWb.findAllByClass('wordBookRow');
+  t(
+    'T-15 学习页单词模块面板列出**该语种的每一本单词书**（可切换）',
+    wbRows.length === enWb.length,
+    'rows=' + wbRows.length
+  );
+  const wbRowText = wbRows.map((p) => learnPageWb.textOf(p.props ? p.props.children : p.children));
+  t(
+    'T-15 学习页的单词书行**写出书名与进度**（用户看得懂当前背哪本、背到哪）',
+    wbRowText.some((x) => /核心基础/.test(x)) &&
+      wbRowText.some((x) => /\d+\/\d+/.test(x)),
+    JSON.stringify(wbRowText)
+  );
+
 }
 
 let failed = 0;

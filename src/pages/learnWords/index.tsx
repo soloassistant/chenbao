@@ -6,9 +6,9 @@ import { LEARN_LANGS, type LearnLangId, type LearnWord } from '@/data/learn';
 import {
   getDailyWordQueue,
   getLangWordStats,
-  getLangTextbooks,
-  getActiveTextbookId,
-  setActiveTextbook,
+  getLangWordBooks,
+  getActiveWordBookId,
+  setActiveWordBook,
   setActiveLang,
   gradeWord,
   gradeConsolidation,
@@ -74,20 +74,22 @@ function LearnWordsPage() {
   const ttsLang = langToTts(langId);
   const audioSupported = isTtsLangSupported(ttsLang);
 
-  // ★ 2026-12-02 教材维度：词汇页跟随「当前选中教材」（每语种各存一份）
-  const textbooks = getLangTextbooks(langId);
-  const [textbookId, setTextbookId] = useState<string>(() => getActiveTextbookId(langId));
-  const textbook = textbooks.find((b) => b.id === textbookId) || textbooks[0] || null;
+  // ★ 2026-12-02 单词书维度：词汇页跟随「当前选中单词书」（每语种各存一份）。
+  // ⚠️ 改前跟随的是**教材**（换教材 ⇒ 换词表）。现在教材与单词书**互不决定**：
+  //    教材管「学什么课」，单词书管「背哪本词」——用户要的是"按单词书背词"。
+  const wordBooks = getLangWordBooks(langId);
+  const [wordBookId, setWordBookId] = useState<string>(() => getActiveWordBookId(langId));
+  const wordBook = wordBooks.find((b) => b.id === wordBookId) || wordBooks[0] || null;
 
   /**
-   * 切换语种：队列 / 教材 / 统计全部换成那个语种的。
+   * 切换语种：队列 / 单词书 / 统计全部换成那个语种的。
    * 同时写盘当前语种（setActiveLang）⇒ 回到学习页时看到的也是这个语种。
    */
   const handleLangChange = (id: LearnLangId) => {
     if (id === langId) return;
     setActiveLang(id);
     setLangId(id);
-    setTextbookId(getActiveTextbookId(id));
+    setWordBookId(getActiveWordBookId(id));
     setQueue([]);
     setRoundWords([]);
     setConsolidating(false);
@@ -100,10 +102,10 @@ function LearnWordsPage() {
     buildQueue(id);
   };
 
-  /** 切换教材：写盘 + 重建队列（队列是按教材算的） */
-  const handleTextbookChange = (id: string) => {
-    if (!setActiveTextbook(langId, id)) return;
-    setTextbookId(id);
+  /** 切换单词书：写盘 + 重建队列（队列是按词书算的） */
+  const handleWordBookChange = (id: string) => {
+    if (!setActiveWordBook(langId, id)) return;
+    setWordBookId(id);
     setQueue([]);
     setRoundWords([]);
     setConsolidating(false);
@@ -249,24 +251,24 @@ function LearnWordsPage() {
             </View>
           ))}
         </View>
-        {/* ★ 2026-12-02 教材维度：词汇页跟随当前教材，并可就地切换。
-            换教材 ⇒ 队列、进度统计都换成那本教材的（进度按教材分开记）。 */}
-        {textbooks.length > 1 ? (
-          <View className={styles.bookTabs}>
-            {textbooks.map((b) => (
+        {/* ★ 2026-12-02 单词书维度：词汇页跟随当前单词书，并可就地切换。
+            换单词书 ⇒ 队列、进度统计都换成那本词书的（进度按词书分开记）。 */}
+        {wordBooks.length > 1 ? (
+          <View className={styles.wordBookTabs}>
+            {wordBooks.map((b) => (
               <View
                 key={b.id}
-                className={classnames(styles.bookTab, b.id === textbookId && styles.bookTabActive)}
-                style={b.id === textbookId ? { background: lang.accent, borderColor: lang.accent } : undefined}
-                onClick={() => handleTextbookChange(b.id)}
+                className={classnames(styles.wordBookTab, b.id === wordBookId && styles.wordBookTabActive)}
+                style={b.id === wordBookId ? { background: lang.accent, borderColor: lang.accent } : undefined}
+                onClick={() => handleWordBookChange(b.id)}
               >
-                <Text className={styles.bookTabText}>{uiLang === 'en' ? b.nameEn : b.name}</Text>
+                <Text className={styles.wordBookTabText}>{uiLang === 'en' ? b.nameEn : b.name}</Text>
               </View>
             ))}
           </View>
         ) : null}
-        {textbook && !finished ? (
-          <Text className={styles.bookName}>{uiLang === 'en' ? textbook.nameEn : textbook.name}</Text>
+        {wordBook && !finished ? (
+          <Text className={styles.wordBookName}>{uiLang === 'en' ? wordBook.nameEn : wordBook.name}</Text>
         ) : null}
         {!finished ? (
           <View className={styles.progressWrap}>
