@@ -21,6 +21,7 @@
 import Taro from '@tarojs/taro';
 import dayjs from 'dayjs';
 import type { LedgerCategory, LedgerEntry, LedgerKind, LedgerBudget, LedgerRecord, SyncTombstone } from '../types';
+import { isValidLedgerDate } from '../utils/ledgerDate';
 import { buildLedgerCsv, buildLedgerExportJson, buildExportFilename } from '../utils/ledgerExport';
 
 export const LEDGER_KEYS = {
@@ -93,17 +94,13 @@ function writeRaw(key: string, value: unknown): boolean {
   }
 }
 
-/** 日期校验：只接受 'YYYY-MM-DD'，且必须是真实存在的日期。
- *  理由：date 是日/月聚合的唯一依据，放进 '2026-1-5' 或 'abc' 会静默算错账。 */
-export function isValidLedgerDate(v: unknown): v is string {
-  if (typeof v !== 'string') return false;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
-  const [y, m, d] = v.split('-').map(Number);
-  if (m < 1 || m > 12 || d < 1 || d > 31) return false;
-  // 用 Date 复核「日历上真的存在这一天」——挡掉 2026-02-30 这类
-  const dt = new Date(y, m - 1, d);
-  return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
-}
+/**
+ * 日期校验：只接受 'YYYY-MM-DD'，且必须是真实存在的日期。
+ *
+ * 2026-12-02：实现搬到 `src/utils/ledgerDate.ts`（纯函数，不拖 Taro），
+ * 这里只做**再导出**，对外 API 不变 —— 页面层的输入校验要复用同一套判定。
+ */
+export { isValidLedgerDate };
 
 /** 首次进入时写入内置分类（storage 为空才写，不覆盖用户改动） */
 export function ensureCategories(): LedgerCategory[] {
