@@ -17,6 +17,7 @@ import {
   apiShoppingAddPrice,
   apiShoppingSetTargetPrice,
   apiShoppingClearTargetPrice,
+  apiShoppingMarkNotified,
     apiLedgerAdd,
   type ShoppingItem
 } from '@/services/api';
@@ -176,6 +177,11 @@ function ShoppingPage() {
   /**
    * 时机① 手动更新价格后的即时比对（P-01）：命中则弹降价提醒并记录已提醒价，
    * 未命中返回 false，调用方继续走原来的「已记录比价」提示。
+   *
+   * ⚠️ 2026-12-01：命中后除了写本地 storage，还必须把「已提醒价」**回写到服务端清单**。
+   * 改前只写本地 ⇒ 服务端 lastNotifiedPrice 恒空 ⇒ 次日晨报（云端 collectPriceAlerts）
+   * 对同一价位又提醒一次，用户被重复打扰；且重新记同一价时购物页也再次弹提醒。
+   * 回写失败**不打断提醒**（提醒本身已发生），但必须留痕，不静默吞掉。
    */
   const runPriceCheck = useCallback((item: ShoppingItem): boolean => {
     const alerts = evaluatePriceAlerts([toPricedItem(item)]);
@@ -188,6 +194,15 @@ function ShoppingPage() {
       })
     );
     Taro.showToast({ title: formatAlert(alerts[0], t), icon: 'none', duration: ALERT_TOAST_MS });
+    // 去重状态落服务端（失败不阻断提醒，但要留痕）
+    void Promise.all(
+      alerts.map((alert) =>
+        apiShoppingMarkNotified(alert.itemId, alert.price).catch((err) => {
+          console.error('[ShoppingPage] markNotified failed:', err);
+          return null;
+        })
+      )
+    );
     return true;
   }, [t]);
 

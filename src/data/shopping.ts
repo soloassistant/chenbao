@@ -110,5 +110,17 @@ export default function shopping(data?: { action?: string; id?: string; name?: s
     return { id: data?.id };
   }
 
+  // P-01：标记已提醒价（手动记价命中心理价位后回写）。
+  // 与真机云函数同签名同语义：让「同一价位不重复提醒」在 H5 也成立
+  // （此前只有真机有这条通道，H5 端手动提醒只写内存 state ⇒ 同一价位反复弹）。
+  if (action === 'markNotified') {
+    const item = list.find((it) => it.id === data?.id);
+    if (!item) return null;
+    const price = Number(data?.price);
+    if (!Number.isFinite(price) || price <= 0) return null;
+    if (!save(list.map((it) => (it.id === data?.id ? { ...it, lastNotifiedPrice: price } : it)))) return null;
+    return { id: data?.id, lastNotifiedPrice: price };
+  }
+
   return null;
 }
