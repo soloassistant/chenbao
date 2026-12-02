@@ -863,6 +863,19 @@ jobs:
           fi
           exit "$code"
 
+      - name: 分类改名／换图标（真点击 + 落库断言，Chrome）
+        # 2026-12-02 新增：源码级断言只能证明「页面里写了入口」，
+        # 这里用真 Chrome 点一遍（开面板 → 改名 → 换图标）并回读 localStorage。
+        run: |
+          set +e
+          node .tools/verify-ledger-category.mjs
+          code=$?
+          if [ "$code" -eq 2 ]; then
+            echo "::warning::分类改名门禁 harness 不可用（exit=2），按 SKIP 处理"
+            exit 0
+          fi
+          exit "$code"
+
   # 2026-11-25：暗色覆盖曾只修 H5、小程序端 16 页漏挂主题类，而 CI 从不构建 weapp。
   # 这里只验「小程序产物能构建」，视觉覆盖由 M81 静态门禁守（除 trade 外每页必须有 themeModeClass）。
   weapp-build:

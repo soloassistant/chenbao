@@ -79,7 +79,9 @@ const BROWSER = new Map([
   // 2026-12-02：记账域的两个真浏览器端到端门禁（此前写好了却既不在 package.json 也不在 CI
   // ⇒ 从未跑过 = 死门禁）。它们自带静态服务器与随机端口，缺 Chrome / dist 时按 SKIP 退出 0。
   ['verify:ledger-page', 'cdp-probe 驱动真 Chrome：记账页端到端（录入区/金额框可见/按钮非零宽/i18n 无漏翻/空态渲染）'],
-  ['verify:ledger-briefing', 'cdp-probe 驱动真 Chrome：晨报「今日账单」卡片端到端（今日合计/较昨日差值/分类 Top/超日预算提示/查看全部入口）']
+  ['verify:ledger-briefing', 'cdp-probe 驱动真 Chrome：晨报「今日账单」卡片端到端（今日合计/较昨日差值/分类 Top/超日预算提示/查看全部入口）'],
+  // 2026-12-02：分类改名/换图标的**真点击**端到端（源码级断言只能证明「写了入口」）
+  ['verify:ledger-category', 'cdp-probe 驱动真 Chrome：分类面板改名 + 换图标并回读落库结果']
 ]);
 // 会临时改写源码，必须排在所有只读门禁之后（否则后面的门禁验的是被变异过的代码）。
 const MUTATING = new Map([['verify:mutation', '临时改写源码跑变异测试']]);

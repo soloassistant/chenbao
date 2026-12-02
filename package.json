@@ -33,6 +33,7 @@
     "verify:ledger-export-hint": "node .tools/verify-ledger-export-hint.mjs",
     "verify:ledger-page": "node .tools/verify-ledger-page.mjs",
     "verify:ledger-briefing": "node .tools/verify-ledger-briefing.mjs",
+    "verify:ledger-category": "node .tools/verify-ledger-category.mjs",
     "verify:classroom-copy": "node .tools/verify-classroom-copy.mjs",
     "verify:login-bind": "node .tools/verify-login-bind-gate.mjs",
     "verify:auth-gate": "node .tools/verify-auth-gate.mjs",
