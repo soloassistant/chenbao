@@ -1738,6 +1738,7 @@ export const en: Record<LangKey, string> = {
   'sport.backSport': 'Back to running',
   'sport.subEmpty': 'No runs yet — one run and this page fills up',
   'sport.subLatest': 'Last run {km} km ({when})',
+  'sport.subLatestUnknown': 'Last run {dur} ({when}) · distance not recorded',
   'sport.period.morning': 'morning',
   'sport.period.noon': 'noon',
   'sport.period.evening': 'evening',

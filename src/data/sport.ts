@@ -140,6 +140,75 @@ export function activeElapsedSec(
   return Math.max(0, Math.floor((now - startedAt - pausedTotalMs - ongoingPauseMs) / 1000));
 }
 
+/**
+ * 落库一条跑步记录的**唯一口径**（2026-12-02）。
+ *
+ * 为什么必须收敛到一处：页面有**两条**落库路径 ——
+ *   ① 显式点「结束」；
+ *   ② 没点结束就离开页面（返回 / 左栏切走 / 刷新）时的自动保存残段。
+ * 以前两条各写一份构造，于是同一件事有两种结果：
+ *   · 残段路径的时长**没扣掉当前进行中的那段暂停** ⇒ 暂停 5 分钟再离开，时长凭空多 5 分钟；
+ *   · 两条路径判断「距离是否可信」的口径不同（一条看定位状态、一条看距离是否 > 0）
+ *     ⇒ 同一条记录换个保存方式，source / distanceKnown 就不同，周跑量统计随保存方式而变。
+ *
+ * 口径（与本文件头部的「诚实边界」一致）：
+ *   · 时长 = 净活动时长（扣掉已结束的暂停**和当前进行中的那段暂停**）—— 统一走 activeElapsedSec；
+ *   · 距离可信 ⇔ 本次拿到过有效定位（geoOk）：有定位但原地没动，距离就是 0（**不是未知**）；
+ *     没定位 ⇒ 距离未知 ⇒ distanceM 记 0、distanceKnown=false、source='timer'。
+ */
+export interface RunDraft {
+  /** 开始时间戳（ms） */
+  startedAt: number;
+  /** 结束时间戳（ms） */
+  endedAt: number;
+  /** 已结束的暂停累计（ms） */
+  pausedTotalMs: number;
+  /** 当前进行中的暂停开始时刻（0 = 未暂停） */
+  pausedAt: number;
+  /** GPS 累计距离（米） */
+  distanceM: number;
+  /** 本次是否拿到过有效定位（哪怕距离为 0，也是「测到了 0」） */
+  geoOk: boolean;
+  samples: RunSample[];
+}
+
+/**
+ * 收尾一条记录：算净时长、套保存门槛、构造记录。
+ * @returns 记录对象；不足最低保存时长（30 秒）时返回 null —— 由调用方决定是提示还是静默丢弃。
+ */
+export function buildRunRecord(id: string, d: RunDraft): RunRecord | null {
+  const durationSec = activeElapsedSec(d.startedAt, d.endedAt, d.pausedTotalMs, d.pausedAt);
+  if (!isRunWorthSaving(durationSec)) return null;
+  const distanceKnown = d.geoOk === true;
+  const distanceM = distanceKnown && Number.isFinite(d.distanceM) && d.distanceM > 0 ? d.distanceM : 0;
+  return {
+    id,
+    startedAt: d.startedAt,
+    durationSec,
+    distanceM,
+    distanceKnown,
+    samples: d.samples,
+    source: distanceKnown ? 'gps' : 'timer'
+  };
+}
+
+/** 最近一次跑步的展示口径：距离未知时**不能**显示成 0.00 公里。 */
+export type LastRunSummary =
+  | { kind: 'empty' }
+  | { kind: 'distance'; distanceM: number }
+  | { kind: 'unknown'; durationSec: number };
+
+/**
+ * 最近一次跑步该怎么念。
+ * 距离未知的记录只能报时长 —— 报「0.00 公里」是把「没测到」说成「跑了 0 公里」，
+ * 与详情页的「距离未记录」自相矛盾。
+ */
+export function summarizeLastRun(run: RunRecord | undefined): LastRunSummary {
+  if (!run) return { kind: 'empty' };
+  if (run.distanceKnown) return { kind: 'distance', distanceM: run.distanceM };
+  return { kind: 'unknown', durationSec: run.durationSec };
+}
+
 export function saveRun(rec: RunRecord): RunRecord[] {
   const all = readRuns().filter((r) => r.id !== rec.id);
   all.push(rec);

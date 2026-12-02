@@ -1820,6 +1820,7 @@ const zh = {
   'sport.backSport': '返回运动',
   'sport.subEmpty': '还没有跑步记录，跑一次就有了',
   'sport.subLatest': '上次跑了 {km} 公里（{when}）',
+  'sport.subLatestUnknown': '上次跑了 {dur}（{when}）· 距离未记录',
   'sport.period.morning': '早晨',
   'sport.period.noon': '中午',
   'sport.period.evening': '傍晚',

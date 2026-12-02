@@ -20,12 +20,12 @@ import SafeImage from '@/components/SafeImage';
 import { brandVars, useThemeStore, useThemeMode, themeModeClass } from '@/store/theme';
 import {
   DEFAULT_GOAL_KM,
+  buildRunRecord,
   dayPeriod,
   formatDuration,
   formatKm,
   formatPace,
   haversineM,
-  isRunWorthSaving,
   activeElapsedSec,
   paceDeltaSec,
   paceSecPerKm,
@@ -34,6 +34,7 @@ import {
   removeRun,
   saveRun,
   shouldSample,
+  summarizeLastRun,
   weekAdvice,
   weekBuckets,
   weeklyStat,
@@ -140,6 +141,11 @@ export default function SportPage() {
   const samplesRef = useRef<RunSample[]>([]);
   const watchIdRef = useRef<number | null>(null);
   const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  /** 是否曾经拿到过一个**有效**定位点（accuracy ≤ 50 米）。
+   *  为什么不看 `geo` state：定位中途出错时 error 回调会把 geo 改成 'denied'，
+   *  但此前已经采到的点是真的 —— 距离可信度不能因为一次报错就翻脸。
+   *  用 ref 而不是 state：卸载清理里读不到新 state。 */
+  const geoOkRef = useRef(false);
   /** 是否处于"记录中且尚未收尾"的状态。用 ref 而不是 state：卸载清理里读不到新 state。
    *  作用：用户按浏览器返回/左栏切走时，把已经跑出来的这段**存下来**而不是静默丢弃。 */
   const activeRef = useRef(false);
@@ -163,22 +169,23 @@ export default function SportPage() {
       }
       // 没点「结束」就离开页面（浏览器返回、左栏切走、刷新前）：
       // 把已经跑出来的这一段存下来，别让用户白跑。
-      // 门槛 30 秒或任意有效距离 —— 误点进「开始」马上退出不应该留下一条垃圾记录。
+      // 与「显式结束」走**同一个** buildRunRecord ⇒ 时长口径、距离口径完全一致
+      // （2026-12-02：此前这条路径自己算时长，漏扣了进行中的暂停 ⇒ 暂停 5 分钟再离开，
+      //   时长凭空多 5 分钟；且距离口径与显式结束不同 ⇒ 周跑量随保存方式而变）。
       if (activeRef.current) {
-        const dur = Math.max(0, Math.round((Date.now() - startedAtRef.current - pausedTotalRef.current) / 1000));
-        const dist = distRef.current;
         // 健康数据单独同意已被撤回时不落库（撤回即停止新采集）
+        const rec = buildRunRecord(`run_${startedAtRef.current}_${Math.random().toString(36).slice(2, 8)}`, {
+          startedAt: startedAtRef.current,
+          endedAt: Date.now(),
+          pausedTotalMs: pausedTotalRef.current,
+          pausedAt: pausedAtRef.current,
+          distanceM: distRef.current,
+          geoOk: geoOkRef.current,
+          samples: samplesRef.current
+        });
         // SP-03：与显式结束同一门槛（纯时长 30 秒），不再用「有距离就存」绕过
-        if (isRunWorthSaving(dur) && hasHealthConsent()) {
-          saveRun({
-            id: `run_${startedAtRef.current}_${Math.random().toString(36).slice(2, 8)}`,
-            startedAt: startedAtRef.current,
-            durationSec: dur,
-            distanceM: dist,
-            distanceKnown: dist > 0,
-            samples: samplesRef.current,
-            source: dist > 0 ? 'gps' : 'timer'
-          });
+        if (rec && hasHealthConsent()) {
+          saveRun(rec);
         }
         activeRef.current = false;
       }
@@ -223,6 +230,7 @@ export default function SportPage() {
     lastPosRef.current = null;
     distRef.current = 0;
     samplesRef.current = [];
+    geoOkRef.current = false;
     setSamples([]);
     setElapsed(0);
     setDistanceM(0);
@@ -247,6 +255,8 @@ export default function SportPage() {
         const cur = { lat: pos.coords.latitude, lng: pos.coords.longitude };
         // 精度差于 50 米直接丢弃：城市里这种点会让里程凭空多出几百米
         if (typeof pos.coords.accuracy === 'number' && pos.coords.accuracy > 50) return;
+        // 拿到过有效定位 ⇒ 这次的距离是**测到的**（哪怕最终是 0 米，也不是未知）
+        geoOkRef.current = true;
         const prev = lastPosRef.current;
         if (prev) {
           const step = haversineM(prev, cur);
@@ -290,12 +300,21 @@ export default function SportPage() {
   const finish = useCallback(() => {
     const startedAt = startedAtRef.current;
     // SP-01：结束在暂停状态下时，必须把这段暂停也扣掉（否则暂停 5 秒白送 5 秒）
-    const durSec = activeElapsedSec(startedAt, Date.now(), pausedTotalRef.current, pausedAtRef.current);
+    // 与卸载残段走同一个 buildRunRecord ⇒ 两条落库路径口径完全一致。
+    const rec = buildRunRecord(`run_${startedAt}_${Math.random().toString(36).slice(2, 8)}`, {
+      startedAt,
+      endedAt: Date.now(),
+      pausedTotalMs: pausedTotalRef.current,
+      pausedAt: pausedAtRef.current,
+      distanceM: distRef.current,
+      geoOk: geoOkRef.current,
+      samples: samplesRef.current
+    });
     stopTick();
     stopWatch();
     // SP-03：显式结束此前无最短门槛，11 秒 / 0.2km 的记录会直接入账并让周跑量 +1；
-    // 与「离开页面」路径统一为 30 秒门槛。
-    if (!isRunWorthSaving(durSec)) {
+    // 与「离开页面」路径统一为 30 秒门槛（buildRunRecord 内判定，不足则返回 null）。
+    if (!rec) {
       activeRef.current = false;
       setRecording(false);
       setPaused(false);
@@ -304,15 +323,6 @@ export default function SportPage() {
       Taro.showToast({ title: t('sport.tooShort'), icon: 'none' }).catch(() => undefined);
       return;
     }
-    const rec: RunRecord = {
-      id: `run_${startedAt}_${Math.random().toString(36).slice(2, 8)}`,
-      startedAt,
-      durationSec: durSec,
-      distanceM: distRef.current,
-      distanceKnown: geo === 'ok' || distRef.current > 0,
-      samples: samplesRef.current,
-      source: distRef.current > 0 ? 'gps' : 'timer'
-    };
     activeRef.current = false;
     // 撤回同意（或同意记录丢失）时不落库：只结束本次记录，不写任何健康数据
     if (!hasHealthConsent()) {
@@ -331,7 +341,7 @@ export default function SportPage() {
     pausedAtRef.current = 0;
     setDetailId(rec.id);
     setView('detail');
-  }, [geo, stopTick, stopWatch, t]);
+  }, [stopTick, stopWatch, t]);
 
   const discard = useCallback(() => {
     Taro.showModal({
@@ -438,6 +448,11 @@ export default function SportPage() {
   const headerTitle =
     view === 'records' ? t('sport.records') : view === 'detail' ? t('sport.detail') : t('sport.title');
 
+  // 最近一次该怎么念：距离未知时只能报时长，不能报「0.00 公里」
+  // （把「没测到」说成「跑了 0 公里」，与详情页的「距离未记录」自相矛盾）。
+  const lastSummary = summarizeLastRun(lastRun);
+  const lastWhen = lastRun ? t(`sport.period.${dayPeriod(lastRun.startedAt)}`) : '';
+
   const subtitle =
     view === 'records'
       ? t('sport.recordsSummary', {
@@ -446,9 +461,11 @@ export default function SportPage() {
         })
       : view === 'detail'
         ? ''
-        : lastRun
-          ? t('sport.subLatest', { km: formatKm(lastRun.distanceM), when: t(`sport.period.${dayPeriod(lastRun.startedAt)}`) })
-          : t('sport.subEmpty');
+        : lastSummary.kind === 'distance'
+          ? t('sport.subLatest', { km: formatKm(lastSummary.distanceM), when: lastWhen })
+          : lastSummary.kind === 'unknown'
+            ? t('sport.subLatestUnknown', { dur: formatDuration(lastSummary.durationSec), when: lastWhen })
+            : t('sport.subEmpty');
 
   const maxBarKm = Math.max(1, ...buckets.map((b) => b.km));
   const last7Buckets = buckets.slice(-7);
@@ -665,8 +682,12 @@ export default function SportPage() {
 
           <View className={styles.darkCard}>
             <View className={styles.distRow}>
-              <Text className={styles.distBig}>{formatKm(detail.distanceM)}</Text>
-              <Text className={styles.distUnit}>{t('sport.km')}</Text>
+              {/* 距离未知时显示「—」而不是 0.00：0.00 是「测到了 0 公里」，
+                  「—」才是「没测到」—— 两者含义不同，混起来就是编数据。 */}
+              <Text className={styles.distBig}>
+                {detail.distanceKnown ? formatKm(detail.distanceM) : '—'}
+              </Text>
+              <Text className={styles.distUnit}>{detail.distanceKnown ? t('sport.km') : ''}</Text>
             </View>
             <View className={styles.darkDivider} />
             <View className={styles.darkStats}>
