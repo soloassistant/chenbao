@@ -22,10 +22,22 @@ import { fileURLToPath } from 'node:url';
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = process.env.LEDGER_SRC ? path.resolve(process.env.LEDGER_SRC) : path.join(REPO, 'src');
 const readSrc = (rel) => fs.readFileSync(path.join(SRC, rel), 'utf8');
+/**
+ * 先剥掉注释再查源码 —— 注释里提一句旧写法不算「还在用」
+ * （与 .tools/verify-ledger-import-p0.mjs 同一实现；不加这层会把
+ *  「改前是 `${month}-31`」这类说明注释判成缺陷）。
+ */
+const stripComments = (src) =>
+  String(src || '')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/(^|[^:])\/\/.*$/gm, '$1');
 
-const reportPage = readSrc('pages/report/index.tsx');
-const ledgerPage = readSrc('pages/ledger/index.tsx');
-const apiFile = readSrc('services/api.ts');
+const reportPage = stripComments(readSrc('pages/report/index.tsx'));
+const ledgerPage = stripComments(readSrc('pages/ledger/index.tsx'));
+const apiFile = stripComments(readSrc('services/api.ts'));
+const importPage = stripComments(readSrc('pages/ledgerImport/index.tsx'));
+const inboxPage = stripComments(readSrc('pages/inbox/index.tsx'));
+const conflictHint = stripComments(readSrc('components/SyncConflictHint/index.tsx'));
 
 const cases = [];
 /** ⚠️ 只认 `=== true`：失败分支返回的是原因字符串，非空字符串 truthy 会被判成 PASS。 */
@@ -99,6 +111,50 @@ t('备注/日期输入的热区 ≥44px（SCSS 里用 44PX 实尺寸）', () => 
   const date = block('entryDateInput');
   const ok = /44PX/.test(note) && /44PX/.test(date);
   return ok || `note=${/44PX/.test(note)} date=${/44PX/.test(date)}`;
+});
+
+/* 「本月」口径统一（2026-12-02 第三轮）：记账页与 AI 月度点评必须是同一个「本月」 */
+t('记账页的「本月」走 monthEntries（与 MonthReview 同一实现、同一上限=今天）', () => {
+  const usesMonthEntries = /monthEntries\(entries\)/.test(ledgerPage);
+  const noManualRange = !/\$\{month\}-31/.test(ledgerPage);
+  return usesMonthEntries && noManualRange || `monthEntries=${usesMonthEntries} 手动拼区间=${!noManualRange}`;
+});
+
+/* 冲突提示挂载点（2026-12-02 第三轮）：此前只挂「我的」页 */
+t('记账页挂了 SyncConflictHint', () => {
+  return /<SyncConflictHint/.test(ledgerPage) || '记账页没挂冲突提示';
+});
+t('记账页的冲突提示只显示记账相关冲突（only=[\'ledger\']）', () => {
+  return /<SyncConflictHint\s+only=\{\['ledger'\]\}/.test(ledgerPage) || '没按 ledger 过滤';
+});
+t('SyncConflictHint 支持 only 过滤，且不传时仍是全部（「我的」页行为不变）', () => {
+  const hasProp = /only\?:\s*string\[\]/.test(conflictHint);
+  const filters = /scoped\s*=\s*only\s*&&\s*only\.length\s*>\s*0/.test(conflictHint);
+  const groupedUsesScoped = /grouped\s*=\s*scoped\.reduce/.test(conflictHint);
+  return hasProp && filters && groupedUsesScoped || `prop=${hasProp} filter=${filters} group=${groupedUsesScoped}`;
+});
+
+/* 硬编码中文（2026-12-02 第三轮）：英文界面不能露中文 */
+t('ledgerImport 页不再硬编码那几处中文', () => {
+  const hard = ['不计收支/转账，已跳过', '将新建 ', '将写入的条目', '方向由推断得出'];
+  const left = hard.filter((s) => importPage.includes(s));
+  return left.length === 0 || `还硬编码着: ${left.join(' | ')}`;
+});
+t('ledgerImport 页那几处改走 t()', () => {
+  const keys = [
+    "t('ledgerImport.skippedRows'",
+    "t('ledgerImport.newCategories'",
+    "t('ledgerImport.willWrite'",
+    "t('ledgerImport.inferredDirection'"
+  ];
+  const missing = keys.filter((k) => !importPage.includes(k));
+  return missing.length === 0 || `没走 t(): ${missing.join(' | ')}`;
+});
+t('inbox 页的「已记 N 笔」走 t()', () => {
+  const hard = importPage === null;
+  const usesT = inboxPage.includes("t('inbox.ledgerSavedSome'") && inboxPage.includes("t('inbox.ledgerSavedAll'");
+  const noHard = !inboxPage.includes('已记 ');
+  return usesT && noHard && !hard || `t()=${usesT} 还硬编码=${!noHard}`;
 });
 
 const failed = cases.filter((c) => !c.ok);
