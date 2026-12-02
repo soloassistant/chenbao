@@ -51,10 +51,15 @@ function transpile(rel) {
   }).outputText;
 }
 fs.writeFileSync(path.join(tmp, 'ledgerExport.js'), transpile('src/utils/ledgerExport.ts'), 'utf8');
+// 2026-12-02：data/ledger.ts 现在还 import 了 ../utils/ledgerDate（日期校验搬成了纯函数），
+// 这个 harness 是「手工转译 + 手工映射 require」的，必须跟着补一条映射，
+// 否则 require 找不到模块 ⇒ **基线直接红**（不是产品缺陷，是门禁自身被改坏）。
+fs.writeFileSync(path.join(tmp, 'ledgerDate.js'), transpile('src/utils/ledgerDate.ts'), 'utf8');
 const origResolve = Module._resolveFilename;
 Module._resolveFilename = function (request, parent, ...rest) {
   if (request === '@tarojs/taro') return stubFile;
   if (request === '../utils/ledgerExport') return path.join(tmp, 'ledgerExport.js');
+  if (request === '../utils/ledgerDate') return path.join(tmp, 'ledgerDate.js');
   if (request === 'dayjs') return require.resolve(path.join(ROOT, 'node_modules', 'dayjs'));
   return origResolve.call(this, request, parent, ...rest);
 };
