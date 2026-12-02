@@ -136,7 +136,7 @@ export default [
   },
   {
     // ⑬ 存储层：必须能区分「没练过」与「练了 0 分」
-    label: '「没练过」与「练了 0 分」分不开（0 分也当没练，模块进度虚高）',
+    label: '旧数据里的 0 占位被当成练过（模块进度虚高）',
     file: 'src/utils/learn.ts',
     from: '  return (Object.keys(record) as DrillKind[]).filter((k) => !!MODULE_DRILL_KIND[k] && Number(record[k]) > 0);',
     to: '  return (Object.keys(record) as DrillKind[]).filter((k) => !!MODULE_DRILL_KIND[k] && Number(record[k]) >= 0); /* MUT: 0 分也算没练 */',
@@ -144,10 +144,10 @@ export default [
   },
   {
     // ⑭ addDrillResult 不能预填占位 0（否则"练过"判定失真）
-    label: 'addDrillResult 预填未练 kind 的 0 占位（没练的课也算练过）',
+    label: '不记录「练过」标记（0 分的练习被当成没练）',
     file: 'src/utils/learn.ts',
-    from: '  const cur: Partial<Record<DrillKind, number>> = store.drill?.[courseId] || {};',
-    to: '  const cur: Partial<Record<DrillKind, number>> = store.drill?.[courseId] || { grammar: 0, writing: 0, listening: 0, speaking: 0 }; /* MUT: 预填占位 */',
+    from: '  done.add(kind);',
+    to: '  /* MUT: 不记录练过标记 */',
     cmd: 'node .tools/verify-learn-textbook-modules.mjs'
   },
   {

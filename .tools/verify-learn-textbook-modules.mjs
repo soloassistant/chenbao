@@ -776,6 +776,38 @@ if (app) {
     })
   );
 
+  // ① 「练了但 0 分」也算练过（练了但全错也是练了）
+  put('learnStore', emptyStore());
+  Learn.setActiveTextbook('en', basicEn.id);
+  Learn.addDrillResult(firstCourseId, 'grammar', 0);
+  t(
+    'T-10 练了但得 0 分 ⇒ 仍算**练过**（不是"没练"）',
+    Learn.getModuleScoreOfCourse(firstCourseId, 'grammar') === 0 &&
+      Learn.getModuleProgress('en', basicEn.id).grammar.doneCourses === 1,
+    JSON.stringify({
+      score: Learn.getModuleScoreOfCourse(firstCourseId, 'grammar'),
+      done: Learn.getModuleProgress('en', basicEn.id).grammar.doneCourses
+    })
+  );
+
+  // ② 旧数据（无 drillDone、四个 kind 都是 0 占位）必须算**没练过**
+  put('learnStore', {
+    progress: {},
+    streak: { days: [] },
+    drill: { [firstCourseId]: { grammar: 0, writing: 0, listening: 0, speaking: 0 } },
+    words: {},
+    xp: 0
+  });
+  t(
+    'T-10 旧数据里的 0 占位**不算练过**（否则模块进度虚高）',
+    Learn.getModuleScoreOfCourse(firstCourseId, 'grammar') === null &&
+      Learn.getModuleProgress('en', basicEn.id).grammar.doneCourses === 0,
+    JSON.stringify({
+      score: Learn.getModuleScoreOfCourse(firstCourseId, 'grammar'),
+      done: Learn.getModuleProgress('en', basicEn.id).grammar.doneCourses
+    })
+  );
+
   /* ── T-11：词汇页能切语种（不用退回重进） ── */
   put('learnStore', emptyStore());
   Learn.setActiveTextbook('en', basicEn.id);
