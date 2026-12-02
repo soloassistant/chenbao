@@ -64,7 +64,7 @@ export default [
     label: '课程页 Tab 不按教材模块渲染（教材不开放的模块也出现在 Tab 里）',
     file: 'src/pages/learnDetail/index.tsx',
     from: "  const openModules = found?.textbook.modules || (['words', 'grammar', 'listening', 'speaking'] as const);",
-    to: "  const openModules = ['words', 'grammar', 'writing', 'listening', 'speaking'] as const; /* MUT: 不看教材声明 */",
+    to: "  const openModules = ['words', 'grammar', 'listening', 'speaking'] as const; /* MUT: 固定列表，不看教材声明 */",
     cmd: 'node .tools/verify-learn-textbook-modules.mjs'
   },
   {

@@ -510,10 +510,13 @@ if (app) {
         return typeof cls === 'string' && cls.split(/\s+/).includes('modeTab');
       }).length
     : 0;
+  // ⚠️ 断言必须与**教材声明**对齐，不能只写死「5」：
+  // 写死 5 的话，「Tab 渲染改成固定 5 个」这种变异就抓不住（碰巧与教材一样多）。
+  const convModules = enConv.modules.length;
   t(
-    'T-4 课程页 Tab 数量 = 教材模块数（五个）',
-    modeTabs === 5,
-    `tabs=${modeTabs}`
+    'T-4 课程页 Tab 数量 = **教材声明的模块数**',
+    modeTabs === convModules,
+    `tabs=${modeTabs} modules=${convModules}`
   );
 
   /* ── T-5：学习页带模块进课程页 ── */
@@ -571,6 +574,16 @@ if (app) {
     'T-6 只写关键词 ⇒ 分数**低于**照抄参考句',
     partial < good,
     `partial=${partial} good=${good}`
+  );
+  // ⚠️ 关键词权重必须**单独**钉一条：
+  // 「partial < good」这种相对断言在「只看相似度」的实现下**照样成立** ⇒ 抓不住权重被拿掉的变异。
+  // 这里钉的是**下限**：命中全部关键词时不该判低分（句式糙但用词对 ⇒ 有底分）。
+  const keywordsOnly = task.keywords.join(' ');
+  const kwOnlyScore = Drills.writingScore(task, keywordsOnly);
+  t(
+    'T-6 命中全部关键词 ⇒ 得分**有下限**（不该判低分；权重被拿掉这条会红）',
+    kwOnlyScore >= 40,
+    `kwOnly=${kwOnlyScore} answer=${JSON.stringify(keywordsOnly)}`
   );
   t(
     'T-6 什么都没写 ⇒ 0 分（不因为"没写"而给分）',
