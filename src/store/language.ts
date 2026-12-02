@@ -307,7 +307,7 @@ const zh = {
   'qb.tabMine': '我的题库',
   'qb.tabPapers': '历年真题',
   // 真题库里的「组模拟卷」入口
-  'papers.mockStart': '按这套真题的考卷结构组一套模拟卷',
+  'papers.mockStart': '按本单元考点组一套模拟卷',
   'papers.mockUnsupported': '该单元暂未建立考点映射，组不了模拟卷（考点对不上，硬抽会抽到不相干的题）',
   // 真题列表里每套卷的开考按钮：文案必须说清这次点击会发生什么
   'papers.inlineStart': '站内作答',

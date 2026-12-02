@@ -999,6 +999,27 @@ console.log('\n── D. 真题列表的按钮口径（用户点之前就知道�
   ok('D3d 仅有原卷标签的样式（含深色适配）', /\.pdfOnlyTag/.test(scss) && /\.theme-dark[\s\S]*?\.pdfOnlyTag/.test(scss));
 }
 
+/* D4 组模拟卷按钮的文案必须对得上它实际做的事
+ * 该按钮是**单元级**的，组卷依据是「本单元的考点映射」（mockBinding.tags），
+ * 不是某一套真题的卷面结构 —— 旧文案「按这套真题的考卷结构组一套模拟卷」
+ * 说的既不是单元级、也不是组卷依据。 */
+{
+  const langZh = read('src/store/language.ts');
+  const langEn = read('src/store/language.en.ts');
+  const zhMock = (langZh.match(/'papers\.mockStart': '([^']*)'/) || [])[1] || '';
+  const enMock = (langEn.match(/'papers\.mockStart': '([^']*)'/) || [])[1] || '';
+  ok(
+    'D4a 组模拟卷文案说的是「本单元考点」而不是「这套真题的考卷结构」',
+    zhMock.includes('单元') && !zhMock.includes('这套真题'),
+    zhMock
+  );
+  ok(
+    'D4b 组模拟卷英文文案说的是 unit syllabus（不是 paper structure）',
+    /unit/i.test(enMock) && !/paper structure/i.test(enMock),
+    enMock
+  );
+}
+
 /* C9 计时初始化接线（2026-12-01 修复）
  * 判定逻辑在服务层（A7 行为级验证），这里守"页面真的用它"：
  * 真题分支必须把 resolvePaperTiming 的结果喂给 setLeft —— 旧写法是新会话

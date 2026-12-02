@@ -129,5 +129,12 @@ export default [
     from: '      <Text className={styles.pdfOnlyTag}>{t(\'papers.pdfOnlyTag\')}</Text>',
     to: '      <Text className={styles.pdfOnlyTag} onClick={() => onStartPaper({ title: \'x\', qp: \'y\', ms: \'\' })}>{t(\'papers.pdfOnlyTag\')}</Text>',
     cmd: 'node .tools/verify-paper-exam.mjs'
+  },
+  {
+    label: '组模拟卷文案说成「按这套真题的考卷结构」（实际是按单元考点组卷 ⇒ 文案说错事）',
+    file: 'src/store/language.ts',
+    from: "'papers.mockStart': '按本单元考点组一套模拟卷',",
+    to: "'papers.mockStart': '按这套真题的考卷结构组一套模拟卷',",
+    cmd: 'node .tools/verify-paper-exam.mjs'
   }
 ];
