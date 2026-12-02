@@ -274,11 +274,37 @@ section('D. 接线：晨报页渲染 / H5 mock 与云端同口径');
 
 {
   const page = stripComments(read('src/pages/briefing/index.tsx'));
-  ok('晨报页读了 briefing.priceAlerts（不是只在别处算）', /briefing\??\.priceAlerts/.test(page), '');
-  ok('晨报页把 priceAlerts 渲染成条目（.map）', /priceAlerts[\s\S]{0,400}?\.map\(/.test(page), '');
-  ok('晨报页的提醒文案走 i18n 的 shopping.alertToast', /shopping\.alertToast/.test(page), '');
-  ok('hasContent 计入降价提醒（只有提醒没有日程时也要看得到）', /hasPriceAlerts/.test(page), '');
-  ok('hasPriceAlerts 判据读的是 briefing.priceAlerts 的长度', /hasPriceAlerts\s*=\s*\(briefing\??\.priceAlerts\??\.length\s*\?\?\s*0\)\s*>\s*0/.test(page), '');
+
+  // ⚠️ 这里必须验「**真的被用上**」，不能只验「符号出现过」——
+  //   否则把渲染门禁改成 `{false ? (`，或把 hasPriceAlerts 从 hasContent 里摘掉，
+  //   断言照样全绿（变异实测过：这两条最初就是 NOT-CAUGHT）。
+  // 做法：① 抓 JSX 里那段「以 priceAlerts 长度为条件」的渲染门禁；
+  //      ② 抓它**后面紧跟**的 map 渲染（说明不是算完就扔）；
+  //      ③ 抓 hasContent 表达式里真的出现了 hasPriceAlerts 这个操作数。
+  const gateRe = /\{\(\s*briefing\??\.priceAlerts\??\.length\s*\?\?\s*0\s*\)\s*>\s*0\s*\?\s*\(/;
+  const gate = gateRe.exec(page);
+  ok('晨报页存在「priceAlerts 长度 > 0 才渲染」的门禁', !!gate, '');
+  if (gate) {
+    const after = page.slice(gate.index, gate.index + 900);
+    ok('该门禁后面紧跟 map 渲染（提醒被画出来，不是算完就扔）', /\.map\(\s*\(alert\)/.test(after), '');
+    ok('渲染的文案走 i18n 的 shopping.alertToast（不硬编码中文）', /shopping\.alertToast/.test(after), '');
+    ok('提醒条目可点（pressableProps 语义 + onClick）', /pressableProps\(/.test(after) && /onClick=/.test(after), '');
+  }
+
+  // hasContent：必须**在表达式里**用到 hasPriceAlerts（不是定义了就完事）
+  const hasContentRe = /const hasContent\s*=\s*([\s\S]{0,400}?);/;
+  const hasContentBody = hasContentRe.exec(page);
+  ok('找得到 hasContent 的定义', !!hasContentBody, '');
+  ok(
+    'hasContent 表达式里真的用到了 hasPriceAlerts（有提醒不算空页）',
+    !!hasContentBody && /\|\|\s*hasPriceAlerts\s*\)/.test(hasContentBody[1]),
+    hasContentBody ? hasContentBody[1] : ''
+  );
+  ok(
+    'hasPriceAlerts 的定义读的是 briefing.priceAlerts 的长度',
+    /hasPriceAlerts\s*=\s*\(briefing\??\.priceAlerts\??\.length\s*\?\?\s*0\)\s*>\s*0/.test(page),
+    ''
+  );
 
   const shoppingPage = stripComments(read('src/pages/shopping/index.tsx'));
   ok('手动记价命中后回写服务端已提醒价', /apiShoppingMarkNotified\(/.test(shoppingPage), '');
