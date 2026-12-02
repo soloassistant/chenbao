@@ -1127,6 +1127,15 @@ export const en: Record<LangKey, string> = {
   'ledger.manageCategories': 'Manage categories',
   'ledger.newCatPlaceholder': 'New category (≤8 chars)',
   'ledger.addCat': 'Add',
+  // 2026-12-02: rename / re-icon for custom categories (built-ins are locked —
+  // their names are the source of truth for conflict summaries)
+  'ledger.renameCat': 'Rename',
+  'ledger.renameCatTitle': 'Rename category',
+  'ledger.renameCatDesc': 'Renaming is local; export as JSON to keep category links (CSV matches by name)',
+  'ledger.catIcon': 'Icon',
+  'ledger.catIconTitle': 'Pick a category icon',
+  'ledger.catNameDuplicate': 'A category with that name already exists',
+  'ledger.catUpdateFailed': 'Couldn\'t update the category',
   // 2026-12-02：备注与日期入口（原先 note/date 只有导入等外部链路会写，用户无法补记）
   'ledger.more': 'Note & date',
   'ledger.moreHide': 'Hide',

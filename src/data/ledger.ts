@@ -354,8 +354,7 @@ export function removeCategory(id: string): boolean {
   //      ⇒ 用户删掉的分类**全部复活**（同一个文件上方注释承诺的恰恰相反）；
   //   ② 分类表空 ⇒ 冲突摘要（utils/syncConflict.ts 的内置分类名表）与
   //      `verify-conflict-item-ui` 的「内置分类表不漂移」断言失去前提。
-  // 内置分类是「首笔账只需金额+分类」这条零成本路径的保证，不该被用户删掉；
-  // 想换名字/图标的用户目前也没有改名的入口（同样属于待办，见 .tools/COORDINATION.md）。
+  // 内置分类是「首笔账只需金额+分类」这条零成本路径的保证，不该被用户删掉。
   if (isBuiltinCategory(id)) return false;
   const list = loadCategories();
   if (!list.some((c) => c.id === id)) return false;
@@ -364,6 +363,48 @@ export function removeCategory(id: string): boolean {
   // 统计时按「其他」兜底会让用户以为金额算错了。
   if (used) return false;
   return writeRaw(LEDGER_KEYS.categories, list.filter((c) => c.id !== id));
+}
+
+/**
+ * 改分类（改名 / 换图标）。2026-12-02 新增。
+ *
+ * 为什么**内置分类不许改**：
+ *   内置分类的 id+名字是「冲突摘要」（utils/syncConflict.ts 的 LEDGER_CATEGORY_NAMES）
+ *   与 `verify-conflict-item-ui` 的「内置分类表不漂移」断言的**事实源** ——
+ *   内置分类名一改，冲突摘要就会显示错的名字（用户看到的是 id 原文）。
+ *   用户想整理的是**自己建的**分类，所以只开放自建分类的改名/换图标。
+ *
+ * 失败一律返回 null（调用方必须提示，不能假装改成功）：
+ *   · 分类不存在 / 是内置分类
+ *   · 新名字为空、超 8 字、或与**同向**已有分类重名（防手滑建出两个「餐饮」）
+ *   · 图标超 4 字（与 addCategory 的截断口径一致）
+ *   · 写盘失败
+ */
+export function updateCategory(
+  id: string,
+  patch: { name?: string; icon?: string }
+): LedgerCategory | null {
+  if (isBuiltinCategory(id)) return null;
+  const list = loadCategories();
+  const cur = list.find((c) => c.id === id);
+  if (!cur) return null;
+  let name = cur.name;
+  if (patch.name !== undefined) {
+    const trimmed = String(patch.name || '').trim().slice(0, 8);
+    if (!trimmed) return null;
+    if (list.some((c) => c.id !== id && c.name === trimmed && c.kind === cur.kind)) return null;
+    name = trimmed;
+  }
+  let icon = cur.icon;
+  if (patch.icon !== undefined) {
+    const trimmed = String(patch.icon || '').trim().slice(0, 4);
+    if (!trimmed) return null;
+    icon = trimmed;
+  }
+  if (name === cur.name && icon === cur.icon) return cur;
+  const next = list.map((c) => (c.id === id ? { ...c, name, icon } : c));
+  if (!writeRaw(LEDGER_KEYS.categories, next)) return null;
+  return next.find((c) => c.id === id) ?? null;
 }
 
 /* ---------------- 导出（CSV / JSON） ----------------

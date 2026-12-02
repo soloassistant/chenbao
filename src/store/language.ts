@@ -1183,6 +1183,14 @@ const zh = {
   'ledger.manageCategories': '管理分类（增删）',
   'ledger.newCatPlaceholder': '新分类名（≤8字）',
   'ledger.addCat': '添加',
+  // 2026-12-02：自建分类的改名 / 换图标（内置分类不可改 —— 它的名字是冲突摘要的事实源）
+  'ledger.renameCat': '改名',
+  'ledger.renameCatTitle': '修改分类名称',
+  'ledger.renameCatDesc': '改名只影响本机；导出用 JSON 才能保留分类对应关系（CSV 按分类名匹配）',
+  'ledger.catIcon': '换图标',
+  'ledger.catIconTitle': '选择分类图标',
+  'ledger.catNameDuplicate': '已经有同名的分类了',
+  'ledger.catUpdateFailed': '没能修改分类',
   // 2026-12-02：备注与日期入口（原先 note/date 只有导入等外部链路会写，用户无法补记）
   'ledger.more': '备注与日期',
   'ledger.moreHide': '收起',

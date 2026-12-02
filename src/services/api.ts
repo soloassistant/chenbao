@@ -12,6 +12,7 @@ import {
   removeCategory as ledgerRemoveCategory,
   removeEntry as ledgerRemoveEntry,
   saveBudget as ledgerSaveBudget,
+  updateCategory as ledgerUpdateCategory,
   updateEntry as ledgerUpdateEntry
 } from '@/data/ledger';
 /** 导出结果四态（H5 真下载 / weapp 剪贴板降级 / 空数据 / 失败），
@@ -656,6 +657,13 @@ export function apiLedgerRemoveCategory(id: string): Promise<boolean> {
  *  避免给用户一个点了必然失败的按钮。数据层另有兜底（removeCategory 拒绝内置）。 */
 export function apiLedgerIsBuiltinCategory(id: string): boolean {
   return ledgerIsBuiltinCategory(id);
+}
+/** 改分类（改名 / 换图标）。内置分类不可改 ⇒ 返回 null；失败也返回 null，调用方必须提示。 */
+export function apiLedgerUpdateCategory(
+  id: string,
+  patch: { name?: string; icon?: string }
+): Promise<LedgerCategory | null> {
+  return Promise.resolve(ledgerUpdateCategory(id, patch));
 }
 /** 导出记账数据（CSV/JSON）。四态语义与双端能力差异见 data/ledger.ts。 */
 export function apiLedgerExport(format: 'csv' | 'json'): Promise<LedgerExportResult> {

@@ -73,7 +73,8 @@ globalThis.__ledger = {
   updateEntry: typeof updateEntry === 'function' ? updateEntry : undefined,
   removeEntry: typeof removeEntry === 'function' ? removeEntry : undefined,
   addCategory: typeof addCategory === 'function' ? addCategory : undefined,
-  removeCategory: typeof removeCategory === 'function' ? removeCategory : undefined
+  removeCategory: typeof removeCategory === 'function' ? removeCategory : undefined,
+  updateCategory: typeof updateCategory === 'function' ? updateCategory : undefined
 };
 `;
 
@@ -211,6 +212,76 @@ t('备注不被清空时照旧保留', () => {
   L.updateEntry(e.id, { amount: 9 });
   const stored = L.loadEntries().find((x) => x.id === e.id);
   return stored && stored.note === '午饭' || `note=${JSON.stringify(stored && stored.note)}`;
+});
+
+/* ⑥ 分类改名 / 换图标（2026-12-02 第四轮）：只对**自建分类**开放 */
+t('内置分类不可改名（它的名字是冲突摘要的事实源）', () => {
+  reset();
+  const ok = L.updateCategory('cat_food', { name: '我的一日三餐' });
+  if (ok !== null) return `返回了 ${JSON.stringify(ok)}`;
+  const still = L.loadCategories().find((c) => c.id === 'cat_food');
+  return still && still.name === '餐饮' || `名字变成了 ${still && still.name}`;
+});
+t('内置分类不可换图标', () => {
+  reset();
+  return L.updateCategory('cat_food', { icon: '🍚' }) === null || '内置分类被换掉了图标';
+});
+t('自建分类可以改名', () => {
+  reset();
+  const cat = L.addCategory('原始名', 'expense');
+  if (!cat) return 'addCategory 返回 null';
+  const updated = L.updateCategory(cat.id, { name: '新名字' });
+  if (!updated) return 'updateCategory 返回 null';
+  const stored = L.loadCategories().find((c) => c.id === cat.id);
+  return stored && stored.name === '新名字' || `落库名字=${stored && stored.name}`;
+});
+t('改名后分类 id 不变（历史账目的 categoryId 仍然指向它）', () => {
+  reset();
+  const cat = L.addCategory('原始名', 'expense');
+  if (!cat) return 'addCategory 返回 null';
+  L.updateCategory(cat.id, { name: '新名字' });
+  const stored = L.loadCategories().find((c) => c.id === cat.id);
+  return stored && stored.id === cat.id || `id 变成了 ${stored && stored.id}`;
+});
+t('改名后方向不变（分类仍属于原来那一侧）', () => {
+  reset();
+  const cat = L.addCategory('收入类', 'income');
+  if (!cat) return 'addCategory 返回 null';
+  const updated = L.updateCategory(cat.id, { name: '改成支出名' });
+  return updated && updated.kind === 'income' || `kind=${updated && updated.kind}`;
+});
+t('同向重名被拒（防手滑建出两个「餐饮」）', () => {
+  reset();
+  const cat = L.addCategory('测试类', 'expense');
+  if (!cat) return 'addCategory 返回 null';
+  const dup = L.addCategory('重复类', 'expense');
+  if (!dup) return '第二个 addCategory 返回 null';
+  return L.updateCategory(cat.id, { name: '重复类' }) === null || '重名被放行了';
+});
+t('空名被拒', () => {
+  reset();
+  const cat = L.addCategory('测试类', 'expense');
+  if (!cat) return 'addCategory 返回 null';
+  return L.updateCategory(cat.id, { name: '   ' }) === null || '空名被放行';
+});
+t('名字截断到 8 字（与 addCategory 同一口径）', () => {
+  reset();
+  const cat = L.addCategory('测试类', 'expense');
+  if (!cat) return 'addCategory 返回 null';
+  L.updateCategory(cat.id, { name: '一二三四五六七八九十' });
+  const stored = L.loadCategories().find((c) => c.id === cat.id);
+  return stored && stored.name.length === 8 || `长度=${stored && stored.name.length}`;
+});
+t('可以换图标', () => {
+  reset();
+  const cat = L.addCategory('测试类', 'expense');
+  if (!cat) return 'addCategory 返回 null';
+  const updated = L.updateCategory(cat.id, { icon: '🍚' });
+  return updated && updated.icon === '🍚' || `icon=${updated && updated.icon}`;
+});
+t('不存在的分类 id 被拒', () => {
+  reset();
+  return L.updateCategory('cat-not-exist', { name: 'X' }) === null || '不存在的分类被改了';
 });
 
 const failed = cases.filter((c) => !c.ok);
