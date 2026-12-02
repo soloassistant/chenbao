@@ -37,6 +37,8 @@ export const LEDGER_KEYS = {
  *
  * ⚠️ 覆盖式写入的取舍：`ensureCategories` 只在 storage 为空时写入，
  *   所以用户删掉某分类后重启 App **不会**被重新塞回来 —— 这个行为是对的。
+ *   2026-12-02 起更稳了一层：**内置分类不可删除**（见 removeCategory），
+ *   ⇒ 分类表永远不会空 ⇒ 「空表 ⇒ 写回默认」这条复活路径不可达。
  */
 export const DEFAULT_CATEGORIES: LedgerCategory[] = [
   // 支出
@@ -54,6 +56,21 @@ export const DEFAULT_CATEGORIES: LedgerCategory[] = [
   { id: 'cat_bonus', name: '奖金', icon: '🎁', kind: 'income' },
   { id: 'cat_other_inc', name: '其他收入', icon: '📥', kind: 'income' }
 ];
+
+/**
+ * 内置分类的 id 集合（**按 id 判定，不改数据形状**）。
+ *
+ * 为什么按 id 而不是给 LedgerCategory 加 `builtin` 字段：
+ *   `ledger-categories` 是**跨设备同步**的键（cloudSync.SYNC_KEYS），加字段会牵动
+ *   条目级/整键合并与旧设备数据的兼容；按 id 判定零迁移成本，
+ *   行为对两台设备一致（两台机器的默认 id 相同）。
+ */
+export const BUILTIN_CATEGORY_IDS: ReadonlySet<string> = new Set(DEFAULT_CATEGORIES.map((c) => c.id));
+
+/** 是否内置分类（内置分类**不可删除**，见 removeCategory）。 */
+export function isBuiltinCategory(id: string): boolean {
+  return BUILTIN_CATEGORY_IDS.has(id);
+}
 
 function readRaw<T>(key: string, fallback: T): T {
   try {
@@ -275,7 +292,11 @@ export function updateEntry(
     amount: Math.round(amount * 100) / 100,
     categoryId,
     date: patch.date === undefined ? prev.date : patch.date,
-    ...(note ? { note } : {}),
+    // 2026-12-02：备注必须**能被清空**。
+    // 改前是 `...(note ? { note } : {})` —— `...prev` 已经把旧备注带过来了，
+    // 条件展开在 note 为空时**不覆盖** ⇒ 清空备注无效（旧备注留在 next 里）。
+    // 现在显式赋值：note 为空时该字段是 undefined ⇒ 落盘 JSON 里没有这个键。
+    note,
     // 2026-11-29（G14）：改动即刷新条目时间戳，条目级合并才知道「这一条更新了」
     updatedAt: Date.now()
   };
@@ -330,6 +351,15 @@ export function addCategory(name: string, kind: LedgerKind, icon?: string): Ledg
 }
 
 export function removeCategory(id: string): boolean {
+  // 2026-12-02：内置分类**不可删除**。
+  // 改前用户能把 10 个内置分类逐个删光，于是：
+  //   ① `ensureCategories` 的「storage 为空 ⇒ 写回默认分类」分支被触发
+  //      ⇒ 用户删掉的分类**全部复活**（同一个文件上方注释承诺的恰恰相反）；
+  //   ② 分类表空 ⇒ 冲突摘要（utils/syncConflict.ts 的内置分类名表）与
+  //      `verify-conflict-item-ui` 的「内置分类表不漂移」断言失去前提。
+  // 内置分类是「首笔账只需金额+分类」这条零成本路径的保证，不该被用户删掉；
+  // 想换名字/图标的用户目前也没有改名的入口（同样属于待办，见 .tools/COORDINATION.md）。
+  if (isBuiltinCategory(id)) return false;
   const list = loadCategories();
   if (!list.some((c) => c.id === id)) return false;
   const used = loadEntries().some((e) => e.categoryId === id);

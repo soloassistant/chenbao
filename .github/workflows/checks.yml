@@ -193,6 +193,13 @@ jobs:
         # ② externalId 真的落库 —— 不然重复导入把同一笔全量再写一遍。
         # 判别力自证：改动前版本跑同一脚本必须 FAIL。
         run: npm run verify:ledger-import-p0
+      - name: 记账数据层不变量回归（内置分类不可删 / 墓碑 / 备注可清空）
+        # 守的是记账里「用户看得见但很难自查」的几类坏：① 分类「删了又回来」
+        # （内置分类被删光 ⇒ ensureCategories 的「空表 ⇒ 写回默认」分支被触发，
+        # 与 data/ledger.ts 自己的注释承诺相反）；② 删除必须写墓碑（跨端不复活）；
+        # ③ updateEntry 的备注必须能清空（改前是展开顺序 bug，清空无效）。
+        # 行为级断言：esbuild 编译 src 后在 vm 里真跑 data/ledger.ts（不是 grep 源码）。
+        run: npm run verify:ledger-invariants
       - name: 晨报课堂自有化回归
         # 守的是「课堂是本仓自有的」：副本无外部品牌、云环境指向晨报自己的、
         # 四个入口都走本地副本、三张表有 DDL 交付。
