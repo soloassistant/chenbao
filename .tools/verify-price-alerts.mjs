@@ -329,6 +329,228 @@ section('D. 接线：晨报页渲染 / H5 mock 与云端同口径');
 }
 
 /* ================================================================== *
+ * E. 订阅消息推送（时机①的另一半：PRD P-01「并推送一次订阅消息」）
+ * ================================================================== *
+ *
+ * ⚠️ 2026-12-02 审计发现：pushPriceAlert（getBriefing）**零覆盖** ——
+ *   全仓只有「未配置模板 ID 时不调用 openapi」这一条**别的模板**的断言，
+ *   降价提醒模板的推送路径本身没有任何行为级断言。后果：
+ *   ① 模板 ID 一旦配置上（本来就在待办清单里），没人能发现它坏了；
+ *   ② 「配了模板 ID 就会真的发」这件事从没被验证过 —— 它只写在注释里；
+ *   ③ 43101 拒收后应「停发」这条分支（break 而非 continue）也没人守。
+ *
+ * 这里用**注入桩**把 mock 的 openapi.subscribeMessage 换成可记录、可注入错误的实现，
+ * 从而真跑云函数的推送分支。
+ */
+
+section('E. 订阅消息推送：配了模板 ID 真的会发 / 43101 停发 / 异常不阻断晨报');
+
+/**
+ * 给 mock 的 openapi 注入一个可观测的 subscribeMessage.send。
+ * @returns 记录到的调用数组（每次 send 的 payload）
+ */
+function injectSubscribeStub(cloud, behavior) {
+  const calls = [];
+  const stub = {
+    send: async (payload) => {
+      calls.push(payload);
+      if (typeof behavior === 'function') return behavior(payload, calls.length);
+      return { errCode: 0, errMsg: 'ok' };
+    }
+  };
+  // mock 的 openapi 是 Proxy（get 陷阱），必须 defineProperty 到**目标对象**上，
+  // 否则 get 陷阱会永远返回 unsupported 桩（抛 mock-unsupported），桩装不进去。
+  Object.defineProperty(cloud.openapi, 'subscribeMessage', {
+    value: stub,
+    configurable: true,
+    writable: true
+  });
+  return calls;
+}
+
+/**
+ * 构造一份「有降价提醒命中」的购物清单种子。
+ * @param authorized 是否已授权降价提醒模板（users.priceAlertAccepted）
+ */
+function priceAlertSeed(authorized = true) {
+  return {
+    users: [{
+      _id: 'u-a',
+      openid: 'openid-owner-A',
+      briefingTime: '07:30',
+      // 降价提醒模板的授权标记（与晨报模板的 subscribeAccepted 是两个字段）
+      ...(authorized ? { priceAlertAccepted: true } : {})
+    }],
+    events: [],
+    todos: [],
+    items: [],
+    usage: [],
+    briefings: [],
+    shopping: [
+      { _id: 's1', openid: 'openid-owner-A', name: '耳机', targetPrice: 2600, prices: [{ platform: '京东', price: 2599 }], bought: false }
+    ]
+  };
+}
+
+{
+  // ① 未配置模板 ID ⇒ 完全不调用 openapi（不假装推送）
+  const prev = process.env.PRICE_ALERT_TEMPLATE_ID;
+  delete process.env.PRICE_ALERT_TEMPLATE_ID;
+  try {
+    const { cloud, main } = boot('getBriefing', { seed: priceAlertSeed() });
+    const calls = injectSubscribeStub(cloud);
+    const b = await main({});
+    ok('未配置 PRICE_ALERT_TEMPLATE_ID ⇒ 一次都不调用 subscribeMessage.send', calls.length === 0, json(calls));
+    ok('未配置模板时晨报内仍然有降价提醒（降级为「只在晨报内展示」）', Array.isArray(b.priceAlerts) && b.priceAlerts.length === 1, json(b.priceAlerts));
+  } finally {
+    if (prev !== undefined) process.env.PRICE_ALERT_TEMPLATE_ID = prev;
+  }
+}
+
+{
+  // ①-2 配了模板但用户**没授权**降价提醒模板 ⇒ 也不推。
+  // 微信一次性订阅逐模板授权：晨报模板的授权不能用于降价提醒模板；
+  // 没授权就推 ⇒ 必然 43101，且白白消耗掉用户仅有的那次下发机会。
+  const prev = process.env.PRICE_ALERT_TEMPLATE_ID;
+  process.env.PRICE_ALERT_TEMPLATE_ID = 'tpl-price-alert-test';
+  try {
+    const { cloud, main } = boot('getBriefing', { seed: priceAlertSeed(false) });
+    const calls = injectSubscribeStub(cloud);
+    const b = await main({});
+    ok('用户未授权降价提醒模板 ⇒ 不推送（不浪费下发机会）', calls.length === 0, json(calls));
+    ok('未授权时晨报内仍有降价提醒（提醒本身不丢，只是不推送）', Array.isArray(b.priceAlerts) && b.priceAlerts.length === 1, json(b.priceAlerts));
+  } finally {
+    if (prev !== undefined) process.env.PRICE_ALERT_TEMPLATE_ID = prev;
+    else delete process.env.PRICE_ALERT_TEMPLATE_ID;
+  }
+}
+
+{
+  // ② 配了模板 ID ⇒ 真的发，且 payload 正确（收件人 / 模板 id / 跳转页 / 三个字段）
+  const prev = process.env.PRICE_ALERT_TEMPLATE_ID;
+  process.env.PRICE_ALERT_TEMPLATE_ID = 'tpl-price-alert-test';
+  try {
+    const { cloud, main } = boot('getBriefing', { seed: priceAlertSeed() });
+    const calls = injectSubscribeStub(cloud);
+    const b = await main({});
+    ok('配了模板 ID ⇒ 真的调用了 subscribeMessage.send', calls.length === 1, json(calls));
+    const p = calls[0] || {};
+    ok('推送收件人是当前用户 openid', p.touser === 'openid-owner-A', json(p.touser));
+    ok('推送用的是降价提醒模板（不是晨报模板）', p.templateId === 'tpl-price-alert-test', json(p.templateId));
+    ok('推送点击后跳到购物清单页', p.page === 'pages/shopping/index', json(p.page));
+    ok('推送带商品名', p.data && p.data.thing1 && p.data.thing1.value === '耳机', json(p.data && p.data.thing1));
+    ok('推送带当前价', p.data && p.data.amount2 && p.data.amount2.value === '2599', json(p.data && p.data.amount2));
+    ok('推送带心理价位', p.data && p.data.thing3 && p.data.thing3.value === '2600', json(p.data && p.data.thing3));
+    ok('推送成功不影响晨报本身（晨报照常返回）', Array.isArray(b.priceAlerts) && b.priceAlerts.length === 1, json(b.priceAlerts));
+  } finally {
+    if (prev !== undefined) process.env.PRICE_ALERT_TEMPLATE_ID = prev;
+    else delete process.env.PRICE_ALERT_TEMPLATE_ID;
+  }
+}
+
+{
+  // ③ 43101（用户已拒收/次数耗尽）⇒ 停发后续告警，且不抛错、不阻断晨报
+  const prev = process.env.PRICE_ALERT_TEMPLATE_ID;
+  process.env.PRICE_ALERT_TEMPLATE_ID = 'tpl-price-alert-test';
+  try {
+    const seed = priceAlertSeed();
+    // 两条都命中，用来验证「停发」而不是「只发一条」
+    seed.shopping.push({ _id: 's2', openid: 'openid-owner-A', name: '键盘', targetPrice: 100, prices: [{ platform: '淘宝', price: 90 }], bought: false });
+    const { cloud, main } = boot('getBriefing', { seed });
+    const calls = injectSubscribeStub(cloud, () => {
+      const err = new Error('用户拒绝接受消息');
+      err.errCode = 43101;
+      err.errMsg = 'requestSubscribeMessage:fail user refuse to accept the msg';
+      throw err;
+    });
+    const b = await main({});
+    ok('43101 后停止发送后续告警（break，不是继续发）', calls.length === 1, json(calls.map((c) => c.data && c.data.thing1 && c.data.thing1.value)));
+    ok('43101 不抛错，阻断不了晨报（降级为只在晨报内展示）', Array.isArray(b.priceAlerts) && b.priceAlerts.length === 2, json(b.priceAlerts));
+  } finally {
+    if (prev !== undefined) process.env.PRICE_ALERT_TEMPLATE_ID = prev;
+    else delete process.env.PRICE_ALERT_TEMPLATE_ID;
+  }
+}
+
+{
+  // ④ 非 43101 的真故障（网络/服务异常）⇒ 不阻断晨报，也不把整个循环打断
+  const prev = process.env.PRICE_ALERT_TEMPLATE_ID;
+  process.env.PRICE_ALERT_TEMPLATE_ID = 'tpl-price-alert-test';
+  try {
+    const seed = priceAlertSeed();
+    seed.shopping.push({ _id: 's2', openid: 'openid-owner-A', name: '键盘', targetPrice: 100, prices: [{ platform: '淘宝', price: 90 }], bought: false });
+    const { cloud, main } = boot('getBriefing', { seed });
+    const calls = injectSubscribeStub(cloud, () => {
+      throw new Error('network down');
+    });
+    const b = await main({});
+    ok('非 43101 故障时继续尝试后续告警（只跳过当前这条）', calls.length === 2, json(calls.length));
+    ok('推送全失败也不阻断晨报生成', Array.isArray(b.priceAlerts) && b.priceAlerts.length === 2, json(b.priceAlerts));
+  } finally {
+    if (prev !== undefined) process.env.PRICE_ALERT_TEMPLATE_ID = prev;
+    else delete process.env.PRICE_ALERT_TEMPLATE_ID;
+  }
+}
+
+/* ================================================================== *
+ * F. 客户端授权链路：为降价提醒模板**单独**申请订阅授权
+ * ================================================================== *
+ *
+ * ⚠️ 2026-12-02 审计发现：微信一次性订阅**逐模板**授权 —— 晨报模板的「允许」
+ *   只给晨报模板一次下发机会，对降价提醒模板**无效**。
+ *   改前客户端只在晨报页申请过晨报模板的授权 ⇒ 云端 pushPriceAlert 必然 43101，
+ *   提醒只会出现在晨报里，订阅推送形同虚设（模板 ID 配了也没用）。
+ *
+ * 这里守三件事：
+ *   ① 降价提醒模板 id 独立配置（不是复用晨报模板 id）；
+ *   ② 用户设心理价位时**会**为降价提醒模板申请授权；
+ *   ③ 两套授权的记账**互相独立**（拒绝降价提醒不能把晨报推送一起关掉，
+ *      降价提醒的授权也不能去开晨报推送 = 越权触达）。
+ */
+
+section('F. 客户端：降价提醒模板的独立授权链路');
+
+{
+  const cfg = stripComments(read('src/config/subscribe.ts'));
+  ok('降价提醒模板 id 是独立配置项（不是复用晨报模板 id）',
+    /PRICE_ALERT_TEMPLATE_ID\s*=/.test(cfg) && /TARO_APP_PRICE_ALERT_TEMPLATE_ID/.test(cfg), '');
+  ok('降价提醒模板有自己的「是否已配置」判定',
+    /PRICE_ALERT_CONFIGURED\s*=/.test(cfg), '');
+
+  const build = stripComments(read('config/index.ts'));
+  ok('构建期注入了降价提醒模板 id 的环境变量',
+    /TARO_APP_PRICE_ALERT_TEMPLATE_ID/.test(build), '');
+
+  const sub = stripComments(read('src/utils/subscribe.ts'));
+  ok('subscribe 模块为降价提醒模板提供了独立入口',
+    /promptPriceAlertSubscribe/.test(sub), '');
+  ok('降价提醒授权走独立的 scope（priceAlert）',
+    /SubscribeScope\s*=\s*'briefing'\s*\|\s*'priceAlert'/.test(sub) && /'priceAlert'/.test(sub), '');
+  ok('降价提醒的记账键与晨报模板分开（拒绝降价提醒不会关掉晨报弹窗）',
+    /subscribePriceAlertDeny/.test(sub) && /subscribePriceAlertStat/.test(sub), '');
+  ok('降价提醒授权不回写 subscribeAccepted（不越权打开晨报推送）',
+    /priceAlertAccepted:\s*true/.test(sub), '');
+
+  const shop = stripComments(read('src/pages/shopping/index.tsx'));
+  ok('购物页在设置心理价位时申请降价提醒授权',
+    /promptPriceAlertSubscribe/.test(shop) && /apiShoppingSetTargetPrice/.test(shop), '');
+  ok('购物页用 priceAlert scope 判断是否可自动弹窗',
+    /canPromptSubscribe\('priceAlert'\)/.test(shop), '');
+
+  const upd = stripComments(read('cloudfunctions/updateSettings/index.js'));
+  ok('服务端接受降价提醒授权标记（独立字段）',
+    /payload\.priceAlertAccepted === true/.test(upd) && /update\.priceAlertAccepted = true/.test(upd), '');
+  ok('服务端不会因为降价提醒授权而改写晨报的 subscribeAccepted',
+    !/priceAlertAccepted[^\n]*subscribeAccepted\s*=/.test(upd), '');
+
+  const cf = stripComments(read('cloudfunctions/getBriefing/index.js'));
+  ok('云端只推给授权过降价提醒模板的用户',
+    /pushPriceAlert\([^)]*priceAlertAccepted === true/.test(cf), '');
+  ok('未授权时服务端跳过推送（不浪费一次性下发机会）',
+    /authorized\s*!==\s*true\s*\)\s*return 0/.test(cf), '');
+}
+
+/* ================================================================== *
  * 汇总
  * ================================================================== */
 console.log('');
