@@ -357,7 +357,8 @@ if (domain) {
 
   // 真实课程里的词 id（不造假数据）
   const enLang = LearnData.LEARN_LANGS.find((l) => l.id === 'en');
-  const enWords = enLang.levels.flatMap((lv) =>
+  // ★ 2026-12-02 教材维度：语种下有**多本教材**，测试取第一本（默认教材）
+  const enWords = enLang.textbooks[0].levels.flatMap((lv) =>
     lv.courses.flatMap((c) => c.words.map((w) => ({ id: w.id, courseId: c.id })))
   );
   const COURSE_ID = enWords[0].courseId;
@@ -596,7 +597,8 @@ if (domain) {
     Array.isArray(pathEn) && pathEn.length > 0 && pathEn.every((s) => !hasCjk(s.title) && !hasCjk(s.reason)),
     JSON.stringify(pathEn)
   );
-  const courseEn = enLang.levels[0].courses[0];
+  // ★ 2026-12-02 教材维度：默认教材（第一本）的第一门课
+  const courseEn = enLang.textbooks[0].levels[0].courses[0];
   t(
     'A-P1-7 英文课程名不含中文（learnCourseTitle 走 titleEn）',
     !hasCjk(LearnData.learnCourseTitle(courseEn, 'en')) && hasCjk(courseEn.title),

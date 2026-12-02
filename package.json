@@ -105,6 +105,7 @@
     "verify:docs": "node .tools/verify-docs.mjs",
     "verify:learn-sources": "node .tools/verify-learn-sources.mjs",
     "verify:learn-words-loop": "node .tools/verify-learn-words-loop.mjs",
+    "verify:learn-textbook-modules": "node .tools/verify-learn-textbook-modules.mjs",
     "verify:all": "node .tools/verify-all.mjs",
     "verify:parity": "node .tools/verify-all.mjs --parity",
     "verify:identity": "node .tools/audit-identity.mjs",

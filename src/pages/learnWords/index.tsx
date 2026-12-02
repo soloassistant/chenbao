@@ -6,6 +6,9 @@ import { LEARN_LANGS, type LearnLangId, type LearnWord } from '@/data/learn';
 import {
   getDailyWordQueue,
   getLangWordStats,
+  getLangTextbooks,
+  getActiveTextbookId,
+  setActiveTextbook,
   gradeWord,
   gradeConsolidation,
   checkInToday,
@@ -65,6 +68,27 @@ function LearnWordsPage() {
 
   const ttsLang = langToTts(langId);
   const audioSupported = isTtsLangSupported(ttsLang);
+
+  // ★ 2026-12-02 教材维度：词汇页跟随「当前选中教材」（每语种各存一份）
+  const textbooks = getLangTextbooks(langId);
+  const [textbookId, setTextbookId] = useState<string>(() => getActiveTextbookId(langId));
+  const textbook = textbooks.find((b) => b.id === textbookId) || textbooks[0] || null;
+
+  /** 切换教材：写盘 + 重建队列（队列是按教材算的） */
+  const handleTextbookChange = (id: string) => {
+    if (!setActiveTextbook(langId, id)) return;
+    setTextbookId(id);
+    setQueue([]);
+    setRoundWords([]);
+    setConsolidating(false);
+    setIndex(0);
+    setFlipped(false);
+    setDone(0);
+    setMastered(0);
+    setCombo(0);
+    setFinished(false);
+    buildQueue();
+  };
 
   /** 组装今天的队列：到期复习优先，再接新词 */
   const buildQueue = useCallback(() => {
@@ -184,6 +208,25 @@ function LearnWordsPage() {
           <Text className={styles.backIcon}>‹</Text>
           <Text className={styles.backText}>{t('common.back')}</Text>
         </View>
+        {/* ★ 2026-12-02 教材维度：词汇页跟随当前教材，并可就地切换。
+            换教材 ⇒ 队列、进度统计都换成那本教材的（进度按教材分开记）。 */}
+        {textbooks.length > 1 ? (
+          <View className={styles.bookTabs}>
+            {textbooks.map((b) => (
+              <View
+                key={b.id}
+                className={classnames(styles.bookTab, b.id === textbookId && styles.bookTabActive)}
+                style={b.id === textbookId ? { background: lang.accent, borderColor: lang.accent } : undefined}
+                onClick={() => handleTextbookChange(b.id)}
+              >
+                <Text className={styles.bookTabText}>{uiLang === 'en' ? b.nameEn : b.name}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+        {textbook && !finished ? (
+          <Text className={styles.bookName}>{uiLang === 'en' ? textbook.nameEn : textbook.name}</Text>
+        ) : null}
         {!finished ? (
           <View className={styles.progressWrap}>
             <View className={styles.progressTrack}>

@@ -665,6 +665,10 @@ jobs:
         # 判别力自证：LEARN_SRC=<改动前的 src> 跑同一脚本必须 FAIL
         run: npm run verify:learn-words-loop
 
+      - name: 语言学习 · 教材与模块门禁（每语种多本教材 / 教材选择落盘且按语种分开 / 进度按教材分开 / 五个模块 / 写作判分 / 显式语法题）
+        # 判别力自证：LEARN_SRC=<改动前的 src> 跑同一脚本必须 FAIL
+        run: npm run verify:learn-textbook-modules
+
       - name: 数据库迁移门禁（v12：RLS / DDL / 幂等 / 列一致性）
         run: npm run verify:db-migrations
 

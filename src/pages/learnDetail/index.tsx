@@ -5,7 +5,16 @@ import classnames from 'classnames';
 import EmptyState from '@/components/EmptyState';
 import SubPageHeader from '@/components/SubPageHeader';
 import { LEARN_LANGS, findCourse, learnCourseTitle } from '@/data/learn';
-import { getCourseProgress, markWords, markWordForReview, setCourseCompleted, getDrillScore, learnText, LearnLangId } from '@/utils/learn';
+import {
+  getCourseProgress,
+  markWords,
+  markWordForReview,
+  setCourseCompleted,
+  getDrillScore,
+  learnText,
+  type LearnTextPack,
+  LearnLangId
+} from '@/utils/learn';
 import { langToTts } from '@/utils/learnDrills';
 import { isTtsLangSupported, startSpeak, stopSpeak } from '@/utils/tts';
 import { pressableProps } from '@/utils/a11y';
@@ -14,9 +23,16 @@ import { brandVars, themeModeClass, useThemeMode, useThemeStore } from '@/store/
 import GrammarDrill from './GrammarDrill';
 import ListeningDrill from './ListeningDrill';
 import SpeakingDrill from './SpeakingDrill';
+import WritingDrill from './WritingDrill';
 import styles from './index.module.scss';
 
-type DrillMode = 'words' | 'grammar' | 'listening' | 'speaking';
+/**
+ * 课程页的五种练习模式（★ 2026-12-02）。
+ *
+ * 与教材的「模块」是同一个集合：课程页的 Tab 就是教材声明的模块
+ * （textbook.modules）⇒ 教材说不开放写作，课程页就没有写作 Tab。
+ */
+type DrillMode = 'words' | 'grammar' | 'writing' | 'listening' | 'speaking';
 
 /** 课程学习页：单词卡自测 + 语法填空 + 听力选义 + 口语跟读（四模式 Tab，进度统一写入 learn store） */
 function LearnDetailPage() {
@@ -26,7 +42,13 @@ function LearnDetailPage() {
   const { resolved } = useThemeMode();
   const router = useRouter();
   const courseId = router.params.courseId || '';
-  const [mode, setMode] = useState<DrillMode>('words');
+  // ★ 2026-12-02：进入课程页时可指定模块（?module=）⇒ 直接打开对应能力的练习。
+  // 非法/缺失一律落回 'words'（单字卡自测），不认未知值。
+  const [mode, setMode] = useState<DrillMode>(() => {
+    const raw = String(router.params.module || '');
+    const ok: DrillMode[] = ['words', 'grammar', 'writing', 'listening', 'speaking'];
+    return ok.includes(raw as DrillMode) ? (raw as DrillMode) : 'words';
+  });
 
   const found = useMemo(() => findCourse(courseId), [courseId]);
 
@@ -56,16 +78,19 @@ function LearnDetailPage() {
     Taro.redirectTo({ url: '/pages/learn/index' });
   };
 
+  // ★ 2026-12-02：跨**所有教材**找推荐课（教材是容器，课可能在任意一本里）
   const fallbackCourses = useMemo(
     () =>
       LEARN_LANGS.flatMap((l) =>
-        l.levels.flatMap((lv) =>
-          lv.courses.map((c) => ({
-            id: c.id,
-            // ★ 2026-11-29（P1-7）：英文界面下这里此前是中文课程名与中文语种名。
-            title: learnCourseTitle(c, uiLang),
-            lang: uiLang === 'en' ? l.nameEn : l.name
-          }))
+        l.textbooks.flatMap((book) =>
+          book.levels.flatMap((lv) =>
+            lv.courses.map((c) => ({
+              id: c.id,
+              // ★ 2026-11-29（P1-7）：英文界面下这里此前是中文课程名与中文语种名。
+              title: learnCourseTitle(c, uiLang),
+              lang: uiLang === 'en' ? l.nameEn : l.name
+            }))
+          )
         )
       ).slice(0, 3),
     [uiLang]
@@ -172,12 +197,19 @@ function LearnDetailPage() {
     });
   };
 
-  const tabs: Array<{ id: DrillMode; icon: string; label: string }> = [
-    { id: 'words', icon: '🃏', label: t('learn.tabWords') },
-    { id: 'grammar', icon: '✏️', label: t('learn.tabGrammar') },
-    { id: 'listening', icon: '🎧', label: t('learn.tabListening') },
-    { id: 'speaking', icon: '🗣', label: t('learn.tabSpeaking') }
-  ];
+  // ★ 2026-12-02：Tab = 教材声明的模块（写进教材.modules）。
+  // 教材没开放某个模块 ⇒ 课程页就没有那个 Tab（不给点进去才发现是空的）。
+  const MODULE_META: Record<DrillMode, { icon: string; labelKey: keyof LearnTextPack }> = {
+    words: { icon: '🃏', labelKey: 'moduleWords' },
+    grammar: { icon: '✏️', labelKey: 'moduleGrammar' },
+    writing: { icon: '✍️', labelKey: 'moduleWriting' },
+    listening: { icon: '🎧', labelKey: 'moduleListening' },
+    speaking: { icon: '🗣', labelKey: 'moduleSpeaking' }
+  };
+  const openModules = found?.textbook.modules || (['words', 'grammar', 'listening', 'speaking'] as const);
+  const tabs = (openModules as readonly DrillMode[])
+    .filter((m) => MODULE_META[m])
+    .map((m) => ({ id: m, icon: MODULE_META[m].icon, label: learnText(uiLang, MODULE_META[m].labelKey) }));
 
   const renderWordsMode = () => {
     if (finished || !word) {
@@ -302,6 +334,14 @@ function LearnDetailPage() {
             accent={lang.accent}
             accentText={accentText}
             best={getDrillScore(course.id, 'grammar')}
+          />
+        ) : mode === 'writing' ? (
+          <WritingDrill
+            key={`w-${course.id}`}
+            course={course}
+            accent={lang.accent}
+            accentText={accentText}
+            best={getDrillScore(course.id, 'writing')}
           />
         ) : mode === 'listening' ? (
           audioSupported ? (

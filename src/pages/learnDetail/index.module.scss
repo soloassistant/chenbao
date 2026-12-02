@@ -521,6 +521,29 @@
   font-weight: $font-weight-bold;
 }
 
+/* ============ 写作（2026-12-02 新增模块） ============ */
+.writeBox {
+  margin-top: $spacing-lg;
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+}
+
+.writeInput {
+  min-height: 88rpx;
+  padding: $spacing-sm $spacing-md;
+  border-radius: $radius-button;
+  background: $color-bg-card;
+  border: 1rpx solid $color-card-border;
+  font-size: $font-size-md;
+  color: $color-text-primary;
+}
+
+.writePlaceholder {
+  color: $color-text-disabled;
+  font-size: $font-size-sm;
+}
+
 /* ============ 练习完成态 ============ */
 .drillFinish {
   display: flex;

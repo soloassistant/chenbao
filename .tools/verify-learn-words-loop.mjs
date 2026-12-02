@@ -385,7 +385,8 @@ if (app) {
   };
 
   const enLang = LearnData.LEARN_LANGS.find((l) => l.id === 'en');
-  const enCourse = enLang.levels[0].courses[0];
+  // ★ 2026-12-02 教材维度：语种下有多本教材，取第一本（默认教材）
+  const enCourse = enLang.textbooks[0].levels[0].courses[0];
   const COURSE_ID = enCourse.id;
   const WORD_IDS = enCourse.words.map((w) => w.id);
 
@@ -508,7 +509,9 @@ if (app) {
   const store = emptyStore();
   const tomorrow = Date.now() + 3 * 24 * 3600 * 1000;
   const allWords = [];
-  for (const lv of enLang.levels) for (const c of lv.courses) for (const wd of c.words) allWords.push(wd.id);
+  // ★ 2026-12-02 教材维度：跨**所有教材**取该语种的全部词
+  for (const book of enLang.textbooks)
+    for (const lv of book.levels) for (const c of lv.courses) for (const wd of c.words) allWords.push(wd.id);
   store.words = {};
   for (const id of allWords) {
     store.words[id] = { stage: 3, dueAt: tomorrow, lapses: 0, streak: 3, lastGrade: 'good', lastAt: Date.now() };

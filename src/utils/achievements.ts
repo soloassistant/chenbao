@@ -51,7 +51,12 @@ export const ACHIEVEMENT_TEXT: Record<'zh' | 'en', Record<string, { name: string
   }
 };
 
-/** 全语种聚合统计 */
+/**
+ * 全语种聚合统计。
+ *
+ * ★ 2026-12-02 教材维度：跨**所有教材**聚合（成就看的是"总共掌握了多少词"，
+ * 不是"当前教材学了多少"）⇒ 换教材不该让已解锁的成就掉回去。
+ */
 function totalStats() {
   const store = readLearnStore();
   let learned = 0;
@@ -59,14 +64,16 @@ function totalStats() {
   const langsTouched = new Set<string>();
   let coursesTotal = 0;
   LEARN_LANGS.forEach((lang) =>
-    lang.levels.forEach((lv) =>
-      lv.courses.forEach((c) => {
-        coursesTotal += 1;
-        const mastered = store.progress[c.id]?.learned.length || 0;
-        if (mastered > 0) langsTouched.add(lang.id);
-        learned += mastered;
-        if (c.words.length > 0 && mastered >= c.words.length) coursesDone += 1;
-      })
+    lang.textbooks.forEach((book) =>
+      book.levels.forEach((lv) =>
+        lv.courses.forEach((c) => {
+          coursesTotal += 1;
+          const mastered = store.progress[c.id]?.learned.length || 0;
+          if (mastered > 0) langsTouched.add(lang.id);
+          learned += mastered;
+          if (c.words.length > 0 && mastered >= c.words.length) coursesDone += 1;
+        })
+      )
     )
   );
   return { learned, coursesDone, langsTouched: langsTouched.size, coursesTotal };

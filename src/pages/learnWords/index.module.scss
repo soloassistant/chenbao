@@ -43,6 +43,47 @@
   color: $color-text-tertiary;
 }
 
+/* 教材切换（2026-12-02 教材维度）：词汇页可就地换教材 */
+.bookTabs {
+  display: flex;
+  gap: $spacing-xs;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.bookTab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44PX;
+  padding: 0 $spacing-sm;
+  border-radius: $radius-button;
+  border: 2rpx solid $color-card-border;
+  background: $color-bg-card;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+.bookTabActive {
+  border-color: transparent;
+}
+
+.bookTabText {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
+.bookTabActive .bookTabText {
+  color: #fff;
+}
+
+.bookName {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  flex: 0 0 auto;
+}
+
 .progressWrap {
   flex: 1;
   display: flex;

@@ -679,6 +679,84 @@
 }
 
 /* 多邻国式关卡路径 */
+/* ============ 教材选择器（2026-12-02） ============ */
+.textbookBlock {
+  margin: $spacing-lg $page-padding 0;
+}
+
+.textbookRow {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+  margin-top: $spacing-sm;
+}
+
+.textbookCard {
+  padding: $spacing-md;
+  border-radius: $radius-xl;
+  background: $color-bg-card;
+  border: 2rpx solid $color-card-border;
+  min-height: 88rpx;
+  box-sizing: border-box;
+}
+
+.textbookCardActive {
+  border-width: 2rpx;
+}
+
+.textbookName {
+  display: block;
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.textbookDesc {
+  display: block;
+  margin-top: 4rpx;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  line-height: $line-height-loose;
+}
+
+/* ============ 模块 Tab（2026-12-02） ============ */
+.moduleBar {
+  display: flex;
+  gap: $spacing-xs;
+  margin: $spacing-lg $page-padding 0;
+  flex-wrap: wrap;
+}
+
+.moduleTab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6rpx;
+  min-height: 44PX;
+  padding: 0 $spacing-md;
+  border-radius: $radius-button;
+  border: 2rpx solid $color-card-border;
+  background: $color-bg-card;
+  box-sizing: border-box;
+}
+
+.moduleTabActive {
+  border-color: transparent;
+}
+
+.moduleTabIcon {
+  font-size: $font-size-sm;
+}
+
+.moduleTabLabel {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
+.moduleTabActive .moduleTabLabel {
+  color: #fff;
+}
+
 .pathBlock {
   margin: 0 $page-padding $spacing-lg;
 }
