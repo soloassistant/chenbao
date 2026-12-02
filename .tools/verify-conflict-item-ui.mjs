@@ -456,8 +456,12 @@ t('★③ 每条动作绑定了**这一条**的 itemId（闭包捕获，不是�
 t('★③ 裁决调用按 key + itemId 传（不是只传 key ⇒ 不会整键覆盖）',
   /resolveSyncConflicts\(choice, \[\{ key, itemId \}\]\)/.test(compSrc), 'resolveSyncConflicts 未按条目传');
 t('③ 批量操作作用于**每一条**（逐条 map 出 key+itemId，而不是按 key 聚合）',
-  /conflicts\.filter\(\(c\) => c\.remoteTs >= c\.localTs\)\.map\(\(c\) => \(\{ key: c\.key, itemId: c\.itemId \}\)\)/.test(compSrc) &&
-    /conflicts\.filter\(\(c\) => c\.remoteTs < c\.localTs\)\.map\(\(c\) => \(\{ key: c\.key, itemId: c\.itemId \}\)\)/.test(compSrc),
+  // 2026-12-02：批量操作作用的集合变量名从 conflicts 改成 scoped（组件新增 only 过滤，
+  // 「我的」页不传 only ⇒ scoped === conflicts，行为不变）。
+  // 判据因此放宽为「集合变量名不限，但必须**逐条** map 出 key+itemId」——
+  // 行为要求没变（不能按 key 聚合），变的只是变量名。
+  /(?:scoped|conflicts)\.filter\(\(c\) => c\.remoteTs >= c\.localTs\)\.map\(\(c\) => \(\{ key: c\.key, itemId: c\.itemId \}\)\)/.test(compSrc) &&
+    /(?:scoped|conflicts)\.filter\(\(c\) => c\.remoteTs < c\.localTs\)\.map\(\(c\) => \(\{ key: c\.key, itemId: c\.itemId \}\)\)/.test(compSrc),
   '批量操作未逐条');
 t('③ 计数区分「几条冲突」（按条数而不是按键数）',
   /syncConflict\.itemCount/.test(compSrc), '未见 itemCount');
