@@ -537,6 +537,33 @@ section('F. 客户端：降价提醒模板的独立授权链路');
   ok('购物页用 priceAlert scope 判断是否可自动弹窗',
     /canPromptSubscribe\('priceAlert'\)/.test(shop), '');
 
+  // ⚠️ 上面两条是**符号级**断言：把购物页里的授权调用删掉（函数定义还在）照样全绿。
+  //   变异实测过这条 NOT-CAUGHT ⇒ 这里补**产物级**断言：编译购物页，
+  //   数「requestPriceAlertAuth 的出现次数」——定义 1 次 + 调用 1 次 = 2。
+  //   删掉调用点 ⇒ 降到 1 次 ⇒ 判红。
+  const shopBuild = await esbuild.build({
+    entryPoints: [path.join(ROOT, 'src/pages/shopping/index.tsx')],
+    bundle: true,
+    write: false,
+    format: 'cjs',
+    platform: 'node',
+    target: 'node18',
+    loader: { '.scss': 'empty', '.css': 'empty', '.png': 'dataurl', '.svg': 'dataurl' },
+    alias: {
+      '@tarojs/taro': path.join(ROOT, '.tools', 'stubs', 'stub-taro-subscribe.cjs'),
+      '@/config/subscribe': path.join(ROOT, '.tools', 'stubs', 'stub-price-alert-config.cjs'),
+      '@': path.join(ROOT, 'src')
+    },
+    define: { 'process.env.TARO_ENV': JSON.stringify('weapp') },
+    logLevel: 'silent'
+  });
+  const shopOut = shopBuild.outputFiles[0].text;
+  const authRefs = (shopOut.match(/requestPriceAlertAuth/g) || []).length;
+  ok('购物页里授权调用**真的被调用**（不是只定义不调用）',
+    authRefs >= 2, `requestPriceAlertAuth 出现 ${authRefs} 次（应 ≥2：定义 + 调用）`);
+  ok('购物页里降价提醒授权用的是 priceAlert scope（产物级）',
+    /canPromptSubscribe\("priceAlert"\)/.test(shopOut), '');
+
   const upd = stripComments(read('cloudfunctions/updateSettings/index.js'));
   ok('服务端接受降价提醒授权标记（独立字段）',
     /payload\.priceAlertAccepted === true/.test(upd) && /update\.priceAlertAccepted = true/.test(upd), '');
@@ -548,6 +575,132 @@ section('F. 客户端：降价提醒模板的独立授权链路');
     /pushPriceAlert\([^)]*priceAlertAccepted === true/.test(cf), '');
   ok('未授权时服务端跳过推送（不浪费一次性下发机会）',
     /authorized\s*!==\s*true\s*\)\s*return 0/.test(cf), '');
+}
+
+/* ================================================================== *
+ * G. 客户端授权的**行为级**断言（真跑 subscribe 模块，不看符号）
+ * ================================================================== *
+ *
+ * ⚠️ F 段是接线断言（符号出现过）。本段是**行为**断言：真把 subscribe.ts
+ *   编译出来在隔离 vm 里跑，验证两条隔离语义真的成立。
+ *   变异实测过：F 段那两条在变异下是 NOT-CAUGHT（把 denyKeyOf 改成恒返回
+ *   DENY_KEY、把购物页的授权调用删掉，F 段照样全绿）——「符号出现过」不等于
+ *   「真被用上」，所以必须行为级。
+ */
+
+section('G. 客户端授权隔离：真跑 subscribe 模块');
+
+/**
+ * 编译并在隔离 vm 里跑 src/utils/subscribe.ts。
+ * 桩：可记录 requestSubscribeMessage 的模板 id；可记录 cloud.callFunction 的写入。
+ */
+async function loadSubscribeModule(stub) {
+  const built = await esbuild.build({
+    entryPoints: [path.join(ROOT, 'src/utils/subscribe.ts')],
+    bundle: true,
+    write: false,
+    format: 'cjs',
+    platform: 'node',
+    target: 'node18',
+alias: {
+      '@tarojs/taro': path.join(ROOT, '.tools', 'stubs', 'stub-taro-subscribe.cjs'),
+      '@/config/subscribe': path.join(ROOT, '.tools', 'stubs', 'stub-price-alert-config.cjs')
+    },
+    define: { 'process.env.TARO_ENV': JSON.stringify('weapp') },
+    logLevel: 'silent'
+  });
+  const sandbox = {
+    module: { exports: {} },
+    exports: {},
+    require,
+    console: { log: () => {}, warn: () => {}, error: () => {}, info: () => {}, debug: () => {} },
+    process,
+    setTimeout,
+    clearTimeout,
+    Date,
+    Promise,
+    JSON,
+    Math
+  };
+  // 桩：以 globalThis.__TARO_STUB__ 注入 requestSubscribeMessage / callFunction。
+  // ⚠️ 不要手动赋值 sandbox.globalThis —— 那样会把 vm 的 contextified 对象换掉，
+  //   vm.createContext 的产物失效（ERR_INVALID_ARG_TYPE）。
+  //   vm 里 globalThis 本来就指向沙箱自身，直接挂属性即可。
+  sandbox.__TARO_STUB__ = stub;
+  vm.createContext(sandbox);
+  vm.runInContext(built.outputFiles[0].text, sandbox, { filename: 'src/utils/subscribe.ts' });
+  return sandbox.module.exports;
+}
+
+{
+  // ① 拒绝降价提醒 ⇒ 晨报的自动弹窗**仍应允许**（两套记账必须独立）
+  const calls = [];
+  const sub = await loadSubscribeModule({
+    requestSubscribeMessage: async ({ tmplIds }) => {
+      calls.push(tmplIds);
+      // 用户拒绝降价提醒模板
+      const out = {};
+      for (const id of tmplIds) out[id] = id === 'tpl-price-alert' ? 'reject' : 'accept';
+      return out;
+    },
+    callFunction: async () => ({ result: {} })
+  });
+
+// ⚠️ 必须 await：promptSubscribe 是异步的，拒绝标记是在微任务里写进 storage 的，
+  //   不 await 就会在写入发生前就去断言 canPromptSubscribe（读到的还是旧值）。
+  await sub.promptSubscribe('tpl-price-alert', false, 'priceAlert');
+  ok('拒绝降价提醒后，晨报模板的自动弹窗仍允许（记账未串台）',
+    sub.canPromptSubscribe('briefing') === true, json({ briefing: sub.canPromptSubscribe('briefing') }));
+  ok('拒绝降价提醒后，降价提醒自己的自动弹窗被关闭（不反复打扰）',
+    sub.canPromptSubscribe('priceAlert') === false, json({ priceAlert: sub.canPromptSubscribe('priceAlert') }));
+  ok('降价提醒授权弹的是降价提醒模板（不是晨报模板）',
+    calls.length === 1 && calls[0].length === 1 && calls[0][0] === 'tpl-price-alert', json(calls));
+}
+
+{
+  // ② 接受降价提醒 ⇒ 写回云端的必须是 priceAlertAccepted，**不能**是 subscribeAccepted
+  const writes = [];
+  const sub = await loadSubscribeModule({
+    requestSubscribeMessage: async ({ tmplIds }) => {
+      const out = {};
+      for (const id of tmplIds) out[id] = 'accept';
+      return out;
+    },
+    callFunction: async ({ name, data }) => {
+      writes.push({ name, data });
+      return { result: {} };
+    }
+  });
+
+  const status = await sub.promptSubscribe('tpl-price-alert', false, 'priceAlert');
+  ok('接受降价提醒授权返回 accept', status === 'accept', status);
+  const w = writes.find((x) => x.name === 'updateSettings');
+  ok('接受降价提醒后写回云端 priceAlertAccepted', !!w && w.data && w.data.priceAlertAccepted === true, json(writes));
+  ok('接受降价提醒**不**写 subscribeAccepted（不越权打开晨报推送）',
+    !w || !w.data || w.data.subscribeAccepted === undefined, json(w && w.data));
+}
+
+{
+  // ③ 接受晨报模板 ⇒ 仍然只写 subscribeAccepted（既有语义不受影响）
+  const writes = [];
+  const sub = await loadSubscribeModule({
+    requestSubscribeMessage: async ({ tmplIds }) => {
+      const out = {};
+      for (const id of tmplIds) out[id] = 'accept';
+      return out;
+    },
+    callFunction: async ({ name, data }) => {
+      writes.push({ name, data });
+      return { result: {} };
+    }
+  });
+
+  await sub.promptSubscribe('tpl-briefing', false, 'briefing');
+  const w = writes.find((x) => x.name === 'updateSettings');
+  ok('接受晨报模板授权仍写回 subscribeAccepted（既有语义不变）',
+    !!w && w.data && w.data.subscribeAccepted === true, json(writes));
+  ok('接受晨报模板不写 priceAlertAccepted',
+    !w || !w.data || w.data.priceAlertAccepted === undefined, json(w && w.data));
 }
 
 /* ================================================================== *
