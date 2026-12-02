@@ -200,6 +200,12 @@ jobs:
         # ③ updateEntry 的备注必须能清空（改前是展开顺序 bug，清空无效）。
         # 行为级断言：esbuild 编译 src 后在 vm 里真跑 data/ledger.ts（不是 grep 源码）。
         run: npm run verify:ledger-invariants
+      - name: 记账录入输入归一化回归（补记 / 备注 / 日期口径）
+        # 守的是补记与备注这条链路：① 日期必须是真的 'YYYY-MM-DD'（2026-02-30 拒收）；
+        # ② 日期**留空**的语义分两种 —— 新增=今天、编辑=保持原日期（清空输入框不能把账目改到今天）；
+        # ③ 备注 ≤100 字、空备注不写进载荷；④ 金额 > 0 且四舍五入到分。
+        # 行为级断言：esbuild 编译 src/utils/ledgerInput.ts 后在 vm 里真调纯函数。
+        run: npm run verify:ledger-input
       - name: 记账页面接线回归（不许绕过统一读侧 / 不许给内置分类渲染删除入口）
         # 守的是两条「调用方式」约定：① 报告页不许直读 storage 取记账 —— 直读会拿到
         # 墓碑（删除标记 {id, deletedAt}）与未校验的脏数据，眼下只是「恰好没算错」；
