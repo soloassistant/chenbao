@@ -73,7 +73,15 @@ function readCategoryNames(): Record<string, string> {
   }
 }
 
-function SyncConflictHint() {
+/**
+ * @param only 可选的**同步键前缀白名单**（如 ['ledger']）——
+ *   只显示这些键的冲突条目。
+ *   2026-12-02：冲突提示此前只挂「我的」页 ⇒ 记账页里出冲突，用户不打开「我的」就看不到
+ *   （未裁决 = 该键同步暂停）。现在记账页也挂，但**只显示记账相关的冲突**，
+ *   免得在记账页冒出计划/购物/设置的冲突（「全部裁决」也只裁决这些键）。
+ *   不传 = 显示全部（「我的」页保持原样）。
+ */
+function SyncConflictHint({ only }: { only?: string[] } = {}) {
   const t = useT();
   const [conflicts, setConflicts] = useState<SyncConflict[]>(() => getSyncConflicts());
   const [ownerNotice, setOwnerNotice] = useState<SyncOwnerNotice | null>(() => getSyncOwnerNotice());
@@ -93,7 +101,10 @@ function SyncConflictHint() {
   // 时钟偏差：必须可见（否则用户的数据会被反复静默覆盖）
   useEffect(() => subscribeSyncClockSkew(setClockSkew), []);
 
-  if (conflicts.length === 0 && !ownerNotice && !sizeNotice && !disabledState.disabled && !clockSkew) return null;
+  /** 白名单过滤后的冲突（only 为空 ⇒ 全部，与改前一致） */
+  const scoped = only && only.length > 0 ? conflicts.filter((c) => only.some((p) => c.key.startsWith(p))) : conflicts;
+
+  if (scoped.length === 0 && !ownerNotice && !sizeNotice && !disabledState.disabled && !clockSkew) return null;
 
   const categoryNames = readCategoryNames();
 
@@ -118,7 +129,7 @@ function SyncConflictHint() {
     }
   };
 
-  const grouped = conflicts.reduce<Record<string, SyncConflict[]>>((acc, c) => {
+  const grouped = scoped.reduce<Record<string, SyncConflict[]>>((acc, c) => {
     const g = moduleOf(c.key);
     (acc[g] = acc[g] || []).push(c);
     return acc;
@@ -129,8 +140,8 @@ function SyncConflictHint() {
     // 「较新者为准」= 每条各自比 remoteTs/localTs，而不是一刀切用云端。
     // 2026-11-29（G15）：批量同样**逐条**——每条只裁决它自己，
     // 不会因为同键还有别的条目就把它们一起改掉。
-    const remoteItems = conflicts.filter((c) => c.remoteTs >= c.localTs).map((c) => ({ key: c.key, itemId: c.itemId }));
-    const localItems = conflicts.filter((c) => c.remoteTs < c.localTs).map((c) => ({ key: c.key, itemId: c.itemId }));
+    const remoteItems = scoped.filter((c) => c.remoteTs >= c.localTs).map((c) => ({ key: c.key, itemId: c.itemId }));
+    const localItems = scoped.filter((c) => c.remoteTs < c.localTs).map((c) => ({ key: c.key, itemId: c.itemId }));
     try {
       if (remoteItems.length) await resolveSyncConflicts('remote', remoteItems);
       if (localItems.length) await resolveSyncConflicts('local', localItems);

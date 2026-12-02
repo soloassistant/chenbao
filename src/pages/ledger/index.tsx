@@ -26,6 +26,7 @@ import { syncNow } from '@/services/cloudSync';
 import {
   currentMonthStr,
   filterByRange,
+  monthEntries,
   prevMonthStr,
   resolveCategory,
   summarize,
@@ -34,6 +35,7 @@ import {
 import { buildLedgerEntryPatch, buildLedgerEntryPayload, LEDGER_NOTE_MAX } from '@/utils/ledgerInput';
 import type { LedgerEntryPayload } from '@/utils/ledgerInput';
 import FlowNextSteps from '@/components/FlowNextSteps';
+import SyncConflictHint from '@/components/SyncConflictHint';
 import MonthReview from './MonthReview';
 import styles from './index.module.scss';
 
@@ -109,7 +111,15 @@ function LedgerPage() {
   /** 正在编辑那一档的当前上限（用于回填与是否展示「清除上限」） */
   const budgetEditValue = budgetEdit ? budget[budgetEdit] : undefined;
 
-  const monthList = useMemo(() => filterByRange(entries, `${month}-01`, `${month}-31`), [entries, month]);
+  /**
+   * 「本月」= 本月 1 日 ~ **今天**（不是 1~31 号）。
+   *
+   * 2026-12-02：改前是 `filterByRange(entries, '${month}-01', '${month}-31')`，
+   * 口径与 MonthReview（utils/ledgerAggregate 的 monthEntries，上限=今天）**不一致**
+   * ⇒ 同一个「本月支出」在记账页与 AI 月度点评里能显示两个数字。
+   * 现在统一走 monthEntries（同一份实现、同一份口径）。
+   */
+  const monthList = useMemo(() => monthEntries(entries), [entries]);
   const monthSum = useMemo(() => summarize(monthList, budget), [monthList, budget]);
   const todaySum = useMemo(() => summarize(filterByRange(entries, today, today), budget), [entries, today, budget]);
   const prevSum = useMemo(() => {
@@ -477,6 +487,11 @@ function LedgerPage() {
         ) : null}
       </View>
 
+      {/* 同步冲突提示（2026-12-02）：此前只挂「我的」页 ⇒ 记账页里出冲突，
+          用户不打开「我的」就看不到（未裁决 = 该键同步暂停，本机与云端继续分叉）。
+          这里挂上并**只显示记账相关的冲突**（only=['ledger']），
+          免得在记账页冒出计划/购物/设置的冲突。 */}
+      <SyncConflictHint only={['ledger']} />
       {/* AI 月度消费点评（2026-10-31，产品评估 §7.2 D）：自包含组件，吃当前 entries */}
       <MonthReview entries={entries} />
       {/* 导入入口（2026-11-27）：记账支持导入账单文件 + 授权数据来源。
