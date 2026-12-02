@@ -808,6 +808,36 @@ if (app) {
     })
   );
 
+  /* ── T-13：路径进度条宽度按**选中模块** ── */
+  put('learnStore', emptyStore());
+  Learn.setActiveTextbook('en', basicEn.id);
+  Learn.addDrillResult(basicEn.levels[0].courses[0].id, 'writing', 85);
+  const barPage = openPage(LearnPage, {});
+  const barWritingTab = barPage.findAllByClass('moduleTab').find((p) => {
+    const txt = barPage.textOf(p.props ? p.props.children : p.children);
+    return /写作/.test(txt);
+  });
+  if (barWritingTab && barWritingTab.onClick) barWritingTab.onClick();
+  const barWidths = app.__TREE__
+    .filter((x) => x && typeof x.className === 'string' && x.className.split(/\s+/).includes('pathBarFill'))
+    .map((x) => (x.style && x.style.width) || '');
+  t(
+    'T-13 路径进度条宽度按**选中模块**（写作 85 分 ⇒ 85%，不是词数占比）',
+    barWidths.includes('85%'),
+    JSON.stringify(barWidths.slice(0, 8))
+  );
+
+  /* ── T-14：模块级进度的**百分比**按模块算 ── */
+  put('learnStore', emptyStore());
+  Learn.setActiveTextbook('en', basicEn.id);
+  Learn.addDrillResult(basicEn.levels[0].courses[0].id, 'writing', 85);
+  const pct = Learn.getModuleProgress('en', basicEn.id);
+  t(
+    'T-14 模块级进度的**百分比按模块算**（写作 > 0，没练的语法 = 0）',
+    pct.writing.percent > 0 && pct.grammar.percent === 0,
+    JSON.stringify({ writing: pct.writing.percent, grammar: pct.grammar.percent })
+  );
+
   /* ── T-11：词汇页能切语种（不用退回重进） ── */
   put('learnStore', emptyStore());
   Learn.setActiveTextbook('en', basicEn.id);
