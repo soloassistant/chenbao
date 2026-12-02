@@ -109,6 +109,24 @@ export function isChannelUnavailable(reason?: string): boolean {
   return reason === REASON_CHANNEL_UNAVAILABLE;
 }
 
+/**
+ * 降级时**该不该给「重试」入口**。
+ *
+ * ★ 为什么要有这个判定（2026-12-01）：H5 上「最近登录」这条通道**恒不可用**
+ *   （login_sessions 集合在微信云开发里，H5 走 WorkBuddy 云库，两套运行时）。
+ *   改前行为：只要降级就一律给「重试 ›」，于是 H5 用户点它**必然再失败** ——
+ *   仓库自己批评过这个模式（src/services/cloudOrders.ts：「页面还给了一个
+ *   **点多少次都不会成功的「重试」按钮**」），但本模块一直没被一并修掉。
+ *   改后行为：
+ *     · 本端结构性不可用 ⇒ **不给重试**，如实说「本端不支持」并说明为什么；
+ *     · 真故障（网络/服务端）⇒ 仍然给重试（那才是重试有意义的情况）。
+ *
+ * 页面层只做接线，判定收敛在这里 ⇒ 门禁能直接测这个函数，不依赖渲染。
+ */
+export function shouldOfferRetry(reason?: string): boolean {
+  return !isChannelUnavailable(reason);
+}
+
 /* ------------------------------------------------------------------ *
  * 本地双语字典
  * ------------------------------------------------------------------ */
@@ -126,6 +144,13 @@ export interface LoginSessionCopy {
   loading: string;
   /** 取不到 —— 如实说明，并给重试入口 */
   degraded: string;
+  /**
+   * **本端结构性不可用**（H5：这条通道恒不可用）—— 与「暂时取不到」不是一回事。
+   * 用于摘要行：如实说「本端不支持」，而不是说「暂时取不到」（那会让人一直等）。
+   */
+  unavailable: string;
+  /** 本端不可用时的展开说明（说清为什么），替代那个点不动的「重试」 */
+  unavailableHint: string;
   /** 重试 */
   retry: string;
   /** 清除按钮 */
@@ -154,6 +179,8 @@ export const LOGIN_SESSION_TEXT: Record<'zh' | 'en', LoginSessionCopy> = {
     empty: '还没有登录记录',
     loading: '正在取登录记录…',
     degraded: '暂时取不到登录记录',
+    unavailable: '当前端暂不支持查看登录记录',
+    unavailableHint: '登录记录保存在微信云开发里，当前端没有读取它的通道。',
     retry: '重试',
     clear: '清除这些记录',
     clearConfirm: '确定清除这些登录记录吗？清除后无法恢复。',
@@ -170,6 +197,8 @@ export const LOGIN_SESSION_TEXT: Record<'zh' | 'en', LoginSessionCopy> = {
     empty: 'No sign-in records yet',
     loading: 'Loading sign-in records…',
     degraded: 'Sign-in records are temporarily unavailable',
+    unavailable: 'Sign-in records are not available on this platform',
+    unavailableHint: 'Sign-in records live in the WeChat cloud; this platform has no channel to read them.',
     retry: 'Retry',
     clear: 'Clear these records',
     clearConfirm: 'Clear these sign-in records? This cannot be undone.',

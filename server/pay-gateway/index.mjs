@@ -50,7 +50,7 @@ const RETURN_URL = process.env.PAY_RETURN_URL || '';
 const PLANS = {
   earlybird_monthly: { priceFen: 690, months: 1, title: '晨报会员 · 早鸟月付' },
   monthly: { priceFen: 990, months: 1, title: '晨报会员 · 月付' },
-  yearly: { priceFen: 8800, months: 12, title: '晨报会员 · 年付' }
+  yearly: { priceFen: 7900, months: 12, title: '晨报会员 · 年付' }
 };
 
 /* ---------------- 订单账本（内存 + 可选 JSONL 审计） ---------------- */

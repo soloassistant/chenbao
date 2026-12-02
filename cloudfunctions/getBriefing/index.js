@@ -285,10 +285,18 @@ async function collectPriceAlerts(openid) {
  * 降价提醒订阅消息推送（P-01）。
  * 模板 ID 走环境变量 PRICE_ALERT_TEMPLATE_ID：**读不到（未配置）直接跳过**，
  * 只在晨报内展示；任何异常只 warn，绝不阻断晨报生成。
+ *
+ * @param openid 收件人
+ * @param alerts 命中的降价提醒
+ * @param authorized 用户是否授权过**降价提醒模板**（users.priceAlertAccepted）。
+ *   ⚠️ 微信一次性订阅逐模板授权：没授权就推 ⇒ 必然 43101，且会白白消耗掉
+ *   用户仅有的那次下发机会（授权是「一次机会」，用掉就没了）。
+ *   传 false 时直接不发 —— 提醒仍会出现在晨报里（P-01 允许的降级形态）。
  */
-async function pushPriceAlert(openid, alerts) {
+async function pushPriceAlert(openid, alerts, authorized) {
   const templateId = process.env.PRICE_ALERT_TEMPLATE_ID;
   if (!templateId || !Array.isArray(alerts) || alerts.length === 0) return 0;
+  if (authorized !== true) return 0;
   let sent = 0;
   for (const alert of alerts) {
     try {
@@ -315,6 +323,22 @@ async function pushPriceAlert(openid, alerts) {
     }
   }
   return sent;
+}
+
+/**
+ * 读用户档案里的「降价提醒模板授权」标记。
+ * 只在**确实有降价提醒要推**时才查（没有提醒就一次查询都不发），
+ * 避免给晨报主链路凭空加一次 RTT。查失败按「未授权」处理（不发推送，不影响晨报）。
+ */
+async function readPriceAlertAuthorized(openid) {
+  try {
+    const res = await db.collection('users').where({ openid }).limit(1).get();
+    const doc = (res && res.data && res.data[0]) || null;
+    return !!(doc && doc.priceAlertAccepted === true);
+  } catch (err) {
+    console.warn('[getBriefing] read priceAlertAccepted failed:', err && (err.errMsg || err.message));
+    return false;
+  }
 }
 
 /**
@@ -615,8 +639,9 @@ async function runScheduled(event, options = {}) {
         briefing = await aggregate(user.openid, prefs);
         const added = await db.collection('briefings').add({ data: { openid: user.openid, ...briefing } });
         briefingId = (added && added._id) || '';
-        // 降价提醒推送：模板 ID 未配置时 pushPriceAlert 内部直接跳过，不影响主流程
-        await pushPriceAlert(user.openid, briefing.priceAlerts);
+        // 降价提醒推送：模板 ID 未配置时 pushPriceAlert 内部直接跳过，不影响主流程。
+        // 只推给授权过**降价提醒模板**的用户（授权是「一次机会」，推错人＝浪费）。
+        await pushPriceAlert(user.openid, briefing.priceAlerts, user.priceAlertAccepted === true);
       } else {
         briefing = dup.data[0]; // 已存在：直接复用，含 events/todos，够发订阅消息
         briefingId = briefing._id || '';
@@ -803,8 +828,12 @@ exports.main = async (event = {}) => {
     }
   }
   await db.collection('briefings').add({ data: { openid: OPENID, ...briefing } });
-  // 新生成的晨报顺带推送降价提醒；未配置 PRICE_ALERT_TEMPLATE_ID 时静默跳过
-  await pushPriceAlert(OPENID, briefing.priceAlerts);
+  // 新生成的晨报顺带推送降价提醒；未配置 PRICE_ALERT_TEMPLATE_ID 时静默跳过。
+  // 只推给授权过降价提醒模板的用户（没有提醒时不发查询，避免凭空给主链路加 RTT）。
+  if (Array.isArray(briefing.priceAlerts) && briefing.priceAlerts.length > 0) {
+    const authorized = await readPriceAlertAuthorized(OPENID);
+    await pushPriceAlert(OPENID, briefing.priceAlerts, authorized);
+  }
   return briefing;
 };
 
