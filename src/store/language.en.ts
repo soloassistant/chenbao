@@ -42,6 +42,9 @@ export const en: Record<LangKey, string> = {
   'inbox.writeFailed': 'Couldn\'t save. The network may be down — try again',
   'inbox.ledgerFailed': 'Couldn\'t add these to the ledger — try again',
   'inbox.shopFailed': 'Couldn\'t add to the shopping list — try again',
+  // 2026-12-02: these were hard-coded Chinese (English UI showed Chinese)
+  'inbox.ledgerSavedSome': 'Recorded {saved}/{total}, the rest failed',
+  'inbox.ledgerSavedAll': 'Recorded {saved} (subscription expense)',
   'inbox.glossCopied': 'Word copied',
   'inbox.copyFailed': 'Copy failed',
   'community.likeAction': 'Like or unlike',
@@ -1135,7 +1138,7 @@ export const en: Record<LangKey, string> = {
   'ledger.catInUse': 'Cannot delete: this category has entries',
   'ledger.overDaily': 'Over daily budget (¥{amount})',
   'ledger.overMonthly': 'Over monthly budget (¥{amount})',
-  'ledger.exportColumnsHint': 'CSV columns: date, type, category, amount, note (plus id and createdAt)',
+  'ledger.exportColumnsHint': 'CSV has 9 columns: id, date, type, category id, category, amount, note, created at, external id',
   /* 2026-11-27: ledger import + data source authorization */
   'ledgerImport.title': 'Import bills',
   'ledgerImport.intro': 'Accepts your own JSON/CSV export, and bill CSVs with common headers (Alipay/WeChat and the like). Files are parsed on this device only, never uploaded.',
@@ -1154,6 +1157,11 @@ export const en: Record<LangKey, string> = {
   'ledgerImport.importing': 'Importing…',
   'ledgerImport.progress': 'Imported {done}/{total} entries',
   'ledgerImport.importedPartial': '{ok} succeeded, {fail} failed',
+  // 2026-12-02: these were hard-coded Chinese (English UI showed Chinese)
+  'ledgerImport.skippedRows': '{n} rows are neither income nor expense — skipped',
+  'ledgerImport.newCategories': 'Will create {n} categories: {names}',
+  'ledgerImport.willWrite': 'Entries to write (first {shown} / {total} total)',
+  'ledgerImport.inferredDirection': 'direction inferred',
   'ledgerImport.failedTitle': '{n} entries were not written',
   'ledgerImport.failedLine': 'Row {row} · {note}',
   'ledgerImport.writeRejected': 'Write failed',

@@ -55,8 +55,8 @@ export interface LedgerPreviewRow {
   key: string;
   /** 记账日期 */
   date: string;
-  /** 方向文案（收入/支出） */
-  kindText: string;
+  /** 收支方向（2026-12-02：原先是中文「收入/支出」字面量 ⇒ 英文界面露中文；现在给数据，文案由页面 t() 渲染） */
+  kind: 'income' | 'expense';
   /** 金额文案（¥x.xx） */
   amountText: string;
   /** 分类名（本机没有的用导出里带回来的名字） */
@@ -87,7 +87,9 @@ export function buildLedgerPreviewRows(
   return result.entries.slice(0, LEDGER_PREVIEW_LIMIT).map((e, i) => ({
     key: `${e.id}-${i}`,
     date: e.date,
-    kindText: e.kind === 'income' ? '收入' : '支出',
+    // 2026-12-02：原先这里塞的是中文「收入/支出」⇒ 英文界面直接露中文。
+    // 现在只给**数据**（income/expense），文案由页面用 t() 渲染。
+    kind: e.kind,
     amountText: `¥${e.amount.toFixed(2)}`,
     categoryName: categoryNameOf(e.categoryId, categories, result),
     inferred: inferred.has(e.id)
@@ -401,7 +403,7 @@ function LedgerImportPage() {
           {/* 「不计收支 / 转账」：跳过不是拒收 —— 但必须让用户看见有多少行没进来 */}
           {phase.result.skipped.length > 0 ? (
             <Text className={styles.statLine}>
-              {`${phase.result.skipped.length} 行不计收支/转账，已跳过（不记入任何方向）`}
+              {t('ledgerImport.skippedRows', { n: String(phase.result.skipped.length) })}
             </Text>
           ) : null}
           {phase.result.unknownCategories.length > 0 ? (
@@ -412,9 +414,10 @@ function LedgerImportPage() {
           {/* 换设备/恢复备份：导出带回来的分类本机还没有 ⇒ 导入时会先建出来 */}
           {phase.result.missingCategories.length > 0 ? (
             <Text className={styles.warnLine}>
-              {`将新建 ${phase.result.missingCategories.length} 个分类：${phase.result.missingCategories
-                .map((c) => c.name)
-                .join('、')}`}
+              {t('ledgerImport.newCategories', {
+                n: String(phase.result.missingCategories.length),
+                names: phase.result.missingCategories.map((c) => c.name).join('、')
+              })}
             </Text>
           ) : null}
           {/*
@@ -428,13 +431,16 @@ function LedgerImportPage() {
           {phase.result.entries.length > 0 ? (
             <View>
               <Text className={styles.statLine}>
-                {`将写入的条目（前 ${Math.min(LEDGER_PREVIEW_LIMIT, phase.result.entries.length)} 条 / 共 ${phase.result.entries.length} 条）`}
+                {t('ledgerImport.willWrite', {
+                  shown: String(Math.min(LEDGER_PREVIEW_LIMIT, phase.result.entries.length)),
+                  total: String(phase.result.entries.length)
+                })}
               </Text>
               <ScrollView className={styles.rejectList} scrollY>
                 {buildLedgerPreviewRows(phase.result, phase.categories).map((row) => (
                   <Text key={row.key} className={styles.statLine}>
-                    {`${row.date} · ${row.kindText} · ${row.amountText} · ${row.categoryName}${
-                      row.inferred ? ' · 方向由推断得出' : ''
+                    {`${row.date} · ${t(row.kind === 'income' ? 'ledger.kindIncome' : 'ledger.kindExpense')} · ${row.amountText} · ${row.categoryName}${
+                      row.inferred ? ' · ' + t('ledgerImport.inferredDirection') : ''
                     }`}
                   </Text>
                 ))}

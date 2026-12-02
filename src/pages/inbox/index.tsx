@@ -500,7 +500,10 @@ function InboxPage() {
       }
       setBills([]);
       Taro.showToast({
-        title: saved < bills.length ? `已记 ${saved}/${bills.length} 笔，其余失败` : `已记 ${saved} 笔（订阅类支出）`,
+        title:
+          saved < bills.length
+            ? t('inbox.ledgerSavedSome', { saved: String(saved), total: String(bills.length) })
+            : t('inbox.ledgerSavedAll', { saved: String(saved) }),
         icon: saved < bills.length ? 'none' : 'success'
       });
     } finally {

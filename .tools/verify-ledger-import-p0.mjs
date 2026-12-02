@@ -545,7 +545,9 @@ out.preview = (() => {
     limit: LEDGER_PREVIEW_LIMIT,
     rowCount: rows.length,
     entryCount: r.entries.length,
-    first: rows[0] ? rows[0].date + '|' + rows[0].kindText + '|' + rows[0].amountText + '|' + rows[0].categoryName : '',
+    // 2026-12-02：预览行原先带中文「收入/支出」字面量（英文界面露中文）⇒
+    // 现在只给**数据** kind（income/expense），文案由页面用 t() 渲染。
+    first: rows[0] ? rows[0].date + '|' + rows[0].kind + '|' + rows[0].amountText + '|' + rows[0].categoryName : '',
     inferredFlags: rows.map((x) => (x.inferred ? 'Y' : 'N')).join(''),
     hasAmountForEach: rows.every((x) => /^¥\\d+(\\.\\d{2})?$/.test(x.amountText)),
     hasCategoryForEach: rows.every((x) => !!x.categoryName && x.categoryName !== 'cat_other_exp')
@@ -855,7 +857,9 @@ if (page) {
   );
   t(
     'P1-5 预览行含日期/方向/金额/分类名',
-    page.preview.first === '2026-11-20|支出|¥12.50|餐饮',
+    // 方向现在给数据（expense/income）而不是中文字面量「支出」——
+    // 文案由页面 t() 渲染（英文界面不该露中文）。
+    page.preview.first === '2026-11-20|expense|¥12.50|餐饮',
     JSON.stringify(page.preview.first)
   );
   t(
@@ -929,6 +933,8 @@ const shopPage = stripComments(read('pages/shopping/index.tsx'));
 const ledgerData = stripComments(read('data/ledger.ts'));
 const ledgerImport = stripComments(read('utils/ledgerImport.ts'));
 const ledgerExport = stripComments(read('utils/ledgerExport.ts'));
+/** 中文词典（2026-12-02：推断方向那句搬进 i18n 后，判据要查词典里确实有这句中文） */
+const zhDict = read('store/language.ts');
 
 // ⚠ 必须**两处**都带（首次写入 + 失败重试）：只数「出现次数」，
 //   否则只查「页面里有没有 externalId」⇒ 漏掉其中一条写入路径也照样绿。
@@ -968,8 +974,13 @@ t(
 );
 t(
   'P1-5 方向靠推断得出的行单独标出来',
-  importPage.includes('方向由推断得出') && importPage.includes('inferred'),
-  'inferred 标记'
+  // 2026-12-02：那句文案原先**硬编码在页面里**（英文界面露中文）⇒
+  // 现在搬进 i18n 词典，页面用 t('ledgerImport.inferredDirection') 取。
+  // 判据跟着搬：查**调用点** + 查词典里确实有这句中文（两边都要在）。
+  importPage.includes("t('ledgerImport.inferredDirection')") &&
+    importPage.includes('inferred') &&
+    /'ledgerImport\.inferredDirection':\s*'方向由推断得出'/.test(zhDict),
+  'inferred 标记（且文案走 i18n）'
 );
 t(
   'P1-3 记一笔不再默认取比价最低价',
