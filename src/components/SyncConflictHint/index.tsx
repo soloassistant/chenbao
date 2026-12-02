@@ -23,6 +23,7 @@ import { useT } from '@/store/language';
 import type { LangKey } from '@/store/language';
 import { describeConflictItem } from '@/utils/syncConflict';
 import type { SyncConflict } from '@/utils/syncConflict';
+import { syncKeyFamilyBase, syncKeyFamilySuffix } from '@/utils/syncKeyFamily';
 import { LEDGER_KEYS } from '@/data/ledger';
 import styles from './index.module.scss';
 
@@ -135,6 +136,19 @@ function SyncConflictHint({ only }: { only?: string[] } = {}) {
     return acc;
   }, {});
 
+  /**
+   * 同步键的可读名（2026-12-02 支持键族）。
+   *
+   * 分片键（ledgerEntries#2026-12）没有自己的 i18n 条目 ⇒ 用**基键**的名 + 月份后缀，
+   * 显示成「记账条目（2026-12）」而不是裸键名。
+   */
+  const keyLabel = (key: string) => {
+    const base = syncKeyFamilyBase(key);
+    if (!base) return t(`sync.key.${key}` as LangKey);
+    const suffix = syncKeyFamilySuffix(key);
+    return `${t(`sync.key.${base}` as LangKey)}${suffix ? `（${suffix}）` : ''}`;
+  };
+
   const handleResolveAll = async () => {
     // 45 个键换设备时可能一次冒出十几条；逐条点不现实。
     // 「较新者为准」= 每条各自比 remoteTs/localTs，而不是一刀切用云端。
@@ -225,7 +239,7 @@ function SyncConflictHint({ only }: { only?: string[] } = {}) {
           ).map(([key, items]) => (
             <View key={key}>
               <Text className={styles.keyTitle}>
-                {t(`sync.key.${key}` as LangKey)} · {t('syncConflict.itemCount', { n: String(items.length) })}
+                {keyLabel(key)} · {t('syncConflict.itemCount', { n: String(items.length) })}
               </Text>
               {items.map((c) => {
                 // 逐条裁决：闭包把「**这一条**的 itemId」绑进去 ⇒ 按钮只传键与选择，

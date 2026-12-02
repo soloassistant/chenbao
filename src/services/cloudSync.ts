@@ -35,6 +35,7 @@ import {
   toEpoch
 } from '../utils/mergeItems';
 import type { MergeSpec } from '../utils/mergeItems';
+import { filterSyncFamilyKeys, syncKeyFamilyBase } from '../utils/syncKeyFamily';
 
 const META_KEY = 'cloud-sync-meta'; // { [storageKey]: ts } 本地各 key 最后一次确认同步的时间
 const CONFIRM_KEY = 'cloud-sync-confirm'; // { [storageKey]: hash } 各 key 上次成功推送的值哈希（冲突检测用）
@@ -66,10 +67,12 @@ export const SYNC_KEYS = [
   'ui-scale',          // 字号
   'user-avatar',       // 头像（2026-10-26 接云存储：H5 存 `cloud:<对象键>`，跨设备重取签名 URL；
                        //   小程序端存本地路径，别端读到不认识的值时按无头像处理，不裂图）
-  // 记账（v2.0 F23）：刻意**拆成三个 key**而不是一个 ledger 对象。
-  // 分类/预算的写入频率远低于条目，分开后 per-key「新者赢」互不干扰 ——
-  // 否则在别的设备加一笔账，会把这一端的预算设置一起覆盖掉。
-  'ledgerEntries',    // 记账条目
+  // 记账（2026-12-02 起）：条目**按月分片**，键名形如 'ledgerEntries#2026-12'，
+  //   属于键族（见 utils/syncKeyFamily.ts）⇒ 不再是 SYNC_KEYS 里的固定字面量。
+  //   为什么分片：云端 KV 单值上限 512KB，整个账本挤一个键 ⇒ 超限后服务端**静默丢弃**
+  //   该行 ⇒ 那一端永远停在旧版本 ⇒ **账本静默分叉**。分片后单键只装一个月。
+  //   旧的单键 'ledgerEntries' **刻意不在列表里**：迁移后本机不再写它，
+  //   云端那份旧行也应被忽略（否则那个超大键会一直触发「已跳过同步」提示）。
   'ledger-categories', // 记账分类（含用户增删改）
   'ledgerBudget',      // 记账预算（日/月上限）
   // 自选股（2026-10-25）：跨设备同步 —— 手机上加了茅台，平板打开就该看到。
@@ -121,6 +124,109 @@ export const SYNC_KEYS = [
   'questionBank',          // 题库本地仓储（题目有稳定 id 与 updatedAt ⇒ 走条目级合并）
   'questionBankProgress'   // 题库答题记录 / 错题本（累计计数 ⇒ 计数型字段取大，不是 LWW）
 ] as const;
+
+/**
+ * 该键是否参与同步：SYNC_KEYS 里的精确键，**或**某个键族的成员（2026-12-02）。
+ *
+ * ⚠️ 这是同步层「认不认这个键」的**唯一判定入口** ——
+ *   凡是原来写 `(SYNC_KEYS as readonly string[]).includes(key)` 的地方
+ *   （hasNewerRemote / applyRemoteData / hookStorage.markDirty …）都必须换成它，
+ *   否则键族成员（分片键）会被**静默丢弃**：不上行、也不下行，
+ *   看起来「同步正常」，实际永远单向 ⇒ 又一次静默分叉。
+ */
+export function isSyncKey(key: string): boolean {
+  if ((SYNC_KEYS as readonly string[]).includes(key)) return true;
+  return syncKeyFamilyBase(key) !== null;
+}
+
+/**
+ * 归一化基键：键族成员取它的 base（占位值/合并规则/冲突摘要/标签都按基键取），
+ * 普通键取自己。
+ */
+export function syncKeyBase(key: string): string {
+  return syncKeyFamilyBase(key) || key;
+}
+
+/**
+ * 本机**实际存在**的键族成员（键族是动态的，不能写死在 SYNC_KEYS 里）。
+ *
+ * 同步层读写的是 `window.localStorage`（H5 的最终落点，见 hookStorage 的注释），
+ * 所以这里枚举 localStorage 的键；非 H5 环境返回空数组（同步本就是 H5-only）。
+ */
+export function listLocalFamilyKeys(): string[] {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return [];
+    const ls = window.localStorage;
+    const keys: string[] = [];
+    // 标准做法：length + key(i)（Chrome/Firefox 都支持）。
+    if (typeof ls.length === 'number' && typeof ls.key === 'function') {
+      for (let i = 0; i < ls.length; i++) {
+        const k = ls.key(i);
+        if (k) keys.push(k);
+      }
+    } else {
+      // 退化路径：测试替身（只实现 getItem/setItem）⇒ 用 Object.keys 取。
+      for (const k of Object.keys(ls as unknown as Record<string, unknown>)) keys.push(k);
+    }
+    return filterSyncFamilyKeys(keys);
+  } catch (err) {
+    console.warn('[cloudSync] list family keys failed:', err);
+    return [];
+  }
+}
+
+/**
+ * 本机要参与同步的**全部**键：固定键 + 本机存在的键族成员。
+ *
+ * 凡是原来 `for (const k of SYNC_KEYS)` 的地方（collectLocal / 账号隔离 / 还原）
+ * 都要换成它 —— 否则键族成员不会被推送、也不会被隔离
+ * （切账号后旧账号的账目留在本机 ⇒ 串号，这正是 2026-11-05 记过的 B1 事故）。
+ */
+export function listSyncKeys(): string[] {
+  const out: string[] = [...(SYNC_KEYS as readonly string[])];
+  for (const k of listLocalFamilyKeys()) {
+    if (!out.includes(k)) out.push(k);
+  }
+  return out;
+}
+
+/**
+ * 该键的条目级合并规则（键族成员按**基键**取，2026-12-02）。
+ *
+ * 为什么解析放在这里而不是 mergeItems：mergeItems 是**纯模块**（不 import 任何
+ * 业务模块，好放进 vm 里直接跑断言），键族表是同步层的概念 ⇒ 边界不越。
+ *
+ * 不做族解析的后果：分片键取不到合并规则 ⇒ 走**整键覆盖** ⇒
+ * 两台设备各记一笔就会互相抹掉条目（比不分片更糟）。
+ */
+function mergeSpecFor(key: string): MergeSpec | undefined {
+  const direct = SYNC_MERGE_SPECS[key];
+  if (direct) return direct;
+  const base = syncKeyFamilyBase(key);
+  return base ? SYNC_MERGE_SPECS[base] : undefined;
+}
+
+/** 该键是否走条目级合并（键族成员按基键取） */
+function hasMergeSpecFor(key: string): boolean {
+  if (hasMergeSpec(key)) return true;
+  const base = syncKeyFamilyBase(key);
+  return !!base && hasMergeSpec(base);
+}
+
+/**
+ * 给定一批键，返回它们的条目级合并规则（键族成员按基键取）。
+ *
+ * 给「保险箱导入」用：它要在**合并**而不是覆盖的前提下写回备份里的分片键 ——
+ * 没有规则就会整键覆盖 ⇒ 导入一次备份就把本机该月的账目抹掉。
+ */
+export function mergeSpecsForKeys(keys: readonly string[]): Record<string, MergeSpec> {
+  const out: Record<string, MergeSpec> = {};
+  for (const k of keys || []) {
+    const spec = mergeSpecFor(k);
+    if (spec) out[k] = spec;
+  }
+  return out;
+}
 
 /**
  * removeStorageSync 之后的占位值 —— 必须与该 key 的**真实存储类型**一致。
@@ -215,6 +321,20 @@ const REMOVE_PLACEHOLDER: Record<string, unknown> = {
   'mb_renew_remind': false
 };
 
+/**
+ * 取某个键的「删除占位值」—— 键族成员按**基键**取（2026-12-02）。
+ *
+ * 为什么：分片键（ledgerEntries#2026-12）不在 REMOVE_PLACEHOLDER 里，
+ * 而它们的真实存储类型与基键一致（都是数组）⇒ 取基键的占位 `[]`。
+ * 若这里返回 undefined，分片被删空时会写出 `undefined` 占位 ⇒ 云端拿到坏值。
+ */
+function removePlaceholderFor(key: string): unknown {
+  if (Object.prototype.hasOwnProperty.call(REMOVE_PLACEHOLDER, key)) return REMOVE_PLACEHOLDER[key];
+  const base = syncKeyFamilyBase(key);
+  if (base && Object.prototype.hasOwnProperty.call(REMOVE_PLACEHOLDER, base)) return REMOVE_PLACEHOLDER[base];
+  return undefined;
+}
+
 /** 用户把某个数组键写成 `[]` 时自动视为显式删除：下一轮推送允许推空并产生墓碑（2026-11-05，SY-05）。
  *
  *  为什么需要：shoppingList / browseHistory / intel-watchlist / ledger-categories 等没有页面级
@@ -240,7 +360,7 @@ function isSyncEmptyValue(key: string, v: unknown): boolean {
   // 空数组（自选股/浏览历史等列表清空）—— 这一条是 verify:watchlist-sync 盯着的老保护，语义不变
   if (Array.isArray(v) && v.length === 0) return true;
   if (v && typeof v === 'object') {
-    const placeholder = REMOVE_PLACEHOLDER[key];
+    const placeholder = removePlaceholderFor(key);
     if (placeholder === undefined) return false;
     return deepEqual(v, placeholder);
   }
@@ -749,7 +869,7 @@ function quarantineLocalPii(fromOwner: string): { quarantineKey: string; keys: n
   const quarantineKey = `${QUARANTINE_PREFIX}${fromOwner}`;
   const snapshot = rawGetJSON<Record<string, string>>(quarantineKey, {});
   let keys = 0;
-  for (const k of SYNC_KEYS) {
+  for (const k of listSyncKeys()) {
     const raw = rawGet(k);
     if (!raw) continue;
     snapshot[k] = raw; // 保留原始信封，可原样还原
@@ -790,7 +910,12 @@ function restoreQuarantineFor(owner: string): number {
   const snapshot = rawGetJSON<Record<string, string>>(quarantineKey, {});
   if (Object.keys(snapshot).length === 0) return 0;
   let restored = 0;
-  for (const k of SYNC_KEYS) {
+  // 2026-12-02：按**快照里的键**恢复，而不是按「本机现有的键」——
+  //   键族成员（记账分片）是动态的：隔离时被搬走了 ⇒ 本机此刻**没有**这个键，
+  //   按本机枚举会把它的归档永远留在隔离区（切回账号时账目不回来）。
+  for (const k of Object.keys(snapshot)) {
+    if (k === '__meta' || k === '__confirm') continue;
+    if (!isSyncKey(k)) continue;
     const raw = snapshot[k];
     if (!raw || rawGet(k)) continue; // 本机已有当前数据：以现值为准，归档留作备份
     rawSet(k, raw);
@@ -988,7 +1113,7 @@ const TOMBSTONE_SUFFIX = '#deletedAt';
 function hasNewerRemote(versions: KvVersion[], meta: Record<string, number>): boolean {
   for (const v of versions) {
     const base = v.key.endsWith(TOMBSTONE_SUFFIX) ? v.key.slice(0, -TOMBSTONE_SUFFIX.length) : v.key;
-    if (!(SYNC_KEYS as readonly string[]).includes(base)) continue;
+    if (!isSyncKey(base)) continue;
     if (v.clientTs > (Number(meta[base]) || 0)) return true;
   }
   return false;
@@ -1001,7 +1126,7 @@ function collectLocal(forceEmptyKeys: string[] = []): Array<{ key: string; value
   // 未裁决的冲突键**不推**：它的 ts 必然旧于远端（否则不会被判成冲突），推上去也是 0 行，
   // 白耗一次 RPC；且用户明确选「保留本机」时会抬 ts 再推，选「采用云端」则本机就该被覆盖。
   const conflicted = new Set(conflictCache.map((c) => c.key));
-  for (const k of SYNC_KEYS) {
+  for (const k of listSyncKeys()) {
     // 2026-11-04（P0）：已撤回同意/被排除的键**不打包**。这是「不再上传」的第一道闸，
     // 后面的空数组/超限逻辑都到不了这里，因此不会因 forceEmptyKeys 绕过。
     if (runtimeExcludedKeys.has(k)) continue;
@@ -1307,7 +1432,7 @@ function applyItemMerge(
   confirm: Record<string, string>,
   skewMs: number
 ): { applied: boolean; conflicts: SyncConflict[] } {
-  const spec = SYNC_MERGE_SPECS[key];
+  const spec = mergeSpecFor(key) as MergeSpec;
   const localRaw = rawGet(key);
   const localValue = localRaw ? taroUnwrap(localRaw) : undefined;
   const { merged, conflicts } = mergeBySpec(localValue, remoteValue, spec, {
@@ -1394,7 +1519,7 @@ function applyItemMerge(
     // 只有用户走 forced 路径删除时才会产生；普通「空数组回推」没有墓碑，仍被下面的保护拦下。
     if (row.key.endsWith(TOMBSTONE_SUFFIX)) {
       const base = row.key.slice(0, -TOMBSTONE_SUFFIX.length);
-      if (!(SYNC_KEYS as readonly string[]).includes(base)) continue;
+      if (!isSyncKey(base)) continue;
       // 2026-11-04（P0）：被排除键的墓碑也不落地 —— 撤回后云端副本正在删除，
       // 不能因为一条旧墓碑把本机记录改成占位值（本机记录按告知是「保留」）。
       if (runtimeExcludedKeys.has(base)) continue;
@@ -1403,7 +1528,7 @@ function applyItemMerge(
       if (remoteTs <= metaTs) continue;
       const localRaw = rawGet(base);
       const localValue = localRaw ? taroUnwrap(localRaw) : undefined;
-      const placeholder = REMOVE_PLACEHOLDER[base] ?? [];
+      const placeholder = removePlaceholderFor(base) ?? [];
       // 2026-11-29（G14）：墓碑行是「用户把**整个键**删掉了」的显式信号 ⇒ 整键清空，
       // 语义与本次改动前一致（verify:sync-pull / verify:sync-delete 盯着这条行为）。
       // 「删掉其中一条」走的是**条目级墓碑**（{ id, deletedAt }），不产生墓碑行 ——
@@ -1433,7 +1558,7 @@ function applyItemMerge(
       }
       continue;
     }
-    if (!(SYNC_KEYS as readonly string[]).includes(row.key)) continue;
+    if (!isSyncKey(row.key)) continue;
     // 2026-11-04（P0）：被排除键**不从云端拉回本机**。撤回后云端副本会被删除，
     // 若仍按远端较新覆盖本地，删除动作反而会「复活」一份轨迹数据。
     if (runtimeExcludedKeys.has(row.key)) continue;
@@ -1447,7 +1572,7 @@ function applyItemMerge(
     const localValue = localRaw ? taroUnwrap(localRaw) : undefined;
     // 2026-11-29（G14）：集合型键走**条目级合并**，不再整键 overwrite。
     // 整键覆盖的后果：另一台设备加了一条，本机这一整份就被换掉（用户视角「数据被吃了」）。
-    if (hasMergeSpec(row.key)) {
+    if (hasMergeSpecFor(row.key)) {
       const res = applyItemMerge(row.key, row.value, remoteTs, meta, confirm, skewMs);
       newConflicts.push(...res.conflicts);
       if (res.applied) {
@@ -1569,7 +1694,7 @@ export async function resolveSyncConflicts(
       byKey.set(c.key, list);
     }
     for (const [key, list] of byKey) {
-      const spec = SYNC_MERGE_SPECS[key];
+      const spec = mergeSpecFor(key) as MergeSpec;
       if (!spec) continue;
       const raw = rawGet(key);
       let value = raw ? taroUnwrap(raw) : undefined;
@@ -1604,7 +1729,7 @@ export async function resolveSyncConflicts(
       byKey.set(c.key, list);
     }
     for (const [key, list] of byKey) {
-      const spec = SYNC_MERGE_SPECS[key];
+      const spec = mergeSpecFor(key) as MergeSpec;
       if (!spec) continue;
       const raw = rawGet(key);
       let value = raw ? taroUnwrap(raw) : undefined;
@@ -1795,7 +1920,7 @@ function hookStorage(): void {
     const origSet = ls.setItem.bind(ls);
     const origRemove = ls.removeItem.bind(ls);
     const markDirty = (key: string, value?: unknown) => {
-      if (!(SYNC_KEYS as readonly string[]).includes(key)) return;
+      if (!isSyncKey(key)) return;
       // 2026-11-04（P0）：被排除的键**不抬时间戳、不排推送**。
       // 即使有别的代码路径在撤回后仍写了一次 sportRuns，也不会触发一次出网。
       if (runtimeExcludedKeys.has(key)) return;
@@ -1815,12 +1940,13 @@ function hookStorage(): void {
     };
     ls.removeItem = (key: string) => {
       origRemove(key);
-      if (internalStorageWrite || !(SYNC_KEYS as readonly string[]).includes(key)) return;
+      if (internalStorageWrite || !isSyncKey(key)) return;
       // 被排除的键（撤回健康同意后的 sportRuns）：本地删除只在本机生效，不写占位、不排推送
       if (runtimeExcludedKeys.has(key)) return;
       // 删除后写入与该 key 类型一致的占位值（见 REMOVE_PLACEHOLDER），保证删除动作同步到云端
-      rawSet(key, JSON.stringify({ data: REMOVE_PLACEHOLDER[key] }));
-      markDirty(key, REMOVE_PLACEHOLDER[key]);
+      const ph = removePlaceholderFor(key);
+      rawSet(key, JSON.stringify({ data: ph }));
+      markDirty(key, ph);
     };
   } catch (err) {
     console.warn('[cloudSync] hook failed:', err);

@@ -50,7 +50,11 @@ const Taro = {
   },
   setStorageSync(k, v) { mem.set(k, JSON.stringify({ data: v === undefined ? null : v })); },
   removeStorageSync(k) { mem.delete(k); },
-  clearStorageSync() { mem.clear(); }
+  clearStorageSync() { mem.clear(); },
+  // 2026-12-02：账本改按月分片后，数据层要**枚举本机已有的分片键** ⇒ 必须有
+  // getStorageInfoSync。真实 Taro H5 的实现就是 Object.keys(localStorage)，
+  // 这里如实复刻（桩里少一个 API，断言就会误报「没有墓碑」这类假失败）。
+  getStorageInfoSync() { return { keys: Array.from(mem.keys()), currentSize: 0, limitSize: 0 }; }
 };
 globalThis.__setMemo = (k, v) => { mem.set(k, JSON.stringify({ data: v === undefined ? null : v })); };
 export default Taro;

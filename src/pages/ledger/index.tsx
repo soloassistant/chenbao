@@ -119,7 +119,9 @@ function LedgerPage() {
 
   // 另一台设备增删改账目/分类/预算 → 非编辑态直接重读；
   // 正在编辑既有账目时延后，退出编辑后由 useDidShow 补上，避免把编辑目标抽走。
-  useSyncRefresh(['ledgerEntries', 'ledger-categories', 'ledgerBudget'], () => void reload(), {
+  // 2026-12-02：账本条目改成**按月分片**（ledgerEntries#2026-12）⇒ 订阅要带通配前缀，
+  //   否则另一台设备改了账目、本机页面不重读（用户看到的是旧数据）。
+  useSyncRefresh(['ledgerEntries*', 'ledger-categories', 'ledgerBudget'], () => void reload(), {
     editing: () => editingId !== null
   });
 
@@ -261,9 +263,11 @@ function LedgerPage() {
           const ok = await apiLedgerRemove(id);
           if (ok) {
             await reload();
-            // 缺陷 B3：删掉最后一条时账目变成 []，默认的空数组策略不会上推；
-            // 这里显式声明「这是删除」，让远端拿到墓碑标记（否则换端会复活）。
-            void syncNow(['ledgerEntries']);
+            // 缺陷 B3：删掉最后一条时该月分片变成空，默认的空数组策略不会上推。
+            // 2026-12-02（分片）：空分片由同步层的「自动强制删除」路径处理
+            //   （写盘钩子把被清空的键登记进 autoForceEmptyKeys ⇒ 推空 + 推墓碑），
+            //   这里仍显式推一次，保证删除**立刻**上行而不是等防抖。
+            void syncNow();
             Taro.showToast({ title: t('ledger.deleted'), icon: 'success' });
           } else {
             Taro.showToast({ title: t('common.saveFailed'), icon: 'none' });

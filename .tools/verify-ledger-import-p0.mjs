@@ -56,6 +56,8 @@ const Taro = {
   setStorageSync(k, v) { mem.set(k, JSON.stringify({ data: v === undefined ? null : v })); },
   removeStorageSync(k) { mem.delete(k); },
   clearStorageSync() { mem.clear(); },
+  // 2026-12-02：账本改按月分片 ⇒ 数据层要枚举本机已有的分片键（真实 Taro 有这个 API）。
+  getStorageInfoSync() { return { keys: Array.from(mem.keys()), currentSize: 0, limitSize: 0 }; },
   __reset() { mem.clear(); },
   showToast() {}, showModal() {}, setClipboardData: async () => {},
   getCurrentPages() { return []; }, navigateBack: async () => {}, reLaunch: async () => {}, navigateTo: async () => {}

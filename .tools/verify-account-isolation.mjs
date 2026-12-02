@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env node
+#!/usr/bin/env node
 /**
  * verify-account-isolation.mjs —— 缺陷 B1 回归（换账号数据串号 / 隐私）。
  *
@@ -87,7 +87,10 @@ async function loadCloudSync() {
         getItem: (k) => (store.has(k) ? store.get(k) : null),
         setItem: (k, v) => store.set(k, String(v)),
         removeItem: (k) => store.delete(k),
-        clear: () => store.clear()
+        clear: () => store.clear(),
+        // 真实 Storage 有 length + key(i)：同步层枚举键族成员（记账分片键）时要用到
+        get length() { return store.size; },
+        key: (i) => Array.from(store.keys())[i] ?? null
       },
       addEventListener: () => {}
     },
@@ -134,6 +137,7 @@ const A_DATA = [
   { id: 'a-ledger-1', amount: 12.5, categoryId: 'food' },
   { id: 'a-ledger-2', amount: 30, categoryId: 'traffic' }
 ];
+const LEDGER_SHARD = 'ledgerEntries#2026-12';
 const A_COLLECTIONS = [{ id: 'a-col-1', title: 'A 的收藏' }];
 const A_RUNS = [{ id: 'a-run-1', km: 5, at: '2026-11-04' }];
 
@@ -141,20 +145,20 @@ const A_RUNS = [{ id: 'a-run-1', km: 5, at: '2026-11-04' }];
 section('1. A 登录写数据 → 推送到 A 的 user_kv');
 sandbox.__CLOUD_SESSION__ = { user: { id: 'A' } };
 await mod.initCloudSync();
-taroWrite(store, 'ledgerEntries', A_DATA);
+taroWrite(store, LEDGER_SHARD, A_DATA);
 taroWrite(store, 'collectionStore', A_COLLECTIONS);
 taroWrite(store, 'sportRuns', A_RUNS);
 await mod.syncNow();
 await tick(10);
 const aRows = Object.keys(DB.rows.A || {});
 assert('harness 前提：A 的 user_kv 收到 3 个 key', aRows.length === 3);
-assert('A 的 ledgerEntries 已上云', JSON.stringify(DB.rows.A.ledgerEntries.value) === JSON.stringify(A_DATA));
+assert('A 的 ledgerEntries 已上云', JSON.stringify(DB.rows.A[LEDGER_SHARD].value) === JSON.stringify(A_DATA));
 
 /* 2. 登出 → B 登录 */
 section('2. 登出后 B 登录：B 的 user_kv 不得出现 A 的任何 key');
 setSession(null); // 登出：cloudSync 只解绑 owner，不应删数据
 await tick(10);
-assert('登出后本机 A 数据仍在（再次登录 A 能看到自己的数据）', Array.isArray(localValue(store, 'ledgerEntries')));
+assert('登出后本机 A 数据仍在（再次登录 A 能看到自己的数据）', Array.isArray(localValue(store, LEDGER_SHARD)));
 
 setSession('B');
 await tick(60); // 等 pullRemote().then(pushNow) 走完
@@ -163,12 +167,12 @@ const bRows = Object.keys(DB.rows.B || {});
 assert('B 的 user_kv 没有任何 key', bRows.length === 0);
 assert(
   'B 的 user_kv 不含 A 的 ledgerEntries/collectionStore/sportRuns',
-  !bRows.includes('ledgerEntries') && !bRows.includes('collectionStore') && !bRows.includes('sportRuns')
+  !bRows.includes(LEDGER_SHARD) && !bRows.includes('collectionStore') && !bRows.includes('sportRuns')
 );
-assert('本机旧业务键已移出（ledgerEntries 不再留在当前命名空间）', localValue(store, 'ledgerEntries') === undefined);
+assert('本机旧业务键已移出（ledgerEntries 不再留在当前命名空间）', localValue(store, LEDGER_SHARD) === undefined);
 assert('隔离区 pii-quarantine-A 存在', !!store.get('pii-quarantine-A'));
 const quarantine = JSON.parse(store.get('pii-quarantine-A') || '{}');
-assert('隔离区保存了 A 的 ledgerEntries 原值', JSON.stringify(JSON.parse(quarantine.ledgerEntries).data) === JSON.stringify(A_DATA));
+assert('隔离区保存了 A 的 ledgerEntries 原值', JSON.stringify(JSON.parse(quarantine[LEDGER_SHARD]).data) === JSON.stringify(A_DATA));
 assert('owner 标记已切到 B', JSON.parse(store.get(OWNER)).owner === 'B');
 assert('换账号提示已落库（UI 可显示）', !!JSON.parse(store.get('cloud-sync-owner-notice') || 'null'));
 assert('换账号提示来自 A → 去向 B', JSON.parse(store.get('cloud-sync-owner-notice')).from === 'A');
@@ -177,7 +181,7 @@ assert('换账号提示来自 A → 去向 B', JSON.parse(store.get('cloud-sync-
 section('3. 切回 A：能看到自己的数据');
 setSession('A');
 await tick(60);
-assert('A 的 ledgerEntries 已回到本机', JSON.stringify(localValue(store, 'ledgerEntries')) === JSON.stringify(A_DATA));
+assert('A 的 ledgerEntries 已回到本机', JSON.stringify(localValue(store, LEDGER_SHARD)) === JSON.stringify(A_DATA));
 assert('A 的 collectionStore 已回到本机', JSON.stringify(localValue(store, 'collectionStore')) === JSON.stringify(A_COLLECTIONS));
 assert('A 的 sportRuns 已回到本机', JSON.stringify(localValue(store, 'sportRuns')) === JSON.stringify(A_RUNS));
 assert('A 的隔离区已被消费（不残留重复归档）', !store.get('pii-quarantine-A'));
