@@ -7,15 +7,16 @@
  *   · ready  ：读出来了；再分「题库为空」与「筛选没命中」两种空态。
  * 筛选走 `questionBankQuery`：学科始终与体系成对使用（闭集 key 不扁平化）。
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Input } from '@tarojs/components';
-import Taro from '@tarojs/taro';
+import Taro, { useRouter } from '@tarojs/taro';
 import classnames from 'classnames';
 import { appStorage } from '@/utils/appStorage';
 import { useT } from '@/store/language';
 import { runtimeIsEn } from '@/utils/langRuntime';
 import { brandVars, useThemeStore, useThemeMode, themeModeClass } from '@/store/theme';
 import type { ExamSystem, Question } from '@/types/questionBank';
+import { EXAM_SYSTEMS } from '@/types/questionBank';
 import { filterQuestions, examSystemsOf, loadQuestionBank, subjectsOf, knowledgeTagsOf } from '@/data/questionBankQuery';
 import { createQuestionBankRepo } from '@/data/questionBankRepo';
 import { createQuestionBankProgress, type ProgressEntry } from '@/data/questionBankProgress';
@@ -79,6 +80,37 @@ export default function QuestionBankPage() {
   // 题库 / 真题库 两个 tab：历年真题库已并入本页（原先是独立页 pages/papers）
   const [tab, setTab] = useState<'mine' | 'papers'>('mine');
   const copy = QB_PAGE_TEXT[runtimeIsEn() ? 'en' : 'zh'];
+
+  /* 从模考报告跳进来时带筛选（2026-12-03）。
+     参数只做**首次**初始化，之后用户自己的点击不被覆盖（ref 锁，不要用 effect 依赖去追）。
+     一律校验：system 必须在 EXAM_SYSTEMS 里；subject 必须和 system 成对（闭集 key 不扁平化），
+     所以只给 subject 不给 system 时，按「没传」处理而不是硬塞一个空体系。 */
+  const router = useRouter();
+  const queryApplied = useRef(false);
+  useEffect(() => {
+    if (queryApplied.current) return;
+    queryApplied.current = true;
+    const p = (router.params || {}) as Record<string, string | undefined>;
+    const rawSys = typeof p.system === 'string' ? p.system : '';
+    const sys = (EXAM_SYSTEMS as readonly string[]).includes(rawSys) ? (rawSys as ExamSystem) : null;
+    const sub = typeof p.subject === 'string' && p.subject ? p.subject : null;
+    let tg = typeof p.tag === 'string' && p.tag ? p.tag : null;
+    if (tg) {
+      try {
+        tg = decodeURIComponent(tg);
+      } catch {
+        /* 参数不是合法编码就原样用，不要因为解码失败把筛选丢掉 */
+      }
+    }
+    if (!sys) return;
+    setSystem(sys);
+    if (!sub) return;
+    setSubject(sub);
+    if (tg) {
+      setTag(tg);
+      setTagOpen(true);
+    }
+  }, [router.params]);
 
   const load = useCallback(() => {
     setView({ status: 'loading' });
@@ -441,8 +473,10 @@ export default function QuestionBankPage() {
           不加这句的话：用户看到「函数与导数 0/1 未练」，点进去只有一道题，
           练完还是不会 —— 定位到薄弱却没有下一步，闭环是断的。
           为什么只在选中知识点时出现：学科级的「去上课」太泛，指不到具体内容，
-          与其给一个空泛入口，不如在定位到具体知识点时再给。 */}
-      {tag ? (
+          与其给一个空泛入口，不如在定位到具体知识点时再给。
+          为什么还要求 filtered.length > 0：题库为空时 renderBody 的空态里已有一张课堂卡，
+          两张几乎一样的卡片会并排出现（2026-12-03 实测踩到）。 */}
+      {tag && filtered.length > 0 ? (
         <View
           className={styles.classroom}
           onClick={() => void goClassroom()}

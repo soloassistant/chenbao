@@ -159,6 +159,35 @@
 .countItem { flex: 1; padding: $spacing-sm; background: $color-bg-card; border: 1rpx solid $color-card-border; border-radius: $radius-md; text-align: center; }
 .countValue { display: block; font-size: $font-size-xxl; font-weight: $font-weight-semibold; }
 .countLabel { font-size: $font-size-xs; color: $color-text-tertiary; }
+/* 模考结果：本次错在哪些知识点（2026-12-03）
+   模考报告原来只回答「几分」，不回答「哪里不行」—— 这一块补的就是后半句。 */
+.weakBlock {
+  margin-top: $spacing-md;
+  padding: $spacing-md;
+  background: $color-bg-card;
+  border: 1rpx solid $color-card-border;
+  border-radius: $radius-lg;
+}
+.weakTitle {
+  display: block;
+  margin-bottom: 4rpx;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+.weakRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44PX; /* 命中区：整行可点，去题库补这个知识点 */
+  padding: 12rpx 0;
+  border-top: 1rpx solid $color-border;
+  cursor: pointer;
+}
+.weakName { flex: 1; font-size: $font-size-sm; color: $color-text-primary; }
+.weakMeta { font-size: $font-size-xs; color: $color-error-strong; }
+.weakGo { margin-left: 8rpx; font-size: $font-size-md; color: $color-text-tertiary; }
+
 .detailToggle { margin-top: $spacing-sm; font-size: $font-size-sm; color: $color-primary-strong; cursor: pointer; }
 .detailList { margin-top: $spacing-sm; }
 .detailRow { display: block; margin-bottom: 8rpx; font-size: $font-size-xs; line-height: $line-height-normal; color: $color-text-secondary; word-break: break-all; }
