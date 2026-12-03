@@ -176,6 +176,23 @@ const WEB_NEWS_SYSTEM_PROMPT =
 const WEB_SHOPPING_SYSTEM_PROMPT =
   '你是购物比价助手。基于联网检索结果，输出该商品的实时比价：每个平台一行（平台名、价格、关键点与来源链接），最后给出最低价结论与一步建议。必须标注数据来源；检索不到可靠信息时明确写「未能获取实时价格，以下为参考建议」，禁止编造精确价格。';
 
+/**
+ * 结构化比价提示词（P-01 比价数据源，2026-12-03）。
+ * 与 WEB_SHOPPING_SYSTEM_PROMPT 同一纪律，但要求输出**结构化 JSON** 而非自由文本 ——
+ * 前端要渲染成「多平台价 + 来源链接」的比价卡、自由文本做不到。
+ * ⚠️ 免 key：京东/淘宝/拼多多都不给个人主体发 API key，价格来自通义联网检索
+ *   （callLLMWebSearch 读公开商品页），与既有 shopping 比价同一数据源，不新建抓价基建。
+ */
+const PRICE_COMPARE_SYSTEM_PROMPT =
+  '你是购物比价助手。基于联网检索结果，输出该商品的实时比价。只输出 JSON，不要任何额外文字、不要代码块标记。' +
+  '格式：{"title":"商品名(20字内)","rows":[{"platform":"平台名(如 京东/淘宝/拼多多/抖音商城)","price":数字(单位元,只填数字,不要加¥或单位)","note":"关键点(20字内,如 自营/第三方店/需凑单/预售)","source":"该平台商品页链接(https开头,检索不到就留空字符串)"}],"reply":"一句结论(30字内,点名最低价平台)"}\n' +
+  '纪律：①价格必须来自联网检索结果，禁止编造精确价格；②检索不到可靠价格时 rows 返回空数组，reply 写「未能获取实时价格」；③source 只填真实检索到的商品页链接，检索不到就留空，禁止编造链接；④note 只写检索到的事实。';
+
+/** 结构化比价单次最多返回的平台行数（防 LLM 一次 dump 几十行） */
+const MAX_COMPARE_ROWS = 8;
+/** 结构化比价拿不到结果时的诚实兜底（绝不编造价格） */
+const COMPARE_UNAVAILABLE_REPLY = '未能获取实时价格（联网检索不可用或没有可靠结果）。你可以手动记一笔价格，或粘贴商品链接查历史价。';
+
 /** 资讯/热点类意图（命中即走联网检索） */
 const NEWS_SEARCH_INTENT = /热点|新闻|资讯|最近有什么|今天有什么/;
 /** 对比类意图（命中且非 shopping 时走联网检索，同比价纪律） */
@@ -398,6 +415,113 @@ async function webSearchReply(systemPrompt, message) {
     console.warn('[chat] web search failed, keep main-model reply:', err && err.message);
     return null;
   }
+}
+
+/**
+ * 解析 LLM 返回的比价 JSON。
+ * 容错：容忍 markdown 代码块标记（```json ... ```）与前后杂文，只取第一个 { 到最后一个 }。
+ * 任何失败返回空对象（不抛）—— 上层据此走诚实降级，绝不把解析失败伪装成有结果。
+ */
+function parseCompareJson(raw) {
+  if (typeof raw !== 'string' || !raw) return {};
+  try {
+    const cleaned = raw.replace(/```(?:json)?/g, '').trim();
+    const start = cleaned.indexOf('{');
+    const end = cleaned.lastIndexOf('}');
+    if (start < 0 || end <= start) return {};
+    return JSON.parse(cleaned.slice(start, end + 1)) || {};
+  } catch (err) {
+    console.warn('[chat] compare JSON parse failed:', err && err.message);
+    return {};
+  }
+}
+
+/**
+ * 清洗比价行：平台名非空（≤20 字）、价格为有限正数才保留，否则整行丢弃。
+ * note（≤30 字）/ source（须 http(s) 链接）缺失就不带该字段 —— 不编造、不补默认值。
+ */
+function sanitizeCompareRows(rows) {
+  if (!Array.isArray(rows)) return [];
+  const out = [];
+  for (const r of rows) {
+    if (!r || typeof r !== 'object') continue;
+    const platform = String(r.platform || '').trim().slice(0, 20);
+    const price = Number(r.price);
+    if (!platform || !Number.isFinite(price) || price <= 0) continue;
+    const note = String(r.note || '').trim().slice(0, 30);
+    const source = String(r.source || '').trim();
+    out.push({
+      platform,
+      price,
+      ...(note ? { note } : {}),
+      ...(/^https?:\/\//i.test(source) ? { source } : {})
+    });
+  }
+  return out;
+}
+
+/**
+ * 结构化比价（action='compare'，P-01 比价数据源）。
+ *
+ * 为什么单独做一个 action，而不是复用 shopping 意图的联网**文本**回复：
+ *   文本回复只能给人看，前端没法渲染成「多平台价 + 来源」的结构化比价卡。
+ *
+ * 返回 { code, message, data:{ title, rows, reply, sourceCount } }（与 shopping/webSearch 同协议，
+ * 客户端 callFunction 统一解包到 data）。rows 为空 = 诚实降级（LLM 不可用/无可靠结果），
+ * 此时 reply 如实说明，绝不编造价格。
+ */
+async function handlePriceCompare(event, openid) {
+  const query = String((event && event.query) || '').trim();
+  if (!query) return { code: -1, message: 'query required', data: null };
+
+  // 内容安全不能因为「early-return 在 message 校验之前」而被绕过：
+  // compare 同样把用户原文送去联网检索，属于深度合成类目的输入侧，必须过 msgSecCheck。
+  // 违规/校验不可用都返回 code 0 + 空 rows + 看得懂的话（前端不需要区分错误码）。
+  const inputCheck = await securityCheck(query, openid, 'input');
+  if (!inputCheck.ok) {
+    return {
+      code: 0,
+      message: 'ok',
+      data: {
+        title: '',
+        rows: [],
+        reply: inputCheck.reason === 'unavailable' ? CHAT_UNAVAILABLE_REPLY : CHAT_REFUSE_REPLY,
+        sourceCount: 0
+      }
+    };
+  }
+
+  let raw = null;
+  try {
+    raw = await callLLMWebSearch(
+      [
+        { role: 'system', content: PRICE_COMPARE_SYSTEM_PROMPT },
+        { role: 'user', content: query }
+      ],
+      true // jsonMode：要求模型只输出 JSON
+    );
+  } catch (err) {
+    // LLM_WEB_API_KEY 未配置 / 联网检索失败：诚实降级，不假装有比价结果
+    console.warn('[chat] price compare web search failed:', err && err.message);
+  }
+
+  const parsed = parseCompareJson(raw);
+  const rows = sanitizeCompareRows(parsed.rows).slice(0, MAX_COMPARE_ROWS);
+  const reply =
+    rows.length > 0
+      ? sanitizeShoppingReply(String(parsed.reply || ''), query)
+      : sanitizeShoppingReply(COMPARE_UNAVAILABLE_REPLY, query);
+
+  return {
+    code: 0,
+    message: 'ok',
+    data: {
+      title: typeof parsed.title === 'string' ? parsed.title.slice(0, 40) : '',
+      rows,
+      reply,
+      sourceCount: rows.filter((r) => r.source).length
+    }
+  };
 }
 
 /* ------------------------------------------------------------------ */
@@ -694,6 +818,12 @@ exports.main = async (event) => {
     if (existing.data.length === 0) return { affinity: null };
     const affinity = sanitizeAffinity(existing.data[0].affinity);
     return { affinity: affinity.length > 0 ? affinity : null };
+  }
+
+  // P-01 结构化比价（免 key 数据源）：独立分流，不消耗语音额度、不需要 message；
+  // 但仍过内容安全（见 handlePriceCompare 内的 msgSecCheck）。
+  if (action === 'compare') {
+    return handlePriceCompare(event, OPENID);
   }
 
   if (!message) throw new Error('message is required');

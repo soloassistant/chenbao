@@ -229,6 +229,14 @@ jobs:
         # 纯离线（esbuild 就地编译 + wx-server-sdk 内存实现），可安全进 CI。
         run: npm run verify:price-alerts
 
+      - name: 结构化比价回归（P-01 · 免 key）
+        # 守四件：① 平台不给 key 也能比价 —— 价格来自通义联网检索，不接平台 API；
+        # ② 检索不到/解析失败 ⇒ rows 为空 + 如实说明，**绝不编造价格**；
+        # ③ 非法行（空平台/0/负价/javascript: 链接）必须丢掉，且单次最多 8 行；
+        # ④ 历史价只做合规跳转（慢慢买 HistoryLowest?url=），不抓第三方数据。
+        # 纯离线（LLM 用桩，esbuild 就地 bundle + wx-server-sdk 内存实现），可安全进 CI。
+        run: npm run verify:price-compare
+
       - name: 同步冲突回归
         # 守的是「跨设备冲突不再静默覆盖」：classifyPull 判定矩阵、未裁决键不参与推送、
         # 冲突列表合并与裁决入口，以及 21 个同步键在中英文案里都有可读标签（防 storageKey 裸奔）。

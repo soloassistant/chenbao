@@ -1350,6 +1350,20 @@ const zh = {
   'shopping.priceGuard': '价保提示：部分平台支持下单后 7 天内价保，建议在下单前确认该商品的价保规则。',
   'shopping.refuseOrder': '我可以帮你查价、比价和汇总优惠，但下单付款需要你本人在购物平台完成，我不会代替你操作。',
 
+  // —— AI 结构化比价（P-01，免 key：通义联网检索读公开商品页，不接平台 API）——
+  'shopping.compareTitle': 'AI 比价',
+  'shopping.comparePlaceholder': '粘贴商品链接或输入名称',
+  'shopping.compareBtn': '比价',
+  'shopping.compareLoading': '联网比价中…',
+  'shopping.compareHint': '粘贴商品链接可同时查历史价',
+  'shopping.compareEmpty': '输入商品链接或名称，先比价再决定',
+  'shopping.compareFail': '比价暂时不可用，稍后再试',
+  'shopping.compareLowest': '最低',
+  'shopping.compareAdd': '加入清单',
+  'shopping.compareHistory': '查历史价',
+  'shopping.compareHistoryNeedLink': '粘贴商品链接才能查历史价',
+  'shopping.compareH5': 'H5 预览不支持 AI 比价，需用小程序',
+
   /* ---- v1.2 · 订阅锁价与调价（B-*）+ 记忆管理（M-*）+ 注销（C-04）---- */
   'mine.lockTitle': '早鸟锁价',
   'mine.lockBody': '你现在订阅的价格将长期有效。即使未来价格调整，你的续费价格保持不变，直至你主动取消订阅。',

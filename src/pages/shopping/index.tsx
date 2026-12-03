@@ -19,7 +19,9 @@ import {
   apiShoppingClearTargetPrice,
   apiShoppingMarkNotified,
     apiLedgerAdd,
-  type ShoppingItem
+  apiPriceCompare,
+  type ShoppingItem,
+  type PriceCompareResult
 } from '@/services/api';
 import {
   evaluatePriceAlerts,
@@ -30,6 +32,8 @@ import {
 } from '@/utils/price';
 import { canPromptSubscribe, promptPriceAlertSubscribe } from '@/utils/subscribe';
 import { PRICE_ALERT_CONFIGURED } from '@/config/subscribe';
+import { openExternalPage } from '@/utils/externalLink';
+import { manmanbuyHistoryUrl } from '@/utils/priceHistory';
 import FlowNextSteps from '@/components/FlowNextSteps';
 import styles from './index.module.scss';
   /** 记账里「购物」分类的 id（与 data/ledger.ts 的内置分类一致；方向写错会被 addEntry 拒） */
@@ -137,6 +141,15 @@ function ShoppingPage() {
   const [loadFailed, setLoadFailed] = useState(false);
   const [name, setName] = useState('');
   const [targetPrice, setTargetPrice] = useState('');
+  /**
+   * AI 结构化比价（P-01 · 免 key 数据源）。
+   * comparedLink 记录**发起比价时的输入**：用户比完再改输入框时，「查历史价」仍锚定
+   * 卡片里那件商品，而不是跳到新输入的商品（两者混用会给出错误的历史价）。
+   */
+  const [compareQuery, setCompareQuery] = useState('');
+  const [comparedLink, setComparedLink] = useState('');
+  const [comparing, setComparing] = useState(false);
+  const [compareResult, setCompareResult] = useState<PriceCompareResult | null>(null);
   /** 输入弹窗：add = 记一条比价，target = 改心理价位 */
   const [priceDialog, setPriceDialog] = useState<
     { kind: 'add'; item: ShoppingItem } | { kind: 'target'; item: ShoppingItem } | { kind: 'expense'; item: ShoppingItem } | null
@@ -314,6 +327,99 @@ function ShoppingPage() {
     }
   };
 
+  /**
+   * 结构化比价（P-01 · 免 key）：走 chat 云函数 action='compare'，价格来自联网检索。
+   * 失败/无结果一律如实提示，绝不把「没查到」画成「查到了」。
+   * ⚠️ H5 端 chat 不在 RPC 白名单，面板整块替换为诚实说明（见下方 isH5 分支），不会走到这里。
+   */
+  const runCompare = async () => {
+    const q = compareQuery.trim();
+    if (!q) {
+      Taro.showToast({ title: t('shopping.compareEmpty'), icon: 'none' });
+      return;
+    }
+    if (comparing) return;
+    setComparing(true);
+    try {
+      const res = await apiPriceCompare(q);
+      if (!res) {
+        Taro.showToast({ title: t('shopping.compareFail'), icon: 'none' });
+        return;
+      }
+      setCompareResult(res);
+      setComparedLink(/^https?:\/\//i.test(q) ? q : '');
+    } catch (err) {
+      console.error('[ShoppingPage] price compare failed:', err);
+      Taro.showToast({ title: t('shopping.compareFail'), icon: 'none' });
+    } finally {
+      setComparing(false);
+    }
+  };
+
+  /**
+   * 打开外部链接并如实反馈结果（与 sxm / library 同一范式）：
+   * H5 新标签已开就不打扰；小程序只能复制，必须提示「去浏览器打开」，不能点了没反应。
+   */
+  const deliverExternal = async (url: string) => {
+    const result = await openExternalPage(url);
+    if (result === 'opened') return;
+    Taro.showToast({
+      title: result === 'copied' ? t('sxm.copyHint') : t('library.linkFailed'),
+      icon: 'none',
+      duration: 2200
+    });
+  };
+
+  /**
+   * 把比价卡的平台价写进购物清单（接上已有的心理价位 → 晨报降价提醒闭环）。
+   * 同名条目复用，不重复建条目；同平台同价格已记过就跳过（云端 addPrice 不去重）。
+   */
+  const addCompareToList = async () => {
+    if (!compareResult || compareResult.rows.length === 0) return;
+    const itemName = (compareResult.title || compareQuery).trim();
+    if (!itemName) return;
+
+    const existing = list.find((it) => it.name.trim() === itemName);
+    const known = existing ? existing.prices : [];
+    const rows = compareResult.rows.filter(
+      (row) => !known.some((p) => p.platform === row.platform && p.price === row.price)
+    );
+    if (rows.length === 0) {
+      Taro.showToast({ title: t('shopping.priceSaved'), icon: 'none' });
+      return;
+    }
+
+    let item = existing;
+    if (!item) {
+      const added = await apiShoppingAdd({ name: itemName });
+      if (!added) {
+        Taro.showToast({ title: t('common.saveFailed'), icon: 'none' });
+        return;
+      }
+      item = added;
+      setList((prev) => [added, ...prev]);
+    }
+
+    const itemId = item.id;
+    let latest = item.prices;
+    for (const row of rows) {
+      const done = await apiShoppingAddPrice(itemId, row.platform, row.price);
+      if (!done) {
+        // 部分写入也绝不能装作全部成功：提示失败并重新拉取，让用户看到真实清单
+        Taro.showToast({ title: t('common.saveFailed'), icon: 'none' });
+        void load();
+        return;
+      }
+      latest = done.prices;
+    }
+
+    setList((prev) => prev.map((it) => (it.id === itemId ? { ...it, prices: latest } : it)));
+    // 与手动记价同一口径：写入后立即比对心理价位（命中则直接弹降价提醒）
+    if (!runPriceCheck({ ...item, prices: latest })) {
+      Taro.showToast({ title: t('shopping.added'), icon: 'success' });
+    }
+  };
+
   /** PromptModal 确认：按打开时的 kind 分流到原有两个写入路径 */
   const submitPriceDialog = async (raw: string) => {
     if (!priceDialog) return;
@@ -395,6 +501,15 @@ function ShoppingPage() {
     return { total, bought };
   }, [list]);
 
+  /** 比价卡里的最低价（只用于打「最低」标，不参与任何记账口径 —— 成交价永远问用户） */
+  const compareLowest = useMemo(() => {
+    if (!compareResult || compareResult.rows.length === 0) return null;
+    return Math.min(...compareResult.rows.map((row) => row.price));
+  }, [compareResult]);
+
+  /** 历史价跳转地址：只认发起比价时的商品链接（改输入框不影响已出的卡片） */
+  const compareHistoryUrl = manmanbuyHistoryUrl(comparedLink);
+
   // P-03：推广内容与 AI 推荐分离，只取 isAd 的条目进广告区块
   const adEntries = RESULT_ENTRIES.filter((entry) => entry.isAd);
 
@@ -455,6 +570,87 @@ function ShoppingPage() {
       </View>
 
       <ScrollView scrollY className={styles.list}>
+        {/* AI 结构化比价（P-01 · 免 key）：价格来自联网检索，检索不到就明说，绝不填假数字 */}
+        <View className={styles.compareCard}>
+          <View className={styles.compareHead}>
+            <Text className={styles.compareTitle}>{t('shopping.compareTitle')}</Text>
+            <Text className={styles.compareHint}>{t('shopping.compareHint')}</Text>
+          </View>
+
+          {isH5 ? (
+            <Text className={styles.compareNoteText}>{t('shopping.compareH5')}</Text>
+          ) : (
+            <View className={styles.compareBar}>
+              <Input
+                className={styles.compareInput}
+                value={compareQuery}
+                placeholder={t('shopping.comparePlaceholder')}
+                onInput={(e) => setCompareQuery(e.detail.value)}
+                confirmType='search'
+                onConfirm={() => void runCompare()}
+              />
+              <View className={styles.compareBtn} onClick={() => void runCompare()}>
+                <Text className={styles.compareBtnText}>
+                  {comparing ? t('shopping.compareLoading') : t('shopping.compareBtn')}
+                </Text>
+              </View>
+            </View>
+          )}
+
+          {!isH5 && compareResult ? (
+            compareResult.rows.length > 0 ? (
+              <View className={styles.compareResult}>
+                {compareResult.title ? <Text className={styles.compareResultTitle}>{compareResult.title}</Text> : null}
+                {compareResult.rows.map((row, i) => (
+                  <View key={`${row.platform}-${i}`} className={styles.compareRow}>
+                    <View className={styles.compareRowMain}>
+                      <Text className={styles.comparePlatform}>{row.platform}</Text>
+                      {row.note ? <Text className={styles.compareRowNote}>{row.note}</Text> : null}
+                    </View>
+                    <View className={styles.compareRowRight}>
+                      <Text className={styles.comparePrice}>￥{row.price.toLocaleString()}</Text>
+                      {compareLowest === row.price ? (
+                        <Text className={styles.compareLowest}>{t('shopping.compareLowest')}</Text>
+                      ) : null}
+                      {row.source ? (
+                        <Text
+                          className={styles.compareSource}
+                          onClick={() => {
+                            if (row.source) void deliverExternal(row.source);
+                          }}
+                        >
+                          {t('library.blockSource')}
+                        </Text>
+                      ) : null}
+                    </View>
+                  </View>
+                ))}
+                {compareResult.reply ? <Text className={styles.compareReply}>{compareResult.reply}</Text> : null}
+                <View className={styles.compareActions}>
+                  <View className={styles.compareAction} onClick={() => void addCompareToList()}>
+                    {t('shopping.compareAdd')}
+                  </View>
+                  <View
+                    className={compareHistoryUrl ? styles.compareAction : styles.compareActionDisabled}
+                    onClick={() => {
+                      if (!compareHistoryUrl) {
+                        Taro.showToast({ title: t('shopping.compareHistoryNeedLink'), icon: 'none' });
+                        return;
+                      }
+                      void deliverExternal(compareHistoryUrl);
+                    }}
+                  >
+                    {t('shopping.compareHistory')}
+                  </View>
+                </View>
+              </View>
+            ) : (
+              // rows 为空 = 诚实降级：只显示云函数给的说明，不留一张空价格表
+              <Text className={styles.compareReply}>{compareResult.reply}</Text>
+            )
+          ) : null}
+        </View>
+
         {list.length === 0 ? (
           loadFailed ? (
             // 加载失败 ≠ 空清单：文案必须说清是「没读到」而不是「没有」，否则用户

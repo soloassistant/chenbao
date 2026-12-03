@@ -33,6 +33,7 @@
     "verify:h5-auth-data": "node .tools/verify-h5-auth-data.mjs",
     "verify:sxm": "node .tools/verify-sxm-decision.mjs",
     "verify:price-alerts": "node .tools/verify-price-alerts.mjs",
+    "verify:price-compare": "node .tools/verify-price-compare.mjs",
     "verify:sync": "node .tools/verify-sync-conflict.mjs",
     "verify:sync-pull": "node .tools/verify-sync-pull.mjs",
     "verify:image-url": "node .tools/verify-image-url.mjs",

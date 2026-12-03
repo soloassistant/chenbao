@@ -334,3 +334,188 @@ $ad-section-gap: 48rpx;
   font-size: $font-size-xs;
   color: $color-text-secondary;
 }
+/* ---------------- AI 结构化比价（P-01 · 免 key） ----------------
+   颜色全部走 theme.scss 的 $color-*（内部是 --dm-* CSS 变量），暗色自动跟随，
+   不在这里写死白底/黑字。 */
+.compareCard {
+  /* 放在购物清单的 ScrollView 内（.list 已有左右 page-padding），这里只加上下间距 */
+  margin: $spacing-md 0;
+  padding: $spacing-lg;
+  background: $color-bg-card;
+  border-radius: $radius-md;
+  box-shadow: $shadow-card;
+}
+
+.compareHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: $spacing-sm;
+}
+
+.compareTitle {
+  flex-shrink: 0;
+  font-size: $font-size-md;
+  font-weight: $font-weight-medium;
+  color: $color-text-primary;
+}
+
+.compareHint {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  text-align: right;
+}
+
+/* 诚实降级说明（H5 不支持 / 检索不到价格）：不加输入框、不留空表 */
+.compareNoteText {
+  display: block;
+  margin-top: $spacing-sm;
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+  line-height: 1.6;
+}
+
+.compareBar {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  margin-top: $spacing-md;
+}
+
+.compareInput {
+  flex: 1;
+  height: $button-height-md;
+  background: $color-bg-page;
+  border-radius: $radius-button;
+  padding: 0 $spacing-lg;
+  font-size: $font-size-md;
+}
+
+.compareBtn {
+  flex-shrink: 0;
+  min-width: 132rpx;
+  height: $button-height-md;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 $spacing-md;
+  border-radius: $radius-button;
+  background: var(--dm-brand-solid, var(--brand-strong, #{$color-secondary-strong}));
+}
+
+.compareBtnText {
+  color: $color-text-white;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-medium;
+  white-space: nowrap;
+}
+
+.compareResult {
+  margin-top: $spacing-md;
+  padding-top: $spacing-md;
+  border-top: 1rpx solid $color-divider;
+}
+
+.compareResultTitle {
+  display: block;
+  margin-bottom: $spacing-xs;
+  font-size: $font-size-md;
+  font-weight: $font-weight-medium;
+  color: $color-text-primary;
+}
+
+.compareRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-sm;
+  padding: $spacing-sm 0;
+
+  & + & {
+    border-top: 1rpx solid $color-divider;
+  }
+}
+
+.compareRowMain {
+  flex: 1;
+  min-width: 0;
+}
+
+.comparePlatform {
+  font-size: $font-size-sm;
+  font-weight: $font-weight-medium;
+  color: $color-text-primary;
+}
+
+.compareRowNote {
+  display: block;
+  margin-top: 2rpx;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.compareRowRight {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+}
+
+.comparePrice {
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.compareLowest {
+  padding: 2rpx $spacing-xs;
+  border-radius: $radius-xs;
+  background: var(--dm-brand-solid, var(--brand-strong, #{$color-secondary-strong}));
+  color: $color-text-white;
+  font-size: $font-size-xs;
+}
+
+.compareSource {
+  padding: 4rpx 0 4rpx $spacing-xs;
+  font-size: $font-size-xs;
+  color: var(--brand-deep, #{$color-primary-dark});
+  text-decoration: underline;
+}
+
+.compareReply {
+  display: block;
+  margin-top: $spacing-sm;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+  line-height: 1.6;
+}
+
+.compareActions {
+  display: flex;
+  gap: $spacing-md;
+  margin-top: $spacing-md;
+}
+
+.compareAction {
+  flex: 1;
+  height: $button-height-sm;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1rpx solid var(--dm-brand-strong, #{$color-primary-strong});
+  border-radius: $radius-button;
+  color: var(--dm-brand-strong, #{$color-primary-strong});
+  font-size: $font-size-sm;
+}
+
+.compareActionDisabled {
+  flex: 1;
+  height: $button-height-sm;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1rpx solid $color-divider;
+  border-radius: $radius-button;
+  color: $color-text-tertiary;
+  font-size: $font-size-sm;
+}
