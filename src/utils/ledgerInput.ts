@@ -15,6 +15,7 @@
  *   · 金额：必须是 > 0 的有限数，落库前先四舍五入到分（与 data/ledger.ts 一致）
  */
 import { isValidLedgerDate } from './ledgerDate';
+import { roundMoney } from './money';
 
 /** 备注最大长度（与 data/ledger.ts 落库时的截断一致） */
 export const LEDGER_NOTE_MAX = 100;
@@ -74,7 +75,8 @@ export function buildLedgerEntryPayload(input: LedgerEntryInput, today: string):
   return {
     ok: true,
     payload: {
-      amount: Math.round(amount * 100) / 100,
+      // 2026-12-03：取整收口到 utils/money（Math.round(x*100)/100 把 1.005 读成 1.00）
+      amount: roundMoney(amount),
       kind: input.kind,
       categoryId: input.categoryId,
       ...(note ? { note } : {}),
@@ -91,7 +93,10 @@ export function buildLedgerEntryPayload(input: LedgerEntryInput, today: string):
 export function buildLedgerEntryPatch(
   input: LedgerEntryInput,
   prevDate: string
-): { ok: true; patch: { amount: number; categoryId: string; note?: string; date?: string } } | { ok: false; reason: 'amount' | 'date' } {
+): {
+  ok: true;
+  patch: { amount: number; kind: LedgerKind; categoryId: string; note: string; date?: string };
+} | { ok: false; reason: 'amount' | 'date' } {
   const amount = Number(input.amount);
   if (!Number.isFinite(amount) || amount <= 0) return { ok: false, reason: 'amount' };
   const raw = typeof input.date === 'string' ? input.date.trim() : '';
@@ -101,9 +106,19 @@ export function buildLedgerEntryPatch(
   return {
     ok: true,
     patch: {
-      amount: Math.round(amount * 100) / 100,
+      amount: roundMoney(amount),
+      // 2026-12-03：**必须**把 kind 带上 —— 否则编辑时切了「支出/收入」，
+      // 数据层只看到「另一个方向的分类」，判定为方向不一致 ⇒ 返回 null
+      // ⇒ 页面只弹「保存失败」（用户根本不知道是方向不能改）。
+      kind: input.kind,
       categoryId: input.categoryId,
-      ...(note ? { note } : {}),
+      /**
+       * 2026-12-03：note **无条件**带上（空串也要带）。
+       * 改前是 `...(note ? { note } : {})` —— 用户把备注删空时这个 key 直接消失，
+       * 数据层收到 `patch.note === undefined` ⇒ 当成「没改备注」⇒ 旧备注原样保留。
+       * 数据层那边的「清空备注」修复因此被入口吞掉（实测：清空后仍显示「午饭」）。
+       */
+      note,
       ...(raw ? { date: d.date } : {})
     }
   };

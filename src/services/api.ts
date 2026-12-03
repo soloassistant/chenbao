@@ -633,7 +633,8 @@ export function apiLedgerAdd(payload: LedgerAddPayload): Promise<LedgerEntry | n
 }
 export function apiLedgerUpdate(
   id: string,
-  patch: Partial<Pick<LedgerEntry, 'amount' | 'categoryId' | 'note' | 'date'>>
+  // 2026-12-03：支持 kind（编辑时改收支方向，否则只能删了重记）
+  patch: Partial<Pick<LedgerEntry, 'amount' | 'categoryId' | 'note' | 'date' | 'kind'>>
 ): Promise<LedgerEntry | null> {
   return Promise.resolve(ledgerUpdateEntry(id, patch));
 }

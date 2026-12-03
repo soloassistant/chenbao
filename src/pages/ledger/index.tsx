@@ -186,7 +186,14 @@ function LedgerPage() {
     // 2026-12-02：载荷构造走纯函数（utils/ledgerInput.ts）——
     // 页面与数据层用同一套日期/备注判定，避免「页面以为合法、数据层拒绝 ⇒ 只看到『保存失败』」。
     let reason: 'amount' | 'date' | null = null;
-    let patch: { amount: number; categoryId: string; note?: string; date?: string } | null = null;
+    // 2026-12-03：patch 带上 kind（编辑时改方向），note 无条件带（空串=清空备注）
+    let patch: {
+      amount: number;
+      kind: 'expense' | 'income';
+      categoryId: string;
+      note: string;
+      date?: string;
+    } | null = null;
     let payload: LedgerEntryPayload | null = null;
     if (editingId) {
       const r = buildLedgerEntryPatch(

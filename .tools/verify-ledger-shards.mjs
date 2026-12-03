@@ -72,7 +72,11 @@ const Taro = {
     if (item && typeof item === 'object' && !Array.isArray(item) && Object.prototype.hasOwnProperty.call(item, 'data')) return item.data;
     return item;
   },
-  setStorageSync(k, v) { mem.set(k, JSON.stringify({ data: v === undefined ? null : v })); },
+  setStorageSync(k, v) {
+    // 2026-12-03：写失败注入（配额满/存储异常）—— 跨分片搬条目的失败路径必须能被验
+    if (globalThis.__failWriteKey && k === globalThis.__failWriteKey) throw new Error('quota exceeded');
+    mem.set(k, JSON.stringify({ data: v === undefined ? null : v }));
+  },
   removeStorageSync(k) { mem.delete(k); },
   clearStorageSync() { mem.clear(); },
   getStorageInfoSync() { return { keys: Array.from(mem.keys()), currentSize: 0, limitSize: 0 }; }
@@ -127,20 +131,48 @@ async function compileLedger() {
   return sandbox;
 }
 
+/**
+ * 单独编译 utils/ledgerInput.ts —— 2026-12-03 的「备注清空」缺陷就在这里：
+ * 数据层修好了，入口把空 note 吞掉 ⇒ 产品路径上仍然清不掉。必须能脱离页面验。
+ */
+async function compileInput() {
+  const p = path.join(SRC, 'utils', 'ledgerInput.ts');
+  const built = await esbuild.build({
+    stdin: {
+      contents: fs.readFileSync(p, 'utf8') + '\nglobalThis.__input = { buildLedgerEntryPatch, buildLedgerEntryPayload };',
+      loader: 'ts',
+      resolveDir: path.dirname(p)
+    },
+    bundle: true,
+    format: 'iife',
+    platform: 'node',
+    write: false,
+    minify: false,
+    treeShaking: false
+  });
+  const sb = { console: { log: () => {}, warn: () => {}, error: () => {} }, process: { env: {} } };
+  sb.globalThis = sb;
+  vm.createContext(sb);
+  vm.runInContext(built.outputFiles[0].text, sb);
+  return sb.__input;
+}
+
 const LEGACY_KEY = 'ledgerEntries';
 const CATS_KEY = 'ledger-categories';
 const month = (ym) => `ledgerEntries#${ym}`;
 
 let sandbox = null;
 let L = null;
+let IN = null;
 try {
   sandbox = await compileLedger();
   L = sandbox.__ledger;
+  IN = await compileInput();
 } catch (e) {
   console.error('[FAIL] 数据层求值失败：', e && e.message ? e.message : e);
   process.exit(2);
 }
-if (!L || typeof L.addEntry !== 'function') {
+if (!L || typeof L.addEntry !== 'function' || !IN || typeof IN.buildLedgerEntryPatch !== 'function') {
   console.error('[FAIL] 被测导出未就绪 —— harness 没跑到被测逻辑（harness 问题，不是通过）。');
   process.exit(2);
 }
@@ -148,6 +180,8 @@ if (!L || typeof L.addEntry !== 'function') {
 const seed = (k, v) => sandbox.__setMemo(k, v);
 const get = (k) => sandbox.__getMemo(k);
 const keys = () => sandbox.__keys();
+/** 让某个键的写入抛错（模拟配额满/存储异常）；传 null 恢复 */
+const failWrite = (k) => { sandbox.__failWriteKey = k; };
 const resetLedger = () => {
   for (const k of keys()) sandbox.__delMemo(k);
   seed(CATS_KEY, L.DEFAULT_CATEGORIES.map((c) => ({ ...c })));
@@ -323,6 +357,87 @@ t('删掉的条目留下**墓碑**而不是空分片（墓碑要跟着条目走�
   const shard = get(month(MONTH_NOW)) || [];
   return (shard.length === 1 && shard[0].id === e.id && typeof shard[0].deletedAt === 'number')
     || `分片=${JSON.stringify(shard)}`;
+});
+
+/* 2026-12-03：失败路径 + 编辑能力（这批修的都是「页面不报错但账是错的/丢的」） */
+
+t('跨月搬条目时**新分片写失败** ⇒ 账目不丢（改前是先删旧片，失败即消失）', () => {
+  resetLedger();
+  const e = L.addEntry({ amount: 40, kind: 'expense', categoryId: 'cat_food', date: dayIn(MONTH_NOW, 5) });
+  if (!e) return 'addEntry 返回 null';
+  failWrite(month(MONTH_PREV));
+  const moved = L.updateEntry(e.id, { date: dayIn(MONTH_PREV, 5) });
+  failWrite(null);
+  const stillThere = L.loadEntries().some((x) => x.id === e.id);
+  return (moved === null && stillThere) || `moved=${moved === null ? 'null' : 'ok'} 还在=${stillThere}`;
+});
+
+t('跨月搬条目时**旧分片清理失败** ⇒ 读侧仍只有一条（按 id 去重，不重复计账）', () => {
+  resetLedger();
+  // 旧分片里多放一条：否则搬走唯一那条时 writeShard 走的是 removeRaw（不经过 setStorageSync），
+  // 注入的写失败根本不会触发 —— 这条断言就变成了假绿。
+  const other = L.addEntry({ amount: 10, kind: 'expense', categoryId: 'cat_food', date: dayIn(MONTH_NOW, 2) });
+  const e = L.addEntry({ amount: 40, kind: 'expense', categoryId: 'cat_food', date: dayIn(MONTH_NOW, 5) });
+  if (!other || !e) return 'addEntry 返回 null';
+  failWrite(month(MONTH_NOW));
+  const moved = L.updateEntry(e.id, { date: dayIn(MONTH_PREV, 5) });
+  failWrite(null);
+  const visible = L.loadEntries().filter((x) => x.id === e.id);
+  return (!!moved && visible.length === 1 && visible[0].date === dayIn(MONTH_PREV, 5))
+    || `moved=${!!moved} 读侧条数=${visible.length} date=${visible[0] && visible[0].date}`;
+});
+
+t('编辑可以改收支方向（支出 → 收入），分类跟着换', () => {
+  resetLedger();
+  const e = L.addEntry({ amount: 88, kind: 'expense', categoryId: 'cat_food', note: '记错了', date: dayIn(MONTH_NOW, 5) });
+  if (!e) return 'addEntry 返回 null';
+  const u = L.updateEntry(e.id, { kind: 'income', categoryId: 'cat_salary' });
+  if (!u) return 'updateEntry 返回 null（方向仍不能改）';
+  const reread = L.loadEntries().find((x) => x.id === e.id);
+  return (u.kind === 'income' && u.categoryId === 'cat_salary' && u.note === '记错了' && reread && reread.kind === 'income')
+    || `kind=${u.kind} cat=${u.categoryId} note=${u.note} reread=${reread && reread.kind}`;
+});
+
+t('方向与分类不同向 ⇒ 拒绝写入（不产生收支错位的账）', () => {
+  resetLedger();
+  const e = L.addEntry({ amount: 20, kind: 'expense', categoryId: 'cat_food', date: dayIn(MONTH_NOW, 5) });
+  if (!e) return 'addEntry 返回 null';
+  const u = L.updateEntry(e.id, { kind: 'income', categoryId: 'cat_food' });
+  const after = L.loadEntries().find((x) => x.id === e.id);
+  return (u === null && after && after.kind === 'expense') || `u=${u === null ? 'null' : 'ok'} kind=${after && after.kind}`;
+});
+
+t('清空备注：走 buildLedgerEntryPatch 也能真的清掉（改前入口把空串吞了）', () => {
+  resetLedger();
+  const e = L.addEntry({ amount: 25, kind: 'expense', categoryId: 'cat_food', note: '午饭', date: dayIn(MONTH_NOW, 5) });
+  if (!e) return 'addEntry 返回 null';
+  const r = IN.buildLedgerEntryPatch({ amount: '25', kind: 'expense', categoryId: 'cat_food', note: '', date: '' }, e.date);
+  if (!r.ok) return 'patch 构造失败';
+  const u = L.updateEntry(e.id, r.patch);
+  if (!u) return 'updateEntry 返回 null';
+  return u.note === undefined || `备注还在：${u.note}`;
+});
+
+t('1.005 元落库为 1.01（改前 1.00，少 1 分）', () => {
+  resetLedger();
+  const e = L.addEntry({ amount: 1.005, kind: 'expense', categoryId: 'cat_food', date: dayIn(MONTH_NOW, 5) });
+  return (!!e && e.amount === 1.01) || `amount=${e && e.amount}`;
+});
+
+t('录入载荷同样取整到分（builder 与数据层同一口径）', () => {
+  const r = IN.buildLedgerEntryPayload({ amount: '1.005', kind: 'expense', categoryId: 'cat_food' }, dayIn(MONTH_NOW, 5));
+  return (r.ok && r.payload.amount === 1.01) || `amount=${r.ok ? r.payload.amount : 'failed'}`;
+});
+
+t('同 id 的墓碑压过条目（与云端「删除胜过更新」同一口径，防复活）', () => {
+  resetLedger();
+  const e = L.addEntry({ amount: 30, kind: 'expense', categoryId: 'cat_food', date: dayIn(MONTH_NOW, 5) });
+  if (!e) return 'addEntry 返回 null';
+  L.removeEntry(e.id);
+  // 手动把一条同 id 的「活条目」塞进另一个分片 —— 模拟另一端留下的旧副本（且时间戳更新）
+  seed(month(MONTH_PREV), [{ ...e, updatedAt: (e.updatedAt || 0) + 9999 }]);
+  const alive = L.loadEntries().some((x) => x.id === e.id);
+  return alive === false || '墓碑被时间戳更新的旧副本盖掉了（删除会复活）';
 });
 
 /* ------------------------------------------------------------------ *
