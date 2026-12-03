@@ -83,6 +83,8 @@
 }
 
 .imageRemove {
+  // 18px 的删除钮压在缩略图角上，手指按不到；用伪元素把命中区撑到 44PX
+  @include hit-expand-min(44PX, 10PX);
   position: absolute;
   top: 4rpx;
   right: 4rpx;
@@ -276,6 +278,26 @@
   color: $color-text-tertiary;
 }
 
+/* 截图读取失败提示（2026-12-03）：用告警色但比冲突卡轻，只是提醒不是错误 */
+.warnCard {
+  background: rgba(230, 57, 70, 0.06);
+  border: 1rpx solid rgba(230, 57, 70, 0.28);
+  border-radius: $radius-md;
+  padding: $spacing-md;
+  margin-top: $spacing-md;
+}
+
+.warnText {
+  font-size: $font-size-xs;
+  color: #c63a44;
+  line-height: 1.5;
+}
+
+// 深色底上 #c63a44 实测约 3.6:1，12px 文字读不清；用主题里现成的 danger 文字色
+:global(.theme-dark) .warnText {
+  color: var(--dm-danger-text, #ff8a80);
+}
+
 /* 排班冲突检测 */
 .conflictCard {
   background: rgba(230, 57, 70, 0.08);
@@ -309,6 +331,10 @@
 }
 
 .suggestChip {
+  // 这是冲突区的主操作，原来只有 22px 高，手指按不准
+  min-height: 44PX;
+  display: inline-flex;
+  align-items: center;
   padding: 6rpx $spacing-md;
   border-radius: $radius-round;
   background: #c63a44;
@@ -401,6 +427,18 @@
   background: $color-voice-bg;
 }
 
+.checkTap {
+  // 2026-12-03：40rpx（≈20px）的勾选框做点击目标是误触陷阱，
+  // 误触后果是「本该取消的条目被写进日历」。外层给 44PX 命中区，内层视觉不变。
+  width: 44PX;
+  height: 44PX;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin: -8rpx 0 -8rpx -8rpx;
+}
+
 .check {
   width: 40rpx;
   height: 40rpx;
@@ -415,8 +453,9 @@
 }
 
 .checked {
-  background: $color-primary;
-  border-color: $color-primary;
+  // 跟随品牌色（换主题后不能还是橙的）
+  background: var(--brand, #{$color-primary});
+  border-color: var(--brand, #{$color-primary});
 }
 
 .checkIcon {
@@ -467,8 +506,8 @@
 
 .miniTag {
   font-size: $font-size-xs;
-  color: $color-primary-dark;
-  background: rgba(255, 122, 69, 0.12);
+  color: var(--brand-strong, #{$color-primary-strong});
+  background: var(--brand-soft, #{$color-bg-hover});
   border-radius: $radius-xs;
   padding: 2rpx $spacing-sm;
   margin-right: $spacing-sm;
@@ -479,7 +518,7 @@
   width: 100%;
   height: $button-height-md;
   border-radius: $radius-button;
-  background: $gradient-emphasis;
+  background: var(--dm-brand-solid, var(--brand-strong, #{$color-primary-strong}));
   color: $color-text-white;
   font-size: $font-size-md;
   font-weight: $font-weight-semibold;
@@ -489,7 +528,60 @@
   &:active {
     transform: scale(0.96);
     box-shadow: 0 2rpx 8rpx $color-emphasis-shadow-soft;
+    filter: brightness(0.96);
   }
+}
+
+.secondaryButton {
+  @include button-reset;
+  width: 100%;
+  min-height: 44PX;
+  border-radius: $radius-button;
+  background: var(--brand-soft, #{$color-bg-hover});
+  color: var(--brand-strong, #{$color-primary-strong});
+  font-size: $font-size-md;
+  font-weight: $font-weight-medium;
+  border: 1rpx solid var(--brand, #{$color-primary});
+  transition: all $transition-fast;
+
+  &:active {
+    opacity: 0.9;
+    transform: scale(0.98);
+  }
+}
+
+// 字数计：接近上限变告警色（和输入的 2000 上限对应）
+.charCount {
+  display: block;
+  text-align: right;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  margin-top: $spacing-xs;
+}
+
+.charCountWarn {
+  color: $color-warning;
+  font-weight: $font-weight-medium;
+}
+
+.charLimitHint {
+  display: block;
+  font-size: $font-size-xs;
+  color: $color-warning;
+  line-height: 1.5;
+  margin-top: 4rpx;
+}
+
+// 「这次没解析成功，下面是上次的结果」
+.staleNote {
+  display: block;
+  font-size: $font-size-xs;
+  color: $color-warning;
+  background: rgba(230, 57, 70, 0.06);
+  border-radius: $radius-sm;
+  padding: $spacing-xs $spacing-sm;
+  line-height: 1.5;
+  margin-bottom: $spacing-sm;
 }
 
 .historyTitle {

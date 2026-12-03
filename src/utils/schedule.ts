@@ -277,6 +277,41 @@ export interface ConflictInfo {
   suggestions: string[];
 }
 
+/**
+ * 日程按开始时间升序排（返回新数组，不改入参；非法时间排最后）。
+ *
+ * 为什么需要（2026-12-03 日历修复）：`briefing.events` 的数组序 = 落库顺序，
+ * 日历页此前直接按数组序渲染 —— 先加的 17:00 会排在后来加的 09:00 前面；
+ * 而晨报页的「今日时间线」是排过序的，同一份数据两个 tab 顺序不一致。
+ * 收口成纯函数，便于门禁真跑（见 .tools/verify-calendar-day.js）。
+ */
+export function sortEventsByStart<T extends { startTime?: string }>(events: T[]): T[] {
+  const list = Array.isArray(events) ? events : [];
+  return list.slice().sort((a, b) => {
+    const av = a && a.startTime ? dayjs(a.startTime).valueOf() : NaN;
+    const bv = b && b.startTime ? dayjs(b.startTime).valueOf() : NaN;
+    if (!Number.isFinite(av) && !Number.isFinite(bv)) return 0;
+    if (!Number.isFinite(av)) return 1;
+    if (!Number.isFinite(bv)) return -1;
+    return av - bv;
+  });
+}
+
+/**
+ * 手工编辑的时段是否合法：结束时间可空（= 不填），填了就必须晚于开始。
+ *
+ * 为什么必须挡：end <= start 会被原样落库，形成负时长事件 ——
+ * `isOverlap` 的判据是 `as < be && bs < ae`，负时长恒 false ⇒ 冲突条永不出现，
+ * 一键重排也会把它当 0 时长挪来挪去。数据入口挡一次，胜过下游各处防御。
+ */
+export function isValidEventRange(startTime: string, endTime?: string): boolean {
+  const start = dayjs(startTime);
+  if (!start.isValid()) return false;
+  if (!endTime) return true;
+  const end = dayjs(endTime);
+  return end.isValid() && end.valueOf() > start.valueOf();
+}
+
 /** 判断两个时间区间是否重叠（缺省 endTime 按开始时间 + 90 分钟） */
 export function isOverlap(
   aStart: string,

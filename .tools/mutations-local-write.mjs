@@ -31,8 +31,10 @@ export default [
   {
     label: '转存购物清单改回 H5 本地 mock（小程序端条目消失）',
     file: 'src/pages/inbox/index.tsx',
-    from: 'shoppingHits.map((s) => apiShoppingAdd({ name: s.title.slice(0, 30) }).catch(() => null))',
-    to: 'shoppingHits.map((s) => Promise.resolve({ id: s.title, name: s.title })) /* MUT */',
+    // 2026-12-03：转存改成「保留了失败项」的写法后，旧锚点（单行 .catch）已不存在。
+    // 判据不变：只要不再走 apiShoppingAdd（改回本地 mock）就必须被抓。
+    from: 'apiShoppingAdd({ name: s.title.slice(0, 30) })',
+    to: 'Promise.resolve({ id: s.title, name: s.title }) /* MUT */',
     cmd: 'node .tools/verify-local-write.js'
   }
 ];

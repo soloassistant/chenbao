@@ -55,6 +55,82 @@ export const DEFAULT_CATEGORIES: LedgerCategory[] = [
   { id: 'cat_other_inc', name: '其他收入', icon: '📥', kind: 'income' }
 ];
 
+/**
+ * 账单文本 → 支出分类 id（2026-12-03）。
+ *
+ * 为什么收口在数据层：收件箱的账单转存此前把 categoryId 写死成 `cat_subscription`，
+ * 于是外卖、打车、水电费**一律**被记成「订阅」——月度汇总被系统性污染，用户只能逐条手改。
+ * 分类归属是记账域的规则，放在这里，后续截图记账/语音记账等入口能复用同一套判定，
+ * 不用在每个入口各猜一遍。
+ *
+ * 判定顺序即优先级：`京东会员` 要先命中订阅再命中购物，所以订阅排最前。
+ * 匹配不到就落「其他支出」——宁可让用户改一次分类，也不猜一个错分类。
+ * 返回值保证在当前分类表里且方向为支出（用户可能删过内置分类，
+ * `addEntry` 遇到不存在的分类会直接返回 null，等于转存静默失败）。
+ */
+const BILL_CATEGORY_RULES: Array<[string, RegExp]> = [
+  [
+    'cat_subscription',
+    /订阅|会员|月费|年费|续费|包月|套餐|流媒体|iCloud|Netflix|Spotify|YouTube|ChatGPT|Notion|WPS|网盘|爱奇艺|腾讯视频|优酷|网易云|QQ音乐|Apple Music/i
+  ],
+  [
+    'cat_food',
+    /外卖|餐厅|餐馆|饭店|食堂|早餐|午餐|晚餐|夜宵|聚餐|火锅|烧烤|咖啡|奶茶|星巴克|瑞幸|麦当劳|肯德基|必胜客|美团|饿了么|水果|生鲜|food|coffee|restaurant|lunch|dinner/i
+  ],
+  [
+    'cat_transport',
+    /打车|滴滴|出租车|网约车|地铁|公交|高铁|火车|机票|航班|加油|油费|停车|过路|ETC|uber|taxi|metro|train|flight|fuel|parking/i
+  ],
+  [
+    'cat_home',
+    /房租|租金|物业|水费|电费|燃气|取暖|宽带|家政|维修|rent|utility|electricity/i
+  ],
+  [
+    'cat_shopping',
+    /淘宝|天猫|京东|拼多多|超市|商场|购物|服饰|数码|盒马|山姆|Costco|Amazon|taobao|shopping/i
+  ],
+  ['cat_fun', /电影|游戏|演出|话剧|门票|KTV|影院|健身|旅游|酒店|game|movie|cinema|hotel/i]
+];
+
+/** 账单文本 → 分类 id。传 source 一起参与匹配（「支付宝-滴滴出行」靠它命中交通）。 */
+export function guessExpenseCategory(text: string): string {
+  const body = String(text || '');
+  const cats = loadCategories().filter((c) => c && c.kind === 'expense');
+  const has = (id: string) => cats.some((c) => c.id === id);
+  for (const [id, re] of BILL_CATEGORY_RULES) {
+    if (has(id) && re.test(body)) return id;
+  }
+  // 内置 id 可能被用户删掉：依次退到「其他支出」→ 第一个支出分类，保证一定写得进去
+  if (has('cat_other_exp')) return 'cat_other_exp';
+  return cats[0]?.id || 'cat_other_exp';
+}
+
+/**
+ * 账单 → 记账条目（收件箱转存专用，2026-12-03）。
+ *
+ * 两件事必须在数据层做完，不能留给页面：
+ * 1. **分类**：按原文推断，兜底「其他支出」；
+ * 2. **日期**：账单自带 dueDate 就用它（账单月/扣款日才是这笔钱的归属月），
+ *    只有缺日期时才用今天。此前一律写今天，跨月账单会掉进错误月份。
+ */
+export function addEntryFromBill(bill: {
+  title: string;
+  amount: number;
+  dueDate?: string | null;
+  source?: string;
+}): LedgerEntry | null {
+  if (!bill || typeof bill.title !== 'string') return null;
+  const note = `${bill.title}${bill.source ? `（${bill.source}）` : ''}`;
+  return addEntry({
+    amount: bill.amount,
+    kind: 'expense',
+    categoryId: guessExpenseCategory(`${bill.title} ${bill.source || ''}`),
+    note: note.slice(0, 60),
+    // dueDate 非法（模型给出 2026-02-30 之类）就当没有，让 addEntry 用今天兜底
+    date: isValidLedgerDate(bill.dueDate) ? bill.dueDate : undefined
+  });
+}
+
 function readRaw<T>(key: string, fallback: T): T {
   try {
     const v = Taro.getStorageSync(key);

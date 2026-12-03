@@ -3,6 +3,7 @@ import type { LedgerBudget, LedgerCategory, LedgerEntry } from '@/types';
 import {
   addCategory as ledgerAddCategory,
   addEntry as ledgerAddEntry,
+  addEntryFromBill as ledgerAddEntryFromBill,
   ensureCategories as ledgerEnsureCategories,
   exportLedgerData as ledgerExportData,
   loadBudget as ledgerLoadBudget,
@@ -145,9 +146,14 @@ export async function apiUpdateEvent(payload: EventUpdatePayload): Promise<{ ok:
  *  日程/待办的唯一标识是 `_id`，而前端类型与所有写入接口（todoStatus / applyPlan）用的是 `id`。
  *  此前两端形状不一致 —— 小程序端日历渲染 key 为 undefined、编辑/勾选找不到条目。
  *  这里统一补 `id`（H5 本地 mock 本来就有 id，不受影响）。
+ *
+ *  2026-12-03：随请求带上用户城市。小程序端 `user-city` 只存在本机 storage（云函数读不到
+ *  H5 那边的 user_kv），不传的话云端取天气时没有行程就一律回落到北京 —— 非北京用户会
+ *  在微信里看到北京的天气，且毫无提示。空值不传，保持云端「默认北京」的既有行为。
  */
 export function apiGetBriefing(): Promise<Briefing> {
-  return callFunction<Briefing>('getBriefing').then(normalizeBriefingIds);
+  const city = String(Taro.getStorageSync('user-city') || '').trim();
+  return callFunction<Briefing>('getBriefing', city ? { city } : undefined).then(normalizeBriefingIds);
 }
 
 /** 把云端原始文档的 `_id` 归一成前端契约里的 `id`（只补缺失，不覆盖已有值） */
@@ -678,6 +684,15 @@ export function apiLedgerBudget(): Promise<LedgerBudget> {
 }
 export function apiLedgerAdd(payload: LedgerAddPayload): Promise<LedgerEntry | null> {
   return Promise.resolve(ledgerAddEntry(payload));
+}
+/** 账单转存（收件箱）：分类推断 + 日期归一都收口在 data/ledger.ts，页面不再自己拼 */
+export function apiLedgerAddBill(bill: {
+  title: string;
+  amount: number;
+  dueDate?: string | null;
+  source?: string;
+}): Promise<LedgerEntry | null> {
+  return Promise.resolve(ledgerAddEntryFromBill(bill));
 }
 export function apiLedgerUpdate(
   id: string,

@@ -268,6 +268,14 @@ jobs:
         # 纯离线（esbuild 就地编译 + vm 真渲染页面 + 真读 localStorage 落库记录）。
         run: npm run verify:sport-integrity
 
+      - name: 收件箱口径回归
+        # 守三件用户能直接感知的事：①账单转存的分类由数据层按原文推断（页面不得写死
+        # 「订阅」，否则外卖/打车全记成订阅，月度汇总被污染）；②冲突检测每次页面显示
+        # 都重取简报（tabBar 页不卸载，只在 useEffect([]) 拉一次 ⇒ 日历新增日程后漏报）；
+        # ③截图读取失败必须在结果区留痕，不许只 console.warn。
+        # 另含 7 处 UI 回归钉（44px 命中区 / 部分失败不清空 / 空态矛盾 / 右栏时间口径等）。
+        run: npm run verify:inbox
+
       - name: 偏好选位回归
         # 守的是「用户偏好真的改变**集合**，而不是只在已截断的 10 条里改顺序」：
         # 缓存池按 HOTSPOT_POOL_SIZE 扩宽、出口 selectForUser 按偏好 tag 保底选位。
@@ -458,6 +466,12 @@ jobs:
         # weapp 曾走 apiChat 让 LLM 解析「完成了『xxx』」决定改哪一条 → 假完成 / 标错条目。
         # 现在本地写后回读校验 + 云函数按 _id+openid 收敛，页面必须先写后改 UI。
         run: npm run verify:todo
+
+      - name: 日历当日面板回归（翻月 / 排序 / 时段校验 / 假成功）
+        # 守的是四个用户可见形态：翻月后当日面板停在旧月份、当日日程按落库序渲染
+        # （17:00 排在后加的 09:00 前面）、编辑存出负时长事件（isOverlap 恒判不冲突）、
+        # 快速添加写盘失败也弹「已添加」。纯逻辑真执行 + 页面接线断言，无浏览器依赖。
+        run: npm run verify:calendar-day
 
       - name: 崩溃上报回归
         # 守的是「H5 崩了有人知道」：改前上报只挂在 Taro.cloud.callFunction 上，
