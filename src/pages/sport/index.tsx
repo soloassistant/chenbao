@@ -576,7 +576,7 @@ export default function SportPage() {
   return (
     <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>
       {view !== 'recording' ? (
-        <View className={styles.backRow} onClick={handleBack}>
+        <View className={styles.backRow} {...pressableProps(t('sport.backBriefing'))} onClick={handleBack}>
           <Text className={styles.backIcon}>‹</Text>
           <Text className={styles.backText}>
             {view === 'home' ? t('sport.backBriefing') : t('sport.backSport')}
@@ -598,6 +598,7 @@ export default function SportPage() {
               真正征询发生在点「开始」时（ensureHealthConsent） */}
           <Text
             className={healthOk ? `${styles.healthRow} ${styles.healthRowOn}` : styles.healthRow}
+            {...pressableProps(healthOk ? t('health.statusGranted') : t('health.statusPrompt'))}
             onClick={toggleHealthConsent}
           >
             {healthOk ? t('health.statusGranted') : t('health.statusPrompt')}
@@ -650,6 +651,7 @@ export default function SportPage() {
           {/* 最近一次 */}
           <View
             className={styles.card}
+            {...pressableProps(t('sport.viewDetail'))}
             onClick={() => {
               if (!lastRun) return;
               setDetailId(lastRun.id);
@@ -980,6 +982,7 @@ export default function SportPage() {
                 <View
                   key={r.id}
                   className={styles.listRow}
+                  {...pressableProps(`${formatKm(r.distanceM)} km · ${t('sport.viewDetail')}`)}
                   onClick={() => {
                     setDetailId(r.id);
                     setView('detail');
