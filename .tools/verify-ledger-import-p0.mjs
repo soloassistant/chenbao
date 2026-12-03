@@ -79,6 +79,9 @@ export const apiShoppingAddPrice = async () => null;
 export const apiShoppingSetTargetPrice = async () => null;
 export const apiShoppingClearTargetPrice = async () => null;
 export const apiShoppingMarkNotified = async () => null;
+/* 2026-12-03：购物页新增 AI 比价（chat action=compare）⇒ 桩必须跟上页面真实 import，
+   否则「编译求值购物页价格解析」这条老断言会因 No matching export 整条红掉。 */
+export const apiPriceCompare = async () => null;
 export default {};
 `;
 

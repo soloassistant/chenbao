@@ -1305,6 +1305,20 @@ export const en: Record<LangKey, string> = {
   'shopping.priceGuard': 'Price protection: some platforms offer 7-day price protection. Check the rules before ordering.',
   'shopping.refuseOrder': 'I can compare prices and summarize deals, but you must place and pay for the order yourself.',
 
+  // — AI structured price compare (P-01, keyless: Qwen web search reads public product pages, no platform API) —
+  'shopping.compareTitle': 'AI Compare',
+  'shopping.comparePlaceholder': 'Paste a product link or type a name',
+  'shopping.compareBtn': 'Compare',
+  'shopping.compareLoading': 'Comparing online…',
+  'shopping.compareHint': 'Paste a product link to also check price history',
+  'shopping.compareEmpty': 'Enter a product link or name to compare before deciding',
+  'shopping.compareFail': 'Price compare is unavailable right now, try later',
+  'shopping.compareLowest': 'Lowest',
+  'shopping.compareAdd': 'Add to list',
+  'shopping.compareHistory': 'Price history',
+  'shopping.compareHistoryNeedLink': 'Paste a product link to check price history',
+  'shopping.compareH5': 'AI price compare is unavailable in H5 preview; use the mini program',
+
   /* ---- v1.2 · 订阅锁价与调价（B-*）+ 记忆管理（M-*）+ 注销（C-04）---- */
   'mine.lockTitle': 'Early-bird price lock',
   'mine.lockBody': 'The price you subscribe at stays valid. Even if prices change, your renewal price stays the same until you cancel.',
