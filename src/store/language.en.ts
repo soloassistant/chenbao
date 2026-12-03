@@ -1794,6 +1794,8 @@ export const en: Record<LangKey, string> = {
   'sport.geoWaiting': 'Locating…',
   'sport.geoDenied': 'Location denied — time only',
   'sport.geoUnsupported': 'No location here — time only',
+  'sport.foregroundHint': 'Keep this page in front while recording — screen lock or switching apps stops distance tracking',
+  'sport.backgroundWarn': 'You left this page — distance for that stretch may be missing',
   'onb.skip': 'Skip',
   'onb.prev': 'Back',
   'onb.next': 'Next',

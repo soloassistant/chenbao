@@ -121,6 +121,17 @@
   color: $color-text-tertiary;
 }
 
+/* 记录中「保持前台」提示：H5 锁屏/切后台会停掉采样，距离会静默停涨。
+   放在数据卡下面而不是藏进帮助里 —— 这是记录中唯一会让人白跑的情况。 */
+.foregroundHint {
+  display: block;
+  margin: $spacing-sm 0 0;
+  font-size: $font-size-xs;
+  line-height: 1.5;
+  color: $color-text-tertiary;
+  text-align: center;
+}
+
 /* 健康数据单独同意的状态行（见 services/healthConsent.ts） */
 .healthRow {
   display: flex;

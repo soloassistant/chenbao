@@ -595,6 +595,47 @@
   @include text-ellipsis-multi(2);
 }
 
+/* ---- 运动块（F74d）----
+   整行是点击区（进运动页）：min-height 44PX 走实尺寸，不用透明外扩 ——
+   外扩会压到下一条（命中区门禁 2026-11-28 的判定口径）。 */
+.sportRow {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  min-height: 44PX;
+  padding: $spacing-xs 0;
+}
+
+.sportRowText {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+  flex: 1;
+  // 少了 min-width:0，长文案（如「距离未记录」+ 长日期）会把右侧箭头挤出卡片
+  min-width: 0;
+}
+
+.sportRowGoal {
+  font-size: $font-size-sm;
+  font-weight: $font-weight-medium;
+  color: $color-text-primary;
+  line-height: $line-height-normal;
+  @include text-ellipsis-multi(1);
+}
+
+.sportRowLast {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  line-height: $line-height-normal;
+  @include text-ellipsis-multi(1);
+}
+
+.sportRowArrow {
+  font-size: $font-size-lg;
+  color: $color-text-tertiary;
+  flex-shrink: 0;
+}
+
 /* 今日情报：来源标注已随平铺条目迁往 IntelGroupCard 的 itemSource（2026-10-22），
    本文件不再保留 .digestSource —— 死样式会误导后来者以为这里还渲染来源行 */
 .intelNote {

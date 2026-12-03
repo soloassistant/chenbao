@@ -11,6 +11,9 @@ import SafeImage from '@/components/SafeImage';
 import HabitGuardBar from '@/components/HabitGuardBar';
 import PlanProposalCard from '@/components/PlanProposalCard';
 import { nextId, readPlan, writePlan } from '@/data/dailyPlan';
+import { buildSportBrief, dayPeriod, formatDuration, formatKm, readGoalKm, readRuns } from '@/data/sport';
+import type { SportBrief } from '@/data/sport';
+import { hasHealthConsent } from '@/services/healthConsent';
 import { BriefingSkeleton } from '@/components/Skeleton';
 import BurstBanner from '@/components/BurstBanner';
 import { NAV_MAIN, NAV_MORE, type Item as NavItem } from '@/components/DesktopNav';
@@ -224,6 +227,11 @@ function BriefingPage() {
      （briefing/index.tsx:80-88），于是「下午记了一笔、晚上重开晨报仍看不到」，
      且用户无从得知。独立 state + 每次 useDidShow 重读，语义才对。 */
   const [ledgerBrief, setLedgerBrief] = useState<TodayBrief | null>(null);
+  /** 运动快照（F74d）：与 briefing 解耦的独立 state，每次 useDidShow 同步重读本地。
+   *  为什么不同步塞进 briefing：运动数据在本地 storage（sportRuns），进 briefing 缓存
+   *  会被当日快照冻住 —— 早上跑完步，中午回到晨报还是「本周 0 次」。
+   *  null 语义：**一条记录都没有，或健康数据同意已撤回** ⇒ 整块不渲染。 */
+  const [sportBrief, setSportBrief] = useState<SportBrief | null>(null);
   /** 视频新闻（B站热榜第 1 条）：与 briefing 解耦的独立 state。
    *  为什么不并进 getBriefing 的 payload：视频源（B站榜单 API）与 RSS/LLM 情报是
    *  两套抓取链路，并进 payload 会让任一侧失败互相牵连；且它免登录、可被 H5 静态站
@@ -683,6 +691,10 @@ function BriefingPage() {
    */
   useDidShow(() => {
     stopSpeak();
+    // 运动（F74d）：同步读本地 storage，零网络零异步 —— 与自选股/记账同一时机，
+    // 保证「跑完步回到晨报」能看到本周数字变化，而不是被当日缓存冻住。
+    // ★ 撤回健康数据单独同意后必须整块不出现：闸门放在这里，不能只靠运动页自己藏。
+    setSportBrief(hasHealthConsent() ? buildSportBrief(readRuns(), readGoalKm(), Date.now()) : null);
     // 2026-11-03（自选股 P0 次因）：从自选股管理页返回时重读，而不是只在挂载时读一次。
     {
       const codes = getWatchlist();
@@ -1293,6 +1305,10 @@ function BriefingPage() {
     setIsSpeaking(true);
   };
 
+  /** 运动块「最近一次」的时间标签：12/2 傍晚（与运动页同格式，不另起一套写法） */
+  const sportLastWhen = (ts: number): string =>
+    `${new Date(ts).getMonth() + 1}/${new Date(ts).getDate()} ${t(`sport.period.${dayPeriod(ts)}`)}`;
+
   return (
     <View className={`${styles.page} ${themeModeClass(resolved)}`} style={brandVars(theme, resolved)}>
       {/* 桌面端左侧栏（≥1024px 才显示，移动端 display:none）：真实 tabBar 路由，全部走
@@ -1700,6 +1716,49 @@ function BriefingPage() {
                   </View>
                 );
               })}
+            </View>
+          ) : null}
+
+          {/* 运动（F74d —— PRD §4.8「单向流入晨报」的第五条）：有记录才出现，
+              撤回健康数据单独同意后整块消失。只读，晨报不写回运动数据。
+              点击进运动页（二级页 ⇒ navigateTo，不是 switchTab）。 */}
+          {sportBrief ? (
+            <View className={styles.section}>
+              <View className={styles.sectionHeader}>
+                <Text className={styles.sectionIcon}>🏃</Text>
+                <Text className={styles.sectionTitle}>{t('sport.title')}</Text>
+                <Text className={styles.sectionCount}>
+                  {sportBrief.weekCount > 0
+                    ? t('sport.weekTimes', { km: sportBrief.weekKm.toFixed(1), n: sportBrief.weekCount })
+                    : t('sport.weekEmpty')}
+                </Text>
+              </View>
+              <View
+                className={styles.sportRow}
+                {...pressableProps(`${t('sport.title')} · ${t('sport.viewDetail')}`)}
+                onClick={() => Taro.navigateTo({ url: '/pages/sport/index' })}
+              >
+                <View className={styles.sportRowText}>
+                  <Text className={styles.sportRowGoal}>
+                    {t('sport.goal', { km: sportBrief.goalKm })}
+                    {' · '}
+                    {sportBrief.remainKm > 0
+                      ? t('sport.goalRemain', { km: sportBrief.remainKm.toFixed(1) })
+                      : t('sport.goalDone')}
+                  </Text>
+                  {sportBrief.last ? (
+                    <Text className={styles.sportRowLast}>
+                      {t('sport.latest', { when: sportLastWhen(sportBrief.last.startedAt) })}
+                      {' · '}
+                      {/* 距离未知只报时长：把「没测到」写成 0.00 公里就是编数据 */}
+                      {sportBrief.last.distanceM === null
+                        ? `${formatDuration(sportBrief.last.durationSec)} · ${t('sport.distanceUnknown')}`
+                        : `${formatKm(sportBrief.last.distanceM)} km · ${formatDuration(sportBrief.last.durationSec)}`}
+                    </Text>
+                  ) : null}
+                </View>
+                <Text className={styles.sportRowArrow}>›</Text>
+              </View>
             </View>
           ) : null}
 

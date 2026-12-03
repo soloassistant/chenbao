@@ -631,6 +631,139 @@ if (app) {
     );
   }
 
+  /* ═══════════════ SI-4：晨报「运动」区块（F74d） ═══════════════
+   * 守两件事：
+   *   (a) 快照口径 —— 无记录返回 null（不占位）、距离未知不得变成 0、
+   *       周统计只算距离已知（与运动页 `weeklyStat` 同口径）；
+   *   (b) 接线 —— 撤回健康数据同意后不渲染、只读不写回、位置在待办之后收藏之前。 */
+  const briefSrc = fs.readFileSync(path.join(SRC, 'pages', 'briefing', 'index.tsx'), 'utf8');
+  const nowMs = Date.UTC(2026, 1, 4, 9, 0, 0); // 2026-02-04（周三，本周起点 02-02）
+  const runThisWeek = {
+    id: 'run_this_week',
+    startedAt: Date.UTC(2026, 1, 3, 7, 0, 0),
+    durationSec: 1680,
+    distanceM: 5020,
+    distanceKnown: true,
+    samples: [],
+    source: 'gps'
+  };
+  const runTimerOnly = {
+    id: 'run_timer_only',
+    startedAt: Date.UTC(2026, 1, 2, 7, 0, 0),
+    durationSec: 1800,
+    distanceM: 0,
+    distanceKnown: false,
+    samples: [],
+    source: 'timer'
+  };
+  const runLastMonth = {
+    id: 'run_last_month',
+    startedAt: Date.UTC(2026, 0, 10, 7, 0, 0),
+    durationSec: 900,
+    distanceM: 2000,
+    distanceKnown: true,
+    samples: [],
+    source: 'gps'
+  };
+
+  const emptyBrief = Sport.buildSportBrief([], 30, nowMs);
+  t('SI-4a 一条记录都没有 ⇒ 快照为 null（晨报整块不渲染，不显示「本周 0 km」）', emptyBrief === null, emptyBrief);
+
+  const staleBrief = Sport.buildSportBrief([runLastMonth], 30, nowMs);
+  t(
+    'SI-4b 上周跑过、本周没跑 ⇒ 仍然出块（本周 0 次），不整块消失',
+    staleBrief !== null && staleBrief.weekCount === 0 && staleBrief.weekKm === 0 && staleBrief.last !== null,
+    staleBrief ? `weekCount=${staleBrief.weekCount} weekKm=${staleBrief.weekKm}` : 'null'
+  );
+
+  const timerBrief = Sport.buildSportBrief([runTimerOnly], 30, nowMs);
+  t(
+    'SI-4c 距离未知的记录 ⇒ last.distanceM === null（不许变成 0 交给界面）',
+    timerBrief !== null && timerBrief.last !== null && timerBrief.last.distanceM === null,
+    timerBrief && timerBrief.last ? `distanceM=${timerBrief.last.distanceM}` : 'null'
+  );
+
+  const mixedBrief = Sport.buildSportBrief([runThisWeek, runTimerOnly], 30, nowMs);
+  t(
+    'SI-4d 周统计只算距离已知的记录（与运动页 weeklyStat 同口径）',
+    mixedBrief !== null && mixedBrief.weekCount === 1 && Math.abs(mixedBrief.weekKm - 5.02) < 1e-6,
+    mixedBrief ? `count=${mixedBrief.weekCount} km=${mixedBrief.weekKm}` : 'null'
+  );
+
+  t(
+    'SI-4e 晨报把健康数据同意作为渲染闸门（撤回后整块不出现）',
+    /hasHealthConsent\(\)\s*\?\s*buildSportBrief\(/.test(briefSrc),
+    '找不到 hasHealthConsent() ? buildSportBrief('
+  );
+
+  const lastIdx = briefSrc.indexOf('sportRow');
+  const lastBlock = lastIdx >= 0 ? briefSrc.slice(lastIdx, lastIdx + 1800) : '';
+  t(
+    'SI-4f 晨报对「距离未知」只报时长 + 「距离未记录」，不出现 0.00',
+    lastBlock.includes("t('sport.distanceUnknown')") && /distanceM === null/.test(lastBlock),
+    lastBlock === '' ? '没找到运动块渲染' : '距离未知分支缺失'
+  );
+
+  t(
+    'SI-4g 晨报只读不写回运动数据（不调用 saveRun / writeGoalKm / removeRun）',
+    !/saveRun\(|writeGoalKm\(|removeRun\(/.test(briefSrc),
+    '晨报页出现了写回运动数据的调用'
+  );
+
+  const idxTodo = briefSrc.indexOf("t('briefing.sectionTodo')");
+  const idxSport = briefSrc.indexOf('styles.sportRow');
+  const idxFav = briefSrc.indexOf("t('briefing.sectionFav')");
+  t(
+    'SI-4h 运动块位置：待办之后、收藏之前（工作安排仍是第一面主角）',
+    idxTodo > 0 && idxSport > idxTodo && idxFav > idxSport,
+    `todo=${idxTodo} sport=${idxSport} fav=${idxFav}`
+  );
+
+  /* ═══════════════ SI-5：记录中切后台的诚实提示（2026-12-03） ═══════════════
+   * H5 锁屏/切后台会停掉 watchPosition 采样，距离从此**静默**不再增长。
+   * 要求：① 记录中有常驻提示；② 真监听 visibilitychange，回来时明确告知；
+   *       ③ 只提示，不按时间补距离（补出来的就是编的）；④ 中英都有，英文不留中文。 */
+  const enDict = fs.readFileSync(path.join(SRC, 'store', 'language.en.ts'), 'utf8');
+  const zhDict = fs.readFileSync(path.join(SRC, 'store', 'language.ts'), 'utf8');
+  const sportPageSrc = fs.readFileSync(path.join(SRC, 'pages', 'sport', 'index.tsx'), 'utf8');
+
+  t(
+    'SI-5a 记录中的「保持前台」提示中英各一份',
+    zhDict.includes("'sport.foregroundHint'") && enDict.includes("'sport.foregroundHint'"),
+    `zh=${zhDict.includes("'sport.foregroundHint'")} en=${enDict.includes("'sport.foregroundHint'")}`
+  );
+  t(
+    'SI-5b 切后台告警中英各一份',
+    zhDict.includes("'sport.backgroundWarn'") && enDict.includes("'sport.backgroundWarn'"),
+    `zh=${zhDict.includes("'sport.backgroundWarn'")} en=${enDict.includes("'sport.backgroundWarn'")}`
+  );
+  t(
+    'SI-5c 记录中真的渲染了常驻提示（不是只加了文案键）',
+    /styles\.foregroundHint[\s\S]{0,80}t\('sport\.foregroundHint'\)|t\('sport\.foregroundHint'\)[\s\S]{0,80}styles\.foregroundHint/.test(
+      sportPageSrc
+    ),
+    '找不到 foregroundHint 的渲染'
+  );
+
+  const visStart = sportPageSrc.indexOf("addEventListener('visibilitychange'");
+  const visBlockStart = sportPageSrc.lastIndexOf('useEffect(', visStart);
+  const visBlock = visStart > 0 && visBlockStart > 0 ? sportPageSrc.slice(visBlockStart, visStart) : '';
+  t(
+    'SI-5d 真监听 visibilitychange（锁屏只触发它，不触发 Taro 页面生命周期）',
+    visStart > 0,
+    '找不到 visibilitychange 监听'
+  );
+  t(
+    'SI-5e 离开 ≥10 秒才告警（否则暂停/切一下就弹，变成噪音）',
+    /10_000|10000/.test(visBlock),
+    visBlock === '' ? '没找到监听块' : '看不到 10 秒阈值'
+  );
+  t(
+    'SI-5f 切后台只提示、不补距离（不调 saveRun / buildRunRecord）',
+    visBlock !== '' && !/saveRun\(|buildRunRecord\(/.test(visBlock),
+    visBlock === '' ? '没找到监听块' : '监听块里出现了落库调用'
+  );
+
   /* ═══════════════ 汇总 ═══════════════ */
   console.log('\n── 运动模块门禁（诚实边界与口径一致性） ──');
   for (const c of cases) {
