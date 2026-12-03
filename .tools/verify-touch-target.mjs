@@ -306,10 +306,40 @@ const EXPR = `(async ()=>{
 //   ⇒ 量到的数字是「遮罩 + 页面」的混合值，与真实页面无关。
 const legalSrc = fs.readFileSync(path.join(ROOT, 'src', 'data', 'legal-consent.ts'), 'utf8');
 const legalConsentVersion = (legalSrc.match(/LEGAL_CONSENT_VERSION\s*=\s*'([^']+)'/) || [])[1] || '';
-const INIT = path.join(os.tmpdir(), `touch-init-${process.pid}.js`);
-fs.writeFileSync(INIT, `${fs.readFileSync(path.join(ROOT, '.tools', 'cdp-probe-session.js'), 'utf8')}
+const INIT_BASE = `${fs.readFileSync(path.join(ROOT, '.tools', 'cdp-probe-session.js'), 'utf8')}
 try{localStorage.setItem('onboarded-v2', JSON.stringify({data:true}));
-localStorage.setItem('privacy-consent', JSON.stringify({data:{agreed:true,version:${JSON.stringify(legalConsentVersion)},time:Date.now()}}));}catch(e){}`);
+localStorage.setItem('privacy-consent', JSON.stringify({data:{agreed:true,version:${JSON.stringify(legalConsentVersion)},time:Date.now()}}));}catch(e){}`;
+
+/**
+ * 晨报页的**日程种子**（2026-12-03）。
+ *
+ * 为什么要种：这个门禁一直跑「空数据页」——晨报没有任何日程/待办时，「今日日程」区块
+ * 整块不渲染 ⇒ 里面的「设为习惯」等控件**根本没被量过**。实测该控件 46×18px（远低于 44），
+ * 门禁却始终报「新增 0」：不是它合规，是它不存在。
+ *
+ * 只对 briefing 注入：其他页（日历等）种子会改变版面，等于把同一份基线换成另一套输入，
+ * 容易把「与本次改动无关的旧缺陷」算进来。
+ */
+const PLAN_SEED = `try{
+  var d=new Date(),p=function(n){return(n<10?'0':'')+n};
+  var today=d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());
+  var at=function(h,m){return today+'T'+p(h)+':'+p(m)+':00'};
+  localStorage.setItem('dailyPlanStore', JSON.stringify({data:{events:[
+    {id:'tt-evt-1',title:'项目晨会',startTime:at(9,0),endTime:at(9,30),location:'3F 会议室 A',status:'confirmed',source:'manual',createTime:d.toISOString()},
+    {id:'tt-evt-2',title:'产品评审：日程块改版与冲突排班',startTime:at(14,0),endTime:at(15,30),location:'线上 · 腾讯会议',status:'confirmed',source:'manual',createTime:d.toISOString()},
+    {id:'tt-evt-3',title:'客户电话',startTime:at(18,30),endTime:at(19,0),status:'confirmed',source:'manual',createTime:d.toISOString()}
+  ],todos:[
+    {id:'tt-todo-1',title:'交周报',dueDate:today,status:'confirmed',source:'AI 新增'},
+    {id:'tt-todo-2',title:'整理发票',status:'confirmed',source:'AI 新增'}
+  ]}}));
+}catch(e){}`;
+
+/** 按页生成注入脚本：briefing 额外带日程种子 */
+function initFor(page) {
+  const file = path.join(os.tmpdir(), `touch-init-${process.pid}-${page.replace(/[^a-z0-9]/gi, '_')}.js`);
+  fs.writeFileSync(file, page.indexOf('briefing') >= 0 ? INIT_BASE + PLAN_SEED : INIT_BASE);
+  return file;
+}
 
 function waitServer(tries = 40) {
   return new Promise((resolve) => {
@@ -337,7 +367,7 @@ if (!(await waitServer())) { console.log('SKIP：静态服务没起来'); server
 const probe = (page, width) => new Promise((resolve) => {
   const child = spawn(process.execPath, [
     PROBE, `http://127.0.0.1:${PORT}/#/${page}`, String(width), '844',
-      '--init-script', INIT, '--dismiss-splash', '--expr', EXPR, '--wait', '3000',
+      '--init-script', initFor(page), '--dismiss-splash', '--expr', EXPR, '--wait', '3000',
       // ★ 2026-11-27：等**网络静默**再量 —— 页面"画完"不等于"数据到齐"：
       //   异步数据到达前后同一页量到的元素数能差一倍以上（晨报页 4 vs 14）。
       // 外部源（天气/行情/图片）也一并屏蔽：它们落地与否会改变版式 ⇒ 同样是噪声。
@@ -404,7 +434,10 @@ for (const page of PAGES) {
   }
 }
 
-try { fs.rmSync(INIT, { force: true }); } catch { /* ignore */ }
+// 清掉本次为各页生成的注入脚本（按页生成，逐个删；失败无所谓，都在 tmp 里）
+for (const page of PAGES) {
+  try { fs.rmSync(initFor(page), { force: true }); } catch { /* ignore */ }
+}
 server.kill();
 
 next.total = Object.values(next.counts).reduce((a, b) => a + b, 0);

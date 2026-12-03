@@ -47,7 +47,7 @@ import {
 import type { LocateFailReason } from '@/utils/permission';
 import { useUserStore } from '@/store/user';
 import { brandVars, useThemeStore, useThemeMode, themeModeClass } from '@/store/theme';
-import { dayKey, formatEventTime } from '@/utils/date';
+import { dayKey, formatEventTime, isDateOnly } from '@/utils/date';
 import { logActivity } from '@/utils/activityLog';
 import { computeAdaptive } from '@/utils/adaptive';
 import { formatAlert } from '@/utils/price';
@@ -937,6 +937,19 @@ function BriefingPage() {
     if (finishing) logActivity('✅', `完成待办：${title.slice(0, 14)}`);
   };
 
+  /**
+   * 点日程行 → 日历 tab（2026-12-03 巡检：同一列表里待办可点、日程点了没反应，
+   * 是明确的死区）。日历页默认选中「今天」，日程本来就在今天，因此无需传参；
+   * 编辑入口在日历页（点事件行可改时间/地点），不在这里重复造一套编辑器。
+   */
+  const handleOpenCalendar = () => {
+    // tabBar 页只能 switchTab（navigateTo 会直接抛错）
+    Taro.switchTab({ url: '/pages/calendar/index' }).catch(() => {
+      // 失败不静默：用户点了没反应会以为是应用卡死
+      Taro.showToast({ title: t('common.navFailed'), icon: 'none' });
+    });
+  };
+
   /** PRO 角标 / 免费档 CTA 点击：直达「会员中心」（2026-10-26 从「我的」页拆出） */
   const handleGoSubscribe = () => {
     Taro.navigateTo({ url: '/pages/membership/index' }).catch((err) => {
@@ -985,13 +998,21 @@ function BriefingPage() {
   };
 
   const todayEvents = (briefing?.events || []).filter((e) => dayjs(e.startTime).isSame(dayjs(), 'day'));
-  /** 今日时间线：今日日程 + 今日到期待办，按时间排序（用户需求：待办并入今日日程） */
+  /**
+   * 今日时间线：今日日程 + 今日到期待办，按时间排序（用户需求：待办并入今日日程）。
+   *
+   * ⚠️ 2026-12-03（日程块 UI 巡检）：待办的 dueDate 可能**只有日期**（AI 提取的形状）。
+   *   `hasTime:false` 的条目不能按 00:00 参与排序 —— 否则「交周报」会排到 09:00 的
+   *   会议之前，时间列还显示成「00:00」，读起来像「这条任务在半夜」。
+   *   所以：有时刻的按时间升序在前，无时刻（全天）的排在当天最后。
+   */
   const todaySchedule = [
     ...todayEvents.map((e) => ({
       kind: 'event' as const,
       id: e.id,
       title: e.title,
       time: e.startTime,
+      hasTime: true,
       location: e.location
     })),
     ...(briefing?.todos || [])
@@ -1005,9 +1026,16 @@ function BriefingPage() {
         id: todo.id,
         title: todo.title,
         time: todo.dueDate,
+        hasTime: !isDateOnly(todo.dueDate),
         location: undefined as string | undefined
       }))
-  ].sort((a, b) => dayjs(a.time).valueOf() - dayjs(b.time).valueOf());
+  ].sort((a, b) => {
+    if (a.hasTime !== b.hasTime) return a.hasTime ? -1 : 1;
+    return dayjs(a.time).valueOf() - dayjs(b.time).valueOf();
+  });
+  /** 时间线里已经出现的待办 id：下方「待办」区不再重复列一遍（同一条待办一屏出现两次） */
+  const timelineTodoIds = new Set(todaySchedule.filter((item) => item.kind === 'todo').map((item) => item.id));
+  const laterTodos = (briefing?.todos || []).filter((todo) => !timelineTodoIds.has(todo.id));
 
   /**
    * 今日「接下来」的那条日程（对标 Sunsama / Structured / Motion 的 Now/Next 头部）：
@@ -1065,23 +1093,32 @@ function BriefingPage() {
    */
   const displayName = profile?.nickname && !profile.nickname.includes('@') ? profile.nickname : '';
 
-  const headerGreeting = !briefing
-    ? // 数据未到（首帧骨架期）：只说时间基调，**不能**断言「今天没有安排」——
+  /**
+   * 2026-12-03（日程块 UI 巡检实测）：原来把「时间基调 + 接下来哪条」拼成一个标题，
+   * 长日程名下在 390 视口被撑成 **5 行 / 212px**（占首屏 25%），把今日日程整块挤出首屏
+   * （第一行日程的 top≈748px）。现在：
+   *   标题 = 只有时间基调（+昵称），恒为一行；
+   *   事实（接下来 / 已结束 / 剩余待办）下移为一行副标题，单行省略。
+   * 事实分支一个不少（C4 门禁仍按三个 greet.* 键校验），只是换了承载位置。
+   */
+  const headerGreeting = greetingBase;
+  const headerSubline = !briefing
+    ? // 数据未到（首帧骨架期）：事实副行留空，**不能**断言「今天没有安排」——
       // 那是把「还没加载」谎报成「确实没安排」，与本次修的问候语问题同源。
-      greetingBase
+      ''
     : nextEventToday
-      ? `${greetingBase} · ${t('greet.next', {
+      ? t('greet.next', {
           time: dayjs(nextEventToday.startTime).format('HH:mm'),
           title: nextEventToday.title
-        })}`
+        })
       : todayEvents.length > 0
-        ? `${greetingBase} · ${t('greet.allDone')}`
+        ? t('greet.allDone')
         : pendingTodayTodos > 0
-          ? `${greetingBase} · ${t('greet.todoOnly', { n: pendingTodayTodos })}`
+          ? t('greet.todoOnly', { n: pendingTodayTodos })
           : // 2026-10-30：没有安排时**不再往标题里追加「今天没有安排」**。
             // 下面那张概览卡（hasAnyPlan 为假时）已经写着「今天没有日程和待办 · 情报 3 条」，
             // 标题再补一句就是同一件事说两遍，还把标题顶成两行。
-            greetingBase;
+            '';
   /**
    * 首屏「有没有东西可看」的唯一判据 —— contentFade 只在它为真时挂载。
    * ⚠️ 情报（briefing.intel）必须计入：它渲染在 contentFade 内部（见 sectionIntel），
@@ -1458,6 +1495,9 @@ function BriefingPage() {
             <Text className={styles.greeting}>
               {displayName ? `${displayName}，${headerGreeting}` : headerGreeting}
             </Text>
+            {/* 事实副行：接下来哪条 / 今天已结束 / 还剩 N 个待办。单行省略 ——
+                长日程名不再把标题顶成 5 行（2026-12-03 巡检实测 212px → 一行） */}
+            {headerSubline ? <Text className={styles.headerSubline}>{headerSubline}</Text> : null}
             <View className={styles.dateRow}>
               <Text className={styles.date}>
                 {lang === 'en' ? dayjs().format('MMM D') : dayjs().format('M月D日')}{' '}
@@ -1630,13 +1670,16 @@ function BriefingPage() {
               ) : null}
             </View>
             <View className={styles.overviewStats}>
+              {/* 概览四格用短标签：320 宽英文下格子只有 ~66px，
+                  「Today's Schedule / Today Briefing Intel」会折成两行、把数字块顶高（2026-12-03 实测）。
+                  中文文案保持不变，只把英文换成能单行放下的词。 */}
               <View className={styles.overviewStat}>
                 <Text className={styles.overviewNum}>{todaySchedule.length}</Text>
-                <Text className={styles.overviewLabel}>{t('briefing.sectionToday')}</Text>
+                <Text className={styles.overviewLabel}>{t('briefing.statSchedule')}</Text>
               </View>
               <View className={styles.overviewStat}>
                 <Text className={styles.overviewNum}>{pendingTodayTodos}</Text>
-                <Text className={styles.overviewLabel}>{t('briefing.sectionTodo')}</Text>
+                <Text className={styles.overviewLabel}>{t('briefing.statTodo')}</Text>
               </View>
               <View className={styles.overviewStat}>
                 <Text className={styles.overviewNum}>{doneTodayCount}</Text>
@@ -1645,7 +1688,7 @@ function BriefingPage() {
               <View className={styles.overviewStat}>
                 <Text className={styles.overviewNum}>{intelFailed ? '—' : intelCount}</Text>
                 <Text className={styles.overviewLabel}>
-                  {intelFailed ? t('briefing.intelFailedShort') : t('briefing.sectionIntel')}
+                  {intelFailed ? t('briefing.intelFailedShort') : t('briefing.statIntel')}
                 </Text>
               </View>
             </View>
@@ -1688,26 +1731,10 @@ function BriefingPage() {
                   </View>
                 </View>
               ) : null}
-              {/* P1-G 本周复盘卡片：紧随负载条（同区块内），样式沿用 .loadBar 系列写法 */}
-              {weeklyReview ? (
-                <View className={styles.weekCard}>
-                  <Text className={styles.weekTitle}>{t('briefing.weekTitle')}</Text>
-                  <Text className={styles.weekStat}>{t('briefing.weekTodosDone', { n: weeklyReview.todosDone })}</Text>
-                  <Text className={styles.weekStat}>{t('briefing.weekEvents', { n: weeklyReview.eventCount })}</Text>
-                  {(weeklyReview.keywords || []).length > 0 ? (
-                    <View className={styles.weekKeywordRow}>
-                      <Text className={styles.weekKeywordLabel}>{t('briefing.weekKeywords')}</Text>
-                      <View className={styles.weekChips}>
-                        {(weeklyReview.keywords || []).map((kw) => (
-                          <Text key={kw} className={styles.weekChip}>
-                            {kw}
-                          </Text>
-                        ))}
-                      </View>
-                    </View>
-                  ) : null}
-                </View>
-              ) : null}
+              {/* P1-G 本周复盘卡片：放在今日列表之后（2026-12-03 巡检）——
+                  原来紧随负载条 ⇒ 114px 的卡夹在标题与第一条日程之间，
+                  390×844 上第一条日程被它顶到首屏外。复盘是「回看」，日程是「今天」，
+                  顺序应当是先今天、后回看；内容与样式都没改，只换了位置。 */}
               {todaySchedule.map((item) => {
                 const done = item.kind === 'todo' && doneIds.has(item.id);
                 return (
@@ -1718,10 +1745,13 @@ function BriefingPage() {
                       // 参考稿「当前/下一个」橙色竖条：只标真实算出的 nextEventToday
                       item.kind === 'event' && nextEventToday && item.id === nextEventToday.id && styles.eventItemNext
                     )}
-                    onClick={item.kind === 'todo' ? () => handleToggleTodo(item.id, item.title) : undefined}
+                    onClick={item.kind === 'todo' ? () => handleToggleTodo(item.id, item.title) : handleOpenCalendar}
                   >
                     <View className={styles.timeBlock}>
-                      <Text className={styles.time}>{dayjs(item.time).format('HH:mm')}</Text>
+                      {/* 只有日期的待办没有时刻：显示「全天」而不是编造 00:00（2026-12-03 巡检） */}
+                      <Text className={classnames(styles.time, !item.hasTime && styles.timeAllDay)}>
+                        {item.hasTime ? dayjs(item.time).format('HH:mm') : t('briefing.allDay')}
+                      </Text>
                     </View>
                     <View className={styles.eventBody}>
                       {item.kind === 'todo' ? (
@@ -1741,21 +1771,45 @@ function BriefingPage() {
                   </View>
                 );
               })}
+              {/* P1-G 本周复盘卡片：紧随今日列表之后（2026-12-03 巡检改位置）——
+                  内容/样式未改，只是不再插在标题与第一条日程之间（114px 卡把首条日程顶出首屏）。 */}
+              {weeklyReview ? (
+                <View className={styles.weekCard}>
+                  <Text className={styles.weekTitle}>{t('briefing.weekTitle')}</Text>
+                  <Text className={styles.weekStat}>{t('briefing.weekTodosDone', { n: weeklyReview.todosDone })}</Text>
+                  <Text className={styles.weekStat}>{t('briefing.weekEvents', { n: weeklyReview.eventCount })}</Text>
+                  {(weeklyReview.keywords || []).length > 0 ? (
+                    <View className={styles.weekKeywordRow}>
+                      <Text className={styles.weekKeywordLabel}>{t('briefing.weekKeywords')}</Text>
+                      <View className={styles.weekChips}>
+                        {(weeklyReview.keywords || []).map((kw) => (
+                          <Text key={kw} className={styles.weekChip}>
+                            {kw}
+                          </Text>
+                        ))}
+                      </View>
+                    </View>
+                  ) : null}
+                </View>
+              ) : null}
             </View>
           ) : null}
 
           
 
-          {briefing && (briefing.todos?.length ?? 0) > 0 ? (
+          {/* 待办区只列**没进今日时间线**的（未排期 / 以后到期）。
+              2026-12-03 巡检：原来列全量 ⇒ 今天的待办在同一屏出现两次
+              （时间线一次、这里一次），区块计数还把重复算进去。 */}
+          {briefing && laterTodos.length > 0 ? (
             <View className={styles.section}>
               <View className={styles.sectionHeader}>
                 <Text className={styles.sectionIcon}>✅</Text>
                 <Text className={styles.sectionTitle}>{t('briefing.sectionTodo')}</Text>
                 <Text className={styles.sectionCount}>
-                  {briefing.todos?.length ?? 0} {t('common.itemCount')}
+                  {laterTodos.length} {t('common.itemCount')}
                 </Text>
               </View>
-              {(briefing.todos || []).map((todo) => {
+              {laterTodos.map((todo) => {
                 const done = doneIds.has(todo.id);
                 return (
                   <View

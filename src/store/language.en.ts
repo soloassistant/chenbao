@@ -484,6 +484,8 @@ export const en: Record<LangKey, string> = {
   'community.sampleBadge': 'Sample',
   'community.sampleNote': 'Posts marked "Sample" are built-in display content, not real user posts.',
   'common.saveFailed': 'Failed to save, please try again',
+  // 页面跳转失败（tab 切换/路由异常）：不能静默 —— 用户点了没反应会以为卡死
+  'common.navFailed': 'Could not open the page, please retry',
   'community.postPlaceholder': 'Share today\'s progress, e.g. "mastered 10 words today"…',
   'community.postButton': 'Post',
   'community.postedH5': 'Published to your cloud account',
@@ -673,6 +675,8 @@ export const en: Record<LangKey, string> = {
 
   'briefing.sectionToday': "Today's Schedule",
   'briefing.sectionTodo': 'To-dos',
+  // 只有日期、没有时刻的待办在时间线里的占位（不编造 00:00）
+  'briefing.allDay': 'All day',
   'briefing.favToTodo': 'Add as to-do',
   'briefing.favToTodoDone': 'Added',
   'briefing.favToTodoDup': 'Already in to-dos',
@@ -681,6 +685,10 @@ export const en: Record<LangKey, string> = {
   'briefing.sectionOverview': 'Today at a Glance',
   'briefing.leanOverview': 'No events or todos today · {n} brief items',
   'briefing.statDone': 'Done',
+  // 概览四格专用短标签：必须单行放得下（320 宽每格 ~66px，原 "Today's Schedule"/"Today Briefing Intel" 会折行）
+  'briefing.statSchedule': 'Schedule',
+  'briefing.statTodo': 'To-dos',
+  'briefing.statIntel': 'Intel',
   'briefing.todayCountLine': '{n} items today',
   'briefing.navToday': 'Today',
   'briefing.navInbox': 'Inbox',
