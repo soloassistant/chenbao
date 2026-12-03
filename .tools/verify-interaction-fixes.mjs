@@ -1568,10 +1568,12 @@ if (typeof feedMod.feedRetryDelay === 'function') {
     r({ source: '源9', ref: 9 }).url === undefined);
   ok('M103c ref=10（候选池确有 10 条）⇒ 仍不给 url',
     r({ source: '源10', ref: 10 }).url === undefined);
-  ok('M103d ref 与自述来源不一致 ⇒ 不给 url',
-    r({ source: '源1', ref: 3 }).url === undefined);
-  ok('M103e 自述来源不在素材来源集合内（编造来源）⇒ 不给 url',
-    r({ source: '不存在媒体', ref: 1 }).url === undefined);
+  // 2026-12-03（推送审计 S7）：ref 才是模型声明的素材编号；自述 source 冲突时以 ref 为准，
+  // 保留链接并把展示来源改写成素材真实来源（旧行为直接丢 url，付费档因此不可点原文）。
+  ok('M103d ref 与自述来源不一致 ⇒ 仍按 ref 给 url，并把来源改成素材真实来源',
+    r({ source: '源1', ref: 3 }).url === 'https://example.com/3' && r({ source: '源1', ref: 3 }).source === '源3');
+  ok('M103e 自述来源编造 ⇒ 仍按 ref 给 url，来源以素材为准',
+    r({ source: '不存在媒体', ref: 1 }).url === 'https://example.com/1' && r({ source: '不存在媒体', ref: 1 }).source === '源1');
   ok('M103f 无 ref / ref=0 ⇒ 不给 url',
     r({ source: '源1' }).url === undefined && r({ source: '源1', ref: 0 }).url === undefined);
   ok('M103g 来源归一容错（空白差异不算不同来源）',
@@ -1612,8 +1614,10 @@ if (typeof feedMod.feedRetryDelay === 'function') {
   const g = (it) => intelUrl.resolveIntelUrl(it, pool, (u) => String(u));
   ok('M104d 组内条目 ref 同源 ⇒ 有 url',
     g({ source: '源3', ref: 3 }).url === 'https://example.com/3');
-  ok('M104e 组内条目无 ref / 来源不符 ⇒ 无 url',
-    g({ source: '源3' }).url === undefined && g({ source: '源1', ref: 3 }).url === undefined);
+  ok('M104e 组内条目无 ref ⇒ 无 url；ref 有效但来源不符 ⇒ 按 ref 回填',
+    g({ source: '源3' }).url === undefined
+      && g({ source: '源1', ref: 3 }).url === 'https://example.com/3'
+      && g({ source: '源1', ref: 3 }).source === '源3');
 }
 
   /* M105（2026-11-27 学习页重组）：语言学习 / 学科学习 两条赛道 + 百词斩式词汇记忆。

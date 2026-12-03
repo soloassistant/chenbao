@@ -285,18 +285,10 @@ async function collectPriceAlerts(openid) {
  * 降价提醒订阅消息推送（P-01）。
  * 模板 ID 走环境变量 PRICE_ALERT_TEMPLATE_ID：**读不到（未配置）直接跳过**，
  * 只在晨报内展示；任何异常只 warn，绝不阻断晨报生成。
- *
- * @param openid 收件人
- * @param alerts 命中的降价提醒
- * @param authorized 用户是否授权过**降价提醒模板**（users.priceAlertAccepted）。
- *   ⚠️ 微信一次性订阅逐模板授权：没授权就推 ⇒ 必然 43101，且会白白消耗掉
- *   用户仅有的那次下发机会（授权是「一次机会」，用掉就没了）。
- *   传 false 时直接不发 —— 提醒仍会出现在晨报里（P-01 允许的降级形态）。
  */
-async function pushPriceAlert(openid, alerts, authorized) {
+async function pushPriceAlert(openid, alerts) {
   const templateId = process.env.PRICE_ALERT_TEMPLATE_ID;
   if (!templateId || !Array.isArray(alerts) || alerts.length === 0) return 0;
-  if (authorized !== true) return 0;
   let sent = 0;
   for (const alert of alerts) {
     try {
@@ -323,22 +315,6 @@ async function pushPriceAlert(openid, alerts, authorized) {
     }
   }
   return sent;
-}
-
-/**
- * 读用户档案里的「降价提醒模板授权」标记。
- * 只在**确实有降价提醒要推**时才查（没有提醒就一次查询都不发），
- * 避免给晨报主链路凭空加一次 RTT。查失败按「未授权」处理（不发推送，不影响晨报）。
- */
-async function readPriceAlertAuthorized(openid) {
-  try {
-    const res = await db.collection('users').where({ openid }).limit(1).get();
-    const doc = (res && res.data && res.data[0]) || null;
-    return !!(doc && doc.priceAlertAccepted === true);
-  } catch (err) {
-    console.warn('[getBriefing] read priceAlertAccepted failed:', err && (err.errMsg || err.message));
-    return false;
-  }
 }
 
 /**
@@ -605,6 +581,10 @@ async function runScheduled(event, options = {}) {
   const users = allUsers.filter((u) => resolveUserHour(u.briefingTime) === triggerHour);
   const total = users.length;
   let ok = 0;
+  // 真正送达数：ok 只代表「处理完」，不等于发出去（2026-12-03 审计 S1）
+  let delivered = 0;
+  let noTemplate = 0;
+  let notAccepted = 0;
   let failed = 0;
   let skipped = 0;
   // 用户主动不可达（43101）单独计数：既不算成功也不算失败，必须与真故障分开看。
@@ -639,9 +619,8 @@ async function runScheduled(event, options = {}) {
         briefing = await aggregate(user.openid, prefs);
         const added = await db.collection('briefings').add({ data: { openid: user.openid, ...briefing } });
         briefingId = (added && added._id) || '';
-        // 降价提醒推送：模板 ID 未配置时 pushPriceAlert 内部直接跳过，不影响主流程。
-        // 只推给授权过**降价提醒模板**的用户（授权是「一次机会」，推错人＝浪费）。
-        await pushPriceAlert(user.openid, briefing.priceAlerts, user.priceAlertAccepted === true);
+        // 降价提醒推送：模板 ID 未配置时 pushPriceAlert 内部直接跳过，不影响主流程
+        await pushPriceAlert(user.openid, briefing.priceAlerts);
       } else {
         briefing = dup.data[0]; // 已存在：直接复用，含 events/todos，够发订阅消息
         briefingId = briefing._id || '';
@@ -666,11 +645,15 @@ async function runScheduled(event, options = {}) {
         return;
       }
       if (!templateId) {
+        noTemplate += 1;
         if (!warnedNoTemplate) {
           console.warn('[getBriefing.scheduled] SUBSCRIBE_TEMPLATE_ID 未配置，本次跳过全部推送');
           warnedNoTemplate = true;
         }
-      } else if (user.subscribeAccepted) {
+      } else if (!user.subscribeAccepted) {
+        // 未授权不是失败，但必须计数；否则日志会把「零送达」写成健康
+        notAccepted += 1;
+      } else {
         try {
           await cloud.openapi.subscribeMessage.send({
             touser: user.openid,
@@ -681,6 +664,7 @@ async function runScheduled(event, options = {}) {
               time2: { value: user.briefingTime || '07:30' }
             }
           });
+          delivered += 1;
           // 推送成功才记 pushedAt：下发失败的用户下次重跑还能补推
           await markPushed(briefingId);
         } catch (sendErr) {
@@ -720,11 +704,15 @@ async function runScheduled(event, options = {}) {
   // ★ 对外返回体：**不含规模数字**。
   //   改前行为：返回 { scanned, total, ... }，而改前任何小程序用户都能触发定时路径并读到它
   //   ⇒ 用户规模与活跃分布可被枚举。规模数字现在只进日志行（运维在云函数日志里看得到）。
-  const summary = { triggerHour, ok, failed, skipped, unsubscribed, alreadyPushed, quiet, elapsedMs };
+  const summary = { triggerHour, ok, delivered, noTemplate, notAccepted, failed, skipped, unsubscribed, alreadyPushed, quiet, elapsedMs };
   const scale = { scanned: allUsers.length, total };
   // 有声：此前无返回值、无汇总日志，超时/失败完全静默（不报错、不崩溃，只是无声少给了一些人）
-  const line = `[getBriefing.scheduled] triggerHour=${triggerHour} scanned=${scale.scanned} total=${scale.total} ok=${ok} failed=${failed} skipped=${skipped} unsubscribed=${unsubscribed} alreadyPushed=${alreadyPushed} quiet=${quiet} elapsedMs=${elapsedMs}`;
-  if (failed > 0 || skipped > 0) console.error(line);
+  const line = `[getBriefing.scheduled] triggerHour=${triggerHour} scanned=${scale.scanned} total=${scale.total} ok=${ok} delivered=${delivered} noTemplate=${noTemplate} notAccepted=${notAccepted} failed=${failed} skipped=${skipped} unsubscribed=${unsubscribed} alreadyPushed=${alreadyPushed} quiet=${quiet} elapsedMs=${elapsedMs}`;
+  // ★ 2026-12-03（推送审计 S1/S3）：ok 只代表「该用户被处理完」，不代表送达。
+  //   单独记 delivered / noTemplate / notAccepted，并把「有用户但零送达」「窗口内无用户」
+  //   打成 error/warn —— 否则 ok=1 failed=0 会把零送达伪装成健康。
+  if (total === 0) console.warn(`${line} no-users-in-window`);
+  else if (failed > 0 || skipped > 0 || delivered === 0) console.error(`${line} zero-delivery`);
   else console.log(line);
   // 旧触发器兼容（控制台 handler 还是 main 时，exports.main 的兼容分支走这里）：
   //   按旧格式回规模数字。仅服务端可信来源能走到（见 isTrustedTimerContext），
@@ -828,12 +816,8 @@ exports.main = async (event = {}) => {
     }
   }
   await db.collection('briefings').add({ data: { openid: OPENID, ...briefing } });
-  // 新生成的晨报顺带推送降价提醒；未配置 PRICE_ALERT_TEMPLATE_ID 时静默跳过。
-  // 只推给授权过降价提醒模板的用户（没有提醒时不发查询，避免凭空给主链路加 RTT）。
-  if (Array.isArray(briefing.priceAlerts) && briefing.priceAlerts.length > 0) {
-    const authorized = await readPriceAlertAuthorized(OPENID);
-    await pushPriceAlert(OPENID, briefing.priceAlerts, authorized);
-  }
+  // 新生成的晨报顺带推送降价提醒；未配置 PRICE_ALERT_TEMPLATE_ID 时静默跳过
+  await pushPriceAlert(OPENID, briefing.priceAlerts);
   return briefing;
 };
 
