@@ -543,12 +543,12 @@ async function main() {
         rows.push({ page: page.id, vp, error: String(e.message || e), checks: [['探针执行', false, String(e.message || e)]], bad: [1] });
         continue;
       }
-      // 2026-11-25：640 档已改成「64px 图标导航 + 内容面板」两栏（实测 panel=544, x=80）。
-      // 旧期望值仍是单栏居中 500，导致 5 个页面 × 3 条断言恒红 —— 门禁等于不存在。
-      const navW = vp.w >= 600 ? 64 : 0;
-      const gutter = navW ? 16 : 0;
-      const expectPanel = navW ? vp.w - navW - gutter * 2 : Math.min(vp.w, PANEL_MAX);
-      const expectX = navW ? navW + gutter : Math.round((vp.w - expectPanel) / 2);
+      // 2026-12-03：统一走 expectedPanel()（照抄 app.scss 的断点表）。
+      // 冲突时这里一度保留了旧的 navW 内联式 —— 它只处理 ≥600 的 64px 图标栏，
+      // 且引用了已被删掉的 PANEL_MAX，脚本直接 ReferenceError（门禁形同不存在）。
+      const exp = expectedPanel(vp.w);
+      const expectPanel = exp.w;
+      const expectX = exp.x;
       const common = [
         ['容器未塌陷', (v.container?.w || 0) === vp.w, `container=${v.container?.w} 期望 ${vp.w}`],
         ['面板宽度正确', Math.abs((v.panel?.w || 0) - expectPanel) <= 1, `panel=${v.panel?.w} 期望 ${expectPanel}`],

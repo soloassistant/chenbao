@@ -49,8 +49,10 @@ export default [
   },
   {
     // 英文词典漏一个键 ⇒ 英文界面直接显示键名原文
+    // 2026-12-03：锚点改到 language.en.ts —— 英文词典已从 language.ts 拆出，
+    // 旧锚点在拆分后 0 次命中，变异会以「锚点找不到」本身失败（假红）。
     label: '英文词典漏键',
-    file: 'src/store/language.ts',
+    file: 'src/store/language.en.ts',
     from: "  'travel.copyFailed': 'Copy failed, please retry'",
     to: "  'travel.copyFailedX': 'Copy failed, please retry'",
     cmd: 'node .tools/verify-travel.mjs'
@@ -85,6 +87,15 @@ export default [
     label: '删掉「行程为规则生成」声明（变成冒充实时攻略）',
     file: 'src/pages/travel/index.tsx',
     from: "          <Text className={styles.conclusionNote}>{t('travel.disclaimer')}</Text>\n",
+    to: '',
+    cmd: 'node .tools/verify-travel.mjs'
+  },
+  {
+    // 出发日期不做逐字段回比 ⇒ 2026-02-30 被 Date 静默进位成 3 月 2 日，
+    // 用户填的日期与日历里写入的日期不是同一天（2026-12-03 修的缺陷的回归锚点）
+    label: '出发日期不做严格校验（2 月 30 日被静默进位）',
+    file: 'src/utils/travelPlan.ts',
+    from: '  if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return null;',
     to: '',
     cmd: 'node .tools/verify-travel.mjs'
   },

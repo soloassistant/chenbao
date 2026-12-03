@@ -20,6 +20,7 @@ import {
   buildItinerary,
   buildRisks,
   estimateBudget,
+  parseStartDate,
   planToText,
   recommendDestinations
 } from '@/utils/travelPlan';
@@ -175,22 +176,12 @@ export default function TravelPage() {
    *  2026-12-03：按用户填的「出发日期」落库，不再一律从今天算。 */
   const handleAddToCalendar = useCallback(() => {
     if (!selected || plans.length === 0) return;
-    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(startDate.trim());
-    const y = m ? Number(m[1]) : NaN;
-    const mo = m ? Number(m[2]) : NaN;
-    const da = m ? Number(m[3]) : NaN;
-    const start = new Date(y, mo - 1, da);
-    // 逐字段回比：2026-13-40 / 2026-02-30 会被 Date 静默进位，不能让它们混过去
-    const valid =
-      !!m &&
-      start.getFullYear() === y &&
-      start.getMonth() === mo - 1 &&
-      start.getDate() === da;
-    if (!valid) {
+    // 严格解析（拒 2026-02-30 这类会被 Date 静默进位的输入），失败就明确提示
+    const start = parseStartDate(startDate);
+    if (!start) {
       Taro.showToast({ title: t('travel.dateInvalid'), icon: 'none' });
       return;
     }
-    start.setHours(9, 0, 0, 0);
     const plan = readPlan();
     for (const day of plans) {
       const d = new Date(start);
@@ -611,7 +602,7 @@ export default function TravelPage() {
               className={styles.startInput}
               value={startDate}
               maxlength={10}
-              placeholder="YYYY-MM-DD"
+              placeholder='YYYY-MM-DD'
               onInput={(e) => setStartDate(e.detail.value)}
             />
           </View>

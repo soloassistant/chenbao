@@ -419,6 +419,24 @@ const DEST_LIST = DESTS.TRAVEL_DESTINATIONS;
   );
 }
 
+/* ── A26：出发日期必须真校验（2026-12-03）──
+   「加入日历」此前一律从今天 09:00 起写，选 7 月出行也落在 12 月；
+   换成用户填的日期后，又不能让 `new Date('2026-02-30')` 这类输入静默进位 ——
+   用户看到的日期与日历里的日期必须是同一天。 */
+{
+  const cases = [
+    ['2026-07-01', true],
+    ['2026-02-30', false],
+    ['2026-13-01', false],
+    ['2026-7-1', false],
+    ['', false]
+  ];
+  const bad = cases
+    .filter(([v, ok]) => (PLAN.parseStartDate(v) !== null) !== ok)
+    .map(([v]) => v || '(空)');
+  t('A26 出发日期严格校验（拒绝 2 月 30 日 / 13 月等会被 Date 进位的输入）', bad.length === 0, bad.join(','));
+}
+
 /* ───────────────────────── B 组：真浏览器 ───────────────────────── */
 
 const CHROME_CANDIDATES = [

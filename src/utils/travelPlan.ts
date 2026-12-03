@@ -734,6 +734,25 @@ export interface TravelPlan {
   checklist: ChecklistItem[];
 }
 
+/**
+ * 解析「出发日期」YYYY-MM-DD（2026-12-03）。
+ *
+ * 为什么不能直接 `new Date(input)`：`2026-02-30` 会被静默进位成 3 月 2 日、
+ * `2026-13-01` 会变成 2027-01-01 —— 用户看着自己填的日期，日历里却写到了别的日子。
+ * 这里严格到**逐字段回比**，只有真实存在的日期才放行；返回时间已归一到当天 09:00。
+ */
+export function parseStartDate(input: string): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(input || '').trim());
+  if (!m) return null;
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  const dt = new Date(y, mo - 1, d);
+  if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return null;
+  dt.setHours(9, 0, 0, 0);
+  return dt;
+}
+
 /** 把整份方案转成可复制文本（分享/导出用，不依赖页面组件）。 */
 export function planToText(plan: TravelPlan, lang: 'zh' | 'en'): string {
   const zh = lang === 'zh';
