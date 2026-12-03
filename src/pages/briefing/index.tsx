@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Button, Image } from '@tarojs/components';
+import { View, Text, Button, ScrollView, Image } from '@tarojs/components';
 import Taro, { usePullDownRefresh, useDidShow, useDidHide, useShareAppMessage } from '@tarojs/taro';
 import { pressableProps } from '@/utils/a11y';
 import dayjs from 'dayjs';
@@ -71,7 +71,9 @@ import type { LangKey } from '@/store/language';
 import { readPrefs } from '@/utils/prefs';
 // 天气展示收口（2026-12-03）：图标/文案/穿衣建议都从 weatherView 取，
 // 不在页面里各拼一套（英文模式曾因数据层写死中文而整句出中文）
-import { dressAdvice, formatWeatherLine, weatherIcon, weatherSpeech } from '@/utils/weatherView';
+import { dressAdvice, formatWeatherLine, weatherIcon, weatherLabel, weatherSpeech } from '@/utils/weatherView';
+import { detailSummary, dayLabelOf, type WeatherDetailDay } from '@/utils/weatherDetail';
+import { loadWeatherDetail } from '@/services/cloud';
 import shareCover from '@/assets/share-cover.png';
 // 穿衣行的衣服图标（128px 透明 PNG，构建时按 <10KB 规则内联为 base64）。
 // 为什么不用 SVG：微信小程序 image 虽支持 SVG，但 WXSS/组件对 base64 SVG 的支持因内核而异，
@@ -1261,6 +1263,42 @@ function BriefingPage() {
   const weatherDress = weather ? dressAdvice(weather, lang) : '';
   const weatherPrefix = `${t('briefing.weatherDress')}${lang === 'en' ? ': ' : '：'}`;
 
+  /* ---------------- 天气详情弹层（15 天） ----------------
+   * 只在用户点开时请求：15 天 × 5 字段的请求不进首屏关键路径。
+   * 打开期间关闭（点遮罩 / 点 × / 返回键）都直接丢弃结果 —— 不写缓存，
+   * 避免「今天上午的预报」被当成现在的。 */
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailDays, setDetailDays] = useState<WeatherDetailDay[] | null>(null);
+
+  const openWeatherDetail = useCallback(() => {
+    const city = weather?.city;
+    if (!city) return;
+    setDetailOpen(true);
+    setDetailLoading(true);
+    setDetailDays(null); // 每次打开都重新拉：预报会变，留着上一次的就是拿旧数据充数
+    void loadWeatherDetail(city)
+      .then((days) => setDetailDays(days))
+      .catch(() => setDetailDays(null))
+      .finally(() => setDetailLoading(false));
+  }, [weather?.city]);
+
+  const closeWeatherDetail = useCallback(() => {
+    setDetailOpen(false);
+    setDetailDays(null); // 关闭即丢弃，不在后台留一份「刚才那次的预报」
+  }, []);
+
+  /* 弹层打开时锁住 H5 背景滚动（遮罩是 fixed，但页面仍会被手指带着滚）。
+     小程序端没有 document，且原生页面滚动本来就不穿透弹层，跳过。 */
+  useEffect(() => {
+    if (!detailOpen || process.env.TARO_ENV !== 'h5') return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [detailOpen]);
+
   /** 点击导语内联引用 [n]：弹出对应条目来源（合规：来源必须可见；越界引用已被组件过滤） */
   const handleCiteClick = useCallback(
     (groupIndex: number, itemIndex: number) => {
@@ -1985,7 +2023,11 @@ function BriefingPage() {
                 <View className={styles.digestItem}>
                   <View className={styles.weatherRow}>
                     {/* 图标随天气码变（原写死 🌤：下雪也显示晴间多云，与文字自相矛盾） */}
-                    <Text className={styles.digestText}>
+                    <Text
+                      className={classnames(styles.digestText, styles.weatherTap)}
+                      onClick={openWeatherDetail}
+                      {...pressableProps(t('briefing.weatherDetailHint'))}
+                    >
                       {weatherIcon(weather.code)} {weatherLine}
                     </Text>
                     {/* C-02：定位入口双端开放（weapp 是主端，需可触达才可验证授权链路） */}
@@ -2425,7 +2467,7 @@ function BriefingPage() {
         {weather ? (
           <View className={styles.railCard}>
             <Text className={styles.railCardTitle}>{t('settings.moduleWeather')}</Text>
-            <Text className={styles.railWeatherText}>
+            <Text className={styles.railWeatherText} onClick={openWeatherDetail}>
               {weatherIcon(weather.code)} {weatherLine}
             </Text>
             {weatherDress ? (
@@ -2458,6 +2500,54 @@ function BriefingPage() {
           </View>
         </View>
       </View>
+
+      {/* 天气详情弹层：15 天逐日 + 每日降水概率。数据只在打开时拉一次，关闭即丢弃
+          （不缓存 —— 预报会变，缓存过的「今天下午」下午再看就是错的）。 */}
+      {detailOpen ? (
+        <View className={styles.sheetMask} onClick={closeWeatherDetail}>
+          <View className={styles.sheet} onClick={(e) => e.stopPropagation()}>
+            <View className={styles.sheetHead}>
+              <Text className={styles.sheetTitle}>
+                {weather?.city
+                  ? `${weather.city} · ${t('briefing.weatherDetail')}`
+                  : t('briefing.weatherDetail')}
+              </Text>
+              <Text className={styles.sheetClose} onClick={closeWeatherDetail}>
+                ✕
+              </Text>
+            </View>
+            {detailLoading ? (
+              <Text className={styles.sheetHint}>{t('common.loading')}</Text>
+            ) : detailDays && detailDays.length > 0 ? (
+              <View className={styles.sheetBody}>
+                <Text className={styles.sheetSummary}>{detailSummary(detailDays, lang)}</Text>
+                <ScrollView className={styles.sheetList} scrollY>
+                  {detailDays.map((d, i) => (
+                    <View key={d.date} className={`${styles.dayRow} ${i === 0 ? styles.dayRowToday : ''}`}>
+                      <Text className={styles.dayDate}>{dayLabelOf(d.date, i, lang)}</Text>
+                      <Text className={styles.dayIcon}>{weatherIcon(d.code)}</Text>
+                      <Text className={styles.dayLabel}>{weatherLabel(d.code, lang)}</Text>
+                      <Text className={styles.dayTemp}>
+                        {d.min}~{d.max}°C
+                      </Text>
+                      <Text
+                        className={`${styles.dayRain} ${
+                          d.precipProb != null && d.precipProb >= 50 ? styles.dayRainHigh : ''
+                        }`}
+                      >
+                        {d.precipProb != null ? `${d.precipProb}%` : '—'}
+                      </Text>
+                    </View>
+                  ))}
+                </ScrollView>
+              </View>
+            ) : (
+              <Text className={styles.sheetHint}>{t('briefing.weatherEmpty')}</Text>
+            )}
+            <Text className={styles.sheetFoot}>{t('briefing.weatherSource')}</Text>
+          </View>
+        </View>
+      ) : null}
     </View>
   );
 }

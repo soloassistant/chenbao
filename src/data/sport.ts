@@ -206,7 +206,7 @@ export interface ManualRunInput {
 }
 
 /** 补录被拒的原因：页面要能说清为什么，不能只弹「保存失败」。 */
-export type ManualRunError = 'badDate' | 'future' | 'tooShort' | 'badDistance';
+export type ManualRunError = 'badDate' | 'future' | 'tooShort' | 'tooLong' | 'badDistance';
 
 /**
  * 构造一条手动补录记录（唯一入口）。
@@ -228,10 +228,17 @@ export function buildManualRun(
   const startedAt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0, 0).getTime();
   if (!Number.isFinite(startedAt)) return { error: 'badDate' };
   // 允许 5 分钟时钟误差，超过就是未来
-  if (startedAt > now + 5 * 60 * 1000) return { error: 'future' };
+  // 未来判定只比「日期」，不比「时刻」：补录统一落在当天 12:00，
+  // 若拿时刻比，早上 9 点补录**今天**会被误判成未来（2026-12-03 审计发现的阻断缺陷）。
+  const today = new Date(now);
+  const todayMark = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 23, 59, 59, 999).getTime();
+  if (startedAt > todayMark) return { error: 'future' };
 
   const durationSec = Math.round((Number(input.minutes) || 0) * 60);
   if (!Number.isFinite(durationSec) || durationSec < MIN_SAVE_SEC) return { error: 'tooShort' };
+  // 上限 24 小时：手滑多打一个 0（30 → 300 分钟）还只是数据难看，3000 分钟就该拦住。
+  // 跑步没有超过 24 小时的，这条不是限制，是防呆。
+  if (durationSec > 24 * 3600) return { error: 'tooLong' };
 
   const km = input.km;
   if (km !== null && (!Number.isFinite(km) || km <= 0 || km > 200)) return { error: 'badDistance' };
@@ -372,7 +379,20 @@ export function runSplits(samples: RunSample[], totalDistanceM?: number): RunSpl
 
   const rest = end - markD;
   if (rest > MIN_TAIL_M) {
-    out.push({ distanceM: rest, sec: Math.max(0, pts[pts.length - 1].t - markT) });
+    // ★ 2026-12-03 审计修复：尾段的结束时刻必须按 `end` 插值求。
+    //   原来直接取最后一个采样点的 t —— 采样跑到 3 km、而记录总距只有 2.5 km 时，
+    //   最后 500 m 会被记成 500 秒（真实约 150 秒），等于凭空造了一个慢配速段。
+    let tEnd = pts[pts.length - 1].t;
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1];
+      const b = pts[i];
+      if (b.d <= a.d) continue;
+      if (end <= b.d) {
+        tEnd = tAt(end, a, b);
+        break;
+      }
+    }
+    out.push({ distanceM: rest, sec: Math.max(0, tEnd - markT) });
   }
   return out;
 }
@@ -427,10 +447,17 @@ export interface WeekStat {
 }
 
 /** 本周统计（只统计距离已知的记录） */
+/** 本周统计：`km` 只累计**距离已知**的记录，`count` 数**本周全部记录**。
+ *
+ * 为什么两者口径不同（2026-12-03 审计修正）：以前 count 也只在 distanceKnown 里数，
+ * 于是「本周跑了 3 次，2 次没带手机只有计时」会显示成「本周 1 次」，
+ * 用户看到的是「我的记录没了」。次数是行为计数，不该被"有没有测到距离"过滤；
+ * 跑量是测量值，只算测到的部分 —— 两者分开才对。 */
 export function weeklyStat(runs: RunRecord[], now: number): WeekStat {
   const start = startOfWeek(now);
-  const inWeek = runs.filter((r) => r.startedAt >= start && r.distanceKnown);
-  const meters = inWeek.reduce((sum, r) => sum + r.distanceM, 0);
+  const inWeek = runs.filter((r) => r.startedAt >= start);
+  const measured = inWeek.filter((r) => r.distanceKnown);
+  const meters = measured.reduce((sum, r) => sum + r.distanceM, 0);
   return { start, km: meters / 1000, count: inWeek.length };
 }
 
@@ -441,8 +468,8 @@ export function weekBuckets(runs: RunRecord[], now: number, weeks = 8): WeekStat
   for (let i = weeks - 1; i >= 0; i--) {
     const start = thisStart - i * 7 * 24 * 3600 * 1000;
     const end = start + 7 * 24 * 3600 * 1000;
-    const inWeek = runs.filter((r) => r.startedAt >= start && r.startedAt < end && r.distanceKnown);
-    const meters = inWeek.reduce((sum, r) => sum + r.distanceM, 0);
+    const inWeek = runs.filter((r) => r.startedAt >= start && r.startedAt < end);
+    const meters = inWeek.filter((r) => r.distanceKnown).reduce((sum, r) => sum + r.distanceM, 0);
     out.push({ start, km: meters / 1000, count: inWeek.length });
   }
   return out;
