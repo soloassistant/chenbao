@@ -350,6 +350,50 @@ export function weekAdvice(km: number, goalKm: number): { done: number; remainKm
   return { done, remainKm: Math.max(0, goalKm - km) };
 }
 
+/**
+ * 晨报「运动」区块的只读快照（F74d）。
+ *
+ * 为什么放在数据层而不是晨报页里现算：口径只有一份。晨报要的「本周跑量」必须与
+ * 运动页的周统计一致（只统计 distanceKnown 的记录），否则同一周在两个页面显示两个数。
+ *
+ * 返回 null 只有一种情况：**一条记录都没有** ⇒ 调用方整块不渲染。
+ * 不返回 `weekKm: 0` 的「有值」对象 —— 没有数据不等于跑了 0 公里。
+ *
+ * ⚠️ 健康数据同意不在这里判断：那是页面级闸门（services/healthConsent）。
+ *    撤回同意后晨报**必须整块不出现**，由调用方先判 hasHealthConsent()。
+ */
+export interface SportBrief {
+  weekKm: number;
+  weekCount: number;
+  goalKm: number;
+  remainKm: number;
+  /** 最近一次；distanceM 为 null ⇒ 距离未知，界面只能报时长 */
+  last: { startedAt: number; durationSec: number; distanceM: number | null } | null;
+}
+
+export function buildSportBrief(runs: RunRecord[], goalKm: number, now: number): SportBrief | null {
+  if (!Array.isArray(runs) || runs.length === 0) return null;
+  const week = weeklyStat(runs, now);
+  const { remainKm } = weekAdvice(week.km, goalKm);
+  const latest = runs.reduce<RunRecord | null>(
+    (acc, r) => (!acc || r.startedAt > acc.startedAt ? r : acc),
+    null
+  );
+  return {
+    weekKm: week.km,
+    weekCount: week.count,
+    goalKm,
+    remainKm,
+    last: latest
+      ? {
+          startedAt: latest.startedAt,
+          durationSec: latest.durationSec,
+          distanceM: latest.distanceKnown ? latest.distanceM : null
+        }
+      : null
+  };
+}
+
 /** 记录里的"傍晚/早晨"时段标签（按开始时间） */
 export function dayPeriod(ts: number): 'morning' | 'noon' | 'evening' | 'night' {
   const h = new Date(ts).getHours();

@@ -493,6 +493,8 @@ const zh = {
   'community.sampleBadge': '示例',
   'community.sampleNote': '带「示例」标记的是产品内置的展示内容，不是真实用户发布。',
   'common.saveFailed': '保存失败，请重试',
+  // 页面跳转失败（tab 切换/路由异常）：不能静默 —— 用户点了没反应会以为卡死
+  'common.navFailed': '页面打不开，请重试',
   'community.postPlaceholder': '分享今天的学习心得，比如「今天记住了 10 个单词」…',
   'community.postButton': '发布',
   // 发布结果与页脚说明必须按端能力如实告知：H5 的 learnCommunityStore 在 SYNC_KEYS 里，
@@ -691,6 +693,8 @@ const zh = {
 
   'briefing.sectionToday': '今日日程',
   'briefing.sectionTodo': '待办',
+  // 只有日期、没有时刻的待办在时间线里的占位（不编造 00:00）
+  'briefing.allDay': '全天',
   'briefing.favToTodo': '转为待办',
   'briefing.favToTodoDone': '已加入待办',
   'briefing.favToTodoDup': '已经在待办里了',
@@ -701,6 +705,11 @@ const zh = {
   // 没有日程/待办时替代深色四格卡的一行说明（2026-10-30）
   'briefing.leanOverview': '今天没有日程和待办 · 情报 {n} 条',
   'briefing.statDone': '已完成',
+  // 概览四格专用短标签（中文与原 sectionToday/sectionTodo/sectionIntel 一致；
+  // 英文必须单行放得下：320 宽下每格 ~66px，"Today's Schedule" 会折两行）
+  'briefing.statSchedule': '今日日程',
+  'briefing.statTodo': '待办',
+  'briefing.statIntel': '今日情报',
   'briefing.todayCountLine': '今天 {n} 条',
   'briefing.navToday': '今日',
   'briefing.navInbox': '收件箱',
@@ -791,6 +800,9 @@ const zh = {
   'briefing.locateFailTimeout': '定位超时，请稍后重试',
   'briefing.locateFailUnavailable': '暂时无法获取位置，请稍后重试',
   'briefing.locateFailUnsupported': '当前环境不支持定位',
+  'briefing.dueReminder': '⏰ {time} · {title}',
+  'briefing.dueReminderSoon': '还有 {n} 分钟',
+  'briefing.dueReminderNow': '现在',
   'briefing.adaptiveBusy': '今天日程很满（{count} 项 · 约 {hours} 小时），日程已前置',
   'briefing.adaptiveFocus': '先办「{title}」',
   'briefing.adaptiveTrip': '明天有去{city}的行程，情报已关注目的地天气',
@@ -1879,6 +1891,8 @@ const zh = {
   'sport.geoWaiting': '正在定位…',
   'sport.geoDenied': '定位被拒绝，只能记录时间',
   'sport.geoUnsupported': '这个环境不支持定位，只能记录时间',
+  'sport.foregroundHint': '记录时保持页面在前台：锁屏或切到后台，距离会停止累计',
+  'sport.backgroundWarn': '刚才切到了后台，这段时间的距离可能没记全',
   'onb.skip': '跳过',
   'onb.prev': '上一步',
   'onb.next': '下一步',
@@ -1927,6 +1941,9 @@ const zh = {
   'notify.group.yesterday': '昨天',
   'notify.group.earlier': '更早',
   'notify.briefingTitle': '晨报已生成',
+  'notify.reminderTitle': '⏰ {title}',
+  'notify.reminderDescSoon': '{time} 开始 · 还有 {n} 分钟',
+  'notify.reminderDescNow': '{time} 开始 · 就是现在',
   'notify.briefingDesc': '今天 {n} 条日程，点开看看',
   'notify.briefingDescEmpty': '今天没有日程，晨报已更新',
   'sync.key.user-avatar': '头像',

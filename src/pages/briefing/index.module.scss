@@ -91,6 +91,17 @@
   margin-bottom: $spacing-xs;
 }
 
+/* 问候语下的事实副行（接下来哪条 / 已结束 / 剩 N 个待办）
+   2026-12-03：原来这段事实拼在 .greeting 里，长日程名下实测 5 行 212px ⇒ 单独一行 + 省略，
+   保证标题恒为一行、今日日程回到首屏。 */
+.headerSubline {
+  display: block;
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+  margin-bottom: $spacing-xs;
+  @include text-ellipsis;
+}
+
 .dateRow {
   display: flex;
   align-items: center;
@@ -388,12 +399,18 @@
   border-radius: $radius-round;
 }
 
-/* v2.1 习惯守护：「设为习惯」入口（今日日程区块右上） */
+/* v2.1 习惯守护：「设为习惯」入口（今日日程区块右上）
+   2026-12-03：实测 46×18px，远低于 44 命中区且无 ::before 扩展（门禁跑的是空数据页，
+   这个控件根本没渲染 ⇒ 一直是绿的漏网项）。用项目既有 hit-expand-min 只扩命中不扩视觉，
+   左右各 8rpx（4px）不会压到左侧「N 项」计数（实测间距 17px）。 */
 .habitAdd {
   font-size: $font-size-xs;
   color: var(--brand, $color-primary);
   margin-left: $spacing-sm;
   flex-shrink: 0;
+  // 320 宽下实测矩形只有 38×15 ⇒ 外扩后刚好 44×44，零余量（四舍五入就可能掉到 43.9）。
+  // 故取 48PX 高 / 左右 12rpx：有效 50×48，仍在 17px 的行内间距里放得下。
+  @include hit-expand-min(48PX, 12rpx);
 }
 
 .eventItem {
@@ -429,9 +446,18 @@
   // 参考稿：时间灰字（2026-10-27）
   font-size: $font-size-md;
   font-weight: $font-weight-medium;
-  color: $color-text-muted;
+  // 2026-12-03 巡检：原 $color-text-muted(#8a8177) on 白卡实测 3.83:1，14.56px 正文不达 AA。
+  // 换 $color-text-secondary：浅色 #4e5969 ≈7.1:1；且它是 var(--dm-text-secondary)，
+  // 深色会切到 #c9bfb2 —— 原 token 是静止 hex，深色下不跟随。
+  color: $color-text-secondary;
   // 大字号/英文环境下 "HH:mm" 不折行成「14:」/「30」两行
   white-space: nowrap;
+}
+
+/* 「全天」占位：只有日期没有时刻的待办（不编造 00:00）。
+   字号降一档，避免 96rpx 时间列在英文 "All day" 下被顶宽。 */
+.timeAllDay {
+  font-size: $font-size-xs;
 }
 
 .eventBody {
@@ -460,6 +486,9 @@
   align-items: center;
   gap: $spacing-md;
   padding: $spacing-md;
+  // 320 宽下整行只有 40px（padding 按 rpx 缩放，字也小）⇒ 低于 44 命中区。
+  // 固定 44PX（不随视口缩）而不是加 padding：390/1280 下本来已 ≥44，只补窄屏。
+  min-height: 44PX;
   background: $color-todo-bg;
   border-radius: $radius-md;
   margin-bottom: $spacing-sm;
@@ -619,6 +648,47 @@
   color: $color-text-secondary;
   line-height: $line-height-loose;
   @include text-ellipsis-multi(2);
+}
+
+/* ---- 运动块（F74d）----
+   整行是点击区（进运动页）：min-height 44PX 走实尺寸，不用透明外扩 ——
+   外扩会压到下一条（命中区门禁 2026-11-28 的判定口径）。 */
+.sportRow {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  min-height: 44PX;
+  padding: $spacing-xs 0;
+}
+
+.sportRowText {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+  flex: 1;
+  // 少了 min-width:0，长文案（如「距离未记录」+ 长日期）会把右侧箭头挤出卡片
+  min-width: 0;
+}
+
+.sportRowGoal {
+  font-size: $font-size-sm;
+  font-weight: $font-weight-medium;
+  color: $color-text-primary;
+  line-height: $line-height-normal;
+  @include text-ellipsis-multi(1);
+}
+
+.sportRowLast {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  line-height: $line-height-normal;
+  @include text-ellipsis-multi(1);
+}
+
+.sportRowArrow {
+  font-size: $font-size-lg;
+  color: $color-text-tertiary;
+  flex-shrink: 0;
 }
 
 /* 今日情报：来源标注已随平铺条目迁往 IntelGroupCard 的 itemSource（2026-10-22），
@@ -1016,6 +1086,11 @@
   margin-top: 4rpx;
   font-size: $font-size-xs;
   color: $color-on-dark-muted;
+  // 结构兜底：320 宽 + 英文/大字号下格子只有 ~66px，宁可省略号也不要折成两行
+  // 把数字块顶高（文案侧已换短标签，见 briefing.statSchedule/statTodo/statIntel）
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* 底行：连续阅读天数（readStreak 真实数据；无睡眠数据源，不做参考稿的睡眠行） */
