@@ -1335,6 +1335,7 @@ export const en: Record<LangKey, string> = {
   'shopping.compareLowest': 'Lowest',
   'shopping.compareAdd': 'Add to list',
   'shopping.compareHistory': 'Price history',
+  'shopping.compareSourceNote': 'Prices come from web search and may be outdated — tap Source to verify before ordering.',
   'shopping.compareHistoryNeedLink': 'Paste a product link to check price history',
   'shopping.compareH5': 'AI price compare is unavailable in H5 preview; use the mini program',
 
