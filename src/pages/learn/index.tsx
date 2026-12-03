@@ -828,7 +828,8 @@ function LearnPage() {
           </View>
         </>
       )}
-        <FlowNextSteps from='learn' params={{ courseId: flowCourseId, lang: langId }} />
+        {/* 按当前赛道出「接下来」（2026-12-03）：学科页不该出现「背单词 / 课程详情」 */}
+        <FlowNextSteps from='learn' track={track} params={{ courseId: flowCourseId, lang: langId }} />
       </View>
     );
   }

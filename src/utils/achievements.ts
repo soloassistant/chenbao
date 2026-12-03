@@ -4,8 +4,10 @@
  */
 import Taro from '@tarojs/taro';
 import { LEARN_LANGS } from '@/data/learn';
-import { readLearnStore, getStreak } from './learn';
+import { readLearnStore, getStreak, safeQuestionBankStats } from './learn';
+import { appStorage } from './appStorage';
 import { runtimeIsEn } from './langRuntime';
+import type { LearnTrack } from './learnSrs';
 
 const ACHIEVE_STORE_KEY = 'learnAchievements';
 
@@ -37,7 +39,11 @@ export const ACHIEVEMENT_TEXT: Record<'zh' | 'en', Record<string, { name: string
     'streak-7': { name: '一周不断', desc: '连续打卡 7 天' },
     'first-course': { name: '首课通关', desc: '完成第一门课程' },
     'courses-3': { name: '课程三连', desc: '完成 3 门课程' },
-    polyglot: { name: '多语之星', desc: '在 2 个语种都有学习记录' }
+    polyglot: { name: '多语之星', desc: '在 2 个语种都有学习记录' },
+    'qb-first': { name: '首题开张', desc: '在题库完成第一道题' },
+    'qb-10': { name: '刷题十道', desc: '累计完成 10 道题' },
+    'qb-accuracy': { name: '八成命中', desc: '答满 10 次且正确率达到 80%' },
+    'qb-clean': { name: '错题清零', desc: '答满 5 次且当前没有错题' }
   },
   en: {
     'first-word': { name: 'First Word', desc: 'Master your first word' },
@@ -47,7 +53,11 @@ export const ACHIEVEMENT_TEXT: Record<'zh' | 'en', Record<string, { name: string
     'streak-7': { name: 'Full Week', desc: 'Check in 7 days in a row' },
     'first-course': { name: 'First Course Done', desc: 'Finish your first course' },
     'courses-3': { name: 'Course Trio', desc: 'Finish 3 courses' },
-    polyglot: { name: 'Polyglot', desc: 'Practise in 2 languages' }
+    polyglot: { name: 'Polyglot', desc: 'Practise in 2 languages' },
+    'qb-first': { name: 'First Question', desc: 'Answer your first question in the bank' },
+    'qb-10': { name: 'Ten Down', desc: 'Answer 10 questions in total' },
+    'qb-accuracy': { name: 'Sharp Shooter', desc: '80% accuracy over at least 10 attempts' },
+    'qb-clean': { name: 'Clean Sheet', desc: 'No mistakes left after 5+ attempts' }
   }
 };
 
@@ -87,11 +97,28 @@ type EvaluatedAchievement = Achievement & { hit: boolean };
  * ★ 2026-11-29（P1-7）：name / desc 不再硬编码中文，改由 ACHIEVEMENT_TEXT 按界面语言取。
  * 判定逻辑（hit / progress）保持不变。
  */
-function evaluate(lang: 'zh' | 'en'): EvaluatedAchievement[] {
+type AchievementDef = Omit<Achievement, 'unlockedAt'> & { hit: boolean };
+
+/**
+ * 学科赛道的真实数据源（题库进度）。
+ *
+ * 为什么用 safeQuestionBankStats 而不是裸调用：题库进度在「存储损坏 / 版本不符」时会抛异常，
+ * 裸调用会让整个成就页崩掉。读不出来按 0 处理 + 留痕，页面照常渲染（与题库页口径一致）。
+ */
+function subjectStats() {
+  try {
+    return safeQuestionBankStats(appStorage()).stats;
+  } catch (err) {
+    console.warn('[achievements] question bank stats read failed:', err);
+    return { answeredQuestions: 0, attempts: 0, correctRate: 0, wrongQuestions: 0 };
+  }
+}
+
+/** 语言赛道 8 枚（原有逻辑不变，只是从 evaluate 里抽出来） */
+function languageDefs(copy: Record<string, { name: string; desc: string }>): AchievementDef[] {
   const total = totalStats();
   const streak = getStreak();
-  const copy = ACHIEVEMENT_TEXT[lang] || ACHIEVEMENT_TEXT.zh;
-  const defs: Array<Omit<Achievement, 'unlockedAt'> & { hit: boolean }> = [
+  return [
     {
       id: 'first-word',
       icon: '🌱',
@@ -157,6 +184,65 @@ function evaluate(lang: 'zh' | 'en'): EvaluatedAchievement[] {
       progress: Math.min(100, Math.round((total.langsTouched / 2) * 100))
     }
   ];
+}
+
+/**
+ * 学科赛道 4 枚（2026-12-03）。
+ *
+ * 为什么之前没有：社区页固定返回语言那 8 枚 ⇒ 学科用户刷再多题也永远 0/8，
+ * 页面上没有任何一枚徽章是他能解锁的。这里每一枚都**由题库真实统计派生**，
+ * 没有数据就如实 0% —— 不为了好看给假进度。
+ */
+function subjectDefs(copy: Record<string, { name: string; desc: string }>): AchievementDef[] {
+  const s = subjectStats();
+  return [
+    {
+      id: 'qb-first',
+      icon: '📝',
+      name: copy['qb-first'].name,
+      desc: copy['qb-first'].desc,
+      hit: s.answeredQuestions >= 1,
+      progress: Math.min(100, s.answeredQuestions * 100)
+    },
+    {
+      id: 'qb-10',
+      icon: '🧮',
+      name: copy['qb-10'].name,
+      desc: copy['qb-10'].desc,
+      hit: s.answeredQuestions >= 10,
+      progress: Math.min(100, Math.round((s.answeredQuestions / 10) * 100))
+    },
+    {
+      id: 'qb-accuracy',
+      icon: '🎯',
+      name: copy['qb-accuracy'].name,
+      desc: copy['qb-accuracy'].desc,
+      // 先攒够 10 次再谈正确率：3 次里蒙对 2 次不算「八成命中」
+      hit: s.attempts >= 10 && s.correctRate >= 0.8,
+      progress:
+        s.attempts < 10
+          ? Math.min(100, Math.round((s.attempts / 10) * 100))
+          : Math.min(100, Math.round((s.correctRate / 0.8) * 100))
+    },
+    {
+      id: 'qb-clean',
+      icon: '🧹',
+      name: copy['qb-clean'].name,
+      desc: copy['qb-clean'].desc,
+      hit: s.attempts >= 5 && s.wrongQuestions === 0,
+      progress:
+        s.attempts < 5
+          ? Math.min(100, Math.round((s.attempts / 5) * 100))
+          : s.wrongQuestions === 0
+            ? 100
+            : Math.max(0, 100 - s.wrongQuestions * 20)
+    }
+  ];
+}
+
+function evaluate(lang: 'zh' | 'en', track: LearnTrack = 'language'): EvaluatedAchievement[] {
+  const copy = ACHIEVEMENT_TEXT[lang] || ACHIEVEMENT_TEXT.zh;
+  const defs = track === 'subject' ? subjectDefs(copy) : languageDefs(copy);
   return defs.map(({ hit, ...d }) => ({ ...d, hit, unlockedAt: null as string | null }));
 }
 
@@ -166,7 +252,7 @@ function evaluate(lang: 'zh' | 'en'): EvaluatedAchievement[] {
  * ★ 2026-11-29（P1-7）：lang 缺省时按**当前界面语言**取（读侧单点 src/utils/langRuntime.ts）——
  * 调用方（pages/learnCommunity）不在本轮可改范围里，所以语言必须在这里自取。
  */
-export function getAchievements(lang?: 'zh' | 'en'): Achievement[] {
+export function getAchievements(lang?: 'zh' | 'en', track: LearnTrack = 'language'): Achievement[] {
   const uiLang: 'zh' | 'en' = lang || (runtimeIsEn() ? 'en' : 'zh');
   let saved: Record<string, string> = {};
   try {
@@ -175,7 +261,7 @@ export function getAchievements(lang?: 'zh' | 'en'): Achievement[] {
   } catch (err) {
     console.warn('[achievements] read failed:', err);
   }
-  const evaluated = evaluate(uiLang);
+  const evaluated = evaluate(uiLang, track);
   const result: Achievement[] = [];
   let changed = false;
   evaluated.forEach((a) => {

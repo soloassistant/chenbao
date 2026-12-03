@@ -25,13 +25,16 @@ export function FlowNextSteps({
   from,
   avoidFab,
   params,
+  track
 }: {
   from: string;
   avoidFab?: boolean;
   params?: Record<string, string>;
+  /** 学习页的两条赛道（2026-12-03）：传了只出该赛道的下一步，不传 = 全部 */
+  track?: 'language' | 'subject';
 }) {
   const t = useT();
-  const steps: FlowStep[] = flowNextSteps(from);
+  const steps: FlowStep[] = flowNextSteps(from, track);
   if (steps.length === 0) return null;
 
   return (
