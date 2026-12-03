@@ -16,6 +16,8 @@
  *
  * 运行：node .tools/verify-learn-textbook-modules.mjs
  * 退出码 0 = 全 PASS；1 = 有 FAIL。
+ *   T-17 每日新词量可调：设置落盘、队列按设置发、非法值不写脏、UI 有 chip + 档位。
+ *   T-18 错词本：跨词书收集「最近评忘了」的词、评「记住了」就离开、可一次拉出来练。
  */
 import * as esbuild from 'esbuild';
 import vm from 'node:vm';
@@ -1170,6 +1172,147 @@ if (app) {
     );
   }
 
+  /* ── T-17：每日新词量可调（对标百词斩「自定义每日学习词数」） ── */
+  put('learnStore', emptyStore());
+  t(
+    'T-17 默认每日新词量 = 12、复习 = 30（老用户行为零变化）',
+    Learn.getDailyNewLimit() === 12 && Learn.getDailyReviewLimit() === 30,
+    JSON.stringify({ new: Learn.getDailyNewLimit(), review: Learn.getDailyReviewLimit() })
+  );
+  t(
+    'T-17 设置每日新词量**落盘**（20 ⇒ 复习上限推导为 50）',
+    Learn.setDailyNewLimit(20) === true &&
+      Learn.getDailyNewLimit() === 20 &&
+      Learn.getDailyReviewLimit() === 50 &&
+      Learn.readLearnStore().dailyNewLimit === 20,
+    JSON.stringify(Learn.readLearnStore().dailyNewLimit)
+  );
+  t(
+    'T-17 非法值**不写脏**（越界 / 非整数一律拒绝，落回原值）',
+    Learn.setDailyNewLimit(2) === false &&
+      Learn.setDailyNewLimit(100) === false &&
+      Learn.setDailyNewLimit(12.5) === false &&
+      Learn.getDailyNewLimit() === 20,
+    'limit=' + Learn.getDailyNewLimit()
+  );
+  // 队列按新额度发新词
+  put('learnStore', emptyStore());
+  Learn.setDailyNewLimit(5);
+  const q5 = Learn.getDailyWordQueue('en');
+  t(
+    'T-17 新词队列**按用户设置的额度**发（5 ⇒ 正好 5 个新词）',
+    q5.newWords.length === 5,
+    JSON.stringify({ n: q5.newWords.length, total: q5.newCount })
+  );
+  // UI：chip + 档位
+  put('learnStore', emptyStore());
+  Learn.setActiveWordBook('en', coreBook.id);
+  const quotaPage = openPage(WordsPage, { lang: 'en' });
+  const chip = quotaPage.findByClass('quotaChip');
+  t(
+    'T-17 词汇页渲染**每日词量 chip**（显示当前值 12）',
+    !!chip && /每日 12 词/.test(quotaPage.textOf(chip.props ? chip.props.children : chip.children)),
+    JSON.stringify(quotaPage.collect().strings.slice(0, 10))
+  );
+  if (chip && chip.onClick) {
+    chip.onClick();
+    const opts = quotaPage.findAllByClass('quotaOpt');
+    const opt20 = opts.find((p) => quotaPage.textOf(p.props ? p.props.children : p.children) === '20');
+    t(
+      'T-17 点 chip 后展开**档位列表**（含 20）',
+      opts.length >= 4 && !!opt20,
+      JSON.stringify(opts.map((p) => quotaPage.textOf(p.props ? p.props.children : p.children)))
+    );
+    if (opt20 && opt20.onClick) {
+      opt20.onClick();
+      t(
+        'T-17 点档位后**写盘并生效**（20）',
+        Learn.getDailyNewLimit() === 20,
+        'limit=' + Learn.getDailyNewLimit()
+      );
+    }
+  }
+
+  /* ── T-18：错词本（跨词书收集「最近评忘了」的词，可一次拉出来练） ── */
+  const wbCore = Learn.getLangWordBooks('en').find((b) => b.id.endsWith('-wb-core'));
+  const wbFreq = Learn.getLangWordBooks('en').find((b) => b.id.endsWith('-wb-freq'));
+  const wCore = wbCore.words[0];
+  const wFreq = wbFreq.words[0];
+  const wGood = wbFreq.words[1];
+  const T0 = Date.UTC(2026, 11, 2, 9, 0, 0);
+  put('learnStore', {
+    ...emptyStore(),
+    words: {
+      [wCore.id]: { stage: 0, dueAt: T0, lapses: 1, streak: 0, lastGrade: 'forgot', lastAt: T0 - 60000 },
+      [wFreq.id]: { stage: 1, dueAt: T0, lapses: 2, streak: 1, lastGrade: 'forgot', lastAt: T0 },
+      [wGood.id]: { stage: 2, dueAt: T0, lapses: 1, streak: 1, lastGrade: 'good', lastAt: T0 }
+    }
+  });
+  const wrong = Learn.getWrongWords('en');
+  t(
+    'T-18 错词本**跨词书**收集（核心词书 + 高频词书里评「忘了」的都在）',
+    wrong.length === 2 &&
+      wrong.some((w) => w.id === wCore.id) &&
+      wrong.some((w) => w.id === wFreq.id),
+    JSON.stringify(wrong.map((w) => w.term))
+  );
+  t(
+    'T-18 最近一次评「记住了」的词**不在**错词本里（评「记住了」就离开）',
+    !wrong.some((w) => w.id === wGood.id),
+    JSON.stringify(wrong.map((w) => w.id))
+  );
+  t(
+    'T-18 排序：**最近忘的排前面**',
+    !!wrong[0] && wrong[0].id === wFreq.id,
+    JSON.stringify(wrong.map((w) => w.id))
+  );
+  // UI：入口 chip + 列表 + 开练
+  const wrongPage = openPage(WordsPage, { lang: 'en' });
+  const chips = wrongPage.findAllByClass('quotaChip');
+  const wrongChip = chips.find((p) =>
+    /错词本 2/.test(wrongPage.textOf(p.props ? p.props.children : p.children))
+  );
+  t(
+    'T-18 词汇页渲染**错词本入口**（写清有几条）',
+    !!wrongChip,
+    JSON.stringify(chips.map((p) => wrongPage.textOf(p.props ? p.props.children : p.children)))
+  );
+  if (wrongChip && wrongChip.onClick) {
+    wrongChip.onClick();
+    const rows = wrongPage.findAllByClass('wrongRow');
+    const pracBtn = wrongPage.findByClass('primaryBtn');
+    t(
+      'T-18 点错词本后**展开错词列表**（词 + 释义 + 练这 N 个）',
+      rows.length === 2 && !!pracBtn,
+      JSON.stringify(wrongPage.collect().strings.slice(0, 14))
+    );
+    if (pracBtn && pracBtn.onClick) {
+      pracBtn.onClick();
+      const afterWrong = wrongPage.collect().strings;
+      t(
+        'T-18 「练这 N 个」真的把错词**排进队列**（标题换成错词本、第一张卡是最近忘的词）',
+        afterWrong.some((x) => String(x).trim() === '错词本') &&
+          afterWrong.some((x) => String(x).trim() === wFreq.term),
+        JSON.stringify(afterWrong.slice(0, 40))
+      );
+      // 翻面 → 评「记住了」⇒ 队列推进到下一个错词（不是重建当日队列），且离开错词本
+      const cardWrap = wrongPage.findByClass('cardWrap');
+      if (cardWrap && cardWrap.onClick) cardWrap.onClick();
+      const goodBtn = wrongPage.findByClass('gradeGood');
+      if (goodBtn && goodBtn.onClick) goodBtn.onClick();
+      const afterGrade = wrongPage.collect().strings;
+      t(
+        'T-18 评完「记住了」队列**推进到下一个错词**（练错词用的是错词队列，不是重建当日队列）',
+        afterGrade.some((x) => String(x).trim() === wCore.term),
+        JSON.stringify(afterGrade.slice(0, 40))
+      );
+      t(
+        'T-18 错词评「记住了」后**离开错词本**（练会一个少一个）',
+        Learn.getWrongWords('en').length === 1,
+        JSON.stringify(Learn.getWrongWords('en').map((w) => w.term))
+      );
+    }
+  }
 }
 
 let failed = 0;

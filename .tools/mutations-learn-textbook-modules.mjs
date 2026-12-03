@@ -37,6 +37,11 @@
  *
  * 第四轮（复习池跨词书）：
  *   ㉓ 复习池不跨词书                    ⇒ 换词书后到期的词被丢掉（复习计划消失）
+ *
+ * 第五轮（每日词量 / 错词本）：
+ *   ㉔ 队列忽略用户设置的每日新词量      ⇒ 调了等于没调
+ *   ㉕ 错词本只扫当前词书                ⇒ 换书后错词消失
+ *   ㉖ 错词本判据用 lapses               ⇒ 练会了也出不去（错词本只增不减）
  */
 export default [
   {
@@ -230,6 +235,30 @@ export default [
     file: 'src/utils/learn.ts',
     from: '    for (const item of allWords) {\n      if (item.courseId) courseOf[item.word.id] = item.courseId;\n      const st = srs[item.word.id];\n      if (!st) continue;',
     to: '    for (const item of bookWords) { /* MUT: 复习池不跨词书 */',
+    cmd: 'node .tools/verify-learn-textbook-modules.mjs'
+  },
+  {
+    // ㉔ 队列必须按用户设置的每日新词量发
+    label: '队列忽略用户设置的每日新词量（用硬编码 12）',
+    file: 'src/utils/learn.ts',
+    from: '    const newQuota = Math.max(0, getDailyNewLimit() - usedNew);',
+    to: '    const newQuota = Math.max(0, DAILY_NEW_LIMIT - usedNew); /* MUT: 忽略用户设置 */',
+    cmd: 'node .tools/verify-learn-textbook-modules.mjs'
+  },
+  {
+    // ㉕ 错词本必须跨词书
+    label: '错词本只扫当前词书（换书后错词消失）',
+    file: 'src/utils/learn.ts',
+    from: '  for (const item of getAllLangWords(langId)) {',
+    to: '  for (const item of getWordBookWords(langId)) { /* MUT: 只扫当前词书 */',
+    cmd: 'node .tools/verify-learn-textbook-modules.mjs'
+  },
+  {
+    // ㉖ 错词本判据必须是「最近一次评忘了」，不能是 lapses
+    label: '错词本把 lapses>0 当判据（练会了也出不去）',
+    file: 'src/utils/learn.ts',
+    from: "    if (!st || st.lastGrade !== 'forgot') continue;",
+    to: "    if (!st || (st.lapses || 0) <= 0) continue; /* MUT: 判据错了 */",
     cmd: 'node .tools/verify-learn-textbook-modules.mjs'
   }
 ];
