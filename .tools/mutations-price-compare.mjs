@@ -42,8 +42,8 @@ export default [
     // H5 假装能比价：渲染输入框，点了必然失败（chat 不在 RPC 白名单）⇒ 用户以为功能坏了。
     label: 'H5 端不再走诚实说明（假装能比价）',
     file: 'src/pages/shopping/index.tsx',
-    from: '        {isH5 ? (\n          <Text className={styles.compareNoteText}>{t(\'shopping.compareH5\')}</Text>',
-    to: '        {false ? (\n          <Text className={styles.compareNoteText}>{t(\'shopping.compareH5\')}</Text>',
+    from: '          {isH5 ? (\n            <Text className={styles.compareNoteText}>{t(\'shopping.compareH5\')}</Text>',
+    to: '          {false ? (\n            <Text className={styles.compareNoteText}>{t(\'shopping.compareH5\')}</Text>',
     cmd: 'node .tools/verify-price-compare.mjs'
   }
 ];
