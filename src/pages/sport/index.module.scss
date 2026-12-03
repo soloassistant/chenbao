@@ -206,6 +206,52 @@
   cursor: pointer;
 }
 
+/* 首页底部两个文字入口（补录 / 全部记录）并排，各占一半，避免一个把另一个挤到换行 */
+.linkRow {
+  display: flex;
+  gap: $spacing-md;
+
+  > * {
+    flex: 1;
+  }
+}
+
+/* ---- 补录表单 ---- */
+.fieldRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-md;
+  min-height: 44PX;
+  padding: $spacing-sm 0;
+
+  & + & {
+    border-top: 1rpx solid $color-divider;
+  }
+}
+
+.dateBox {
+  min-height: 44PX;
+  display: flex;
+  align-items: center;
+  padding: 0 $spacing-sm;
+  border-radius: $radius-sm;
+  background: $color-bg-hover;
+}
+
+.dateValue {
+  font-size: $font-size-sm;
+  color: $color-text-primary;
+}
+
+.numInput {
+  flex: 1;
+  min-height: 44PX;
+  text-align: right;
+  font-size: $font-size-sm;
+  color: $color-text-primary;
+}
+
 .textBtnLabel {
   font-size: $font-size-md;
   color: $color-primary-strong;

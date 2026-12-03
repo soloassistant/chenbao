@@ -33,8 +33,10 @@ export interface RunSample {
 /**
  * 一次跑步记录。
  * `source` 决定这次记录能不能参与"配速"类统计：
- *   gps   —— 有定位，距离可信
- *   timer —— 只有计时（定位被拒/不可用），距离为 0 且 `distanceKnown=false`
+ *   gps    —— 有定位，距离可信
+ *   timer  —— 只有计时（定位被拒/不可用），距离为 0 且 `distanceKnown=false`
+ *   manual —— 用户手动补录（跑步机/忘带手机/手表记录）。距离是**用户自报**，
+ *             不是测出来的 ⇒ 计入周跑量，但**不参与配速趋势**（见 paceDeltaSec）。
  * 之所以用 source 而不是 distanceM > 0 判断：真实数据里确实存在"原地跑了 0 米"，
  * 拿距离当标志位会把两种情况混成一件事。
  */
@@ -45,7 +47,7 @@ export interface RunRecord {
   distanceM: number;
   distanceKnown: boolean;
   samples: RunSample[];
-  source: 'gps' | 'timer';
+  source: 'gps' | 'timer' | 'manual';
 }
 
 export const DEFAULT_GOAL_KM = 30;
@@ -83,7 +85,8 @@ function normalizeRecord(raw: unknown): RunRecord | null {
   const durationSec = Number(r.durationSec);
   const distanceM = Number(r.distanceM);
   if (!Number.isFinite(durationSec) || durationSec < 0) return null;
-  const source: RunRecord['source'] = r.source === 'timer' ? 'timer' : 'gps';
+  const source: RunRecord['source'] =
+    r.source === 'timer' ? 'timer' : r.source === 'manual' ? 'manual' : 'gps';
   const samples = Array.isArray(r.samples)
     ? r.samples.filter(
         (s): s is RunSample =>
@@ -189,6 +192,60 @@ export function buildRunRecord(id: string, d: RunDraft): RunRecord | null {
     distanceKnown,
     samples: d.samples,
     source: distanceKnown ? 'gps' : 'timer'
+  };
+}
+
+/** 手动补录的入参（跑步机 / 忘带手机 / 手表记录）。 */
+export interface ManualRunInput {
+  /** 'YYYY-MM-DD'，Picker 直接产出这个格式 */
+  dateIso: string;
+  /** 时长（分钟） */
+  minutes: number;
+  /** 距离（公里）；**null = 没量过**，不是 0 */
+  km: number | null;
+}
+
+/** 补录被拒的原因：页面要能说清为什么，不能只弹「保存失败」。 */
+export type ManualRunError = 'badDate' | 'future' | 'tooShort' | 'badDistance';
+
+/**
+ * 构造一条手动补录记录（唯一入口）。
+ *
+ * 诚实边界：
+ *   · 距离留空 ⇒ `distanceM=0` + `distanceKnown=false`，界面继续显示「距离未记录」。
+ *     不许把「没量」写成 0 公里，也不许按配速反推一个距离。
+ *   · `source='manual'` ⇒ 计入周跑量，但**排除在配速趋势之外**（见 paceDeltaSec）。
+ *   · 时间只精确到日（补录本来就没有精确时刻），统一记到当天 12:00，
+ *     避免被时区/零点边界算进相邻的那一周。
+ */
+export function buildManualRun(
+  id: string,
+  input: ManualRunInput,
+  now: number
+): { record: RunRecord } | { error: ManualRunError } {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(input.dateIso || '');
+  if (!m) return { error: 'badDate' };
+  const startedAt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0, 0).getTime();
+  if (!Number.isFinite(startedAt)) return { error: 'badDate' };
+  // 允许 5 分钟时钟误差，超过就是未来
+  if (startedAt > now + 5 * 60 * 1000) return { error: 'future' };
+
+  const durationSec = Math.round((Number(input.minutes) || 0) * 60);
+  if (!Number.isFinite(durationSec) || durationSec < MIN_SAVE_SEC) return { error: 'tooShort' };
+
+  const km = input.km;
+  if (km !== null && (!Number.isFinite(km) || km <= 0 || km > 200)) return { error: 'badDistance' };
+
+  return {
+    record: {
+      id,
+      startedAt,
+      durationSec,
+      distanceM: km === null ? 0 : Math.round(km * 1000),
+      distanceKnown: km !== null,
+      samples: [],
+      source: 'manual'
+    }
   };
 }
 
@@ -332,10 +389,13 @@ export function weekBuckets(runs: RunRecord[], now: number, weeks = 8): WeekStat
 /**
  * 配速趋势：最近一次 vs 上一次（两次都要有可信配速）。
  * 返回 null 表示"数据不够，别下结论" —— 只有 1 次记录时任何"快了/慢了"都是编的。
+ *
+ * ★ 手动补录（source='manual'）一律排除：距离是用户自报的，拿自报距离算配速趋势
+ *   等于把"我大概跑了 5 公里"当成测量值，趋势会随填报习惯漂移。
  */
 export function paceDeltaSec(runs: RunRecord[]): number | null {
   const withPace = runs
-    .filter((r) => r.distanceKnown)
+    .filter((r) => r.distanceKnown && r.source !== 'manual')
     .map((r) => paceSecPerKm(r.distanceM, r.durationSec))
     .filter((p): p is number => p !== null);
   if (withPace.length < 2) return null;
