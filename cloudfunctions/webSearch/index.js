@@ -1276,6 +1276,55 @@ async function getWeather(tripCity, city) {
   }
 }
 
+/**
+ * 15 天逐日预报（天气详情弹层用）。
+ * 只取渲染需要的 5 个字段；任一天缺温度就跳过，取不到返回 null —— 不编数字。
+ * 与 getWeather 分开：那个是「今日一行」，这个要 15 天，请求形状和调用频次都不同。
+ */
+async function getWeatherDetail(city, days) {
+  try {
+    const target = sanitizeCity(city);
+    if (!target) return null;
+    const geoRaw = await fetchText(
+      `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(target)}&count=1&language=zh`
+    );
+    const hit = (JSON.parse(geoRaw).results || [])[0];
+    if (!hit) {
+      console.warn('[webSearch] weatherDetail geocode empty:', target);
+      return null;
+    }
+    const n = Math.min(Math.max(Number(days) || 15, 1), 16);
+    const raw = await fetchText(
+      `https://api.open-meteo.com/v1/forecast?latitude=${hit.latitude}&longitude=${hit.longitude}` +
+        '&daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max,precipitation_sum' +
+        `&timezone=auto&forecast_days=${n}`
+    );
+    const d = (JSON.parse(raw) || {}).daily || {};
+    if (!Array.isArray(d.time) || d.time.length === 0) return null;
+    const out = [];
+    for (let i = 0; i < d.time.length; i += 1) {
+      const max = d.temperature_2m_max && d.temperature_2m_max[i];
+      const min = d.temperature_2m_min && d.temperature_2m_min[i];
+      if (typeof max !== 'number' || typeof min !== 'number') continue;
+      const prob = d.precipitation_probability_max && d.precipitation_probability_max[i];
+      const sum = d.precipitation_sum && d.precipitation_sum[i];
+      const code = d.weather_code && d.weather_code[i];
+      out.push({
+        date: d.time[i],
+        code: typeof code === 'number' ? code : 0,
+        max: Math.round(max),
+        min: Math.round(min),
+        precipProb: typeof prob === 'number' ? Math.round(prob) : null,
+        precipSum: typeof sum === 'number' ? Math.round(sum * 10) / 10 : null
+      });
+    }
+    return out.length > 0 ? out : null;
+  } catch (err) {
+    console.warn('[webSearch] weatherDetail failed:', err && err.message);
+    return null;
+  }
+}
+
 /** 按用户偏好关键词把资讯前置（无偏好保持原序） */
 function rankByPreferences(items, prefs) {
   const keywords = Array.isArray(prefs) ? prefs.filter((k) => typeof k === 'string' && k) : [];
@@ -1822,6 +1871,14 @@ exports.main = async (event) => {
         (event && event.city) || undefined
       );
       return { code: 0, message: 'ok', data: { weather } };
+    }
+
+    if (action === 'weatherDetail') {
+      // 天气详情（15 天）：微信端用。只查天气，不碰 RSS、不计 AI 额度。
+      const openid = callerOpenid;
+      if (!openid) return { code: -1, message: 'no openid', data: null };
+      const days = await getWeatherDetail((event && event.city) || '', (event && event.days) || 15);
+      return { code: 0, message: 'ok', data: { days: days || null } };
     }
 
     if (action === 'searchNews') {

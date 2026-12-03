@@ -65,5 +65,26 @@ export default [
     from: "  return callFunction<Briefing>('getBriefing', city ? { city } : undefined).then(normalizeBriefingIds);",
     to: "  return callFunction<Briefing>('getBriefing').then(normalizeBriefingIds);",
     cmd: 'node .tools/verify-weather-view.mjs'
+  },
+  {
+    label: '详情缺温度的天不再跳过（缺失被 Math.round(null) 补成 0°C）',
+    file: 'src/utils/weatherDetail.ts',
+    from: '    if (typeof max !== \'number\' || typeof min !== \'number\') continue;',
+    to: '    if (false) continue;',
+    cmd: 'node .tools/verify-weather-view.mjs'
+  },
+  {
+    label: '降水判定阈值失效（「哪几天要带伞」永远是空）',
+    file: 'src/utils/weatherDetail.ts',
+    from: '  return list.filter((d) => (d.precipProb != null && d.precipProb >= threshold) || (d.precipSum != null && d.precipSum > 0));',
+    to: '  return list.filter((d) => d.precipProb != null && d.precipProb >= 101);',
+    cmd: 'node .tools/verify-weather-view.mjs'
+  },
+  {
+    label: '全干时摘要不再明说「暂无降水」（含糊成「天气不错」）',
+    file: 'src/utils/weatherDetail.ts',
+    from: "  if (rainy.length === 0) return '未来 15 天暂无降水';",
+    to: "  if (rainy.length === 0) return '天气不错';",
+    cmd: 'node .tools/verify-weather-view.mjs'
   }
 ];

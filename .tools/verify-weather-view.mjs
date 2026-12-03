@@ -28,6 +28,9 @@ import esbuild from 'esbuild';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const OUT = path.join(ROOT, '.tools', '.tmp-weather-view.cjs');
+// 详情模块单独一个产物：它 import 了 weatherView，bundle 会一起打进去，
+// 但入口不同 ⇒ 导出集合不同，两个都要 require 才能同时拿到。
+const OUT_DETAIL = path.join(ROOT, '.tools', '.tmp-weather-detail.cjs');
 const require = createRequire(import.meta.url);
 
 let pass = 0;
@@ -48,27 +51,35 @@ function assert(name, cond, detail) {
 const CJK = /[\u4e00-\u9fff]/;
 
 try {
-  esbuild.buildSync({
-    entryPoints: [path.join(ROOT, 'src/utils/weatherView.ts')],
-    bundle: true,
-    format: 'cjs',
-    platform: 'node',
-    outfile: OUT,
-    logLevel: 'silent'
-  });
+  for (const [entry, outfile] of [
+    ['src/utils/weatherView.ts', OUT],
+    ['src/utils/weatherDetail.ts', OUT_DETAIL]
+  ]) {
+    esbuild.buildSync({
+      entryPoints: [path.join(ROOT, entry)],
+      bundle: true,
+      format: 'cjs',
+      platform: 'node',
+      outfile,
+      logLevel: 'silent'
+    });
+  }
 } catch (err) {
-  console.error('编译 src/utils/weatherView.ts 失败:', err.message);
+  console.error('编译天气模块失败:', err.message);
   process.exit(2);
 }
 
 let wv;
+let wd;
 try {
   wv = require(OUT);
+  wd = require(OUT_DETAIL);
 } catch (err) {
   console.error('加载编译产物失败:', err.message);
   process.exit(2);
 }
 const { weatherIcon, weatherLabel, formatWeatherLine, dressAdvice, weatherSpeech, hasWeatherFacts } = wv;
+const { mapDaily, rainyDays, detailSummary } = wd;
 
 console.log('\n[1] 英文文案不残留中文（城市名除外）');
 {
@@ -192,8 +203,62 @@ console.log('\n[8] 城市链路与 stale 透传（源码级，防回退）');
   assert('过期提示中英各一份', /briefing\.weatherStale/.test(lang));
 }
 
+console.log('\n[9] 15 天详情：逐日映射与降水摘要');
+{
+  // 接口原始形状 → 渲染结构。缺温度的整天跳过（宁可少一天，不编 0°C）
+  const daily = {
+    time: ['2026-12-04', '2026-12-05', '2026-12-06'],
+    temperature_2m_max: [9, null, 12],
+    temperature_2m_min: [2, 1, 4],
+    weather_code: [0, 3, 61],
+    precipitation_probability_max: [0, 20, null],
+    precipitation_sum: [0, 0.4, 3.6]
+  };
+  const list = mapDaily(daily);
+  assert('缺温度的那天被跳过（3 天 → 2 天）', list.length === 2, JSON.stringify(list));
+  assert('保留下来的日期与温度正确', list[0].date === '2026-12-04' && list[0].max === 9 && list[0].min === 2, JSON.stringify(list[0]));
+  assert('降水概率 null 原样保留，不写成 0', list[1].precipProb === null, JSON.stringify(list[1]));
+  assert('降水量保留一位小数', list[1].precipSum === 3.6, String(list[1].precipSum));
+  assert('空 daily 返回空数组而不是抛错', mapDaily(undefined).length === 0);
+
+  // 「哪几天要带伞」：概率 ≥50 或降水量 >0 都算
+  const rainy = rainyDays([
+    { date: 'd1', code: 0, max: 9, min: 2, precipProb: 10, precipSum: 0 },
+    { date: 'd2', code: 61, max: 9, min: 2, precipProb: 60, precipSum: 0.2 },
+    { date: 'd3', code: 3, max: 9, min: 2, precipProb: null, precipSum: 1.5 }
+  ]);
+  assert('降水判定：概率 ≥50 命中', rainy.some((d) => d.date === 'd2'));
+  assert('降水判定：概率缺失但降水量 >0 也命中', rainy.some((d) => d.date === 'd3'));
+  assert('降水判定：0 概率 0 降水不命中', !rainy.some((d) => d.date === 'd1'));
+
+  const dry = [{ date: 'd1', code: 0, max: 9, min: 2, precipProb: 5, precipSum: 0 }];
+  assert('全干时中文摘要明说「暂无降水」', detailSummary(dry, 'zh').includes('暂无降水'), detailSummary(dry, 'zh'));
+  assert('全干时英文摘要不含中文', !CJK.test(detailSummary(dry, 'en')), detailSummary(dry, 'en'));
+  const wet = [{ date: '2026-12-07', code: 61, max: 9, min: 2, precipProb: 80, precipSum: 2 }];
+  assert('有雨时摘要带日期与概率', detailSummary(wet, 'zh').includes('2026-12-07') && detailSummary(wet, 'zh').includes('80'), detailSummary(wet, 'zh'));
+}
+
+console.log('\n[10] 详情链路的接线（源码级，防回退）');
+{
+  const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
+  const cloud = read('src/services/cloud.ts');
+  assert('H5 直连 / 微信走云函数，两端都有实现', /fetchWeatherDetailDirect\(city\)/.test(cloud) && /'weatherDetail'/.test(cloud));
+  const ws = read('cloudfunctions/webSearch/index.js');
+  assert('云函数提供 action=weatherDetail', /action === 'weatherDetail'/.test(ws));
+  assert('详情取数只取 5 个字段（不顺手拉整个预报）',
+    /precipitation_probability_max,precipitation_sum/.test(ws) && /forecast_days=\$\{n\}/.test(ws));
+  const page = read('src/pages/briefing/index.tsx');
+  assert('天气行点击可打开详情', /onClick=\{openWeatherDetail\}/.test(page));
+  assert('弹层只在打开时渲染', /\{detailOpen \? \(/.test(page));
+  const lang = read('src/store/language.ts') + read('src/store/language.en.ts');
+  assert('详情文案中英各一份', /briefing\.weatherDetail/.test(lang) && /briefing\.weatherSource/.test(lang));
+  const legal = read('.tools/verify-legal.mjs');
+  assert('verify:legal 登记了详情直连（否则披露对不上）', /src\/utils\/weatherDetail\.ts/.test(legal));
+}
+
 try {
   unlinkSync(OUT);
+  unlinkSync(OUT_DETAIL);
 } catch {
   /* 临时产物清理失败不影响结论 */
 }

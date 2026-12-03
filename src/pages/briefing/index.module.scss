@@ -1394,3 +1394,127 @@
   font-size: $font-size-md;
   color: $color-text-secondary;
 }
+
+/* ── 天气详情弹层（15 天） ──────────────────────────────────────────
+   小程序的原生 tabBar 层级高于普通元素，遮罩盖不住它 —— 卡片底部留出
+   间距，视觉上像「从 tabBar 上方升起」，而不是硬贴一个盖不住底边的遮罩。 */
+.sheetMask {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 900;
+  display: flex;
+  align-items: flex-end;
+}
+
+.sheet {
+  width: 100%;
+  max-height: 70vh;
+  background: $color-bg-card;
+  border-radius: $radius-tier-lg $radius-tier-lg 0 0;
+  padding: $spacing-lg $spacing-lg $spacing-md;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+
+.sheetHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sheetTitle {
+  font-size: $font-size-md;
+  font-weight: 600;
+  color: $color-text-primary;
+}
+
+.sheetClose {
+  font-size: $font-size-md;
+  color: $color-text-tertiary;
+  padding: 0 $spacing-sm;
+}
+
+.sheetBody {
+  display: flex;
+  flex-direction: column;
+  min-height: 0; /* 让内部 ScrollView 能收缩，否则会撑破卡片 */
+}
+
+.sheetSummary {
+  display: block;
+  margin-top: $spacing-xs;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}
+
+.sheetList {
+  margin-top: $spacing-sm;
+  max-height: 48vh;
+}
+
+.dayRow {
+  display: flex;
+  align-items: center;
+  gap: $spacing-xs;
+  padding: $spacing-xs 0;
+  border-bottom: 1px solid $color-divider;
+}
+
+.dayDate {
+  width: 92rpx;
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+  font-variant-numeric: tabular-nums;
+}
+
+.dayIcon {
+  width: 42rpx;
+  font-size: $font-size-md;
+}
+
+.dayLabel {
+  flex: 1;
+  font-size: $font-size-sm;
+  color: $color-text-primary;
+}
+
+.dayTemp {
+  font-size: $font-size-sm;
+  color: $color-text-primary;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 降水概率：<50% 弱化，≥50% 用信息蓝 + 加粗 —— 一眼扫出「哪几天要带伞」 */
+.dayRain {
+  width: 76rpx;
+  text-align: right;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  font-variant-numeric: tabular-nums;
+}
+
+.dayRainHigh {
+  color: $color-info;
+  font-weight: 600;
+}
+
+.sheetHint {
+  display: block;
+  padding: $spacing-lg 0;
+  text-align: center;
+  font-size: $font-size-sm;
+  color: $color-text-tertiary;
+}
+
+.sheetFoot {
+  display: block;
+  margin-top: $spacing-sm;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  line-height: $line-height-loose;
+}
