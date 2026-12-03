@@ -6,7 +6,7 @@ import { cloudLlmChat, safeParseReply } from '@/services/cloudLlm';
 import { bumpLocalUsage, canChat, getAiQuota } from '@/services/aiQuota';
 import { recordUsage } from '@/utils/usageLog';
 import { disabledAttr } from '@/utils/buttonDisabled';
-import { currentMonthStr, monthEntries, summarize } from '@/utils/ledgerAggregate';
+import { entriesInMonth, summarize } from '@/utils/ledgerAggregate';
 import type { LedgerEntry } from '@/types';
 
 /**
@@ -19,7 +19,11 @@ import type { LedgerEntry } from '@/types';
  *   · 失败如实提示，不降级成假点评。
  * 合规：结尾固定带「不构成投资建议」措辞（与行情解读同款纪律）。
  */
-export default function MonthReview({ entries }: { entries: LedgerEntry[] }) {
+/**
+ * @param month 要点评的月份（'YYYY-MM'）。2026-12-03：改前固定点评「本月」，
+ *   而页面已经能翻历史月份 ⇒ 翻到 11 月却点评 12 月的账，数字对不上。
+ */
+export default function MonthReview({ entries, month }: { entries: LedgerEntry[]; month: string }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const [text, setText] = useState('');
@@ -32,13 +36,13 @@ export default function MonthReview({ entries }: { entries: LedgerEntry[] }) {
     }
     setBusy(true);
     try {
-      const sum = summarize(monthEntries(entries));
+      const sum = summarize(entriesInMonth(entries, month));
       if (sum.expenseCount === 0 && sum.income === 0) {
         Taro.showToast({ title: t('ledger.reviewEmpty'), icon: 'none' });
         return;
       }
       const facts = JSON.stringify({
-        month: currentMonthStr(),
+        month,
         expense: sum.expense,
         income: sum.income,
         expenseCount: sum.expenseCount,
@@ -46,7 +50,7 @@ export default function MonthReview({ entries }: { entries: LedgerEntry[] }) {
       });
       const raw = await cloudLlmChat({
         system:
-          '你是记账助理。基于用户给的本月记账汇总做点评：钱主要花在哪、消费结构有什么值得留意的、给一条具体可行的下月建议。' +
+          '你是记账助理。基于用户给的这个月的记账汇总做点评：钱主要花在哪、消费结构有什么值得留意的、给一条具体可行的下月建议。' +
           '只用给定数字，绝不编造数字。中文，简洁友好，不超过 160 字，纯文本输出。' +
           '结尾必须原样带上一句「以上为消费观察，不构成投资建议」。',
         userContent: facts,

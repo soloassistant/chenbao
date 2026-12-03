@@ -39,7 +39,15 @@ const source = readFileSync(SRC, 'utf8');
  *   所以能直接整体编译 —— 不需要任何截取技巧，稳得多。
  */
 const HARNESS_TAIL = `
-globalThis.__lg = { todayStr, currentMonthStr, prevMonthStr, yesterdayStr, filterByRange, summarize, buildTodayBrief, resolveCategory };
+const __lg = { todayStr, currentMonthStr, prevMonthStr, yesterdayStr, filterByRange, summarize, buildTodayBrief, resolveCategory };
+// 2026-12-03 新增的导出：老版本源码里没有它们。用 typeof 兜底而不是裸引用 ——
+// 否则拿改动前的源码跑本门禁时整个 bundle 求值就炸（"monthRange is not defined"），
+// 只剩一条编译错误，看不到「哪几条行为判据是红的」。
+if (typeof monthRange === 'function') __lg.monthRange = monthRange;
+if (typeof entriesInMonth === 'function') __lg.entriesInMonth = entriesInMonth;
+if (typeof monthEntries === 'function') __lg.monthEntries = monthEntries;
+if (typeof shiftMonthStr === 'function') __lg.shiftMonthStr = shiftMonthStr;
+globalThis.__lg = __lg;
 `;
 
 const built = await esbuild.build({
@@ -265,6 +273,68 @@ t('已知分类 id → 返回真实分类', () => {
   const cats = [{ id: 'cat_food', name: '餐饮', icon: '🍜', kind: 'expense' }];
   const c = lg.resolveCategory(cats, 'cat_food');
   return c.name === '餐饮' && c.icon === '🍜' || `got ${c.name}/${c.icon}`;
+});
+
+/* ── 月份窗口口径（2026-12-03 统一为整月 + 可翻月） ────────────── */
+t('monthEntries 是整月：本月晚于今天的日期也要算', () => {
+  const now = new Date(2026, 11, 3); // 本地 2026-12-03
+  const list = [
+    E(10, 'expense', '2026-12-01'),
+    E(20, 'expense', '2026-12-03'),
+    E(40, 'expense', '2026-12-28'), // 改前（上限=今天）被漏掉的那一条
+    E(80, 'expense', '2026-11-30'),
+    E(160, 'expense', '2027-01-01')
+  ];
+  const r = lg.summarize(lg.monthEntries(list, now));
+  return (r.expense === 70 && r.expenseCount === 3) || `expense=${r.expense} count=${r.expenseCount}`;
+});
+t('monthEntries 不漏月末（2/28 在 2 月窗口内）', () => {
+  const now = new Date(2026, 1, 10); // 2026-02-10
+  const list = [E(10, 'expense', '2026-02-28'), E(20, 'expense', '2026-03-01')];
+  const r = lg.summarize(lg.monthEntries(list, now));
+  return r.expense === 10 || `expense=${r.expense}`;
+});
+t('entriesInMonth 不跨月（11/30 与 12/01 各归各月）', () => {
+  const list = [E(11, 'expense', '2026-11-30'), E(12, 'expense', '2026-12-01')];
+  const nov = lg.summarize(lg.entriesInMonth(list, '2026-11')).expense;
+  const dec = lg.summarize(lg.entriesInMonth(list, '2026-12')).expense;
+  return (nov === 11 && dec === 12) || `nov=${nov} dec=${dec}`;
+});
+t('monthRange 只接受 YYYY-MM（脏月份返回 null，不静默算成 1 月）', () => {
+  const bad = lg.monthRange('2026-1');
+  const good = lg.monthRange('2026-01');
+  return (bad === null && good && good.from === '2026-01-01' && good.to === '2026-01-31') || `bad=${JSON.stringify(bad)} good=${JSON.stringify(good)}`;
+});
+t('shiftMonthStr 跨年往前：2026-01 → 2025-12', () => {
+  const r = lg.shiftMonthStr('2026-01', -1);
+  return r === '2025-12' || `got ${r}`;
+});
+t('shiftMonthStr 跨年往后：2026-12 → 2027-01', () => {
+  const r = lg.shiftMonthStr('2026-12', 1);
+  return r === '2027-01' || `got ${r}`;
+});
+t('shiftMonthStr 脏输入返回 null（不跳到 2026-00 / 2026-13）', () => {
+  const bad = [lg.shiftMonthStr('2026-1', -1), lg.shiftMonthStr('2026-13', 1), lg.shiftMonthStr('abc', 1)];
+  return bad.every((x) => x === null) || `got ${JSON.stringify(bad)}`;
+});
+t('接线：页面月份窗口走 entriesInMonth（不再手拼 -31）', () => {
+  const src = readFileSync(path.join(ROOT, 'src/pages/ledger/index.tsx'), 'utf8');
+  if (/\$\{(month|pm)\}-31/.test(src)) return '页面里仍有手拼的 -31 窗口';
+  if (!src.includes('entriesInMonth(entries, viewMonth)')) return '本月窗口未走 entriesInMonth';
+  if (!src.includes('entriesInMonth(entries, prevMonth)')) return '上月窗口未走 entriesInMonth';
+  return true;
+});
+t('接线：翻月走 shiftMonthStr，且不允许翻到未来', () => {
+  const src = readFileSync(path.join(ROOT, 'src/pages/ledger/index.tsx'), 'utf8');
+  if (!src.includes('shiftMonthStr(viewMonth, delta)')) return '翻月未走 shiftMonthStr';
+  if (!/next > currentMonthStr\(\)/.test(src)) return '翻月缺少「不允许未来」的闸';
+  return true;
+});
+t('接线：日期入口是 Picker（手打 YYYY-MM-DD 在移动端必错）', () => {
+  const src = readFileSync(path.join(ROOT, 'src/pages/ledger/index.tsx'), 'utf8');
+  if (!/<Picker[^>]*mode='date'/.test(src)) return '日期入口不是 Picker';
+  if (/styles\.entryDateInput/.test(src)) return '仍在用日期文本框';
+  return true;
 });
 
 /* ── 汇总 ──────────────────────────────────────────────────── */

@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import classnames from 'classnames';
-import { View, Text, Input, Button, ScrollView } from '@tarojs/components';
+import { View, Text, Input, Button, ScrollView, Picker } from '@tarojs/components';
 import Taro, { useDidShow } from '@tarojs/taro';
 import { useSyncRefresh } from '@/hooks/useSyncRefresh';
 import EmptyState from '@/components/EmptyState';
@@ -26,12 +26,13 @@ import type { LedgerBudget, LedgerCategory, LedgerEntry, LedgerKind } from '@/ty
 import { syncNow } from '@/services/cloudSync';
 import {
   currentMonthStr,
+  entriesInMonth,
   filterByRange,
-  monthEntries,
-  prevMonthStr,
   resolveCategory,
+  shiftMonthStr,
   summarize,
-  todayStr
+  todayStr,
+  yesterdayStr
 } from '@/utils/ledgerAggregate';
 import { buildLedgerEntryPatch, buildLedgerEntryPayload, LEDGER_NOTE_MAX } from '@/utils/ledgerInput';
 import type { LedgerEntryPayload } from '@/utils/ledgerInput';
@@ -104,6 +105,12 @@ function LedgerPage() {
   const [iconTarget, setIconTarget] = useState<string | null>(null);
   /** 2026-11-03：正在编辑的账目 id。点行进入编辑，金额/分类回填到首屏录入区，FAB 变成「保存」。 */
   const [editingId, setEditingId] = useState<string | null>(null);
+  /**
+   * 2026-12-03：正在查看的月份（默认本月，可往前翻）。
+   * 改前只有「本月」+ 一个上月总额，核对上个月的具体账目只能导出 —— 对账是记账
+   * 最常用的动作之一。窗口只在 entriesInMonth 里构造。
+   */
+  const [viewMonth, setViewMonth] = useState<string>(() => currentMonthStr());
 
   const reload = useCallback(async () => {
     apiLedgerInit();
@@ -126,25 +133,44 @@ function LedgerPage() {
   });
 
   const today = todayStr();
-  const month = currentMonthStr();
+  const thisMonth = currentMonthStr();
+  /** 是否在看本月：日预算、「今天」相关的提示只在看本月时才有意义 */
+  const isThisMonth = viewMonth === thisMonth;
   /** 正在编辑那一档的当前上限（用于回填与是否展示「清除上限」） */
   const budgetEditValue = budgetEdit ? budget[budgetEdit] : undefined;
+  /** 日期标签：今天/昨天用词，更早的显示 M/D（同一年内年份没有信息量） */
+  const entryDateLabel = useMemo(() => {
+    const d = date || today;
+    if (d === today) return t('ledger.dateToday');
+    if (d === yesterdayStr()) return t('ledger.dateYesterday');
+    return d.slice(5).replace('-', '/');
+  }, [date, today, t]);
 
   /**
-   * 「本月」= 本月 1 日 ~ **今天**（不是 1~31 号）。
+   * 「本月」= **正在查看的那个自然月的整月**（2026-12-03 统一）。
    *
-   * 2026-12-02：改前是 `filterByRange(entries, '${month}-01', '${month}-31')`，
-   * 口径与 MonthReview（utils/ledgerAggregate 的 monthEntries，上限=今天）**不一致**
-   * ⇒ 同一个「本月支出」在记账页与 AI 月度点评里能显示两个数字。
-   * 现在统一走 monthEntries（同一份实现、同一份口径）。
+   * 改前：页面用 `-01`~`-31`（整月），MonthReview 用 monthEntries（上限=今天）
+   * ⇒ 账本里一旦有晚于今天的日期（导入的预约扣款），同一屏就显示两个数。
+   * 现在两边都走 entriesInMonth（同一份实现、同一份整月口径），翻月也用它。
    */
-  const monthList = useMemo(() => monthEntries(entries), [entries]);
+  const monthList = useMemo(() => entriesInMonth(entries, viewMonth), [entries, viewMonth]);
   const monthSum = useMemo(() => summarize(monthList, budget), [monthList, budget]);
   const todaySum = useMemo(() => summarize(filterByRange(entries, today, today), budget), [entries, today, budget]);
-  const prevSum = useMemo(() => {
-    const pm = prevMonthStr();
-    return summarize(filterByRange(entries, `${pm}-01`, `${pm}-31`), {});
-  }, [entries]);
+  /** 上一自然月（相对「正在查看的月份」，不是相对今天）—— 翻到 11 月时它应是 10 月 */
+  const prevMonth = useMemo(() => shiftMonthStr(viewMonth, -1) ?? '', [viewMonth]);
+  const prevSum = useMemo(
+    () => summarize(prevMonth ? entriesInMonth(entries, prevMonth) : [], {}),
+    [entries, prevMonth]
+  );
+  /** 翻月：非法结果保持原值，且不允许翻到未来（未来没有数据，点了像坏了） */
+  const goMonth = useCallback(
+    (delta: number) => {
+      const next = shiftMonthStr(viewMonth, delta);
+      if (!next || next > currentMonthStr()) return;
+      setViewMonth(next);
+    },
+    [viewMonth]
+  );
 
   const tabCategories = useMemo(
     () => categories.filter((c) => c.kind === tab),
@@ -171,6 +197,9 @@ function LedgerPage() {
     // 一保存就把备注清空、日期改成今天。
     setNote(e.note ?? '');
     setDate(e.date);
+    // 回填目标在页面顶部，从列表点行时录入区常常已滚出视口 ——
+    // 不滚回去用户看到的是「点了没反应」。
+    void Taro.pageScrollTo({ scrollTop: 0, duration: 200 });
   }, []);
 
   const cancelEdit = useCallback(() => {
@@ -244,6 +273,9 @@ function LedgerPage() {
     setAmount('');
     setNote('');
     setDate('');
+    // 2026-12-03：跳到这笔账所在的月份。在历史月份视图里记账（默认日期是今天），
+    // 不跳过去的话新账立刻从当前列表里「消失」，用户会以为没记上。
+    setViewMonth(created.date.slice(0, 7));
     await reload();
     // 超预算即时提示：晨报卡片是「事后呈报」，这里给「当场反馈」，
     // 避免用户记完超支了却要等到第二天才知道。
@@ -541,12 +573,12 @@ function LedgerPage() {
               placeholder={t('ledger.notePlaceholder')}
               onInput={(e) => setNote(e.detail.value)}
             />
-            <Input
-              className={styles.entryDateInput}
-              value={date}
-              placeholder={t('ledger.datePlaceholder')}
-              onInput={(e) => setDate(e.detail.value)}
-            />
+            {/* 2026-12-03：日期从「手打 YYYY-MM-DD」换成 Picker。
+                手打在移动端必错（漏零、月日颠倒），错了只得到一句「日期不合法」；
+                Picker 还顺手禁掉了未来日期。 */}
+            <Picker mode='date' value={date || today} end={today} onChange={(e) => setDate(String(e.detail.value))}>
+              <Text className={styles.dateChip}>📅 {entryDateLabel}</Text>
+            </Picker>
           </View>
         ) : null}
       </View>
@@ -557,7 +589,9 @@ function LedgerPage() {
           免得在记账页冒出计划/购物/设置的冲突。 */}
       <SyncConflictHint only={['ledger']} />
       {/* AI 月度消费点评（2026-10-31，产品评估 §7.2 D）：自包含组件，吃当前 entries */}
-      <MonthReview entries={entries} />
+      {/* AI 月度消费点评（2026-10-31）：点评跟着「正在查看的月份」走 ——
+          翻到 11 月时点评的就是 11 月，否则列表是 11 月、点评在讲 12 月。 */}
+      <MonthReview entries={entries} month={viewMonth} />
       {/* 导入入口（2026-11-27）：记账支持导入账单文件 + 授权数据来源。
           放在录入区之后、月度汇总之前 —— 不占首屏最上面的位置（首屏第一眼仍是"能记账"）。 */}
       <View className={styles.dataTools}>
@@ -567,10 +601,29 @@ function LedgerPage() {
         <Text className={styles.dataToolHint}>{t('ledgerImport.intro')}</Text>
       </View>
       <View className={styles.head}>
+        {/* 2026-12-03：月份可往前翻。翻月与「支出」拆两行 —— 320 宽下把
+            ‹ 2026-12 › 和 ¥12,345.67 塞进同一行会挤爆。 */}
+        <View className={styles.monthNavRow}>
+          <View className={styles.monthNav}>
+            <Text className={styles.monthArrow} onClick={() => goMonth(-1)}>
+              ‹
+            </Text>
+            <Text className={styles.monthLabel}>{viewMonth}</Text>
+            <Text
+              className={isThisMonth ? `${styles.monthArrow} ${styles.monthArrowOff}` : styles.monthArrow}
+              onClick={() => goMonth(1)}
+            >
+              ›
+            </Text>
+          </View>
+          {isThisMonth ? null : (
+            <Text className={styles.backThisMonth} onClick={() => setViewMonth(thisMonth)}>
+              {t('ledger.backToThisMonth')}
+            </Text>
+          )}
+        </View>
         <View className={styles.monthRow}>
-          <Text className={styles.monthLabel}>
-            {month} · {t('ledger.monthExpense')}
-          </Text>
+          <Text className={styles.monthLabel}>{t('ledger.monthExpense')}</Text>
           <View>
             <Text className={styles.monthAmount}>{formatMoney(monthSum.expense)}</Text>
             {monthSum.income > 0 ? (
@@ -583,23 +636,27 @@ function LedgerPage() {
         </Text>
 
         <View className={styles.budgetRow}>
-          <View
-            className={budget.daily !== undefined && todaySum.overDaily ? `${styles.budgetChip} ${styles.budgetChipOver}` : styles.budgetChip}
-            onClick={() => setBudgetEdit('daily')}
-          >
-            <Text className={styles.budgetCap}>{t('ledger.dailyBudget')}</Text>
-            <Text className={styles.budgetVal}>
-              {budget.daily !== undefined ? formatMoney(budget.daily) : t('ledger.budgetUnset')}
-            </Text>
-            {budget.daily !== undefined ? (
-              <View className={styles.bar}>
-                <View
-                  className={todaySum.overDaily ? `${styles.barFill} ${styles.barFillOver}` : styles.barFill}
-                  style={{ width: `${budgetRatio(todaySum.expense, budget.daily) * 100}%` }}
-                />
-              </View>
-            ) : null}
-          </View>
+          {/* 日预算只对「今天」有意义：翻到历史月份时隐藏，避免把今天的进度
+              摆在历史月份标题下面（用户会误读成那个月的日预算）。 */}
+          {isThisMonth ? (
+            <View
+              className={budget.daily !== undefined && todaySum.overDaily ? `${styles.budgetChip} ${styles.budgetChipOver}` : styles.budgetChip}
+              onClick={() => setBudgetEdit('daily')}
+            >
+              <Text className={styles.budgetCap}>{t('ledger.dailyBudget')}</Text>
+              <Text className={styles.budgetVal}>
+                {budget.daily !== undefined ? formatMoney(budget.daily) : t('ledger.budgetUnset')}
+              </Text>
+              {budget.daily !== undefined ? (
+                <View className={styles.bar}>
+                  <View
+                    className={todaySum.overDaily ? `${styles.barFill} ${styles.barFillOver}` : styles.barFill}
+                    style={{ width: `${budgetRatio(todaySum.expense, budget.daily) * 100}%` }}
+                  />
+                </View>
+              ) : null}
+            </View>
+          ) : null}
 
           <View
             className={budget.monthly !== undefined && monthSum.overMonthly ? `${styles.budgetChip} ${styles.budgetChipOver}` : styles.budgetChip}
@@ -620,11 +677,11 @@ function LedgerPage() {
           </View>
         </View>
 
-        {todaySum.overDaily || monthSum.overMonthly ? (
+        {(isThisMonth && todaySum.overDaily) || monthSum.overMonthly ? (
           <View className={styles.overHint}>
             <Text>⚠️</Text>
             <Text>
-              {todaySum.overDaily && budget.daily !== undefined
+              {isThisMonth && todaySum.overDaily && budget.daily !== undefined
                 ? t('ledger.overDaily', {
                     amount: formatMoney(Math.max(0, todaySum.expense - budget.daily))
                   })
