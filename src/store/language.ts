@@ -779,6 +779,9 @@ const zh = {
   'briefing.videoDisclaimer': '来自哔哩哔哩热榜 · 点击跳转原视频页（本站不转载视频内容）',
   'briefing.locateBtn': '📍 定位',
   'briefing.locating': '定位中…',
+  // 天气行的穿衣建议前缀（建议正文由 utils/weatherView 按温度分段生成，含带伞/温差提示）
+  'briefing.weatherDress': '穿衣',
+  'briefing.weatherStale': '天气为缓存数据，可能已过期',
   'briefing.located': '已定位：',
   'briefing.locateDenied': '未授权定位，天气仍用当前城市',
   'briefing.locateFailBlocked': '定位权限已被系统拒绝，请在设置中开启',

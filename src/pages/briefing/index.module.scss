@@ -533,6 +533,13 @@
   gap: $spacing-sm;
 }
 
+/* 天气文字可伸缩：英文文案比中文长，窄屏下要能正常换行，
+   而不是把 flex-shrink:0 的定位按钮挤出容器或自己溢出（2026-12-03 实测 390px 折行） */
+.weatherRow .digestText {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .locateBtn {
   flex-shrink: 0;
   // 2026-11-28（命中区门禁）：实测只有 25.6px 高 ⇒ 抬到 44PX
@@ -544,6 +551,25 @@
   color: $color-primary-strong; // 白底 5.26:1（原 $color-primary 仅 2.59:1）
   background: rgba(255, 122, 69, 0.12); // 品牌色 12% 底（主题色为 CSS 变量，scss 用固定近似值）
   border-radius: $radius-round;
+}
+
+/* 穿衣建议：天气行下方一行小字（体感分段 + 带伞/温差），数据不足时不渲染 */
+.weatherDress {
+  display: block;
+  margin-top: $spacing-xs;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+  line-height: $line-height-loose;
+}
+
+/* 天气过期提示：说明这是缓存数据，不是实时值。
+   用次要色而不是 $color-warning（#ff7d00 在白底约 2.6:1，小字不达 AA） */
+.weatherStale {
+  display: block;
+  margin-top: $spacing-xs;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+  line-height: $line-height-loose;
 }
 
 /* C-02 位置权限降级提示条：多次拒绝后常驻，附「去设置开启」 */
@@ -1244,6 +1270,24 @@
 }
 
 .railWeatherText {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+  line-height: $line-height-loose;
+}
+
+/* 右栏穿衣建议：与卡片正文同字号但弱一档，避免和天气事实抢视线 */
+.railWeatherDress {
+  display: block;
+  margin-top: $spacing-xs;
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+  line-height: $line-height-loose;
+}
+
+/* 右栏天气过期提示（同移动端口径） */
+.railWeatherStale {
+  display: block;
+  margin-top: $spacing-xs;
   font-size: $font-size-sm;
   color: $color-text-secondary;
   line-height: $line-height-loose;
