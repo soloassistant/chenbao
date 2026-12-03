@@ -1845,6 +1845,7 @@ export const en: Record<LangKey, string> = {
   'sport.manualErrKm': 'Distance 0.1–200 km, or leave blank',
   'sport.manualErrFuture': 'Cannot add a future date',
   'sport.manualErrDate': 'Invalid date',
+  'sport.manualErrLong': 'Duration cannot exceed 24 hours',
   'sport.splits': 'Splits',
   'sport.splitsCount': '{n} splits',
   'sport.splitsEmpty': 'No GPS samples — splits unavailable (manual or timer-only runs)',
