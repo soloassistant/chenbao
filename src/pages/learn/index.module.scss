@@ -769,7 +769,11 @@
 }
 
 .moduleTabActive .moduleTabBadge {
-  background: rgba(255, 255, 255, 0.22);
+  // ★ 2026-12-02（巡检实测 3.45:1 不达 AA）：原来叠 22% 白把 accent **提亮**了，
+  // 白字压在提亮后的彩底上只有 3.45:1。改成叠 25% 黑把彩底**压暗**，
+  // 白字对比度回到 7.8:1 以上（en/ja/ko 三个 accent 实测都 ≥7.8），
+  // 且徽标仍是「深色小 chip」的视觉，不与 Tab 白字混淆。
+  background: rgba(0, 0, 0, 0.25);
   color: #fff;
 }
 

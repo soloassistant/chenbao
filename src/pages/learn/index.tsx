@@ -164,6 +164,11 @@ function LearnPage() {
   };
 
   const lang = LEARN_LANGS.find((l) => l.id === langId) || LEARN_LANGS[0];
+  // 深色下语种原色（en #2F6DB5 / ja #C7394A / ko #5B4FC4）压暗卡片不足 4.5:1
+  // （实测 3.17:1 / 2.87:1），只把「文字」用途换到 --dm-secondary-strong；
+  // 底色填充（Tab/进度条/主按钮）仍用 accent，保留语种识别。与 learnDetail 的
+  // accentText 同一口径。
+  const accentText = resolved === 'dark' ? 'var(--dm-secondary-strong)' : lang.accent;
   // ★ 2026-12-02：教材列表与当前教材（进度统计按教材分开）
   const textbooks = getLangTextbooks(langId);
   const textbook = textbooks.find((b) => b.id === textbookId) || textbooks[0] || null;
@@ -482,7 +487,7 @@ function LearnPage() {
                     >
                       <Text
                         className={styles.textbookName}
-                        style={active ? { color: lang.accent } : undefined}
+                        style={active ? { color: accentText } : undefined}
                       >
                         {uiLang === 'en' ? b.nameEn : b.name}
                       </Text>
@@ -562,7 +567,7 @@ function LearnPage() {
                       >
                         <Text
                           className={styles.wordBookRowName}
-                          style={active ? { color: lang.accent } : undefined}
+                          style={active ? { color: accentText } : undefined}
                         >
                           {uiLang === 'en' ? b.nameEn : b.name}
                         </Text>
