@@ -235,6 +235,15 @@
   border-top: 1PX solid $color-divider;
 }
 
+/* 清单进度（2026-12-03）：勾了几项一眼可见，不用逐条数。
+   颜色走主题变量，深浅色自动跟随。 */
+.checkProgress {
+  display: block;
+  margin-bottom: $spacing-xs;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}
+
 .weatherRow {
   display: flex;
   gap: $spacing-sm;

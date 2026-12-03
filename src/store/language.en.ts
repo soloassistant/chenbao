@@ -2085,5 +2085,7 @@ export const en: Record<LangKey, string> = {
   // 2026-12-03: calendar writes need a real departure date (previously every plan
   // started today, so a July trip landed in December).
   'travel.startDate': 'Start date',
-  'travel.dateInvalid': 'Use the format YYYY-MM-DD'
+  'travel.dateInvalid': 'Use the format YYYY-MM-DD',
+  'travel.checklistProgress': 'Checked {done}/{total}',
+  'travel.addedToastSkipped': 'Added {n} days, skipped {m} duplicates'
 };

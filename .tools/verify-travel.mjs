@@ -437,6 +437,43 @@ const DEST_LIST = DESTS.TRAVEL_DESTINATIONS;
   t('A26 出发日期严格校验（拒绝 2 月 30 日 / 13 月等会被 Date 进位的输入）', bad.length === 0, bad.join(','));
 }
 
+/* ── A27–A28：清单隔离与日历去重（2026-12-03）──
+   两个都是「点了没报错，但结果不对」的缺陷：
+   · 连点两次「加入日历」→ 同一段行程写两遍（日历里出现重复的全天事件）；
+   · 换目的地后清单勾选串过去 → 用户以为新目的地的大交通已经订了。 */
+{
+  const existing = [{ title: '旅行 厦门 · D1', startTime: '2026-07-01 09:00' }];
+  const incoming = [
+    { title: '旅行 厦门 · D1', startTime: '2026-07-01 09:00' }, // 已存在 ⇒ 跳过
+    { title: '旅行 厦门 · D2', startTime: '2026-07-02 09:00' }, // 新增
+    { title: '旅行 厦门 · D2', startTime: '2026-07-02 09:00' } // 同批重复 ⇒ 只留一条
+  ];
+  const idx = PLAN.pickNewEventIndexes(existing, incoming);
+  t(
+    'A27 加入日历按「标题+开始时间」去重（连点两次不写两遍）',
+    JSON.stringify(idx) === '[1]',
+    `新增下标=${JSON.stringify(idx)}，期望 [1]`
+  );
+}
+{
+  const s1 = PLAN.toggleChecklist({}, 'xiamen', 'T14-book-transport');
+  const s2 = PLAN.toggleChecklist(s1, 'chengdu', 'T14-book-stay');
+  const isolated =
+    s2.xiamen['T14-book-transport'] === true &&
+    s2.chengdu['T14-book-stay'] === true &&
+    s2.chengdu['T14-book-transport'] !== true;
+  // 旧版扁平结构（今天之前存的）不能丢：先能显示，首次勾选时并入当前目的地
+  const legacy = PLAN.normalizeChecklistState({ 'T14-book-transport': true });
+  const legacyShown = PLAN.checklistFor(legacy, 'xiamen')['T14-book-transport'] === true;
+  const migrated = PLAN.toggleChecklist(legacy, 'xiamen', 'T7-check-weather');
+  const migratedOk = migrated.xiamen['T14-book-transport'] === true && migrated[''] === undefined;
+  t(
+    'A28 清单勾选按目的地隔离（换目的地不串进度，旧数据不丢）',
+    isolated && legacyShown && migratedOk,
+    `隔离=${isolated} 旧数据显示=${legacyShown} 旧数据迁移=${migratedOk}`
+  );
+}
+
 /* ───────────────────────── B 组：真浏览器 ───────────────────────── */
 
 const CHROME_CANDIDATES = [

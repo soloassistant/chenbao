@@ -2171,7 +2171,10 @@ const zh = {
   'travel.copyFailed': '复制失败，请重试',
   // 2026-12-03：加入日历要落**真实出发日期**（此前一律从今天算，选 7 月也写到今天）。
   'travel.startDate': '出发日期',
-  'travel.dateInvalid': '日期格式应为 YYYY-MM-DD'
+  'travel.dateInvalid': '日期格式应为 YYYY-MM-DD',
+  // 2026-12-03：清单进度与「加入日历」去重提示
+  'travel.checklistProgress': '已勾选 {done}/{total}',
+  'travel.addedToastSkipped': '已写入 {n} 天，跳过 {m} 条重复'
 };
 
 /* ---------------- 英文词典按需加载（2026-11-19 首屏字节） ---------------- */
