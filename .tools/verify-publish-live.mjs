@@ -31,6 +31,21 @@ import os from 'node:os';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const H = process.env.PUBLISH_ORIGIN || 'https://48f86dcd48e3462dbe897b5fce534551.app.workbuddy.host';
+/**
+ * 2026-12-03：发布链接改成带 `?sharecode=` 的完整链接 —— 不带码的裸域名一律 403
+ * 「链接不完整」。所以自检必须能把码带上，否则整套断言全红，看起来像发布坏了。
+ * 只在请求 URL 上带码；`Origin` 头仍必须是裸 origin（服务端按 origin 精确匹配）。
+ */
+const SC = process.env.PUBLISH_SHARECODE || '';
+/**
+ * 只在**静态页面**的请求上带分享码。`/.cloud/*` 是云服务 API，它会把多余的 query
+ * 当成 PostgREST 过滤条件（实测 `sharecode=` → 400 failed to parse filter），
+ * 而且那道接口本来就不在分享页的闸门后面。
+ */
+const live = (p) => {
+  const withCode = SC && !p.startsWith('/.cloud/') ? (p.includes('?') ? '&' : '?') + 'sharecode=' + SC : '';
+  return `${H}${p}${withCode}`;
+};
 const LOCAL = process.env.PUBLISH_DIR || 'D:\\Agent\\dist';
 const CHROME = process.env.CHROME_BIN || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 /** 线上偶发慢：给足 30s 再判「没渲染出来」—— 否则会把「今天网络不好」误报成「发布坏了」 */
@@ -56,7 +71,7 @@ console.log(`线上：${H}\n本地：${LOCAL}\n`);
 /* ① 包名与本地一致 */
 let html = '';
 try {
-  const r = await fetch(`${H}/`, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+  const r = await fetch(live('/'), { headers: { 'User-Agent': 'Mozilla/5.0' } });
   html = await r.text();
 } catch (e) {
   console.log(`  FAIL  线上首页不可达 → ${e.message}`);
@@ -78,7 +93,7 @@ ok('① 线上 index.html 里 id="app" 剥注释后恰好 1 次', appIds === 1, 
 /* ② 关键资源都在（200 且大小与本地一致） */
 for (const f of ['assets/wb-sdk.js', 'api/hotspot.json', `js/app.${localBundle}.js`]) {
   try {
-    const r = await fetch(`${H}/${f}`, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+    const r = await fetch(live(`/${f}`), { headers: { 'User-Agent': 'Mozilla/5.0' } });
     const buf = Buffer.from(await r.arrayBuffer());
     const localSize = fs.existsSync(`${LOCAL}/${f}`) ? fs.statSync(`${LOCAL}/${f}`).size : -1;
     ok(`② ${f} 200 且大小与本地一致`, r.status === 200 && buf.length === localSize, `HTTP ${r.status} size=${buf.length} local=${localSize}`);
@@ -89,7 +104,7 @@ for (const f of ['assets/wb-sdk.js', 'api/hotspot.json', `js/app.${localBundle}.
 
 /* ③ Origin 白名单：必须 204 且 ACAO 精确等于站点 origin */
 try {
-  const r = await fetch(`${H}/.cloud/database/rest/user_kv`, {
+  const r = await fetch(live('/.cloud/database/rest/user_kv'), {
     method: 'OPTIONS',
     headers: {
       Origin: H,
@@ -106,10 +121,10 @@ try {
 /* ④ 未登录语义：认证接口结构化 401；匿名读 user_kv 回 [] */
 try {
   const h = { Origin: H, 'X-Wb-Webapp-Access-Key': KEY };
-  const r1 = await fetch(`${H}/.cloud/auth/v1/user/me`, { headers: h });
+  const r1 = await fetch(live('/.cloud/auth/v1/user/me'), { headers: h });
   const t1 = await r1.text();
   ok('④ 认证接口回结构化 401', r1.status === 401, `HTTP ${r1.status} body=${t1.slice(0, 120)}`);
-  const r2 = await fetch(`${H}/.cloud/database/rest/user_kv?select=*`, { headers: h });
+  const r2 = await fetch(live('/.cloud/database/rest/user_kv?select=*'), { headers: h });
   const t2 = await r2.text();
   ok('④ 匿名读 user_kv 回 []', r2.status === 200 && /^\s*\[\s*\]/.test(t2), `HTTP ${r2.status} body=${t2.slice(0, 120)}`);
 } catch (e) {
@@ -180,7 +195,7 @@ try {
     })()`;
 
     const t0 = Date.now();
-    await send('Page.navigate', { url: `${H}/` });
+    await send('Page.navigate', { url: live('/') });
     let m = null;
     let mounted = false;
     while (Date.now() - t0 < MOUNT_TIMEOUT_MS) {
