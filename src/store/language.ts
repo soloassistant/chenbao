@@ -705,6 +705,11 @@ const zh = {
   // 没有日程/待办时替代深色四格卡的一行说明（2026-10-30）
   'briefing.leanOverview': '今天没有日程和待办 · 情报 {n} 条',
   'briefing.statDone': '已完成',
+  // 概览四格专用短标签（中文与原 sectionToday/sectionTodo/sectionIntel 一致；
+  // 英文必须单行放得下：320 宽下每格 ~66px，"Today's Schedule" 会折两行）
+  'briefing.statSchedule': '今日日程',
+  'briefing.statTodo': '待办',
+  'briefing.statIntel': '今日情报',
   'briefing.todayCountLine': '今天 {n} 条',
   'briefing.navToday': '今日',
   'briefing.navInbox': '收件箱',

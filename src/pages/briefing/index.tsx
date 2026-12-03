@@ -1599,13 +1599,16 @@ function BriefingPage() {
               ) : null}
             </View>
             <View className={styles.overviewStats}>
+              {/* 概览四格用短标签：320 宽英文下格子只有 ~66px，
+                  「Today's Schedule / Today Briefing Intel」会折成两行、把数字块顶高（2026-12-03 实测）。
+                  中文文案保持不变，只把英文换成能单行放下的词。 */}
               <View className={styles.overviewStat}>
                 <Text className={styles.overviewNum}>{todaySchedule.length}</Text>
-                <Text className={styles.overviewLabel}>{t('briefing.sectionToday')}</Text>
+                <Text className={styles.overviewLabel}>{t('briefing.statSchedule')}</Text>
               </View>
               <View className={styles.overviewStat}>
                 <Text className={styles.overviewNum}>{pendingTodayTodos}</Text>
-                <Text className={styles.overviewLabel}>{t('briefing.sectionTodo')}</Text>
+                <Text className={styles.overviewLabel}>{t('briefing.statTodo')}</Text>
               </View>
               <View className={styles.overviewStat}>
                 <Text className={styles.overviewNum}>{doneTodayCount}</Text>
@@ -1614,7 +1617,7 @@ function BriefingPage() {
               <View className={styles.overviewStat}>
                 <Text className={styles.overviewNum}>{intelFailed ? '—' : intelCount}</Text>
                 <Text className={styles.overviewLabel}>
-                  {intelFailed ? t('briefing.intelFailedShort') : t('briefing.sectionIntel')}
+                  {intelFailed ? t('briefing.intelFailedShort') : t('briefing.statIntel')}
                 </Text>
               </View>
             </View>
@@ -1657,26 +1660,10 @@ function BriefingPage() {
                   </View>
                 </View>
               ) : null}
-              {/* P1-G 本周复盘卡片：紧随负载条（同区块内），样式沿用 .loadBar 系列写法 */}
-              {weeklyReview ? (
-                <View className={styles.weekCard}>
-                  <Text className={styles.weekTitle}>{t('briefing.weekTitle')}</Text>
-                  <Text className={styles.weekStat}>{t('briefing.weekTodosDone', { n: weeklyReview.todosDone })}</Text>
-                  <Text className={styles.weekStat}>{t('briefing.weekEvents', { n: weeklyReview.eventCount })}</Text>
-                  {(weeklyReview.keywords || []).length > 0 ? (
-                    <View className={styles.weekKeywordRow}>
-                      <Text className={styles.weekKeywordLabel}>{t('briefing.weekKeywords')}</Text>
-                      <View className={styles.weekChips}>
-                        {(weeklyReview.keywords || []).map((kw) => (
-                          <Text key={kw} className={styles.weekChip}>
-                            {kw}
-                          </Text>
-                        ))}
-                      </View>
-                    </View>
-                  ) : null}
-                </View>
-              ) : null}
+              {/* P1-G 本周复盘卡片：放在今日列表之后（2026-12-03 巡检）——
+                  原来紧随负载条 ⇒ 114px 的卡夹在标题与第一条日程之间，
+                  390×844 上第一条日程被它顶到首屏外。复盘是「回看」，日程是「今天」，
+                  顺序应当是先今天、后回看；内容与样式都没改，只换了位置。 */}
               {todaySchedule.map((item) => {
                 const done = item.kind === 'todo' && doneIds.has(item.id);
                 return (
@@ -1713,6 +1700,27 @@ function BriefingPage() {
                   </View>
                 );
               })}
+              {/* P1-G 本周复盘卡片：紧随今日列表之后（2026-12-03 巡检改位置）——
+                  内容/样式未改，只是不再插在标题与第一条日程之间（114px 卡把首条日程顶出首屏）。 */}
+              {weeklyReview ? (
+                <View className={styles.weekCard}>
+                  <Text className={styles.weekTitle}>{t('briefing.weekTitle')}</Text>
+                  <Text className={styles.weekStat}>{t('briefing.weekTodosDone', { n: weeklyReview.todosDone })}</Text>
+                  <Text className={styles.weekStat}>{t('briefing.weekEvents', { n: weeklyReview.eventCount })}</Text>
+                  {(weeklyReview.keywords || []).length > 0 ? (
+                    <View className={styles.weekKeywordRow}>
+                      <Text className={styles.weekKeywordLabel}>{t('briefing.weekKeywords')}</Text>
+                      <View className={styles.weekChips}>
+                        {(weeklyReview.keywords || []).map((kw) => (
+                          <Text key={kw} className={styles.weekChip}>
+                            {kw}
+                          </Text>
+                        ))}
+                      </View>
+                    </View>
+                  ) : null}
+                </View>
+              ) : null}
             </View>
           ) : null}
 

@@ -1014,6 +1014,11 @@
   margin-top: 4rpx;
   font-size: $font-size-xs;
   color: $color-on-dark-muted;
+  // 结构兜底：320 宽 + 英文/大字号下格子只有 ~66px，宁可省略号也不要折成两行
+  // 把数字块顶高（文案侧已换短标签，见 briefing.statSchedule/statTodo/statIntel）
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* 底行：连续阅读天数（readStreak 真实数据；无睡眠数据源，不做参考稿的睡眠行） */

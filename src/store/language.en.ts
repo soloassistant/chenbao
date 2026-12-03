@@ -685,6 +685,10 @@ export const en: Record<LangKey, string> = {
   'briefing.sectionOverview': 'Today at a Glance',
   'briefing.leanOverview': 'No events or todos today · {n} brief items',
   'briefing.statDone': 'Done',
+  // 概览四格专用短标签：必须单行放得下（320 宽每格 ~66px，原 "Today's Schedule"/"Today Briefing Intel" 会折行）
+  'briefing.statSchedule': 'Schedule',
+  'briefing.statTodo': 'To-dos',
+  'briefing.statIntel': 'Intel',
   'briefing.todayCountLine': '{n} items today',
   'briefing.navToday': 'Today',
   'briefing.navInbox': 'Inbox',
