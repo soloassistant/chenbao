@@ -630,6 +630,31 @@ function BriefingPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [briefing]);
 
+  /* 站内提醒：日程开始前 60 分钟记一条通知（同日同日程只记一次）。
+     H5 没有后台推送，所以这里只保证「打开网站时」能看到；文案里不冒充已推送。 */
+  useEffect(() => {
+    if (!briefing) return;
+    const now = Date.now();
+    for (const e of briefing.events || []) {
+      if (e.status !== 'confirmed') continue;
+      const start = dayjs(e.startTime).valueOf();
+      if (!Number.isFinite(start)) continue;
+      const diff = Math.round((start - now) / 60000);
+      if (diff < -5 || diff > 60) continue;
+      pushNotify({
+        kind: 'reminder',
+        title: t('notify.reminderTitle', { title: e.title }),
+        desc:
+          diff <= 0
+            ? t('notify.reminderDescNow', { time: dayjs(e.startTime).format('HH:mm') })
+            : t('notify.reminderDescSoon', { n: diff, time: dayjs(e.startTime).format('HH:mm') }),
+        dedupeKey: `remind:${e.id}:${dayjs(e.startTime).format('YYYY-MM-DD')}`
+      });
+    }
+    // t 同上面的理由不进依赖；dedupeKey 保证重复执行只写一次。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [briefing]);
+
   useEffect(() => {
     init();
     loadBriefing();
@@ -1206,6 +1231,20 @@ function BriefingPage() {
     const mins = e.endTime ? dayjs(e.endTime).diff(dayjs(e.startTime), 'minute') : 60;
     return sum + (mins > 0 ? mins : 60);
   }, 0);
+  /* 最近一条「60 分钟内开始」的日程：横幅只提示，不拦截操作 */
+  const dueReminder = (() => {
+    const now = Date.now();
+    const due = (briefing?.events || [])
+      .filter((e) => e.status === 'confirmed')
+      .map((e) => ({ e, start: dayjs(e.startTime).valueOf() }))
+      .filter((x) => Number.isFinite(x.start))
+      .map((x) => ({ ...x, diff: Math.round((x.start - now) / 60000) }))
+      .filter((x) => x.diff >= -5 && x.diff <= 60)
+      .sort((a, b) => a.start - b.start)[0];
+    if (!due) return null;
+    return due;
+  })();
+
   const adaptiveBanner = (() => {
     if (!adaptive) return null;
     if (adaptive.busyDay) {
@@ -1382,6 +1421,22 @@ function BriefingPage() {
           诚实边界见 components/BurstBanner 头注释 —— 不是推送、不是官方通报，且可当天关闭。 */}
       <BurstBanner items={briefing?.intel?.intelItems} />
       <View className={styles.header}>
+
+      {dueReminder ? (
+        <View className={styles.adaptiveBanner}>
+          <Text className={styles.adaptiveIcon}>⏰</Text>
+          <Text className={styles.adaptiveText}>
+            {t('briefing.dueReminder', {
+              time: dayjs(dueReminder.e.startTime).format('HH:mm'),
+              title: dueReminder.e.title
+            })}
+            {' · '}
+            {dueReminder.diff <= 0
+              ? t('briefing.dueReminderNow')
+              : t('briefing.dueReminderSoon', { n: dueReminder.diff })}
+          </Text>
+        </View>
+      ) : null}
 
       {hasContent && adaptiveBanner ? (
         <View className={styles.adaptiveBanner}>
