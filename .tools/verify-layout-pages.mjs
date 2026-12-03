@@ -38,7 +38,45 @@ const CHROME_CANDIDATES = [
   '/usr/bin/chromium',
 ].filter(Boolean);
 
-const PANEL_MAX = 500;
+/**
+ * 面板（.taro-tabbar__panel）的预期几何 —— 必须与 `src/app.scss` 的断点表对齐。
+ *
+ * ⚠️ 2026-11-20 修正：这里原来是一个常量 `PANEL_MAX = 500`，写于 2026-10-12（2d86452）。
+ *   随后 shell 在 2026-10-28（1c48cbc「多端断点骨架」，按设计稿 p49 的断点表）把面板宽度
+ *   从写死的 `20rem`(500px) 改成**按视口算**（内容列上限 720px），但**没有同步这个门禁**。
+ *   后果：640 视口下「面板宽度正确 / 面板水平居中」两条断言对**每一个页面**都是红的
+ *   （实测 9 个页一律 panel=544、x=80，而门禁期待 500 / 70）。
+ *   —— 门禁锁的是旧设计，不是当前实现；travel 页只是第一个把它暴露出来的页面。
+ *
+ * 现在的预期直接照抄 app.scss 的公式（不硬编码单点实测值）：
+ *   <600px       ：Taro 默认宽度，被 max-width:100% 钳到视口宽（app.scss:75-80）
+ *   600~747px    ：width: min(100vw - 64PX - 32PX, 720PX)（app.scss:222），左栏 64PX 图标栏
+ *   748~1199px   ：width: min(100vw - 232PX - 48PX, 720PX)（app.scss:276），左栏 232PX
+ *   ≥1200px      ：width: min(100vw - 240PX - 64PX, 1200PX)（app.scss:334），左栏 240PX
+ *
+ * 面板是**在内容列里**居中（margin:0 auto），而内容列左边被左栏占掉
+ * （.taro-tabbar__container 的 padding-left，app.scss:297 / 309 / 320），
+ * 所以 x 不能按「相对视口居中」算。
+ */
+function expectedPanel(vw) {
+  if (vw >= 1200) {
+    const rail = 240;
+    const w = Math.min(Math.max(0, vw - 240 - 64), 1200);
+    return { w, x: rail + Math.round((vw - rail - w) / 2), rail };
+  }
+  if (vw >= 748) {
+    const rail = 232;
+    const w = Math.min(Math.max(0, vw - 232 - 48), 720);
+    return { w, x: rail + Math.round((vw - rail - w) / 2), rail };
+  }
+  if (vw >= 600) {
+    const rail = 64;
+    const w = Math.min(Math.max(0, vw - 64 - 32), 720);
+    return { w, x: rail + Math.round((vw - rail - w) / 2), rail };
+  }
+  const w = Math.min(vw, 500);
+  return { w, x: Math.round((vw - w) / 2), rail: 0 };
+}
 
 /** 只挑手机两档：上一轮已经证明 ≥768 的桌面规则下几何稳定，
  *  这里要把预算花在**真实用户尺寸**上，而不是重复跑已经稳定的大视口。 */
@@ -160,6 +198,25 @@ const CASES = [
       return {pgExists:!!pg, hasFab: !!fab,
         msgCount: document.querySelectorAll('[class*="msgBubble"]').length,
         txtLen: txt.trim().length};`
+  },
+  {
+    // 2026-11-20 新增：旅行规划页。
+    // 「新页面第一次上线」恰恰是最该量的时刻（上面 2026-10-27 那三个二级页就是这么补进去的）。
+    // 本页特有断言：结论卡必须在（它是「结论先行」的落点）、预算明细/风险矩阵/行前清单三块都要有内容
+    // —— 空块是最容易被"看起来正常"掩盖的失效。
+    id: 'travel',
+    route: '#/pages/travel/index',
+    note: '旅行规划页：结论先行 + 预算明细 + 风险矩阵 + 行前清单',
+    probeExtra: `
+      const pg=document.querySelector('[class*="index-module__page___"]');
+      const txt=(document.body.innerText||'');
+      const concl=document.querySelector('[class*="index-module__conclusion"]');
+      return {pgExists:!!pg, hasConclusion:!!concl,
+        budgetRows: document.querySelectorAll('[class*="index-module__budgetRow"]').length,
+        riskCards: document.querySelectorAll('[class*="index-module__riskCard"]').length,
+        checkItems: document.querySelectorAll('[class*="index-module__checkItem"]').length,
+        h: pg?Math.round(pg.getBoundingClientRect().height):0,
+        hasBlank: txt.trim().length < 40};`
   }
 ];
 
@@ -445,6 +502,20 @@ async function main() {
   }
   if (!fs.existsSync(path.join(DIST, 'index.html'))) {
     console.log('FAIL verify:layout-pages —— dist/index.html 不存在，请先 npm run build:h5');
+    process.exit(1);
+  }
+  // 防漂移：expectedPanel() 的预期是**照抄 app.scss 的公式**，所以 app.scss 一改这里必须先红 ——
+  // 否则门禁会拿旧表去比新设计，变成「永远绿但什么也没验」（这正是本次修正的那类漂移）。
+  const appScss = fs.readFileSync(path.join(ROOT, 'src', 'app.scss'), 'utf8');
+  const FORMULA_MARKERS = [
+    'min(calc(100vw - 64PX - 32PX), 720PX)',
+    'min(calc(100vw - 232PX - 48PX), 720PX)',
+    'min(calc(100vw - 240PX - 64PX), 1200PX)'
+  ];
+  const missing = FORMULA_MARKERS.filter((m) => appScss.indexOf(m) < 0);
+  if (missing.length) {
+    console.log('FAIL verify:layout-pages —— src/app.scss 的面板宽度公式与本门禁的预期表不一致，需同步 expectedPanel()：');
+    missing.forEach((m) => console.log('  预期表里有、app.scss 里已找不到: ' + m));
     process.exit(1);
   }
   process.env.CHROME_BIN = chrome;

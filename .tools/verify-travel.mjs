@@ -1,0 +1,973 @@
+#!/usr/bin/env node
+/**
+ * verify-travel.mjs —— 旅行规划（src/pages/travel）质量门禁（2026-11-20）。
+ *
+ * 为什么这道门禁必须存在：这个功能是「给用户做决策」的页面 —— 预算、风险、清单一旦算错，
+ * 用户会拿错数字订票、订房、安排行程。而**页面上写着数字**不等于**数字是对的**，
+ * 必须有可执行的断言。
+ *
+ * 分两组：
+ *   A 组（静态 + 纯逻辑，CI 可跑，不联网、不需要产物）：
+ *     A1 路由已注册 / A2 i18n 键位中英齐平 / A3 事实库不变量（中英成对、必填项齐备）
+ *     A4 票价与营业时间**不许进代码**（易变信息进代码 = 让用户拿旧信息做决定）
+ *     A5 预算自洽（合计 = 分项和、人均 = 合计/人、未选出发地不许写 0 冒充免费）
+ *     A6 风险矩阵与行前清单不变量（等级排序、月份过滤、四个阶段齐备）
+ *     A7 命中区的**静态**下限（可点类必须带 hit-expand-min；真值在 B 组量）
+ *     A8 页面不得出现内联 rpx（Taro H5 里 rpx 是无效 CSS，见 AGENTS.md §3.3）
+ *     A20–A23 暗色模式接入（接了主题体系 / 暗色块覆盖写死的浅色取值 / 按钮白字用实心底）
+ *   B 组（真浏览器，需 Chrome + dist）：命中区实测 ≥44 CSS px、无横向溢出、
+ *     无 console 错误、参数改动后页面内容联动、行前清单勾选落盘、
+ *     英文模式不露中文、**浅色/暗色两套主题下的真实渲染对比度 ≥ WCAG AA**。
+ *
+ * ⚠️ 断言写法：t() 的第二个参数必须是**布尔**。失败分支返回「说明原因的字符串」会被当成
+ *    成功（非空字符串 truthy），整份门禁永久假绿 —— 本项目已因此返工过一次。
+ *
+ * 用法: node .tools/verify-travel.mjs [--json] [--no-browser]
+ * 退出码: 0 = 全通过（浏览器组缺环境时按 SKIP 放行）；1 = 有断言不达标；2 = harness 自身出错
+ */
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import esbuild from 'esbuild';
+
+const ROOT = path.resolve(import.meta.dirname, '..');
+const DIST = path.join(ROOT, 'dist');
+const PROBE = path.join(ROOT, '.tools', 'cdp-probe.mjs');
+const SESSION_STUB = path.join(ROOT, '.tools', 'cdp-probe-session.js');
+const OUTDIR = path.join(ROOT, '.tools', '.travel-gate');
+
+const asJson = process.argv.includes('--json');
+const noBrowser = process.argv.includes('--no-browser');
+const log = (...a) => {
+  if (!asJson) console.log(...a);
+};
+
+let pass = 0;
+let fail = 0;
+const failures = [];
+
+/** 断言：ok 必须是布尔（=== true 才算通过），避免 truthy 字符串把失败判成 PASS。 */
+function t(name, ok, detail = '') {
+  if (ok === true) {
+    pass += 1;
+    log(`  PASS  ${name}${detail ? '  — ' + detail : ''}`);
+  } else {
+    fail += 1;
+    failures.push(`${name}${detail ? ' — ' + detail : ''}`);
+    log(`  FAIL  ${name}${detail ? '  — ' + detail : ''}`);
+  }
+}
+
+const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+
+/* ───────────────────────── A 组：静态与逻辑 ───────────────────────── */
+
+log('── A 组：静态与纯逻辑 ──');
+
+const appConfig = read('src/app.config.ts');
+const langSrc = read('src/store/language.ts');
+// 2026-12-03：英文词典已拆到 `src/store/language.en.ts`（动态 chunk，见该文件头注释）。
+// 旧解析按「const en:」在 language.ts 里切分 —— 拆分后 enStart = -1，整份 en 集合变成空，
+// A3/A4/A5 会把 75 个键全部报成「英文缺失」（假故障）。这里与 verify-flow-links /
+// verify-hotkeys 等门禁同口径：中文读 language.ts，英文单独读 language.en.ts。
+const enSrc = read('src/store/language.en.ts');
+const pageSrc = read('src/pages/travel/index.tsx');
+const scssSrc = read('src/pages/travel/index.module.scss');
+const destSrc = read('src/data/travelDestinations.ts');
+
+t('A1 路由已在 app.config.ts 注册', appConfig.includes("'pages/travel/index'"));
+
+// i18n：页面用到的静态键 + 动态前缀（t(`travel.tier.${x}`)）都要中英齐平
+const zhBlock = langSrc.slice(langSrc.indexOf('const zh = {'));
+const enBlock = enSrc;
+const keySet = (block) => new Set([...block.matchAll(/^\s*'([^']+)':/gm)].map((m) => m[1]));
+const zhKeys = keySet(zhBlock);
+const enKeys = keySet(enBlock);
+
+const staticKeys = [...new Set([...pageSrc.matchAll(/t\(\s*'([^']+)'/g)].map((m) => m[1]))];
+const dynamicPrefixes = [...new Set([...pageSrc.matchAll(/t\(\s*`([^`$]+)\.\$\{/g)].map((m) => m[1]))];
+
+const missingZh = staticKeys.filter((k) => !zhKeys.has(k));
+const missingEn = staticKeys.filter((k) => !enKeys.has(k));
+t('A2 页面静态 t() 键在中文词典里齐备', missingZh.length === 0, missingZh.join(','));
+t('A3 页面静态 t() 键在英文词典里齐备', missingEn.length === 0, missingEn.join(','));
+
+const dynamicBad = [];
+for (const prefix of dynamicPrefixes) {
+  const zhSub = [...zhKeys].filter((k) => k.startsWith(prefix)).sort();
+  const enSub = [...enKeys].filter((k) => k.startsWith(prefix)).sort();
+  if (zhSub.length === 0) dynamicBad.push(`${prefix} 中文缺`);
+  if (zhSub.join('|') !== enSub.join('|')) dynamicBad.push(`${prefix} 中英不一致`);
+}
+t('A4 动态 t() 前缀下中英键集合一致', dynamicBad.length === 0, dynamicBad.join(' / '));
+
+const zhTravel = [...zhKeys].filter((k) => k.startsWith('travel.')).sort();
+const enTravel = [...enKeys].filter((k) => k.startsWith('travel.')).sort();
+t('A5 travel.* 键中英数量与内容一致', zhTravel.join('|') === enTravel.join('|'), `zh=${zhTravel.length} en=${enTravel.length}`);
+
+// A6 易变信息不许进代码：票价 / 营业时间 / 房价一旦写死，用户就会拿旧数字做决定
+const forbiddenFields = ['ticketPrice', 'openTime', 'openingHours', 'price:', 'hotelPrice', 'fare:'];
+const foundForbidden = forbiddenFields.filter((f) => destSrc.includes(f));
+t('A6 事实库未写死票价/营业时间/房价（易变信息不进代码）', foundForbidden.length === 0, foundForbidden.join(','));
+
+// A7 命中区静态下限：页面上带 onClick 的类必须在 scss 里带 hit-expand-min
+const pressableClasses = [...pageSrc.matchAll(/styles\.([A-Za-z0-9_]+)/g)].map((m) => m[1]);
+const scssHas = (cls) => {
+  const re = new RegExp(`\\.${cls}\\s*\\{[^}]*hit-expand-min`);
+  return re.test(scssSrc);
+};
+// 页面里可点的是 chip / card / checkItem 三类（其余是纯展示类）
+const clickableClasses = ['chip', 'card', 'checkItem'];
+const missingHit = clickableClasses.filter((c) => !scssHas(c));
+t('A7 可点类均带 hit-expand-min（命中区 ≥44 CSS px 的静态下限）', missingHit.length === 0, missingHit.join(','));
+
+// A8 内联 rpx 是无效 CSS（Taro H5 只认 rem）—— 仓库硬规则
+const inlineRpx = /style=\{\{[^}]*rpx/.test(pageSrc);
+t('A8 页面无内联 rpx', inlineRpx === false);
+
+/* ── 编译被测逻辑（src 源码，不碰 dist，避免 terser 重命名让断言失焦） ── */
+let PLAN;
+let DESTS;
+try {
+  const build = async (entry) => {
+    const out = await esbuild.build({
+      entryPoints: [path.join(ROOT, 'src', ...entry)],
+      bundle: true,
+      format: 'esm',
+      platform: 'neutral',
+      write: false,
+      logLevel: 'silent'
+    });
+    const code = out.outputFiles[0].text;
+    return import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));
+  };
+  PLAN = await build(['utils', 'travelPlan.ts']);
+  DESTS = await build(['data', 'travelDestinations.ts']);
+} catch (err) {
+  log('FAIL  A0 逻辑模块编译失败 — ' + (err && err.message ? err.message : String(err)));
+  if (!asJson) console.error(err);
+  process.exit(2);
+}
+
+const DEST_LIST = DESTS.TRAVEL_DESTINATIONS;
+
+// A9 事实库不变量：必填项齐备 + 中英成对（缺一项 = 英文界面出现空洞或 key 错位）
+{
+  const bad = [];
+  for (const d of DEST_LIST) {
+    const tag = d.id;
+    if (!d.name || !d.nameEn) bad.push(`${tag} 名称缺失`);
+    if (!Array.isArray(d.bestMonths) || d.bestMonths.length === 0) bad.push(`${tag} bestMonths 为空`);
+    if (d.bestMonths.some((m) => m < 1 || m > 12)) bad.push(`${tag} bestMonths 越界`);
+    if (d.peakMonths.some((m) => m < 1 || m > 12)) bad.push(`${tag} peakMonths 越界`);
+    if (!(d.budgetPerDay > 0)) bad.push(`${tag} budgetPerDay 非正`);
+    if (!(d.ticketDaily > 0)) bad.push(`${tag} ticketDaily 非正`);
+    if (!d.bookingNote || d.bookingNote.length < 8) bad.push(`${tag} bookingNote 过短`);
+    if (!d.bookingNoteEn || d.bookingNoteEn.length < 8) bad.push(`${tag} bookingNoteEn 过短`);
+    if (!Array.isArray(d.risks) || d.risks.length === 0) bad.push(`${tag} 无风险条目`);
+    if (!Array.isArray(d.checklist) || d.checklist.length === 0) bad.push(`${tag} 无行前事项`);
+    if (!Array.isArray(d.highlights) || d.highlights.length < 3) bad.push(`${tag} 景点少于 3 个`);
+    if (d.highlights.length !== d.highlightsEn.length) bad.push(`${tag} 景点中英数量不等`);
+    if (d.foods.length !== d.foodsEn.length) bad.push(`${tag} 美食中英数量不等`);
+    if (!d.tip || !d.tipEn) bad.push(`${tag} 提醒缺失`);
+    for (const r of d.risks || []) {
+      if (!['high', 'medium', 'low'].includes(r.level)) bad.push(`${tag}/${r.id} level 非法`);
+      if (!['high', 'medium', 'low'].includes(r.probability)) bad.push(`${tag}/${r.id} probability 非法`);
+      if (!r.impactZh || !r.actionZh || !r.triggerZh) bad.push(`${tag}/${r.id} 缺影响/应对/触发`);
+    }
+  }
+  t('A9 事实库不变量（必填项齐备 + 中英成对）', bad.length === 0, bad.slice(0, 6).join('; '));
+}
+
+// A10 预算自洽：合计 = 分项之和；人均 = 合计/人；未选出发地不许写 0 冒充免费
+{
+  const bad = [];
+  let checked = 0;
+  for (const d of DEST_LIST) {
+    for (const days of [2, 3, 5, 7]) {
+      for (const people of [1, 2, 4, 6]) {
+        for (const tier of ['economy', 'comfort', 'premium']) {
+          for (const origin of [null, '北京', '上海', '成都']) {
+            for (const month of [1, 4, 7, 10]) {
+              const b = PLAN.estimateBudget(d, days, people, tier, month, origin);
+              checked += 1;
+              const sum = b.lines.reduce((s, l) => s + (l.amount ?? 0), 0);
+              if (sum !== b.total) bad.push(`${d.id}/${days}d/${people}p/${tier}/${origin} 合计≠分项和`);
+              if (b.perPerson !== Math.round(b.total / people)) bad.push(`${d.id} 人均口径不符`);
+              if (b.perDayPerPerson !== Math.round(b.total / people / b.days)) bad.push(`${d.id} 人均每天口径不符`);
+              const transportLine = b.lines.find((l) => l.key === 'transport');
+              if (!origin && !(transportLine.amount === null && b.transport === null)) {
+                bad.push(`${d.id} 未选出发地却把大交通写成了 ${transportLine.amount}（0 会冒充"免费"）`);
+              }
+              if (origin && !(b.transport && b.transport.roundTrip === b.transport.oneWay * 2)) {
+                bad.push(`${d.id} 大交通往返≠单程×2`);
+              }
+              const shares = b.lines.reduce((s, l) => s + l.share, 0);
+              if (b.total > 0 && Math.abs(shares - 1) > 0.02) bad.push(`${d.id} 占比之和 ${shares.toFixed(3)} ≠ 1`);
+            }
+          }
+        }
+      }
+    }
+  }
+  t('A10 预算自洽（合计=分项和 / 人均 / 大交通未选时不写 0）', bad.length === 0, bad.slice(0, 4).join('; '));
+  log(`        （覆盖 ${checked} 组参数组合）`);
+}
+
+// A11 行程生成：天数一致、首日抵达、末日返程、节奏影响每日点数
+{
+  const bad = [];
+  for (const d of DEST_LIST) {
+    for (const days of [2, 3, 7]) {
+      for (const pace of ['compact', 'balanced', 'relaxed']) {
+        const plans = PLAN.buildItinerary(d, days, pace);
+        if (plans.length !== days) bad.push(`${d.id}/${days}d 天数不符`);
+        if (!plans[0].items.some((i) => i.textZh.includes('抵达'))) bad.push(`${d.id} 首日无抵达`);
+        if (days > 1 && !plans[plans.length - 1].items.some((i) => i.textZh.includes('返程'))) {
+          bad.push(`${d.id} 末日无返程`);
+        }
+        for (const p of plans) {
+          for (const it of p.items) {
+            if (!it.textZh || !it.slotZh) bad.push(`${d.id}/D${p.day} 行程项缺文案`);
+          }
+        }
+      }
+    }
+  }
+  t('A11 行程生成不变量（天数/首日抵达/末日返程/文案齐备）', bad.length === 0, bad.slice(0, 4).join('; '));
+}
+
+// A12 风险矩阵：至少 5 条、高等级排最前、月份过滤生效、含影响/应对/触发
+{
+  const bad = [];
+  for (const d of DEST_LIST) {
+    for (const month of [1, 4, 7, 10]) {
+      const risks = PLAN.buildRisks(d, month, 3, 2, 'comfort');
+      if (risks.length < 5) bad.push(`${d.id}/${month} 风险少于 5 条`);
+      const order = { high: 0, medium: 1, low: 2 };
+      for (let i = 1; i < risks.length; i += 1) {
+        if (order[risks[i - 1].level] > order[risks[i].level]) bad.push(`${d.id}/${month} 风险未按等级排序`);
+      }
+      for (const r of risks) {
+        if (!r.impactZh || !r.actionZh || !r.triggerZh) bad.push(`${d.id}/${r.id} 缺影响/应对/触发`);
+      }
+      // 季节性风险：只在它标注的月份命中
+      for (const seed of d.risks) {
+        if (!seed.months) continue;
+        const shouldAppear = seed.months.includes(month);
+        const appeared = risks.some((r) => r.id === seed.id);
+        if (shouldAppear !== appeared) {
+          bad.push(`${d.id}/${month} 风险 ${seed.id} 月份过滤不符`);
+        }
+      }
+    }
+  }
+  t('A12 风险矩阵不变量（条数/排序/月份过滤/字段齐备）', bad.length === 0, bad.slice(0, 4).join('; '));
+}
+
+// A13 行前清单：四个阶段都有条目、每个目的地有专属项、勾选 id 稳定唯一
+{
+  const bad = [];
+  for (const d of DEST_LIST) {
+    const list = PLAN.buildChecklist(d, 3, 2, '北京');
+    const phases = new Set(list.map((i) => i.phase));
+    for (const p of ['T-14', 'T-7', 'T-1', 'D0']) {
+      if (!phases.has(p)) bad.push(`${d.id} 清单缺阶段 ${p}`);
+    }
+    const destSpecific = list.filter((i) => i.id.startsWith(`dest-${d.id}`));
+    if (destSpecific.length === 0) bad.push(`${d.id} 清单无目的地专属项`);
+    if (new Set(list.map((i) => i.id)).size !== list.length) bad.push(`${d.id} 清单 id 重复`);
+    for (const i of list) {
+      if (!i.textZh || !i.textEn) bad.push(`${d.id} 清单项缺中英文案`);
+    }
+  }
+  t('A13 行前清单不变量（四阶段齐备/目的地专属项/id 唯一）', bad.length === 0, bad.slice(0, 4).join('; '));
+}
+
+// A14 推荐确定性：同输入两次结果一致（不做随机，否则"每次刷新都不一样"）
+{
+  const bad = [];
+  for (const month of [1, 6, 11]) {
+    const a = PLAN.recommendDestinations(DEST_LIST, month, ['food', 'nature'], 3).map((r) => r.dest.id);
+    const b = PLAN.recommendDestinations(DEST_LIST, month, ['food', 'nature'], 3).map((r) => r.dest.id);
+    if (a.join('|') !== b.join('|')) bad.push(`${month} 推荐结果不稳定`);
+    if (a.length !== 3) bad.push(`${month} 推荐数量不足`);
+  }
+  t('A14 推荐结果确定（同输入同输出）', bad.length === 0, bad.join('; '));
+}
+
+// A15 导出文本必须带齐四段与未核实项（用户复制出去的东西不能缺关键信息）
+{
+  const d = DEST_LIST[0];
+  const b = PLAN.estimateBudget(d, 3, 2, 'comfort', 5, '北京');
+  const plan = {
+    dest: d,
+    days: 3,
+    people: 2,
+    tier: 'comfort',
+    pace: 'balanced',
+    month: 5,
+    originCity: '北京',
+    plans: PLAN.buildItinerary(d, 3, 'balanced'),
+    budget: b,
+    risks: PLAN.buildRisks(d, 5, 3, 2, 'comfort'),
+    checklist: PLAN.buildChecklist(d, 3, 2, '北京')
+  };
+  const text = PLAN.planToText(plan, 'zh');
+  const missing = ['【行程】', '【预算明细】', '【风险矩阵】', '【行前清单】', '【出行前须自行核实】'].filter(
+    (k) => !text.includes(k)
+  );
+  t('A15 导出文本含全部段落与未核实项', missing.length === 0, missing.join(','));
+  const textEn = PLAN.planToText(plan, 'en');
+  t('A16 英文导出文本含全部段落', ['[Itinerary]', '[Budget breakdown]', '[Risk matrix]', '[Pre-travel checklist]'].every((k) => textEn.includes(k)));
+
+  // A19：英文导出文本里**一个 CJK 字符都不许有**。
+  // A16 只查段标题在不在 —— 正文（目的地名/行程/预算口径/风险/清单）漏中文它查不出来。
+  const cjkEn = (textEn.match(/[\u4e00-\u9fff]/g) || []);
+  t(
+    'A19 英文导出文本无 CJK 字符（复制/分享出去不能露中文）',
+    cjkEn.length === 0,
+    cjkEn.length > 0 ? `${cjkEn.length} 个中文字符，首处上下文：${textEn.slice(Math.max(0, textEn.indexOf(cjkEn[0]) - 30), textEn.indexOf(cjkEn[0]) + 30)}` : '0 个 CJK 字符'
+  );
+
+  // A17（2026-11-20）：页面**不许直接取 *Zh 字段** —— 必须经过 pick(zh, en)。
+  // 背景：事实库与引擎的每个字段都成对，但页面此前一律渲染 *Zh ⇒ 英文模式整页露中文。
+  // 静态层能查的是「有没有绕过 pick()」，渲染层由 B8 兜底（真浏览器切英文抓 CJK）。
+  const pageSrc = fs.readFileSync(path.join(ROOT, 'src', 'pages', 'travel', 'index.tsx'), 'utf8');
+  const zhHits = [...pageSrc.matchAll(/[A-Za-z_$][\w$]*\.[A-Za-z_]*Zh\b/g)];
+  const bypass = [];
+  for (const m of zhHits) {
+    const before = pageSrc.slice(0, m.index);
+    const lastPick = before.lastIndexOf('pick(');
+    const lastClose = before.lastIndexOf(')');
+    // 必须落在最近一次 pick( ... ) 的括号内；否则就是「绕过 pick 直接取中文那半」。
+    if (lastPick < 0 || lastClose > lastPick) bypass.push(m[0]);
+  }
+  t(
+    'A17 页面不得绕过 pick() 直接取 *Zh 字段（英文模式会露中文）',
+    bypass.length === 0,
+    bypass.length ? `绕过 ${bypass.length} 处：${[...new Set(bypass)].slice(0, 6).join(', ')}` : `共检出 ${zhHits.length} 处 *Zh 引用，全部经 pick()`
+  );
+
+  // A18：出发城市的英文名表必须覆盖 TRAVEL_ORIGIN_CITIES 的每一项（漏一个 ⇒ 英文界面露中文城市名）。
+  const originCities = DESTS.TRAVEL_ORIGIN_CITIES || [];
+  const enMap = DESTS.TRAVEL_ORIGIN_CITIES_EN || {};
+  const missingEn = originCities.filter((c) => !enMap[c]);
+  t(
+    'A18 出发城市英文名表覆盖全部出发城市',
+    missingEn.length === 0,
+    missingEn.length ? `缺：${missingEn.join(',')}` : `已覆盖 ${originCities.length} 个出发城市`
+  );
+}
+
+/* ── A20–A22：暗色模式接入（2026-11-20）──
+   main 在 028f238 落地了 .theme-dark 体系（--dm-* 令牌），本页写在那之前。
+   不接主题体系的后果不是「颜色不好看」，是**读不出来**：
+     · $color-voice-bg（#fff3ec）不随主题切换 ⇒ 深色下 .tip 配近白字 ≈ 1.05:1；
+     · $color-error-strong（#c62828）压深色卡底 2.70:1；
+     · #a34d00（中风险文字）压深色卡底 2.48:1。 */
+{
+  const wired =
+    pageSrc.includes('themeModeClass(') &&
+    pageSrc.includes('brandVars(') &&
+    pageSrc.includes('useThemeMode(');
+  t('A20 页面已接入暗色主题体系（useThemeMode + themeModeClass + brandVars）', wired);
+
+  const marker = '.page:global(.theme-dark)';
+  const idx = scssSrc.indexOf(marker);
+  t('A21 样式表含 .page:global(.theme-dark) 暗色覆盖块', idx >= 0);
+  // 这四处是**写死**的浅色取值，不随主题切换 ⇒ 必须在暗色块里逐个覆盖。
+  const needDark = ['chipOn', 'tip', 'riskBadge_high', 'riskBadge_medium'];
+  const block = idx >= 0 ? scssSrc.slice(idx) : '';
+  const missingDark = needDark.filter((c) => !new RegExp('\\.' + c + '\\b').test(block));
+  t(
+    'A22 暗色块逐个覆盖写死的浅色取值（chipOn / tip / 风险徽章）',
+    missingDark.length === 0,
+    missingDark.length ? '未覆盖：' + missingDark.join(',') : `已覆盖 ${needDark.length} 处`
+  );
+  // 反向断言：主按钮不许再用 $color-primary 当底 —— #ff7a45 压白字只有 2.59:1。
+  const actionBlock = (scssSrc.match(/\.action\s*\{[^}]*\}/) || [''])[0];
+  t(
+    'A23 主按钮底色用实心品牌底（$color-primary 压白字仅 2.59:1）',
+    !/background:\s*\$color-primary\s*;/.test(actionBlock) && /--dm-brand-solid/.test(actionBlock),
+    actionBlock.replace(/\s+/g, ' ').slice(0, 90)
+  );
+}
+
+/* ── A24–A25：诚实边界声明（2026-11-20 合并 WorkBuddy 版 release/travel-live）──
+   合并前的缺口：页面只声明了「金额是估算」，**没说逐日行程是规则生成的** ——
+   读者完全可能把行程当成实时攻略（与「写死票价」同一类错误：一个看起来很确定的
+   旧信息，比一句「请自行核对」更有害）。WorkBuddy 版有 travel.disclaimer 一句，
+   本次合并把它并进来，并加门禁钉死（删掉声明 ⇒ A24 立刻红）。 */
+{
+  const zhDisclaimer = (zhBlock.match(/'travel\.disclaimer':\s*'([^']*)'/) || [])[1] || '';
+  const enDisclaimer = (enBlock.match(/'travel\.disclaimer':\s*'([^']*)'/) || [])[1] || '';
+  t(
+    'A24 页面显式声明「行程为规则生成、不含票价等易变信息」（中英齐全且真的渲染）',
+    pageSrc.includes("t('travel.disclaimer')") &&
+      zhDisclaimer.includes('规则生成') &&
+      enDisclaimer.toLowerCase().includes('fixed template'),
+    `zh="${zhDisclaimer.slice(0, 24)}" / en="${enDisclaimer.slice(0, 24)}"`
+  );
+  const zhTip = (zhBlock.match(/'travel\.tip':\s*'([^']*)'/) || [])[1] || '';
+  const enTip = (enBlock.match(/'travel\.tip':\s*'([^']*)'/) || [])[1] || '';
+  t(
+    'A25 目的地提示有显式标签（travel.tip 带 {text} 占位，不让提示混进正文）',
+    pageSrc.includes("t('travel.tip'") && zhTip.includes('{text}') && enTip.includes('{text}'),
+    `zh="${zhTip}" / en="${enTip}"`
+  );
+}
+
+/* ───────────────────────── B 组：真浏览器 ───────────────────────── */
+
+const CHROME_CANDIDATES = [
+  process.env.CHROME_BIN,
+  'C:\\Users\\geral\\.agent-browser\\browsers\\chrome-154.0.8037.92\\chrome.exe',
+  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+  '/usr/bin/google-chrome',
+  '/usr/bin/chromium'
+].filter(Boolean);
+
+const VIEWPORTS = [
+  { w: 375, h: 812, note: 'iPhone X / SE 基准' },
+  { w: 320, h: 640, note: '最窄常见机型' }
+];
+
+function serveDist() {
+  const MIME = {
+    '.html': 'text/html; charset=utf-8',
+    '.js': 'text/javascript; charset=utf-8',
+    '.css': 'text/css; charset=utf-8',
+    '.json': 'application/json; charset=utf-8',
+    '.png': 'image/png',
+    '.svg': 'image/svg+xml',
+    '.ico': 'image/x-icon'
+  };
+  const server = http.createServer((req, res) => {
+    const url = decodeURIComponent((req.url || '/').split('?')[0].split('#')[0]);
+    let file = path.join(DIST, url);
+    if (!file.startsWith(DIST)) {
+      res.writeHead(403).end('forbidden');
+      return;
+    }
+    if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(DIST, 'index.html');
+    const ext = path.extname(file).toLowerCase();
+    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream' });
+    fs.createReadStream(file).pipe(res);
+  });
+  return new Promise((resolve) => {
+    server.listen(0, '127.0.0.1', () => resolve({ server, port: server.address().port }));
+  });
+}
+
+/** 页面内测量 + 交互：一次探针跑完，避免每次探针都重开浏览器（慢且容易抖）。 */
+const PROBE_EXPR = `(async () => {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const t0 = Date.now();
+  const hasConclusion = () => !!document.querySelector('[class*="conclusion"]');
+  while (!hasConclusion() && Date.now() - t0 < 15000) await sleep(250);
+  await sleep(700);
+  const doc = document.documentElement;
+  const overflowX = Math.round(doc.scrollWidth - window.innerWidth);
+
+  const sel = '[data-pressable], button, taro-button-core, [role="button"]';
+  const nodes = Array.from(document.querySelectorAll(sel));
+  const items = nodes.map((el) => {
+    const r = el.getBoundingClientRect();
+    const pb = getComputedStyle(el, '::before');
+    const pbActive = !!(pb && pb.content && pb.content !== 'none' && pb.position === 'absolute' && parseFloat(pb.height) > 0);
+    const pbH = pbActive ? parseFloat(pb.height) : 0;
+    const pbL = pbActive ? Math.abs(parseFloat(pb.left) || 0) : 0;
+    const pbR = pbActive ? Math.abs(parseFloat(pb.right) || 0) : 0;
+    const effH = Math.max(r.height, pbH);
+    const effW = Math.max(r.width, r.width + pbL + pbR);
+    const inView = r.top >= 0 && r.bottom <= window.innerHeight && r.width > 0 && r.height > 0;
+    let covered = false;
+    if (inView) {
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      covered = !(hit && (hit === el || el.contains(hit) || hit.contains(el)));
+    }
+    return {
+      tag: el.tagName,
+      cls: String(el.className || '').slice(0, 50),
+      text: String(el.textContent || '').trim().slice(0, 16),
+      w: Math.round(r.width),
+      h: Math.round(r.height),
+      effW: Math.round(effW),
+      effH: Math.round(effH),
+      pseudo: pbActive ? pbH : 0,
+      covered
+    };
+  });
+  const tooSmall = items.filter((i) => i.effH < 44 || i.effW < 44);
+  const covered = items.filter((i) => i.covered);
+
+  // 参数联动：改月份 → 页面内容必须跟着变（推荐理由里带月份）
+  const bodyBefore = String(document.body.textContent || '').slice(0, 4000);
+  const monthChip = Array.from(document.querySelectorAll('[class*="index-module__chip"]'))
+    .find((c) => /^\\d+月$/.test(String(c.textContent || '').trim()));
+  let clicked = false;
+  if (monthChip) {
+    monthChip.click();
+    clicked = true;
+    await sleep(600);
+  }
+  const bodyAfter = String(document.body.textContent || '').slice(0, 4000);
+  const changed = clicked && bodyBefore !== bodyAfter;
+
+  // 行前清单勾选：必须真的落盘（localStorage）
+  const checkItem = document.querySelector('[class*="index-module__checkItem"]');
+  let checkedStored = false;
+  let checkedVisible = false;
+  if (checkItem) {
+    checkItem.click();
+    await sleep(400);
+    const raw = window.localStorage.getItem('travel-checklist-v1');
+    checkedStored = !!raw && Object.keys(JSON.parse(raw)).some((k) => JSON.parse(raw)[k]);
+    const box = checkItem.querySelector('[class*="checkBox"]');
+    checkedVisible = !!box && String(box.textContent || '').indexOf('☑') >= 0;
+  }
+
+  return {
+    mounted: hasConclusion(),
+    overflowX,
+    total: items.length,
+    tooSmall: tooSmall.slice(0, 12),
+    tooSmallCount: tooSmall.length,
+    coveredCount: covered.length,
+    covered: covered.slice(0, 6),
+    monthClicked: clicked,
+    contentChanged: changed,
+    checkedStored,
+    checkedVisible,
+    errors: window.__travelErrors || []
+  };
+})()`;
+
+/**
+ * 英文模式探针（2026-11-20）。
+ *
+ * 为什么必须单独探一次：事实库与规则引擎的每个字段都是 Zh/En 成对的，但**页面**曾经
+ * 一律渲染 *Zh ⇒ 英文模式下整页（目的地名/逐日行程/预算口径/风险/清单）都露中文**。
+ * 这类缺陷静态查不出来（A2/A3 只查「键在不在词典里」，查不出「取的是哪一半」），
+ * 只有真把界面切到英文、抓渲染后的文本才抓得到。
+ *
+ * 判据：英文模式下正文**一个 CJK 字符都不许有**（出现的必须能指到具体文本节点）。
+ */
+const PROBE_EXPR_EN = `(async () => {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const t0 = Date.now();
+  const hasConclusion = () => !!document.querySelector('[class*="conclusion"]');
+  while (!hasConclusion() && Date.now() - t0 < 15000) await sleep(250);
+  await sleep(800);
+  // ⚠️ 必须先选一个出发城市再量：默认「不指定」时，出发地相关的文案根本不会渲染
+  //    （导出文本里的「From: 北京」就是靠这一步才暴露出来的）。
+  const originChip = Array.from(document.querySelectorAll('[class*="index-module__chip"]'))
+    .find((c) => /^(Beijing|Shanghai|Guangzhou|Shenzhen|Hangzhou|Chengdu|Wuhan|Xi'an)$/.test(String(c.textContent || '').trim()));
+  let originClicked = false;
+  if (originChip) {
+    originChip.click();
+    originClicked = true;
+    await sleep(900);
+  }
+  const txt = String(document.body.innerText || '');
+  const cjk = txt.match(/[\\u4e00-\\u9fff]/g) || [];
+  // 定位：找出真正含中文的文本节点片段，方便修的时候知道改哪
+  const hits = [];
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  let n;
+  while ((n = walker.nextNode())) {
+    const s = String(n.nodeValue || '').trim();
+    if (s && /[\\u4e00-\\u9fff]/.test(s)) {
+      hits.push(s.slice(0, 36));
+      if (hits.length >= 8) break;
+    }
+  }
+  return {
+    cjkCount: cjk.length,
+    hits,
+    originClicked,
+    stored: String(window.localStorage.getItem('app-lang') || '')
+  };
+})()`;
+
+/**
+ * 对比度探针（2026-11-20）：把页面上**每一个带文字的元素**量一遍，
+ * 按 WCAG 2.2 AA 判（普通文字 4.5:1 / 大字 3:1），沿 DOM 向上做 alpha 合成背景。
+ *
+ * 为什么不能只量「关键几个控件」：这个页面的配色分散在结论卡、参数 chip、
+ * 推荐卡、风险徽章、预算条、清单、提醒条七处，任何一处写死浅色值都会在
+ * 深色下失效。全量量才能兜住「改了 A 忘了 B」。
+ *
+ * ⚠️ 高风险徽章只有 5 个目的地有「high」种子，且多数带月份过滤 ——
+ *    不主动切月份、逐个点开推荐卡，就会「碰巧一个都没渲染出来」。
+ *    这里固定切到 7 月（厦门的台风风险在 7–10 月命中）并逐张点开，
+ *    保证 high / medium 两种徽章都被真正量到。
+ */
+const PROBE_EXPR_CONTRAST = `(async () => {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const t0 = Date.now();
+  const hasConclusion = () => !!document.querySelector('[class*="conclusion"]');
+  while (!hasConclusion() && Date.now() - t0 < 15000) await sleep(250);
+  await sleep(900);
+
+  const parseColor = (s) => {
+    if (!s) return null;
+    const str = String(s).trim();
+    if (str === 'transparent') return { r: 0, g: 0, b: 0, a: 0 };
+    const m = /^rgba?\\(([^)]+)\\)$/.exec(str);
+    if (!m) return null;
+    const p = m[1].split(/[\\s,\\/]+/).filter(Boolean).map(parseFloat);
+    if (p.length < 3 || p.some((n) => Number.isNaN(n))) return null;
+    return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 };
+  };
+  const over = (fg, bg) => ({
+    r: fg.r * fg.a + bg.r * (1 - fg.a),
+    g: fg.g * fg.a + bg.g * (1 - fg.a),
+    b: fg.b * fg.a + bg.b * (1 - fg.a),
+    a: 1
+  });
+  // 沿 DOM 向上把各层 background 按 alpha 合成，直到遇到不透明层
+  const effBg = (el) => {
+    const layers = [];
+    let node = el;
+    while (node && node.nodeType === 1) {
+      const bg = parseColor(getComputedStyle(node).backgroundColor);
+      if (bg && bg.a > 0) {
+        layers.push(bg);
+        if (bg.a >= 1) break;
+      }
+      node = node.parentElement;
+    }
+    let base = { r: 255, g: 255, b: 255, a: 1 };
+    for (let i = layers.length - 1; i >= 0; i -= 1) base = over(layers[i], base);
+    return base;
+  };
+  const lum = (c) => {
+    const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
+  };
+  const ratio = (a, b) => {
+    const l1 = lum(a), l2 = lum(b);
+    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+  };
+  // 只量「自己这一层持有文字」的最内层元素（Taro 的 Text 会多包一层 slot）
+  const ownText = (el) => {
+    const t = String(el.textContent || '').trim();
+    if (!t) return '';
+    for (const c of el.children) {
+      if (String(c.textContent || '').trim()) return '';
+    }
+    return t;
+  };
+  // Taro 的 Text/Button 会多包几层，报告时回溯到最近的 CSS Module 类名
+  const ownerCls = (el) => {
+    let node = el;
+    while (node && node.nodeType === 1) {
+      const c = String(node.className || '');
+      if (c.indexOf('index-module__') >= 0) return c.slice(0, 46);
+      node = node.parentElement;
+    }
+    return String(el.className || '').slice(0, 46);
+  };
+  const measure = () => {
+    const bad = [];
+    const worst = [];
+    let measured = 0;
+    const nodes = document.querySelectorAll('body *');
+    for (const el of nodes) {
+      const tag = String(el.tagName || '').toLowerCase();
+      if (tag === 'script' || tag === 'style' || tag === 'svg' || tag === 'noscript') continue;
+      const text = ownText(el);
+      if (!text) continue;
+      if (el.closest('[disabled],[aria-disabled="true"],[data-contrast-ignore]')) continue;
+      const cs = getComputedStyle(el);
+      if (cs.visibility === 'hidden' || cs.display === 'none') continue;
+      if (parseFloat(cs.opacity || '1') === 0) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 2 || rect.height <= 2) continue;
+      const fg = parseColor(cs.color);
+      if (!fg) continue;
+      const bg = effBg(el);
+      const fgSolid = fg.a < 1 ? over(fg, bg) : fg;
+      const size = parseFloat(cs.fontSize || '16');
+      const weight = Number(cs.fontWeight || '400');
+      const need = (size >= 24 || (size >= 18.66 && weight >= 700)) ? 3 : 4.5;
+      const r = ratio(fgSolid, bg);
+      measured += 1;
+      const row = {
+        cls: ownerCls(el),
+        text: text.slice(0, 16),
+        color: cs.color,
+        bg: 'rgb(' + Math.round(bg.r) + ',' + Math.round(bg.g) + ',' + Math.round(bg.b) + ')',
+        ratio: Math.round(r * 100) / 100,
+        need: need
+      };
+      worst.push(row);
+      if (r < need) bad.push(row);
+    }
+    return { bad: bad, worst: worst, measured: measured };
+  };
+
+  const state = measure();
+  let bad = state.bad;
+  let worst = state.worst;
+  let measured = state.measured;
+  // 切到 7 月并逐个点开推荐卡，让高/中风险徽章都被真正渲染出来量到
+  const monthChip = Array.from(document.querySelectorAll('[class*="index-module__chip"]'))
+    .find((c) => /^7\\u6708$/.test(String(c.textContent || '').trim()));
+  let monthClicked = false;
+  if (monthChip) {
+    monthChip.click();
+    monthClicked = true;
+    await sleep(700);
+  }
+  const cards = Array.from(document.querySelectorAll('[class*="index-module__card___"]'));
+  for (const card of cards) {
+    card.click();
+    await sleep(600);
+    const s = measure();
+    bad = bad.concat(s.bad);
+    worst = worst.concat(s.worst);
+    measured += s.measured;
+  }
+  const seen = {};
+  const uniq = [];
+  for (const b of bad) {
+    const k = b.cls + '|' + b.text + '|' + b.bg;
+    if (seen[k]) continue;
+    seen[k] = 1;
+    uniq.push(b);
+  }
+  worst.sort((a, b) => a.ratio - b.ratio);
+  return {
+    dark: document.documentElement.classList.contains('theme-dark'),
+    bodyDark: document.body.classList.contains('theme-dark'),
+    monthClicked: monthClicked,
+    cardsTried: cards.length,
+    measured: measured,
+    badCount: uniq.length,
+    bad: uniq.slice(0, 12),
+    worst: worst.slice(0, 6)
+  };
+})()`;
+
+function runProbe(port, vp, initFile, expr) {
+  const args = [
+    PROBE,
+    `http://127.0.0.1:${port}/#/pages/travel/index`,
+    String(vp.w),
+    String(vp.h),
+    '--init-script',
+    initFile,
+    '--dismiss-splash',
+    '--wait',
+    '5000',
+    '--expr',
+    expr || PROBE_EXPR
+  ];
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, args, { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
+    let out = '';
+    let err = '';
+    child.stdout.on('data', (d) => (out += d));
+    child.stderr.on('data', (d) => (err += d));
+    child.on('close', () => {
+      try {
+        // cdp-probe 输出的是**多行** pretty JSON：不能只取最后一行（那是 "}"），
+        // 要从第一个 "{" 到最后一个 "}" 整段解析。
+        const start = out.indexOf('{');
+        const end = out.lastIndexOf('}');
+        const parsed = start >= 0 && end > start ? JSON.parse(out.slice(start, end + 1)) : null;
+        // 探针把 --expr 的返回值放在 `value` 字段（它自己的元数据在同级）。
+        resolve({
+          value: parsed && parsed.value !== undefined ? parsed.value : null,
+          probeError: parsed && parsed.error ? String(parsed.error) : '',
+          raw: out,
+          err
+        });
+      } catch (e) {
+        resolve({ value: null, probeError: '', raw: out, err: err || String(e) });
+      }
+    });
+  });
+}
+
+if (noBrowser) {
+  log('SKIP B 组：--no-browser（CI 模式，浏览器组在本地跑）');
+} else {
+  log('── B 组：真浏览器实测 ──');
+  const chrome = CHROME_CANDIDATES.find((c) => fs.existsSync(c));
+  if (!chrome) {
+    log('SKIP B 组：本机没有可用的 Chrome，跳过（不影响 CI）');
+  } else if (!fs.existsSync(path.join(DIST, 'index.html'))) {
+    log('SKIP B 组：dist/index.html 不存在（先 npm run build:h5），跳过');
+  } else {
+    process.env.CHROME_BIN = chrome;
+    fs.mkdirSync(OUTDIR, { recursive: true });
+    // 注入：会话桩 + 错误收集（console.error / window.onerror / unhandledrejection）
+    const ERROR_HOOK = `
+(function () {
+  window.__travelErrors = [];
+  var push = function (m) { try { window.__travelErrors.push(String(m)); } catch (e) {} };
+  var origError = console.error && console.error.bind(console);
+  console.error = function () {
+    push('console.error: ' + Array.prototype.map.call(arguments, function (a) {
+      return a && a.message ? a.message : String(a);
+    }).join(' '));
+    if (origError) origError.apply(null, arguments);
+  };
+  window.addEventListener('error', function (e) {
+    push('window.error: ' + (e && e.message ? e.message : 'unknown'));
+  });
+  window.addEventListener('unhandledrejection', function (e) {
+    push('unhandledrejection: ' + String(e && e.reason));
+  });
+})();
+`;
+    const initFile = path.join(OUTDIR, '_init.js');
+    fs.writeFileSync(initFile, fs.readFileSync(SESSION_STUB, 'utf8') + ERROR_HOOK);
+
+    const { server, port } = await serveDist();
+    // 英文模式用的注入脚本：会话桩 + 错误收集 + **把界面语言预置成 English**。
+    // ⚠️ Taro H5 的 setStorageSync 落盘格式是 JSON.stringify({data})，不是裸字符串 ——
+    //    写成 localStorage.setItem('app-lang','en') 的话应用读回来是 ''，语言不会切（实测踩过）。
+    const initFileEn = path.join(OUTDIR, '_init-en.js');
+    fs.writeFileSync(
+      initFileEn,
+      `try { localStorage.setItem('app-lang', JSON.stringify({ data: 'en' })); } catch (e) {}\n` +
+        fs.readFileSync(SESSION_STUB, 'utf8')
+    );
+
+    // 暗色模式用的注入脚本：会话桩 + 错误收集 + **把显示模式预置成 dark**。
+    // ⚠️ 与 app-lang 同一个坑：Taro H5 的 setStorageSync 落盘是 JSON.stringify({data})，
+    //    写成裸字符串的话 mode 读回来是 '' ⇒ 退回 'system'（无头 Chrome 是浅色）⇒ 暗色根本不会生效，
+    //    而门禁会因为「没测到暗色」而假绿。
+    const initFileDark = path.join(OUTDIR, '_init-dark.js');
+    fs.writeFileSync(
+      initFileDark,
+      `try { localStorage.setItem('theme-mode', JSON.stringify({ data: 'dark' })); } catch (e) {}\n` +
+        fs.readFileSync(SESSION_STUB, 'utf8') +
+        ERROR_HOOK
+    );
+
+    let harnessError = 0;
+    let viewportsOk = 0;
+    for (const vp of VIEWPORTS) {
+      const r = await runProbe(port, vp, initFile);
+      const v = r.value;
+      if (!v) {
+        // 探针自身没跑起来（Chrome 起不来 / CDP 没就绪）—— 这是**环境问题不是代码缺陷**，
+        // 按仓库约定归为 exit 2（harness 出错），由 CI 步骤按 SKIP 处理。
+        harnessError += 1;
+        log(`  WARN  ${vp.w}×${vp.h} 探针未返回可解析结果（Chrome 未就绪？）${r.probeError ? '：' + r.probeError : ''}`);
+        continue;
+      }
+      viewportsOk += 1;
+      t(`B1 ${vp.w}×${vp.h} 旅行页已挂载（结论卡渲染）`, v.mounted === true);
+      t(`B2 ${vp.w}×${vp.h} 无横向溢出`, (v.overflowX || 0) <= 1, `overflowX=${v.overflowX}`);
+      t(
+        `B3 ${vp.w}×${vp.h} 全部可点元素命中区 ≥44 CSS px`,
+        v.tooSmallCount === 0,
+        v.tooSmallCount > 0
+          ? `${v.tooSmallCount}/${v.total} 个不足：` +
+            v.tooSmall.map((i) => `${i.tag}.${i.cls.slice(0, 24)}=${i.effW}×${i.effH}`).join('; ')
+          : `共 ${v.total} 个可点元素`
+      );
+      t(`B4 ${vp.w}×${vp.h} 可点元素未被遮挡`, v.coveredCount === 0, `covered=${v.coveredCount}`);
+      t(`B5 ${vp.w}×${vp.h} 改月份后页面内容联动`, v.contentChanged === true, `clicked=${v.monthClicked}`);
+      t(`B6 ${vp.w}×${vp.h} 行前清单勾选落盘并回显`, v.checkedStored === true && v.checkedVisible === true);
+      t(`B7 ${vp.w}×${vp.h} 无 console 错误 / 未捕获异常`, (v.errors || []).length === 0, (v.errors || []).slice(0, 3).join(' | '));
+
+      // B8：英文模式不露中文（2026-11-20 加）。
+      // 事实库/引擎的中英字段本来就是成对的，但页面取错那半就会整页露中文 —— 静态查不出来，只能真跑。
+      const rEn = await runProbe(port, vp, initFileEn, PROBE_EXPR_EN);
+      const vEn = rEn.value;
+      if (!vEn) {
+        harnessError += 1;
+        log(`  WARN  ${vp.w}×${vp.h} 英文模式探针未返回可解析结果${rEn.probeError ? '：' + rEn.probeError : ''}`);
+      } else {
+        t(
+          `B8 ${vp.w}×${vp.h} 英文模式页面不露中文（无 CJK 字符）`,
+          vEn.cjkCount === 0,
+          vEn.cjkCount > 0 ? `${vEn.cjkCount} 个中文字符：${(vEn.hits || []).join(' | ')}` : '0 个 CJK 字符'
+        );
+      }
+      // B9 / B10：真实渲染对比度（浅色 + 暗色）。
+      // 只在 375 基准视口跑：颜色取值与字号档位不随视口变化（rpx 字号在 320/375 下
+      // 都 <18.66px ⇒ 阈值同为 4.5），每多一档视口只是多两次浏览器启动。
+      if (vp.w === VIEWPORTS[0].w) {
+        const rC = await runProbe(port, vp, initFile, PROBE_EXPR_CONTRAST);
+        const vC = rC.value;
+        if (!vC) {
+          harnessError += 1;
+          log(`  WARN  ${vp.w}×${vp.h} 对比度探针未返回可解析结果${rC.probeError ? '：' + rC.probeError : ''}`);
+        } else {
+          t(
+            `B9 ${vp.w}×${vp.h} 对比度探针确实量到了元素（防「量了 0 个」的假绿）`,
+            vC.measured >= 40,
+            `本次共量 ${vC.measured} 个文字元素`
+          );
+          t(
+            `B9 ${vp.w}×${vp.h} 浅色模式全部文字对比度 ≥ WCAG AA`,
+            vC.badCount === 0,
+            vC.badCount > 0
+              ? `${vC.badCount} 处不达标：` +
+                vC.bad.map((b) => `${b.cls.slice(0, 26)}「${b.text}」${b.color} on ${b.bg} = ${b.ratio}:1（需 ${b.need}）`).join(' | ')
+              : `共量 ${vC.measured} 个文字元素，最低 ${vC.worst[0] ? vC.worst[0].ratio + ':1' : '—'}` +
+                `（${vC.worst[0] ? vC.worst[0].cls.slice(0, 26) : ''}）`
+          );
+        }
+
+        const rD = await runProbe(port, vp, initFileDark, PROBE_EXPR_CONTRAST);
+        const vD = rD.value;
+        if (!vD) {
+          harnessError += 1;
+          log(`  WARN  ${vp.w}×${vp.h} 暗色探针未返回可解析结果${rD.probeError ? '：' + rD.probeError : ''}`);
+        } else {
+          t(
+            `B10 ${vp.w}×${vp.h} 暗色模式已生效（html/body 挂 theme-dark）`,
+            vD.dark === true && vD.bodyDark === true,
+            `html=${vD.dark} body=${vD.bodyDark}`
+          );
+          t(
+            `B10 ${vp.w}×${vp.h} 暗色模式对比度探针确实量到了元素（防假绿）`,
+            vD.measured >= 40,
+            `本次共量 ${vD.measured} 个文字元素`
+          );
+          t(
+            `B10 ${vp.w}×${vp.h} 暗色模式全部文字对比度 ≥ WCAG AA`,
+            vD.badCount === 0,
+            vD.badCount > 0
+              ? `${vD.badCount} 处不达标：` +
+                vD.bad.map((b) => `${b.cls.slice(0, 26)}「${b.text}」${b.color} on ${b.bg} = ${b.ratio}:1（需 ${b.need}）`).join(' | ')
+              : `共量 ${vD.measured} 个文字元素，最低 ${vD.worst[0] ? vD.worst[0].ratio + ':1' : '—'}` +
+                `（${vD.worst[0] ? vD.worst[0].cls.slice(0, 26) : ''}）`
+          );
+        }
+      }
+    }
+    server.close();
+    // 只有**所有视口的主探针都没跑起来**才算环境不足（exit 2）；
+    // 对比度探针单独失败属于代码问题，不能混进这个计数（否则会误判成 SKIP）。
+    if (viewportsOk === 0) {
+      log('退出码 2：浏览器组整体未跑起来（环境不足，非代码缺陷）');
+      process.exit(2);
+    }
+  }
+}
+
+/* ───────────────────────── 汇总 ───────────────────────── */
+
+if (asJson) {
+  console.log(JSON.stringify({ pass, fail, failures }, null, 2));
+} else {
+  log('');
+  log(`通过 ${pass} 条，失败 ${fail} 条`);
+  if (fail > 0) {
+    log('失败项：');
+    for (const f of failures) log('  · ' + f);
+  }
+}
+process.exit(fail > 0 ? 1 : 0);

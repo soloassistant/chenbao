@@ -42,6 +42,7 @@ export const NAV_MAIN: Item[] = [
   { key: 'learn', icon: '📚', labelKey: 'nav.learn', url: '/pages/learn/index', tab: false },
   { key: 'sport', icon: '🏃', labelKey: 'nav.sport', url: '/pages/sport/index', tab: false },
   { key: 'save', icon: '🛍️', labelKey: 'nav.save', url: '/pages/shopping/index', tab: false },
+  { key: 'travel', icon: '🧳', labelKey: 'nav.travel', url: '/pages/travel/index', tab: false },
   { key: 'ledger', icon: '🧾', labelKey: 'nav.ledger', url: '/pages/ledger/index', tab: false }
 ];
 
