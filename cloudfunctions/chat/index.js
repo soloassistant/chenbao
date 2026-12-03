@@ -192,6 +192,15 @@ const PRICE_COMPARE_SYSTEM_PROMPT =
 const MAX_COMPARE_ROWS = 8;
 /** 结构化比价拿不到结果时的诚实兜底（绝不编造价格） */
 const COMPARE_UNAVAILABLE_REPLY = '未能获取实时价格（联网检索不可用或没有可靠结果）。你可以手动记一笔价格，或粘贴商品链接查历史价。';
+/**
+ * 免费比价的每日上限。
+ * compare 不吃语音额度，但每次都是真实 LLM + 联网检索（有成本）⇒ 必须有一道闸，
+ * 否则一个脚本就能把当天额度刷光。20 次/天对「个人买东西」足够；
+ * 要按订阅分层（免费更少 / 会员更多）再改这里，不要散落到调用点。
+ */
+const COMPARE_DAILY_LIMIT = 20;
+/** 用尽后的说明：给出替代路径，不让用户觉得「功能坏了」 */
+const COMPARE_QUOTA_REPLY = `今天的 AI 比价次数用完了（每天 ${COMPARE_DAILY_LIMIT} 次）。可以直接手动记价 —— 心理价位提醒照常有效。`;
 
 /** 资讯/热点类意图（命中即走联网检索） */
 const NEWS_SEARCH_INTENT = /热点|新闻|资讯|最近有什么|今天有什么/;
@@ -265,6 +274,32 @@ async function getUsage(openid) {
 async function getUser(openid) {
   const res = await db.collection('users').where({ openid }).limit(1).get();
   return res.data.length > 0 ? res.data[0] : null;
+}
+
+/* ---------------- 比价日限（成本闸） ----------------
+ * compare 不吃语音额度，但每次都是真实 LLM + 联网检索。没有闸 = 脚本可无限刷。
+ * 口径：按自然日（本地时区）计数，落在 usage 文档的 compareDay/compareUsed 上，
+ * 与 voiceUsed 同一条记录，不新建集合。跨天自动归零（读的时候比较日期）。
+ * ⚠️ 读-判-写在并发下不是原子的：极端并发可能多放过一两次。个人应用可接受，
+ *    不要把它当计费级配额。 */
+async function readCompareUsage(openid) {
+  const usage = await getUsage(openid);
+  const today = new Date().toLocaleDateString('sv-SE');
+  const sameDay = usage.compareDay === today;
+  return { usage, today, sameDay, used: sameDay ? Number(usage.compareUsed || 0) : 0 };
+}
+
+/** 记一次比价（只在 LLM 真的被调用后记：检索失败不扣用户次数） */
+async function markCompareUsed(openid) {
+  const { usage, today, sameDay } = await readCompareUsage(openid);
+  await db
+    .collection('usage')
+    .doc(usage._id)
+    .update({
+      data: sameDay
+        ? { compareUsed: _.inc(1), updatedAt: new Date().toISOString() }
+        : { compareDay: today, compareUsed: 1, updatedAt: new Date().toISOString() }
+    });
 }
 
 function safeParse(text) {
@@ -491,6 +526,16 @@ async function handlePriceCompare(event, openid) {
     };
   }
 
+  // 成本闸：日限用尽就直接给替代路径，不调 LLM（否则「限制」只是提示，钱照烧）。
+  const quota = await readCompareUsage(openid);
+  if (quota.used >= COMPARE_DAILY_LIMIT) {
+    return {
+      code: 0,
+      message: 'ok',
+      data: { title: '', rows: [], reply: COMPARE_QUOTA_REPLY, sourceCount: 0 }
+    };
+  }
+
   let raw = null;
   try {
     raw = await callLLMWebSearch(
@@ -503,6 +548,16 @@ async function handlePriceCompare(event, openid) {
   } catch (err) {
     // LLM_WEB_API_KEY 未配置 / 联网检索失败：诚实降级，不假装有比价结果
     console.warn('[chat] price compare web search failed:', err && err.message);
+  }
+
+  // 只有真正调到 LLM 才记一次（检索失败/未配置不扣用户次数 —— 故障不该让用户买单）。
+  if (raw !== null) {
+    try {
+      await markCompareUsed(openid);
+    } catch (err) {
+      // 记账失败不影响本次结果，但必须留痕：否则日限静默失效
+      console.warn('[chat] mark compare usage failed:', err && err.message);
+    }
   }
 
   const parsed = parseCompareJson(raw);

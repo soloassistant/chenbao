@@ -23,6 +23,30 @@ export default [
     cmd: 'node .tools/verify-price-compare.mjs'
   },
   {
+    // 日限只写在提示里、不真的拦 ⇒ 脚本照样无限刷，钱照烧。
+    label: '日限用尽仍继续调 LLM（限制形同虚设）',
+    file: 'cloudfunctions/chat/index.js',
+    from: '  if (quota.used >= COMPARE_DAILY_LIMIT) {',
+    to: '  if (false) {',
+    cmd: 'node .tools/verify-price-compare.mjs'
+  },
+  {
+    // 调完不记账 ⇒ 每天从 0 开始，日限永远碰不到。
+    label: '比价成功后不记次数（日限永远不生效）',
+    file: 'cloudfunctions/chat/index.js',
+    from: '      await markCompareUsed(openid);',
+    to: '      void openid;',
+    cmd: 'node .tools/verify-price-compare.mjs'
+  },
+  {
+    // 检索失败也扣次数 ⇒ 一次厂商故障把用户当天额度清零。
+    label: '检索失败也扣次数（故障让用户买单）',
+    file: 'cloudfunctions/chat/index.js',
+    from: '  if (raw !== null) {',
+    to: '  if (true) {',
+    cmd: 'node .tools/verify-price-compare.mjs'
+  },
+  {
     // 不编码商品链接：带 ?a=1&b=2 的链接会把参数截断，历史价查错商品。
     label: '历史价跳转不编码商品链接（参数被截断，查到别的商品）',
     file: 'src/utils/priceHistory.ts',

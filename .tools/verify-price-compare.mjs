@@ -21,6 +21,7 @@
  *   · 单次最多 8 行（防 LLM dump 几十行）。
  *   · 历史价只认**绝对 http(s) 商品链接**；纯商品名查不了，返回 null，前端据此禁用并提示。
  *   · H5 端 chat 不在 RPC 白名单 ⇒ 面板必须换成诚实说明，不能假装能比价。
+ *   · 日限 20 次/天是**真闸**：用尽后不调 LLM；跨天归零；检索失败不扣次数。
  *
  * 用法：node .tools/verify-price-compare.mjs
  * 退出码：0 = 全绿；1 = 有 FAIL；2 = harness 自身出错。
@@ -80,10 +81,11 @@ const stripComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\
  * 加载 chat 云函数，把 './llm' 换成桩 —— 真实 llm.js 会读环境变量并发 HTTPS，
  * 门禁必须离线可跑且结果确定。
  */
-function bootChatRaw(llmWebSearch) {
+function bootChatRaw(llmWebSearch, seed = {}) {
   const cloud = createMockCloud({
     context: { OPENID: 'openid-owner-A', APPID: 'wx-mock', UNIONID: '', ENV: 'mock-env' },
-    seed: {},
+    // usage 集合必须存在（getUsage 查询/建文档都依赖它）；不传就建个空的
+    seed: Object.assign({ usage: [] }, seed),
     resolveFunction: (name) => {
       throw new Error(`[harness] compare 不应调用云函数 ${name}`);
     }
@@ -214,6 +216,63 @@ section('A. 云函数 chat：结构化比价解析与诚实降级');
   const r = await main({ action: 'compare', query: '蓝牙耳机' });
   ok('内容安全不可用 ⇒ fail-closed（提示稍后再试）', r.data.rows.length === 0 && /稍后再试/.test(r.data.reply), json(r.data));
   ok('内容安全不可用时也不调 LLM', state.llmCalls === 0, json(state.llmCalls));
+}
+
+/* ================================================================== *
+ * A2. 日限（成本闸）：20 次/天，跨天归零，故障不扣次数
+ * ================================================================== */
+
+section('A2. 比价日限：挡住刷量，跨天重置，检索失败不扣次数');
+
+const now = new Date();
+const MONTH = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+const TODAY = now.toLocaleDateString('sv-SE');
+const YESTERDAY = new Date(now.getTime() - 86400000).toLocaleDateString('sv-SE');
+const usageSeed = (over) => ({
+  usage: [{ _id: 'u1', openid: 'openid-owner-A', month: MONTH, voiceUsed: 0, updatedAt: new Date().toISOString(), ...over }]
+});
+
+{
+  const { main, state } = bootChatRaw(
+    async () => JSON.stringify({ title: '耳机', rows: [{ platform: '京东', price: 1 }], reply: 'x' }),
+    usageSeed({ compareDay: TODAY, compareUsed: 20 })
+  );
+  const r = await main({ action: 'compare', query: '蓝牙耳机' });
+  ok('当天第 21 次被日限拦住（rows 空）', r.data.rows.length === 0, json(r.data));
+  ok('拦住时给出替代路径（次数用完 + 手动记价）', /次数用完/.test(r.data.reply) && /手动记价/.test(r.data.reply), json(r.data.reply));
+  ok('拦住时不调 LLM（限制才真的省钱）', state.llmCalls === 0, json(state.llmCalls));
+}
+
+{
+  const { main, cloud } = bootChatRaw(
+    async () => JSON.stringify({ title: '耳机', rows: [{ platform: '京东', price: 1 }], reply: 'x' }),
+    usageSeed({ compareDay: TODAY, compareUsed: 19 })
+  );
+  const r = await main({ action: 'compare', query: '蓝牙耳机' });
+  const doc = cloud.__docs('usage').find((d) => d._id === 'u1');
+  ok('第 20 次仍可正常比价', r.data.rows.length === 1, json(r.data.rows));
+  ok('调用成功后 compareUsed 记到 20', doc && doc.compareUsed === 20, json(doc));
+}
+
+{
+  const { main, cloud } = bootChatRaw(
+    async () => JSON.stringify({ title: '耳机', rows: [{ platform: '京东', price: 1 }], reply: 'x' }),
+    usageSeed({ compareDay: YESTERDAY, compareUsed: 20 })
+  );
+  const r = await main({ action: 'compare', query: '蓝牙耳机' });
+  const doc = cloud.__docs('usage').find((d) => d._id === 'u1');
+  ok('跨天自动归零（昨天用满，今天照样能比）', r.data.rows.length === 1, json(r.data.reply));
+  ok('归零后从 1 重新计', doc && doc.compareUsed === 1 && doc.compareDay === TODAY, json(doc));
+}
+
+{
+  const { main, cloud, state } = bootChatRaw(async () => {
+    throw new Error('LLM down');
+  }, usageSeed({ compareDay: TODAY, compareUsed: 5 }));
+  await main({ action: 'compare', query: '蓝牙耳机' });
+  const doc = cloud.__docs('usage').find((d) => d._id === 'u1');
+  ok('检索失败不扣用户次数（故障不该让用户买单）', doc && doc.compareUsed === 5, json(doc));
+  ok('失败仍确实尝试过 LLM（不是没调就报错）', state.llmCalls === 1, json(state.llmCalls));
 }
 
 /* ================================================================== *
