@@ -9,7 +9,7 @@ import { useT, useLanguageStore, dict } from '@/store/language';
 import type { LangKey } from '@/store/language';
 import { apiCreateOrder, type CreateOrderPayload } from '@/services/api';
 import { ordersListOwn, type CloudOrder } from '@/services/cloudOrders';
-import { recordPaidOrder, recordPromoOrder } from '@/services/subscription';
+import { recordPaidOrder, recordPromoOrder, startTrial } from '@/services/subscription';
 import { refreshEntitlement } from '@/services/entitlement';
 import { getPayChannel, getChannelAuth, invokePayment } from '@/services/pay';
 import type { PayChannel, PayOrder } from '@/types';
@@ -189,6 +189,11 @@ function MembershipPage() {
   const [promoInput, setPromoInput] = useState('');
   const [promoBusy, setPromoBusy] = useState(false);
   const [promoErr, setPromoErr] = useState('');
+  /** 7 天试用（v10）。trialBlocked 只用于「服务端说不行」后不再重复展示按钮；
+   *  真正的资格判定永远在服务端函数里，本机这个布尔改不了任何权益。 */
+  const [trialBusy, setTrialBusy] = useState(false);
+  const [trialBlocked, setTrialBlocked] = useState(false);
+  const [trialMsg, setTrialMsg] = useState<string | null>(null);
   /** 支付成功但对账失败/未确认时的可见提示（X7）：不允许只写 console.warn 让用户干等 */
   const [reconcileIssue, setReconcileIssue] = useState<{ orderId: string; text: string } | null>(null);
   const [rechecking, setRechecking] = useState(false);
@@ -649,6 +654,55 @@ function MembershipPage() {
     [refunding, t, init, loadOrders]
   );
 
+  /* ---------------- 7 天试用 ---------------- */
+  const handleStartTrial = useCallback(async () => {
+    if (trialBusy) return;
+    setTrialBusy(true);
+    setTrialMsg(null);
+    try {
+      const res = await startTrial();
+      if (res === 'granted') {
+        // 权益真值在服务端 orders 回放：必须先刷新 entitlement 再重建档案，
+        // 否则页面还按免费档渲染，用户会以为没开通（兑换促销码同一条链路）。
+        const ent = await refreshEntitlement();
+        await init();
+        await loadOrders();
+        // 服务端已开通但回放没拿到（网络/库故障）：不能报「生效至 」这种半截成功，
+        // 也不能假装没发生 —— 如实说已开通、状态待确认，让用户重进页面核对。
+        if (ent.active && ent.expiredAt) {
+          Taro.showToast({ title: t('mine.trialDone', { date: ent.expiredAt }), icon: 'success', duration: 2500 });
+        } else {
+          setTrialMsg(t('mine.trialRefreshPending'));
+        }
+        return;
+      }
+      if (res === 'already') {
+        setTrialBlocked(true);
+        Taro.showToast({ title: t('mine.trialAlready'), icon: 'none' });
+        return;
+      }
+      if (res === 'not-eligible') {
+        setTrialBlocked(true);
+        Taro.showToast({ title: t('mine.trialNotEligible'), icon: 'none' });
+        return;
+      }
+      if (res === 'unsigned') {
+        // 函数没部署/没授权：如实说不可用，不假装「已开通」
+        setTrialMsg(t('mine.trialUnavailable'));
+        return;
+      }
+      if (res === 'no-session') {
+        setTrialMsg(t('mine.trialNeedLogin'));
+        return;
+      }
+      setTrialMsg(t('mine.trialFailed'));
+    } finally {
+      // 整个流程（含刷新权益）结束才解禁：否则刷新那 1–2 秒里按钮又能点，
+      // 第二次请求会拿到 already，弹一句「已经领取过」，用户会以为自己点坏了。
+      setTrialBusy(false);
+    }
+  }, [trialBusy, t, init, loadOrders]);
+
   /* ---------------- 促销码 ---------------- */
   const handleRedeemPromo = async () => {
     if (promoBusy) return;
@@ -759,6 +813,11 @@ function MembershipPage() {
    * 弹层打开时锁住背景滚动（改前行为：弹层开着时遮罩下的页面仍能被滚轮滚走）。
    */
   const anyDialogOpen = payGuideOpen || promoOpen || docView !== null;
+
+  /** 试用只对「从未下过单」的账号开放 —— 订单列表里出现过 trial 就不再展示按钮。
+   *  这只是减少一次无效点击；能不能领仍由服务端 start_trial() 判定。 */
+  const trialUsed = orders.some((o) => o.channel === 'trial');
+
   useEffect(() => {
     if (!anyDialogOpen) return;
     return lockBackgroundScroll();
@@ -772,6 +831,21 @@ function MembershipPage() {
       <View className={styles.subCard}>
         <Text className={styles.subTitle}>{t('mine.subTitle')}</Text>
         <Text className={styles.subDesc}>{t('mine.subDesc')}</Text>
+        {/* 7 天试用（v10）：只对 H5、未订阅、从没下过单的账号展示。
+            不做「本地记开始时间」那套 —— 权益只能由服务端 orders 回放产生。 */}
+        {isH5 && !profile?.subscribed && !trialBlocked && !trialUsed ? (
+          <View className={styles.trialBlock}>
+            <Text className={styles.trialTitle}>{t('mine.trialTitle')}</Text>
+            <Text className={styles.trialDesc}>{t('mine.trialDesc')}</Text>
+            <Text
+              className={classnames(styles.trialBtn, trialBusy && styles.trialBtnBusy)}
+              onClick={handleStartTrial}
+            >
+              {trialBusy ? t('mine.trialBusy') : t('mine.trialBtn')}
+            </Text>
+            {trialMsg ? <Text className={styles.trialMsg}>{trialMsg}</Text> : null}
+          </View>
+        ) : null}
         {profile?.subscribed ? (
           <Text className={styles.subscribedUntil}>
             {t('mine.subscribedUntil', { date: (profile.expiredAt || '').slice(0, 10) })}
@@ -999,6 +1073,14 @@ function MembershipPage() {
                 o.refundStatus !== 'refunded' &&
                 o.refundStatus !== 'refunding';
               const date = o.createTime ? new Date(o.createTime).toISOString().slice(0, 10) : '';
+              // 试用不是「买了一个月」：列表里必须显示 7 天 + 免费，
+              // 否则用户会以为被扣了钱、或以为享有一个月的会员（实测会这么读）。
+              const isTrial = ch === 'trial';
+              const planLabel = isTrial
+                ? t('mine.orderPlanTrial')
+                : PLAN_LABEL_KEY[o.planId as PayOrder['planId']]
+                  ? t(PLAN_LABEL_KEY[o.planId as PayOrder['planId']])
+                  : o.planId;
               return (
                 <View className={styles.orderItem} key={o.orderId}>
                   <View className={styles.orderHead}>
@@ -1010,13 +1092,11 @@ function MembershipPage() {
                     </Text>
                   </View>
                   <View className={styles.orderBody}>
-                    <Text className={styles.orderPlan}>
-                      {PLAN_LABEL_KEY[o.planId as PayOrder['planId']]
-                        ? t(PLAN_LABEL_KEY[o.planId as PayOrder['planId']])
-                        : o.planId}
-                    </Text>
+                    <Text className={styles.orderPlan}>{planLabel}</Text>
                     <Text className={styles.orderPrice}>
-                      ¥{o.price} · {t('mine.orderMonths', { n: o.months })}
+                      {isTrial
+                        ? t('mine.orderTrialSpan', { n: o.planDays || 7 })
+                        : `¥${o.price} · ${t('mine.orderMonths', { n: o.months })}`}
                     </Text>
                   </View>
                   <View className={styles.orderFoot}>

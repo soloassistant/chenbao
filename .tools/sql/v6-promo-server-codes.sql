@@ -1,6 +1,8 @@
 -- v6-promo-server-codes.sql —— 取代 v5（2026-11-05）
 --
--- ⚠️ 本文件尚未执行。执行位置：WorkBuddy 应用数据库控制台（service role）。
+-- ✅ 2026-12-03 核实：本文件已在本应用生产库执行（pg_proc 中 redeem_promo_order 存在，
+--    prosecdef=t；orders 对 authenticated 只有 SELECT）。同日实测「同码二次兑换」被拒
+--    「该兑换码已使用过」，服务端去重真实生效 —— 不要再按「未执行」判断。
 --
 -- 为什么必须有 v6（v5 的两个致命缺陷，已由资金/订单方案线指出）：
 --   1. v5 的函数是 record_promo_order(p_days integer) —— **天数由客户端传**。
