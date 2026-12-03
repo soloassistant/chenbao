@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, Button, Input, ScrollView } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import SubPageHeader from '@/components/SubPageHeader';
+import SafeImage from '@/components/SafeImage';
 import { useT, useLanguageStore } from '@/store/language';
 import { brandVars, useThemeStore, useThemeMode, themeModeClass } from '@/store/theme';
 import { pressableProps } from '@/utils/a11y';
@@ -30,6 +31,7 @@ import {
   type ChecklistState
 } from '@/utils/travelPlan';
 import { fetchTravelWeather, type TravelWeatherDay } from '@/services/travelWeather';
+import { sceneSvgDataUri } from '@/utils/travelScene';
 import { nextId, readPlan, writePlan } from '@/data/dailyPlan';
 import styles from './index.module.scss';
 
@@ -443,6 +445,15 @@ export default function TravelPage() {
             onClick={() => setSelectedId(r.dest.id)}
             {...pressableProps(pick(r.dest.name, r.dest.nameEn))}
           >
+            {/* 示意图（2026-12-03）：本地生成的抽象插画，**不是实拍**。
+                下方文案必须保留 —— 没有它就等于拿插画冒充景点照片。 */}
+            <SafeImage
+              className={styles.cardScene}
+              src={sceneSvgDataUri(r.dest.id, r.dest.scene)}
+              mode='aspectFill'
+              alt={`${pick(r.dest.name, r.dest.nameEn)} ${t('travel.sceneNote')}`}
+            />
+            <Text className={styles.sceneNote}>{t('travel.sceneNote')}</Text>
             <View className={styles.cardHead}>
               <Text className={styles.cardName}>{pick(r.dest.name, r.dest.nameEn)}</Text>
               <Text className={styles.cardRegion}>{pick(r.dest.region, r.dest.regionEn)}</Text>
