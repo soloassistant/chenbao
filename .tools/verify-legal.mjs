@@ -167,7 +167,14 @@ const DOMAINS = [
   { host: 'api.bigdatacloud.net', vendor: 'BigDataCloud', file: 'src/services/location.ts' },
   // 2026-10-25：webSearch 云函数天气也从和风切到 Open-Meteo —— 两端同源，条文披露才对得上小程序端
   { host: 'api.open-meteo.com', vendor: 'OpenMeteo', file: 'src/utils/weather.ts' },
-  { host: 'api.open-meteo.com', vendor: 'OpenMeteo', file: 'cloudfunctions/webSearch/index.js' }
+  { host: 'api.open-meteo.com', vendor: 'OpenMeteo', file: 'cloudfunctions/webSearch/index.js' },
+  // 2026-12-03：旅行页的目的地天气是**第三处**直连（用经纬度而非城市名）。
+  // 之所以必须登记：它把坐标发给了境外服务，而条文原来只写了「不发坐标」——
+  // 不登记这条，下次再有人加天气调用也不会有人去核条文。
+  { host: 'api.open-meteo.com', vendor: 'OpenMeteo', file: 'src/services/travelWeather.ts' },
+  // 2026-12-03：天气详情（15 天）是**第四处**直连（H5 前端 + 微信云函数各一条路径）。
+  // 只登记 H5 这条：云函数那条已由上面的 webSearch 条目覆盖。
+  { host: 'api.open-meteo.com', vendor: 'OpenMeteo', file: 'src/utils/weatherDetail.ts' }
 ];
 for (const d of DOMAINS) {
   ok(`A4 ${d.host} 在 ${d.file} 里真的被请求（不是只写在条文里）`, read(d.file).includes(d.host));

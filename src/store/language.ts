@@ -796,6 +796,10 @@ const zh = {
   // 天气行的穿衣建议前缀（建议正文由 utils/weatherView 按温度分段生成，含带伞/温差提示）
   'briefing.weatherDress': '穿衣',
   'briefing.weatherStale': '天气为缓存数据，可能已过期',
+  'briefing.weatherDetail': '15 天预报',
+  'briefing.weatherDetailHint': '点天气看 15 天预报',
+  'briefing.weatherSource': '数据来源 Open-Meteo（境外服务），城市名与目的地坐标会发给它',
+  'briefing.weatherEmpty': '详情暂不可用，请稍后再试',
   'briefing.located': '已定位：',
   'briefing.locateDenied': '未授权定位，天气仍用当前城市',
   'briefing.locateFailBlocked': '定位权限已被系统拒绝，请在设置中开启',
