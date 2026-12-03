@@ -582,10 +582,23 @@
   border-radius: $radius-round;
 }
 
-/* 穿衣建议：天气行下方一行小字（体感分段 + 带伞/温差），数据不足时不渲染 */
+/* 穿衣建议：图标 + 文字一行（图标只做视觉锚点，档位信息在文字里） */
 .weatherDress {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 4PX;
   margin-top: $spacing-xs;
+}
+
+/* 衣服图标：14px 与 11.4px 小字同高，flex-shrink:0 防止被长文案压扁
+   （PNG 由 #7b8798 单色线条栅格化，浅底 3.6:1 / 深底 4.75:1，均过图形 3:1 门槛） */
+.dressIcon {
+  width: 14PX;
+  height: 14PX;
+  flex-shrink: 0;
+}
+
+.weatherDressText {
   font-size: $font-size-xs;
   color: $color-text-secondary;
   line-height: $line-height-loose;
@@ -1350,10 +1363,15 @@
   line-height: $line-height-loose;
 }
 
-/* 右栏穿衣建议：与卡片正文同字号但弱一档，避免和天气事实抢视线 */
+/* 右栏穿衣建议：图标 + 文字，与卡片正文同字号但弱一档，避免和天气事实抢视线 */
 .railWeatherDress {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 4PX;
   margin-top: $spacing-xs;
+}
+
+.railWeatherDressText {
   font-size: $font-size-sm;
   color: $color-text-secondary;
   line-height: $line-height-loose;
