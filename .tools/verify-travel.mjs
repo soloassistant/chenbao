@@ -129,6 +129,7 @@ t('A8 页面无内联 rpx', inlineRpx === false);
 /* ── 编译被测逻辑（src 源码，不碰 dist，避免 terser 重命名让断言失焦） ── */
 let PLAN;
 let DESTS;
+let SCENE;
 try {
   const build = async (entry) => {
     const out = await esbuild.build({
@@ -144,6 +145,7 @@ try {
   };
   PLAN = await build(['utils', 'travelPlan.ts']);
   DESTS = await build(['data', 'travelDestinations.ts']);
+  SCENE = await build(['utils', 'travelScene.ts']);
 } catch (err) {
   log('FAIL  A0 逻辑模块编译失败 — ' + (err && err.message ? err.message : String(err)));
   if (!asJson) console.error(err);
@@ -475,6 +477,40 @@ const DEST_LIST = DESTS.TRAVEL_DESTINATIONS;
       pageSrc.includes('checklistFor(checkedByDest, selected.id)') &&
       pageSrc.includes('toggleChecklist(prev, selected.id, id)'),
     `隔离=${isolated} 旧数据显示=${legacyShown} 旧数据迁移=${migratedOk} 页面接线=${pageSrc.includes('toggleChecklist(prev, selected.id, id)')}`
+  );
+}
+
+/* ── A29：目的地示意图（2026-12-03）──
+   没有可核验的授权实拍，就不放照片；这里放的是**本地生成的抽象插画**。
+   门禁守三件事：场景类型合法、产物是纯本地 SVG（无外链/无内嵌文字）、
+   页面必须带「示意图（非实拍）」标注 —— 少了标注就是拿插画冒充景点照片。 */
+{
+  const allowedScenes = ['coast', 'mountain', 'water', 'city'];
+  const badScene = DEST_LIST.filter((d) => !allowedScenes.includes(d.scene)).map(
+    (d) => `${d.id}:${d.scene}`
+  );
+  const uri = SCENE.sceneSvgDataUri('xiamen', 'coast');
+  const again = SCENE.sceneSvgDataUri('xiamen', 'coast');
+  const decoded = decodeURIComponent(uri.replace(/^data:image\/svg\+xml;charset=utf-8,/, ''));
+  // 只允许 SVG 命名空间这一个「http」；任何图片/资源外链都算失败
+  const body = decoded.replace('http://www.w3.org/2000/svg', '');
+  const hasExternal = /https?:\/\//.test(body) || /<image[\s>]/.test(body) || /url\(\s*['"]?https?:/.test(body);
+  const zhNote = (zhBlock.match(/'travel\.sceneNote':\s*'([^']*)'/) || [])[1] || '';
+  const enNote = (enBlock.match(/'travel\.sceneNote':\s*'([^']*)'/) || [])[1] || '';
+  const okAll =
+    badScene.length === 0 &&
+    uri.startsWith('data:image/svg+xml') &&
+    uri === again &&
+    !hasExternal &&
+    !/<text[\s>]/.test(decoded) &&
+    pageSrc.includes('sceneSvgDataUri(r.dest.id, r.dest.scene)') &&
+    pageSrc.includes("t('travel.sceneNote')") &&
+    zhNote.includes('示意') &&
+    enNote.toLowerCase().includes('not a photo');
+  t(
+    'A29 目的地示意图为本地 SVG 且明确标注「非实拍」（无外链、可复现）',
+    okAll,
+    `场景非法=${badScene.join(',') || '无'} 确定性=${uri === again} 外链=${hasExternal} 标注="${zhNote}"`
   );
 }
 

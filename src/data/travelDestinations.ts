@@ -14,6 +14,8 @@
  * 不用于任何定位或导航用途。
  */
 
+import type { TravelScene } from '@/utils/travelScene';
+
 export type TravelInterest = 'food' | 'nature' | 'culture' | 'family' | 'photo';
 /** 行程节奏：紧凑（多点）/ 均衡（默认）/ 轻松（少点，留白） */
 export type TravelPace = 'compact' | 'balanced' | 'relaxed';
@@ -54,6 +56,8 @@ export interface TravelDestination {
   /** 旺季月份：住宿 / 交通价格与人流上浮 */
   peakMonths: number[];
   interests: TravelInterest[];
+  /** 示意图场景（2026-12-03）：本地生成的抽象插画，明确标注「非实拍」，不是照片 */
+  scene: TravelScene;
   /** 人均每天大致花费（元）：住宿 + 餐饮 + 门票 + 市内交通，**不含大交通**，区间中值，非报价 */
   budgetPerDay: number;
   /** 典型景点，行程生成时轮转使用 */
@@ -79,6 +83,7 @@ export interface TravelDestination {
 export const TRAVEL_DESTINATIONS: TravelDestination[] = [
   {
     id: 'hangzhou',
+    scene: 'water',
     name: '杭州',
     nameEn: 'Hangzhou',
     region: '浙江',
@@ -165,6 +170,7 @@ export const TRAVEL_DESTINATIONS: TravelDestination[] = [
   },
   {
     id: 'chengdu',
+    scene: 'city',
     name: '成都',
     nameEn: 'Chengdu',
     region: '四川',
@@ -251,6 +257,7 @@ export const TRAVEL_DESTINATIONS: TravelDestination[] = [
   },
   {
     id: 'xian',
+    scene: 'city',
     name: '西安',
     nameEn: "Xi'an",
     region: '陕西',
@@ -320,6 +327,7 @@ export const TRAVEL_DESTINATIONS: TravelDestination[] = [
   },
   {
     id: 'xiamen',
+    scene: 'coast',
     name: '厦门',
     nameEn: 'Xiamen',
     region: '福建',
@@ -393,6 +401,7 @@ export const TRAVEL_DESTINATIONS: TravelDestination[] = [
   },
   {
     id: 'qingdao',
+    scene: 'coast',
     name: '青岛',
     nameEn: 'Qingdao',
     region: '山东',
@@ -464,6 +473,7 @@ export const TRAVEL_DESTINATIONS: TravelDestination[] = [
   },
   {
     id: 'dali',
+    scene: 'water',
     name: '大理',
     nameEn: 'Dali',
     region: '云南',
@@ -535,6 +545,7 @@ export const TRAVEL_DESTINATIONS: TravelDestination[] = [
   },
   {
     id: 'beijing',
+    scene: 'city',
     name: '北京',
     nameEn: 'Beijing',
     region: '北京',
@@ -621,6 +632,7 @@ export const TRAVEL_DESTINATIONS: TravelDestination[] = [
   },
   {
     id: 'changsha',
+    scene: 'city',
     name: '长沙',
     nameEn: 'Changsha',
     region: '湖南',
@@ -691,6 +703,7 @@ export const TRAVEL_DESTINATIONS: TravelDestination[] = [
   },
   {
     id: 'suzhou',
+    scene: 'water',
     name: '苏州',
     nameEn: 'Suzhou',
     region: '江苏',
@@ -748,6 +761,7 @@ export const TRAVEL_DESTINATIONS: TravelDestination[] = [
   },
   {
     id: 'guilin',
+    scene: 'mountain',
     name: '桂林',
     nameEn: 'Guilin',
     region: '广西',

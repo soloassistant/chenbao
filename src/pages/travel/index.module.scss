@@ -158,6 +158,23 @@
   box-shadow: 0 2rpx 10rpx rgba(0, 0, 0, 0.06);
 }
 
+/* 目的地示意图（2026-12-03）：本地生成的插画，不是实拍。
+   尺寸固定 16:9，失败时 SafeImage 用同一 class 给同尺寸占位，不会跳版。 */
+.cardScene {
+  display: block;
+  width: 100%;
+  height: 150PX;
+  border-radius: 12rpx;
+  margin-bottom: $spacing-xs;
+}
+
+.sceneNote {
+  display: block;
+  margin-bottom: $spacing-xs;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}
+
 .cardHead {
   display: flex;
   align-items: baseline;

@@ -2087,5 +2087,6 @@ export const en: Record<LangKey, string> = {
   'travel.startDate': 'Start date',
   'travel.dateInvalid': 'Use the format YYYY-MM-DD',
   'travel.checklistProgress': 'Checked {done}/{total}',
-  'travel.addedToastSkipped': 'Added {n} days, skipped {m} duplicates'
+  'travel.addedToastSkipped': 'Added {n} days, skipped {m} duplicates',
+  'travel.sceneNote': 'Illustration, not a photo'
 };
