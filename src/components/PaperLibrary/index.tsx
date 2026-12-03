@@ -150,6 +150,13 @@ export default function PaperLibrary({ showHeader = true, onStartMock, onStartPa
     [t]
   );
 
+  /* 换考试局/科目后单元组会换一批，滚过标记必须一起重置 ——
+     否则「已滚过」会残留到新科目，新科目的单元条明明还溢出却没有渐隐提示。 */
+  const resetUnitHint = () => {
+    unitTouchedRef.current = false;
+    setUnitTouched(false);
+  };
+
   const pickBoard = (id: string) => {
     if (id === boardId) return;
     const next = PAPER_BOARDS.find((b) => b.id === id);
@@ -158,6 +165,7 @@ export default function PaperLibrary({ showHeader = true, onStartMock, onStartPa
     setSubjectId(next.subjects[0].id);
     const nextGroups = groupUnits(next.subjects[0]);
     setUnitBase(nextGroups[0].base);
+    resetUnitHint();
   };
 
   const pickSubject = (id: string) => {
@@ -166,6 +174,7 @@ export default function PaperLibrary({ showHeader = true, onStartMock, onStartPa
     if (!next) return;
     setSubjectId(id);
     setUnitBase(groupUnits(next)[0].base);
+    resetUnitHint();
   };
 
   const startMock = () => {
@@ -231,6 +240,10 @@ export default function PaperLibrary({ showHeader = true, onStartMock, onStartPa
           提示只在**初始态**出现：用户一旦滚过，就说明他知道能滚，撤掉渐隐把完整单元露出来。 */}
       <View className={classnames(styles.unitBarWrap, !unitTouched && styles.unitBarFadeRight)}>
         <ScrollView
+          /* key 跟着科目走：换科目后强制重建，滚动位置回到左端。
+             不加 key 时 ScrollView 会复用，新科目的单元少（不溢出）而 scrollLeft 还停在旧值
+             ⇒ 用户看到一段空白。 */
+          key={subject.id}
           className={styles.unitBar}
           scrollX
           enableFlex
