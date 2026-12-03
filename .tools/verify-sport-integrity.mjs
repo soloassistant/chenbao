@@ -153,7 +153,9 @@ export const View = 'View';
 export const Text = 'Text';
 export const Image = 'Image';
 export const ScrollView = 'ScrollView';
-export default { View, Text, Image, ScrollView };
+export const Input = 'Input';
+export const Picker = 'Picker';
+export default { View, Text, Image, ScrollView, Input, Picker };
 `;
 
 /** 翻译桩：**真的走 i18n 词典**（从 src/store/language.ts 读真文案），
@@ -762,6 +764,60 @@ if (app) {
     'SI-5f 切后台只提示、不补距离（不调 saveRun / buildRunRecord）',
     visBlock !== '' && !/saveRun\(|buildRunRecord\(/.test(visBlock),
     visBlock === '' ? '没找到监听块' : '监听块里出现了落库调用'
+  );
+
+  /* ═══════════════ SI-6：手动补录（2026-12-03） ═══════════════
+   * 跑步机 / 忘带手机 / 手表记录只能靠补录进来。守四件事：
+   *   ① 距离留空 = 没量过（不写 0 公里）；② 门槛与未来日期不许穿；
+   *   ③ source='manual' 且**不参与配速趋势**（自报距离不能当测量值）；
+   *   ④ 页面接线：走 buildManualRun + 健康数据同意闸门。 */
+  const t0 = Date.UTC(2026, 0, 10, 12, 0, 0);
+  const manual = Sport.buildManualRun;
+
+  const mOk = manual('m1', { dateIso: '2026-01-05', minutes: 32, km: 5 }, t0);
+  t(
+    'SI-6a 合法补录：source=manual、距离 5.00 km、距离已知',
+    !('error' in mOk) && mOk.record.source === 'manual' && mOk.record.distanceM === 5000 && mOk.record.distanceKnown === true,
+    'error' in mOk ? mOk.error : `source=${mOk.record.source} d=${mOk.record.distanceM}`
+  );
+
+  const mNoKm = manual('m2', { dateIso: '2026-01-05', minutes: 40, km: null }, t0);
+  t(
+    'SI-6b 距离留空 ⇒ distanceKnown=false（界面继续显示「距离未记录」，不写 0.00）',
+    !('error' in mNoKm) && mNoKm.record.distanceKnown === false && mNoKm.record.distanceM === 0,
+    'error' in mNoKm ? mNoKm.error : `known=${mNoKm.record.distanceKnown}`
+  );
+
+  const mShort = manual('m3', { dateIso: '2026-01-05', minutes: 0, km: 3 }, t0);
+  t('SI-6c 不足 1 分钟 ⇒ tooShort（与现场记录同一道 30 秒门槛的口径）', 'error' in mShort && mShort.error === 'tooShort', 'error' in mShort ? mShort.error : 'accepted');
+
+  const mFuture = manual('m4', { dateIso: '2026-02-01', minutes: 30, km: 3 }, t0);
+  t('SI-6d 未来日期 ⇒ future（补录不能造未来记录）', 'error' in mFuture && mFuture.error === 'future', 'error' in mFuture ? mFuture.error : 'accepted');
+
+  const mBadKm = manual('m5', { dateIso: '2026-01-05', minutes: 30, km: 999 }, t0);
+  t('SI-6e 距离越界（>200 km）⇒ badDistance', 'error' in mBadKm && mBadKm.error === 'badDistance', 'error' in mBadKm ? mBadKm.error : 'accepted');
+
+  const gpsRun = {
+    id: 'g1',
+    startedAt: Date.UTC(2026, 0, 8, 7, 0, 0),
+    durationSec: 1680,
+    distanceM: 5000,
+    distanceKnown: true,
+    samples: [],
+    source: 'gps'
+  };
+  const manualRun = !('error' in mOk) ? mOk.record : null;
+  const deltaWithManual = manualRun ? Sport.paceDeltaSec([manualRun, gpsRun]) : 'no-record';
+  t(
+    'SI-6f 手动补录不参与配速趋势（自报距离不许算「比上次快了 X 秒」）',
+    deltaWithManual === null,
+    `delta=${deltaWithManual}`
+  );
+
+  t(
+    'SI-6g 页面走 buildManualRun，且补录前过健康数据同意闸门',
+    /buildManualRun\(/.test(sportPageSrc) && /ensureHealthConsent\(\)[\s\S]{0,400}saveRun\(/.test(sportPageSrc),
+    '接线缺失：buildManualRun 或 ensureHealthConsent→saveRun'
   );
 
   /* ═══════════════ 汇总 ═══════════════ */
