@@ -74,6 +74,17 @@
   }
 .chipActive { background: $color-brand-solid; color: #fff; }
 .count { display: block; margin-bottom: $spacing-sm; font-size: $font-size-xs; color: $color-text-tertiary; }
+/* 计数行 + 管理模式入口（2026-12-03）：删除不再是每张卡常驻的红字 */
+.listToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: $spacing-sm;
+
+  .count { margin-bottom: 0; }
+}
+.manageNote { display: block; margin-bottom: $spacing-sm; font-size: $font-size-xs; color: $color-text-tertiary; line-height: 1.6; }
+.dangerLink { display: inline-block; margin-bottom: $spacing-sm; padding: 12rpx 0; font-size: $font-size-sm; color: $color-error; }
 .card {
   margin-bottom: $spacing-sm;
   padding: $spacing-md;

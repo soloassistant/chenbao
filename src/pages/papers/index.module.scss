@@ -140,6 +140,17 @@ $paper-active-ink: #a82c13;
   margin-bottom: $spacing-md;
 }
 
+/* 单元条容器：只负责「右边还有内容」的视觉提示（2026-12-03）。
+   用 mask 而不是覆盖层 —— 覆盖层要拿页面底色，四套主题 + 深色下必然对不上。
+   某端若不支持 mask，这里只会退化成「没有渐隐」，不影响点击与滚动。 */
+.unitBarWrap {
+  position: relative;
+}
+.unitBarFadeRight {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 56rpx), transparent 100%);
+  mask-image: linear-gradient(to right, #000 calc(100% - 56rpx), transparent 100%);
+}
+
 .unitBarInner {
   display: flex;
   gap: 12rpx;

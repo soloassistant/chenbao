@@ -10,7 +10,7 @@
  * 版权归各考试局（Pearson Edexcel / AQA / Cambridge International / College Board / 中国教育在线），
  * 来源与版权说明必须保留 —— 这不是装饰，删了就等于把别人的卷子包装成自己的。
  */
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { View, Text, ScrollView } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import classnames from 'classnames';
@@ -76,6 +76,10 @@ export default function PaperLibrary({ showHeader = true, onStartMock, onStartPa
   const groups = useMemo(() => groupUnits(subject), [subject]);
 
   const [unitBase, setUnitBase] = useState(groups[0].base);
+  /* 单元条右侧渐隐只在初始态出现（见下方 JSX 注释）。ref 挡住重复 setState：
+     onScroll 每帧都会触发，用 state 判断会一直重渲染。 */
+  const [unitTouched, setUnitTouched] = useState(false);
+  const unitTouchedRef = useRef(false);
   // 已知考试局/层级就往下传；不认识的值不猜，交给 resolveGenMetadata 兜底
   const boardMeta = (['cie', 'edexcel', 'aqa', 'ocr', 'collegeboard', 'ibo', 'china_moe'].includes(board.id)
     ? board.id
@@ -221,8 +225,21 @@ export default function PaperLibrary({ showHeader = true, onStartMock, onStartPa
         <Text className={styles.subjectMeta}>{t('papers.paperCount', { count: subject.qpCount })}</Text>
       </View>
 
-      {/* 单元 */}
-      <ScrollView className={styles.unitBar} scrollX enableFlex>
+      {/* 单元
+          390 宽实测只露 4 个半单元，P1/P2/S1 这些主力单元全在滚动区外，
+          改前没有任何「右边还有」的提示 ⇒ 用户以为只有这几个（2026-12-03）。
+          提示只在**初始态**出现：用户一旦滚过，就说明他知道能滚，撤掉渐隐把完整单元露出来。 */}
+      <View className={classnames(styles.unitBarWrap, !unitTouched && styles.unitBarFadeRight)}>
+        <ScrollView
+          className={styles.unitBar}
+          scrollX
+          enableFlex
+          onScroll={() => {
+            if (unitTouchedRef.current) return;
+            unitTouchedRef.current = true;
+            setUnitTouched(true);
+          }}
+        >
         <View className={styles.unitBarInner}>
           {groups.map((g) => (
             <View
@@ -240,7 +257,8 @@ export default function PaperLibrary({ showHeader = true, onStartMock, onStartPa
             </View>
           ))}
         </View>
-      </ScrollView>
+        </ScrollView>
+      </View>
 
       {/* 组模拟卷：没有显式考点映射的单元组不了 —— 直接说清，不给假入口 */}
       {onStartMock ? (

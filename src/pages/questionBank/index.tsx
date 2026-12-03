@@ -44,16 +44,49 @@ export const QB_PAGE_TEXT: Record<'zh' | 'en', {
   deleteTitle: string;
   deleteBody: string;
   deleted: string;
+  /** 管理模式（2026-12-03）：删除不再是每张卡常驻的红字 —— 113 张卡就是 113 处误触点 */
+  manage: string;
+  done: string;
+  manageNote: string;
+  seedTitle: string;
+  seedBody: (n: number) => string;
+  seedConfirm: string;
+  removeSeeds: (n: number) => string;
+  removeSeedsTitle: string;
+  removeSeedsBody: (n: number) => string;
+  removedSeeds: (n: number) => string;
 }> = {
   zh: {
     deleteTitle: '删除这道题？',
     deleteBody: '删除后这道题会从本机题库移除，无法恢复（已产生的答题记录仍会保留）。',
-    deleted: '已删除'
+    deleted: '已删除',
+    manage: '管理',
+    done: '完成',
+    manageNote: '管理模式下每道题右侧才出现「删除」；平时不显示，避免误触。',
+    seedTitle: '载入内置示例题？',
+    seedBody: (n) =>
+      `将向本机题库写入 ${n} 道示例题（自编，不来自真题）。写入后可以逐题删除，也可以用「移除示例题」一次清掉。`,
+    seedConfirm: '载入',
+    removeSeeds: (n) => `移除 ${n} 道示例题`,
+    removeSeedsTitle: '移除全部示例题？',
+    removeSeedsBody: (n) => `将从本机题库删除 ${n} 道内置示例题；你自己导入或录入的题目不受影响。`,
+    removedSeeds: (n) => `已移除 ${n} 道`
   },
   en: {
     deleteTitle: 'Delete this question?',
     deleteBody: 'It will be removed from your local question bank and cannot be restored (answer history is kept).',
-    deleted: 'Deleted'
+    deleted: 'Deleted',
+    manage: 'Manage',
+    done: 'Done',
+    manageNote: 'Delete only shows in manage mode — it stays hidden the rest of the time to avoid mistaps.',
+    seedTitle: 'Load the built-in samples?',
+    seedBody: (n) =>
+      `This writes ${n} sample questions (written by us, not past-paper items) into your local bank. You can delete them one by one, or clear them all with “Remove samples”.`,
+    seedConfirm: 'Load',
+    removeSeeds: (n) => `Remove ${n} samples`,
+    removeSeedsTitle: 'Remove all samples?',
+    removeSeedsBody: (n) => `This deletes ${n} built-in sample questions; your own imported questions are untouched.`,
+    removedSeeds: (n) => `Removed ${n}`
   }
 };
 
@@ -67,6 +100,11 @@ export default function QuestionBankPage() {
   const [keyword, setKeyword] = useState('');
   // 题库 / 真题库 两个 tab：历年真题库已并入本页（原先是独立页 pages/papers）
   const [tab, setTab] = useState<'mine' | 'papers'>('mine');
+  /** 管理模式（2026-12-03）：删除按钮只在管理态出现，平时不显示 */
+  const [manage, setManage] = useState(false);
+  /* 界面语言读运行时单点；本页不订阅语言 store（见 removeQuestion 里的 M66b 说明），
+     只用它取页内字典 */
+  const copy = QB_PAGE_TEXT[runtimeIsEn() ? 'en' : 'zh'];
 
   const load = useCallback(() => {
     setView({ status: 'loading' });
@@ -118,8 +156,7 @@ export default function QuestionBankPage() {
     /* 界面语言读**运行时单点**（src/utils/langRuntime.ts），本页**不订阅语言 store**：
      * 既有门禁 verify:interaction-fixes 的 M66b 明确要求「题库页不读界面语言来改写题干」
      * （题目正文必须原样渲染，翻译题干会改变题义）。
-     * 这里读语言只用于**删除确认框**的文案，不碰题目正文。 */
-    const copy = QB_PAGE_TEXT[runtimeIsEn() ? 'en' : 'zh'];
+     * copy 在组件级取，这里只用于删除确认框的文案，不碰题目正文。 */
     void Taro.showModal({
       title: copy.deleteTitle,
       content: copy.deleteBody,
@@ -147,25 +184,77 @@ export default function QuestionBankPage() {
       });
   };
 
-  /** 载入内置示例题：逐题 add，已存在（同 id）跳过；失败只说失败，不假装成功 */
+  /**
+   * 载入内置示例题：逐题 add，已存在（同 id）跳过；失败只说失败，不假装成功。
+   *
+   * ★ 2026-12-03：改前点了就写、没有任何确认 —— 空态按钮又正好是主 CTA，
+   *   用户「试一下」的代价是题库被灌进 113 道陌生题目，而且只能逐题删。
+   *   现在先确认；批量撤销由 removeSeeds 承担。
+   */
   const seed = () => {
-    try {
-      const repo = createQuestionBankRepo(appStorage());
-      let added = 0;
-      for (const q of SEED_QUESTIONS) {
+    void Taro.showModal({
+      title: copy.seedTitle,
+      content: copy.seedBody(SEED_QUESTIONS.length),
+      confirmText: copy.seedConfirm,
+      cancelText: t('common.cancel')
+    })
+      .then((res) => {
+        if (!res || !res.confirm) return;
         try {
-          repo.add(q);
-          added += 1;
-        } catch {
-          // 重复 id / 校验不过：跳过，不打断其余题目
+          const repo = createQuestionBankRepo(appStorage());
+          let added = 0;
+          for (const q of SEED_QUESTIONS) {
+            try {
+              repo.add(q);
+              added += 1;
+            } catch {
+              // 重复 id / 校验不过：跳过，不打断其余题目
+            }
+          }
+          Taro.showToast({ title: t('qb.seedDone', { n: added }), icon: 'none' });
+          load();
+        } catch (err) {
+          console.error('[QuestionBank] seed failed:', err);
+          Taro.showToast({ title: t('qb.seedFailed'), icon: 'none' });
         }
-      }
-      Taro.showToast({ title: t('qb.seedDone', { n: added }), icon: 'none' });
-      load();
-    } catch (err) {
-      console.error('[QuestionBank] seed failed:', err);
-      Taro.showToast({ title: t('qb.seedFailed'), icon: 'none' });
-    }
+      })
+      .catch((err) => console.warn('[QuestionBank] seed confirm failed:', err));
+  };
+
+  /** 题库里现存的示例题（按 SEED_QUESTIONS 的 id 判定，用户自己导入的同名题不受影响） */
+  const seedIds = useMemo(() => new Set(SEED_QUESTIONS.map((q) => q.id)), []);
+  const seedCount = useMemo(
+    () => questions.filter((q) => seedIds.has(q.id)).length,
+    [questions, seedIds]
+  );
+
+  /** 一次移除全部示例题（2026-12-03）：填了 113 道之后必须给一条批量退路 */
+  const removeSeeds = () => {
+    void Taro.showModal({
+      title: copy.removeSeedsTitle,
+      content: copy.removeSeedsBody(seedCount),
+      confirmText: t('common.delete'),
+      cancelText: t('common.cancel')
+    })
+      .then((res) => {
+        if (!res || !res.confirm) return;
+        try {
+          const repo = createQuestionBankRepo(appStorage());
+          let removed = 0;
+          for (const q of questions) {
+            if (!seedIds.has(q.id)) continue;
+            if (repo.remove(q.id)) removed += 1;
+          }
+          Taro.showToast({ title: copy.removedSeeds(removed), icon: 'none' });
+          /* 清空后自动退出管理态：此时没有任何题可删，留在管理态只剩一句无意义的说明 */
+          setManage(false);
+          load();
+        } catch (err) {
+          console.error('[QuestionBank] remove seeds failed:', err);
+          Taro.showToast({ title: t('common.writeFailed'), icon: 'none' });
+        }
+      })
+      .catch((err) => console.warn('[QuestionBank] remove seeds confirm failed:', err));
   };
 
   /** 每日一题：优先错题 → 没做过的题 → 全库随机。读进度失败则退回全库随机并留痕 */
@@ -255,17 +344,20 @@ export default function QuestionBankPage() {
           <Text className={styles.badge}>{t(`qb.system.${q.examSystem}`)}</Text>
           <Text className={styles.badge}>{q.subject}</Text>
           <Text className={styles.badge}>{t('qb.difficulty', { n: q.difficulty })}</Text>
-          {/* 删除入口（★ P1-8）：此前 repo.remove 没有任何 UI 调用点，题目录错了删不掉 */}
-          <Text
-            className={styles.headerAction}
-            onClick={(e) => {
-              e.stopPropagation();
-              removeQuestion(q);
-            }}
-            {...pressableProps(t('common.delete'))}
-          >
-            {t('common.delete')}
-          </Text>
+          {/* 删除入口只在管理态出现（2026-12-03）：113 道题 = 113 处常驻红字，
+              既是视觉噪音，也是误触点。管理态由计数行的「管理」进入。 */}
+          {manage ? (
+            <Text
+              className={styles.headerAction}
+              onClick={(e) => {
+                e.stopPropagation();
+                removeQuestion(q);
+              }}
+              {...pressableProps(t('common.delete'))}
+            >
+              {t('common.delete')}
+            </Text>
+          ) : null}
         </View>
       </View>
     ));
@@ -355,7 +447,33 @@ export default function QuestionBankPage() {
       ) : null}
 
       {view.status === 'ready' && filtered.length > 0 ? (
-        <Text className={styles.count}>{t('qb.count', { n: filtered.length })}</Text>
+        <View className={styles.listToolbar}>
+          <Text className={styles.count}>{t('qb.count', { n: filtered.length })}</Text>
+          <Text
+            className={styles.headerAction}
+            onClick={() => setManage((v) => !v)}
+            {...pressableProps(manage ? copy.done : copy.manage)}
+          >
+            {manage ? copy.done : copy.manage}
+          </Text>
+        </View>
+      ) : null}
+
+      {/* 管理态：说明 + 批量移除示例题（2026-12-03）。
+          示例题只能逐题删的话，误点一次「载入示例题」就要点 113 次才能收拾干净。 */}
+      {manage && view.status === 'ready' && questions.length > 0 ? (
+        <>
+          <Text className={styles.manageNote}>{copy.manageNote}</Text>
+          {seedCount > 0 ? (
+            <Text
+              className={styles.dangerLink}
+              onClick={removeSeeds}
+              {...pressableProps(copy.removeSeeds(seedCount))}
+            >
+              {copy.removeSeeds(seedCount)}
+            </Text>
+          ) : null}
+        </>
       ) : null}
 
       {renderBody()}
