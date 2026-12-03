@@ -417,7 +417,10 @@ export const PAPER_EXAM_BINDINGS: Record<string, PaperExamBinding> = {  /* ─�
   /* ── IB：物理 HL ── */
   'ib/physics-hl/P1': { examSystem: 'ib', subject: 'physics', tags: IB_PHYS_ALL },
   'ib/physics-hl/P2': { examSystem: 'ib', subject: 'physics', tags: IB_PHYS_ALL },
-  'ib/physics-hl/P3': { examSystem: 'ib', subject: 'physics', tags: IB_PHYS_ALL }
+  'ib/physics-hl/P3': { examSystem: 'ib', subject: 'physics', tags: IB_PHYS_ALL },
+  /* 2025 起新大纲把 Paper 1 拆成 1A（MC）/ 1B（数据与实验），单元单列，映射仍覆盖全考纲 */
+  'ib/physics-hl/P1A': { examSystem: 'ib', subject: 'physics', tags: IB_PHYS_ALL },
+  'ib/physics-hl/P1B': { examSystem: 'ib', subject: 'physics', tags: IB_PHYS_ALL }
 };
 
 /**
