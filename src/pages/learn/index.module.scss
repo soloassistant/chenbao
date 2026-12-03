@@ -109,7 +109,10 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 4rpx;
+  /* 命中区实测 43.8px（375 档）⇒ 抬到 44PX；rpx 会随根字号缩，命中区必须用 PX */
+  min-height: 44PX;
 }
 
 .statNum {
@@ -577,8 +580,9 @@
   align-items: center;
   justify-content: center;
   gap: 6rpx;
-  /* 命中区实尺寸 44PX（不用透明外扩，避免两个 Tab 的命中区互相咬到） */
-  min-height: 88rpx;
+  /* 命中区实尺寸 44PX（不用透明外扩，避免两个 Tab 的命中区互相咬到）
+     2026-12-04：88rpx 在 320 档只有 37.5px，必须写 PX 才不随根字号缩 */
+  min-height: 44PX;
   padding: 0 $spacing-sm;
   border-radius: $radius-button;
   background: $color-bg-card;
@@ -659,7 +663,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 88rpx;
+  /* 320 档实测 37.5px；命中区用 PX，不随根字号缩 */
+  min-height: 44PX;
   border-radius: $radius-button;
   background: $color-brand-solid;
   cursor: pointer;
