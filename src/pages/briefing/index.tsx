@@ -1100,8 +1100,17 @@ function BriefingPage() {
    * H5 会话链路里 nickname 可能回落到**邮箱**（视觉巡检截图实测：
    * `p***@example.test，中午好 · 今天没有安排`）。上市产品不会用邮箱称呼用户，
    * 这类值直接不展示、退化为纯问候；不动数据层（`updateSettings` 仍可写任意昵称）。
+   *
+   * 2026-12-03（真账号实测补）：手机号登录后**首帧** nickname 会回落到脱敏手机号
+   * `21***32`（账号资料异步到手后才变成真实昵称）。原来只挡邮箱 ⇒ 首屏显示
+   * 「21***32，晚上好」，30 个字符宽把标题撑成 3 行（实测 129px），随后又跳一下变成
+   * 「主人，晚上好」。脱敏手机号不是称呼，一并挡掉。
    */
-  const displayName = profile?.nickname && !profile.nickname.includes('@') ? profile.nickname : '';
+  const maskedPhone = /^\d{2,4}\*{2,4}\d{2,4}$/;
+  const displayName =
+    profile?.nickname && !profile.nickname.includes('@') && !maskedPhone.test(profile.nickname)
+      ? profile.nickname
+      : '';
 
   /**
    * 2026-12-03（日程块 UI 巡检实测）：原来把「时间基调 + 接下来哪条」拼成一个标题，
