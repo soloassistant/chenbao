@@ -153,21 +153,22 @@ function InboxPage() {
       });
       if (!files.length) return;
       if (imagesRef.current.length >= MAX_IMAGES) {
-        Taro.showToast({ title: `最多 ${MAX_IMAGES} 张截图`, icon: 'none' });
+        Taro.showToast({ title: t('inbox.maxShots', { n: MAX_IMAGES }), icon: 'none' });
         return;
       }
       void addImageFiles(files).then((added) => {
-        if (added > 0) Taro.showToast({ title: `已添加 ${added} 张截图`, icon: 'success', duration: 1000 });
+        if (added > 0) Taro.showToast({ title: t('inbox.shotsAdded', { n: added }), icon: 'success', duration: 1000 });
       });
     };
     document.addEventListener('paste', onPaste);
     return () => document.removeEventListener('paste', onPaste);
-  }, []);
+    // t 只随语言切换变化：重挂监听无副作用，换来 toast 文案不断语言
+  }, [t]);
 
   /** 添加截图：微信端从相册/拍照选取，H5 弹文件选择 */
   const handleAddImage = () => {
     if (images.length >= MAX_IMAGES) {
-      Taro.showToast({ title: `最多 ${MAX_IMAGES} 张截图`, icon: 'none' });
+      Taro.showToast({ title: t('inbox.maxShots', { n: MAX_IMAGES }), icon: 'none' });
       return;
     }
     if (isWeapp) {
@@ -192,8 +193,8 @@ function InboxPage() {
       input.onchange = () => {
         const files = Array.from(input.files || []);
         void addImageFiles(files).then((added) => {
-          if (added > 0) Taro.showToast({ title: `已添加 ${added} 张截图`, icon: 'success', duration: 1000 });
-          else if (files.length > 0) Taro.showToast({ title: `最多 ${MAX_IMAGES} 张截图`, icon: 'none' });
+          if (added > 0) Taro.showToast({ title: t('inbox.shotsAdded', { n: added }), icon: 'success', duration: 1000 });
+          else if (files.length > 0) Taro.showToast({ title: t('inbox.maxShots', { n: MAX_IMAGES }), icon: 'none' });
         });
       };
       input.click();
@@ -297,7 +298,7 @@ function InboxPage() {
       }
       if (next.length === 0) {
         // 0 条不清空用户已有的草稿：二次提取失败时把上一版擦掉，等于逼用户重来
-        Taro.showToast({ title: result.note || '没找到日程或待办，带上时间试试', icon: 'none' });
+        Taro.showToast({ title: result.note || t('inbox.noExtractResult'), icon: 'none' });
         setNote(result.note || '');
         return;
       }
@@ -354,7 +355,7 @@ function InboxPage() {
     try {
       const res = await apiChat(text, 'text', false, { action });
       const reply = res.reply || '';
-      setWorkResult(isH5 && reply && !screenContent(reply).ok ? safetyRefusal(useLanguageStore.getState().lang) : (reply || '这次没生成结果，再点一次试试。'));
+      setWorkResult(isH5 && reply && !screenContent(reply).ok ? safetyRefusal(useLanguageStore.getState().lang) : (reply || t('inbox.workEmpty')));
     } catch (err) {
       console.error('[InboxPage] work assistant failed:', err);
       Taro.showToast({ title: t('inbox.analyzeFailed'), icon: 'none' });
@@ -393,7 +394,7 @@ function InboxPage() {
   const applySuggestion = (key: string, time: string) => {
     editDraftTime(key, time);
     setConflicts((prev) => prev.filter((c) => c.draftKey !== key));
-    Taro.showToast({ title: `已改到 ${dayjs(time).format('HH:mm')}`, icon: 'none' });
+    Taro.showToast({ title: t('inbox.rescheduledTo', { time: dayjs(time).format('HH:mm') }), icon: 'none' });
   };
 
   /** 冲突 → 排班方案卡片（S-01~S-03）：由冲突条目构建提案，用户点选候选时段 */
@@ -461,8 +462,8 @@ function InboxPage() {
         Taro.showToast({ title: t('inbox.nothingSaved'), icon: 'none' });
         return;
       }
-      Taro.showToast({ title: `已入库 ${res.saved} 条`, icon: 'success' });
-      const sourceLabel = images.length > 0 ? `🖼 截图×${images.length}${content.trim() ? ' + 文字' : ''}` : content.trim();
+      Taro.showToast({ title: t('inbox.savedCount', { n: res.saved }), icon: 'success' });
+      const sourceLabel = images.length > 0 ? `${t('inbox.sourceShots', { n: images.length })}${content.trim() ? t('inbox.sourceTextSuffix') : ''}` : content.trim();
       setHistory((prev) => [
         {
           id: `h-${Date.now()}`,
@@ -500,9 +501,9 @@ function InboxPage() {
   };
 
   const kindLabel: Record<DraftItem['kind'], string> = {
-    event: '日程',
-    todo: '待办',
-    collection: '收藏'
+    event: t('inbox.kindEvent'),
+    todo: t('inbox.kindTodo'),
+    collection: t('inbox.kindCollection')
   };
 
   /** 结果区是否已有内容（决定空态该不该出现） */
@@ -547,7 +548,9 @@ function InboxPage() {
       //   toast 消失后用户既看不到哪几笔失败了，也没有地方重试。
       setBills(failed);
       Taro.showToast({
-        title: failed.length ? `已记 ${saved} 笔，${failed.length} 笔没记上，再点一次可重试` : `已记 ${saved} 笔`,
+        title: failed.length
+          ? t('inbox.billsPartial', { saved, failed: failed.length, total: bills.length })
+          : t('inbox.billsAll', { n: saved }),
         icon: failed.length ? 'none' : 'success'
       });
     } finally {
@@ -576,7 +579,9 @@ function InboxPage() {
       // 同上：只移除成功的，失败的留在卡片里可重试
       setShoppingHits(failed);
       Taro.showToast({
-        title: failed.length ? `已加入 ${saved} 件，${failed.length} 件没成功，再点一次可重试` : `已加入购物清单 ${saved} 件`,
+        title: failed.length
+          ? t('inbox.shoppingPartial', { saved, failed: failed.length, total: shoppingHits.length })
+          : t('inbox.shoppingAll', { n: saved }),
         icon: failed.length ? 'none' : 'success'
       });
     } finally {
@@ -646,8 +651,8 @@ function InboxPage() {
           maxlength={2000}
           placeholder={
             mode === 'extract'
-              ? '例：明天上午 10 点，3 号会议室，产品评审会；会前更新演示文稿'
-              : '粘贴报告、会议记录或邮件，我帮你总结要点、提建议'
+              ? t('inbox.phExtract')
+              : t('inbox.phWork')
           }
           onInput={(e) => setContent(e.detail.value)}
         />
@@ -709,9 +714,9 @@ function InboxPage() {
             <View className={styles.workChips}>
               {(
                 [
-                  ['summary', '✍️ 总结'],
-                  ['points', '📌 提取要点'],
-                  ['advice', '💡 给建议']
+                  ['summary', `✍️ ${t('inbox.workSummary')}`],
+                  ['points', `📌 ${t('inbox.workPoints')}`],
+                  ['advice', `💡 ${t('inbox.workAdvice')}`]
                 ] as [WorkAction, string][]
               ).map(([action, label]) => (
                 <View
@@ -719,7 +724,7 @@ function InboxPage() {
                   className={classnames(styles.workChip, workAction === action && styles.workChipActive)}
                   onClick={() => handleWorkRun(action)}
                 >
-                  <Text className={styles.workChipText}>{workBusy && workAction === action ? '分析中…' : label}</Text>
+                  <Text className={styles.workChipText}>{workBusy && workAction === action ? t('inbox.workAnalyzing') : label}</Text>
                 </View>
               ))}
             </View>
@@ -773,12 +778,12 @@ function InboxPage() {
               {conflicts.map((c) => (
                 <View key={c.draftKey + c.startTime} className={styles.conflictItem}>
                   <Text className={styles.conflictText}>
-                    「{c.title}」与现有日程「{c.clashTitle}」（{c.clashTime}）时间冲突，建议改到：
+                    {t('inbox.conflictItem', { title: c.title, clash: c.clashTitle, time: c.clashTime })}
                   </Text>
                   <View className={styles.suggestRow}>
                     {c.suggestions.map((s) => (
                       <View key={s} className={styles.suggestChip} onClick={() => applySuggestion(c.draftKey, s)}>
-                        改到 {dayjs(s).format('HH:mm')} ✓
+                        {t('inbox.moveTo', { time: dayjs(s).format('HH:mm') })}
                       </View>
                     ))}
                   </View>
@@ -844,7 +849,7 @@ function InboxPage() {
             className={classnames(styles.confirmButton, saving && styles.disabled)}
             onClick={handleConfirm}
           >
-            {saving ? '入库中…' : '确认入库'}
+            {saving ? t('inbox.saving') : t('inbox.confirmSave')}
           </Button>
         </View>
       ) : note ? (
@@ -907,7 +912,7 @@ function InboxPage() {
               <View className={styles.historyBody}>
                 <Text className={styles.historyText}>{h.text}</Text>
                 <Text className={styles.historyMeta}>
-                  入库 {h.count} 条 · {fromNow(h.time)}
+                  {t('inbox.historyEntry', { n: h.count, time: fromNow(h.time) })}
                 </Text>
               </View>
             </View>

@@ -11,7 +11,7 @@ import type { HotkeyId } from '@/utils/hotkeys';
 import { needsAuthGate, getSession, markGateRedirect, getCloudUserId, hasStoredSession, isStoredSessionExpiring, onAuthSessionChange } from '@/services/cloudAuth';
 // 只依赖「同意读写」小模块：三份法务正文（~11 KB gzip）不该为这一个布尔值进首屏包
 import { hasAgreedConsent } from '@/data/legal-consent';
-import { useLanguageStore, dict, isEnDictLoaded, loadEnDict, STORAGE_KEY as LANG_KEY } from '@/store/language';
+import { useLanguageStore, useT, dict, isEnDictLoaded, loadEnDict, STORAGE_KEY as LANG_KEY } from '@/store/language';
 import { applyThemeClass, useThemeModeStore, useThemeStore, useTabBarTheme, STORAGE_KEY as THEME_KEY } from '@/store/theme';
 import { useUiScaleStore, STORAGE_KEY as UI_SCALE_KEY } from '@/store/uiScale';
 import { initCloudSync, subscribeSyncApplied } from '@/services/cloudSync';
@@ -190,6 +190,8 @@ function App(props: PropsWithChildren) {
   });
   const isLoginPage = route.indexOf('login') >= 0;
   const lang = useLanguageStore((s) => s.lang);
+  // 2026-12-03：门禁墙 / 启动失败文案走中央词典（en 模式下此前漏中文）
+  const t = useT();
   // 原生 TabBar 壳层跟随「跟随系统/浅色/深色」（应用级调用，避免从收件箱/日历启动时漏同步）
   useTabBarTheme();
 
@@ -354,12 +356,12 @@ function App(props: PropsWithChildren) {
         if (Date.now() - last < 15000) {
           // 已经在 15s 内救过一次还失败 = 不是版本漂移，再刷就是刷屏死循环。
           // 以前这里直接 return（用户面对一个空白页无路可走），改成给一个能点的重试。
-          showBootFailure(`二次失败，放弃自动重载：${msg}`);
+          showBootFailure(t('boot.bailOut', { msg }));
           return;
         }
         window.sessionStorage.setItem(KEY, String(Date.now()));
       } catch {
-        showBootFailure('sessionStorage 不可用，无法安全自动重载');
+        showBootFailure(t('boot.noStorage'));
         return;
       }
       console.error('[App] chunk 加载失败，重载一次以获取最新版本:', scriptFailed ? 'script' : msg);
@@ -368,7 +370,7 @@ function App(props: PropsWithChildren) {
     // 捕获阶段才能拿到资源加载错误（它们不冒泡）
     window.addEventListener('error', onError, true);
     return () => window.removeEventListener('error', onError, true);
-  }, []);
+  }, [t]);
 
   const handleHelpKey = useCallback(() => setHelpOpen(true), []);
   const handleSearchKey = useCallback(() => {
@@ -752,7 +754,7 @@ function App(props: PropsWithChildren) {
           {needsAuthGate && authed !== true && !isLoginPage ? (
             <div
               role='alertdialog'
-              aria-label='需要登录'
+              aria-label={t('auth.gateAria')}
               style={{
                 position: 'fixed',
                 inset: 0,
@@ -770,11 +772,11 @@ function App(props: PropsWithChildren) {
             >
               {authed === false ? (
                 <>
-                  <p style={{ margin: 0, fontSize: '16PX', fontWeight: 600 }}>请先登录后再使用</p>
-                  <p style={{ margin: 0, fontSize: '14PX', opacity: 0.75 }}>登录后才能查看你的晨报与数据</p>
+                  <p style={{ margin: 0, fontSize: '16PX', fontWeight: 600 }}>{t('auth.gateTitle')}</p>
+                  <p style={{ margin: 0, fontSize: '14PX', opacity: 0.75 }}>{t('auth.gateDesc')}</p>
                 </>
               ) : (
-                <p style={{ margin: 0, fontSize: '16PX', fontWeight: 600 }}>正在验证登录状态…</p>
+                <p style={{ margin: 0, fontSize: '16PX', fontWeight: 600 }}>{t('auth.gateVerifying')}</p>
               )}
               <button
                 type='button'
@@ -798,7 +800,7 @@ function App(props: PropsWithChildren) {
                   fontSize: '16PX'
                 }}
               >
-                去登录
+                {t('auth.gateCta')}
               </button>
             </div>
           ) : null}
