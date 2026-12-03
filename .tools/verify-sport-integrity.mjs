@@ -820,6 +820,39 @@ if (app) {
     '接线缺失：buildManualRun 或 ensureHealthConsent→saveRun'
   );
 
+  /* ═══════════════ SI-7：首页重复数字合并（2026-12-03） ═══════════════
+   * 原先「今日建议」和「本周目标」两张卡在同一屏重复说「还剩多少 / 完成百分之几」。
+   * 合并成一张后要求：同一屏只出现一处剩余口径（「还剩」），不再有「还差」。 */
+  putRuns([
+    {
+      id: 'run_polish',
+      startedAt: Date.UTC(2026, 0, 1, 18, 0, 0),
+      durationSec: 1680,
+      distanceM: 5020,
+      distanceKnown: true,
+      samples: [],
+      source: 'gps'
+    }
+  ]);
+  app.__STORE__.delete('sport-goal-km');
+  const polishText = renderPage().allText();
+  t(
+    'SI-7a 首页只剩一处剩余口径（不再同时出现「还差」和「还剩」）',
+    polishText.includes('还剩') && !polishText.includes('还差'),
+    polishText.includes('还差') ? '页面仍有「还差 … 到周目标」' : '缺少「还剩」'
+  );
+  t(
+    'SI-7b 完成度并进周目标卡（不再有独立的「今日建议」卡）',
+    polishText.includes('%') && !polishText.includes('今日建议'),
+    polishText.includes('今日建议') ? '仍出现「今日建议」' : '缺少百分比'
+  );
+  const optionsMatch = /const options = \[([^\]]*)\]/.exec(sportPageSrc);
+  t(
+    'SI-7c 周目标档位覆盖 10–100 km 且不少于 8 档',
+    !!optionsMatch && optionsMatch[1].split(',').length >= 8 && /\b10\b/.test(optionsMatch[1]) && /\b100\b/.test(optionsMatch[1]),
+    optionsMatch ? optionsMatch[1].trim() : '找不到 options'
+  );
+
   /* ═══════════════ 汇总 ═══════════════ */
   console.log('\n── 运动模块门禁（诚实边界与口径一致性） ──');
   for (const c of cases) {
