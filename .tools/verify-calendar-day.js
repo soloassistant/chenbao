@@ -113,5 +113,75 @@ ok('落库后回读 readPlan()', /const persisted = readPlan\(\);/.test(confirm)
 ok('saved 只算回读得到的 id', /newIds\.filter\(\(id\) => persistedIds\.has\(id\)\)/.test(confirm));
 ok('不再无条件 saved += 1', !/saved \+= 1;/.test(confirm));
 
+/* ================= 3. 删除日程（真执行 dailyPlan.deleteEvent） ================= */
+console.log('\n── 6. 删除日程：真删 + 墓碑 + 失败不谎报 ──');
+const os = require('node:os');
+const Module = require('node:module');
+const mem = { raw: '{"events":[],"todos":[]}' };
+let failWrites = false;
+global.__TARO_STUB__ = {
+  getStorageSync: () => JSON.parse(mem.raw),
+  setStorageSync: (_key, value) => {
+    if (failWrites) return; // 静默失败：不抛错也不写盘
+    mem.raw = JSON.stringify(value);
+  }
+};
+const stubDir = fs.mkdtempSync(path.join(os.tmpdir(), 'caldel-stub-'));
+const stubFile = path.join(stubDir, 'taro-stub.js');
+fs.writeFileSync(stubFile, 'module.exports = { __esModule: true, default: global.__TARO_STUB__ };\n', 'utf8');
+const origResolve = Module._resolveFilename;
+Module._resolveFilename = function (request, ...rest) {
+  if (request === '@tarojs/taro') return stubFile;
+  return origResolve.call(this, request, ...rest);
+};
+const dpFile = path.join(cacheDir, 'verify-calendar-day-dailyplan.js');
+fs.writeFileSync(
+  dpFile,
+  ts.transpileModule(read('src/data/dailyPlan.ts'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2019, esModuleInterop: true }
+  }).outputText,
+  'utf8'
+);
+const { deleteEvent, readPlan } = require(dpFile);
+
+mem.raw = JSON.stringify({
+  events: [
+    { id: 'e1', title: '产品评审会', startTime: '2026-12-03 09:00', status: 'confirmed' },
+    { id: 'e2', title: '客户回访', startTime: '2026-12-03 15:00', status: 'confirmed' }
+  ],
+  todos: []
+});
+const del = deleteEvent('e1');
+ok('删除存在的日程返回 ok', del.ok === true);
+ok('readPlan 看不到被删的日程', !readPlan().events.some((e) => e.id === 'e1'));
+ok('同一天另一条不受影响', readPlan().events.some((e) => e.id === 'e2'));
+const rawAfter = JSON.parse(mem.raw);
+ok('墓碑留在原始数组（删除事实能跨端同步）', rawAfter.events.some((e) => e.id === 'e1' && typeof e.deletedAt === 'number'));
+ok('墓碑不保留原内容（只留 id + deletedAt）', rawAfter.events.filter((e) => e.id === 'e1').every((e) => e.title === undefined && e.startTime === undefined));
+ok('删不存在的 id → not_found', deleteEvent('nope').reason === 'not_found');
+
+failWrites = true;
+const lost = deleteEvent('e2');
+failWrites = false;
+ok('storage 写失败 → not_persisted，不谎报删除成功', lost.ok === false && lost.reason === 'not_persisted');
+ok('写失败后条目仍在（界面不会假装消失）', readPlan().events.some((e) => e.id === 'e2'));
+
+console.log('\n── 7. 删除入口接线 ──');
+const apiSrc = read('src/services/api.ts');
+const cloudChat = read('cloudfunctions/chat/index.js');
+const zh = read('src/store/language.ts');
+const en = read('src/store/language.en.ts');
+const scss = read('src/pages/calendar/index.module.scss');
+ok('页面有删除入口 button', /styles\.editDelete/.test(page) && /calendar\.eventDelete/.test(page));
+ok('删除前二次确认（showModal）', /Taro\.showModal\(/.test(page) && /calendar\.deleteConfirmBody/.test(page));
+ok('删除失败不把行抹掉、按 reason 提示', /apiDeleteEvent\(target\.id\)/.test(page) && /calendar\.deleteNotFound/.test(page));
+ok('删除后清掉重排提案（提案可能还引用它）', /setRescheduleProposal\(null\)/.test(page));
+ok('H5 走 dailyPlan.deleteEvent（本地墓碑）', /if \(!isWeapp\) return deleteEvent\(id\)/.test(apiSrc));
+ok('小程序走 chat.applyPlan + deleted:true', /deleted: true/.test(apiSrc) && /action: 'applyPlan'/.test(apiSrc));
+ok('云函数校验归属后按 _id 删除', /item\.deleted/.test(cloudChat) && /doc\.data\.openid !== openid\) continue/.test(cloudChat) && /doc\(item\.eventId\)\.remove\(\)/.test(cloudChat));
+ok('删除项不再被 TIME_RE 过滤掉', /e\.deleted \? !!e\.eventId/.test(cloudChat));
+ok('中英文案齐全', zh.includes("'calendar.deleteDone'") && en.includes("'calendar.deleteDone'") && zh.includes("'calendar.eventDelete'") && en.includes("'calendar.eventDelete'"));
+ok('删除按钮有独立样式（靠左 + 危险色）', /\.editDelete \{[\s\S]{0,220}?margin-right: auto;/.test(scss));
+
 console.log(`\n=== calendar-day: ${pass} PASS / ${fail} FAIL ===`);
 process.exit(fail === 0 ? 0 : 1);

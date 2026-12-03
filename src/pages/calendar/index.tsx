@@ -6,7 +6,14 @@ import dayjs, { Dayjs } from 'dayjs';
 import classnames from 'classnames';
 import EmptyState from '@/components/EmptyState';
 import PlanProposalCard from '@/components/PlanProposalCard';
-import { apiGetBriefing, apiConfirmItem, apiApplyPlan, apiTodoSetStatus, apiUpdateEvent } from '@/services/api';
+import {
+  apiGetBriefing,
+  apiConfirmItem,
+  apiApplyPlan,
+  apiTodoSetStatus,
+  apiUpdateEvent,
+  apiDeleteEvent
+} from '@/services/api';
 import { brandVars, themeModeClass, useThemeMode, useThemeStore } from '@/store/theme';
 import { formatEventTime } from '@/utils/date';
 import { logActivity } from '@/utils/activityLog';
@@ -303,6 +310,45 @@ function CalendarPage() {
     } catch (err) {
       console.error('[CalendarPage] edit failed:', err);
       Taro.showToast({ title: t('calendar.editFailed'), icon: 'none' });
+    } finally {
+      setEditSaving(false);
+    }
+  };
+
+  /**
+   * 删除当前编辑中的日程（2026-12-03，补上「加错了删不掉」的缺口）。
+   * 破坏性操作必须二次确认；失败一律如实提示，不把行从界面抹掉假装成功。
+   */
+  const handleDeleteEvent = async () => {
+    if (!editing || editSaving) return;
+    const target = editing;
+    const confirm = await Taro.showModal({
+      title: t('calendar.deleteConfirmTitle'),
+      content: t('calendar.deleteConfirmBody', { title: target.title }),
+      confirmText: t('calendar.deleteConfirmOk'),
+      cancelText: t('calendar.deleteCancel'),
+      confirmColor: '#c62828'
+    });
+    if (!confirm.confirm) return;
+    setEditSaving(true);
+    try {
+      const res = await apiDeleteEvent(target.id);
+      if (!res.ok) {
+        Taro.showToast({
+          title: res.reason === 'not_found' ? t('calendar.deleteNotFound') : t('calendar.deleteFailed'),
+          icon: 'none'
+        });
+        return;
+      }
+      setEditing(null);
+      // 重排提案里可能还引用着这条日程，删掉后不能再让它被批准落库
+      setRescheduleProposal(null);
+      await loadBriefing();
+      Taro.showToast({ title: t('calendar.deleteDone'), icon: 'success' });
+      logActivity('🗑', `删除日程：${target.title.slice(0, 14)}`);
+    } catch (err) {
+      console.error('[CalendarPage] delete failed:', err);
+      Taro.showToast({ title: t('calendar.deleteFailed'), icon: 'none' });
     } finally {
       setEditSaving(false);
     }
@@ -634,6 +680,7 @@ function CalendarPage() {
               <Input className={styles.editInput} value={editNote} maxlength={60} onInput={(e) => setEditNote(e.detail.value)} />
             </View>
             <View className={styles.editActions}>
+              <View className={styles.editDelete} onClick={handleDeleteEvent}>{t('calendar.eventDelete')}</View>
               <View className={styles.editCancel} onClick={() => setEditing(null)}>{t('calendar.eventCancel')}</View>
               <View className={styles.editSave} onClick={handleSaveEdit}>{t('calendar.eventSave')}</View>
             </View>

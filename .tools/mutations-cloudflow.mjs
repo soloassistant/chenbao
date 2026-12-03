@@ -142,8 +142,10 @@ export default [
     // 归属校验失效 = 拿到别人的 eventId 就能改别人的日程时间。
     label: 'chat applyPlan 去掉日程归属校验（可改他人日程）',
     file: 'cloudfunctions/chat/index.js',
-    from: 'if (!doc.data || doc.data.openid !== openid) continue;',
-    to: 'if (!doc.data) continue;',
+    // 2026-12-03：删除分支也加了同一句归属校验（两处锚点）⇒ 锚点带上 update 行保持唯一；
+    // 只匹配「改期分支」，删除分支的归属校验由 mutations-calendar-day.mjs 单独守。
+    from: '        if (!doc.data || doc.data.openid !== openid) continue;\n        const update = { startTime: item.startTime, updatedAt: now };',
+    to: '        /* MUT: 去掉归属校验 */\n        const update = { startTime: item.startTime, updatedAt: now };',
     cmd: FLOW_CMD
   },
 
