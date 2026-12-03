@@ -188,6 +188,29 @@
 .weakMeta { font-size: $font-size-xs; color: $color-error-strong; }
 .weakGo { margin-left: 8rpx; font-size: $font-size-md; color: $color-text-tertiary; }
 
+/* 匿名排名（2026-12-03）：结果页底部的小块，不抢成绩的位置 */
+.rankBlock {
+  margin-top: $spacing-md;
+  padding: $spacing-md;
+  background: $color-bg-card;
+  border: 1rpx solid $color-card-border;
+  border-radius: $radius-md;
+}
+.rankResult {
+  display: block;
+  margin-bottom: 4rpx;
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: $color-primary-strong;
+}
+.rankPrivacy {
+  display: block;
+  margin-top: 4rpx;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  line-height: 1.5;
+}
+
 .detailToggle { margin-top: $spacing-sm; font-size: $font-size-sm; color: $color-primary-strong; cursor: pointer; }
 .detailList { margin-top: $spacing-sm; }
 .detailRow { display: block; margin-bottom: 8rpx; font-size: $font-size-xs; line-height: $line-height-normal; color: $color-text-secondary; word-break: break-all; }
