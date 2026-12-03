@@ -25,6 +25,9 @@ export default defineAppConfig({
     // 2026-10-27：全站唯一的 AI 对话入口（原晨报页底部输入条 + 全局悬浮球已移除）
     'pages/assistant/index',
     'pages/search/index',
+    // 2026-11-20：旅行规划（结论先行 + 预算明细 + 风险矩阵 + 行前清单）。
+    // 行程参数由用户自选；票价/营业时间/预约名额不进代码，页面显式列为待核实项。
+    'pages/travel/index',
     // pages/history 已于 2026-10-25 并入热点页「最近浏览」区（IA 瘦身：13 → 12 页）
     'pages/shopping/index',
       'pages/ledger/index',

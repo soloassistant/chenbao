@@ -29,7 +29,7 @@
 **不在 main 的模块**（文档中出现时必须标「分支」）：
 
 - `aiClass`、`aiGrade`、`learnSubject`、`learnLanguage`：只在功能分支（31 路由），main 无这四个路由。
-- `travel`（旅行推荐与攻略）：只在 `feat/travel-spec`。
+- `travel`（旅行规划）：**2026-12-03 已并入 main**（本文件写于 11-21，当时只在 `feat/travel-spec`）。
 - 反例（容易误判）：`questionBank`、`questionBankAnswer`、`questionBankMistakes`、`questionBankImport`、`papers`、`mockExam`、`mockExamResult` **都在 main**。
 
 > 规模数字会随主干变化。本节数字：main 对应 2026-11-21 的 `origin/main`；分支数字对应 `release/consolidated`。
