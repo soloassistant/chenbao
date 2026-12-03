@@ -93,5 +93,24 @@ ok(
   '账单转存按钮不再承诺「订阅支出」'
 );
 
+// ⑤ 2026-12-03 UI 修正的回归钉
+const scss = read('src/pages/inbox/index.module.scss');
+ok(
+  /hasResultContent/.test(page) && /hasResultContent\s*\?/.test(page),
+  '有结果内容时不渲染「收件箱还没有内容」空态'
+);
+ok(
+  /\{fromNow\(h\.time\)\}/.test(page),
+  '桌面右栏处理记录用相对时间（不是原始 ISO 串）'
+);
+ok(
+  /setBills\(failed\)/.test(page) && /setShoppingHits\(failed\)/.test(page),
+  '转存部分失败时保留失败项可重试（不清空整块）'
+);
+ok(
+  /\.checkTap\s*\{[\s\S]{0,120}width:\s*44PX/.test(scss),
+  '勾选框有 44PX 命中区（误触会把不该入库的条目写进日历）'
+);
+
 console.log(fail === 0 ? `\n✓ 全部通过（${pass}）` : `\n✗ ${fail} 条失败 / ${pass} 条通过`);
 process.exit(fail === 0 ? 0 : 1);

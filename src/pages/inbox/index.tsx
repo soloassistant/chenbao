@@ -79,6 +79,9 @@ function InboxPage() {
   const [images, setImages] = useState<string[]>([]);
   /** 本次提取中有几张截图没读出来（失败张数 > 0 必须在结果区告知，见 imagesToBase64） */
   const [imageReadFailed, setImageReadFailed] = useState(0);
+  /** 上次解析失败的时刻（HH:mm）。非空且屏幕上有草稿时，必须标明「下面不是这次的」——
+   *  toast 1.5 秒就没了，而旧结果卡会一直留着，用户很容易点错「确认入库」。 */
+  const [parseFailedAt, setParseFailedAt] = useState('');
   const [briefing, setBriefing] = useState<Briefing | null>(null);
   const [mode, setMode] = useState<'extract' | 'work'>('extract');
   const [workAction, setWorkAction] = useState<WorkAction>('summary');
@@ -303,6 +306,8 @@ function InboxPage() {
       setBills(result.bills || []);
       setShoppingHits(result.shoppingItems || []);
       setVocabHits(result.vocabularies || []);
+      // 这一版是刚解析出来的，撤掉「上次的结果」标记
+      setParseFailedAt('');
       // 排班冲突检测：提取出的日程 vs 现有日程
       setConflicts(
         detectConflicts(
@@ -319,6 +324,9 @@ function InboxPage() {
       );
     } catch (err) {
       console.error('[InboxPage] extract failed:', err);
+      // 旧结果卡不会自己消失（0 条时也不清空草稿，那是对的），所以必须标明「这是上一次的」。
+      // 只弹 toast 的话，1.5 秒后屏幕上只剩一份看起来全新的旧结果，用户会照着它点确认入库。
+      setParseFailedAt(dayjs().format('HH:mm'));
       // A06：模型返回结构不合法时给专门文案，不混进「网络/能力不可用」
       Taro.showToast({
         title: t(err instanceof AiSchemaError ? 'inbox.schemaInvalid' : 'inbox.parseFailed'),
@@ -497,6 +505,10 @@ function InboxPage() {
     collection: '收藏'
   };
 
+  /** 结果区是否已有内容（决定空态该不该出现） */
+  const hasResultContent =
+    drafts.length > 0 || bills.length > 0 || shoppingHits.length > 0 || vocabHits.length > 0 || !!note;
+
   /* ---------------- 三类扩展：一键转存（2026-10-25）----------------
    * 与「确认入库」分开：账单/物品的归宿是本地记账/购物清单（即时可见、走各自同步键），
    * 生词不自动入库（没有生词库这种域），给复制。 */
@@ -519,18 +531,24 @@ function InboxPage() {
             amount: b.amount,
             dueDate: b.dueDate,
             source: b.source
-          }).catch(() => null)
+          })
+            .catch(() => null)
+            .then((entry) => ({ ok: !!entry, bill: b }))
         )
       );
-      const saved = results.filter(Boolean).length;
+      const saved = results.filter((r) => r.ok).length;
+      const failed = results.filter((r) => !r.ok).map((r) => r.bill);
+      // 一笔都没成：一条都不清空，原文留着让用户重试（清空等于逼他重新粘贴）
       if (saved === 0) {
         Taro.showToast({ title: t('inbox.ledgerFailed'), icon: 'none' });
         return;
       }
-      setBills([]);
+      // ★ 2026-12-03：部分失败只移除成功的行。改前是无条件 setBills([])，
+      //   toast 消失后用户既看不到哪几笔失败了，也没有地方重试。
+      setBills(failed);
       Taro.showToast({
-        title: saved < bills.length ? `已记 ${saved}/${bills.length} 笔，其余失败` : `已记 ${saved} 笔`,
-        icon: saved < bills.length ? 'none' : 'success'
+        title: failed.length ? `已记 ${saved} 笔，${failed.length} 笔没记上，再点一次可重试` : `已记 ${saved} 笔`,
+        icon: failed.length ? 'none' : 'success'
       });
     } finally {
       setTransferring(false);
@@ -543,17 +561,23 @@ function InboxPage() {
     setTransferring(true);
     try {
       const results = await Promise.all(
-        shoppingHits.map((s) => apiShoppingAdd({ name: s.title.slice(0, 30) }).catch(() => null))
+        shoppingHits.map((s) =>
+          apiShoppingAdd({ name: s.title.slice(0, 30) })
+            .catch(() => null)
+            .then((entry) => ({ ok: !!entry, item: s }))
+        )
       );
-      const saved = results.filter(Boolean).length;
+      const saved = results.filter((r) => r.ok).length;
+      const failed = results.filter((r) => !r.ok).map((r) => r.item);
       if (saved === 0) {
         Taro.showToast({ title: t('inbox.shopFailed'), icon: 'none' });
         return;
       }
-      setShoppingHits([]);
+      // 同上：只移除成功的，失败的留在卡片里可重试
+      setShoppingHits(failed);
       Taro.showToast({
-        title: saved < shoppingHits.length ? `已加入 ${saved}/${shoppingHits.length} 件，其余失败` : `已加入购物清单 ${saved} 件`,
-        icon: saved < shoppingHits.length ? 'none' : 'success'
+        title: failed.length ? `已加入 ${saved} 件，${failed.length} 件没成功，再点一次可重试` : `已加入购物清单 ${saved} 件`,
+        icon: failed.length ? 'none' : 'success'
       });
     } finally {
       setTransferring(false);
@@ -627,6 +651,14 @@ function InboxPage() {
           }
           onInput={(e) => setContent(e.detail.value)}
         />
+        {/* 字数计（2026-12-03）：maxlength=2000 到顶会静默截断，粘长文时用户不知道后半截没了。
+            空输入时不显示（避免一进页面就多个 0/2000 的噪音），接近上限变警示色。 */}
+        {content.length > 0 ? (
+          <Text className={classnames(styles.charCount, content.length >= 1800 && styles.charCountWarn)}>
+            {content.length}/2000
+          </Text>
+        ) : null}
+        {content.length >= 2000 ? <Text className={styles.charLimitHint}>{t('inbox.charLimit')}</Text> : null}
         {mode === 'extract' ? (
           <>
             {images.length > 0 ? (
@@ -719,6 +751,11 @@ function InboxPage() {
             <Text className={styles.resultTitle}>{t('inbox.resultTitle')}</Text>
             <Text className={styles.resultMeta}>{t('inbox.resultMeta')}</Text>
           </View>
+          {/* 解析失败但旧草稿还在：必须说清「这不是这次的结果」，
+              否则用户会把上一版直接确认入库（2026-12-03） */}
+          {parseFailedAt ? (
+            <Text className={styles.staleNote}>{t('inbox.resultStale', { time: parseFailedAt })}</Text>
+          ) : null}
           {/* P0-2 合规显式标识：提取结果由 AI 生成整理，须显著标注 */}
           <Text className={styles.resultAiLabel}>{t('ai.labelExtract')}</Text>
           {/* 冲突区：优先渲染排班方案卡片（S-01~S-03，带候选时段分级） */}
@@ -763,8 +800,13 @@ function InboxPage() {
                 draft.kind === 'collection' && styles.collectionRow
               )}
             >
-              <View className={classnames(styles.check, draft.checked && styles.checked)} onClick={() => toggleDraft(draft.key)}>
-                {draft.checked ? <Text className={styles.checkIcon}>✓</Text> : null}
+              {/* 20px 的勾选框本身就是个陷阱：误触的后果不是「没点到」，而是
+                  本该取消的条目被写进日历。外层给 44×44 命中区（视觉仍是 40rpx），
+                  不做负向外扩 —— 右边紧邻可编辑的 Input，扩过去会抢输入焦点。 */}
+              <View className={styles.checkTap} onClick={() => toggleDraft(draft.key)}>
+                <View className={classnames(styles.check, draft.checked && styles.checked)}>
+                  {draft.checked ? <Text className={styles.checkIcon}>✓</Text> : null}
+                </View>
               </View>
               <View className={styles.itemBody}>
                 <Input
@@ -824,8 +866,8 @@ function InboxPage() {
               ¥{b.amount.toFixed(2)} · {b.title}{b.source ? `（${b.source}）` : ''}
             </Text>
           ))}
-          <Button className={styles.confirmButton} onClick={handleSaveBills}>
-            {t('inbox.billsSaveAll')}
+          <Button className={styles.secondaryButton} onClick={handleSaveBills}>
+            {t('inbox.billsSaveAll', { n: String(bills.length) })}
           </Button>
         </View>
       ) : null}
@@ -837,8 +879,8 @@ function InboxPage() {
               {s.title}{s.note ? ` — ${s.note}` : ''}
             </Text>
           ))}
-          <Button className={styles.confirmButton} onClick={handleSaveShopping}>
-            {t('inbox.shoppingSaveAll')}
+          <Button className={styles.secondaryButton} onClick={handleSaveShopping}>
+            {t('inbox.shoppingSaveAll', { n: String(shoppingHits.length) })}
           </Button>
         </View>
       ) : null}
@@ -850,7 +892,7 @@ function InboxPage() {
               {v.word} {v.meaning || ''}
             </Text>
           ))}
-          <Button className={styles.confirmButton} onClick={handleCopyVocab}>
+          <Button className={styles.secondaryButton} onClick={handleCopyVocab}>
             {t('inbox.vocabCopyAll')}
           </Button>
         </View>
@@ -871,7 +913,9 @@ function InboxPage() {
             </View>
           ))}
         </>
-      ) : (
+      ) : hasResultContent ? null : (
+        /* 空态只在「真的什么都没有」时出现：草稿/账单/物品/生词/说明只要有一块在，
+           再说「收件箱还没有内容」就是自相矛盾（2026-12-03） */
         <EmptyState icon='📥' title={t('inbox.emptyTitle')} hint={t('inbox.emptyHint')} />
       )}
 
@@ -900,7 +944,7 @@ function InboxPage() {
             history.slice(0, 3).map((h) => (
               <View key={h.id} className={styles.railRow}>
                 <Text className={styles.railRowName}>{h.text}</Text>
-                <Text className={styles.railRowMeta}>{h.time}</Text>
+                <Text className={styles.railRowMeta}>{fromNow(h.time)}</Text>
               </View>
             ))
           )}
