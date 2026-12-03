@@ -27,7 +27,10 @@ const jobs = [
   { from: path.join(src, 'share-cover.png'), to: path.join(dist, 'assets/share-cover.png') },
   // 2026-10-14 自托管云服务 SDK：不再从 jsdelivr CDN 拉取（中国大陆常被墙 → 登录不可用）。
   // 同源 ./assets/wb-sdk.js，随产物上线，去掉对外部 CDN 的运行时依赖。
-  { from: path.join(src, 'wb-sdk.js'), to: path.join(dist, 'assets/wb-sdk.js') }
+  { from: path.join(src, 'wb-sdk.js'), to: path.join(dist, 'assets/wb-sdk.js') },
+  // 运营后台：与主应用同源同会话，/admin.html 直接用已登录的管理员身份 + RLS。
+  // 不放 dist 根以外的目录，避免 SPA fallback 把 index.html 当脚本返回。
+  { from: path.join(src, 'admin.html'), to: path.join(dist, 'admin.html') }
 ];
 
 let copied = 0;
