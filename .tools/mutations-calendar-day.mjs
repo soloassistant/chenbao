@@ -32,5 +32,13 @@ export default [
     from: '  const persisted = readPlan();',
     to: '  const persisted = plan; /* MUT: 不读盘，直接信内存 */',
     cmd: CMD
+  },
+  {
+    // 删除分支（#203）追加：云函数把「硬删」改成「只读」⇒ 假删除（返回成功但条目还在）
+    label: '云函数删除退化成只读（saved 记了但没删）',
+    file: 'cloudfunctions/chat/index.js',
+    from: '        await db.collection(\'events\').doc(item.eventId).remove();',
+    to: '        await db.collection(\'events\').doc(item.eventId).get(); /* MUT */',
+    cmd: CMD
   }
 ];
