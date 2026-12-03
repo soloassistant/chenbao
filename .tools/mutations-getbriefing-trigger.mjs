@@ -65,10 +65,12 @@ export default [
       "              time2: { value: user.briefingTime || '07:30' }\n" +
       '            }\n' +
       '          });\n' +
+      '          delivered += 1;\n' +
       '          // 推送成功才记 pushedAt：下发失败的用户下次重跑还能补推\n' +
       '          await markPushed(briefingId);',
     to:
       '          await markPushed(briefingId);\n' +
+      '          delivered += 1;\n' +
       '          await cloud.openapi.subscribeMessage.send({\n' +
       '            touser: user.openid,\n' +
       '            templateId,\n' +
