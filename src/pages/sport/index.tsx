@@ -362,6 +362,36 @@ export default function SportPage() {
     }).catch(() => undefined);
   }, [stopTick, stopWatch, t]);
 
+  /**
+   * 记录中切后台/锁屏：H5 会停掉 watchPosition 采样（后台定时器被节流），
+   * 距离从此**静默不再增长** —— 用户以为在记，其实没记。
+   *
+   * 只做两件事：① 记录区常驻提示「保持前台」；② 回到前台且离开 ≥10 秒时明确告知。
+   * 不自动补点：没有采样就是没有，补出来的距离是编的（与 data/sport.ts 的诚实边界一致）。
+   * 用 document.visibilitychange 而不是 Taro 的 onHide：需要的是「页面是否可见」，
+   * 而锁屏在 H5 上只触发 visibility，不触发 Taro 的页面生命周期。
+   */
+  const hiddenAtRef = useRef(0);
+  useEffect(() => {
+    if (!recording) return;
+    if (typeof document === 'undefined') return;
+    const onVisibleChange = () => {
+      if (document.hidden) {
+        hiddenAtRef.current = Date.now();
+        return;
+      }
+      const awayMs = hiddenAtRef.current ? Date.now() - hiddenAtRef.current : 0;
+      hiddenAtRef.current = 0;
+      if (awayMs >= 10_000) {
+        Taro.showToast({ title: t('sport.backgroundWarn'), icon: 'none', duration: 2500 }).catch(
+          () => undefined
+        );
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibleChange);
+    return () => document.removeEventListener('visibilitychange', onVisibleChange);
+  }, [recording, t]);
+
   const handleBack = useCallback(() => {
     if (view !== 'home') {
       if (view === 'recording') {
@@ -639,6 +669,10 @@ export default function SportPage() {
               </View>
             </View>
           </View>
+
+          {/* 记录中唯一会让距离**静默**消失的情况：锁屏/切后台（H5 会停掉采样）。
+              常驻提示放在数字卡下面 —— 用户会看数字，顺手能看到这句。 */}
+          <Text className={styles.foregroundHint}>{t('sport.foregroundHint')}</Text>
 
           <View className={styles.card}>
             <View className={styles.cardRow}>

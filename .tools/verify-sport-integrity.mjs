@@ -719,6 +719,51 @@ if (app) {
     `todo=${idxTodo} sport=${idxSport} fav=${idxFav}`
   );
 
+  /* ═══════════════ SI-5：记录中切后台的诚实提示（2026-12-03） ═══════════════
+   * H5 锁屏/切后台会停掉 watchPosition 采样，距离从此**静默**不再增长。
+   * 要求：① 记录中有常驻提示；② 真监听 visibilitychange，回来时明确告知；
+   *       ③ 只提示，不按时间补距离（补出来的就是编的）；④ 中英都有，英文不留中文。 */
+  const enDict = fs.readFileSync(path.join(SRC, 'store', 'language.en.ts'), 'utf8');
+  const zhDict = fs.readFileSync(path.join(SRC, 'store', 'language.ts'), 'utf8');
+  const sportPageSrc = fs.readFileSync(path.join(SRC, 'pages', 'sport', 'index.tsx'), 'utf8');
+
+  t(
+    'SI-5a 记录中的「保持前台」提示中英各一份',
+    zhDict.includes("'sport.foregroundHint'") && enDict.includes("'sport.foregroundHint'"),
+    `zh=${zhDict.includes("'sport.foregroundHint'")} en=${enDict.includes("'sport.foregroundHint'")}`
+  );
+  t(
+    'SI-5b 切后台告警中英各一份',
+    zhDict.includes("'sport.backgroundWarn'") && enDict.includes("'sport.backgroundWarn'"),
+    `zh=${zhDict.includes("'sport.backgroundWarn'")} en=${enDict.includes("'sport.backgroundWarn'")}`
+  );
+  t(
+    'SI-5c 记录中真的渲染了常驻提示（不是只加了文案键）',
+    /styles\.foregroundHint[\s\S]{0,80}t\('sport\.foregroundHint'\)|t\('sport\.foregroundHint'\)[\s\S]{0,80}styles\.foregroundHint/.test(
+      sportPageSrc
+    ),
+    '找不到 foregroundHint 的渲染'
+  );
+
+  const visStart = sportPageSrc.indexOf("addEventListener('visibilitychange'");
+  const visBlockStart = sportPageSrc.lastIndexOf('useEffect(', visStart);
+  const visBlock = visStart > 0 && visBlockStart > 0 ? sportPageSrc.slice(visBlockStart, visStart) : '';
+  t(
+    'SI-5d 真监听 visibilitychange（锁屏只触发它，不触发 Taro 页面生命周期）',
+    visStart > 0,
+    '找不到 visibilitychange 监听'
+  );
+  t(
+    'SI-5e 离开 ≥10 秒才告警（否则暂停/切一下就弹，变成噪音）',
+    /10_000|10000/.test(visBlock),
+    visBlock === '' ? '没找到监听块' : '看不到 10 秒阈值'
+  );
+  t(
+    'SI-5f 切后台只提示、不补距离（不调 saveRun / buildRunRecord）',
+    visBlock !== '' && !/saveRun\(|buildRunRecord\(/.test(visBlock),
+    visBlock === '' ? '没找到监听块' : '监听块里出现了落库调用'
+  );
+
   /* ═══════════════ 汇总 ═══════════════ */
   console.log('\n── 运动模块门禁（诚实边界与口径一致性） ──');
   for (const c of cases) {

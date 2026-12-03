@@ -1876,6 +1876,8 @@ const zh = {
   'sport.geoWaiting': '正在定位…',
   'sport.geoDenied': '定位被拒绝，只能记录时间',
   'sport.geoUnsupported': '这个环境不支持定位，只能记录时间',
+  'sport.foregroundHint': '记录时保持页面在前台：锁屏或切到后台，距离会停止累计',
+  'sport.backgroundWarn': '刚才切到了后台，这段时间的距离可能没记全',
   'onb.skip': '跳过',
   'onb.prev': '上一步',
   'onb.next': '下一步',
