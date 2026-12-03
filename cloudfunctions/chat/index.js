@@ -666,6 +666,9 @@ async function handleApplyPlan(openid, event) {
     .slice(0, MAX_APPLY_EVENTS)
     .map((e) => ({
       eventId: e && e.eventId ? String(e.eventId) : '',
+      // 删除标记（2026-12-03 日历删除入口）：只按 _id 删，不需要 title/startTime；
+      // 下面的 filter 对删除项放行，其余项仍要求合法时间。
+      deleted: !!(e && e.deleted === true),
       title: String((e && e.title) || '日程').slice(0, MAX_TITLE_LEN),
       startTime: String((e && e.startTime) || ''),
       endTime: e && e.endTime ? String(e.endTime) : '',
@@ -678,7 +681,8 @@ async function handleApplyPlan(openid, event) {
       location: e && typeof e.location === 'string' ? e.location.slice(0, MAX_TITLE_LEN) : '',
       note: e && typeof e.note === 'string' ? e.note.slice(0, 120) : ''
     }))
-    .filter((e) => TIME_RE.test(e.startTime));
+    // 删除项没有 startTime，不能按时间过滤掉；但必须有 eventId（否则无从删起）
+    .filter((e) => (e.deleted ? !!e.eventId : TIME_RE.test(e.startTime)));
 
   if (items.length === 0) {
     return { code: 0, message: 'no valid event', data: { saved: 0, ids: [], proposalId } };
@@ -689,6 +693,15 @@ async function handleApplyPlan(openid, event) {
   for (let i = 0; i < items.length; i += 1) {
     const item = items[i];
     try {
+      if (item.deleted) {
+        // 删除：先校验归属（openid），再硬删 —— 晨报只查在库行，删掉即从所有端消失；
+        // 不校验归属就会变成「拿到别人的 _id 就能删别人的日程」。
+        const doc = await db.collection('events').doc(item.eventId).get();
+        if (!doc.data || doc.data.openid !== openid) continue;
+        await db.collection('events').doc(item.eventId).remove();
+        ids.push(item.eventId);
+        continue;
+      }
       if (item.eventId) {
         // 改期/编辑：校验归属后更新
         const doc = await db.collection('events').doc(item.eventId).get();
