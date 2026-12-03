@@ -1512,7 +1512,9 @@ const INTEL_LEAD_MAX = 60;
               const resolved = resolveIntelUrl(it, newsItems, cleanUrl);
               return {
                 text: clampSummary(it.text, INTEL_ITEM_TEXT_MAX),
-                source: String(it.source || '综合').slice(0, 20),
+                source: resolved.source
+                  ? String(resolved.source).slice(0, 20)
+                  : String(it.source || '综合').slice(0, 20),
                 ...(resolved.url ? { url: resolved.url } : {})
               };
             })
@@ -1620,7 +1622,8 @@ async function summarize(weather, newsItems) {
         const url = resolved.url;
         return {
           text: clampSummary(it.text, INTEL_ITEM_TEXT_MAX),
-          source: String(it.source || '综合'),
+          // ref 有效时用素材真实来源（模型自述 source 可能是自由文本，冲突以 ref 为准）
+          source: resolved.source ? String(resolved.source).slice(0, 20) : String(it.source || '综合'),
           ...(url ? { url } : {})
         };
       });

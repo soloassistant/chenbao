@@ -72,7 +72,7 @@ ok('A2d 墙上的「去登录」先 markGateRedirect 再 reLaunch（与门禁同
   appSrc.includes("void Taro.reLaunch({ url: '/pages/login/index' });") &&
   appSrc.includes('markGateRedirect();'), '');
 ok('A2e 检查中（authed===null）也拦，且有独立文案（不许 fail-open）',
-  appSrc.includes('正在验证登录状态'), '');
+  appSrc.includes("t('auth.gateVerifying')") && !appSrc.includes('正在验证登录状态'), '');
 const catchIdx = appSrc.indexOf("console.error('[App] 会话检查失败:'");
 ok('A2f 会话检查失败 ⇒ fail-closed（判负，不卡在检查中）',
   catchIdx >= 0 && appSrc.indexOf('setAuthed(false);', catchIdx) > catchIdx, '');

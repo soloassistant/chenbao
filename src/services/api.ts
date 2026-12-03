@@ -3,6 +3,7 @@ import type { LedgerBudget, LedgerCategory, LedgerEntry } from '@/types';
 import {
   addCategory as ledgerAddCategory,
   addEntry as ledgerAddEntry,
+  addEntryFromBill as ledgerAddEntryFromBill,
   ensureCategories as ledgerEnsureCategories,
   exportLedgerData as ledgerExportData,
   loadBudget as ledgerLoadBudget,
@@ -616,6 +617,38 @@ export function apiShoppingMarkNotified(
   });
 }
 
+/* ---------------- 结构化比价（P-01 比价数据源，免 key）----------------
+ * 数据来自 chat 云函数的 action='compare'（通义联网检索读公开商品页）。
+ * 京东/淘宝/拼多多都不给个人主体发 API key，故不接平台 API、不自建抓价基建 ——
+ * 价格由联网检索给出，rows 为空 = 诚实降级（检索不可用/无可靠结果），绝不编造。 */
+
+/** 单个平台的一行比价（source 为该平台商品页链接，可能缺失） */
+export interface PriceCompareRow {
+  platform: string;
+  price: number;
+  note?: string;
+  source?: string;
+}
+/** 一次结构化比价的结果 */
+export interface PriceCompareResult {
+  title: string;
+  rows: PriceCompareRow[];
+  /** 一句结论（点名最低价平台）；rows 为空时是诚实兜底文案 */
+  reply: string;
+  /** 带来源链接的行数（前端据此决定要不要显示「来源」列） */
+  sourceCount: number;
+}
+
+/**
+ * 结构化比价（当前多平台价）。query 可以是商品链接或商品名。
+ * 返回 null = 调用失败（网络/云函数不可达等），调用方如实提示，不假装有结果。
+ * ⚠️ H5 预览不支持（chat 云函数不在 H5 RPC 白名单，本地又不该编造价格）⇒ 会抛错，
+ *    页面接住后显示「H5 预览不支持 AI 比价」。
+ */
+export function apiPriceCompare(query: string): Promise<PriceCompareResult | null> {
+  return callFunction<PriceCompareResult | null>('chat', { action: 'compare', query });
+}
+
 /* ---------------- 记账（v2.0 F23）----------------
  * 形态与购物清单一致：H5 走 src/data/ledger.ts 的本地实现（callFunction 会先试
  * invoke，而 ledger 不在 RPC 白名单，必然失败后落到本地）。
@@ -651,6 +684,15 @@ export function apiLedgerBudget(): Promise<LedgerBudget> {
 }
 export function apiLedgerAdd(payload: LedgerAddPayload): Promise<LedgerEntry | null> {
   return Promise.resolve(ledgerAddEntry(payload));
+}
+/** 账单转存（收件箱）：分类推断 + 日期归一都收口在 data/ledger.ts，页面不再自己拼 */
+export function apiLedgerAddBill(bill: {
+  title: string;
+  amount: number;
+  dueDate?: string | null;
+  source?: string;
+}): Promise<LedgerEntry | null> {
+  return Promise.resolve(ledgerAddEntryFromBill(bill));
 }
 export function apiLedgerUpdate(
   id: string,

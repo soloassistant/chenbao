@@ -164,11 +164,12 @@ export default [
       cmd: 'node .tools/verify-interaction-fixes.mjs'
     },
     {
-      // M103 组：来源一致性校验被摘掉 ⇒ ref 指到别的素材也照样贴链接（来源标注与链接双双贴错）
-      label: '去掉来源一致性校验（ref 指到别的素材也照样贴链接）',
+      // M103 组（2026-12-03 审计 S7 后）：ref 有效但自述来源不符时又丢掉 url
+      //   ⇒ 付费档情报不可点原文（免费档带 url），能力与档位倒挂。
+      label: '来源不符时丢掉 url（付费档情报又不可点原文）',
       file: 'cloudfunctions/webSearch/intel-url.js',
-      from: 'const sourceOk = sourceInPool && sameAsRef;',
-      to: 'const sourceOk = true;',
+      from: '  return url\n    ? { url, source, refOk: true, sourceOk: sameAsRef }',
+      to: '  return url && sameAsRef\n    ? { url, source, refOk: true, sourceOk: true }',
       cmd: 'node .tools/verify-interaction-fixes.mjs'
     },
     {
@@ -200,8 +201,8 @@ export default [
       // M104 组（复验 P1-1）：组内条目不再回填 url ⇒ 订阅档分组卡里没有原文链接、也不渲染分享按钮
       label: '分组条目不再回填 url（订阅档分组卡失去原文链接）',
       file: 'cloudfunctions/webSearch/index.js',
-      from: "source: String(it.source || '综合').slice(0, 20),\n                ...(resolved.url ? { url: resolved.url } : {})",
-      to: "source: String(it.source || '综合').slice(0, 20)",
+      from: "source: resolved.source\n                  ? String(resolved.source).slice(0, 20)\n                  : String(it.source || '综合').slice(0, 20),\n                ...(resolved.url ? { url: resolved.url } : {})",
+      to: "source: resolved.source\n                  ? String(resolved.source).slice(0, 20)\n                  : String(it.source || '综合').slice(0, 20),",
       cmd: 'node .tools/verify-interaction-fixes.mjs'
     },
     {

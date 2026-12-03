@@ -61,16 +61,16 @@ export default [
       '            templateId,\n' +
       "            page: 'pages/briefing/index',\n" +
       '            data: {\n' +
-      // 2026-12-02：锚点随推送文案改造同步更新（文案改为 pushPrefs.pushSummaryText，
-      //   口径：模块开关关闭时不能再说「0 个日程」）。语义不变：仍是「推送成功才记 pushedAt」。
       '              thing1: { value: pushPrefs.pushSummaryText(briefing, prefs) },\n' +
       "              time2: { value: user.briefingTime || '07:30' }\n" +
       '            }\n' +
       '          });\n' +
+      '          delivered += 1;\n' +
       '          // 推送成功才记 pushedAt：下发失败的用户下次重跑还能补推\n' +
       '          await markPushed(briefingId);',
     to:
       '          await markPushed(briefingId);\n' +
+      '          delivered += 1;\n' +
       '          await cloud.openapi.subscribeMessage.send({\n' +
       '            touser: user.openid,\n' +
       '            templateId,\n' +
@@ -107,10 +107,8 @@ export default [
     // 把 scanned/total 放回返回体 ⇒ 用户规模与活跃分布又可被枚举。
     label: '定时路径的返回体又带上 scanned/total（规模信息重新外泄）',
     file: 'cloudfunctions/getBriefing/index.js',
-    // 2026-12-02：锚点随 summary 新增 quiet 计数（免打扰静默计数）同步更新 —— 语义不变：
-    //   定时路径的对外返回体仍**不含规模数字**（scanned/total 只进日志行）。
-    from: '  const summary = { triggerHour, ok, failed, skipped, unsubscribed, alreadyPushed, quiet, elapsedMs };',
-    to: '  const summary = { triggerHour, scanned: allUsers.length, total, ok, failed, skipped, unsubscribed, alreadyPushed, quiet, elapsedMs };',
+    from: '  const summary = { triggerHour, ok, delivered, noTemplate, notAccepted, failed, skipped, unsubscribed, alreadyPushed, quiet, elapsedMs };',
+    to: '  const summary = { triggerHour, scanned: allUsers.length, total, ok, delivered, noTemplate, notAccepted, failed, skipped, unsubscribed, alreadyPushed, quiet, elapsedMs };',
     cmd: 'node .tools/verify-getbriefing-trigger.mjs'
   },
   {

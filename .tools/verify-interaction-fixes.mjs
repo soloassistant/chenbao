@@ -203,9 +203,12 @@ ok(
   ok('O3 inbox 有三类展示块（账单转存记账 / 物品转存购物 / 生词复制）',
     /handleSaveBills/.test(inboxSrc) && /handleSaveShopping/.test(inboxSrc) && /handleCopyVocab/.test(inboxSrc));
   // X9：旧断言把「直写 H5 本地数据层」当成正确行为，小程序端因此断裂。
-  // 现在必须走统一 apiLedgerAdd（云端/本地由 API 决定），并等待真实结果。
-  ok('O4 账单转存走统一 apiLedgerAdd（不再直写本地层）',
-    /apiLedgerAdd\(\{/.test(inboxSrc) && /cat_subscription/.test(inboxSrc) && !/from '@\/data\/ledger'/.test(inboxSrc));
+  // 2026-12-03：断言再往前一步 —— 原来还要求页面里出现 `cat_subscription`，
+  //   那正是「所有账单都记成订阅」的 P0 本身，现在分类/日期由 data/ledger.ts 推断。
+  ok('O4 账单转存走统一记账 API（apiLedgerAddBill，分类/日期由数据层推断）',
+    /apiLedgerAddBill\(\{/.test(inboxSrc) &&
+      !/cat_subscription/.test(inboxSrc) &&
+      !/from '@\/data\/ledger'/.test(inboxSrc));
   ok('O5 三类结果独立于日程草稿渲染（drafts 为空也显示）',
     /bills\.length > 0 \? \(/.test(inboxSrc) && /shoppingHits\.length > 0 \? \(/.test(inboxSrc));
 }
@@ -1215,10 +1218,12 @@ if (typeof feedMod.feedRetryDelay === 'function') {
   const member = read('src/pages/membership/index.tsx');
   const mine = read('src/pages/mine/index.tsx');
   const shop = read('src/pages/shopping/index.tsx');
+  // 允许带插值参数（2026-12-03：按钮文案补了数量「记入账本（{n} 笔）」）
+  const tKey = (src, key) => new RegExp("t\\('" + key.replace(/\./g, '\\.') + "'").test(src);
   ok('M67a 收件箱三段操作区走词典',
-    inbox.includes("t('inbox.billsSaveAll')") &&
-      inbox.includes("t('inbox.shoppingSaveAll')") &&
-      inbox.includes("t('inbox.vocabCopyAll')") &&
+    tKey(inbox, 'inbox.billsSaveAll') &&
+      tKey(inbox, 'inbox.shoppingSaveAll') &&
+      tKey(inbox, 'inbox.vocabCopyAll') &&
       !inbox.includes('全部记为今日订阅支出'));
   ok('M67b 会员核对状态、我的保存密码、购物删除走词典',
     member.includes("t('membership.recheck')") &&
@@ -1346,7 +1351,15 @@ if (typeof feedMod.feedRetryDelay === 'function') {
   const bundle = read('.tools/check-bundle-markers.js');
   ok('M79a 产物标记扫描覆盖全部 chunk', bundle.includes('全量扫描') && !bundle.includes("filter((f) => /^app\\..*\\.js$/"));
   const layout = read('.tools/verify-layout-pages.mjs');
-  ok('M79b 640 档按「导航 64 + 面板」判几何', layout.includes('vp.w - navW - gutter * 2'));
+  // 2026-12-03：几何判据从内联 navW 公式收敛到 expectedPanel()（照抄 app.scss 断点表，
+  // 额外覆盖 748/1200 两档）。断言跟着改成「公式在 + 调用点真用它」——
+  // 否则函数在、没人调，门禁照样假绿。
+  ok(
+    'M79b 640 档按「导航 64 + 面板」判几何',
+    layout.includes('function expectedPanel') &&
+      layout.includes('vw - 64 - 32') &&
+      layout.includes('expectedPanel(vp.w)')
+  );
   const visual = read('.tools/visual-pass.mjs');
   ok('M79c 页面未渲染时 visual-pass 判红', visual.includes("chrome-error://") && visual.includes('pageEls === 0'));
   const stub = read('.tools/verify-h5-login-path.cjs');
@@ -1568,10 +1581,12 @@ if (typeof feedMod.feedRetryDelay === 'function') {
     r({ source: '源9', ref: 9 }).url === undefined);
   ok('M103c ref=10（候选池确有 10 条）⇒ 仍不给 url',
     r({ source: '源10', ref: 10 }).url === undefined);
-  ok('M103d ref 与自述来源不一致 ⇒ 不给 url',
-    r({ source: '源1', ref: 3 }).url === undefined);
-  ok('M103e 自述来源不在素材来源集合内（编造来源）⇒ 不给 url',
-    r({ source: '不存在媒体', ref: 1 }).url === undefined);
+  // 2026-12-03（推送审计 S7）：ref 才是模型声明的素材编号；自述 source 冲突时以 ref 为准，
+  // 保留链接并把展示来源改写成素材真实来源（旧行为直接丢 url，付费档因此不可点原文）。
+  ok('M103d ref 与自述来源不一致 ⇒ 仍按 ref 给 url，并把来源改成素材真实来源',
+    r({ source: '源1', ref: 3 }).url === 'https://example.com/3' && r({ source: '源1', ref: 3 }).source === '源3');
+  ok('M103e 自述来源编造 ⇒ 仍按 ref 给 url，来源以素材为准',
+    r({ source: '不存在媒体', ref: 1 }).url === 'https://example.com/1' && r({ source: '不存在媒体', ref: 1 }).source === '源1');
   ok('M103f 无 ref / ref=0 ⇒ 不给 url',
     r({ source: '源1' }).url === undefined && r({ source: '源1', ref: 0 }).url === undefined);
   ok('M103g 来源归一容错（空白差异不算不同来源）',
@@ -1612,8 +1627,10 @@ if (typeof feedMod.feedRetryDelay === 'function') {
   const g = (it) => intelUrl.resolveIntelUrl(it, pool, (u) => String(u));
   ok('M104d 组内条目 ref 同源 ⇒ 有 url',
     g({ source: '源3', ref: 3 }).url === 'https://example.com/3');
-  ok('M104e 组内条目无 ref / 来源不符 ⇒ 无 url',
-    g({ source: '源3' }).url === undefined && g({ source: '源1', ref: 3 }).url === undefined);
+  ok('M104e 组内条目无 ref ⇒ 无 url；ref 有效但来源不符 ⇒ 按 ref 回填',
+    g({ source: '源3' }).url === undefined
+      && g({ source: '源1', ref: 3 }).url === 'https://example.com/3'
+      && g({ source: '源1', ref: 3 }).source === '源3');
 }
 
   /* M105（2026-11-27 学习页重组）：语言学习 / 学科学习 两条赛道 + 百词斩式词汇记忆。

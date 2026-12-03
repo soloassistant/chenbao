@@ -186,12 +186,14 @@ const HABIT_TOAST_MS = 5000;
 const SKELETON_DELAY_MS = 300;
 
 /** 快捷工具行（2026-10-25）：四个工具融进晨报主页，一排直达。
- *  标签复用 mine.grid* 键（与「我的」宫格同一份功能名录，不另起一套叫法）。 */
+ *  标签复用 mine.grid* 键（与「我的」宫格同一份功能名录，不另起一套叫法）。
+ *  2026-11-20：新增「旅行规划」（travel），与其它入口同一份功能名录。 */
 const TOOL_TILES = [
   { icon: '🧾', label: 'mine.gridLedger', url: '/pages/ledger/index' },
   { icon: '🛒', label: 'mine.gridShopping', url: '/pages/shopping/index' },
   { icon: '📚', label: 'mine.gridLearn', url: '/pages/learn/index' },
-  { icon: '🔍', label: 'mine.gridSearch', url: '/pages/search/index' }
+  { icon: '🔍', label: 'mine.gridSearch', url: '/pages/search/index' },
+  { icon: '🧳', label: 'mine.gridTravel', url: '/pages/travel/index' }
 ] as const;
 
 /** 桌面端左侧栏导航（2026-10-27 参考稿改版）。
