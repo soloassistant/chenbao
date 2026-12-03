@@ -4,6 +4,55 @@
   @include page-root($page-pad-bottom-tab, 0);
 }
 
+/* 深色模式：搜索条/清除钮不再靠白卡阴影区分层级 */
+.page:global(.theme-dark) {
+  .staleBanner {
+    background: rgba(255, 180, 80, 0.14);
+    border-color: rgba(255, 180, 80, 0.38);
+  }
+
+  .staleBannerText {
+    color: #ffd8a8;
+  }
+
+  .searchBar {
+    box-shadow: none;
+  }
+
+  .searchClear {
+    background: var(--dm-bg-hover);
+  }
+}
+
+.staleBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-sm;
+  margin: 0 $page-padding $spacing-sm;
+  padding: $spacing-sm $spacing-md;
+  border-radius: $radius-md;
+  /* 浅色下琥珀底；深色模式由 .theme-dark 覆盖（避免浅底黑字在暗页里突兀） */
+  background: #fff4e5;
+  border: 1rpx solid #f0c48a;
+}
+
+.staleBannerText {
+  flex: 1;
+  font-size: $font-size-sm;
+  color: #8a4b00;
+}
+
+.staleBannerAction {
+  flex-shrink: 0;
+  min-height: 44PX;
+  display: inline-flex;
+  align-items: center;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  color: $color-primary-strong;
+}
+
 .sectionBar {
   display: flex;
   align-items: center;
@@ -15,7 +64,8 @@
 .proBadge {
   flex-shrink: 0;
   padding: 2rpx 14rpx;
-  height: 34rpx;
+  // 2026-11-28（命中区门禁）：可点徽标只有 34rpx（17px）⇒ 抬到 44PX
+  min-height: 44PX;
   font-size: 20rpx;
   font-weight: $font-weight-semibold;
   color: #5a3200;
@@ -37,7 +87,8 @@
   margin: $spacing-md $page-padding 0;
   padding: 0 $spacing-lg;
   height: $button-height-md;
-  background: $color-bg-card;
+  background: var(--dm-input-bg, #{$color-bg-card});
+  border: 1rpx solid var(--dm-input-border, transparent);
   border-radius: $radius-button;
   box-shadow: $shadow-card;
   transition: box-shadow $transition-fast;
@@ -108,10 +159,26 @@
   margin: 0 $page-padding $spacing-sm;
 }
 
-.dataMetaText {
+.refreshEntry {
+  margin-left: $spacing-sm;
+  color: var(--brand-strong, #c7371a);
   font-size: $font-size-xs;
-  color: $color-text-tertiary; // 5.02:1（原误用禁用灰 1.5:1）
+  @include hit-expand-min(44PX, 8PX);
 }
+
+  .dataMetaText {
+    font-size: $font-size-xs;
+    color: $color-text-tertiary; // 5.02:1（原误用禁用灰 1.5:1）
+  }
+
+  /* 2026-11-27：刷新结果留痕行（常驻）。toast ~2 秒就消失，用户眼里"点了没反应"
+     ⇒ 结果必须留在页面上。视觉是 meta 行的同族小字，不能抢列表的注意力。 */
+  .refreshNote {
+    display: block;
+    margin-top: 4rpx;
+    font-size: $font-size-xs;
+    color: $color-text-tertiary;
+  }
 
 /* 2026-11-03（J3）：桌面阅读列与右侧辅助栏。
    手机/平板（<1024）保持单列原样，辅助栏不渲染（display:none）。 */
@@ -246,7 +313,7 @@
   flex-shrink: 0;
   // 2026-11-04：实测 64×23（375），低于 44px；视觉不变，透明外扩到 44 高
   // 行距同步加到 48rpx，避免上下相邻两个按钮的外扩热区重叠（23+24=47 > 44）
-  @include hit-expand(6rpx, 21rpx);
+  @include hit-expand-min(44PX, 6PX);
   padding: 4rpx $spacing-sm;
   border-radius: $radius-round;
   background: $color-bg-card;
@@ -283,7 +350,7 @@
   margin-top: $spacing-md;
   padding: 10rpx 40rpx;
   border-radius: $radius-round;
-  background: var(--brand-strong, $color-secondary-strong); // 白字 5.26:1（原 --brand 白字 2.59:1）
+  background: var(--dm-brand-solid, var(--brand-strong, $color-secondary-strong)); // 白字 5.26:1（原 --brand 白字 2.59:1）
   color: #fff;
   font-size: $font-size-md;
   font-weight: $font-weight-medium;
@@ -311,7 +378,7 @@
   flex-shrink: 0;
   padding: 10rpx 30rpx;
   border-radius: $radius-round;
-  background: var(--brand-strong, $color-secondary-strong); // 白字 5.26:1（原 --brand 白字 2.59:1）
+  background: var(--dm-brand-solid, var(--brand-strong, $color-secondary-strong)); // 白字 5.26:1（原 --brand 白字 2.59:1）
   color: #fff;
   font-size: $font-size-sm;
   font-weight: $font-weight-medium;
@@ -377,22 +444,75 @@
 .filterBar {
   padding: 0 $page-padding $spacing-md;
   white-space: nowrap;
-  display: flex;
+  /* flex 下 ScrollView 的宽度按内容算，chip 会钻到右侧「来源」按钮底下（实测 84% 覆盖）。
+     grid 的 minmax(0,1fr) 才是真正的「占满剩余宽度」约束。 */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: $spacing-sm;
+  /* 2026-11-28：右缘渐隐遮罩（.filterBar::after）的定位上下文 */
+  position: relative;
+}
+
+/* 2026-11-28（热点页分类标签行 · 右缘渐隐）
+   ------------------------------------------------------------
+   标签列改成可横向滚之后，原来「overflow:hidden 把 chip 切一半」那种靠**裁切**的
+   暗示就消失了 ⇒ 改成盖在标签列右缘的**独立遮罩层**（不再依赖裁切）：
+     · position:absolute + grid-area 落在第 1 列（标签列）内、justify-self:end
+       ⇒ 正好贴在标签列右缘，不会盖到第 2 列的「来源 ⚙」入口（实测 overlay 右缘
+       = 标签列右缘 < 「来源」左缘）；
+     · pointer-events:none ⇒ 不吃掉底下 chip 的点击；
+     · 容器尾部留了 padding-right（见 .chipScroll）⇒ 最后一个 chip 能滚到遮罩之外，
+       不会被永久遮住。
+   渐隐色用 $color-bg-page（= var(--dm-bg-page, #faf6f0)）⇒ 深/浅主题都跟页面底色一致。 */
+.filterBar::after {
+  content: '';
+  position: absolute;
+  grid-area: 1 / 1 / 2 / 2;
+  justify-self: end;
+  align-self: center;
+  width: 32PX;
+  height: 44PX;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent 0%, $color-bg-page 100%);
 }
 
 .chipScroll {
-  flex: 1;
   min-width: 0;
-  width: auto;
+  width: 100%;
+  /* 2026-11-28（真 bug：手势划不动）
+     原来 overflow:hidden 把 Taro <ScrollView scrollX> 自带的 overflow-x:scroll 覆盖了
+     ⇒ 实测容器 overflow-x:hidden、scrollWidth 1138（390 档）/ 990（320 档）
+       远大于 clientWidth 292 / 239，但手势和滚轮都滑不动 ⇒ 右边的
+       「开发者 / 科学」根本够不着。改回可横向滚动。
+     overflow-x / overflow-y 必须分开写：CSS 里只要有一轴是 auto/scroll，
+     另一轴写 visible 会被强制算成 auto。 */
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  /* 尾部留白：让最后一个 chip 能滚到右缘渐隐层之外（不被永久遮住）。
+     实测滚到最右时最后一个 chip 的右缘离容器右缘 48px（40 padding + 8 margin），
+     32PX 的渐隐带盖不到它。 */
+  padding-right: 40PX;
+  /* Taro H5 的 ScrollView 渲染成自定义元素 taro-scroll-view-core，
+     src/styles/compat.scss 的 border-box 兜底只认小程序标签名 <scroll-view>
+     ⇒ 这里必须自己声明，否则 width:100% + padding-right 会把容器撑出所在列。 */
+  box-sizing: border-box;
+  /* 横向滚动条不占位：Chrome 桌面端默认会画一条 15px 高的滚动条，把 44px 的 chip 切掉 */
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 /* J9：筛选条右侧的「来源 ⚙」一键入口 */
 .sourceEntry {
+  min-width: 44PX; /* 命中区实测补宽：文字链宽度不足 44 */
   flex-shrink: 0;
   // 2026-11-04：72rpx（375 下 36px）+描边仍不足 44px；视觉保持，外扩到 44
-  @include hit-expand(8rpx, 8rpx);
+  @include hit-expand-min(44PX, 8PX);
   min-height: 72rpx;
   display: inline-flex;
   align-items: center;
@@ -647,7 +767,7 @@
   font-size: $font-size-xs;
   font-weight: $font-weight-semibold;
   color: #fff;
-  background: var(--brand-strong, $color-secondary-strong); // 白字 5.26:1（原 --brand 白字 2.59:1）
+  background: var(--dm-brand-solid, var(--brand-strong, $color-secondary-strong)); // 白字 5.26:1（原 --brand 白字 2.59:1）
   border-radius: $radius-xs;
   padding: 2rpx 10rpx;
   line-height: 1.4;
@@ -1226,7 +1346,7 @@
 
 .articleCtaBtn {
   flex: 1;
-  background: $color-primary-strong;
+  background: $color-brand-solid;
 }
 
 .articleCloseBtn {
@@ -1318,4 +1438,56 @@
     box-shadow: -8PX 0 28PX rgba(45, 41, 38, 0.12);
     border-left: 1PX solid $color-card-border;
   }
+}
+
+/* 2026-11-20：320 下 rpx 会把 88rpx 缩成 38px，命中区不足 44。
+   这些控件改为实尺寸 44PX（相邻控件保持原有间距，不做透明外扩）。 */
+.proBadge {
+  min-height: 44PX;
+  min-width: 44PX;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.searchBar {
+  min-height: 44PX;
+}
+
+.searchInput {
+  height: 44PX;
+  min-height: 44PX;
+}
+
+/* Taro Input 真正可点的是内部 input.weui-input */
+.searchInput :global(.weui-input) {
+  height: 44PX;
+  min-height: 44PX;
+}
+
+.aiEditBtn,
+.aiGoBtn,
+.personalOffEntry,
+.feedbackBtn,
+.shareBtn {
+  min-height: 44PX;
+  min-width: 44PX;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sourceEntry {
+  min-height: 44PX;
+}
+
+.loadMore {
+  height: 44PX;
+  line-height: 44PX;
+}
+
+/* 实尺寸后不再需要透明外扩，避免压到相邻控件 */
+.aiEditBtn::before,
+.sourceEntry::before {
+  content: none;
 }

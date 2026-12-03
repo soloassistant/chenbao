@@ -7,7 +7,7 @@
  * 两个页面都渲染它。样式也直接复用 pages/papers 的 module.scss，不复制第二份。
  *
  * 只做「索引 + 跳转原站」：试卷与评分标准都在第三方站点上，本组件不存副本、不解析题目。
- * 版权归各考试局（Pearson Edexcel / AQA / College Board / 中国教育在线），
+ * 版权归各考试局（Pearson Edexcel / AQA / Cambridge International / College Board / 中国教育在线），
  * 来源与版权说明必须保留 —— 这不是装饰，删了就等于把别人的卷子包装成自己的。
  */
 import { useCallback, useMemo, useState } from 'react';
@@ -15,9 +15,11 @@ import { View, Text, ScrollView } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import classnames from 'classnames';
 import { useT } from '@/store/language';
-import { brandVars, useThemeStore } from '@/store/theme';
+import { brandVars, themeModeClass, useThemeMode, useThemeStore } from '@/store/theme';
 import { PAPER_BOARDS, PAPERS_SOURCE, groupUnits, totalPapers, type SessionRow } from '@/data/papers';
 import { bindingForSubject, bindingForUnit, type PaperExamBinding } from '@/data/paperExamMap';
+import { hasPaperStructure } from '@/services/paperExam';
+import type { Board, Level } from '@/types/questionBank';
 import { openExternalPage } from '@/utils/externalLink';
 import { pressableProps } from '@/utils/a11y';
 import styles from '@/pages/papers/index.module.scss';
@@ -27,7 +29,9 @@ const BOARD_SOURCE: Record<string, string> = {
   edexcel: 'https://alevelclouds.com',
   aqa: 'https://alevelclouds.com',
   gaokao: 'https://gaokao.eol.cn/e_html/gk/gkst/',
-  ap: 'https://apcentral.collegeboard.org/'
+  ap: 'https://apcentral.collegeboard.org/',
+  // CAIE：落到 pastpapers.papacambridge.com 的 CAIE 索引页（直链本身在该站的 download 目录）
+  cie: 'https://pastpapers.papacambridge.com/caie/cambridge-advanced'
 };
 
 export interface PaperLibraryProps {
@@ -40,12 +44,28 @@ export interface PaperLibraryProps {
     title: string;
     /** 该单元覆盖的考点（组卷用） */
     tags: string[];
+    /** 考试局/层级：交给出题元数据，避免 A-Level 被写成 other */
+    board?: Board;
+    level?: Level;
+  }) => void;
+  /** 点某套真题的「开考」：带原卷 PDF 进模拟考（2026-11-16）。
+   *  与 onStartMock 的区别：那个是按考点从本地题库组卷，用户没导入题就开不了；
+   *  这个直接拿真题原卷开考，站内只负责计时。 */
+  onStartPaper?: (payload: {
+    title: string;
+    qp: string;
+    ms: string;
+    examSystem: string;
+    subject: string;
+    board?: Board;
+    level?: Level;
   }) => void;
 }
 
-export default function PaperLibrary({ showHeader = true, onStartMock }: PaperLibraryProps) {
+export default function PaperLibrary({ showHeader = true, onStartMock, onStartPaper }: PaperLibraryProps) {
   const t = useT();
   const { theme } = useThemeStore();
+  const { resolved } = useThemeMode();
 
   const [boardId, setBoardId] = useState(PAPER_BOARDS[0].id);
   const board = PAPER_BOARDS.find((b) => b.id === boardId) || PAPER_BOARDS[0];
@@ -56,9 +76,16 @@ export default function PaperLibrary({ showHeader = true, onStartMock }: PaperLi
   const groups = useMemo(() => groupUnits(subject), [subject]);
 
   const [unitBase, setUnitBase] = useState(groups[0].base);
+  // 已知考试局/层级就往下传；不认识的值不猜，交给 resolveGenMetadata 兜底
+  const boardMeta = (['cie', 'edexcel', 'aqa', 'ocr', 'collegeboard', 'ibo', 'china_moe'].includes(board.id)
+    ? board.id
+    : undefined) as Board | undefined;
   // 换考试局/科目后旧单元可能不存在 —— 派生兜底，不用 effect 去「修正状态」
   const activeBase = groups.some((g) => g.base === unitBase) ? unitBase : groups[0].base;
   const active = groups.find((g) => g.base === activeBase) || groups[0];
+  const levelMeta = (['hl', 'sl', 'as', 'a2', 'foundation', 'higher', 'standard', 'na'].includes(String(activeBase).toLowerCase())
+    ? String(activeBase).toLowerCase()
+    : undefined) as Level | undefined;
 
   const yearGroups = useMemo(() => {
     const out: { year: number; rows: SessionRow[] }[] = [];
@@ -74,6 +101,27 @@ export default function PaperLibrary({ showHeader = true, onStartMock }: PaperLi
   const mockBinding = useMemo(
     () => bindingForUnit(board.id, subject.id, active.base) || bindingForSubject(board.id, subject.id),
     [board.id, subject.id, active.base]
+  );
+
+  /**
+   * 某套卷能不能站内作答 —— 与作答页**同一个查表函数**（`hasPaperStructure`），
+   * 两处不会分叉：列表说能站内作答的，进作答页一定查得到卷面。
+   */
+  const rowCanInline = useCallback((qp: string) => hasPaperStructure(qp), []);
+
+  /**
+   * 仅原卷的行：**不给假入口，也不做二次跳转**。
+   *
+   * 之前这些行显示一个「打开原卷」按钮，点进去却跳到作答页，再被告知
+   * 「这套卷还没有站内题目」—— 一次点击做两件事，中间那一页是纯噪音；
+   * 而同排的「试卷」按钮本来就是 PDF 入口。
+   * 所以这里只说明状态（不可点），PDF 仍由旁边的「试卷」按钮直达。
+   */
+  const PdfOnlyTag = useMemo(
+    () => () => (
+      <Text className={styles.pdfOnlyTag}>{t('papers.pdfOnlyTag')}</Text>
+    ),
+    [t]
   );
 
   const back = useCallback(() => {
@@ -121,12 +169,14 @@ export default function PaperLibrary({ showHeader = true, onStartMock }: PaperLi
     onStartMock({
       binding: mockBinding,
       title: `${board.name} ${subject.name} · ${active.label || active.base}`,
-      tags: mockBinding.tags
+      tags: mockBinding.tags,
+      board: boardMeta,
+      level: levelMeta
     });
   };
 
   return (
-    <View className={styles.page} style={brandVars(theme)}>
+    <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>
       {showHeader ? (
         <View className={styles.header}>
           <View className={styles.back} onClick={back} {...pressableProps(t('common.back'))}>
@@ -223,6 +273,32 @@ export default function PaperLibrary({ showHeader = true, onStartMock }: PaperLi
                   ) : null}
                 </View>
                 <View className={styles.rowActions}>
+                  {onStartPaper && row.qp ? (
+                    rowCanInline(row.qp) ? (
+                      <View
+                        className={styles.action}
+                        onClick={() =>
+                          onStartPaper({
+                            title: `${board.nameCn} ${subject.name} · ${row.code} · ${row.y}-${row.m}`,
+                            qp: row.qp,
+                            ms: row.ms || '',
+                            // 真实体系/学科：AI 出题要用它去匹配题库闭集（alevel 的数学是 'mathematics' 不是 'maths'）
+                            examSystem: (bindingForUnit(board.id, subject.id, active.base) || mockBinding)?.examSystem || 'alevel',
+                            subject: (bindingForUnit(board.id, subject.id, active.base) || mockBinding)?.subject || 'mathematics',
+                            board: boardMeta,
+                            level: levelMeta
+                          })
+                        }
+                        {...pressableProps(`${t('papers.inlineStart')}：${row.code} ${row.y}-${row.m}`)}
+                      >
+                        {/* 按钮文案必须说清这次点击会发生什么：
+                         * 只有「有结构化题面」的卷才给这个按钮 —— 点了就是站内作答（可交卷、AI 按评分标准批改）。 */}
+                        <Text className={styles.actionText}>{t('papers.inlineStart')}</Text>
+                      </View>
+                    ) : (
+                      <PdfOnlyTag />
+                    )
+                  ) : null}
                   <View
                     className={classnames(styles.action, !row.qp && styles.actionDisabled)}
                     onClick={() => void open(row.qp)}

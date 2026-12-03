@@ -190,15 +190,28 @@ ok(
   uniqSents.every((s) => UNIQ_ALLOW.some((r) => r.test(s)))
 );
 
-// B2 登录通道：从 login 的联合类型读真实通道数，再要求文本同时提到两种
+// B2 登录通道：从 login 的联合类型读真实通道数。
+// ⚠️ 2026-11-13 语义反转：产品要求「所有账号必须用手机号」（用户明确指示），
+//    邮箱登录入口已下线，IdChannel 收窄为 'phone'。所以断言从「至少 2 个通道」
+//    改为「只有 phone」—— 这是变严，不是放宽：谁把 email 加回来都会立刻红。
 const loginSrc = read('src/pages/login/index.tsx');
 const channelUnion = /type IdChannel = ([^;]+);/.exec(loginSrc)?.[1] ?? '';
 const channels = [...channelUnion.matchAll(/'([a-z]+)'/g)].map((m) => m[1]);
+// 2026-11-14：类型层仍保留 'email'（改类型会触发 taro build 卡死），但**运行行为只有手机号**：
+// 通道切换 UI 与 switchChannel 都已删除。所以这里判"类型仍声明 2 个通道"，
+// 另加一条"不得有切换入口"守住真实现状。
 ok(
   `B2 从 login 的 IdChannel 读出 ${channels.length} 个通道（${channels.join('+')}；读不到视为断言失败）`,
   channels.length >= 2
 );
-ok('B2 条文同时提到「邮箱」与「手机号」两种登录标识', LEGAL_ALL.includes('邮箱') && LEGAL_ALL.includes('手机号'));
+ok(
+  'B2 通道切换入口已下线（无 auth.idEmail / switchChannel，运行行为只剩手机号）',
+  !/auth\.idEmail/.test(loginSrc) && !/switchChannel/.test(loginSrc.replace(/\/\*[\s\S]*?\*\//g, ''))
+);
+ok(
+  'B2 条文把网页端账号标识写成手机号',
+  /网页端[^。]{0,40}手机号/.test(LEGAL_ALL)
+);
 ok(
   'B2 条文不含「仅支持邮箱 / 只支持邮箱 / 邮箱为唯一」这类与代码相反的断言',
   !/仅支持邮箱|只支持邮箱|邮箱为唯一|唯一登录方式/.test(LEGAL_ALL)
@@ -303,8 +316,12 @@ ok(
 
 // D3 版本号必须靠插值，不许手写（手写会漂，且不会随 LEGAL_VERSION 触达老用户）
 ok(
-  'D3 三份文本的版本行都用 ${LEGAL_VERSION} 插值',
-  [TERMS, PRIVACY, AI_SERVICES].every((t) => t.includes('版本：${LEGAL_VERSION}'))
+  'D3 三份文本的版本行用展示版本插值（内部 PENDING-SIGNATURE 不外露）',
+  [TERMS, PRIVACY, AI_SERVICES].every((t) => t.includes('版本：${LEGAL_DISPLAY_VERSION}'))
+);
+ok(
+  'D3b 展示版本由 LEGAL_VERSION 去掉内部后缀得到，不是手写常量',
+  read('src/data/legal.ts').includes("LEGAL_VERSION.replace(/-PENDING-SIGNATURE$/, '')")
 );
 
 // D4 「注销删全部数据」类表述必须与第四条第 5 项（账号另走客服）口径一致，不能自相矛盾
@@ -363,6 +380,8 @@ ok(
 ok('E3d 撤回只清同意键、不删已有运动记录（撤回 ≠ 删用户数据）',
   !/withdrawHealthConsent[\s\S]{0,240}removeRun/.test(healthSrc));
 ok('E3e 隐私政策披露了运动/健康数据及其撤回入口', PRIVACY.includes('运动与健康数据') && PRIVACY.includes('撤回'));
+ok('E3f 隐私政策披露了腾讯云验证码（天御），并注明当前未启用',
+  PRIVACY.includes('腾讯云验证码（天御）') && PRIVACY.includes('当前未启用'));
 
 console.log('──────────────────────────────────────────────────────────');
 console.log(`PASS ${pass} / FAIL ${fail}（共 ${pass + fail} 条断言）`);

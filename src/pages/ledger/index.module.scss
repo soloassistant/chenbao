@@ -2,19 +2,22 @@
 
 /* 二级页返回键（2026-10-23 补）：H5 的 TabRouter 不渲染原生导航栏，
    页内没有返回控件时用户会走进死路。
-   ⚠️ 高度必须用 rpx（$button-height-md = 80rpx）：h5 的 pxtransform baseFontSize=37.5，
-      写 px 会被当设计像素换算，点击区凭空小一半且肉眼看不出来。 */
+   ⚠️ 小写 px 会被 pxtransform 换算成设计像素；要实尺寸请写大写 PX（跳过换算）。 */
 .backButton {
-  // 2026-11-04：80rpx（375 下 40px）差 4px；视觉不变，上下各外扩 4rpx
-  @include hit-expand(0, 4rpx);
+  // 2026-11-21：不再透明外扩；320 下 80rpx 只有 34px，改实尺寸 44PX
   display: flex;
   align-items: center;
   gap: $spacing-xs;
-  min-height: $button-height-md;
+  min-height: 44PX;
   margin-bottom: $spacing-xs;
   color: $color-text-secondary;
   cursor: pointer;
   user-select: none;
+
+  /* 返回控件贴页面左/上边缘时，2px 外描边会被 .taro_page 的 overflow 裁掉 */
+  &[data-pressable]:focus-visible {
+    outline-offset: -2PX;
+  }
 
   &:active {
     opacity: 0.6;
@@ -307,7 +310,9 @@
 
 .entryInput {
   flex: 1;
-  height: 88rpx;
+  /* 2026-11-21：320 下 88rpx 只有 37.5px，改实尺寸 44PX */
+  height: 44PX;
+  min-height: 44PX;
   padding: 0 $spacing-sm;
   border-radius: $radius-button;
   background: $color-bg-card;
@@ -316,10 +321,18 @@
   box-sizing: border-box;
 }
 
+/* Taro Input 真正可点的是内部 input.weui-input */
+.entryInput :global(.weui-input) {
+  height: 44PX;
+  min-height: 44PX;
+}
+
 .entryCatBtn {
   @include button-reset;
   width: auto; //覆盖 taro-button-core 默认 width:100%，否则挤掉输入框
-  height: 88rpx;
+  /* 2026-11-21：320 下 88rpx 只有 38px，改实尺寸 44PX */
+  height: 44PX;
+  min-height: 44PX;
   padding: 0 $spacing-lg;
   border-radius: $radius-button;
   /* 浅橙底 #fff1e9 + 品牌深色文字 = 4.69:1（--brand-soft 的 #ffa06b 只有 2.6:1）。 */
@@ -344,13 +357,87 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--brand-strong, #{$color-primary-strong}); // 白字 4.95:1
+  background: var(--dm-brand-solid, var(--brand-strong, #{$color-primary-strong})); // 白字 4.95:1
   color: #fff;
   font-size: 20rpx;
   font-weight: $font-weight-semibold;
   line-height: 1.2;
   box-shadow: 0 8PX 20PX rgba(199, 55, 26, 0.28);
   z-index: 60;
+}
+
+// 2026-11-19：320x568 实测空态提示 y=426..445、悬浮按钮 y=416..472，
+// 重叠 7x19PX，「第一笔」被红钮压住。该页是二级页、没有底部标签栏，
+// 矮屏下把按钮下移仍保留安全区；高屏（>640PX）维持 96PX。
+@media (max-height: 640PX) {
+  .fab {
+    bottom: calc(16PX + env(safe-area-inset-bottom));
+  }
+}
+
+// ============================================================
+// 宽屏 FAB 锚点：跟着**内容列**走，不跟着视口走
+// ------------------------------------------------------------
+// 现象（2026-11-28 实测）：1280/1440 档 FAB 右缘超出内容列（.taro_page 的
+//   overflow-x:hidden）约 14.9px ⇒ 有效命中区只剩 41.1×56（56 宽只露 41）。
+//   500px 档同一原因：内容列是居中卡片，视口比内容列宽 ⇒ FAB 落在列外被裁，
+//   实测命中区只剩 23.06×56（越界 32.94）。
+// 原因：`position: fixed` 的定位基准是**视口**，而宽屏内容列是居中的窄列
+//   （app.scss：500-599 居中卡片 / ≥600 左栏 64/232/240 + 列宽 min(100vw - 左栏 - 间距, 上限)），
+//   视口右缘比内容列右缘还靠右 16~240px，FAB 的右半边落在列外被裁。
+// 修法：right 改成「视口右缘 → 内容列右缘内侧 16PX」的距离，
+//   即 right = 右留白(gutter) + 16PX；gutter 由 app.scss 的列宽公式反推：
+//     500-599  : 列宽 = min(20rem, 100vw)     ⇒ gutter = (100vw - 列宽)/2
+//     600-747  : 列宽 = 100vw - 96            ⇒ gutter 恒 16
+//     748-1199 : 列宽 = min(100vw-280, 720)  ⇒ gutter = max(24, (100vw-952)/2)
+//     ≥1200    : 列宽 = min(100vw-304, 1200) ⇒ gutter = max(32, (100vw-1440)/2)
+//   移动端（<500px）内容列 = 视口宽（gutter 0）⇒ 以下媒体查询一行都不生效，
+//   手机端 FAB 仍是「右下角悬浮、距底 96PX」，行为零变化。
+// 500~599px 档（平板竖屏 / 小窗）：内容列是 app.scss `@media (min-width: 500px)` 里的
+//   居中卡片 —— width:20rem（根字号 min(100vw,400PX)/20 ⇒ 20rem = 400×ui-scale px），
+//   max-width:100% 兜底 ⇒ 列宽 = min(20rem, 100vw)，居中 ⇒ gutter = (100vw - 列宽)/2。
+//   gutter 用 rem 表达（20rem）⇒ 跟随 --ui-scale（界面大小档）一起变；
+//   列被 max-width:100% 钳到视口宽时（特大档 + 窄视口）gutter=0 ⇒ 落到 16PX 下限。
+$fab-right-500: max(16PX, calc((100vw - 20rem) / 2 + 16PX));
+$fab-right-600: 32PX;                                 // = 16(gutter) + 16
+$fab-right-748: max(40PX, calc((100vw - 920PX) / 2)); // = max(24+16, (100vw-952)/2+16)
+$fab-right-1200: max(48PX, calc((100vw - 1408PX) / 2)); // = max(32+16, (100vw-1440)/2+16)
+
+@media (min-width: 500px) and (max-width: 599px) {
+  .fab {
+    right: $fab-right-500;
+  }
+}
+
+@media (min-width: 600px) {
+  .fab {
+    right: $fab-right-600;
+  }
+}
+
+@media (min-width: 748px) {
+  .fab {
+    right: $fab-right-748;
+  }
+}
+
+@media (min-width: 1200px) {
+  .fab {
+    right: $fab-right-1200;
+  }
+}
+
+// 「接下来」块（FlowNextSteps avoidFab）的避让外边距：桌面端 FAB 恒定内缩在
+// 内容列右缘内侧 16PX（上面三档算出来的都是 16PX 内缩），块右缘必须落在
+// FAB 左缘之外 ⇒ margin-right = 16PX(内缩) + 56PX(FAB 宽) + 16PX(让开) = 88PX。
+// 与移动端同一条语义（那边是 32rpx + 72PX ≈ 89px，让开 16px），只是桌面端
+// FAB 相对**内容列**的位置恒定，所以取常数即可。
+// 500~599px 档不必覆盖：基础值 calc(32rpx + 72PX) = 89.07px 与 88PX 只差 1.07px，
+// 而该档 FAB 同样内缩 16PX ⇒ 块右缘与 FAB 左缘仍留 17.07px（> 16px），不重叠。
+@media (min-width: 600px) {
+  .page :global([class*='blockFabSafe']) {
+    margin-right: 88PX;
+  }
 }
 
 /* 分类选择弹层 */
@@ -596,4 +683,47 @@
   display: block;
   font-size: $font-size-xs;
   color: $color-text-tertiary;
+}
+
+.exportHint {
+  display: block;
+  margin: 4rpx 0 12rpx;
+  font-size: $font-size-xs;
+  line-height: 1.5;
+  color: $color-text-tertiary;
+}
+
+/* 深色：选分类按钮的浅橙底配浅色字（1.54:1），改实心底 + 白字 */
+:global(.theme-dark) .entryCatBtn {
+  background: var(--dm-brand-solid, #a82c13);
+  color: #fff;
+}
+
+/* 导入/授权入口（2026-11-27）：放在录入区之后，不抢首屏 */
+.dataTools {
+  margin: 0 $page-padding $spacing-md;
+  padding: $spacing-sm $spacing-md;
+  background: $color-bg-card;
+  border-radius: $radius-lg;
+  border: 1rpx solid $color-card-border;
+}
+
+.dataToolLink {
+  min-width: 44PX; /* 命中区实测补宽：文字链宽度不足 44 */
+  display: inline-flex;
+  align-items: center;
+  /* 命中区：实尺寸 44PX（不用透明外扩） */
+  min-height: 44PX;
+  font-size: $font-size-md;
+  // 深色下品牌实色 #a82c13 只有 2.42:1（实测 rgb(168,44,19) on rgb(33,29,24)）
+  // ⇒ 用 --brand-strong：深色下是浅品牌色（晨光橙 #FFB59A，9.8:1），浅色下是深红。
+  color: var(--brand-strong, #{$color-brand-solid});
+  cursor: pointer;
+}
+
+.dataToolHint {
+  display: block;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  line-height: 1.5;
 }

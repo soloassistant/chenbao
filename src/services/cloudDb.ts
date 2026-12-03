@@ -27,6 +27,21 @@ export interface KvRow {
   value: unknown;
   /** 客户端写入时间戳（epoch ms），跨设备「新者赢」用 */
   clientTs: number;
+  /**
+   * 服务端写入时间戳（epoch ms，取自 user_kv.updated_at）。
+   * G12：client_ts 是**写入设备**的时钟，设备时钟一偏，"新者赢"就判错 ⇒
+   * 拿服务端时间做参照，才能发现时钟偏差（偏差过大时不允许静默覆盖）。
+   * 后端还没返回这一列时为 undefined（兼容旧库：退化回原来的判定）。
+   */
+  serverTs?: number;
+}
+
+/** 把 updated_at（ISO 串或时间戳）转成 epoch ms；拿不到就 undefined */
+function toServerTs(raw: unknown): number | undefined {
+  if (raw == null) return undefined;
+  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : undefined;
+  const parsed = Date.parse(String(raw));
+  return Number.isFinite(parsed) ? parsed : undefined;
 }
 
 /** llm_events.kind 的合法值 */
@@ -50,7 +65,7 @@ function unwrap<T>(res: DbResponse<T>, what: string): T | null {
 export async function kvGetAll(signal?: AbortSignal): Promise<KvRow[] | null> {
   const db = await getCloudDatabase();
   if (!db) return null;
-  let q = db.from('user_kv').select('key, value, client_ts').order('key');
+  let q = db.from('user_kv').select('key, value, client_ts, updated_at').order('key');
   if (signal) q = q.abortSignal(signal);
   const res = await q;
   const rows = unwrap(res, 'kvGetAll');
@@ -61,7 +76,8 @@ export async function kvGetAll(signal?: AbortSignal): Promise<KvRow[] | null> {
     return {
       key: String(row.key || ''),
       value: row.value,
-      clientTs: Number(row.client_ts) || 0
+      clientTs: Number(row.client_ts) || 0,
+      serverTs: toServerTs(row.updated_at)
     };
   });
 }
@@ -70,6 +86,8 @@ export async function kvGetAll(signal?: AbortSignal): Promise<KvRow[] | null> {
 export interface KvVersion {
   key: string;
   clientTs: number;
+  /** 服务端写入时间戳（epoch ms）—— G12：用于估计设备时钟偏差 */
+  serverTs?: number;
 }
 
 /**
@@ -83,7 +101,7 @@ export interface KvVersion {
 export async function kvGetVersions(signal?: AbortSignal): Promise<KvVersion[] | null> {
   const db = await getCloudDatabase();
   if (!db) return null;
-  let q = db.from('user_kv').select('key, client_ts').order('key');
+  let q = db.from('user_kv').select('key, client_ts, updated_at').order('key');
   if (signal) q = q.abortSignal(signal);
   const res = await q;
   const rows = unwrap(res, 'kvGetVersions');
@@ -91,7 +109,11 @@ export async function kvGetVersions(signal?: AbortSignal): Promise<KvVersion[] |
   if (!Array.isArray(rows)) return [];
   return rows.map((r) => {
     const row = r as Record<string, unknown>;
-    return { key: String(row.key || ''), clientTs: Number(row.client_ts) || 0 };
+    return {
+      key: String(row.key || ''),
+      clientTs: Number(row.client_ts) || 0,
+      serverTs: toServerTs(row.updated_at)
+    };
   });
 }
 
@@ -182,11 +204,35 @@ export async function purgeMyH5Data(): Promise<
   return 'ok';
 }
 
-/** 记一条 LLM 用量事件（chat / voice）。只增不改，配额无法被抹掉。 */
-export async function llmEventInsert(kind: LlmEventKind): Promise<boolean> {
+/**
+ * 记一条 LLM 用量事件（chat / voice）。只增不改，配额无法被抹掉。
+ *
+ * 2026-11-15 起带用量明细（model / 输入输出字符数），供后台做 token 用量管理。
+ *
+ * ⚠️ 为什么存**字符数**而不是 token 数：SDK（src/assets/wb-sdk.js）的
+ * `llm.chat.completions.create` 是白名单式构造请求参数，`stream_options` 在整个 SDK 里
+ * 出现 0 次 —— 它不会请求 include_usage，所以流式响应里的 usage 拿不到。
+ * 服务端本身是支持的（实测 `stream_options:{include_usage:true}` 时最后一块带
+ * prompt_tokens/completion_tokens），但客户端 SDK 不给透传口子。
+ * 所以这里如实存字符数，后台按经验系数折算并**标注是估算**，不假装精确。
+ */
+export interface LlmUsageMeta {
+  model?: string;
+  /** 输入侧字符数（系统提示 + 用户消息） */
+  promptChars?: number;
+  /** 输出侧字符数（可见回复，不含 reasoning） */
+  completionChars?: number;
+}
+
+export async function llmEventInsert(kind: LlmEventKind, meta?: LlmUsageMeta): Promise<boolean> {
   const db = await getCloudDatabase();
   if (!db) return false;
-  const res = await db.from('llm_events').insert({ kind });
+  const res = await db.from('llm_events').insert({
+    kind,
+    model: (meta && meta.model) || '',
+    prompt_chars: Math.max(0, Math.round((meta && meta.promptChars) || 0)),
+    completion_chars: Math.max(0, Math.round((meta && meta.completionChars) || 0))
+  });
   return unwrap(res, 'llm_events insert') !== null;
 }
 
@@ -221,6 +267,37 @@ export async function feedbackInsert(input: FeedbackInput): Promise<boolean> {
     page: input.page || ''
   });
   return unwrap(res, 'feedback insert') !== null;
+}
+
+/** 「我的反馈」列表行（2026-11-15）。 */
+export interface MyFeedbackRow {
+  id: number;
+  type: string;
+  content: string;
+  status: string;
+  /** 后台写的答复；空串 = 还没回 */
+  reply: string;
+  created_at: string;
+}
+
+/**
+ * 读当前用户自己提交过的反馈（含后台答复）。
+ *
+ * 不需要任何新后端能力：`feedback_select_own` 策略（owner_id = auth.uid()）早就存在，
+ * 用户本来就能读自己那行。返回 null 表示读不到（未登录/网络），调用方必须区分
+ * 「读失败」与「真的没有」—— 把失败渲染成空态会让用户以为自己的反馈丢了。
+ */
+export async function feedbackListMine(limit = 20): Promise<MyFeedbackRow[] | null> {
+  const db = await getCloudDatabase();
+  if (!db) return null;
+  const res = await db
+    .from('feedback')
+    .select('id, type, content, status, reply, created_at')
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  const rows = unwrap(res, 'feedbackListMine');
+  if (!rows) return null;
+  return Array.isArray(rows) ? (rows as unknown as MyFeedbackRow[]) : [];
 }
 
 /** 注销工单（H5）。owner_id 由 DEFAULT auth.uid() 填充，RLS 只允许插入自己的行。 */

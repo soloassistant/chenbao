@@ -13,6 +13,13 @@
   justify-content: center;
   padding: 0 $spacing-lg;
   background: rgba(0, 0, 0, 0.45);
+  // 2026-11-29：断掉滚动链 —— 弹层开着时滚到遮罩边缘不再带动外层页面。
+  // 背景滚动真正的锁在 utils/scrollRestore.lockBackgroundScroll（overflow:hidden），
+  // 这里只是让遮罩自身不参与滚动传递。
+  overscroll-behavior: contain;
+  // 软键盘弹起时 JS 会给遮罩加 padding-bottom（内联 style），
+  // border-box 才能保证「加了 padding 之后卡片仍在可视区内」而不是把遮罩撑大。
+  box-sizing: border-box;
 }
 
 .card {
@@ -23,6 +30,11 @@
   border-radius: 24rpx;
   box-shadow: $shadow-popup;
   box-sizing: border-box;
+  // 2026-11-29：键盘弹起后可视高度变小，内容高的卡片不能把按钮顶出屏幕 ——
+  // 限高 + 卡片内部可滚。（平时卡片很矮，看不出差别。）
+  max-height: 100%;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .title {

@@ -3,13 +3,22 @@
 .chip {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   padding: 0 $spacing-md;
-  height: 52rpx;
+  height: 44PX;
+  /* 2026-11-28（命中区门禁）：光有 height 不够 —— 父级一旦是 flex 容器，
+     固定 height 仍可能被压到 44px 以下 ⇒ 同时给 min-height 兜底。
+     44PX 是 CSS px（不随 rpx 缩放），320 档也正好 44px。 */
+  min-height: 44PX;
+  min-width: 44PX;
+  box-sizing: border-box;
   font-size: $font-size-sm;
   color: $color-text-secondary;
   background: $color-bg-hover;
   border-radius: $radius-button;
   white-space: nowrap;
+  /* 不许被父级 flex 压扁：压扁后文字被裁、命中区只剩 2px（实测 1280 档 2.2px） */
+  flex-shrink: 0;
   margin-right: $spacing-sm;
   margin-bottom: $spacing-sm;
   transition: all $transition-fast;
@@ -21,6 +30,6 @@
 
 .active {
   color: $color-text-white;
-  background: $color-primary-strong; // 白字 5.26:1（原 #ff7a45 仅 2.59:1；选中态是导航信息必须可读）
+  background: var(--dm-brand-solid, $color-primary-strong); // 白字 5.26:1（原 #ff7a45 仅 2.59:1；选中态是导航信息必须可读）
   font-weight: $font-weight-medium;
 }

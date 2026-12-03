@@ -1,18 +1,18 @@
-import React, { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { PropsWithChildren } from 'react';
 import Taro, { useDidShow } from '@tarojs/taro';
 import Splash from '@/components/Splash';
 // 引导标记读写（拆分后只取布尔/写入函数，不拉入整屏引导组件）
-import { hasOnboarded, hasOnboardedFor, markOnboardedFor } from '@/components/Onboarding/state';
+import { ONBOARD_PENDING_KEY, markOnboardedFor } from '@/components/Onboarding/state';
 import { HELP_EVENT, focusSearchBox, useGlobalHotkeys } from '@/hooks/useHotkeys';
 import { hotkeyRoute } from '@/utils/hotkeys';
 import type { HotkeyId } from '@/utils/hotkeys';
 // 进入门禁：H5/发布版未登录不得进入（微信端身份由微信提供，直接放行）
-import { needsAuthGate, getSession, markGateRedirect, getCloudUserId, hasStoredSession } from '@/services/cloudAuth';
+import { needsAuthGate, getSession, markGateRedirect, getCloudUserId, hasStoredSession, isStoredSessionExpiring, onAuthSessionChange } from '@/services/cloudAuth';
 // 只依赖「同意读写」小模块：三份法务正文（~11 KB gzip）不该为这一个布尔值进首屏包
 import { hasAgreedConsent } from '@/data/legal-consent';
-import { useLanguageStore, dict, STORAGE_KEY as LANG_KEY } from '@/store/language';
-import { useThemeStore, STORAGE_KEY as THEME_KEY } from '@/store/theme';
+import { useLanguageStore, dict, isEnDictLoaded, loadEnDict, STORAGE_KEY as LANG_KEY } from '@/store/language';
+import { applyThemeClass, useThemeModeStore, useThemeStore, useTabBarTheme, STORAGE_KEY as THEME_KEY } from '@/store/theme';
 import { useUiScaleStore, STORAGE_KEY as UI_SCALE_KEY } from '@/store/uiScale';
 import { initCloudSync, subscribeSyncApplied } from '@/services/cloudSync';
 import { syncHealthSyncExclusion } from '@/services/healthConsent';
@@ -21,6 +21,15 @@ import { useUserStore } from '@/store/user';
 import { dismissBootSkeletonAfterPaint } from '@/utils/bootSkeleton';
 import { showBootFailure } from '@/utils/bootFailure';
 import { activatePressable, observePressables } from '@/utils/a11y';
+// 页面滚动位置的保存/恢复（2026-11-29）：改前任何一次路由切换都把滚动位置归零
+import {
+  findScrollContainer,
+  readScrollTop,
+  restoreScrollPosition,
+  routeToScrollKey,
+  saveScrollPosition,
+  watchScrollPosition
+} from '@/utils/scrollRestore';
 import { reportCrash, installH5CrashHandlers } from '@/services/crashReport';
 import type { CrashPayload } from '@/services/crashReport';
 import { clientErrorInsert } from '@/services/cloudDb';
@@ -158,6 +167,18 @@ function syncTabBar(lang: 'zh' | 'en') {
   });
 }
 
+/**
+ * 会话检查超时兜底（ms）：SDK 的 ensure() 在网络黑洞（连接建了但永远不回数据）时
+ * 会一直 pending ⇒ 门禁永远等不到落地。墙能挡住内容，但用户永远转圈。
+ * 取 8s：单次 refresh 往返正常在 1-3s 内（网关长尾 31s 是极端个例），
+ * 8s 仍不回就按「检查未通过」处理。
+ *
+ * ★ 超时 **不等于未登录** ⇒ 不判负、也不自动重定向登录页
+ *   （那会把「能无缝恢复的会话」变成「重新输密码」，2026-10-31 用户实测 #3 的老坑）；
+ *   保持「未确认」（authed=null）⇒ 墙照样挡住受保护内容，迟到的好结果还能自动恢复。
+ */
+const SESSION_CHECK_TIMEOUT_MS = 8000;
+
 function App(props: PropsWithChildren) {
   // 当前路由：用于把**应用外壳**（开屏动画）挡在登录页之外。
   // 实测依据（2026-10-05 浏览器核对）：登录页上确实渲染了 🤖 悬浮球与「点击进入」开屏，
@@ -169,6 +190,14 @@ function App(props: PropsWithChildren) {
   });
   const isLoginPage = route.indexOf('login') >= 0;
   const lang = useLanguageStore((s) => s.lang);
+  // 原生 TabBar 壳层跟随「跟随系统/浅色/深色」（应用级调用，避免从收件箱/日历启动时漏同步）
+  useTabBarTheme();
+
+  // 显示模式在应用根挂一次：页面级 hook 只覆盖了 10 个调用点，其余路由会整页浅色。
+  useEffect(() => {
+    applyThemeClass();
+    return useThemeModeStore.subscribe((state) => applyThemeClass(state.resolved));
+  }, []);
 
   // 应用级合规同意（H5 首启）：未同意前整屏遮罩，覆盖所有 tab 与 AI 悬浮球。
   // 小程序端依赖微信平台隐私弹窗，此处恒为 true 不参与。
@@ -186,53 +215,42 @@ function App(props: PropsWithChildren) {
      小程序端不挂（没有物理键盘，挂上去只是白打代码）。 */
   const [helpOpen, setHelpOpen] = useState(false);
   const [shellReady, setShellReady] = useState(process.env.TARO_ENV !== 'h5');
-  // 首次启动引导（设计稿 p19/p20）：只在 H5 且有真实账号体系时才有意义，
-  // 看过一次就落库，不再骚扰（微信端直接视为已看过）。
-  const [onboarded, setOnboarded] = useState(() => process.env.TARO_ENV !== 'h5' || hasOnboarded());
-  // 当前会话的 uid：引导完成时按账号落库（见下方 effect 与 Onboarding 的 accountKey）
+  // 首启引导：只对「刚完成注册的新用户」弹一次。
+  // 2026-11-25 收口：以前按设备标记 + 账号标记在登录后补弹，老用户换设备/换账号
+  // 都会被再弹一次；产品口径改成「注册成功才弹」。
+  // 传递方式：注册成功时写 onboarding-pending，App 在离开登录页后消费。
+  const [onboarded, setOnboarded] = useState(true); // 默认已看过；只有注册标记会置 false
+  /** 是否已确认「有会话」：门禁异步查会话期间，引导不能抢在登录页前面出现。 */
+  // authed 三态（2026-11-30）：null = 会话恢复中（未知，不盖墙，避免登录用户闪登录墙）；
+  // true = 有会话；false = 明确未登录 ⇒ 全屏门禁墙拦住。weapp 端 needsAuthGate=false，恒 true。
+  const [authed, setAuthed] = useState<boolean | null>(() => (needsAuthGate ? null : true));
+  // 当前会话的 uid：引导完成时按账号落库
   const [onboardUid, setOnboardUid] = useState<string | null>(null);
-  /**
-   * 登录后补一次用户指导（2026-10-30，用户反馈「只有注册有、登录没有」）。
-   *
-   * 上面 useState 只在应用挂载时求值一次，读的是**设备级**标记 —— 于是：
-   *   · 老用户换设备登录 → 本地没标记，但那次挂载可能发生在登录页（不渲染引导），
-   *     登录成功切进来后 state 已定，不会重新判断 → 一次指导都看不到；
-   *   · 同设备换账号登录 → 设备标记还在 → 新账号也永远看不到。
-   * 这里在「离开登录页」时按**账号**再判一次，没看过就补上。
-   * 会话取不到时保持原判断（宁可少弹一次，也不要因为异常把人挡在门外）。
-   */
   useEffect(() => {
     if (process.env.TARO_ENV !== 'h5' || isLoginPage) return;
     let alive = true;
-    let tries = 0;
-    const timers: ReturnType<typeof setTimeout>[] = [];
-    // ⚠️ 2026-10-30 线上实测：这条判定**只跑一次**，而 getSession() 在「刚登录 / 刚刷新」
-    //    那一刻经常还是 null（SDK 的会话恢复有竞态）。一次拿不到就退化成设备级判断
-    //    （hasOnboardedFor(null) → 退回设备标记 true）→ 「登录后补引导」**永远不会弹**，
-    //    真账号 E2E 里 L4/L4b 都是 false 就是这个原因。
-    //    改成最多重试 10 次（约 7 秒）：拿到 uid 再决定，拿不到才沿用设备级。
-    const decide = () => {
-      getCloudUserId()
-        .then((uid) => {
-          if (!alive) return;
-          if (!uid && tries < 10) {
-            tries += 1;
-            timers.push(setTimeout(decide, 700));
-            return;
-          }
-          setOnboardUid(uid);
-          setOnboarded(hasOnboardedFor(uid));
-        })
-        .catch((err) => {
-          console.warn('[App] 引导的账号级判定失败，沿用设备级标记:', err);
-        });
-    };
-    decide();
+    let pending = false;
+    try {
+      pending = Taro.getStorageSync(ONBOARD_PENDING_KEY) === true;
+      if (pending) Taro.removeStorageSync(ONBOARD_PENDING_KEY);
+    } catch {
+      /* 存储不可用：不弹引导，不影响登录 */
+    }
+    if (!pending) return;
+    getCloudUserId()
+      .then((uid) => {
+        if (!alive) return;
+        setOnboardUid(uid);
+        setOnboarded(false);
+      })
+      .catch(() => {
+        if (alive) setOnboarded(false);
+      });
     return () => {
       alive = false;
-      timers.forEach((t) => clearTimeout(t));
     };
   }, [isLoginPage]);
+
   // 外壳左栏导航：H5 + ≥600px 挂载（手机继续用 Taro 底部 tabBar）。
   // 同时给 body 打类，让 app.scss 把 Taro tabBar 关掉并把内容列按断点右移（64/232/240）。
   // 断点从 1200 降到 600 的原因：Taro tabBar 最多 5 项，768 的 iPad 上记账/运动/省钱
@@ -397,6 +415,24 @@ function App(props: PropsWithChildren) {
     };
   }, []);
 
+  /**
+   * 英文词典是动态 chunk（2026-11-19 首屏字节）：英文用户首帧前必须等它，
+   * 否则会先渲染一屏中文、chunk 到了再跳成英文。中文用户 langReady 初始就是 true。
+   */
+  const [langReady, setLangReady] = useState<boolean>(
+    () => !(useLanguageStore.getState().lang === 'en' && !isEnDictLoaded())
+  );
+  useEffect(() => {
+    if (langReady) return;
+    let alive = true;
+    void loadEnDict().then(() => {
+      if (alive) setLangReady(true);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [langReady]);
+
   // 首屏骨架退场（2026-10-29）：骨架写在 src/index.html，是 app 挂载前的唯一可见内容。
   // 这里等两帧（挂载完成 → 真正上屏）再淡出，避免「骨架撤了、界面还没画」的白闪。
   // app 自己的开屏（splash）在这一帧已经渲染，所以用户看到的是 骨架 → 开屏 → 内容，中间不断档。
@@ -414,6 +450,39 @@ function App(props: PropsWithChildren) {
       Taro.eventCenter.off(HELP_EVENT, handleHelpKey);
     };
   }, [handleHelpKey]);
+
+  /* ================================================================== */
+  /* 页面滚动位置：切走时保存、切回时恢复（2026-11-29）                  */
+  /* ================================================================== */
+  /**
+   * 改前行为：**任何一次路由切换都把滚动位置归零**。实测：热点页 `.taro_page`
+   * 滚到 2000 → 跳 `#/pages/report/index` → 跳回 `#/pages/library/index` →
+   * `scrollTop = 0`，而该页 `scrollHeight = 129869`。用户每次返回都要重新滚一遍。
+   *
+   * 原因：Taro H5 的 hash 路由每次跳回都会新建页面实例，浏览器不保留滚动位置；
+   * 而本仓此前全仓 grep `scrollTop / scrollIntoView / scrollRestoration / savedScroll`
+   * 只命中 AI 对话组件内部的消息列表 —— 页面级滚动位置**从来没有被保存过**。
+   *
+   * 现在：切走前记下当前页的 scrollTop，切回后在**内容渲染完成**（scrollHeight 到位）
+   * 再把它设回去。实现见 utils/scrollRestore（rAF 重试 + 硬性超时，不阻塞渲染）。
+   */
+  const scrollKey = routeToScrollKey(route);
+  const scrollKeyRef = useRef(scrollKey);
+  scrollKeyRef.current = scrollKey;
+  const restoreCancelRef = useRef<(() => void) | null>(null);
+
+  /**
+   * 在导航**发生前**把当前页的滚动位置存下来。
+   * 必须赶在 DOM 切换之前：Taro 的 hash 路由是「先 history.replaceState，
+   * 再回调渲染」，所以包在 pushState / replaceState 里正好卡在切换之前。
+   */
+  const captureScroll = useCallback(() => {
+    const key = scrollKeyRef.current;
+    if (!key) return;
+    const el = findScrollContainer(key);
+    if (!el) return;
+    saveScrollPosition(key, readScrollTop(el));
+  }, []);
 
   /**
    * H5 路由跟随 —— **必须自己订阅导航，不能依赖 useDidShow**。
@@ -436,7 +505,12 @@ function App(props: PropsWithChildren) {
   useEffect(() => {
     if (process.env.TARO_ENV !== 'h5' || typeof window === 'undefined') return;
 
-    const syncRoute = () => setRoute(window.location.hash || '');
+    const syncRoute = () => {
+      // 切走前把当前页的滚动位置存下来（hashchange / popstate 路径：
+      // Taro 的监听器先跑，DOM 可能已经切了，但旧页元素还在、scrollTop 还在，照样能取到）
+      captureScroll();
+      setRoute(window.location.hash || '');
+    };
     syncRoute(); // 挂载时对齐一次（首帧的 useState 初值可能已过期，例如门禁重定向发生在首帧之后）
 
     window.addEventListener('hashchange', syncRoute);
@@ -447,6 +521,8 @@ function App(props: PropsWithChildren) {
     type HistoryArgs = Parameters<typeof window.history.pushState>;
     const wrap = (orig: typeof window.history.pushState) =>
       function (this: History, ...args: HistoryArgs) {
+        // ★ 导航前存滚动位置：此刻 DOM 还没切，读到的一定是「离开的那一页」的位置
+        captureScroll();
         const ret = orig.apply(this, args);
         syncRoute(); // replaceState 是同步的，返回时 location.hash 已是新值
         return ret;
@@ -460,7 +536,39 @@ function App(props: PropsWithChildren) {
       window.history.pushState = pushOrig;
       window.history.replaceState = replaceOrig;
     };
-  }, []);
+  }, [captureScroll]);
+
+  /**
+   * 切回某页后还原滚动位置。
+   *
+   * ★ 恢复**必须等数据渲染完成**：内容没到位时设 `scrollTop` 会被浏览器
+   *   夹到当前最大可滚动距离（几乎为 0），等于白设。
+   *   utils/scrollRestore 内部用 requestAnimationFrame 重试并带硬性超时，
+   *   既不阻塞渲染，也不会无限等待（超时即放弃，位置没还原总比卡住首屏好）。
+   */
+  useEffect(() => {
+    if (process.env.TARO_ENV !== 'h5' || typeof window === 'undefined') return;
+    if (!scrollKey || isLoginPage) return;
+    restoreCancelRef.current?.();
+    restoreCancelRef.current = restoreScrollPosition(scrollKey, { timeoutMs: 4000 });
+    return () => {
+      restoreCancelRef.current?.();
+      restoreCancelRef.current = null;
+    };
+  }, [scrollKey, isLoginPage]);
+
+  /**
+   * 实时记录当前页的滚动位置（兜底）。
+   * 「导航前存一次」已经能覆盖绝大多数路径；这一层是为了「离开时旧页元素已经被移除」
+   * 的那种路径也不丢位置（实时记一份，离开时直接用）。
+   */
+  useEffect(() => {
+    if (process.env.TARO_ENV !== 'h5' || typeof window === 'undefined') return;
+    if (!scrollKey) return;
+    const el = findScrollContainer(scrollKey);
+    if (!el) return;
+    return watchScrollPosition(scrollKey, el);
+  }, [scrollKey]);
 
   // 语言变化（含恢复本地选择）时同步 TabBar 文案；延迟执行等 H5 TabBar 渲染就绪，否则刷新后仍为默认文案
   useEffect(() => {
@@ -490,54 +598,125 @@ function App(props: PropsWithChildren) {
     }
   }, []);
 
+  /**
+   * 登录门禁检查（2026-11-30 从 useDidShow 里抽出）：
+   * 未登录且不在登录页 ⇒ reLaunch 回登录页。实现方式是**重定向 + 全屏墙**，
+   * 而不是在 App 里不渲染 children —— 后者会打断 Taro 页面生命周期
+   * （实测抛「没有找到页面实例」并整页白屏，只剩 Tab 栏）。
+   */
+  const runAuthGate = useCallback((currentRoute: string) => {
+    if (!(needsAuthGate && currentRoute && !currentRoute.includes('login'))) return;
+    // 2026-10-31（用户实测 #3）：getSession() 返回 null 有两种完全不同的原因——
+    //   ① 本地无凭据（真未登录 / 会话过期被 SDK abandon 清掉）→ 送登录页正确；
+    //   ② 本地**还存着**凭据但恢复请求网络失败（SDK 保留凭据只置 lastFailure）
+    //      → 送登录页会把能无缝恢复的会话变成「重新输密码」。②先延迟重试
+    //      （2s × 3 次），期间用户停在原页；仍失败才走重定向（网络长尾实测 20-30s，
+    //      3 次重试约 6s，是「抖动」与「真断网」的合理分界）。
+    let gateRetries = 0;
+    // ★ 2026-12-01：会话检查超时兜底（见 SESSION_CHECK_TIMEOUT_MS）。
+    //   timedOut 一旦置位，后续迟到的结果只用于「恢复」，不再走重定向。
+    let timedOut = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const clearTimer = () => {
+      if (timer) { clearTimeout(timer); timer = null; }
+    };
+    const runGateCheck = () => {
+      getSession().then((s) => {
+        clearTimer();
+        if (timedOut) {
+          // 超时之后才姗姗来迟的结果：拿到有效会话就恢复（撤墙），拿不到就维持墙。
+          if (s) setAuthed(true);
+          return;
+        }
+        if (s) { setAuthed(true); return; }
+        setAuthed(false);
+        if (hasStoredSession() && gateRetries < 3) {
+          gateRetries += 1;
+          console.error(`[App] 会话恢复失败（第 ${gateRetries}/3 次重试）——本地凭据还在，不送登录页`);
+          setTimeout(runGateCheck, 2000);
+          return;
+        }
+        if (hasStoredSession()) {
+          console.error('[App] 会话恢复连续 3 次失败，转登录页让用户重新验证');
+        }
+        // ⚠️ 用 reLaunch 而非 redirectTo：前者只 unload 当前页但不清理 tabBar 缓存，
+        // 导致 briefing 页一直留在 DOM 里且带 .taro_page_show.taro_page_stationed，
+        // CSS 规则 `:not(.taro_tabbar_page)` 又不会隐藏 tabBar 页 → 真实访客跳登录后
+        // 视觉上仍看着晨报页、完全登不了录（2026-10-20 CDP 实测）。reLaunch 会同步
+        // 卸载 tabBar 缓存的页面实例，清掉双 stationed 导致的层层叠。
+        // 记一笔「刚刚被门禁送来登录页」：登录页据此跳过自己那次会话检查。
+        // 否则冷启动未登录会连着发两次 POST /.cloud/auth/v1/token（2026-10-28 实测）。
+        markGateRedirect();
+        Taro.reLaunch({ url: '/pages/login/index' }).catch((err) => {
+          // 门禁重定向失败 = 未登录用户仍停留在受保护页，属真故障，必须留痕
+          // （用 console.error：console.warn 会被生产构建剔除）
+          console.error('[App] 门禁重定向登录页失败:', err);
+        });
+      }).catch((err) => {
+        clearTimer();
+        // 会话检查本身失败（网络抖动/后端不可达）⇒ 按「未登录」处理并放行登录墙。
+        // 改前没有 catch：promise 一直 pending ⇒ authed 永远是 null ⇒ 用户既进不去
+        // 也出不来（登录墙只在 authed===false 时出现，null 时不出现）——
+        // 这是「登录还是拦不住」的另一半：门禁对失败是 fail-open。
+        console.error('[App] 会话检查失败:', err);
+        setAuthed(false);
+      });
+      // 超时兜底：给「永不 settle」的检查一个终点。
+      // 判「未确认」而不是「未登录」⇒ 不判负、不重定向，墙照挡（fail-closed）；
+      // 迟到的有效会话仍能自动恢复（见上面的 timedOut 分支）。
+      if (!timer) {
+        timer = setTimeout(() => {
+          timedOut = true;
+          console.error(`[App] 会话检查失败: 超时 ${SESSION_CHECK_TIMEOUT_MS}ms`);
+          setAuthed(null);
+        }, SESSION_CHECK_TIMEOUT_MS);
+      }
+    };
+    runGateCheck();
+  }, []);
+
   // 对应 onShow：感知当前路由（登录门禁与开屏外壳都按它判断）
   useDidShow(() => {
     const pages = Taro.getCurrentPages();
     const current = pages[pages.length - 1];
     const nextRoute = current ? current.route || '' : '';
     setRoute(nextRoute);
-    // 门禁：未登录且不在登录页 → 送回登录页。放在 useDidShow 是因为它覆盖
-    // 「切 tab / 深链 / 冷启动」所有进入路径。
-    // 注意实现方式是**重定向**，而不是在 App 里不渲染 children —— 后者会打断
-    // Taro 的页面生命周期（实测抛「没有找到页面实例」并整页白屏，只剩 Tab 栏）。
-    if (needsAuthGate && route && !route.includes('login')) {
-      // 2026-10-31（用户实测 #3）：getSession() 返回 null 有两种完全不同的原因——
-      //   ① 本地无凭据（真未登录 / 会话过期被 SDK 清掉）→ 送登录页正确；
-      //   ② 本地**还存着**凭据但恢复请求网络失败（SDK 保留凭据只置 lastFailure）
-      //      → 送登录页会把能无缝恢复的会话变成「重新输密码」。②先延迟重试
-      //      （2s × 3 次），期间用户停在原页；仍失败才走重定向（网络长尾实测 20-30s，
-      //      3 次重试约 6s，是「抖动」与「真断网」的合理分界）。
-      let gateRetries = 0;
-      const runGateCheck = () => {
-        getSession().then((s) => {
-          if (s) return;
-          if (hasStoredSession() && gateRetries < 3) {
-            gateRetries += 1;
-            console.error(`[App] 会话恢复失败（第 ${gateRetries}/3 次重试）——本地凭据还在，不送登录页`);
-            setTimeout(runGateCheck, 2000);
-            return;
-          }
-          if (hasStoredSession()) {
-            console.error('[App] 会话恢复连续 3 次失败，转登录页让用户重新验证');
-          }
-          // ⚠️ 用 reLaunch 而非 redirectTo：前者只 unload 当前页但不清理 tabBar 缓存，
-          // 导致 briefing 页一直留在 DOM 里且带 .taro_page_show.taro_page_stationed，
-          // CSS 规则 `:not(.taro_tabbar_page)` 又不会隐藏 tabBar 页 → 真实访客跳登录后
-          // 视觉上仍看着晨报页、完全登不了录（2026-10-20 CDP 实测）。reLaunch 会同步
-          // 卸载 tabBar 缓存的页面实例，清掉双 stationed 导致的层层叠。
-          // 记一笔「刚刚被门禁送来登录页」：登录页据此跳过自己那次会话检查。
-          // 否则冷启动未登录会连着发两次 POST /.cloud/auth/v1/token（2026-10-28 实测）。
-          markGateRedirect();
-          Taro.reLaunch({ url: '/pages/login/index' }).catch((err) => {
-            // 门禁重定向失败 = 未登录用户仍停留在受保护页，属真故障，必须留痕
-            // （用 console.error：console.warn 会被生产构建剔除）
-            console.error('[App] 门禁重定向登录页失败:', err);
-          });
-        });
-      };
-      runGateCheck();
-    }
+    // 门禁：未登录且不在登录页 → 送回登录页（实现抽到 runAuthGate；
+    // H5 的应用内导航由下方「门禁跟随路由」effect 复查，不靠 useDidShow）。
+    runAuthGate(nextRoute);
   });
+
+  // 门禁跟随路由（2026-11-30）：H5 导航不触发 App.useDidShow（实测依据见上方
+  // 路由跟随注释），会话过期后**应用内导航**也必须重新过门禁 ⇒ 每次 route 变化复查。
+  // weapp 端 route 不在这条路径更新（needsAuthGate 也为 false），仍由 useDidShow 覆盖。
+  useEffect(() => {
+    if (process.env.TARO_ENV !== 'h5') return;
+    // ★ 2026-12-01：本地 token 已过期/临近过期 ⇒ **先盖墙再校验**。
+    //   不这么做的话，SDK 刷新会话的那一个网络往返里 authed 还是 true，
+    //   受保护内容可见可点（实测：回退后 150ms 屏幕中心命中的仍是晨报正文）。
+    //   提前量与 SDK 的 isExpiring 一致 ⇒ 只在真要刷新时才盖墙，
+    //   token 有效期内正常导航零闪烁。
+    if (isStoredSessionExpiring()) setAuthed(null);
+    runAuthGate(route);
+  }, [route, runAuthGate]);
+
+  /**
+   * 登录态变化订阅（2026-12-01）：App 层此前**从不订阅** ⇒
+   * ① SDK 因刷新失败 abandon 掉会话（emit SIGNED_OUT）；
+   * ② 用户在另一个标签页登出；
+   * 这两种情况门禁完全不知情，authed 一直是 true，只要不换页就一直放行。
+   *
+   * ★ 忽略 INITIAL_SESSION：SDK 注册监听后会**立即回调一次**，带的是
+   *   `sessions.peek()`——本地存储里的会话对象（access token 可能早已过期）。
+   *   拿它 setAuthed(true) 会在门禁刚判负之后又把墙撤掉 ⇒ 假绿。
+   */
+  useEffect(() => {
+    if (process.env.TARO_ENV !== 'h5') return;
+    return onAuthSessionChange((event, session) => {
+      if (event === 'INITIAL_SESSION') return;
+      setAuthed(!!session);
+    });
+  }, []);
 
   return (
     <>
@@ -551,10 +730,78 @@ function App(props: PropsWithChildren) {
           <DesktopNav />
         </Suspense>
       ) : null}
-      {props.children}
+      {langReady ? props.children : null}
       {/* 应用外壳一律不进登录页：未登录时它既无用又泄漏"应用已就绪"的错觉 */}
       {isLoginPage ? null : (
         <React.Fragment>
+          {/* 登录门禁墙（2026-11-30）：H5 上会话明确判负（authed===false）且不在登录页时全屏拦住。
+              改前门禁只异步 reLaunch，重定向前受保护页已渲染、数据已加载 ⇒ 访客能看能用
+              （用户实测「不登录可以直接进」「热点随时刷新」）。
+              用「盖在 children 之上的全屏层」而不是不渲染 children —— 不渲染会打断 Taro
+              页面生命周期（实测白屏，见 useDidShow 门禁注释）。叠放顺序：压在正文之上、
+              同意层之下（法务先行，新访客先看到同意层）。 */}
+          {/* 登录门禁墙（2026-11-30）：H5 上会话**未确认**（authed !== true：null=检查中 / false=明确未登录）
+              且不在登录页时全屏拦住。
+              改前门禁只异步 reLaunch，重定向前受保护页已渲染、数据已加载 ⇒ 访客能看能用
+              （用户实测「不登录可以直接进」「热点随时刷新」）。
+              用「盖在 children 之上的全屏层」而不是不渲染 children —— 不渲染会打断 Taro
+              页面生命周期（实测白屏，见 useDidShow 门禁注释）。叠放顺序：压在正文之上、
+              同意层之下（法务先行，新访客先看到同意层）。
+              ★ null 态也必须拦：否则 getSession() 一直 pending 时用户能进能点
+              （fail-open），这是「拦住」的关键 —— 不是等判负才拦。 */}
+          {needsAuthGate && authed !== true && !isLoginPage ? (
+            <div
+              role='alertdialog'
+              aria-label='需要登录'
+              style={{
+                position: 'fixed',
+                inset: 0,
+                  zIndex: 'var(--z-auth-gate, 1500)',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '16PX',
+                padding: '24PX',
+                textAlign: 'center',
+                background: 'var(--dm-bg-page, #f7f8fa)',
+                color: 'var(--dm-text-primary, #1c1c1e)'
+              }}
+            >
+              {authed === false ? (
+                <>
+                  <p style={{ margin: 0, fontSize: '16PX', fontWeight: 600 }}>请先登录后再使用</p>
+                  <p style={{ margin: 0, fontSize: '14PX', opacity: 0.75 }}>登录后才能查看你的晨报与数据</p>
+                </>
+              ) : (
+                <p style={{ margin: 0, fontSize: '16PX', fontWeight: 600 }}>正在验证登录状态…</p>
+              )}
+              <button
+                type='button'
+                onClick={() => {
+                  // ★ 2026-12-01：只在**已确认未登录**（authed===false）时才记「门禁送来的」。
+                  //   authed===null 是「检查中 / 检查超时」——会话可能还有效（只是没查出来），
+                  //   这时让登录页自己再查一次，才能无缝恢复；
+                  //   若这里也 markGateRedirect，登录页会跳过自己的会话检查（避免重复 token 请求），
+                  //   用户就被迫重新输密码了（2026-10-31 用户实测 #3 的老坑）。
+                  if (authed === false) markGateRedirect();
+                  void Taro.reLaunch({ url: '/pages/login/index' });
+                }}
+                style={{
+                  minHeight: '44PX',
+                  minWidth: '120PX',
+                  padding: '0 24PX',
+                  border: 'none',
+                  borderRadius: '999PX',
+                  background: 'var(--brand-strong, #c7371a)',
+                  color: '#fff',
+                  fontSize: '16PX'
+                }}
+              >
+                去登录
+              </button>
+            </div>
+          ) : null}
           {/* 2026-10-27：全局 AI 悬浮球已移除。全站唯一的 AI 入口是「我的 → AI 助手」
               （pages/assistant）。理由：它和晨报页底部输入条是同一件事的两个入口，
               两套实现各自维护；收敛成一个页面后，页面上不再有悬浮物遮挡正文。 */}
@@ -566,7 +813,7 @@ function App(props: PropsWithChildren) {
           </Suspense>
           {/* 首启引导：必须等隐私同意之后再挂（两个全屏层叠在一起，用户会点不到下面那层），
               也必须等开屏退场（shellReady），否则引导藏在开屏下面等于没出现。 */}
-          {consentAgreed && shellReady && !onboarded ? (
+          {consentAgreed && shellReady && authed && !onboarded ? (
             // fallback=null：引导只在首启/换账号时出现，此刻 Splash 正盖在上面，占位会闪
             <Suspense fallback={null}>
               <Onboarding

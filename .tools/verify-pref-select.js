@@ -64,9 +64,32 @@ ok('夹具可用（60 条真实抓取）', POOL.length >= 50 && POOL.some((i) =>
 const plain = selectByPreference(POOL, [], 10);
 ok('无偏好 → 返回 limit 条', plain.length === 10);
 const tsSorted = POOL.slice().sort((a, b) => itemTs(b) - itemTs(a));
+// 2026-11-26 口径更新：无偏好时**中文源优先**，组内仍时间倒序（免费档可读性）
+const CJK = /[\u3400-\u9fff]/;
+const zhFirst = (arr) => {
+  const zh = arr.filter((it) => CJK.test(sourceOf(it)));
+  const other = arr.filter((it) => !CJK.test(sourceOf(it)));
+  return zh.concat(other);
+};
+
+const diversify = (list, max) => {
+  const out = [];
+  const seen = new Set();
+  for (const it of list) {
+    if (out.length >= max) break;
+    const src = String(it.source || '');
+    if (seen.has(src)) continue;
+    seen.add(src);
+    out.push(it);
+  }
+  if (out.length < max) for (const it of list) { if (out.length >= max) break; if (!out.includes(it)) out.push(it); }
+  return out;
+};
+
+const expectedPlain = diversify(zhFirst(tsSorted), 10);
 ok(
-  '无偏好 → 顺序等于全池时间倒序（不引入任何"偏好命中"假逻辑）',
-  plain.every((it, i) => it === tsSorted[i])
+  '无偏好 → 中文源在前、组内时间倒序',
+  plain.every((it, i) => it === expectedPlain[i])
 );
 
 // ⚠️ 上面这条在**夹具本身已按时间倒序存放**时是空转的：把 `sorted` 那行排序整个删掉，
@@ -92,8 +115,8 @@ ok(
 );
 const plainShuffled = selectByPreference(POOL_SHUFFLED, [], 10);
 ok(
-  '无偏好 + 打乱输入 → 仍返回时间倒序前 10（抓住"删掉排序"这类变异）',
-  plainShuffled.length === 10 && plainShuffled.every((it, i) => it === tsSorted[i])
+  '无偏好 + 打乱输入 → 仍返回「中文优先 + 时间倒序」前 10',
+  plainShuffled.length === 10 && plainShuffled.every((it, i) => it === expectedPlain[i])
 );
 
 /* ===================== 2. 有偏好：偏好条目确实靠前 ===================== */
@@ -143,8 +166,8 @@ ok(
 // 偏好标签池里没有货 → 不假装命中
 const empty = selectByPreference(POOL, ['不存在的类目'], 3);
 ok(
-  '偏好标签在池里没货 → 退化为时间倒序（不造假命中）',
-  empty.length === 3 && empty.every((it, i) => it === tsSorted[i])
+  '偏好标签在池里没货 → 退化为「中文优先 + 同源去重」（不造假命中）',
+  empty.length === 3 && empty.every((it, i) => it === diversify(zhFirst(tsSorted), 3)[i])
 );
 
 /* ===================== 3. 多样性：同一来源最多 3 条 ===================== */

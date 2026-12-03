@@ -2,7 +2,7 @@ import Taro from '@tarojs/taro'
 import type { Briefing, BriefingIntel, HotspotNews } from '../types'
 import type { UserPrefs } from '../utils/prefs'
 import { fetchWeatherDirect } from '../utils/weather'
-import { evaluatePriceAlerts, type PricedItem, type PriceAlert } from '../utils/price'
+import { type PriceAlert } from '../utils/price'
 import { categoryOf } from '../utils/categoryLabel'
 import { selectByPreference, type PrefSelectItem } from '../utils/prefSelect'
 import { mixExploration } from '../utils/exploreMix'
@@ -11,6 +11,7 @@ import { readProfileSettings } from './localProfile'
 import { invoke, isWeapp } from './dataSource'
 import { chatViaCloudLlm, extractViaCloudLlm, typewriter, cloudLlmChat } from './cloudLlm'
 import { recordUsage } from '../utils/usageLog'
+import { isVisitorState, mockFallbackAllowed, mockFallbackDeniedError, visitorDataDeniedError } from '../utils/visitorGuard'
 
 /** 热点数据来源元信息（服务端 /api/hotspot 附带，mock/真机路径为 null） */
 export interface HotspotMeta {
@@ -47,6 +48,34 @@ const degradedListeners = new Set<(actions: string[]) => void>()
  *  注释与**它自身的行为**一致，矛盾在于**调用路径把他当 mock**。
  *  新增本地模块时请同步维护本表。 */
 const REAL_LOCAL_ACTIONS = new Set(['getLibrary', 'shopping', 'confirmItem', 'getUsage'])
+
+/**
+ * 访客态判定（2026-11-30）。
+ *
+ * **只对 H5 生效**（`process.env.TARO_ENV === 'h5'`）：小程序端身份由微信提供，
+ * 不用这里判。注意不能用 `!isWeapp` —— 那会把 alipay/tt/swan 一并算进来，
+ * 而 CI 只构建 h5+weapp，发现不了这个差异。
+ *
+ * 「访客」= **明确未登录**，不是「后端不可达」：SDK 没就绪 / 断网时返回 false，
+ * 离线用户仍按原样拿到演示数据 + 诚实的降级提示（这是既有行为，不改）。
+ *
+ * cloudAuth 用**动态 import**：它是 SDK 装载层，静态 import 会被打进所有端的首屏包体，
+ * 而这里只在**已经要降级**的罕见路径上才需要它。
+ */
+async function isVisitor(): Promise<boolean> {
+  if (process.env.TARO_ENV !== 'h5') return false
+  try {
+    const { getSession, isCloudReady } = await import('./cloudAuth')
+    const ready = await isCloudReady()
+    if (!ready) return false
+    const session = await getSession()
+    return isVisitorState({ ready, hasSession: !!session })
+  } catch {
+    // 取不到会话 ≠ 未登录：宁可放行（保持离线可用），也不要因为一次网络抖动
+    // 就把已登录用户当成访客（那会让内容突然消失，比现在更糟）。
+    return false
+  }
+}
 
 function emitDegraded(): void {
   const snapshot = Array.from(degradedActions)
@@ -131,11 +160,68 @@ export interface HotspotPayload {
 /** 内存缓存 + in-flight 去重：并发调用共用同一个请求；完成后按 TTL 复用。 */
 let hotspotCache: { at: number; payload: HotspotPayload | null } | null = null
 let hotspotInFlight: Promise<HotspotPayload | null> | null = null
+/** 热点载荷「代次」：每次强制刷新 +1。先发出的请求晚到时不得把新数据覆盖回旧的。 */
+let hotspotGeneration = 0
 
 /** 取热点载荷（带缓存与 in-flight 去重）。**并发调用只发一轮请求。 */
 /** 清热点缓存：用户改了「资讯来源」开关后必须调，否则 5 分钟内仍拿旧过滤结果。 */
 export function resetHotspotCache(): void {
   hotspotCache = null
+}
+
+/**
+ * 强制取新（2026-11-19）：GH Actions 的 30 分钟 cron 实测常被排队到 8 小时一次，
+ * 只靠「同源副本 35 分钟内不查远端」的惰性逻辑，用户一整天看到的都是同一份。
+ * 手动刷新/定时轮询走这里：清内存缓存 + 给跨域源加时间戳绕开 HTTP 缓存，
+ * 两份里取 updatedAt 更新的那份；都失败返回 null，保留现有列表（不清空、不误导）。
+ */
+export async function refreshHotspotPayload(): Promise<HotspotPayload | null> {
+  const gen = ++hotspotGeneration
+  hotspotCache = null
+  hotspotInFlight = null
+  // ★ 2026-11-27（用户实测「刷新没反应」）：原先**并行**发同源 + 跨域两个请求，
+  //   页面要等**两个都回来**才出结果。而线上这两个 URL 其实是**同一个文件**
+  //   （copy-assets 就是从 gh-pages 拷的同源副本）⇒ 跨域那次纯属白付往返；
+  //   更要命的是跨域被墙/慢时要**等满 4s 超时**才回落 ⇒ 用户点了刷新，
+  //   4 秒内看不到任何反馈 ⇒ 表现为「点了没反应」。
+  //   改法与首屏路径（loadHotspotPayload）一致：**先取同源，够新就不问跨域**。
+  const same = await fetchHotspotJson(SAME_ORIGIN_HOTSPOT_URL)
+  const sameTs = same?.updatedAt ? Date.parse(same.updatedAt) : NaN
+  const sameUsable = !!same && same.items.length > 0
+  const sameFresh =
+    sameUsable && (!Number.isFinite(sameTs) || Date.now() - sameTs < HOTSPOT_FRESH_MS)
+  let picked: HotspotPayload | null = sameUsable ? same : null
+  if (!sameFresh) {
+    // 同源缺失或已过期：再问跨域实时源（本地预览 / 自托管时它才是更新的那份）。
+    // 只给跨域实时源加时间戳：同源静态文件带 query 在部分托管上会 404 / 回落 index.html，
+    // 而它本来只在重新发布时才会变，绕缓存对它没有意义。
+    const live = await fetchHotspotJson(`${LIVE_HOTSPOT_URL}?t=${Date.now()}`)
+    if (live && live.items.length) {
+      picked = !picked
+        ? live
+        : !picked.updatedAt || !live.updatedAt
+          ? live
+          : Date.parse(live.updatedAt) > Date.parse(picked.updatedAt)
+            ? live
+            : picked
+    }
+  }
+  if (!picked) {
+    // 两份都没有可用内容：最后试本地后端聚合接口（带后端部署时才有）
+    const local = await fetchHotspotJson(LOCAL_API_HOTSPOT_URL)
+    if (local && local.items.length) picked = local
+  }
+  if (!picked) return null
+  const filtered = applySourcePrefs(picked)
+  if (!filtered) return null
+  // 期间又点了一次刷新：这一份已经是旧的，不写缓存（否则旧数据会盖掉新数据）
+  if (gen !== hotspotGeneration) return null
+  hotspotCache = { at: Date.now(), payload: filtered }
+  // 元信息也必须在这一条路径里更新，否则用户点了刷新、列表换了、顶部「更新于」还是旧时间
+  hotspotMeta = filtered.updatedAt
+    ? { updatedAt: filtered.updatedAt, stale: !!filtered.stale, sources: filtered.sources }
+    : null
+  return filtered
 }
 
 /** 来源开关的**唯一收口点**（2026-11-02）。放在缓存写入之前，这样：
@@ -165,6 +251,7 @@ export function getHotspotPayload(): Promise<HotspotPayload | null> {
     return Promise.resolve(hotspotCache.payload)
   }
   if (!hotspotInFlight) {
+    const gen = hotspotGeneration
     hotspotInFlight = loadHotspotPayload().then(
       (payload) => {
         // U-05：失败（payload=null）不能进缓存，否则用户点「重试」拿到的还是那份失败结果，
@@ -174,7 +261,8 @@ export function getHotspotPayload(): Promise<HotspotPayload | null> {
           return null
         }
         const filtered = applySourcePrefs(payload)
-        hotspotCache = { at: Date.now(), payload: filtered }
+        // 加载途中用户点了刷新：这份是旧代次，不能回写缓存
+        if (gen === hotspotGeneration) hotspotCache = { at: Date.now(), payload: filtered }
         hotspotInFlight = null
         return filtered
       },
@@ -193,13 +281,22 @@ export function getHotspotVideos(): HotspotNews[] {
   return (hotspotCache && hotspotCache.payload && hotspotCache.payload.videos) || []
 }
 
-/** 拉一份热点 JSON 并归一。失败/结构不对返回 null（调用方换下一个源）。 */
+/** 拉一份热点 JSON 并归一。网络/结构失败返回 null；**成功但空列表返回 items:[]**。
+ *
+ *  2026-11-20：以前 `items.length === 0` 也返回 null，于是「源正常但没有内容」与
+ *  「源全挂了」在下游无法区分 —— 热点页会把空列表当成云端故障，亮出
+ *  「云端功能暂不可用，当前为本地演示数据」并塞入 mock。空与失败必须是两种状态。 */
 async function fetchHotspotJson(url: string): Promise<HotspotPayload | null> {
+  // 2026-11-22：跨域源没有超时，一条挂起的请求会经 in-flight 去重放大成整会话阻塞
+  // （热点空壳、日历添加后不刷新、晨报情报区块消失）。4s 拿不到就当失败，
+  // 由调用方回落到同源快照 —— 已有数据绝不为了等远端而丢掉。
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), 4000) : null
   try {
-    const res = await fetch(url)
+    const res = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined)
     if (!res.ok) return null
     const payload = await res.json()
-    if (!Array.isArray(payload.items) || payload.items.length === 0) return null
+    if (!Array.isArray(payload.items)) return null
     // 信任边界：服务端聚合 JSON 未逐字段校验，在此收口为 HotspotNews。
     // ⚠️ 必须逐条归一 tags/summary（2026-10-24 审计）：资讯库页直接
     // `item.tags.some(...)` / `item.tags.forEach(...)`，任一条目缺 tags 就是
@@ -223,6 +320,8 @@ async function fetchHotspotJson(url: string): Promise<HotspotPayload | null> {
     }
   } catch {
     return null
+  } finally {
+    if (timer) clearTimeout(timer)
   }
 }
 
@@ -240,20 +339,26 @@ async function fetchHotspotJson(url: string): Promise<HotspotPayload | null> {
  * 只有烘焙副本过期（发布后未再构建）才付第 2 个（远端跨域）。 */
 async function loadHotspotPayload(): Promise<HotspotPayload | null> {
   const same = await fetchHotspotJson(SAME_ORIGIN_HOTSPOT_URL)
-  if (same) {
+  if (same && same.items.length) {
     const ts = same.updatedAt ? Date.parse(same.updatedAt) : NaN
     if (!Number.isFinite(ts) || Date.now() - ts < HOTSPOT_FRESH_MS) {
       // 同源这份够新鲜（或没有时间戳可判）⇒ 不用再问远端
       return same
     }
+    // 同源过期：先把已有数据交出去，再后台升级。
+    // 以前这里串行 await 远端，跨域挂起时用户看到的是一整片空壳，手里的 413 条全浪费。
+    void refreshHotspotPayload().catch(() => null)
+    return same
   }
   const live = await fetchHotspotJson(LIVE_HOTSPOT_URL)
-  if (live) {
-    // 两份都有时间戳时取新的；同源无时间戳但内容可用时，优先同源（省跨域依赖）
-    if (!same || !same.updatedAt || !live.updatedAt) return live.updatedAt ? live : same
+  if (live && live.items.length) {
+    // 同源为空时直接被 live 取代；两份都有内容再比时间戳
+    if (!same || !same.items.length) return live
+    if (!same.updatedAt || !live.updatedAt) return live.updatedAt ? live : same
     return Date.parse(live.updatedAt) > Date.parse(same.updatedAt) ? live : same
   }
   if (same) return same
+  if (live) return live
   return fetchHotspotJson(LOCAL_API_HOTSPOT_URL)
 }
 
@@ -343,6 +448,9 @@ export async function chatCloudStream(
  *  只在开发机存在，线上必然不可达 —— 因此它只是 ② 级兜底，不再是主路径。 */
 const LLM_PROXY_BASE = 'http://localhost:8138'
 async function callLocalAI<T>(name: string, data?: Record<string, unknown>): Promise<T | null> {
+  // 本地 LLM 代理只在开发机存在（localhost:8138）。生产 H5 打过去必然超时/被浏览器拦，
+  // 用户要多等一轮才看到降级；直接跳过，让上层立即走 mock + DemoDataHint（诚实降级）。
+  if (process.env.NODE_ENV !== 'development') return null
   try {
     const isExtract = name === 'extract'
     const url = isExtract ? `${LLM_PROXY_BASE}/extract` : `${LLM_PROXY_BASE}/`
@@ -389,12 +497,15 @@ async function callChatOrExtract<T>(name: string, data?: Record<string, unknown>
 /**
  * H5 端晨报的降价提醒（P-01 时机② 晨报生成时）：
  * 读 mock 购物清单里已有的价格记录，按 utils/price.ts 的同一规则比对心理价位，失败降级为空数组。
+ *
+ * ⚠️ 2026-12-01：改为复用 data/getBriefing 的**同一个** collect 实现（去重回写 + 当日缓存都在里面）。
+ * 改前这里自己调 evaluatePriceAlerts ⇒ 不回写已提醒价、不读当日缓存
+ * ⇒ 与 mock 晨报那份分叉：走这条兜底时同一价位会重复提醒、刷新即消失。
  */
 async function loadMockPriceAlerts(): Promise<PriceAlert[]> {
   try {
-    const shopModule = await import('../data/shopping')
-    const items = shopModule.default({ action: 'list' }) as unknown as PricedItem[]
-    return evaluatePriceAlerts(Array.isArray(items) ? items : [])
+    const mod = await import('../data/getBriefing')
+    return mod.collectMockPriceAlerts()
   } catch (err) {
     console.warn('[Cloud] price alerts failed:', err)
     return []
@@ -487,6 +598,12 @@ export async function callFunction<T = unknown>(
         return selectForDisplay(payload.items, prefs, payload.items.length) as T
       }
       hotspotMeta = null
+      // 2026-11-30：访客（明确未登录）不得拿到 src/data/getHotspot.ts 的
+      // 5 条写死假新闻 + 假配图 —— 那是以真实资讯形态出现的**编造内容**，
+      // 不是「降级」。后端不可达/离线仍按原样给演示数据 + 诚实横幅。
+      if (await isVisitor()) {
+        throw visitorDataDeniedError('getHotspot')
+      }
       markDegraded('getHotspot')
       const mockModule = await import('../data/getHotspot')
       return mockModule.default() as T
@@ -565,6 +682,14 @@ export async function callFunction<T = unknown>(
         return ai
       }
       console.warn(`[Cloud] all AI paths unavailable, fallback to mock: ${name}`)
+      // 2026-11-30：访客不得拿到 src/data/chat.ts 的写死兜底 ——
+      // 它的 handleNewsQuery() 会把 src/data/getHotspot.ts 的 5 条假新闻
+      // 写成「今天值得看的热点」，那是编造内容。
+      // extract 的 mock **不拦**：它已是诚实失败（空产出 + note 说明原因），
+      // 且被 verify-honesty-sample.js 的 E1–E7 逐条锁死。
+      if (name === 'chat' && (await isVisitor())) {
+        throw visitorDataDeniedError('chat')
+      }
       markDegraded(name)
       const mockModule = await import(`../data/${name}`)
       return mockModule.default(data) as T
@@ -578,6 +703,13 @@ export async function callFunction<T = unknown>(
       return viaCloud
     } catch (err) {
       console.warn(`[Cloud] ${name} via cloud rpc failed, fallback to mock:`, err)
+    }
+    // 2026-11-30：通用兜底**只允许**读本机真实数据的 action（REAL_LOCAL_ACTIONS）。
+    // 其余 src/data/<name>.ts 里是**假成功**（createOrder 的假订单、updateSettings 的
+    // 假 openid、login 的假档案、deleteAccount 的假 {deleted:true}）—— 一旦有人删掉
+    // api.ts 里的 !isWeapp 分流就会把假成功发给访客。故此处直接拒绝，不再动态 import。
+    if (!mockFallbackAllowed(name, REAL_LOCAL_ACTIONS)) {
+      throw mockFallbackDeniedError(name)
     }
     markDegraded(name)
     const mockModule = await import(`../data/${name}`)
@@ -700,7 +832,10 @@ export async function apiAiNewsFilter(
     } catch (err) {
       console.warn('[Cloud] aiFilter via cloud.llm failed, try local endpoint:', err);
     }
-    // 最后兜底：本地 static-server 预览路径（开发态）。生产环境纯静态托管 ⇒ 该路由不存在 ⇒ 404 ⇒ null。
+    // 最后兜底：本地 static-server 预览路径，**仅开发态**。
+    // 生产是纯静态托管，这个路由不存在：实测 POST 回 405，而且用户要白等一轮。
+    // 直接返回 null，让调用方立刻弹失败提示（诚实降级）。
+    if (process.env.NODE_ENV !== 'development') return null;
     try {
       const res = await fetch('/api/news/ai-filter', {
         method: 'POST',

@@ -1,0 +1,395 @@
+/* 词汇记忆页（百词斩式）—— 2026-11-27 学习页重组新增。
+   视觉基调沿用 learnDetail 的卡牌（同一套 token），但配色跟着语种 accent 走。 */
+@use '@/styles/variables.scss' as *;
+
+.page {
+  min-height: 100vh;
+  padding-bottom: 48rpx;
+  box-sizing: border-box;
+}
+
+.topBar {
+  display: flex;
+  align-items: center;
+  gap: $spacing-md;
+  padding: $spacing-md $page-padding $spacing-sm;
+}
+
+.backButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 4rpx;
+  flex: 0 0 auto;
+  /* 命中区改实尺寸 44PX：透明外扩会压到旁边的进度条（见 papers 页同款修复） */
+  min-height: 44PX;
+  min-width: 44PX;
+
+  /* 返回控件贴页面左/上边缘时，2px 外描边会被 .taro_page 的 overflow 裁掉
+     （与 learn/search/ledger/shopping 等页同款覆盖；改前本文件漏了这条，
+     键盘 Tab 到返回键时外描边被裁掉一半，焦点环看不见 ⇒ 焦点位置不可辨） */
+  &[data-pressable]:focus-visible {
+    outline-offset: -2PX;
+  }
+}
+
+.backIcon {
+  font-size: 34rpx;
+  line-height: 1;
+  color: $color-text-tertiary;
+}
+
+.backText {
+  font-size: $font-size-sm;
+  color: $color-text-tertiary;
+}
+
+/* 语种切换（2026-12-02）：进错语种不用退回学习页重进 */
+.langTabs {
+  display: flex;
+  gap: $spacing-xs;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.langTab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  // ⚠️ 命中区不能只有文字宽：320 视口下「英语」只有 36px < 44px（真浏览器实测）。
+  //   横向一排三个语种 ⇒ 视口越窄越挤 ⇒ 命中区必须给足下限。
+  //   下限必须写 CSS px（大写 PX）：rpx 会随视口缩放，320 下 88rpx 只有 37.5px。
+  //   放不下就横向滚动（.langTabs 已 overflow-x: auto）。
+  min-width: 44PX;
+  min-height: 44PX;
+  padding: 0 $spacing-sm;
+  border-radius: $radius-button;
+  border: 2rpx solid $color-card-border;
+  background: $color-bg-card;
+  white-space: nowrap;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+}
+
+.langTabActive {
+  border-color: transparent;
+}
+
+.langTabText {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
+.langTabActive .langTabText {
+  color: #fff;
+}
+
+/* 单词书切换（2026-12-02 单词书维度）：词汇页可就地换词书 */
+.wordBookTabs {
+  display: flex;
+  gap: $spacing-xs;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.wordBookTab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  // 命中区下限 44 CSS px（rpx 会随视口缩放 ⇒ 320 视口下 88rpx 只有 37.5px）
+  min-width: 44PX;
+  min-height: 44PX;
+  padding: 0 $spacing-sm;
+  border-radius: $radius-button;
+  border: 2rpx solid $color-card-border;
+  background: $color-bg-card;
+  white-space: nowrap;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+}
+
+.wordBookTabActive {
+  border-color: transparent;
+}
+
+.wordBookTabText {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
+.wordBookTabActive .wordBookTabText {
+  color: #fff;
+}
+
+.wordBookName {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  flex: 0 0 auto;
+}
+
+.progressWrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  min-width: 0;
+}
+
+.progressTrack {
+  flex: 1;
+  height: 12rpx;
+  border-radius: 999rpx;
+  background: $color-bg-hover;
+  overflow: hidden;
+}
+
+.progressFill {
+  height: 100%;
+  border-radius: 999rpx;
+}
+
+.progressText {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  flex: 0 0 auto;
+}
+
+.combo {
+  flex: 0 0 auto;
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
+.cardWrap {
+  margin: $spacing-lg $page-padding 0;
+}
+
+.card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 480rpx;
+  padding: $spacing-xl $spacing-lg;
+  background: $color-bg-card;
+  border-radius: $radius-xl;
+  border: 1rpx solid $color-card-border;
+  box-sizing: border-box;
+}
+
+.cardFlipped {
+  background: var(--brand-soft, $color-bg-card);
+}
+
+.cardFront,
+.cardBack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: $spacing-sm;
+  width: 100%;
+}
+
+.cardTerm {
+  font-size: 56rpx;
+  font-weight: $font-weight-bold;
+  color: $color-text-primary;
+  text-align: center;
+}
+
+.cardReading {
+  font-size: $font-size-md;
+  color: $color-text-secondary;
+}
+
+.cardMeaning {
+  font-size: 40rpx;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+  text-align: center;
+}
+
+.cardExample {
+  font-size: $font-size-md;
+  color: $color-text-secondary;
+  text-align: center;
+}
+
+.cardExampleCn {
+  font-size: $font-size-sm;
+  color: $color-text-tertiary;
+  text-align: center;
+}
+
+/* 发音按钮（2026-12-02）：端不支持该语种时不渲染
+   ⇒ 命中区给足 44PX，且独立于卡牌点击（stopPropagation） */
+.speakBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44PX;
+  min-width: 44PX;
+  padding: 0 $spacing-sm;
+  border-radius: $radius-button;
+  background: $color-bg-hover;
+  cursor: pointer;
+}
+
+.speakBtnText {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
+.flipHint {
+  margin-top: $spacing-md;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.flipHintStandalone {
+  display: block;
+  margin: $spacing-lg $page-padding 0;
+  text-align: center;
+  font-size: $font-size-sm;
+  color: $color-text-tertiary;
+}
+
+/* 四档评分按钮：百词斩的核心。顺序按「遗忘 → 秒记」，从左到右越来越肯定 */
+.gradeRow {
+  display: flex;
+  gap: $spacing-sm;
+  margin: $spacing-lg $page-padding 0;
+}
+
+.gradeBtn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* 命中区：实尺寸 44PX（不用透明外扩，避免相邻按钮互相抢点击） */
+  min-height: 88rpx;
+  padding: 0 $spacing-xs;
+  border-radius: $radius-button;
+  cursor: pointer;
+}
+
+.gradeText {
+  font-size: $font-size-sm;
+  color: #fff;
+  text-align: center;
+}
+
+.gradeForgot {
+  background: #d9534f;
+}
+
+.gradeHard {
+  background: #e08b2a;
+}
+
+.gradeGood {
+  background: #3a9d5d;
+}
+
+.gradeEasy {
+  background: #2f7fd1;
+}
+
+.finishCard {
+  margin: $spacing-xl $page-padding 0;
+  padding: $spacing-xl $spacing-lg;
+  background: $color-bg-card;
+  border-radius: $radius-xl;
+  border: 1rpx solid $color-card-border;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: $spacing-sm;
+}
+
+.finishIcon {
+  font-size: 72rpx;
+  line-height: 1;
+}
+
+.finishTitle {
+  font-size: $font-size-xl;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.finishSub {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+  text-align: center;
+}
+
+.statsRow {
+  display: flex;
+  align-items: center;
+  margin-top: $spacing-md;
+}
+
+.statItem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 160rpx;
+}
+
+.statDivider {
+  width: 1rpx;
+  height: 48rpx;
+  background: $color-border;
+  margin: 0 $spacing-md;
+}
+
+.statNum {
+  font-size: $font-size-xl;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.statLabel {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.finishActions {
+  display: flex;
+  gap: $spacing-sm;
+  margin-top: $spacing-lg;
+  width: 100%;
+}
+
+.primaryBtn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 88rpx;
+  border-radius: $radius-button;
+  background: $color-brand-solid;
+  cursor: pointer;
+}
+
+.primaryBtnText {
+  font-size: $font-size-md;
+  color: #fff;
+}
+
+.ghostBtn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 88rpx;
+  border-radius: $radius-button;
+  background: $color-bg-hover;
+  cursor: pointer;
+}
+
+.ghostBtnText {
+  font-size: $font-size-md;
+  color: $color-text-secondary;
+}

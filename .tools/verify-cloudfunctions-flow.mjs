@@ -1254,7 +1254,183 @@ async function caseGetBriefing() {
     const briefings = cloud.__docs('briefings');
     eq('只落库 1 条晨报', briefings.length, 1);
     eq('落库归属 7 点档用户', briefings[0].openid, OWNER);
-    ok('未配置模板 ID 时不调用 openapi（不假装推送）', cloud.__called('unsupported', 'openapi').length === 0, json(cloud.__called('unsupported')));
+    ok('未配置模板 ID 时不调用 openapi（不假装推送）', cloud.__called('unsupported', 'openapi.subscribeMessage.send').length === 0, json(cloud.__called('unsupported')));
+  }
+}
+
+/* ================================================================== *
+ * 10.5 推送偏好（X3）：服务端真的按偏好「决定推不推」与「决定推什么」
+ *
+ * ★ 改前行为：偏好只存不用 —— chat 云函数把 dndStart/dndEnd/weekendQuiet/pushFreq/modules
+ *   写进 user_prefs，getBriefing 从不读它 ⇒ 免打扰/周末安静/数量三档/模块开关全是装饰。
+ * ★ 改后行为：定时路径据此决定推不推，晨报载荷据此裁内容。
+ * ================================================================== */
+
+/** 纯逻辑模块（与 index.js 同一个文件 ⇒ 门禁验的就是线上跑的那份） */
+const pushPrefs = createRequire(path.join(FN_DIR, 'getBriefing', 'index.js'))('./pushPrefs');
+
+/** 造一个「距今 ±1 小时」的免打扰窗口：无论跑测当天是周几、几点，都必然覆盖当前时刻 */
+function dndWindowAroundNow() {
+  const now = Date.now();
+  const hhmm = (ms) => {
+    const d = new Date(ms);
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  };
+  return { dndStart: hhmm(now - 3600000), dndEnd: hhmm(now + 3600000) };
+}
+
+/** 下一个指定星期几的 10:00（周末判定的确定性测试用） */
+function dateOnDow(dow) {
+  const d = new Date();
+  d.setDate(d.getDate() + ((dow - d.getDay() + 7) % 7));
+  d.setHours(10, 0, 0, 0);
+  return d;
+}
+
+async function casePushPrefs() {
+  currentCase = '推送偏好（X3）';
+
+  /* ---- A. 纯逻辑：注入固定日期与时刻，不依赖跑测当天的星期 ---- */
+  {
+    const sat = dateOnDow(6);
+    const mon = dateOnDow(1);
+    const at = (s) => new Date(`2026-12-07T${s}:00`);
+
+    eq('免打扰：01:00 落在 22:00–07:00 内（跨零点）',
+      pushPrefs.isInDndWindow({ dndStart: '22:00', dndEnd: '07:00' }, at('01:00')), true);
+    eq('免打扰：23:30 落在 22:00–07:00 内（跨零点）',
+      pushPrefs.isInDndWindow({ dndStart: '22:00', dndEnd: '07:00' }, at('23:30')), true);
+    eq('免打扰：12:00 不在 22:00–07:00 内',
+      pushPrefs.isInDndWindow({ dndStart: '22:00', dndEnd: '07:00' }, at('12:00')), false);
+    eq('免打扰：起止相同 = 不设免打扰',
+      pushPrefs.isInDndWindow({ dndStart: '08:00', dndEnd: '08:00' }, mon), false);
+    eq('免打扰：没设置过（缺字段）⇒ 不命中',
+      pushPrefs.isInDndWindow({ weekendQuiet: true }, mon), false);
+
+    eq('周末免打扰：周六命中', pushPrefs.isQuietWeekend({ weekendQuiet: true }, sat), true);
+    eq('周末免打扰：周一不命中', pushPrefs.isQuietWeekend({ weekendQuiet: true }, mon), false);
+    eq('周末免打扰：开关没开 ⇒ 周六也不命中', pushPrefs.isQuietWeekend({}, sat), false);
+
+    eq('没有偏好记录 ⇒ 不安静（保持改前行为，不替用户猜）', pushPrefs.isPushQuiet(null, sat), false);
+    eq('免打扰时段内 ⇒ 安静',
+      pushPrefs.isPushQuiet({ dndStart: '00:00', dndEnd: '23:59' }, mon), true);
+
+    eq('清洗：旧 schema 字段（pushEnabled/pushTime）与未知字段被丢弃',
+      pushPrefs.sanitizeServerPrefs({ pushEnabled: true, pushTime: '07:30', pushFreq: 'low' }), { pushFreq: 'low' });
+    eq('清洗：非法时间格式被丢弃（合法字段保留）',
+      pushPrefs.sanitizeServerPrefs({ dndStart: '25:99', dndEnd: '07:00' }), { dndEnd: '07:00' });
+    eq('清洗：全部字段非法 ⇒ null（= 没有有效偏好）',
+      pushPrefs.sanitizeServerPrefs({ dndStart: '25:99' }), null);
+    eq('清洗：modules 只收白名单四键',
+      pushPrefs.sanitizeServerPrefs({ modules: { weather: false, bogus: true } }), { modules: { weather: false } });
+
+    const items = (n) => Array.from({ length: n }, (_, i) => ({ id: `i${i}` }));
+    eq('数量档位：较少 = 3 条',
+      pushPrefs.applyIntelPrefs({ intelItems: items(12) }, { pushFreq: 'low' }).intelItems.length, 3);
+    eq('数量档位：适中 = 5 条',
+      pushPrefs.applyIntelPrefs({ intelItems: items(12) }, { pushFreq: 'mid' }).intelItems.length, 5);
+    eq('数量档位：较多 = 10 条（= webSearch 的 INTEL_DAILY_LIMIT，不再裁剪）',
+      pushPrefs.applyIntelPrefs({ intelItems: items(12) }, { pushFreq: 'high' }).intelItems.length, 10);
+    eq('数量档位：未登记档位 ⇒ 不裁剪（宁可保持现状也不猜阈值）',
+      pushPrefs.applyIntelPrefs({ intelItems: items(12) }, {}).intelItems.length, 12);
+
+    eq('模块：资讯关掉 ⇒ 条目清空',
+      pushPrefs.applyIntelPrefs({ intelItems: items(5), weather: { text: '晴' } }, { modules: { news: false } }).intelItems.length, 0);
+    eq('模块：天气关掉 ⇒ weather 键消失',
+      'weather' in pushPrefs.applyIntelPrefs({ intelItems: items(5), weather: { text: '晴' } }, { modules: { weather: false } }), false);
+    eq('模块：资讯与天气都关掉 ⇒ 不用拉情报',
+      pushPrefs.shouldAttachIntel({ modules: { news: false, weather: false } }), false);
+    eq('模块：只关资讯 ⇒ 仍要拉（天气还要用）',
+      pushPrefs.shouldAttachIntel({ modules: { news: false } }), true);
+    const shaped = pushPrefs.applyBriefingModules(
+      { events: [{ id: 'e1' }], todos: [{ id: 't1' }], weeklyReview: { todosDone: 3 } },
+      { modules: { events: false, review: false } }
+    );
+    eq('模块：日程关掉 ⇒ 晨报不带日程', shaped.events.length, 0);
+    eq('模块：待办是独立模块 ⇒ 不受日程开关影响', shaped.todos.length, 1);
+    eq('模块：复盘关掉 ⇒ 不带 weeklyReview', 'weeklyReview' in shaped, false);
+    eq('模块：没有偏好 ⇒ 原样返回',
+      pushPrefs.applyBriefingModules({ events: [{ id: 'e1' }] }, null).events.length, 1);
+
+    // 推送文案：关闭的模块**整句不提**（说「0 个日程」= 编事实）
+    const withEvents = { events: [{ id: 'e1' }, { id: 'e2' }], todos: [{ id: 't1' }] };
+    eq('推送文案：模块全开 ⇒ 日程与待办都提',
+      pushPrefs.pushSummaryText(withEvents, null), '你有 2 个日程、1 项待办');
+    eq('推送文案：日程模块关掉 ⇒ 整句不提日程（而不是报 0 个）',
+      pushPrefs.pushSummaryText(withEvents, { modules: { events: false } }), '你有 1 项待办');
+  }
+
+  /* ---- B. 集成：定时路径遇免打扰 ⇒ 不下发订阅消息 ---- */
+  {
+    const dnd = dndWindowAroundNow();
+    const seed = {
+      users: [{ _id: 'u-a', openid: OWNER, briefingTime: '07:30', subscribeAccepted: true }],
+      user_prefs: [{ _id: 'p-a', openid: OWNER, dndStart: dnd.dndStart, dndEnd: dnd.dndEnd }],
+      briefings: [], events: [], todos: [], items: [], shopping: [], usage: []
+    };
+    process.env.SUBSCRIBE_TEMPLATE_ID = 'tpl-test';
+    try {
+      const { cloud, main } = boot('getBriefing', { context: { OPENID: '' }, seed });
+      const r = await capture(() => main({ Type: 'Timer', TriggerName: 'brief07', Cron: '0 30 7 * * * *' }));
+      const res = noThrow('免打扰时定时路径不抛错', r);
+      eq('免打扰时段内不下发订阅消息', cloud.__called('unsupported', 'openapi.subscribeMessage.send').length, 0);
+      eq('免打扰命中单独计数（不是失败）', res.quiet, 1);
+      eq('免打扰时晨报照常生成落库（用户打开 App 仍看得到）', cloud.__docs('briefings').length, 1);
+      ok('免打扰时不写 pushedAt（当天非免打扰时段重跑仍可补推）',
+        !cloud.__docs('briefings')[0].pushedAt, json(cloud.__docs('briefings')[0]));
+    } finally {
+      delete process.env.SUBSCRIBE_TEMPLATE_ID;
+    }
+  }
+
+  /* ---- C. 对照：没有偏好记录 ⇒ 照常尝试下发 ---- */
+  {
+    const seed = {
+      users: [{ _id: 'u-a', openid: OWNER, briefingTime: '07:30', subscribeAccepted: true }],
+      briefings: [], events: [], todos: [], items: [], shopping: [], usage: []
+    };
+    process.env.SUBSCRIBE_TEMPLATE_ID = 'tpl-test';
+    try {
+      const { cloud, main } = boot('getBriefing', { context: { OPENID: '' }, seed });
+      const r = await capture(() => main({ Type: 'Timer', TriggerName: 'brief07', Cron: '0 30 7 * * * *' }));
+      const res = noThrow('对照组定时路径不抛错', r);
+      eq('没有偏好记录 ⇒ 照常尝试下发订阅消息', cloud.__called('unsupported', 'openapi.subscribeMessage.send').length, 1);
+      eq('没有偏好记录 ⇒ 不计入免打扰', res.quiet, 0);
+    } finally {
+      delete process.env.SUBSCRIBE_TEMPLATE_ID;
+    }
+  }
+
+  /* ---- D. 集成：模块开关在服务端生效 ---- */
+  {
+    const base = {
+      users: [{ _id: 'u-a', openid: OWNER, briefingTime: '07:30' }],
+      events: [{ _id: 'e-a', openid: OWNER, title: '今天的会', startTime: `${todayStr()} 10:00`, status: 'confirmed' }],
+      todos: [{ _id: 't-a', openid: OWNER, title: '我的待办', status: 'confirmed', dueDate: `${todayStr()} 18:00` }],
+      items: [], shopping: [], briefings: [], usage: []
+    };
+    // 关掉日程/复盘/资讯
+    const offSeed = Object.assign({}, base, {
+      user_prefs: [{ _id: 'p-a', openid: OWNER, modules: { events: false, review: false, news: false } }]
+    }, cacheSeed(true));
+    const off = noThrow('带模块偏好的晨报生成不抛错', await capture(() => boot('getBriefing', { seed: offSeed }).main({})));
+    eq('日程模块关掉 ⇒ 晨报不带日程', off.events.length, 0);
+    eq('待办是独立模块 ⇒ 不受日程开关影响', off.todos.map((t) => t._id), ['t-a']);
+    ok('复盘模块关掉 ⇒ 不带 weeklyReview', off.weeklyReview === undefined, json(off.weeklyReview));
+    ok('资讯模块关掉 ⇒ 情报条目为空',
+      !!off.intel && Array.isArray(off.intel.intelItems) && off.intel.intelItems.length === 0,
+      json(off.intel && off.intel.intelItems));
+
+    // 对照：模块全开
+    const onSeed = Object.assign({}, base, {
+      user_prefs: [{ _id: 'p-a', openid: OWNER, modules: { weather: true, events: true, news: true, review: true } }]
+    }, cacheSeed(true));
+    const on = noThrow('模块全开时晨报生成不抛错', await capture(() => boot('getBriefing', { seed: onSeed }).main({})));
+    eq('模块全开 ⇒ 日程照常带（对照）', on.events.length, 1);
+    ok('模块全开 ⇒ 复盘照常带（对照）', on.weeklyReview !== undefined && on.weeklyReview !== null, json(on.weeklyReview));
+    ok('模块全开 ⇒ 资讯照常带（对照）',
+      !!on.intel && Array.isArray(on.intel.intelItems) && on.intel.intelItems.length > 0,
+      json(on.intel && on.intel.intelItems && on.intel.intelItems.length));
   }
 }
 
@@ -1824,10 +2000,38 @@ async function caseStaticAlignment() {
   // 不在文档清单里但同样覆盖。识别依据与 audit-identity 保持同款（两处判据必须同步改）：
   // collection('redeemCodes') 与 _.pull 在 deleteAccount 源码内同时出现。
   const pullCovered = /collection\('redeemCodes'\)[\s\S]*?_\.pull\(/.test(src) ? ['redeemCodes'] : [];
+
+  // 2026-11-29：deleteAccount 还有**独立删除分支**（不在 collections 数组里）：
+  //   refund_attempts 走 `collection('refund_attempts').where({ openid: OPENID }).remove()`。
+  //   它不在数组里，是因为**本文件**的写入点扫描器认不出「openid 写在调用处 meta 里」的写入形态
+  //   （refundOrder 的写入是 `add({ data: Object.assign({ _id: meta.refundNo }, meta) })`，
+  //     openid 在**调用处**的 meta 里，不在这段代码片段内）
+  //   ⇒ 塞进数组会被下面「注销清单里没有写错名字 / 无写入点的集合」判成假红（实测 382/1）。
+  //   但它**确实是**注销覆盖 ⇒ 本断言必须认得这条分支，否则会把正确的修复报成「漏删」。
+  //   识别口径与 .tools/audit-identity.mjs 的 branchCovered 同源（两处判据必须同步改）：
+  //   同一源文件里出现 collection('X') + where({…openid…}) + remove()。
+  //   ⚠️ 这里比 audit-identity 的同款正则多一个 \b：那边判的是「注销有没有覆盖」
+  //   （要豁免 login_sessions 这种**按哈希归属**的集合 ⇒ openidHash 也算数）；
+  //   这边判的是「有没有按 openid 写入」⇒ 必须与写入点扫描器同口径（都用 \bopenid\b），
+  //   否则 openidHash 会被误当成 openid ⇒ 一旦哪个集合改成存 openid 原文，门禁会假绿。
+  const branchCovered = [];
+  for (const m of src.matchAll(/collection\('([^']+)'\)\s*\.where\(\{[^}]*\bopenid\b[^}]*\}\)\s*\.remove\(\)/g)) {
+    if (!listed.includes(m[1]) && !branchCovered.includes(m[1])) branchCovered.push(m[1]);
+  }
+  ok('deleteAccount 的独立删除分支（where({openid}).remove()）被识别为已覆盖',
+    branchCovered.length > 0 && branchCovered.every((c) => found.has(c)),
+    `branchCovered=${branchCovered.join(', ') || '(无)'}｜found=${[...found].join(', ')}`);
+
   ok('redeemCodes 的 pull 分支存在且被识别为已覆盖（usedBy 是数组成员，remove 语义够不着）',
     pullCovered.length === 1 && found.has('redeemCodes'), json({ pullCovered, found: [...found] }));
 
-  const missing = [...found].filter((c) => !listed.includes(c) && !GLOBAL_COLLECTIONS.has(c) && !pullCovered.includes(c));
+  const missing = [...found].filter(
+    (c) =>
+      !listed.includes(c) &&
+      !GLOBAL_COLLECTIONS.has(c) &&
+      !pullCovered.includes(c) &&
+      !branchCovered.includes(c)
+  );
   ok(
     '所有按 openid 写入的集合都已登记进注销清单',
     missing.length === 0,
@@ -1855,6 +2059,7 @@ const SCENARIOS = [
   ['订单族', caseOrders],
   ['shopping', caseShopping],
   ['getBriefing', caseGetBriefing],
+  ['推送偏好（X3）', casePushPrefs],
   ['chat', caseChat],
   ['extract', caseExtract],
   ['webSearch', caseWebSearch],

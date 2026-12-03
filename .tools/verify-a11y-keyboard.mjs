@@ -61,7 +61,93 @@ assert('A3c 修饰键让路守卫在（metaKey/ctrlKey/altKey/shiftKey）', a11y
 assert('A4 Enter 与 Space 都能激活', a11y.includes("'Enter'") && a11y.includes("' '"));
 assert('A5 焦点在子节点时向上找可操作祖先（View 里套 Text 也能用）', a11y.includes("closest('[data-pressable]')") || a11y.includes('closest(') );
 assert('A6 App 挂了全局 keydown 代理且只在 H5 生效', appSrc.includes('activatePressable(e)') && appSrc.includes('window.addEventListener(\'keydown\''));
-assert('A7 焦点环用 :focus-visible（鼠标点击不闪框）', /\[data-pressable\]:focus-visible/.test(scss) && /outline:\s*2PX/.test(scss));
+/* ───────────── A7. 焦点环：从「验形」升级到「验意」（2026-11-28） ─────────────
+ * 改前 A7 只判「源码里出现过 outline: 2PX」—— 只看**形状**不看**意图**：
+ * 把颜色换成与页面底同色（#faf6f0）照样绿，但那种焦点环用户根本看不见。
+ * 现在验三件事：
+ *   ① 用 :focus-visible（鼠标点击不闪框）；
+ *   ② 宽度 ≥2PX（看得见的粗细）；
+ *   ③ 颜色**显式声明**且不是浏览器默认值（outline-color 初始值是 currentColor、
+ *      outline-width 初始 0 ⇒「没写」和「写了但看不见」长得一样，必须显式排除）。
+ *
+ * ⚠️ 真实渲染出来的焦点环对比度由另一扇门守着（真浏览器）：
+ *    .tools/verify-contrast-render.mjs 的「焦点环」组 —— 那里量的是渲染后的
+ *    outlineColor 与它背后真实背景的比值（阈值 3.0，WCAG 2.2 §1.4.11）。
+ *    本组是**静态**的（CI 的 verify:a11y-keyboard 只跑 --no-browser），只负责
+ *    「源码里别把焦点环改回看不见的样子」。
+ */
+const stripScssComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+
+/** 从 SCSS 里抽出「焦点环规则」：选择器含 focus-visible 且规则体里有 outline */
+function focusRingRules(src) {
+  const s = stripScssComments(src);
+  const out = [];
+  const re = /([^{}]*focus-visible[^{}]*)\{([^{}]*)\}/g;
+  for (const m of s.matchAll(re)) {
+    const body = m[2];
+    const sh = /(^|[;{])\s*outline:\s*([^;}]+)/.exec(body);
+    const lw = /outline-width:\s*([^;}]+)/.exec(body);
+    const ls = /outline-style:\s*([^;}]+)/.exec(body);
+    const lc = /outline-color:\s*([^;}]+)/.exec(body);
+    const off = /outline-offset:\s*([^;}]+)/.exec(body);
+    // 简写 `outline: 2PX solid var(--x)` 优先（仓库既有写法）；退化时认分写形式
+    let width = NaN, style = null, color = null;
+    if (sh) {
+      const p = /^(\d+(?:\.\d+)?)(PX|px|rpx)?\s+([A-Za-z-]+)\s+(.+)$/i.exec(sh[2].trim());
+      if (p) { width = parseFloat(p[1]); style = p[3]; color = p[4].trim(); }
+    } else {
+      if (lw) width = parseFloat(lw[1]);
+      if (ls) style = ls[1].trim();
+      if (lc) color = lc[1].trim();
+    }
+    if (width === 0 && !lw && !sh) continue; // 规则体里没有 outline ⇒ 不是焦点环规则
+    out.push({
+      selector: m[1].trim().split('\n').pop().trim(),
+      width, style, color,
+      offset: off ? parseFloat(off[1]) : 0
+    });
+  }
+  return out;
+}
+
+const ringRules = focusRingRules(scss);
+// 浏览器默认焦点色的取值（outline-color 的初始值是 currentColor；宽度初始 0）
+const DEFAULT_OUTLINE_COLORS = ['currentcolor', 'inherit', 'initial', 'unset', 'revert', '-webkit-focus-ring-color', 'auto'];
+const ringBad = [];
+for (const r of ringRules) {
+  const bad = [];
+  if (!Number.isFinite(r.width) || r.width < 2) bad.push(`宽度=${r.width}(需 ≥2)`);
+  if (!r.style || ['none', 'hidden'].includes(String(r.style).toLowerCase())) bad.push(`样式=${r.style}`);
+  if (!r.color) bad.push('颜色未声明');
+  else if (DEFAULT_OUTLINE_COLORS.includes(String(r.color).toLowerCase())) bad.push(`颜色是浏览器默认值(${r.color})`);
+  if (bad.length) ringBad.push(`${r.selector}: ${bad.join('/')}`);
+}
+assert('A7 焦点环用 :focus-visible、宽度 ≥2PX、颜色显式声明且不是浏览器默认值',
+  /\[data-pressable\]:focus-visible/.test(scss) && ringRules.length >= 3 && ringBad.length === 0,
+  ringBad.join(' | ') || `只找到 ${ringRules.length} 条焦点环规则（需 ≥3）`);
+
+// A7b：焦点环颜色必须引用 --brand-strong，**不能**是 --brand。
+// 依据（2026-11-28 真 Chrome 实测）：浅色下 --brand（sunrise #FF7A45）压页面底 #faf6f0 只有
+// 2.40:1（压纯白 2.59:1），低于 WCAG 2.2 §1.4.11「UI 组件/状态指示 ≥3:1」；
+// --brand-strong（sunrise #C7371A）有 4.59:1。深色下 --brand-strong = theme.onDark（8.92:1）。
+// ⚠️ 判「引用 --brand-strong」而不是判具体色值：色值会随主题预设变，变量名不会。
+const ringColorBad = ringRules.filter((r) => {
+  const c = String(r.color || '').toLowerCase();
+  const usesBrandStrong = c.includes('--brand-strong');
+  const usesPlainBrand = /var\(\s*--brand\s*[,)]/.test(c);
+  return !usesBrandStrong || usesPlainBrand;
+});
+assert('A7b 焦点环颜色引用 --brand-strong 而不是 --brand（浅色 2.40:1 → 4.59:1）',
+  ringColorBad.length === 0,
+  ringColorBad.map((r) => `${r.selector}: ${r.color}`).join(' | '));
+
+// A7c：三处焦点环的颜色表达式必须**完全一致**。
+// 改前 tabbar 那处写 `var(--brand, #ff7a45)`、另两处写 `var(--brand, #c7371a)` —— 同一条
+// 「焦点环」规则两种回退色，在没定义 --brand 的页面（登录/官网）上露馅。
+const ringColors = [...new Set(ringRules.map((r) => String(r.color || '').trim()))];
+assert('A7c 三处焦点环的颜色表达式完全一致（防 tabbar 那处又写回 #ff7a45 回退色）',
+  ringRules.length >= 3 && ringColors.length === 1, ringColors.join(' || '));
+
 // ★ 2026-10-29 第二轮：自动识别可点击元素。
 //   手工 `pressableProps` 只覆盖了 3 处，全站 239 处 onClick 里 236 处仍是「只有鼠标能用」。
 //   识别信号是「这个 Taro 元素自己注册过原生 click」—— 靠包装一次 addEventListener 记录。
@@ -112,7 +198,6 @@ assert(
   /@mixin hit-expand\(/.test(varsScss) && /background:\s*transparent;/.test(varsScss)
 );
 
-const stripScssComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
 /** 取某个选择器在文件里的**所有**规则体（同名选择器可能出现在多个上下文里） */
 function ruleBlocks(src, sel) {
   const s = stripScssComments(src);
@@ -134,42 +219,67 @@ function ruleBlocks(src, sel) {
 }
 
 const TOUCH = [
+  // 2026-11-19：这 8 个控件用 hit-expand-min(44px) —— rpx 外扩在 320 视口会缩水
+  //   （4rpx≈1.7px，34px 高的按钮只到 38px），命中下限必须锚在 CSS px。
+  ['src/pages/login/index.module.scss', '.tab', 'minpx', '登录通道页签'],
+  ['src/pages/login/index.module.scss', '.dialBtn', 'minpx', '登录一键拨号'],
+  ['src/pages/login/index.module.scss', '.codeBtn', 'minpx', '登录获取验证码'],
+  ['src/pages/mine/index.module.scss', '.subButton', 'hitminv', '会员订阅按钮'],
+  ['src/pages/mine/index.module.scss', '.promoEntry', 'hitmin', '会员促销码入口'],
+  ['src/pages/calendar/index.module.scss', '.syncButton', 'minpx', '日历导出/同步'],
+  ['src/pages/calendar/index.module.scss', '.qaBtn', 'minpx', '日历快速添加'],
+  ['src/pages/inbox/index.module.scss', '.addButton', 'hitminv', '收件箱添加'],
   // 2026-11-11：#64 把翻月箭头从「透明外扩」改成「实际盒子 88rpx（44px）」——
   //   两种都是合法做法（视觉不变 + 热区达标），判据认『盒子』这一种。
-  ['src/pages/calendar/index.module.scss', '.navButton', 'box', '日历翻月'],
-  ['src/pages/calendar/index.module.scss', '.cell', 'min', '日历日期格'],
-  ['src/pages/library/index.module.scss', '.aiEditBtn', 'hit', '设置 兴趣/清除/重置统计'],
-  ['src/pages/library/index.module.scss', '.sourceEntry', 'hit', '来源⚙'],
-  ['src/pages/trade/index.module.scss', '.wlTab', 'pseudo', '行情自选页签'],
-  ['src/pages/trade/index.module.scss', '.backBtn', 'pseudo', '行情返回条'],
+  ['src/pages/calendar/index.module.scss', '.navButton', 'boxpx', '日历翻月'],
+  ['src/pages/calendar/index.module.scss', '.cell', 'minpx', '日历日期格'],
+  ['src/pages/library/index.module.scss', '.aiEditBtn', 'minpx', '设置 兴趣/清除/重置统计'],
+  ['src/pages/library/index.module.scss', '.sourceEntry', 'minpx', '来源⚙'],
+  // 2026-11-19：交易页 8 处从「伪元素外扩」改成「实尺寸 44」。页签间隙只有 2–4PX，
+  // 外扩必然与相邻页签重叠（点哪个取决于层叠顺序），所以判据改成认「实尺寸 44」。
+  ['src/pages/trade/index.module.scss', '.wlTab', 'minpx', '行情自选页签'],
+  ['src/pages/trade/index.module.scss', '.backBtn', 'minpx', '行情返回条'],
+  ['src/pages/trade/index.module.scss', '.toolTab', 'minpx', '行情底部工具页签'],
+  ['src/pages/trade/index.module.scss', '.toolPanel .segBtn', 'minpx', '行情计算方向'],
   ['src/pages/inbox/index.module.scss', '.modeTab', 'hit', '收件箱模式页签'],
   ['src/pages/inbox/index.module.scss', '.extractButton', 'hit', '收件箱提取按钮'],
-  ['src/pages/learn/index.module.scss', '.langTab', 'hit', '学习语言页签'],
-  ['src/pages/learn/index.module.scss', '.backButton', 'hit', '学习返回条'],
-  ['src/pages/sxm/index.module.scss', '.tab', 'hit', '省心买页签'],
-  ['src/pages/mine/index.module.scss', '.avatarEdit', 'hit', '头像编辑'],
-  ['src/pages/ledger/index.module.scss', '.backButton', 'hit', '记账返回条'],
+  ['src/pages/learn/index.module.scss', '.langTab', 'minpx', '学习语言页签'],
+  ['src/pages/learn/index.module.scss', '.backButton', 'minpx', '学习返回条'],
+  ['src/pages/sxm/index.module.scss', '.tab', 'minpx', '省心买页签'],
+  // 2026-11-21：.avatarEdit 是 avatarBtn 内的纯文字标签（无 onClick），不再单独计入控件；
+  // 旧外扩与 featureTile 相交，已改由外层按钮承担热区。
+  ['src/pages/ledger/index.module.scss', '.backButton', 'minpx', '记账返回条'],
   ['src/pages/shopping/index.module.scss', '.backButton', 'hit', '购物返回条'],
-  ['src/pages/search/index.module.scss', '.backButton', 'hit', '搜索返回条'],
-  ['src/pages/sport/index.module.scss', '.backRow', 'hit', '运动返回条'],
-  ['src/pages/notify/index.module.scss', '.back', 'hit', '通知返回条'],
+  ['src/pages/search/index.module.scss', '.backButton', 'minpx', '搜索返回条'],
+  ['src/pages/sport/index.module.scss', '.backRow', 'minpx', '运动返回条'],
+  ['src/pages/notify/index.module.scss', '.back', 'boxpx', '通知返回条'],
 ];
 const touchBad = [];
 for (const [file, sel, mode, why] of TOUCH) {
   const blocks = ruleBlocks(read(file), sel);
   const ok = blocks.some((body) =>
-    mode === 'hit'
-      ? /@include\s+hit-expand\(/.test(body)
-      : mode === 'min'
-        ? /min-height:\s*88rpx/.test(body)
-        : mode === 'box'
-          ? /width:\s*88rpx/.test(body) && /height:\s*88rpx/.test(body)
-          : /&::before[\s\S]*?background:\s*transparent/.test(body)
+    mode === 'hitmin'
+      ? /@include\s+hit-expand-min\(\s*44PX/.test(body)
+      : mode === 'hitminv'
+        ? /@include\s+hit-expand-min\(\s*44PX/.test(body) && /overflow:\s*visible/.test(body)
+      : mode === 'hit'
+        ? /@include\s+hit-expand(?:-min)?\(/.test(body)
+        : mode === 'min'
+          ? /min-height:\s*88rpx/.test(body)
+          : mode === 'minpx'
+            // 实尺寸 44：横排元素用 height（如返回条），可增长的元素用 min-height
+            ? /(min-)?height:\s*44PX/.test(body)
+          : mode === 'box'
+            ? /width:\s*88rpx/.test(body) && /height:\s*88rpx/.test(body)
+            : mode === 'boxpx'
+              // 2026-11-20：翻月钮改实尺寸 44PX（rpx 在 320 会缩到 38）
+              ? /width:\s*44PX/.test(body) && /height:\s*44PX/.test(body)
+              : /&::before[\s\S]*?background:\s*transparent/.test(body)
   );
   if (!ok) touchBad.push(`${why}(${sel})`);
 }
 assert(
-  `A14 ${TOUCH.length} 个 <44px 控件都按「视觉不变、热区 ≥44」处理（hit-expand / min-height / 透明伪元素）`,
+  `A14 ${TOUCH.length} 个 <44px 控件都按「视觉不变、热区 ≥44」处理（hit-expand-min / hit-expand / min-height / 实尺寸 44 / 透明伪元素）`,
   touchBad.length === 0,
   touchBad.join(' | ')
 );
@@ -506,6 +616,11 @@ if (NO_BROWSER) {
       return out;
     };
     const hasSrc = (m) => (m.getAttribute('src') || '').length > 0;
+    // 降级占位：SafeImage 加载失败会卸载 <img> 换成这个稳定锚点。
+    // 断言不能只认「必须有图解码成功」——外部图源 404/TLS 失败时页面行为是正确的（占位），
+    // 判据要区分「正确降级」与「破图直接露出」。
+    const fallbacks = [...document.querySelectorAll('[class*="newsCard"] [class*="safe-image-fallback"]')]
+      .filter(laidOut).length;
     let cardImgs = pickImgs();
     let srcCount = cardImgs.filter(hasSrc).length;
     let imgOk = cardImgs.filter((m) => hasSrc(m) && m.naturalWidth > 0).length;
@@ -516,8 +631,10 @@ if (NO_BROWSER) {
       imgOk = cardImgs.filter((m) => hasSrc(m) && m.naturalWidth > 0).length;
     }
     const firstImg = cardImgs.find(hasSrc) || cardImgs[0];
+    // 真破图：浏览器已放弃（complete）但仍无尺寸；还在下载的不算。
+    const broken = cardImgs.filter((m) => hasSrc(m) && m.complete && m.naturalWidth === 0).length;
     return JSON.stringify({ nodes, textLen: txt.length, cards: cards.length, titled, labelled,
-      imgCards, cardImgs: cardImgs.length, srcCount, imgOk,
+      imgCards, cardImgs: cardImgs.length, srcCount, imgOk, fallbacks, broken,
       trace: trace.join(','),
       imgSample: firstImg ? String(firstImg.getAttribute('src') || '').slice(0, 80) : '',
       overlay: !!document.getElementById('wb-boot-failure'),
@@ -533,8 +650,10 @@ if (NO_BROWSER) {
     pageShape.cards >= 10 && pageShape.titled === pageShape.cards, shapeText);
   assert('B-2d 卡片里至少 3 个可点击元素带非空 aria-label（读屏有名字可念）',
     pageShape.labelled >= 3, shapeText);
-  assert('B-2e 至少 1 张卡片配图有真实 src 且 naturalWidth > 0（不是破图/占位）',
-    pageShape.imgOk >= 1, shapeText);
+  assert('B-2e 配图要么有解码成功的图，要么已降级为显式占位（不允许空洞）',
+    pageShape.imgOk >= 1 || pageShape.fallbacks >= 1, shapeText);
+  assert('B-2f 没有「浏览器已放弃但仍留在 DOM 里」的破图',
+    pageShape.broken === 0, shapeText);
 
   // B5：输入框能正常取得焦点（让路逻辑不能把输入框也一起 ban 掉）。
   // ⚠️ 这一条必须跑在「按 Enter 切页」之前：切页后 DOM 换了一茬，
@@ -652,3 +771,4 @@ console.log('\n键盘可达性门禁');
 for (const r of rows) console.log(`  ${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.ok ? '' : '  → ' + r.detail}`);
 console.log(`\n${fail === 0 ? `PASS ${pass} / FAIL 0（共 ${rows.length} 条）` : `PASS ${pass} / FAIL ${fail}（共 ${rows.length} 条）`}`);
 process.exit(fail === 0 ? 0 : 1);
+

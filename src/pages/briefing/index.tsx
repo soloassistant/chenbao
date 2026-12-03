@@ -10,13 +10,14 @@ import IntelGroupCard, { IntelItemRow } from '@/components/IntelGroupCard';
 import SafeImage from '@/components/SafeImage';
 import HabitGuardBar from '@/components/HabitGuardBar';
 import PlanProposalCard from '@/components/PlanProposalCard';
+import { nextId, readPlan, writePlan } from '@/data/dailyPlan';
 import { BriefingSkeleton } from '@/components/Skeleton';
 import BurstBanner from '@/components/BurstBanner';
 import { NAV_MAIN, NAV_MORE, type Item as NavItem } from '@/components/DesktopNav';
 import { recordBriefingArchive } from '@/utils/briefingArchive';
 import { matchWatchItems } from '@/utils/intelWatch';
 import { readWatchKeywords } from '@/utils/intelWatchStore';
-import { resolveIntelGroups, safeMediaUrl } from '@/utils/intelGroups';
+import { resolveIntelGroups, resolveIntelGroupTitle, safeMediaUrl } from '@/utils/intelGroups';
 import type { IntelSourceRef } from '@/utils/intelGroups';
 import { formatPlayCount } from '@/utils/videoNews';
 import type { VideoNewsItem } from '@/utils/videoNews';
@@ -42,10 +43,11 @@ import {
 } from '@/utils/permission';
 import type { LocateFailReason } from '@/utils/permission';
 import { useUserStore } from '@/store/user';
-import { brandVars, useThemeStore } from '@/store/theme';
+import { brandVars, useThemeStore, useThemeMode, themeModeClass } from '@/store/theme';
 import { dayKey, formatEventTime } from '@/utils/date';
 import { logActivity } from '@/utils/activityLog';
 import { computeAdaptive } from '@/utils/adaptive';
+import { formatAlert } from '@/utils/price';
 import { sceneByHour, splitTtsChunks, startSpeak, stopSpeak } from '@/utils/tts';
 import {
   beginReadSession,
@@ -66,7 +68,8 @@ import type { LangKey } from '@/store/language';
 import { readPrefs } from '@/utils/prefs';
 import shareCover from '@/assets/share-cover.png';
 // 订阅模板 id 集中配置（上线三件事）：空串 = 未配置，promptSubscribe 内部 noop
-import { SUBSCRIBE_TEMPLATE_ID } from '@/config/subscribe';
+import { SUBSCRIBE_CONFIGURED, SUBSCRIBE_TEMPLATE_ID } from '@/config/subscribe';
+import FlowNextSteps from '@/components/FlowNextSteps';
 import styles from './index.module.scss';
 
 const isWeapp = process.env.TARO_ENV === 'weapp';
@@ -93,6 +96,30 @@ const r2r = (n: number): string => `${(n / DESIGN_PX_PER_REM).toFixed(5)}rem`;
 const BRIEFING_CACHE_KEY = 'briefingDailyCache';
 /** X8 连读徽章 storage key：{ last: 'YYYY-MM-DD', count: n }，进页即记当天 */
 const BRIEF_STREAK_KEY = 'mb-brief-streak';
+
+/**
+ * F92：收藏 → 待办（2026-11-21）。
+ * 晨报的「收藏精选」此前只展示，看完即止；这里给它一个出口。
+ * 与其他写路径一致：writePlan 会吞掉 storage 异常，必须**回读**确认真的落盘，
+ * 否则「已加入待办」就是假的。
+ */
+function addDigestAsTodo(text: string): 'ok' | 'duplicate' | 'fail' {
+  const title = text.trim().slice(0, 60);
+  if (!title) return 'fail';
+  const plan = readPlan();
+  // 幂等：同一收藏重复点击不再塞第二条（用户看不到 id，只能按标题+来源判重）
+  if (plan.todos.some((item) => item.title === title && item.source === '晨报收藏')) return 'duplicate';
+  const todo = {
+    id: nextId('todo'),
+    title,
+    status: 'confirmed' as const,
+    source: '晨报收藏',
+    createTime: new Date().toISOString()
+  };
+  plan.todos.push(todo);
+  writePlan(plan);
+  return readPlan().todos.some((item) => item.id === todo.id) ? 'ok' : 'fail';
+}
 
 /** 读当日晨报缓存：跨日或损坏时视为未命中 */
 function readBriefingCache(): Briefing | null {
@@ -189,6 +216,7 @@ function BriefingPage() {
   const t = useT();
   const lang = useLanguageStore((s) => s.lang);
   const { theme } = useThemeStore();
+  const { resolved } = useThemeMode();
   const [briefing, setBriefing] = useState<Briefing | null>(null);
   /* 记账（v2.0 F23 · 晨报呈报）：**刻意不放进 Briefing 类型**。
      记账数据是本地 storage 里的高频可写数据，若塞进 briefing 会连带触发
@@ -295,6 +323,13 @@ function BriefingPage() {
   const habitToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // briefing 引用：useDidShow 时可能尚未拿到最新 briefing，用 ref 兜住「返回页面」场景
   const briefingRef = useRef<Briefing | null>(null);
+  /**
+   * ★ 2026-11-29 手动刷新的 in-flight 守卫。
+   * 改前行为：🔄 按钮直接 `loadBriefing(true)`，**没有并发守卫** ⇒ 连点几下就并发触发
+   * 多个 apiGetBriefing（云函数被重复调用、响应乱序时后到的旧响应会覆盖新数据）。
+   * 参照 library 页 218 / 579-580 的 refreshingRef 模式（同一仓已有先例）。
+   */
+  const refreshingRef = useRef(false);
 
 
   // 转发分享（F30）：带品牌分享封面
@@ -423,6 +458,37 @@ function BriefingPage() {
     [t, runHabitGuard]
   );
 
+  /**
+   * ★ 2026-11-29 手动刷新（🔄 按钮）的入口。
+   *
+   * 改前行为：按钮直接 `loadBriefing(true)`，**无 in-flight 守卫** ⇒ 连点会并发触发
+   * 多个 apiGetBriefing（云函数被重复调用；响应乱序时旧响应会覆盖新数据）。
+   * 现在有 refreshingRef 守卫：已经在飞就直接返回。
+   */
+  const handleRefreshBriefing = useCallback(async () => {
+    if (refreshingRef.current) return;
+    refreshingRef.current = true;
+    try {
+      await loadBriefing(true);
+    } finally {
+      refreshingRef.current = false;
+    }
+  }, [loadBriefing]);
+
+  /**
+   * 突发可见性（2026-11-19）：BurstBanner 只在打开页面时评估一次，
+   * 用户停留在晨报页时突发新闻进来了也看不见。页面可见时每 10 分钟静默重取一次，
+   * force=true 跳过当日缓存；归档写入按日去重，重复调用无副作用。
+   */
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        void loadBriefing(true);
+      }
+    }, 10 * 60 * 1000);
+    return () => clearInterval(timer);
+  }, [loadBriefing]);
+
   /* ---------------- C-02 位置权限：功能触发式授权（App 启动严禁弹窗） ---------------- */
   const [locating, setLocating] = useState(false);
   const [showLocDialog, setShowLocDialog] = useState(false);
@@ -530,19 +596,27 @@ function BriefingPage() {
     };
   }, []);
 
-  // 站内通知：晨报真正拿到数据才记一条（一天一条，dedupeKey 带日期）。
-  // 放在独立 effect 里而不是塞进 loadBriefing：loadBriefing 是 useCallback，
-  // 把 t 拖进依赖会让它每次切语言都重建（连带重新拉晨报）。
+  // 站内通知：晨报真正拿到数据才记一条。
+  // 2026-11-26：去重键从「日期」改成**内容指纹** —— 原来跨日一律重推，
+  // 同一批日程/情报连着几天推 N 遍（外部对标 OPT-01）。现在同内容只记一次，
+  // 内容变了（新增日程/情报）才会再提醒。指纹只取可读标题，不含时间戳。
   useEffect(() => {
     if (!briefing) return;
-    const d = new Date();
-    const todayKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const parts = [
+      ...(briefing.events || []).map((e) => e.title),
+      ...(briefing.todos || []).map((td) => td.title),
+      ...(briefing.intel?.intelItems || []).map((it) => it.text)
+    ];
+    let h = 5381;
+    const raw = parts.join('\u0001');
+    for (let i = 0; i < raw.length; i++) h = ((h << 5) + h + raw.charCodeAt(i)) & 0x7fffffff;
+    const contentKey = h.toString(36);
     const n = (briefing.events || []).length;
     pushNotify({
       kind: 'briefing',
       title: t('notify.briefingTitle'),
       desc: n > 0 ? t('notify.briefingDesc', { n }) : t('notify.briefingDescEmpty'),
-      dedupeKey: `briefing:${todayKey}`
+      dedupeKey: `briefing:${contentKey}`
     });
     // t 故意不进依赖：它每次渲染都可能换引用，进依赖会让这个 effect 反复跑。
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -840,6 +914,10 @@ function BriefingPage() {
   /** 订阅临期提醒条点击：force=true 手动触发（与页面常驻订阅按钮同一通道）。
    *  模板 id 跟随本页既有 SUBSCRIBE_TEMPLATE_ID（TODO 占位时 promptSubscribe 内部 noop，不弹不计数）。 */
   const handleRenewSubscribe = async () => {
+    if (!SUBSCRIBE_CONFIGURED) {
+      Taro.showToast({ title: t('briefing.subscribeUnavailable'), icon: 'none' });
+      return;
+    }
     const status = await promptSubscribe(SUBSCRIBE_TEMPLATE_ID, true);
     if (status === 'accept') {
       Taro.showToast({ title: t('briefing.subscribeOk'), icon: 'success' });
@@ -852,6 +930,11 @@ function BriefingPage() {
   const handleSubscribe = async () => {
     if (!isWeapp) {
       Taro.showToast({ title: t('briefing.subscribeWeappOnly'), icon: 'none' });
+      return;
+    }
+    // 模板未配置时 promptSubscribe 会静默 noop —— 用户点了没反应等于假入口，这里如实说
+    if (!SUBSCRIBE_CONFIGURED) {
+      Taro.showToast({ title: t('briefing.subscribeUnavailable'), icon: 'none' });
       return;
     }
     // force=true：页面常驻按钮是用户主动触发，忽略「已弹过」限制
@@ -972,11 +1055,21 @@ function BriefingPage() {
   const hasIntel =
     Boolean(briefing?.intel?.intelItems && briefing.intel.intelItems.length > 0) ||
     Boolean(briefing?.intel?.weather);
+  /**
+   * 降价提醒（P-01 时机②）也算「今天有内容」。
+   *
+   * ⚠️ 2026-12-01：此前晨报页**完全不渲染** briefing.priceAlerts ⇒
+   *   「用户设了心理价位、记了价格，晨报里却一条提醒都没有」——
+   *   云端算好了、推送通道也有，唯独页面不显示（PRD P-01 的验收项「晨报内出现一条提醒」未落地）。
+   *   而且它必须计入 hasContent：只有降价提醒、没有日程待办的用户，
+   *   否则会落进「今天还没有安排」空态，提醒照样看不见。
+   */
+  const hasPriceAlerts = (briefing?.priceAlerts?.length ?? 0) > 0;
   const hasContent =
     briefing &&
     (todaySchedule.length > 0 ||
       (briefing.todos?.length ?? 0) > 0 ||
-      (briefing.digest?.length ?? 0) > 0 || hasIntel);
+      (briefing.digest?.length ?? 0) > 0 || hasIntel || hasPriceAlerts);
 
   /* ---------------- v2.1 习惯守护：入口与撤销 ---------------- */
   /** 把今日某条日程「设为习惯」（默认不开启自动守护，需用户到「我的」页显式开启） */
@@ -1083,7 +1176,10 @@ function BriefingPage() {
       const ref = group?.items?.[itemIndex];
       if (!ref) return;
       Taro.showModal({
-        title: group.title,
+        // ★ 2026-11-29 英文界面漏中文：group.title 是本地兜底分组的中文常量
+        //   （科技前沿 / 综合资讯 …），此前弹窗标题直接原样显示 ⇒ 英文界面露中文。
+        //   现在统一按 INTEL_GROUP_TITLE_KEYS 覆盖（云端 LLM 标题不在表内 → 原样显示）。
+        title: resolveIntelGroupTitle(group.title, t),
         content: `${ref.text}\n\n${t('briefing.refSource', { source: ref.source })}`,
         showCancel: false
       });
@@ -1198,7 +1294,7 @@ function BriefingPage() {
   };
 
   return (
-    <View className={styles.page} style={brandVars(theme)}>
+    <View className={`${styles.page} ${themeModeClass(resolved)}`} style={brandVars(theme, resolved)}>
       {/* 桌面端左侧栏（≥1024px 才显示，移动端 display:none）：真实 tabBar 路由，全部走
           switchTab（navigateTo 对 tabBar 页会直接抛错）；底部为登录用户信息 ——
           profile 只有昵称与订阅档位，没有手机号字段，不编。 */}
@@ -1305,7 +1401,7 @@ function BriefingPage() {
                 <Text className={styles.badge}>{t('mine.badgeSubscribed')}</Text>
               ) : (
                 <Text className={styles.proBadge} onClick={handleGoSubscribe}>
-                  ⚡ PRO
+                  ⚡ {t('briefing.upgradePro')}
                 </Text>
               )}
               {/* v2.1：晨报连续阅读打卡（主 streak 已改挂晨报）
@@ -1336,12 +1432,26 @@ function BriefingPage() {
                 {isSpeaking ? '⏹' : '🔊'}
               </Button>
             ) : null}
-            <Button className={styles.searchButton} onClick={handleGoSearch}>
+            {/* ★ 2026-11-29 无障碍：这两个按钮**只画了一个 emoji**，此前没有 aria-label。
+                Taro 在 H5 下拿 textContent 兜底当无障碍名 ⇒ 实测 DOM 是 aria-label="🔍"，
+                读屏念的是「放大镜」而不是「搜索」。同页紧邻的音频按钮本来就有 aria-label
+                ⇒ 这是漏写，不是设计。两条都补上可读名（中英各一条）。 */}
+            <Button
+              className={styles.searchButton}
+              onClick={handleGoSearch}
+              aria-label={t('briefing.searchBtn')}
+            >
               🔍
             </Button>
             {/* ⑤ 手动刷新（竞品倒推 2026-10-25，SmartNews 模式）：force=true 跳过当日缓存重拉。
-                与下拉刷新同一通道；不加 loading 转圈（apiGetBriefing 秒级返回,骨架已有） */}
-            <Button className={styles.searchButton} onClick={() => void loadBriefing(true)}>
+                与下拉刷新同一通道；不加 loading 转圈（apiGetBriefing 秒级返回,骨架已有）。
+                ★ 2026-11-29 加 in-flight 守卫（refreshingRef）：此前无守卫，可连点并发触发
+                多个 apiGetBriefing（参照 library 页 218/579-580 的 refreshingRef 模式）。 */}
+            <Button
+              className={styles.searchButton}
+              onClick={() => void handleRefreshBriefing()}
+              aria-label={t('briefing.refreshBtn')}
+            >
               🔄
             </Button>
           </View>
@@ -1602,6 +1712,51 @@ function BriefingPage() {
               {(briefing.digest || []).map((text, i) => (
                 <View key={i} className={styles.digestItem}>
                   <Text className={styles.digestText}>{text}</Text>
+                  <Text
+                    className={styles.digestAdd}
+                    {...pressableProps(t('briefing.favToTodo'))}
+                    onClick={() => {
+                      const result = addDigestAsTodo(text);
+                      Taro.showToast({
+                        title: t(
+                          result === 'ok'
+                            ? 'briefing.favToTodoDone'
+                            : result === 'duplicate'
+                              ? 'briefing.favToTodoDup'
+                              : 'briefing.favToTodoFail'
+                        ),
+                        icon: result === 'ok' ? 'success' : 'none'
+                      });
+                    }}
+                  >
+                    {t('briefing.favToTodo')}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
+
+          {/* 降价提醒（P-01 时机②，PRD：「晨报内出现一条『💰 降价提醒：<商品名> 已到 ¥X（你的心理价位 ¥Y）』」）。
+              ⚠️ 2026-12-01：此前本页**完全没有**这段渲染 —— 云端算好了 priceAlerts、
+              订阅消息通道也有，唯独页面不显示 ⇒ 用户设了心理价位也永远看不到提醒。
+              位置放在 contentFade 内（与日程/待办同级）：它属于「今天的内容」，不是附加卡片。
+              点一行直达购物清单（二级页 ⇒ navigateTo，不是 tabBar 页）。 */}
+          {(briefing?.priceAlerts?.length ?? 0) > 0 ? (
+            <View className={styles.section}>
+              {(briefing?.priceAlerts || []).map((alert) => (
+                <View
+                  key={alert.itemId}
+                  className={styles.digestItem}
+                  {...pressableProps(t('shopping.alertToast', {
+                    name: alert.name,
+                    price: alert.price,
+                    target: alert.targetPrice
+                  }))}
+                  onClick={() => Taro.navigateTo({ url: '/pages/shopping/index' })}
+                >
+                  <Text style={{ fontSize: r2r(26), color: 'var(--dm-text-secondary, #4e5969)', lineHeight: r2r(40) }}>
+                    {formatAlert(alert, t)}
+                  </Text>
                 </View>
               ))}
             </View>
@@ -1834,15 +1989,15 @@ function BriefingPage() {
           仅 H5 渲染（weapp 无 GBK 解码器，云函数代理又卡部署凭据 —— 隐藏而非假数据）。
           红涨绿跌：A 股习惯，三市场统一，注释钉死避免后人"顺手国际化"。 */}
       {isH5 ? (
-        <View style={{ margin: `0 ${r2r(32)} ${r2r(24)}`, background: 'var(--bg-card, #fff)', border: '1rpx solid var(--card-border, rgba(29,33,41,0.06))', borderRadius: r2r(24), padding: r2r(24) }}>
+        <View style={{ margin: `0 ${r2r(32)} ${r2r(24)}`, background: 'var(--dm-bg-card, #fff)', border: '1rpx solid var(--card-border, rgba(29,33,41,0.06))', borderRadius: r2r(24), padding: r2r(24) }}>
           <View style={{ display: 'flex', alignItems: 'center', gap: r2r(12) }}>
             <Text style={{ fontSize: r2r(32), fontWeight: '600', flex: 1 }}>{t('briefing.quoteTitle')}</Text>
-            <Text style={{ fontSize: r2r(24), color: '#c7371a' }} onClick={() => setQuoteOpen(!quoteOpen)}>
+            <Text className={styles.quoteManageBtn} style={{ fontSize: r2r(24), color: 'var(--brand-strong, #c7371a)' }} onClick={() => setQuoteOpen(!quoteOpen)}>
               {quoteOpen ? t('briefing.quoteManageClose') : t('briefing.quoteManage')}
             </Text>
           </View>
           {quotes.length === 0 ? (
-            <Text style={{ fontSize: r2r(26), color: '#657080', display: 'block', marginTop: r2r(12) }}>
+            <Text style={{ fontSize: r2r(26), color: 'var(--dm-text-secondary, #657080)', display: 'block', marginTop: r2r(12) }}>
               {t('briefing.quoteEmpty')}
             </Text>
           ) : (
@@ -1850,7 +2005,7 @@ function BriefingPage() {
               <View key={`${q.code}-${idx}`} style={{ display: 'flex', alignItems: 'baseline', gap: r2r(12), marginTop: r2r(12) }}>
                 <Text style={{ fontSize: r2r(28), fontWeight: '500', flex: 1 }}>
                   {q.name}
-                  <Text style={{ fontSize: r2r(22), color: '#657080' }}> {q.code}</Text>
+                  <Text style={{ fontSize: r2r(22), color: 'var(--dm-text-secondary, #657080)' }}> {q.code}</Text>
                 </Text>
                 <Text style={{ fontSize: r2r(28) }}>{q.price.toFixed(2)}</Text>
                 <Text style={{ fontSize: r2r(26), color: q.changePct >= 0 ? '#c7371a' : '#00b42a', minWidth: r2r(110), textAlign: 'right' }}>
@@ -1862,7 +2017,7 @@ function BriefingPage() {
                         data-testid 在真实 DOM 里不落地，自动化一律按稳定 className 选。 */}
                     <Text
                       className='watch-remove-btn'
-                      style={{ fontSize: r2r(26), color: '#657080', padding: `${r2r(8)} ${r2r(12)}` }}
+                      style={{ fontSize: r2r(26), color: 'var(--dm-text-secondary, #657080)', padding: `${r2r(8)} ${r2r(12)}` }}
                       onClick={() => void handleRemoveStock(q.code)}
                     >
                       ✕
@@ -1890,7 +2045,7 @@ function BriefingPage() {
             </View>
           ) : null}
           {quotes.length > 0 && quotes[0].timeText ? (
-            <Text style={{ fontSize: r2r(22), color: '#657080', display: 'block', marginTop: r2r(8) }}>
+            <Text style={{ fontSize: r2r(22), color: 'var(--dm-text-secondary, #657080)', display: 'block', marginTop: r2r(8) }}>
               {t('briefing.quoteAsOf', { time: quotes[0].timeText })} · {t('briefing.quoteSource')}
             </Text>
           ) : null}
@@ -1900,8 +2055,8 @@ function BriefingPage() {
       {/* 💾 每日回顾（竞品倒推 2026-10-25，flomo/Readwise 模式）：随机回望 ≥30 天前的旧收藏，
           把「存了就忘」变「存了会回」。点击查看原文（openExternalPage 与热点页同语义）。 */}
       {memoryFlash ? (
-        <View style={{ margin: `0 ${r2r(32)} ${r2r(24)}`, background: 'var(--bg-card, #fff)', border: '1rpx solid var(--card-border, rgba(29,33,41,0.06))', borderRadius: r2r(24), padding: r2r(24) }}>
-          <Text style={{ fontSize: r2r(26), color: '#657080' }}>{t('briefing.memoryFlashTitle')}</Text>
+        <View style={{ margin: `0 ${r2r(32)} ${r2r(24)}`, background: 'var(--dm-bg-card, #fff)', border: '1rpx solid var(--card-border, rgba(29,33,41,0.06))', borderRadius: r2r(24), padding: r2r(24) }}>
+          <Text style={{ fontSize: r2r(26), color: 'var(--dm-text-secondary, #657080)' }}>{t('briefing.memoryFlashTitle')}</Text>
           <Text style={{ fontSize: r2r(30), fontWeight: '600', display: 'block', marginTop: r2r(8) }}>
             {memoryFlash.title}
           </Text>
@@ -2045,6 +2200,15 @@ function BriefingPage() {
 
       {/* C-02 位置权限说明弹窗：仅用户点击定位时触发，App 启动不弹 */}
       <PermissionDialog visible={showLocDialog} name='location' onAgree={handleLocAgree} onCancel={handleLocCancel} />
+
+      {/* 「接下来」区块（2026-11-28 布局修正）：原来挂在 root(.page) 的**最后**，即
+          桌面三栏(≥1024px) flex 行里的**第 4 个子项** —— 它被排到右栏**外侧**、
+          压成一条窄列（实测 1440 下宽 133px，还把主列从 673px 挤到 458px）。
+          改挂在主列末尾：宽度自动等于主列宽（内容下方的整条横幅），右栏也不再被它挤。
+          移动端 .page 是块级流、主列宽度=页面内容宽 ⇒ 移动端观感与之前完全一致。 */}
+      <View className={styles.flowSlot}>
+        <FlowNextSteps from='briefing' />
+      </View>
       </View>
 
       {/* 桌面端右栏（≥1024px 才显示，移动端 display:none）：天气卡（真实 briefing.intel.weather）

@@ -232,14 +232,19 @@ function seedUser(openid, over) {
   return u;
 }
 
-/** 模拟微信 cloudPay 回调（detectChannel 认 payment.paySign；金额取订单价） */
-const fireCallback = (orderId) => {
-  const order = state.orders.find((o) => o.orderId === orderId) || {};
-  return payCallback.main(
-    { payment: { paySign: 'stub' }, outTradeNo: orderId, transactionId: 'T1', totalFee: order.price },
-    {}
-  );
-};
+  /**
+   * 模拟微信 cloudPay 回调（detectChannel 认 payment.paySign；金额取订单价）
+   * ⚠️ 2026-11-29：`resultCode: 'SUCCESS'` 是**原生回调必带**的字段。
+   *   pay-callback 的微信分支已改 fail-closed（`event.resultCode !== 'SUCCESS'` 即拒），
+   *   所以夹具必须建模这个字段，否则「正常回调」会被误判成伪造通知。
+   */
+  const fireCallback = (orderId) => {
+    const order = state.orders.find((o) => o.orderId === orderId) || {};
+    return payCallback.main(
+      { payment: { paySign: 'stub' }, outTradeNo: orderId, transactionId: 'T1', totalFee: order.price, resultCode: 'SUCCESS' },
+      {}
+    );
+  };
 
 const queriesAllUseOpenid = () =>
   state.userQueries.length > 0 &&
@@ -543,7 +548,7 @@ const hasValidExpiredAt = () => {
   seedOrder({ orderId: 'ORDER-CHEAP', price: 900 });
   seedUser('buyer-openid');
   const rCheap = await payCallback.main(
-    { payment: { paySign: 'stub' }, outTradeNo: 'ORDER-CHEAP', transactionId: 'T1', totalFee: 1 },
+      { payment: { paySign: 'stub' }, outTradeNo: 'ORDER-CHEAP', transactionId: 'T1', totalFee: 1, resultCode: 'SUCCESS' },
     {}
   );
   assert('A1/金额不一致/返回失败', !!rCheap && rCheap.code === -1);
@@ -554,7 +559,7 @@ const hasValidExpiredAt = () => {
   seedOrder({ orderId: 'ORDER-NOFEE' });
   seedUser('buyer-openid');
   const rNoFee = await payCallback.main(
-    { payment: { paySign: 'stub' }, outTradeNo: 'ORDER-NOFEE', transactionId: 'T1' },
+      { payment: { paySign: 'stub' }, outTradeNo: 'ORDER-NOFEE', transactionId: 'T1', resultCode: 'SUCCESS' },
     {}
   );
   assert('A1/缺金额且查单无 total_fee/返回失败', !!rNoFee && rNoFee.code === -1);

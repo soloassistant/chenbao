@@ -1,9 +1,16 @@
 /**
  * 学习练习题生成器：从课程词库（data/learn.ts）自动派生三类练习，零额外数据成本。
  * - 语法：例句关键词填空（选词补全）
- * - 听力：听词选义（TTS 播报 + 四选一）
+ * - 听力：听音选义（TTS 播报 + 四选一）
  * - 口语：跟读句清单
  * 纯函数、可缓存于 useMemo；每轮随机洗牌。
+ *
+ * ★ 2026-12-02 教材维度：
+ *   · 语法题：课程有**显式**语法题（course.grammar，真语法点）⇒ 用显式的；
+ *     没有才回退到「例句挖词」的派生题（基础教材）。
+ *   · 写作题：课程有**显式**写作任务（course.writing）⇒ 用显式的；
+ *     没有才回退到「把中文例句翻成目标语」的派生题（基础教材）。
+ *   · 写作判分：与参考句做文本相似度（复用口语的 Dice 算法）+ 关键词命中加权。
  */
 import { LearnCourse, LearnLangId, LearnWord } from '@/data/learn';
 import { TtsLang } from '@/utils/tts';
@@ -41,7 +48,7 @@ function shuffle<T>(arr: T[]): T[] {
 /* ---------------- 语法：例句填空 ---------------- */
 
 export interface GrammarQuestion {
-  /** 来源词 id */
+  /** 来源词 id（显式语法题没有对应词 ⇒ 用题目自身 id） */
   wordId: string;
   /** 填空句干（含 ____ 占位） */
   stem: string;
@@ -49,10 +56,14 @@ export interface GrammarQuestion {
   answer: string;
   /** 四选项（已洗牌，含正确项） */
   options: string[];
-  /** 正确词中文释义（答后展示） */
+  /** 正确词中文释义（答后展示；显式语法题里是语法点名） */
   meaningCn: string;
-  /** 完整例句中文（答后展示） */
+  /** 完整例句中文（答后展示；显式语法题里是中文讲解） */
   exampleCn: string;
+  /** ★ 2026-12-02 显式语法题的语法点名（派生题为空） */
+  point?: string;
+  /** ★ 2026-12-02 显式语法题的中文讲解（派生题为空） */
+  explain?: string;
 }
 
 /** 在例句中定位目标词（英文忽略大小写，日韩精确匹配）；未命中返回 null */
@@ -77,8 +88,28 @@ function pickDistractors(pool: string[], answer: string, count: number): string[
   return picked;
 }
 
-/** 生成一课的语法填空题（每词一题；目标词在例句中找不到时跳过该词） */
+/**
+ * 生成一课的语法题。
+ *
+ * ★ 2026-12-02：优先用**显式**语法题（course.grammar —— 真正的语法点，
+ * 有语法点名、有针对性干扰项、有讲解）；没有才回退到「例句挖词」的派生题。
+ * 回退必须保留：基础教材没有显式语法题，不能因为加了新教材就让它没有语法可练。
+ */
 export function buildGrammarQuestions(course: LearnCourse): GrammarQuestion[] {
+  if (course.grammar && course.grammar.length > 0) {
+    return shuffle(
+      course.grammar.map((g) => ({
+        wordId: g.id,
+        stem: g.stem,
+        answer: g.answer,
+        options: shuffle([g.answer, ...g.distractors]),
+        meaningCn: g.point,
+        exampleCn: g.explain,
+        point: g.point,
+        explain: g.explain
+      }))
+    );
+  }
   const terms = course.words.map((wd) => wd.term);
   const questions: GrammarQuestion[] = [];
   for (const word of course.words) {
@@ -97,6 +128,64 @@ export function buildGrammarQuestions(course: LearnCourse): GrammarQuestion[] {
     });
   }
   return shuffle(questions);
+}
+
+/* ---------------- 写作：写一句译文，按相似度判分 ---------------- */
+
+export interface WritingTask {
+  /** 题目 id */
+  id: string;
+  /** 中文提示（要用户写什么） */
+  prompt: string;
+  /** 目标语参考句 */
+  reference: string;
+  /** 应命中的关键词 */
+  keywords: string[];
+  /** 参考句的中文（答后展示） */
+  referenceCn: string;
+}
+
+/**
+ * 生成写作任务。
+ *
+ * ★ 2026-12-02：优先用**显式**写作任务（course.writing）；没有才回退到
+ * 「把中文例句翻成目标语」的派生题（基础教材的每个词一句）。
+ */
+export function buildWritingTasks(course: LearnCourse): WritingTask[] {
+  if (course.writing && course.writing.length > 0) {
+    return course.writing.map((w) => ({
+      id: w.id,
+      prompt: w.prompt,
+      reference: w.reference,
+      keywords: w.keywords,
+      referenceCn: w.prompt
+    }));
+  }
+  return course.words.map((word) => ({
+    id: `${word.id}-wr`,
+    prompt: `把这句中文写成目标语：${word.exampleCn}`,
+    reference: word.example,
+    keywords: [word.term],
+    referenceCn: word.exampleCn
+  }));
+}
+
+/**
+ * 写作判分：文本相似度 + 关键词命中。
+ *
+ * 为什么这么算（与口语的 speechSimilarity 同源）：
+ *   · 相似度用 Dice bigram ⇒ 不要求逐字一致（用户写 "I want a coffee" 而参考是
+ *     "I would like a coffee" 仍能拿高分），但整句结构错乱会明显掉分。
+ *   · 关键词命中另占权重：关键词都写上了，即使句式略糙也不该判 0 分。
+ *   · 用户什么都没写 ⇒ 0 分，绝不因为"没写"而给分。
+ */
+export function writingScore(task: { reference: string; keywords: string[] }, answer: string): number {
+  const text = (answer || '').trim();
+  if (!text) return 0;
+  const sim = speechSimilarity(task.reference, text);
+  const kw = task.keywords.filter((k) => text.toLowerCase().includes(String(k).toLowerCase())).length;
+  const kwRate = task.keywords.length ? kw / task.keywords.length : 1;
+  return Math.round(Math.min(100, (sim * 0.6 + kwRate * 0.4) * 100));
 }
 
 /* ---------------- 听力：听音选义 ---------------- */

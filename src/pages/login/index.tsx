@@ -1,7 +1,9 @@
 import { pressableProps } from '@/utils/a11y';
+import { ONBOARD_PENDING_KEY } from '@/components/Onboarding/state';
 import React, { useEffect, useState } from 'react';
 import Taro from '@tarojs/taro';
 import { View, Text, Input } from '@tarojs/components';
+import { themeModeClass, useThemeMode } from '@/store/theme';
 import { useT } from '@/store/language';
 import {
   needsAuthGate,
@@ -18,6 +20,7 @@ import {
   type AuthIdentifier
 } from '@/services/cloudAuth';
 import { ensureCaptchaPassed } from '@/utils/captcha';
+import { kvGetAll, kvSetMany } from '@/services/cloudDb';
 import { decidePostLogin } from '@/services/bindPhoneGate';
 import DialCodePicker from '@/components/DialCodePicker';
 import { DEFAULT_DIAL_CODE, isSupportedDialCode } from '@/data/dialCodes';
@@ -240,7 +243,7 @@ function sameId(a: AuthIdentifier | null, b: AuthIdentifier): boolean {
 export default function LoginPage() {
   const t = useT();
   const [phase, setPhase] = useState<Phase>('checking');
-  const [channel, setChannel] = useState<IdChannel>('phone');
+  const [channel] = useState<IdChannel>('phone');  // 2026-11-13：通道不再可切换
   const [tab, setTab] = useState<Tab>('otp');
   const [account, setAccount] = useState('');
   // 手机号通道的区号（不带 `+`）。默认中国大陆；主表单与绑定弹窗共用同一个值，
@@ -254,6 +257,7 @@ export default function LoginPage() {
   const [resetTicket, setResetTicket] = useState<{
     updateUser(input: { nonce: string; password: string }): Promise<{ error: { message?: string } | null }>;
   } | null>(null);
+  const { resolved } = useThemeMode();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -300,18 +304,37 @@ export default function LoginPage() {
       .catch(() => {
         /* 由下面的 getSession 统一收口 */
       });
+    // 2026-11-24：会话检查没有超时，后端慢时用户会一直看着「稍等，先看看你是不是登录过」
+    // （本机实测超过 12s）。2.5s 内没结果就先放行到表单，让用户能开始输入。
+    // 2026-11-25 修：超时后晚到的**有效会话不能被吞掉** —— 之前的 settled 早退会让
+    // 慢后端用户永久停在登录表单、被要求重输账号密码。现在晚到的会话照常进应用。
+    let settled = false;
+    const release = () => {
+      if (!alive || settled) return;
+      settled = true;
+      setPhase('form');
+    };
+    const timer = setTimeout(release, 2500);
     getSession()
       .then((s) => {
+        clearTimeout(timer);
         if (!alive) return;
-        if (s) goToApp();
-        else setPhase('form');
+        if (s) {
+          settled = true;
+          goToApp();
+          return;
+        }
+        if (settled) return;
+        settled = true;
+        setPhase('form');
       })
       .catch(() => {
-        if (!alive) return;
-        setPhase('form');
+        clearTimeout(timer);
+        release();
       });
     return () => {
       alive = false;
+      clearTimeout(timer);
     };
     // t 仅用于「后端不可达」错误文案；本 effect 负责会话校验/加载，语言切换无需重跑请求
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -393,8 +416,13 @@ export default function LoginPage() {
    *  （旧注释「国际区号归一由 SDK 内部完成」是错的，已按实测纠正。
    *   另注意：区号表刻意不含 `+1`，因为 SDK 会把任何 1 开头的 11 位数字改写成 +86 号码，
    *   详见 `src/data/dialCodes.ts` 头注释。） */
+  // 2026-11-24：账号框允许直接输入邮箱。此前通道写死 phone + 输入框 type=number，
+  // 邮箱账号连字符都打不进去，等于没有邮箱登录入口。
+  const accountIsEmail = (v: string = account) => v.includes('@');
   const currentId = (): AuthIdentifier =>
-    channel === 'phone' ? { phone: buildPhoneE164(dialCode, account) } : { email: account.trim() };
+    accountIsEmail() || channel !== 'phone'
+      ? { email: account.trim() }
+      : { phone: buildPhoneE164(dialCode, account) };
 
   /**
    * 切换区号。
@@ -423,16 +451,8 @@ export default function LoginPage() {
     clearMsg();
   };
 
-  /** 切通道：清空验证码凭据与已填内容，页签复位到该通道可用的首个。换通道必须重新取码。 */
-  const switchChannel = (next: IdChannel) => {
-    setChannel(next);
-    setTab(next === 'phone' ? 'otp' : 'password');
-    setPending(null);
-    setResetTicket(null);
-    setCode('');
-    setPassword('');
-    clearMsg();
-  };
+  /* 2026-11-13：switchChannel 已删除。通道切换 UI 下线后它没有调用点，
+   * 留着只会成为一条能绕过"必须用手机号"的隐路径。 */
 
   /** 切页签时清空验证码凭据：换了方式/账号就必须重新取码，不能拿旧 challenge 去提交 */
   const switchTab = (next: Tab) => {
@@ -451,6 +471,13 @@ export default function LoginPage() {
 
   const ensureAccount = (): boolean => {
     const v = account.trim();
+    if (accountIsEmail()) {
+      if (!EMAIL_RE.test(v)) {
+        setError(t('auth.errEmail'));
+        return false;
+      }
+      return true;
+    }
     if (channel === 'phone') {
       // 校验交给区号表驱动的 validateNational：位数区间按区号不同，
       // 中国大陆还额外校验 `/^1[3-9]\d{9}$/`（11 位、1 开头、第二位 3–9）。
@@ -469,10 +496,6 @@ export default function LoginPage() {
         return false;
       }
       return true;
-    }
-    if (!EMAIL_RE.test(v)) {
-      setError(t('auth.errEmail'));
-      return false;
     }
     return true;
   };
@@ -537,6 +560,14 @@ export default function LoginPage() {
       return;
     }
     setPending(null);
+    // 只有「真的注册了新账号」才弹首启引导；老用户登录不弹。
+    if (isSignup) {
+      try {
+        Taro.setStorageSync(ONBOARD_PENDING_KEY, true);
+      } catch {
+        /* 存储不可用则不弹，不影响登录 */
+      }
+    }
     // 手机号通道登录成功 = 本机已持有手机号，落"已绑定"标记，避免之后邮箱登录再被强弹
     if (channel === 'phone') markPhoneBound();
     void afterLogin();
@@ -545,8 +576,10 @@ export default function LoginPage() {
   const submitPassword = async () => {
     if (busy) return;
     if (!ensureAccount()) return;
-    if (password.length < 8) {
-      setError(t('auth.errPassword'));
+    // 登录不校验长度：老账号可能存在 8 位以下的密码，本地拦下会让本人也登不进去。
+    // 只有注册 / 重置（设置新密码）才要求 8 位；正确性由服务端判定。
+    if (!password) {
+      setError(t('auth.errPasswordEmpty'));
       return;
     }
     clearMsg();
@@ -569,10 +602,11 @@ export default function LoginPage() {
     if (!ensureAccount()) return;
     clearMsg();
     setBusy(true);
-    // 手机号通道走自己实现的那条（服务端支持、SDK 未封装，见 cloudAuth.requestPasswordResetByPhone）
-    const res = channel === 'phone'
-      ? await requestPasswordResetByPhone(buildPhoneE164(dialCode, account))
-      : await requestPasswordReset(account.trim());
+    // 按**用户实际输入的标识**分流：账号框允许邮箱后，channel 恒为 phone，
+    // 再用 channel 判断会把邮箱地址拼成 +86 号码去发短信。
+    const res = accountIsEmail()
+      ? await requestPasswordReset(account.trim())
+      : await requestPasswordResetByPhone(buildPhoneE164(dialCode, account));
     setBusy(false);
     if (res.error) {
       setError(sdkDownText(res.error, t) || t('auth.errGeneric'));
@@ -713,6 +747,11 @@ export default function LoginPage() {
     }
     setBindError('');
     setBindBusy(true);
+    /* 迁移快照（2026-11-13）：这一步的验证实际是「用手机号登录」（SDK 无绑定接口），
+     * 成功后会话会切到手机号账号，旧账号的 user_kv 不会跟过来。
+     * 切之前把数据读出来，切完写进新账号；会员订单不能复制，留 migrated-from 供运营补。 */
+    const kvSnapshot = await kvGetAll().catch(() => null);
+    const beforeUid = (await getSession().catch(() => null))?.user?.id?.trim() || '';
     const res = await verifyLoginCode({
       id: bindPending.id,
       verificationId: bindPending.verificationId,
@@ -724,6 +763,17 @@ export default function LoginPage() {
       setBindError(sdkDownText(res.error, t) || t('auth.errGeneric'));
       setBindFailCount((n) => n + 1); // 收不到短信的人会反复试；试满 3 次给逃生口
       return;
+    }
+    if (kvSnapshot && kvSnapshot.length) {
+      const items = kvSnapshot.map((r) => ({ key: r.key, value: r.value, ts: r.clientTs }));
+      if (beforeUid) {
+        items.push({ key: 'migrated-from', value: { uid: beforeUid, at: Date.now() }, ts: Date.now() });
+      }
+      const migrated = await kvSetMany(items);
+      if (migrated === null) {
+        // 不阻塞登录，但必须让人看见
+        Taro.showToast({ title: t('auth.bindMigrateFailed'), icon: 'none', duration: 5000 });
+      }
     }
     setBindPhone(false);
     setBindPending(null);
@@ -755,7 +805,7 @@ export default function LoginPage() {
 
   if (phase === 'checking') {
     return (
-      <View className={styles.screen}>
+      <View className={`${styles.screen} ${themeModeClass(resolved)}`}>
         <Text className={styles.checking}>{t('auth.checking')}</Text>
       </View>
     );
@@ -774,7 +824,7 @@ export default function LoginPage() {
   const tabs: Tab[] = baseTabs.filter((k) => IS_H5 || k !== 'forgot');
 
   return (
-    <View className={styles.screen}>
+    <View className={`${styles.screen} ${themeModeClass(resolved)}`}>
       <View className={styles.card}>
         {/* 品牌区：logo emoji + 应用标题 */}
         <View className={styles.brand}>
@@ -784,20 +834,10 @@ export default function LoginPage() {
         <Text className={styles.title}>{t('auth.title')}</Text>
         <Text className={styles.subtitle}>{t('auth.subtitle')}</Text>
 
-        {/* 通道切换：邮箱 / 手机号（短信验证码）。默认手机号。 */}
-        <View className={styles.tabs}>
-          {(['phone', 'email'] as IdChannel[]).map((k) => (
-            <View
-              key={k}
-              className={`${styles.tab} ${channel === k ? styles.tabActive : ''}`}
-              onClick={() => switchChannel(k)}
-            >
-              <Text className={channel === k ? styles.tabTextActive : styles.tabText}>
-                {t(k === 'phone' ? 'auth.idPhone' : 'auth.idEmail')}
-              </Text>
-            </View>
-          ))}
-        </View>
+        {/* 2026-11-13：通道切换 UI 已下线（产品要求只用手机号）。
+            channel 默认就是 'phone'，switchChannel 没有调用点后不会再切到 email；
+            type / baseTabs 刻意保留原样 —— 构建对其他形态的改动会卡死（实测），
+            最小改动优先。 */}
 
         <View className={styles.tabs}>
           {tabs.map((k) => (
@@ -819,22 +859,27 @@ export default function LoginPage() {
           {channel === 'phone' ? (
             // 区号按钮 + 本地号码输入。两者分在两个字段里存，提交时才拼 E.164。
             <View className={styles.phoneRow}>
-              <View className={styles.dialBtn} onClick={() => setDialPickerOpen(true)}>
+              <View
+                className={styles.dialBtn}
+                style={accountIsEmail() ? { display: 'none' } : undefined}
+                onClick={() => setDialPickerOpen(true)}
+              >
                 <Text className={styles.dialText}>{`+${dialCode}`}</Text>
                 <Text className={styles.dialCaret}>▾</Text>
               </View>
               <Input
                 className={`${styles.input} ${styles.phoneInput}`}
-                type='number'
+                type='text'
                 value={account}
-                maxlength={15}
+                maxlength={64}
                 // 大陆用户看到「11 位手机号」最直观；其他国家只能提示「不含区号」，
                 // 否则用户会把 +852 再输一遍（区号已经由左侧按钮提供）。
                 placeholder={dialCode === '86' ? t('auth.phonePlaceholder') : t('auth.phoneIntlPlaceholder')}
                 onInput={(e) => {
-                  // `type='number'` 在 H5 仍可能放进 e / . / -，统一剥成数字，
-                  // 让 state 里只存在能直接拼进 E.164 的字符。
-                  setAccount(normalizeNational(String(e.detail.value || '')));
+                  const raw = String(e.detail.value || '');
+                  // 含 @ 视为邮箱账号：保留原样；否则按本地号码剥成纯数字，
+                  // 保证 E.164 拼接只有合法字符。
+                  setAccount(raw.includes('@') ? raw.trimStart() : normalizeNational(raw));
                   onAccountInput();
                 }}
               />
@@ -860,16 +905,31 @@ export default function LoginPage() {
               className={styles.input}
               password
               value={password}
-              placeholder={t('auth.passwordPlaceholder')}
+              placeholder={t('auth.loginPasswordPlaceholder')}
               onInput={(e) => setPassword(String(e.detail.value || ''))}
             />
             {/* 手机号也能重置密码（2026-10-29）：服务端 /v1/verification 支持
                 usage=PASSWORD_RESET + phone_number，SDK 只是没封装。入口切到 forgot tab，
                 走「短信验证码 → 新密码 → 自动登录」，与邮箱流程同一段 UI。 */}
             {channel === 'phone' && IS_H5 ? (
-              <View className={styles.forgotPhoneRow} onClick={() => switchTab('forgot')}>
-                <Text className={styles.forgotPhoneText}>{t('auth.forgotPhoneHint')}</Text>
-              </View>
+              <>
+                {/* 2026-12-01：手机号首次用验证码注册的账号**没有密码**，
+                    直接来密码登录只会得到「账号或密码不正确」。先给一条明路。 */}
+                <View
+                  className={styles.forgotPhoneRow}
+                  onClick={() => switchTab('otp')}
+                  {...pressableProps(t('auth.noPasswordHint'))}
+                >
+                  <Text className={styles.forgotPhoneText}>{t('auth.noPasswordHint')}</Text>
+                </View>
+                <View
+                  className={styles.forgotPhoneRow}
+                  onClick={() => switchTab('forgot')}
+                  {...pressableProps(t('auth.forgotPhoneHint'))}
+                >
+                  <Text className={styles.forgotPhoneText}>{t('auth.forgotPhoneHint')}</Text>
+                </View>
+              </>
             ) : null}
           </View>
         ) : null}

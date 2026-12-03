@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import classnames from 'classnames';
 import { View, Text } from '@tarojs/components';
 import Taro, { useDidShow } from '@tarojs/taro';
-import { brandVars, useThemeStore } from '@/store/theme';
+import { brandVars, themeModeClass, useThemeMode, useThemeStore } from '@/store/theme';
 import { useT } from '@/store/language';
 import { apiGetBriefing } from '@/services/api';
 import { computeValueReport } from '@/utils/valueReport';
@@ -10,6 +11,9 @@ import { filterByRange, summarize } from '@/utils/ledgerAggregate';
 import { getReadStreak } from '@/utils/readStreak';
 import { readUsageSummary } from '@/utils/usageLog';
 import { countBriefingOpenDays, listBriefingArchive, type BriefingArchiveEntry } from '@/utils/briefingArchive';
+import SubPageHeader from '@/components/SubPageHeader';
+import EmptyState from '@/components/EmptyState';
+import FlowNextSteps from '@/components/FlowNextSteps';
 import styles from '../mine/index.module.scss';
 
 /**
@@ -24,6 +28,7 @@ import styles from '../mine/index.module.scss';
  */
 function ReportPage() {
   const { theme } = useThemeStore();
+  const { resolved } = useThemeMode();
   const t = useT();
   const [archive, setArchive] = useState<BriefingArchiveEntry[]>(() => listBriefingArchive());
   const [openIdx, setOpenIdx] = useState<number>(-1);
@@ -37,52 +42,75 @@ function ReportPage() {
     aiCalls7d: number | null;
     openDays: number | null;
   }>(null);
+  /**
+   * ★ 2026-11-29 失败态（U-05 同类问题）。
+   *
+   * 改前行为：`apiGetBriefing()` 的异常被 catch **吞掉**（只 console.warn），
+   * events/todos 留空数组后照常往下算 ⇒ 渲染出「完成待办 **0 项** / 日程项数 **0 项**」。
+   * ⇒ **加载失败被伪装成「真的 0 项」**，用户以为这周什么都没干。
+   *
+   * H5 走本地 mock 几乎不失败，但小程序端走云函数会失败 ⇒ 这不是假想问题。
+   * 现在：失败与「真的是 0」走**两条不同的分支**：
+   *   · 一次都没成功过（rows === null）→ 独立的错误态 + 可点的重试；
+   *   · 之前成功过 → 保留上次数字，但挂一条常驻提示（说明这不是最新数据）。
+   */
+  const [loadError, setLoadError] = useState(false);
+  /** rows 的 ref 副本：判断「有没有成功加载过」时不能读闭包里的旧值 */
+  const rowsRef = useRef<typeof rows>(null);
+
+  const loadReport = useCallback(async () => {
+    setLoadError(false);
+    let events = [] as never[];
+    let todos = [] as never[];
+    try {
+      const b = await apiGetBriefing();
+      events = (b?.events || []) as never[];
+      todos = (b?.todos || []) as never[];
+    } catch (err) {
+      console.error('[ReportPage] briefing load failed:', err);
+      // ★ 关键：失败就**不**继续算 rows。往下算就等于把「没取到数据」当成「这周 0 项」。
+      setLoadError(true);
+      return;
+    }
+    // 记账：近 7 天窗口，口径 = ledgerAggregate（分单位累加，避免浮点尾差）
+    let ledger: { income: number; expense: number; count: number } | null = null;
+    try {
+      const entries = (Taro.getStorageSync('ledgerEntries') || []) as LedgerEntry[];
+      const now = new Date();
+      const p = (n: number) => String(n).padStart(2, '0');
+      const to = `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
+      const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6);
+      const from = `${start.getFullYear()}-${p(start.getMonth() + 1)}-${p(start.getDate())}`;
+      const sum = summarize(filterByRange(entries, from, to));
+      ledger = { income: sum.income, expense: sum.expense, count: sum.expenseCount };
+    } catch (err) {
+      console.warn('[ReportPage] ledger read failed:', err);
+    }
+    const r = computeValueReport({
+      events,
+      todos,
+      ledger,
+      readStreak: getReadStreak(),
+      aiCalls7d: readUsageSummary().weekTotal,
+      briefingOpenDays: countBriefingOpenDays(),
+    });
+    const next = {
+      todosDone: r.todosDone,
+      eventCount: r.eventCount,
+      keywords: r.keywords,
+      ledgerBalance: r.ledgerBalance,
+      ledgerCount: r.ledgerCount,
+      readStreak: r.readStreak,
+      aiCalls7d: r.aiCalls7d,
+      openDays: r.briefingOpenDays,
+    };
+    rowsRef.current = next;
+    setRows(next);
+  }, []);
 
   useDidShow(() => {
     setArchive(listBriefingArchive());
-    void (async () => {
-      let events = [] as never[];
-      let todos = [] as never[];
-      try {
-        const b = await apiGetBriefing();
-        events = (b?.events || []) as never[];
-        todos = (b?.todos || []) as never[];
-      } catch (err) {
-        console.warn('[ReportPage] briefing load failed:', err);
-      }
-      // 记账：近 7 天窗口，口径 = ledgerAggregate（分单位累加，避免浮点尾差）
-      let ledger: { income: number; expense: number; count: number } | null = null;
-      try {
-        const entries = (Taro.getStorageSync('ledgerEntries') || []) as LedgerEntry[];
-        const now = new Date();
-        const p = (n: number) => String(n).padStart(2, '0');
-        const to = `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
-        const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6);
-        const from = `${start.getFullYear()}-${p(start.getMonth() + 1)}-${p(start.getDate())}`;
-        const sum = summarize(filterByRange(entries, from, to));
-        ledger = { income: sum.income, expense: sum.expense, count: sum.expenseCount };
-      } catch (err) {
-        console.warn('[ReportPage] ledger read failed:', err);
-      }
-      const r = computeValueReport({
-        events,
-        todos,
-        ledger,
-        readStreak: getReadStreak(),
-        aiCalls7d: readUsageSummary().weekTotal,
-        briefingOpenDays: countBriefingOpenDays(),
-      });
-      setRows({
-        todosDone: r.todosDone,
-        eventCount: r.eventCount,
-        keywords: r.keywords,
-        ledgerBalance: r.ledgerBalance,
-        ledgerCount: r.ledgerCount,
-        readStreak: r.readStreak,
-        aiCalls7d: r.aiCalls7d,
-        openDays: r.briefingOpenDays,
-      });
-    })();
+    void loadReport();
   });
 
   const numRow = (label: string, v: number | null, suffix?: string) =>
@@ -97,31 +125,56 @@ function ReportPage() {
     );
 
   return (
-    <View className={styles.page} style={brandVars(theme)}>
+    <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>
+      <SubPageHeader />
       {/* ===== A 价值周报 ===== */}
       <View className={styles.card}>
         <Text className={styles.cardTitle}>{t('report.weekTitle')}</Text>
-        {rows === null ? (
-          <View className={styles.row}>
-            <Text className={styles.rowLabel}>{t('common.loading')}</Text>
-          </View>
+        {/* ★ 2026-11-29 失败态：加载失败与「真的是 0 项」是两条不同的分支。
+            · 一次都没成功过（rows === null）→ 独立错误态 + 可点的重试（不显示任何数字）；
+            · 之前成功过 → 保留上次数字，但挂一条常驻提示说明这不是最新数据。 */}
+        {loadError && rows === null ? (
+          <EmptyState
+            icon='📡'
+            title={t('report.loadFailedTitle')}
+            hint={t('report.loadFailedHint')}
+            action={t('report.retry')}
+            onAction={() => void loadReport()}
+          />
         ) : (
           <>
-            {numRow(t('report.weekTodos'), rows.todosDone, ` ${t('report.unitItems')}`)}
-            {numRow(t('report.weekEvents'), rows.eventCount, ` ${t('report.unitItems')}`)}
-            {numRow(t('report.openDays'), rows.openDays, ` ${t('report.unitDays')}`)}
-            {numRow(t('report.readStreak'), rows.readStreak, ` ${t('report.unitDays')}`)}
-            {numRow(t('report.aiCalls'), rows.aiCalls7d, ` ${t('report.unitTimes')}`)}
-            {numRow(
-              rows.ledgerBalance !== null && rows.ledgerBalance < 0 ? t('report.ledgerOut') : t('report.ledgerIn'),
-              rows.ledgerBalance === null ? null : Math.abs(rows.ledgerBalance)
-            )}
-            {rows.keywords.length > 0 ? (
+            {/* 之前成功加载过、这次刷新失败：保留上次数字，但必须说明这不是最新数据 */}
+            {loadError ? (
               <View className={styles.row}>
-                <Text className={styles.rowLabel}>{t('report.weekKeywords')}</Text>
-                <Text className={styles.valueText}>{rows.keywords.join(' · ')}</Text>
+                <Text className={styles.rowLabel}>{t('report.loadStaleHint')}</Text>
+                <Text className={styles.valueText} onClick={() => void loadReport()}>
+                  {t('report.retry')}
+                </Text>
               </View>
             ) : null}
+            {rows === null ? (
+              <View className={styles.row}>
+                <Text className={styles.rowLabel}>{t('common.loading')}</Text>
+              </View>
+            ) : (
+              <>
+                {numRow(t('report.weekTodos'), rows.todosDone, ` ${t('report.unitItems')}`)}
+                {numRow(t('report.weekEvents'), rows.eventCount, ` ${t('report.unitItems')}`)}
+                {numRow(t('report.openDays'), rows.openDays, ` ${t('report.unitDays')}`)}
+                {numRow(t('report.readStreak'), rows.readStreak, ` ${t('report.unitDays')}`)}
+                {numRow(t('report.aiCalls'), rows.aiCalls7d, ` ${t('report.unitTimes')}`)}
+                {numRow(
+                  rows.ledgerBalance !== null && rows.ledgerBalance < 0 ? t('report.ledgerOut') : t('report.ledgerIn'),
+                  rows.ledgerBalance === null ? null : Math.abs(rows.ledgerBalance)
+                )}
+                {rows.keywords.length > 0 ? (
+                  <View className={styles.row}>
+                    <Text className={styles.rowLabel}>{t('report.weekKeywords')}</Text>
+                    <Text className={styles.valueText}>{rows.keywords.join(' · ')}</Text>
+                  </View>
+                ) : null}
+              </>
+            )}
           </>
         )}
       </View>
@@ -156,6 +209,7 @@ function ReportPage() {
           ))
         )}
       </View>
+      <FlowNextSteps from='report' />
     </View>
   );
 }

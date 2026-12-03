@@ -1,0 +1,40 @@
+@use '@/styles/variables.scss' as *;
+
+/* 二级页返回条：高度用**实尺寸 44PX**（88rpx 会被 pxtransform 缩放：320 档只有
+   37.5px、375 档才刚好 44px ⇒ 窄屏不够 44 的命中区下限），
+   视觉是一行轻量文字链接，与 search 页的返回键同形，不抢正文权重。 */
+.bar {
+  display: flex;
+  align-items: center;
+  gap: $spacing-xs;
+  /* 命中区下限 44 CSS px：大写 PX 跳过 Taro 的 px→rpx 换算，恒为 44px
+     （项目既有约定，见 styles/variables.scss 的 hit-expand-min 注释）。
+     .bar 是 flex 行 + align-items:center ⇒ 高度只增不减，图标/标题不被挤变形。 */
+  min-height: 44PX;
+  /* 左侧不再叠一层 16px 内边距：「返回」贴条左缘，与 learn/search 的返回键对齐 */
+  padding: 0 $page-padding 0 0;
+  color: $color-text-secondary;
+  background: transparent;
+  user-select: none;
+
+  &:active {
+    opacity: 0.6;
+  }
+}
+
+/* 返回条本身贴边（部分页面 .page 无左右内边距，条宽 375；sxm 顶部 y=0）。
+   全局焦点环用 outline-offset: 2px 画在外侧：底部会压到紧邻卡片，左右/顶部
+   会被页面 overflow-x:hidden 裁掉。这里改成内描边，四边都完整可见，命中区不变。 */
+.bar[data-pressable]:focus-visible {
+  /* 大写 PX：跳过 Taro 的 px→rpx 换算，和 app.scss 里的 2PX 焦点环保持同一刻度 */
+  outline-offset: -2PX;
+}
+
+.icon {
+  font-size: $font-size-xl;
+  line-height: 1;
+}
+
+.text {
+  font-size: $font-size-md;
+}

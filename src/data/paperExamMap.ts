@@ -60,6 +60,103 @@ const AP_CALCULUS = [
   'numerical approximations'
 ];
 
+/* ---- CAIE（剑桥国际）----
+ *
+ * 卷名不是自造的：每个单元组的 label 来自 CAIE 官方 PDF 封面
+ * （9709/11 = "Paper 1 Pure Mathematics 1"、9702/31 = "Paper 3 Advanced Practical
+ * Skills 1"…），组件号第 1 位就是 CAIE 印刷卷号，第 2 位区分组件/考季变体。
+ * 下面的 tags 全部取自 SYLLABUS_TOPICS 的闭集。
+ */
+const CAIE_PURE_1 = [
+  'algebra and functions',
+  'coordinate geometry',
+  'sequences and series',
+  'differentiation',
+  'integration',
+  'trigonometry',
+  'exponentials and logarithms',
+  'proof'
+];
+const CAIE_PURE_2 = [...CAIE_PURE_1, 'vectors'];
+const CAIE_MECH = ['kinematics', 'forces and equilibrium'];
+const CAIE_STATS = ['probability and distributions'];
+
+/* A Level 物理：闭集里的 8 个考点（P1 单项选择覆盖全卷） */
+const CAIE_PHYSICS_ALL = [
+  'mechanics',
+  'materials',
+  'waves',
+  'electricity',
+  'fields',
+  'nuclear physics',
+  'thermal physics',
+  'circular motion'
+];
+/* A Level 化学 / 生物闭集 */
+const CAIE_CHEM_ALL = [
+  'atomic structure',
+  'bonding',
+  'equilibrium',
+  'kinetics',
+  'redox',
+  'organic chemistry',
+  'periodicity',
+  'thermodynamics'
+];
+const CAIE_BIO_ALL = [
+  'cell structure',
+  'biological molecules',
+  'enzymes',
+  'genetics',
+  'photosynthesis',
+  'respiration',
+  'homeostasis'
+];
+/* IGCSE 闭集：题库没有「核心/扩展」「计算器/非计算器」这种层级标签，
+ * 所以同一个科目的几张卷只能共用同一组考点 —— 这是闭集粒度的限制，不是漏映射。 */
+const CAIE_IGCSE_MATH_ALL = [
+  'number',
+  'algebra',
+  'algebraic manipulation',
+  'geometry',
+  'mensuration',
+  'trigonometry',
+  'statistics',
+  'probability',
+  'ratio and proportion',
+  'graphs of functions'
+];
+const CAIE_IGCSE_PHYSICS_ALL = [
+  'forces and motion',
+  'energy',
+  'waves',
+  'electricity',
+  'magnetism',
+  'thermal physics',
+  'light',
+  'radioactivity'
+];
+const CAIE_IGCSE_CHEM_ALL = [
+  'atomic structure',
+  'bonding',
+  'stoichiometry',
+  'acids and bases',
+  'rates of reaction',
+  'electrolysis',
+  'organic chemistry',
+  'periodic table'
+];
+const CAIE_IGCSE_BIO_ALL = [
+  'cell structure',
+  'enzymes',
+  'photosynthesis',
+  'transport in plants',
+  'human nutrition',
+  'respiration',
+  'homeostasis',
+  'inheritance'
+];
+
 /**
  * 显式映射表。
  * ⚠️ 只登记「单元名能唯一确定考点范围」的条目 —— 见文件头说明。
@@ -182,7 +279,104 @@ export const PAPER_EXAM_BINDINGS: Record<string, PaperExamBinding> = {
     'evolution',
     'ecology',
     'homeostasis'
-  ] }
+  ] },
+
+  /* ── CAIE（剑桥国际）──
+   *
+   * 单元键 = cie/{科目 id}/P{卷号}。卷号取组件号第 1 位（9709/11 → P1 = "Pure Mathematics 1"）。
+   *
+   * ⚠️ 刻意**不登记**的单元：
+   *   · P3「高级实验技能」与 P5「计划、分析与评价」（A Level 科学）
+   *   · P5「实验测试」与 P6「实验替代题」（IGCSE 科学）
+   * 这些卷考的是实验方法与实验设计，而题库闭集里**没有**对应的考点标签
+   * （alevel:physics / alevel:chemistry / alevel:biology / igcse:* 的闭集都没有
+   * "experimental design"）。按本文件头的规矩，宁可说「这套卷组不了」，
+   * 也不要抽一堆不相干的题凑一卷。
+   */
+
+  /* 9709 A Level 数学 */
+  'cie/maths/P1': { examSystem: 'alevel', subject: 'mathematics', tags: CAIE_PURE_1 },
+  'cie/maths/P2': { examSystem: 'alevel', subject: 'mathematics', tags: CAIE_PURE_2 },
+  'cie/maths/P3': { examSystem: 'alevel', subject: 'mathematics', tags: CAIE_PURE_2 },
+  'cie/maths/P4': { examSystem: 'alevel', subject: 'mathematics', tags: CAIE_MECH },
+  'cie/maths/P5': { examSystem: 'alevel', subject: 'mathematics', tags: CAIE_STATS },
+  'cie/maths/P6': { examSystem: 'alevel', subject: 'mathematics', tags: CAIE_STATS },
+  'cie/maths/P7': { examSystem: 'alevel', subject: 'mathematics', tags: CAIE_STATS },
+
+  /* 9702 A Level 物理 */
+  'cie/physics/P1': { examSystem: 'alevel', subject: 'physics', tags: CAIE_PHYSICS_ALL },
+  'cie/physics/P2': { examSystem: 'alevel', subject: 'physics', tags: [
+    'mechanics',
+    'waves',
+    'electricity',
+    'thermal physics',
+    'circular motion'
+  ] },
+  'cie/physics/P4': { examSystem: 'alevel', subject: 'physics', tags: [
+    'mechanics',
+    'circular motion',
+    'fields',
+    'nuclear physics',
+    'electricity',
+    'thermal physics'
+  ] },
+
+  /* 9701 A Level 化学 */
+  'cie/chemistry/P1': { examSystem: 'alevel', subject: 'chemistry', tags: CAIE_CHEM_ALL },
+  'cie/chemistry/P2': { examSystem: 'alevel', subject: 'chemistry', tags: [
+    'atomic structure',
+    'bonding',
+    'periodicity',
+    'organic chemistry'
+  ] },
+  'cie/chemistry/P4': { examSystem: 'alevel', subject: 'chemistry', tags: [
+    'equilibrium',
+    'kinetics',
+    'redox',
+    'thermodynamics',
+    'organic chemistry'
+  ] },
+
+  /* 9700 A Level 生物 */
+  'cie/biology/P1': { examSystem: 'alevel', subject: 'biology', tags: CAIE_BIO_ALL },
+  'cie/biology/P2': { examSystem: 'alevel', subject: 'biology', tags: [
+    'cell structure',
+    'biological molecules',
+    'enzymes',
+    'photosynthesis',
+    'respiration'
+  ] },
+  'cie/biology/P4': { examSystem: 'alevel', subject: 'biology', tags: [
+    'homeostasis',
+    'genetics',
+    'cell structure',
+    'biological molecules',
+    'enzymes'
+  ] },
+
+  /* 0580 IGCSE 数学 */
+  'cie/igcse-maths/P1': { examSystem: 'igcse', subject: 'mathematics', tags: CAIE_IGCSE_MATH_ALL },
+  'cie/igcse-maths/P2': { examSystem: 'igcse', subject: 'mathematics', tags: CAIE_IGCSE_MATH_ALL },
+  'cie/igcse-maths/P3': { examSystem: 'igcse', subject: 'mathematics', tags: CAIE_IGCSE_MATH_ALL },
+  'cie/igcse-maths/P4': { examSystem: 'igcse', subject: 'mathematics', tags: CAIE_IGCSE_MATH_ALL },
+
+  /* 0625 IGCSE 物理 */
+  'cie/igcse-physics/P1': { examSystem: 'igcse', subject: 'physics', tags: CAIE_IGCSE_PHYSICS_ALL },
+  'cie/igcse-physics/P2': { examSystem: 'igcse', subject: 'physics', tags: CAIE_IGCSE_PHYSICS_ALL },
+  'cie/igcse-physics/P3': { examSystem: 'igcse', subject: 'physics', tags: CAIE_IGCSE_PHYSICS_ALL },
+  'cie/igcse-physics/P4': { examSystem: 'igcse', subject: 'physics', tags: CAIE_IGCSE_PHYSICS_ALL },
+
+  /* 0620 IGCSE 化学 */
+  'cie/igcse-chemistry/P1': { examSystem: 'igcse', subject: 'chemistry', tags: CAIE_IGCSE_CHEM_ALL },
+  'cie/igcse-chemistry/P2': { examSystem: 'igcse', subject: 'chemistry', tags: CAIE_IGCSE_CHEM_ALL },
+  'cie/igcse-chemistry/P3': { examSystem: 'igcse', subject: 'chemistry', tags: CAIE_IGCSE_CHEM_ALL },
+  'cie/igcse-chemistry/P4': { examSystem: 'igcse', subject: 'chemistry', tags: CAIE_IGCSE_CHEM_ALL },
+
+  /* 0610 IGCSE 生物 */
+  'cie/igcse-biology/P1': { examSystem: 'igcse', subject: 'biology', tags: CAIE_IGCSE_BIO_ALL },
+  'cie/igcse-biology/P2': { examSystem: 'igcse', subject: 'biology', tags: CAIE_IGCSE_BIO_ALL },
+  'cie/igcse-biology/P3': { examSystem: 'igcse', subject: 'biology', tags: CAIE_IGCSE_BIO_ALL },
+  'cie/igcse-biology/P4': { examSystem: 'igcse', subject: 'biology', tags: CAIE_IGCSE_BIO_ALL }
 };
 
 /**

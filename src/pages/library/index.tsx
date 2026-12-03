@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, ScrollView, Input, Image, Button } from '@tarojs/components';
+import { View, Text, ScrollView, Input, Button } from '@tarojs/components';
 import Taro, { useShareAppMessage, useDidHide, useDidShow } from '@tarojs/taro';
 import { isPageForeground } from '@/utils/pageRoute';
 import { useSyncRefresh } from '@/hooks/useSyncRefresh';
@@ -13,10 +13,11 @@ import SafeImage from '@/components/SafeImage';
 import { apiGetLibrary, apiGetHotspot, apiNewsSearch, apiVideoNews } from '@/services/api';
 import { removeCollection } from '@/data/collectionStore';
 import { syncNow } from '@/services/cloudSync';
-import { getHotspotMeta, apiAiNewsFilter, apiGetAffinity, apiSaveAffinity } from '@/services/cloud';
+import { getHotspotMeta, refreshHotspotPayload, apiAiNewsFilter, apiGetAffinity, apiSaveAffinity } from '@/services/cloud';
+import { pressableProps } from '@/utils/a11y';
 import { invoke } from '@/services/dataSource';
 import { useUserStore } from '@/store/user';
-import { brandVars, useThemeStore } from '@/store/theme';
+import { brandVars, useThemeStore, useThemeMode, themeModeClass } from '@/store/theme';
 import { formatDate, fromNow } from '@/utils/date';
 import { openExternalPage } from '@/utils/externalLink';
 import { logActivity } from '@/utils/activityLog';
@@ -54,6 +55,7 @@ import {
   type BlockRule,
   type BlockOptionGroups
 } from '@/utils/blocklist';
+import FlowNextSteps from '@/components/FlowNextSteps';
 import styles from './index.module.scss';
 
 const TYPE_ICONS: Record<CollectionItem['sourceType'], string> = {
@@ -89,7 +91,6 @@ const LOAD_FRESH_MS = 60_000;
 const LIBRARY_PAGE_PATH = '/pages/library/index';
 /** 竞品分析 L1：是否小程序端（决定分享按钮走原生转发还是 H5 复制链接） */
 const isWeapp = process.env.TARO_ENV === 'weapp';
-const isH5 = process.env.TARO_ENV === 'h5';
 /** 竞品分析 X11：未成年人模式屏蔽的话题关键词（命中任一 tag 即过滤） */
 const MINOR_BLOCK_KEYWORDS = ['财经', '股票', '投资', '社会'];
 
@@ -205,9 +206,15 @@ function LibraryPage() {
   const t = useT();
   const { lang } = useLanguageStore();
   const theme = useThemeStore((s) => s.theme);
+  const { resolved } = useThemeMode();
   const [items, setItems] = useState<CollectionItem[]>([]);
   const [news, setNews] = useState<HotspotNews[]>([]);
   const [hotMeta, setHotMeta] = useState<ReturnType<typeof getHotspotMeta>>(null);
+  const [hotspotRefreshing, setHotspotRefreshing] = useState(false);
+  /** 刷新结果留痕（2026-11-27）：toast ~2 秒就没了，用户眼里"点了没反应" ⇒
+   *  结果另存一份常驻在页面上，直到下一次刷新。kind: updated / same / fail */
+  const [refreshNote, setRefreshNote] = useState<{ kind: 'updated' | 'same' | 'fail'; count?: number; updatedAt?: string } | null>(null);
+  const refreshingRef = useRef(false);
   /** 视频精选（2026-10-25）：webSearch action=videoNews 的 B 站热榜；空数组 = 板块隐藏 */
   const [videos, setVideos] = useState<HotspotNews[]>([]);
   /** 站内文章视图（2026-10-25）：点卡片先进来读，正文 = 源 feed 自带摘要（不抓正文页） */
@@ -266,6 +273,9 @@ function LibraryPage() {
   const [searchResults, setSearchResults] = useState<HotspotNews[]>([]);
   const [searching, setSearching] = useState(false);
   const [activeTag, setActiveTag] = useState('全部');
+
+  /** 分类哨兵「全部」不是真实 tag，不能直接交给 categoryLabel（英文模式会露中文）。 */
+  const tagLabel = (tag: string) => (tag === '全部' ? t('library.all') : categoryLabel(tag, t));
   const [keyword, setKeyword] = useState('');
   /** 最近搜索（设备本地，最多 3 条）：搜索空态时给用户一个「再点一下就能搜」的起点 */
   const [recentSearches, setRecentSearches] = useState<string[]>(() => {
@@ -550,6 +560,71 @@ function LibraryPage() {
     // t 仅用于失败文案、refreshUsage 为 store 动作；语言切换无需重跑请求
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  /**
+   * 主动取新（2026-11-19）：GH Actions 的 30 分钟 cron 实测被排队到 8 小时一次，
+   * 惰性「35 分钟内不查远端」救不了。手动点或每 10 分钟在页面可见时静默取一次，
+   * 两份源里挑 updatedAt 更新的那份；失败保留现有列表并如实提示。
+   *
+   * ★ 2026-11-27（用户实测「刷新之后没有反应」）：H5 上这份数据来自**静态快照**
+   *   （cron 每 30 分钟往 gh-pages 推一次 api/hotspot.json），不是实时聚合；
+   *   小程序端走云函数 webSearch 才是实时 RSS 聚合 ⇒ **两端行为本来就不一致**。
+   *   所以刷新多半真的"没有新内容可取"，而反馈只有一个 ~2 秒就消失的 toast ⇒
+   *   用户眼里就是"点了没反应"。现在把结果**留在页面上**（refreshNote），
+   *   并说清是"已更新 / 已是最新（数据多久前）/ 失败"。
+   */
+  const handleRefreshHotspot = useCallback(
+    async (silent = false) => {
+      if (refreshingRef.current) return;
+      refreshingRef.current = true;
+      setHotspotRefreshing(true);
+      try {
+        const before = hotMeta?.updatedAt || '';
+        const payload = await refreshHotspotPayload();
+        if (!payload) {
+          if (!silent) Taro.showToast({ title: t('library.refreshFail'), icon: 'none' });
+          if (!silent) setRefreshNote({ kind: 'fail' });
+          return;
+        }
+        const beforeIds = new Set(news.map((n) => n.id));
+        const freshCount = payload.items.filter((n) => !beforeIds.has(n.id)).length;
+        setNews(filterBlocked(payload.items, blockRules));
+        const nextMeta = getHotspotMeta();
+        setHotMeta(nextMeta);
+        const changed = !!nextMeta?.updatedAt && nextMeta.updatedAt !== before;
+        if (!silent) {
+          Taro.showToast({
+            title: changed ? t('library.refreshDone') : t('library.refreshSame'),
+            icon: 'none'
+          });
+          setRefreshNote(
+            changed
+              ? { kind: 'updated', count: freshCount }
+              : { kind: 'same', updatedAt: nextMeta?.updatedAt || '' }
+          );
+        }
+      } catch (err) {
+        console.warn('[LibraryPage] hotspot refresh failed:', err);
+        if (!silent) Taro.showToast({ title: t('library.refreshFail'), icon: 'none' });
+        if (!silent) setRefreshNote({ kind: 'fail' });
+      } finally {
+        refreshingRef.current = false;
+        setHotspotRefreshing(false);
+      }
+    },
+    [blockRules, hotMeta?.updatedAt, t, news]
+  );
+
+  // 页面开着时每 10 分钟静默取新一次；切后台不请求
+  useEffect(() => {
+    if (searchMode) return undefined;
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        void handleRefreshHotspot(true);
+      }
+    }, 10 * 60 * 1000);
+    return () => clearInterval(timer);
+  }, [handleRefreshHotspot, searchMode]);
 
   useDidShow(() => {
     // 切回本页时详情还开着就补挂占位规则（必须在下面的「60s 新鲜窗口」提前 return 之前）
@@ -1142,12 +1217,20 @@ function LibraryPage() {
           ) : null}
         </View>
         {item.image ? (
-          <Image
+          // ★ 2026-11-29 布局稳定性 + 失败占位：
+          //   改前行为：`<Image mode='widthFix' className={styles.articleImage} />`，
+          //   而 .articleImage 只有 width:100%（没有 height / aspect-ratio）
+          //   ⇒ widthFix 的高度 = 图片自然高 ⇒ 加载前 0 高、加载后跳（CLS）；
+          //   且**没有 onError、没有 alt** ⇒ 加载失败是浏览器破图图标。
+          //   现在改走 SafeImage（自带 onError→同尺寸占位 / alt / lazyLoad / decoding），
+          //   并复用 .newsImage 的 `aspect-ratio: 16 / 9` 固定占位（成功态与失败态同一个 class
+          //   ⇒ 尺寸一致，不跳版）。mode 从 widthFix 改成 aspectFill：固定比例下按比例裁切。
+          <SafeImage
             src={item.image}
-            mode='widthFix'
-            lazyLoad
-            className={styles.articleImage}
-            nativeProps={isH5 ? { referrerPolicy: 'no-referrer' } : undefined}
+            source={item.source}
+            alt={item.title}
+            mode='aspectFill'
+            className={`${styles.articleImage} ${styles.newsImage}`}
           />
         ) : null}
         {/* 2026-11-03：30 秒 / 3 分钟 / 全文三档，只是同一份文本的不同截断长度。 */}
@@ -1313,7 +1396,7 @@ function LibraryPage() {
   );
 
   return (
-    <View className={styles.page} style={brandVars(theme)}>
+    <View className={`${styles.page} ${themeModeClass(resolved)}`} style={brandVars(theme, resolved)}>
       {/* 云端不可用、已回退本地/演示实现时如实提示（诚实性，来源 briefing.degraded）
           页面粒度：只关心本页的 webSearch（视频/搜索/AI 精选）与 getHotspot ——
           别的页面的降级不该串到这里（2026-10-30 实测串过一次，把 412 条真实 RSS 说成演示数据） */}
@@ -1330,6 +1413,7 @@ function LibraryPage() {
           className={styles.searchInput}
           value={keyword}
           placeholder={t('library.searchPlaceholder')}
+          placeholderStyle={resolved === 'dark' ? 'color: #9a8f82' : undefined}
           confirmType='search'
           // 2026-11-03：H5 键盘语义 —— 搜索键 + 搜索图标（小程序忽略 nativeProps）
           nativeProps={{ inputMode: 'search', enterKeyHint: 'search' }}
@@ -1379,6 +1463,25 @@ function LibraryPage() {
             </Text>
             <Text className={styles.sectionBarHint}>{searchMode ? t('library.searchOnlineHint') : t('library.hotHint')}</Text>
           </View>
+          {!searchMode && hotMeta && (hotMeta.stale || (hotMeta.updatedAt && new Date(hotMeta.updatedAt).toDateString() !== new Date().toDateString())) ? (
+            // 2026-12-01 审查：整页写「今日热点」，数据却是 2 天前的，只在 12px 小字里说
+            // 「实时源不可用」——用户会把旧闻当今日转发。过期就抬到标题下面，说清日期。
+            <View className={styles.staleBanner}>
+              <Text className={styles.staleBannerText}>
+                {t('library.staleBanner').replace(
+                  '{t}',
+                  hotMeta.updatedAt ? formatDate(hotMeta.updatedAt, true) : t('library.dataUpdatedUnknown')
+                )}
+              </Text>
+              <Text
+                className={styles.staleBannerAction}
+                onClick={() => void handleRefreshHotspot()}
+                {...pressableProps(t('library.refresh'))}
+              >
+                {hotspotRefreshing ? t('library.refreshing') : t('library.refresh')}
+              </Text>
+            </View>
+          ) : null}
           {!searchMode && hotMeta ? (
             <View className={styles.dataMetaBar}>
               {/* 源名**必须限量**：登录态实测 640px 视口下 23 个源名铺满 4 行，
@@ -1390,7 +1493,14 @@ function LibraryPage() {
                 {hotMeta.updatedAt
                   ? `${t('library.dataUpdated')} ${formatDate(hotMeta.updatedAt, true)}`
                   : t('library.dataUpdatedUnknown')}
-                {hotMeta.stale ? ` · ${t('library.dataStale')}` : ''}
+                {/* 主动刷新：cron 实测常延迟到 8 小时，给用户一个能自己取新的入口 */}
+                <Text
+                  className={styles.refreshEntry}
+                  onClick={() => void handleRefreshHotspot()}
+                  {...pressableProps(t('library.refresh'))}
+                >
+                  {hotspotRefreshing ? t('library.refreshing') : t('library.refresh')}
+                </Text>
                 {(() => {
                   const okNames = hotMeta.sources.filter((s) => s.ok).map((s) => s.name);
                   if (!okNames.length) return '';
@@ -1399,10 +1509,27 @@ function LibraryPage() {
                   return ` · ${t('library.dataSources')}${shown}${rest > 0 ? t('library.dataSourcesMore').replace('{n}', String(rest)) : ''}`;
                 })()}
               </Text>
+              {/* 2026-11-27：刷新结果**留痕**。toast 只活 ~2 秒，而"刷新"多半真的
+                  没有新内容可取（H5 取的是 cron 每 30 分钟推的静态快照）⇒
+                  只弹 toast 时，用户看到的就是"点了没反应"。这里常驻一行，
+                  说清是「已更新 / 已是最新（数据多久前）/ 刷新失败」。 */}
+              {refreshNote ? (
+                <View className={styles.refreshNote}>
+                  {refreshNote.kind === 'updated'
+                    ? t('library.refreshNoteUpdated').replace('{n}', String(refreshNote.count ?? 0))
+                    : refreshNote.kind === 'same'
+                      ? t('library.refreshNoteSame').replace(
+                          '{t}',
+                          refreshNote.updatedAt ? fromNow(refreshNote.updatedAt) : t('library.dataUpdatedUnknown')
+                        )
+                      : t('library.refreshNoteFail')}
+                </View>
+              ) : null}
             </View>
           ) : null}
           {/* 竞品分析 L2：aiFilterEnabled=false 时不渲染 AI 精选面板（不展示 AI 筛选标记，列表即全部） */}
-          {!searchMode && aiFilterEnabled ? (
+          {/* 个性化关掉后「为你精选」必须一起收：否则文案写着按兴趣、开关却已关（F-11） */}
+          {!searchMode && aiFilterEnabled && personalOn ? (
             <View className={styles.aiPanel}>
               <View className={styles.aiHead}>
                 <Text className={styles.aiHeadIcon}>✨</Text>
@@ -1450,7 +1577,7 @@ function LibraryPage() {
                     {AI_PRESET_INTERESTS.map((tag) => (
                       <TagChip
                         key={tag}
-                        label={categoryLabel(tag, t)}
+                        label={tagLabel(tag)}
                         active={aiInterests.includes(tag)}
                         onClick={() => toggleInterest(tag)}
                       />
@@ -1460,6 +1587,7 @@ function LibraryPage() {
                     className={styles.aiCustomInput}
                     value={aiCustom}
                     placeholder={t('library.aiCustomPlaceholder')}
+                    placeholderStyle={resolved === 'dark' ? 'color: #9a8f82' : undefined}
                     onInput={(e) => setAiCustom(e.detail.value)}
                   />
                   <Text className={styles.aiSaveBtn} onClick={saveInterests}>
@@ -1550,7 +1678,7 @@ function LibraryPage() {
                 {newsTags.map((tag) => (
                   <TagChip
                     key={tag}
-                    label={categoryLabel(tag, t)}
+                    label={tagLabel(tag)}
                     active={tag === activeNewsTag}
                     onClick={() => setActiveNewsTag(tag)}
                   />
@@ -1659,7 +1787,7 @@ function LibraryPage() {
             <View className={styles.railTags}>
               {newsTags.slice(1, 7).map((tag) => (
                 <Text key={tag} className={styles.railTag} onClick={() => setActiveNewsTag(tag)}>
-                  {categoryLabel(tag, t)}
+                  {tagLabel(tag)}
                 </Text>
               ))}
             </View>
@@ -1682,7 +1810,7 @@ function LibraryPage() {
           {tags.map((tag) => (
             <TagChip
               key={tag}
-              label={categoryLabel(tag, t)}
+              label={tagLabel(tag)}
               active={tag === activeTag}
               onClick={() => setActiveTag(tag)}
             />
@@ -1713,7 +1841,7 @@ function LibraryPage() {
             <Text className={styles.summary}>{item.summary}</Text>
             <View className={styles.tagRow}>
               {item.tags.map((tg) => (
-                <TagChip key={tg} label={categoryLabel(tg, t)} />
+                <TagChip key={tg} label={tagLabel(tg)} />
               ))}
             </View>
           </View>
@@ -1744,6 +1872,7 @@ function LibraryPage() {
 
       {/* 站内文章视图（2026-10-25）：点资讯卡先进这里读，想看全文再「阅读原文」出站 */}
       {article ? renderArticleView(article) : null}
+      <FlowNextSteps from='library' />
     </View>
   );
 }

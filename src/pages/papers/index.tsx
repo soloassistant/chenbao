@@ -8,24 +8,34 @@
 import { View } from '@tarojs/components';
 import PaperLibrary from '@/components/PaperLibrary';
 import { useT } from '@/store/language';
-import { brandVars, useThemeStore } from '@/store/theme';
+import { brandVars, useThemeMode, useThemeStore, themeModeClass } from '@/store/theme';
 import { startMockExam } from '@/utils/mockExamNav';
+import type { ExamSystem } from '@/types/questionBank';
+import FlowNextSteps from '@/components/FlowNextSteps';
 
 export default function PapersPage() {
   const t = useT();
   const { theme } = useThemeStore();
+  const { resolved } = useThemeMode();
 
   return (
-    <View style={brandVars(theme)}>
+    <View className={themeModeClass(resolved)} style={brandVars(theme, resolved)}>
       <PaperLibrary
         showHeader
-        onStartMock={({ binding, title, tags }) =>
+        onStartMock={({ binding, title, tags, board, level }) =>
           startMockExam(
-            { title, examSystem: binding.examSystem, subject: binding.subject, tags },
+            { title, examSystem: binding.examSystem, subject: binding.subject, tags, board, level },
+            t('mock.startFailed')
+          )
+        }
+        onStartPaper={({ title, qp, ms, examSystem, subject, board, level }) =>
+          startMockExam(
+            { title, examSystem: examSystem as ExamSystem, subject, tags: [], paperQp: qp, paperMs: ms, board, level },
             t('mock.startFailed')
           )
         }
       />
+      <FlowNextSteps from='papers' />
     </View>
   );
 }

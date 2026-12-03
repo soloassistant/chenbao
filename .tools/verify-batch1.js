@@ -121,8 +121,12 @@ for (const p of PAGES) {
   const block = scss.match(/^\.backButton\s*\{([\s\S]*?)\n\}/m);
   const body = block ? block[1] : '';
 
-  // A-5 高度必须用 $button-height-md（80rpx）——不允许 px（pxtransform 会把 px 当设计像素，点击区缩半）
-  assert(`A/${p.name}/scss/heightToken`, has(body, 'min-height: $button-height-md;'));
+  // A-5 高度必须用 $button-height-md（80rpx）或实尺寸 44PX（320 下 rpx 会缩水）——
+  //     不允许小写 px（pxtransform 会把 px 当设计像素，点击区缩半）
+  assert(
+    `A/${p.name}/scss/heightToken`,
+    has(body, 'min-height: $button-height-md;') || /min-height:\s*44PX/.test(body)
+  );
   assert(`A/${p.name}/scss/noPx`, !/(?:min-)?height:\s*\d+(?:\.\d+)?px/.test(body));
 
   // A-6 flex 行
@@ -215,9 +219,9 @@ assert(
 // B-6 i18n：中英各 5 个 key 必须齐全（en 的类型是 Record<keyof typeof zh, string>）
 const lang = read('src/store/language.ts');
 const zhStart = at(lang, 'const zh = {');
-const enStart = at(lang, 'const en: Record<keyof typeof zh, string> = {');
-const zhSrc = lang.slice(zhStart, enStart);
-const enSrc = lang.slice(enStart);
+
+const zhSrc = lang.slice(zhStart);
+const enSrc = read('src/store/language.en.ts');
 const B_KEYS = ['mine.renew', 'mine.renewTitle', 'mine.renewBody', 'mine.renewConfirm', 'mine.subscribedUntil'];
 for (const k of B_KEYS) {
   assert(`B/i18n/zh/${k}`, has(zhSrc, `'${k}':`));

@@ -137,6 +137,8 @@ assert(
 const apiTs = stripJsComments(read('src/services/api.ts'));
 const libraryTsx = stripJsComments(read('src/pages/library/index.tsx'));
 const cloudTs = stripJsComments(read('src/services/cloud.ts'));
+/** SafeImage 组件源码：它默认就是懒加载（lazyLoad={!priority}） */
+const safeImageTsx = stripJsComments(read('src/components/SafeImage/index.tsx'));
 
 /** 取某个顶层函数的函数体（从 `function <name>(` 到顶格 `}`）。
  *  用来判「某个调用点是否在本函数的 H5 早退分支之后」。 */
@@ -313,9 +315,18 @@ assert(
     'C4 parseRss 把 image 放进条目（不是抽了不用）',
     /const image = pickImage\(b\)/.test(fetchData) && /\.\.\.\(image \? \{ image \} : \{\}\)/.test(fetchData)
   );
+  // ★ 2026-11-29：断言跟着**实现形态**走，但**意图不变**（首屏预算：图片不许阻塞首屏）。
+  //   改前行为：library 页的文章图直接写 `<Image ... lazyLoad />` ⇒ 判据是「本页出现 lazyLoad」。
+  //   改后行为：library 页的图片全部走 SafeImage（自带 onError→同尺寸占位 / alt / decoding），
+  //   懒加载由 SafeImage 内部的 `lazyLoad={!priority}` 提供 ⇒ 本页不再出现 lazyLoad 字面量。
+  //   所以判据改成「本页直接写 lazyLoad」**或**「本页用 SafeImage 且 SafeImage 自己懒加载」——
+  //   后者与改前等价（都是懒加载），不是把判据放宽成「随便怎样都行」。
+  const lazyViaPage = /lazyLoad/.test(libraryTsx);
+  const lazyViaSafeImage = /<SafeImage/.test(libraryTsx) && /lazyLoad/.test(safeImageTsx);
   assert(
-    'C5 热点卡片渲染 item.image 且 lazyLoad（首屏预算：图片不许阻塞首屏）',
-    /item\.image \?/.test(libraryTsx) && /lazyLoad/.test(libraryTsx)
+    'C5 热点卡片渲染 item.image 且懒加载（首屏预算：图片不许阻塞首屏）',
+    /item\.image \?/.test(libraryTsx) && (lazyViaPage || lazyViaSafeImage),
+    `lazyViaPage=${lazyViaPage} lazyViaSafeImage=${lazyViaSafeImage}`
   );
 }
 
@@ -398,9 +409,14 @@ assert(
 
 /* ───────────── G. 热点数据源顺序：首屏请求预算 ───────────── */
 {
-  const iSame = cloudTs.indexOf('fetchHotspotJson(SAME_ORIGIN_HOTSPOT_URL)');
-  const iLive = cloudTs.indexOf('fetchHotspotJson(LIVE_HOTSPOT_URL)');
-  const iLocal = cloudTs.indexOf('fetchHotspotJson(LOCAL_API_HOTSPOT_URL)');
+  // 只框 loadHotspotPayload 函数体：#132 之后 refreshHotspotPayload 里也有一次同源调用，
+  // 在整文件里 indexOf 会被那一处兜住 ⇒ 把 load 里的顺序改坏也抓不到（变异实测 NOT-CAUGHT）。
+  const loadStart = cloudTs.indexOf('async function loadHotspotPayload');
+  const loadNext = cloudTs.indexOf('async function', loadStart + 10);
+  const loadBody = cloudTs.slice(loadStart, loadNext > loadStart ? loadNext : undefined);
+  const iSame = loadBody.indexOf('fetchHotspotJson(SAME_ORIGIN_HOTSPOT_URL)');
+  const iLive = loadBody.indexOf('fetchHotspotJson(LIVE_HOTSPOT_URL)');
+  const iLocal = loadBody.indexOf('fetchHotspotJson(LOCAL_API_HOTSPOT_URL)');
   assert(
     'G1 同源 ./api/hotspot.json 是第一优先（无跨域成本；实测那份必然 404 的目录路由不能再排第一）',
     iSame >= 0 && iLive >= 0 && iLocal >= 0 && iSame < iLive && iLive < iLocal,
@@ -409,6 +425,12 @@ assert(
   assert(
     'G2 载荷有内存缓存与 in-flight 去重（跨页不重复下载几百 KB）',
     /hotspotInFlight/.test(cloudTs) && /hotspotCache/.test(cloudTs)
+  );
+  assert(
+    'G4 刷新与首屏加载有代次保护（先发的旧请求晚到不得覆盖新数据）',
+    /let hotspotGeneration = 0/.test(cloudTs) &&
+      /if \(gen !== hotspotGeneration\) return null/.test(cloudTs) &&
+      /if \(gen === hotspotGeneration\) hotspotCache/.test(cloudTs)
   );
   assert(
     'G3 载荷有新鲜度闸（烘焙副本过期才去问远端 ⇒ 常态只有 1 个请求）',

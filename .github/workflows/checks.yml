@@ -103,6 +103,12 @@ jobs:
         # 用仓库内的冻结夹具，而不是 .tools/cache/hotspot.json —— 后者是 gitignore 的本机缓存，CI 里不存在。
         run: node .tools/analyze-intel.js .tools/fixtures/hotspot-sample.json
 
+      - name: 情报分组语义与原文链接回填回归
+        # 2026-11-27 接进 CI：这条门禁此前是孤儿（不在 package.json、CI 也不调），
+        # 且它的 esbuild 没开 bundle ⇒ 产物里留着 require('./imageUrl') ⇒ 加载即失败，
+        # **它的断言从未真正跑过**（订阅档分组条目丢 url 就是这么漏过去的）。
+        run: npm run verify:intel-degraded
+
       - name: 外链门禁回归（isSafeExternalUrl）
         # 这条是「外链白名单不许被调松」的守门人。该函数是 H5 端 window.open 的唯一屏障，
         # url 来自 RSS 抓回的外部内容；2026-10-12 已被改坏过两次（先是误拒站内路径打死省心买入口，
@@ -176,17 +182,52 @@ jobs:
         # 以及空数据短路、文件名口径、H5 下载与小程序剪贴板两条分支不被合并成一条。
         run: npm run verify:ledger-export
 
+      - name: 记账导入回归
+        # 守的是导入**静默算错账**的几类硬伤：金额符号（支出被记成收入）、日期口径
+        # （2026-02-30 落到 3 月）、分类方向（收入分类被记成支出）、去重（同一笔翻倍）、
+        # 以及「认不出格式」必须整批拒收而不是假装导入成功。
+        # 关键往返：**本机导出的 JSON/CSV 能被自己导回来**（换设备/备份恢复的闭环）。
+        run: npm run verify:ledger-import
+      - name: 记账导入 P0 回归（方向兜底恒等式 + externalId 落库）
+        # 守的是两件事：① 账单没有「收/支」列时方向不再恒等兜底成支出（收入被记成支出）；
+        # ② externalId 真的落库 —— 不然重复导入把同一笔全量再写一遍。
+        # 判别力自证：改动前版本跑同一脚本必须 FAIL。
+        run: npm run verify:ledger-import-p0
+      - name: 晨报课堂自有化回归
+        # 守的是「课堂是本仓自有的」：副本无外部品牌、云环境指向晨报自己的、
+        # 四个入口都走本地副本、三张表有 DDL 交付。
+        run: npm run verify:classroom-copy
+
       - name: 登录绑定门禁回归
         # 守的是「邮箱登录不得被绑定手机号反复强弹」：旧判据在 H5 会话里恒 undefined，
         # 且绑定成功从不落标记，形成每次登录都强弹的死循环（2026-10-21 实证）。
         # 用 esbuild 就地编译纯函数 bindPhoneGate.ts，并跑变异版确认断言抓得住回归。
         run: npm run verify:login-bind
+      - name: 登录门禁拦得住回归（H5 未登录全屏墙 + 门禁跟随路由）
+        # 守的是用户实测的两件事：「不登录可以直接进」「热点随时登录刷新」。
+        # ① 门禁只异步 reLaunch 时，重定向前受保护页已渲染 ⇒ 访客能看能用；
+        #   现在 authed 明确判负时渲染全屏墙（盖在 children 之上，不卸载 —— 卸载实测白屏）；
+        # ② H5 导航不触发 App.useDidShow ⇒ 门禁复查挂在路由跟随时每次导航都跑。
+        # 判别力自证：AUTH_APP_SRC=<改动前 app.tsx> 跑同一脚本必须 FAIL。
+        run: npm run verify:auth-gate
+
+      - name: H5 访客态数据面（访客不得拿到编造内容；mock 兜底只允许真实本地数据）
+        # 守两件：① 明确未登录的访客不得拿到 src/data 里的假热点/假聊天兜底；
+        # ② 通用 mock 兜底只允许读本机真实数据的 4 个 action（假订单/假 openid/假注销成功一律拒绝）。
+        run: npm run verify:h5-auth-data
 
       - name: 省心买决策纯逻辑回归
         # 守的是「拿不到就必须如实失败」：resolveCityName 认不出返回 null、给不出深链返回 ok:false，
         # 不允许静默降级成一个看起来能点的假链接；产出的 URL 必须落在 12306 / 淘宝官方域。
         # 就地 bundle src 源码（不走 dist，避免 terser 重命名导致断言失焦）。
         run: npm run verify:sxm
+
+      - name: 比价 / 降价提醒回归（P-01）
+        # 守三件：① 晨报页真的渲染降价提醒（时机②此前只算不显示，用户永远看不到）；
+        # ② 「同一价位不重复提醒」的落点在**服务端清单**上（此前只写客户端 storage
+        #    ⇒ 次日晨报对同一价位重复打扰）；③ 云函数侧真写库、越权拒写。
+        # 纯离线（esbuild 就地编译 + wx-server-sdk 内存实现），可安全进 CI。
+        run: npm run verify:price-alerts
 
       - name: 同步冲突回归
         # 守的是「跨设备冲突不再静默覆盖」：classifyPull 判定矩阵、未裁决键不参与推送、
@@ -203,6 +244,13 @@ jobs:
         # 与「删完回读校验」任一被改坏即红。事故背景：2026-11 定向审核发现撤回后
         # 30s 轮询仍把含 GPS 轨迹的 sportRuns 整包上传（敏感个人信息）。
         run: npm run verify:health-consent
+
+      - name: 运动模块口径与诚实边界回归
+        # 守三件用户看得见的事实：①「结束」与「离开页面自动保存残段」两条落库路径
+        # 产出同一条记录（时长都扣进行中的暂停、距离口径一致）；②首页副标题不把
+        # 「距离未知」说成 0.00 公里；③详情页大号距离对未知的显示「—」。
+        # 纯离线（esbuild 就地编译 + vm 真渲染页面 + 真读 localStorage 落库记录）。
+        run: npm run verify:sport-integrity
 
       - name: 偏好选位回归
         # 守的是「用户偏好真的改变**集合**，而不是只在已截断的 10 条里改顺序」：
@@ -268,6 +316,10 @@ jobs:
         #     并断言客户端**从不 SELECT** 这些表（否则收权会弄坏功能）。
         run: npm run verify:db-contract
 
+      - name: 图片 URL 改写与准入（纯函数）
+        # thumbUrl 的后缀/query/hash、isDroppableImage 的三条判据，全部行为断言。
+        run: npm run verify:image-url
+
       - name: 应用数据库线上探针（PG 函数存在与否 / 匿名读到的行数）
         # 必须真的去线上问一次「这个函数到底存不存在」—— 读源码只能证明「有人这么以为」。
         #   · PGRST202 = 不存在；42501 = 存在但匿名无权（**与不存在相反**，别混）。
@@ -288,6 +340,11 @@ jobs:
         # 且云端计数取不到时**降级到本地仍拦**（不能当 0 静默放开）、订阅必须不限。
         # 纯规则模块编成 CJS 直接跑行为用例，不连云。
         run: npm run verify:ai-quota
+
+      - name: AI 新入口闸门（出题 / 讲解 / 外链 / 注销日志）
+        # 2026-11-19 审计补：新 AI 路径曾经绕过额度闸门、把高考题标成 Edexcel A2、
+        # 结果页重复调用；这里按真实调用链跑行为用例，不是文案扫描。
+        run: npm run verify:ai-entry
 
       - name: 身份体系与注销链路门禁
         # 守「注销真的把数据删了」：weapp 注销清单 ↔ 各云函数写入点逐一对齐（漏一个集合
@@ -344,6 +401,27 @@ jobs:
           npm run test:question-bank-progress
           npm run test:question-bank-import
           npm run test:mock-exam
+
+      - name: 历年真题索引门禁（结构 / 去重 / 直链形态 / 考点映射闭环）
+        # papers.json 是「只存链接」的索引，写坏了症状很安静：页面照样列卷，点下去 404。
+        # 这条门禁守数据形状（schema / qpCount / (y,m) 唯一 / 全站 URL 去重 /
+        # CAIE 直链的 host+路径模板一致 / CAIE 考点映射在题库闭集内）。
+        # **离线**跑：默认不发任何网络请求（外网抖动不该让 CI 变红）；
+        # 真要在线抽查用 `npm run verify:papers-links -- --live`。
+        run: npm run verify:papers-links
+
+      - name: 真题结构化数据门禁（schema / 题目闭合 / 评分标准完整 / 反例夹具）
+        # src/data/paperStructures.json 是「真题站内作答」的唯一题面来源：
+        # 形状写坏的症状很安静 —— 卷子照样列出来，进作答页才发现题目缺失或评分标准对不上。
+        # 这条门禁**零网络、零 python**（纯 Node 读 JSON + schema 校验 + 反例夹具），
+        # 直接进 CI 静态段；配套变异用例在 verify:mutation 里证明它能抓到回归。
+        run: npm run verify:paper-structures
+
+      - name: 真题站内作答与 AI 批改 行为门禁（解析 / 组卷 / 判分 / 越权拦截）
+        # esbuild 打包 src/services/paperExam.ts + paperAiGrading.ts 并**真的跑**一遍：
+        # 答题解析、得分汇总、AI 批改的分数与评分标准是否对得上、AI 返回不可用时的降级。
+        # 模型调用被桩掉 ⇒ 零网络、零额度；桩里的假结果与真实结果不一致时门禁必须红。
+        run: npm run verify:paper-exam
 
       - name: 键盘快捷键门禁（真值表 + 表自洽 + 接线）
         # 快捷键的缺陷不报错、不崩溃，只是「按了没反应」或「按了干别的事」：
@@ -480,6 +558,13 @@ jobs:
         # 这里逐调用点解析字面量与 i18n 实际值，超限即红。
         run: npm run verify:modal-text
 
+      - name: 同意层 / 引导层 命中区门禁
+        # 2026-11-28：命中区门禁（verify:touch-target）测量时会**先种下同意层的同意标记**
+        # ⇒ 同意层与引导层根本不出现在测量里 ⇒ 这两层的按钮长期没人管。
+        # 实测过：同意层按钮 80rpx（375 档 40px）、引导层「跳过/稍后再说」是一行文字（≈15/18px）。
+        # 这条门禁静态解析它们的样式声明，断言命中高度 ≥44px。
+        run: npm run verify:consent-hitarea
+
       - name: 定位失败文案分类门禁
         # 拒绝 / 永久拒绝 / 非安全上下文 / 超时 必须给不同文案：原来 geolocation 的
         # 所有失败都被吞成 false，页面只会说「未授权定位」，用户照着去改系统权限也永远修不好。
@@ -501,6 +586,15 @@ jobs:
         # 全网搜索失败≠空态、意见反馈不谎报成功、天气城市先校验后落库、突发横幅不冒充推送。
         # 其中 I 组是**运行时**断言（esbuild 编译 src/utils/burst.ts 后真调 pickBurst）。
         run: npm run verify:interaction
+
+      - name: 主干流程门禁（338 条）
+        # 2026-11-27 新增。守「所有页面连成一套完整流程」这件事不许烂掉：
+        # 流程图在 src/utils/flowMap.ts（单一事实源），门禁逐条核对
+        #   ① 节点路由真实注册  ② 每个节点至少一入一出（没有断头页、没有死胡同）
+        #   ③ 每条边跳得动（起点页要么写路由、要么渲染 FlowNextSteps）
+        #   ④ tabBar 页的 tab 标记正确（小程序端只能用 switchTab）
+        # 另有 .tools/mutations-flow-links.mjs 证明它有判别力（删边/摘 tab/改路由都要被抓）。
+        run: npm run verify:flow-links
 
       - name: 工具逻辑门禁（29 条）
         # 与上面同一条教训：verify:util 写好了却没接 CI 就等于没写。
@@ -538,6 +632,14 @@ jobs:
         # C 文档里的数字必须等于现查值。新增「踩过的错话」直接加进 B 组。
         run: npm run verify:docs
 
+      - name: 上下文包（生成 + 校验，7 条）
+        # 只证明「生成器 + 校验器」是活的：CI 上先 pack 再 verify，HEAD 必然一致。
+        # 提交进库的 STATE 是否新鲜，由发布前 `npm run verify:context` 看（发布机才有 dist）。
+        # 生成到 .tmp-verify（git 忽略），避免把工作区弄脏导致变异任务拒绝执行。
+        run: |
+          node .tools/context-pack.mjs --out .tmp-verify/context/STATE.md
+          CONTEXT_STATE=.tmp-verify/context/STATE.md node .tools/verify-context-pack.mjs
+
       - name: 学习模块整合（静态，3 条）
         run: npm run verify:learn-sources
 
@@ -549,7 +651,48 @@ jobs:
         # 这一步不查产品，只查「42 个 verify 脚本里哪些从没被变异碰过」：
         # 要么有变异指向它，要么证明它依赖浏览器（变异框架驱动不了），要么登记成债务。
         # 债务上限锁死 14，只许减不许增 —— 新增门禁必须同时配一条反向变异。
+
         run: npm run verify:mutation-coverage
+      - name: 跨设备冲突逐条裁决门禁（条目摘要 / 逐条保留或采用 / 敏感字段不入摘要）
+        run: npm run verify:conflict-item-ui
+
+      - name: 登录会话记录门禁（异地新设备记录 / 不存位置 / 脱敏 / 失败如实降级）
+        run: npm run verify:login-sessions
+      - name: 晨报定时触发入口门禁（定时分支鉴权 / 推送去重 / 43101 不改授权位）
+        run: npm run verify:getbriefing-trigger
+
+      - name: 支付回调 fail-closed 门禁（微信分支缺签名即拒 / 凭据不回传）
+        run: npm run verify:pay-failclosed
+
+      - name: LLM 调用额度门禁（extract / aiFilter / searchNews 都有上限且原子计数）
+        run: npm run verify:llm-quota
+
+      - name: 云函数加固门禁（入参上限 / 管理函数鉴权 / 下单幂等 / 失败不伪装 0）
+        run: npm run verify:cf-hardening
+
+      - name: 条目级合并门禁（用户云数据不冲突：墓碑 / 计数取大 / 保险箱合并）
+        run: npm run verify:merge-items
+      - name: 学习与题库域门禁（学习页白屏 / SRS 反向删进度 / 每日配额 / 忘了的词不再出现 / 模拟考入口 / 模考重复记账 / 题库进度跨端合并 / 英文漏中文 / 题库改删）
+        # 判别力自证：LEARN_SRC=<改动前的 src> 跑同一脚本必须 FAIL。
+        run: npm run verify:learn-domain
+
+      - name: 语言学习 · 词汇记忆闭环门禁（还没记住⇒进复习队列 / 再来一轮不是空按钮 / 巩固轮不占额度 / 队列为空如实说明 / 本轮进度不重置 / 发音按钮）
+        # 判别力自证：LEARN_SRC=<改动前的 src> 跑同一脚本必须 FAIL
+        run: npm run verify:learn-words-loop
+
+      - name: 语言学习 · 教材与模块门禁（每语种多本教材 / 教材选择落盘且按语种分开 / 进度按教材分开 / 五个模块 / 写作判分 / 显式语法题）
+        # 判别力自证：LEARN_SRC=<改动前的 src> 跑同一脚本必须 FAIL
+        run: npm run verify:learn-textbook-modules
+
+      - name: 数据库迁移门禁（v12：RLS / DDL / 幂等 / 列一致性）
+        run: npm run verify:db-migrations
+
+      - name: 弹层交互门禁（背景关闭 / Esc / 滚动锁 / 滚动恢复 / 软键盘）
+        run: npm run verify:dialog-ux
+
+      - name: 页面三态门禁（失败不伪装空数据 / 图片固定尺寸 / 英文不漏中文）
+        run: npm run verify:ui-states
+
 
       - name: 门禁入口与 CI 的一致性（静态，3 条）
         # 2026-10-24 新增。上面这三十来步是**手写清单**，而 verify:contrast 与 verify:util
@@ -597,6 +740,9 @@ jobs:
   # 单独成 job：构建 + 无头 Chrome 较重，且不应拖慢上面的离线检查；构建失败只红这一个 job。
   contrast-render:
     runs-on: ubuntu-latest
+    # 三条浏览器门禁共用同一个 Chrome；显式指定，避免各自猜路径猜不到就 SKIP。
+    env:
+      CHROME_BIN: /usr/bin/google-chrome
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -605,6 +751,10 @@ jobs:
           cache: yarn
       - name: 安装依赖
         run: yarn install --frozen-lockfile
+      - name: 确认 Chrome 可用
+        # 没有这一步，Chrome 不在就会走 exit 2 → 步骤按 SKIP 变绿，门禁从没跑过也看不出来。
+        run: test -x "$CHROME_BIN" && "$CHROME_BIN" --version
+
       - name: 构建 H5 产物
         # 真实渲染门禁需要 dist；checks 主任务不构建产物，这里单独构建（与发布构建同源的两步法）。
         env:
@@ -612,16 +762,99 @@ jobs:
         run: |
           node node_modules/@tarojs/cli/bin/taro build --type h5
           node .tools/copy-assets.js dist
+      - name: 启动性能门禁（含变异自检）
+        # 2026-11-25：本门禁此前的 CI 豁免到期条件已满足（本 job 会构建 H5 产物）。
+        run: npm run verify:startup-perf
+
+      - name: 有效命中区（320/375/390 + 桌面 1280，含命中区相交判据）
+        # 口径 = 元素矩形 ∪ ::before 命中带（并与祖先 overflow 裁剪区求交）；基线只降不升。
+        # 2026-11-27：默认档位补上**电脑版 1280**（此前只跑移动三档 ⇒ 桌面布局从无门禁覆盖），
+        # 并新增「相邻控件命中区相交」判据（点控件侧边命中隔壁这类绕行原先结构性看不见）。
+        # 全量 26 页 × 6 档见 `npm run verify:touch-target:all`（约 20 分钟，CI 不跑，
+        # 豁免理由登记在 .tools/verify-all.mjs 的 CI_EXEMPT）。
+        run: npm run verify:touch-target
+
+      - name: 文字两两重叠（papers / library）
+        # 对比度门禁发现不了「文字被另一个元素盖住」；这里按可见矩形判，滚动容器裁掉的部分不算。
+        run: npm run verify:overlap
+
       - name: 真实渲染对比度门禁（无头 Chrome）
         # runner 已预装 Chrome（/usr/bin/google-chrome），门禁自动识别并对 Linux 加 --no-sandbox。
         # 退出码约定：0 = 全绿或环境不足 SKIP；1 = 有对比度未达标（应让 CI 红，即本门禁存在的意义）；
         # 2 = harness 自身出错（如 Chrome 没起来）→ 按 SKIP 处理，不阻断 CI（非代码缺陷）。
         run: |
           set +e
-          node .tools/verify-contrast-render.mjs
+          # npm 入口是 light + dark 连跑（暗色不可读是 C-4 的复发点）
+          npm run verify:contrast-render
           code=$?
           if [ "$code" -eq 2 ]; then
             echo "::warning::对比度门禁 harness 出错（exit=2），非代码缺陷，按 SKIP 处理"
             exit 0
           fi
           exit "$code"
+
+      - name: 暗色像素判据自测（注入白屏必须判红）
+        # 只跑「平时全绿」不算证明：挂上 theme-dark 再铺全屏白，门禁必须报浅色。
+        run: |
+          set +e
+          node .tools/verify-routes.mjs --selftest-dark
+          code=$?
+          if [ "$code" -eq 2 ]; then
+            echo "::warning::自测基线不可用（exit=2），按 SKIP 处理"
+            exit 0
+          fi
+          exit "$code"
+
+      - name: 深色全路由门禁（无头 Chrome）
+        # 与对比度共用同一份 dist；27 个路由 × 3 档视口，断言页面底色不是浅色。
+        # 退出码约定同上：2 = harness 出错按 SKIP，1 = 真有页面没挂主题（应红）。
+        run: |
+          set +e
+          node .tools/verify-routes.mjs --theme=dark
+          code=$?
+          if [ "$code" -eq 2 ]; then
+            echo "::warning::暗色门禁 harness 出错（exit=2），非代码缺陷，按 SKIP 处理"
+            exit 0
+          fi
+          exit "$code"
+
+      - name: 打字框对齐门禁（无头 Chrome）
+        # 所有 input/textarea：左边缘对齐、上下内边距对称、高度 ≥36px、不溢出容器。
+        run: |
+          set +e
+          node .tools/verify-inputs.mjs
+          code=$?
+          if [ "$code" -eq 2 ]; then
+            echo "::warning::输入框门禁 harness 出错（exit=2），非代码缺陷，按 SKIP 处理"
+            exit 0
+          fi
+          exit "$code"
+
+      - name: 内页布局门禁（无头 Chrome）
+        # 5 个内页 × 375/640：面板几何、是否塌陷、是否白屏、遮罩是否退场。
+        run: |
+          set +e
+          node .tools/verify-layout-pages.mjs
+          code=$?
+          if [ "$code" -eq 2 ]; then
+            echo "::warning::布局门禁 harness 出错（exit=2），按 SKIP 处理"
+            exit 0
+          fi
+          exit "$code"
+
+  # 2026-11-25：暗色覆盖曾只修 H5、小程序端 16 页漏挂主题类，而 CI 从不构建 weapp。
+  # 这里只验「小程序产物能构建」，视觉覆盖由 M81 静态门禁守（除 trade 外每页必须有 themeModeClass）。
+  weapp-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+      - name: 安装依赖
+        run: yarn install --frozen-lockfile
+      - name: 构建小程序产物
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: node node_modules/@tarojs/cli/bin/taro build --type weapp

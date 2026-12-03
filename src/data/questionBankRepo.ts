@@ -10,8 +10,9 @@
  * 刻意不 import @tarojs/taro：存储能力由调用方注入（页面层传 Taro 兼容对象），
  * 本层因此是纯逻辑，可用假存储跑断言。不碰 cloudSync / SYNC_KEYS / 任何页面。
  */
+import { validateQuestion } from '@/utils/questionBank';
 import type { LangCode, Question } from '../types/questionBank';
-import { findDuplicates, stemHash } from '../utils/questionBank';
+import { normalizeStem, stemHash } from '../utils/questionBank';
 
 export const QUESTION_BANK_STORAGE_KEY = 'questionBank';
 /** 当前文档版本。加版本时同步在 MIGRATIONS 里补一条迁移。 */
@@ -34,6 +35,33 @@ export class QuestionBankError extends Error {
 
 /** 文档形状：版本号 + 题目数组。版本号是迁移的唯一依据。 */
 interface QuestionBankDoc { version: number; questions: Question[] }
+
+/**
+ * 内容指纹：langCode + 题干 + 选项 + 答案。
+ *
+ * ★ 2026-11-29 审计 P1-8（题目录错了既改不了也删不掉）：
+ * 改前是什么行为：判重指纹只有**题干**（stemHash）⇒ 老师把答案改对后重新导入，
+ * 会被判成「同一道题」⇒ **直接丢弃** ⇒ 题库里那道错题永远改不掉。
+ * 现在指纹纳入选项与答案 ⇒ 改了答案的题**不再被当成重复**丢弃
+ * （同题干不同内容 ⇒ 由导入层走「就地更新」，见 data/questionBankImport.ts）。
+ *
+ * 稳定哈希用 FNV-1a（与 utils/questionBank 的 stemHash 同一族思路，零依赖）。
+ */
+export function contentFingerprint(q: {
+  langCode: string;
+  stem: string;
+  options?: { key: string; text: string }[];
+  answerKey: unknown;
+}): string {
+  const opts = (q.options || []).map((o) => `${o.key}=${o.text}`).join('~');
+  const ans = Array.isArray(q.answerKey) ? q.answerKey.join('+') : String(q.answerKey);
+  const raw = `${q.langCode}|${normalizeStem(q.stem)}|${opts}|${ans}`;
+  let h = 2166136261;
+  for (let i = 0; i < raw.length; i++) {
+    h = Math.imul(h ^ raw.charCodeAt(i), 16777619) >>> 0;
+  }
+  return `${h.toString(36)}-${raw.length.toString(36)}`;
+}
 
 /**
  * 迁移表：key = 旧版本，value = 升到 key+1 的函数。加了新版本却没补迁移时，
@@ -108,6 +136,15 @@ export function createQuestionBankRepo(
       }
       // 指纹始终由当前 stem 重算，不接受调用方传进来的旧值
       const row: Question = { ...question, stemHash: stemHash(question.stem) };
+      // 2026-11-26：领域校验必须在仓储层跑一次 —— 之前页面注释说「repo.add 会校验」，
+      // 实际只查重复 ID，默认知识点「AI 生成」这类非大纲值会直接进库。
+      const verdict = validateQuestion(row);
+      if (!verdict.ok) {
+        throw new QuestionBankError(
+          'questionBank.invalid',
+          `题目未通过校验：${verdict.errors.map((e) => e.message).join('；')}`
+        );
+      }
       save([...doc.questions, row]);
       return row;
     },
@@ -154,17 +191,24 @@ export function createQuestionBankRepo(
       const hits: DuplicateHit[] = idClash.map((q) => ({
         incomingId: q.id, matchedId: q.id, hash: q.stemHash, langCode: q.langCode, reason: 'id' as const
       }));
-      // 判重口径只有 findDuplicates（langCode + stemHash）：既有题目排前面，故首项即保留者
-      const groups = findDuplicates([...doc.questions, ...fresh]);
+      /* 判重口径：**内容指纹**（langCode + 题干 + 选项 + 答案）。
+       * 改前是 findDuplicates（langCode + stemHash，只有题干）⇒ 改了答案的题被判重复而丢弃。
+       * 现在只有「内容完全一样」才算重复；同题干但内容不同 ⇒ 不是重复（可由导入层就地更新）。 */
+      const byFingerprint = new Map<string, string>();
+      for (const q of doc.questions) {
+        const fp = contentFingerprint(q);
+        if (!byFingerprint.has(fp)) byFingerprint.set(fp, q.id);
+      }
       const dropped = new Set<string>();
-      for (const g of groups) {
-        const keeper = g.questionIds[0];
-        for (const dupId of g.questionIds.slice(1)) {
-          const q = fresh.find((x) => x.id === dupId);
-          if (!q) continue; // 既有题目自身的历史重复，不归导入处理
-          dropped.add(dupId);
-          hits.push({ incomingId: dupId, matchedId: keeper, hash: g.hash, langCode: g.langCode, reason: 'stem' });
+      for (const q of fresh) {
+        const fp = contentFingerprint(q);
+        const keeper = byFingerprint.get(fp);
+        if (!keeper) {
+          byFingerprint.set(fp, q.id);
+          continue;
         }
+        dropped.add(q.id);
+        hits.push({ incomingId: q.id, matchedId: keeper, hash: q.stemHash, langCode: q.langCode, reason: 'stem' });
       }
       const added = fresh.filter((q) => !dropped.has(q.id));
       if (added.length) save([...doc.questions, ...added]);

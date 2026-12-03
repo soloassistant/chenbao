@@ -24,7 +24,12 @@ esbuild.buildSync({
   outfile: OUT,
   format: 'cjs',
   platform: 'node',
-  logLevel: 'silent'
+  logLevel: 'silent',
+  // ★ 2026-11-27：必须 bundle —— 否则产物里留着 require('./imageUrl')，
+  //   而它落在 .tools/.cache/ 下 ⇒ 运行时解析不到 ⇒ 这条门禁**加载即失败**。
+  //   （它是孤儿脚本：不在 package.json、CI 也不调 ⇒ 烂掉了没人发现；
+  //     修 bundling 只是让它能跑，能不能过要另外判。）
+  bundle: true
 });
 const M = require(OUT);
 
@@ -119,5 +124,51 @@ ok('旧载荷 不显示 AI 导语署名（缺 aiEnabled 保守真，但 degraded
 ok('免费档条目数不变（过滤/分档未吞内容）', free.groups.reduce((n, g) => n + g.items.length, 0) === items.length,
    free.groups.reduce((n, g) => n + g.items.length, 0));
 
-console.log(`\n通过 ${pass} / 失败 ${fail}`);
+  /* ---------- 分组条目的 url 回填（2026-11-27 复验 P1-1）----------
+   * 缺陷形态：订阅档的云端分组条目**没有 url** ⇒ 前端分组卡里既不能点原文，
+   * 也不渲染分享按钮（IntelGroupCard 的分享按钮按 item.url 决定渲染与否）。
+   * 云端已改为按 ref 回填；前端再兜一层（云端未升级 / LLM 未吐 ref 时）。 */
+  {
+    const withUrl = [
+      { text: '甲消息', source: '来源A', url: 'https://example.com/a' },
+      { text: '乙消息', source: '来源B', url: 'https://example.com/b' }
+    ];
+    const mkGroups = (itemsIn) => [
+      { title: '科技前沿', lead: '导语 [1]', items: itemsIn }
+    ];
+    const backfilled = M.resolveIntelGroups({
+      subscribed: true,
+      intelItems: withUrl,
+      groups: mkGroups([{ text: '甲消息', source: '来源A' }, { text: '乙消息', source: '来源B' }]),
+      degraded: false,
+      aiEnabled: true
+    });
+    ok('分组条目缺 url 时用平铺 intelItems 回填（可点原文/分享按钮的前提）',
+      backfilled.groups.length === 1 && backfilled.groups[0].items.every((it) => !!it.url),
+      backfilled.groups[0] && backfilled.groups[0].items.map((it) => it.url));
+
+    const mismatch = M.resolveIntelGroups({
+      subscribed: true,
+      intelItems: withUrl,
+      groups: mkGroups([{ text: '甲消息', source: '别的来源' }]),
+      degraded: false,
+      aiEnabled: true
+    });
+    ok('回填只认「文本+来源」完全一致，来源对不上就不给链接（不猜、不串台）',
+      mismatch.groups[0].items.every((it) => !it.url),
+      mismatch.groups[0].items.map((it) => it.url));
+
+    const keep = M.resolveIntelGroups({
+      subscribed: true,
+      intelItems: withUrl,
+      groups: mkGroups([{ text: '甲消息', source: '来源A', url: 'https://example.com/orig' }]),
+      degraded: false,
+      aiEnabled: true
+    });
+    ok('云端分组自带 url 时原样保留（不被兜底覆盖）',
+      keep.groups[0].items[0].url === 'https://example.com/orig',
+      keep.groups[0].items[0].url);
+  }
+
+  console.log(`\n通过 ${pass} / 失败 ${fail}`);
 process.exit(fail === 0 ? 0 : 1);

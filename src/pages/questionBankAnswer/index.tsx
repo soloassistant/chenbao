@@ -3,18 +3,18 @@
  * 本笔只做「答题 + 判分 + 结果」，不写进度/错题本（下一笔接入）。
  * 读取失败仍走独立失败态 + 重试；题目被删是「不存在」而不是「出错」。
  */
+import classnames from 'classnames';
 import { useCallback, useEffect, useState } from 'react';
 import { View, Text, Input } from '@tarojs/components';
 import Taro, { useRouter } from '@tarojs/taro';
 import { appStorage } from '@/utils/appStorage';
 import { useT } from '@/store/language';
-import { brandVars, useThemeStore } from '@/store/theme';
+import { brandVars, useThemeStore, useThemeMode, themeModeClass } from '@/store/theme';
 import type { Question } from '@/types/questionBank';
 import { loadQuestionBank } from '@/data/questionBankQuery';
 import { createQuestionBankProgress } from '@/data/questionBankProgress';
 import { formatAnswerKey, gradeAnswer, isResponseComplete, type UserResponse } from '@/utils/questionBankGrading';
-import { LINGXI_ENTRY_URL } from '@/config/partners';
-import { openExternalPage } from '@/utils/externalLink';
+import { openClassroom } from '@/utils/openClassroom';
 import { pressableProps } from '@/utils/a11y';
 import styles from '../questionBank/shared.module.scss';
 
@@ -32,6 +32,7 @@ function initialResponse(q: Question): UserResponse {
 }
 
 export default function QuestionBankAnswerPage() {
+  const { resolved } = useThemeMode();
   const t = useT();
   const { theme } = useThemeStore();
   const router = useRouter();
@@ -88,11 +89,11 @@ export default function QuestionBankAnswerPage() {
   };
 
   /** 解析看不懂时的下一步：把「这道题」和「课程」接上，而不是让用户自己去找 */
-  const goLingxi = async () => {
-    const res = await openExternalPage(LINGXI_ENTRY_URL);
-    if (res === 'copied') Taro.showToast({ title: t('qb.lingxiCopied'), icon: 'none', duration: 2500 });
-    if (res === 'failed') Taro.showToast({ title: t('qb.lingxiFailed'), icon: 'none' });
-  };
+  const goClassroom = () => {
+      const res = openClassroom();
+      if (res === 'unsupported') Taro.showToast({ title: t('partner.classroomUnsupported'), icon: 'none', duration: 3000 });
+      if (res === 'failed') Taro.showToast({ title: t('partner.classroomOpenFail'), icon: 'none' });
+    };
 
   const chooseOption = (key: string) => {
     if (!question) return;
@@ -164,11 +165,11 @@ export default function QuestionBankAnswerPage() {
             <Text className={styles.explanation}>{question.explanation}</Text>
           </View>
         ) : null}
-        <View className={styles.lingxi} onClick={() => void goLingxi()} {...pressableProps(t('qb.lingxiCta'))}>
-          <Text className={styles.lingxiTitle}>
-            {t(result ? 'qb.lingxiMore' : 'qb.explainHelp')} →
+        <View className={styles.classroom} onClick={() => void goClassroom()} {...pressableProps(t('qb.classroomCta'))}>
+          <Text className={styles.classroomTitle}>
+            {t(result ? 'qb.classroomMore' : 'qb.explainHelp')} →
           </Text>
-          <Text className={styles.lingxiDesc}>{t('qb.lingxiHint')}</Text>
+          <Text className={styles.classroomDesc}>{t('qb.classroomHint')}</Text>
         </View>
         <View className={styles.actions}>
           <View className={styles.secondaryBtn} onClick={() => { setResponse(initialResponse(question)); setResult(null); }}>
@@ -208,7 +209,7 @@ export default function QuestionBankAnswerPage() {
   };
 
   return (
-    <View className={styles.page} style={brandVars(theme)}>
+    <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>
       <View className={styles.header}>
         <View className={styles.back} onClick={backToList}>
           <Text className={styles.backIcon}>‹</Text>

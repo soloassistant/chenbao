@@ -116,6 +116,68 @@ function copySxm() {
 }
 copySxm();
 
+  // ---------------------------------------------------------------------------
+  // 「晨报课堂」同源子页：src/classroom/ → dist/classroom/（2026-11-27）
+  // ---------------------------------------------------------------------------
+  // 课堂是本仓自有的 AI 一对一直播课（代码复制自外部课堂站并去品牌化，
+  // 云环境改接晨报自己的 ⇒ 用的是晨报账号与晨报云环境的 LLM）。
+  // 与省心买一样是**显式白名单**：dist/ 是公开发布目录，多一个文件就多一份上线风险。
+  // ⚠️ teacher-demo.mp4 **有意不发布**：4.6MB 的演示视频，功能不依赖它
+  //    （页面里引用它的地方会显示「素材未随包分发」，不假装有）。
+  const CLASSROOM_SRC = path.resolve(root, 'src/classroom');
+  const CLASSROOM_OUT = path.join(dist, 'classroom');
+  const CLASSROOM_FILES = [
+    'index.html',
+    'css/style.css',
+    'js/app.js',
+    'assets/teacher-avatar.jpg',
+    'assets/teacher-thumb.jpg'
+  ];
+
+  function copyClassroom() {
+    if (!fs.existsSync(CLASSROOM_SRC)) {
+      // 硬失败：缺了它，学习页的「晨报课堂」入口就是 404，必须让人看见
+      console.error(`[copy-assets] FATAL: 缺少 ${CLASSROOM_SRC} —— /classroom/ 子页会 404`);
+      process.exitCode = 1;
+      return;
+    }
+    fs.mkdirSync(CLASSROOM_OUT, { recursive: true });
+    const missing = [];
+    let n = 0;
+    let bytes = 0;
+    for (const f of CLASSROOM_FILES) {
+      const from = path.join(CLASSROOM_SRC, f);
+      if (!fs.existsSync(from)) {
+        missing.push(f);
+        continue;
+      }
+      const to = path.join(CLASSROOM_OUT, f);
+      fs.mkdirSync(path.dirname(to), { recursive: true });
+      fs.copyFileSync(from, to);
+      n++;
+      bytes += fs.statSync(to).size;
+    }
+    if (missing.length) {
+      console.error(`[copy-assets] FATAL: 课堂副本缺 ${missing.length} 个文件：${missing.join(', ')}`);
+      process.exitCode = 1;
+      return;
+    }
+    console.log(`[copy-assets] classroom -> ${CLASSROOM_OUT}: ${n} files, ${bytes} B`);
+    // 反向报警：源码里出现了白名单之外的文件 ⇒ 要么是新增文件，要么白名单该更新了
+    const stray = [];
+    (function walk(dir, rel) {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const r = rel ? rel + '/' + entry.name : entry.name;
+        if (entry.isDirectory()) walk(path.join(dir, entry.name), r);
+        else if (!CLASSROOM_FILES.includes(r)) stray.push(r);
+      }
+    })(CLASSROOM_SRC, '');
+    if (stray.length) {
+      console.log(`[copy-assets] classroom 未纳入白名单（不会上线，符合预期）: ${stray.join(', ')}`);
+    }
+  }
+  copyClassroom();
+
 // ---------------------------------------------------------------------------
 // 官网落地页：site/ → dist/site/（2026-10-27）
 // ---------------------------------------------------------------------------

@@ -4,6 +4,7 @@
 //   ② 每日晨报生成时（cloudfunctions/getBriefing/index.js 与 H5 的 data/getBriefing.ts）
 // 全部为纯函数/独立模块，可脱离 React 单测。
 import Taro from '@tarojs/taro';
+import type { PriceAlert } from '@/types';
 
 /** 已提醒价持久化 key（第六章 A：mb_ 前缀） */
 export const PRICE_NOTIFIED_KEY = 'mb_shopping_notified';
@@ -18,15 +19,14 @@ export interface PricedItem {
   lastNotifiedPrice?: number;
 }
 
-/** 命中降价提醒的条目（结构化，文案由渲染层用 i18n 拼装） */
-export interface PriceAlert {
-  itemId: string;
-  name: string;
-  /** 命中的最新低价 */
-  price: number;
-  targetPrice: number;
-  platform: string;
-}
+/**
+ * 命中降价提醒的条目（结构化，文案由渲染层用 i18n 拼装）。
+ *
+ * ⚠️ 2026-12-01：canonical 定义搬到 src/types/index.ts（与 Briefing.priceAlerts 同源），
+ * 这里只做 re-export —— 此前 utils/price.ts 与 types 两处各有一份结构体，
+ * 页面按 Briefing 收、云端按 utils 收，改一处漏一处就会出现「字段对不上」的静默不渲染。
+ */
+export type { PriceAlert };
 
 /** 文案翻译器：仅暴露本模块需要的 key，便于单测注入 stub */
 export type AlertTranslator = (

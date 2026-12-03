@@ -78,6 +78,25 @@
   color: $color-text-tertiary;
 }
 
+/* 单词卡发音按钮（2026-12-02）：端不支持该语种时不渲染
+   ⇒ 命中区给足 44PX，且独立于卡牌点击（stopPropagation） */
+.speakBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44PX;
+  min-width: 44PX;
+  padding: 0 $spacing-sm;
+  border-radius: $radius-button;
+  background: $color-bg-hover;
+  cursor: pointer;
+}
+
+.speakBtnText {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
 .flipHint {
   margin-top: $spacing-lg;
   font-size: $font-size-xs;
@@ -502,6 +521,29 @@
   font-weight: $font-weight-bold;
 }
 
+/* ============ 写作（2026-12-02 新增模块） ============ */
+.writeBox {
+  margin-top: $spacing-lg;
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+}
+
+.writeInput {
+  min-height: 88rpx;
+  padding: $spacing-sm $spacing-md;
+  border-radius: $radius-button;
+  background: $color-bg-card;
+  border: 1rpx solid $color-card-border;
+  font-size: $font-size-md;
+  color: $color-text-primary;
+}
+
+.writePlaceholder {
+  color: $color-text-disabled;
+  font-size: $font-size-sm;
+}
+
 /* ============ 练习完成态 ============ */
 .drillFinish {
   display: flex;
@@ -555,7 +597,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 88rpx; /* ≥44px 点击区（390 视口 45.8px） */
+  min-height: 44PX; /* 88rpx 在 320 视口只有 38px；命中下限锚 CSS px */
   padding: $spacing-sm $spacing-md;
   margin-bottom: $spacing-sm;
   background: $color-bg-card;
@@ -582,4 +624,13 @@
   display: flex;
   gap: $spacing-lg;
   margin-top: $spacing-md;
+}
+
+/* 深色（2026-11-21）：本页其余颜色全走全局 token，只剩白字实心按钮需要换档。 */
+.page:global(.theme-dark) {
+  /* 单词模式的主按钮没有内联色，走 --brand（深色下仍是 #FF7A45），白字压它只有 2.59:1；
+     用实心变体。练习里的主按钮是内联语种色（白字 ≥5.1:1），不受这条覆盖影响。 */
+  .btnPrimary {
+    background: var(--dm-brand-solid, var(--brand, $color-secondary));
+  }
 }
