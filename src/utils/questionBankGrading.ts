@@ -60,6 +60,32 @@ export function formatAnswerKey(question: Question): string {
   return String(expected);
 }
 
+/**
+ * 面向用户展示的答案：选项型题把字母展开成「C. {1, 2}」。
+ *
+ * 为什么不直接改 formatAnswerKey：它有既有断言（.tools/test-question-bank-grading.mjs
+ * 固定「多选返回 A、C」），二者用途不同 —— 前者是**键值**（给判定/存储用），
+ * 这里是**展示**（给人看）。改键值会破门禁，也会让别处拿到带选项文本的串去比对。
+ * 2026-12-03：改前判题页只显示「正确答案 C」，选项区又已被卸载 ⇒ 用户不知道 C 是什么。
+ */
+export function formatAnswerDisplay(question: Question): string {
+  const key = question.answerKey;
+  const keys: string[] = Array.isArray(key)
+    ? key.map((k) => String(k))
+    : typeof key === 'string'
+      ? [key]
+      : [];
+  if ((question.type === 'single' || question.type === 'multi') && keys.length > 0 && question.options.length > 0) {
+    return keys
+      .map((k) => {
+        const opt = question.options.find((o) => o.key === k);
+        return opt ? `${opt.key}. ${opt.text}` : k;
+      })
+      .join('、');
+  }
+  return formatAnswerKey(question);
+}
+
 /** 提交前检查是否答完：单选非空、多选至少一项、填空每空非空、判断已选。 */
 export function isResponseComplete(question: Question, response: UserResponse): boolean {
   if (question.type === 'single') return typeof response === 'string' && response.trim() !== '';

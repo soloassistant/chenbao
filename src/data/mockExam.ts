@@ -69,6 +69,15 @@ export const MOCK_EXAM_SOURCE_NOTE =
 export const MOCK_EXAM_DEFAULT_COUNT = 20;
 export const MOCK_EXAM_DEFAULT_SCORE = 5;
 
+/**
+ * 判「通过 / 未通过」的最小题量（2026-12-03）。
+ *
+ * 为什么需要：及格线是 `总分 × 0.6`，1 道题也能算出 5/5 ≥ 3 ⇒ 结果页给绿色「通过」。
+ * 用户会以为自己完成了一整套模拟考，实际只做了一道题。
+ * 5 题 = 默认卷面 20 题的 1/4，低于这个量级时正确率没有统计意义。
+ */
+export const MOCK_EXAM_MIN_GRADE_COUNT = 5;
+
 /** Fisher–Yates；给了 seed 就可复现 */
 function shuffle<T>(list: T[], seed?: number): T[] {
   const out = list.slice();

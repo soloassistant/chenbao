@@ -15,6 +15,7 @@ import {
   loadMockExamSession,
   gradeMockExam,
   saveMockExamSession,
+  MOCK_EXAM_MIN_GRADE_COUNT,
   type MockExamSession,
   type MockExamResult,
   type MockExamDetail
@@ -25,8 +26,28 @@ import { formatAnswerKey, isResponseComplete } from '@/utils/questionBankGrading
 import type { QuestionBankStorage } from '@/data/questionBankRepo';
 import { openClassroom } from '@/utils/openClassroom';
 import { pressableProps } from '@/utils/a11y';
+import { runtimeIsEn } from '@/utils/langRuntime';
 import styles from '@/pages/questionBank/shared.module.scss';
 import FlowNextSteps from '@/components/FlowNextSteps';
+
+/**
+ * 页内双语字典（2026-12-03）。
+ *
+ * 为什么不进 src/store/language.ts：该文件当前由另一条线持有未提交改动。
+ * 内容要点：题量不足时**不给通过/不通过**，并说清原因 —— 见 MOCK_EXAM_MIN_GRADE_COUNT。
+ */
+const RESULT_TEXT: Record<'zh' | 'en', { practiceDone: string; insufficient: (n: number, min: number) => string }> = {
+  zh: {
+    practiceDone: '练习完成',
+    insufficient: (n, min) =>
+      `本卷只有 ${n} 题，判分至少需要 ${min} 题，因此不计「通过 / 未通过」，本次成绩仅供参考。`
+  },
+  en: {
+    practiceDone: 'Practice finished',
+    insufficient: (n, min) =>
+      `This paper had only ${n} question(s); at least ${min} are required for a pass/fail result. The score is for reference only.`
+  }
+};
 
 /**
  * 判分后的会话：多一个 `graded` 标记。
@@ -214,6 +235,9 @@ export default function MockExamResultPage() {
 
   const mm = String(Math.floor(usedSec / 60)).padStart(2, '0');
   const ss = String(usedSec % 60).padStart(2, '0');
+  /* 题量不足 ⇒ 不判通过（1 题答对也是 5/5 ≥ 及格线 3，绿色「通过」是假成绩） */
+  const insufficient = result.total < MOCK_EXAM_MIN_GRADE_COUNT;
+  const copy = RESULT_TEXT[runtimeIsEn() ? 'en' : 'zh'];
 
   return (
     <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>
@@ -226,12 +250,19 @@ export default function MockExamResultPage() {
       </View>
 
       <View className={styles.result}>
-        <Text className={result.pass ? styles.resultGood : styles.resultBad}>
-          {t(result.pass ? 'mock.pass' : 'mock.fail')}
-        </Text>
+        {insufficient ? (
+          <Text className={styles.resultPending}>{copy.practiceDone}</Text>
+        ) : (
+          <Text className={result.pass ? styles.resultGood : styles.resultBad}>
+            {t(result.pass ? 'mock.pass' : 'mock.fail')}
+          </Text>
+        )}
         <Text className={styles.countValue}>
           {result.score} / {result.totalScore}
         </Text>
+        {insufficient ? (
+          <Text className={styles.resultNote}>{copy.insufficient(result.total, MOCK_EXAM_MIN_GRADE_COUNT)}</Text>
+        ) : null}
         <View className={styles.counts}>
           <View className={styles.countItem}>
             <Text className={styles.countValue}>{result.correctCount}/{result.total}</Text>

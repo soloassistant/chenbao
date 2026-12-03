@@ -13,10 +13,30 @@ import { brandVars, useThemeStore, useThemeMode, themeModeClass } from '@/store/
 import type { Question } from '@/types/questionBank';
 import { loadQuestionBank } from '@/data/questionBankQuery';
 import { createQuestionBankProgress } from '@/data/questionBankProgress';
-import { formatAnswerKey, gradeAnswer, isResponseComplete, type UserResponse } from '@/utils/questionBankGrading';
+import { formatAnswerDisplay, gradeAnswer, isResponseComplete, type UserResponse } from '@/utils/questionBankGrading';
 import { openClassroom } from '@/utils/openClassroom';
 import { pressableProps } from '@/utils/a11y';
+import { runtimeIsEn } from '@/utils/langRuntime';
 import styles from '../questionBank/shared.module.scss';
+
+/**
+ * 页内双语字典（2026-12-03）。
+ *
+ * 为什么不进 src/store/language.ts：该文件当前由另一条线持有未提交改动（weather 相关），
+ * 此刻插键只能连带把对方的半成品一起入库 ⇒ 沿用 questionBank/index.tsx 的 QB_PAGE_TEXT 范式。
+ */
+const QB_ANSWER_TEXT: Record<'zh' | 'en', { next: string; noMore: string; hintJudged: string }> = {
+  zh: {
+    next: '下一题',
+    noMore: '已是最后一题',
+    hintJudged: '答案已判分，选项已标出对错'
+  },
+  en: {
+    next: 'Next question',
+    noMore: 'Last question',
+    hintJudged: 'Graded — the correct option is highlighted'
+  }
+};
 
 type LoadState =
   | { status: 'loading' }
@@ -40,6 +60,10 @@ export default function QuestionBankAnswerPage() {
   const [view, setView] = useState<LoadState>({ status: 'loading' });
   const [response, setResponse] = useState<UserResponse>(null);
   const [result, setResult] = useState<boolean | null>(null);
+  /* 下一题的目标 id：由题库顺序派生（2026-12-03）。
+     改前判题后只有「再答一次 / 返回题库」，每日一题做错就断流 ——
+     用户要退回列表再点一次才能继续。null = 已是最后一题。 */
+  const [nextId, setNextId] = useState<string | null>(null);
 
   const load = useCallback(() => {
     setView({ status: 'loading' });
@@ -55,6 +79,9 @@ export default function QuestionBankAnswerPage() {
         setView({ status: 'missing' });
         return;
       }
+      // 下一题按题库自然顺序取（与列表页未筛选时的顺序一致）
+      const idx = loaded.questions.findIndex((q) => q.id === id);
+      setNextId(idx >= 0 && idx + 1 < loaded.questions.length ? loaded.questions[idx + 1].id : null);
       setResponse(initialResponse(question));
       setResult(null);
       setView({ status: 'ready', question });
@@ -72,6 +99,7 @@ export default function QuestionBankAnswerPage() {
   };
 
   const question = view.status === 'ready' ? view.question : null;
+  const copy = QB_ANSWER_TEXT[runtimeIsEn() ? 'en' : 'zh'];
   const fillValues = Array.isArray(response) ? response : [];
   const multiValues = Array.isArray(response) ? response : [];
   const canSubmit = !!question && isResponseComplete(question, response);
@@ -105,13 +133,39 @@ export default function QuestionBankAnswerPage() {
 
   const buildBody = () => {
     if (!question) return null;
+    /* 判题后**不再卸载选项**（2026-12-03）。
+       改前：{result === null ? 选项 : null} ⇒ 判完只剩「正确答案 C」，
+       用户既看不到自己选了 B，也不知道 C 的内容是什么（选项已经不在页面上）。 */
+    const judged = result !== null;
+    const answerKeys = new Set(
+      Array.isArray(question.answerKey)
+        ? question.answerKey.map((k) => String(k))
+        : typeof question.answerKey === 'string'
+          ? [question.answerKey]
+          : []
+    );
     if (question.type === 'single' || question.type === 'multi') {
       return question.options.map((o) => {
         const active = question.type === 'single' ? response === o.key : multiValues.includes(o.key);
+        const markCorrect = judged && answerKeys.has(o.key);
+        const markWrong = judged && active && !markCorrect;
         return (
-          <View key={o.key} className={active ? `${styles.option} ${styles.optionActive}` : styles.option} onClick={() => chooseOption(o.key)}>
+          <View
+            key={o.key}
+            className={classnames(
+              styles.option,
+              !judged && active && styles.optionActive,
+              markCorrect && styles.optionCorrect,
+              markWrong && styles.optionWrong
+            )}
+            onClick={() => {
+              if (!judged) chooseOption(o.key);
+            }}
+          >
             <Text className={styles.optionKey}>{o.key}</Text>
             <Text className={styles.optionText}>{o.text}</Text>
+            {markCorrect ? <Text className={styles.optionMark}>✓</Text> : null}
+            {markWrong ? <Text className={styles.optionMarkWrong}>✕</Text> : null}
           </View>
         );
       });
@@ -124,6 +178,7 @@ export default function QuestionBankAnswerPage() {
               key={i}
               className={styles.fillInput}
               value={v}
+              disabled={judged}
               placeholder={t('qb.fillPlaceholder')}
               onInput={(e) => setResponse(fillValues.map((x, idx) => (idx === i ? e.detail.value : x)))}
             />
@@ -133,17 +188,39 @@ export default function QuestionBankAnswerPage() {
     }
     return (
       <View className={styles.judgeRow}>
-        {[true, false].map((v) => (
-          <Text
-            key={String(v)}
-            className={response === v ? `${styles.judgeBtn} ${styles.optionActive}` : styles.judgeBtn}
-            onClick={() => setResponse(v)}
-          >
-            {t(v ? 'qb.true' : 'qb.false')}
-          </Text>
-        ))}
+        {[true, false].map((v) => {
+          const active = response === v;
+          const markCorrect = judged && typeof question.answerKey === 'boolean' && question.answerKey === v;
+          const markWrong = judged && active && !markCorrect;
+          return (
+            <Text
+              key={String(v)}
+              className={classnames(
+                styles.judgeBtn,
+                !judged && active && styles.optionActive,
+                markCorrect && styles.optionCorrect,
+                markWrong && styles.optionWrong
+              )}
+              onClick={() => {
+                if (!judged) setResponse(v);
+              }}
+            >
+              {t(v ? 'qb.true' : 'qb.false')}
+            </Text>
+          );
+        })}
       </View>
     );
+  };
+
+  /** 下一题：redirectTo 而非 navigateTo —— 连续点十几次不会把返回栈堆成十几层 */
+  const goNext = () => {
+    if (!nextId) return;
+    const url = `/pages/questionBankAnswer/index?id=${nextId}`;
+    Taro.redirectTo({ url }).catch((err) => {
+      console.warn('[QuestionBankAnswer] redirect next failed, fallback:', err);
+      Taro.navigateTo({ url }).catch((e) => console.warn('[QuestionBankAnswer] next navigate failed:', e));
+    });
   };
 
   const renderResult = () => {
@@ -151,7 +228,8 @@ export default function QuestionBankAnswerPage() {
     const expectedText =
       question.type === 'judge' && typeof question.answerKey === 'boolean'
         ? t(question.answerKey ? 'qb.true' : 'qb.false')
-        : formatAnswerKey(question);
+        : /* 选项型题展开成「C. {1, 2}」：只给字母时用户看不出 C 是什么（2026-12-03） */
+          formatAnswerDisplay(question);
     return (
       <View className={styles.result}>
         <Text className={result ? styles.resultGood : styles.resultBad}>{t(result ? 'qb.correct' : 'qb.wrong')}</Text>
@@ -175,10 +253,20 @@ export default function QuestionBankAnswerPage() {
           <View className={styles.secondaryBtn} onClick={() => { setResponse(initialResponse(question)); setResult(null); }}>
             <Text>{t('qb.tryAgain')}</Text>
           </View>
-          <View className={styles.primaryBtn} onClick={backToList}>
-            <Text className={styles.primaryText}>{t('qb.backToList')}</Text>
+          <View className={styles.secondaryBtn} onClick={backToList}>
+            <Text>{t('qb.backToList')}</Text>
           </View>
         </View>
+        {/* 下一题（2026-12-03）：改前只有「再答一次 / 返回题库」，做错就断流 */}
+        {nextId ? (
+          <View className={styles.primaryBtn} onClick={goNext} {...pressableProps(copy.next)}>
+            <Text className={styles.primaryText}>{copy.next}</Text>
+          </View>
+        ) : (
+          <View className={styles.primaryBtnDisabled}>
+            <Text className={styles.primaryText}>{copy.noMore}</Text>
+          </View>
+        )}
       </View>
     );
   };
@@ -226,12 +314,10 @@ export default function QuestionBankAnswerPage() {
             <Text className={styles.badge}>{t('qb.difficulty', { n: question.difficulty })}</Text>
           </View>
           <Text className={styles.questionStem}>{question.stem}</Text>
+          {buildBody()}
           {result === null ? (
-            <View>
-              {buildBody()}
-              <View className={canSubmit ? styles.primaryBtn : styles.primaryBtnDisabled} onClick={submit}>
-                <Text className={styles.primaryText}>{t('qb.submit')}</Text>
-              </View>
+            <View className={canSubmit ? styles.primaryBtn : styles.primaryBtnDisabled} onClick={submit}>
+              <Text className={styles.primaryText}>{t('qb.submit')}</Text>
             </View>
           ) : null}
           {renderResult()}
