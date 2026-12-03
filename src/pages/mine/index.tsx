@@ -31,6 +31,7 @@ import {
 import { AI_LABEL_VERSION } from '@/utils/aiLabel';
 import { disabledAttr } from '@/utils/buttonDisabled';
 import { openExternalPage } from '@/utils/externalLink';
+import { pressableProps } from '@/utils/a11y';
 import { AVATAR_CLOUD_PREFIX, deleteAvatar, resolveAvatarUrl, uploadAvatar } from '@/services/cloudStorage';
 import { SXM_ENTRY_URL } from '@/config/partners';
 import { fromNow, dayKey } from '@/utils/date';
@@ -38,7 +39,6 @@ import { getActivityLogs } from '@/utils/activityLog';
 import type { ActivityLogItem } from '@/utils/activityLog';
 import { getPersonalization, setPersonalization } from '@/utils/permission';
 import { useEscapeKey } from '@/hooks/useHotkeys';
-import { pressableProps } from '@/utils/a11y';
 import { lockBackgroundScroll } from '@/utils/scrollRestore';
 import { resolveRenewal, shouldRemind } from '@/utils/renewal';
 import { clearMemory, deleteMemory, readMemory, setMemoryEnabled, truncateSummary } from '@/utils/memory';
@@ -1868,6 +1868,7 @@ function MinePage() {
                 className={classnames(styles.swatch, theme.id === preset.id && styles.swatchActive)}
                 style={{ background: preset.color }}
                 onClick={() => setTheme(preset.id)}
+                {...pressableProps(`${t('mine.uiColor')}：${preset.name}`)}
               >
                 {theme.id === preset.id ? <Text className={styles.swatchCheck}>✓</Text> : null}
               </View>

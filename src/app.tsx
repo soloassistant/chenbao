@@ -8,7 +8,7 @@ import { HELP_EVENT, focusSearchBox, useGlobalHotkeys } from '@/hooks/useHotkeys
 import { hotkeyRoute } from '@/utils/hotkeys';
 import type { HotkeyId } from '@/utils/hotkeys';
 // 进入门禁：H5/发布版未登录不得进入（微信端身份由微信提供，直接放行）
-import { needsAuthGate, getSession, markGateRedirect, getCloudUserId, hasStoredSession } from '@/services/cloudAuth';
+import { needsAuthGate, getSession, markGateRedirect, getCloudUserId, hasStoredSession, isStoredSessionExpiring, onAuthSessionChange } from '@/services/cloudAuth';
 // 只依赖「同意读写」小模块：三份法务正文（~11 KB gzip）不该为这一个布尔值进首屏包
 import { hasAgreedConsent } from '@/data/legal-consent';
 import { useLanguageStore, dict, isEnDictLoaded, loadEnDict, STORAGE_KEY as LANG_KEY } from '@/store/language';
@@ -166,6 +166,18 @@ function syncTabBar(lang: 'zh' | 'en') {
     }
   });
 }
+
+/**
+ * 会话检查超时兜底（ms）：SDK 的 ensure() 在网络黑洞（连接建了但永远不回数据）时
+ * 会一直 pending ⇒ 门禁永远等不到落地。墙能挡住内容，但用户永远转圈。
+ * 取 8s：单次 refresh 往返正常在 1-3s 内（网关长尾 31s 是极端个例），
+ * 8s 仍不回就按「检查未通过」处理。
+ *
+ * ★ 超时 **不等于未登录** ⇒ 不判负、也不自动重定向登录页
+ *   （那会把「能无缝恢复的会话」变成「重新输密码」，2026-10-31 用户实测 #3 的老坑）；
+ *   保持「未确认」（authed=null）⇒ 墙照样挡住受保护内容，迟到的好结果还能自动恢复。
+ */
+const SESSION_CHECK_TIMEOUT_MS = 8000;
 
 function App(props: PropsWithChildren) {
   // 当前路由：用于把**应用外壳**（开屏动画）挡在登录页之外。
@@ -601,8 +613,21 @@ function App(props: PropsWithChildren) {
     //      （2s × 3 次），期间用户停在原页；仍失败才走重定向（网络长尾实测 20-30s，
     //      3 次重试约 6s，是「抖动」与「真断网」的合理分界）。
     let gateRetries = 0;
+    // ★ 2026-12-01：会话检查超时兜底（见 SESSION_CHECK_TIMEOUT_MS）。
+    //   timedOut 一旦置位，后续迟到的结果只用于「恢复」，不再走重定向。
+    let timedOut = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const clearTimer = () => {
+      if (timer) { clearTimeout(timer); timer = null; }
+    };
     const runGateCheck = () => {
       getSession().then((s) => {
+        clearTimer();
+        if (timedOut) {
+          // 超时之后才姗姗来迟的结果：拿到有效会话就恢复（撤墙），拿不到就维持墙。
+          if (s) setAuthed(true);
+          return;
+        }
         if (s) { setAuthed(true); return; }
         setAuthed(false);
         if (hasStoredSession() && gateRetries < 3) {
@@ -628,6 +653,7 @@ function App(props: PropsWithChildren) {
           console.error('[App] 门禁重定向登录页失败:', err);
         });
       }).catch((err) => {
+        clearTimer();
         // 会话检查本身失败（网络抖动/后端不可达）⇒ 按「未登录」处理并放行登录墙。
         // 改前没有 catch：promise 一直 pending ⇒ authed 永远是 null ⇒ 用户既进不去
         // 也出不来（登录墙只在 authed===false 时出现，null 时不出现）——
@@ -635,6 +661,16 @@ function App(props: PropsWithChildren) {
         console.error('[App] 会话检查失败:', err);
         setAuthed(false);
       });
+      // 超时兜底：给「永不 settle」的检查一个终点。
+      // 判「未确认」而不是「未登录」⇒ 不判负、不重定向，墙照挡（fail-closed）；
+      // 迟到的有效会话仍能自动恢复（见上面的 timedOut 分支）。
+      if (!timer) {
+        timer = setTimeout(() => {
+          timedOut = true;
+          console.error(`[App] 会话检查失败: 超时 ${SESSION_CHECK_TIMEOUT_MS}ms`);
+          setAuthed(null);
+        }, SESSION_CHECK_TIMEOUT_MS);
+      }
     };
     runGateCheck();
   }, []);
@@ -655,8 +691,32 @@ function App(props: PropsWithChildren) {
   // weapp 端 route 不在这条路径更新（needsAuthGate 也为 false），仍由 useDidShow 覆盖。
   useEffect(() => {
     if (process.env.TARO_ENV !== 'h5') return;
+    // ★ 2026-12-01：本地 token 已过期/临近过期 ⇒ **先盖墙再校验**。
+    //   不这么做的话，SDK 刷新会话的那一个网络往返里 authed 还是 true，
+    //   受保护内容可见可点（实测：回退后 150ms 屏幕中心命中的仍是晨报正文）。
+    //   提前量与 SDK 的 isExpiring 一致 ⇒ 只在真要刷新时才盖墙，
+    //   token 有效期内正常导航零闪烁。
+    if (isStoredSessionExpiring()) setAuthed(null);
     runAuthGate(route);
   }, [route, runAuthGate]);
+
+  /**
+   * 登录态变化订阅（2026-12-01）：App 层此前**从不订阅** ⇒
+   * ① SDK 因刷新失败 abandon 掉会话（emit SIGNED_OUT）；
+   * ② 用户在另一个标签页登出；
+   * 这两种情况门禁完全不知情，authed 一直是 true，只要不换页就一直放行。
+   *
+   * ★ 忽略 INITIAL_SESSION：SDK 注册监听后会**立即回调一次**，带的是
+   *   `sessions.peek()`——本地存储里的会话对象（access token 可能早已过期）。
+   *   拿它 setAuthed(true) 会在门禁刚判负之后又把墙撤掉 ⇒ 假绿。
+   */
+  useEffect(() => {
+    if (process.env.TARO_ENV !== 'h5') return;
+    return onAuthSessionChange((event, session) => {
+      if (event === 'INITIAL_SESSION') return;
+      setAuthed(!!session);
+    });
+  }, []);
 
   return (
     <>
@@ -719,7 +779,12 @@ function App(props: PropsWithChildren) {
               <button
                 type='button'
                 onClick={() => {
-                  markGateRedirect();
+                  // ★ 2026-12-01：只在**已确认未登录**（authed===false）时才记「门禁送来的」。
+                  //   authed===null 是「检查中 / 检查超时」——会话可能还有效（只是没查出来），
+                  //   这时让登录页自己再查一次，才能无缝恢复；
+                  //   若这里也 markGateRedirect，登录页会跳过自己的会话检查（避免重复 token 请求），
+                  //   用户就被迫重新输密码了（2026-10-31 用户实测 #3 的老坑）。
+                  if (authed === false) markGateRedirect();
                   void Taro.reLaunch({ url: '/pages/login/index' });
                 }}
                 style={{

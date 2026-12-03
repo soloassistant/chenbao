@@ -821,7 +821,7 @@ export type PlanId = 'earlybird_monthly' | 'monthly' | 'yearly';
 
 export interface LockedPriceInfo {
   planId: PlanId;
-  /** 锁定价格（月付 ¥9.9 / 年付 ¥88） */
+  /** 锁定价格（月付 ¥9.9 / 年付 ¥79） */
   price: number;
   lockedAt: string;
   /** true = 锁价生效中；主动取消后转 false（PRD B-01） */

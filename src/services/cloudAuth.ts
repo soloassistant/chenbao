@@ -36,6 +36,14 @@ const CLOUD_PUBLISHABLE_KEY = 'wbpk_nT3qDLBM2NVl5IdCtfJOex_V995lF7ChHLBFND6zV3jJ
 
 const H5 = process.env.TARO_ENV === 'h5';
 
+/**
+ * SDK 判定「临近过期」的提前量：expiresAt - now < 90s 就走刷新
+ * （src/assets/wb-sdk.js 的 SessionManager.isExpiring）。
+ * 本地预判沿用同一提前量 ⇒ 只在 SDK 真的要去刷新时才盖墙，
+ * token 有效期内正常导航零闪烁。
+ */
+const SESSION_EXPIRY_LEEWAY_MS = 90_000;
+
 /** 认证结果统一形状（与 SDK 一致）：error 为 null 表示成功 */
 export interface AuthResp<T> {
   data: T;
@@ -323,6 +331,30 @@ export function hasStoredSession(): boolean {
     if (!raw) return false;
     const parsed = JSON.parse(raw) as { refreshToken?: unknown };
     return typeof parsed?.refreshToken === 'string' && parsed.refreshToken !== '';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * 本地会话是否「已过期或临近过期」——**纯本地判断，不发任何网络请求**。
+ *
+ * 为什么要它（2026-12-01 实测）：SDK 的 ensure() 遇到过期 token 会先拿 refreshToken
+ * 去刷新，那是一次网络往返（实测数百 ms～数秒）。这段时间里门禁的 getSession()
+ * 还没落地 ⇒ authed 仍是 true ⇒ 受保护内容**可见可点**（实测：回退后 150ms，
+ * 屏幕中心命中的仍是晨报正文）。先用本地 expiresAt 判负、立刻盖墙，窗口就没了。
+ *
+ * 口径与 SDK 的 SessionStore 对齐：key = `workbuddy-cloud.session.<publishableKey>`，
+ * 值为 JSON 且带数字型 expiresAt。**只读不写**，清不清由 SDK 自己决定。
+ */
+export function isStoredSessionExpiring(): boolean {
+  if (!H5) return false;
+  try {
+    const raw = window.localStorage.getItem(`workbuddy-cloud.session.${CLOUD_PUBLISHABLE_KEY}`);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as { expiresAt?: unknown };
+    if (typeof parsed?.expiresAt !== 'number') return false;
+    return parsed.expiresAt - Date.now() < SESSION_EXPIRY_LEEWAY_MS;
   } catch {
     return false;
   }
@@ -648,6 +680,29 @@ export function onAuthStateChange(cb: (session: CloudSession | null) => void): (
   getCloudClient().then((c) => {
     if (!c || cancelled) return;
     unsub = c.auth.onAuthStateChange((_event, session) => cb(session));
+  });
+  return () => {
+    cancelled = true;
+    if (unsub) unsub();
+  };
+}
+
+/**
+ * 订阅登录态变化（**带事件名**）；返回取消订阅函数。
+ *
+ * 为什么不复用 onAuthStateChange：SDK 的 onAuthStateChange 注册后会**立即以
+ * INITIAL_SESSION 事件回调一次**，带的是 `sessions.peek()`——本地存储里的会话对象
+ * （access token 可能早已过期）。门禁拿它 setAuthed(true) 会在「刚判负」之后又把墙
+ * 撤掉 ⇒ 假绿。所以这里把事件名透传出去，由调用方决定要不要理 INITIAL_SESSION。
+ */
+export function onAuthSessionChange(
+  cb: (event: string, session: CloudSession | null) => void
+): () => void {
+  let unsub: (() => void) | null = null;
+  let cancelled = false;
+  getCloudClient().then((c) => {
+    if (!c || cancelled) return;
+    unsub = c.auth.onAuthStateChange((event, session) => cb(event, session ?? null));
   });
   return () => {
     cancelled = true;

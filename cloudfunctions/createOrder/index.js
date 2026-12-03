@@ -21,7 +21,7 @@ const db = cloud.database();
 const PLANS = {
   earlybird_monthly: { price: 690, months: 1, label: '早鸟月付' },
   monthly: { price: 990, months: 1, label: '月付' },
-  yearly: { price: 8800, months: 12, label: '年付' }
+  yearly: { price: 7900, months: 12, label: '年付' }
 };
 
 const VALID_CHANNELS = ['wechat', 'alipay', 'douyin'];
