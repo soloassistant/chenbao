@@ -69,6 +69,9 @@ import { pushNotify } from '@/data/notifyLog';
 import { useT, useLanguageStore } from '@/store/language';
 import type { LangKey } from '@/store/language';
 import { readPrefs } from '@/utils/prefs';
+// 天气展示收口（2026-12-03）：图标/文案/穿衣建议都从 weatherView 取，
+// 不在页面里各拼一套（英文模式曾因数据层写死中文而整句出中文）
+import { dressAdvice, formatWeatherLine, weatherIcon, weatherSpeech } from '@/utils/weatherView';
 import shareCover from '@/assets/share-cover.png';
 // 订阅模板 id 集中配置（上线三件事）：空串 = 未配置，promptSubscribe 内部 noop
 import { SUBSCRIBE_CONFIGURED, SUBSCRIBE_TEMPLATE_ID } from '@/config/subscribe';
@@ -1245,6 +1248,14 @@ function BriefingPage() {
   // 分组解析放在渲染前一次算好（纯函数，无副作用）；`briefing.intel` 为宽化读取
   const intelResolved = resolveIntelGroups(briefing?.intel);
 
+  /* ---------------- 天气展示（移动端情报区 / 桌面右栏 / TTS 共用同一份结果） ----------------
+   * 数据层只给事实，这里按当前语言生成文案。旧云函数/旧缓存没有结构化字段时
+   * formatWeatherLine 会回退到 weather.text —— 不会出现空天气行。 */
+  const weather = briefing?.intel?.weather ?? null;
+  const weatherLine = weather ? formatWeatherLine(weather, lang) : '';
+  const weatherDress = weather ? dressAdvice(weather, lang) : '';
+  const weatherPrefix = `${t('briefing.weatherDress')}${lang === 'en' ? ': ' : '：'}`;
+
   /** 点击导语内联引用 [n]：弹出对应条目来源（合规：来源必须可见；越界引用已被组件过滤） */
   const handleCiteClick = useCallback(
     (groupIndex: number, itemIndex: number) => {
@@ -1335,7 +1346,11 @@ function BriefingPage() {
     if (!briefing) return;
     const lines: string[] = [briefing.greeting];
     if (adaptive?.focusTodo) lines.push(t('briefing.ttsFocus', { text: adaptive.focusTodo }));
-    if (briefing.intel?.weather) lines.push(briefing.intel.weather.text);
+    if (briefing.intel?.weather) {
+      // 播报稿同样按语言生成，并带上穿衣建议（原来直接读 text，英文模式会朗读中文）
+      const speech = weatherSpeech(briefing.intel.weather, lang);
+      if (speech) lines.push(speech);
+    }
     if (todayEvents.length) {
       lines.push(t('briefing.ttsAgenda'));
       todayEvents.forEach((e) =>
@@ -1961,15 +1976,29 @@ function BriefingPage() {
               </View>
               {/* X2 栏目署名：早报员人设挂在情报（AI 精选）区块标题下方 */}
               <Text className={styles.curatorTag}>{t('library.curator')}</Text>
-              {briefing.intel.weather ? (
+              {weather ? (
                 <View className={styles.digestItem}>
                   <View className={styles.weatherRow}>
-                    <Text className={styles.digestText}>🌤 {briefing.intel.weather.text}</Text>
+                    {/* 图标随天气码变（原写死 🌤：下雪也显示晴间多云，与文字自相矛盾） */}
+                    <Text className={styles.digestText}>
+                      {weatherIcon(weather.code)} {weatherLine}
+                    </Text>
                     {/* C-02：定位入口双端开放（weapp 是主端，需可触达才可验证授权链路） */}
                     <Text className={styles.locateBtn} onClick={handleLocate}>
                       {locating ? t('briefing.locating') : t('briefing.locateBtn')}
                     </Text>
                   </View>
+                  {/* 穿衣建议：体感温度分段 + 带伞/温差提示；数据不足时整行不渲染（不写废话） */}
+                  {weatherDress ? (
+                    <Text className={styles.weatherDress}>
+                      🧥 {weatherPrefix}
+                      {weatherDress}
+                    </Text>
+                  ) : null}
+                  {/* 兜底缓存必须自曝身份：隔夜天气和实时天气长得一样，属于静默失败 */}
+                  {weather.stale ? (
+                    <Text className={styles.weatherStale}>⚠️ {t('briefing.weatherStale')}</Text>
+                  ) : null}
                   {/* C-02 降级提示条：位置未开启 / 多次拒绝后常驻，附「去设置开启」 */}
                   {locDeniedBar ? (
                     <View className={styles.locDeniedBar}>
@@ -2385,10 +2414,21 @@ function BriefingPage() {
           + 快捷入口（只放真实存在的页面）。参考稿右栏下方的「本周专注」无专注计时数据源，
           留白不造假卡。 */}
       <View className={styles.rightRail}>
-        {briefing?.intel?.weather ? (
+        {weather ? (
           <View className={styles.railCard}>
             <Text className={styles.railCardTitle}>{t('settings.moduleWeather')}</Text>
-            <Text className={styles.railWeatherText}>{briefing.intel.weather.text}</Text>
+            <Text className={styles.railWeatherText}>
+              {weatherIcon(weather.code)} {weatherLine}
+            </Text>
+            {weatherDress ? (
+              <Text className={styles.railWeatherDress}>
+                🧥 {weatherPrefix}
+                {weatherDress}
+              </Text>
+            ) : null}
+            {weather.stale ? (
+              <Text className={styles.railWeatherStale}>⚠️ {t('briefing.weatherStale')}</Text>
+            ) : null}
           </View>
         ) : null}
         <View className={styles.railCard}>

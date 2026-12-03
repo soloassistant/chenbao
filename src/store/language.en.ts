@@ -759,6 +759,8 @@ export const en: Record<LangKey, string> = {
   'briefing.videoDisclaimer': 'From Bilibili trending · Tap to open the original video (no video content is reposted here)',
   'briefing.locateBtn': '📍 Locate',
   'briefing.locating': 'Locating…',
+  'briefing.weatherDress': 'Wear',
+  'briefing.weatherStale': 'Cached weather, may be out of date',
   'briefing.located': 'Located: ',
   'briefing.locateDenied': 'Location denied, keeping current city',
   'briefing.locateFailBlocked': 'Location is blocked — enable it in Settings',

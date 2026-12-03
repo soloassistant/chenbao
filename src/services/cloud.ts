@@ -1,7 +1,7 @@
 import Taro from '@tarojs/taro'
 import type { Briefing, BriefingIntel, HotspotNews } from '../types'
 import type { UserPrefs } from '../utils/prefs'
-import { fetchWeatherDirect } from '../utils/weather'
+import { fetchWeatherDirect, type WeatherNow } from '../utils/weather'
 import { type PriceAlert } from '../utils/price'
 import { categoryOf } from '../utils/categoryLabel'
 import { selectByPreference, type PrefSelectItem } from '../utils/prefSelect'
@@ -362,13 +362,18 @@ async function loadHotspotPayload(): Promise<HotspotPayload | null> {
   return fetchHotspotJson(LOCAL_API_HOTSPOT_URL)
 }
 
-/** H5 天气数据源：同源 /api/briefing（本地预览）→ 失败直连 Open-Meteo（Pages 线上）→ null */
-async function loadWeather(city: string): Promise<{ text: string; updateTime: string } | null> {
+/** H5 天气数据源：同源 /api/briefing（本地预览）→ 失败直连 Open-Meteo（Pages 线上）→ null
+ *
+ *  2026-12-03：同源接口的 `stale` 必须透传进 weather 对象。改前只 `return p.weather`，
+ *  把「磁盘兜底的隔夜天气」和「刚取到的实时天气」显示成完全一样 —— 用户无法分辨，
+ *  属于静默失败。现在 stale=true 时渲染层会明确标注「可能已过期」。
+ */
+async function loadWeather(city: string): Promise<WeatherNow | null> {
   try {
     const res = await fetch(`/api/briefing?city=${encodeURIComponent(city)}`)
     if (res.ok) {
       const p = await res.json()
-      if (p && p.weather) return p.weather
+      if (p && p.weather) return { ...p.weather, stale: p.stale === true }
     }
   } catch {
     /* 同源接口不可用，直连 Open-Meteo */
