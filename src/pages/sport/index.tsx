@@ -13,13 +13,14 @@
  */
 import classnames from 'classnames';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text } from '@tarojs/components';
+import { View, Text, Input, Picker } from '@tarojs/components';
 import Taro, { useDidShow } from '@tarojs/taro';
 import { useT } from '@/store/language';
 import SafeImage from '@/components/SafeImage';
 import { brandVars, useThemeStore, useThemeMode, themeModeClass } from '@/store/theme';
 import {
   DEFAULT_GOAL_KM,
+  buildManualRun,
   buildRunRecord,
   dayPeriod,
   formatDuration,
@@ -49,7 +50,15 @@ import {
 } from '@/services/healthConsent';
 import styles from './index.module.scss';
 
-type ViewName = 'home' | 'recording' | 'detail' | 'records';
+type ViewName = 'home' | 'recording' | 'detail' | 'records' | 'manual';
+
+/** 今天（本地时区）的 'YYYY-MM-DD'：Picker mode='date' 只认这个格式 */
+function isoToday(): string {
+  const d = new Date();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${mm}-${dd}`;
+}
 type GeoState = 'idle' | 'waiting' | 'ok' | 'denied' | 'unsupported';
 
 /** 坐标采样点 → 地图轨迹 SVG（用 data-url 贴进 Image：小程序端也认，不用 canvas）。
@@ -123,6 +132,11 @@ export default function SportPage() {
   const [goalKm, setGoalKm] = useState<number>(DEFAULT_GOAL_KM);
   const [now, setNow] = useState<number>(() => Date.now());
   const [detailId, setDetailId] = useState<string>('');
+
+  /** 补录表单（跑步机 / 忘带手机 / 手表记录）：距离留空 = 没量过，不按配速反推 */
+  const [manualDate, setManualDate] = useState<string>(() => isoToday());
+  const [manualMin, setManualMin] = useState<string>('');
+  const [manualKm, setManualKm] = useState<string>('');
 
   // 记录中的状态（不写进 state 的部分放 ref：watchPosition 回调里要读到最新值，
   // 而 setState 是异步的 —— 用 state 会把同一秒内的两个点都算成"起点"）
@@ -392,6 +406,50 @@ export default function SportPage() {
     return () => document.removeEventListener('visibilitychange', onVisibleChange);
   }, [recording, t]);
 
+  /**
+   * 保存一条补录（跑步机 / 忘带手机 / 手表记录）。
+   * 顺序：先校验（不合法就不打扰用户去点同意）→ 再过健康数据单独同意 → 落库 → 推送。
+   * 补录的距离是**用户自报**，所以 source='manual'，会被排除在配速趋势之外。
+   */
+  const saveManual = useCallback(() => {
+    const kmRaw = manualKm.trim();
+    const res = buildManualRun(
+      `run_manual_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      {
+        dateIso: manualDate,
+        minutes: Number(manualMin),
+        km: kmRaw === '' ? null : Number(kmRaw)
+      },
+      Date.now()
+    );
+    if ('error' in res) {
+      const key =
+        res.error === 'tooShort'
+          ? 'sport.manualErrTime'
+          : res.error === 'badDistance'
+            ? 'sport.manualErrKm'
+            : res.error === 'future'
+              ? 'sport.manualErrFuture'
+              : 'sport.manualErrDate';
+      Taro.showToast({ title: t(key), icon: 'none' }).catch(() => undefined);
+      return;
+    }
+    void ensureHealthConsent().then((ok) => {
+      setHealthOk(ok);
+      if (!ok) {
+        Taro.showToast({ title: t('health.consentDenied'), icon: 'none' }).catch(() => undefined);
+        return;
+      }
+      setRuns(saveRun(res.record));
+      // 与其他写入口一致：落库后显式推一次，否则换设备看不到这条补录
+      void syncNow(['sportRuns']);
+      setManualMin('');
+      setManualKm('');
+      setView('home');
+      Taro.showToast({ title: t('sport.manualDone'), icon: 'success' }).catch(() => undefined);
+    });
+  }, [manualDate, manualKm, manualMin, t]);
+
   const handleBack = useCallback(() => {
     if (view !== 'home') {
       if (view === 'recording') {
@@ -619,11 +677,16 @@ export default function SportPage() {
             ) : null}
           </View>
 
-          {runs.length > 0 ? (
-            <View className={styles.textBtn} onClick={() => setView('records')}>
-              <Text className={styles.textBtnLabel}>{t('sport.viewAll')}</Text>
+          <View className={styles.linkRow}>
+            <View className={styles.textBtn} onClick={() => setView('manual')}>
+              <Text className={styles.textBtnLabel}>{t('sport.manualEntry')}</Text>
             </View>
-          ) : null}
+            {runs.length > 0 ? (
+              <View className={styles.textBtn} onClick={() => setView('records')}>
+                <Text className={styles.textBtnLabel}>{t('sport.viewAll')}</Text>
+              </View>
+            ) : null}
+          </View>
         </View>
       ) : null}
 
@@ -781,6 +844,56 @@ export default function SportPage() {
 
           <View className={styles.textBtn} onClick={deleteDetail}>
             <Text className={styles.textBtnDanger}>{t('sport.delete')}</Text>
+          </View>
+        </View>
+      ) : null}
+
+      {/* ================= 补录（跑步机 / 忘带手机 / 手表记录） ================= */}
+      {view === 'manual' ? (
+        <View>
+          <Text className={styles.title}>{t('sport.manualTitle')}</Text>
+          <Text className={styles.subtitle}>{t('sport.manualNote')}</Text>
+
+          <View className={styles.card}>
+            <View className={styles.fieldRow}>
+              <Text className={styles.cardLabel}>{t('sport.manualDate')}</Text>
+              <Picker
+                mode='date'
+                value={manualDate}
+                end={isoToday()}
+                onChange={(e) => setManualDate(String(e.detail.value))}
+              >
+                <View className={styles.dateBox}>
+                  <Text className={styles.dateValue}>{manualDate}</Text>
+                </View>
+              </Picker>
+            </View>
+
+            <View className={styles.fieldRow}>
+              <Text className={styles.cardLabel}>{t('sport.manualMinutes')}</Text>
+              <Input
+                className={styles.numInput}
+                type='number'
+                value={manualMin}
+                placeholder='30'
+                onInput={(e) => setManualMin(e.detail.value)}
+              />
+            </View>
+
+            <View className={styles.fieldRow}>
+              <Text className={styles.cardLabel}>{t('sport.manualKm')}</Text>
+              <Input
+                className={styles.numInput}
+                type='digit'
+                value={manualKm}
+                placeholder='5.0'
+                onInput={(e) => setManualKm(e.detail.value)}
+              />
+            </View>
+          </View>
+
+          <View className={styles.primaryBtn} onClick={saveManual}>
+            <Text className={styles.primaryBtnText}>{t('sport.manualSave')}</Text>
           </View>
         </View>
       ) : null}
