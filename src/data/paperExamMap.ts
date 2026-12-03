@@ -462,7 +462,11 @@ export const GAOKAO_SUBJECT_BINDINGS: Record<string, PaperExamBinding> = {
     subject: '历史',
     tags: ['中国古代史', '中国近现代史', '世界古代史', '世界近现代史', '史料实证', '历史解释']
   },
-  思想政治: {
+  /* 2026-12-03 审计修：键必须是 papers.json 里的 subjectId（「政治」），
+     而 value 里的 subject 是**题库学科名**（「思想政治」）—— 这两个词本来就不一样。
+     改前键写成「思想政治」，papers 传「政治」时 GAOKAO_SUBJECT_BINDINGS['政治'] 是 undefined
+     ⇒ 高考政治整套真题一条也组不了卷（库里明明有 10 个卷单元）。 */
+  政治: {
     examSystem: 'gaokao',
     subject: '思想政治',
     tags: ['中国特色社会主义', '经济与社会', '政治与法治', '哲学与文化', '唯物辩证法', '认识论']
