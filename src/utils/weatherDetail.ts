@@ -101,17 +101,20 @@ export function rainyDays(list: WeatherDetailDay[], threshold = 50): WeatherDeta
   return list.filter((d) => (d.precipProb != null && d.precipProb >= threshold) || (d.precipSum != null && d.precipSum > 0));
 }
 
-/** 详情页顶部的一句话摘要：把「哪天有雨」压成一行，没有雨就明说 */
+/** 详情页顶部的一句话摘要：把「哪天有雨」压成一行，没有雨就明说。
+ *
+ *  报**概率最高**的那一天，不是第一个有雨的日子 —— 12-05 概率 14% 和 12-07 概率 61%
+ *  同为「有雨」，拿 14% 当代表会让人以为这波雨很虚（实测截图就是这么显示的）。 */
 export function detailSummary(list: WeatherDetailDay[], lang: 'zh' | 'en'): string {
   const rainy = rainyDays(list);
   if (lang === 'en') {
     if (rainy.length === 0) return 'No rain expected in the next 15 days';
-    const first = rainy[0];
-    return `Rain on ${first.date} (${first.precipProb ?? '—'}%), ${rainy.length} day(s) in total`;
+    const peak = rainy.reduce((a, b) => ((b.precipProb ?? 0) > (a.precipProb ?? 0) ? b : a));
+    return `Wettest day ${peak.date} (${peak.precipProb ?? '—'}%), ${rainy.length} day(s) with rain`;
   }
   if (rainy.length === 0) return '未来 15 天暂无降水';
-  const first = rainy[0];
-  return `${first.date} 起有降水（概率 ${first.precipProb ?? '—'}%），共 ${rainy.length} 天`;
+  const peak = rainy.reduce((a, b) => ((b.precipProb ?? 0) > (a.precipProb ?? 0) ? b : a));
+  return `${peak.date} 降水概率最高（${peak.precipProb ?? '—'}%），共 ${rainy.length} 天有降水`;
 }
 
 /** 兼容旧口径的文案（详情弹层不直接用，留给分享/播报场景） */
