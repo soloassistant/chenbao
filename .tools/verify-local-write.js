@@ -130,10 +130,15 @@ ok('购物清单加购失败有提示', /if \(added\)[^]*else[^]*common\.saveFai
 console.log('\n── 5. 转存链路（X9） ──');
 const inboxPage = read('src/pages/inbox/index.tsx');
 ok('账单转存不再直写 H5 本地 addEntry', !inboxPage.includes("from '@/data/ledger'"));
-ok('账单转存走 apiLedgerAdd 并等待结果', /await Promise\.all\([^]*apiLedgerAdd\(/m.test(inboxPage));
+// 2026-12-03：账单改走 apiLedgerAddBill（分类/日期由 data/ledger.ts 推断），
+// 判据仍是「必须经统一 API 且 await 真实结果」，不认直写本地层。
+ok('账单转存走统一记账 API 并等待结果', /await Promise\.all\([^]*apiLedger(Add|AddBill)\(/m.test(inboxPage));
 ok('购物转存不再直调 H5 本地 mock', !inboxPage.includes("from '@/data/shopping'"));
 ok('购物转存走 apiShoppingAdd 并等待结果', /await Promise\.all\([^]*apiShoppingAdd\(/m.test(inboxPage));
-ok('成功计数来自真实返回（不是循环自增）', /results\.filter\(Boolean\)\.length/.test(inboxPage));
+ok(
+  '成功计数来自真实返回（不是循环自增）',
+  /results\.filter\(\(r\) => r\.ok\)\.length/.test(inboxPage) || /results\.filter\(Boolean\)\.length/.test(inboxPage)
+);
 
 console.log(`\n=== local-write: ${pass} PASS / ${fail} FAIL ===`);
 process.exit(fail === 0 ? 0 : 1);

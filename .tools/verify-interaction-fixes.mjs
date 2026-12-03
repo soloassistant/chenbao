@@ -203,9 +203,12 @@ ok(
   ok('O3 inbox 有三类展示块（账单转存记账 / 物品转存购物 / 生词复制）',
     /handleSaveBills/.test(inboxSrc) && /handleSaveShopping/.test(inboxSrc) && /handleCopyVocab/.test(inboxSrc));
   // X9：旧断言把「直写 H5 本地数据层」当成正确行为，小程序端因此断裂。
-  // 现在必须走统一 apiLedgerAdd（云端/本地由 API 决定），并等待真实结果。
-  ok('O4 账单转存走统一 apiLedgerAdd（不再直写本地层）',
-    /apiLedgerAdd\(\{/.test(inboxSrc) && /cat_subscription/.test(inboxSrc) && !/from '@\/data\/ledger'/.test(inboxSrc));
+  // 2026-12-03：断言再往前一步 —— 原来还要求页面里出现 `cat_subscription`，
+  //   那正是「所有账单都记成订阅」的 P0 本身，现在分类/日期由 data/ledger.ts 推断。
+  ok('O4 账单转存走统一记账 API（apiLedgerAddBill，分类/日期由数据层推断）',
+    /apiLedgerAddBill\(\{/.test(inboxSrc) &&
+      !/cat_subscription/.test(inboxSrc) &&
+      !/from '@\/data\/ledger'/.test(inboxSrc));
   ok('O5 三类结果独立于日程草稿渲染（drafts 为空也显示）',
     /bills\.length > 0 \? \(/.test(inboxSrc) && /shoppingHits\.length > 0 \? \(/.test(inboxSrc));
 }
@@ -1215,10 +1218,12 @@ if (typeof feedMod.feedRetryDelay === 'function') {
   const member = read('src/pages/membership/index.tsx');
   const mine = read('src/pages/mine/index.tsx');
   const shop = read('src/pages/shopping/index.tsx');
+  // 允许带插值参数（2026-12-03：按钮文案补了数量「记入账本（{n} 笔）」）
+  const tKey = (src, key) => new RegExp("t\\('" + key.replace(/\./g, '\\.') + "'").test(src);
   ok('M67a 收件箱三段操作区走词典',
-    inbox.includes("t('inbox.billsSaveAll')") &&
-      inbox.includes("t('inbox.shoppingSaveAll')") &&
-      inbox.includes("t('inbox.vocabCopyAll')") &&
+    tKey(inbox, 'inbox.billsSaveAll') &&
+      tKey(inbox, 'inbox.shoppingSaveAll') &&
+      tKey(inbox, 'inbox.vocabCopyAll') &&
       !inbox.includes('全部记为今日订阅支出'));
   ok('M67b 会员核对状态、我的保存密码、购物删除走词典',
     member.includes("t('membership.recheck')") &&

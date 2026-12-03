@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { View, Text, Textarea, Input, Button } from '@tarojs/components';
-import Taro from '@tarojs/taro';
+import Taro, { useDidShow } from '@tarojs/taro';
 import dayjs from 'dayjs';
 import classnames from 'classnames';
 import EmptyState from '@/components/EmptyState';
 import DemoDataHint from '@/components/DemoDataHint';
 import SafeImage from '@/components/SafeImage';
-import { apiExtract, apiConfirmItem, apiGetBriefing, apiChat, apiLedgerAdd, apiShoppingAdd, type WorkAction } from '@/services/api';
+import { apiExtract, apiConfirmItem, apiGetBriefing, apiChat, apiLedgerAddBill, apiShoppingAdd, type WorkAction } from '@/services/api';
 import { useUserStore } from '@/store/user';
 import { brandVars, useThemeStore, useThemeMode, themeModeClass } from '@/store/theme';
 import { fromNow } from '@/utils/date';
@@ -77,6 +77,11 @@ function InboxPage() {
   /** 冲突升级出的排班方案（S-01~S-03）：非空时用方案卡片替代旧冲突条 */
   const [conflictPlan, setConflictPlan] = useState<PlanProposal | null>(null);
   const [images, setImages] = useState<string[]>([]);
+  /** 本次提取中有几张截图没读出来（失败张数 > 0 必须在结果区告知，见 imagesToBase64） */
+  const [imageReadFailed, setImageReadFailed] = useState(0);
+  /** 上次解析失败的时刻（HH:mm）。非空且屏幕上有草稿时，必须标明「下面不是这次的」——
+   *  toast 1.5 秒就没了，而旧结果卡会一直留着，用户很容易点错「确认入库」。 */
+  const [parseFailedAt, setParseFailedAt] = useState('');
   const [briefing, setBriefing] = useState<Briefing | null>(null);
   const [mode, setMode] = useState<'extract' | 'work'>('extract');
   const [workAction, setWorkAction] = useState<WorkAction>('summary');
@@ -84,12 +89,15 @@ function InboxPage() {
   const [workResult, setWorkResult] = useState('');
   const { refreshUsage } = useUserStore();
 
-  useEffect(() => {
-    // 现有日程用于「排班冲突检测」
+  // 现有日程用于「排班冲突检测」。
+  // ★ 2026-12-03：原来只在挂载时拉一次（useEffect []），而 inbox 是 tabBar 页**不会卸载**，
+  //   于是「去日历加完日程再回收件箱提取」拿的还是进站时的旧日程 —— 冲突永远检测不到，
+  //   两条日程直接叠在一起。改成 useDidShow，每次页面显示都重取。
+  useDidShow(() => {
     apiGetBriefing()
       .then(setBriefing)
       .catch((err) => console.warn('[InboxPage] load briefing for conflict check failed:', err));
-  }, []);
+  });
 
   // 上限判定需要读「当前」张数，但粘贴监听器是 [] 依赖、闭包里的 images 永远是初始的 []，
   // 所以另备一个 ref：用来算剩余名额（避免解码用不上的 base64）并在合并时兜底。
@@ -196,24 +204,35 @@ function InboxPage() {
     setImages((prev) => prev.filter((_, i) => i !== idx));
   };
 
-  /** 把展示用的图片（tempFilePath / dataURL）转成提交用的 base64 */
-  const imagesToBase64 = async (): Promise<string[]> => {
+  /**
+   * 把展示用的图片（tempFilePath / dataURL）转成提交用的 base64。
+   *
+   * ★ 2026-12-03：改成同时返回**失败张数**。原来读失败只 console.warn 就跳过，
+   *   用户选了 3 张图、实际只解析了文字，界面一句话没有 —— 他会以为 3 张都识别了。
+   *   「不静默失败」是硬规矩，失败必须在结果区看得见。
+   */
+  const imagesToBase64 = async (): Promise<{ list: string[]; failed: number }> => {
     const out: string[] = [];
+    let failed = 0;
     for (const src of images) {
       if (isWeapp) {
         try {
           // readFile 异步版在 Taro 类型里返回 void，改用同步版（返回 string | ArrayBuffer）
           const data = Taro.getFileSystemManager().readFileSync(src, 'base64');
-          out.push(String(data));
+          const b64 = String(data || '');
+          if (b64.length > 100) out.push(b64);
+          else failed += 1;
         } catch (err) {
           console.warn('[InboxPage] read image failed:', err);
+          failed += 1;
         }
       } else {
         const b64 = String(src).split(',')[1] || '';
         if (b64.length > 100) out.push(b64);
+        else failed += 1;
       }
     }
-    return out;
+    return { list: out, failed };
   };
 
   const handleExtract = async () => {
@@ -229,8 +248,16 @@ function InboxPage() {
     }
     if (extracting) return;
     setExtracting(true);
+    setImageReadFailed(0);
     try {
-      const imagePayload = images.length > 0 ? await imagesToBase64() : [];
+      const picked = images.length > 0 ? await imagesToBase64() : { list: [], failed: 0 };
+      const imagePayload = picked.list;
+      setImageReadFailed(picked.failed);
+      // 只贴了截图且一张都没读出来：不要拿空内容去打模型，直接说清楚失败
+      if (images.length > 0 && imagePayload.length === 0 && !text) {
+        Taro.showToast({ title: t('inbox.imageReadFailed', { n: String(images.length) }), icon: 'none' });
+        return;
+      }
       const result = await apiExtract({ content: text, images: imagePayload });
       console.info('[InboxPage] extract result:', JSON.stringify(result));
       const next: DraftItem[] = [];
@@ -279,6 +306,8 @@ function InboxPage() {
       setBills(result.bills || []);
       setShoppingHits(result.shoppingItems || []);
       setVocabHits(result.vocabularies || []);
+      // 这一版是刚解析出来的，撤掉「上次的结果」标记
+      setParseFailedAt('');
       // 排班冲突检测：提取出的日程 vs 现有日程
       setConflicts(
         detectConflicts(
@@ -295,6 +324,9 @@ function InboxPage() {
       );
     } catch (err) {
       console.error('[InboxPage] extract failed:', err);
+      // 旧结果卡不会自己消失（0 条时也不清空草稿，那是对的），所以必须标明「这是上一次的」。
+      // 只弹 toast 的话，1.5 秒后屏幕上只剩一份看起来全新的旧结果，用户会照着它点确认入库。
+      setParseFailedAt(dayjs().format('HH:mm'));
       // A06：模型返回结构不合法时给专门文案，不混进「网络/能力不可用」
       Taro.showToast({
         title: t(err instanceof AiSchemaError ? 'inbox.schemaInvalid' : 'inbox.parseFailed'),
@@ -473,35 +505,50 @@ function InboxPage() {
     collection: '收藏'
   };
 
+  /** 结果区是否已有内容（决定空态该不该出现） */
+  const hasResultContent =
+    drafts.length > 0 || bills.length > 0 || shoppingHits.length > 0 || vocabHits.length > 0 || !!note;
+
   /* ---------------- 三类扩展：一键转存（2026-10-25）----------------
    * 与「确认入库」分开：账单/物品的归宿是本地记账/购物清单（即时可见、走各自同步键），
    * 生词不自动入库（没有生词库这种域），给复制。 */
   /** 账单 → 记账（X9：必须走统一 API；旧实现直接写 H5 本地数据层，
-   *  小程序端记账页读云函数，转存后条目根本不出现） */
+   *  小程序端记账页读云函数，转存后条目根本不出现）
+   *
+   *  ★ 2026-12-03（P0）：分类和日期不再由本页填死。
+   *  改前是把分类硬编码成「订阅」+ 日期写今天 —— 贴一张外卖或打车账单，
+   *  账本里出现「今日 · 订阅」，月度汇总被系统性污染，用户只能逐条手改。
+   *  现在交给 addEntryFromBill：按账单原文推断分类（判不出落「其他支出」），
+   *  日期优先用账单自带的 dueDate，缺日期才用今天。规则收口在 data/ledger.ts。 */
   const handleSaveBills = async () => {
     if (transferring || bills.length === 0) return;
     setTransferring(true);
     try {
       const results = await Promise.all(
         bills.map((b) =>
-          apiLedgerAdd({
+          apiLedgerAddBill({
+            title: b.title,
             amount: b.amount,
-            kind: 'expense',
-            categoryId: 'cat_subscription',
-            note: `${b.title}${b.source ? `（${b.source}）` : ''}`.slice(0, 60),
-            date: dayjs().format('YYYY-MM-DD')
-          }).catch(() => null)
+            dueDate: b.dueDate,
+            source: b.source
+          })
+            .catch(() => null)
+            .then((entry) => ({ ok: !!entry, bill: b }))
         )
       );
-      const saved = results.filter(Boolean).length;
+      const saved = results.filter((r) => r.ok).length;
+      const failed = results.filter((r) => !r.ok).map((r) => r.bill);
+      // 一笔都没成：一条都不清空，原文留着让用户重试（清空等于逼他重新粘贴）
       if (saved === 0) {
         Taro.showToast({ title: t('inbox.ledgerFailed'), icon: 'none' });
         return;
       }
-      setBills([]);
+      // ★ 2026-12-03：部分失败只移除成功的行。改前是无条件 setBills([])，
+      //   toast 消失后用户既看不到哪几笔失败了，也没有地方重试。
+      setBills(failed);
       Taro.showToast({
-        title: saved < bills.length ? `已记 ${saved}/${bills.length} 笔，其余失败` : `已记 ${saved} 笔（订阅类支出）`,
-        icon: saved < bills.length ? 'none' : 'success'
+        title: failed.length ? `已记 ${saved} 笔，${failed.length} 笔没记上，再点一次可重试` : `已记 ${saved} 笔`,
+        icon: failed.length ? 'none' : 'success'
       });
     } finally {
       setTransferring(false);
@@ -514,17 +561,23 @@ function InboxPage() {
     setTransferring(true);
     try {
       const results = await Promise.all(
-        shoppingHits.map((s) => apiShoppingAdd({ name: s.title.slice(0, 30) }).catch(() => null))
+        shoppingHits.map((s) =>
+          apiShoppingAdd({ name: s.title.slice(0, 30) })
+            .catch(() => null)
+            .then((entry) => ({ ok: !!entry, item: s }))
+        )
       );
-      const saved = results.filter(Boolean).length;
+      const saved = results.filter((r) => r.ok).length;
+      const failed = results.filter((r) => !r.ok).map((r) => r.item);
       if (saved === 0) {
         Taro.showToast({ title: t('inbox.shopFailed'), icon: 'none' });
         return;
       }
-      setShoppingHits([]);
+      // 同上：只移除成功的，失败的留在卡片里可重试
+      setShoppingHits(failed);
       Taro.showToast({
-        title: saved < shoppingHits.length ? `已加入 ${saved}/${shoppingHits.length} 件，其余失败` : `已加入购物清单 ${saved} 件`,
-        icon: saved < shoppingHits.length ? 'none' : 'success'
+        title: failed.length ? `已加入 ${saved} 件，${failed.length} 件没成功，再点一次可重试` : `已加入购物清单 ${saved} 件`,
+        icon: failed.length ? 'none' : 'success'
       });
     } finally {
       setTransferring(false);
@@ -598,6 +651,14 @@ function InboxPage() {
           }
           onInput={(e) => setContent(e.detail.value)}
         />
+        {/* 字数计（2026-12-03）：maxlength=2000 到顶会静默截断，粘长文时用户不知道后半截没了。
+            空输入时不显示（避免一进页面就多个 0/2000 的噪音），接近上限变警示色。 */}
+        {content.length > 0 ? (
+          <Text className={classnames(styles.charCount, content.length >= 1800 && styles.charCountWarn)}>
+            {content.length}/2000
+          </Text>
+        ) : null}
+        {content.length >= 2000 ? <Text className={styles.charLimitHint}>{t('inbox.charLimit')}</Text> : null}
         {mode === 'extract' ? (
           <>
             {images.length > 0 ? (
@@ -676,12 +737,25 @@ function InboxPage() {
         )}
       </View>
 
+      {/* 截图读取失败必须在结果区留痕：toast 一闪而过，用户会以为图都识别了
+          （2026-12-03：此前只 console.warn，属于静默失败） */}
+      {imageReadFailed > 0 ? (
+        <View className={styles.warnCard}>
+          <Text className={styles.warnText}>{t('inbox.imageReadFailed', { n: String(imageReadFailed) })}</Text>
+        </View>
+      ) : null}
+
       {drafts.length > 0 ? (
         <View className={styles.resultCard}>
           <View className={styles.resultHeader}>
             <Text className={styles.resultTitle}>{t('inbox.resultTitle')}</Text>
             <Text className={styles.resultMeta}>{t('inbox.resultMeta')}</Text>
           </View>
+          {/* 解析失败但旧草稿还在：必须说清「这不是这次的结果」，
+              否则用户会把上一版直接确认入库（2026-12-03） */}
+          {parseFailedAt ? (
+            <Text className={styles.staleNote}>{t('inbox.resultStale', { time: parseFailedAt })}</Text>
+          ) : null}
           {/* P0-2 合规显式标识：提取结果由 AI 生成整理，须显著标注 */}
           <Text className={styles.resultAiLabel}>{t('ai.labelExtract')}</Text>
           {/* 冲突区：优先渲染排班方案卡片（S-01~S-03，带候选时段分级） */}
@@ -726,8 +800,13 @@ function InboxPage() {
                 draft.kind === 'collection' && styles.collectionRow
               )}
             >
-              <View className={classnames(styles.check, draft.checked && styles.checked)} onClick={() => toggleDraft(draft.key)}>
-                {draft.checked ? <Text className={styles.checkIcon}>✓</Text> : null}
+              {/* 20px 的勾选框本身就是个陷阱：误触的后果不是「没点到」，而是
+                  本该取消的条目被写进日历。外层给 44×44 命中区（视觉仍是 40rpx），
+                  不做负向外扩 —— 右边紧邻可编辑的 Input，扩过去会抢输入焦点。 */}
+              <View className={styles.checkTap} onClick={() => toggleDraft(draft.key)}>
+                <View className={classnames(styles.check, draft.checked && styles.checked)}>
+                  {draft.checked ? <Text className={styles.checkIcon}>✓</Text> : null}
+                </View>
               </View>
               <View className={styles.itemBody}>
                 <Input
@@ -787,8 +866,8 @@ function InboxPage() {
               ¥{b.amount.toFixed(2)} · {b.title}{b.source ? `（${b.source}）` : ''}
             </Text>
           ))}
-          <Button className={styles.confirmButton} onClick={handleSaveBills}>
-            {t('inbox.billsSaveAll')}
+          <Button className={styles.secondaryButton} onClick={handleSaveBills}>
+            {t('inbox.billsSaveAll', { n: String(bills.length) })}
           </Button>
         </View>
       ) : null}
@@ -800,8 +879,8 @@ function InboxPage() {
               {s.title}{s.note ? ` — ${s.note}` : ''}
             </Text>
           ))}
-          <Button className={styles.confirmButton} onClick={handleSaveShopping}>
-            {t('inbox.shoppingSaveAll')}
+          <Button className={styles.secondaryButton} onClick={handleSaveShopping}>
+            {t('inbox.shoppingSaveAll', { n: String(shoppingHits.length) })}
           </Button>
         </View>
       ) : null}
@@ -813,7 +892,7 @@ function InboxPage() {
               {v.word} {v.meaning || ''}
             </Text>
           ))}
-          <Button className={styles.confirmButton} onClick={handleCopyVocab}>
+          <Button className={styles.secondaryButton} onClick={handleCopyVocab}>
             {t('inbox.vocabCopyAll')}
           </Button>
         </View>
@@ -834,7 +913,9 @@ function InboxPage() {
             </View>
           ))}
         </>
-      ) : (
+      ) : hasResultContent ? null : (
+        /* 空态只在「真的什么都没有」时出现：草稿/账单/物品/生词/说明只要有一块在，
+           再说「收件箱还没有内容」就是自相矛盾（2026-12-03） */
         <EmptyState icon='📥' title={t('inbox.emptyTitle')} hint={t('inbox.emptyHint')} />
       )}
 
@@ -863,7 +944,7 @@ function InboxPage() {
             history.slice(0, 3).map((h) => (
               <View key={h.id} className={styles.railRow}>
                 <Text className={styles.railRowName}>{h.text}</Text>
-                <Text className={styles.railRowMeta}>{h.time}</Text>
+                <Text className={styles.railRowMeta}>{fromNow(h.time)}</Text>
               </View>
             ))
           )}

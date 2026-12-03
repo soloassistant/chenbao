@@ -3,6 +3,7 @@ import type { LedgerBudget, LedgerCategory, LedgerEntry } from '@/types';
 import {
   addCategory as ledgerAddCategory,
   addEntry as ledgerAddEntry,
+  addEntryFromBill as ledgerAddEntryFromBill,
   ensureCategories as ledgerEnsureCategories,
   exportLedgerData as ledgerExportData,
   loadBudget as ledgerLoadBudget,
@@ -683,6 +684,15 @@ export function apiLedgerBudget(): Promise<LedgerBudget> {
 }
 export function apiLedgerAdd(payload: LedgerAddPayload): Promise<LedgerEntry | null> {
   return Promise.resolve(ledgerAddEntry(payload));
+}
+/** 账单转存（收件箱）：分类推断 + 日期归一都收口在 data/ledger.ts，页面不再自己拼 */
+export function apiLedgerAddBill(bill: {
+  title: string;
+  amount: number;
+  dueDate?: string | null;
+  source?: string;
+}): Promise<LedgerEntry | null> {
+  return Promise.resolve(ledgerAddEntryFromBill(bill));
 }
 export function apiLedgerUpdate(
   id: string,

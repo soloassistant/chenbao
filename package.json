@@ -37,6 +37,7 @@
     "verify:sync": "node .tools/verify-sync-conflict.mjs",
     "verify:sync-pull": "node .tools/verify-sync-pull.mjs",
     "verify:image-url": "node .tools/verify-image-url.mjs",
+    "verify:inbox": "node .tools/verify-inbox.mjs",
     "verify:overlap": "node .tools/verify-overlap.mjs",
     "verify:touch-target": "node .tools/verify-touch-target.mjs",
     "verify:touch-target:all": "node .tools/verify-touch-target.mjs --all",
