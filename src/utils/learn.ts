@@ -239,6 +239,13 @@ export interface LearnTextPack {
   moduleStart: string;
   /** 词汇页的语种切换说明 */
   wordsLangHint: string;
+  /** 练习热力图（2026-12-03）：按天统计答题次数 */
+  heatmapTitle: string;
+  heatmapRange: string;
+  heatmapEmpty: string;
+  heatmapLegendLess: string;
+  heatmapLegendMore: string;
+  heatmapActiveDays: string;
 }
 
 export const LEARN_TEXT: Record<LearnUiLang, LearnTextPack> = {
@@ -276,7 +283,13 @@ export const LEARN_TEXT: Record<LearnUiLang, LearnTextPack> = {
     moduleNotStarted: '未开始',
     moduleBest: '最佳 {score}%',
     moduleStart: '开始练{module}',
-    wordsLangHint: '换语种'
+    wordsLangHint: '换语种',
+    heatmapTitle: '练习热力图',
+    heatmapRange: '近 {n} 周 · 本机记录',
+    heatmapEmpty: '还没有练习记录 —— 做完第一道题就会亮起来',
+    heatmapLegendLess: '少',
+    heatmapLegendMore: '多',
+    heatmapActiveDays: '{n} 天有练习'
   },
   en: {
     pathContinue: 'You have mastered {learned}/{total} words — finish this lesson',
@@ -313,7 +326,13 @@ export const LEARN_TEXT: Record<LearnUiLang, LearnTextPack> = {
     moduleNotStarted: 'Not started',
     moduleBest: 'Best {score}%',
     moduleStart: 'Practise {module}',
-    wordsLangHint: 'Switch language'
+    wordsLangHint: 'Switch language',
+    heatmapTitle: 'Practice heatmap',
+    heatmapRange: 'Last {n} weeks · this device',
+    heatmapEmpty: 'No practice yet — answer your first question and it lights up',
+    heatmapLegendLess: 'Less',
+    heatmapLegendMore: 'More',
+    heatmapActiveDays: '{n} active days'
   }
 };
 

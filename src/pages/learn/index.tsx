@@ -48,6 +48,8 @@ import {
 import { useT, useLanguageStore } from '@/store/language';
 import { brandVars, themeModeClass, useThemeMode, useThemeStore } from '@/store/theme';
 import { appStorage } from '@/utils/appStorage';
+import { readDailyCounts } from '@/data/questionBankProgress';
+import StudyHeatmap from '@/components/StudyHeatmap';
 import { loadQuestionBank } from '@/data/questionBankQuery';
 import type { Question } from '@/types/questionBank';
 import LearnSources from '@/components/LearnSources';
@@ -334,6 +336,15 @@ function LearnPage() {
   })();
   const qbStats = qb.stats;
   const qbError = qb.error;
+  /* 练习热力图数据（2026-12-03）：与 qbStats 同款 —— 渲染期直读，切回本页即刷新。
+     读不出来就给空对象：热力图是锦上添花，不该跟统计一起变失败态。 */
+  const qbDaily = (() => {
+    try {
+      return readDailyCounts(appStorage());
+    } catch {
+      return {};
+    }
+  })();
 
   const openWords = () => {
     Taro.navigateTo({ url: `/pages/learnWords/index?lang=${langId}` }).catch((err) =>
@@ -783,6 +794,10 @@ function LearnPage() {
               </View>
             </View>
           )}
+
+          {/* 练习热力图：三个数字只回答「总体怎样」，这张图回答「哪天在练」。
+              读失败时跟统计一起隐藏 —— 同一份数据源，不给半张图。 */}
+          {!qbError ? <StudyHeatmap counts={qbDaily} uiLang={uiLang} /> : null}
 
           <View className={styles.recCard} onClick={() => openPage('/pages/questionBank/index')}>
             <View className={styles.recHeader}>
