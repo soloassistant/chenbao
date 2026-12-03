@@ -868,7 +868,9 @@ export const en: Record<LangKey, string> = {
   'inbox.pasteTitle': 'Paste what you want sorted',
   'inbox.howToH5': 'Meeting notes, delivery notices, homework from the group chat — copy them from WeChat, paste here, and I will split them into events and to-dos. You can also paste a screenshot with Ctrl+V.',
   'inbox.howToWeapp': 'Meeting notes, delivery notices, homework from the group chat — long-press a WeChat message to copy it, paste here, and I will split it into events and to-dos. You can also add screenshots from your album.',
-  'inbox.tabExtract': '📅 Extract schedule & to-dos',
+  // 2026-12-03：原「Extract schedule & to-dos」在 390 宽会折两行，把胶囊撑高、与右侧单行 tab 不齐。
+  // 缩短到一行能放下（中文「提取日程待办」本来就短）。
+  'inbox.tabExtract': '📅 Extract to-dos',
   'inbox.tabWork': '🤖 Work Assistant',
   'inbox.screenshot': 'Screenshot',
   'inbox.copyResult': '📋 Copy Result',
