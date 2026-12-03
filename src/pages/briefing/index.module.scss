@@ -408,7 +408,9 @@
   color: var(--brand, $color-primary);
   margin-left: $spacing-sm;
   flex-shrink: 0;
-  @include hit-expand-min(44PX, 8rpx);
+  // 320 宽下实测矩形只有 38×15 ⇒ 外扩后刚好 44×44，零余量（四舍五入就可能掉到 43.9）。
+  // 故取 48PX 高 / 左右 12rpx：有效 50×48，仍在 17px 的行内间距里放得下。
+  @include hit-expand-min(48PX, 12rpx);
 }
 
 .eventItem {
