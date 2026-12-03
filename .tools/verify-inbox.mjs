@@ -112,5 +112,14 @@ ok(
   '勾选框有 44PX 命中区（误触会把不该入库的条目写进日历）'
 );
 
+// ⑥ 本地 LLM 代理必须与云函数提示词同款
+//   2026-12-03 实测：代理的提示词停在「只有 events/todos/collection」的旧版，且返回值也只透传这两个
+//   ⇒ 开发态永远产不出账单，「账单转存」在本地根本测不到（线上走云函数却会产出）。
+const proxy = read('.tools/llm-proxy.mjs');
+ok(
+  /bills[\s\S]{0,80}shoppingItems[\s\S]{0,80}vocabularies/.test(proxy) && /bills: Array\.isArray/.test(proxy),
+  '本地 llm-proxy 的提取提示词与返回都含 bills/shoppingItems/vocabularies'
+);
+
 console.log(fail === 0 ? `\n✓ 全部通过（${pass}）` : `\n✗ ${fail} 条失败 / ${pass} 条通过`);
 process.exit(fail === 0 ? 0 : 1);
