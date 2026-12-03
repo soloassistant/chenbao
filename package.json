@@ -57,6 +57,7 @@
     "verify:site-live": "node .tools/verify-site-live.mjs",
     "verify:todo": "node .tools/verify-todo-status.js",
     "verify:calendar-edit": "node .tools/verify-calendar-edit.js",
+    "verify:calendar-day": "node .tools/verify-calendar-day.js",
     "verify:local-write": "node .tools/verify-local-write.js",
     "verify:account-purge": "node .tools/verify-account-purge.js",
     "verify:content-safety": "node .tools/verify-content-safety.mjs",
