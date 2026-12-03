@@ -17,6 +17,7 @@ import { View, Text, Input, Picker } from '@tarojs/components';
 import Taro, { useDidShow } from '@tarojs/taro';
 import { useT } from '@/store/language';
 import SafeImage from '@/components/SafeImage';
+import { pressableProps } from '@/utils/a11y';
 import { brandVars, useThemeStore, useThemeMode, themeModeClass } from '@/store/theme';
 import {
   DEFAULT_GOAL_KM,
@@ -429,6 +430,8 @@ export default function SportPage() {
           ? 'sport.manualErrTime'
           : res.error === 'badDistance'
             ? 'sport.manualErrKm'
+            : res.error === 'tooLong'
+              ? 'sport.manualErrLong'
             : res.error === 'future'
               ? 'sport.manualErrFuture'
               : 'sport.manualErrDate';
@@ -446,6 +449,7 @@ export default function SportPage() {
       void syncNow(['sportRuns']);
       setManualMin('');
       setManualKm('');
+      setManualDate(isoToday()); // 日期也回今天：否则下一次补录会静默沿用上次选的日期
       setView('home');
       Taro.showToast({ title: t('sport.manualDone'), icon: 'success' }).catch(() => undefined);
     });
@@ -586,7 +590,7 @@ export default function SportPage() {
           <Text className={styles.title}>{headerTitle}</Text>
           <Text className={styles.subtitle}>{subtitle}</Text>
 
-          <View className={styles.primaryBtn} onClick={start}>
+          <View className={styles.primaryBtn} {...pressableProps(t('sport.start'))} onClick={start}>
             <Text className={styles.primaryBtnText}>{t('sport.start')}</Text>
           </View>
 
@@ -623,7 +627,7 @@ export default function SportPage() {
           </View>
 
           {/* 周目标 */}
-          <View className={styles.card} onClick={pickGoal}>
+          <View className={styles.card} {...pressableProps(t('sport.goal', { km: goalKm }))} onClick={pickGoal}>
             <View className={styles.cardRow}>
               <Text className={styles.cardLabel}>{t('sport.goal', { km: goalKm })}</Text>
               <Text className={styles.cardAccent}>
@@ -670,11 +674,11 @@ export default function SportPage() {
           </View>
 
           <View className={styles.linkRow}>
-            <View className={styles.textBtn} onClick={() => setView('manual')}>
+            <View className={styles.textBtn} {...pressableProps(t('sport.manualEntry'))} onClick={() => setView('manual')}>
               <Text className={styles.textBtnLabel}>{t('sport.manualEntry')}</Text>
             </View>
             {runs.length > 0 ? (
-              <View className={styles.textBtn} onClick={() => setView('records')}>
+              <View className={styles.textBtn} {...pressableProps(t('sport.viewAll'))} onClick={() => setView('records')}>
                 <Text className={styles.textBtnLabel}>{t('sport.viewAll')}</Text>
               </View>
             ) : null}
@@ -686,7 +690,7 @@ export default function SportPage() {
       {view === 'recording' ? (
         <View>
           <View className={styles.recTopBar}>
-            <View className={styles.backRowInline} onClick={discard}>
+            <View className={styles.backRowInline} {...pressableProps(t('sport.discard'))} onClick={discard}>
               <Text className={styles.backIcon}>‹</Text>
               <Text className={styles.backText}>{t('sport.discard')}</Text>
             </View>
@@ -751,10 +755,10 @@ export default function SportPage() {
           </View>
 
           <View className={styles.recActions}>
-            <View className={styles.pauseBtn} onClick={togglePause}>
+            <View className={styles.pauseBtn} {...pressableProps(paused ? t('sport.resume') : t('sport.pause'))} onClick={togglePause}>
               <Text className={styles.pauseBtnText}>{paused ? t('sport.resume') : t('sport.pause')}</Text>
             </View>
-            <View className={styles.finishBtn} onClick={finish}>
+            <View className={styles.finishBtn} {...pressableProps(t('sport.finish'))} onClick={finish}>
               <Text className={styles.finishBtnText}>{t('sport.finish')}</Text>
             </View>
           </View>
@@ -863,7 +867,7 @@ export default function SportPage() {
             )}
           </View>
 
-          <View className={styles.textBtn} onClick={deleteDetail}>
+          <View className={styles.textBtn} {...pressableProps(t('sport.delete'))} onClick={deleteDetail}>
             <Text className={styles.textBtnDanger}>{t('sport.delete')}</Text>
           </View>
         </View>
@@ -913,7 +917,7 @@ export default function SportPage() {
             </View>
           </View>
 
-          <View className={styles.primaryBtn} onClick={saveManual}>
+          <View className={styles.primaryBtn} {...pressableProps(t('sport.manualSave'))} onClick={saveManual}>
             <Text className={styles.primaryBtnText}>{t('sport.manualSave')}</Text>
           </View>
         </View>

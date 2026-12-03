@@ -1927,6 +1927,7 @@ const zh = {
   'sport.manualErrKm': '距离请填 0.1–200 公里，或留空',
   'sport.manualErrFuture': '不能补录未来的日期',
   'sport.manualErrDate': '日期格式不对',
+  'sport.manualErrLong': '时长不能超过 24 小时',
   'sport.splits': '分段配速',
   'sport.splitsCount': '{n} 段',
   'sport.splitsEmpty': '没有轨迹采样，算不出分段配速（补录或只有计时的记录）',
