@@ -437,6 +437,24 @@ export default function QuestionBankPage() {
         <Text className={styles.count}>{t('qb.count', { n: filtered.length })}</Text>
       ) : null}
 
+      {/* 选中知识点时给「补课」出口（2026-12-03）
+          不加这句的话：用户看到「函数与导数 0/1 未练」，点进去只有一道题，
+          练完还是不会 —— 定位到薄弱却没有下一步，闭环是断的。
+          为什么只在选中知识点时出现：学科级的「去上课」太泛，指不到具体内容，
+          与其给一个空泛入口，不如在定位到具体知识点时再给。 */}
+      {tag ? (
+        <View
+          className={styles.classroom}
+          onClick={() => void goClassroom()}
+          {...pressableProps(`${t('qb.classroomCta')}：${tag}`)}
+        >
+          <Text className={styles.classroomTitle}>{t('qb.classroomCta')} →</Text>
+          <Text className={styles.classroomDesc}>
+            {tag} · {t('qb.classroomHint')}
+          </Text>
+        </View>
+      ) : null}
+
       {renderBody()}
       </>
       ) : (
