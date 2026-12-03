@@ -69,5 +69,14 @@ export default [
     from: '          {isH5 ? (\n            <Text className={styles.compareNoteText}>{t(\'shopping.compareH5\')}</Text>',
     to: '          {false ? (\n            <Text className={styles.compareNoteText}>{t(\'shopping.compareH5\')}</Text>',
     cmd: 'node .tools/verify-price-compare.mjs'
+  },
+  {
+    // 摘掉「检索价可能滞后」说明 ⇒ 用户会把检索价当官方实时价（key 已明确走不通）
+    label: '比价卡不再说明检索价可能滞后',
+    file: 'src/pages/shopping/index.tsx',
+    from: "                <Text className={styles.compareSourceNote}>{t('shopping.compareSourceNote')}</Text>\n",
+    to: '',
+    cmd: 'node .tools/verify-price-compare.mjs'
   }
+
 ];

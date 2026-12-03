@@ -626,6 +626,8 @@ function ShoppingPage() {
                   </View>
                 ))}
                 {compareResult.reply ? <Text className={styles.compareReply}>{compareResult.reply}</Text> : null}
+                {/* key 走不通（拿不到平台官方实时价）⇒ 必须写清这是检索价，不让用户误当下单价 */}
+                <Text className={styles.compareSourceNote}>{t('shopping.compareSourceNote')}</Text>
                 <View className={styles.compareActions}>
                   <View className={styles.compareAction} onClick={() => void addCompareToList()}>
                     {t('shopping.compareAdd')}

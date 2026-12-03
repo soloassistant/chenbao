@@ -490,6 +490,14 @@ $ad-section-gap: 48rpx;
   line-height: 1.6;
 }
 
+.compareSourceNote {
+  display: block;
+  margin-top: $spacing-xs;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  line-height: 1.6;
+}
+
 .compareActions {
   display: flex;
   gap: $spacing-md;
