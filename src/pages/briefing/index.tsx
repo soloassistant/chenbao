@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Button, ScrollView } from '@tarojs/components';
+import { View, Text, Button, ScrollView, Image } from '@tarojs/components';
 import Taro, { usePullDownRefresh, useDidShow, useDidHide, useShareAppMessage } from '@tarojs/taro';
 import { pressableProps } from '@/utils/a11y';
 import dayjs from 'dayjs';
@@ -75,6 +75,11 @@ import { dressAdvice, formatWeatherLine, weatherIcon, weatherLabel, weatherSpeec
 import { detailSummary, type WeatherDetailDay } from '@/utils/weatherDetail';
 import { loadWeatherDetail } from '@/services/cloud';
 import shareCover from '@/assets/share-cover.png';
+// 穿衣行的衣服图标（128px 透明 PNG，构建时按 <10KB 规则内联为 base64）。
+// 为什么不用 SVG：微信小程序 image 虽支持 SVG，但 WXSS/组件对 base64 SVG 的支持因内核而异，
+// PNG 是两端唯一确定可用的格式；为什么只有一个图标而不是按档位三套：
+// 三套「短袖/夹克/羽绒」在 14px 尺寸下区分度极低，档位信息由文字承担，图标只做「这是穿衣建议」的锚点。
+import dressIcon from '@/assets/dress-icon.png';
 // 订阅模板 id 集中配置（上线三件事）：空串 = 未配置，promptSubscribe 内部 noop
 import { SUBSCRIBE_CONFIGURED, SUBSCRIBE_TEMPLATE_ID } from '@/config/subscribe';
 import FlowNextSteps from '@/components/FlowNextSteps';
@@ -2014,10 +2019,13 @@ function BriefingPage() {
                   </View>
                   {/* 穿衣建议：体感温度分段 + 带伞/温差提示；数据不足时整行不渲染（不写废话） */}
                   {weatherDress ? (
-                    <Text className={styles.weatherDress}>
-                      🧥 {weatherPrefix}
-                      {weatherDress}
-                    </Text>
+                    <View className={styles.weatherDress}>
+                      <Image className={styles.dressIcon} src={dressIcon} mode='aspectFit' />
+                      <Text className={styles.weatherDressText}>
+                        {weatherPrefix}
+                        {weatherDress}
+                      </Text>
+                    </View>
                   ) : null}
                   {/* 兜底缓存必须自曝身份：隔夜天气和实时天气长得一样，属于静默失败 */}
                   {weather.stale ? (
@@ -2445,10 +2453,13 @@ function BriefingPage() {
               {weatherIcon(weather.code)} {weatherLine}
             </Text>
             {weatherDress ? (
-              <Text className={styles.railWeatherDress}>
-                🧥 {weatherPrefix}
-                {weatherDress}
-              </Text>
+              <View className={styles.railWeatherDress}>
+                <Image className={styles.dressIcon} src={dressIcon} mode='aspectFit' />
+                <Text className={styles.railWeatherDressText}>
+                  {weatherPrefix}
+                  {weatherDress}
+                </Text>
+              </View>
             ) : null}
             {weather.stale ? (
               <Text className={styles.railWeatherStale}>⚠️ {t('briefing.weatherStale')}</Text>
