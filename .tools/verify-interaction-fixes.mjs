@@ -1346,7 +1346,15 @@ if (typeof feedMod.feedRetryDelay === 'function') {
   const bundle = read('.tools/check-bundle-markers.js');
   ok('M79a 产物标记扫描覆盖全部 chunk', bundle.includes('全量扫描') && !bundle.includes("filter((f) => /^app\\..*\\.js$/"));
   const layout = read('.tools/verify-layout-pages.mjs');
-  ok('M79b 640 档按「导航 64 + 面板」判几何', layout.includes('vp.w - navW - gutter * 2'));
+  // 2026-12-03：几何判据从内联 navW 公式收敛到 expectedPanel()（照抄 app.scss 断点表，
+  // 额外覆盖 748/1200 两档）。断言跟着改成「公式在 + 调用点真用它」——
+  // 否则函数在、没人调，门禁照样假绿。
+  ok(
+    'M79b 640 档按「导航 64 + 面板」判几何',
+    layout.includes('function expectedPanel') &&
+      layout.includes('vw - 64 - 32') &&
+      layout.includes('expectedPanel(vp.w)')
+  );
   const visual = read('.tools/visual-pass.mjs');
   ok('M79c 页面未渲染时 visual-pass 判红', visual.includes("chrome-error://") && visual.includes('pageEls === 0'));
   const stub = read('.tools/verify-h5-login-path.cjs');
