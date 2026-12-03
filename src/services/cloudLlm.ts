@@ -297,6 +297,11 @@ export async function cloudLlmChat(opts: CloudLlmChatOpts): Promise<string | nul
   // signal 尽量让底层连接也被中断，避免超时后 SDK 仍在后台收流。
   const timeoutSignal = AbortSignal.timeout(CLOUD_LLM_TIMEOUT_MS);
   const signal = opts.signal ? AbortSignal.any([opts.signal, timeoutSignal]) : timeoutSignal;
+  /* 2026-12-03：记下**服务端真正用的模型**。
+   * 请求里传的是模型目录里的 id（很多机器上就是 `auto` 这类路由别名），拿它算不出钱；
+   * 而流分片顶层带真实 model（实测 `glm-5.3-flash`）。不记这一列，后台的成本核算没有分母 ——
+   * 线上 19 条 llm_events 里有 17 条 model 为空，AI 成本页只能一直显示「算不出钱」。 */
+  let servedModel = '';
   const collect = async (): Promise<string> => {
     let text = '';
     const stream = await llm.chat.completions.create({
@@ -313,6 +318,8 @@ export async function cloudLlmChat(opts: CloudLlmChatOpts): Promise<string | nul
       const step = await it.next();
       if (step.done) break;
       const chunk = step.value;
+      const chunkModel = (chunk as { model?: unknown } | null | undefined)?.model;
+      if (!servedModel && typeof chunkModel === 'string') servedModel = chunkModel;
       const choice = chunk.choices && chunk.choices[0] ? chunk.choices[0] : undefined;
       const delta = choice ? choice.delta : undefined;
       // content 正常累积；reasoning_content 是思考过程，与可见回复分开，不混入 text
@@ -342,7 +349,8 @@ export async function cloudLlmChat(opts: CloudLlmChatOpts): Promise<string | nul
      * cloudDb.llmEventInsert 的注释），所以存字符数，后台按系数折算并标注估算。
      * promptChars 用 messages 的 content 总长 —— system 提示也含在内，与计费口径近似。 */
     void llmEventInsert('chat', {
-      model: String(model || ''),
+      // 优先记服务端回的真实模型；流里没带（理论上不该）才退回请求的 id
+      model: String(servedModel || model || ''),
       promptChars: messages.reduce(
         (n, m) => n + String((m && m.content) || '').length,
         0
