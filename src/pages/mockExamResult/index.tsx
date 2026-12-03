@@ -275,7 +275,8 @@ export default function MockExamResultPage() {
             <Text className={styles.countLabel}>{t('mock.used')}</Text>
           </View>
           <View className={styles.countItem}>
-            <Text className={styles.countValue}>{session.plan.passScore}</Text>
+            {/* 题量不足时不给及格线：上面已经说「不计通过/未通过」，再摆一个「3」会自相矛盾 */}
+            <Text className={styles.countValue}>{insufficient ? '—' : session.plan.passScore}</Text>
             <Text className={styles.countLabel}>{t('mock.passLine')}</Text>
           </View>
         </View>
