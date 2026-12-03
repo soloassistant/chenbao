@@ -78,5 +78,30 @@ export default [
     to: '',
     cmd: 'node .tools/verify-price-compare.mjs'
   }
+,
+  {
+    // 不校验价格 ⇒ 0/负数/非数字被画进比价卡（用户看到「￥0 最低」，比没结果更糟）
+    label: '截图比价不丢弃非法价格',
+    file: 'cloudfunctions/extract/index.js',
+    from: "    if (!platform || !Number.isFinite(price) || price <= 0) continue;",
+    to: "    if (!platform) continue;",
+    cmd: 'node .tools/verify-price-compare.mjs'
+  },
+  {
+    // 截图比价挤进收件箱的视觉额度 ⇒ 用户截几张价，收件箱提取就不能用了
+    label: '截图比价占用收件箱视觉额度',
+    file: 'cloudfunctions/extract/index.js',
+    from: "  const tier = purpose === 'price' ? 'priceVision' : images.length > 0 ? 'vision' : 'text';",
+    to: "  const tier = images.length > 0 ? 'vision' : 'text';",
+    cmd: 'node .tools/verify-price-compare.mjs'
+  },
+  {
+    // 读不到价格仍返回空 rows + 模型空回复 ⇒ 界面只剩一张空卡
+    label: '截图没读到价格却不用兜底话术',
+    file: 'cloudfunctions/extract/index.js',
+    from: "reply: rows.length > 0 ? String(parsed.reply || `最低：${lowest.platform} ￥${lowest.price}`).slice(0, 60) : PRICE_EMPTY_REPLY",
+    to: "reply: String(parsed.reply || '')",
+    cmd: 'node .tools/verify-price-compare.mjs'
+  }
 
 ];
