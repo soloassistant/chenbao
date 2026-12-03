@@ -978,22 +978,23 @@ console.log('\n── D. 真题列表的按钮口径（用户点之前就知道�
  * 期望：站内作答按钮**只**给有结构化题面的卷；其余的卷只显示不可点的状态标签。 */
 {
   const libCode = stripComments(read('src/components/PaperLibrary/index.tsx'));
-  /* 站内作答按钮必须被 rowCanInline（= hasPaperStructure）把门 */
+  /* 站内作答按钮必须被 hasPaperStructure(row.qp) 把门（与作答页同一个查表函数） */
   ok(
-    'D3a 站内作答按钮受 rowCanInline 把门（无结构化题面的卷不给这个按钮）',
-    /rowCanInline\(row\.qp\)\s*\?/.test(libCode)
+    'D3a 站内作答按钮受 hasPaperStructure(row.qp) 把门（无结构化题面的卷不给这个按钮）',
+    /hasPaperStructure\(row\.qp\)\s*\?\s*\(/.test(libCode)
   );
-  /* 无结构化题面的分支渲染的是不可点的标签（PdfOnlyTag），不是 onStartPaper 按钮 */
+  /* 无结构化题面的分支渲染的是不可点的状态标签，不是又一个 onStartPaper 按钮 */
   ok(
-    'D3b 无结构化题面的卷渲染 PdfOnlyTag 状态标签，而不是又一个可点的作答按钮',
-    /rowCanInline\(row\.qp\)\s*\?\s*\([\s\S]{0,2000}?\)\s*:\s*\(\s*<PdfOnlyTag\s*\//.test(libCode)
+    'D3b 无结构化题面的卷渲染「仅原卷」状态标签，而不是又一个可点的作答按钮',
+    /hasPaperStructure\(row\.qp\)\s*\?\s*\([\s\S]{0,2000}?\)\s*:\s*\([\s\S]{0,400}?<Text className=\{styles\.pdfOnlyTag\}>/.test(
+      libCode
+    )
   );
-  /* PdfOnlyTag 自身不可点：只有 styles.pdfOnlyTag + Text，没有 onClick */
-  const tagDef = libCode.slice(
-    libCode.indexOf('const PdfOnlyTag'),
-    libCode.indexOf('const PdfOnlyTag') + 400
+  /* 标签自身不可点：那个 Text 上没有 onClick */
+  ok(
+    'D3c 「仅原卷」标签不可点（纯状态标签，没有 onClick）',
+    !/<Text className=\{styles\.pdfOnlyTag\}[^>]*onClick/.test(libCode)
   );
-  ok('D3c PdfOnlyTag 不可点（纯状态标签，没有 onClick）', !/onClick/.test(tagDef));
   /* 标签样式必须存在（含深色适配） */
   const scss = read('src/pages/papers/index.module.scss');
   ok('D3d 仅有原卷标签的样式（含深色适配）', /\.pdfOnlyTag/.test(scss) && /\.theme-dark[\s\S]*?\.pdfOnlyTag/.test(scss));
@@ -1030,10 +1031,11 @@ console.log('\n── D. 真题列表的按钮口径（用户点之前就知道�
   /* 真题分支的两个页头（外链回落 + 站内作答）都用 mock.paperTitle */
   const paperTitles = (pageCode.match(/t\('mock\.paperTitle'\)/g) || []).length;
   ok('D5a 真题模式的页头用 mock.paperTitle（至少两处）', paperTitles >= 2, `实际 ${paperTitles} 处`);
-  /* 真题分支里不能再出现 mock.title（范围：paper 分支 → 下一个 status 分支） */
-  const paperBranchStart = pageCode.indexOf("status === 'paper'");
-  const paperBranchEnd = pageCode.indexOf("status === 'error'", paperBranchStart);
-  const paperBranch = pageCode.slice(paperBranchStart, paperBranchEnd > 0 ? paperBranchEnd : undefined);
+  /* 真题分支里不能再出现 mock.title（范围：真题分支的 if → 下一个顶层 if (status === 'error'） */
+  const paperBranchStart = pageCode.indexOf("if (status === 'paper' && paper) {");
+  const paperBranchEnd = pageCode.indexOf("if (status === 'error'", paperBranchStart);
+  ok('D5b-pre 能定位到真题分支（定位不到 = 断言失效，必须红）', paperBranchStart > 0 && paperBranchEnd > paperBranchStart);
+  const paperBranch = pageCode.slice(paperBranchStart, paperBranchEnd);
   ok(
     'D5b 真题分支的页头标题不再是「模拟卷」',
     !/t\('mock\.title'\)/.test(paperBranch)

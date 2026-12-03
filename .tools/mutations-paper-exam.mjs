@@ -110,24 +110,17 @@ export default [
     cmd: 'node .tools/verify-paper-exam.mjs'
   },
   {
-    label: '列表页对所有卷都给「站内作答」按钮（无结构化题面的卷也跳作答页 ⇒ 点进去才发现只能看 PDF）',
+    label: '列表页取消 hasPaperStructure 把门（所有卷都给「站内作答」按钮 ⇒ 无结构化题面的卷也跳作答页，一次点击做两件事）',
     file: 'src/components/PaperLibrary/index.tsx',
-    from: '  const rowCanInline = useCallback((qp: string) => hasPaperStructure(qp), []);',
-    to: '  const rowCanInline = useCallback((qp: string) => true, []);',
-    cmd: 'node .tools/verify-paper-exam.mjs'
-  },
-  {
-    label: '列表页取消 rowCanInline 把门（所有卷都跳作答页 ⇒ 一次点击做两件事）',
-    file: 'src/components/PaperLibrary/index.tsx',
-    from: '                    rowCanInline(row.qp) ? (',
+    from: '                    hasPaperStructure(row.qp) ? (',
     to: '                    true ? (',
     cmd: 'node .tools/verify-paper-exam.mjs'
   },
   {
-    label: 'PdfOnlyTag 变成可点的（把状态说明又做成一个假入口）',
+    label: '「仅原卷」标签变成可点的（把状态说明又做成一个假入口）',
     file: 'src/components/PaperLibrary/index.tsx',
-    from: '      <Text className={styles.pdfOnlyTag}>{t(\'papers.pdfOnlyTag\')}</Text>',
-    to: '      <Text className={styles.pdfOnlyTag} onClick={() => onStartPaper({ title: \'x\', qp: \'y\', ms: \'\' })}>{t(\'papers.pdfOnlyTag\')}</Text>',
+    from: '                      <Text className={styles.pdfOnlyTag}>{t(\'papers.pdfOnlyTag\')}</Text>',
+    to: '                      <Text className={styles.pdfOnlyTag} onClick={() => onStartPaper({ title: \'x\', qp: row.qp, ms: \'\' })}>{t(\'papers.pdfOnlyTag\')}</Text>',
     cmd: 'node .tools/verify-paper-exam.mjs'
   },
   {

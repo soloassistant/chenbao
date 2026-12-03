@@ -103,27 +103,6 @@ export default function PaperLibrary({ showHeader = true, onStartMock, onStartPa
     [board.id, subject.id, active.base]
   );
 
-  /**
-   * 某套卷能不能站内作答 —— 与作答页**同一个查表函数**（`hasPaperStructure`），
-   * 两处不会分叉：列表说能站内作答的，进作答页一定查得到卷面。
-   */
-  const rowCanInline = useCallback((qp: string) => hasPaperStructure(qp), []);
-
-  /**
-   * 仅原卷的行：**不给假入口，也不做二次跳转**。
-   *
-   * 之前这些行显示一个「打开原卷」按钮，点进去却跳到作答页，再被告知
-   * 「这套卷还没有站内题目」—— 一次点击做两件事，中间那一页是纯噪音；
-   * 而同排的「试卷」按钮本来就是 PDF 入口。
-   * 所以这里只说明状态（不可点），PDF 仍由旁边的「试卷」按钮直达。
-   */
-  const PdfOnlyTag = useMemo(
-    () => () => (
-      <Text className={styles.pdfOnlyTag}>{t('papers.pdfOnlyTag')}</Text>
-    ),
-    [t]
-  );
-
   const back = useCallback(() => {
     if (Taro.getCurrentPages().length > 1) {
       Taro.navigateBack().catch(() => Taro.reLaunch({ url: '/pages/learn/index' }));
@@ -274,7 +253,9 @@ export default function PaperLibrary({ showHeader = true, onStartMock, onStartPa
                 </View>
                 <View className={styles.rowActions}>
                   {onStartPaper && row.qp ? (
-                    rowCanInline(row.qp) ? (
+                    /* 能不能站内作答与作答页是同一个查表函数（hasPaperStructure）⇒ 两处不会分叉。
+                     * 只有命中结构化题面的卷才给「站内作答」按钮。 */
+                    hasPaperStructure(row.qp) ? (
                       <View
                         className={styles.action}
                         onClick={() =>
@@ -296,7 +277,9 @@ export default function PaperLibrary({ showHeader = true, onStartMock, onStartPa
                         <Text className={styles.actionText}>{t('papers.inlineStart')}</Text>
                       </View>
                     ) : (
-                      <PdfOnlyTag />
+                      /* 仅原卷：不给假入口，也不做二次跳转 —— 之前点它会跳到作答页，
+                       * 再被告知「这套卷还没有站内题目」；PDF 本来就由旁边的「试卷」按钮直达。 */
+                      <Text className={styles.pdfOnlyTag}>{t('papers.pdfOnlyTag')}</Text>
                     )
                   ) : null}
                   <View
