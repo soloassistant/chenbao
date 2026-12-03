@@ -486,6 +486,9 @@
   align-items: center;
   gap: $spacing-md;
   padding: $spacing-md;
+  // 320 宽下整行只有 40px（padding 按 rpx 缩放，字也小）⇒ 低于 44 命中区。
+  // 固定 44PX（不随视口缩）而不是加 padding：390/1280 下本来已 ≥44，只补窄屏。
+  min-height: 44PX;
   background: $color-todo-bg;
   border-radius: $radius-md;
   margin-bottom: $spacing-sm;
