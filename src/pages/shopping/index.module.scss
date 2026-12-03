@@ -410,6 +410,19 @@ $ad-section-gap: 48rpx;
   white-space: nowrap;
 }
 
+.compareShotBtn {
+  display: inline-flex;
+  align-items: center;
+  min-height: $button-height-sm;
+  margin-top: $spacing-xs;
+  padding-right: $spacing-md;
+}
+
+.compareShotText {
+  font-size: $font-size-sm;
+  color: var(--brand-deep, #{$color-primary-dark});
+}
+
 .compareResult {
   margin-top: $spacing-md;
   padding-top: $spacing-md;

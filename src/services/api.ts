@@ -673,6 +673,21 @@ export function apiPriceCompare(query: string): Promise<PriceCompareResult | nul
   return callFunction<PriceCompareResult | null>('chat', { action: 'compare', query });
 }
 
+/**
+ * 截图比价（2026-12-03，key 走不通后的替代）：用户主动提供商品页截图，
+ * 视觉模型只读截图里真实可见的价格，不登录平台、不抓接口、不代持账号。
+ * 返回 null = 调用失败（额度/网络/识别失败），调用方如实提示。
+ * ⚠️ 仅小程序端：H5 的 extract 走本地 LLM 代理，没有这条截图比价通道。
+ */
+export interface PriceScanResult {
+  title: string;
+  rows: PriceCompareRow[];
+  reply: string;
+}
+export function apiPriceScan(images: string[]): Promise<{ price?: PriceScanResult } | null> {
+  return callFunction<{ price?: PriceScanResult } | null>('extract', { purpose: 'price', images });
+}
+
 /* ---------------- 记账（v2.0 F23）----------------
  * 形态与购物清单一致：H5 走 src/data/ledger.ts 的本地实现（callFunction 会先试
  * invoke，而 ledger 不在 RPC 白名单，必然失败后落到本地）。
