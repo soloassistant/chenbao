@@ -6,7 +6,17 @@
  */
 import Taro from '@tarojs/taro';
 import dayjs from 'dayjs';
-import { LEARN_LANGS, LearnLangId, type LearnCourse, type LearnWord, learnCourseTitle } from '@/data/learn';
+import {
+  LEARN_LANGS,
+  LEARN_WORD_BOOKS,
+  LearnLangId,
+  type LearnCourse,
+  type LearnWord,
+  type LearnTextbook,
+  type LearnWordBook,
+  type LearnModuleId,
+  learnCourseTitle
+} from '@/data/learn';
 import { createQuestionBankProgress, type ProgressStorage } from '@/data/questionBankProgress';
 import type { Question } from '@/types/questionBank';
 import { createStreakEngine, toStreakDateStr } from './readStreak';
@@ -96,8 +106,28 @@ export interface LearnStore {
     makeup?: MakeupRecord;
   };
   activeLang?: LearnLangId;
+  /**
+   * 每个语种**当前选中的教材 id**（2026-12-02 教材维度新增，向后兼容：可缺省）。
+   * 为什么按语种各存一份：用户可能「英语用会话进阶、日语用基础入门」，
+   * 教材选择是**每语种独立**的偏好，不是全局一份。
+   * 缺省时按 `getActiveTextbookId` 回退到该语种的第一本（默认教材）⇒ 老用户零迁移。
+   */
+  activeTextbook?: Partial<Record<LearnLangId, string>>;
+  /**
+   * 每个语种**当前选中的单词书 id**（2026-12-02 单词书维度新增，向后兼容：可缺省）。
+   * 为什么按语种各存一份：单词书和教材一样是**每语种独立**的偏好
+   * （英语背「高频常用」、日语背「核心基础」互不影响）。
+   * 缺省时按 `getActiveWordBookId` 回退到该语种的第一本 ⇒ 老用户零迁移。
+   */
+  activeWordBook?: Partial<Record<LearnLangId, string>>;
   /** 练习统计（语法/听力/口语）：courseId -> 各类最高得分 */
-  drill?: Record<string, Record<DrillKind, number>>;
+  drill?: Record<string, Partial<Record<DrillKind, number>>>;
+  /**
+   * 显式的"练过哪些模块"标记（★ 2026-12-02）。
+   * 没有它就只能靠"记录里有没有这个 key"来猜，而旧结构会给未练的 kind 写 0 占位
+   * ⇒ 猜不出"没练过"。旧数据没有这个字段 ⇒ 回退到"分数 > 0 才算练过"。
+   */
+  drillDone?: Record<string, DrillKind[]>;
   /** 词汇记忆状态（SRS）：wordId -> 记忆阶段/到期时间（2026-11-27 新增，向后兼容：可缺省） */
   words?: Record<string, import('./learnSrs').SrsState>;
   /** 学习板块（2026-11-27）：语言学习 / 学科学习 的当前板块 */
@@ -117,8 +147,13 @@ export interface LearnStore {
   dailyReviewCount?: number;
 }
 
-/** 练习类型：语法填空 / 听力选义 / 口语跟读 */
-export type DrillKind = 'grammar' | 'listening' | 'speaking';
+/**
+ * 练习类型：语法 / 单词 / 写作 / 听力 / 口语。
+ *
+ * ★ 2026-12-02：新增 `writing`（写作模块）。`words`（单词卡自测）不记分
+ * —— 单词的掌握度记在 `progress[courseId].learned` 里，不是"练习分数"。
+ */
+export type DrillKind = 'grammar' | 'writing' | 'listening' | 'speaking';
 
 /* ------------------------------------------------------------------ *
  * 本地双语字典（2026-11-29 审计 P1-7：英文界面漏中文）
@@ -148,6 +183,62 @@ export interface LearnTextPack {
   mockExamNoBank: string;
   /** 「还没记住」的词数提示 */
   forgottenHint: string;
+  /** 词汇卡发音按钮（无障碍标签） */
+  wordSpeak: string;
+  /** 巩固轮标题：本轮已学完，再练一遍刚学的词 */
+  consolidateTitle: string;
+  /** 巩固轮提示：这一轮不消耗当日新词/复习额度 */
+  consolidateHint: string;
+  /** 今日新词额度已用完 */
+  quotaNewDone: string;
+  /** 今日复习额度已用完 */
+  quotaReviewDone: string;
+  /** 今天的队列一开始就是空的（如实说明，不假装「学完了」） */
+  queueEmptyToday: string;
+  /* ---- 教材 / 模块（2026-12-02 教材维度） ---- */
+  /** 教材选择器标题 */
+  textbookTitle: string;
+  /** 教材选择器说明 */
+  textbookHint: string;
+  /** 语法模块 */
+  moduleGrammar: string;
+  /** 单词模块 */
+  moduleWords: string;
+  /** 写作模块 */
+  moduleWriting: string;
+  /** 听力模块 */
+  moduleListening: string;
+  /** 口语模块 */
+  moduleSpeaking: string;
+  /** 写作模块的提示语 */
+  writingHint: string;
+  /** 写作输入框占位符 */
+  writingPlaceholder: string;
+  /** 写作提交按钮 */
+  writingSubmit: string;
+  /** 写作得分 */
+  writingScore: string;
+  /** 写作完成 */
+  writingDone: string;
+  /** 写作没写内容 */
+  writingEmpty: string;
+  /** 写作鼓励（达标） */
+  writingGood: string;
+  /** 写作鼓励（接近） */
+  writingClose: string;
+  /** 写作鼓励（差距大） */
+  writingRetry: string;
+  /* ---- 模块（2026-12-02） ---- */
+  /** 模块进度的「已练/总数」 */
+  moduleProgress: string;
+  /** 模块还没开始练 */
+  moduleNotStarted: string;
+  /** 模块最佳分 */
+  moduleBest: string;
+  /** 开始练习该模块 */
+  moduleStart: string;
+  /** 词汇页的语种切换说明 */
+  wordsLangHint: string;
 }
 
 export const LEARN_TEXT: Record<LearnUiLang, LearnTextPack> = {
@@ -158,7 +249,34 @@ export const LEARN_TEXT: Record<LearnUiLang, LearnTextPack> = {
     pathStart: '零基础从这里开口，先迈出第一步',
     qbProgressBroken: '题库练习进度读取失败（数据损坏或版本不符），本板块暂不可用。',
     mockExamNoBank: '本地题库里还没有能组卷的题，先去题库导入或载入示例题。',
-    forgottenHint: '还没记住 {n} 个（已排进复习）'
+    forgottenHint: '还没记住 {n} 个（已排进复习）',
+    wordSpeak: '朗读',
+    consolidateTitle: '再来一轮',
+    consolidateHint: '这一轮复习刚学过的词，不消耗今日新词额度',
+    quotaNewDone: '今日新词额度已用完（{limit} 个），明天再来',
+    quotaReviewDone: '今日复习额度已用完（{limit} 个）',
+    queueEmptyToday: '今天没有到期的词了，明天再来',
+    textbookTitle: '教材',
+    textbookHint: '同一语种可换教材，进度按教材分别记录',
+    moduleGrammar: '语法',
+    moduleWords: '单词',
+    moduleWriting: '写作',
+    moduleListening: '听力',
+    moduleSpeaking: '口语',
+    writingHint: '按提示写一句话，写完看相似度评分',
+    writingPlaceholder: '在这里写下你的句子',
+    writingSubmit: '提交',
+    writingScore: '相似度 {score}%',
+    writingDone: '写作完成！',
+    writingEmpty: '还没写内容，先写一句再提交',
+    writingGood: '写得很准，表达也自然',
+    writingClose: '意思对上了，措辞再打磨一下更好',
+    writingRetry: '差得有点多，看看参考句怎么写的',
+    moduleProgress: '{done}/{total}',
+    moduleNotStarted: '未开始',
+    moduleBest: '最佳 {score}%',
+    moduleStart: '开始练{module}',
+    wordsLangHint: '换语种'
   },
   en: {
     pathContinue: 'You have mastered {learned}/{total} words — finish this lesson',
@@ -168,7 +286,34 @@ export const LEARN_TEXT: Record<LearnUiLang, LearnTextPack> = {
     qbProgressBroken:
       'Question-bank progress could not be read (corrupt data or unsupported version). This section is unavailable.',
     mockExamNoBank: 'No questions in your local bank can make an exam yet — import or seed the question bank first.',
-    forgottenHint: '{n} not remembered yet (queued for review)'
+    forgottenHint: '{n} not remembered yet (queued for review)',
+    wordSpeak: 'Play pronunciation',
+    consolidateTitle: 'Another round',
+    consolidateHint: 'This round reviews the words you just learned — no new-word quota used',
+    quotaNewDone: "Today's new-word quota is used up ({limit}); come back tomorrow",
+    quotaReviewDone: "Today's review quota is used up ({limit})",
+    queueEmptyToday: 'No words are due today — come back tomorrow',
+    textbookTitle: 'Textbook',
+    textbookHint: 'Pick a textbook per language — progress is tracked separately for each',
+    moduleGrammar: 'Grammar',
+    moduleWords: 'Words',
+    moduleWriting: 'Writing',
+    moduleListening: 'Listening',
+    moduleSpeaking: 'Speaking',
+    writingHint: 'Write one sentence for the prompt, then check your similarity score',
+    writingPlaceholder: 'Type your sentence here',
+    writingSubmit: 'Submit',
+    writingScore: '{score}% match',
+    writingDone: 'Writing done!',
+    writingEmpty: 'Nothing written yet — write a sentence and submit',
+    writingGood: 'Spot on, and it reads naturally',
+    writingClose: 'The meaning is right — polish the wording',
+    writingRetry: 'Quite far off — look at how the reference says it',
+    moduleProgress: '{done}/{total}',
+    moduleNotStarted: 'Not started',
+    moduleBest: 'Best {score}%',
+    moduleStart: 'Practise {module}',
+    wordsLangHint: 'Switch language'
   }
 };
 
@@ -190,6 +335,34 @@ export function learnText(
 /** 当前界面语言（读侧单点：src/utils/langRuntime.ts；不 import store ⇒ 纯工具仍可离线加载） */
 export function currentLearnUiLang(): LearnUiLang {
   return runtimeIsEn() ? 'en' : 'zh';
+}
+
+/**
+ * 归一化 drill 记录（★ 2026-12-02）。
+ *
+ * 为什么要这一步：旧版 addDrillResult 会把未练的 kind 也写成 0 占位，
+ * 于是"这课练过写作"和"这课什么都没练"在存储里长得一样
+ * ⇒ 模块级进度无法区分"练过但 0 分"与"没练过"。
+ *
+ * 规则：旧结构（四个 kind 齐全 ⇒ 说明是占位写出来的）里**值为 0 的 key 是占位**，
+ * 删掉；只有 >0 的是真练过。新结构（只含实际练过的 kind）原样保留，
+ * 因此"练过但 0 分"（单 key = 0）仍能被认出来。
+ */
+function normalizeDrill(raw: unknown): Record<string, Partial<Record<DrillKind, number>>> {
+  const out: Record<string, Partial<Record<DrillKind, number>>> = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const [courseId, rec] of Object.entries(raw as Record<string, unknown>)) {
+    if (!rec || typeof rec !== 'object') continue;
+    const next: Partial<Record<DrillKind, number>> = {};
+    for (const [k, v] of Object.entries(rec as Record<string, unknown>)) {
+      const num = Number(v);
+      if (!Number.isFinite(num)) continue;
+      // 分数原样保留（含 0）："练过"由 drillDone 判定，不靠分数猜
+      next[k as DrillKind] = num;
+    }
+    if (Object.keys(next).length > 0) out[courseId] = next;
+  }
+  return out;
 }
 
 export function readLearnStore(): LearnStore {
@@ -219,7 +392,19 @@ export function readLearnStore(): LearnStore {
               : { month: '', used: 0, dates: [] }
         },
         activeLang: raw.activeLang,
-        drill: raw.drill && typeof raw.drill === 'object' ? raw.drill : {},
+        activeTextbook:
+          raw.activeTextbook && typeof raw.activeTextbook === 'object'
+            ? (raw.activeTextbook as Partial<Record<LearnLangId, string>>)
+            : undefined,
+        activeWordBook:
+          raw.activeWordBook && typeof raw.activeWordBook === 'object'
+            ? (raw.activeWordBook as Partial<Record<LearnLangId, string>>)
+            : undefined,
+        drill: normalizeDrill(raw.drill),
+        drillDone:
+          raw.drillDone && typeof raw.drillDone === 'object'
+            ? (raw.drillDone as Record<string, DrillKind[]>)
+            : undefined,
         words: raw.words && typeof raw.words === 'object' ? raw.words : {},
         track: raw.track === 'subject' ? 'subject' : raw.track === 'language' ? 'language' : undefined,
         xp: typeof raw.xp === 'number' && Number.isFinite(raw.xp) ? Math.max(0, Math.round(raw.xp)) : 0,
@@ -246,6 +431,7 @@ export function readLearnStore(): LearnStore {
     words: {},
     track: undefined,
     xp: 0,
+    activeTextbook: undefined,
     dailyNewDate: undefined,
     dailyNewCount: 0,
     dailyReviewDate: undefined,
@@ -265,6 +451,156 @@ export function setActiveLang(langId: LearnLangId) {
   const store = readLearnStore();
   store.activeLang = langId;
   writeLearnStore(store);
+}
+
+/* ------------------------------------------------------------------ *
+ * 教材选择（2026-12-02 教材维度）
+ * ------------------------------------------------------------------ */
+
+/** 某语种的教材列表（第一本是默认教材） */
+export function getLangTextbooks(langId: LearnLangId): LearnTextbook[] {
+  const lang = LEARN_LANGS.find((l) => l.id === langId);
+  return lang ? lang.textbooks : [];
+}
+
+/**
+ * 某语种**当前选中的教材 id**。
+ * 回退规则：存的 id 不存在（教材下架/语种换了）⇒ 落回该语种第一本。
+ * 绝不返回空串：调用方拿它去查教材，空串会一路走到"没有教材"的死路。
+ */
+export function getActiveTextbookId(langId: LearnLangId): string {
+  const books = getLangTextbooks(langId);
+  const stored = readLearnStore().activeTextbook?.[langId];
+  if (stored && books.some((b) => b.id === stored)) return stored;
+  return books[0]?.id || '';
+}
+
+/** 某语种当前选中的教材对象（找不到返回 null） */
+export function getActiveTextbook(langId: LearnLangId): LearnTextbook | null {
+  const id = getActiveTextbookId(langId);
+  if (!id) return null;
+  return getLangTextbooks(langId).find((b) => b.id === id) || null;
+}
+
+/** 切换某语种的当前教材（写入存储；id 不存在时忽略，不写脏值） */
+export function setActiveTextbook(langId: LearnLangId, textbookId: string): boolean {
+  if (!getLangTextbooks(langId).some((b) => b.id === textbookId)) return false;
+  const store = readLearnStore();
+  store.activeTextbook = { ...(store.activeTextbook || {}), [langId]: textbookId };
+  writeLearnStore(store);
+  return true;
+}
+
+/* ------------------------------------------------------------------ *
+ * 单词书维度（2026-12-02）
+ * ------------------------------------------------------------------ */
+
+/** 某语种的单词书列表（第一本为默认） */
+export function getLangWordBooks(langId: LearnLangId): LearnWordBook[] {
+  return LEARN_WORD_BOOKS[langId] || [];
+}
+
+/** 当前选中的单词书 id（缺省 ⇒ 第一本） */
+export function getActiveWordBookId(langId: LearnLangId): string {
+  const books = getLangWordBooks(langId);
+  const stored = readLearnStore().activeWordBook?.[langId];
+  if (stored && books.some((b) => b.id === stored)) return stored;
+  return books[0]?.id || '';
+}
+
+/** 当前选中的单词书 */
+export function getActiveWordBook(langId: LearnLangId): LearnWordBook | null {
+  const id = getActiveWordBookId(langId);
+  if (!id) return null;
+  return getLangWordBooks(langId).find((b) => b.id === id) || null;
+}
+
+/** 切换单词书（写盘；id 不存在则拒绝） */
+export function setActiveWordBook(langId: LearnLangId, wordBookId: string): boolean {
+  if (!getLangWordBooks(langId).some((b) => b.id === wordBookId)) return false;
+  const store = readLearnStore();
+  store.activeWordBook = { ...(store.activeWordBook || {}), [langId]: wordBookId };
+  writeLearnStore(store);
+  return true;
+}
+
+/**
+ * 某个词属于哪门课（若它也出现在某门课的词表里）。
+ * 用途：背单词页评完一个词时，把成绩落到**这门课**的进度上（课内进度与词书进度不重复记）。
+ * 单词书 ③「高频常用」的词不在任何课里 ⇒ 返回 undefined（不写课程进度，只写 SRS）。
+ */
+export function courseIdOfWord(langId: LearnLangId, wordId: string): string | undefined {
+  for (const book of getLangTextbooks(langId)) {
+    for (const level of book.levels) {
+      for (const course of level.courses) {
+        if (course.words.some((w) => w.id === wordId)) return course.id;
+      }
+    }
+  }
+  return undefined;
+}
+
+/**
+ * 某本单词书的词表（附带课程归属）。
+ * ⚠️ 单词书与教材**互不决定**：这里只认单词书，不看当前教材。
+ */
+export function getWordBookWords(
+  langId: LearnLangId,
+  wordBookId?: string
+): { word: LearnWord; courseId?: string }[] {
+  const targetId = wordBookId || getActiveWordBookId(langId);
+  const book = getLangWordBooks(langId).find((b) => b.id === targetId);
+  if (!book) return [];
+  return book.words.map((word) => ({ word, courseId: courseIdOfWord(langId, word.id) }));
+}
+
+/**
+ * 该语种**全部单词书**的词（按 id 去重，带课程归属）。
+ *
+ * ★ 2026-12-02：为什么需要它 —— **复习池必须跨词书**。
+ * 改前队列只扫当前词书 ⇒ 用户换一本词书后，另一本里"评过忘了 / 到期该复习"的词
+ * **静默消失**（界面上表现为"今日待复习 0"，像是复习完了，实际那批词没复习）。
+ * SRS 记忆状态是**跨词书**的（词书 ①② 与教材共用同一批词 id）⇒ 复习也必须跨词书。
+ */
+export function getAllLangWords(langId: LearnLangId): { word: LearnWord; courseId?: string }[] {
+  const seen = new Set<string>();
+  const out: { word: LearnWord; courseId?: string }[] = [];
+  for (const book of getLangWordBooks(langId)) {
+    for (const word of book.words) {
+      if (seen.has(word.id)) continue;
+      seen.add(word.id);
+      out.push({ word, courseId: courseIdOfWord(langId, word.id) });
+    }
+  }
+  return out;
+}
+
+/**
+ * 某本单词书的进度统计。
+ *
+ * ⚠️ 「学过」的判据：SRS 里 **stage ≥ 1**（至少被记住过一次：good +1 / easy +2 / forgot 归 0）。
+ * 为什么不用「有 SRS 记录」：评过一次「忘了」的词也有记录，但那不算学过。
+ * 为什么不用 isMastered（stage ≥ 3）：那是"长期记住"的更严口径，
+ * 拿来当"背了多少词"的分母会让用户背完一轮还看到 0/36。
+ */
+export function getWordBookStats(langId: LearnLangId, wordBookId?: string, now: number = Date.now()) {
+  const all = getWordBookWords(langId, wordBookId);
+  const srs = getWordsSrsMap();
+  let due = 0;
+  let unseen = 0;
+  let learned = 0;
+  let mastered = 0;
+  for (const item of all) {
+    const st = srs[item.word.id];
+    if (!st) {
+      unseen += 1;
+      continue;
+    }
+    if (isDue(st, now)) due += 1;
+    if ((st.stage || 0) >= 1) learned += 1;
+    if (isMastered(st)) mastered += 1;
+  }
+  return { total: all.length, due, unseen, learned, mastered };
 }
 
 export function getCourseProgress(courseId: string): CourseProgress {
@@ -434,22 +770,30 @@ export function settleStreakOnOpen(): SettleResult {
   return learnEngine.settleOnOpen();
 }
 
-/** 单语种学习统计：已掌握/总词数 */
-export function getLangStats(langId: LearnLangId): {
+/**
+ * 单语种学习统计：已掌握/总词数。
+ *
+ * ★ 2026-12-02 教材维度：统计**只算当前选中的教材**。
+ * 改前是什么行为：语种下所有课都算在一起 ⇒ 用户换了教材，进度条还是另一本教材的进度
+ * （看着像"我学了半天进度不动"，其实是算错了对象）。
+ * 传 `textbookId` 可显式指定教材（课程页用它算该课所属教材的进度）。
+ */
+export function getLangStats(langId: LearnLangId, textbookId?: string): {
   learned: number;
   total: number;
   percent: number;
   coursesDone: number;
   coursesTotal: number;
 } {
-  const lang = LEARN_LANGS.find((l) => l.id === langId);
   const store = readLearnStore();
   let learned = 0;
   let total = 0;
   let coursesDone = 0;
   let coursesTotal = 0;
-  if (lang) {
-    lang.levels.forEach((level) =>
+  const targetId = textbookId || getActiveTextbookId(langId);
+  for (const book of getLangTextbooks(langId)) {
+    if (book.id !== targetId) continue;
+    book.levels.forEach((level) =>
       level.courses.forEach((course) => {
         const mastered = store.progress[course.id]?.learned.length || 0;
         learned += mastered;
@@ -493,13 +837,21 @@ type StaleCourse = { course: LearnCourse; progress: CourseProgress & { lastAt: s
  * 改前是什么行为：title 直接用 course.title（中文常量）、reason 硬编码中文
  * ⇒ 英文界面下整块「推荐路径」露中文。现在 title 走 learnCourseTitle(course, lang)，
  * reason 走本地双语字典 LEARN_TEXT。
+ *
+ * ★ 2026-12-02 教材维度：推荐路径**只在当前选中的教材内**选课。
+ * 改前是什么行为：语种下所有教材的课混在一起排 ⇒ 用户切到「会话进阶」，
+ * 推荐的却是「基础入门」里的一课（换了教材却没换内容，看着像没生效）。
  */
-export function getRecommendedPath(langId: LearnLangId, uiLang: LearnUiLang = currentLearnUiLang()): PathStep[] {
-  const lang = LEARN_LANGS.find((l) => l.id === langId);
-  if (!lang) return [];
+export function getRecommendedPath(
+  langId: LearnLangId,
+  uiLang: LearnUiLang = currentLearnUiLang(),
+  textbookId?: string
+): PathStep[] {
+  const book = getLangTextbooks(langId).find((b) => b.id === (textbookId || getActiveTextbookId(langId)));
+  if (!book) return [];
   const store = readLearnStore();
   const steps: PathStep[] = [];
-  const flat = lang.levels.flatMap((lv) => lv.courses);
+  const flat = book.levels.flatMap((lv) => lv.courses);
   const now = Date.now();
 
   // 1) 续学：进度过半但未完成的课
@@ -567,11 +919,19 @@ export function getRecommendedPath(langId: LearnLangId, uiLang: LearnUiLang = cu
 /** 记录一次练习成绩（取该课该类型历史最高分）；完成练习即自动打卡 */
 export function addDrillResult(courseId: string, kind: DrillKind, scorePct: number) {
   const store = readLearnStore();
-  const cur = store.drill?.[courseId] || { grammar: 0, listening: 0, speaking: 0 };
+  // ★ 2026-12-02：不预填其它 kind 的占位 0。
+  // 改前这里写死 { grammar:0, writing:0, listening:0, speaking:0 } ⇒ 练一次写作后
+  // 该课记录里四个 kind 的 key 全在 ⇒ "有没有记录"永远为真 ⇒
+  // 模块进度把**没练过**的课也算练过（且"练了 0 分"与"没练"分不开）。
+  const cur: Partial<Record<DrillKind, number>> = store.drill?.[courseId] || {};
   store.drill = {
     ...(store.drill || {}),
     [courseId]: { ...cur, [kind]: Math.max(cur[kind] || 0, Math.round(scorePct)) }
   };
+  // ★ 2026-12-02：显式记录"练过"（分数为 0 也算练过 —— 练了但全错也是练了）
+  const done = new Set<DrillKind>(store.drillDone?.[courseId] || []);
+  done.add(kind);
+  store.drillDone = { ...(store.drillDone || {}), [courseId]: Array.from(done) };
   writeLearnStore(store);
   checkInToday();
 }
@@ -580,6 +940,178 @@ export function addDrillResult(courseId: string, kind: DrillKind, scorePct: numb
   export function getDrillScore(courseId: string, kind: DrillKind): number {
     return readLearnStore().drill?.[courseId]?.[kind] || 0;
   }
+
+/* ------------------------------------------------------------------ *
+ * 模块级进度（2026-12-02 教材维度）
+ *
+ * 为什么需要它：模块 Tab 之前只是"下次点课默认开哪个 Tab"，自己不驱动界面
+ * ⇒ 用户选完模块看不到这个模块练到哪了（看着像没生效）。
+ * 现在每个模块都有可展示的进度：
+ *   · 单词：已掌握词 / 总词（与课程掌握集同一口径）
+ *   · 语法 / 写作 / 听力 / 口语：**练过该模块的课数 / 总课数**
+ *     （"练过"= 该课该模块有成绩记录 ⇒ addDrillResult 写过 key；
+ *      即使得分 0 也算练过 —— 练了但全错也是练了）
+ * ------------------------------------------------------------------ */
+
+/** 教材内五个模块的固定顺序（展示顺序 = 教材声明顺序，这里是兜底） */
+export const ALL_MODULES: LearnModuleId[] = ['grammar', 'words', 'writing', 'listening', 'speaking'];
+
+/** 模块 → 练习成绩的记录类型（单词模块不走 drill，走课程掌握集） */
+const MODULE_DRILL_KIND: Partial<Record<LearnModuleId, DrillKind>> = {
+  grammar: 'grammar',
+  writing: 'writing',
+  listening: 'listening',
+  speaking: 'speaking'
+};
+
+/** 某门课在某个模块上的状态（首页模块 Tab 逐课渲染用） */
+export interface ModuleCourseState {
+  courseId: string;
+  /** 该模块在这门课上**练过**（单词=掌握过任一词；其余=有成绩记录） */
+  practiced: boolean;
+  /** 该模块在这门课上**完成**（单词=全部掌握；其余=有成绩记录即算完成） */
+  done: boolean;
+  /** 单词模块：已掌握词数 */
+  learned: number;
+  /** 单词模块：总词数 */
+  total: number;
+  /** 进度条百分比 0-100（单词=词数占比；其余=最高分占比） */
+  percent: number;
+  /** 非单词模块：最高分（**没练过 = null**，别把"没练"当成 0 分） */
+  score: number | null;
+}
+
+/** 某教材内所有课在某个模块上的状态 */
+export function getModuleCourseStates(
+  langId: LearnLangId,
+  textbookId: string | undefined,
+  module: LearnModuleId
+): ModuleCourseState[] {
+  const targetId = textbookId || getActiveTextbookId(langId);
+  const book = getLangTextbooks(langId).find((b) => b.id === targetId);
+  const store = readLearnStore();
+  const out: ModuleCourseState[] = [];
+  if (!book) return out;
+  const kind = MODULE_DRILL_KIND[module];
+  for (const level of book.levels) {
+    for (const course of level.courses) {
+      const total = course.words.length;
+      const learned = store.progress[course.id]?.learned.length || 0;
+      if (module === 'words') {
+        out.push({
+          courseId: course.id,
+          practiced: learned > 0,
+          done: total > 0 && learned >= total,
+          learned,
+          total,
+          percent: total > 0 ? Math.round((learned / total) * 100) : 0,
+          score: null
+        });
+        continue;
+      }
+      // ⚠️ 用显式的 drillDone 标记（而不是"记录里有没有这个 key"）：
+      // 旧结构会给未练的 kind 写 0 占位 ⇒ 按 key 判会把没练的课算成练过；
+      // 按"分数 > 0"判又会把"练了但全错（0 分）"当成没练。
+      const practicedKinds = getDrillKinds(course.id);
+      const has = !!kind && practicedKinds.includes(kind);
+      const record = store.drill?.[course.id];
+      const score = has ? Number(record?.[kind as DrillKind] ?? 0) : null;
+      out.push({
+        courseId: course.id,
+        practiced: has,
+        done: has,
+        learned,
+        total,
+        percent: score === null ? 0 : Math.max(0, Math.min(100, score)),
+        score
+      });
+    }
+  }
+  return out;
+}
+
+/** 某本教材的**模块级进度**（每个模块一条，可直接渲染） */
+export interface ModuleProgress {
+  module: LearnModuleId;
+  /** 该教材内含此模块的课数 */
+  totalCourses: number;
+  /** 已练过此模块的课数（单词模块 = 已掌握的课数） */
+  doneCourses: number;
+  /** 已掌握词数（单词模块口径） */
+  learnedWords: number;
+  /** 总词数（单词模块口径） */
+  totalWords: number;
+  /** 百分比 0-100（单词模块按词数算，其余按课数算） */
+  percent: number;
+}
+
+export function getModuleProgress(
+  langId: LearnLangId,
+  textbookId?: string
+): Record<LearnModuleId, ModuleProgress> {
+  const out = {} as Record<LearnModuleId, ModuleProgress>;
+  for (const module of ALL_MODULES) {
+    // ★ 2026-12-02 单词书维度：单词模块按**当前单词书**算（不再是教材里各课的词）。
+    //   理由：背单词的来源是单词书 ⇒ 进度必须跟着那本词书，否则用户换了词书
+    //   看到的还是另一本词表的数字（承诺与行为不一致）。
+    if (module === 'words') {
+      const books = getLangWordBooks(langId);
+      const stats = getWordBookStats(langId);
+      let finishedBooks = 0;
+      for (const b of books) {
+        const s = getWordBookStats(langId, b.id);
+        if (s.total > 0 && s.learned >= s.total) finishedBooks += 1;
+      }
+      out[module] = {
+        module,
+        totalCourses: books.length,
+        doneCourses: finishedBooks,
+        learnedWords: stats.learned,
+        totalWords: stats.total,
+        percent: stats.total ? Math.round((stats.learned / stats.total) * 100) : 0
+      };
+      continue;
+    }
+    const states = getModuleCourseStates(langId, textbookId, module);
+    let doneCourses = 0;
+    let learnedWords = 0;
+    let totalWords = 0;
+    for (const st of states) {
+      if (st.done) doneCourses += 1;
+      learnedWords += st.learned;
+      totalWords += st.total;
+    }
+    const totalCourses = states.length;
+    const percent = totalCourses ? Math.round((doneCourses / totalCourses) * 100) : 0;
+    out[module] = { module, totalCourses, doneCourses, learnedWords, totalWords, percent };
+  }
+  return out;
+}
+
+/**
+ * 某门课**练过**哪些练习模块（显式标记 drillDone；旧数据回退"分数 > 0"）。
+ * 单词模块不走这条路 ⇒ 永远不在列表里。
+ */
+export function getDrillKinds(courseId: string): DrillKind[] {
+  const store = readLearnStore();
+  const done = store.drillDone?.[courseId];
+  if (done && Array.isArray(done) && done.length > 0) {
+    return done.filter((k): k is DrillKind => !!MODULE_DRILL_KIND[k]);
+  }
+  // 旧数据（无 drillDone）：只有分数 > 0 的才算练过（旧结构把未练的 kind 写成 0 占位）
+  const record = store.drill?.[courseId];
+  if (!record) return [];
+  return (Object.keys(record) as DrillKind[]).filter((k) => !!MODULE_DRILL_KIND[k] && Number(record[k]) > 0);
+}
+
+/** 某门课在某模块上的最高分（**没练过 = null**；单词模块不走这条路 ⇒ 永远 null） */
+export function getModuleScoreOfCourse(courseId: string, module: LearnModuleId): number | null {
+  const kind = MODULE_DRILL_KIND[module];
+  if (!kind) return null;
+  if (!getDrillKinds(courseId).includes(kind)) return null;
+  const record = readLearnStore().drill?.[courseId];
+  return Number(record?.[kind] ?? 0);
+}
 
   /* ------------------------------------------------------------------ *
    * 词汇记忆（SRS）—— 2026-11-27：学习页重组为两条赛道后，
@@ -642,6 +1174,56 @@ export function addDrillResult(courseId: string, kind: DrillKind, scorePct: numb
   }
 
   /**
+   * 巩固轮评分（「再来一轮」用）：**不写 SRS 阶段、不占每日额度**。
+   *
+   * ★ 2026-12-02：巩固轮的语义是"再练一遍刚学的词"，不是新的学习量。
+   * 改前若复用 gradeWord：① 同一天反复评「记住了」会把阶段一路推高
+   *   ⇒ 一个词当天下午就变成"已掌握"（掌握度虚高）；
+   *   ② 每次评分都吃当日新词/复习额度 ⇒ 用户点一次「再来一轮」就把额度吃掉，
+   *   当天该学的新词被挤掉。
+   * 现在：只有评「忘了 / 有点难」才把词排回复习队列（不推阶段、不占额度）；
+   * 评「记住了 / 太简单」只记课程进度，不动 SRS。
+   */
+  export function gradeConsolidation(
+    wordId: string,
+    grade: SrsGrade,
+    courseId?: string,
+    now: number = Date.now()
+  ): SrsState | undefined {
+    if (grade === 'forgot' || grade === 'hard') {
+      return markWordForReview(wordId, now);
+    }
+    if (courseId) {
+      markWords(courseId, [wordId], true);
+    }
+    return undefined;
+  }
+
+  /**
+   * 把一个词排进**复习队列**（课程页「还没记住」用）。
+   *
+   * ★ 2026-12-02：改前课程页点「还没记住」只写课程进度里的 forgotten，
+   * 而词汇页的今日队列**只认 SRS**（getDailyWordQueue 只看 store.words）
+   * ⇒ 界面写着「已排进复习」，实际这个词再也不会出现在词汇页的队列里
+   * ⇒ 学习闭环断裂（承诺与行为不一致）。
+   *
+   * 现在：写一条 SRS 状态，口径与「评『忘了』」一致（阶段清零、10 分钟后再见），
+   * 且落在**重新学习窗口**内 ⇒ 今天的词汇页队列里真的能看到它。
+   *
+   * 不占用「每日新词配额」：这不是词汇页队列发的新词，
+   * 只是把一个已在课程里见过的词标记为待复习（否则用户会凭空少 12 个新词）。
+   */
+  export function markWordForReview(wordId: string, now: number = Date.now()): SrsState {
+    const store = readLearnStore();
+    const words = store.words || {};
+    const next = srsNext(words[wordId], 'forgot', now);
+    words[wordId] = next;
+    store.words = words;
+    writeLearnStore(store);
+    return next;
+  }
+
+  /**
    * 评分后推进本轮队列（纯函数，页面直接调用）。
    *
    * ★ 2026-11-29 审计 P1-3：评「忘了」的词必须**本轮再遇到一次**。
@@ -663,21 +1245,9 @@ export function addDrillResult(courseId: string, kind: DrillKind, scorePct: numb
     return { queue, index: index + 1 };
   }
 
-  /** 该语种的全部词（按课程顺序） */
-  export function getLangWords(langId: LearnLangId): { word: LearnWord; courseId: string; courseTitle: string }[] {
-    const lang = LEARN_LANGS.find((l) => l.id === langId) || LEARN_LANGS[0];
-    const out: { word: LearnWord; courseId: string; courseTitle: string }[] = [];
-    for (const level of lang.levels) {
-      for (const course of level.courses) {
-        for (const word of course.words) out.push({ word, courseId: course.id, courseTitle: course.title });
-      }
-    }
-    return out;
-  }
-
   /**
    * 今日队列：新词 + 到期复习词（百词斩式"今天学这些"）。
-   *  - newWords：该语种还没学过的词，按课程顺序
+   *  - newWords：该词书里还没学过的词，按词书顺序
    *  - reviewWords：到期（dueAt <= now）的已学词 + 「忘了之后还在重新学习窗口内」的词
    *
    * ★ 2026-11-29 审计 P1-2：每日配额按**日历日**记（dailyNewDate/dailyNewCount），
@@ -703,7 +1273,12 @@ export function addDrillResult(courseId: string, kind: DrillKind, scorePct: numb
   }
 
   export function getDailyWordQueue(langId: LearnLangId, now: number = Date.now()): DailyWordQueue {
-    const all = getLangWords(langId);
+    // ★ 2026-12-02 单词书维度：
+    //   · **新词**只来自当前单词书（换词书 ⇒ 换一批新词）
+    //   · **复习词**跨全部单词书（SRS 记忆状态是跨词书的；
+    //     只扫当前词书 ⇒ 换词书后另一本里到期的词被静默丢掉，复习计划消失）
+    const bookWords = getWordBookWords(langId);
+    const allWords = getAllLangWords(langId);
     const store = readLearnStore();
     const srs = store.words || {};
     const today = dayjs(now).format('YYYY-MM-DD');
@@ -716,16 +1291,19 @@ export function addDrillResult(courseId: string, kind: DrillKind, scorePct: numb
     // 「忘了」的词优先排进复习队列（本轮必须再遇到一次），再接普通到期词
     const relearnWords: LearnWord[] = [];
     const dueWords: LearnWord[] = [];
-    for (const item of all) {
-      courseOf[item.word.id] = item.courseId;
+    // 新词：当前词书里还没学过的（受当日新词额度）
+    for (const item of bookWords) {
+      // 只在词确实属于某门课时才登记 courseOf（否则评分会往课程进度里塞陌生词 id）
+      if (item.courseId) courseOf[item.word.id] = item.courseId;
+      if (!srs[item.word.id] && newWords.length < newQuota) newWords.push(item.word);
+    }
+    // 复习词：**全部词书**里已学且到期（或还在"忘了之后"的重新学习窗口）的词
+    for (const item of allWords) {
+      if (item.courseId) courseOf[item.word.id] = item.courseId;
       const st = srs[item.word.id];
-      if (!st) {
-        if (newWords.length < newQuota) newWords.push(item.word);
-      } else if (isInRelearnWindow(st, now)) {
-        relearnWords.push(item.word);
-      } else if (isDue(st, now)) {
-        dueWords.push(item.word);
-      }
+      if (!st) continue;
+      if (isInRelearnWindow(st, now)) relearnWords.push(item.word);
+      else if (isDue(st, now)) dueWords.push(item.word);
     }
     const reviewWords = [...relearnWords, ...dueWords].slice(0, reviewQuota);
     return {
@@ -739,22 +1317,30 @@ export function addDrillResult(courseId: string, kind: DrillKind, scorePct: numb
     };
   }
 
-  /** 语种维度词汇统计（今日待复习 / 未学总数 / 已掌握） */
+  /**
+   * 单词书维度词汇统计。
+   * ⚠️ 口径混合但每个数字含义明确：
+   *   · total / unseen / mastered = **当前单词书**（"这本背到哪了"）
+   *   · due = **全部词书**里到期的词（与每日队列同口径 ⇒ 界面不会出现
+   *     "待复习 0"但队列里其实有复习词的矛盾）
+   */
   export function getLangWordStats(langId: LearnLangId, now: number = Date.now()) {
-    const all = getLangWords(langId);
+    const bookWords = getWordBookWords(langId);
+    const allWords = getAllLangWords(langId);
     const srs = getWordsSrsMap();
     let due = 0;
     let unseen = 0;
     let mastered = 0;
-    for (const item of all) {
+    for (const item of allWords) {
+      const st = srs[item.word.id];
+      if (st && isDue(st, now)) due += 1;
+    }
+    for (const item of bookWords) {
       const st = srs[item.word.id];
       if (!st) unseen += 1;
-      else {
-        if (isDue(st, now)) due += 1;
-        if (isMastered(st)) mastered += 1;
-      }
+      else if (isMastered(st)) mastered += 1;
     }
-    return { total: all.length, due, unseen, mastered };
+    return { total: bookWords.length, due, unseen, mastered };
   }
 
   /** 当前赛道（语言学习 / 学科学习） */

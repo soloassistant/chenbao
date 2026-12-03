@@ -87,8 +87,8 @@ export default [
     // ⑧ 「忘了」的词必须在重新学习窗口内回到队列
     label: '去掉重新学习窗口（「忘了」的词当天不再出现）',
     file: 'src/utils/learn.ts',
-    from: '      } else if (isInRelearnWindow(st, now)) {',
-    to: '      } else if (false && isInRelearnWindow(st, now)) { /* MUT: 去掉窗口 */',
+    from: '      if (isInRelearnWindow(st, now)) relearnWords.push(item.word);',
+    to: '      if (false && isInRelearnWindow(st, now)) relearnWords.push(item.word); /* MUT: 去掉窗口 */',
     cmd: 'node .tools/verify-learn-domain.mjs'
   },
   {

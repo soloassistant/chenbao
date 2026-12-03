@@ -78,6 +78,25 @@
   color: $color-text-tertiary;
 }
 
+/* 单词卡发音按钮（2026-12-02）：端不支持该语种时不渲染
+   ⇒ 命中区给足 44PX，且独立于卡牌点击（stopPropagation） */
+.speakBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44PX;
+  min-width: 44PX;
+  padding: 0 $spacing-sm;
+  border-radius: $radius-button;
+  background: $color-bg-hover;
+  cursor: pointer;
+}
+
+.speakBtnText {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
 .flipHint {
   margin-top: $spacing-lg;
   font-size: $font-size-xs;
@@ -500,6 +519,29 @@
 .scoreNum {
   font-size: $font-size-xl;
   font-weight: $font-weight-bold;
+}
+
+/* ============ 写作（2026-12-02 新增模块） ============ */
+.writeBox {
+  margin-top: $spacing-lg;
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+}
+
+.writeInput {
+  min-height: 88rpx;
+  padding: $spacing-sm $spacing-md;
+  border-radius: $radius-button;
+  background: $color-bg-card;
+  border: 1rpx solid $color-card-border;
+  font-size: $font-size-md;
+  color: $color-text-primary;
+}
+
+.writePlaceholder {
+  color: $color-text-disabled;
+  font-size: $font-size-sm;
 }
 
 /* ============ 练习完成态 ============ */

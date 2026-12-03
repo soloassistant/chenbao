@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "papers": [
+    {
+      "key": "fixture-minimal-mc-numeric",
+      "qpUrl": "https://example.invalid/fixtures/minimal-qp.pdf",
+      "msUrl": "https://example.invalid/fixtures/minimal-ms.pdf",
+      "title": "样例卷 · 四种题型 · 非真题",
+      "totalMarks": 8,
+      "durationMin": 60,
+      "questions": [
+        {
+          "no": "1",
+          "mark": 2,
+          "kind": "mc",
+          "stem": "Which of these is the solution of $x^2 = 9$?",
+          "options": ["$x = 3$", "$x = -3$", "$x = \\pm 3$", "$x = 0$"],
+          "answer": ["$x = \\pm 3$"],
+          "command": "",
+          "pageIndex": 0
+        },
+        {
+          "no": "2",
+          "mark": 3,
+          "kind": "multi",
+          "stem": "Select all the prime numbers.",
+          "options": ["2", "3", "4", "5", "9"],
+          "answer": ["2", "3", "5"],
+          "command": "",
+          "pageIndex": 0
+        },
+        {
+          "no": "3",
+          "mark": 1,
+          "kind": "numeric",
+          "stem": "Find the value of $\\frac{1}{2} + \\frac{1}{3}$, giving your answer to 2 decimal places.",
+          "options": [],
+          "answer": ["0.83", "5/6", "0.8333"],
+          "command": "",
+          "pageIndex": 0
+        },
+        {
+          "no": "4",
+          "mark": 2,
+          "kind": "written",
+          "stem": "Solve $3x + 5 = 20$, showing each stage of your working.",
+          "options": [],
+          "answer": [],
+          "command": "Show your working.",
+          "pageIndex": 1
+        }
+      ],
+      "markScheme": [
+        {
+          "no": "1",
+          "totalMark": 2,
+          "points": [
+            { "code": "M1", "mark": 1, "text": "Attempts to solve $x^2 = 9$." },
+            { "code": "A1", "mark": 1, "text": "$x = \\pm 3$." }
+          ]
+        },
+        {
+          "no": "2",
+          "totalMark": 3,
+          "points": [
+            { "code": "B1", "mark": 1, "text": "2 identified as prime." },
+            { "code": "B1", "mark": 1, "text": "3 identified as prime." },
+            { "code": "B1", "mark": 1, "text": "5 identified as prime." }
+          ]
+        },
+        {
+          "no": "3",
+          "totalMark": 1,
+          "points": [
+            { "code": "M1", "mark": 1, "text": "Common denominator 6 used." }
+          ]
+        },
+        {
+          "no": "4",
+          "totalMark": 2,
+          "points": [
+            { "code": "M1", "mark": 1, "text": "Subtracts 5 from both sides." },
+            { "code": "A1", "mark": 1, "text": "$x = 5$." }
+          ]
+        }
+      ]
+    }
+  ]
+}

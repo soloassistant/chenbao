@@ -3,7 +3,15 @@ import { View, Text } from '@tarojs/components';
 import Taro, { useDidShow } from '@tarojs/taro';
 import { useSyncRefresh } from '@/hooks/useSyncRefresh';
 import classnames from 'classnames';
-import { LEARN_LANGS, LearnLangId, LearnCourse, learnLevelName, learnCourseTitle, learnCourseTheme } from '@/data/learn';
+import {
+  LEARN_LANGS,
+  LearnLangId,
+  LearnCourse,
+  LearnModuleId,
+  learnLevelName,
+  learnCourseTitle,
+  learnCourseTheme
+} from '@/data/learn';
 import {
   getLangStats,
   getStreak,
@@ -21,9 +29,19 @@ import {
   getLearnTrack,
   setLearnTrack,
   getTotalXp,
+  getLangTextbooks,
+  getActiveTextbookId,
+  setActiveTextbook,
+  getLangWordBooks,
+  getActiveWordBookId,
+  setActiveWordBook,
+  getWordBookStats,
+  getModuleProgress,
+  getModuleCourseStates,
   safeQuestionBankStats,
   buildMockExamEntry,
   learnText,
+  type LearnTextPack,
   type LearnStore,
   type LearnTrack
 } from '@/utils/learn';
@@ -35,6 +53,32 @@ import type { Question } from '@/types/questionBank';
 import LearnSources from '@/components/LearnSources';
 import FlowNextSteps from '@/components/FlowNextSteps';
 import styles from './index.module.scss';
+
+/**
+ * 教材内的五个能力模块（★ 2026-12-02）。
+ *
+ * 为什么模块与教材是两个维度：教材决定「学哪套材料」，模块决定「用哪种能力练」。
+ * 例如「会话进阶」这套教材，语法可以单独练、写作也可以单独练 —— 两者正交。
+ * labelKey 走全局 i18n；icon 是纯装饰（emoji）。
+ */
+const MODULE_TABS: { id: LearnModuleId; icon: string; labelKey: keyof LearnTextPack }[] = [
+  { id: 'grammar', icon: '✏️', labelKey: 'moduleGrammar' },
+  { id: 'words', icon: '🃏', labelKey: 'moduleWords' },
+  { id: 'writing', icon: '✍️', labelKey: 'moduleWriting' },
+  { id: 'listening', icon: '🎧', labelKey: 'moduleListening' },
+  { id: 'speaking', icon: '🗣', labelKey: 'moduleSpeaking' }
+];
+
+/** 在若干教材里按 courseId 找课（courseId 全局唯一 ⇒ 跨教材找也唯一） */
+function findCourseInTextbooks(books: { id: string; levels: { courses: LearnCourse[] }[] }[], courseId: string): LearnCourse | null {
+  for (const b of books) {
+    for (const lv of b.levels) {
+      const c = lv.courses.find((it) => it.id === courseId);
+      if (c) return c;
+    }
+  }
+  return null;
+}
 
 /**
  * 学习主页（2026-11-27 重构）：分成**语言学习**与**学科学习**两条赛道。
@@ -56,6 +100,9 @@ function LearnPage() {
   const uiLang = useLanguageStore((s) => s.lang);
   const theme = useThemeStore((s) => s.theme);
   const { resolved } = useThemeMode();
+  // 深色卡片上 accent 对比度不够（实测 2.87–3.17:1），文字用 accentDark；边框/底色仍用 accent
+  const accentText = (l: { accent: string; accentDark?: string }) =>
+    resolved === 'dark' ? l.accentDark || l.accent : l.accent;
   const [langId, setLangId] = useState<LearnLangId>(() => readLearnStore().activeLang || 'en');
   // 只需 setStore 触发重渲染（渲染数据走 getLangStats/getCourseProgress 直读工具层）；store 值本身不使用
   const [, setStore] = useState<LearnStore>(() => readLearnStore());
@@ -70,6 +117,16 @@ function LearnPage() {
     reason: 'none'
   });
   const [ruleOpen, setRuleOpen] = useState(false);
+  // ★ 2026-12-02 教材维度：当前选中的教材（每语种各存一份，见 utils/learn.ts）
+  const [textbookId, setTextbookId] = useState<string>(() =>
+    getActiveTextbookId((readLearnStore().activeLang || 'en') as LearnLangId)
+  );
+  // ★ 2026-12-02 模块维度：教材内的能力模块（语法 / 单词 / 写作 / 听力 / 口语）
+  const [moduleId, setModuleId] = useState<LearnModuleId>('words');
+  // ★ 2026-12-02 单词书维度：当前选中的单词书（每语种各存一份）
+  const [wordBookId, setWordBookId] = useState<string>(() =>
+    getActiveWordBookId((readLearnStore().activeLang || 'en') as LearnLangId)
+  );
 
   const refresh = () => {
     setStore(readLearnStore());
@@ -110,9 +167,22 @@ function LearnPage() {
   };
 
   const lang = LEARN_LANGS.find((l) => l.id === langId) || LEARN_LANGS[0];
-  const stats = getLangStats(langId);
+  // ★ 2026-12-02：教材列表与当前教材（进度统计按教材分开）
+  const textbooks = getLangTextbooks(langId);
+  const textbook = textbooks.find((b) => b.id === textbookId) || textbooks[0] || null;
+  // ★ 2026-12-02 单词书维度：单词书与教材**互不决定**（教材管课，单词书管背词）
+  const wordBooks = getLangWordBooks(langId);
+  const activeWordBook = wordBooks.find((b) => b.id === wordBookId) || wordBooks[0] || null;
+  const stats = getLangStats(langId, textbook?.id);
+  // ★ 2026-12-02 模块维度：模块级进度 + 逐课状态（让模块 Tab 真正驱动界面）
+  const moduleProgress = getModuleProgress(langId, textbook?.id);
+  const moduleStates = useMemo(
+    () => getModuleCourseStates(langId, textbook?.id, moduleId),
+    [langId, textbook?.id, moduleId, readLearnStore().drill, readLearnStore().progress]
+  );
+  const activeModule = moduleProgress[moduleId];
   // 个性化学习路径：随进度/打卡状态实时刷新（★ 文案按界面语言出，2026-11-29 P1-7）
-  const path = getRecommendedPath(langId, uiLang);
+  const path = getRecommendedPath(langId, uiLang, textbook?.id);
   const recBadgeLabel: Record<string, string> = {
     continue: t('learn.recContinue'),
     next: t('learn.recNext'),
@@ -122,6 +192,24 @@ function LearnPage() {
   const handleLangChange = (id: LearnLangId) => {
     setLangId(id);
     setActiveLang(id);
+    // ★ 2026-12-02：教材是**每语种各存一份**的偏好 ⇒ 切语种要切到那个语种自己的教材
+    // （否则会出现"英语会话进阶 / 日语基础入门"串台）。
+    // 单词书同理（英语背高频常用 / 日语背核心基础 互不影响）。
+    setTextbookId(getActiveTextbookId(id));
+    setWordBookId(getActiveWordBookId(id));
+  };
+
+  /** 切换单词书（写盘 + 立即生效，背词页与单词模块进度都跟着换） */
+  const handleWordBookChange = (id: string) => {
+    if (!setActiveWordBook(langId, id)) return;
+    setWordBookId(id);
+    refresh();
+  };
+
+  /** 切换教材（写盘 + 立即生效，进度/路径/关卡都跟着换） */
+  const handleTextbookChange = (id: string) => {
+    if (!setActiveTextbook(langId, id)) return;
+    setTextbookId(id);
   };
 
   const handleTrackChange = (next: LearnTrack) => {
@@ -130,18 +218,39 @@ function LearnPage() {
   };
 
   const openCourse = (course: LearnCourse) => {
-    Taro.navigateTo({ url: `/pages/learnDetail/index?courseId=${course.id}` }).catch((err) =>
-      console.warn('[LearnPage] navigate failed:', err)
+    // ★ 2026-12-02：带上当前模块（?module=）⇒ 课程页直接打开对应能力的练习
+    Taro.navigateTo({ url: `/pages/learnDetail/index?courseId=${course.id}&module=${moduleId}` }).catch(
+      (err) => console.warn('[LearnPage] navigate failed:', err)
     );
   };
 
-  /** 推荐路径步骤点击：按 courseId 找到课程后跳转 */
+  /**
+   * 「开始练该模块」：找到这个模块**还没练过**的第一门课，直接进去做这个模块。
+   * 单词模块走词汇页（每日队列），其余模块进课程页并打开对应练习。
+   */
+  const startModule = () => {
+    if (moduleId === 'words') {
+      openWords();
+      return;
+    }
+    const next = moduleStates.find((st) => !st.done);
+    if (!next) {
+      Taro.showToast({ title: learnText(uiLang, 'moduleNotStarted'), icon: 'none', duration: 2500 });
+      return;
+    }
+    const course = findCourseInTextbooks(textbooks, next.courseId);
+    if (course) openCourse(course);
+  };
+
+  /** 推荐路径步骤点击：按 courseId 找到课程后跳转（跨教材找：courseId 全局唯一） */
   const openCourseById = (courseId: string) => {
-    for (const l of lang.levels) {
-      const c = l.courses.find((it) => it.id === courseId);
-      if (c) {
-        openCourse(c);
-        return;
+    for (const b of textbooks) {
+      for (const l of b.levels) {
+        const c = l.courses.find((it) => it.id === courseId);
+        if (c) {
+          openCourse(c);
+          return;
+        }
       }
     }
   };
@@ -157,23 +266,42 @@ function LearnPage() {
       course: LearnCourse;
       learned: number;
       state: 'done' | 'current' | 'locked';
+      /** 选中模块口径的进度（0-100） */
+      modulePercent: number;
+      /** 选中模块的最高分（没练过 = null） */
+      moduleScore: number | null;
     }[] = [];
     let unlocked = true;
-    for (const level of lang.levels) {
+    // ★ 2026-12-02：关卡路径只列**当前教材**的课（换教材 ⇒ 换一整套关卡）
+    // ★ 2026-12-02 模块维度：完成状态按**选中模块**算
+    //   单词模块 = 该课单词全部掌握；其余模块 = 该模块已练过（有成绩记录）
+    //   ⇒ 切模块会切出不同的进度与上锁情况（模块真的在驱动界面）。
+    const stateByCourse = new Map(moduleStates.map((st) => [st.courseId, st]));
+    for (const level of textbook ? textbook.levels : []) {
       for (const course of level.courses) {
         const learned = getCourseProgress(course.id).learned.length;
         const total = course.words.length;
-        const done = total > 0 && learned >= total;
+        const st = stateByCourse.get(course.id);
+        const done =
+          moduleId === 'words' ? total > 0 && learned >= total : !!st && st.done;
         const state: 'done' | 'current' | 'locked' = done ? 'done' : unlocked ? 'current' : 'locked';
         // ★ 2026-11-29 英文界面漏中文：级别名此前是中文常量（入门 A1 / 冲刺 B1 …），
         //   英文界面下整条学习路径露中文 ⇒ 按界面语言取 nameEn。
-        nodes.push({ key: course.id, levelName: learnLevelName(level, uiLang), course, learned, state });
+        nodes.push({
+          key: course.id,
+          levelName: learnLevelName(level, uiLang),
+          course,
+          learned,
+          state,
+          modulePercent: st ? st.percent : 0,
+          moduleScore: st ? st.score : null
+        });
         if (!done) unlocked = false;
       }
     }
     return nodes;
   // ★ 2026-11-29：uiLang 进依赖 —— 切语言后级别名要跟着换（此前 deps 里没有它）。
-  }, [langId, uiLang, readLearnStore().progress]);
+  }, [langId, uiLang, textbook?.id, moduleId, moduleStates, readLearnStore().progress]);
 
   // 「接下来」跳转需要的参数（2026-11-28 独立复核发现：经组件跳转会丢参）：
   //   courseId —— 课程详情页按 ?courseId= 找课程，缺了就进「课程缺失」空页
@@ -336,15 +464,150 @@ function LearnPage() {
             ))}
           </View>
 
+          {/* ★ 2026-12-02 教材选择器：同一语种下可切不同教材。
+              教材是「学哪套材料」，与下面的模块（用哪种能力练）正交。
+              切换教材后：进度统计 / 推荐路径 / 关卡路径 / 词汇队列都跟着换。 */}
+          {textbooks.length > 1 ? (
+            <View className={styles.textbookBlock}>
+              <View className={styles.pathHead}>
+                <Text className={styles.pathTitle}>{learnText(uiLang, 'textbookTitle')}</Text>
+                <Text className={styles.pathHint}>{learnText(uiLang, 'textbookHint')}</Text>
+              </View>
+              <View className={styles.textbookRow}>
+                {textbooks.map((b) => {
+                  const active = textbook?.id === b.id;
+                  return (
+                    <View
+                      key={b.id}
+                      className={classnames(styles.textbookCard, active && styles.textbookCardActive)}
+                      style={active ? { borderColor: lang.accent } : undefined}
+                      onClick={() => handleTextbookChange(b.id)}
+                    >
+                      <Text
+                        className={styles.textbookName}
+                        style={active ? { color: accentText(lang) } : undefined}
+                      >
+                        {uiLang === 'en' ? b.nameEn : b.name}
+                      </Text>
+                      <Text className={styles.textbookDesc}>{uiLang === 'en' ? b.descEn : b.desc}</Text>
+                    </View>
+                  );
+                })}
+              </View>
+            </View>
+          ) : null}
+
+          {/* ★ 2026-12-02 模块 Tab：教材内的五个能力维度。
+              选中的模块会带着进课程页（?module=），课程页据此打开对应练习。 */}
+          {textbook ? (
+            <View className={styles.moduleBar}>
+              {textbook.modules.map((mid) => {
+                const tab = MODULE_TABS.find((m) => m.id === mid);
+                if (!tab) return null;
+                const active = moduleId === mid;
+                return (
+                  <View
+                    key={mid}
+                    className={classnames(styles.moduleTab, active && styles.moduleTabActive)}
+                    style={active ? { background: lang.accent, borderColor: lang.accent } : undefined}
+                    onClick={() => setModuleId(mid)}
+                  >
+                    <Text className={styles.moduleTabIcon}>{tab.icon}</Text>
+                    <Text className={styles.moduleTabLabel}>{learnText(uiLang, tab.labelKey)}</Text>
+                    {/* ★ 2026-12-02：Tab 上直接显示该模块进度（选了就能看到练到哪） */}
+                    <Text className={styles.moduleTabBadge}>
+                      {mid === 'words'
+                        ? `${moduleProgress[mid].learnedWords}/${moduleProgress[mid].totalWords}`
+                        : `${moduleProgress[mid].doneCourses}/${moduleProgress[mid].totalCourses}`}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          ) : null}
+
+          {/* ★ 2026-12-02 模块进度面板：模块 Tab 的"选中反馈"。
+              改前选完模块界面上毫无变化 ⇒ 看着像没生效。 */}
+          {textbook ? (
+            <View className={styles.modulePanel}>
+              <View className={styles.modulePanelHead}>
+                <Text className={styles.modulePanelTitle}>
+                  {MODULE_TABS.find((m) => m.id === moduleId)?.icon}{' '}
+                  {learnText(uiLang, MODULE_TABS.find((m) => m.id === moduleId)?.labelKey || 'moduleWords')}
+                </Text>
+                <Text className={styles.modulePanelStat}>
+                  {moduleId === 'words'
+                    ? `${activeModule.learnedWords}/${activeModule.totalWords}`
+                    : `${activeModule.doneCourses}/${activeModule.totalCourses}`}
+                </Text>
+              </View>
+              {/* 模块进度条用**独立类名**：学习页的 progressTrack 是"课程总进度"，
+                  只有一份（既有不变量）；模块进度是另一个维度，不能混用同一个类名。 */}
+              <View className={styles.moduleProgressTrack}>
+                <View
+                  className={styles.moduleProgressFill}
+                  style={{ width: `${activeModule.percent}%`, background: lang.accent }}
+                />
+              </View>
+              {/* ★ 2026-12-02 单词书维度：单词模块下列出该语种的**单词书**（可切换）。
+                  背词按词书走 ⇒ 这里必须能选词书，否则"换个词书"这件事无处发生。 */}
+              {moduleId === 'words' ? (
+                <View className={styles.wordBookList}>
+                  {wordBooks.map((b) => {
+                    const s = getWordBookStats(langId, b.id);
+                    const active = b.id === (activeWordBook?.id || '');
+                    return (
+                      <View
+                        key={b.id}
+                        className={classnames(styles.wordBookRow, active && styles.wordBookRowActive)}
+                        style={active ? { borderColor: lang.accent } : undefined}
+                        onClick={() => handleWordBookChange(b.id)}
+                      >
+                        <Text
+                          className={styles.wordBookRowName}
+                          style={active ? { color: accentText(lang) } : undefined}
+                        >
+                          {uiLang === 'en' ? b.nameEn : b.name}
+                        </Text>
+                        <Text className={styles.wordBookRowMeta}>
+                          {uiLang === 'en' ? b.descEn : b.desc}
+                        </Text>
+                        <Text className={styles.wordBookRowStat}>
+                          {s.learned}/{s.total}
+                        </Text>
+                      </View>
+                    );
+                  })}
+                </View>
+              ) : null}
+              <View className={styles.moduleStartBtn} onClick={startModule}>
+                <Text className={styles.moduleStartText}>
+                  {learnText(uiLang, 'moduleStart', {
+                    module: learnText(uiLang, MODULE_TABS.find((m) => m.id === moduleId)?.labelKey || 'moduleWords')
+                  })}
+                </Text>
+              </View>
+            </View>
+          ) : null}
+
           {/* 多邻国式关卡路径：单元 → 关卡（锁定 / 可学 / 已完成） */}
           <View className={styles.pathBlock}>
             <View className={styles.pathHead}>
               <Text className={styles.pathTitle}>{t('learn.pathTitle')}</Text>
               <Text className={styles.pathHint}>{t('learn.pathHint')}</Text>
             </View>
+            {/* 路径始终是**课程路径**（单元 → 关卡）。
+                ⚠️ 单词模块也列课程，不列单词书：
+                课程路径承担着「掌握集单调 ⇒ 已通关的课不倒退/下一关不锁」的界面表达，
+                换成单词书就把这个不变量从界面上抹掉了。
+                单词书在**模块面板**里选（见上），词汇页也有单词书 Tab。 */}
             {pathNodes.map((node) => {
               const total = node.course.words.length;
-              const percent = total > 0 ? Math.round((node.learned / total) * 100) : 0;
+              // ★ 2026-12-02：进度条与数字按**选中模块**显示
+              //   单词模块 = 词数；其余模块 = 该模块最高分（没练过显示"未开始"）
+              const percent = moduleId === 'words'
+                ? total > 0 ? Math.round((node.learned / total) * 100) : 0
+                : node.modulePercent;
               return (
                 <View key={node.key} className={styles.pathRow}>
                   <View
@@ -378,7 +641,11 @@ function LearnPage() {
                       />
                     </View>
                     <Text className={styles.pathStat}>
-                      {node.learned}/{total} {t('learn.wordsUnit')}
+                      {moduleId === 'words'
+                        ? `${node.learned}/${total} ${t('learn.wordsUnit')}`
+                        : node.moduleScore === null
+                          ? learnText(uiLang, 'moduleNotStarted')
+                          : learnText(uiLang, 'moduleBest', { score: node.moduleScore })}
                     </Text>
                   </View>
                 </View>

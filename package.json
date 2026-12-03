@@ -41,6 +41,7 @@
     "verify:touch-target:all": "node .tools/verify-touch-target.mjs --all",
     "verify:watchlist-sync": "node .tools/verify-watchlist-sync.mjs",
     "verify:health-consent": "node .tools/verify-health-consent.mjs",
+    "verify:sport-integrity": "node .tools/verify-sport-integrity.mjs",
     "verify:account": "node .tools/verify-account-isolation.mjs",
     "verify:sync-delete": "node .tools/verify-sync-delete.mjs",
     "verify:auth": "node .tools/verify-auth-wiring.js",
@@ -104,6 +105,8 @@
     "verify:mutation-coverage": "node .tools/verify-mutation-coverage.mjs",
     "verify:docs": "node .tools/verify-docs.mjs",
     "verify:learn-sources": "node .tools/verify-learn-sources.mjs",
+    "verify:learn-words-loop": "node .tools/verify-learn-words-loop.mjs",
+    "verify:learn-textbook-modules": "node .tools/verify-learn-textbook-modules.mjs",
     "context:pack": "node .tools/context-pack.mjs",
     "context:brief": "node .tools/context-brief.mjs",
     "verify:context": "node .tools/verify-context-pack.mjs",
@@ -162,7 +165,10 @@
     "dev:jd": "npm run build:jd -- --watch",
     "dev:quickapp": "npm run build:quickapp -- --watch",
     "verify:explore-mix": "node .tools/verify-explore-mix.mjs",
-    "verify:topic-cluster": "node .tools/verify-topic-cluster.mjs"
+    "verify:topic-cluster": "node .tools/verify-topic-cluster.mjs",
+    "verify:paper-structures": "node .tools/verify-paper-structures.mjs",
+    "verify:paper-exam": "node .tools/verify-paper-exam.mjs",
+    "verify:papers-links": "node .tools/verify-papers-links.mjs"
   },
   "engines": {
     "node": ">=22.0.0"
