@@ -253,6 +253,24 @@ export function updateEvent(id: string, patch: EventPatch): { ok: boolean; reaso
 }
 
 /**
+ * 删除单条日程，并**回读校验**。
+ *
+ * 为什么必须回读：`writePlan` 吞掉 storage 异常（其他调用方依赖它不抛错），
+ * 不回读就会把「没删掉」报成成功，用户回到列表还在。
+ * 删除事实靠 `writePlan` 的条目级墓碑（`{ id, deletedAt }`）同步到其他设备 ——
+ * 直接从数组移除即可，不要手工清洗墓碑（那会让别的设备把这条日程复活）。
+ */
+export function deleteEvent(id: string): { ok: boolean; reason?: string } {
+  const plan = readPlan();
+  if (!plan.events.some((e) => e.id === id)) return { ok: false, reason: 'not_found' };
+  plan.events = plan.events.filter((e) => e.id !== id);
+  writePlan(plan);
+  // 回读口径：readPlan 已过滤墓碑，这里看不到才算真删掉
+  if (readPlan().events.some((e) => e.id === id)) return { ok: false, reason: 'not_persisted' };
+  return { ok: true };
+}
+
+/**
  * 确定性写入单条待办状态，并**回读校验**是否真的落盘。
  *
  * 为什么必须回读：`writePlan` 刻意吞掉 storage 异常（其他调用方依赖它不抛错），
