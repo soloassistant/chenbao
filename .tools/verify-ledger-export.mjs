@@ -159,6 +159,14 @@ t('amount 整数也补 .00（80 → 80.00）', () => {
   const csv = le.buildLedgerCsv([E({ amount: 80 })], CATS);
   return fieldsOf(csv, 0)[5] === '80.00' || `got ${fieldsOf(csv, 0)[5]}`;
 });
+t('amount 按分四舍五入（1.005 → 1.01，不是 toFixed 的 1.00）', () => {
+  // 界面与 summarize 都按分取整显示 1.01；导出若用 toFixed 会写成 1.00，差 1 分。
+  const csv = le.buildLedgerCsv([E({ amount: 1.005 })], CATS);
+  const row = csv.split('\n')[1].split(',');
+  // 列序：id,date,kind,categoryId,categoryName,amount,...
+  return row[5] === '1.01' || `got amount=${row[5]}`;
+});
+
 t('amount 不带千分位（1234.5 → 1234.50，不是 1,234.50）', () => {
   const csv = le.buildLedgerCsv([E({ amount: 1234.5 })], CATS);
   const f = fieldsOf(csv, 0)[5];
