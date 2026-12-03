@@ -21,6 +21,11 @@ export interface QuestionFilter {
   examSystem?: ExamSystem | null;
   /** 必须与 examSystem 一起使用；单独传会被当成该体系下的学科（闭集不扁平化）。 */
   subject?: string | null;
+  /**
+   * 知识点（2026-12-03）。一道题可以有多个 tag，命中任一即算通过 ——
+   * 这是「按知识点刷题」的入口，与 subject 是两回事：同一个学科下知识点才是薄弱粒度。
+   */
+  tag?: string | null;
   /** 题干 / 解析 / 知识点 / 学科，大小写与空白归一后包含匹配。 */
   keyword?: string;
 }
@@ -38,6 +43,8 @@ export function matchesFilter(q: Question, filter: QuestionFilter): boolean {
       if (q.examSystem !== filter.examSystem || q.subject !== filter.subject) return false;
     } else if (q.subject !== filter.subject) return false;
   }
+  // 知识点：一题多 tag，命中任一即可（见 QuestionFilter.tag 的说明）
+  if (filter.tag && !(q.knowledgeTags || []).includes(filter.tag)) return false;
   return true;
 }
 
@@ -68,6 +75,31 @@ export function subjectsOf(questions: Question[], examSystem: ExamSystem): strin
   const seen = new Set<string>();
   for (const q of questions) if (q.examSystem === examSystem) seen.add(q.subject);
   return [...seen];
+}
+
+/**
+ * 指定「体系 + 学科」下真实出现过的知识点（2026-12-03）。
+ *
+ * 为什么必须带上学科：同样的「函数与导数」在数学和物理下不是一回事，
+ * 混在一个列表里会让用户点了之后筛出一批不相干的题。
+ */
+export function knowledgeTagsOf(
+  questions: Question[],
+  examSystem: ExamSystem,
+  subject: string
+): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const q of questions) {
+    if (q.examSystem !== examSystem || q.subject !== subject) continue;
+    for (const tag of q.knowledgeTags || []) {
+      if (!seen.has(tag)) {
+        seen.add(tag);
+        out.push(tag);
+      }
+    }
+  }
+  return out;
 }
 
 /**
