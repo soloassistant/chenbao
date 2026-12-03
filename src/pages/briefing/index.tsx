@@ -132,21 +132,51 @@ function addDigestAsTodo(text: string): 'ok' | 'duplicate' | 'fail' {
   return readPlan().todos.some((item) => item.id === todo.id) ? 'ok' : 'fail';
 }
 
-/** 读当日晨报缓存：跨日或损坏时视为未命中 */
+/**
+ * 计划指纹：当日缓存是否还有效的判据（2026-12-03）。
+ *
+ * 真实账号实测的缺陷：早上缓存了「今天没有日程」，用户在日历里加了 4 条，回到晨报
+ * **仍然显示没有日程**；删掉 3 条，晨报还显示旧的 4 条。原因是缓存只按「日期」判命中，
+ * 一天之内计划怎么变都不失效 —— 用户看到的是过期的晨报，且没有任何提示。
+ *
+ * 为什么不监听事件总线：H5 的 tab 页都常驻，但冷启动/直接落在晨报页时没人发事件；
+ * 指纹是「读的时候当场比」，不依赖谁先挂载。
+ *
+ * 口径：id + 开始时刻 + 标题（日程）/ id + 到期 + 状态 + 标题（待办）。
+ * 加、删、改时间、改标题、勾选完成都会让指纹变化 ⇒ 缓存判为未命中 ⇒ 重新拉一次。
+ * getBriefing 是纯数据库读取（云函数内无 LLM 调用），重拉成本可接受。
+ */
+function planFingerprint(): string {
+  const plan = readPlan();
+  const events = (plan.events || []).map((e) => `${e.id}@${e.startTime}~${e.title}`).join(',');
+  const todos = (plan.todos || []).map((x) => `${x.id}@${x.dueDate || ''}~${x.status || ''}~${x.title}`).join(',');
+  return `${events}#${todos}`;
+}
+
+/** 读当日晨报缓存：跨日、损坏、或计划已变（指纹不符）时视为未命中 */
 function readBriefingCache(): Briefing | null {
   try {
-    const raw = Taro.getStorageSync(BRIEFING_CACHE_KEY) as { date?: string; data?: Briefing } | undefined;
-    if (raw && raw.date === dayjs().format('YYYY-MM-DD') && raw.data) return raw.data;
+    const raw = Taro.getStorageSync(BRIEFING_CACHE_KEY) as
+      | { date?: string; data?: Briefing; fp?: string }
+      | undefined;
+    if (!raw || raw.date !== dayjs().format('YYYY-MM-DD') || !raw.data) return null;
+    // 老格式（无 fp）一律当未命中：否则升级后的第一次打开仍会拿到过期快照
+    if (raw.fp !== planFingerprint()) {
+      // 顺手清掉，别让它继续占着 storage 并在下次被误判
+      Taro.removeStorageSync(BRIEFING_CACHE_KEY);
+      return null;
+    }
+    return raw.data;
   } catch (err) {
     console.warn('[BriefingPage] read briefing cache failed:', err);
   }
   return null;
 }
 
-/** 写晨报当日缓存（失败仅静默，不影响主流程） */
+/** 写晨报当日缓存（失败仅静默，不影响主流程）；一并记住写入时的计划指纹 */
 function writeBriefingCache(data: Briefing) {
   try {
-    Taro.setStorageSync(BRIEFING_CACHE_KEY, { date: dayjs().format('YYYY-MM-DD'), data });
+    Taro.setStorageSync(BRIEFING_CACHE_KEY, { date: dayjs().format('YYYY-MM-DD'), data, fp: planFingerprint() });
   } catch (err) {
     console.warn('[BriefingPage] write briefing cache failed:', err);
   }
@@ -1100,8 +1130,17 @@ function BriefingPage() {
    * H5 会话链路里 nickname 可能回落到**邮箱**（视觉巡检截图实测：
    * `p***@example.test，中午好 · 今天没有安排`）。上市产品不会用邮箱称呼用户，
    * 这类值直接不展示、退化为纯问候；不动数据层（`updateSettings` 仍可写任意昵称）。
+   *
+   * 2026-12-03（真账号实测补）：手机号登录后**首帧** nickname 会回落到脱敏手机号
+   * `21***32`（账号资料异步到手后才变成真实昵称）。原来只挡邮箱 ⇒ 首屏显示
+   * 「21***32，晚上好」，30 个字符宽把标题撑成 3 行（实测 129px），随后又跳一下变成
+   * 「主人，晚上好」。脱敏手机号不是称呼，一并挡掉。
    */
-  const displayName = profile?.nickname && !profile.nickname.includes('@') ? profile.nickname : '';
+  const maskedPhone = /^\d{2,4}\*{2,4}\d{2,4}$/;
+  const displayName =
+    profile?.nickname && !profile.nickname.includes('@') && !maskedPhone.test(profile.nickname)
+      ? profile.nickname
+      : '';
 
   /**
    * 2026-12-03（日程块 UI 巡检实测）：原来把「时间基调 + 接下来哪条」拼成一个标题，
