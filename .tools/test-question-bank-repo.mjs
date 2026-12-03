@@ -61,6 +61,15 @@ assert('update 后库里仍只有 1 条（不是新题）', r1.list().length ===
 const sameStem = r1.update('qb_fixed000001', { difficulty: 4 });
 assert('update 只改难度时 stemHash 不变', sameStem.stemHash === revised.stemHash && sameStem.difficulty === 4);
 assert('update 未知 id 报 notFound', throwsCode(() => r1.update('qb_nope', { difficulty: 2 }), 'questionBank.notFound'));
+assert('update 非法知识点被拒且不落库', (() => {
+  const s = fakeStorage(); const r = repoOn(s); r.add(mk());
+  const before = JSON.stringify(r.getById('qb_fixed000001'));
+  try { r.update('qb_fixed000001', { knowledgeTags: ['AI 生成'] }); return false; }
+  catch (e) {
+    return e instanceof QuestionBankError && e.code === 'questionBank.invalid'
+      && JSON.stringify(r.getById('qb_fixed000001')) === before;
+  }
+})());
 
 // ── remove ────────────────────────────────────────────────────────────────
 assert('remove 后 list 不含', (() => { r1.remove('qb_fixed000001'); return r1.list().length === 0; })());

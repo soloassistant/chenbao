@@ -162,6 +162,16 @@ export function createQuestionBankRepo(
         stemHash: stemHash(patch.stem !== undefined ? patch.stem : prev.stem),
         updatedAt: now()
       };
+      /* 2026-12-03：编辑路径也必须过与 add 同一套领域校验。
+       * 之前 update 合并补丁后直接落库，改题能把知识点写成大纲闭集外的值
+       * （审计 A-03 的残留缺口）。校验放在身份字段补齐之后、写入之前。 */
+      const verdict = validateQuestion(next);
+      if (!verdict.ok) {
+        throw new QuestionBankError(
+          'questionBank.invalid',
+          `题目未通过校验：${verdict.errors.map((e) => e.message).join('；')}`
+        );
+      }
       const questions = doc.questions.slice();
       questions[idx] = next;
       save(questions);
