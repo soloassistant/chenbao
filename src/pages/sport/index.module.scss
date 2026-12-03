@@ -184,6 +184,29 @@
   }
 }
 
+/* 每公里分段：只读信息，不做点击区（不进命中区口径） */
+.splitRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: $spacing-sm 0;
+
+  & + & {
+    border-top: 1rpx solid $color-divider;
+  }
+}
+
+.splitKm {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
+.splitPace {
+  font-size: $font-size-sm;
+  font-weight: $font-weight-medium;
+  color: $color-text-primary;
+}
+
 /* ---- 补录表单 ---- */
 .fieldRow {
   display: flex;

@@ -112,7 +112,14 @@ ok(
   '勾选框有 44PX 命中区（误触会把不该入库的条目写进日历）'
 );
 
-// ⑥ 本地 LLM 代理必须与云函数提示词同款
+// ⑥ 模式 tab 必须按内容长高（定高会让英文折行文字溢出胶囊）
+ok(
+  /\.modeTab\s*\{[^}]{0,300}min-height:\s*64rpx/.test(scss) &&
+    !/\.modeTab\s*\{[^}]{0,300}(^|\s)height:\s*64rpx/.test(scss),
+  '模式 tab 用 min-height（英文文案折行不许溢出胶囊底色）'
+);
+
+// ⑦ 本地 LLM 代理必须与云函数提示词同款
 //   2026-12-03 实测：代理的提示词停在「只有 events/todos/collection」的旧版，且返回值也只透传这两个
 //   ⇒ 开发态永远产不出账单，「账单转存」在本地根本测不到（线上走云函数却会产出）。
 const proxy = read('.tools/llm-proxy.mjs');

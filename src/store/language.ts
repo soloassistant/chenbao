@@ -1146,6 +1146,14 @@ const zh = {
   'calendar.editSaved': '日程已更新',
   'calendar.editFailed': '保存失败，请重试',
   'calendar.editNotFound': '这条日程已不存在，请刷新',
+  'calendar.eventDelete': '删除这条日程',
+  'calendar.deleteConfirmTitle': '删除日程？',
+  'calendar.deleteConfirmBody': '「{title}」删除后不可恢复，其他设备也会同步删除。',
+  'calendar.deleteConfirmOk': '删除',
+  'calendar.deleteCancel': '取消',
+  'calendar.deleteDone': '日程已删除',
+  'calendar.deleteFailed': '删除失败，请重试',
+  'calendar.deleteNotFound': '这条日程已不存在，请刷新',
   'report.weekTitle': "本周价值账",
   'report.weekTodos': "完成待办",
   'report.weekEvents': "日程项数",
@@ -1923,6 +1931,9 @@ const zh = {
   'sport.manualErrKm': '距离请填 0.1–200 公里，或留空',
   'sport.manualErrFuture': '不能补录未来的日期',
   'sport.manualErrDate': '日期格式不对',
+  'sport.splits': '分段配速',
+  'sport.splitsCount': '{n} 段',
+  'sport.splitsEmpty': '没有轨迹采样，算不出分段配速（补录或只有计时的记录）',
   'onb.skip': '跳过',
   'onb.prev': '上一步',
   'onb.next': '下一步',
@@ -2172,7 +2183,10 @@ const zh = {
   'travel.copyFailed': '复制失败，请重试',
   // 2026-12-03：加入日历要落**真实出发日期**（此前一律从今天算，选 7 月也写到今天）。
   'travel.startDate': '出发日期',
-  'travel.dateInvalid': '日期格式应为 YYYY-MM-DD'
+  'travel.dateInvalid': '日期格式应为 YYYY-MM-DD',
+  // 2026-12-03：清单进度与「加入日历」去重提示
+  'travel.checklistProgress': '已勾选 {done}/{total}',
+  'travel.addedToastSkipped': '已写入 {n} 天，跳过 {m} 条重复'
 };
 
 /* ---------------- 英文词典按需加载（2026-11-19 首屏字节） ---------------- */

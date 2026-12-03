@@ -19,10 +19,15 @@ import {
   buildChecklist,
   buildItinerary,
   buildRisks,
+  checklistFor,
   estimateBudget,
+  normalizeChecklistState,
   parseStartDate,
+  pickNewEventIndexes,
   planToText,
-  recommendDestinations
+  recommendDestinations,
+  toggleChecklist,
+  type ChecklistState
 } from '@/utils/travelPlan';
 import { fetchTravelWeather, type TravelWeatherDay } from '@/services/travelWeather';
 import { nextId, readPlan, writePlan } from '@/data/dailyPlan';
@@ -97,7 +102,7 @@ export default function TravelPage() {
   const [weather, setWeather] = useState<TravelWeatherDay[] | null>(null);
   const [weatherLoading, setWeatherLoading] = useState(false);
   const [weatherAt, setWeatherAt] = useState('');
-  const [checked, setChecked] = useState<Record<string, boolean>>({});
+  const [checkedByDest, setCheckedByDest] = useState<ChecklistState>({});
   const [startDate, setStartDate] = useState(() => defaultStartDate(now.getMonth() + 1));
 
   const recs = useMemo(
@@ -121,6 +126,12 @@ export default function TravelPage() {
     () => (selected ? buildChecklist(selected, days, people, origin) : []),
     [selected, days, people, origin]
   );
+  // 勾选按目的地隔离：换目的地不再串上一趟的进度（旧版扁平数据只作首次兜底）。
+  const checked = useMemo(
+    () => (selected ? checklistFor(checkedByDest, selected.id) : {}),
+    [checkedByDest, selected]
+  );
+  const checkedCount = checklist.reduce((n, it) => n + (checked[it.id] ? 1 : 0), 0);
   const topRisk = risks[0] || null;
 
   // 天气：取不到就显示"暂不可用"，绝不填假数字（诚实性硬约束）。
@@ -141,11 +152,11 @@ export default function TravelPage() {
     };
   }, [selected]);
 
-  // 勾选状态：读本地（设备级进度）。
+  // 勾选状态：读本地（设备级进度；按目的地分组，旧版扁平结构由 normalize 归一）。
   useEffect(() => {
     try {
       const raw = Taro.getStorageSync(CHECKLIST_KEY);
-      if (raw && typeof raw === 'object') setChecked(raw as Record<string, boolean>);
+      if (raw && typeof raw === 'object') setCheckedByDest(normalizeChecklistState(raw));
     } catch {
       /* 读失败不阻塞页面：清单本来就可以从零勾起 */
     }
@@ -161,8 +172,9 @@ export default function TravelPage() {
   };
 
   const toggleCheck = useCallback((id: string) => {
-    setChecked((prev) => {
-      const next = { ...prev, [id]: !prev[id] };
+    if (!selected) return;
+    setCheckedByDest((prev) => {
+      const next = toggleChecklist(prev, selected.id, id);
       try {
         Taro.setStorageSync(CHECKLIST_KEY, next);
       } catch {
@@ -170,10 +182,11 @@ export default function TravelPage() {
       }
       return next;
     });
-  }, []);
+  }, [selected]);
 
   /** 把逐日行程写成全天日程（09:00 起，标题带目的地与天数）。
-   *  2026-12-03：按用户填的「出发日期」落库，不再一律从今天算。 */
+   *  2026-12-03：按用户填的「出发日期」落库，不再一律从今天算；
+   *  并按「标题 + 开始时间」判重 —— 连点两次不能把同一段行程写两遍。 */
   const handleAddToCalendar = useCallback(() => {
     if (!selected || plans.length === 0) return;
     // 严格解析（拒 2026-02-30 这类会被 Date 静默进位的输入），失败就明确提示
@@ -183,25 +196,37 @@ export default function TravelPage() {
       return;
     }
     const plan = readPlan();
-    for (const day of plans) {
+    const budgetNote = budget
+      ? `｜${t('travel.conclusionBudget')} ¥${budget.total} (${t('travel.budgetPerPerson')} ¥${budget.perPerson})`
+      : '';
+    // 先算出「要写什么」，再和已有日程判重；重复的不生成 id，避免留下半截事件
+    const drafts = plans.map((day) => {
       const d = new Date(start);
       d.setDate(start.getDate() + day.day - 1);
       const iso = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} 09:00`;
-      const budgetNote = budget
-        ? `｜${t('travel.conclusionBudget')} ¥${budget.total} (${t('travel.budgetPerPerson')} ¥${budget.perPerson})`
-        : '';
-      plan.events.push({
-        id: nextId('evt'),
+      return {
         title: `${t('travel.calendarPrefix')} ${pick(selected.name, selected.nameEn)} · D${day.day}`,
         startTime: iso,
-        status: 'confirmed',
-        source: 'travel',
-        note: `${day.items.map((it) => `${pick(it.slotZh, it.slotEn)} ${pick(it.textZh, it.textEn)}`).join('；')}${budgetNote}`,
-        createTime: new Date().toISOString()
-      });
+        status: 'confirmed' as const,
+        source: 'travel' as const,
+        note: `${day.items.map((it) => `${pick(it.slotZh, it.slotEn)} ${pick(it.textZh, it.textEn)}`).join('；')}${budgetNote}`
+      };
+    });
+    const addIdx = pickNewEventIndexes(plan.events, drafts);
+    const skipped = drafts.length - addIdx.length;
+    const createTime = new Date().toISOString();
+    for (const i of addIdx) {
+      plan.events.push({ ...drafts[i], id: nextId('evt'), createTime });
     }
     writePlan(plan);
-    Taro.showToast({ title: t('travel.addedToast', { n: plans.length }), icon: 'success' });
+    if (skipped > 0) {
+      Taro.showToast({
+        title: t('travel.addedToastSkipped', { n: addIdx.length, m: skipped }),
+        icon: 'none'
+      });
+    } else {
+      Taro.showToast({ title: t('travel.addedToast', { n: addIdx.length }), icon: 'success' });
+    }
   }, [plans, selected, budget, t, pick, startDate]);
 
   const handleCopy = useCallback(() => {
@@ -546,6 +571,9 @@ export default function TravelPage() {
 
           {/* ⑥ 行前清单 */}
           <Text className={styles.blockTitle}>{t('travel.checklist')}</Text>
+          <Text className={styles.checkProgress}>
+            {t('travel.checklistProgress', { done: checkedCount, total: checklist.length })}
+          </Text>
           {(['T-14', 'T-7', 'T-1', 'D0'] as const).map((phase) => {
             const items = checklist.filter((c) => c.phase === phase);
             if (items.length === 0) return null;

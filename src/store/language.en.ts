@@ -872,7 +872,9 @@ export const en: Record<LangKey, string> = {
   'inbox.pasteTitle': 'Paste what you want sorted',
   'inbox.howToH5': 'Meeting notes, delivery notices, homework from the group chat — copy them from WeChat, paste here, and I will split them into events and to-dos. You can also paste a screenshot with Ctrl+V.',
   'inbox.howToWeapp': 'Meeting notes, delivery notices, homework from the group chat — long-press a WeChat message to copy it, paste here, and I will split it into events and to-dos. You can also add screenshots from your album.',
-  'inbox.tabExtract': '📅 Extract schedule & to-dos',
+  // 2026-12-03：原「Extract schedule & to-dos」在 390 宽会折两行，把胶囊撑高、与右侧单行 tab 不齐。
+  // 缩短到一行能放下（中文「提取日程待办」本来就短）。
+  'inbox.tabExtract': '📅 Extract to-dos',
   'inbox.tabWork': '🤖 Work Assistant',
   'inbox.screenshot': 'Screenshot',
   'inbox.copyResult': '📋 Copy Result',
@@ -1090,6 +1092,14 @@ export const en: Record<LangKey, string> = {
   'calendar.editSaved': 'Event updated',
   'calendar.editFailed': 'Save failed, please try again',
   'calendar.editNotFound': 'This event no longer exists — refresh and retry',
+  'calendar.eventDelete': 'Delete this event',
+  'calendar.deleteConfirmTitle': 'Delete event?',
+  'calendar.deleteConfirmBody': '"{title}" will be removed for good, including on your other devices.',
+  'calendar.deleteConfirmOk': 'Delete',
+  'calendar.deleteCancel': 'Cancel',
+  'calendar.deleteDone': 'Event deleted',
+  'calendar.deleteFailed': 'Delete failed, please try again',
+  'calendar.deleteNotFound': 'This event no longer exists — refresh and retry',
   'report.weekTitle': "Your week in numbers",
   'report.weekTodos': "Todos done",
   'report.weekEvents': "Events",
@@ -1839,6 +1849,9 @@ export const en: Record<LangKey, string> = {
   'sport.manualErrKm': 'Distance 0.1–200 km, or leave blank',
   'sport.manualErrFuture': 'Cannot add a future date',
   'sport.manualErrDate': 'Invalid date',
+  'sport.splits': 'Splits',
+  'sport.splitsCount': '{n} splits',
+  'sport.splitsEmpty': 'No GPS samples — splits unavailable (manual or timer-only runs)',
   'onb.skip': 'Skip',
   'onb.prev': 'Back',
   'onb.next': 'Next',
@@ -2086,5 +2099,7 @@ export const en: Record<LangKey, string> = {
   // 2026-12-03: calendar writes need a real departure date (previously every plan
   // started today, so a July trip landed in December).
   'travel.startDate': 'Start date',
-  'travel.dateInvalid': 'Use the format YYYY-MM-DD'
+  'travel.dateInvalid': 'Use the format YYYY-MM-DD',
+  'travel.checklistProgress': 'Checked {done}/{total}',
+  'travel.addedToastSkipped': 'Added {n} days, skipped {m} duplicates'
 };
