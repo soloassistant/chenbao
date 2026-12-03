@@ -988,6 +988,14 @@ if (app) {
     !/className=\{styles\.(primaryBtn|pauseBtn|finishBtn|textBtn)\} onClick=/.test(sportPageSrc),
     '仍有裸按钮'
   );
+  // ★ 2026-12-03 二次审计：上一轮只修了 9 个主操作，返回行 / 授权行 / 最近一次卡片 /
+  //   记录列表行仍然「点得到、Tab 摸不到」。改成**一一对应**的硬约束，不再靠人肉清单。
+  const onClickCount = (sportPageSrc.match(/onClick=/g) || []).length;
+  t(
+    'SI-9c 每个 onClick 都有对应 pressableProps（数量必须相等，不留漏网）',
+    onClickCount > 0 && onClickCount === pressableCount,
+    `onClick=${onClickCount} pressable=${pressableCount}`
+  );
 
   /* ═══════════════ 汇总 ═══════════════ */
   console.log('\n── 运动模块门禁（诚实边界与口径一致性） ──');
