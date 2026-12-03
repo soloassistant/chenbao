@@ -315,6 +315,68 @@ export function shouldSample(lastT: number | null, t: number): boolean {
 }
 
 /** 配速（秒/公里）。距离为 0 或未知返回 null —— 交给调用方显示"—"，不编 0'00"。 */
+/** 分段配速的一段：`distanceM` 是这段的长度（整公里段恰为 1000，最后一段可能更短） */
+export interface RunSplit {
+  distanceM: number;
+  sec: number;
+}
+
+/** 尾段门槛：不足 50 米的碎片不算一段 —— 0.02 公里的「配速」全是采样误差。 */
+const MIN_TAIL_M = 50;
+
+/**
+ * 按累计距离切出每公里分段（跑步用户真正会看的东西）。
+ *
+ * 为什么需要插值：采样是 5 秒一次的，里程刻度几乎不会正好落在采样点上。
+ * 拿两个相邻采样点线性插值求「跑到第 k 公里那一刻的秒数」，再用相邻刻度差算分段用时 ——
+ * 这是 GPS 手表算 split 的标准做法，比自己另编一套好。
+ *
+ * 诚实边界：
+ *   · 采样点少于 2 个 / 距离为 0 ⇒ 返回空数组，界面显示「算不出」，不给假分段。
+ *   · 距离回退或时间不前进的坏点直接跳过；跳过可能导致总时长略短，但不制造虚假分段。
+ *   · 尾段 <50 米丢弃；50 米以上单独成段并如实标注它的真实长度。
+ *
+ * @param totalDistanceM 记录里的总距离；缺省用最后一个采样点的累计距离
+ */
+export function runSplits(samples: RunSample[], totalDistanceM?: number): RunSplit[] {
+  const pts = (samples || []).filter((s) => Number.isFinite(s.t) && Number.isFinite(s.d));
+  if (pts.length < 2) return [];
+  const lastD = pts[pts.length - 1].d;
+  const end =
+    typeof totalDistanceM === 'number' && totalDistanceM > 0
+      ? Math.min(totalDistanceM, lastD)
+      : lastD;
+  if (!(end > 0)) return [];
+
+  const tAt = (targetD: number, a: RunSample, b: RunSample): number =>
+    a.t + ((targetD - a.d) / (b.d - a.d)) * (b.t - a.t);
+
+  const out: RunSplit[] = [];
+  let markD = pts[0].d;
+  let markT = pts[0].t;
+  let nextKm = 1000;
+
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1];
+    const b = pts[i];
+    // 跳点（距离回退）或时间不前进：跳过这一段，别用坏点切分
+    if (b.d <= a.d || b.t <= a.t) continue;
+    while (nextKm <= Math.min(b.d, end) + 1e-9) {
+      const tMark = tAt(nextKm, a, b);
+      out.push({ distanceM: nextKm - markD, sec: Math.max(0, tMark - markT) });
+      markD = nextKm;
+      markT = tMark;
+      nextKm += 1000;
+    }
+  }
+
+  const rest = end - markD;
+  if (rest > MIN_TAIL_M) {
+    out.push({ distanceM: rest, sec: Math.max(0, pts[pts.length - 1].t - markT) });
+  }
+  return out;
+}
+
 export function paceSecPerKm(distanceM: number, durationSec: number): number | null {
   if (!(distanceM > 0) || !(durationSec > 0)) return null;
   const km = distanceM / 1000;

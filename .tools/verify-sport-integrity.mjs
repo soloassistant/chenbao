@@ -633,6 +633,33 @@ if (app) {
     );
   }
 
+  /* ═══════════════ SI-8g：详情页真的渲染出分段 ═══════════════ */
+  putRuns([
+    {
+      id: 'run_even5k',
+      startedAt: Date.UTC(2026, 0, 6, 7, 0, 0),
+      durationSec: 1500,
+      distanceM: 5000,
+      distanceKnown: true,
+      samples: Array.from({ length: 301 }, (_, i) => ({ t: i * 5, d: (i * 5 / 1500) * 5000 })),
+      source: 'gps'
+    }
+  ]);
+  const pageSplits = renderPage();
+  const splitCard = pageSplits
+    .findAllByClass('card')
+    .find((c) => textOf(c).includes('最近一次'));
+  if (splitCard && typeof splitCard.onClick === 'function') {
+    splitCard.onClick();
+    pageSplits.render();
+  }
+  const splitText = pageSplits.allText();
+  t(
+    'SI-8g 详情页有「分段配速」块，且匀速 5 km 显示 5 段与 5\'00"',
+    splitText.includes('分段配速') && splitText.includes('5 段') && splitText.includes(`5'00"`),
+    `含标题=${splitText.includes('分段配速')} 含5段=${splitText.includes('5 段')} 含配速=${splitText.includes(`5'00"`)}`
+  );
+
   /* ═══════════════ SI-4：晨报「运动」区块（F74d） ═══════════════
    * 守两件事：
    *   (a) 快照口径 —— 无记录返回 null（不占位）、距离未知不得变成 0、
@@ -851,6 +878,62 @@ if (app) {
     'SI-7c 周目标档位覆盖 10–100 km 且不少于 8 档',
     !!optionsMatch && optionsMatch[1].split(',').length >= 8 && /\b10\b/.test(optionsMatch[1]) && /\b100\b/.test(optionsMatch[1]),
     optionsMatch ? optionsMatch[1].trim() : '找不到 options'
+  );
+
+  /* ═══════════════ SI-8：每公里分段（2026-12-03） ═══════════════
+   * 分段配速是跑步的人真正会看的数字，也是最容易「编」出来的：
+   * 采样只有 5 秒一点，必须插值求第 k 公里那一刻的秒数，而不是拿平均配速乘公里数。
+   * 守：匀速输入必须切出等长分段且各自用时正确；尾段 <50m 不留；
+   *     坏点（距离回退）不制造虚假分段；没有采样就返回空（界面明说算不出）。 */
+  const mkSamples = (totalM, totalSec, stepSec = 5) => {
+    const out = [];
+    for (let t = 0; t <= totalSec + 1e-9; t += stepSec) {
+      out.push({ t, d: (t / totalSec) * totalM });
+    }
+    return out;
+  };
+
+  const evenSplits = Sport.runSplits(mkSamples(5000, 1500), 5000);
+  t(
+    'SI-8a 匀速 5 km / 25 min ⇒ 切出 5 段，每段 1000 m、约 300 秒',
+    evenSplits.length === 5 &&
+      evenSplits.every((s) => Math.abs(s.distanceM - 1000) < 1e-6) &&
+      evenSplits.every((s) => Math.abs(s.sec - 300) <= 2),
+    `n=${evenSplits.length} ` + evenSplits.map((s) => Math.round(s.sec)).join(',')
+  );
+  t(
+    'SI-8b 分段用时之和 ≈ 总时长（不许凭空长出一段）',
+    Math.abs(evenSplits.reduce((a, s) => a + s.sec, 0) - 1500) <= 15,
+    `sum=${Math.round(evenSplits.reduce((a, s) => a + s.sec, 0))}`
+  );
+
+  const partial = Sport.runSplits(mkSamples(5200, 1560), 5200);
+  t(
+    'SI-8c 最后不足 1 km 但超过 50 m ⇒ 单独成段且长度如实（200 m）',
+    partial.length === 6 && Math.abs(partial[5].distanceM - 200) < 1e-6,
+    `n=${partial.length} tail=${partial.length ? Math.round(partial[partial.length - 1].distanceM) : '-'}m`
+  );
+
+  const tailDrop = Sport.runSplits(mkSamples(5030, 1509), 5030);
+  t(
+    'SI-8d 尾段不足 50 m ⇒ 丢弃（0.03 km 的「配速」全是采样误差）',
+    tailDrop.length === 5,
+    `n=${tailDrop.length}`
+  );
+
+  const badSamples = mkSamples(5000, 1500).slice();
+  badSamples.splice(100, 0, { t: 498, d: 1200 }); // 距离回退的坏点
+  const withBad = Sport.runSplits(badSamples, 5000);
+  t(
+    'SI-8e 距离回退的坏点被跳过，不制造虚假分段',
+    withBad.length === 5 && withBad.every((s) => Math.abs(s.distanceM - 1000) < 1e-6),
+    `n=${withBad.length}`
+  );
+
+  t(
+    'SI-8f 没有采样（补录/只有计时）⇒ 空数组，界面明说算不出',
+    Sport.runSplits([], 5000).length === 0 && Sport.runSplits([{ t: 0, d: 0 }], 0).length === 0,
+    '空输入未返回空'
   );
 
   /* ═══════════════ 汇总 ═══════════════ */

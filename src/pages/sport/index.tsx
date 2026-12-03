@@ -32,6 +32,7 @@ import {
   paceSecPerKm,
   readGoalKm,
   readRuns,
+  runSplits,
   removeRun,
   saveRun,
   shouldSample,
@@ -562,6 +563,11 @@ export default function SportPage() {
   const recordingRouteUrl = useMemo(() => routeSvgUrl(samples), [samples]);
   const detailRouteUrl = useMemo(() => (detail ? routeSvgUrl(detail.samples) : null), [detail]);
   const detailPaceUrl = useMemo(() => (detail ? paceCurveSvgUrl(detail.samples) : null), [detail]);
+  /** 每公里分段：没有采样点（补录/只有计时）时为空数组，界面明说算不出 */
+  const detailSplits = useMemo(
+    () => (detail ? runSplits(detail.samples, detail.distanceM) : []),
+    [detail]
+  );
 
   return (
     <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>
@@ -825,6 +831,35 @@ export default function SportPage() {
               </View>
             ) : (
               <Text className={styles.emptyHint}>{t('sport.curveEmpty')}</Text>
+            )}
+          </View>
+
+          {/* 每公里分段：跑步的人真正用来判断「前快后慢还是匀速」的东西。
+              只有拿到 GPS 采样才算；补录/只有计时的记录显示「算不出」，不按总时长平均编。 */}
+          <View className={styles.card}>
+            <View className={styles.cardRow}>
+              <Text className={styles.cardLabel}>{t('sport.splits')}</Text>
+              {detailSplits.length > 0 ? (
+                <Text className={styles.cardAccent}>
+                  {t('sport.splitsCount', { n: detailSplits.length })}
+                </Text>
+              ) : null}
+            </View>
+            {detailSplits.length > 0 ? (
+              detailSplits.map((sp, i) => (
+                <View key={`${i}-${sp.distanceM}`} className={styles.splitRow}>
+                  <Text className={styles.splitKm}>
+                    {sp.distanceM >= 950
+                      ? `${i + 1} km`
+                      : `${(sp.distanceM / 1000).toFixed(2)} km`}
+                  </Text>
+                  <Text className={styles.splitPace}>
+                    {formatPace(paceSecPerKm(sp.distanceM, sp.sec))}
+                  </Text>
+                </View>
+              ))
+            ) : (
+              <Text className={styles.emptyHint}>{t('sport.splitsEmpty')}</Text>
             )}
           </View>
 
