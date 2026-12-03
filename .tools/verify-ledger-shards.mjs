@@ -429,6 +429,23 @@ t('录入载荷同样取整到分（builder 与数据层同一口径）', () => 
   return (r.ok && r.payload.amount === 1.01) || `amount=${r.ok ? r.payload.amount : 'failed'}`;
 });
 
+t('历史分类被删的旧账仍可改金额（不因分类缺失被锁死）', () => {
+  // updateEntry 只在「分类/方向被改动」时校验分类存在性；
+  // 若改成无条件校验，分类一旦被删，那条旧账连金额都改不了（用户只能删掉重记）。
+  resetLedger();
+  seed(month(MONTH_NOW), [{
+    id: 'lg_legacy',
+    amount: 10,
+    kind: 'expense',
+    categoryId: 'cat_deleted_long_ago',
+    date: dayIn(MONTH_NOW, 5),
+    createdAt: '2026-11-01T00:00:00.000Z',
+    updatedAt: 1
+  }]);
+  const u = L.updateEntry('lg_legacy', { amount: 15 });
+  return (!!u && u.amount === 15) || `u=${JSON.stringify(u)}`;
+});
+
 t('同 id 的墓碑压过条目（与云端「删除胜过更新」同一口径，防复活）', () => {
   resetLedger();
   const e = L.addEntry({ amount: 30, kind: 'expense', categoryId: 'cat_food', date: dayIn(MONTH_NOW, 5) });
