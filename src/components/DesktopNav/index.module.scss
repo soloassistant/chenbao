@@ -37,7 +37,7 @@
   border-radius: 10PX;
   /* 白字在 $color-primary(#ff7a45) 上只有 2.59:1，桌面左栏 12 页全部不过 AA。
      复用主题里已有的深橙 $color-primary-strong(#c7371a)，白字约 5.27:1。 */
-  background: $color-primary-strong;
+  background: $color-brand-solid;
 }
 
 .logoText {
@@ -84,6 +84,10 @@
   display: flex;
   align-items: center;
   gap: 10PX;
+  /* 命中区：条目本体实尺寸 ≥44PX（≥748 档实测只有 38.8px：
+     文字 13PX 行高 + 上下各 9PX padding）。不用透明外扩，
+     免得相邻条目互相抢点击。 */
+  min-height: 44PX;
   border-radius: 8PX;
   cursor: pointer;
   transition: background-color 120ms ease;

@@ -20,7 +20,7 @@
  */
 import Taro from '@tarojs/taro';
 import dayjs from 'dayjs';
-import type { LedgerCategory, LedgerEntry, LedgerKind, LedgerBudget } from '../types';
+import type { LedgerCategory, LedgerEntry, LedgerKind, LedgerBudget, LedgerRecord, SyncTombstone } from '../types';
 import { buildLedgerCsv, buildLedgerExportJson, buildExportFilename } from '../utils/ledgerExport';
 
 export const LEDGER_KEYS = {
@@ -114,16 +114,56 @@ export function loadCategories(): LedgerCategory[] {
   return DEFAULT_CATEGORIES;
 }
 
+/** 活条目（不含墓碑）—— 页面/统计/导出都只看这些 */
 export function loadEntries(): LedgerEntry[] {
-  const list = readRaw<LedgerEntry[]>(LEDGER_KEYS.entries, []);
-  return Array.isArray(list) ? list.filter(isValidEntry) : [];
+  const list = readRaw<LedgerRecord[]>(LEDGER_KEYS.entries, []);
+  if (!Array.isArray(list)) return [];
+  return list.filter((e): e is LedgerEntry => isValidEntry(e));
+}
+
+/**
+ * 原始数组（**含墓碑**）—— 写路径必须用它，否则下一次写入会把删除记录抹掉。
+ *
+ * 2026-11-29（G14）：条目级合并是「两边取并集」，删除必须能传过去，
+ * 所以删除一条不是「从数组里去掉」，而是「换成一条墓碑 `{ id, deletedAt }`」。
+ */
+export function loadRecords(): LedgerRecord[] {
+  const list = readRaw<LedgerRecord[]>(LEDGER_KEYS.entries, []);
+  return Array.isArray(list) ? list : [];
+}
+
+/** 是否是墓碑（删除标记） */
+function isTombstoneRecord(e: unknown): e is SyncTombstone {
+  return !!e && typeof e === 'object' && typeof (e as { deletedAt?: unknown }).deletedAt === 'number';
+}
+
+/**
+ * 把「本次删除掉的条目」写成墓碑，其余条目（含历史墓碑）原样保留。
+ * 为什么不直接 filter 掉：另一台设备还留着这条，直接删会让它在合并时**复活**。
+ */
+function withTombstone(records: LedgerRecord[], id: string, deletedAt: number): LedgerRecord[] {
+  const out: LedgerRecord[] = [];
+  let marked = false;
+  for (const r of records) {
+    const rid = r && typeof r === 'object' ? (r as { id?: unknown }).id : undefined;
+    if (rid === id && !isTombstoneRecord(r)) {
+      out.push({ id, deletedAt });
+      marked = true;
+      continue;
+    }
+    out.push(r);
+  }
+  if (!marked) out.push({ id, deletedAt });
+  return out;
 }
 
 /** 条目结构校验：老数据/手改storage/云同步回来的脏数据都要挡掉，
- *  否则渲染时会因缺字段崩（LedgerEntry 全字段都是必需的）。 */
+ *  否则渲染时会因缺字段崩（LedgerEntry 全字段都是必需的）。
+ *  墓碑（删除标记）**不是**条目：一律挡掉，否则会被当成 0 元支出混进统计。 */
 export function isValidEntry(e: unknown): e is LedgerEntry {
   if (!e || typeof e !== 'object') return false;
   const o = e as Record<string, unknown>;
+  if (typeof o.deletedAt === 'number') return false; // 墓碑
   if (typeof o.id !== 'string' || !o.id) return false;
   if (typeof o.amount !== 'number' || !Number.isFinite(o.amount) || o.amount <= 0) return false;
   if (o.kind !== 'expense' && o.kind !== 'income') return false;
@@ -131,6 +171,9 @@ export function isValidEntry(e: unknown): e is LedgerEntry {
   if (!isValidLedgerDate(o.date)) return false;
   if (typeof o.createdAt !== 'string') return false;
   if (o.note !== undefined && typeof o.note !== 'string') return false;
+  // 2026-11-29（P0-B）：externalId 是去重的首选键，脏数据（不是字符串）会让键变成 "[object Object]"
+  // ⇒ 两条不同的账被判成同一笔。脏的挡掉，不让它进统计。
+  if (o.externalId !== undefined && typeof o.externalId !== 'string') return false;
   return true;
 }
 
@@ -156,6 +199,19 @@ export interface AddEntryPayload {
   categoryId: string;
   note?: string;
   date?: string;
+  /**
+   * 外部交易号（支付宝/微信账单里的「交易单号」「商户订单号」等）。
+   *
+   * ★ 2026-11-29（P0-B）：这个字段**必须落库**，否则导入的去重键在写盘后就丢了：
+   *   导入时的首选去重键是「交易号」，但改前 addEntry 落库的字段只有
+   *   id/amount/kind/categoryId/note/date/createdAt/updatedAt —— **不含 externalId**。
+   *   ⇒ 首次导入后本机条目只剩「同日同额」键，再解析同一份文件仍是「交易号」键
+   *   ⇒ 键永不相等 ⇒ 同一份账单重复导入会把**全部条目再写一遍**（收入/支出翻倍，
+   *   预算假超支，且没有撤销入口）。实测 reimportSameBill: count=3 / duplicates=0。
+   *
+   *   手记的账没有这个号 ⇒ 不传即可（不写这个 key）。
+   */
+  externalId?: string;
 }
 
 /** 新增一笔。返回落库后的条目，校验不过返回 null（调用方负责提示）。 */
@@ -172,16 +228,23 @@ export function addEntry(payload: AddEntryPayload): LedgerEntry | null {
   const date = payload.date ?? dayjs().format('YYYY-MM-DD');
   if (!isValidLedgerDate(date)) return null;
   const note = typeof payload.note === 'string' ? payload.note.trim().slice(0, 100) : '';
+  // 2026-11-29（P0-B）：外部交易号要**落库**（见 AddEntryPayload 的说明：
+  // 不落库 ⇒ 重复导入时去重键对不上 ⇒ 同一份账单被写两遍）。
+  const externalId = typeof payload.externalId === 'string' ? payload.externalId.trim().slice(0, 64) : '';
   const entry: LedgerEntry = {
     id: newId('lg'),
     amount: Math.round(amount * 100) / 100,
     kind: payload.kind,
     categoryId: cat.id,
     ...(note ? { note } : {}),
+    ...(externalId ? { externalId } : {}),
     date,
-    createdAt: new Date().toISOString()
+    createdAt: new Date().toISOString(),
+    // 2026-11-29（G14）：条目级合并凭据。没有它，跨设备合并只能按「整键谁新谁赢」，
+    // 于是另一台设备记一笔账就会把本机整个账本换掉。
+    updatedAt: Date.now()
   };
-  const list = loadEntries();
+  const list = loadRecords();
   if (!writeRaw(LEDGER_KEYS.entries, [entry, ...list])) return null;
   return entry;
 }
@@ -190,10 +253,12 @@ export function updateEntry(
   id: string,
   patch: Partial<Pick<LedgerEntry, 'amount' | 'categoryId' | 'note' | 'date'>>
 ): LedgerEntry | null {
-  const list = loadEntries();
-  const idx = list.findIndex((e) => e.id === id);
+  // 2026-11-29（G14）：用**原始数组**（含墓碑）改，不能用 loadEntries() ——
+  // 后者过滤掉了墓碑，一改就把删除记录抹了（删除会复活）。
+  const list = loadRecords();
+  const idx = list.findIndex((e) => e.id === id && !isTombstoneRecord(e));
   if (idx < 0) return null;
-  const prev = list[idx];
+  const prev = list[idx] as LedgerEntry;
   const amount = patch.amount === undefined ? prev.amount : Number(patch.amount);
   if (!Number.isFinite(amount) || amount <= 0) return null;
   if (patch.date !== undefined && !isValidLedgerDate(patch.date)) return null;
@@ -210,7 +275,9 @@ export function updateEntry(
     amount: Math.round(amount * 100) / 100,
     categoryId,
     date: patch.date === undefined ? prev.date : patch.date,
-    ...(note ? { note } : {})
+    ...(note ? { note } : {}),
+    // 2026-11-29（G14）：改动即刷新条目时间戳，条目级合并才知道「这一条更新了」
+    updatedAt: Date.now()
   };
   const out = [...list];
   out[idx] = next;
@@ -218,10 +285,17 @@ export function updateEntry(
   return next;
 }
 
+/**
+ * 删除一条：**写墓碑，不直接抹掉**（2026-11-29 G14）。
+ *
+ * 为什么改：条目级合并是「两边取并集」。直接抹掉的话，另一台设备还留着这条，
+ * 合并后它又回来了（用户看到「删了又复活」）。墓碑把「这条被删了」一起同步过去。
+ * 读侧（loadEntries）会过滤掉墓碑 ⇒ 界面照常看不到它。
+ */
 export function removeEntry(id: string): boolean {
-  const list = loadEntries();
-  if (!list.some((e) => e.id === id)) return false;
-  return writeRaw(LEDGER_KEYS.entries, list.filter((e) => e.id !== id));
+  const list = loadRecords();
+  if (!list.some((e) => e.id === id && !isTombstoneRecord(e))) return false;
+  return writeRaw(LEDGER_KEYS.entries, withTombstone(list, id, Date.now()));
 }
 
 /** 保存预算；storage 写失败返回 null（调用方必须提示，不能假装已保存）。 */

@@ -59,6 +59,15 @@ const BROWSER = new Map([
   // 用 CDP 驱动真 Chrome 把页面渲染出来、量每个文字元素「计算样式 + alpha 合成背景」对比度；
   // 渲染后的计算样式与 DOM 几何只有真浏览器能造出来，变异框架改不动它依赖的浏览器行为 ⇒ 浏览器类豁免。
   ['verify-contrast-render.mjs', 'CDP 驱动真 Chrome 真实渲染后量每个文字元素对比度（渲染计算样式，Node 里造不出来）'],
+  // 2026-11-24：输入框对齐巡检，同样靠真实渲染后的 DOM 几何（rect / 计算内边距），
+  // Node 里造不出来 ⇒ 浏览器类豁免；变异场景在 verify-inputs 的 INPUT_MUTATION 自检里。
+  ['verify-inputs.mjs', 'CDP 驱动真 Chrome 量输入框几何（rect/计算样式，Node 里造不出来）'],
+  // 2026-11-25：文字重叠门禁 —— 需要真实布局（rect + overflow 裁剪），Node 里造不出来。
+  ['verify-overlap.mjs', 'CDP 驱动真 Chrome 量文字可见矩形与两两重叠（渲染布局，Node 里造不出来）'],
+  // 2026-11-28：命中区门禁原先登记在下面的 BROWSER 豁免表里（它整体要真 Chrome）。
+//   现在它**有**变异覆盖了（.tools/mutations-touch-clip.mjs，只量 library@768 + learn@768
+//   两个键，约 17 秒，不必跑完整 27 页 × 6 档）⇒ 按 C1 规则「已被变异覆盖的要从豁免表移出」，
+//   这里把它从豁免表移出。完整跑仍需要 Chrome（.tools/cdp-probe.mjs）。
 ]);
 
 // ── 承认的缺口：纯静态、可变异，但还没配。**上限锁死**，只许减不许增 ──
@@ -117,7 +126,9 @@ for (const f of mutFiles) {
       typeof c.cmd === 'string' && c.cmd.length > 0 &&
       c.from !== c.to;
     if (!shapeOk) badShape.push(`${f}: ${c.label || '(无 label)'}`);
-    const target = (String(c.cmd || '').match(/\.tools\/[\w.-]+\.(mjs|js)/) || [])[0];
+      // 2026-11-27：正则补上 cjs —— .cjs 也是真实的 harness（verify-intel-degraded-semantics.cjs
+      //   就是 .cjs），旧正则只认 mjs|js ⇒ 指向 .cjs 的 cmd 会被误判成"harness 不存在"。
+      const target = (String(c.cmd || '').match(/\.tools\/[\w.-]+\.(mjs|js|cjs)/) || [])[0];
     if (!target || !fs.existsSync(path.join(ROOT, target))) badCmd.push(`${f}: ${c.label} → ${c.cmd}`);
   }
 }

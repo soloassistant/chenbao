@@ -92,7 +92,7 @@ export default [
     //   只在通过它之后才会执行，改别处都绕不开它。
     label: 'selectForUser 忽略偏好（退回纯时间倒序）',
     file: 'cloudfunctions/webSearch/index.js',
-    from: '  if (!prefTags.length) return sorted.slice(0, max);',
+    from: '  if (!prefTags.length) return diversify(cjkFirst(sorted), max);',
     to: '  return sorted.slice(0, max);',
     cmd: 'node .tools/verify-pref-selection.js'
   },
@@ -153,14 +153,21 @@ export default [
     label: '付费卡底色改回浅橙渐变（卡内 14 处文字掉到 1.1–2.6）',
     file: 'src/pages/mine/index.module.scss',
     // 锚点必须带下一行 border-radius：只写 background 那行会同时命中 .fbSubmit（本轮新增的反馈提交按钮）
-    from: '  background: var(--brand-strong, #{$color-primary-strong});\n  border-radius: $radius-lg;',
+    from: '  background: var(--dm-brand-solid, var(--brand-strong, #{$color-primary-strong}));\n  border-radius: $radius-lg;',
     to: '  background: $color-sub-gradient;\n  border-radius: $radius-lg;',
     cmd: 'node .tools/verify-contrast-strong.mjs'
   },
   {
+    label: 'thumbUrl 丢掉 hash（注释承诺保留）',
+    file: 'src/utils/imageUrl.ts',
+    from: 'return `${base}@${w}w_${h}h_1c.webp${query}${hash}`;',
+    to: 'return `${base}@${w}w_${h}h_1c.webp${query}`;',
+    cmd: 'node .tools/verify-image-url.mjs'
+  },
+  {
     label: '首启同意按钮改回 --brand（每个新用户第一个按钮 2.59:1）',
     file: 'src/components/ConsentGate/index.module.scss',
-    from: 'background: var(--brand-strong, #{$color-primary-strong});',
+    from: 'background: var(--dm-brand-solid, var(--brand-strong, #{$color-primary-strong}));',
     to: 'background: var(--brand, #{$color-primary});',
     cmd: 'node .tools/verify-contrast-strong.mjs'
   },
@@ -225,7 +232,7 @@ export default [
     // 哪条变红：J19 .dangerText 白底 ≥4.5。
     label: '删除类文案改回 #E5484D（白底 3.91）',
     file: 'src/pages/mine/index.module.scss',
-    from: '所以压深不换色系。\n  color: #cc2e34;',
+    from: '所以压深不换色系。\n  color: var(--dm-danger-text, #cc2e34);',
     to: '所以压深不换色系。\n  color: #E5484D;',
     cmd: 'node .tools/verify-contrast-strong.mjs'
   },
@@ -255,7 +262,7 @@ export default [
     // 哪条变红：J22。
     label: '空态主行动按钮底色改回 $color-primary（白字 2.59）',
     file: 'src/components/EmptyState/index.module.scss',
-    from: '  background: $color-primary-strong;',
+    from: '  background: $color-brand-solid;',
     to: '  background: $color-primary;',
     cmd: 'node .tools/verify-contrast-strong.mjs'
   },

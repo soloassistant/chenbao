@@ -12,11 +12,13 @@
  *   3. p20 的「通知提醒 / 每天 7:30 推送晨报」——浏览器通知只能在页面存活时发，
  *      App 关掉就收不到。开关保留（它控制的是"要不要提醒"），但副标题如实写清边界。
  */
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { View, Text, Switch } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import { useT } from '@/store/language';
 import { brandVars, useThemeStore } from '@/store/theme';
+import { useEscapeKey } from '@/hooks/useHotkeys';
+import { lockBackgroundScroll } from '@/utils/scrollRestore';
 // 标记读写拆到 ./state：入口只需要布尔，不该因此把整屏组件与样式拉进入口 chunk
 import { markOnboarded } from './state';
 import styles from './index.module.scss';
@@ -51,6 +53,8 @@ const STEPS = [
   { n: 3, titleKey: 'onb.s3.title', descKey: 'onb.s3.desc' }
 ] as const;
 
+const isWeapp = process.env.TARO_ENV === 'weapp';
+
 export default function Onboarding({ onDone }: OnboardingProps) {
   const t = useT();
   const { theme } = useThemeStore();
@@ -59,6 +63,8 @@ export default function Onboarding({ onDone }: OnboardingProps) {
   // 但浏览器还没给权限时如果也显示"开"，用户会以为提醒已经生效 —— 那是个假开关。
   // 只有「权限已授予 且 偏好没关」才算真的开着。
   const [remind, setRemind] = useState(() => {
+    // H5 没有定时推送（无 SW / 无 web push）⇒ 默认就是关，别再让用户以为开了。
+    if (!isWeapp) return false;
     if (readSettings().morningReminderEnabled === false) return false;
     if (typeof window === 'undefined') return false;
     const N = (window as unknown as { Notification?: typeof Notification }).Notification;
@@ -80,6 +86,12 @@ export default function Onboarding({ onDone }: OnboardingProps) {
         setRemind(false);
         patchSettings({ morningReminderEnabled: false });
         setPermHint('');
+        return;
+      }
+      if (!isWeapp) {
+        // 网页版：不申请通知权限（申请了也不会有人按时推送），只解释清楚。
+        setRemind(false);
+        setPermHint(t('onb.remindH5'));
         return;
       }
       const N = typeof window !== 'undefined' ? (window as unknown as { Notification?: typeof Notification }).Notification : undefined;
@@ -119,7 +131,33 @@ export default function Onboarding({ onDone }: OnboardingProps) {
     patchSettings({ voiceEnabled: next });
   }, []);
 
+  /**
+   * Esc = 跳过引导（2026-11-29 补）。
+   *
+   * 产品语义判断：**引导是可跳过的** —— 第 1 步右上角就有「跳过」，
+   * 第 2 步底部有「稍后再说」，两条路径都会调 `finish()`（写 onboarded 标记 + 退出）。
+   * 所以 Esc 归到「跳过」这一侧：它不给用户任何按钮之外的额外能力，
+   * 只是把已有的「跳过」做成键盘可达。
+   *
+   * ⚠️ 与 PromptModal 的区别（别照抄）：
+   *   · PromptModal 是**输入型弹层**，点背景 = 取消是行业惯例，遮罩可点；
+   *   · Onboarding 是**引导层**，产品上允许跳过，但**点背景不关**是有意的 ——
+   *     引导要一次讲完，点遮罩误触就丢掉引导体验。
+   *   两者都接 Esc，但语义不同：PromptModal 的 Esc = 取消输入，
+   *   Onboarding 的 Esc = 跳过（等价于点「跳过」）。
+   */
+  useEscapeKey(finish, true);
+
+  /**
+   * 引导层是全屏的，背景页面不该还能滚（改前行为：引导开着时
+   * 遮罩下的页面仍能被滚轮带着走）。锁在弹层挂载期间生效，卸载即恢复。
+   */
+  useEffect(() => {
+    return lockBackgroundScroll();
+  }, []);
+
   return (
+    // ⚠️ 遮罩**故意没有 onClick**：点背景不关引导（见上面 useEscapeKey 处的说明）。
     <View className={styles.mask} style={brandVars(theme)}>
       <View className={styles.panel}>
         {/* 顶部动作：第 1 步可跳过，第 2 步可回上一步 */}
@@ -167,7 +205,7 @@ export default function Onboarding({ onDone }: OnboardingProps) {
               <Text className={styles.bellIcon}>🔔</Text>
             </View>
             <Text className={styles.titleCenter}>{t('onb.step2Title')}</Text>
-            <Text className={styles.leadCenter}>{t('onb.step2Lead')}</Text>
+            <Text className={styles.leadCenter}>{isWeapp ? t('onb.step2Lead') : t('onb.step2LeadH5')}</Text>
 
             <View className={styles.settingCard}>
               <View className={styles.settingRow}>
@@ -175,7 +213,11 @@ export default function Onboarding({ onDone }: OnboardingProps) {
                   <Text className={styles.settingTitle}>{t('onb.remind')}</Text>
                   <Text className={styles.settingDesc}>{t('onb.remindDesc')}</Text>
                 </View>
-                <Switch checked={remind} color='#ff7a45' onChange={(e) => toggleRemind(!!e.detail.value)} />
+                {isWeapp ? (
+                  <Switch checked={remind} color='#ff7a45' onChange={(e) => toggleRemind(!!e.detail.value)} />
+                ) : (
+                  <Text className={styles.settingDesc}>{t('onb.remindH5')}</Text>
+                )}
               </View>
               <View className={styles.settingDivider} />
               <View className={styles.settingRow}>

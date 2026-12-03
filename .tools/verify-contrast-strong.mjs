@@ -108,8 +108,9 @@ try {
   ok('A3 brandVars 注入 --brand-strong', /--brand-strong['"]?\s*:\s*theme\.strong/.test(theme));
 
   const scss = read('src/styles/theme.scss');
-  ok('A4 theme.scss 定义 $color-primary-strong', /\$color-primary-strong\s*:\s*#c7371a/i.test(scss));
-  ok('A5 theme.scss 定义 $color-secondary-strong', /\$color-secondary-strong\s*:\s*#3560b8/i.test(scss));
+  // 2026-11-20：token 改为 var(--dm-*, 浅色回退)，断言认回退值，保证浅色语义不变。
+  ok('A4 theme.scss 定义 $color-primary-strong', /\$color-primary-strong\s*:\s*(?:var\([^,]+,\s*#c7371a\)|#c7371a)/i.test(scss));
+  ok('A5 theme.scss 定义 $color-secondary-strong', /\$color-secondary-strong\s*:\s*(?:var\([^,]+,\s*#3560b8\)|#3560b8)/i.test(scss));
   // $color-text-disabled 必须保持原值：theme.scss 注释明确禁用态有意豁免对比度，
   // 改它会削弱「禁用」的视觉语义。修法是逐点改误用处，不是改变量。
   ok('A6 $color-text-disabled 保持 #c9cdd4（禁用态豁免是有意设计，不许顺手改变量）', /\$color-text-disabled\s*:\s*#c9cdd4/i.test(scss));
@@ -253,12 +254,13 @@ try {
 // ============ G. 三页补 brandVars（消除回退蓝与主题橙不一致） ============
 console.log('\nG 组 三页根节点注入 brandVars');
 for (const [file, marker] of [
-  ['src/pages/library/index.tsx', 'styles.page} style={brandVars(theme)}'],
-  ['src/pages/inbox/index.tsx', 'styles.page} style={brandVars(theme)}'],
-  ['src/pages/learn/index.tsx', 'styles.page} style={brandVars(theme)}']
+  ['src/pages/library/index.tsx', 'style={brandVars(theme'],
+  ['src/pages/inbox/index.tsx', 'style={brandVars(theme'],
+  ['src/pages/learn/index.tsx', 'style={brandVars(theme']
 ]) {
   try {
-    ok(`G ${file.split('/').slice(-2)[0]} 根 View 注入 brandVars`, read(file).includes(marker));
+    const src = read(file);
+    ok(`G ${file.split('/').slice(-2)[0]} 根 View 注入 brandVars`, src.includes(marker) && src.includes('styles.page'));
   } catch (e) {
     ok(`G ${file} 读取失败`, false);
   }
@@ -312,7 +314,7 @@ try {
 // ============ I. 订阅记录：三态分明 + 云端通道（2026-10-27 改走 WorkBuddy 云） ============
 try {
   const src = read('src/pages/membership/index.tsx');
-  const lang = read('src/store/language.ts');
+  const lang = read('src/store/language.ts') + read('src/store/language.en.ts');
   const svc = read('src/services/cloudOrders.ts');
 
   ok('I2 渲染分支区分 ordersError 与 orders.length===0', /ordersError && orders\.length === 0/.test(src));
@@ -382,8 +384,9 @@ try {
   ok('K3 条目正文保持 secondary 色 + medium 字重（醒目但不抢导语层级）',
     textBlocks.length > 0 && textBlocks.some((b) => b.includes('$color-text-secondary') && b.includes('$font-weight-medium')));
   const shareBlocks = blocksOf(scss, 'shareBtn');
-  ok('K4 分享按钮热区 min-height: 88rpx（≥44px，修遗留「热区 32/44px」；原 library 分享按钮行高约 20px 点不中）',
-    shareBlocks.length > 0 && shareBlocks.some((b) => b.includes('min-height: 88rpx')));
+  ok('K4 分享按钮热区 ≥44px（88rpx 或 44PX；320 档 88rpx 只有 37.5px，故允许真实 px）',
+    shareBlocks.length > 0 &&
+      shareBlocks.some((b) => b.includes('min-height: 44PX') || b.includes('min-height: 88rpx')));
 } catch (e) {
   ok('K 组读取失败: ' + e.message, false);
 }
@@ -396,18 +399,23 @@ try {
 console.log('\nJ 组 巡检实测白字过淡 → 品牌深色');
 const J_POINTS = [
   ['src/components/ConsentGate/index.module.scss', 'consentAgree', '--brand-strong', '首启同意按钮（每个新用户第一个按钮）'],
-  ['src/pages/learnCommunity/index.module.scss', 'postButton', 'color-primary-strong', '社区发布'],
+  ['src/pages/learnCommunity/index.module.scss', 'postButton', '$color-brand-solid', '社区发布'],
   ['src/pages/inbox/index.module.scss', 'extractButton', '--brand-strong', 'AI 提取'],
   ['src/pages/mine/index.module.scss', 'subCard', '--brand-strong', '付费卡底（卡内 14 处文字）'],
   // 2026-11-10：真实渲染门禁在登录屏逮到的 3 处橙底 2.59:1（浅橙 #ff7a45 白字/勾选符未达 AA），
   // 改 strong 变体 #c7371a（5.26:1）。静态清单补锁，否则下次回归仍漏。
-  ['src/pages/login/index.module.scss', 'codeBtn', '$color-primary-strong', '获取验证码按钮底色（白字压浅橙 2.59:1）'],
+  ['src/pages/login/index.module.scss', 'codeBtn', '$color-brand-solid', '获取验证码按钮底色（白字压浅橙 2.59:1）'],
   ['src/pages/login/index.module.scss', 'privacyBox', '$color-primary-strong', '隐私勾选符（☐ 压白卡 2.59:1）'],
   ['src/pages/login/index.module.scss', 'rememberBox', '$color-primary-strong', '记住登录勾选符（☑ 压白卡 2.59:1）'],
   // 2026-11-10：真实渲染门禁第二轮在登录屏又逮到 2 处 4.32:1（卡片半透叠 .screen 桃色渐变，真实底色≈#FFEAE1；
   // $color-text-tertiary(#657080) 压它 4.32:1 未达 AA 4.5）；改 secondary(#4e5969)≈6.1:1。静态清单补锁。
   ['src/pages/login/index.module.scss', 'privacyText', '$color-text-secondary', '隐私说明（tertiary 压桃色底 4.32:1）'],
-  ['src/pages/login/index.module.scss', 'rememberHint', '$color-text-secondary', '记住登录提示（tertiary 压桃色底 4.32:1）']
+  ['src/pages/login/index.module.scss', 'rememberHint', '$color-text-secondary', '记住登录提示（tertiary 压桃色底 4.32:1）'],
+  // 2026-11-19：papers 选中单元的文字压在 .unitChipActive 的 rgba(199,55,26,.08) 底上
+  // （叠白卡后 rgb(246,231,223)），$color-primary-strong 实测 4.36:1 未达 AA；
+  // 换本页专用加深色 #a82c13 后 5.74:1。两处（单元号 14.6px / 单元名 11.4px）都要锁。
+  ['src/pages/papers/index.module.scss', 'unitCodeActive', '$paper-active-ink', '真题库选中单元号（4.36:1 → 5.74:1）'],
+  ['src/pages/papers/index.module.scss', 'unitNameActive', '$paper-active-ink', '真题库选中单元名（4.36:1 → 5.74:1）']
 ];
 for (const [file, cls, expect, why] of J_POINTS) {
   try {
@@ -594,7 +602,13 @@ try {
 //   · learn / learnCommunity 的 .footerText 拿禁用灰当**内容**色 → #c9cdd4 压 #f7f8fa = 1.50
 try {
   const themeScss = read('src/styles/theme.scss');
-  const varOf = (name) => (new RegExp(`\\$${name}\\s*:\\s*(#[0-9a-f]{6})`, 'i').exec(themeScss) || [])[1];
+  const varOf = (name) => {
+    const raw = (new RegExp(`\\$${name}\\s*:\\s*([^;]+);`, 'i').exec(themeScss) || [])[1];
+    if (!raw) return undefined;
+    // token 现在是 var(--dm-*, #hex)，取回退值参与浅色对比度计算
+    const hex = /#[0-9a-f]{6}/i.exec(raw);
+    return hex ? hex[0] : undefined;
+  };
   const strong = varOf('color-primary-strong');
   const tertiary = varOf('color-text-tertiary');
   const pageBg = varOf('color-bg-page');
@@ -605,7 +619,7 @@ try {
     `J22 EmptyState .action 白字底 ≥4.5（$color-primary-strong ${strong} = ${strong ? contrastOf('#ffffff', strong).toFixed(2) : '?'}:1；原 $color-primary 2.59）`,
     // ⚠️ 必须用 (?!-) 负向前瞻：`\$color-primary\b` 里的 \b 在 `-` 前也成立，
     // 于是 `$color-primary-strong` 会被判成「还在用 primary」—— 子串误匹配的老坑。
-    Boolean(strong) && action.includes('$color-primary-strong') && !/\$color-primary(?!-)/.test(action) &&
+    Boolean(strong) && (action.includes('$color-primary-strong') || action.includes('$color-brand-solid')) && !/\$color-primary(?!-)/.test(action) &&
       contrastOf('#ffffff', strong) >= 4.5
   );
 
@@ -624,6 +638,90 @@ try {
   );
 } catch (e) {
   ok('J22/J23/J24 读取失败: ' + e.message, false);
+}
+
+// ============ J25 – J27. 会员页法务告知（2026-11-19 深红卡实测 1.05:1，等于不可见） ============
+// .subCard 底色是 --brand-strong，卡内 .payLegalText / .payLegalLink / .renewNoAuto
+// 原来分别是 $color-text-tertiary(#657080 → 1.05:1) 和 var(--brand,#FF7A45 → 2.04:1)。
+// 「订阅前请阅读 / 用户协议 / 隐私政策 / 到期不自动扣费」读不清 =「已阅读并同意」不成立，
+// 所以改纯白（白压 #C7371A = 5.26:1）。这里锁两件事：
+//   ① 三个类必须用法务白字，不许退回 tertiary / 裸 --brand；
+//   ② 四套主题的 strong 档压白字都必须 ≥4.5 —— 只锁「文件里写了白」是假绿：
+//      有人把 strong 往浅里调，白字照样掉下去，而旧断言仍然绿。
+try {
+  const mineScss = stripComments(read('src/pages/mine/index.module.scss'));
+  for (const cls of ['payLegalText', 'payLegalLink', 'renewNoAuto']) {
+    const blocks = blocksOf(mineScss, cls);
+    ok(
+      `J25 ${cls} 用法务白字（原 tertiary/brand 压深红卡仅 1.05 / 2.04:1）`,
+      blocks.length > 0 &&
+        blocks.some((b) => b.includes('$color-text-white')) &&
+        blocks.every((b) => !b.includes('$color-text-tertiary') && !/\$color-primary(?!-)/.test(b))
+    );
+  }
+
+  const themeSrc = read('src/store/theme.ts');
+  const strongs = [...themeSrc.matchAll(/strong:\s*'(#[0-9a-f]{6})'/gi)].map((m) => m[1]);
+  ok(`J26 四套主题 strong 档齐（${strongs.length}/4）`, strongs.length === 4);
+  for (const s of strongs) {
+    const r = contrastOf('#ffffff', s);
+    ok(`J26 白字压 strong ${s} = ${r.toFixed(2)}:1 ≥4.5`, r >= 4.5);
+  }
+
+  // 位置守卫（按文档顺序，不是严格 JSX 嵌套）：条款夹在 .subCard 与支付按钮之间。
+  // 一旦有人把 .payLegal 挪到卡外白底上，白字就再次消失。
+  const tsx = read('src/pages/membership/index.tsx');
+  const iCard = tsx.indexOf('styles.subCard');
+  const iLegal = tsx.indexOf('styles.payLegal');
+  const iButton = tsx.indexOf('styles.subButtonRow');
+  ok(
+    'J27 membership .payLegal 仍夹在 .subCard 与支付按钮之间（挪到白底上白字会消失）',
+    iCard >= 0 && iLegal > iCard && iButton > iLegal
+  );
+} catch (e) {
+  ok('J25/J26/J27 读取失败: ' + e.message, false);
+}
+
+// ============ J28. AI 合规提示：error 色承载文字必须走 error-strong ============
+// 2026-11-19 真实渲染实测：.panelNoticeText 的 $color-error(#f53f3f) 压 8% 红底
+// （rgba(245,63,63,.08) 叠页面底 = #f9e7e2）只有 3.34:1，压页面底 3.44:1。
+// 这条是「深度合成-AI 问答」类目要求的全程固定提示，读不清 = 浅色隐藏。
+// 断言不只判「写了 error-strong」——还按当前蒙版比例与页面底重算一遍，防止有人
+// 把蒙版加深/页面底调深后文字又掉线，而「字符串还在」的旧断言照样绿。
+try {
+  const ai = stripComments(read('src/components/AiAssistant/index.module.scss'));
+  const notice = blockOf(ai, 'panelNotice');
+  const text = blockOf(ai, 'panelNoticeText');
+  ok(
+    'J28 AiAssistant .panelNoticeText 用 $color-error-strong（原 $color-error 3.34:1）',
+    Boolean(text) && text.includes('$color-error-strong') && !/\$color-error(?!-)/.test(text)
+  );
+  const themeSrc = read('src/styles/theme.scss');
+  const m = /rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)/.exec(notice || '');
+  const fallbackHex = (name) => {
+    const raw = (new RegExp(`\\$${name}\\s*:\\s*([^;]+);`, 'i').exec(themeSrc) || [])[1];
+    if (!raw) return undefined;
+    const h = /#[0-9a-f]{6}/i.exec(raw);
+    return h ? h[0] : undefined;
+  };
+  const pageHex = fallbackHex('color-bg-page');
+  const errStrongHex = fallbackHex('color-error-strong');
+  if (m && pageHex && errStrongHex && text && text.includes('$color-error-strong')) {
+    const a = parseFloat(m[4]);
+    const p = hexRGB(pageHex);
+    const bg = {
+      r: Math.round(+m[1] * a + p.r * (1 - a)),
+      g: Math.round(+m[2] * a + p.g * (1 - a)),
+      b: Math.round(+m[3] * a + p.b * (1 - a))
+    };
+    const bgHex = '#' + [bg.r, bg.g, bg.b].map((v) => v.toString(16).padStart(2, '0')).join('');
+    const r = contrastOf(errStrongHex, bgHex);
+    ok(`J28 提示文字 ${errStrongHex} 压 8% 红底 ${bgHex} = ${r.toFixed(2)}:1 ≥4.5`, r >= 4.5);
+  } else {
+    ok('J28 底色/文字色无法解析（.panelNotice 蒙版、页面底或 error-strong 缺失）', false);
+  }
+} catch (e) {
+  ok('J28 读取失败: ' + e.message, false);
 }
 
 console.log('──────────────────────────────────────────────────────────');

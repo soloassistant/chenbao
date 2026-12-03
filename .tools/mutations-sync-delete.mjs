@@ -11,8 +11,9 @@ export default [
   {
     label: '接收端忽略墓碑（另一端旧数据复活）',
     file: 'src/services/cloudSync.ts',
-    from: '      const base = row.key.slice(0, -TOMBSTONE_SUFFIX.length);',
-    to: '      const base = row.key.slice(0, -TOMBSTONE_SUFFIX.length); continue; /* MUT: ignore tombstone */',
+    // 两处同名解构：带上「墓碑分支」这一行才唯一
+    from: 'if (row.key.endsWith(TOMBSTONE_SUFFIX)) {\n      const base = row.key.slice(0, -TOMBSTONE_SUFFIX.length);',
+    to: 'if (row.key.endsWith(TOMBSTONE_SUFFIX)) {\n      const base = row.key.slice(0, -TOMBSTONE_SUFFIX.length); continue; /* MUT: ignore tombstone */',
     cmd: 'node .tools/verify-sync-delete.mjs'
   },
   {

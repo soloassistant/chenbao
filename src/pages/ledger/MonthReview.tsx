@@ -69,7 +69,7 @@ export default function MonthReview({ entries }: { entries: LedgerEntry[] }) {
       style={{
         margin: '8px 0 0',
         padding: '10px 12px',
-        background: 'var(--card-bg, #fff)',
+        background: 'var(--dm-bg-card, #fff)',
         border: '1px solid var(--card-border, rgba(0,0,0,0.06))',
         borderRadius: '10px',
       }}
@@ -79,6 +79,7 @@ export default function MonthReview({ entries }: { entries: LedgerEntry[] }) {
           fontSize: '13px',
           lineHeight: '1.6',
           padding: '4px 12px',
+          minHeight: '44px',
           margin: 0,
           background: 'transparent',
           border: 'none',

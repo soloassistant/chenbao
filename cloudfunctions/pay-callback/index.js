@@ -8,11 +8,22 @@
  *   - 抖音：HTTP 触发器 POST JSON → event.body 为 JSON 字符串 → handleDouyin()
  *
  * 安全要素（每个通道都必须做到）：
- *   1. 验签（支付宝/抖音自己验；微信：带签名头必须验签，原生回调靠来源校验）
- *   2. 要素一致性校验（orderId, 金额, 状态）
+ *   1. 验签（支付宝/抖音自己验；微信：原生回调靠「平台来源 + 平台投递形态 + 平台业务结果」，
+ *      HTTP 直投必须验签 —— 三者都拿不到 ⇒ 一律拒绝）
+ *   2. 要素一致性校验（orderId, 金额, 状态)
  *   3. 幂等（检查订单当前状态再更新）
  *   4. 回写：orders.status→paid + users.expiredAt 延长 + 早鸟标记
  *   5. 返回通道期望的响应格式（success/fail 文本、HTTP 200/400/500）
+ *
+ * ⚠️ 微信通道的 fail-open（2026-11-29 P1，已修）：
+ *   改前 `if (sig.present && !sig.valid)` —— 事件不带 Wechatpay 签名头就**直接放行**；
+ *   改前 `if (event.resultCode && event.resultCode !== 'SUCCESS')` —— **省略 resultCode 即跳过**。
+ *   而 pay-callback **必须**挂 HTTP 触发器（支付宝/抖音的异步通知经由它进来），
+ *   控制台的 HTTP 触发器把 JSON body 合并进 event 顶层 ⇒ 构造
+ *     {"payment":{"paySign":"x"},"outTradeNo":"ord_xxx","totalFee":690}
+ *   就能命中微信分支 ⇒ resolveWechatAmountFen 直接采信 event.totalFee
+ *   ⇒ 订单置 paid + 发放订阅（0 元订阅）。
+ *   对照：支付宝（缺公钥 → 400）、抖音（缺公钥 → 400）都是 fail-closed，**只有微信是 fail-open**。
  */
 
 const cloud = require('wx-server-sdk');
@@ -29,11 +40,23 @@ const cfg = {
   alipaySellerId: process.env.PAY_ALIPAY_SELLER_ID || '',        // 可选：收款商户 PID，配置了就必须一致
   douyinPublicKey: process.env.PAY_DY_PUBLIC_KEY || '',          // 抖音支付平台证书公钥（验签）
   douyinEncryptKey: process.env.PAY_DY_ENCRYPT_KEY || '',       // 接口加密密钥（AES-256-GCM 解密）
-  wechatPlatformKey: process.env.PAY_WX_PLATFORM_PUBLIC_KEY || '' // 微信支付平台证书公钥（有签名头时必验）
+  wechatPlatformKey: process.env.PAY_WX_PLATFORM_PUBLIC_KEY || '', // 微信支付平台证书公钥（HTTP 直投验签时必验）
+  // 微信回调可信来源白名单的**追加**项（逗号分隔）。默认名单见 WX_TRUSTED_SOURCES。
+  // 为什么留这个口子：原生回调的 SOURCE 取值以**平台实际下发**为准（官方枚举是 'wx_paycallback'），
+  // 线上实测到别的取值时，改环境变量即可补白名单，不必改代码重发版。
+  wechatTrustedSources: String(process.env.PAY_WX_TRUSTED_SOURCES || '')
+    .split(',').map((s) => s.trim()).filter(Boolean)
 };
 
 // 微信回调的可信来源（云开发平台触发）。小程序客户端 callFunction 的 SOURCE 恒为 wx_client。
-const WX_TRUSTED_SOURCES = ['wx_server', 'wx_trigger', 'wx_cloudpay'];
+// ⚠️ 'wx_paycallback' 是官方 getWXContext 文档里「微信支付回调」的 SOURCE 取值 ——
+//    改前的白名单**漏了它**，按官方枚举原生 cloudPay 回调会被来源校验误拒（微信通道等于全灭）。
+//    这里补上，并保留历史上写进去的值做兼容（平台实际下发哪个以线上日志为准，
+//    另一个取值可用环境变量 PAY_WX_TRUSTED_SOURCES 追加）。
+const WX_TRUSTED_SOURCES = ['wx_paycallback', 'wx_trigger', 'wx_server', 'wx_cloudpay'];
+
+/** 「终端发起」的来源：后面站着一个人，可以随手构造 event ⇒ 一律拒绝 */
+const WX_TERMINAL_SOURCES = ['wx_client', 'wx_devtools', 'wx_localdebug', 'wx_crawler'];
 
 /** 微信侧签名头允许的时间偏差（秒），防重放 */
 const WX_SIGN_MAX_SKEW_S = 300;
@@ -78,28 +101,45 @@ function detectChannel(event) {
 // ========== 1. 微信 cloudPay 回调 ==========
 // A1 缺陷（最严重）：原实现只要 event.payment.paySign 存在就认微信通道（客户端
 // callFunction 可伪造），且微信分支 amountFen 恒为 undefined 直接跳过金额比对。
+//
+// ⚠️ A1-④（2026-11-29 P1，fail-open → fail-closed）：
+//   改前有两处「缺省即放行」的判据：
+//     · `if (sig.present && !sig.valid)` —— 事件不带 Wechatpay 签名头（present=false）就直接放行；
+//     · `if (event.resultCode && event.resultCode !== 'SUCCESS')` —— 省略 resultCode 就跳过检查。
+//   支付宝/抖音通道是 fail-closed（缺公钥直接 400），**只有微信是 fail-open**。
+//   现在改成：**拿不到「平台投递」证据 ⇒ 一律拒绝**。
+//   三处证据缺一不可（理由见下面各函数的注释）：
+//     ① 服务端上下文来源可信（assertWechatPlatformInvocation）；
+//     ② 投递形态可信（verifyWechatNotify：原生回调无 HTTP 信封 / HTTP 直投必须验签）；
+//     ③ 平台业务结果为成功（resultCode 严格等于 'SUCCESS'）。
 async function handleWeChat(event) {
   // ① 来源校验：必须在任何写库动作之前。客户端 callFunction 拿不到可信来源。
   assertWechatPlatformInvocation();
 
-  // ② 验签：请求携带了 Wechatpay 签名头就必须验过；失败直接拒绝、不写库。
+  // ② 平台投递证据 + 验签（fail-closed）：判定不通过 ⇒ 拒绝，不写库。
+  //    改前是 `if (sig.present && !sig.valid)`（没有签名头 ⇒ 放行），现在没有「放行」分支。
   const sig = verifyWechatNotify(event);
-  if (sig.present && !sig.valid) {
-    console.warn('[wechat] 验签失败，拒绝处理:', sig.reason);
-    return { code: -1, message: 'fail', error: 'wechat signature invalid: ' + sig.reason };
+  if (!sig.ok) {
+    console.warn('[wechat] 平台投递校验未通过，拒绝处理:', sig.reason);
+    return { code: -1, message: 'fail', error: 'wechat notify rejected: ' + sig.reason };
   }
 
   const orderId = event.outTradeNo || event.out_trade_no;
   const transactionId = event.transactionId || event.transaction_id;
   if (!orderId) throw new Error('微信回调缺少 outTradeNo');
 
-  // 非付款成功事件：按平台约定返回成功，但不写库
-  if (event.resultCode && event.resultCode !== 'SUCCESS') {
-    console.log('[wechat] 非付款成功事件 resultCode=', event.resultCode);
+  // ③ 平台业务结果：**严格**等于 'SUCCESS' 才算付款成功。
+  //    改前是 `if (event.resultCode && event.resultCode !== 'SUCCESS')` ⇒ **省略 resultCode 即放行**。
+  //    原生 cloudPay 回调由平台投递、平台已验签，业务结果字段必然齐全（付款成功时 resultCode=SUCCESS）；
+  //    缺字段 ⇒ 这条通知不是平台投递的（伪造/形态不对）⇒ 按失败处理、不写库。
+  //    真漏发的订单走主动查单补发（queryOrder / reconcileEntitlementRollbacks）——
+  //    宁可漏发不可错发。
+  if (event.resultCode !== 'SUCCESS') {
+    console.warn('[wechat] resultCode 非 SUCCESS（缺失按失败处理），不入账:', event.resultCode);
     return { code: 0, message: 'success', data: { ignored: true } };
   }
 
-  // ③ 金额：回调字段或主动查单 total_fee（单位分），不一致由 confirmOrderPaid 拒绝
+  // ④ 金额：回调字段或主动查单 total_fee（单位分），不一致由 confirmOrderPaid 拒绝
   const amountFen = await resolveWechatAmountFen(event, orderId);
 
   const result = await confirmOrderPaid({
@@ -114,28 +154,65 @@ async function handleWeChat(event) {
 }
 
 /**
- * A1-① 调用来源校验。
- * 平台回调由云开发服务端触发：SOURCE 非 wx_client、且没有终端用户 OPENID。
- * 小程序客户端 callFunction：SOURCE === 'wx_client' 且必带 OPENID ⇒ 一律拒绝。
+ * A1-① 调用来源校验（fail-closed）。
+ *
+ * 平台回调由云开发服务端触发：SOURCE 是**平台来源**（非空 + 在白名单里），且不带终端用户身份。
+ * 小程序客户端 callFunction：SOURCE === 'wx_client' ⇒ 一律拒绝。
+ *
+ * ⚠️ 改前这里是 fail-open 的：`source=''` 与「无来源但带 OPENID」都能一路放行 ——
+ *    而 **HTTP 触发器恰好就是 source=''、OPENID=''**（没有任何微信上下文）⇒
+ *    任何人都能直接打这个云函数进微信分支。现在要求来源**非空且可信**。
  */
 function assertWechatPlatformInvocation() {
   const ctx = cloud.getWXContext() || {};
   const source = String(ctx.SOURCE || '');
-  if (source === 'wx_client') {
+  // SOURCE 跟随调用链传递，可能是 'wx_client,scf' 这种链式值 ⇒ 按逗号分段判，不能精确等于
+  const parts = source.split(',').map((s) => s.trim()).filter(Boolean);
+
+  // ① 终端来源（客户端 / IDE / 爬虫）：后面站着一个人，可以随手构造 event ⇒ 一律拒绝
+  if (source === 'wx_client' || parts.some((p) => WX_TERMINAL_SOURCES.includes(p))) {
     throw new Error('[wechat] 拒绝小程序客户端直接调用支付回调');
   }
-  if (!source && ctx.OPENID) {
+  // ② 没有平台来源特征（source='' —— HTTP 触发器就是这种形态）却带着终端用户身份 ⇒ 拒绝
+  if (!parts.length && ctx.OPENID) {
     throw new Error('[wechat] 拒绝带用户 OPENID 的非平台来源调用支付回调');
   }
-  if (source && !WX_TRUSTED_SOURCES.includes(source)) {
+  // ③ 来源必须**非空**：source='' 说明「说不清是谁调的」（HTTP 触发器就是这种形态）⇒ 拒绝
+  if (!parts.length) {
+    throw new Error('[wechat] 拒绝无来源特征的调用（平台回调必有 SOURCE）');
+  }
+  // ④ 来源必须在白名单里。'scf'（云函数调云函数）只允许作为链上的第二段，不能单独成立：
+  //    本仓没有任何云函数会把用户入参转发给 pay-callback，单独成立就等于给内部调用开了后门。
+  const trusted = WX_TRUSTED_SOURCES.concat(cfg.wechatTrustedSources);
+  const hasTrusted = parts.some((p) => trusted.includes(p));
+  const hasUnknown = parts.some((p) => !trusted.includes(p) && p !== 'scf');
+  if (!hasTrusted || hasUnknown) {
     throw new Error('[wechat] 拒绝非白名单来源调用支付回调: ' + source);
   }
+  // ⑤ 带终端用户 OPENID 的调用**不在**这里拒：
+  //    平台回调形态下 OPENID 可能非空（拿不准，见门禁报告的「无法本机验证」一节），
+  //    真正的判别力在 ①③④ —— 客户端来源与 HTTP 触发器都进不来。
+  //    （改前的「带 OPENID 就拒」只在**没有来源**时生效，保留原语义。）
 }
 
 /**
- * A1-② 微信支付 v3 平台签名验签：签名串 = timestamp\nnonce\nbody\n。
- * 原生 cloudPay 回调由平台验签后传入、不带 HTTP 头（present=false），此时由来源校验兜底；
- * 只要带了签名头（HTTP 触发器直投），就必须验签通过。
+ * A1-② 微信支付的「平台投递」判定 + v3 平台签名验签（fail-closed）。
+ *
+ * ## 两种投递形态，为什么必须分开判
+ *
+ * A. **原生 cloudPay 回调**（微信支付平台 → 云开发内部链路 → 本函数）
+ *    · 平台**已经**验过签，事件里**没有** HTTP 信封字段（没有 body/headers/httpMethod/…），
+ *      业务字段直接挂在 event 顶层（payment / outTradeNo / transactionId / resultCode…）。
+ *    · 服务端上下文 SOURCE 是平台来源（官方取值 'wx_paycallback'）—— 见 assertWechatPlatformInvocation。
+ *    · 平台自己的业务结果字段 resultCode 付款成功时必然是 'SUCCESS' —— 见 handleWeChat。
+ *
+ * B. **HTTP 触发器直投**（控制台 HTTP 访问服务 → 本函数；支付宝/抖音的异步通知也走这条路）
+ *    · 事件**一定**带 HTTP 信封字段（body/headers/httpMethod/path/requestContext…）——
+ *      攻击者能伪造 body 里的业务字段，但**抹不掉触发器自己加的信封字段**。
+ *    · 没有 Wechatpay 签名头 ⇒ 无从验签 ⇒ 一律拒绝（**改前就是在这里放行的**）。
+ *    · 带了 Wechatpay 签名头 ⇒ 必须用平台公钥验签通过才收（公钥没配 ⇒ 拒绝，fail-closed）。
+ *
+ * 返回 { ok, reason }：调用方一律先判 !ok 就拒绝，**没有「ok=false 也放行」的分支**。
  */
 function verifyWechatNotify(event) {
   const headers = event.headers || event.header || {};
@@ -147,27 +224,57 @@ function verifyWechatNotify(event) {
   const signature = pick('Wechatpay-Signature');
   const timestamp = pick('Wechatpay-Timestamp');
   const nonce = pick('Wechatpay-Nonce');
-  if (!signature && !timestamp && !nonce) return { present: false, valid: false, reason: 'no-sign-headers' };
-  if (!signature || !timestamp || !nonce) return { present: true, valid: false, reason: 'missing-sign-headers' };
-  if (!cfg.wechatPlatformKey) return { present: true, valid: false, reason: 'platform-key-not-configured' };
 
-  const tsNum = Number(timestamp);
-  if (!Number.isFinite(tsNum) || Math.abs(Date.now() / 1000 - tsNum) > WX_SIGN_MAX_SKEW_S) {
-    return { present: true, valid: false, reason: 'timestamp-out-of-range' };
+  // ① HTTP 直投且带签名头 ⇒ 必须验签通过（微信支付 v3 的异步通知就是这么进来的）
+  if (signature || timestamp || nonce) {
+    if (!signature || !timestamp || !nonce) return { ok: false, reason: 'signature invalid: missing-sign-headers' };
+    if (!cfg.wechatPlatformKey) return { ok: false, reason: 'signature invalid: platform-key-not-configured' };
+
+    const tsNum = Number(timestamp);
+    if (!Number.isFinite(tsNum) || Math.abs(Date.now() / 1000 - tsNum) > WX_SIGN_MAX_SKEW_S) {
+      return { ok: false, reason: 'signature invalid: timestamp-out-of-range' };
+    }
+
+    const body = Buffer.isBuffer(event.body) ? event.body.toString('utf-8') : String(event.body || '');
+    const message = `${timestamp}\n${nonce}\n${body}\n`;
+    try {
+      const verifier = crypto.createVerify('RSA-SHA256');
+      verifier.update(message, 'utf8');
+      verifier.end();
+      const valid = verifier.verify(formatPemPublicKey(cfg.wechatPlatformKey), signature, 'base64');
+      return valid
+        ? { ok: true, reason: 'signature-verified' }
+        : { ok: false, reason: 'signature invalid: signature-mismatch' };
+    } catch (e) {
+      console.warn('[wechat] 验签异常:', e.message);
+      return { ok: false, reason: 'signature invalid: verify-error' };
+    }
   }
 
-  const body = Buffer.isBuffer(event.body) ? event.body.toString('utf-8') : String(event.body || '');
-  const message = `${timestamp}\n${nonce}\n${body}\n`;
-  try {
-    const verifier = crypto.createVerify('RSA-SHA256');
-    verifier.update(message, 'utf8');
-    verifier.end();
-    const valid = verifier.verify(formatPemPublicKey(cfg.wechatPlatformKey), signature, 'base64');
-    return { present: true, valid: !!valid, reason: valid ? 'ok' : 'signature-invalid' };
-  } catch (e) {
-    console.warn('[wechat] 验签异常:', e.message);
-    return { present: true, valid: false, reason: 'verify-error' };
+  // ② 没有签名头 ⇒ 只可能是原生 cloudPay 回调。
+  //    判据：事件里**不能有** HTTP 触发器的信封字段 —— 那是「经 HTTP 网关进来」的痕迹，
+  //    原生回调不会有；攻击者能伪造 body，但抹不掉这些信封字段。
+  if (hasHttpTriggerEnvelope(event)) {
+    return { ok: false, reason: 'http-trigger-delivery: 事件带 HTTP 触发器信封字段，不是原生 cloudPay 回调' };
   }
+  return { ok: true, reason: 'platform-delivery' };
+}
+
+/**
+ * HTTP 触发器信封字段：出现任意一个 ⇒ 这条请求是经 HTTP 网关进来的。
+ *
+ * 为什么这组字段可信（攻击者伪造不了）：它们是**触发器自己加**的，
+ * 攻击者只能控制 body 里的业务字段，改不了、也删不掉这些信封字段。
+ * 支付宝/抖音通道正是靠 event.body 认出「HTTP 触发器进来的通知」⇒ 同一个信封。
+ */
+const HTTP_TRIGGER_ENVELOPE_KEYS = [
+  'httpMethod', 'headers', 'header', 'multiValueHeaders', 'body',
+  'path', 'queryStringParameters', 'requestContext', 'isBase64Encoded'
+];
+
+function hasHttpTriggerEnvelope(event) {
+  if (!event || typeof event !== 'object') return false;
+  return HTTP_TRIGGER_ENVELOPE_KEYS.some((k) => Object.prototype.hasOwnProperty.call(event, k));
 }
 
 /**

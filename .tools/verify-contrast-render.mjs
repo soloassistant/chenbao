@@ -23,7 +23,7 @@
  *       CHROME_BIN=/path/to/chrome                                # 显式指定 Chrome
  * 退出码: 0 = 全绿（或环境不足 SKIP）；1 = 有对比度未达标；2 = harness 自身出错
  *
- * 环境不足时 SKIP（exit 0，不伪造红）：--no-browser / 没有 dist / 找不到 Chrome。
+ * 环境不足时 SKIP（exit 2，不伪造绿）：--no-browser / 没有 dist / 找不到 Chrome。
  * CI 步骤负责装好 Chrome + 构建 dist，使这扇门真正生效。
  */
 import fs from 'node:fs';
@@ -31,11 +31,18 @@ import path from 'node:path';
 import http from 'node:http';
 import os from 'node:os';
 import { spawn } from 'node:child_process';
+import { resolveChrome } from './lib/chrome.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const DIST = path.join(ROOT, 'dist');
 const NO_BROWSER = process.argv.includes('--no-browser');
 const SELF_TEST = process.argv.includes('--self-test');
+// 产物缺失：显式 SKIP（exit 2），不要把 ENOENT 抛成一屏栈
+if (!NO_BROWSER && !fs.existsSync(path.join(ROOT, 'dist', 'index.html'))) {
+  console.log('SKIP：dist/index.html 不存在，先构建再跑（exit 2）');
+  process.exit(2);
+}
+const THEME = (process.argv.find((a) => a.startsWith('--theme=')) || '--theme=light').split('=')[1];
 const vpArg = (process.argv.find((a) => a.startsWith('--viewport=')) || '--viewport=1280x900').split('=')[1];
 const [VW, VH] = vpArg.split('x').map(Number);
 const isWin = process.platform === 'win32';
@@ -50,36 +57,7 @@ function assert(name, cond, detail = '') {
   else fail++;
 }
 
-/* ─── Chrome 路径：CHROME_BIN 优先；否则按平台猜常见位置 ─── */
-function resolveChrome() {
-  if (process.env.CHROME_BIN && fs.existsSync(process.env.CHROME_BIN)) return process.env.CHROME_BIN;
-  if (isWin) return 'C:\\Users\\geral\\.agent-browser\\browsers\\chrome-154.0.8037.92\\chrome.exe';
-  for (const p of [
-    '/usr/bin/google-chrome',
-    '/usr/bin/google-chrome-stable',
-    '/usr/bin/chromium',
-    '/usr/bin/chromium-browser',
-    `${os.homedir()}/.cache/ms-playwright/chromium-*/chrome-linux/chrome`,
-  ]) {
-    // 支持末尾通配（playwright 版本号未知）
-    if (p.includes('*')) {
-      const dir = path.dirname(p);
-      const base = path.basename(p).replace('*', '');
-      try {
-        const hit = fs.readdirSync(dir).find((f) => f.startsWith(base.replace(/\*$/, '')) || f.includes('chromium'));
-        if (hit) {
-          const full = path.join(dir, hit, 'chrome-linux', 'chrome');
-          if (fs.existsSync(full)) return full;
-        }
-      } catch { /* ignore */ }
-      continue;
-    }
-    if (fs.existsSync(p)) return p;
-  }
-  return null;
-}
-
-/* ─── 颜色解析器（来自上游 _color.mjs 的 COLOR_INIT，注入页面后提供 window.__dsRGBA） ─── */
+/* ─── 颜色解析器（注入页面后提供 window.__dsRGBA） ─── */
 function COLOR_INIT() {
   let cx = null;
   const memo = new Map();
@@ -115,16 +93,17 @@ function COLOR_INIT() {
 }
 const COLOR_INIT_SRC = `(${COLOR_INIT.toString()})();`;
 
-/* ─── 页面内测量函数（返回未达标的文字元素列表） ─── */
-function measurePage() {
+/* ─── 页面内共用的颜色数学（文本对比度与**焦点环**对比度必须用同一套） ──────────────
+ * 以前 compose()/lin()/L()/ratio()/bgContrast() 都是 measurePage() 的闭包私有变量，
+ * 焦点环那组拿不到 ⇒ 提到 window.__dsMath 上。两处断言（文本 4.5:1 / 焦点环 3.0:1）
+ * 用**同一套** alpha 合成 + WCAG 相对亮度，两个数才能互相印证；
+ * 也不要在焦点环那边另写一套近似实现（那会让两个阈值失去可比性）。
+ */
+function defineMath() {
   const toRGBA = (s) => window.__dsRGBA(s);
   const lin = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
   const L = (c) => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
   const ratio = (a, b) => { const l1 = L(a), l2 = L(b), hi = Math.max(l1, l2), lo = Math.min(l1, l2); return (hi + 0.05) / (lo + 0.05); };
-  // 沿 DOM 向上合成背景；遇渐变（background-image）则按「最差档」估算——
-  // 文字可能压在渐变任一位置，故取与文字对比度最低的那一档 stop，避免漏报真问题。
-  // ⚠️ 只读 backgroundColor 会漏掉渐变按钮（文字实际压在 background-image 上），
-  // 上游 measure_render.mjs 也有此局限；这里补上渐变解析。
   /** 把「上→下」的一串背景层叠成最终底色。
    *  ⚠️ 2026-11-11 修一个**合成顺序** bug：原来每层都用「当前层压已有 base」叠，
    *  而遍历是从元素自身**往上**走 ⇒ 祖先那层不透明底色把子层的半透明底直接盖掉了。
@@ -140,7 +119,12 @@ function measurePage() {
     }
     return base;
   };
-  function bgContrast(textCol, el) {
+  /** 沿 DOM 向上合成背景，返回**候选底色数组**（遇渐变则每个 stop 一档）。
+   *  文字可能压在渐变的任一位置 ⇒ 取与前景色对比度最低的那一档 stop，避免漏报真问题。
+   *  ⚠️ 只读 backgroundColor 会漏掉渐变按钮（文字实际压在 background-image 上），
+   *  上游 measure_render.mjs 也有此局限；这里补上渐变解析。
+   */
+  function bgCandidates(el) {
     const stack = [];
     let n = el;
     while (n) {
@@ -151,14 +135,11 @@ function measurePage() {
           .concat((bi.match(/#[0-9a-f]{3,8}/gi) || []).map(toRGBA).filter(Boolean));
         if (stops.length) {
           const base = compose(stack);
-          let worst = Infinity;
-          let worstBase = base;
+          const out = [];
           for (const s of stops) {
-            const comp = [s[0] * s[3] + base[0] * (1 - s[3]), s[1] * s[3] + base[1] * (1 - s[3]), s[2] * s[3] + base[2] * (1 - s[3])];
-            const r = ratio(textCol, comp);
-            if (r < worst) { worst = r; worstBase = comp; }
+            out.push([s[0] * s[3] + base[0] * (1 - s[3]), s[1] * s[3] + base[1] * (1 - s[3]), s[2] * s[3] + base[2] * (1 - s[3])]);
           }
-          return { ratio: worst, base: worstBase }; // 渐变不透明，向上不再看
+          return out; // 渐变不透明，向上不再看
         }
       }
       const c = toRGBA(cs.backgroundColor);
@@ -168,9 +149,25 @@ function measurePage() {
       }
       n = n.parentElement;
     }
-    const base = compose(stack);
-    return { ratio: ratio(textCol, base), base };
+    return [compose(stack)];
   }
+  /** 在候选底色里挑「与前景色对比度最低」的那一档 */
+  function bgContrast(fg, el) {
+    const cands = bgCandidates(el);
+    let worst = Infinity, worstBase = cands[0] || [255, 255, 255];
+    for (const c of cands) {
+      const r = ratio(fg, c);
+      if (r < worst) { worst = r; worstBase = c; }
+    }
+    return { ratio: worst, base: worstBase };
+  }
+  window.__dsMath = { toRGBA, lin, L, ratio, compose, bgCandidates, bgContrast };
+}
+const MATH_SRC = `(${defineMath.toString()})();`;
+
+/* ─── 页面内测量函数（返回未达标的文字元素列表） ─── */
+function measurePage() {
+  const { toRGBA, ratio, compose, bgContrast } = window.__dsMath;
   const out = [];
   for (const el of document.querySelectorAll('*')) {
     const tag = el.tagName;
@@ -178,6 +175,8 @@ function measurePage() {
     if (el.closest('[disabled], [aria-disabled="true"], [data-contrast-ignore]')) continue;
     const direct = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim().length);
     if (!direct) continue;
+    // 纯 emoji 不适用 color 对比度（字形自带颜色），继续按 color 判会产生假阳性
+    if (/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+$/u.test((el.textContent || '').trim())) continue;
     const cs = getComputedStyle(el);
     if (cs.visibility === 'hidden' || +cs.opacity === 0) continue;
     const box = el.getBoundingClientRect();
@@ -208,6 +207,152 @@ function measurePage() {
 }
 const MEASURE_SRC = `(${measurePage.toString()})()`;
 
+/* ─── 把焦点落到一个可交互元素上（页面内） ──────────────────────────────────────
+ * 为什么不用「一直按 Tab」去找：登录墙/桌面导航会占掉大半 Tab 顺序（实测 40 次 Tab
+ * 仍在登录页的按钮上），且落在哪儿不确定 ⇒ 每次测的元素可能不是同一个。
+ * 做法：先按一次真 Tab 键**建立键盘模态**（Chrome 的 :focus-visible 启发式：
+ *   最近一次交互是键盘 ⇒ 程序化 focus() 的元素也匹配 :focus-visible），
+ *   再把焦点直接落到「第一个可见的可交互元素」上（优先带主题变量的容器里的）。
+ */
+function focusThemeElement() {
+  const visible = (el) => {
+    const r = el.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) return false;
+    const cs = getComputedStyle(el);
+    return cs.visibility !== 'hidden' && cs.display !== 'none';
+  };
+  const all = [...document.querySelectorAll('[data-pressable], input, textarea, button, select, [tabindex]')].filter(visible);
+  // 优先落在「带主题变量」的容器里（页面根 View 的行内样式里有 --brand/--brand-strong）：
+  // 只有这种元素上的焦点环颜色才真的随主题变。
+  const themed = all.filter((el) => el.closest && el.closest('[style*="--brand"]'));
+  const pool = themed.length ? themed : all;
+  for (const el of pool) {
+    el.focus();
+    if (document.activeElement === el) {
+      const cls = typeof el.className === 'string' && el.className ? '.' + el.className.split(' ')[0] : '';
+      return { ok: true, tag: el.tagName + cls, themed: themed.length > 0, candidates: pool.length };
+    }
+  }
+  return { error: 'no-focusable-element', candidates: pool.length };
+}
+
+/* ─── 焦点环测量（页面内）───────────────────────────────────────────────────────
+ * 焦点环是「非文本 UI 组件/状态指示」，适用 WCAG 2.2 §1.4.11 Non-text Contrast：
+ * 与**相邻颜色**的对比度 ≥3:1（普通文本的 4.5:1 不适用 —— 焦点环不是文字）。
+ *
+ * 背景取法（决定「相邻颜色」是谁）：
+ *   outline-offset < 0  ⇒ 环画在元素**内**，背后是**元素自身**的背景链；
+ *   outline-offset ≥ 0  ⇒ 环画在元素**外**，背后是**父元素**的背景链。
+ * （改 outline-offset 救不了本次的问题：这 5 处元素背景都是 transparent，内外两侧
+ *   背后是同一块页面底 ⇒ 对比度不变；而对「自身有实心底」的元素改内侧反而更差。）
+ *
+ * 本函数同时给出两个数：
+ *   · live  —— **真实渲染**出来的焦点环（dist 产物里那条规则）与其背景的比值；
+ *   · rows  —— src/app.scss 里**声明**的焦点环色，在四套主题下解析后与同一背景的比值。
+ *     声明值放回浏览器里解析（var() 链由浏览器算），所以这一组不依赖构建产物是否最新，
+ *     能独立回答「这个颜色在任何主题下够不够 3:1」。
+ */
+function measureFocusRing(opts) {
+  const { toRGBA, ratio, bgCandidates } = window.__dsMath;
+  const el = document.activeElement;
+  if (!el || el === document.body || el === document.documentElement) {
+    return { error: 'no-active-element' };
+  }
+  const cs = getComputedStyle(el);
+  const style = cs.outlineStyle;
+  const widthPx = parseFloat(cs.outlineWidth) || 0;
+  const offsetPx = parseFloat(cs.outlineOffset) || 0;
+  const colorCss = cs.outlineColor;
+  const ring = toRGBA(colorCss);
+  if (!ring) return { error: 'outline-color-unparsed', colorCss };
+
+  /** 某个偏移语义下的「相邻底色」：offset<0 看元素自身，否则看父元素 */
+  const bgFor = (off, fg) => {
+    const target = off < 0 ? el : (el.parentElement || el);
+    const cands = bgCandidates(target);
+    let worst = Infinity, worstBase = cands[0] || [255, 255, 255];
+    for (const c of cands) {
+      const r = ratio(fg, c);
+      if (r < worst) { worst = r; worstBase = c; }
+    }
+    return { ratio: worst, base: worstBase };
+  };
+
+  const live = bgFor(offsetPx, ring);
+
+  // 探针元素：把声明的颜色表达式交给浏览器解析（var(--brand-strong, #c7371a) 这类链）
+  // ⚠️ 探针必须挂在**焦点元素所在的上下文**里（el.parentElement），不能挂 body：
+  //    --brand/--brand-strong 是页面根 View 的行内样式（brandVars），body 上没有 ——
+  //    挂错地方解析出来的就是回退色，测出来的对比度是假的。
+  const host = el.parentElement || el;
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:absolute;left:-99999px;top:0;width:1px;height:1px;pointer-events:none';
+  host.appendChild(probe);
+  const resolveColor = (expr) => {
+    probe.style.color = '';
+    probe.style.color = expr;
+    const css = getComputedStyle(probe).color;
+    return { css, rgba: toRGBA(css) };
+  };
+  const rows = [];
+  for (const t of opts.themes) {
+    for (const d of opts.declared) {
+      for (const k of Object.keys(t.vars)) probe.style.setProperty(k, t.vars[k]);
+      const r = resolveColor(d.color);
+      const bg = r.rgba ? bgFor(d.offset, r.rgba) : { ratio: null, base: [255, 255, 255] };
+      rows.push({
+        theme: t.id, mode: t.mode, rule: d.rule, expr: d.color,
+        color: r.css, offset: d.offset, width: d.width,
+        ratio: bg.ratio, bg: bg.base.map(Math.round)
+      });
+    }
+  }
+  // 「当前页面主题」下解析出的声明色（用于与真实渲染色比对：改了 src 没重建会不一致）
+  // ⚠️ 必须先撤掉探针上的主题覆盖，否则拿到的是上一轮循环留下的那套主题变量。
+  for (const k of Object.keys(opts.themes[0] ? opts.themes[0].vars : {})) probe.style.removeProperty(k);
+  const current = resolveColor(opts.declared[0] ? opts.declared[0].color : '');
+  const currentBg = current.rgba ? bgFor(offsetPx, current.rgba) : { ratio: null, base: [255, 255, 255] };
+  probe.remove();
+
+  const cls = typeof el.className === 'string' && el.className ? '.' + el.className.split(' ')[0] : '';
+  return {
+    tag: (el.tagName + cls).slice(0, 44),
+    label: (el.getAttribute && el.getAttribute('aria-label')) || '',
+    // hasThemeVars：这个焦点元素在**带主题变量的容器**里（页面根 View 的行内样式里有
+    //   --brand/--brand-strong，来自 brandVars()）。
+    //   只有落在这种元素上，焦点环的颜色才真的随主题变（桌面导航/登录页没有主题变量，
+    //   焦点环只会取字面回退色 ⇒ 量到的对比度与主题无关）。
+    hasThemeVars: !!(el.closest && el.closest('[style*="--brand"]')),
+    style, width: widthPx, offset: offsetPx, color: colorCss,
+    ratio: live.ratio, bg: live.base.map(Math.round),
+    currentColor: current.css, currentRatio: currentBg.ratio,
+    // dbg：命中的 outline 规则（排查「到底是哪条规则给了这个颜色」时用）
+    dbg: (() => {
+      const matched = [];
+      try {
+        for (const sheet of document.styleSheets) {
+          let rules;
+          try { rules = sheet.cssRules; } catch (e) { continue; }
+          for (const r of rules) {
+            if (!r.selectorText || !r.style) continue;
+            if (!/outline/.test(r.style.cssText)) continue;
+            let hit = false;
+            try { hit = el.matches(r.selectorText); } catch (e) { /* 选择器不合法 */ }
+            if (hit) matched.push(r.selectorText + ' { ' + r.style.cssText.slice(0, 120) + ' }');
+          }
+        }
+      } catch (e) { /* 跨域样式表读不到 */ }
+      return { matched: matched.slice(0, 6), hostVars: (() => {
+        const h = el.closest && el.closest('[style*="--brand"]');
+        if (!h) return '(no themed host)';
+        const c = getComputedStyle(h);
+        return '--brand=' + (c.getPropertyValue('--brand') || '').trim() + ' --brand-strong=' + (c.getPropertyValue('--brand-strong') || '').trim();
+      })() };
+    })(),
+    rows
+  };
+}
+
 /* ─── 默认测量页：tabBar 5 个公开页（免登录墙），全局 DesktopNav 对比度在这几页都暴露 ─── */
 const DEFAULT_PAGES = [
   'pages/briefing/index',
@@ -216,19 +361,95 @@ const DEFAULT_PAGES = [
   'pages/calendar/index',
   'pages/mine/index',
 ];
-const TARGET_PAGES = (process.env.CONTRAST_PAGES || DEFAULT_PAGES.join(',')).split(',').map((s) => s.trim()).filter(Boolean);
+// 暗色默认扫**全部路由**：浅色只挑 5 页控时间，但暗色是整站风险（2026-11-25
+// 实测 27 页里有 14 页的按钮/卡片用的是「白底+白字」，只扫 5 页漏掉 40+ 处）。
+const ALL_PAGES = (() => {
+  try {
+    const cfg = fs.readFileSync(path.join(ROOT, 'src', 'app.config.ts'), 'utf8');
+    return [...cfg.matchAll(/'pages\/([A-Za-z0-9]+)\/index'/g)].map((m) => `pages/${m[1]}/index`);
+  } catch {
+    return DEFAULT_PAGES;
+  }
+})();
+const TARGET_PAGES = (
+  process.env.CONTRAST_PAGES || (THEME === 'dark' ? ALL_PAGES.join(',') : DEFAULT_PAGES.join(','))
+).split(',').map((s) => s.trim()).filter(Boolean);
 
-console.log('真实渲染对比度门禁 (verify:contrast-render)');
-console.log('──────────────────────────────────────────────────────────');
+/* ─── 焦点环专项（2026-11-28）─────────────────────────────────────────────────
+ * 焦点环属于「非文本 UI 组件/状态指示」，适用 WCAG 2.2 §1.4.11 Non-text Contrast：
+ * 与相邻颜色的对比度必须 ≥3:1（不是普通文本的 4.5:1）。
+ *
+ * 2026-11-28 真 Chrome 实测（改前）：焦点环用 `var(--brand, #c7371a)`，
+ * 浅色下压页面底 #faf6f0 只有 **2.402:1**（压纯白 2.586:1）⇒ 四套主题里
+ * sunrise 2.586 / forest 2.777 / sakura 2.891 三套浅色不达标，ocean 3.230 只贴线；
+ * 深色下反而有 7.16:1（问题只在浅色）。改用 --brand-strong 后四套主题均 ≥4.49:1。
+ *
+ * 覆盖页面（明确列出，不靠「默认那 5 页里碰运气」）：
+ *   · briefing —— 顶部是**渐变**头（bgCandidates 会拆成多档 stop，取最差档）；
+ *   · library  —— 大量**卡片**（焦点环落在卡片上，背景是卡片底而非页面底）；
+ *   · mine     —— 页面里混着浅色块与品牌色块（背景最杂的一页）。
+ * 其中 mine 是浅色下「--brand 与 --brand-strong 差别最大」的代表性页面（品牌色块多）。
+ */
+const FOCUS_RING_PAGES = ['pages/briefing/index', 'pages/library/index', 'pages/mine/index'];
 
-if (NO_BROWSER) {
-  console.log('（--no-browser：跳过真实渲染测量）');
-  process.exit(0);
+/** 从 src/app.scss 解析焦点环规则（颜色表达式 / 宽度 / 偏移）。
+ *  与 .tools/verify-a11y-keyboard.mjs 里的同名解析保持一致口径（那边是静态门禁，
+ *  这边要拿颜色表达式丢回浏览器里解析 var() 链）。 */
+function parseFocusRingRules(scss) {
+  const s = scss.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+  const out = [];
+  const re = /([^{}]*focus-visible[^{}]*)\{([^{}]*)\}/g;
+  for (const m of s.matchAll(re)) {
+    const body = m[2];
+    const sh = /(^|[;{])\s*outline:\s*([^;}]+)/.exec(body);
+    const lw = /outline-width:\s*([^;}]+)/.exec(body);
+    const ls = /outline-style:\s*([^;}]+)/.exec(body);
+    const lc = /outline-color:\s*([^;}]+)/.exec(body);
+    const off = /outline-offset:\s*([^;}]+)/.exec(body);
+    let width = NaN, style = null, color = null;
+    if (sh) {
+      const p = /^(\d+(?:\.\d+)?)(PX|px|rpx)?\s+([A-Za-z-]+)\s+(.+)$/i.exec(sh[2].trim());
+      if (p) { width = parseFloat(p[1]); style = p[3]; color = p[4].trim(); }
+    } else {
+      if (lw) width = parseFloat(lw[1]);
+      if (ls) style = ls[1].trim();
+      if (lc) color = lc[1].trim();
+    }
+    if (!Number.isFinite(width) || !color) continue;
+    out.push({
+      rule: m[1].trim().split('\n').pop().trim(),
+      color, width, style,
+      offset: off ? parseFloat(off[1]) : 0
+    });
+  }
+  return out;
 }
-if (!fs.existsSync(path.join(DIST, 'index.html'))) {
-  console.log('（没有 dist/index.html：跳过，先构建。本门禁需要构建产物才能渲染。）');
-  process.exit(0);
+
+/** 从 src/store/theme.ts 解析四套主题预设（color/strong/onDark）。
+ *  浅色下 --brand=color、--brand-strong=strong；深色下 --brand=color、--brand-strong=onDark
+ *  （与 store/theme.ts 的 brandVars() 一致）。 */
+function parseThemePresets() {
+  const src = fs.readFileSync(path.join(ROOT, 'src', 'store', 'theme.ts'), 'utf8');
+  const re = /\{\s*id:\s*'([\w-]+)'[\s\S]*?color:\s*'(#[0-9A-Fa-f]{3,8})'[\s\S]*?strong:\s*'(#[0-9A-Fa-f]{3,8})'[\s\S]*?onDark:\s*'(#[0-9A-Fa-f]{3,8})'/g;
+  const out = [];
+  for (const m of src.matchAll(re)) {
+    out.push({ id: m[1], color: m[2], strong: m[3], onDark: m[4] });
+  }
+  return out;
 }
+
+const FOCUS_RING_RULES = parseFocusRingRules(fs.readFileSync(path.join(ROOT, 'src', 'app.scss'), 'utf8'));
+const THEME_PRESETS = parseThemePresets();
+const FOCUS_RING_THEMES = THEME_PRESETS.map((p) => ({
+  id: p.id,
+  mode: THEME,
+  // 变量名与 store/theme.ts 的 brandVars() 完全一致 ⇒ 浏览器解析出来的就是页面真实会用的色
+  vars: THEME === 'dark'
+    ? { '--brand': p.color, '--brand-strong': p.onDark }
+    : { '--brand': p.color, '--brand-strong': p.strong }
+}));
+
+
 const CHROME = resolveChrome();
 if (!CHROME || !fs.existsSync(CHROME)) {
   console.log(`（找不到 Chrome：${CHROME || '（未设置 CHROME_BIN 且常见路径均无）'}：跳过真实渲染测量。）`);
@@ -286,7 +507,14 @@ for (let i = 0; i < 80; i++) {
   } catch { /* 端口还没起 */ }
   await sleep(300);
 }
-if (!wsUrl) { console.log('（CDP 端点未就绪，Chrome 没能起来：跳过。）'); server.close(); child.kill('SIGKILL'); process.exit(0); }
+if (!wsUrl) {
+  // 2026-11-26：跳过不能再 exit 0 —— 那会让「Chrome 没起来」在 CI/verify-all 里显示成通过。
+  // 退出码 2 = SKIP（未判定），verify-all 会标 SKIP 而不是 PASS。
+  console.log('（CDP 端点未就绪，Chrome 没能起来：SKIP，exit 2）');
+  server.close();
+  child.kill('SIGKILL');
+  process.exit(2);
+}
 
 const ws = new WebSocket(wsUrl);
 await new Promise((r) => (ws.onopen = r));
@@ -309,14 +537,21 @@ const ev = async (expr) => {
   if (r.exceptionDetails) return { error: r.exceptionDetails.text + ' ' + (r.exceptionDetails.exception?.description || '') };
   return r.result.value;
 };
+// 键盘事件：焦点环用 :focus-visible，只有**键盘** Tab 过来才会显示
+// （el.focus() 是程序化聚焦，Chrome 的 :focus-visible 启发式不保证命中 ⇒ 用真 Tab 键更稳）。
+const key = async (k, code, keyCode) => {
+  await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: k, code, windowsVirtualKeyCode: keyCode, nativeVirtualKeyCode: keyCode });
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code, windowsVirtualKeyCode: keyCode, nativeVirtualKeyCode: keyCode });
+};
 
 try {
   await send('Page.enable');
   await send('Runtime.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: VW, height: VH, deviceScaleFactor: 1, mobile: VW < 600 });
   await send('Page.addScriptToEvaluateOnNewDocument', { source: COLOR_INIT_SRC });
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: MATH_SRC });
   await send('Page.addScriptToEvaluateOnNewDocument', {
-    source: `try{localStorage.setItem('onboarded-v2', JSON.stringify({data:true}));localStorage.setItem('privacy-consent', JSON.stringify({data:true}));}catch(e){}`,
+    source: `try{localStorage.setItem('onboarded-v2', JSON.stringify({data:true}));localStorage.setItem('privacy-consent', JSON.stringify({data:true}));localStorage.setItem('theme-mode', JSON.stringify({data:'${THEME}'}));}catch(e){}`,
   });
 
   const BASE = `http://127.0.0.1:${port}`;
@@ -374,8 +609,85 @@ try {
       console.log(`OK   ${page}：所有文字元素达 WCAG AA`);
       assert(`页面 ${page} 所有文字元素达 WCAG AA`, true);
     }
+
+    /* ─── 焦点环（非文本对比度，WCAG 2.2 §1.4.11 ≥3:1） ──────────────────────
+     * 只在明确列出的代表性页面上量（见 FOCUS_RING_PAGES）。
+     * 做法：真按 Tab 键把焦点移到一个可交互元素上（:focus-visible 只在键盘聚焦时命中），
+     * 读它的**真实渲染** outlineColor/outlineWidth/outlineOffset，
+     * 按 offset 的正负决定「相邻底色」取元素自身还是父元素的背景链，再算对比度。
+     */
+    if (FOCUS_RING_PAGES.includes(page)) {
+      // 等「主题变量落到 DOM 上」：应用启动时**先渲染登录页**，鉴权检查完成后才切到目标路由
+      // （实测这一步要几秒；不等就量到的是登录页 ⇒ 焦点环取的是字面回退色，量出来的是另一页的数，
+      //   而且这个「量到哪一页」还不稳定 ⇒ 同一份源码两次跑出的数不一样）。
+      let themedWait = -1;
+      for (let i = 0; i < 20; i++) {
+        const n = Number(await ev(`document.querySelectorAll('[style*="--brand"]').length`));
+        if (n > 0) { themedWait = i * 0.5; break; }
+        await sleep(500);
+      }
+      // 主题变量到位后再等一会儿让它「落定」：首帧用的是**上一次**的 resolved
+      // （实测深色下首帧 --brand-strong 还是浅色的 theme.strong，等 2.5s 后才是 theme.onDark）
+      // —— 不等就会把过渡态当成稳态量，得出偏低的比值。
+      if (themedWait >= 0) await sleep(2500);
+      const ringOpts = JSON.stringify({ declared: FOCUS_RING_RULES, themes: FOCUS_RING_THEMES });
+      let ring = null;
+      let lastChain = '';
+      for (let i = 0; i < 12 && !ring; i++) {
+        // ① 真按一次 Tab 建立键盘模态（:focus-visible 只在键盘交互后才命中）
+        await key('Tab', 'Tab', 9);
+        await sleep(120);
+        // ② 把焦点落到带主题变量的页面内容元素上
+        const fr = await ev(`(${focusThemeElement.toString()})()`);
+        await sleep(120);
+        const r = await ev(`(${measureFocusRing.toString()})(${ringOpts})`);
+        if (r && !r.error && r.style && r.style !== 'none' && r.width > 0) { ring = r; ring.focusInfo = fr; }
+        else lastChain = JSON.stringify(fr);
+      }
+      if (!ring) {
+        assert(`焦点环 F1 页面 ${page}：能把焦点落到带可见焦点环、且带主题变量的元素上`, false, `试了 12 次都没落到；最后=${lastChain}`);
+      } else {
+        const liveRatio = Number(ring.ratio);
+        const liveDetail = `<${ring.tag}> outline=${ring.color} ${ring.width}px offset=${ring.offset}px 背景=rgb(${ring.bg}) 比值=${liveRatio.toFixed(3)}:1`;
+        // F1：焦点环本身可见（宽度 ≥2px，样式不是 none）
+        assert(`焦点环 F1 页面 ${page}：渲染出来的焦点环可见（宽度 ≥2px、样式非 none）`,
+          ring.width >= 2 && ring.style !== 'none', liveDetail);
+        // F2：焦点环与相邻底色的对比度 ≥3:1（WCAG 2.2 §1.4.11 Non-text Contrast）
+        //    ⚠️ 只在「主题变量生效处」断言：没有 --brand/--brand-strong 的页面（登录/官网）
+        //       焦点环取的是字面回退色 #c7371a，那条路是**另一个问题**（深色下 2.35:1），
+        //       与本次「--brand → --brand-strong」的修复无关 ⇒ 单独记在报告里，不在这里判红。
+        if (ring.hasThemeVars) {
+          assert(`焦点环 F2 页面 ${page}：焦点环与相邻底色对比度 ≥3.0（WCAG 2.2 §1.4.11）`,
+            liveRatio >= 3.0, liveDetail + (liveRatio < 3.0 ? ' ⇒ 焦点环几乎看不见（改了 src 没重建也会这样）' : ''));
+        } else {
+          console.log(`     ⚠ 焦点环 ${page}：本页没有主题变量（登录/官网一类的页面）⇒ 焦点环取字面回退色 ${ring.color}，实测 ${liveRatio.toFixed(3)}:1；F2 不适用（F3 仍生效）。这条是**已知缺口**：深色下登录页的背景上只有 2.35:1 < 3:1，与本次「--brand → --brand-strong」的修复无关（改前也是这个值），需另开一轮修。`);
+        }
+        // F3：**源码声明**的焦点环，在四套主题下解析后都与同一底色 ≥3:1，且宽度 ≥2px
+        //    （不依赖构建产物是否最新 ⇒ 独立回答「这个颜色在任何主题下够不够」）
+        const badRows = (ring.rows || []).filter((r2) => !(Number(r2.ratio) >= 3.0));
+        const thinRows = (ring.rows || []).filter((r2) => !(Number(r2.width) >= 2));
+        const rowText = (ring.rows || []).map((r2) => `${r2.theme}/${r2.mode} ${r2.color} ${Number(r2.ratio).toFixed(2)}:1`).join('  ');
+        assert(`焦点环 F3 页面 ${page}：声明的焦点环色在四套主题下都 ≥3.0 且宽度 ≥2px（阈值依据 WCAG 2.2 §1.4.11）`,
+          Array.isArray(ring.rows) && ring.rows.length === FOCUS_RING_RULES.length * FOCUS_RING_THEMES.length && badRows.length === 0 && thinRows.length === 0,
+          [
+            badRows.length ? badRows.map((r2) => `${r2.theme}/${r2.mode} ${r2.expr} → ${r2.color} ${Number(r2.ratio).toFixed(2)}:1 背景rgb(${r2.bg})`).join(' | ') : '',
+            thinRows.length ? `宽度不足 2px：${thinRows.map((r2) => `${r2.rule}=${r2.width}`).join(' | ')}` : ''
+          ].filter(Boolean).join(' || ') || rowText);
+        // F4：真实渲染色 == 源码声明色（按当前主题解析）⇒ 「改了 src 没重建」当场暴露
+        //    （同样只在主题变量生效处断言：没有主题变量时两边都是字面回退色，比了也没信息）
+        if (ring.hasThemeVars) {
+          assert(`焦点环 F4 页面 ${page}：渲染出来的焦点环色 == 源码声明的色（改了 src 没重建会红）`,
+            String(ring.color).toLowerCase() === String(ring.currentColor).toLowerCase(),
+            `渲染=${ring.color} 声明=${ring.currentColor} dbg=${JSON.stringify(ring.dbg)}`);
+        }
+        console.log(`     焦点环 ${page}：${liveDetail}｜四主题 ${rowText}`);
+        if (process.env.CONTRAST_DEBUG) console.log(`     dbg ${JSON.stringify(ring.dbg)} hasVars=${ring.hasThemeVars} themedWait=${themedWait}s focus=${JSON.stringify(ring.focusInfo)}`);
+      }
+    }
   }
   console.log('──────────────────────────────────────────────────────────');
+  // 失败明细打出来（原来只打计数，看不出是哪条红了 —— 焦点环这类断言必须能看到实测值）
+  for (const r of rows) if (!r.ok) console.log(`  FAIL  ${r.name}  →  ${r.detail}`);
   console.log(`合计 ${totalFails} 处真实渲染对比度未达标；门禁 PASS ${pass} / FAIL ${fail}`);
   server.close(); child.kill('SIGKILL');
   process.exit(fail > 0 ? 1 : 0);

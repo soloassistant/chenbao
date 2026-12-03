@@ -1,4 +1,5 @@
 import dayjs from 'dayjs';
+import Taro from '@tarojs/taro';
 import type { Briefing } from '../types';
 import { readPlan } from './dailyPlan';
 import shopping from './shopping';
@@ -11,13 +12,48 @@ import { evaluatePriceAlerts, type PricedItem, type PriceAlert } from '../utils/
 export type MockBriefing = Briefing & { priceAlerts: PriceAlert[] };
 
 /**
+ * H5 端晨报的降价提醒（P-01 时机②）——**导出**给 services/cloud.ts 复用。
+ *
+ * 为什么要导出（2026-12-01）：cloud.ts 里另有一份 loadMockPriceAlerts()，
+ * 它直接调 evaluatePriceAlerts，既不回写已提醒价、也不读当日缓存
+ * ⇒ 一旦 mock 晨报缺 priceAlerts 走那条兜底，去重与「当天保持可见」就全丢了。
+ * 两处必须共用**同一个**实现，否则又是一份「改一处漏一处」的分叉。
+ */
+export function collectMockPriceAlerts(): PriceAlert[] {
+  return collectPriceAlerts();
+}
+
+/**
  * 时机② 晨报生成时的降价提醒（P-01，零 API 成本）：
  * 只读 mock 购物清单里已有的价格记录做比对，绝不主动抓价。
+ *
+ * ⚠️ 2026-12-01 对齐云端语义（此前 H5 与真机不一致）：
+ *   云端把当日晨报（含 priceAlerts）**落库**，当天再打开读的是同一份 ⇒ 当天一直能看到这条提醒，
+ *   次日才按新价格重新判定，且同一价位**不重复提醒**。
+ *   H5 此前既不落库也不回写已提醒价 ⇒ ① 同一价位天天重复提醒；② 刷新一次提醒就消失。
+ *   现在：命中后回写清单的 lastNotifiedPrice（去重）+ 当日缓存 alerts（当天保持可见）。
  */
 function collectPriceAlerts(): PriceAlert[] {
+  const today = dayjs().format('YYYY-MM-DD');
+  const cacheKey = `mb_price_alerts_${today}`;
+  try {
+    const cached = Taro.getStorageSync(cacheKey);
+    if (Array.isArray(cached)) return cached as PriceAlert[];
+  } catch (err) {
+    console.warn('[mock:getBriefing] price alerts cache read failed:', err);
+  }
   try {
     const items = shopping({ action: 'list' }) as unknown as PricedItem[];
-    return evaluatePriceAlerts(Array.isArray(items) ? items : []);
+    const alerts = evaluatePriceAlerts(Array.isArray(items) ? items : []);
+    for (const alert of alerts) {
+      shopping({ action: 'markNotified', id: alert.itemId, price: alert.price });
+    }
+    try {
+      Taro.setStorageSync(cacheKey, alerts);
+    } catch (err) {
+      console.warn('[mock:getBriefing] price alerts cache write failed:', err);
+    }
+    return alerts;
   } catch (err) {
     console.warn('[mock:getBriefing] price alerts failed:', err);
     return [];

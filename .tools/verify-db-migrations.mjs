@@ -1,0 +1,541 @@
+#!/usr/bin/env node
+/**
+ * verify-db-migrations.mjs —— 「云数据库迁移与 RLS」门禁（2026-11-29 新增）
+ *
+ * 它守的是一次审计（2026-11-29）查出来的**执行与仓库脱节**：
+ *
+ *   ① `.tools/sql/v2-db-anon-revoke.sql` 与 `v7-support-tickets.sql` **实测从未执行**
+ *      （docs/执行说明-run-20261108-注销清理与权限收紧.md:124 白纸黑字写着），
+ *      ⇒ anon 对 feedback / user_kv / llm_events 仍持 SELECT；
+ *   ② **三张最关键的表在仓库里根本没有 CREATE**：orders / feedback / client_errors
+ *      ⇒ 「线上到底开没开 RLS」无法从代码判定；
+ *   ③ `llm_events` 缺 3 列（model / prompt_chars / completion_chars），
+ *      而 src/services/cloudDb.ts:230-235 就在写这三列 ⇒ INSERT 报 42703
+ *      ⇒ **云端用量一行不落** ⇒ aiQuota 降级到本地镜像 ⇒ 每日免费额度可被清 localStorage 绕过；
+ *   ④ `feedback` 代码要读 status / reply，仓库口径里这两列不存在；
+ *   ⑤ `app_secrets` 等 4 张表**没开 RLS**，而 app_secrets 里存的是**支付 HMAC 密钥明文**；
+ *   ⑥ `student_profiles` 注释写「每账号一行」但**没有 UNIQUE(owner_id)**
+ *      ⇒ 并发插两行 ⇒ maybeSingle() 报 PGRST116 ⇒ 课堂画像整页取不到；
+ *   ⑦ `purge_my_h5_data` 只删 3 张表，**漏 support_tickets**（其 contact/user_ref 是 PII）；
+ *   ⑧ `v1` 的 CREATE TABLE/INDEX 无 IF NOT EXISTS、`v7` 的 CREATE POLICY 无 DROP POLICY IF EXISTS
+ *      ⇒ 重跑即炸 ⇒ 半执行。
+ *
+ * 本门禁只做**静态**断言（不连数据库、不需要外网），全部读仓库文件。
+ *
+ * 用法：
+ *   node .tools/verify-db-migrations.mjs
+ *
+ * 退出码：0 全绿；1 有断言失败；2 harness 自身出错。
+ *
+ * ⚠️ 纪律：**判据读的是代码，不是代码旁边的说明**——
+ *   所有 SQL 判据都在**剥掉 `--` / `/* *\/` 注释之后**的正文上做
+ *   （同族教训见 verify-db-contract.mjs:144-151）。
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+
+const ROOT = path.resolve(import.meta.dirname, '..');
+const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+
+const rows = [];
+let pass = 0;
+let fail = 0;
+function assert(name, cond, detail = '') {
+  if (typeof cond !== 'boolean') throw new Error(`断言「${name}」的 cond 不是 boolean（${typeof cond}）`);
+  rows.push({ name, ok: cond, detail });
+  if (cond) pass++;
+  else fail++;
+}
+
+/* ═══════════════════ 0. 文件与正文 ═══════════════════ */
+const V12_REL = '.tools/sql/v12-cloud-rls-and-ddl.sql';
+const v12Exists = fs.existsSync(path.join(ROOT, V12_REL));
+const v12Raw = v12Exists ? read(V12_REL) : '';
+
+/** 剥掉 SQL 注释（行注释 + 块注释）——判据不能把注释当事实 */
+const stripSqlComments = (s) =>
+  s
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/--[^\n]*/g, '');
+
+const v12 = stripSqlComments(v12Raw);
+
+/** .tools/sql 下全部版本化迁移（v*.sql）；run-*.sql 是一次性包装记录，不参与版本化幂等审计 */
+const sqlDir = path.join(ROOT, '.tools/sql');
+const versionedSqlFiles = fs.existsSync(sqlDir)
+  ? fs.readdirSync(sqlDir).filter((f) => /^v\d+.*\.sql$/.test(f)).sort()
+  : [];
+
+assert(
+  'M1 v12 迁移文件存在（v1~v11 是历史、不可改；补救只能新起 v12）',
+  v12Exists && v12Raw.trim().length > 0,
+  v12Exists ? `${V12_REL}（${v12Raw.length} 字节）` : `缺文件 ${V12_REL}`
+);
+
+/** 一组「必须存在」的文本断言（逐条判定，不用宽正则概括 —— 宽正则会被单点变异骗过） */
+function needAll(code, label, items) {
+  const missing = items.filter(([, re]) => !re.test(code)).map(([name]) => name);
+  return assert(
+    label,
+    v12Exists && missing.length === 0,
+    missing.length ? `缺：${missing.join('；')}` : `${items.length} 项齐备`
+  );
+}
+
+/* ═══════════════════ 1. orders ═══════════════════ */
+needAll(v12, 'M2 orders 表：建表 / 补列 / RLS / 只读策略 / ACL / 两个索引 齐备', [
+  ['CREATE TABLE IF NOT EXISTS public.orders', /CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+public\.orders\s*\(/i],
+  ['ADD COLUMN IF NOT EXISTS（线上已有表时靠这段补列）', /ALTER\s+TABLE\s+public\.orders\s+ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+owner_id/i],
+  ['ENABLE ROW LEVEL SECURITY', /ALTER\s+TABLE\s+public\.orders\s+ENABLE\s+ROW\s+LEVEL\s+SECURITY/i],
+  ['SELECT 策略（只 TO authenticated）', /CREATE\s+POLICY\s+orders_own_select\s+ON\s+public\.orders\s+FOR\s+SELECT\s+TO\s+authenticated\s+USING\s*\(\s*owner_id\s*=\s*auth\.uid\(\)\s*\)/i],
+  ['REVOKE ... FROM PUBLIC, anon', /REVOKE\s+ALL\s+ON\s+TABLE\s+public\.orders\s+FROM[^;]*\bPUBLIC\b[^;]*\banon\b/i],
+  ['GRANT SELECT TO authenticated', /GRANT\s+SELECT\s+ON\s+TABLE\s+public\.orders\s+TO\s+authenticated/i],
+  ['索引 (owner_id, created_at DESC)', /CREATE\s+INDEX\s+IF\s+NOT\s+EXISTS\s+orders_owner_created_idx\s+ON\s+public\.orders\s*\(\s*owner_id\s*,\s*created_at\s+DESC\s*\)/i],
+  ['索引 (owner_id, paid_at)', /CREATE\s+INDEX\s+IF\s+NOT\s+EXISTS\s+orders_owner_paid_idx\s+ON\s+public\.orders\s*\(\s*owner_id\s*,\s*paid_at\s*\)/i]
+]);
+assert(
+  'M3 orders 不得给客户端任何写策略（写入口只有服务端 SECURITY DEFINER 函数）',
+  !/CREATE\s+POLICY\s+\w+\s+ON\s+public\.orders\s+FOR\s+(INSERT|UPDATE|DELETE)/i.test(v12),
+  '出现 orders 的写策略 = 客户端可直插 status=paid 的订单'
+);
+assert(
+  'M3b orders 对 authenticated 收回写权限（客户端无任何写入口；直插 status=paid 就能白嫖权益）',
+  /REVOKE\s+INSERT\s*,\s*UPDATE\s*,\s*DELETE[\s\S]{0,80}?ON\s+TABLE\s+public\.orders\s+FROM\s+authenticated/i.test(v12),
+  '缺 REVOKE ... FROM authenticated ⇒ 登录用户可直插已支付订单'
+);
+assert(
+  'M4b feedback 对 authenticated 收回改删权限（客户端只插不改；status/reply 由后台 service_role 写）',
+  /REVOKE\s+UPDATE\s*,\s*DELETE\s+ON\s+TABLE\s+public\.feedback\s+FROM\s+PUBLIC\s*,\s*authenticated/i.test(v12),
+  '缺 REVOKE UPDATE, DELETE ⇒ 客户端能改自己的反馈（含后台答复）'
+);
+
+/* ═══════════════════ 2. feedback ═══════════════════ */
+needAll(v12, 'M4 feedback 表：建表 / status+reply 列 / RLS / insert_own+select_own / ACL / 索引 齐备', [
+  ['CREATE TABLE IF NOT EXISTS public.feedback', /CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+public\.feedback\s*\(/i],
+  ['ADD COLUMN IF NOT EXISTS status', /ALTER\s+TABLE\s+public\.feedback\s+ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+status\b/i],
+  ['ADD COLUMN IF NOT EXISTS reply', /ALTER\s+TABLE\s+public\.feedback\s+ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+reply\b/i],
+  ['ENABLE ROW LEVEL SECURITY', /ALTER\s+TABLE\s+public\.feedback\s+ENABLE\s+ROW\s+LEVEL\s+SECURITY/i],
+  ['insert_own 策略只 TO authenticated', /CREATE\s+POLICY\s+feedback_insert_own\s+ON\s+public\.feedback\s+FOR\s+INSERT\s+TO\s+authenticated\s+WITH\s+CHECK\s*\(\s*owner_id\s*=\s*auth\.uid\(\)\s*\)/i],
+  ['select_own 策略只 TO authenticated', /CREATE\s+POLICY\s+feedback_select_own\s+ON\s+public\.feedback\s+FOR\s+SELECT\s+TO\s+authenticated\s+USING\s*\(\s*owner_id\s*=\s*auth\.uid\(\)\s*\)/i],
+  ['REVOKE ... FROM PUBLIC, anon', /REVOKE\s+ALL\s+ON\s+TABLE\s+public\.feedback\s+FROM[^;]*\bPUBLIC\b[^;]*\banon\b/i],
+  ['GRANT SELECT, INSERT TO authenticated', /GRANT\s+SELECT\s*,\s*INSERT\s+ON\s+TABLE\s+public\.feedback\s+TO\s+authenticated/i],
+  ['索引 (owner_id, created_at DESC)', /CREATE\s+INDEX\s+IF\s+NOT\s+EXISTS\s+feedback_owner_created_idx\s+ON\s+public\.feedback\s*\(\s*owner_id\s*,\s*created_at\s+DESC\s*\)/i]
+]);
+
+/* ═══════════════════ 3. client_errors + log_client_error ═══════════════════ */
+needAll(v12, 'M5 client_errors：建表 + RLS + 表权限全收 + log_client_error 函数（签名与代码一致）', [
+  ['CREATE TABLE IF NOT EXISTS public.client_errors', /CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+public\.client_errors\s*\(/i],
+  ['ENABLE ROW LEVEL SECURITY', /ALTER\s+TABLE\s+public\.client_errors\s+ENABLE\s+ROW\s+LEVEL\s+SECURITY/i],
+  ['REVOKE ALL ... FROM PUBLIC, anon, authenticated', /REVOKE\s+ALL\s+ON\s+TABLE\s+public\.client_errors\s+FROM\s+PUBLIC\s*,\s*anon\s*,\s*authenticated/i],
+  ['log_client_error 函数定义', /CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+public\.log_client_error\s*\(/i],
+  ['参数 p_message', /p_message\s+text/i],
+  ['参数 p_stack', /p_stack\s+text/i],
+  ['参数 p_page', /p_page\s+text/i],
+  ['参数 p_channel', /p_channel\s+text/i],
+  ['参数 p_ua', /p_ua\s+text/i],
+  ['SECURITY DEFINER', /SECURITY\s+DEFINER/i],
+  ['SET search_path = public, pg_temp', /SET\s+search_path\s*=\s*public\s*,\s*pg_temp/i]
+]);
+assert(
+  'M6 client_errors 不得有任何 RLS 策略（匿名共享 owner ⇒ 一开 SELECT 就能互读崩溃日志）',
+  !/CREATE\s+POLICY\s+\w+\s+ON\s+public\.client_errors/i.test(v12),
+  '出现 client_errors 的策略 = 匿名访客可互读崩溃日志（2026-10-23 实测踩过）'
+);
+
+/* ═══════════════════ 4. llm_events ═══════════════════ */
+const llmAddCols = [
+  ['model', /ALTER\s+TABLE\s+public\.llm_events\s+ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+model\s+text\s+NOT\s+NULL\s+DEFAULT\s+''/i],
+  ['prompt_chars', /ALTER\s+TABLE\s+public\.llm_events\s+ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+prompt_chars\s+integer\s+NOT\s+NULL\s+DEFAULT\s+0/i],
+  ['completion_chars', /ALTER\s+TABLE\s+public\.llm_events\s+ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+completion_chars\s+integer\s+NOT\s+NULL\s+DEFAULT\s+0/i]
+];
+needAll(v12, 'M7 llm_events 补齐 model / prompt_chars / completion_chars 三列（缺列 ⇒ INSERT 42703 ⇒ 用量一行不落）', llmAddCols);
+assert(
+  'M8 llm_events 的三列补齐语句**恰好各出现一次**（重复补列说明迁移被手工改过）',
+  (v12.match(/ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+(model|prompt_chars|completion_chars)/gi) || []).length === 3,
+  `实际出现 ${(v12.match(/ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+(model|prompt_chars|completion_chars)/gi) || []).length} 次`
+);
+needAll(v12, 'M9 llm_events：RLS + 只读/只插策略 + 不授 UPDATE/DELETE（计数不可被清零）', [
+  ['ENABLE ROW LEVEL SECURITY', /ALTER\s+TABLE\s+public\.llm_events\s+ENABLE\s+ROW\s+LEVEL\s+SECURITY/i],
+  ['own_select 策略', /CREATE\s+POLICY\s+llm_events_own_select\s+ON\s+public\.llm_events\s+FOR\s+SELECT\s+TO\s+authenticated/i],
+  ['own_insert 策略', /CREATE\s+POLICY\s+llm_events_own_insert\s+ON\s+public\.llm_events\s+FOR\s+INSERT\s+TO\s+authenticated/i],
+  ['REVOKE UPDATE, DELETE', /REVOKE\s+UPDATE\s*,\s*DELETE\s+ON\s+TABLE\s+public\.llm_events\s+FROM\s+PUBLIC\s*,\s*anon\s*,\s*authenticated/i]
+]);
+
+/* ═══════════════════ 5. 四张没开 RLS 的表 ═══════════════════ */
+const NO_RLS_TABLES = ['app_secrets', 'paid_order_claims', 'promo_codes', 'promo_redemptions'];
+const noRlsMissing = [];
+for (const t of NO_RLS_TABLES) {
+  const rls = new RegExp(`ALTER\\s+TABLE\\s+public\\.${t}\\s+ENABLE\\s+ROW\\s+LEVEL\\s+SECURITY`, 'i');
+  const rvk = new RegExp(`REVOKE\\s+ALL\\s+ON\\s+TABLE\\s+public\\.${t}\\s+FROM[^;]*\\bPUBLIC\\b[^;]*\\banon\\b`, 'i');
+  if (!rls.test(v12)) noRlsMissing.push(`${t}: 缺 ENABLE ROW LEVEL SECURITY`);
+  if (!rvk.test(v12)) noRlsMissing.push(`${t}: 缺 REVOKE ... FROM PUBLIC, anon`);
+}
+assert(
+  'M10 app_secrets / paid_order_claims / promo_codes / promo_redemptions 四张表都开 RLS 且收回 PUBLIC+anon',
+  v12Exists && noRlsMissing.length === 0,
+  noRlsMissing.length ? noRlsMissing.join('；') : `${NO_RLS_TABLES.length} 张表齐备`
+);
+assert(
+  'M11 app_secrets 额外禁 UPDATE/DELETE（表里是支付 HMAC 密钥明文）',
+  /REVOKE\s+UPDATE\s*,\s*DELETE\s+ON\s+TABLE\s+public\.app_secrets\s+FROM\s+PUBLIC\s*,\s*anon\s*,\s*authenticated/i.test(v12),
+  'app_secrets 的密钥可被改写/删除 ⇒ 已发放订单的验签凭据失效'
+);
+
+/* ═══════════════════ 6. student_* ═══════════════════ */
+needAll(v12, 'M12 student_profiles 补 UNIQUE(owner_id)（幂等：先判存在再建）+ 三张表收回 PUBLIC/anon', [
+  ['UNIQUE 判定块（DO $$ ... $$）', /DO\s+\$do\$\s*[\s\S]*?UNIQUE\s*\(\s*owner_id\s*\)\s*;/i],
+  ['先查后建（判已有唯一索引）', /i\.indisunique[\s\S]{0,400}?a\.attname\s*=\s*'owner_id'/i],
+  ['REVOKE student_profiles', /REVOKE\s+ALL\s+ON\s+TABLE\s+public\.student_profiles\s+FROM[^;]*\bPUBLIC\b[^;]*\banon\b/i],
+  ['REVOKE student_sessions', /REVOKE\s+ALL\s+ON\s+TABLE\s+public\.student_sessions\s+FROM[^;]*\bPUBLIC\b[^;]*\banon\b/i],
+  ['REVOKE student_facts', /REVOKE\s+ALL\s+ON\s+TABLE\s+public\.student_facts\s+FROM[^;]*\bPUBLIC\b[^;]*\banon\b/i]
+]);
+
+/* ═══════════════════ 7. purge_my_h5_data_v2 ═══════════════════ */
+needAll(v12, 'M13 purge_my_h5_data_v2：函数体 / SECURITY DEFINER / search_path / 四张表 齐备', [
+  ['CREATE OR REPLACE FUNCTION public.purge_my_h5_data_v2()', /CREATE\s+OR\s+REPLACE\s+FUNCTION\s+public\.purge_my_h5_data_v2\s*\(\s*\)/i],
+  ['SECURITY DEFINER', /CREATE\s+OR\s+REPLACE\s+FUNCTION\s+public\.purge_my_h5_data_v2\s*\([\s\S]{0,400}?SECURITY\s+DEFINER/i],
+  ['SET search_path = public, pg_temp', /CREATE\s+OR\s+REPLACE\s+FUNCTION\s+public\.purge_my_h5_data_v2\s*\([\s\S]{0,600}?SET\s+search_path\s*=\s*public\s*,\s*pg_temp/i],
+  ['删 llm_events', /DELETE\s+FROM\s+public\.llm_events\s+WHERE\s+owner_id\s*=\s*auth\.uid\(\)/i],
+  ['删 feedback', /DELETE\s+FROM\s+public\.feedback\s+WHERE\s+owner_id\s*=\s*auth\.uid\(\)/i],
+  ['删 client_errors', /DELETE\s+FROM\s+public\.client_errors\s+WHERE\s+owner_id\s*=\s*auth\.uid\(\)/i],
+  ['删 support_tickets（v7 的 PII，此前漏删）', /DELETE\s+FROM\s+public\.support_tickets\s+WHERE\s+owner_id\s*=\s*auth\.uid\(\)/i],
+  ['缺表不算失败（undefined_table 被吃掉）', /EXCEPTION[\s\S]{0,400}?undefined_table/i]
+]);
+
+/** ACL 判据：三主体收回 + 只授 authenticated（多授主体即红） */
+function checkFnAcl(code, fnName, label) {
+  const re = new RegExp(
+    `REVOKE\\s+ALL\\s+ON\\s+FUNCTION\\s+public\\.${fnName}\\s*\\(\\s*\\)\\s+FROM\\s+([^;]+);`,
+    'i'
+  );
+  const m = code.match(re);
+  const who = m ? m[1].split(',').map((s) => s.trim().toLowerCase()) : [];
+  const grants = [
+    ...code.matchAll(
+      new RegExp(`GRANT\\s+EXECUTE\\s+ON\\s+FUNCTION\\s+public\\.${fnName}\\s*\\(\\s*\\)\\s+TO\\s+([^;]+);`, 'gi')
+    )
+  ].flatMap((x) => x[1].split(',').map((s) => s.trim().toLowerCase()));
+  const revokedOk = ['public', 'anon', 'authenticated'].every((x) => who.includes(x));
+  const grantedOk = grants.length > 0 && grants.every((x) => x === 'authenticated');
+  assert(
+    label,
+    revokedOk && grantedOk,
+    `REVOKE主体=[${who.join(',') || '无'}] GRANT目标=[${grants.join(',') || '无'}]`
+  );
+}
+checkFnAcl(v12, 'purge_my_h5_data_v2', 'M14 purge_my_h5_data_v2 的 ACL：REVOKE 三主体 + 只 GRANT authenticated');
+checkFnAcl(v12, 'purge_my_h5_data', 'M15 原 purge_my_h5_data 的 ACL 同样收紧（客户端不换名也能受益）');
+
+/* ═══════════════════ 8. 幂等性 ═══════════════════ */
+const v12Tables = [...v12.matchAll(/CREATE\s+TABLE\s+((?:IF\s+NOT\s+EXISTS\s+)?[A-Za-z_][\w.]*)/gi)].map((m) =>
+  m[1].replace(/\s+/g, ' ').trim()
+);
+const nonIdemTables = v12Tables.filter((t) => !/^IF\s+NOT\s+EXISTS\s/i.test(t));
+assert(
+  'M16 v12 的每条 CREATE TABLE 都带 IF NOT EXISTS（重跑即炸 ⇒ 半执行）',
+  v12Exists && nonIdemTables.length === 0,
+  nonIdemTables.length ? `缺 IF NOT EXISTS：${nonIdemTables.join('、')}` : `${v12Tables.length} 条 CREATE TABLE 全部幂等`
+);
+const v12Indexes = [...v12.matchAll(/CREATE\s+(?:UNIQUE\s+)?INDEX\s+((?:IF\s+NOT\s+EXISTS\s+)?[A-Za-z_][\w]*)/gi)].map((m) =>
+  m[1].replace(/\s+/g, ' ').trim()
+);
+const nonIdemIdx = v12Indexes.filter((t) => !/^IF\s+NOT\s+EXISTS\s/i.test(t));
+assert(
+  'M17 v12 的每条 CREATE INDEX 都带 IF NOT EXISTS',
+  v12Exists && nonIdemIdx.length === 0,
+  nonIdemIdx.length ? `缺 IF NOT EXISTS：${nonIdemIdx.join('、')}` : `${v12Indexes.length} 条 CREATE INDEX 全部幂等`
+);
+
+/** 每条 CREATE POLICY 之前必须有同名 DROP POLICY IF EXISTS */
+const policyDefs = [...v12.matchAll(/CREATE\s+POLICY\s+([A-Za-z_][\w]*)\s+ON\s+([A-Za-z_][\w.]*)/gi)].map((m) => ({
+  name: m[1],
+  table: m[2].replace(/\s+/g, ''),
+  at: m.index
+}));
+const noDrop = policyDefs.filter((p) => {
+  const before = v12.slice(0, p.at);
+  const re = new RegExp(`DROP\\s+POLICY\\s+IF\\s+EXISTS\\s+${p.name}\\s+ON\\s+${p.table.replace('.', '\\.')}`, 'i');
+  return !re.test(before);
+});
+assert(
+  'M18 v12 的每条 CREATE POLICY 之前都有同名 DROP POLICY IF EXISTS（第二次跑炸在策略上 ⇒ 表建了策略没建）',
+  v12Exists && noDrop.length === 0,
+  noDrop.length ? `缺 DROP POLICY IF EXISTS：${noDrop.map((p) => `${p.name} ON ${p.table}`).join('、')}` : `${policyDefs.length} 条策略全部幂等`
+);
+
+/** v1 / v7 的非幂等缺口，必须在 v12 里有幂等补救（历史迁移不可改） */
+const remediation = [
+  ['v1 的 CREATE TABLE user_kv 缺 IF NOT EXISTS', /CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+public\.user_kv\s*\(/i],
+  ['v1 的 CREATE TABLE llm_events 缺 IF NOT EXISTS', /CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+public\.llm_events\s*\(/i],
+  ['v1 的 CREATE INDEX llm_events_owner_kind_time 缺 IF NOT EXISTS', /CREATE\s+INDEX\s+IF\s+NOT\s+EXISTS\s+llm_events_owner_kind_time/i],
+  ['v7 的 CREATE POLICY support_tickets_insert_own 缺 DROP', /DROP\s+POLICY\s+IF\s+EXISTS\s+support_tickets_insert_own\s+ON\s+public\.support_tickets/i],
+  ['v7 的 CREATE POLICY support_tickets_select_own 缺 DROP', /DROP\s+POLICY\s+IF\s+EXISTS\s+support_tickets_select_own\s+ON\s+public\.support_tickets/i],
+  ['v7 的 CREATE TABLE support_tickets 的幂等副本', /CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+public\.support_tickets\s*\(/i],
+  ['v2 未执行 ⇒ feedback 的 insert_own 策略要在 v12 重做', /CREATE\s+POLICY\s+feedback_insert_own/i],
+  ['v2 未执行 ⇒ feedback 的 select_own 策略要在 v12 重做', /CREATE\s+POLICY\s+feedback_select_own/i],
+  ['v2 未执行 ⇒ user_kv 的 own_all 策略要在 v12 重做', /CREATE\s+POLICY\s+user_kv_own_all/i],
+  ['v2 未执行 ⇒ llm_events 的两条策略要在 v12 重做', /CREATE\s+POLICY\s+llm_events_own_(select|insert)/i]
+];
+const missingRem = remediation.filter(([, re]) => !re.test(v12)).map(([n]) => n);
+assert(
+  'M19 v1/v2/v7 的幂等缺口已在 v12 补救（历史迁移不可改 ⇒ 补救必须落在 v12）',
+  v12Exists && missingRem.length === 0,
+  missingRem.length ? `未补救：${missingRem.join('；')}` : `${remediation.length} 项补救齐备`
+);
+
+/* ═══════════════════ 9. deleteAccount 的注销清单 ═══════════════════ */
+const daSrc = fs.existsSync(path.join(ROOT, 'cloudfunctions/deleteAccount/index.js'))
+  ? read('cloudfunctions/deleteAccount/index.js')
+  : '';
+const daCode = daSrc.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+const daArr = daCode.match(/const\s+collections\s*=\s*\[([\s\S]*?)\];/);
+const daListed = daArr ? [...daArr[1].matchAll(/'([^']+)'/g)].map((m) => m[1]) : [];
+const daHasRefundBranch = /collection\('refund_attempts'\)[\s\S]{0,200}?where\(\s*\{\s*openid[\s\S]{0,200}?\.remove\(\)/.test(
+  daCode
+);
+assert(
+  'M20 deleteAccount 的注销清单覆盖 refund_attempts（存 openid 且 accepted 状态永久保留）',
+  daListed.includes('refund_attempts') || daHasRefundBranch,
+  daListed.includes('refund_attempts')
+    ? '在 collections 清单里'
+    : daHasRefundBranch
+      ? '走独立的 openid 维度删除分支（等价覆盖）'
+      : `清单=[${daListed.join(', ')}]，且没有 refund_attempts 的删除分支`
+);
+assert(
+  'M21 deleteAccount 删 refund_attempts 时按 openid 过滤（不能误删别人的退款审计）',
+  daHasRefundBranch || (daListed.includes('refund_attempts') && /where\(\s*\{\s*openid:\s*OPENID\s*\}\)/.test(daCode)),
+  '必须 where({ openid: OPENID })；整表删会把别人的退款记录也删掉'
+);
+assert(
+  'M22 deleteAccount 的 refund_attempts 删除失败必须计入 failed（不得静默成功）',
+  /failed\.push\(\s*'refund_attempts'\s*\)/.test(daCode),
+  '缺 failed.push ⇒ 删失败会被报成「已删除全部」'
+);
+
+/* ═══════════════════ 10. 列一致性：代码 ↔ SQL ═══════════════════ */
+/** 解析所有 .tools/sql/*.sql 里定义出来的「表 → 列集合」 */
+function collectSqlSchema() {
+  const schema = new Map();
+  const add = (table, cols) => {
+    const t = table.toLowerCase();
+    const set = schema.get(t) || new Set();
+    for (const c of cols) set.add(String(c).toLowerCase());
+    schema.set(t, set);
+  };
+  for (const f of fs.readdirSync(sqlDir).filter((x) => x.endsWith('.sql'))) {
+    const code = stripSqlComments(fs.readFileSync(path.join(sqlDir, f), 'utf8'));
+    // CREATE TABLE [IF NOT EXISTS] [public.]name ( ... )
+    const re = /CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:public\.)?([A-Za-z_][\w]*)\s*\(/gi;
+    let m;
+    while ((m = re.exec(code))) {
+      const table = m[1];
+      let i = re.lastIndex;
+      let depth = 1;
+      while (i < code.length && depth > 0) {
+        const ch = code[i];
+        if (ch === '(') depth++;
+        else if (ch === ')') depth--;
+        i++;
+      }
+      const body = code.slice(re.lastIndex, i - 1);
+      const cols = [];
+      for (const line of body.split('\n')) {
+        const t = line.trim();
+        const cm = /^([A-Za-z_][A-Za-z0-9_]*)\s+[A-Za-z]/.exec(t);
+        if (!cm) continue;
+        const name = cm[1].toLowerCase();
+        if (['primary', 'unique', 'constraint', 'check', 'foreign', 'exclude', 'like'].includes(name)) continue;
+        cols.push(name);
+      }
+      add(table, cols);
+      re.lastIndex = i;
+    }
+    // ALTER TABLE x ADD COLUMN [IF NOT EXISTS] col
+    const re2 = /ALTER\s+TABLE\s+(?:ONLY\s+)?(?:public\.)?([A-Za-z_][\w]*)\s+ADD\s+COLUMN\s+(?:IF\s+NOT\s+EXISTS\s+)?([A-Za-z_][\w]*)/gi;
+    while ((m = re2.exec(code))) add(m[1], [m[2]]);
+  }
+  return schema;
+}
+
+/** 取配对的花括号块 */
+function balanced(text, start) {
+  if (text[start] !== '{') return '';
+  let depth = 0;
+  for (let i = start; i < text.length; i++) {
+    if (text[i] === '{') depth++;
+    else if (text[i] === '}') {
+      depth--;
+      if (depth === 0) return text.slice(start, i + 1);
+    }
+  }
+  return '';
+}
+
+/** 解析对象字面量的顶层键名 */
+function objectKeys(objText) {
+  const inner = objText.replace(/^\{/, '').replace(/\}$/, '');
+  const parts = [];
+  let depth = 0;
+  let cur = '';
+  let inStr = null;
+  for (const ch of inner) {
+    if (inStr) {
+      cur += ch;
+      if (ch === inStr) inStr = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === '`') {
+      inStr = ch;
+      cur += ch;
+      continue;
+    }
+    if (ch === '{' || ch === '[' || ch === '(') depth++;
+    if (ch === '}' || ch === ']' || ch === ')') depth--;
+    if (ch === ',' && depth === 0) {
+      parts.push(cur);
+      cur = '';
+      continue;
+    }
+    cur += ch;
+  }
+  if (cur.trim()) parts.push(cur);
+  const keys = [];
+  for (const p of parts) {
+    const m = /^\s*([A-Za-z_$][\w$]*)\s*(?::|$)/.exec(p);
+    if (m) keys.push(m[1]);
+  }
+  return keys;
+}
+
+/** 解析代码里 from('table').insert({...}) / .select('a,b') 用到的列 */
+function collectCodeUsage(rel) {
+  const src = read(rel);
+  const usages = [];
+  const re = /\.from\(\s*'([^']+)'\s*\)/g;
+  let m;
+  while ((m = re.exec(src))) {
+    const table = m[1];
+    const next = src.indexOf('.from(', m.index + 1);
+    const chunk = src.slice(m.index, next === -1 ? src.length : next);
+    const sel = /\.select\(\s*([^)]*)\)/.exec(chunk);
+    if (sel) {
+      // select 的参数可能是字面量，也可能是**常量**（cloudOrders.ts 的 ORDER_COLUMNS）——
+      // 常量必须回查它的定义，否则这条判据会「看不见」orders 的读列。
+      let raw = sel[1].trim();
+      if (!/^['"`]/.test(raw)) {
+        const idm = /^([A-Za-z_$][\w$]*)$/.exec(raw);
+        const decl = idm
+          ? new RegExp(`const\\s+${idm[1]}\\s*=\\s*['"\`]([^'"\`]*)['"\`]`).exec(src)
+          : null;
+        raw = decl ? decl[1] : '';
+      }
+      const cols = raw
+        .replace(/^['"`]/, '')
+        .replace(/['"`]$/, '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      usages.push({ file: rel, table, kind: 'select', cols });
+    }
+    const ins = /\.insert\(\s*\{/.exec(chunk);
+    if (ins) {
+      const braceAt = ins.index + ins[0].length - 1;
+      const obj = balanced(chunk, braceAt);
+      usages.push({ file: rel, table, kind: 'insert', cols: objectKeys(obj) });
+    }
+  }
+  return usages;
+}
+
+const sqlSchema = collectSqlSchema();
+const CODE_FILES = ['src/services/cloudDb.ts', 'src/services/cloudOrders.ts'];
+const usages = CODE_FILES.flatMap(collectCodeUsage);
+const schemaGaps = [];
+for (const u of usages) {
+  const cols = sqlSchema.get(u.table.toLowerCase());
+  if (!cols) {
+    schemaGaps.push(`${u.table}（${u.file} ${u.kind}）：SQL 迁移里没有这张表的 CREATE`);
+    continue;
+  }
+  for (const c of u.cols) {
+    if (!cols.has(c.toLowerCase())) {
+      schemaGaps.push(`${u.table}.${c}（${u.file} ${u.kind}）：SQL 迁移里查不到这一列`);
+    }
+  }
+}
+assert(
+  'M23 代码用到的表/列在 SQL 迁移里都能找到（缺一列 ⇒ PostgREST 整条 SELECT 400，页面读不到数据）',
+  usages.length > 0 && schemaGaps.length === 0,
+  schemaGaps.length
+    ? schemaGaps.join('；')
+    : `核对了 ${usages.length} 处读写（${usages.map((u) => `${u.table}[${u.kind}]`).join(', ')}）`
+);
+assert(
+  'M24 代码确实在读写 feedback / llm_events / orders（判据本身不是瞎的）',
+  ['feedback', 'llm_events', 'orders'].every((t) => usages.some((u) => u.table === t)),
+  `实际用到：${[...new Set(usages.map((u) => u.table))].join(', ')}`
+);
+
+/* ═══════════════════ 11. RPC 签名 ↔ SQL 函数定义 ═══════════════════ */
+function collectSqlFunctions() {
+  const defs = new Map();
+  for (const f of fs.readdirSync(sqlDir).filter((x) => x.endsWith('.sql'))) {
+    const code = stripSqlComments(fs.readFileSync(path.join(sqlDir, f), 'utf8'));
+    const re = /CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+(?:public\.)?([A-Za-z_][\w]*)\s*\(([^)]*)\)/gi;
+    let m;
+    while ((m = re.exec(code))) {
+      const name = m[1];
+      const params = m[2]
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .map((s) => {
+          const pm = /^([A-Za-z_][\w]*)\s+[A-Za-z]/i.exec(s);
+          return pm ? pm[1] : null;
+        })
+        .filter(Boolean)
+        .sort();
+      const list = defs.get(name) || [];
+      list.push({ file: f, params });
+      defs.set(name, list);
+    }
+  }
+  return defs;
+}
+const sqlFns = collectSqlFunctions();
+const rpcCalls = [];
+for (const rel of CODE_FILES) {
+  const src = read(rel);
+  const re = /\.rpc(?:<[^>]*>)?\(\s*'([^']+)'\s*,\s*\{([\s\S]*?)\}\s*\)/g;
+  let m;
+  while ((m = re.exec(src))) {
+    rpcCalls.push({ file: rel, name: m[1], params: objectKeys(`{${m[2]}}`).sort() });
+  }
+}
+const rpcGaps = [];
+for (const call of rpcCalls) {
+  const defs = sqlFns.get(call.name);
+  if (!defs || defs.length === 0) {
+    rpcGaps.push(`${call.name}（${call.file}）：SQL 迁移里没有这个函数的定义`);
+    continue;
+  }
+  const sets = new Set(defs.map((d) => d.params.join(',')));
+  if (sets.size > 1) rpcGaps.push(`${call.name}：SQL 里有多个不同签名的定义（PostgREST 会歧义）`);
+  const want = call.params.join(',');
+  if (![...sets].includes(want)) {
+    rpcGaps.push(`${call.name}：代码参数 [${want}] ≠ SQL 定义 [${[...sets].join(' | ')}]`);
+  }
+}
+assert(
+  'M25 客户端调用的 RPC 函数在 SQL 里存在且签名逐字一致（PostgREST 按参数名匹配，不一致即 PGRST202）',
+  rpcCalls.length > 0 && rpcGaps.length === 0,
+  rpcGaps.length ? rpcGaps.join('；') : `核对了 ${rpcCalls.length} 个 RPC：${rpcCalls.map((c) => c.name).join(', ')}`
+);
+
+/* ═══════════════════ 输出 ═══════════════════ */
+for (const r of rows) {
+  console.log(`${r.ok ? 'PASS' : 'FAIL'} ${r.name}${r.detail ? `  — ${r.detail}` : ''}`);
+}
+console.log(`PASS ${pass} / FAIL ${fail}`);
+process.exit(fail > 0 ? 1 : 0);

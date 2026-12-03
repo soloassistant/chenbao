@@ -1,0 +1,70 @@
+@use '@/styles/variables.scss' as *;
+
+/* 「接下来」区块（2026-11-27 主干流程）：
+   颜色全部走 $color-*（它们本身是 var(--dm-*) 的浅色回退）⇒ 深色主题自动跟随。 */
+.block {
+  margin: $spacing-md $page-padding 0;
+  padding: $spacing-md;
+  background: $color-bg-card;
+  border-radius: $radius-lg;
+  border: 1rpx solid $color-card-border;
+}
+
+/* 右下角有固定定位的圆形按钮（账本页的「记账」FAB）时，整块往左让开
+   ⇒ 行的可点范围不会横穿 FAB ⇒ 点行尾不会点到 FAB 上
+   （命中区门禁实测：320 档 FAB 与行重叠 45×35）。 */
+.blockFabSafe {
+  margin-right: calc(#{$page-padding} + 72PX);
+}
+
+.title {
+  display: block;
+  font-size: $font-size-lg;
+  font-weight: $font-weight-medium;
+  color: $color-text-primary;
+}
+
+.hint {
+  display: block;
+  margin-top: $spacing-xs;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  line-height: 1.5;
+}
+
+.list {
+  margin-top: $spacing-sm;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-sm;
+  /* 命中区：实尺寸 ≥44PX（不用透明外扩，免相邻行互抢点击） */
+  min-height: 44PX;
+  padding: $spacing-xs 0;
+  border-bottom: 1rpx solid $color-divider;
+  cursor: pointer;
+
+  &:last-child {
+    border-bottom: none;
+  }
+
+  &:active {
+    opacity: 0.6;
+  }
+}
+
+.rowTitle {
+  flex: 1;
+  min-width: 0;
+  font-size: $font-size-md;
+  color: $color-text-primary;
+}
+
+.rowGo {
+  flex: 0 0 auto;
+  font-size: $font-size-lg;
+  color: $color-text-tertiary;
+}

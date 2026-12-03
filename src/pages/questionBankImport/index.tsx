@@ -9,9 +9,10 @@
 import { useCallback, useState } from 'react';
 import { View, Text, Textarea, Button } from '@tarojs/components';
 import Taro from '@tarojs/taro';
+import classnames from 'classnames';
 import { appStorage } from '@/utils/appStorage';
 import { useT, type LangKey } from '@/store/language';
-import { brandVars, useThemeStore } from '@/store/theme';
+import { brandVars, useThemeStore, useThemeMode, themeModeClass } from '@/store/theme';
 import { disabledAttr } from '@/utils/buttonDisabled';
 import { createQuestionBankRepo } from '@/data/questionBankRepo';
 import { importQuestionBank, type ImportDuplicate, type ImportProgress, type ImportResult } from '@/data/questionBankImport';
@@ -24,12 +25,21 @@ type Phase = { kind: 'input' } | { kind: 'confirm'; text: string; preview: Impor
   | { kind: 'importing'; progress: ImportProgress | null } | { kind: 'done'; result: ImportResult };
 
 export default function QuestionBankImportPage() {
+  const { resolved } = useThemeMode();
   const t = useT();
   const { theme } = useThemeStore();
   const [text, setText] = useState('');
   const [fileName, setFileName] = useState('');
   const [phase, setPhase] = useState<Phase>({ kind: 'input' });
   const [expanded, setExpanded] = useState(false);
+  /**
+   * ★ 2026-11-29 常驻错误行。
+   *
+   * 改前行为：读文件失败 / 写入失败**只 toast**（1.5s 后消失），
+   * 页面随即回到输入态 ⇒ 用户既看不到失败原因、也没有重试入口。
+   * 现在保留一条常驻错误行（带「重试」），失败不再是一次性的。
+   */
+  const [stickyError, setStickyError] = useState<string | null>(null);
 
   const backToList = useCallback(() => {
     Taro.navigateBack().catch(() => Taro.reLaunch({ url: '/pages/questionBank/index' }));
@@ -37,6 +47,7 @@ export default function QuestionBankImportPage() {
 
   const readFail = (err: unknown) => {
     console.warn('[QuestionBankImport] read file failed:', err);
+    setStickyError(t('qbImport.fileReadFailed'));
     Taro.showToast({ title: t('qbImport.fileReadFailed'), icon: 'none' });
   };
 
@@ -69,9 +80,11 @@ export default function QuestionBankImportPage() {
     try {
       const result = importQuestionBank(createQuestionBankRepo(appStorage()), text, { dryRun: true });
       setExpanded(false);
+      setStickyError(null);
       setPhase({ kind: 'confirm', text, preview: result });
     } catch (err) {
       console.error('[QuestionBankImport] preview failed:', err);
+      setStickyError(t('qbImport.readFailed'));
       Taro.showToast({ title: t('qbImport.readFailed'), icon: 'none' });
     }
   };
@@ -85,13 +98,32 @@ export default function QuestionBankImportPage() {
           batchSize: BATCH_SIZE,
           onProgress: (progress) => setPhase({ kind: 'importing', progress })
         });
+        setStickyError(null);
         setPhase({ kind: 'done', result });
       } catch (err) {
         console.error('[QuestionBankImport] write failed:', err);
+        setStickyError(t('qbImport.readFailed'));
         Taro.showToast({ title: t('qbImport.readFailed'), icon: 'none' });
         setPhase({ kind: 'input' });
       }
     }, 0);
+  };
+
+  /**
+   * ★ 2026-11-29 重试入口：常驻错误行上点「重试」时，
+   * 能重新预览就重新预览、已经在确认态就重新写入、什么都没有就重新选文件。
+   */
+  const handleRetry = () => {
+    setStickyError(null);
+    if (phase.kind === 'confirm') {
+      runImport(phase.text);
+      return;
+    }
+    if (text.trim()) {
+      preview();
+      return;
+    }
+    pickFile();
   };
 
   const renderInput = () => (
@@ -194,7 +226,7 @@ export default function QuestionBankImportPage() {
   );
 
   return (
-    <View className={styles.page} style={brandVars(theme)}>
+    <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>
       <View className={styles.header}>
         <View className={styles.back} onClick={backToList}>
           <Text className={styles.backIcon}>‹</Text>
@@ -202,6 +234,20 @@ export default function QuestionBankImportPage() {
         </View>
         <Text className={styles.title}>{t('qb.openImport')}</Text>
       </View>
+      {/* ★ 2026-11-29 常驻错误行：失败不再只是一次性的 toast。 */}
+      {stickyError ? (
+        <View className={styles.result}>
+          <Text className={styles.resultBad}>{t('qbImport.stickyError', { reason: stickyError })}</Text>
+          <View className={styles.actions}>
+            <View className={styles.secondaryBtn} onClick={() => setStickyError(null)}>
+              <Text>{t('common.cancel')}</Text>
+            </View>
+            <Button className={styles.importPrimary} onClick={handleRetry}>
+              {t('common.retry')}
+            </Button>
+          </View>
+        </View>
+      ) : null}
       {phase.kind === 'input' ? renderInput() : null}
       {phase.kind === 'confirm' ? renderConfirm(phase.text, phase.preview) : null}
       {phase.kind === 'importing' ? renderImporting(phase.progress) : null}

@@ -9,7 +9,7 @@ const FREE_COLLECTION_QUOTA = 50;
 const EARLYBIRD_PRICE = {
   earlybird_monthly: 6.9,
   monthly: 9.9,
-  yearly: 88
+  yearly: 79
 };
 
 /** 默认方案（无方案记录时按早鸟月付推导锁价） */
@@ -113,19 +113,32 @@ exports.main = async (event) => {
   } catch (err) {
     console.warn('[getUsage] failed:', err);
     // 失败降级：返回免费额度与 null 锁价，绝不阻断页面渲染
+    //
+    // ⚠️ 降级标记（**改前行为**：catch 里返回的 fallback 与成功路径**同形**，
+    //    voiceUsed: 0 与「本月真的一条都没用」完全一样 ⇒ 前端无法区分
+    //    「真实 0 用量」与「DB 查询失败」，只能把失败当成「额度没用完」继续放行）。
+    //    这与本仓 src/store/language.ts:687-690 自标的 U-05「不能把失败伪装成空数据」同类。
+    // 改后行为：**失败路径带明确标记**（degraded / ok / error），前端一眼能分辨；
+    //    **成功路径保持原形**（不新增字段），不破坏既有调用方的解包逻辑。
     const fallback = {
       voiceUsed: 0,
       voiceQuota: FREE_VOICE_QUOTA,
       collectionCount: 0,
       collectionQuota: FREE_COLLECTION_QUOTA,
-      lockedPrice: null
+      lockedPrice: null,
+      // fail-closed：拿不到服务端结论时按未订阅处理（客户端据此按免费档显示）
+      subscribed: false,
+      // ↓ 降级标记：只在失败路径出现
+      ok: false,
+      degraded: true,
+      error: 'getUsage failed'
     };
     if (action === 'getEntitlement') {
       // fail-closed：拿不到服务端结论时不授予会员（客户端据此按未订阅处理）
-      return { code: -1, message: 'getUsage failed', data: { subscribed: false, expiredAt: null } };
+      return { code: -1, message: 'getUsage failed', degraded: true, data: { subscribed: false, expiredAt: null } };
     }
     if (action === 'getLockedPrice') {
-      return { code: -1, message: 'getUsage failed', data: { lockedPrice: null } };
+      return { code: -1, message: 'getUsage failed', degraded: true, data: { lockedPrice: null } };
     }
     return fallback;
   }

@@ -11,11 +11,13 @@
  *   3. 距离：只有拿到 GPS 采样才算；定位被拒时记 source='timer'，界面只说时长。
  *   4. 恢复度/睡眠/HRV：一概没有。首页那张卡叫「本周完成度」，用真实跑量算。
  */
+import classnames from 'classnames';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Image } from '@tarojs/components';
+import { View, Text } from '@tarojs/components';
 import Taro, { useDidShow } from '@tarojs/taro';
 import { useT } from '@/store/language';
-import { brandVars, useThemeStore } from '@/store/theme';
+import SafeImage from '@/components/SafeImage';
+import { brandVars, useThemeStore, useThemeMode, themeModeClass } from '@/store/theme';
 import {
   DEFAULT_GOAL_KM,
   dayPeriod,
@@ -45,9 +47,6 @@ import {
   hasHealthConsent
 } from '@/services/healthConsent';
 import styles from './index.module.scss';
-
-/** H5 才透传 `decoding`（Taro 的 nativeProps 仅 h5 生效；weapp 走原生图片解码） */
-const isH5 = process.env.TARO_ENV === 'h5';
 
 type ViewName = 'home' | 'recording' | 'detail' | 'records';
 type GeoState = 'idle' | 'waiting' | 'ok' | 'denied' | 'unsupported';
@@ -113,6 +112,7 @@ function paceCurveSvgUrl(samples: RunSample[]): string | null {
 }
 
 export default function SportPage() {
+  const { resolved } = useThemeMode();
   const t = useT();
   const { theme } = useThemeStore();
   const [view, setView] = useState<ViewName>('home');
@@ -425,6 +425,14 @@ export default function SportPage() {
     }).catch(() => undefined);
   }, [detail, t]);
 
+  // 「近 8 周 · 共 N 次」的 N 必须真的是近 8 周；以前用的是全历史 runs.length。
+  const eightWeeksAgo = Date.now() - 56 * 24 * 60 * 60 * 1000;
+  const recentRuns = runs.filter((r) => {
+    // 不能叫 t：外层是 useT() 的翻译函数，同名会被 no-shadow 判红
+    const startedAtMs = new Date(r.startedAt).getTime();
+    return Number.isFinite(startedAtMs) && startedAtMs >= eightWeeksAgo;
+  });
+
   /* ---------------- 渲染 ---------------- */
 
   const headerTitle =
@@ -432,7 +440,10 @@ export default function SportPage() {
 
   const subtitle =
     view === 'records'
-      ? t('sport.recordsSummary', { n: runs.length, km: formatKm(runs.reduce((s, r) => s + r.distanceM, 0)) })
+      ? t('sport.recordsSummary', {
+          n: recentRuns.length,
+          km: formatKm(recentRuns.reduce((s, r) => s + r.distanceM, 0))
+        })
       : view === 'detail'
         ? ''
         : lastRun
@@ -448,7 +459,7 @@ export default function SportPage() {
   const detailPaceUrl = useMemo(() => (detail ? paceCurveSvgUrl(detail.samples) : null), [detail]);
 
   return (
-    <View className={styles.page} style={brandVars(theme)}>
+    <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>
       {view !== 'recording' ? (
         <View className={styles.backRow} onClick={handleBack}>
           <Text className={styles.backIcon}>‹</Text>
@@ -619,11 +630,13 @@ export default function SportPage() {
             </View>
             {recordingRouteUrl ? (
               <View className={styles.mapBox}>
-                <Image
+                {/* ★ 2026-11-29：裸 `<Image>` → SafeImage（自带 onError→同尺寸占位 / alt / decoding）。
+                    改前加载失败是浏览器破图图标，路线图区直接空一块。 */}
+                <SafeImage
                   className={styles.mapImg}
                   src={recordingRouteUrl}
                   mode='aspectFit'
-                  nativeProps={isH5 ? { decoding: 'async' } : undefined}
+                  alt={t('sport.route')}
                 />
               </View>
             ) : (
@@ -681,11 +694,12 @@ export default function SportPage() {
             </View>
             {detailRouteUrl ? (
               <View className={styles.mapBox}>
-                <Image
+                {/* ★ 2026-11-29：裸 `<Image>` → SafeImage（失败时给同尺寸占位而不是破图） */}
+                <SafeImage
                   className={styles.mapImg}
                   src={detailRouteUrl}
                   mode='aspectFit'
-                  nativeProps={isH5 ? { decoding: 'async' } : undefined}
+                  alt={t('sport.route')}
                 />
               </View>
             ) : (
@@ -697,11 +711,12 @@ export default function SportPage() {
             <Text className={styles.cardLabel}>{t('sport.paceCurve')}</Text>
             {detailPaceUrl ? (
               <View className={styles.curveBox}>
-                <Image
+                {/* ★ 2026-11-29：裸 `<Image>` → SafeImage（失败时给同尺寸占位而不是破图） */}
+                <SafeImage
                   className={styles.curveImg}
                   src={detailPaceUrl}
                   mode='aspectFit'
-                  nativeProps={isH5 ? { decoding: 'async' } : undefined}
+                  alt={t('sport.paceCurve')}
                 />
               </View>
             ) : (

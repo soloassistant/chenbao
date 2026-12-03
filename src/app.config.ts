@@ -27,12 +27,17 @@ export default defineAppConfig({
     'pages/search/index',
     // pages/history 已于 2026-10-25 并入热点页「最近浏览」区（IA 瘦身：13 → 12 页）
     'pages/shopping/index',
-    'pages/ledger/index',
+      'pages/ledger/index',
+      // 记账导入 + 数据来源授权（2026-11-27）：文件只在本机解析，不上传
+      'pages/ledgerImport/index',
     // 省心买 · 小程序原生页（阶段 B 第一期）：小程序端不再复制外链，改为跳本页
     'pages/sxm/index',
-    'pages/learn/index',
-    'pages/learnDetail/index',
-    'pages/learnCommunity/index',
+      'pages/learn/index',
+      'pages/learnDetail/index',
+      // 词汇记忆（百词斩式）：2026-11-27 学习页重组新增。四档评分 + 间隔重复，
+      // 每天有到期复习队列；?lang= 指定语种。
+      'pages/learnWords/index',
+      'pages/learnCommunity/index',
     // 题库（接入批次 2/6）：列表 / 搜索 / 体系与学科筛选；数据目前只来自本机题库
     'pages/questionBank/index',
     // 题库答题页（接入批次 4/6）：?id= 定位题目，结果页在同一页内完成

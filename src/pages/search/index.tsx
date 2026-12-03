@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import classnames from 'classnames';
 import { View, Text, Input, ScrollView } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import { apiGetBriefing, apiGetLibrary, apiNewsSearch } from '@/services/api';
 import { formatEventTime } from '@/utils/date';
 import { openExternalPage } from '@/utils/externalLink';
-import { brandVars, useThemeStore } from '@/store/theme';
+import { brandVars, themeModeClass, useThemeMode, useThemeStore } from '@/store/theme';
 import type { Briefing, CollectionItem, HotspotNews } from '@/types';
 import { useT, useLanguageStore } from '@/store/language';
+import FlowNextSteps from '@/components/FlowNextSteps';
 import styles from './index.module.scss';
 
 /** H5 预览端：nativeProps 键盘语义仅在 H5 生效（小程序端忽略，无副作用） */
@@ -22,6 +24,7 @@ function SearchPage() {
   const t = useT();
   const lang = useLanguageStore((s) => s.lang);
   const { theme } = useThemeStore();
+  const { resolved } = useThemeMode();
   const [keyword, setKeyword] = useState('');
   /**
    * 搜索范围（2026-10-24 新增）：本站 = 日程/待办/收藏纯本地过滤；
@@ -36,27 +39,40 @@ function SearchPage() {
   const [briefing, setBriefing] = useState<Briefing | null>(null);
   const [library, setLibrary] = useState<CollectionItem[]>([]);
   const [loading, setLoading] = useState(true);
+  /**
+   * ★ 2026-11-29 失败态（常驻）。
+   *
+   * 改前行为：初始加载失败只 `showToast`（1.5s 后消失），页面随即与
+   * 「找不回任何东西」的空态**无法区分**，且**没有重试入口**
+   * （useEffect deps 为 []，只跑一次 ⇒ 失败后永远不再拉）。
+   * ⇒ 用户看到「搜不到」，实际是「没加载上」。
+   *
+   * 现在：失败 ⇒ 一条**常驻**的可点错误块（点一下重试），不再只靠 toast。
+   */
+  const [loadError, setLoadError] = useState(false);
+
+  const loadData = useCallback(async () => {
+    setLoadError(false);
+    setLoading(true);
+    try {
+      const [b, lib] = await Promise.all([apiGetBriefing(), apiGetLibrary()]);
+      setBriefing(b);
+      setLibrary(lib);
+    } catch (err) {
+      // 错误痕迹与是否已卸载无关，始终记录
+      console.error('[SearchPage] load data failed:', err);
+      // toast 只是提醒；真正的载体是下面那条常驻错误块（带重试）
+      setLoadError(true);
+      Taro.showToast({ title: t('common.loadFailed'), icon: 'none' });
+    } finally {
+      setLoading(false);
+    }
+  }, [t]);
 
   useEffect(() => {
-    let alive = true;
-    (async () => {
-      try {
-        const [b, lib] = await Promise.all([apiGetBriefing(), apiGetLibrary()]);
-        if (!alive) return;
-        setBriefing(b);
-        setLibrary(lib);
-      } catch (err) {
-        // 错误痕迹与是否已卸载无关，始终记录
-        console.error('[SearchPage] load data failed:', err);
-        if (alive) Taro.showToast({ title: t('common.loadFailed'), icon: 'none' });
-      } finally {
-        if (alive) setLoading(false);
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-    // t 仅用于失败提示文案；本 effect 负责加载数据，语言切换无需重跑请求
+    void loadData();
+    // loadData 依赖 t（语言切换会重建它），但本页的职责只是加载数据，
+    // 语言切换无需重跑请求 ⇒ 这里刻意只跑一次（与改前一致）。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -152,7 +168,7 @@ function SearchPage() {
   );
 
   return (
-    <View className={styles.page} style={brandVars(theme)}>
+    <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>
       <View className={styles.searchBar}>
         <View className={styles.backButton} onClick={handleBack}>
           <Text className={styles.backIcon}>‹</Text>
@@ -187,6 +203,17 @@ function SearchPage() {
         ))}
       </View>
 
+      {/* ★ 2026-11-29 常驻错误行：加载失败时一直挂在这里（可点重试），
+          不再只靠 1.5s 的 toast —— 否则失败与「真的没搜到」无法区分。 */}
+      {loadError ? (
+        <View className={styles.hint} onClick={() => void loadData()}>
+          <Text className={styles.hintIcon}>📡</Text>
+          <Text>{t('search.loadFailedTitle')}</Text>
+          <Text className={styles.hintSub}>{t('search.loadFailedHint')}</Text>
+          <Text className={styles.hintSub}>{`${t('common.retry')} ›`}</Text>
+        </View>
+      ) : null}
+
       {loading ? (
         <View className={styles.hint}>
           <Text>{t('search.loading')}</Text>
@@ -204,11 +231,7 @@ function SearchPage() {
         ) : webFailed ? (
           <View className={styles.hint}>
             <Text className={styles.hintIcon}>📡</Text>
-            <Text>
-              {lang === 'en'
-                ? 'Web search is unavailable right now (cloud not ready). Switch to In-app to search your schedule, to-dos and favorites.'
-                : '全网检索暂不可用（云端服务未就绪），可切回「本站」搜索你的日程、待办与收藏'}
-            </Text>
+            <Text>{t('search.webUnavailable')}</Text>
           </View>
         ) : webItems && webItems.length > 0 ? (
           <ScrollView scrollY className={styles.results}>
@@ -239,12 +262,14 @@ function SearchPage() {
           <View className={styles.hint}>
             <Text className={styles.hintIcon}>🫙</Text>
             <Text>{t('search.noResult', { q: keyword.trim() })}</Text>
+            <Text className={styles.hintSub}>{t('search.tryExamples')}</Text>
           </View>
         )
       ) : total === 0 ? (
         <View className={styles.hint}>
           <Text className={styles.hintIcon}>🫙</Text>
           <Text>{t('search.noResult', { q: keyword.trim() })}</Text>
+          <Text className={styles.hintSub}>{t('search.tryExamples')}</Text>
         </View>
       ) : (
         <ScrollView scrollY className={styles.results}>
@@ -285,6 +310,7 @@ function SearchPage() {
           ) : null}
         </ScrollView>
       )}
+      <FlowNextSteps from='search' />
     </View>
   );
 }

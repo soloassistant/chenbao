@@ -55,14 +55,27 @@ export function isBad(code, fails) {
 
 // ── 例外表：这几张表之外，所有 verify:* 都在默认列表里跑 ────────────────────
 // 需要真 Chrome（起浏览器、慢、且 CI 里另开阶段跑）。
+// 例外：verify:routes 自 2026-11-19 起进入默认组 —— 那次 H5 支付 defineConstants
+// 前缀写错导致会员页整页白屏，而默认组 73/73 全绿照不出来；路由渲染是唯一能
+// 在构建产物上判「页面能不能打开」的门禁。代价：verify:all 需要 Chrome。
+// 残留缺口（如实记）：dist 缺失或过期时该门禁仍按 `未跑` 以 0 退出，
+// 只有「先构建再跑 verify:all」才真正闭环；是否把缺产物改成 SKIP/红，另行决策。
 const BROWSER = new Map([
   ['verify:layout', 'cdp-probe 驱动真 Chrome 量布局'],
-  ['verify:routes', 'cdp-probe 驱动真 Chrome 把 19 个路由 × 3 档视口全渲染一遍'],
   ['verify:visual', 'cdp-probe 驱动真 Chrome 跑视觉巡检'],
   ['verify:compress', 'cdp-probe 驱动真 Chrome 验头像压缩（canvas 位图，jsdom 测不了）'],
   ['verify:hotkeys-live', 'cdp-probe 驱动真 Chrome 在 dist 上按一遍快捷键（合成 keydown + 真实事件路径）'],
   ['verify:site-live', 'cdp-probe 驱动真 Chrome 量落地页的计算样式（CSS 级联覆盖只有渲染后才看得见）'],
-  ['verify:contrast-render', 'CDP 通道驱动真 Chrome，把 5 个公开页真实渲染后量每个文字元素「计算样式 + alpha 合成背景」对比度（WCAG 2.2 AA）']
+  ['verify:contrast-render', 'CDP 通道驱动真 Chrome，把 5 个公开页真实渲染后量每个文字元素「计算样式 + alpha 合成背景」对比度（WCAG 2.2 AA）'],
+  ['verify:theme-dark', 'cdp-probe 驱动真 Chrome，把 27 个路由 × 3 档视口在暗色主题下全渲染一遍'],
+  ['verify:inputs', 'cdp-probe 驱动真 Chrome，量所有输入框的左边缘/内边距/高度/溢出'],
+  ['verify:layout-pages', 'cdp-probe 驱动真 Chrome，逐页量 5 个内页的面板几何与像素'],
+  ['verify:overlap', 'cdp-probe 驱动真 Chrome，量文字可见矩形并检查两两重叠（papers / library）'],
+  ['verify:touch-target', 'cdp-probe 驱动真 Chrome，量 9 页 × 3 档视口的有效命中区（::before 外扩）'],
+  // 2026-11-27：全量命中区扫描（26 页 × 6 档，含桌面 768/1280/1440）。
+  // 同样需要真 Chrome，且**耗时约 20 分钟**（156 次探针，每次要拉起一次 Chrome）
+  // ⇒ 放在 BROWSER 组（默认套件不带 --with-browser 时跳过），并登记 CI 豁免。
+  ['verify:touch-target:all', 'cdp-probe 驱动真 Chrome，量 26 页 × 6 档视口（含桌面 768/1280/1440）的有效命中区与命中区相交；约 20 分钟，默认套件不带']
 ]);
 // 会临时改写源码，必须排在所有只读门禁之后（否则后面的门禁验的是被变异过的代码）。
 const MUTATING = new Map([['verify:mutation', '临时改写源码跑变异测试']]);
@@ -144,7 +157,6 @@ function parseCounts(out) {
 const CI_EXEMPT = new Map([
   ['verify:all', '自身，CI 里没有递归跑的必要'],
   ['verify:layout', '需真 Chrome，CI 不跑浏览器门禁'],
-  ['verify:routes', '同上（真 Chrome 全路由渲染巡检）'],
   ['verify:visual', '同上'],
   ['verify:compress', '同上（真 Chrome 验 canvas 压缩）'],
   ['verify:hotkeys-live', '同上（真 Chrome 在 dist 上按快捷键）'],
@@ -166,13 +178,15 @@ const CI_EXEMPT = new Map([
   ['verify:calendar-edit', '专项行为回归（日程编辑落库 + 回读校验，esbuild + stubs），由 verify:all 覆盖'],
   ['verify:local-write', '专项行为回归（账本/购物/收藏写盘失败必须显式失败，stubs），由 verify:all 覆盖'],
   ['verify:account-purge', '专项静态回归（v2 匿名收紧 / v3 注销清偿 SQL 与客户端接线），由 verify:all 覆盖'],
-  ['verify:content-safety', '专项行为回归（H5 AI 红线护栏 + 输入输出接线），由 verify:all 覆盖'],
-  // 2026-11-06 新增：门禁自身的变异自检要反复 spawn 测量，且被测对象是 dist 产物。
-  // checks 工作流不构建产物，CI 上没有可比对的 dist，跑了也只是「产物缺失 → exit 2」。
-  // 到期条件：checks 增加「构建 H5 产物」步骤（或提供可复用的冻结产物）时，
-  // 必须删掉本豁免并把它接进 CI —— 届时「这道门会不会红」才有 CI 级证据。
-  ['verify:startup-perf', '变异自检需 dist 产物（checks 不构建产物）；到期：CI 有构建步骤即删除本豁免并接入']
-]);
+    ['verify:content-safety', '专项行为回归（H5 AI 红线护栏 + 输入输出接线），由 verify:all 覆盖'],
+    // 2026-11-27 新增：命中区**全量**扫描（26 页 × 6 档）。不接 CI 的理由是可核查的：
+    //   一次 156 次探针、每次拉起一次真 Chrome ⇒ 实测约 20 分钟（2026-11-27 实测 19 分钟），
+    //   远超 CI 单作业可接受的时长；checks 工作流里跑的是**默认集**
+    //   `npm run verify:touch-target`（13 页 × 4 档，含桌面 1280，几分钟内完成），
+    //   它与全量共用同一份基线 `.tools/fixtures/touch-target-baseline.json`
+    //   ⇒ 默认集覆盖不到的那几页，靠本地 `npm run verify:touch-target:all` 定期扫。
+    ['verify:touch-target:all', '全量命中区扫描约 20 分钟（156 次真 Chrome 探针），CI 只跑默认集 verify:touch-target（共用同一基线）'],
+  ]);
 
 export function checkCiParity(ciText, scripts, exempt = CI_EXEMPT) {
   // ⚠️ 必须先剥掉 YAML 注释再匹配。checks.yml 顶部有一整段「**故意不放进这里**」的说明，
@@ -188,9 +202,13 @@ export function checkCiParity(ciText, scripts, exempt = CI_EXEMPT) {
   //   而 CI 一直绿 —— 因为 parity 只数 verify:*，没人要求它进 CI。
   //   三个命名空间都要算门禁，否则「换个前缀命名」就等于「从某个门禁的视野里消失」。
   const gates = Object.keys(scripts).filter(
-    (k) => k.startsWith('verify:') || k.startsWith('audit:') || EXTRA_GATES.includes(k)
+    (k) =>
+      k.startsWith('verify:') ||
+      k.startsWith('audit:') ||
+      k.startsWith('test:') ||
+      EXTRA_GATES.includes(k)
   );
-  const referenced = new Set([...body.matchAll(/npm run ((?:verify|audit):[\w-]+)/g)].map((m) => m[1]));
+  const referenced = new Set([...body.matchAll(/npm run ((?:verify|audit|test):[\w-]+)/g)].map((m) => m[1]));
   // 每个 gate 的脚本路径（取第一条 .tools/ 路径，够用且不受多脚本影响）
   const pathOf = (g) => (String(scripts[g] || '').match(/\.tools\/[\w./-]+\.(mjs|js|cjs)/) || [])[0] || null;
   const missing = gates.filter((g) => {
@@ -408,7 +426,8 @@ const scripts = pkg.scripts || {};
 // `audit:identity` 红了很久而 CI 一直绿；`selfcheck` 则是**没有前缀**的另一种盲区：
 // 它在 CI 里是独立一步（node .tools/selfcheck.js），本地 `verify:all` 却完全看不见它。
 const allVerify = Object.keys(scripts).filter(
-  (k) => k.startsWith('verify:') || k.startsWith('audit:') || EXTRA_GATES.includes(k)
+  (k) =>
+    k.startsWith('verify:') || k.startsWith('audit:') || k.startsWith('test:') || EXTRA_GATES.includes(k)
 );
 
 // 例外表腐烂检查：登记了、package.json 里却没有 → 表本身过期。
@@ -444,7 +463,17 @@ for (const name of list) {
     // 变异组单独放宽（2026-10-24 实测定标）：133 条变异 × 每条「变异→跑门禁→还原→复跑」
     // 实测约 4.3s/条（mutations-verifyall 3 条 12.9s 基线）≈ 5.7 分钟，硬 300s 会把
     // 最后一口气掐死在还原前 → 退出码 -1 看起来像变异逃逸。900s ≈ 实测 × 1.6。
-    timeout: MUTATING.has(name) ? 900000 : 300000,
+    // verify:routes 同理放宽：27 路由 × 3 视口 × ~3.5s ≈ 300s+，默认 300s 必然把
+    // 正常跑完的那一次判成超时（2026-11-19 实测 300.0s 被杀）。
+    // 命中区门禁同理（2026-11-27 实测）：
+    //   verify:touch-target（默认集 13 页 × 4 档）每次探针要拉起一次真 Chrome
+    //   ⇒ 实测 350~450s，300s 上限会把它判成超时（退出码 -1，像门禁坏了，其实没坏）；
+    //   verify:touch-target:all（26 页 × 6 档 = 156 次探针）实测约 20 分钟 ⇒ 1800s。
+    timeout: MUTATING.has(name) || name === 'verify:routes' || name === 'verify:theme-dark'
+      ? 900000
+      : name === 'verify:touch-target:all' ? 1800000
+      : name === 'verify:touch-target' ? 900000
+      : 300000,
     maxBuffer: 64 * 1024 * 1024,
     env: { ...process.env, FORCE_COLOR: '0' }
   });

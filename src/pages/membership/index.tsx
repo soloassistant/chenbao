@@ -4,8 +4,8 @@ import { View, Text, Button, Switch, Input, ScrollView } from '@tarojs/component
 import Taro, { useDidShow } from '@tarojs/taro';
 import classnames from 'classnames';
 import { useUserStore } from '@/store/user';
-import { brandVars, useThemeStore } from '@/store/theme';
-import { useT, useLanguageStore } from '@/store/language';
+import { brandVars, useThemeStore, useThemeMode, themeModeClass } from '@/store/theme';
+import { useT, useLanguageStore, dict } from '@/store/language';
 import type { LangKey } from '@/store/language';
 import { apiCreateOrder, type CreateOrderPayload } from '@/services/api';
 import { ordersListOwn, type CloudOrder } from '@/services/cloudOrders';
@@ -18,7 +18,7 @@ import { disabledAttr } from '@/utils/buttonDisabled';
 import { dayKey } from '@/utils/date';
 import { copyKeyOf, resolveRenewal, shouldRemind } from '@/utils/renewal';
 import type { RenewalCopyKey } from '@/utils/renewal';
-import { redeemPromo } from '@/utils/promo';
+import { markPromoUsed, redeemPromo } from '@/utils/promo';
 import {
   EARLYBIRD_PRICE,
   formatPrice,
@@ -34,6 +34,10 @@ import type { FeatureKey, UsageSummary } from '@/utils/featureUsage';
 import { readUsageSummary } from '@/utils/usageLog';
 import { clearReadStreak, getReadFreezeCards, getReadStreak } from '@/utils/readStreak';
 import { claimH5Order, createH5Order, queryH5Order, readReturnedOrderId, redirectToPayUrl } from '@/services/h5Pay';
+import SubPageHeader from '@/components/SubPageHeader';
+import { useEscapeKey } from '@/hooks/useHotkeys';
+import { lockBackgroundScroll } from '@/utils/scrollRestore';
+import FlowNextSteps from '@/components/FlowNextSteps';
 import styles from '../mine/index.module.scss';
 
 /**
@@ -153,6 +157,7 @@ const FEATURE_LABEL_KEY: Record<FeatureKey, LangKey> = {
 };
 
 function MembershipPage() {
+  const { resolved } = useThemeMode();
   const { profile, usage, init } = useUserStore();
   const { theme } = useThemeStore();
   const t = useT();
@@ -175,6 +180,9 @@ function MembershipPage() {
   const [readStreak, setReadStreak] = useState(0);
   const [readFreezeCards, setReadFreezeCards] = useState(0);
   const [promoOpen, setPromoOpen] = useState(false);
+  /** H5 无支付通道时，点「立即订阅」不能只弹 3 秒 toast（一闪就没，等于没有转化路径）。
+   *  改成常驻说明 + 直接指向已存在的促销码兑换入口——这是当前唯一真实可开通的方式。 */
+  const [payGuideOpen, setPayGuideOpen] = useState(false);
   /** 支付已到账但权益没开成（函数未部署/凭证不属于本账号）—— 要显式告诉用户怎么兜底 */
   const [h5ClaimIssue, setH5ClaimIssue] = useState<string | null>(null);
   /** U-11：支付前可读的条款/隐私弹层 */
@@ -500,6 +508,8 @@ function MembershipPage() {
         if (!ok) return;
       }
       setPaying(true);
+      // 创建订单可能等网关 6s+；不给 loading 就是「点了没反应」
+      Taro.showLoading({ title: t('mine.subscribing'), mask: true });
       try {
         /* ownerId 必须来自**会话**，不能只读 store 里的 profile：
          * profile 由 init() 异步填充，init 失败/未完成时它是 null —— 此时点「立即订阅」
@@ -530,6 +540,7 @@ function MembershipPage() {
                 : 'mine.h5payGatewayError';
         Taro.showToast({ title: t(key), icon: 'none', duration: 3000 });
       } finally {
+        Taro.hideLoading();
         setPaying(false);
       }
       return;
@@ -570,7 +581,7 @@ function MembershipPage() {
           // 用户取消支付 / 支付失败同样会写入 active 锁价，getEffectivePrice 此后
           // 一直返回这个未成交价，UI 常驻「锁价 ¥6.9」——把没成交的单子当成成交价展示。
           setLocked(lockPrice(result.planId, result.price));
-          Taro.showToast({ title: '支付成功', icon: 'success' });
+          Taro.showToast({ title: t('mine.h5paySuccess'), icon: 'success' });
           const paidOrderId = result.orderId;
           payReconcileTimerRef.current = setTimeout(() => {
             // 主动查单 + 失败可见化（X7）；不再把 { result } 误当业务对象
@@ -582,15 +593,15 @@ function MembershipPage() {
         // 用户主动取消（微信：cancel；支付宝/douyin：canceled、用户取消）不算失败
         if (/cancel|取消/i.test(msg)) {
           console.info('[MembershipPage] user cancelled payment');
-          Taro.showToast({ title: '已取消', icon: 'none' });
+          Taro.showToast({ title: t('mine.payCancel'), icon: 'none' });
         } else {
           console.error('[MembershipPage] invokePayment failed:', payErr);
-          Taro.showToast({ title: '这次没付成，可以再试一次', icon: 'none' });
+          Taro.showToast({ title: t('mine.payRetry'), icon: 'none' });
         }
       }
     } catch (err) {
       console.error('[MembershipPage] createOrder failed:', err);
-      Taro.showToast({ title: '没能下单，网络或服务暂时不通，稍后再试', icon: 'none' });
+      Taro.showToast({ title: t('mine.payOrderFail'), icon: 'none' });
     } finally {
       setPaying(false);
     }
@@ -664,7 +675,9 @@ function MembershipPage() {
             ? 'mine.promoBadFormat'
             : res.reason === 'expired'
               ? 'mine.promoExpired'
-              : 'mine.promoUnknown'
+              : res.reason === 'used'
+                ? 'mine.promoUsed'
+                : 'mine.promoUnknown'
         )
       );
       return;
@@ -692,6 +705,8 @@ function MembershipPage() {
     await init();
     await loadOrders();
     if (ent.active) {
+      // 权益已在服务端回放成立，才把码记入本机已用账本（订单失败不白吃码）
+      markPromoUsed(code);
       Taro.showToast({ title: t('mine.promoDone', { date: ent.expiredAt || '' }), icon: 'none', duration: 3000 });
     } else {
       setPromoErr(t('mine.promoUnverified'));
@@ -738,8 +753,31 @@ function MembershipPage() {
     });
   };
 
+  /* ================================================================== */
+  /* 弹层：Esc 关闭 + 背景滚动锁（2026-11-29）                          */
+  /* ================================================================== */
+  /**
+   * Esc 关掉当前这一层（改前行为：本页 3 处 docMask **只接了背景点击**，
+   * 按 Esc 毫无反应）。每层各挂一个 useEscapeKey：它内部有层栈，
+   * 只让最上层响应 Esc，多层同开时不会一次关两层。
+   */
+  useEscapeKey(() => setPayGuideOpen(false), payGuideOpen);
+  useEscapeKey(() => setPromoOpen(false), promoOpen);
+  useEscapeKey(() => setDocView(null), docView !== null);
+
+  /**
+   * 弹层打开时锁住背景滚动（改前行为：弹层开着时遮罩下的页面仍能被滚轮滚走）。
+   */
+  const anyDialogOpen = payGuideOpen || promoOpen || docView !== null;
+  useEffect(() => {
+    if (!anyDialogOpen) return;
+    return lockBackgroundScroll();
+  }, [anyDialogOpen]);
+
   return (
-    <View className={styles.page} style={brandVars(theme)}>
+    <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>
+      {/* H5 二级页返回入口（原生导航栏不渲染） */}
+      <SubPageHeader />
       {/* ===== 订阅区（B-01 锁价文案 / B-02 涨价通知 / 三通道支付） ===== */}
       <View className={styles.subCard}>
         <Text className={styles.subTitle}>{t('mine.subTitle')}</Text>
@@ -804,17 +842,17 @@ function MembershipPage() {
         {/* 支付成功但权益未确认（X7）：可见卡片 + 订单号 + 重新核对，不静默 */}
         {reconcileIssue ? (
           <View className={styles.reconcileCard}>
-            <Text className={styles.reconcileTitle}>支付结果待核对</Text>
+            <Text className={styles.reconcileTitle}>{t('mine.reconcileTitle')}</Text>
             <Text className={styles.reconcileText}>{reconcileIssue.text}</Text>
             <View className={styles.reconcileActions}>
               <Text
                 className={classnames(styles.reconcileRetry, rechecking && styles.reconcileRetryBusy)}
                 onClick={handleRecheck}
               >
-                {rechecking ? '核对中…' : '重新核对'}
+                {rechecking ? t('membership.rechecking') : t('membership.recheck')}
               </Text>
               <Text className={styles.reconcileDismiss} onClick={() => setReconcileIssue(null)}>
-                关闭
+                {t('common.close')}
               </Text>
             </View>
           </View>
@@ -836,6 +874,12 @@ function MembershipPage() {
         ) : null}
 
         {/* ① 方案卡片横排（替换原 Picker） */}
+        {/* 2026-11-28：H5 没有在线支付通道时，价格区上方必须如实说明「不可在线购买」
+            （实测：H5 的支付网关地址在构建期没注入 ⇒ 点订阅只会弹说明层，零网络请求；
+              而页面照常显示三档价格 ⇒ 用户以为是自己操作错了）。 */}
+        {isH5 && !currentPayChannel ? (
+          <Text className={styles.h5NoPurchase}>{t('mine.h5NoPurchase')}</Text>
+        ) : null}
         <View className={styles.planList}>
           {PLAN_LIST.map((p) => {
             const active = p.id === planId;
@@ -898,11 +942,17 @@ function MembershipPage() {
           <View className={styles.subButtonGroup}>
             <Button
               className={styles.subButton}
-              onClick={handleSubscribe}
+              onClick={isH5 && !currentPayChannel ? () => setPayGuideOpen(true) : handleSubscribe}
               loading={paying}
               disabled={disabledAttr(paying)}
             >
-              {paying ? t('mine.subscribing') : profile?.subscribed ? t('mine.renew') : t('mine.subscribe')}
+              {paying
+                ? t('mine.subscribing')
+                : isH5 && !currentPayChannel
+                  ? t('mine.payGuideBtn')
+                  : profile?.subscribed
+                    ? t('mine.renew')
+                    : t('mine.subscribe')}
             </Button>
             {currentPayChannel ? (
               <View className={styles.channelTag}>
@@ -941,9 +991,15 @@ function MembershipPage() {
               // channel 来自云端行、是不可信输入：空串时 ch[0] 为 undefined，
               // .toUpperCase() 直接抛错整页崩。空值/未知值都回落到原始串展示。
               const ch = String(o.channel || '');
-              const channelLabel = ch
-                ? t(`mine.orderChannel${ch[0].toUpperCase()}${ch.slice(1)}` as LangKey)
-                : o.channel || '—';
+              // 通道值可能是 wechat_h5 / alipay 这类带后缀的形态，直接拼 key 会渲染成
+              // mine.orderChannelWechat_h5 这种裸键名。取主通道名，未知值给「其他」。
+              const channelBase = ch.split('_')[0];
+              const channelKey = channelBase
+                ? (`mine.orderChannel${channelBase[0].toUpperCase()}${channelBase.slice(1)}` as LangKey)
+                : null;
+              const channelLabel = channelKey && channelKey in dict
+                ? t(channelKey)
+                : t('mine.orderChannelOther');
               const channelIcon = CHANNEL_ICON[ch] || CHANNEL_ICON_FALLBACK;
               const statusLabel = getOrderStatusLabel(o.status, o.refundStatus);
               const statusColor = getOrderStatusColor(o.status, o.refundStatus);
@@ -1117,6 +1173,30 @@ function MembershipPage() {
       </View>
 
       {/* 促销码兑换弹层（与反馈/城市共用半屏语言与控件样式，不引入第三套观感） */}
+      {/* H5 无支付通道时的说明层：把「去哪开通」讲清楚，并给出唯一真实入口（促销码）。
+          小程序线已停，这里绝不能把人往不存在的地方指。 */}
+      {payGuideOpen ? (
+        <View className={styles.docMask} onClick={() => setPayGuideOpen(false)}>
+          <View className={styles.docCard} onClick={(e) => e.stopPropagation()}>
+            <Text className={styles.docTitle}>{t('mine.payGuideTitle')}</Text>
+            <Text className={styles.docBody}>{t('mine.payGuideBody')}</Text>
+            <View className={styles.fbRow}>
+              <Button className={styles.fbCancel} onClick={() => setPayGuideOpen(false)}>
+                {t('common.cancel')}
+              </Button>
+              <Button
+                className={styles.fbSubmit}
+                onClick={() => {
+                  setPayGuideOpen(false);
+                  setPromoOpen(true);
+                }}
+              >
+                {t('mine.payGuideAction')}
+              </Button>
+            </View>
+          </View>
+        </View>
+      ) : null}
       {promoOpen ? (
         <View className={styles.docMask} onClick={() => setPromoOpen(false)}>
           <View className={classnames(styles.docPanel, styles.fbPanel)} onClick={(e) => e.stopPropagation()}>
@@ -1166,6 +1246,7 @@ function MembershipPage() {
           </View>
         </View>
       ) : null}
+      <FlowNextSteps from='membership' />
     </View>
   );
 }

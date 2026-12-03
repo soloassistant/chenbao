@@ -24,7 +24,17 @@ import Taro from '@tarojs/taro';
 import { getSession, onAuthStateChange } from './cloudAuth';
 import { kvDeleteKeys, kvGetAll, kvGetVersions, kvSetMany } from './cloudDb';
 import type { KvRow, KvVersion } from './cloudDb';
-import { classifyPull, mergeConflicts, withoutConflicts, valueHash, type SyncConflict } from '../utils/syncConflict';
+import { classifyPullWithSkew, estimateClockSkew, isClockSkewed, mergeConflicts, withoutConflicts, withoutResolvedConflicts, valueHash, type ClockSample, type SyncConflict, type SyncConflictTarget } from '../utils/syncConflict';
+import {
+  SYNC_MERGE_SPECS,
+  applyItemOverride,
+  deepEqual,
+  hasMergeSpec,
+  itemIdOf,
+  mergeBySpec,
+  toEpoch
+} from '../utils/mergeItems';
+import type { MergeSpec } from '../utils/mergeItems';
 
 const META_KEY = 'cloud-sync-meta'; // { [storageKey]: ts } 本地各 key 最后一次确认同步的时间
 const CONFIRM_KEY = 'cloud-sync-confirm'; // { [storageKey]: hash } 各 key 上次成功推送的值哈希（冲突检测用）
@@ -50,7 +60,6 @@ export const SYNC_KEYS = [
   'collectionStore',  // 收藏库（收件箱确认入库）
   'usage-voice',      // 语音用量月度计数
   'feature-usage',    // 功能记账：按天聚合的各功能真实调用次数（2026-10-24）
-  'briefingChatLog',  // 晨报 AI 对话（限长 60）
   'aiAssistantLog',   // 悬浮球 AI 对话（限长 60）
   'brand-theme',      // 主题
   'app-lang',         // 语言
@@ -101,8 +110,16 @@ export const SYNC_KEYS = [
   'hotspot-disabled-sources', // 资讯来源开关（用户关掉了哪些源；换设备后不该"复活"）
   'mb_renew_remind',      // 续费提醒开关（权益相关提醒）
   'mb_renew_remind_day',  // 续费提醒节流日期
-  'mb_locked_price'       // 早鸟终身锁价（2026-10-30 补：**权益**，不派生自 orders 表 ⇒ 不会自动恢复；
+  'mb_locked_price',      // 早鸟终身锁价（2026-10-30 补：**权益**，不派生自 orders 表 ⇒ 不会自动恢复；
                           //   不同步 ⇒ 换设备后用户看到现价，早鸟权益消失）
+  // ── 2026-11-29（G14）：题库与答题进度接入跨设备同步 ──
+  // 此前这两项登记在 verify-h5-coverage 的 DEVICE_ONLY_KEYS 里，并写了「到期条件」：
+  // 「题库接入 cloudSync / SYNC_KEYS 的那一笔必须删除该条目并挪进 CROSS_DEVICE_KEYS」。
+  // 这一笔就是那笔 PR ⇒ 到期条件已到，豁免必须解除（否则题库会永久跳过「换设备是否失忆」的检查）。
+  // ⚠️ 待办（不在本文件范围内，需登记）：verify-h5-coverage.mjs 里删掉 questionBank /
+  //   questionBankProgress 两条 DEVICE_ONLY_KEYS，并加进 CROSS_DEVICE_KEYS。
+  'questionBank',          // 题库本地仓储（题目有稳定 id 与 updatedAt ⇒ 走条目级合并）
+  'questionBankProgress'   // 题库答题记录 / 错题本（累计计数 ⇒ 计数型字段取大，不是 LWW）
 ] as const;
 
 /**
@@ -111,13 +128,18 @@ export const SYNC_KEYS = [
  * 语义：删除某个 SYNC_KEYS 后写回一个「空值」，让删除动作也能同步到云端
  * （collectLocal 会对 ''/null/undefined 跳过，不写占位就同步不出去）。
  *
- * 类型依据（逐 key 读写入点确认，2026-10-08）：
+ * 类型依据（逐 key 读写入点确认，2026-10-08；2026-11-29 按真实类型补正）：
  *   · 数组类 → `[]`：列表/日志/集合类 key，各处 setStorageSync 写入的都是数组。
- *   · 对象类 → `{}`：仅 `user-settings`。src/pages/mine/index.tsx:143 `CUSTOM_SETTINGS_KEY`，
- *     loadCustom() 按 `{ ...DEFAULT_CUSTOM, ...getStorageSync(key) }` 读取、setCustom() 写回的是
- *     CustomSettings 对象（replyStyle/newsEnabled/morningReminderEnabled），故占位必须是对象；
- *     写成 `[]` 类型不符（空数组展开成对象也不带任何设置字段）。
+ *   · 对象类 → `{}` 或**该键真实的空形状**。
  *   · 标量类 → `''`：城市/用量/主题/语言/字号，写入的是字符串（既非列表也非对象）。
+ *
+ * ⚠️ 2026-11-29（G14 P0 止血）：**对象型键的占位值此前写成了 `[]`** ——
+ *   `dailyPlanStore` 与 `learnStore` 被放在「数组类」注释块下，但它们的真实类型是**对象**
+ *   （dailyPlan.ts 的 DailyPlan = { events, todos }；learn.ts 的 LearnStore = { progress, streak, ... }）。
+ *   墓碑落地路径（applyRemoteData 的 rawSet(base, JSON.stringify({data: placeholder}))）
+ *   会把 `[]` 写进去 ⇒ readLearnStore() 拿到 [] ⇒ **学习进度整体清空**；
+ *   readPlan() 拿到 [] ⇒ **日程待办全丢**。这不是理论风险：只要另一端删除过这个键就会触发。
+ *   现在按真实类型写：对象型键一律用**它的真实空形状**。
  *
  * 注意：当前没有任何调用点会单独 remove 这些 key —— 全仓 removeStorageSync 只命中
  * pages/history 的 browseHistory（数组，写 `[]` 正确）与两个不在 SYNC_KEYS 里的 affinity key，
@@ -127,16 +149,19 @@ export const SYNC_KEYS = [
 const REMOVE_PLACEHOLDER: Record<string, unknown> = {
   // 数组类
   shoppingList: [],
-  dailyPlanStore: [],
+  // 对象型键（G14）：日程/待办是对象 { events, todos }，占位必须是对象 ⇒
+  // 写成 [] 会让 readPlan() 拿到非数组，整个日程待办消失。
+  dailyPlanStore: { events: [], todos: [] },
   browseHistory: [],
   newsFeedback: [],
   'news-interests': [],
   'news-interests-custom': [],
   'activity-log': [],
-  learnStore: [],
+  // 对象型键（G14）：学习进度是对象 { progress, streak, ... }，占位必须是对象 ⇒
+  // 写成 [] 会让 readLearnStore() 判定「不是对象」⇒ **学习进度整体清空**。
+  learnStore: { progress: {}, streak: { days: [] } },
   'ai-memory': [],
   collectionStore: [],
-  briefingChatLog: [],
   aiAssistantLog: [],
   sportRuns: [],
   'mb_news_blocklist': [],
@@ -156,6 +181,11 @@ const REMOVE_PLACEHOLDER: Record<string, unknown> = {
   // 功能记账是 `{ 'YYYY-MM-DD': { chat: n } }` 的对象，占位必须是空对象；
   // 写成 '' 会被 parseBuckets 当成空账本 —— 删除动作传不出去，云端留着旧计数。
   'feature-usage': {},
+  // 2026-11-29（G14）：题库与答题进度接入同步 ⇒ 占位必须与它们的文档结构一致
+  // （questionBankRepo / questionBankProgress 的 { version, ... } 形状），
+  // 写成 [] 会被 readDoc 判成「损坏数据」并抛错。
+  questionBank: { version: 1, questions: [] },
+  questionBankProgress: { version: 1, entries: [] },
   // 2026-10-30 补齐的 15 个键：占位值必须与**该键真实存储类型**一致
   // （逐个读写入点确认：achievements 存 id→ISO 映射、brief-streak 存 { last, count }、
   //  ai_chat_usage 存 { day, used }、prefs 存 UserPrefs、habit/readStreak 存对象）。
@@ -195,9 +225,47 @@ const REMOVE_PLACEHOLDER: Record<string, unknown> = {
  */
 const autoForceEmptyKeys = new Set<string>();
 
-/** 与 collectLocal 的跳过口径对齐：只把「空数组」视为需要强制删除 */
-function isSyncEmptyValue(v: unknown): boolean {
-  return Array.isArray(v) && v.length === 0;
+/**
+ * 与 collectLocal 的跳过口径对齐：把「空值」视为需要强制删除。
+ *
+ * 2026-11-29（G14 P0）：此前只认「空数组」⇒ **对象型键的空值走不到这条路径**：
+ *   · 空数组 → 视为「用户删空了」→ 推空 + 推墓碑（删除才能跨设备生效）；
+ *   · 对象型键（dailyPlanStore / learnStore / feature-usage / ledgerBudget…）删空后是
+ *     「空对象」，此前既不会被标成强制删除，也不会被 collectLocal 跳过
+ *     ⇒ 「本机删掉了却同步不出去」。
+ * 现在按**该键的真实占位形状**判定：与 REMOVE_PLACEHOLDER[key] 深相等 ⇒ 就是空值。
+ * （占位值本身已在 G14 里按真实类型补正 —— 对象型键不再是 []。）
+ */
+function isSyncEmptyValue(key: string, v: unknown): boolean {
+  // 空数组（自选股/浏览历史等列表清空）—— 这一条是 verify:watchlist-sync 盯着的老保护，语义不变
+  if (Array.isArray(v) && v.length === 0) return true;
+  if (v && typeof v === 'object') {
+    const placeholder = REMOVE_PLACEHOLDER[key];
+    if (placeholder === undefined) return false;
+    return deepEqual(v, placeholder);
+  }
+  return false;
+}
+
+/** 键级冲突记录里允许保存的「本机那一份」的最大序列化长度（字符）。
+ *  为什么有上限：冲突记录持久化在 localStorage，把整个键抄一份会让记录体积翻倍
+ *  （ai-memory / browseHistory 这类键能到几百 KB）⇒ 超出就只保留键名展示。 */
+const KEY_CONFLICT_SNAPSHOT_MAX = 1024;
+
+/**
+ * 键级冲突的「本机那一份」快照（可能返回 undefined = 不存）。
+ * 标量（城市、语言…）总是值得存的 —— 它小，而且正是用户要看的差异；
+ * 对象/数组只在小体积时存。
+ */
+function smallSnapshot(v: unknown): unknown {
+  if (v === undefined || v === null) return undefined;
+  if (typeof v !== 'object') return v;
+  try {
+    const s = JSON.stringify(v);
+    return s.length <= KEY_CONFLICT_SNAPSHOT_MAX ? v : undefined;
+  } catch {
+    return undefined; // 循环引用等异常值：不存，别让冲突记录写不进去
+  }
 }
 
 let pushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -464,14 +532,84 @@ export function dismissSyncOwnerNotice(): void {
   emitOwnerNotice();
 }
 
-/** 订阅换账号提示：订阅时立即回调一次当前值，返回取消订阅函数 */
-export function subscribeSyncOwnerNotice(cb: (notice: SyncOwnerNotice | null) => void): () => void {
-  ownerNoticeListeners.add(cb);
-  cb(ownerNoticeCache);
-  return () => {
-    ownerNoticeListeners.delete(cb);
-  };
-}
+  /** 订阅换账号提示：订阅时立即回调一次当前值，返回取消订阅函数 */
+  export function subscribeSyncOwnerNotice(cb: (notice: SyncOwnerNotice | null) => void): () => void {
+    ownerNoticeListeners.add(cb);
+    cb(ownerNoticeCache);
+    return () => {
+      ownerNoticeListeners.delete(cb);
+    };
+  }
+
+  /* ---------------- 设备时钟偏差提示（G12，2026-11-27） ----------------
+   *
+   * 为什么要单独提示：整条「新者赢」都建立在 `client_ts`（**写入设备**的时钟）上。
+   * 设备时钟被改 / 时区错 / NTP 没同步时，另一台设备的修改会被**静默覆盖**
+   * （本地干净 → 走 overwrite，连冲突提示都不出）⇒ 用户的数据就这么没了。
+   * 修复：拿服务端写库时间（updated_at）当参照，偏差超过阈值就不许静默覆盖，
+   * 一律降级成冲突交给用户裁决 —— 并且**如实告诉用户去校准时间**。
+   */
+  export interface SyncClockSkewNotice {
+    /** 设备时钟 − 服务端时钟（ms，正数 = 设备快） */
+    skewMs: number;
+    /** 本次采样条数 */
+    samples: number;
+    at: number;
+  }
+
+  const CLOCK_SKEW_KEY = 'cloud-sync-clock-skew';
+  const clockSkewListeners = new Set<(n: SyncClockSkewNotice | null) => void>();
+  let clockSkewCache: SyncClockSkewNotice | null = rawGetJSON<SyncClockSkewNotice | null>(CLOCK_SKEW_KEY, null);
+
+  function emitClockSkew(): void {
+    const snapshot = clockSkewCache;
+    clockSkewListeners.forEach((cb) => {
+      try {
+        cb(snapshot);
+      } catch (err) {
+        console.error('[cloudSync] clock skew listener failed:', err);
+      }
+    });
+  }
+
+  /** 当前待展示的时钟偏差提示（供 UI 订阅前读取） */
+  export function getSyncClockSkew(): SyncClockSkewNotice | null {
+    return clockSkewCache;
+  }
+
+  /** 用户确认看到（或已校准时间）后清掉提示 */
+  export function dismissSyncClockSkew(): void {
+    if (!clockSkewCache) return;
+    clockSkewCache = null;
+    rawSet(CLOCK_SKEW_KEY, '');
+    emitClockSkew();
+  }
+
+  /** 订阅时钟偏差提示：订阅时立即回调一次当前值 */
+  export function subscribeSyncClockSkew(cb: (n: SyncClockSkewNotice | null) => void): () => void {
+    clockSkewListeners.add(cb);
+    cb(clockSkewCache);
+    return () => {
+      clockSkewListeners.delete(cb);
+    };
+  }
+
+  /** 记录一次偏差观测：超过阈值才提示（正常偏差不该打扰用户） */
+  function noteClockSkew(skewMs: number, samples: number): void {
+    if (!isClockSkewed(skewMs)) return;
+    const minutes = Math.round(Math.abs(skewMs) / 60000);
+    // console.error 而非 console.warn：后者会被生产构建剔除，线上零痕迹（铁律）
+    console.error(
+      `[cloudSync] 设备时钟与服务端相差约 ${minutes} 分钟（${skewMs > 0 ? '设备快' : '设备慢'}）` +
+      '⇒ "新者赢"的判定不可信，本轮已改为由用户裁决'
+    );
+    const prev = clockSkewCache;
+    if (prev && Math.abs(prev.skewMs - skewMs) < 60 * 1000) return; // 没变化就不重复提示
+    clockSkewCache = { skewMs, samples, at: Date.now() };
+    rawSet(CLOCK_SKEW_KEY, JSON.stringify(clockSkewCache));
+    emitClockSkew();
+  }
+
 
 /* ---------------- 单键超限提示（2026-11-04，缺陷 X5：512KB 静默丢弃） ----------------
  *
@@ -806,6 +944,40 @@ export function subscribeSyncConflicts(cb: (list: SyncConflict[]) => void): () =
   };
 }
 
+/**
+ * 把外部产生的冲突并入待裁决队列（2026-11-29，G14）。
+ *
+ * 谁在用：数据保险箱导入（prefs 页）。导入一份旧备份时，同一条目在两端内容不同
+ * 且判不出新旧 ⇒ 这属于**同一个「双端冲突」问题**，必须进同一个队列、
+ * 复用同一个 UI（SyncConflictHint），不能另造一套弹窗。
+ */
+export function reportSyncConflicts(list: SyncConflict[]): void {
+  if (!list || list.length === 0) return;
+  conflictCache = mergeConflicts(conflictCache, list);
+  writeConflicts(conflictCache);
+  emitConflicts();
+}
+
+/**
+ * 该键自上次成功推送以来是否**未改动**（2026-11-29，G14）。
+ *
+ * 用途：保险箱导入的合并判定 ——「本机值更新则不覆盖；本机未动则采用备份值」。
+ * 判据是**确认哈希**：本机当前值与上次推上去的值一致 ⇒ 本机没动过。
+ *
+ * 为什么不用「本地有没有值」：本机有值也可能只是从云端拉下来的旧副本，
+ * 与「用户自己改过」不是一回事 —— 后者才该保护本机。
+ *
+ * 从未推送过的键（confirm 里没有哈希）⇒ 判定为「动过」（保守：不能证明没动过，
+ * 就不能拿备份覆盖本机）。
+ */
+export function isKeyUnchangedSinceSync(key: string): boolean {
+  const confirmed = readConfirm()[key];
+  if (confirmed === undefined) return false;
+  const raw = rawGet(key);
+  if (!raw) return true; // 本机没有这个键 ⇒ 本机侧没有任何「改动」
+  return valueHash(taroUnwrap(raw)) === confirmed;
+}
+
 /** 墓碑行后缀：`<业务键>#deletedAt`，value 存删除时的 ts。用于「删除最后一条」跨端生效。 */
 const TOMBSTONE_SUFFIX = '#deletedAt';
 
@@ -847,12 +1019,14 @@ function collectLocal(forceEmptyKeys: string[] = []): Array<{ key: string; value
     // 它只让真正的本地改动成功落地，不会覆盖刚从云端拉下来的更新值。
     const recorded = Number(meta[k]);
     const ts = recorded > 1 ? recorded : Date.now();
-    // 2026-11-03（自选股 P0）：**空数组不上推**。
+    // 2026-11-03（自选股 P0）：**空值不上推**。
     // 事故链：远端较新的 [] 覆盖本地 → 本地变空 → 30s 后把 [] 回写云端，全端一起清空。
     // 这条规则让「空」永远不能覆盖「有」，宁可牺牲「跨设备同步清空」，也不再丢用户数据。
     // 例外：用户**明确删除**（forceEmptyKeys）时必须推空 —— 否则删掉最后一条自选
     // 就只剩本地生效，云端旧列表下次登录会把它整体拉回来（2026-11-03 实测缺口）。
-    if (Array.isArray(v) && v.length === 0) {
+    // 2026-11-29（G14）：空值判定扩到**对象型键**（此前只判空数组 ⇒ 对象型键的
+    // 「删空」既不会被强制推送、也不会被跳过，删除动作传不出去）。
+    if (isSyncEmptyValue(k, v)) {
       if (!forceEmptyKeys.includes(k)) continue;
       // 缺陷 B3：**显式墓碑**。空数组本身要推（云端存成空），但另一端的「空数组保护」
       // 会拒绝它；墓碑行是独立 key，携带同一个 ts，接收端据此确认「这是删除，不是残影」。
@@ -969,6 +1143,10 @@ async function pushNow(forceEmptyKeys: string[] = []): Promise<void> {
 }
 
 async function doPush(forceEmptyKeys: string[] = []): Promise<void> {
+  // 小程序端不开放跨设备同步（对外文案写死了这句）。这里的闸门以前只挂在 initCloudSync，
+  // 而 sport 页直接调 syncNow，pushNow/doPush 只靠「getSession 恰好为空」兜着 ——
+  // 一旦小程序端拿到会话就会开始上传。把闸门下沉到真正发请求的这一层。
+  if (process.env.TARO_ENV === 'weapp') return;
   const session = await getSession();
   const sessionOwner = session?.user?.id || null;
   if (!sessionOwner) return; // 未登录：跳过（不计失败）
@@ -1105,21 +1283,111 @@ export function subscribeSyncApplied(cb: SyncAppliedHandler): () => void {
 }
 
 /**
+ * 条目级合并落地（2026-11-29，G14）。
+ *
+ * 【改前是什么行为】集合型键（记账条目 / 收藏 / 日程待办 / 学习进度 / 题库）走**整键覆盖**：
+ * 云端这个键的 client_ts 更新 ⇒ 把本机这个键**整个**换掉。
+ * 后果：手机记了一笔账、平板记了另一笔 ⇒ 平板一拉，**手机那笔整条消失**（条目级丢失）。
+ *
+ * 【改后是什么行为】按条目合并：
+ *   · 每条自带 updatedAt ⇒ 同 id 判「谁更新」，取新的；
+ *   · 删除用条目级墓碑（{ id, deletedAt }）⇒ 删除胜过更新（否则删除会被复活）；
+ *   · 累计计数型字段（题库的 attempts/correctCount/wrongCount）**取大**，不按时间戳 LWW；
+ *   · 判不出来（时间相同 / 老数据没有时间戳 / 设备时钟不可信）⇒ **进冲突队列交用户裁决，
+ *     不静默丢弃**（复用现有 SyncConflictHint 机制，不另造弹窗）。
+ *
+ * 合并结果与本机不同 ⇒ 抬时间戳（remoteTs + 1）让它能被推回云端，
+ * 两端才会真正收敛；用 Date.now() 会让本机时钟跑在前面，把另一端后续的更新判成「旧」。
+ */
+function applyItemMerge(
+  key: string,
+  remoteValue: unknown,
+  remoteTs: number,
+  meta: Record<string, number>,
+  confirm: Record<string, string>,
+  skewMs: number
+): { applied: boolean; conflicts: SyncConflict[] } {
+  const spec = SYNC_MERGE_SPECS[key];
+  const localRaw = rawGet(key);
+  const localValue = localRaw ? taroUnwrap(localRaw) : undefined;
+  const { merged, conflicts } = mergeBySpec(localValue, remoteValue, spec, {
+    // 设备时钟与服务端偏差过大 ⇒ 条目级时间戳同样不可信 ⇒ 一律判冲突，不静默取新
+    timeUnreliable: isClockSkewed(skewMs)
+  });
+  const itemConflicts: SyncConflict[] = conflicts.map((c) => ({
+    key,
+    itemId: c.itemId,
+    remoteTs,
+    remoteValue: c.remote,
+    localTs: Number(meta[key]) || 0,
+    localValue: c.local,
+    at: Date.now()
+  }));
+  const changed = !deepEqual(merged, localValue);
+  try {
+    if (changed) rawSet(key, JSON.stringify({ data: merged }));
+    confirm[key] = valueHash(merged);
+    if (changed && itemConflicts.length === 0) {
+      // 吸收了云端的条目 ⇒ 抬到 remoteTs + 1，让合并结果能被推回云端（两端收敛）
+      meta[key] = Math.max(Number(meta[key]) || 0, remoteTs + 1);
+    } else {
+      // 有未裁决的条目冲突 ⇒ 不抬时间戳（也不推送该键，见 collectLocal 的 conflicted 跳过）
+      meta[key] = Math.max(Number(meta[key]) || 0, remoteTs);
+    }
+  } catch (err) {
+    console.warn('[cloudSync] item merge apply failed for', key, err);
+    return { applied: false, conflicts: itemConflicts };
+  }
+  if (itemConflicts.length > 0) {
+    console.warn('[cloudSync] 条目级冲突（未静默丢弃，等用户裁决）:', key, itemConflicts.map((c) => c.itemId).join(','));
+  }
+  return { applied: changed, conflicts: itemConflicts };
+}
+
+/**
  * 纯函数：把远端数据合并进本地（只认 SYNC_KEYS，且只覆盖 clientTs 比本地已确认值更新的 key）。
  * 按 Taro 信封格式写入本地，页面 getStorageSync 才能读到。返回本次恢复的 key 数。
  *
  * 冲突检测（2026-10-19）：远端较新、但**本机该键有尚未推送的修改**时，不再静默覆盖 ——
  * 记入待裁决冲突（两端数据都保留），由 UI 提示用户选择。判定矩阵见 utils/syncConflict.ts。
  *
+ * 2026-11-29（G14）：集合型键改走**条目级合并**（applyItemMerge），
+ * 不再整键 overwrite —— 整键覆盖会让「另一台设备加的一条」把本机整份数据换掉。
+ *
  * 抽成纯函数是为了可单测：传输层从 /api 换成云数据库后，**合并口径保持不变**。
  */
-function applyRemoteData(remote: KvRow[]): number {
-  const meta = readMeta();
-  const confirm = readConfirm();
-  const newConflicts: SyncConflict[] = [];
-  let restored = 0;
-  /** 本次真正写进本机的 key（2026-11-05 SY-03）：供「已应用」事件通知页面重读 */
-  const appliedKeys: string[] = [];
+  function applyRemoteData(remote: KvRow[]): number {
+    const meta = readMeta();
+    const confirm = readConfirm();
+    const newConflicts: SyncConflict[] = [];
+    let restored = 0;
+    /** 本次真正写进本机的 key（2026-11-05 SY-03）：供「已应用」事件通知页面重读 */
+    const appliedKeys: string[] = [];
+    // G12（2026-11-27）：先估「设备时钟 − 服务端时钟」的偏差。
+    // client_ts 是写入设备的时钟；设备时钟一偏，"新者赢"就判错 ⇒ 别的设备的修改会被
+    // **静默覆盖**（本地干净时走 overwrite，连冲突提示都不出）。服务端写库时本来就有
+    // updated_at（DEFAULT now()）⇒ 拿它当参照，偏差过大就不许静默覆盖。
+    const skewSamples: ClockSample[] = [];
+    for (const row of remote) {
+      if (row && typeof row.clientTs === 'number' && typeof row.serverTs === 'number') {
+        skewSamples.push({ clientTs: row.clientTs, serverTs: row.serverTs });
+      }
+    }
+    const skewMs = estimateClockSkew(skewSamples);
+    if (skewSamples.length >= 2) noteClockSkew(skewMs, skewSamples.length);
+    // 2026-11-29（G14）：先把墓碑行收起来 —— **删除信号优先于内容**。
+    // 为什么：同一个键可能既有内容行（`ledgerEntries`）又有墓碑行（`ledgerEntries#deletedAt`），
+    // 两者 ts 相同。若按行顺序处理，内容行会先推进 meta ⇒ 墓碑行被 `remoteTs <= metaTs` 跳过
+    // ⇒ 「用户删掉了整个键」这个显式删除信号**丢失**（verify:sync-pull 就是这么红的）。
+    // 规则：墓碑行 ts ≥ 内容行 ts ⇒ 整键清空（删除赢），内容行不再合并。
+    const tombstoneRows = new Map<string, KvRow>();
+    for (const row of remote) {
+      if (!row || typeof row.key !== 'string') continue;
+      if (!row.key.endsWith(TOMBSTONE_SUFFIX)) continue;
+      const base = row.key.slice(0, -TOMBSTONE_SUFFIX.length);
+      const prev = tombstoneRows.get(base);
+      if (!prev || (Number(row.clientTs) || 0) > (Number(prev.clientTs) || 0)) tombstoneRows.set(base, row);
+    }
   for (const row of remote) {
     if (!row || typeof row.key !== 'string' || !('value' in row)) continue;
     // 缺陷 B3：墓碑行（`<key>#deletedAt`）——显式删除的唯一可信来源。
@@ -1136,7 +1404,11 @@ function applyRemoteData(remote: KvRow[]): number {
       const localRaw = rawGet(base);
       const localValue = localRaw ? taroUnwrap(localRaw) : undefined;
       const placeholder = REMOVE_PLACEHOLDER[base] ?? [];
-      const outcome = classifyPull({ remoteTs, metaTs, localValue, confirmedHash: confirm[base] });
+      // 2026-11-29（G14）：墓碑行是「用户把**整个键**删掉了」的显式信号 ⇒ 整键清空，
+      // 语义与本次改动前一致（verify:sync-pull / verify:sync-delete 盯着这条行为）。
+      // 「删掉其中一条」走的是**条目级墓碑**（{ id, deletedAt }），不产生墓碑行 ——
+      // 所以日常删一条不会误伤本机其它条目。
+      const outcome = classifyPullWithSkew({ remoteTs, metaTs, localValue, confirmedHash: confirm[base], skewMs });
       if (outcome === 'skip') continue;
       if (outcome === 'conflict') {
         newConflicts.push({
@@ -1168,15 +1440,29 @@ function applyRemoteData(remote: KvRow[]): number {
     const remoteTs = Number(row.clientTs) || 0;
     const metaTs = Number(meta[row.key]) || 0;
     if (remoteTs <= metaTs) continue; // 远端不比本地已确认的新：廉价先行判断，省掉后面的本地值读取
+    // 2026-11-29（G14）：同一键有更新的墓碑行 ⇒ 「整键被删了」是更强的信号 ⇒ 内容行不再合并
+    const tomb = tombstoneRows.get(row.key);
+    if (tomb && (Number(tomb.clientTs) || 0) >= remoteTs) continue;
     const localRaw = rawGet(row.key);
     const localValue = localRaw ? taroUnwrap(localRaw) : undefined;
+    // 2026-11-29（G14）：集合型键走**条目级合并**，不再整键 overwrite。
+    // 整键覆盖的后果：另一台设备加了一条，本机这一整份就被换掉（用户视角「数据被吃了」）。
+    if (hasMergeSpec(row.key)) {
+      const res = applyItemMerge(row.key, row.value, remoteTs, meta, confirm, skewMs);
+      newConflicts.push(...res.conflicts);
+      if (res.applied) {
+        restored++;
+        appliedKeys.push(row.key);
+      }
+      continue;
+    }
     // 2026-11-03（自选股 P0）：远端「空数组」永远不覆盖本地「有内容」。
     // 空值只可能是别的设备被清空/回推的残影，宁可保留本地，也不让用户看到数据消失。
     if (Array.isArray(row.value) && row.value.length === 0 && Array.isArray(localValue) && localValue.length > 0) {
       console.warn('[cloudSync] 远端为空数组，拒绝覆盖本地非空数据:', row.key);
       continue;
     }
-    const outcome = classifyPull({ remoteTs, metaTs, localValue, confirmedHash: confirm[row.key] });
+    const outcome = classifyPullWithSkew({ remoteTs, metaTs, localValue, confirmedHash: confirm[row.key], skewMs });
     if (outcome === 'skip') continue;
     if (outcome === 'conflict') {
       // 双端都有未同步修改：不覆盖任何一端，留给用户裁决（remoteValue 快照供「采用云端」落地）
@@ -1185,6 +1471,12 @@ function applyRemoteData(remote: KvRow[]): number {
         remoteTs,
         remoteValue: row.value,
         localTs: metaTs,
+        // 2026-11-29（G15）：键级冲突也要带**本机那一份**的快照 ——
+        // 冲突卡要能同时显示「本机这条」与「云端这条」的摘要；
+        // 之前只存了云端那份 ⇒ 用户只能看到一半信息。
+        // ⚠️ 但只存**小值**：冲突记录持久化在 localStorage，把整个键抄一份会让记录翻倍
+        // （ai-memory 这类键能到几百 KB）⇒ 大值退回按键名展示（见 smallSnapshot）。
+        localValue: smallSnapshot(localValue),
         at: Date.now()
       });
       continue;
@@ -1218,19 +1510,32 @@ function applyRemoteData(remote: KvRow[]): number {
 /**
  * 裁决同步冲突（UI 的「保留本机 / 采用云端」按钮调用）。
  *
- * - `remote`：把云端版本落到本机。**会放弃该键在本机未上传的修改**（这正是按钮的语义），
+ * - `remote`：把云端版本落到本机。**会放弃该条目在本机未上传的修改**（这正是按钮的语义），
  *   云端值取拉取时记录的快照，并尽量重新拉一次最新值——设备 B 在提示挂起期间可能又写过，
  *   用过期快照落地会「复活」旧版本。
- * - `local`：保留本机版本。把 meta 抬到当前时间，下一次推送必能盖过云端旧版本。
+ * - `local`：保留本机版本。版本取 max(当前时间, 云端版本+1, 本机历史+1)，
+ *   不依赖设备墙上时钟是否准确（时钟回拨也能盖过云端）。
  *
- * keys 省略 = 处理全部冲突。未裁决前该键不推送（collectLocal 跳过），
+ * 【粒度（2026-11-29 G15）】targets 可以是：
+ *   · 字符串 `'ledgerEntries'` —— **整键**裁决（向后兼容旧调用方：该键下所有条目冲突一并裁决）；
+ *   · 对象 `{ key, itemId }`   —— **逐条**裁决：只处理那一条，同键的其它条目**不受影响**。
+ * targets 省略 = 处理全部冲突。未裁决前该键不推送（collectLocal 跳过），
  * 因此冲突会一直挂着直到用户选择——这是有意的：宁停同步，不静默丢数据。
  */
-export async function resolveSyncConflicts(choice: 'local' | 'remote', keys?: string[]): Promise<void> {
-  const targets = keys && keys.length > 0
-    ? conflictCache.filter((c) => keys.includes(c.key))
+export async function resolveSyncConflicts(
+  choice: 'local' | 'remote',
+  targets?: Array<string | SyncConflictTarget>
+): Promise<void> {
+  // 归一化目标：字符串 = 整键；对象 = 逐条（itemId 缺省时也按整键）
+  const wanted: SyncConflictTarget[] = (targets || []).map((t) =>
+    typeof t === 'string' ? { key: t } : { key: t.key, itemId: t.itemId }
+  );
+  const selected = wanted.length
+    ? conflictCache.filter((c) =>
+        wanted.some((w) => w.key === c.key && (w.itemId === undefined || w.itemId === c.itemId))
+      )
     : conflictCache.slice();
-  if (targets.length === 0) return;
+  if (selected.length === 0) return;
 
   const meta = readMeta();
   const confirm = readConfirm();
@@ -1244,39 +1549,162 @@ export async function resolveSyncConflicts(choice: 'local' | 'remote', keys?: st
     } catch (err) {
       console.warn('[cloudSync] resolve(remote): refresh pull failed, using snapshot:', err);
     }
-    for (const c of targets) {
+    // 2026-11-29（G14）：条目级冲突与整键冲突分开处理 ——
+    //   整键冲突：整键换成云端版本（沿用旧语义）；
+    //   条目级冲突：**只把那一条**换成云端版本，其余条目保持合并后的结果
+    //   （否则「采用云端」会把本机独有的条目一起抹掉 —— 那正是本次要消灭的丢数据）。
+    const itemLevel = selected.filter((c) => !!c.itemId);
+    const keyLevel = selected.filter((c) => !c.itemId);
+    for (const c of keyLevel) {
       const fresh = rows?.find((r) => r.key === c.key);
       const value = fresh && 'value' in fresh ? fresh.value : c.remoteValue;
       rawSet(c.key, JSON.stringify({ data: value }));
       meta[c.key] = Number(fresh?.clientTs) || Number(c.remoteTs) || now;
       confirm[c.key] = valueHash(value);
     }
+    const byKey = new Map<string, SyncConflict[]>();
+    for (const c of itemLevel) {
+      const list = byKey.get(c.key) || [];
+      list.push(c);
+      byKey.set(c.key, list);
+    }
+    for (const [key, list] of byKey) {
+      const spec = SYNC_MERGE_SPECS[key];
+      if (!spec) continue;
+      const raw = rawGet(key);
+      let value = raw ? taroUnwrap(raw) : undefined;
+      for (const c of list) {
+        value = applyItemOverride(value, spec, c.itemId as string, c.remoteValue);
+      }
+      rawSet(key, JSON.stringify({ data: value }));
+      // 采用云端后本机值变了 ⇒ 抬时间戳，让合并结果能推回云端（否则两端永远不一致）
+      meta[key] = Math.max(Number(meta[key]) || 0, now);
+      confirm[key] = valueHash(value);
+    }
   } else {
-    for (const c of targets) {
-      // 抬到最新：下一次推送的 ts 必大于云端已存版本，服务端新者赢会放行
-      meta[c.key] = now;
+    // 本机历史最大版本：即使设备时钟被往回拨，也不能让「保留本机」推出版本更小的值
+    const maxLocalTs = Object.values(meta).reduce((m, v) => Math.max(m, Number(v) || 0), 0);
+    for (const c of selected) {
+      // 三个来源取最大：当前时间 / 云端版本+1 / 本机历史+1。
+      // 前两个解决「设备时钟落后于云端」，第三个解决「设备时钟被回拨」。
+      const remoteTs = Number(c.remoteTs) || 0;
+      meta[c.key] = Math.max(now, remoteTs + 1, maxLocalTs + 1);
+    }
+    // 2026-11-29（G15）：条目级「保留本机」必须**把那一条自己的时间戳抬高并落盘**。
+    // 【改前是什么行为】条目级冲突的「保留本机」只抬了**键级** meta，
+    //   那一条的 updatedAt 原封不动 ⇒ 下一次拉取时本机那条仍被判成「与云端同时刻」
+    //   ⇒ 冲突反复出现，用户裁了也白裁（而且每次都重新弹）。
+    // 【为什么不能只抬键级】条目级合并判新旧看的是**条目自己的 updatedAt**，
+    //   键级 meta 只影响「这个键要不要推」，不参与条目之间的比较。
+    const itemLevel = selected.filter((c) => !!c.itemId);
+    const byKey = new Map<string, SyncConflict[]>();
+    for (const c of itemLevel) {
+      const list = byKey.get(c.key) || [];
+      list.push(c);
+      byKey.set(c.key, list);
+    }
+    for (const [key, list] of byKey) {
+      const spec = SYNC_MERGE_SPECS[key];
+      if (!spec) continue;
+      const raw = rawGet(key);
+      let value = raw ? taroUnwrap(raw) : undefined;
+      let touched = false;
+      for (const c of list) {
+        const conflictId = c.itemId as string;
+        // 取**当前**那一条（不是冲突记录里的旧快照）——
+        // 用户在冲突挂起期间又改过这一条时，不能用旧快照把它改回去。
+        const current = pickItemByConflictId(value, spec, conflictId);
+        if (current === undefined || current === null || typeof current !== 'object') continue;
+        const timeField = timeFieldOf(spec, conflictId);
+        const curTs = toEpoch((current as Record<string, unknown>)[timeField]) ?? 0;
+        // 远端那一条的时间戳：优先取**条目自己的**（updatedAt/lastAt…），
+        // 拿不到才退回键级时间戳。
+        // ⚠️ `Number(x) ?? 0` 是错的：Number(undefined) 是 NaN，?? 不会兜住 NaN ⇒
+        //    后面 Math.max 会算出 NaN，时间戳就废了。这里用 `|| 0` 才兜得住。
+        const remoteItemTs = toEpoch(((c.remoteValue ?? {}) as Record<string, unknown>)[timeField]);
+        const remoteTs = remoteItemTs ?? (Number(c.remoteTs) || 0);
+        const nextTs = Math.max(now, remoteTs + 1, curTs + 1);
+        value = applyItemOverride(value, spec, conflictId, {
+          ...(current as Record<string, unknown>),
+          [timeField]: nextTs
+        });
+        touched = true;
+      }
+      if (!touched) continue;
+      rawSet(key, JSON.stringify({ data: value }));
+      confirm[key] = valueHash(value);
     }
   }
 
   writeMeta(meta);
   writeConfirm(confirm);
-  conflictCache = withoutConflicts(conflictCache, targets.map((c) => c.key));
+  // 2026-11-29（G15）：逐条裁决**只**移除被裁决的那几条；
+  // 同键上尚未裁决的条目冲突必须留在队列里（否则那条冲突再也不会提示用户 = 静默丢失）。
+  //   · 键级冲突：整键移除（沿用 withoutConflicts 的整键语义）；
+  //   · 条目级冲突：只移除 key + itemId 都相等的那几条（withoutResolvedConflicts）。
+  const keyLevelRemoved = selected.filter((c) => !c.itemId).map((c) => c.key);
+  const itemLevelRemoved = selected
+    .filter((c) => !!c.itemId)
+    .map((c) => ({ key: c.key, itemId: c.itemId }));
+  conflictCache = withoutResolvedConflicts(withoutConflicts(conflictCache, keyLevelRemoved), itemLevelRemoved);
   writeConflicts(conflictCache);
   emitConflicts();
   // 采用云端后 UI 要立刻变（否则要等切页/刷新，与本次修复的「打开态不更新」是同一问题）
-  if (choice === 'remote') emitApplied(targets.map((c) => c.key));
+  if (choice === 'remote') emitApplied(selected.map((c) => c.key));
   if (choice === 'local') {
     // 本机选择「保留」时若该键恰好被用户清空，普通推送会被 collectLocal 跳过空数组，
     // 云端旧值下次登录又拉回来。这里只对空数组补 force，非空值仍走普通推送。
-    const emptyKeys = targets
+    const emptyKeys = selected
       .filter((c) => {
         const raw = rawGet(c.key);
-        return raw ? isSyncEmptyValue(taroUnwrap(raw)) : false;
+        return raw ? isSyncEmptyValue(c.key, taroUnwrap(raw)) : false;
       })
       .map((c) => c.key);
     if (emptyKeys.length > 0) void pushNow(emptyKeys);
     else schedulePush(0); // 保留本机：立刻推上去，别等下一个防抖/轮询
   }
+}
+
+/**
+ * 按冲突定位串取出**当前**本机那一条（2026-11-29 G15）。
+ *
+ * 定位串格式与 mergeItems 一致：`路径#条目id`（顶层数组就是条目 id，如 `events#evt-1`）。
+ * 为什么要自己走一遍路径：mergeItems 的 overrideAt 是私有的，而「保留本机」需要先读到
+ * 那一条**当前**的内容（用户可能在冲突挂起期间又改过它）才能给它抬时间戳。
+ */
+function pickItemByConflictId(root: unknown, spec: MergeSpec, conflictId: string): unknown {
+  const segs = String(conflictId).split('#');
+  const itemId = segs.pop() ?? '';
+  let cur: unknown = root;
+  for (const seg of segs) {
+    if (!cur || typeof cur !== 'object') return undefined;
+    cur = (cur as Record<string, unknown>)[seg];
+  }
+  if (Array.isArray(cur)) {
+    const idField = spec.kind === 'array' ? spec.idField ?? 'id' : 'id';
+    return cur.find((it) => itemIdOf(it, idField) === itemId);
+  }
+  if (cur && typeof cur === 'object') return (cur as Record<string, unknown>)[itemId];
+  return undefined;
+}
+
+/**
+ * 找出冲突定位串对应条目的**时间字段名**（updatedAt / lastAt / lastAnsweredAt…）。
+ * 为什么要按规格取而不是写死 updatedAt：学习进度用 lastAt、题库答题记录用 lastAnsweredAt，
+ * 抬错字段 ⇒ 那一条的时间戳没抬 ⇒ 下一次合并仍判成冲突（用户裁了也白裁）。
+ */
+function timeFieldOf(spec: MergeSpec, conflictId: string): string {
+  const segs = String(conflictId).split('#');
+  segs.pop(); // 去掉条目 id 本身，剩下的就是字段路径
+  let cur: MergeSpec = spec;
+  for (const seg of segs) {
+    if (cur.kind !== 'object') return 'updatedAt';
+    const child = cur.fields[seg];
+    if (!child) return 'updatedAt';
+    cur = child;
+  }
+  if (cur.kind === 'array' || cur.kind === 'map') return cur.timeField ?? 'updatedAt';
+  return 'updatedAt';
 }
 
 /**
@@ -1372,8 +1800,9 @@ function hookStorage(): void {
       // 即使有别的代码路径在撤回后仍写了一次 sportRuns，也不会触发一次出网。
       if (runtimeExcludedKeys.has(key)) return;
       // 空数组 = 用户删空了这个列表：记入自动强制，否则 collectLocal 会跳过它（SY-05）。
+      // 空对象（对象型键删空）同理 —— 2026-11-29（G14）把空值判定扩到对象型键。
       // 写回非空值时撤销标记，避免「删空又新建」后仍按删除推送墓碑。
-      if (isSyncEmptyValue(value)) autoForceEmptyKeys.add(key);
+      if (isSyncEmptyValue(key, value)) autoForceEmptyKeys.add(key);
       else autoForceEmptyKeys.delete(key);
       const meta = readMeta();
       meta[key] = Date.now(); // 本地写入即计时；推送确认后更新为确认时间

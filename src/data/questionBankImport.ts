@@ -9,7 +9,7 @@ import type { AnswerKey, Board, ExamSystem, LangCode, Level, Question, QuestionO
 import { BOARDS, EXAM_SYSTEMS, LANG_CODES, LEVELS, QUESTION_SOURCES, QUESTION_TYPES } from '../types/questionBank';
 import { questionId, stemHash, validateQuestion } from '../utils/questionBank';
 import { CsvParseError, parseCsv } from '../utils/questionBankCsv';
-import type { QuestionBankRepo } from './questionBankRepo';
+import { contentFingerprint, type QuestionBankRepo, type QuestionPatch } from './questionBankRepo';
 
 export type RejectionLayer = 'structure' | 'semantic' | 'batch';
 export type ImportFormat = 'json' | 'csv';
@@ -68,6 +68,15 @@ export interface ImportResult extends ParseResult {
   failedBatches: number;
   /** 失败批次序号（从 1 起），用于「哪几批失败」；成功批次已保留，不回滚。 */
   failedBatchIndexes: number[];
+  /**
+   * ★ 2026-11-29 审计 P1-8：就地更新的条数。
+   * 改前是什么行为：改答案后重导 ⇒ 指纹只含题干 ⇒ 被判 `existing` **直接丢弃**
+   * ⇒ 题库里那道错题永远改不掉（用户只能删了重录，但连删除入口都没有）。
+   * 现在：同题干但内容不同 ⇒ **就地更新**既有那道题（id 不变 ⇒ 作答记录/错题本不断链）。
+   */
+  updated: number;
+  /** 被就地更新的题目 id */
+  updatedIds: string[];
 }
 
 export interface ImportOptions extends ParseOptions {
@@ -418,24 +427,47 @@ export function parseQuestionBank(text: string, options: ParseOptions = {}): Par
 }
 
 /**
- * 解析 + 判重 + 分批写盘。判重先于写入：既有（langCode + stemHash 命中库里）、
+ * 解析 + 判重 + 分批写盘。判重先于写入：既有（**内容指纹**命中库里）、
  * 批内（先进来的那条保留）、id 撞车（库里已有该 id，不覆盖）都进 duplicates 并带上行号。
  * 某批写盘抛错只把该批各行标 batch.writeFailed，已成功批次不回滚，failedBatches 计数。
+ *
+ * ★ 2026-11-29 审计 P1-8：判重口径从「langCode + 题干」改成「langCode + **题干 + 选项 + 答案**」
+ *   （contentFingerprint）⇒ 改了答案的题不再被当成重复丢弃；
+ *   同题干但内容不同 ⇒ 走「就地更新」既有那道题（id 不变）。
  */
 export function importQuestionBank(repo: QuestionBankRepo, text: string, options: ImportOptions = {}): ImportResult {
   const parsed = parseQuestionBank(text, options);
-  const result: ImportResult = { ...parsed, imported: 0, importedIds: [], duplicates: [], batches: 0, failedBatches: 0, failedBatchIndexes: [] };
+  const result: ImportResult = {
+    ...parsed,
+    imported: 0,
+    importedIds: [],
+    duplicates: [],
+    batches: 0,
+    failedBatches: 0,
+    failedBatchIndexes: [],
+    updated: 0,
+    updatedIds: []
+  };
   if (parsed.candidates.length === 0) return result;
 
   const batchSize = Math.max(1, Math.floor(options.batchSize ?? 50));
-  const keyOf = (q: Question) => `${q.langCode}:${q.stemHash}`;
+  /** 内容指纹（题干 + 选项 + 答案）：内容一样才是「同一道题」 */
+  const keyOf = (q: Question) => `${q.langCode}:${contentFingerprint(q)}`;
+  /** 题干指纹：用来认「同一道题被改了内容」 */
+  const stemKeyOf = (q: Question) => `${q.langCode}:${q.stemHash}`;
   const existing = repo.list();
   const seenIds = new Set(existing.map((q) => q.id));
   const existingHash = new Map<string, string>();
-  for (const q of existing) if (!existingHash.has(keyOf(q))) existingHash.set(keyOf(q), q.id);
+  const existingByStem = new Map<string, Question>();
+  for (const q of existing) {
+    if (!existingHash.has(keyOf(q))) existingHash.set(keyOf(q), q.id);
+    if (!existingByStem.has(stemKeyOf(q))) existingByStem.set(stemKeyOf(q), q);
+  }
 
   const batchHash = new Map<string, string>();
   const fresh: ParsedQuestion[] = [];
+  /** 同题干、内容不同 ⇒ 就地更新既有那道题 */
+  const updates: Array<{ row: number; id: string; patch: QuestionPatch }> = [];
   const addDuplicate = (row: number, q: Question, matchedId: string, reason: ImportDuplicate['reason']) => {
     result.duplicates.push({ row, incomingId: q.id, matchedId, hash: q.stemHash, langCode: q.langCode, reason });
   };
@@ -447,6 +479,19 @@ export function importQuestionBank(repo: QuestionBankRepo, text: string, options
     else if (existingHash.has(key)) addDuplicate(cand.row, q, existingHash.get(key) as string, 'existing');
     else if (batchHash.has(key)) addDuplicate(cand.row, q, batchHash.get(key) as string, 'within-batch');
     else {
+      /* 同题干、内容改了 ⇒ **就地更新**既有那道题。
+       * 改前是什么行为：判重指纹只含题干 ⇒ 这类题被判 `existing` **直接丢弃**
+       * ⇒ 老师改完答案重新导入，题库里那道错题还是错的（而且连删除入口都没有）。
+       * 注意：只在**库里已有**的同题干题上更新；同批里的新题不进这道分支
+       *（否则会 update 一道还没落盘的题）。 */
+      const sameStem = existingByStem.get(stemKeyOf(q));
+      if (sameStem) {
+        updates.push({ row: cand.row, id: sameStem.id, patch: patchOf(q) });
+        seenIds.add(q.id);
+        existingHash.set(key, sameStem.id);
+        batchHash.set(key, sameStem.id);
+        continue;
+      }
       // 先记账再入队：同批里后面撞上这个 id / 指纹时也能被拦住
       seenIds.add(q.id);
       batchHash.set(key, q.id);
@@ -454,7 +499,12 @@ export function importQuestionBank(repo: QuestionBankRepo, text: string, options
     }
   }
 
-  if (options.dryRun) return result;
+  if (options.dryRun) {
+    // 预演：不写盘，但如实报出「将会就地更新几道」
+    result.updated = updates.length;
+    result.updatedIds = updates.map((u) => u.id);
+    return result;
+  }
 
   for (let i = 0; i < fresh.length; i += batchSize) {
     const batch = fresh.slice(i, i + batchSize);
@@ -492,5 +542,42 @@ export function importQuestionBank(repo: QuestionBankRepo, text: string, options
       duplicates: result.duplicates.length
     });
   }
+
+  // 就地更新（★ P1-8）：更新失败不影响已导入的批次，如实报出来
+  for (const u of updates) {
+    try {
+      repo.update(u.id, u.patch);
+      result.updated += 1;
+      result.updatedIds.push(u.id);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      result.rejected.push({
+        row: u.row, field: 'id', code: 'batch.updateFailed', layer: 'batch',
+        message: `就地更新题目「${u.id}」失败：${message}`
+      });
+    }
+  }
   return result;
+}
+
+/** 导入的题目 → 就地更新用的补丁（id / stemHash / 时间戳由仓储层维护） */
+function patchOf(q: Question): QuestionPatch {
+  return {
+    stem: q.stem,
+    options: q.options,
+    type: q.type,
+    answerKey: q.answerKey,
+    explanation: q.explanation,
+    examSystem: q.examSystem,
+    board: q.board,
+    subject: q.subject,
+    level: q.level,
+    syllabusCode: q.syllabusCode,
+    year: q.year,
+    paper: q.paper,
+    knowledgeTags: q.knowledgeTags,
+    difficulty: q.difficulty,
+    source: q.source,
+    langCode: q.langCode
+  };
 }

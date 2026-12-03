@@ -24,6 +24,21 @@ const appId = process.env.PAY_ALIPAY_APP_ID || '';
 const privateKey = process.env.PAY_ALIPAY_PRIVATE_KEY || '';
 const publicKey = process.env.PAY_ALIPAY_PUBLIC_KEY || '';
 
+/**
+ * 日志脱敏：保留首尾各 4 位，中间用 * 代替；长度不足 8 位则全掩。
+ *
+ * ⚠️ 为什么在本文件里本地实现一份，而不像 auth-douyin 那样从同目录的 maskId 模块引入：
+ *    云函数**各自独立打包部署**（每个目录下有自己的 node_modules），跨目录引用
+ *    ../auth-douyin/maskId 在仓库里跑得通、部署到云端会 MODULE_NOT_FOUND
+ *    ⇒ 授权链路直接挂。口径与 cloudfunctions/auth-douyin/maskId.js 完全一致。
+ */
+function maskId(id) {
+  const s = id == null ? '' : String(id);
+  if (!s) return '';
+  if (s.length <= 8) return '*'.repeat(s.length);
+  return s.slice(0, 4) + '*'.repeat(s.length - 8) + s.slice(-4);
+}
+
 exports.main = async (event) => {
   const authCode = (event.authCode || '').trim();
   if (!authCode) {
@@ -58,10 +73,16 @@ exports.main = async (event) => {
     const data = res && res.user_id ? res : (res && res.data ? res.data : res);
     const buyerId = data && data.user_id;
     if (!buyerId) {
-      console.warn('[auth-alipay] 响应无 user_id:', JSON.stringify(res));
-      return { ok: false, error: 'no user_id in response', raw: res };
+      // ⚠️ 改前这里是 `console.warn(..., JSON.stringify(res))` + `return { ok:false, error:'no user_id in response', raw: res }`：
+      //    上游响应体里带 access_token / refresh_token（见文件头注释的接口契约），
+      //    一旦上游「有 token 但缺 user_id」，这些 token 就被**原样回传给小程序端**
+      //    （还顺带进了云函数日志）。错误分支只回摘要，token 一律不下发、不打印。
+      console.warn('[auth-alipay] 响应无 user_id（已丢弃上游响应体，不回传/不打印 token）');
+      return { ok: false, error: 'no user_id in response' };
     }
-    console.log('[auth-alipay] ✅ buyerId=' + buyerId);
+    // 2088 账号（buyerId）是用户标识：日志按同仓 maskId 口径脱敏
+    //（改前是 `console.log('[auth-alipay] ✅ buyerId=' + buyerId)`，明文打印整个 2088 账号）
+    console.log('[auth-alipay] ✅ buyerId=' + maskId(buyerId));
     return { ok: true, buyerId, openid: buyerId };
   } catch (e) {
     console.warn('[auth-alipay] 调用异常:', e.message);

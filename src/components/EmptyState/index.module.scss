@@ -32,7 +32,12 @@
 .action {
   margin-top: $spacing-lg;
   padding: $spacing-sm $spacing-xl;
-  background: $color-primary-strong;
+  min-height: 44PX;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: $color-brand-solid;
   border-radius: $radius-button;
 }
 

@@ -4,20 +4,23 @@ import type { CommonEvent, PickerTimeProps } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import classnames from 'classnames';
 import { useUserStore } from '@/store/user';
-import { brandVars, useThemeStore } from '@/store/theme';
+import { brandVars, useThemeStore, useThemeMode, themeModeClass } from '@/store/theme';
 import { useT, useLanguageStore } from '@/store/language';
 import type { LangKey } from '@/store/language';
 import { disabledAttr } from '@/utils/buttonDisabled';
-import { hasKeyboard, requestHotkeyHelp } from '@/hooks/useHotkeys';
+import { hasKeyboard, requestHotkeyHelp, useEscapeKey } from '@/hooks/useHotkeys';
+import { lockBackgroundScroll } from '@/utils/scrollRestore';
 import { resolveCityName } from '@/utils/weather';
 import { getTtsPrefs, saveTtsPrefs, TTS_RATE_OPTIONS } from '@/utils/tts';
 import type { TtsPrefs, TtsVoiceMode } from '@/utils/tts';
 import PromptModal from '@/components/PromptModal';
 import { collectVault, validateVault, buildVaultFilename, pickVaultKeys } from '@/utils/dataVault';
-import { SYNC_KEYS } from '@/services/cloudSync';
+import { SYNC_KEYS, isKeyUnchangedSinceSync, reportSyncConflicts } from '@/services/cloudSync';
+import { planVaultImport, type VaultImportReportItem } from '@/utils/mergeItems';
 import { readWatchKeywords, saveWatchKeywords } from '@/utils/intelWatchStore';
 import { getHotspotPayload, resetHotspotCache } from '@/services/cloud';
 import { readDisabledSources, setSourceEnabled } from '@/utils/sourcePrefs';
+import SubPageHeader from '@/components/SubPageHeader';
 import { CITY_TEXT } from '../mine/feedbackText';
 import styles from '../mine/index.module.scss';
 
@@ -74,13 +77,30 @@ const TTS_VOICE_MODES: Array<{ id: TtsVoiceMode; labelKey: LangKey }> = [
 
 const isWeapp = process.env.TARO_ENV === 'weapp';
 
+/** 导入报告里每种处置的展示标签（2026-11-29 G14）。
+ *  ⚠️ 暂时写死中文：i18n 词典在 src/store/language.ts，**不在本次改动范围内**。
+ *  已登记的待补项：① 新增 `prefs.vaultReport.*` 中英键；
+ *  ② 把 `prefs.vaultImportDesc` 的「导入会覆盖同名数据」改成「导入会合并」（语义已变）。 */
+const VAULT_ACTION_LABEL: Record<VaultImportReportItem['action'], string> = {
+  merged: '已合并',
+  applied: '已采用备份值',
+  kept: '保留本机值',
+  skipped: '已跳过'
+};
+
 function PrefsPage() {
+  const { resolved } = useThemeMode();
   const { profile, saveSettings } = useUserStore();
   const { theme } = useThemeStore();
   const t = useT();
   const { lang } = useLanguageStore();
 
   const [nickname, setNickname] = useState('');
+  // 2026-11-19：昵称 Input 改为「值就绪后再挂载」。
+  // Taro 的 Input 用 @Watch('value') 同步到内部 inputRef；档案是异步取的，
+  // 若 value 在 inputRef 挂上之前变化，watchValue 会读 undefined.value 抛 TypeError
+  // （verify:routes 在 prefs 稳定复现，390/640 两档都红）。
+  const [nicknameReady, setNicknameReady] = useState(false);
   const [custom, setCustom] = useState<CustomSettings>(DEFAULT_CUSTOM);
   const [ttsPrefs, setTtsPrefs] = useState<TtsPrefs>({ rate: 1.0, voiceMode: 'auto' });
   const [city, setCity] = useState(() => {
@@ -95,7 +115,12 @@ function PrefsPage() {
   const [cityChecking, setCityChecking] = useState(false);
 
   useEffect(() => {
-    if (profile) setNickname(profile.nickname);
+    if (!profile) return;
+    // 先把值写进 state，再让 Input 在下一拍挂载 —— 初次渲染就带着最终值，
+    // 不触发 value 变更，也就不会撞上 Taro 的 inputRef 竞态。
+    setNickname(profile.nickname || '');
+    const timer = setTimeout(() => setNicknameReady(true), 0);
+    return () => clearTimeout(timer);
   }, [profile]);
 
   useEffect(() => {
@@ -193,6 +218,8 @@ function PrefsPage() {
   // 键清单单一事实源 = cloudSync.SYNC_KEYS；导入校验必须先过 dataVault.validateVault
   // （结构/版本不对一律拒绝，绝不「尽量恢复」——这是唯一会覆盖用户数据的路径）。
   const [vaultImportOpen, setVaultImportOpen] = useState(false);
+  /** 导入报告（2026-11-29 G14）：逐键说明「合并了 / 采用了 / 保留了 / 跳过了」 */
+  const [vaultReport, setVaultReport] = useState<VaultImportReportItem[]>([]);
 
   const handleVaultExport = async () => {
     const entries: Record<string, unknown> = {};
@@ -255,15 +282,73 @@ function PrefsPage() {
       });
       return;
     }
-    const keys = Object.keys(accepted);
-    for (const k of keys) {
-      Taro.setStorageSync(k, accepted[k]);
+    /* 2026-11-29（G14）：**不再整键覆盖**。
+       改前：`for (const k of keys) Taro.setStorageSync(k, accepted[k])`
+       —— 导入一份**旧备份**会把本机该键整体替换成旧值（本机较新的数据直接没了），
+       且与云端可能不一致。
+       改后：按键类型分派（语义抄 Bitwarden 的 ImportResult：能导的都导了 + 逐条回报）：
+         · 集合型键（记账/收藏/日程/学习/题库）→ 条目级合并，两端条目都保留；
+         · 对象型键 → 深度合并，叶子取新；
+         · 标量/设置型键 → 「本机有更新则不覆盖；本机自上次同步以来未动过才采用备份值」。
+       条目级冲突（两端同一条内容不同且判不出新旧）→ 进**现有**的 SyncConflict 队列，
+       由「我的」页的 SyncConflictHint 裁决（不另造一套弹窗）。 */
+    const locals: Record<string, unknown> = {};
+    for (const k of Object.keys(accepted)) {
+      try {
+        locals[k] = Taro.getStorageSync(k);
+      } catch {
+        locals[k] = undefined;
+      }
     }
+    const plan = planVaultImport({
+      backup: accepted,
+      locals,
+      untouched: (key) => isKeyUnchangedSinceSync(key)
+    });
+    const written = Object.keys(plan.values);
+    for (const k of written) {
+      try {
+        Taro.setStorageSync(k, plan.values[k]);
+      } catch (err) {
+        // 写盘失败必须留痕：不能「导入成功」却没写进去
+        console.error('[PrefsPage] vault import write failed:', k, err);
+      }
+    }
+    // 冲突进同一个队列（复用 SyncConflictHint 的 UI 机制）
+    if (plan.conflicts.length > 0) {
+      const now = Date.now();
+      reportSyncConflicts(
+        plan.conflicts.map((c) => ({
+          key: c.key,
+          itemId: c.itemId,
+          remoteTs: now,
+          remoteValue: c.remote,
+          localTs: now,
+          localValue: c.local,
+          at: now
+        }))
+      );
+    }
+    // 逐键报告（含白名单外被跳过的键 —— 跳过多少必须如实告诉用户）
+    const report: VaultImportReportItem[] = plan.report.slice();
+    if (skipped.length > 0) {
+      report.push({ key: '—', action: 'skipped', detail: `跳过 ${skipped.length} 个不在白名单的键` });
+    }
+    setVaultReport(report);
     setVaultImportOpen(false);
+    if (plan.conflicts.length > 0) {
+      // 有冲突要用户裁决：明确告诉用户去哪裁决，不能只报「导入成功」
+      Taro.showToast({
+        title: `${t('syncConflict.title')}（${plan.conflicts.length}）`,
+        icon: 'none',
+        duration: 3000
+      });
+      return;
+    }
     Taro.showToast({
       title: skipped.length
-        ? t('prefs.vaultImportOkSkipped').replace('{n}', String(keys.length)).replace('{m}', String(skipped.length))
-        : t('prefs.vaultImportOk').replace('{n}', String(keys.length)),
+        ? t('prefs.vaultImportOkSkipped').replace('{n}', String(written.length)).replace('{m}', String(skipped.length))
+        : t('prefs.vaultImportOk').replace('{n}', String(written.length)),
       icon: skipped.length ? 'none' : 'success',
       duration: skipped.length ? 2800 : 2200
     });
@@ -322,8 +407,27 @@ function PrefsPage() {
     </View>
   );
 
+  /* ================================================================== */
+  /* 弹层：Esc 关闭 + 背景滚动锁（2026-11-29）                          */
+  /* ================================================================== */
+  /**
+   * Esc 关掉城市编辑半屏（改前行为：本页 docMask **只接了背景点击**，
+   * 按 Esc 毫无反应）。本页另两处弹层是 PromptModal，由组件自己处理 Esc。
+   */
+  useEscapeKey(() => setCityOpen(false), cityOpen);
+
+  /**
+   * 弹层打开时锁住背景滚动（改前行为：弹层开着时遮罩下的页面仍能被滚轮滚走）。
+   */
+  const anyDialogOpen = cityOpen;
+  useEffect(() => {
+    if (!anyDialogOpen) return;
+    return lockBackgroundScroll();
+  }, [anyDialogOpen]);
+
   return (
-    <View className={styles.page} style={brandVars(theme)}>
+    <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>
+      <SubPageHeader />
       <View className={styles.card}>
         <Text className={styles.cardTitle}>{t('mine.settingGeneral')}</Text>
         {/* 周报与晨报存档入口（2026-10-31，产品评估 §7.2 A/B）：个人数据视图，v1 先挂在设置页，
@@ -338,32 +442,49 @@ function PrefsPage() {
         )}
         {renderRow(
           t('mine.nickname'),
-          <Input
-            className={styles.input}
-            value={nickname}
-            maxlength={12}
-            placeholder={t('mine.nicknamePlaceholder')}
-            onInput={(e) => setNickname(e.detail.value)}
-            onBlur={handleBlurNickname}
-          />
+          nicknameReady ? (
+            <Input
+              className={styles.input}
+              value={nickname}
+              maxlength={12}
+              placeholder={t('mine.nicknamePlaceholder')}
+              onInput={(e) => setNickname(e.detail.value)}
+              onBlur={handleBlurNickname}
+            />
+          ) : (
+            <Text className={styles.valueText}>{nickname || '—'}</Text>
+          )
         )}
-        <Picker mode='time' value={profile?.briefingTime || '07:30'} onChange={handleChangeTime}>
-          {renderRow(
-            t('mine.briefingTime'),
-            <>
-              <Text className={styles.valueText}>{profile?.briefingTime || '07:30'}</Text>
-              <Text className={styles.arrow}>›</Text>
-            </>
-          )}
-        </Picker>
+        {isWeapp ? (
+          <Picker mode='time' value={profile?.briefingTime || '07:30'} onChange={handleChangeTime}>
+            {renderRow(
+              t('mine.briefingTime'),
+              <>
+                <Text className={styles.valueText}>{profile?.briefingTime || '07:30'}</Text>
+                <Text className={styles.arrow}>›</Text>
+              </>
+            )}
+          </Picker>
+        ) : (
+          // H5 没有定时推送，时间选择器同样是死控件：整行不显示，避免设置一个不会生效的时间。
+          null
+        )}
         {renderRow(
           t('mine.briefingRemind'),
-          <Switch
-            checked={custom.morningReminderEnabled}
-            color={theme.color}
-            onChange={(e) => persistCustom({ morningReminderEnabled: e.detail.value })}
-          />
+          isWeapp ? (
+            <Switch
+              checked={custom.morningReminderEnabled}
+              color={theme.color}
+              onChange={(e) => persistCustom({ morningReminderEnabled: e.detail.value })}
+            />
+          ) : (
+            // 2026-12-01 审查 P0：H5 没有定时推送（无 Service Worker / 无服务端 web push），
+            // 这个开关此前默认为「开」，用户开了也永远收不到提醒 —— 假开关。
+            // 网页版如实显示「暂不支持」，需要提醒的引导去小程序。
+            <Text className={styles.valueText}>{t('prefs.remindH5')}</Text>
+          )
         )}
+        {!isWeapp ? <Text className={styles.platformHint}>{t('prefs.remindH5Hint')}</Text> : null}
         {/* 追踪关键词：命中进晨报「追踪」区；存 intel-watchlist（与自选股 watchlist 是两码事） */}
         {renderRow(
           t('prefs.watchTitle'),
@@ -524,6 +645,18 @@ function PrefsPage() {
           </>,
           () => setVaultImportOpen(true)
         )}
+        {/* 导入报告（2026-11-29 G14）：逐键说明「合并了 / 采用了 / 保留了 / 跳过了」。
+            导入不再整键覆盖，所以「哪些没被覆盖」必须让用户看得见。 */}
+        {vaultReport.length > 0 ? (
+          <View>
+            <Text className={styles.valueHint}>{t('prefs.vaultImport')} · {vaultReport.length}</Text>
+            {vaultReport.map((r, i) => (
+              <Text key={`${r.key}-${i}`} className={styles.valueHint}>
+                {r.key} · {VAULT_ACTION_LABEL[r.action]}（{r.detail}）
+              </Text>
+            ))}
+          </View>
+        ) : null}
         {/* 小程序端没有 KV 同步层：导出只到剪贴板、导入只恢复本机，不能沿用“云端备份”口径 */}
         {process.env.TARO_ENV === 'weapp' ? (
           <Text className={styles.valueHint}>{t('data.vaultNote')}</Text>

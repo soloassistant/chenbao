@@ -73,13 +73,16 @@ exports.main = async (event) => {
     // 抖音响应包裹在 { data, message } 里；code=0 表示成功
     const data = res.data || res;
     if (res.code !== 0 && res.code !== undefined) {
-      console.warn('[auth-douyin] code2session 失败:', res.message || JSON.stringify(res));
-      return { ok: false, error: res.message || 'code2session failed', raw: res };
+      // ⚠️ 改前是 `return { ok:false, error: ..., raw: res }` —— 上游响应体原样回传给小程序端，
+      //    而响应体里可能有 session_key（见文件头注释）⇒ 错误分支只回摘要，token 一律不下发。
+      //    日志同理：只打错误码与错误文案，不 dump 整个响应体。
+      console.warn('[auth-douyin] code2session 失败:', res.errcode || res.err_no || res.code, res.message || '');
+      return { ok: false, error: res.message || 'code2session failed' };
     }
     const openid = data.openid;
     if (!openid) {
-      console.warn('[auth-douyin] 无 openid:', res && res.message, res && res.errcode);
-      return { ok: false, error: 'no openid in response', raw: res };
+      console.warn('[auth-douyin] 无 openid:', res && res.errcode, res && res.message);
+      return { ok: false, error: 'no openid in response' };
     }
     console.log('[auth-douyin] ✅ openid=' + maskId(openid));
     return {

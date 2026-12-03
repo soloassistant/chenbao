@@ -18,7 +18,8 @@ import {
 import type { LedgerExportResult } from '@/data/ledger';
 /** 仅取类型：schedule.ts 反向依赖 api.ts，用 import type 避免运行时循环依赖 */
 import type { PlanProposalRaw } from '@/utils/schedule';
-import { setTodoStatus, updateEvent } from '@/data/dailyPlan';
+import { validateExtractResult } from '@/utils/aiSchema';
+import { applyPlanLocally, setTodoStatus, updateEvent } from '@/data/dailyPlan';
 import { normalizeVideoItems } from '@/utils/videoNews';
 import type { VideoNewsItem } from '@/utils/videoNews';
 import { recordUsage } from '@/utils/usageLog';
@@ -56,7 +57,9 @@ export async function apiLogin(): Promise<UserProfile> {
 
 /** AI 提取转发内容/截图 → 日程/待办/收藏（images 为 base64 数组，不含 dataURL 前缀） */
 export function apiExtract(payload: { content?: string; images?: string[] }): Promise<ExtractResult> {
-  return callFunction<ExtractResult>('extract', payload);
+  // A06：模型返回必须过结构与类型校验；不合法直接抛 AiSchemaError，
+  // 由调用方展示明确失败，不把半截数据渲染成「提取成功」。
+  return callFunction<ExtractResult>('extract', payload).then((raw) => validateExtractResult(raw));
 }
 
 /** 确认提取结果入库 */
@@ -341,7 +344,8 @@ export function apiNewsFeedback(id: string, feedback: 'up' | 'down'): Promise<{ 
  *   · weapp：调 feedback 云函数落 feedback 集合（含 openid 归属、类型白名单、长度上限）；
  *   · H5（2026-10-24 接通）：直接 insert 应用库 `feedback` 表（RLS insert-own，
  *     owner_id 由 DEFAULT auth.uid() 服务端填充；类型白名单/长度上限是表级 CHECK）。
- *     失败仍返回 false，走原来的「复制内容 + 邮件 support@morningbrief.cn」诚实降级。
+ *     失败仍返回 false，由调用方如实告知「没提交成功」（2026-11-15 起不再引导发邮件 ——
+ *     原来的 support@morningbrief.cn 域名从未注册，邮件必退信）。
  *
  * 返回值语义：true = 已落库；false = 未落库（调用方必须让用户看见，不能显示"提交成功"）。
  */
@@ -506,15 +510,25 @@ export async function apiApplyPlan(payload: PlanApplyPayload): Promise<PlanApply
     }
     return { saved: 0, ids: [], ok: true };
   }
+  // H5：没有 chat 云函数，callFunction 会落到模型/示例数据，**根本不会写日程**。
+  // 旧实现随后把缺失的 saved 默认成 events.length ⇒ 界面显示「已加入日程」，
+  // 日历里一条都没有（2026-11-19 审计确认）。这里直接写本地 dailyPlanStore。
+  // H5：没有 chat 云函数，旧实现会把缺失的 saved 默认成 events.length ⇒ UI 假成功。
+  // 这里直接写本地 dailyPlanStore，并回读校验。
+  if (!isWeapp) return applyPlanLocally(events);
   try {
     const res = await callFunction<Partial<PlanApplyResult> | null>('chat', {
       action: 'applyPlan',
       proposalId: payload.proposalId,
       events
     });
-    const saved = res && typeof res.saved === 'number' ? res.saved : events.length;
-    const ids = res && Array.isArray(res.ids) ? res.ids : [];
-    return { saved, ids, ok: true };
+    // 只信云函数明确返回的 saved；缺失时不得默认成「全部成功」（那正是 H5 假成功的来源）
+    if (!res || typeof res.saved !== 'number') {
+      console.warn('[api] applyPlan: cloud returned no saved count, treat as failure');
+      return { saved: 0, ids: [], ok: false };
+    }
+    const ids = Array.isArray(res.ids) ? res.ids : [];
+    return { saved: res.saved, ids, ok: res.saved === events.length };
   } catch (err) {
     console.warn('[api] applyPlan failed:', err);
     return { saved: 0, ids: [], ok: false };
@@ -579,6 +593,24 @@ export function apiShoppingClearTargetPrice(id: string): Promise<{ id: string } 
   return callFunction<{ id: string } | null>('shopping', { action: 'clearTargetPrice', id });
 }
 
+/**
+ * 标记「已提醒价」（P-01 去重的服务端落点）。
+ *
+ * 改前行为：手动记价命中后只写客户端本地 storage ⇒ 服务端 lastNotifiedPrice 恒空
+ *   ⇒ 次日晨报对同一价位再次提醒，重复打扰用户。
+ * 现在两端口径一致：真机写云端 shopping 集合，H5 写本地 mock 清单。
+ */
+export function apiShoppingMarkNotified(
+  id: string,
+  price: number
+): Promise<{ id: string; lastNotifiedPrice: number } | null> {
+  return callFunction<{ id: string; lastNotifiedPrice: number } | null>('shopping', {
+    action: 'markNotified',
+    id,
+    price
+  });
+}
+
 /* ---------------- 记账（v2.0 F23）----------------
  * 形态与购物清单一致：H5 走 src/data/ledger.ts 的本地实现（callFunction 会先试
  * invoke，而 ledger 不在 RPC 白名单，必然失败后落到本地）。
@@ -595,6 +627,9 @@ export interface LedgerAddPayload {
   categoryId: string;
   note?: string;
   date?: string;
+  /** 外部交易号（银行/支付宝流水号）。导入时带上来并落库 ⇒ 重复导入按它去重；
+   *  缺了它，同一笔账单每次导入都会全量再写一遍（2026-11-29 P0-B）。 */
+  externalId?: string;
 }
 
 export function apiLedgerInit(): void {

@@ -2,19 +2,23 @@
 
 /* 二级页返回键（2026-10-23 补）：H5 的 TabRouter 不渲染原生导航栏，
    页内没有返回控件时用户会走进死路。
-   ⚠️ 高度必须用 rpx（$button-height-md = 80rpx）：h5 的 pxtransform baseFontSize=37.5，
-      写 px 会被当设计像素换算，点击区凭空小一半且肉眼看不出来。 */
+   ⚠️ h5 的 pxtransform 会把小写 px 当设计像素换算；命中区下限一律用大写 PX
+      （44PX 才是真 CSS 像素，写 44px 会缩水）。 */
 .backButton {
-  // 2026-11-04：80rpx（375 下 40px）差 4px；视觉不变，上下各外扩 4rpx
-  @include hit-expand(0, 4rpx);
+  // 2026-11-21：320 下实测 320×34，低于 44 触控下限；改实尺寸 44PX（不用透明外扩）
   display: flex;
   align-items: center;
   gap: $spacing-xs;
-  min-height: $button-height-md;
+  min-height: 44PX;
   margin-bottom: $spacing-xs;
   color: $color-text-secondary;
   cursor: pointer;
   user-select: none;
+
+  /* 返回控件贴页面左/上边缘时，2px 外描边会被 .taro_page 的 overflow 裁掉 */
+  &[data-pressable]:focus-visible {
+    outline-offset: -2PX;
+  }
 
   &:active {
     opacity: 0.6;
@@ -47,11 +51,11 @@
 }
 
 .langTab {
-  // 2026-11-04：实测 70×36（375）低于 44px；视觉不变，外扩到 44 高
-  @include hit-expand(0, 8rpx);
+  // 2026-11-21：320 下实测 60×31，低于 44 触控下限；改实尺寸 44PX（不用透明外扩）
   display: flex;
   align-items: center;
   gap: 8rpx;
+  min-height: 44PX;
   padding: 12rpx 28rpx;
   border-radius: $radius-round;
   border: 2rpx solid $color-border;
@@ -73,7 +77,7 @@
   // 就算把内联色去掉也没救：白字压这层粉只有 3.53:1。所以底色必须换掉 ——
   // 改成用**该语种自己的 accent 填底**（.tsx 内联注入，白字），data 里三个 accent
   // 本来就是按"白字压它 ≥5.2"选的：#2F6DB5 5.28 / #C7394A 5.2 / #5B4FC4 5.6。
-  background: var(--brand-strong, $color-primary-strong); // 无内联时的兜底，同样 5.26
+  background: var(--dm-brand-solid, var(--brand-strong, $color-primary-strong)); // 无内联时的兜底，同样 5.26
   border-color: transparent;
   color: #fff;
   // 阴影跟强调色走（原来还是紫的，底色已换成 accent，阴影留在原地会发紫）
@@ -169,6 +173,10 @@
 }
 
 .freezeBadge {
+  // 2026-11-21：320 下实测 79×34，抬到 44PX 实尺寸
+  display: flex;
+  align-items: center;
+  min-height: 44PX;
   padding: 8rpx 20rpx;
   border-radius: $radius-round;
   background: rgba(22, 119, 255, 0.1);
@@ -188,9 +196,13 @@
 }
 
 .makeupBtn {
+  // 2026-11-21：320 下实测 55×32，抬到 44PX 实尺寸
+  display: flex;
+  align-items: center;
+  min-height: 44PX;
   padding: 8rpx 20rpx;
   border-radius: $radius-round;
-  background: var(--brand-strong, $color-secondary-strong); // 白字 5.26:1（原 --brand 白字 3.23:1）
+  background: var(--dm-brand-solid, var(--brand-strong, $color-secondary-strong)); // 白字 5.26:1（原 --brand 白字 3.23:1）
   transition: all $transition-fast;
 
   &:active {
@@ -481,4 +493,336 @@
   margin-top: 4rpx;
   font-size: $font-size-xs;
   color: $color-text-secondary;
+}
+
+// 深色（2026-11-21）：本页多数颜色走全局 token，以下取值为「照浅色底/白底调过」的定点色，
+// 深色下必须换档，否则浅色底变亮块、深色字融进暗底。
+.page:global(.theme-dark) {
+  // 语种胶囊：浅色是 80% 白底，深色成发亮白块（secondary 字压白 ≈1.5:1）。
+  // 底用卡片色而不是 chip 色：chip 色比卡片亮，会把 --dm-border 的 3:1 稀释到 2.76。
+  .langTab {
+    background: var(--dm-bg-card);
+    border-color: var(--dm-border);
+    color: var(--dm-chip-text);
+  }
+
+  // 激活项自带 accent 实底，内联 borderColor 与底色同值；深色下把描边宽度收掉
+  // （不是改色：内联优先于 class），否则会留下一条 1:1 的同色「边界」被计量。
+  .langTabActive {
+    border-width: 0;
+    // 补齐被收掉的 2rpx 描边，激活项与其余胶囊同高同宽（本页未设 border-box）
+    padding: 14rpx 30rpx;
+    // 上面 .langTab 的 chip 文字色特异性更高，会把激活项的白字压成灰（3.4:1）
+    color: #fff;
+  }
+
+  // 统计卡的橙色描边只是浅色下的柔边；深色里同色透层贴着暗底等于没有，
+  // 层次交给 10% 品牌 wash + 阴影，不留一条 1.13:1 的假边界。
+  .statsCard {
+    border-color: transparent;
+  }
+
+  // 统计卡：标签固定 #5f6977（为暖橙浅底加深过），压深色 wash 只剩 ~2:1
+  .statLabel,
+  .statUnit {
+    color: var(--dm-text-secondary);
+  }
+
+  .statDivider {
+    background: var(--dm-divider);
+  }
+
+  // 冻结卡：固定深蓝字 #0b57c9 是照浅蓝底调的，深色下几乎融进底；
+  // 该胶囊可点，边界要 ≥3:1，描边透明度比浅色态提高（0.4 实测 1.87）。
+  .freezeBadge {
+    background: rgba(91, 141, 239, 0.16);
+    border-color: rgba(91, 141, 239, 0.72);
+  }
+
+  .freezeText {
+    color: var(--dm-secondary-strong);
+  }
+
+  // 白字按钮：深色下 --brand-strong 是 onDark（浅橙），白字压它只有 1.7:1，用实心变体
+  .makeupBtn {
+    background: var(--dm-brand-solid, var(--brand-strong));
+  }
+
+  // 禁用态浅灰 #c9cdd4 在暗页上是一整条发亮；改悬停底，白字仍可读
+  .makeupDisabled {
+    background: var(--dm-bg-hover);
+  }
+}
+
+
+/* 深色：打卡统计卡用的是浅橙 wash，暗色下浅底浅字 */
+:global(.theme-dark) .statsCard {
+  background: #2a2119;
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: none;
+}
+
+/* ── 2026-11-27 学习页重组：两条赛道 + 今日任务 + 多邻国式路径 ── */
+
+/* 赛道切换：语言学习 / 学科学习 */
+.trackBar {
+  display: flex;
+  gap: $spacing-sm;
+  margin: 0 $page-padding $spacing-md;
+}
+
+.trackTab {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6rpx;
+  /* 命中区实尺寸 44PX（不用透明外扩，避免两个 Tab 的命中区互相咬到） */
+  min-height: 88rpx;
+  padding: 0 $spacing-sm;
+  border-radius: $radius-button;
+  background: $color-bg-card;
+  border: 1rpx solid $color-border;
+  cursor: pointer;
+}
+
+.trackTabActive {
+  background: $color-brand-solid;
+  border-color: $color-brand-solid;
+}
+
+.trackIcon {
+  font-size: $font-size-md;
+  line-height: 1;
+}
+
+.trackName {
+  font-size: $font-size-md;
+  color: $color-text-secondary;
+}
+
+/* 激活态用白字：内联色会盖掉 class 的白字（实测蓝字压彩色底只有 1.50:1） */
+.trackTabActive .trackName {
+  color: #fff;
+}
+
+/* 今日任务卡（多邻国式） */
+.todayCard {
+  margin: 0 $page-padding $spacing-lg;
+  padding: $spacing-lg $spacing-md;
+  background: $color-bg-card;
+  border-radius: $radius-xl;
+  border: 1rpx solid $color-card-border;
+}
+
+.todayHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.todayTitle {
+  font-size: $font-size-lg;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.todayXp {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
+.todayStats {
+  display: flex;
+  margin: $spacing-md 0;
+}
+
+.todayStat {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.todayNum {
+  font-size: $font-size-xl;
+  font-weight: $font-weight-bold;
+  color: $color-text-primary;
+}
+
+.todayLabel {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.todayBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 88rpx;
+  border-radius: $radius-button;
+  background: $color-brand-solid;
+  cursor: pointer;
+}
+
+.todayBtnDone {
+  background: $color-bg-hover;
+}
+
+.todayBtnText {
+  font-size: $font-size-md;
+  color: #fff;
+}
+
+.todayBtnDone .todayBtnText {
+  color: $color-text-secondary;
+}
+
+/* 多邻国式关卡路径 */
+.pathBlock {
+  margin: 0 $page-padding $spacing-lg;
+}
+
+.pathHead {
+  margin-bottom: $spacing-sm;
+}
+
+.pathTitle {
+  display: block;
+  font-size: $font-size-lg;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.pathHint {
+  display: block;
+  margin-top: 4rpx;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.pathRow {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-md;
+  margin-bottom: $spacing-md;
+}
+
+.pathNode {
+  flex: 0 0 auto;
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: $color-bg-card;
+  border: 2rpx solid $color-border;
+}
+
+.pathNodeDone {
+  background: $color-brand-solid;
+  border-color: $color-brand-solid;
+}
+
+.pathNodeCurrent {
+  border-color: $color-brand-solid;
+}
+
+.pathNodeLocked {
+  opacity: 0.55;
+}
+
+.pathNodeIcon {
+  font-size: $font-size-lg;
+  line-height: 1;
+  color: $color-text-secondary;
+}
+
+.pathNodeDone .pathNodeIcon {
+  color: #fff;
+}
+
+.pathBody {
+  flex: 1;
+  min-width: 0;
+  padding: $spacing-sm $spacing-md;
+  background: $color-bg-card;
+  border-radius: $radius-lg;
+  border: 1rpx solid $color-card-border;
+  cursor: pointer;
+}
+
+.pathBodyLocked {
+  opacity: 0.55;
+}
+
+.pathCourse {
+  display: block;
+  font-size: $font-size-md;
+  font-weight: $font-weight-medium;
+  color: $color-text-primary;
+}
+
+.pathMeta {
+  display: block;
+  margin-top: 2rpx;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.pathBar {
+  margin-top: $spacing-xs;
+  height: 10rpx;
+  border-radius: 999rpx;
+  background: $color-bg-hover;
+  overflow: hidden;
+}
+
+.pathBarFill {
+  height: 100%;
+  border-radius: 999rpx;
+}
+
+.pathStat {
+  display: block;
+  margin-top: 4rpx;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+/* 学科赛道的统计（独立类名：语言侧的 statsCard 全页只出现一次，
+   见 verify:learn-sources 的既有不变量「学习页只有一份统计与进度条」） */
+.subjectStats {
+  display: flex;
+  align-items: center;
+  margin: 0 $page-padding $spacing-lg;
+  padding: $spacing-md $spacing-sm;
+  background: $color-bg-card;
+  border-radius: $radius-xl;
+  border: 1rpx solid $color-card-border;
+}
+
+.subjectStat {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.subjectStatDivider {
+  width: 1rpx;
+  height: 44rpx;
+  background: $color-border;
+  margin: 0 $spacing-sm;
+}
+
+.subjectStatNum {
+  font-size: $font-size-xl;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.subjectStatLabel {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
 }

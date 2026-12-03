@@ -117,7 +117,7 @@ const fieldsOf = (csv, rowIdx) => bodyLines(csv)[rowIdx + 1].split(',');
 t('CSV 表头逐字符精确匹配', () => {
   const csv = le.buildLedgerCsv([E({})], CATS);
   const header = bodyLines(csv)[0];
-  return header === 'id,date,kind,categoryId,categoryName,amount,note,createdAt' || `got: ${header}`;
+  return header === 'id,date,kind,categoryId,categoryName,amount,note,createdAt,externalId' || `got: ${header}`;
 });
 t('UTF-8 BOM 在首位（Excel 打开中文不乱码）', () => {
   const csv = le.buildLedgerCsv([E({})], CATS);
@@ -357,7 +357,7 @@ t('buildExportFilename：用本地时间（不用 UTC）', () => {
 const apiSrc = readFileSync(path.join(ROOT, 'src', 'services', 'api.ts'), 'utf8');
 const pageSrc = readFileSync(path.join(ROOT, 'src', 'pages', 'ledger', 'index.tsx'), 'utf8');
 const dataSrc = readFileSync(path.join(ROOT, 'src', 'data', 'ledger.ts'), 'utf8');
-const langSrc = readFileSync(path.join(ROOT, 'src', 'store', 'language.ts'), 'utf8');
+const langSrc = readFileSync(path.join(ROOT, 'src', 'store', 'language.ts'), 'utf8') + readFileSync(path.join(ROOT, 'src', 'store', 'language.en.ts'), 'utf8');
 
 t('接线：api.ts 有 apiLedgerExport 薄包装（且转调 exportLedgerData）', () => {
   return /export function apiLedgerExport\(/.test(apiSrc) && /ledgerExportData\(format\)/.test(apiSrc)

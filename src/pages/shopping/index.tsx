@@ -1,10 +1,11 @@
 import { useCallback, useMemo, useState } from 'react';
 import { View, Text, Input, ScrollView } from '@tarojs/components';
 import Taro, { useDidShow } from '@tarojs/taro';
+import classnames from 'classnames';
 import EmptyState from '@/components/EmptyState';
 import PromptModal from '@/components/PromptModal';
 import DemoDataHint from '@/components/DemoDataHint';
-import { brandVars, useThemeStore } from '@/store/theme';
+import { brandVars, themeModeClass, useThemeMode, useThemeStore } from '@/store/theme';
 import { useT } from '@/store/language';
 import PartnerEntry, { PartnerSectionHeader } from '@/components/PartnerEntry';
 import { SXM_ENTRY_URL } from '@/config/partners';
@@ -16,6 +17,8 @@ import {
   apiShoppingAddPrice,
   apiShoppingSetTargetPrice,
   apiShoppingClearTargetPrice,
+  apiShoppingMarkNotified,
+    apiLedgerAdd,
   type ShoppingItem
 } from '@/services/api';
 import {
@@ -25,12 +28,71 @@ import {
   clearNotified,
   type PricedItem
 } from '@/utils/price';
+import { canPromptSubscribe, promptPriceAlertSubscribe } from '@/utils/subscribe';
+import { PRICE_ALERT_CONFIGURED } from '@/config/subscribe';
+import FlowNextSteps from '@/components/FlowNextSteps';
 import styles from './index.module.scss';
+  /** 记账里「购物」分类的 id（与 data/ledger.ts 的内置分类一致；方向写错会被 addEntry 拒） */
+  const LEDGER_CATEGORY_SHOPPING = 'cat_shopping';
+
 
 /** 记价弹窗的输入示例（格式：平台 价格） */
 const PRICE_INPUT_SAMPLE = '例：京东 2599';
-/** 平台 + 价格（支持千分位）提取正则 */
-const PRICE_PATTERN = /([一-龥A-Za-z]+)\s*([\d.,]+)/;
+
+/**
+ * 解析「平台 + 价格」。
+ *
+ * ★ 2026-11-29（P1-4）：改前用 `PRICE_PATTERN = /([一-龥A-Za-z]+)\s*([\d.,]+)/`
+ *   取的是串里**第一组数字** ⇒ "iPhone 15 Pro 256G" 被当成「平台 iPhone / 价格 15 元」，
+ *   而这个错价还会经「记一笔」**直接写进账本**（用户的钱少记/错记，页面不报错）。
+ *   现在的规矩：金额必须是**串尾**的**唯一**一个数字组，
+ *   串里出现**多个数字组一律拒收**（"iPhone 15 Pro 256G" ⇒ 拒收，让用户按「平台 金额」重填）。
+ */
+export function parsePlatformPrice(input: string): { platform: string; price: number } | null {
+  const text = String(input || '').trim();
+  if (!text) return null;
+  const groups = text.match(/\d+(?:[.,]\d+)*/g) || [];
+  if (groups.length !== 1) return null; // 多数字组一律拒收
+  const num = groups[0];
+  const at = text.indexOf(num);
+  // 平台名里不该带货币符号（'¥2599' 不是平台+金额 ⇒ 拒收，让用户按「平台 金额」重填）
+  const head = text.slice(0, at).trim().replace(/^[¥￥元块\s]+/, '').trim();
+  const tail = text.slice(at + num.length).trim();
+  if (!head) return null; // 强制「平台 金额」两段式
+  if (!/^[¥￥元块]*$/.test(tail)) return null; // 价格必须是串尾
+  const price = parsePriceNumber(num);
+  if (price == null) return null;
+  return { platform: head, price };
+}
+
+/** 金额串 → 数字（允许千分位；「1,23」这种欧洲写法不认 ⇒ 别把 1.23 读成 123） */
+function parsePriceNumber(raw: string): number | null {
+  const text = String(raw || '').replace(/[¥￥元块\s]/g, '');
+  if (!text) return null;
+  const parts = text.split(',');
+  if (parts.length > 1 && !parts.slice(1).every((p) => p.length === 3)) return null;
+  const digits = parts.join('');
+  if (!/^\d+(\.\d{1,2})?$/.test(digits)) return null;
+  const n = Number(digits);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/**
+ * 解析「实际成交价」（记一笔用）：只要金额，平台可选（写了平台就一并记进备注）。
+ *
+ * ★ 2026-11-29（P1-3/P1-4）：改前「记一笔」直接取**比价记录里的最低价**当成交价
+ *   ⇒ 用户按贵的那家买时账本少记，备注还写着最低价那家的平台。
+ *   现在：**一律问用户实际成交价**，绝不默认取最低价。
+ */
+export function parsePaidPrice(input: string): { price: number; platform: string } | null {
+  const text = String(input || '').trim();
+  if (!text) return null;
+  const withPlatform = parsePlatformPrice(text);
+  if (withPlatform) return { price: withPlatform.price, platform: withPlatform.platform };
+  const price = parsePriceNumber(text);
+  if (price == null) return null;
+  return { price, platform: '' };
+}
 /** 降价提醒 toast 停留时长（ms） */
 const ALERT_TOAST_MS = 3000;
 
@@ -66,6 +128,9 @@ function toPricedItem(item: ShoppingItem): PricedItem {
 function ShoppingPage() {
   const t = useT();
   const { theme } = useThemeStore();
+  // 暗色下必须把 resolved 传进 brandVars，否则 --brand-soft 仍是浅色 theme.soft，
+  // 页面顶部渐变会留一条浅色带（2026-11-24 暗色门禁实测）。
+  const { resolved } = useThemeMode();
   const [list, setList] = useState<ShoppingItem[]>([]);
   /** 加载失败态（2026-10-24 审计）：与「真空清单」区分 —— 原来 load 失败只 console.error，
    *  list 保持 []，页面渲染「购物清单还是空的」，把「拉取失败」伪装成「真的没数据」。 */
@@ -74,8 +139,22 @@ function ShoppingPage() {
   const [targetPrice, setTargetPrice] = useState('');
   /** 输入弹窗：add = 记一条比价，target = 改心理价位 */
   const [priceDialog, setPriceDialog] = useState<
-    { kind: 'add'; item: ShoppingItem } | { kind: 'target'; item: ShoppingItem } | null
+    { kind: 'add'; item: ShoppingItem } | { kind: 'target'; item: ShoppingItem } | { kind: 'expense'; item: ShoppingItem } | null
   >(null);
+
+  /** 弹窗标题 / 占位按 kind 分流（add=记价格 / target=心理价位 / expense=记一笔的金额） */
+  const dialogTitle =
+    priceDialog?.kind === 'add'
+      ? `给「${priceDialog.item.name}」记价格`
+      : priceDialog?.kind === 'expense'
+        ? t('shopping.recordExpenseAmountTitle', { name: priceDialog.item.name })
+        : t('shopping.targetSet');
+  const dialogPlaceholder =
+    priceDialog?.kind === 'add'
+      ? PRICE_INPUT_SAMPLE
+      : priceDialog?.kind === 'expense'
+        ? t('shopping.recordExpenseAmountPlaceholder')
+        : t('shopping.targetPlaceholder');
 
   // 真机走云函数（云端按 openid），H5 走本地 mock storage，保证两端读到的是同一份清单
   const load = useCallback(async () => {
@@ -100,6 +179,11 @@ function ShoppingPage() {
   /**
    * 时机① 手动更新价格后的即时比对（P-01）：命中则弹降价提醒并记录已提醒价，
    * 未命中返回 false，调用方继续走原来的「已记录比价」提示。
+   *
+   * ⚠️ 2026-12-01：命中后除了写本地 storage，还必须把「已提醒价」**回写到服务端清单**。
+   * 改前只写本地 ⇒ 服务端 lastNotifiedPrice 恒空 ⇒ 次日晨报（云端 collectPriceAlerts）
+   * 对同一价位又提醒一次，用户被重复打扰；且重新记同一价时购物页也再次弹提醒。
+   * 回写失败**不打断提醒**（提醒本身已发生），但必须留痕，不静默吞掉。
    */
   const runPriceCheck = useCallback((item: ShoppingItem): boolean => {
     const alerts = evaluatePriceAlerts([toPricedItem(item)]);
@@ -112,6 +196,15 @@ function ShoppingPage() {
       })
     );
     Taro.showToast({ title: formatAlert(alerts[0], t), icon: 'none', duration: ALERT_TOAST_MS });
+    // 去重状态落服务端（失败不阻断提醒，但要留痕）
+    void Promise.all(
+      alerts.map((alert) =>
+        apiShoppingMarkNotified(alert.itemId, alert.price).catch((err) => {
+          console.error('[ShoppingPage] markNotified failed:', err);
+          return null;
+        })
+      )
+    );
     return true;
   }, [t]);
 
@@ -127,7 +220,7 @@ function ShoppingPage() {
       setList((prev) => [added, ...prev]);
       setName('');
       setTargetPrice('');
-      Taro.showToast({ title: '已加入购物清单', icon: 'success' });
+      Taro.showToast({ title: t('shopping.added'), icon: 'success' });
     } else {
       // 不静默失败：apiShoppingAdd 返回 null（云端不可用/写入失败）时用户必须看见
       Taro.showToast({ title: t('common.saveFailed'), icon: 'none' });
@@ -145,10 +238,10 @@ function ShoppingPage() {
 
   const removeItem = (id: string) => {
     Taro.showModal({
-      title: '删掉这件商品？',
-      content: '删掉后就找不回来了，只能重新加一次。',
-      confirmText: '删掉',
-      cancelText: '留着',
+      title: t('shopping.deleteTitle'),
+      content: t('shopping.deleteBody'),
+      confirmText: t('shopping.deleteConfirm'),
+      cancelText: t('shopping.deleteCancel'),
       confirmColor: '#ee5a29',
       success: async (res) => {
         if (res.confirm) {
@@ -173,26 +266,81 @@ function ShoppingPage() {
     setPriceDialog({ kind: 'target', item });
   };
 
+  /**
+   * 记一笔到账本（2026-11-27 引入；2026-11-29 P1-3 改口径）。
+   *
+   * ★ 改前行为：金额口径 = **各平台比价记录里的最低价**（`Math.min(...prices)`）
+   *   ⇒ 用户按贵的那家买时，账本少记一截，备注还写着最低价那家的平台（备注也写错）；
+   *   而且这个错价没有任何提示，页面不报错。
+   *   现在：**一律问用户「实际成交价」**（比价记录只是参考，绝不默认取最低价）。
+   *
+   * 为什么**不自动**入账：购物清单是"想买"，账本是"已花" ⇒ 自动混用会污染月度统计。
+   * 所以是**显式一键**，且只在已买的条目上出现。
+   */
+  const recordExpense = (item: ShoppingItem) => {
+    // 无论有没有比价记录，都问用户实际成交价（绝不替他决定花了多少）
+    setPriceDialog({ kind: 'expense', item });
+  };
+
+  /** 写入账本：分类固定「购物」、方向支出、备注带商品名（平台是用户自己填的，不再猜最低价那家） */
+  const writeExpense = async (item: ShoppingItem, amount: number, platform?: string) => {
+    const note = platform ? `${item.name}（${platform}）` : item.name;
+    const entry = await apiLedgerAdd({
+      amount,
+      kind: 'expense',
+      categoryId: LEDGER_CATEGORY_SHOPPING,
+      note
+    });
+    if (!entry) {
+      Taro.showToast({ title: t('shopping.recordExpenseFail'), icon: 'none' });
+      return;
+    }
+    Taro.showToast({ title: t('shopping.recordExpenseDone', { price: String(amount) }), icon: 'success' });
+  };
+
+  /**
+   * 申请降价提醒模板的订阅授权（仅小程序端；H5 没有订阅消息通道）。
+   * 不抛错、不打断主流程：授权只是让提醒多一条推送通道，拿不到也不影响晨报内展示。
+   */
+  const requestPriceAlertAuth = async () => {
+    try {
+      if (process.env.TARO_ENV !== 'weapp') return;
+      if (!PRICE_ALERT_CONFIGURED) return;
+      // 只在用户还没给过终态时自动弹；用户拒绝过就不再打扰（手动入口可 force 重来）
+      if (!canPromptSubscribe('priceAlert')) return;
+      await promptPriceAlertSubscribe();
+    } catch (err) {
+      console.warn('[ShoppingPage] price alert subscribe failed:', err);
+    }
+  };
+
   /** PromptModal 确认：按打开时的 kind 分流到原有两个写入路径 */
   const submitPriceDialog = async (raw: string) => {
     if (!priceDialog) return;
     const { kind, item } = priceDialog;
     const input = raw.trim();
 
+    if (kind === 'expense') {
+      // 实际成交价：用户自己填（可以带平台「京东 2599」，也可以只填金额）
+      const parsed = parsePaidPrice(input);
+      if (!parsed) {
+        Taro.showToast({ title: t('shopping.invalidPrice'), icon: 'none' });
+        return;
+      }
+      await writeExpense(item, parsed.price, parsed.platform);
+      setPriceDialog(null);
+      return;
+    }
+
     if (kind === 'add') {
-      const m = input.match(PRICE_PATTERN);
+      const parsed = parsePlatformPrice(input);
       // 空输入与格式不合都必须给用户看见提示：旧实现 `if (!input) return` 在 H5 上
       // 因为拿不到 content 而静默失败，用户点了确认却什么都没发生
-      if (!input || !m) {
-        Taro.showToast({ title: '格式：平台 价格', icon: 'none' });
+      if (!parsed) {
+        Taro.showToast({ title: t('shopping.priceFormat'), icon: 'none' });
         return;
       }
-      const price = Number(m[2].replace(/,/g, ''));
-      if (!Number.isFinite(price) || price <= 0) {
-        Taro.showToast({ title: '格式：平台 价格', icon: 'none' });
-        return;
-      }
-      const done = await apiShoppingAddPrice(item.id, m[1], price);
+      const done = await apiShoppingAddPrice(item.id, parsed.platform, parsed.price);
       if (!done) {
         Taro.showToast({ title: t('common.saveFailed'), icon: 'none' });
         return;
@@ -200,7 +348,7 @@ function ShoppingPage() {
       const next: ShoppingItem = { ...item, prices: done.prices };
       setList((prev) => prev.map((it) => (it.id === item.id ? { ...it, prices: done.prices } : it)));
       if (!runPriceCheck(next)) {
-        Taro.showToast({ title: '已记录比价', icon: 'success' });
+        Taro.showToast({ title: t('shopping.priceSaved'), icon: 'success' });
       }
       setPriceDialog(null);
       return;
@@ -221,6 +369,11 @@ function ShoppingPage() {
     setList((prev) => prev.map((it) => (it.id === item.id ? { ...it, targetPrice: done.targetPrice } : it)));
     runPriceCheck(next);
     setPriceDialog(null);
+    // P-01：设了心理价位 = 用户想要「到价提醒」⇒ 在这里为**降价提醒模板**申请订阅授权。
+    // ⚠️ 必须与晨报模板分开申请：微信一次性订阅逐模板授权，晨报模板的授权对降价提醒无效
+    //   （此前只在晨报页申请晨报模板 ⇒ 云端 pushPriceAlert 必然 43101，推送形同虚设）。
+    // 失败/拒绝都不阻断：心理价位已保存，提醒仍会出现在晨报里（P-01 的降级形态）。
+    void requestPriceAlertAuth();
   };
 
   /** 清除心理价位（P-01）：同时清掉该商品的已提醒价，避免残留去重记录 */
@@ -264,7 +417,7 @@ function ShoppingPage() {
   }, []);
 
   return (
-    <View className={styles.page} style={brandVars(theme)}>
+    <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>
       <View className={styles.backButton} onClick={handleBack}>
         <Text className={styles.backIcon}>‹</Text>
         <Text className={styles.backText}>{t('common.back')}</Text>
@@ -319,7 +472,7 @@ function ShoppingPage() {
                   <View className={styles.head}>
                     <Text className={item.bought ? styles.nameDone : styles.name}>{item.name}</Text>
                     {item.prices.length > 0 && cheapest ? (
-                      <Text className={styles.cheapest}>最低 {cheapest}</Text>
+                      <Text className={styles.cheapest}>{t('shopping.lowestRecorded', { price: cheapest })}</Text>
                     ) : null}
                   </View>
                   {item.prices.length > 0 ? (
@@ -351,8 +504,16 @@ function ShoppingPage() {
                   <View className={styles.actionBtn} onClick={() => toggleBought(item.id)}>
                     {item.bought ? t('shopping.unbought') : t('shopping.bought')}
                   </View>
+                  {/* 已买 ⇒ 可以记一笔到账本（2026-11-27：把"省钱"与"记账"接起来）。
+                      只在**已买**时出现：清单是"想买"，账本是"已花" ⇒ 自动入账会污染账目，
+                      所以做成**显式一键**，由用户决定。 */}
+                  {item.bought ? (
+                    <View className={styles.actionBtn} onClick={() => recordExpense(item)}>
+                      {t('shopping.recordExpense')}
+                    </View>
+                  ) : null}
                   <View className={styles.removeBtn} onClick={() => removeItem(item.id)}>
-                    删
+                    {t('shopping.removeShort')}
                   </View>
                 </View>
               </View>
@@ -397,8 +558,8 @@ function ShoppingPage() {
 
       <PromptModal
         visible={priceDialog !== null}
-        title={priceDialog?.kind === 'add' ? `给「${priceDialog.item.name}」记价格` : t('shopping.targetSet')}
-        placeholder={priceDialog?.kind === 'add' ? PRICE_INPUT_SAMPLE : t('shopping.targetPlaceholder')}
+        title={dialogTitle}
+        placeholder={dialogPlaceholder}
         initialValue={
           priceDialog?.kind === 'target' && priceDialog.item.targetPrice ? String(priceDialog.item.targetPrice) : ''
         }
@@ -407,6 +568,7 @@ function ShoppingPage() {
         onConfirm={(value) => void submitPriceDialog(value)}
         onCancel={() => setPriceDialog(null)}
       />
+      <FlowNextSteps from='shopping' />
     </View>
   );
 }

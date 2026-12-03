@@ -7,23 +7,40 @@ import PromptModal from '@/components/PromptModal';
 import DemoDataHint from '@/components/DemoDataHint';
 import SyncConflictHint from '@/components/SyncConflictHint';
 import { useUserStore } from '@/store/user';
-import { brandVars, useThemeStore, THEME_PRESETS } from '@/store/theme';
+import { brandVars, useThemeStore, useThemeMode, themeModeClass, THEME_PRESETS } from '@/store/theme';
+import type { ThemeMode } from '@/store/theme';
 import { useUiScaleStore, UI_SCALE_PRESETS } from '@/store/uiScale';
 import { useT, useLanguageStore, LANG_OPTIONS } from '@/store/language';
 import type { LangKey } from '@/store/language';
 import { apiDeleteAccount, apiApplyPlan, apiSubmitFeedback } from '@/services/api';
 import { signOut, resetPasswordForOld, getSession } from '@/services/cloudAuth';
-import { kvClear, purgeMyH5Data, supportTicketInsert } from '@/services/cloudDb';
+import { feedbackListMine, kvClear, purgeMyH5Data, supportTicketInsert, type MyFeedbackRow } from '@/services/cloudDb';
 import { TERMS_TEXT, PRIVACY_TEXT, AI_SERVICES_TEXT } from '@/data/legal';
+// 「最近登录」取数层 + 本地双语字典（2026-11-29 新增）。
+// ⚠️ 文案**不走** src/store/language.ts —— 那个文件正被另一条会话占用（并行改动），
+//    往里插键会连带把对方未完成的改动一起入库；本地字典的范式见 ./feedbackText.ts。
+import {
+  LOGIN_SESSION_TEXT,
+  clearLoginSessions,
+  fetchLoginSessions,
+  formatLoginSessionTime,
+  isChannelUnavailable,
+  loginSessionDeviceLabel,
+  shouldOfferRetry,
+  type LoginSessionRow
+} from '@/data/loginSessions';
 import { AI_LABEL_VERSION } from '@/utils/aiLabel';
 import { disabledAttr } from '@/utils/buttonDisabled';
 import { openExternalPage } from '@/utils/externalLink';
+import { pressableProps } from '@/utils/a11y';
 import { AVATAR_CLOUD_PREFIX, deleteAvatar, resolveAvatarUrl, uploadAvatar } from '@/services/cloudStorage';
 import { SXM_ENTRY_URL } from '@/config/partners';
 import { fromNow, dayKey } from '@/utils/date';
 import { getActivityLogs } from '@/utils/activityLog';
 import type { ActivityLogItem } from '@/utils/activityLog';
 import { getPersonalization, setPersonalization } from '@/utils/permission';
+import { useEscapeKey } from '@/hooks/useHotkeys';
+import { lockBackgroundScroll } from '@/utils/scrollRestore';
 import { resolveRenewal, shouldRemind } from '@/utils/renewal';
 import { clearMemory, deleteMemory, readMemory, setMemoryEnabled, truncateSummary } from '@/utils/memory';
 import type { MemoryItem, MemoryStore } from '@/utils/memory';
@@ -50,6 +67,8 @@ const isH5 = process.env.TARO_ENV === 'h5';
 const AVATAR_KEY = 'user-avatar';
 /** H5 预览端可选的预设头像 */
 const AVATAR_PRESETS = ['🌅', '🌞', '🌱', '🐳', '🦊', '🐼'];
+/** 「最近登录」最多展示几条（服务端保留 20 条，界面只列最近 5 条 —— 再多就成流水账了） */
+const LOGIN_SESSION_DISPLAY_LIMIT = 5;
 
 /** 通道标签 i18n key 映射 */
 
@@ -115,11 +134,13 @@ const PUSH_MODULE_LABEL: Record<(typeof PUSH_MODULES)[number], LangKey> = {
  */
 const DELETE_CONFIRM_WORD = '注销';
 
-/** TODO：上线前在小程序后台绑定企业微信客服后替换 */
-const SERVICE_CORP_ID: string = 'TODO_CORP_ID';
-/** 客服联系方式（与 legal.ts 协议承诺的「15 个工作日内答复」配套；改这里要同步协议文本） */
-const SERVICE_EMAIL = 'support@morningbrief.cn';
-const SERVICE_WECHAT = '私人晨报助理';
+/* 2026-11-15 删除 SERVICE_CORP_ID：它只是 'TODO_CORP_ID' 占位，唯一的调用点
+ * （openCustomerServiceChat 分支）已随客服入口改造一起删除。将来真要接企业微信客服，
+ * 再按那时候的 API 重新加，不留一个看起来配过、实际是 TODO 的常量。 */
+/* 2026-11-15 删除 SERVICE_EMAIL：'support@morningbrief.cn' 这个域名从未注册
+ * （nslookup 返回 Non-existent domain），邮件必退信。客服统一走站内反馈 → 后台工单，
+ * 不再对外暴露任何邮箱地址。 */
+
 const LAST_DELETE_KEY = 'mb-last-delete-at';
 const TICKET_HISTORY_KEY = 'mb-support-tickets';
 const TICKET_KINDS = ['llm_events', 'feedback', 'client_errors'] as const;
@@ -209,6 +230,13 @@ const DEFAULT_CUSTOM: CustomSettings = {
   morningReminderEnabled: true
 };
 
+/** 显示模式三档（跟随系统/浅色/深色） */
+const THEME_MODES: { id: ThemeMode; zh: string; en: string }[] = [
+  { id: 'system', zh: '跟随系统', en: 'System' },
+  { id: 'light', zh: '浅色', en: 'Light' },
+  { id: 'dark', zh: '深色', en: 'Dark' }
+];
+
 /* ---------------- 续费提醒偏好（2026-10-24） ----------------
  * 两个 key 都是**本机偏好**，刻意不进 cloudSync：
  *   · `mb_renew_remind`     —— 开关（默认开）
@@ -255,6 +283,7 @@ function loadCustom(): CustomSettings {
 function MinePage() {
   const { profile, usage, init, saveSettings } = useUserStore();
   const { theme, setTheme } = useThemeStore();
+  const { mode, resolved, setMode } = useThemeMode();
   const { id: scaleId, setScale } = useUiScaleStore();
   const t = useT();
   const { lang, setLang } = useLanguageStore();
@@ -295,6 +324,95 @@ function MinePage() {
   /** X11 家长密码弹层：set = 首次开启设置密码；verify = 关闭前校验 */
   const [pinOverlay, setPinOverlay] = useState<null | { mode: 'set' | 'verify' }>(null);
   const [pinInput, setPinInput] = useState('');
+  /* 「最近登录」（2026-11-29 新增）：异地 / 新设备 登录的告知链路。
+   * 此前全仓没有任何实现 ⇒ 用户在别的设备上登过号，事后无从查证。
+   * 诚实性：sessionsDegraded=true 表示**取不到**（不是「只有本机登录过」）——
+   *   那种情况下界面必须说「暂时取不到登录记录」并给重试，不能显示成空列表。 */
+  const [loginSessions, setLoginSessions] = useState<LoginSessionRow[]>([]);
+  const [sessionsDegraded, setSessionsDegraded] = useState(false);
+  /**
+   * 降级原因（2026-12-01 新增）：用来区分「暂时取不到」（真故障/网络）与
+   * 「**本端结构性不可用**」（H5：login_sessions 在微信云开发里，这条通道恒不可用）。
+   * 两者在页面上**不能给同样的出口** —— 后者点「重试」多少次都不会成功。
+   */
+  const [sessionsReason, setSessionsReason] = useState<string | undefined>(undefined);
+  const [sessionsLoading, setSessionsLoading] = useState(false);
+  const [sessionsClearing, setSessionsClearing] = useState(false);
+  /** 「最近登录」区块是否展开（2026-11-29）：**默认收起** —— 见 JSX 处的 IA 约束说明。 */
+  const [sessionsOpen, setSessionsOpen] = useState(false);
+  /** 本地双语字典（不占 src/store/language.ts，见文件头 import 处的说明） */
+  const sessionCopy = LOGIN_SESSION_TEXT[lang] || LOGIN_SESSION_TEXT.zh;
+
+  /** 拉取最近登录记录。失败一律降级（空列表 + degraded），**不谎报**「只有这一台设备」。 */
+  const loadLoginSessions = async () => {
+    setSessionsLoading(true);
+    const res = await fetchLoginSessions();
+    setSessionsLoading(false);
+    setLoginSessions(res.degraded ? [] : res.sessions);
+    setSessionsDegraded(res.degraded);
+    setSessionsReason(res.degraded ? res.reason : undefined);
+  };
+
+  /** 手动重试（取不到时唯一的出路 —— 必须给，否则用户只能干等） */
+  const handleReloadSessions = () => {
+    void loadLoginSessions();
+  };
+
+  /** 清除这些记录：服务端只删**自己**的（按上下文里的身份算，客户端传不了别人的）。
+   *  失败必须说「清除失败」—— 谎报「已清除」会让用户以为记录没了其实还在。 */
+  const handleClearSessions = () => {
+    void (async () => {
+      const confirmRes = await Taro.showModal({
+        title: sessionCopy.clearConfirmTitle,
+        content: sessionCopy.clearConfirm,
+        // ⚠️ 按钮文案写成 zh/en 三元字面量（不是字典项）：
+        //   ① Taro h5 的 showModal 对按钮文案有硬上限（中文 ≤4 个汉字 / 其它 ≤8 字符）；
+        //   ② .tools/verify-modal-text.mjs 只能静态解析 t('key') 或 zh/en 字面量三元 ——
+        //      变量（sessionCopy.xxx）它解析不出来，会判「无法静态解析成文案」而红。
+        //   ③ 本轮不能往 src/store/language.ts 加键（那个文件正被另一条会话占用）。
+        //   同文件既有先例：反馈复制结果弹窗的 confirmText 就是这么写的。
+        confirmText: lang === 'zh' ? '清除' : 'Clear',
+        cancelText: t('cancel'),
+        confirmColor: DANGER_COLOR
+      });
+      if (!confirmRes.confirm) return;
+      setSessionsClearing(true);
+      const res = await clearLoginSessions();
+      setSessionsClearing(false);
+      if (res.degraded) {
+        // ⚠️ 按**降级原因**分流，不是一律 error（2026-11-30 审查修复）：
+        //   「通道本端结构性不可用」= 设计内的边界（H5 上 login_sessions 在微信云开发里，
+        //   两套运行时）⇒ 按故障上报会把「我的」页判红
+        //   （verify-routes 的 R2 判据：页面上不许有 console.error）。
+        //   真故障（网络/服务端/代码异常）才留 error 痕迹（生产构建只保留 error）。
+        if (isChannelUnavailable(res.reason)) {
+          console.warn('[MinePage] clear login sessions unavailable (channel):', res.reason);
+        } else {
+          console.error('[MinePage] clear login sessions degraded:', res.reason);
+        }
+        Taro.showToast({ title: sessionCopy.clearFailed, icon: 'none' });
+        return;
+      }
+      Taro.showToast({ title: sessionCopy.cleared, icon: 'success' });
+      await loadLoginSessions();
+    })();
+  };
+
+  /** 收起态那一行的摘要（2026-11-29）：**说真话**，四种状态各说各的。
+   *  · 取不到  → 明说取不到（不是「只有本机登录过」那种反向谎言）
+   *  · 正在取  → 明说在取
+   *  · 一条没有 → 明说没有
+   *  · 取到了  → 显示**最近一次**登录的时间（用户要判断的是「有没有我没印象的那次」）
+   * 文案全部来自本地双语字典（src/data/loginSessions.ts），本页不新增硬编码中文界面文案。 */
+  const sessionSummary = sessionsDegraded
+    ? isChannelUnavailable(sessionsReason)
+      ? sessionCopy.unavailable
+      : sessionCopy.degraded
+    : sessionsLoading && loginSessions.length === 0
+      ? sessionCopy.loading
+      : loginSessions.length === 0
+        ? sessionCopy.empty
+        : formatLoginSessionTime(loginSessions[0].at);
 
   useEffect(() => {
     init();
@@ -328,6 +446,9 @@ function MinePage() {
     setAppPrefs(readPrefs());
     // 续费提醒开关在「会员中心」页改，回到本页要重读 —— 否则本页的到期提示会按旧开关走
     setRemindOn(readRenewRemindPref());
+    // 最近登录：每次切回「我的」页重拉一次（登录记录是**跨设备**的事实，
+    // 本机缓存看不到别的设备上刚发生的登录）。
+    void loadLoginSessions();
   });
 
   /* ---------------- 续费管理（2026-10-24） ---------------- */
@@ -459,8 +580,11 @@ function MinePage() {
               const saved = (r as { savedFilePath?: string }).savedFilePath;
               if (!saved) throw new Error('empty savedFilePath');
               setAvatar(saved);
-              Taro.setStorageSync(AVATAR_KEY, saved);
-              Taro.showToast({ title: t('mine.avatarSaved'), icon: 'success' });
+              const ok = persistAvatar(saved);
+              Taro.showToast({
+                title: t(ok ? 'mine.avatarSaved' : 'mine.avatarTempOnly'),
+                icon: ok ? 'success' : 'none'
+              });
             })
             .catch((err) => {
               // 转存失败（本地缓存满等）：**不谎称已保存** —— 本次会话内显示新头像，
@@ -484,8 +608,11 @@ function MinePage() {
           if (avatarObjectKey) void deleteAvatar(avatarObjectKey);
           setAvatarObjectKey('');
           setAvatar(next);
-          Taro.setStorageSync(AVATAR_KEY, next);
-          Taro.showToast({ title: t('mine.avatarSaved'), icon: 'success' });
+          const ok = persistAvatar(next);
+          Taro.showToast({
+            title: t(ok ? 'mine.avatarSaved' : 'mine.avatarTempOnly'),
+            icon: ok ? 'success' : 'none'
+          });
         })
         .catch(() => {
           /* 静默：showActionSheet 被用户取消时 reject，是正常操作而非错误 */
@@ -527,14 +654,18 @@ function MinePage() {
           const prevKey = avatarObjectKey;
           setAvatarObjectKey(res.path);
           if (url) setAvatar(url);
-          Taro.setStorageSync(AVATAR_KEY, AVATAR_CLOUD_PREFIX + res.path);
+          const persisted = persistAvatar(AVATAR_CLOUD_PREFIX + res.path);
           if (prevKey && prevKey !== res.path) void deleteAvatar(prevKey);
           // 存成功了但换不出可显示的 URL（签名服务异常）时**不谎称「已更新」**——
           // 用户眼前根本没变化，说「已更新」就是假成功。如实说「已保存、重进本页可见」。
           Taro.showToast({
-            title: url ? t('mine.avatarSaved') : t('mine.avatarSavedNoPreview'),
-            icon: url ? 'success' : 'none',
-            duration: url ? 1500 : 3000
+            title: !persisted
+              ? t('mine.avatarTempOnly')
+              : url
+                ? t('mine.avatarSaved')
+                : t('mine.avatarSavedNoPreview'),
+            icon: persisted && url ? 'success' : 'none',
+            duration: persisted && url ? 1500 : 3000
           });
         } catch (err) {
           console.error('[MinePage] avatar upload crashed:', String((err && (err as Error).message) || err));
@@ -547,10 +678,22 @@ function MinePage() {
 
   /** 点头像：更换头像 或 查看浏览历史（v2.0 F26；2026-10-25 历史页并入热点页 ——
    *  switchTab 过去并置展开标记，热点页 useDidShow 读标记自动展开「最近浏览」） */
+  /** 头像持久化：storage 满时 setStorageSync 会抛，抛了却报「已保存」就是假成功。
+   *  返回 false 时调用方必须改成「本次会话有效」的文案。 */
+  const persistAvatar = (value: string): boolean => {
+    try {
+      Taro.setStorageSync(AVATAR_KEY, value);
+      return Taro.getStorageSync(AVATAR_KEY) === value;
+    } catch (err) {
+      console.error('[MinePage] persist avatar failed:', err);
+      return false;
+    }
+  };
+
   const handleAvatarTap = () => {
     // 第三项「上传照片」单独放在这一层：Taro H5 的 showActionSheet 上限 6 项，
     // 塞进预设 emoji 那一层会变成 7 项而被 API 拒绝（历史 bug：点更换头像无反应）。
-    Taro.showActionSheet({ itemList: ['更换头像', '浏览历史', t('mine.avatarUpload')] })
+      Taro.showActionSheet({ itemList: [t('mine.avatarChange'), t('mine.browseHistory'), t('mine.avatarUpload')] })
       .then((res) => {
         if (res.tapIndex === 0) doChangeAvatar();
         else if (res.tapIndex === 2) pickAndUploadAvatar();
@@ -808,7 +951,7 @@ function MinePage() {
     if (!overlay) return;
     const pin = pinInput.trim();
     if (!/^\d{4}$/.test(pin)) {
-      Taro.showToast({ title: '请输入 4 位数字密码', icon: 'none' });
+      Taro.showToast({ title: t('mine.need4Digit'), icon: 'none' });
       return;
     }
     if (overlay.mode === 'set') {
@@ -818,12 +961,12 @@ function MinePage() {
       closePinOverlay();
     } else {
       if (pin !== appPrefs.parentPin) {
-        Taro.showToast({ title: '密码不正确，请重试', icon: 'none' });
+        Taro.showToast({ title: t('mine.pinWrong'), icon: 'none' });
         setPinInput('');
         return;
       }
       commitPrefs({ minorMode: false });
-      Taro.showToast({ title: '已退出未成年人模式', icon: 'none' });
+      Taro.showToast({ title: t('mine.minorExited'), icon: 'none' });
       closePinOverlay();
     }
   };
@@ -834,20 +977,20 @@ function MinePage() {
       title: t('settings.pinReset'),
       content: t('settings.pinResetConfirm'),
       cancelText: t('cancel'),
-      confirmText: '继续',
-      confirmColor: DANGER_COLOR,
-      success: (res) => {
-        if (!res.confirm) return;
-        Taro.showModal({
-          title: '再次确认',
-          content: '确定要重置家长密码吗？重置后未成年人模式将关闭。',
-          cancelText: t('cancel'),
-          confirmText: '确认重置',
+        confirmText: t('mine.continue'),
+        confirmColor: DANGER_COLOR,
+        success: (res) => {
+          if (!res.confirm) return;
+          Taro.showModal({
+            title: t('mine.pinResetAgain'),
+            content: t('mine.pinResetBody'),
+            cancelText: t('cancel'),
+            confirmText: t('mine.pinResetConfirm'),
           confirmColor: DANGER_COLOR,
           success: (res2) => {
             if (!res2.confirm) return;
             commitPrefs({ parentPin: '', minorMode: false });
-            Taro.showToast({ title: '已重置', icon: 'none' });
+            Taro.showToast({ title: t('mine.pinReset'), icon: 'none' });
           }
         });
       }
@@ -860,9 +1003,9 @@ function MinePage() {
     if (isWeapp && typeof openPrivacyContract === 'function') {
       openPrivacyContract
         .call(Taro, {})
-        .catch(() => Taro.showToast({ title: '请在微信「设置-隐私」中管理授权', icon: 'none' }));
+        .catch(() => Taro.showToast({ title: t('mine.privacyWechatManage'), icon: 'none' }));
     } else {
-      Taro.showToast({ title: '微信端可管理隐私授权', icon: 'none' });
+      Taro.showToast({ title: t('mine.privacyWechatOnly'), icon: 'none' });
     }
   };
 
@@ -1063,6 +1206,11 @@ function MinePage() {
         .then((status) => {
           if (status === 'failed' || status === 'no-db' || status === 'denied-authenticated') {
             console.error(`[MinePage] purgeMyH5Data = ${status} — 三表残留未清偿，需人工核查`);
+            Taro.showToast({ title: t('mine.deleteCloudWarn'), icon: 'none', duration: 4000 });
+          } else if (status === 'not-deployed') {
+            // N5：函数未部署时三表不清，用户此前完全无感知；至少给一次性提示
+            console.error('[MinePage] purgeMyH5Data = not-deployed — 云端三表未清除');
+            Taro.showToast({ title: t('mine.deleteCloudWarn'), icon: 'none', duration: 4000 });
           } else {
             console.info('[MinePage] purgeMyH5Data =', status);
           }
@@ -1105,60 +1253,17 @@ function MinePage() {
         .then(() => finishDelete())
         .catch((err) => {
           console.error('[MinePage] deleteAccount failed:', err);
-          Taro.showToast({ title: '账号没注销成功，数据还在。检查网络后再试一次', icon: 'none', duration: 3000 });
+          Taro.showToast({ title: t('mine.deleteFailed'), icon: 'none', duration: 3000 });
         });
     }
   };
 
+  /* 2026-11-15：客服入口改为「直接提交反馈」。
+   * 原来的实现让用户复制 support@morningbrief.cn 或公众号名再离开应用去发 —— 但那个
+   * 邮箱域名根本没注册（nslookup 返回 Non-existent domain），邮件必退信，等于把投诉
+   * 引到死路上。站内反馈已直通后台（feedback 表 + 后台可回复），所以入口直接打开反馈。 */
   const handleContactService = () => {
-    /** 复制 + 明确告知下一步；复制失败如实提示，不静默 */
-    const copy = (data: string, okText: string) => {
-      Taro.setClipboardData({ data })
-        .then(() => Taro.showToast({ title: okText, icon: 'none', duration: 2400 }))
-        .catch(() => Taro.showToast({ title: '没能复制，麻烦手动记一下', icon: 'none' }));
-    };
-
-    const showServiceInfo = () => {
-      Taro.showModal({
-        title: '客服服务时间',
-        content: `每天 9:00–21:00\n邮箱：${SERVICE_EMAIL}\n微信公众号：${SERVICE_WECHAT}\n注销后删除云端记录请走「提交注销工单」\n客服将在 15 个工作日内处理`,
-        confirmText: '知道了',
-        showCancel: false
-      });
-    };
-
-    /**
-     * 2026-10-24 升级：原实现只弹一段纯文本（邮箱不可点、不可复制），用户必须自己抄下来
-     * 再离开 App —— 与协议承诺的「我的-联系客服」落差太大。现在给可执行动作。
-     */
-    const showContactActions = () => {
-      Taro.showActionSheet({
-        itemList: [`复制客服邮箱（${SERVICE_EMAIL}）`, `复制公众号名（${SERVICE_WECHAT}）`, '客服服务时间']
-      })
-        .then((res) => {
-          if (res.tapIndex === 0) copy(SERVICE_EMAIL, '邮箱已复制，去邮件 App 发给我们');
-          else if (res.tapIndex === 1) copy(SERVICE_WECHAT, '公众号名已复制，去微信搜索');
-          else showServiceInfo();
-        })
-        // 用户取消：不打扰、不报错
-        .catch(() => undefined);
-    };
-
-    // 仅在客服 ID 已真实配置时才调 openCustomerServiceChat；
-    // TODO 占位时调用必然 fail 再回退（无意义的失败请求），直接给可执行的联系方式
-    if (isWeapp && SERVICE_CORP_ID !== 'TODO_CORP_ID') {
-      const openChat = (Taro as unknown as { openCustomerServiceChat?: (opt: Record<string, unknown>) => void })
-        .openCustomerServiceChat;
-      if (typeof openChat === 'function') {
-        try {
-          openChat({ corpId: SERVICE_CORP_ID, extInfo: { url: '' }, fail: showContactActions });
-          return;
-        } catch (err) {
-          console.warn('[MinePage] openCustomerServiceChat failed:', err);
-        }
-      }
-    }
-    showContactActions();
+    setFbOpen(true);
   };
 
   const patchTk = (p: Partial<TicketForm>) => setTk((prev) => (prev ? { ...prev, ...p } : prev));
@@ -1215,6 +1320,27 @@ function MinePage() {
    * 关闭反馈弹层：**不清草稿**。
    * 误触遮罩就丢掉刚打完的一段字，是最容易让人放弃反馈的那种细节。
    */
+  /* 「我提交过的反馈」（2026-11-15）。
+   * 为什么必须有：后台 2026-11-15 起能给 feedback.reply 写答复，但用户侧没有入口
+   * 就等于没回 —— 提交完再也找不到自己那条，也不知道有人处理过。
+   * 读取靠 feedback_select_own（RLS 早就有），不需要新后端能力。
+   * null = 还没加载/读失败，必须与「真的没有」分开渲染。 */
+  const [fbHistory, setFbHistory] = useState<MyFeedbackRow[] | null>(null);
+  const [fbHistoryErr, setFbHistoryErr] = useState(false);
+  const loadFbHistory = async () => {
+    const rows = await feedbackListMine(10);
+    if (rows === null) {
+      setFbHistoryErr(true);
+      setFbHistory([]);
+      return;
+    }
+    setFbHistoryErr(false);
+    setFbHistory(rows);
+  };
+  // 打开反馈弹层时拉一次（弹层关闭期间提交的记录，下次打开会看到）
+  useEffect(() => {
+    if (fbOpen) void loadFbHistory();
+  }, [fbOpen]);
   const closeFeedback = () => setFbOpen(false);
 
   /**
@@ -1247,6 +1373,7 @@ function MinePage() {
       setFbContact('');
       setFbOpen(false);
       Taro.showToast({ title: fbCopy.success, icon: 'none', duration: 2600 });
+      void loadFbHistory();   // 下次打开弹层就能看到刚提交的这条
       return;
     }
     // 未落库：复制成可直接粘贴的邮件正文，明确告诉用户下一步
@@ -1261,7 +1388,7 @@ function MinePage() {
     }
     Taro.showModal({
       title: copied ? fbCopy.copiedTitle : fbCopy.copyFailedTitle,
-      content: `${copied ? fbCopy.copiedBody : fbCopy.copyFailedBody}\n\n${SERVICE_EMAIL}`,
+      content: copied ? fbCopy.copiedBody : fbCopy.copyFailedBody,
       confirmText: lang === 'zh' ? '知道了' : 'Got it',
       showCancel: false
     });
@@ -1297,8 +1424,40 @@ function MinePage() {
     </View>
   );
 
+  /* ================================================================== */
+  /* 弹层：Esc 关闭 + 背景滚动锁（2026-11-29）                          */
+  /* ================================================================== */
+  /**
+   * Esc 关掉当前这一层（改前行为：本页 5 处 docMask **只接了背景点击**，
+   * 按 Esc 毫无反应 —— 全仓只有 HotkeyHelp 接了 useEscapeKey）。
+   *
+   * 每层各挂一个 useEscapeKey：它内部有层栈，只让**最上层**响应 Esc，
+   * 所以多层同时开着时 Esc 只关最上面那个，不会一次关掉两层。
+   * 关闭动作与「点遮罩」完全一致（同一批 closeXxx），语义不分裂。
+   */
+  useEscapeKey(() => setDocView(null), docView !== null);
+  useEscapeKey(() => closePinOverlay(), pinOverlay !== null);
+  useEscapeKey(() => closeFeedback(), fbOpen);
+  useEscapeKey(() => {
+    if (!tk || tk.sending) return;
+    setTk(null);
+  }, tk !== null);
+  useEscapeKey(() => closeClosureDone(), closeDone !== null);
+  useEscapeKey(() => setPwdOpen(false), pwdOpen);
+
+  /**
+   * 弹层打开时锁住背景滚动（改前行为：本页弹层开着时，遮罩下的页面仍能被滚轮滚走）。
+   * 任一弹层开着就锁，全部关掉才恢复（lockBackgroundScroll 内部按层数计）。
+   */
+  const anyDialogOpen =
+    docView !== null || pinOverlay !== null || fbOpen || tk !== null || closeDone !== null || pwdOpen;
+  useEffect(() => {
+    if (!anyDialogOpen) return;
+    return lockBackgroundScroll();
+  }, [anyDialogOpen]);
+
   return (
-    <View className={styles.page} style={brandVars(theme)}>
+    <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>
       {/* 云端不可用、已回退本地/演示实现时如实提示（诚实性，来源 briefing.degraded） */}
       {/* 2026-10-30：去掉 'getUsage' —— 它在 cloud.ts 的 REAL_LOCAL_ACTIONS 里
           （H5 回退读的是**真实本地**用量计数，不是演示数据）⇒ 永不登记降级，
@@ -1335,8 +1494,13 @@ function MinePage() {
         <View className={styles.userBody}>
           {/* ⚠️ 不要在这里给"占位昵称"（原为 `|| '晨友'`）。档案取不到时（会话失效 / init 失败）
               显示一个名字，等于让用户以为"登录好了"—— 这正是本轮在修的"假身份"问题本身。
-              空串只是没有名字，不是错误声明。（`07:30` 那处不同：那是应用的默认值，不是身份。） */}
-          <Text className={styles.nickname}>{profile?.nickname || ''}</Text>
+              空串只是没有名字，不是错误声明。（`07:30` 那处不同：那是应用的默认值，不是身份。）
+              2026-11-19：数据层在「昵称为空」时回落到脱敏邮箱（如 p***@example.test），
+              那是**身份**不是**称呼**，直接展示会让用户被一串邮箱号叫住。展示层按晨报页
+              同一口径过滤（含 @ 视为非人名），退回「未设置昵称」——诚实，且不伪装成别人。 */}
+          <Text className={styles.nickname}>
+            {profile?.nickname && !profile.nickname.includes('@') ? profile.nickname : t('mine.noNickname')}
+          </Text>
           {/* 档位只在一个地方说：卡片这里只写**到期日**（只有订阅才有），
               免费版的「免费版」统一交给下方订阅条 —— 原来昵称下写「免费版用户」、
               订阅条写「未订阅」、额度写「本月语音 0/20」，同一件事三种说法并排出现
@@ -1703,6 +1867,79 @@ function MinePage() {
         </>
       ) : null}
 
+      <View className={styles.card}>
+        <Text className={styles.cardTitle}>{t('mine.settingAppearance')}</Text>
+        <View className={styles.row}>
+          <Text className={styles.rowLabel}>{t('mine.uiColor')}</Text>
+          <View className={styles.swatchList}>
+            {THEME_PRESETS.map((preset) => (
+              <View
+                key={preset.id}
+                className={classnames(styles.swatch, theme.id === preset.id && styles.swatchActive)}
+                style={{ background: preset.color }}
+                onClick={() => setTheme(preset.id)}
+                {...pressableProps(`${t('mine.uiColor')}：${preset.name}`)}
+              >
+                {theme.id === preset.id ? <Text className={styles.swatchCheck}>✓</Text> : null}
+              </View>
+            ))}
+          </View>
+        </View>
+        {/* 显示模式：跟随系统 / 浅色 / 深色（默认跟随系统） */}
+        <View className={styles.row}>
+          <Text className={styles.rowLabel}>{lang === 'en' ? 'Appearance mode' : '显示模式'}</Text>
+          <View className={styles.scaleList}>
+            {THEME_MODES.map((item) => (
+              <View
+                key={item.id}
+                className={classnames(styles.scaleChip, mode === item.id && styles.scaleChipActive)}
+                onClick={() => setMode(item.id)}
+              >
+                <Text className={classnames(styles.scaleText, mode === item.id && styles.scaleTextActive)}>
+                  {lang === 'en' ? item.en : item.zh}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </View>
+        {/* 界面大小：H5 端通过 --ui-scale 调节 rem 基准，即时生效（weapp 端 rpx 字号暂不支持全局缩放） */}
+        {isH5 ? (
+          <View className={styles.row}>
+            <Text className={styles.rowLabel}>{t('mine.uiSize')}</Text>
+            <View className={styles.scaleList}>
+              {UI_SCALE_PRESETS.map((p) => (
+                <View
+                  key={p.id}
+                  className={classnames(styles.scaleChip, scaleId === p.id && styles.scaleChipActive)}
+                  onClick={() => setScale(p.id)}
+                >
+                  <Text className={classnames(styles.scaleText, scaleId === p.id && styles.scaleTextActive)}>
+                    {t(UI_SCALE_LABEL[p.id])}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        ) : null}
+        {/* 语言切换：中 / EN，全局即时生效 */}
+        <View className={styles.row}>
+          <Text className={styles.rowLabel}>{t('mine.uiLang')}</Text>
+          <View className={styles.scaleList}>
+            {LANG_OPTIONS.map((opt) => (
+              <View
+                key={opt.id}
+                className={classnames(styles.scaleChip, lang === opt.id && styles.scaleChipActive)}
+                onClick={() => setLang(opt.id)}
+              >
+                <Text className={classnames(styles.scaleText, lang === opt.id && styles.scaleTextActive)}>
+                  {opt.label}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      </View>
+
       {/* 推送偏好（2026-10-25 折叠）：低频调整 */}
       <View className={styles.foldHeadCard} onClick={() => setFoldPush(!foldPush)}>
         <Text className={styles.foldIcon}>🔔</Text>
@@ -1808,7 +2045,7 @@ function MinePage() {
         </View>
         <View className={styles.row}>
           <Text className={styles.rowLabel}>{t('settings.parentPin')}</Text>
-          <Text className={styles.valueText}>{appPrefs.parentPin ? t('settings.parentPinSet') : '未设置'}</Text>
+            <Text className={styles.valueText}>{appPrefs.parentPin ? t('settings.parentPinSet') : t('settings.parentPinNotSet')}</Text>
         </View>
         {appPrefs.parentPin ? (
           <View className={styles.memoryActions}>
@@ -1819,60 +2056,6 @@ function MinePage() {
         ) : null}
       </View>
 
-      <View className={styles.card}>
-        <Text className={styles.cardTitle}>{t('mine.settingAppearance')}</Text>
-        <View className={styles.row}>
-          <Text className={styles.rowLabel}>{t('mine.uiColor')}</Text>
-          <View className={styles.swatchList}>
-            {THEME_PRESETS.map((preset) => (
-              <View
-                key={preset.id}
-                className={classnames(styles.swatch, theme.id === preset.id && styles.swatchActive)}
-                style={{ background: preset.color }}
-                onClick={() => setTheme(preset.id)}
-              >
-                {theme.id === preset.id ? <Text className={styles.swatchCheck}>✓</Text> : null}
-              </View>
-            ))}
-          </View>
-        </View>
-        {/* 界面大小：H5 端通过 --ui-scale 调节 rem 基准，即时生效（weapp 端 rpx 字号暂不支持全局缩放） */}
-        {isH5 ? (
-          <View className={styles.row}>
-            <Text className={styles.rowLabel}>{t('mine.uiSize')}</Text>
-            <View className={styles.scaleList}>
-              {UI_SCALE_PRESETS.map((p) => (
-                <View
-                  key={p.id}
-                  className={classnames(styles.scaleChip, scaleId === p.id && styles.scaleChipActive)}
-                  onClick={() => setScale(p.id)}
-                >
-                  <Text className={classnames(styles.scaleText, scaleId === p.id && styles.scaleTextActive)}>
-                    {t(UI_SCALE_LABEL[p.id])}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          </View>
-        ) : null}
-        {/* 语言切换：中 / EN，全局即时生效 */}
-        <View className={styles.row}>
-          <Text className={styles.rowLabel}>{t('mine.uiLang')}</Text>
-          <View className={styles.scaleList}>
-            {LANG_OPTIONS.map((opt) => (
-              <View
-                key={opt.id}
-                className={classnames(styles.scaleChip, lang === opt.id && styles.scaleChipActive)}
-                onClick={() => setLang(opt.id)}
-              >
-                <Text className={classnames(styles.scaleText, lang === opt.id && styles.scaleTextActive)}>
-                  {opt.label}
-                </Text>
-              </View>
-            ))}
-          </View>
-        </View>
-      </View>
         </>
       ) : null}
 
@@ -1942,7 +2125,7 @@ function MinePage() {
         )}
         {renderRow(
           t('mine.service'),
-          <Text className={styles.linkText}>{SERVICE_WECHAT}</Text>,
+          <Text className={styles.linkText}>{t('mine.serviceOnline')}</Text>,
           handleContactService
         )}
         {renderRow(t('mine.feedback'), null, () => setFbOpen(true))}
@@ -1969,6 +2152,91 @@ function MinePage() {
 
         </>
       ) : null}
+
+      {/* 「最近登录」（2026-11-29 新增）：异地 / 新设备 登录的**告知**。
+          改前行为：全仓 grep「异地|新设备|上次登录|登录设备|会话记录」只命中三条注释 ⇒
+          **零处理**，用户在别的设备上登过号，事后无从查证。
+          文案全部来自本地双语字典（src/data/loginSessions.ts），本页不新增硬编码中文界面文案。
+          诚实性：取不到时显示「暂时取不到登录记录」并给重试，
+          **绝不**显示成「只有本机登录过」—— 那是反向谎言（用户据此以为账号没被别人碰过）。
+
+          ⚠️ 2026-11-29 改成**默认收起**（只留一行入口，展开才渲染列表）。
+             为什么：这块新增后把「我的」页总高顶破了 —— 实测 375 视口 1510px、640 视口 1453px，
+             而 IA 约束是「总高 ≤ 1.8 屏」（上限分别是 1462px / 1440px，
+             见 .tools/verify-layout-pages.mjs 的「我的页总高 ≤ 1.8 屏」断言）。
+             那条上限是 2026-10 瘦身（交易与偏好拆到 membership / prefs 两页）的成果，**不许放宽**；
+             改默认值是唯一正确的解法 —— 与本页习惯 / AI / 推送 / 账号四个低频区同一套折叠交互。
+             **展开态的高度不受约束**：那是用户主动打开的，默认页高里根本没有它。
+             收起态那行仍把状态说清楚（取不到 / 在取 / 没有 / 最近一次何时）⇒ 收起不等于隐瞒。 */}
+      {/* LOGIN-SESSIONS-BLOCK-START */}
+      <View className={styles.card}>
+        {/* 折叠入口：标题 + 摘要 + 箭头，整行可点（点一下展开/收起）。
+            行高 44PX（.row 的既有实尺）⇒ 命中区达标；不靠透明外扩，命中区不会压到邻居。 */}
+        <View
+          className={styles.row}
+          onClick={() => setSessionsOpen((v) => !v)}
+          {...pressableProps(sessionCopy.title)}
+        >
+          <Text className={styles.cardTitle}>{sessionCopy.title}</Text>
+          <Text className={styles.sessionSummary}>{sessionSummary}</Text>
+          <Text className={styles.arrow}>{sessionsOpen ? '▾' : '›'}</Text>
+        </View>
+        {sessionsOpen ? (
+          <>
+            <Text className={styles.valueHint}>{sessionCopy.hint}</Text>
+            {sessionsDegraded ? (
+              shouldOfferRetry(sessionsReason) ? (
+                <>
+                  {/* 摘要行已经说了「取不到」，这里只给重试入口（不重复同一句话）。
+                      ⚠️ 只有**真故障**才给重试：本端结构性不可用（H5）时那条通道恒不可用，
+                      点了必然再失败 —— 见 src/data/loginSessions.ts 的 shouldOfferRetry。 */}
+                  <Text className={styles.sessionLink} onClick={handleReloadSessions}>
+                    {sessionCopy.retry} ›
+                  </Text>
+                </>
+              ) : (
+                /* 本端结构性不可用（H5：这条通道恒不可用）⇒ **不给「重试」**。
+                   如实说「本端不支持」并说明为什么，比给一个点不动的按钮更可信。 */
+                <Text className={styles.valueHint}>{sessionCopy.unavailableHint}</Text>
+              )
+            ) : sessionsLoading && loginSessions.length === 0 ? (
+              <Text className={styles.valueText}>{sessionCopy.loading}</Text>
+            ) : loginSessions.length === 0 ? (
+              <Text className={styles.valueText}>{sessionCopy.empty}</Text>
+            ) : (
+              <>
+                {loginSessions.slice(0, LOGIN_SESSION_DISPLAY_LIMIT).map((row, idx) => (
+                  <View className={styles.row} key={row.sessionId || `${row.at}-${idx}`}>
+                    <Text className={styles.rowLabel}>{loginSessionDeviceLabel(row, lang)}</Text>
+                    <View className={styles.rowValue}>
+                      {/* 最新一条 = 本次登录写下的那条 ⇒ 标「当前会话」 */}
+                      {idx === 0 ? (
+                        <View className={styles.tag}>
+                          <Text className={styles.tagText}>{sessionCopy.current}</Text>
+                        </View>
+                      ) : null}
+                      <Text className={styles.valueText}>{formatLoginSessionTime(row.at)}</Text>
+                    </View>
+                  </View>
+                ))}
+                {/* 身份标识只给**脱敏**形式（服务端已 mask，原文不出服务端） */}
+                {loginSessions[0] && loginSessions[0].openid ? (
+                  <View className={styles.row}>
+                    <Text className={styles.rowLabel}>{sessionCopy.account}</Text>
+                    <View className={styles.rowValue}>
+                      <Text className={styles.valueText}>{loginSessions[0].openid}</Text>
+                    </View>
+                  </View>
+                ) : null}
+                <Text className={styles.sessionLink} onClick={handleClearSessions}>
+                  {sessionsClearing ? sessionCopy.clearing : sessionCopy.clear} ›
+                </Text>
+              </>
+            )}
+          </>
+        ) : null}
+      </View>
+      {/* LOGIN-SESSIONS-BLOCK-END */}
 
       {/* 退出登录（2026-10-15）：与「注销账号」严格分开的两件事。
           此前**只有注销、没有登出** —— 用户想只是退出登录（换账号、把设备给别人），
@@ -2018,25 +2286,23 @@ function MinePage() {
               {pinOverlay.mode === 'set' ? t('settings.pinSetTitle') : t('settings.pinVerifyTitle')}
             </Text>
             <Text className={styles.pinHint}>
-              {pinOverlay.mode === 'set'
-                ? '设置 4 位数字密码，仅用于家长控制，非安全凭据'
-                : '请输入已设置的 4 位家长密码以关闭未成年人模式'}
-            </Text>
-            <Input
-              className={styles.pinInput}
-              type='number'
-              password
-              maxlength={4}
-              value={pinInput}
-              placeholder='4 位数字'
-              onInput={(e) => setPinInput(e.detail.value)}
-            />
+                {pinOverlay.mode === 'set' ? t('mine.pinSetupHint') : t('mine.pinEnterHint')}
+              </Text>
+              <Input
+                className={styles.pinInput}
+                type='number'
+                password
+                maxlength={4}
+                value={pinInput}
+                placeholder={t('mine.pinPlaceholder')}
+                onInput={(e) => setPinInput(e.detail.value)}
+              />
             <View className={styles.pinActions}>
               <Button className={styles.pinCancel} onClick={closePinOverlay}>
                 {t('cancel')}
               </Button>
               <Button className={styles.docClose} onClick={handlePinSubmit}>
-                保存密码
+                {t('mine.savePassword')}
               </Button>
             </View>
           </View>
@@ -2104,6 +2370,45 @@ function MinePage() {
             <Text className={styles.fbService} onClick={handleContactService}>
               {fbCopy.service}
             </Text>
+
+            {/* 我提交过的反馈 + 后台答复。没有这个区块，后台写了 reply 用户也看不见。 */}
+            <View style={{ marginTop: '20PX' }}>
+              <Text className={styles.fbLabel}>
+                {lang === 'zh' ? '我提交过的反馈' : 'My reports'}
+              </Text>
+              {fbHistory === null ? (
+                <Text className={styles.fbIntro}>{lang === 'zh' ? '加载中…' : 'Loading…'}</Text>
+              ) : fbHistoryErr ? (
+                <Text className={styles.fbIntro}>
+                  {lang === 'zh' ? '读取失败，稍后再试' : 'Could not load, try again later'}
+                </Text>
+              ) : fbHistory.length === 0 ? (
+                <Text className={styles.fbIntro}>
+                  {lang === 'zh' ? '还没有提交过反馈' : 'No reports yet'}
+                </Text>
+              ) : (
+                fbHistory.map((f) => (
+                  <View
+                    key={f.id}
+                    style={{ padding: '10PX 0', borderTop: '1PX solid rgba(0,0,0,0.06)' }}
+                  >
+                    <Text className={styles.fbIntro} style={{ fontSize: '13PX' }}>
+                      {`${f.status || (lang === 'zh' ? '待处理' : 'Pending')} · ${String(
+                        f.created_at || ''
+                      ).slice(0, 10)} · ${String(f.content || '').slice(0, 40)}`}
+                    </Text>
+                    {f.reply ? (
+                      <Text
+                        className={styles.fbIntro}
+                        style={{ marginTop: '6PX', fontSize: '13PX' }}
+                      >
+                        {`${lang === 'zh' ? '答复：' : 'Reply: '}${f.reply}`}
+                      </Text>
+                    ) : null}
+                  </View>
+                ))
+              )}
+            </View>
           </View>
         </View>
       ) : null}

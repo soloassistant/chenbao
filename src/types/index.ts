@@ -17,6 +17,14 @@ export interface ScheduleEvent {
   /** confirmed: 已确认入库 / pending: 待确认 */
   status: 'confirmed' | 'pending';
   createTime?: string;
+  /**
+   * 条目级合并用的更新时间戳（epoch ms，2026-11-29 G14）。
+   * 为什么要它：跨设备同步此前是**整键 LWW** —— 云端这个键更新就把本机整个换掉，
+   * 于是「另一台设备加了一条日程，本机的日程全没了」。改成条目级合并后，
+   * 每条自带时间戳才能判出「谁更新」。
+   * 老条目没有这个字段 ⇒ 按「未知」处理（不因为缺字段就整键覆盖）。
+   */
+  updatedAt?: number;
 }
 
 /** 待办事项 */
@@ -29,6 +37,24 @@ export interface TodoItem {
   source?: string;
   status: 'confirmed' | 'pending' | 'done';
   createTime?: string;
+  /** 条目级合并用的更新时间戳（epoch ms，2026-11-29 G14，见 ScheduleEvent.updatedAt） */
+  updatedAt?: number;
+}
+
+/**
+ * 条目级墓碑（删除标记）：条目被删除后留在数组里的一条占位 `{ id, deletedAt }`。
+ *
+ * 为什么必须有它（2026-11-29 G14）：条目级合并是「两边取并集」，
+ * 少了墓碑的话，**在 A 设备删掉的条目会被 B 设备复活**（B 还留着它，合并后又被推回去）。
+ * 删除这一事实必须能随条目一起传过去。
+ *
+ * 读侧一律过滤掉墓碑（它们不是条目，只是删除记录）；写侧要保留它们，否则下一次写入就把删除记录抹了。
+ */
+export interface SyncTombstone {
+  /** 被删除条目的 id */
+  id: string;
+  /** 删除时间（epoch ms） */
+  deletedAt: number;
 }
 
 /** 收藏条目（转发文章/链接/内容的摘要归档） */
@@ -42,7 +68,12 @@ export interface CollectionItem {
   /** 原文类型：article 文章 / message 消息 / link 链接 */
   sourceType: 'article' | 'message' | 'link';
   createTime: string;
+  /** 条目级合并用的更新时间戳（epoch ms，2026-11-29 G14，见 ScheduleEvent.updatedAt） */
+  updatedAt?: number;
 }
+
+/** 收藏数组里可能混着墓碑（删除标记）—— 见 SyncTombstone */
+export type CollectionRecord = CollectionItem | SyncTombstone;
 
 /** 今日情报（F15）：天气 + 偏好资讯。
  *  免费档：RSS 原始 3 条（零 LLM，不做 AI 提炼）；订阅档：LLM 摘要 + 主题分组（日限额 10 次）。
@@ -59,7 +90,7 @@ export interface BriefingIntel {
    *  createTime：发布时间（ISO 串）。2026-10-26 起由 RSS pubDate 经热点契约透传，
    *  供突发识别的 24h 时效闸判定。缺失表示源未提供时间（热榜板块、或经 LLM 改写的
    *  1:N 摘要条目），消费侧**保守放行**，不伪造当前时间。 */
-  intelItems: Array<{ text: string; source: string; createTime?: string }>;
+  intelItems: Array<{ text: string; source: string; createTime?: string; url?: string; image?: string }>;
   /** true = **本该有 AI 却没拿到**的降级内容（LLM 失败 / 限额耗尽 / 无内容）。
    *
    *  ⚠️ 语义边界：不要用它表达「本档位没有 AI」。免费档按设计没有 AI，
@@ -96,6 +127,22 @@ export interface WeeklyReview {
   keywords: string[];
 }
 
+/**
+ * 降价提醒条目（P-01）。
+ *
+ * 由 src/utils/price.ts 的 evaluatePriceAlerts 产出（前端与 getBriefing 云函数同一套规则）。
+ * canonical 定义放这里，utils/price.ts 从这里 import 再 re-export，
+ * 避免「页面用一份、工具函数用另一份」的结构体漂移。
+ */
+export interface PriceAlert {
+  itemId: string;
+  name: string;
+  /** 命中的最新低价 */
+  price: number;
+  targetPrice: number;
+  platform: string;
+}
+
 /** 晨报 */
 export interface Briefing {
   /** 'YYYY-MM-DD' */
@@ -117,6 +164,13 @@ export interface Briefing {
   weekendEdition?: boolean;
   /** 已读标记 */
   read: boolean;
+  /**
+   * 降价提醒（P-01 时机②：晨报生成时比对心理价位）。
+   *
+   * ⚠️ 可选字段：旧缓存 / 旧云函数返回体里没有它 ⇒ 消费侧必须按「缺失 = 没有提醒」处理，
+   * 不能假设它一定存在（与 intel / weeklyReview 同口径）。
+   */
+  priceAlerts?: PriceAlert[];
 }
 
 /** AI 提取结果（收件箱处理产物） */
@@ -278,7 +332,24 @@ export interface LedgerEntry {
    *  支持补记昨天，前端按这个字段做日/月聚合） */
   date: string;
   createdAt: string;
+  /**
+   * 外部交易号（支付宝/微信账单里的「交易单号」「商户订单号」等）。
+   * 2026-11-27：导入时保留下来，用作**首选去重键** ——
+   * 只靠「同日+同金额+同分类」会把「同一天两笔同额的真实消费」误删。
+   * 可选：手记的账没有这个号。
+   */
+  externalId?: string;
+  /**
+   * 条目级合并用的更新时间戳（epoch ms，2026-11-29 G14）。
+   * 为什么需要：跨设备同步此前是整键 LWW —— 云端这个键更新就把本机**整个账本**换掉，
+   * 于是「另一台设备记了一笔，本机的账全没了」。条目级合并要靠它判「谁更新」。
+   * 老条目没有这个字段 ⇒ 按「未知」处理（不因为缺字段就整键覆盖）。
+   */
+  updatedAt?: number;
 }
+
+/** 记账数组里可能混着墓碑（删除标记）—— 见 SyncTombstone */
+export type LedgerRecord = LedgerEntry | SyncTombstone;
 
 /** 预算（按自然月，可只设其一） */
 export interface LedgerBudget {

@@ -115,6 +115,17 @@ const deleteCollections = [...delListRaw.matchAll(/'([^']+)'/g)].map((m) => m[1]
 // **非文档删除**分支 —— 它不在上面的文档清单里，但同样是注销覆盖。识别依据：
 // collection('redeemCodes') 与 _.pull 在同一源文件内同时出现，缺一个即视为未覆盖。
 const pullCovered = /collection\('redeemCodes'\)[\s\S]*?_\.pull\(/.test(delSrc) ? ['redeemCodes'] : [];
+// 2026-11-29：deleteAccount 还有**独立删除分支**（不在 collections 数组里）：
+//   refund_attempts 走 `collection('refund_attempts').where({ openid: OPENID }).remove()`。
+//   它不在数组里是因为另一条门禁（verify-cloudfunctions-flow 的「注销清单 ↔ 写入点」
+//   静态对齐扫描器）认不出「openid 写在调用处 meta 里」的写入形态
+//   ⇒ 塞进数组会被那条判成「写错名字 / 无任何写入点」而假红（实测 382/1）。
+//   但它**确实是**注销覆盖 ⇒ 审计必须认出来，否则会把这个正确的修复报成「漏删」。
+//   识别依据：同一源文件里出现 collection('X') + where({…openid…}) + remove()。
+const branchCovered = [];
+for (const m of delSrc.matchAll(/collection\('([^']+)'\)\s*\.where\(\{[^}]*openid[^}]*\}\)\s*\.remove\(\)/g)) {
+  if (!deleteCollections.includes(m[1]) && !branchCovered.includes(m[1])) branchCovered.push(m[1]);
+}
 
 // H5 传输层白名单
 const dsSrc = read('src/services/dataSource.ts');
@@ -218,12 +229,13 @@ const rows = [...collections.keys()].sort().map((c) => {
   const identity = rec.ownerId && rec.openid ? 'openid+owner_id' : rec.ownerId ? 'owner_id' : rec.openid ? 'openid' : '(按 _id)';
   const inDel = deleteCollections.includes(c);
   const pullHit = pullCovered.includes(c);
+  const branchHit = branchCovered.includes(c);
   const h5Reachable = rec.writers.size > 0 && [...rec.writers].some((w) => rpcAllow.includes(w));
   return {
     collection: c,
     identity,
     writers: [...rec.writers].sort().join(','),
-    weappDelete: inDel ? 'yes' : pullHit ? 'pull' : 'NO',
+    weappDelete: inDel ? 'yes' : pullHit ? 'pull' : branchHit ? 'branch' : 'NO',
     h5Reachable: h5Reachable ? 'yes' : 'NO'
   };
 });
@@ -238,7 +250,8 @@ for (const r of rows) {
 // 只有**含个人身份字段**的集合才属于「该不该删」的范围；
 // 判据是「非豁免就必须在注销清单里」——宁可多删，不许默默漏人。
 const leakedForWeapp = [...collections.keys()]
-  .filter((c) => !PERSONAL_EXEMPT.has(c) && !deleteCollections.includes(c) && !pullCovered.includes(c))
+  .filter((c) => !PERSONAL_EXEMPT.has(c) && !deleteCollections.includes(c) && !pullCovered.includes(c)
+    && !branchCovered.includes(c))
   .sort();
 const nonPersonal = [...PERSONAL_EXEMPT.keys()].filter((c) => collections.has(c));
 const h5OwnTables = h5Tables.filter((t) => t !== 'kv_clear');
@@ -270,15 +283,17 @@ const KNOWN_GAPS = new Map([
       '同一张表两套身份 → weapp 注销按 openid 删不到 H5 写的那批。' +
       '修法是数据模型决策（H5 的反馈另起一张表，或两端统一 owner_id），不是客户端能改的。'
   ],
-  [
-    'I3b',
-    'H5 的「注销」只调 kv_clear（清 user_kv），而 H5 还会直接写 llm_events / feedback / ' +
-      'client_errors 三张表 ⇒ 这三张表在 H5 注销后原样留在云端（2026-10-29 审计实测）。' +
-      '修法：新增一个按 auth.uid() 删除的云函数（llm_events / feedback 的行都有 ' +
-      'owner_id = auth.uid()，技术上可按 owner 删），并把 H5 的注销调用切过去；' +
-      '但云函数当前无法部署验证（主体未注册），写上去只是「看起来查了」，属于假覆盖 —— ' +
-      '所以先登记为已知缺口，等有部署凭据再做。'
-  ]
+    [
+      'I3b',
+      'H5 的「注销」只调 kv_clear（清 user_kv），而 H5 还会直接写 llm_events / feedback / ' +
+        'support_tickets / client_errors **四张表** ⇒ 这四张表在 H5 注销后原样留在云端' +
+        '（2026-10-29 审计实测；2026-11-27 复验复核：线上版实测残留面为 ' +
+        'llm_events / feedback / support_tickets / client_errors —— 本条原写「三张表」已过期）。' +
+        '修法：新增一个按 auth.uid() 删除的云函数（llm_events / feedback 的行都有 ' +
+        'owner_id = auth.uid()，技术上可按 owner 删），并把 H5 的注销调用切过去；' +
+        '但云函数当前无法部署验证（主体未注册），写上去只是「看起来查了」，属于假覆盖 —— ' +
+        '所以先登记为已知缺口，等有部署凭据再做。'
+    ]
 ]);
 
 ok('I1a', 'I1 注销清单非空（解析没失效）', deleteCollections.length >= 10);

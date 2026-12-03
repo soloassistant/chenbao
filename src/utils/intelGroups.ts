@@ -15,6 +15,7 @@
  * 渲染（weapp 与 H5 均支持）；**不使用 HTML / dangerouslySetInnerHTML**（小程序端不支持）。
  */
 
+import type { LangKey } from '@/store/language';
 import { isDroppableImage } from './imageUrl';
 
 /* ---------------- 常量（禁止魔法数字） ---------------- */
@@ -45,7 +46,8 @@ export const INTEL_CITE_CLOSE = ']';
 /**
  * 关键词 → 主题名 映射表（本地兜底分组用）。
  * 顺序敏感：命中越多关键词的主题优先；都未命中则进 `INTEL_FALLBACK_TITLE`。
- * 用中文主题名（产品默认中文语境；英文界面下前端可用 i18n 覆盖标题，条目文本不翻译）。
+ * 用中文主题名（产品默认中文语境；**英文界面由前端按 `INTEL_GROUP_TITLE_KEYS` 覆盖标题**，
+ * 条目文本不翻译）。
  */
 const LOCAL_TOPIC_RULES: Array<{ title: string; keywords: string[] }> = [
   { title: '科技前沿', keywords: ['AI', '人工智能', '芯片', '算法', '算力', '大模型', '半导体', '科技', '开源'] },
@@ -53,6 +55,46 @@ const LOCAL_TOPIC_RULES: Array<{ title: string; keywords: string[] }> = [
   { title: '时事政策', keywords: ['时事', '政策', '监管', '政府', '法案', '会议', '发布', '国际', '外交'] },
   { title: '产品生活', keywords: ['产品', '体验', '应用', '工具', '生活', '健康', '出行', '消费', '攻略'] }
 ];
+
+/**
+ * ★ 2026-11-29 组标题 → i18n 键（英文界面覆盖用）。
+ *
+ * 为什么改：这张表上面的注释写着「英文界面下前端可用 i18n 覆盖标题」——**但实际没做**：
+ * `科技前沿` / `综合资讯` 这些中文常量一路原样渲染到英文界面。
+ * 现在补上真正的覆盖点：UI 层（IntelGroupCard / briefing 引用弹窗）用
+ * `resolveIntelGroupTitle()` 把已知标题翻成英文。
+ *
+ * 键值类型刻意写成 LangKey 而不是 string：**漏键会在编译期报错**，而不是运行时才发现。
+ * 只收录**本仓自己产生的**标题；云端 LLM 产出的组标题不在表内 → 原样显示（不猜、不乱翻）。
+ */
+export const INTEL_GROUP_TITLE_KEYS: Record<string, LangKey> = {
+  [INTEL_FALLBACK_TITLE]: 'intel.group.mixed',
+  科技前沿: 'intel.group.tech',
+  商业财经: 'intel.group.business',
+  时事政策: 'intel.group.policy',
+  产品生活: 'intel.group.lifestyle'
+};
+
+/**
+ * 组标题 → 展示文案。
+ *
+ * - 命中 `INTEL_GROUP_TITLE_KEYS` → 走 i18n（英文界面下显示英文主题名）；
+ * - 未命中（云端 LLM 标题）→ 原样返回，**不静默变空**（静默失败比显示一个没翻译的词更糟）。
+ *
+ * @param title 原始组标题
+ * @param t 翻译函数（传了就翻，没传就原样返回）
+ */
+export function resolveIntelGroupTitle(title: string, t?: (key: LangKey) => string): string {
+  const key = INTEL_GROUP_TITLE_KEYS[title] || '';
+  if (!key || !t) return title;
+  try {
+    const out = t(key);
+    // t 未命中时部分实现会回传键名本身，此时回退原始标题，避免界面出现 'intel.group.xxx'
+    return out && out !== key ? out : title;
+  } catch {
+    return title;
+  }
+}
 
 /* ---------------- 类型（就近定义） ---------------- */
 
@@ -83,6 +125,15 @@ export interface IntelGroup {
   lead: string;
   /** 组内条目 */
   items: IntelSourceRef[];
+  /**
+   * ★ 2026-11-29 导语的 i18n 覆盖（可选）：本地兜底分组的导语是**中文模板**
+   * （「{标题}：共 N 条相关资讯」），英文界面下必须走 t() 才不会漏中文。
+   * 有 leadKey 时 UI 优先渲染 `t(leadKey, leadParams)`，而不是 lead 原文。
+   * 云端 LLM 导语不设这个字段（内容本身不是本仓的固定模板，翻译不了也不该乱翻）。
+   */
+  leadKey?: LangKey;
+  /** leadKey 对应的插值参数（{title} / {n}） */
+  leadParams?: Record<string, string | number>;
 }
 
 /** 导语分段结果：普通文本段 或 内联引用段 */
@@ -309,7 +360,15 @@ export function groupIntelLocally(items: unknown): IntelGroup[] {
     //    且「共 1 条」不提供任何新信息。实测晨报页 3 个分组各 1 条，三句这样的
     //    话共占约 130px，是首屏看起来「啰嗦」的主要来源之一。
     const lead = list.length > 1 ? clampText(`${title}：共 ${list.length} 条相关资讯`, INTEL_LEAD_MAX) : '';
-    groups.push({ title, lead, items: list });
+    // ★ 2026-11-29：同一句导语同时给出 i18n 键与参数 —— 英文界面下 UI 用 t() 渲染，
+    //    不再把这句中文模板原样漏出去（lead 原文保留，供无 t() 的纯逻辑调用方使用）。
+    groups.push({
+      title,
+      lead,
+      items: list,
+      leadKey: 'intel.group.localLead',
+      leadParams: { title, n: list.length }
+    });
     if (groups.length >= INTEL_GROUP_MAX) break;
   }
   return groups;
@@ -331,7 +390,42 @@ export function groupIntelLocally(items: unknown): IntelGroup[] {
  *
  * @param intel 云端 `BriefingIntel`（宽化读取，允许未知字段）
  */
-export function resolveIntelGroups(intel: unknown): IntelGroupsPayload {
+  /**
+   * 云端分组缺 url 时，用**平铺 intelItems** 按「文本 + 来源」回填原文链接（兜底）。
+   *
+   * ★ 2026-11-27（复验 P1-1）：云端已改为按 ref 回填分组条目的链接（与平铺同一守卫），
+   *   但前端仍要兜底：① 云函数未部署新版时分组条目没有 url；② LLM 有时不吐 ref。
+   *   兜底只认**完全一致的文本 + 来源**，匹配不上就仍然没有链接 —— 不猜、不串台
+   *   （来源对不上而链接指到另一篇，就是"假溯源"，比没有链接更伤信任）。
+   *
+   * @param payload 分组载荷
+   * @param rawItems 平铺情报条目（可能含脏数据）
+   * @returns 补过 url 的载荷（没有可补内容时原样返回）
+   */
+  function backfillGroupUrls(payload: IntelGroupsPayload, rawItems: unknown): IntelGroupsPayload {
+    if (!Array.isArray(rawItems) || rawItems.length === 0) return payload;
+    const pool = rawItems
+      .map(normalizeRef)
+      .filter((r): r is IntelSourceRef => r !== null && !!r.url);
+    if (!pool.length) return payload;
+    let changed = false;
+    const groups = payload.groups.map((g) => {
+      let groupChanged = false;
+      const items = g.items.map((it) => {
+        if (it.url) return it;
+        const hit = pool.find((p) => p.text === it.text && p.source === it.source);
+        if (!hit) return it;
+        groupChanged = true;
+        return { ...it, url: hit.url, image: it.image || hit.image };
+      });
+      if (!groupChanged) return g;
+      changed = true;
+      return { ...g, items };
+    });
+    return changed ? { ...payload, groups } : payload;
+  }
+
+  export function resolveIntelGroups(intel: unknown): IntelGroupsPayload {
   if (!intel || typeof intel !== 'object') {
     return { groups: [], degraded: true, aiEnabled: true, localFallback: false };
   }
@@ -340,11 +434,13 @@ export function resolveIntelGroups(intel: unknown): IntelGroupsPayload {
   // 缺省 true：旧服务端没有该字段时保守按「本该有 AI」处理，保持旧行为不回归
   const aiEnabled = typeof obj.aiEnabled === 'boolean' ? obj.aiEnabled : true;
 
-  // ① 云端分组优先（LLM 语义聚类，质量最高）
-  if (Array.isArray(obj.groups) && obj.groups.length > 0) {
-    const payload = normalizeGroups(obj.groups, degradedHint, aiEnabled);
-    if (payload.groups.length > 0) return payload;
-  }
+    // ① 云端分组优先（LLM 语义聚类，质量最高）
+    if (Array.isArray(obj.groups) && obj.groups.length > 0) {
+      const payload = normalizeGroups(obj.groups, degradedHint, aiEnabled);
+      // ★ 2026-11-27（复验 P1-1）：组内条目若没有 url，用平铺 intelItems 按「文本+来源」回填
+      //   （云端未升级 / LLM 未吐 ref 时的兜底；匹配不上就不给，不猜）
+      if (payload.groups.length > 0) return backfillGroupUrls(payload, obj.intelItems);
+    }
 
   // ② 无分组 → 本地关键词兜底。仅当本档位**本该有 AI** 时才算降级
   const local = groupIntelLocally(obj.intelItems);

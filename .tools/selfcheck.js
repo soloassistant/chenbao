@@ -72,10 +72,9 @@ check('Q-01 DrillShared 被三个练习组件共同引用', 'Q-01', () => {
 /* ---------- 5. L3-08 learn.* 30+2 键 zh/en 双语齐备 ---------- */
 check('L3-08 learn 键 zh/en 双语齐备（30+1）', 'L3-08', () => {
   const lang = read('src/store/language.ts');
-  if (!lang) return { pass: false, detail: 'language.ts 不存在' };
-  const enStart = lang.indexOf("const en:");
-  if (enStart < 0) return { pass: false, detail: '找不到 en 字典' };
-  const zhRegion = lang.slice(0, enStart), enRegion = lang.slice(enStart);
+  const langEn = read('src/store/language.en.ts');
+  if (!lang || !langEn) return { pass: false, detail: 'language.ts / language.en.ts 不存在' };
+  const zhRegion = lang, enRegion = langEn;
   const keys = ['tabWords', 'tabGrammar', 'tabListening', 'tabSpeaking', 'grammarFillHint', 'next',
     'finish', 'grammarDone', 'correctCount', 'bestScore', 'retry', 'listenHint', 'listenPlay',
     'listenSlow', 'listenDone', 'ttsUnsupportedTitle', 'ttsUnsupported', 'speakHint', 'speakPlay',
@@ -127,8 +126,8 @@ check('C3-01 音频 AI 标识（learning 除外默认开）', 'C3-01', () => {
   const lang = read('src/store/language.ts');
   if (!aiLabel) return { pass: false, detail: 'aiLabel.ts 不存在' };
   const sceneGate = /learning/.test(aiLabel) && /!==\s*['"]learning['"]|===\s*['"]learning['"]/.test(aiLabel);
-  const enStart = lang ? lang.indexOf('const en:') : -1;
-  const introBoth = enStart > 0 && /'ai\.audioIntro'\s*:/.test(lang.slice(0, enStart)) && /'ai\.audioIntro'\s*:/.test(lang.slice(enStart));
+  const langEn3 = read('src/store/language.en.ts');
+  const introBoth = !!lang && !!langEn3 && /'ai\.audioIntro'\s*:/.test(lang) && /'ai\.audioIntro'\s*:/.test(langEn3);
   return sceneGate && introBoth
     ? { pass: true, detail: '场景门控 + audioIntro 双语键均在' }
     : { pass: false, detail: 'sceneGate=' + sceneGate + ' introBoth=' + introBoth };
@@ -239,9 +238,9 @@ check('E 记忆溯源 memoryCount + ai.memoryUsed 双语', '战役E', () => {
   if (!ui) return { pass: false, detail: 'AiAssistant/index.tsx 不存在' };
   if (!lang) return { pass: false, detail: 'language.ts 不存在' };
   const uiOk = /memoryCount/.test(ui);
-  const enStart = lang.indexOf('const en:');
-  if (enStart < 0) return { pass: false, detail: '找不到 en 字典' };
-  const both = /'ai\.memoryUsed'\s*:/.test(lang.slice(0, enStart)) && /'ai\.memoryUsed'\s*:/.test(lang.slice(enStart));
+  const langEn2 = read('src/store/language.en.ts');
+  if (!langEn2) return { pass: false, detail: '找不到英文词典（language.en.ts）' };
+  const both = /'ai\.memoryUsed'\s*:/.test(lang) && /'ai\.memoryUsed'\s*:/.test(langEn2);
   return uiOk && both
     ? { pass: true, detail: 'memoryCount 在 UI，ai.memoryUsed zh/en 双侧齐备' }
     : { pass: false, detail: 'uiOk=' + uiOk + ' both=' + both };
@@ -462,7 +461,17 @@ check('进入门禁在位（未登录不得进入 + 无假身份兜底）', '登
   //     且必须在**剥掉全部注释**的代码上判（否则注释里提到 +86 就被误杀）。
   //   · 顺带把「区号表不得含 +1」也提到这一层守一遍（北美号码会被 SDK 改写成 +86 号码）。
   const pageCode = stripComments(page);
-  const phoneLoginWired = /auth\.idPhone/.test(pageCode)
+  // 手机号登录必须接上，且**必须是唯一入口**（2026-11-13 升级）。
+  //   · 原判据用 auth.idPhone（通道切换按钮的文案）证明"手机号通道存在"，
+  //     但 2026-11-13 起通道固定为手机号、切换 UI 已删除，那个文案不再存在 ——
+  //     判据按新形态改写：证明手机号输入在，且**邮箱入口确实消失**（比原来更严）。
+  //   · 仍然守住：不得在代码里硬编码 +86（区号必须来自 dialCodes）、区号表不得含 +1。
+  //   · 刻意不断言 !auth.emailPlaceholder：邮箱输入的死分支仍在 jsx 里 ——
+  //     删它会触发 taro build 卡死（2026-11-14 实测：同一份代码只删这段就 5 分钟零产出，
+  //     回退后 72s 正常）。行为上 channel 恒为 phone，那个分支不可达。
+  const phoneLoginWired = /auth\.phone/.test(pageCode)
+    && !/auth\.idEmail/.test(pageCode)
+    && !/switchChannel/.test(pageCode)
     && /\{\s*phone:/.test(pageCode)
     && /buildPhoneE164\(\s*dialCode\s*,\s*account\s*\)/.test(pageCode)
     && /validateNational\(\s*dialCode\s*,\s*account\s*\)/.test(pageCode)
