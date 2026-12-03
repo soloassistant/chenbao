@@ -110,6 +110,11 @@
   flex-direction: column;
   align-items: center;
   gap: 4rpx;
+  /* ★ 2026-12-04：这一格现在是可点的（「今日未学」点进去学），
+     实测高度 375 下 43.8px、320 下 37.4px，够不到 44 触控下限。
+     宁可把统计区撑高几个像素，也不要让用户点不中。 */
+  min-height: 44PX;
+  justify-content: center;
 }
 
 .statNum {
