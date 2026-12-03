@@ -10,7 +10,15 @@ import { apiGetBriefing, apiConfirmItem, apiApplyPlan, apiTodoSetStatus, apiUpda
 import { brandVars, themeModeClass, useThemeMode, useThemeStore } from '@/store/theme';
 import { formatEventTime } from '@/utils/date';
 import { logActivity } from '@/utils/activityLog';
-import { isOverlap, hasGapBuffer, buildPlanProposal, DEFAULT_DURATION_MINUTES, SCHED_GAP_BUFFER_MINUTES } from '@/utils/schedule';
+import {
+  isOverlap,
+  hasGapBuffer,
+  buildPlanProposal,
+  DEFAULT_DURATION_MINUTES,
+  SCHED_GAP_BUFFER_MINUTES,
+  sortEventsByStart,
+  isValidEventRange
+} from '@/utils/schedule';
 import type { PlanProposal, PlanApplyEvent } from '@/utils/schedule';
 import type { Briefing, ScheduleEvent, TodoItem } from '@/types';
 import { buildIcs } from '@/utils/icsExport';
@@ -54,14 +62,17 @@ function CalendarPage() {
   const [editNote, setEditNote] = useState('');
   const [editSaving, setEditSaving] = useState(false);
 
-  const loadBriefing = useCallback(async () => {
+  const loadBriefing = useCallback(async (): Promise<Briefing | null> => {
     try {
-      setBriefing(await apiGetBriefing());
+      const data = await apiGetBriefing();
+      setBriefing(data);
       // 只有成功才记时间：失败时保持旧值，下次切回 tab 仍会重试
       lastBriefingAt.current = Date.now();
+      return data;
     } catch (err) {
       console.error('[CalendarPage] load failed:', err);
       Taro.showToast({ title: t('common.loadFailed'), icon: 'none' });
+      return null;
     }
     // t 仅用于失败提示文案；若列入 deps 会让下方 useDidShow 随语言切换重跑并重复请求，故不列入
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -136,7 +147,32 @@ function CalendarPage() {
   }, [briefing, month, lang]);
 
   const selectedDate = dayjs(selected);
-  const dayEvents = (briefing?.events || []).filter((e) => dayjs(e.startTime).format('YYYY-MM-DD') === selected);
+  /** 当日日程：briefing.events 的数组序是落库序，不是时间序，必须显式排序
+   *  （与晨报页「今日时间线」同口径；此前先加的 17:00 会排在后加的 09:00 前面） */
+  const dayEvents = sortEventsByStart(
+    (briefing?.events || []).filter((e) => dayjs(e.startTime).format('YYYY-MM-DD') === selected)
+  );
+
+  /**
+   * 翻月必须带着选中日一起走：此前只改 month，下方当日面板仍停在别的月份
+   * （标题写着「11月」，列表却是 12 月 3 日的日程）。
+   * 翻月本身用函数式更新（连点两下不丢步），选中日的纠正交给下面按 month 触发的 effect。
+   */
+  const goMonth = (delta: number) => setMonth((m) => m.add(delta, 'month'));
+
+  // 月变化后把选中日收进可见月：目标月含今天则落今天，否则落 1 号。
+  // selected 刻意不列入 deps —— 本 effect 只负责「翻月后纠正」，用户点日期时不该被反向覆盖。
+  useEffect(() => {
+    if (dayjs(selected).isSame(month, 'month')) return;
+    setSelected(month.isSame(dayjs(), 'month') ? dayjs().format('YYYY-MM-DD') : month.startOf('month').format('YYYY-MM-DD'));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [month]);
+
+  /** 选中某天；点到相邻月的灰格时月视图跟着翻过去，避免「选中了但看不见选中的格」 */
+  const selectDate = (key: string) => {
+    setSelected(key);
+    if (!dayjs(key).isSame(month, 'month')) setMonth(dayjs(key));
+  };
   /** 无截止日期的待办默认归入今日（与晨报页"今日日程"口径一致） */
   const dayTodos = (briefing?.todos || []).filter(
     (todo) =>
@@ -196,8 +232,14 @@ function CalendarPage() {
         events: [{ title: title.slice(0, 24), startTime: `${selected} ${hm}`, source: '手动添加' }],
         todos: []
       });
-      setAddTitle('');
       await loadBriefing();
+      // saved=0 就是没写进去（H5 的 confirmItem 已改为回读后才计数）：
+      // 此前无条件弹「已添加（0 条）」成功提示，用户以为加上了、列表里却没有。
+      if (!res || res.saved <= 0) {
+        Taro.showToast({ title: t('calendar.addFailed'), icon: 'none' });
+        return;
+      }
+      setAddTitle(''); // 只有真落库才清输入，失败时保留内容供重试
       Taro.showToast({ title: t('calendar.addedEvents', { n: res.saved }), icon: 'success' });
     } catch (err) {
       console.error('[CalendarPage] quick add failed:', err);
@@ -222,12 +264,23 @@ function CalendarPage() {
     if (!editing || editSaving) return;
     const title = editTitle.trim();
     const dateOk = /^\d{4}-\d{2}-\d{2}$/.test(editDate) && dayjs(editDate).isValid() && dayjs(editDate).format('YYYY-MM-DD') === editDate;
-    if (!title || !dateOk || !/^([01]?\d|2[0-3]):[0-5]\d$/.test(editStart.trim())) {
+    const hmOk = (v: string) => /^([01]?\d|2[0-3]):[0-5]\d$/.test(v);
+    const startHm = editStart.trim();
+    const endHm = editEnd.trim();
+    const startTime = `${editDate} ${startHm}`;
+    const endTime = endHm ? `${editDate} ${endHm}` : '';
+    // 填了结束时间就必须合法且晚于开始：此前 end <= start 会被原样落库成负时长事件，
+    // isOverlap 对负时长恒判「不冲突」（冲突条永不出现），一键重排也会把它当 0 时长挪。
+    if (
+      !title ||
+      !dateOk ||
+      !hmOk(startHm) ||
+      (endHm && !hmOk(endHm)) ||
+      (endHm && !isValidEventRange(startTime, endTime))
+    ) {
       Taro.showToast({ title: t('calendar.editInvalid'), icon: 'none' });
       return;
     }
-    const startTime = `${editDate} ${editStart.trim()}`;
-    const endTime = editEnd.trim() && /^([01]?\d|2[0-3]):[0-5]\d$/.test(editEnd.trim()) ? `${editDate} ${editEnd.trim()}` : '';
     setEditSaving(true);
     try {
       const res = await apiUpdateEvent({
@@ -243,7 +296,7 @@ function CalendarPage() {
         return;
       }
       setEditing(null);
-      setSelected(editDate); // 改到别的日期时，让用户直接看到新位置
+      selectDate(editDate); // 改到别的日期/月份时，让用户直接看到新位置
       await loadBriefing();
       Taro.showToast({ title: t('calendar.editSaved'), icon: 'success' });
       logActivity('✏️', `编辑日程：${title.slice(0, 14)}`);
@@ -257,7 +310,7 @@ function CalendarPage() {
 
   // ===== .ics 导出（2026-10-31，产品评估 §7.2 C）=====
   // 只在 H5 显示：weapp 已有 addPhoneCalendar 单向写入；H5 没有系统日历通道，ics 是唯一出口。
-  // 导的是当前 briefing 里的全部日程+待办（一次性文件，不是订阅链接 —— 评估文档写明的诚实边界）。
+  // 导的是**当前选中日**的日程+待办（一次性文件，不是订阅链接 —— 评估文档写明的诚实边界）。
   const handleExportIcs = () => {
     // 2026-11-26：导的必须是**当前选中日**，而不是「briefing 里任意一天有东西」——
     // 之前用整份 briefing 判空，选中日没有日程时既不提示也不产出文件（看起来像按钮坏了）。
@@ -426,7 +479,7 @@ function CalendarPage() {
           isSelected && styles.selected,
           isToday && styles.today
         )}
-        onClick={() => setSelected(key)}
+        onClick={() => selectDate(key)}
       >
         <Text className={styles.cellDay}>{d.date()}</Text>
         <View className={styles.dots}>
@@ -443,7 +496,7 @@ function CalendarPage() {
         <View className={styles.monthBar}>
           <Button
             className={styles.navButton}
-            onClick={() => setMonth((m) => m.subtract(1, 'month'))}
+            onClick={() => goMonth(-1)}
             aria-label={t('calendar.prevMonth')}
           >
             ‹
@@ -451,7 +504,7 @@ function CalendarPage() {
           <Text className={styles.monthLabel}>{monthLabel}</Text>
           <Button
             className={styles.navButton}
-            onClick={() => setMonth((m) => m.add(1, 'month'))}
+            onClick={() => goMonth(1)}
             aria-label={t('calendar.nextMonth')}
           >
             ›
