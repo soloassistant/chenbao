@@ -504,7 +504,8 @@ const DEST_LIST = DESTS.TRAVEL_DESTINATIONS;
     !hasExternal &&
     !/<text[\s>]/.test(decoded) &&
     pageSrc.includes('sceneSvgDataUri(r.dest.id, r.dest.scene)') &&
-    pageSrc.includes("t('travel.sceneNote')") &&
+    // 必须是**可见的标注节点**：alt 里也有同一个键，只查键会让「删掉标注」的变异漏网
+    pageSrc.includes("<Text className={styles.sceneNote}>{t('travel.sceneNote')}</Text>") &&
     zhNote.includes('示意') &&
     enNote.toLowerCase().includes('not a photo');
   t(
