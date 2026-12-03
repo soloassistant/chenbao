@@ -1,0 +1,375 @@
+@use '@/styles/variables.scss' as *;
+
+/* 定级测评页。命中区下限一律写大写 PX（44PX 才是真 CSS 像素）。 */
+
+.page {
+  padding: $spacing-lg $page-padding 120PX;
+}
+
+.badge {
+  display: inline-block;
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
+.title {
+  display: block;
+  margin-top: $spacing-sm;
+  font-size: $font-size-xxl;
+  font-weight: $font-weight-bold;
+  color: $color-text-primary;
+  line-height: 1.35;
+}
+
+.desc {
+  display: block;
+  margin-top: $spacing-sm;
+  font-size: $font-size-md;
+  color: $color-text-secondary;
+  line-height: 1.6;
+}
+
+/* ── 介绍页的三个事实 ── */
+.factCard {
+  display: flex;
+  align-items: stretch;
+  margin-top: $spacing-xl;
+  padding: $spacing-lg 0;
+  background: $color-bg-card;
+  border-radius: $radius-lg;
+  box-shadow: $shadow-card;
+}
+
+.factRow {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6PX;
+}
+
+.factNum {
+  font-size: $font-size-xl;
+  font-weight: $font-weight-bold;
+  color: $color-text-primary;
+}
+
+.factLabel {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.factDivider {
+  width: 1PX;
+  background: $color-border;
+}
+
+.note {
+  display: block;
+  margin-top: $spacing-lg;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  line-height: 1.6;
+}
+
+/* ── 按钮 ── */
+.btnPrimary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48PX;
+  margin-top: $spacing-xl;
+  background: $color-primary;
+  border-radius: $radius-button;
+  cursor: pointer;
+
+  &:active {
+    opacity: 0.85;
+  }
+}
+
+.btnTextOn {
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: #ffffff;
+}
+
+.btnGhost {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44PX;
+  margin-top: $spacing-sm;
+  cursor: pointer;
+
+  &:active {
+    opacity: 0.6;
+  }
+}
+
+.btnGhostText {
+  font-size: $font-size-sm;
+  color: $color-text-tertiary;
+}
+
+/* ── 答题页 ── */
+.quizHead {
+  margin-bottom: $spacing-lg;
+}
+
+.quizProgress {
+  display: block;
+  margin-bottom: $spacing-sm;
+  font-size: $font-size-sm;
+  color: $color-text-tertiary;
+}
+
+.progressTrack {
+  height: 8PX;
+  background: $color-bg-hover;
+  border-radius: 4PX;
+  overflow: hidden;
+}
+
+.progressFill {
+  height: 100%;
+  border-radius: 4PX;
+  transition: width 0.2s ease;
+}
+
+.termCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: $spacing-sm;
+  padding: $spacing-xl $spacing-lg;
+  background: $color-bg-card;
+  border-radius: $radius-xl;
+  box-shadow: $shadow-card;
+}
+
+.term {
+  font-size: 56PX;
+  font-weight: $font-weight-bold;
+  line-height: 1.2;
+  word-break: break-all;
+  text-align: center;
+}
+
+.reading {
+  font-size: $font-size-md;
+  color: $color-text-tertiary;
+}
+
+.pickHint {
+  margin-top: $spacing-sm;
+  font-size: $font-size-xs;
+  color: $color-text-disabled;
+}
+
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+  margin-top: $spacing-lg;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52PX;
+  padding: 0 $spacing-lg;
+  background: $color-bg-card;
+  border: 2PX solid transparent;
+  border-radius: $radius-md;
+  cursor: pointer;
+
+  &:active {
+    opacity: 0.8;
+  }
+}
+
+/* 正确/错误只靠描边 + 符号区分，不靠底色（浅底白字对比度不够） */
+.optionRight {
+  border-color: $color-success;
+}
+
+.optionWrong {
+  border-color: $color-error;
+}
+
+.optionText {
+  flex: 1;
+  font-size: $font-size-md;
+  color: $color-text-primary;
+}
+
+.optionMark {
+  margin-left: $spacing-sm;
+  font-size: $font-size-md;
+  font-weight: $font-weight-bold;
+  color: $color-text-secondary;
+}
+
+.feedback {
+  display: flex;
+  flex-direction: column;
+  gap: 4PX;
+  margin-top: $spacing-lg;
+}
+
+.fbRight {
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: $color-success;
+}
+
+.fbWrong {
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: $color-error;
+}
+
+.fbAnswer {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
+/* ── 结果页 ── */
+.rankCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6PX;
+  margin-top: $spacing-md;
+  padding: $spacing-xl $spacing-lg;
+  background: $color-bg-card;
+  border-radius: $radius-xl;
+  box-shadow: $shadow-card;
+}
+
+.rankLabel {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.rankMain {
+  font-size: 72PX;
+  font-weight: $font-weight-bold;
+  line-height: 1.1;
+}
+
+.rankSub {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
+.rankCeiling {
+  margin-top: $spacing-sm;
+  padding: $spacing-sm $spacing-md;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+  background: $color-bg-hover;
+  border-radius: $radius-sm;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.refCard {
+  margin-top: $spacing-md;
+  padding: $spacing-lg;
+  background: $color-bg-card;
+  border-radius: $radius-lg;
+  box-shadow: $shadow-card;
+}
+
+.refTitle {
+  display: block;
+  margin-bottom: $spacing-sm;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.refLine {
+  display: block;
+  font-size: $font-size-md;
+  color: $color-text-secondary;
+  line-height: 1.7;
+}
+
+.refNote {
+  display: block;
+  margin-top: $spacing-sm;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  line-height: 1.5;
+}
+
+.breakdown {
+  margin-top: $spacing-md;
+  background: $color-bg-card;
+  border-radius: $radius-lg;
+  box-shadow: $shadow-card;
+  overflow: hidden;
+}
+
+.brRow {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  padding: $spacing-md $spacing-lg;
+  border-bottom: 1PX solid $color-border;
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+
+.brName {
+  flex: 1;
+  font-size: $font-size-sm;
+  color: $color-text-primary;
+}
+
+.brScore {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
+.brPass {
+  width: 20PX;
+  font-size: $font-size-sm;
+  color: $color-success;
+  text-align: right;
+}
+
+.brFail {
+  width: 20PX;
+  font-size: $font-size-sm;
+  color: $color-text-disabled;
+  text-align: right;
+}
+
+.fromCard {
+  margin-top: $spacing-md;
+  padding: $spacing-lg;
+  background: $color-bg-card;
+  border-radius: $radius-lg;
+  box-shadow: $shadow-card;
+}
+
+.fromLabel {
+  display: block;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.fromTitle {
+  display: block;
+  margin-top: 4PX;
+  font-size: $font-size-lg;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}

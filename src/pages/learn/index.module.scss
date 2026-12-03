@@ -1023,3 +1023,52 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* 定级测评入口（2026-12-03）：让「不知道该从哪学」的用户有个出口。
+   命中区 88rpx（375 下 44px），与页面其它入口卡一致。 */
+.placementEntry {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  min-height: 88rpx;
+  margin-top: $spacing-md;
+  padding: $spacing-md $spacing-lg;
+  background: $color-bg-card;
+  border-radius: $radius-lg;
+  box-shadow: $shadow-card;
+  cursor: pointer;
+
+  &:active {
+    opacity: 0.8;
+  }
+}
+
+.placementIcon {
+  flex: 0 0 auto;
+  font-size: $font-size-lg;
+}
+
+.placementBody {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+  min-width: 0;
+}
+
+.placementTitle {
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.placementDesc {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  @include text-ellipsis;
+}
+
+.placementGo {
+  flex: 0 0 auto;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}

@@ -708,6 +708,21 @@ function LearnPage() {
             {t('learn.progressHint', { percent: stats.percent, done: stats.coursesDone, total: stats.coursesTotal })}
           </Text>
 
+          {/* 定级测评入口（2026-12-03）：解决「不知道该从哪一课开始」。
+              测评结果会给一个具体起点课程，所以入口放在进度条下面、关卡路径之前。 */}
+          <View
+            className={styles.placementEntry}
+            onClick={() => Taro.navigateTo({ url: `/pages/learnPlacement/index?lang=${langId}` }).catch(() => {})}
+            {...pressableProps(t('placement.title'))}
+          >
+            <Text className={styles.placementIcon}>🎯</Text>
+            <View className={styles.placementBody}>
+              <Text className={styles.placementTitle}>{t('placement.title')}</Text>
+              <Text className={styles.placementDesc}>{t('placement.entryDesc')}</Text>
+            </View>
+            <Text className={styles.placementGo}>{t('placement.entryAction')} ›</Text>
+          </View>
+
           {/* 冻结卡 + 补签（L-01 / L-02） */}
           <View className={styles.streakToolbar}>
             <View className={styles.freezeBadge} onClick={() => setRuleOpen((v) => !v)}>
