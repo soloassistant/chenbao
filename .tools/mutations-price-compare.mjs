@@ -69,5 +69,38 @@ export default [
     from: '          {isH5 ? (\n            <Text className={styles.compareNoteText}>{t(\'shopping.compareH5\')}</Text>',
     to: '          {false ? (\n            <Text className={styles.compareNoteText}>{t(\'shopping.compareH5\')}</Text>',
     cmd: 'node .tools/verify-price-compare.mjs'
+  },
+  {
+    // 签名漏掉 secret ⇒ 官方网关必然验签失败，而且本地看不出（只会静默退回联网检索）
+    label: '联盟签名不包含 secret',
+    file: 'cloudfunctions/chat/jdUnion.js',
+    from: "  const raw = secret + keys.map((k) => k + params[k]).join('') + secret;",
+    to: "  const raw = keys.map((k) => k + params[k]).join('');",
+    cmd: 'node .tools/verify-price-compare.mjs'
+  },
+  {
+    // 用原价而不是 lowestPrice ⇒ 用户看到的价格偏高（券后价才是到手价）
+    label: '联盟价改成原价（不用 lowestPrice）',
+    file: 'cloudfunctions/chat/jdUnion.js',
+    from: "  for (const key of ['lowestPrice', 'price']) {",
+    to: "  for (const key of ['price', 'lowestPrice']) {",
+    cmd: 'node .tools/verify-price-compare.mjs'
+  },
+  {
+    // 不剔除检索里的京东行 ⇒ 同一平台两条不同价并排（用户不知道该信哪个）
+    label: '联盟有价时仍保留检索的京东行（同平台双价）',
+    file: 'cloudfunctions/chat/index.js',
+    from: "  const llmRows = jdRows.length > 0 ? rawLlmRows.filter((r) => !/京东|jd/i.test(r.platform)) : rawLlmRows;",
+    to: "  const llmRows = rawLlmRows;",
+    cmd: 'node .tools/verify-price-compare.mjs'
+  },
+  {
+    // 联盟未配置也去查 ⇒ 无 key 环境每次比价多一次必然失败的网络请求
+    label: '未配置也调用联盟接口',
+    file: 'cloudfunctions/chat/index.js',
+    from: "  const jdTask = jdUnion.isConfigured() ? jdUnion.searchGoods(query) : Promise.resolve([]);",
+    to: "  const jdTask = jdUnion.searchGoods(query);",
+    cmd: 'node .tools/verify-price-compare.mjs'
   }
+
 ];

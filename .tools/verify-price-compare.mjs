@@ -81,7 +81,7 @@ const stripComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\
  * 加载 chat 云函数，把 './llm' 换成桩 —— 真实 llm.js 会读环境变量并发 HTTPS，
  * 门禁必须离线可跑且结果确定。
  */
-function bootChatRaw(llmWebSearch, seed = {}) {
+function bootChatRaw(llmWebSearch, seed = {}, jdStub = null) {
   const cloud = createMockCloud({
     context: { OPENID: 'openid-owner-A', APPID: 'wx-mock', UNIONID: '', ENV: 'mock-env' },
     // usage 集合必须存在（getUsage 查询/建文档都依赖它）；不传就建个空的
@@ -98,6 +98,10 @@ function bootChatRaw(llmWebSearch, seed = {}) {
   const builtins = new Set(require('node:module').builtinModules);
   const fakeRequire = (id) => {
     if (id === 'wx-server-sdk') return cloud;
+    if (id === './jdUnion') {
+      // 默认未配置（与线上无 key 时一致）；需要验联盟分支时由用例注入
+      return jdStub || { isConfigured: () => false, searchGoods: async () => [] };
+    }
     if (id === './llm') {
       return {
         callLLM: async () => '',
@@ -273,6 +277,138 @@ const usageSeed = (over) => ({
   const doc = cloud.__docs('usage').find((d) => d._id === 'u1');
   ok('检索失败不扣用户次数（故障不该让用户买单）', doc && doc.compareUsed === 5, json(doc));
   ok('失败仍确实尝试过 LLM（不是没调就报错）', state.llmCalls === 1, json(state.llmCalls));
+}
+
+/* ================================================================== *
+ * A3. 京东联盟（官方授权直连）：签名 / 映射 / 合并
+ * ================================================================== */
+
+const JD_FIXTURE = {
+  jd_union_open_goods_search_response: {
+    result: JSON.stringify({
+      code: 200,
+      data: [
+        { skuId: 1001, priceInfo: { lowestPrice: 2599, price: 2699 }, materialUrl: 'https://u.jd.com/abc', shopInfo: { shopName: '京东自营' } },
+        { skuId: 1002, priceInfo: { price: 2499 }, shopInfo: {} }
+      ]
+    })
+  }
+};
+
+section('A3. 京东联盟价格源：签名、映射、与联网检索合并');
+
+const jd = require(path.join(ROOT, 'cloudfunctions', 'chat', 'jdUnion.js'));
+
+{
+  const params = {
+    method: 'jd.union.open.goods.search',
+    app_key: 'test-key',
+    timestamp: '2026-12-03 21:30:00',
+    format: 'json',
+    v: '1.0',
+    sign_method: 'md5',
+    '360buy_param_json': '{"goodsReqDTO":{"keyword":"耳机","pageSize":10}}'
+  };
+  // 期望值由独立实现（Python hashlib）算出，不是拿本模块自证
+  ok('签名与独立实现一致（MD5 大写、secret 前后包夹、key 升序）', jd.sign(params, 'test-secret') === '13E300CD0BA7C22DA637D0F03A9BA20C', jd.sign(params, 'test-secret'));
+}
+
+{
+  const cfg = { appKey: 'test-key', appSecret: 'test-secret', pid: 'p1' };
+  const p = jd.buildSearchParams(cfg, '耳机', { now: new Date(2026, 11, 3, 21, 30, 0) });
+  ok('请求方法正确', p.method === jd.SEARCH_METHOD, p.method);
+  ok('时间戳格式 yyyy-MM-dd HH:mm:ss', p.timestamp === '2026-12-03 21:30:00', p.timestamp);
+  ok('业务参数带关键词与推广位', JSON.parse(p['360buy_param_json']).goodsReqDTO.pid === 'p1' && JSON.parse(p['360buy_param_json']).goodsReqDTO.keyword === '耳机', p['360buy_param_json']);
+  ok('sign 覆盖全部参数（改动任一参数签名即变）', jd.sign({ ...p, format: 'xml' }, 'test-secret') !== p.sign);
+  ok('不把 secret 放进请求参数', !Object.keys(p).some((k) => String(p[k]).includes('test-secret')));
+}
+
+{
+  ok('价格优先取 lowestPrice', jd.pickPrice({ lowestPrice: 2599, price: 2699 }) === 2599);
+  ok('没有 lowestPrice 时退回 price', jd.pickPrice({ price: 2499 }) === 2499);
+  ok('0 / 负数 / 非数字一律不当作价格', jd.pickPrice({ price: 0 }) === null && jd.pickPrice({ price: -1 }) === null && jd.pickPrice({ price: 'abc' }) === null);
+}
+
+{
+  const payload = {
+    jd_union_open_goods_search_response: {
+      result: JSON.stringify({
+        code: 200,
+        data: [
+          { skuId: 1001, priceInfo: { lowestPrice: 2599, price: 2699 }, materialUrl: 'https://u.jd.com/abc', shopInfo: { shopName: '京东自营' } },
+          { skuId: 1002, priceInfo: { price: 2499 }, shopInfo: {} },
+          { skuId: 1003, priceInfo: { price: 0 } }
+        ]
+      })
+    }
+  };
+  const rows = jd.mapSearchResult(payload);
+  ok('只保留有合法价格的行', rows.length === 2, json(rows));
+  ok('官方实时价取 lowestPrice，并带店铺名', rows[0] && rows[0].price === 2599 && rows[0].note === '京东自营', json(rows[0]));
+  ok('有 materialUrl 用它作来源', rows[0] && rows[0].source === 'https://u.jd.com/abc', json(rows[0]));
+  ok('没有 materialUrl 用 skuId 拼京东商品页（不是编造）', rows[1] && rows[1].source === 'https://item.jd.com/1002.html', json(rows[1]));
+  const many = { jd_union_open_goods_search_response: { result: JSON.stringify({ data: Array.from({ length: 9 }, (_, i) => ({ skuId: i, priceInfo: { price: 100 + i } })) }) } };
+  ok('单次最多 5 行（给检索留位置）', jd.mapSearchResult(many).length === 5);
+  ok('result 不是合法 JSON ⇒ 空数组（不抛）', jd.mapSearchResult({ jd_union_open_goods_search_response: { result: 'not-json' } }).length === 0);
+}
+
+{
+  const oldKey = process.env.JD_UNION_APP_KEY;
+  const oldSecret = process.env.JD_UNION_APP_SECRET;
+  delete process.env.JD_UNION_APP_KEY;
+  delete process.env.JD_UNION_APP_SECRET;
+  let called = 0;
+  const rows = await jd.searchGoods('耳机', { requestImpl: async () => { called += 1; return {}; } });
+  ok('未配置 AppKey/Secret ⇒ 不启用、不发请求', rows.length === 0 && called === 0);
+  if (oldKey !== undefined) process.env.JD_UNION_APP_KEY = oldKey;
+  if (oldSecret !== undefined) process.env.JD_UNION_APP_SECRET = oldSecret;
+}
+
+{
+  const cfg = { appKey: 'k', appSecret: 's', pid: '' };
+  let body = '';
+  const rows = await jd.searchGoods('耳机', { config: cfg, requestImpl: async (req) => { body = req.body; return JD_FIXTURE; } });
+  ok('配置后能取到行（HTTP 层注入，不联网）', rows.length === 2 && rows[0].platform === '京东', json(rows));
+  ok('请求体是 form 编码且带签名', /method=jd\.union\.open\.goods\.search/.test(body) && /sign=[0-9A-F]{32}/.test(body), body.slice(0, 120));
+  const failed = await jd.searchGoods('耳机', { config: cfg, requestImpl: async () => { throw new Error('upstream down'); } });
+  ok('上游抛错 ⇒ 空数组（上层退回联网检索）', failed.length === 0);
+}
+
+{
+  const { main } = bootChatRaw(
+    async () => JSON.stringify({ rows: [{ platform: '京东', price: 2699 }, { platform: '淘宝', price: 2499 }], reply: '淘宝最低' }),
+    {},
+    { isConfigured: () => true, searchGoods: async () => [{ platform: '京东', price: 2599, note: '京东自营', source: 'https://item.jd.com/1.html' }] }
+  );
+  const r = await main({ action: 'compare', query: '耳机' });
+  const rows = r.data.rows;
+  ok('联盟与检索合并后不再有重复京东行', rows.filter((x) => x.platform === '京东').length === 1, json(rows));
+  ok('京东行用官方价（2599），不是检索价（2699）', rows.some((x) => x.platform === '京东' && x.price === 2599), json(rows));
+  ok('其它平台检索行保留', rows.some((x) => x.platform === '淘宝' && x.price === 2499), json(rows));
+  ok('检索成功时沿用检索结论', r.data.reply === '淘宝最低', json(r.data.reply));
+}
+
+{
+  const { main } = bootChatRaw(
+    async () => { throw new Error('LLM down'); },
+    {},
+    { isConfigured: () => true, searchGoods: async () => [{ platform: '京东', price: 2599, source: 'https://item.jd.com/1.html' }] }
+  );
+  const r = await main({ action: 'compare', query: '耳机' });
+  ok('检索挂了但联盟有价 ⇒ 仍返回这行（不整体降级）', r.data.rows.length === 1 && r.data.rows[0].price === 2599, json(r.data));
+  ok('并给一句可读结论（不借用空回复）', /最低：京东/.test(r.data.reply), json(r.data.reply));
+}
+
+{
+  const { main } = bootChatRaw(async () => JSON.stringify({ rows: [{ platform: '京东', price: 2699 }], reply: '京东最低' }));
+  const r = await main({ action: 'compare', query: '耳机' });
+  ok('联盟未配置时检索里的京东行照常保留（行为不变）', r.data.rows.length === 1 && r.data.rows[0].price === 2699, json(r.data.rows));
+}
+
+const chatSrcJd = stripComments(read('cloudfunctions/chat/index.js'));
+{
+  ok('chat 引入 jdUnion 并调用 searchGoods', /require\('\.\/jdUnion'\)/.test(chatSrcJd) && /jdUnion\.searchGoods\(query\)/.test(chatSrcJd));
+  ok('联盟未配置时不发请求（isConfigured 守卫）', /jdUnion\.isConfigured\(\) \? jdUnion\.searchGoods\(query\) : Promise\.resolve\(\[\]\)/.test(chatSrcJd));
 }
 
 /* ================================================================== *
