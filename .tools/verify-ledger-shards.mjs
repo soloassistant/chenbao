@@ -451,6 +451,43 @@ t('历史分类被删的旧账仍可改金额（不因分类缺失被锁死）',
   return (!!u && u.amount === 15) || `u=${JSON.stringify(u)}`;
 });
 
+t('页面路径：分类被删的旧账，原样带 categoryId 也能改金额', () => {
+  // 审计 B：页面编辑时每次都把 categoryId 一起提交。改前「带了就校验」⇒
+  // 分类在另一台设备被删后，这条旧账改金额永远是「保存失败」。
+  resetLedger();
+  seed(month(MONTH_NOW), [{
+    id: 'lg_ghost',
+    amount: 10,
+    kind: 'expense',
+    categoryId: 'cat_deleted_long_ago',
+    date: dayIn(MONTH_NOW, 5),
+    createdAt: '2026-11-01T00:00:00.000Z',
+    updatedAt: 1
+  }]);
+  const u = L.updateEntry('lg_ghost', {
+    amount: 15,
+    kind: 'expense',
+    categoryId: 'cat_deleted_long_ago',
+    note: ''
+  });
+  return (!!u && u.amount === 15) || `u=${JSON.stringify(u)}`;
+});
+
+t('同 id 残留在两个分片时，删除要给**每一片**都写墓碑', () => {
+  // 审计 C：跨片搬移失败会留下两份。只墓碑第一片的话，另一片的活副本会随同步传出去，
+  // 老客户端（没有读侧去重）会看到这条「复活」。
+  resetLedger();
+  const e = L.addEntry({ amount: 30, kind: 'expense', categoryId: 'cat_food', date: dayIn(MONTH_NOW, 5) });
+  if (!e) return 'addEntry 返回 null';
+  seed(month(MONTH_PREV), [{ ...e, date: dayIn(MONTH_PREV, 5) }]);
+  const ok = L.removeEntry(e.id);
+  const liveNow = (get(month(MONTH_NOW)) || []).filter((r) => r.id === e.id && typeof r.deletedAt !== 'number').length;
+  const livePrev = (get(month(MONTH_PREV)) || []).filter((r) => r.id === e.id && typeof r.deletedAt !== 'number').length;
+  const visible = L.loadEntries().filter((x) => x.id === e.id).length;
+  return (ok === true && liveNow === 0 && livePrev === 0 && visible === 0)
+    || `ok=${ok} 本月活=${liveNow} 上月活=${livePrev} 读侧=${visible}`;
+});
+
 t('同 id 的墓碑压过条目（与云端「删除胜过更新」同一口径，防复活）', () => {
   resetLedger();
   const e = L.addEntry({ amount: 30, kind: 'expense', categoryId: 'cat_food', date: dayIn(MONTH_NOW, 5) });

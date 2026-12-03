@@ -1146,7 +1146,6 @@ export const en: Record<LangKey, string> = {
   'ledger.more': 'Note & date',
   'ledger.moreHide': 'Hide',
   'ledger.notePlaceholder': 'Note (optional)',
-  'ledger.datePlaceholder': 'Date YYYY-MM-DD (today by default)',
   'ledger.dateInvalid': 'Invalid date — use YYYY-MM-DD (e.g. 2026-12-01)',
   'ledger.delete': 'Delete',
   'ledger.catDuplicate': 'That category already exists',

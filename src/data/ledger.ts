@@ -452,8 +452,18 @@ export function updateEntry(
   const kind: LedgerKind = patch.kind === undefined ? prev.kind : patch.kind;
   if (kind !== 'expense' && kind !== 'income') return null;
   const categoryId = patch.categoryId === undefined ? prev.categoryId : patch.categoryId;
-  // 只在「分类/方向被改动」时校验：历史分类被删的旧账仍要允许改金额，不能被锁死。
-  if (patch.categoryId !== undefined || patch.kind !== undefined) {
+  /**
+   * 2026-12-03（审计 B）：只在**真的改了**分类/方向时才校验。
+   *
+   * 改前是「patch 里带了 categoryId 就校验」，而页面编辑时**每次都带**
+   * ⇒ 分类在另一台设备被删掉后，这条旧账连改个金额都「保存失败」，
+   * 用户只能删掉重记（备注和日期一起丢）。
+   * 现在：值没变就不校验（条目保留原分类，界面回落成「未分类」）；
+   * 值变了则必须存在且与新方向同向 —— 这条约束一点没松。
+   */
+  const categoryChanged = categoryId !== prev.categoryId;
+  const kindChanged = kind !== prev.kind;
+  if (categoryChanged || kindChanged) {
     const cat = loadCategories().find((c) => c.id === categoryId);
     if (!cat || cat.kind !== kind) return null;
   }
@@ -516,12 +526,19 @@ export function updateEntry(
 export function removeEntry(id: string): boolean {
   // 2026-12-02（分片）：墓碑写进**这条所在的那个分片**（删记录的归属跟着条目走）
   migrateLegacyEntries();
+  let hit = false;
   for (const key of listShardKeys()) {
     const recs = readShard(key);
     if (!recs.some((e) => e.id === id && !isTombstoneRecord(e))) continue;
-    return writeShard(key, withTombstone(recs, id, Date.now()));
+    /**
+     * 2026-12-03（审计 C）：**每一片**都写墓碑，不在第一片就 return。
+     * 同一 id 可能因为跨片搬移失败而残留两份；只墓碑第一片的话，另一片的活副本
+     * 虽被读侧去重挡住，却仍会随同步传出去 —— 老客户端（没有去重）会看到它复活。
+     */
+    if (!writeShard(key, withTombstone(recs, id, Date.now()))) return hit;
+    hit = true;
   }
-  return false;
+  return hit;
 }
 
 /** 保存预算；storage 写失败返回 null（调用方必须提示，不能假装已保存）。 */
