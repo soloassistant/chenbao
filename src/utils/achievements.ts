@@ -4,8 +4,9 @@
  */
 import Taro from '@tarojs/taro';
 import { LEARN_LANGS } from '@/data/learn';
-import { readLearnStore, getStreak, safeQuestionBankStats } from './learn';
+import { readLearnStore, getStreak } from './learn';
 import { appStorage } from './appStorage';
+import { createQuestionBankProgress } from '@/data/questionBankProgress';
 import { runtimeIsEn } from './langRuntime';
 import type { LearnTrack } from './learnSrs';
 
@@ -43,7 +44,7 @@ export const ACHIEVEMENT_TEXT: Record<'zh' | 'en', Record<string, { name: string
     'qb-first': { name: '首题开张', desc: '在题库完成第一道题' },
     'qb-10': { name: '刷题十道', desc: '累计完成 10 道题' },
     'qb-accuracy': { name: '八成命中', desc: '答满 10 次且正确率达到 80%' },
-    'qb-clean': { name: '错题清零', desc: '答满 5 次且当前没有错题' }
+    'qb-clean': { name: '错题翻篇', desc: '错题本里的每道题都至少做对过一次' }
   },
   en: {
     'first-word': { name: 'First Word', desc: 'Master your first word' },
@@ -57,7 +58,7 @@ export const ACHIEVEMENT_TEXT: Record<'zh' | 'en', Record<string, { name: string
     'qb-first': { name: 'First Question', desc: 'Answer your first question in the bank' },
     'qb-10': { name: 'Ten Down', desc: 'Answer 10 questions in total' },
     'qb-accuracy': { name: 'Sharp Shooter', desc: '80% accuracy over at least 10 attempts' },
-    'qb-clean': { name: 'Clean Sheet', desc: 'No mistakes left after 5+ attempts' }
+    'qb-clean': { name: 'All Cleared', desc: 'Every mistake has been answered right at least once' }
   }
 };
 
@@ -100,17 +101,32 @@ type EvaluatedAchievement = Achievement & { hit: boolean };
 type AchievementDef = Omit<Achievement, 'unlockedAt'> & { hit: boolean };
 
 /**
- * 学科赛道的真实数据源（题库进度）。
+ * 学科赛道的真实数据源（题库进度 + 错题明细）。
  *
- * 为什么用 safeQuestionBankStats 而不是裸调用：题库进度在「存储损坏 / 版本不符」时会抛异常，
- * 裸调用会让整个成就页崩掉。读不出来按 0 处理 + 留痕，页面照常渲染（与题库页口径一致）。
+ * 为什么直接读 createQuestionBankProgress 而不是 safeQuestionBankStats：
+ * 后者只返回聚合数字，而「错题翻篇」这枚徽章需要**每条错题的最后一次是否做对**。
+ * 异常处理与 safe 保持同口径：读不出来按 0 + 留痕，不让存储损坏把整页成就带崩。
  */
 function subjectStats() {
   try {
-    return safeQuestionBankStats(appStorage()).stats;
+    const progress = createQuestionBankProgress(appStorage());
+    const stats = progress.stats();
+    const mistakes = progress.mistakes();
+    return {
+      ...stats,
+      mistakesTotal: mistakes.length,
+      mistakesMastered: mistakes.filter((m) => m.lastCorrect).length
+    };
   } catch (err) {
     console.warn('[achievements] question bank stats read failed:', err);
-    return { answeredQuestions: 0, attempts: 0, correctRate: 0, wrongQuestions: 0 };
+    return {
+      answeredQuestions: 0,
+      attempts: 0,
+      correctRate: 0,
+      wrongQuestions: 0,
+      mistakesTotal: 0,
+      mistakesMastered: 0
+    };
   }
 }
 
@@ -229,13 +245,17 @@ function subjectDefs(copy: Record<string, { name: string; desc: string }>): Achi
       icon: '🧹',
       name: copy['qb-clean'].name,
       desc: copy['qb-clean'].desc,
-      hit: s.attempts >= 5 && s.wrongQuestions === 0,
+      /* ★ 2026-12-03 审计：改前是「答满 5 次且 wrongQuestions === 0」——
+         wrongCount 只增不减（questionBankProgress 的设计：错题是复习清单，不是「最近一次答错」），
+         只要错过一题就永远 > 0 ⇒ 这枚徽章实际上**不可解锁**，等于画饼。
+         改成可达成且诚实的口径：错题本里每道题的**最后一次**都做对了（全都翻篇）。
+         参照业界做法（连续答对才算出坑），这里只要求「每条错题最后一次做对」，
+         因为数据层只有 lastCorrect，没有连续计数 —— 不为了凑指标去改数据模型。 */
+      hit: s.mistakesTotal > 0 && s.mistakesMastered === s.mistakesTotal,
       progress:
-        s.attempts < 5
-          ? Math.min(100, Math.round((s.attempts / 5) * 100))
-          : s.wrongQuestions === 0
-            ? 100
-            : Math.max(0, 100 - s.wrongQuestions * 20)
+        s.mistakesTotal === 0
+          ? 0
+          : Math.round((s.mistakesMastered / s.mistakesTotal) * 100)
     }
   ];
 }

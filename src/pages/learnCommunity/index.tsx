@@ -176,8 +176,9 @@ function LearnCommunityPage() {
   const [editingName, setEditingName] = useState(false);
   const [streak, setStreak] = useState(0);
   /* 当前赛道（2026-12-03）：徽章与示例帖都要按赛道分流 ——
-     改前学科用户进来看到 8 枚语言徽章（永远 0/8）和日语/英语示例动态。 */
-  const track = getLearnTrack();
+     改前学科用户进来看到 8 枚语言徽章（永远 0/8）和日语/英语示例动态。
+     只在挂载时读一次：社区页不提供切赛道，没必要每帧同步读 storage。 */
+  const [track] = useState(getLearnTrack);
   const uiLang = useLanguageStore((s) => s.lang);
   const subjectLabel = uiLang === 'en' ? 'Subjects' : '学科';
   const activeLang = readLearnStore().activeLang || 'en';
