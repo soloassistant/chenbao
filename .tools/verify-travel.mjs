@@ -451,8 +451,8 @@ const DEST_LIST = DESTS.TRAVEL_DESTINATIONS;
   const idx = PLAN.pickNewEventIndexes(existing, incoming);
   t(
     'A27 加入日历按「标题+开始时间」去重（连点两次不写两遍）',
-    JSON.stringify(idx) === '[1]',
-    `新增下标=${JSON.stringify(idx)}，期望 [1]`
+    JSON.stringify(idx) === '[1]' && pageSrc.includes('pickNewEventIndexes(plan.events, drafts)'),
+    `新增下标=${JSON.stringify(idx)}，期望 [1]；页面接线=${pageSrc.includes('pickNewEventIndexes(plan.events, drafts)')}`
   );
 }
 {
@@ -469,8 +469,12 @@ const DEST_LIST = DESTS.TRAVEL_DESTINATIONS;
   const migratedOk = migrated.xiamen['T14-book-transport'] === true && migrated[''] === undefined;
   t(
     'A28 清单勾选按目的地隔离（换目的地不串进度，旧数据不丢）',
-    isolated && legacyShown && migratedOk,
-    `隔离=${isolated} 旧数据显示=${legacyShown} 旧数据迁移=${migratedOk}`
+    isolated &&
+      legacyShown &&
+      migratedOk &&
+      pageSrc.includes('checklistFor(checkedByDest, selected.id)') &&
+      pageSrc.includes('toggleChecklist(prev, selected.id, id)'),
+    `隔离=${isolated} 旧数据显示=${legacyShown} 旧数据迁移=${migratedOk} 页面接线=${pageSrc.includes('toggleChecklist(prev, selected.id, id)')}`
   );
 }
 

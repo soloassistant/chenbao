@@ -108,11 +108,11 @@ export default [
     cmd: 'node .tools/verify-travel.mjs'
   },
   {
-    // 清单不再按目的地隔离 ⇒ 换目的地后上一趟的勾选串过来
+    // 清单不再按目的地隔离 ⇒ 勾选全写进同一个键，换目的地后两趟进度串成一份
     label: '清单勾选不按目的地隔离（换目的地串进度）',
     file: 'src/utils/travelPlan.ts',
-    from: "  const merged = { ...(state[''] || {}), ...(state[destId] || {}) };",
-    to: "  const merged = { ...(state[''] || {}), ...(state['__shared__'] || {}) };",
+    from: '  const next: ChecklistState = { ...state, [destId]: { ...merged, [itemId]: !merged[itemId] } };',
+    to: "  const next: ChecklistState = { ...state, __shared__: { ...merged, [itemId]: !merged[itemId] } };",
     cmd: 'node .tools/verify-travel.mjs'
   },
   {
