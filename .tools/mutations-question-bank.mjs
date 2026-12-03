@@ -23,6 +23,14 @@ export default [
     cmd: 'node .tools/test-question-bank-query.mjs'
   },
   {
+    // 2026-12-03 审计 A-03 残留：update 不走 validateQuestion ⇒ 改题能把知识点写出大纲闭集。
+    label: '④ 编辑路径跳过领域校验（改题写入大纲外知识点）',
+    file: 'src/data/questionBankRepo.ts',
+    from: '      const verdict = validateQuestion(next);',
+    to: '      const verdict = { ok: true, errors: [] }; // MUT: update 不校验',
+    cmd: 'node .tools/test-question-bank-repo.mjs'
+  },
+  {
     label: '③ 判分把错判成对：单选永远返回 true',
     file: 'src/utils/questionBankGrading.ts',
     from: "      return typeof response === 'string' && typeof expected === 'string' && norm(response) !== '' && norm(response) === norm(expected);",
