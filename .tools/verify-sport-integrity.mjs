@@ -1,0 +1,648 @@
+#!/usr/bin/env node
+/**
+ * verify-sport-integrity.mjs —— 运动模块「诚实边界与口径一致性」门禁（2026-12-02）。
+ *
+ * 守的是三件**用户看得见的事实**，全部行为级断言（真渲染页面 + 真调工具层）：
+ *
+ *   SI-1  两条落库路径（显式「结束」/ 离开页面自动保存残段）产出**同一条记录**：
+ *         时长口径一致（都要扣掉进行中的暂停）、距离口径一致（distanceKnown/source）。
+ *         2026-12-02 缺陷：残段路径自己算时长（漏扣进行中的暂停 ⇒ 暂停 5 分钟再离开，
+ *         时长凭空多 5 分钟），且距离口径与显式结束不同（一条看定位状态、一条看距离 > 0）
+ *         ⇒ 同一次跑步换个保存方式，周跑量统计就变。
+ *
+ *   SI-2  首页副标题对「距离未知」的记录**不得**显示 0.00 公里。
+ *         缺陷：定位被拒的记录 distanceM=0、distanceKnown=false，首页却写
+ *         「上次跑了 0.00 公里」—— 把「没测到」说成「跑了 0 公里」，
+ *         与详情页的「距离未记录」自相矛盾。
+ *
+ *   SI-3  详情页深色卡的大号距离对「距离未知」的记录显示「—」而不是 0.00。
+ *         缺陷：同一页下方的轨迹卡已经正确显示「—」，大号距离却显示 0.00 公里。
+ *
+ * 为什么必须做**行为级**断言（而不是扫源码找字符串）：
+ *   「页面里出现过某个函数名」不能证明「它真的被这么调用」。
+ *   本门禁真渲染 SportPage、真触发「开始/结束/暂停」回调、真读 localStorage 里的落库记录，
+ *   断言的是**落库结果**本身。
+ *
+ * 运行：node .tools/verify-sport-integrity.mjs
+ * 退出码 0 = 全 PASS；1 = 有 FAIL。
+ */
+import * as esbuild from 'esbuild';
+import vm from 'node:vm';
+import path from 'node:path';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const SRC = path.join(REPO, 'src');
+
+const cases = [];
+const t = (name, ok, detail = '') =>
+  cases.push({ name, ok: ok === true, detail: detail === undefined ? '' : String(detail) });
+
+/* ───────────────────────── 桩模块 ───────────────────────── */
+
+/** Taro 桩：localStorage 走 globalThis.__STORE__（忠实复刻 H5 的 {data:...} 包装）。 */
+const TARO_STUB = `
+const mem = (globalThis.__STORE__ = globalThis.__STORE__ || new Map());
+function unwrap(raw) {
+  try {
+    const o = JSON.parse(raw);
+    if (o && typeof o === 'object' && !Array.isArray(o) && 'data' in o) return o.data;
+    return o;
+  } catch (e) { return ''; }
+}
+const Taro = {
+  getStorageSync(k) { return mem.has(k) ? unwrap(mem.get(k)) : ''; },
+  setStorageSync(k, v) { mem.set(k, JSON.stringify({ data: v === undefined ? '' : v })); },
+  removeStorageSync(k) { mem.delete(k); },
+  showToast(o) { (globalThis.__TOASTS__ = globalThis.__TOASTS__ || []).push(o && o.title); return Promise.resolve(); },
+  showModal(o) {
+    (globalThis.__MODALS__ = globalThis.__MODALS__ || []).push(o);
+    const ok = globalThis.__MODAL_CONFIRM__ !== false;
+    return Promise.resolve({ confirm: ok, cancel: !ok });
+  },
+  showActionSheet() { return Promise.resolve({ tapIndex: 0 }); },
+  getCurrentPages() { return [{}, {}]; },
+  navigateBack() { return Promise.resolve(); },
+  reLaunch() { return Promise.resolve(); }
+};
+export default Taro;
+export const useDidShow = (cb) => { (globalThis.__DIDSHOW__ = globalThis.__DIDSHOW__ || []).push(cb); };
+export const useRouter = () => globalThis.__ROUTER__;
+export const usePageScroll = () => {};
+`;
+
+/**
+ * React 桩：useState 会触发重渲染（`globalThis.__RERENDER__`），
+ * useEffect **尊重依赖数组**（否则 setState 在渲染期被调用 ⇒ 无限重渲染 ⇒ OOM）。
+ */
+const REACT_STUB = `
+let hooks = [];
+let hookDeps = [];
+let memoCache = [];
+let cbCache = [];
+let idx = 0;
+globalThis.__beginRender = () => { idx = 0; };
+globalThis.__resetHooks = () => { hooks = []; hookDeps = []; memoCache = []; cbCache = []; idx = 0; };
+export const useState = (v) => {
+  const i = idx++;
+  if (!(i in hooks)) hooks[i] = typeof v === 'function' ? v() : v;
+  const set = (nv) => {
+    const val = typeof nv === 'function' ? nv(hooks[i]) : nv;
+    if (Object.is(val, hooks[i])) return;
+    hooks[i] = val;
+    if (globalThis.__RERENDER__) globalThis.__RERENDER__();
+  };
+  return [hooks[i], set];
+};
+export const useRef = (v) => {
+  const i = idx++;
+  if (!(i in hooks)) hooks[i] = { current: v };
+  return hooks[i];
+};
+export const useMemo = (fn, deps) => {
+  const i = idx++;
+  const prev = memoCache[i];
+  const changed =
+    !deps || !prev || !prev.deps || deps.length !== prev.deps.length ||
+    deps.some((d, k) => !Object.is(d, prev.deps[k]));
+  if (changed) memoCache[i] = { deps: deps ? deps.slice() : undefined, value: fn() };
+  return memoCache[i].value;
+};
+/**
+ * useCallback **必须按依赖数组缓存**（React 语义：deps 不变就返回同一个函数）。
+ * 否则每次渲染都拿到新函数 ⇒ useEffect([reload]) 的依赖每次都变
+ * ⇒ 效果每次都跑 ⇒ 效果里的 setState 触发重渲染 ⇒ 无限重渲染（实测踩过）。
+ */
+export const useCallback = (fn, deps) => {
+  const i = idx++;
+  const prev = cbCache[i];
+  const changed =
+    !deps || !prev || !prev.deps || deps.length !== prev.deps.length ||
+    deps.some((d, k) => !Object.is(d, prev.deps[k]));
+  if (changed) cbCache[i] = { deps: deps ? deps.slice() : undefined, value: fn };
+  return cbCache[i].value;
+};
+export const useEffect = (fn, deps) => {
+  const i = idx++;
+  const prev = hookDeps[i];
+  const changed =
+    !deps || !prev || deps.length !== prev.length || deps.some((d, k) => !Object.is(d, prev[k]));
+  if (changed) {
+    hookDeps[i] = deps ? deps.slice() : undefined;
+    try { fn(); } catch (e) {}
+  }
+};
+export default { useState, useRef, useMemo, useCallback, useEffect };
+`;
+
+const JSX_RUNTIME_STUB = `
+export const Fragment = 'fragment';
+const record = (type, props) => {
+  const tree = (globalThis.__TREE__ = globalThis.__TREE__ || []);
+  tree.push(props || {});
+  return { type, props: props || {} };
+};
+export const jsx = (type, props) => record(type, props);
+export const jsxs = (type, props) => record(type, props);
+export default { Fragment, jsx, jsxs };
+`;
+
+const COMPONENTS_STUB = `
+export const View = 'View';
+export const Text = 'Text';
+export const Image = 'Image';
+export const ScrollView = 'ScrollView';
+export default { View, Text, Image, ScrollView };
+`;
+
+/** 翻译桩：**真的走 i18n 词典**（从 src/store/language.ts 读真文案），
+ *  否则断言只能验「调了 t()」而不是「界面真的显示了这句中文」。 */
+const STORE_STUB = `
+globalThis.__DICT__ = globalThis.__DICT__ || {};
+export const useT = () => (k, params) => {
+  let s = String(globalThis.__DICT__[k] !== undefined ? globalThis.__DICT__[k] : k);
+  if (params) Object.entries(params).forEach(([key, v]) => { s = s.split('{' + key + '}').join(String(v)); });
+  return s;
+};
+export const useLanguageStore = (sel) => 'zh';
+export const dict = { zh: globalThis.__DICT__, en: globalThis.__DICT__ };
+export default { useT, useLanguageStore };
+`;
+
+const THEME_STUB = `
+export const brandVars = () => ({});
+export const themeModeClass = () => '';
+export const useThemeMode = () => ({ resolved: 'light' });
+export const useThemeStore = () => ({ theme: {} });
+export default { brandVars, themeModeClass, useThemeMode, useThemeStore };
+`;
+
+const STYLE_STUB = `
+const s = new Proxy({}, { get: (_t, k) => (typeof k === 'string' ? k : undefined) });
+export default s;
+`;
+
+const SAFE_IMAGE_STUB = `
+const C = (p) => ({ type: 'Image', props: p || {} });
+export default C;
+`;
+
+const HEALTH_STUB = `
+export const hasHealthConsent = () => globalThis.__HEALTH_OK__ !== false;
+export const ensureHealthConsent = async () => {
+  if (globalThis.__HEALTH_OK__ === false) return false;
+  globalThis.__CONSENT_ASKED__ = (globalThis.__CONSENT_ASKED__ || 0) + 1;
+  return true;
+};
+export const confirmWithdrawHealthConsent = async () => 'cancelled';
+export default { hasHealthConsent, ensureHealthConsent, confirmWithdrawHealthConsent };
+`;
+
+const CLOUD_STUB = `
+export const syncNow = async () => {};
+export default { syncNow };
+`;
+
+const STUBS = {
+  taro: TARO_STUB,
+  react: REACT_STUB,
+  jsxruntime: JSX_RUNTIME_STUB,
+  components: COMPONENTS_STUB,
+  store: STORE_STUB,
+  theme: THEME_STUB,
+  style: STYLE_STUB,
+  safeimage: SAFE_IMAGE_STUB,
+  health: HEALTH_STUB,
+  cloud: CLOUD_STUB
+};
+
+function stubPlugin(stubMap) {
+  return {
+    name: 'stub',
+    setup(build) {
+      build.onResolve({ filter: /.*/ }, (args) => {
+        const p = args.path;
+        if (stubMap[p]) return { path: stubMap[p], namespace: 'stub' };
+        if (p.endsWith('.scss')) return { path: 'style', namespace: 'stub' };
+        return null;
+      });
+      build.onLoad({ filter: /.*/, namespace: 'stub' }, (args) => ({
+        contents: STUBS[args.path] || 'export default {};',
+        loader: 'js'
+      }));
+    }
+  };
+}
+
+/* ───────────────────────── 打包运行 ───────────────────────── */
+
+/** 从真实 i18n 源里抽出 zh 词典（只要 sport.* 与 health.* 键），供渲染断言用。 */
+function loadZhDict() {
+  const src = fs.readFileSync(path.join(SRC, 'store', 'language.ts'), 'utf8');
+  const out = {};
+  const re = /'([a-zA-Z]+\.[\w.]+)'\s*:\s*'((?:[^'\\]|\\.)*)'/g;
+  let m;
+  while ((m = re.exec(src)) !== null) {
+    const key = m[1];
+    if (!/^(sport|health)\./.test(key)) continue;
+    out[key] = m[2].replace(/\\'/g, "'").replace(/\\"/g, '"');
+  }
+  return out;
+}
+
+let app = null;
+try {
+  const built = await esbuild.build({
+    stdin: {
+      contents: `
+import SportPage from '@/pages/sport/index';
+import * as Sport from '@/data/sport';
+globalThis.__SPORT_PAGE__ = SportPage;
+globalThis.__SPORT__ = Sport;
+`,
+      resolveDir: SRC,
+      sourcefile: 'verify-sport-integrity-entry.ts',
+      loader: 'ts'
+    },
+    bundle: true,
+    format: 'iife',
+    write: false,
+    jsx: 'automatic',
+    alias: { '@': SRC },
+    plugins: [
+      stubPlugin({
+        '@tarojs/taro': 'taro',
+        '@tarojs/components': 'components',
+        react: 'react',
+        'react/jsx-runtime': 'jsxruntime',
+        '@/store/language': 'store',
+        '@/store/theme': 'theme',
+        '@/components/SafeImage': 'safeimage',
+        '@/services/healthConsent': 'health',
+        '@/services/cloudSync': 'cloud'
+      })
+    ],
+    nodePaths: [path.join(REPO, 'node_modules')],
+    logLevel: 'silent'
+  });
+  const sandbox = {
+    console: { log: () => {}, warn: () => {}, error: () => {}, info: () => {}, debug: () => {} },
+    process: { env: { TARO_ENV: 'h5' } },
+    TextDecoder,
+    TextEncoder,
+    Uint8Array,
+    ArrayBuffer,
+    Date,
+    Math,
+    JSON,
+    setTimeout,
+    clearTimeout
+  };
+  sandbox.globalThis = sandbox;
+  sandbox.__STORE__ = new Map();
+  sandbox.__TREE__ = [];
+  sandbox.__TOASTS__ = [];
+  sandbox.__MODALS__ = [];
+  sandbox.__DIDSHOW__ = [];
+  sandbox.__ROUTER__ = { params: {} };
+  sandbox.__RERENDER__ = null;
+  sandbox.__HEALTH_OK__ = true;
+  sandbox.__DICT__ = loadZhDict();
+  vm.createContext(sandbox);
+  vm.runInContext(built.outputFiles[0].text, sandbox, { filename: 'entry.iife.js' });
+  app = sandbox;
+} catch (err) {
+  t('编译运动页（esbuild + vm 真跑）', false, String(err && err.stack ? err.stack : err));
+}
+
+/* ───────────────────────── 渲染助手 ───────────────────────── */
+
+if (app) {
+  const SportPage = app.__SPORT_PAGE__;
+  const Sport = app.__SPORT__;
+
+  const hasClass = (cls, needle) => String(cls || '').split(/\s+/).includes(needle);
+  const findAllByClass = (needle) => app.__TREE__.filter((p) => hasClass(p.className, needle));
+
+  /**
+   * 取节点上的文字。
+   * ⚠️ __TREE__ 里存的是 **props 对象**（不是元素）⇒ props 自己就有 children，
+   *    没有 .props 字段。漏了这一支 ⇒ 永远取到空串（实测踩过：subtitle 取到 ""）。
+   */
+  const textOf = (node) => {
+    if (node === null || node === undefined) return '';
+    if (typeof node === 'string' || typeof node === 'number') return String(node);
+    if (Array.isArray(node)) return node.map(textOf).join('');
+    if (typeof node === 'object') {
+      if (node.props) return textOf(node.props.children);
+      if ('children' in node) return textOf(node.children);
+      return '';
+    }
+    return '';
+  };
+
+  /**
+   * 渲染一页并返回可查询的树。
+   * ⚠️ `rerender` **不重置 hooks**（重置会把 useState 的值清掉 ⇒ 点「最近一次」
+   *    后 view 又回到 home，进不了详情视图）。只有 renderPage() 才重置。
+   */
+  const renderPage = () => {
+    app.__TREE__ = [];
+    app.__DIDSHOW__ = [];
+    app.__resetHooks();
+    let renders = 0;
+    const render = () => {
+      renders += 1;
+      if (renders > 200) {
+        throw new Error('渲染次数超过 200 —— 疑似无限重渲染（多半是 setState 在渲染期被调用）');
+      }
+      app.__TREE__ = [];
+      app.__beginRender();
+      SportPage({});
+    };
+    app.__RERENDER__ = () => render();
+    render();
+    const initial = app.__DIDSHOW__.slice();
+    app.__DIDSHOW__ = [];
+    for (const cb of initial) cb();
+    return {
+      render,
+      findAllByClass,
+      findByClass: (n) => findAllByClass(n)[0] || null,
+      /** 页面里所有可见文字拼起来（用于「界面上没出现某句」这类断言）。 */
+      allText: () => app.__TREE__.map((p) => textOf(p)).join('\n')
+    };
+  };
+
+  const readRuns = () => {
+    const raw = app.__STORE__.get('sportRuns');
+    if (!raw) return [];
+    try {
+      const o = JSON.parse(raw);
+      return Array.isArray(o.data) ? o.data : [];
+    } catch {
+      return [];
+    }
+  };
+  const putRuns = (arr) => app.__STORE__.set('sportRuns', JSON.stringify({ data: arr }));
+
+  /* ═══════════════ SI-1：两条落库路径产出同一条记录 ═══════════════ */
+
+  /**
+   * 造一条"暂停进行中、已跑 40 秒、定位已拿到 100 米"的会话，
+   * 然后分别走【显式结束】与【离开页面自动保存残段】两条路径，比对落库结果。
+   *
+   * 模拟手法：直接调 data/sport.ts 的 buildRunRecord —— 但**参数由页面自己组装**，
+   * 所以「两条路径参数是否一致」必须看页面源码的接线，而不是只看纯函数。
+   * 这里分两层断言：
+   *   (a) 纯函数层：buildRunRecord 的时长/距离口径（真调、真返回值）；
+   *   (b) 接线层：页面两条路径**都**调用 buildRunRecord 且都传了 pausedAt / geoOk
+   *       （缺一个 ⇒ 一条路径就会退回自己的旧算法 ⇒ 与 (a) 的统一口径脱节）。
+   */
+  const T0 = Date.UTC(2026, 0, 1, 8, 0, 0);
+  const build = Sport.buildRunRecord;
+
+  // (a) 纯函数层：时长扣掉「进行中」的暂停
+  const recPaused = build('r1', {
+    startedAt: T0,
+    endedAt: T0 + 100_000, // 过了 100 秒
+    pausedTotalMs: 0,
+    pausedAt: T0 + 60_000, // 其中 60 秒时开始暂停，且**至今没恢复**
+    distanceM: 100,
+    geoOk: true,
+    samples: []
+  });
+  t(
+    'SI-1a 暂停进行中时，时长只算活动段（100s − 40s 暂停 = 60s）',
+    recPaused !== null && recPaused.durationSec === 60,
+    recPaused ? `durationSec=${recPaused.durationSec}` : 'buildRunRecord 返回 null'
+  );
+  t(
+    'SI-1b 暂停进行中时仍算进距离（暂停不抹掉已测里程）',
+    recPaused !== null && recPaused.distanceKnown === true && recPaused.source === 'gps',
+    recPaused ? `known=${recPaused.distanceKnown} source=${recPaused.source}` : 'null'
+  );
+
+  // 已结束的暂停同样要扣
+  const recPausedDone = build('r2', {
+    startedAt: T0,
+    endedAt: T0 + 100_000,
+    pausedTotalMs: 40_000, // 已结束的暂停累计 40 秒
+    pausedAt: 0,
+    distanceM: 100,
+    geoOk: true,
+    samples: []
+  });
+  t(
+    'SI-1c 已结束的暂停同样从时长里扣掉（100s − 40s = 60s）',
+    recPausedDone !== null && recPausedDone.durationSec === 60,
+    recPausedDone ? `durationSec=${recPausedDone.durationSec}` : 'null'
+  );
+
+  // 距离未知 ⇒ distanceKnown=false / source='timer'（不许把 0 当成"测到的 0"）
+  const recNoGps = build('r3', {
+    startedAt: T0,
+    endedAt: T0 + 100_000,
+    pausedTotalMs: 0,
+    pausedAt: 0,
+    distanceM: 0,
+    geoOk: false,
+    samples: []
+  });
+  t(
+    'SI-1d 没拿到定位 ⇒ distanceKnown=false 且 source=timer',
+    recNoGps !== null && recNoGps.distanceKnown === false && recNoGps.source === 'timer',
+    recNoGps ? `known=${recNoGps.distanceKnown} source=${recNoGps.source}` : 'null'
+  );
+
+  // 拿到定位但原地没动 ⇒ 距离**已知**（0 公里），不是"未知"
+  const recZeroM = build('r4', {
+    startedAt: T0,
+    endedAt: T0 + 100_000,
+    pausedTotalMs: 0,
+    pausedAt: 0,
+    distanceM: 0,
+    geoOk: true,
+    samples: []
+  });
+  t(
+    'SI-1e 拿到定位但 0 米 ⇒ 距离已知（0 ≠ 未知）',
+    recZeroM !== null && recZeroM.distanceKnown === true && recZeroM.source === 'gps',
+    recZeroM ? `known=${recZeroM.distanceKnown} source=${recZeroM.source}` : 'null'
+  );
+
+  // 门槛：不足 30 秒不落库
+  const recTooShort = build('r5', {
+    startedAt: T0,
+    endedAt: T0 + 11_000,
+    pausedTotalMs: 0,
+    pausedAt: 0,
+    distanceM: 500,
+    geoOk: true,
+    samples: []
+  });
+  t(
+    'SI-1f 不足 30 秒的记录不落库（返回 null）',
+    recTooShort === null,
+    recTooShort ? `durationSec=${recTooShort.durationSec}` : 'null'
+  );
+
+  // (b) 接线层：页面两条路径都必须走 buildRunRecord，且都传全参数
+  const pageSrc = fs.readFileSync(path.join(SRC, 'pages', 'sport', 'index.tsx'), 'utf8');
+  const callSites = pageSrc.split('buildRunRecord(').length - 1;
+  t(
+    'SI-1g 页面有**两条**落库路径，且都调用 buildRunRecord（各一次）',
+    callSites === 2,
+    `buildRunRecord( 出现 ${callSites} 次（应为 2：显式结束 + 卸载残段）`
+  );
+  t(
+    'SI-1h 落库时传了 pausedAt（否则残段路径会漏扣进行中的暂停）',
+    /pausedAt:\s*pausedAtRef\.current/.test(pageSrc),
+    '找不到 pausedAt: pausedAtRef.current'
+  );
+  t(
+    'SI-1i 落库时传了 geoOk（否则两条路径的距离口径会分叉）',
+    /geoOk:\s*geoOkRef\.current/.test(pageSrc),
+    '找不到 geoOk: geoOkRef.current'
+  );
+  // 卸载残段的落库块单独取出来看（只看这一块，不扫全文 ——
+  // 全文里有 `Date.now() - startedAtRef.current - pausedTotalRef.current` 是**合法**的：
+  // GPS 采样点的相对时刻 t0，采样只在未暂停时发生 ⇒ 进行中的暂停恒为 0，两式等价。
+  const unmountStart = pageSrc.indexOf('() => () => {');
+  const unmountEnd = pageSrc.indexOf('\n    []', unmountStart);
+  const unmountBlock = unmountStart >= 0 && unmountEnd > unmountStart
+    ? pageSrc.slice(unmountStart, unmountEnd)
+    : '';
+  t(
+    'SI-1j 残段路径不再自己算时长（旧公式会把进行中的暂停算进去）',
+    unmountBlock !== '' &&
+      !/Math\.max\(0,\s*Math\.round\(\(Date\.now\(\)\s*-\s*startedAtRef\.current/.test(unmountBlock),
+    unmountBlock === '' ? '没找到卸载清理块' : '卸载块内仍有旧的手写时长公式'
+  );
+  t(
+    'SI-1k 残段路径不再自己判断距离可信（旧的 distanceKnown: dist > 0）',
+    unmountBlock !== '' && !/distanceKnown:\s*dist\s*>\s*0/.test(unmountBlock),
+    unmountBlock === '' ? '没找到卸载清理块' : '卸载块内仍有旧的 distanceKnown: dist > 0'
+  );
+
+  /* ═══════════════ SI-2：首页副标题对距离未知的记录 ═══════════════ */
+
+  // 造一条"距离未知"的记录放进 storage，渲染首页，看副标题说了什么。
+  const unknownRun = {
+    id: 'run_unknown',
+    startedAt: Date.UTC(2026, 0, 1, 18, 0, 0),
+    durationSec: 1680,
+    distanceM: 0,
+    distanceKnown: false,
+    samples: [],
+    source: 'timer'
+  };
+  putRuns([unknownRun]);
+  app.__STORE__.delete('sport-goal-km');
+  const pageUnknown = renderPage();
+  const subtitleUnknown = pageUnknown.findByClass('subtitle');
+  const subtitleText = subtitleUnknown ? textOf(subtitleUnknown) : '';
+  t(
+    'SI-2a 首页副标题**没有**把距离未知的记录说成 0.00 公里',
+    subtitleText !== '' && !subtitleText.includes('0.00'),
+    `subtitle="${subtitleText}"`
+  );
+  t(
+    'SI-2b 首页副标题如实说明「距离未记录」',
+    subtitleText.includes('距离未记录'),
+    `subtitle="${subtitleText}"`
+  );
+  t(
+    'SI-2c 首页副标题仍然报告了时长（用户至少知道跑了多久）',
+    subtitleText.includes('28:00'),
+    `subtitle="${subtitleText}"`
+  );
+
+  // 对照：距离**已知**的记录，副标题照旧报公里数（别把正常路径也改坏）
+  putRuns([
+    {
+      id: 'run_known',
+      startedAt: Date.UTC(2026, 0, 1, 18, 0, 0),
+      durationSec: 1680,
+      distanceM: 5020,
+      distanceKnown: true,
+      samples: [],
+      source: 'gps'
+    }
+  ]);
+  const pageKnown = renderPage();
+  const subtitleKnown = pageKnown.findByClass('subtitle');
+  const subtitleKnownText = subtitleKnown ? textOf(subtitleKnown) : '';
+  t(
+    'SI-2d 距离已知时副标题照旧报公里数（5.02 公里）',
+    subtitleKnownText.includes('5.02') && subtitleKnownText.includes('公里'),
+    `subtitle="${subtitleKnownText}"`
+  );
+  t(
+    'SI-2e 距离已知时副标题**不**说「距离未记录」',
+    !subtitleKnownText.includes('距离未记录'),
+    `subtitle="${subtitleKnownText}"`
+  );
+
+  // 完全没有记录时，副标题仍是空态文案
+  putRuns([]);
+  const pageEmpty = renderPage();
+  const subtitleEmpty = pageEmpty.findByClass('subtitle');
+  const subtitleEmptyText = subtitleEmpty ? textOf(subtitleEmpty) : '';
+  t(
+    'SI-2f 没有记录时副标题是空态文案（不是距离未记录）',
+    subtitleEmptyText.includes('还没有跑步记录') && !subtitleEmptyText.includes('距离未记录'),
+    `subtitle="${subtitleEmptyText}"`
+  );
+
+  /* ═══════════════ SI-3：详情页大号距离 ═══════════════ */
+
+  // 点进「最近一次」卡片 ⇒ 进详情视图，看深色卡的大号距离写了什么
+  putRuns([unknownRun]);
+  const pageDetail = renderPage();
+  const cards = pageDetail.findAllByClass('card');
+  const latestCard = cards.find((c) => textOf(c).includes('最近一次'));
+  t('SI-3a 能找到「最近一次」卡片（点击可进详情）', !!latestCard, `cards=${cards.length}`);
+  if (latestCard && typeof latestCard.onClick === 'function') {
+    latestCard.onClick();
+    // 点完重新渲染，但**不重置 hooks**（重置会让 view 回到 home，进不了详情）
+    pageDetail.render();
+    const detailPage = pageDetail;
+    const bigDist = detailPage.findByClass('distBig');
+    const bigText = bigDist ? textOf(bigDist) : '';
+    t(
+      'SI-3b 详情页大号距离对「距离未知」的记录显示「—」而不是 0.00',
+      bigText.trim() === '—',
+      `distBig="${bigText}"`
+    );
+    t(
+      'SI-3c 详情页大号距离**没有**出现 0.00 公里',
+      !bigText.includes('0.00'),
+      `distBig="${bigText}"`
+    );
+    // 轨迹卡（同一页）本来就显示「—」，两处口径必须一致
+    const routeAccent = detailPage.findByClass('cardAccent');
+    const routeText = routeAccent ? textOf(routeAccent) : '';
+    t(
+      'SI-3d 详情页轨迹卡与深色卡口径一致（都是「—」）',
+      routeText.trim() === '—' && bigText.trim() === '—',
+      `轨迹卡="${routeText}" 深色卡="${bigText}"`
+    );
+  }
+
+  /* ═══════════════ 汇总 ═══════════════ */
+  console.log('\n── 运动模块门禁（诚实边界与口径一致性） ──');
+  for (const c of cases) {
+    console.log(`  ${c.ok ? '✓' : '✗'} ${c.name}${c.ok || !c.detail ? '' : ` → ${c.detail}`}`);
+  }
+  const pass = cases.filter((c) => c.ok).length;
+  const fail = cases.length - pass;
+  console.log('\n' + '─'.repeat(58));
+  console.log(`PASS ${pass} / FAIL ${fail}（共 ${cases.length} 条断言）`);
+  console.log('─'.repeat(58) + '\n');
+  process.exit(fail > 0 ? 1 : 0);
+} else {
+  console.log('PASS 0 / FAIL 1（编译失败，见上方错误）');
+  process.exit(1);
+}

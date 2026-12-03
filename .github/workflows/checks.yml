@@ -245,6 +245,13 @@ jobs:
         # 30s 轮询仍把含 GPS 轨迹的 sportRuns 整包上传（敏感个人信息）。
         run: npm run verify:health-consent
 
+      - name: 运动模块口径与诚实边界回归
+        # 守三件用户看得见的事实：①「结束」与「离开页面自动保存残段」两条落库路径
+        # 产出同一条记录（时长都扣进行中的暂停、距离口径一致）；②首页副标题不把
+        # 「距离未知」说成 0.00 公里；③详情页大号距离对未知的显示「—」。
+        # 纯离线（esbuild 就地编译 + vm 真渲染页面 + 真读 localStorage 落库记录）。
+        run: npm run verify:sport-integrity
+
       - name: 偏好选位回归
         # 守的是「用户偏好真的改变**集合**，而不是只在已截断的 10 条里改顺序」：
         # 缓存池按 HOTSPOT_POOL_SIZE 扩宽、出口 selectForUser 按偏好 tag 保底选位。
@@ -394,6 +401,27 @@ jobs:
           npm run test:question-bank-progress
           npm run test:question-bank-import
           npm run test:mock-exam
+
+      - name: 历年真题索引门禁（结构 / 去重 / 直链形态 / 考点映射闭环）
+        # papers.json 是「只存链接」的索引，写坏了症状很安静：页面照样列卷，点下去 404。
+        # 这条门禁守数据形状（schema / qpCount / (y,m) 唯一 / 全站 URL 去重 /
+        # CAIE 直链的 host+路径模板一致 / CAIE 考点映射在题库闭集内）。
+        # **离线**跑：默认不发任何网络请求（外网抖动不该让 CI 变红）；
+        # 真要在线抽查用 `npm run verify:papers-links -- --live`。
+        run: npm run verify:papers-links
+
+      - name: 真题结构化数据门禁（schema / 题目闭合 / 评分标准完整 / 反例夹具）
+        # src/data/paperStructures.json 是「真题站内作答」的唯一题面来源：
+        # 形状写坏的症状很安静 —— 卷子照样列出来，进作答页才发现题目缺失或评分标准对不上。
+        # 这条门禁**零网络、零 python**（纯 Node 读 JSON + schema 校验 + 反例夹具），
+        # 直接进 CI 静态段；配套变异用例在 verify:mutation 里证明它能抓到回归。
+        run: npm run verify:paper-structures
+
+      - name: 真题站内作答与 AI 批改 行为门禁（解析 / 组卷 / 判分 / 越权拦截）
+        # esbuild 打包 src/services/paperExam.ts + paperAiGrading.ts 并**真的跑**一遍：
+        # 答题解析、得分汇总、AI 批改的分数与评分标准是否对得上、AI 返回不可用时的降级。
+        # 模型调用被桩掉 ⇒ 零网络、零额度；桩里的假结果与真实结果不一致时门禁必须红。
+        run: npm run verify:paper-exam
 
       - name: 键盘快捷键门禁（真值表 + 表自洽 + 接线）
         # 快捷键的缺陷不报错、不崩溃，只是「按了没反应」或「按了干别的事」：
@@ -647,6 +675,14 @@ jobs:
       - name: 学习与题库域门禁（学习页白屏 / SRS 反向删进度 / 每日配额 / 忘了的词不再出现 / 模拟考入口 / 模考重复记账 / 题库进度跨端合并 / 英文漏中文 / 题库改删）
         # 判别力自证：LEARN_SRC=<改动前的 src> 跑同一脚本必须 FAIL。
         run: npm run verify:learn-domain
+
+      - name: 语言学习 · 词汇记忆闭环门禁（还没记住⇒进复习队列 / 再来一轮不是空按钮 / 巩固轮不占额度 / 队列为空如实说明 / 本轮进度不重置 / 发音按钮）
+        # 判别力自证：LEARN_SRC=<改动前的 src> 跑同一脚本必须 FAIL
+        run: npm run verify:learn-words-loop
+
+      - name: 语言学习 · 教材与模块门禁（每语种多本教材 / 教材选择落盘且按语种分开 / 进度按教材分开 / 五个模块 / 写作判分 / 显式语法题）
+        # 判别力自证：LEARN_SRC=<改动前的 src> 跑同一脚本必须 FAIL
+        run: npm run verify:learn-textbook-modules
 
       - name: 数据库迁移门禁（v12：RLS / DDL / 幂等 / 列一致性）
         run: npm run verify:db-migrations

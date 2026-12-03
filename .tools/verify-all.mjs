@@ -172,13 +172,18 @@ const CI_EXEMPT = new Map([
   // 2026-11-03/04 新增的两条专项回归：都由 `verify:all` 默认执行，但 checks 工作流尚未接入。
   // 不接入不是遗漏 —— 它们依赖本仓库的 esbuild + .tools/stubs，CI 里另有全量静态门禁，
   // 重复接入只会让 CI 时间翻倍。登记为可核查的豁免。
-  ['verify:watchlist-sync', '专项静态回归（自选股删除同步），由 verify:all 覆盖'],
-  ['verify:account', '专项行为回归（换账号隔离，esbuild + stubs），由 verify:all 覆盖'],
-  ['verify:sync-delete', '专项行为回归（删除墓碑跨端生效，esbuild + stubs），由 verify:all 覆盖'],
-  ['verify:calendar-edit', '专项行为回归（日程编辑落库 + 回读校验，esbuild + stubs），由 verify:all 覆盖'],
-  ['verify:local-write', '专项行为回归（账本/购物/收藏写盘失败必须显式失败，stubs），由 verify:all 覆盖'],
-  ['verify:account-purge', '专项静态回归（v2 匿名收紧 / v3 注销清偿 SQL 与客户端接线），由 verify:all 覆盖'],
+    ['verify:watchlist-sync', '专项静态回归（自选股删除同步），由 verify:all 覆盖'],
+    ['verify:account', '专项行为回归（换账号隔离，esbuild + stubs），由 verify:all 覆盖'],
+    ['verify:sync-delete', '专项行为回归（删除墓碑跨端生效，esbuild + stubs），由 verify:all 覆盖'],
+    ['verify:calendar-edit', '专项行为回归（日程编辑落库 + 回读校验，esbuild + stubs），由 verify:all 覆盖'],
+    ['verify:local-write', '专项行为回归（账本/购物/收藏写盘失败必须显式失败，stubs），由 verify:all 覆盖'],
+    ['verify:account-purge', '专项静态回归（v2 匿名收紧 / v3 注销清偿 SQL 与客户端接线），由 verify:all 覆盖'],
     ['verify:content-safety', '专项行为回归（H5 AI 红线护栏 + 输入输出接线），由 verify:all 覆盖'],
+    // 2026-12-01：真题的三条新门禁**已接入** checks.yml 静态段
+    // （verify:papers-links / verify:paper-structures / verify:paper-exam）⇒ 不再豁免。
+    // 原先登记的豁免带「到期条件」，条件已在本分支内满足（checks.yml 本分支已在改），
+    // 若留着就是豁免表里躺着失效条目 ⇒ verify:parity 会判红。故此处删除。
+
     // 2026-11-27 新增：命中区**全量**扫描（26 页 × 6 档）。不接 CI 的理由是可核查的：
     //   一次 156 次探针、每次拉起一次真 Chrome ⇒ 实测约 20 分钟（2026-11-27 实测 19 分钟），
     //   远超 CI 单作业可接受的时长；checks 工作流里跑的是**默认集**

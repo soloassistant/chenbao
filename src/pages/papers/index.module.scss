@@ -246,6 +246,18 @@ $paper-active-ink: #a82c13;
   line-height: 1.4;
 }
 
+/* 仅原卷的卷：没有站内题目 ⇒ 只做状态说明（不可点），PDF 由同排「试卷」按钮直达 */
+.pdfOnlyTag {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  padding: 2rpx 10rpx;
+  border-radius: $radius-xs;
+  background: rgba(0, 0, 0, 0.04);
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+  line-height: 1.4;
+}
+
 .rowActions {
   display: flex;
   align-items: center;
@@ -360,5 +372,10 @@ $paper-active-ink: #a82c13;
   .actionGhost {
     background: var(--dm-bg-card);
     border-color: var(--dm-border);
+  }
+
+  // 仅原卷标签：浅底 rgba(0,0,0,.04) 在深色下等于没有底 ⇒ 换成深色卡底
+  .pdfOnlyTag {
+    background: var(--dm-bg-card);
   }
 }
