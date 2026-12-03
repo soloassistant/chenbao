@@ -900,6 +900,19 @@ function BriefingPage() {
     if (finishing) logActivity('✅', `完成待办：${title.slice(0, 14)}`);
   };
 
+  /**
+   * 点日程行 → 日历 tab（2026-12-03 巡检：同一列表里待办可点、日程点了没反应，
+   * 是明确的死区）。日历页默认选中「今天」，日程本来就在今天，因此无需传参；
+   * 编辑入口在日历页（点事件行可改时间/地点），不在这里重复造一套编辑器。
+   */
+  const handleOpenCalendar = () => {
+    // tabBar 页只能 switchTab（navigateTo 会直接抛错）
+    Taro.switchTab({ url: '/pages/calendar/index' }).catch(() => {
+      // 失败不静默：用户点了没反应会以为是应用卡死
+      Taro.showToast({ title: t('common.navFailed'), icon: 'none' });
+    });
+  };
+
   /** PRO 角标 / 免费档 CTA 点击：直达「会员中心」（2026-10-26 从「我的」页拆出） */
   const handleGoSubscribe = () => {
     Taro.navigateTo({ url: '/pages/membership/index' }).catch((err) => {
@@ -1674,7 +1687,7 @@ function BriefingPage() {
                       // 参考稿「当前/下一个」橙色竖条：只标真实算出的 nextEventToday
                       item.kind === 'event' && nextEventToday && item.id === nextEventToday.id && styles.eventItemNext
                     )}
-                    onClick={item.kind === 'todo' ? () => handleToggleTodo(item.id, item.title) : undefined}
+                    onClick={item.kind === 'todo' ? () => handleToggleTodo(item.id, item.title) : handleOpenCalendar}
                   >
                     <View className={styles.timeBlock}>
                       {/* 只有日期的待办没有时刻：显示「全天」而不是编造 00:00（2026-12-03 巡检） */}

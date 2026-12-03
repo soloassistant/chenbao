@@ -484,6 +484,8 @@ export const en: Record<LangKey, string> = {
   'community.sampleBadge': 'Sample',
   'community.sampleNote': 'Posts marked "Sample" are built-in display content, not real user posts.',
   'common.saveFailed': 'Failed to save, please try again',
+  // 页面跳转失败（tab 切换/路由异常）：不能静默 —— 用户点了没反应会以为卡死
+  'common.navFailed': 'Could not open the page, please retry',
   'community.postPlaceholder': 'Share today\'s progress, e.g. "mastered 10 words today"…',
   'community.postButton': 'Post',
   'community.postedH5': 'Published to your cloud account',
