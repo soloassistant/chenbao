@@ -10,8 +10,8 @@ export default [
     // 不截断：LLM 一次 dump 20 行就原样铺满页面（比价卡变价格墙，且放大错误链接面积）。
     label: '比价行不设上限（LLM 返回多少行就渲染多少行）',
     file: 'cloudfunctions/chat/index.js',
-    from: '  const rows = sanitizeCompareRows(parsed.rows).slice(0, MAX_COMPARE_ROWS);',
-    to: '  const rows = sanitizeCompareRows(parsed.rows);',
+    from: '  const rows = [...jdRows, ...llmRows].slice(0, MAX_COMPARE_ROWS);',
+    to: '  const rows = [...jdRows, ...llmRows];',
     cmd: 'node .tools/verify-price-compare.mjs'
   },
   {
@@ -42,7 +42,7 @@ export default [
     // 检索失败也扣次数 ⇒ 一次厂商故障把用户当天额度清零。
     label: '检索失败也扣次数（故障让用户买单）',
     file: 'cloudfunctions/chat/index.js',
-    from: '  if (raw !== null) {',
+    from: '  if (raw !== null || jdRows.length > 0) {',
     to: '  if (true) {',
     cmd: 'node .tools/verify-price-compare.mjs'
   },
