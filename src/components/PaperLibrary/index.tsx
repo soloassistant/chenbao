@@ -146,8 +146,23 @@ export default function PaperLibrary({ showHeader = true, onStartMock, onStartPa
     [t]
   );
 
-  const pickBoard = (id: string) => {
-    if (id === boardId) return;
+  /**
+   * 点考点 → 题库已按「体系 + 学科 + 知识点」筛好（2026-12-03）。
+   *
+   * 为什么不「按章节拆卷」：本组件只存第三方链接，不存 PDF、不解析题目（见文件头）。
+   * 所以这里做的不是拆题，而是把「这套卷考哪些考点」摊开，点一个就进题库按该考点练 ——
+   * 真题与章节练习据此连上，且不需要碰任何版权内容。
+   */
+  const openTagPractice = (tag: string) => {
+    if (!mockBinding) return;
+    Taro.navigateTo({
+      url: `/pages/questionBank/index?system=${encodeURIComponent(
+        mockBinding.examSystem
+      )}&subject=${encodeURIComponent(mockBinding.subject)}&tag=${encodeURIComponent(tag)}`
+    }).catch((err) => console.warn('[PaperLibrary] openTagPractice failed:', err));
+  };
+
+  const pickBoard = (id: string) => {    if (id === boardId) return;
     const next = PAPER_BOARDS.find((b) => b.id === id);
     if (!next) return;
     setBoardId(id);
@@ -241,6 +256,23 @@ export default function PaperLibrary({ showHeader = true, onStartMock, onStartPa
           ))}
         </View>
       </ScrollView>
+
+      {/* 覆盖的考点（2026-12-03）：点一个直接去题库按该考点练 ——
+          这是「按章节练真题」在不存卷、不解析题的前提下能做到的形态 */}
+      {mockBinding ? (
+        <View className={styles.tagBlock}>
+          <Text className={styles.tagBlockTitle}>
+            {t('papers.tagsTitle')} · {mockBinding.tags.length}
+          </Text>
+          <View className={styles.tagChips}>
+            {mockBinding.tags.map((tg) => (
+              <Text key={tg} className={styles.tagChip} onClick={() => openTagPractice(tg)}>
+                {tg}
+              </Text>
+            ))}
+          </View>
+        </View>
+      ) : null}
 
       {/* 组模拟卷：没有显式考点映射的单元组不了 —— 直接说清，不给假入口 */}
       {onStartMock ? (

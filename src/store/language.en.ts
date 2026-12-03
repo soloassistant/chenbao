@@ -304,6 +304,7 @@ export const en: Record<LangKey, string> = {
   'qb.tabPapers': 'Past papers',
   // Build a mock exam from a past paper
   'papers.mockStart': 'Build a mock exam from this unit syllabus',
+  'papers.tagsTitle': 'Topics covered — tap one to practise',
   'papers.mockUnsupported': 'No syllabus mapping for this unit yet — a mock exam would pull unrelated questions',
   // Start button on each paper row: the label must say what the tap actually does
   'papers.inlineStart': 'Answer in app',

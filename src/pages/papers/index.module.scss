@@ -309,6 +309,33 @@ $paper-active-ink: #a82c13;
 }
 
 /* 来源与版权：必须常驻，不是可折叠的说明 */
+/* 覆盖考点（2026-12-03）
+   真题不拆题（不存卷、不解析），但把「这套卷考哪些考点」摊开，
+   点一个就进题库按该考点练 —— 命中区用 mixin 扩到 44px，视觉仍保持小 chip。 */
+.tagBlock {
+  margin: $spacing-sm 0;
+}
+.tagBlockTitle {
+  display: block;
+  margin-bottom: 6rpx;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+.tagChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6rpx;
+}
+.tagChip {
+  @include hit-expand-min(44PX, 0);
+  padding: 6rpx 14rpx;
+  border-radius: 999rpx;
+  background: $color-bg-hover;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+  cursor: pointer;
+}
+
 .note {
   margin-top: $spacing-lg;
   padding: $spacing-md;
