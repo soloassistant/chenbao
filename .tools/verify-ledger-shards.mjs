@@ -50,7 +50,12 @@ const t = (name, ok, detail) => {
       det = det || String(e && e.message ? e.message : e);
     }
     if (value === true) det = det || '';
-    else if (typeof value !== 'string') {
+    // 返回字符串 = 失败原因。改前这里把字符串原样留在 value 里、detail 留空 ⇒
+    // 失败只打印断言名、**看不到为什么**（本文件新增的 9 条都是这种写法）。
+    else if (typeof value === 'string') {
+      det = det || value;
+      value = false;
+    } else {
       det = det || String(value);
       value = false;
     }

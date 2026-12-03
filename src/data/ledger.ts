@@ -492,7 +492,9 @@ export function updateEntry(
      *   现在最坏结果是「两片各留一份」，读侧 dedupeRecords 按 updatedAt 取新的 ⇒ 不丢也不重。
      */
     const newRecs = readShard(newKey);
-    if (!writeShard(newKey, [next, ...newRecs])) return null;
+    // 同片内不该有同 id：上次跨片失败可能在这片留下旧副本，顺手清掉，
+    // 否则每改一次就多一份（读侧去重挡住了统计错误，但存储会一直长）。
+    if (!writeShard(newKey, [next, ...newRecs.filter((r) => (r as { id?: unknown }).id !== id)])) return null;
     const oldRecs = readShard(foundKey);
     oldRecs.splice(foundIdx, 1);
     if (!writeShard(foundKey, oldRecs)) {

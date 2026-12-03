@@ -261,6 +261,9 @@ function LedgerPage() {
       setPickedCategory('');
       setNote('');
       setDate('');
+      // 2026-12-03：改完日期可能跨月 ⇒ 跟新增一样跳到这条账所在月份。
+      // 不跳的话，用户在 12 月视图把某笔改成 11 月，保存后它就「消失」了。
+      setViewMonth(updated.date.slice(0, 7));
       await reload();
       Taro.showToast({ title: t('ledger.edited'), icon: 'success' });
       return;
