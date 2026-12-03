@@ -58,41 +58,41 @@ const PALETTES: Record<TravelScene, Palette> = {
     skyTop: '#FFE9D6',
     skyBottom: '#FFD1AE',
     sun: '#FF9E5E',
-    far: '#E9B48C',
-    mid: '#B98A6B',
-    near: '#7E5D4A',
-    water: '#7FB3C6',
-    waterLine: '#A9CEDC'
+    far: '#DE9F70',
+    mid: '#A9704F',
+    near: '#6B4A38',
+    water: '#5E9BB3',
+    waterLine: '#9CC6D6'
   },
   mountain: {
     skyTop: '#E9F1E6',
     skyBottom: '#CFE0D2',
     sun: '#F2C57C',
-    far: '#A9C0AC',
-    mid: '#6F8F7B',
-    near: '#41604F',
-    water: '#8FB6A6',
-    waterLine: '#B7D2C4'
+    far: '#93B39B',
+    mid: '#5B7D68',
+    near: '#34503F',
+    water: '#7FAE9C',
+    waterLine: '#A9C9B9'
   },
   water: {
     skyTop: '#E6F0F7',
     skyBottom: '#C9DDEA',
     sun: '#F0B27A',
-    far: '#A9C2D4',
-    mid: '#7B9BB2',
-    near: '#4F6B80',
-    water: '#8FB6CE',
-    waterLine: '#B8D4E4'
+    far: '#93B5CB',
+    mid: '#62899F',
+    near: '#3F5C70',
+    water: '#74A5C2',
+    waterLine: '#A6C8DC'
   },
   city: {
     skyTop: '#F6EBE1',
     skyBottom: '#E6CFBE',
     sun: '#E89A63',
-    far: '#CBB2A2',
-    mid: '#8E7A6D',
-    near: '#5C4E45',
-    water: '#9FB0B8',
-    waterLine: '#C3D2D8'
+    far: '#C0A08B',
+    mid: '#7B6455',
+    near: '#4A3C33',
+    water: '#8FA2AC',
+    waterLine: '#B4C6CE'
   }
 };
 
@@ -121,16 +121,18 @@ function ridge(
   color: string,
   seedShift: number,
   opacity = 1
-): string {
+): { svg: string; peaks: Array<{ x: number; y: number }> } {
   const pts: string[] = [`0,${H}`];
+  const peaks: Array<{ x: number; y: number }> = [];
   const steps = 7;
   for (let i = 0; i <= steps; i += 1) {
     const x = (W / steps) * i;
     const y = baseY - Math.abs(Math.sin(i * 1.7 + seedShift + r() * 0.6)) * amp;
+    if (i > 0 && i < steps) peaks.push({ x, y });
     pts.push(`${x.toFixed(0)},${y.toFixed(0)}`);
   }
   pts.push(`${W},${H}`);
-  return `<polygon points="${pts.join(' ')}" fill="${color}" opacity="${opacity}"/>`;
+  return { svg: `<polygon points="${pts.join(' ')}" fill="${color}" opacity="${opacity}"/>`, peaks };
 }
 
 function coastScene(r: () => number, p: Palette): string {
@@ -147,8 +149,11 @@ function coastScene(r: () => number, p: Palette): string {
     `<rect x="0" y="0" width="${W}" height="${H}" fill="url(#sky)"/>`,
     CLOUDS(r),
     SUN(p, 486 + r() * 40, 82),
-    ridge(r, horizon - 26, 70, p.far, 1.2, 0.85),
+    ridge(r, horizon - 26, 70, p.far, 1.2, 0.85).svg,
     `<rect x="0" y="${horizon}" width="${W}" height="${H - horizon}" fill="${p.water}"/>`,
+    // 两只帆：给海面一个可识别的尺度参照，避免只剩三条色带
+    `<path d="M120 ${horizon} L120 ${horizon - 44} L146 ${horizon} Z" fill="${p.near}" opacity="0.85"/>`,
+    `<path d="M156 ${horizon} L156 ${horizon - 30} L176 ${horizon} Z" fill="${p.mid}" opacity="0.8"/>`,
     waves,
     `<path d="M0 ${H} Q 160 ${H - 46}, 340 ${H - 30} T 640 ${H - 58} L 640 ${H} Z" fill="${p.near}" opacity="0.9"/>`,
     `<path d="M0 ${H} Q 150 ${H - 26}, 330 ${H - 14} T 640 ${H - 34} L 640 ${H} Z" fill="${p.mid}" opacity="0.55"/>`
@@ -156,17 +161,17 @@ function coastScene(r: () => number, p: Palette): string {
 }
 
 function mountainScene(r: () => number, p: Palette): string {
+  const far = ridge(r, 250, 120, p.far, 0.4, 0.9);
   const snow = (cx: number, y: number, w: number): string =>
     `<polygon points="${cx - w},${y} ${cx},${y - w * 0.62} ${cx + w},${y}" fill="#FFFFFF" opacity="0.85"/>`;
   return [
     `<rect x="0" y="0" width="${W}" height="${H}" fill="url(#sky)"/>`,
     CLOUDS(r),
     SUN(p, 120 + r() * 60, 78),
-    ridge(r, 250, 120, p.far, 0.4, 0.9),
-    snow(150, 214, 26),
-    snow(420, 196, 32),
-    ridge(r, 300, 96, p.mid, 2.1, 0.95),
-    ridge(r, 350, 58, p.near, 3.4, 1),
+    far.svg,
+    ...far.peaks.slice(0, 2).map((pt) => snow(pt.x, pt.y + 4, 26)),
+    ridge(r, 300, 96, p.mid, 2.1, 0.95).svg,
+    ridge(r, 350, 58, p.near, 3.4, 1).svg,
     `<rect x="0" y="${H - 26}" width="${W}" height="26" fill="${p.near}" opacity="0.35"/>`
   ].join('');
 }
@@ -184,7 +189,7 @@ function waterScene(r: () => number, p: Palette): string {
     `<rect x="0" y="0" width="${W}" height="${H}" fill="url(#sky)"/>`,
     CLOUDS(r),
     SUN(p, 470 + r() * 50, 86),
-    ridge(r, horizon - 18, 84, p.far, 0.8, 0.9),
+    ridge(r, horizon - 18, 84, p.far, 0.8, 0.9).svg,
     `<rect x="0" y="${horizon}" width="${W}" height="${H - horizon}" fill="${p.water}"/>`,
     `<rect x="0" y="${horizon + 10}" width="${W}" height="8" fill="#FFFFFF" opacity="0.22"/>`,
     bridge,
