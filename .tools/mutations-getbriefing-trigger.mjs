@@ -61,7 +61,7 @@ export default [
       '            templateId,\n' +
       "            page: 'pages/briefing/index',\n" +
       '            data: {\n' +
-      '              thing1: { value: `你有 ${briefing.events.length} 个日程、${briefing.todos.length} 项待办` },\n' +
+      '              thing1: { value: pushPrefs.pushSummaryText(briefing, prefs) },\n' +
       "              time2: { value: user.briefingTime || '07:30' }\n" +
       '            }\n' +
       '          });\n' +
@@ -76,7 +76,7 @@ export default [
       '            templateId,\n' +
       "            page: 'pages/briefing/index',\n" +
       '            data: {\n' +
-      '              thing1: { value: `你有 ${briefing.events.length} 个日程、${briefing.todos.length} 项待办` },\n' +
+      '              thing1: { value: pushPrefs.pushSummaryText(briefing, prefs) },\n' +
       "              time2: { value: user.briefingTime || '07:30' }\n" +
       '            }\n' +
       '          });',
