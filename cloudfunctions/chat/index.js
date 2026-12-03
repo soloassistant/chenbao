@@ -1,6 +1,8 @@
 const cloud = require('wx-server-sdk');
 const crypto = require('crypto');
 const { callLLM, callLLMWebSearch } = require('./llm');
+// 京东联盟官方 API（唯一合规的「授权直连」价格源；未配置时 isConfigured=false，行为不变）
+const jdUnion = require('./jdUnion');
 // 长期记忆进入提示词前的统一处理（与 H5 侧 src/utils/memoryPrompt.ts 同口径）
 const { sanitizeMemoriesForPrompt, renderMemoryBlock } = require('./memoryPrompt');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
@@ -536,6 +538,10 @@ async function handlePriceCompare(event, openid) {
     };
   }
 
+  // 京东联盟与联网检索并行：联盟是官方实时价，检索补其它平台。
+  // 联盟未配置/失败都返回 []，**不阻断**检索；两条都拿不到才走诚实降级。
+  const jdTask = jdUnion.isConfigured() ? jdUnion.searchGoods(query) : Promise.resolve([]);
+
   let raw = null;
   try {
     raw = await callLLMWebSearch(
@@ -550,8 +556,9 @@ async function handlePriceCompare(event, openid) {
     console.warn('[chat] price compare web search failed:', err && err.message);
   }
 
-  // 只有真正调到 LLM 才记一次（检索失败/未配置不扣用户次数 —— 故障不该让用户买单）。
-  if (raw !== null) {
+  const jdRows = await jdTask;
+  // 只有真的取到东西才记一次（LLM 抛错且联盟也没结果 ⇒ 不扣用户次数）
+  if (raw !== null || jdRows.length > 0) {
     try {
       await markCompareUsed(openid);
     } catch (err) {
@@ -561,11 +568,17 @@ async function handlePriceCompare(event, openid) {
   }
 
   const parsed = parseCompareJson(raw);
-  const rows = sanitizeCompareRows(parsed.rows).slice(0, MAX_COMPARE_ROWS);
+  const rawLlmRows = sanitizeCompareRows(parsed.rows);
+  // 联盟有结果时丢掉检索里的京东行（官方实时价优先，避免同一平台两条不同价）
+  const llmRows = jdRows.length > 0 ? rawLlmRows.filter((r) => !/京东|jd/i.test(r.platform)) : rawLlmRows;
+  const rows = [...jdRows, ...llmRows].slice(0, MAX_COMPARE_ROWS);
+  const lowest = rows.reduce((best, r) => (!best || r.price < best.price ? r : best), null);
+  const llmReply = sanitizeShoppingReply(String(parsed.reply || ''), query);
   const reply =
-    rows.length > 0
-      ? sanitizeShoppingReply(String(parsed.reply || ''), query)
-      : sanitizeShoppingReply(COMPARE_UNAVAILABLE_REPLY, query);
+    rows.length === 0
+      ? sanitizeShoppingReply(COMPARE_UNAVAILABLE_REPLY, query)
+      : // 检索挂了但联盟有价时，也要给一句可读结论（不借用模型的空回复）
+        llmReply || `已取到 ${rows.length} 条价格，最低：${lowest.platform} ￥${lowest.price}。`;
 
   return {
     code: 0,
