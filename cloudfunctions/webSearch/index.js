@@ -1178,7 +1178,12 @@ async function consumeIntelQuota(usage) {
  *  两端同源（H5 的 src/utils/weather.ts 同一家），WEATHER_KEY / WEATHER_LOCATION 两个配置项
  *  整体下线，部署预检清单同步收窄。
  *  F21 语义保留：tripCity 走 geocoding 换坐标（与 H5 一致，只发城市名不发坐标）。
- *  WMO 码表与 src/utils/weather.ts、.tools/static-server.js 同表（三处手工同步，改一处要三处）。 */
+ *  WMO 码表与 src/utils/weather.ts、.tools/static-server.js 同表（三处手工同步，改一处要三处）。
+ *
+ *  2026-12-03：除 `text` 外补**结构化事实**（code/temp/min/max/precip/apparent/wind）。
+ *  为什么：英文模式要按语言生成文案、图标要随天气码变、穿衣建议要用体感温度 ——
+ *  这些都需要事实而不能靠解析中文整句。`text` 保留给尚未更新的旧客户端（小程序已发布版本），
+ *  新客户端读结构化字段、缺字段时回退 text。 */
 const WMO_TEXT = {
   0: '晴', 1: '多云', 2: '多云', 3: '阴', 45: '雾', 48: '雾',
   51: '毛毛雨', 53: '毛毛雨', 55: '毛毛雨', 56: '冻毛毛雨', 57: '冻毛毛雨',
@@ -1188,44 +1193,82 @@ const WMO_TEXT = {
   95: '雷阵雨', 96: '雷阵雨伴冰雹', 99: '雷阵雨伴冰雹'
 };
 
-async function getWeather(tripCity) {
+/** 城市名清洗：去控制字符、trim、截断 12 字（与 geocoding 查询口径一致）。
+ *
+ * 为什么需要：城市名来自客户端 `event.city`（小程序端用户设的城市只存本机 storage，
+ * 云函数读不到 H5 的 user_kv），属**用户可控入参**。它只会拼进 Open-Meteo 的 query
+ * （已 encodeURIComponent，host 固定），但长度与控制字符必须有界 —— 否则脏串会被写进
+ * briefings 的天气缓存、并进入日志。
+ */
+function sanitizeCity(raw) {
+  if (typeof raw !== 'string') return '';
+  return raw
+    .replace(/[\u0000-\u001f\u007f]/g, '')
+    .trim()
+    .slice(0, 12);
+}
+
+async function getWeather(tripCity, city) {
   try {
+    // 城市优先级：次日外地行程（服务端算出的 tripCity）> 用户设置的城市 > 北京。
+    // 2026-12-03：原来只认 tripCity，没有行程就永远是北京 —— 用户在偏好里设的城市
+    // 在小程序端完全不生效（H5 走本机直连所以没这个问题）。现在由 getBriefing 把
+    // 用户城市透传进来（见 event.city 的清洗）。
+    const trip = sanitizeCity(tripCity);
+    const home = sanitizeCity(city);
+    const target = trip || home;
     // 默认北京（纬度,经度）；Open-Meteo 的参数顺序是 latitude 在前 —— 和风的 location 是「经度,纬度」，别照抄
     let lat = 39.92;
     let lng = 116.41;
     let label = '北京';
-    if (tripCity) {
+    if (target) {
       const geoRaw = await fetchText(
-        `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(String(tripCity).slice(0, 12))}&count=1&language=zh`
+        `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(target)}&count=1&language=zh`
       );
       const hit = (JSON.parse(geoRaw).results || [])[0];
       if (!hit) {
-        console.warn('[webSearch] weather geocode empty:', tripCity);
+        // 城市查不到就返回 null（前端显示「天气不可用」），**不回退北京** ——
+        // 静默拿北京天气冒充用户城市，正是这次要修的那个 bug。
+        console.warn('[webSearch] weather geocode empty:', target);
         return null;
       }
       lat = hit.latitude;
       lng = hit.longitude;
-      label = hit.name || tripCity;
+      label = hit.name || target;
     }
     const raw = await fetchText(
       `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}` +
-        '&current_weather=true&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1'
+        '&current=temperature_2m,weather_code,apparent_temperature,wind_speed_10m' +
+        '&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max' +
+        '&timezone=auto&forecast_days=1'
     );
     const data = JSON.parse(raw);
-    const cw = data.current_weather;
-    if (!cw || typeof cw.temperature !== 'number') {
-      console.warn('[webSearch] weather bad response: no current_weather');
+    const cur = data.current || {};
+    // 温度是硬前提：拿不到就是这次失败，返回 null 走降级，绝不编 0°C
+    if (typeof cur.temperature_2m !== 'number') {
+      console.warn('[webSearch] weather bad response: no current.temperature_2m');
       return null;
     }
-    const desc = WMO_TEXT[cw.weathercode] || '多云';
+    const desc = WMO_TEXT[cur.weather_code] || '多云';
     const dailyMin = data.daily && data.daily.temperature_2m_min;
     const dailyMax = data.daily && data.daily.temperature_2m_max;
+    const dailyPrecip = data.daily && data.daily.precipitation_probability_max;
     const min = dailyMin && dailyMin.length > 0 ? Math.round(dailyMin[0]) : '?';
     const max = dailyMax && dailyMax.length > 0 ? Math.round(dailyMax[0]) : '?';
-    const prefix = tripCity ? `目的地${tripCity}：` : '';
+    const precipRaw = dailyPrecip && dailyPrecip.length > 0 ? dailyPrecip[0] : null;
+    const prefix = trip ? `目的地${trip}：` : '';
     return {
-      text: `${prefix}${label} ${desc}，当前 ${Math.round(cw.temperature)}°C，今日 ${min}~${max}°C`,
-      updateTime: new Date().toISOString()
+      text: `${prefix}${label} ${desc}，当前 ${Math.round(cur.temperature_2m)}°C，今日 ${min}~${max}°C`,
+      updateTime: new Date().toISOString(),
+      // ↓ 结构化事实（新客户端消费；旧客户端的 text 路径不受影响）
+      city: label,
+      code: typeof cur.weather_code === 'number' ? cur.weather_code : undefined,
+      temp: Math.round(cur.temperature_2m),
+      min: typeof min === 'number' ? min : null,
+      max: typeof max === 'number' ? max : null,
+      precip: typeof precipRaw === 'number' ? Math.round(precipRaw) : null,
+      apparent: typeof cur.apparent_temperature === 'number' ? Math.round(cur.apparent_temperature) : null,
+      wind: typeof cur.wind_speed_10m === 'number' ? Math.round(cur.wind_speed_10m) : null
     };
   } catch (err) {
     console.warn('[webSearch] weather failed:', err && err.message);
@@ -1766,6 +1809,18 @@ exports.main = async (event) => {
       return { code: 0, message: 'ok', data: items };
     }
 
+    if (action === 'weather') {
+      // 只取天气（2026-12-03 新增）：用户改了城市后，getBriefing 用它刷新当天已缓存晨报里的
+      // 天气，不碰 RSS、不写 AI 额度、不调 LLM —— 改城市不该顺带花掉一次 LLM 预算。
+      const openid = callerOpenid;
+      if (!openid) return { code: -1, message: 'no openid', data: null };
+      const weather = await getWeather(
+        (event && event.tripCity) || undefined,
+        (event && event.city) || undefined
+      );
+      return { code: 0, message: 'ok', data: { weather } };
+    }
+
     if (action === 'searchNews') {
       // F29 全网搜索：Bing News RSS 按关键词全网检索，结果带来源标注（合规）
       //
@@ -1942,9 +1997,10 @@ exports.main = async (event) => {
       const subscribed = isSubscribed(user);
 
       // 天气与资讯免费；LLM 摘要才计费，故仅 LLM 前消耗额度
-      // F21：getBriefing 传入 tripCity（次日外地行程）时切目的地天气
+      // F21：getBriefing 传入 tripCity（次日外地行程）时切目的地天气；
+      // 2026-12-03 起同时接受用户城市（event.city），没有行程时按用户城市取。
       const tripCity = (event && event.tripCity) || undefined;
-      const weather = await getWeather(tripCity);
+      const weather = await getWeather(tripCity, (event && event.city) || undefined);
 
       // 资讯统一走 getHotspotNews()：数据库共享缓存（hotspotCache，TTL 1 小时，全用户共用），
       // 避免每个用户每天首次打开都重新抓 10 个源；代价是情报最多滞后 1 小时

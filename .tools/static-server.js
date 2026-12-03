@@ -766,17 +766,37 @@ async function fetchWeather(city) {
 
     const fcRaw = await fetchText(
       'https://api.open-meteo.com/v1/forecast?latitude=' + loc.latitude + '&longitude=' + loc.longitude +
-      '&current_weather=true&daily=temperature_2m_max,temperature_2m_min,weather_code&timezone=auto&forecast_days=1'
+      // 2026-12-03：与 src/utils/weather.ts、cloudfunctions/webSearch 同口径 —— 用 current= 新接口，
+      // 取齐 体感/风速/降水概率，供前端生成图标与穿衣建议（旧 current_weather 没有这些字段）
+      '&current=temperature_2m,weather_code,apparent_temperature,wind_speed_10m' +
+      '&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=1'
     );
     const fc = JSON.parse(fcRaw);
-    const cw = fc.current_weather;
+    const cur = fc.current || {};
     const daily = fc.daily || {};
-    if (!cw) return { weather: null };
-    const desc = WMO[cw.weathercode] || '多云';
+    // 温度是硬前提，缺了就是这次失败（走磁盘兜底/降级），不编 0°C
+    if (typeof cur.temperature_2m !== 'number') return { weather: null };
+    const desc = WMO[cur.weather_code] || '多云';
     const min = daily.temperature_2m_min ? Math.round(daily.temperature_2m_min[0]) : '?';
     const max = daily.temperature_2m_max ? Math.round(daily.temperature_2m_max[0]) : '?';
-    const text = loc.name + ' ' + desc + '，当前 ' + Math.round(cw.temperature) + '°C，今日 ' + min + '~' + max + '°C';
-    const payload = { weather: { text, updateTime: new Date().toISOString() }, stale: false };
+    const text = loc.name + ' ' + desc + '，当前 ' + Math.round(cur.temperature_2m) + '°C，今日 ' + min + '~' + max + '°C';
+    const precipRaw = daily.precipitation_probability_max ? daily.precipitation_probability_max[0] : null;
+    const payload = {
+      weather: {
+        text,
+        updateTime: new Date().toISOString(),
+        // 结构化事实（新客户端按语言/天气码/体感渲染；旧客户端仍读 text）
+        city: loc.name,
+        code: typeof cur.weather_code === 'number' ? cur.weather_code : undefined,
+        temp: Math.round(cur.temperature_2m),
+        min: typeof min === 'number' ? min : null,
+        max: typeof max === 'number' ? max : null,
+        precip: typeof precipRaw === 'number' ? Math.round(precipRaw) : null,
+        apparent: typeof cur.apparent_temperature === 'number' ? Math.round(cur.apparent_temperature) : null,
+        wind: typeof cur.wind_speed_10m === 'number' ? Math.round(cur.wind_speed_10m) : null
+      },
+      stale: false
+    };
     weatherCache.set(city, { at: now, payload });
     diskWrite(`weather_${hash(city)}.json`, { at: now, payload });
     return payload;
