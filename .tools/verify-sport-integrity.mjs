@@ -714,8 +714,8 @@ if (app) {
 
   const mixedBrief = Sport.buildSportBrief([runThisWeek, runTimerOnly], 30, nowMs);
   t(
-    'SI-4d 周统计只算距离已知的记录（与运动页 weeklyStat 同口径）',
-    mixedBrief !== null && mixedBrief.weekCount === 1 && Math.abs(mixedBrief.weekKm - 5.02) < 1e-6,
+    'SI-4d 周统计：跑量只算距离已知，次数数**本周全部记录**（无距离的也算一次）',
+    mixedBrief !== null && mixedBrief.weekCount === 2 && Math.abs(mixedBrief.weekKm - 5.02) < 1e-6,
     mixedBrief ? `count=${mixedBrief.weekCount} km=${mixedBrief.weekKm}` : 'null'
   );
 
@@ -847,6 +847,29 @@ if (app) {
     '接线缺失：buildManualRun 或 ensureHealthConsent→saveRun'
   );
 
+  /* 2026-12-03 审计补的三条：都是实测复现过的缺陷，不是假想。 */
+  const morning = new Date(2026, 11, 3, 9, 0, 0).getTime(); // 12-03 上午 9 点
+  const sameDay = manual('m6', { dateIso: '2026-12-03', minutes: 30, km: 5 }, morning);
+  t(
+    'SI-6h 上午 9 点补录**今天**必须成功（曾被误判「未来」，早上跑完中午前补不了）',
+    !('error' in sameDay),
+    'error' in sameDay ? sameDay.error : 'accepted'
+  );
+
+  const tooLong = manual('m7', { dateIso: '2026-12-01', minutes: 3000, km: 5 }, morning);
+  t(
+    'SI-6i 时长超过 24 小时 ⇒ tooLong（手滑多打一个 0 不许毁统计）',
+    'error' in tooLong && tooLong.error === 'tooLong',
+    'error' in tooLong ? tooLong.error : 'accepted'
+  );
+
+  const tomorrow = manual('m8', { dateIso: '2026-12-04', minutes: 30, km: 5 }, morning);
+  t(
+    'SI-6j 真·未来日期仍然被拒（修 future 判定不能把闸门拆掉）',
+    'error' in tomorrow && tomorrow.error === 'future',
+    'error' in tomorrow ? tomorrow.error : 'accepted'
+  );
+
   /* ═══════════════ SI-7：首页重复数字合并（2026-12-03） ═══════════════
    * 原先「今日建议」和「本周目标」两张卡在同一屏重复说「还剩多少 / 完成百分之几」。
    * 合并成一张后要求：同一屏只出现一处剩余口径（「还剩」），不再有「还差」。 */
@@ -934,6 +957,44 @@ if (app) {
     'SI-8f 没有采样（补录/只有计时）⇒ 空数组，界面明说算不出',
     Sport.runSplits([], 5000).length === 0 && Sport.runSplits([{ t: 0, d: 0 }], 0).length === 0,
     '空输入未返回空'
+  );
+
+  // 2026-12-03 审计：采样跑到 3 km、记录总距只有 2.5 km 时，尾段必须按 2.5 km 插值。
+  const overSampled = [
+    { t: 0, d: 0 },
+    { t: 300, d: 1000 },
+    { t: 600, d: 2000 },
+    { t: 900, d: 3000 }
+  ];
+  const tailSplits = Sport.runSplits(overSampled, 2500);
+  const tail = tailSplits[tailSplits.length - 1];
+  t(
+    'SI-8h 尾段用时按总距插值（500 m 应为 150 秒，不是最后一个采样点的 300 秒）',
+    tailSplits.length === 3 && Math.abs(tail.distanceM - 500) < 1e-6 && Math.abs(tail.sec - 150) <= 2,
+    tail ? `tail=${Math.round(tail.distanceM)}m/${Math.round(tail.sec)}s` : 'no tail'
+  );
+
+  /* ═══════════════ SI-9：键盘可达（2026-12-03 审计） ═══════════════
+   * 审计发现：整页 pressableProps 用了 0 次 ⇒ Tab 键在运动页一个可操作元素都摸不到。
+   * 现在要求主要动作都带 role=button + data-pressable（ensureFocusable 只认这个标记）。 */
+  const pressableCount = (sportPageSrc.match(/pressableProps\(/g) || []).length;
+  t(
+    'SI-9a 运动页主要动作带 pressableProps（≥9 处：开始/暂停/结束/补录/全部/删除/保存/目标/放弃）',
+    pressableCount >= 9,
+    `pressableProps 出现 ${pressableCount} 次`
+  );
+  t(
+    'SI-9b 不再出现「有 onClick 但无 pressableProps」的裸按钮样式（textBtn / primaryBtn / pauseBtn / finishBtn）',
+    !/className=\{styles\.(primaryBtn|pauseBtn|finishBtn|textBtn)\} onClick=/.test(sportPageSrc),
+    '仍有裸按钮'
+  );
+  // ★ 2026-12-03 二次审计：上一轮只修了 9 个主操作，返回行 / 授权行 / 最近一次卡片 /
+  //   记录列表行仍然「点得到、Tab 摸不到」。改成**一一对应**的硬约束，不再靠人肉清单。
+  const onClickCount = (sportPageSrc.match(/onClick=/g) || []).length;
+  t(
+    'SI-9c 每个 onClick 都有对应 pressableProps（数量必须相等，不留漏网）',
+    onClickCount > 0 && onClickCount === pressableCount,
+    `onClick=${onClickCount} pressable=${pressableCount}`
   );
 
   /* ═══════════════ 汇总 ═══════════════ */

@@ -65,5 +65,47 @@ export default [
     from: "  return callFunction<Briefing>('getBriefing', city ? { city } : undefined).then(normalizeBriefingIds);",
     to: "  return callFunction<Briefing>('getBriefing').then(normalizeBriefingIds);",
     cmd: 'node .tools/verify-weather-view.mjs'
+  },
+  {
+    label: '详情缺温度的天不再跳过（缺失被 Math.round(null) 补成 0°C）',
+    file: 'src/utils/weatherDetail.ts',
+    from: '    if (typeof max !== \'number\' || typeof min !== \'number\') continue;',
+    to: '    if (false) continue;',
+    cmd: 'node .tools/verify-weather-view.mjs'
+  },
+  {
+    label: '降水判定阈值失效（「哪几天要带伞」永远是空）',
+    file: 'src/utils/weatherDetail.ts',
+    from: '  return list.filter((d) => (d.precipProb != null && d.precipProb >= threshold) || (d.precipSum != null && d.precipSum > 0));',
+    to: '  return list.filter((d) => d.precipProb != null && d.precipProb >= 101);',
+    cmd: 'node .tools/verify-weather-view.mjs'
+  },
+  {
+    label: '全干时摘要不再明说「暂无降水」（含糊成「天气不错」）',
+    file: 'src/utils/weatherDetail.ts',
+    from: "  if (rainy.length === 0) return '未来 15 天暂无降水';",
+    to: "  if (rainy.length === 0) return '天气不错';",
+    cmd: 'node .tools/verify-weather-view.mjs'
+  },
+  {
+    label: '「今天」那一行被写成「明天」（日期标签整体错位一天）',
+    file: 'src/utils/weatherDetail.ts',
+    from: "  if (index === 0) return lang === 'en' ? 'Today' : '今天';",
+    to: "  if (index === 0) return lang === 'en' ? 'Today' : '明天';",
+    cmd: 'node .tools/verify-weather-view.mjs'
+  },
+  {
+    label: '英文界面日期标签回退中文（Today/Sat 变成今天/周六）',
+    file: 'src/utils/weatherDetail.ts',
+    from: '  return (lang === \'en\' ? en : zh)[w];',
+    to: '  return zh[w];',
+    cmd: 'node .tools/verify-weather-view.mjs'
+  },
+  {
+    label: '非法日期不再回退，直接把 NaN 那行丢给界面',
+    file: 'src/utils/weatherDetail.ts',
+    from: '  if (w < 0) return date;',
+    to: "  if (w < 0) return 'NaN';",
+    cmd: 'node .tools/verify-weather-view.mjs'
   }
 ];

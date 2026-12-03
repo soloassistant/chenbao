@@ -360,13 +360,14 @@ const pageSrc = stripComments(read('src/pages/shopping/index.tsx'));
   ok('rows 为空时只显示诚实说明，不渲染空表', /rows\.length > 0 \?/.test(pageSrc) && /compareResult\.reply/.test(pageSrc));
   ok('H5 分支是诚实说明（不渲染输入框）', /isH5 \? \(\s*<Text className=\{styles\.compareNoteText\}>\{t\('shopping\.compareH5'\)\}/.test(pageSrc));
   ok('历史价入口调用 manmanbuyHistoryUrl（不自己拼 URL）', /manmanbuyHistoryUrl\(comparedLink\)/.test(pageSrc));
+  ok('比价卡写明「检索价可能滞后」（key 走不通，不能装作官方实时价）', /styles\.compareSourceNote[\s\S]{0,80}shopping\.compareSourceNote/.test(pageSrc));
   ok('没有商品链接时提示原因，不静默', /shopping\.compareHistoryNeedLink/.test(pageSrc));
 }
 
 const zh = read('src/store/language.ts');
 const en = read('src/store/language.en.ts');
 {
-  const keys = ['shopping.compareTitle', 'shopping.compareAdd', 'shopping.compareFail', 'shopping.compareH5'];
+  const keys = ['shopping.compareTitle', 'shopping.compareAdd', 'shopping.compareFail', 'shopping.compareH5', 'shopping.compareSourceNote'];
   ok('中文文案键齐全', keys.every((k) => zh.includes(`'${k}'`)), keys.filter((k) => !zh.includes(`'${k}'`)).join(','));
   ok('英文文案键同步（双语门禁）', keys.every((k) => en.includes(`'${k}'`)), keys.filter((k) => !en.includes(`'${k}'`)).join(','));
 }

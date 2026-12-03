@@ -833,6 +833,10 @@ const zh = {
   // 天气行的穿衣建议前缀（建议正文由 utils/weatherView 按温度分段生成，含带伞/温差提示）
   'briefing.weatherDress': '穿衣',
   'briefing.weatherStale': '天气为缓存数据，可能已过期',
+  'briefing.weatherDetail': '15 天预报',
+  'briefing.weatherDetailHint': '点天气看 15 天预报',
+  'briefing.weatherSource': '数据来源 Open-Meteo（境外服务），城市名与目的地坐标会发给它',
+  'briefing.weatherEmpty': '详情暂不可用，请稍后再试',
   'briefing.located': '已定位：',
   'briefing.locateDenied': '未授权定位，天气仍用当前城市',
   'briefing.locateFailBlocked': '定位权限已被系统拒绝，请在设置中开启',
@@ -1424,6 +1428,8 @@ const zh = {
   'shopping.compareLowest': '最低',
   'shopping.compareAdd': '加入清单',
   'shopping.compareHistory': '查历史价',
+  // 平台官方接口拿不到 key（2026-12-03 用户明确结论）⇒ 卡片必须说明这是检索价、可能滞后，不能装作实时价
+  'shopping.compareSourceNote': '价格为联网检索结果，可能滞后；下单前请点「来源」核对。',
   'shopping.compareHistoryNeedLink': '粘贴商品链接才能查历史价',
   'shopping.compareH5': 'H5 预览不支持 AI 比价，需用小程序',
 
@@ -1964,6 +1970,7 @@ const zh = {
   'sport.manualErrKm': '距离请填 0.1–200 公里，或留空',
   'sport.manualErrFuture': '不能补录未来的日期',
   'sport.manualErrDate': '日期格式不对',
+  'sport.manualErrLong': '时长不能超过 24 小时',
   'sport.splits': '分段配速',
   'sport.splitsCount': '{n} 段',
   'sport.splitsEmpty': '没有轨迹采样，算不出分段配速（补录或只有计时的记录）',
