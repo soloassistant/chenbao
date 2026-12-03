@@ -466,10 +466,13 @@ export const en: Record<LangKey, string> = {
   'learn.tapToFlip': 'Tap card for meaning & example',
   'learn.gotIt': 'Got it',
   'learn.notYet': 'Again',
-  'learn.sessionMastered': '{count}/{total} words mastered this round',
+  'learn.sessionMastered': '{count}/{total} words mastered',
   'learn.finishTitle': 'Round complete!',
   'learn.wordsMastered': 'words mastered',
   'learn.finishHint': 'Review again tomorrow to lock it in; keep your streak going',
+  'learn.roundDoneTitle': 'Round finished',
+  'learn.roundDoneHint': 'Retry just the ones you missed — faster than starting over',
+  'learn.retryMissed': 'Retry {n} missed',
   'learn.again': 'One more round',
   'learn.backCourses': 'Back to courses',
   'learn.recommendTitle': 'For you',
@@ -1398,7 +1401,7 @@ export const en: Record<LangKey, string> = {
   'readStreak.cleared': 'Briefing streak cleared',
   'mine.readStreakTitle': 'Briefing read streak',
   'mine.readStreakValue': '{n} days',
-  'learn.streakArchived': 'Learning streak (archived, no longer counts)',
+  'learn.streakArchived': 'This is your learning streak — separate from the briefing streak',
 
   /* ---- v2.1 · Habit auto-guard ---- */
   'habit.sectionTitle': 'Habit guard',

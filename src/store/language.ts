@@ -475,10 +475,13 @@ const zh = {
   'learn.tapToFlip': '点卡片查看释义与例句',
   'learn.gotIt': '记住了',
   'learn.notYet': '再看看',
-  'learn.sessionMastered': '本次已掌握 {count}/{total} 词',
+  'learn.sessionMastered': '本课已掌握 {count}/{total} 词',
   'learn.finishTitle': '这轮学完啦！',
   'learn.wordsMastered': '个单词已掌握',
   'learn.finishHint': '明天继续来复习一遍，记忆更牢固；连续打卡解锁更多内容',
+  'learn.roundDoneTitle': '这一轮过完了',
+  'learn.roundDoneHint': '没记住的词单独再练一遍，比重头学一遍更快',
+  'learn.retryMissed': '再练没记住的 {n} 个',
   'learn.again': '再学一轮',
   'learn.backCourses': '返回课程',
   'learn.recommendTitle': '为你推荐',
@@ -1454,7 +1457,7 @@ const zh = {
   'readStreak.cleared': '已清空晨报连续记录',
   'mine.readStreakTitle': '晨报连续阅读',
   'mine.readStreakValue': '{n} 天',
-  'learn.streakArchived': '学习连续（已归档，不再计入主连续）',
+  'learn.streakArchived': '这是学习连续天数，和晨报页的「连续读晨报」是两个数',
 
   /* ---- v2.1 · 习惯自动守护（增量 3）---- */
   'habit.sectionTitle': '习惯守护',
