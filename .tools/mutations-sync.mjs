@@ -23,9 +23,12 @@ export default [
     cmd: 'node .tools/verify-sync-conflict.mjs'
   },
   {
+    // 2026-12-02（按月分片）：'ledgerEntries' 已不再是同步键（它的数据住在分片里），
+    //   删它的标签不再被「每个 SYNC_KEYS 键都要有标签」抓住 ⇒ 锚点改到仍在同步的
+    //   'ledger-categories'（分片键的标签按**基键**取，基键标签仍在 ⇒ 分片显示正常）。
     label: '删掉一个同步键的中文标签',
     file: 'src/store/language.ts',
-    from: "  'sync.key.ledgerEntries': '记账条目',",
+    from: "  'sync.key.ledger-categories': '记账分类',",
     to: '',
     cmd: 'node .tools/verify-sync-conflict.mjs'
   }
