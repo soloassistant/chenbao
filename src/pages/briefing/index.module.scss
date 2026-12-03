@@ -569,6 +569,15 @@
   min-width: 0;
 }
 
+/* 天气文字是「点开 15 天预报」的入口 —— 命中区抬到 44PX（对比度/命中区门禁实测 23px）。
+   display:flex 让 min-height 真正生效，同时保持文字垂直居中。 */
+.weatherTap {
+  display: flex;
+  align-items: center;
+  min-height: 44PX;
+  cursor: pointer;
+}
+
 .locateBtn {
   flex-shrink: 0;
   // 2026-11-28（命中区门禁）：实测只有 25.6px 高 ⇒ 抬到 44PX

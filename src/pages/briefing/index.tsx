@@ -2023,7 +2023,11 @@ function BriefingPage() {
                 <View className={styles.digestItem}>
                   <View className={styles.weatherRow}>
                     {/* 图标随天气码变（原写死 🌤：下雪也显示晴间多云，与文字自相矛盾） */}
-                    <Text className={styles.digestText} onClick={openWeatherDetail}>
+                    <Text
+                      className={classnames(styles.digestText, styles.weatherTap)}
+                      onClick={openWeatherDetail}
+                      {...pressableProps(t('briefing.weatherDetailHint'))}
+                    >
                       {weatherIcon(weather.code)} {weatherLine}
                     </Text>
                     {/* C-02：定位入口双端开放（weapp 是主端，需可触达才可验证授权链路） */}
