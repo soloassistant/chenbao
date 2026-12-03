@@ -72,7 +72,7 @@ import { readPrefs } from '@/utils/prefs';
 // 天气展示收口（2026-12-03）：图标/文案/穿衣建议都从 weatherView 取，
 // 不在页面里各拼一套（英文模式曾因数据层写死中文而整句出中文）
 import { dressAdvice, formatWeatherLine, weatherIcon, weatherLabel, weatherSpeech } from '@/utils/weatherView';
-import { detailSummary, type WeatherDetailDay } from '@/utils/weatherDetail';
+import { detailSummary, dayLabelOf, type WeatherDetailDay } from '@/utils/weatherDetail';
 import { loadWeatherDetail } from '@/services/cloud';
 import shareCover from '@/assets/share-cover.png';
 // 穿衣行的衣服图标（128px 透明 PNG，构建时按 <10KB 规则内联为 base64）。
@@ -1275,15 +1275,29 @@ function BriefingPage() {
     const city = weather?.city;
     if (!city) return;
     setDetailOpen(true);
-    if (detailDays) return; // 同一次打开内不重复请求
     setDetailLoading(true);
+    setDetailDays(null); // 每次打开都重新拉：预报会变，留着上一次的就是拿旧数据充数
     void loadWeatherDetail(city)
       .then((days) => setDetailDays(days))
       .catch(() => setDetailDays(null))
       .finally(() => setDetailLoading(false));
-  }, [weather?.city, detailDays]);
+  }, [weather?.city]);
 
-  const closeWeatherDetail = useCallback(() => setDetailOpen(false), []);
+  const closeWeatherDetail = useCallback(() => {
+    setDetailOpen(false);
+    setDetailDays(null); // 关闭即丢弃，不在后台留一份「刚才那次的预报」
+  }, []);
+
+  /* 弹层打开时锁住 H5 背景滚动（遮罩是 fixed，但页面仍会被手指带着滚）。
+     小程序端没有 document，且原生页面滚动本来就不穿透弹层，跳过。 */
+  useEffect(() => {
+    if (!detailOpen || process.env.TARO_ENV !== 'h5') return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [detailOpen]);
 
   /** 点击导语内联引用 [n]：弹出对应条目来源（合规：来源必须可见；越界引用已被组件过滤） */
   const handleCiteClick = useCallback(
@@ -2504,9 +2518,9 @@ function BriefingPage() {
               <View className={styles.sheetBody}>
                 <Text className={styles.sheetSummary}>{detailSummary(detailDays, lang)}</Text>
                 <ScrollView className={styles.sheetList} scrollY>
-                  {detailDays.map((d) => (
-                    <View key={d.date} className={styles.dayRow}>
-                      <Text className={styles.dayDate}>{dayjs(d.date).format('M/D')}</Text>
+                  {detailDays.map((d, i) => (
+                    <View key={d.date} className={`${styles.dayRow} ${i === 0 ? styles.dayRowToday : ''}`}>
+                      <Text className={styles.dayDate}>{dayLabelOf(d.date, i, lang)}</Text>
                       <Text className={styles.dayIcon}>{weatherIcon(d.code)}</Text>
                       <Text className={styles.dayLabel}>{weatherLabel(d.code, lang)}</Text>
                       <Text className={styles.dayTemp}>

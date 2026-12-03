@@ -10,8 +10,6 @@
  * 本模块按这个口径取数，不假装有雷达图。
  */
 
-import { formatWeatherLine, type WeatherFacts } from './weatherView';
-
 const FETCH_TIMEOUT = 8000;
 
 export interface WeatherDetailDay {
@@ -117,8 +115,18 @@ export function detailSummary(list: WeatherDetailDay[], lang: 'zh' | 'en'): stri
   return `${peak.date} 降水概率最高（${peak.precipProb ?? '—'}%），共 ${rainy.length} 天有降水`;
 }
 
-/** 兼容旧口径的文案（详情弹层不直接用，留给分享/播报场景） */
-export function detailLine(day: WeatherDetailDay, lang: 'zh' | 'en'): string {
-  const facts: WeatherFacts = { city: '', code: day.code, temp: day.max, min: day.min, max: day.max };
-  return formatWeatherLine(facts, lang);
+/** 详情行的日期标签：前两行说「今天/明天」，其余说星期。
+ *
+ *  为什么不显示 M/D：15 天内不会跨月歧义，而「周五」比「12/5」更能回答
+ *  「这周末能不能出门」。日期本身已经在顶部标题的语境里。
+ */
+export function dayLabelOf(date: string, index: number, lang: 'zh' | 'en'): string {
+  const zh = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+  const en = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  if (index === 0) return lang === 'en' ? 'Today' : '今天';
+  if (index === 1) return lang === 'en' ? 'Tomorrow' : '明天';
+  const d = new Date(`${date}T00:00:00`);
+  const w = Number.isNaN(d.getTime()) ? -1 : d.getDay();
+  if (w < 0) return date;
+  return (lang === 'en' ? en : zh)[w];
 }

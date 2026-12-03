@@ -86,5 +86,26 @@ export default [
     from: "  if (rainy.length === 0) return '未来 15 天暂无降水';",
     to: "  if (rainy.length === 0) return '天气不错';",
     cmd: 'node .tools/verify-weather-view.mjs'
+  },
+  {
+    label: '「今天」那一行被写成「明天」（日期标签整体错位一天）',
+    file: 'src/utils/weatherDetail.ts',
+    from: "  if (index === 0) return lang === 'en' ? 'Today' : '今天';",
+    to: "  if (index === 0) return lang === 'en' ? 'Today' : '明天';",
+    cmd: 'node .tools/verify-weather-view.mjs'
+  },
+  {
+    label: '英文界面日期标签回退中文（Today/Sat 变成今天/周六）',
+    file: 'src/utils/weatherDetail.ts',
+    from: '  return (lang === \'en\' ? en : zh)[w];',
+    to: '  return zh[w];',
+    cmd: 'node .tools/verify-weather-view.mjs'
+  },
+  {
+    label: '非法日期不再回退，直接把 NaN 那行丢给界面',
+    file: 'src/utils/weatherDetail.ts',
+    from: '  if (w < 0) return date;',
+    to: "  if (w < 0) return 'NaN';",
+    cmd: 'node .tools/verify-weather-view.mjs'
   }
 ];

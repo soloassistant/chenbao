@@ -1486,10 +1486,23 @@
 }
 
 .dayDate {
-  width: 92rpx;
+  /* 120rpx：要容得下英文的「Tomorrow」（92rpx 会折行） */
+  width: 120rpx;
   font-size: $font-size-sm;
   color: $color-text-secondary;
   font-variant-numeric: tabular-nums;
+}
+
+/* 今天那一行：淡品牌底色 + 去掉分隔线，让「从哪天开始」一眼可见 */
+.dayRowToday {
+  background: rgba(255, 122, 69, 0.06);
+  border-bottom-color: transparent;
+  border-radius: $radius-xs;
+}
+
+.dayRowToday .dayDate {
+  color: $color-primary-strong;
+  font-weight: 600;
 }
 
 .dayIcon {
@@ -1537,4 +1550,26 @@
   font-size: $font-size-xs;
   color: $color-text-tertiary;
   line-height: $line-height-loose;
+}
+
+/* ── 桌面端：底部抽屉改成居中弹窗 ────────────────────────────────
+   1280px 下让一个 100% 宽的卡片贴着底边拉伸，像把手机面板放大了贴上去，
+   既浪费横向空间又压不住视觉重心。桌面改成居中、限宽、四角圆角。
+   768px 这个断点在小程序端不会命中（手机逻辑宽度远小于它），不影响小程序。 */
+@media (min-width: 768px) {
+  .sheetMask {
+    align-items: center;
+    justify-content: center;
+  }
+
+  .sheet {
+    max-width: 560px;
+    max-height: 78vh;
+    border-radius: $radius-tier-lg;
+    padding-bottom: $spacing-lg;
+  }
+
+  .sheetList {
+    max-height: 56vh;
+  }
 }

@@ -79,7 +79,7 @@ try {
   process.exit(2);
 }
 const { weatherIcon, weatherLabel, formatWeatherLine, dressAdvice, weatherSpeech, hasWeatherFacts } = wv;
-const { mapDaily, rainyDays, detailSummary } = wd;
+const { mapDaily, rainyDays, detailSummary, dayLabelOf } = wd;
 
 console.log('\n[1] 英文文案不残留中文（城市名除外）');
 {
@@ -236,6 +236,15 @@ console.log('\n[9] 15 天详情：逐日映射与降水摘要');
   assert('全干时英文摘要不含中文', !CJK.test(detailSummary(dry, 'en')), detailSummary(dry, 'en'));
   const wet = [{ date: '2026-12-07', code: 61, max: 9, min: 2, precipProb: 80, precipSum: 2 }];
   assert('有雨时摘要带日期与概率', detailSummary(wet, 'zh').includes('2026-12-07') && detailSummary(wet, 'zh').includes('80'), detailSummary(wet, 'zh'));
+
+  // 日期标签：前两行说今天/明天，其余说星期（2026-12-03 是周四）
+  assert('第 0 行是「今天」', dayLabelOf('2026-12-03', 0, 'zh') === '今天');
+  assert('第 1 行是「明天」', dayLabelOf('2026-12-04', 1, 'zh') === '明天');
+  assert('第 2 行起按真实星期算（12-05 是周六）', dayLabelOf('2026-12-05', 2, 'zh') === '周六', dayLabelOf('2026-12-05', 2, 'zh'));
+  assert('第 3 行跨到周日（12-06）', dayLabelOf('2026-12-06', 3, 'zh') === '周日', dayLabelOf('2026-12-06', 3, 'zh'));
+  assert('英文标签：Today / Tomorrow / Sat', dayLabelOf('2026-12-03', 0, 'en') === 'Today' && dayLabelOf('2026-12-04', 1, 'en') === 'Tomorrow' && dayLabelOf('2026-12-05', 2, 'en') === 'Sat');
+  assert('英文标签不含 CJK', !CJK.test(dayLabelOf('2026-12-05', 2, 'en')));
+  assert('非法日期回退原字符串（不显示 NaN）', dayLabelOf('not-a-date', 5, 'zh') === 'not-a-date');
 }
 
 console.log('\n[10] 详情链路的接线（源码级，防回退）');
