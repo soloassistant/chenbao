@@ -157,12 +157,41 @@ const CAIE_IGCSE_BIO_ALL = [
   'inheritance'
 ];
 
+/* ── IB（2026-12-03）──
+   数据来源：pastpaperprep.com 的页面索引（不是 PDF 直链，papers.json 里 ms 刻意留空）。
+   IB 的考纲颗粒度和别家不一样：Paper 1/2 覆盖整门课，Paper 3 只出高阶拓展题，
+   所以 P1/P2 映射全考纲，P3 只映射高阶那几块 —— 这不是「抽到就完事」的近似，是 IB 的实际结构。 */
+const IB_AA_ALL = [
+  'algebra',
+  'functions',
+  'sequences and series',
+  'complex numbers',
+  'vectors',
+  'trigonometry',
+  'statistics',
+  'probability',
+  'calculus',
+  'proof',
+  'binomial theorem',
+  'geometry'
+];
+/** AA HL 的 Paper 3：两道拓展长题，只落在高阶内容上 */
+const IB_AA_P3 = ['complex numbers', 'vectors', 'proof', 'calculus', 'statistics', 'probability'];
+const IB_PHYS_ALL = [
+  'mechanics',
+  'thermal physics',
+  'waves',
+  'electricity and magnetism',
+  'circular motion',
+  'atomic and nuclear physics',
+  'energy production'
+];
+
 /**
  * 显式映射表。
  * ⚠️ 只登记「单元名能唯一确定考点范围」的条目 —— 见文件头说明。
  */
-export const PAPER_EXAM_BINDINGS: Record<string, PaperExamBinding> = {
-  /* ── Edexcel 数学 ── */
+export const PAPER_EXAM_BINDINGS: Record<string, PaperExamBinding> = {  /* ── Edexcel 数学 ── */
   'edexcel/maths/P1': { examSystem: 'alevel', subject: 'mathematics', tags: EDEXCEL_PURE_1 },
   'edexcel/maths/P2': {
     examSystem: 'alevel',
@@ -376,7 +405,19 @@ export const PAPER_EXAM_BINDINGS: Record<string, PaperExamBinding> = {
   'cie/igcse-biology/P1': { examSystem: 'igcse', subject: 'biology', tags: CAIE_IGCSE_BIO_ALL },
   'cie/igcse-biology/P2': { examSystem: 'igcse', subject: 'biology', tags: CAIE_IGCSE_BIO_ALL },
   'cie/igcse-biology/P3': { examSystem: 'igcse', subject: 'biology', tags: CAIE_IGCSE_BIO_ALL },
-  'cie/igcse-biology/P4': { examSystem: 'igcse', subject: 'biology', tags: CAIE_IGCSE_BIO_ALL }
+  'cie/igcse-biology/P4': { examSystem: 'igcse', subject: 'biology', tags: CAIE_IGCSE_BIO_ALL },
+
+  /* ── IB：数学 AA HL ──
+     ⚠️ 题库里 IB 的题很少（math-aa 现仅 1 道），组卷会因题量不足而截断 ——
+     这是如实暴露，不是 bug；卷面本身（考纲范围）是对的。 */
+  'ib/math-aa-hl/P1': { examSystem: 'ib', subject: 'mathematics-aa', tags: IB_AA_ALL },
+  'ib/math-aa-hl/P2': { examSystem: 'ib', subject: 'mathematics-aa', tags: IB_AA_ALL },
+  'ib/math-aa-hl/P3': { examSystem: 'ib', subject: 'mathematics-aa', tags: IB_AA_P3 },
+
+  /* ── IB：物理 HL ── */
+  'ib/physics-hl/P1': { examSystem: 'ib', subject: 'physics', tags: IB_PHYS_ALL },
+  'ib/physics-hl/P2': { examSystem: 'ib', subject: 'physics', tags: IB_PHYS_ALL },
+  'ib/physics-hl/P3': { examSystem: 'ib', subject: 'physics', tags: IB_PHYS_ALL }
 };
 
 /**
