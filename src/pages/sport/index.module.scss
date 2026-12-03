@@ -78,11 +78,6 @@
   gap: $spacing-sm;
 }
 
-.cardMain {
-  flex: 1;
-  min-width: 0;
-}
-
 .cardLabel {
   font-size: $font-size-sm;
   color: $color-text-tertiary;
@@ -147,33 +142,6 @@
 /* 已同意时突出「可撤回」—— 撤回权必须比默认告知更显眼 */
 .healthRowOn {
   color: $color-primary-strong;
-}
-
-/* 完成度圆环：设计稿是「恢复良好 82」的绿色评分圈，
-   这里换成真实的本周完成度（见 index.tsx 里为什么不编生理评分）。 */
-.scoreCircle {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  width: 128rpx;
-  height: 128rpx;
-  border-radius: $radius-round;
-  background: rgba(0, 180, 42, 0.1);
-  // ⚠️ 原来用 $color-success(#00b42a) 压浅绿底，实测 2.5:1（大字号门槛 3.0、小字 4.5 都不到）。
-  // 完成度是"读数字"的信息，必须达标：加深到 #0a6b1c 后约 5.1:1。
-  color: #0a6b1c;
-}
-
-.scoreText {
-  font-size: 48rpx;
-  font-weight: $font-weight-semibold;
-  line-height: 128rpx;
-}
-
-.scoreUnit {
-  font-size: $font-size-sm;
-  margin-left: 2rpx;
 }
 
 /* ---------------- 主按钮 ---------------- */
@@ -516,7 +484,3 @@
   color: $color-primary-strong;
 }
 
-/* 深色：完成度数字用的是「压浅绿底」的深绿 #0a6b1c，暗色下变成深底深字 */
-:global(.theme-dark) .scoreCircle {
-  color: #7ee2a0;
-}

@@ -468,7 +468,7 @@ export default function SportPage() {
   }, [discard, view]);
 
   const pickGoal = useCallback(() => {
-    const options = [15, 20, 30, 40, 50];
+    const options = [10, 15, 20, 25, 30, 40, 50, 60, 80, 100];
     Taro.showActionSheet({ itemList: options.map((n) => `${n} km`) })
       .then((res) => {
         const km = options[res.tapIndex];
@@ -580,25 +580,6 @@ export default function SportPage() {
           <Text className={styles.title}>{headerTitle}</Text>
           <Text className={styles.subtitle}>{subtitle}</Text>
 
-          {/* 今日建议：设计稿这里是「恢复良好 82」的生理评分 —— H5 没有睡眠/心率/HRV，
-              拿不到就不编。同一个位置改成**本周完成度**，数字同样可一眼读到。 */}
-          <View className={styles.card}>
-            <View className={styles.cardRow}>
-              <View className={styles.cardMain}>
-                <Text className={styles.cardLabel}>{t('sport.adviceLabel')}</Text>
-                <Text className={styles.bigValue}>
-                  {advice.remainKm > 0
-                    ? t('sport.adviceRemain', { km: advice.remainKm.toFixed(1) })
-                    : t('sport.adviceOver')}
-                </Text>
-              </View>
-              <View className={styles.scoreCircle}>
-                <Text className={styles.scoreText}>{Math.round(advice.done * 100)}</Text>
-                <Text className={styles.scoreUnit}>%</Text>
-              </View>
-            </View>
-          </View>
-
           <View className={styles.primaryBtn} onClick={start}>
             <Text className={styles.primaryBtnText}>{t('sport.start')}</Text>
           </View>
@@ -648,7 +629,12 @@ export default function SportPage() {
             <View className={styles.progressTrack}>
               <View className={styles.progressFill} style={{ width: `${Math.round(advice.done * 100)}%` }} />
             </View>
-            <Text className={styles.cardFoot}>{t('sport.goalTap')}</Text>
+            {/* 完成百分比并进这张卡：原先另有一张「今日建议」卡把同一组数字（剩余 + 百分比）
+                又说了一遍，同一屏两个结论。合并后只留一处。 */}
+            <Text className={styles.cardFoot}>
+              {`${Math.round(advice.done * 100)}% · `}
+              {t('sport.goalTap')}
+            </Text>
           </View>
 
           {/* 最近一次 */}
