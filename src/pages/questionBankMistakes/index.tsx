@@ -14,7 +14,26 @@ import type { Question } from '@/types/questionBank';
 import type { ProgressEntry } from '@/data/questionBankProgress';
 import { createQuestionBankProgress } from '@/data/questionBankProgress';
 import { loadQuestionBank } from '@/data/questionBankQuery';
+import { runtimeIsEn } from '@/utils/langRuntime';
 import styles from '../questionBank/shared.module.scss';
+
+/**
+ * 页内双语字典（2026-12-03）。
+ *
+ * 为什么在这里而不是 src/store/language.ts：该文件当前由另一条线持有未提交改动。
+ * 内容要点：**错题做对后仍保留**是本模块的设计（见 questionBankProgress.ts 头注释），
+ * 但改前页面只字未提，学习页还写着「逐个消掉」⇒ 用户做对一遍发现它还在，只会认为坏了。
+ */
+const MISTAKE_TEXT: Record<'zh' | 'en', { note: string; lastCorrect: string }> = {
+  zh: {
+    note: '错题做对后不会自动消失：它留在这里供反复复习。标「上次做对」的题，表示你最近一次已经答对。',
+    lastCorrect: '上次做对'
+  },
+  en: {
+    note: 'Mistakes stay here for review even after you answer them correctly. “Last correct” means your latest attempt was right.',
+    lastCorrect: 'Last correct'
+  }
+};
 
 interface MistakeItem { entry: ProgressEntry; question: Question }
 type LoadState =
@@ -27,6 +46,7 @@ export default function QuestionBankMistakesPage() {
   const t = useT();
   const { theme } = useThemeStore();
   const [view, setView] = useState<LoadState>({ status: 'loading' });
+  const copy = MISTAKE_TEXT[runtimeIsEn() ? 'en' : 'zh'];
 
   const load = useCallback(() => {
     setView({ status: 'loading' });
@@ -95,6 +115,7 @@ export default function QuestionBankMistakesPage() {
           <Text className={styles.badge}>{t(`qb.system.${question.examSystem}`)}</Text>
           <Text className={styles.badge}>{question.subject}</Text>
           <Text className={styles.badge}>{t('qb.wrongTimes', { n: entry.wrongCount })}</Text>
+          {entry.lastCorrect ? <Text className={styles.badge}>✓ {copy.lastCorrect}</Text> : null}
           <Text className={styles.badge}>{t('qb.redo')}</Text>
         </View>
       </View>
@@ -112,6 +133,9 @@ export default function QuestionBankMistakesPage() {
       </View>
       {view.status === 'ready' && view.items.length > 0 ? (
         <Text className={styles.count}>{t('qb.count', { n: view.items.length })}</Text>
+      ) : null}
+      {view.status === 'ready' && view.items.length > 0 ? (
+        <Text className={styles.pageNote}>{copy.note}</Text>
       ) : null}
       {renderBody()}
     </View>

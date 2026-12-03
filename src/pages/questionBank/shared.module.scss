@@ -74,6 +74,16 @@
   }
 .chipActive { background: $color-brand-solid; color: #fff; }
 .count { display: block; margin-bottom: $spacing-sm; font-size: $font-size-xs; color: $color-text-tertiary; }
+/* 错题本页头说明（2026-12-03）：错题做对后不会自动消失，必须提前说清机制，
+   否则用户做对一遍发现它还在，会认为功能坏了。 */
+.pageNote {
+  display: block;
+  margin-bottom: $spacing-sm;
+  padding: 0 $spacing-xs;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  line-height: 1.6;
+}
 .card {
   margin-bottom: $spacing-sm;
   padding: $spacing-md;
@@ -147,6 +157,14 @@
   cursor: pointer;
 }
 .optionActive { border-color: $color-primary-strong; background: $color-bg-hover; }
+/* 判题后保留选项并标对错（2026-12-03）：正确项绿、用户选错项红。
+   只动边框/字色，不加底色 —— 底色在四套主题里语义不同，差一个变量就会在深色下变糊。 */
+.optionCorrect { border-color: $color-success; }
+.optionWrong { border-color: $color-error; }
+.optionCorrect .optionKey { color: $color-success; }
+.optionWrong .optionKey { color: $color-error; }
+.optionMark { flex: 0 0 auto; color: $color-success; font-weight: $font-weight-semibold; }
+.optionMarkWrong { flex: 0 0 auto; color: $color-error; font-weight: $font-weight-semibold; }
 .optionKey { flex: 0 0 auto; font-weight: $font-weight-semibold; color: $color-primary-strong; }
 .optionText { flex: 1; min-width: 0; font-size: $font-size-md; line-height: $line-height-normal; }
 .fillInput {
@@ -187,6 +205,10 @@
 .result { margin-top: $spacing-md; padding: $spacing-md; background: $color-bg-card; border: 1rpx solid $color-card-border; border-radius: $radius-lg; }
 .resultGood { display: block; font-size: $font-size-lg; font-weight: $font-weight-semibold; color: $color-success; }
 .resultBad { display: block; font-size: $font-size-lg; font-weight: $font-weight-semibold; color: $color-error; }
+/* 题量不足时的中性标题（2026-12-03）：不给「通过」也不给「未通过」，只说练习完成 */
+.resultPending { display: block; font-size: $font-size-lg; font-weight: $font-weight-semibold; color: $color-text-primary; }
+/* 题量不足的原因说明：必须在成绩旁边，不能藏在卷面说明里 */
+.resultNote { display: block; margin-top: $spacing-xs; font-size: $font-size-xs; color: $color-text-tertiary; line-height: 1.6; text-align: left; }
 .answerLine { display: flex; align-items: center; gap: $spacing-xs; margin-top: $spacing-sm; }
 .answerText { font-size: $font-size-md; }
 .explanation { display: block; margin-top: $spacing-xs; font-size: $font-size-sm; color: $color-text-secondary; line-height: $line-height-normal; }
