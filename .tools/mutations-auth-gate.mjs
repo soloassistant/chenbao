@@ -98,5 +98,14 @@ export default [
     from: '  --z-auth-gate: 1500;\n',
     to: '',
     cmd: 'node .tools/verify-auth-gate.mjs'
-  },
+  },,
+  {
+    // 验证中文案回退字面量 ⇒ A2e 新契约（键接线 + 无硬编码）必须抓住
+    label: 'i18n 验证中文案回退硬编码',
+    file: 'src/app.tsx',
+    from: "{t('auth.gateVerifying')}",
+    to: '正在验证登录状态…',
+    cmd: 'node .tools/verify-auth-gate.mjs'
+  }
+
 ];
