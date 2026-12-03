@@ -9,12 +9,14 @@ import {
   loadBudget as ledgerLoadBudget,
   loadCategories as ledgerLoadCategories,
   loadEntries as ledgerLoadEntries,
+  pruneLedgerTombstones as ledgerPruneTombstones,
   removeCategory as ledgerRemoveCategory,
   removeEntry as ledgerRemoveEntry,
   saveBudget as ledgerSaveBudget,
   updateCategory as ledgerUpdateCategory,
   updateEntry as ledgerUpdateEntry
 } from '@/data/ledger';
+import { getKeySyncTs } from './cloudSync';
 /** 导出结果四态（H5 真下载 / weapp 剪贴板降级 / 空数据 / 失败），
  *  双端能力差异的依据见 data/ledger.ts 的导出段注释 */
 import type { LedgerExportResult } from '@/data/ledger';
@@ -618,6 +620,16 @@ export interface LedgerAddPayload {
 
 export function apiLedgerInit(): void {
   ledgerEnsureCategories();
+  /**
+   * 2026-12-03：清理过期墓碑（>90 天且本机确认过同步）。
+   * 尽力而为 —— 清理失败绝不能把用户挡在记账页外面。
+   */
+  try {
+    const dropped = ledgerPruneTombstones(Date.now(), (key) => getKeySyncTs(key));
+    if (dropped > 0) console.warn(`[ledger] 清理过期墓碑 ${dropped} 条`);
+  } catch (e) {
+    console.warn('[ledger] 墓碑清理失败（不影响记账）', e);
+  }
 }
 export function apiLedgerEntries(): Promise<LedgerEntry[]> {
   return Promise.resolve(ledgerLoadEntries());

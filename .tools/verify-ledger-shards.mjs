@@ -101,7 +101,9 @@ globalThis.__ledger = {
   updateEntry: typeof updateEntry !== 'undefined' ? updateEntry : undefined,
   removeEntry: typeof removeEntry !== 'undefined' ? removeEntry : undefined,
   ensureCategories: typeof ensureCategories !== 'undefined' ? ensureCategories : undefined,
-  DEFAULT_CATEGORIES: typeof DEFAULT_CATEGORIES !== 'undefined' ? DEFAULT_CATEGORIES : []
+  DEFAULT_CATEGORIES: typeof DEFAULT_CATEGORIES !== 'undefined' ? DEFAULT_CATEGORIES : [],
+  pruneLedgerTombstones: typeof pruneLedgerTombstones !== 'undefined' ? pruneLedgerTombstones : undefined,
+  LEDGER_TOMBSTONE_TTL_MS: typeof LEDGER_TOMBSTONE_TTL_MS !== 'undefined' ? LEDGER_TOMBSTONE_TTL_MS : undefined
 };
 `;
 
@@ -449,6 +451,41 @@ t('历史分类被删的旧账仍可改金额（不因分类缺失被锁死）',
   }]);
   const u = L.updateEntry('lg_legacy', { amount: 15 });
   return (!!u && u.amount === 15) || `u=${JSON.stringify(u)}`;
+});
+
+/* 墓碑清理（2026-12-03，参照 Cassandra gc_grace：墓碑必须有宽限期） */
+const PRUNE_NOW = Date.parse('2026-12-03T12:00:00+08:00');
+const DAY = 24 * 60 * 60 * 1000;
+const seedTombstone = (id, deletedAt) => ({
+  id, deletedAt, date: dayIn(MONTH_NOW, 5)
+});
+
+t('过期墓碑（>90 天）且本机确认过同步 ⇒ 清掉，活条目不动', () => {
+  resetLedger();
+  const e = L.addEntry({ amount: 30, kind: 'expense', categoryId: 'cat_food', date: dayIn(MONTH_NOW, 3) });
+  if (!e) return 'addEntry 返回 null';
+  seed(month(MONTH_NOW), [seedTombstone('dead', PRUNE_NOW - 91 * DAY), e]);
+  const dropped = L.pruneLedgerTombstones(PRUNE_NOW, () => PRUNE_NOW);
+  const shard = get(month(MONTH_NOW)) || [];
+  return (dropped === 1 && shard.length === 1 && shard[0].id === e.id)
+    || `dropped=${dropped} 片内=${JSON.stringify(shard.map((r) => r.id))}`;
+});
+
+t('过期墓碑但**没确认过同步** ⇒ 宁可留着（安全闸）', () => {
+  resetLedger();
+  seed(month(MONTH_NOW), [seedTombstone('dead', PRUNE_NOW - 200 * DAY)]);
+  const dropped = L.pruneLedgerTombstones(PRUNE_NOW, () => PRUNE_NOW - 300 * DAY);
+  const shard = get(month(MONTH_NOW)) || [];
+  return (dropped === 0 && shard.length === 1 && typeof shard[0].deletedAt === 'number')
+    || `dropped=${dropped} 片内=${JSON.stringify(shard)}`;
+});
+
+t('墓碑未过期 ⇒ 不清（90 天窗口）', () => {
+  resetLedger();
+  seed(month(MONTH_NOW), [seedTombstone('fresh', PRUNE_NOW - 89 * DAY)]);
+  const dropped = L.pruneLedgerTombstones(PRUNE_NOW, () => PRUNE_NOW);
+  const shard = get(month(MONTH_NOW)) || [];
+  return (dropped === 0 && shard.length === 1) || `dropped=${dropped} 片内=${shard.length}`;
 });
 
 t('页面路径：分类被删的旧账，原样带 categoryId 也能改金额', () => {

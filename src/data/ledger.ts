@@ -541,6 +541,52 @@ export function removeEntry(id: string): boolean {
   return hit;
 }
 
+/**
+ * 墓碑保留期：90 天（2026-12-03）。
+ *
+ * 参照：Cassandra 的 `gc_grace_seconds` 默认 10 天 —— 那是「副本持续在线、由 repair
+ * 在窗口内补齐」的前提。我们的设备可能长期不开 App，所以取 90 天：超过 90 天没同步过的
+ * 设备本来也不该被当成权威副本（它连这 90 天里发生的删除都没见过）。
+ *
+ * 不清理的代价：墓碑永久累积，还会随分片同步传给别人（老客户端没有去重，就会看到复活）；
+ * 清理的代价：超期设备回来可能把已删的账推回来。Cassandra 拿同一个赌注换「删除最终生效」。
+ */
+export const LEDGER_TOMBSTONE_TTL_MS = 90 * 24 * 60 * 60 * 1000;
+
+/**
+ * 清理过期墓碑，返回丢弃条数。
+ *
+ * 两个条件**同时**满足才丢：
+ *   ① `now - deletedAt > ttlMs`；
+ *   ② `keySyncTs(分片键) >= deletedAt` —— 本机确认过这片在删除之后同步成功过。
+ * 只满足①就是纯拿时间赌运气；②把「这条删除已经离开本机、云端有」这件事钉死。
+ *
+ * 调用方负责传 `keySyncTs`（同步层的 `getKeySyncTs`）—— 数据层不 import 同步层，
+ * 否则云同步那套浏览器钩子会被拖进数据层，weapp 端也跟着变重。
+ */
+export function pruneLedgerTombstones(
+  now: number,
+  keySyncTs: (shardKey: string) => number,
+  ttlMs: number = LEDGER_TOMBSTONE_TTL_MS
+): number {
+  migrateLegacyEntries();
+  let dropped = 0;
+  for (const key of listShardKeys()) {
+    const recs = readShard(key);
+    if (!recs.some(isTombstoneRecord)) continue;
+    const confirmedAt = keySyncTs(key) || 0;
+    const kept = recs.filter((r) => {
+      if (!isTombstoneRecord(r)) return true;
+      if (now - r.deletedAt <= ttlMs) return true;
+      if (confirmedAt < r.deletedAt) return true;
+      dropped += 1;
+      return false;
+    });
+    if (kept.length !== recs.length) writeShard(key, kept);
+  }
+  return dropped;
+}
+
 /** 保存预算；storage 写失败返回 null（调用方必须提示，不能假装已保存）。 */
 export function saveBudget(budget: LedgerBudget): LedgerBudget | null {
   const out: LedgerBudget = {};

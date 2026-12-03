@@ -1016,6 +1016,17 @@ function writeMeta(meta: Record<string, number>) {
   rawSet(ownerKey(META_KEY), JSON.stringify(meta));
 }
 
+/**
+ * 某个 storage key 在本机的**最后确认同步时间**（ms）；没有记录返回 0。
+ *
+ * 2026-12-03：给账本墓碑清理当安全闸用 —— 只有「本机确认这片的删除已经同步出去」之后，
+ * 才敢在过期后丢掉墓碑。没有这条，清理就只是拿时间赌别台设备不会回来。
+ */
+export function getKeySyncTs(key: string): number {
+  const ts = readMeta()[key];
+  return typeof ts === 'number' && Number.isFinite(ts) ? ts : 0;
+}
+
 /** 读「上次成功推送的值哈希」表（2026-10-19 新增，旧版本没有此键 → 空表） */
 function readConfirm(): Record<string, string> {
   return rawGetJSON<Record<string, string>>(ownerKey(CONFIRM_KEY), {});
