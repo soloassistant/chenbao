@@ -673,6 +673,8 @@ export const en: Record<LangKey, string> = {
 
   'briefing.sectionToday': "Today's Schedule",
   'briefing.sectionTodo': 'To-dos',
+  // 只有日期、没有时刻的待办在时间线里的占位（不编造 00:00）
+  'briefing.allDay': 'All day',
   'briefing.favToTodo': 'Add as to-do',
   'briefing.favToTodoDone': 'Added',
   'briefing.favToTodoDup': 'Already in to-dos',

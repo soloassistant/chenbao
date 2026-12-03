@@ -691,6 +691,8 @@ const zh = {
 
   'briefing.sectionToday': '今日日程',
   'briefing.sectionTodo': '待办',
+  // 只有日期、没有时刻的待办在时间线里的占位（不编造 00:00）
+  'briefing.allDay': '全天',
   'briefing.favToTodo': '转为待办',
   'briefing.favToTodoDone': '已加入待办',
   'briefing.favToTodoDup': '已经在待办里了',

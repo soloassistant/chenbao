@@ -15,13 +15,32 @@ import { runtimeIsEn } from './langRuntime';
  * 这样「头部说的每句话」都有数据依据，且跟随语言切换。
  */
 
-/** 格式化事件时间显示：今天/明天/X月X日 HH:mm */
+/**
+ * 是否「只有日期、没有时刻」（`YYYY-MM-DD`）。
+ *
+ * 为什么需要（2026-12-03 晨报日程块巡检）：AI 提取的待办 `dueDate` 只到日
+ * （aiSchema `optionalDate` 只接受 `YYYY-MM-DD`），而日程始终带时刻。
+ * 用 `dayjs(...).format('HH:mm')` 直接显示会得到 **00:00** ——
+ * 用户看到「00:00 交周报」，并因此把它排到当天第一场会议之前。
+ * 收口放在这里：所有按时间显示待办的地方（晨报/日历/搜索/TTS）共用同一判据。
+ */
+export function isDateOnly(time: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(String(time || '').trim());
+}
+
+/** 格式化事件时间显示：今天/明天/X月X日 HH:mm；只有日期的待办不带时刻（「今天」而不是「今天 00:00」） */
 export function formatEventTime(time: string): string {
   const d = dayjs(time);
   if (!d.isValid()) return time;
   const en = runtimeIsEn();
   const today = dayjs().startOf('day');
   const diff = d.diff(today, 'day');
+  // 无时刻 ⇒ 不编造 00:00（见 isDateOnly 注释）
+  if (isDateOnly(time)) {
+    if (diff === 0) return en ? 'Today' : '今天';
+    if (diff === 1) return en ? 'Tomorrow' : '明天';
+    return d.format(en ? 'MMM D' : 'M月D日');
+  }
   const hm = d.format('HH:mm');
   if (diff === 0) return en ? `Today ${hm}` : `今天 ${hm}`;
   if (diff === 1) return en ? `Tomorrow ${hm}` : `明天 ${hm}`;

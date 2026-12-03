@@ -91,6 +91,17 @@
   margin-bottom: $spacing-xs;
 }
 
+/* 问候语下的事实副行（接下来哪条 / 已结束 / 剩 N 个待办）
+   2026-12-03：原来这段事实拼在 .greeting 里，长日程名下实测 5 行 212px ⇒ 单独一行 + 省略，
+   保证标题恒为一行、今日日程回到首屏。 */
+.headerSubline {
+  display: block;
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+  margin-bottom: $spacing-xs;
+  @include text-ellipsis;
+}
+
 .dateRow {
   display: flex;
   align-items: center;
@@ -432,6 +443,12 @@
   color: $color-text-muted;
   // 大字号/英文环境下 "HH:mm" 不折行成「14:」/「30」两行
   white-space: nowrap;
+}
+
+/* 「全天」占位：只有日期没有时刻的待办（不编造 00:00）。
+   字号降一档，避免 96rpx 时间列在英文 "All day" 下被顶宽。 */
+.timeAllDay {
+  font-size: $font-size-xs;
 }
 
 .eventBody {
