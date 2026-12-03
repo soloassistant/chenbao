@@ -100,6 +100,9 @@ function LearnPage() {
   const uiLang = useLanguageStore((s) => s.lang);
   const theme = useThemeStore((s) => s.theme);
   const { resolved } = useThemeMode();
+  // 深色卡片上 accent 对比度不够（实测 2.87–3.17:1），文字用 accentDark；边框/底色仍用 accent
+  const accentText = (l: { accent: string; accentDark?: string }) =>
+    resolved === 'dark' ? l.accentDark || l.accent : l.accent;
   const [langId, setLangId] = useState<LearnLangId>(() => readLearnStore().activeLang || 'en');
   // 只需 setStore 触发重渲染（渲染数据走 getLangStats/getCourseProgress 直读工具层）；store 值本身不使用
   const [, setStore] = useState<LearnStore>(() => readLearnStore());
@@ -482,7 +485,7 @@ function LearnPage() {
                     >
                       <Text
                         className={styles.textbookName}
-                        style={active ? { color: lang.accent } : undefined}
+                        style={active ? { color: accentText(lang) } : undefined}
                       >
                         {uiLang === 'en' ? b.nameEn : b.name}
                       </Text>
@@ -562,7 +565,7 @@ function LearnPage() {
                       >
                         <Text
                           className={styles.wordBookRowName}
-                          style={active ? { color: lang.accent } : undefined}
+                          style={active ? { color: accentText(lang) } : undefined}
                         >
                           {uiLang === 'en' ? b.nameEn : b.name}
                         </Text>

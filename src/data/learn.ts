@@ -165,6 +165,8 @@ export interface LearnLang {
   /** 英文界面下的语种名（中文 name 只用于 zh） */
   nameEn: string;
   accent: string;
+  /** 深色卡片上的文字色：accent 按浅底选（5.x:1），深底会掉到 3.x:1 */
+  accentDark?: string;
   /** 该语种下的教材（第一本是默认教材） */
   textbooks: LearnTextbook[];
 }
@@ -222,6 +224,7 @@ export const LEARN_LANGS: LearnLang[] = [
     name: '英语',
     nameEn: 'English',
     accent: '#2F6DB5', // 文字色 5.4:1（原 #4A90D9 仅 3.15:1，作 levelName/recBadge 文字不达 AA）
+    accentDark: '#A8C4FF', // 深底 8.9:1
     textbooks: [
       {
         id: 'en-basic',
@@ -357,6 +360,7 @@ export const LEARN_LANGS: LearnLang[] = [
     name: '日语',
     nameEn: 'Japanese',
     accent: '#C7394A', // 文字色 5.3:1（原 #E8636F 仅 3.4:1）
+    accentDark: '#FFB4B8', // 深底 8.2:1
     textbooks: [
       {
         id: 'ja-basic',
@@ -492,6 +496,7 @@ export const LEARN_LANGS: LearnLang[] = [
     name: '韩语',
     nameEn: 'Korean',
     accent: '#5B4FC4', // 文字色 5.7:1（原 #7C6FE0 仅 4.2:1）
+    accentDark: '#C9C0FF', // 深底 8.4:1
     textbooks: [
       {
         id: 'ko-basic',
