@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { View, Text, Textarea, Input, Button } from '@tarojs/components';
-import Taro from '@tarojs/taro';
+import Taro, { useDidShow } from '@tarojs/taro';
 import dayjs from 'dayjs';
 import classnames from 'classnames';
 import EmptyState from '@/components/EmptyState';
 import DemoDataHint from '@/components/DemoDataHint';
 import SafeImage from '@/components/SafeImage';
-import { apiExtract, apiConfirmItem, apiGetBriefing, apiChat, apiLedgerAdd, apiShoppingAdd, type WorkAction } from '@/services/api';
+import { apiExtract, apiConfirmItem, apiGetBriefing, apiChat, apiLedgerAddBill, apiShoppingAdd, type WorkAction } from '@/services/api';
 import { useUserStore } from '@/store/user';
 import { brandVars, useThemeStore, useThemeMode, themeModeClass } from '@/store/theme';
 import { fromNow } from '@/utils/date';
@@ -77,6 +77,8 @@ function InboxPage() {
   /** 冲突升级出的排班方案（S-01~S-03）：非空时用方案卡片替代旧冲突条 */
   const [conflictPlan, setConflictPlan] = useState<PlanProposal | null>(null);
   const [images, setImages] = useState<string[]>([]);
+  /** 本次提取中有几张截图没读出来（失败张数 > 0 必须在结果区告知，见 imagesToBase64） */
+  const [imageReadFailed, setImageReadFailed] = useState(0);
   const [briefing, setBriefing] = useState<Briefing | null>(null);
   const [mode, setMode] = useState<'extract' | 'work'>('extract');
   const [workAction, setWorkAction] = useState<WorkAction>('summary');
@@ -84,12 +86,15 @@ function InboxPage() {
   const [workResult, setWorkResult] = useState('');
   const { refreshUsage } = useUserStore();
 
-  useEffect(() => {
-    // 现有日程用于「排班冲突检测」
+  // 现有日程用于「排班冲突检测」。
+  // ★ 2026-12-03：原来只在挂载时拉一次（useEffect []），而 inbox 是 tabBar 页**不会卸载**，
+  //   于是「去日历加完日程再回收件箱提取」拿的还是进站时的旧日程 —— 冲突永远检测不到，
+  //   两条日程直接叠在一起。改成 useDidShow，每次页面显示都重取。
+  useDidShow(() => {
     apiGetBriefing()
       .then(setBriefing)
       .catch((err) => console.warn('[InboxPage] load briefing for conflict check failed:', err));
-  }, []);
+  });
 
   // 上限判定需要读「当前」张数，但粘贴监听器是 [] 依赖、闭包里的 images 永远是初始的 []，
   // 所以另备一个 ref：用来算剩余名额（避免解码用不上的 base64）并在合并时兜底。
@@ -196,24 +201,35 @@ function InboxPage() {
     setImages((prev) => prev.filter((_, i) => i !== idx));
   };
 
-  /** 把展示用的图片（tempFilePath / dataURL）转成提交用的 base64 */
-  const imagesToBase64 = async (): Promise<string[]> => {
+  /**
+   * 把展示用的图片（tempFilePath / dataURL）转成提交用的 base64。
+   *
+   * ★ 2026-12-03：改成同时返回**失败张数**。原来读失败只 console.warn 就跳过，
+   *   用户选了 3 张图、实际只解析了文字，界面一句话没有 —— 他会以为 3 张都识别了。
+   *   「不静默失败」是硬规矩，失败必须在结果区看得见。
+   */
+  const imagesToBase64 = async (): Promise<{ list: string[]; failed: number }> => {
     const out: string[] = [];
+    let failed = 0;
     for (const src of images) {
       if (isWeapp) {
         try {
           // readFile 异步版在 Taro 类型里返回 void，改用同步版（返回 string | ArrayBuffer）
           const data = Taro.getFileSystemManager().readFileSync(src, 'base64');
-          out.push(String(data));
+          const b64 = String(data || '');
+          if (b64.length > 100) out.push(b64);
+          else failed += 1;
         } catch (err) {
           console.warn('[InboxPage] read image failed:', err);
+          failed += 1;
         }
       } else {
         const b64 = String(src).split(',')[1] || '';
         if (b64.length > 100) out.push(b64);
+        else failed += 1;
       }
     }
-    return out;
+    return { list: out, failed };
   };
 
   const handleExtract = async () => {
@@ -229,8 +245,16 @@ function InboxPage() {
     }
     if (extracting) return;
     setExtracting(true);
+    setImageReadFailed(0);
     try {
-      const imagePayload = images.length > 0 ? await imagesToBase64() : [];
+      const picked = images.length > 0 ? await imagesToBase64() : { list: [], failed: 0 };
+      const imagePayload = picked.list;
+      setImageReadFailed(picked.failed);
+      // 只贴了截图且一张都没读出来：不要拿空内容去打模型，直接说清楚失败
+      if (images.length > 0 && imagePayload.length === 0 && !text) {
+        Taro.showToast({ title: t('inbox.imageReadFailed', { n: String(images.length) }), icon: 'none' });
+        return;
+      }
       const result = await apiExtract({ content: text, images: imagePayload });
       console.info('[InboxPage] extract result:', JSON.stringify(result));
       const next: DraftItem[] = [];
@@ -477,19 +501,24 @@ function InboxPage() {
    * 与「确认入库」分开：账单/物品的归宿是本地记账/购物清单（即时可见、走各自同步键），
    * 生词不自动入库（没有生词库这种域），给复制。 */
   /** 账单 → 记账（X9：必须走统一 API；旧实现直接写 H5 本地数据层，
-   *  小程序端记账页读云函数，转存后条目根本不出现） */
+   *  小程序端记账页读云函数，转存后条目根本不出现）
+   *
+   *  ★ 2026-12-03（P0）：分类和日期不再由本页填死。
+   *  改前是把分类硬编码成「订阅」+ 日期写今天 —— 贴一张外卖或打车账单，
+   *  账本里出现「今日 · 订阅」，月度汇总被系统性污染，用户只能逐条手改。
+   *  现在交给 addEntryFromBill：按账单原文推断分类（判不出落「其他支出」），
+   *  日期优先用账单自带的 dueDate，缺日期才用今天。规则收口在 data/ledger.ts。 */
   const handleSaveBills = async () => {
     if (transferring || bills.length === 0) return;
     setTransferring(true);
     try {
       const results = await Promise.all(
         bills.map((b) =>
-          apiLedgerAdd({
+          apiLedgerAddBill({
+            title: b.title,
             amount: b.amount,
-            kind: 'expense',
-            categoryId: 'cat_subscription',
-            note: `${b.title}${b.source ? `（${b.source}）` : ''}`.slice(0, 60),
-            date: dayjs().format('YYYY-MM-DD')
+            dueDate: b.dueDate,
+            source: b.source
           }).catch(() => null)
         )
       );
@@ -500,7 +529,7 @@ function InboxPage() {
       }
       setBills([]);
       Taro.showToast({
-        title: saved < bills.length ? `已记 ${saved}/${bills.length} 笔，其余失败` : `已记 ${saved} 笔（订阅类支出）`,
+        title: saved < bills.length ? `已记 ${saved}/${bills.length} 笔，其余失败` : `已记 ${saved} 笔`,
         icon: saved < bills.length ? 'none' : 'success'
       });
     } finally {
@@ -675,6 +704,14 @@ function InboxPage() {
           </>
         )}
       </View>
+
+      {/* 截图读取失败必须在结果区留痕：toast 一闪而过，用户会以为图都识别了
+          （2026-12-03：此前只 console.warn，属于静默失败） */}
+      {imageReadFailed > 0 ? (
+        <View className={styles.warnCard}>
+          <Text className={styles.warnText}>{t('inbox.imageReadFailed', { n: String(imageReadFailed) })}</Text>
+        </View>
+      ) : null}
 
       {drafts.length > 0 ? (
         <View className={styles.resultCard}>

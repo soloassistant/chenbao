@@ -276,6 +276,21 @@
   color: $color-text-tertiary;
 }
 
+/* 截图读取失败提示（2026-12-03）：用告警色但比冲突卡轻，只是提醒不是错误 */
+.warnCard {
+  background: rgba(230, 57, 70, 0.06);
+  border: 1rpx solid rgba(230, 57, 70, 0.28);
+  border-radius: $radius-md;
+  padding: $spacing-md;
+  margin-top: $spacing-md;
+}
+
+.warnText {
+  font-size: $font-size-xs;
+  color: #c63a44;
+  line-height: 1.5;
+}
+
 /* 排班冲突检测 */
 .conflictCard {
   background: rgba(230, 57, 70, 0.08);
