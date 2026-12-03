@@ -4,7 +4,7 @@ import Taro from '@tarojs/taro';
 import dayjs from 'dayjs';
 import classnames from 'classnames';
 import { getAchievements, getLearnerName, setLearnerName, Achievement } from '@/utils/achievements';
-import { readLearnStore, getStreak } from '@/utils/learn';
+import { readLearnStore, getStreak, getLearnTrack } from '@/utils/learn';
 import { LEARN_LANGS } from '@/data/learn';
 import SubPageHeader from '@/components/SubPageHeader';
 import FlowNextSteps from '@/components/FlowNextSteps';
@@ -30,6 +30,8 @@ interface Post {
   mine: boolean;
   /** 内置示例内容：必须在条目级渲染「示例」徽章，不能和真实用户动态混在一起不标注 */
   sample?: boolean;
+  /** 示例帖所属赛道（2026-12-03）：学科页不该刷到「日语寒暄」示例。用户自己发的帖不标，始终显示 */
+  track?: 'language' | 'subject';
 }
 
 const COMMUNITY_STORE_KEY = 'learnCommunityStore';
@@ -38,7 +40,8 @@ const COMMUNITY_STORE_KEY = 'learnCommunityStore';
 function seedPosts(lang: 'zh' | 'en'): Post[] {
   const en = lang === 'en';
   const now = Date.now();
-  return [
+  /* 语言赛道的三条示例（原有内容不动，只在这里统一补 track） */
+  const languageSeeds: Post[] = [
     {
       id: 'seed-1',
       name: en ? 'Yuzu' : '柚子同学',
@@ -79,14 +82,54 @@ function seedPosts(lang: 'zh' | 'en'): Post[] {
       sample: true
     }
   ];
+
+  /* 学科赛道的两条示例（2026-12-03）：改前打卡墙只有语言内容，
+     学科用户点进「成就与打卡社区」看到的是日语寒暄和英语点餐。 */
+  const subjectSeeds: Post[] = [
+    {
+      id: 'seed-4',
+      name: 'Leo',
+      langName: en ? 'Maths' : '数学',
+      track: 'subject',
+      text: en
+        ? 'Worked through 20 A-Level maths questions, 85% correct — mistake list is finally down to 2 🎯'
+        : 'A-Level 数学刷了 20 道，正确率 85%，错题本终于只剩 2 道 🎯',
+      at: dayjs(now - 5 * 3600 * 1000).toISOString(),
+      likes: 9,
+      liked: false,
+      mine: false,
+      sample: true
+    },
+    {
+      id: 'seed-5',
+      name: en ? 'Ivy' : '小柚',
+      langName: en ? 'Physics' : '物理',
+      track: 'subject',
+      text: en
+        ? 'Sat a physics mock paper in 40 minutes. The explanations actually walk through each step instead of just giving an answer.'
+        : '做了一套物理模拟卷，40 分钟做完。解析是真的一步步对下来，不是只甩个答案。',
+      at: dayjs(now - 28 * 3600 * 1000).toISOString(),
+      likes: 6,
+      liked: false,
+      mine: false,
+      sample: true
+    }
+  ];
+
+  return [...languageSeeds.map((p) => ({ ...p, track: 'language' as const })), ...subjectSeeds];
 }
 
 /** 示例帖归一化：上一版会把种子帖随用户发帖一起写进 storage，那批老数据没有 sample 字段，
  *  按 id 前缀补标，避免老用户看到「没有徽章的假动态」。 */
 function markSamples(list: Post[]): Post[] {
-  return list.map((p) =>
-    p && (p.sample === true || String(p.id).startsWith('seed-')) ? { ...p, sample: true } : p
-  );
+  return list.map((p) => {
+    if (!p || !(p.sample === true || String(p.id).startsWith('seed-'))) return p;
+    /* 老数据没有 track（上一版把种子帖连同用户帖一起写进了 storage）：
+       按 id 回填 —— seed-4/5 是新增的学科示例，其余种子帖都属于语言赛道。
+       不回填的话，老用户仍然会在学科页刷到日语/英语示例。 */
+    const track = p.track || (p.id === 'seed-4' || p.id === 'seed-5' ? 'subject' : 'language');
+    return { ...p, sample: true, track };
+  });
 }
 
 interface CommunityStore {
@@ -132,11 +175,18 @@ function LearnCommunityPage() {
   const [name, setName] = useState('我');
   const [editingName, setEditingName] = useState(false);
   const [streak, setStreak] = useState(0);
+  /* 当前赛道（2026-12-03）：徽章与示例帖都要按赛道分流 ——
+     改前学科用户进来看到 8 枚语言徽章（永远 0/8）和日语/英语示例动态。 */
+  const track = getLearnTrack();
+  const uiLang = useLanguageStore((s) => s.lang);
+  const subjectLabel = uiLang === 'en' ? 'Subjects' : '学科';
   const activeLang = readLearnStore().activeLang || 'en';
   const lang = LEARN_LANGS.find((l) => l.id === activeLang) || LEARN_LANGS[0];
+  /* 示例帖只显示当前赛道的；用户自己发的（mine）和没标赛道的始终显示 */
+  const visiblePosts = posts.filter((p) => p.mine || !p.track || p.track === track);
 
   const refresh = () => {
-    setAchievements(getAchievements());
+    setAchievements(getAchievements(undefined, track));
     setPosts(readCommunity().posts);
     setStreak(getStreak());
     setName(getLearnerName());
@@ -155,7 +205,7 @@ function LearnCommunityPage() {
     const post: Post = {
       id: `p-${Date.now()}`,
       name: getLearnerName(),
-      langName: lang.name,
+      langName: track === 'subject' ? subjectLabel : lang.name,
       text: text.slice(0, 200),
       at: new Date().toISOString(),
       likes: 0,
@@ -193,8 +243,8 @@ function LearnCommunityPage() {
             SubPageHeader 只在 H5 渲染（weapp 端 return null）⇒ 小程序端这页没有任何回到学习的入口，
             只能靠系统导航栏返回。挂上「接下来」后两端都有回路，且回路由流程图统一驱动。 */}
         <FlowNextSteps from='learnCommunity' />
-      {/* 头部：学习身份 + 成就进度 */}
-      <View className={styles.headCard} style={{ background: lang.accent }}>
+      {/* 头部：学习身份 + 成就进度。学科赛道没有「连续打卡」，改显示徽章解锁数 */}
+      <View className={styles.headCard} style={{ background: track === 'subject' ? 'var(--brand, #c7371a)' : lang.accent }}>
         <View className={styles.headRow}>
           {editingName ? (
             <Input
@@ -211,7 +261,9 @@ function LearnCommunityPage() {
             </Text>
           )}
           <Text className={styles.headStreak}>
-            🔥 {streak} {t('community.streakUnit')}
+            {track === 'subject'
+              ? `🏅 ${unlocked}/${achievements.length}`
+              : `🔥 ${streak} ${t('community.streakUnit')}`}
           </Text>
         </View>
         <Text className={styles.headSub}>
@@ -245,18 +297,24 @@ function LearnCommunityPage() {
           className={styles.postInput}
           value={draft}
           maxlength={200}
-          placeholder={t('community.postPlaceholder')}
+          placeholder={
+            track === 'subject'
+              ? uiLang === 'en'
+                ? 'Share what you practised today — e.g. “finished 20 function questions”'
+                : '分享今天的学习心得，比如「今天刷完了 20 道函数题」…'
+              : t('community.postPlaceholder')
+          }
           onInput={(e) => setDraft(e.detail.value)}
         />
         <View className={styles.postActions}>
           <Text className={styles.postLangTag} style={{ color: tagAccent(lang.accent, resolved === 'dark'), borderColor: tagAccent(lang.accent, resolved === 'dark') }}>
-            {lang.name}
+            {track === 'subject' ? subjectLabel : lang.name}
           </Text>
           <Button className={styles.postButton} onClick={submitPost}>
             {t('community.postButton')}
           </Button>
         </View>
-        {posts.map((p) => (
+        {visiblePosts.map((p) => (
           <View
             key={p.id}
             className={classnames(styles.postItem, p.sample && styles.postItemSample)}

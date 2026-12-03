@@ -47,12 +47,23 @@ export interface FlowEdge {
   requires?: string[];
   /** 该边的静态查询参数（对所有起点都一样的，例如 library → prefs 的 focus=sources） */
   params?: Record<string, string>;
+  /**
+   * 这条边只属于哪条学习赛道（2026-12-03）。
+   *
+   * 为什么需要：学习页是**两条赛道**（语言 / 学科），但 flowNextSteps 只按 from 出处出边，
+   * ⇒ 学科标签页底部会列出「课程详情 / 背单词」，语言标签页底部也会列出「题库 / 错题本」，
+   * 与页面自己写的「两条赛道进度互不干扰」直接矛盾。
+   * 不标 track = 两条赛道共用（社区、报告）。
+   */
+  track?: 'language' | 'subject';
 }
 
 /** 一条「下一步」：节点 + 这条边的参数语义 */
 export interface FlowStep extends FlowNode {
   requires?: string[];
   params?: Record<string, string>;
+  /** 这条边属于哪条学习赛道（见 FlowEdge.track） */
+  track?: 'language' | 'subject';
 }
 
 const N = (
@@ -106,7 +117,7 @@ export const FLOW_NODES: FlowNode[] = [
 const E = (
   from: string,
   to: string,
-  opts?: { requires?: string[]; params?: Record<string, string> }
+  opts?: { requires?: string[]; params?: Record<string, string>; track?: 'language' | 'subject' }
 ): FlowEdge => ({ from, to, ...(opts || {}) });
 
 /**
@@ -166,13 +177,14 @@ export const FLOW_EDGES: FlowEdge[] = [
   // 这两条必须带参数，否则目标页进空态：
   //   learnDetail 按 ?courseId= 找课程（缺 ⇒ 「课程缺失」空页）
   //   learnWords 按 ?lang= 选语种（缺 ⇒ 强制落到英语）
-  E('learn', 'learnDetail', { requires: ['courseId'] }),
-  E('learn', 'learnWords', { requires: ['lang'] }),
+  // 两条赛道（2026-12-03）：track 标了只属于该赛道，不标 = 共用（社区 / 报告）。
+  E('learn', 'learnDetail', { requires: ['courseId'], track: 'language' }),
+  E('learn', 'learnWords', { requires: ['lang'], track: 'language' }),
   E('learn', 'learnCommunity'),
-  E('learn', 'questionBank'),
-  E('learn', 'questionBankMistakes'),
-  E('learn', 'papers'),
-  E('learn', 'mockExam'),
+  E('learn', 'questionBank', { track: 'subject' }),
+  E('learn', 'questionBankMistakes', { track: 'subject' }),
+  E('learn', 'papers', { track: 'subject' }),
+  E('learn', 'mockExam', { track: 'subject' }),
   E('learn', 'report'),
 
   // ── 学习层：题库/模考/论文 的回路 ──
@@ -234,17 +246,22 @@ export function flowNode(id: string): FlowNode | undefined {
   return NODE_BY_ID.get(id);
 }
 
-/** 某节点的下一步（出边）。返回带上这条边的参数语义（requires / params）。 */
-export function flowNextSteps(from: string): FlowStep[] {
+/** 某节点的下一步（出边）。返回带上这条边的参数语义（requires / params）。
+ *
+ *  `track`（2026-12-03）：学习页的两条赛道。传了就把**属于另一条赛道**的边滤掉；
+ *  不传 = 返回全部（既有调用点与门禁脚本保持不变，向后兼容）。 */
+export function flowNextSteps(from: string, track?: 'language' | 'subject'): FlowStep[] {
   const out: FlowStep[] = [];
   for (const e of FLOW_EDGES) {
     if (e.from !== from) continue;
+    if (track && e.track && e.track !== track) continue;
     const n = NODE_BY_ID.get(e.to);
     if (!n) continue;
     out.push({
       ...n,
       ...(e.requires ? { requires: e.requires } : {}),
-      ...(e.params ? { params: e.params } : {})
+      ...(e.params ? { params: e.params } : {}),
+      ...(e.track ? { track: e.track } : {})
     });
   }
   return out;
