@@ -253,7 +253,7 @@ export function estimateBudget(
       labelEn: 'Tickets',
       amount: Math.round(d * p * dest.ticketDaily * rule.ticketFactor),
       perPerson: Math.round(d * dest.ticketDaily * rule.ticketFactor),
-      noteZh: `¥${dest.ticketDaily}/人/天基准 × ${rule.ticketFactor}（${tierLabelZh(tier)}档系数）；**票价未核实**，多数城市以免费景点为主，此项偏保守`,
+      noteZh: `¥${dest.ticketDaily}/人/天基准 × ${rule.ticketFactor}（${tierLabelZh(tier)}档系数）；票价未核实，多数城市以免费景点为主，此项偏保守`,
       noteEn: `¥${dest.ticketDaily}/person/day base × ${rule.ticketFactor}; fares are not verified and many sights are free`
     },
     {
@@ -275,12 +275,12 @@ export function estimateBudget(
 
   const peak = dest.peakMonths.includes(month);
   const caveatsZh = [
-    '金额是**估算区间中值，不是报价**；实际支出随订票时间与淡旺季浮动。',
+    '金额是估算区间中值，不是报价；实际支出随订票时间与淡旺季浮动。',
     '不含购物、纪念品、特种票（如索道/游船）与临时打车费。',
     transport
-      ? '大交通按直线距离与票价系数推算，**未核实时价**；临近出发请以实际查询为准。'
+      ? '大交通按直线距离与票价系数推算，未核实时价；临近出发请以实际查询为准。'
       : '未选择出发城市，大交通未计入 —— 总价因此偏低，不要当成全包价。',
-    '门票价格、开放时间、预约名额**均未核实**，出发前逐项确认。'
+    '门票价格、开放时间、预约名额均未核实，出发前逐项确认。'
   ];
   if (peak) caveatsZh.push(`${month} 月是该地旺季，住宿与机票通常明显上浮，预算建议再留 15% 机动。`);
   const caveatsEn = [

@@ -187,6 +187,18 @@ const DEST_LIST = DESTS.TRAVEL_DESTINATIONS;
   t('A9 事实库不变量（必填项齐备 + 中英成对）', bad.length === 0, bad.slice(0, 6).join('; '));
 }
 
+// A11 旅行 UI 文案不含未渲染 Markdown（2026-12-04）
+// 页面没有 Markdown 渲染器；数据层的 ** 已由 A9 守，这里守 travelPlan 模板与页面内联文案。
+// 只看「非注释行」：JSDoc 里的 ** 是排版，不是上屏内容。
+{
+  const uiSrc = read('src/utils/travelPlan.ts') + '\n' + read('src/pages/travel/index.tsx');
+  const starLines = uiSrc
+    .split('\n')
+    .filter((l) => !/^\s*(\*|\/\/|\/\*)/.test(l) && !l.includes('{/*') && l.includes('**'))
+    .map((l) => l.trim().slice(0, 70));
+  t('A11 旅行 UI 文案不含未渲染的 ** 标记', starLines.length === 0, starLines.slice(0, 4).join(' | '));
+}
+
 // A10 预算自洽：合计 = 分项之和；人均 = 合计/人；未选出发地不许写 0 冒充免费
 {
   const bad = [];
