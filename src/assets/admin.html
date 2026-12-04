@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex,nofollow" />
+<title>晨报 · 运营后台</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --line:#e3e6eb; --text:#1d2129; --muted:#6b7280; --brand:#c0392b; --ok:#1f7a4d; --warn:#a15c00; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; }
+  header { position:sticky; top:0; z-index:2; display:flex; align-items:center; gap:12px; padding:12px 20px; background:#fff; border-bottom:1px solid var(--line); }
+  header h1 { font-size:16px; margin:0; }
+  header .who { margin-left:auto; color:var(--muted); font-size:12px; }
+  main { max-width:1180px; margin:0 auto; padding:20px; }
+  .tabs { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:16px; }
+  .tabs button { border:1px solid var(--line); background:#fff; color:var(--text); padding:7px 14px; border-radius:999px; cursor:pointer; }
+  .tabs button[aria-selected="true"] { background:var(--brand); border-color:var(--brand); color:#fff; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+  .card .k { color:var(--muted); font-size:12px; }
+  .card .v { font-size:24px; font-weight:650; margin-top:4px; font-variant-numeric:tabular-nums; }
+  h2 { font-size:15px; margin:22px 0 10px; }
+  table { width:100%; border-collapse:collapse; background:#fff; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  th,td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--line); vertical-align:top; font-size:13px; }
+  th { background:#fafbfc; color:var(--muted); font-weight:600; white-space:nowrap; }
+  tr:last-child td { border-bottom:0; }
+  .muted { color:var(--muted); }
+  .pill { display:inline-block; padding:1px 8px; border-radius:999px; font-size:12px; background:#eef1f4; }
+  .pill.ok { background:#e7f5ee; color:var(--ok); }
+  .pill.warn { background:#fff4e5; color:var(--warn); }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  input,select,textarea,button { font:inherit; }
+  input,select,textarea { padding:7px 9px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--text); }
+  button.primary { background:var(--brand); color:#fff; border:0; border-radius:8px; padding:8px 14px; cursor:pointer; }
+  button.ghost { background:#fff; border:1px solid var(--line); border-radius:8px; padding:7px 12px; cursor:pointer; }
+  button:disabled { opacity:.55; cursor:not-allowed; }
+  .form { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:10px; align-items:end; margin:12px 0; }
+  .form label { display:block; font-size:12px; color:var(--muted); margin-bottom:4px; }
+  .form input,.form select { width:100%; }
+  .msg { margin:10px 0; padding:9px 12px; border-radius:8px; display:none; }
+  .msg.err { display:block; background:#fdecec; color:#a42323; }
+  .msg.ok { display:block; background:#e8f6ee; color:#1f7a4d; }
+  #gate { max-width:520px; margin:12vh auto; text-align:center; background:#fff; border:1px solid var(--line); border-radius:14px; padding:32px; }
+  #gate h2 { margin:0 0 8px; }
+  #gate a { color:var(--brand); }
+  .scroll { overflow:auto; }
+  code { font-size:12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>晨报 · 运营后台</h1>
+  <span class="pill">只读优先 · 写操作进审计</span>
+  <span class="who" id="who"></span>
+</header>
+
+<div id="gate" hidden>
+  <h2 id="gateTitle">需要登录</h2>
+  <p class="muted" id="gateDesc">请先用管理员账号登录晨报，再打开本页。</p>
+  <p><a id="loginLink" href="./#/pages/login/index">去登录</a></p>
+</div>
+
+<main id="app" hidden>
+  <div class="tabs" role="tablist">
+    <button data-tab="overview" aria-selected="true">概览</button>
+    <button data-tab="orders" aria-selected="false">订单</button>
+    <button data-tab="feedback" aria-selected="false">反馈</button>
+    <button data-tab="users" aria-selected="false">用户</button>
+    <button data-tab="recon" aria-selected="false">对账</button>
+    <button data-tab="promo" aria-selected="false">兑换码</button>
+    <button data-tab="audit" aria-selected="false">审计</button>
+  </div>
+  <div id="msg" class="msg"></div>
+  <section id="panel"></section>
+</main>
+
+<script src="./assets/wb-sdk.js"></script>
+<script>
+(() => {
+  const KEY = 'wbpk_nT3qDLBM2NVl5IdCtfJOex_V995lF7ChHLBFND6zV3jJqBl4mRYQ3pY';
+  const $ = (s) => document.querySelector(s);
+  const app = $('#app'), gate = $('#gate'), panel = $('#panel'), msg = $('#msg');
+  let client = null, db = null, session = null, currentTab = 'overview';
+
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const fmtTime = (v) => { if (!v) return '—'; const d = new Date(v); return isNaN(d) ? String(v) : d.toLocaleString('zh-CN', { hour12: false }); };
+  const yuan = (cents) => '¥' + ((Number(cents) || 0) / 100).toFixed(2);
+  const maskEmail = (v) => { if (!v) return '—'; const [a,b] = String(v).split('@'); return (a||'').slice(0,2) + '***@' + (b||''); };
+  const maskPhone = (v) => { const s = String(v||''); return s.length >= 7 ? s.slice(0,3) + '****' + s.slice(-2) : (s || '—'); };
+  const showMsg = (text, kind) => { msg.className = 'msg ' + kind; msg.textContent = text; };
+  const clearMsg = () => { msg.className = 'msg'; msg.textContent = ''; };
+
+  function fail(err) {
+    const m = (err && (err.message || err.error_description || err.code)) || String(err);
+    showMsg('失败：' + m, 'err');
+    throw err;
+  }
+
+  async function rpc(name, args) {
+    const res = await db.rpc(name, args || {});
+    if (res.error) fail(res.error);
+    return res.data;
+  }
+
+  async function query(table, build) {
+    let q = db.from(table).select('*');
+    if (build) q = build(q);
+    const res = await q;
+    if (res.error) fail(res.error);
+    return Array.isArray(res.data) ? res.data : [];
+  }
+
+  function table(cols, rows, render) {
+    if (!rows.length) return '<p class="muted">没有数据。</p>';
+    return '<div class="scroll"><table><thead><tr>' + cols.map((c) => '<th>' + esc(c.label) + '</th>').join('') + '</tr></thead><tbody>' +
+      rows.map((r) => '<tr>' + cols.map((c) => '<td>' + render(c.key, r) + '</td>').join('') + '</tr>').join('') +
+      '</tbody></table></div>';
+  }
+
+  const statusPill = (s) => {
+    const ok = s === 'paid' || s === '已处理';
+    const warn = s === '待处理' || s === 'created';
+    return '<span class="pill ' + (ok ? 'ok' : warn ? 'warn' : '') + '">' + esc(s || '—') + '</span>';
+  };
+
+  async function renderOverview() {
+    const d = await rpc('admin_dashboard_stats');
+    const cards = [
+      ['用户总数', d.users_total], ['近 7 天新增', d.users_7d], ['近 7 天活跃', d.active_7d],
+      ['付费订单', d.paid_orders], ['累计收入', yuan(d.revenue_cents)],
+      ['近 30 天订单', d.paid_30d], ['近 30 天收入', yuan(d.revenue_30d_cents)],
+      ['待处理反馈', d.feedback_open], ['24h 崩溃', d.errors_24h], ['24h AI 调用', d.ai_24h],
+      ['同步用户', d.kv_users]
+    ];
+    panel.innerHTML = '<div class="grid">' + cards.map(([k,v]) => '<div class="card"><div class="k">' + esc(k) + '</div><div class="v">' + esc(v) + '</div></div>').join('') + '</div>' +
+      '<p class="muted" style="margin-top:12px">生成时间：' + esc(fmtTime(d.generated_at)) + '</p>';
+  }
+
+  async function renderOrders() {
+    const rows = await query('orders', (q) => q.order('created_at', { ascending: false }).limit(100));
+    panel.innerHTML = '<h2>最近 100 笔订单</h2>' + table([
+      { key:'order_id', label:'订单号' }, { key:'owner_id', label:'用户' }, { key:'plan_id', label:'套餐' },
+      { key:'channel', label:'渠道' }, { key:'amount_cents', label:'金额' }, { key:'status', label:'状态' },
+      { key:'paid_at', label:'支付时间' }
+    ], rows, (k,r) => k === 'amount_cents' ? yuan(r[k]) : k === 'status' ? statusPill(r[k]) : k === 'paid_at' ? esc(fmtTime(r[k])) : '<span class="muted">' + esc(String(r[k]||'—').slice(0,40)) + '</span>');
+  }
+
+  async function renderFeedback() {
+    const rows = await query('feedback', (q) => q.order('created_at', { ascending: false }).limit(100));
+    panel.innerHTML = '<h2>反馈（最近 100 条）</h2>' + table([
+      { key:'id', label:'#' }, { key:'type', label:'类型' }, { key:'content', label:'内容' },
+      { key:'contact', label:'联系方式' }, { key:'status', label:'状态' }, { key:'created_at', label:'时间' }, { key:'act', label:'操作' }
+    ], rows, (k,r) => {
+      if (k === 'status') return statusPill(r.status);
+      if (k === 'created_at') return esc(fmtTime(r.created_at));
+      if (k === 'content') return esc(String(r.content||'').slice(0,160));
+      if (k === 'contact') return esc(maskPhone(r.contact));
+      if (k === 'act') return r.status === '待处理' ? '<button class="ghost" data-fb="' + esc(r.id) + '">标记已处理</button>' : '<span class="muted">—</span>';
+      return esc(r[k]);
+    });
+    panel.querySelectorAll('[data-fb]').forEach((b) => b.addEventListener('click', async () => {
+      b.disabled = true;
+      try { await rpc('admin_set_feedback_status', { p_id: Number(b.dataset.fb), p_status: '已处理', p_reply: '' }); showMsg('已标记为已处理', 'ok'); await renderFeedback(); }
+      catch (e) { b.disabled = false; }
+    }));
+  }
+
+  async function renderUsers() {
+    const rows = await rpc('admin_user_list');
+    panel.innerHTML = '<h2>用户（' + rows.length + '）</h2><p class="muted">手机号/邮箱已打码；完整信息只在单人档案里按需查看。</p>' + table([
+      { key:'uid', label:'UID' }, { key:'email', label:'邮箱' }, { key:'phone_number', label:'手机' },
+      { key:'paid_orders', label:'付费单' }, { key:'ai_calls', label:'AI 次数' }, { key:'kv_keys', label:'同步键' },
+      { key:'last_login', label:'最近登录' }, { key:'city', label:'城市' }
+    ], rows, (k,r) => k === 'email' ? esc(maskEmail(r.email)) : k === 'phone_number' ? esc(maskPhone(r.phone_number)) : k === 'last_login' ? esc(fmtTime(r.last_login)) : k === 'uid' ? '<code>' + esc(String(r.uid).slice(0,10)) + '…</code>' : esc(r[k] == null ? '—' : r[k]));
+  }
+
+  async function renderRecon() {
+    const d = await rpc('admin_recon');
+    panel.innerHTML = '<h2>对账</h2>' +
+      '<h2>已付款但未核销（' + d.paid_no_claim.length + '）</h2>' + table([
+        { key:'order_id', label:'订单号' }, { key:'owner_id', label:'用户' }, { key:'channel', label:'渠道' },
+        { key:'amount_cents', label:'金额' }, { key:'paid_at', label:'支付时间' }
+      ], d.paid_no_claim, (k,r) => k === 'amount_cents' ? yuan(r[k]) : k === 'paid_at' ? esc(fmtTime(r[k])) : '<span class="muted">' + esc(String(r[k]||'—').slice(0,40)) + '</span>') +
+      '<h2>核销但无订单（' + d.claim_no_order.length + '）</h2>' + table([
+        { key:'order_id', label:'订单号' }, { key:'owner_id', label:'用户' }, { key:'claimed_at', label:'核销时间' }
+      ], d.claim_no_order, (k,r) => k === 'claimed_at' ? esc(fmtTime(r[k])) : '<span class="muted">' + esc(String(r[k]||'—').slice(0,40)) + '</span>') +
+      '<h2>按日流水</h2>' + table([
+        { key:'day', label:'日期' }, { key:'channel', label:'渠道' }, { key:'orders', label:'单数' }, { key:'cents', label:'金额' }
+      ], d.daily, (k,r) => k === 'cents' ? yuan(r[k]) : k === 'day' ? esc(String(r.day).slice(0,10)) : esc(r[k]));
+  }
+
+  async function renderPromo() {
+    const rows = await rpc('admin_list_promo_codes');
+    panel.innerHTML = '<h2>兑换码</h2>' +
+      '<form id="promoForm" class="form">' +
+        '<div><label>兑换码（≥8 位）</label><input name="code" required minlength="8" autocomplete="off" /></div>' +
+        '<div><label>天数（1-366）</label><input name="days" type="number" min="1" max="366" value="30" required /></div>' +
+        '<div><label>有效期至</label><input name="until" type="date" required /></div>' +
+        '<div><button class="primary" type="submit">建码 / 续期</button></div>' +
+      '</form><p class="muted">明文不落库，只存 SHA-256；建完请自行保存明文。</p>' + table([
+        { key:'code_hash', label:'哈希' }, { key:'plan_days', label:'天数' }, { key:'good_until', label:'有效期' },
+        { key:'active', label:'状态' }, { key:'redeemed', label:'已兑换' }, { key:'act', label:'操作' }
+      ], rows, (k,r) => {
+        if (k === 'code_hash') return '<code>' + esc(String(r.code_hash).slice(0,12)) + '…</code>';
+        if (k === 'active') return '<span class="pill ' + (r.active ? 'ok' : '') + '">' + (r.active ? '启用' : '停用') + '</span>';
+        if (k === 'act') return '<button class="ghost" data-promo="' + esc(r.code_hash) + '" data-active="' + (r.active ? '0' : '1') + '">' + (r.active ? '停用' : '启用') + '</button>';
+        return esc(r[k]);
+      });
+    $('#promoForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = new FormData(e.target);
+      try {
+        await rpc('admin_create_promo_code', { p_code: String(f.get('code')).trim().toUpperCase(), p_days: Number(f.get('days')), p_good_until: String(f.get('until')) });
+        showMsg('兑换码已写入（明文请自行保存）', 'ok');
+        await renderPromo();
+      } catch (err) { /* fail() 已提示 */ }
+    });
+    panel.querySelectorAll('[data-promo]').forEach((b) => b.addEventListener('click', async () => {
+      b.disabled = true;
+      try { await rpc('admin_set_promo_active', { p_code_hash: b.dataset.promo, p_active: b.dataset.active === '1' }); await renderPromo(); }
+      catch (e) { b.disabled = false; }
+    }));
+  }
+
+  async function renderAudit() {
+    const rows = await query('admin_actions', (q) => q.order('at', { ascending: false }).limit(100));
+    panel.innerHTML = '<h2>审计（最近 100 条）</h2>' + table([
+      { key:'at', label:'时间' }, { key:'actor', label:'操作人' }, { key:'action', label:'动作' },
+      { key:'target', label:'对象' }, { key:'payload', label:'详情' }
+    ], rows, (k,r) => k === 'at' ? esc(fmtTime(r.at)) : k === 'payload' ? '<code>' + esc(JSON.stringify(r.payload)) + '</code>' : '<span class="muted">' + esc(String(r[k]||'—').slice(0,60)) + '</span>');
+  }
+
+  const renders = { overview: renderOverview, orders: renderOrders, feedback: renderFeedback, users: renderUsers, recon: renderRecon, promo: renderPromo, audit: renderAudit };
+
+  async function switchTab(tab) {
+    currentTab = tab;
+    document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+    clearMsg();
+    panel.innerHTML = '<p class="muted">加载中…</p>';
+    try { await renders[tab](); } catch (e) { panel.innerHTML = ''; }
+  }
+
+  async function boot() {
+    if (!window.WorkBuddyCloud || !window.WorkBuddyCloud.createWorkBuddyCloud) {
+      gate.hidden = false; $('#gateTitle').textContent = '云 SDK 未加载';
+      $('#gateDesc').textContent = '请确认 ./assets/wb-sdk.js 已随应用发布。';
+      return;
+    }
+    client = window.WorkBuddyCloud.createWorkBuddyCloud({ endpoint: location.origin, publishableKey: KEY });
+    db = client.database;
+    try {
+      const s = await client.auth.getSession();
+      session = (s && s.data) ? s.data : s;
+    } catch (e) { session = null; }
+    if (!session || !session.user) {
+      gate.hidden = false;
+      return;
+    }
+    let isAdmin = false;
+    try {
+      const r = await db.rpc('is_app_admin');
+      isAdmin = !r.error && (r.data === true || r.data === 'true');
+    } catch (e) { isAdmin = false; }
+    if (!isAdmin) {
+      gate.hidden = false;
+      $('#gateTitle').textContent = '没有后台权限';
+      $('#gateDesc').textContent = '当前账号不在 app_admins 名单里。需要权限请联系主管理员。';
+      return;
+    }
+    gate.hidden = true; app.hidden = false;
+    const uid = String(session.user.id || '');
+    $('#who').textContent = '管理员 ' + (uid ? uid.slice(0, 8) + '…' : '');
+    document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+    await switchTab('overview');
+  }
+
+  boot();
+})();
+</script>
+</body>
+</html>

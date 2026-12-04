@@ -569,6 +569,15 @@
   min-width: 0;
 }
 
+/* 天气文字是「点开 15 天预报」的入口 —— 命中区抬到 44PX（对比度/命中区门禁实测 23px）。
+   display:flex 让 min-height 真正生效，同时保持文字垂直居中。 */
+.weatherTap {
+  display: flex;
+  align-items: center;
+  min-height: 44PX;
+  cursor: pointer;
+}
+
 .locateBtn {
   flex-shrink: 0;
   // 2026-11-28（命中区门禁）：实测只有 25.6px 高 ⇒ 抬到 44PX
@@ -582,10 +591,23 @@
   border-radius: $radius-round;
 }
 
-/* 穿衣建议：天气行下方一行小字（体感分段 + 带伞/温差），数据不足时不渲染 */
+/* 穿衣建议：图标 + 文字一行（图标只做视觉锚点，档位信息在文字里） */
 .weatherDress {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 4PX;
   margin-top: $spacing-xs;
+}
+
+/* 衣服图标：14px 与 11.4px 小字同高，flex-shrink:0 防止被长文案压扁
+   （PNG 由 #7b8798 单色线条栅格化，浅底 3.6:1 / 深底 4.75:1，均过图形 3:1 门槛） */
+.dressIcon {
+  width: 14PX;
+  height: 14PX;
+  flex-shrink: 0;
+}
+
+.weatherDressText {
   font-size: $font-size-xs;
   color: $color-text-secondary;
   line-height: $line-height-loose;
@@ -1350,10 +1372,15 @@
   line-height: $line-height-loose;
 }
 
-/* 右栏穿衣建议：与卡片正文同字号但弱一档，避免和天气事实抢视线 */
+/* 右栏穿衣建议：图标 + 文字，与卡片正文同字号但弱一档，避免和天气事实抢视线 */
 .railWeatherDress {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 4PX;
   margin-top: $spacing-xs;
+}
+
+.railWeatherDressText {
   font-size: $font-size-sm;
   color: $color-text-secondary;
   line-height: $line-height-loose;
@@ -1393,4 +1420,165 @@
 .railHelperLabel {
   font-size: $font-size-md;
   color: $color-text-secondary;
+}
+
+/* ── 天气详情弹层（15 天） ──────────────────────────────────────────
+   小程序的原生 tabBar 层级高于普通元素，遮罩盖不住它 —— 卡片底部留出
+   间距，视觉上像「从 tabBar 上方升起」，而不是硬贴一个盖不住底边的遮罩。 */
+.sheetMask {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 900;
+  display: flex;
+  align-items: flex-end;
+}
+
+.sheet {
+  width: 100%;
+  max-height: 70vh;
+  background: $color-bg-card;
+  border-radius: $radius-tier-lg $radius-tier-lg 0 0;
+  /* 底部要多留 tabBar 的高度：小程序原生 tabBar 层级高于普通元素，遮罩盖不住它，
+     不留这段间距的话「数据来源」那行会被 tabBar 压住（390px 实测确认过）。 */
+  padding: $spacing-lg $spacing-lg calc(50PX + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+
+.sheetHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sheetTitle {
+  font-size: $font-size-md;
+  font-weight: 600;
+  color: $color-text-primary;
+}
+
+.sheetClose {
+  font-size: $font-size-md;
+  color: $color-text-tertiary;
+  padding: 0 $spacing-sm;
+}
+
+.sheetBody {
+  display: flex;
+  flex-direction: column;
+  min-height: 0; /* 让内部 ScrollView 能收缩，否则会撑破卡片 */
+}
+
+.sheetSummary {
+  display: block;
+  margin-top: $spacing-xs;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}
+
+.sheetList {
+  margin-top: $spacing-sm;
+  max-height: 48vh;
+}
+
+.dayRow {
+  display: flex;
+  align-items: center;
+  gap: $spacing-xs;
+  padding: $spacing-xs 0;
+  border-bottom: 1px solid $color-divider;
+}
+
+.dayDate {
+  /* 120rpx：要容得下英文的「Tomorrow」（92rpx 会折行） */
+  width: 120rpx;
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 今天那一行：淡品牌底色 + 去掉分隔线，让「从哪天开始」一眼可见 */
+.dayRowToday {
+  background: rgba(255, 122, 69, 0.06);
+  border-bottom-color: transparent;
+  border-radius: $radius-xs;
+}
+
+.dayRowToday .dayDate {
+  color: $color-primary-strong;
+  font-weight: 600;
+}
+
+.dayIcon {
+  width: 42rpx;
+  font-size: $font-size-md;
+}
+
+.dayLabel {
+  flex: 1;
+  font-size: $font-size-sm;
+  color: $color-text-primary;
+}
+
+.dayTemp {
+  font-size: $font-size-sm;
+  color: $color-text-primary;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 降水概率：<50% 弱化，≥50% 用信息蓝 + 加粗 —— 一眼扫出「哪几天要带伞」 */
+.dayRain {
+  width: 76rpx;
+  text-align: right;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  font-variant-numeric: tabular-nums;
+}
+
+.dayRainHigh {
+  color: $color-info;
+  font-weight: 600;
+}
+
+.sheetHint {
+  display: block;
+  padding: $spacing-lg 0;
+  text-align: center;
+  font-size: $font-size-sm;
+  color: $color-text-tertiary;
+}
+
+.sheetFoot {
+  display: block;
+  margin-top: $spacing-sm;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  line-height: $line-height-loose;
+}
+
+/* ── 桌面端：底部抽屉改成居中弹窗 ────────────────────────────────
+   1280px 下让一个 100% 宽的卡片贴着底边拉伸，像把手机面板放大了贴上去，
+   既浪费横向空间又压不住视觉重心。桌面改成居中、限宽、四角圆角。
+   768px 这个断点在小程序端不会命中（手机逻辑宽度远小于它），不影响小程序。 */
+@media (min-width: 768px) {
+  .sheetMask {
+    align-items: center;
+    justify-content: center;
+  }
+
+  .sheet {
+    max-width: 560px;
+    max-height: 78vh;
+    border-radius: $radius-tier-lg;
+    padding-bottom: $spacing-lg;
+  }
+
+  .sheetList {
+    max-height: 56vh;
+  }
 }

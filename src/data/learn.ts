@@ -379,6 +379,26 @@ export const LEARN_LANGS: LearnLang[] = [
             descEn: 'Start with the 50 sounds and master basic greetings',
             courses: [
               {
+                /**
+                 * ★ 新增：desc 一直写「五十音起步」，但第一课直接给完整单词，
+                 * 零基础用户连假名都读不出 —— 承诺与内容对不上。补一门真实假名课。
+                 * id 用 -0 而不是把原两课顺延：已有用户的进度 key 是 ja-a1-1 / -2，不能变。
+                 */
+                id: 'ja-a1-0',
+                title: '五十音入门（あ行）',
+                titleEn: 'Kana Basics (a-row)',
+                theme: '先认会这 6 个假名，再看后面的课',
+                themeEn: 'Learn these 6 kana before the lessons below',
+                words: [
+                  w('ja', 'a1', 0, 1, 'あ', '假名 あ（a 音）', 'あい（愛）', '爱', 'a'),
+                  w('ja', 'a1', 0, 2, 'い', '假名 い（i 音）', 'いえ（家）', '家', 'i'),
+                  w('ja', 'a1', 0, 3, 'う', '假名 う（u 音）', 'うみ（海）', '海', 'u'),
+                  w('ja', 'a1', 0, 4, 'え', '假名 え（e 音）', 'えき（駅）', '车站', 'e'),
+                  w('ja', 'a1', 0, 5, 'お', '假名 お（o 音）', 'おかね（お金）', '钱', 'o'),
+                  w('ja', 'a1', 0, 6, 'ん', '假名 ん（n 音，唯一不能开头的假名）', 'ほん（本）', '书', 'n')
+                ]
+              },
+              {
                 id: 'ja-a1-1',
                 title: '寒暄与问候',
                 titleEn: 'Small Talk & Greetings',

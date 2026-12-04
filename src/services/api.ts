@@ -20,7 +20,7 @@ import type { LedgerExportResult } from '@/data/ledger';
 /** 仅取类型：schedule.ts 反向依赖 api.ts，用 import type 避免运行时循环依赖 */
 import type { PlanProposalRaw } from '@/utils/schedule';
 import { validateExtractResult } from '@/utils/aiSchema';
-import { applyPlanLocally, setTodoStatus, updateEvent } from '@/data/dailyPlan';
+import { applyPlanLocally, setTodoStatus, updateEvent, deleteEvent } from '@/data/dailyPlan';
 import { normalizeVideoItems } from '@/utils/videoNews';
 import type { VideoNewsItem } from '@/utils/videoNews';
 import { recordUsage } from '@/utils/usageLog';
@@ -136,6 +136,30 @@ export async function apiUpdateEvent(payload: EventUpdatePayload): Promise<{ ok:
     return saved > 0 ? { ok: true } : { ok: false, reason: 'cloud_rejected' };
   } catch (err) {
     console.warn('[API] updateEvent cloud call failed:', err);
+    return { ok: false, reason: 'call_failed' };
+  }
+}
+
+/**
+ * 删除日程（日历编辑面板的「删除」入口）。
+ *
+ *  · H5：`dailyPlan.deleteEvent` 本地删除 + 回读校验；writePlan 会给消失的条目留墓碑，
+ *    删除事实才能同步到其他设备（直接清空数组会让另一台设备把它复活）。
+ *  · 小程序：`chat` 云函数 `action='applyPlan'` + `deleted:true`，服务端按 _id + openid 收敛后硬删
+ *    （晨报只查在库行，不需要墓碑）。
+ *  失败一律返回 ok:false，调用方**不得**据此把行从界面移除。
+ */
+export async function apiDeleteEvent(id: string): Promise<{ ok: boolean; reason?: string }> {
+  if (!isWeapp) return deleteEvent(id);
+  try {
+    const res = await callFunction<{ saved?: number } | null>('chat', {
+      action: 'applyPlan',
+      events: [{ eventId: id, deleted: true, title: '', startTime: '' }]
+    });
+    const saved = res && typeof res.saved === 'number' ? res.saved : 0;
+    return saved > 0 ? { ok: true } : { ok: false, reason: 'cloud_rejected' };
+  } catch (err) {
+    console.warn('[API] deleteEvent cloud call failed:', err);
     return { ok: false, reason: 'call_failed' };
   }
 }
@@ -647,6 +671,21 @@ export interface PriceCompareResult {
  */
 export function apiPriceCompare(query: string): Promise<PriceCompareResult | null> {
   return callFunction<PriceCompareResult | null>('chat', { action: 'compare', query });
+}
+
+/**
+ * 截图比价（2026-12-03，key 走不通后的替代）：用户主动提供商品页截图，
+ * 视觉模型只读截图里真实可见的价格，不登录平台、不抓接口、不代持账号。
+ * 返回 null = 调用失败（额度/网络/识别失败），调用方如实提示。
+ * ⚠️ 仅小程序端：H5 的 extract 走本地 LLM 代理，没有这条截图比价通道。
+ */
+export interface PriceScanResult {
+  title: string;
+  rows: PriceCompareRow[];
+  reply: string;
+}
+export function apiPriceScan(images: string[]): Promise<{ price?: PriceScanResult } | null> {
+  return callFunction<{ price?: PriceScanResult } | null>('extract', { purpose: 'price', images });
 }
 
 /* ---------------- 记账（v2.0 F23）----------------

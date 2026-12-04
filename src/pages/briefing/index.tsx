@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Button } from '@tarojs/components';
+import { View, Text, Button, ScrollView, Image } from '@tarojs/components';
 import Taro, { usePullDownRefresh, useDidShow, useDidHide, useShareAppMessage } from '@tarojs/taro';
 import { pressableProps } from '@/utils/a11y';
 import dayjs from 'dayjs';
@@ -71,8 +71,15 @@ import type { LangKey } from '@/store/language';
 import { readPrefs } from '@/utils/prefs';
 // 天气展示收口（2026-12-03）：图标/文案/穿衣建议都从 weatherView 取，
 // 不在页面里各拼一套（英文模式曾因数据层写死中文而整句出中文）
-import { dressAdvice, formatWeatherLine, weatherIcon, weatherSpeech } from '@/utils/weatherView';
+import { dressAdvice, formatWeatherLine, weatherIcon, weatherLabel, weatherSpeech } from '@/utils/weatherView';
+import { detailSummary, dayLabelOf, type WeatherDetailDay } from '@/utils/weatherDetail';
+import { loadWeatherDetail } from '@/services/cloud';
 import shareCover from '@/assets/share-cover.png';
+// 穿衣行的衣服图标（128px 透明 PNG，构建时按 <10KB 规则内联为 base64）。
+// 为什么不用 SVG：微信小程序 image 虽支持 SVG，但 WXSS/组件对 base64 SVG 的支持因内核而异，
+// PNG 是两端唯一确定可用的格式；为什么只有一个图标而不是按档位三套：
+// 三套「短袖/夹克/羽绒」在 14px 尺寸下区分度极低，档位信息由文字承担，图标只做「这是穿衣建议」的锚点。
+import dressIcon from '@/assets/dress-icon.png';
 // 订阅模板 id 集中配置（上线三件事）：空串 = 未配置，promptSubscribe 内部 noop
 import { SUBSCRIBE_CONFIGURED, SUBSCRIBE_TEMPLATE_ID } from '@/config/subscribe';
 import FlowNextSteps from '@/components/FlowNextSteps';
@@ -127,21 +134,51 @@ function addDigestAsTodo(text: string): 'ok' | 'duplicate' | 'fail' {
   return readPlan().todos.some((item) => item.id === todo.id) ? 'ok' : 'fail';
 }
 
-/** 读当日晨报缓存：跨日或损坏时视为未命中 */
+/**
+ * 计划指纹：当日缓存是否还有效的判据（2026-12-03）。
+ *
+ * 真实账号实测的缺陷：早上缓存了「今天没有日程」，用户在日历里加了 4 条，回到晨报
+ * **仍然显示没有日程**；删掉 3 条，晨报还显示旧的 4 条。原因是缓存只按「日期」判命中，
+ * 一天之内计划怎么变都不失效 —— 用户看到的是过期的晨报，且没有任何提示。
+ *
+ * 为什么不监听事件总线：H5 的 tab 页都常驻，但冷启动/直接落在晨报页时没人发事件；
+ * 指纹是「读的时候当场比」，不依赖谁先挂载。
+ *
+ * 口径：id + 开始时刻 + 标题（日程）/ id + 到期 + 状态 + 标题（待办）。
+ * 加、删、改时间、改标题、勾选完成都会让指纹变化 ⇒ 缓存判为未命中 ⇒ 重新拉一次。
+ * getBriefing 是纯数据库读取（云函数内无 LLM 调用），重拉成本可接受。
+ */
+function planFingerprint(): string {
+  const plan = readPlan();
+  const events = (plan.events || []).map((e) => `${e.id}@${e.startTime}~${e.title}`).join(',');
+  const todos = (plan.todos || []).map((x) => `${x.id}@${x.dueDate || ''}~${x.status || ''}~${x.title}`).join(',');
+  return `${events}#${todos}`;
+}
+
+/** 读当日晨报缓存：跨日、损坏、或计划已变（指纹不符）时视为未命中 */
 function readBriefingCache(): Briefing | null {
   try {
-    const raw = Taro.getStorageSync(BRIEFING_CACHE_KEY) as { date?: string; data?: Briefing } | undefined;
-    if (raw && raw.date === dayjs().format('YYYY-MM-DD') && raw.data) return raw.data;
+    const raw = Taro.getStorageSync(BRIEFING_CACHE_KEY) as
+      | { date?: string; data?: Briefing; fp?: string }
+      | undefined;
+    if (!raw || raw.date !== dayjs().format('YYYY-MM-DD') || !raw.data) return null;
+    // 老格式（无 fp）一律当未命中：否则升级后的第一次打开仍会拿到过期快照
+    if (raw.fp !== planFingerprint()) {
+      // 顺手清掉，别让它继续占着 storage 并在下次被误判
+      Taro.removeStorageSync(BRIEFING_CACHE_KEY);
+      return null;
+    }
+    return raw.data;
   } catch (err) {
     console.warn('[BriefingPage] read briefing cache failed:', err);
   }
   return null;
 }
 
-/** 写晨报当日缓存（失败仅静默，不影响主流程） */
+/** 写晨报当日缓存（失败仅静默，不影响主流程）；一并记住写入时的计划指纹 */
 function writeBriefingCache(data: Briefing) {
   try {
-    Taro.setStorageSync(BRIEFING_CACHE_KEY, { date: dayjs().format('YYYY-MM-DD'), data });
+    Taro.setStorageSync(BRIEFING_CACHE_KEY, { date: dayjs().format('YYYY-MM-DD'), data, fp: planFingerprint() });
   } catch (err) {
     console.warn('[BriefingPage] write briefing cache failed:', err);
   }
@@ -1095,8 +1132,17 @@ function BriefingPage() {
    * H5 会话链路里 nickname 可能回落到**邮箱**（视觉巡检截图实测：
    * `p***@example.test，中午好 · 今天没有安排`）。上市产品不会用邮箱称呼用户，
    * 这类值直接不展示、退化为纯问候；不动数据层（`updateSettings` 仍可写任意昵称）。
+   *
+   * 2026-12-03（真账号实测补）：手机号登录后**首帧** nickname 会回落到脱敏手机号
+   * `21***32`（账号资料异步到手后才变成真实昵称）。原来只挡邮箱 ⇒ 首屏显示
+   * 「21***32，晚上好」，30 个字符宽把标题撑成 3 行（实测 129px），随后又跳一下变成
+   * 「主人，晚上好」。脱敏手机号不是称呼，一并挡掉。
    */
-  const displayName = profile?.nickname && !profile.nickname.includes('@') ? profile.nickname : '';
+  const maskedPhone = /^\d{2,4}\*{2,4}\d{2,4}$/;
+  const displayName =
+    profile?.nickname && !profile.nickname.includes('@') && !maskedPhone.test(profile.nickname)
+      ? profile.nickname
+      : '';
 
   /**
    * 2026-12-03（日程块 UI 巡检实测）：原来把「时间基调 + 接下来哪条」拼成一个标题，
@@ -1255,6 +1301,42 @@ function BriefingPage() {
   const weatherLine = weather ? formatWeatherLine(weather, lang) : '';
   const weatherDress = weather ? dressAdvice(weather, lang) : '';
   const weatherPrefix = `${t('briefing.weatherDress')}${lang === 'en' ? ': ' : '：'}`;
+
+  /* ---------------- 天气详情弹层（15 天） ----------------
+   * 只在用户点开时请求：15 天 × 5 字段的请求不进首屏关键路径。
+   * 打开期间关闭（点遮罩 / 点 × / 返回键）都直接丢弃结果 —— 不写缓存，
+   * 避免「今天上午的预报」被当成现在的。 */
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailDays, setDetailDays] = useState<WeatherDetailDay[] | null>(null);
+
+  const openWeatherDetail = useCallback(() => {
+    const city = weather?.city;
+    if (!city) return;
+    setDetailOpen(true);
+    setDetailLoading(true);
+    setDetailDays(null); // 每次打开都重新拉：预报会变，留着上一次的就是拿旧数据充数
+    void loadWeatherDetail(city)
+      .then((days) => setDetailDays(days))
+      .catch(() => setDetailDays(null))
+      .finally(() => setDetailLoading(false));
+  }, [weather?.city]);
+
+  const closeWeatherDetail = useCallback(() => {
+    setDetailOpen(false);
+    setDetailDays(null); // 关闭即丢弃，不在后台留一份「刚才那次的预报」
+  }, []);
+
+  /* 弹层打开时锁住 H5 背景滚动（遮罩是 fixed，但页面仍会被手指带着滚）。
+     小程序端没有 document，且原生页面滚动本来就不穿透弹层，跳过。 */
+  useEffect(() => {
+    if (!detailOpen || process.env.TARO_ENV !== 'h5') return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [detailOpen]);
 
   /** 点击导语内联引用 [n]：弹出对应条目来源（合规：来源必须可见；越界引用已被组件过滤） */
   const handleCiteClick = useCallback(
@@ -1980,7 +2062,11 @@ function BriefingPage() {
                 <View className={styles.digestItem}>
                   <View className={styles.weatherRow}>
                     {/* 图标随天气码变（原写死 🌤：下雪也显示晴间多云，与文字自相矛盾） */}
-                    <Text className={styles.digestText}>
+                    <Text
+                      className={classnames(styles.digestText, styles.weatherTap)}
+                      onClick={openWeatherDetail}
+                      {...pressableProps(t('briefing.weatherDetailHint'))}
+                    >
                       {weatherIcon(weather.code)} {weatherLine}
                     </Text>
                     {/* C-02：定位入口双端开放（weapp 是主端，需可触达才可验证授权链路） */}
@@ -1990,10 +2076,13 @@ function BriefingPage() {
                   </View>
                   {/* 穿衣建议：体感温度分段 + 带伞/温差提示；数据不足时整行不渲染（不写废话） */}
                   {weatherDress ? (
-                    <Text className={styles.weatherDress}>
-                      🧥 {weatherPrefix}
-                      {weatherDress}
-                    </Text>
+                    <View className={styles.weatherDress}>
+                      <Image className={styles.dressIcon} src={dressIcon} mode='aspectFit' />
+                      <Text className={styles.weatherDressText}>
+                        {weatherPrefix}
+                        {weatherDress}
+                      </Text>
+                    </View>
                   ) : null}
                   {/* 兜底缓存必须自曝身份：隔夜天气和实时天气长得一样，属于静默失败 */}
                   {weather.stale ? (
@@ -2417,14 +2506,17 @@ function BriefingPage() {
         {weather ? (
           <View className={styles.railCard}>
             <Text className={styles.railCardTitle}>{t('settings.moduleWeather')}</Text>
-            <Text className={styles.railWeatherText}>
+            <Text className={styles.railWeatherText} onClick={openWeatherDetail}>
               {weatherIcon(weather.code)} {weatherLine}
             </Text>
             {weatherDress ? (
-              <Text className={styles.railWeatherDress}>
-                🧥 {weatherPrefix}
-                {weatherDress}
-              </Text>
+              <View className={styles.railWeatherDress}>
+                <Image className={styles.dressIcon} src={dressIcon} mode='aspectFit' />
+                <Text className={styles.railWeatherDressText}>
+                  {weatherPrefix}
+                  {weatherDress}
+                </Text>
+              </View>
             ) : null}
             {weather.stale ? (
               <Text className={styles.railWeatherStale}>⚠️ {t('briefing.weatherStale')}</Text>
@@ -2447,6 +2539,54 @@ function BriefingPage() {
           </View>
         </View>
       </View>
+
+      {/* 天气详情弹层：15 天逐日 + 每日降水概率。数据只在打开时拉一次，关闭即丢弃
+          （不缓存 —— 预报会变，缓存过的「今天下午」下午再看就是错的）。 */}
+      {detailOpen ? (
+        <View className={styles.sheetMask} onClick={closeWeatherDetail}>
+          <View className={styles.sheet} onClick={(e) => e.stopPropagation()}>
+            <View className={styles.sheetHead}>
+              <Text className={styles.sheetTitle}>
+                {weather?.city
+                  ? `${weather.city} · ${t('briefing.weatherDetail')}`
+                  : t('briefing.weatherDetail')}
+              </Text>
+              <Text className={styles.sheetClose} onClick={closeWeatherDetail}>
+                ✕
+              </Text>
+            </View>
+            {detailLoading ? (
+              <Text className={styles.sheetHint}>{t('common.loading')}</Text>
+            ) : detailDays && detailDays.length > 0 ? (
+              <View className={styles.sheetBody}>
+                <Text className={styles.sheetSummary}>{detailSummary(detailDays, lang)}</Text>
+                <ScrollView className={styles.sheetList} scrollY>
+                  {detailDays.map((d, i) => (
+                    <View key={d.date} className={`${styles.dayRow} ${i === 0 ? styles.dayRowToday : ''}`}>
+                      <Text className={styles.dayDate}>{dayLabelOf(d.date, i, lang)}</Text>
+                      <Text className={styles.dayIcon}>{weatherIcon(d.code)}</Text>
+                      <Text className={styles.dayLabel}>{weatherLabel(d.code, lang)}</Text>
+                      <Text className={styles.dayTemp}>
+                        {d.min}~{d.max}°C
+                      </Text>
+                      <Text
+                        className={`${styles.dayRain} ${
+                          d.precipProb != null && d.precipProb >= 50 ? styles.dayRainHigh : ''
+                        }`}
+                      >
+                        {d.precipProb != null ? `${d.precipProb}%` : '—'}
+                      </Text>
+                    </View>
+                  ))}
+                </ScrollView>
+              </View>
+            ) : (
+              <Text className={styles.sheetHint}>{t('briefing.weatherEmpty')}</Text>
+            )}
+            <Text className={styles.sheetFoot}>{t('briefing.weatherSource')}</Text>
+          </View>
+        </View>
+      ) : null}
     </View>
   );
 }

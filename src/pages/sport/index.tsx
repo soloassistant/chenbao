@@ -17,6 +17,7 @@ import { View, Text, Input, Picker } from '@tarojs/components';
 import Taro, { useDidShow } from '@tarojs/taro';
 import { useT } from '@/store/language';
 import SafeImage from '@/components/SafeImage';
+import { pressableProps } from '@/utils/a11y';
 import { brandVars, useThemeStore, useThemeMode, themeModeClass } from '@/store/theme';
 import {
   DEFAULT_GOAL_KM,
@@ -32,6 +33,7 @@ import {
   paceSecPerKm,
   readGoalKm,
   readRuns,
+  runSplits,
   removeRun,
   saveRun,
   shouldSample,
@@ -428,6 +430,8 @@ export default function SportPage() {
           ? 'sport.manualErrTime'
           : res.error === 'badDistance'
             ? 'sport.manualErrKm'
+            : res.error === 'tooLong'
+              ? 'sport.manualErrLong'
             : res.error === 'future'
               ? 'sport.manualErrFuture'
               : 'sport.manualErrDate';
@@ -445,6 +449,7 @@ export default function SportPage() {
       void syncNow(['sportRuns']);
       setManualMin('');
       setManualKm('');
+      setManualDate(isoToday()); // 日期也回今天：否则下一次补录会静默沿用上次选的日期
       setView('home');
       Taro.showToast({ title: t('sport.manualDone'), icon: 'success' }).catch(() => undefined);
     });
@@ -468,7 +473,7 @@ export default function SportPage() {
   }, [discard, view]);
 
   const pickGoal = useCallback(() => {
-    const options = [15, 20, 30, 40, 50];
+    const options = [10, 15, 20, 25, 30, 40, 50, 60, 80, 100];
     Taro.showActionSheet({ itemList: options.map((n) => `${n} km`) })
       .then((res) => {
         const km = options[res.tapIndex];
@@ -562,11 +567,16 @@ export default function SportPage() {
   const recordingRouteUrl = useMemo(() => routeSvgUrl(samples), [samples]);
   const detailRouteUrl = useMemo(() => (detail ? routeSvgUrl(detail.samples) : null), [detail]);
   const detailPaceUrl = useMemo(() => (detail ? paceCurveSvgUrl(detail.samples) : null), [detail]);
+  /** 每公里分段：没有采样点（补录/只有计时）时为空数组，界面明说算不出 */
+  const detailSplits = useMemo(
+    () => (detail ? runSplits(detail.samples, detail.distanceM) : []),
+    [detail]
+  );
 
   return (
     <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>
       {view !== 'recording' ? (
-        <View className={styles.backRow} onClick={handleBack}>
+        <View className={styles.backRow} {...pressableProps(t('sport.backBriefing'))} onClick={handleBack}>
           <Text className={styles.backIcon}>‹</Text>
           <Text className={styles.backText}>
             {view === 'home' ? t('sport.backBriefing') : t('sport.backSport')}
@@ -580,26 +590,7 @@ export default function SportPage() {
           <Text className={styles.title}>{headerTitle}</Text>
           <Text className={styles.subtitle}>{subtitle}</Text>
 
-          {/* 今日建议：设计稿这里是「恢复良好 82」的生理评分 —— H5 没有睡眠/心率/HRV，
-              拿不到就不编。同一个位置改成**本周完成度**，数字同样可一眼读到。 */}
-          <View className={styles.card}>
-            <View className={styles.cardRow}>
-              <View className={styles.cardMain}>
-                <Text className={styles.cardLabel}>{t('sport.adviceLabel')}</Text>
-                <Text className={styles.bigValue}>
-                  {advice.remainKm > 0
-                    ? t('sport.adviceRemain', { km: advice.remainKm.toFixed(1) })
-                    : t('sport.adviceOver')}
-                </Text>
-              </View>
-              <View className={styles.scoreCircle}>
-                <Text className={styles.scoreText}>{Math.round(advice.done * 100)}</Text>
-                <Text className={styles.scoreUnit}>%</Text>
-              </View>
-            </View>
-          </View>
-
-          <View className={styles.primaryBtn} onClick={start}>
+          <View className={styles.primaryBtn} {...pressableProps(t('sport.start'))} onClick={start}>
             <Text className={styles.primaryBtnText}>{t('sport.start')}</Text>
           </View>
 
@@ -607,6 +598,7 @@ export default function SportPage() {
               真正征询发生在点「开始」时（ensureHealthConsent） */}
           <Text
             className={healthOk ? `${styles.healthRow} ${styles.healthRowOn}` : styles.healthRow}
+            {...pressableProps(healthOk ? t('health.statusGranted') : t('health.statusPrompt'))}
             onClick={toggleHealthConsent}
           >
             {healthOk ? t('health.statusGranted') : t('health.statusPrompt')}
@@ -636,7 +628,7 @@ export default function SportPage() {
           </View>
 
           {/* 周目标 */}
-          <View className={styles.card} onClick={pickGoal}>
+          <View className={styles.card} {...pressableProps(t('sport.goal', { km: goalKm }))} onClick={pickGoal}>
             <View className={styles.cardRow}>
               <Text className={styles.cardLabel}>{t('sport.goal', { km: goalKm })}</Text>
               <Text className={styles.cardAccent}>
@@ -648,12 +640,18 @@ export default function SportPage() {
             <View className={styles.progressTrack}>
               <View className={styles.progressFill} style={{ width: `${Math.round(advice.done * 100)}%` }} />
             </View>
-            <Text className={styles.cardFoot}>{t('sport.goalTap')}</Text>
+            {/* 完成百分比并进这张卡：原先另有一张「今日建议」卡把同一组数字（剩余 + 百分比）
+                又说了一遍，同一屏两个结论。合并后只留一处。 */}
+            <Text className={styles.cardFoot}>
+              {`${Math.round(advice.done * 100)}% · `}
+              {t('sport.goalTap')}
+            </Text>
           </View>
 
           {/* 最近一次 */}
           <View
             className={styles.card}
+            {...pressableProps(t('sport.viewDetail'))}
             onClick={() => {
               if (!lastRun) return;
               setDetailId(lastRun.id);
@@ -678,11 +676,11 @@ export default function SportPage() {
           </View>
 
           <View className={styles.linkRow}>
-            <View className={styles.textBtn} onClick={() => setView('manual')}>
+            <View className={styles.textBtn} {...pressableProps(t('sport.manualEntry'))} onClick={() => setView('manual')}>
               <Text className={styles.textBtnLabel}>{t('sport.manualEntry')}</Text>
             </View>
             {runs.length > 0 ? (
-              <View className={styles.textBtn} onClick={() => setView('records')}>
+              <View className={styles.textBtn} {...pressableProps(t('sport.viewAll'))} onClick={() => setView('records')}>
                 <Text className={styles.textBtnLabel}>{t('sport.viewAll')}</Text>
               </View>
             ) : null}
@@ -694,7 +692,7 @@ export default function SportPage() {
       {view === 'recording' ? (
         <View>
           <View className={styles.recTopBar}>
-            <View className={styles.backRowInline} onClick={discard}>
+            <View className={styles.backRowInline} {...pressableProps(t('sport.discard'))} onClick={discard}>
               <Text className={styles.backIcon}>‹</Text>
               <Text className={styles.backText}>{t('sport.discard')}</Text>
             </View>
@@ -759,10 +757,10 @@ export default function SportPage() {
           </View>
 
           <View className={styles.recActions}>
-            <View className={styles.pauseBtn} onClick={togglePause}>
+            <View className={styles.pauseBtn} {...pressableProps(paused ? t('sport.resume') : t('sport.pause'))} onClick={togglePause}>
               <Text className={styles.pauseBtnText}>{paused ? t('sport.resume') : t('sport.pause')}</Text>
             </View>
-            <View className={styles.finishBtn} onClick={finish}>
+            <View className={styles.finishBtn} {...pressableProps(t('sport.finish'))} onClick={finish}>
               <Text className={styles.finishBtnText}>{t('sport.finish')}</Text>
             </View>
           </View>
@@ -842,7 +840,36 @@ export default function SportPage() {
             )}
           </View>
 
-          <View className={styles.textBtn} onClick={deleteDetail}>
+          {/* 每公里分段：跑步的人真正用来判断「前快后慢还是匀速」的东西。
+              只有拿到 GPS 采样才算；补录/只有计时的记录显示「算不出」，不按总时长平均编。 */}
+          <View className={styles.card}>
+            <View className={styles.cardRow}>
+              <Text className={styles.cardLabel}>{t('sport.splits')}</Text>
+              {detailSplits.length > 0 ? (
+                <Text className={styles.cardAccent}>
+                  {t('sport.splitsCount', { n: detailSplits.length })}
+                </Text>
+              ) : null}
+            </View>
+            {detailSplits.length > 0 ? (
+              detailSplits.map((sp, i) => (
+                <View key={`${i}-${sp.distanceM}`} className={styles.splitRow}>
+                  <Text className={styles.splitKm}>
+                    {sp.distanceM >= 950
+                      ? `${i + 1} km`
+                      : `${(sp.distanceM / 1000).toFixed(2)} km`}
+                  </Text>
+                  <Text className={styles.splitPace}>
+                    {formatPace(paceSecPerKm(sp.distanceM, sp.sec))}
+                  </Text>
+                </View>
+              ))
+            ) : (
+              <Text className={styles.emptyHint}>{t('sport.splitsEmpty')}</Text>
+            )}
+          </View>
+
+          <View className={styles.textBtn} {...pressableProps(t('sport.delete'))} onClick={deleteDetail}>
             <Text className={styles.textBtnDanger}>{t('sport.delete')}</Text>
           </View>
         </View>
@@ -892,7 +919,7 @@ export default function SportPage() {
             </View>
           </View>
 
-          <View className={styles.primaryBtn} onClick={saveManual}>
+          <View className={styles.primaryBtn} {...pressableProps(t('sport.manualSave'))} onClick={saveManual}>
             <Text className={styles.primaryBtnText}>{t('sport.manualSave')}</Text>
           </View>
         </View>
@@ -955,6 +982,7 @@ export default function SportPage() {
                 <View
                   key={r.id}
                   className={styles.listRow}
+                  {...pressableProps(`${formatKm(r.distanceM)} km · ${t('sport.viewDetail')}`)}
                   onClick={() => {
                     setDetailId(r.id);
                     setView('detail');
