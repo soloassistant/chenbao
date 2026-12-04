@@ -2146,6 +2146,7 @@ const zh = {
   'inbox.saving': '入库中…',
   'inbox.confirmSave': '确认入库',
   'inbox.historyEntry': '入库 {n} 条 · {time}',
+  'inbox.manualCreate': '去日历手动新建',
 
   // 旅行规划（2026-11-20）：结论先行 + 预算明细 + 风险矩阵 + 行前清单
   'mine.gridTravel': '旅行规划',

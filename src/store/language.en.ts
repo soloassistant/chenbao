@@ -2060,6 +2060,7 @@ export const en: Record<LangKey, string> = {
   'inbox.saving': 'Saving…',
   'inbox.confirmSave': 'Confirm & save',
   'inbox.historyEntry': 'Saved {n} entries · {time}',
+  'inbox.manualCreate': 'Create in calendar',
 
   // Travel planner (2026-11-20): conclusion first, then budget, risk matrix and checklist
   'mine.gridTravel': 'Travel',
