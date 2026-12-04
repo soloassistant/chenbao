@@ -283,6 +283,15 @@ const KNOWN_GAPS = new Map([
       '同一张表两套身份 → weapp 注销按 openid 删不到 H5 写的那批。' +
       '修法是数据模型决策（H5 的反馈另起一张表，或两端统一 owner_id），不是客户端能改的。'
   ],
+  [
+    'I3b',
+    'H5 注销只清 user_kv（kv_clear），llm_events/feedback/support_tickets/client_errors ' +
+      '仍按 owner_id 留数据。修法需要服务端 purge RPC 覆盖这些表，不是 H5 客户端能改的。'
+  ],
+  [
+    'I3c',
+    '同 I3b：llm_events 由 H5 的 AI 调用写入，kvClear 不清它 ⇒ 注销后有残留。'
+  ],
     [
       'I3b',
       'H5 的「注销」只调 kv_clear（清 user_kv），而 H5 还会直接写 llm_events / feedback / ' +
