@@ -27,7 +27,7 @@ const ok = (cond, msg, detail = '') => {
   else { fail++; console.log(`  ✗ ${msg}${detail ? ' → ' + detail : ''}`); }
 };
 
-const DOCS = ['AGENTS.md', 'MEMORY.md', 'README.md'].filter((f) => fs.existsSync(path.join(ROOT, f)));
+const DOCS = ['AGENTS.md', 'MEMORY.md', 'README.md', 'PRD.md'].filter((f) => fs.existsSync(path.join(ROOT, f)));
 const text = Object.fromEntries(DOCS.map((f) => [f, fs.readFileSync(path.join(ROOT, f), 'utf8')]));
 const all = DOCS.map((f) => text[f]).join('\n');
 
@@ -196,7 +196,10 @@ const realFnCount = fs.readdirSync(path.join(ROOT, 'cloudfunctions'), { withFile
 // ⚠️ 2026-11-03：README 曾写「24 个云函数」而实际 26 个（门禁当时只扫 AGENTS/MEMORY，
 //    于是只要 README 不进 DOCS 就永远发现不了）。现在 README 也纳入，且判据改成
 //    全文档所有「N 个云函数」声明都必须等于现查值 —— 不再依赖某一种固定句式。
-const fnClaims = [...all.matchAll(/(\d+) 个云函数/g)].map((m) => Number(m[1]));
+const fnClaims = [
+  ...[...all.matchAll(/(\d+) 个云函数/g)].map((m) => Number(m[1])),
+  ...[...all.matchAll(/云函数（(\d+) 个）/g)].map((m) => Number(m[1]))
+];
 ok(
   fnClaims.every((n) => n === realFnCount),
   `C1 文档若声明云函数个数，必须等于实际值（实际 ${realFnCount}）`,
@@ -215,7 +218,23 @@ ok(
   pageClaims.filter((n) => n !== realPageCount).map((n) => `文档写 ${n} 个`).join(', ')
 );
 
+// C1c：verify 脚本 / 变异文件的数量声明必须等于磁盘实际值。
+// 2026-12-04：PRD 写「88 个 verify / 58 个变异」而实际 101 / 92，门禁没扫 PRD ⇒ 长期假绿。
+const realVerifyFiles = fs.readdirSync(path.join(ROOT, '.tools')).filter((f) => /^verify-.*\.(mjs|js)$/.test(f)).length;
 const realMutFiles = fs.readdirSync(path.join(ROOT, '.tools')).filter((f) => /^mutations-.*\.mjs$/.test(f)).length;
+const verifyClaims = [...all.matchAll(/(\d+) 个 verify(?![a-z])/gi)].map((m) => Number(m[1]));
+const mutClaims = [...all.matchAll(/(\d+) 个变异用例/g)].map((m) => Number(m[1]));
+ok(
+  verifyClaims.every((n) => n === realVerifyFiles),
+  `C1c 文档若声明 verify 脚本个数，必须等于实际值（实际 ${realVerifyFiles}）`,
+  verifyClaims.filter((n) => n !== realVerifyFiles).map((n) => `文档写 ${n} 个`).join(', ')
+);
+ok(
+  mutClaims.every((n) => n === realMutFiles),
+  `C1d 文档若声明变异用例文件个数，必须等于实际值（实际 ${realMutFiles}）`,
+  mutClaims.filter((n) => n !== realMutFiles).map((n) => `文档写 ${n} 个`).join(', ')
+);
+
 // ⚠️ 这里原本写了 `mutClaim === null || true` —— 永远为真的断言就是假绿，删掉。
 //     改成"变异资产必须存在且被 verify:mutation 收录"，这才是真判据。
 const mutCmd = scripts['verify:mutation'] || '';
