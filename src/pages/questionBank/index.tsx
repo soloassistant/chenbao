@@ -181,10 +181,11 @@ export default function QuestionBankPage() {
      * 既有门禁 verify:interaction-fixes 的 M66b 明确要求「题库页不读界面语言来改写题干」
      * （题目正文必须原样渲染，翻译题干会改变题义）。
      * 这里读语言只用于**删除确认框**的文案，不碰题目正文。 */
-    const copy = QB_PAGE_TEXT[runtimeIsEn() ? 'en' : 'zh'];
+    // 改名避免遮蔽外层 copy（eslint no-shadow）
+    const dialogText = QB_PAGE_TEXT[runtimeIsEn() ? 'en' : 'zh'];
     void Taro.showModal({
-      title: copy.deleteTitle,
-      content: copy.deleteBody,
+      title: dialogText.deleteTitle,
+      content: dialogText.deleteBody,
       confirmText: t('common.delete'),
       cancelText: t('common.cancel')
     })
@@ -197,7 +198,7 @@ export default function QuestionBankPage() {
             Taro.showToast({ title: t('common.writeFailed'), icon: 'none' });
             return;
           }
-          Taro.showToast({ title: copy.deleted, icon: 'none' });
+          Taro.showToast({ title: dialogText.deleted, icon: 'none' });
           load();
         } catch (err) {
           console.error('[QuestionBank] remove failed:', err);
@@ -494,9 +495,9 @@ export default function QuestionBankPage() {
       ) : (
         <PaperLibrary
           showHeader={false}
-          onStartMock={({ binding, title, tags, board, level }) =>
+          onStartMock={({ binding, title, tags: paperTags, board, level }) =>
             startMockExam(
-              { title, examSystem: binding.examSystem, subject: binding.subject, tags, board, level },
+              { title, examSystem: binding.examSystem, subject: binding.subject, tags: paperTags, board, level },
               t('mock.startFailed')
             )
           }
