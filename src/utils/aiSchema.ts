@@ -122,9 +122,17 @@ export function validateExtractResult(raw: unknown): ExtractResult {
 
   const events = arr(raw.events, 'events', MAX_EVENTS).map((item, i) => {
     if (!isPlainObject(item)) fail(`events[${i}]:not_object`);
-    const startTime = dateTime(item.startTime, `events[${i}].startTime`);
+    /* 2026-12-04：与 cloudLlm.coerceExtract 的宽容策略对齐 ——
+       模型常把「周四下午跟客户吃饭」提成没有 startTime 的日程，
+       coerce 有意保留（让用户手动补时间），校验器不能在这里判整次非法。
+       有 endTime 但没 startTime 时无法比较先后，跳过倒挂判断。 */
+    const startTime = item.startTime
+      ? dateTime(item.startTime, `events[${i}].startTime`)
+      : '';
     const endTime = optionalDateTime(item.endTime, `events[${i}].endTime`);
-    if (endTime && dayjs(endTime).isBefore(dayjs(startTime))) fail(`events[${i}]:end_before_start`);
+    if (startTime && endTime && dayjs(endTime).isBefore(dayjs(startTime))) {
+      fail(`events[${i}]:end_before_start`);
+    }
     return {
       title: str(item.title, `events[${i}].title`),
       startTime,

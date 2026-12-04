@@ -167,6 +167,11 @@ const DEST_LIST = DESTS.TRAVEL_DESTINATIONS;
     if (!(d.ticketDaily > 0)) bad.push(`${tag} ticketDaily 非正`);
     if (!d.bookingNote || d.bookingNote.length < 8) bad.push(`${tag} bookingNote 过短`);
     if (!d.bookingNoteEn || d.bookingNoteEn.length < 8) bad.push(`${tag} bookingNoteEn 过短`);
+    // 2026-12-04：页面没有 Markdown 渲染器，`**加粗**` 会原样上屏。
+    // 这类标记只允许出现在注释/文档里，事实库字符串一律不许带。
+    if (/\*\*/.test([d.tip, d.tipEn, d.bookingNote, d.bookingNoteEn].join(' '))) {
+      bad.push(`${tag} 含未渲染的 Markdown 标记 **`);
+    }
     if (!Array.isArray(d.risks) || d.risks.length === 0) bad.push(`${tag} 无风险条目`);
     if (!Array.isArray(d.checklist) || d.checklist.length === 0) bad.push(`${tag} 无行前事项`);
     if (!Array.isArray(d.highlights) || d.highlights.length < 3) bad.push(`${tag} 景点少于 3 个`);

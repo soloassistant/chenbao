@@ -101,7 +101,7 @@ export const TRAVEL_DESTINATIONS: TravelDestination[] = [
     tip: '西湖边步行与骑行都方便，周末景区周边限行，尽量地铁到达。',
     tipEn: 'Walking and cycling around West Lake work well; weekend traffic restrictions apply near the scenic area.',
     bookingNote:
-      '灵隐飞来峰（灵隐寺）自 2025-12-01 起免票，但**强制实名预约 + 分时入园**（可提前 1–7 天预约，不接当日票，错过时段谢绝入园）；西湖本体免票、景区本身不需预约。',
+      '灵隐飞来峰（灵隐寺）自 2025-12-01 起免票，但强制实名预约 + 分时入园（可提前 1–7 天预约，不接当日票，错过时段谢绝入园）；西湖本体免票、景区本身不需预约。',
     bookingNoteEn:
       'Feilai Peak (Lingyin Temple) has been free since 2025-12-01 but requires real-name timed booking (1–7 days ahead, no same-day entry, missed slots are refused); West Lake itself is free and needs no booking.',
     ticketDaily: 60,
@@ -188,7 +188,7 @@ export const TRAVEL_DESTINATIONS: TravelDestination[] = [
     tip: '熊猫基地上午更活跃，建议开园后尽早到；市区景点之间地铁基本可达。',
     tipEn: 'Pandas are more active in the morning; arrive early. Most downtown sights are metro-accessible.',
     bookingNote:
-      '大熊猫繁育研究基地**全线上实名预约 + 分时限流**（可预约近 14 日、每日限量，恶劣天气会临时关闭）；四川博物院等馆需预约且周一闭馆；武侯祠可现场购票。',
+      '大熊猫繁育研究基地全线上实名预约 + 分时限流（可预约近 14 日、每日限量，恶劣天气会临时关闭）；四川博物院等馆需预约且周一闭馆；武侯祠可现场购票。',
     bookingNoteEn:
       'The Panda Base is online-only with real-name timed entry and daily limits (bookable about 14 days ahead, may close in severe weather); Sichuan Museum needs booking and closes Mondays; Wuhou Shrine sells on site.',
     ticketDaily: 70,
@@ -275,7 +275,7 @@ export const TRAVEL_DESTINATIONS: TravelDestination[] = [
     tip: '陕西历史博物馆需提前预约；兵马俑离市区较远，留出半天交通时间。',
     tipEn: 'Book the Shaanxi History Museum ahead; the Terracotta Army is far from downtown—allow half a day.',
     bookingNote:
-      '陕西历史博物馆需**实名预约**（名额紧张、周一闭馆）；秦始皇帝陵博物院（兵马俑）同样**须实名线上预约**、单日限流，不可现场购票；城墙与钟鼓楼登楼另收费。',
+      '陕西历史博物馆需实名预约（名额紧张、周一闭馆）；秦始皇帝陵博物院（兵马俑）同样须实名线上预约、单日限流，不可现场购票；城墙与钟鼓楼登楼另收费。',
     bookingNoteEn:
       'The Shaanxi History Museum needs real-name booking (tight slots, closed Mondays); the Terracotta Army site also requires real-name online booking with a daily cap and no on-site purchase; wall and tower climbs cost extra.',
     ticketDaily: 90,
@@ -345,7 +345,7 @@ export const TRAVEL_DESTINATIONS: TravelDestination[] = [
     tip: '鼓浪屿船票需实名预订；台风季关注停航通知，别把返程排在同一天。',
     tipEn: 'Ferry tickets to Gulangyu require real-name booking; in typhoon season watch for suspensions.',
     bookingNote:
-      '鼓浪屿船票必须**提前实名预订**且分时段；厦门大学自 2026-01-20 起需预约 + **随机摇号**；台风天停航，汛期延续至 10 月中旬。',
+      '鼓浪屿船票必须提前实名预订且分时段；厦门大学自 2026-01-20 起需预约 + 随机摇号；台风天停航，汛期延续至 10 月中旬。',
     bookingNoteEn:
       'Gulangyu ferries need advance real-name booking with time slots; Xiamen University requires booking with a random lottery since 2026-01-20; typhoons suspend sailings and the flood season runs into mid-October.',
     ticketDaily: 80,
@@ -419,7 +419,7 @@ export const TRAVEL_DESTINATIONS: TravelDestination[] = [
     tip: '海边紫外线强，夏季注意防晒；崂山景区范围大，穿好走的鞋。',
     tipEn: 'Coastal sun is strong in summer; Laoshan covers a large area—wear comfortable shoes.',
     bookingNote:
-      '崂山需**实名预约、提前 7 天限量**（节假日自驾须另约车辆通道）；啤酒博物馆等室内展馆需预约或现场取号，旺季名额紧张。',
+      '崂山需实名预约、提前 7 天限量（节假日自驾须另约车辆通道）；啤酒博物馆等室内展馆需预约或现场取号，旺季名额紧张。',
     bookingNoteEn:
       'Laoshan needs real-name booking with slots limited seven days ahead (holiday self-drive cars need a separate booking); indoor venues such as the Beer Museum use timed entry that tightens in peak season.',
     ticketDaily: 80,
@@ -563,7 +563,7 @@ export const TRAVEL_DESTINATIONS: TravelDestination[] = [
     tip: '故宫与国家博物馆都要实名预约，周一多数博物馆闭馆，排行程先避开。',
     tipEn: 'The Forbidden City and National Museum require real-name booking; many museums close on Mondays.',
     bookingNote:
-      '故宫需**实名预约、7 日前 20:00 开售、不售当日票**，周一闭馆；国博提前 7 日预约、周一闭馆；天安门广场需预约；八达岭旺季需预约。',
+      '故宫需实名预约、7 日前 20:00 开售、不售当日票，周一闭馆；国博提前 7 日预约、周一闭馆；天安门广场需预约；八达岭旺季需预约。',
     bookingNoteEn:
       'The Forbidden City needs real-name booking sold at 20:00 seven days ahead with no same-day tickets and closes Mondays; the National Museum books seven days ahead and closes Mondays; Tiananmen Square requires booking; Badaling needs booking in peak season.',
     ticketDaily: 120,
@@ -650,7 +650,7 @@ export const TRAVEL_DESTINATIONS: TravelDestination[] = [
     tip: '夜宵是长沙的主场，安排行程时把晚上留给小吃街；橘子洲焰火以官方公告为准。',
     tipEn: 'Nights are the main event in Changsha; check official notices for Orange Isle fireworks.',
     bookingNote:
-      '岳麓山与橘子洲**非预约不入园**（提前 3 天分时放票）；湖南博物院需实名预约、周一闭馆；橘子洲焰火并非每日举行，以官方公告为准。',
+      '岳麓山与橘子洲非预约不入园（提前 3 天分时放票）；湖南博物院需实名预约、周一闭馆；橘子洲焰火并非每日举行，以官方公告为准。',
     bookingNoteEn:
       'Yuelu Mountain and Orange Isle admit only booked visitors (timed slots released three days ahead); the Hunan Museum needs real-name booking and closes Mondays; Orange Isle fireworks are not nightly — check official notices.',
     ticketDaily: 70,
@@ -721,7 +721,7 @@ export const TRAVEL_DESTINATIONS: TravelDestination[] = [
     tip: '园林早上开门后一小时人最少；苏州博物馆需预约，周一闭馆。',
     tipEn: 'Gardens are quietest in the first hour after opening; book the Suzhou Museum ahead—closed Mondays.',
     bookingNote:
-      '拙政园、留园、狮子林、**虎丘**均需实名预约；苏州博物馆本馆为**全预约**（提前 7 天放票、周一闭馆）。',
+      '拙政园、留园、狮子林、虎丘均需实名预约；苏州博物馆本馆为全预约（提前 7 天放票、周一闭馆）。',
     bookingNoteEn:
       'The Humble Administrator Garden, Lingering Garden, Lion Grove Garden and Tiger Hill all require real-name booking; the Suzhou Museum is fully booked-only (slots seven days ahead, closed Mondays).',
     ticketDaily: 90,
