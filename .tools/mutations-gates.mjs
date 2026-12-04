@@ -310,7 +310,7 @@ export default [
     // 哪条变红：I7b。
     label: '查询订单时把 owner_id 带进 SELECT（客户端拿到 owner 字段）',
     file: 'src/services/cloudOrders.ts',
-    from: "const ORDER_COLUMNS = 'order_id, channel, plan_id, amount_cents, months, status, refund_status, created_at, paid_at';",
+    from: "const ORDER_COLUMNS = 'order_id, channel, plan_id, amount_cents, months, plan_days, status, refund_status, created_at, paid_at';",
     to: "const ORDER_COLUMNS = 'order_id, owner_id, channel, plan_id, amount_cents, months, status, refund_status, created_at, paid_at';",
     cmd: 'node .tools/verify-contrast-strong.mjs'
   },

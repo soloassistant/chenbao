@@ -24,9 +24,9 @@ function isPaidAndActive(order: CloudOrder): boolean {
   return order.status === 'paid' && order.refundStatus !== 'refunded' && order.refundStatus !== 'refunding';
 }
 
-function addMonths30(base: string, months: number): string {
+function addDays(base: string, days: number): string {
   const d = new Date(base + 'T00:00:00');
-  d.setDate(d.getDate() + Math.round(months) * 30);
+  d.setDate(d.getDate() + Math.round(days));
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
@@ -34,6 +34,10 @@ function addMonths30(base: string, months: number): string {
  * 从订单列表回放到期日。纯函数。
  * @param today 今天 'YYYY-MM-DD'（注入便于测试）
  * @returns 最终到期日；没有任何有效 paid 订单返回 null
+ *
+ * 2026-12-03：试用订单（channel='trial'，planDays=7）按**天**顺延，其余订单仍按
+ * months×30。混用两种口径是有意的：试用必须精确到 7 天，而买 1 个月仍是 30 天
+ * （促销码的 plan_days=30 与 months=1 等价，历史订单口径不动）。
  */
 export function computeExpiryFromOrders(orders: CloudOrder[], today: string): string | null {
   const paid = orders
@@ -45,7 +49,8 @@ export function computeExpiryFromOrders(orders: CloudOrder[], today: string): st
   for (const o of paid) {
     // 每笔从「上一笔到期日」与「本笔支付日」中取较晚者起算 —— 中断后再买的用户不吃亏也不白送
     const start = expiry > o.paidTime!.slice(0, 10) ? expiry : o.paidTime!.slice(0, 10);
-    expiry = addMonths30(start, o.months);
+    const days = o.planDays && o.planDays > 0 ? o.planDays : Math.round(o.months) * 30;
+    expiry = addDays(start, days);
   }
   return expiry >= today ? expiry : null; // 回放出来已过期 = 如实未订阅
 }
@@ -128,6 +133,50 @@ export async function recordPaidOrder(claim: {
     return body.already === true ? 'already' : 'granted';
   } catch (err) {
     console.error('[subscription] redeem_paid_order threw:', err instanceof Error ? err.message : String(err));
+    return 'db-error';
+  }
+}
+
+/**
+ * 7 天免费试用（v10-trial-7d.sql）。
+ *
+ * 为什么不做「本地记一个试用开始时间」：试用发的是真会员权益，本地标记等于
+ * 谁都能改系统时间白拿。唯一写入通道是服务端无参函数 `start_trial()` ——
+ * 天数（7）、套餐（trial）、金额（0）全部由服务端决定，客户端连天数都传不了。
+ *
+ * 返回值语义（页面必须逐种给不同文案，不能一条 toast 走天下）：
+ *   'granted'       本次领取成功
+ *   'already'       这个账号领过试用（含并发双击）
+ *   'not-eligible'  有历史订单（促销码/真实支付），不属于试用对象
+ *   'unsigned'      函数未部署或未授权（PGRST202 / 42501）→ 如实说不可用
+ *   'no-session'    未登录
+ *   'db-error'      网络或未知错误
+ */
+export type TrialResult = 'granted' | 'already' | 'not-eligible' | 'unsigned' | 'no-session' | 'db-error';
+
+export async function startTrial(): Promise<TrialResult> {
+  if (!(await getSession())) return 'no-session';
+  const db = await getCloudDatabase();
+  if (!db) return 'db-error';
+  try {
+    const res = await db.rpc('start_trial', {});
+    if (res.error) {
+      const code = String(res.error.code || '');
+      const msg = String(res.error.message || '');
+      console.error('[subscription] start_trial failed:', code, msg);
+      if (code === 'PGRST202' || code === '42501' || /permission denied|could not find/i.test(msg)) {
+        return 'unsigned';
+      }
+      return 'db-error';
+    }
+    const body = (res.data ?? null) as { ok?: boolean; reason?: string } | null;
+    if (!body) return 'db-error';
+    if (body.ok === true) return 'granted';
+    if (body.reason === 'already') return 'already';
+    if (body.reason === 'not-eligible') return 'not-eligible';
+    return 'db-error';
+  } catch (err) {
+    console.error('[subscription] start_trial threw:', err instanceof Error ? err.message : String(err));
     return 'db-error';
   }
 }

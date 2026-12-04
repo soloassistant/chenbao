@@ -16,8 +16,11 @@ import {
   addXp,
   nextQueueAfterGrade,
   learnText,
-  DAILY_NEW_LIMIT,
-  DAILY_REVIEW_LIMIT
+  getDailyNewLimit,
+  getDailyReviewLimit,
+  setDailyNewLimit,
+  DAILY_NEW_PRESETS,
+  getWrongWords
 } from '@/utils/learn';
 import { langToTts } from '@/utils/learnDrills';
 import { isTtsLangSupported, startSpeak, stopSpeak } from '@/utils/tts';
@@ -131,6 +134,7 @@ function LearnWordsPage() {
     setMastered(0);
     setCombo(0);
     setFinished(list.length === 0);
+    setPracticingWrong(false);
     builtRef.current = true;
   }, [langId]);
 
@@ -145,6 +149,38 @@ function LearnWordsPage() {
   const stats = useMemo(() => getLangWordStats(langId), [langId, queue.length]);
   const quota = useMemo(() => getDailyWordQueue(langId), [langId, queue.length, done]);
   const current = queue[index];
+
+  // ★ 2026-12-02 每日词量可调（对标百词斩「自定义每日学习词数」）：
+  //   只开放「新词量」一个旋钮，复习上限由它推导（见 getDailyReviewLimit）。
+  const newLimit = getDailyNewLimit();
+  const reviewLimit = getDailyReviewLimit();
+  const [quotaOpen, setQuotaOpen] = useState(false);
+  const handlePickNewLimit = (n: number) => {
+    if (!setDailyNewLimit(n)) return;
+    setQuotaOpen(false);
+    // 额度变了 ⇒ 今日队列要重算（新词数按新额度发）
+    buildQueue();
+  };
+
+  // ★ 2026-12-02 错词本：最近一次评「忘了」的词（跨词书），可一次性拉出来练。
+  const wrongWords = useMemo(() => getWrongWords(langId), [langId, queue.length, done]);
+  const [wrongOpen, setWrongOpen] = useState(false);
+  /** 当前这一轮是不是「练错词」（标题与提示跟着换） */
+  const [practicingWrong, setPracticingWrong] = useState(false);
+  const startWrongPractice = () => {
+    if (!wrongWords.length) return;
+    setWrongOpen(false);
+    setQueue(wrongWords);
+    setRoundWords(wrongWords);
+    setConsolidating(false);
+    setPracticingWrong(true);
+    setIndex(0);
+    setFlipped(false);
+    setDone(0);
+    setMastered(0);
+    setCombo(0);
+    setFinished(false);
+  };
 
   const handleGrade = (grade: 'forgot' | 'hard' | 'good' | 'easy') => {
     if (!current) return;
@@ -194,6 +230,7 @@ function LearnWordsPage() {
     if (!list.length) return;
     setQueue(list);
     setConsolidating(true);
+    setPracticingWrong(false);
     setIndex(0);
     setFlipped(false);
     setDone(0);
@@ -228,8 +265,8 @@ function LearnWordsPage() {
 
   const total = queue.length;
   const percent = total > 0 ? Math.round((done / total) * 100) : 0;
-  const newQuotaUsed = DAILY_NEW_LIMIT - quota.newQuotaLeft;
-  const reviewQuotaUsed = DAILY_REVIEW_LIMIT - quota.reviewQuotaLeft;
+  const newQuotaUsed = Math.max(0, newLimit - quota.newQuotaLeft);
+  const reviewQuotaUsed = Math.max(0, reviewLimit - quota.reviewQuotaLeft);
 
   return (
     <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>
@@ -258,25 +295,30 @@ function LearnWordsPage() {
         </View>
 
         <View className={styles.topRowSecond}>
-          {/* ★ 2026-12-02 单词书维度：词汇页跟随当前单词书，并可就地切换。
-              换单词书 ⇒ 队列、进度统计都换成那本词书的（进度按词书分开记）。 */}
-          {wordBooks.length > 1 ? (
-            <View className={styles.wordBookTabs}>
-              {wordBooks.map((b) => (
-                <View
-                  key={b.id}
-                  className={classnames(styles.wordBookTab, b.id === wordBookId && styles.wordBookTabActive)}
-                  style={b.id === wordBookId ? { background: lang.accent, borderColor: lang.accent } : undefined}
-                  onClick={() => handleWordBookChange(b.id)}
-                >
-                  <Text className={styles.wordBookTabText}>{uiLang === 'en' ? b.nameEn : b.name}</Text>
+          {practicingWrong ? (
+            <Text className={styles.wordBookName}>{learnText(uiLang, 'wrongPracticeTitle')}</Text>
+          ) : (
+            <>
+              {/* ★ 2026-12-02 单词书维度：词汇页跟随当前单词书，并可就地切换。 */}
+              {wordBooks.length > 1 ? (
+                <View className={styles.wordBookTabs}>
+                  {wordBooks.map((b) => (
+                    <View
+                      key={b.id}
+                      className={classnames(styles.wordBookTab, b.id === wordBookId && styles.wordBookTabActive)}
+                      style={b.id === wordBookId ? { background: lang.accent, borderColor: lang.accent } : undefined}
+                      onClick={() => handleWordBookChange(b.id)}
+                    >
+                      <Text className={styles.wordBookTabText}>{uiLang === 'en' ? b.nameEn : b.name}</Text>
+                    </View>
+                  ))}
                 </View>
-              ))}
-            </View>
-          ) : null}
-          {wordBook && !finished ? (
-            <Text className={styles.wordBookName}>{uiLang === 'en' ? wordBook.nameEn : wordBook.name}</Text>
-          ) : null}
+              ) : null}
+              {wordBook && !finished ? (
+                <Text className={styles.wordBookName}>{uiLang === 'en' ? wordBook.nameEn : wordBook.name}</Text>
+              ) : null}
+            </>
+          )}
           {!finished ? (
             <View className={styles.progressWrap}>
               <View className={styles.progressTrack}>
@@ -289,6 +331,69 @@ function LearnWordsPage() {
           ) : null}
         </View>
       </View>
+
+      {/* ★ 2026-12-02 每日词量可调 + 错词本入口。
+          为什么放在顶栏下面一行：顶栏已有语种/词书两组 Tab，再塞会挤爆 320 视口。 */}
+      <View className={styles.quotaBar}>
+        <View className={styles.quotaChip} onClick={() => setQuotaOpen((v) => !v)}>
+          <Text className={styles.quotaChipText}>{learnText(uiLang, 'quotaChip', { n: newLimit })}</Text>
+        </View>
+        {wrongWords.length > 0 ? (
+          <View
+            className={classnames(styles.quotaChip, wrongOpen && styles.quotaChipActive)}
+            onClick={() => setWrongOpen((v) => !v)}
+          >
+            <Text className={styles.quotaChipText}>
+              {learnText(uiLang, 'wrongBook', { n: wrongWords.length })}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+      {quotaOpen ? (
+        <View className={styles.quotaPick}>
+          <Text className={styles.quotaPickTitle}>{learnText(uiLang, 'quotaPickTitle')}</Text>
+          <View className={styles.quotaOpts}>
+            {DAILY_NEW_PRESETS.map((n) => (
+              <View
+                key={n}
+                className={classnames(styles.quotaOpt, n === newLimit && styles.quotaOptActive)}
+                style={n === newLimit ? { background: lang.accent, borderColor: lang.accent } : undefined}
+                onClick={() => handlePickNewLimit(n)}
+              >
+                <Text className={styles.quotaOptText} style={n === newLimit ? { color: '#fff' } : undefined}>
+                  {n}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      ) : null}
+      {wrongOpen ? (
+        <View className={styles.wrongPanel}>
+          <Text className={styles.wrongHint}>{learnText(uiLang, 'wrongHint')}</Text>
+          {wrongWords.length === 0 ? (
+            <Text className={styles.wrongEmpty}>{learnText(uiLang, 'wrongEmpty')}</Text>
+          ) : (
+            <>
+              <View className={styles.wrongList}>
+                {wrongWords.slice(0, 12).map((w) => (
+                  <View key={w.id} className={styles.wrongRow}>
+                    <Text className={styles.wrongTerm}>{w.term}</Text>
+                    <Text className={styles.wrongMeaning}>{w.meaning}</Text>
+                  </View>
+                ))}
+              </View>
+              <View className={styles.wrongActions}>
+                <View className={styles.primaryBtn} onClick={startWrongPractice}>
+                  <Text className={styles.primaryBtnText}>
+                    {learnText(uiLang, 'wrongPracticeBtn', { n: wrongWords.length })}
+                  </Text>
+                </View>
+              </View>
+            </>
+          )}
+        </View>
+      ) : null}
 
       {finished ? (
         <View className={styles.finishCard}>
@@ -315,12 +420,12 @@ function LearnWordsPage() {
           {/* 今日额度用了多少（如实展示，别让用户以为「没词了」是数据丢了） */}
           {newQuotaUsed > 0 ? (
             <Text className={styles.finishSub}>
-              {learnText(uiLang, 'quotaNewDone', { limit: DAILY_NEW_LIMIT })}
+              {learnText(uiLang, 'quotaNewDone', { limit: newLimit })}
             </Text>
           ) : null}
           {reviewQuotaUsed > 0 ? (
             <Text className={styles.finishSub}>
-              {learnText(uiLang, 'quotaReviewDone', { limit: DAILY_REVIEW_LIMIT })}
+              {learnText(uiLang, 'quotaReviewDone', { limit: reviewLimit })}
             </Text>
           ) : null}
           <View className={styles.statsRow}>

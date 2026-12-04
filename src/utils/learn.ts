@@ -145,6 +145,14 @@ export interface LearnStore {
   /** 每日复习配额（与新词分开限额，避免复习把当天额度吃光） */
   dailyReviewDate?: string;
   dailyReviewCount?: number;
+  /**
+   * 用户自选的**每日新词量**（2026-12-02，向后兼容：可缺省 ⇒ DAILY_NEW_LIMIT）。
+   * 为什么可调：对标行业做法（百词斩可自定义每日学习词数；墨墨把新词上限做成付费点）——
+   * 词书难度/用户可用时间不同，固定 12/天对零基础偏多、对备考偏少。
+   * 只开放新词量一个旋钮：复习上限由它推导（见 getDailyReviewLimit），
+   * 避免给用户两个互相牵制的数字。
+   */
+  dailyNewLimit?: number;
 }
 
 /**
@@ -246,6 +254,21 @@ export interface LearnTextPack {
   heatmapLegendLess: string;
   heatmapLegendMore: string;
   heatmapActiveDays: string;
+  /* ---- 每日词量 / 错词本（2026-12-02） ---- */
+  /** 每日新词量 chip：每日 {n} 词 */
+  quotaChip: string;
+  /** 每日新词量选择器标题 */
+  quotaPickTitle: string;
+  /** 错词本入口：错词本 {n} */
+  wrongBook: string;
+  /** 错词本标题（练习中） */
+  wrongPracticeTitle: string;
+  /** 练这 n 个错词 */
+  wrongPracticeBtn: string;
+  /** 错词本为空 */
+  wrongEmpty: string;
+  /** 错词本说明（什么词会进来、怎么出去） */
+  wrongHint: string;
 }
 
 export const LEARN_TEXT: Record<LearnUiLang, LearnTextPack> = {
@@ -289,7 +312,14 @@ export const LEARN_TEXT: Record<LearnUiLang, LearnTextPack> = {
     heatmapEmpty: '还没有练习记录 —— 做完第一道题就会亮起来',
     heatmapLegendLess: '少',
     heatmapLegendMore: '多',
-    heatmapActiveDays: '{n} 天有练习'
+    heatmapActiveDays: '{n} 天有练习',
+    quotaChip: '每日 {n} 词 ▾',
+    quotaPickTitle: '每天学几个新词？',
+    wrongBook: '错词本 {n}',
+    wrongPracticeTitle: '错词本',
+    wrongPracticeBtn: '练这 {n} 个',
+    wrongEmpty: '没有错词，继续保持',
+    wrongHint: '最近标记为「忘了」的词都在这里；评「记住了」就会离开错词本'
   },
   en: {
     pathContinue: 'You have mastered {learned}/{total} words — finish this lesson',
@@ -332,7 +362,14 @@ export const LEARN_TEXT: Record<LearnUiLang, LearnTextPack> = {
     heatmapEmpty: 'No practice yet — answer your first question and it lights up',
     heatmapLegendLess: 'Less',
     heatmapLegendMore: 'More',
-    heatmapActiveDays: '{n} active days'
+    heatmapActiveDays: '{n} active days',
+    quotaChip: '{n} new words/day ▾',
+    quotaPickTitle: 'How many new words per day?',
+    wrongBook: 'Wrong words {n}',
+    wrongPracticeTitle: 'Wrong words',
+    wrongPracticeBtn: 'Practise these {n}',
+    wrongEmpty: 'No wrong words — keep it up',
+    wrongHint: 'Words you last marked as forgotten live here; mark them as remembered to remove them'
   }
 };
 
@@ -437,7 +474,8 @@ export function readLearnStore(): LearnStore {
         dailyReviewCount:
           typeof raw.dailyReviewCount === 'number' && Number.isFinite(raw.dailyReviewCount)
             ? Math.max(0, Math.floor(raw.dailyReviewCount))
-            : 0
+            : 0,
+        dailyNewLimit: normalizeDailyNewLimit(raw.dailyNewLimit)
       };
     }
   } catch (err) {
@@ -620,6 +658,29 @@ export function getWordBookStats(langId: LearnLangId, wordBookId?: string, now: 
     if (isMastered(st)) mastered += 1;
   }
   return { total: all.length, due, unseen, learned, mastered };
+}
+
+/**
+ * 错词本（2026-12-02）：**跨词书**收集「最近一次评的是『忘了』」的词。
+ *
+ * 判据为什么是 lastGrade === 'forgot' 而不是 lapses > 0：
+ *   lapses 只增不减 ⇒ 一旦错过一次就永远在错词本里，练会了也出不去（越攒越多、失真）。
+ *   lastGrade 是「最近一次评价」⇒ 再评「记住了」就自动离开错词本，符合用户直觉：
+ *   「错词本 = 我标记为不认识、且之后还没再记住的词」。
+ *
+ * 排序：最近忘的排前面（lastAt 降序）—— 刚忘的更该先练。
+ * 练法：走**正常评分**（不走巩固轮）⇒ 评「记住了」会推进 SRS 阶段并离开错词本。
+ */
+export function getWrongWords(langId: LearnLangId): LearnWord[] {
+  const srs = getWordsSrsMap();
+  const out: { word: LearnWord; lastAt: number }[] = [];
+  for (const item of getAllLangWords(langId)) {
+    const st = srs[item.word.id];
+    if (!st || st.lastGrade !== 'forgot') continue;
+    out.push({ word: item.word, lastAt: Number(st.lastAt) || 0 });
+  }
+  out.sort((a, b) => b.lastAt - a.lastAt);
+  return out.map((x) => x.word);
 }
 
 export function getCourseProgress(courseId: string): CourseProgress {
@@ -1278,6 +1339,48 @@ export function getModuleScoreOfCourse(courseId: string, module: LearnModuleId):
   /** 每日复习上限（与新词分开限额；2026-11-29 P1-2） */
   export const DAILY_REVIEW_LIMIT = 30;
 
+  /* ---- 每日新词量可调（2026-12-02，对标百词斩「自定义每日学习词数」） ---- */
+
+  /** 可选的每日新词量档位（从小到大；12 是默认值，故默认落在档位上） */
+  export const DAILY_NEW_PRESETS = [5, 10, 12, 15, 20, 30] as const;
+  /** 允许的最小/最大值（不信任外部传入：非整数/越界一律回落到默认） */
+  const DAILY_NEW_MIN = 3;
+  const DAILY_NEW_MAX = 60;
+
+  function normalizeDailyNewLimit(v: unknown): number | undefined {
+    // 非整数一律拒绝（12.5 这种不能靠 Math.round 悄悄变成 13）
+    if (typeof v !== 'number' || !Number.isFinite(v) || !Number.isInteger(v)) return undefined;
+    const n = Math.round(v);
+    if (n < DAILY_NEW_MIN || n > DAILY_NEW_MAX) return undefined;
+    return n;
+  }
+
+  /** 用户当前的每日新词量（缺省 = 12） */
+  export function getDailyNewLimit(): number {
+    const stored = readLearnStore().dailyNewLimit;
+    return normalizeDailyNewLimit(stored) ?? DAILY_NEW_LIMIT;
+  }
+
+  /**
+   * 每日复习上限：**由新词量推导**（2.5 倍，下限 20）。
+   * 为什么不单独给用户一个旋钮：两个互相牵制的数字（新词拉高、复习压低）会让队列结构失真，
+   * 而且用户很难理解两者的关系；行业（百词斩）也只开放「每日学习词数」一个数。
+   * 默认 12 ⇒ 30，与原硬编码值一致（行为零变化）。
+   */
+  export function getDailyReviewLimit(): number {
+    return Math.max(20, Math.round(getDailyNewLimit() * 2.5));
+  }
+
+  /** 设置每日新词量；非法值**不写脏值**（返回 false） */
+  export function setDailyNewLimit(n: number): boolean {
+    const v = normalizeDailyNewLimit(n);
+    if (v === undefined) return false;
+    const store = readLearnStore();
+    store.dailyNewLimit = v;
+    writeLearnStore(store);
+    return true;
+  }
+
   export interface DailyWordQueue {
     newWords: LearnWord[];
     reviewWords: LearnWord[];
@@ -1303,8 +1406,9 @@ export function getModuleScoreOfCourse(courseId: string, module: LearnModuleId):
     const today = dayjs(now).format('YYYY-MM-DD');
     const usedNew = store.dailyNewDate === today ? store.dailyNewCount || 0 : 0;
     const usedReview = store.dailyReviewDate === today ? store.dailyReviewCount || 0 : 0;
-    const newQuota = Math.max(0, DAILY_NEW_LIMIT - usedNew);
-    const reviewQuota = Math.max(0, DAILY_REVIEW_LIMIT - usedReview);
+    // ★ 2026-12-02：额度跟用户设置走（默认 12/30，与原硬编码一致）
+    const newQuota = Math.max(0, getDailyNewLimit() - usedNew);
+    const reviewQuota = Math.max(0, getDailyReviewLimit() - usedReview);
     const courseOf: Record<string, string> = {};
     const newWords: LearnWord[] = [];
     // 「忘了」的词优先排进复习队列（本轮必须再遇到一次），再接普通到期词

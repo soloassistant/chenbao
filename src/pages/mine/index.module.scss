@@ -191,6 +191,62 @@
   border: 2rpx solid rgba(255, 255, 255, 0.22);
 }
 
+/* ========== 7 天试用（v10，2026-12-03） ==========
+   放在深色 .subCard 内 → 文字必须走白色系；按钮白底品牌色字沿用 .subButton 的 5.26:1 口径。 */
+.trialBlock {
+  margin-top: $spacing-md;
+  margin-bottom: $spacing-md;
+  padding: $spacing-md;
+  border-radius: $radius-md;
+  background: rgba(0, 0, 0, 0.18);
+  border: 2rpx solid rgba(255, 255, 255, 0.22);
+}
+
+.trialTitle {
+  display: block;
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: $color-text-white;
+}
+
+.trialDesc {
+  display: block;
+  margin-top: $spacing-xs;
+  font-size: $font-size-xs;
+  color: rgba(255, 255, 255, 0.86);
+  line-height: $line-height-normal;
+}
+
+.trialBtn {
+  @include hit-expand-min(44PX);
+  display: inline-block;
+  margin-top: $spacing-sm;
+  padding: 0 $spacing-lg;
+  height: 40px;
+  line-height: 40px;
+  border-radius: $radius-button;
+  background: $color-text-white;
+  /* 2026-12-04：背景是固定白，文字就不能跟 --brand-strong 走 ——
+     深色主题下该变量是浅桃色 rgb(255,181,154)，白底上只有 1.7:1。
+     固定用深品牌色，任何主题压白底都 ≥5:1。 */
+  /* 变量本身就是 var(--dm-brand-strong)，深色下会翻成浅桃；这里必须用字面色。 */
+  color: #c7371a;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+}
+
+.trialBtnBusy {
+  opacity: 0.6;
+}
+
+.trialMsg {
+  display: block;
+  margin-top: $spacing-xs;
+  font-size: $font-size-xs;
+  color: rgba(255, 255, 255, 0.92);
+  line-height: $line-height-normal;
+}
+
 .renewHead {
   display: flex;
   align-items: center;

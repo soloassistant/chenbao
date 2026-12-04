@@ -181,6 +181,10 @@ jobs:
         # 同机构不算多家佐证 / 跨天不并 / isSameEvent 唯一入口。
         run: npm run verify:topic-cluster
 
+      - name: 7 天试用服务端发放
+        # 守试用：服务端发放、按天回放、重复领取不叠加；本地 SQL 迁移必须与 RPC 同口径。
+        run: npm run verify:trial
+
       - name: 旅行规划门禁（静态组）
         # 守「旅游规划」这个新功能的**事实层**：路由已注册、zh/en 键位齐平、
         # 事实库必填项齐备且中英成对、票价等易变信息不许进代码、预算合计=分项和、
