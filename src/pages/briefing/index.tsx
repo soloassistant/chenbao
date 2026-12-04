@@ -67,6 +67,7 @@ import { canPromptSubscribe, promptSubscribe, isSubscriptionStale } from '@/util
 import type { Briefing, CollectionItem, LedgerBudget, LedgerCategory, LedgerEntry, ScheduleEvent, TodoItem } from '@/types';
 import { pushNotify } from '@/data/notifyLog';
 import { useT, useLanguageStore } from '@/store/language';
+import FlowNextSteps from '@/components/FlowNextSteps';
 import type { LangKey } from '@/store/language';
 import { readPrefs } from '@/utils/prefs';
 // 天气展示收口（2026-12-03）：图标/文案/穿衣建议都从 weatherView 取，
@@ -82,7 +83,6 @@ import shareCover from '@/assets/share-cover.png';
 import dressIcon from '@/assets/dress-icon.png';
 // 订阅模板 id 集中配置（上线三件事）：空串 = 未配置，promptSubscribe 内部 noop
 import { SUBSCRIBE_CONFIGURED, SUBSCRIBE_TEMPLATE_ID } from '@/config/subscribe';
-import FlowNextSteps from '@/components/FlowNextSteps';
 import styles from './index.module.scss';
 
 const isWeapp = process.env.TARO_ENV === 'weapp';
@@ -1115,8 +1115,15 @@ function BriefingPage() {
   const pendingTodayTodos = (briefing?.todos || []).filter(
     (td) => td.status !== 'done' && !!td.dueDate && dayjs(td.dueDate).isSame(dayjs(), 'day')
   ).length;
-  /** 已完成待办（真实数据：服务端 status 回填 + 本地勾选，与 doneIds 同一口径） */
-  const doneTodayCount = (briefing?.todos || []).filter((td) => doneIds.has(td.id)).length;
+  /** 已完成待办：只算**今天到期**的（2026-12-04 修口径）。
+      原实现只按 doneIds 计数，昨天完成、今天仍留在列表里的待办会被算进「今天已完成」。 */
+  const doneTodayCount = (briefing?.todos || []).filter(
+    (td) => doneIds.has(td.id) && !!td.dueDate && dayjs(td.dueDate).isSame(dayjs(), 'day')
+  ).length;
+  /** 「今天 N 条」的唯一口径：今日日程 + 今日未完成待办 + 今日情报（失败不计）。
+      头行与概览 pill 原来各算一套（3 / 6），同一屏两个数字打架。 */
+  const todayTotalCount =
+    todaySchedule.length + pendingTodayTodos + (intelFailed ? 0 : intelCount);
   /**
    * 今天到底有没有「安排」。全 0 时概览卡要降级（2026-10-30）。
    * 原来无论有没有内容都画那张深色四格卡：日程 0 / 待办 0 / 已完成 0 —— 用整页最重的
@@ -1601,16 +1608,15 @@ function BriefingPage() {
               </Text>
               {/* 参考稿副行「今天 12 条」：真实条数 = 今日日程 + 今日待办；没有就不显示，
                   「读完大概 N 分钟」无真实阅读时长数据源，不做。 */}
-              {hasContent && todaySchedule.length > 0 ? (
-                <Text className={styles.date}>· {t('briefing.todayCountLine', { n: todaySchedule.length })}</Text>
+              {hasContent && todayTotalCount > 0 ? (
+                <Text className={styles.date}>· {t('briefing.todayCountLine', { n: todayTotalCount })}</Text>
               ) : null}
+              {/* 2026-12-04 减法：首屏不再放「升级 PRO」徽标。
+                  付费入口保留在情报区的上下文 CTA（用户读到免费档限制时才有意义），
+                  不在问候语旁做无场景的收银台。 */}
               {profile?.subscribed ? (
                 <Text className={styles.badge}>{t('mine.badgeSubscribed')}</Text>
-              ) : (
-                <Text className={styles.proBadge} onClick={handleGoSubscribe}>
-                  ⚡ {t('briefing.upgradePro')}
-                </Text>
-              )}
+              ) : null}
               {/* v2.1：晨报连续阅读打卡（主 streak 已改挂晨报）
                   2026-10-30：连续 0 天且今天还没读时**不渲染**。
                   原来会显示「🔥 0 天连续」—— 0 天是负向状态，却配火焰和橙色，
@@ -1759,9 +1765,9 @@ function BriefingPage() {
               <Text className={styles.overviewTitle}>{t('briefing.sectionOverview')}</Text>
               {todayRead ? (
                 <Text className={styles.overviewPillDone}>✓ {t('briefing.readDoneShort')}</Text>
-              ) : todaySchedule.length + (intelFailed ? 0 : intelCount) > 0 ? (
+              ) : todayTotalCount > 0 ? (
                 <Text className={styles.overviewPill}>
-                  {t('briefing.todayCountLine', { n: todaySchedule.length + (intelFailed ? 0 : intelCount) })}
+                  {t('briefing.todayCountLine', { n: todayTotalCount })}
                 </Text>
               ) : null}
             </View>
@@ -2245,27 +2251,19 @@ function BriefingPage() {
         </View>
       ) : null}
 
-      {/* 快捷工具行（2026-10-25，用户指令「把记账/购物清单/语言学习/全网搜索融入前面几页」）：
-          四个工具在晨报主页一排直达 —— 记账另有上方数据卡，此处给无数据日一个常驻入口；
-          标签复用 mine.grid* 键（同一份功能名录，不另起一套叫法）。 */}
-      <View style={{ display: 'flex', gap: r2r(16), padding: `0 ${r2r(32)}`, margin: `${r2r(24)} 0` }}>
+      {/* 快捷工具行（2026-10-25；2026-12-04 减法）：
+          只保留左栏/右栏没有的购物清单、全网搜索；桌面右栏已有同一组 ⇒ ≥1024 隐藏。 */}
+      {/* 移动端快捷工具行：右栏在 <1024px 不显示，这里补购物清单/全网搜索两个入口。
+          桌面端隐藏（右栏已有同一组），不再让两张大卡重复占主列。 */}
+      <View className={styles.mobileTools}>
         {TOOL_TILES.map((tool) => (
           <View
             key={tool.url}
-            style={{
-              flex: 1,
-              background: 'var(--bg-card, #ffffff)',
-              border: 'none',
-              borderRadius: r2r(32),
-              padding: `${r2r(20)} 0`,
-              textAlign: 'center'
-            }}
+            className={styles.mobileToolItem}
             onClick={() => Taro.navigateTo({ url: tool.url })}
           >
-            <Text style={{ fontSize: r2r(40), display: 'block' }}>{tool.icon}</Text>
-            <Text style={{ fontSize: r2r(24), color: '#4e5969', display: 'block', marginTop: r2r(8) }}>
-              {t(tool.label)}
-            </Text>
+            <Text className={styles.mobileToolIcon}>{tool.icon}</Text>
+            <Text className={styles.mobileToolLabel}>{t(tool.label)}</Text>
           </View>
         ))}
       </View>
@@ -2486,13 +2484,10 @@ function BriefingPage() {
       {/* C-02 位置权限说明弹窗：仅用户点击定位时触发，App 启动不弹 */}
       <PermissionDialog visible={showLocDialog} name='location' onAgree={handleLocAgree} onCancel={handleLocCancel} />
 
-      {/* 「接下来」区块（2026-11-28 布局修正）：原来挂在 root(.page) 的**最后**，即
-          桌面三栏(≥1024px) flex 行里的**第 4 个子项** —— 它被排到右栏**外侧**、
-          压成一条窄列（实测 1440 下宽 133px，还把主列从 673px 挤到 458px）。
-          改挂在主列末尾：宽度自动等于主列宽（内容下方的整条横幅），右栏也不再被它挤。
-          移动端 .page 是块级流、主列宽度=页面内容宽 ⇒ 移动端观感与之前完全一致。 */}
+      {/* 「接下来」：保留流程图出口，但 2026-12-04 收成一行 chips ——
+          原目录块 10 行，把晨报底部变成第二套导航。 */}
       <View className={styles.flowSlot}>
-        <FlowNextSteps from='briefing' />
+        <FlowNextSteps from='briefing' compact />
       </View>
       </View>
 

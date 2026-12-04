@@ -1582,3 +1582,37 @@
     max-height: 56vh;
   }
 }
+
+/* 2026-12-04：移动端快捷工具行。桌面右栏已有同一组入口 ⇒ ≥1024 隐藏，避免主列重复两张大卡。 */
+.mobileTools {
+  display: flex;
+  gap: $spacing-md;
+  padding: 0 $page-padding;
+  margin: $spacing-lg 0;
+}
+
+.mobileToolItem {
+  flex: 1;
+  padding: $spacing-md 0;
+  border-radius: $radius-lg;
+  background: var(--bg-card, #ffffff);
+  text-align: center;
+}
+
+.mobileToolIcon {
+  display: block;
+  font-size: 40rpx;
+}
+
+.mobileToolLabel {
+  display: block;
+  margin-top: 8rpx;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}
+
+@media (min-width: 1024px) {
+  .mobileTools {
+    display: none;
+  }
+}
