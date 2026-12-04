@@ -410,3 +410,137 @@
   font-size: $font-size-md;
   color: $color-text-secondary;
 }
+
+/* ============ 每日词量 + 错词本（2026-12-02） ============ */
+.quotaBar {
+  display: flex;
+  gap: $spacing-xs;
+  flex-wrap: wrap;
+  padding: 0 $page-padding $spacing-sm;
+}
+
+.quotaChip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* 命中区下限 44 CSS px（rpx 会随视口缩放，320 视口下会不达标） */
+  min-height: 44PX;
+  min-width: 44PX;
+  padding: 0 $spacing-md;
+  border-radius: $radius-round;
+  border: 2rpx solid $color-card-border;
+  background: $color-bg-card;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  cursor: pointer;
+}
+
+.quotaChipActive {
+  border-color: $color-brand-solid;
+}
+
+.quotaChipText {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
+.quotaPick {
+  padding: 0 $page-padding $spacing-sm;
+}
+
+.quotaPickTitle {
+  display: block;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  margin-bottom: $spacing-xs;
+}
+
+.quotaOpts {
+  display: flex;
+  gap: $spacing-xs;
+  flex-wrap: wrap;
+}
+
+.quotaOpt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44PX;
+  min-height: 44PX;
+  padding: 0 $spacing-sm;
+  border-radius: $radius-button;
+  border: 2rpx solid $color-card-border;
+  background: $color-bg-card;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  cursor: pointer;
+}
+
+.quotaOptActive {
+  border-color: transparent;
+}
+
+.quotaOptText {
+  font-size: $font-size-md;
+  color: $color-text-primary;
+  font-variant-numeric: tabular-nums;
+}
+
+.wrongPanel {
+  margin: 0 $page-padding $spacing-sm;
+  padding: $spacing-md;
+  border-radius: $radius-xl;
+  background: $color-bg-card;
+  border: 2rpx solid $color-card-border;
+  box-sizing: border-box;
+}
+
+.wrongHint {
+  display: block;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  line-height: $line-height-loose;
+}
+
+.wrongEmpty {
+  display: block;
+  margin-top: $spacing-sm;
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
+.wrongList {
+  max-height: 320rpx;
+  overflow-y: auto;
+  margin-top: $spacing-sm;
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+}
+
+.wrongRow {
+  display: flex;
+  align-items: baseline;
+  gap: $spacing-sm;
+  min-height: 44PX;
+  box-sizing: border-box;
+}
+
+.wrongTerm {
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+  flex: 0 0 auto;
+}
+
+.wrongMeaning {
+  flex: 1;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}
+
+.wrongActions {
+  display: flex;
+  margin-top: $spacing-md;
+}
+

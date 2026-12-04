@@ -36,6 +36,11 @@ export interface CloudOrder {
   months: number;
   status: string;
   refundStatus: string;
+  /**
+   * 精确天数（2026-12-03，试用订单专用）。null = 按 months×30 回放。
+   * 试用是 7 天，用 months 表达不了：写 1 个月会送成 30 天，写 0 等于没权益。
+   */
+  planDays: number | null;
   /** ISO 时间串；缺失时为空串（调用方不要编一个日期出来） */
   createTime: string;
   paidTime: string | null;
@@ -47,7 +52,7 @@ export type OrdersFetch =
   | { ok: false; reason: 'no-session' | 'db-error' };
 
 /** 只取展示需要的列 —— 刻意不含 owner_id（客户端不需要，也不该拿到别人的） */
-const ORDER_COLUMNS = 'order_id, channel, plan_id, amount_cents, months, status, refund_status, created_at, paid_at';
+const ORDER_COLUMNS = 'order_id, channel, plan_id, amount_cents, months, plan_days, status, refund_status, created_at, paid_at';
 
 /**
  * 拉取超时。没有超时的话，请求悬住时界面就永远停在「…」——和那个假重试按钮是同一类
@@ -62,12 +67,15 @@ const LIST_TIMEOUT_MS = 8000;
 export function toCloudOrder(row: Record<string, unknown>): CloudOrder {
   const cents = Number(row.amount_cents);
   const months = Number(row.months);
+  const planDays = Number(row.plan_days);
   return {
     orderId: String(row.order_id || ''),
     channel: String(row.channel || ''),
     planId: String(row.plan_id || ''),
     price: Number.isFinite(cents) ? Math.round(cents) / 100 : 0,
     months: Number.isFinite(months) && months > 0 ? months : 1,
+    // 缺列/旧数据一律 null —— 回放走 months×30，历史口径不变
+    planDays: Number.isFinite(planDays) && planDays > 0 ? Math.round(planDays) : null,
     status: String(row.status || 'created'),
     refundStatus: String(row.refund_status || 'none'),
     createTime: typeof row.created_at === 'string' ? row.created_at : '',
