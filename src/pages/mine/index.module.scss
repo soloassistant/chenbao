@@ -229,7 +229,8 @@
   /* 2026-12-04：背景是固定白，文字就不能跟 --brand-strong 走 ——
      深色主题下该变量是浅桃色 rgb(255,181,154)，白底上只有 1.7:1。
      固定用深品牌色，任何主题压白底都 ≥5:1。 */
-  color: $color-primary-strong;
+  /* 变量本身就是 var(--dm-brand-strong)，深色下会翻成浅桃；这里必须用字面色。 */
+  color: #c7371a;
   font-size: $font-size-sm;
   font-weight: $font-weight-semibold;
 }

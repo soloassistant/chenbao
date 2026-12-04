@@ -43,7 +43,7 @@ export default [
     // ③ 每日新词必须按日历日配额（改前学完 12 个又是 12 个）
     label: '去掉按天配额（同一天可无限灌新词）',
     file: 'src/utils/learn.ts',
-    from: '  const newQuota = Math.max(0, DAILY_NEW_LIMIT - usedNew);',
+    from: '  const newQuota = Math.max(0, getDailyNewLimit() - usedNew);',
     to: '  const newQuota = DAILY_NEW_LIMIT; /* MUT: 去掉按天配额 */',
     cmd: 'node .tools/verify-learn-domain.mjs'
   },
