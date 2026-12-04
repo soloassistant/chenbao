@@ -7,7 +7,6 @@ import classnames from 'classnames';
 import EmptyState from '@/components/EmptyState';
 import PermissionDialog from '@/components/PermissionDialog';
 import IntelGroupCard, { IntelItemRow } from '@/components/IntelGroupCard';
-import SafeImage from '@/components/SafeImage';
 import HabitGuardBar from '@/components/HabitGuardBar';
 import PlanProposalCard from '@/components/PlanProposalCard';
 import { nextId, readPlan, writePlan } from '@/data/dailyPlan';
@@ -18,16 +17,9 @@ import { BriefingSkeleton } from '@/components/Skeleton';
 import BurstBanner from '@/components/BurstBanner';
 import { NAV_MAIN, NAV_MORE, type Item as NavItem } from '@/components/DesktopNav';
 import { recordBriefingArchive } from '@/utils/briefingArchive';
-import { matchWatchItems } from '@/utils/intelWatch';
-import { readWatchKeywords } from '@/utils/intelWatchStore';
-import { resolveIntelGroups, resolveIntelGroupTitle, safeMediaUrl } from '@/utils/intelGroups';
+import { resolveIntelGroups, resolveIntelGroupTitle } from '@/utils/intelGroups';
 import type { IntelSourceRef } from '@/utils/intelGroups';
-import { formatPlayCount } from '@/utils/videoNews';
-import type { VideoNewsItem } from '@/utils/videoNews';
-import { apiGetBriefing, apiApplyPlan, apiLedgerBudget, apiLedgerCategories, apiLedgerEntries, apiGetVideoNews, apiTodoSetStatus, apiGetLibrary } from '@/services/api';
-import { buildTodayBrief, resolveCategory, type TodayBrief } from '@/utils/ledgerAggregate';
-import { fetchQuotes, getWatchlist, addToWatchlist, removeFromWatchlist, normalizeStockCode, WATCHLIST_MAX, type StockQuote } from '@/utils/quotes';
-import { cloudSyncReady, syncNow } from '@/services/cloudSync';
+import { apiGetBriefing, apiApplyPlan, apiTodoSetStatus, apiGetLibrary } from '@/services/api';
 import { buildPlanProposal, DEFAULT_DURATION_MINUTES } from '@/utils/schedule';
 import type { PlanProposal, PlanApplyEvent } from '@/utils/schedule';
 import { guardHabitsOnOpen, commitHabitGuards, listRestorableRecords, undoHabitGuard, createHabit } from '@/utils/habit';
@@ -64,7 +56,7 @@ import {
 } from '@/utils/readStreak';
 import type { ReadSectionKind, ReadSession } from '@/utils/readStreak';
 import { canPromptSubscribe, promptSubscribe, isSubscriptionStale } from '@/utils/subscribe';
-import type { Briefing, CollectionItem, LedgerBudget, LedgerCategory, LedgerEntry, ScheduleEvent, TodoItem } from '@/types';
+import type { Briefing, CollectionItem, ScheduleEvent, TodoItem } from '@/types';
 import { pushNotify } from '@/data/notifyLog';
 import { useT, useLanguageStore } from '@/store/language';
 import FlowNextSteps from '@/components/FlowNextSteps';
@@ -260,30 +252,11 @@ function BriefingPage() {
   const { theme } = useThemeStore();
   const { resolved } = useThemeMode();
   const [briefing, setBriefing] = useState<Briefing | null>(null);
-  /* 记账（v2.0 F23 · 晨报呈报）：**刻意不放进 Briefing 类型**。
-     记账数据是本地 storage 里的高频可写数据，若塞进 briefing 会连带触发
-     briefingDailyCache 的当日缓存 —— 而缓存会把当天首次取到的 briefing 冻住
-     （briefing/index.tsx:80-88），于是「下午记了一笔、晚上重开晨报仍看不到」，
-     且用户无从得知。独立 state + 每次 useDidShow 重读，语义才对。 */
-  const [ledgerBrief, setLedgerBrief] = useState<TodayBrief | null>(null);
   /** 运动快照（F74d）：与 briefing 解耦的独立 state，每次 useDidShow 同步重读本地。
    *  为什么不同步塞进 briefing：运动数据在本地 storage（sportRuns），进 briefing 缓存
    *  会被当日快照冻住 —— 早上跑完步，中午回到晨报还是「本周 0 次」。
    *  null 语义：**一条记录都没有，或健康数据同意已撤回** ⇒ 整块不渲染。 */
   const [sportBrief, setSportBrief] = useState<SportBrief | null>(null);
-  /** 视频新闻（B站热榜第 1 条）：与 briefing 解耦的独立 state。
-   *  为什么不并进 getBriefing 的 payload：视频源（B站榜单 API）与 RSS/LLM 情报是
-   *  两套抓取链路，并进 payload 会让任一侧失败互相牵连；且它免登录、可被 H5 静态站
-   *  直接调用。失败即空数组 —— 调用方不渲染卡片，不弹错误、不给假数据。 */
-  const [videoNews, setVideoNews] = useState<VideoNewsItem[]>([]);
-  /* ===== 自选股行情（2026-10-25，用户需求「今日股价行情和分析，具体到单只股票」）=====
-   * 数据源腾讯行情（免 key、CORS 全开，见 utils/quotes.ts 实测注释）；仅 H5 ——
-   * weapp 无 TextDecoder('gbk')，云函数转码又卡部署凭据，weapp 整卡隐藏（诚实降级）。 */
-  const [watchCodes, setWatchCodes] = useState<string[]>([]);
-  const [quotes, setQuotes] = useState<StockQuote[]>([]);
-  const [quoteOpen, setQuoteOpen] = useState(false);
-  const [quoteInput, setQuoteInput] = useState('');
-  const [quoteBusy, setQuoteBusy] = useState(false);
   /** 每日回顾（flomo 模式）：≥30 天前的随机一条旧收藏；null = 不渲染 */
   const [memoryFlash, setMemoryFlash] = useState<CollectionItem | null>(null);
   /** 「今日已读完」判据（Kagi 定版模式）：今日浏览过热点（browseHistory 由热点页写入）。
@@ -308,26 +281,6 @@ function BriefingPage() {
   // 不是「今天是 0 条」，概览与空态都不能按 0 渲染。
   const intelFailed = Boolean(briefing?.intel?.degraded);
 
-  // ===== 追踪命中（2026-10-31，产品评估 §7.2 E）=====
-  // 用户在 prefs 里盯的词，在本批资讯里命中的条目。词表进云同步（intel-watchlist），
-  // 解析/匹配口径全在 intelWatch.ts（纯函数）；本页只消费。无词表 → [] → 区块不渲染。
-  const [watchKeywords] = useState(() => readWatchKeywords());
-  const watchMatches = useMemo(
-    () =>
-      matchWatchItems(
-        watchKeywords,
-        (briefing?.intel?.intelItems || []).map((it) => {
-          const rec = it as { text?: string; url?: string };
-          const text = String(rec?.text || '');
-          return { id: text, title: text, url: rec?.url };
-        })
-      ),
-    [watchKeywords, briefing]
-  );
-  /** 最近一次算出的账单摘要。仅供 useDidShow 里的日志读 —— React state 在闭包里是stale 的，
-   *  直接打ledgerBrief 永远打出 null，排查时会误判成「没算出来」。 */
-  const ledgerBriefRef = useRef<TodayBrief | null>(null);
-  const [ledgerCats, setLedgerCats] = useState<LedgerCategory[]>([]);
   const [doneIds, setDoneIds] = useState<Set<string>>(new Set());
   const [isSpeaking, setIsSpeaking] = useState(false);
   const { profile, init, refreshUsage } = useUserStore();
@@ -697,32 +650,6 @@ function BriefingPage() {
   useEffect(() => {
     init();
     loadBriefing();
-    // 视频新闻：与 briefing 解耦加载，失败静默（不渲染卡片）。云端 1 小时缓存，
-    // 每次进页面重取只是为了拿到当日更新，代价是一次轻量 RPC。
-    // apiGetVideoNews 内部已过 normalizeVideoItems 收敛，这里直接落 state。
-    apiGetVideoNews()
-      .then(setVideoNews)
-      .catch((err) => console.warn('[BriefingPage] videoNews load failed:', err));
-    // 自选股行情：与视频同款解耦加载。仅 H5（weapp 无 GBK 解码器，卡隐藏）；无自选时跳过。
-    {
-      const codes = getWatchlist();
-      setWatchCodes(codes);
-      if (codes.length > 0) {
-        fetchQuotes(codes)
-          .then((qs) => setQuotes(qs))
-          .catch((err) => console.warn('[BriefingPage] quotes load failed:', err));
-      }
-      // 2026-11-03（自选股 P0 次因）：云端恢复晚于首屏，挂载时读到的可能是旧/空值。
-      // 等 cloudSyncReady 后再读一次，避免「明明有自选股，首屏却显示空」。
-      void cloudSyncReady().then(() => {
-        const restored = getWatchlist();
-        if (restored.length === 0) return;
-        setWatchCodes((prev) => (prev.length === restored.length && prev.every((c, i) => c === restored[i]) ? prev : restored));
-        fetchQuotes(restored)
-          .then((qs) => setQuotes(qs))
-          .catch((err) => console.warn('[BriefingPage] quotes reload failed:', err));
-      });
-    }
     // 每日回顾（竞品倒推 2026-10-25，flomo/Readwise 模式）：拉收藏，挑一条 ≥30 天前的做
     // 「与过去的收藏不期而遇」。失败静默（无回顾卡，不打扰）；不足 30 天的收藏不算 ——
     // 太新的没有「回望」感，等于普通收藏列表。
@@ -759,47 +686,10 @@ function BriefingPage() {
     // 保证「跑完步回到晨报」能看到本周数字变化，而不是被当日缓存冻住。
     // ★ 撤回健康数据单独同意后必须整块不出现：闸门放在这里，不能只靠运动页自己藏。
     setSportBrief(hasHealthConsent() ? buildSportBrief(readRuns(), readGoalKm(), Date.now()) : null);
-    // 2026-11-03（自选股 P0 次因）：从自选股管理页返回时重读，而不是只在挂载时读一次。
-    {
-      const codes = getWatchlist();
-      if (codes.length > 0) {
-        setWatchCodes(codes);
-        fetchQuotes(codes)
-          .then((qs) => setQuotes(qs))
-          .catch((err) => console.warn('[BriefingPage] quotes refresh on show failed:', err));
-      }
-    }
     // 桌面三栏：从别的 tab 回到晨报页时恢复面板限宽豁免（卸载不发生，必须在 show 里补挂）
     if (isH5 && desktopMqRef.current?.matches && isPageForeground('pages/briefing/index')) {
       document.body.classList.add('briefing-desktop');
     }
-    // 记账呈报：每次进入前台都重读（而不是只读一次）——
-    // 用户可能在别的页面（购物页/我的页）之外直接加了一笔，也可能跨了零点。
-    void (async () => {
-      try {
-        const [entries, cats, budget] = await Promise.all([
-          apiLedgerEntries(),
-          apiLedgerCategories(),
-          apiLedgerBudget()
-        ]);
-        setLedgerCats(cats);
-        const brief = buildTodayBrief(entries as LedgerEntry[], budget as LedgerBudget);
-        ledgerBriefRef.current = brief;
-        setLedgerBrief(brief);
-        // 成功路径的统计信息用 info：这是调试信息不是故障。原先用 console.error
-        // （怕 warn 被生产构建剔除）——但成功路径根本不需要线上留痕，用 error
-        // 反而污染 error 通道，2026-10-24 视觉巡检把它报成 consoleErrors 假阳性。
-        console.info(
-          '[BriefingPage] ledger brief loaded:',
-          JSON.stringify({ entries: (entries as LedgerEntry[]).length, cats: cats.length, brief: ledgerBriefRef.current })
-        );
-      } catch (err) {
-        // 记账读失败**不阻塞晨报**：整张卡片不显示即可，绝不能因此白屏。
-        // 失败留痕必须 console.error：console.warn 会被生产构建剔除（铁律），
-        // 线上排查时这条痕迹必须存在。
-        console.error('[BriefingPage] ledger brief load failed:', err);
-      }
-    })();
     // 首次进入标记旧 learn streak 已归档（幂等，仅标记不迁移天数）
     migrateFromLearnStreak();
     const settled = settleReadStreakOnOpen();
@@ -908,54 +798,6 @@ function BriefingPage() {
     Taro.navigateTo({ url: '/pages/search/index' });
   };
 
-  /* ---------------- 自选股：添加 / 删除 / AI 解读（2026-10-25） ---------------- */
-  const handleAddStock = async () => {
-    if (quoteBusy) return;
-    const code = normalizeStockCode(quoteInput);
-    if (!code) {
-      Taro.showToast({ title: t('briefing.quoteBadCode'), icon: 'none' });
-      return;
-    }
-    if (watchCodes.includes(code)) {
-      Taro.showToast({ title: t('briefing.quoteDup'), icon: 'none' });
-      return;
-    }
-    setQuoteBusy(true);
-    const verified = await fetchQuotes([code]);
-    setQuoteBusy(false);
-    if (verified.length === 0) {
-      // 归一通过但拉不到行情 = 代码不存在（或接口故障）。区分不了就统一按"没查到"说，
-      // 不猜是哪个 —— 与「失败≠空态」口径一致。
-      Taro.showToast({ title: t('briefing.quoteNotFound'), icon: 'none' });
-      return;
-    }
-    const next = addToWatchlist(code);
-    if (next === null) {
-      // 已满 WATCHLIST_MAX 只：如实提示而不是静默吞掉（静默 = 假成功，刷新后消失）
-      Taro.showToast({ title: t('briefing.quoteFull', { max: WATCHLIST_MAX }), icon: 'none' });
-      return;
-    }
-    setWatchCodes(next);
-    setQuoteInput('');
-    const qs = await fetchQuotes(next);
-    setQuotes(qs);
-  };
-
-  const handleRemoveStock = async (code: string) => {
-    const next = removeFromWatchlist(code);
-    setWatchCodes(next);
-    setQuotes((prev) => prev.filter((q) => q.code !== code));
-    /* ✕ 只在「管理」编辑态出现；删掉一条后自动退出编辑态（避免误删下一条）。
-       自动化因此必须「进管理态 → 删一条 → 重新进管理态」，见 AGENTS.md §6.3。 */
-    setQuoteOpen(false);
-    /* 2026-11-03：删除必须当场推到云端。
-       hookStorage 的写入只是排进防抖队列，若用户删完立刻退出/换设备，
-       user_kv 里还是旧列表，下次拉取会把删掉的股票「复活」回来。
-       删到空时必须显式允许推空数组 —— 默认的空数组不推（防误覆盖），
-       否则「删掉最后一条」只清本地，云端旧值会原样拉回。 */
-    void syncNow(next.length === 0 ? ['watchlist'] : []);
-  };
-
   /** 待办勾选完成：走确定性写库接口，不经过 LLM 对话通道。 */
   const handleToggleTodo = async (todoId: string, title: string) => {
     const next = new Set(doneIds);
@@ -1007,26 +849,6 @@ function BriefingPage() {
       Taro.showToast({ title: t('briefing.subscribeUnavailable'), icon: 'none' });
       return;
     }
-    const status = await promptSubscribe(SUBSCRIBE_TEMPLATE_ID, true);
-    if (status === 'accept') {
-      Taro.showToast({ title: t('briefing.subscribeOk'), icon: 'success' });
-    } else if (status === 'ban') {
-      Taro.showToast({ title: t('briefing.subscribeBanned'), icon: 'none' });
-    }
-    // reject / noop：不打扰用户
-  };
-
-  const handleSubscribe = async () => {
-    if (!isWeapp) {
-      Taro.showToast({ title: t('briefing.subscribeWeappOnly'), icon: 'none' });
-      return;
-    }
-    // 模板未配置时 promptSubscribe 会静默 noop —— 用户点了没反应等于假入口，这里如实说
-    if (!SUBSCRIBE_CONFIGURED) {
-      Taro.showToast({ title: t('briefing.subscribeUnavailable'), icon: 'none' });
-      return;
-    }
-    // force=true：页面常驻按钮是用户主动触发，忽略「已弹过」限制
     const status = await promptSubscribe(SUBSCRIBE_TEMPLATE_ID, true);
     if (status === 'accept') {
       Taro.showToast({ title: t('briefing.subscribeOk'), icon: 'success' });
@@ -2145,196 +1967,10 @@ function BriefingPage() {
         </View>
       )}
 
-      {/* ===== 追踪命中（2026-10-31，产品评估 §7.2 E）=====
-          独立于情报区：情报没有内容（天气都没有的降级日）但词表命中历史缓存时，
-          「用户盯的事有动静」仍要可见 —— 这是追踪的全部价值。
-          复用 section/digest 类族，不引入第三套观感；有 url 的条目点击看原文
-          （openExternalPage 与热点页同语义），无 url 的如实标注不可点。 */}
-      {watchMatches.length > 0 ? (
-        <View className={styles.section}>
-          <View className={styles.sectionHeader}>
-            <Text className={styles.sectionIcon}>🎯</Text>
-            <Text className={styles.sectionTitle}>{t('briefing.watchTitle')}</Text>
-            <Text className={styles.sectionCount}>{watchMatches.length}</Text>
-          </View>
-          {watchMatches.map((m, i) => {
-            const url = (m.item as { url?: string }).url;
-            return (
-              <View
-                className={styles.digestItem}
-                key={`${m.item.id}-${i}`}
-                {...(url
-                  ? { ...pressableProps(`${t('briefing.watchOpen')}：${m.item.title}`), onClick: () => void openExternalPage(url) }
-                  : {})}
-              >
-                <Text className={styles.digestText}>
-                  {`[${m.hit}] ${m.item.title}${url ? '' : t('briefing.watchNoLink')}`}
-                </Text>
-              </View>
-            );
-          })}
-        </View>
-      ) : null}
-
-      {/* 记账卡片：独立于 hasContent 门禁 —— 记账与日程无关，
-          用户「今天没安排日程但记了账」时也必须能看到账单。
-          早前把它放进 contentFade 内，结果被 hasContent（仅看日程/待办/收藏）挡住，
-          实测：数据算对了、state 更新了，卡片就是不渲染（2026-10-15）。
-          ⚠️ 2026-10-24：它曾被误粘进 headerActions（右上角「🔊 / 🔍」那一行，flex 且
-          flex-shrink:0）内部 —— 卡片按内容宽度撑开，
-          把问候语列压到 0 宽、整页横向溢出。位置必须在这里：**header 之外、contentFade 之外**。 */}
-      {ledgerBrief && ledgerBrief.count > 0 ? (
-        <View className={styles.section}>
-          <View className={styles.sectionHeader}>
-            <Text className={styles.sectionIcon}>🧾</Text>
-            <Text className={styles.sectionTitle}>{t('briefing.sectionLedger')}</Text>
-            <Text className={styles.sectionCount}>
-              {ledgerBrief.count} {t('briefing.ledgerCount')}
-            </Text>
-          </View>
-
-          <View style={{ display: 'flex', alignItems: 'baseline', gap: r2r(16), padding: `0 ${r2r(32)}` }}>
-            <Text style={{ fontSize: r2r(44), fontWeight: '700', color: 'var(--brand, #e85d2a)' }}>
-              ¥{ledgerBrief.expense.toFixed(2)}
-            </Text>
-            <Text style={{ fontSize: r2r(26), color: '#86909c' }}>{t('briefing.ledgerToday')}</Text>
-          </View>
-
-          {/* 较昨日：昨日为 0 时 deltaFromYesterday 为 null，此时**整行不渲染** ——
-              显示成「+100%」会是误导性的百分比（分母为 0）。 */}
-          {ledgerBrief.deltaFromYesterday !== null ? (
-            <Text style={{ fontSize: r2r(26), color: '#86909c', padding: `${r2r(8)} ${r2r(32)} 0` }}>
-              {ledgerBrief.deltaFromYesterday > 0
-                ? `${t('briefing.ledgerMore')} ¥${Math.abs(ledgerBrief.deltaFromYesterday).toFixed(2)}`
-                : ledgerBrief.deltaFromYesterday < 0
-                  ? `${t('briefing.ledgerLess')} ¥${Math.abs(ledgerBrief.deltaFromYesterday).toFixed(2)}`
-                  : t('briefing.ledgerSame')}
-            </Text>
-          ) : null}
-
-          {ledgerBrief.income > 0 ? (
-            <Text style={{ fontSize: r2r(26), color: 'var(--brand-deep, #e85d2a)', padding: `${r2r(8)} ${r2r(32)} 0` }}>
-              {t('briefing.ledgerIncome')} ¥{ledgerBrief.income.toFixed(2)}
-            </Text>
-          ) : null}
-
-          {ledgerBrief.topCategories.length > 0 ? (
-            <View style={{ padding: `${r2r(12)} ${r2r(32)} 0` }}>
-              {ledgerBrief.topCategories.map((c) => {
-                const cat = resolveCategory(ledgerCats, c.categoryId);
-                return (
-                  <Text
-                    key={c.categoryId}
-                    style={{ fontSize: r2r(26), color: '#4e5969', display: 'block', padding: `${r2r(2)} 0` }}
-                  >
-                    {cat.icon} {cat.name} ¥{c.amount.toFixed(2)}
-                  </Text>
-                );
-              })}
-            </View>
-          ) : null}
-
-          {ledgerBrief.overDaily ? (
-            <View style={{ padding: `${r2r(12)} ${r2r(32)} 0` }}>
-              <Text style={{ fontSize: r2r(26), color: '#f53f3f' }}>
-                ⚠️ {t('ledger.overDaily', { amount: `¥${(ledgerBrief.dailyBudget ?? 0).toFixed(2)}` })}
-              </Text>
-            </View>
-          ) : null}
-
-          <Text
-            style={{ fontSize: r2r(26), color: 'var(--brand, #e85d2a)', padding: `${r2r(12)} ${r2r(32)} 0` }}
-            onClick={() => Taro.navigateTo({ url: '/pages/ledger/index' })}
-          >
-            {t('briefing.ledgerViewAll')} ›
-          </Text>
-        </View>
-      ) : null}
-
       {/* 快捷工具行（2026-10-25；2026-12-04 减法）：
           只保留左栏/右栏没有的购物清单、全网搜索；桌面右栏已有同一组 ⇒ ≥1024 隐藏。 */}
       {/* 移动端快捷工具行：右栏在 <1024px 不显示，这里补购物清单/全网搜索两个入口。
           桌面端隐藏（右栏已有同一组），不再让两张大卡重复占主列。 */}
-      <View className={styles.mobileTools}>
-        {TOOL_TILES.map((tool) => (
-          <View
-            key={tool.url}
-            className={styles.mobileToolItem}
-            onClick={() => Taro.navigateTo({ url: tool.url })}
-          >
-            <Text className={styles.mobileToolIcon}>{tool.icon}</Text>
-            <Text className={styles.mobileToolLabel}>{t(tool.label)}</Text>
-          </View>
-        ))}
-      </View>
-
-      {/* ===== 📈 自选股行情（2026-10-25）：腾讯免 key 行情 + AI 中性解读 =====
-          仅 H5 渲染（weapp 无 GBK 解码器，云函数代理又卡部署凭据 —— 隐藏而非假数据）。
-          红涨绿跌：A 股习惯，三市场统一，注释钉死避免后人"顺手国际化"。 */}
-      {isH5 ? (
-        <View style={{ margin: `0 ${r2r(32)} ${r2r(24)}`, background: 'var(--dm-bg-card, #fff)', border: '1rpx solid var(--card-border, rgba(29,33,41,0.06))', borderRadius: r2r(24), padding: r2r(24) }}>
-          <View style={{ display: 'flex', alignItems: 'center', gap: r2r(12) }}>
-            <Text style={{ fontSize: r2r(32), fontWeight: '600', flex: 1 }}>{t('briefing.quoteTitle')}</Text>
-            <Text className={styles.quoteManageBtn} style={{ fontSize: r2r(24), color: 'var(--brand-strong, #c7371a)' }} onClick={() => setQuoteOpen(!quoteOpen)}>
-              {quoteOpen ? t('briefing.quoteManageClose') : t('briefing.quoteManage')}
-            </Text>
-          </View>
-          {quotes.length === 0 ? (
-            <Text style={{ fontSize: r2r(26), color: 'var(--dm-text-secondary, #657080)', display: 'block', marginTop: r2r(12) }}>
-              {t('briefing.quoteEmpty')}
-            </Text>
-          ) : (
-            quotes.map((q, idx) => (
-              <View key={`${q.code}-${idx}`} style={{ display: 'flex', alignItems: 'baseline', gap: r2r(12), marginTop: r2r(12) }}>
-                <Text style={{ fontSize: r2r(28), fontWeight: '500', flex: 1 }}>
-                  {q.name}
-                  <Text style={{ fontSize: r2r(22), color: 'var(--dm-text-secondary, #657080)' }}> {q.code}</Text>
-                </Text>
-                <Text style={{ fontSize: r2r(28) }}>{q.price.toFixed(2)}</Text>
-                <Text style={{ fontSize: r2r(26), color: q.changePct >= 0 ? '#c7371a' : '#00b42a', minWidth: r2r(110), textAlign: 'right' }}>
-                  {q.changePct >= 0 ? '+' : ''}{q.changePct.toFixed(2)}%
-                </Text>
-                {quoteOpen ? (
-                  <>
-                    {/* Taro 的 Text 不透传未知 props（与 tabIndex 同族问题）：
-                        data-testid 在真实 DOM 里不落地，自动化一律按稳定 className 选。 */}
-                    <Text
-                      className='watch-remove-btn'
-                      style={{ fontSize: r2r(26), color: 'var(--dm-text-secondary, #657080)', padding: `${r2r(8)} ${r2r(12)}` }}
-                      onClick={() => void handleRemoveStock(q.code)}
-                    >
-                      ✕
-                    </Text>
-                  </>
-                ) : null}
-              </View>
-            ))
-          )}
-          {quoteOpen ? (
-            <View style={{ display: 'flex', gap: r2r(12), marginTop: r2r(20) }}>
-              <input
-                style={{ flex: 1, fontSize: r2r(26), padding: `${r2r(10)} ${r2r(16)}`, border: '1rpx solid #e5e6eb', borderRadius: r2r(12), background: '#fff' }}
-                value={quoteInput}
-                placeholder={t('briefing.quotePlaceholder')}
-                maxLength={12}
-                onChange={(e) => setQuoteInput((e.target as HTMLInputElement).value)}
-              />
-              <Text
-                style={{ fontSize: r2r(26), color: '#fff', background: quoteBusy ? '#c9cdd4' : '#c7371a', borderRadius: r2r(12), padding: `${r2r(10)} ${r2r(20)}` }}
-                onClick={() => void handleAddStock()}
-              >
-                {quoteBusy ? t('common.loading') : t('briefing.quoteAdd')}
-              </Text>
-            </View>
-          ) : null}
-          {quotes.length > 0 && quotes[0].timeText ? (
-            <Text style={{ fontSize: r2r(22), color: 'var(--dm-text-secondary, #657080)', display: 'block', marginTop: r2r(8) }}>
-              {t('briefing.quoteAsOf', { time: quotes[0].timeText })} · {t('briefing.quoteSource')}
-            </Text>
-          ) : null}
-        </View>
-      ) : null}
-
       {/* 💾 每日回顾（竞品倒推 2026-10-25，flomo/Readwise 模式）：随机回望 ≥30 天前的旧收藏，
           把「存了就忘」变「存了会回」。点击查看原文（openExternalPage 与热点页同语义）。 */}
       {memoryFlash ? (
@@ -2365,70 +2001,6 @@ function BriefingPage() {
         </View>
       ) : null}
 
-      {/* 视频新闻（B站热榜第 1 条）：独立于 hasContent 门禁 —— 与记账卡片同理由，
-          视频资讯与当天有没有日程无关；放进 contentFade 会被「三皆空」的空态吃掉
-          （2026-10-15 记账卡片踩过的坑，见本节上方注释）。
-          有数据才渲染：拿不到（RPC 失败/榜单为空）就整卡不出现，不留空壳。 */}
-      {videoNews.length > 0 ? (
-        <View className={styles.section}>
-          <View className={styles.sectionHeader}>
-            <Text className={styles.sectionIcon}>🎬</Text>
-            <Text className={styles.sectionTitle}>{t('briefing.videoSection')}</Text>
-          </View>
-          {videoNews.map((v) => {
-            const play = formatPlayCount(v.play);
-            // 封面取值收紧到「真的是 http(s) 地址」：排障时线上抓到过 src=null 的可见
-            // 视频封面（124×69 的空框，间歇出现 —— 数据刷新时 image 短暂变成非字符串）。
-            // 只判真值挡不住这种值，用与云端同口径的 safeMediaUrl；拿不到就走 🎬 兜底。
-            const cover = safeMediaUrl(v.image);
-            return (
-              <View
-                key={v.id}
-                className={styles.videoCard}
-                onClick={() => {
-                  // 打开原文：H5 新标签 / 小程序复制链接（openExternalPage 内置双端降级）；
-                  // 'copied'/'failed' 都必须让用户看见，不能「点了没反应」
-                  openExternalPage(v.url)
-                    .then((r) => {
-                      if (r === 'copied') Taro.showToast({ title: t('sxm.copyHint'), icon: 'none', duration: 2000 });
-                      else if (r === 'failed') Taro.showToast({ title: t('sxm.copyFail'), icon: 'none', duration: 2000 });
-                    })
-                    .catch((err) => console.warn('[BriefingPage] video open failed:', err));
-                }}
-              >
-                <View className={styles.videoCoverWrap}>
-                  {/* 封面：统一走 SafeImage —— 403/网络失败时卸载 <img> 换同尺寸占位，
-                      不留破图图标；source 让占位写明「来自哔哩哔哩」。
-                      lazy 保留：视频区在首屏之外，滚动到附近才请求。 */}
-                  <SafeImage
-                    src={cover}
-                    source={v.source}
-                    alt={v.title}
-                    mode='aspectFill'
-                    className={styles.videoCover}
-                  />
-                  {/* 播放角标 + 时长：相对封面容器（position:relative）内绝对定位，
-                      徽章自身只做背景+圆角，无变换/裁剪，双端渲染一致 */}
-                  <View className={styles.videoCoverBadge}>
-                    <Text className={styles.videoCoverBadgeText}>▶ {v.duration || t('briefing.videoFallback')}</Text>
-                  </View>
-                </View>
-                <View className={styles.videoBody}>
-                  <Text className={styles.videoTitle}>{v.title}</Text>
-                  <Text className={styles.videoMeta}>
-                    {v.source}
-                    {v.author ? ` · ${v.author}` : ''}
-                    {play ? ` · ${t('briefing.videoPlays', { n: play })}` : ''}
-                  </Text>
-                </View>
-              </View>
-            );
-          })}
-          {/* 来源与入口性质声明：合规要求来源可见 + 明示「只做入口不转载」 */}
-          <Text className={styles.videoDisclaimer}>{t('briefing.videoDisclaimer')}</Text>
-        </View>
-      ) : null}
-
       {/* v2.1 高风险习惯调整方案：走既有 PlanProposalCard 确认链路，绝不自动改动 */}
       {habitProposal ? (
         <View className={styles.habitProposalWrap}>
@@ -2441,22 +2013,6 @@ function BriefingPage() {
             onApprove={handleApproveHabitProposal}
             onAbandon={() => setHabitProposal(null)}
           />
-        </View>
-      ) : null}
-
-      <View className={styles.subscribeTip}>
-        <Text className={styles.tipIcon}>☀️</Text>
-        <Text className={styles.tipText}>{t('briefing.subscribeHint', { time: profile?.briefingTime || '07:30' })}</Text>
-        <Button className={styles.tipAction} onClick={handleSubscribe}>
-          {t('briefing.subscribe')}
-        </Button>
-      </View>
-
-      {/* X7 收尾冷知识：trivia 缺失（旧缓存/降级）不渲染 */}
-      {briefing?.trivia ? (
-        <View className={styles.triviaCard}>
-          <Text className={styles.triviaTitle}>💡 {t('briefing.triviaTitle')}</Text>
-          <Text className={styles.triviaText}>{briefing.trivia}</Text>
         </View>
       ) : null}
 
@@ -2491,30 +2047,9 @@ function BriefingPage() {
       </View>
       </View>
 
-      {/* 桌面端右栏（≥1024px 才显示，移动端 display:none）：天气卡 + 左栏没有的快捷入口。
-          主列也有天气行（移动端没有右栏，必须保留）；桌面端右栏负责「扫一眼」，
-          重复是刻意取舍 —— 删掉后右栏只剩两个入口，视觉上更空。 */}
+      {/* 桌面端右栏（≥1024px 才显示，移动端 display:none）：
+          只留左栏没有的快捷入口；天气已在主列顶部，不再重复。 */}
       <View className={styles.rightRail}>
-        {weather ? (
-          <View className={styles.railCard}>
-            <Text className={styles.railCardTitle}>{t('settings.moduleWeather')}</Text>
-            <Text className={styles.railWeatherText} onClick={openWeatherDetail}>
-              {weatherIcon(weather.code)} {weatherLine}
-            </Text>
-            {weatherDress ? (
-              <View className={styles.railWeatherDress}>
-                <Image className={styles.dressIcon} src={dressIcon} mode='aspectFit' />
-                <Text className={styles.railWeatherDressText}>
-                  {weatherPrefix}
-                  {weatherDress}
-                </Text>
-              </View>
-            ) : null}
-            {weather.stale ? (
-              <Text className={styles.railWeatherStale}>⚠️ {t('briefing.weatherStale')}</Text>
-            ) : null}
-          </View>
-        ) : null}
         <View className={styles.railCard}>
           <Text className={styles.railCardTitle}>{t('briefing.helpers')}</Text>
           <View className={styles.railHelperList}>

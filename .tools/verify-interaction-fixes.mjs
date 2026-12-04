@@ -645,9 +645,9 @@ const fullQuotes = langSrc.match(/'briefing\.quoteFull':\s*'([^']*)'/g) || [];
 ok('R5 自选满额文案中英各一处，且都用 {max} 占位符（不写死 8）',
   fullQuotes.length === 2 && fullQuotes.every((l) => l.includes('{max}')));
 const briefSrc = stripComments(read('src/pages/briefing/index.tsx'));
-ok('R6 调用处把 WATCHLIST_MAX 传进文案',
-  /t\('briefing\.quoteFull',\s*\{\s*max:\s*WATCHLIST_MAX\s*\}\)/.test(briefSrc) &&
-  /WATCHLIST_MAX/.test(briefSrc.split('\n').find((l) => l.includes("from '@/utils/quotes'")) || ''));
+// 2026-12-04 A-01：自选股行情从晨报下沉交易页，晨报不应再有 quotes UI / 满额文案调用。
+ok('R6 晨报不再承载自选股 UI（已下沉交易页）',
+  !/handleAddStock|handleRemoveStock|briefing\.quoteFull|from '@\/utils\/quotes'/.test(briefSrc));
 
 /* R7：小程序侧 toNews 对无发布时间条目**不伪造 now**。
  * 背景：parseRss 对无 pubDate 条目给 ts=0（内部按 ts=0 排末尾），而旧实现
