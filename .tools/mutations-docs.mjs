@@ -45,8 +45,8 @@ export default [
     // 哪条变红：C1c verify 脚本个数必须等于磁盘实际值。
     label: 'PRD verify 脚本个数写回 88（实际 121）',
     file: 'PRD.md',
-    from: '121 个 verify-* 脚本',
-    to: '88 个 verify-* 脚本',
+    from: '**门禁即工程纪律**：121 个 verify-* 脚本',
+    to: '**门禁即工程纪律**：88 个 verify-* 脚本',
     cmd: 'node .tools/verify-docs.mjs'
   },
   {
