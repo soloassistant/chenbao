@@ -79,7 +79,9 @@
   justify-content: center;
   min-height: 48PX;
   margin-top: $spacing-xl;
-  background: $color-primary;
+  /* 2026-12-04：白字压在 $color-primary(#ff7a45) 上只有 2.59:1；
+     实心按钮统一用 $color-brand-solid（#c7371a，白字 5.2:1）。 */
+  background: $color-brand-solid;
   border-radius: $radius-button;
   cursor: pointer;
 
