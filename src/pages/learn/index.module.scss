@@ -109,7 +109,13 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 4rpx;
+  /* ★ 2026-12-04：这一格现在是可点的（「今日未学」点进去学），
+     实测高度 375 下 43.8px、320 下 37.4px，够不到 44 触控下限。
+     宁可把统计区撑高几个像素，也不要让用户点不中。 */
+  min-height: 44PX;
+  justify-content: center;
 }
 
 .statNum {
@@ -577,8 +583,9 @@
   align-items: center;
   justify-content: center;
   gap: 6rpx;
-  /* 命中区实尺寸 44PX（不用透明外扩，避免两个 Tab 的命中区互相咬到） */
-  min-height: 88rpx;
+  /* 命中区实尺寸 44PX（不用透明外扩，避免两个 Tab 的命中区互相咬到）
+     2026-12-04：88rpx 在 320 档只有 37.5px，必须写 PX 才不随根字号缩 */
+  min-height: 44PX;
   padding: 0 $spacing-sm;
   border-radius: $radius-button;
   background: $color-bg-card;
@@ -659,7 +666,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 88rpx;
+  /* 320 档实测 37.5px；命中区用 PX，不随根字号缩 */
+  min-height: 44PX;
   border-radius: $radius-button;
   background: $color-brand-solid;
   cursor: pointer;
@@ -1023,3 +1031,52 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* 定级测评入口（2026-12-03）：让「不知道该从哪学」的用户有个出口。
+   命中区 88rpx（375 下 44px），与页面其它入口卡一致。 */
+.placementEntry {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  min-height: 88rpx;
+  margin-top: $spacing-md;
+  padding: $spacing-md $spacing-lg;
+  background: $color-bg-card;
+  border-radius: $radius-lg;
+  box-shadow: $shadow-card;
+  cursor: pointer;
+
+  &:active {
+    opacity: 0.8;
+  }
+}
+
+.placementIcon {
+  flex: 0 0 auto;
+  font-size: $font-size-lg;
+}
+
+.placementBody {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+  min-width: 0;
+}
+
+.placementTitle {
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.placementDesc {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  @include text-ellipsis;
+}
+
+.placementGo {
+  flex: 0 0 auto;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}

@@ -4,7 +4,7 @@ import Taro, { useRouter } from '@tarojs/taro';
 import classnames from 'classnames';
 import EmptyState from '@/components/EmptyState';
 import SubPageHeader from '@/components/SubPageHeader';
-import { LEARN_LANGS, findCourse, learnCourseTitle } from '@/data/learn';
+import { LEARN_LANGS, findCourse, learnCourseTitle, type LearnWord } from '@/data/learn';
 import {
   getCourseProgress,
   markWords,
@@ -57,7 +57,23 @@ function LearnDetailPage() {
   // ★ 2026-11-29（P1-1）：「还没记住」**不再从掌握集里删词**（掌握集只增不减），
   //   改记到这里（遗忘另记）⇒ 已通关的课不会被打回未通关、下一关不会重新上锁。
   const [forgotten, setForgotten] = useState<Set<string>>(() => new Set(initial.forgotten || []));
-  const [index, setIndex] = useState(0);
+  /**
+   * 断点续学：从第一个还没掌握的单词开始。
+   * 原来固定从 0 开始 —— 昨天学完 4/6，今天进来还得从第一个词重学一遍。
+   * 全掌握时回 0（当完整复习）。
+   */
+  const [index, setIndex] = useState(() => {
+    const hit = findCourse(courseId);
+    if (!hit) return 0;
+    const done = new Set(initial.learned);
+    const first = hit.course.words.findIndex((w) => !done.has(w.id));
+    return first >= 0 ? first : 0;
+  });
+  /**
+   * null = 本轮过全课；数组 = 只重练这些词（完成页「再练没记住的」）。
+   * 存 id 不存词对象：课程数据更新后不会错位。
+   */
+  const [retryIds, setRetryIds] = useState<string[] | null>(null);
   const [flipped, setFlipped] = useState(false);
   const [finished, setFinished] = useState(false);
 
@@ -126,7 +142,11 @@ function LearnDetailPage() {
 
   const { course, lang } = found;
   const words = course.words;
-  const word = words[index];
+  /** 本轮实际要过的词：默认全课；点「再练没记住的」后只含没记住的词 */
+  const activeWords: LearnWord[] = retryIds
+    ? (retryIds.map((id) => words.find((w) => w.id === id)).filter(Boolean) as LearnWord[])
+    : words;
+  const word = activeWords[index];
   // 深色下语种原色（en #2F6DB5 / ja #C7394A / ko #5B4FC4）压暗卡片不足 4.5:1，
   // 只把「文字/描边」用途换到 --dm-secondary-strong；进度条/主按钮等填充仍用 accent 保留语种识别。
   const accentText = resolved === 'dark' ? 'var(--dm-secondary-strong)' : lang.accent;
@@ -175,7 +195,7 @@ function LearnDetailPage() {
     // 全课掌握 → 标记课程完成（含打卡）
     if (next.size >= words.length) setCourseCompleted(courseId, true, words.length);
 
-    if (index + 1 >= words.length) {
+    if (index + 1 >= activeWords.length) {
       setFinished(true);
     } else {
       setIndex(index + 1);
@@ -183,7 +203,23 @@ function LearnDetailPage() {
     }
   };
 
+  /** 重过整课（清掉「只练没记住的」队列；掌握标记保留） */
   const restart = () => {
+    setRetryIds(null);
+    setIndex(0);
+    setFlipped(false);
+    setFinished(false);
+  };
+
+  /**
+   * 只重练本轮没记住的词。
+   * 判定用 forgotten ∩ ¬learned —— 新的掌握集是单调的（点「还没记住」不删 learned），
+   * 所以不能像旧版那样用 !learned.has() 当未掌握。
+   */
+  const startRetryMissed = () => {
+    const missed = words.filter((w) => forgotten.has(w.id) && !learned.has(w.id)).map((w) => w.id);
+    if (missed.length === 0) return;
+    setRetryIds(missed);
     setIndex(0);
     setFlipped(false);
     setFinished(false);
@@ -217,6 +253,35 @@ function LearnDetailPage() {
   const renderWordsMode = () => {
     if (finished || !word) {
       const mastered = learned.size;
+      const allMastered = words.length > 0 && mastered >= words.length;
+      const missed = Math.max(words.length - mastered, 0);
+
+      // ★ 未全掌握：不庆祝、不打勾，只如实报进度 + 给「再练没记住的」这条唯一下一步。
+      //   改前无论点的是什么，翻完最后一张都弹「🎉 这轮学完啦！0/6 个单词已掌握」
+      //   —— 庆祝一件没发生的事，违反诚实性约束。
+      if (!allMastered) {
+        return (
+          <View className={styles.finishCard}>
+            <Text className={styles.finishEmoji}>📝</Text>
+            <Text className={styles.finishTitle}>{t('learn.roundDoneTitle')}</Text>
+            <Text className={styles.finishStat}>
+              {mastered}/{words.length} {t('learn.wordsMastered')}
+            </Text>
+            <Text className={styles.finishHint}>{t('learn.roundDoneHint')}</Text>
+            <View className={styles.finishActions}>
+              {missed > 0 ? (
+                <Text className={styles.btnPrimary} onClick={startRetryMissed}>
+                  {t('learn.retryMissed', { n: missed })}
+                </Text>
+              ) : null}
+              <Text className={styles.btnGhost} onClick={back}>
+                {t('learn.backCourses')}
+              </Text>
+            </View>
+          </View>
+        );
+      }
+
       return (
         <View className={styles.finishCard}>
           <Text className={styles.finishEmoji}>🎉</Text>
@@ -240,7 +305,7 @@ function LearnDetailPage() {
     return (
       <View>
         <View className={styles.progressTrack}>
-          <View className={styles.progressFill} style={{ width: `${((index + 1) / words.length) * 100}%`, background: lang.accent }} />
+          <View className={styles.progressFill} style={{ width: `${((index + 1) / activeWords.length) * 100}%`, background: lang.accent }} />
         </View>
 
         {/* 单词卡：点按翻转 */}
@@ -305,7 +370,7 @@ function LearnDetailPage() {
         <Text className={styles.courseTitle}>{learnCourseTitle(course, uiLang)}</Text>
         {mode === 'words' && !finished && word ? (
           <Text className={styles.counter}>
-            {index + 1}/{words.length}
+            {index + 1}/{activeWords.length}
           </Text>
         ) : null}
       </View>
