@@ -184,11 +184,19 @@ ok(
   ok('M6 history 页已删（路由不注册 + 文件不存在）', !/pages\/history\/index/.test(read('src/app.config.ts')) && !fs.existsSync(path.join(ROOT, 'src/pages/history/index.tsx')));
 }
 
-/* ---------------- N. 晨报页快捷工具行（2026-10-25） ----------------
-   记账/购物/学习/搜索四工具融进晨报主页（用户指令「融入到前面几页」）；标签复用 mine.grid* 键。 */
+/* ---------------- N. 晨报页快捷工具行（2026-10-25；2026-12-04 去重） ----------------
+   只保留左栏没有的入口（购物清单/全网搜索）；记账/学习/旅行已在 DesktopNav 里，
+   再放一份等于第二套导航。 */
 {
   const brief = stripComments(read('src/pages/briefing/index.tsx'));
-  ok('N1 快捷工具行存在（TOOL_TILES 四工具）', /const TOOL_TILES = \[/.test(brief) && (brief.match(/mine\.grid(Ledger|Shopping|Learn|Search)/g) || []).length >= 4);
+  const railTools = brief.match(/mine\.grid(Ledger|Shopping|Learn|Search|Travel)/g) || [];
+  ok(
+    'N1 快捷工具行只放左栏没有的入口（购物/搜索）',
+    /const TOOL_TILES = \[/.test(brief) &&
+      railTools.length === 2 &&
+      railTools.includes('mine.gridShopping') &&
+      railTools.includes('mine.gridSearch')
+  );
   ok('N2 工具块点击页内跳转（navigateTo({ url: tool.url })）', /navigateTo\(\{ url: tool\.url \}\)/.test(brief));
 }
 
