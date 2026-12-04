@@ -195,9 +195,15 @@ function checkExtract(raw) {
   );
 
   ok(
-    "A10 档位由**是否带截图**决定（带图 ⇒ vision 档）",
-    /const tier = images\.length > 0 \? 'vision' : 'text';/.test(src),
-    "没找到 `const tier = images.length > 0 ? 'vision' : 'text';`"
+    "A10 档位由**用途 / 是否带截图**决定（截图比价 ⇒ priceVision；带图 ⇒ vision）",
+    /purpose === 'price' \? 'priceVision' :/.test(src) && /images\.length > 0 \? 'vision' : 'text'/.test(src),
+    "没找到 `purpose === 'price' ? 'priceVision' : images.length > 0 ? 'vision' : 'text'`"
+  );
+
+  ok(
+    'A10b 截图比价有独立的计数器（不与收件箱视觉额度共享字段）',
+    /priceVision:/.test(src) && src.includes("'priceVisionUsed'"),
+    'priceVision 档没有独立 field'
   );
 
   ok(

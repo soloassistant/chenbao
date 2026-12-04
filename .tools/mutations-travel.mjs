@@ -100,6 +100,30 @@ export default [
     cmd: 'node .tools/verify-travel.mjs'
   },
   {
+    // 去重失效 ⇒ 连点两次「加入日历」，日历里出现两套一样的事件
+    label: '加入日历不再判重（连点写两遍）',
+    file: 'src/utils/travelPlan.ts',
+    from: '    if (seen.has(key)) return;',
+    to: '    if (seen.has(key) && false) return;',
+    cmd: 'node .tools/verify-travel.mjs'
+  },
+  {
+    // 清单不再按目的地隔离 ⇒ 勾选全写进同一个键，换目的地后两趟进度串成一份
+    label: '清单勾选不按目的地隔离（换目的地串进度）',
+    file: 'src/utils/travelPlan.ts',
+    from: '  const next: ChecklistState = { ...state, [destId]: { ...merged, [itemId]: !merged[itemId] } };',
+    to: "  const next: ChecklistState = { ...state, __shared__: { ...merged, [itemId]: !merged[itemId] } };",
+    cmd: 'node .tools/verify-travel.mjs'
+  },
+  {
+    // 删掉「示意图（非实拍）」标注 ⇒ 插画被当成景点照片（诚实边界塌了）
+    label: '删掉示意图的「非实拍」标注',
+    file: 'src/pages/travel/index.tsx',
+    from: "            <Text className={styles.sceneNote}>{t('travel.sceneNote')}</Text>\n",
+    to: '',
+    cmd: 'node .tools/verify-travel.mjs'
+  },
+  {
     // ② 删掉路由注册 ⇒ 页面还在、门禁也还在，但用户进不去
     label: '删掉路由注册（页面存在但进不去）',
     file: 'src/app.config.ts',

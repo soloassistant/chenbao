@@ -46,6 +46,7 @@ import {
   type LearnTrack
 } from '@/utils/learn';
 import { useT, useLanguageStore } from '@/store/language';
+import { pressableProps } from '@/utils/a11y';
 import { brandVars, themeModeClass, useThemeMode, useThemeStore } from '@/store/theme';
 import { appStorage } from '@/utils/appStorage';
 import { readDailyCounts } from '@/data/questionBankProgress';
@@ -286,7 +287,18 @@ function LearnPage() {
         const st = stateByCourse.get(course.id);
         const done =
           moduleId === 'words' ? total > 0 && learned >= total : !!st && st.done;
-        const state: 'done' | 'current' | 'locked' = done ? 'done' : unlocked ? 'current' : 'locked';
+        /**
+         * ★ 已有进度但未完成的课不上锁。
+         * 为什么要这条：新增前置课（日语 ja-a1-0 五十音）后，老用户原本在学的
+         * ja-a1-1 会因为「前一关没完成」变成 locked，而 locked 节点点了没反应
+         * —— 等于把用户正在学的课锁死，是回归不是新规则。
+         */
+        const hasProgress = learned > 0;
+        const state: 'done' | 'current' | 'locked' = done
+          ? 'done'
+          : unlocked || hasProgress
+            ? 'current'
+            : 'locked';
         // ★ 2026-11-29 英文界面漏中文：级别名此前是中文常量（入门 A1 / 冲刺 B1 …），
         //   英文界面下整条学习路径露中文 ⇒ 按界面语言取 nameEn。
         nodes.push({
@@ -298,7 +310,7 @@ function LearnPage() {
           modulePercent: st ? st.percent : 0,
           moduleScore: st ? st.score : null
         });
-        if (!done) unlocked = false;
+        if (!done && !hasProgress) unlocked = false;
       }
     }
     return nodes;
@@ -685,7 +697,13 @@ function LearnPage() {
               <Text className={styles.statLabel}>{t('learn.wordsLearned')}</Text>
             </View>
             <View className={styles.statDivider} />
-            <View className={styles.statItem}>
+            <View
+              className={styles.statItem}
+              /* 「今日未学」是状态，不该是看得见摸不着的死角：点它进当前该学的那一关。
+                 打卡仍由「记住一个词 / 做完一次练习」触发，这里不另开第二个打卡口径。 */
+              onClick={checkedIn ? undefined : () => flowCourseId && openCourseById(flowCourseId)}
+              {...(checkedIn ? {} : pressableProps(t('learn.goLearn')))}
+            >
               <Text className={classnames(styles.statNum, checkedIn && styles.statNumOn)}>
                 {checkedIn ? '✓' : '·'}
               </Text>
@@ -700,6 +718,21 @@ function LearnPage() {
           <Text className={styles.progressHint}>
             {t('learn.progressHint', { percent: stats.percent, done: stats.coursesDone, total: stats.coursesTotal })}
           </Text>
+
+          {/* 定级测评入口（2026-12-03）：解决「不知道该从哪一课开始」。
+              测评结果会给一个具体起点课程，所以入口放在进度条下面、关卡路径之前。 */}
+          <View
+            className={styles.placementEntry}
+            onClick={() => Taro.navigateTo({ url: `/pages/learnPlacement/index?lang=${langId}` }).catch(() => {})}
+            {...pressableProps(t('placement.title'))}
+          >
+            <Text className={styles.placementIcon}>🎯</Text>
+            <View className={styles.placementBody}>
+              <Text className={styles.placementTitle}>{t('placement.title')}</Text>
+              <Text className={styles.placementDesc}>{t('placement.entryDesc')}</Text>
+            </View>
+            <Text className={styles.placementGo}>{t('placement.entryAction')} ›</Text>
+          </View>
 
           {/* 冻结卡 + 补签（L-01 / L-02） */}
           <View className={styles.streakToolbar}>

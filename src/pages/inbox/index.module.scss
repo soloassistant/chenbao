@@ -140,7 +140,12 @@
   flex: 1;
   // 2026-11-04：64rpx（375 下 32px）低于 44px；视觉不变，上下各外扩 12rpx
   @include hit-expand-min(44PX, 0);
-  height: 64rpx;
+  // ★ 2026-12-03：height 改 min-height。英文文案「Extract schedule & to-dos」会折两行，
+  // 定高 64rpx 时文字直接溢出胶囊底色（中文短、不折行，所以一直没暴露）。
+  // 折行时按内容长高，胶囊底色跟着走，不再出现「文字浮在色块外面」。
+  min-height: 64rpx;
+  padding: 6rpx $spacing-xs;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -161,6 +166,9 @@
 .modeTabText {
   font-size: $font-size-sm;
   color: $color-text-secondary;
+  line-height: 1.3;
+  text-align: center;
+  word-break: break-word;
 }
 
 // 工作助手动作 chips

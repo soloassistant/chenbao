@@ -31,7 +31,21 @@ import os from 'node:os';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const H = process.env.PUBLISH_ORIGIN || 'https://48f86dcd48e3462dbe897b5fce534551.app.workbuddy.host';
-const LOCAL = process.env.PUBLISH_DIR || 'D:\\Agent\\dist';
+// ★ 发布目录是 dist-restore（PRD D1 口径）。默认值曾写成 D:\Agent\dist —— 那是混淆期的旧目录，
+//   里面装着上一版产物 ⇒ 每次验收都报「线上与本地不一致 / 资源大小不一致」的假红。
+const LOCAL = process.env.PUBLISH_DIR || 'D:\\Agent\\dist-restore';
+/**
+ * 分享码（2026-12-03 补）。
+ *
+ * 裸域名现在被门禁挡成 403「链接不完整」，所以静态资源必须带 sharecode；
+ * 但 `.cloud/*` 接口**绝不能**带 —— 它会被 PostgREST 当成过滤条件，
+ * 报 `failed to parse filter (XXXX)`，看着像数据库鉴权坏了。
+ */
+const SC = process.env.PUBLISH_SHARECODE || '';
+const withSc = (url) => {
+  if (!SC || url.includes('/.cloud/')) return url;
+  return url + (url.includes('?') ? '&' : '?') + `sharecode=${encodeURIComponent(SC)}`;
+};
 const CHROME = process.env.CHROME_BIN || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 /** 线上偶发慢：给足 30s 再判「没渲染出来」—— 否则会把「今天网络不好」误报成「发布坏了」 */
 const MOUNT_TIMEOUT_MS = Number(process.env.PUBLISH_MOUNT_TIMEOUT_MS || 30000);
@@ -56,7 +70,7 @@ console.log(`线上：${H}\n本地：${LOCAL}\n`);
 /* ① 包名与本地一致 */
 let html = '';
 try {
-  const r = await fetch(`${H}/`, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+  const r = await fetch(withSc(`${H}/`), { headers: { 'User-Agent': 'Mozilla/5.0' } });
   html = await r.text();
 } catch (e) {
   console.log(`  FAIL  线上首页不可达 → ${e.message}`);
@@ -78,10 +92,17 @@ ok('① 线上 index.html 里 id="app" 剥注释后恰好 1 次', appIds === 1, 
 /* ② 关键资源都在（200 且大小与本地一致） */
 for (const f of ['assets/wb-sdk.js', 'api/hotspot.json', `js/app.${localBundle}.js`]) {
   try {
-    const r = await fetch(`${H}/${f}`, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+    const r = await fetch(withSc(`${H}/${f}`), { headers: { 'User-Agent': 'Mozilla/5.0' } });
     const buf = Buffer.from(await r.arrayBuffer());
     const localSize = fs.existsSync(`${LOCAL}/${f}`) ? fs.statSync(`${LOCAL}/${f}`).size : -1;
-    ok(`② ${f} 200 且大小与本地一致`, r.status === 200 && buf.length === localSize, `HTTP ${r.status} size=${buf.length} local=${localSize}`);
+    // assets/wb-sdk.js 与 api/hotspot.json 由**平台在发布时注入**，构建产物 dist/dist-restore 里没有
+    // ⇒ 本地 -1 是正常的，不能当成不一致（否则每次发布验收都多两条假红）。
+    // 本地有该文件时才比大小，没有就只要求 200 且有内容。
+    ok(
+      `② ${f} 200 且大小与本地一致`,
+      r.status === 200 && buf.length > 0 && (localSize < 0 || buf.length === localSize),
+      `HTTP ${r.status} size=${buf.length} local=${localSize < 0 ? '平台注入' : localSize}`
+    );
   } catch (e) {
     ok(`② ${f} 可取`, false, e.message);
   }
@@ -180,7 +201,7 @@ try {
     })()`;
 
     const t0 = Date.now();
-    await send('Page.navigate', { url: `${H}/` });
+    await send('Page.navigate', { url: withSc(`${H}/`) });
     let m = null;
     let mounted = false;
     while (Date.now() - t0 < MOUNT_TIMEOUT_MS) {

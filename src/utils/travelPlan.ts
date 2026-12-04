@@ -753,6 +753,74 @@ export function parseStartDate(input: string): Date | null {
   return dt;
 }
 
+/* ---------------- 行前清单状态 + 日历去重（2026-12-03） ---------------- */
+
+/**
+ * 行前清单的本地状态：**按目的地隔离** —— `{ destId: { itemId: true } }`。
+ *
+ * 为什么必须隔离：清单里既有「订大交通」这类通用项，也有目的地专属项。
+ * 旧实现是一个扁平 map，用户勾完厦门再切到成都，成都清单上仍带着厦门的勾 ——
+ * 两趟行程的进度混成一份，用户会以为「成都的票已经订了」。
+ *
+ * 旧数据（扁平 `{itemId:true}`）归一后挂在 `''` 这个临时键下：
+ * 读取时作为兜底显示，**第一次勾选时并入当前目的地并删除临时键**，不丢用户的勾。
+ */
+export type ChecklistState = Record<string, Record<string, boolean>>;
+
+/** 存储读回后的归一：只保留布尔值，兼容旧版扁平结构（挂到 `''`）。 */
+export function normalizeChecklistState(raw: unknown): ChecklistState {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out: ChecklistState = {};
+  const legacy: Record<string, boolean> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (v && typeof v === 'object' && !Array.isArray(v)) {
+      const inner: Record<string, boolean> = {};
+      for (const [ik, iv] of Object.entries(v as Record<string, unknown>)) {
+        if (typeof iv === 'boolean') inner[ik] = iv;
+      }
+      out[k] = inner;
+    } else if (typeof v === 'boolean') {
+      legacy[k] = v;
+    }
+  }
+  if (Object.keys(legacy).length > 0) out[''] = legacy;
+  return out;
+}
+
+/** 某个目的地当前该显示的勾选：优先自己的，没有就退回旧版遗留。 */
+export function checklistFor(state: ChecklistState, destId: string): Record<string, boolean> {
+  const own = state[destId] || {};
+  if (Object.keys(own).length > 0) return own;
+  return state[''] || {};
+}
+
+/** 勾选/取消某一项：只改这个目的地，其它目的地原样保留；旧版遗留首次写入时并入。 */
+export function toggleChecklist(state: ChecklistState, destId: string, itemId: string): ChecklistState {
+  const merged = { ...(state[''] || {}), ...(state[destId] || {}) };
+  const next: ChecklistState = { ...state, [destId]: { ...merged, [itemId]: !merged[itemId] } };
+  delete next[''];
+  return next;
+}
+
+/**
+ * 加入日历时按「标题 + 开始时间」判重：连点两次不该把同一段行程写两遍。
+ * 返回应当新增的 incoming 下标（保持原顺序；同一批内部的重复也只保留第一条）。
+ */
+export function pickNewEventIndexes(
+  existing: Array<{ title: string; startTime: string }>,
+  incoming: Array<{ title: string; startTime: string }>
+): number[] {
+  const seen = new Set(existing.map((e) => `${e.title}|${e.startTime}`));
+  const out: number[] = [];
+  incoming.forEach((e, i) => {
+    const key = `${e.title}|${e.startTime}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push(i);
+  });
+  return out;
+}
+
 /** 把整份方案转成可复制文本（分享/导出用，不依赖页面组件）。 */
 export function planToText(plan: TravelPlan, lang: 'zh' | 'en'): string {
   const zh = lang === 'zh';

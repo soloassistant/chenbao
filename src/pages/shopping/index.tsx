@@ -20,6 +20,7 @@ import {
   apiShoppingMarkNotified,
     apiLedgerAdd,
   apiPriceCompare,
+  apiPriceScan,
   type ShoppingItem,
   type PriceCompareResult
 } from '@/services/api';
@@ -149,6 +150,8 @@ function ShoppingPage() {
   const [compareQuery, setCompareQuery] = useState('');
   const [comparedLink, setComparedLink] = useState('');
   const [comparing, setComparing] = useState(false);
+  /** 截图比价：视觉模型读用户主动提供的商品页截图（不登录平台、不抓接口） */
+  const [scanning, setScanning] = useState(false);
   const [compareResult, setCompareResult] = useState<PriceCompareResult | null>(null);
   /** 输入弹窗：add = 记一条比价，target = 改心理价位 */
   const [priceDialog, setPriceDialog] = useState<
@@ -354,6 +357,52 @@ function ShoppingPage() {
     } finally {
       setComparing(false);
     }
+  };
+
+  /**
+   * 截图比价（key 走不通后的替代路径）：用户选商品页截图 → 视觉模型只读截图里可见的价格。
+   * 不做任何平台登录/抓取；读不到价格就如实提示，不编造。
+   */
+  const runPriceScan = () => {
+    if (scanning || comparing) return;
+    Taro.chooseMedia({
+      count: 3,
+      mediaType: ['image'],
+      sourceType: ['album', 'camera'],
+      success: async (res) => {
+        const images: string[] = [];
+        for (const f of res.tempFiles || []) {
+          try {
+            const b64 = String(Taro.getFileSystemManager().readFileSync(f.tempFilePath, 'base64') || '');
+            if (b64.length > 100) images.push(b64);
+          } catch (err) {
+            console.warn('[ShoppingPage] read screenshot failed:', err);
+          }
+        }
+        if (images.length === 0) {
+          Taro.showToast({ title: t('shopping.compareShotFail'), icon: 'none' });
+          return;
+        }
+        setScanning(true);
+        try {
+          const r = await apiPriceScan(images);
+          const price = r && r.price;
+          if (!price) {
+            Taro.showToast({ title: t('shopping.compareShotFail'), icon: 'none' });
+            return;
+          }
+          setCompareResult({ title: price.title, rows: price.rows, reply: price.reply, sourceCount: 0 });
+          // 截图没有商品链接 ⇒ 历史价入口应置灰（不能拿上一次的链接去查）
+          setComparedLink('');
+        } catch (err) {
+          console.error('[ShoppingPage] price scan failed:', err);
+          Taro.showToast({ title: t('shopping.compareShotFail'), icon: 'none' });
+        } finally {
+          setScanning(false);
+        }
+      },
+      fail: (err) => console.info('[ShoppingPage] chooseMedia cancelled:', err && err.errMsg)
+    });
   };
 
   /**
@@ -580,7 +629,8 @@ function ShoppingPage() {
           {isH5 ? (
             <Text className={styles.compareNoteText}>{t('shopping.compareH5')}</Text>
           ) : (
-            <View className={styles.compareBar}>
+            <>
+              <View className={styles.compareBar}>
               <Input
                 className={styles.compareInput}
                 value={compareQuery}
@@ -594,7 +644,13 @@ function ShoppingPage() {
                   {comparing ? t('shopping.compareLoading') : t('shopping.compareBtn')}
                 </Text>
               </View>
-            </View>
+              </View>
+              <View className={styles.compareShotBtn} onClick={runPriceScan}>
+                <Text className={styles.compareShotText}>
+                  {scanning ? t('shopping.compareShotLoading') : t('shopping.compareShotBtn')}
+                </Text>
+              </View>
+            </>
           )}
 
           {!isH5 && compareResult ? (
@@ -626,6 +682,8 @@ function ShoppingPage() {
                   </View>
                 ))}
                 {compareResult.reply ? <Text className={styles.compareReply}>{compareResult.reply}</Text> : null}
+                {/* key 走不通（拿不到平台官方实时价）⇒ 必须写清这是检索价，不让用户误当下单价 */}
+                <Text className={styles.compareSourceNote}>{t('shopping.compareSourceNote')}</Text>
                 <View className={styles.compareActions}>
                   <View className={styles.compareAction} onClick={() => void addCompareToList()}>
                     {t('shopping.compareAdd')}

@@ -41,6 +41,9 @@ export default defineAppConfig({
       // 每天有到期复习队列；?lang= 指定语种。
       'pages/learnWords/index',
       'pages/learnCommunity/index',
+      // 定级测评（2026-12-03）：9 道词义题定起点，?lang= 指定语种。
+      // 不做 N1/N2 空壳级别 —— 课程只到 N3/B1/TOPIK 3，结果页如实说明覆盖上限。
+      'pages/learnPlacement/index',
     // 题库（接入批次 2/6）：列表 / 搜索 / 体系与学科筛选；数据目前只来自本机题库
     'pages/questionBank/index',
     // 题库答题页（接入批次 4/6）：?id= 定位题目，结果页在同一页内完成

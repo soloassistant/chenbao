@@ -129,6 +129,7 @@ t('A8 页面无内联 rpx', inlineRpx === false);
 /* ── 编译被测逻辑（src 源码，不碰 dist，避免 terser 重命名让断言失焦） ── */
 let PLAN;
 let DESTS;
+let SCENE;
 try {
   const build = async (entry) => {
     const out = await esbuild.build({
@@ -144,6 +145,7 @@ try {
   };
   PLAN = await build(['utils', 'travelPlan.ts']);
   DESTS = await build(['data', 'travelDestinations.ts']);
+  SCENE = await build(['utils', 'travelScene.ts']);
 } catch (err) {
   log('FAIL  A0 逻辑模块编译失败 — ' + (err && err.message ? err.message : String(err)));
   if (!asJson) console.error(err);
@@ -435,6 +437,82 @@ const DEST_LIST = DESTS.TRAVEL_DESTINATIONS;
     .filter(([v, ok]) => (PLAN.parseStartDate(v) !== null) !== ok)
     .map(([v]) => v || '(空)');
   t('A26 出发日期严格校验（拒绝 2 月 30 日 / 13 月等会被 Date 进位的输入）', bad.length === 0, bad.join(','));
+}
+
+/* ── A27–A28：清单隔离与日历去重（2026-12-03）──
+   两个都是「点了没报错，但结果不对」的缺陷：
+   · 连点两次「加入日历」→ 同一段行程写两遍（日历里出现重复的全天事件）；
+   · 换目的地后清单勾选串过去 → 用户以为新目的地的大交通已经订了。 */
+{
+  const existing = [{ title: '旅行 厦门 · D1', startTime: '2026-07-01 09:00' }];
+  const incoming = [
+    { title: '旅行 厦门 · D1', startTime: '2026-07-01 09:00' }, // 已存在 ⇒ 跳过
+    { title: '旅行 厦门 · D2', startTime: '2026-07-02 09:00' }, // 新增
+    { title: '旅行 厦门 · D2', startTime: '2026-07-02 09:00' } // 同批重复 ⇒ 只留一条
+  ];
+  const idx = PLAN.pickNewEventIndexes(existing, incoming);
+  t(
+    'A27 加入日历按「标题+开始时间」去重（连点两次不写两遍）',
+    JSON.stringify(idx) === '[1]' && pageSrc.includes('pickNewEventIndexes(plan.events, drafts)'),
+    `新增下标=${JSON.stringify(idx)}，期望 [1]；页面接线=${pageSrc.includes('pickNewEventIndexes(plan.events, drafts)')}`
+  );
+}
+{
+  const s1 = PLAN.toggleChecklist({}, 'xiamen', 'T14-book-transport');
+  const s2 = PLAN.toggleChecklist(s1, 'chengdu', 'T14-book-stay');
+  const isolated =
+    s2.xiamen['T14-book-transport'] === true &&
+    s2.chengdu['T14-book-stay'] === true &&
+    s2.chengdu['T14-book-transport'] !== true;
+  // 旧版扁平结构（今天之前存的）不能丢：先能显示，首次勾选时并入当前目的地
+  const legacy = PLAN.normalizeChecklistState({ 'T14-book-transport': true });
+  const legacyShown = PLAN.checklistFor(legacy, 'xiamen')['T14-book-transport'] === true;
+  const migrated = PLAN.toggleChecklist(legacy, 'xiamen', 'T7-check-weather');
+  const migratedOk = migrated.xiamen['T14-book-transport'] === true && migrated[''] === undefined;
+  t(
+    'A28 清单勾选按目的地隔离（换目的地不串进度，旧数据不丢）',
+    isolated &&
+      legacyShown &&
+      migratedOk &&
+      pageSrc.includes('checklistFor(checkedByDest, selected.id)') &&
+      pageSrc.includes('toggleChecklist(prev, selected.id, id)'),
+    `隔离=${isolated} 旧数据显示=${legacyShown} 旧数据迁移=${migratedOk} 页面接线=${pageSrc.includes('toggleChecklist(prev, selected.id, id)')}`
+  );
+}
+
+/* ── A29：目的地示意图（2026-12-03）──
+   没有可核验的授权实拍，就不放照片；这里放的是**本地生成的抽象插画**。
+   门禁守三件事：场景类型合法、产物是纯本地 SVG（无外链/无内嵌文字）、
+   页面必须带「示意图（非实拍）」标注 —— 少了标注就是拿插画冒充景点照片。 */
+{
+  const allowedScenes = ['coast', 'mountain', 'water', 'city'];
+  const badScene = DEST_LIST.filter((d) => !allowedScenes.includes(d.scene)).map(
+    (d) => `${d.id}:${d.scene}`
+  );
+  const uri = SCENE.sceneSvgDataUri('xiamen', 'coast');
+  const again = SCENE.sceneSvgDataUri('xiamen', 'coast');
+  const decoded = decodeURIComponent(uri.replace(/^data:image\/svg\+xml;charset=utf-8,/, ''));
+  // 只允许 SVG 命名空间这一个「http」；任何图片/资源外链都算失败
+  const body = decoded.replace('http://www.w3.org/2000/svg', '');
+  const hasExternal = /https?:\/\//.test(body) || /<image[\s>]/.test(body) || /url\(\s*['"]?https?:/.test(body);
+  const zhNote = (zhBlock.match(/'travel\.sceneNote':\s*'([^']*)'/) || [])[1] || '';
+  const enNote = (enBlock.match(/'travel\.sceneNote':\s*'([^']*)'/) || [])[1] || '';
+  const okAll =
+    badScene.length === 0 &&
+    uri.startsWith('data:image/svg+xml') &&
+    uri === again &&
+    !hasExternal &&
+    !/<text[\s>]/.test(decoded) &&
+    pageSrc.includes('sceneSvgDataUri(r.dest.id, r.dest.scene)') &&
+    // 必须是**可见的标注节点**：alt 里也有同一个键，只查键会让「删掉标注」的变异漏网
+    pageSrc.includes("<Text className={styles.sceneNote}>{t('travel.sceneNote')}</Text>") &&
+    zhNote.includes('示意') &&
+    enNote.toLowerCase().includes('not a photo');
+  t(
+    'A29 目的地示意图为本地 SVG 且明确标注「非实拍」（无外链、可复现）',
+    okAll,
+    `场景非法=${badScene.join(',') || '无'} 确定性=${uri === again} 外链=${hasExternal} 标注="${zhNote}"`
+  );
 }
 
 /* ───────────────────────── B 组：真浏览器 ───────────────────────── */

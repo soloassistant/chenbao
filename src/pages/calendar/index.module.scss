@@ -463,6 +463,16 @@
   margin-top: $spacing-sm;
 }
 
+.editDelete {
+  @include button-reset;
+  /* 破坏性操作单独靠左，别和「取消/保存」挤在一起被误点 */
+  margin-right: auto;
+  padding: 8rpx 24rpx;
+  border-radius: $radius-sm;
+  background: $color-bg-card;
+  color: var(--dm-danger-text, #cc2e34);
+}
+
 .editCancel {
   @include button-reset;
   padding: 8rpx 24rpx;
