@@ -85,6 +85,8 @@ check(
 check('账单金额字符串拒绝', base({ bills: [{ title: '话费', amount: '30' }] }), false, 'bad_number');
 check('账单不存在的日期拒绝', base({ bills: [{ title: '话费', amount: 30, dueDate: '2026-02-30' }] }), false, 'invalid_date');
 check('合法事件通过', base({ events: [{ title: '会', startTime: '2026-12-05 15:00', endTime: '2026-12-05 16:00' }] }), true);
+check('缺 startTime 的事件通过（留给用户手动补）', base({ events: [{ title: '周四跟客户吃饭' }] }), true);
+check('只有 endTime 的事件通过（不比较倒挂）', base({ events: [{ title: '待定', endTime: '2026-12-05 16:00' }] }), true);
 
 try {
   fs.unlinkSync(OUT);
