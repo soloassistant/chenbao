@@ -1772,7 +1772,9 @@ function LibraryPage() {
         </View>
         ) : null}
         </View>
-        {/* 桌面右侧辅助栏（2026-11-03 J3）：只放热榜与频道筛选，手机端 display:none。 */}
+        {/* 桌面右侧辅助栏：热榜 + 频道筛选，手机端 display:none。
+            热榜与主列前 5 条同源，但它是「扫一眼」入口，且右栏不能只剩一张筛选卡
+            （2026-12-04 实测删掉后右栏 280px 全空，视觉更差）⇒ 保留。 */}
         <View className={styles.sideRail}>
           <View className={styles.railCard}>
             <Text className={styles.railTitle}>{t('library.sideHotTitle')}</Text>

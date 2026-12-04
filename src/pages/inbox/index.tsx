@@ -858,6 +858,13 @@ function InboxPage() {
            用户看不出「没解析出东西」和「提取能力不可用」的区别。 */
         <View className={styles.resultCard}>
           <Text className={styles.itemSummary}>{note}</Text>
+          {/* 2026-12-04：文案让用户「手动新建」，就必须给可点入口 —— 否则是死胡同。 */}
+          <Button
+            className={styles.secondaryButton}
+            onClick={() => Taro.navigateTo({ url: '/pages/calendar/index' })}
+          >
+            {t('inbox.manualCreate')}
+          </Button>
         </View>
       ) : null}
 

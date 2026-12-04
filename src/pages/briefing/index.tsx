@@ -217,15 +217,12 @@ const HABIT_TOAST_MS = 5000;
 /** U-01 骨架屏延迟：加载超过该时长才显示骨架（防快速命中缓存时闪烁） */
 const SKELETON_DELAY_MS = 300;
 
-/** 快捷工具行（2026-10-25）：四个工具融进晨报主页，一排直达。
- *  标签复用 mine.grid* 键（与「我的」宫格同一份功能名录，不另起一套叫法）。
- *  2026-11-20：新增「旅行规划」（travel），与其它入口同一份功能名录。 */
+/* 桌面右栏只放**左栏没有的**入口（购物清单、全网搜索）。
+   标签复用 mine.grid* 键（与「我的」宫格同一份功能名录）。
+   记账/学习/旅行在 DesktopNav 里已有，重复一遍只是让右栏变成第二份导航。 */
 const TOOL_TILES = [
-  { icon: '🧾', label: 'mine.gridLedger', url: '/pages/ledger/index' },
   { icon: '🛒', label: 'mine.gridShopping', url: '/pages/shopping/index' },
-  { icon: '📚', label: 'mine.gridLearn', url: '/pages/learn/index' },
-  { icon: '🔍', label: 'mine.gridSearch', url: '/pages/search/index' },
-  { icon: '🧳', label: 'mine.gridTravel', url: '/pages/travel/index' }
+  { icon: '🔍', label: 'mine.gridSearch', url: '/pages/search/index' }
 ] as const;
 
 /** 桌面端左侧栏导航（2026-10-27 参考稿改版）。
@@ -2499,9 +2496,9 @@ function BriefingPage() {
       </View>
       </View>
 
-      {/* 桌面端右栏（≥1024px 才显示，移动端 display:none）：天气卡（真实 briefing.intel.weather）
-          + 快捷入口（只放真实存在的页面）。参考稿右栏下方的「本周专注」无专注计时数据源，
-          留白不造假卡。 */}
+      {/* 桌面端右栏（≥1024px 才显示，移动端 display:none）：天气卡 + 左栏没有的快捷入口。
+          主列也有天气行（移动端没有右栏，必须保留）；桌面端右栏负责「扫一眼」，
+          重复是刻意取舍 —— 删掉后右栏只剩两个入口，视觉上更空。 */}
       <View className={styles.rightRail}>
         {weather ? (
           <View className={styles.railCard}>

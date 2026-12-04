@@ -1027,7 +1027,7 @@ function TradePage() {
                   setPage(0);
                 }}
               >
-                {n}
+                {n}根
               </View>
             ))}
           </View>

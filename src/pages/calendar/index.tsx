@@ -707,7 +707,13 @@ function CalendarPage() {
         ) : null}
 
         {dayEvents.length === 0 && dayTodos.length === 0 ? (
-          <EmptyState icon='🗓' title={t('calendar.emptyDayTitle')} hint={t('calendar.emptyDayHint')} />
+          <EmptyState
+            icon='🗓'
+            title={t('calendar.emptyDayTitle')}
+            hint={t('calendar.emptyDayHint')}
+            action={t('calendar.emptyDayAction')}
+            onAction={() => Taro.navigateTo({ url: '/pages/inbox/index' })}
+          />
         ) : (
           <>
             {dayEvents.map((evt) => (

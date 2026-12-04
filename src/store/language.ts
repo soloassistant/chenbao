@@ -1070,6 +1070,7 @@ const zh = {
   'calendar.addBtn': '添加',
   'calendar.emptyDayTitle': '这一天没有安排',
   'calendar.emptyDayHint': '转发消息到收件箱，或直接告诉助理帮你安排',
+  'calendar.emptyDayAction': '去收件箱',
   'calendar.sourcePrefix': '来源：',
   'calendar.monthFormat': '{y}年{m}月',
   'calendar.dateFormat': '{m}月{d}日',
@@ -2145,6 +2146,7 @@ const zh = {
   'inbox.saving': '入库中…',
   'inbox.confirmSave': '确认入库',
   'inbox.historyEntry': '入库 {n} 条 · {time}',
+  'inbox.manualCreate': '去日历手动新建',
 
   // 旅行规划（2026-11-20）：结论先行 + 预算明细 + 风险矩阵 + 行前清单
   'mine.gridTravel': '旅行规划',

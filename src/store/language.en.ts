@@ -1020,6 +1020,7 @@ export const en: Record<LangKey, string> = {
   'calendar.addBtn': 'Add',
   'calendar.emptyDayTitle': 'Nothing scheduled this day',
   'calendar.emptyDayHint': 'Forward a message to Inbox, or just ask the assistant to schedule it',
+  'calendar.emptyDayAction': 'Open inbox',
   'calendar.sourcePrefix': 'Source: ',
   'calendar.monthFormat': '{m}/{y}',
   'calendar.dateFormat': '{m}/{d}',
@@ -2059,6 +2060,7 @@ export const en: Record<LangKey, string> = {
   'inbox.saving': 'Saving…',
   'inbox.confirmSave': 'Confirm & save',
   'inbox.historyEntry': 'Saved {n} entries · {time}',
+  'inbox.manualCreate': 'Create in calendar',
 
   // Travel planner (2026-11-20): conclusion first, then budget, risk matrix and checklist
   'mine.gridTravel': 'Travel',
