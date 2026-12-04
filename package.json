@@ -140,6 +140,7 @@
     "verify:a11y-keyboard": "node .tools/verify-a11y-keyboard.mjs",
     "verify:ai-actions": "node .tools/verify-ai-actions.mjs",
     "verify:ai-schema": "node .tools/verify-ai-schema.mjs",
+    "verify:briefing-density": "node .tools/verify-briefing-density.mjs",
     "verify:source-prefs": "node .tools/verify-source-prefs.mjs",
     "verify:visual": "node .tools/verify-visual-patrol.mjs",
     "verify:compress": "node .tools/verify-compress.mjs",

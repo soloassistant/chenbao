@@ -37,16 +37,16 @@ export default [
     // 守 A4：晨报页重新直接发起 AI 对话
     label: '晨报页重新调用 apiChat（阅读页又变成 AI 对话入口）',
     file: 'src/pages/briefing/index.tsx',
-    from: "const [quoteInput, setQuoteInput] = useState('');",
-    to: "const [quoteInput, setQuoteInput] = useState('');const _ai = () => apiChat('x', 'text');",
+    from: "const [doneIds, setDoneIds] = useState<Set<string>>(new Set());",
+    to: "const [doneIds, setDoneIds] = useState<Set<string>>(new Set());const _ai = () => apiChat('x', 'text');",
     cmd: 'node .tools/verify-ai-surface.js'
   },
   {
     // 守 A2：快捷指令 chip 回潮
     label: '晨报页加回快捷指令常量 QUICK_COMMANDS',
     file: 'src/pages/briefing/index.tsx',
-    from: "const [quoteInput, setQuoteInput] = useState('');",
-    to: "const QUICK_COMMANDS = ['安排日程'];const [quoteInput, setQuoteInput] = useState('');",
+    from: "const [doneIds, setDoneIds] = useState<Set<string>>(new Set());",
+    to: "const QUICK_COMMANDS = ['安排日程'];const [doneIds, setDoneIds] = useState<Set<string>>(new Set());",
     cmd: 'node .tools/verify-ai-surface.js'
   },
   {
