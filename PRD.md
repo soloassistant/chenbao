@@ -21,8 +21,8 @@
 |---|---|---|---|
 | 形态 | 微信小程序（海外版 3-6 个月后评估） | **H5 为主**（Taro 4 + React 18 + TS），小程序为次 | 形态已漂移，需产品确认是否正式改口径 |
 | 端上能力 | 小程序为唯一形态 | H5 走 **WorkBuddy 云库**（Postgres，RLS 按 owner 隔离）+ `cloud.llm` 直连；小程序走微信云开发 | 双通道并存，各有各的云 |
-| 页面 | 5 Tab + 若干独立页 | **页面：31 个**（`src/pages/`），5 Tab = 晨报 / 收件箱 / 热点 / 日历 / 我的 | 长尾页面增多，需收敛（见 §4 边界） |
-| 后端 | 微信云开发，11 个云函数 | **云函数（27 个）**（`cloudfunctions/`）+ WorkBuddy 云库（3 张表 + RPC 白名单） | 云函数一个都部署不了（见 §11 阻塞） |
+| 页面 | 5 Tab + 若干独立页 | **页面：29 个**（`src/pages/`），5 Tab = 晨报 / 收件箱 / 热点 / 日历 / 我的 | 长尾页面增多，需收敛（见 §4 边界） |
+| 后端 | 微信云开发（原定 11 个，现 28 个云函数） | **云函数（28 个）**（`cloudfunctions/`）+ WorkBuddy 云库（3 张表 + RPC 白名单） | 云函数一个都部署不了（见 §11 阻塞） |
 | LLM | DeepSeek / 通义 | 三家：对话 **DeepSeek**、联网 **通义 DashScope**（enable_search）、看图 **智谱** | 已接真数据 |
 | 同步 | 云开发集合 | **SYNC_KEYS 118 项** → 云库 `user_kv`（RLS 按 owner 隔离） | 已上线 |
 | 支付 | 微信支付（主体就绪后） | H5 无支付通道；订单在云库 `orders`（表空是预期） | 硬阻塞于主体 |
@@ -38,7 +38,7 @@
 | 信息架构 | 5 Tab：晨报 / 收件箱 / 热点 / 日历 / 我的 | 微信 TabBar 上限 5 |
 | 语音 | 仅按住说话 | 实时连续对话 = 后续付费进阶功能 |
 | 记忆/习惯 | 支撑能力：起床时间、内容偏好、搜索与浏览历史 | 头像点击进入"浏览历史" |
-| 收费 | 免费 + 订阅 | 早鸟 ¥6.9/月（前500名锁价）→ 常价 ¥9.9/月 / ¥79/年 |
+| 收费 | 免费 + 订阅 | 早鸟 ¥6.9/月（前500名锁价）→ 常价 ¥9.9/月 / ¥88/年 |
 | 免费额度 | 文字晨报 + 20 条语音/月 + 50 条收藏 | H5 侧语音有守卫：能力不具备时不扣额度 |
 | 账号 | 强制手机号登录 | ⚠️ 阻塞于企业主体+微信认证 |
 | 数据来源 | 转发/截图提取为主 + 手动兜底 | 小程序不能读系统日历 |
@@ -167,7 +167,7 @@ F25 截图提取强化 / F26 浏览历史与记忆 / F29 热点页资讯流增�
 Taro 4 + React 18 + TypeScript
   ├── 5 Tab：晨报 / 收件箱 / 热点 / 日历 / 我的
   ├── 桌面端：自绘 DesktopNav（≥600px 接管，10 项分组；TabBar 上限 5 故不能靠 TabBar 分组）
-  └── 页面：31 个（src/pages/）
+  └── 页面：29 个（src/pages/）
 
 H5 主链路
   ├── 数据：WorkBuddy 云库（Postgres）—— RPC 白名单 + RLS 按 owner 隔离
@@ -179,7 +179,7 @@ H5 主链路
   └── 降级诚实性：降级必须 markDegraded + 页面明示，不拿假数据充数
 
 微信小程序链路（当前部署不了）
-  ├── 云函数（27 个）：chat / extract / getBriefing / webSearch / login / updateSettings /
+  ├── 云函数（28 个）：chat / extract / getBriefing / webSearch / login / updateSettings /
   │     getLibrary / getUsage / deleteAccount / createOrder / …（详见 cloudfunctions/）
   └── 存储：头像、语音临时文件、logo
 ```
@@ -188,7 +188,7 @@ H5 主链路
 - Taro 而非原生：海外版预留；H5 兼作预览通道
 - LLM JSON Mode + 规则兜底：结构化可校验，LLM 挂了核心指令可用
 - 日历数据同库同源：晨报/日历/待办/收件箱读同一集合，无同步代码
-- **门禁即工程纪律**：88 个 verify 脚本 + 58 个变异用例文件接进 CI。
+- **门禁即工程纪律**：121 个 verify-* 脚本 + 92 个变异用例文件接进 CI。
   变异测试的判据是「一条从没变红过的断言等于没写」——每个门禁都要能证明自己抓得住错误。
 
 ## 9. 合规清单（当前状态）
@@ -244,13 +244,13 @@ H5 主链路
 - [ ] **微信主体注册 + 认证**（个体户）→ 这是所有小程序侧阻塞的总根源
 - [ ] AppID / 私钥 / 云环境 ID（`project.config.json` 现仍是占位 `touristappid`）
 - [ ] 微信支付商户号（支付通道）
-- [ ] 订阅消息模板 ID（`SUBSCRIBE_TEMPLATE_ID`，`cloudfunctions/subscribe/index.js`）
+- [ ] 订阅消息模板 ID（`SUBSCRIBE_TEMPLATE_ID`，`src/config/subscribe.ts`）
 - [ ] 服务端内容安全（`msgSecCheck` 覆盖 H5 直连链路）
 - [ ] 电商类目资质 + 淘宝客/京东联盟 API（购物助理完整形态）
 
 ### 12.2 代码侧可做（尚未做）
 
-- [ ] 设置页法务文案换成正式版（`src/pages/settings/index.tsx` 的 TERMS_TEXT / PRIVACY_TEXT）
+- [ ] 设置页法务文案换成正式版（`src/data/legal.ts` 的 TERMS_TEXT / PRIVACY_TEXT）
 - [ ] 企业微信客服配置（`SERVICE_CORP_ID`）
 - [ ] 头像上传接云存储
 - [ ] 和风天气 KEY（免费档）
@@ -265,4 +265,4 @@ H5 主链路
 - CI：`checks` / `contrast-render` / `deploy-h5` / `pages` 四条流水线全绿
   - 此前 `checks` 连红三次（文档门禁页面数过期、变异脚本漏接、真实渲染对比度假红）
   - `deploy-h5` **从未绿过**：`node-version: 20` 与 `engines.node: >=22` 冲突，依赖都装不上
-- 门禁规模：88 个 verify 脚本、58 个变异用例文件、28 个云函数离线门禁断言
+- 门禁规模：121 个 verify-* 脚本、92 个变异用例文件、云函数离线门禁（verify:cloudfunctions）
