@@ -20,8 +20,10 @@ import {
   type MockExamDetail
 } from '@/data/mockExam';
 import { loadStoredReview, reviewWrongAnswers, saveStoredReview, type ReviewItem } from '@/services/mockReview';
+import { submitAndRank, RANK_MIN_SAMPLE, type RankResult } from '@/services/mockRank';
 import { createQuestionBankProgress } from '@/data/questionBankProgress';
 import { formatAnswerKey, isResponseComplete } from '@/utils/questionBankGrading';
+import { runtimeIsEn } from '@/utils/langRuntime';
 import type { QuestionBankStorage } from '@/data/questionBankRepo';
 import { openClassroom } from '@/utils/openClassroom';
 import { pressableProps } from '@/utils/a11y';
@@ -73,6 +75,42 @@ export function recordMockExamProgress(
   }
 }
 
+/**
+ * 结果页页内字典（2026-12-03）：不往 language.ts 里插键 —— 那个文件长期被多条线同时改，
+ * 就地放一份（同款范式见 questionBank 的 QB_PAGE_TEXT）。
+ */
+const RESULT_TEXT: Record<'zh' | 'en', {
+  title: string;
+  of: (wrong: number, total: number) => string;
+  rankCta: string;
+  rankLoading: string;
+  rankError: string;
+  rankThin: (sample: number) => string;
+  rankPct: (pct: number, sample: number) => string;
+  rankPrivacy: string;
+}> = {
+  zh: {
+    title: '本次错在这些知识点',
+    of: (w, t) => `${w}/${t} 题错`,
+    rankCta: '看看我这次排在哪',
+    rankLoading: '正在统计…',
+    rankError: '排名暂时拿不到（网络或服务问题），题目与成绩不受影响。',
+    rankThin: (n) => `还差 ${Math.max(0, RANK_MIN_SAMPLE - n)} 人凑够样本，暂时不显示排名`,
+    rankPct: (pct, n) => `你超过了 ${pct}% 的考生（共 ${n} 人）`,
+    rankPrivacy: '只上传「体系 / 学科 / 分数」，不含任何身份信息；不上传也不影响成绩。'
+  },
+  en: {
+    title: 'Topics you missed in this paper',
+    of: (w, t) => `${w}/${t} wrong`,
+    rankCta: 'Where do I stand?',
+    rankLoading: 'Counting…',
+    rankError: 'Ranking is unavailable right now (network or service). Your score is unaffected.',
+    rankThin: (n) => `${Math.max(0, RANK_MIN_SAMPLE - n)} more needed before a ranking is shown`,
+    rankPct: (pct, n) => `You beat ${pct}% of test takers (n=${n})`,
+    rankPrivacy: 'Uploads only system / subject / score — no identity. Skipping it does not affect your score.'
+  }
+};
+
 export default function MockExamResultPage() {
   const { resolved } = useThemeMode();
   const t = useT();
@@ -83,6 +121,11 @@ export default function MockExamResultPage() {
   const [session, setSession] = useState<MockExamSession | null>(null);
   const [result, setResult] = useState<MockExamResult | null>(null);
   const [missing, setMissing] = useState(false);
+  const copy = RESULT_TEXT[runtimeIsEn() ? 'en' : 'zh'];
+  /* 匿名排名（2026-12-03）：**用户点了才上传** —— 不点就不产生任何网络请求，
+     这样「要不要参与」由用户自己决定，而不是默认替他上传。 */
+  const [rankState, setRankState] = useState<'idle' | 'loading' | 'done' | 'error'>('idle');
+  const [rank, setRank] = useState<RankResult | null>(null);
   /* AI 错题讲解（2026-11-16）：交卷后自动跑，只讲答错的题。
    * 状态三态显式区分，失败必须让用户看见 —— 不能让「讲解区空着」被理解成「我没有错题」。 */
   const [reviews, setReviews] = useState<Record<string, string>>({});
@@ -183,8 +226,64 @@ export default function MockExamResultPage() {
     return String(response);
   };
 
-  const usedSec = useMemo(() => {
-    if (!session || !session.finishedAt) return 0;
+  /* 本次错在哪些知识点（2026-12-03）：结果页原来只有总分和逐题对错，
+     用户看完不知道「这次到底哪个知识点没拿下」—— 这是模考报告最该回答的一句。
+     口径：未作答计入题数但不计错（与判分、错题本同一套语义）。 */
+  const tagBreakdown = useMemo(() => {
+    if (!result) return [] as Array<{ tag: string; total: number; wrong: number }>;
+    const acc = new Map<string, { total: number; wrong: number }>();
+    for (const d of result.details) {
+      for (const tg of d.question.knowledgeTags || []) {
+        const cur = acc.get(tg) || { total: 0, wrong: 0 };
+        cur.total += 1;
+        if (!d.correct && isResponseComplete(d.question, d.response)) cur.wrong += 1;
+        acc.set(tg, cur);
+      }
+    }
+    return [...acc.entries()]
+      .map(([tag, v]) => ({ tag, total: v.total, wrong: v.wrong }))
+      .filter((x) => x.wrong > 0)
+      .sort((a, b) => b.wrong - a.wrong || b.total - a.total);
+  }, [result]);
+
+  /**
+   * 点知识点 → 题库已按「体系 + 学科 + 知识点」筛好，直接开始补。
+   * 体系/学科取自题目快照第一题（MockExamPlan 里没有这两个字段，卷面按 binding 组卷，同学科同学系）。
+   */
+  const goTag = (tg: string) => {
+    const first = session?.questions[0];
+    if (!first) return;
+    Taro.navigateTo({
+      url: `/pages/questionBank/index?system=${encodeURIComponent(first.examSystem)}&subject=${encodeURIComponent(
+        first.subject
+      )}&tag=${encodeURIComponent(tg)}`
+    }).catch((err) => console.warn('[MockExamResult] goTag failed:', err));
+  };
+
+  /**
+   * 匿名排名：点按钮才上传。
+   * 传的是**得分 / 满分**（不是题数）—— 不同卷子每题分值可能不同，用得分率才可比。
+   */
+  const submitRank = () => {
+    const first = session?.questions[0];
+    if (!result || !first || rankState === 'loading') return;
+    setRankState('loading');
+    void submitAndRank({
+      examSystem: first.examSystem,
+      subject: first.subject,
+      score: result.score,
+      total: result.totalScore
+    }).then((r) => {
+      if (!r) {
+        setRankState('error');
+        return;
+      }
+      setRank(r);
+      setRankState('done');
+    });
+  };
+
+  const usedSec = useMemo(() => {    if (!session || !session.finishedAt) return 0;
     return Math.max(0, Math.round((session.finishedAt - session.startedAt) / 1000));
   }, [session]);
 
@@ -248,6 +347,42 @@ export default function MockExamResultPage() {
             <Text className={styles.countLabel}>{t('mock.passLine')}</Text>
           </View>
         </View>
+      </View>
+
+      {/* 本次错在哪些知识点（2026-12-03）：点一行直接去题库，已按体系+学科+知识点筛好 */}
+      {tagBreakdown.length ? (
+        <View className={styles.weakBlock}>
+          <Text className={styles.weakTitle}>{copy.title}</Text>
+          {tagBreakdown.map((x) => (
+            <View
+              key={x.tag}
+              className={styles.weakRow}
+              onClick={() => goTag(x.tag)}
+              {...pressableProps(`${x.tag} ${copy.of(x.wrong, x.total)}`)}
+            >
+              <Text className={styles.weakName}>{x.tag}</Text>
+              <Text className={styles.weakMeta}>{copy.of(x.wrong, x.total)}</Text>
+              <Text className={styles.weakGo}>›</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+
+      {/* 匿名排名：默认不发起任何请求，用户点了才上传（2026-12-03） */}
+      <View className={styles.rankBlock}>
+        {rankState === 'idle' ? (
+          <View className={styles.actionRow} onClick={submitRank} {...pressableProps(copy.rankCta)}>
+            <Text className={styles.actionText}>📊 {copy.rankCta}</Text>
+          </View>
+        ) : null}
+        {rankState === 'loading' ? <Text className={styles.stateDesc}>{copy.rankLoading}</Text> : null}
+        {rankState === 'error' ? <Text className={styles.stateDesc}>{copy.rankError}</Text> : null}
+        {rankState === 'done' && rank ? (
+          <Text className={styles.rankResult}>
+            {rank.pct === null ? copy.rankThin(rank.sample) : copy.rankPct(rank.pct, rank.sample)}
+          </Text>
+        ) : null}
+        <Text className={styles.rankPrivacy}>{copy.rankPrivacy}</Text>
       </View>
 
       <Text className={styles.stateDesc}>{session.plan.title}</Text>

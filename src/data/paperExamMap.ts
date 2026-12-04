@@ -157,12 +157,41 @@ const CAIE_IGCSE_BIO_ALL = [
   'inheritance'
 ];
 
+/* ── IB（2026-12-03）──
+   数据来源：pastpaperprep.com 的页面索引（不是 PDF 直链，papers.json 里 ms 刻意留空）。
+   IB 的考纲颗粒度和别家不一样：Paper 1/2 覆盖整门课，Paper 3 只出高阶拓展题，
+   所以 P1/P2 映射全考纲，P3 只映射高阶那几块 —— 这不是「抽到就完事」的近似，是 IB 的实际结构。 */
+const IB_AA_ALL = [
+  'algebra',
+  'functions',
+  'sequences and series',
+  'complex numbers',
+  'vectors',
+  'trigonometry',
+  'statistics',
+  'probability',
+  'calculus',
+  'proof',
+  'binomial theorem',
+  'geometry'
+];
+/** AA HL 的 Paper 3：两道拓展长题，只落在高阶内容上 */
+const IB_AA_P3 = ['complex numbers', 'vectors', 'proof', 'calculus', 'statistics', 'probability'];
+const IB_PHYS_ALL = [
+  'mechanics',
+  'thermal physics',
+  'waves',
+  'electricity and magnetism',
+  'circular motion',
+  'atomic and nuclear physics',
+  'energy production'
+];
+
 /**
  * 显式映射表。
  * ⚠️ 只登记「单元名能唯一确定考点范围」的条目 —— 见文件头说明。
  */
-export const PAPER_EXAM_BINDINGS: Record<string, PaperExamBinding> = {
-  /* ── Edexcel 数学 ── */
+export const PAPER_EXAM_BINDINGS: Record<string, PaperExamBinding> = {  /* ── Edexcel 数学 ── */
   'edexcel/maths/P1': { examSystem: 'alevel', subject: 'mathematics', tags: EDEXCEL_PURE_1 },
   'edexcel/maths/P2': {
     examSystem: 'alevel',
@@ -376,7 +405,22 @@ export const PAPER_EXAM_BINDINGS: Record<string, PaperExamBinding> = {
   'cie/igcse-biology/P1': { examSystem: 'igcse', subject: 'biology', tags: CAIE_IGCSE_BIO_ALL },
   'cie/igcse-biology/P2': { examSystem: 'igcse', subject: 'biology', tags: CAIE_IGCSE_BIO_ALL },
   'cie/igcse-biology/P3': { examSystem: 'igcse', subject: 'biology', tags: CAIE_IGCSE_BIO_ALL },
-  'cie/igcse-biology/P4': { examSystem: 'igcse', subject: 'biology', tags: CAIE_IGCSE_BIO_ALL }
+  'cie/igcse-biology/P4': { examSystem: 'igcse', subject: 'biology', tags: CAIE_IGCSE_BIO_ALL },
+
+  /* ── IB：数学 AA HL ──
+     ⚠️ 题库里 IB 的题很少（math-aa 现仅 1 道），组卷会因题量不足而截断 ——
+     这是如实暴露，不是 bug；卷面本身（考纲范围）是对的。 */
+  'ib/math-aa-hl/P1': { examSystem: 'ib', subject: 'mathematics-aa', tags: IB_AA_ALL },
+  'ib/math-aa-hl/P2': { examSystem: 'ib', subject: 'mathematics-aa', tags: IB_AA_ALL },
+  'ib/math-aa-hl/P3': { examSystem: 'ib', subject: 'mathematics-aa', tags: IB_AA_P3 },
+
+  /* ── IB：物理 HL ── */
+  'ib/physics-hl/P1': { examSystem: 'ib', subject: 'physics', tags: IB_PHYS_ALL },
+  'ib/physics-hl/P2': { examSystem: 'ib', subject: 'physics', tags: IB_PHYS_ALL },
+  'ib/physics-hl/P3': { examSystem: 'ib', subject: 'physics', tags: IB_PHYS_ALL },
+  /* 2025 起新大纲把 Paper 1 拆成 1A（MC）/ 1B（数据与实验），单元单列，映射仍覆盖全考纲 */
+  'ib/physics-hl/P1A': { examSystem: 'ib', subject: 'physics', tags: IB_PHYS_ALL },
+  'ib/physics-hl/P1B': { examSystem: 'ib', subject: 'physics', tags: IB_PHYS_ALL }
 };
 
 /**
@@ -462,7 +506,11 @@ export const GAOKAO_SUBJECT_BINDINGS: Record<string, PaperExamBinding> = {
     subject: '历史',
     tags: ['中国古代史', '中国近现代史', '世界古代史', '世界近现代史', '史料实证', '历史解释']
   },
-  思想政治: {
+  /* 2026-12-03 审计修：键必须是 papers.json 里的 subjectId（「政治」），
+     而 value 里的 subject 是**题库学科名**（「思想政治」）—— 这两个词本来就不一样。
+     改前键写成「思想政治」，papers 传「政治」时 GAOKAO_SUBJECT_BINDINGS['政治'] 是 undefined
+     ⇒ 高考政治整套真题一条也组不了卷（库里明明有 10 个卷单元）。 */
+  政治: {
     examSystem: 'gaokao',
     subject: '思想政治',
     tags: ['中国特色社会主义', '经济与社会', '政治与法治', '哲学与文化', '唯物辩证法', '认识论']
