@@ -156,6 +156,11 @@ jobs:
         # 改期失败原日程原样不动、schedule/shopping 一律不写库、载荷真的透传。
         run: npm run verify:ai-actions
 
+      - name: AI 提取结构校验回归
+        # 守 todos.dueDate 契约：提示词允许 YYYY-MM-DD HH:mm，校验器不能只认日期；
+        # 以及 2026-02-30 / 25:00 这类非法值不被 dayjs 非严格模式放过。
+        run: npm run verify:ai-schema
+
       - name: 资讯来源开关回归
         # 守三件事：存储容错（缺键返空串）、过滤保持原顺序、下限保护（不能把源全关光）。
         # 收口点在 services/cloud 的载荷出口，删掉它等于开关点了没效果。
