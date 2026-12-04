@@ -1393,6 +1393,9 @@ const zh = {
   'shopping.compareHistory': '查历史价',
   // 平台官方接口拿不到 key（2026-12-03 用户明确结论）⇒ 卡片必须说明这是检索价、可能滞后，不能装作实时价
   'shopping.compareSourceNote': '价格为联网检索结果，可能滞后；下单前请点「来源」核对。',
+  'shopping.compareShotBtn': '📷 截图比价',
+  'shopping.compareShotLoading': '识别截图中…',
+  'shopping.compareShotFail': '截图识别失败，换一张试试',
   'shopping.compareHistoryNeedLink': '粘贴商品链接才能查历史价',
   'shopping.compareH5': 'H5 预览不支持 AI 比价，需用小程序',
 

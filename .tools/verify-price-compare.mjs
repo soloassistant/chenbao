@@ -275,6 +275,113 @@ const usageSeed = (over) => ({
   ok('失败仍确实尝试过 LLM（不是没调就报错）', state.llmCalls === 1, json(state.llmCalls));
 }
 
+/**
+ * 加载 extract 云函数，LLM 用桩（截图比价：视觉调用不联网）。
+ */
+function bootExtract(llmCall, seed = {}) {
+  const cloud = createMockCloud({
+    context: { OPENID: 'openid-owner-A', APPID: 'wx-mock', UNIONID: '', ENV: 'mock-env' },
+    seed: Object.assign({ users: [], usage: [] }, seed),
+    resolveFunction: () => {
+      throw new Error('[harness] price scan 不应调用云函数');
+    }
+  });
+  const file = path.join(FN_DIR, 'extract', 'index.js');
+  const src = fs.readFileSync(file, 'utf8');
+  const mod = { exports: {} };
+  const realRequire = createRequire(file);
+  const builtins = new Set(require('node:module').builtinModules);
+  const fakeRequire = (id) => {
+    if (id === 'wx-server-sdk') return cloud;
+    if (id === './llm') return { callLLM: llmCall };
+    if (typeof id === 'string' && (id.startsWith('node:') || builtins.has(id))) return realRequire(id);
+    if (typeof id === 'string' && id.startsWith('.')) return realRequire(id);
+    throw new Error(`mock-unexpected-dependency: ${id}`);
+  };
+  const wrapper = vm.runInThisContext(
+    `(function (exports, require, module, __filename, __dirname) {${src}\n})`,
+    { filename: file }
+  );
+  wrapper(mod.exports, fakeRequire, mod, file, path.dirname(file));
+  return { main: mod.exports.main, cloud };
+}
+
+section('A4. 截图比价：只读截图里真实可见的价格');
+
+{
+  const { main, cloud } = bootExtract(async () =>
+    JSON.stringify({
+      title: '蓝牙耳机',
+      rows: [
+        { platform: '京东', price: 2599, note: '券后价' },
+        { platform: '淘宝', price: 0 },
+        { platform: '', price: 100 },
+        { platform: '拼多多', price: 'abc' }
+      ],
+      reply: '京东最低'
+    })
+  );
+  const r = await main({ purpose: 'price', images: ['A'.repeat(200)] });
+  ok('截图比价走独立返回结构（price）', r && r.price && r.price.title === '蓝牙耳机', json(r && r.price));
+  ok('只保留平台非空且价格为正的行', r.price.rows.length === 1 && r.price.rows[0].price === 2599, json(r.price.rows));
+  ok('保留关键点（券后价）', r.price.rows[0].note === '券后价', json(r.price.rows[0]));
+  ok('不带任何链接（截图给不出来源，不编造）', r.price.rows[0].source === undefined, json(r.price.rows[0]));
+  const usage = cloud.__docs('usage')[0];
+  ok('截图比价单独计数（不抢收件箱视觉额度）', usage && usage.priceVisionUsed === 1 && usage.extractVisionUsed === undefined, json(usage));
+}
+
+{
+  const many = { title: 'x', rows: Array.from({ length: 12 }, (_, i) => ({ platform: `P${i}`, price: 100 + i })), reply: '' };
+  const { main } = bootExtract(async () => JSON.stringify(many));
+  const r = await main({ purpose: 'price', images: ['A'.repeat(200)] });
+  ok('最多 8 行', r.price.rows.length === 8, json(r.price.rows.length));
+}
+
+{
+  const { main } = bootExtract(async () => JSON.stringify({ title: '看不清', rows: [], reply: '' }));
+  const r = await main({ purpose: 'price', images: ['A'.repeat(200)] });
+  ok('一行都没读到 ⇒ 如实兜底（不假装识别成功）', r.price.rows.length === 0 && /没读到明确价格/.test(r.price.reply), json(r.price));
+}
+
+{
+  const { main } = bootExtract(async () => JSON.stringify({ rows: [] }));
+  let threw = false;
+  try {
+    await main({ purpose: 'price' });
+  } catch (err) {
+    threw = true;
+  }
+  ok('截图比价没有图片 ⇒ 直接拒绝（不白调视觉模型）', threw === true);
+}
+
+const extractSrc = stripComments(read('cloudfunctions/extract/index.js'));
+{
+  ok('extract 有 purpose=price 分支', /purpose === 'price'/.test(extractSrc) && /PRICE_SYSTEM_PROMPT/.test(extractSrc));
+  ok('截图比价有独立额度档（priceVision）', /priceVision:\s*\{ field: 'priceVisionUsed'/.test(extractSrc));
+  ok('提示词明确禁止推测/编造', /不要推测原价|不要推测、不要补全、不要编造/.test(extractSrc));
+}
+
+const apiSrcShot = stripComments(read('src/services/api.ts'));
+{
+  ok('apiPriceScan 走 extract 且 purpose=price', /apiPriceScan[\s\S]{0,200}callFunction<\{ price\?: PriceScanResult \} \| null>\('extract', \{ purpose: 'price', images \}\)/.test(apiSrcShot));
+}
+
+const pageShot = stripComments(read('src/pages/shopping/index.tsx'));
+{
+  ok('购物页有截图比价入口（chooseMedia + apiPriceScan）', /runPriceScan/.test(pageShot) && /Taro\.chooseMedia\(/.test(pageShot) && /apiPriceScan\(images\)/.test(pageShot));
+  ok('读图失败不静默（提示 compareShotFail）', /shopping\.compareShotFail/.test(pageShot));
+  ok('截图结果复用同一张比价卡（setCompareResult）', /setCompareResult\(\{ title: price\.title, rows: price\.rows/.test(pageShot));
+  ok('截图没有链接 ⇒ 清空历史价锚点', /setComparedLink\(''\)/.test(pageShot));
+}
+
+{
+  const zhShot = read('src/store/language.ts');
+  const enShot = read('src/store/language.en.ts');
+  const shotKeys = ['shopping.compareShotBtn', 'shopping.compareShotLoading', 'shopping.compareShotFail'];
+  ok('截图比价中文文案齐全', shotKeys.every((k) => zhShot.includes(`'${k}'`)), shotKeys.filter((k) => !zhShot.includes(`'${k}'`)).join(','));
+  ok('截图比价英文文案同步', shotKeys.every((k) => enShot.includes(`'${k}'`)), shotKeys.filter((k) => !enShot.includes(`'${k}'`)).join(','));
+}
+
 /* ================================================================== *
  * B. 纯逻辑：src/utils/priceHistory.ts（历史价跳转）
  * ================================================================== */
