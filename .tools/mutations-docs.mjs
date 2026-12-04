@@ -32,6 +32,24 @@ export default [
     cmd: 'node .tools/verify-docs.mjs'
   },
   {
+    // 行为后果：PRD 写回 27 个云函数，读者按文档判断部署范围 ⇒ 漏掉第 28 个函数。
+    // 哪条变红：C1 PRD 现已纳入 DOCS，所有「N 个云函数」必须等于现查值。
+    label: 'PRD 云函数个数写回 27（实际 28）',
+    file: 'PRD.md',
+    from: '**云函数（28 个）**',
+    to: '**云函数（27 个）**',
+    cmd: 'node .tools/verify-docs.mjs'
+  },
+  {
+    // 行为后果：PRD 继续写 88 个 verify，读者以为门禁规模是旧的，新增门禁无人核对。
+    // 哪条变红：C1c verify 脚本个数必须等于磁盘实际值。
+    label: 'PRD verify 脚本个数写回 88（实际 121）',
+    file: 'PRD.md',
+    from: '121 个 verify-* 脚本',
+    to: '88 个 verify-* 脚本',
+    cmd: 'node .tools/verify-docs.mjs'
+  },
+  {
     // 行为后果：照文档敲的命令找不到文件，白跑一轮还以为环境坏了。
     // 哪条变红：A3 文档里 node 直调的脚本必须存在。
     label: '命令清单里写成不存在的脚本名（打错一个字母）',
