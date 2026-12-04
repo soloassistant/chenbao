@@ -116,6 +116,14 @@ export default [
     cmd: 'node .tools/verify-travel.mjs'
   },
   {
+    // 删掉「示意图（非实拍）」标注 ⇒ 插画被当成景点照片（诚实边界塌了）
+    label: '删掉示意图的「非实拍」标注',
+    file: 'src/pages/travel/index.tsx',
+    from: "            <Text className={styles.sceneNote}>{t('travel.sceneNote')}</Text>\n",
+    to: '',
+    cmd: 'node .tools/verify-travel.mjs'
+  },
+  {
     // ② 删掉路由注册 ⇒ 页面还在、门禁也还在，但用户进不去
     label: '删掉路由注册（页面存在但进不去）',
     file: 'src/app.config.ts',
