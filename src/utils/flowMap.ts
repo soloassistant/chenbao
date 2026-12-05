@@ -63,7 +63,7 @@ const N = (
   tab = false
 ): FlowNode => ({ id, route, stage, titleKey, tab });
 
-/** 全站 29 个路由都在图里（login 是入口，无上游） */
+/** 全站 28 个导航节点都在图里（login 是入口，无上游；papers 已降为转发壳，不入图） */
 export const FLOW_NODES: FlowNode[] = [
   // ── 今日 ──
   N('briefing', '/pages/briefing/index', 'today', 'flow.node.briefing', true),
@@ -89,7 +89,6 @@ export const FLOW_NODES: FlowNode[] = [
   N('questionBankAnswer', '/pages/questionBankAnswer/index', 'learn', 'flow.node.questionBankAnswer'),
   N('questionBankMistakes', '/pages/questionBankMistakes/index', 'learn', 'flow.node.questionBankMistakes'),
   N('questionBankImport', '/pages/questionBankImport/index', 'learn', 'flow.node.questionBankImport'),
-  N('papers', '/pages/papers/index', 'learn', 'flow.node.papers'),
   N('mockExam', '/pages/mockExam/index', 'learn', 'flow.node.mockExam'),
   N('mockExamResult', '/pages/mockExamResult/index', 'learn', 'flow.node.mockExamResult'),
 
@@ -128,7 +127,6 @@ export const FLOW_EDGES: FlowEdge[] = [
 
   // ── 今日层：热点 → 学习（断点①）──
   E('library', 'learn'),
-  E('library', 'papers'),
   // 热点页自己的入口带 ?focus=sources（来源面板自动展开）⇒ 「接下来」这条也得带，
   // 否则用户点了「设置」却看不到来源面板，等于这条边没有意义。
   E('library', 'prefs', { requires: ['focus'], params: { focus: 'sources' } }),
@@ -171,11 +169,10 @@ export const FLOW_EDGES: FlowEdge[] = [
   E('learn', 'learnCommunity'),
   E('learn', 'questionBank'),
   E('learn', 'questionBankMistakes'),
-  E('learn', 'papers'),
   E('learn', 'mockExam'),
   E('learn', 'report'),
 
-  // ── 学习层：题库/模考/论文 的回路 ──
+  // ── 学习层：题库/模考 的回路 ──
   E('learnDetail', 'learn'),
   E('learnWords', 'learn'),
   E('learnCommunity', 'learn'),
@@ -185,7 +182,6 @@ export const FLOW_EDGES: FlowEdge[] = [
   E('questionBankAnswer', 'questionBank'),
   E('questionBankMistakes', 'questionBankAnswer'),
   E('questionBankImport', 'questionBank'),
-  E('papers', 'learn'),
   E('mockExam', 'mockExamResult'),
   E('mockExamResult', 'questionBank'),
   E('mockExamResult', 'report'),
@@ -214,7 +210,7 @@ export const FLOW_EDGES: FlowEdge[] = [
  * 目标页**必须**带的入参（缺了就进空态）。
  *
  * 为什么单列一张表（而不是塞进节点定义）：
- *   · 节点定义要保持一行可读（29 个节点全在里面，塞参数会变成一堵墙）；
+ *   · 节点定义要保持一行可读（28 个节点全在里面，塞参数会变成一堵墙）；
  *   · 这张表是**门禁能解析的**（.tools/verify-flow-links.mjs）——
  *     边可以偷偷把 requires 删掉，只有「目标页声明需要什么」才能反查出来。
  *

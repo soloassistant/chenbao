@@ -47,6 +47,8 @@ export default defineAppConfig({
     // 题库批量导入（入口在题库列表头部）：文件 / 粘贴 → 确认 → 分批写入 → 结果明细
     'pages/questionBankImport/index',
     // 2026-11-10：历年真题库（第三方链接索引，试卷本体不落本地）
+    // 2026-12-05 v4 IA（M-1）：真题已并入题库页；本路由降为兼容转发壳，
+    // 进入即 redirectTo /pages/questionBank/index?view=papers，不计导航页。
     'pages/papers/index',
     // 模拟考试：卷面结构来自历年真题库，题目来自本地题库（见 data/mockExam.ts）
     'pages/mockExam/index',

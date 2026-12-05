@@ -802,7 +802,7 @@ function LearnPage() {
             <Text className={styles.recHint}>{t('learn.subjectMistakesHint')}</Text>
           </View>
 
-          <View className={styles.recCard} onClick={() => openPage('/pages/papers/index')}>
+          <View className={styles.recCard} onClick={() => openPage('/pages/questionBank/index?view=papers')}>
             <View className={styles.recHeader}>
               <Text className={styles.recTitle}>📄 {t('papers.entryTitle')}</Text>
               <Text className={styles.recGo}>›</Text>

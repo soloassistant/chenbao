@@ -9,7 +9,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, Input } from '@tarojs/components';
-import Taro from '@tarojs/taro';
+import Taro, { useRouter } from '@tarojs/taro';
 import classnames from 'classnames';
 import { appStorage } from '@/utils/appStorage';
 import { useT } from '@/store/language';
@@ -66,7 +66,9 @@ export default function QuestionBankPage() {
   const [subject, setSubject] = useState<string | null>(null);
   const [keyword, setKeyword] = useState('');
   // 题库 / 真题库 两个 tab：历年真题库已并入本页（原先是独立页 pages/papers）
-  const [tab, setTab] = useState<'mine' | 'papers'>('mine');
+  // v4 IA（M-1）：旧路由 pages/papers 降为转发壳，重定向到 ?view=papers ⇒ 这里按 view 落到对应段
+  const router = useRouter();
+  const [tab, setTab] = useState<'mine' | 'papers'>(router.params?.view === 'papers' ? 'papers' : 'mine');
 
   const load = useCallback(() => {
     setView({ status: 'loading' });
