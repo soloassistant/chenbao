@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, ScrollView, Input, Button } from '@tarojs/components';
-import Taro, { useShareAppMessage, useDidHide, useDidShow } from '@tarojs/taro';
+import Taro, { useShareAppMessage, useDidHide, useDidShow, useRouter } from '@tarojs/taro';
 import { isPageForeground } from '@/utils/pageRoute';
 import { useSyncRefresh } from '@/hooks/useSyncRefresh';
 import dayjs from 'dayjs';
 import classnames from 'classnames';
 import TagChip from '@/components/TagChip';
 import EmptyState from '@/components/EmptyState';
+import SearchJumpBar from '@/components/SearchJumpBar';
+import { useSearchFocusLocate } from '@/hooks/useSearchFocusLocate';
+import { focusDomId, focusHighlightStyle } from '@/utils/searchFocus';
 import DemoDataHint from '@/components/DemoDataHint';
 import { NewsCardSkeleton } from '@/components/Skeleton';
 import SafeImage from '@/components/SafeImage';
@@ -290,6 +293,10 @@ function LibraryPage() {
     }
   });
   const [loading, setLoading] = useState(true);
+  /* 搜索结果定位（P1）：URL query 参数，列表到位后滚动 + 短暂高亮。 */
+  const router = useRouter();
+  const itemExists = useCallback((id: string) => items.some((item) => item.id === id), [items]);
+  const { focus, missing: focusMissing, highlightId } = useSearchFocusLocate(router.params, !loading, itemExists);
   // U-01 骨架屏：首屏加载 >300ms 才显示 3 张资讯卡骨架
   const [showSkeleton, setShowSkeleton] = useState(false);
   // N-01：一次性派生反馈表与反馈条初始态（重进页面仍显示已评价，但撤销入口不再展示）
@@ -1400,6 +1407,7 @@ function LibraryPage() {
 
   return (
     <View className={`${styles.page} ${themeModeClass(resolved)}`} style={brandVars(theme, resolved)}>
+      <SearchJumpBar focus={focus} missing={focusMissing} />
       {/* 云端不可用、已回退本地/演示实现时如实提示（诚实性，来源 briefing.degraded）
           页面粒度：只关心本页的 webSearch（视频/搜索/AI 精选）与 getHotspot ——
           别的页面的降级不该串到这里（2026-10-30 实测串过一次，把 412 条真实 RSS 说成演示数据） */}
@@ -1808,7 +1816,13 @@ function LibraryPage() {
 
       <View className={styles.list}>
         {filtered.map((item) => (
-          <View key={item.id} className={styles.card} onClick={() => handleCopy(item)}>
+          <View
+            key={item.id}
+            id={focusDomId(item.id)}
+            style={highlightId === item.id ? focusHighlightStyle : undefined}
+            className={styles.card}
+            onClick={() => handleCopy(item)}
+          >
             <View className={styles.cardHeader}>
               <Text className={styles.typeIcon}>{TYPE_ICONS[item.sourceType] || TYPE_ICON_FALLBACK}</Text>
               <Text className={styles.title}>{item.title}</Text>

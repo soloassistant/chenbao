@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Button, Input } from '@tarojs/components';
-import Taro, { useDidShow } from '@tarojs/taro';
+import Taro, { useDidShow, useRouter } from '@tarojs/taro';
 import { useSyncRefresh } from '@/hooks/useSyncRefresh';
 import dayjs, { Dayjs } from 'dayjs';
 import classnames from 'classnames';
 import EmptyState from '@/components/EmptyState';
 import PlanProposalCard from '@/components/PlanProposalCard';
+import SearchJumpBar from '@/components/SearchJumpBar';
+import { useSearchFocusLocate } from '@/hooks/useSearchFocusLocate';
+import { focusDomId, focusHighlightStyle, readSearchFocus } from '@/utils/searchFocus';
 import { apiGetBriefing, apiConfirmItem, apiApplyPlan, apiTodoSetStatus, apiUpdateEvent } from '@/services/api';
 import { brandVars, themeModeClass, useThemeMode, useThemeStore } from '@/store/theme';
 import { formatEventTime } from '@/utils/date';
@@ -34,8 +37,16 @@ function CalendarPage() {
   const { theme } = useThemeStore();
   const { resolved } = useThemeMode();
   const [briefing, setBriefing] = useState<Briefing | null>(null);
-  const [month, setMonth] = useState(() => dayjs());
-  const [selected, setSelected] = useState(() => dayjs().format('YYYY-MM-DD'));
+  /* 搜索结果定位（P1）：先按 URL query 里的日期切到事件所在天，再滚动 + 短暂高亮。 */
+  const router = useRouter();
+  const routerFocus = readSearchFocus(router.params);
+  const [month, setMonth] = useState(() => (routerFocus.date ? dayjs(routerFocus.date) : dayjs()));
+  const [selected, setSelected] = useState(() => routerFocus.date || dayjs().format('YYYY-MM-DD'));
+  const eventExists = useCallback(
+    (id: string) => (briefing?.events || []).some((evt) => evt.id === id),
+    [briefing]
+  );
+  const { focus, missing: focusMissing, highlightId } = useSearchFocusLocate(router.params, !!briefing, eventExists);
   const [doneIds, setDoneIds] = useState<Set<string>>(new Set());
   /** 手动快速添加日程（真实录入入口，不再只有 AI 提取一条路） */
   const [addTitle, setAddTitle] = useState('');
@@ -439,6 +450,7 @@ function CalendarPage() {
 
   return (
     <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>
+      <SearchJumpBar focus={focus} missing={focusMissing} />
       <View className={styles.panel}>
         <View className={styles.monthBar}>
           <Button
@@ -611,7 +623,12 @@ function CalendarPage() {
         ) : (
           <>
             {dayEvents.map((evt) => (
-              <View key={evt.id} className={styles.eventRow}>
+              <View
+                key={evt.id}
+                id={focusDomId(evt.id)}
+                style={highlightId === evt.id ? focusHighlightStyle : undefined}
+                className={styles.eventRow}
+              >
                 <View className={styles.timeTag}>
                   <Text className={styles.timeText}>{dayjs(evt.startTime).format('HH:mm')}</Text>
                 </View>

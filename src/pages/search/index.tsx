@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import classnames from 'classnames';
 import { View, Text, Input, ScrollView } from '@tarojs/components';
-import Taro from '@tarojs/taro';
+import Taro, { useRouter } from '@tarojs/taro';
 import { apiGetBriefing, apiGetLibrary, apiNewsSearch } from '@/services/api';
 import { formatEventTime } from '@/utils/date';
 import { openExternalPage } from '@/utils/externalLink';
+import { buildSearchFocusUrl, readSearchFocus } from '@/utils/searchFocus';
 import { brandVars, themeModeClass, useThemeMode, useThemeStore } from '@/store/theme';
 import type { Briefing, CollectionItem, HotspotNews } from '@/types';
 import { useT, useLanguageStore } from '@/store/language';
@@ -25,7 +26,12 @@ function SearchPage() {
   const lang = useLanguageStore((s) => s.lang);
   const { theme } = useThemeStore();
   const { resolved } = useThemeMode();
-  const [keyword, setKeyword] = useState('');
+  const router = useRouter();
+  /** 从目标页返回时恢复关键词与 ScrollView 位置（URL query 传入，非全局变量） */
+  const initialFocus = useRef(readSearchFocus(router.params)).current;
+  const [keyword, setKeyword] = useState(initialFocus.keyword);
+  const scrollPos = useRef(initialFocus.scroll);
+  const [restoreTop, setRestoreTop] = useState<number | undefined>(initialFocus.scroll || undefined);
   /**
    * 搜索范围（2026-10-24 新增）：本站 = 日程/待办/收藏纯本地过滤；
    * 全网 = webSearch 云函数 action='searchNews'（Bing News RSS + LLM 兜底）。
@@ -154,17 +160,15 @@ function SearchPage() {
     Taro.reLaunch({ url: '/pages/briefing/index' });
   }, []);
 
-  const goBackWithPick = useCallback(
-    (label: string) => {
-      // 名字叫 goBackWithPick，但原先只弹一条 toast 就结束 —— 用户点完搜索结果
-      // 什么也没发生，仍停在搜索页（P1：「搜索结果只有 toast」）。
-      // 至少要兑现名字里的 goBack：复用上面 handleBack 的 navigateBack + reLaunch 兜底。
-      // ⚠️ 「把选中项回传给来源页」仍未实现：需要定 eventChannel 或 store 约定，
-      //    属于产品交互决策，这里不擅自发明一个跳转目标（跳错页比不跳更坏）。
-      Taro.showToast({ title: t('search.found', { q: label.slice(0, 8) }), icon: 'none' });
-      handleBack();
+  /** 点击结果 → 归属页定位；目标页是 tabBar 页，navigateTo 失败时用 reLaunch 带参兜底。 */
+  const openResult = useCallback(
+    (route: string, id: string, extra?: Record<string, string>) => {
+      const url = buildSearchFocusUrl(route, id, keyword, scrollPos.current, extra);
+      Taro.navigateTo({ url }).catch(() => {
+        Taro.reLaunch({ url });
+      });
     },
-    [t, handleBack]
+    [keyword]
   );
 
   return (
@@ -272,12 +276,24 @@ function SearchPage() {
           <Text className={styles.hintSub}>{t('search.tryExamples')}</Text>
         </View>
       ) : (
-        <ScrollView scrollY className={styles.results}>
+        <ScrollView
+          scrollY
+          className={styles.results}
+          scrollTop={restoreTop}
+          onScroll={(e) => {
+            scrollPos.current = e.detail.scrollTop;
+            if (restoreTop !== undefined) setRestoreTop(undefined);
+          }}
+        >
           {result.events.length > 0 ? (
             <View className={styles.group}>
               <Text className={styles.groupTitle}>{t('search.groupEvents', { n: result.events.length })}</Text>
               {result.events.map((evt) => (
-                <View key={evt.id} className={styles.row} onClick={() => goBackWithPick(evt.title)}>
+                <View
+                  key={evt.id}
+                  className={styles.row}
+                  onClick={() => openResult('/pages/calendar/index', evt.id, { focusDate: evt.startTime.slice(0, 10) })}
+                >
                   <Text className={styles.rowMain}>{evt.title}</Text>
                   <Text className={styles.rowMeta}>{formatEventTime(evt.startTime)}</Text>
                 </View>
@@ -289,7 +305,7 @@ function SearchPage() {
             <View className={styles.group}>
               <Text className={styles.groupTitle}>{t('search.groupTodos', { n: result.todos.length })}</Text>
               {result.todos.map((todo) => (
-                <View key={todo.id} className={styles.row} onClick={() => goBackWithPick(todo.title)}>
+                <View key={todo.id} className={styles.row} onClick={() => openResult('/pages/briefing/index', todo.id)}>
                   <Text className={styles.rowMain}>{todo.title}</Text>
                   <Text className={styles.rowMeta}>{todo.dueDate ? formatEventTime(todo.dueDate) : t('search.noDue')}</Text>
                 </View>
@@ -301,7 +317,7 @@ function SearchPage() {
             <View className={styles.group}>
               <Text className={styles.groupTitle}>{t('search.groupFavorites', { n: result.collections.length })}</Text>
               {result.collections.map((item) => (
-                <View key={item.id} className={styles.row} onClick={() => goBackWithPick(item.title)}>
+                <View key={item.id} className={styles.row} onClick={() => openResult('/pages/library/index', item.id)}>
                   <Text className={styles.rowMain}>{item.title}</Text>
                   <Text className={styles.rowMeta}>{item.tags.join(' / ') || item.sourceType}</Text>
                 </View>

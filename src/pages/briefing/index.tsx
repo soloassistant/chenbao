@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Button } from '@tarojs/components';
-import Taro, { usePullDownRefresh, useDidShow, useDidHide, useShareAppMessage } from '@tarojs/taro';
+import Taro, { usePullDownRefresh, useDidShow, useDidHide, useShareAppMessage, useRouter } from '@tarojs/taro';
 import { pressableProps } from '@/utils/a11y';
 import dayjs from 'dayjs';
 import classnames from 'classnames';
 import EmptyState from '@/components/EmptyState';
 import PermissionDialog from '@/components/PermissionDialog';
+import SearchJumpBar from '@/components/SearchJumpBar';
+import { useSearchFocusLocate } from '@/hooks/useSearchFocusLocate';
+import { focusDomId, focusHighlightStyle } from '@/utils/searchFocus';
 import IntelGroupCard, { IntelItemRow } from '@/components/IntelGroupCard';
 import SafeImage from '@/components/SafeImage';
 import HabitGuardBar from '@/components/HabitGuardBar';
@@ -218,6 +221,13 @@ function BriefingPage() {
   const { theme } = useThemeStore();
   const { resolved } = useThemeMode();
   const [briefing, setBriefing] = useState<Briefing | null>(null);
+  /* 搜索结果定位（P1）：URL query 参数，数据到位后滚动 + 短暂高亮；找不到给常驻空态。 */
+  const router = useRouter();
+  const todoExists = useCallback(
+    (id: string) => (briefing?.todos || []).some((todo) => todo.id === id),
+    [briefing]
+  );
+  const { focus, missing: focusMissing, highlightId } = useSearchFocusLocate(router.params, !!briefing, todoExists);
   /* 记账（v2.0 F23 · 晨报呈报）：**刻意不放进 Briefing 类型**。
      记账数据是本地 storage 里的高频可写数据，若塞进 briefing 会连带触发
      briefingDailyCache 的当日缓存 —— 而缓存会把当天首次取到的 briefing 冻住
@@ -1401,6 +1411,7 @@ function BriefingPage() {
       </View>
 
       <View className={styles.mainCol}>
+      <SearchJumpBar focus={focus} missing={focusMissing} />
       {/* 突发/重大新闻横幅（2026-10-24）：复用已拿到的情报条目做关键词识别，零额外请求。
           诚实边界见 components/BurstBanner 头注释 —— 不是推送、不是官方通报，且可当天关闭。 */}
       <BurstBanner items={briefing?.intel?.intelItems} />
@@ -1744,6 +1755,8 @@ function BriefingPage() {
                 return (
                   <View
                     key={todo.id}
+                    id={focusDomId(todo.id)}
+                    style={highlightId === todo.id ? focusHighlightStyle : undefined}
                     className={styles.todoItem}
                     onClick={() => handleToggleTodo(todo.id, todo.title)}
                   >
