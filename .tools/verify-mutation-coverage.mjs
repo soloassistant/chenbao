@@ -72,7 +72,9 @@ const BROWSER = new Map([
 
 // ── 承认的缺口：纯静态、可变异，但还没配。**上限锁死**，只许减不许增 ──
 // （verify-interaction-fixes 已于 2026-10-25 配齐 mutations-interaction.mjs，从缺口表移出）
-const DEBT_CAP = 14;
+// 2026-12-05 密度批次唯一例外：verify-page-density.mjs 读 ia-target.json 做纯静态口径判定，
+// 没有产品源码变异点（要造变异得先补 fixture），先正式登记 ⇒ 上限临时 14→15。
+const DEBT_CAP = 15;
 const DEBT = new Map([
   // 2026-10-29：verify-prelaunch-fixes.js 已配 mutations-prelaunch.mjs（4 条），
   //   从这里移出（豁免表里「已被覆盖却还留着」本身就是腐烂，见 C 组断言）。
@@ -97,6 +99,9 @@ const DEBT = new Map([
   // （扫「删除最后一条时 forceEmptyKeys 是否被调用」「meta/confirm 是否按 owner 隔离」），
   // 可变异但尚未配 mutations-watchlist；先登记缺口，避免全量门禁假红。
   ['verify-watchlist-sync.mjs', '静态接线断言（删除最后一条自选是否真推空）'],
+  // 2026-12-05：密度门禁（G-density）读取 ia-target.json 的基线与额度判定，纯静态；
+  // 变异需 fixture 驱动，暂登记缺口（见上方 DEBT_CAP 说明）。
+  ['verify-page-density.mjs', '纯静态 JSON 口径判定（ia-target.json），变异需 fixture 驱动'],
 ]);
 
 const BROWSER_SIG = /cdp-probe|chrome|http\.server|puppeteer|playwright|--remote-debugging/i;

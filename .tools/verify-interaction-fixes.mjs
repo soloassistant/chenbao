@@ -1268,11 +1268,13 @@ if (typeof feedMod.feedRetryDelay === 'function') {
     brief.includes('warnedNoTemplate') && brief.includes('SUBSCRIBE_TEMPLATE_ID 未配置'));
 }
 
-/* M71（2026-11-23）：账本导出必须在界面上写清列口径，不能只藏在代码里。 */
+/* M71（2026-11-23）：账本导出必须在界面上写清列口径，不能只藏在代码里。
+ * 2026-12-05（密度第一批）：导出列长文按产品口径删除，M71a 翻转为「不得再出现」防止回潮；
+ * M71b 仍校验词典保留列口径文案（供后续入口复用）。 */
 {
   const page = read('src/pages/ledger/index.tsx');
   const zh = read('src/store/language.ts');
-  ok('M71a 导出入口旁有列口径说明', page.includes("t('ledger.exportColumnsHint')"));
+  ok('M71a 导出入口不再堆列口径长文（密度批次已删）', !page.includes("t('ledger.exportColumnsHint')"));
   ok('M71b 说明覆盖 CSV 主要列（日期/类型/分类/金额/备注）',
     ['日期', '收支类型', '分类', '金额', '备注'].every((w) => zh.includes(w)) &&
       zh.includes("'ledger.exportColumnsHint'"));
