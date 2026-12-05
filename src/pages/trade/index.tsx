@@ -1,18 +1,18 @@
 /**
- * pages/trade —— 专业交易终端（黄金/外汇，模拟行情）。
+ * pages/trade —— 行情与测算（黄金/外汇，模拟行情）。
  *
  * 定位与边界（诚实性铁律）：
  *   · 行情是本仓 utils/marketSim.ts 生成的**固定种子随机游走**，不是真实行情；
- *     顶部左上角常驻「模拟行情 · 演示数据」徽标，账户条标注「模拟 feed」，
+ *     顶部左上角常驻「模拟行情 · 演示数据」徽标，行情条标注「模拟行情」，
  *     不做任何伪装成真实行情的呈现。
- *   · 绩效统计（胜率/盈亏比/回撤）从本会话真实成交记录推导，没有成交显示 —。
+ *   · 本页不提供交易执行：无账户、无委托记录，也不展示绩效/净值曲线。
  *
- * 结构：顶部账户条 + 左（自选/绩效）中（三窗格图表）右（下单/持仓）+ 底部工具条。
+ * 结构：顶部行情条 + 左（自选行情）中（三窗格图表）+ 底部测算工具条。
  * 图表用**原生 canvas**（页面内 document.createElement，H5-only 路径）：
  *   · 图表层 + overlay 层两块画布：mousemove 只重绘 overlay（十字光标 + 图例），
  *     tick 才重绘底层；卸载时 removeEventListener 全部清理。
  *   · 颜色经页面根元素的 CSS 自定义属性读取（单一来源仍是 theme.scss 的 $t-term-*）。
- * 非网页端（weapp）渲染「交易终端仅网页版可用」占位，保证双端编译干净。
+ * 非网页端（weapp）渲染「行情与测算仅网页版可用」占位，保证双端编译干净。
  *
  * 尺寸说明：本页 module.scss 使用大写 PX（自成体系的桌面终端 UI，需要真实像素，
  * 小写 px 会被 pxtransform 按 375 设计稿换算）——页面级例外，见该文件头部注释。
@@ -266,8 +266,6 @@ function TradePage() {
   const [page, setPage] = useState(0); // 0 = 最新一页
   const [indicator, setIndicator] = useState<Indicator>('rsi');
 
-  // 下单面板
-
   // 底部工具
   const [tool, setTool] = useState<ToolTab>('calc');
   const [calcDir, setCalcDir] = useState<Side>('buy');
@@ -304,7 +302,7 @@ function TradePage() {
   }, [running, docHidden, eng]);
 
   /* ---------- 真实行情喂价（黄金现价，腾讯免密源） ----------
-     一处收口：真实价通过 applyRealSpot 注入引擎 spot，图表/报价/下单/浮盈全部自然跟随。
+     一处收口：真实价通过 applyRealSpot 注入引擎 spot，图表/报价/测算全部自然跟随。
      首次成功先 reanchorSeries 把模拟历史锚到真实价（否则会出现断崖K线），
      之后每轮只贴现价。报价失败绝不能编一个价格。
      失败不再静默：置 feedDown 给出「实时行情暂不可用，已回到参考行情」+ 重试入口；
@@ -368,7 +366,7 @@ function TradePage() {
   const spot = eng ? eng.symbols[selected].spot : selDef.basePrice;
   const prevClose = eng ? eng.symbols[selected].prevClose : selDef.basePrice;
   const spotChg = prevClose > 0 ? ((spot - prevClose) / prevClose) * 100 : 0;
-  // 计算器/风控仍需要的派生（现价驱动的纯计算，不下单）
+  // 计算器/风控仍需要的派生（现价驱动的纯计算，只做测算）
   const estPipValue = pipValueUsd(selDef, spot);
   const equity = eng ? equityOf(eng) : 100000;
 
@@ -422,7 +420,7 @@ function TradePage() {
     };
   }, []);
 
-  /* ---------- 绘制：主图三窗格（K 线 + MA + BOLL / 成交量 / RSI|MACD） ---------- */
+  /* ---------- 绘制：主图三窗格（K 线 + MA + BOLL / 量能 / RSI|MACD） ---------- */
   const drawBase = useCallback(() => {
     const box = chartBoxRef.current;
     const model = modelRef.current;
@@ -548,7 +546,7 @@ function TradePage() {
     ctx.textAlign = 'left';
     ctx.fillText(model.spot.toFixed(model.digits), plotW + 4, yLast);
 
-    // 成交量窗格
+    // 量能窗格
     const vTop = vol.y + 12;
     const vH = Math.max(4, vol.h - 14);
     for (let i = 0; i < model.view.length; i++) {
@@ -727,7 +725,7 @@ function TradePage() {
     }
   }, [t]);
 
-  /* ---------- 绘制：净值曲线 + 自选迷你走势 ---------- */
+  /* ---------- 绘制：自选迷你走势 ---------- */
   const drawSideCanvases = useCallback(() => {
     if (!isH5 || !eng) return;
     const c = colorsRef.current;
@@ -767,7 +765,7 @@ function TradePage() {
     drawSideCanvases();
   }, [drawBase, drawOverlay, drawSideCanvases, chartModel, tick]);
 
-  /* 只读调试句柄：供 .tools/cdp-probe.mjs --expr 做渲染态探针（K线数/翻页/持仓）。
+  /* 只读调试句柄：供 .tools/cdp-probe.mjs --expr 做渲染态探针（K线数/翻页/报价）。
      只暴露快照读取，不暴露任何改状态的能力。 */
   useEffect(() => {
     if (!isH5) return;
@@ -893,7 +891,7 @@ function TradePage() {
       }}
       className={styles.page}
     >
-      {/* ===== 顶部行情条（只读分析版：无账户、无杠杆、无下单） ===== */}
+      {/* ===== 顶部行情条（只读行情版：无账户、无杠杆、不提供交易执行） ===== */}
       <View className={styles.topbar}>
         {/* 返回入口：≥1024px 时外壳 TabBar 被 .trade-terminal 隐藏（终端占满窗口），
             这个页面自己就成了唯一的离场通道。没有它，用户在桌面端只能靠浏览器后退。 */}
@@ -951,7 +949,7 @@ function TradePage() {
         </View>
       </View>
 
-      {/* ===== 左栏：自选行情 + 绩效 + 净值曲线 ===== */}
+      {/* ===== 左栏：自选行情 ===== */}
       <View className={styles.leftPanel}>
         <View className={styles.panelTitle}>{t('trade.watchlist')}</View>
         <View className={styles.wlTabs}>

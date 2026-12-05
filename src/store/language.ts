@@ -719,7 +719,7 @@ const zh = {
   'briefing.navHot': '热点',
   'briefing.navCalendar': '日历',
   'briefing.navMine': '我的',
-  'briefing.navTrade': '交易',
+  'briefing.navTrade': '行情',
   'briefing.helpers': '快捷入口',
   'briefing.freePlan': '免费版',
   'briefing.upgradePro': '升级 PRO',
@@ -1945,9 +1945,9 @@ const zh = {
   'notify.briefingDescEmpty': '今天没有日程，晨报已更新',
   'sync.key.user-avatar': '头像',
 
-  /* ---- 交易终端（2026-10-28，pages/trade，模拟行情）----
+  /* ---- 行情与测算（2026-10-28，pages/trade，模拟行情）----
      诚实性：行情/汇率/手续费率全是模拟值，页面用徽标与「模拟 feed」常驻声明。 */
-  'trade.desktopOnly': '交易终端仅网页版可用',
+  'trade.desktopOnly': '行情与测算仅网页版可用',
   'trade.demoBadge': '模拟行情 · 演示数据',
   'trade.back': '返回晨报',
   'trade.tf.M5': '5分',
@@ -2003,7 +2003,7 @@ const zh = {
 'flow.node.prefs': "设置",
 'flow.node.membership': "会员",
 'flow.node.sport': "运动",
-'flow.node.trade': "交易",
+'flow.node.trade': "行情",
 'flow.node.login': "登录",
 'flow.node.learn': "学习",
 'flow.node.learnDetail': "课程详情",

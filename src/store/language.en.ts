@@ -699,7 +699,7 @@ export const en: Record<LangKey, string> = {
   'briefing.navHot': 'Hot',
   'briefing.navCalendar': 'Calendar',
   'briefing.navMine': 'Me',
-  'briefing.navTrade': 'Trading',
+  'briefing.navTrade': 'Markets',
   'briefing.helpers': 'Quick Access',
   'briefing.brandTagline': 'Plan tomorrow tonight',
   'briefing.upgradePro': 'Upgrade to PRO',
@@ -1863,8 +1863,8 @@ export const en: Record<LangKey, string> = {
   'notify.briefingDescEmpty': 'No events today; the briefing is updated',
   'sync.key.user-avatar': 'Avatar',
 
-  /* ---- Trading terminal (2026-10-28, pages/trade, simulated market) ---- */
-  'trade.desktopOnly': 'Trading terminal is available on the web only',
+  /* ---- Market & calculators (2026-10-28, pages/trade, simulated market) ---- */
+  'trade.desktopOnly': 'Market & calculators are available on the web only',
   'trade.demoBadge': 'Simulated market · demo data',
   'trade.back': 'Back to briefing',
   'trade.tf.M5': '5m',
@@ -1919,7 +1919,7 @@ export const en: Record<LangKey, string> = {
 'flow.node.prefs': "Settings",
 'flow.node.membership': "Membership",
 'flow.node.sport': "Fitness",
-'flow.node.trade': "Trading",
+'flow.node.trade': "Markets",
 'flow.node.login': "Sign in",
 'flow.node.learn': "Learning",
 'flow.node.learnDetail': "Course detail",

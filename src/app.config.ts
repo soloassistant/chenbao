@@ -51,7 +51,7 @@ export default defineAppConfig({
     // 模拟考试：卷面结构来自历年真题库，题目来自本地题库（见 data/mockExam.ts）
     'pages/mockExam/index',
     'pages/mockExamResult/index',
-    // 2026-10-28：专业交易终端（黄金/外汇，模拟行情）。仅 H5 渲染终端 UI，
+    // 2026-10-28：行情与测算（黄金/外汇，模拟行情）。仅 H5 渲染终端 UI，
     // weapp 渲染「仅网页版可用」占位；非 tabBar 页（navigateTo 进入）。
     'pages/trade/index',
     // 2026-10-28：运动（跑步记录，设计稿 p43–p46）。四屏（首页/记录中/单次/记录）

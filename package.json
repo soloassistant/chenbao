@@ -49,6 +49,7 @@
     "verify:prelaunch": "node .tools/verify-prelaunch-fixes.js",
     "verify:share": "node .tools/verify-share-ai-label.mjs",
     "verify:honesty": "node .tools/verify-honesty-sample.js",
+    "verify:trade-honesty": "node .tools/verify-trade-honesty.mjs",
     "verify:ai-surface": "node .tools/verify-ai-surface.js",
     "verify:hotkeys": "node .tools/verify-hotkeys.mjs",
     "verify:hotkeys-live": "node .tools/verify-hotkeys-live.mjs",
