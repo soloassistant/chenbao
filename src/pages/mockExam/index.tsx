@@ -54,6 +54,11 @@ function readParams(): Record<string, string> {
   return (router?.params || {}) as Record<string, string>;
 }
 
+/** 填空题的空位数 = 标准答案数组长度（一空一项）；答案缺失时至少 1 空。 */
+function fillBlankCount(q: Question): number {
+  return Array.isArray(q.answerKey) ? Math.max(1, q.answerKey.length) : 1;
+}
+
 export default function MockExamPage() {
   const { resolved } = useThemeMode();
   const t = useT();
@@ -781,6 +786,42 @@ export default function MockExamPage() {
                 {t(v ? 'qb.true' : 'qb.false')}
               </Text>
             ))}
+          </View>
+        ) : current.type === 'multi' ? (
+          current.options.map((o) => {
+            const picked = Array.isArray(responses[current.id]) ? (responses[current.id] as string[]) : [];
+            const active = picked.includes(o.key);
+            return (
+              <View
+                key={o.key}
+                className={active ? `${styles.option} ${styles.optionActive}` : styles.option}
+                onClick={() => choose(current, active ? picked.filter((k) => k !== o.key) : [...picked, o.key])}
+                {...pressableProps(`${o.key}. ${o.text}`)}
+              >
+                <Text className={styles.optionKey}>{o.key}</Text>
+                <Text className={styles.optionText}>{o.text}</Text>
+              </View>
+            );
+          })
+        ) : current.type === 'fill' ? (
+          <View>
+            {Array.from({ length: fillBlankCount(current) }, (_, i) => {
+              const values = Array.isArray(responses[current.id]) ? (responses[current.id] as string[]) : [];
+              return (
+                <Input
+                  key={i}
+                  className={styles.fillInput}
+                  value={typeof values[i] === 'string' ? values[i] : ''}
+                  placeholder={t('qb.fillPlaceholder')}
+                  onInput={(e) => {
+                    const next = Array.from({ length: fillBlankCount(current) }, (_v, k) =>
+                      k === i ? e.detail.value : typeof values[k] === 'string' ? values[k] : ''
+                    );
+                    choose(current, next);
+                  }}
+                />
+              );
+            })}
           </View>
         ) : (
           current.options.map((o) => {
