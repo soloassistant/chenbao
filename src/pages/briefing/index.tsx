@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Button, ScrollView, Image } from '@tarojs/components';
+import { View, Text, Button, ScrollView } from '@tarojs/components';
 import Taro, { usePullDownRefresh, useDidShow, useDidHide, useShareAppMessage } from '@tarojs/taro';
 import { pressableProps } from '@/utils/a11y';
 import dayjs from 'dayjs';
@@ -60,19 +60,17 @@ import type { Briefing, CollectionItem, ScheduleEvent, TodoItem } from '@/types'
 import { pushNotify } from '@/data/notifyLog';
 import { useT, useLanguageStore } from '@/store/language';
 import FlowNextSteps from '@/components/FlowNextSteps';
+import DressingBuddy from '@/components/DressingBuddy';
 import type { LangKey } from '@/store/language';
 import { readPrefs } from '@/utils/prefs';
 // 天气展示收口（2026-12-03）：图标/文案/穿衣建议都从 weatherView 取，
 // 不在页面里各拼一套（英文模式曾因数据层写死中文而整句出中文）
-import { dressAdvice, formatWeatherLine, weatherIcon, weatherLabel, weatherSpeech } from '@/utils/weatherView';
+import { dressAdvice, dressTier, formatWeatherLine, weatherIcon, weatherLabel, weatherSpeech } from '@/utils/weatherView';
 import { detailSummary, dayLabelOf, type WeatherDetailDay } from '@/utils/weatherDetail';
 import { loadWeatherDetail } from '@/services/cloud';
 import shareCover from '@/assets/share-cover.png';
-// 穿衣行的衣服图标（128px 透明 PNG，构建时按 <10KB 规则内联为 base64）。
-// 为什么不用 SVG：微信小程序 image 虽支持 SVG，但 WXSS/组件对 base64 SVG 的支持因内核而异，
-// PNG 是两端唯一确定可用的格式；为什么只有一个图标而不是按档位三套：
-// 三套「短袖/夹克/羽绒」在 14px 尺寸下区分度极低，档位信息由文字承担，图标只做「这是穿衣建议」的锚点。
-import dressIcon from '@/assets/dress-icon.png';
+// 穿衣行的小人：档位与文案同源（weatherView.dressTier / dressAdvice 共用 DRESS_BANDS），
+// 纯 View/CSS 绘制，不引图片（原 14px 衣服图标已被它取代）。
 // 订阅模板 id 集中配置（上线三件事）：空串 = 未配置，promptSubscribe 内部 noop
 import { SUBSCRIBE_CONFIGURED, SUBSCRIBE_TEMPLATE_ID } from '@/config/subscribe';
 import styles from './index.module.scss';
@@ -1126,6 +1124,8 @@ function BriefingPage() {
   const weather = briefing?.intel?.weather ?? null;
   const weatherLine = weather ? formatWeatherLine(weather, lang) : '';
   const weatherDress = weather ? dressAdvice(weather, lang) : '';
+  // 小人档位与文案同源：同一体感温度、同一张 DRESS_BANDS ⇒ 文案说夹克时小人不会穿羽绒服
+  const weatherTier = weather ? dressTier(weather) : null;
   const weatherPrefix = `${t('briefing.weatherDress')}${lang === 'en' ? ': ' : '：'}`;
 
   /* ---------------- 天气详情弹层（15 天） ----------------
@@ -1899,10 +1899,11 @@ function BriefingPage() {
                       {locating ? t('briefing.locating') : t('briefing.locateBtn')}
                     </Text>
                   </View>
-                  {/* 穿衣建议：体感温度分段 + 带伞/温差提示；数据不足时整行不渲染（不写废话） */}
-                  {weatherDress ? (
+                  {/* 穿衣建议：体感温度分段 + 带伞/温差提示；数据不足时整行不渲染（不写废话）。
+                      左侧小人按同一档位换装 —— 文案与形象同源，不会各说一套。 */}
+                  {weatherDress && weatherTier ? (
                     <View className={styles.weatherDress}>
-                      <Image className={styles.dressIcon} src={dressIcon} mode='aspectFit' />
+                      <DressingBuddy tier={weatherTier} />
                       <Text className={styles.weatherDressText}>
                         {weatherPrefix}
                         {weatherDress}

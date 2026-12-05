@@ -166,6 +166,34 @@ const DRESS_BANDS: Array<{ min: number; zh: string; en: string }> = [
 ];
 
 /**
+ * 小人换装档位：**下标与 DRESS_BANDS 一一对应**。
+ * 改分段顺序/条数必须同时改这里 —— 否则文案与形象会各说一套。
+ * 类型收窄到字面量联合，`DressingBuddy` 的映射表会在编译期查漏。
+ */
+export type DressTier =
+  | 'hot'
+  | 'tee'
+  | 'lightLayer'
+  | 'jacket'
+  | 'trench'
+  | 'warmCoat'
+  | 'down'
+  | 'heavyDown';
+
+const DRESS_TIERS: DressTier[] = ['hot', 'tee', 'lightLayer', 'jacket', 'trench', 'warmCoat', 'down', 'heavyDown'];
+
+/**
+ * 穿衣档位（穿衣小人换装用）。与 `dressAdvice` 共用 `feelsLike` 与 `DRESS_BANDS`：
+ * 文案说「夹克」时小人必定穿夹克。数据不足返回 null，调用方整行不渲染。
+ */
+export function dressTier(w: WeatherFacts): DressTier | null {
+  const t = feelsLike(w);
+  if (t == null) return null;
+  const idx = DRESS_BANDS.findIndex((b) => t >= b.min);
+  return DRESS_TIERS[idx >= 0 ? idx : DRESS_BANDS.length - 1];
+}
+
+/**
  * 穿衣建议：体感温度分段 + 两条现实约束（降水带伞、昼夜温差）。
  * 返回空串表示数据不足 —— 调用方整行不渲染，而不是显示「穿衣：多穿点」这种废话。
  */
