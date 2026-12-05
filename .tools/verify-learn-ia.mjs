@@ -1,13 +1,12 @@
 #!/usr/bin/env node
 /**
- * verify-learn-ia.mjs —— 学习线 IA 收敛门禁（v4：papers / mistakes / import 并入 questionBank）
+ * verify-learn-ia.mjs —— 学习线 IA 收敛门禁（v4：papers / mistakes / import / answer 并入 questionBank）
  *
  * 守的事实：① 学习域导航页数 = 当前累计目标；② 保留页步数与基线一致、最深仍 ≤2；
  * ③ 无指向已合并页的残留入口/死链；④ 旧路由以 redirectTo 转发壳保留、不计导航页。
  *
  * 口径：规格按 12 页写（含 learnPlacement），但基线 317c4fc 没有该路由 ⇒ 实际 11 页。
- * 已合并 3 页 ⇒ 本片目标 11 − 3 = 8；practice 取消后全量 5 合并的终态是 11 − 5 = 6
- * （低于规格 [7, 8]，需后续决策，不在本片擅自改口径）。
+ * 已合并 4 页 ⇒ 本片目标 11 − 4 = 7；终态 11 − 5 = 6（A23 的 [7, 8] 已作废，practice 不建）。
  *
  * 运行：node .tools/verify-learn-ia.mjs（退出码 0 = 全 PASS）
  */
@@ -24,7 +23,8 @@ const pageFile = (r) => `src/pages/${r.replace(/^pages\//, '').replace(/\/index$
 const MERGED_SHELLS = {
   'pages/papers/index': { host: 'pages/questionBank/index', view: 'papers', learnEntry: true },
   'pages/questionBankMistakes/index': { host: 'pages/questionBank/index', view: 'mistakes', learnEntry: true },
-  'pages/questionBankImport/index': { host: 'pages/questionBank/index', view: 'import', learnEntry: false }
+  'pages/questionBankImport/index': { host: 'pages/questionBank/index', view: 'import', learnEntry: false },
+  'pages/questionBankAnswer/index': { host: 'pages/questionBank/index', view: 'answer', learnEntry: false }
 };
 
 /** 基线 317c4fc 上学习线的 11 个注册路由（规格写 12，差的是本基线不存在的 learnPlacement） */
@@ -34,7 +34,7 @@ const LEARN_ROUTES = [
   'pages/questionBankMistakes/index', 'pages/questionBankImport/index', 'pages/papers/index',
   'pages/mockExam/index', 'pages/mockExamResult/index'
 ];
-const EXPECTED_NAV_PAGES = 8; // 11 − 3（papers / mistakes / import 降为转发壳）
+const EXPECTED_NAV_PAGES = 7; // 11 − 4（papers / mistakes / import / answer 降为转发壳）
 
 /** 合并前的步数基线（距学习 Tab，按 flowMap 实测）；合并后每个保留页必须仍在这个深度 */
 const DEPTH_BASELINE = {

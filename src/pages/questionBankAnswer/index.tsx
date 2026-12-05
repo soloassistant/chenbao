@@ -1,15 +1,16 @@
 /**
- * pages/questionBankAnswer —— 答题 + 结果页（接入批次 4/6）。
+ * pages/questionBankAnswer —— 答题 + 结果页（接入批次 4/6；v4 起是题库页的页内答题视图）。
  * 本笔只做「答题 + 判分 + 结果」，不写进度/错题本（下一笔接入）。
  * 读取失败仍走独立失败态 + 重试；题目被删是「不存在」而不是「出错」。
+ *
+ * v4 IA（M-3）：默认导出降为 redirectTo /pages/questionBank/index?view=answer&id=… 的壳；
+ * 真正实现在命名导出 QuestionBankAnswerView，由题库页内渲染，不再分叉。
  */
-import classnames from 'classnames';
 import { useCallback, useEffect, useState } from 'react';
 import { View, Text, Input } from '@tarojs/components';
 import Taro, { useRouter } from '@tarojs/taro';
 import { appStorage } from '@/utils/appStorage';
 import { useT } from '@/store/language';
-import { brandVars, useThemeStore, useThemeMode, themeModeClass } from '@/store/theme';
 import type { Question } from '@/types/questionBank';
 import { loadQuestionBank } from '@/data/questionBankQuery';
 import { createQuestionBankProgress } from '@/data/questionBankProgress';
@@ -31,12 +32,8 @@ function initialResponse(q: Question): UserResponse {
   return null;
 }
 
-export default function QuestionBankAnswerPage() {
-  const { resolved } = useThemeMode();
+export function QuestionBankAnswerView({ id, onBack }: { id: string; onBack: () => void }) {
   const t = useT();
-  const { theme } = useThemeStore();
-  const router = useRouter();
-  const id = router.params.id || '';
   const [view, setView] = useState<LoadState>({ status: 'loading' });
   const [response, setResponse] = useState<UserResponse>(null);
   const [result, setResult] = useState<boolean | null>(null);
@@ -61,15 +58,6 @@ export default function QuestionBankAnswerPage() {
     });
   }, [id]);
   useEffect(load, [load]);
-
-  const backToList = () => {
-    const pages = Taro.getCurrentPages();
-    if (pages.length > 1) {
-      Taro.navigateBack().catch(() => Taro.reLaunch({ url: '/pages/questionBank/index' }));
-      return;
-    }
-    Taro.reLaunch({ url: '/pages/questionBank/index' });
-  };
 
   const question = view.status === 'ready' ? view.question : null;
   const fillValues = Array.isArray(response) ? response : [];
@@ -175,7 +163,7 @@ export default function QuestionBankAnswerPage() {
           <View className={styles.secondaryBtn} onClick={() => { setResponse(initialResponse(question)); setResult(null); }}>
             <Text>{t('qb.tryAgain')}</Text>
           </View>
-          <View className={styles.primaryBtn} onClick={backToList}>
+          <View className={styles.primaryBtn} onClick={onBack}>
             <Text className={styles.primaryText}>{t('qb.backToList')}</Text>
           </View>
         </View>
@@ -201,7 +189,7 @@ export default function QuestionBankAnswerPage() {
           <Text className={styles.stateIcon}>📄</Text>
           <Text className={styles.stateTitle}>{t('qb.notFound')}</Text>
           <Text className={styles.stateDesc}>{t('qb.notFoundHint')}</Text>
-          <View className={styles.retry} onClick={backToList}><Text className={styles.retryText}>{t('qb.backToList')}</Text></View>
+          <View className={styles.retry} onClick={onBack}><Text className={styles.retryText}>{t('qb.backToList')}</Text></View>
         </View>
       );
     }
@@ -209,14 +197,7 @@ export default function QuestionBankAnswerPage() {
   };
 
   return (
-    <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>
-      <View className={styles.header}>
-        <View className={styles.back} onClick={backToList}>
-          <Text className={styles.backIcon}>‹</Text>
-          <Text className={styles.backText}>{t('common.back')}</Text>
-        </View>
-        <Text className={styles.title}>{t('qb.answerTitle')}</Text>
-      </View>
+    <>
       {renderState()}
       {question ? (
         <View>
@@ -237,6 +218,22 @@ export default function QuestionBankAnswerPage() {
           {renderResult()}
         </View>
       ) : null}
-    </View>
+    </>
   );
+}
+
+/** 兼容壳：旧路由 → questionBank?view=answer&id=…（v4 IA M-3） */
+export default function QuestionBankAnswerPage() {
+  const router = useRouter();
+  const id = router.params.id || '';
+  const target = '/pages/questionBank/index?view=answer';
+
+  useEffect(() => {
+    Taro.redirectTo({ url: id ? `${target}&id=${encodeURIComponent(id)}` : target }).catch((err) => {
+      console.warn('[QuestionBankAnswer] redirect to questionBank failed:', err);
+      Taro.reLaunch({ url: '/pages/briefing/index' }).catch(() => {});
+    });
+  }, [id, target]);
+
+  return <View />;
 }

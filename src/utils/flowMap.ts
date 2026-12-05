@@ -63,7 +63,7 @@ const N = (
   tab = false
 ): FlowNode => ({ id, route, stage, titleKey, tab });
 
-/** 全站 26 个导航节点都在图里（login 是入口，无上游；papers / mistakes / import 已降为转发壳，不入图） */
+/** 全站 25 个导航节点都在图里（login 是入口，无上游；papers / mistakes / import / answer 已降为转发壳，不入图） */
 export const FLOW_NODES: FlowNode[] = [
   // ── 今日 ──
   N('briefing', '/pages/briefing/index', 'today', 'flow.node.briefing', true),
@@ -86,7 +86,6 @@ export const FLOW_NODES: FlowNode[] = [
   N('learnWords', '/pages/learnWords/index', 'learn', 'flow.node.learnWords'),
   N('learnCommunity', '/pages/learnCommunity/index', 'learn', 'flow.node.learnCommunity'),
   N('questionBank', '/pages/questionBank/index', 'learn', 'flow.node.questionBank'),
-  N('questionBankAnswer', '/pages/questionBankAnswer/index', 'learn', 'flow.node.questionBankAnswer'),
   N('mockExam', '/pages/mockExam/index', 'learn', 'flow.node.mockExam'),
   N('mockExamResult', '/pages/mockExamResult/index', 'learn', 'flow.node.mockExamResult'),
 
@@ -173,8 +172,8 @@ export const FLOW_EDGES: FlowEdge[] = [
   E('learnDetail', 'learn'),
   E('learnWords', 'learn'),
   E('learnCommunity', 'learn'),
-  E('questionBank', 'questionBankAnswer'),
-  E('questionBankAnswer', 'questionBank'),
+  // 题库页的四个子段已全部页内化 ⇒ 保留一个真实的兜底出链（handleBack 的 reLaunch 目标）
+  E('questionBank', 'briefing'),
   E('mockExam', 'mockExamResult'),
   E('mockExamResult', 'questionBank'),
   E('mockExamResult', 'report'),
@@ -203,7 +202,7 @@ export const FLOW_EDGES: FlowEdge[] = [
  * 目标页**必须**带的入参（缺了就进空态）。
  *
  * 为什么单列一张表（而不是塞进节点定义）：
- *   · 节点定义要保持一行可读（26 个节点全在里面，塞参数会变成一堵墙）；
+ *   · 节点定义要保持一行可读（25 个节点全在里面，塞参数会变成一堵墙）；
  *   · 这张表是**门禁能解析的**（.tools/verify-flow-links.mjs）——
  *     边可以偷偷把 requires 删掉，只有「目标页声明需要什么」才能反查出来。
  *

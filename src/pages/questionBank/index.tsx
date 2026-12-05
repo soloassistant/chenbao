@@ -25,6 +25,7 @@ import { openClassroom } from '@/utils/openClassroom';
 import { pressableProps } from '@/utils/a11y';
 import PaperLibrary from '@/components/PaperLibrary';
 import { QuestionBankImportView } from '@/pages/questionBankImport';
+import { QuestionBankAnswerView } from '@/pages/questionBankAnswer';
 import { startMockExam } from '@/utils/mockExamNav';
 import styles from './shared.module.scss';
 
@@ -33,7 +34,7 @@ type ViewState =
   | { status: 'error'; message: string }
   | { status: 'ready'; questions: Question[] };
 
-type Tab = 'mine' | 'papers' | 'mistakes' | 'import';
+type Tab = 'mine' | 'papers' | 'mistakes' | 'import' | 'answer';
 
 interface MistakeItem { entry: ProgressEntry; question: Question }
 type MistakesState =
@@ -85,8 +86,11 @@ export default function QuestionBankPage() {
         ? 'mistakes'
         : router.params?.view === 'import'
           ? 'import'
-          : 'mine';
+          : router.params?.view === 'answer'
+            ? 'answer'
+            : 'mine';
   const [tab, setTab] = useState<Tab>(initialTab);
+  const [answerId, setAnswerId] = useState(router.params?.id || '');
 
   const load = useCallback(() => {
     setView({ status: 'loading' });
@@ -130,9 +134,8 @@ export default function QuestionBankPage() {
   }, [tab, loadMistakes]);
 
   const redoMistake = (id: string) => {
-    Taro.navigateTo({ url: `/pages/questionBankAnswer/index?id=${id}` }).catch((err) =>
-      console.warn('[QuestionBank] mistakes navigate failed:', err)
-    );
+    setAnswerId(id);
+    setTab('answer');
   };
 
   const renderMistakesBody = () => {
@@ -189,9 +192,8 @@ export default function QuestionBankPage() {
   }, []);
 
   const openQuestion = (q: Question) => {
-    Taro.navigateTo({ url: `/pages/questionBankAnswer/index?id=${q.id}` }).catch((err) =>
-      console.warn('[QuestionBank] navigate failed:', err)
-    );
+    setAnswerId(q.id);
+    setTab('answer');
   };
 
   /**
@@ -274,9 +276,8 @@ export default function QuestionBankPage() {
       console.error('[QuestionBank] practice progress read failed:', err);
     }
     const picked = pool[Math.floor(Math.random() * pool.length)];
-    Taro.navigateTo({ url: `/pages/questionBankAnswer/index?id=${picked.id}` }).catch((err) =>
-      console.warn('[QuestionBank] navigate failed:', err)
-    );
+    setAnswerId(picked.id);
+    setTab('answer');
   };
 
   const goClassroom = () => {
@@ -472,8 +473,10 @@ export default function QuestionBankPage() {
           ) : null}
           {renderMistakesBody()}
         </>
-      ) : (
+      ) : tab === 'import' ? (
         <QuestionBankImportView onImported={load} />
+      ) : (
+        <QuestionBankAnswerView id={answerId} onBack={() => setTab('mine')} />
       )}
     </View>
   );
