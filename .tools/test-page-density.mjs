@@ -40,39 +40,11 @@ const w = (name, obj) => {
   return p;
 };
 
-/** 最小合法 ia-target：四页、全部达标 ⇒ 门禁应 exit 0。
+/** 最小合法 ia-target：直接用仓库里的样本文件（与 mutations 用的是同一份 ⇒ 不会两处漂移）。
  *  路由要覆盖门禁自带 --self-test 的三个用例（library/trade/allFeatures），
- *  否则 --self-test 自己会 TypeError —— 那说明 fixture 不够，不是门禁的问题。
+ *  否则 --self-test 自己会 TypeError —— 那说明样本不够，不是门禁的问题。
  */
-const iaValid = w('ia-valid.json', {
-  budget: {
-    firstScreenChars: 200,
-    firstScreenClickables: 12,
-    exceptions: [
-      {
-        route: 'pages/allFeatures/index',
-        why: '新页首屏按功能宫格铺开，属于入口型页面，另行登记额度',
-        firstScreenClickables: 3
-      }
-    ]
-  },
-  tabBarDelta: { current: [] },
-  densityBaseline: {
-    values: {
-      'pages/demo/index': { chars390: 100, clickables390: 5, clickablesTotal390: 5 },
-      'pages/library/index': { chars390: 100, clickables390: 5, clickablesTotal390: 5 },
-      'pages/trade/index': { chars390: 100, clickables390: 12, clickablesTotal390: 12 }
-    }
-  },
-  pages: [
-    { route: 'pages/demo/index', status: 'existing' },
-    { route: 'pages/library/index', status: 'existing' },
-    { route: 'pages/trade/index', status: 'existing' },
-    { route: 'pages/allFeatures/index', status: 'new' }
-  ],
-  notFixedByNewPages: [],
-  mergeAllowance: { items: [] }
-});
+const iaValid = path.join(ROOT, '.tools', 'fixtures', 'ia-target-minimal.json');
 
 /** 非法入参 ①：根本不是 IA 声明（只是个普通对象） */
 const iaBad = w('ia-bad.json', { foo: 1 });

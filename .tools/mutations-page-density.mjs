@@ -49,5 +49,24 @@ export default [
     from: '  if (diff) {',
     to: '  if (false) {',
     cmd: 'node .tools/test-page-density.mjs'
+  },
+  {
+    // 下面两条**以门禁自身为 cmd**（不是自测脚本）：
+    //   verify-mutation-coverage 的覆盖表按「变异 cmd 指向哪个文件」计数，
+    //   只有 cmd 是 verify-page-density.mjs 的用例，门禁自己才算「有变异守护」。
+    //   它们改的是**判据**：判据改坏后门禁必须变红（退出码非零）⇒ 变异被抓到。
+    label: '⑥ 预算比较被改坏（超标页不再判红）',
+    file: '.tools/verify-page-density.mjs',
+    from: '    } else if (chars <= budget.firstScreenChars && clk <= budget.firstScreenClickables) {',
+    to: '    } else if (chars <= 0 && clk <= budget.firstScreenClickables) {',
+    cmd: 'node .tools/verify-page-density.mjs .tools/fixtures/ia-target-minimal.json'
+  },
+  {
+    // 底栏扣减被改反号 ⇒ 有效可点算大 ⇒ 本该判红的页漏判 ⇒ 门禁必须红。
+    label: '⑦ 底栏扣减被改反号（有效可点算错 ⇒ 超标漏判）',
+    file: '.tools/verify-page-density.mjs',
+    from: '    if (tabs.has(route)) n -= TAB_BAR;',
+    to: '    if (tabs.has(route)) n += TAB_BAR;',
+    cmd: 'node .tools/verify-page-density.mjs .tools/fixtures/ia-target-minimal.json'
   }
 ];
