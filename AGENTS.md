@@ -1,7 +1,18 @@
 ﻿# AGENTS.md — 私人晨报助理（Personal Morning Brief Assistant）
 
 > 本文件给在本仓库工作的 AI 代理/开发者。只写**可验证的事实与硬约束**，不写愿景。
-> 最后更新：2026-10-24（新增 `verify:all` / `verify:parity` 与第 11 节上下文纪律；本轮修正了 7 处与仓库现状不符的表述，并加了 `npm run verify:docs` 防再腐烂）
+> 最后更新：2026-12-05（新增第 0 节：总入口与硬规矩；其余内容保持原样）
+
+## 0. 先读这份
+
+晨报 App：Taro + React 多端（H5 + 微信小程序），后端微信云开发云函数。
+**开工先读 `docs/AI协作总览.md`（唯一详细版本）。**
+
+硬规矩：
+1. 改 UI / IA 前先读总览的「已定决策」；数字只认 `report/ia-target.json` 的 `gateManifest` 与实测采集，不手抄。
+2. 新建页必须过密度门禁（200 字 / 12 可点）并在 `ia-target.json` 登记。
+3. 被合并的旧页只留 `redirectTo` 壳；人机验证不自研（TCaptcha / Turnstile 兜底）。
+4. 提交前先 `git status`，只 `git add` 精确路径，禁止 `git add -A`。
 
 ## 1. 这是什么
 
