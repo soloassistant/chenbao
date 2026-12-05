@@ -133,15 +133,20 @@ const snapMissing = path.join(tmp, 'snap-not-exist.json');
   const r = runGate([iaBad]);
   assert('非法 ia-target（普通对象）⇒ 非零退出', r.code !== 0, `实际 ${r.code}`);
   assert('非法 ia-target ⇒ 报「形状不对」', /形状不对/.test(r.out), r.out.slice(0, 200));
+  assert('非法 ia-target ⇒ 优雅报错（不是崩溃）', !/TypeError|Cannot read|is not a function/.test(r.out), r.out.slice(0, 200));
 }
 {
   const r = runGate([iaCaptureLike]);
   assert('把采集产物当 ia-target ⇒ 非零退出', r.code !== 0, `实际 ${r.code}`);
   assert('把采集产物当 ia-target ⇒ 不是「页数 0 全绿」', !/页数 0；/.test(r.out), r.out.slice(0, 200));
+  assert('把采集产物当 ia-target ⇒ 优雅报错（不是崩溃）', !/TypeError|Cannot read|is not a function/.test(r.out), r.out.slice(0, 200));
 }
 {
   const r = runGate(['--self-test', iaBad]);
   assert('--self-test 喂非法 ia-target ⇒ 非零退出', r.code !== 0, `实际 ${r.code}`);
+  // 只看退出码不够：崩在 TypeError 上也是非零 ⇒ 必须同时要求「说清形状不对」。
+  assert('--self-test 喂非法 ia-target ⇒ 报「形状不对」', /形状不对/.test(r.out), r.out.slice(0, 200));
+  assert('--self-test 喂非法 ia-target ⇒ 优雅报错（不是崩溃）', !/TypeError|Cannot read|is not a function/.test(r.out), r.out.slice(0, 200));
 }
 
 // ── 3. N-2 守护：空格写法与等号写法都要生效 ─────────────────────────────
