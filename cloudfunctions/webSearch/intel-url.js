@@ -61,14 +61,15 @@ function resolveIntelUrl(it, newsItems, cleanUrl) {
   const maxRef = Math.min(LLM_MATERIAL_WINDOW, pool.length);
   const refOk = Number.isInteger(ref) && ref >= 1 && ref <= maxRef;
   const src = refOk ? pool[ref - 1] : null;
-  const inWindow = pool.slice(0, LLM_MATERIAL_WINDOW);
-  const sourceInPool = !!declared && inWindow.some((n) => normSource(n.source) === normSource(declared));
-  const sameAsRef = !!src && normSource(src.source) === normSource(declared);
-  const sourceOk = sourceInPool && sameAsRef;
+  // 来源一致性守卫：自述来源非空，且与被引用素材（ref 指向的那条）来源相同。
+  // 2026-12-05：旧实现拆成 `sourceInPool`（来源在窗口内）+ `sameAsRef` 两段再取与；
+  //   sameAsRef 成立时 src 必在窗口内 ⇒ sourceInPool 恒成立，两段式可等价合并为这一条
+  //   同语义表达式（口径收口一处，变异锚点也只需盯这一处）。
+  const sameAsRef = !!declared && !!src && normSource(src.source) === normSource(declared);
   if (!refOk) {
     return { refOk: false, sourceOk: false, reason: 'ref 越界或缺失（模型只看得见前 ' + LLM_MATERIAL_WINDOW + ' 条素材）' };
   }
-  if (!sourceOk) {
+  if (!sameAsRef) {
     return { refOk: true, sourceOk: false, reason: '自述来源与被引用素材的来源不一致' };
   }
   const raw = src && src.url ? String(src.url) : '';

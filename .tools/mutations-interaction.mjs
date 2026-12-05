@@ -165,10 +165,14 @@ export default [
     },
     {
       // M103 组：来源一致性校验被摘掉 ⇒ ref 指到别的素材也照样贴链接（来源标注与链接双双贴错）
+      // 2026-12-05 改锚点：守卫已收口为单条同语义表达式 `sameAsRef`，旧锚点
+      //   `const sourceOk = sourceInPool && sameAsRef;` 在源码里已不存在（若改回旧行，
+      //   锚点出现 0 次 → 本组直接 ERROR，正是这次要修的死锚）。
+      //   语义不变：把一致性判定置真 = 摘掉来源校验（自述来源与被引用素材不一致时也会贴链接）。
       label: '去掉来源一致性校验（ref 指到别的素材也照样贴链接）',
       file: 'cloudfunctions/webSearch/intel-url.js',
-      from: 'const sourceOk = sourceInPool && sameAsRef;',
-      to: 'const sourceOk = true;',
+      from: 'const sameAsRef = !!declared && !!src && normSource(src.source) === normSource(declared);',
+      to: 'const sameAsRef = true;',
       cmd: 'node .tools/verify-interaction-fixes.mjs'
     },
     {

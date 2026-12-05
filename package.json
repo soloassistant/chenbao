@@ -92,6 +92,7 @@
     "test:question-bank-import": "node .tools/test-question-bank-import.mjs",
     "test:mock-exam": "node .tools/test-mock-exam.mjs",
     "verify:interaction": "node .tools/verify-interaction-fixes.mjs",
+    "verify:page-density": "node .tools/verify-page-density.mjs",
     "verify:flow-links": "node .tools/verify-flow-links.mjs",
     "verify:usage": "node .tools/verify-usage-renewal.mjs",
     "verify:legal": "node .tools/verify-legal.mjs",
