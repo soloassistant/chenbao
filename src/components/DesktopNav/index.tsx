@@ -36,10 +36,12 @@ export interface Item {
  */
 export const NAV_MAIN: Item[] = [
   { key: 'today', icon: '☀️', labelKey: 'tab.briefing', url: '/pages/briefing/index', tab: true },
-  { key: 'inbox', icon: '📥', labelKey: 'tab.inbox', url: '/pages/inbox/index', tab: true },
+  // 2026-12-05 v4 IA：Tab 顺序与移动端一致（晨报 / 学习 / 热点 / 日程 / 我的），
+  // 收件箱降级为普通页，仍留在导航里但必须走 navigateTo。
+  { key: 'learn', icon: '📚', labelKey: 'tab.learn', url: '/pages/learn/index', tab: true },
   { key: 'hot', icon: '🔥', labelKey: 'tab.hotspot', url: '/pages/library/index', tab: true },
   { key: 'calendar', icon: '📅', labelKey: 'tab.calendar', url: '/pages/calendar/index', tab: true },
-  { key: 'learn', icon: '📚', labelKey: 'nav.learn', url: '/pages/learn/index', tab: false },
+  { key: 'inbox', icon: '📥', labelKey: 'tab.inbox', url: '/pages/inbox/index', tab: false },
   { key: 'sport', icon: '🏃', labelKey: 'nav.sport', url: '/pages/sport/index', tab: false },
   { key: 'save', icon: '🛍️', labelKey: 'nav.save', url: '/pages/shopping/index', tab: false },
   { key: 'ledger', icon: '🧾', labelKey: 'nav.ledger', url: '/pages/ledger/index', tab: false }

@@ -9,9 +9,10 @@ import type { LangKey } from './language';
 
 export const en: Record<LangKey, string> = {
   'tab.briefing': 'Briefing',
+  'tab.learn': 'Learn',
   'tab.inbox': 'Inbox',
   'tab.hotspot': 'Hotspot',
-  'tab.calendar': 'Calendar',
+  'tab.calendar': 'Schedule',
   'tab.mine': 'Me',
 
   'app.title': 'Personal Morning Assistant',
@@ -202,6 +203,7 @@ export const en: Record<LangKey, string> = {
   'mine.signOutConfirmTitle': 'Sign out?',
   'mine.signOutConfirmContent': 'You will need to verify again to get back in. Local cache stays; cloud data will not be deleted.',
   'mine.signOutConfirmOk': 'Sign out',
+  'mine.gridInbox': 'Inbox',
   'mine.gridLedger': 'Ledger',
   'mine.gridShopping': 'Shopping',
   'mine.gridSxm': 'SXM',
@@ -697,7 +699,7 @@ export const en: Record<LangKey, string> = {
   'briefing.navToday': 'Today',
   'briefing.navInbox': 'Inbox',
   'briefing.navHot': 'Hot',
-  'briefing.navCalendar': 'Calendar',
+  'briefing.navCalendar': 'Schedule',
   'briefing.navMine': 'Me',
   'briefing.navTrade': 'Markets',
   'briefing.helpers': 'Quick Access',
@@ -1440,7 +1442,7 @@ export const en: Record<LangKey, string> = {
   'hotkeys.goBriefing': 'Go to briefing',
   'hotkeys.goInbox': 'Go to inbox',
   'hotkeys.goHotspot': 'Go to trending',
-  'hotkeys.goCalendar': 'Go to calendar',
+  'hotkeys.goCalendar': 'Go to schedule',
   'hotkeys.goMine': 'Go to profile',
   'hotkeys.groupGeneral': 'General',
   'hotkeys.groupNavigate': 'Navigate',

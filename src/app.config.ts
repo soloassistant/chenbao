@@ -92,6 +92,8 @@ export default defineAppConfig({
     selectedColor: '#C7371A',
     backgroundColor: '#FFFFFF',
     borderStyle: 'white',
+    // 2026-12-05 v4 IA：晨报 / 学习 / 热点 / 日程 / 我的。
+    // 学习升级为 Tab；收件箱降级为普通页（从晨报首屏卡与「我的」进入）。
     list: [
       {
         pagePath: 'pages/briefing/index',
@@ -101,10 +103,10 @@ export default defineAppConfig({
         selectedIconPath: 'assets/tabbar-png/briefing-selected.png'
       },
       {
-        pagePath: 'pages/inbox/index',
-        text: '收件箱',
-        iconPath: 'assets/tabbar-png/inbox.png',
-        selectedIconPath: 'assets/tabbar-png/inbox-selected.png'
+        pagePath: 'pages/learn/index',
+        text: '学习',
+        iconPath: 'assets/tabbar-png/learn.png',
+        selectedIconPath: 'assets/tabbar-png/learn-selected.png'
       },
       {
         pagePath: 'pages/library/index',
@@ -114,7 +116,7 @@ export default defineAppConfig({
       },
       {
         pagePath: 'pages/calendar/index',
-        text: '日历',
+        text: '日程',
         iconPath: 'assets/tabbar-png/calendar.png',
         selectedIconPath: 'assets/tabbar-png/calendar-selected.png'
       },

@@ -9,8 +9,8 @@
  * 因此本门禁分两部分：
  *   A–B. **真值表**：把纯逻辑层编译后在 Node 里直接喂事件对象，逐条钉住判定口径
  *        （平台归一的双向、字符键不校验 shift、多余修饰键不匹配、序列前缀的消费语义）。
- *   C.   **表的自洽**：每个跳转键的目标页真实存在且是 tabBar 页（switchTab 只对 tab 页有效）、
- *        每个 labelKey 中英文都有、没有绑定浏览器保留键。
+ *   C.   **表的自洽**：每个跳转键的目标页真实存在，且 tab 标记与 app.config tabBar 一致
+ *        （tab 页用 switchTab、普通页用 navigateTo）、每个 labelKey 中英文都有、没有绑定浏览器保留键。
  *   D.   **接线**：断言必须框到具体函数体 —— 「文件里出现过某符号」是假绿，
  *        import 与别的流程里也有同样的词。
  *
@@ -215,11 +215,11 @@ assert('D3 跳转键全部带 route', navDefs.length > 0 && navDefs.every((h) =>
 const badPage = navDefs.filter((h) => !declaredPages.has(h.route.replace(/^\//, '')));
 assert(`D4 每个跳转目标都真实存在（不在 app.config 的页面清单里：${badPage.map((h) => h.route).join(',') || '无'}）`,
   badPage.length === 0);
-/* switchTab 只能跳 tabBar 页：指向普通页会在运行时失败（Taro 直接 reject），
-   而且这个失败只会在用户真的按下 g 的时候出现 —— 静态上先拦掉。 */
-const notTab = navDefs.filter((h) => !tabPages.has(h.route.replace(/^\//, '')));
-assert(`D5 跳转目标必须是 tabBar 页（switchTab 打不开非 tab 页：${notTab.map((h) => h.route).join(',') || '无'}）`,
-  notTab.length === 0);
+/* tab 页只能 switchTab、普通页只能 navigateTo；两边搞反都会在运行时失败（Taro 直接 reject），
+   而且只会在用户真的按下 g 的时候出现 —— 静态上先拦掉。收件箱 2026-12 已降级为普通页。 */
+const wrongTabFlag = navDefs.filter((h) => !!h.tab !== tabPages.has(h.route.replace(/^\//, '')));
+assert(`D5 跳转目标的 tab 标记与 app.config tabBar 一致（不一致：${wrongTabFlag.map((h) => h.route).join(',') || '无'}）`,
+  wrongTabFlag.length === 0);
 
 const nonNavWithRoute = hk.HOTKEYS.filter((h) => h.group !== 'navigate' && h.route);
 assert('D6 非跳转键不许带 route（带了说明表写错了组）', nonNavWithRoute.length === 0);
@@ -267,6 +267,11 @@ assert('E4 面板由 App 统一渲染（全局单例，不在各页重复挂）'
   /<HotkeyHelp\s+open=\{helpOpen\}/.test(appSrc));
 assert('E5 跳转不自己抄一份路由表，统一从 HOTKEYS 表取',
   region(appSrc, 'const handleNavigateKey', 'useGlobalHotkeys({').includes('hotkeyRoute(id)'));
+assert('E5b 跳转方式按 tab 标记选择（收件箱降级后不能再用 switchTab）',
+  (() => {
+    const navBlock = region(appSrc, 'const handleNavigateKey', 'useGlobalHotkeys({');
+    return navBlock.includes('hotkeyTab(id)') && navBlock.includes('switchTab') && navBlock.includes('navigateTo');
+  })());
 
 const hasKb = region(hookSrc, 'export function hasKeyboard', 'export interface HotkeyHandlers');
 assert('E6 只有 H5 + 精细指针设备才启用（小程序/触屏不挂）',

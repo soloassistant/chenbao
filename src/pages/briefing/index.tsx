@@ -1597,11 +1597,9 @@ function BriefingPage() {
             hint={briefing?.intel?.degraded ? t('briefing.degraded') : t('briefing.emptyHint')}
             action={t('briefing.emptyCta')}
             onAction={() => {
-              Taro.switchTab({ url: '/pages/inbox/index' }).catch(() => {
-                // 主通道（tab 跳转）失败时退回普通跳转；两条通道都失败才是真故障，必须留痕
-                Taro.redirectTo({ url: '/pages/inbox/index' }).catch((err) => {
-                  console.error('[BriefingPage] 跳转收件箱失败:', err);
-                });
+              // 收件箱已从 Tab 降级为普通页（2026-12-05 v4 IA）⇒ 只能 navigateTo
+              Taro.navigateTo({ url: '/pages/inbox/index' }).catch((err) => {
+                console.error('[BriefingPage] 跳转收件箱失败:', err);
               });
             }}
           />

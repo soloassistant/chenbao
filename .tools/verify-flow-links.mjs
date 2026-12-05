@@ -258,8 +258,8 @@ t('i18n 有 flow.nextTitle（英）', en.includes("'flow.nextTitle'"), '');
 // ── 六个断点必须真的接上了（回归防线）──
 const BREAKPOINTS = [
   ['library', 'learn', '热点 → 学习'],
-  ['calendar', 'learn', '日历 → 学习'],
-  ['calendar', 'ledger', '日历 → 记账'],
+  ['calendar', 'learn', '日程 → 学习'],
+  ['calendar', 'ledger', '日程 → 记账'],
   ['inbox', 'ledger', '收件箱 → 账本'],
   ['inbox', 'shopping', '收件箱 → 购物清单'],
   ['shopping', 'ledger', '购物清单 → 账本'],

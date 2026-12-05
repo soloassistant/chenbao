@@ -41,6 +41,11 @@ export interface HotkeyDef {
    * 改页面路径时只有一处要改，而且 verify:hotkeys 能直接断言「每个跳转键都有真实存在的页面」。
    */
   route?: string;
+  /**
+   * 目标页是否 tabBar 页。tab 页必须 switchTab（navigateTo 会失败），
+   * 普通页必须 navigateTo（switchTab 会失败）—— 收件箱 2026-12 已降级为普通页。
+   */
+  tab?: boolean;
 }
 
 export type HotkeyId =
@@ -71,11 +76,11 @@ export const HOTKEYS: HotkeyDef[] = [
   { id: 'escape', group: 'general', chord: 'escape', labelKey: 'hotkeys.escape', whenTyping: true },
   // id 用列表里用户看得到的名字（热点），不用目录名（pages/library）——
   // 否则帮助面板与 onNavigate 的 switch 会各叫一个名字，改路由时容易漏改一处。
-  { id: 'goBriefing', group: 'navigate', chord: 'g b', labelKey: 'hotkeys.goBriefing', route: '/pages/briefing/index' },
-  { id: 'goInbox', group: 'navigate', chord: 'g i', labelKey: 'hotkeys.goInbox', route: '/pages/inbox/index' },
-  { id: 'goHotspot', group: 'navigate', chord: 'g h', labelKey: 'hotkeys.goHotspot', route: '/pages/library/index' },
-  { id: 'goCalendar', group: 'navigate', chord: 'g c', labelKey: 'hotkeys.goCalendar', route: '/pages/calendar/index' },
-  { id: 'goMine', group: 'navigate', chord: 'g m', labelKey: 'hotkeys.goMine', route: '/pages/mine/index' },
+  { id: 'goBriefing', group: 'navigate', chord: 'g b', labelKey: 'hotkeys.goBriefing', route: '/pages/briefing/index', tab: true },
+  { id: 'goInbox', group: 'navigate', chord: 'g i', labelKey: 'hotkeys.goInbox', route: '/pages/inbox/index', tab: false },
+  { id: 'goHotspot', group: 'navigate', chord: 'g h', labelKey: 'hotkeys.goHotspot', route: '/pages/library/index', tab: true },
+  { id: 'goCalendar', group: 'navigate', chord: 'g c', labelKey: 'hotkeys.goCalendar', route: '/pages/calendar/index', tab: true },
+  { id: 'goMine', group: 'navigate', chord: 'g m', labelKey: 'hotkeys.goMine', route: '/pages/mine/index', tab: true },
   { id: 'submit', group: 'input', chord: 'mod+enter', labelKey: 'hotkeys.submit', whenTyping: true }
 ];
 
@@ -300,6 +305,12 @@ export function formatChord(chord: string, isMac: boolean): string[] {
 export function hotkeyRoute(id: HotkeyId): string | null {
   const def = HOTKEYS.find((h) => h.id === id);
   return def?.route ?? null;
+}
+
+/** 跳转键的目标是否 tabBar 页（决定 switchTab / navigateTo）。 */
+export function hotkeyTab(id: HotkeyId): boolean {
+  const def = HOTKEYS.find((h) => h.id === id);
+  return !!def?.tab;
 }
 
 /** 序列手势拆成两组键帽，帮助面板按「G 然后 B」渲染。 */

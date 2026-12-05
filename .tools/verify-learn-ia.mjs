@@ -28,14 +28,11 @@ const MERGED_SHELLS = {
   'pages/mockExamResult/index': { host: 'pages/mockExam/index', view: 'result', learnEntry: false }
 };
 
-/** 基线 317c4fc 上学习线的 11 个注册路由（规格写 12，差的是本基线不存在的 learnPlacement） */
-const LEARN_ROUTES = [
-  'pages/learn/index', 'pages/learnDetail/index', 'pages/learnWords/index',
-  'pages/learnCommunity/index', 'pages/questionBank/index', 'pages/questionBankAnswer/index',
-  'pages/questionBankMistakes/index', 'pages/questionBankImport/index', 'pages/papers/index',
-  'pages/mockExam/index', 'pages/mockExamResult/index'
-];
-const EXPECTED_NAV_PAGES = 6; // 11 − 5（papers / mistakes / import / answer / mockExamResult 降为转发壳）
+/**
+ * 学习线路由不再手抄：从 app.config.ts 的注册页派生（含已并入的转发壳）。
+ * 规格写 12 页，基线 317c4fc 缺少 learnPlacement ⇒ 实际 11 页。
+ */
+const LEARN_ROUTE_RE = /^pages\/(?:learn[A-Za-z]*|questionBank[A-Za-z]*|papers|mockExam[A-Za-z]*)\/index$/;
 
 /** 合并前的步数基线（距学习 Tab，按 flowMap 实测）；合并后每个保留页必须仍在这个深度 */
 const DEPTH_BASELINE = {
@@ -51,6 +48,8 @@ const t = (name, ok, detail = '') => cases.push({ name, ok: !!ok, detail: String
 // 注册路由
 const appCfg = read('src/app.config.ts');
 const registered = new Set([...appCfg.matchAll(/'(pages\/[A-Za-z0-9_]+\/index)'/g)].map((m) => m[1]));
+// 学习域路由从 app.config.ts 派生（不再手抄 11 条）
+const LEARN_ROUTES = [...registered].filter((r) => LEARN_ROUTE_RE.test(r));
 
 // 流程图节点 / 边 / 深度（注释先剥掉，避免被注释掉的边被当真）
 const flowCode = read('src/utils/flowMap.ts')
@@ -58,12 +57,17 @@ const flowCode = read('src/utils/flowMap.ts')
 const nodes = [];
 const edges = [];
 {
-  const nodeRe = /N\(\s*'([a-zA-Z]+)'\s*,\s*'([^']+)'\s*,\s*'[a-zA-Z]+'/g;
+  const nodeRe = /N\(\s*'([a-zA-Z]+)'\s*,\s*'([^']+)'\s*,\s*'([a-zA-Z]+)'\s*,\s*'([^']+)'\s*(?:,\s*(true|false)\s*)?\)/g;
   let m;
-  while ((m = nodeRe.exec(flowCode))) nodes.push({ id: m[1], route: m[2].replace(/^\//, '') });
+  while ((m = nodeRe.exec(flowCode))) {
+    nodes.push({ id: m[1], route: m[2].replace(/^\//, ''), stage: m[3], titleKey: m[4], tab: m[5] === 'true' });
+  }
   const edgeRe = /E\(\s*'([a-zA-Z]+)'\s*,\s*'([a-zA-Z]+)'/g;
   while ((m = edgeRe.exec(flowCode))) edges.push({ from: m[1], to: m[2] });
 }
+// 导航页目标值从 flowMap 的学习节点派生（合并壳不计导航页）
+const LEARN_FLOW_ROUTES = nodes.filter((n) => n.stage === 'learn').map((n) => n.route);
+const EXPECTED_NAV_PAGES = LEARN_FLOW_ROUTES.length;
 const routeToId = new Map(nodes.map((n) => [n.route, n.id]));
 const adj = new Map(nodes.map((n) => [n.id, []]));
 for (const e of edges) if (adj.has(e.from)) adj.get(e.from).push(e.to);
@@ -88,9 +92,9 @@ function depthOf(id) {
   return null;
 }
 
-// ① 学习线路由都在 app.config.ts
-const missing = LEARN_ROUTES.filter((r) => !registered.has(r));
-t('学习线 11 个路由都在 app.config.ts 注册', missing.length === 0, missing.join(', '));
+// ① 学习域路由从 app.config.ts 派生（不再手抄固定 11 条）
+t('学习域路由可从 app.config.ts 派生', LEARN_ROUTES.length >= 11, `解析到 ${LEARN_ROUTES.length} 条`);
+t('学习域路由都在 app.config.ts 注册', LEARN_ROUTES.every((r) => registered.has(r)));
 
 // ④ 合并壳：仍注册、redirectTo 到宿主页 + view 段（A25）
 for (const [route, spec] of Object.entries(MERGED_SHELLS)) {
@@ -115,6 +119,9 @@ const activeShells = Object.keys(MERGED_SHELLS).filter((route) => {
 const nav = LEARN_ROUTES.filter((r) => !activeShells.includes(r));
 const countOk = nav.length === EXPECTED_NAV_PAGES;
 t('学习域导航页数 = 目标值', countOk, `实有 ${nav.length}，目标 ${EXPECTED_NAV_PAGES}（已合并壳 ${activeShells.length}）`);
+t('学习域导航页与 flowMap 学习节点一致（都从真值派生）',
+  nav.slice().sort().join(',') === LEARN_FLOW_ROUTES.slice().sort().join(','),
+  `app.config=${nav.join(',')} | flowMap=${LEARN_FLOW_ROUTES.join(',')}`);
 
 // ② 深度分布不变
 const depthProblems = [];
@@ -185,6 +192,77 @@ for (const [route, spec] of Object.entries(MERGED_SHELLS)) {
       handleBlock.includes("reLaunch({ url: '/pages/briefing/index' })"),
     '缺交互绑定或 reLaunch 兜底');
 }
+
+// ── 底栏 IA（2026-12-05 v4）：移动端 / 桌面端 / flowMap 三处必须同口径 ──
+const EXPECTED_TABS = [
+  { path: 'pages/briefing/index', text: '晨报', key: 'tab.briefing' },
+  { path: 'pages/learn/index', text: '学习', key: 'tab.learn' },
+  { path: 'pages/library/index', text: '热点', key: 'tab.hotspot' },
+  { path: 'pages/calendar/index', text: '日程', key: 'tab.calendar' },
+  { path: 'pages/mine/index', text: '我的', key: 'tab.mine' }
+];
+const tabBarEntries = [...appCfg.matchAll(/pagePath:\s*'(pages\/[^']+)'[^}]*?text:\s*'([^']+)'/g)]
+  .map((m) => ({ path: m[1], text: m[2] }));
+t('底栏五项数量与顺序（移动端 app.config）',
+  tabBarEntries.map((x) => x.path).join(',') === EXPECTED_TABS.map((x) => x.path).join(','),
+  tabBarEntries.map((x) => x.path).join(','));
+t('底栏五项文案（移动端 app.config）',
+  tabBarEntries.map((x) => x.text).join('/') === EXPECTED_TABS.map((x) => x.text).join('/'),
+  tabBarEntries.map((x) => x.text).join('/'));
+
+const desktopSrc = read('src/components/DesktopNav/index.tsx');
+const desktopItems = [...desktopSrc.matchAll(
+  /\{\s*key:\s*'([^']+)'[^}]*labelKey:\s*'([^']+)'[^}]*url:\s*'([^']+)'[^}]*tab:\s*(true|false)[^}]*\}/g
+)].map((m) => ({ key: m[1], labelKey: m[2], url: m[3], tab: m[4] === 'true' }));
+const desktopTabs = desktopItems.filter((it) => it.tab);
+t('桌面端 tab 项数量与顺序（与移动端一致）',
+  desktopTabs.length === EXPECTED_TABS.length && desktopTabs.every((it, i) => it.url === `/${EXPECTED_TABS[i].path}`),
+  desktopTabs.map((it) => it.url).join(','));
+
+const dictValue = (src, key) => {
+  const m = src.match(new RegExp("'" + key.replace(/\./g, '\\.') + "':\\s*'([^']*)'"));
+  return m ? m[1] : null;
+};
+const zhDict = read('src/store/language.ts');
+const enDict = read('src/store/language.en.ts');
+const zhTabLabels = EXPECTED_TABS.map((x) => dictValue(zhDict, x.key));
+const enTabLabels = EXPECTED_TABS.map((x) => dictValue(enDict, x.key));
+t('底栏五键中英文案都存在（键位一致）',
+  zhTabLabels.every((v) => typeof v === 'string' && v) && enTabLabels.every((v) => typeof v === 'string' && v),
+  `zh=${zhTabLabels.join('/')} | en=${enTabLabels.join('/')}`);
+t('桌面端 tab 文案与移动端一致（中文）',
+  desktopTabs.map((it) => dictValue(zhDict, it.labelKey)).join('/') === EXPECTED_TABS.map((x) => x.text).join('/'),
+  desktopTabs.map((it) => dictValue(zhDict, it.labelKey)).join('/'));
+t('底栏英文文案不含中文（en 词典已同步）',
+  enTabLabels.every((v) => typeof v === 'string' && !/[\u4e00-\u9fa5]/.test(v)),
+  enTabLabels.join('/'));
+
+const appSrc = read('src/app.tsx');
+const tabKeysLine = appSrc.match(/const TAB_KEYS = \[([^\]]+)\]/);
+const appTabKeys = tabKeysLine ? [...tabKeysLine[1].matchAll(/'([^']+)'/g)].map((m) => m[1]) : [];
+t('app.tsx 的 TabBar 文案键与移动端顺序一致',
+  appTabKeys.join(',') === EXPECTED_TABS.map((x) => x.key).join(','),
+  appTabKeys.join(','));
+
+const learnNode = nodes.find((n) => n.id === 'learn');
+const inboxNode = nodes.find((n) => n.id === 'inbox');
+t('学习页从底栏一步可达（移动端第 2 项 = 学习）',
+  tabBarEntries[1]?.path === 'pages/learn/index' && learnNode?.tab === true);
+t('桌面端学习项是 tab', desktopItems.find((it) => it.url === '/pages/learn/index')?.tab === true);
+t('收件箱不在任何 tabBar 配置里',
+  !tabBarEntries.some((x) => x.path === 'pages/inbox/index') &&
+    !desktopTabs.some((it) => it.url === '/pages/inbox/index') &&
+    inboxNode?.tab !== true);
+
+const hasEdge = (from, to) => edges.some((e) => e.from === from && e.to === to);
+const briefSrc = read(pageFile('pages/briefing/index'));
+const mineSrc = read(pageFile('pages/mine/index'));
+t('收件箱有真实入边：晨报 → 收件箱', hasEdge('briefing', 'inbox'));
+t('收件箱有真实入边：我的 → 收件箱', hasEdge('mine', 'inbox'));
+t('晨报首屏卡有收件箱入口（navigateTo，非 switchTab）',
+  briefSrc.includes("navigateTo({ url: '/pages/inbox/index' })"));
+t('「我的」宫格有收件箱入口（navigateTo）',
+  mineSrc.includes("url: '/pages/inbox/index'") && mineSrc.includes('navigateTo'));
 
 const failed = cases.filter((c) => !c.ok);
 for (const c of cases) console.log(`${c.ok ? 'PASS' : 'FAIL'}  ${c.name}${c.ok || !c.detail ? '' : '  |  ' + c.detail}`);

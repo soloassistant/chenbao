@@ -15,9 +15,10 @@ export const STORAGE_KEY = 'app-lang';
 /** 核心界面级文案字典（AI 对话内容/晨报正文由大模型生成，不参与翻译） */
 const zh = {
   'tab.briefing': '晨报',
+  'tab.learn': '学习',
   'tab.inbox': '收件箱',
   'tab.hotspot': '热点',
-  'tab.calendar': '日历',
+  'tab.calendar': '日程',
   'tab.mine': '我的',
 
   'app.title': '私人晨报助理',
@@ -212,6 +213,7 @@ const zh = {
   'mine.signOutConfirmTitle': '退出登录？',
   'mine.signOutConfirmContent': '退出后需重新验证才能进入；本地缓存保留，云端数据不会被删除。',
   'mine.signOutConfirmOk': '退出',
+  'mine.gridInbox': '收件箱',
   'mine.gridLedger': '记账',
   'mine.gridShopping': '购物清单',
   'mine.gridSxm': '省心买',
@@ -717,7 +719,7 @@ const zh = {
   'briefing.navToday': '今日',
   'briefing.navInbox': '收件箱',
   'briefing.navHot': '热点',
-  'briefing.navCalendar': '日历',
+  'briefing.navCalendar': '日程',
   'briefing.navMine': '我的',
   'briefing.navTrade': '行情',
   'briefing.helpers': '快捷入口',
@@ -1321,7 +1323,7 @@ const zh = {
 
   /* ---- v1.2 · 排班先提议后执行（S-01~S-04）---- */
   'plan.cardTitle': '📅 排班方案 · {n} 项待你确认',
-  'plan.cardHint': 'AI 已为你调整以下安排，勾选后才会写入日历',
+  'plan.cardHint': 'AI 已为你调整以下安排，勾选后才会写入日程',
   'plan.noBufferNote': '部分时段已排满，以下条目未保留 10 分钟间隙',
   'plan.approveAll': '全部批准 ({n})',
   'plan.approveChecked': '仅批准选中项 ({n})',
@@ -1498,7 +1500,7 @@ const zh = {
   'hotkeys.goBriefing': '去晨报',
   'hotkeys.goInbox': '去收件箱',
   'hotkeys.goHotspot': '去热点',
-  'hotkeys.goCalendar': '去日历',
+  'hotkeys.goCalendar': '去日程',
   'hotkeys.goMine': '去我的',
   'hotkeys.groupGeneral': '通用',
   'hotkeys.groupNavigate': '跳转',

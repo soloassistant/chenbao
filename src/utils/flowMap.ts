@@ -14,8 +14,9 @@ import Taro from '@tarojs/taro';
  *    并且有门禁（.tools/verify-flow-links.mjs）盯着它不许烂掉。
  *
  * 口径纪律：
- *   · tabBar 页（briefing/inbox/library/calendar/mine）必须用 switchTab，
+ *   · tabBar 页（briefing/learn/library/calendar/mine）必须用 switchTab，
  *     navigateTo 到 tab 页在小程序端会失败 ⇒ tab 标记不能省。
+ *     收件箱 2026-12-05 已从 Tab 降级为普通页（只能用 navigateTo）。
  *   · 图里的边必须**在代码里真的能跳**（门禁逐条核对路由字符串）。
  */
 
@@ -67,7 +68,8 @@ const N = (
 export const FLOW_NODES: FlowNode[] = [
   // ── 今日 ──
   N('briefing', '/pages/briefing/index', 'today', 'flow.node.briefing', true),
-  N('inbox', '/pages/inbox/index', 'today', 'flow.node.inbox', true),
+  // 收件箱降级为普通页：入边来自晨报首屏卡与「我的」，出边仍保留。
+  N('inbox', '/pages/inbox/index', 'today', 'flow.node.inbox'),
   N('library', '/pages/library/index', 'today', 'flow.node.library', true),
   N('calendar', '/pages/calendar/index', 'today', 'flow.node.calendar', true),
   N('mine', '/pages/mine/index', 'today', 'flow.node.mine', true),
@@ -81,7 +83,7 @@ export const FLOW_NODES: FlowNode[] = [
   N('login', '/pages/login/index', 'today', 'flow.node.login'),
 
   // ── 学习 ──
-  N('learn', '/pages/learn/index', 'learn', 'flow.node.learn'),
+  N('learn', '/pages/learn/index', 'learn', 'flow.node.learn', true),
   N('learnDetail', '/pages/learnDetail/index', 'learn', 'flow.node.learnDetail'),
   N('learnWords', '/pages/learnWords/index', 'learn', 'flow.node.learnWords'),
   N('learnCommunity', '/pages/learnCommunity/index', 'learn', 'flow.node.learnCommunity'),
@@ -129,10 +131,12 @@ export const FLOW_EDGES: FlowEdge[] = [
   E('library', 'membership'),
   E('library', 'mine'),
 
-  // ── 今日层：日历 / 收件箱 的出链（断点②③）──
+  // ── 今日层：日程 / 收件箱 的出链（断点②③）──
   E('calendar', 'learn'),
   E('calendar', 'ledger'),
   E('calendar', 'briefing'),
+  // 收件箱降级后必须有真实入边：「我的」宫格（晨报首屏卡那条在今日层总入口里）。
+  E('mine', 'inbox'),
   E('inbox', 'ledger'),
   E('inbox', 'shopping'),
   E('inbox', 'briefing'),
