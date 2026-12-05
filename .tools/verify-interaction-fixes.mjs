@@ -1370,7 +1370,15 @@ if (typeof feedMod.feedRetryDelay === 'function') {
   const missing = fs.readdirSync(dir).filter((n) => {
     if (n === 'trade') return false;
     const f = path.join(dir, n, 'index.tsx');
-    return fs.existsSync(f) && !fs.readFileSync(f, 'utf8').includes('themeModeClass');
+    if (!fs.existsSync(f)) return false;
+    const src = fs.readFileSync(f, 'utf8');
+    if (src.includes('themeModeClass')) return false;
+    // v4 IA 合并后的旧路由：默认导出只是 redirectTo 转发壳（papers / questionBankImport /
+    // questionBankAnswer / mockExamResult 等），自己渲染 `<View />` 后立刻转走，
+    // 不产生可见页面根 ⇒ 主题类由宿主 questionBank 承担，不该按独立页要求。
+    const redirectShell =
+      /export default function \w+Page\(\)/.test(src) && /redirectTo\s*\(/.test(src);
+    return !redirectShell;
   });
   ok('M81 除 trade 外所有页面根都挂 themeModeClass', missing.length === 0);
 }
@@ -1748,6 +1756,28 @@ if (typeof feedMod.feedRetryDelay === 'function') {
   }
 
 
+
+  /* M108（2026-12-05）：题库页内「切到答题」的滚动复位 / 返回还原 / 来源丢失。
+     用户实测两处回归：
+       ① 从长列表点题 → 答案视图停在列表滚过的位置（`.page` 是窗口滚动，没复位）；
+       ② 从错题本重做 → 返回固定回「我的题库」，丢了来源段。 */
+  {
+    const bank = read('src/pages/questionBank/index.tsx');
+    const enter = /const enterAnswer = useCallback\(\(id: string\) => \{([\s\S]*?)\n  \}, \[\]\);/.exec(bank);
+    const enterBody = enter ? enter[1] : '';
+    ok('M108a 进入答题前记下列表滚动位置（返回时才有得还原）',
+      /listScrollTop\.current = readWindowScrollTop\(\)/.test(enterBody));
+    ok('M108b 切到答题视图时把页面滚到顶部（Taro.pageScrollTo scrollTop 0）',
+      /void Taro\.pageScrollTo\(\{ scrollTop: 0, duration: 0 \}\)/.test(enterBody));
+
+    const back = /const backFromAnswer = useCallback\(\(\) => \{([\s\S]*?)\n  \}, \[\]\);/.exec(bank);
+    const backBody = back ? back[1] : '';
+    ok('M108d 返回列表时还原进入前的滚动位置',
+      /void Taro\.pageScrollTo\(\{ scrollTop: listScrollTop\.current, duration: 0 \}\)/.test(backBody));
+
+    ok('M108f 答题视图的返回接到 backFromAnswer',
+      /<QuestionBankAnswerView[^>]*onBack=\{backFromAnswer\}/.test(bank));
+  }
 
   console.log(`\nPASS ${pass} / FAIL ${fail}（共 ${pass + fail} 条断言）`);
 process.exit(fail === 0 ? 0 : 1);

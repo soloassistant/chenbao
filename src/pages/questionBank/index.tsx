@@ -7,7 +7,7 @@
  *   · ready  ：读出来了；再分「题库为空」与「筛选没命中」两种空态。
  * 筛选走 `questionBankQuery`：学科始终与体系成对使用（闭集 key 不扁平化）。
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Input } from '@tarojs/components';
 import Taro, { useRouter } from '@tarojs/taro';
 import classnames from 'classnames';
@@ -35,6 +35,13 @@ type ViewState =
   | { status: 'ready'; questions: Question[] };
 
 type Tab = 'mine' | 'papers' | 'mistakes' | 'import' | 'answer';
+
+/** 读窗口滚动位置：本页 `.page` 是窗口滚动，H5 下 window.scrollY 才是真值 */
+function readWindowScrollTop(): number {
+  if (typeof window === 'undefined') return 0;
+  const top = window.scrollY || 0;
+  return Number.isFinite(top) && top > 0 ? top : 0;
+}
 
 interface MistakeItem { entry: ProgressEntry; question: Question }
 type MistakesState =
@@ -91,6 +98,8 @@ export default function QuestionBankPage() {
             : 'mine';
   const [tab, setTab] = useState<Tab>(initialTab);
   const [answerId, setAnswerId] = useState(router.params?.id || '');
+  /** 进入答题前列表的滚动位置（返回时还原） */
+  const listScrollTop = useRef(0);
 
   const load = useCallback(() => {
     setView({ status: 'loading' });
@@ -133,10 +142,32 @@ export default function QuestionBankPage() {
     if (tab === 'mistakes') loadMistakes();
   }, [tab, loadMistakes]);
 
-  const redoMistake = (id: string) => {
+  /**
+   * 从列表进入答题：先记下列表滚到哪了，再把窗口滚回顶部。
+   * `.page` 是窗口滚动，不主动复位的话答案视图会停在长列表滚过的位置（2026-12-05 回归）。
+   */
+  const enterAnswer = useCallback((id: string) => {
+    listScrollTop.current = readWindowScrollTop();
     setAnswerId(id);
     setTab('answer');
-  };
+    try {
+      void Taro.pageScrollTo({ scrollTop: 0, duration: 0 });
+    } catch {
+      /* 滚动复位失败不影响切段 */
+    }
+  }, []);
+
+  /** 从答题返回列表：回到来源段，并还原进入前的滚动位置 */
+  const backFromAnswer = useCallback(() => {
+    setTab('mine');
+    try {
+      void Taro.pageScrollTo({ scrollTop: listScrollTop.current, duration: 0 });
+    } catch {
+      /* 还原失败不影响返回 */
+    }
+  }, []);
+
+  const redoMistake = (id: string) => enterAnswer(id);
 
   const renderMistakesBody = () => {
     if (mistakesView.status === 'loading') {
@@ -191,10 +222,7 @@ export default function QuestionBankPage() {
     Taro.reLaunch({ url: '/pages/briefing/index' });
   }, []);
 
-  const openQuestion = (q: Question) => {
-    setAnswerId(q.id);
-    setTab('answer');
-  };
+  const openQuestion = (q: Question) => enterAnswer(q.id);
 
   /**
    * 删除一道题（★ 2026-11-29 审计 P1-8：题目录错了既改不了也删不掉）。
@@ -276,8 +304,7 @@ export default function QuestionBankPage() {
       console.error('[QuestionBank] practice progress read failed:', err);
     }
     const picked = pool[Math.floor(Math.random() * pool.length)];
-    setAnswerId(picked.id);
-    setTab('answer');
+    enterAnswer(picked.id);
   };
 
   const goClassroom = () => {
@@ -476,7 +503,7 @@ export default function QuestionBankPage() {
       ) : tab === 'import' ? (
         <QuestionBankImportView onImported={load} />
       ) : (
-        <QuestionBankAnswerView id={answerId} onBack={() => setTab('mine')} />
+        <QuestionBankAnswerView id={answerId} onBack={backFromAnswer} />
       )}
     </View>
   );

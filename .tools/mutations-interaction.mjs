@@ -211,5 +211,21 @@ export default [
       from: "'items（该组下的资讯条目，每条含 text ≤40 字、source，以及 ref 填该条依据的素材编号（1-' + LLM_MATERIAL_WINDOW + '）——与 ① 的 items 同一套编号）。'",
       to: "'items（该组下的资讯条目，每条含 text ≤40 字与 source）。'",
       cmd: 'node .tools/verify-interaction-fixes.mjs'
+    },
+    {
+      // M108 组（2026-12-05）：从长列表切到答题不再复位 ⇒ 答案视图停在列表滚过的位置
+      label: '题库切到答题时不再复位滚动（答案视图停在半截）',
+      file: 'src/pages/questionBank/index.tsx',
+      from: '      void Taro.pageScrollTo({ scrollTop: 0, duration: 0 });',
+      to: '      /* MUT: 切段不复位滚动 */',
+      cmd: 'node .tools/verify-interaction-fixes.mjs'
+    },
+    {
+      // M108 组：返回列表不再还原位置 ⇒ 用户每次都要重新滚回刚才那一题
+      label: '从答题返回列表不再还原滚动位置',
+      file: 'src/pages/questionBank/index.tsx',
+      from: '      void Taro.pageScrollTo({ scrollTop: listScrollTop.current, duration: 0 });',
+      to: '      /* MUT: 返回不还原滚动位置 */',
+      cmd: 'node .tools/verify-interaction-fixes.mjs'
     }
   ];
