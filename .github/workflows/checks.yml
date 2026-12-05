@@ -694,6 +694,12 @@ jobs:
         # 判别力自证：LEARN_SRC=<改动前的 src> 跑同一脚本必须 FAIL
         run: npm run verify:learn-textbook-modules
 
+      - name: 学习线 IA 收敛门禁（导航页 6 / 合并壳转发 / 深度基线）
+        # 守 v4 学习 IA：5 个旧路由必须保留 redirectTo 壳但不计导航页，
+        # 学习域导航页数 = 6，保留页深度不退化，且无指向已合并页的残留入口。
+        # 纯静态读源码，零网络，可安全进 CI。
+        run: npm run verify:learn-ia
+
       - name: 数据库迁移门禁（v12：RLS / DDL / 幂等 / 列一致性）
         run: npm run verify:db-migrations
 
