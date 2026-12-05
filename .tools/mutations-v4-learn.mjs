@@ -13,5 +13,13 @@ export default [
     from: "openPage('/pages/questionBank/index?view=papers')",
     to: "openPage('/pages/papers/index')",
     cmd: 'node .tools/verify-learn-ia.mjs'
+  },
+  {
+    // 2026-12-05：交卷回退到旧成绩路由 ⇒ test:mock-exam 必须变红
+    label: '模拟考交卷跳回旧成绩路由（mockExamResult）',
+    file: 'src/pages/mockExam/index.tsx',
+    from: 'Taro.redirectTo({ url: `/pages/mockExam/index?view=result&id=${plan.id}` })',
+    to: 'Taro.redirectTo({ url: `/pages/mockExamResult/index?id=${plan.id}` })',
+    cmd: 'node .tools/test-mock-exam.mjs'
   }
 ];

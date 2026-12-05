@@ -195,6 +195,7 @@ const Taro = {
   showToast: () => Promise.resolve(),
   getCurrentPages: () => []
 };
+export const useRouter = () => ({ params: globalThis.__ROUTER__ || {} });
 export default Taro;
 `;
 const COMPONENTS_STUB = `
@@ -242,6 +243,12 @@ export const resolvePaperTiming = () => ({ startedAt: Date.now(), left: 5400, ph
 export const savePaperExamSession = () => true;
 `;
 const PAPER_AI_STUB = `export async function gradeWrittenWithAi() { return { ok: false, reason: 'ai-unavailable' }; }`;
+/* 成绩视图会静态引入错题讲解；这里只验「交卷后进入成绩视图」，不触发模型调用 */
+const MOCK_REVIEW_STUB = `
+export function loadStoredReview() { return null; }
+export function reviewWrongAnswers() { return Promise.resolve({ ok: false, reason: 'ai-unavailable' }); }
+export function saveStoredReview() {}
+`;
 const APP_STORAGE_STUB = `
 const mem = (globalThis.__STORE__ = globalThis.__STORE__ || new Map());
 const unwrap = (raw) => {
@@ -262,7 +269,8 @@ const PAGE_STUBS = {
   '@/store/language': LANGUAGE_STUB, '@/store/theme': THEME_STUB,
   '@/data/questionBankQuery': BANK_STUB, '@/data/questionBankRepo': REPO_STUB,
   '@/services/paperGen': PAPERGEN_STUB, '@/services/paperExam': PAPER_EXAM_STUB,
-  '@/services/paperAiGrading': PAPER_AI_STUB, '@/utils/appStorage': APP_STORAGE_STUB,
+  '@/services/paperAiGrading': PAPER_AI_STUB, '@/services/mockReview': MOCK_REVIEW_STUB,
+  '@/utils/appStorage': APP_STORAGE_STUB,
   '@/utils/a11y': A11Y_STUB, '@/utils/externalLink': EXTERNAL_STUB
 };
 function pageStubPlugin() {
@@ -385,7 +393,8 @@ import { appStorage } from '@/utils/appStorage';
   ok(good.multiActive === 2, `多选两项可同时选中（active=${good.multiActive}）`);
   ok(good.fillCount === 2, `填空按空位渲染输入框（${good.fillCount} 个）`);
   ok(await submit(), '交卷按钮可达');
-  ok(/pages\/mockExamResult/.test(String(globalThis.__REDIRECT__ || '')), '交卷进入成绩单同一链路');
+  const redirect = String(globalThis.__REDIRECT__ || '');
+  ok(/\/pages\/mockExam\/index\?view=result/.test(redirect), '交卷进入成绩视图（mockExam?view=result）');
   const s1 = api.readSession();
   ok(!!s1, '交卷后写入会话（可判分）');
   if (s1) {
@@ -393,7 +402,18 @@ import { appStorage } from '@/utils/appStorage';
     ok(r1.correctCount === 2, `多选全对 + 填空归一化后都判对（${r1.correctCount}/2）`);
     ok(r1.details.every((d) => d.correct), '逐题 correct 与单选口径一致（布尔）');
   }
+  /* 按交卷跳转的目标参数重新挂载：必须进入成绩视图（不是重新组卷开考） */
+  const resultParams = Object.fromEntries(new URLSearchParams(redirect.split('?')[1] || ''));
   await api.act(async () => { root.unmount(); });
+  globalThis.__ROUTER__ = resultParams;
+  root = await mount();
+  ok(
+    container.textContent.includes('mock.resultTitle'),
+    '交卷后进入成绩视图（成绩单已渲染）',
+    container.textContent.slice(0, 80)
+  );
+  await api.act(async () => { root.unmount(); });
+  globalThis.__ROUTER__ = { examSystem: 'alevel', subject: 'mathematics', tags: 'integration' };
   globalThis.__REDIRECT__ = '';
   root = await mount();
   const bad = await answerAll({ multi: ['alpha'], fill: ['x=2', 'y=4'] });
