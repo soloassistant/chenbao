@@ -1033,6 +1033,8 @@ const zh = {
   'search.empty': '输入关键词，找回你存过的任何东西',
   'search.placeholder': '搜索日程、待办、收藏…',
   'search.found': '已找到「{q}」',
+  'search.backToResults': '返回搜索结果',
+  'search.focusMissing': '没找到这条内容，可能已被删除或修改',
   'search.noResult': '没有找到与「{q}」相关的内容',
   'search.groupEvents': '📅 日程 · {n}',
   'search.groupTodos': '✅ 待办 · {n}',

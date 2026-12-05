@@ -984,6 +984,8 @@ export const en: Record<LangKey, string> = {
   'search.empty': 'Search to find anything you saved',
   'search.placeholder': 'Search schedule, to-dos, saved…',
   'search.found': 'Found "{q}"',
+  'search.backToResults': 'Back to search results',
+  'search.focusMissing': 'That item could not be found; it may have been deleted or changed',
   'search.noResult': 'No results for "{q}"',
   'search.groupEvents': '📅 Schedule · {n}',
   'search.groupTodos': '✅ To-dos · {n}',
