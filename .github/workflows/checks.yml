@@ -606,8 +606,9 @@ jobs:
         run: npm run verify:interaction
 
       - name: 首屏密度门禁（G-density）
-        # 读仓库根 report/ia-target.json（评审侧产物）判定首屏字数 / 可点数与登记例外。
-        # 默认路径由脚本自身位置推导（不依赖 cwd）；缺文件时给出可读错误并 exit 2。
+        # 读仓库根 docs/ia-target.json 判定首屏字数 / 可点数与登记例外，
+        # 并用 .tools/fixtures/density-capture-390x844.json 校验 390×844 首屏元素快照。
+        # 默认路径由脚本自身位置推导（不依赖 cwd）；缺文件 / 参数不合法时给出可读错误并 exit 2。
         run: npm run verify:page-density
 
       - name: 主干流程门禁（338 条）

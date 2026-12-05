@@ -3,18 +3,85 @@
  * verify-page-density.mjs —— 首屏密度门禁（G-density）
  * 口径：固定底栏 5 个可点不计入内容可点（tabBarDelta.current 的 Tab 页统一扣 5）；内容选择器按 contentSelectors390 单列扣除
  * （依据「点击后是否改变路由」）。规则：无例外页 ≤200 字/≤12 可点；存量超标页须登记 notFixedByNewPages；例外只能收紧。
- * 用法：node .tools/verify-page-density.mjs [ia-target.json] | --self-test
- *   未给路径时默认读「仓库根/report/ia-target.json」（由脚本自身位置推导，不依赖 cwd）；
- *   也可用环境变量 IA_TARGET_FILE / PAGE_DENSITY_IA 覆盖。
+ *
+ * 用法：
+ *   node .tools/verify-page-density.mjs                        # 默认读仓库根 docs/ia-target.json
+ *   node .tools/verify-page-density.mjs <ia-target.json>       # 指定基线
+ *   node .tools/verify-page-density.mjs --capture <采集.json>  # 同时校验 390x844 首屏元素快照
+ *   node .tools/verify-page-density.mjs --capture=<采集.json>  # 同上（两种写法等价）
+ *   node .tools/verify-page-density.mjs --self-test            # 判据自检
+ *   --snapshot <path>      覆盖快照位置（默认 .tools/fixtures/density-snapshot-390x844.json）
+ *   --update-snapshot      显式更新快照（必须同时给 --capture）
+ *
+ * 约定：默认路径由脚本自身位置推导，不依赖 cwd；环境变量 IA_TARGET_FILE / PAGE_DENSITY_IA 可覆盖。
+ *      出现 --capture 但取不到有效路径、或路径不存在/不是数组，一律 exit 2（不静默跳过）。
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const DEFAULT_IA = path.join(HERE, '..', 'report', 'ia-target.json');
+const DEFAULT_IA = path.join(HERE, '..', 'docs', 'ia-target.json');
+const DEFAULT_SNAPSHOT = path.join(HERE, 'fixtures', 'density-snapshot-390x844.json');
 const TAB_BAR = 5;
+const SNAPSHOT_VP = '390x844';
 const clone = (o) => JSON.parse(JSON.stringify(o));
+
+// ── 首屏元素快照（G-density 的 golden）──────────────────────────────────────
+// 口径从「数文字 / 数可点」升级为「390×844 下首屏元素的块顺序 + 块高度 + 块内可点数」：
+// 只改文案不改版式时数字会动、快照不动；改版式（块变高/换顺序/塞控件）则快照 diff 变红。
+// 快照必须显式更新（--update-snapshot），否则任何漂移都按失败处理。
+function blockName(sel) {
+  const m = String(sel || '').match(/index-module__([A-Za-z0-9_]+?)___/);
+  return m ? m[1] : (String(sel || '').split(/[\s.>#]/)[0] || '?');
+}
+
+function buildSnapshot(cap) {
+  const pages = {};
+  for (const p of cap) {
+    const m = p.metrics;
+    if (!m || !m.firstScreen) continue;
+    const sorted = (m.clickables || [])
+      .filter((c) => c.first)
+      .slice()
+      .sort((a, b) => (a.y - b.y) || (a.h - b.h) || String(a.sel).localeCompare(String(b.sel)));
+    const blocks = [];
+    for (const c of sorted) {
+      const top = Number(c.y) || 0;
+      const h = Number(c.h) || 0;
+      const name = blockName(c.sel);
+      const last = blocks[blocks.length - 1];
+      if (!last || last.name !== name) {
+        blocks.push({ order: blocks.length, name, top, bottom: top + h, clickables: 0 });
+      }
+      const b = blocks[blocks.length - 1];
+      b.bottom = Math.max(b.bottom, top + h);
+      b.clickables++;
+    }
+    pages[p.page] = {
+      firstScreenClickables: m.firstScreen.clickables,
+      blocks: blocks.map((b) => ({ order: b.order, name: b.name, height: +(b.bottom - b.top).toFixed(1), clickables: b.clickables })),
+    };
+  }
+  return { viewport: SNAPSHOT_VP, pages };
+}
+
+function diffSnapshot(want, got) {
+  const wp = want.pages || {};
+  const gp = got.pages || {};
+  for (const name of [...new Set([...Object.keys(wp), ...Object.keys(gp)])].sort()) {
+    if (JSON.stringify(wp[name]) === JSON.stringify(gp[name])) continue;
+    const fmt = (p) => (p && p.blocks ? p.blocks.map((b) => `${b.name}:${b.height}px×${b.clickables}可点`).join(' | ') : '(缺页)');
+    return `页 ${name} 不一致\n    快照: ${fmt(wp[name])}\n    实测: ${fmt(gp[name])}`;
+  }
+  return '';
+}
+
+// 一人读友好的稳定格式：一页一行。整体 diff 只在变化的页上出现，不会因格式化膨胀。
+function formatSnapshot(s) {
+  const lines = Object.keys(s.pages).sort().map((k) => `    ${JSON.stringify(k)}: ${JSON.stringify(s.pages[k])}`);
+  return `{\n  "viewport": ${JSON.stringify(s.viewport)},\n  "pages": {\n${lines.join(',\n')}\n  }\n}\n`;
+}
 
 function evaluate(ia) {
   const budget = ia.budget || {};
@@ -91,38 +158,183 @@ function printReport(ia, result) {
   console.log(`\n页数 ${result.rows.length}；存量登记 ${result.rows.filter((r) => r.verdict === '存量登记').length}；失败 ${result.failures.length}`);
 }
 
-const args = process.argv.slice(2);
-const cliPath = args.find((a) => !a.startsWith('--'));
-const envPath = process.env.IA_TARGET_FILE || process.env.PAGE_DENSITY_IA || '';
-const iaPath = path.resolve(cliPath || envPath || DEFAULT_IA);
-// 缺文件给出可读的定位与覆盖方式（而不是 readFileSync 的堆栈）。
-// 放在 --self-test 之前：自检也要读同一份基线，不能让自检先崩在堆栈里。
-if (!fs.existsSync(iaPath)) {
-  console.error('✗ 找不到密度基线 ia-target.json');
-  console.error(`  使用路径: ${iaPath}`);
-  if (!cliPath && !envPath) console.error(`  默认路径: ${DEFAULT_IA}（由脚本位置推导的仓库根 report/）`);
-  console.error('  用法: node .tools/verify-page-density.mjs [ia-target.json]');
-  console.error('        或设环境变量 IA_TARGET_FILE=<ia-target.json 的路径>');
+// ── 参数解析：--k=v 与 --k v 两种写法都支持 ──────────────────────────────────
+// 老版本只认 `--capture=<path>`，`--capture <path>` 会解析成 null 并静默不跑；
+// 且 `args.find(a => !a.startsWith('--'))` 会把 `--capture` 的路径误当成 ia 位置参数。
+const argv = process.argv.slice(2);
+const opts = { ia: null, capture: null, snapshot: null, selfTest: false, updateSnapshot: false };
+const parseErrors = [];
+for (let i = 0; i < argv.length; i++) {
+  const a = argv[i];
+  if (a === '--self-test') { opts.selfTest = true; continue; }
+  if (a === '--update-snapshot') { opts.updateSnapshot = true; continue; }
+  if (a === '--capture' || a === '--snapshot') {
+    const v = argv[i + 1];
+    if (!v || v.startsWith('--')) parseErrors.push(`${a} 需要一个路径参数`);
+    else { opts[a.slice(2)] = v; i++; }
+    continue;
+  }
+  if (a.startsWith('--capture=')) {
+    const v = a.slice('--capture='.length);
+    if (!v) parseErrors.push('--capture 的路径为空');
+    else opts.capture = v;
+    continue;
+  }
+  if (a.startsWith('--snapshot=')) {
+    const v = a.slice('--snapshot='.length);
+    if (!v) parseErrors.push('--snapshot 的路径为空');
+    else opts.snapshot = v;
+    continue;
+  }
+  if (a.startsWith('--')) { parseErrors.push(`未知参数: ${a}`); continue; }
+  if (opts.ia === null) opts.ia = a;
+  else parseErrors.push(`多余的位置参数: ${a}`);
+}
+if (parseErrors.length) {
+  console.error('✗ 参数解析失败：');
+  for (const e of parseErrors) console.error('  - ' + e);
+  console.error('  用法: node .tools/verify-page-density.mjs [ia-target.json] [--capture <采集.json>] [--self-test]');
   process.exit(2);
 }
-const ia = JSON.parse(fs.readFileSync(iaPath, 'utf8'));
-if (args.includes('--self-test')) {
-  const base = ia;
+
+const envPath = process.env.IA_TARGET_FILE || process.env.PAGE_DENSITY_IA || '';
+const iaPath = path.resolve(opts.ia || envPath || DEFAULT_IA);
+const capturePath = opts.capture ? path.resolve(opts.capture) : null;
+const snapshotPath = path.resolve(opts.snapshot || DEFAULT_SNAPSHOT);
+
+if (opts.updateSnapshot && !capturePath) {
+  console.error('✗ --update-snapshot 需要同时提供 --capture <采集.json>');
+  process.exit(2);
+}
+if (capturePath && !fs.existsSync(capturePath)) {
+  console.error(`✗ 找不到采集 JSON: ${capturePath}`);
+  process.exit(2);
+}
+
+function readCapture() {
+  let cap;
+  try {
+    cap = JSON.parse(fs.readFileSync(capturePath, 'utf8'));
+  } catch (e) {
+    console.error(`✗ 采集 JSON 解析失败: ${capturePath}\n  ${e.message}`);
+    process.exit(2);
+  }
+  if (!Array.isArray(cap)) {
+    console.error(`✗ 采集 JSON 顶层必须是数组: ${capturePath}`);
+    process.exit(2);
+  }
+  return cap;
+}
+
+function runSnapshot(update) {
+  const actual = buildSnapshot(readCapture());
+  if (update) {
+    fs.mkdirSync(path.dirname(snapshotPath), { recursive: true });
+    fs.writeFileSync(snapshotPath, formatSnapshot(actual), 'utf8');
+    console.log(`快照已更新：${snapshotPath}（${Object.keys(actual.pages).length} 页，${SNAPSHOT_VP}）`);
+    return true;
+  }
+  if (!fs.existsSync(snapshotPath)) {
+    console.error(`✗ 缺快照：${snapshotPath}\n  显式生成：node .tools/verify-page-density.mjs --capture ${capturePath} --update-snapshot`);
+    return false;
+  }
+  const diff = diffSnapshot(JSON.parse(fs.readFileSync(snapshotPath, 'utf8')), actual);
+  if (diff) {
+    console.error(`✗ 首屏元素快照漂移（${SNAPSHOT_VP}）：\n  ${diff}\n  确认改动符合预期后显式更新：--update-snapshot`);
+    return false;
+  }
+  console.log(`PASS 首屏元素快照一致（${SNAPSHOT_VP}，${Object.keys(actual.pages).length} 页）`);
+  return true;
+}
+
+// ── ia-target.json 内容校验（防「任何 JSON 都 exit 0」的假绿）──────────────────
+function validateIa(ia) {
+  if (!ia || typeof ia !== 'object' || Array.isArray(ia)) return ['顶层必须是对象'];
+  const errs = [];
+  const b = ia.budget;
+  if (!b || typeof b !== 'object' || Array.isArray(b)) {
+    errs.push('缺少 budget 对象');
+  } else {
+    if (!Number.isInteger(b.firstScreenChars) || b.firstScreenChars < 50 || b.firstScreenChars > 1000) {
+      errs.push(`budget.firstScreenChars 必须是 50..1000 的整数，实际: ${JSON.stringify(b.firstScreenChars)}`);
+    }
+    if (!(typeof b.firstScreenClickables === 'number' && Number.isFinite(b.firstScreenClickables) && b.firstScreenClickables > 0)) {
+      errs.push(`budget.firstScreenClickables 必须是正数，实际: ${JSON.stringify(b.firstScreenClickables)}`);
+    }
+  }
+  if (!Array.isArray(ia.pages) || ia.pages.length === 0) {
+    errs.push('pages 必须是非空数组');
+  } else {
+    ia.pages.forEach((p, i) => {
+      if (!p || typeof p !== 'object' || Array.isArray(p) || typeof p.route !== 'string' || p.route.trim() === '') {
+        errs.push(`pages[${i}] 缺少非空 route 字符串`);
+      }
+    });
+  }
+  return errs;
+}
+
+function readIa() {
+  if (!fs.existsSync(iaPath)) {
+    console.error('✗ 找不到密度基线 ia-target.json');
+    console.error(`  使用路径: ${iaPath}`);
+    if (!opts.ia && !envPath) console.error(`  默认路径: ${DEFAULT_IA}（由脚本位置推导的仓库根 docs/）`);
+    console.error('  用法: node .tools/verify-page-density.mjs [ia-target.json]');
+    console.error('        或设环境变量 IA_TARGET_FILE=<ia-target.json 的路径>');
+    process.exit(2);
+  }
+  let ia;
+  try {
+    ia = JSON.parse(fs.readFileSync(iaPath, 'utf8'));
+  } catch (e) {
+    console.error(`✗ ia-target.json 解析失败: ${iaPath}\n  ${e.message}`);
+    process.exit(2);
+  }
+  const errs = validateIa(ia);
+  if (errs.length) {
+    console.error(`✗ ia-target.json 内容不合法: ${iaPath}`);
+    for (const e of errs) console.error('  - ' + e);
+    process.exit(2);
+  }
+  return ia;
+}
+
+if (opts.updateSnapshot) {
+  process.exit(runSnapshot(true) ? 0 : 2);
+}
+if (capturePath && !opts.selfTest && !runSnapshot(false)) process.exit(1);
+
+const ia = readIa();
+
+if (opts.selfTest) {
   const cases = [
     ['塞爆热点页', (d) => { d.densityBaseline.values['pages/library/index'].clickables390 += 20; }],
-    ['把某页基线改大', (d) => { d.densityBaseline.values['pages/trade/index'].clickables390 += 1; }],
+    ['把某页基线改大', (d) => { d.densityBaseline.values['pages/trade/index'].chars390 = 260; }],
     ['新页例外无理由', (d) => { d.budget.exceptions.find((x) => x.route === 'pages/allFeatures/index').why = ''; }]
   ];
   let bad = 0;
   for (const [name, mutate] of cases) {
-    const d = clone(base);
+    const d = clone(ia);
     mutate(d);
     const { failures } = evaluate(d);
     if (!failures.length) bad++;
     console.log(`${failures.length ? 'PASS' : 'FAIL'} ${name} ⇒ ${failures[0] || '没变红'}`);
   }
+  // 快照判别力：把任意块高度 +1 ⇒ 必须判为漂移（证明 golden 不是摆设）
+  if (capturePath) {
+    const snap = buildSnapshot(readCapture());
+    const mutated = clone(snap);
+    const first = Object.keys(mutated.pages)[0];
+    if (first && mutated.pages[first].blocks[0]) {
+      mutated.pages[first].blocks[0].height += 1;
+      const d = diffSnapshot(snap, mutated);
+      if (!d) bad++;
+      console.log(`${d ? 'PASS' : 'FAIL'} 快照变异（${first} 块高度 +1）⇒ ${d ? '变红' : '没变红'}`);
+    }
+  }
   process.exit(bad ? 1 : 0);
 }
+
 const result = evaluate(ia);
 printReport(ia, result);
 if (result.failures.length) {

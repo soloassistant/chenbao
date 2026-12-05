@@ -1,0 +1,31 @@
+{
+  "budget": {
+    "firstScreenChars": 200,
+    "firstScreenClickables": 12,
+    "exceptions": [
+      {
+        "route": "pages/allFeatures/index",
+        "why": "全部功能聚合页，入口天然多，按功能分组展示无法再收窄",
+        "firstScreenClickables": 8
+      }
+    ]
+  },
+  "tabBarDelta": {
+    "current": ["pages/briefing/index", "pages/library/index"]
+  },
+  "pages": [
+    { "route": "pages/briefing/index" },
+    { "route": "pages/library/index" },
+    { "route": "pages/trade/index" },
+    { "route": "pages/allFeatures/index", "status": "new" }
+  ],
+  "densityBaseline": {
+    "values": {
+      "pages/briefing/index": { "chars390": 180, "clickables390": 10, "contentSelectors390": 0 },
+      "pages/library/index": { "chars390": 150, "clickables390": 9, "contentSelectors390": 0 },
+      "pages/trade/index": { "chars390": 120, "clickables390": 8, "contentSelectors390": 0 }
+    }
+  },
+  "notFixedByNewPages": [],
+  "mergeAllowance": { "items": [] }
+}
