@@ -443,6 +443,34 @@
     align-items: center;
   }
 
+  /* 图表设置：默认态只占 1 个按钮；展开的面板浮在图表上，不挤压画布高度 */
+  .cfgWrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .cfgPanel {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    gap: 4PX;
+    margin-top: 4PX;
+    padding: 6PX;
+    background: var(--t-panel);
+    border: 1PX solid var(--t-border);
+    border-radius: 4PX;
+  }
+
+  .cfgRow {
+    display: flex;
+    gap: 3PX;
+    align-items: center;
+  }
+
   .ctDivider {
     width: 1PX;
     height: 14PX;

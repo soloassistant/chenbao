@@ -265,6 +265,8 @@ function TradePage() {
   const [count, setCount] = useState(120);
   const [page, setPage] = useState(0); // 0 = 最新一页
   const [indicator, setIndicator] = useState<Indicator>('rsi');
+  // 图表设置（根数 + 指标）收进单一入口：首屏只保留 1 个触发按钮，展开态才出现两组选项
+  const [cfgOpen, setCfgOpen] = useState(false);
 
   // 底部工具
   const [tool, setTool] = useState<ToolTab>('calc');
@@ -1015,31 +1017,42 @@ function TradePage() {
             ))}
           </View>
           <View className={styles.ctDivider} />
-          <View className={styles.ctGroup}>
-            {BAR_COUNTS.map((n) => (
-              <View
-                key={n}
-                className={classnames(styles.ctBtn, count === n && styles.ctBtnActive)}
-                onClick={() => {
-                  setCount(n);
-                  setPage(0);
-                }}
-              >
-                {n}
+          <View className={styles.cfgWrap}>
+            <View
+              className={classnames(styles.ctBtn, cfgOpen && styles.ctBtnActive)}
+              onClick={() => setCfgOpen((v) => !v)}
+            >
+              {t('nav.settings')}
+            </View>
+            {cfgOpen ? (
+              <View className={styles.cfgPanel}>
+                <View className={styles.cfgRow}>
+                  {BAR_COUNTS.map((n) => (
+                    <View
+                      key={n}
+                      className={classnames(styles.ctBtn, count === n && styles.ctBtnActive)}
+                      onClick={() => {
+                        setCount(n);
+                        setPage(0);
+                      }}
+                    >
+                      {n}
+                    </View>
+                  ))}
+                </View>
+                <View className={styles.cfgRow}>
+                  {(['rsi', 'macd'] as const).map((m) => (
+                    <View
+                      key={m}
+                      className={classnames(styles.ctBtn, indicator === m && styles.ctBtnActive)}
+                      onClick={() => setIndicator(m)}
+                    >
+                      {m.toUpperCase()}
+                    </View>
+                  ))}
+                </View>
               </View>
-            ))}
-          </View>
-          <View className={styles.ctDivider} />
-          <View className={styles.ctGroup}>
-            {(['rsi', 'macd'] as const).map((m) => (
-              <View
-                key={m}
-                className={classnames(styles.ctBtn, indicator === m && styles.ctBtnActive)}
-                onClick={() => setIndicator(m)}
-              >
-                {m.toUpperCase()}
-              </View>
-            ))}
+            ) : null}
           </View>
           <View className={styles.pageIndicator}>
             {t('trade.pageIndicator', { cur: page + 1, total: chartModel?.pagesTotal ?? 1 })}
