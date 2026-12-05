@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import classnames from 'classnames';
-import { View, Text, Input, Button, ScrollView } from '@tarojs/components';
+import { View, Text, Input, Button, ScrollView, Picker } from '@tarojs/components';
 import Taro, { useDidShow } from '@tarojs/taro';
 import { useSyncRefresh } from '@/hooks/useSyncRefresh';
 import EmptyState from '@/components/EmptyState';
@@ -31,6 +31,7 @@ import {
   todayStr
 } from '@/utils/ledgerAggregate';
 import FlowNextSteps from '@/components/FlowNextSteps';
+import { groupEntriesByDateDesc, LEDGER_NOTE_MAX, toAddEntryPayload, toUpdateEntryPatch } from '@/utils/ledgerEntryForm';
 import MonthReview from './MonthReview';
 import styles from './index.module.scss';
 
@@ -76,6 +77,9 @@ function LedgerPage() {
   const [budgetEdit, setBudgetEdit] = useState<'daily' | 'monthly' | null>(null);
   /** 2026-11-03：正在编辑的账目 id。点行进入编辑，金额/分类回填到首屏录入区，FAB 变成「保存」。 */
   const [editingId, setEditingId] = useState<string | null>(null);
+  /** 记账日期（默认今天，可回填修改做补记）；备注可选，上限与落库口径一致 */
+  const [entryDate, setEntryDate] = useState(() => todayStr());
+  const [entryNote, setEntryNote] = useState('');
 
   const reload = useCallback(async () => {
     apiLedgerInit();
@@ -123,18 +127,26 @@ function LedgerPage() {
     []
   );
 
-  /** 点行进入编辑：回填金额/分类/方向到首屏录入区；删除改由行尾独立按钮触发。 */
+  /** 点行进入编辑：回填金额/分类/方向/日期/备注到首屏录入区；删除改由行尾独立按钮触发。 */
   const beginEdit = useCallback((e: LedgerEntry) => {
     setEditingId(e.id);
     setAmount(String(e.amount));
     setTab(e.kind);
     setPickedCategory(e.categoryId);
+    setEntryDate(e.date);
+    setEntryNote(e.note ?? '');
   }, []);
 
   const cancelEdit = useCallback(() => {
     setEditingId(null);
     setAmount('');
     setPickedCategory('');
+    setEntryDate(todayStr());
+    setEntryNote('');
+  }, []);
+
+  const handlePickDate = useCallback((e: { detail: { value: string } }) => {
+    setEntryDate(e.detail.value);
   }, []);
 
   const submit = useCallback(async () => {
@@ -147,8 +159,9 @@ function LedgerPage() {
       Taro.showToast({ title: t('ledger.pickCategory'), icon: 'none' });
       return;
     }
+    const form = { amount: n, kind: tab, categoryId: pickedCategory, date: entryDate, note: entryNote };
     if (editingId) {
-      const updated = await apiLedgerUpdate(editingId, { amount: n, categoryId: pickedCategory });
+      const updated = await apiLedgerUpdate(editingId, toUpdateEntryPatch(form));
       if (!updated) {
         Taro.showToast({ title: t('common.saveFailed'), icon: 'none' });
         return;
@@ -156,16 +169,20 @@ function LedgerPage() {
       setEditingId(null);
       setAmount('');
       setPickedCategory('');
+      setEntryDate(todayStr());
+      setEntryNote('');
       await reload();
       Taro.showToast({ title: t('ledger.edited'), icon: 'success' });
       return;
     }
-    const created = await apiLedgerAdd({ amount: n, kind: tab, categoryId: pickedCategory });
+    const created = await apiLedgerAdd(toAddEntryPayload(form));
     if (!created) {
       Taro.showToast({ title: t('ledger.addFailed'), icon: 'none' });
       return;
     }
     setAmount('');
+    setEntryDate(todayStr());
+    setEntryNote('');
     await reload();
     // 超预算即时提示：晨报卡片是「事后呈报」，这里给「当场反馈」，
     // 避免用户记完超支了却要等到第二天才知道。
@@ -175,7 +192,7 @@ function LedgerPage() {
     } else {
       Taro.showToast({ title: t('ledger.added'), icon: 'success' });
     }
-  }, [amount, pickedCategory, tab, today, reload, t, editingId]);
+  }, [amount, pickedCategory, tab, today, reload, t, editingId, entryDate, entryNote]);
 
   const remove = useCallback(
     (id: string) => {
@@ -314,16 +331,8 @@ function LedgerPage() {
     }
   }, [exportBusy, t]);
 
-  // 明细按日分组展示；月内已有数据则不再显示全部（避免长列表淹没概览）
-  const grouped = useMemo(() => {
-    const map = new Map<string, LedgerEntry[]>();
-    monthList.forEach((e) => {
-      const arr = map.get(e.date) || [];
-      arr.push(e);
-      map.set(e.date, arr);
-    });
-    return Array.from(map.entries()).sort((a, b) => b[0].localeCompare(a[0]));
-  }, [monthList]);
+  // 明细按记账日期倒序分组；补记/改期后落在新日期下（与导出 CSV 行序一致）
+  const grouped = useMemo(() => groupEntriesByDateDesc(monthList), [monthList]);
 
   /**
    * 明确的返回入口：H5 的 TabRouter 不渲染原生导航栏，二级页没有返回键会走进死路。
@@ -407,6 +416,22 @@ function LedgerPage() {
             {t('ledger.editCancel')}
           </Text>
         ) : null}
+        {/* 日期 + 备注：不占首行，但必须可录入 —— 否则补记/改日期/写备注都做不到 */}
+        <View className={styles.entryMeta}>
+          <Picker mode='date' value={entryDate} onChange={handlePickDate}>
+            <View className={styles.datePicker}>
+              <Text className={styles.dateLabel}>{t('ledger.date')}</Text>
+              <Text className={styles.dateValue}>{entryDate === today ? t('ledger.today') : entryDate}</Text>
+            </View>
+          </Picker>
+          <Input
+            className={styles.noteInput}
+            value={entryNote}
+            maxlength={LEDGER_NOTE_MAX}
+            placeholder={t('ledger.notePlaceholder')}
+            onInput={(e) => setEntryNote(e.detail.value)}
+          />
+        </View>
       </View>
 
       {/* AI 月度消费点评（2026-10-31，产品评估 §7.2 D）：自包含组件，吃当前 entries */}
