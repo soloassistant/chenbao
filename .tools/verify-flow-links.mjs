@@ -84,7 +84,7 @@ const nodeRequires = {};
   }
 }
 
-t('流程图解析出节点', nodes.length >= 25, `解析到 ${nodes.length} 个`);
+t('流程图解析出节点', nodes.length >= 24, `解析到 ${nodes.length} 个`);
 t('流程图解析出边', edges.length >= 40, `解析到 ${edges.length} 条`);
 
 // ── ① 节点路由必须真实注册 ──
@@ -266,7 +266,7 @@ const BREAKPOINTS = [
   ['sxm', 'shopping', '省心买 → 购物清单'],
   ['ledger', 'report', '账本 → 报告'],
   ['learn', 'report', '学习 → 报告'],
-  ['mockExamResult', 'report', '模考成绩 → 报告']
+  ['mockExam', 'report', '模考成绩 → 报告']
 ];
 for (const [from, to, label] of BREAKPOINTS) {
   t(`断点已接上：${label}`, edges.some((e) => e.from === from && e.to === to), '');

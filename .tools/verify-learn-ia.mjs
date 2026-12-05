@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * verify-learn-ia.mjs —— 学习线 IA 收敛门禁（v4：papers / mistakes / import / answer 并入 questionBank）
+ * verify-learn-ia.mjs —— 学习线 IA 收敛门禁（v4：papers / mistakes / import / answer / mockExamResult 并入宿主页）
  *
  * 守的事实：① 学习域导航页数 = 当前累计目标；② 保留页步数与基线一致、最深仍 ≤2；
  * ③ 无指向已合并页的残留入口/死链；④ 旧路由以 redirectTo 转发壳保留、不计导航页。
  *
  * 口径：规格按 12 页写（含 learnPlacement），但基线 317c4fc 没有该路由 ⇒ 实际 11 页。
- * 已合并 4 页 ⇒ 本片目标 11 − 4 = 7；终态 11 − 5 = 6（A23 的 [7, 8] 已作废，practice 不建）。
+ * 已合并 5 页 ⇒ 本片目标 11 − 5 = 6；A23 的 [7, 8] 已作废，practice 不建。
  *
  * 运行：node .tools/verify-learn-ia.mjs（退出码 0 = 全 PASS）
  */
@@ -24,7 +24,8 @@ const MERGED_SHELLS = {
   'pages/papers/index': { host: 'pages/questionBank/index', view: 'papers', learnEntry: true },
   'pages/questionBankMistakes/index': { host: 'pages/questionBank/index', view: 'mistakes', learnEntry: true },
   'pages/questionBankImport/index': { host: 'pages/questionBank/index', view: 'import', learnEntry: false },
-  'pages/questionBankAnswer/index': { host: 'pages/questionBank/index', view: 'answer', learnEntry: false }
+  'pages/questionBankAnswer/index': { host: 'pages/questionBank/index', view: 'answer', learnEntry: false },
+  'pages/mockExamResult/index': { host: 'pages/mockExam/index', view: 'result', learnEntry: false }
 };
 
 /** 基线 317c4fc 上学习线的 11 个注册路由（规格写 12，差的是本基线不存在的 learnPlacement） */
@@ -34,7 +35,7 @@ const LEARN_ROUTES = [
   'pages/questionBankMistakes/index', 'pages/questionBankImport/index', 'pages/papers/index',
   'pages/mockExam/index', 'pages/mockExamResult/index'
 ];
-const EXPECTED_NAV_PAGES = 7; // 11 − 4（papers / mistakes / import / answer 降为转发壳）
+const EXPECTED_NAV_PAGES = 6; // 11 − 5（papers / mistakes / import / answer / mockExamResult 降为转发壳）
 
 /** 合并前的步数基线（距学习 Tab，按 flowMap 实测）；合并后每个保留页必须仍在这个深度 */
 const DEPTH_BASELINE = {
@@ -168,9 +169,21 @@ for (const [route, spec] of Object.entries(MERGED_SHELLS)) {
     t(`学习 Tab 的入口直接指向宿主页 ${spec.host}?view=${spec.view}`,
       learnSrc.includes(target), `不要再指向旧路由 /${route}`);
   } else {
-    t(`宿主页内提供 ${spec.view} 段入口（仍是学习 Tab 1 步到题库后页内可达）`,
-      read(pageFile(spec.host)).includes(`setTab('${spec.view}')`), '宿主页没有该段的 chip 入口');
+    t(`宿主页可按 view=${spec.view} 进入该段`,
+      read(pageFile(spec.host)).includes(`view === '${spec.view}'`), '宿主页没有读取该 view 段');
   }
+}
+
+// S4 补的 questionBank → briefing 边：必须有真实交互支撑，不接受只在 flowMap 里声明
+{
+  const qbSrc = read(pageFile('pages/questionBank/index'));
+  const at = qbSrc.indexOf('const handleBack');
+  const handleBlock = at >= 0 ? qbSrc.slice(at, at + 900) : '';
+  t('questionBank → briefing 有真实交互支撑（页头返回绑定 handleBack + reLaunch 兜底）',
+    /E\('questionBank',\s*'briefing'\)/.test(read('src/utils/flowMap.ts')) &&
+      /onClick=\{handleBack\}/.test(qbSrc) &&
+      handleBlock.includes("reLaunch({ url: '/pages/briefing/index' })"),
+    '缺交互绑定或 reLaunch 兜底');
 }
 
 const failed = cases.filter((c) => !c.ok);
