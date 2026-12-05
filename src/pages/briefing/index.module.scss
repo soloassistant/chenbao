@@ -591,20 +591,12 @@
   border-radius: $radius-round;
 }
 
-/* 穿衣建议：图标 + 文字一行（图标只做视觉锚点，档位信息在文字里） */
+/* 穿衣建议：换装小人 + 文字一行（档位信息在文字里，小人只做视觉锚点） */
 .weatherDress {
   display: flex;
   align-items: center;
-  gap: 4PX;
+  gap: 8PX;
   margin-top: $spacing-xs;
-}
-
-/* 衣服图标：14px 与 11.4px 小字同高，flex-shrink:0 防止被长文案压扁
-   （PNG 由 #7b8798 单色线条栅格化，浅底 3.6:1 / 深底 4.75:1，均过图形 3:1 门槛） */
-.dressIcon {
-  width: 14PX;
-  height: 14PX;
-  flex-shrink: 0;
 }
 
 .weatherDressText {
