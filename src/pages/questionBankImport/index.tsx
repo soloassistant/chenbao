@@ -1,18 +1,19 @@
 /**
- * pages/questionBankImport —— 题库批量导入入口页（从题库列表头部进入）。
+ * pages/questionBankImport —— 题库批量导入（v4 起是题库页的页内「导入」段 + 兼容转发壳）。
  *
  * 输入 → 确认（dryRun 预演，不写盘）→ 写入中 / 完成，三态不许合并。
  * 写入复用 `importQuestionBank` 的 batchSize / onProgress，不另写一套分批循环。
  * 失败批次显式列出，成功批次已保留不回滚；被拒与重复都按行展开
  * （row / field / code / message），不只给总数。
+ *
+ * v4 IA（M-4）：默认导出降为 redirectTo /pages/questionBank/index?view=import 的壳；
+ * 真正实现在命名导出 QuestionBankImportView，由题库页内渲染，不再分叉。
  */
-import { useCallback, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View, Text, Textarea, Button } from '@tarojs/components';
 import Taro from '@tarojs/taro';
-import classnames from 'classnames';
 import { appStorage } from '@/utils/appStorage';
 import { useT, type LangKey } from '@/store/language';
-import { brandVars, useThemeStore, useThemeMode, themeModeClass } from '@/store/theme';
 import { disabledAttr } from '@/utils/buttonDisabled';
 import { createQuestionBankRepo } from '@/data/questionBankRepo';
 import { importQuestionBank, type ImportDuplicate, type ImportProgress, type ImportResult } from '@/data/questionBankImport';
@@ -24,10 +25,8 @@ const BATCH_SIZE = 50;
 type Phase = { kind: 'input' } | { kind: 'confirm'; text: string; preview: ImportResult }
   | { kind: 'importing'; progress: ImportProgress | null } | { kind: 'done'; result: ImportResult };
 
-export default function QuestionBankImportPage() {
-  const { resolved } = useThemeMode();
+export function QuestionBankImportView({ onImported }: { onImported?: () => void }) {
   const t = useT();
-  const { theme } = useThemeStore();
   const [text, setText] = useState('');
   const [fileName, setFileName] = useState('');
   const [phase, setPhase] = useState<Phase>({ kind: 'input' });
@@ -40,10 +39,6 @@ export default function QuestionBankImportPage() {
    * 现在保留一条常驻错误行（带「重试」），失败不再是一次性的。
    */
   const [stickyError, setStickyError] = useState<string | null>(null);
-
-  const backToList = useCallback(() => {
-    Taro.navigateBack().catch(() => Taro.reLaunch({ url: '/pages/questionBank/index' }));
-  }, []);
 
   const readFail = (err: unknown) => {
     console.warn('[QuestionBankImport] read file failed:', err);
@@ -100,6 +95,7 @@ export default function QuestionBankImportPage() {
         });
         setStickyError(null);
         setPhase({ kind: 'done', result });
+        onImported?.();
       } catch (err) {
         console.error('[QuestionBankImport] write failed:', err);
         setStickyError(t('qbImport.readFailed'));
@@ -219,21 +215,11 @@ export default function QuestionBankImportPage() {
           ) : null}
         </View>
       ) : null}
-      <View className={styles.actions}>
-        <Button className={styles.importPrimary} onClick={backToList}>{t('qb.backToList')}</Button>
-      </View>
     </View>
   );
 
   return (
-    <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>
-      <View className={styles.header}>
-        <View className={styles.back} onClick={backToList}>
-          <Text className={styles.backIcon}>‹</Text>
-          <Text className={styles.backText}>{t('common.back')}</Text>
-        </View>
-        <Text className={styles.title}>{t('qb.openImport')}</Text>
-      </View>
+    <>
       {/* ★ 2026-11-29 常驻错误行：失败不再只是一次性的 toast。 */}
       {stickyError ? (
         <View className={styles.result}>
@@ -252,6 +238,18 @@ export default function QuestionBankImportPage() {
       {phase.kind === 'confirm' ? renderConfirm(phase.text, phase.preview) : null}
       {phase.kind === 'importing' ? renderImporting(phase.progress) : null}
       {phase.kind === 'done' ? renderDone(phase.result) : null}
-    </View>
+    </>
   );
+}
+
+/** 兼容壳：旧路由 → questionBank?view=import（v4 IA M-4） */
+export default function QuestionBankImportPage() {
+  useEffect(() => {
+    Taro.redirectTo({ url: '/pages/questionBank/index?view=import' }).catch((err) => {
+      console.warn('[QuestionBankImport] redirect to questionBank failed:', err);
+      Taro.reLaunch({ url: '/pages/briefing/index' }).catch(() => {});
+    });
+  }, []);
+
+  return <View />;
 }

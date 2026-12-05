@@ -46,6 +46,7 @@ export default defineAppConfig({
     // 2026-12-05 v4 IA（M-2）：已并入题库页「错题本」chip；本路由降为兼容转发壳。
     'pages/questionBankMistakes/index',
     // 题库批量导入（入口在题库列表头部）：文件 / 粘贴 → 确认 → 分批写入 → 结果明细
+    // 2026-12-05 v4 IA（M-4）：已并入题库页「导入」chip；本路由降为兼容转发壳。
     'pages/questionBankImport/index',
     // 2026-11-10：历年真题库（第三方链接索引，试卷本体不落本地）
     // 2026-12-05 v4 IA（M-1）：真题已并入题库页；本路由降为兼容转发壳，

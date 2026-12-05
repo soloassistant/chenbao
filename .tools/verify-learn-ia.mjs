@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * verify-learn-ia.mjs —— 学习线 IA 收敛门禁（v4：M-1 papers + M-2 mistakes 并入 questionBank）
+ * verify-learn-ia.mjs —— 学习线 IA 收敛门禁（v4：papers / mistakes / import 并入 questionBank）
  *
  * 守的事实：① 学习域导航页数 = 当前累计目标；② 保留页步数与基线一致、最深仍 ≤2；
  * ③ 无指向已合并页的残留入口/死链；④ 旧路由以 redirectTo 转发壳保留、不计导航页。
  *
  * 口径：规格按 12 页写（含 learnPlacement），但基线 317c4fc 没有该路由 ⇒ 实际 11 页。
- * 已合并 2 页 ⇒ 本片目标 11 − 2 = 9；practice 取消后全量 5 合并的终态是 11 − 5 = 6
+ * 已合并 3 页 ⇒ 本片目标 11 − 3 = 8；practice 取消后全量 5 合并的终态是 11 − 5 = 6
  * （低于规格 [7, 8]，需后续决策，不在本片擅自改口径）。
  *
  * 运行：node .tools/verify-learn-ia.mjs（退出码 0 = 全 PASS）
@@ -20,10 +20,11 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const exists = (rel) => fs.existsSync(path.join(ROOT, rel));
 const pageFile = (r) => `src/pages/${r.replace(/^pages\//, '').replace(/\/index$/, '')}/index.tsx`;
 
-/** 已并入的旧路由 → 宿主页 + 首屏段参数（规格 §6.3 M-1 / M-2、§6.4） */
+/** 已并入的旧路由 → 宿主页 + 首屏段参数 + 学习 Tab 是否有直链入口（§6.3 M-1/M-2/M-4、§6.4） */
 const MERGED_SHELLS = {
-  'pages/papers/index': { host: 'pages/questionBank/index', view: 'papers' },
-  'pages/questionBankMistakes/index': { host: 'pages/questionBank/index', view: 'mistakes' }
+  'pages/papers/index': { host: 'pages/questionBank/index', view: 'papers', learnEntry: true },
+  'pages/questionBankMistakes/index': { host: 'pages/questionBank/index', view: 'mistakes', learnEntry: true },
+  'pages/questionBankImport/index': { host: 'pages/questionBank/index', view: 'import', learnEntry: false }
 };
 
 /** 基线 317c4fc 上学习线的 11 个注册路由（规格写 12，差的是本基线不存在的 learnPlacement） */
@@ -33,7 +34,7 @@ const LEARN_ROUTES = [
   'pages/questionBankMistakes/index', 'pages/questionBankImport/index', 'pages/papers/index',
   'pages/mockExam/index', 'pages/mockExamResult/index'
 ];
-const EXPECTED_NAV_PAGES = 9; // 11 − 2（papers / mistakes 降为转发壳）
+const EXPECTED_NAV_PAGES = 8; // 11 − 3（papers / mistakes / import 降为转发壳）
 
 /** 合并前的步数基线（距学习 Tab，按 flowMap 实测）；合并后每个保留页必须仍在这个深度 */
 const DEPTH_BASELINE = {
@@ -159,11 +160,17 @@ const linkOk = broken.length === 0 && residual.length === 0;
 t('无指向未注册路由的死链', broken.length === 0, broken.slice(0, 5).join(' | '));
 t('无指向已合并页的残留入口', residual.length === 0, residual.slice(0, 5).join(' | '));
 
-// 入口本身：学习 Tab → 原内容仍是 1 步
+// 入口本身：学习 Tab 直链，或宿主页内的段入口（import 没有学习页直链卡片）
+const learnSrc = read(pageFile('pages/learn/index'));
 for (const [route, spec] of Object.entries(MERGED_SHELLS)) {
-  t(`学习 Tab 的入口直接指向宿主页 ${spec.host}?view=${spec.view}`,
-    read(pageFile('pages/learn/index')).includes(`/${spec.host}?view=${spec.view}`),
-    `不要再指向旧路由 /${route}`);
+  const target = `/${spec.host}?view=${spec.view}`;
+  if (spec.learnEntry) {
+    t(`学习 Tab 的入口直接指向宿主页 ${spec.host}?view=${spec.view}`,
+      learnSrc.includes(target), `不要再指向旧路由 /${route}`);
+  } else {
+    t(`宿主页内提供 ${spec.view} 段入口（仍是学习 Tab 1 步到题库后页内可达）`,
+      read(pageFile(spec.host)).includes(`setTab('${spec.view}')`), '宿主页没有该段的 chip 入口');
+  }
 }
 
 const failed = cases.filter((c) => !c.ok);

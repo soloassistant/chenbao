@@ -24,6 +24,7 @@ import { SEED_QUESTIONS } from '@/data/questionBankSeed';
 import { openClassroom } from '@/utils/openClassroom';
 import { pressableProps } from '@/utils/a11y';
 import PaperLibrary from '@/components/PaperLibrary';
+import { QuestionBankImportView } from '@/pages/questionBankImport';
 import { startMockExam } from '@/utils/mockExamNav';
 import styles from './shared.module.scss';
 
@@ -32,7 +33,7 @@ type ViewState =
   | { status: 'error'; message: string }
   | { status: 'ready'; questions: Question[] };
 
-type Tab = 'mine' | 'papers' | 'mistakes';
+type Tab = 'mine' | 'papers' | 'mistakes' | 'import';
 
 interface MistakeItem { entry: ProgressEntry; question: Question }
 type MistakesState =
@@ -74,11 +75,17 @@ export default function QuestionBankPage() {
   const [system, setSystem] = useState<ExamSystem | null>(null);
   const [subject, setSubject] = useState<string | null>(null);
   const [keyword, setKeyword] = useState('');
-  // 题库 / 真题库 / 错题本 三段：后两者已并入本页（原独立页 papers / questionBankMistakes）
-  // v4 IA：旧路由降为转发壳，重定向到 ?view=papers / ?view=mistakes ⇒ 这里按 view 落到对应段
+  // 题库 / 真题库 / 错题本 / 导入 四段：后三者已并入本页（原独立页 papers / questionBankMistakes / questionBankImport）
+  // v4 IA：旧路由降为转发壳，重定向到 ?view=papers / ?view=mistakes / ?view=import ⇒ 这里按 view 落到对应段
   const router = useRouter();
   const initialTab: Tab =
-    router.params?.view === 'papers' ? 'papers' : router.params?.view === 'mistakes' ? 'mistakes' : 'mine';
+    router.params?.view === 'papers'
+      ? 'papers'
+      : router.params?.view === 'mistakes'
+        ? 'mistakes'
+        : router.params?.view === 'import'
+          ? 'import'
+          : 'mine';
   const [tab, setTab] = useState<Tab>(initialTab);
 
   const load = useCallback(() => {
@@ -352,15 +359,6 @@ export default function QuestionBankPage() {
     ));
   };
 
-  const headerLink = (url: string, label: string) => (
-    <Text
-      className={styles.headerAction}
-      onClick={() => Taro.navigateTo({ url }).catch((err) => console.warn('[QuestionBank] navigate failed:', err))}
-    >
-      {label}
-    </Text>
-  );
-
   return (
     <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>
       <View className={styles.header}>
@@ -369,12 +367,9 @@ export default function QuestionBankPage() {
           <Text className={styles.backText}>{t('common.back')}</Text>
         </View>
         <Text className={styles.title}>{t('qb.title')}</Text>
-        <View className={styles.headerLinks}>
-          {headerLink('/pages/questionBankImport/index', t('qb.openImport'))}
-        </View>
       </View>
 
-      {/* 题库 / 真题库：真题库并入本页，原独立页保留为薄壳（同一组件，不会分叉） */}
+      {/* 题库 / 真题库 / 错题本 / 导入：后三者并入本页，旧独立页保留为转发壳（同一实现，不会分叉） */}
       <View className={styles.chips}>
         <Text
           className={tab === 'mine' ? `${styles.chip} ${styles.chipActive}` : styles.chip}
@@ -396,6 +391,13 @@ export default function QuestionBankPage() {
           {...pressableProps(t('qb.mistakesTitle'))}
         >
           {t('qb.mistakesTitle')}
+        </Text>
+        <Text
+          className={tab === 'import' ? `${styles.chip} ${styles.chipActive}` : styles.chip}
+          onClick={() => setTab('import')}
+          {...pressableProps(t('qb.openImport'))}
+        >
+          {t('qb.openImport')}
         </Text>
       </View>
 
@@ -463,13 +465,15 @@ export default function QuestionBankPage() {
             )
           }
         />
-      ) : (
+      ) : tab === 'mistakes' ? (
         <>
           {mistakesView.status === 'ready' && mistakesView.items.length > 0 ? (
             <Text className={styles.count}>{t('qb.count', { n: mistakesView.items.length })}</Text>
           ) : null}
           {renderMistakesBody()}
         </>
+      ) : (
+        <QuestionBankImportView onImported={load} />
       )}
     </View>
   );
