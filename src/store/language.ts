@@ -1184,6 +1184,8 @@ const zh = {
   'ledger.clearBudget': '清除上限',
   'ledger.monthByCategory': '本月分类支出',
   'ledger.today': '今天',
+  'ledger.date': '日期',
+  'ledger.notePlaceholder': '备注（可选）',
   'ledger.empty': '还没有记账',
   'ledger.emptyHint': '在下方输入金额、选个分类，就能记第一笔',
   'ledger.amountPlaceholder': '金额',

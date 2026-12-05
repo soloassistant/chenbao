@@ -72,6 +72,9 @@ const HISTORY_LIMIT = 50;
 /** 最近搜索（设备本地，最多 3 条）。搜索词属于弱隐私，跨设备同步没有收益，故不进 SYNC_KEYS。 */
 const RECENT_SEARCH_KEY = 'library-search-history';
 
+/** A/B 实验读数只在开发态渲染：两臂命中率/样本数是实验指标，发布包不能给普通用户看。 */
+const SHOW_AFFINITY_AB = process.env.NODE_ENV === 'development';
+
 /** 摘要在同一份文本上分档（不二次抓取）：30 秒 ≈180 字，3 分钟 ≈700 字，全文原样。 */
 type DigestMode = 'quick' | 'brief' | 'full';
 const DIGEST_LIMITS: Record<Exclude<DigestMode, 'full'>, number> = { quick: 180, brief: 700 };
@@ -1538,21 +1541,24 @@ function LibraryPage() {
                 ) : null}
               </View>
               {/* 偏好学习效果（A/B）：按天切换开关学习的一天 vs 不开关的一天，比两臂命中率。
-                  样本不足时只提示「样本还太少」，不给结论（小样本下百分比没有意义）。 */}
-              <View className={styles.aiTipRow}>
-                <Text className={styles.aiTipText}>
-                  {abSummary.enough
-                    ? `${t('library.abTitle')} · ${t('library.abLine', {
-                        a: Math.round(abSummary.treatment.rate * 100),
-                        b: Math.round(abSummary.control.rate * 100),
-                        n: abSummary.samples
-                      })}`
-                    : `${t('library.abTitle')} · ${t('library.abInsufficient')}`}
-                </Text>
-                <Text className={styles.aiEditBtn} onClick={handleResetAb}>
-                  {t('library.abReset')}
-                </Text>
-              </View>
+                  样本不足时只提示「样本还太少」，不给结论（小样本下百分比没有意义）。
+                  仅开发态可见：发布包对普通用户完全不渲染（P0，2026-12-05）。 */}
+              {SHOW_AFFINITY_AB ? (
+                <View className={styles.aiTipRow}>
+                  <Text className={styles.aiTipText}>
+                    {abSummary.enough
+                      ? `${t('library.abTitle')} · ${t('library.abLine', {
+                          a: Math.round(abSummary.treatment.rate * 100),
+                          b: Math.round(abSummary.control.rate * 100),
+                          n: abSummary.samples
+                        })}`
+                      : `${t('library.abTitle')} · ${t('library.abInsufficient')}`}
+                  </Text>
+                  <Text className={styles.aiEditBtn} onClick={handleResetAb}>
+                    {t('library.abReset')}
+                  </Text>
+                </View>
+              ) : null}
               {aiEditing ? (
                 <View className={styles.aiEditor}>
                   <View className={styles.aiChips}>

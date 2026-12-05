@@ -1128,6 +1128,8 @@ export const en: Record<LangKey, string> = {
   'ledger.clearBudget': 'Remove cap',
   'ledger.monthByCategory': 'Spending by category',
   'ledger.today': 'Today',
+'ledger.date': 'Date',
+'ledger.notePlaceholder': 'Note (optional)',
   'ledger.empty': 'No entries yet',
   'ledger.emptyHint': 'Enter an amount and pick a category below to log your first expense',
   'ledger.amountPlaceholder': 'Amount',

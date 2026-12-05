@@ -483,6 +483,12 @@ jobs:
         #（PR 描述里就写着「该测试脚本未接入 verify:all」）。
         run: npm run verify:openid-redaction
 
+      - name: 收件箱提取日志隐私门禁
+        # 守「提取结果不入 console」：会议时间、约定、账单金额、地点、人名等
+        # 用户内容不得随日志落进控制台；只允许条数/耗时/成功与否这类元信息。
+        # 纯静态读源码（把 console 参数放进哨兵作用域求值），零网络，可安全进 CI。
+        run: npm run verify:inbox-log-privacy
+
       - name: 提示注入门禁（长期记忆不得被提升为指令）
         # 守 2026-11-11 评审指出的风险：长期记忆来自对话历史（不可信输入），
         # 原来既被塞进 contextData 的 JSON、又被 system 追加「必须遵守」⇒ 注入成立。
