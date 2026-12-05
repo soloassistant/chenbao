@@ -794,7 +794,7 @@ function LearnPage() {
             <Text className={styles.recHint}>{t('qb.learnEntryHint')}</Text>
           </View>
 
-          <View className={styles.recCard} onClick={() => openPage('/pages/questionBankMistakes/index')}>
+          <View className={styles.recCard} onClick={() => openPage('/pages/questionBank/index?view=mistakes')}>
             <View className={styles.recHeader}>
               <Text className={styles.recTitle}>🔁 {t('learn.subjectMistakes')}</Text>
               <Text className={styles.recGo}>›</Text>

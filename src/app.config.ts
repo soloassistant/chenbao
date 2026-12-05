@@ -43,6 +43,7 @@ export default defineAppConfig({
     // 题库答题页（接入批次 4/6）：?id= 定位题目，结果页在同一页内完成
     'pages/questionBankAnswer/index',
     // 题库错题本（接入批次 5/6）：本机答题记录 + 题库联查，读失败有独立失败态
+    // 2026-12-05 v4 IA（M-2）：已并入题库页「错题本」chip；本路由降为兼容转发壳。
     'pages/questionBankMistakes/index',
     // 题库批量导入（入口在题库列表头部）：文件 / 粘贴 → 确认 → 分批写入 → 结果明细
     'pages/questionBankImport/index',

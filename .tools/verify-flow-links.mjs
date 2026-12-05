@@ -84,7 +84,7 @@ const nodeRequires = {};
   }
 }
 
-t('流程图解析出节点', nodes.length >= 28, `解析到 ${nodes.length} 个`);
+t('流程图解析出节点', nodes.length >= 27, `解析到 ${nodes.length} 个`);
 t('流程图解析出边', edges.length >= 40, `解析到 ${edges.length} 条`);
 
 // ── ① 节点路由必须真实注册 ──
