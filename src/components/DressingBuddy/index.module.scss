@@ -3,34 +3,24 @@
 /**
  * 穿衣小人（纯 View/CSS 绘制）。
  *
- * 为什么不用 SVG / 图片：inline `<svg>` 在小程序端不渲染，图片资源要按 6 套穿搭
- * 各出一份、还得处理 2x/3x 与深色模式；纯 CSS 两端同一份 DOM，可随主题变色，
- * 体积为 0。尺寸一律用大写 `PX`（小写 px 在 H5 会被 pxtransform 当 rpx 缩小，
- * 见 AGENTS.md §3.3）。
+ * 为什么不用 SVG / 图片：inline `<svg>` 在小程序端不渲染，8 套穿搭各出一张图
+ * 还要处理 2x/3x 与深色模式；纯 CSS 两端同一份 DOM，可随主题变色，体积为 0。
+ * 尺寸一律用大写 `PX`（小写 px 在 H5 会被 pxtransform 当 rpx 缩小，见 AGENTS.md §3.3）。
  */
-
-.dressing {
-  display: flex;
-  align-items: center;
-  gap: $spacing-sm;
-  margin-top: $spacing-sm;
-  padding: $spacing-xs $spacing-sm;
-  border-radius: $radius-tier-md;
-  background: rgba(255, 122, 69, 0.06);
-}
-
-/* 桌面右栏卡片内：卡片本身已是白底，不再叠一层浅底 */
-.rail {
-  margin-top: 0;
-  padding: 0;
-  background: transparent;
-}
 
 .buddy {
   position: relative;
   flex-shrink: 0;
-  width: 56PX;
-  height: 64PX;
+  width: 52PX;
+  height: 60PX;
+  animation: buddy-in $transition-base both;
+}
+
+/* 收在穿衣行左侧：整只按 0.76 缩到 40×46，不把 12px 的穿衣文案顶成一大块 */
+.compact {
+  width: 40PX;
+  height: 46PX;
+  --buddy-scale: 0.76;
 }
 
 /* 地面阴影：让人物“站”在纸面上，深色模式靠它定轮廓 */
@@ -54,7 +44,8 @@
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
-  animation: buddy-in $transition-base both;
+  transform: scale(var(--buddy-scale, 1));
+  transform-origin: bottom center;
 }
 
 @keyframes buddy-in {
@@ -69,7 +60,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .figure {
+  .buddy {
     animation: none;
   }
 }
@@ -195,9 +186,15 @@
   background: var(--dress-top);
 }
 
-/* 厚外套：身体换成外套色，中缝露出内搭 */
+/* 外套档：身体换成外套色，中缝露出内搭 */
 .coatBody {
   background: var(--dress-coat);
+}
+
+/* 长风衣：下摆更长，盖住腿上部 */
+.longCoat {
+  height: 28PX;
+  border-radius: 12PX 12PX 10PX 10PX;
 }
 
 .arm {
@@ -236,6 +233,11 @@
   height: 100%;
 }
 
+/* 外套的袖子与外套同色 */
+.coatArm .sleeve {
+  background: var(--dress-coat);
+}
+
 /* 手：露在袖口外，长袖时手臂和身体才有区分 */
 .hand {
   position: absolute;
@@ -247,7 +249,7 @@
   background: #f6d7bd;
 }
 
-/* 厚外套的中缝：把“外套 + 内搭”读出来 */
+/* 外套中缝：把「外套 + 内搭」读出来 */
 .inner {
   position: absolute;
   top: 0;
@@ -259,7 +261,7 @@
   background: rgba(255, 255, 255, 0.5);
 }
 
-/* 围巾（冷 / 严寒） */
+/* 围巾（warmCoat / down / heavyDown） */
 .scarf {
   position: absolute;
   z-index: 2;
@@ -286,6 +288,10 @@
   display: flex;
   gap: 6PX;
   margin-top: -2PX;
+}
+
+.longCoat + .legs {
+  margin-top: -6PX;
 }
 
 .leg {
@@ -323,78 +329,64 @@
   background: var(--dress-bottom);
 }
 
-/* 天气角标：与页面其余图标一样用 emoji（字形由系统提供，不额外引资源） */
-.mark {
-  position: absolute;
-  z-index: 5;
-  top: -4PX;
-  right: -2PX;
-  font-size: 16PX;
-  line-height: 1;
-}
-
-/* ---------- 文案 ---------- */
-.copy {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.title {
-  font-size: $font-size-xs;
-  color: $color-text-tertiary;
-  line-height: $line-height-tight;
-}
-
-.text {
-  margin-top: 2PX;
-  font-size: $font-size-sm;
-  color: $color-text-secondary;
-  line-height: $line-height-normal;
-}
-
-/* ---------- 6 档穿搭 ---------- */
+/* ---------- 8 档穿搭（与 weatherView.DRESS_BANDS 一一对应） ---------- */
+/* ≥30 短袖短裤 */
 .hot {
   --dress-top: #ffc94d;
   --dress-bottom: #6fb3e0;
   --dress-coat: #ffb347;
 }
 
-.warm {
+/* 25–29 短袖 + 长裤 */
+.tee {
   --dress-top: #ffb86b;
   --dress-bottom: #7c8fa6;
   --dress-coat: #e09a51;
 }
 
-.mild {
+/* 20–24 长袖 + 薄外套 */
+.lightLayer {
   --dress-top: #7fbf9c;
   --dress-bottom: #5c6b82;
   --dress-coat: #5e8f76;
 }
 
-.cool {
+/* 15–19 外套 + 长裤 */
+.jacket {
   --dress-top: #e39a6b;
   --dress-bottom: #4e5a70;
   --dress-coat: #b96b45;
 }
 
-.cold {
+/* 10–14 长风衣 */
+.trench {
+  --dress-top: #9aa8cc;
+  --dress-bottom: #3f4a63;
+  --dress-coat: #5a6a96;
+}
+
+/* 5–9 厚外套 + 围巾 */
+.warmCoat {
   --dress-top: #6d7fa3;
   --dress-bottom: #3f4a63;
   --dress-coat: #33405a;
 }
 
-.freezing {
+/* 0–4 棉服/羽绒 + 围巾 */
+.down {
   --dress-top: #55637f;
+  --dress-bottom: #2f3a50;
+  --dress-coat: #33405a;
+}
+
+/* <0 羽绒 + 围巾 + 护耳帽 */
+.heavyDown {
+  --dress-top: #4a5568;
   --dress-bottom: #2f3a50;
   --dress-coat: #26303f;
 }
 
-/* 深色模式：浅底与地面阴影调成白色透明，保证人物轮廓可辨 */
-:global(.theme-dark) .dressing {
-  background: rgba(255, 255, 255, 0.05);
-}
-
+/* 深色模式：地面阴影调成白色透明，保证人物轮廓可辨 */
 :global(.theme-dark) .plate {
   background: rgba(255, 255, 255, 0.1);
 }
