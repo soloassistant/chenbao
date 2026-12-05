@@ -116,6 +116,7 @@
     "launch:readiness": "node .tools/launch-readiness.mjs",
     "verify:mutation": "node .tools/verify-mutation-all.mjs",
     "verify:openid-redaction": "node .tools/verify-openid-redaction.mjs",
+    "verify:inbox-log-privacy": "node .tools/verify-inbox-log-privacy.mjs",
     "verify:memory-injection": "node .tools/verify-memory-injection.mjs",
     "verify:layout": "node .tools/verify-layout.mjs",
     "verify:routes": "node .tools/verify-routes.mjs",
