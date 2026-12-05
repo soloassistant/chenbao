@@ -45,7 +45,8 @@ export default function DressingBuddy({ tier, compact = true }: Props) {
 
   return (
     <View className={`${styles.buddy} ${TIER_CLASS[tier]} ${compact ? styles.compact : ''}`}>
-      <View className={styles.plate} />
+      {/* 虚拟投影：向上光束 → 人物 → 地面光环 → 扫描纹理/扫描线（都在 buddy 内，随容器走） */}
+      <View className={styles.beam} />
       <View className={styles.figure}>
         <View className={styles.head}>
           <View className={styles.hair} />
@@ -84,6 +85,9 @@ export default function DressingBuddy({ tier, compact = true }: Props) {
           </View>
         </View>
       </View>
+      <View className={styles.halo} />
+      <View className={styles.scan} />
+      <View className={styles.scanline} />
     </View>
   );
 }

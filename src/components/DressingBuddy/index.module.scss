@@ -1,7 +1,13 @@
 @use '@/styles/variables.scss' as *;
 
 /**
- * 穿衣小人（纯 View/CSS 绘制）。
+ * 穿衣小人 —— **虚拟投影**外观（纯 View/CSS 绘制）。
+ *
+ * 视觉语言：暗色投影窗里浮着一个半透明青色人形，地面光环 + 向上光束 + 水平扫描线。
+ * 为什么必须带暗底：全息是「发光体」，叠在白色卡片上只剩一层白雾（实测 40×46 时
+ * 轮廓几乎不可见）；暗底是投影成立的前提，不是装饰。
+ *
+ * 档位仍靠 `--dress-*` 的明度区分（越冷越暗），文字承担档位信息。
  *
  * 为什么不用 SVG / 图片：inline `<svg>` 在小程序端不渲染，8 套穿搭各出一张图
  * 还要处理 2x/3x 与深色模式；纯 CSS 两端同一份 DOM，可随主题变色，体积为 0。
@@ -13,39 +19,142 @@
   flex-shrink: 0;
   width: 52PX;
   height: 60PX;
+  overflow: hidden;
+  border-radius: 8PX;
+  background: linear-gradient(180deg, #071a22 0%, #0b2a36 100%);
+  box-shadow: inset 0 0 0 1PX rgba(91, 231, 255, 0.32), inset 0 0 14PX rgba(91, 231, 255, 0.14),
+    0 2PX 6PX rgba(10, 30, 40, 0.18);
   animation: buddy-in $transition-base both;
 }
 
-/* 收在穿衣行左侧：整只按 0.76 缩到 40×46，不把 12px 的穿衣文案顶成一大块 */
+/* 收在穿衣行左侧：整只按 0.76 缩到 42×46，不把 12px 的穿衣文案顶成一大块 */
 .compact {
-  width: 40PX;
+  width: 42PX;
   height: 46PX;
-  --buddy-scale: 0.76;
+  --buddy-scale: 0.72;
 }
 
-/* 地面阴影：让人物“站”在纸面上，深色模式靠它定轮廓 */
-.plate {
+/* 窗内底部光晕：让投影有「从地面打光」的方向感 */
+.buddy::before {
+  content: '';
   position: absolute;
-  left: 8PX;
-  right: 8PX;
-  bottom: 2PX;
-  height: 6PX;
-  border-radius: 50%;
-  background: rgba(45, 41, 38, 0.08);
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 62%;
+  background: radial-gradient(ellipse at 50% 100%, rgba(91, 231, 255, 0.22) 0%, transparent 70%);
+  pointer-events: none;
 }
 
+/* ---------- 投影装置 ---------- */
+/* 向上光束：border 三角形（两端都支持）。元素高 0，底边落在地面光环处 */
+.beam {
+  position: absolute;
+  left: 50%;
+  bottom: 46PX;
+  width: 0;
+  height: 0;
+  margin-left: -22PX;
+  border-bottom: 46PX solid rgba(91, 231, 255, 0.1);
+  border-left: 22PX solid transparent;
+  border-right: 22PX solid transparent;
+}
+
+/* 地面光环：径向渐变 + 呼吸 */
+.halo {
+  position: absolute;
+  left: 6PX;
+  right: 6PX;
+  bottom: 0;
+  height: 9PX;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(180, 252, 255, 0.95) 0%, rgba(91, 231, 255, 0.4) 45%, transparent 72%);
+  box-shadow: 0 0 12PX rgba(91, 231, 255, 0.7);
+  animation: halo-pulse 2.6s ease-in-out infinite;
+}
+
+/* 扫描纹理：只铺身体（top 44% 起），避免横线切断人脸；1px 横线 + repeat */
+.scan {
+  position: absolute;
+  left: 2PX;
+  right: 2PX;
+  top: 44%;
+  bottom: 2PX;
+  border-radius: 0 0 6PX 6PX;
+  background-image: linear-gradient(
+    to bottom,
+    rgba(190, 255, 255, 0.1) 0,
+    rgba(190, 255, 255, 0.1) 1PX,
+    transparent 1PX
+  );
+  background-size: 100% 4PX;
+  background-repeat: repeat;
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+/* 移动扫描线：百分比定位，自动适配 compact 的 46px 高度 */
+.scanline {
+  position: absolute;
+  left: 2PX;
+  right: 2PX;
+  height: 2PX;
+  background: rgba(205, 255, 255, 0.85);
+  box-shadow: 0 0 8PX rgba(91, 231, 255, 0.95);
+  animation: holo-scan 3.2s linear infinite;
+}
+
+@keyframes holo-scan {
+  0% {
+    top: 8%;
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.9;
+  }
+  85% {
+    opacity: 0.9;
+  }
+  100% {
+    top: 92%;
+    opacity: 0;
+  }
+}
+
+@keyframes halo-pulse {
+  0%,
+  100% {
+    opacity: 0.75;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* 人物整体：底部为原点缩放；上下微浮用 top（与 transform 不冲突） */
 .figure {
   position: absolute;
   left: 0;
   right: 0;
-  top: 2PX;
-  bottom: 4PX;
+  top: 4PX;
+  bottom: 6PX;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
   transform: scale(var(--buddy-scale, 1));
   transform-origin: bottom center;
+  animation: holo-float 3.6s ease-in-out infinite;
+}
+
+@keyframes holo-float {
+  0%,
+  100% {
+    top: 4PX;
+  }
+  50% {
+    top: 2PX;
+  }
 }
 
 @keyframes buddy-in {
@@ -60,7 +169,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .buddy {
+  .buddy,
+  .figure,
+  .halo,
+  .scanline {
     animation: none;
   }
 }
@@ -72,9 +184,11 @@
   width: 24PX;
   height: 24PX;
   border-radius: 50%;
-  background: #f6d7bd;
+  background: rgba(220, 252, 255, 0.92);
+  box-shadow: inset 0 0 0 1PX rgba(230, 255, 255, 0.7), 0 0 7PX rgba(150, 245, 255, 0.65);
 }
 
+/* 全息下的「头发」不能是深色（暗底上会消失），改成高饱和青 */
 .hair {
   position: absolute;
   top: -1PX;
@@ -82,7 +196,7 @@
   right: -1PX;
   height: 11PX;
   border-radius: 13PX 13PX 3PX 3PX;
-  background: #3a2f2b;
+  background: rgba(56, 196, 228, 0.88);
 }
 
 .face {
@@ -99,7 +213,7 @@
   width: 3PX;
   height: 4PX;
   border-radius: 50%;
-  background: #3a2f2b;
+  background: rgba(6, 40, 52, 0.95);
 }
 
 .eyeL {
@@ -117,18 +231,18 @@
   width: 7PX;
   height: 4PX;
   margin-left: -3.5PX;
-  border-bottom: 2PX solid #b8553f;
+  border-bottom: 2PX solid rgba(90, 235, 255, 0.95);
   border-radius: 0 0 6PX 6PX;
 }
 
-/* 腮红：两颊各一小片，避免纯几何脸 */
+/* 腮红：全息下是两粒高光 */
 .cheek {
   position: absolute;
   bottom: 3PX;
   width: 3PX;
   height: 2PX;
   border-radius: 50%;
-  background: rgba(224, 122, 95, 0.45);
+  background: rgba(255, 170, 225, 0.5);
 }
 
 .cheekL {
@@ -139,7 +253,7 @@
   right: 3PX;
 }
 
-/* 严寒：护耳帽，压在头发上 */
+/* 严寒：护耳帽 */
 .hat {
   position: absolute;
   z-index: 3;
@@ -148,7 +262,8 @@
   right: -2PX;
   height: 13PX;
   border-radius: 14PX 14PX 4PX 4PX;
-  background: var(--dress-coat);
+  background: rgba(108, 226, 250, 0.55);
+  box-shadow: inset 0 0 0 1PX rgba(210, 255, 255, 0.55), 0 0 6PX rgba(108, 226, 250, 0.4);
 }
 
 .hat::after {
@@ -159,10 +274,10 @@
   bottom: -4PX;
   height: 5PX;
   border-radius: 4PX;
-  background: var(--dress-coat);
+  background: rgba(108, 226, 250, 0.55);
 }
 
-/* 帽顶毛球：把「护耳帽」和「头盔」区分开 */
+/* 帽顶毛球：亮青高光 */
 .hat::before {
   content: '';
   position: absolute;
@@ -172,7 +287,8 @@
   height: 7PX;
   margin-left: -3.5PX;
   border-radius: 50%;
-  background: #e8e1d9;
+  background: rgba(230, 255, 255, 0.9);
+  box-shadow: 0 0 5PX rgba(160, 250, 255, 0.85);
 }
 
 /* ---------- 身体与四肢 ---------- */
@@ -184,6 +300,7 @@
   margin-top: -2PX;
   border-radius: 12PX 12PX 8PX 8PX;
   background: var(--dress-top);
+  box-shadow: inset 0 0 0 1PX rgba(210, 255, 255, 0.4), 0 0 7PX var(--dress-glow);
 }
 
 /* 外套档：身体换成外套色，中缝露出内搭 */
@@ -203,7 +320,7 @@
   width: 7PX;
   height: 20PX;
   border-radius: 4PX;
-  background: #f6d7bd;
+  background: rgba(220, 252, 255, 0.85);
 }
 
 .armL {
@@ -238,7 +355,7 @@
   background: var(--dress-coat);
 }
 
-/* 手：露在袖口外，长袖时手臂和身体才有区分 */
+/* 手：露在袖口外 */
 .hand {
   position: absolute;
   bottom: -1PX;
@@ -246,10 +363,10 @@
   width: 7PX;
   height: 7PX;
   border-radius: 50%;
-  background: #f6d7bd;
+  background: rgba(220, 252, 255, 0.9);
 }
 
-/* 外套中缝：把「外套 + 内搭」读出来 */
+/* 外套中缝：一道亮线 */
 .inner {
   position: absolute;
   top: 0;
@@ -258,10 +375,11 @@
   width: 2PX;
   margin-left: -1PX;
   border-radius: 1PX;
-  background: rgba(255, 255, 255, 0.5);
+  background: rgba(215, 255, 255, 0.8);
+  box-shadow: 0 0 5PX rgba(140, 245, 255, 0.8);
 }
 
-/* 围巾（warmCoat / down / heavyDown） */
+/* 围巾：全息里用品红做唯一对比色，层次更清楚 */
 .scarf {
   position: absolute;
   z-index: 2;
@@ -270,7 +388,8 @@
   right: -2PX;
   height: 8PX;
   border-radius: 5PX;
-  background: #d9534f;
+  background: rgba(255, 150, 210, 0.65);
+  box-shadow: 0 0 7PX rgba(255, 150, 210, 0.5);
 }
 
 .scarf::after {
@@ -281,7 +400,7 @@
   width: 5PX;
   height: 9PX;
   border-radius: 2PX;
-  background: #c7433f;
+  background: rgba(255, 150, 210, 0.6);
 }
 
 .legs {
@@ -300,9 +419,10 @@
   height: 12PX;
   border-radius: 3PX 3PX 2PX 2PX;
   background: var(--dress-bottom);
+  box-shadow: inset 0 0 0 1PX rgba(190, 250, 255, 0.35);
 }
 
-/* 鞋：短裤/长裤都保留，脚底不再是一个圆角方块 */
+/* 鞋：全息里压暗，脚下不糊成一团 */
 .shoe {
   position: absolute;
   bottom: 0;
@@ -310,12 +430,12 @@
   right: -1PX;
   height: 4PX;
   border-radius: 2PX 2PX 4PX 4PX;
-  background: #4a3a32;
+  background: rgba(34, 138, 168, 0.9);
 }
 
-/* 高温：短裤，腿的主体露肤，上端一小截裤管 */
+/* 高温：短裤，腿的主体透出肤色 */
 .bare .leg {
-  background: #f6d7bd;
+  background: rgba(220, 252, 255, 0.85);
 }
 
 .bare .leg::after {
@@ -329,64 +449,72 @@
   background: var(--dress-bottom);
 }
 
-/* ---------- 8 档穿搭（与 weatherView.DRESS_BANDS 一一对应） ---------- */
-/* ≥30 短袖短裤 */
+/* ---------- 8 档（与 weatherView.DRESS_BANDS 一一对应）：明度随温度递减 ---------- */
+/* ≥30 短袖短裤：最亮 */
 .hot {
-  --dress-top: #ffc94d;
-  --dress-bottom: #6fb3e0;
-  --dress-coat: #ffb347;
+  --dress-top: rgba(150, 248, 255, 0.9);
+  --dress-bottom: rgba(96, 210, 232, 0.8);
+  --dress-coat: rgba(120, 236, 255, 0.78);
+  --dress-glow: rgba(150, 248, 255, 0.75);
 }
 
 /* 25–29 短袖 + 长裤 */
 .tee {
-  --dress-top: #ffb86b;
-  --dress-bottom: #7c8fa6;
-  --dress-coat: #e09a51;
+  --dress-top: rgba(134, 238, 255, 0.88);
+  --dress-bottom: rgba(84, 196, 220, 0.78);
+  --dress-coat: rgba(108, 224, 247, 0.76);
+  --dress-glow: rgba(134, 238, 255, 0.72);
 }
 
 /* 20–24 长袖 + 薄外套 */
 .lightLayer {
-  --dress-top: #7fbf9c;
-  --dress-bottom: #5c6b82;
-  --dress-coat: #5e8f76;
+  --dress-top: rgba(118, 226, 249, 0.86);
+  --dress-bottom: rgba(74, 182, 206, 0.76);
+  --dress-coat: rgba(96, 210, 236, 0.74);
+  --dress-glow: rgba(118, 226, 249, 0.7);
 }
 
 /* 15–19 外套 + 长裤 */
 .jacket {
-  --dress-top: #e39a6b;
-  --dress-bottom: #4e5a70;
-  --dress-coat: #b96b45;
+  --dress-top: rgba(102, 212, 238, 0.85);
+  --dress-bottom: rgba(66, 168, 192, 0.75);
+  --dress-coat: rgba(84, 194, 220, 0.73);
+  --dress-glow: rgba(102, 212, 238, 0.68);
 }
 
 /* 10–14 长风衣 */
 .trench {
-  --dress-top: #9aa8cc;
-  --dress-bottom: #3f4a63;
-  --dress-coat: #5a6a96;
+  --dress-top: rgba(88, 198, 226, 0.84);
+  --dress-bottom: rgba(58, 154, 178, 0.74);
+  --dress-coat: rgba(72, 178, 204, 0.72);
+  --dress-glow: rgba(88, 198, 226, 0.66);
 }
 
 /* 5–9 厚外套 + 围巾 */
 .warmCoat {
-  --dress-top: #6d7fa3;
-  --dress-bottom: #3f4a63;
-  --dress-coat: #33405a;
+  --dress-top: rgba(74, 182, 210, 0.83);
+  --dress-bottom: rgba(50, 140, 164, 0.73);
+  --dress-coat: rgba(60, 162, 190, 0.71);
+  --dress-glow: rgba(74, 182, 210, 0.64);
 }
 
 /* 0–4 棉服/羽绒 + 围巾 */
 .down {
-  --dress-top: #55637f;
-  --dress-bottom: #2f3a50;
-  --dress-coat: #33405a;
+  --dress-top: rgba(62, 166, 194, 0.82);
+  --dress-bottom: rgba(44, 126, 150, 0.72);
+  --dress-coat: rgba(50, 146, 174, 0.7);
+  --dress-glow: rgba(62, 166, 194, 0.62);
 }
 
-/* <0 羽绒 + 围巾 + 护耳帽 */
+/* <0 羽绒 + 围巾 + 护耳帽：最暗 */
 .heavyDown {
-  --dress-top: #4a5568;
-  --dress-bottom: #2f3a50;
-  --dress-coat: #26303f;
+  --dress-top: rgba(52, 150, 178, 0.8);
+  --dress-bottom: rgba(38, 112, 136, 0.7);
+  --dress-coat: rgba(42, 132, 160, 0.68);
+  --dress-glow: rgba(52, 150, 178, 0.6);
 }
 
-/* 深色模式：地面阴影调成白色透明，保证人物轮廓可辨 */
-:global(.theme-dark) .plate {
-  background: rgba(255, 255, 255, 0.1);
+/* 深色模式：投影窗外框略提亮，避免与暖黑页面底糊在一起 */
+:global(.theme-dark) .buddy {
+  box-shadow: inset 0 0 0 1PX rgba(120, 240, 255, 0.4), inset 0 0 14PX rgba(91, 231, 255, 0.16);
 }
