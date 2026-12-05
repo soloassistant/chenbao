@@ -1763,20 +1763,26 @@ if (typeof feedMod.feedRetryDelay === 'function') {
        ② 从错题本重做 → 返回固定回「我的题库」，丢了来源段。 */
   {
     const bank = read('src/pages/questionBank/index.tsx');
-    const enter = /const enterAnswer = useCallback\(\(id: string\) => \{([\s\S]*?)\n  \}, \[\]\);/.exec(bank);
+    const enter = /const enterAnswer = useCallback\(\(id: string, from: AnswerFrom\) => \{([\s\S]*?)\n  \}, \[\]\);/.exec(bank);
     const enterBody = enter ? enter[1] : '';
     ok('M108a 进入答题前记下列表滚动位置（返回时才有得还原）',
       /listScrollTop\.current = readWindowScrollTop\(\)/.test(enterBody));
     ok('M108b 切到答题视图时把页面滚到顶部（Taro.pageScrollTo scrollTop 0）',
       /void Taro\.pageScrollTo\(\{ scrollTop: 0, duration: 0 \}\)/.test(enterBody));
 
-    const back = /const backFromAnswer = useCallback\(\(\) => \{([\s\S]*?)\n  \}, \[\]\);/.exec(bank);
+    const back = /const backFromAnswer = useCallback\(\(\) => \{([\s\S]*?)\n  \}, \[answerFrom\]\);/.exec(bank);
     const backBody = back ? back[1] : '';
+    ok('M108c 返回列表时按来源 tab 回到原段（不写死 mine）',
+      /setTab\(answerFrom\)/.test(backBody));
     ok('M108d 返回列表时还原进入前的滚动位置',
       /void Taro\.pageScrollTo\(\{ scrollTop: listScrollTop\.current, duration: 0 \}\)/.test(backBody));
 
+    ok('M108e 错题本重做带 from=mistakes 进入答题',
+      /const redoMistake = \(id: string\) => enterAnswer\(id, 'mistakes'\);/.test(bank));
     ok('M108f 答题视图的返回接到 backFromAnswer',
       /<QuestionBankAnswerView[^>]*onBack=\{backFromAnswer\}/.test(bank));
+    ok('M108g 路由未带 from 时返回默认回题库（缺省 mine）',
+      /router\.params\?\.from === 'mistakes' \? 'mistakes' : 'mine'/.test(bank));
   }
 
   console.log(`\nPASS ${pass} / FAIL ${fail}（共 ${pass + fail} 条断言）`);

@@ -227,5 +227,21 @@ export default [
       from: '      void Taro.pageScrollTo({ scrollTop: listScrollTop.current, duration: 0 });',
       to: '      /* MUT: 返回不还原滚动位置 */',
       cmd: 'node .tools/verify-interaction-fixes.mjs'
+    },
+    {
+      // M108 组：错题本重做丢来源 ⇒ 返回固定回题库（用户点的错题本段被丢掉）
+      label: '错题本重做不传 from=mistakes（返回丢失来源）',
+      file: 'src/pages/questionBank/index.tsx',
+      from: "  const redoMistake = (id: string) => enterAnswer(id, 'mistakes');",
+      to: "  const redoMistake = (id: string) => enterAnswer(id, 'mine');",
+      cmd: 'node .tools/verify-interaction-fixes.mjs'
+    },
+    {
+      // M108 组：返回写死 mine ⇒ 即使记住了来源也回不去
+      label: '答题返回写死 mine（来源 tab 被忽略）',
+      file: 'src/pages/questionBank/index.tsx',
+      from: '    setTab(answerFrom);',
+      to: "    setTab('mine');",
+      cmd: 'node .tools/verify-interaction-fixes.mjs'
     }
   ];

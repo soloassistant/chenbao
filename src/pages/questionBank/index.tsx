@@ -35,6 +35,8 @@ type ViewState =
   | { status: 'ready'; questions: Question[] };
 
 type Tab = 'mine' | 'papers' | 'mistakes' | 'import' | 'answer';
+/** 答题视图的来源段：返回时回到这里（缺省 = 题库列表） */
+type AnswerFrom = Exclude<Tab, 'answer'>;
 
 /** 读窗口滚动位置：本页 `.page` 是窗口滚动，H5 下 window.scrollY 才是真值 */
 function readWindowScrollTop(): number {
@@ -98,6 +100,10 @@ export default function QuestionBankPage() {
             : 'mine';
   const [tab, setTab] = useState<Tab>(initialTab);
   const [answerId, setAnswerId] = useState(router.params?.id || '');
+  /** 答题视图的来源段：redoMistake 传 mistakes，缺省回题库；直接带 from 路由也认 */
+  const [answerFrom, setAnswerFrom] = useState<AnswerFrom>(
+    router.params?.from === 'mistakes' ? 'mistakes' : 'mine'
+  );
   /** 进入答题前列表的滚动位置（返回时还原） */
   const listScrollTop = useRef(0);
 
@@ -146,8 +152,9 @@ export default function QuestionBankPage() {
    * 从列表进入答题：先记下列表滚到哪了，再把窗口滚回顶部。
    * `.page` 是窗口滚动，不主动复位的话答案视图会停在长列表滚过的位置（2026-12-05 回归）。
    */
-  const enterAnswer = useCallback((id: string) => {
+  const enterAnswer = useCallback((id: string, from: AnswerFrom) => {
     listScrollTop.current = readWindowScrollTop();
+    setAnswerFrom(from);
     setAnswerId(id);
     setTab('answer');
     try {
@@ -159,15 +166,15 @@ export default function QuestionBankPage() {
 
   /** 从答题返回列表：回到来源段，并还原进入前的滚动位置 */
   const backFromAnswer = useCallback(() => {
-    setTab('mine');
+    setTab(answerFrom);
     try {
       void Taro.pageScrollTo({ scrollTop: listScrollTop.current, duration: 0 });
     } catch {
       /* 还原失败不影响返回 */
     }
-  }, []);
+  }, [answerFrom]);
 
-  const redoMistake = (id: string) => enterAnswer(id);
+  const redoMistake = (id: string) => enterAnswer(id, 'mistakes');
 
   const renderMistakesBody = () => {
     if (mistakesView.status === 'loading') {
@@ -222,7 +229,7 @@ export default function QuestionBankPage() {
     Taro.reLaunch({ url: '/pages/briefing/index' });
   }, []);
 
-  const openQuestion = (q: Question) => enterAnswer(q.id);
+  const openQuestion = (q: Question) => enterAnswer(q.id, 'mine');
 
   /**
    * 删除一道题（★ 2026-11-29 审计 P1-8：题目录错了既改不了也删不掉）。
@@ -304,7 +311,7 @@ export default function QuestionBankPage() {
       console.error('[QuestionBank] practice progress read failed:', err);
     }
     const picked = pool[Math.floor(Math.random() * pool.length)];
-    enterAnswer(picked.id);
+    enterAnswer(picked.id, 'mine');
   };
 
   const goClassroom = () => {
