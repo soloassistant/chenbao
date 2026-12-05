@@ -489,6 +489,18 @@ jobs:
         # 纯静态读源码（把 console 参数放进哨兵作用域求值），零网络，可安全进 CI。
         run: npm run verify:inbox-log-privacy
 
+      - name: 交易页名实对齐门禁
+        # 守「只读行情 + 测算」的对外承诺边界：交易页文件（含注释）与 trade.* 文案
+        # 不得出现 下单/持仓/成交/买入/卖出；标题与占位文案必须如实写「行情与测算」。
+        # 纯静态读源码，零网络，可安全进 CI。
+        run: npm run verify:trade-honesty
+
+      - name: 搜索结果定位门禁
+        # 守「点搜索结果真的到归属页并定位」：搜索页 openResult 走 URL query（focus/q/scroll），
+        # 目标页读取 focus 后滚动高亮、找不到给空态；返回搜索保留关键词与滚动位置。
+        # 纯静态读源码，零网络，可安全进 CI。
+        run: npm run verify:search-jump
+
       - name: 提示注入门禁（长期记忆不得被提升为指令）
         # 守 2026-11-11 评审指出的风险：长期记忆来自对话历史（不可信输入），
         # 原来既被塞进 contextData 的 JSON、又被 system 追加「必须遵守」⇒ 注入成立。
