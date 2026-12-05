@@ -9,7 +9,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, Input } from '@tarojs/components';
-import Taro from '@tarojs/taro';
+import Taro, { useRouter } from '@tarojs/taro';
 import classnames from 'classnames';
 import { appStorage } from '@/utils/appStorage';
 import { useT } from '@/store/language';
@@ -19,10 +19,13 @@ import type { ExamSystem, Question } from '@/types/questionBank';
 import { filterQuestions, examSystemsOf, loadQuestionBank, subjectsOf } from '@/data/questionBankQuery';
 import { createQuestionBankRepo } from '@/data/questionBankRepo';
 import { createQuestionBankProgress } from '@/data/questionBankProgress';
+import type { ProgressEntry } from '@/data/questionBankProgress';
 import { SEED_QUESTIONS } from '@/data/questionBankSeed';
 import { openClassroom } from '@/utils/openClassroom';
 import { pressableProps } from '@/utils/a11y';
 import PaperLibrary from '@/components/PaperLibrary';
+import { QuestionBankImportView } from '@/pages/questionBankImport';
+import { QuestionBankAnswerView } from '@/pages/questionBankAnswer';
 import { startMockExam } from '@/utils/mockExamNav';
 import styles from './shared.module.scss';
 
@@ -30,6 +33,14 @@ type ViewState =
   | { status: 'loading' }
   | { status: 'error'; message: string }
   | { status: 'ready'; questions: Question[] };
+
+type Tab = 'mine' | 'papers' | 'mistakes' | 'import' | 'answer';
+
+interface MistakeItem { entry: ProgressEntry; question: Question }
+type MistakesState =
+  | { status: 'loading' }
+  | { status: 'error'; source: 'bank' | 'progress'; message: string }
+  | { status: 'ready'; items: MistakeItem[] };
 
 const NO_QUESTIONS: Question[] = [];
 
@@ -65,8 +76,21 @@ export default function QuestionBankPage() {
   const [system, setSystem] = useState<ExamSystem | null>(null);
   const [subject, setSubject] = useState<string | null>(null);
   const [keyword, setKeyword] = useState('');
-  // 题库 / 真题库 两个 tab：历年真题库已并入本页（原先是独立页 pages/papers）
-  const [tab, setTab] = useState<'mine' | 'papers'>('mine');
+  // 题库 / 真题库 / 错题本 / 导入 四段：后三者已并入本页（原独立页 papers / questionBankMistakes / questionBankImport）
+  // v4 IA：旧路由降为转发壳，重定向到 ?view=papers / ?view=mistakes / ?view=import ⇒ 这里按 view 落到对应段
+  const router = useRouter();
+  const initialTab: Tab =
+    router.params?.view === 'papers'
+      ? 'papers'
+      : router.params?.view === 'mistakes'
+        ? 'mistakes'
+        : router.params?.view === 'import'
+          ? 'import'
+          : router.params?.view === 'answer'
+            ? 'answer'
+            : 'mine';
+  const [tab, setTab] = useState<Tab>(initialTab);
+  const [answerId, setAnswerId] = useState(router.params?.id || '');
 
   const load = useCallback(() => {
     setView({ status: 'loading' });
@@ -82,6 +106,73 @@ export default function QuestionBankPage() {
     });
   }, []);
   useEffect(load, [load]);
+
+  // ── 错题本段（v4 IA M-2：原 pages/questionBankMistakes 并入本页）──
+  const [mistakesView, setMistakesView] = useState<MistakesState>({ status: 'loading' });
+  const loadMistakes = useCallback(() => {
+    setMistakesView({ status: 'loading' });
+    void Promise.resolve().then(() => {
+      const bank = loadQuestionBank(appStorage());
+      if (bank.status === 'error') {
+        setMistakesView({ status: 'error', source: 'bank', message: bank.message });
+        return;
+      }
+      try {
+        const entries = createQuestionBankProgress(appStorage()).mistakes();
+        const items = entries
+          .map((entry) => ({ entry, question: bank.questions.find((q) => q.id === entry.questionId) }))
+          .filter((x): x is MistakeItem => !!x.question);
+        setMistakesView({ status: 'ready', items });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        setMistakesView({ status: 'error', source: 'progress', message });
+      }
+    });
+  }, []);
+  useEffect(() => {
+    if (tab === 'mistakes') loadMistakes();
+  }, [tab, loadMistakes]);
+
+  const redoMistake = (id: string) => {
+    setAnswerId(id);
+    setTab('answer');
+  };
+
+  const renderMistakesBody = () => {
+    if (mistakesView.status === 'loading') {
+      return <View className={styles.state}><Text className={styles.stateTitle}>{t('qb.loading')}</Text></View>;
+    }
+    if (mistakesView.status === 'error') {
+      return (
+        <View className={styles.state}>
+          <Text className={styles.stateIcon}>⚠️</Text>
+          <Text className={styles.stateTitle}>{t(mistakesView.source === 'bank' ? 'qb.loadFailed' : 'qb.progressFailed')}</Text>
+          <Text className={styles.stateDesc}>{t(mistakesView.source === 'bank' ? 'qb.loadFailedHint' : 'qb.progressFailedHint')}</Text>
+          <View className={styles.retry} onClick={loadMistakes}><Text className={styles.retryText}>{t('qb.retry')}</Text></View>
+        </View>
+      );
+    }
+    if (mistakesView.items.length === 0) {
+      return (
+        <View className={styles.state}>
+          <Text className={styles.stateIcon}>✅</Text>
+          <Text className={styles.stateTitle}>{t('qb.mistakesEmpty')}</Text>
+          <Text className={styles.stateDesc}>{t('qb.mistakesEmptyHint')}</Text>
+        </View>
+      );
+    }
+    return mistakesView.items.map(({ entry, question }) => (
+      <View key={entry.questionId} className={styles.card} onClick={() => redoMistake(entry.questionId)}>
+        <Text className={styles.stem} numberOfLines={2}>{question.stem}</Text>
+        <View className={styles.meta}>
+          <Text className={styles.badge}>{t(`qb.system.${question.examSystem}`)}</Text>
+          <Text className={styles.badge}>{question.subject}</Text>
+          <Text className={styles.badge}>{t('qb.wrongTimes', { n: entry.wrongCount })}</Text>
+          <Text className={styles.badge}>{t('qb.redo')}</Text>
+        </View>
+      </View>
+    ));
+  };
 
   const questions = view.status === 'ready' ? view.questions : NO_QUESTIONS;
   const systems = useMemo(() => examSystemsOf(questions), [questions]);
@@ -101,9 +192,8 @@ export default function QuestionBankPage() {
   }, []);
 
   const openQuestion = (q: Question) => {
-    Taro.navigateTo({ url: `/pages/questionBankAnswer/index?id=${q.id}` }).catch((err) =>
-      console.warn('[QuestionBank] navigate failed:', err)
-    );
+    setAnswerId(q.id);
+    setTab('answer');
   };
 
   /**
@@ -186,9 +276,8 @@ export default function QuestionBankPage() {
       console.error('[QuestionBank] practice progress read failed:', err);
     }
     const picked = pool[Math.floor(Math.random() * pool.length)];
-    Taro.navigateTo({ url: `/pages/questionBankAnswer/index?id=${picked.id}` }).catch((err) =>
-      console.warn('[QuestionBank] navigate failed:', err)
-    );
+    setAnswerId(picked.id);
+    setTab('answer');
   };
 
   const goClassroom = () => {
@@ -271,15 +360,6 @@ export default function QuestionBankPage() {
     ));
   };
 
-  const headerLink = (url: string, label: string) => (
-    <Text
-      className={styles.headerAction}
-      onClick={() => Taro.navigateTo({ url }).catch((err) => console.warn('[QuestionBank] navigate failed:', err))}
-    >
-      {label}
-    </Text>
-  );
-
   return (
     <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>
       <View className={styles.header}>
@@ -288,13 +368,9 @@ export default function QuestionBankPage() {
           <Text className={styles.backText}>{t('common.back')}</Text>
         </View>
         <Text className={styles.title}>{t('qb.title')}</Text>
-        <View className={styles.headerLinks}>
-          {headerLink('/pages/questionBankImport/index', t('qb.openImport'))}
-          {headerLink('/pages/questionBankMistakes/index', t('qb.openMistakes'))}
-        </View>
       </View>
 
-      {/* 题库 / 真题库：真题库并入本页，原独立页保留为薄壳（同一组件，不会分叉） */}
+      {/* 题库 / 真题库 / 错题本 / 导入：后三者并入本页，旧独立页保留为转发壳（同一实现，不会分叉） */}
       <View className={styles.chips}>
         <Text
           className={tab === 'mine' ? `${styles.chip} ${styles.chipActive}` : styles.chip}
@@ -309,6 +385,20 @@ export default function QuestionBankPage() {
           {...pressableProps(t('qb.tabPapers'))}
         >
           {t('qb.tabPapers')}
+        </Text>
+        <Text
+          className={tab === 'mistakes' ? `${styles.chip} ${styles.chipActive}` : styles.chip}
+          onClick={() => setTab('mistakes')}
+          {...pressableProps(t('qb.mistakesTitle'))}
+        >
+          {t('qb.mistakesTitle')}
+        </Text>
+        <Text
+          className={tab === 'import' ? `${styles.chip} ${styles.chipActive}` : styles.chip}
+          onClick={() => setTab('import')}
+          {...pressableProps(t('qb.openImport'))}
+        >
+          {t('qb.openImport')}
         </Text>
       </View>
 
@@ -360,7 +450,7 @@ export default function QuestionBankPage() {
 
       {renderBody()}
       </>
-      ) : (
+      ) : tab === 'papers' ? (
         <PaperLibrary
           showHeader={false}
           onStartMock={({ binding, title, tags, board, level }) =>
@@ -376,6 +466,17 @@ export default function QuestionBankPage() {
             )
           }
         />
+      ) : tab === 'mistakes' ? (
+        <>
+          {mistakesView.status === 'ready' && mistakesView.items.length > 0 ? (
+            <Text className={styles.count}>{t('qb.count', { n: mistakesView.items.length })}</Text>
+          ) : null}
+          {renderMistakesBody()}
+        </>
+      ) : tab === 'import' ? (
+        <QuestionBankImportView onImported={load} />
+      ) : (
+        <QuestionBankAnswerView id={answerId} onBack={() => setTab('mine')} />
       )}
     </View>
   );

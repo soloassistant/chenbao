@@ -84,7 +84,7 @@ const nodeRequires = {};
   }
 }
 
-t('流程图解析出节点', nodes.length >= 29, `解析到 ${nodes.length} 个`);
+t('流程图解析出节点', nodes.length >= 24, `解析到 ${nodes.length} 个`);
 t('流程图解析出边', edges.length >= 40, `解析到 ${edges.length} 条`);
 
 // ── ① 节点路由必须真实注册 ──
@@ -230,7 +230,7 @@ for (const id of withOut) {
   const rel = pageFileOf(n.route);
   if (exists(rel) && flowTagRe(id).test(flatSrc(read(rel)))) wired++;
 }
-t('有出边的节点都接上了 FlowNextSteps（或自带跳转）', wired >= 15, `已接 ${wired} / ${withOut.size}`);
+t('有出边的节点都接上了 FlowNextSteps（或自带跳转）', wired >= 14, `已接 ${wired} / ${withOut.size}`);
 
 // ── 带固定 FAB 的页面必须避开 FAB（否则行的可点范围会横穿 FAB）──
 const fabPages = ['ledger'];
@@ -258,7 +258,6 @@ t('i18n 有 flow.nextTitle（英）', en.includes("'flow.nextTitle'"), '');
 // ── 六个断点必须真的接上了（回归防线）──
 const BREAKPOINTS = [
   ['library', 'learn', '热点 → 学习'],
-  ['library', 'papers', '热点 → 历年真题'],
   ['calendar', 'learn', '日历 → 学习'],
   ['calendar', 'ledger', '日历 → 记账'],
   ['inbox', 'ledger', '收件箱 → 账本'],
@@ -267,8 +266,7 @@ const BREAKPOINTS = [
   ['sxm', 'shopping', '省心买 → 购物清单'],
   ['ledger', 'report', '账本 → 报告'],
   ['learn', 'report', '学习 → 报告'],
-  ['papers', 'learn', '真题 → 学习'],
-  ['mockExamResult', 'report', '模考成绩 → 报告']
+  ['mockExam', 'report', '模考成绩 → 报告']
 ];
 for (const [from, to, label] of BREAKPOINTS) {
   t(`断点已接上：${label}`, edges.some((e) => e.from === from && e.to === to), '');

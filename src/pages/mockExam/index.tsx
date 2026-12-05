@@ -47,6 +47,8 @@ import type { Board, ExamSystem, Level, Question } from '@/types/questionBank';
 import type { UserResponse } from '@/utils/questionBankGrading';
 import { pressableProps } from '@/utils/a11y';
 import { openExternalPage } from '@/utils/externalLink';
+import { MockExamResultView } from '@/pages/mockExamResult';
+import FlowNextSteps from '@/components/FlowNextSteps';
 import styles from '@/pages/questionBank/shared.module.scss';
 
 function readParams(): Record<string, string> {
@@ -66,6 +68,8 @@ export default function MockExamPage() {
   /* 只在挂载时读一次：路由参数进来就不会变，每次渲染新建对象会让 useEffect 依赖不稳定
    * （2026-11-16 加真题模式时 lint 报 exhaustive-deps）。 */
   const params = useMemo(() => readParams(), []);
+  /** v4 IA（M-5）：?view=result 时本页直接渲染成绩单视图，不再跳 mockExamResult */
+  const isResultView = params.view === 'result';
   const examSystem = (params.examSystem || 'alevel') as ExamSystem;
   const subject = decodeURIComponent(params.subject || '');
   // 真题/组卷入口带上来的考试局与层级；缺省不猜（由 resolveGenMetadata 按体系兜底）
@@ -114,6 +118,7 @@ export default function MockExamPage() {
   const paperAnswersRef = useRef<PaperResponses>({});
 
   useEffect(() => {
+    if (isResultView) return; // 成绩单视图不组卷、不计时
     /* 真题模式优先：有 qp 就不碰本地题库（用户没导入题也能开考）。
      * 时长以结构化数据的 durationMin 为准，缺失则 90 分钟
      * （Edexcel 单卷标准时长，PDF 首页写着 Time: 1 hour 30 minutes）。 */
@@ -191,7 +196,7 @@ export default function MockExamPage() {
     setQuestions(qs);
     setLeft(p.durationMin * 60);
     setStatus('ready');
-  }, [examSystem, subject, tags, tagsKey, title, t, reloadKey]);
+  }, [examSystem, subject, tags, tagsKey, title, t, reloadKey, isResultView]);
 
   const finish = useCallback(() => {
     if (finishing.current || !plan) return;
@@ -206,7 +211,7 @@ export default function MockExamPage() {
       startedAt: startedAt.current,
       finishedAt: Date.now()
     });
-    Taro.redirectTo({ url: `/pages/mockExamResult/index?id=${plan.id}` }).catch(() => {
+    Taro.redirectTo({ url: `/pages/mockExam/index?view=result&id=${plan.id}` }).catch(() => {
       Taro.reLaunch({ url: '/pages/questionBank/index' });
     });
   }, [plan, questions]);
@@ -388,6 +393,15 @@ export default function MockExamPage() {
   const back = useCallback(() => {
     Taro.navigateBack().catch(() => Taro.reLaunch({ url: '/pages/questionBank/index' }));
   }, []);
+
+  if (isResultView) {
+    return (
+      <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>
+        <MockExamResultView id={params.id || ''} />
+        <FlowNextSteps from='mockExam' />
+      </View>
+    );
+  }
 
   if (status === 'loading') {
     return (
