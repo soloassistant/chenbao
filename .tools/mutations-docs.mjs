@@ -43,7 +43,7 @@ export default [
   {
     // 行为后果：PRD 继续写 88 个 verify，读者以为门禁规模是旧的，新增门禁无人核对。
     // 哪条变红：C1c verify 脚本个数必须等于磁盘实际值。
-    label: 'PRD verify 脚本个数写回 123（实际 127）',
+    label: 'PRD verify 脚本个数写回 88（实际 123）',
     file: 'PRD.md',
     from: '**门禁即工程纪律**：123 个 verify-* 脚本',
     to: '**门禁即工程纪律**：88 个 verify-* 脚本',
