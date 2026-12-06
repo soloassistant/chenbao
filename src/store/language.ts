@@ -1800,9 +1800,14 @@ const zh = {
   'auth.privacyNotice': '手机号仅用于账号登录与账号找回，订阅消息仅用于晨报提醒；位置信息只在你为天气功能主动授权后采集，不用于广告，坐标会发送至第三方境外地图服务解析城市名（不存储）。数据存放在你的账号下：可在「我的 - 注销账号」清除本地与云端同步数据，账号本身可联系客服删除。',
   'auth.privacyAgree': '我已阅读并同意上述隐私说明',
   'auth.errPrivacy': '请先勾选同意隐私说明',
-  'auth.bindPhoneTitle': '绑定手机号',
-  'auth.bindPhoneSubtitle': '为了账号安全与接收短信提醒，建议绑定手机号',
-  'auth.bindPhoneConfirm': '验证并绑定',
+  // ★ 2026-12-06 诚实性校正（面向外部真实用户）：这**不是**「绑定手机号」。
+  //   实现上这一步是「用手机号登录」——SDK 没有绑定接口，验证通过后会话切到该手机号对应的账号，
+  //   再把旧账号的同步数据尽量搬过去（会员订单不搬，留 migrated-from 标记）。
+  //   旧文案写「绑定 / 建议绑定手机号」，外部用户会理解成「给当前账号加一个联系方式」，
+  //   实际却被切到另一个账号 ⇒ 假承诺。按真实行为改写。
+  'auth.bindPhoneTitle': '用手机号登录',
+  'auth.bindPhoneSubtitle': '手机号已有账号就登录那个账号；旧账号的同步数据会尽量搬过来',
+  'auth.bindPhoneConfirm': '验证并登录',
   'auth.rememberLogin': '下次自动登录',
   'auth.rememberLoginHint': '在本机保持登录；取消勾选会立即退出登录',
   'auth.rememberLoggedOut': '已退出登录，下次需重新验证',

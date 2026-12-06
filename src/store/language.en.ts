@@ -1717,9 +1717,12 @@ export const en: Record<LangKey, string> = {
   'auth.otpSentHint': 'Not seeing it? Check your spam folder first, then confirm the address is correct',
   // 个保法要求的「明示同意」：登录前必须让用户看到收集范围并主动勾选
   'auth.privacyNotice': 'Your phone number is used only to sign in and recover your account; subscription messages are used only for briefing reminders. Location is collected only after you grant permission for the weather feature and is never used for advertising; the coordinates are sent to a third-party overseas map service to resolve the city name (not stored). Your data lives under your account: My - Delete account clears local and synced data, and support can delete the account itself.',
-  'auth.bindPhoneTitle': 'Link a phone number',
-  'auth.bindPhoneSubtitle': 'For account security and SMS alerts, we recommend linking a phone number',
-  'auth.bindPhoneConfirm': 'Verify & link',
+  // ★ 2026-12-06: same honesty fix as the zh copy — this step signs you in to the
+  //   account that owns the number (the SDK has no "link phone" call); it is not a
+  //   contact-info update on the current account.
+  'auth.bindPhoneTitle': 'Sign in with your phone number',
+  'auth.bindPhoneSubtitle': 'If that number already has an account, you will sign in to it; your previous account\'s synced data is copied over when possible',
+  'auth.bindPhoneConfirm': 'Verify & sign in',
   'auth.rememberLogin': 'Keep me signed in',
   'auth.rememberLoginHint': 'Stay signed in on this device; unticking signs you out now',
   'auth.rememberLoggedOut': 'Signed out — you will verify again next time',
