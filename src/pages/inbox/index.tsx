@@ -460,6 +460,7 @@ function InboxPage() {
     }
     if (saving) return;
     setSaving(true);
+    const confirmStartedAt = Date.now();
     try {
       const events = checked
         .filter((d) => d.kind === 'event')
@@ -505,12 +506,20 @@ function InboxPage() {
       setImages([]);
       refreshUsage();
     } catch (err) {
-      console.error('[InboxPage] confirm failed:', err);
+      const msg = String((err as Error)?.message || err || '');
+      const errCode = /quota/i.test(msg) ? 'quota_exceeded' : 'request_failed';
+      // 错误对象可能夹带响应体/上下文，整包打印有内容外泄风险：
+      // 只留阶段、错误码、耗时与条数，保证可定位但不含数据本身。
+      console.error('[InboxPage] confirm failed:', {
+        stage: 'confirm',
+        code: errCode,
+        ms: Date.now() - confirmStartedAt,
+        checked: checked.length
+      });
       // 收藏配额耗尽必须给出可操作提示（铁律「额度耗尽必须让用户看见」）：
       // mock 路径抛 'collection-quota-exceeded'，云函数路径抛
       // 'collection quota exceeded, please subscribe'（cloudfunctions/confirmItem/index.js:41）——
       // 两者都含 quota。此前一律 toast「入库失败，请重试」，用户不知道是 50 条收藏满了。
-      const msg = String((err as Error)?.message || err || '');
       if (/quota/i.test(msg)) {
         Taro.showToast({ title: t('inbox.collectionFull'), icon: 'none', duration: 3000 });
       } else {

@@ -21,6 +21,13 @@ export default [
     cmd: 'node .tools/verify-inbox-log-privacy.mjs'
   },
   {
+    label: '收件箱：确认入库失败时把勾选内容整包打进 console',
+    file: 'src/pages/inbox/index.tsx',
+    from: 'checked: checked.length',
+    to: 'checked',
+    cmd: 'node .tools/verify-inbox-log-privacy.mjs'
+  },
+  {
     label: '记账：新增载荷重新丢掉备注',
     file: 'src/utils/ledgerEntryForm.ts',
     from: '...(note ? { note } : {})',

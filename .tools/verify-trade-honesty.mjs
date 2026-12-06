@@ -77,9 +77,16 @@ ok(
   /navigationBarTitleText:\s*'行情与测算'/.test(cfg)
 );
 const zh = read('src/store/language.ts');
+const en = read('src/store/language.en.ts');
 ok(
   'T4 小程序占位文案为「行情与测算仅网页版可用」',
   zh.includes("'trade.desktopOnly': '行情与测算仅网页版可用'")
+);
+ok(
+  'T5 页面渲染用户可见只读边界「仅行情与测算 · 不提供交易执行」',
+  read('src/pages/trade/index.tsx').includes("t('trade.readonlyNote')") &&
+    zh.includes("'trade.readonlyNote': '仅行情与测算 · 不提供交易执行'") &&
+    en.includes("'trade.readonlyNote': 'Markets & calculators only · no trade execution'")
 );
 
 console.log('\n通过 ' + pass + ' / 失败 ' + fail);

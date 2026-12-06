@@ -19,5 +19,12 @@ export default [
     from: "navigationBarTitleText: '行情与测算'",
     to: "navigationBarTitleText: '行情与下单'",
     cmd: 'node .tools/verify-trade-honesty.mjs'
+  },
+  {
+    label: '交易页：删掉用户可见的只读边界标注',
+    file: 'src/pages/trade/index.tsx',
+    from: "        <View className={styles.readonlyNote}>\n          <Text>{t('trade.readonlyNote')}</Text>\n        </View>",
+    to: '',
+    cmd: 'node .tools/verify-trade-honesty.mjs'
   }
 ];
