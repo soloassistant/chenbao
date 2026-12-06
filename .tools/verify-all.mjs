@@ -172,7 +172,9 @@ const CI_EXEMPT = new Map([
   // 2026-11-03/04 新增的两条专项回归：都由 `verify:all` 默认执行，但 checks 工作流尚未接入。
   // 不接入不是遗漏 —— 它们依赖本仓库的 esbuild + .tools/stubs，CI 里另有全量静态门禁，
   // 重复接入只会让 CI 时间翻倍。登记为可核查的豁免。
-    ['verify:watchlist-sync', '专项静态回归（自选股删除同步），由 verify:all 覆盖'],
+  // 2026-12-06：verify:watchlist-sync 不在此列 —— 原先「由 verify:all 覆盖」的豁免不成立：
+  //   CI 从不跑 verify:all，而该门禁的 4 条交互断言曾钉在晨报页，自 58544d8 起恒红却没人看见。
+  //   现断言已改指 pages/trade，并在 checks.yml 里真实执行（纯静态、零网络）。
     ['verify:account', '专项行为回归（换账号隔离，esbuild + stubs），由 verify:all 覆盖'],
     ['verify:sync-delete', '专项行为回归（删除墓碑跨端生效，esbuild + stubs），由 verify:all 覆盖'],
     ['verify:calendar-edit', '专项行为回归（日程编辑落库 + 回读校验，esbuild + stubs），由 verify:all 覆盖'],

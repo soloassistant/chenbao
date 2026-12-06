@@ -544,6 +544,14 @@ jobs:
         # 纯静态读源码，零网络，可安全进 CI。
         run: npm run verify:trade-honesty
 
+      - name: 自选股同步与删除回归
+        # A-01 把自选股下沉到 pages/trade 后，本门禁的交互断言随之改指交易页：
+        # 云端恢复后重读、useDidShow 重读、删除按钮稳定 className、删一条退出管理态。
+        # 纯静态读源码（cloudSync.ts + pages/trade），零网络、零密钥，CI 可直接跑。
+        # 2026-12-06 之前它被登记进 CI_EXEMPT（理由「由 verify:all 覆盖」），而 CI 从不跑
+        # verify:all ⇒ 4 条断言自 58544d8 起恒红，两天没人发现。现在真实执行。
+        run: npm run verify:watchlist-sync
+
       - name: 搜索结果定位门禁
         # 守「点搜索结果真的到归属页并定位」：搜索页 openResult 走 URL query（focus/q/scroll），
         # 目标页读取 focus 后滚动高亮、找不到给空态；返回搜索保留关键词与滚动位置。
