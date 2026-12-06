@@ -90,5 +90,25 @@ export default [
     from: '  for (const r of uncoveredLive) failures.push(',
     to: '  for (const r of []) failures.push(',
     cmd: 'node .tools/verify-page-density.mjs --self-test --capture .tools/fixtures/density-capture-390x844.json'
+  },
+  {
+    // 行为后果：夹具/演示基线页又被拉回判定集 ⇒ 26 页里 21 页重新拿「反推数字」当实测比，
+    //           又回到「看上去像实测、其实是自己编的」那个最危险的状态。
+    // 哪条变红：self-test「夹具基线页不参与判定」期望 judged 只含真实采集页。
+    label: '⑪ 夹具基线页又被拉回判定集（反推值当实测比）',
+    file: '.tools/verify-page-density.mjs',
+    from: "      if (src !== 'real-capture') {",
+    to: "      if (false) {",
+    cmd: 'node .tools/verify-page-density.mjs --self-test --capture .tools/fixtures/density-capture-390x844.json'
+  },
+  {
+    // 行为后果：判定页数下限失效 ⇒ 把真实采集页标成 fixture 就能让门禁少判页、不再判红，
+    //           「剔除夹具页」立刻变成一条新的沉默通道。
+    // 哪条变红：self-test「判定页数低于下限 ⇒ 判红」。
+    label: '⑫ 判定页数下限不再判红（标成夹具就能缩小判定集）',
+    file: '.tools/verify-page-density.mjs',
+    from: '  if (judgedCount < floor) {',
+    to: '  if (false) {',
+    cmd: 'node .tools/verify-page-density.mjs --self-test --capture .tools/fixtures/density-capture-390x844.json'
   }
 ];

@@ -98,7 +98,41 @@ function formatSnapshot(s) {
   return `{\n  "viewport": ${JSON.stringify(s.viewport)},\n  "pages": {\n${lines.join(',\n')}\n  }\n}\n`;
 }
 
-function evaluate(ia) {
+/**
+ * 判定页数下限（2026-12-06）：真实采集参与判定的页数不得低于此值。
+ * 动机：一旦「夹具页不参与判定」落地，就存在一种新的作恶路径 ——
+ *   把**真实采集页**在采集件里标成 fixture/demo，它就不判了 ⇒ 红了也不报。
+ *   ⇒ 参与判定的真实页数必须守住下限；重采后可以上调，不得下调。
+ */
+const JUDGED_PAGES_FLOOR = 4;
+
+/** 采集件页名 → 路由（pages/<name>/index） */
+function routeOfPage(page) {
+  return `pages/${page}/index`;
+}
+
+/** 采集件 → 路由级来源表（real-capture / fixture-demo） */
+function buildSourceMap(capturePages) {
+  const map = new Map();
+  for (const p of capturePages || []) {
+    if (!p || typeof p.page !== 'string') continue;
+    map.set(routeOfPage(p.page), p.source || 'unknown');
+  }
+  return map;
+}
+
+/** 判定页数下限检查（独立成函数 ⇒ 可被自测真值表钉住） */
+export function checkJudgedFloor(judgedCount, floor = JUDGED_PAGES_FLOOR) {
+  const failures = [];
+  if (judgedCount < floor) {
+    failures.push(
+      `真实采集参与判定的页数 ${judgedCount} < 下限 ${floor}（有人把真实采集页标成夹具来躲红？）`
+    );
+  }
+  return failures;
+}
+
+function evaluate(ia, sourceMap) {
   const budget = ia.budget || {};
   const values = (ia.densityBaseline && ia.densityBaseline.values) || {};
   const exceptions = new Map((budget.exceptions || []).map((e) => [e.route, e]));
@@ -107,6 +141,7 @@ function evaluate(ia) {
   const failures = [];
   const rows = [];
   const newNoData = [];
+  const fixturePages = [];
   const effective = (route, v) => {
     let n = Number(v.clickables390) || 0;
     if (tabs.has(route)) n -= TAB_BAR;
@@ -126,6 +161,21 @@ function evaluate(ia) {
       if (e && !(e.firstScreenClickables > 0)) failures.push(`${route}: 新页例外额度无效`);
       if (!e) newNoData.push(route);
       continue;
+    }
+    // ★ 2026-12-06：夹具/演示基线**不参与判定**。
+    //   旧口径把夹具反推值和真实采集值混在同一个判定里（31 页里只有 4 页是真实采集），
+    //   看上去像实测，实际比的是自己编的数字。⇒ 夹具基线页从判定集里剔除，
+    //   列入 fixturePages 清单并在输出里点名（重采后自动回到判定集）。
+    if (sourceMap) {
+      const src = sourceMap.get(route);
+      if (!src) {
+        failures.push(`${route}: 判定目标有密度基线，但采集件里没有这一页 ⇒ 基线来源未知`);
+        continue;
+      }
+      if (src !== 'real-capture') {
+        fixturePages.push({ route, source: src });
+        continue;
+      }
     }
     const chars = Number(v.chars390);
     const raw = Number(v.clickables390);
@@ -158,11 +208,12 @@ function evaluate(ia) {
     }
     if (!(ia.pages || []).some((p) => p.route === m.host)) failures.push(`mergeAllowance ${m.host}: 宿主页不存在`);
   }
-  return { rows, failures, newNoData };
+  return { rows, failures, newNoData, fixturePages };
 }
 
 function printReport(ia, result) {
   const b = ia.budget || {};
+  const knownOver = new Map((ia.notFixedByNewPages || []).map((e) => [e.route, e]));
   console.log(`口径：首屏 ≤${b.firstScreenChars} 字 / ≤${b.firstScreenClickables} 可点；底栏 ${TAB_BAR} 不计；内容选择器单列`);
   console.log('route'.padEnd(36), '字', '原可点', '有效', '判定');
   console.log('-'.repeat(76));
@@ -172,7 +223,8 @@ function printReport(ia, result) {
   if (result.newNoData.length) console.log('\n未上线新页（无基线，暂不判定）：' + result.newNoData.join(', '));
   // 「页数」= 目标页总数（ia.pages.length），不是有基线可判的行数 —— 防止桩文件把覆盖数说小。
   // 判定基线（26 页目标）与覆盖基线（31 路由）分开报：这里只报判定侧。
-  console.log(`\n判定基线 ${b.pageCount ?? '?'} 页（pages=${(ia.pages || []).length}，有基线判定 ${result.rows.length}，新页无基线 ${result.newNoData.length}）；存量登记 ${result.rows.filter((r) => r.verdict === '存量登记').length}；失败 ${result.failures.length}`);
+  const inert = (result.fixturePages || []).filter((f) => knownOver.has(f.route)).length;
+  console.log(`\n判定基线 ${b.pageCount ?? '?'} 页（pages=${(ia.pages || []).length}，真实采集参与判定 ${result.rows.length}，夹具基线不参与判定 ${(result.fixturePages || []).length}，新页无基线 ${result.newNoData.length}）；存量登记 ${result.rows.filter((r) => r.verdict === '存量登记').length}${inert ? `（另有 ${inert} 条存量登记对应夹具页，登记暂不生效，待重采）` : ''}；失败 ${result.failures.length}`);
 }
 
 // ── 参数解析：--k=v 与 --k v 两种写法都支持 ──────────────────────────────────
@@ -586,6 +638,15 @@ if (!capturePath) {
   }
 }
 
+// 判定范围用的采集来源表（--capture 优先，否则用仓库自带采集夹具）。
+// 夹具/演示基线页从判定集里剔除（见 evaluate 的 sourceMap 参数）。
+const scopePages = capturePath
+  ? readCapture()
+  : (fs.existsSync(DEFAULT_CAPTURE)
+      ? JSON.parse(fs.readFileSync(DEFAULT_CAPTURE, 'utf8')).pages
+      : null);
+const sourceMap = buildSourceMap(scopePages);
+
 if (opts.selfTest) {
   const cases = [
     ['塞爆热点页', (d) => { d.densityBaseline.values['pages/library/index'].clickables390 += 20; }],
@@ -597,6 +658,7 @@ if (opts.selfTest) {
     cases.push(['账本首屏可点超上限', (d) => { d.densityBaseline.values['pages/ledger/index'].clickables390 = 16; }]);
   }
   let bad = 0;
+  let extraSelfTest = 0;
   for (const [name, mutate] of cases) {
     const d = clone(ia);
     mutate(d);
@@ -640,10 +702,63 @@ if (opts.selfTest) {
       console.log(`${r.failures.length ? 'PASS' : 'FAIL'} 覆盖检查（已上线判定目标缺路由）⇒ ${r.failures.length ? '变红' : '没变红'}`);
     }
   }
+  // ★ 2026-12-06：夹具基线不参与判定的判别力。
+  //   合成场景：2 个判定目标，1 个标 real-capture、1 个标 fixture/demo
+  //   ⇒ 真实采集那页进判定集，夹具那页必须**不进**判定集、且不判红。
+  {
+    const fakeIa = {
+      budget: { firstScreenChars: 200, firstScreenClickables: 12, pageCount: 2, exceptions: [] },
+      pages: [
+        { route: 'pages/fakeA/index', status: 'existing' },
+        { route: 'pages/fakeB/index', status: 'existing' }
+      ],
+      densityBaseline: {
+        values: {
+          'pages/fakeA/index': { chars390: 100, clickables390: 5 },
+          'pages/fakeB/index': { chars390: 100, clickables390: 5 }
+        }
+      },
+      notFixedByNewPages: [],
+      mergeAllowance: { items: [] }
+    };
+    const sm = new Map([
+      ['pages/fakeA/index', 'real-capture'],
+      ['pages/fakeB/index', 'fixture/demo']
+    ]);
+    const r = evaluate(fakeIa, sm);
+    const judged = r.rows.map((x) => x.route);
+    const ok1 =
+      judged.length === 1 &&
+      judged[0] === 'pages/fakeA/index' &&
+      r.fixturePages.length === 1 &&
+      r.fixturePages[0].route === 'pages/fakeB/index' &&
+      r.failures.length === 0;
+    if (!ok1) bad++;
+    console.log(`${ok1 ? 'PASS' : 'FAIL'} 夹具基线页不参与判定（真实采集页进判定集，夹具页进清单） ⇒ judged=${JSON.stringify(judged)} fixture=${JSON.stringify(r.fixturePages)}`);
+    // 夹具页被标回 real-capture ⇒ 立刻回到判定集（重采后自动恢复判定）
+    const sm2 = new Map(sm);
+    sm2.set('pages/fakeB/index', 'real-capture');
+    const r2 = evaluate(fakeIa, sm2);
+    const ok2 = r2.rows.length === 2 && r2.fixturePages.length === 0;
+    if (!ok2) bad++;
+    console.log(`${ok2 ? 'PASS' : 'FAIL'} 夹具页重采后自动回到判定集 ⇒ rows=${r2.rows.length} fixture=${r2.fixturePages.length}`);
+    extraSelfTest += 2;
+  }
+  // ★ 判定页数下限的判别力：低于下限必须判红，达到下限不判红。
+  {
+    const low = checkJudgedFloor(3, 4);
+    const ok3 = low.length === 1 && low[0].includes('3') && low[0].includes('4');
+    if (!ok3) bad++;
+    console.log(`${ok3 ? 'PASS' : 'FAIL'} 判定页数低于下限 ⇒ 判红 ⇒ ${JSON.stringify(low)}`);
+    const ok4 = checkJudgedFloor(4, 4).length === 0;
+    if (!ok4) bad++;
+    console.log(`${ok4 ? 'PASS' : 'FAIL'} 判定页数达到下限 ⇒ 不判红`);
+    extraSelfTest += 2;
+  }
   process.exit(bad ? 1 : 0);
 }
 
-const result = evaluate(ia);
+const result = evaluate(ia, sourceMap);
 printReport(ia, result);
 // 覆盖口径独立读、独立报：不塞进 ia-target 的任何字段。
 // 只在跑仓库真源时校验；显式传自定义 ia-target（自测/变异夹具）时跳过 —— 夹具路由本就不在 31 路由里。
@@ -664,7 +779,15 @@ console.log(tabBarResult.skipped
   : `底栏口径 ${tabBarResult.actual.length} 项：${tabBarResult.failures.length ? '与 src/app.config.ts 不一致' : '与 src/app.config.ts 逐项一致'}`);
 for (const f of tabBarResult.failures) console.error(' - ' + f);
 
-const failures = [...result.failures, ...coverageResult.failures, ...tabBarResult.failures];
+// 判定页数下限：真实采集参与判定的页数不得低于下限（防止把真页标成夹具来躲红）。
+// 只对仓库真源断言；自定义 ia-target（自测/变异夹具）跳过 —— 夹具路由本就不在 31 路由里。
+const floorFailures = opts.ia ? [] : checkJudgedFloor(result.rows.length, JUDGED_PAGES_FLOOR);
+console.log(opts.ia
+  ? '判定下限 跳过（自定义 ia-target）'
+  : `判定下限：真实采集参与判定 ${result.rows.length} 页，下限 ${JUDGED_PAGES_FLOOR} 页${floorFailures.length ? ' ⇒ 不足' : ''}`);
+for (const f of floorFailures) console.error(' - ' + f);
+
+const failures = [...result.failures, ...coverageResult.failures, ...tabBarResult.failures, ...floorFailures];
 
 // ── 页间重复 + 证据范围（2026-12-06）────────────────────────────────────
 // 真实采集页之间度量完全相同 ⇒ 至少有一页采错了（典型：登录态注入后 /pages/login

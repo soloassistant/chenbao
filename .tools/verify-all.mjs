@@ -197,6 +197,22 @@ const CI_EXEMPT = new Map([
   //   ⇒ 已全部接进 checks.yml 并从本表移除。豁免表现在只登记「CI 物理上跑不了」的门禁。
 ]);
 
+// ── 豁免摘要（2026-12-06）：把「CI 跑不了哪些门禁、为什么、到哪天」变成可打印、可断言的文本 ──
+// 「跑了哪些、跳过哪些、为什么」必须一次说全。豁免是第三类「跳过」（CI 物理上跑不了），
+// 它以前只活在 --parity 里 ⇒ 日常跑门禁的人看不到自己没跑的东西，这正是「沉默通道」的形状。
+export function formatExemptSummary(exempt = CI_EXEMPT) {
+  const lines = [];
+  for (const [gate, meta] of exempt) {
+    const why = typeof meta === 'string' ? meta : (meta && meta.why) || '（理由缺失）';
+    const until = typeof meta === 'object' && meta ? meta.until : undefined;
+    // 缺到期日要**显式写出来**，不能因为「没日期」就少打一个字段 ——
+    // 「少一个字段」正是豁免表能长期藏红门禁的形状。
+    const untilText = until && /^\d{4}-\d{2}-\d{2}$/.test(String(until)) ? String(until) : '无到期日（违规）';
+    lines.push(`${gate} —— ${why}（复核到期 ${untilText}）`);
+  }
+  return lines;
+}
+
 export function checkCiParity(ciText, scripts, exempt = CI_EXEMPT) {
   // ⚠️ 必须先剥掉 YAML 注释再匹配。checks.yml 顶部有一整段「**故意不放进这里**」的说明，
   //    里面写着 `npm run verify:boards 要联网…` —— 第一版没剥注释，于是这个从未接进 CI
@@ -377,6 +393,27 @@ if (process.argv.includes('--self-test')) {
     console.log(
       `  ${okc ? '✓' : '✗'} exempt[${desc}] → missingUntil=${JSON.stringify(r.missingUntil)} expired=${JSON.stringify(r.expired)} unsupported=${JSON.stringify(r.unsupported)} noTracking=${JSON.stringify(r.noTracking)}`
     );
+  }
+
+  // ── 豁免摘要的判别力（2026-12-06）──────────────────────────────────────
+  // 「跑了哪些、跳过哪些、为什么」里少了「豁免」这一类，等于把 CI 跑不了的门禁从证据范围里抹掉。
+  // 这两条把摘要文本本身钉住：门禁名 / 理由 / 到期日缺一不可，缺到期日还要显式标成违规。
+  {
+    const lines = formatExemptSummary(new Map([['verify:aa', { why: '需外网', until: '2099-01-01' }]]));
+    const ok1 = lines.length === 1 && lines[0].includes('verify:aa') && lines[0].includes('需外网') && lines[0].includes('2099-01-01');
+    if (!ok1) bad++;
+    console.log(`  ${ok1 ? '✓' : '✗'} 豁免摘要含门禁名/理由/到期日 → ${JSON.stringify(lines)}`);
+    const noUntil = formatExemptSummary(new Map([['verify:bb', { why: '缺到期日' }]]));
+    const ok2 = noUntil.length === 1 && noUntil[0].includes('verify:bb') && noUntil[0].includes('无到期日');
+    if (!ok2) bad++;
+    console.log(`  ${ok2 ? '✓' : '✗'} 豁免缺到期日 ⇒ 摘要必须显式标出（不得静默省略） → ${JSON.stringify(noUntil)}`);
+    // 「摘要里真的打印了豁免表」不能只靠注释保证：读自己的实现，
+    // 打印块被删掉 ⇒ 这条判红（否则「必须打印」就只是一句注释）。
+    const selfSrc = fs.readFileSync(fileURLToPath(import.meta.url), 'utf8');
+    const printed = /formatExemptSummary\(CI_EXEMPT\)/.test(selfSrc) && /exemptLines\.length/.test(selfSrc);
+    if (!printed) bad++;
+    console.log(`  ${printed ? '✓' : '✗'} 运行摘要必须真的打印 CI 豁免表（读实现，不靠注释）`);
+    extraCases += 3;
   }
 
   // ★ 2026-10-29 新增：命名空间盲区必须有判别力 —— `audit:` 前缀的脚本过去完全不在
@@ -660,6 +697,13 @@ if (skippedLive.length) {
 }
 // 产物类门禁也必须在"未跑"里显式出现，否则会从摘要里静默消失（等于假装跑过）
 for (const [k, why] of ARTIFACT) console.log(`未跑（需新鲜产物，--only=${k.replace('verify:', '')} 可单独跑）：${k} —— ${why}`);
+// ★ 2026-12-06：豁免是第三类「跳过」（CI 物理上跑不了）。以前它只出现在 --parity 里，
+//   日常跑门禁的人看不到自己没跑的东西 ⇒ 每次运行都必须把它打进摘要。
+const exemptLines = formatExemptSummary(CI_EXEMPT);
+if (exemptLines.length) {
+  console.log(`CI 豁免 ${exemptLines.length} 条（CI 物理上跑不了；在册欠账，到期自动红）:`);
+  for (const l of exemptLines) console.log('  · ' + l);
+}
 // 入口普查用「实际执行数」而不是 allVerify 全集：--only 与默认排除组（浏览器/变异/外网/产物）
 // 都不在本次跑，之前写全集会让摘要与实跑对不上（实测 142 vs 113）。
 console.log(`入口普查：package.json 里 ${allVerify.length} 个门禁入口（verify:*/audit:*/无前缀，本次实际执行 ${total} 个，自身 1 个）`);
