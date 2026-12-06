@@ -13,6 +13,10 @@
  *   --snapshot <path>      覆盖快照位置（默认 .tools/fixtures/density-snapshot-390x844.json）
  *   --update-snapshot      显式更新快照（必须同时给 --capture）
  *
+ * 采集文件格式（2026-12-06 起强制）：`{ "_meta": { source, capturedAt, build, realPages }, "pages": [...] }`。
+ *   _meta 缺失、source 写成「由快照反推」这类派生口径、无构建指纹（build.head + inputsHash/srcHash）、
+ *   realPages 为空、或页级 source 不是 real-capture / fixture/demo，一律 exit 2（机器判，不靠注释）。
+ *
  * 口径（2026-12-06 合并定稿，两个数分开存、分开报）：
  *   · **判定基线**：`docs/ia-target.json` 的 26 页目标（budget.pageCount === pages.length），
  *     只对有可见首屏的页面判预算；
@@ -31,6 +35,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_IA = path.join(HERE, '..', 'docs', 'ia-target.json');
 const DEFAULT_COVERAGE = path.join(HERE, '..', 'docs', 'ia-coverage.json');
 const DEFAULT_SNAPSHOT = path.join(HERE, 'fixtures', 'density-snapshot-390x844.json');
+const DEFAULT_CAPTURE = path.join(HERE, 'fixtures', 'density-capture-390x844.json');
 const TAB_BAR = 5;
 const SNAPSHOT_VP = '390x844';
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -222,18 +227,96 @@ if (capturePath && !fs.existsSync(capturePath)) {
 }
 
 function readCapture() {
-  let cap;
+  let raw;
   try {
-    cap = JSON.parse(fs.readFileSync(capturePath, 'utf8'));
+    raw = JSON.parse(fs.readFileSync(capturePath, 'utf8'));
   } catch (e) {
     console.error(`✗ 采集 JSON 解析失败: ${capturePath}\n  ${e.message}`);
     process.exit(2);
   }
-  if (!Array.isArray(cap)) {
-    console.error(`✗ 采集 JSON 顶层必须是数组: ${capturePath}`);
+  const errs = validateCaptureSource(raw, capturePath);
+  if (errs.length) {
+    console.error(`✗ 采集文件来源校验失败: ${capturePath}`);
+    for (const e of errs) console.error('  - ' + e);
     process.exit(2);
   }
-  return cap;
+  return raw.pages;
+}
+
+/**
+ * 采集来源校验（机器判，不靠注释）：
+ * 2026-12-06 事故：仓库里的 density-capture / density-snapshot 曾按金标准快照反推重建，
+ * 再拿它去比对快照 ⇒ 自己证明自己，首屏真变了也验不出来。
+ * 因此采集文件必须是 {_meta, pages}，且 _meta 写清「来源 + 采集时间 + 构建指纹 + 真实页」；
+ * 缺失、或来源写成「由快照反推」这类派生口径，一律 exit 2。
+ */
+const PROVENANCE_BAD = /(反推|由快照|快照反推|reverse|derived|snapshot[-_ ]?only|自证)/i;
+const FIXTURE_SOURCE = /(fixture|demo|夹具)/i;
+function validateCaptureSource(raw, file) {
+  const errs = [];
+  const where = file ? `（${file}）` : '';
+  if (Array.isArray(raw)) {
+    errs.push(`采集文件顶层是裸数组，缺少 _meta${where}：须写明 source / capturedAt / build / realPages`);
+    return errs;
+  }
+  if (!raw || typeof raw !== 'object') {
+    errs.push(`采集文件顶层必须是对象${where}`);
+    return errs;
+  }
+  const meta = raw._meta;
+  if (!meta || typeof meta !== 'object' || Array.isArray(meta)) {
+    errs.push('缺少 _meta 对象：须写明 source / capturedAt / build / realPages');
+  } else {
+    if (typeof meta.source !== 'string' || !meta.source.trim()) {
+      errs.push('_meta.source 缺失');
+    } else if (PROVENANCE_BAD.test(meta.source)) {
+      errs.push(`_meta.source 声明为反推/派生（“${meta.source}”）⇒ 不能作为真实采集`);
+    } else if (FIXTURE_SOURCE.test(meta.source)) {
+      errs.push(`_meta.source 是夹具/演示（“${meta.source}”），与真实采集声明矛盾`);
+    }
+    if (!Array.isArray(meta.realPages) || meta.realPages.length === 0) {
+      errs.push('_meta.realPages 必须是非空数组（标明哪些页是真实采集）');
+    }
+    if (!Number.isFinite(Date.parse(meta.capturedAt))) {
+      errs.push('_meta.capturedAt 不是合法时间');
+    }
+    if (!meta.build || typeof meta.build !== 'object' || Array.isArray(meta.build)) {
+      errs.push('_meta.build 缺失：须含 head 与 inputsHash/srcHash 构建指纹');
+    } else {
+      if (typeof meta.build.head !== 'string' || !/^[0-9a-f]{7,40}$/i.test(meta.build.head)) {
+        errs.push('_meta.build.head 非法：须为 7–40 位十六进制 commit');
+      }
+      const hashOk = (v) => typeof v === 'string' && /^[0-9a-f]{16,128}$/i.test(v);
+      if (!hashOk(meta.build.inputsHash) && !hashOk(meta.build.srcHash)) {
+        errs.push('_meta.build 缺 inputsHash/srcHash 构建指纹');
+      }
+    }
+  }
+  const pages = raw.pages;
+  if (!Array.isArray(pages) || pages.length === 0) {
+    errs.push('采集文件 pages 必须是非空数组');
+  }
+  const list = Array.isArray(pages) ? pages : [];
+  const realSet = new Set(meta && Array.isArray(meta.realPages) ? meta.realPages : []);
+  for (const p of list) {
+    if (!p || typeof p !== 'object') { errs.push('pages 含非法条目'); continue; }
+    if (typeof p.source !== 'string' || !p.source.trim()) {
+      errs.push(`页 ${p.page ?? '?'} 缺 source（real-capture / fixture/demo）`);
+      continue;
+    }
+    if (p.source === 'fixture/demo') {
+      if (!/尚未真实采集/.test(String(p.note || ''))) errs.push(`页 ${p.page} 标 fixture/demo 但未写「尚未真实采集」`);
+      if (realSet.has(p.page)) errs.push(`页 ${p.page} 同时在 _meta.realPages 与 fixture/demo 中`);
+    } else if (p.source === 'real-capture') {
+      if (!realSet.has(p.page)) errs.push(`页 ${p.page} 标 real-capture 但不在 _meta.realPages`);
+    } else {
+      errs.push(`页 ${p.page} source 非法：${p.source}（只允许 real-capture / fixture/demo）`);
+    }
+  }
+  for (const r of realSet) {
+    if (!list.some((p) => p && p.page === r)) errs.push(`_meta.realPages 含不存在的页 ${r}`);
+  }
+  return errs;
 }
 
 function runSnapshot(update) {
@@ -386,12 +469,37 @@ if (capturePath && !opts.selfTest && !runSnapshot(false)) process.exit(1);
 
 const ia = readIa();
 
+// 无 --capture 时也要机器校验仓库采集夹具的来源，而不是只让「快照自洽」自证。
+if (!capturePath) {
+  if (!fs.existsSync(DEFAULT_CAPTURE)) {
+    console.error(`✗ 缺仓库采集夹具: ${DEFAULT_CAPTURE}`);
+    process.exit(2);
+  }
+  let raw;
+  try {
+    raw = JSON.parse(fs.readFileSync(DEFAULT_CAPTURE, 'utf8'));
+  } catch (e) {
+    console.error(`✗ 采集 JSON 解析失败: ${DEFAULT_CAPTURE}\n  ${e.message}`);
+    process.exit(2);
+  }
+  const errs = validateCaptureSource(raw, DEFAULT_CAPTURE);
+  if (errs.length) {
+    console.error(`✗ 采集文件来源校验失败: ${DEFAULT_CAPTURE}`);
+    for (const e of errs) console.error('  - ' + e);
+    process.exit(2);
+  }
+}
+
 if (opts.selfTest) {
   const cases = [
     ['塞爆热点页', (d) => { d.densityBaseline.values['pages/library/index'].clickables390 += 20; }],
     ['把某页基线改大', (d) => { d.densityBaseline.values['pages/trade/index'].chars390 = 260; }],
     ['新页例外无理由', (d) => { d.budget.exceptions.find((x) => x.route === 'pages/allFeatures/index').why = ''; }]
   ];
+  // 账本在真实 IA 里登记了 15 点棘轮；最小夹具（自测样本）没有该页，不能硬编码进去。
+  if (ia.densityBaseline.values['pages/ledger/index']) {
+    cases.push(['账本首屏可点超上限', (d) => { d.densityBaseline.values['pages/ledger/index'].clickables390 = 16; }]);
+  }
   let bad = 0;
   for (const [name, mutate] of cases) {
     const d = clone(ia);

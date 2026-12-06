@@ -38,6 +38,15 @@ export default [
     cmd: 'node .tools/verify-page-density.mjs'
   },
   {
+    // 账本「首屏 10 点」过去只是口头约定、没有断言。真实重采为 15 后按 15 登记棘轮：
+    // 再把基线抬到 16 必须判「可点回潮」，否则这条上限仍然守不住。
+    label: '账本首屏可点从 15 涨到 16（超登记上限）仍被放行',
+    file: 'docs/ia-target.json',
+    from: '"pages/ledger/index": { "chars390": 174, "clickables390": 15',
+    to: '"pages/ledger/index": { "chars390": 174, "clickables390": 16',
+    cmd: 'node .tools/verify-page-density.mjs'
+  },
+  {
     // ⑥ 预算比较被改坏：超标页不再判红（字符侧恒真）。夹具里 library 100 字 > 0 ⇒ 必须红。
     label: '⑥ 预算比较被改坏（超标页不再判红）',
     file: '.tools/verify-page-density.mjs',

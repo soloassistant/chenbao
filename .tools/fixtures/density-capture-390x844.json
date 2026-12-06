@@ -1,1 +1,3736 @@
-[{"page":"login","metrics":{"firstScreen":{"clickables":16},"clickables":[{"first":true,"y":67,"h":44,"sel":"audioButton"},{"first":true,"y":67,"h":44,"sel":"searchButton"},{"first":true,"y":67,"h":44,"sel":"searchButton"},{"first":true,"y":304,"h":45,"sel":"digestText"},{"first":true,"y":305,"h":44,"sel":"locateBtn"},{"first":true,"y":432,"h":45,"sel":"itemText"},{"first":true,"y":476,"h":44,"sel":"shareBtn"},{"first":true,"y":621,"h":45,"sel":"itemText"},{"first":true,"y":666,"h":44,"sel":"shareBtn"},{"first":true,"y":735,"h":45,"sel":"itemText"},{"first":true,"y":780,"h":44,"sel":"shareBtn"},{"first":true,"y":794,"h":50,"sel":"a"},{"first":true,"y":794,"h":50,"sel":"a"},{"first":true,"y":794,"h":50,"sel":"a"},{"first":true,"y":794,"h":50,"sel":"a"},{"first":true,"y":794,"h":50,"sel":"a"}]}},{"page":"briefing","metrics":{"firstScreen":{"clickables":16},"clickables":[{"first":true,"y":67,"h":44,"sel":"audioButton"},{"first":true,"y":67,"h":44,"sel":"searchButton"},{"first":true,"y":67,"h":44,"sel":"searchButton"},{"first":true,"y":304,"h":45,"sel":"digestText"},{"first":true,"y":305,"h":44,"sel":"locateBtn"},{"first":true,"y":432,"h":45,"sel":"itemText"},{"first":true,"y":476,"h":44,"sel":"shareBtn"},{"first":true,"y":621,"h":45,"sel":"itemText"},{"first":true,"y":666,"h":44,"sel":"shareBtn"},{"first":true,"y":735,"h":45,"sel":"itemText"},{"first":true,"y":780,"h":44,"sel":"shareBtn"},{"first":true,"y":794,"h":50,"sel":"a"},{"first":true,"y":794,"h":50,"sel":"a"},{"first":true,"y":794,"h":50,"sel":"a"},{"first":true,"y":794,"h":50,"sel":"a"},{"first":true,"y":794,"h":50,"sel":"a"}]}},{"page":"inbox","metrics":{"firstScreen":{"clickables":7},"clickables":[{"first":true,"y":176,"h":33,"sel":"modeTab"},{"first":true,"y":176,"h":33,"sel":"modeTab"},{"first":true,"y":237,"h":114,"sel":"textarea"},{"first":true,"y":351,"h":44,"sel":"addButton"},{"first":true,"y":351,"h":44,"sel":"extractButton"},{"first":true,"y":777,"h":44,"sel":"row"},{"first":true,"y":821,"h":44,"sel":"row"}]}},{"page":"library","metrics":{"firstScreen":{"clickables":36},"clickables":[{"first":true,"y":25,"h":44,"sel":"input"},{"first":true,"y":69,"h":44,"sel":"personalOffEntry"},{"first":true,"y":180,"h":16,"sel":"refreshEntry"},{"first":true,"y":252,"h":44,"sel":"aiEditBtn"},{"first":true,"y":366,"h":44,"sel":"aiGoBtn"},{"first":true,"y":482,"h":174,"sel":"videoCard"},{"first":true,"y":482,"h":198,"sel":"videoCard"},{"first":true,"y":482,"h":198,"sel":"videoCard"},{"first":true,"y":482,"h":198,"sel":"videoCard"},{"first":true,"y":482,"h":198,"sel":"videoCard"},{"first":true,"y":692,"h":44,"sel":"chip"},{"first":true,"y":692,"h":44,"sel":"chip"},{"first":true,"y":692,"h":44,"sel":"chip"},{"first":true,"y":692,"h":44,"sel":"chip"},{"first":true,"y":692,"h":44,"sel":"chip"},{"first":true,"y":692,"h":44,"sel":"chip"},{"first":true,"y":692,"h":44,"sel":"chip"},{"first":true,"y":692,"h":44,"sel":"chip"},{"first":true,"y":692,"h":44,"sel":"chip"},{"first":true,"y":692,"h":44,"sel":"chip"},{"first":true,"y":692,"h":44,"sel":"chip"},{"first":true,"y":692,"h":44,"sel":"chip"},{"first":true,"y":692,"h":44,"sel":"chip"},{"first":true,"y":692,"h":44,"sel":"chip"},{"first":true,"y":692,"h":44,"sel":"chip"},{"first":true,"y":692,"h":44,"sel":"chip"},{"first":true,"y":692,"h":44,"sel":"chip"},{"first":true,"y":692,"h":44,"sel":"chip"},{"first":true,"y":692,"h":44,"sel":"chip"},{"first":true,"y":696,"h":44,"sel":"sourceEntry"},{"first":true,"y":757,"h":192,"sel":"newsCard"},{"first":true,"y":794,"h":50,"sel":"a"},{"first":true,"y":794,"h":50,"sel":"a"},{"first":true,"y":794,"h":50,"sel":"a"},{"first":true,"y":794,"h":50,"sel":"a"},{"first":true,"y":794,"h":50,"sel":"a"}]}},{"page":"calendar","metrics":{"firstScreen":{"clickables":53},"clickables":[{"first":true,"y":30,"h":44,"sel":"navButton"},{"first":true,"y":30,"h":44,"sel":"navButton"},{"first":true,"y":109,"h":44,"sel":"cell"},{"first":true,"y":109,"h":44,"sel":"cell"},{"first":true,"y":109,"h":44,"sel":"cell"},{"first":true,"y":109,"h":44,"sel":"cell"},{"first":true,"y":109,"h":44,"sel":"cell"},{"first":true,"y":109,"h":44,"sel":"cell"},{"first":true,"y":109,"h":44,"sel":"cell"},{"first":true,"y":157,"h":44,"sel":"cell"},{"first":true,"y":157,"h":44,"sel":"cell"},{"first":true,"y":157,"h":44,"sel":"cell"},{"first":true,"y":157,"h":44,"sel":"cell"},{"first":true,"y":157,"h":44,"sel":"cell"},{"first":true,"y":157,"h":44,"sel":"cell"},{"first":true,"y":157,"h":44,"sel":"cell"},{"first":true,"y":205,"h":44,"sel":"cell"},{"first":true,"y":205,"h":44,"sel":"cell"},{"first":true,"y":205,"h":44,"sel":"cell"},{"first":true,"y":205,"h":44,"sel":"cell"},{"first":true,"y":205,"h":44,"sel":"cell"},{"first":true,"y":205,"h":44,"sel":"cell"},{"first":true,"y":205,"h":44,"sel":"cell"},{"first":true,"y":253,"h":44,"sel":"cell"},{"first":true,"y":253,"h":44,"sel":"cell"},{"first":true,"y":253,"h":44,"sel":"cell"},{"first":true,"y":253,"h":44,"sel":"cell"},{"first":true,"y":253,"h":44,"sel":"cell"},{"first":true,"y":253,"h":44,"sel":"cell"},{"first":true,"y":253,"h":44,"sel":"cell"},{"first":true,"y":302,"h":44,"sel":"cell"},{"first":true,"y":302,"h":44,"sel":"cell"},{"first":true,"y":302,"h":44,"sel":"cell"},{"first":true,"y":302,"h":44,"sel":"cell"},{"first":true,"y":302,"h":44,"sel":"cell"},{"first":true,"y":302,"h":44,"sel":"cell"},{"first":true,"y":302,"h":44,"sel":"cell"},{"first":true,"y":350,"h":44,"sel":"cell"},{"first":true,"y":350,"h":44,"sel":"cell"},{"first":true,"y":350,"h":44,"sel":"cell"},{"first":true,"y":350,"h":44,"sel":"cell"},{"first":true,"y":350,"h":44,"sel":"cell"},{"first":true,"y":350,"h":44,"sel":"cell"},{"first":true,"y":350,"h":44,"sel":"cell"},{"first":true,"y":552,"h":44,"sel":"syncButton"},{"first":true,"y":614,"h":44,"sel":"input"},{"first":true,"y":614,"h":44,"sel":"input"},{"first":true,"y":614,"h":44,"sel":"qaBtn"},{"first":true,"y":794,"h":50,"sel":"a"},{"first":true,"y":794,"h":50,"sel":"a"},{"first":true,"y":794,"h":50,"sel":"a"},{"first":true,"y":794,"h":50,"sel":"a"},{"first":true,"y":794,"h":50,"sel":"a"}]}},{"page":"mine","metrics":{"firstScreen":{"clickables":23},"clickables":[{"first":true,"y":29,"h":70,"sel":"avatarBtn"},{"first":true,"y":138,"h":96,"sel":"featureTile"},{"first":true,"y":138,"h":96,"sel":"featureTile"},{"first":true,"y":138,"h":96,"sel":"featureTile"},{"first":true,"y":138,"h":96,"sel":"featureTile"},{"first":true,"y":238,"h":96,"sel":"featureTile"},{"first":true,"y":238,"h":96,"sel":"featureTile"},{"first":true,"y":238,"h":96,"sel":"featureTile"},{"first":true,"y":238,"h":96,"sel":"featureTile"},{"first":true,"y":343,"h":69,"sel":"subBar"},{"first":true,"y":457,"h":54,"sel":"foldHeadCard"},{"first":true,"y":511,"h":73,"sel":"card"},{"first":true,"y":629,"h":73,"sel":"card"},{"first":true,"y":714,"h":54,"sel":"foldHeadCard"},{"first":true,"y":794,"h":50,"sel":"a"},{"first":true,"y":794,"h":50,"sel":"a"},{"first":true,"y":794,"h":50,"sel":"a"},{"first":true,"y":794,"h":50,"sel":"a"},{"first":true,"y":794,"h":50,"sel":"a"},{"first":true,"y":820,"h":48,"sel":"swatch"},{"first":true,"y":820,"h":48,"sel":"swatch"},{"first":true,"y":820,"h":48,"sel":"swatch"},{"first":true,"y":820,"h":48,"sel":"swatch"}]}},{"page":"membership","metrics":{"firstScreen":{"clickables":9},"clickables":[{"first":true,"y":12,"h":44,"sel":"bar"},{"first":true,"y":253,"h":21,"sel":"trialBtn"},{"first":true,"y":415,"h":20,"sel":"promoEntry"},{"first":true,"y":524,"h":70,"sel":"planCard"},{"first":true,"y":524,"h":70,"sel":"planCard"},{"first":true,"y":524,"h":70,"sel":"planCard"},{"first":true,"y":741,"h":44,"sel":"payLegalLink"},{"first":true,"y":741,"h":44,"sel":"payLegalLink"},{"first":true,"y":833,"h":44,"sel":"subButton"}]}},{"page":"prefs","metrics":{"firstScreen":{"clickables":11},"clickables":[{"first":true,"y":12,"h":44,"sel":"bar"},{"first":true,"y":96,"h":49,"sel":"row"},{"first":true,"y":157,"h":44,"sel":"input"},{"first":true,"y":298,"h":49,"sel":"row"},{"first":true,"y":347,"h":49,"sel":"row"},{"first":true,"y":396,"h":49,"sel":"row"},{"first":true,"y":445,"h":49,"sel":"row"},{"first":true,"y":495,"h":48,"sel":"row"},{"first":true,"y":580,"h":48,"sel":"row"},{"first":true,"y":693,"h":49,"sel":"row"},{"first":true,"y":742,"h":48,"sel":"row"}]}},{"page":"report","metrics":{"firstScreen":{"clickables":5},"clickables":[{"first":true,"y":12,"h":44,"sel":"bar"},{"first":true,"y":356,"h":48,"sel":"row"},{"first":true,"y":498,"h":44,"sel":"row"},{"first":true,"y":542,"h":44,"sel":"row"},{"first":true,"y":586,"h":44,"sel":"row"}]}},{"page":"assistant","metrics":{"firstScreen":{"clickables":3},"clickables":[{"first":true,"y":12,"h":44,"sel":"bar"},{"first":true,"y":792,"h":44,"sel":"input"},{"first":true,"y":792,"h":44,"sel":"sendBtn"}]}},{"page":"search","metrics":{"firstScreen":{"clickables":6},"clickables":[{"first":true,"y":21,"h":44,"sel":"backButton"},{"first":true,"y":69,"h":44,"sel":"input"},{"first":true,"y":121,"h":44,"sel":"scopeTab"},{"first":true,"y":121,"h":44,"sel":"scopeTab"},{"first":true,"y":431,"h":44,"sel":"row"},{"first":true,"y":475,"h":44,"sel":"row"}]}},{"page":"travel","metrics":{"firstScreen":{"clickables":28},"clickables":[{"first":true,"y":17,"h":44,"sel":"bar"},{"first":true,"y":570,"h":33,"sel":"chip"},{"first":true,"y":570,"h":33,"sel":"chip"},{"first":true,"y":570,"h":33,"sel":"chip"},{"first":true,"y":570,"h":33,"sel":"chip"},{"first":true,"y":570,"h":33,"sel":"chip"},{"first":true,"y":570,"h":33,"sel":"chip"},{"first":true,"y":608,"h":33,"sel":"chip"},{"first":true,"y":608,"h":33,"sel":"chip"},{"first":true,"y":608,"h":33,"sel":"chip"},{"first":true,"y":676,"h":33,"sel":"chip"},{"first":true,"y":676,"h":33,"sel":"chip"},{"first":true,"y":676,"h":33,"sel":"chip"},{"first":true,"y":676,"h":33,"sel":"chip"},{"first":true,"y":676,"h":33,"sel":"chip"},{"first":true,"y":676,"h":33,"sel":"chip"},{"first":true,"y":676,"h":33,"sel":"chip"},{"first":true,"y":713,"h":33,"sel":"chip"},{"first":true,"y":713,"h":33,"sel":"chip"},{"first":true,"y":713,"h":33,"sel":"chip"},{"first":true,"y":713,"h":33,"sel":"chip"},{"first":true,"y":713,"h":33,"sel":"chip"},{"first":true,"y":781,"h":33,"sel":"chip"},{"first":true,"y":781,"h":33,"sel":"chip"},{"first":true,"y":781,"h":33,"sel":"chip"},{"first":true,"y":781,"h":33,"sel":"chip"},{"first":true,"y":781,"h":33,"sel":"chip"},{"first":true,"y":781,"h":33,"sel":"chip"}]}},{"page":"shopping","metrics":{"firstScreen":{"clickables":8},"clickables":[{"first":true,"y":0,"h":42,"sel":"backButton"},{"first":true,"y":62,"h":21,"sel":"input"},{"first":true,"y":62,"h":21,"sel":"input"},{"first":true,"y":62,"h":42,"sel":"addBtn"},{"first":true,"y":588,"h":95,"sel":"card"},{"first":true,"y":699,"h":44,"sel":"row"},{"first":true,"y":743,"h":44,"sel":"row"},{"first":true,"y":787,"h":44,"sel":"row"}]}},{"page":"ledger","metrics":{"firstScreen":{"clickables":10},"clickables":[{"first":true,"y":0,"h":44,"sel":"backButton"},{"first":true,"y":61,"h":44,"sel":"entryCatBtn"},{"first":true,"y":62,"h":44,"sel":"input"},{"first":true,"y":114,"h":44,"sel":"input"},{"first":true,"y":193,"h":44,"sel":"taro-button-core"},{"first":true,"y":257,"h":44,"sel":"dataToolLink"},{"first":true,"y":412,"h":56,"sel":"budgetChip"},{"first":true,"y":412,"h":56,"sel":"budgetChip"},{"first":true,"y":692,"h":56,"sel":"fab"},{"first":true,"y":806,"h":44,"sel":"row"}]}},{"page":"ledgerImport","metrics":{"firstScreen":{"clickables":5},"clickables":[{"first":true,"y":0,"h":44,"sel":"backButton"},{"first":true,"y":132,"h":46,"sel":"primaryBtn"},{"first":true,"y":200,"h":40,"sel":"textarea"},{"first":true,"y":317,"h":46,"sel":"primaryBtn"},{"first":true,"y":523,"h":46,"sel":"primaryBtn"}]}},{"page":"sxm","metrics":{"firstScreen":{"clickables":18},"clickables":[{"first":true,"y":12,"h":44,"sel":"bar"},{"first":true,"y":141,"h":44,"sel":"tab"},{"first":true,"y":141,"h":44,"sel":"tab"},{"first":true,"y":141,"h":44,"sel":"tabActive"},{"first":true,"y":225,"h":44,"sel":"input"},{"first":true,"y":304,"h":44,"sel":"input"},{"first":true,"y":381,"h":44,"sel":"chip"},{"first":true,"y":381,"h":44,"sel":"chip"},{"first":true,"y":381,"h":44,"sel":"chip"},{"first":true,"y":381,"h":44,"sel":"chip"},{"first":true,"y":381,"h":44,"sel":"chip"},{"first":true,"y":381,"h":44,"sel":"chip"},{"first":true,"y":434,"h":44,"sel":"chip"},{"first":true,"y":434,"h":44,"sel":"chip"},{"first":true,"y":434,"h":44,"sel":"chip"},{"first":true,"y":434,"h":44,"sel":"chip"},{"first":true,"y":743,"h":44,"sel":"row"},{"first":true,"y":787,"h":44,"sel":"row"}]}},{"page":"learn","metrics":{"firstScreen":{"clickables":21},"clickables":[{"first":true,"y":12,"h":44,"sel":"backButton"},{"first":true,"y":61,"h":44,"sel":"trackTab"},{"first":true,"y":61,"h":44,"sel":"trackTab"},{"first":true,"y":217,"h":44,"sel":"todayBtn"},{"first":true,"y":269,"h":44,"sel":"langTab"},{"first":true,"y":269,"h":44,"sel":"langTab"},{"first":true,"y":269,"h":44,"sel":"langTab"},{"first":true,"y":393,"h":73,"sel":"textbookCard"},{"first":true,"y":475,"h":93,"sel":"textbookCard"},{"first":true,"y":585,"h":44,"sel":"moduleTab"},{"first":true,"y":585,"h":44,"sel":"moduleTab"},{"first":true,"y":585,"h":44,"sel":"moduleTab"},{"first":true,"y":633,"h":44,"sel":"moduleTab"},{"first":true,"y":633,"h":44,"sel":"moduleTab"},{"first":true,"y":748,"h":60,"sel":"wordBookRow"},{"first":true,"y":794,"h":50,"sel":"a"},{"first":true,"y":794,"h":50,"sel":"a"},{"first":true,"y":794,"h":50,"sel":"a"},{"first":true,"y":794,"h":50,"sel":"a"},{"first":true,"y":794,"h":50,"sel":"a"},{"first":true,"y":812,"h":60,"sel":"wordBookRow"}]}},{"page":"learnDetail","metrics":{"firstScreen":{"clickables":4},"clickables":[{"first":true,"y":226,"h":44,"sel":"action"},{"first":true,"y":352,"h":44,"sel":"recItem"},{"first":true,"y":404,"h":44,"sel":"recItem"},{"first":true,"y":456,"h":44,"sel":"recItem"}]}},{"page":"learnWords","metrics":{"firstScreen":{"clickables":9},"clickables":[{"first":true,"y":12,"h":44,"sel":"backButton"},{"first":true,"y":12,"h":44,"sel":"langTab"},{"first":true,"y":12,"h":44,"sel":"langTab"},{"first":true,"y":12,"h":44,"sel":"langTab"},{"first":true,"y":61,"h":44,"sel":"wordBookTab"},{"first":true,"y":61,"h":44,"sel":"wordBookTab"},{"first":true,"y":61,"h":44,"sel":"wordBookTab"},{"first":true,"y":113,"h":44,"sel":"quotaChip"},{"first":true,"y":182,"h":250,"sel":"cardWrap"}]}},{"page":"learnCommunity","metrics":{"firstScreen":{"clickables":5},"clickables":[{"first":true,"y":12,"h":44,"sel":"bar"},{"first":true,"y":139,"h":44,"sel":"row"},{"first":true,"y":213,"h":30,"sel":"headName"},{"first":true,"y":674,"h":40,"sel":"textarea"},{"first":true,"y":734,"h":44,"sel":"postButton"}]}},{"page":"learnPlacement","metrics":{"firstScreen":{"clickables":2},"clickables":[{"first":true,"y":0,"h":44,"sel":"bar"},{"first":true,"y":355,"h":48,"sel":"btnPrimary"}]}},{"page":"questionBank","metrics":{"firstScreen":{"clickables":8},"clickables":[{"first":true,"y":12,"h":44,"sel":"back"},{"first":true,"y":73,"h":44,"sel":"chip"},{"first":true,"y":73,"h":44,"sel":"chip"},{"first":true,"y":73,"h":44,"sel":"chip"},{"first":true,"y":73,"h":44,"sel":"chip"},{"first":true,"y":126,"h":21,"sel":"input"},{"first":true,"y":348,"h":56,"sel":"primaryBtn"},{"first":true,"y":447,"h":66,"sel":"classroom"}]}},{"page":"questionBankAnswer","metrics":{"firstScreen":{"clickables":6},"clickables":[{"first":true,"y":12,"h":44,"sel":"back"},{"first":true,"y":73,"h":44,"sel":"chip"},{"first":true,"y":73,"h":44,"sel":"chip"},{"first":true,"y":73,"h":44,"sel":"chip"},{"first":true,"y":73,"h":44,"sel":"chip"},{"first":true,"y":293,"h":34,"sel":"retry"}]}},{"page":"questionBankMistakes","metrics":{"firstScreen":{"clickables":5},"clickables":[{"first":true,"y":12,"h":44,"sel":"back"},{"first":true,"y":73,"h":44,"sel":"chip"},{"first":true,"y":73,"h":44,"sel":"chip"},{"first":true,"y":73,"h":44,"sel":"chip"},{"first":true,"y":73,"h":44,"sel":"chip"}]}},{"page":"questionBankImport","metrics":{"firstScreen":{"clickables":8},"clickables":[{"first":true,"y":12,"h":44,"sel":"back"},{"first":true,"y":73,"h":44,"sel":"chip"},{"first":true,"y":73,"h":44,"sel":"chip"},{"first":true,"y":73,"h":44,"sel":"chip"},{"first":true,"y":73,"h":44,"sel":"chip"},{"first":true,"y":125,"h":44,"sel":"importPrimary"},{"first":true,"y":191,"h":40,"sel":"textarea"},{"first":true,"y":334,"h":44,"sel":"importPrimary"}]}},{"page":"papers","metrics":{"firstScreen":{"clickables":41},"clickables":[{"first":true,"y":12,"h":44,"sel":"back"},{"first":true,"y":73,"h":44,"sel":"chip"},{"first":true,"y":73,"h":44,"sel":"chip"},{"first":true,"y":73,"h":44,"sel":"chip"},{"first":true,"y":73,"h":44,"sel":"chip"},{"first":true,"y":138,"h":44,"sel":"tab"},{"first":true,"y":138,"h":44,"sel":"tab"},{"first":true,"y":138,"h":44,"sel":"tab"},{"first":true,"y":138,"h":44,"sel":"tab"},{"first":true,"y":190,"h":44,"sel":"tab"},{"first":true,"y":190,"h":44,"sel":"tab"},{"first":true,"y":243,"h":44,"sel":"tabSm"},{"first":true,"y":243,"h":44,"sel":"tabSm"},{"first":true,"y":297,"h":45,"sel":"unitChip"},{"first":true,"y":297,"h":45,"sel":"unitChip"},{"first":true,"y":297,"h":45,"sel":"unitChip"},{"first":true,"y":297,"h":45,"sel":"unitChip"},{"first":true,"y":297,"h":45,"sel":"unitChip"},{"first":true,"y":297,"h":45,"sel":"unitChip"},{"first":true,"y":297,"h":45,"sel":"unitChip"},{"first":true,"y":297,"h":45,"sel":"unitChip"},{"first":true,"y":297,"h":45,"sel":"unitChip"},{"first":true,"y":297,"h":45,"sel":"unitChip"},{"first":true,"y":297,"h":45,"sel":"unitChip"},{"first":true,"y":297,"h":45,"sel":"unitChip"},{"first":true,"y":297,"h":45,"sel":"unitChip"},{"first":true,"y":297,"h":45,"sel":"unitChip"},{"first":true,"y":297,"h":45,"sel":"unitChip"},{"first":true,"y":297,"h":45,"sel":"unitChip"},{"first":true,"y":377,"h":25,"sel":"tagChip"},{"first":true,"y":442,"h":20,"sel":"noteLink"},{"first":true,"y":511,"h":44,"sel":"action"},{"first":true,"y":511,"h":44,"sel":"actionGhost"},{"first":true,"y":582,"h":44,"sel":"action"},{"first":true,"y":582,"h":44,"sel":"actionGhost"},{"first":true,"y":653,"h":44,"sel":"action"},{"first":true,"y":653,"h":44,"sel":"actionGhost"},{"first":true,"y":724,"h":44,"sel":"action"},{"first":true,"y":724,"h":44,"sel":"actionGhost"},{"first":true,"y":825,"h":44,"sel":"action"},{"first":true,"y":825,"h":44,"sel":"actionGhost"}]}},{"page":"mockExam","metrics":{"firstScreen":{"clickables":3},"clickables":[{"first":true,"y":12,"h":44,"sel":"back"},{"first":true,"y":241,"h":34,"sel":"retry"},{"first":true,"y":288,"h":34,"sel":"retry"}]}},{"page":"mockExamResult","metrics":{"firstScreen":{"clickables":3},"clickables":[{"first":true,"y":156,"h":34,"sel":"retry"},{"first":true,"y":335,"h":44,"sel":"row"},{"first":true,"y":379,"h":44,"sel":"row"}]}},{"page":"trade","metrics":{"firstScreen":{"clickables":11},"clickables":[{"first":true,"y":6,"h":44,"sel":"backBtn"},{"first":true,"y":136,"h":44,"sel":"ctBtn"},{"first":true,"y":136,"h":44,"sel":"ctBtn"},{"first":true,"y":136,"h":44,"sel":"ctBtn"},{"first":true,"y":136,"h":44,"sel":"ctBtn"},{"first":true,"y":558,"h":44,"sel":"wlTab"},{"first":true,"y":558,"h":44,"sel":"wlTab"},{"first":true,"y":558,"h":44,"sel":"wlTab"},{"first":true,"y":608,"h":81,"sel":"wlRow"},{"first":true,"y":688,"h":81,"sel":"wlRow"},{"first":true,"y":769,"h":81,"sel":"wlRow"}]}},{"page":"sport","metrics":{"firstScreen":{"clickables":6},"clickables":[{"first":true,"y":17,"h":44,"sel":"backRow"},{"first":true,"y":144,"h":44,"sel":"primaryBtn"},{"first":true,"y":200,"h":44,"sel":"healthRow"},{"first":true,"y":389,"h":88,"sel":"card"},{"first":true,"y":489,"h":47,"sel":"card"},{"first":true,"y":549,"h":40,"sel":"textBtn"}]}},{"page":"notify","metrics":{"firstScreen":{"clickables":1},"clickables":[{"first":true,"y":12,"h":44,"sel":"back"}]}}]
+{
+ "_meta": {
+  "source": "real-capture",
+  "note": "仅 realPages 为 2026-12-06 在 390×844 下真实渲染采集；fixturePages 沿用历史反推/演示夹具，尚未真实采集。",
+  "viewport": "390x844@dpr2",
+  "captureTool": "probe/cap/capture.mjs（hermetic=true, freezeClock=true, seedDate=2026-12-05）",
+  "capturedAt": "2026-12-06T09:35:53.499Z",
+  "build": {
+   "head": "7073e6ba2dc255f93deca4b61fa279d26dfca965",
+   "builtAt": "2026-12-06T08:21:25.410Z",
+   "inputsHash": "2b1f495e86bd18fb08b31d1f315c57c3b304d4f67a2669d5c76582093c2375b9",
+   "srcHash": "45af40d9669596775db4e5a88e75cd8e7cf5b152f1f38ba134c22d5ebfd8dde2",
+   "dirty": false
+  },
+  "servedBase": "http://127.0.0.1:8292",
+  "realPages": [
+   "inbox",
+   "ledger",
+   "prefs",
+   "trade"
+  ],
+  "fixturePages": [
+   "login",
+   "briefing",
+   "library",
+   "calendar",
+   "mine",
+   "membership",
+   "report",
+   "assistant",
+   "search",
+   "travel",
+   "shopping",
+   "ledgerImport",
+   "sxm",
+   "learn",
+   "learnDetail",
+   "learnWords",
+   "learnCommunity",
+   "learnPlacement",
+   "questionBank",
+   "questionBankAnswer",
+   "questionBankMistakes",
+   "questionBankImport",
+   "papers",
+   "mockExam",
+   "mockExamResult",
+   "sport",
+   "notify"
+  ]
+ },
+ "pages": [
+  {
+   "page": "login",
+   "source": "fixture/demo",
+   "note": "尚未真实采集；历史反推/演示夹具值，不得作为「首屏未变」的证据",
+   "metrics": {
+    "firstScreen": {
+     "clickables": 16
+    },
+    "clickables": [
+     {
+      "first": true,
+      "y": 67,
+      "h": 44,
+      "sel": "audioButton"
+     },
+     {
+      "first": true,
+      "y": 67,
+      "h": 44,
+      "sel": "searchButton"
+     },
+     {
+      "first": true,
+      "y": 67,
+      "h": 44,
+      "sel": "searchButton"
+     },
+     {
+      "first": true,
+      "y": 304,
+      "h": 45,
+      "sel": "digestText"
+     },
+     {
+      "first": true,
+      "y": 305,
+      "h": 44,
+      "sel": "locateBtn"
+     },
+     {
+      "first": true,
+      "y": 432,
+      "h": 45,
+      "sel": "itemText"
+     },
+     {
+      "first": true,
+      "y": 476,
+      "h": 44,
+      "sel": "shareBtn"
+     },
+     {
+      "first": true,
+      "y": 621,
+      "h": 45,
+      "sel": "itemText"
+     },
+     {
+      "first": true,
+      "y": 666,
+      "h": 44,
+      "sel": "shareBtn"
+     },
+     {
+      "first": true,
+      "y": 735,
+      "h": 45,
+      "sel": "itemText"
+     },
+     {
+      "first": true,
+      "y": 780,
+      "h": 44,
+      "sel": "shareBtn"
+     },
+     {
+      "first": true,
+      "y": 794,
+      "h": 50,
+      "sel": "a"
+     },
+     {
+      "first": true,
+      "y": 794,
+      "h": 50,
+      "sel": "a"
+     },
+     {
+      "first": true,
+      "y": 794,
+      "h": 50,
+      "sel": "a"
+     },
+     {
+      "first": true,
+      "y": 794,
+      "h": 50,
+      "sel": "a"
+     },
+     {
+      "first": true,
+      "y": 794,
+      "h": 50,
+      "sel": "a"
+     }
+    ]
+   }
+  },
+  {
+   "page": "briefing",
+   "source": "fixture/demo",
+   "note": "尚未真实采集；历史反推/演示夹具值，不得作为「首屏未变」的证据",
+   "metrics": {
+    "firstScreen": {
+     "clickables": 16
+    },
+    "clickables": [
+     {
+      "first": true,
+      "y": 67,
+      "h": 44,
+      "sel": "audioButton"
+     },
+     {
+      "first": true,
+      "y": 67,
+      "h": 44,
+      "sel": "searchButton"
+     },
+     {
+      "first": true,
+      "y": 67,
+      "h": 44,
+      "sel": "searchButton"
+     },
+     {
+      "first": true,
+      "y": 304,
+      "h": 45,
+      "sel": "digestText"
+     },
+     {
+      "first": true,
+      "y": 305,
+      "h": 44,
+      "sel": "locateBtn"
+     },
+     {
+      "first": true,
+      "y": 432,
+      "h": 45,
+      "sel": "itemText"
+     },
+     {
+      "first": true,
+      "y": 476,
+      "h": 44,
+      "sel": "shareBtn"
+     },
+     {
+      "first": true,
+      "y": 621,
+      "h": 45,
+      "sel": "itemText"
+     },
+     {
+      "first": true,
+      "y": 666,
+      "h": 44,
+      "sel": "shareBtn"
+     },
+     {
+      "first": true,
+      "y": 735,
+      "h": 45,
+      "sel": "itemText"
+     },
+     {
+      "first": true,
+      "y": 780,
+      "h": 44,
+      "sel": "shareBtn"
+     },
+     {
+      "first": true,
+      "y": 794,
+      "h": 50,
+      "sel": "a"
+     },
+     {
+      "first": true,
+      "y": 794,
+      "h": 50,
+      "sel": "a"
+     },
+     {
+      "first": true,
+      "y": 794,
+      "h": 50,
+      "sel": "a"
+     },
+     {
+      "first": true,
+      "y": 794,
+      "h": 50,
+      "sel": "a"
+     },
+     {
+      "first": true,
+      "y": 794,
+      "h": 50,
+      "sel": "a"
+     }
+    ]
+   }
+  },
+  {
+   "page": "inbox",
+   "source": "real-capture",
+   "metrics": {
+    "href": "http://127.0.0.1:8292/#/pages/inbox/index",
+    "title": "收件箱",
+    "vw": 390,
+    "vh": 844,
+    "nodes": 134,
+    "scroll": {
+     "sh": 985,
+     "ch": 844,
+     "sw": 390,
+     "cw": 390
+    },
+    "screens": 1.2,
+    "firstScreen": {
+     "chars": 157,
+     "lines": 14,
+     "textNodes": 17,
+     "clickables": 7,
+     "small": 2
+    },
+    "clickableTotal": 8,
+    "unnamedCount": 0,
+    "unnamed": [],
+    "smallCount": 2,
+    "tinyCount": 0,
+    "small": [
+     {
+      "sel": "taro-view-core.index-module__modeTab___CBIXS.index-module__modeTabActive___DDftu",
+      "t": "📅 提取日程待办",
+      "aria": "📅 提取日程待办",
+      "x": 36,
+      "y": 176,
+      "w": 157,
+      "h": 33,
+      "effMin": 39,
+      "first": true,
+      "iconOnly": false
+     },
+     {
+      "sel": "taro-view-core.index-module__modeTab___CBIXS",
+      "t": "🤖 工作助手",
+      "aria": "🤖 工作助手",
+      "x": 197,
+      "y": 176,
+      "w": 157,
+      "h": 33,
+      "effMin": 39,
+      "first": true,
+      "iconOnly": false
+     }
+    ],
+    "tiny": [],
+    "clickables": [
+     {
+      "sel": "taro-view-core.index-module__modeTab___CBIXS.index-module__modeTabActive___DDftu",
+      "t": "📅 提取日程待办",
+      "aria": "📅 提取日程待办",
+      "y": 176,
+      "w": 157,
+      "h": 33,
+      "effMin": 39,
+      "first": true
+     },
+     {
+      "sel": "taro-view-core.index-module__modeTab___CBIXS",
+      "t": "🤖 工作助手",
+      "aria": "🤖 工作助手",
+      "y": 176,
+      "w": 157,
+      "h": 33,
+      "effMin": 39,
+      "first": true
+     },
+     {
+      "sel": "textarea.taro-textarea",
+      "t": "",
+      "aria": "例：明天上午 10 点，3 号会议室，产品评审会；会前更新演",
+      "y": 237,
+      "w": 297,
+      "h": 114,
+      "effMin": 114,
+      "first": true
+     },
+     {
+      "sel": "taro-button-core.index-module__extractButton___hAMr6",
+      "t": "开始解析",
+      "aria": "开始解析",
+      "y": 351,
+      "w": 204,
+      "h": 44,
+      "effMin": 44,
+      "first": true
+     },
+     {
+      "sel": "taro-button-core.index-module__addButton___xDYrK",
+      "t": "🖼 添加截图",
+      "aria": "🖼 添加截图",
+      "y": 351,
+      "w": 109,
+      "h": 44,
+      "effMin": 44,
+      "first": true
+     },
+     {
+      "sel": "taro-view-core.index-module__row___R0JO5",
+      "t": "账本 ›",
+      "aria": "账本›",
+      "y": 777,
+      "w": 297,
+      "h": 44,
+      "effMin": 44,
+      "first": true
+     },
+     {
+      "sel": "taro-view-core.index-module__row___R0JO5",
+      "t": "购物清单 ›",
+      "aria": "购物清单›",
+      "y": 821,
+      "w": 297,
+      "h": 44,
+      "effMin": 44,
+      "first": true
+     },
+     {
+      "sel": "taro-view-core.index-module__row___R0JO5",
+      "t": "晨报 ›",
+      "aria": "",
+      "y": 865,
+      "w": 297,
+      "h": 44,
+      "effMin": 44,
+      "first": false
+     }
+    ],
+    "minFont": 11.4,
+    "fsHist": {
+     "46": 1,
+     "17.5": 1,
+     "12.5": 4,
+     "16.5": 6,
+     "14.5": 6,
+     "11.5": 1
+    },
+    "smallText": [
+     {
+      "t": "接着上一件事继续做",
+      "fs": 11.4,
+      "sel": "taro-text-core.index-module__hint___LQuyB"
+     }
+    ],
+    "contrastFailCount": 1,
+    "contrastFail": [
+     {
+      "t": "开始解析",
+      "ratio": 1,
+      "fs": 14.6,
+      "fw": "500",
+      "color": "rgb(255, 255, 255)",
+      "bg": "rgb(255,255,255)",
+      "sel": "taro-button-core.index-module__extractButton___hAMr6"
+     }
+    ],
+    "gradientSkipped": 0,
+    "fixed": [],
+    "trunc": 0,
+    "truncSample": [],
+    "imgCount": 0,
+    "imgBad": [],
+    "outX": [],
+    "topTexts": [
+     {
+      "t": "💡",
+      "fs": 17.7,
+      "y": 25
+     },
+     {
+      "t": "群里的会议、快递通知、孩子的作业——在微",
+      "fs": 12.5,
+      "y": 25
+     }
+    ],
+    "hasBack": false,
+    "pageChars": 156
+   }
+  },
+  {
+   "page": "library",
+   "source": "fixture/demo",
+   "note": "尚未真实采集；历史反推/演示夹具值，不得作为「首屏未变」的证据",
+   "metrics": {
+    "firstScreen": {
+     "clickables": 36
+    },
+    "clickables": [
+     {
+      "first": true,
+      "y": 25,
+      "h": 44,
+      "sel": "input"
+     },
+     {
+      "first": true,
+      "y": 69,
+      "h": 44,
+      "sel": "personalOffEntry"
+     },
+     {
+      "first": true,
+      "y": 180,
+      "h": 16,
+      "sel": "refreshEntry"
+     },
+     {
+      "first": true,
+      "y": 252,
+      "h": 44,
+      "sel": "aiEditBtn"
+     },
+     {
+      "first": true,
+      "y": 366,
+      "h": 44,
+      "sel": "aiGoBtn"
+     },
+     {
+      "first": true,
+      "y": 482,
+      "h": 174,
+      "sel": "videoCard"
+     },
+     {
+      "first": true,
+      "y": 482,
+      "h": 198,
+      "sel": "videoCard"
+     },
+     {
+      "first": true,
+      "y": 482,
+      "h": 198,
+      "sel": "videoCard"
+     },
+     {
+      "first": true,
+      "y": 482,
+      "h": 198,
+      "sel": "videoCard"
+     },
+     {
+      "first": true,
+      "y": 482,
+      "h": 198,
+      "sel": "videoCard"
+     },
+     {
+      "first": true,
+      "y": 692,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 692,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 692,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 692,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 692,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 692,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 692,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 692,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 692,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 692,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 692,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 692,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 692,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 692,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 692,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 692,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 692,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 692,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 692,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 696,
+      "h": 44,
+      "sel": "sourceEntry"
+     },
+     {
+      "first": true,
+      "y": 757,
+      "h": 192,
+      "sel": "newsCard"
+     },
+     {
+      "first": true,
+      "y": 794,
+      "h": 50,
+      "sel": "a"
+     },
+     {
+      "first": true,
+      "y": 794,
+      "h": 50,
+      "sel": "a"
+     },
+     {
+      "first": true,
+      "y": 794,
+      "h": 50,
+      "sel": "a"
+     },
+     {
+      "first": true,
+      "y": 794,
+      "h": 50,
+      "sel": "a"
+     },
+     {
+      "first": true,
+      "y": 794,
+      "h": 50,
+      "sel": "a"
+     }
+    ]
+   }
+  },
+  {
+   "page": "calendar",
+   "source": "fixture/demo",
+   "note": "尚未真实采集；历史反推/演示夹具值，不得作为「首屏未变」的证据",
+   "metrics": {
+    "firstScreen": {
+     "clickables": 53
+    },
+    "clickables": [
+     {
+      "first": true,
+      "y": 30,
+      "h": 44,
+      "sel": "navButton"
+     },
+     {
+      "first": true,
+      "y": 30,
+      "h": 44,
+      "sel": "navButton"
+     },
+     {
+      "first": true,
+      "y": 109,
+      "h": 44,
+      "sel": "cell"
+     },
+     {
+      "first": true,
+      "y": 109,
+      "h": 44,
+      "sel": "cell"
+     },
+     {
+      "first": true,
+      "y": 109,
+      "h": 44,
+      "sel": "cell"
+     },
+     {
+      "first": true,
+      "y": 109,
+      "h": 44,
+      "sel": "cell"
+     },
+     {
+      "first": true,
+      "y": 109,
+      "h": 44,
+      "sel": "cell"
+     },
+     {
+      "first": true,
+      "y": 109,
+      "h": 44,
+      "sel": "cell"
+     },
+     {
+      "first": true,
+      "y": 109,
+      "h": 44,
+      "sel": "cell"
+     },
+     {
+      "first": true,
+      "y": 157,
+      "h": 44,
+      "sel": "cell"
+     },
+     {
+      "first": true,
+      "y": 157,
+      "h": 44,
+      "sel": "cell"
+     },
+     {
+      "first": true,
+      "y": 157,
+      "h": 44,
+      "sel": "cell"
+     },
+     {
+      "first": true,
+      "y": 157,
+      "h": 44,
+      "sel": "cell"
+     },
+     {
+      "first": true,
+      "y": 157,
+      "h": 44,
+      "sel": "cell"
+     },
+     {
+      "first": true,
+      "y": 157,
+      "h": 44,
+      "sel": "cell"
+     },
+     {
+      "first": true,
+      "y": 157,
+      "h": 44,
+      "sel": "cell"
+     },
+     {
+      "first": true,
+      "y": 205,
+      "h": 44,
+      "sel": "cell"
+     },
+     {
+      "first": true,
+      "y": 205,
+      "h": 44,
+      "sel": "cell"
+     },
+     {
+      "first": true,
+      "y": 205,
+      "h": 44,
+      "sel": "cell"
+     },
+     {
+      "first": true,
+      "y": 205,
+      "h": 44,
+      "sel": "cell"
+     },
+     {
+      "first": true,
+      "y": 205,
+      "h": 44,
+      "sel": "cell"
+     },
+     {
+      "first": true,
+      "y": 205,
+      "h": 44,
+      "sel": "cell"
+     },
+     {
+      "first": true,
+      "y": 205,
+      "h": 44,
+      "sel": "cell"
+     },
+     {
+      "first": true,
+      "y": 253,
+      "h": 44,
+      "sel": "cell"
+     },
+     {
+      "first": true,
+      "y": 253,
+      "h": 44,
+      "sel": "cell"
+     },
+     {
+      "first": true,
+      "y": 253,
+      "h": 44,
+      "sel": "cell"
+     },
+     {
+      "first": true,
+      "y": 253,
+      "h": 44,
+      "sel": "cell"
+     },
+     {
+      "first": true,
+      "y": 253,
+      "h": 44,
+      "sel": "cell"
+     },
+     {
+      "first": true,
+      "y": 253,
+      "h": 44,
+      "sel": "cell"
+     },
+     {
+      "first": true,
+      "y": 253,
+      "h": 44,
+      "sel": "cell"
+     },
+     {
+      "first": true,
+      "y": 302,
+      "h": 44,
+      "sel": "cell"
+     },
+     {
+      "first": true,
+      "y": 302,
+      "h": 44,
+      "sel": "cell"
+     },
+     {
+      "first": true,
+      "y": 302,
+      "h": 44,
+      "sel": "cell"
+     },
+     {
+      "first": true,
+      "y": 302,
+      "h": 44,
+      "sel": "cell"
+     },
+     {
+      "first": true,
+      "y": 302,
+      "h": 44,
+      "sel": "cell"
+     },
+     {
+      "first": true,
+      "y": 302,
+      "h": 44,
+      "sel": "cell"
+     },
+     {
+      "first": true,
+      "y": 302,
+      "h": 44,
+      "sel": "cell"
+     },
+     {
+      "first": true,
+      "y": 350,
+      "h": 44,
+      "sel": "cell"
+     },
+     {
+      "first": true,
+      "y": 350,
+      "h": 44,
+      "sel": "cell"
+     },
+     {
+      "first": true,
+      "y": 350,
+      "h": 44,
+      "sel": "cell"
+     },
+     {
+      "first": true,
+      "y": 350,
+      "h": 44,
+      "sel": "cell"
+     },
+     {
+      "first": true,
+      "y": 350,
+      "h": 44,
+      "sel": "cell"
+     },
+     {
+      "first": true,
+      "y": 350,
+      "h": 44,
+      "sel": "cell"
+     },
+     {
+      "first": true,
+      "y": 350,
+      "h": 44,
+      "sel": "cell"
+     },
+     {
+      "first": true,
+      "y": 552,
+      "h": 44,
+      "sel": "syncButton"
+     },
+     {
+      "first": true,
+      "y": 614,
+      "h": 44,
+      "sel": "input"
+     },
+     {
+      "first": true,
+      "y": 614,
+      "h": 44,
+      "sel": "input"
+     },
+     {
+      "first": true,
+      "y": 614,
+      "h": 44,
+      "sel": "qaBtn"
+     },
+     {
+      "first": true,
+      "y": 794,
+      "h": 50,
+      "sel": "a"
+     },
+     {
+      "first": true,
+      "y": 794,
+      "h": 50,
+      "sel": "a"
+     },
+     {
+      "first": true,
+      "y": 794,
+      "h": 50,
+      "sel": "a"
+     },
+     {
+      "first": true,
+      "y": 794,
+      "h": 50,
+      "sel": "a"
+     },
+     {
+      "first": true,
+      "y": 794,
+      "h": 50,
+      "sel": "a"
+     }
+    ]
+   }
+  },
+  {
+   "page": "mine",
+   "source": "fixture/demo",
+   "note": "尚未真实采集；历史反推/演示夹具值，不得作为「首屏未变」的证据",
+   "metrics": {
+    "firstScreen": {
+     "clickables": 23
+    },
+    "clickables": [
+     {
+      "first": true,
+      "y": 29,
+      "h": 70,
+      "sel": "avatarBtn"
+     },
+     {
+      "first": true,
+      "y": 138,
+      "h": 96,
+      "sel": "featureTile"
+     },
+     {
+      "first": true,
+      "y": 138,
+      "h": 96,
+      "sel": "featureTile"
+     },
+     {
+      "first": true,
+      "y": 138,
+      "h": 96,
+      "sel": "featureTile"
+     },
+     {
+      "first": true,
+      "y": 138,
+      "h": 96,
+      "sel": "featureTile"
+     },
+     {
+      "first": true,
+      "y": 238,
+      "h": 96,
+      "sel": "featureTile"
+     },
+     {
+      "first": true,
+      "y": 238,
+      "h": 96,
+      "sel": "featureTile"
+     },
+     {
+      "first": true,
+      "y": 238,
+      "h": 96,
+      "sel": "featureTile"
+     },
+     {
+      "first": true,
+      "y": 238,
+      "h": 96,
+      "sel": "featureTile"
+     },
+     {
+      "first": true,
+      "y": 343,
+      "h": 69,
+      "sel": "subBar"
+     },
+     {
+      "first": true,
+      "y": 457,
+      "h": 54,
+      "sel": "foldHeadCard"
+     },
+     {
+      "first": true,
+      "y": 511,
+      "h": 73,
+      "sel": "card"
+     },
+     {
+      "first": true,
+      "y": 629,
+      "h": 73,
+      "sel": "card"
+     },
+     {
+      "first": true,
+      "y": 714,
+      "h": 54,
+      "sel": "foldHeadCard"
+     },
+     {
+      "first": true,
+      "y": 794,
+      "h": 50,
+      "sel": "a"
+     },
+     {
+      "first": true,
+      "y": 794,
+      "h": 50,
+      "sel": "a"
+     },
+     {
+      "first": true,
+      "y": 794,
+      "h": 50,
+      "sel": "a"
+     },
+     {
+      "first": true,
+      "y": 794,
+      "h": 50,
+      "sel": "a"
+     },
+     {
+      "first": true,
+      "y": 794,
+      "h": 50,
+      "sel": "a"
+     },
+     {
+      "first": true,
+      "y": 820,
+      "h": 48,
+      "sel": "swatch"
+     },
+     {
+      "first": true,
+      "y": 820,
+      "h": 48,
+      "sel": "swatch"
+     },
+     {
+      "first": true,
+      "y": 820,
+      "h": 48,
+      "sel": "swatch"
+     },
+     {
+      "first": true,
+      "y": 820,
+      "h": 48,
+      "sel": "swatch"
+     }
+    ]
+   }
+  },
+  {
+   "page": "membership",
+   "source": "fixture/demo",
+   "note": "尚未真实采集；历史反推/演示夹具值，不得作为「首屏未变」的证据",
+   "metrics": {
+    "firstScreen": {
+     "clickables": 9
+    },
+    "clickables": [
+     {
+      "first": true,
+      "y": 12,
+      "h": 44,
+      "sel": "bar"
+     },
+     {
+      "first": true,
+      "y": 253,
+      "h": 21,
+      "sel": "trialBtn"
+     },
+     {
+      "first": true,
+      "y": 415,
+      "h": 20,
+      "sel": "promoEntry"
+     },
+     {
+      "first": true,
+      "y": 524,
+      "h": 70,
+      "sel": "planCard"
+     },
+     {
+      "first": true,
+      "y": 524,
+      "h": 70,
+      "sel": "planCard"
+     },
+     {
+      "first": true,
+      "y": 524,
+      "h": 70,
+      "sel": "planCard"
+     },
+     {
+      "first": true,
+      "y": 741,
+      "h": 44,
+      "sel": "payLegalLink"
+     },
+     {
+      "first": true,
+      "y": 741,
+      "h": 44,
+      "sel": "payLegalLink"
+     },
+     {
+      "first": true,
+      "y": 833,
+      "h": 44,
+      "sel": "subButton"
+     }
+    ]
+   }
+  },
+  {
+   "page": "prefs",
+   "source": "real-capture",
+   "metrics": {
+    "href": "http://127.0.0.1:8292/#/pages/prefs/index",
+    "title": "偏好设置",
+    "vw": 390,
+    "vh": 844,
+    "nodes": 157,
+    "scroll": {
+     "sh": 882,
+     "ch": 844,
+     "sw": 390,
+     "cw": 390
+    },
+    "screens": 1,
+    "firstScreen": {
+     "chars": 179,
+     "lines": 29,
+     "textNodes": 35,
+     "clickables": 11,
+     "small": 0
+    },
+    "clickableTotal": 11,
+    "unnamedCount": 0,
+    "unnamed": [],
+    "smallCount": 0,
+    "tinyCount": 0,
+    "small": [],
+    "tiny": [],
+    "clickables": [
+     {
+      "sel": "taro-view-core.index-module__bar___gf9BH",
+      "t": "‹ 返回",
+      "aria": "‹返回",
+      "y": 12,
+      "w": 357,
+      "h": 44,
+      "effMin": 44,
+      "first": true
+     },
+     {
+      "sel": "taro-view-core.index-module__row___chHvo",
+      "t": "我的周报与存档 近 7 天做了什么、花了什么 ›",
+      "aria": "我的周报与存档近 7 天做了什么、花了什么›",
+      "y": 96,
+      "w": 324,
+      "h": 49,
+      "effMin": 49,
+      "first": true
+     },
+     {
+      "sel": "input.weui-input",
+      "t": "",
+      "aria": "怎么称呼你",
+      "y": 157,
+      "w": 178,
+      "h": 44,
+      "effMin": 44,
+      "first": true
+     },
+     {
+      "sel": "taro-view-core.index-module__row___chHvo",
+      "t": "追踪关键词 未设置 ›",
+      "aria": "追踪关键词未设置›",
+      "y": 298,
+      "w": 324,
+      "h": 49,
+      "effMin": 49,
+      "first": true
+     },
+     {
+      "sel": "taro-view-core.index-module__row___chHvo",
+      "t": "资讯来源 全部开启 ›",
+      "aria": "资讯来源全部开启›",
+      "y": 347,
+      "w": 324,
+      "h": 49,
+      "effMin": 49,
+      "first": true
+     },
+     {
+      "sel": "taro-view-core.index-module__row___chHvo",
+      "t": "所在城市 上海 ›",
+      "aria": "所在城市上海›",
+      "y": 396,
+      "w": 324,
+      "h": 49,
+      "effMin": 49,
+      "first": true
+     },
+     {
+      "sel": "taro-view-core.index-module__row___chHvo",
+      "t": "播报语速 标准 ›",
+      "aria": "播报语速标准›",
+      "y": 445,
+      "w": 324,
+      "h": 49,
+      "effMin": 49,
+      "first": true
+     },
+     {
+      "sel": "taro-view-core.index-module__row___chHvo",
+      "t": "播报音色 跟随场景 ›",
+      "aria": "播报音色跟随场景›",
+      "y": 495,
+      "w": 324,
+      "h": 48,
+      "effMin": 48,
+      "first": true
+     },
+     {
+      "sel": "taro-view-core.index-module__row___chHvo",
+      "t": "键盘快捷键 用键盘跳转与操作 ›",
+      "aria": "键盘快捷键用键盘跳转与操作›",
+      "y": 580,
+      "w": 324,
+      "h": 48,
+      "effMin": 48,
+      "first": true
+     },
+     {
+      "sel": "taro-view-core.index-module__row___chHvo",
+      "t": "导出全部数据 H5 下载文件 · 小程序复制到剪贴板 ›",
+      "aria": "导出全部数据H5 下载文件 · 小程序复制到剪贴板›",
+      "y": 693,
+      "w": 324,
+      "h": 49,
+      "effMin": 49,
+      "first": true
+     },
+     {
+      "sel": "taro-view-core.index-module__row___chHvo",
+      "t": "导入备份 粘贴备份 JSON 恢复 ›",
+      "aria": "导入备份粘贴备份 JSON 恢复›",
+      "y": 742,
+      "w": 324,
+      "h": 48,
+      "effMin": 48,
+      "first": true
+     }
+    ],
+    "minFont": 11.4,
+    "fsHist": {
+     "18.5": 10,
+     "14.5": 18,
+     "11.5": 7
+    },
+    "smallText": [
+     {
+      "t": "晨报的基本设置",
+      "fs": 11.4,
+      "sel": "taro-text-core.index-module__cardTitle___hTXyo"
+     },
+     {
+      "t": "近 7 天做了什么、花了什么",
+      "fs": 11.4,
+      "sel": "taro-text-core.index-module__valueHint___h47uE"
+     },
+     {
+      "t": "网页版关掉页面后收不到通知；按时提醒仅在",
+      "fs": 11.4,
+      "sel": "taro-text-core.index-module__platformHint___j2ZQ3"
+     },
+     {
+      "t": "用键盘跳转与操作",
+      "fs": 11.4,
+      "sel": "taro-text-core.index-module__valueHint___h47uE"
+     },
+     {
+      "t": "数据保险箱",
+      "fs": 11.4,
+      "sel": "taro-text-core.index-module__cardTitle___hTXyo"
+     },
+     {
+      "t": "H5 下载文件 · 小程序复制到剪贴板",
+      "fs": 11.4,
+      "sel": "taro-text-core.index-module__valueHint___h47uE"
+     },
+     {
+      "t": "粘贴备份 JSON 恢复",
+      "fs": 11.4,
+      "sel": "taro-text-core.index-module__valueHint___h47uE"
+     }
+    ],
+    "contrastFailCount": 0,
+    "contrastFail": [],
+    "gradientSkipped": 0,
+    "fixed": [],
+    "trunc": 0,
+    "truncSample": [],
+    "imgCount": 0,
+    "imgBad": [],
+    "outX": [],
+    "topTexts": [
+     {
+      "t": "‹",
+      "fs": 18.7,
+      "y": 25
+     },
+     {
+      "t": "返回",
+      "fs": 14.6,
+      "y": 23
+     },
+     {
+      "t": "晨报的基本设置",
+      "fs": 11.4,
+      "y": 69
+     }
+    ],
+    "hasBack": true,
+    "pageChars": 172
+   }
+  },
+  {
+   "page": "report",
+   "source": "fixture/demo",
+   "note": "尚未真实采集；历史反推/演示夹具值，不得作为「首屏未变」的证据",
+   "metrics": {
+    "firstScreen": {
+     "clickables": 5
+    },
+    "clickables": [
+     {
+      "first": true,
+      "y": 12,
+      "h": 44,
+      "sel": "bar"
+     },
+     {
+      "first": true,
+      "y": 356,
+      "h": 48,
+      "sel": "row"
+     },
+     {
+      "first": true,
+      "y": 498,
+      "h": 44,
+      "sel": "row"
+     },
+     {
+      "first": true,
+      "y": 542,
+      "h": 44,
+      "sel": "row"
+     },
+     {
+      "first": true,
+      "y": 586,
+      "h": 44,
+      "sel": "row"
+     }
+    ]
+   }
+  },
+  {
+   "page": "assistant",
+   "source": "fixture/demo",
+   "note": "尚未真实采集；历史反推/演示夹具值，不得作为「首屏未变」的证据",
+   "metrics": {
+    "firstScreen": {
+     "clickables": 3
+    },
+    "clickables": [
+     {
+      "first": true,
+      "y": 12,
+      "h": 44,
+      "sel": "bar"
+     },
+     {
+      "first": true,
+      "y": 792,
+      "h": 44,
+      "sel": "input"
+     },
+     {
+      "first": true,
+      "y": 792,
+      "h": 44,
+      "sel": "sendBtn"
+     }
+    ]
+   }
+  },
+  {
+   "page": "search",
+   "source": "fixture/demo",
+   "note": "尚未真实采集；历史反推/演示夹具值，不得作为「首屏未变」的证据",
+   "metrics": {
+    "firstScreen": {
+     "clickables": 6
+    },
+    "clickables": [
+     {
+      "first": true,
+      "y": 21,
+      "h": 44,
+      "sel": "backButton"
+     },
+     {
+      "first": true,
+      "y": 69,
+      "h": 44,
+      "sel": "input"
+     },
+     {
+      "first": true,
+      "y": 121,
+      "h": 44,
+      "sel": "scopeTab"
+     },
+     {
+      "first": true,
+      "y": 121,
+      "h": 44,
+      "sel": "scopeTab"
+     },
+     {
+      "first": true,
+      "y": 431,
+      "h": 44,
+      "sel": "row"
+     },
+     {
+      "first": true,
+      "y": 475,
+      "h": 44,
+      "sel": "row"
+     }
+    ]
+   }
+  },
+  {
+   "page": "travel",
+   "source": "fixture/demo",
+   "note": "尚未真实采集；历史反推/演示夹具值，不得作为「首屏未变」的证据",
+   "metrics": {
+    "firstScreen": {
+     "clickables": 28
+    },
+    "clickables": [
+     {
+      "first": true,
+      "y": 17,
+      "h": 44,
+      "sel": "bar"
+     },
+     {
+      "first": true,
+      "y": 570,
+      "h": 33,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 570,
+      "h": 33,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 570,
+      "h": 33,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 570,
+      "h": 33,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 570,
+      "h": 33,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 570,
+      "h": 33,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 608,
+      "h": 33,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 608,
+      "h": 33,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 608,
+      "h": 33,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 676,
+      "h": 33,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 676,
+      "h": 33,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 676,
+      "h": 33,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 676,
+      "h": 33,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 676,
+      "h": 33,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 676,
+      "h": 33,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 676,
+      "h": 33,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 713,
+      "h": 33,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 713,
+      "h": 33,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 713,
+      "h": 33,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 713,
+      "h": 33,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 713,
+      "h": 33,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 781,
+      "h": 33,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 781,
+      "h": 33,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 781,
+      "h": 33,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 781,
+      "h": 33,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 781,
+      "h": 33,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 781,
+      "h": 33,
+      "sel": "chip"
+     }
+    ]
+   }
+  },
+  {
+   "page": "shopping",
+   "source": "fixture/demo",
+   "note": "尚未真实采集；历史反推/演示夹具值，不得作为「首屏未变」的证据",
+   "metrics": {
+    "firstScreen": {
+     "clickables": 8
+    },
+    "clickables": [
+     {
+      "first": true,
+      "y": 0,
+      "h": 42,
+      "sel": "backButton"
+     },
+     {
+      "first": true,
+      "y": 62,
+      "h": 21,
+      "sel": "input"
+     },
+     {
+      "first": true,
+      "y": 62,
+      "h": 21,
+      "sel": "input"
+     },
+     {
+      "first": true,
+      "y": 62,
+      "h": 42,
+      "sel": "addBtn"
+     },
+     {
+      "first": true,
+      "y": 588,
+      "h": 95,
+      "sel": "card"
+     },
+     {
+      "first": true,
+      "y": 699,
+      "h": 44,
+      "sel": "row"
+     },
+     {
+      "first": true,
+      "y": 743,
+      "h": 44,
+      "sel": "row"
+     },
+     {
+      "first": true,
+      "y": 787,
+      "h": 44,
+      "sel": "row"
+     }
+    ]
+   }
+  },
+  {
+   "page": "ledger",
+   "source": "real-capture",
+   "metrics": {
+    "href": "http://127.0.0.1:8292/#/pages/ledger/index",
+    "title": "记账",
+    "vw": 390,
+    "vh": 844,
+    "nodes": 1321,
+    "scroll": {
+     "sh": 1350,
+     "ch": 844,
+     "sw": 390,
+     "cw": 390
+    },
+    "screens": 1.6,
+    "firstScreen": {
+     "chars": 174,
+     "lines": 34,
+     "textNodes": 50,
+     "clickables": 15,
+     "small": 2
+    },
+    "clickableTotal": 21,
+    "unnamedCount": 0,
+    "unnamed": [],
+    "smallCount": 4,
+    "tinyCount": 0,
+    "small": [
+     {
+      "sel": "taro-text-core.index-module__rowDelete___iGHy1",
+      "t": "删除",
+      "aria": "删除",
+      "x": 323,
+      "y": 711,
+      "w": 37,
+      "h": 37,
+      "effMin": 37,
+      "first": true,
+      "iconOnly": false
+     },
+     {
+      "sel": "taro-text-core.index-module__rowDelete___iGHy1",
+      "t": "删除",
+      "aria": "删除",
+      "x": 323,
+      "y": 765,
+      "w": 37,
+      "h": 37,
+      "effMin": 37,
+      "first": true,
+      "iconOnly": false
+     },
+     {
+      "sel": "taro-text-core.index-module__rowDelete___iGHy1",
+      "t": "删除",
+      "aria": "",
+      "x": 323,
+      "y": 850,
+      "w": 37,
+      "h": 37,
+      "effMin": 37,
+      "first": false,
+      "iconOnly": false
+     },
+     {
+      "sel": "taro-text-core.index-module__rowDelete___iGHy1",
+      "t": "删除",
+      "aria": "",
+      "x": 323,
+      "y": 904,
+      "w": 37,
+      "h": 37,
+      "effMin": 37,
+      "first": false,
+      "iconOnly": false
+     }
+    ],
+    "tiny": [],
+    "clickables": [
+     {
+      "sel": "taro-view-core.index-module__backButton___m9KvE",
+      "t": "‹ 返回",
+      "aria": "‹返回",
+      "y": 0,
+      "w": 390,
+      "h": 44,
+      "effMin": 44,
+      "first": true
+     },
+     {
+      "sel": "input.weui-input",
+      "t": "",
+      "aria": "金额",
+      "y": 62,
+      "w": 261,
+      "h": 44,
+      "effMin": 44,
+      "first": true
+     },
+     {
+      "sel": "taro-button-core.index-module__entryCatBtn___kndzh",
+      "t": "选分类",
+      "aria": "选分类",
+      "y": 61,
+      "w": 77,
+      "h": 44,
+      "effMin": 44,
+      "first": true
+     },
+     {
+      "sel": "input.weui-input",
+      "t": "",
+      "aria": "备注（可选）",
+      "y": 114,
+      "w": 267,
+      "h": 44,
+      "effMin": 44,
+      "first": true
+     },
+     {
+      "sel": "taro-button-core",
+      "t": "✨ AI 月度点评",
+      "aria": "✨ AI 月度点评",
+      "y": 193,
+      "w": 364,
+      "h": 44,
+      "effMin": 44,
+      "first": true
+     },
+     {
+      "sel": "taro-text-core.index-module__dataToolLink___a5hNq",
+      "t": "导入账单",
+      "aria": "导入账单",
+      "y": 257,
+      "w": 58,
+      "h": 44,
+      "effMin": 44,
+      "first": true
+     },
+     {
+      "sel": "taro-view-core.index-module__budgetChip___vmBQZ",
+      "t": "日预算 ¥100.00",
+      "aria": "日预算¥100.00",
+      "y": 412,
+      "w": 174,
+      "h": 68,
+      "effMin": 68,
+      "first": true
+     },
+     {
+      "sel": "taro-view-core.index-module__budgetChip___vmBQZ",
+      "t": "月预算 ¥4,000.00",
+      "aria": "月预算¥4,000.00",
+      "y": 412,
+      "w": 174,
+      "h": 68,
+      "effMin": 68,
+      "first": true
+     },
+     {
+      "sel": "taro-text-core.index-module__catExport___F1z5H",
+      "t": "导出",
+      "aria": "导出",
+      "y": 505,
+      "w": 46,
+      "h": 46,
+      "effMin": 46,
+      "first": true
+     },
+     {
+      "sel": "taro-view-core.index-module__row____4_rj",
+      "t": "🍜 餐饮早饭+午饭 -¥28.50 删除",
+      "aria": "🍜餐饮早饭+午饭-¥28.50删除",
+      "y": 703,
+      "w": 357,
+      "h": 54,
+      "effMin": 54,
+      "first": true
+     },
+     {
+      "sel": "taro-text-core.index-module__rowDelete___iGHy1",
+      "t": "删除",
+      "aria": "删除",
+      "y": 711,
+      "w": 37,
+      "h": 37,
+      "effMin": 37,
+      "first": true
+     },
+     {
+      "sel": "taro-view-core.index-module__row____4_rj",
+      "t": "🚇 交通 -¥6.00 删除",
+      "aria": "🚇交通-¥6.00删除",
+      "y": 757,
+      "w": 357,
+      "h": 54,
+      "effMin": 54,
+      "first": true
+     },
+     {
+      "sel": "taro-text-core.index-module__rowDelete___iGHy1",
+      "t": "删除",
+      "aria": "删除",
+      "y": 765,
+      "w": 37,
+      "h": 37,
+      "effMin": 37,
+      "first": true
+     },
+     {
+      "sel": "taro-view-core.index-module__row____4_rj",
+      "t": "🛍️ 购物跑鞋 -¥199.00 删除",
+      "aria": "🛍️购物跑鞋-¥199.00删除",
+      "y": 841,
+      "w": 357,
+      "h": 54,
+      "effMin": 54,
+      "first": true
+     },
+     {
+      "sel": "taro-text-core.index-module__rowDelete___iGHy1",
+      "t": "删除",
+      "aria": "",
+      "y": 850,
+      "w": 37,
+      "h": 37,
+      "effMin": 37,
+      "first": false
+     },
+     {
+      "sel": "taro-view-core.index-module__row____4_rj",
+      "t": "💰 工资工资 +¥12,500.00 删除",
+      "aria": "",
+      "y": 896,
+      "w": 357,
+      "h": 54,
+      "effMin": 54,
+      "first": false
+     },
+     {
+      "sel": "taro-text-core.index-module__rowDelete___iGHy1",
+      "t": "删除",
+      "aria": "",
+      "y": 904,
+      "w": 37,
+      "h": 37,
+      "effMin": 37,
+      "first": false
+     },
+     {
+      "sel": "taro-button-core.index-module__fab___WrAmK",
+      "t": "记账",
+      "aria": "记账",
+      "y": 692,
+      "w": 56,
+      "h": 56,
+      "effMin": 56,
+      "first": true
+     },
+     {
+      "sel": "taro-view-core.index-module__row___R0JO5",
+      "t": "导入账单 ›",
+      "aria": "",
+      "y": 1032,
+      "w": 258,
+      "h": 44,
+      "effMin": 44,
+      "first": false
+     },
+     {
+      "sel": "taro-view-core.index-module__row___R0JO5",
+      "t": "我的报告 ›",
+      "aria": "",
+      "y": 1076,
+      "w": 258,
+      "h": 44,
+      "effMin": 44,
+      "first": false
+     },
+     {
+      "sel": "taro-view-core.index-module__row___R0JO5",
+      "t": "晨报 ›",
+      "aria": "",
+      "y": 1120,
+      "w": 258,
+      "h": 44,
+      "effMin": 44,
+      "first": false
+     }
+    ],
+    "minFont": 10.4,
+    "fsHist": {
+     "13": 1,
+     "21": 1,
+     "18.5": 1,
+     "14.5": 26,
+     "12.5": 23,
+     "11.5": 6,
+     "16.5": 11,
+     "10.5": 1
+    },
+    "smallText": [
+     {
+      "t": "导出",
+      "fs": 11.4,
+      "sel": "taro-text-core.index-module__catExport___F1z5H"
+     },
+     {
+      "t": "删除",
+      "fs": 11.4,
+      "sel": "taro-text-core.index-module__rowDelete___iGHy1"
+     },
+     {
+      "t": "删除",
+      "fs": 11.4,
+      "sel": "taro-text-core.index-module__rowDelete___iGHy1"
+     },
+     {
+      "t": "删除",
+      "fs": 11.4,
+      "sel": "taro-text-core.index-module__rowDelete___iGHy1"
+     },
+     {
+      "t": "删除",
+      "fs": 11.4,
+      "sel": "taro-text-core.index-module__rowDelete___iGHy1"
+     },
+     {
+      "t": "记账",
+      "fs": 10.4,
+      "sel": "taro-button-core.index-module__fab___WrAmK"
+     },
+     {
+      "t": "接着上一件事继续做",
+      "fs": 11.4,
+      "sel": "taro-text-core.index-module__hint___LQuyB"
+     }
+    ],
+    "contrastFailCount": 3,
+    "contrastFail": [
+     {
+      "t": "收入 ¥12,500.00",
+      "ratio": 3.23,
+      "fs": 12.5,
+      "fw": "500",
+      "color": "rgb(232, 93, 42)",
+      "bg": "rgb(250,246,240)",
+      "sel": "taro-text-core.index-module__incomeLabel___eU1Cq"
+     },
+     {
+      "t": "+¥12,500.00",
+      "ratio": 3.48,
+      "fs": 14.6,
+      "fw": "500",
+      "color": "rgb(232, 93, 42)",
+      "bg": "rgb(255,255,255)",
+      "sel": "taro-text-core.index-module__rowAmount____9JCX.index-module__rowAmountIncome___WBOHP"
+     },
+     {
+      "t": "记账",
+      "ratio": 1.08,
+      "fs": 10.4,
+      "fw": "600",
+      "color": "rgb(255, 255, 255)",
+      "bg": "rgb(250,246,240)",
+      "sel": "taro-button-core.index-module__fab___WrAmK"
+     }
+    ],
+    "gradientSkipped": 0,
+    "fixed": [
+     {
+      "sel": "taro-button-core.index-module__fab___WrAmK",
+      "pos": "fixed",
+      "z": "60",
+      "x": 317,
+      "y": 692,
+      "w": 56,
+      "h": 56,
+      "t": "记账"
+     }
+    ],
+    "trunc": 0,
+    "truncSample": [],
+    "imgCount": 0,
+    "imgBad": [],
+    "outX": [],
+    "topTexts": [
+     {
+      "t": "‹",
+      "fs": 18.7,
+      "y": 13
+     },
+     {
+      "t": "返回",
+      "fs": 14.6,
+      "y": 10
+     },
+     {
+      "t": "选分类",
+      "fs": 14.6,
+      "y": 61
+     }
+    ],
+    "hasBack": true,
+    "pageChars": 233
+   }
+  },
+  {
+   "page": "ledgerImport",
+   "source": "fixture/demo",
+   "note": "尚未真实采集；历史反推/演示夹具值，不得作为「首屏未变」的证据",
+   "metrics": {
+    "firstScreen": {
+     "clickables": 5
+    },
+    "clickables": [
+     {
+      "first": true,
+      "y": 0,
+      "h": 44,
+      "sel": "backButton"
+     },
+     {
+      "first": true,
+      "y": 132,
+      "h": 46,
+      "sel": "primaryBtn"
+     },
+     {
+      "first": true,
+      "y": 200,
+      "h": 40,
+      "sel": "textarea"
+     },
+     {
+      "first": true,
+      "y": 317,
+      "h": 46,
+      "sel": "primaryBtn"
+     },
+     {
+      "first": true,
+      "y": 523,
+      "h": 46,
+      "sel": "primaryBtn"
+     }
+    ]
+   }
+  },
+  {
+   "page": "sxm",
+   "source": "fixture/demo",
+   "note": "尚未真实采集；历史反推/演示夹具值，不得作为「首屏未变」的证据",
+   "metrics": {
+    "firstScreen": {
+     "clickables": 18
+    },
+    "clickables": [
+     {
+      "first": true,
+      "y": 12,
+      "h": 44,
+      "sel": "bar"
+     },
+     {
+      "first": true,
+      "y": 141,
+      "h": 44,
+      "sel": "tab"
+     },
+     {
+      "first": true,
+      "y": 141,
+      "h": 44,
+      "sel": "tab"
+     },
+     {
+      "first": true,
+      "y": 141,
+      "h": 44,
+      "sel": "tabActive"
+     },
+     {
+      "first": true,
+      "y": 225,
+      "h": 44,
+      "sel": "input"
+     },
+     {
+      "first": true,
+      "y": 304,
+      "h": 44,
+      "sel": "input"
+     },
+     {
+      "first": true,
+      "y": 381,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 381,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 381,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 381,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 381,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 381,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 434,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 434,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 434,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 434,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 743,
+      "h": 44,
+      "sel": "row"
+     },
+     {
+      "first": true,
+      "y": 787,
+      "h": 44,
+      "sel": "row"
+     }
+    ]
+   }
+  },
+  {
+   "page": "learn",
+   "source": "fixture/demo",
+   "note": "尚未真实采集；历史反推/演示夹具值，不得作为「首屏未变」的证据",
+   "metrics": {
+    "firstScreen": {
+     "clickables": 21
+    },
+    "clickables": [
+     {
+      "first": true,
+      "y": 12,
+      "h": 44,
+      "sel": "backButton"
+     },
+     {
+      "first": true,
+      "y": 61,
+      "h": 44,
+      "sel": "trackTab"
+     },
+     {
+      "first": true,
+      "y": 61,
+      "h": 44,
+      "sel": "trackTab"
+     },
+     {
+      "first": true,
+      "y": 217,
+      "h": 44,
+      "sel": "todayBtn"
+     },
+     {
+      "first": true,
+      "y": 269,
+      "h": 44,
+      "sel": "langTab"
+     },
+     {
+      "first": true,
+      "y": 269,
+      "h": 44,
+      "sel": "langTab"
+     },
+     {
+      "first": true,
+      "y": 269,
+      "h": 44,
+      "sel": "langTab"
+     },
+     {
+      "first": true,
+      "y": 393,
+      "h": 73,
+      "sel": "textbookCard"
+     },
+     {
+      "first": true,
+      "y": 475,
+      "h": 93,
+      "sel": "textbookCard"
+     },
+     {
+      "first": true,
+      "y": 585,
+      "h": 44,
+      "sel": "moduleTab"
+     },
+     {
+      "first": true,
+      "y": 585,
+      "h": 44,
+      "sel": "moduleTab"
+     },
+     {
+      "first": true,
+      "y": 585,
+      "h": 44,
+      "sel": "moduleTab"
+     },
+     {
+      "first": true,
+      "y": 633,
+      "h": 44,
+      "sel": "moduleTab"
+     },
+     {
+      "first": true,
+      "y": 633,
+      "h": 44,
+      "sel": "moduleTab"
+     },
+     {
+      "first": true,
+      "y": 748,
+      "h": 60,
+      "sel": "wordBookRow"
+     },
+     {
+      "first": true,
+      "y": 794,
+      "h": 50,
+      "sel": "a"
+     },
+     {
+      "first": true,
+      "y": 794,
+      "h": 50,
+      "sel": "a"
+     },
+     {
+      "first": true,
+      "y": 794,
+      "h": 50,
+      "sel": "a"
+     },
+     {
+      "first": true,
+      "y": 794,
+      "h": 50,
+      "sel": "a"
+     },
+     {
+      "first": true,
+      "y": 794,
+      "h": 50,
+      "sel": "a"
+     },
+     {
+      "first": true,
+      "y": 812,
+      "h": 60,
+      "sel": "wordBookRow"
+     }
+    ]
+   }
+  },
+  {
+   "page": "learnDetail",
+   "source": "fixture/demo",
+   "note": "尚未真实采集；历史反推/演示夹具值，不得作为「首屏未变」的证据",
+   "metrics": {
+    "firstScreen": {
+     "clickables": 4
+    },
+    "clickables": [
+     {
+      "first": true,
+      "y": 226,
+      "h": 44,
+      "sel": "action"
+     },
+     {
+      "first": true,
+      "y": 352,
+      "h": 44,
+      "sel": "recItem"
+     },
+     {
+      "first": true,
+      "y": 404,
+      "h": 44,
+      "sel": "recItem"
+     },
+     {
+      "first": true,
+      "y": 456,
+      "h": 44,
+      "sel": "recItem"
+     }
+    ]
+   }
+  },
+  {
+   "page": "learnWords",
+   "source": "fixture/demo",
+   "note": "尚未真实采集；历史反推/演示夹具值，不得作为「首屏未变」的证据",
+   "metrics": {
+    "firstScreen": {
+     "clickables": 9
+    },
+    "clickables": [
+     {
+      "first": true,
+      "y": 12,
+      "h": 44,
+      "sel": "backButton"
+     },
+     {
+      "first": true,
+      "y": 12,
+      "h": 44,
+      "sel": "langTab"
+     },
+     {
+      "first": true,
+      "y": 12,
+      "h": 44,
+      "sel": "langTab"
+     },
+     {
+      "first": true,
+      "y": 12,
+      "h": 44,
+      "sel": "langTab"
+     },
+     {
+      "first": true,
+      "y": 61,
+      "h": 44,
+      "sel": "wordBookTab"
+     },
+     {
+      "first": true,
+      "y": 61,
+      "h": 44,
+      "sel": "wordBookTab"
+     },
+     {
+      "first": true,
+      "y": 61,
+      "h": 44,
+      "sel": "wordBookTab"
+     },
+     {
+      "first": true,
+      "y": 113,
+      "h": 44,
+      "sel": "quotaChip"
+     },
+     {
+      "first": true,
+      "y": 182,
+      "h": 250,
+      "sel": "cardWrap"
+     }
+    ]
+   }
+  },
+  {
+   "page": "learnCommunity",
+   "source": "fixture/demo",
+   "note": "尚未真实采集；历史反推/演示夹具值，不得作为「首屏未变」的证据",
+   "metrics": {
+    "firstScreen": {
+     "clickables": 5
+    },
+    "clickables": [
+     {
+      "first": true,
+      "y": 12,
+      "h": 44,
+      "sel": "bar"
+     },
+     {
+      "first": true,
+      "y": 139,
+      "h": 44,
+      "sel": "row"
+     },
+     {
+      "first": true,
+      "y": 213,
+      "h": 30,
+      "sel": "headName"
+     },
+     {
+      "first": true,
+      "y": 674,
+      "h": 40,
+      "sel": "textarea"
+     },
+     {
+      "first": true,
+      "y": 734,
+      "h": 44,
+      "sel": "postButton"
+     }
+    ]
+   }
+  },
+  {
+   "page": "learnPlacement",
+   "source": "fixture/demo",
+   "note": "尚未真实采集；历史反推/演示夹具值，不得作为「首屏未变」的证据",
+   "metrics": {
+    "firstScreen": {
+     "clickables": 2
+    },
+    "clickables": [
+     {
+      "first": true,
+      "y": 0,
+      "h": 44,
+      "sel": "bar"
+     },
+     {
+      "first": true,
+      "y": 355,
+      "h": 48,
+      "sel": "btnPrimary"
+     }
+    ]
+   }
+  },
+  {
+   "page": "questionBank",
+   "source": "fixture/demo",
+   "note": "尚未真实采集；历史反推/演示夹具值，不得作为「首屏未变」的证据",
+   "metrics": {
+    "firstScreen": {
+     "clickables": 8
+    },
+    "clickables": [
+     {
+      "first": true,
+      "y": 12,
+      "h": 44,
+      "sel": "back"
+     },
+     {
+      "first": true,
+      "y": 73,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 73,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 73,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 73,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 126,
+      "h": 21,
+      "sel": "input"
+     },
+     {
+      "first": true,
+      "y": 348,
+      "h": 56,
+      "sel": "primaryBtn"
+     },
+     {
+      "first": true,
+      "y": 447,
+      "h": 66,
+      "sel": "classroom"
+     }
+    ]
+   }
+  },
+  {
+   "page": "questionBankAnswer",
+   "source": "fixture/demo",
+   "note": "尚未真实采集；历史反推/演示夹具值，不得作为「首屏未变」的证据",
+   "metrics": {
+    "firstScreen": {
+     "clickables": 6
+    },
+    "clickables": [
+     {
+      "first": true,
+      "y": 12,
+      "h": 44,
+      "sel": "back"
+     },
+     {
+      "first": true,
+      "y": 73,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 73,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 73,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 73,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 293,
+      "h": 34,
+      "sel": "retry"
+     }
+    ]
+   }
+  },
+  {
+   "page": "questionBankMistakes",
+   "source": "fixture/demo",
+   "note": "尚未真实采集；历史反推/演示夹具值，不得作为「首屏未变」的证据",
+   "metrics": {
+    "firstScreen": {
+     "clickables": 5
+    },
+    "clickables": [
+     {
+      "first": true,
+      "y": 12,
+      "h": 44,
+      "sel": "back"
+     },
+     {
+      "first": true,
+      "y": 73,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 73,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 73,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 73,
+      "h": 44,
+      "sel": "chip"
+     }
+    ]
+   }
+  },
+  {
+   "page": "questionBankImport",
+   "source": "fixture/demo",
+   "note": "尚未真实采集；历史反推/演示夹具值，不得作为「首屏未变」的证据",
+   "metrics": {
+    "firstScreen": {
+     "clickables": 8
+    },
+    "clickables": [
+     {
+      "first": true,
+      "y": 12,
+      "h": 44,
+      "sel": "back"
+     },
+     {
+      "first": true,
+      "y": 73,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 73,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 73,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 73,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 125,
+      "h": 44,
+      "sel": "importPrimary"
+     },
+     {
+      "first": true,
+      "y": 191,
+      "h": 40,
+      "sel": "textarea"
+     },
+     {
+      "first": true,
+      "y": 334,
+      "h": 44,
+      "sel": "importPrimary"
+     }
+    ]
+   }
+  },
+  {
+   "page": "papers",
+   "source": "fixture/demo",
+   "note": "尚未真实采集；历史反推/演示夹具值，不得作为「首屏未变」的证据",
+   "metrics": {
+    "firstScreen": {
+     "clickables": 41
+    },
+    "clickables": [
+     {
+      "first": true,
+      "y": 12,
+      "h": 44,
+      "sel": "back"
+     },
+     {
+      "first": true,
+      "y": 73,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 73,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 73,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 73,
+      "h": 44,
+      "sel": "chip"
+     },
+     {
+      "first": true,
+      "y": 138,
+      "h": 44,
+      "sel": "tab"
+     },
+     {
+      "first": true,
+      "y": 138,
+      "h": 44,
+      "sel": "tab"
+     },
+     {
+      "first": true,
+      "y": 138,
+      "h": 44,
+      "sel": "tab"
+     },
+     {
+      "first": true,
+      "y": 138,
+      "h": 44,
+      "sel": "tab"
+     },
+     {
+      "first": true,
+      "y": 190,
+      "h": 44,
+      "sel": "tab"
+     },
+     {
+      "first": true,
+      "y": 190,
+      "h": 44,
+      "sel": "tab"
+     },
+     {
+      "first": true,
+      "y": 243,
+      "h": 44,
+      "sel": "tabSm"
+     },
+     {
+      "first": true,
+      "y": 243,
+      "h": 44,
+      "sel": "tabSm"
+     },
+     {
+      "first": true,
+      "y": 297,
+      "h": 45,
+      "sel": "unitChip"
+     },
+     {
+      "first": true,
+      "y": 297,
+      "h": 45,
+      "sel": "unitChip"
+     },
+     {
+      "first": true,
+      "y": 297,
+      "h": 45,
+      "sel": "unitChip"
+     },
+     {
+      "first": true,
+      "y": 297,
+      "h": 45,
+      "sel": "unitChip"
+     },
+     {
+      "first": true,
+      "y": 297,
+      "h": 45,
+      "sel": "unitChip"
+     },
+     {
+      "first": true,
+      "y": 297,
+      "h": 45,
+      "sel": "unitChip"
+     },
+     {
+      "first": true,
+      "y": 297,
+      "h": 45,
+      "sel": "unitChip"
+     },
+     {
+      "first": true,
+      "y": 297,
+      "h": 45,
+      "sel": "unitChip"
+     },
+     {
+      "first": true,
+      "y": 297,
+      "h": 45,
+      "sel": "unitChip"
+     },
+     {
+      "first": true,
+      "y": 297,
+      "h": 45,
+      "sel": "unitChip"
+     },
+     {
+      "first": true,
+      "y": 297,
+      "h": 45,
+      "sel": "unitChip"
+     },
+     {
+      "first": true,
+      "y": 297,
+      "h": 45,
+      "sel": "unitChip"
+     },
+     {
+      "first": true,
+      "y": 297,
+      "h": 45,
+      "sel": "unitChip"
+     },
+     {
+      "first": true,
+      "y": 297,
+      "h": 45,
+      "sel": "unitChip"
+     },
+     {
+      "first": true,
+      "y": 297,
+      "h": 45,
+      "sel": "unitChip"
+     },
+     {
+      "first": true,
+      "y": 297,
+      "h": 45,
+      "sel": "unitChip"
+     },
+     {
+      "first": true,
+      "y": 377,
+      "h": 25,
+      "sel": "tagChip"
+     },
+     {
+      "first": true,
+      "y": 442,
+      "h": 20,
+      "sel": "noteLink"
+     },
+     {
+      "first": true,
+      "y": 511,
+      "h": 44,
+      "sel": "action"
+     },
+     {
+      "first": true,
+      "y": 511,
+      "h": 44,
+      "sel": "actionGhost"
+     },
+     {
+      "first": true,
+      "y": 582,
+      "h": 44,
+      "sel": "action"
+     },
+     {
+      "first": true,
+      "y": 582,
+      "h": 44,
+      "sel": "actionGhost"
+     },
+     {
+      "first": true,
+      "y": 653,
+      "h": 44,
+      "sel": "action"
+     },
+     {
+      "first": true,
+      "y": 653,
+      "h": 44,
+      "sel": "actionGhost"
+     },
+     {
+      "first": true,
+      "y": 724,
+      "h": 44,
+      "sel": "action"
+     },
+     {
+      "first": true,
+      "y": 724,
+      "h": 44,
+      "sel": "actionGhost"
+     },
+     {
+      "first": true,
+      "y": 825,
+      "h": 44,
+      "sel": "action"
+     },
+     {
+      "first": true,
+      "y": 825,
+      "h": 44,
+      "sel": "actionGhost"
+     }
+    ]
+   }
+  },
+  {
+   "page": "mockExam",
+   "source": "fixture/demo",
+   "note": "尚未真实采集；历史反推/演示夹具值，不得作为「首屏未变」的证据",
+   "metrics": {
+    "firstScreen": {
+     "clickables": 3
+    },
+    "clickables": [
+     {
+      "first": true,
+      "y": 12,
+      "h": 44,
+      "sel": "back"
+     },
+     {
+      "first": true,
+      "y": 241,
+      "h": 34,
+      "sel": "retry"
+     },
+     {
+      "first": true,
+      "y": 288,
+      "h": 34,
+      "sel": "retry"
+     }
+    ]
+   }
+  },
+  {
+   "page": "mockExamResult",
+   "source": "fixture/demo",
+   "note": "尚未真实采集；历史反推/演示夹具值，不得作为「首屏未变」的证据",
+   "metrics": {
+    "firstScreen": {
+     "clickables": 3
+    },
+    "clickables": [
+     {
+      "first": true,
+      "y": 156,
+      "h": 34,
+      "sel": "retry"
+     },
+     {
+      "first": true,
+      "y": 335,
+      "h": 44,
+      "sel": "row"
+     },
+     {
+      "first": true,
+      "y": 379,
+      "h": 44,
+      "sel": "row"
+     }
+    ]
+   }
+  },
+  {
+   "page": "trade",
+   "source": "real-capture",
+   "metrics": {
+    "href": "http://127.0.0.1:8292/#/pages/trade/index",
+    "title": "行情与测算",
+    "vw": 390,
+    "vh": 844,
+    "nodes": 222,
+    "scroll": {
+     "sh": 1302,
+     "ch": 844,
+     "sw": 390,
+     "cw": 390
+    },
+    "screens": 1.5,
+    "firstScreen": {
+     "chars": 180,
+     "lines": 23,
+     "textNodes": 31,
+     "clickables": 11,
+     "small": 0
+    },
+    "clickableTotal": 22,
+    "unnamedCount": 0,
+    "unnamed": [],
+    "smallCount": 4,
+    "tinyCount": 4,
+    "small": [
+     {
+      "sel": "input.weui-input",
+      "t": "",
+      "aria": "手数",
+      "x": 100,
+      "y": 1200,
+      "w": 60,
+      "h": 16,
+      "effMin": 16,
+      "first": false,
+      "iconOnly": false
+     },
+     {
+      "sel": "input.weui-input",
+      "t": "",
+      "aria": "开仓价",
+      "x": 214,
+      "y": 1200,
+      "w": 60,
+      "h": 16,
+      "effMin": 16,
+      "first": false,
+      "iconOnly": false
+     },
+     {
+      "sel": "input.weui-input",
+      "t": "",
+      "aria": "目标价",
+      "x": 50,
+      "y": 1241,
+      "w": 60,
+      "h": 16,
+      "effMin": 16,
+      "first": false,
+      "iconOnly": false
+     },
+     {
+      "sel": "input.weui-input",
+      "t": "",
+      "aria": "止损价",
+      "x": 164,
+      "y": 1241,
+      "w": 60,
+      "h": 16,
+      "effMin": 16,
+      "first": false,
+      "iconOnly": false
+     }
+    ],
+    "tiny": [
+     {
+      "sel": "input.weui-input",
+      "t": "",
+      "aria": "手数",
+      "x": 100,
+      "y": 1200,
+      "w": 60,
+      "h": 16,
+      "effMin": 16,
+      "first": false,
+      "iconOnly": false
+     },
+     {
+      "sel": "input.weui-input",
+      "t": "",
+      "aria": "开仓价",
+      "x": 214,
+      "y": 1200,
+      "w": 60,
+      "h": 16,
+      "effMin": 16,
+      "first": false,
+      "iconOnly": false
+     },
+     {
+      "sel": "input.weui-input",
+      "t": "",
+      "aria": "目标价",
+      "x": 50,
+      "y": 1241,
+      "w": 60,
+      "h": 16,
+      "effMin": 16,
+      "first": false,
+      "iconOnly": false
+     },
+     {
+      "sel": "input.weui-input",
+      "t": "",
+      "aria": "止损价",
+      "x": 164,
+      "y": 1241,
+      "w": 60,
+      "h": 16,
+      "effMin": 16,
+      "first": false,
+      "iconOnly": false
+     }
+    ],
+    "clickables": [
+     {
+      "sel": "taro-view-core.index-module__backBtn___FEPNX",
+      "t": "← 返回晨报",
+      "aria": "←返回晨报",
+      "y": 6,
+      "w": 85,
+      "h": 44,
+      "effMin": 44,
+      "first": true
+     },
+     {
+      "sel": "taro-view-core.index-module__wlTab___eEYnu.index-module__wlTabActive___Tj8HU",
+      "t": "全部",
+      "aria": "全部",
+      "y": 585,
+      "w": 44,
+      "h": 44,
+      "effMin": 44,
+      "first": true
+     },
+     {
+      "sel": "taro-view-core.index-module__wlTab___eEYnu",
+      "t": "黄金",
+      "aria": "黄金",
+      "y": 585,
+      "w": 44,
+      "h": 44,
+      "effMin": 44,
+      "first": true
+     },
+     {
+      "sel": "taro-view-core.index-module__wlTab___eEYnu",
+      "t": "外汇",
+      "aria": "外汇",
+      "y": 585,
+      "w": 44,
+      "h": 44,
+      "effMin": 44,
+      "first": true
+     },
+     {
+      "sel": "taro-view-core.index-module__wlRow___duFzH.index-module__wlRowActive___twoig",
+      "t": "现货黄金 XAUUSD 3794.86 +1.60%",
+      "aria": "现货黄金XAUUSD4120.50+3.61%",
+      "y": 635,
+      "w": 390,
+      "h": 81,
+      "effMin": 81,
+      "first": true
+     },
+     {
+      "sel": "taro-view-core.index-module__wlRow___duFzH",
+      "t": "欧元/美元 EURUSD 1.13381 +0.73%",
+      "aria": "欧元/美元EURUSD1.13384+0.73%",
+      "y": 715,
+      "w": 390,
+      "h": 81,
+      "effMin": 81,
+      "first": true
+     },
+     {
+      "sel": "taro-view-core.index-module__wlRow___duFzH",
+      "t": "英镑/美元 GBPUSD 1.33913 +1.11%",
+      "aria": "英镑/美元GBPUSD1.33915+1.12%",
+      "y": 796,
+      "w": 390,
+      "h": 81,
+      "effMin": 81,
+      "first": true
+     },
+     {
+      "sel": "taro-view-core.index-module__wlRow___duFzH",
+      "t": "美元/日元 USDJPY 157.028 +0.49%",
+      "aria": "美元/日元USDJPY157.030+0.49%",
+      "y": 876,
+      "w": 390,
+      "h": 81,
+      "effMin": 81,
+      "first": false
+     },
+     {
+      "sel": "taro-view-core.index-module__wlRow___duFzH",
+      "t": "澳元/美元 AUDUSD 0.64750 +0.31%",
+      "aria": "",
+      "y": 957,
+      "w": 390,
+      "h": 81,
+      "effMin": 81,
+      "first": false
+     },
+     {
+      "sel": "taro-view-core.index-module__wlRow___duFzH",
+      "t": "美元/离岸人民币 USDCNH 7.0874 -0.47%",
+      "aria": "",
+      "y": 1038,
+      "w": 390,
+      "h": 81,
+      "effMin": 81,
+      "first": false
+     },
+     {
+      "sel": "taro-view-core.index-module__ctBtn___ipkg5.index-module__ctBtnActive___iawVI",
+      "t": "5分",
+      "aria": "5分",
+      "y": 163,
+      "w": 44,
+      "h": 44,
+      "effMin": 44,
+      "first": true
+     },
+     {
+      "sel": "taro-view-core.index-module__ctBtn___ipkg5",
+      "t": "60分",
+      "aria": "60分",
+      "y": 163,
+      "w": 44,
+      "h": 44,
+      "effMin": 44,
+      "first": true
+     },
+     {
+      "sel": "taro-view-core.index-module__ctBtn___ipkg5",
+      "t": "日线",
+      "aria": "日线",
+      "y": 163,
+      "w": 44,
+      "h": 44,
+      "effMin": 44,
+      "first": true
+     },
+     {
+      "sel": "taro-view-core.index-module__ctBtn___ipkg5",
+      "t": "设置",
+      "aria": "设置",
+      "y": 163,
+      "w": 44,
+      "h": 44,
+      "effMin": 44,
+      "first": true
+     },
+     {
+      "sel": "taro-view-core.index-module__toolTab___jVZRo.index-module__toolTabActive___UDTUh",
+      "t": "盈亏计算器",
+      "aria": "",
+      "y": 1131,
+      "w": 66,
+      "h": 44,
+      "effMin": 44,
+      "first": false
+     },
+     {
+      "sel": "taro-view-core.index-module__toolTab___jVZRo",
+      "t": "仓位风控",
+      "aria": "",
+      "y": 1131,
+      "w": 56,
+      "h": 44,
+      "effMin": 44,
+      "first": false
+     },
+     {
+      "sel": "taro-view-core.index-module__toolTab___jVZRo",
+      "t": "货币换算",
+      "aria": "",
+      "y": 1131,
+      "w": 56,
+      "h": 44,
+      "effMin": 44,
+      "first": false
+     },
+     {
+      "sel": "taro-view-core.index-module__segBtn___Yer_o.index-module__segBtnWide___zBgZ2",
+      "t": "做多",
+      "aria": "",
+      "y": 1186,
+      "w": 52,
+      "h": 44,
+      "effMin": 44,
+      "first": false
+     },
+     {
+      "sel": "input.weui-input",
+      "t": "",
+      "aria": "手数",
+      "y": 1200,
+      "w": 60,
+      "h": 16,
+      "effMin": 16,
+      "first": false
+     },
+     {
+      "sel": "input.weui-input",
+      "t": "",
+      "aria": "开仓价",
+      "y": 1200,
+      "w": 60,
+      "h": 16,
+      "effMin": 16,
+      "first": false
+     },
+     {
+      "sel": "input.weui-input",
+      "t": "",
+      "aria": "目标价",
+      "y": 1241,
+      "w": 60,
+      "h": 16,
+      "effMin": 16,
+      "first": false
+     },
+     {
+      "sel": "input.weui-input",
+      "t": "",
+      "aria": "止损价",
+      "y": 1241,
+      "w": 60,
+      "h": 16,
+      "effMin": 16,
+      "first": false
+     }
+    ],
+    "minFont": 10,
+    "fsHist": {
+     "10": 25,
+     "11": 11,
+     "12": 19,
+     "13": 3
+    },
+    "smallText": [
+     {
+      "t": "仅行情与测算 · 不提供交易执行",
+      "fs": 11,
+      "sel": "taro-text-core"
+     },
+     {
+      "t": "现货黄金",
+      "fs": 10,
+      "sel": "taro-text-core.index-module__statLabel___38K6I"
+     },
+     {
+      "t": "涨跌幅",
+      "fs": 10,
+      "sel": "taro-text-core.index-module__statLabel___38K6I"
+     },
+     {
+      "t": "真实金价（腾讯行情）",
+      "fs": 11,
+      "sel": "taro-text-core"
+     },
+     {
+      "t": "自选行情",
+      "fs": 11,
+      "sel": "taro-view-core.index-module__panelTitle___OMQ0j"
+     },
+     {
+      "t": "全部",
+      "fs": 11,
+      "sel": "taro-view-core.index-module__wlTab___eEYnu.index-module__wlTabActive___Tj8HU"
+     },
+     {
+      "t": "黄金",
+      "fs": 11,
+      "sel": "taro-view-core.index-module__wlTab___eEYnu"
+     },
+     {
+      "t": "外汇",
+      "fs": 11,
+      "sel": "taro-view-core.index-module__wlTab___eEYnu"
+     },
+     {
+      "t": "XAUUSD",
+      "fs": 10,
+      "sel": "taro-view-core.index-module__wlSym___SvH58"
+     },
+     {
+      "t": "+1.60%",
+      "fs": 10,
+      "sel": "taro-text-core.index-module__wlChange___sciO5.index-module__up___Zhe2s"
+     },
+     {
+      "t": "EURUSD",
+      "fs": 10,
+      "sel": "taro-view-core.index-module__wlSym___SvH58"
+     },
+     {
+      "t": "+0.73%",
+      "fs": 10,
+      "sel": "taro-text-core.index-module__wlChange___sciO5.index-module__up___Zhe2s"
+     }
+    ],
+    "contrastFailCount": 1,
+    "contrastFail": [
+     {
+      "t": "← → 翻页",
+      "ratio": 4.33,
+      "fs": 10,
+      "fw": "400",
+      "color": "rgb(139, 152, 165)",
+      "bg": "rgb(18,24,33)",
+      "sel": "taro-view-core.index-module__keyHint___is0M9"
+     }
+    ],
+    "gradientSkipped": 0,
+    "fixed": [],
+    "trunc": 0,
+    "truncSample": [],
+    "imgCount": 0,
+    "imgBad": [],
+    "outX": [],
+    "topTexts": [
+     {
+      "t": "←",
+      "fs": 13,
+      "y": 22
+     },
+     {
+      "t": "返回晨报",
+      "fs": 12,
+      "y": 18
+     },
+     {
+      "t": "实时价：黄金真实（腾讯行情）· K线与外",
+      "fs": 12,
+      "y": 58
+     }
+    ],
+    "hasBack": true,
+    "pageChars": 298
+   }
+  },
+  {
+   "page": "sport",
+   "source": "fixture/demo",
+   "note": "尚未真实采集；历史反推/演示夹具值，不得作为「首屏未变」的证据",
+   "metrics": {
+    "firstScreen": {
+     "clickables": 6
+    },
+    "clickables": [
+     {
+      "first": true,
+      "y": 17,
+      "h": 44,
+      "sel": "backRow"
+     },
+     {
+      "first": true,
+      "y": 144,
+      "h": 44,
+      "sel": "primaryBtn"
+     },
+     {
+      "first": true,
+      "y": 200,
+      "h": 44,
+      "sel": "healthRow"
+     },
+     {
+      "first": true,
+      "y": 389,
+      "h": 88,
+      "sel": "card"
+     },
+     {
+      "first": true,
+      "y": 489,
+      "h": 47,
+      "sel": "card"
+     },
+     {
+      "first": true,
+      "y": 549,
+      "h": 40,
+      "sel": "textBtn"
+     }
+    ]
+   }
+  },
+  {
+   "page": "notify",
+   "source": "fixture/demo",
+   "note": "尚未真实采集；历史反推/演示夹具值，不得作为「首屏未变」的证据",
+   "metrics": {
+    "firstScreen": {
+     "clickables": 1
+    },
+    "clickables": [
+     {
+      "first": true,
+      "y": 12,
+      "h": 44,
+      "sel": "back"
+     }
+    ]
+   }
+  }
+ ]
+}
