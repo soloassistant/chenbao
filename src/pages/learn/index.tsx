@@ -46,8 +46,11 @@ import {
   type LearnTrack
 } from '@/utils/learn';
 import { useT, useLanguageStore } from '@/store/language';
+import { pressableProps } from '@/utils/a11y';
 import { brandVars, themeModeClass, useThemeMode, useThemeStore } from '@/store/theme';
 import { appStorage } from '@/utils/appStorage';
+import { readDailyCounts } from '@/data/questionBankProgress';
+import StudyHeatmap from '@/components/StudyHeatmap';
 import { loadQuestionBank } from '@/data/questionBankQuery';
 import type { Question } from '@/types/questionBank';
 import LearnSources from '@/components/LearnSources';
@@ -100,6 +103,9 @@ function LearnPage() {
   const uiLang = useLanguageStore((s) => s.lang);
   const theme = useThemeStore((s) => s.theme);
   const { resolved } = useThemeMode();
+  // 深色卡片上 accent 对比度不够（实测 2.87–3.17:1），文字用 accentDark；边框/底色仍用 accent
+  const accentText = (l: { accent: string; accentDark?: string }) =>
+    resolved === 'dark' ? l.accentDark || l.accent : l.accent;
   const [langId, setLangId] = useState<LearnLangId>(() => readLearnStore().activeLang || 'en');
   // 只需 setStore 触发重渲染（渲染数据走 getLangStats/getCourseProgress 直读工具层）；store 值本身不使用
   const [, setStore] = useState<LearnStore>(() => readLearnStore());
@@ -164,11 +170,6 @@ function LearnPage() {
   };
 
   const lang = LEARN_LANGS.find((l) => l.id === langId) || LEARN_LANGS[0];
-  // 深色下语种原色（en #2F6DB5 / ja #C7394A / ko #5B4FC4）压暗卡片不足 4.5:1
-  // （实测 3.17:1 / 2.87:1），只把「文字」用途换到 --dm-secondary-strong；
-  // 底色填充（Tab/进度条/主按钮）仍用 accent，保留语种识别。与 learnDetail 的
-  // accentText 同一口径。
-  const accentText = resolved === 'dark' ? 'var(--dm-secondary-strong)' : lang.accent;
   // ★ 2026-12-02：教材列表与当前教材（进度统计按教材分开）
   const textbooks = getLangTextbooks(langId);
   const textbook = textbooks.find((b) => b.id === textbookId) || textbooks[0] || null;
@@ -286,7 +287,18 @@ function LearnPage() {
         const st = stateByCourse.get(course.id);
         const done =
           moduleId === 'words' ? total > 0 && learned >= total : !!st && st.done;
-        const state: 'done' | 'current' | 'locked' = done ? 'done' : unlocked ? 'current' : 'locked';
+        /**
+         * ★ 已有进度但未完成的课不上锁。
+         * 为什么要这条：新增前置课（日语 ja-a1-0 五十音）后，老用户原本在学的
+         * ja-a1-1 会因为「前一关没完成」变成 locked，而 locked 节点点了没反应
+         * —— 等于把用户正在学的课锁死，是回归不是新规则。
+         */
+        const hasProgress = learned > 0;
+        const state: 'done' | 'current' | 'locked' = done
+          ? 'done'
+          : unlocked || hasProgress
+            ? 'current'
+            : 'locked';
         // ★ 2026-11-29 英文界面漏中文：级别名此前是中文常量（入门 A1 / 冲刺 B1 …），
         //   英文界面下整条学习路径露中文 ⇒ 按界面语言取 nameEn。
         nodes.push({
@@ -298,7 +310,7 @@ function LearnPage() {
           modulePercent: st ? st.percent : 0,
           moduleScore: st ? st.score : null
         });
-        if (!done) unlocked = false;
+        if (!done && !hasProgress) unlocked = false;
       }
     }
     return nodes;
@@ -336,6 +348,15 @@ function LearnPage() {
   })();
   const qbStats = qb.stats;
   const qbError = qb.error;
+  /* 练习热力图数据（2026-12-03）：与 qbStats 同款 —— 渲染期直读，切回本页即刷新。
+     读不出来就给空对象：热力图是锦上添花，不该跟统计一起变失败态。 */
+  const qbDaily = (() => {
+    try {
+      return readDailyCounts(appStorage());
+    } catch {
+      return {};
+    }
+  })();
 
   const openWords = () => {
     Taro.navigateTo({ url: `/pages/learnWords/index?lang=${langId}` }).catch((err) =>
@@ -487,7 +508,7 @@ function LearnPage() {
                     >
                       <Text
                         className={styles.textbookName}
-                        style={active ? { color: accentText } : undefined}
+                        style={active ? { color: accentText(lang) } : undefined}
                       >
                         {uiLang === 'en' ? b.nameEn : b.name}
                       </Text>
@@ -567,7 +588,7 @@ function LearnPage() {
                       >
                         <Text
                           className={styles.wordBookRowName}
-                          style={active ? { color: accentText } : undefined}
+                          style={active ? { color: accentText(lang) } : undefined}
                         >
                           {uiLang === 'en' ? b.nameEn : b.name}
                         </Text>
@@ -676,7 +697,13 @@ function LearnPage() {
               <Text className={styles.statLabel}>{t('learn.wordsLearned')}</Text>
             </View>
             <View className={styles.statDivider} />
-            <View className={styles.statItem}>
+            <View
+              className={styles.statItem}
+              /* 「今日未学」是状态，不该是看得见摸不着的死角：点它进当前该学的那一关。
+                 打卡仍由「记住一个词 / 做完一次练习」触发，这里不另开第二个打卡口径。 */
+              onClick={checkedIn ? undefined : () => flowCourseId && openCourseById(flowCourseId)}
+              {...(checkedIn ? {} : pressableProps(t('learn.goLearn')))}
+            >
               <Text className={classnames(styles.statNum, checkedIn && styles.statNumOn)}>
                 {checkedIn ? '✓' : '·'}
               </Text>
@@ -691,6 +718,21 @@ function LearnPage() {
           <Text className={styles.progressHint}>
             {t('learn.progressHint', { percent: stats.percent, done: stats.coursesDone, total: stats.coursesTotal })}
           </Text>
+
+          {/* 定级测评入口（2026-12-03）：解决「不知道该从哪一课开始」。
+              测评结果会给一个具体起点课程，所以入口放在进度条下面、关卡路径之前。 */}
+          <View
+            className={styles.placementEntry}
+            onClick={() => Taro.navigateTo({ url: `/pages/learnPlacement/index?lang=${langId}` }).catch(() => {})}
+            {...pressableProps(t('placement.title'))}
+          >
+            <Text className={styles.placementIcon}>🎯</Text>
+            <View className={styles.placementBody}>
+              <Text className={styles.placementTitle}>{t('placement.title')}</Text>
+              <Text className={styles.placementDesc}>{t('placement.entryDesc')}</Text>
+            </View>
+            <Text className={styles.placementGo}>{t('placement.entryAction')} ›</Text>
+          </View>
 
           {/* 冻结卡 + 补签（L-01 / L-02） */}
           <View className={styles.streakToolbar}>
@@ -785,6 +827,10 @@ function LearnPage() {
               </View>
             </View>
           )}
+
+          {/* 练习热力图：三个数字只回答「总体怎样」，这张图回答「哪天在练」。
+              读失败时跟统计一起隐藏 —— 同一份数据源，不给半张图。 */}
+          {!qbError ? <StudyHeatmap counts={qbDaily} uiLang={uiLang} /> : null}
 
           <View className={styles.recCard} onClick={() => openPage('/pages/questionBank/index')}>
             <View className={styles.recHeader}>

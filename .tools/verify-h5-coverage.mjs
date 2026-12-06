@@ -92,6 +92,15 @@ const DEVICE_ONLY_KEYS = {
   'mb-sub-auth-at': '授权时间戳（统计用）',
   'subscribeStat': '订阅统计计数器',
   'subscribeDeny': '订阅拒绝计数（统计用）',
+  // 2026-12-02：降价提醒模板的授权记账（P-01 · 比价）。
+  //   与晨报模板的那一套同性质：统计/拒绝/授权时间戳都是**本机**的交互状态，
+  //   跨设备同步没有意义（授权机会由微信侧按次数消耗，不是可搬运的数据）。
+  'subscribePriceAlertStat': '降价提醒订阅统计计数器（统计用）',
+  'subscribePriceAlertDeny': '降价提醒订阅拒绝计数（统计用）',
+  'mb-sub-price-alert-auth-at': '降价提醒授权时间戳（统计用）',
+  // 2026-12-02：权限检查的**本机**结果缓存（同一台设备上的判定复用）。
+  //   跨设备同步会把 A 设备的权限判定带到 B 设备，等于替用户在新设备上开了权限。
+  'mb_perm_': '本机权限判定缓存（设备级；同步等于替用户在新设备开权限）',
   'mb_habit_notices': '习惯提醒节流状态（设备级）',
   'mb_price_notices': '价格提醒节流状态（设备级）',
   'mb_shopping_notified': '已提醒标记（设备级节流）',
@@ -101,6 +110,13 @@ const DEVICE_ONLY_KEYS = {
   // 2026-11-04：界面搜索历史与健康数据单独同意（合规数据，绝不上云）
   'library-search-history': '检索历史（设备级缓存，换设备无意义）',
   'health-data-consent': '健康数据单独同意（合规，设备级，不可上云）',
+  // 2026-12-03：练习热力图的按天答题次数（questionBankProgress.ts 的 QUESTION_BANK_DAILY_KEY）。
+  //   为什么**不**跟着 questionBankProgress 一起上云：
+  //   · 合并语义不清晰 —— 「取大」会让两台设备各答 10 题合并成 10，「取和」会在重复同步时翻倍；
+  //   · 它是派生可视化，不是用户资产：错题与进度（那两个才是真数据）已经跨设备同步，
+  //     换设备丢的只是一张图；
+  //   · 不宣称跨设备：热力图副标题写明「本机记录」，用户不会以为换手机还能看到。
+  'questionBankDaily': '练习热力图按天计数（派生可视化；合并语义不清晰，不上云，核心数据已由 questionBankProgress 同步）',
     // 2026-11-05：题库本地仓储（PR-2 只落本地层；跨端同步留待单独 PR 接入 SYNC_KEYS）
     // ⏳ **到期条件（不是永久豁免）**：题库接入 cloudSync / SYNC_KEYS 的那一笔 PR 必须**同时删除本条目**
     //    并把它挪进 CROSS_DEVICE_KEYS —— 否则题库会永久跳过「换设备是否失忆」的覆盖检查。
@@ -142,7 +158,11 @@ const DEVICE_ONLY_KEYS = {
   //    那一笔 PR（G14，2026-11-29）已触发，但它并不意味着讲解缓存应该同步（一次性产物，
   //    同步过去就是失真的旧讲解）。真正的到期条件 = 产品决定支持跨设备续考那一笔 PR。
   //    已登记进 EXPIRING_DEVICE_ONLY（复核日期 2026-12-31）。
-  'mock-ai-review:': '模拟考 AI 错题讲解结果（按场次缓存，设备级；到期条件见上方注释）'
+  'mock-ai-review:': '模拟考 AI 错题讲解结果（按场次缓存，设备级；到期条件见上方注释）',
+  // 2026-11-20：旅行规划（pages/travel）的行前清单勾选状态。
+  // 是**本机进度**而不是需要保留的用户数据：勾的是「出发前要做什么」，换设备重勾即可，
+  // 同步反而会把一台设备的进度污染到另一台。
+  'travel-checklist-v1': '旅行规划的行前清单勾选状态（设备级进度，非用户数据；换设备重勾即可）'
 };
 
 /**
@@ -221,6 +241,30 @@ const syncSet = new Set(syncKeys);
       const v = consts.get(m[1]);
       if (v) localKeys.add(v);
     }
+    // ⚠️ 2026-12-02：键也可能经**函数返回值**中转再进 setStorageSync
+    //   （例：utils/subscribe.ts 的 authAtKeyOf(scope) → 'mb-sub-auth-at'）。
+    //   改前只认「直接字面量」与「常量变量」两种形态 ⇒ 这类键在扫描里凭空消失，
+    //   A4 判它们「已不存在」⇒ 门禁误报。
+    //   修法：从 setStorageSync 的**实参**出发，沿调用链反向收集常量 ——
+    //   只有真正流到 storage 的键才算（不做「全模块常量一律纳入」：
+    //   那会把 URL / prompt 文案等无关字符串也当成键，A3 误报成百个未登记键）。
+    const bodies = new Map();
+    for (const m of src.matchAll(/function\s+([A-Za-z_$][\w$]*)\s*\([^)]*\)\s*(?::\s*[^={]+)?\{([\s\S]{0,800}?)\n\}/g)) {
+      bodies.set(m[1], m[2]);
+    }
+    const collectFrom = (expr, depth) => {
+      if (depth > 3) return;
+      for (const m of expr.matchAll(/([A-Za-z_$][\w$]*)\s*\(/g)) {
+        const body = bodies.get(m[1]);
+        if (!body) continue;
+        for (const name of body.match(/[A-Za-z_$][\w$]*/g) || []) {
+          const v = consts.get(name);
+          if (v) localKeys.add(v);
+        }
+        collectFrom(body, depth + 1);
+      }
+    };
+    for (const m of src.matchAll(/setStorageSync\(([^)]{0,120})\)/g)) collectFrom(m[1], 0);
   }
   const unlisted = [...localKeys].filter((k) => !syncSet.has(k) && !(k in DEVICE_ONLY_KEYS));
   assert(

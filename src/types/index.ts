@@ -83,8 +83,33 @@ export interface BriefingIntel {
   subscribed: boolean;
   /** 今日限额已满（10 次/日），此时 intelItems 为原始资讯降级 */
   limited?: boolean;
-  /** 天气一句话（和风天气未配置/失败时为 null） */
-  weather: { text: string; updateTime: string } | null;
+  /** 今日天气（数据源 Open-Meteo；取不到为 null）。
+   *
+   *  2026-12-03 起除 `text` 外还带**结构化事实**：渲染层据此按当前语言生成文案、
+   *  按天气码选图标、按体感温度给穿衣建议（见 `utils/weatherView.ts`）。
+   *  ⚠️ 旧云函数与旧缓存只有 `text`（中文整句）—— 消费方必须回退到它，
+   *     不能假设 city/code/temp 一定存在，否则英文模式要么空行要么报错。 */
+  weather: {
+    text: string;
+    updateTime: string;
+    city?: string;
+    /** WMO weather code */
+    code?: number;
+    /** 当前气温 °C */
+    temp?: number;
+    /** 今日最低/最高 °C */
+    min?: number | null;
+    max?: number | null;
+    /** 今日最大降水概率 % */
+    precip?: number | null;
+    /** 当前体感温度 °C */
+    apparent?: number | null;
+    /** 当前风速 km/h */
+    wind?: number | null;
+    /** true = 来自兜底缓存而不是刚取到的实时值（本地预览的磁盘缓存等）。
+     *  渲染层必须明确标注「可能已过期」—— 把隔夜天气当实时展示属于静默失败。 */
+    stale?: boolean;
+  } | null;
   /** 情报条目，每条标注来源（合规要求）。
    *
    *  createTime：发布时间（ISO 串）。2026-10-26 起由 RSS pubDate 经热点契约透传，

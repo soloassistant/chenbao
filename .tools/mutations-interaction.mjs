@@ -174,6 +174,15 @@ export default [
       cmd: 'node .tools/verify-interaction-fixes.mjs'
     },
     {
+      // M103 组（2026-12-03 审计 S7 后）：ref 有效但自述来源不符时又丢掉 url
+      //   ⇒ 付费档情报不可点原文（免费档带 url），能力与档位倒挂。
+      label: '来源不符时丢掉 url（付费档情报又不可点原文）',
+      file: 'cloudfunctions/webSearch/intel-url.js',
+      from: '  return url\n    ? { url, source, refOk: true, sourceOk: sameAsRef }',
+      to: '  return url && sameAsRef\n    ? { url, source, refOk: true, sourceOk: true }',
+      cmd: 'node .tools/verify-interaction-fixes.mjs'
+    },
+    {
       // M103 组：素材窗口被放大到超过候选池 ⇒ 又能引用模型没见过的第 9/10 条
       label: '素材窗口常量被放大到 20（又能引用模型没见过的素材）',
       file: 'cloudfunctions/webSearch/intel-url.js',
@@ -204,8 +213,8 @@ export default [
       // 锚点只取真正承载 url 的那半句，意图不变。
       label: '分组条目不再回填 url（订阅档分组卡失去原文链接）',
       file: 'cloudfunctions/webSearch/index.js',
-      from: '...(resolved.url ? { url: resolved.url } : {})',
-      to: '...(resolved.url ? {} : {})',
+      from: "source: resolved.source\n                  ? String(resolved.source).slice(0, 20)\n                  : String(it.source || '综合').slice(0, 20),\n                ...(resolved.url ? { url: resolved.url } : {})",
+      to: "source: resolved.source\n                  ? String(resolved.source).slice(0, 20)\n                  : String(it.source || '综合').slice(0, 20),",
       cmd: 'node .tools/verify-interaction-fixes.mjs'
     },
     {

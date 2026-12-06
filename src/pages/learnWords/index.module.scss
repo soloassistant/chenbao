@@ -9,10 +9,22 @@
 }
 
 .topBar {
+  /* 2026-12-04：两行布局。原来单行 flex 放 5 组控件，320/390 下右侧直接出屏。
+     行内仍用 flex；min-width:0 让长词书名/进度条可收缩而不是把页面撑宽。 */
+  display: block;
+  padding: $spacing-md $page-padding $spacing-sm;
+}
+
+.topRow,
+.topRowSecond {
   display: flex;
   align-items: center;
   gap: $spacing-md;
-  padding: $spacing-md $page-padding $spacing-sm;
+  min-width: 0;
+}
+
+.topRowSecond {
+  margin-top: $spacing-xs;
 }
 
 .backButton {
@@ -125,11 +137,16 @@
 .wordBookName {
   font-size: $font-size-xs;
   color: $color-text-tertiary;
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .progressWrap {
-  flex: 1;
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: $spacing-sm;

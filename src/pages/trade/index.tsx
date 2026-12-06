@@ -2,9 +2,9 @@
  * pages/trade —— 专业交易终端（黄金/外汇，模拟行情）。
  *
  * 定位与边界（诚实性铁律）：
- *   · 图表历史由本仓 utils/marketSim.ts 的**固定种子随机游走**生成；H5 端会轮询腾讯
- *     免密源把真实现价注入引擎，成功时顶部徽标切到「实时价（腾讯行情）」，失败则明确
- *     回退「模拟行情 · 演示数据」并给出重试入口，绝不编造价格。
+ *   · 行情是本仓 utils/marketSim.ts 生成的**固定种子随机游走**，不是真实行情；
+ *     顶部左上角常驻「模拟行情 · 演示数据」徽标，账户条标注「模拟 feed」，
+ *     不做任何伪装成真实行情的呈现。
  *   · 绩效统计（胜率/盈亏比/回撤）从本会话真实成交记录推导，没有成交显示 —。
  *
  * 结构：顶部账户条 + 左（自选/绩效）中（三窗格图表）右（下单/持仓）+ 底部工具条。
@@ -265,8 +265,6 @@ function TradePage() {
   const [count, setCount] = useState(120);
   const [page, setPage] = useState(0); // 0 = 最新一页
   const [indicator, setIndicator] = useState<Indicator>('rsi');
-  // 图表设置（根数 + 指标）收进单一入口：首屏只保留 1 个触发按钮，展开态才出现两组选项
-  const [cfgOpen, setCfgOpen] = useState(false);
 
   // 下单面板
 
@@ -1019,42 +1017,31 @@ function TradePage() {
             ))}
           </View>
           <View className={styles.ctDivider} />
-          <View className={styles.cfgWrap}>
-            <View
-              className={classnames(styles.ctBtn, cfgOpen && styles.ctBtnActive)}
-              onClick={() => setCfgOpen((v) => !v)}
-            >
-              {t('nav.settings')}
-            </View>
-            {cfgOpen ? (
-              <View className={styles.cfgPanel}>
-                <View className={styles.cfgRow}>
-                  {BAR_COUNTS.map((n) => (
-                    <View
-                      key={n}
-                      className={classnames(styles.ctBtn, count === n && styles.ctBtnActive)}
-                      onClick={() => {
-                        setCount(n);
-                        setPage(0);
-                      }}
-                    >
-                      {n}
-                    </View>
-                  ))}
-                </View>
-                <View className={styles.cfgRow}>
-                  {(['rsi', 'macd'] as const).map((m) => (
-                    <View
-                      key={m}
-                      className={classnames(styles.ctBtn, indicator === m && styles.ctBtnActive)}
-                      onClick={() => setIndicator(m)}
-                    >
-                      {m.toUpperCase()}
-                    </View>
-                  ))}
-                </View>
+          <View className={styles.ctGroup}>
+            {BAR_COUNTS.map((n) => (
+              <View
+                key={n}
+                className={classnames(styles.ctBtn, count === n && styles.ctBtnActive)}
+                onClick={() => {
+                  setCount(n);
+                  setPage(0);
+                }}
+              >
+                {n}根
               </View>
-            ) : null}
+            ))}
+          </View>
+          <View className={styles.ctDivider} />
+          <View className={styles.ctGroup}>
+            {(['rsi', 'macd'] as const).map((m) => (
+              <View
+                key={m}
+                className={classnames(styles.ctBtn, indicator === m && styles.ctBtnActive)}
+                onClick={() => setIndicator(m)}
+              >
+                {m.toUpperCase()}
+              </View>
+            ))}
           </View>
           <View className={styles.pageIndicator}>
             {t('trade.pageIndicator', { cur: page + 1, total: chartModel?.pagesTotal ?? 1 })}

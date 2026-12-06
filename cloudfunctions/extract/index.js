@@ -27,6 +27,45 @@ const SYSTEM_PROMPT = `你是私人晨报助理的提取引擎。分析用户转
 8. 无法归类的内容放进 note；
 9. 全部字段使用简体中文（vocabularies.word 保留原文）。`;
 
+/**
+ * 截图比价提示词（2026-12-03，key 走不通后的替代路径）。
+ * 只读**用户主动提供的截图中真实可见**的价格：不推测、不补全、不编造链接。
+ * 同一平台同一价格只留一条；看不清的价格直接不要这一行。
+ */
+const PRICE_SYSTEM_PROMPT = `你是购物比价助手。从用户提供的商品页截图中提取价格，只输出 JSON（不要输出任何其他文本）：
+{
+  "title": string(商品名，20字内),
+  "rows": [{ "platform": string(京东/淘宝/拼多多/抖音商城等), "price": number(元，只填数字), "note": string(20字内，如 券后价/需凑单/PLUS价) }],
+  "reply": string(30字内，点名最低价平台)
+}
+规则：
+1. 只提取截图里**真实可见**的价格；看不清、被遮挡、没有价格 ⇒ 不要这一行；
+2. 不要推测原价/券后价，不要补全商品名，不要编造链接；
+3. 同一平台同一价格只保留一条；最多 8 行；
+4. 全部字段使用简体中文；一行价格都没有时 rows 输出 []，reply 写「截图里没读到明确价格」。`;
+
+/** 截图里一行价格都没读出来时的兜底（不假装识别成功） */
+const PRICE_EMPTY_REPLY = '截图里没读到明确价格，换一张包含价格的截图试试。';
+
+/** 截图比价的视觉额度（与收件箱提取分开计数，避免互相抢额度） */
+const PRICE_VISION_MONTHLY_LIMIT = 10;
+
+/** 清洗截图比价行：平台非空 ≤20、价格有限正数才保留；note ≤30；不带任何链接（截图给不出来源） */
+function sanitizePriceRows(rows) {
+  if (!Array.isArray(rows)) return [];
+  const out = [];
+  for (const r of rows) {
+    if (!r || typeof r !== 'object') continue;
+    const platform = String(r.platform || '').trim().slice(0, 20);
+    const price = Number(r.price);
+    if (!platform || !Number.isFinite(price) || price <= 0) continue;
+    const note = String(r.note || '').trim().slice(0, 30);
+    out.push({ platform, price, ...(note ? { note } : {}) });
+    if (out.length >= 8) break;
+  }
+  return out;
+}
+
 /** 「无法判定」话术：接口超时/5xx 时既不说用户违规，也不把内部错误码抛给用户 */
 const SECURITY_UNAVAILABLE_MSG = '内容暂时无法校验，请稍后再试。';
 /** 明确违规话术（不透露具体命中类别） */
@@ -59,7 +98,9 @@ const EXTRACT_VISION_MONTHLY_LIMIT = 5;
  */
 const EXTRACT_TIERS = {
   text: { field: 'extractUsed', limit: EXTRACT_MONTHLY_LIMIT },
-  vision: { field: 'extractVisionUsed', limit: EXTRACT_VISION_MONTHLY_LIMIT }
+  vision: { field: 'extractVisionUsed', limit: EXTRACT_VISION_MONTHLY_LIMIT },
+  // 截图比价单独计（2026-12-03）：与收件箱提取互不抢额度
+  priceVision: { field: 'priceVisionUsed', limit: PRICE_VISION_MONTHLY_LIMIT }
 };
 
 /** 文本指纹：sha256 前 32 位。同一段文本可归因，但无法还原原文。 */
@@ -239,12 +280,14 @@ exports.main = async (event) => {
   // 取不到就拒绝：openid 为 undefined 时 msgSecCheck 无主体，且下游会以 undefined 身份落库。
   const { OPENID } = cloud.getWXContext();
   if (!OPENID) throw new Error('no openid');
+  const purpose = event && event.purpose === 'price' ? 'price' : 'extract';
   const content = (event && event.content ? String(event.content) : '').trim();
   // 截图/图片提取：base64 数组（不含 dataURL 前缀），最多 3 张
   const images = Array.isArray(event && event.images)
     ? event.images.filter((s) => typeof s === 'string' && s.length > 100).slice(0, 3)
     : [];
   if (!content && images.length === 0) throw new Error('content or images is required');
+  if (purpose === 'price' && images.length === 0) throw new Error('price scan requires images');
   if (content.length > 5000) throw new Error('content too long (max 5000)');
 
   // TODO：图片内容安全走 security.imgSecCheck（需 base64 -> Buffer），当前先检查文字部分
@@ -265,7 +308,7 @@ exports.main = async (event) => {
   //   · 分档：带截图 ⇒ vision 档（视觉模型单价更高，额度更严）；纯文本 ⇒ text 档；
   //   · 免费档按月计数（EXTRACT_TIERS），订阅档不限次（同 chat）；
   //   · 计数用 _.inc 原子加（读-改-写会被并发覆盖 ⇒ 限额可被绕过）。
-  const tier = images.length > 0 ? 'vision' : 'text';
+  const tier = purpose === 'price' ? 'priceVision' : images.length > 0 ? 'vision' : 'text';
   if (!(await isSubscribedUser(OPENID))) {
     const quota = await checkExtractQuota(OPENID, tier);
     if (!quota.allowed) throw new Error('extract quota exceeded');
@@ -284,7 +327,10 @@ exports.main = async (event) => {
       ...images.map((b64) => ({ type: 'image_url', image_url: { url: `data:image/jpeg;base64,${b64}` } })),
       {
         type: 'text',
-        text: `当前时间：${nowStr}\n${content ? `用户附言：\n${content}` : '请从截图中提取日程、待办或值得收藏的内容'}`
+        text:
+          purpose === 'price'
+            ? '请从这些商品页截图中提取商品名、平台与价格（只读截图里真实可见的）'
+            : `当前时间：${nowStr}\n${content ? `用户附言：\n${content}` : '请从截图中提取日程、待办或值得收藏的内容'}`
       }
     ];
   } else {
@@ -293,7 +339,7 @@ exports.main = async (event) => {
 
   const raw = await callLLM(
     [
-      { role: 'system', content: SYSTEM_PROMPT },
+      { role: 'system', content: purpose === 'price' ? PRICE_SYSTEM_PROMPT : SYSTEM_PROMPT },
       { role: 'user', content: userMessage }
     ],
     true,
@@ -303,6 +349,18 @@ exports.main = async (event) => {
   if (!parsed) {
     console.error('[extract] bad LLM output:', raw);
     throw new Error('extract failed: invalid LLM output');
+  }
+
+  if (purpose === 'price') {
+    const rows = sanitizePriceRows(parsed.rows);
+    const lowest = rows.reduce((best, r) => (!best || r.price < best.price ? r : best), null);
+    return {
+      price: {
+        title: typeof parsed.title === 'string' ? parsed.title.slice(0, 40) : '',
+        rows,
+        reply: rows.length > 0 ? String(parsed.reply || `最低：${lowest.platform} ￥${lowest.price}`).slice(0, 60) : PRICE_EMPTY_REPLY
+      }
+    };
   }
 
   return {

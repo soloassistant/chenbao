@@ -26,11 +26,13 @@ import {
   formatLoginSessionTime,
   isChannelUnavailable,
   loginSessionDeviceLabel,
+  shouldOfferRetry,
   type LoginSessionRow
 } from '@/data/loginSessions';
 import { AI_LABEL_VERSION } from '@/utils/aiLabel';
 import { disabledAttr } from '@/utils/buttonDisabled';
 import { openExternalPage } from '@/utils/externalLink';
+import { pressableProps } from '@/utils/a11y';
 import { AVATAR_CLOUD_PREFIX, deleteAvatar, resolveAvatarUrl, uploadAvatar } from '@/services/cloudStorage';
 import { SXM_ENTRY_URL } from '@/config/partners';
 import { fromNow, dayKey } from '@/utils/date';
@@ -38,7 +40,6 @@ import { getActivityLogs } from '@/utils/activityLog';
 import type { ActivityLogItem } from '@/utils/activityLog';
 import { getPersonalization, setPersonalization } from '@/utils/permission';
 import { useEscapeKey } from '@/hooks/useHotkeys';
-import { pressableProps } from '@/utils/a11y';
 import { lockBackgroundScroll } from '@/utils/scrollRestore';
 import { resolveRenewal, shouldRemind } from '@/utils/renewal';
 import { clearMemory, deleteMemory, readMemory, setMemoryEnabled, truncateSummary } from '@/utils/memory';
@@ -329,6 +330,12 @@ function MinePage() {
    *   那种情况下界面必须说「暂时取不到登录记录」并给重试，不能显示成空列表。 */
   const [loginSessions, setLoginSessions] = useState<LoginSessionRow[]>([]);
   const [sessionsDegraded, setSessionsDegraded] = useState(false);
+  /**
+   * 降级原因（2026-12-01 新增）：用来区分「暂时取不到」（真故障/网络）与
+   * 「**本端结构性不可用**」（H5：login_sessions 在微信云开发里，这条通道恒不可用）。
+   * 两者在页面上**不能给同样的出口** —— 后者点「重试」多少次都不会成功。
+   */
+  const [sessionsReason, setSessionsReason] = useState<string | undefined>(undefined);
   const [sessionsLoading, setSessionsLoading] = useState(false);
   const [sessionsClearing, setSessionsClearing] = useState(false);
   /** 「最近登录」区块是否展开（2026-11-29）：**默认收起** —— 见 JSX 处的 IA 约束说明。 */
@@ -343,6 +350,7 @@ function MinePage() {
     setSessionsLoading(false);
     setLoginSessions(res.degraded ? [] : res.sessions);
     setSessionsDegraded(res.degraded);
+    setSessionsReason(res.degraded ? res.reason : undefined);
   };
 
   /** 手动重试（取不到时唯一的出路 —— 必须给，否则用户只能干等） */
@@ -397,7 +405,9 @@ function MinePage() {
    *  · 取到了  → 显示**最近一次**登录的时间（用户要判断的是「有没有我没印象的那次」）
    * 文案全部来自本地双语字典（src/data/loginSessions.ts），本页不新增硬编码中文界面文案。 */
   const sessionSummary = sessionsDegraded
-    ? sessionCopy.degraded
+    ? isChannelUnavailable(sessionsReason)
+      ? sessionCopy.unavailable
+      : sessionCopy.degraded
     : sessionsLoading && loginSessions.length === 0
       ? sessionCopy.loading
       : loginSessions.length === 0
@@ -1868,6 +1878,7 @@ function MinePage() {
                 className={classnames(styles.swatch, theme.id === preset.id && styles.swatchActive)}
                 style={{ background: preset.color }}
                 onClick={() => setTheme(preset.id)}
+                {...pressableProps(`${t('mine.uiColor')}：${preset.name}`)}
               >
                 {theme.id === preset.id ? <Text className={styles.swatchCheck}>✓</Text> : null}
               </View>
@@ -2174,12 +2185,20 @@ function MinePage() {
           <>
             <Text className={styles.valueHint}>{sessionCopy.hint}</Text>
             {sessionsDegraded ? (
-              <>
-                {/* 摘要行已经说了「取不到」，这里只给重试入口（不重复同一句话） */}
-                <Text className={styles.sessionLink} onClick={handleReloadSessions}>
-                  {sessionCopy.retry} ›
-                </Text>
-              </>
+              shouldOfferRetry(sessionsReason) ? (
+                <>
+                  {/* 摘要行已经说了「取不到」，这里只给重试入口（不重复同一句话）。
+                      ⚠️ 只有**真故障**才给重试：本端结构性不可用（H5）时那条通道恒不可用，
+                      点了必然再失败 —— 见 src/data/loginSessions.ts 的 shouldOfferRetry。 */}
+                  <Text className={styles.sessionLink} onClick={handleReloadSessions}>
+                    {sessionCopy.retry} ›
+                  </Text>
+                </>
+              ) : (
+                /* 本端结构性不可用（H5：这条通道恒不可用）⇒ **不给「重试」**。
+                   如实说「本端不支持」并说明为什么，比给一个点不动的按钮更可信。 */
+                <Text className={styles.valueHint}>{sessionCopy.unavailableHint}</Text>
+              )
             ) : sessionsLoading && loginSessions.length === 0 ? (
               <Text className={styles.valueText}>{sessionCopy.loading}</Text>
             ) : loginSessions.length === 0 ? (

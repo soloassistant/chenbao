@@ -14,11 +14,21 @@
  * - storage 读写全 try/catch，失败只 warn，**绝不 throw**、绝不阻断晨报渲染。
  */
 import Taro from '@tarojs/taro';
+import { PRICE_ALERT_CONFIGURED, PRICE_ALERT_TEMPLATE_ID } from '@/config/subscribe';
 
 const DENY_KEY = 'subscribeDeny';
 const STAT_KEY = 'subscribeStat';
-/** 最近一次成功授权的时间戳（X4 订阅到期管理基础设施） */
+/** 降价提醒模板的授权记账（P-01 · 比价）：**独立于晨报模板**。
+ *  ⚠️ 微信一次性订阅逐模板授权：晨报模板的「允许」只给晨报模板一次下发机会，
+ *  对降价提醒模板无效。两者记账混在一起 ⇒ 用户拒绝过降价提醒会把晨报的
+ *  自动弹窗也一起关掉（canPromptSubscribe 变 false），晨报推送就此静默失效。
+ *  故降价提醒另起一套 key。 */
+const PRICE_ALERT_DENY_KEY = 'subscribePriceAlertDeny';
+const PRICE_ALERT_STAT_KEY = 'subscribePriceAlertStat';
+/** 最近一次成功授权时间戳（X4 订阅到期管理基础设施） */
 const AUTH_AT_KEY = 'mb-sub-auth-at';
+/** 降价提醒模板最近一次成功授权时间戳（独立计时：授权机会按模板消耗） */
+const PRICE_ALERT_AUTH_AT_KEY = 'mb-sub-price-alert-auth-at';
 
 /**
  * X4 有效期口径：微信订阅消息**一次授权 ≈ 一条下发机会**，无长期订阅可用（个人主体），
@@ -30,19 +40,35 @@ const SUBSCRIPTION_VALIDITY_DAYS = 7;
 const SUBSCRIPTION_NEAR_EXPIRY_DAYS = SUBSCRIPTION_VALIDITY_DAYS - 1;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/**
+ * 记账作用域：晨报模板（默认）与降价提醒模板各自独立。
+ * default = 晨报模板：保持既有行为与既有 storage key 不变（老用户的统计不断档）。
+ */
+export type SubscribeScope = 'briefing' | 'priceAlert';
+
+function denyKeyOf(scope: SubscribeScope): string {
+  return scope === 'priceAlert' ? PRICE_ALERT_DENY_KEY : DENY_KEY;
+}
+function statKeyOf(scope: SubscribeScope): string {
+  return scope === 'priceAlert' ? PRICE_ALERT_STAT_KEY : STAT_KEY;
+}
+function authAtKeyOf(scope: SubscribeScope): string {
+  return scope === 'priceAlert' ? PRICE_ALERT_AUTH_AT_KEY : AUTH_AT_KEY;
+}
+
 /** 记录最近一次成功授权时间（仅 accept 时调用；storage 失败只 warn，绝不 throw） */
-function writeAuthAt() {
+function writeAuthAt(scope: SubscribeScope = 'briefing') {
   try {
-    Taro.setStorageSync(AUTH_AT_KEY, Date.now());
+    Taro.setStorageSync(authAtKeyOf(scope), Date.now());
   } catch (e) {
     console.warn('[subscribe] writeAuthAt failed:', e);
   }
 }
 
 /** 读取最近一次成功授权时间；从未授权或数据异常返回 0 */
-function readAuthAt(): number {
+function readAuthAt(scope: SubscribeScope = 'briefing'): number {
   try {
-    const v = Taro.getStorageSync(AUTH_AT_KEY);
+    const v = Taro.getStorageSync(authAtKeyOf(scope));
     return typeof v === 'number' && v > 0 ? v : 0;
   } catch {
     return 0;
@@ -68,38 +94,38 @@ interface SubscribeStat {
 const EMPTY_DENY: SubscribeDeny = { prompted: false, rejected: false, banned: false };
 const EMPTY_STAT: SubscribeStat = { attempts: 0, accepts: 0, last: '' };
 
-function readDeny(): SubscribeDeny {
+function readDeny(scope: SubscribeScope = 'briefing'): SubscribeDeny {
   try {
-    return { ...EMPTY_DENY, ...(Taro.getStorageSync(DENY_KEY) || {}) };
+    return { ...EMPTY_DENY, ...(Taro.getStorageSync(denyKeyOf(scope)) || {}) };
   } catch {
     return { ...EMPTY_DENY };
   }
 }
-function writeDeny(d: SubscribeDeny) {
+function writeDeny(d: SubscribeDeny, scope: SubscribeScope = 'briefing') {
   try {
-    Taro.setStorageSync(DENY_KEY, d);
+    Taro.setStorageSync(denyKeyOf(scope), d);
   } catch (e) {
     console.warn('[subscribe] writeDeny failed:', e);
   }
 }
-function readStat(): SubscribeStat {
+function readStat(scope: SubscribeScope = 'briefing'): SubscribeStat {
   try {
-    return { ...EMPTY_STAT, ...(Taro.getStorageSync(STAT_KEY) || {}) };
+    return { ...EMPTY_STAT, ...(Taro.getStorageSync(statKeyOf(scope)) || {}) };
   } catch {
     return { ...EMPTY_STAT };
   }
 }
-function writeStat(s: SubscribeStat) {
+function writeStat(s: SubscribeStat, scope: SubscribeScope = 'briefing') {
   try {
-    Taro.setStorageSync(STAT_KEY, s);
+    Taro.setStorageSync(statKeyOf(scope), s);
   } catch (e) {
     console.warn('[subscribe] writeStat failed:', e);
   }
 }
 
 /** 自动弹窗是否允许：仅当用户从未被问过、且未拒绝/未被封禁 */
-export function canPromptSubscribe(): boolean {
-  const d = readDeny();
+export function canPromptSubscribe(scope: SubscribeScope = 'briefing'): boolean {
+  const d = readDeny(scope);
   return !d.prompted && !d.rejected && !d.banned;
 }
 
@@ -143,10 +169,17 @@ export type SubscribeStatus = 'accept' | 'reject' | 'ban' | 'noop';
  * 弹出订阅授权。
  * @param templateId 微信订阅消息模板 id（未配置为 TODO_* 时直接 noop，不污染统计）
  * @param force 为 true 时忽略「已弹过」限制（页面常驻按钮的手动触发用）
+ * @param scope 记账作用域：晨报模板（默认）/ 降价提醒模板。
+ *   ⚠️ 两者**必须分开**：微信一次性订阅逐模板授权，且授权机会按模板各自消耗；
+ *   共用一套记账会让「拒绝过降价提醒」把晨报的自动弹窗一起关掉。
  * @returns 标准化终态
  */
-export async function promptSubscribe(templateId: string, force = false): Promise<SubscribeStatus> {
-  if (!force && !canPromptSubscribe()) return 'noop';
+export async function promptSubscribe(
+  templateId: string,
+  force = false,
+  scope: SubscribeScope = 'briefing'
+): Promise<SubscribeStatus> {
+  if (!force && !canPromptSubscribe(scope)) return 'noop';
   if (!templateId || templateId.startsWith('TODO')) {
     console.warn('[subscribe] 模板 id 未配置（仍是占位符），跳过弹窗，不计入统计');
     return 'noop';
@@ -162,45 +195,103 @@ export async function promptSubscribe(templateId: string, force = false): Promis
   }
 
   const code = res?.[templateId];
-  const stat = readStat();
+  const stat = readStat(scope);
   stat.attempts += 1;
-  const deny = readDeny();
+  const deny = readDeny(scope);
   deny.prompted = true; // 任何终态后都不再自动弹
 
   if (code === 'accept') {
     stat.accepts += 1;
     stat.last = 'accept';
-    writeAuthAt(); // X4：记录成功授权时间，供 getSubscriptionAgeDays/isSubscriptionStale 到期提醒使用
-    writeStat(stat);
-    writeDeny(deny);
+    writeAuthAt(scope); // X4：记录成功授权时间，供 getSubscriptionAgeDays/isSubscriptionStale 到期提醒使用
+    writeStat(stat, scope);
+    writeDeny(deny, scope);
     // N4：只写本地标记时，getBriefing 的定时下发条件（user.subscribeAccepted）永远为假，
     // 用户看到「订阅成功」但推送永不到达。这里把授权同步到云端档案。
+    // ⚠️ 只有**晨报模板**的授权才写 subscribeAccepted：降价提醒模板的授权是
+    //   另一个模板的一次下发机会，写进去等于用降价提醒的授权去开晨报推送
+    //   （用户在购物页点了「允许」，第二天突然开始收晨报推送 —— 越权触达）。
     // 失败不阻断用户操作，但必须留痕（生产构建保留 console.error）。
-    try {
-      if (process.env.TARO_ENV === 'weapp') {
-        void Taro.cloud.callFunction({
-          name: 'updateSettings',
-          data: { subscribeAccepted: true }
-        }).catch((err: unknown) => {
-          console.error('[subscribe] sync subscribeAccepted failed:', err);
-        });
+    if (scope === 'briefing') {
+      try {
+        if (process.env.TARO_ENV === 'weapp') {
+          void Taro.cloud.callFunction({
+            name: 'updateSettings',
+            data: { subscribeAccepted: true }
+          }).catch((err: unknown) => {
+            console.error('[subscribe] sync subscribeAccepted failed:', err);
+          });
+        }
+      } catch (err) {
+        console.error('[subscribe] sync subscribeAccepted threw:', err);
       }
-    } catch (err) {
-      console.error('[subscribe] sync subscribeAccepted threw:', err);
+    } else {
+      // 降价提醒模板：授权标记写到**独立字段** priceAlertAccepted。
+      // 服务端据此决定要不要推（没授权就推 ⇒ 必然 43101，白白消耗一次下发机会）。
+      try {
+        if (process.env.TARO_ENV === 'weapp') {
+          void Taro.cloud.callFunction({
+            name: 'updateSettings',
+            data: { priceAlertAccepted: true }
+          }).catch((err: unknown) => {
+            console.error('[subscribe] sync priceAlertAccepted failed:', err);
+          });
+        }
+      } catch (err) {
+        console.error('[subscribe] sync priceAlertAccepted threw:', err);
+      }
     }
     return 'accept';
   }
   if (code === 'ban' || code === 'filter') {
     deny.banned = true;
     stat.last = code;
-    writeStat(stat);
-    writeDeny(deny);
+    writeStat(stat, scope);
+    writeDeny(deny, scope);
     return 'ban';
   }
   // reject 或其它值：记入 rejected，避免短时间内重复弹
   deny.rejected = true;
   stat.last = String(code || 'reject');
-  writeStat(stat);
-  writeDeny(deny);
+  writeStat(stat, scope);
+  writeDeny(deny, scope);
   return 'reject';
+}
+
+/* ------------------------------------------------------------------ *
+ * 降价提醒模板的授权入口（P-01 · 比价）
+ * ------------------------------------------------------------------ */
+
+/**
+ * 为**降价提醒模板**申请订阅授权。
+ *
+ * ⚠️ 为什么必须独立于晨报模板：微信一次性订阅**逐模板**授权，
+ *   晨报模板的「允许」只给晨报模板一次下发机会，对降价提醒模板无效。
+ *   此前客户端只在晨报页申请过晨报模板的授权 ⇒ 云端 pushPriceAlert 必然收到 43101，
+ *   提醒只在晨报内可见，推送形同虚设（模板 ID 配了也没用）。
+ *
+ * 模板未配置时直接 noop：此时提醒只落在晨报内展示（PRD P-01 允许的降级形态）。
+ */
+export async function promptPriceAlertSubscribe(force = false): Promise<SubscribeStatus> {
+  if (!PRICE_ALERT_CONFIGURED) {
+    console.warn('[subscribe] 降价提醒模板 id 未配置，跳过授权弹窗（提醒只落在晨报内展示）');
+    return 'noop';
+  }
+  return promptSubscribe(PRICE_ALERT_TEMPLATE_ID, force, 'priceAlert');
+}
+
+/**
+ * 降价提醒模板的授权是否临期（距上次成功授权超过 7 天 ⇒ 那次下发机会大概已耗尽）。
+ * 从未授权过返回 -1（与晨报模板同口径）。
+ */
+export function getPriceAlertAuthAgeDays(): number {
+  const at = readAuthAt('priceAlert');
+  if (!at) return -1;
+  return Math.floor((Date.now() - at) / DAY_MS);
+}
+
+/** 降价提醒模板的授权是否临期（授权龄 > 6 天）。 */
+export function isPriceAlertAuthStale(): boolean {
+  const age = getPriceAlertAuthAgeDays();
+  return age >= 0 && age > SUBSCRIPTION_NEAR_EXPIRY_DAYS;
 }

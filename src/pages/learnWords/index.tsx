@@ -271,55 +271,65 @@ function LearnWordsPage() {
   return (
     <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>
       <View className={styles.topBar}>
-        <View className={styles.backButton} onClick={handleBack}>
-          <Text className={styles.backIcon}>‹</Text>
-          <Text className={styles.backText}>{t('common.back')}</Text>
-        </View>
-        {/* ★ 2026-12-02 语种切换：进错语种不用退回重进。 */}
-        <View className={styles.langTabs}>
-          {LEARN_LANGS.map((l) => (
-            <View
-              key={l.id}
-              className={classnames(styles.langTab, l.id === langId && styles.langTabActive)}
-              style={l.id === langId ? { background: lang.accent, borderColor: lang.accent } : undefined}
-              onClick={() => handleLangChange(l.id)}
-            >
-              <Text className={styles.langTabText}>{uiLang === 'en' ? l.nameEn : l.name}</Text>
-            </View>
-          ))}
-        </View>
-        {/* ★ 2026-12-02 单词书维度：词汇页跟随当前单词书，并可就地切换。
-            换单词书 ⇒ 队列、进度统计都换成那本词书的（进度按词书分开记）。 */}
-        {wordBooks.length > 1 ? (
-          <View className={styles.wordBookTabs}>
-            {wordBooks.map((b) => (
+        {/* 2026-12-04：原来 5 组控件塞一行，320/390 下顶栏直接出屏。
+            拆两行：① 返回 + 语种 + 连击；② 词书 + 进度。 */}
+        <View className={styles.topRow}>
+          <View className={styles.backButton} onClick={handleBack}>
+            <Text className={styles.backIcon}>‹</Text>
+            <Text className={styles.backText}>{t('common.back')}</Text>
+          </View>
+          {/* ★ 2026-12-02 语种切换：进错语种不用退回重进。 */}
+          <View className={styles.langTabs}>
+            {LEARN_LANGS.map((l) => (
               <View
-                key={b.id}
-                className={classnames(styles.wordBookTab, b.id === wordBookId && styles.wordBookTabActive)}
-                style={b.id === wordBookId ? { background: lang.accent, borderColor: lang.accent } : undefined}
-                onClick={() => handleWordBookChange(b.id)}
+                key={l.id}
+                className={classnames(styles.langTab, l.id === langId && styles.langTabActive)}
+                style={l.id === langId ? { background: lang.accent, borderColor: lang.accent } : undefined}
+                onClick={() => handleLangChange(l.id)}
               >
-                <Text className={styles.wordBookTabText}>{uiLang === 'en' ? b.nameEn : b.name}</Text>
+                <Text className={styles.langTabText}>{uiLang === 'en' ? l.nameEn : l.name}</Text>
               </View>
             ))}
           </View>
-        ) : null}
-        {practicingWrong ? (
-          <Text className={styles.wordBookName}>{learnText(uiLang, 'wrongPracticeTitle')}</Text>
-        ) : wordBook && !finished ? (
-          <Text className={styles.wordBookName}>{uiLang === 'en' ? wordBook.nameEn : wordBook.name}</Text>
-        ) : null}
-        {!finished ? (
-          <View className={styles.progressWrap}>
-            <View className={styles.progressTrack}>
-              <View className={styles.progressFill} style={{ width: `${percent}%`, background: lang.accent }} />
+          {combo > 1 ? <Text className={styles.combo}>🔥 ×{combo}</Text> : null}
+        </View>
+
+        <View className={styles.topRowSecond}>
+          {practicingWrong ? (
+            <Text className={styles.wordBookName}>{learnText(uiLang, 'wrongPracticeTitle')}</Text>
+          ) : (
+            <>
+              {/* ★ 2026-12-02 单词书维度：词汇页跟随当前单词书，并可就地切换。 */}
+              {wordBooks.length > 1 ? (
+                <View className={styles.wordBookTabs}>
+                  {wordBooks.map((b) => (
+                    <View
+                      key={b.id}
+                      className={classnames(styles.wordBookTab, b.id === wordBookId && styles.wordBookTabActive)}
+                      style={b.id === wordBookId ? { background: lang.accent, borderColor: lang.accent } : undefined}
+                      onClick={() => handleWordBookChange(b.id)}
+                    >
+                      <Text className={styles.wordBookTabText}>{uiLang === 'en' ? b.nameEn : b.name}</Text>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+              {wordBook && !finished ? (
+                <Text className={styles.wordBookName}>{uiLang === 'en' ? wordBook.nameEn : wordBook.name}</Text>
+              ) : null}
+            </>
+          )}
+          {!finished ? (
+            <View className={styles.progressWrap}>
+              <View className={styles.progressTrack}>
+                <View className={styles.progressFill} style={{ width: `${percent}%`, background: lang.accent }} />
+              </View>
+              <Text className={styles.progressText}>
+                {done}/{total}
+              </Text>
             </View>
-            <Text className={styles.progressText}>
-              {done}/{total}
-            </Text>
-          </View>
-        ) : null}
-        {combo > 1 ? <Text className={styles.combo}>🔥 ×{combo}</Text> : null}
+          ) : null}
+        </View>
       </View>
 
       {/* ★ 2026-12-02 每日词量可调 + 错词本入口。

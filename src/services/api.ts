@@ -3,6 +3,7 @@ import type { LedgerBudget, LedgerCategory, LedgerEntry } from '@/types';
 import {
   addCategory as ledgerAddCategory,
   addEntry as ledgerAddEntry,
+  addEntryFromBill as ledgerAddEntryFromBill,
   ensureCategories as ledgerEnsureCategories,
   exportLedgerData as ledgerExportData,
   loadBudget as ledgerLoadBudget,
@@ -19,7 +20,7 @@ import type { LedgerExportResult } from '@/data/ledger';
 /** 仅取类型：schedule.ts 反向依赖 api.ts，用 import type 避免运行时循环依赖 */
 import type { PlanProposalRaw } from '@/utils/schedule';
 import { validateExtractResult } from '@/utils/aiSchema';
-import { applyPlanLocally, setTodoStatus, updateEvent } from '@/data/dailyPlan';
+import { applyPlanLocally, setTodoStatus, updateEvent, deleteEvent } from '@/data/dailyPlan';
 import { normalizeVideoItems } from '@/utils/videoNews';
 import type { VideoNewsItem } from '@/utils/videoNews';
 import { recordUsage } from '@/utils/usageLog';
@@ -139,15 +140,44 @@ export async function apiUpdateEvent(payload: EventUpdatePayload): Promise<{ ok:
   }
 }
 
+/**
+ * 删除日程（日历编辑面板的「删除」入口）。
+ *
+ *  · H5：`dailyPlan.deleteEvent` 本地删除 + 回读校验；writePlan 会给消失的条目留墓碑，
+ *    删除事实才能同步到其他设备（直接清空数组会让另一台设备把它复活）。
+ *  · 小程序：`chat` 云函数 `action='applyPlan'` + `deleted:true`，服务端按 _id + openid 收敛后硬删
+ *    （晨报只查在库行，不需要墓碑）。
+ *  失败一律返回 ok:false，调用方**不得**据此把行从界面移除。
+ */
+export async function apiDeleteEvent(id: string): Promise<{ ok: boolean; reason?: string }> {
+  if (!isWeapp) return deleteEvent(id);
+  try {
+    const res = await callFunction<{ saved?: number } | null>('chat', {
+      action: 'applyPlan',
+      events: [{ eventId: id, deleted: true, title: '', startTime: '' }]
+    });
+    const saved = res && typeof res.saved === 'number' ? res.saved : 0;
+    return saved > 0 ? { ok: true } : { ok: false, reason: 'cloud_rejected' };
+  } catch (err) {
+    console.warn('[API] deleteEvent cloud call failed:', err);
+    return { ok: false, reason: 'call_failed' };
+  }
+}
+
 /** 获取今日晨报。
  *
  *  2026-11-04（fix(calendar-edit)）：小程序云函数 `getBriefing` 直接返回数据库原始文档，
  *  日程/待办的唯一标识是 `_id`，而前端类型与所有写入接口（todoStatus / applyPlan）用的是 `id`。
  *  此前两端形状不一致 —— 小程序端日历渲染 key 为 undefined、编辑/勾选找不到条目。
  *  这里统一补 `id`（H5 本地 mock 本来就有 id，不受影响）。
+ *
+ *  2026-12-03：随请求带上用户城市。小程序端 `user-city` 只存在本机 storage（云函数读不到
+ *  H5 那边的 user_kv），不传的话云端取天气时没有行程就一律回落到北京 —— 非北京用户会
+ *  在微信里看到北京的天气，且毫无提示。空值不传，保持云端「默认北京」的既有行为。
  */
 export function apiGetBriefing(): Promise<Briefing> {
-  return callFunction<Briefing>('getBriefing').then(normalizeBriefingIds);
+  const city = String(Taro.getStorageSync('user-city') || '').trim();
+  return callFunction<Briefing>('getBriefing', city ? { city } : undefined).then(normalizeBriefingIds);
 }
 
 /** 把云端原始文档的 `_id` 归一成前端契约里的 `id`（只补缺失，不覆盖已有值） */
@@ -611,6 +641,53 @@ export function apiShoppingMarkNotified(
   });
 }
 
+/* ---------------- 结构化比价（P-01 比价数据源，免 key）----------------
+ * 数据来自 chat 云函数的 action='compare'（通义联网检索读公开商品页）。
+ * 京东/淘宝/拼多多都不给个人主体发 API key，故不接平台 API、不自建抓价基建 ——
+ * 价格由联网检索给出，rows 为空 = 诚实降级（检索不可用/无可靠结果），绝不编造。 */
+
+/** 单个平台的一行比价（source 为该平台商品页链接，可能缺失） */
+export interface PriceCompareRow {
+  platform: string;
+  price: number;
+  note?: string;
+  source?: string;
+}
+/** 一次结构化比价的结果 */
+export interface PriceCompareResult {
+  title: string;
+  rows: PriceCompareRow[];
+  /** 一句结论（点名最低价平台）；rows 为空时是诚实兜底文案 */
+  reply: string;
+  /** 带来源链接的行数（前端据此决定要不要显示「来源」列） */
+  sourceCount: number;
+}
+
+/**
+ * 结构化比价（当前多平台价）。query 可以是商品链接或商品名。
+ * 返回 null = 调用失败（网络/云函数不可达等），调用方如实提示，不假装有结果。
+ * ⚠️ H5 预览不支持（chat 云函数不在 H5 RPC 白名单，本地又不该编造价格）⇒ 会抛错，
+ *    页面接住后显示「H5 预览不支持 AI 比价」。
+ */
+export function apiPriceCompare(query: string): Promise<PriceCompareResult | null> {
+  return callFunction<PriceCompareResult | null>('chat', { action: 'compare', query });
+}
+
+/**
+ * 截图比价（2026-12-03，key 走不通后的替代）：用户主动提供商品页截图，
+ * 视觉模型只读截图里真实可见的价格，不登录平台、不抓接口、不代持账号。
+ * 返回 null = 调用失败（额度/网络/识别失败），调用方如实提示。
+ * ⚠️ 仅小程序端：H5 的 extract 走本地 LLM 代理，没有这条截图比价通道。
+ */
+export interface PriceScanResult {
+  title: string;
+  rows: PriceCompareRow[];
+  reply: string;
+}
+export function apiPriceScan(images: string[]): Promise<{ price?: PriceScanResult } | null> {
+  return callFunction<{ price?: PriceScanResult } | null>('extract', { purpose: 'price', images });
+}
+
 /* ---------------- 记账（v2.0 F23）----------------
  * 形态与购物清单一致：H5 走 src/data/ledger.ts 的本地实现（callFunction 会先试
  * invoke，而 ledger 不在 RPC 白名单，必然失败后落到本地）。
@@ -646,6 +723,15 @@ export function apiLedgerBudget(): Promise<LedgerBudget> {
 }
 export function apiLedgerAdd(payload: LedgerAddPayload): Promise<LedgerEntry | null> {
   return Promise.resolve(ledgerAddEntry(payload));
+}
+/** 账单转存（收件箱）：分类推断 + 日期归一都收口在 data/ledger.ts，页面不再自己拼 */
+export function apiLedgerAddBill(bill: {
+  title: string;
+  amount: number;
+  dueDate?: string | null;
+  source?: string;
+}): Promise<LedgerEntry | null> {
+  return Promise.resolve(ledgerAddEntryFromBill(bill));
 }
 export function apiLedgerUpdate(
   id: string,

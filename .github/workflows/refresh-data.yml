@@ -13,7 +13,14 @@ on:
     # 固定早晨切点：06:00 上海（UTC+8）= 22:00 UTC。GH 仍可能排队延迟，
     # 但这是「当天第一份」的明确触发点；打开应用时前端还会再取一次最新。
     - cron: '0 22 * * *'
-  workflow_dispatch: {} # 支持手动触发
+  # 2026-12-03：错峰也没救回来。实测 7 天配 336 次、实跑 48 次（履约 14%），
+  # 且 12-02 17:10 之后连续 7 小时零运行，workflow state 仍是 active —— 是平台丢任务。
+  # ⇒ 不再指望 schedule 准时，改把刷新挂到**可靠事件**上：deploy-h5 由 push 触发，push 不会丢。
+  #   「有人提交代码」即刷新；夜间无提交时仍靠上面的 schedule 尽力覆盖。
+  workflow_run:
+    workflows: ["deploy-h5"]
+    types: [completed]
+  workflow_dispatch: {} # 支持手动触发（实测秒级启动）
 
 permissions:
   contents: write # 推送 gh-pages 分支需要
@@ -24,6 +31,8 @@ concurrency:
 
 jobs:
   refresh:
+    # deploy 失败时不必跟着刷新：那时 gh-pages 没动，刷了也只是空转
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4 # main：含 .tools/fetch-data.js

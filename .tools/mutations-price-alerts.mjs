@@ -54,5 +54,60 @@ export default [
     from: "import { type PriceAlert } from '../utils/price'",
     to: "import { evaluatePriceAlerts, type PricedItem, type PriceAlert } from '../utils/price'",
     cmd: 'node .tools/verify-price-alerts.mjs'
+  },
+  {
+    // 授权闸被摘掉 ⇒ 未授权用户也收到推送。
+    // 微信一次性订阅逐模板授权：没授权就推必然 43101，
+    // 且白白消耗掉用户仅有的那次下发机会（授权是「一次机会」）。
+    label: '云端不检查降价提醒授权就推送（未授权也推 ⇒ 43101 + 浪费机会）',
+    file: 'cloudfunctions/getBriefing/index.js',
+    from: '  if (authorized !== true) return 0;',
+    to: '  // 变异：摘掉授权闸',
+    cmd: 'node .tools/verify-price-alerts.mjs'
+  },
+  {
+    // 客户端压根不申请降价提醒授权 ⇒ 云端永远推不出去（提醒只剩晨报内展示）。
+    // 这是本轮审计发现的真实缺口：微信一次性订阅逐模板授权，
+    // 晨报模板的授权对降价提醒模板无效。
+    label: '购物页不申请降价提醒授权（推送通道形同虚设）',
+    file: 'src/pages/shopping/index.tsx',
+    from: '    void requestPriceAlertAuth();',
+    to: '    // 变异：不申请降价提醒授权',
+    cmd: 'node .tools/verify-price-alerts.mjs'
+  },
+  {
+    // 降价提醒的授权记账与晨报模板混用 ⇒ 用户拒绝过降价提醒，
+    // 晨报的自动弹窗也被一起关掉（canPromptSubscribe('briefing') 变 false）⇒
+    // 晨报推送静默失效。
+    label: '降价提醒与晨报模板共用一套拒绝记账（拒绝降价提醒会关掉晨报弹窗）',
+    file: 'src/utils/subscribe.ts',
+    from: "  return scope === 'priceAlert' ? PRICE_ALERT_DENY_KEY : DENY_KEY;",
+    to: '  return DENY_KEY; // 变异：与晨报模板共用',
+    cmd: 'node .tools/verify-price-alerts.mjs'
+  },
+  {
+    // 降价提醒的授权去开晨报推送（越权触达）：
+    // 用户只在购物页点了「允许」，第二天却开始收晨报推送。
+    label: '降价提醒授权回写 subscribeAccepted（越权打开晨报推送）',
+    file: 'src/utils/subscribe.ts',
+    from: "            data: { priceAlertAccepted: true }",
+    to: '            data: { subscribeAccepted: true } // 变异：越权写晨报授权',
+    cmd: 'node .tools/verify-price-alerts.mjs'
+  },
+  {
+    // 43101 后继续发后续告警 ⇒ 用户已拒收还在打扰（每次都失败还白耗机会）。
+    label: '43101 后继续发送后续告警（不 break）',
+    file: 'cloudfunctions/getBriefing/index.js',
+    from: "        console.warn('[getBriefing] price alert skipped: user unsubscribed (43101)');\n        break;",
+    to: "        console.warn('[getBriefing] price alert skipped: user unsubscribed (43101)');\n        continue; // 变异：不 break",
+    cmd: 'node .tools/verify-price-alerts.mjs'
+  },
+  {
+    // 推送用错模板 ⇒ 用户收到的是晨报模板的内容，字段对不上必然被微信拒。
+    label: '降价提醒推送误用晨报模板 id',
+    file: 'cloudfunctions/getBriefing/index.js',
+    from: '        templateId,\n        page: \'pages/shopping/index\',',
+    to: '        templateId: process.env.SUBSCRIBE_TEMPLATE_ID,\n        page: \'pages/shopping/index\',',
+    cmd: 'node .tools/verify-price-alerts.mjs'
   }
 ];

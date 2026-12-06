@@ -177,6 +177,11 @@ console.log('\n── D. 直链形态（http(s) + PDF 或已知 HTML 卷面地�
 const HTML_EXT = ['.shtml', '.html', '.htm'];
 const isPdf = (p) => /\.pdf$/i.test(p);
 const isHtmlish = (p) => HTML_EXT.some((e) => p.toLowerCase().includes(e));
+/* 2026-12-04：pastpaperprep.com 的卷面是 CMS 路由（/past-papers/...，无 .html 扩展名）。
+   实测 200 + Content-Type: text/html，是真实 HTML 卷面页，不是死链；
+   只放行该站的这一条路径前缀，其它站仍要求 .pdf / .html。 */
+const isKnownHtmlRoute = (u) =>
+  /(^|\.)pastpaperprep\.com$/i.test(u.host) && /^\/past-papers\//i.test(u.pathname);
 const urlIssues = [];
 for (const b of data.boards) {
   for (const s of b.subjects) {
@@ -197,7 +202,7 @@ for (const b of data.boards) {
           const hasHtmlExt = isHtmlish(pathOnly);
           if (isPdfPath) {
             ok(`D2 ${tag} 是 PDF 直链`, true);
-          } else if (hasHtmlExt) {
+          } else if (hasHtmlExt || isKnownHtmlRoute(u2)) {
             ok(`D2 ${tag} 是已知的 HTML 卷面地址（${u2.host}）`, true);
             if (!HTML_EXT.some((e) => pathOnly.toLowerCase().endsWith(e))) {
               note(`⚠ ${tag} 的扩展名可疑（以 "${pathOnly.slice(-12)}" 结尾，不是已知的 .shtml/.html/.htm）：${v}`);

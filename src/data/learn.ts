@@ -165,6 +165,8 @@ export interface LearnLang {
   /** 英文界面下的语种名（中文 name 只用于 zh） */
   nameEn: string;
   accent: string;
+  /** 深色卡片上的文字色：accent 按浅底选（5.x:1），深底会掉到 3.x:1 */
+  accentDark?: string;
   /** 该语种下的教材（第一本是默认教材） */
   textbooks: LearnTextbook[];
 }
@@ -222,6 +224,7 @@ export const LEARN_LANGS: LearnLang[] = [
     name: '英语',
     nameEn: 'English',
     accent: '#2F6DB5', // 文字色 5.4:1（原 #4A90D9 仅 3.15:1，作 levelName/recBadge 文字不达 AA）
+    accentDark: '#A8C4FF', // 深底 8.9:1
     textbooks: [
       {
         id: 'en-basic',
@@ -357,6 +360,7 @@ export const LEARN_LANGS: LearnLang[] = [
     name: '日语',
     nameEn: 'Japanese',
     accent: '#C7394A', // 文字色 5.3:1（原 #E8636F 仅 3.4:1）
+    accentDark: '#FFB4B8', // 深底 8.2:1
     textbooks: [
       {
         id: 'ja-basic',
@@ -374,6 +378,26 @@ export const LEARN_LANGS: LearnLang[] = [
             desc: '五十音起步，掌握基础寒暄',
             descEn: 'Start with the 50 sounds and master basic greetings',
             courses: [
+              {
+                /**
+                 * ★ 新增：desc 一直写「五十音起步」，但第一课直接给完整单词，
+                 * 零基础用户连假名都读不出 —— 承诺与内容对不上。补一门真实假名课。
+                 * id 用 -0 而不是把原两课顺延：已有用户的进度 key 是 ja-a1-1 / -2，不能变。
+                 */
+                id: 'ja-a1-0',
+                title: '五十音入门（あ行）',
+                titleEn: 'Kana Basics (a-row)',
+                theme: '先认会这 6 个假名，再看后面的课',
+                themeEn: 'Learn these 6 kana before the lessons below',
+                words: [
+                  w('ja', 'a1', 0, 1, 'あ', '假名 あ（a 音）', 'あい（愛）', '爱', 'a'),
+                  w('ja', 'a1', 0, 2, 'い', '假名 い（i 音）', 'いえ（家）', '家', 'i'),
+                  w('ja', 'a1', 0, 3, 'う', '假名 う（u 音）', 'うみ（海）', '海', 'u'),
+                  w('ja', 'a1', 0, 4, 'え', '假名 え（e 音）', 'えき（駅）', '车站', 'e'),
+                  w('ja', 'a1', 0, 5, 'お', '假名 お（o 音）', 'おかね（お金）', '钱', 'o'),
+                  w('ja', 'a1', 0, 6, 'ん', '假名 ん（n 音，唯一不能开头的假名）', 'ほん（本）', '书', 'n')
+                ]
+              },
               {
                 id: 'ja-a1-1',
                 title: '寒暄与问候',
@@ -492,6 +516,7 @@ export const LEARN_LANGS: LearnLang[] = [
     name: '韩语',
     nameEn: 'Korean',
     accent: '#5B4FC4', // 文字色 5.7:1（原 #7C6FE0 仅 4.2:1）
+    accentDark: '#C9C0FF', // 深底 8.4:1
     textbooks: [
       {
         id: 'ko-basic',

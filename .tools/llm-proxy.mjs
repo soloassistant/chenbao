@@ -54,6 +54,9 @@ const EXTRACT_PROMPT = `你是私人晨报助理的提取引擎。分析用户�
 {
   "events": [{ "title": string, "startTime": "YYYY-MM-DD HH:mm", "endTime": string|null, "location": string|null, "source": string }],
   "todos": [{ "title": string, "dueDate": "YYYY-MM-DD HH:mm"|null, "source": string }],
+  "bills": [{ "title": string, "amount": number, "dueDate": "YYYY-MM-DD"|null, "source": string }],
+  "shoppingItems": [{ "title": string, "note": string|null, "source": string }],
+  "vocabularies": [{ "word": string, "meaning": string(60字内), "source": string }],
   "collection": { "title": string, "summary": string(80字内), "tags": string[], "url": string|null, "sourceType": "article"|"message"|"link" } | null,
   "note": string|null
 }
@@ -61,8 +64,12 @@ const EXTRACT_PROMPT = `你是私人晨报助理的提取引擎。分析用户�
 1. 相对时间基于"当前时间"推算绝对时间；
 2. 只有明确的会议/约会/行程才算 event，需要去做的事算 todo；
 3. 长文本（>120字）且像文章/链接内容才输出 collection；消息原文较短时 collection 为 null；
-4. 无法归类的内容放进 note；
-5. 全部字段使用简体中文。`;
+4. bills：明确的账单/扣费/还款提醒才输出（amount 是数字，单位元；没有明确金额不输出）；"需要买的东西"不算账单，进 shoppingItems；
+5. shoppingItems：想买/要买的物品清单（无金额或金额只是意向价）；
+6. vocabularies：外文生词及其释义（仅当原文里真的出现该词）；
+7. 三类都没有时对应数组输出 []；
+8. 无法归类的内容放进 note；
+9. 全部字段使用简体中文（vocabularies.word 保留原文）。`;
 
 function safeParse(text) {
   try { return JSON.parse(text); } catch {
@@ -139,9 +146,15 @@ if (req.url === '/extract') {
         const parsed = safeParse(llmData.choices?.[0]?.message?.content || '');
         if (!parsed) { res.writeHead(502); res.end(JSON.stringify({ error: 'extract failed: invalid LLM output' })); return; }
         res.writeHead(200, { 'Content-Type': 'application/json' });
+        // ★ 2026-12-03：三类扩展字段必须原样透传。此前只回 events/todos/collection，
+        //   而提示词里也没有 bills/shoppingItems/vocabularies ⇒ 开发态永远产不出账单，
+        //   「账单转存」这条链路在本地根本测不到（真机/线上却会走）。
         res.end(JSON.stringify({
           events: Array.isArray(parsed.events) ? parsed.events.slice(0, 10) : [],
           todos: Array.isArray(parsed.todos) ? parsed.todos.slice(0, 10) : [],
+          bills: Array.isArray(parsed.bills) ? parsed.bills.slice(0, 10) : [],
+          shoppingItems: Array.isArray(parsed.shoppingItems) ? parsed.shoppingItems.slice(0, 10) : [],
+          vocabularies: Array.isArray(parsed.vocabularies) ? parsed.vocabularies.slice(0, 10) : [],
           collection: parsed.collection || undefined,
           note: parsed.note || undefined
         }));

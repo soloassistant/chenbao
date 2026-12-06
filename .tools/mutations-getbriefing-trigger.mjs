@@ -61,20 +61,22 @@ export default [
       '            templateId,\n' +
       "            page: 'pages/briefing/index',\n" +
       '            data: {\n' +
-      '              thing1: { value: `你有 ${briefing.events.length} 个日程、${briefing.todos.length} 项待办` },\n' +
+      '              thing1: { value: pushPrefs.pushSummaryText(briefing, prefs) },\n' +
       "              time2: { value: user.briefingTime || '07:30' }\n" +
       '            }\n' +
       '          });\n' +
+      '          delivered += 1;\n' +
       '          // 推送成功才记 pushedAt：下发失败的用户下次重跑还能补推\n' +
       '          await markPushed(briefingId);',
     to:
       '          await markPushed(briefingId);\n' +
+      '          delivered += 1;\n' +
       '          await cloud.openapi.subscribeMessage.send({\n' +
       '            touser: user.openid,\n' +
       '            templateId,\n' +
       "            page: 'pages/briefing/index',\n" +
       '            data: {\n' +
-      '              thing1: { value: `你有 ${briefing.events.length} 个日程、${briefing.todos.length} 项待办` },\n' +
+      '              thing1: { value: pushPrefs.pushSummaryText(briefing, prefs) },\n' +
       "              time2: { value: user.briefingTime || '07:30' }\n" +
       '            }\n' +
       '          });',

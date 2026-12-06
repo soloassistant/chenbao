@@ -53,10 +53,25 @@ function optionalStr(v: unknown, field: string, max = 500): string | undefined {
   return v;
 }
 
+/** 真实日历日：dayjs 非严格模式会把 2026-02-30 滚成 3-02，不能只靠 isValid。 */
+function isRealDate(s: string): boolean {
+  const [y, m, d] = s.split('-').map(Number);
+  if (!y || m < 1 || m > 12 || d < 1 || d > 31) return false;
+  const dt = new Date(y, m - 1, d);
+  return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+}
+
+function isRealDateTime(s: string): boolean {
+  const [date, time] = s.split(' ');
+  if (!date || !time || !isRealDate(date)) return false;
+  const [h, min] = time.split(':').map(Number);
+  return h >= 0 && h < 24 && min >= 0 && min < 60;
+}
+
 /** 只接受 'YYYY-MM-DD HH:mm' 且是真实时间；不做「明天下午」这类自然语言补全。 */
 function dateTime(v: unknown, field: string): string {
   if (typeof v !== 'string' || !DATE_TIME_RE.test(v)) fail(`${field}:bad_datetime`);
-  if (!dayjs(v, 'YYYY-MM-DD HH:mm').isValid()) fail(`${field}:invalid_datetime`);
+  if (!isRealDateTime(v)) fail(`${field}:invalid_datetime`);
   return v;
 }
 
@@ -68,8 +83,31 @@ function optionalDateTime(v: unknown, field: string): string | undefined {
 function optionalDate(v: unknown, field: string): string | undefined {
   if (v === undefined || v === null || v === '') return undefined;
   if (typeof v !== 'string' || !DATE_RE.test(v)) fail(`${field}:bad_date`);
-  if (!dayjs(v, 'YYYY-MM-DD').isValid()) fail(`${field}:invalid_date`);
+  if (!isRealDate(v)) fail(`${field}:invalid_date`);
   return v;
+}
+
+/**
+ * 待办的截止时间：**日期或日期时间都接受**。
+ *
+ * 2026-12-04 修契约不一致：SYSTEM_PROMPT 给模型的 todos.dueDate 形状是
+ * `YYYY-MM-DD HH:mm`，但这里原本用 optionalDate 只认 `YYYY-MM-DD`。
+ * 模型一旦按提示词给出「明天 15:00」，validateExtractResult 就抛
+ * todos[0].dueDate:bad_date ⇒ 整次提取（含日程/收藏）全灭。
+ * 待办本来就可能带具体时刻，不能在入口把时间丢掉。
+ */
+function optionalDateOrDateTime(v: unknown, field: string): string | undefined {
+  if (v === undefined || v === null || v === '') return undefined;
+  if (typeof v !== 'string') fail(`${field}:not_string`);
+  if (DATE_TIME_RE.test(v)) {
+    if (!isRealDateTime(v)) fail(`${field}:invalid_datetime`);
+    return v;
+  }
+  if (DATE_RE.test(v)) {
+    if (!isRealDate(v)) fail(`${field}:invalid_date`);
+    return v;
+  }
+  fail(`${field}:bad_date`);
 }
 
 function arr(v: unknown, field: string, max: number): unknown[] {
@@ -84,9 +122,17 @@ export function validateExtractResult(raw: unknown): ExtractResult {
 
   const events = arr(raw.events, 'events', MAX_EVENTS).map((item, i) => {
     if (!isPlainObject(item)) fail(`events[${i}]:not_object`);
-    const startTime = dateTime(item.startTime, `events[${i}].startTime`);
+    /* 2026-12-04：与 cloudLlm.coerceExtract 的宽容策略对齐 ——
+       模型常把「周四下午跟客户吃饭」提成没有 startTime 的日程，
+       coerce 有意保留（让用户手动补时间），校验器不能在这里判整次非法。
+       有 endTime 但没 startTime 时无法比较先后，跳过倒挂判断。 */
+    const startTime = item.startTime
+      ? dateTime(item.startTime, `events[${i}].startTime`)
+      : '';
     const endTime = optionalDateTime(item.endTime, `events[${i}].endTime`);
-    if (endTime && dayjs(endTime).isBefore(dayjs(startTime))) fail(`events[${i}]:end_before_start`);
+    if (startTime && endTime && dayjs(endTime).isBefore(dayjs(startTime))) {
+      fail(`events[${i}]:end_before_start`);
+    }
     return {
       title: str(item.title, `events[${i}].title`),
       startTime,
@@ -100,7 +146,7 @@ export function validateExtractResult(raw: unknown): ExtractResult {
     if (!isPlainObject(item)) fail(`todos[${i}]:not_object`);
     return {
       title: str(item.title, `todos[${i}].title`),
-      dueDate: optionalDate(item.dueDate, `todos[${i}].dueDate`),
+      dueDate: optionalDateOrDateTime(item.dueDate, `todos[${i}].dueDate`),
       source: optionalStr(item.source, `todos[${i}].source`)
     };
   });

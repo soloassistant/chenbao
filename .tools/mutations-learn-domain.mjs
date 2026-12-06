@@ -43,7 +43,7 @@ export default [
     // ③ 每日新词必须按日历日配额（改前学完 12 个又是 12 个）
     label: '去掉按天配额（同一天可无限灌新词）',
     file: 'src/utils/learn.ts',
-    from: '  const newQuota = Math.max(0, DAILY_NEW_LIMIT - usedNew);',
+    from: '  const newQuota = Math.max(0, getDailyNewLimit() - usedNew);',
     to: '  const newQuota = DAILY_NEW_LIMIT; /* MUT: 去掉按天配额 */',
     cmd: 'node .tools/verify-learn-domain.mjs'
   },
@@ -87,8 +87,8 @@ export default [
     // ⑧ 「忘了」的词必须在重新学习窗口内回到队列
     label: '去掉重新学习窗口（「忘了」的词当天不再出现）',
     file: 'src/utils/learn.ts',
-    from: '      } else if (isInRelearnWindow(st, now)) {',
-    to: '      } else if (false && isInRelearnWindow(st, now)) { /* MUT: 去掉窗口 */',
+    from: '      if (isInRelearnWindow(st, now)) relearnWords.push(item.word);',
+    to: '      if (false && isInRelearnWindow(st, now)) relearnWords.push(item.word); /* MUT: 去掉窗口 */',
     cmd: 'node .tools/verify-learn-domain.mjs'
   },
   {

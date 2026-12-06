@@ -153,7 +153,9 @@ export const View = 'View';
 export const Text = 'Text';
 export const Image = 'Image';
 export const ScrollView = 'ScrollView';
-export default { View, Text, Image, ScrollView };
+export const Input = 'Input';
+export const Picker = 'Picker';
+export default { View, Text, Image, ScrollView, Input, Picker };
 `;
 
 /** 翻译桩：**真的走 i18n 词典**（从 src/store/language.ts 读真文案），
@@ -630,6 +632,370 @@ if (app) {
       `轨迹卡="${routeText}" 深色卡="${bigText}"`
     );
   }
+
+  /* ═══════════════ SI-8g：详情页真的渲染出分段 ═══════════════ */
+  putRuns([
+    {
+      id: 'run_even5k',
+      startedAt: Date.UTC(2026, 0, 6, 7, 0, 0),
+      durationSec: 1500,
+      distanceM: 5000,
+      distanceKnown: true,
+      samples: Array.from({ length: 301 }, (_, i) => ({ t: i * 5, d: (i * 5 / 1500) * 5000 })),
+      source: 'gps'
+    }
+  ]);
+  const pageSplits = renderPage();
+  const splitCard = pageSplits
+    .findAllByClass('card')
+    .find((c) => textOf(c).includes('最近一次'));
+  if (splitCard && typeof splitCard.onClick === 'function') {
+    splitCard.onClick();
+    pageSplits.render();
+  }
+  const splitText = pageSplits.allText();
+  t(
+    'SI-8g 详情页有「分段配速」块，且匀速 5 km 显示 5 段与 5\'00"',
+    splitText.includes('分段配速') && splitText.includes('5 段') && splitText.includes(`5'00"`),
+    `含标题=${splitText.includes('分段配速')} 含5段=${splitText.includes('5 段')} 含配速=${splitText.includes(`5'00"`)}`
+  );
+
+  /* ═══════════════ SI-4：晨报「运动」区块（F74d） ═══════════════
+   * 守两件事：
+   *   (a) 快照口径 —— 无记录返回 null（不占位）、距离未知不得变成 0、
+   *       周统计只算距离已知（与运动页 `weeklyStat` 同口径）；
+   *   (b) 接线 —— 撤回健康数据同意后不渲染、只读不写回、位置在待办之后收藏之前。 */
+  const briefSrc = fs.readFileSync(path.join(SRC, 'pages', 'briefing', 'index.tsx'), 'utf8');
+  const nowMs = Date.UTC(2026, 1, 4, 9, 0, 0); // 2026-02-04（周三，本周起点 02-02）
+  const runThisWeek = {
+    id: 'run_this_week',
+    startedAt: Date.UTC(2026, 1, 3, 7, 0, 0),
+    durationSec: 1680,
+    distanceM: 5020,
+    distanceKnown: true,
+    samples: [],
+    source: 'gps'
+  };
+  const runTimerOnly = {
+    id: 'run_timer_only',
+    startedAt: Date.UTC(2026, 1, 2, 7, 0, 0),
+    durationSec: 1800,
+    distanceM: 0,
+    distanceKnown: false,
+    samples: [],
+    source: 'timer'
+  };
+  const runLastMonth = {
+    id: 'run_last_month',
+    startedAt: Date.UTC(2026, 0, 10, 7, 0, 0),
+    durationSec: 900,
+    distanceM: 2000,
+    distanceKnown: true,
+    samples: [],
+    source: 'gps'
+  };
+
+  const emptyBrief = Sport.buildSportBrief([], 30, nowMs);
+  t('SI-4a 一条记录都没有 ⇒ 快照为 null（晨报整块不渲染，不显示「本周 0 km」）', emptyBrief === null, emptyBrief);
+
+  const staleBrief = Sport.buildSportBrief([runLastMonth], 30, nowMs);
+  t(
+    'SI-4b 上周跑过、本周没跑 ⇒ 仍然出块（本周 0 次），不整块消失',
+    staleBrief !== null && staleBrief.weekCount === 0 && staleBrief.weekKm === 0 && staleBrief.last !== null,
+    staleBrief ? `weekCount=${staleBrief.weekCount} weekKm=${staleBrief.weekKm}` : 'null'
+  );
+
+  const timerBrief = Sport.buildSportBrief([runTimerOnly], 30, nowMs);
+  t(
+    'SI-4c 距离未知的记录 ⇒ last.distanceM === null（不许变成 0 交给界面）',
+    timerBrief !== null && timerBrief.last !== null && timerBrief.last.distanceM === null,
+    timerBrief && timerBrief.last ? `distanceM=${timerBrief.last.distanceM}` : 'null'
+  );
+
+  const mixedBrief = Sport.buildSportBrief([runThisWeek, runTimerOnly], 30, nowMs);
+  t(
+    'SI-4d 周统计：跑量只算距离已知，次数数**本周全部记录**（无距离的也算一次）',
+    mixedBrief !== null && mixedBrief.weekCount === 2 && Math.abs(mixedBrief.weekKm - 5.02) < 1e-6,
+    mixedBrief ? `count=${mixedBrief.weekCount} km=${mixedBrief.weekKm}` : 'null'
+  );
+
+  t(
+    'SI-4e 晨报把健康数据同意作为渲染闸门（撤回后整块不出现）',
+    /hasHealthConsent\(\)\s*\?\s*buildSportBrief\(/.test(briefSrc),
+    '找不到 hasHealthConsent() ? buildSportBrief('
+  );
+
+  const lastIdx = briefSrc.indexOf('sportRow');
+  const lastBlock = lastIdx >= 0 ? briefSrc.slice(lastIdx, lastIdx + 1800) : '';
+  t(
+    'SI-4f 晨报对「距离未知」只报时长 + 「距离未记录」，不出现 0.00',
+    lastBlock.includes("t('sport.distanceUnknown')") && /distanceM === null/.test(lastBlock),
+    lastBlock === '' ? '没找到运动块渲染' : '距离未知分支缺失'
+  );
+
+  t(
+    'SI-4g 晨报只读不写回运动数据（不调用 saveRun / writeGoalKm / removeRun）',
+    !/saveRun\(|writeGoalKm\(|removeRun\(/.test(briefSrc),
+    '晨报页出现了写回运动数据的调用'
+  );
+
+  const idxTodo = briefSrc.indexOf("t('briefing.sectionTodo')");
+  const idxSport = briefSrc.indexOf('styles.sportRow');
+  const idxFav = briefSrc.indexOf("t('briefing.sectionFav')");
+  t(
+    'SI-4h 运动块位置：待办之后、收藏之前（工作安排仍是第一面主角）',
+    idxTodo > 0 && idxSport > idxTodo && idxFav > idxSport,
+    `todo=${idxTodo} sport=${idxSport} fav=${idxFav}`
+  );
+
+  /* ═══════════════ SI-5：记录中切后台的诚实提示（2026-12-03） ═══════════════
+   * H5 锁屏/切后台会停掉 watchPosition 采样，距离从此**静默**不再增长。
+   * 要求：① 记录中有常驻提示；② 真监听 visibilitychange，回来时明确告知；
+   *       ③ 只提示，不按时间补距离（补出来的就是编的）；④ 中英都有，英文不留中文。 */
+  const enDict = fs.readFileSync(path.join(SRC, 'store', 'language.en.ts'), 'utf8');
+  const zhDict = fs.readFileSync(path.join(SRC, 'store', 'language.ts'), 'utf8');
+  const sportPageSrc = fs.readFileSync(path.join(SRC, 'pages', 'sport', 'index.tsx'), 'utf8');
+
+  t(
+    'SI-5a 记录中的「保持前台」提示中英各一份',
+    zhDict.includes("'sport.foregroundHint'") && enDict.includes("'sport.foregroundHint'"),
+    `zh=${zhDict.includes("'sport.foregroundHint'")} en=${enDict.includes("'sport.foregroundHint'")}`
+  );
+  t(
+    'SI-5b 切后台告警中英各一份',
+    zhDict.includes("'sport.backgroundWarn'") && enDict.includes("'sport.backgroundWarn'"),
+    `zh=${zhDict.includes("'sport.backgroundWarn'")} en=${enDict.includes("'sport.backgroundWarn'")}`
+  );
+  t(
+    'SI-5c 记录中真的渲染了常驻提示（不是只加了文案键）',
+    /styles\.foregroundHint[\s\S]{0,80}t\('sport\.foregroundHint'\)|t\('sport\.foregroundHint'\)[\s\S]{0,80}styles\.foregroundHint/.test(
+      sportPageSrc
+    ),
+    '找不到 foregroundHint 的渲染'
+  );
+
+  const visStart = sportPageSrc.indexOf("addEventListener('visibilitychange'");
+  const visBlockStart = sportPageSrc.lastIndexOf('useEffect(', visStart);
+  const visBlock = visStart > 0 && visBlockStart > 0 ? sportPageSrc.slice(visBlockStart, visStart) : '';
+  t(
+    'SI-5d 真监听 visibilitychange（锁屏只触发它，不触发 Taro 页面生命周期）',
+    visStart > 0,
+    '找不到 visibilitychange 监听'
+  );
+  t(
+    'SI-5e 离开 ≥10 秒才告警（否则暂停/切一下就弹，变成噪音）',
+    /10_000|10000/.test(visBlock),
+    visBlock === '' ? '没找到监听块' : '看不到 10 秒阈值'
+  );
+  t(
+    'SI-5f 切后台只提示、不补距离（不调 saveRun / buildRunRecord）',
+    visBlock !== '' && !/saveRun\(|buildRunRecord\(/.test(visBlock),
+    visBlock === '' ? '没找到监听块' : '监听块里出现了落库调用'
+  );
+
+  /* ═══════════════ SI-6：手动补录（2026-12-03） ═══════════════
+   * 跑步机 / 忘带手机 / 手表记录只能靠补录进来。守四件事：
+   *   ① 距离留空 = 没量过（不写 0 公里）；② 门槛与未来日期不许穿；
+   *   ③ source='manual' 且**不参与配速趋势**（自报距离不能当测量值）；
+   *   ④ 页面接线：走 buildManualRun + 健康数据同意闸门。 */
+  const t0 = Date.UTC(2026, 0, 10, 12, 0, 0);
+  const manual = Sport.buildManualRun;
+
+  const mOk = manual('m1', { dateIso: '2026-01-05', minutes: 32, km: 5 }, t0);
+  t(
+    'SI-6a 合法补录：source=manual、距离 5.00 km、距离已知',
+    !('error' in mOk) && mOk.record.source === 'manual' && mOk.record.distanceM === 5000 && mOk.record.distanceKnown === true,
+    'error' in mOk ? mOk.error : `source=${mOk.record.source} d=${mOk.record.distanceM}`
+  );
+
+  const mNoKm = manual('m2', { dateIso: '2026-01-05', minutes: 40, km: null }, t0);
+  t(
+    'SI-6b 距离留空 ⇒ distanceKnown=false（界面继续显示「距离未记录」，不写 0.00）',
+    !('error' in mNoKm) && mNoKm.record.distanceKnown === false && mNoKm.record.distanceM === 0,
+    'error' in mNoKm ? mNoKm.error : `known=${mNoKm.record.distanceKnown}`
+  );
+
+  const mShort = manual('m3', { dateIso: '2026-01-05', minutes: 0, km: 3 }, t0);
+  t('SI-6c 不足 1 分钟 ⇒ tooShort（与现场记录同一道 30 秒门槛的口径）', 'error' in mShort && mShort.error === 'tooShort', 'error' in mShort ? mShort.error : 'accepted');
+
+  const mFuture = manual('m4', { dateIso: '2026-02-01', minutes: 30, km: 3 }, t0);
+  t('SI-6d 未来日期 ⇒ future（补录不能造未来记录）', 'error' in mFuture && mFuture.error === 'future', 'error' in mFuture ? mFuture.error : 'accepted');
+
+  const mBadKm = manual('m5', { dateIso: '2026-01-05', minutes: 30, km: 999 }, t0);
+  t('SI-6e 距离越界（>200 km）⇒ badDistance', 'error' in mBadKm && mBadKm.error === 'badDistance', 'error' in mBadKm ? mBadKm.error : 'accepted');
+
+  const gpsRun = {
+    id: 'g1',
+    startedAt: Date.UTC(2026, 0, 8, 7, 0, 0),
+    durationSec: 1680,
+    distanceM: 5000,
+    distanceKnown: true,
+    samples: [],
+    source: 'gps'
+  };
+  const manualRun = !('error' in mOk) ? mOk.record : null;
+  const deltaWithManual = manualRun ? Sport.paceDeltaSec([manualRun, gpsRun]) : 'no-record';
+  t(
+    'SI-6f 手动补录不参与配速趋势（自报距离不许算「比上次快了 X 秒」）',
+    deltaWithManual === null,
+    `delta=${deltaWithManual}`
+  );
+
+  t(
+    'SI-6g 页面走 buildManualRun，且补录前过健康数据同意闸门',
+    /buildManualRun\(/.test(sportPageSrc) && /ensureHealthConsent\(\)[\s\S]{0,400}saveRun\(/.test(sportPageSrc),
+    '接线缺失：buildManualRun 或 ensureHealthConsent→saveRun'
+  );
+
+  /* 2026-12-03 审计补的三条：都是实测复现过的缺陷，不是假想。 */
+  const morning = new Date(2026, 11, 3, 9, 0, 0).getTime(); // 12-03 上午 9 点
+  const sameDay = manual('m6', { dateIso: '2026-12-03', minutes: 30, km: 5 }, morning);
+  t(
+    'SI-6h 上午 9 点补录**今天**必须成功（曾被误判「未来」，早上跑完中午前补不了）',
+    !('error' in sameDay),
+    'error' in sameDay ? sameDay.error : 'accepted'
+  );
+
+  const tooLong = manual('m7', { dateIso: '2026-12-01', minutes: 3000, km: 5 }, morning);
+  t(
+    'SI-6i 时长超过 24 小时 ⇒ tooLong（手滑多打一个 0 不许毁统计）',
+    'error' in tooLong && tooLong.error === 'tooLong',
+    'error' in tooLong ? tooLong.error : 'accepted'
+  );
+
+  const tomorrow = manual('m8', { dateIso: '2026-12-04', minutes: 30, km: 5 }, morning);
+  t(
+    'SI-6j 真·未来日期仍然被拒（修 future 判定不能把闸门拆掉）',
+    'error' in tomorrow && tomorrow.error === 'future',
+    'error' in tomorrow ? tomorrow.error : 'accepted'
+  );
+
+  /* ═══════════════ SI-7：首页重复数字合并（2026-12-03） ═══════════════
+   * 原先「今日建议」和「本周目标」两张卡在同一屏重复说「还剩多少 / 完成百分之几」。
+   * 合并成一张后要求：同一屏只出现一处剩余口径（「还剩」），不再有「还差」。 */
+  putRuns([
+    {
+      id: 'run_polish',
+      startedAt: Date.UTC(2026, 0, 1, 18, 0, 0),
+      durationSec: 1680,
+      distanceM: 5020,
+      distanceKnown: true,
+      samples: [],
+      source: 'gps'
+    }
+  ]);
+  app.__STORE__.delete('sport-goal-km');
+  const polishText = renderPage().allText();
+  t(
+    'SI-7a 首页只剩一处剩余口径（不再同时出现「还差」和「还剩」）',
+    polishText.includes('还剩') && !polishText.includes('还差'),
+    polishText.includes('还差') ? '页面仍有「还差 … 到周目标」' : '缺少「还剩」'
+  );
+  t(
+    'SI-7b 完成度并进周目标卡（不再有独立的「今日建议」卡）',
+    polishText.includes('%') && !polishText.includes('今日建议'),
+    polishText.includes('今日建议') ? '仍出现「今日建议」' : '缺少百分比'
+  );
+  const optionsMatch = /const options = \[([^\]]*)\]/.exec(sportPageSrc);
+  t(
+    'SI-7c 周目标档位覆盖 10–100 km 且不少于 8 档',
+    !!optionsMatch && optionsMatch[1].split(',').length >= 8 && /\b10\b/.test(optionsMatch[1]) && /\b100\b/.test(optionsMatch[1]),
+    optionsMatch ? optionsMatch[1].trim() : '找不到 options'
+  );
+
+  /* ═══════════════ SI-8：每公里分段（2026-12-03） ═══════════════
+   * 分段配速是跑步的人真正会看的数字，也是最容易「编」出来的：
+   * 采样只有 5 秒一点，必须插值求第 k 公里那一刻的秒数，而不是拿平均配速乘公里数。
+   * 守：匀速输入必须切出等长分段且各自用时正确；尾段 <50m 不留；
+   *     坏点（距离回退）不制造虚假分段；没有采样就返回空（界面明说算不出）。 */
+  const mkSamples = (totalM, totalSec, stepSec = 5) => {
+    const out = [];
+    for (let t = 0; t <= totalSec + 1e-9; t += stepSec) {
+      out.push({ t, d: (t / totalSec) * totalM });
+    }
+    return out;
+  };
+
+  const evenSplits = Sport.runSplits(mkSamples(5000, 1500), 5000);
+  t(
+    'SI-8a 匀速 5 km / 25 min ⇒ 切出 5 段，每段 1000 m、约 300 秒',
+    evenSplits.length === 5 &&
+      evenSplits.every((s) => Math.abs(s.distanceM - 1000) < 1e-6) &&
+      evenSplits.every((s) => Math.abs(s.sec - 300) <= 2),
+    `n=${evenSplits.length} ` + evenSplits.map((s) => Math.round(s.sec)).join(',')
+  );
+  t(
+    'SI-8b 分段用时之和 ≈ 总时长（不许凭空长出一段）',
+    Math.abs(evenSplits.reduce((a, s) => a + s.sec, 0) - 1500) <= 15,
+    `sum=${Math.round(evenSplits.reduce((a, s) => a + s.sec, 0))}`
+  );
+
+  const partial = Sport.runSplits(mkSamples(5200, 1560), 5200);
+  t(
+    'SI-8c 最后不足 1 km 但超过 50 m ⇒ 单独成段且长度如实（200 m）',
+    partial.length === 6 && Math.abs(partial[5].distanceM - 200) < 1e-6,
+    `n=${partial.length} tail=${partial.length ? Math.round(partial[partial.length - 1].distanceM) : '-'}m`
+  );
+
+  const tailDrop = Sport.runSplits(mkSamples(5030, 1509), 5030);
+  t(
+    'SI-8d 尾段不足 50 m ⇒ 丢弃（0.03 km 的「配速」全是采样误差）',
+    tailDrop.length === 5,
+    `n=${tailDrop.length}`
+  );
+
+  const badSamples = mkSamples(5000, 1500).slice();
+  badSamples.splice(100, 0, { t: 498, d: 1200 }); // 距离回退的坏点
+  const withBad = Sport.runSplits(badSamples, 5000);
+  t(
+    'SI-8e 距离回退的坏点被跳过，不制造虚假分段',
+    withBad.length === 5 && withBad.every((s) => Math.abs(s.distanceM - 1000) < 1e-6),
+    `n=${withBad.length}`
+  );
+
+  t(
+    'SI-8f 没有采样（补录/只有计时）⇒ 空数组，界面明说算不出',
+    Sport.runSplits([], 5000).length === 0 && Sport.runSplits([{ t: 0, d: 0 }], 0).length === 0,
+    '空输入未返回空'
+  );
+
+  // 2026-12-03 审计：采样跑到 3 km、记录总距只有 2.5 km 时，尾段必须按 2.5 km 插值。
+  const overSampled = [
+    { t: 0, d: 0 },
+    { t: 300, d: 1000 },
+    { t: 600, d: 2000 },
+    { t: 900, d: 3000 }
+  ];
+  const tailSplits = Sport.runSplits(overSampled, 2500);
+  const tail = tailSplits[tailSplits.length - 1];
+  t(
+    'SI-8h 尾段用时按总距插值（500 m 应为 150 秒，不是最后一个采样点的 300 秒）',
+    tailSplits.length === 3 && Math.abs(tail.distanceM - 500) < 1e-6 && Math.abs(tail.sec - 150) <= 2,
+    tail ? `tail=${Math.round(tail.distanceM)}m/${Math.round(tail.sec)}s` : 'no tail'
+  );
+
+  /* ═══════════════ SI-9：键盘可达（2026-12-03 审计） ═══════════════
+   * 审计发现：整页 pressableProps 用了 0 次 ⇒ Tab 键在运动页一个可操作元素都摸不到。
+   * 现在要求主要动作都带 role=button + data-pressable（ensureFocusable 只认这个标记）。 */
+  const pressableCount = (sportPageSrc.match(/pressableProps\(/g) || []).length;
+  t(
+    'SI-9a 运动页主要动作带 pressableProps（≥9 处：开始/暂停/结束/补录/全部/删除/保存/目标/放弃）',
+    pressableCount >= 9,
+    `pressableProps 出现 ${pressableCount} 次`
+  );
+  t(
+    'SI-9b 不再出现「有 onClick 但无 pressableProps」的裸按钮样式（textBtn / primaryBtn / pauseBtn / finishBtn）',
+    !/className=\{styles\.(primaryBtn|pauseBtn|finishBtn|textBtn)\} onClick=/.test(sportPageSrc),
+    '仍有裸按钮'
+  );
+  // ★ 2026-12-03 二次审计：上一轮只修了 9 个主操作，返回行 / 授权行 / 最近一次卡片 /
+  //   记录列表行仍然「点得到、Tab 摸不到」。改成**一一对应**的硬约束，不再靠人肉清单。
+  const onClickCount = (sportPageSrc.match(/onClick=/g) || []).length;
+  t(
+    'SI-9c 每个 onClick 都有对应 pressableProps（数量必须相等，不留漏网）',
+    onClickCount > 0 && onClickCount === pressableCount,
+    `onClick=${onClickCount} pressable=${pressableCount}`
+  );
 
   /* ═══════════════ 汇总 ═══════════════ */
   console.log('\n── 运动模块门禁（诚实边界与口径一致性） ──');

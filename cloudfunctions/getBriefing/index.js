@@ -285,10 +285,18 @@ async function collectPriceAlerts(openid) {
  * 降价提醒订阅消息推送（P-01）。
  * 模板 ID 走环境变量 PRICE_ALERT_TEMPLATE_ID：**读不到（未配置）直接跳过**，
  * 只在晨报内展示；任何异常只 warn，绝不阻断晨报生成。
+ *
+ * @param openid 收件人
+ * @param alerts 命中的降价提醒
+ * @param authorized 用户是否授权过**降价提醒模板**（users.priceAlertAccepted）。
+ *   ⚠️ 微信一次性订阅逐模板授权：没授权就推 ⇒ 必然 43101，且会白白消耗掉
+ *   用户仅有的那次下发机会（授权是「一次机会」，用掉就没了）。
+ *   传 false 时直接不发 —— 提醒仍会出现在晨报里（P-01 允许的降级形态）。
  */
-async function pushPriceAlert(openid, alerts) {
+async function pushPriceAlert(openid, alerts, authorized) {
   const templateId = process.env.PRICE_ALERT_TEMPLATE_ID;
   if (!templateId || !Array.isArray(alerts) || alerts.length === 0) return 0;
+  if (authorized !== true) return 0;
   let sent = 0;
   for (const alert of alerts) {
     try {
@@ -318,13 +326,31 @@ async function pushPriceAlert(openid, alerts) {
 }
 
 /**
+ * 读用户档案里的「降价提醒模板授权」标记。
+ * 只在**确实有降价提醒要推**时才查（没有提醒就一次查询都不发），
+ * 避免给晨报主链路凭空加一次 RTT。查失败按「未授权」处理（不发推送，不影响晨报）。
+ */
+async function readPriceAlertAuthorized(openid) {
+  try {
+    const res = await db.collection('users').where({ openid }).limit(1).get();
+    const doc = (res && res.data && res.data[0]) || null;
+    return !!(doc && doc.priceAlertAccepted === true);
+  } catch (err) {
+    console.warn('[getBriefing] read priceAlertAccepted failed:', err && (err.errMsg || err.message));
+    return false;
+  }
+}
+
+/**
  * 追加「今日情报」（webSearch 云函数：天气 + 偏好排序 RSS；订阅档再走 LLM 提炼）。
  * 免费/订阅用户都会拿到情报 —— 档位由 webSearch 内部判定，免费档零 LLM 成本。
  * tripCity：次日外地行程目的地（adaptive 计算），透传 webSearch 切目的地天气。
+ * city：用户设置的城市（客户端随请求带来）。为什么不由服务端读：小程序端只存本机
+ *   storage，云函数读不到 H5 那边的 user_kv；不传的话没有行程就永远是北京。
  * 懒加载策略：不在定时触发器里调 LLM（逐用户串行会超 cron 时长），而是用户首次
  * 打开晨报时补充并落库，之后直接随缓存晨报返回；任何失败降级为 null，不阻塞晨报。
  */
-async function attachIntel(openid, tripCity) {
+async function attachIntel(openid, tripCity, city) {
   try {
     // S-1 安全修复（2026-10-12）：webSearch 不再接受客户端自传的 openid，服务端代传必须
     // 携带 INTERNAL_CALL_TOKEN。该变量需在 getBriefing 与 webSearch **两个云函数的环境变量里
@@ -335,7 +361,13 @@ async function attachIntel(openid, tripCity) {
     }
     const res = await cloud.callFunction({
       name: 'webSearch',
-      data: { action: 'briefing', openid, tripCity: tripCity || undefined, __internalToken: token }
+      data: {
+        action: 'briefing',
+        openid,
+        tripCity: tripCity || undefined,
+        city: city || undefined,
+        __internalToken: token
+      }
     });
     const payload = res && res.result;
     if (payload && payload.code === 0 && payload.data) return payload.data;
@@ -344,6 +376,65 @@ async function attachIntel(openid, tripCity) {
   } catch (err) {
     console.warn('[getBriefing] attachIntel failed:', err && (err.errMsg || err.message));
     return null;
+  }
+}
+
+/** 城市名清洗：去控制字符、trim、截断 12 字（与 webSearch 的 sanitizeCity 同口径）。
+ *  `event.city` 是客户端入参，必须收敛长度 —— 它会被写进 briefings 的天气缓存。 */
+function sanitizeCity(raw) {
+  if (typeof raw !== 'string') return '';
+  return raw.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 12);
+}
+
+/** 城市名比对：去掉行政区后缀再比。
+ *  geocoding 可能返回「北京市」而用户在偏好里存的是「北京」——
+ *  严格相等会让每次打开都误判成「城市变了」，白刷一次天气。 */
+function sameCity(a, b) {
+  const norm = (s) => String(s || '').trim().replace(/[市省县区]$/, '');
+  if (!norm(a) || !norm(b)) return false;
+  return norm(a) === norm(b);
+}
+
+/**
+ * 城市变更后刷新当天晨报里的天气（2026-12-03）。
+ *
+ * 为什么需要：briefings 按 date 存一整天，天气是**生成那一刻**的快照。用户在偏好里改了
+ * 城市，当天再打开还是旧城市的天气 —— 用户会以为设置没生效。
+ * 只调 webSearch 的 `action=weather`：不重抓 RSS、不花 LLM 额度。
+ * 取不到新天气时**保留旧值**（有数据总比清空好），但绝不静默换成北京。
+ */
+async function refreshWeatherIfCityChanged(openid, doc, tripCity, city) {
+  const expected = String(tripCity || city || '').trim();
+  if (!expected || !doc || !doc.intel) return doc;
+  const current = doc.intel.weather && doc.intel.weather.city;
+  if (sameCity(current, expected)) return doc;
+  try {
+    const res = await cloud.callFunction({
+      name: 'webSearch',
+      data: {
+        action: 'weather',
+        openid,
+        city: expected,
+        tripCity: tripCity || undefined,
+        __internalToken: process.env.INTERNAL_CALL_TOKEN
+      }
+    });
+    const payload = res && res.result;
+    const weather = payload && payload.code === 0 && payload.data && payload.data.weather;
+    if (!weather) {
+      console.warn('[getBriefing] 城市已变更但天气刷新为空，保留旧天气:', expected);
+      return doc;
+    }
+    doc.intel.weather = weather;
+    await db
+      .collection('briefings')
+      .doc(doc._id)
+      .update({ data: { intel: doc.intel } })
+      .catch(() => {});
+    return doc;
+  } catch (err) {
+    console.warn('[getBriefing] weather refresh failed:', err && (err.errMsg || err.message));
+    return doc;
   }
 }
 
@@ -619,8 +710,9 @@ async function runScheduled(event, options = {}) {
         briefing = await aggregate(user.openid, prefs);
         const added = await db.collection('briefings').add({ data: { openid: user.openid, ...briefing } });
         briefingId = (added && added._id) || '';
-        // 降价提醒推送：模板 ID 未配置时 pushPriceAlert 内部直接跳过，不影响主流程
-        await pushPriceAlert(user.openid, briefing.priceAlerts);
+        // 降价提醒推送：模板 ID 未配置时 pushPriceAlert 内部直接跳过，不影响主流程。
+        // 只推给授权过**降价提醒模板**的用户（授权是「一次机会」，推错人＝浪费）。
+        await pushPriceAlert(user.openid, briefing.priceAlerts, user.priceAlertAccepted === true);
       } else {
         briefing = dup.data[0]; // 已存在：直接复用，含 events/todos，够发订阅消息
         briefingId = briefing._id || '';
@@ -752,6 +844,8 @@ exports.main = async (event = {}) => {
   const prefs = await readUserPrefs(OPENID);
   // 资讯与天气都被关掉 ⇒ 不拉情报（拉了也没有展示的地方，还白花一次 webSearch 调用与 LLM 成本）
   const wantIntel = pushPrefs.shouldAttachIntel(prefs);
+  // 用户设置的城市（客户端随请求带来；小程序端只存本机 storage，云函数读不到）
+  const clientCity = sanitizeCity(event && event.city);
 
   // 已有今日晨报直接返回
   const existing = await db
@@ -763,7 +857,7 @@ exports.main = async (event = {}) => {
     const doc = existing.data[0];
     // 晨报已有但缺今日情报（如由定时器生成）：首次打开时懒加载补充
     if (!doc.intel && wantIntel) {
-      const rawIntel = await attachIntel(OPENID, doc.adaptive && doc.adaptive.tripCity);
+      const rawIntel = await attachIntel(OPENID, doc.adaptive && doc.adaptive.tripCity, clientCity);
       if (rawIntel) {
         const trimmed = doc.weekendEdition === true ? trimIntelForWeekend(rawIntel) : rawIntel;
         const intel = pushPrefs.applyIntelPrefs(trimmed, prefs);
@@ -774,6 +868,11 @@ exports.main = async (event = {}) => {
         }
       }
     } else if (doc.intel) {
+      // 城市改了就只刷天气（2026-12-03）：晨报按日缓存，不刷的话当天永远是旧城市的天气。
+      // 必须在下面 applyIntelPrefs 之前做 —— 否则裁剪会基于旧天气对象。
+      if (wantIntel) {
+        await refreshWeatherIfCityChanged(OPENID, doc, doc.adaptive && doc.adaptive.tripCity, clientCity);
+      }
       // ★ 情报已在库里，但用户可能在生成之后改了模块开关/数量档位 ⇒ 按当前偏好重新裁剪（幂等）。
       //   裁完若没有可展示内容 ⇒ 整块去掉（否则会残留「AI 提炼暂不可用」之类的空提示）。
       const shaped = pushPrefs.applyIntelPrefs(doc.intel, prefs);
@@ -808,7 +907,7 @@ exports.main = async (event = {}) => {
 
   const briefing = await aggregate(OPENID, prefs);
   if (wantIntel) {
-    const intel = await attachIntel(OPENID, briefing.adaptive && briefing.adaptive.tripCity);
+    const intel = await attachIntel(OPENID, briefing.adaptive && briefing.adaptive.tripCity, clientCity);
     if (intel) {
       // X6：周末轻量版情报减量（min 2 条）；X3：模块开关与数量档位裁剪
       const trimmed = briefing.weekendEdition === true ? trimIntelForWeekend(intel) : intel;
@@ -816,8 +915,12 @@ exports.main = async (event = {}) => {
     }
   }
   await db.collection('briefings').add({ data: { openid: OPENID, ...briefing } });
-  // 新生成的晨报顺带推送降价提醒；未配置 PRICE_ALERT_TEMPLATE_ID 时静默跳过
-  await pushPriceAlert(OPENID, briefing.priceAlerts);
+  // 新生成的晨报顺带推送降价提醒；未配置 PRICE_ALERT_TEMPLATE_ID 时静默跳过。
+  // 只推给授权过降价提醒模板的用户（没有提醒时不发查询，避免凭空给主链路加 RTT）。
+  if (Array.isArray(briefing.priceAlerts) && briefing.priceAlerts.length > 0) {
+    const authorized = await readPriceAlertAuthorized(OPENID);
+    await pushPriceAlert(OPENID, briefing.priceAlerts, authorized);
+  }
   return briefing;
 };
 

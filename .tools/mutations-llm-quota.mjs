@@ -23,13 +23,13 @@ export default [
     // 哪条变红：A2（调 LLM 之前必须有额度判定）、A7（计数必须在调 LLM 之前）、A11（判定要传 tier）
     label: '删掉 extract 的额度判定（回到裸奔，改包客户端可无限刷 LLM）',
     file: 'cloudfunctions/extract/index.js',
-    from: `  const tier = images.length > 0 ? 'vision' : 'text';
+    from: `  const tier = purpose === 'price' ? 'priceVision' : images.length > 0 ? 'vision' : 'text';
   if (!(await isSubscribedUser(OPENID))) {
     const quota = await checkExtractQuota(OPENID, tier);
     if (!quota.allowed) throw new Error('extract quota exceeded');
     await consumeExtractQuota(quota);
   }`,
-    to: `  const tier = images.length > 0 ? 'vision' : 'text';`,
+    to: `  const tier = purpose === 'price' ? 'priceVision' : images.length > 0 ? 'vision' : 'text';`,
     cmd: 'node .tools/verify-llm-quota.mjs'
   },
   {

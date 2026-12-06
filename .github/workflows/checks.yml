@@ -162,6 +162,15 @@ jobs:
         # 改期失败原日程原样不动、schedule/shopping 一律不写库、载荷真的透传。
         run: npm run verify:ai-actions
 
+      - name: AI 提取结构校验回归
+        # 守 todos.dueDate 契约：提示词允许 YYYY-MM-DD HH:mm，校验器不能只认日期；
+        # 以及 2026-02-30 / 25:00 这类非法值不被 dayjs 非严格模式放过。
+        run: npm run verify:ai-schema
+
+      - name: 晨报首页密度回归
+        # A-01：账本/行情/视频/冷知识/订阅提醒不许回潮；页尾目录 ≤4；今天条数单一口径。
+        run: npm run verify:briefing-density
+
       - name: 资讯来源开关回归
         # 守三件事：存储容错（缺键返空串）、过滤保持原顺序、下限保护（不能把源全关光）。
         # 收口点在 services/cloud 的载荷出口，删掉它等于开关点了没效果。
@@ -177,6 +186,18 @@ jobs:
         # 两处副本逐字一致（static-server 留有同名旧副本，只改一边就是口径分叉）、
         # 同机构不算多家佐证 / 跨天不并 / isSameEvent 唯一入口。
         run: npm run verify:topic-cluster
+
+      - name: 7 天试用服务端发放
+        # 守试用：服务端发放、按天回放、重复领取不叠加；本地 SQL 迁移必须与 RPC 同口径。
+        run: npm run verify:trial
+
+      - name: 旅行规划门禁（静态组）
+        # 守「旅游规划」这个新功能的**事实层**：路由已注册、zh/en 键位齐平、
+        # 事实库必填项齐备且中英成对、票价等易变信息不许进代码、预算合计=分项和、
+        # 未选出发地不许把大交通写成 0、风险矩阵按等级排序且月份过滤正确、
+        # 行前清单四阶段齐备。浏览器组（命中区≥44px/无溢出/无 console 错）
+        # 需要 dist 产物，在下面的 contrast-render job 里跑。
+        run: npm run verify:travel -- --no-browser
 
       - name: 热点抓取回归闸判定回归
         # 守 fetch-data guardRegression 的纯判定：条数回退照拦 + 格式维度放行
@@ -235,6 +256,14 @@ jobs:
         # 纯离线（esbuild 就地编译 + wx-server-sdk 内存实现），可安全进 CI。
         run: npm run verify:price-alerts
 
+      - name: 结构化比价回归（P-01 · 免 key）
+        # 守四件：① 平台不给 key 也能比价 —— 价格来自通义联网检索，不接平台 API；
+        # ② 检索不到/解析失败 ⇒ rows 为空 + 如实说明，**绝不编造价格**；
+        # ③ 非法行（空平台/0/负价/javascript: 链接）必须丢掉，且单次最多 8 行；
+        # ④ 历史价只做合规跳转（慢慢买 HistoryLowest?url=），不抓第三方数据。
+        # 纯离线（LLM 用桩，esbuild 就地 bundle + wx-server-sdk 内存实现），可安全进 CI。
+        run: npm run verify:price-compare
+
       - name: 同步冲突回归
         # 守的是「跨设备冲突不再静默覆盖」：classifyPull 判定矩阵、未裁决键不参与推送、
         # 冲突列表合并与裁决入口，以及 21 个同步键在中英文案里都有可读标签（防 storageKey 裸奔）。
@@ -257,6 +286,14 @@ jobs:
         # 「距离未知」说成 0.00 公里；③详情页大号距离对未知的显示「—」。
         # 纯离线（esbuild 就地编译 + vm 真渲染页面 + 真读 localStorage 落库记录）。
         run: npm run verify:sport-integrity
+
+      - name: 收件箱口径回归
+        # 守三件用户能直接感知的事：①账单转存的分类由数据层按原文推断（页面不得写死
+        # 「订阅」，否则外卖/打车全记成订阅，月度汇总被污染）；②冲突检测每次页面显示
+        # 都重取简报（tabBar 页不卸载，只在 useEffect([]) 拉一次 ⇒ 日历新增日程后漏报）；
+        # ③截图读取失败必须在结果区留痕，不许只 console.warn。
+        # 另含 7 处 UI 回归钉（44px 命中区 / 部分失败不清空 / 空态矛盾 / 右栏时间口径等）。
+        run: npm run verify:inbox
 
       - name: 偏好选位回归
         # 守的是「用户偏好真的改变**集合**，而不是只在已截断的 10 条里改顺序」：
@@ -449,6 +486,12 @@ jobs:
         # 现在本地写后回读校验 + 云函数按 _id+openid 收敛，页面必须先写后改 UI。
         run: npm run verify:todo
 
+      - name: 日历当日面板回归（翻月 / 排序 / 时段校验 / 假成功）
+        # 守的是四个用户可见形态：翻月后当日面板停在旧月份、当日日程按落库序渲染
+        # （17:00 排在后加的 09:00 前面）、编辑存出负时长事件（isOverlap 恒判不冲突）、
+        # 快速添加写盘失败也弹「已添加」。纯逻辑真执行 + 页面接线断言，无浏览器依赖。
+        run: npm run verify:calendar-day
+
       - name: 崩溃上报回归
         # 守的是「H5 崩了有人知道」：改前上报只挂在 Taro.cloud.callFunction 上，
         # 而 H5 没有 Taro.cloud → 整段跳过，公开入口崩了完全无人知晓。
@@ -637,6 +680,14 @@ jobs:
         # 判据分三组：A 引用真实性（脚本/npm script 现查在不在）、B 已知错话不许回归、
         # C 文档里的数字必须等于现查值。新增「踩过的错话」直接加进 B 组。
         run: npm run verify:docs
+
+      - name: 上下文包（生成 + 校验，7 条）
+        # 只证明「生成器 + 校验器」是活的：CI 上先 pack 再 verify，HEAD 必然一致。
+        # 提交进库的 STATE 是否新鲜，由发布前 `npm run verify:context` 看（发布机才有 dist）。
+        # 生成到 .tmp-verify（git 忽略），避免把工作区弄脏导致变异任务拒绝执行。
+        run: |
+          node .tools/context-pack.mjs --out .tmp-verify/context/STATE.md
+          CONTEXT_STATE=.tmp-verify/context/STATE.md node .tools/verify-context-pack.mjs
 
       - name: 学习模块整合（静态，3 条）
         run: npm run verify:learn-sources
@@ -836,6 +887,22 @@ jobs:
           code=$?
           if [ "$code" -eq 2 ]; then
             echo "::warning::布局门禁 harness 出错（exit=2），按 SKIP 处理"
+            exit 0
+          fi
+          exit "$code"
+
+      - name: 旅行规划页门禁（真浏览器）
+        # 上面这个 job 已经构建了 H5 产物且 runner 有 Chrome —— 正好用来跑旅行页的
+        # **真实渲染**断言：可点元素命中区 ≥44 CSS px、无横向溢出、无 console 错误、
+        # 改参数后内容联动、行前清单勾选落盘。
+        # ⚠️ 这组断言正是 2026-11-20 审计「全站 790 个可点元素有 515 个 <44px」的
+        #    同类问题：静态读 scss 只能证明「写了 mixin」，量不到真实盒模型。
+        run: |
+          set +e
+          node .tools/verify-travel.mjs
+          code=$?
+          if [ "$code" -eq 2 ]; then
+            echo "::warning::旅行规划门禁 harness 出错（exit=2），非代码缺陷，按 SKIP 处理"
             exit 0
           fi
           exit "$code"

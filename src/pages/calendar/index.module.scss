@@ -231,6 +231,11 @@
 
 .syncButton {
   @include button-reset;
+  /* 2026-12-04：Taro Button 默认 width:100%，在 dayHeader 的 flex 行里被拉满，
+     把「导出 .ics」变成一条压过标题的横条。命中区/尺寸不变，只收回宽度。 */
+  width: auto;
+  flex: 0 0 auto;
+  margin-left: auto;
   // 2026-11-20：不再靠透明外扩；rpx 在 320 会缩到 24 高，改为实尺寸 44PX
   height: 44PX;
   padding: 0 $spacing-md;
@@ -461,6 +466,16 @@
   justify-content: flex-end;
   gap: $spacing-sm;
   margin-top: $spacing-sm;
+}
+
+.editDelete {
+  @include button-reset;
+  /* 破坏性操作单独靠左，别和「取消/保存」挤在一起被误点 */
+  margin-right: auto;
+  padding: 8rpx 24rpx;
+  border-radius: $radius-sm;
+  background: $color-bg-card;
+  color: var(--dm-danger-text, #cc2e34);
 }
 
 .editCancel {

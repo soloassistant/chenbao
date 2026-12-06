@@ -1,7 +1,15 @@
 /**
  * Open-Meteo 天气直连（H5 线上无 /api/briefing 同源接口时的真实数据源）
- * 免 key、支持浏览器 CORS；与云函数 webSearch 的和风天气语义一致（text/updateTime）
+ * 免 key、支持浏览器 CORS。
+ *
+ * 2026-12-03 调整：
+ * - 改用 `current=` 接口（`current_weather=true` 是旧接口，字段名不带下划线且没有体感/风速）；
+ *   一次取齐 温度/天气码/体感/风速 + 今日 最高/最低/最大降水概率，供穿衣建议使用。
+ * - 返回**结构化事实**，文案交给 `utils/weatherView.ts` 按语言生成（英文模式不再残留中文）。
+ *   `text` 字段仍保留并用中文拼好 —— 旧缓存、旧调用方（如桌面右栏历史数据）靠它兜底。
  */
+
+import { formatWeatherLine, type WeatherFacts } from './weatherView';
 
 const FETCH_TIMEOUT = 8000;
 
@@ -10,10 +18,19 @@ interface GeoResponse {
   results?: Array<{ name: string; latitude: number; longitude: number }>;
 }
 
-/** Open-Meteo forecast 返回（只声明实际用到的字段） */
+/** Open-Meteo forecast 返回（新 current 接口，字段带下划线） */
 interface ForecastResponse {
-  current_weather?: { temperature: number; weathercode: number };
-  daily?: { temperature_2m_min?: number[]; temperature_2m_max?: number[] };
+  current?: {
+    temperature_2m?: number;
+    weather_code?: number;
+    apparent_temperature?: number;
+    wind_speed_10m?: number;
+  };
+  daily?: {
+    temperature_2m_min?: number[];
+    temperature_2m_max?: number[];
+    precipitation_probability_max?: Array<number | null>;
+  };
 }
 
 function fetchJson<T>(url: string): Promise<T> {
@@ -26,17 +43,8 @@ function fetchJson<T>(url: string): Promise<T> {
   ]);
 }
 
-/** WMO 天气码 → 中文（与 static-server.js 同表） */
-const WMO_TEXT: Record<number, string> = {
-  0: '晴', 1: '多云', 2: '多云', 3: '阴', 45: '雾', 48: '雾',
-  51: '毛毛雨', 53: '毛毛雨', 55: '毛毛雨', 56: '冻毛毛雨', 57: '冻毛毛雨',
-  61: '小雨', 63: '中雨', 65: '大雨', 66: '冻雨', 67: '冻雨',
-  71: '小雪', 73: '中雪', 75: '大雪', 77: '雪粒',
-  80: '阵雨', 81: '阵雨', 82: '强阵雨', 85: '阵雪', 86: '阵雪',
-  95: '雷阵雨', 96: '雷阵雨伴冰雹', 99: '雷阵雨伴冰雹'
-};
-
-export interface WeatherNow {
+/** 结构化天气 + 兼容旧消费方的整句文案 */
+export interface WeatherNow extends WeatherFacts {
   text: string;
   updateTime: string;
 }
@@ -73,20 +81,34 @@ export async function fetchWeatherDirect(city: string): Promise<WeatherNow | nul
 
     const fc = await fetchJson<ForecastResponse>(
       `https://api.open-meteo.com/v1/forecast?latitude=${loc.latitude}&longitude=${loc.longitude}` +
-        '&current_weather=true&daily=temperature_2m_max,temperature_2m_min,weather_code&timezone=auto&forecast_days=1'
+        '&current=temperature_2m,weather_code,apparent_temperature,wind_speed_10m' +
+        '&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max' +
+        '&timezone=auto&forecast_days=1'
     );
-    const cw = fc.current_weather;
-    if (!cw) return null;
+    const cur = fc.current;
+    // 温度是硬前提：取不到就是这次失败，返回 null 让上层走降级（不编一个 0°C 出来）
+    if (!cur || typeof cur.temperature_2m !== 'number') return null;
 
-    const desc = WMO_TEXT[cw.weathercode] || '多云';
-    const dailyMin = fc.daily?.temperature_2m_min;
-    const dailyMax = fc.daily?.temperature_2m_max;
-    const min = dailyMin && dailyMin.length > 0 ? Math.round(dailyMin[0]) : '?';
-    const max = dailyMax && dailyMax.length > 0 ? Math.round(dailyMax[0]) : '?';
-    return {
-      text: `${loc.name} ${desc}，当前 ${Math.round(cw.temperature)}°C，今日 ${min}~${max}°C`,
-      updateTime: new Date().toISOString()
+    const first = <T,>(arr?: T[]): T | undefined => (arr && arr.length > 0 ? arr[0] : undefined);
+    const minRaw = first(fc.daily?.temperature_2m_min);
+    const maxRaw = first(fc.daily?.temperature_2m_max);
+    const precipRaw = first(fc.daily?.precipitation_probability_max);
+
+    const weather: WeatherNow = {
+      text: '',
+      updateTime: new Date().toISOString(),
+      city: loc.name,
+      code: typeof cur.weather_code === 'number' ? cur.weather_code : undefined,
+      temp: Math.round(cur.temperature_2m),
+      min: typeof minRaw === 'number' ? Math.round(minRaw) : null,
+      max: typeof maxRaw === 'number' ? Math.round(maxRaw) : null,
+      precip: typeof precipRaw === 'number' ? Math.round(precipRaw) : null,
+      apparent: typeof cur.apparent_temperature === 'number' ? Math.round(cur.apparent_temperature) : null,
+      wind: typeof cur.wind_speed_10m === 'number' ? Math.round(cur.wind_speed_10m) : null
     };
+    // 兼容字段：旧 UI / 旧缓存读 text。结构化字段齐全时新渲染层不会用它。
+    weather.text = formatWeatherLine(weather, 'zh');
+    return weather;
   } catch (err) {
     console.warn('[weather] direct fetch failed:', err);
     return null;

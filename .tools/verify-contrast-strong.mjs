@@ -301,12 +301,8 @@ try {
 // ============ J. 日志级别：信息不进 error 通道，故障必须留痕 ============
 try {
   const bp = read('src/pages/briefing/index.tsx');
-  // 2026-10-24：ledger brief 两条日志原先级别写反——成功路径用 error（污染
-  // consoleErrors，巡检报假阳性），失败路径用 warn（生产构建剔除、线上零痕迹）。
-  ok('J1 ledger brief 成功统计用 console.info（调试信息不进 error 通道）',
-    /console\.info\(\s*'\[BriefingPage\] ledger brief loaded:'/.test(bp));
-  ok('J2 ledger brief 失败留痕用 console.error（warn 会被生产构建剔除，铁律）',
-    /console\.error\('\[BriefingPage\] ledger brief load failed:'/.test(bp));
+  // 2026-12-04 A-01：ledger brief 加载已从晨报下沉账本页；这里守「不要再把日志/加载带回来」。
+  ok('J1 晨报已移除 ledger brief 加载（A-01 下沉账本页）', !/ledger brief/.test(bp));
 } catch (e) {
   ok('J 组读取失败: ' + e.message, false);
 }

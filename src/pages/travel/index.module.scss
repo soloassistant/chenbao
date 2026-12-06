@@ -1,0 +1,643 @@
+@use '@/styles/variables.scss' as *;
+
+// pages/travel —— 旅行规划（结论先行 + 预算明细 + 风险矩阵 + 行前清单）
+// 视觉与晨报一致：暖纸底、白卡、发丝描边。尺寸用 rpx（37.5 基准）。
+//
+// ★ 命中区：所有可点元素一律 `@include hit-expand-min(44PX)`。
+//   小写 `px` 在 Taro H5 会被 pxtransform 转成 rem（= 设计 px，375 视口下折半），
+//   写 `min-height: 44px` 实测只有 22 CSS px —— 这正是 2026-11-20 审计里
+//   「全站 790 个可点元素有 515 个 <44px」的成因之一。命中下限是 CSS px，用大写 PX。
+
+.page {
+  min-height: 100vh;
+  padding: $spacing-lg $page-padding $spacing-xl;
+  background: $color-bg-page;
+  box-sizing: border-box;
+  color: $color-text-primary;
+}
+
+.title {
+  display: block;
+  font-size: $font-size-xl;
+  font-weight: 600;
+  margin-bottom: $spacing-xs;
+}
+
+.subtitle {
+  display: block;
+  margin-bottom: $spacing-md;
+  color: $color-text-secondary;
+  font-size: $font-size-xs;
+  line-height: 1.6;
+}
+
+/* ── ① 结论卡 ── */
+
+.conclusion {
+  padding: $spacing-md;
+  margin-bottom: $spacing-lg;
+  border-radius: $radius-lg;
+  border: 1PX solid $color-border;
+  border-left: 6PX solid $color-primary;
+  background: $color-bg-card;
+}
+
+.conclusionLabel {
+  display: block;
+  font-size: $font-size-xs;
+  color: $color-primary-strong;
+  font-weight: 600;
+  margin-bottom: $spacing-xs;
+}
+
+.conclusionTitle {
+  display: block;
+  font-size: $font-size-lg;
+  font-weight: 600;
+  margin-bottom: 4rpx;
+}
+
+.conclusionMeta {
+  display: block;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+  margin-bottom: $spacing-sm;
+}
+
+.conclusionRow {
+  padding: $spacing-xs 0;
+  border-top: 1PX solid $color-divider;
+}
+
+.conclusionKey {
+  display: block;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  margin-bottom: 2rpx;
+}
+
+.conclusionValue {
+  display: block;
+  font-size: $font-size-sm;
+  line-height: 1.6;
+}
+
+/* 2026-11-20 合并 WorkBuddy 版：结论卡底部的诚实边界声明。
+   只用主题变量（$color-text-secondary = var(--dm-text-secondary, ...)）⇒ 深浅色自动跟随，
+   不需要进 .page:global(.theme-dark) 覆盖块。 */
+.conclusionNote {
+  display: block;
+  margin-top: $spacing-xs;
+  padding-top: $spacing-xs;
+  border-top: 1PX solid $color-divider;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+  line-height: 1.7;
+}
+
+/* ── 参数区 ── */
+
+.section {
+  margin-bottom: $spacing-md;
+}
+
+.label {
+  display: block;
+  margin-bottom: $spacing-xs;
+  color: $color-text-secondary;
+  font-size: $font-size-xs;
+}
+
+.chipScroll {
+  white-space: nowrap;
+}
+
+.chipRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-xs;
+}
+
+.chip {
+  @include hit-expand-min(44PX);
+  min-height: 64rpx;
+  /* 命中区下限是 **CSS px**，不能写 rpx：64rpx 在 320 视口只有 27px 宽，
+     实测 41 个 chip 全部 <44px（Taro H5 的 rpx = 视口宽/750）。 */
+  min-width: 44PX;
+  padding: 0 $spacing-md;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: $radius-round;
+  border: 1PX solid $color-border;
+  background: $color-bg-card;
+  color: $color-text-secondary;
+  font-size: $font-size-sm;
+}
+
+.chipOn {
+  border-color: $color-primary;
+  background: $color-voice-bg;
+  color: $color-primary-strong;
+  font-weight: 600;
+}
+
+/* ── 推荐卡片 ── */
+
+.card {
+  @include hit-expand-min(44PX);
+  padding: $spacing-md;
+  margin-bottom: $spacing-sm;
+  border-radius: $radius-md;
+  border: 1PX solid $color-border;
+  background: $color-bg-card;
+}
+
+.cardOn {
+  border-color: $color-primary;
+  box-shadow: 0 2rpx 10rpx rgba(0, 0, 0, 0.06);
+}
+
+/* 目的地示意图（2026-12-03）：本地生成的插画，不是实拍。
+   尺寸固定 16:9，失败时 SafeImage 用同一 class 给同尺寸占位，不会跳版。 */
+.cardScene {
+  display: block;
+  width: 100%;
+  height: 150PX;
+  border-radius: 12rpx;
+  margin-bottom: $spacing-xs;
+}
+
+.sceneNote {
+  display: block;
+  margin-bottom: $spacing-xs;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}
+
+.cardHead {
+  display: flex;
+  align-items: baseline;
+  gap: $spacing-sm;
+}
+
+.cardName {
+  font-size: $font-size-lg;
+  font-weight: 600;
+}
+
+.cardRegion {
+  color: $color-text-secondary;
+  font-size: $font-size-xs;
+}
+
+.cardBudget {
+  margin-left: auto;
+  color: $color-primary-strong;
+  font-size: $font-size-xs;
+}
+
+.cardReason {
+  display: block;
+  margin-top: $spacing-xs;
+  color: $color-text-secondary;
+  font-size: $font-size-xs;
+  line-height: 1.6;
+}
+
+.cardBooking {
+  display: block;
+  margin-top: $spacing-xs;
+  padding: $spacing-xs;
+  border-radius: $radius-sm;
+  background: $color-bg-page;
+  color: $color-text-primary;
+  font-size: $font-size-xs;
+  line-height: 1.6;
+}
+
+/* ── 明细区 ── */
+
+.detail {
+  margin-top: $spacing-lg;
+  padding: $spacing-md;
+  border-radius: $radius-md;
+  background: $color-bg-card;
+  border: 1PX solid $color-border;
+}
+
+.detailHead {
+  display: flex;
+  align-items: baseline;
+  gap: $spacing-sm;
+  margin-bottom: $spacing-sm;
+}
+
+.detailTitle {
+  font-size: $font-size-lg;
+  font-weight: 600;
+}
+
+.detailMeta {
+  color: $color-text-secondary;
+  font-size: $font-size-xs;
+}
+
+.blockTitle {
+  display: block;
+  margin: $spacing-md 0 $spacing-xs;
+  font-size: $font-size-sm;
+  font-weight: 600;
+  padding-top: $spacing-sm;
+  border-top: 1PX solid $color-divider;
+}
+
+/* 清单进度（2026-12-03）：勾了几项一眼可见，不用逐条数。
+   颜色走主题变量，深浅色自动跟随。 */
+.checkProgress {
+  display: block;
+  margin-bottom: $spacing-xs;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}
+
+.weatherRow {
+  display: flex;
+  gap: $spacing-sm;
+  overflow-x: auto;
+  margin-bottom: $spacing-xs;
+}
+
+.weatherCell {
+  min-width: 128rpx;
+  padding: $spacing-xs;
+  border-radius: $radius-sm;
+  background: $color-bg-page;
+  text-align: center;
+}
+
+.weatherDate {
+  display: block;
+  color: $color-text-secondary;
+  font-size: 20rpx;
+}
+
+.weatherTemp {
+  display: block;
+  font-size: $font-size-xs;
+}
+
+.weatherText {
+  color: $color-text-secondary;
+  font-size: $font-size-xs;
+}
+
+.weatherMeta {
+  display: block;
+  color: $color-text-tertiary;
+  font-size: 20rpx;
+  margin-bottom: $spacing-sm;
+}
+
+.tip {
+  display: block;
+  margin-bottom: $spacing-sm;
+  padding: $spacing-sm;
+  border-radius: $radius-sm;
+  background: $color-voice-bg;
+  color: $color-text-primary;
+  font-size: $font-size-xs;
+  line-height: 1.6;
+}
+
+/* ── 逐日行程 ── */
+
+.dayCard {
+  padding: $spacing-sm 0;
+  border-top: 1PX solid $color-divider;
+}
+
+.dayTitle {
+  display: block;
+  margin-bottom: $spacing-xs;
+  font-weight: 600;
+  font-size: $font-size-sm;
+}
+
+.dayItem {
+  display: flex;
+  gap: $spacing-sm;
+  margin-bottom: 8rpx;
+}
+
+.daySlot {
+  flex: 0 0 88rpx;
+  color: $color-text-secondary;
+  font-size: $font-size-xs;
+}
+
+.dayText {
+  flex: 1;
+  font-size: $font-size-sm;
+  line-height: 1.6;
+}
+
+/* ── 预算明细 ── */
+
+.budgetRow {
+  padding: $spacing-xs 0;
+}
+
+.budgetHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.budgetLabel {
+  font-size: $font-size-sm;
+}
+
+.budgetAmount {
+  font-size: $font-size-sm;
+  font-weight: 600;
+  color: $color-primary-strong;
+}
+
+.shareTrack {
+  height: 8rpx;
+  border-radius: $radius-round;
+  background: $color-divider;
+  overflow: hidden;
+  margin: 6rpx 0 4rpx;
+}
+
+.shareFill {
+  height: 100%;
+  border-radius: $radius-round;
+  background: $color-primary;
+}
+
+.budgetNote {
+  display: block;
+  color: $color-text-tertiary;
+  font-size: 20rpx;
+  line-height: 1.6;
+}
+
+.budgetTotal {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: $spacing-sm;
+  padding-top: $spacing-sm;
+  border-top: 1PX solid $color-border;
+}
+
+.budgetTotalLabel {
+  font-size: $font-size-sm;
+  font-weight: 600;
+}
+
+.budgetTotalValue {
+  font-size: $font-size-lg;
+  font-weight: 600;
+  color: $color-primary-strong;
+}
+
+.budgetSummary {
+  display: block;
+  color: $color-text-secondary;
+  font-size: $font-size-xs;
+}
+
+.budgetCaveatTitle {
+  display: block;
+  margin-top: $spacing-xs;
+  font-size: $font-size-xs;
+  font-weight: 600;
+  color: $color-text-secondary;
+}
+
+.budgetCaveat {
+  display: block;
+  color: $color-text-tertiary;
+  font-size: 20rpx;
+  line-height: 1.6;
+}
+
+/* ── 风险矩阵 ── */
+
+.riskCard {
+  padding: $spacing-sm 0;
+  border-top: 1PX solid $color-divider;
+}
+
+.riskHead {
+  display: flex;
+  align-items: center;
+  gap: $spacing-xs;
+  margin-bottom: 4rpx;
+}
+
+.riskBadge {
+  flex: 0 0 auto;
+  padding: 2rpx $spacing-xs;
+  border-radius: $radius-xs;
+  font-size: 20rpx;
+  font-weight: 600;
+  border: 1PX solid transparent;
+}
+
+.riskBadge_high {
+  background: rgba(245, 63, 63, 0.1);
+  border-color: rgba(245, 63, 63, 0.35);
+  color: $color-error-strong;
+}
+
+.riskBadge_medium {
+  background: rgba(255, 125, 0, 0.1);
+  border-color: rgba(255, 125, 0, 0.35);
+  color: #a34d00;
+}
+
+.riskBadge_low {
+  background: $color-bg-page;
+  border-color: $color-border;
+  color: $color-text-secondary;
+}
+
+.riskTitle {
+  font-size: $font-size-sm;
+  font-weight: 600;
+  flex: 1;
+}
+
+.riskLine {
+  display: block;
+  color: $color-text-secondary;
+  font-size: $font-size-xs;
+  line-height: 1.6;
+}
+
+/* ── 行前清单 ── */
+
+.checkGroup {
+  margin-bottom: $spacing-xs;
+}
+
+.checkPhase {
+  display: block;
+  margin-bottom: 4rpx;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.checkItem {
+  @include hit-expand-min(44PX);
+  display: flex;
+  align-items: center;
+  gap: $spacing-xs;
+  padding: 4rpx 0;
+}
+
+.checkBox {
+  flex: 0 0 auto;
+  width: 36rpx;
+  font-size: $font-size-lg;
+  color: $color-text-tertiary;
+  line-height: 1;
+}
+
+.checkBoxOn {
+  color: $color-primary-strong;
+}
+
+.checkText {
+  flex: 1;
+  font-size: $font-size-sm;
+  line-height: 1.6;
+}
+
+.checkTextOn {
+  color: $color-text-tertiary;
+  text-decoration: line-through;
+}
+
+/* ── 数据口径 ── */
+
+.dataLine {
+  display: block;
+  color: $color-text-secondary;
+  font-size: $font-size-xs;
+  line-height: 1.7;
+}
+
+.dataMeta {
+  display: block;
+  margin-top: 4rpx;
+  color: $color-text-tertiary;
+  font-size: 20rpx;
+}
+
+.dataSubTitle {
+  display: block;
+  margin-top: $spacing-xs;
+  font-size: $font-size-xs;
+  font-weight: 600;
+  color: $color-text-secondary;
+}
+
+/* ── 操作区 ── */
+
+/* 出发日期（2026-12-03）：加入日历必须落到真实日期，不能让 7 月的行程写进今天。
+   输入形态与日历编辑面板一致（YYYY-MM-DD 文本框，双端通用、不引入新组件）。 */
+.startRow {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  margin-top: $spacing-md;
+}
+
+.startLabel {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+  white-space: nowrap;
+}
+
+.startInput {
+  flex: 1;
+  min-height: 44PX;
+  padding: 0 $spacing-sm;
+  border: 1PX solid $color-border;
+  border-radius: $radius-md;
+  background: $color-bg-card;
+  color: $color-text-primary;
+  font-size: $font-size-sm;
+  box-sizing: border-box;
+}
+
+.actions {
+  display: flex;
+  gap: $spacing-sm;
+  margin-top: $spacing-md;
+}
+
+.action {
+  flex: 1;
+  /* 44PX（大写）：命中下限是 CSS px。80rpx 在 375 视口只有 40px，差 4px 不达标。 */
+  min-height: 44PX;
+  border-radius: $radius-md;
+  /* 白字控件必须用**实心品牌底**，不能用 $color-primary：
+     #ff7a45 压白字只有 2.59:1（WCAG AA 需 4.5）。
+     取值链与 pages/mine 的 .orderRetry 同一范式：
+     深色 → --dm-brand-solid（theme.solid，6.92:1）；浅色 → --brand-strong（theme.strong，5.26:1）。 */
+  background: var(--dm-brand-solid, var(--brand-strong, #{$color-primary-strong}));
+  color: $color-text-white;
+  font-size: $font-size-sm;
+}
+
+.actionGhost {
+  flex: 1;
+  min-height: 44PX;
+  border-radius: $radius-md;
+  border: 1PX solid $color-border;
+  background: $color-bg-card;
+  color: $color-text-primary;
+  font-size: $font-size-sm;
+}
+
+/* ── 暗色模式（2026-11-20）──
+   main 在 028f238 落地了 .theme-dark 体系（--dm-* 令牌），本页写在那之前。
+   下面这几处是**写死**的浅色取值，不会随主题切换，深色下会失效（实测值）：
+     · $color-voice-bg（#fff3ec）：深色下是一块刺眼白贴片，
+       .tip 配 $color-text-primary（深色下 #f5efe7）只有 ≈1.05:1 —— 等于看不见；
+     · $color-error-strong（#c62828）：压深色卡底 2.70:1；
+     · #a34d00（中风险文字）：压深色卡底 2.48:1。
+   深色取值均实测 ≥4.5:1（由 verify-travel.mjs 的 B10 在真浏览器里复算）。 */
+.page:global(.theme-dark) {
+  .chipOn {
+    background: var(--dm-chip-bg, #2a251f);
+  }
+
+  .tip {
+    background: var(--dm-chip-bg, #2a251f);
+  }
+
+  .riskBadge_high {
+    background: rgba(245, 63, 63, 0.18);
+    border-color: rgba(245, 63, 63, 0.5);
+    color: var(--dm-danger-text, #ff8a80);
+  }
+
+  .riskBadge_medium {
+    background: rgba(255, 125, 0, 0.18);
+    border-color: rgba(255, 125, 0, 0.5);
+    color: #f5b95e;
+  }
+
+  .cardOn {
+    /* 浅色用的 rgba(0,0,0,0.06) 阴影在深色底上等于没有 */
+    box-shadow: 0 2rpx 10rpx rgba(0, 0, 0, 0.45);
+  }
+}

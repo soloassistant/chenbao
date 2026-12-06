@@ -116,15 +116,9 @@ const E = (
 export const FLOW_EDGES: FlowEdge[] = [
   // ── 今日层：晨报是总入口 ──
   E('briefing', 'library'),
-  E('briefing', 'learn'),
-  E('briefing', 'ledger'),
-  E('briefing', 'shopping'),
   E('briefing', 'calendar'),
-  E('briefing', 'inbox'),
-  E('briefing', 'search'),
-  E('briefing', 'sport'),
   E('briefing', 'trade'),
-  E('briefing', 'notify'),
+  E('briefing', 'inbox'),
 
   // ── 今日层：热点 → 学习（断点①）──
   E('library', 'learn'),
@@ -152,6 +146,7 @@ export const FLOW_EDGES: FlowEdge[] = [
   E('membership', 'mine'),
   E('sport', 'briefing'),
   E('trade', 'briefing'),
+  E('mine', 'search'),
   E('mine', 'learn'),
   E('mine', 'ledger'),
   E('mine', 'shopping'),
