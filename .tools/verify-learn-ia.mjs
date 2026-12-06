@@ -116,9 +116,16 @@ const activeShells = Object.keys(MERGED_SHELLS).filter((route) => {
 });
 
 // ① 导航页数 = 目标值
-const nav = LEARN_ROUTES.filter((r) => !activeShells.includes(r));
+// learnPlacement 是学习域路由，但**不在 flowMap 导航图**里（不是导航入口）；它属于「域内路由 ≠ 导航页」。
+// 显式登记，避免把「计数对了」当成「多出来的那页没问题」。
+const NON_NAV_LEARN = new Set(['pages/learnPlacement/index']);
+const nav = LEARN_ROUTES.filter((r) => !activeShells.includes(r) && !NON_NAV_LEARN.has(r));
+const omittedLearn = LEARN_ROUTES.filter((r) => !LEARN_FLOW_ROUTES.includes(r) && !activeShells.includes(r));
 const countOk = nav.length === EXPECTED_NAV_PAGES;
-t('学习域导航页数 = 目标值', countOk, `实有 ${nav.length}，目标 ${EXPECTED_NAV_PAGES}（已合并壳 ${activeShells.length}）`);
+t('学习域导航页数 = 目标值', countOk, `实有 ${nav.length}，目标 ${EXPECTED_NAV_PAGES}（已合并壳 ${activeShells.length}，域内非导航 ${omittedLearn.length}）`);
+t('学习域非导航路由已显式登记（learnPlacement）',
+  omittedLearn.every((r) => NON_NAV_LEARN.has(r)) && [...NON_NAV_LEARN].every((r) => LEARN_ROUTES.includes(r)),
+  `域内非导航=${omittedLearn.join(',')} | 登记=${[...NON_NAV_LEARN].join(',')}`);
 t('学习域导航页与 flowMap 学习节点一致（都从真值派生）',
   nav.slice().sort().join(',') === LEARN_FLOW_ROUTES.slice().sort().join(','),
   `app.config=${nav.join(',')} | flowMap=${LEARN_FLOW_ROUTES.join(',')}`);
