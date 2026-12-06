@@ -295,6 +295,25 @@ function LedgerPage() {
         if (!msg.includes('cancel')) console.warn('[LedgerPage] showActionSheet failed:', err);
         return;
       }
+      // 列口径确认（2026-12-05 补 D1）：导出前必须让用户看到「会拿到什么」。
+      // 原设计把说明常驻在导出入口旁（首屏 +30 字，账本页首屏本就超标）；
+      // 密度批次删掉说明后变成「口径只藏在代码里」—— 改成**在导出动作里披露**：
+      // 先选格式 → 按该格式显示列口径 → 确认后才导出；取消就不导出。
+      // 这样首屏不多一个字、不多一个可点，契约反而更靠近真正发生的那一刻。
+      let confirmed = false;
+      try {
+        const r = await Taro.showModal({
+          title: t('ledger.export'),
+          content: format === 'csv' ? t('ledger.exportColumnsHint') : t('ledger.exportJsonHint'),
+          confirmText: t('ledger.export'),
+          cancelText: t('common.cancel')
+        });
+        confirmed = !!r.confirm;
+      } catch (err) {
+        console.warn('[LedgerPage] showModal failed:', err);
+        return;
+      }
+      if (!confirmed) return;
       const result = await apiLedgerExport(format);
       if (result === 'ok') {
         Taro.showToast({

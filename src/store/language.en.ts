@@ -1161,7 +1161,8 @@ export const en: Record<LangKey, string> = {
   'ledger.catInUse': 'Cannot delete: this category has entries',
   'ledger.overDaily': 'Over daily budget (¥{amount})',
   'ledger.overMonthly': 'Over monthly budget (¥{amount})',
-  'ledger.exportColumnsHint': 'CSV columns: date, type, category, amount, note (plus id and createdAt)',
+  'ledger.exportColumnsHint': 'CSV columns: id, date, kind, categoryId, categoryName, amount, note, createdAt, externalId',
+  'ledger.exportJsonHint': 'JSON full data: app, schemaVersion, exportedAt, entries, categories, budget',
   /* 2026-11-27: ledger import + data source authorization */
   'ledgerImport.title': 'Import bills',
   'ledgerImport.intro': 'Accepts your own JSON/CSV export, and bill CSVs with common headers (Alipay/WeChat and the like). Files are parsed on this device only, never uploaded.',

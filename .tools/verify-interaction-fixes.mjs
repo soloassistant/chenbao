@@ -1268,14 +1268,65 @@ if (typeof feedMod.feedRetryDelay === 'function') {
     brief.includes('warnedNoTemplate') && brief.includes('SUBSCRIBE_TEMPLATE_ID 未配置'));
 }
 
-/* M71（2026-11-23）：账本导出必须在界面上写清列口径，不能只藏在代码里。 */
+/* M71（2026-11-23）：账本导出必须让用户看到「会拿到什么」，不能只藏在代码里。
+ * 2026-12-05 改判据（D1 修复）：密度批次把首屏的说明文案删掉后，旧判据只剩
+ * 「页面里出现过这句文案」—— 既不管文案说的是不是真的，也不管用户看不看得到。
+ * 于是拆成七件事同时成立才算过：
+ *   ① 导出动作里有确认环节（showModal 在 apiLedgerExport 之前）
+ *   ② 确认环节按格式显示各自的列口径（CSV / JSON）
+ *   ③ 取消确认就不导出
+ *   ④ 中文口径逐列覆盖**真实 CSV 表头**（表头从 ledgerExport.ts 派生，不手写）
+ *   ⑤ 英文口径逐列等于真实 CSV 表头
+ *   ⑥ JSON 口径覆盖真实载荷的每个顶层键
+ *   ⑦ 真实表头可从源码读到（④⑤⑥ 的派生前提）
+ * 口径文案若与代码脱节（多列/漏列），④⑤⑥ 会直接红 —— 这正是旧判据查不出的那类假话
+ * （实测旧文案只列了 7 个名字里的 5 个，还把 categoryId/categoryName 两列说成「分类」）。
+ */
 {
   const page = read('src/pages/ledger/index.tsx');
   const zh = read('src/store/language.ts');
-  ok('M71a 导出入口旁有列口径说明', page.includes("t('ledger.exportColumnsHint')"));
-  ok('M71b 说明覆盖 CSV 主要列（日期/类型/分类/金额/备注）',
-    ['日期', '收支类型', '分类', '金额', '备注'].every((w) => zh.includes(w)) &&
-      zh.includes("'ledger.exportColumnsHint'"));
+  const en = read('src/store/language.en.ts');
+  const exp = read('src/utils/ledgerExport.ts');
+
+  const modalAt = page.indexOf('Taro.showModal');
+  const exportAt = page.indexOf('apiLedgerExport(format)');
+  const cancelAt = page.search(/if \(!\s*[\w.]*confirm[\w.]*\)\s*return;/i);
+  const specRegion = page.slice(Math.max(modalAt, 0), exportAt);
+
+  ok('M71a 导出前有列口径确认环节（showModal 在真正导出之前）', modalAt > 0 && exportAt > modalAt);
+  ok('M71b 确认环节按格式显示各自的列口径',
+    /exportColumnsHint/.test(specRegion) && /exportJsonHint/.test(specRegion));
+  ok('M71c 取消确认就不导出', cancelAt > 0 && cancelAt < exportAt);
+
+  // ④⑤⑥ 列口径必须与真实代码一致 —— 表头与载荷键全部从源码派生，不手写
+  const headerM = /const CSV_HEADER = '([^']+)'/.exec(exp);
+  const header = headerM ? headerM[1].split(',') : [];
+  const zhTokens = {
+    id: 'id',
+    date: '日期',
+    kind: '收支类型',
+    categoryId: 'categoryId',
+    categoryName: 'categoryName',
+    amount: '金额',
+    note: '备注',
+    createdAt: '创建时间',
+    externalId: 'externalId'
+  };
+  const zhCopy = (/'ledger\.exportColumnsHint': '([^']*)'/.exec(zh) || [])[1] || '';
+  const enCols = ((/'ledger\.exportColumnsHint': 'CSV columns: ([^']*)'/.exec(en) || [])[1] || '')
+    .split(',')
+    .map((s) => s.trim());
+  const payloadBlock = ((/const payload = \{([\s\S]{0,400}?)\n  \};/.exec(exp) || [])[1] || '');
+  const payloadKeys = [...payloadBlock.matchAll(/^\s*([A-Za-z][A-Za-z0-9]*)\s*[,:]/gm)].map((m) => m[1]);
+  const jsonZhCopy = (/'ledger\.exportJsonHint': '([^']*)'/.exec(zh) || [])[1] || '';
+
+  ok('M71d CSV 表头可从 ledgerExport.ts 读到（派生前提）', header.length > 0);
+  ok('M71e 中文列口径逐列覆盖真实 CSV 表头',
+    header.length > 0 && header.every((c) => zhCopy.includes(zhTokens[c] || c)));
+  ok('M71f 英文列口径逐列等于真实 CSV 表头',
+    enCols.length === header.length && enCols.every((c, i) => c === header[i]));
+  ok('M71g JSON 列口径覆盖真实载荷的每个顶层键',
+    payloadKeys.length > 0 && payloadKeys.every((k) => jsonZhCopy.includes(k)));
 }
 
 /* M72（2026-11-23）：浏览器门禁自身不能挂死。

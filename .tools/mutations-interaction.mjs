@@ -211,5 +211,46 @@ export default [
       from: "'items（该组下的资讯条目，每条含 text ≤40 字、source，以及 ref 填该条依据的素材编号（1-' + LLM_MATERIAL_WINDOW + '）——与 ① 的 items 同一套编号）。'",
       to: "'items（该组下的资讯条目，每条含 text ≤40 字与 source）。'",
       cmd: 'node .tools/verify-interaction-fixes.mjs'
+    },
+    {
+      // M71 组（2026-12-05 补 D1）：导出前的列口径确认被去掉 ⇒ 用户拿到的文件里有哪些列，
+      // 仍然只写在代码里（旧文案首屏常驻说明被密度批次删掉后，这是最后的兜底）
+      label: '导出前的列口径确认被删掉（口径只藏在代码里）',
+      file: 'src/pages/ledger/index.tsx',
+      from: 'const r = await Taro.showModal({',
+      to: 'const r = await Taro.showActionSheet({',
+      cmd: 'node .tools/verify-interaction-fixes.mjs'
+    },
+    {
+      // M71 组：用户点了「取消」也照样导出 ⇒ 等于没有确认环节
+      label: '取消列口径确认也照样导出（用户没看见口径就拿到文件）',
+      file: 'src/pages/ledger/index.tsx',
+      from: 'if (!confirmed) return;',
+      to: 'if (false) return;',
+      cmd: 'node .tools/verify-interaction-fixes.mjs'
+    },
+    {
+      // M71 组：中文口径漏列 ⇒ 用户以为 CSV 里没有这一列（口径比真实表头少 ⇒ 说错话）
+      label: '中文列口径漏掉 externalId（用户以为 CSV 没有这一列）',
+      file: 'src/store/language.ts',
+      from: '、创建时间、外部流水号（externalId）',
+      to: '、创建时间',
+      cmd: 'node .tools/verify-interaction-fixes.mjs'
+    },
+    {
+      // M71 组：英文口径少一列 ⇒ 中英口径与真实表头对不上
+      label: '英文列口径少列 categoryName（口径与真实表头对不上）',
+      file: 'src/store/language.en.ts',
+      from: 'CSV columns: id, date, kind, categoryId, categoryName, amount, note, createdAt, externalId',
+      to: 'CSV columns: id, date, kind, categoryId, amount, note, createdAt, externalId',
+      cmd: 'node .tools/verify-interaction-fixes.mjs'
+    },
+    {
+      // M71 组：JSON 口径漏掉预算 ⇒ 用户以为导出不含预算数据
+      label: 'JSON 列口径漏掉 budget（用户以为导出不含预算）',
+      file: 'src/store/language.ts',
+      from: '、budget（预算）',
+      to: '、预算',
+      cmd: 'node .tools/verify-interaction-fixes.mjs'
     }
   ];
