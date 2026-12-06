@@ -280,11 +280,123 @@
     overflow: hidden;
   }
 
-  .panelTitle {
+  .panelTitleRow {
+    display: flex;
+    align-items: center;
+    gap: 4PX;
     padding: 8PX 10PX 4PX;
+  }
+
+  .panelTitle {
+    flex: 1 1 auto;
     font-size: 11PX;
     color: var(--t-text-dim);
     letter-spacing: 1PX;
+  }
+
+  // 自选管理入口（添加/删除/清空的唯一开关）：默认只占 1 个可点，管理态才展开编辑区
+  .wlManage {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44PX;
+    min-height: 44PX;
+    padding: 0 10PX;
+    border-radius: 3PX;
+    font-size: 11PX;
+    color: var(--t-gold);
+    border: 1PX solid transparent;
+    cursor: pointer;
+  }
+
+  .wlManageActive {
+    color: var(--t-text);
+    border-color: var(--t-border);
+    background: var(--t-panel-deep);
+  }
+
+  .wlEmpty {
+    padding: 12PX 10PX;
+    font-size: 11PX;
+    line-height: 1.6;
+    color: var(--t-text-dim);
+  }
+
+  .wlDown {
+    display: flex;
+    align-items: center;
+    gap: 6PX;
+    padding: 6PX 10PX;
+    border-bottom: 1PX solid var(--t-line);
+  }
+
+  .wlDownText {
+    flex: 1 1 auto;
+    font-size: 10PX;
+    line-height: 1.5;
+    color: var(--t-down);
+  }
+
+  .wlRetry {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44PX;
+    min-height: 44PX;
+    font-size: 11PX;
+    color: var(--t-gold);
+    cursor: pointer;
+  }
+
+  .wlEdit {
+    flex: 0 0 auto;
+    border-top: 1PX solid var(--t-line);
+    padding: 8PX 10PX;
+  }
+
+  .wlInputRow {
+    display: flex;
+    align-items: center;
+    gap: 6PX;
+  }
+
+  .wlInput {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 44PX;
+    padding: 0 10PX;
+    border: 1PX solid var(--t-border);
+    border-radius: 3PX;
+    background: var(--t-bg);
+    color: var(--t-text);
+    font-size: 12PX;
+  }
+
+  .wlAddBtn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44PX;
+    min-height: 44PX;
+    padding: 0 10PX;
+    border-radius: 3PX;
+    border: 1PX solid var(--t-gold);
+    color: var(--t-gold);
+    font-size: 11PX;
+    cursor: pointer;
+  }
+
+  .wlClearBtn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 8PX;
+    min-height: 44PX;
+    border-radius: 3PX;
+    border: 1PX solid var(--t-border);
+    color: var(--t-down);
+    font-size: 11PX;
+    cursor: pointer;
   }
 
   .wlTabs {
@@ -324,12 +436,11 @@
 
   .wlRow {
     display: grid;
-    grid-template-columns: 1fr 64PX;
+    grid-template-columns: 1fr 64PX auto;
     align-items: center;
     gap: 6PX;
     padding: 6PX 10PX;
     border-bottom: 1PX solid var(--t-line);
-    cursor: pointer;
   }
 
   .wlRowActive {
@@ -478,6 +589,7 @@
 
   .cfgRow {
     display: flex;
+    flex-wrap: wrap;
     gap: 3PX;
     align-items: center;
   }

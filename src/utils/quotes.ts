@@ -129,3 +129,13 @@ export function removeFromWatchlist(code: string): string[] {
   }
   return list;
 }
+
+/** 清空自选。合规文档承诺「可逐条删除」，整组删除同样要真的可操作。 */
+export function clearWatchlist(): string[] {
+  try {
+    Taro.setStorageSync(WATCHLIST_KEY, []);
+  } catch (err) {
+    console.error('[quotes] clear watchlist failed:', err);
+  }
+  return [];
+}

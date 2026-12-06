@@ -46,6 +46,17 @@ import {
   type Timeframe
 } from '@/utils/marketSim';
 import { fetchRealQuotes, feedRetryDelay, FEED_SYMBOL_MAP } from '@/utils/marketFeed';
+import { cloudSyncReady, syncNow } from '@/services/cloudSync';
+import {
+  addToWatchlist,
+  clearWatchlist,
+  fetchQuotes,
+  getWatchlist,
+  normalizeStockCode,
+  removeFromWatchlist,
+  WATCHLIST_MAX,
+  type StockQuote
+} from '@/utils/quotes';
 import styles from './index.module.scss';
 
 const isH5 = process.env.TARO_ENV === 'h5';
@@ -56,15 +67,12 @@ const TICK_MS = 1000;
 // 腾讯免密接口按次计费，正常节奏保持 10s；连续失败才按退避档位拉长。
 const AX_W = 56; // 右侧价格轴宽（px）
 const TIME_H = 18; // 底部时间轴高（px）
-const SPARK_LEN = 40; // 自选迷你走势的收盘根数
 
 const FX_CURRENCIES = ['USD', 'CNH', 'EUR', 'JPY'];
-const WATCH_CATS = ['all', 'gold', 'forex'] as const;
 const TOOL_TABS = ['calc', 'sizing', 'fx'] as const;
 
 type Indicator = 'rsi' | 'macd';
 type ToolTab = (typeof TOOL_TABS)[number];
-type WatchCat = (typeof WATCH_CATS)[number];
 
 /* ============================ 图表模型（渲染期纯计算） ============================ */
 
@@ -261,13 +269,37 @@ function TradePage() {
 
   /* ---------- 交互状态 ---------- */
   const [selected, setSelected] = useState('XAUUSD');
-  const [watchCat, setWatchCat] = useState<WatchCat>('all');
   const [tf, setTf] = useState<Timeframe>('M5');
   const [count, setCount] = useState(120);
   const [page, setPage] = useState(0); // 0 = 最新一页
   const [indicator, setIndicator] = useState<Indicator>('rsi');
   // 图表设置（根数 + 指标）收进单一入口：首屏只保留 1 个触发按钮，展开态才出现两组选项
   const [cfgOpen, setCfgOpen] = useState(false);
+
+  /* ---------- 自选股（A-01 下沉落点：晨报不再承载，统一由本页管理） ----------
+     列表存腾讯归一代码（utils/quotes.ts 是唯一写入方，已进 SYNC_KEYS 跨设备同步）。
+     行情来自腾讯公开接口；拉取失败必须显式提示，不能把「没拉到」画成空列表。 */
+  const [watchCodes, setWatchCodes] = useState<string[]>([]);
+  const [quotes, setQuotes] = useState<StockQuote[]>([]);
+  const [wlOpen, setWlOpen] = useState(false); // 管理态：只有这里才出现 ✕/输入/清空
+  const [wlInput, setWlInput] = useState('');
+  const [wlBusy, setWlBusy] = useState(false);
+  const [wlDown, setWlDown] = useState(false);
+  const [wlNonce, setWlNonce] = useState(0); // 行情失败时的重试钥匙
+
+  const loadWatchlist = useCallback(async (): Promise<void> => {
+    const codes = getWatchlist();
+    setWatchCodes(codes);
+    if (codes.length === 0) {
+      setQuotes([]);
+      setWlDown(false);
+      return;
+    }
+    const qs = await fetchQuotes(codes);
+    setQuotes(qs);
+    // fetchQuotes 失败返回 []；有代码却一条行情都没有 ⇒ 明确报不可用
+    setWlDown(qs.length === 0);
+  }, []);
 
   // 底部工具
   const [tool, setTool] = useState<ToolTab>('calc');
@@ -293,8 +325,24 @@ function TradePage() {
     document.addEventListener('visibilitychange', sync);
     return () => document.removeEventListener('visibilitychange', sync);
   }, []);
-  useDidShow(() => setRunning(true));
+  useDidShow(() => {
+    setRunning(true);
+    // 从别的页面/后台回来时重读自选（列表可能被删除或跨设备更新）
+    if (isH5) void loadWatchlist();
+  });
   useDidHide(() => setRunning(false));
+
+  /* ---------- 自选股加载：首屏 + 云端恢复后各读一次 ----------
+     云端恢复晚于首屏（与 2026-11-03 自选股 P0 次因同一事故）：挂载时读到的可能
+     是旧/空值，必须等 cloudSyncReady 后再读一次，否则「明明有自选却显示空」。 */
+  useEffect(() => {
+    if (!isH5) return;
+    void loadWatchlist();
+    void cloudSyncReady().then(() => {
+      void loadWatchlist();
+    });
+  }, [loadWatchlist, wlNonce]);
+
   useEffect(() => {
     if (!isH5 || !running || docHidden || !eng) return;
     const timer = setInterval(() => {
@@ -324,12 +372,12 @@ function TradePage() {
       timer = setTimeout(() => void pull(), feedRetryDelay(fails));
     };
     const pull = async (): Promise<void> => {
-      const quotes = await fetchRealQuotes(Object.values(FEED_SYMBOL_MAP));
+      const realQuotes = await fetchRealQuotes(Object.values(FEED_SYMBOL_MAP));
       if (!alive) return;
       let applied = false;
-      if (quotes) {
+      if (realQuotes) {
         for (const [sym, code] of Object.entries(FEED_SYMBOL_MAP)) {
-          const q = quotes[code];
+          const q = realQuotes[code];
           if (!q) continue;
           const nowMs = Date.now();
           if (!realAnchorDoneRef.current) {
@@ -364,6 +412,65 @@ function TradePage() {
     setFeedRetryNonce((n) => n + 1);
   };
 
+  /* ---------- 自选股：添加 / 删除单条 / 清空 ---------- */
+  const handleAddWatch = async (): Promise<void> => {
+    if (wlBusy) return;
+    const code = normalizeStockCode(wlInput);
+    if (!code) {
+      Taro.showToast({ title: t('trade.wlBadCode'), icon: 'none' });
+      return;
+    }
+    if (watchCodes.includes(code)) {
+      Taro.showToast({ title: t('trade.wlDup'), icon: 'none' });
+      return;
+    }
+    setWlBusy(true);
+    const verified = await fetchQuotes([code]);
+    setWlBusy(false);
+    if (verified.length === 0) {
+      // 归一通过但拉不到行情 = 代码不存在（或接口/网络故障）。不猜是哪种，统一如实说。
+      Taro.showToast({ title: t('trade.wlNotFound'), icon: 'none' });
+      return;
+    }
+    const next = addToWatchlist(code);
+    if (next === null) {
+      // 已满上限：如实提示，不静默吞掉（静默 = 假成功，刷新后消失）
+      Taro.showToast({ title: t('trade.wlFull', { max: WATCHLIST_MAX }), icon: 'none' });
+      return;
+    }
+    setWatchCodes(next);
+    setWlInput('');
+    const qs = await fetchQuotes(next);
+    setQuotes(qs);
+    setWlDown(qs.length === 0);
+  };
+
+  const handleRemoveWatch = (code: string): void => {
+    const next = removeFromWatchlist(code);
+    setWatchCodes(next);
+    setQuotes((prev) => prev.filter((q) => q.code !== code));
+    // ✕ 只在管理态出现；删一条后自动退出，避免误删下一条
+    setWlOpen(false);
+    // 删最后一条必须显式推空数组，否则云端旧值会把删掉的股票「复活」
+    void syncNow(next.length === 0 ? ['watchlist'] : []);
+  };
+
+  const handleClearWatch = async (): Promise<void> => {
+    const res = await Taro.showModal({
+      title: t('trade.wlClearTitle'),
+      content: t('trade.wlClearBody'),
+      confirmText: t('trade.wlClearOk'),
+      cancelText: t('trade.wlCancel')
+    });
+    if (!res.confirm) return;
+    clearWatchlist();
+    setWatchCodes([]);
+    setQuotes([]);
+    setWlDown(false);
+    setWlOpen(false);
+    void syncNow(['watchlist']);
+  };
+
   /* ---------- 派生数值（每 tick 重算；都从引擎读，不在 state 里存副本） ---------- */
   const selDef = SYMBOLS.find((d) => d.symbol === selected) ?? SYMBOLS[0];
   const spot = eng ? eng.symbols[selected].spot : selDef.basePrice;
@@ -383,13 +490,11 @@ function TradePage() {
   /* ---------- refs：画布容器 / 颜色 / 光标 / 绘制期快照 ---------- */
   const rootRef = useRef<HTMLElement | null>(null);
   const chartBoxRef = useRef<HTMLElement | null>(null);
-  const sparkRefs = useRef<Map<string, HTMLElement>>(new Map());
-  // 三个独立画布仓：主图底层 / 主图 overlay / 侧栏小图 —— overlay 与底层
+  // 两个独立画布仓：主图底层 / 主图 overlay —— overlay 与底层
   // 必须是两块物理画布（mousemove 只重绘 overlay，tick 才重绘底层），
   // 若共用仓会拿到同一块 canvas，clearRect 会把蜡烛图整个擦掉。
   const baseStore = useRef<Map<HTMLElement, HTMLCanvasElement>>(new Map());
   const overlayStore = useRef<Map<HTMLElement, HTMLCanvasElement>>(new Map());
-  const sideStore = useRef<Map<HTMLElement, HTMLCanvasElement>>(new Map());
   const colorsRef = useRef<ColorMap>({});
   // 图表绘制回调刻意用空依赖（走 ref 取值），水印文字也走 ref 以便语言切换后生效
   const simWatermarkRef = useRef(t('trade.simWatermark'));
@@ -413,10 +518,9 @@ function TradePage() {
     setTick((v) => v + 1); // 颜色就位后触发一次绘制
     const base = baseStore.current;
     const overlay = overlayStore.current;
-    const side = sideStore.current;
     return () => {
       document.body.classList.remove('trade-terminal');
-      for (const store of [base, overlay, side]) {
+      for (const store of [base, overlay]) {
         store.forEach((canvas) => canvas.remove());
         store.clear();
       }
@@ -728,45 +832,12 @@ function TradePage() {
     }
   }, [t]);
 
-  /* ---------- 绘制：自选迷你走势 ---------- */
-  const drawSideCanvases = useCallback(() => {
-    if (!isH5 || !eng) return;
-    const c = colorsRef.current;
-    if (!c.bg) return;
-    // 自选迷你走势（近 SPARK_LEN 根 M5 收盘）
-    for (const def of SYMBOLS) {
-      const box = sparkRefs.current.get(def.symbol);
-      if (!box) continue;
-      const canvas = ensureCanvas(box, sideStore.current);
-      const rect = box.getBoundingClientRect();
-      const ctx = canvas && fitCanvas(canvas, rect.width, rect.height);
-      if (!ctx) continue;
-      ctx.clearRect(0, 0, rect.width, rect.height);
-      const closes = closesOf(eng.symbols[def.symbol].series.M5).slice(-SPARK_LEN);
-      if (closes.length < 2) continue;
-      let min = Math.min(...closes);
-      let max = Math.max(...closes);
-      if (max - min < 1e-9) max = min + 1e-9;
-      ctx.strokeStyle = closes[closes.length - 1] >= closes[0] ? c.up : c.down;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      closes.forEach((v, i) => {
-        const x = (i / (closes.length - 1)) * rect.width;
-        const y = rect.height - 1 - ((v - min) / (max - min)) * (rect.height - 2);
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      });
-      ctx.stroke();
-    }
-  }, [eng]);
-
   /* ---------- 模型变化 → 重绘底层与 overlay ---------- */
   useEffect(() => {
     if (!isH5) return;
     drawBase();
     drawOverlay();
-    drawSideCanvases();
-  }, [drawBase, drawOverlay, drawSideCanvases, chartModel, tick]);
+  }, [drawBase, drawOverlay, chartModel, tick]);
 
   /* 只读调试句柄：供 .tools/cdp-probe.mjs --expr 做渲染态探针（K线数/翻页/报价）。
      只暴露快照读取，不暴露任何改状态的能力。 */
@@ -795,7 +866,6 @@ function TradePage() {
     const onResize = (): void => {
       drawBase();
       drawOverlay();
-      drawSideCanvases();
     };
     box.addEventListener('mousemove', onMove);
     box.addEventListener('mouseleave', onLeave);
@@ -805,7 +875,7 @@ function TradePage() {
       box.removeEventListener('mouseleave', onLeave);
       window.removeEventListener('resize', onResize);
     };
-  }, [drawOverlay, drawBase, drawSideCanvases]);
+  }, [drawOverlay, drawBase]);
 
   /* ---------- 键盘 ← → 翻页（IME 让路：isComposing / keyCode 229 / 'Process'） ---------- */
   const pageMaxRef = useRef(1);
@@ -882,9 +952,7 @@ function TradePage() {
   }
   if (!eng) return null;
 
-  const watchList = SYMBOLS.filter(
-    (d) => watchCat === 'all' || d.category === watchCat
-  );
+  const quoteByCode = new Map(quotes.map((q) => [q.code, q]));
   const clock = fmtClock(eng.lastTickAt);
 
   return (
@@ -956,52 +1024,90 @@ function TradePage() {
         </View>
       </View>
 
-      {/* ===== 左栏：自选行情 ===== */}
+      {/* ===== 左栏：自选行情（A-01 从晨报下沉到本页） ===== */}
       <View className={styles.leftPanel}>
-        <View className={styles.panelTitle}>{t('trade.watchlist')}</View>
-        <View className={styles.wlTabs}>
-          {WATCH_CATS.map((cat) => (
-            <View
-              key={cat}
-              className={classnames(styles.wlTab, watchCat === cat && styles.wlTabActive)}
-              onClick={() => setWatchCat(cat)}
-            >
-              {t(`trade.cat.${cat}`)}
+        <View className={styles.panelTitleRow}>
+          <Text className={styles.panelTitle}>{t('trade.watchlist')}</Text>
+          <View
+            className={classnames(styles.wlManage, wlOpen && styles.wlManageActive)}
+            onClick={() => setWlOpen((v) => !v)}
+          >
+            <Text>{t(wlOpen ? 'trade.wlDone' : 'trade.wlManage')}</Text>
+          </View>
+        </View>
+        {/* 有代码却拉不到行情：明确报不可用，而不是画一个看起来「没有数据」的空列表 */}
+        {watchCodes.length > 0 && wlDown ? (
+          <View className={styles.wlDown}>
+            <Text className={styles.wlDownText}>{t('trade.wlDown')}</Text>
+            <View className={styles.wlRetry} onClick={() => setWlNonce((n) => n + 1)}>
+              <Text>{t('trade.wlRetry')}</Text>
             </View>
-          ))}
-        </View>
-        <View className={styles.wlList}>
-          {watchList.map((def) => {
-            const s = eng.symbols[def.symbol];
-            const chg = s.prevClose > 0 ? ((s.spot - s.prevClose) / s.prevClose) * 100 : 0;
-            return (
-              <View
-                key={def.symbol}
-                className={classnames(styles.wlRow, selected === def.symbol && styles.wlRowActive)}
-                onClick={() => setSelected(def.symbol)}
-              >
-                <View>
-                  <View className={styles.wlName}>{uiLang === 'en' ? def.nameEn : def.nameZh}</View>
-                  <View className={styles.wlSym}>{def.symbol}</View>
+          </View>
+        ) : null}
+        {watchCodes.length === 0 ? (
+          <View className={styles.wlEmpty}>
+            <Text>{t('trade.wlEmpty')}</Text>
+          </View>
+        ) : (
+          <View className={styles.wlList}>
+            {watchCodes.map((code) => {
+              const q = quoteByCode.get(code);
+              const chg = q ? q.changePct : 0;
+              return (
+                <View key={code} className={styles.wlRow}>
+                  <View>
+                    <View className={styles.wlName}>{q ? q.name : code}</View>
+                    <View className={styles.wlSym}>{code}</View>
+                  </View>
+                  <View className={styles.wlRight}>
+                    {q ? (
+                      <>
+                        <Text className={classnames(styles.wlPrice, chg >= 0 ? styles.up : styles.down)}>
+                          {q.price.toFixed(2)}
+                        </Text>
+                        <Text className={classnames(styles.wlChange, chg >= 0 ? styles.up : styles.down)}>
+                          {fmtPct(chg)}
+                        </Text>
+                      </>
+                    ) : (
+                      <Text className={styles.wlChange}>{t('trade.wlNoQuote')}</Text>
+                    )}
+                  </View>
+                  {wlOpen ? (
+                    <Text
+                      className='watch-remove-btn'
+                      style={{ minWidth: 44, minHeight: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--t-text-dim)' }}
+                      onClick={() => handleRemoveWatch(code)}
+                    >
+                      ✕
+                    </Text>
+                  ) : null}
                 </View>
-                <View
-                  ref={(el) => {
-                    if (el) sparkRefs.current.set(def.symbol, el as HTMLElement);
-                  }}
-                  className={styles.wlSpark}
-                />
-                <View className={styles.wlRight}>
-                  <Text className={classnames(styles.wlPrice, chg >= 0 ? styles.up : styles.down)}>
-                    {s.spot.toFixed(def.digits)}
-                  </Text>
-                  <Text className={classnames(styles.wlChange, chg >= 0 ? styles.up : styles.down)}>
-                    {fmtPct(chg)}
-                  </Text>
-                </View>
+              );
+            })}
+          </View>
+        )}
+        {wlOpen ? (
+          <View className={styles.wlEdit}>
+            <View className={styles.wlInputRow}>
+              <Input
+                className={styles.wlInput}
+                value={wlInput}
+                maxlength={12}
+                placeholder={t('trade.wlPlaceholder')}
+                onInput={(e) => setWlInput(e.detail.value)}
+              />
+              <View className={styles.wlAddBtn} onClick={() => void handleAddWatch()}>
+                <Text>{wlBusy ? t('common.loading') : t('trade.wlAdd')}</Text>
               </View>
-            );
-          })}
-        </View>
+            </View>
+            {watchCodes.length > 0 ? (
+              <View className={styles.wlClearBtn} onClick={() => void handleClearWatch()}>
+                <Text>{t('trade.wlClear')}</Text>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
       </View>
 
       {/* ===== 中栏：三窗格图表 ===== */}
@@ -1031,6 +1137,21 @@ function TradePage() {
             </View>
             {cfgOpen ? (
               <View className={styles.cfgPanel}>
+                {/* 图表标的：自选列表改为用户的股票后，模拟标的（黄金/外汇）从设置里切换 */}
+                <View className={styles.cfgRow}>
+                  {SYMBOLS.map((d) => (
+                    <View
+                      key={d.symbol}
+                      className={classnames(styles.ctBtn, selected === d.symbol && styles.ctBtnActive)}
+                      onClick={() => {
+                        setSelected(d.symbol);
+                        setPage(0);
+                      }}
+                    >
+                      {d.symbol}
+                    </View>
+                  ))}
+                </View>
                 <View className={styles.cfgRow}>
                   {BAR_COUNTS.map((n) => (
                     <View
