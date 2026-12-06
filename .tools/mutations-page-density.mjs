@@ -2,10 +2,11 @@
  * mutations-page-density.mjs —— 证明 verify-page-density.mjs 的判定有判别力。
  *
  * 密度门禁读的是数据夹具 docs/ia-target.json（纯静态口径判定），所以大部分变异点在夹具本身：
- * 这里改坏数据，门禁必须变红；改不红就说明判据是摆设。三条分别对应真实可能犯的错：
+ * 这里改坏数据，门禁必须变红；改不红就说明判据是摆设。四条分别对应真实可能犯的错：
  *   1. 某页首屏被塞爆（可点暴涨）却仍判「达标」；
  *   2. 把某页字数基线改大（记录值被放宽）却没人发现；
- *   3. 新页例外删掉理由（例外失去可核查性）却照样放行。
+ *   3. 新页例外删掉理由（例外失去可核查性）却照样放行；
+ *   4. 已登记棘轮的上限被悄悄抬高（账本 15 → 16）却仍判「存量登记」。
  *
  * 另外两条（⑥⑦）直接改**门禁源码的判据**，cmd 也指向门禁自身并吃最小夹具：
  *   - ⑥ 预算比较被改坏（超标页不再判红）；
@@ -24,10 +25,10 @@ export default [
     cmd: 'node .tools/verify-page-density.mjs'
   },
   {
-    label: '把 trade 页字数基线改大（120 → 260）仍判达标',
+    label: '把 trade 页字数基线改大（180 → 260）仍判达标',
     file: 'docs/ia-target.json',
-    from: '"pages/trade/index": { "chars390": 160, "clickables390": 15',
-    to: '"pages/trade/index": { "chars390": 260, "clickables390": 15',
+    from: '"pages/trade/index": { "chars390": 180, "clickables390": 11',
+    to: '"pages/trade/index": { "chars390": 260, "clickables390": 11',
     cmd: 'node .tools/verify-page-density.mjs'
   },
   {
