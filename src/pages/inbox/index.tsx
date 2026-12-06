@@ -250,6 +250,7 @@ function InboxPage() {
     if (extracting) return;
     setExtracting(true);
     setImageReadFailed(0);
+    const startedAt = Date.now();
     try {
       const picked = images.length > 0 ? await imagesToBase64() : { list: [], failed: 0 };
       const imagePayload = picked.list;
@@ -262,6 +263,8 @@ function InboxPage() {
       const result = await apiExtract({ content: text, images: imagePayload });
       // 只记录条数等元信息：完整结果含会议、约定、账单等隐私，禁止进日志
       console.info('[InboxPage] extract done:', {
+        ok: true,
+        ms: Date.now() - startedAt,
         events: result.events.length,
         todos: result.todos.length,
         bills: result.bills?.length || 0,
@@ -333,7 +336,16 @@ function InboxPage() {
         )
       );
     } catch (err) {
-      console.error('[InboxPage] extract failed:', err);
+      const errCode = err instanceof AiSchemaError ? 'schema_invalid' : 'request_failed';
+      // 错误对象可能夹带响应体/上下文，整包打印有内容外泄风险：
+      // 只留阶段、错误码、耗时与条数，保证可定位但不含数据本身。
+      console.error('[InboxPage] extract failed:', {
+        stage: 'extract',
+        code: errCode,
+        ms: Date.now() - startedAt,
+        images: images.length,
+        textChars: text.length
+      });
       // 旧结果卡不会自己消失（0 条时也不清空草稿，那是对的），所以必须标明「这是上一次的」。
       // 只弹 toast 的话，1.5 秒后屏幕上只剩一份看起来全新的旧结果，用户会照着它点确认入库。
       setParseFailedAt(dayjs().format('HH:mm'));

@@ -84,7 +84,14 @@ const SCOPE = {
   collection: resultLike.collection,
   evt: eventLike,
   todo: todoLike,
-  res: { saved: 1, title: marker.title, summary: marker.summary, note: marker.note }
+  res: { saved: 1, title: marker.title, summary: marker.summary, note: marker.note },
+  // 2026-12-06（P0-2 补强）：错误日志改成「阶段 + 错误码 + 耗时 + 输入条数」，
+  // 只读 text/images 的 length 是安全的；作用域补上这几个标识符，
+  // 让真打内容仍能命中哨兵，同时 length 不会被误判成未定义。
+  startedAt: 123,
+  errCode: 'request_failed',
+  text: marker.text,
+  images: [marker.url]
 };
 const ROOTS = Object.keys(SCOPE);
 const ROOT_RE = new RegExp(`\\b(${ROOTS.join('|')})\\b`);
