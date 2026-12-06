@@ -558,8 +558,9 @@ if (skippedLive.length) {
 }
 // 产物类门禁也必须在"未跑"里显式出现，否则会从摘要里静默消失（等于假装跑过）
 for (const [k, why] of ARTIFACT) console.log(`未跑（需新鲜产物，--only=${k.replace('verify:', '')} 可单独跑）：${k} —— ${why}`);
-const covered = allVerify.filter((k) => !SELF.has(k)).length;
-console.log(`入口普查：package.json 里 ${allVerify.length} 个门禁入口（verify:*/audit:*/无前缀，本次覆盖 ${covered} 个，自身 1 个）`);
+// 入口普查用「实际执行数」而不是 allVerify 全集：--only 与默认排除组（浏览器/变异/外网/产物）
+// 都不在本次跑，之前写全集会让摘要与实跑对不上（实测 142 vs 113）。
+console.log(`入口普查：package.json 里 ${allVerify.length} 个门禁入口（verify:*/audit:*/无前缀，本次实际执行 ${total} 个，自身 1 个）`);
 console.log(line);
 
 process.exit(badN === 0 && staleTables.length === 0 ? 0 : 1);

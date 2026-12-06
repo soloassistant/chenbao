@@ -25,10 +25,10 @@ export default [
     cmd: 'node .tools/verify-page-density.mjs'
   },
   {
-    label: '把 trade 页字数基线改大（180 → 260）仍判达标',
+    label: '把 prefs 页字数基线改大（179 → 260）仍判达标',
     file: 'docs/ia-target.json',
-    from: '"pages/trade/index": { "chars390": 180, "clickables390": 11',
-    to: '"pages/trade/index": { "chars390": 260, "clickables390": 11',
+    from: '"pages/prefs/index": { "chars390": 179, "clickables390": 11',
+    to: '"pages/prefs/index": { "chars390": 260, "clickables390": 11',
     cmd: 'node .tools/verify-page-density.mjs'
   },
   {

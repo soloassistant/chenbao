@@ -276,7 +276,7 @@
       "pages/ledger/index": { "chars390": 174, "clickables390": 15, "clickablesTotal390": 21, "screens390": 1.6, "pageChars390": 233, "small390": 4, "tiny390": 0, "contrastFail390": 3, "chars320": 210, "clickables320": 9, "screens320": 2.1, "source": "real-capture 2026-12-06 @7073e6b；长说明移入导出确认弹窗 ⇒ 263→174 字、pageChars 317→233；新增分类导出 + 3 条账目行删除入口 ⇒ 首屏 10→15 点（超默认 12，已登记棘轮与变异）。320 列未重采，沿用旧值。" },
       "pages/shopping/index": { "chars390": 246, "clickables390": 17, "clickablesTotal390": 17, "screens390": 1, "pageChars390": 227, "small390": 11, "tiny390": 5, "contrastFail390": 2, "chars320": 173, "clickables320": 16, "screens320": 1, "source": "fixture/demo（尚未真实采集）｜session capture" },
       "pages/sxm/index": { "chars390": 143, "clickables390": 18, "contentSelectors390": 10, "clickablesTotal390": 18, "screens390": 1, "pageChars390": 141, "small390": 0, "tiny390": 0, "contrastFail390": 0, "chars320": 143, "clickables320": 18, "screens320": 1, "source": "fixture/demo（尚未真实采集）｜session capture" },
-      "pages/trade/index": { "chars390": 180, "clickables390": 11, "clickablesTotal390": 22, "screens390": 1.5, "pageChars390": 298, "small390": 4, "tiny390": 4, "contrastFail390": 1, "chars320": 105, "clickables320": 9, "screens320": 2.4, "source": "real-capture 2026-12-06 @7073e6b；相对 14b7a14 实测 173/15：只读标注 +16 字、设置入口收拢 −9 字/4 点 ⇒ 180 字 / 11 点。320 列未重采，沿用旧值。" },
+      "pages/trade/index": { "chars390": 173, "clickables390": 14, "clickablesTotal390": 14, "screens390": 1, "pageChars390": 298, "small390": 4, "tiny390": 4, "contrastFail390": 1, "chars320": 105, "clickables320": 9, "screens320": 2.4, "source": "real-capture 2026-12-06 @1528916（390×844 · 空自选态 CDP 实测）：自选股按 A-01 下沉到交易页后，删 3 个静态分类 tab 与 6 行预设标的，新增 1 个「管理」入口；空自选让下方计算器 3 tab + 做多 + 4 输入上移进首屏 ⇒ 实测 173 字 / 14 可点（超默认 12，已登记 notFixedByNewPages，棘轮上限 14）。320 列未重采，沿用旧值。" },
       "pages/sport/index": { "chars390": 105, "clickables390": 6, "clickablesTotal390": 6, "screens390": 1, "pageChars390": 100, "small390": 1, "tiny390": 0, "contrastFail390": 0, "chars320": 105, "clickables320": 6, "screens320": 1, "source": "fixture/demo（尚未真实采集）｜session capture" },
       "pages/travel/index": { "chars390": 317, "clickables390": 28, "clickablesTotal390": 66, "screens390": 5.5, "pageChars390": 2213, "small390": 60, "tiny390": 16, "contrastFail390": 1, "chars320": 268, "clickables320": 16, "screens320": 6.9, "source": "fixture/demo（尚未真实采集）｜session capture" },
       "pages/notify/index": { "chars390": 69, "clickables390": 1, "clickablesTotal390": 1, "screens390": 1, "pageChars390": 61, "small390": 0, "tiny390": 0, "contrastFail390": 0, "chars320": 69, "clickables320": 1, "screens320": 1, "source": "fixture/demo（尚未真实采集）｜session capture" },
@@ -379,6 +379,14 @@
       "screens": 1,
       "why": "登录页（无登录态实测）：首屏 256 字 > 200，字符数超标；本轮不处理，登记为已知超标",
       "clickablesTotal390": 11
+    },
+    {
+      "route": "pages/trade/index",
+      "chars": 173,
+      "clickables390": 14,
+      "clickablesTotal390": 14,
+      "screens": 1,
+      "why": "2026-12-06 自选股恢复（A-01 下沉到交易页）带来的首屏可点增加：新增「管理」入口 1 个，且空自选态比原 6 行预设标的更矮，使原本在首屏下的计算器 3 个 tab + 做多 + 4 个输入上移进首屏 ⇒ 11→14。按「新能力带来的可点增加」登记棘轮上限 14（再涨即红）；不削原测算内容、不放宽全局预算 12。"
     }
   ],
   "mergeAllowance": {

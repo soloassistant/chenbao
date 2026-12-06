@@ -539,16 +539,16 @@ SPA fallback 把 `index.html` 当 JS 返回，报 `Unexpected token '<'`）。
 
 **约定**：自动化一律按**稳定 className** 选，不要用 `data-testid`。
 
-- 自选股删除按钮：`.watch-remove-btn`（`src/pages/briefing/index.tsx`），断言在
+- 自选股删除按钮：`.watch-remove-btn`（`src/pages/trade/index.tsx`，A-01 后自选股下沉到交易页），断言在
   `npm run verify:watchlist-sync`（防有人改回 `data-testid` 变成死选择器）。
 - 真实构建验收（需 Chrome + `dist/`）：
   1. `npm run build:h5`；本地起静态服务；
-  2. 预置 localStorage `watchlist`（至少 1 个代码，如 `sh600519`）后打开晨报页；
+  2. 预置 localStorage `watchlist`（至少 1 个代码，如 `sh600519`）后打开交易页；
   3. 点「管理」进入编辑态 → `document.querySelectorAll('.watch-remove-btn').length >= 1`；
   4. 删一条后编辑态自动退出，必须**重新点「管理」**才能删下一条。
 
 **交互事实（写自动化前必读）**：✕ **只在点「管理」进入编辑态后才出现**；删掉一条后
-**自动退出编辑态**（`handleRemoveStock` 末尾 `setQuoteOpen(false)`）。所以脚本必须
+**自动退出编辑态**（`handleRemoveWatch` 末尾 `setWlOpen(false)`）。所以脚本必须
 「进管理态 → 删一条 → 重新进管理态」，不能连续查询 ✕。
 
 ### 6.4 CI 与分支工具的两个坑（2026-11-06 实测）
