@@ -208,7 +208,9 @@ function evaluate(ia, sourceMap) {
     }
     if (!(ia.pages || []).some((p) => p.route === m.host)) failures.push(`mergeAllowance ${m.host}: 宿主页不存在`);
   }
-  return { rows, failures, newNoData, fixturePages };
+  // fixturePages === null 表示「本次没按采集来源剔除」（自定义 ia-target 的合成夹具，
+  // 它的路由本来就不在仓库采集件里）⇒ 报告行要如实区分，不能说成「都参与判定」。
+  return { rows, failures, newNoData, fixturePages: sourceMap ? fixturePages : null };
 }
 
 function printReport(ia, result) {
@@ -223,8 +225,13 @@ function printReport(ia, result) {
   if (result.newNoData.length) console.log('\n未上线新页（无基线，暂不判定）：' + result.newNoData.join(', '));
   // 「页数」= 目标页总数（ia.pages.length），不是有基线可判的行数 —— 防止桩文件把覆盖数说小。
   // 判定基线（26 页目标）与覆盖基线（31 路由）分开报：这里只报判定侧。
-  const inert = (result.fixturePages || []).filter((f) => knownOver.has(f.route)).length;
-  console.log(`\n判定基线 ${b.pageCount ?? '?'} 页（pages=${(ia.pages || []).length}，真实采集参与判定 ${result.rows.length}，夹具基线不参与判定 ${(result.fixturePages || []).length}，新页无基线 ${result.newNoData.length}）；存量登记 ${result.rows.filter((r) => r.verdict === '存量登记').length}${inert ? `（另有 ${inert} 条存量登记对应夹具页，登记暂不生效，待重采）` : ''}；失败 ${result.failures.length}`);
+  const fx = result.fixturePages;
+  const inert = (fx || []).filter((f) => knownOver.has(f.route)).length;
+  const scopeText =
+    fx === null
+      ? `判定 ${result.rows.length} 页（自定义 ia-target，未按采集来源剔除）`
+      : `真实采集参与判定 ${result.rows.length}，夹具基线不参与判定 ${fx.length}`;
+  console.log(`\n判定基线 ${b.pageCount ?? '?'} 页（pages=${(ia.pages || []).length}，${scopeText}，新页无基线 ${result.newNoData.length}）；存量登记 ${result.rows.filter((r) => r.verdict === '存量登记').length}${inert ? `（另有 ${inert} 条存量登记对应夹具页，登记暂不生效，待重采）` : ''}；失败 ${result.failures.length}`);
 }
 
 // ── 参数解析：--k=v 与 --k v 两种写法都支持 ──────────────────────────────────
@@ -758,7 +765,9 @@ if (opts.selfTest) {
   process.exit(bad ? 1 : 0);
 }
 
-const result = evaluate(ia, sourceMap);
+// 按采集来源剔除夹具基线**只对仓库真源生效**：自定义 ia-target（自测/变异用的合成夹具）
+// 的路由本来就不在仓库采集件里，按来源剔除会把它们判成「来源未知」。
+const result = evaluate(ia, opts.ia ? null : sourceMap);
 printReport(ia, result);
 // 覆盖口径独立读、独立报：不塞进 ia-target 的任何字段。
 // 只在跑仓库真源时校验；显式传自定义 ia-target（自测/变异夹具）时跳过 —— 夹具路由本就不在 31 路由里。
