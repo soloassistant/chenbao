@@ -71,5 +71,24 @@ export default [
     from: '"current": [\n      "pages/briefing/index",\n      "pages/learn/index",',
     to: '"current": [\n      "pages/briefing/index",\n      "pages/inbox/index",',
     cmd: 'node .tools/verify-page-density.mjs'
+  },
+  {
+    // ⑨ 页间重复检测被改坏：真实采集页之间度量完全相同也不再判红。
+    // 真实事故：已入库采集件里 login ≡ briefing（注入登录态后 /pages/login 被重定向到晨报）
+    // ⇒ 登录页基线是脏的，却没人报出来。这条判据就是堵这个洞的。
+    label: '⑨ 页间重复检测被改坏（真实采集页度量相同不再判红）',
+    file: '.tools/verify-page-density.mjs',
+    from: "    if (group.every((g) => g.source === 'real-capture')) realDup.push(line);",
+    to: "    if (false) realDup.push(line);",
+    cmd: 'node .tools/verify-page-density.mjs --self-test --capture .tools/fixtures/density-capture-390x844.json'
+  },
+  {
+    // ⑩ 覆盖检查不再对「已上线判定目标缺路由」判红。
+    // 旧判据对所有未注册路由的判定目标一律只报告 ⇒ 一个已上线页面若没进覆盖基线会被静默放过。
+    label: '⑩ 覆盖检查不再对已上线判定目标缺路由判红（静默放过）',
+    file: '.tools/verify-page-density.mjs',
+    from: '  for (const r of uncoveredLive) failures.push(',
+    to: '  for (const r of []) failures.push(',
+    cmd: 'node .tools/verify-page-density.mjs --self-test --capture .tools/fixtures/density-capture-390x844.json'
   }
 ];

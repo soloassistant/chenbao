@@ -662,6 +662,20 @@ jobs:
         # 其中 I 组是**运行时**断言（esbuild 编译 src/utils/burst.ts 后真调 pickBurst）。
         run: npm run verify:interaction
 
+      - name: 专项行为回归门禁（6 条）
+        # 2026-12-06：这 6 条原先登记在 CI_EXEMPT 里，理由是「由 verify:all 覆盖」——
+        # 而 CI 从不跑 verify:all ⇒ 它们在 CI 里同样是 0 次执行（沉默通道）。
+        # 实测 6 条全是本地毫秒级纯静态 / esbuild 门禁（account 0.5s / sync-delete 0.7s /
+        # calendar-edit 0.4s / local-write 0.5s / account-purge 0.1s / content-safety 0.4s）
+        # ⇒ 接进 CI 的成本可忽略，豁免理由不成立。已接进并从豁免表移除。
+        run: |
+          npm run verify:account
+          npm run verify:sync-delete
+          npm run verify:calendar-edit
+          npm run verify:local-write
+          npm run verify:account-purge
+          npm run verify:content-safety
+
       - name: 首屏密度门禁（G-density）
         # 读仓库根 docs/ia-target.json 判定首屏字数 / 可点数与登记例外，
         # 并用 .tools/fixtures/density-capture-390x844.json 校验 390×844 首屏元素快照。

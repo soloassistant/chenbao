@@ -451,9 +451,18 @@ function checkCoverage(ia, cov, capture) {
   // 判定目标可以包含「尚未注册路由」的规划页（如 allFeatures），此时只报告、不判失败；
   // 反向必须严格：覆盖基线里的每个路由要么是判定目标，要么在 nonTarget 里显式登记。
   const uncoveredTarget = [...targets].filter((r) => !routes.has(r));
+  // ★ 2026-12-06：区分「规划页」与「已上线页」。
+  //   旧判据对所有未注册路由的判定目标一律只报告 ⇒ 一个**已上线**的页面若没进覆盖基线，
+  //   也会被静默放过（覆盖检查是它唯一的归属检查）。⇒ 已上线（status !== 'new'）的
+  //   判定目标没有注册路由 = 真缺口 ⇒ 判红；规划页（status === 'new'）继续只报告。
+  const uncoveredLive = uncoveredTarget.filter((r) => {
+    const p = (ia.pages || []).find((x) => x.route === r);
+    return !p || p.status !== 'new';
+  });
   const extra = [...routes].filter((r) => !targets.has(r));
   for (const r of extra) if (!registered.has(r)) failures.push(`覆盖路由未登记为非目标: ${r}`);
   for (const [r] of registered) if (!routes.has(r)) failures.push(`nonTarget 登记了不存在的路由: ${r}`);
+  for (const r of uncoveredLive) failures.push(`已上线的判定目标未注册路由（覆盖基线缺）: ${r}`);
   if (capture) {
     const capPages = new Set(capture.map((p) => p.page));
     const miss = [...routes].filter((r) => !capPages.has(r.replace(/^pages\//, '').replace(/\/index$/, '')));
@@ -462,6 +471,38 @@ function checkCoverage(ia, cov, capture) {
     if (extraCap.length) failures.push(`采集多出未登记页: ${extraCap.join(', ')}`);
   }
   return { failures, targetCount: targets.size, routeCount: routes.size, nonTarget: extra.length, targetNotRouted: uncoveredTarget };
+}
+
+/**
+ * 页间重复检测（2026-12-06）：两页的采集度量**逐字段完全相同** ⇒ 至少有一页采错了。
+ *
+ * 真实事故：已入库采集件里 `login` 与 `briefing` 的 metrics 完全一样 ——
+ *   采集登录页时注入了登录态，`/pages/login` 被重定向到晨报 ⇒ 量到的是晨报
+ *   ⇒ 登录页的基线是脏的，而没有任何门禁报得出来（"两页数字完全相同就该怀疑"）。
+ *
+ * 口径（分两类，不能混）：
+ *   · real-capture 页之间重复 ⇒ **判红**：真实采集不该出现这种情况；
+ *   · fixture/demo 页之间重复 ⇒ **只报告**：它们本来就没真实采集，
+ *     但必须在输出里点名 —— 否则「27 页是夹具」会被读成「27 页是实测」。
+ */
+function checkPageDuplicates(raw) {
+  const pages = Array.isArray(raw) ? raw : (raw && Array.isArray(raw.pages) ? raw.pages : []);
+  const bySig = new Map();
+  for (const p of pages) {
+    if (!p || !p.metrics) continue;
+    const sig = JSON.stringify(p.metrics);
+    if (!bySig.has(sig)) bySig.set(sig, []);
+    bySig.get(sig).push({ page: p.page, source: p.source || 'unknown' });
+  }
+  const realDup = [];
+  const fixtureDup = [];
+  for (const group of bySig.values()) {
+    if (group.length < 2) continue;
+    const line = group.map((g) => g.page).join(' ≡ ');
+    if (group.every((g) => g.source === 'real-capture')) realDup.push(line);
+    else fixtureDup.push(line);
+  }
+  return { realDup, fixtureDup };
 }
 
 /**
@@ -575,6 +616,30 @@ if (opts.selfTest) {
       console.log(`${d ? 'PASS' : 'FAIL'} 快照变异（${first} 块高度 +1）⇒ ${d ? '变红' : '没变红'}`);
     }
   }
+  // 页间重复检测的判别力：把两个 real-capture 页的度量改成完全一样 ⇒ 必须判红
+  if (capturePath) {
+    const pages = readCapture();
+    const real = pages.filter((p) => p.source === 'real-capture');
+    if (real.length >= 2) {
+      const mutated = clone(pages);
+      const b = mutated.find((p) => p.page === real[1].page);
+      b.metrics = JSON.parse(JSON.stringify(real[0].metrics));
+      const r = checkPageDuplicates(mutated);
+      if (!r.realDup.length) bad++;
+      console.log(`${r.realDup.length ? 'PASS' : 'FAIL'} 页间重复检测（两个 real-capture 页度量相同）⇒ ${r.realDup.length ? '变红' : '没变红'}`);
+    }
+  }
+  // 覆盖检查的判别力：把一个**已上线**判定目标的路由从覆盖集里去掉 ⇒ 必须判红
+  if (!opts.ia) {
+    const cov = readCoverage();
+    const live = (ia.pages || []).find((p) => p.status !== 'new' && (cov.routes || []).includes(p.route));
+    if (live) {
+      const cov2 = { ...cov, routes: cov.routes.filter((r) => r !== live.route) };
+      const r = checkCoverage(ia, cov2, null);
+      if (!r.failures.length) bad++;
+      console.log(`${r.failures.length ? 'PASS' : 'FAIL'} 覆盖检查（已上线判定目标缺路由）⇒ ${r.failures.length ? '变红' : '没变红'}`);
+    }
+  }
   process.exit(bad ? 1 : 0);
 }
 
@@ -600,6 +665,26 @@ console.log(tabBarResult.skipped
 for (const f of tabBarResult.failures) console.error(' - ' + f);
 
 const failures = [...result.failures, ...coverageResult.failures, ...tabBarResult.failures];
+
+// ── 页间重复 + 证据范围（2026-12-06）────────────────────────────────────
+// 真实采集页之间度量完全相同 ⇒ 至少有一页采错了（典型：登录态注入后 /pages/login
+// 被重定向到晨报，量到的是晨报）⇒ 判红。夹具页之间的重复**只报告但要点名** ——
+// 「27 页是夹具」这件事必须出现在输出里，否则会被读成「27 页是实测」。
+const dupPages = capturePath
+  ? readCapture()
+  : (fs.existsSync(DEFAULT_CAPTURE) ? JSON.parse(fs.readFileSync(DEFAULT_CAPTURE, 'utf8')).pages : null);
+const dupResult = dupPages ? checkPageDuplicates(dupPages) : { realDup: [], fixtureDup: [] };
+if (dupResult.realDup.length) {
+  for (const d of dupResult.realDup) failures.push(`真实采集页度量完全相同（至少有一页采错了）: ${d}`);
+  console.error(`✗ 真实采集页之间度量完全相同: ${dupResult.realDup.join(' / ')}`);
+} else {
+  console.log(
+    `  页间重复：真实采集页之间无重复${dupResult.fixtureDup.length
+      ? `；夹具/演示页存在重复组（不参与判定，但该页基线不可信，需重采）: ${dupResult.fixtureDup.join(' / ')}`
+      : ''}`
+  );
+}
+
 if (failures.length) {
   console.error('\nFAIL:');
   for (const f of failures) console.error(' - ' + f);
