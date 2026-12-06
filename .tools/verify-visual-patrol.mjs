@@ -50,7 +50,7 @@ const PAGES = [
   ['pages/briefing/index', '晨报'],
   ['pages/inbox/index', '收件箱'],
   ['pages/library/index', '热点'],
-  ['pages/calendar/index', '日历'],
+  ['pages/calendar/index', '日程'],
   ['pages/mine/index', '我的'],
   ['pages/search/index', '搜索'],
   ['pages/ledger/index', '记账'],

@@ -1532,6 +1532,8 @@ function MinePage() {
           { icon: '🛒', label: t('mine.gridShopping'), url: '/pages/shopping/index' },
           { icon: '🛍️', label: t('mine.gridSxm'), url: '/pages/sxm/index', external: true },
           { icon: '📚', label: t('mine.gridLearn'), url: '/pages/learn/index' },
+          // 收件箱从 Tab 降级后，这里补一个固定入口（晨报首屏卡之外的第二个可达点）
+          { icon: '📥', label: t('mine.gridInbox'), url: '/pages/inbox/index' },
           { icon: '🔍', label: t('mine.gridSearch'), url: '/pages/search/index' },
           { icon: '🏃', label: t('mine.gridSport'), url: '/pages/sport/index' },
           { icon: '🔔', label: t('mine.gridNotify'), url: '/pages/notify/index' }

@@ -47,17 +47,23 @@ export default defineAppConfig({
     // 题库（接入批次 2/6）：列表 / 搜索 / 体系与学科筛选；数据目前只来自本机题库
     'pages/questionBank/index',
     // 题库答题页（接入批次 4/6）：?id= 定位题目，结果页在同一页内完成
+    // 2026-12-05 v4 IA（M-3）：已并入题库页答题视图；本路由降为兼容转发壳。
     'pages/questionBankAnswer/index',
     // 题库错题本（接入批次 5/6）：本机答题记录 + 题库联查，读失败有独立失败态
+    // 2026-12-05 v4 IA（M-2）：已并入题库页「错题本」chip；本路由降为兼容转发壳。
     'pages/questionBankMistakes/index',
     // 题库批量导入（入口在题库列表头部）：文件 / 粘贴 → 确认 → 分批写入 → 结果明细
+    // 2026-12-05 v4 IA（M-4）：已并入题库页「导入」chip；本路由降为兼容转发壳。
     'pages/questionBankImport/index',
     // 2026-11-10：历年真题库（第三方链接索引，试卷本体不落本地）
+    // 2026-12-05 v4 IA（M-1）：真题已并入题库页；本路由降为兼容转发壳，
+    // 进入即 redirectTo /pages/questionBank/index?view=papers，不计导航页。
     'pages/papers/index',
     // 模拟考试：卷面结构来自历年真题库，题目来自本地题库（见 data/mockExam.ts）
     'pages/mockExam/index',
+    // 2026-12-05 v4 IA（M-5）：成绩单已并入 mockExam?view=result；本路由降为兼容转发壳。
     'pages/mockExamResult/index',
-    // 2026-10-28：专业交易终端（黄金/外汇，模拟行情）。仅 H5 渲染终端 UI，
+    // 2026-10-28：行情与测算（黄金/外汇，模拟行情）。仅 H5 渲染终端 UI，
     // weapp 渲染「仅网页版可用」占位；非 tabBar 页（navigateTo 进入）。
     'pages/trade/index',
     // 2026-10-28：运动（跑步记录，设计稿 p43–p46）。四屏（首页/记录中/单次/记录）
@@ -92,6 +98,8 @@ export default defineAppConfig({
     selectedColor: '#C7371A',
     backgroundColor: '#FFFFFF',
     borderStyle: 'white',
+    // 2026-12-05 v4 IA：晨报 / 学习 / 热点 / 日程 / 我的。
+    // 学习升级为 Tab；收件箱降级为普通页（从晨报首屏卡与「我的」进入）。
     list: [
       {
         pagePath: 'pages/briefing/index',
@@ -101,10 +109,10 @@ export default defineAppConfig({
         selectedIconPath: 'assets/tabbar-png/briefing-selected.png'
       },
       {
-        pagePath: 'pages/inbox/index',
-        text: '收件箱',
-        iconPath: 'assets/tabbar-png/inbox.png',
-        selectedIconPath: 'assets/tabbar-png/inbox-selected.png'
+        pagePath: 'pages/learn/index',
+        text: '学习',
+        iconPath: 'assets/tabbar-png/learn.png',
+        selectedIconPath: 'assets/tabbar-png/learn-selected.png'
       },
       {
         pagePath: 'pages/library/index',
@@ -114,7 +122,7 @@ export default defineAppConfig({
       },
       {
         pagePath: 'pages/calendar/index',
-        text: '日历',
+        text: '日程',
         iconPath: 'assets/tabbar-png/calendar.png',
         selectedIconPath: 'assets/tabbar-png/calendar-selected.png'
       },

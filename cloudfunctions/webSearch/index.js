@@ -1564,7 +1564,10 @@ const INTEL_LEAD_MAX = 60;
                 source: resolved.source
                   ? String(resolved.source).slice(0, 20)
                   : String(it.source || '综合').slice(0, 20),
-                ...(resolved.url ? { url: resolved.url } : {})
+                ...(resolved.url ? { url: resolved.url } : {}),
+                ...(resolved.sourceRewritten
+                  ? { sourceRewritten: true, declaredSource: String(resolved.declaredSource || '').slice(0, 20) }
+                  : {})
               };
             })
         : [];
@@ -1673,7 +1676,11 @@ async function summarize(weather, newsItems) {
           text: clampSummary(it.text, INTEL_ITEM_TEXT_MAX),
           // ref 有效时用素材真实来源（模型自述 source 可能是自由文本，冲突以 ref 为准）
           source: resolved.source ? String(resolved.source).slice(0, 20) : String(it.source || '综合'),
-          ...(url ? { url } : {})
+          ...(url ? { url } : {}),
+          // 来源被改写时带上标记与原始自述（次要字段）；前端据此标注「来源经改写」
+          ...(resolved.sourceRewritten
+            ? { sourceRewritten: true, declaredSource: String(resolved.declaredSource || '').slice(0, 20) }
+            : {})
         };
       });
   if (!items.length) throw new Error('LLM output empty');

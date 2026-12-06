@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Button, ScrollView, Image } from '@tarojs/components';
-import Taro, { usePullDownRefresh, useDidShow, useDidHide, useShareAppMessage } from '@tarojs/taro';
+import Taro, { usePullDownRefresh, useDidShow, useDidHide, useShareAppMessage, useRouter } from '@tarojs/taro';
 import { pressableProps } from '@/utils/a11y';
 import dayjs from 'dayjs';
 import classnames from 'classnames';
 import EmptyState from '@/components/EmptyState';
 import PermissionDialog from '@/components/PermissionDialog';
+import SearchJumpBar from '@/components/SearchJumpBar';
+import { useSearchFocusLocate } from '@/hooks/useSearchFocusLocate';
+import { focusDomId, focusHighlightStyle } from '@/utils/searchFocus';
 import IntelGroupCard, { IntelItemRow } from '@/components/IntelGroupCard';
 import HabitGuardBar from '@/components/HabitGuardBar';
 import PlanProposalCard from '@/components/PlanProposalCard';
@@ -220,11 +223,11 @@ const TOOL_TILES = [
 /** 桌面端左侧栏导航（2026-10-27 参考稿改版）。
  *
  *  ⚠️ **不再自己写一份列表**：直接取 `DesktopNav` 的 `NAV_MAIN`/`NAV_MORE`（全站桌面
- *  左栏的唯一数据源），再插入晨报页专属的「交易」。
+ *  左栏的唯一数据源），再插入晨报页专属的「行情」。
  *  2026-10-29 巡检的根因就是这里有第二份列表、且只有 6 项 —— 桌面用户在晨报页
  *  找不到学习/运动/省钱/记账，而换到别的页又能看到，同一台机器上两套导航。
  *
- *  顺序：主导航 8 项 → 交易（晨报页专属，二级页）→ 设置/我的。
+ *  顺序：主导航 8 项 → 行情（晨报页专属，二级页）→ 设置/我的。
  *  账号类入口一律收尾（手机 tabBar 与 DesktopNav 也都是「我的」结尾）。
  *  第一项是当前页（晨报），点击不动作。 */
 const TRADE_ITEM: NavItem = {
@@ -257,6 +260,13 @@ function BriefingPage() {
    *  会被当日快照冻住 —— 早上跑完步，中午回到晨报还是「本周 0 次」。
    *  null 语义：**一条记录都没有，或健康数据同意已撤回** ⇒ 整块不渲染。 */
   const [sportBrief, setSportBrief] = useState<SportBrief | null>(null);
+  /* 搜索结果定位（P1）：URL query 参数，数据到位后滚动 + 短暂高亮；找不到给常驻空态。 */
+  const router = useRouter();
+  const todoExists = useCallback(
+    (id: string) => (briefing?.todos || []).some((todo) => todo.id === id),
+    [briefing]
+  );
+  const { focus, missing: focusMissing, highlightId } = useSearchFocusLocate(router.params, !!briefing, todoExists);
   /** 每日回顾（flomo 模式）：≥30 天前的随机一条旧收藏；null = 不渲染 */
   const [memoryFlash, setMemoryFlash] = useState<CollectionItem | null>(null);
   /** 「今日已读完」判据（Kagi 定版模式）：今日浏览过热点（browseHistory 由热点页写入）。
@@ -1379,6 +1389,7 @@ function BriefingPage() {
       </View>
 
       <View className={styles.mainCol}>
+      <SearchJumpBar focus={focus} missing={focusMissing} />
       {/* 突发/重大新闻横幅（2026-10-24）：复用已拿到的情报条目做关键词识别，零额外请求。
           诚实边界见 components/BurstBanner 头注释 —— 不是推送、不是官方通报，且可当天关闭。 */}
       <BurstBanner items={briefing?.intel?.intelItems} />
@@ -1566,11 +1577,9 @@ function BriefingPage() {
             hint={briefing?.intel?.degraded ? t('briefing.degraded') : t('briefing.emptyHint')}
             action={t('briefing.emptyCta')}
             onAction={() => {
-              Taro.switchTab({ url: '/pages/inbox/index' }).catch(() => {
-                // 主通道（tab 跳转）失败时退回普通跳转；两条通道都失败才是真故障，必须留痕
-                Taro.redirectTo({ url: '/pages/inbox/index' }).catch((err) => {
-                  console.error('[BriefingPage] 跳转收件箱失败:', err);
-                });
+              // 收件箱已从 Tab 降级为普通页（2026-12-05 v4 IA）⇒ 只能 navigateTo
+              Taro.navigateTo({ url: '/pages/inbox/index' }).catch((err) => {
+                console.error('[BriefingPage] 跳转收件箱失败:', err);
               });
             }}
           />
@@ -1738,6 +1747,8 @@ function BriefingPage() {
                 return (
                   <View
                     key={todo.id}
+                    id={focusDomId(todo.id)}
+                    style={highlightId === todo.id ? focusHighlightStyle : undefined}
                     className={styles.todoItem}
                     onClick={() => handleToggleTodo(todo.id, todo.title)}
                   >

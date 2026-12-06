@@ -356,7 +356,7 @@ function measureFocusRing(opts) {
 /* ─── 默认测量页：tabBar 5 个公开页（免登录墙），全局 DesktopNav 对比度在这几页都暴露 ─── */
 const DEFAULT_PAGES = [
   'pages/briefing/index',
-  'pages/inbox/index',
+  'pages/learn/index',
   'pages/library/index',
   'pages/calendar/index',
   'pages/mine/index',

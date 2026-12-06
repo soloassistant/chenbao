@@ -1,60 +1,44 @@
 /**
- * mutations-page-density.mjs —— 首屏密度门禁（G-density）自身的变异用例。
+ * mutations-page-density.mjs —— 证明 verify-page-density.mjs 的判定有判别力。
  *
- * 为什么门禁自己也要有变异：verify-page-density.mjs 是**判定门禁**，
- * 它的失败模式不是「判红」，而是**假绿** —— 门禁不会因为自己写错而变红，
- * 只会在「什么都没查」的情况下报绿。所以必须由外部用例盯住它的行为。
+ * 密度门禁读的是数据夹具 docs/ia-target.json（纯静态口径判定），所以大部分变异点在夹具本身：
+ * 这里改坏数据，门禁必须变红；改不红就说明判据是摆设。三条分别对应真实可能犯的错：
+ *   1. 某页首屏被塞爆（可点暴涨）却仍判「达标」；
+ *   2. 把某页字数基线改大（记录值被放宽）却没人发现；
+ *   3. 新页例外删掉理由（例外失去可核查性）却照样放行。
  *
- * 每条变异的 cmd 都是 `node .tools/test-page-density.mjs`：
- * 那份黑盒自测按**退出码**判定（非法输入、缺值、漂移都必须非零退出）。
- * 变异后它必须变红（退出码非零）⇒ 这条变异才算被抓到。
+ * 另外两条（⑥⑦）直接改**门禁源码的判据**，cmd 也指向门禁自身并吃最小夹具：
+ *   - ⑥ 预算比较被改坏（超标页不再判红）；
+ *   - ⑦ 底栏扣减反号（有效可点算错 ⇒ 超标漏判）。
+ *   这两条是从 integrate 侧移植的判据自证：数据变异只能证明「数据坏了会红」，
+ *   证明不了「比较逻辑本身坏了会红」。
+ *
+ * 契约同其它 mutations-*.mjs：from 正好出现一次 / 目标文件无未提交改动 / 基线绿。
  */
 export default [
   {
-    // N-1 守护：去掉 ia-target 形状校验 ⇒ 传任意 JSON 都「页数 0 / 失败 0 / exit 0」= 假绿。
-    label: '① 去掉 ia-target 形状校验（非法输入也报绿 = 假绿）',
-    file: '.tools/verify-page-density.mjs',
-    from: 'if (!assertIaShape(ia, iaPath)) process.exit(2);',
-    to: '// MUT: 去掉 ia-target 形状校验',
-    cmd: 'node .tools/test-page-density.mjs'
+    label: '塞爆 library 首屏可点（+20）仍判达标',
+    file: 'docs/ia-target.json',
+    from: '"pages/library/index": { "chars390": 411, "clickables390": 22',
+    to: '"pages/library/index": { "chars390": 411, "clickables390": 42',
+    cmd: 'node .tools/verify-page-density.mjs'
   },
   {
-    // N-1 守护（--self-test 分支）：自测也必须先校验入参，否则「自证判别力」本身能被喂脏数据。
-    label: '② --self-test 分支去掉形状校验（非法输入也报绿）',
-    file: '.tools/verify-page-density.mjs',
-    from: 'if (!assertIaShape(base, iaPath)) process.exit(2);',
-    to: '// MUT: --self-test 去掉形状校验',
-    cmd: 'node .tools/test-page-density.mjs'
+    label: '把 trade 页字数基线改大（120 → 260）仍判达标',
+    file: 'docs/ia-target.json',
+    from: '"pages/trade/index": { "chars390": 160, "clickables390": 15',
+    to: '"pages/trade/index": { "chars390": 260, "clickables390": 15',
+    cmd: 'node .tools/verify-page-density.mjs'
   },
   {
-    // N-2 守护：只认等号形式 ⇒ `--capture x.json` 被静默忽略 ⇒ 快照比对不跑也不报错。
-    label: '③ --k v 空格写法不被识别（快照比对静默不跑）',
-    file: '.tools/verify-page-density.mjs',
-    from: "if (next !== undefined && !next.startsWith('--')) { flags[key] = next; i++; }",
-    to: 'if (false) { flags[key] = next; i++; }',
-    cmd: 'node .tools/test-page-density.mjs'
+    label: '删掉新页例外理由仍被放行',
+    file: 'docs/ia-target.json',
+    from: '"why": "「全部功能」是目录页：11 个条目 + 返回 1 = 12（固定底栏 5 项不计入首屏内容可点）。等于默认预算 12，显式登记以便 A22 将目录结构与例外绑定 —— 不登记则新页一律 ≤12。"',
+    to: '"why": ""',
+    cmd: 'node .tools/verify-page-density.mjs'
   },
   {
-    // N-2 守护：有 flag 没取值时不再报错 ⇒ 静默跳过（本该报错退出）。
-    label: '④ --capture 缺取值不再报错（静默跳过）',
-    file: '.tools/verify-page-density.mjs',
-    from: '  if (k in flags && !flags[k]) { console.error(`✗ --${k} 缺少取值（写成 --${k}=<path> 或 --${k} <path>）`); process.exit(2); }',
-    to: '  // MUT: 缺取值不再报错',
-    cmd: 'node .tools/test-page-density.mjs'
-  },
-  {
-    // 判定力：首屏元素快照漂移也放行 ⇒ 版式改了门禁看不见。
-    label: '⑤ 首屏元素快照漂移也判通过',
-    file: '.tools/verify-page-density.mjs',
-    from: '  if (diff) {',
-    to: '  if (false) {',
-    cmd: 'node .tools/test-page-density.mjs'
-  },
-  {
-    // 下面两条**以门禁自身为 cmd**（不是自测脚本）：
-    //   verify-mutation-coverage 的覆盖表按「变异 cmd 指向哪个文件」计数，
-    //   只有 cmd 是 verify-page-density.mjs 的用例，门禁自己才算「有变异守护」。
-    //   它们改的是**判据**：判据改坏后门禁必须变红（退出码非零）⇒ 变异被抓到。
+    // ⑥ 预算比较被改坏：超标页不再判红（字符侧恒真）。夹具里 library 100 字 > 0 ⇒ 必须红。
     label: '⑥ 预算比较被改坏（超标页不再判红）',
     file: '.tools/verify-page-density.mjs',
     from: '    } else if (chars <= budget.firstScreenChars && clk <= budget.firstScreenClickables) {',
@@ -62,7 +46,7 @@ export default [
     cmd: 'node .tools/verify-page-density.mjs .tools/fixtures/ia-target-minimal.json'
   },
   {
-    // 底栏扣减被改反号 ⇒ 有效可点算大 ⇒ 本该判红的页漏判 ⇒ 门禁必须红。
+    // ⑦ 底栏扣减反号：demo 页基线 8 可点、底栏扣 5 ⇒ 反号后 13 > 12 默认预算 ⇒ 必须红。
     label: '⑦ 底栏扣减被改反号（有效可点算错 ⇒ 超标漏判）',
     file: '.tools/verify-page-density.mjs',
     from: '    if (tabs.has(route)) n -= TAB_BAR;',

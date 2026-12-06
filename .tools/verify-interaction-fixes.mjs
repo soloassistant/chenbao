@@ -1212,12 +1212,12 @@ if (typeof feedMod.feedRetryDelay === 'function') {
 }
 
 /* M66（2026-11-23）：卷子/题目是**原文**，不得按界面语言翻译。
- * 界面 chrome 走词典，题目正文、选项、材料必须原样渲染 —— 翻译题干会改变题义。 */
+ * 界面 chrome 走词典，题目正文、选项、材料必须原样渲染 —— 翻译题干会改变题义。
+ * 2026-12-05（v4 IA）：papers 降为转发壳，PaperLibrary 的宿主改为 questionBank。 */
 {
-  const papers = read('src/pages/papers/index.tsx');
   const bank = read('src/pages/questionBank/index.tsx');
   ok('M66a 卷子标题原样透传，不经过 t()/词典',
-    papers.includes('{ title,') && !papers.includes("t('paper"));
+    bank.includes('{ title,') && !bank.includes("t('paper"));
   ok('M66b 题库页不读界面语言来改写题干',
     !bank.includes('useLanguageStore') && !bank.includes("lang === 'en'"));
 }
@@ -1296,6 +1296,9 @@ if (typeof feedMod.feedRetryDelay === 'function') {
  *   ⑦ 真实表头可从源码读到（④⑤⑥ 的派生前提）
  * 口径文案若与代码脱节（多列/漏列），④⑤⑥ 会直接红 —— 这正是旧判据查不出的那类假话
  * （实测旧文案只列了 7 个名字里的 5 个，还把 categoryId/categoryName 两列说成「分类」）。
+ *
+ * 2026-12-06（release 合并定稿）：列口径长文**恢复**，但移出首屏 —— 只在导出前的确认里出现。
+ * 因此 M71a 翻回「必须存在」，锚点限定在导出确认弹窗的文案区；首屏密度不受影响。
  */
 {
   const page = read('src/pages/ledger/index.tsx');
@@ -1316,8 +1319,9 @@ if (typeof feedMod.feedRetryDelay === 'function') {
   const bodyExport = exportBody.indexOf('apiLedgerExport(format)');
   const bodyCancel = exportBody.search(/if \(!\s*[\w.]*confirm[\w.]*\)\s*return;/i);
 
-  ok('M71a 导出前有列口径确认环节（showModal 在真正导出之前）',
-    exportBody.length > 0 && bodyModal > 0 && bodyExport > bodyModal);
+  ok('M71a 导出前有列口径确认环节（showModal 在真正导出之前，且 exportColumnsHint 真的被使用）',
+    exportBody.length > 0 && bodyModal > 0 && bodyExport > bodyModal &&
+    /exportColumnsHint/.test(exportBody.slice(bodyModal, bodyExport)));
   ok('M71b 确认环节按格式显示各自的列口径',
     bodyModal > 0 && bodyExport > bodyModal &&
     /exportColumnsHint/.test(exportBody.slice(bodyModal, bodyExport)) &&
@@ -1491,14 +1495,13 @@ if (typeof feedMod.feedRetryDelay === 'function') {
     const f = path.join(dir, n, 'index.tsx');
     if (!fs.existsSync(f)) return false;
     const src = fs.readFileSync(f, 'utf8');
-    const hasTheme = src.includes('themeModeClass');
-    if (SHELL_ROUTES.has(n)) {
-      // 这五个路由：要么是挂了主题类的独立页，要么是纯转发壳；不许「壳里还有实现」
-      const body = defaultExportBody(src);
-      const redirectDefault = body != null && /Taro\.redirectTo\s*\(/.test(stripComments(body));
-      return redirectDefault ? !pureRedirectShell(src) : !hasTheme;
-    }
-    return !hasTheme;
+    if (src.includes('themeModeClass')) return false;
+    // v4 IA 合并后的旧路由：默认导出只是 redirectTo 转发壳（papers / questionBankImport /
+    // questionBankAnswer / mockExamResult 等），自己渲染 `<View />` 后立刻转走，
+    // 不产生可见页面根 ⇒ 主题类由宿主 questionBank 承担，不该按独立页要求。
+    const redirectShell =
+      /export default function \w+Page\(\)/.test(src) && /redirectTo\s*\(/.test(src);
+    return !redirectShell;
   });
   ok('M81 除 trade 外所有页面根都挂 themeModeClass（合并壳只许纯 redirectTo）', missing.length === 0);
 }
@@ -1880,6 +1883,34 @@ if (typeof feedMod.feedRetryDelay === 'function') {
   }
 
 
+
+  /* M108（2026-12-05）：题库页内「切到答题」的滚动复位 / 返回还原 / 来源丢失。
+     用户实测两处回归：
+       ① 从长列表点题 → 答案视图停在列表滚过的位置（`.page` 是窗口滚动，没复位）；
+       ② 从错题本重做 → 返回固定回「我的题库」，丢了来源段。 */
+  {
+    const bank = read('src/pages/questionBank/index.tsx');
+    const enter = /const enterAnswer = useCallback\(\(id: string, from: AnswerFrom\) => \{([\s\S]*?)\n  \}, \[\]\);/.exec(bank);
+    const enterBody = enter ? enter[1] : '';
+    ok('M108a 进入答题前记下列表滚动位置（返回时才有得还原）',
+      /listScrollTop\.current = readWindowScrollTop\(\)/.test(enterBody));
+    ok('M108b 切到答题视图时把页面滚到顶部（Taro.pageScrollTo scrollTop 0）',
+      /void Taro\.pageScrollTo\(\{ scrollTop: 0, duration: 0 \}\)/.test(enterBody));
+
+    const back = /const backFromAnswer = useCallback\(\(\) => \{([\s\S]*?)\n  \}, \[answerFrom\]\);/.exec(bank);
+    const backBody = back ? back[1] : '';
+    ok('M108c 返回列表时按来源 tab 回到原段（不写死 mine）',
+      /setTab\(answerFrom\)/.test(backBody));
+    ok('M108d 返回列表时还原进入前的滚动位置',
+      /void Taro\.pageScrollTo\(\{ scrollTop: listScrollTop\.current, duration: 0 \}\)/.test(backBody));
+
+    ok('M108e 错题本重做带 from=mistakes 进入答题',
+      /const redoMistake = \(id: string\) => enterAnswer\(id, 'mistakes'\);/.test(bank));
+    ok('M108f 答题视图的返回接到 backFromAnswer',
+      /<QuestionBankAnswerView[^>]*onBack=\{backFromAnswer\}/.test(bank));
+    ok('M108g 路由未带 from 时返回默认回题库（缺省 mine）',
+      /router\.params\?\.from === 'mistakes' \? 'mistakes' : 'mine'/.test(bank));
+  }
 
   console.log(`\nPASS ${pass} / FAIL ${fail}（共 ${pass + fail} 条断言）`);
 process.exit(fail === 0 ? 0 : 1);

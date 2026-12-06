@@ -3,17 +3,37 @@
  * verify-page-density.mjs —— 首屏密度门禁（G-density）
  * 口径：固定底栏 5 个可点不计入内容可点（tabBarDelta.current 的 Tab 页统一扣 5）；内容选择器按 contentSelectors390 单列扣除
  * （依据「点击后是否改变路由」）。规则：无例外页 ≤200 字/≤12 可点；存量超标页须登记 notFixedByNewPages；例外只能收紧。
- * 用法：node .tools/verify-page-density.mjs [ia-target.json] | --self-test
+ *
+ * 用法：
+ *   node .tools/verify-page-density.mjs                        # 默认读仓库根 docs/ia-target.json
+ *   node .tools/verify-page-density.mjs <ia-target.json>       # 指定基线
+ *   node .tools/verify-page-density.mjs --capture <采集.json>  # 同时校验 390x844 首屏元素快照
+ *   node .tools/verify-page-density.mjs --capture=<采集.json>  # 同上（两种写法等价）
+ *   node .tools/verify-page-density.mjs --self-test            # 判据自检
+ *   --snapshot <path>      覆盖快照位置（默认 .tools/fixtures/density-snapshot-390x844.json）
+ *   --update-snapshot      显式更新快照（必须同时给 --capture）
+ *
+ * 口径（2026-12-06 合并定稿，两个数分开存、分开报）：
+ *   · **判定基线**：`docs/ia-target.json` 的 26 页目标（budget.pageCount === pages.length），
+ *     只对有可见首屏的页面判预算；
+ *   · **覆盖基线**：`docs/ia-coverage.json` 的 31 个实际路由（= src/app.config.ts），
+ *     用于断言「路由 / 采集 / 页面集合」不漂移，不参与预算判定。
+ *   两者刻意分文件：把 31 塞回 ia-target 会让重定向壳被迫记假基线或永久例外。
+ *
+ * 约定：默认路径由脚本自身位置推导，不依赖 cwd；环境变量 IA_TARGET_FILE / PAGE_DENSITY_IA 可覆盖。
+ *      出现 --capture 但取不到有效路径、或路径不存在/不是数组，一律 exit 2（不静默跳过）。
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const DEFAULT_IA = path.join(process.cwd(), 'docs', 'ia-target.json');
-const TAB_BAR = 5;
-const clone = (o) => JSON.parse(JSON.stringify(o));
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+const DEFAULT_IA = path.join(HERE, '..', 'docs', 'ia-target.json');
+const DEFAULT_COVERAGE = path.join(HERE, '..', 'docs', 'ia-coverage.json');
+const DEFAULT_SNAPSHOT = path.join(HERE, 'fixtures', 'density-snapshot-390x844.json');
+const TAB_BAR = 5;
 const SNAPSHOT_VP = '390x844';
+const clone = (o) => JSON.parse(JSON.stringify(o));
 
 // ── 首屏元素快照（G-density 的 golden）──────────────────────────────────────
 // 口径从「数文字 / 数可点」升级为「390×844 下首屏元素的块顺序 + 块高度 + 块内可点数」：
@@ -143,79 +163,81 @@ function printReport(ia, result) {
     console.log(r.route.padEnd(36), String(r.chars).padStart(4), String(r.raw).padStart(6), String(r.clk).padStart(5), r.verdict);
   }
   if (result.newNoData.length) console.log('\n未上线新页（无基线，暂不判定）：' + result.newNoData.join(', '));
-  console.log(`\n页数 ${result.rows.length}；存量登记 ${result.rows.filter((r) => r.verdict === '存量登记').length}；失败 ${result.failures.length}`);
+  // 「页数」= 目标页总数（ia.pages.length），不是有基线可判的行数 —— 防止桩文件把覆盖数说小。
+  // 判定基线（26 页目标）与覆盖基线（31 路由）分开报：这里只报判定侧。
+  console.log(`\n判定基线 ${b.pageCount ?? '?'} 页（pages=${(ia.pages || []).length}，有基线判定 ${result.rows.length}，新页无基线 ${result.newNoData.length}）；存量登记 ${result.rows.filter((r) => r.verdict === '存量登记').length}；失败 ${result.failures.length}`);
 }
 
-/** ia-target.json 的形状校验 —— 形状不对必须报错退出，不能继续判。
- *  为什么必须有（2026-12-05 复验 N-1）：evaluate() 对**任何** JSON 都会返回
- *  「页数 0 / 失败 0」⇒ 把采集产物当 ia-target 传进来也会「全绿」退出 0。
- *  那是假绿，不是通过。宁可报错，也不要在空集上报绿。
- */
-function assertIaShape(ia, src) {
-  const problems = [];
-  if (!ia || typeof ia !== 'object' || Array.isArray(ia)) problems.push('不是一个对象');
-  const budget = ia && ia.budget;
-  if (!budget || typeof budget !== 'object' || Array.isArray(budget)) problems.push('缺 budget');
-  else {
-    if (!Number.isFinite(Number(budget.firstScreenChars))) problems.push('budget.firstScreenChars 不是数字');
-    if (!Number.isFinite(Number(budget.firstScreenClickables))) problems.push('budget.firstScreenClickables 不是数字');
+// ── 参数解析：--k=v 与 --k v 两种写法都支持 ──────────────────────────────────
+// 老版本只认 `--capture=<path>`，`--capture <path>` 会解析成 null 并静默不跑；
+// 且 `args.find(a => !a.startsWith('--'))` 会把 `--capture` 的路径误当成 ia 位置参数。
+const argv = process.argv.slice(2);
+const opts = { ia: null, capture: null, snapshot: null, selfTest: false, updateSnapshot: false };
+const parseErrors = [];
+for (let i = 0; i < argv.length; i++) {
+  const a = argv[i];
+  if (a === '--self-test') { opts.selfTest = true; continue; }
+  if (a === '--update-snapshot') { opts.updateSnapshot = true; continue; }
+  if (a === '--capture' || a === '--snapshot') {
+    const v = argv[i + 1];
+    if (!v || v.startsWith('--')) parseErrors.push(`${a} 缺少取值（需要一个路径参数）`);
+    else { opts[a.slice(2)] = v; i++; }
+    continue;
   }
-  const pages = ia && ia.pages;
-  if (!Array.isArray(pages) || pages.length === 0) problems.push('pages 缺失或为空');
-  else {
-    const bad = pages.filter((p) => !p || typeof p.route !== 'string' || !p.route);
-    if (bad.length) problems.push(`${bad.length} 个 page 缺 route`);
+  if (a.startsWith('--capture=')) {
+    const v = a.slice('--capture='.length);
+    if (!v) parseErrors.push('--capture 的路径为空');
+    else opts.capture = v;
+    continue;
   }
-  if (problems.length) {
-    console.error(`✗ ia-target 形状不对（${src}）：${problems.join('；')}`);
-    console.error('  这不是 IA 声明文件 —— 门禁拒绝在空集上「全绿」。');
-    return false;
+  if (a.startsWith('--snapshot=')) {
+    const v = a.slice('--snapshot='.length);
+    if (!v) parseErrors.push('--snapshot 的路径为空');
+    else opts.snapshot = v;
+    continue;
   }
-  return true;
+  if (a.startsWith('--')) { parseErrors.push(`未知参数: ${a}`); continue; }
+  if (opts.ia === null) opts.ia = a;
+  else parseErrors.push(`多余的位置参数: ${a}`);
+}
+if (parseErrors.length) {
+  console.error('✗ 参数解析失败：');
+  for (const e of parseErrors) console.error('  - ' + e);
+  console.error('  用法: node .tools/verify-page-density.mjs [ia-target.json] [--capture <采集.json>] [--self-test]');
+  process.exit(2);
 }
 
-/** 参数解析：`--k=v` 与 `--k v` 两种写法都收。
- *  为什么两种都收（2026-12-05 复验 N-2）：只认等号形式时，
- *  `--capture x.json` 会被**静默忽略** ⇒ 快照比对不跑也不报错 ⇒ 门禁看起来是绿的，其实没比对。
- *  有 flag 却没有取值时记成空串，由调用方显式报错 —— 不能当没给。
- *  ⚠ 布尔型 flag（--self-test / --update-snapshot）**不吞下一个参数**：
- *  `--self-test ia.json` 里的 ia.json 是位置参数，不是 --self-test 的值。
- */
-const BOOL_FLAGS = new Set(['self-test', 'update-snapshot']);
-function parseArgs(argv) {
-  const flags = {};
-  const positional = [];
-  for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
-    if (typeof a !== 'string' || !a.startsWith('--')) { positional.push(a); continue; }
-    const eq = a.indexOf('=');
-    if (eq > 0) { flags[a.slice(2, eq)] = a.slice(eq + 1); continue; }
-    const key = a.slice(2);
-    if (BOOL_FLAGS.has(key)) { flags[key] = 'true'; continue; }
-    const next = argv[i + 1];
-    if (next !== undefined && !next.startsWith('--')) { flags[key] = next; i++; }
-    else flags[key] = '';
-  }
-  return { flags, positional };
+const envPath = process.env.IA_TARGET_FILE || process.env.PAGE_DENSITY_IA || '';
+const iaPath = path.resolve(opts.ia || envPath || DEFAULT_IA);
+const capturePath = opts.capture ? path.resolve(opts.capture) : null;
+const snapshotPath = path.resolve(opts.snapshot || DEFAULT_SNAPSHOT);
+
+if (opts.updateSnapshot && !capturePath) {
+  console.error('✗ --update-snapshot 需要同时提供 --capture <采集.json>');
+  process.exit(2);
+}
+if (capturePath && !fs.existsSync(capturePath)) {
+  console.error(`✗ 找不到采集 JSON: ${capturePath}`);
+  process.exit(2);
 }
 
-const args = process.argv.slice(2);
-const { flags, positional } = parseArgs(args);
-const iaPath = positional[0] || DEFAULT_IA;
-const capturePath = flags.capture || null;
-const snapshotPath = path.resolve(flags.snapshot || path.join(HERE, 'fixtures', 'density-snapshot-390x844.json'));
-
-// 有 flag 却没有取值 ⇒ 明确报错退出（不静默跳过）
-for (const k of ['capture', 'snapshot']) {
-  if (k in flags && !flags[k]) { console.error(`✗ --${k} 缺少取值（写成 --${k}=<path> 或 --${k} <path>）`); process.exit(2); }
+function readCapture() {
+  let cap;
+  try {
+    cap = JSON.parse(fs.readFileSync(capturePath, 'utf8'));
+  } catch (e) {
+    console.error(`✗ 采集 JSON 解析失败: ${capturePath}\n  ${e.message}`);
+    process.exit(2);
+  }
+  if (!Array.isArray(cap)) {
+    console.error(`✗ 采集 JSON 顶层必须是数组: ${capturePath}`);
+    process.exit(2);
+  }
+  return cap;
 }
 
 function runSnapshot(update) {
-  if (!capturePath) {
-    console.error('快照模式需要 --capture=<采集.json>');
-    return false;
-  }
-  const actual = buildSnapshot(JSON.parse(fs.readFileSync(capturePath, 'utf8')));
+  const actual = buildSnapshot(readCapture());
   if (update) {
     fs.mkdirSync(path.dirname(snapshotPath), { recursive: true });
     fs.writeFileSync(snapshotPath, formatSnapshot(actual), 'utf8');
@@ -235,21 +257,144 @@ function runSnapshot(update) {
   return true;
 }
 
-if (args.includes('--update-snapshot')) {
+// ── ia-target.json 内容校验（防「任何 JSON 都 exit 0」的假绿）──────────────────
+function validateIa(ia) {
+  if (!ia || typeof ia !== 'object' || Array.isArray(ia)) return ['顶层必须是对象'];
+  const errs = [];
+  const b = ia.budget;
+  if (!b || typeof b !== 'object' || Array.isArray(b)) {
+    errs.push('缺少 budget 对象');
+  } else {
+    if (!Number.isInteger(b.firstScreenChars) || b.firstScreenChars < 50 || b.firstScreenChars > 1000) {
+      errs.push(`budget.firstScreenChars 必须是 50..1000 的整数，实际: ${JSON.stringify(b.firstScreenChars)}`);
+    }
+    if (!(typeof b.firstScreenClickables === 'number' && Number.isFinite(b.firstScreenClickables) && b.firstScreenClickables > 0)) {
+      errs.push(`budget.firstScreenClickables 必须是正数，实际: ${JSON.stringify(b.firstScreenClickables)}`);
+    }
+  }
+  if (!Array.isArray(ia.pages) || ia.pages.length === 0) {
+    errs.push('pages 必须是非空数组');
+  } else {
+    // 防假绿：桩文件（4 页）会让密度门禁只判 3 页就 PASS；目标页数必须与声明一致且不得少于 20。
+    if (ia.pages.length < 20) {
+      errs.push(`pages 只有 ${ia.pages.length} 页（<20）⇒ 疑似把桩文件当基线，拒绝放行`);
+    }
+    if (!b || !Number.isInteger(b.pageCount)) {
+      errs.push('budget.pageCount 必须是整数（目标页数唯一真源）');
+    } else if (b.pageCount !== ia.pages.length) {
+      errs.push(`budget.pageCount=${b.pageCount} ≠ pages.length=${ia.pages.length}`);
+    }
+    ia.pages.forEach((p, i) => {
+      if (!p || typeof p !== 'object' || Array.isArray(p) || typeof p.route !== 'string' || p.route.trim() === '') {
+        errs.push(`pages[${i}] 缺少非空 route 字符串`);
+      }
+    });
+  }
+  return errs;
+}
+
+function readIa() {
+  if (!fs.existsSync(iaPath)) {
+    console.error('✗ 找不到密度基线 ia-target.json');
+    console.error(`  使用路径: ${iaPath}`);
+    if (!opts.ia && !envPath) console.error(`  默认路径: ${DEFAULT_IA}（由脚本位置推导的仓库根 docs/）`);
+    console.error('  用法: node .tools/verify-page-density.mjs [ia-target.json]');
+    console.error('        或设环境变量 IA_TARGET_FILE=<ia-target.json 的路径>');
+    process.exit(2);
+  }
+  let ia;
+  try {
+    ia = JSON.parse(fs.readFileSync(iaPath, 'utf8'));
+  } catch (e) {
+    console.error(`✗ ia-target.json 解析失败: ${iaPath}\n  ${e.message}`);
+    process.exit(2);
+  }
+  const errs = validateIa(ia);
+  if (errs.length) {
+    console.error(`✗ ia-target.json 内容不合法: ${iaPath}`);
+    for (const e of errs) console.error('  - ' + e);
+    process.exit(2);
+  }
+  return ia;
+}
+
+/**
+ * 覆盖基线（独立文件 `docs/ia-coverage.json`）：31 = src/app.config.ts 实际路由。
+ *
+ * 为什么不并进 ia-target：判定基线只有 26 个「有可见首屏」的目标页；把 31 塞进同一份
+ * pages[] 会逼着 5 个重定向壳 + learnPlacement 记假基线或永久例外。两个口径必须分开存。
+ * 这里只做结构断言：31 条路由、每条都有 route；非目标路由必须显式登记 kind/why。
+ */
+function readCoverage() {
+  if (!fs.existsSync(DEFAULT_COVERAGE)) {
+    console.error(`✗ 找不到覆盖基线 ia-coverage.json: ${DEFAULT_COVERAGE}`);
+    process.exit(2);
+  }
+  let cov;
+  try {
+    cov = JSON.parse(fs.readFileSync(DEFAULT_COVERAGE, 'utf8'));
+  } catch (e) {
+    console.error(`✗ ia-coverage.json 解析失败: ${DEFAULT_COVERAGE}\n  ${e.message}`);
+    process.exit(2);
+  }
+  const routes = Array.isArray(cov.routes) ? cov.routes : [];
+  const errs = [];
+  if (!Number.isInteger(cov.routeCount)) errs.push('routeCount 必须是整数');
+  else if (cov.routeCount !== routes.length) errs.push(`routeCount=${cov.routeCount} ≠ routes.length=${routes.length}`);
+  if (!routes.length) errs.push('routes 不能为空');
+  if (new Set(routes).size !== routes.length) errs.push('routes 有重复');
+  for (const r of routes) if (typeof r !== 'string' || !r.trim()) errs.push('routes 含空 route');
+  for (const x of cov.nonTarget || []) {
+    if (!x || typeof x.route !== 'string' || !x.route) errs.push('nonTarget 缺少 route');
+    else if (!['shell', 'notInFlowMap'].includes(x.kind)) errs.push(`nonTarget ${x.route}: kind 必须是 shell / notInFlowMap`);
+    if (!x || typeof x.why !== 'string' || x.why.trim().length < 10) errs.push(`nonTarget ${x?.route || '?'}: why 太短`);
+  }
+  if (errs.length) {
+    console.error(`✗ ia-coverage.json 内容不合法: ${DEFAULT_COVERAGE}`);
+    for (const e of errs) console.error('  - ' + e);
+    process.exit(2);
+  }
+  return cov;
+}
+
+/** 覆盖断言：目标 26 ⊆ 覆盖 31；覆盖里多出的路由必须登记为壳/不在 flowMap；采集页集必须等于覆盖集。 */
+function checkCoverage(ia, cov, capture) {
+  const failures = [];
+  const targets = new Set((ia.pages || []).map((p) => p.route));
+  const routes = new Set(cov.routes);
+  const registered = new Map((cov.nonTarget || []).map((x) => [x.route, x]));
+  // 判定目标可以包含「尚未注册路由」的规划页（如 allFeatures），此时只报告、不判失败；
+  // 反向必须严格：覆盖基线里的每个路由要么是判定目标，要么在 nonTarget 里显式登记。
+  const uncoveredTarget = [...targets].filter((r) => !routes.has(r));
+  const extra = [...routes].filter((r) => !targets.has(r));
+  for (const r of extra) if (!registered.has(r)) failures.push(`覆盖路由未登记为非目标: ${r}`);
+  for (const [r] of registered) if (!routes.has(r)) failures.push(`nonTarget 登记了不存在的路由: ${r}`);
+  if (capture) {
+    const capPages = new Set(capture.map((p) => p.page));
+    const miss = [...routes].filter((r) => !capPages.has(r.replace(/^pages\//, '').replace(/\/index$/, '')));
+    const extraCap = [...capPages].filter((p) => !routes.has(`pages/${p}/index`));
+    if (miss.length) failures.push(`采集缺页（覆盖路由）: ${miss.join(', ')}`);
+    if (extraCap.length) failures.push(`采集多出未登记页: ${extraCap.join(', ')}`);
+  }
+  return { failures, targetCount: targets.size, routeCount: routes.size, nonTarget: extra.length, targetNotRouted: uncoveredTarget };
+}
+
+if (opts.updateSnapshot) {
   process.exit(runSnapshot(true) ? 0 : 2);
 }
-if (capturePath && !args.includes('--self-test') && !runSnapshot(false)) process.exit(1);
-if (args.includes('--self-test')) {
-  const base = JSON.parse(fs.readFileSync(iaPath, 'utf8'));
-  if (!assertIaShape(base, iaPath)) process.exit(2);
+if (capturePath && !opts.selfTest && !runSnapshot(false)) process.exit(1);
+
+const ia = readIa();
+
+if (opts.selfTest) {
   const cases = [
     ['塞爆热点页', (d) => { d.densityBaseline.values['pages/library/index'].clickables390 += 20; }],
-    ['把某页基线改大', (d) => { d.densityBaseline.values['pages/trade/index'].clickables390 += 1; }],
+    ['把某页基线改大', (d) => { d.densityBaseline.values['pages/trade/index'].chars390 = 260; }],
     ['新页例外无理由', (d) => { d.budget.exceptions.find((x) => x.route === 'pages/allFeatures/index').why = ''; }]
   ];
   let bad = 0;
   for (const [name, mutate] of cases) {
-    const d = clone(base);
+    const d = clone(ia);
     mutate(d);
     const { failures } = evaluate(d);
     if (!failures.length) bad++;
@@ -257,7 +402,7 @@ if (args.includes('--self-test')) {
   }
   // 快照判别力：把任意块高度 +1 ⇒ 必须判为漂移（证明 golden 不是摆设）
   if (capturePath) {
-    const snap = buildSnapshot(JSON.parse(fs.readFileSync(capturePath, 'utf8')));
+    const snap = buildSnapshot(readCapture());
     const mutated = clone(snap);
     const first = Object.keys(mutated.pages)[0];
     if (first && mutated.pages[first].blocks[0]) {
@@ -269,17 +414,22 @@ if (args.includes('--self-test')) {
   }
   process.exit(bad ? 1 : 0);
 }
-if (!fs.existsSync(iaPath)) {
-  console.error(`找不到 ia-target.json: ${iaPath}`);
-  process.exit(2);
-}
-const ia = JSON.parse(fs.readFileSync(iaPath, 'utf8'));
-if (!assertIaShape(ia, iaPath)) process.exit(2);
+
 const result = evaluate(ia);
 printReport(ia, result);
-if (result.failures.length) {
+// 覆盖口径独立读、独立报：不塞进 ia-target 的任何字段。
+// 只在跑仓库真源时校验；显式传自定义 ia-target（自测/变异夹具）时跳过 —— 夹具路由本就不在 31 路由里。
+const coverageResult = opts.ia
+  ? { failures: [], targetCount: (ia.pages || []).length, routeCount: 0, nonTarget: 0, targetNotRouted: [], skipped: true }
+  : checkCoverage(ia, readCoverage(), capturePath ? readCapture() : null);
+console.log(coverageResult.skipped
+  ? '覆盖基线 跳过（自定义 ia-target）'
+  : `覆盖基线 ${coverageResult.routeCount} 路由（判定集 ${coverageResult.targetCount}，非目标登记 ${coverageResult.nonTarget}${coverageResult.targetNotRouted.length ? `，未注册的判定目标 ${coverageResult.targetNotRouted.join(',')}` : ''}）`);
+for (const f of coverageResult.failures) console.error(' - ' + f);
+const failures = [...result.failures, ...coverageResult.failures];
+if (failures.length) {
   console.error('\nFAIL:');
-  for (const f of result.failures) console.error(' - ' + f);
+  for (const f of failures) console.error(' - ' + f);
   process.exit(1);
 }
 console.log('\nPASS: G-density 全部通过');

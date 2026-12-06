@@ -178,7 +178,7 @@ export default [
       //   ⇒ 付费档情报不可点原文（免费档带 url），能力与档位倒挂。
       label: '来源不符时丢掉 url（付费档情报又不可点原文）',
       file: 'cloudfunctions/webSearch/intel-url.js',
-      from: '  return url\n    ? { url, source, refOk: true, sourceOk: sameAsRef }',
+      from: '  return url\n    ? { url, source, refOk: true, sourceOk: sameAsRef, ...(sourceRewritten ? { sourceRewritten, declaredSource: declared } : {}) }',
       to: '  return url && sameAsRef\n    ? { url, source, refOk: true, sourceOk: true }',
       cmd: 'node .tools/verify-interaction-fixes.mjs'
     },
@@ -264,6 +264,38 @@ export default [
       file: 'src/store/language.ts',
       from: '、budget（预算）',
       to: '、预算',
+      cmd: 'node .tools/verify-interaction-fixes.mjs'
+    },
+    {
+      // M108 组（2026-12-05）：从长列表切到答题不再复位 ⇒ 答案视图停在列表滚过的位置
+      label: '题库切到答题时不再复位滚动（答案视图停在半截）',
+      file: 'src/pages/questionBank/index.tsx',
+      from: '      void Taro.pageScrollTo({ scrollTop: 0, duration: 0 });',
+      to: '      /* MUT: 切段不复位滚动 */',
+      cmd: 'node .tools/verify-interaction-fixes.mjs'
+    },
+    {
+      // M108 组：返回列表不再还原位置 ⇒ 用户每次都要重新滚回刚才那一题
+      label: '从答题返回列表不再还原滚动位置',
+      file: 'src/pages/questionBank/index.tsx',
+      from: '      void Taro.pageScrollTo({ scrollTop: listScrollTop.current, duration: 0 });',
+      to: '      /* MUT: 返回不还原滚动位置 */',
+      cmd: 'node .tools/verify-interaction-fixes.mjs'
+    },
+    {
+      // M108 组：错题本重做丢来源 ⇒ 返回固定回题库（用户点的错题本段被丢掉）
+      label: '错题本重做不传 from=mistakes（返回丢失来源）',
+      file: 'src/pages/questionBank/index.tsx',
+      from: "  const redoMistake = (id: string) => enterAnswer(id, 'mistakes');",
+      to: "  const redoMistake = (id: string) => enterAnswer(id, 'mine');",
+      cmd: 'node .tools/verify-interaction-fixes.mjs'
+    },
+    {
+      // M108 组：返回写死 mine ⇒ 即使记住了来源也回不去
+      label: '答题返回写死 mine（来源 tab 被忽略）',
+      file: 'src/pages/questionBank/index.tsx',
+      from: '    setTab(answerFrom);',
+      to: "    setTab('mine');",
       cmd: 'node .tools/verify-interaction-fixes.mjs'
     }
   ];

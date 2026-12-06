@@ -260,7 +260,16 @@ function InboxPage() {
         return;
       }
       const result = await apiExtract({ content: text, images: imagePayload });
-      console.info('[InboxPage] extract result:', JSON.stringify(result));
+      // 只记录条数等元信息：完整结果含会议、约定、账单等隐私，禁止进日志
+      console.info('[InboxPage] extract done:', {
+        events: result.events.length,
+        todos: result.todos.length,
+        bills: result.bills?.length || 0,
+        shopping: result.shoppingItems?.length || 0,
+        vocab: result.vocabularies?.length || 0,
+        hasCollection: Boolean(result.collection),
+        hasNote: Boolean(result.note)
+      });
       const next: DraftItem[] = [];
       result.events.forEach((evt) => {
         draftKey += 1;

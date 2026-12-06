@@ -104,7 +104,7 @@ const snapMissing = path.join(tmp, 'snap-not-exist.json');
 {
   const r = runGate([iaBad]);
   assert('非法 ia-target（普通对象）⇒ 非零退出', r.code !== 0, `实际 ${r.code}`);
-  assert('非法 ia-target ⇒ 报「形状不对」', /形状不对/.test(r.out), r.out.slice(0, 200));
+  assert('非法 ia-target ⇒ 报「内容不合法」', /内容不合法/.test(r.out), r.out.slice(0, 200));
   assert('非法 ia-target ⇒ 优雅报错（不是崩溃）', !/TypeError|Cannot read|is not a function/.test(r.out), r.out.slice(0, 200));
 }
 {
@@ -117,7 +117,7 @@ const snapMissing = path.join(tmp, 'snap-not-exist.json');
   const r = runGate(['--self-test', iaBad]);
   assert('--self-test 喂非法 ia-target ⇒ 非零退出', r.code !== 0, `实际 ${r.code}`);
   // 只看退出码不够：崩在 TypeError 上也是非零 ⇒ 必须同时要求「说清形状不对」。
-  assert('--self-test 喂非法 ia-target ⇒ 报「形状不对」', /形状不对/.test(r.out), r.out.slice(0, 200));
+  assert('--self-test 喂非法 ia-target ⇒ 报「内容不合法」', /内容不合法/.test(r.out), r.out.slice(0, 200));
   assert('--self-test 喂非法 ia-target ⇒ 优雅报错（不是崩溃）', !/TypeError|Cannot read|is not a function/.test(r.out), r.out.slice(0, 200));
 }
 

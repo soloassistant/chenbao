@@ -25,6 +25,8 @@ import { SEED_QUESTIONS } from '@/data/questionBankSeed';
 import { openClassroom } from '@/utils/openClassroom';
 import { pressableProps } from '@/utils/a11y';
 import PaperLibrary from '@/components/PaperLibrary';
+import { QuestionBankImportView } from '@/pages/questionBankImport';
+import { QuestionBankAnswerView } from '@/pages/questionBankAnswer';
 import { startMockExam } from '@/utils/mockExamNav';
 import styles from './shared.module.scss';
 
@@ -32,6 +34,23 @@ type ViewState =
   | { status: 'loading' }
   | { status: 'error'; message: string }
   | { status: 'ready'; questions: Question[] };
+
+type Tab = 'mine' | 'papers' | 'mistakes' | 'import' | 'answer';
+/** 答题视图的来源段：返回时回到这里（缺省 = 题库列表） */
+type AnswerFrom = Exclude<Tab, 'answer'>;
+
+/** 读窗口滚动位置：本页 `.page` 是窗口滚动，H5 下 window.scrollY 才是真值 */
+function readWindowScrollTop(): number {
+  if (typeof window === 'undefined') return 0;
+  const top = window.scrollY || 0;
+  return Number.isFinite(top) && top > 0 ? top : 0;
+}
+
+interface MistakeItem { entry: ProgressEntry; question: Question }
+type MistakesState =
+  | { status: 'loading' }
+  | { status: 'error'; source: 'bank' | 'progress'; message: string }
+  | { status: 'ready'; items: MistakeItem[] };
 
 const NO_QUESTIONS: Question[] = [];
 
@@ -77,15 +96,33 @@ export default function QuestionBankPage() {
   const [tag, setTag] = useState<string | null>(null);
   const [tagOpen, setTagOpen] = useState(false);
   const [keyword, setKeyword] = useState('');
-  // 题库 / 真题库 两个 tab：历年真题库已并入本页（原先是独立页 pages/papers）
-  const [tab, setTab] = useState<'mine' | 'papers'>('mine');
+  // 题库 / 真题库 / 错题本 / 导入 / 答题五段：后四者已并入本页（原独立页 papers / questionBankMistakes / questionBankImport / questionBankAnswer）
+  // v4 IA：旧路由降为转发壳，重定向到 ?view=papers / ?view=mistakes / ?view=import / ?view=answer ⇒ 这里按 view 落到对应段
+  const router = useRouter();
+  const initialTab: Tab =
+    router.params?.view === 'papers'
+      ? 'papers'
+      : router.params?.view === 'mistakes'
+        ? 'mistakes'
+        : router.params?.view === 'import'
+          ? 'import'
+          : router.params?.view === 'answer'
+            ? 'answer'
+            : 'mine';
+  const [tab, setTab] = useState<Tab>(initialTab);
+  const [answerId, setAnswerId] = useState(router.params?.id || '');
+  /** 答题视图的来源段：redoMistake 传 mistakes，缺省回题库；直接带 from 路由也认 */
+  const [answerFrom, setAnswerFrom] = useState<AnswerFrom>(
+    router.params?.from === 'mistakes' ? 'mistakes' : 'mine'
+  );
+  /** 进入答题前列表的滚动位置（返回时还原） */
+  const listScrollTop = useRef(0);
   const copy = QB_PAGE_TEXT[runtimeIsEn() ? 'en' : 'zh'];
 
   /* 从模考报告跳进来时带筛选（2026-12-03）。
      参数只做**首次**初始化，之后用户自己的点击不被覆盖（ref 锁，不要用 effect 依赖去追）。
      一律校验：system 必须在 EXAM_SYSTEMS 里；subject 必须和 system 成对（闭集 key 不扁平化），
      所以只给 subject 不给 system 时，按「没传」处理而不是硬塞一个空体系。 */
-  const router = useRouter();
   const queryApplied = useRef(false);
   useEffect(() => {
     if (queryApplied.current) return;
@@ -127,6 +164,136 @@ export default function QuestionBankPage() {
   }, []);
   useEffect(load, [load]);
 
+  // ── 错题本段（v4 IA M-2：原 pages/questionBankMistakes 并入本页）──
+  const [mistakesView, setMistakesView] = useState<MistakesState>({ status: 'loading' });
+  /** 错题本的知识点筛选（2026-12-03 能力保留）：按知识点看才谈得上「定位薄弱」 */
+  const [mistakeTag, setMistakeTag] = useState<string | null>(null);
+  const loadMistakes = useCallback(() => {
+    setMistakesView({ status: 'loading' });
+    void Promise.resolve().then(() => {
+      const bank = loadQuestionBank(appStorage());
+      if (bank.status === 'error') {
+        setMistakesView({ status: 'error', source: 'bank', message: bank.message });
+        return;
+      }
+      try {
+        const entries = createQuestionBankProgress(appStorage()).mistakes();
+        const items = entries
+          .map((entry) => ({ entry, question: bank.questions.find((q) => q.id === entry.questionId) }))
+          .filter((x): x is MistakeItem => !!x.question);
+        setMistakesView({ status: 'ready', items });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        setMistakesView({ status: 'error', source: 'progress', message });
+      }
+    });
+  }, []);
+  useEffect(() => {
+    if (tab === 'mistakes') loadMistakes();
+  }, [tab, loadMistakes]);
+
+  /**
+   * 从列表进入答题：先记下列表滚到哪了，再把窗口滚回顶部。
+   * `.page` 是窗口滚动，不主动复位的话答案视图会停在长列表滚过的位置（2026-12-05 回归）。
+   */
+  const enterAnswer = useCallback((id: string, from: AnswerFrom) => {
+    listScrollTop.current = readWindowScrollTop();
+    setAnswerFrom(from);
+    setAnswerId(id);
+    setTab('answer');
+    try {
+      void Taro.pageScrollTo({ scrollTop: 0, duration: 0 });
+    } catch {
+      /* 滚动复位失败不影响切段 */
+    }
+  }, []);
+
+  /** 从答题返回列表：回到来源段，并还原进入前的滚动位置 */
+  const backFromAnswer = useCallback(() => {
+    setTab(answerFrom);
+    try {
+      void Taro.pageScrollTo({ scrollTop: listScrollTop.current, duration: 0 });
+    } catch {
+      /* 还原失败不影响返回 */
+    }
+  }, [answerFrom]);
+
+  const redoMistake = (id: string) => enterAnswer(id, 'mistakes');
+
+  /* 按知识点聚合错题（原 pages/questionBankMistakes 的能力，v4 合并后保留）。
+     改前宿主页只有一条按时间排的清单，用户看不出「函数与导数错了 5 次」。
+     这里按题量降序给出可点的知识点 —— 这是从「存错题」到「定位薄弱」的那一步。 */
+  const mistakeItems = mistakesView.status === 'ready' ? mistakesView.items : [];
+  const mistakeTagCounts = useMemo(() => {
+    const acc = new Map<string, number>();
+    for (const it of mistakeItems) {
+      for (const tg of it.question.knowledgeTags || []) acc.set(tg, (acc.get(tg) || 0) + 1);
+    }
+    return [...acc.entries()].sort((a, b) => b[1] - a[1]);
+  }, [mistakeItems]);
+  const shownMistakes = mistakeTag
+    ? mistakeItems.filter((it) => (it.question.knowledgeTags || []).includes(mistakeTag))
+    : mistakeItems;
+
+  const renderMistakesBody = () => {
+    if (mistakesView.status === 'loading') {
+      return <View className={styles.state}><Text className={styles.stateTitle}>{t('qb.loading')}</Text></View>;
+    }
+    if (mistakesView.status === 'error') {
+      return (
+        <View className={styles.state}>
+          <Text className={styles.stateIcon}>⚠️</Text>
+          <Text className={styles.stateTitle}>{t(mistakesView.source === 'bank' ? 'qb.loadFailed' : 'qb.progressFailed')}</Text>
+          <Text className={styles.stateDesc}>{t(mistakesView.source === 'bank' ? 'qb.loadFailedHint' : 'qb.progressFailedHint')}</Text>
+          <View className={styles.retry} onClick={loadMistakes}><Text className={styles.retryText}>{t('qb.retry')}</Text></View>
+        </View>
+      );
+    }
+    if (mistakeItems.length === 0) {
+      return (
+        <View className={styles.state}>
+          <Text className={styles.stateIcon}>✅</Text>
+          <Text className={styles.stateTitle}>{t('qb.mistakesEmpty')}</Text>
+          <Text className={styles.stateDesc}>{t('qb.mistakesEmptyHint')}</Text>
+        </View>
+      );
+    }
+    return shownMistakes.map(({ entry, question }) => (
+      <View key={entry.questionId} className={styles.card} onClick={() => redoMistake(entry.questionId)}>
+        <Text className={styles.stem} numberOfLines={2}>{question.stem}</Text>
+        <View className={styles.meta}>
+          <Text className={styles.badge}>{t(`qb.system.${question.examSystem}`)}</Text>
+          <Text className={styles.badge}>{question.subject}</Text>
+          <Text className={styles.badge}>{t('qb.wrongTimes', { n: entry.wrongCount })}</Text>
+          <Text className={styles.badge}>{t('qb.redo')}</Text>
+        </View>
+      </View>
+    ));
+  };
+
+  const renderMistakeTags = () => {
+    if (mistakesView.status !== 'ready' || mistakeTagCounts.length <= 1) return null;
+    return (
+      <View className={styles.chips}>
+        <Text
+          className={!mistakeTag ? `${styles.chip} ${styles.chipActive}` : styles.chip}
+          onClick={() => setMistakeTag(null)}
+        >
+          {copy.allTags}
+        </Text>
+        {mistakeTagCounts.map(([tg, n]) => (
+          <Text
+            key={tg}
+            className={tg === mistakeTag ? `${styles.chip} ${styles.chipActive}` : styles.chip}
+            onClick={() => setMistakeTag(tg)}
+          >
+            {tg} · {n}
+          </Text>
+        ))}
+      </View>
+    );
+  };
+
   const questions = view.status === 'ready' ? view.questions : NO_QUESTIONS;
   const systems = useMemo(() => examSystemsOf(questions), [questions]);
   const subjects = useMemo(() => (system ? subjectsOf(questions, system) : []), [questions, system]);
@@ -162,11 +329,7 @@ export default function QuestionBankPage() {
     Taro.reLaunch({ url: '/pages/briefing/index' });
   }, []);
 
-  const openQuestion = (q: Question) => {
-    Taro.navigateTo({ url: `/pages/questionBankAnswer/index?id=${q.id}` }).catch((err) =>
-      console.warn('[QuestionBank] navigate failed:', err)
-    );
-  };
+  const openQuestion = (q: Question) => enterAnswer(q.id, 'mine');
 
   /**
    * 删除一道题（★ 2026-11-29 审计 P1-8：题目录错了既改不了也删不掉）。
@@ -249,9 +412,7 @@ export default function QuestionBankPage() {
       console.error('[QuestionBank] practice progress read failed:', err);
     }
     const picked = pool[Math.floor(Math.random() * pool.length)];
-    Taro.navigateTo({ url: `/pages/questionBankAnswer/index?id=${picked.id}` }).catch((err) =>
-      console.warn('[QuestionBank] navigate failed:', err)
-    );
+    enterAnswer(picked.id, 'mine');
   };
 
   const goClassroom = () => {
@@ -340,15 +501,6 @@ export default function QuestionBankPage() {
     ));
   };
 
-  const headerLink = (url: string, label: string) => (
-    <Text
-      className={styles.headerAction}
-      onClick={() => Taro.navigateTo({ url }).catch((err) => console.warn('[QuestionBank] navigate failed:', err))}
-    >
-      {label}
-    </Text>
-  );
-
   return (
     <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>
       <View className={styles.header}>
@@ -357,13 +509,9 @@ export default function QuestionBankPage() {
           <Text className={styles.backText}>{t('common.back')}</Text>
         </View>
         <Text className={styles.title}>{t('qb.title')}</Text>
-        <View className={styles.headerLinks}>
-          {headerLink('/pages/questionBankImport/index', t('qb.openImport'))}
-          {headerLink('/pages/questionBankMistakes/index', t('qb.openMistakes'))}
-        </View>
       </View>
 
-      {/* 题库 / 真题库：真题库并入本页，原独立页保留为薄壳（同一组件，不会分叉） */}
+      {/* 题库 / 真题库 / 错题本 / 导入：后三者并入本页，旧独立页保留为转发壳（同一实现，不会分叉） */}
       <View className={styles.chips}>
         <Text
           className={tab === 'mine' ? `${styles.chip} ${styles.chipActive}` : styles.chip}
@@ -378,6 +526,20 @@ export default function QuestionBankPage() {
           {...pressableProps(t('qb.tabPapers'))}
         >
           {t('qb.tabPapers')}
+        </Text>
+        <Text
+          className={tab === 'mistakes' ? `${styles.chip} ${styles.chipActive}` : styles.chip}
+          onClick={() => setTab('mistakes')}
+          {...pressableProps(t('qb.mistakesTitle'))}
+        >
+          {t('qb.mistakesTitle')}
+        </Text>
+        <Text
+          className={tab === 'import' ? `${styles.chip} ${styles.chipActive}` : styles.chip}
+          onClick={() => setTab('import')}
+          {...pressableProps(t('qb.openImport'))}
+        >
+          {t('qb.openImport')}
         </Text>
       </View>
 
@@ -492,7 +654,7 @@ export default function QuestionBankPage() {
 
       {renderBody()}
       </>
-      ) : (
+      ) : tab === 'papers' ? (
         <PaperLibrary
           showHeader={false}
           onStartMock={({ binding, title, tags: paperTags, board, level }) =>
@@ -508,6 +670,18 @@ export default function QuestionBankPage() {
             )
           }
         />
+      ) : tab === 'mistakes' ? (
+        <>
+          {mistakesView.status === 'ready' && mistakeItems.length > 0 ? (
+            <Text className={styles.count}>{t('qb.count', { n: shownMistakes.length })}</Text>
+          ) : null}
+          {renderMistakeTags()}
+          {renderMistakesBody()}
+        </>
+      ) : tab === 'import' ? (
+        <QuestionBankImportView onImported={load} />
+      ) : (
+        <QuestionBankAnswerView id={answerId} onBack={backFromAnswer} />
       )}
     </View>
   );

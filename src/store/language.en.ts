@@ -9,9 +9,10 @@ import type { LangKey } from './language';
 
 export const en: Record<LangKey, string> = {
   'tab.briefing': 'Briefing',
+  'tab.learn': 'Learn',
   'tab.inbox': 'Inbox',
   'tab.hotspot': 'Hotspot',
-  'tab.calendar': 'Calendar',
+  'tab.calendar': 'Schedule',
   'tab.mine': 'Me',
 
   'app.title': 'Personal Morning Assistant',
@@ -207,6 +208,7 @@ export const en: Record<LangKey, string> = {
   'mine.signOutConfirmTitle': 'Sign out?',
   'mine.signOutConfirmContent': 'You will need to verify again to get back in. Local cache stays; cloud data will not be deleted.',
   'mine.signOutConfirmOk': 'Sign out',
+  'mine.gridInbox': 'Inbox',
   'mine.gridLedger': 'Ledger',
   'mine.gridShopping': 'Shopping',
   'mine.gridSxm': 'SXM',
@@ -748,9 +750,9 @@ export const en: Record<LangKey, string> = {
   'briefing.navToday': 'Today',
   'briefing.navInbox': 'Inbox',
   'briefing.navHot': 'Hot',
-  'briefing.navCalendar': 'Calendar',
+  'briefing.navCalendar': 'Schedule',
   'briefing.navMine': 'Me',
-  'briefing.navTrade': 'Trading',
+  'briefing.navTrade': 'Markets',
   'briefing.helpers': 'Quick Access',
   'briefing.brandTagline': 'Plan tomorrow tonight',
   'briefing.upgradePro': 'Upgrade to PRO',
@@ -801,6 +803,7 @@ export const en: Record<LangKey, string> = {
   //   Chinese literals, and the local-fallback group titles (科技前沿 / 综合资讯 …) are
   //   Chinese constants that were never mapped to i18n.
   'intel.sourceLabel': 'Source: {source}',
+  'intel.sourceRewritten': 'Source rewritten (originally: {declared})',
   'intel.share': 'Share',
   'intel.shareFrom': '(from {source})',
   'intel.group.mixed': 'Mixed news',
@@ -1056,6 +1059,8 @@ export const en: Record<LangKey, string> = {
   'search.empty': 'Search to find anything you saved',
   'search.placeholder': 'Search schedule, to-dos, saved…',
   'search.found': 'Found "{q}"',
+  'search.backToResults': 'Back to search results',
+  'search.focusMissing': 'That item could not be found; it may have been deleted or changed',
   'search.noResult': 'No results for "{q}"',
   'search.groupEvents': '📅 Schedule · {n}',
   'search.groupTodos': '✅ To-dos · {n}',
@@ -1208,6 +1213,8 @@ export const en: Record<LangKey, string> = {
   'ledger.clearBudget': 'Remove cap',
   'ledger.monthByCategory': 'Spending by category',
   'ledger.today': 'Today',
+'ledger.date': 'Date',
+'ledger.notePlaceholder': 'Note (optional)',
   'ledger.empty': 'No entries yet',
   'ledger.emptyHint': 'Enter an amount and pick a category below to log your first expense',
   'ledger.amountPlaceholder': 'Amount',
@@ -1535,7 +1542,7 @@ export const en: Record<LangKey, string> = {
   'hotkeys.goBriefing': 'Go to briefing',
   'hotkeys.goInbox': 'Go to inbox',
   'hotkeys.goHotspot': 'Go to trending',
-  'hotkeys.goCalendar': 'Go to calendar',
+  'hotkeys.goCalendar': 'Go to schedule',
   'hotkeys.goMine': 'Go to profile',
   'hotkeys.groupGeneral': 'General',
   'hotkeys.groupNavigate': 'Navigate',
@@ -1978,8 +1985,8 @@ export const en: Record<LangKey, string> = {
   'notify.briefingDescEmpty': 'No events today; the briefing is updated',
   'sync.key.user-avatar': 'Avatar',
 
-  /* ---- Trading terminal (2026-10-28, pages/trade, simulated market) ---- */
-  'trade.desktopOnly': 'Trading terminal is available on the web only',
+  /* ---- Market & calculators (2026-10-28, pages/trade, simulated market) ---- */
+  'trade.desktopOnly': 'Market & calculators are available on the web only',
   'trade.demoBadge': 'Simulated market · demo data',
   'trade.back': 'Back to briefing',
   'trade.tf.M5': '5m',
@@ -2034,7 +2041,7 @@ export const en: Record<LangKey, string> = {
 'flow.node.prefs': "Settings",
 'flow.node.membership': "Membership",
 'flow.node.sport': "Fitness",
-'flow.node.trade': "Trading",
+'flow.node.trade': "Markets",
 'flow.node.login': "Sign in",
 'flow.node.learn': "Learning",
 'flow.node.learnDetail': "Course detail",

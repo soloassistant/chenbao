@@ -15,9 +15,10 @@ export const STORAGE_KEY = 'app-lang';
 /** 核心界面级文案字典（AI 对话内容/晨报正文由大模型生成，不参与翻译） */
 const zh = {
   'tab.briefing': '晨报',
+  'tab.learn': '学习',
   'tab.inbox': '收件箱',
   'tab.hotspot': '热点',
-  'tab.calendar': '日历',
+  'tab.calendar': '日程',
   'tab.mine': '我的',
 
   'app.title': '私人晨报助理',
@@ -217,6 +218,7 @@ const zh = {
   'mine.signOutConfirmTitle': '退出登录？',
   'mine.signOutConfirmContent': '退出后需重新验证才能进入；本地缓存保留，云端数据不会被删除。',
   'mine.signOutConfirmOk': '退出',
+  'mine.gridInbox': '收件箱',
   'mine.gridLedger': '记账',
   'mine.gridShopping': '购物清单',
   'mine.gridSxm': '省心买',
@@ -770,9 +772,9 @@ const zh = {
   'briefing.navToday': '今日',
   'briefing.navInbox': '收件箱',
   'briefing.navHot': '热点',
-  'briefing.navCalendar': '日历',
+  'briefing.navCalendar': '日程',
   'briefing.navMine': '我的',
-  'briefing.navTrade': '交易',
+  'briefing.navTrade': '行情',
   'briefing.helpers': '快捷入口',
   'briefing.freePlan': '免费版',
   'briefing.upgradePro': '升级 PRO',
@@ -833,6 +835,7 @@ const zh = {
   //     utils/intelGroups.ts 的注释写着「英文界面下前端可用 i18n 覆盖标题」——**实际没做**。
   //   现在统一走 t()：组标题按 intel.group.* 映射覆盖，LLM 云端标题不在映射表内则原样显示。
   'intel.sourceLabel': '来源：{source}',
+  'intel.sourceRewritten': '来源经改写（原自述：{declared}）',
   'intel.share': '分享',
   'intel.shareFrom': '（来自{source}）',
   'intel.group.mixed': '综合资讯',
@@ -1106,6 +1109,8 @@ const zh = {
   'search.empty': '输入关键词，找回你存过的任何东西',
   'search.placeholder': '搜索日程、待办、收藏…',
   'search.found': '已找到「{q}」',
+  'search.backToResults': '返回搜索结果',
+  'search.focusMissing': '没找到这条内容，可能已被删除或修改',
   'search.noResult': '没有找到与「{q}」相关的内容',
   'search.groupEvents': '📅 日程 · {n}',
   'search.groupTodos': '✅ 待办 · {n}',
@@ -1265,6 +1270,8 @@ const zh = {
   'ledger.clearBudget': '清除上限',
   'ledger.monthByCategory': '本月分类支出',
   'ledger.today': '今天',
+  'ledger.date': '日期',
+  'ledger.notePlaceholder': '备注（可选）',
   'ledger.empty': '还没有记账',
   'ledger.emptyHint': '在下方输入金额、选个分类，就能记第一笔',
   'ledger.amountPlaceholder': '金额',
@@ -1399,7 +1406,7 @@ const zh = {
 
   /* ---- v1.2 · 排班先提议后执行（S-01~S-04）---- */
   'plan.cardTitle': '📅 排班方案 · {n} 项待你确认',
-  'plan.cardHint': 'AI 已为你调整以下安排，勾选后才会写入日历',
+  'plan.cardHint': 'AI 已为你调整以下安排，勾选后才会写入日程',
   'plan.noBufferNote': '部分时段已排满，以下条目未保留 10 分钟间隙',
   'plan.approveAll': '全部批准 ({n})',
   'plan.approveChecked': '仅批准选中项 ({n})',
@@ -1595,7 +1602,7 @@ const zh = {
   'hotkeys.goBriefing': '去晨报',
   'hotkeys.goInbox': '去收件箱',
   'hotkeys.goHotspot': '去热点',
-  'hotkeys.goCalendar': '去日历',
+  'hotkeys.goCalendar': '去日程',
   'hotkeys.goMine': '去我的',
   'hotkeys.groupGeneral': '通用',
   'hotkeys.groupNavigate': '跳转',
@@ -2062,9 +2069,9 @@ const zh = {
   'notify.briefingDescEmpty': '今天没有日程，晨报已更新',
   'sync.key.user-avatar': '头像',
 
-  /* ---- 交易终端（2026-10-28，pages/trade，模拟行情）----
+  /* ---- 行情与测算（2026-10-28，pages/trade，模拟行情）----
      诚实性：行情/汇率/手续费率全是模拟值，页面用徽标与「模拟 feed」常驻声明。 */
-  'trade.desktopOnly': '交易终端仅网页版可用',
+  'trade.desktopOnly': '行情与测算仅网页版可用',
   'trade.demoBadge': '模拟行情 · 演示数据',
   'trade.back': '返回晨报',
   'trade.tf.M5': '5分',
@@ -2120,7 +2127,7 @@ const zh = {
 'flow.node.prefs': "设置",
 'flow.node.membership': "会员",
 'flow.node.sport': "运动",
-'flow.node.trade': "交易",
+'flow.node.trade': "行情",
 'flow.node.login': "登录",
 'flow.node.learn': "学习",
 'flow.node.learnDetail': "课程详情",

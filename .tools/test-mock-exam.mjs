@@ -13,7 +13,10 @@
 import esbuild from 'esbuild';
 import vm from 'node:vm';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import fs from 'node:fs';
+import os from 'node:os';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { JSDOM } from 'jsdom';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let pass = 0;
@@ -168,13 +171,9 @@ const planA = T.buildMockExam(bank, { title: 'r', examSystem: 'alevel', subject:
 const planB = T.buildMockExam(bank, { title: 'r', examSystem: 'alevel', subject: 'mathematics', tags: allTags, seed: 7 });
 ok(JSON.stringify(planA.questionIds) === JSON.stringify(planB.questionIds), '同 seed → 同样的组卷顺序（可复现）');
 
-const multi = T.buildMockExam([mkQ('m1', { type: 'multi', answerKey: ['A', 'B'] })], {
-  title: '多选题',
-  examSystem: 'alevel',
-  subject: 'mathematics',
-  tags: ['integration']
-});
-ok(multi === null, '默认不抽多选/填空（考试界面按客观题设计）');
+const defOpts = { title: '默认题型', examSystem: 'alevel', subject: 'mathematics', tags: ['integration'] };
+ok(!!T.buildMockExam([mkQ('m1', { type: 'multi', answerKey: ['A', 'B'] })], defOpts), '默认把多选纳入组卷');
+ok(!!T.buildMockExam([mkQ('f1', { type: 'fill', answerKey: ['x=2'], options: [] })], defOpts), '默认把填空纳入组卷');
 
 console.log('\n── C. 判分复用题库口径 ──');
 const res = T.gradeMockExam([mkQ('g1'), mkQ('g2')], { g1: 'A', g2: 'B' });
@@ -185,6 +184,252 @@ const res2 = T.gradeMockExam([mkQ('g1')], { g1: 'A' });
 ok(res2.pass === true, '满分 → 通过');
 ok(res2.details[0].correct === true && res2.details[0].question.id === 'g1', '明细里带上题目本身（结果页要显示解析）');
 
+console.log('\n── D. 题库模式：多选 / 填空（jsdom 真渲染 + 真交互） ──');
+/* 桩：只替换平台层，React 用真包；这样 onInput / 点击会真的驱动页面 state。 */
+const TARO_STUB = `
+const Taro = {
+  getCurrentInstance: () => ({ router: { params: globalThis.__ROUTER__ || {} } }),
+  redirectTo: (opt) => { globalThis.__REDIRECT__ = (opt && opt.url) || ''; return Promise.resolve(); },
+  reLaunch: () => Promise.resolve(),
+  navigateBack: () => Promise.resolve(),
+  showToast: () => Promise.resolve(),
+  getCurrentPages: () => []
+};
+export const useRouter = () => ({ params: globalThis.__ROUTER__ || {} });
+export default Taro;
+`;
+const COMPONENTS_STUB = `
+import React from 'react';
+const h = React.createElement;
+const box = (tag) => (p) => h(tag, { className: p.className, onClick: p.onClick, role: p.role, 'aria-label': p['aria-label'] }, p.children);
+export const View = box('div');
+export const Text = box('span');
+const field = (tag) => (p) => h(tag, {
+  className: p.className,
+  value: p.value === undefined || p.value === null ? '' : p.value,
+  placeholder: p.placeholder,
+  onChange: (e) => { if (p.onInput) p.onInput({ detail: { value: e.target.value } }); }
+});
+export const Input = field('input');
+export const Textarea = field('textarea');
+export default { View, Text, Input, Textarea };
+`;
+const LANGUAGE_STUB = `
+const t = (k, params) => {
+  let s = String(k);
+  if (params) Object.keys(params).forEach((key) => { s = s.split('{' + key + '}').join(String(params[key])); });
+  return s;
+};
+export const useT = () => t;
+`;
+const THEME_STUB = `
+export const brandVars = () => ({});
+export const themeModeClass = () => '';
+export const useThemeMode = () => ({ resolved: 'light' });
+export const useThemeStore = () => ({ theme: 'light' });
+`;
+const BANK_STUB = `
+export function loadQuestionBank() { return { status: 'ok', questions: globalThis.__QUESTIONS__ || [] }; }
+`;
+const REPO_STUB = `export function createQuestionBankRepo() { return { add() {} }; }`;
+const PAPERGEN_STUB = `export async function generateQuestions() { return { ok: false, reason: 'ai-unavailable' }; }`;
+const PAPER_EXAM_STUB = `
+export const buildPaperQuestionViews = () => [];
+export const getPaperDurationMin = () => 90;
+export const getPaperStructure = () => null;
+export const gradePaperObjective = () => [];
+export const loadPaperExamSession = () => ({ status: 'missing' });
+export const resolvePaperTiming = () => ({ startedAt: Date.now(), left: 5400, phase: 'exam' });
+export const savePaperExamSession = () => true;
+`;
+const PAPER_AI_STUB = `export async function gradeWrittenWithAi() { return { ok: false, reason: 'ai-unavailable' }; }`;
+/* 成绩视图会静态引入错题讲解；这里只验「交卷后进入成绩视图」，不触发模型调用 */
+const MOCK_REVIEW_STUB = `
+export function loadStoredReview() { return null; }
+export function reviewWrongAnswers() { return Promise.resolve({ ok: false, reason: 'ai-unavailable' }); }
+export function saveStoredReview() {}
+`;
+const APP_STORAGE_STUB = `
+const mem = (globalThis.__STORE__ = globalThis.__STORE__ || new Map());
+const unwrap = (raw) => {
+  try { const o = JSON.parse(raw); return o && typeof o === 'object' && !Array.isArray(o) && 'data' in o ? o.data : o; } catch (e) { return ''; }
+};
+export function appStorage() {
+  return {
+    getStorageSync(k) { return mem.has(k) ? unwrap(mem.get(k)) : ''; },
+    setStorageSync(k, v) { mem.set(k, JSON.stringify({ data: v === undefined ? '' : v })); }
+  };
+}
+`;
+const A11Y_STUB = `export const pressableProps = (label) => ({ role: 'button', 'aria-label': label || '' });`;
+const EXTERNAL_STUB = `export async function openExternalPage() { return 'failed'; }`;
+const STYLE_STUB = `const s = new Proxy({}, { get: (_t, k) => (typeof k === 'string' ? k : undefined) }); export default s;`;
+const PAGE_STUBS = {
+  '@tarojs/taro': TARO_STUB, '@tarojs/components': COMPONENTS_STUB,
+  '@/store/language': LANGUAGE_STUB, '@/store/theme': THEME_STUB,
+  '@/data/questionBankQuery': BANK_STUB, '@/data/questionBankRepo': REPO_STUB,
+  '@/services/paperGen': PAPERGEN_STUB, '@/services/paperExam': PAPER_EXAM_STUB,
+  '@/services/paperAiGrading': PAPER_AI_STUB, '@/services/mockReview': MOCK_REVIEW_STUB,
+  '@/utils/appStorage': APP_STORAGE_STUB,
+  '@/utils/a11y': A11Y_STUB, '@/utils/externalLink': EXTERNAL_STUB
+};
+function pageStubPlugin() {
+  return {
+    name: 'page-stubs',
+    setup(build) {
+      build.onResolve({ filter: /.*/ }, (args) => {
+        if (PAGE_STUBS[args.path]) return { path: args.path, namespace: 'pstub' };
+        if (args.path.endsWith('.scss')) return { path: 'style', namespace: 'pstub' };
+        return null;
+      });
+      build.onLoad({ filter: /.*/, namespace: 'pstub' }, (args) => ({
+        contents: PAGE_STUBS[args.path] || STYLE_STUB,
+        loader: 'js',
+        resolveDir: ROOT
+      }));
+    }
+  };
+}
+let pageOk = false;
+let pageWhy = '';
+try {
+  const PAGE_HARNESS = `
+import * as PageMod from '@/pages/mockExam/index';
+import * as MockExam from '@/data/mockExam';
+import * as React from 'react';
+import { createRoot } from 'react-dom/client';
+import { loadMockExamSession } from '@/data/mockExam';
+import { appStorage } from '@/utils/appStorage';
+(globalThis as any).__API__ = {
+  page: (PageMod as any).default,
+  MockExam, React, createRoot, act: React.act,
+  readSession: () => loadMockExamSession(appStorage())
+};
+`;
+  const builtPage = await esbuild.build({
+    stdin: { contents: PAGE_HARNESS, resolveDir: path.join(ROOT, 'src'), sourcefile: 'mockexam-page.ts', loader: 'ts' },
+    bundle: true, format: 'esm', platform: 'browser', write: false, logLevel: 'silent',
+    define: { 'process.env.NODE_ENV': '"development"' },
+    alias: { '@': path.join(ROOT, 'src') }, nodePaths: [path.join(ROOT, 'node_modules')],
+    plugins: [pageStubPlugin()]
+  });
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mockexam-page-'));
+  const bundlePath = path.join(tmpDir, 'bundle.mjs');
+  fs.writeFileSync(bundlePath, builtPage.outputFiles[0].text);
+  const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', { url: 'http://localhost/' });
+  const W = dom.window;
+  for (const [k, v] of Object.entries({
+    window: W, document: W.document, HTMLElement: W.HTMLElement, Node: W.Node,
+    Event: W.Event, MouseEvent: W.MouseEvent, getComputedStyle: W.getComputedStyle, navigator: W.navigator
+  })) {
+    try { Object.defineProperty(globalThis, k, { value: v, configurable: true, writable: true }); }
+    catch { globalThis[k] = v; }
+  }
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const pageQ = (id, over) => mkQ(id, {
+    stem: `stem ${id}`,
+    knowledgeTags: ['integration'],
+    options: [{ key: 'A', text: 'alpha' }, { key: 'B', text: 'beta' }, { key: 'C', text: 'gamma' }],
+    ...over
+  });
+  globalThis.__QUESTIONS__ = [
+    pageQ('multi1', { type: 'multi', answerKey: ['A', 'C'] }),
+    pageQ('fill1', { type: 'fill', answerKey: ['x=2', 'y=3'], options: [] })
+  ];
+  globalThis.__ROUTER__ = { examSystem: 'alevel', subject: 'mathematics', tags: 'integration' };
+  await import(pathToFileURL(bundlePath).href);
+  const api = globalThis.__API__;
+  const container = W.document.getElementById('root');
+  const click = async (el) => {
+    if (!el) return false;
+    await api.act(async () => { el.dispatchEvent(new W.MouseEvent('click', { bubbles: true })); });
+    return true;
+  };
+  const clickText = (label) =>
+    click([...container.querySelectorAll('*')].find((n) => n.children.length === 0 && n.textContent.trim() === label));
+  const options = () => [...container.querySelectorAll('.option')];
+  const clickOption = (frag) => click(options().find((el) => el.textContent.includes(frag)));
+  const fills = () => [...container.querySelectorAll('input.fillInput')];
+  const type = async (el, value) => {
+    const setter = Object.getOwnPropertyDescriptor(W.HTMLInputElement.prototype, 'value').set;
+    await api.act(async () => {
+      setter.call(el, value);
+      el.dispatchEvent(new W.Event('input', { bubbles: true }));
+    });
+  };
+  const mount = async () => {
+    const root = api.createRoot(container);
+    await api.act(async () => { root.render(api.React.createElement(api.page)); });
+    return root;
+  };
+  const answerAll = async ({ multi, fill }) => {
+    let multiActive = -1;
+    let fillCount = -1;
+    for (let step = 0; step < 2; step++) {
+      if (options().length) {
+        for (const frag of multi) if (!(await clickOption(frag))) return { ok: false, why: `找不到多选选项 ${frag}` };
+        multiActive = options().filter((el) => el.className.includes('optionActive')).length;
+      } else if (fills().length) {
+        fillCount = fills().length;
+        if (fillCount !== fill.length) return { ok: false, why: `填空输入框 ${fillCount} 个，期望 ${fill.length} 个` };
+        for (let i = 0; i < fillCount; i++) await type(fills()[i], fill[i]);
+      } else {
+        return { ok: false, why: `第 ${step + 1} 题没有任何作答控件` };
+      }
+      if (step === 0 && !(await clickText('mock.next'))) return { ok: false, why: '找不到下一题按钮' };
+    }
+    return { ok: true, multiActive, fillCount };
+  };
+  const submit = async () => {
+    const btn = container.querySelector('.primaryBtn');
+    if (!btn) return false;
+    await api.act(async () => { btn.dispatchEvent(new W.MouseEvent('click', { bubbles: true })); });
+    return true;
+  };
+  let root = await mount();
+  ok(!!container.querySelector('.questionStem'), '题库模式渲染出卷面', '页面可能停在「无法开考」');
+  const good = await answerAll({ multi: ['alpha', 'gamma'], fill: [' X = 2 ', 'ｙ＝３'] });
+  ok(good.ok, '多选可多选、填空可输入', good.why || '');
+  ok(good.multiActive === 2, `多选两项可同时选中（active=${good.multiActive}）`);
+  ok(good.fillCount === 2, `填空按空位渲染输入框（${good.fillCount} 个）`);
+  ok(await submit(), '交卷按钮可达');
+  const redirect = String(globalThis.__REDIRECT__ || '');
+  ok(/\/pages\/mockExam\/index\?view=result/.test(redirect), '交卷进入成绩视图（mockExam?view=result）');
+  const s1 = api.readSession();
+  ok(!!s1, '交卷后写入会话（可判分）');
+  if (s1) {
+    const r1 = api.MockExam.gradeMockExam(s1.questions, s1.responses, s1.plan.scorePerQuestion);
+    ok(r1.correctCount === 2, `多选全对 + 填空归一化后都判对（${r1.correctCount}/2）`);
+    ok(r1.details.every((d) => d.correct), '逐题 correct 与单选口径一致（布尔）');
+  }
+  /* 按交卷跳转的目标参数重新挂载：必须进入成绩视图（不是重新组卷开考） */
+  const resultParams = Object.fromEntries(new URLSearchParams(redirect.split('?')[1] || ''));
+  await api.act(async () => { root.unmount(); });
+  globalThis.__ROUTER__ = resultParams;
+  root = await mount();
+  ok(
+    container.textContent.includes('mock.resultTitle'),
+    '交卷后进入成绩视图（成绩单已渲染）',
+    container.textContent.slice(0, 80)
+  );
+  await api.act(async () => { root.unmount(); });
+  globalThis.__ROUTER__ = { examSystem: 'alevel', subject: 'mathematics', tags: 'integration' };
+  globalThis.__REDIRECT__ = '';
+  root = await mount();
+  const bad = await answerAll({ multi: ['alpha'], fill: ['x=2', 'y=4'] });
+  ok(bad.ok, '第二场同样能作答', bad.why || '');
+  ok(await submit(), '第二场交卷按钮可达');
+  const s2 = api.readSession();
+  const r2 = s2 ? api.MockExam.gradeMockExam(s2.questions, s2.responses, s2.plan.scorePerQuestion) : null;
+  ok(!!r2 && r2.correctCount === 0, `多选漏选不给分、填空错一空判错（${r2 ? r2.correctCount : '?'}/2）`);
+  ok(!!r2 && r2.details.find((d) => d.question.id === 'multi1').correct === false, '多选按全对才得分（部分选中判错）');
+  ok(!!r2 && r2.details.find((d) => d.question.id === 'fill1').correct === false, '填空按答案归一化规则比对（错值判错）');
+  await api.act(async () => { root.unmount(); });
+  pageOk = true;
+} catch (err) {
+  pageWhy = String(err && err.stack ? err.stack : err);
+}
+ok(pageOk, 'D 组页面对多用例完整跑通（无 harness 异常）', pageWhy);
 console.log('\n──────────────────────────────────────────────────────────');
 console.log(`PASS ${pass} / FAIL ${fail}（共 ${pass + fail} 条断言）`);
 console.log('──────────────────────────────────────────────────────────');

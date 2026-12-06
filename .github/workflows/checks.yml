@@ -532,6 +532,24 @@ jobs:
         #（PR 描述里就写着「该测试脚本未接入 verify:all」）。
         run: npm run verify:openid-redaction
 
+      - name: 收件箱提取日志隐私门禁
+        # 守「提取结果不入 console」：会议时间、约定、账单金额、地点、人名等
+        # 用户内容不得随日志落进控制台；只允许条数/耗时/成功与否这类元信息。
+        # 纯静态读源码（把 console 参数放进哨兵作用域求值），零网络，可安全进 CI。
+        run: npm run verify:inbox-log-privacy
+
+      - name: 交易页名实对齐门禁
+        # 守「只读行情 + 测算」的对外承诺边界：交易页文件（含注释）与 trade.* 文案
+        # 不得出现 下单/持仓/成交/买入/卖出；标题与占位文案必须如实写「行情与测算」。
+        # 纯静态读源码，零网络，可安全进 CI。
+        run: npm run verify:trade-honesty
+
+      - name: 搜索结果定位门禁
+        # 守「点搜索结果真的到归属页并定位」：搜索页 openResult 走 URL query（focus/q/scroll），
+        # 目标页读取 focus 后滚动高亮、找不到给空态；返回搜索保留关键词与滚动位置。
+        # 纯静态读源码，零网络，可安全进 CI。
+        run: npm run verify:search-jump
+
       - name: 提示注入门禁（长期记忆不得被提升为指令）
         # 守 2026-11-11 评审指出的风险：长期记忆来自对话历史（不可信输入），
         # 原来既被塞进 contextData 的 JSON、又被 system 追加「必须遵守」⇒ 注入成立。
@@ -636,6 +654,12 @@ jobs:
         # 其中 I 组是**运行时**断言（esbuild 编译 src/utils/burst.ts 后真调 pickBurst）。
         run: npm run verify:interaction
 
+      - name: 首屏密度门禁（G-density）
+        # 读仓库根 docs/ia-target.json 判定首屏字数 / 可点数与登记例外，
+        # 并用 .tools/fixtures/density-capture-390x844.json 校验 390×844 首屏元素快照。
+        # 默认路径由脚本自身位置推导（不依赖 cwd）；缺文件 / 参数不合法时给出可读错误并 exit 2。
+        run: npm run verify:page-density
+
       - name: 主干流程门禁（338 条）
         # 2026-11-27 新增。守「所有页面连成一套完整流程」这件事不许烂掉：
         # 流程图在 src/utils/flowMap.ts（单一事实源），门禁逐条核对
@@ -732,6 +756,12 @@ jobs:
       - name: 语言学习 · 教材与模块门禁（每语种多本教材 / 教材选择落盘且按语种分开 / 进度按教材分开 / 五个模块 / 写作判分 / 显式语法题）
         # 判别力自证：LEARN_SRC=<改动前的 src> 跑同一脚本必须 FAIL
         run: npm run verify:learn-textbook-modules
+
+      - name: 学习线 IA 收敛门禁（导航页 6 / 合并壳转发 / 深度基线）
+        # 守 v4 学习 IA：5 个旧路由必须保留 redirectTo 壳但不计导航页，
+        # 学习域导航页数 = 6，保留页深度不退化，且无指向已合并页的残留入口。
+        # 纯静态读源码，零网络，可安全进 CI。
+        run: npm run verify:learn-ia
 
       - name: 数据库迁移门禁（v12：RLS / DDL / 幂等 / 列一致性）
         run: npm run verify:db-migrations
