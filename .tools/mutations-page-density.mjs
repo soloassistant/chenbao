@@ -18,10 +18,13 @@
  */
 export default [
   {
-    label: '塞爆 library 首屏可点（+20）仍判达标',
+    // ★ 2026-12-06 换靶：夹具/演示基线页已退出判定集（见 ⑪）⇒ 改 library（夹具页）的数字
+    //   不再影响判定，这条变异会失去判别力（实测 NOT_CAUGHT）。
+    //   改打真实采集页 inbox：首屏可点 7 → 27，超默认预算 12 且 inbox 没有存量登记 ⇒ 必须判红。
+    label: '塞爆 inbox 首屏可点（7 → 27）仍判达标',
     file: 'docs/ia-target.json',
-    from: '"pages/library/index": { "chars390": 411, "clickables390": 22',
-    to: '"pages/library/index": { "chars390": 411, "clickables390": 42',
+    from: '"pages/inbox/index": { "chars390": 157, "clickables390": 7',
+    to: '"pages/inbox/index": { "chars390": 157, "clickables390": 27',
     cmd: 'node .tools/verify-page-density.mjs'
   },
   {
