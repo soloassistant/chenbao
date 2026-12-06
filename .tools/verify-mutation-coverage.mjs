@@ -74,7 +74,10 @@ const BROWSER = new Map([
 // （verify-interaction-fixes 已于 2026-10-25 配齐 mutations-interaction.mjs，从缺口表移出）
 // 2026-12-05 密度批次：verify-page-density.mjs 已配 mutations-page-density.mjs（3 条，改 ia-target.json
 // 数据夹具驱动），按 C1 规则从缺口表移出，DEBT_CAP 由临时的 15 恢复为 14。
-const DEBT_CAP = 14;
+// 2026-12-06：verify-watchlist-sync.mjs 已配 mutations-watchlist-sync.mjs（4 条），
+// 按 C1 规则从缺口表移出，DEBT_CAP 由 14 收紧为 **13**（上限只许减不许增 ——
+// 不收紧的话，下一个人再加一条缺口时，14 ≤ 14 仍然放行，锁死就名存实亡了）。
+const DEBT_CAP = 13;
 const DEBT = new Map([
   // 2026-10-29：verify-prelaunch-fixes.js 已配 mutations-prelaunch.mjs（4 条），
   //   从这里移出（豁免表里「已被覆盖却还留着」本身就是腐烂，见 C 组断言）。
@@ -96,9 +99,10 @@ const DEBT = new Map([
   // 将来要补覆盖，走 fixture 目录（给 .tools/fixtures/ 造一个坏产物，变异改 fixture 的引用关系）。
   ['verify-deploy-fresh.mjs', '依赖真实产物与 git 历史，变异框架无法制造「产物过期/半成品」'],
   // 2026-11-03 新增的自选股删除同步专项（verify:watchlist-sync）：纯静态断言
-  // （扫「删除最后一条时 forceEmptyKeys 是否被调用」「meta/confirm 是否按 owner 隔离」），
-  // 可变异但尚未配 mutations-watchlist；先登记缺口，避免全量门禁假红。
-  ['verify-watchlist-sync.mjs', '静态接线断言（删除最后一条自选是否真推空）'],
+  // （扫「删除最后一条时 forceEmptyKeys 是否被调用」「meta/confirm 是否按 owner 隔离」）。
+  // ★ 2026-12-06：该门禁已补 .tools/mutations-watchlist-sync.mjs（4 条用例，覆盖它 4 条
+  //   页面级断言：云端恢复后重读 / useDidShow 重读 / 删除按钮 className / 删除后退出管理态）
+  //   ⇒ 按 C1 规则从缺口表移出，DEBT_CAP 由 14 收紧为 13（上限只许减不许增）。
 ]);
 
 const BROWSER_SIG = /cdp-probe|chrome|http\.server|puppeteer|playwright|--remote-debugging/i;
