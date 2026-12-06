@@ -164,11 +164,13 @@ export default [
       cmd: 'node .tools/verify-interaction-fixes.mjs'
     },
     {
-      // M103 组：来源一致性校验被摘掉 ⇒ ref 指到别的素材也照样贴链接（来源标注与链接双双贴错）
-      label: '去掉来源一致性校验（ref 指到别的素材也照样贴链接）',
+      // M103 组（2026-12-05 修锚点）：2026-12-03 起「以 ref 为准」—— 自述来源与 ref 冲突时
+      // 不再丢链接，而是把**展示来源改写成素材真实来源**。所以这条变异改打「来源改写」这一步：
+      // 改写一去掉，界面就会拿模型自述（可能编造）的来源，配上另一条素材的链接 ⇒ 假溯源。
+      label: '来源不再按 ref 改写成素材真实来源（自述来源配别的素材链接 ⇒ 假溯源）',
       file: 'cloudfunctions/webSearch/intel-url.js',
-      from: 'const sourceOk = sourceInPool && sameAsRef;',
-      to: 'const sourceOk = true;',
+      from: "const source = src && src.source ? String(src.source) : '';",
+      to: "const source = '';",
       cmd: 'node .tools/verify-interaction-fixes.mjs'
     },
     {
@@ -198,10 +200,12 @@ export default [
     },
     {
       // M104 组（复验 P1-1）：组内条目不再回填 url ⇒ 订阅档分组卡里没有原文链接、也不渲染分享按钮
+      // 2026-12-05 修锚点：并行会话把 source 那行改成「resolved.source 优先」，原 from 整行已不存在。
+      // 锚点只取真正承载 url 的那半句，意图不变。
       label: '分组条目不再回填 url（订阅档分组卡失去原文链接）',
       file: 'cloudfunctions/webSearch/index.js',
-      from: "source: String(it.source || '综合').slice(0, 20),\n                ...(resolved.url ? { url: resolved.url } : {})",
-      to: "source: String(it.source || '综合').slice(0, 20)",
+      from: '...(resolved.url ? { url: resolved.url } : {})',
+      to: '...(resolved.url ? {} : {})',
       cmd: 'node .tools/verify-interaction-fixes.mjs'
     },
     {

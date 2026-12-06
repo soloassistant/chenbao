@@ -1293,10 +1293,21 @@ if (typeof feedMod.feedRetryDelay === 'function') {
   const cancelAt = page.search(/if \(!\s*[\w.]*confirm[\w.]*\)\s*return;/i);
   const specRegion = page.slice(Math.max(modalAt, 0), exportAt);
 
-  ok('M71a 导出前有列口径确认环节（showModal 在真正导出之前）', modalAt > 0 && exportAt > modalAt);
+  // ⚠️ 必须把判据**限定在导出函数体内**：账本页另有一处 showModal（删除确认，L186）
+  //    和一处 `if (!res.confirm) return;`。不限定作用域时，导出确认被删也会被别处的
+  //    同形代码顶替 ⇒ 断言变绿（2026-12-05 实测：三条 M71 变异全部漏抓）。
+  const exportBody = (/const exportData = useCallback\(async \(\) => \{([\s\S]*?)\n  \}, \[exportBusy, t\]\);/.exec(page) || [])[1] || '';
+  const bodyModal = exportBody.indexOf('Taro.showModal');
+  const bodyExport = exportBody.indexOf('apiLedgerExport(format)');
+  const bodyCancel = exportBody.search(/if \(!\s*[\w.]*confirm[\w.]*\)\s*return;/i);
+
+  ok('M71a 导出前有列口径确认环节（showModal 在真正导出之前）',
+    exportBody.length > 0 && bodyModal > 0 && bodyExport > bodyModal);
   ok('M71b 确认环节按格式显示各自的列口径',
-    /exportColumnsHint/.test(specRegion) && /exportJsonHint/.test(specRegion));
-  ok('M71c 取消确认就不导出', cancelAt > 0 && cancelAt < exportAt);
+    bodyModal > 0 && bodyExport > bodyModal &&
+    /exportColumnsHint/.test(exportBody.slice(bodyModal, bodyExport)) &&
+    /exportJsonHint/.test(exportBody.slice(bodyModal, bodyExport)));
+  ok('M71c 取消确认就不导出', bodyCancel > 0 && bodyCancel < bodyExport);
 
   // ④⑤⑥ 列口径必须与真实代码一致 —— 表头与载荷键全部从源码派生，不手写
   const headerM = /const CSV_HEADER = '([^']+)'/.exec(exp);
@@ -1317,7 +1328,8 @@ if (typeof feedMod.feedRetryDelay === 'function') {
     .split(',')
     .map((s) => s.trim());
   const payloadBlock = ((/const payload = \{([\s\S]{0,400}?)\n  \};/.exec(exp) || [])[1] || '');
-  const payloadKeys = [...payloadBlock.matchAll(/^\s*([A-Za-z][A-Za-z0-9]*)\s*[,:]/gm)].map((m) => m[1]);
+  // ⚠️ 最后一个属性**没有尾逗号**（budget），分隔符必须允许行尾，否则漏掉它
+  const payloadKeys = [...payloadBlock.matchAll(/^[ \t]*([A-Za-z][A-Za-z0-9]*)[ \t]*(?::|,|$)/gm)].map((m) => m[1]);
   const jsonZhCopy = (/'ledger\.exportJsonHint': '([^']*)'/.exec(zh) || [])[1] || '';
 
   ok('M71d CSV 表头可从 ledgerExport.ts 读到（派生前提）', header.length > 0);
