@@ -155,7 +155,8 @@ function printReport(ia, result) {
     console.log(r.route.padEnd(36), String(r.chars).padStart(4), String(r.raw).padStart(6), String(r.clk).padStart(5), r.verdict);
   }
   if (result.newNoData.length) console.log('\n未上线新页（无基线，暂不判定）：' + result.newNoData.join(', '));
-  console.log(`\n页数 ${result.rows.length}；存量登记 ${result.rows.filter((r) => r.verdict === '存量登记').length}；失败 ${result.failures.length}`);
+  // 「页数」= 目标页总数（ia.pages.length），不是有基线可判的行数 —— 防止桩文件把覆盖数说小。
+  console.log(`\n页数 ${(ia.pages || []).length}（有基线判定 ${result.rows.length}，新页无基线 ${result.newNoData.length}）；存量登记 ${result.rows.filter((r) => r.verdict === '存量登记').length}；失败 ${result.failures.length}`);
 }
 
 // ── 参数解析：--k=v 与 --k v 两种写法都支持 ──────────────────────────────────
@@ -265,6 +266,15 @@ function validateIa(ia) {
   if (!Array.isArray(ia.pages) || ia.pages.length === 0) {
     errs.push('pages 必须是非空数组');
   } else {
+    // 防假绿：桩文件（4 页）会让密度门禁只判 3 页就 PASS；目标页数必须与声明一致且不得少于 20。
+    if (ia.pages.length < 20) {
+      errs.push(`pages 只有 ${ia.pages.length} 页（<20）⇒ 疑似把桩文件当基线，拒绝放行`);
+    }
+    if (!b || !Number.isInteger(b.pageCount)) {
+      errs.push('budget.pageCount 必须是整数（目标页数唯一真源）');
+    } else if (b.pageCount !== ia.pages.length) {
+      errs.push(`budget.pageCount=${b.pageCount} ≠ pages.length=${ia.pages.length}`);
+    }
     ia.pages.forEach((p, i) => {
       if (!p || typeof p !== 'object' || Array.isArray(p) || typeof p.route !== 'string' || p.route.trim() === '') {
         errs.push(`pages[${i}] 缺少非空 route 字符串`);

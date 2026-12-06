@@ -13,21 +13,21 @@ export default [
   {
     label: '塞爆 library 首屏可点（+20）仍判达标',
     file: 'docs/ia-target.json',
-    from: '"pages/library/index": { "chars390": 150, "clickables390": 9, "contentSelectors390": 0 }',
-    to: '"pages/library/index": { "chars390": 150, "clickables390": 29, "contentSelectors390": 0 }',
+    from: '"pages/library/index": { "chars390": 411, "clickables390": 22',
+    to: '"pages/library/index": { "chars390": 411, "clickables390": 42',
     cmd: 'node .tools/verify-page-density.mjs'
   },
   {
     label: '把 trade 页字数基线改大（120 → 260）仍判达标',
     file: 'docs/ia-target.json',
-    from: '"pages/trade/index": { "chars390": 120, "clickables390": 8, "contentSelectors390": 0 }',
-    to: '"pages/trade/index": { "chars390": 260, "clickables390": 8, "contentSelectors390": 0 }',
+    from: '"pages/trade/index": { "chars390": 160, "clickables390": 15',
+    to: '"pages/trade/index": { "chars390": 260, "clickables390": 15',
     cmd: 'node .tools/verify-page-density.mjs'
   },
   {
     label: '删掉新页例外理由仍被放行',
     file: 'docs/ia-target.json',
-    from: '"why": "全部功能聚合页，入口天然多，按功能分组展示无法再收窄"',
+    from: '"why": "「全部功能」是目录页：11 个条目 + 返回 1 = 12（固定底栏 5 项不计入首屏内容可点）。等于默认预算 12，显式登记以便 A22 将目录结构与例外绑定 —— 不登记则新页一律 ≤12。"',
     to: '"why": ""',
     cmd: 'node .tools/verify-page-density.mjs'
   }

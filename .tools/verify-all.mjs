@@ -194,6 +194,9 @@ const CI_EXEMPT = new Map([
     //   它与全量共用同一份基线 `.tools/fixtures/touch-target-baseline.json`
     //   ⇒ 默认集覆盖不到的那几页，靠本地 `npm run verify:touch-target:all` 定期扫。
     ['verify:touch-target:all', '全量命中区扫描约 20 分钟（156 次真 Chrome 探针），CI 只跑默认集 verify:touch-target（共用同一基线）'],
+    // 2026-12-05：IA 真源漂移检查。仓库侧 docs/ia-target.json 是唯一真源，工作区那份只是镜像；
+    // 检查需要外部镜像路径（IA_MIRROR），CI 上没有该路径 ⇒ 未设置时脚本 SKIP，不阻塞 CI。
+    ['verify:ia-drift', '需外部工作区镜像路径 IA_MIRROR；未设置时 SKIP，不阻塞 CI'],
   ]);
 
 export function checkCiParity(ciText, scripts, exempt = CI_EXEMPT) {
