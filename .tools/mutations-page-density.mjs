@@ -62,5 +62,14 @@ export default [
     from: '    if (tabs.has(route)) n -= TAB_BAR;',
     to: '    if (tabs.has(route)) n += TAB_BAR;',
     cmd: 'node .tools/verify-page-density.mjs .tools/fixtures/ia-target-minimal.json'
+  },
+  {
+    // ⑧ 底栏名单与 app.config.ts 脱钩：把 inbox 塞回 current（顶掉 learn）。
+    // 门禁必须因「多记 inbox / 漏记 learn」判红 —— 否则 inbox 会被多扣 5 点、白送余量。
+    label: '⑧ tabBarDelta 把 inbox 塞回底栏名单（与 app.config.ts 不一致）仍被放行',
+    file: 'docs/ia-target.json',
+    from: '"current": [\n      "pages/briefing/index",\n      "pages/learn/index",',
+    to: '"current": [\n      "pages/briefing/index",\n      "pages/inbox/index",',
+    cmd: 'node .tools/verify-page-density.mjs'
   }
 ];

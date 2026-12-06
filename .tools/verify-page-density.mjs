@@ -3,6 +3,8 @@
  * verify-page-density.mjs —— 首屏密度门禁（G-density）
  * 口径：固定底栏 5 个可点不计入内容可点（tabBarDelta.current 的 Tab 页统一扣 5）；内容选择器按 contentSelectors390 单列扣除
  * （依据「点击后是否改变路由」）。规则：无例外页 ≤200 字/≤12 可点；存量超标页须登记 notFixedByNewPages；例外只能收紧。
+ * 底栏名单硬约束：tabBarDelta.current 必须与 src/app.config.ts 的 tabBar.list 逐项一致（漏记 ⇒ 少扣 5 点假绿；多记 ⇒ 多扣 5 点假红），
+ * 跑仓库真源时不一致直接判失败。
  *
  * 用法：
  *   node .tools/verify-page-density.mjs                        # 默认读仓库根 docs/ia-target.json
@@ -462,6 +464,59 @@ function checkCoverage(ia, cov, capture) {
   return { failures, targetCount: targets.size, routeCount: routes.size, nonTarget: extra.length, targetNotRouted: uncoveredTarget };
 }
 
+/**
+ * 底栏名单口径：`tabBarDelta.current` 是门禁扣减 5 的唯一依据，必须与 `src/app.config.ts`
+ * 的 `tabBar.list` 逐项一致（含顺序）。历史事故（2026-12-06）：current 仍记 inbox、漏记 learn，
+ * 于是 inbox 每屏被多扣 5 点（7 → 2，白送 5 点余量），learn 反而没扣。
+ * 这里只解析配置，不猜测页面设计：页面到底该不该有底栏，以 app.config.ts 为准。
+ */
+function readAppConfigTabBar() {
+  const appPath = path.join(HERE, '..', 'src', 'app.config.ts');
+  if (!fs.existsSync(appPath)) return { error: `找不到 ${appPath}` };
+  const src = fs.readFileSync(appPath, 'utf8');
+  const tabAt = src.indexOf('tabBar:');
+  if (tabAt < 0) return { error: 'src/app.config.ts 找不到 tabBar 配置' };
+  const listAt = src.indexOf('list:', tabAt);
+  if (listAt < 0) return { error: 'src/app.config.ts 的 tabBar 缺 list' };
+  const open = src.indexOf('[', listAt);
+  if (open < 0) return { error: 'tabBar.list 不是数组' };
+  let depth = 0;
+  let close = -1;
+  for (let i = open; i < src.length; i++) {
+    if (src[i] === '[') depth += 1;
+    else if (src[i] === ']') {
+      depth -= 1;
+      if (depth === 0) { close = i; break; }
+    }
+  }
+  if (close < 0) return { error: 'tabBar.list 数组未闭合' };
+  const list = [...src.slice(open + 1, close).matchAll(/pagePath:\s*'([^']+)'/g)].map((m) => m[1]);
+  if (!list.length) return { error: 'tabBar.list 解析出 0 个 pagePath' };
+  return { list };
+}
+
+function checkTabBar(ia) {
+  const actual = readAppConfigTabBar();
+  if (actual.error) {
+    return { failures: [`底栏名单无法与 src/app.config.ts 比对: ${actual.error}`], actual: [], declared: [] };
+  }
+  const declared = Array.isArray(ia?.tabBarDelta?.current) ? ia.tabBarDelta.current : [];
+  const failures = [];
+  const miss = actual.list.filter((r) => !declared.includes(r));
+  const extra = declared.filter((r) => !actual.list.includes(r));
+  if (miss.length) {
+    failures.push(`tabBarDelta.current 漏记底栏页: ${miss.join(', ')}（实际带底栏，门禁会少扣 ${TAB_BAR} 点）`);
+  }
+  if (extra.length) {
+    failures.push(`tabBarDelta.current 多记底栏页: ${extra.join(', ')}（实际不带底栏，门禁会多扣 ${TAB_BAR} 点）`);
+  }
+  if (!miss.length && !extra.length && JSON.stringify(declared) !== JSON.stringify(actual.list)) {
+    failures.push(`tabBarDelta.current 顺序与 src/app.config.ts 不一致: 声明 ${JSON.stringify(declared)}，实际 ${JSON.stringify(actual.list)}`);
+  }
+  if (new Set(declared).size !== declared.length) failures.push('tabBarDelta.current 有重复页');
+  return { failures, actual: actual.list, declared };
+}
+
 if (opts.updateSnapshot) {
   process.exit(runSnapshot(true) ? 0 : 2);
 }
@@ -534,7 +589,17 @@ console.log(coverageResult.skipped
   ? '覆盖基线 跳过（自定义 ia-target）'
   : `覆盖基线 ${coverageResult.routeCount} 路由（判定集 ${coverageResult.targetCount}，非目标登记 ${coverageResult.nonTarget}${coverageResult.targetNotRouted.length ? `，未注册的判定目标 ${coverageResult.targetNotRouted.join(',')}` : ''}）`);
 for (const f of coverageResult.failures) console.error(' - ' + f);
-const failures = [...result.failures, ...coverageResult.failures];
+
+// 底栏名单：只对仓库真源做断言；自测/变异用的最小夹具不是真实 tabBar，跳过。
+const tabBarResult = opts.ia
+  ? { failures: [], actual: [], declared: [], skipped: true }
+  : checkTabBar(ia);
+console.log(tabBarResult.skipped
+  ? '底栏口径 跳过（自定义 ia-target）'
+  : `底栏口径 ${tabBarResult.actual.length} 项：${tabBarResult.failures.length ? '与 src/app.config.ts 不一致' : '与 src/app.config.ts 逐项一致'}`);
+for (const f of tabBarResult.failures) console.error(' - ' + f);
+
+const failures = [...result.failures, ...coverageResult.failures, ...tabBarResult.failures];
 if (failures.length) {
   console.error('\nFAIL:');
   for (const f of failures) console.error(' - ' + f);

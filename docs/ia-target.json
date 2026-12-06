@@ -51,10 +51,10 @@
     ]
   },
   "tabBarDelta": {
-    "note": "⚠ 读法声明：本轮用户说的『底栏成员不动』= **相对 v3 目标态**不变，不是相对现状不变。现状 app.config.ts:95-127 的第 2 项仍是 inbox（src/app.config.ts:104）；v3 已定『inbox 出、learn 进』，v4 继承该结论，不重开这个决策。数量仍是 5 项 ⇒ 不需要自定义 tabBar、不触碰微信 tabBar.list 2–5 的上限、两端 Tab 列表天然一致。",
+    "note": "⚠ 读法声明：`tabBarDelta.current` 是**门禁唯一读取的底栏名单**（verify-page-density.mjs 按它统一扣 5），必须与 src/app.config.ts 的 tabBar.list 逐项一致 —— 该一致性已由门禁断言守护。v4 已落地：底栏 = 晨报 / 学习 / 热点 / 日程 / 我的；inbox 已降为晨报二级页（不是 Tab）。下方 keep / remove / add 仅记录 v3→v4 的迁移过程，不是现状声明。数量恒为 5 项 ⇒ 不需要自定义 tabBar、不触碰微信 tabBar.list 2–5 的上限、两端 Tab 列表天然一致。",
     "current": [
       "pages/briefing/index",
-      "pages/inbox/index",
+      "pages/learn/index",
       "pages/library/index",
       "pages/calendar/index",
       "pages/mine/index"
