@@ -164,6 +164,31 @@ function PrefsPage() {
     setTtsPrefs(saveTtsPrefs({ voiceMode }));
   };
 
+  // 语速/音色改为「一行当前值 + 半屏选择」：首屏从 5 个平铺 chip 收到 2 个行入口
+  const openRatePicker = async () => {
+    try {
+      const res = await Taro.showActionSheet({
+        itemList: TTS_RATE_OPTIONS.map((opt) => t(TTS_RATE_LABEL[opt.id]))
+      });
+      const opt = TTS_RATE_OPTIONS[res.tapIndex];
+      if (opt) handlePickRate(opt.rate);
+    } catch {
+      /* 用户取消，不处理 */
+    }
+  };
+
+  const openVoicePicker = async () => {
+    try {
+      const res = await Taro.showActionSheet({
+        itemList: TTS_VOICE_MODES.map((mode) => t(mode.labelKey))
+      });
+      const mode = TTS_VOICE_MODES[res.tapIndex];
+      if (mode) handlePickVoiceMode(mode.id);
+    } catch {
+      /* 用户取消，不处理 */
+    }
+  };
+
   const cityCopy = CITY_TEXT[lang];
   /** 未设置时如实标注「默认」—— 别让用户以为定位成功过 */
   const cityLabel = city || cityCopy.defaultTag;
@@ -523,42 +548,29 @@ function PrefsPage() {
           </>,
           openCityEditor
         )}
-        {/* V-05 语速三档 */}
-        <View className={styles.row}>
-          <Text className={styles.rowLabel}>{t('tts.rateLabel')}</Text>
-          <View className={styles.scaleList}>
-            {TTS_RATE_OPTIONS.map((opt) => (
-              <View
-                key={opt.id}
-                className={classnames(styles.scaleChip, ttsPrefs.rate === opt.rate && styles.scaleChipActive)}
-                onClick={() => handlePickRate(opt.rate)}
-              >
-                <Text className={classnames(styles.scaleText, ttsPrefs.rate === opt.rate && styles.scaleTextActive)}>
-                  {t(TTS_RATE_LABEL[opt.id])}
-                </Text>
-              </View>
-            ))}
-          </View>
-        </View>
-        {/* V-07 音色策略：跟随场景 / 固定音色 */}
-        <View className={styles.row}>
-          <Text className={styles.rowLabel}>{t('tts.voiceLabel')}</Text>
-          <View className={styles.scaleList}>
-            {TTS_VOICE_MODES.map((mode) => (
-              <View
-                key={mode.id}
-                className={classnames(styles.scaleChip, ttsPrefs.voiceMode === mode.id && styles.scaleChipActive)}
-                onClick={() => handlePickVoiceMode(mode.id)}
-              >
-                <Text
-                  className={classnames(styles.scaleText, ttsPrefs.voiceMode === mode.id && styles.scaleTextActive)}
-                >
-                  {t(mode.labelKey)}
-                </Text>
-              </View>
-            ))}
-          </View>
-        </View>
+        {/* V-05 语速 / V-07 音色：各收成一行当前值，点开半屏选择 */}
+        {renderRow(
+          t('tts.rateLabel'),
+          <>
+            <Text className={styles.valueText}>
+              {t(TTS_RATE_LABEL[TTS_RATE_OPTIONS.find((opt) => opt.rate === ttsPrefs.rate)?.id ?? 'standard'])}
+            </Text>
+            <Text className={styles.arrow}>›</Text>
+          </>,
+          () => void openRatePicker()
+        )}
+        {renderRow(
+          t('tts.voiceLabel'),
+          <>
+            <Text className={styles.valueText}>
+              {t(
+                TTS_VOICE_MODES.find((mode) => mode.id === ttsPrefs.voiceMode)?.labelKey ?? 'tts.voiceAuto'
+              )}
+            </Text>
+            <Text className={styles.arrow}>›</Text>
+          </>,
+          () => void openVoicePicker()
+        )}
         {/* 微信端同声传译插件无 rate/pitch 参数（PRD Q2 已知限制），显式标注 */}
         {isWeapp ? <Text className={styles.platformHint}>{t('perm.platformUnsupported')}</Text> : null}
       </View>

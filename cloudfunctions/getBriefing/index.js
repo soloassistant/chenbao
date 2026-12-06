@@ -581,6 +581,10 @@ async function runScheduled(event, options = {}) {
   const users = allUsers.filter((u) => resolveUserHour(u.briefingTime) === triggerHour);
   const total = users.length;
   let ok = 0;
+  // 真正送达数：ok 只代表「处理完」，不等于发出去（2026-12-03 审计 S1）
+  let delivered = 0;
+  let noTemplate = 0;
+  let notAccepted = 0;
   let failed = 0;
   let skipped = 0;
   // 用户主动不可达（43101）单独计数：既不算成功也不算失败，必须与真故障分开看。
@@ -641,11 +645,15 @@ async function runScheduled(event, options = {}) {
         return;
       }
       if (!templateId) {
+        noTemplate += 1;
         if (!warnedNoTemplate) {
           console.warn('[getBriefing.scheduled] SUBSCRIBE_TEMPLATE_ID 未配置，本次跳过全部推送');
           warnedNoTemplate = true;
         }
-      } else if (user.subscribeAccepted) {
+      } else if (!user.subscribeAccepted) {
+        // 未授权不是失败，但必须计数；否则日志会把「零送达」写成健康
+        notAccepted += 1;
+      } else {
         try {
           await cloud.openapi.subscribeMessage.send({
             touser: user.openid,
@@ -656,6 +664,7 @@ async function runScheduled(event, options = {}) {
               time2: { value: user.briefingTime || '07:30' }
             }
           });
+          delivered += 1;
           // 推送成功才记 pushedAt：下发失败的用户下次重跑还能补推
           await markPushed(briefingId);
         } catch (sendErr) {
@@ -695,11 +704,15 @@ async function runScheduled(event, options = {}) {
   // ★ 对外返回体：**不含规模数字**。
   //   改前行为：返回 { scanned, total, ... }，而改前任何小程序用户都能触发定时路径并读到它
   //   ⇒ 用户规模与活跃分布可被枚举。规模数字现在只进日志行（运维在云函数日志里看得到）。
-  const summary = { triggerHour, ok, failed, skipped, unsubscribed, alreadyPushed, quiet, elapsedMs };
+  const summary = { triggerHour, ok, delivered, noTemplate, notAccepted, failed, skipped, unsubscribed, alreadyPushed, quiet, elapsedMs };
   const scale = { scanned: allUsers.length, total };
   // 有声：此前无返回值、无汇总日志，超时/失败完全静默（不报错、不崩溃，只是无声少给了一些人）
-  const line = `[getBriefing.scheduled] triggerHour=${triggerHour} scanned=${scale.scanned} total=${scale.total} ok=${ok} failed=${failed} skipped=${skipped} unsubscribed=${unsubscribed} alreadyPushed=${alreadyPushed} quiet=${quiet} elapsedMs=${elapsedMs}`;
-  if (failed > 0 || skipped > 0) console.error(line);
+  const line = `[getBriefing.scheduled] triggerHour=${triggerHour} scanned=${scale.scanned} total=${scale.total} ok=${ok} delivered=${delivered} noTemplate=${noTemplate} notAccepted=${notAccepted} failed=${failed} skipped=${skipped} unsubscribed=${unsubscribed} alreadyPushed=${alreadyPushed} quiet=${quiet} elapsedMs=${elapsedMs}`;
+  // ★ 2026-12-03（推送审计 S1/S3）：ok 只代表「该用户被处理完」，不代表送达。
+  //   单独记 delivered / noTemplate / notAccepted，并把「有用户但零送达」「窗口内无用户」
+  //   打成 error/warn —— 否则 ok=1 failed=0 会把零送达伪装成健康。
+  if (total === 0) console.warn(`${line} no-users-in-window`);
+  else if (failed > 0 || skipped > 0 || delivered === 0) console.error(`${line} zero-delivery`);
   else console.log(line);
   // 旧触发器兼容（控制台 handler 还是 main 时，exports.main 的兼容分支走这里）：
   //   按旧格式回规模数字。仅服务端可信来源能走到（见 isTrustedTimerContext），

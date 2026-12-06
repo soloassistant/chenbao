@@ -12,6 +12,7 @@
 #   · verify:extlink 外链门禁 isSafeExternalUrl 的判定矩阵回归（纯离线、就地转译源码）
 #   · verify:trust   信任过滤「接线」回归：三条产出链路是否都真的调到了过滤器（纯离线）
 #   · verify:batch1  A 返回键 / B 订阅分叉 / C tab 新鲜窗口的结构性回归（纯离线、读源码断言）
+#   · verify:dressing 穿衣推荐解析回归（6 档阈值 / 雨雪 / 温差 / 降级文本，--mutate 自证判别力）
 #   · verify:cloudllm 云端 LLM 超时与熔断行为回归（纯离线，用 globalThis 打桩替掉 create）
 #   · verify:ledger-aggregate 记账聚合口径回归（今日口径 / 类目 Top3 / 预算标记 / 未知分类占位）
 #   · verify:ledger-export    记账导出回归（CSV 转义与公式注入前置 / 文件名 / 空数据短路 / 双端分支）
@@ -128,6 +129,11 @@ jobs:
         # 以及 tab 切回时新鲜窗口守卫是否真的包住了刷新。这些点在 2026-10 的 P0 里
         # 「切 tab 不刷新」就是守卫被挪到定时器外面造成的，而当时 41 个 harness 全绿。
         run: npm run verify:batch1
+
+      - name: 穿衣推荐解析回归
+        # 天气只有一句文本、三个生产者同构；°C / `?` / 负数 / `目的地` 前缀任一解析错，
+        # 用户看到的是「穿错的小人」而界面零报错。--mutate 在临时副本上自证判别力。
+        run: npm run verify:dressing -- --mutate
 
       - name: 云端 LLM 超时与熔断回归
         # 守的是「云端卡死时调用方不能无限挂起」：60s 超时须返回 null，且熔断窗口内

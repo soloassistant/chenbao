@@ -1364,15 +1364,57 @@ if (typeof feedMod.feedRetryDelay === 'function') {
 }
 
 /* M81（2026-11-25）：小程序端没有 html 兜底，页面根必须自带主题类。
- * 例外只有 trade（固定深色终端配色，不随主题切换）。 */
+ * 例外只有 trade（固定深色终端配色，不随主题切换）。
+ * 2026-12-05：v4 IA 合并后的五个旧路由降为 redirectTo 转发壳。壳页不产生可见页面根，
+ * 但「文件里有 redirectTo」不能当万能豁免 —— 五个壳页的默认导出必须只做转发（空 View），
+ * 出现任何状态 / 其他 JSX / 渲染逻辑都判红，避免壳页偷偷长回真实现。 */
 {
+  const SHELL_ROUTES = new Set([
+    'papers', 'questionBankAnswer', 'questionBankImport', 'mockExamResult', 'questionBankMistakes',
+  ]);
+  const defaultExportBody = (src) => {
+    const m = /export\s+default\s+function\s+\w*\s*\([^)]*\)\s*\{/.exec(src);
+    if (!m) return null;
+    const start = m.index + m[0].length - 1;
+    let depth = 0;
+    for (let i = start; i < src.length; i += 1) {
+      if (src[i] === '{') depth += 1;
+      else if (src[i] === '}') {
+        depth -= 1;
+        if (depth === 0) return src.slice(start + 1, i);
+      }
+    }
+    return null;
+  };
+  // 纯转发壳：默认导出只允许 redirectTo + 空 <View />，不许状态 / 其他 JSX / 渲染逻辑
+  const pureRedirectShell = (src) => {
+    const body = defaultExportBody(src);
+    if (body == null) return false;
+    const code = stripComments(body);
+    if (!/Taro\.redirectTo\s*\(/.test(code)) return false;
+    if (/\buse(State|Reducer|Memo|Callback)\s*\(/.test(code)) return false;
+    if (/\b(className|onClick|onInput|onChange)\s*=|style\s*=/.test(code)) return false;
+    // 剥掉唯一允许的空占位（自闭合或成对空标签），还有 JSX 就说明壳里长了真渲染
+    const rest = code.replace(/<View\s*\/>/g, '').replace(/<View\s*>\s*<\/View>/g, '');
+    if (/<[A-Za-z][A-Za-z0-9.]*/.test(rest)) return false;
+    return true;
+  };
   const dir = path.join(ROOT, 'src', 'pages');
   const missing = fs.readdirSync(dir).filter((n) => {
     if (n === 'trade') return false;
     const f = path.join(dir, n, 'index.tsx');
-    return fs.existsSync(f) && !fs.readFileSync(f, 'utf8').includes('themeModeClass');
+    if (!fs.existsSync(f)) return false;
+    const src = fs.readFileSync(f, 'utf8');
+    const hasTheme = src.includes('themeModeClass');
+    if (SHELL_ROUTES.has(n)) {
+      // 这五个路由：要么是挂了主题类的独立页，要么是纯转发壳；不许「壳里还有实现」
+      const body = defaultExportBody(src);
+      const redirectDefault = body != null && /Taro\.redirectTo\s*\(/.test(stripComments(body));
+      return redirectDefault ? !pureRedirectShell(src) : !hasTheme;
+    }
+    return !hasTheme;
   });
-  ok('M81 除 trade 外所有页面根都挂 themeModeClass', missing.length === 0);
+  ok('M81 除 trade 外所有页面根都挂 themeModeClass（合并壳只许纯 redirectTo）', missing.length === 0);
 }
 
 /* M82（2026-11-25）：同意勾选态只能看同意行自己，不能拿全页文字判。 */
@@ -1568,10 +1610,12 @@ if (typeof feedMod.feedRetryDelay === 'function') {
     r({ source: '源9', ref: 9 }).url === undefined);
   ok('M103c ref=10（候选池确有 10 条）⇒ 仍不给 url',
     r({ source: '源10', ref: 10 }).url === undefined);
-  ok('M103d ref 与自述来源不一致 ⇒ 不给 url',
-    r({ source: '源1', ref: 3 }).url === undefined);
-  ok('M103e 自述来源不在素材来源集合内（编造来源）⇒ 不给 url',
-    r({ source: '不存在媒体', ref: 1 }).url === undefined);
+  // 2026-12-03（推送审计 S7）：ref 才是模型声明的素材编号；自述 source 冲突时以 ref 为准，
+  // 保留链接并把展示来源改写成素材真实来源（旧行为直接丢 url，付费档因此不可点原文）。
+  ok('M103d ref 与自述来源不一致 ⇒ 仍按 ref 给 url，并把来源改成素材真实来源',
+    r({ source: '源1', ref: 3 }).url === 'https://example.com/3' && r({ source: '源1', ref: 3 }).source === '源3');
+  ok('M103e 自述来源编造 ⇒ 仍按 ref 给 url，来源以素材为准',
+    r({ source: '不存在媒体', ref: 1 }).url === 'https://example.com/1' && r({ source: '不存在媒体', ref: 1 }).source === '源1');
   ok('M103f 无 ref / ref=0 ⇒ 不给 url',
     r({ source: '源1' }).url === undefined && r({ source: '源1', ref: 0 }).url === undefined);
   ok('M103g 来源归一容错（空白差异不算不同来源）',
@@ -1612,8 +1656,10 @@ if (typeof feedMod.feedRetryDelay === 'function') {
   const g = (it) => intelUrl.resolveIntelUrl(it, pool, (u) => String(u));
   ok('M104d 组内条目 ref 同源 ⇒ 有 url',
     g({ source: '源3', ref: 3 }).url === 'https://example.com/3');
-  ok('M104e 组内条目无 ref / 来源不符 ⇒ 无 url',
-    g({ source: '源3' }).url === undefined && g({ source: '源1', ref: 3 }).url === undefined);
+  ok('M104e 组内条目无 ref ⇒ 无 url；ref 有效但来源不符 ⇒ 按 ref 回填',
+    g({ source: '源3' }).url === undefined
+      && g({ source: '源1', ref: 3 }).url === 'https://example.com/3'
+      && g({ source: '源1', ref: 3 }).source === '源3');
 }
 
   /* M105（2026-11-27 学习页重组）：语言学习 / 学科学习 两条赛道 + 百词斩式词汇记忆。

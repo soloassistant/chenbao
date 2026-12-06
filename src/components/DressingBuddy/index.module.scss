@@ -1,0 +1,400 @@
+@use '@/styles/variables.scss' as *;
+
+/**
+ * 穿衣小人（纯 View/CSS 绘制）。
+ *
+ * 为什么不用 SVG / 图片：inline `<svg>` 在小程序端不渲染，图片资源要按 6 套穿搭
+ * 各出一份、还得处理 2x/3x 与深色模式；纯 CSS 两端同一份 DOM，可随主题变色，
+ * 体积为 0。尺寸一律用大写 `PX`（小写 px 在 H5 会被 pxtransform 当 rpx 缩小，
+ * 见 AGENTS.md §3.3）。
+ */
+
+.dressing {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  margin-top: $spacing-sm;
+  padding: $spacing-xs $spacing-sm;
+  border-radius: $radius-tier-md;
+  background: rgba(255, 122, 69, 0.06);
+}
+
+/* 桌面右栏卡片内：卡片本身已是白底，不再叠一层浅底 */
+.rail {
+  margin-top: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.buddy {
+  position: relative;
+  flex-shrink: 0;
+  width: 56PX;
+  height: 64PX;
+}
+
+/* 地面阴影：让人物“站”在纸面上，深色模式靠它定轮廓 */
+.plate {
+  position: absolute;
+  left: 8PX;
+  right: 8PX;
+  bottom: 2PX;
+  height: 6PX;
+  border-radius: 50%;
+  background: rgba(45, 41, 38, 0.08);
+}
+
+.figure {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 2PX;
+  bottom: 4PX;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  animation: buddy-in $transition-base both;
+}
+
+@keyframes buddy-in {
+  from {
+    opacity: 0;
+    transform: translateY(4PX) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .figure {
+    animation: none;
+  }
+}
+
+/* ---------- 头 ---------- */
+.head {
+  position: relative;
+  z-index: 2;
+  width: 24PX;
+  height: 24PX;
+  border-radius: 50%;
+  background: #f6d7bd;
+}
+
+.hair {
+  position: absolute;
+  top: -1PX;
+  left: -1PX;
+  right: -1PX;
+  height: 11PX;
+  border-radius: 13PX 13PX 3PX 3PX;
+  background: #3a2f2b;
+}
+
+.face {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 11PX;
+  height: 11PX;
+}
+
+.eye {
+  position: absolute;
+  top: 2PX;
+  width: 3PX;
+  height: 4PX;
+  border-radius: 50%;
+  background: #3a2f2b;
+}
+
+.eyeL {
+  left: 6PX;
+}
+
+.eyeR {
+  right: 6PX;
+}
+
+.mouth {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 7PX;
+  height: 4PX;
+  margin-left: -3.5PX;
+  border-bottom: 2PX solid #b8553f;
+  border-radius: 0 0 6PX 6PX;
+}
+
+/* 腮红：两颊各一小片，避免纯几何脸 */
+.cheek {
+  position: absolute;
+  bottom: 3PX;
+  width: 3PX;
+  height: 2PX;
+  border-radius: 50%;
+  background: rgba(224, 122, 95, 0.45);
+}
+
+.cheekL {
+  left: 3PX;
+}
+
+.cheekR {
+  right: 3PX;
+}
+
+/* 严寒：护耳帽，压在头发上 */
+.hat {
+  position: absolute;
+  z-index: 3;
+  top: -6PX;
+  left: -2PX;
+  right: -2PX;
+  height: 13PX;
+  border-radius: 14PX 14PX 4PX 4PX;
+  background: var(--dress-coat);
+}
+
+.hat::after {
+  content: '';
+  position: absolute;
+  left: -1PX;
+  right: -1PX;
+  bottom: -4PX;
+  height: 5PX;
+  border-radius: 4PX;
+  background: var(--dress-coat);
+}
+
+/* 帽顶毛球：把「护耳帽」和「头盔」区分开 */
+.hat::before {
+  content: '';
+  position: absolute;
+  top: -4PX;
+  left: 50%;
+  width: 7PX;
+  height: 7PX;
+  margin-left: -3.5PX;
+  border-radius: 50%;
+  background: #e8e1d9;
+}
+
+/* ---------- 身体与四肢 ---------- */
+.body {
+  position: relative;
+  z-index: 1;
+  width: 28PX;
+  height: 24PX;
+  margin-top: -2PX;
+  border-radius: 12PX 12PX 8PX 8PX;
+  background: var(--dress-top);
+}
+
+/* 厚外套：身体换成外套色，中缝露出内搭 */
+.coatBody {
+  background: var(--dress-coat);
+}
+
+.arm {
+  position: absolute;
+  top: 3PX;
+  width: 7PX;
+  height: 20PX;
+  border-radius: 4PX;
+  background: #f6d7bd;
+}
+
+.armL {
+  left: -5PX;
+  transform: rotate(7deg);
+  transform-origin: top center;
+}
+
+.armR {
+  right: -5PX;
+  transform: rotate(-7deg);
+  transform-origin: top center;
+}
+
+/* 袖子：短袖只盖住上端，长袖铺满整条手臂 */
+.sleeve {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 7PX;
+  border-radius: 4PX 4PX 0 0;
+  background: var(--dress-top);
+}
+
+.long .sleeve {
+  height: 100%;
+}
+
+/* 手：露在袖口外，长袖时手臂和身体才有区分 */
+.hand {
+  position: absolute;
+  bottom: -1PX;
+  left: 0;
+  width: 7PX;
+  height: 7PX;
+  border-radius: 50%;
+  background: #f6d7bd;
+}
+
+/* 厚外套的中缝：把“外套 + 内搭”读出来 */
+.inner {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2PX;
+  margin-left: -1PX;
+  border-radius: 1PX;
+  background: rgba(255, 255, 255, 0.5);
+}
+
+/* 围巾（冷 / 严寒） */
+.scarf {
+  position: absolute;
+  z-index: 2;
+  top: -3PX;
+  left: -2PX;
+  right: -2PX;
+  height: 8PX;
+  border-radius: 5PX;
+  background: #d9534f;
+}
+
+.scarf::after {
+  content: '';
+  position: absolute;
+  top: 5PX;
+  right: 3PX;
+  width: 5PX;
+  height: 9PX;
+  border-radius: 2PX;
+  background: #c7433f;
+}
+
+.legs {
+  display: flex;
+  gap: 6PX;
+  margin-top: -2PX;
+}
+
+.leg {
+  position: relative;
+  width: 8PX;
+  height: 12PX;
+  border-radius: 3PX 3PX 2PX 2PX;
+  background: var(--dress-bottom);
+}
+
+/* 鞋：短裤/长裤都保留，脚底不再是一个圆角方块 */
+.shoe {
+  position: absolute;
+  bottom: 0;
+  left: -1PX;
+  right: -1PX;
+  height: 4PX;
+  border-radius: 2PX 2PX 4PX 4PX;
+  background: #4a3a32;
+}
+
+/* 高温：短裤，腿的主体露肤，上端一小截裤管 */
+.bare .leg {
+  background: #f6d7bd;
+}
+
+.bare .leg::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 6PX;
+  border-radius: 3PX 3PX 2PX 2PX;
+  background: var(--dress-bottom);
+}
+
+/* 天气角标：与页面其余图标一样用 emoji（字形由系统提供，不额外引资源） */
+.mark {
+  position: absolute;
+  z-index: 5;
+  top: -4PX;
+  right: -2PX;
+  font-size: 16PX;
+  line-height: 1;
+}
+
+/* ---------- 文案 ---------- */
+.copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.title {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  line-height: $line-height-tight;
+}
+
+.text {
+  margin-top: 2PX;
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+  line-height: $line-height-normal;
+}
+
+/* ---------- 6 档穿搭 ---------- */
+.hot {
+  --dress-top: #ffc94d;
+  --dress-bottom: #6fb3e0;
+  --dress-coat: #ffb347;
+}
+
+.warm {
+  --dress-top: #ffb86b;
+  --dress-bottom: #7c8fa6;
+  --dress-coat: #e09a51;
+}
+
+.mild {
+  --dress-top: #7fbf9c;
+  --dress-bottom: #5c6b82;
+  --dress-coat: #5e8f76;
+}
+
+.cool {
+  --dress-top: #e39a6b;
+  --dress-bottom: #4e5a70;
+  --dress-coat: #b96b45;
+}
+
+.cold {
+  --dress-top: #6d7fa3;
+  --dress-bottom: #3f4a63;
+  --dress-coat: #33405a;
+}
+
+.freezing {
+  --dress-top: #55637f;
+  --dress-bottom: #2f3a50;
+  --dress-coat: #26303f;
+}
+
+/* 深色模式：浅底与地面阴影调成白色透明，保证人物轮廓可辨 */
+:global(.theme-dark) .dressing {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+:global(.theme-dark) .plate {
+  background: rgba(255, 255, 255, 0.1);
+}

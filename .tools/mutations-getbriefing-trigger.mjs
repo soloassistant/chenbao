@@ -105,8 +105,8 @@ export default [
     // 把 scanned/total 放回返回体 ⇒ 用户规模与活跃分布又可被枚举。
     label: '定时路径的返回体又带上 scanned/total（规模信息重新外泄）',
     file: 'cloudfunctions/getBriefing/index.js',
-    from: '  const summary = { triggerHour, ok, failed, skipped, unsubscribed, alreadyPushed, elapsedMs };',
-    to: '  const summary = { triggerHour, scanned: allUsers.length, total, ok, failed, skipped, unsubscribed, alreadyPushed, elapsedMs };',
+    from: '  const summary = { triggerHour, ok, delivered, noTemplate, notAccepted, failed, skipped, unsubscribed, alreadyPushed, quiet, elapsedMs };',
+    to: '  const summary = { triggerHour, scanned: allUsers.length, total, ok, delivered, noTemplate, notAccepted, failed, skipped, unsubscribed, alreadyPushed, quiet, elapsedMs };',
     cmd: 'node .tools/verify-getbriefing-trigger.mjs'
   },
   {

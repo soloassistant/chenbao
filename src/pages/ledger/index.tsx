@@ -53,9 +53,9 @@ function budgetRatio(used: number, limit?: number): number {
 /**
  * 记账页。
  *
- * 设计取向：**首笔账只要两步**（金额 + 分类），备注/日期都可留空。
+ * 设计取向：**首笔账只要两步**（金额 + 分类），日期默认记今天。
  * 记账功能最大的失败模式是「录入太麻烦所以没人用」，
- * 所以分类是横向 chip 一键选、预置 9 个常用项，备注收进「更多」而非必填。
+ * 所以分类是横向 chip 一键选、预置常用项；备注不提供录入（导入账单自带的可展示），不打断记账。
  */
 function LedgerPage() {
   const { resolved } = useThemeMode();
@@ -417,7 +417,6 @@ function LedgerPage() {
         <Text className={styles.dataToolLink} onClick={() => Taro.navigateTo({ url: '/pages/ledgerImport/index' })}>
           {t('ledgerImport.title')}
         </Text>
-        <Text className={styles.dataToolHint}>{t('ledgerImport.intro')}</Text>
       </View>
       <View className={styles.head}>
         <View className={styles.monthRow}>
@@ -504,8 +503,6 @@ function LedgerPage() {
               {t('ledger.export')}
             </Text>
           </View>
-          {/* 2026-11-23：导出列口径原来只写在 ledgerExport.ts，用户看不到自己会拿到什么列 */}
-          <Text className={styles.exportHint}>{t('ledger.exportColumnsHint')}</Text>
           {monthSum.byCategory.slice(0, 5).map((c) => {
             const cat = resolveCategory(categories, c.categoryId);
             return (

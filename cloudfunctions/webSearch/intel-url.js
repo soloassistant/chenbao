@@ -61,20 +61,21 @@ function resolveIntelUrl(it, newsItems, cleanUrl) {
   const maxRef = Math.min(LLM_MATERIAL_WINDOW, pool.length);
   const refOk = Number.isInteger(ref) && ref >= 1 && ref <= maxRef;
   const src = refOk ? pool[ref - 1] : null;
-  const inWindow = pool.slice(0, LLM_MATERIAL_WINDOW);
-  const sourceInPool = !!declared && inWindow.some((n) => normSource(n.source) === normSource(declared));
   const sameAsRef = !!src && normSource(src.source) === normSource(declared);
-  const sourceOk = sourceInPool && sameAsRef;
   if (!refOk) {
     return { refOk: false, sourceOk: false, reason: 'ref 越界或缺失（模型只看得见前 ' + LLM_MATERIAL_WINDOW + ' 条素材）' };
   }
-  if (!sourceOk) {
-    return { refOk: true, sourceOk: false, reason: '自述来源与被引用素材的来源不一致' };
-  }
+  /* 2026-12-03（推送审计 S7）：不再因为「自述来源」与 ref 不一致就丢掉链接。
+   * 模型写的 source 是自由文本，ref 才是它声明的素材编号；两者冲突时以 ref 为准，
+   * 并把展示来源改写成素材真实来源 —— 既保留可点原文，也不制造假溯源。
+   * 旧行为在付费档实测丢 url（键集仅 text/source），免费档反而带 url，能力与档位倒挂。 */
   const raw = src && src.url ? String(src.url) : '';
-  if (!raw) return { refOk: true, sourceOk: true, reason: '素材本身没有 url' };
+  if (!raw) return { refOk: true, sourceOk: sameAsRef, reason: '素材本身没有 url' };
   const url = typeof cleanUrl === 'function' ? cleanUrl(raw) : raw;
-  return url ? { url, refOk: true, sourceOk: true } : { refOk: true, sourceOk: true, reason: 'url 清洗后为空' };
+  const source = src && src.source ? String(src.source) : '';
+  return url
+    ? { url, source, refOk: true, sourceOk: sameAsRef }
+    : { refOk: true, sourceOk: sameAsRef, reason: 'url 清洗后为空' };
 }
 
 // ⚠️ 放在文件末尾：`const` 有暂时性死区，导出语句若写在常量声明之前，

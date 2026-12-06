@@ -7,6 +7,7 @@ import classnames from 'classnames';
 import EmptyState from '@/components/EmptyState';
 import PermissionDialog from '@/components/PermissionDialog';
 import IntelGroupCard, { IntelItemRow } from '@/components/IntelGroupCard';
+import DressingBuddy from '@/components/DressingBuddy';
 import SafeImage from '@/components/SafeImage';
 import HabitGuardBar from '@/components/HabitGuardBar';
 import PlanProposalCard from '@/components/PlanProposalCard';
@@ -1855,6 +1856,8 @@ function BriefingPage() {
                       {locating ? t('briefing.locating') : t('briefing.locateBtn')}
                     </Text>
                   </View>
+                  {/* 穿衣小人：只吃天气文本，解析不到温度就自行返回 null（不占位） */}
+                  <DressingBuddy weatherText={briefing.intel.weather.text} />
                   {/* C-02 降级提示条：位置未开启 / 多次拒绝后常驻，附「去设置开启」 */}
                   {locDeniedBar ? (
                     <View className={styles.locDeniedBar}>
@@ -2274,6 +2277,7 @@ function BriefingPage() {
           <View className={styles.railCard}>
             <Text className={styles.railCardTitle}>{t('settings.moduleWeather')}</Text>
             <Text className={styles.railWeatherText}>{briefing.intel.weather.text}</Text>
+            <DressingBuddy weatherText={briefing.intel.weather.text} variant='rail' />
           </View>
         ) : null}
         <View className={styles.railCard}>
