@@ -2,10 +2,11 @@
  * pages/trade —— 行情与测算（黄金/外汇，模拟行情）。
  *
  * 定位与边界（诚实性铁律）：
- *   · 行情是本仓 utils/marketSim.ts 生成的**固定种子随机游走**，不是真实行情；
- *     顶部左上角常驻「模拟行情 · 演示数据」徽标，行情条标注「模拟行情」，
- *     不做任何伪装成真实行情的呈现。
- *   · 本页不提供交易执行：无账户、无委托记录，也不展示绩效/净值曲线。
+ *   · K 线与外汇行情是本仓 utils/marketSim.ts 生成的**固定种子随机游走**，不是真实行情；
+ *     仅黄金现价由 utils/marketFeed.ts 拉取腾讯真实报价，成功后徽标切为「实时价：黄金真实…」；
+ *     行情条常驻标注真实/模拟分层，不做任何伪装成真实行情的呈现。
+ *   · 本页不提供交易执行：无账户、无委托记录，也不展示绩效/净值曲线；
+ *     顶部常驻「仅行情与测算 · 不提供交易执行」只读边界标注。
  *
  * 结构：顶部行情条 + 左（自选行情）中（三窗格图表）+ 底部测算工具条。
  * 图表用**原生 canvas**（页面内 document.createElement，H5-only 路径）：
@@ -920,6 +921,10 @@ function TradePage() {
         </View>
         <View className={styles.demoBadge}>
           {realFeed ? t('trade.feedRealBadge') : t('trade.demoBadge')}
+        </View>
+        {/* 只读边界（用户可见）：本页只做行情与测算，不提供交易执行 */}
+        <View className={styles.readonlyNote}>
+          <Text>{t('trade.readonlyNote')}</Text>
         </View>
         <View className={styles.statItem}>
           <Text className={styles.statLabel}>{uiLang === 'en' ? selDef.nameEn : selDef.nameZh}</Text>

@@ -2070,9 +2070,11 @@ const zh = {
   'sync.key.user-avatar': '头像',
 
   /* ---- 行情与测算（2026-10-28，pages/trade，模拟行情）----
-     诚实性：行情/汇率/手续费率全是模拟值，页面用徽标与「模拟 feed」常驻声明。 */
+     诚实性：黄金现价可来自腾讯真实报价，K 线/外汇/汇率/手续费率为模拟值；
+     页面用徽标与「模拟」标注常驻声明真实/模拟分层。 */
   'trade.desktopOnly': '行情与测算仅网页版可用',
   'trade.demoBadge': '模拟行情 · 演示数据',
+  'trade.readonlyNote': '仅行情与测算 · 不提供交易执行',
   'trade.back': '返回晨报',
   'trade.tf.M5': '5分',
   'trade.tf.H1': '60分',

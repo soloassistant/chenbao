@@ -1985,9 +1985,10 @@ export const en: Record<LangKey, string> = {
   'notify.briefingDescEmpty': 'No events today; the briefing is updated',
   'sync.key.user-avatar': 'Avatar',
 
-  /* ---- Market & calculators (2026-10-28, pages/trade, simulated market) ---- */
+  /* ---- Market & calculators (2026-10-28, pages/trade; gold spot may be live, rest simulated) ---- */
   'trade.desktopOnly': 'Market & calculators are available on the web only',
   'trade.demoBadge': 'Simulated market · demo data',
+  'trade.readonlyNote': 'Markets & calculators only · no trade execution',
   'trade.back': 'Back to briefing',
   'trade.tf.M5': '5m',
   'trade.tf.H1': '1h',
