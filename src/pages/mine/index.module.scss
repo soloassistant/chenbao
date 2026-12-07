@@ -1662,7 +1662,12 @@
 .featureGrid {
   /* 2026-11-26：7 个入口挤一行时，每格约 50px，4 字标签换行数不同，
      每个 tile 各自垂直居中 ⇒ 图标高低错落（截图实测「购物清单」「省心买」下沉）。
-     栅格化 + 统一 tile 最小高度，窄屏 4 列 × 2 行，宽屏 7 列一行。 */
+     栅格化 + 统一 tile 最小高度，窄屏 4 列 × 2 行，宽屏一行排完。
+     ⚠️ 2026-12-07：宽屏列数必须 = 入口数（当时是 7）⇒ 入口增到 8 个（fc73745 把收件箱
+     从底栏降级后补进宫格）而列数没跟上，第 8 个入口在 640 视口下换行成**孤行**，
+     页面根高实测 1515px > 布局门禁上限 1440px ⇒ verify:layout-pages 判红（CI 的
+     contrast-render job 跑它）。改为 8 列后实测回落 100px（1515 → 1415）。
+     不变量：**加/删宫格入口必须同步这里与入口数**，否则布局门禁会红（这是守门人，不是巧合）。 */
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: $spacing-xs 0;
@@ -1674,7 +1679,7 @@
   padding: $spacing-sm $spacing-xs;
 
   @media (min-width: 600PX) {
-    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-template-columns: repeat(8, minmax(0, 1fr));
   }
 }
 
