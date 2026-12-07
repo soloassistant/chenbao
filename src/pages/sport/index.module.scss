@@ -171,6 +171,11 @@
   align-items: center;
   justify-content: center;
   height: 76rpx;
+  // ⚠️ 2026-12-07（真实渲染命中区门禁实测）：76rpx 在 320 档只有 32.4px、390 档 39.5px，
+  //   6 个视口全部 <44px（基线 0 ⇒ 这个入口此前根本没进过基线）。
+  //   **PX 是真 CSS 像素**（rpx 会随视口缩放，320 档会缩到 38px —— 见 calendar/learning 页注释），
+  //   所以下限用 min-height: 44PX，视觉尺寸仍由 76rpx 决定。
+  min-height: 44PX;
   cursor: pointer;
 }
 
