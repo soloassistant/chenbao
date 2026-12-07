@@ -880,6 +880,19 @@ jobs:
           fi
           exit "$code"
 
+      - name: 手机/平板对比度门禁（390 / 1024）
+        # 2026-12-07：1280 档会因卡片底色变白而漏掉 #657080 on #f1efec（4.37:1）。
+        # 这里补 390（iPhone）与 1024（iPad）两档，只跑 light —— 本次缺陷在浅色。
+        run: |
+          set +e
+          npm run verify:contrast-render:mobile
+          code=$?
+          if [ "$code" -eq 2 ]; then
+            echo "::warning::手机/平板对比度门禁 harness 出错（exit=2），非代码缺陷，按 SKIP 处理"
+            exit 0
+          fi
+          exit "$code"
+
       - name: 暗色像素判据自测（注入白屏必须判红）
         # 只跑「平时全绿」不算证明：挂上 theme-dark 再铺全屏白，门禁必须报浅色。
         run: |

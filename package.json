@@ -86,6 +86,7 @@
     "verify:locate-copy": "node .tools/verify-locate-copy.mjs",
     "verify:contrast": "node .tools/verify-contrast-strong.mjs",
     "verify:contrast-render": "node .tools/verify-contrast-render.mjs --theme=light && node .tools/verify-contrast-render.mjs --theme=dark",
+    "verify:contrast-render:mobile": "node .tools/verify-contrast-render.mjs --theme=light --viewport=390x844 && node .tools/verify-contrast-render.mjs --theme=light --viewport=1024x1366",
     "verify:util": "node .tools/verify-util-logic.mjs",
     "test:question-bank": "node .tools/test-question-bank.mjs",
     "test:question-bank-repo": "node .tools/test-question-bank-repo.mjs",
