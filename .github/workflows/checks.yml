@@ -946,8 +946,9 @@ jobs:
         # 2026-12-07：这 5 条此前以「CI 不跑浏览器门禁」为由登记豁免 —— 该理由不成立：
         #   本 job 已经在跑 contrast-render / layout-pages / touch-target / overlap / inputs /
         #   theme-dark（verify-routes），且本 job 已构建 dist。
-        # 本机实测耗时：layout 96.5s / visual 119.6s / compress 2.8s / hotkeys-live 18.0s /
-        #   site-live 9.2s = 246.1s ≈ 4.1 分钟 ⇒ 接进 CI 的成本可接受。
+        # 本机三次实测（同一批门禁，不同轮次）：合计 235.7s / 246.1s / 289.4s ⇒ **约 4–4.8 分钟**。
+        #   （单轮拆分：layout 93.6~96.5s / visual 114.0~119.6s / compress 2.4~2.8s /
+        #    hotkeys-live 17.5~18.0s / site-live 8.2~9.2s。）成本可接受。
         # ⚠️ 必须写成字面量 `npm run verify:xxx`：verify-all 的 --parity 用
         #   /npm run ((?:verify|audit|test):[\w-]+)/ 提取 CI 里跑了哪些门禁，
         #   写成 `for g in …; npm run "$g"` 会被判成「没接进 CI」⇒ parity 直接红。
