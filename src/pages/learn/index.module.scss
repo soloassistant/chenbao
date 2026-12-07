@@ -1020,7 +1020,9 @@
 .wordBookRowMeta {
   flex: 1;
   font-size: $font-size-xs;
-  color: $color-text-tertiary;
+  /* 2026-12-07：卡片底是 #f1efec，不是白；tertiary(#657080) 实测 4.37:1，
+     phone/iPad 均不达 AA。深一档到 #5c6675（5.07:1），仍弱于正文，不抢层级。 */
+  color: #5c6675;
   line-height: $line-height-loose;
 }
 
