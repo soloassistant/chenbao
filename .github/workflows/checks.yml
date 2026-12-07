@@ -942,6 +942,54 @@ jobs:
             exit 0
           fi
           exit "$code"
+      - name: 其余浏览器门禁（布局 / 视觉巡检 / 头像压缩 / 快捷键 / 落地页）
+        # 2026-12-07：这 5 条此前以「CI 不跑浏览器门禁」为由登记豁免 —— 该理由不成立：
+        #   本 job 已经在跑 contrast-render / layout-pages / touch-target / overlap / inputs /
+        #   theme-dark（verify-routes），且本 job 已构建 dist。
+        # 本机实测耗时：layout 96.5s / visual 119.6s / compress 2.8s / hotkeys-live 18.0s /
+        #   site-live 9.2s = 246.1s ≈ 4.1 分钟 ⇒ 接进 CI 的成本可接受。
+        # ⚠️ 必须写成字面量 `npm run verify:xxx`：verify-all 的 --parity 用
+        #   /npm run ((?:verify|audit|test):[\w-]+)/ 提取 CI 里跑了哪些门禁，
+        #   写成 `for g in …; npm run "$g"` 会被判成「没接进 CI」⇒ parity 直接红。
+        # 退出码约定**不统一**（逐条读过实现）：
+        #   hotkeys-live / site-live：0 全绿 / 1 断言失败 / 2 harness 出错（含缺 Chrome）
+        #   layout / visual：只有 0 与 1；**缺 Chrome 时 exit 0 并打 SKIP** ⇒ 退出码查不出来，
+        #     所以下面按**输出里的 "SKIP verify:xxx"** 额外判红（fail-closed），
+        #     不只靠前面那步「确认 Chrome 可用」兜底
+        #   compress：process.exit(code) 透传子进程退出码
+        # ⇒ 这里 2 按 SKIP 处理，其余非 0 一律判红（fail-closed）。
+        run: |
+          set +e
+          npm run verify:layout        > /tmp/g_layout.log  2>&1; c_layout=$?
+          npm run verify:visual       > /tmp/g_visual.log  2>&1; c_visual=$?
+          npm run verify:compress     > /tmp/g_compress.log 2>&1; c_compress=$?
+          npm run verify:hotkeys-live > /tmp/g_hotkeys.log 2>&1; c_hotkeys=$?
+          npm run verify:site-live    > /tmp/g_site.log    2>&1; c_site=$?
+          set -e
+          fail=0
+          for pair in "verify:layout=$c_layout" "verify:visual=$c_visual" \
+                      "verify:compress=$c_compress" "verify:hotkeys-live=$c_hotkeys" \
+                      "verify:site-live=$c_site"; do
+            g="${pair%%=*}"; code="${pair##*=}"
+            if [ "$code" -eq 2 ]; then
+              echo "::warning::$g harness 出错（exit=2），按 SKIP 处理"
+            elif [ "$code" -ne 0 ]; then
+              echo "::error::$g 判红（exit=$code）"
+              fail=1
+            fi
+          done
+          # layout / visual 缺 Chrome 时会 exit 0 并打印 SKIP ⇒「没跑也绿」必须显式判红
+          for g in layout visual; do
+            if grep -q "SKIP verify:$g" "/tmp/g_$g.log"; then
+              echo "::error::verify:$g 打印 SKIP（环境不足，没跑却会被记成通过）"
+              fail=1
+            fi
+          done
+          for f in /tmp/g_layout.log /tmp/g_visual.log /tmp/g_compress.log /tmp/g_hotkeys.log /tmp/g_site.log; do
+            echo "----- $f -----"
+            tail -n 15 "$f" || true
+          done
+          exit "$fail"
 
       - name: 旅行规划页门禁（真浏览器）
         # 上面这个 job 已经构建了 H5 产物且 runner 有 Chrome —— 正好用来跑旅行页的

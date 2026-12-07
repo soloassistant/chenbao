@@ -166,11 +166,12 @@ function parseCounts(out) {
 // ①②③④ 全部由 `checkExemptPolicy()` 机器判（--parity 路径，CI 跑的就是它）。
 const CI_EXEMPT = new Map([
   ['verify:all', { why: '自身，CI 里没有递归跑的必要', until: '2027-01-06' }],
-  ['verify:layout', { why: '需真 Chrome，CI 不跑浏览器门禁', until: '2027-01-06' }],
-  ['verify:visual', { why: '同上', until: '2027-01-06' }],
-  ['verify:compress', { why: '同上（真 Chrome 验 canvas 压缩）', until: '2027-01-06' }],
-  ['verify:hotkeys-live', { why: '同上（真 Chrome 在 dist 上按快捷键）', until: '2027-01-06' }],
-  ['verify:site-live', { why: '同上（真 Chrome 量落地页计算样式）', until: '2027-01-06' }],
+  // 2026-12-07：这 5 条原来写着「需真 Chrome，CI 不跑浏览器门禁」——**该理由不成立**：
+  //   checks.yml 的 contrast-render job 已在跑 6 条浏览器门禁（contrast-render / layout-pages /
+  //   touch-target / overlap / inputs / theme-dark），且该 job 已构建 dist。
+  //   实测耗时合计 246.1s ≈ 4.1 分钟 ⇒ 已真接进该 job，不再豁免。
+  //   ⇒ 教训：豁免理由必须能被机器核对（覆盖声明已由规则③查），
+  //     「环境不具备」这类断言至少要在改动 CI 时被重新读一遍。
   ['verify:boards', { why: '需外网（9 个热榜源），CI 明确不跑', until: '2027-01-06' }],
   // 2026-10-29 新增：读 dist 产物 + git 历史（指纹是否过期、入口引用是否齐全、SDK 是否被复制）。
   // checks 工作流**不构建产物**，所以它在这里既没法跑也不该跑；它的执行位置是发布前

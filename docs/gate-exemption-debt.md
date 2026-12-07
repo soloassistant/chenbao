@@ -13,17 +13,33 @@
 | 门禁 | 为什么 CI 跑不了 | 复核到期日 | 处置方向 |
 |---|---|---|---|
 | verify:all | 自身，CI 里没有递归跑的必要 | 2027-01-06 | 季度复核；若 CI 改跑全量套件则本行删除 |
-| verify:layout | 需真 Chrome，CI 不跑浏览器门禁 | 2027-01-06 | 季度复核；等 CI 有浏览器容器能力再接 |
-| verify:visual | 同上 | 2027-01-06 | 季度复核 |
-| verify:compress | 同上（真 Chrome 验 canvas 压缩） | 2027-01-06 | 季度复核 |
-| verify:hotkeys-live | 同上（真 Chrome 在 dist 上按快捷键） | 2027-01-06 | 季度复核 |
-| verify:site-live | 同上（真 Chrome 量落地页计算样式） | 2027-01-06 | 季度复核 |
 | verify:boards | 需外网（9 个热榜源），CI 明确不跑 | 2027-01-06 | 季度复核；CI 网络策略放开即接进 CI |
 | verify:deploy-fresh | 需 dist 产物，checks 不构建产物 | 2026-12-31 | 发布前必须跑；发布流程里加一步 |
 | verify:publish-preflight | 需本机发布目录 D:\Agent\dist，CI 上不存在 | 2026-12-31 | 发布前必须跑；发布流程里加一步 |
 | verify:touch-target:all | 全量命中区扫描约 20 分钟（156 次真 Chrome 探针） | 2027-01-06 | CI 只跑默认集 verify:touch-target；全量靠本地/夜间作业 |
 | verify:ia-drift | 需外部工作区镜像路径 IA_MIRROR | 2026-12-20 | 会话侧加同步钩子；到期前要么自动化、要么改判据 |
 
+## 2026-12-07 已清掉的欠账（留痕，不再豁免）
+
+下列 5 条原先以「需真 Chrome，CI 不跑浏览器门禁」为由豁免 —— **该理由不成立**：
+`checks.yml` 的 `contrast-render` job 已经在跑 6 条浏览器门禁（contrast-render / layout-pages /
+touch-target / overlap / inputs / theme-dark），而且该 job **已经构建 dist**。
+
+本机实测耗时（首轮 `--with-browser`）：layout 96.5s ／ visual 119.6s ／ compress 2.8s ／
+hotkeys-live 18.0s ／ site-live 9.2s ⇒ **合计 246.1s ≈ 4.1 分钟**，而该 job 本身已跑 ~40 分钟
+⇒ 接入成本可接受 ⇒ 已**全部接进 CI**，豁免条目删除。
+
+- `verify:layout`（布局回归：多视口不塌/不白屏/不横向溢出）
+- `verify:visual`（视觉巡检：对比度 + 固定元素遮挡 + console 异常）
+- `verify:compress`（头像压缩：canvas 位图，jsdom 测不了）
+- `verify:hotkeys-live`（真产物上按快捷键）
+- `verify:site-live`（落地页计算样式）
+
+> 注意：`verify:layout` 与 `verify:visual` **缺 Chrome 时会 exit 0 并打印 SKIP**，
+> 而 `verify-all` 把 exit 0 记成通过 ⇒ 这两条在无 Chrome 的机器上「没跑也绿」。
+> CI 侧已加**双保险**：① 本 job 前面的「确认 Chrome 可用」那一步；
+> ② 新步骤里按输出里的 `SKIP verify:xxx` 显式判红（fail-closed）。
+> 本机跑 `verify-all` 时仍需自己看输出里有没有 SKIP（N17 未销项）。
 ## 2026-12-06 已清掉的欠账（留痕，不再豁免）
 
 下列 6 条原先也登记在豁免表里，理由是「由 verify:all 覆盖」—— 而 CI 从不跑 `verify:all`
