@@ -15,6 +15,7 @@ import SubPageHeader from '@/components/SubPageHeader';
 import EmptyState from '@/components/EmptyState';
 import FlowNextSteps from '@/components/FlowNextSteps';
 import styles from '../mine/index.module.scss';
+import archiveStyles from './index.module.scss';
 
 /**
  * 周报与晨报存档（2026-10-31，产品评估 §7.2 A/B）。
@@ -199,10 +200,52 @@ function ReportPage() {
                 </Text>
               </View>
               {openIdx === idx ? (
-                <View className={styles.row}>
+                <View className={archiveStyles.archiveBody}>
                   <Text className={styles.rowLabel}>
-                    {t('report.archiveDigest', { n: e.payload.events.length, m: e.payload.todos.length })}
+                    {t('report.archiveDigest', { n: (e.payload.events || []).length, m: (e.payload.todos || []).length })}
                   </Text>
+                  {/* 存档回看必须能看到正文：此前只渲染「日程 n · 待办 m」一行，
+                      digest / intel 存了却从不显示，用户点开等于没回看（2026-12-07 审计）。 */}
+                  {(e.payload.events || []).length > 0 ? (
+                    <View className={archiveStyles.archiveSection}>
+                      <Text className={archiveStyles.archiveSectionTitle}>{t('report.archiveEvents')}</Text>
+                      {(e.payload.events || []).map((ev, i) => (
+                        <Text key={`ev-${ev.id || i}`} className={archiveStyles.archiveLine}>
+                          {`${String(ev.startTime || '').slice(11, 16)} ${ev.title}`.trim()}
+                        </Text>
+                      ))}
+                    </View>
+                  ) : null}
+                  {(e.payload.todos || []).length > 0 ? (
+                    <View className={archiveStyles.archiveSection}>
+                      <Text className={archiveStyles.archiveSectionTitle}>{t('report.archiveTodos')}</Text>
+                      {(e.payload.todos || []).map((todo, i) => (
+                        <Text key={`td-${todo.id || i}`} className={archiveStyles.archiveLine}>
+                          {todo.dueDate ? `${todo.title} · ${todo.dueDate}` : todo.title}
+                        </Text>
+                      ))}
+                    </View>
+                  ) : null}
+                  {Array.isArray(e.payload.digest) && e.payload.digest.length > 0 ? (
+                    <View className={archiveStyles.archiveSection}>
+                      <Text className={archiveStyles.archiveSectionTitle}>{t('report.archiveSelected')}</Text>
+                      {e.payload.digest.map((line, i) => (
+                        <Text key={`dg-${i}`} className={archiveStyles.archiveLine}>
+                          {line}
+                        </Text>
+                      ))}
+                    </View>
+                  ) : null}
+                  {e.payload.intel && e.payload.intel.intelItems && e.payload.intel.intelItems.length > 0 ? (
+                    <View className={archiveStyles.archiveSection}>
+                      <Text className={archiveStyles.archiveSectionTitle}>{t('report.archiveIntel')}</Text>
+                      {e.payload.intel.intelItems.map((item, i) => (
+                        <Text key={`in-${i}`} className={archiveStyles.archiveLine}>
+                          {item.source ? `${item.text} · ${item.source}` : item.text}
+                        </Text>
+                      ))}
+                    </View>
+                  ) : null}
                 </View>
               ) : null}
             </View>

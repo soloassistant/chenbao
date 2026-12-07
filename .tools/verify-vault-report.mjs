@@ -225,9 +225,11 @@ const dv = await loadUtil('dataVault.ts', ['collectVault', 'validateVault', 'bui
     dv.pickVaultKeys({}, ['shoppingList']).skipped.length === 0);
 
   // 调用点必须真的用白名单，而不是又回到 Object.keys(payload.keys) 全量写。
+  // 2026-12-07：校验/读取已前移到 VaultImportModal（readVaultText），页面收到的是已校验 payload，
+  // 断言随之改为 payload.keys —— 白名单这一步仍必须在写盘前发生。
   const prefsSrc = readFileSync(path.join(ROOT, 'src', 'pages', 'prefs', 'index.tsx'), 'utf8');
-  check('DV9', '保存入口调用 pickVaultKeys(res.payload.keys, SYNC_KEYS)，禁止全量写回',
-    /pickVaultKeys\(res\.payload\.keys,\s*SYNC_KEYS\)/.test(prefsSrc) &&
+  check('DV9', '保存入口调用 pickVaultKeys(payload.keys, SYNC_KEYS)，禁止全量写回',
+    /pickVaultKeys\(\s*(?:res\.)?payload\.keys,\s*SYNC_KEYS\)/.test(prefsSrc) &&
     !/Object\.keys\(res\.payload\.keys\)/.test(prefsSrc));
 }
 

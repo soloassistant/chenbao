@@ -1,0 +1,25 @@
+@use '@/styles/variables.scss' as *;
+
+// 晨报存档展开区：正文要能换行读，不能挤在单行 flex 里
+.archiveBody {
+  padding: 0 0 $spacing-sm;
+}
+
+.archiveSection {
+  margin-top: $spacing-sm;
+}
+
+.archiveSectionTitle {
+  display: block;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  margin-bottom: 4rpx;
+}
+
+.archiveLine {
+  display: block;
+  font-size: $font-size-md;
+  color: $color-text-secondary;
+  line-height: 1.55;
+  word-break: break-word;
+}

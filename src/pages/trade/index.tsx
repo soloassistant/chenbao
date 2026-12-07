@@ -34,10 +34,13 @@ import {
   convertCurrency,
   createEngine,
   equityOf,
+  fxRatesOf,
   macd,
+  notionalUsd,
   pipValueUsd,
   reanchorSeries,
   rsi,
+  sizePosition,
   sma,
   tickEngine,
   type Candle,
@@ -232,6 +235,12 @@ function readTermColors(root: HTMLElement | null): ColorMap {
 
 function fmtSigned(v: number, digits = 2): string {
   return `${v >= 0 ? '+' : ''}${v.toFixed(digits)}`;
+}
+
+/** USD 金额展示：非有限值显示 —（交叉盘缺汇率时不允许把 NaN 当 0 展示） */
+function fmtUsd(v: number): string {
+  if (!Number.isFinite(v)) return '—';
+  return `$${v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 function fmtPct(v: number): string {
@@ -477,7 +486,10 @@ function TradePage() {
   const prevClose = eng ? eng.symbols[selected].prevClose : selDef.basePrice;
   const spotChg = prevClose > 0 ? ((spot - prevClose) / prevClose) * 100 : 0;
   // 计算器/风控仍需要的派生（现价驱动的纯计算，只做测算）
-  const estPipValue = pipValueUsd(selDef, spot);
+  // fxRates 给交叉盘用（本页现有 6 个品种都有 USD 腿，传了也无副作用）——
+  // 换算一律由 marketSim 按 baseCurrency/quoteCurrency 决定，页面不再写第二套公式。
+  const fxRates = eng ? fxRatesOf(eng) : undefined;
+  const estPipValue = pipValueUsd(selDef, spot, fxRates);
   const equity = eng ? equityOf(eng) : 100000;
 
   const chartModel = useMemo(
@@ -930,13 +942,24 @@ function TradePage() {
       : null;
   const calcGrade = calcRR === null ? null : calcRR >= 3 ? 'A' : calcRR >= 2 ? 'B' : calcRR >= 1 ? 'C' : 'D';
 
-  // 仓位风控：反推建议手数
+  // 仓位风控：反推建议手数。公式下沉到 marketSim.sizePosition，
+  // 与盈亏计算器共用 pipValueUsd / notionalUsd，页面只负责显示。
   const riskN = Number.parseFloat(riskPct) || 0;
   const slPipsN = Number.parseFloat(slPips) || 0;
-  const suggestLots =
-    riskN > 0 && slPipsN > 0
-      ? Math.max(0.01, Math.floor(((equity * riskN) / 100 / (slPipsN * estPipValue)) * 100) / 100)
-      : null;
+  const sizingPlan = eng
+    ? sizePosition(selDef, {
+        equityUsd: equity,
+        riskPct: riskN,
+        stopPips: slPipsN,
+        price: spot,
+        leverage: eng.account.leverage,
+        rates: fxRates
+      })
+    : null;
+  const suggestLots = sizingPlan ? sizingPlan.lots : null;
+  // 计算器口径：手数可空（默认 0），但每点价值/名义价值/保证金始终按 1 手与当前手数给出
+  const calcNotional = notionalUsd(selDef, calcLotsN, spot, fxRates);
+  const calcMargin = calcNotional / Math.max(1, eng ? eng.account.leverage : 100);
 
   const fxAmountN = Number.parseFloat(fxAmount) || 0;
 
@@ -1246,6 +1269,19 @@ function TradePage() {
                 <Text className={styles.resLabel}>{t('trade.calcRR')}</Text>
                 <Text className={styles.resValue}>{calcRR === null ? t('trade.needSl') : `${calcRR.toFixed(2)} ${calcGrade}`}</Text>
               </View>
+              {/* 口径三件套：与盈亏/风控同一套 base/quote 换算，避免「数字对了但口径没人验」 */}
+              <View className={styles.resItem}>
+                <Text className={styles.resLabel}>{t('trade.calcPipValue')}</Text>
+                <Text className={styles.resValue}>{fmtUsd(estPipValue)}</Text>
+              </View>
+              <View className={styles.resItem}>
+                <Text className={styles.resLabel}>{t('trade.calcNotional')}</Text>
+                <Text className={styles.resValue}>{fmtUsd(calcNotional)}</Text>
+              </View>
+              <View className={styles.resItem}>
+                <Text className={styles.resLabel}>{t('trade.calcMargin')}</Text>
+                <Text className={styles.resValue}>{fmtUsd(calcMargin)}</Text>
+              </View>
             </View>
             {/* 2026-11-23：A/B/C/D 不能只给字母 —— 阈值不写，用户不知道 D 是「差」还是「不同口径」 */}
             {calcRR !== null ? <Text className={styles.rrHint}>{t('trade.rrGradeHint')}</Text> : null}
@@ -1267,6 +1303,14 @@ function TradePage() {
                 <Text className={styles.resValue}>
                   {suggestLots === null ? '—' : `${suggestLots.toFixed(2)} ${t('trade.lotsUnit')}`}
                 </Text>
+              </View>
+              <View className={styles.resItem}>
+                <Text className={styles.resLabel}>{t('trade.sizingPlannedRisk')}</Text>
+                <Text className={styles.resValue}>{sizingPlan ? fmtUsd(sizingPlan.plannedRiskUsd) : '—'}</Text>
+              </View>
+              <View className={styles.resItem}>
+                <Text className={styles.resLabel}>{t('trade.sizingMargin')}</Text>
+                <Text className={styles.resValue}>{sizingPlan ? fmtUsd(sizingPlan.marginUsd) : '—'}</Text>
               </View>
             </View>
           </View>

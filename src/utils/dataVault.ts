@@ -11,6 +11,31 @@
 export const VAULT_APP = 'morning-brief';
 export const VAULT_VERSION = 1;
 
+/**
+ * 导入体量护栏：正常备份 ~几十 KB；2MB 开外基本是选错文件。
+ * 放在纯函数里，页面与单测共用同一个上限（避免两处各写一份）。
+ */
+export const VAULT_MAX_BYTES = 2_000_000;
+
+/** UTF-8 字节数：不依赖 TextEncoder（小程序端没有），按码点计数 */
+export function utf8Bytes(input: string): number {
+  let bytes = 0;
+  for (let i = 0; i < input.length; i++) {
+    const code = input.charCodeAt(i);
+    if (code < 0x80) bytes += 1;
+    else if (code < 0x800) bytes += 2;
+    else if (code >= 0xd800 && code <= 0xdbff) {
+      // 代理对算一个 4 字节码点；孤立代理按 3 字节兜底
+      const next = input.charCodeAt(i + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        bytes += 4;
+        i += 1;
+      } else bytes += 3;
+    } else bytes += 3;
+  }
+  return bytes;
+}
+
 export interface VaultPayload {
   app: typeof VAULT_APP;
   version: typeof VAULT_VERSION;
@@ -26,10 +51,10 @@ export interface CollectVaultResult {
   dropped: string[];
 }
 
-/** 导入校验结果：ok=false 时 error 是给用户看的人类可读原因（调用页直接展示） */
+/** 导入校验结果：ok=false 时 error 是机器可判的原因码，detail 是给用户看的补充（如实际版本号） */
 export type VaultValidateResult =
   | { ok: true; payload: VaultPayload }
-  | { ok: false; error: string };
+  | { ok: false; error: string; detail?: string };
 
 /**
  * 构造导出信封。每个值先过一遍 JSON 序列化（String/number/对象/数组都安全；
@@ -72,8 +97,12 @@ export function validateVault(raw: unknown): VaultValidateResult {
     return { ok: false, error: 'not-object' };
   }
   const obj = raw as Record<string, unknown>;
-  if (obj.app !== VAULT_APP) return { ok: false, error: 'not-our-app' };
-  if (obj.version !== VAULT_VERSION) return { ok: false, error: 'version-unsupported' };
+  if (obj.app !== VAULT_APP) {
+    return { ok: false, error: 'not-our-app', detail: typeof obj.app === 'string' ? obj.app : '' };
+  }
+  if (obj.version !== VAULT_VERSION) {
+    return { ok: false, error: 'version-unsupported', detail: String(obj.version) };
+  }
   const ts = typeof obj.exportedAt === 'string' ? Date.parse(obj.exportedAt) : NaN;
   if (!Number.isFinite(ts)) return { ok: false, error: 'bad-exportedAt' };
   if (!obj.keys || typeof obj.keys !== 'object' || Array.isArray(obj.keys)) {
@@ -97,6 +126,65 @@ export function validateVault(raw: unknown): VaultValidateResult {
 export function buildVaultFilename(now: Date = new Date()): string {
   const p = (n: number) => String(n).padStart(2, '0');
   return `晨报数据备份-${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}-${p(now.getHours())}${p(now.getMinutes())}.json`;
+}
+
+/** 导入读取结果：把「空 / JSON 错 / 结构错 / 太大 / 可用」分开，页面不再用一句「无效备份」兜底 */
+export type VaultReadResult =
+  | { kind: 'empty' }
+  | { kind: 'too-large'; bytes: number; maxBytes: number }
+  | { kind: 'json-error'; detail: string }
+  | { kind: 'schema-error'; error: string; detail?: string }
+  | { kind: 'ok'; payload: VaultPayload; bytes: number; keyCount: number };
+
+/** 把 JSON.parse 的原始报错转成「第 N 行第 M 列」；浏览器/V8 的措辞不一致，取不到位置就保留原话 */
+function describeJsonError(err: unknown, text: string): string {
+  const msg = err instanceof Error ? err.message : String(err);
+  const lineCol = /line (\d+) column (\d+)/i.exec(msg);
+  if (lineCol) return `第 ${lineCol[1]} 行第 ${lineCol[2]} 列`;
+  const posMatch = /position (\d+)/i.exec(msg);
+  if (posMatch) {
+    const pos = Math.max(0, Math.min(Number(posMatch[1]), text.length));
+    const before = text.slice(0, pos);
+    const line = before.split('\n').length;
+    const col = pos - before.lastIndexOf('\n');
+    return `第 ${line} 行第 ${col} 列`;
+  }
+  return msg.slice(0, 120);
+}
+
+/**
+ * 读取并校验一份导入文本（纯函数，不碰 storage）。
+ *
+ * 页面只需要按 kind 分支给文案：
+ *   empty       → 内容为空（粘贴框是空的 / 文件是 0 字节）
+ *   too-large   → 选了别的文件（给出实际字节数）
+ *   json-error  → JSON 语法错（给出第几行第几列；**不是**「不是晨报备份」）
+ *   schema-error → 是合法 JSON 但不是可用备份（error 细分 app/版本/keys/字段）
+ *   ok          → 可导入；bytes/keyCount 用于「已读取 N 字节 / N 个键」确认
+ *
+ * 旧入口（PromptModal 单行 Input）默认 140 字符上限，真实 3.4KB 备份一贴就被截断，
+ * 随后 JSON.parse 失败却被报成「不是有效的晨报备份」—— 这条路径从此不再使用。
+ */
+export function readVaultText(raw: string, opts: { maxBytes?: number } = {}): VaultReadResult {
+  const text = String(raw ?? '');
+  if (!text.trim()) return { kind: 'empty' };
+  const bytes = utf8Bytes(text);
+  const maxBytes = opts.maxBytes ?? VAULT_MAX_BYTES;
+  if (bytes > maxBytes) return { kind: 'too-large', bytes, maxBytes };
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch (err) {
+    return { kind: 'json-error', detail: describeJsonError(err, text) };
+  }
+  const res = validateVault(parsed);
+  if (!res.ok) return { kind: 'schema-error', error: res.error, detail: res.detail };
+  return {
+    kind: 'ok',
+    payload: res.payload,
+    bytes,
+    keyCount: Object.keys(res.payload.keys).length
+  };
 }
 
 /**

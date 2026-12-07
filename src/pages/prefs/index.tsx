@@ -16,7 +16,8 @@ import { resolveCityName } from '@/utils/weather';
 import { getTtsPrefs, saveTtsPrefs, TTS_RATE_OPTIONS } from '@/utils/tts';
 import type { TtsPrefs, TtsVoiceMode } from '@/utils/tts';
 import PromptModal from '@/components/PromptModal';
-import { collectVault, validateVault, buildVaultFilename, pickVaultKeys } from '@/utils/dataVault';
+import VaultImportModal from '@/components/VaultImportModal';
+import { collectVault, buildVaultFilename, pickVaultKeys, type VaultPayload } from '@/utils/dataVault';
 import { screenVaultContent } from '@/utils/vaultContentGuard';
 import { guardUserText } from '@/utils/userTextGuard';
 import { SYNC_KEYS, isKeyUnchangedSinceSync, reportSyncConflicts } from '@/services/cloudSync';
@@ -174,7 +175,8 @@ const VAULT_ACTION_LABEL: Record<VaultImportReportItem['action'], string> = {
   merged: '已合并',
   applied: '已采用备份值',
   kept: '保留本机值',
-  skipped: '已跳过'
+  skipped: '已跳过',
+  failed: '写入失败'
 };
 
 function PrefsPage() {
@@ -355,7 +357,8 @@ function PrefsPage() {
   const handleOpenHotkeys = () => requestHotkeyHelp();
 
   // ===== 数据保险箱（2026-10-31）：全量导出 / 导入（docs 评估 §7.2 F + 设置缺口②）=====
-  // 键清单单一事实源 = cloudSync.SYNC_KEYS；导入校验必须先过 dataVault.validateVault
+  // 键清单单一事实源 = cloudSync.SYNC_KEYS；读取/校验在 VaultImportModal（readVaultText），
+  // 页面只做白名单过滤与写入
   // （结构/版本不对一律拒绝，绝不「尽量恢复」——这是唯一会覆盖用户数据的路径）。
   const [vaultImportOpen, setVaultImportOpen] = useState(false);
   /** 导入报告（2026-11-29 G14）：逐键说明「合并了 / 采用了 / 保留了 / 跳过了」 */
@@ -391,52 +394,39 @@ function PrefsPage() {
     }
   };
 
-  const handleVaultImport = async (raw: string) => {
-    // 体量护栏：正常备份 ~几十 KB，2MB 开外基本是粘错了东西
-    if (raw.length > 2_000_000) {
-      Taro.showToast({ title: t('prefs.vaultImportBad'), icon: 'none' });
-      return;
-    }
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(raw);
-    } catch {
-      Taro.showToast({ title: t('prefs.vaultImportBad'), icon: 'none' });
-      return;
-    }
-    const res = validateVault(parsed);
-    if (!res.ok) {
-      Taro.showToast({ title: t('prefs.vaultImportBad'), icon: 'none' });
-      return;
-    }
+  /**
+   * 写入已校验的备份（校验/读取已在 VaultImportModal 完成）。
+   * 返回 { ok:false } 时弹层保持打开并显示原因 —— 写盘失败不许报成功。
+   */
+  const handleVaultImport = async (payload: VaultPayload): Promise<{ ok: boolean; message?: string }> => {
     /* 缺陷 X4：只写白名单（SYNC_KEYS）。备份是唯一会覆盖用户数据的入口，
        手工编辑过的 JSON 不得借此写入 `cloud-sync-owner` / `cloud-sync-meta` /
        合规同意 / 订阅缓存等业务外键。跳过多少条必须如实告诉用户。 */
-    const { accepted, skipped } = pickVaultKeys(res.payload.keys, SYNC_KEYS);
+    const { accepted, skipped } = pickVaultKeys(payload.keys, SYNC_KEYS);
     if (Object.keys(accepted).length === 0) {
-      setVaultImportOpen(false);
-      Taro.showToast({
-        title: t('prefs.vaultImportNothing').replace('{m}', String(skipped.length)),
-        icon: 'none',
-        duration: 2600
-      });
-      return;
+      const msg = t('prefs.vaultImportNothing').replace('{m}', String(skipped.length));
+      Taro.showToast({ title: msg, icon: 'none', duration: 2600 });
+      return { ok: false, message: msg };
     }
     /* C01：导入是绕过表单校验的写入点。先过共享内容检查，再进合并计划；
        被剔除的条目逐条并入下面的导入报告，不静默丢。 */
     const screened = screenVaultContent(accepted);
     const acceptedClean = screened.values;
     if (Object.keys(acceptedClean).length === 0) {
+      const nothingMsg = t('prefs.vaultImportNothing').replace(
+        '{m}',
+        String(skipped.length + screened.dropped.length)
+      );
       setVaultReport(
         screened.dropped.map((d) => ({ key: d.key, action: 'skipped' as const, detail: d.detail }))
       );
       setVaultImportOpen(false);
       Taro.showToast({
-        title: t('prefs.vaultImportNothing').replace('{m}', String(skipped.length + screened.dropped.length)),
+        title: nothingMsg,
         icon: 'none',
         duration: 2600
       });
-      return;
+      return { ok: false, message: nothingMsg };
     }
     /* 2026-11-29（G14）：**不再整键覆盖**。
        改前：`for (const k of keys) Taro.setStorageSync(k, accepted[k])`
@@ -461,12 +451,15 @@ function PrefsPage() {
       locals,
       untouched: (key) => isKeyUnchangedSinceSync(key)
     });
-    const written = Object.keys(plan.values);
-    for (const k of written) {
+    // 逐键写入并**真实计数**：失败不许计进「已恢复」，也不许仍报整单成功
+    const written: string[] = [];
+    const failed: string[] = [];
+    for (const k of Object.keys(plan.values)) {
       try {
         Taro.setStorageSync(k, plan.values[k]);
+        written.push(k);
       } catch (err) {
-        // 写盘失败必须留痕：不能「导入成功」却没写进去
+        failed.push(k);
         console.error('[PrefsPage] vault import write failed:', k, err);
       }
     }
@@ -493,7 +486,22 @@ function PrefsPage() {
     if (skipped.length > 0) {
       report.push({ key: '—', action: 'skipped', detail: `跳过 ${skipped.length} 个不在白名单的键` });
     }
+    if (failed.length > 0) {
+      report.push({
+        key: '—',
+        action: 'failed',
+        detail: `写入失败 ${failed.length} 项：${failed.slice(0, 3).join(' / ')}${failed.length > 3 ? ' …' : ''}`
+      });
+    }
     setVaultReport(report);
+    // 写盘失败：弹层保持打开、不报「已恢复」——用户可以重试或先导出排查
+    if (failed.length > 0) {
+      const msg = t('prefs.vaultImportWriteFailed')
+        .replace('{n}', String(written.length))
+        .replace('{m}', String(failed.length));
+      Taro.showToast({ title: msg, icon: 'none', duration: 3200 });
+      return { ok: false, message: msg };
+    }
     setVaultImportOpen(false);
     if (plan.conflicts.length > 0) {
       // 有冲突要用户裁决：明确告诉用户去哪裁决，不能只报「导入成功」
@@ -502,7 +510,7 @@ function PrefsPage() {
         icon: 'none',
         duration: 3000
       });
-      return;
+      return { ok: true };
     }
     Taro.showToast({
       title: skipped.length
@@ -511,6 +519,7 @@ function PrefsPage() {
       icon: skipped.length ? 'none' : 'success',
       duration: skipped.length ? 2800 : 2200
     });
+    return { ok: true };
   };
 
   // ===== 资讯来源开关（2026-11-02，产品评估 §P0-2）=====
@@ -1402,7 +1411,7 @@ function PrefsPage() {
       {/* ===== 数据保险箱（2026-10-31）=====
           日程/待办/收藏/记忆/学习进度都是用户资产，此前没有任何「带走数据」的入口。
           放 prefs 不放「我的」：它是配置行为，且我的页高度已顶满（见 hotkeys 卡的注释）。
-          键清单单一事实源 = cloudSync.SYNC_KEYS；导入先过 validateVault，拒绝即拒绝。 */}
+          键清单单一事实源 = cloudSync.SYNC_KEYS；导入先过 readVaultText（VaultImportModal），拒绝即拒绝。 */}
       <View className={styles.card}>
         <Text className={styles.cardTitle}>{t('prefs.vaultTitle')}</Text>
         {renderRow(
@@ -1438,13 +1447,8 @@ function PrefsPage() {
           <Text className={styles.valueHint}>{t('data.vaultNote')}</Text>
         ) : null}
       </View>
-      <PromptModal
+      <VaultImportModal
         visible={vaultImportOpen}
-        title={t('prefs.vaultImport')}
-        description={t('prefs.vaultImportDesc')}
-        placeholder={t('prefs.vaultImportPlaceholder')}
-        confirmText={t('prefs.vaultImportGo')}
-        cancelText={t('cancel')}
         onConfirm={handleVaultImport}
         onCancel={() => setVaultImportOpen(false)}
       />

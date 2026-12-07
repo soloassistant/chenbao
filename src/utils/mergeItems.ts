@@ -745,7 +745,9 @@ export type VaultImportAction =
   /** 本机有更新：保留本机值，未覆盖 */
   | 'kept'
   /** 不在白名单：跳过 */
-  | 'skipped';
+  | 'skipped'
+  /** 写盘失败：未落库（必须如实计数，不许算进已恢复） */
+  | 'failed';
 
 /** 逐键报告的一行 */
 export interface VaultImportReportItem {

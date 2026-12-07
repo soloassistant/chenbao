@@ -35,6 +35,15 @@ export interface SymbolDef {
   nameZh: string;
   nameEn: string;
   category: 'gold' | 'forex';
+  /**
+   * 基准货币（左侧货币）：1 手 = contractSize 个基准货币。
+   * XAUUSD 的 XAU 按金衡盎司计；外汇按货币单位计。
+   * ⚠️ 换算一律读这个字段，**不得再用 symbol 字符串前缀猜货币对结构**
+   *    （`startsWith('USD')` 曾把 XAUUSD/EURUSD 全部判成「USD 是基准」，见 2026-12-07 审计）。
+   */
+  baseCurrency: string;
+  /** 报价货币（右侧货币）：价格、点值、盈亏首先都以该货币计，再折 USD */
+  quoteCurrency: string;
   /** 合约规模：XAUUSD 100 盎司/手；外汇 100000 基准货币/手 */
   contractSize: number;
   /** 初始锚定价（也是「现在」的现货价起点） */
@@ -130,6 +139,8 @@ export const SYMBOLS: SymbolDef[] = [
     nameZh: '现货黄金',
     nameEn: 'Gold Spot',
     category: 'gold',
+    baseCurrency: 'XAU',
+    quoteCurrency: 'USD',
     contractSize: 100,
     basePrice: 4120.5,
     digits: 2,
@@ -141,6 +152,8 @@ export const SYMBOLS: SymbolDef[] = [
     nameZh: '欧元/美元',
     nameEn: 'EUR/USD',
     category: 'forex',
+    baseCurrency: 'EUR',
+    quoteCurrency: 'USD',
     contractSize: 100000,
     basePrice: 1.13384,
     digits: 5,
@@ -152,6 +165,8 @@ export const SYMBOLS: SymbolDef[] = [
     nameZh: '英镑/美元',
     nameEn: 'GBP/USD',
     category: 'forex',
+    baseCurrency: 'GBP',
+    quoteCurrency: 'USD',
     contractSize: 100000,
     basePrice: 1.33915,
     digits: 5,
@@ -163,6 +178,8 @@ export const SYMBOLS: SymbolDef[] = [
     nameZh: '美元/日元',
     nameEn: 'USD/JPY',
     category: 'forex',
+    baseCurrency: 'USD',
+    quoteCurrency: 'JPY',
     contractSize: 100000,
     basePrice: 157.03,
     digits: 3,
@@ -174,6 +191,8 @@ export const SYMBOLS: SymbolDef[] = [
     nameZh: '澳元/美元',
     nameEn: 'AUD/USD',
     category: 'forex',
+    baseCurrency: 'AUD',
+    quoteCurrency: 'USD',
     contractSize: 100000,
     basePrice: 0.6475,
     digits: 5,
@@ -185,6 +204,8 @@ export const SYMBOLS: SymbolDef[] = [
     nameZh: '美元/离岸人民币',
     nameEn: 'USD/CNH',
     category: 'forex',
+    baseCurrency: 'USD',
+    quoteCurrency: 'CNH',
     contractSize: 100000,
     basePrice: 7.0875,
     digits: 4,
@@ -205,36 +226,64 @@ export function tfMs(tf: Timeframe): number {
   return 24 * 60 * 60 * 1000;
 }
 
-/** 名义价值（USD，近似：USD 计价直乘，USD 为基准的按现货折算） */
-export function notionalUsd(def: SymbolDef, lots: number, price: number): number {
-  // XAUUSD / *USD 报价：名义 = 手数 × 合约 × 价
-  // USDJPY / USDCNH（USD 为基准）：名义 = 手数 × 合约 × 价 ÷ 价 = 手数 × 合约（USD）
-  if (def.symbol.startsWith('USD')) return lots * def.contractSize;
-  return lots * def.contractSize * price;
+/**
+ * 「1 单位报价货币 = ? USD」的换算系数。
+ *
+ * 三种货币对结构全部由 baseCurrency / quoteCurrency 决定，**不看 symbol 字符串**：
+ *   · 报价货币就是 USD（XAUUSD / EURUSD / GBPUSD / AUDUSD）→ 系数 1；
+ *   · 基准货币是 USD（USDJPY / USDCNH）→ 价格本身就是「1 USD = price 报价货币」，
+ *     故 1 报价货币 = 1 / price USD；
+ *   · 交叉盘（基准、报价都不是 USD，如 EURJPY）→ 必须由调用方给
+ *     `rates[报价货币] = 1 USD 可换多少报价货币`（与 fxRatesOf 的口径一致）；
+ *     缺汇率返回 NaN —— 宁可显示不出来，也不拿本货币对的现价硬除（那会算错数量级）。
+ */
+export function quoteToUsdFactor(
+  def: SymbolDef,
+  price: number,
+  rates?: Record<string, number>
+): number {
+  if (def.quoteCurrency === 'USD') return 1;
+  if (def.baseCurrency === 'USD') return price > 0 ? 1 / price : NaN;
+  const perUsd = rates?.[def.quoteCurrency];
+  return perUsd && perUsd > 0 ? 1 / perUsd : NaN;
+}
+
+/** 名义价值（USD）：手数 × 合约 × 价（报价货币计），再折 USD */
+export function notionalUsd(
+  def: SymbolDef,
+  lots: number,
+  price: number,
+  rates?: Record<string, number>
+): number {
+  const quoteAmount = lots * def.contractSize * price;
+  return quoteAmount * quoteToUsdFactor(def, price, rates);
 }
 
 /** 手续费：名义 × 0.005%（模拟费率，页面明示） */
 export const FEE_RATE = 0.00005;
 
-export function feeOf(def: SymbolDef, lots: number, price: number): number {
-  return notionalUsd(def, lots, price) * FEE_RATE;
+export function feeOf(def: SymbolDef, lots: number, price: number, rates?: Record<string, number>): number {
+  return notionalUsd(def, lots, price, rates) * FEE_RATE;
 }
 
 /** 每点价值：1 个 pip × 1 手，折 USD */
-export function pipValueUsd(def: SymbolDef, price: number): number {
-  const perLot = def.contractSize * def.pipSize;
-  if (def.symbol.startsWith('USD')) {
-    // 报价货币是 USD（XAUUSD、*USD）→ 直接是 USD
-    return perLot;
-  }
-  // USD 为基准（USDJPY/USDCNH）→ 盈亏以报价货币计，除以现货折 USD
-  return perLot / price;
+export function pipValueUsd(
+  def: SymbolDef,
+  price: number,
+  rates?: Record<string, number>
+): number {
+  const perLotQuote = def.contractSize * def.pipSize;
+  return perLotQuote * quoteToUsdFactor(def, price, rates);
 }
 
 /** 把「报价货币计价的盈亏」折成 USD */
-export function toUsd(def: SymbolDef, quoteAmount: number, spot: number): number {
-  if (def.symbol.startsWith('USD')) return quoteAmount; // 报价货币即 USD（XAUUSD、*USD）
-  return quoteAmount / spot; // USDJPY/USDCNH：盈亏在 JPY/CNH，除以现货
+export function toUsd(
+  def: SymbolDef,
+  quoteAmount: number,
+  spot: number,
+  rates?: Record<string, number>
+): number {
+  return quoteAmount * quoteToUsdFactor(def, spot, rates);
 }
 
 /** 持仓浮动盈亏（USD） */
@@ -242,18 +291,75 @@ export function floatingPnlOf(state: EngineState, pos: Position): number {
   const s = state.symbols[pos.symbol];
   if (!s) return 0;
   const diff = pos.side === 'buy' ? s.spot - pos.openPrice : pos.openPrice - s.spot;
-  return toUsd(s.def, diff * pos.lots * s.def.contractSize, s.spot);
+  return toUsd(s.def, diff * pos.lots * s.def.contractSize, s.spot, fxRatesOf(state));
 }
 
-/** 占用保证金 = Σ(手数 × 合约 × 开仓价名义) ÷ 杠杆（USD 基准对直乘合约） */
+/** 占用保证金 = Σ(手数 × 合约 × 开仓价名义) ÷ 杠杆（统一先折 USD） */
 export function usedMarginOf(state: EngineState): number {
+  const rates = fxRatesOf(state);
   let sum = 0;
   for (const pos of state.account.positions) {
     const s = state.symbols[pos.symbol];
     if (!s) continue;
-    sum += notionalUsd(s.def, pos.lots, pos.openPrice);
+    sum += notionalUsd(s.def, pos.lots, pos.openPrice, rates);
   }
   return sum / Math.max(1, state.account.leverage);
+}
+
+export interface SizingPlan {
+  /** 建议手数（向下取整到 0.01，最低 0.01） */
+  lots: number;
+  /** 每点价值（USD / 1 手） */
+  pipValueUsd: number;
+  /** 按净值 × 风险比例算出的可亏金额（USD） */
+  riskAmountUsd: number;
+  /** 按建议手数实际承担的风险 = lots × pipValue × 止损点数（因向下取整，通常略小于 riskAmount） */
+  plannedRiskUsd: number;
+  /** 名义价值（USD） */
+  notionalUsd: number;
+  /** 占用保证金（USD，按 leverage） */
+  marginUsd: number;
+  /** 未取整的原始手数（展示口径核对用） */
+  rawLots: number;
+}
+
+/**
+ * 仓位风控：同一套换算反推手数。
+ *
+ * 与盈亏计算器共用 pipValueUsd / notionalUsd，**不允许页面再写一份公式**：
+ * 手数 × 每点价值 × 止损点数 ≈ 可亏金额，三者必须在同一组 base/quote 字段下自洽。
+ * 返回值同时带名义价值与保证金，页面三处显示（每点价值 / 名义价值 / 保证金）同源。
+ */
+export function sizePosition(
+  def: SymbolDef,
+  opts: {
+    equityUsd: number;
+    riskPct: number;
+    stopPips: number;
+    price: number;
+    leverage?: number;
+    rates?: Record<string, number>;
+  }
+): SizingPlan | null {
+  const { equityUsd, riskPct, stopPips, price } = opts;
+  if (!(equityUsd > 0) || !(riskPct > 0) || !(stopPips > 0) || !(price > 0)) return null;
+  const pipValue = pipValueUsd(def, price, opts.rates);
+  if (!Number.isFinite(pipValue) || pipValue <= 0) return null;
+  const riskAmount = (equityUsd * riskPct) / 100;
+  const rawLots = riskAmount / (stopPips * pipValue);
+  // 与页面原有口径一致：最低 0.01 手；不足 0.01 手时按最小手数报，并如实给出 plannedRisk
+  const lots = Math.max(0.01, Math.floor(rawLots * 100) / 100);
+  const leverage = Math.max(1, opts.leverage ?? 100);
+  const notional = notionalUsd(def, lots, price, opts.rates);
+  return {
+    lots,
+    pipValueUsd: pipValue,
+    riskAmountUsd: riskAmount,
+    plannedRiskUsd: lots * pipValue * stopPips,
+    notionalUsd: notional,
+    marginUsd: notional / leverage,
+    rawLots
+  };
 }
 
 export function realizedPnlOf(account: Account): number {
@@ -578,7 +684,7 @@ function openPosition(
   nowMs: number
 ): Position {
   const s = state.symbols[symbol];
-  const fee = feeOf(s.def, lots, price);
+  const fee = feeOf(s.def, lots, price, fxRatesOf(state));
   state.account.balance -= fee;
   const pos: Position = {
     id: `P${state.account.nextId++}`,
@@ -670,8 +776,9 @@ export function closePosition(state: EngineState, positionId: string, lots?: num
   const closeLots = lots === undefined ? pos.lots : Math.min(roundTo(Math.floor(lots * 100) / 100, 2), pos.lots);
   if (closeLots <= 0) return null;
   const diff = pos.side === 'buy' ? s.spot - pos.openPrice : pos.openPrice - s.spot;
-  const gross = toUsd(s.def, diff * closeLots * s.def.contractSize, s.spot);
-  const fee = feeOf(s.def, closeLots, s.spot);
+  const rates = fxRatesOf(state);
+  const gross = toUsd(s.def, diff * closeLots * s.def.contractSize, s.spot, rates);
+  const fee = feeOf(s.def, closeLots, s.spot, rates);
   const net = gross - fee;
   state.account.balance += net;
   const rec: TradeRecord = {

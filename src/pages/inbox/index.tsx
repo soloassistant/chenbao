@@ -23,6 +23,12 @@ import styles from './index.module.scss';
 
 const isWeapp = process.env.TARO_ENV === 'weapp';
 const isH5 = process.env.TARO_ENV === 'h5';
+/**
+ * H5 的 cloud.llm 通道只有文本（LlmMessage.content 是 string），**没有视觉输入**。
+ * 2026-12-07 审计：页面引导「Ctrl+V 贴截图」，但截图在 H5 永远读不出来（纯图必失败，
+ * 图文混合时图被静默丢弃）。能力补不上，就把入口和文案收口，不再承诺做不到的事。
+ */
+const canReadImages = isWeapp;
 /** 最多同时提取的截图张数 */
 const MAX_IMAGES = 3;
 
@@ -83,6 +89,8 @@ function InboxPage() {
   const [vocabHits, setVocabHits] = useState<NonNullable<ExtractResult['vocabularies']>>([]);
   const [history, setHistory] = useState<HistoryRecord[]>([]);
   const [conflicts, setConflicts] = useState<ConflictInfo[]>([]);
+  /** 「批准方案」只改草稿时间、不写库；这个计数让「尚未写入」一直可见，不靠 1.5s toast */
+  const [planAppliedCount, setPlanAppliedCount] = useState(0);
   /** 冲突升级出的排班方案（S-01~S-03）：非空时用方案卡片替代旧冲突条 */
   const [conflictPlan, setConflictPlan] = useState<PlanProposal | null>(null);
   const [images, setImages] = useState<string[]>([]);
@@ -147,7 +155,7 @@ function InboxPage() {
     return fresh.length;
   };
 
-  // H5：支持 Ctrl+V 直接粘贴截屏图片
+  // H5：粘贴拦截。网页端没有视觉通道，截图不再「收下但读不出」——当场说清边界。
   useEffect(() => {
     if (isWeapp) return undefined;
     const onPaste = (e: ClipboardEvent) => {
@@ -161,6 +169,10 @@ function InboxPage() {
         files.push(file);
       });
       if (!files.length) return;
+      if (!canReadImages) {
+        Taro.showToast({ title: t('inbox.imageH5Only'), icon: 'none', duration: 3000 });
+        return;
+      }
       if (imagesRef.current.length >= MAX_IMAGES) {
         Taro.showToast({ title: t('inbox.maxShots', { n: MAX_IMAGES }), icon: 'none' });
         return;
@@ -174,40 +186,29 @@ function InboxPage() {
     // t 只随语言切换变化：重挂监听无副作用，换来 toast 文案不断语言
   }, [t]);
 
-  /** 添加截图：微信端从相册/拍照选取，H5 弹文件选择 */
+  /** 添加截图：微信端从相册/拍照选取；H5 无视觉通道，直接说明并返回 */
   const handleAddImage = () => {
+    if (!canReadImages) {
+      Taro.showToast({ title: t('inbox.imageH5Only'), icon: 'none', duration: 3000 });
+      return;
+    }
     if (images.length >= MAX_IMAGES) {
       Taro.showToast({ title: t('inbox.maxShots', { n: MAX_IMAGES }), icon: 'none' });
       return;
     }
-    if (isWeapp) {
-      Taro.chooseMedia({
-        count: MAX_IMAGES - images.length,
-        mediaType: ['image'],
-        sizeType: ['compressed'],
-        sourceType: ['album', 'camera'],
-        success: (res) => {
-          const paths = (res.tempFiles || []).map((f) => f.tempFilePath).filter(Boolean);
-          if (paths.length === 0) return;
-          setImages((prev) => [...prev, ...paths].slice(0, MAX_IMAGES));
-          Taro.showToast({ title: t('inbox.addedShot'), icon: 'success', duration: 1000 });
-        },
-        fail: (err) => console.info('[InboxPage] chooseMedia cancelled:', err && err.errMsg)
-      });
-    } else {
-      const input = document.createElement('input');
-      input.type = 'file';
-      input.accept = 'image/*';
-      input.multiple = true;
-      input.onchange = () => {
-        const files = Array.from(input.files || []);
-        void addImageFiles(files).then((added) => {
-          if (added > 0) Taro.showToast({ title: t('inbox.shotsAdded', { n: added }), icon: 'success', duration: 1000 });
-          else if (files.length > 0) Taro.showToast({ title: t('inbox.maxShots', { n: MAX_IMAGES }), icon: 'none' });
-        });
-      };
-      input.click();
-    }
+    Taro.chooseMedia({
+      count: MAX_IMAGES - images.length,
+      mediaType: ['image'],
+      sizeType: ['compressed'],
+      sourceType: ['album', 'camera'],
+      success: (res) => {
+        const paths = (res.tempFiles || []).map((f) => f.tempFilePath).filter(Boolean);
+        if (paths.length === 0) return;
+        setImages((prev) => [...prev, ...paths].slice(0, MAX_IMAGES));
+        Taro.showToast({ title: t('inbox.addedShot'), icon: 'success', duration: 1000 });
+      },
+      fail: (err) => console.info('[InboxPage] chooseMedia cancelled:', err && err.errMsg)
+    });
   };
 
   const removeImage = (idx: number) => {
@@ -255,6 +256,14 @@ function InboxPage() {
         icon: 'none'
       });
       return;
+    }
+    if (!canReadImages && images.length > 0) {
+      if (!text) {
+        Taro.showToast({ title: t('inbox.imageH5Only'), icon: 'none', duration: 3000 });
+        return;
+      }
+      // 图文混合：图注定读不出，先如实说，再只按文字提取（不静默丢图）
+      Taro.showToast({ title: t('inbox.imageIgnoredH5', { n: images.length }), icon: 'none', duration: 2600 });
     }
     if (extracting) return;
     // A08：H5 提取没有 msgSecCheck；文字输入复用与 AI 对话相同的 6 条红线。
@@ -335,6 +344,7 @@ function InboxPage() {
         return;
       }
       setDrafts(next);
+      setPlanAppliedCount(0);
       setNote(result.note || '');
       setBills(result.bills || []);
       setShoppingHits(result.shoppingItems || []);
@@ -457,7 +467,9 @@ function InboxPage() {
     return raw.length > 0 ? buildPlanProposal(raw, briefing?.events || []) : null;
   };
 
-  /** 批准方案：把选中的新时段写回对应草稿时间，然后由既有「确认入库」链路落库 */
+  /** 批准方案：把选中的新时段写回对应草稿时间，然后由既有「确认入库」链路落库。
+   *  ⚠️ 这里**没有写库**，所以不能弹「已写入 N 条日程」（2026-12-07 审计 F1：
+   *  旧 toast 报已写入，用户直接离开就丢数据）。toast 与页内常驻提示都必须说「尚未写入」。 */
   const handleApproveConflictPlan = (events: PlanApplyEvent[], proposal: PlanProposal) => {
     // 方案条目与冲突条目按标题 + 顺序对应，回写草稿时间
     const byTitle = new Map<string, string>();
@@ -469,7 +481,8 @@ function InboxPage() {
     );
     setConflicts([]);
     setConflictPlan(null);
-    Taro.showToast({ title: t('plan.savedToast', { n: events.length }), icon: 'none' });
+    setPlanAppliedCount(events.length);
+    Taro.showToast({ title: t('inbox.planAppliedPendingToast', { n: events.length }), icon: 'none', duration: 2600 });
   };
 
   const handleConfirm = async () => {
@@ -516,6 +529,7 @@ function InboxPage() {
         ...prev
       ]);
       setDrafts([]);
+      setPlanAppliedCount(0);
       setConflicts([]);
       setConflictPlan(null);
       setNote('');
@@ -751,12 +765,13 @@ function InboxPage() {
               >
                 {extracting ? t('inbox.parsing') : t('inbox.parseBtn')}
               </Button>
-              {images.length === 0 ? (
+              {images.length === 0 && canReadImages ? (
                 <Button className={styles.addButton} onClick={handleAddImage}>
                   🖼 {t('inbox.addShot')}
                 </Button>
               ) : null}
             </View>
+            {!canReadImages ? <Text className={styles.imageCapabilityNote}>{t('inbox.imageH5Only')}</Text> : null}
           </>
         ) : (
           <>
@@ -813,6 +828,11 @@ function InboxPage() {
           ) : null}
           {/* P0-2 合规显式标识：提取结果由 AI 生成整理，须显著标注 */}
           <Text className={styles.resultAiLabel}>{t('ai.labelExtract')}</Text>
+          {/* 批准方案后常驻提醒：toast 会消失，但「尚未写入」必须一直在，
+              否则用户以为排好了、离开页面就丢（2026-12-07 审计 F1） */}
+          {planAppliedCount > 0 ? (
+            <Text className={styles.staleNote}>{t('inbox.planAppliedPending', { n: planAppliedCount })}</Text>
+          ) : null}
           {/* 冲突区：优先渲染排班方案卡片（S-01~S-03，带候选时段分级） */}
           {conflictPlan ? (
             <PlanProposalCard

@@ -581,8 +581,7 @@
 }
 
 // 「这次没解析成功，下面是上次的结果」
-.staleNote {
-  display: block;
+.staleNote {  display: block;
   font-size: $font-size-xs;
   color: $color-warning;
   background: rgba(230, 57, 70, 0.06);
@@ -724,6 +723,15 @@
   display: block;
   font-size: $font-size-xs;
   color: $color-text-tertiary;
+}
+
+// H5 能力边界：网页端没有视觉通道，显示在「开始解析」按钮下方
+.imageCapabilityNote {
+  display: block;
+  margin-top: $spacing-sm;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  line-height: 1.5;
 }
 
 /* 深色：顶部「怎么用」提示条用的是浅色 voice 底，暗色下是一块奶油白 */

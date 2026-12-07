@@ -66,7 +66,11 @@ const FILES = {
   learnPage: 'src/pages/learn/index.tsx',
   langZh: 'src/store/language.ts',
   langEn: 'src/store/language.en.ts',
-  cloudSync: 'src/services/cloudSync.ts'
+  cloudSync: 'src/services/cloudSync.ts',
+  prefs: 'src/pages/prefs/index.tsx',
+  vaultModal: 'src/components/VaultImportModal/index.tsx',
+  marketSim: 'src/utils/marketSim.ts',
+  quotes: 'src/utils/quotes.ts'
 };
 
 /* ------------------------------------------------------------------ */
@@ -710,6 +714,44 @@ if (!has('cloudSync')) {
   );
   ok(missing.length === 0, 'J2 每个同步键都有中英可读标签', missing.join('、'));
 }
+
+/* ------------------------------------------------------------------ */
+/* K. 2026-12-07 信息与工具 7 条阻断：静态形状断言                        */
+/* ------------------------------------------------------------------ */
+console.log('\n── K. 信息与工具：存档正文 / 假成功 / 能力边界 / 导入通道 ──');
+
+// K1-K2 晨报存档：digest / intel 必须真的渲染，不能只显示计数
+ok(codeHas('report', /report\.archiveSelected/), 'K1 存档渲染「昨日精选」digest');
+ok(codeHas('report', /report\.archiveIntel/) && /intelItems\s*\.map|intelItems\.map/.test(code.report || ''),
+  'K2 存档渲染情报条目（intelItems）');
+ok(codeHas('report', /archiveLine/), 'K3 存档正文有独立可换行样式');
+
+// K4-K5 收件箱「全部批准」：不许再谎报已写入
+ok(!codeHas('inbox', /plan\.savedToast/), 'K4 收件箱批准方案不再用「已写入」toast');
+ok(codeHas('inbox', /inbox\.planAppliedPendingToast/), 'K5 批准后 toast 明确「尚未写入」');
+ok(codeHas('inbox', /planAppliedCount/) && codeHas('inbox', /inbox\.planAppliedPending/),
+  'K6 批准后有常驻「尚未写入」提示（不靠 1.5s toast）');
+
+// K7-K8 H5 截图提取：结构性无视觉通道，入口不再承诺
+ok(codeHas('inbox', /const\s+canReadImages\s*=\s*isWeapp/), 'K7 H5 视觉通道能力开关存在');
+ok(!/document\.createElement\('input'\)/.test(code.inbox || ''), 'K8 H5 不再创建图片文件选择框（读了也读不出）');
+ok(codeHas('inbox', /inbox\.imageH5Only/), 'K9 H5 截图入口给出明确能力边界');
+
+// K10-K11 全网搜索：H5 不再发注定失败的请求
+ok(codeHas('search', /const\s+webSearchSupported\s*=\s*process\.env\.TARO_ENV\s*===\s*'weapp'/), 'K10 全网搜索能力开关存在');
+ok(codeHas('search', /scope\s*!==\s*'web'\s*\|\|\s*!kw\s*\|\|\s*!webSearchSupported/), 'K11 H5 不触发 webSearch 请求');
+ok(codeHas('search', /search\.webH5Only/), 'K12 H5 全网 tab 给出结构性原因（不是「云端未就绪」）');
+ok(codeHas('search', /search\.webOffline/), 'K13 断网与云端失败分文案');
+
+// K14-K18 数据保险箱导入：多行/文件/字节与键数/失败分流/写失败计数
+ok(!codeHas('prefs', /PromptModal[\s\S]{0,200}vaultImportOpen/), 'K14 导入不再走单行 PromptModal');
+ok(codeHas('prefs', /VaultImportModal/), 'K15 导入改用 VaultImportModal');
+ok(codeHas('vaultModal', /Textarea/) && /maxlength=\{-1\}/.test(code.vaultModal || ''), 'K16 导入是多行 Textarea 且不限 140 字符');
+ok(codeHas('vaultModal', /readVaultText/) && codeHas('vaultModal', /vault\.readOk/), 'K17 读取后显示字节数与键数');
+ok(codeHas('vaultModal', /vault\.jsonError/) && codeHas('vaultModal', /vault\.versionUnsupported/) &&
+  codeHas('vaultModal', /vault\.empty/), 'K18 空 / JSON 错 / 版本不兼容分开提示');
+ok(codeHas('prefs', /failed\.push/) && codeHas('prefs', /prefs\.vaultImportWriteFailed/),
+  'K19 写盘失败单独计数，不报「已恢复」');
 
 /* ------------------------------------------------------------------ */
 console.log('\n' + '─'.repeat(58));

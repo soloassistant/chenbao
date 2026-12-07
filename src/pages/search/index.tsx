@@ -13,6 +13,12 @@ import styles from './index.module.scss';
 
 /** H5 预览端：nativeProps 键盘语义仅在 H5 生效（小程序端忽略，无副作用） */
 const isH5 = process.env.TARO_ENV === 'h5';
+/**
+ * 全网搜索走 webSearch 云函数，而 H5 的 RPC 白名单为空（dataSource.ts 已清空），
+ * `invoke('webSearch')` 在网页端必然失败 —— 这是结构性能力缺失，不是网络抖动。
+ * 网页端不再发这一发注定失败的请求，也不再拿「云端未就绪」误导用户重试。
+ */
+const webSearchSupported = process.env.TARO_ENV === 'weapp';
 
 interface SearchResult {
   events: Briefing['events'];
@@ -42,6 +48,8 @@ function SearchPage() {
   const [webFailed, setWebFailed] = useState(false);
   /** 失败重试计数器：加进 effect deps，点一下就是一次真实重发（不是只清提示） */
   const [webRetry, setWebRetry] = useState(0);
+  /** 失败时是「断网」还是「云端不可用」——两者对用户下一步动作不同，不能共用一句话 */
+  const [webOffline, setWebOffline] = useState(false);
   const webSeq = useRef(0);
   const [briefing, setBriefing] = useState<Briefing | null>(null);
   const [library, setLibrary] = useState<CollectionItem[]>([]);
@@ -107,15 +115,17 @@ function SearchPage() {
    */
   useEffect(() => {
     const kw = keyword.trim();
-    if (scope !== 'web' || !kw) {
+    if (scope !== 'web' || !kw || !webSearchSupported) {
       setWebItems(null);
       setWebFailed(false);
+      setWebOffline(false);
       setWebLoading(false);
       return;
     }
     const seq = ++webSeq.current;
     setWebLoading(true);
     setWebFailed(false);
+    setWebOffline(false);
     // 防抖 400ms：别每敲一个字就打一次云函数（也有配额成本）
     const timer = setTimeout(() => {
       apiNewsSearch(kw)
@@ -123,6 +133,7 @@ function SearchPage() {
           if (seq !== webSeq.current) return; // 旧请求晚到，不覆盖新结果
           if (items === null) {
             setWebFailed(true);
+            setWebOffline(typeof navigator !== 'undefined' && navigator.onLine === false);
             setWebItems(null);
           } else {
             setWebItems(items);
@@ -228,7 +239,13 @@ function SearchPage() {
           <Text>{t('search.empty')}</Text>
         </View>
       ) : scope === 'web' ? (
-        webLoading ? (
+        !webSearchSupported ? (
+          <View className={styles.hint}>
+            <Text className={styles.hintIcon}>📱</Text>
+            <Text>{t('search.webH5Only')}</Text>
+            <Text className={styles.hintSub}>{t('search.webH5OnlyHint')}</Text>
+          </View>
+        ) : webLoading ? (
           <View className={styles.hint}>
             <Text>{t('search.loading')}</Text>
           </View>
@@ -236,7 +253,8 @@ function SearchPage() {
           /* 失败 ≠ 空：常驻可点重试，点一下真的重发（webRetry 加进 effect deps） */
           <View className={styles.hint} onClick={() => setWebRetry((n) => n + 1)}>
             <Text className={styles.hintIcon}>📡</Text>
-            <Text>{t('search.webUnavailable')}</Text>
+            <Text>{webOffline ? t('search.webOffline') : t('search.webUnavailable')}</Text>
+            {webOffline ? <Text className={styles.hintSub}>{t('search.webOfflineHint')}</Text> : null}
             <Text className={styles.hintSub}>{`${t('common.retry')} ›`}</Text>
           </View>
         ) : webItems && webItems.length > 0 ? (

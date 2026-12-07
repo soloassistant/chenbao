@@ -152,6 +152,12 @@ jobs:
         # ics 导出（RFC5545 转义/脏时间戳跳过）、追踪关键词（解析/匹配）、数据保险箱（信封/导入校验）。
         run: npm run verify:vault-report
 
+      - name: 数据保险箱导入通道回归（P0-2）
+        # 守「140 字符截断 → 真实 3.4KB 备份导不进来」：
+        # 45 键备份完整读取、bytes/keyCount 可核对、空/JSON 错/版本不兼容分流、
+        # 导出→清空→导入逐键一致。纯函数 + esbuild，零网络。
+        run: npm run verify:vault-import
+
       - name: H5 注销清偿契约回归
         # 守 purgeMyH5Data 四态契约：PGRST202 灰度静默跳过（SQL 未上线零破坏）、
         # 真失败留痕不谎报成功。上线 SQL 未执行前 PG1 是唯一保证注销不报错的闸。
@@ -569,6 +575,17 @@ jobs:
         # 不得出现 下单/持仓/成交/买入/卖出；标题与占位文案必须如实写「行情与测算」。
         # 纯静态读源码，零网络，可安全进 CI。
         run: npm run verify:trade-honesty
+
+      - name: 行情换算与仓位风控口径回归（P0-1）
+        # 黄金 500 点 / 1 手 / 合约 100 必须 ≈ 5,000 USD；美日/美瑞/美加/欧美日
+        # 按 baseCurrency/quoteCurrency 显式字段换算；手数 × 每点价值 × 点数 ≈ 风险金额。
+        # 纯函数 + esbuild，零网络。
+        run: npm run verify:trade-math
+
+      - name: 自选行情批量解析回归（S1）
+        # 腾讯响应以 ";\n" 分隔：逐段 trim 后应解析 2 条，旧写法只命中 1 条。
+        # 纯函数 + Taro 桩，零网络。
+        run: npm run verify:quotes-parse
 
       - name: 自选股同步与删除回归
         # A-01 把自选股下沉到 pages/trade 后，本门禁的交互断言随之改指交易页：

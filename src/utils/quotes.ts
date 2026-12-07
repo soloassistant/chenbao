@@ -53,6 +53,41 @@ export function normalizeStockCode(input: string): string | null {
   return null;
 }
 
+/**
+ * 解析腾讯行情响应（纯函数，便于单测）。
+ *
+ * ★ 2026-12-07：`text.split(';')` 之后**每段必须先 trim**。
+ * 腾讯响应形如 `v_sh600519="…";\nv_sz000001="…";`，第二段带前导换行，
+ * 旧代码直接 `/^v_/` 匹配 ⇒ 只有第一只命中，其余全显示「行情缺失」
+ * （审计实测：不 trim 命中 1 条，trim 后 2 条）。
+ */
+export function parseQuoteResponse(text: string): StockQuote[] {
+  const out: StockQuote[] = [];
+  for (const rawLine of text.split(';')) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    const m = line.match(/^v_[^=]+="([^"]*)"/);
+    if (!m) continue;
+    const f = m[1].split('~');
+    if (f.length < 35 || !f[1]) continue;
+    const price = Number(f[3]);
+    const prevClose = Number(f[4]);
+    if (!Number.isFinite(price) || price <= 0) continue;
+    out.push({
+      code: (line.match(/^v_([a-z]{2}[^=]+)=/)?.[1] || f[2] || '').toLowerCase(),
+      name: f[1],
+      price,
+      prevClose: Number.isFinite(prevClose) ? prevClose : 0,
+      change: Number(f[31]) || 0,
+      changePct: Number(f[32]) || 0,
+      high: Number(f[33]) || 0,
+      low: Number(f[34]) || 0,
+      timeText: (f[30] || '').slice(0, 19)
+    });
+  }
+  return out;
+}
+
 /** 批量拉行情（H5）。任何失败返回 []（不抛错：行情是增值内容，不配打扰主流程）。 */
 export async function fetchQuotes(codes: string[]): Promise<StockQuote[]> {
   if (!H5 || codes.length === 0) return [];
@@ -64,28 +99,7 @@ export async function fetchQuotes(codes: string[]): Promise<StockQuote[]> {
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const buf = await res.arrayBuffer();
     const text = new TextDecoder('gbk').decode(buf);
-    const out: StockQuote[] = [];
-    for (const line of text.split(';')) {
-      const m = line.match(/^v_[^=]+="([^"]*)"/);
-      if (!m) continue;
-      const f = m[1].split('~');
-      if (f.length < 35 || !f[1]) continue;
-      const price = Number(f[3]);
-      const prevClose = Number(f[4]);
-      if (!Number.isFinite(price) || price <= 0) continue;
-      out.push({
-        code: (line.match(/^v_([a-z]{2}[^=]+)=/)?.[1] || f[2] || '').toLowerCase(),
-        name: f[1],
-        price,
-        prevClose: Number.isFinite(prevClose) ? prevClose : 0,
-        change: Number(f[31]) || 0,
-        changePct: Number(f[32]) || 0,
-        high: Number(f[33]) || 0,
-        low: Number(f[34]) || 0,
-        timeText: (f[30] || '').slice(0, 19)
-      });
-    }
-    return out;
+    return parseQuoteResponse(text);
   } catch (err) {
     console.error('[quotes] fetch failed:', err);
     return [];
