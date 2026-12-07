@@ -65,7 +65,28 @@ export function QuestionBankAnswerView({ id, onBack }: { id: string; onBack: () 
   const canSubmit = !!question && isResponseComplete(question, response);
 
   const submit = () => {
-    if (!question || !canSubmit) return;
+    if (!question) return;
+    if (!canSubmit) {
+      // 2026-12-07 B1：按钮是灰的，但必须拦点击并说清缺什么 —— 不能静默 return
+      if (question.type === 'fill') {
+        const blanks = Array.isArray(question.answerKey) ? Math.max(1, question.answerKey.length) : 1;
+        const values = Array.isArray(response) ? response : [];
+        const emptyAt = Array.from({ length: blanks }, (_, i) =>
+          typeof values[i] === 'string' && values[i].trim() ? -1 : i + 1
+        ).find((n) => n > 0);
+        Taro.showToast({
+          title: t('qb.fillMissing', { n: String(emptyAt || 1) }),
+          icon: 'none'
+        });
+        return;
+      }
+      if (question.type === 'judge') {
+        Taro.showToast({ title: t('qb.judgeMissing'), icon: 'none' });
+        return;
+      }
+      Taro.showToast({ title: t('qb.selectMissing'), icon: 'none' });
+      return;
+    }
     const correct = gradeAnswer(question, response);
     setResult(correct);
     try {

@@ -622,3 +622,37 @@
     background: #b45309;
   }
 }
+
+/* 2026-12-07 B2：加载 / 失败三态。加载只出这一行，绝不渲染「这一天没有安排」。 */
+.loadState {
+  padding: $spacing-lg;
+  text-align: center;
+}
+
+.loadStateText {
+  font-size: $font-size-sm;
+  color: $color-text-tertiary;
+}
+
+.loadErrorBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-sm;
+  padding: $spacing-sm;
+  margin-bottom: $spacing-sm;
+  border-radius: $radius-md;
+  background: var(--color-warning-bg, #fff4e5);
+}
+
+.loadErrorText {
+  flex: 1;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}
+
+.retryLink {
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  color: $color-primary;
+}

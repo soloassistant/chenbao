@@ -44,6 +44,79 @@ interface HistoryRecord {
   time: string;
 }
 
+/**
+ * 2026-12-07 A1：收件箱草稿的会话级快照。
+ *
+ * 为什么必须落 sessionStorage（而不是组件 state / localStorage）：
+ *   · 收件箱是普通页，切走到晨报再回来会卸载重挂 —— state 必丢；
+ *   · 粘进来的会议/快递/作业是隐私内容，只留本机、只留本次会话，不上云、不跨会话；
+ *   · localStorage 会让「上次没整理完」无限期留在设备上，与隐私预期不符。
+ * 图片（dataURL）也一起存，但超出配额时退回「只存文字」并明确告知，不静默丢。
+ */
+const INBOX_SESSION_KEY = 'inbox-draft-session-v1';
+
+interface InboxDraftSnapshot {
+  content: string;
+  drafts: DraftItem[];
+  bills: NonNullable<ExtractResult['bills']>;
+  shoppingHits: NonNullable<ExtractResult['shoppingItems']>;
+  vocabHits: NonNullable<ExtractResult['vocabularies']>;
+  note: string;
+  mode: 'extract' | 'work';
+  images: string[];
+  history: HistoryRecord[];
+  updatedAt: number;
+}
+
+function readInboxSnapshot(): InboxDraftSnapshot | null {
+  if (!isH5 || typeof window === 'undefined' || !window.sessionStorage) return null;
+  try {
+    const raw = window.sessionStorage.getItem(INBOX_SESSION_KEY);
+    if (!raw) return null;
+    const s = JSON.parse(raw) as Partial<InboxDraftSnapshot>;
+    return {
+      content: typeof s.content === 'string' ? s.content : '',
+      drafts: Array.isArray(s.drafts) ? s.drafts : [],
+      bills: Array.isArray(s.bills) ? s.bills : [],
+      shoppingHits: Array.isArray(s.shoppingHits) ? s.shoppingHits : [],
+      vocabHits: Array.isArray(s.vocabHits) ? s.vocabHits : [],
+      note: typeof s.note === 'string' ? s.note : '',
+      mode: s.mode === 'work' ? 'work' : 'extract',
+      images: Array.isArray(s.images) ? s.images.filter((x): x is string => typeof x === 'string') : [],
+      history: Array.isArray(s.history) ? s.history : [],
+      updatedAt: typeof s.updatedAt === 'number' ? s.updatedAt : 0
+    };
+  } catch (err) {
+    console.warn('[InboxPage] read draft snapshot failed:', err);
+    return null;
+  }
+}
+
+/** 写快照；图片超出 sessionStorage 配额时退回「只存文字」，返回是否降级。 */
+function writeInboxSnapshot(snap: InboxDraftSnapshot): 'ok' | 'no-images' | 'fail' {
+  if (!isH5 || typeof window === 'undefined' || !window.sessionStorage) return 'fail';
+  const put = (data: InboxDraftSnapshot): boolean => {
+    try {
+      window.sessionStorage.setItem(INBOX_SESSION_KEY, JSON.stringify(data));
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  if (put(snap)) return 'ok';
+  if (snap.images.length === 0) return 'fail';
+  return put({ ...snap, images: [] }) ? 'no-images' : 'fail';
+}
+
+function clearInboxSnapshot(): void {
+  if (!isH5 || typeof window === 'undefined' || !window.sessionStorage) return;
+  try {
+    window.sessionStorage.removeItem(INBOX_SESSION_KEY);
+  } catch {
+    /* 清不掉不影响正确性：下次写入会覆盖 */
+  }
+}
+
 let draftKey = 0;
 
 /** H5：File/Blob 转 dataURL（预览用，提交时去掉前缀取 base64） */
@@ -60,30 +133,41 @@ function InboxPage() {
   const { resolved } = useThemeMode();
   const t = useT();
   const theme = useThemeStore((s) => s.theme);
-  const [content, setContent] = useState('');
+  // 2026-12-07 A1：进页先读本次会话的快照，再把各 state 初始化成快照值。
+  // 只读一次（useState 惰性初始化），避免后续每次渲染都重读 storage 覆盖用户输入。
+  const [bootSnap] = useState<InboxDraftSnapshot | null>(() => readInboxSnapshot());
+  const [content, setContent] = useState(bootSnap?.content ?? '');
   const [extracting, setExtracting] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [drafts, setDrafts] = useState<DraftItem[]>([]);
-  const [note, setNote] = useState<string>('');
+  const [drafts, setDrafts] = useState<DraftItem[]>(bootSnap?.drafts ?? []);
+  const [note, setNote] = useState<string>(bootSnap?.note ?? '');
   /** 三类扩展结果（2026-10-25）：账单/购物/生词 —— 独立展示块，与日程/待办草稿分开
    *  （它们不走「确认入库」批量链路，各自一键转存到记账/购物清单，生词仅展示+复制）。 */
-  const [bills, setBills] = useState<NonNullable<ExtractResult['bills']>>([]);
-  const [shoppingHits, setShoppingHits] = useState<NonNullable<ExtractResult['shoppingItems']>>([]);
+  const [bills, setBills] = useState<NonNullable<ExtractResult['bills']>>(bootSnap?.bills ?? []);
+  const [shoppingHits, setShoppingHits] = useState<NonNullable<ExtractResult['shoppingItems']>>(
+    bootSnap?.shoppingHits ?? []
+  );
   /** 一键转存进行中：防重复点击（X9 走异步统一 API，不能再同步自增计数） */
   const [transferring, setTransferring] = useState(false);
-  const [vocabHits, setVocabHits] = useState<NonNullable<ExtractResult['vocabularies']>>([]);
-  const [history, setHistory] = useState<HistoryRecord[]>([]);
+  const [vocabHits, setVocabHits] = useState<NonNullable<ExtractResult['vocabularies']>>(
+    bootSnap?.vocabHits ?? []
+  );
+  const [history, setHistory] = useState<HistoryRecord[]>(bootSnap?.history ?? []);
   const [conflicts, setConflicts] = useState<ConflictInfo[]>([]);
   /** 冲突升级出的排班方案（S-01~S-03）：非空时用方案卡片替代旧冲突条 */
   const [conflictPlan, setConflictPlan] = useState<PlanProposal | null>(null);
-  const [images, setImages] = useState<string[]>([]);
+  const [images, setImages] = useState<string[]>(bootSnap?.images ?? []);
   /** 本次提取中有几张截图没读出来（失败张数 > 0 必须在结果区告知，见 imagesToBase64） */
   const [imageReadFailed, setImageReadFailed] = useState(0);
   /** 上次解析失败的时刻（HH:mm）。非空且屏幕上有草稿时，必须标明「下面不是这次的」——
    *  toast 1.5 秒就没了，而旧结果卡会一直留着，用户很容易点错「确认入库」。 */
   const [parseFailedAt, setParseFailedAt] = useState('');
   const [briefing, setBriefing] = useState<Briefing | null>(null);
-  const [mode, setMode] = useState<'extract' | 'work'>('extract');
+  const [mode, setMode] = useState<'extract' | 'work'>(bootSnap?.mode ?? 'extract');
+  /** 从本机会话快照恢复过草稿：在页顶明确告诉用户，避免他以为"没粘上" */
+  const [restoredNotice, setRestoredNotice] = useState(!!bootSnap && !!(bootSnap.content || bootSnap.drafts.length));
+  /** 截图超出 sessionStorage 配额，本次只保留了文字 */
+  const [draftImagesDropped, setDraftImagesDropped] = useState(false);
   const [workAction, setWorkAction] = useState<WorkAction>('summary');
   const [workBusy, setWorkBusy] = useState(false);
   const [workResult, setWorkResult] = useState('');
@@ -93,11 +177,85 @@ function InboxPage() {
   // ★ 2026-12-03：原来只在挂载时拉一次（useEffect []），而 inbox 是 tabBar 页**不会卸载**，
   //   于是「去日历加完日程再回收件箱提取」拿的还是进站时的旧日程 —— 冲突永远检测不到，
   //   两条日程直接叠在一起。改成 useDidShow，每次页面显示都重取。
+  const didRestoreRef = useRef(false);
   useDidShow(() => {
+    // 2026-12-07 A1：页面被重新显示时补一次恢复。
+    // 只在本次挂载还没恢复过时执行，且**空值才回填** —— 绝不用旧快照覆盖正在编辑的内容。
+    if (!didRestoreRef.current) {
+      didRestoreRef.current = true;
+      const snap = readInboxSnapshot();
+      if (snap) {
+        setContent((prev) => prev || snap.content);
+        setDrafts((prev) => (prev.length ? prev : snap.drafts));
+        setBills((prev) => (prev.length ? prev : snap.bills));
+        setShoppingHits((prev) => (prev.length ? prev : snap.shoppingHits));
+        setVocabHits((prev) => (prev.length ? prev : snap.vocabHits));
+        setHistory((prev) => (prev.length ? prev : snap.history));
+        setImages((prev) => (prev.length ? prev : snap.images));
+        setNote((prev) => prev || snap.note);
+        if (snap.mode === 'work') setMode('work');
+        if (snap.content || snap.drafts.length) setRestoredNotice(true);
+      }
+    }
     apiGetBriefing()
       .then(setBriefing)
       .catch((err) => console.warn('[InboxPage] load briefing for conflict check failed:', err));
   });
+
+  /** 恢复出来的草稿 key 可能与新提取的 d1/d2 撞车：把自增序号推到已有最大值之后 */
+  useEffect(() => {
+    const max = drafts.reduce((m, d) => {
+      const n = Number(String(d.key).replace(/^d/, ''));
+      return Number.isFinite(n) && n > m ? n : m;
+    }, 0);
+    if (max >= draftKey) draftKey = max + 1;
+    // 只在挂载时跑一次：恢复的草稿是初始值
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /**
+   * 2026-12-07 A1：实时落 sessionStorage（250ms 防抖）。
+   * 依赖里刻意包含所有会被恢复的字段；输入时连续写会拖慢输入，防抖足够。
+   *
+   * 会员接入点（待《晨报功能与会员关联核查》结论）：若草稿持久化被归入会员能力，
+   * 在写入前调用统一判定入口并按规范拦下+提示；本轮不假定、不自行造判定层。
+   */
+  useEffect(() => {
+    if (!isH5) return undefined;
+    const timer = setTimeout(() => {
+      const result = writeInboxSnapshot({
+        content,
+        drafts,
+        bills,
+        shoppingHits,
+        vocabHits,
+        note,
+        mode,
+        images,
+        history,
+        updatedAt: Date.now()
+      });
+      if (result === 'no-images') setDraftImagesDropped(true);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [content, drafts, bills, shoppingHits, vocabHits, note, mode, images, history]);
+
+  /**
+   * 2026-12-07 A1：离开前提示。
+   * H5 的 TabRouter 不渲染原生导航栏，收件箱没有可拦截的「返回」按钮；
+   * 刷新/关标签走浏览器原生 beforeunload —— 草稿已经在本机，提示文案如实说明「不会丢」。
+   */
+  useEffect(() => {
+    if (!isH5 || typeof window === 'undefined') return undefined;
+    const dirty = !!content.trim() || drafts.length > 0 || bills.length > 0 || shoppingHits.length > 0;
+    if (!dirty) return undefined;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [content, drafts.length, bills.length, shoppingHits.length]);
 
   // 上限判定需要读「当前」张数，但粘贴监听器是 [] 依赖、闭包里的 images 永远是初始的 []，
   // 所以另备一个 ref：用来算剩余名额（避免解码用不上的 base64）并在合并时兜底。
@@ -504,6 +662,10 @@ function InboxPage() {
       setVocabHits([]);
       setContent('');
       setImages([]);
+      // 2026-12-07 A1：入库成功才清快照；失败时草稿必须原样留着
+      clearInboxSnapshot();
+      setRestoredNotice(false);
+      setDraftImagesDropped(false);
       refreshUsage();
     } catch (err) {
       const msg = String((err as Error)?.message || err || '');
@@ -539,6 +701,8 @@ function InboxPage() {
   /** 结果区是否已有内容（决定空态该不该出现） */
   const hasResultContent =
     drafts.length > 0 || bills.length > 0 || shoppingHits.length > 0 || vocabHits.length > 0 || !!note;
+  /** 输入区是否已有未整理的草稿（决定「已保存在本机」提示与离开提醒） */
+  const hasDraftInput = !!content.trim() || drafts.length > 0;
 
   /* ---------------- 三类扩展：一键转存（2026-10-25）----------------
    * 与「确认入库」分开：账单/物品的归宿是本地记账/购物清单（即时可见、走各自同步键），
@@ -658,6 +822,18 @@ function InboxPage() {
           挂上之后，真实路径成功时提示自动消失（cloud.ts 的 clearDegraded）。 */}
       <DemoDataHint actions={['extract']} />
 
+      {/* 2026-12-07 A1：恢复/降级都必须在页面上留痕，toast 一闪而过用户会以为没粘上 */}
+      {restoredNotice ? (
+        <View className={styles.warnCard}>
+          <Text className={styles.warnText}>{t('inbox.draftRestored')}</Text>
+        </View>
+      ) : null}
+      {draftImagesDropped ? (
+        <View className={styles.warnCard}>
+          <Text className={styles.warnText}>{t('inbox.draftTooBig')}</Text>
+        </View>
+      ) : null}
+
       <View className={styles.inputCard}>
         <Text className={styles.inputTitle}>{t('inbox.pasteTitle')}</Text>
         {/* 模式切换：提取入库 / 工作助手分析 */}
@@ -694,6 +870,7 @@ function InboxPage() {
           </Text>
         ) : null}
         {content.length >= 2000 ? <Text className={styles.charLimitHint}>{t('inbox.charLimit')}</Text> : null}
+        {hasDraftInput ? <Text className={styles.charLimitHint}>{t('inbox.draftKept')}</Text> : null}
         {mode === 'extract' ? (
           <>
             {images.length > 0 ? (

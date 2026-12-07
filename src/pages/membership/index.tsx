@@ -849,7 +849,8 @@ function MembershipPage() {
             <Text className={styles.trialDesc}>{t('mine.trialDesc')}</Text>
             <Text
               className={classnames(styles.trialBtn, trialBusy && styles.trialBtnBusy)}
-              onClick={handleStartTrial}
+              style={trialBusy ? { opacity: 0.6 } : undefined}
+              onClick={trialBusy ? undefined : handleStartTrial}
             >
               {trialBusy ? t('mine.trialBusy') : t('mine.trialBtn')}
             </Text>

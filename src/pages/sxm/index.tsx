@@ -303,7 +303,15 @@ function SxmPage() {
                     </View>
                     <View
                       className={result.ok || result.url ? styles.pfAction : styles.pfActionDisabled}
-                      onClick={() => deliverUrl(result.url)}
+                      onClick={() => {
+                        // 2026-12-07 B1：灰按钮不再直接调 deliverUrl('')（那只会弹「复制失败」，
+                        // 用户以为是复制坏了）；明说这个平台没有可用链接。
+                        if (!result.ok && !result.url) {
+                          Taro.showToast({ title: t('sxm.noLink'), icon: 'none', duration: TOAST_MS });
+                          return;
+                        }
+                        deliverUrl(result.url);
+                      }}
                     >
                       <Text className={styles.pfActionText}>
                         {isH5 ? t('sxm.openLink') : t('sxm.copyLink')}

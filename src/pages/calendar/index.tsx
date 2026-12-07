@@ -32,6 +32,7 @@ import {
 import type { PlanProposal, PlanApplyEvent } from '@/utils/schedule';
 import type { Briefing, ScheduleEvent, TodoItem } from '@/types';
 import { buildIcs } from '@/utils/icsExport';
+import { pressableProps } from '@/utils/a11y';
 import { useT, useLanguageStore } from '@/store/language';
 import FlowNextSteps from '@/components/FlowNextSteps';
 import styles from './index.module.scss';
@@ -52,6 +53,12 @@ function CalendarPage() {
   const { theme } = useThemeStore();
   const { resolved } = useThemeMode();
   const [briefing, setBriefing] = useState<Briefing | null>(null);
+  /** 2026-12-07 B2：显式三态 —— 首次加载出骨架、失败出常驻重试、真读到 0 条才出空态 */
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  /** 快速添加进行中：防连点写两条 */
+  const [adding, setAdding] = useState(false);
+  const addingRef = useRef(false);
   /* 搜索结果定位（P1）：先按 URL query 里的日期切到事件所在天，再滚动 + 短暂高亮。 */
   const router = useRouter();
   const routerFocus = readSearchFocus(router.params);
@@ -81,6 +88,8 @@ function CalendarPage() {
   const [editSaving, setEditSaving] = useState(false);
 
   const loadBriefing = useCallback(async (): Promise<Briefing | null> => {
+    setLoading(true);
+    setLoadError(false);
     try {
       const data = await apiGetBriefing();
       setBriefing(data);
@@ -89,8 +98,11 @@ function CalendarPage() {
       return data;
     } catch (err) {
       console.error('[CalendarPage] load failed:', err);
+      setLoadError(true);
       Taro.showToast({ title: t('common.loadFailed'), icon: 'none' });
       return null;
+    } finally {
+      setLoading(false);
     }
     // t 仅用于失败提示文案；若列入 deps 会让下方 useDidShow 随语言切换重跑并重复请求，故不列入
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -239,12 +251,15 @@ function CalendarPage() {
 
   /** 快速添加：写入当前选中日期（H5 本地 confirmItem 落库，weapp 走云函数），完成后刷新视图 */
   const handleQuickAdd = async () => {
+    if (addingRef.current) return;
     const title = addTitle.trim();
     if (!title) {
       Taro.showToast({ title: t('calendar.enterTitleFirst'), icon: 'none' });
       return;
     }
     const hm = /^([0-1]?\d|2[0-3]):[0-5]\d$/.test(addTime.trim()) ? addTime.trim() : '09:00';
+    addingRef.current = true;
+    setAdding(true);
     try {
       const res = await apiConfirmItem({
         events: [{ title: title.slice(0, 24), startTime: `${selected} ${hm}`, source: '手动添加' }],
@@ -262,6 +277,9 @@ function CalendarPage() {
     } catch (err) {
       console.error('[CalendarPage] quick add failed:', err);
       Taro.showToast({ title: t('calendar.addFailed'), icon: 'none' });
+    } finally {
+      addingRef.current = false;
+      setAdding(false);
     }
   };
 
@@ -658,8 +676,13 @@ function CalendarPage() {
             onInput={(e) => setAddTime(e.detail.value)}
             onConfirm={handleQuickAdd}
           />
-          <View className={styles.qaBtn} onClick={handleQuickAdd}>
-            {t('calendar.addBtn')}
+          <View
+            className={styles.qaBtn}
+            style={adding ? { opacity: 0.6 } : undefined}
+            onClick={handleQuickAdd}
+            {...pressableProps(adding ? t('calendar.adding') : t('calendar.addBtn'))}
+          >
+            {adding ? t('calendar.adding') : t('calendar.addBtn')}
           </View>
         </View>
 
@@ -718,7 +741,32 @@ function CalendarPage() {
           </View>
         ) : null}
 
-        {dayEvents.length === 0 && dayTodos.length === 0 ? (
+        {/* 2026-12-07 B2：有旧数据但刷新失败 → 常驻错误行 + 重试，不把旧数据说成最新 */}
+        {loadError && briefing ? (
+          <View className={styles.loadErrorBanner}>
+            <Text className={styles.loadErrorText}>{t('calendar.loadErrorHint')}</Text>
+            <Text className={styles.retryLink} onClick={() => void loadBriefing()}>
+              {t('common.retry')}
+            </Text>
+          </View>
+        ) : null}
+
+        {briefing === null ? (
+          loadError && !loading ? (
+            <EmptyState
+              icon='⚠️'
+              title={t('calendar.loadErrorTitle')}
+              hint={t('calendar.loadErrorHint')}
+              action={t('common.retry')}
+              onAction={() => void loadBriefing()}
+            />
+          ) : (
+            /* 首次加载只出骨架/加载文案，绝不出「这一天没有安排」 */
+            <View className={styles.loadState}>
+              <Text className={styles.loadStateText}>{t('calendar.loadingDay')}</Text>
+            </View>
+          )
+        ) : dayEvents.length === 0 && dayTodos.length === 0 ? (
           <EmptyState
             icon='🗓'
             title={t('calendar.emptyDayTitle')}

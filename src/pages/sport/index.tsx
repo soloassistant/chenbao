@@ -31,8 +31,10 @@ import {
   activeElapsedSec,
   paceDeltaSec,
   paceSecPerKm,
+  readActiveRun,
   readGoalKm,
   readRuns,
+  clearActiveRun,
   runSplits,
   removeRun,
   saveRun,
@@ -41,9 +43,10 @@ import {
   weekAdvice,
   weekBuckets,
   weeklyStat,
+  writeActiveRun,
   writeGoalKm
 } from '@/data/sport';
-import type { RunRecord, RunSample } from '@/data/sport';
+import type { ActiveRun, RunRecord, RunSample } from '@/data/sport';
 import { syncNow } from '@/services/cloudSync';
 import {
   confirmWithdrawHealthConsent,
@@ -53,6 +56,34 @@ import {
 import styles from './index.module.scss';
 
 type ViewName = 'home' | 'recording' | 'detail' | 'records' | 'manual';
+
+/**
+ * 2026-12-07 A2：保存提示必须跨页面存活。
+ * Taro 的 toast 挂在当前页 React 树上，浏览器返回到上一页时会被一起卸载 ——
+ * 用户明明保存了，却什么提示都没看到。H5 用挂在 body 上的轻量提示（不随路由卸载），
+ * 小程序端没有 DOM，仍走 Taro.showToast。
+ */
+function showSaveNotice(message: string): void {
+  if (process.env.TARO_ENV === 'h5' && typeof document !== 'undefined') {
+    const el = document.createElement('div');
+    el.textContent = message;
+    el.setAttribute('role', 'status');
+    el.style.cssText =
+      'position:fixed;left:50%;bottom:120px;transform:translateX(-50%);z-index:99999;' +
+      'background:rgba(17,17,17,.82);color:#fff;padding:10px 16px;border-radius:8px;' +
+      'font-size:14px;line-height:1.4;max-width:80vw;text-align:center;pointer-events:none;';
+    document.body.appendChild(el);
+    setTimeout(() => {
+      try {
+        el.remove();
+      } catch {
+        /* 已移除 */
+      }
+    }, 2800);
+    return;
+  }
+  Taro.showToast({ title: message, icon: 'success' }).catch(() => undefined);
+}
 
 /** 今天（本地时区）的 'YYYY-MM-DD'：Picker mode='date' 只认这个格式 */
 function isoToday(): string {
@@ -165,6 +196,22 @@ export default function SportPage() {
   /** 是否处于"记录中且尚未收尾"的状态。用 ref 而不是 state：卸载清理里读不到新 state。
    *  作用：用户按浏览器返回/左栏切走时，把已经跑出来的这段**存下来**而不是静默丢弃。 */
   const activeRef = useRef(false);
+  /** 2026-12-07 A2：进行中的记录草稿（刷新后恢复 / 首页常驻提示） */
+  const [activeDraft, setActiveDraft] = useState<ActiveRun | null>(null);
+  const [activeSaving, setActiveSaving] = useState(false);
+  const activeSavingRef = useRef(false);
+  const storageWarnedRef = useRef(false);
+  /** 最新收尾函数的 ref：卸载清理读不到本次渲染的 useCallback */
+  const finalizeRef = useRef<() => RunRecord | null>(() => null);
+  const persistRef = useRef<() => boolean>(() => false);
+  const commitRef = useRef<(notify: boolean) => 'saved' | 'tooShort' | 'failed' | 'busy' | 'noConsent'>(
+    () => 'busy'
+  );
+  /** 卸载残段保存成功时也要提示（浏览器返回可能不触发 popstate，只在卸载里保存） */
+  const notifySavedRef = useRef<(durationSec: number) => void>(() => undefined);
+  notifySavedRef.current = (durationSec: number) => {
+    showSaveNotice(t('sport.savedToast', { dur: formatDuration(durationSec) }));
+  };
 
   const reload = useCallback(() => {
     setRuns(readRuns());
@@ -184,26 +231,29 @@ export default function SportPage() {
         navigator.geolocation.clearWatch(watchIdRef.current);
       }
       // 没点「结束」就离开页面（浏览器返回、左栏切走、刷新前）：
-      // 把已经跑出来的这一段存下来，别让用户白跑。
-      // 与「显式结束」走**同一个** buildRunRecord ⇒ 时长口径、距离口径完全一致
-      // （2026-12-02：此前这条路径自己算时长，漏扣了进行中的暂停 ⇒ 暂停 5 分钟再离开，
-      //   时长凭空多 5 分钟；且距离口径与显式结束不同 ⇒ 周跑量随保存方式而变）。
+      // 与显式结束走**同一个** finalizeRef（buildRunRecord 的唯一调用点），
+      // 保存成功才清掉进行中草稿；写盘失败则把草稿留在本机，下次进来还能恢复。
       if (activeRef.current) {
-        // 健康数据单独同意已被撤回时不落库（撤回即停止新采集）
-        const rec = buildRunRecord(`run_${startedAtRef.current}_${Math.random().toString(36).slice(2, 8)}`, {
-          startedAt: startedAtRef.current,
-          endedAt: Date.now(),
-          pausedTotalMs: pausedTotalRef.current,
-          pausedAt: pausedAtRef.current,
-          distanceM: distRef.current,
-          geoOk: geoOkRef.current,
-          samples: samplesRef.current
-        });
-        // SP-03：与显式结束同一门槛（纯时长 30 秒），不再用「有距离就存」绕过
-        if (rec && hasHealthConsent()) {
-          saveRun(rec);
+        const rec = finalizeRef.current();
+        if (!rec) {
+          // 不足 30 秒不落正式记录，但**保留进行中草稿**供下次恢复；
+          // 这里清掉就等于用户刷新一下短跑记录就没了。
+          persistRef.current();
+          return;
         }
-        activeRef.current = false;
+        if (!hasHealthConsent()) {
+          activeRef.current = false;
+          return;
+        }
+        const saved = saveRun(rec);
+        if (saved.ok) {
+          clearActiveRun();
+          activeRef.current = false;
+          // 浏览器返回可能绕过 popstate，只在卸载清理里落库；这里同样给「已保存」提示
+          notifySavedRef.current(rec.durationSec);
+        } else {
+          persistRef.current();
+        }
       }
     },
     []
@@ -232,34 +282,31 @@ export default function SportPage() {
     }
   }, []);
 
-  const start = useCallback(async () => {
-    // 敏感个人信息的单独同意闸门：未同意不开始（不能先采集后补同意）
-    const consented = await ensureHealthConsent();
-    setHealthOk(consented);
-    if (!consented) {
-      Taro.showToast({ title: t('health.consentDenied'), icon: 'none' }).catch(() => undefined);
-      return;
+  /** 把「进行中草稿」落盘。失败只在第一次提示，避免每 5 秒弹一次。
+   *  会员接入点（待《晨报功能与会员关联核查》结论）：若「未结束记录恢复」归入会员能力，
+   *  在这里调用统一判定入口并按规范拦下+提示；本轮不假定、不自行造判定层。 */
+  const persistActive = useCallback((): boolean => {
+    if (!activeRef.current) return true;
+    const ok = writeActiveRun({
+      startedAt: startedAtRef.current,
+      pausedAt: pausedAtRef.current,
+      pausedTotalMs: pausedTotalRef.current,
+      distanceM: distRef.current,
+      geoOk: geoOkRef.current,
+      samples: samplesRef.current,
+      updatedAt: Date.now()
+    });
+    if (!ok && !storageWarnedRef.current) {
+      storageWarnedRef.current = true;
+      Taro.showToast({ title: t('sport.storageFailed'), icon: 'none', duration: 3000 }).catch(
+        () => undefined
+      );
     }
-    startedAtRef.current = Date.now();
-    pausedTotalRef.current = 0;
-    pausedAtRef.current = 0;
-    lastPosRef.current = null;
-    distRef.current = 0;
-    samplesRef.current = [];
-    geoOkRef.current = false;
-    setSamples([]);
-    setElapsed(0);
-    setDistanceM(0);
-    setPaused(false);
-    activeRef.current = true;
-    setRecording(true);
-    setView('recording');
+    return ok;
+  }, [t]);
+  persistRef.current = persistActive;
 
-    tickRef.current = setInterval(() => {
-      // SP-01：暂停期间计时表必须停走（把「当前这段暂停」也扣掉）
-      setElapsed(activeElapsedSec(startedAtRef.current, Date.now(), pausedTotalRef.current, pausedAtRef.current));
-    }, 500);
-
+  const startWatch = useCallback(() => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
       setGeo('unsupported');
       return;
@@ -299,7 +346,84 @@ export default function SportPage() {
       () => setGeo('denied'),
       { enableHighAccuracy: true, maximumAge: 2000, timeout: 15000 }
     );
-  }, [t]);
+  }, []);
+
+  const runTick = useCallback(() => {
+    stopTick();
+    tickRef.current = setInterval(() => {
+      // SP-01：暂停期间计时表必须停走（把「当前这段暂停」也扣掉）
+      setElapsed(activeElapsedSec(startedAtRef.current, Date.now(), pausedTotalRef.current, pausedAtRef.current));
+    }, 500);
+  }, [stopTick]);
+
+  /** 从一份进行中草稿恢复：继续计时 + 采样，界面回到「记录中」。 */
+  const beginRecording = useCallback(
+    (draft: ActiveRun) => {
+      // 撤回同意后不得恢复采集（草稿仍在，但继续跑就是不合法采集）
+      if (!hasHealthConsent()) {
+        setHealthOk(false);
+        Taro.showToast({ title: t('health.consentDenied'), icon: 'none' }).catch(() => undefined);
+        return;
+      }
+      stopTick();
+      stopWatch();
+      startedAtRef.current = draft.startedAt;
+      pausedAtRef.current = draft.pausedAt;
+      pausedTotalRef.current = draft.pausedTotalMs;
+      distRef.current = draft.distanceM;
+      geoOkRef.current = draft.geoOk;
+      samplesRef.current = draft.samples;
+      const last = draft.samples[draft.samples.length - 1];
+      lastPosRef.current =
+        last && typeof last.lat === 'number' && typeof last.lng === 'number'
+          ? { lat: last.lat, lng: last.lng }
+          : null;
+      activeRef.current = true;
+      setSamples(draft.samples);
+      setDistanceM(draft.distanceM);
+      setPaused(draft.pausedAt !== 0);
+      setElapsed(activeElapsedSec(draft.startedAt, Date.now(), draft.pausedTotalMs, draft.pausedAt));
+      setRecording(true);
+      setActiveDraft(null);
+      setView('recording');
+      runTick();
+      startWatch();
+      persistActive();
+    },
+    [persistActive, runTick, startWatch, stopTick, stopWatch, t]
+  );
+
+  const start = useCallback(async () => {
+    // 敏感个人信息的单独同意闸门：未同意不开始（不能先采集后补同意）
+    const consented = await ensureHealthConsent();
+    setHealthOk(consented);
+    if (!consented) {
+      Taro.showToast({ title: t('health.consentDenied'), icon: 'none' }).catch(() => undefined);
+      return;
+    }
+    const startedAt = Date.now();
+    startedAtRef.current = startedAt;
+    pausedTotalRef.current = 0;
+    pausedAtRef.current = 0;
+    lastPosRef.current = null;
+    distRef.current = 0;
+    samplesRef.current = [];
+    geoOkRef.current = false;
+    setSamples([]);
+    setElapsed(0);
+    setDistanceM(0);
+    setPaused(false);
+    setActiveDraft(null);
+    beginRecording({
+      startedAt,
+      pausedAt: 0,
+      pausedTotalMs: 0,
+      distanceM: 0,
+      geoOk: false,
+      samples: [],
+      updatedAt: Date.now()
+    });
+  }, [beginRecording, t]);
 
   const togglePause = useCallback(() => {
     if (!recording) return;
@@ -311,53 +435,112 @@ export default function SportPage() {
       pausedAtRef.current = Date.now();
       setPaused(true);
     }
-  }, [paused, recording]);
+    // 暂停状态立刻落盘：刷新后要恢复成「暂停中」而不是继续计时
+    persistActive();
+  }, [paused, persistActive, recording]);
 
-  const finish = useCallback(() => {
-    const startedAt = startedAtRef.current;
-    // SP-01：结束在暂停状态下时，必须把这段暂停也扣掉（否则暂停 5 秒白送 5 秒）
-    // 与卸载残段走同一个 buildRunRecord ⇒ 两条落库路径口径完全一致。
-    const rec = buildRunRecord(`run_${startedAt}_${Math.random().toString(36).slice(2, 8)}`, {
-      startedAt,
-      endedAt: Date.now(),
-      pausedTotalMs: pausedTotalRef.current,
-      pausedAt: pausedAtRef.current,
-      distanceM: distRef.current,
-      geoOk: geoOkRef.current,
-      samples: samplesRef.current
-    });
+  /** buildRunRecord 的唯一调用点：显式结束、返回、卸载残段、恢复后保存全走这里。 */
+  const buildRecordFrom = useCallback(
+    (draft: ActiveRun, endedAt: number): RunRecord | null =>
+      buildRunRecord(`run_${draft.startedAt}_${Math.random().toString(36).slice(2, 8)}`, {
+        startedAt: draft.startedAt,
+        endedAt,
+        pausedTotalMs: draft.pausedTotalMs,
+        pausedAt: draft.pausedAt,
+        distanceM: draft.distanceM,
+        geoOk: draft.geoOk,
+        samples: draft.samples
+      }),
+    []
+  );
+
+  const finalizeRecord = useCallback((): RunRecord | null => {
+    if (!activeRef.current) return null;
+    return buildRecordFrom(
+      {
+        startedAt: startedAtRef.current,
+        pausedAt: pausedAtRef.current,
+        pausedTotalMs: pausedTotalRef.current,
+        distanceM: distRef.current,
+        geoOk: geoOkRef.current,
+        samples: samplesRef.current,
+        updatedAt: Date.now()
+      },
+      Date.now()
+    );
+  }, [buildRecordFrom]);
+  finalizeRef.current = finalizeRecord;
+
+  const stopRecordingState = useCallback(() => {
     stopTick();
     stopWatch();
-    // SP-03：显式结束此前无最短门槛，11 秒 / 0.2km 的记录会直接入账并让周跑量 +1；
-    // 与「离开页面」路径统一为 30 秒门槛（buildRunRecord 内判定，不足则返回 null）。
-    if (!rec) {
-      activeRef.current = false;
-      setRecording(false);
-      setPaused(false);
-      pausedAtRef.current = 0;
-      setView('home');
-      Taro.showToast({ title: t('sport.tooShort'), icon: 'none' }).catch(() => undefined);
-      return;
-    }
     activeRef.current = false;
-    // 撤回同意（或同意记录丢失）时不落库：只结束本次记录，不写任何健康数据
-    if (!hasHealthConsent()) {
-      setHealthOk(false);
-      setRecording(false);
-      setPaused(false);
-      pausedAtRef.current = 0;
-      setView('home');
-      Taro.showToast({ title: t('health.consentDenied'), icon: 'none' }).catch(() => undefined);
-      return;
-    }
-    const next = saveRun(rec);
-    setRuns(next);
     setRecording(false);
     setPaused(false);
     pausedAtRef.current = 0;
-    setDetailId(rec.id);
-    setView('detail');
-  }, [stopTick, stopWatch, t]);
+  }, [stopTick, stopWatch]);
+
+  /**
+   * 收尾并落库。返回结果让调用方决定「是否真的离开」：
+   *   saved / tooShort / noConsent ⇒ 可以走；failed ⇒ 必须留在本页重试。
+   * 保存失败时**不清进行中草稿**，并保留当前 state —— 用户还有机会重试。
+   */
+  const commitActive = useCallback(
+    (notify: boolean): 'saved' | 'tooShort' | 'failed' | 'busy' | 'noConsent' => {
+      if (activeSavingRef.current) return 'busy';
+      activeSavingRef.current = true;
+      setActiveSaving(true);
+      try {
+        const rec = finalizeRecord();
+        if (!rec) {
+          clearActiveRun();
+          stopRecordingState();
+          setView('home');
+          if (notify) Taro.showToast({ title: t('sport.tooShort'), icon: 'none' }).catch(() => undefined);
+          return 'tooShort';
+        }
+        if (!hasHealthConsent()) {
+          setHealthOk(false);
+          stopRecordingState();
+          setView('home');
+          if (notify) Taro.showToast({ title: t('health.consentDenied'), icon: 'none' }).catch(() => undefined);
+          return 'noConsent';
+        }
+        const saved = saveRun(rec);
+        if (!saved.ok) {
+          // 写盘失败：先保证进行中草稿是最新的，别让用户以为存上了
+          persistActive();
+          if (notify) {
+            Taro.showToast({ title: t('sport.saveFailedKeep'), icon: 'none', duration: 3500 }).catch(
+              () => undefined
+            );
+          }
+          return 'failed';
+        }
+        clearActiveRun();
+        stopRecordingState();
+        setRuns(saved.runs);
+        setDetailId(rec.id);
+        setActiveDraft(null);
+        setView('detail');
+        if (notify) {
+          showSaveNotice(t('sport.savedToast', { dur: formatDuration(rec.durationSec) }));
+        }
+        return 'saved';
+      } finally {
+        activeSavingRef.current = false;
+        setActiveSaving(false);
+      }
+    },
+    [finalizeRecord, persistActive, stopRecordingState, t]
+  );
+  commitRef.current = commitActive;
+
+  const finish = useCallback(() => {
+    const result = commitActive(true);
+    if (result === 'tooShort' || result === 'noConsent') setView('home');
+    // failed：留在记录中页，按钮可再点一次重试
+  }, [commitActive]);
 
   const discard = useCallback(() => {
     Taro.showModal({
@@ -367,16 +550,146 @@ export default function SportPage() {
       cancelText: t('common.cancel'),
       success: (res) => {
         if (!res.confirm) return;
+        clearActiveRun();
         activeRef.current = false;
         stopTick();
         stopWatch();
         setRecording(false);
         setPaused(false);
         pausedAtRef.current = 0;
+        setActiveDraft(null);
         setView('home');
       }
     }).catch(() => undefined);
   }, [stopTick, stopWatch, t]);
+
+  /** 保存「上次没结束」的那条草稿（此时并不在 recording 状态，refs 不可用） */
+  const saveFoundActive = useCallback(
+    (draft: ActiveRun) => {
+      const rec = buildRecordFrom(draft, Date.now());
+      if (!rec) {
+        clearActiveRun();
+        setActiveDraft(null);
+        Taro.showToast({ title: t('sport.tooShort'), icon: 'none' }).catch(() => undefined);
+        return;
+      }
+      if (!hasHealthConsent()) {
+        setActiveDraft(null);
+        Taro.showToast({ title: t('health.consentDenied'), icon: 'none' }).catch(() => undefined);
+        return;
+      }
+      const saved = saveRun(rec);
+      if (!saved.ok) {
+        Taro.showToast({ title: t('sport.saveFailedKeep'), icon: 'none', duration: 3500 }).catch(
+          () => undefined
+        );
+        return;
+      }
+      clearActiveRun();
+      setRuns(saved.runs);
+      setActiveDraft(null);
+      setDetailId(rec.id);
+      setView('detail');
+      showSaveNotice(t('sport.savedToast', { dur: formatDuration(rec.durationSec) }));
+    },
+    [buildRecordFrom, t]
+  );
+
+  const discardFoundActive = useCallback(
+    (draft: ActiveRun) => {
+      Taro.showModal({
+        title: t('sport.discardLast'),
+        content: t('sport.discardConfirm'),
+        confirmText: t('sport.discard'),
+        cancelText: t('common.cancel'),
+        success: (res) => {
+          if (!res.confirm) return;
+          // 只删进行中草稿；已经落库的正式记录一条不动
+          if (activeDraft && activeDraft.startedAt === draft.startedAt) clearActiveRun();
+          setActiveDraft(null);
+        }
+      }).catch(() => undefined);
+    },
+    [activeDraft, t]
+  );
+
+  /** 进页面发现未结束记录：继续 / 保存 / 丢弃，取消则保留在首页横幅，不替用户决定 */
+  const promptFoundActive = useCallback(
+    (draft: ActiveRun) => {
+      Taro.showActionSheet({
+        itemList: [t('sport.continueLast'), t('sport.saveAndFinish'), t('sport.discardLast')]
+      })
+        .then((res) => {
+          if (res.tapIndex === 0) beginRecording(draft);
+          else if (res.tapIndex === 1) saveFoundActive(draft);
+          else if (res.tapIndex === 2) discardFoundActive(draft);
+        })
+        .catch(() => {
+          /* 用户取消：草稿继续留在本机，首页横幅可再次选择 */
+        });
+    },
+    [beginRecording, discardFoundActive, saveFoundActive, t]
+  );
+
+  const leavePage = useCallback(() => {
+    const pages = Taro.getCurrentPages();
+    if (pages.length > 1) {
+      Taro.navigateBack().catch(() => Taro.reLaunch({ url: '/pages/briefing/index' }));
+      return;
+    }
+    Taro.reLaunch({ url: '/pages/briefing/index' });
+  }, []);
+
+  /** 站内返回：与浏览器 popstate 走同一分支 —— 能存就存，存不下就不走。 */
+  const saveAndLeave = useCallback(() => {
+    const result = commitActive(true);
+    if (result === 'saved' || result === 'tooShort' || result === 'noConsent') leavePage();
+  }, [commitActive, leavePage]);
+
+  /** 进页面：读进行中草稿；有就让用户选继续 / 保存 / 丢弃（取消则保留横幅）
+   *  会员接入点（待核查结论）：若恢复能力需会员，在 promptFoundActive 前走统一判定入口。 */
+  const promptedActiveRef = useRef(false);
+  useEffect(() => {
+    const draft = readActiveRun();
+    if (!draft) return;
+    setActiveDraft(draft);
+    if (!promptedActiveRef.current) {
+      promptedActiveRef.current = true;
+      promptFoundActive(draft);
+    }
+    // 只在挂载时读一次：后续进入 recording 由 beginRecording 接管
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /** 记录中每 5 秒落一次盘；切后台/关页面前再补一次（浏览器会节流定时器） */
+  useEffect(() => {
+    if (!recording) return undefined;
+    const timer = setInterval(() => persistActive(), 5000);
+    const flush = () => {
+      if (typeof document !== 'undefined' && document.hidden) persistActive();
+    };
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', flush);
+    if (typeof window !== 'undefined') window.addEventListener('pagehide', flush);
+    return () => {
+      clearInterval(timer);
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', flush);
+      if (typeof window !== 'undefined') window.removeEventListener('pagehide', flush);
+    };
+  }, [persistActive, recording]);
+
+  /**
+   * 浏览器返回 = 保存并提示（与站内返回同一分支）。
+   * H5 的 popstate 无法取消，所以这里同步落盘；失败时草稿仍在，下次进入会提示恢复。
+   */
+  useEffect(() => {
+    if (!recording || typeof window === 'undefined') return undefined;
+    const onPopState = () => {
+      if (!activeRef.current) return;
+      commitRef.current(true);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [recording]);
 
   /**
    * 记录中切后台/锁屏：H5 会停掉 watchPosition 采样（后台定时器被节流），
@@ -444,7 +757,14 @@ export default function SportPage() {
         Taro.showToast({ title: t('health.consentDenied'), icon: 'none' }).catch(() => undefined);
         return;
       }
-      setRuns(saveRun(res.record));
+      const saved = saveRun(res.record);
+      if (!saved.ok) {
+        Taro.showToast({ title: t('sport.saveFailedKeep'), icon: 'none', duration: 3500 }).catch(
+          () => undefined
+        );
+        return;
+      }
+      setRuns(saved.runs);
       // 与其他写入口一致：落库后显式推一次，否则换设备看不到这条补录
       void syncNow(['sportRuns']);
       setManualMin('');
@@ -458,19 +778,15 @@ export default function SportPage() {
   const handleBack = useCallback(() => {
     if (view !== 'home') {
       if (view === 'recording') {
-        discard();
+        // 2026-12-07 A2：站内返回与浏览器返回同一语义 —— 先保存，存不下就不走。
+        saveAndLeave();
         return;
       }
       setView('home');
       return;
     }
-    const pages = Taro.getCurrentPages();
-    if (pages.length > 1) {
-      Taro.navigateBack().catch(() => Taro.reLaunch({ url: '/pages/briefing/index' }));
-      return;
-    }
-    Taro.reLaunch({ url: '/pages/briefing/index' });
-  }, [discard, view]);
+    leavePage();
+  }, [leavePage, saveAndLeave, view]);
 
   const pickGoal = useCallback(() => {
     const options = [10, 15, 20, 25, 30, 40, 50, 60, 80, 100];
@@ -604,6 +920,44 @@ export default function SportPage() {
             {healthOk ? t('health.statusGranted') : t('health.statusPrompt')}
           </Text>
 
+          {/* 2026-12-07 A2：首页常驻「未结束记录」入口；取消行动面板后仍能从这里继续/保存/丢弃 */}
+          {activeDraft ? (
+            <View className={styles.card}>
+              <View className={styles.cardRow}>
+                <Text className={styles.cardLabel}>
+                  {t('sport.activeBanner', {
+                    dur: formatDuration(
+                      activeElapsedSec(activeDraft.startedAt, Date.now(), activeDraft.pausedTotalMs, activeDraft.pausedAt)
+                    )
+                  })}
+                </Text>
+              </View>
+              <View className={styles.linkRow}>
+                <View
+                  className={styles.textBtn}
+                  {...pressableProps(t('sport.continueLast'))}
+                  onClick={() => beginRecording(readActiveRun() || activeDraft)}
+                >
+                  <Text className={styles.textBtnLabel}>{t('sport.continueLast')}</Text>
+                </View>
+                <View
+                  className={styles.textBtn}
+                  {...pressableProps(t('sport.saveAndFinish'))}
+                  onClick={() => saveFoundActive(activeDraft)}
+                >
+                  <Text className={styles.textBtnLabel}>{t('sport.saveAndFinish')}</Text>
+                </View>
+                <View
+                  className={styles.textBtn}
+                  {...pressableProps(t('sport.discardLast'))}
+                  onClick={() => discardFoundActive(activeDraft)}
+                >
+                  <Text className={styles.textBtnLabel}>{t('sport.discardLast')}</Text>
+                </View>
+              </View>
+            </View>
+          ) : null}
+
           {/* 本周跑量 */}
           <View className={styles.card}>
             <View className={styles.cardRow}>
@@ -692,9 +1046,13 @@ export default function SportPage() {
       {view === 'recording' ? (
         <View>
           <View className={styles.recTopBar}>
-            <View className={styles.backRowInline} {...pressableProps(t('sport.discard'))} onClick={discard}>
+            <View
+              className={styles.backRowInline}
+              {...pressableProps(t('sport.saveAndBack'))}
+              onClick={saveAndLeave}
+            >
               <Text className={styles.backIcon}>‹</Text>
-              <Text className={styles.backText}>{t('sport.discard')}</Text>
+              <Text className={styles.backText}>{t('sport.saveAndBack')}</Text>
             </View>
             <Text className={geo === 'ok' ? styles.geoOk : styles.geoWarn}>
               {geo === 'ok'
@@ -760,9 +1118,18 @@ export default function SportPage() {
             <View className={styles.pauseBtn} {...pressableProps(paused ? t('sport.resume') : t('sport.pause'))} onClick={togglePause}>
               <Text className={styles.pauseBtnText}>{paused ? t('sport.resume') : t('sport.pause')}</Text>
             </View>
-            <View className={styles.finishBtn} {...pressableProps(t('sport.finish'))} onClick={finish}>
-              <Text className={styles.finishBtnText}>{t('sport.finish')}</Text>
+            <View
+              className={styles.finishBtn}
+              style={activeSaving ? { opacity: 0.6 } : undefined}
+              {...pressableProps(activeSaving ? t('common.saving') : t('sport.finish'))}
+              onClick={activeSaving ? undefined : finish}
+            >
+              <Text className={styles.finishBtnText}>{activeSaving ? t('common.saving') : t('sport.finish')}</Text>
             </View>
+          </View>
+          {/* 丢弃必须与「保存并返回」分开，不能把返回做成破坏性动作 */}
+          <View className={styles.textBtn} {...pressableProps(t('sport.discardCurrent'))} onClick={discard}>
+            <Text className={styles.textBtnDanger}>{t('sport.discardCurrent')}</Text>
           </View>
         </View>
       ) : null}

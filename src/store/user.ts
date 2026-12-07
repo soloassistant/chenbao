@@ -7,6 +7,8 @@ interface UserState {
   profile: UserProfile | null;
   usage: Usage | null;
   loading: boolean;
+  /** 2026-12-07 B2：档案读取失败（≠ 未登录）。页面据此显示「加载失败 + 重试」而不是逐项 fallback。 */
+  initError: boolean;
   init: () => Promise<void>;
   refreshUsage: () => Promise<void>;
   saveSettings: (payload: Partial<Pick<UserProfile, 'nickname' | 'briefingTime' | 'preferences'>>) => Promise<void>;
@@ -16,10 +18,11 @@ export const useUserStore = create<UserState>((set, get) => ({
   profile: null,
   usage: null,
   loading: false,
+  initError: false,
 
   init: async () => {
     if (get().loading) return;
-    set({ loading: true });
+    set({ loading: true, initError: false });
     try {
       const [profile, usage] = await Promise.all([apiLogin(), apiGetUsage()]);
       set({ profile, usage });
@@ -33,6 +36,8 @@ export const useUserStore = create<UserState>((set, get) => ({
         return;
       }
       console.error('[UserStore] init failed:', err);
+      // 2026-12-07 B2：把失败显式存下来 —— 「我的」页不能把 null 当成免费版/未设置昵称
+      set({ initError: true });
       Taro.showToast({ title: '初始化失败，请下拉重试', icon: 'none' });
     } finally {
       set({ loading: false });

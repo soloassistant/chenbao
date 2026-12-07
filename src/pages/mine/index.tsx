@@ -281,7 +281,7 @@ function loadCustom(): CustomSettings {
 }
 
 function MinePage() {
-  const { profile, usage, init, saveSettings } = useUserStore();
+  const { profile, usage, init, saveSettings, loading: profileLoading, initError: profileError } = useUserStore();
   const { theme, setTheme } = useThemeStore();
   const { mode, resolved, setMode } = useThemeMode();
   const { id: scaleId, setScale } = useUiScaleStore();
@@ -1499,7 +1499,13 @@ function MinePage() {
               那是**身份**不是**称呼**，直接展示会让用户被一串邮箱号叫住。展示层按晨报页
               同一口径过滤（含 @ 视为非人名），退回「未设置昵称」——诚实，且不伪装成别人。 */}
           <Text className={styles.nickname}>
-            {profile?.nickname && !profile.nickname.includes('@') ? profile.nickname : t('mine.noNickname')}
+            {profile
+              ? profile.nickname && !profile.nickname.includes('@')
+                ? profile.nickname
+                : t('mine.noNickname')
+              : profileLoading
+                ? t('mine.profileLoading')
+                : t('mine.profileErrorTitle')}
           </Text>
           {/* 档位只在一个地方说：卡片这里只写**到期日**（只有订阅才有），
               免费版的「免费版」统一交给下方订阅条 —— 原来昵称下写「免费版用户」、
@@ -1509,6 +1515,22 @@ function MinePage() {
             <Text className={styles.userMeta}>
               {t('mine.subStatusActive', { date: profile.expiredAt.slice(0, 10) })}
             </Text>
+          ) : null}
+          {/* 2026-12-07 B2：profile===null 不再逐项 fallback 成「免费版/语音不限量」 */}
+          {!profile ? (
+            profileLoading ? (
+              <Text className={styles.userMeta}>{t('common.loading')}</Text>
+            ) : (
+              <Text
+                className={styles.userMeta}
+                onClick={() => {
+                  if (!profileError) return;
+                  void init();
+                }}
+              >
+                {profileError ? `${t('mine.profileErrorHint')} · ${t('common.retry')}` : t('mine.profileErrorHint')}
+              </Text>
+            )
           ) : null}
         </View>
         {profile?.subscribed ? (
@@ -1555,25 +1577,30 @@ function MinePage() {
           这里只留一行事实：我现在是什么档、这个月还能说几句话 —— 谈钱的事进去再谈。
           为什么状态条必须留在首屏：「我的」页第一个要回答的问题就是「我还是会员吗」，
           把这句话也藏进二级页，等于让人每次确认身份都要多点一次。 */}
-      <View className={styles.subBar} onClick={handleOpenMembership}>
-        <View className={styles.subBarMain}>
-          <Text className={styles.subBarTitle}>
-            {profile?.subscribed
-              ? t('mine.subStatusActive', { date: (profile.expiredAt || '').slice(0, 10) })
-              : t('mine.subStatusNone')}
-          </Text>
-          <Text className={styles.subBarMeta}>
-            {usage && usage.voiceQuota > 0
-              ? t('mine.quotaShort', { used: usage.voiceUsed, quota: usage.voiceQuota })
-              : t('mine.quotaUnlimited')}
+      {/* 2026-12-07 B2：档案没读到时整条不渲染 —— 「免费版 / 语音不限量」都是错误事实 */}
+      {profile ? (
+        <View className={styles.subBar} onClick={handleOpenMembership}>
+          <View className={styles.subBarMain}>
+            <Text className={styles.subBarTitle}>
+              {profile.subscribed
+                ? t('mine.subStatusActive', { date: (profile.expiredAt || '').slice(0, 10) })
+                : t('mine.subStatusNone')}
+            </Text>
+            <Text className={styles.subBarMeta}>
+              {usage
+                ? usage.voiceQuota > 0
+                  ? t('mine.quotaShort', { used: usage.voiceUsed, quota: usage.voiceQuota })
+                  : t('mine.quotaUnlimited')
+                : t('mine.quotaLoading')}
+            </Text>
+          </View>
+          {/* 免费版用户的按钮不能写「管理订阅」——没有订阅可管理，点了只会进一个推销页。
+              两个状态分别给对应动作，跳转目标仍是同一个会员中心。 */}
+          <Text className={styles.subBarAction}>
+            {profile.subscribed ? t('mine.manageSub') : t('mine.subscribe')} ›
           </Text>
         </View>
-        {/* 免费版用户的按钮不能写「管理订阅」——没有订阅可管理，点了只会进一个推销页。
-            两个状态分别给对应动作，跳转目标仍是同一个会员中心。 */}
-        <Text className={styles.subBarAction}>
-          {profile?.subscribed ? t('mine.manageSub') : t('mine.subscribe')} ›
-        </Text>
-      </View>
+      ) : null}
 
       {/* 分组标题（2026-10-30）：把「常用」和「设置」分开。
           此前 10 张白卡视觉权重完全一致，用户扫不出主次。 */}

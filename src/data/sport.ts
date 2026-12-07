@@ -19,7 +19,9 @@ import Taro from '@tarojs/taro';
 
 export const SPORT_KEYS = {
   runs: 'sportRuns',
-  goalKm: 'sport-goal-km'
+  goalKm: 'sport-goal-km',
+  /** 2026-12-07：进行中的记录（刷新/返回后恢复）。与正式记录分开存，避免半截数据进统计。 */
+  active: 'sport-active-run'
 } as const;
 
 /** 地图/轨迹采样点。d = 累计距离（米），t = 相对开始的秒数。 */
@@ -115,6 +117,57 @@ export function readRuns(): RunRecord[] {
     .map(normalizeRecord)
     .filter((r): r is RunRecord => !!r)
     .sort((a, b) => b.startedAt - a.startedAt);
+}
+
+/**
+ * 2026-12-07 A2：进行中的记录（刷新/杀进程前的恢复依据）。
+ *
+ * 为什么不直接生成 RunRecord：进行中的记录没有 endedAt，时长要按当前时刻算，
+ * `samples` 还会继续增长。存成草稿，恢复后继续计时/采样，结束时再走 buildRunRecord，
+ * 保证「恢复后保存」与「一直没离开」两条路径的口径一致。
+ */
+export interface ActiveRun {
+  startedAt: number;
+  pausedAt: number;
+  pausedTotalMs: number;
+  distanceM: number;
+  geoOk: boolean;
+  samples: RunSample[];
+  /** 最后一次落盘时刻；UI 用它判断是不是刚写过，不用来算时长 */
+  updatedAt: number;
+}
+
+function normalizeActive(raw: unknown): ActiveRun | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Partial<ActiveRun>;
+  if (!Number.isFinite(r.startedAt) || Number(r.startedAt) <= 0) return null;
+  const samples = Array.isArray(r.samples)
+    ? r.samples.filter(
+        (s): s is RunSample =>
+          !!s && Number.isFinite((s as RunSample).t) && Number.isFinite((s as RunSample).d)
+      )
+    : [];
+  return {
+    startedAt: Number(r.startedAt),
+    pausedAt: Number.isFinite(r.pausedAt) ? Number(r.pausedAt) : 0,
+    pausedTotalMs: Number.isFinite(r.pausedTotalMs) ? Math.max(0, Number(r.pausedTotalMs)) : 0,
+    distanceM: Number.isFinite(r.distanceM) && Number(r.distanceM) > 0 ? Number(r.distanceM) : 0,
+    geoOk: r.geoOk === true,
+    samples,
+    updatedAt: Number.isFinite(r.updatedAt) ? Number(r.updatedAt) : Date.now()
+  };
+}
+
+export function readActiveRun(): ActiveRun | null {
+  return normalizeActive(readRaw<unknown>(SPORT_KEYS.active, null));
+}
+
+export function writeActiveRun(draft: ActiveRun): boolean {
+  return writeRaw(SPORT_KEYS.active, draft);
+}
+
+export function clearActiveRun(): boolean {
+  return writeRaw(SPORT_KEYS.active, null);
 }
 
 /** SP-03：一次跑步至少 30 秒才值得落库（显式结束与离开页面同一门槛） */
@@ -273,12 +326,16 @@ export function summarizeLastRun(run: RunRecord | undefined): LastRunSummary {
   return { kind: 'unknown', durationSec: run.durationSec };
 }
 
-export function saveRun(rec: RunRecord): RunRecord[] {
+/**
+ * 落库一条记录。2026-12-07：返回写盘结果 —— 调用方必须能在失败时明确告知用户，
+ * 不能像旧版那样把 `writeRaw` 的 boolean 丢掉、界面照常当成功。
+ */
+export function saveRun(rec: RunRecord): { ok: boolean; runs: RunRecord[] } {
   const all = readRuns().filter((r) => r.id !== rec.id);
   all.push(rec);
   all.sort((a, b) => b.startedAt - a.startedAt);
-  writeRaw(SPORT_KEYS.runs, all);
-  return all;
+  const ok = writeRaw(SPORT_KEYS.runs, all);
+  return { ok, runs: ok ? all : readRuns() };
 }
 
 export function removeRun(id: string): RunRecord[] {

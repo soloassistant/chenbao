@@ -1,4 +1,4 @@
-/**
+﻿/**
  * pages/mockExam —— 模拟考试。
  *
  * 卷面来源：历年真题库的**考卷结构**（考点范围），题目来自本地题库。
@@ -28,7 +28,14 @@ import { loadQuestionBank } from '@/data/questionBankQuery';
 import { createQuestionBankRepo } from '@/data/questionBankRepo';
 import { generateQuestions } from '@/services/paperGen';
 import { appStorage } from '@/utils/appStorage';
-import { buildMockExam, saveMockExamSession, type MockExamPlan } from '@/data/mockExam';
+import {
+  buildMockExam,
+  clearMockExamDraft,
+  loadMockExamDraft,
+  saveMockExamDraft,
+  saveMockExamSession,
+  type MockExamPlan
+} from '@/data/mockExam';
 import {
   buildPaperQuestionViews,
   getPaperDurationMin,
@@ -78,6 +85,16 @@ export default function MockExamPage() {
   const tagsKey = decodeURIComponent(params.tags || '');
   const tags = useMemo(() => tagsKey.split('|').filter(Boolean), [tagsKey]);
   const title = decodeURIComponent(params.title || '');
+  /**
+   * 2026-12-07 A3：草稿的稳定身份。
+   * `plan.id` 每次组卷都会重新生成（含时间戳/随机数），拿它当草稿键 ⇒ 刷新后永远对不上。
+   * 同一套卷（体系+学科+考点+标题）应恢复同一份草稿，所以用参数派生一个稳定 key；
+   * plan.id 仍只作为**这一次**考试会话的 id（成绩单按它取会话）。
+   */
+  const examDraftKey = useMemo(
+    () => `mock:${examSystem}:${subject}:${tagsKey}:${title}`,
+    [examSystem, subject, tagsKey, title]
+  );
 
   const [status, setStatus] = useState<'loading' | 'ready' | 'error' | 'paper'>('loading');
   const [errText, setErrText] = useState('');
@@ -110,6 +127,9 @@ export default function MockExamPage() {
   const [paperQuotaBlocked, setPaperQuotaBlocked] = useState(false);
   /** 存档损坏 / 保存失败的可见提示（失败必须出声） */
   const [paperNotice, setPaperNotice] = useState('');
+  /** 2026-12-07 A3：本地组卷草稿恢复结果与「是否已问过」 */
+  const [draftRestored, setDraftRestored] = useState(false);
+  const [draftChecked, setDraftChecked] = useState(false);
 
   const startedAt = useRef(Date.now());
   const finishing = useRef(false);
@@ -198,7 +218,63 @@ export default function MockExamPage() {
     setStatus('ready');
   }, [examSystem, subject, tags, tagsKey, title, t, reloadKey, isResultView]);
 
-  const finish = useCallback(() => {
+  /**
+   * 2026-12-07 A3：本地组卷模式恢复上次作答（按卷 id）。
+   * 只问一次；用户选「重新开始」就清草稿，选「继续」才回填答案与剩余时间。
+   */
+  useEffect(() => {
+    if (status !== 'ready' || !plan || draftChecked) return;
+    const draft = loadMockExamDraft(appStorage(), examDraftKey);
+    if (!draft || Object.keys(draft.responses).length === 0) {
+      setDraftChecked(true);
+      return;
+    }
+    const remain = plan.durationMin * 60 - Math.floor((Date.now() - draft.startedAt) / 1000);
+    if (remain <= 0) {
+      // 时间已经走完：不能把用户直接推进成绩单（可能是误关页面），清草稿重新开始
+      clearMockExamDraft(appStorage(), examDraftKey);
+      setDraftChecked(true);
+      return;
+    }
+    Taro.showModal({
+      title: t('mock.resumeTitle'),
+      content: t('mock.resumeBody'),
+      confirmText: t('mock.resumeOk'),
+      cancelText: t('mock.resumeCancel'),
+      success: (res) => {
+        if (!res.confirm) {
+          clearMockExamDraft(appStorage(), examDraftKey);
+          setDraftChecked(true);
+          return;
+        }
+        responsesRef.current = draft.responses;
+        setResponses(draft.responses);
+        setIdx(Math.max(0, Math.min(draft.idx, questions.length - 1)));
+        startedAt.current = draft.startedAt;
+        setLeft(remain);
+        setDraftRestored(true);
+        setDraftChecked(true);
+      }
+    }).catch(() => undefined);
+  }, [draftChecked, examDraftKey, plan, questions.length, status, t]);
+
+  /** 每次作答/翻题都落草稿；200ms 防抖只为合并连续输入，不改变语义。 */
+  useEffect(() => {
+    if (!draftChecked || status !== 'ready' || !plan) return undefined;
+    const timer = setTimeout(() => {
+      saveMockExamDraft(appStorage(), {
+        id: examDraftKey,
+        responses,
+        idx,
+        startedAt: startedAt.current,
+        updatedAt: Date.now()
+      });
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [draftChecked, examDraftKey, idx, plan, responses, status]);
+
+  /** 真正的交卷落库（不确认；到点自动交卷、用户确认后都走这里） */
+  const doFinish = useCallback(() => {
     if (finishing.current || !plan) return;
     finishing.current = true;
     saveMockExamSession(appStorage(), {
@@ -211,10 +287,34 @@ export default function MockExamPage() {
       startedAt: startedAt.current,
       finishedAt: Date.now()
     });
+    clearMockExamDraft(appStorage(), examDraftKey);
     Taro.redirectTo({ url: `/pages/mockExam/index?view=result&id=${plan.id}` }).catch(() => {
       Taro.reLaunch({ url: '/pages/questionBank/index' });
     });
-  }, [plan, questions]);
+  }, [examDraftKey, plan, questions]);
+
+  /**
+   * 2026-12-07 A3：交卷前确认。
+   * 未答数量按**题目**算（不是按已访问题），手滑点交卷时能明确看到还剩几题。
+   *
+   * 会员接入点（待《晨报功能与会员关联核查》结论）：若模考交卷/作答草稿归入会员能力，
+   * 在这里调用统一判定入口并按规范拦下+提示；本轮不假定、不自行造判定层。
+   */
+  const requestFinish = useCallback(() => {
+    if (finishing.current || !plan) return;
+    const unanswered = Math.max(0, questions.length - Object.keys(responsesRef.current).length);
+    Taro.showModal({
+      title: t('mock.submitConfirmTitle'),
+      content: unanswered
+        ? t('mock.submitConfirmBody', { n: String(unanswered) })
+        : t('mock.submitConfirmBodyAll'),
+      confirmText: t('mock.submitConfirmOk'),
+      cancelText: t('mock.submitConfirmCancel'),
+      success: (res) => {
+        if (res.confirm) doFinish();
+      }
+    }).catch(() => undefined);
+  }, [doFinish, plan, questions.length, t]);
 
   /* ---------------- 真题模式：站内作答 ---------------- */
 
@@ -254,13 +354,36 @@ export default function MockExamPage() {
   );
 
   /** 真题交卷：客观题本地判分，切到批改视图（**不跳 mockExamResult** —— 那是本地题库模式的路径） */
-  const submitPaper = useCallback(() => {
+  const doSubmitPaper = useCallback(() => {
     if (!paperStructure || !paper) return;
     const answers = paperAnswersRef.current;
     setPaperObjective(gradePaperObjective(paperStructure, answers));
     setPaperPhase('graded');
     persistPaperAnswers(answers, Date.now());
   }, [paper, paperStructure, persistPaperAnswers]);
+
+  /** 2026-12-07 A3：交卷前确认未答数量；到点自动交卷直接走 doSubmitPaper（不弹窗） */
+  const submitPaper = useCallback(() => {
+    if (!paperStructure || !paper) return;
+    const answered = paperViews.filter((v) => {
+      const r = paperAnswersRef.current[v.no];
+      if (r === null || r === undefined) return false;
+      if (Array.isArray(r)) return r.length > 0;
+      return String(r).trim() !== '';
+    }).length;
+    const unanswered = Math.max(0, paperViews.length - answered);
+    Taro.showModal({
+      title: t('mock.submitConfirmTitle'),
+      content: unanswered
+        ? t('mock.submitConfirmBody', { n: String(unanswered) })
+        : t('mock.submitConfirmBodyAll'),
+      confirmText: t('mock.submitConfirmOk'),
+      cancelText: t('mock.submitConfirmCancel'),
+      success: (res) => {
+        if (res.confirm) doSubmitPaper();
+      }
+    }).catch(() => undefined);
+  }, [doSubmitPaper, paper, paperStructure, paperViews, t]);
 
   /**
    * AI 按评分标准批改解答题。
@@ -323,15 +446,15 @@ export default function MockExamPage() {
         if (v <= 1) {
           clearInterval(timer);
           // 真题模式：到点自动交卷 → 进入批改视图（本地题库模式才跳结果页）
-          if (status === 'ready') setTimeout(finish, 0);
-          else if (paperPhase === 'exam') setTimeout(submitPaper, 0);
+          if (status === 'ready') setTimeout(doFinish, 0);
+          else if (paperPhase === 'exam') setTimeout(doSubmitPaper, 0);
           return 0;
         }
         return v - 1;
       });
     }, 1000);
     return () => clearInterval(timer);
-  }, [status, finish, paperPhase, submitPaper]);
+  }, [status, doFinish, paperPhase, doSubmitPaper]);
 
   const choose = (q: Question, v: UserResponse) => {
     responsesRef.current = { ...responsesRef.current, [q.id]: v };
@@ -390,9 +513,42 @@ export default function MockExamPage() {
     }
   }, [genState, title, subject, tags, examSystem, board, level, t]);
 
-  const back = useCallback(() => {
+  const leaveNow = useCallback(() => {
     Taro.navigateBack().catch(() => Taro.reLaunch({ url: '/pages/questionBank/index' }));
   }, []);
+
+  /**
+   * 2026-12-07 A3：中途返回同样确认。
+   * 本地组卷/站内真题作答都算「考试中」；成绩单与批改视图直接返回。
+   * 确认离开前同步落一次草稿，不能等 200ms 防抖（页面可能立刻卸载）。
+   */
+  const back = useCallback(() => {
+    const inExam =
+      status === 'ready' || (status === 'paper' && paperPhase === 'exam' && !!paperStructure);
+    if (!inExam) {
+      leaveNow();
+      return;
+    }
+    Taro.showModal({
+      title: t('mock.leaveConfirmTitle'),
+      content: t('mock.leaveConfirmBody'),
+      confirmText: t('mock.leaveConfirmOk'),
+      cancelText: t('mock.leaveConfirmCancel'),
+      success: (res) => {
+        if (!res.confirm) return;
+        if (status === 'ready' && plan) {
+          saveMockExamDraft(appStorage(), {
+            id: examDraftKey,
+            responses: responsesRef.current,
+            idx,
+            startedAt: startedAt.current,
+            updatedAt: Date.now()
+          });
+        }
+        leaveNow();
+      }
+    }).catch(() => undefined);
+  }, [examDraftKey, idx, leaveNow, paperPhase, paperStructure, plan, status, t]);
 
   if (isResultView) {
     return (
@@ -751,6 +907,7 @@ export default function MockExamPage() {
       </View>
 
       <Text className={styles.stateDesc}>{plan.title}</Text>
+      {draftRestored ? <Text className={styles.stateDesc}>{t('mock.draftRestored')}</Text> : null}
 
       <View className={styles.progressTrack}>
         <View className={styles.progressBar} style={{ width: `${((idx + 1) / questions.length) * 100}%` }} />
@@ -870,7 +1027,7 @@ export default function MockExamPage() {
         >
           <Text>{t('mock.next')}</Text>
         </View>
-        <View className={styles.primaryBtn} onClick={finish} {...pressableProps(t('mock.submit'))}>
+        <View className={styles.primaryBtn} onClick={requestFinish} {...pressableProps(t('mock.submit'))}>
           <Text className={styles.primaryText}>{t('mock.submit')}</Text>
         </View>
       </View>

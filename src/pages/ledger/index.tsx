@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import classnames from 'classnames';
 import { View, Text, Input, Button, ScrollView, Picker } from '@tarojs/components';
 import Taro, { useDidShow } from '@tarojs/taro';
@@ -73,6 +73,9 @@ function LedgerPage() {
   const [manageOpen, setManageOpen] = useState(false);
   const [newCatName, setNewCatName] = useState('');
   const [exportBusy, setExportBusy] = useState(false);
+  /** 2026-12-07 B5：提交忙态。用 ref 守同一 tick 的连点，state 只负责按钮外观。 */
+  const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   /** 预算编辑弹窗：记录正在编辑哪一档，null = 关闭 */
   const [budgetEdit, setBudgetEdit] = useState<'daily' | 'monthly' | null>(null);
   /** 2026-11-03：正在编辑的账目 id。点行进入编辑，金额/分类回填到首屏录入区，FAB 变成「保存」。 */
@@ -150,6 +153,7 @@ function LedgerPage() {
   }, []);
 
   const submit = useCallback(async () => {
+    if (submittingRef.current) return;
     const n = Number(amount);
     if (!Number.isFinite(n) || n <= 0) {
       Taro.showToast({ title: t('ledger.invalidAmount'), icon: 'none' });
@@ -160,37 +164,44 @@ function LedgerPage() {
       return;
     }
     const form = { amount: n, kind: tab, categoryId: pickedCategory, date: entryDate, note: entryNote };
-    if (editingId) {
-      const updated = await apiLedgerUpdate(editingId, toUpdateEntryPatch(form));
-      if (!updated) {
-        Taro.showToast({ title: t('common.saveFailed'), icon: 'none' });
+    submittingRef.current = true;
+    setSubmitting(true);
+    try {
+      if (editingId) {
+        const updated = await apiLedgerUpdate(editingId, toUpdateEntryPatch(form));
+        if (!updated) {
+          Taro.showToast({ title: t('common.saveFailed'), icon: 'none' });
+          return;
+        }
+        setEditingId(null);
+        setAmount('');
+        setPickedCategory('');
+        setEntryDate(todayStr());
+        setEntryNote('');
+        await reload();
+        Taro.showToast({ title: t('ledger.edited'), icon: 'success' });
         return;
       }
-      setEditingId(null);
+      const created = await apiLedgerAdd(toAddEntryPayload(form));
+      if (!created) {
+        Taro.showToast({ title: t('ledger.addFailed'), icon: 'none' });
+        return;
+      }
       setAmount('');
-      setPickedCategory('');
       setEntryDate(todayStr());
       setEntryNote('');
       await reload();
-      Taro.showToast({ title: t('ledger.edited'), icon: 'success' });
-      return;
-    }
-    const created = await apiLedgerAdd(toAddEntryPayload(form));
-    if (!created) {
-      Taro.showToast({ title: t('ledger.addFailed'), icon: 'none' });
-      return;
-    }
-    setAmount('');
-    setEntryDate(todayStr());
-    setEntryNote('');
-    await reload();
-    // 超预算即时提示：晨报卡片是「事后呈报」，这里给「当场反馈」，
-    // 避免用户记完超支了却要等到第二天才知道。
-    const after = await summarize(filterByRange(await apiLedgerEntries(), today, today), await apiLedgerBudget());
-    if (after.overDaily) {
-      Taro.showToast({ title: t('ledger.overDailyNow'), icon: 'none', duration: 2200 });
-    } else {
-      Taro.showToast({ title: t('ledger.added'), icon: 'success' });
+      // 超预算即时提示：晨报卡片是「事后呈报」，这里给「当场反馈」，
+      // 避免用户记完超支了却要等到第二天才知道。
+      const after = await summarize(filterByRange(await apiLedgerEntries(), today, today), await apiLedgerBudget());
+      if (after.overDaily) {
+        Taro.showToast({ title: t('ledger.overDailyNow'), icon: 'none', duration: 2200 });
+      } else {
+        Taro.showToast({ title: t('ledger.added'), icon: 'success' });
+      }
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
     }
   }, [amount, pickedCategory, tab, today, reload, t, editingId, entryDate, entryNote]);
 
@@ -607,8 +618,12 @@ function LedgerPage() {
 
       {/* 记账主按钮：固定在右下拇指区（距底 96px、直径 56px），滚动时不隐藏。
           金额与分类在页面顶部，按钮始终可达，不必滚回底部再提交。 */}
-      <Button className={styles.fab} onClick={() => void submit()}>
-        {editingId ? t('ledger.editSave') : t('ledger.record')}
+      <Button
+        className={styles.fab}
+        style={submitting ? { opacity: 0.6 } : undefined}
+        onClick={submitting ? undefined : () => void submit()}
+      >
+        {submitting ? t('common.saving') : editingId ? t('ledger.editSave') : t('ledger.record')}
       </Button>
 
       {sheetOpen ? (

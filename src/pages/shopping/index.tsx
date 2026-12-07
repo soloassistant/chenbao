@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { View, Text, Input, ScrollView } from '@tarojs/components';
 import Taro, { useDidShow } from '@tarojs/taro';
 import classnames from 'classnames';
@@ -142,6 +142,9 @@ function ShoppingPage() {
   const [loadFailed, setLoadFailed] = useState(false);
   const [name, setName] = useState('');
   const [targetPrice, setTargetPrice] = useState('');
+  /** 2026-12-07 B5：添加忙态。连点两次不能写两条同名商品。 */
+  const [adding, setAdding] = useState(false);
+  const addingRef = useRef(false);
   /**
    * AI 结构化比价（P-01 · 免 key 数据源）。
    * comparedLink 记录**发起比价时的输入**：用户比完再改输入框时，「查历史价」仍锚定
@@ -225,21 +228,29 @@ function ShoppingPage() {
   }, [t]);
 
   const addItem = async () => {
+    if (addingRef.current) return;
     const n = name.trim();
     if (!n) return;
     const p = Number(targetPrice.replace(/[^\d.]/g, ''));
-    const added = await apiShoppingAdd({
-      name: n,
-      targetPrice: Number.isFinite(p) && p > 0 ? p : undefined
-    });
-    if (added) {
-      setList((prev) => [added, ...prev]);
-      setName('');
-      setTargetPrice('');
-      Taro.showToast({ title: t('shopping.added'), icon: 'success' });
-    } else {
-      // 不静默失败：apiShoppingAdd 返回 null（云端不可用/写入失败）时用户必须看见
-      Taro.showToast({ title: t('common.saveFailed'), icon: 'none' });
+    addingRef.current = true;
+    setAdding(true);
+    try {
+      const added = await apiShoppingAdd({
+        name: n,
+        targetPrice: Number.isFinite(p) && p > 0 ? p : undefined
+      });
+      if (added) {
+        setList((prev) => [added, ...prev]);
+        setName('');
+        setTargetPrice('');
+        Taro.showToast({ title: t('shopping.added'), icon: 'success' });
+      } else {
+        // 不静默失败：apiShoppingAdd 返回 null（云端不可用/写入失败）时用户必须看见
+        Taro.showToast({ title: t('common.saveFailed'), icon: 'none' });
+      }
+    } finally {
+      addingRef.current = false;
+      setAdding(false);
     }
   };
 
@@ -606,8 +617,12 @@ function ShoppingPage() {
           type='digit'
           onInput={(e) => setTargetPrice(e.detail.value)}
         />
-        <View className={styles.addBtn} onClick={addItem}>
-          {t('shopping.add')}
+        <View
+          className={styles.addBtn}
+          style={adding ? { opacity: 0.6 } : undefined}
+          onClick={adding ? undefined : addItem}
+        >
+          {adding ? t('common.adding') : t('shopping.add')}
         </View>
       </View>
 

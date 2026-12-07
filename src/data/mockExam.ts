@@ -223,6 +223,62 @@ export interface MockExamSession {
 }
 
 const SESSION_KEY = 'mock-exam-session';
+const DRAFT_KEY = 'mock-exam-draft';
+
+/**
+ * 2026-12-07 A3：本地组卷模式的作答草稿（按卷 id 存）。
+ *
+ * 为什么不能复用 SESSION_KEY：那是**交卷后**给成绩单用的完整会话；
+ * 草稿是「还没交卷、下次继续」的中间态，必须能跨刷新保留，且交卷后要删掉。
+ */
+export interface MockExamDraft {
+  id: string;
+  responses: Record<string, UserResponse>;
+  idx: number;
+  startedAt: number;
+  updatedAt: number;
+}
+
+export function saveMockExamDraft(storage: QuestionBankStorage, draft: MockExamDraft): boolean {
+  try {
+    storage.setStorageSync(DRAFT_KEY, draft);
+    return true;
+  } catch (err) {
+    console.error('[mockExam] draft write failed:', err);
+    return false;
+  }
+}
+
+export function loadMockExamDraft(storage: QuestionBankStorage, id: string): MockExamDraft | null {
+  try {
+    const raw = storage.getStorageSync(DRAFT_KEY);
+    if (!raw || typeof raw !== 'object') return null;
+    const d = raw as MockExamDraft;
+    if (!d || d.id !== id || !d.responses || typeof d.responses !== 'object') return null;
+    return {
+      id: d.id,
+      responses: d.responses,
+      idx: Number.isFinite(d.idx) && d.idx >= 0 ? Math.floor(d.idx) : 0,
+      startedAt: Number.isFinite(d.startedAt) ? Number(d.startedAt) : Date.now(),
+      updatedAt: Number.isFinite(d.updatedAt) ? Number(d.updatedAt) : Date.now()
+    };
+  } catch (err) {
+    console.error('[mockExam] draft read failed:', err);
+    return null;
+  }
+}
+
+export function clearMockExamDraft(storage: QuestionBankStorage, id?: string): void {
+  try {
+    if (id) {
+      const d = loadMockExamDraft(storage, id);
+      if (!d) return;
+    }
+    storage.setStorageSync(DRAFT_KEY, null);
+  } catch (err) {
+    console.error('[mockExam] draft clear failed:', err);
+  }
+}
 
 export function saveMockExamSession(storage: QuestionBankStorage, session: MockExamSession): void {
   storage.setStorageSync(SESSION_KEY, session);

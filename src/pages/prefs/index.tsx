@@ -384,20 +384,32 @@ function PrefsPage() {
   const [hotSources, setHotSources] = useState<{ name: string; count: number }[]>([]);
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const [disabledSources, setDisabledSources] = useState<string[]>(() => readDisabledSources());
+  /** 2026-12-07 B2：来源清单也是三态，空数组不再直接渲染成「一片空白」 */
+  const [sourcesState, setSourcesState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [sourcesRetry, setSourcesRetry] = useState(0);
   useEffect(() => {
     let cancelled = false;
     // 2026-11-03（J9）：热点页筛选条的「来源 ⚙」带 ?focus=sources 进来时，直接展开来源面板。
     if (Taro.getCurrentInstance()?.router?.params?.focus === 'sources') setSourcesOpen(true);
+    setSourcesState('loading');
     getHotspotPayload()
       .then((p) => {
-        if (cancelled || !p) return;
+        if (cancelled) return;
+        if (!p) {
+          setSourcesState('error');
+          return;
+        }
         setHotSources((p.sources || []).filter((s) => s && s.name).map((s) => ({ name: s.name, count: s.count || 0 })));
+        setSourcesState('ready');
       })
-      .catch((err) => console.warn('[prefs] load hotspot sources failed:', err));
+      .catch((err) => {
+        console.warn('[prefs] load hotspot sources failed:', err);
+        if (!cancelled) setSourcesState('error');
+      });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [sourcesRetry]);
   const handleToggleSource = (name: string, enabled: boolean) => {
     const res = setSourceEnabled(name, enabled, hotSources.map((s) => s.name));
     if (!res.ok) {
@@ -538,8 +550,24 @@ function PrefsPage() {
           </>,
           () => setSourcesOpen((v) => !v)
         )}
-        {sourcesOpen
-          ? hotSources.map((s) => (
+        {sourcesOpen ? (
+          sourcesState === 'loading' ? (
+            <View className={styles.row}>
+              <Text className={styles.platformHint}>{t('prefs.sourcesLoading')}</Text>
+            </View>
+          ) : sourcesState === 'error' ? (
+            <View className={styles.row}>
+              <Text className={styles.platformHint}>{t('prefs.sourcesError')} · {t('prefs.sourcesErrorHint')}</Text>
+              <Text className={styles.valueText} onClick={() => setSourcesRetry((n) => n + 1)}>
+                {t('prefs.sourcesRetry')}
+              </Text>
+            </View>
+          ) : hotSources.length === 0 ? (
+            <View className={styles.row}>
+              <Text className={styles.platformHint}>{t('prefs.sourcesEmpty')}</Text>
+            </View>
+          ) : (
+            hotSources.map((s) => (
               <View key={s.name} className={styles.row}>
                 <Text className={styles.rowLabel}>{s.name}</Text>
                 <Text className={styles.valueText}>{t('prefs.sourcesCount').replace('{n}', String(s.count))}</Text>
@@ -550,7 +578,8 @@ function PrefsPage() {
                 />
               </View>
             ))
-          : null}
+          )
+        ) : null}
         {/* 天气城市：手动兜底，拒绝定位不再等于「永远是北京」。
             文案复用既有的 sync.key.user-city（'所在城市' / 'City'），不新增 i18n 键。 */}
         {renderRow(

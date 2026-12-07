@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+﻿#!/usr/bin/env node
 /**
  * verify-sport-integrity.mjs —— 运动模块「诚实边界与口径一致性」门禁（2026-12-02）。
  *
@@ -494,9 +494,9 @@ if (app) {
   const pageSrc = fs.readFileSync(path.join(SRC, 'pages', 'sport', 'index.tsx'), 'utf8');
   const callSites = pageSrc.split('buildRunRecord(').length - 1;
   t(
-    'SI-1g 页面有**两条**落库路径，且都调用 buildRunRecord（各一次）',
-    callSites === 2,
-    `buildRunRecord( 出现 ${callSites} 次（应为 2：显式结束 + 卸载残段）`
+    'SI-1g 显式结束/返回/卸载残段共用**一个** buildRunRecord 调用点',
+    callSites === 1,
+    `buildRunRecord( 出现 ${callSites} 次（应为 1：统一收尾函数）`
   );
   t(
     'SI-1h 落库时传了 pausedAt（否则残段路径会漏扣进行中的暂停）',
@@ -774,12 +774,19 @@ if (app) {
     '找不到 foregroundHint 的渲染'
   );
 
-  const visStart = sportPageSrc.indexOf("addEventListener('visibilitychange'");
+  // 2026-12-07：页面新增了「每 5 秒落进行中草稿」的 visibilitychange 监听，
+  // 它排在「切后台 ≥10 秒告警」之前。断言必须取**告警块**（含 hiddenAtRef），
+  // 不能取页面里第一个 visibilitychange —— 否则扫到的是落盘块，永远看不到 10 秒阈值。
+  const visStart = sportPageSrc.indexOf('hiddenAtRef');
   const visBlockStart = sportPageSrc.lastIndexOf('useEffect(', visStart);
-  const visBlock = visStart > 0 && visBlockStart > 0 ? sportPageSrc.slice(visBlockStart, visStart) : '';
+  const visBlockEnd = sportPageSrc.indexOf('}, [recording, t]);', visStart);
+  const visBlock =
+    visStart > 0 && visBlockStart > 0 && visBlockEnd > visStart
+      ? sportPageSrc.slice(visBlockStart, visBlockEnd)
+      : '';
   t(
     'SI-5d 真监听 visibilitychange（锁屏只触发它，不触发 Taro 页面生命周期）',
-    visStart > 0,
+    sportPageSrc.includes("addEventListener('visibilitychange'"),
     '找不到 visibilitychange 监听'
   );
   t(

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View, Text, ScrollView } from '@tarojs/components';
 import classnames from 'classnames';
 import { useT } from '@/store/language';
@@ -23,7 +23,7 @@ export interface PlanProposalCardProps {
   /** 现有日程：换时段后重跑冲突检测用（缺省时空数组，仅不刷新冲突标记） */
   existing?: ScheduleEvent[];
   /** 批准：回调选中的 events（已按勾选 + 时间过滤） */
-  onApprove: (events: PlanApplyEvent[], proposal: PlanProposal) => void;
+  onApprove: (events: PlanApplyEvent[], proposal: PlanProposal) => void | Promise<void>;
   /** 放弃本次方案（不写库） */
   onAbandon: () => void;
   /** 是否显示「放弃」按钮（inbox 内可隐藏） */
@@ -40,6 +40,9 @@ function PlanProposalCard({
 }: PlanProposalCardProps) {
   const t = useT();
   const [p, setP] = useState<PlanProposal>(proposal);
+  /** 2026-12-07 B5：批准进行中。ref 守同一 tick 连点，state 只负责按钮文案/禁用。 */
+  const [approving, setApproving] = useState(false);
+  const approvingRef = useRef(false);
 
   // 父级传入新方案时同步（如再次对话产生新 proposal）
   useEffect(() => {
@@ -50,16 +53,32 @@ function PlanProposalCard({
   const checked = checkedCount(p);
   const approvable = canApprove(p);
 
-  const handleToggle = (key: string) => setP((prev) => toggleItemChecked(prev, key));
-  const handleOpen = (key: string) => setP((prev) => toggleCandidatesOpen(prev, key));
+  const handleToggle = (key: string) => {
+    if (approvingRef.current) return;
+    setP((prev) => toggleItemChecked(prev, key));
+  };
+  const handleOpen = (key: string) => {
+    if (approvingRef.current) return;
+    setP((prev) => toggleCandidatesOpen(prev, key));
+  };
   // 换时段后必须带上 existing 重跑冲突检测，否则 ⚠️/✅ 标记不会刷新
-  const handlePick = (key: string, candidate: SlotCandidate) =>
+  const handlePick = (key: string, candidate: SlotCandidate) => {
+    if (approvingRef.current) return;
     setP((prev) => selectCandidate(prev, key, candidate, existing));
+  };
 
-  const approve = (all: boolean) => {
+  const approve = async (all: boolean) => {
+    if (approvingRef.current) return;
     const src = all ? setAllChecked(p, true) : p;
     const { events } = applyProposal(src);
-    onApprove(events, src);
+    approvingRef.current = true;
+    setApproving(true);
+    try {
+      await onApprove(events, src);
+    } finally {
+      approvingRef.current = false;
+      setApproving(false);
+    }
   };
 
   return (
@@ -162,16 +181,22 @@ function PlanProposalCard({
         ) : null}
         <View className={styles.approveBtns}>
           <View
-            className={classnames(styles.approveBtn, !approvable && styles.approveDisabled)}
-            onClick={() => approvable && approve(true)}
+            className={classnames(styles.approveBtn, (!approvable || approving) && styles.approveDisabled)}
+            style={approving ? { opacity: 0.6 } : undefined}
+            onClick={!approvable || approving ? undefined : () => void approve(true)}
           >
-            <Text className={styles.approveText}>{t('plan.approveAll', { n: total })}</Text>
+            <Text className={styles.approveText}>
+              {approving ? t('plan.approving') : t('plan.approveAll', { n: total })}
+            </Text>
           </View>
           <View
-            className={classnames(styles.approveBtn, styles.approveSec, !approvable && styles.approveDisabled)}
-            onClick={() => approvable && approve(false)}
+            className={classnames(styles.approveBtn, styles.approveSec, (!approvable || approving) && styles.approveDisabled)}
+            style={approving ? { opacity: 0.6 } : undefined}
+            onClick={!approvable || approving ? undefined : () => void approve(false)}
           >
-            <Text className={styles.approveText}>{t('plan.approveChecked', { n: checked })}</Text>
+            <Text className={styles.approveText}>
+              {approving ? t('plan.approving') : t('plan.approveChecked', { n: checked })}
+            </Text>
           </View>
         </View>
       </View>
