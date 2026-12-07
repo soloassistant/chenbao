@@ -193,6 +193,16 @@ const Taro = {
   reLaunch: () => Promise.resolve(),
   navigateBack: () => Promise.resolve(),
   showToast: () => Promise.resolve(),
+  // 2026-12-07 A3：交卷/离开现在都会先 showModal 确认；桩自动点「确认」，
+  // 让本门禁继续验证「确认后的落库与成绩页」，确认弹窗本身另由浏览器两态用例覆盖。
+  showModal: (opt) => {
+    globalThis.__MODALS__ = globalThis.__MODALS__ || [];
+    globalThis.__MODALS__.push(opt || {});
+    const res = { confirm: true, cancel: false };
+    // 页面用的是 success 回调（不是 await 返回值）；桩两路都走，避免只测到一半
+    if (opt && typeof opt.success === 'function') opt.success(res);
+    return Promise.resolve(res);
+  },
   getCurrentPages: () => []
 };
 export const useRouter = () => ({ params: globalThis.__ROUTER__ || {} });
