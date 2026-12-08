@@ -143,7 +143,10 @@ export const useState = (v) => [typeof v === 'function' ? v() : v, () => {}];
 export const useCallback = (fn) => fn;
 export const useMemo = (fn) => fn();
 export const useEffect = () => {};
-export default { useState, useCallback, useMemo, useEffect };
+/* 2026-12-08：shopping 页面已引入 useRef，桩缺它会让「编译求值购物页价格解析」恒红
+   （改前基线：pass=56 fail=1，失败原因就是这个 —— 门禁自身的桩过期，不是产品坏了）。 */
+export const useRef = (v) => ({ current: typeof v === 'function' ? v() : v });
+export default { useState, useCallback, useMemo, useEffect, useRef };
 `;
 
 const STYLE_STUB = `export default {};`;
