@@ -28,8 +28,12 @@ export interface SpotCheck {
   crossSourceHits?: number;
 }
 
-/** verified 三档 + 两个「不进正常列表」的结果 */
-export type VerifiedState = '双源' | '单源' | '未核验' | '失效';
+/** verified 档位：
+ *  双源 = 主链+备用链都打开且 3/3 同题号题干一致；
+ *  部分双源 = 两源都打开但只对上 2/3（单列一档，不许混进「双源」）；
+ *  单源 = 只有一个可复核来源；
+ *  未核验 / 失效 = 不进正常列表。 */
+export type VerifiedState = '双源' | '部分双源' | '单源' | '未核验' | '失效';
 
 export interface RealPaper {
   id: string;
@@ -46,7 +50,10 @@ export interface RealPaper {
   httpStatus: number;
   verified: VerifiedState;
   verifiedBy: string[];
-  verifiedAt: string;
+  /** 最近一次**通过**核验的时间；没通过就是 null（不拿生成时间冒充核验时间） */
+  verifiedAt: string | null;
+  /** 页面上可见的题块数（题号绑定后数出来的）。页面只渲染 3 题也能过抽查，但要把这个数摊开 */
+  qCount?: number;
   spotCheck?: SpotCheck;
   backupUrls: string[];
   backupName: string;
@@ -74,7 +81,7 @@ export function isDead(p: RealPaper): boolean {
 export function isListed(p: RealPaper): boolean {
   if (isDead(p)) return false;
   if (p.spotCheck && p.spotCheck.result !== 'pass') return false;
-  return p.verified === '双源' || p.verified === '单源';
+  return p.verified === '双源' || p.verified === '部分双源' || p.verified === '单源';
 }
 
 /** 主链失效但有备用链接：页面要提示「用备用」 */

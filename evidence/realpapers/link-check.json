@@ -1,1048 +1,1973 @@
 {
-  "checkedAt": "2026-12-08T00:08:32Z",
+  "checkedAt": "2026-12-08T00:56:24Z",
   "counts": {
-    "total": 33,
-    "pass": 24,
+    "total": 62,
+    "pass": 52,
+    "listed": 52,
     "dead": 0,
     "serverError": 0,
     "sampleMiss": 0,
-    "unverified": 9
+    "unverified": 10
   },
   "detail": [
     {
-      "id": "gk-2025-xkb1-chinese",
-      "examSystem": "gaokao",
-      "subject": "语文",
-      "year": 2025,
-      "paperName": "新课标 I 卷",
-      "sourceUrl": "https://gaokaohub.com/paper/2025-xinkebiao-i-chinese.html",
-      "finalUrl": "https://gaokaohub.com/paper/2025-xinkebiao-i-chinese.html",
-      "httpStatus": 200,
-      "bytes": 501670,
-      "title": "2025新高考一卷语文真题及答案解析（登录免费看）｜新课标 I 卷 - GaokaoHub",
-      "qCount": 23,
-      "sampleHits": [
-        {
-          "q": "1",
-          "head": "下列对原文相关内容的理解和分析，正确的一",
-          "found": true
-        },
-        {
-          "q": "12",
-          "head": "下列对材料有关内容的概述，不正确的一项是",
-          "found": true
-        },
-        {
-          "q": "23",
-          "head": "阅读下面的材料，根据要求写作。（60分）",
-          "found": true
-        }
-      ],
+      "id": "gk-2016-xkb1-chinese",
       "verdict": "pass",
-      "backups": [
-        {
-          "url": "https://www.jxew.net/zyxz/gkzt/4937.html",
-          "httpStatus": 200,
-          "ok": true
-        }
-      ],
-      "error": null
-    },
-    {
-      "id": "gk-2024-xkb1-chinese",
-      "examSystem": "gaokao",
-      "subject": "语文",
-      "year": 2024,
-      "paperName": "新课标 I 卷",
-      "sourceUrl": "https://gaokaohub.com/paper/2024-xinkebiao-i-chinese.html",
-      "finalUrl": "https://gaokaohub.com/paper/2024-xinkebiao-i-chinese.html",
       "httpStatus": 200,
-      "bytes": 552757,
-      "title": "2024新高考一卷语文真题及答案解析（登录免费看）｜新课标 I 卷 - GaokaoHub",
-      "qCount": 23,
-      "sampleHits": [
+      "checkedAt": "2026-12-08T00:53:09Z",
+      "qCount": 3,
+      "samples": [
         {
-          "q": "1",
-          "head": "下列对材料相关内容的理解和分析，不正确的",
-          "found": true
-        },
-        {
-          "q": "12",
-          "head": "下列对材料有关内容的概述，不正确的一项是",
-          "found": true
-        },
-        {
-          "q": "23",
-          "head": "随着互联网的普及、人工智能的应用，越来越",
-          "found": true
-        }
-      ],
-      "verdict": "pass",
-      "backups": [
-        {
-          "url": "https://www.jxew.net/zyxz/gkzt/3604.html",
-          "httpStatus": 200,
-          "ok": true
-        }
-      ],
-      "error": null
-    },
-    {
-      "id": "gk-2024-xkb2-chinese",
-      "examSystem": "gaokao",
-      "subject": "语文",
-      "year": 2024,
-      "paperName": "新课标 II 卷",
-      "sourceUrl": "https://gaokaohub.com/paper/2024-xinkebiao-ii-chinese.html",
-      "finalUrl": "https://gaokaohub.com/paper/2024-xinkebiao-ii-chinese.html",
-      "httpStatus": 200,
-      "bytes": 539508,
-      "title": "2024新高考二卷语文真题及答案解析（登录免费看）｜新课标 II 卷 - GaokaoHub",
-      "qCount": 23,
-      "sampleHits": [
-        {
-          "q": "1",
-          "head": "下列对材料一中画横线语句的图解，排序恰当",
-          "found": true
-        },
-        {
-          "q": "12",
-          "head": "下列对材料有关内容的概述，不正确的一项是",
-          "found": true
-        },
-        {
-          "q": "23",
-          "head": "阅读下面的材料，根据要求写作。",
-          "found": true
-        }
-      ],
-      "verdict": "pass",
-      "backups": [
-        {
-          "url": "https://www.jxew.net/zyxz/gkzt/3603.html",
-          "httpStatus": 200,
-          "ok": true
-        }
-      ],
-      "error": null
-    },
-    {
-      "id": "gk-2024-jia-chinese",
-      "examSystem": "gaokao",
-      "subject": "语文",
-      "year": 2024,
-      "paperName": "全国甲卷",
-      "sourceUrl": "https://gaokaohub.com/paper/2024-quanguo-jia-chinese.html",
-      "finalUrl": "https://gaokaohub.com/paper/2024-quanguo-jia-chinese.html",
-      "httpStatus": 200,
-      "bytes": 481010,
-      "title": "2024全国甲卷语文真题及答案解析（登录免费看） - GaokaoHub",
-      "qCount": 20,
-      "sampleHits": [
-        {
-          "q": "1",
-          "head": "下列关于原文内容的理解和分析，不正确的一",
-          "found": true
+          "q": "9",
+          "head": "（3 分）填入下面文段空白处的词语，最恰",
+          "found": true,
+          "reason": "ok"
         },
         {
           "q": "11",
-          "head": "下列对文中加点的词语及相关内容的解说，不",
-          "found": true
-        },
-        {
-          "q": "20",
-          "head": "文中标序号的部分有两处表述不当，请指出其",
-          "found": true
-        }
-      ],
-      "verdict": "pass",
-      "backups": [
-        {
-          "url": "https://www.jxew.net/zyxz/gkzt/3605.html",
-          "httpStatus": 200,
-          "ok": true
-        }
-      ],
-      "error": null
-    },
-    {
-      "id": "gk-2023-xkb1-chinese",
-      "examSystem": "gaokao",
-      "subject": "语文",
-      "year": 2023,
-      "paperName": "新课标 I 卷",
-      "sourceUrl": "https://gaokaohub.com/paper/2023-xinkebiao-i-chinese.html",
-      "finalUrl": "https://gaokaohub.com/paper/2023-xinkebiao-i-chinese.html",
-      "httpStatus": 200,
-      "bytes": 541651,
-      "title": "2023新高考一卷语文真题及答案解析（登录免费看）｜新课标 I 卷 - GaokaoHub",
-      "qCount": 23,
-      "sampleHits": [
-        {
-          "q": "1",
-          "head": "下列对原文相关内容的理解和分析，不正确的",
-          "found": true
+          "head": "（6 分）下面是某校“中华文化体验”计划",
+          "found": true,
+          "reason": "ok"
         },
         {
           "q": "12",
-          "head": "下列对材料有关内容的概述，不正确的一项是",
-          "found": true
-        },
-        {
-          "q": "23",
-          "head": "阅读下面的材料，根据要求写作。",
-          "found": true
+          "head": "（60 分）阅读下面的漫画材料，根据要求",
+          "found": true,
+          "reason": "ok"
         }
       ],
-      "verdict": "pass",
-      "backups": [
-        {
-          "url": "https://www.jxew.net/zyxz/gkzt/2457.html",
-          "httpStatus": 200,
-          "ok": true
-        }
-      ],
-      "error": null
+      "matched": 3,
+      "cross": 0,
+      "backups": [],
+      "error": null,
+      "finalUrl": "https://gaokaohub.com/paper/2016-xinkebiao-i-chinese.html",
+      "title": "2016新课标 I 卷语文真题及答案解析（登录免费看） - GaokaoHub"
     },
     {
-      "id": "gk-2023-xkb2-chinese",
-      "examSystem": "gaokao",
-      "subject": "语文",
-      "year": 2023,
-      "paperName": "新课标 II 卷",
-      "sourceUrl": "https://gaokaohub.com/paper/2023-xinkebiao-ii-chinese.html",
-      "finalUrl": "https://gaokaohub.com/paper/2023-xinkebiao-ii-chinese.html",
+      "id": "gk-2017-xkb1-chinese",
+      "verdict": "unverified",
       "httpStatus": 200,
-      "bytes": 532971,
-      "title": "2023新高考二卷语文真题及答案解析（登录免费看）｜新课标 II 卷 - GaokaoHub",
-      "qCount": 23,
-      "sampleHits": [
+      "checkedAt": "2026-12-08T00:53:11Z",
+      "qCount": 2,
+      "samples": [
         {
-          "q": "1",
-          "head": "下列对材料相关内容的理解和分析，正确的一",
-          "found": true
+          "q": "5",
+          "head": "（11分）（二）古代诗歌阅读。阅读下面这",
+          "found": true,
+          "reason": "ok"
         },
         {
           "q": "12",
-          "head": "下列对材料有关内容的概述，不正确的一项是",
-          "found": true
-        },
-        {
-          "q": "23",
-          "head": "阅读下面的材料，根据要求写作。",
-          "found": true
+          "head": "（60分）阅读下面的材料，根据要求写作。",
+          "found": true,
+          "reason": "ok"
         }
       ],
-      "verdict": "pass",
-      "backups": [
-        {
-          "url": "https://www.jxew.net/zyxz/gkzt/2458.html",
-          "httpStatus": 200,
-          "ok": true
-        }
-      ],
-      "error": null
+      "matched": 2,
+      "cross": 0,
+      "backups": [],
+      "error": null,
+      "finalUrl": "https://gaokaohub.com/paper/2017-xinkebiao-i-chinese.html",
+      "title": "2017新课标 I 卷语文真题及答案解析（登录免费看） - GaokaoHub"
     },
     {
-      "id": "gk-2023-jia-chinese",
-      "examSystem": "gaokao",
-      "subject": "语文",
-      "year": 2023,
-      "paperName": "全国甲卷",
-      "sourceUrl": "https://gaokaohub.com/paper/2023-quanguo-jia-chinese.html",
-      "finalUrl": "https://gaokaohub.com/paper/2023-quanguo-jia-chinese.html",
-      "httpStatus": 200,
-      "bytes": 482703,
-      "title": "2023全国甲卷语文真题及答案解析（登录免费看） - GaokaoHub",
-      "qCount": 22,
-      "sampleHits": [
-        {
-          "q": "1",
-          "head": "下列关于原文内容的理解和分析，正确的一项",
-          "found": true
-        },
-        {
-          "q": "12",
-          "head": "下列对原文有关内容的概述，不正确的一项是",
-          "found": true
-        },
-        {
-          "q": "22",
-          "head": "阅读下面的材料，根据要求写作。",
-          "found": true
-        }
-      ],
+      "id": "gk-2017-xkb1-physics",
       "verdict": "pass",
-      "backups": [
-        {
-          "url": "https://www.jxew.net/zyxz/gkzt/2460.html",
-          "httpStatus": 200,
-          "ok": true
-        }
-      ],
-      "error": null
-    },
-    {
-      "id": "gk-2023-yi-chinese",
-      "examSystem": "gaokao",
-      "subject": "语文",
-      "year": 2023,
-      "paperName": "全国乙卷",
-      "sourceUrl": "https://gaokaohub.com/paper/2023-quanguo-yi-chinese.html",
-      "finalUrl": "https://gaokaohub.com/paper/2023-quanguo-yi-chinese.html",
       "httpStatus": 200,
-      "bytes": 497148,
-      "title": "2023全国乙卷语文真题及答案解析（登录免费看） - GaokaoHub",
-      "qCount": 22,
-      "sampleHits": [
-        {
-          "q": "1",
-          "head": "下列关于原文内容的理解和分析，不正确的一",
-          "found": true
-        },
-        {
-          "q": "12",
-          "head": "下列对原文有关内容的概述，不正确的一项是",
-          "found": true
-        },
-        {
-          "q": "22",
-          "head": "阅读下面的材料，根据要求写作。",
-          "found": true
-        }
-      ],
-      "verdict": "pass",
-      "backups": [
-        {
-          "url": "https://www.jxew.net/zyxz/gkzt/2461.html",
-          "httpStatus": 200,
-          "ok": true
-        }
-      ],
-      "error": null
-    },
-    {
-      "id": "gk-2022-jia-chinese",
-      "examSystem": "gaokao",
-      "subject": "语文",
-      "year": 2022,
-      "paperName": "全国甲卷",
-      "sourceUrl": "https://gaokaohub.com/paper/2022-quanguo-jia-chinese.html",
-      "finalUrl": "https://gaokaohub.com/paper/2022-quanguo-jia-chinese.html",
-      "httpStatus": 200,
-      "bytes": 504575,
-      "title": "2022全国甲卷语文真题及答案解析（登录免费看） - GaokaoHub",
-      "qCount": 22,
-      "sampleHits": [
-        {
-          "q": "1",
-          "head": "下列关于原文内容的理解和分析，正确的一项",
-          "found": true
-        },
-        {
-          "q": "12",
-          "head": "下列对原文有关内容的概述，不正确的一项是",
-          "found": true
-        },
-        {
-          "q": "22",
-          "head": "阅读下面的材料，根据要求写作。《红楼梦》",
-          "found": true
-        }
-      ],
-      "verdict": "pass",
-      "backups": [
-        {
-          "url": "https://www.jxew.net/zyxz/gkzt/1887.html",
-          "httpStatus": 200,
-          "ok": true
-        }
-      ],
-      "error": null
-    },
-    {
-      "id": "gk-2022-xkb1-chinese",
-      "examSystem": "gaokao",
-      "subject": "语文",
-      "year": 2022,
-      "paperName": "新课标 I 卷",
-      "sourceUrl": "https://gaokaohub.com/paper/2022-xinkebiao-i-chinese.html",
-      "finalUrl": "https://gaokaohub.com/paper/2022-xinkebiao-i-chinese.html",
-      "httpStatus": 200,
-      "bytes": 536788,
-      "title": "2022新高考一卷语文真题及答案解析（登录免费看）｜新课标 I 卷 - GaokaoHub",
-      "qCount": 23,
-      "sampleHits": [
-        {
-          "q": "1",
-          "head": "下列对材料相关内容的理解和分析，不正确的",
-          "found": true
-        },
-        {
-          "q": "12",
-          "head": "下列对原文有关内容的概述，不正确的一项是",
-          "found": true
-        },
-        {
-          "q": "23",
-          "head": "阅读下面的材料，根据要求写作。",
-          "found": true
-        }
-      ],
-      "verdict": "pass",
-      "backups": [
-        {
-          "url": "https://www.jxew.net/zyxz/gkzt/1877.html",
-          "httpStatus": 200,
-          "ok": true
-        }
-      ],
-      "error": null
-    },
-    {
-      "id": "gk-2022-xkb2-chinese",
-      "examSystem": "gaokao",
-      "subject": "语文",
-      "year": 2022,
-      "paperName": "新课标 II 卷",
-      "sourceUrl": "https://gaokaohub.com/paper/2022-xinkebiao-ii-chinese.html",
-      "finalUrl": "https://gaokaohub.com/paper/2022-xinkebiao-ii-chinese.html",
-      "httpStatus": 200,
-      "bytes": 528015,
-      "title": "2022新高考二卷语文真题及答案解析（登录免费看）｜新课标 II 卷 - GaokaoHub",
-      "qCount": 23,
-      "sampleHits": [
-        {
-          "q": "1",
-          "head": "下列对材料相关内容的梳理，正确的一项是（",
-          "found": true
-        },
-        {
-          "q": "12",
-          "head": "下列对原文有关内容的概述，不正确的一项是",
-          "found": true
-        },
-        {
-          "q": "23",
-          "head": "阅读下面的材料，根据要求写作。",
-          "found": true
-        }
-      ],
-      "verdict": "pass",
-      "backups": [
-        {
-          "url": "https://www.jxew.net/zyxz/gkzt/1994.html",
-          "httpStatus": 200,
-          "ok": true
-        }
-      ],
-      "error": null
-    },
-    {
-      "id": "gk-2021-yi-chinese",
-      "examSystem": "gaokao",
-      "subject": "语文",
-      "year": 2021,
-      "paperName": "全国乙卷",
-      "sourceUrl": "https://gaokaohub.com/paper/2021-quanguo-yi-chinese.html",
-      "finalUrl": "https://gaokaohub.com/paper/2021-quanguo-yi-chinese.html",
-      "httpStatus": 200,
-      "bytes": 452491,
-      "title": "2021全国乙卷语文真题及答案解析（登录免费看） - GaokaoHub",
-      "qCount": 22,
-      "sampleHits": [
-        {
-          "q": "1",
-          "head": "下列关于原文内容的理解和分析，不正确的一",
-          "found": true
-        },
-        {
-          "q": "12",
-          "head": "下列对原文有关内容的概述，不正确的一项是",
-          "found": true
-        },
-        {
-          "q": "22",
-          "head": "阅读下面的材料，根据要求写作。",
-          "found": true
-        }
-      ],
-      "verdict": "pass",
-      "backups": [
-        {
-          "url": "https://www.jxew.net/zyxz/gkzt/1667.html",
-          "httpStatus": 200,
-          "ok": true
-        }
-      ],
-      "error": null
-    },
-    {
-      "id": "gk-2021-jia-chinese",
-      "examSystem": "gaokao",
-      "subject": "语文",
-      "year": 2021,
-      "paperName": "全国甲卷",
-      "sourceUrl": "https://gaokaohub.com/paper/2021-quanguo-jia-chinese.html",
-      "finalUrl": "https://gaokaohub.com/paper/2021-quanguo-jia-chinese.html",
-      "httpStatus": 200,
-      "bytes": 427740,
-      "title": "2021全国甲卷语文真题及答案解析（登录免费看） - GaokaoHub",
+      "checkedAt": "2026-12-08T00:53:15Z",
       "qCount": 16,
-      "sampleHits": [
+      "samples": [
         {
           "q": "1",
-          "head": "下列关于原文内容的理解和分析，不正确的一",
-          "found": true
+          "head": "（6分）将质量为1.00kg的模型火箭点",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "9",
+          "head": "（5分）某探究小组为了研究小车在桌面上的",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "16",
+          "head": "如图，一玻璃工件的上半部是半径为 $R$",
+          "found": true,
+          "reason": "ok"
+        }
+      ],
+      "matched": 3,
+      "cross": 0,
+      "backups": [],
+      "error": null,
+      "finalUrl": "https://gaokaohub.com/paper/2017-xinkebiao-i-physics.html",
+      "title": "2017新课标 I 卷物理真题及答案解析（登录免费看） - GaokaoHub"
+    },
+    {
+      "id": "gk-2018-xkb1-chinese",
+      "verdict": "pass",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:53:17Z",
+      "qCount": 10,
+      "samples": [
+        {
+          "q": "1",
+          "head": "（9分）阅读下面的文字，完成下列各题。\n",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "6",
+          "head": "（6 分）补写出下列句子中的空缺部分。\n",
+          "found": true,
+          "reason": "ok"
         },
         {
           "q": "10",
-          "head": "下列对文中画波浪线部分的断句，正确的一项",
-          "found": true
-        },
-        {
-          "q": "22",
-          "head": "阅读下面材料，按要求作文。",
-          "found": true
+          "head": "（60 分）阅读下面的材料，根据要求写作",
+          "found": true,
+          "reason": "ok"
         }
       ],
+      "matched": 3,
+      "cross": 0,
+      "backups": [],
+      "error": null,
+      "finalUrl": "https://gaokaohub.com/paper/2018-xinkebiao-i-chinese.html",
+      "title": "2018新课标 I 卷语文真题及答案解析（登录免费看） - GaokaoHub"
+    },
+    {
+      "id": "gk-2019-xkb1-chinese",
       "verdict": "pass",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:53:20Z",
+      "qCount": 10,
+      "samples": [
+        {
+          "q": "1",
+          "head": "（9分）阅读下面的文字，完成下列各题。\n",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "6",
+          "head": "（6分）补写出下列句子中的空缺部分。\n ",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "10",
+          "head": "（60 分）阅读下面的材料，根据要求写作",
+          "found": true,
+          "reason": "ok"
+        }
+      ],
+      "matched": 3,
+      "cross": 0,
+      "backups": [],
+      "error": null,
+      "finalUrl": "https://gaokaohub.com/paper/2019-xinkebiao-i-chinese.html",
+      "title": "2019新课标 I 卷语文真题及答案解析（登录免费看） - GaokaoHub"
+    },
+    {
+      "id": "gk-2020-xkb1-chinese",
+      "verdict": "pass",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:53:23Z",
+      "qCount": 3,
+      "samples": [
+        {
+          "q": "1",
+          "head": "（9 分）阅读下面的文字，完成各题。\n ",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "2",
+          "head": "（12 分）阅读下面的文字，完成各题。\n",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "5",
+          "head": "（9 分）阅读下面这首唐诗，完成各题。\n",
+          "found": true,
+          "reason": "ok"
+        }
+      ],
+      "matched": 3,
+      "cross": 0,
+      "backups": [],
+      "error": null,
+      "finalUrl": "https://gaokaohub.com/paper/2020-xinkebiao-i-chinese.html",
+      "title": "2020新课标 I 卷语文真题及答案解析（登录免费看） - GaokaoHub"
+    },
+    {
+      "id": "gk-2021-jia-chinese",
+      "verdict": "pass",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:53:26Z",
+      "qCount": 16,
+      "samples": [
+        {
+          "q": "1",
+          "head": "下列关于原文内容的理解和分析，不正确的一",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "9",
+          "head": "普希金的临终遗言是理解本文的钥匙，请简要",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "21",
+          "head": "文中画波浪线处使用了拟人的修辞手法，请简",
+          "found": true,
+          "reason": "ok"
+        }
+      ],
+      "matched": 3,
+      "cross": 3,
       "backups": [
         {
           "url": "https://www.jxew.net/zyxz/gkzt/1668.html",
           "httpStatus": 200,
-          "ok": true
+          "checkedAt": "2026-12-08T00:53:27Z"
         }
       ],
-      "error": null
-    },
-    {
-      "id": "gk-2021-xkb2-chinese",
-      "examSystem": "gaokao",
-      "subject": "语文",
-      "year": 2021,
-      "paperName": "新课标 II 卷",
-      "sourceUrl": "https://gaokaohub.com/paper/2021-xinkebiao-ii-chinese.html",
-      "finalUrl": "https://gaokaohub.com/paper/2021-xinkebiao-ii-chinese.html",
-      "httpStatus": 200,
-      "bytes": 383494,
-      "title": "2021新高考二卷语文真题及答案解析（登录免费看）｜新课标 II 卷 - GaokaoHub",
-      "qCount": 11,
-      "sampleHits": [
-        {
-          "q": "1",
-          "head": "下列对原文内容的理解和分析，正确的一项是",
-          "found": true
-        },
-        {
-          "q": "6",
-          "head": "下列对文本一相关内容和艺术特色的分析鉴赏",
-          "found": true
-        },
-        {
-          "q": "23",
-          "head": "阅读下面的材料，根据要求写作。",
-          "found": true
-        }
-      ],
-      "verdict": "pass",
-      "backups": [
-        {
-          "url": "https://www.jxew.net/zyxz/gkzt/1666.html",
-          "httpStatus": 200,
-          "ok": true
-        }
-      ],
-      "error": null
+      "error": null,
+      "finalUrl": "https://gaokaohub.com/paper/2021-quanguo-jia-chinese.html",
+      "title": "2021全国甲卷语文真题及答案解析（登录免费看） - GaokaoHub"
     },
     {
       "id": "gk-2021-xkb1-chinese",
-      "examSystem": "gaokao",
-      "subject": "语文",
-      "year": 2021,
-      "paperName": "新课标 I 卷",
-      "sourceUrl": "https://gaokaohub.com/paper/2021-xinkebiao-i-chinese.html",
-      "finalUrl": "https://gaokaohub.com/paper/2021-xinkebiao-i-chinese.html",
+      "verdict": "pass",
       "httpStatus": 200,
-      "bytes": 557480,
-      "title": "2021新高考一卷语文真题及答案解析（登录免费看）｜新课标 I 卷 - GaokaoHub",
+      "checkedAt": "2026-12-08T00:53:29Z",
       "qCount": 23,
-      "sampleHits": [
+      "samples": [
         {
           "q": "1",
           "head": "下列对材料相关内容的理解和分析，不正确的",
-          "found": true
+          "found": true,
+          "reason": "ok"
         },
         {
-          "q": "12",
-          "head": "下列对原文有关内容的概述，不正确的一项是",
-          "found": true
+          "q": "11",
+          "head": "下列对文中加点词语的相关内容的解说，不正",
+          "found": true,
+          "reason": "ok"
         },
         {
-          "q": "23",
-          "head": "1917年4月，毛泽东在《新青年》发表《",
-          "found": true
+          "q": "22",
+          "head": "请在文中横线处补写恰当的语句，使整段文字",
+          "found": true,
+          "reason": "ok"
         }
       ],
-      "verdict": "pass",
+      "matched": 3,
+      "cross": 3,
       "backups": [
         {
           "url": "https://www.jxew.net/zyxz/gkzt/1665.html",
           "httpStatus": 200,
-          "ok": true
+          "checkedAt": "2026-12-08T00:53:31Z"
         }
       ],
-      "error": null
+      "error": null,
+      "finalUrl": "https://gaokaohub.com/paper/2021-xinkebiao-i-chinese.html",
+      "title": "2021新高考一卷语文真题及答案解析（登录免费看）｜新课标 I 卷 - GaokaoHub"
     },
     {
-      "id": "gk-2024-xkb1-math",
-      "examSystem": "gaokao",
-      "subject": "数学",
-      "year": 2024,
-      "paperName": "新课标 I 卷",
-      "sourceUrl": "https://gaokaohub.com/paper/2024-xinkebiao-i-math-32369.html",
-      "finalUrl": "https://gaokaohub.com/paper/2024-xinkebiao-i-math-32369.html",
+      "id": "gk-2021-xkb2-chinese",
+      "verdict": "pass",
       "httpStatus": 200,
-      "bytes": 491875,
-      "title": "2024新高考一卷数学真题及答案解析（登录免费看）｜新课标 I 卷 - GaokaoHub",
-      "qCount": 19,
-      "sampleHits": [
+      "checkedAt": "2026-12-08T00:53:32Z",
+      "qCount": 11,
+      "samples": [
         {
           "q": "1",
-          "head": "已知集合 $A=\\left\\{x \\mi",
-          "found": true
+          "head": "下列对原文内容的理解和分析，正确的一项是",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "6",
+          "head": "下列对文本一相关内容和艺术特色的分析鉴赏",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "20",
+          "head": "文中画波浪线的句子有语病，下列修改最恰当",
+          "found": true,
+          "reason": "ok"
+        }
+      ],
+      "matched": 3,
+      "cross": 3,
+      "backups": [
+        {
+          "url": "https://www.jxew.net/zyxz/gkzt/1666.html",
+          "httpStatus": 200,
+          "checkedAt": "2026-12-08T00:53:34Z"
+        }
+      ],
+      "error": null,
+      "finalUrl": "https://gaokaohub.com/paper/2021-xinkebiao-ii-chinese.html",
+      "title": "2021新高考二卷语文真题及答案解析（登录免费看）｜新课标 II 卷 - GaokaoHub"
+    },
+    {
+      "id": "gk-2021-yi-chinese",
+      "verdict": "pass",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:53:35Z",
+      "qCount": 22,
+      "samples": [
+        {
+          "q": "1",
+          "head": "下列关于原文内容的理解和分析，不正确的一",
+          "found": true,
+          "reason": "ok"
         },
         {
           "q": "10",
-          "head": "设函数 $f ( x ) = ( x -",
-          "found": true
+          "head": "下列对文中画波浪线部分的断句，正确的一项",
+          "found": true,
+          "reason": "ok"
         },
         {
-          "q": "19",
-          "head": "设 $m$ 为正整数，数列 $a_{1}",
-          "found": true
+          "q": "21",
+          "head": "简述第二自然段的主要内容。要求使用包含因",
+          "found": true,
+          "reason": "ok"
         }
       ],
-      "verdict": "pass",
-      "backups": [],
-      "error": null
+      "matched": 3,
+      "cross": 3,
+      "backups": [
+        {
+          "url": "https://www.jxew.net/zyxz/gkzt/1667.html",
+          "httpStatus": 200,
+          "checkedAt": "2026-12-08T00:53:37Z"
+        }
+      ],
+      "error": null,
+      "finalUrl": "https://gaokaohub.com/paper/2021-quanguo-yi-chinese.html",
+      "title": "2021全国乙卷语文真题及答案解析（登录免费看） - GaokaoHub"
     },
     {
-      "id": "gk-2024-xkb2-math",
-      "examSystem": "gaokao",
-      "subject": "数学",
-      "year": 2024,
-      "paperName": "新课标 II 卷",
-      "sourceUrl": "https://gaokaohub.com/paper/2024-xinkebiao-ii-math-01133.html",
-      "finalUrl": "https://gaokaohub.com/paper/2024-xinkebiao-ii-math-01133.html",
+      "id": "gk-2022-jia-chinese",
+      "verdict": "pass",
       "httpStatus": 200,
-      "bytes": 493666,
-      "title": "2024新高考二卷数学真题及答案解析（登录免费看）｜新课标 II 卷 - GaokaoHub",
-      "qCount": 19,
-      "sampleHits": [
+      "checkedAt": "2026-12-08T00:53:38Z",
+      "qCount": 22,
+      "samples": [
+        {
+          "q": "4",
+          "head": "下列对材料相关内容的梳理，不正确的一项是",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "12",
+          "head": "下列对原文有关内容的概述，不正确的一项是",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "21",
+          "head": "下列选项中，加点的词语和文中“槐蝉”所用",
+          "found": true,
+          "reason": "ok"
+        }
+      ],
+      "matched": 3,
+      "cross": 3,
+      "backups": [
+        {
+          "url": "https://www.jxew.net/zyxz/gkzt/1887.html",
+          "httpStatus": 200,
+          "checkedAt": "2026-12-08T00:53:40Z"
+        }
+      ],
+      "error": null,
+      "finalUrl": "https://gaokaohub.com/paper/2022-quanguo-jia-chinese.html",
+      "title": "2022全国甲卷语文真题及答案解析（登录免费看） - GaokaoHub"
+    },
+    {
+      "id": "gk-2022-xkb1-chinese",
+      "verdict": "pass",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:53:42Z",
+      "qCount": 23,
+      "samples": [
+        {
+          "q": "5",
+          "head": "如何推动中国古典诗论的“创造性转化、创新",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "12",
+          "head": "下列对原文有关内容的概述，不正确的一项是",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "22",
+          "head": "请在文中横线处补写恰当的语句，使整段文字",
+          "found": true,
+          "reason": "ok"
+        }
+      ],
+      "matched": 3,
+      "cross": 3,
+      "backups": [
+        {
+          "url": "https://www.jxew.net/zyxz/gkzt/1877.html",
+          "httpStatus": 200,
+          "checkedAt": "2026-12-08T00:53:43Z"
+        }
+      ],
+      "error": null,
+      "finalUrl": "https://gaokaohub.com/paper/2022-xinkebiao-i-chinese.html",
+      "title": "2022新高考一卷语文真题及答案解析（登录免费看）｜新课标 I 卷 - GaokaoHub"
+    },
+    {
+      "id": "gk-2022-xkb2-chinese",
+      "verdict": "pass",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:53:45Z",
+      "qCount": 23,
+      "samples": [
         {
           "q": "1",
-          "head": "已知 $z=-1-\\mathrm{i}$",
-          "found": true
+          "head": "下列对材料相关内容的梳理，正确的一项是（",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "9",
+          "head": "本文的童趣往往通过细节体现出来，请指出三",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "22",
+          "head": "文中画波浪线的部分除了比拟以外还使用了哪",
+          "found": true,
+          "reason": "ok"
+        }
+      ],
+      "matched": 3,
+      "cross": 3,
+      "backups": [
+        {
+          "url": "https://www.jxew.net/zyxz/gkzt/1994.html",
+          "httpStatus": 200,
+          "checkedAt": "2026-12-08T00:53:47Z"
+        }
+      ],
+      "error": null,
+      "finalUrl": "https://gaokaohub.com/paper/2022-xinkebiao-ii-chinese.html",
+      "title": "2022新高考二卷语文真题及答案解析（登录免费看）｜新课标 II 卷 - GaokaoHub"
+    },
+    {
+      "id": "gk-2023-jia-chinese",
+      "verdict": "pass",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:53:48Z",
+      "qCount": 22,
+      "samples": [
+        {
+          "q": "1",
+          "head": "下列关于原文内容的理解和分析，正确的一项",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "11",
+          "head": "下列对文中加点的词语及相关内容的解说，不",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "21",
+          "head": "星球小学邀请你给学生讲解成语。请从下列三",
+          "found": true,
+          "reason": "ok"
+        }
+      ],
+      "matched": 3,
+      "cross": 3,
+      "backups": [
+        {
+          "url": "https://www.jxew.net/zyxz/gkzt/2460.html",
+          "httpStatus": 200,
+          "checkedAt": "2026-12-08T00:53:50Z"
+        }
+      ],
+      "error": null,
+      "finalUrl": "https://gaokaohub.com/paper/2023-quanguo-jia-chinese.html",
+      "title": "2023全国甲卷语文真题及答案解析（登录免费看） - GaokaoHub"
+    },
+    {
+      "id": "gk-2023-xkb1-chinese",
+      "verdict": "pass",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:53:51Z",
+      "qCount": 23,
+      "samples": [
+        {
+          "q": "1",
+          "head": "下列对原文相关内容的理解和分析，不正确的",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "11",
+          "head": "下列对材料中加点的词语及相关内容的解说，",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "21",
+          "head": "对文学作品来说，标点标示的停顿，有时很有",
+          "found": true,
+          "reason": "ok"
+        }
+      ],
+      "matched": 3,
+      "cross": 3,
+      "backups": [
+        {
+          "url": "https://www.jxew.net/zyxz/gkzt/2457.html",
+          "httpStatus": 200,
+          "checkedAt": "2026-12-08T00:53:53Z"
+        }
+      ],
+      "error": null,
+      "finalUrl": "https://gaokaohub.com/paper/2023-xinkebiao-i-chinese.html",
+      "title": "2023新高考一卷语文真题及答案解析（登录免费看）｜新课标 I 卷 - GaokaoHub"
+    },
+    {
+      "id": "gk-2023-xkb2-chinese",
+      "verdict": "pass",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:53:54Z",
+      "qCount": 23,
+      "samples": [
+        {
+          "q": "1",
+          "head": "下列对材料相关内容的理解和分析，正确的一",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "11",
+          "head": "下列对材料中加点的词语及相关内容的解说，",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "22",
+          "head": "文中画波浪线的部分有语病，请进行修改，使",
+          "found": true,
+          "reason": "ok"
+        }
+      ],
+      "matched": 3,
+      "cross": 3,
+      "backups": [
+        {
+          "url": "https://www.jxew.net/zyxz/gkzt/2458.html",
+          "httpStatus": 200,
+          "checkedAt": "2026-12-08T00:53:58Z"
+        }
+      ],
+      "error": null,
+      "finalUrl": "https://gaokaohub.com/paper/2023-xinkebiao-ii-chinese.html",
+      "title": "2023新高考二卷语文真题及答案解析（登录免费看）｜新课标 II 卷 - GaokaoHub"
+    },
+    {
+      "id": "gk-2023-yi-chinese",
+      "verdict": "pass",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:54:00Z",
+      "qCount": 22,
+      "samples": [
+        {
+          "q": "1",
+          "head": "下列关于原文内容的理解和分析，不正确的一",
+          "found": true,
+          "reason": "ok"
         },
         {
           "q": "10",
-          "head": "抛物线 $C\\colon y^{2}=4",
-          "found": true
+          "head": "文中画波浪线的部分有三处需要断句，请用铅",
+          "found": true,
+          "reason": "ok"
         },
         {
-          "q": "19",
-          "head": "已知双曲线 $C: x^2 - y^2 ",
-          "found": true
+          "q": "21",
+          "head": "文中画波浪线的部分表述烦琐，请删除冗余词",
+          "found": true,
+          "reason": "ok"
         }
       ],
+      "matched": 3,
+      "cross": 3,
+      "backups": [
+        {
+          "url": "https://www.jxew.net/zyxz/gkzt/2461.html",
+          "httpStatus": 200,
+          "checkedAt": "2026-12-08T00:54:02Z"
+        }
+      ],
+      "error": null,
+      "finalUrl": "https://gaokaohub.com/paper/2023-quanguo-yi-chinese.html",
+      "title": "2023全国乙卷语文真题及答案解析（登录免费看） - GaokaoHub"
+    },
+    {
+      "id": "gk-2024-jia-chinese",
       "verdict": "pass",
-      "backups": [],
-      "error": null
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:54:03Z",
+      "qCount": 20,
+      "samples": [
+        {
+          "q": "1",
+          "head": "下列关于原文内容的理解和分析，不正确的一",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "9",
+          "head": "乌乡霜降夜，作者“感觉到生命与节气之间发",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "20",
+          "head": "文中标序号的部分有两处表述不当，请指出其",
+          "found": true,
+          "reason": "ok"
+        }
+      ],
+      "matched": 3,
+      "cross": 3,
+      "backups": [
+        {
+          "url": "https://www.jxew.net/zyxz/gkzt/3605.html",
+          "httpStatus": 200,
+          "checkedAt": "2026-12-08T00:54:05Z"
+        }
+      ],
+      "error": null,
+      "finalUrl": "https://gaokaohub.com/paper/2024-quanguo-jia-chinese.html",
+      "title": "2024全国甲卷语文真题及答案解析（登录免费看） - GaokaoHub"
     },
     {
       "id": "gk-2024-jia-limath",
-      "examSystem": "gaokao",
-      "subject": "数学",
-      "year": 2024,
-      "paperName": "全国甲卷（理科数学）",
-      "sourceUrl": "https://gaokaohub.com/paper/2024-quanguo-jia-li-math.html",
-      "finalUrl": "https://gaokaohub.com/paper/2024-quanguo-jia-li-math.html",
+      "verdict": "pass",
       "httpStatus": 200,
-      "bytes": 682588,
-      "title": "2024全国甲卷数学真题及答案解析（登录免费看） 理科 - GaokaoHub",
+      "checkedAt": "2026-12-08T00:54:07Z",
       "qCount": 23,
-      "sampleHits": [
+      "samples": [
         {
           "q": "1",
           "head": "设 $z=5+\\mathrm{i}$ ，",
-          "found": true
+          "found": true,
+          "reason": "ok"
         },
         {
           "q": "12",
           "head": "已知 $b$ 是 $a, c$ 的等差中",
-          "found": true
+          "found": true,
+          "reason": "ok"
         },
         {
           "q": "23",
           "head": "实数 $a, b$ 满足 $a+b \\g",
-          "found": true
+          "found": true,
+          "reason": "ok"
         }
       ],
-      "verdict": "pass",
+      "matched": 3,
+      "cross": 0,
       "backups": [],
-      "error": null
+      "error": null,
+      "finalUrl": "https://gaokaohub.com/paper/2024-quanguo-jia-li-math.html",
+      "title": "2024全国甲卷数学真题及答案解析（登录免费看） 理科 - GaokaoHub"
+    },
+    {
+      "id": "gk-2024-xkb1-chinese",
+      "verdict": "pass",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:54:09Z",
+      "qCount": 23,
+      "samples": [
+        {
+          "q": "2",
+          "head": "根据材料内容，下列说法不正确的一项是（）",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "12",
+          "head": "下列对材料有关内容的概述，不正确的一项是",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "22",
+          "head": "文中画波浪线的“恢复疲劳”，有人说不合逻",
+          "found": true,
+          "reason": "ok"
+        }
+      ],
+      "matched": 3,
+      "cross": 3,
+      "backups": [
+        {
+          "url": "https://www.jxew.net/zyxz/gkzt/3604.html",
+          "httpStatus": 200,
+          "checkedAt": "2026-12-08T00:54:11Z"
+        }
+      ],
+      "error": null,
+      "finalUrl": "https://gaokaohub.com/paper/2024-xinkebiao-i-chinese.html",
+      "title": "2024新高考一卷语文真题及答案解析（登录免费看）｜新课标 I 卷 - GaokaoHub"
+    },
+    {
+      "id": "gk-2024-xkb1-math",
+      "verdict": "pass",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:54:13Z",
+      "qCount": 19,
+      "samples": [
+        {
+          "q": "1",
+          "head": "已知集合 $A=\\left\\{x \\mi",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "10",
+          "head": "设函数 $f ( x ) = ( x -",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "19",
+          "head": "设 $m$ 为正整数，数列 $a_{1}",
+          "found": true,
+          "reason": "ok"
+        }
+      ],
+      "matched": 3,
+      "cross": 0,
+      "backups": [],
+      "error": null,
+      "finalUrl": "https://gaokaohub.com/paper/2024-xinkebiao-i-math-32369.html",
+      "title": "2024新高考一卷数学真题及答案解析（登录免费看）｜新课标 I 卷 - GaokaoHub"
     },
     {
       "id": "gk-2024-xkb1-physics",
-      "examSystem": "gaokao",
-      "subject": "物理",
-      "year": 2024,
-      "paperName": "新课标 I 卷",
-      "sourceUrl": "https://gaokaohub.com/paper/2024-xinkebiao-i-physics.html",
-      "finalUrl": "https://gaokaohub.com/paper/2024-xinkebiao-i-physics.html",
+      "verdict": "pass",
       "httpStatus": 200,
-      "bytes": 420816,
-      "title": "2024新高考一卷物理真题及答案解析（登录免费看）｜新课标 I 卷 - GaokaoHub",
+      "checkedAt": "2026-12-08T00:54:16Z",
       "qCount": 13,
-      "sampleHits": [
+      "samples": [
         {
           "q": "1",
           "head": "一质点做直线运动，下列描述其位移 $x$",
-          "found": true
+          "found": true,
+          "reason": "ok"
         },
         {
           "q": "7",
           "head": "电动汽车制动时可利用车轮转动将其动能转换",
-          "found": true
+          "found": true,
+          "reason": "ok"
         },
         {
           "q": "13",
           "head": "一质量为 $m$ 、电荷量为 $q(q>",
-          "found": true
+          "found": true,
+          "reason": "ok"
         }
       ],
-      "verdict": "pass",
+      "matched": 3,
+      "cross": 0,
       "backups": [],
-      "error": null
+      "error": null,
+      "finalUrl": "https://gaokaohub.com/paper/2024-xinkebiao-i-physics.html",
+      "title": "2024新高考一卷物理真题及答案解析（登录免费看）｜新课标 I 卷 - GaokaoHub"
     },
     {
-      "id": "ig-0625-31-on25",
-      "examSystem": "igcse",
-      "subject": "物理 0625",
-      "year": 2025,
-      "paperName": "0625/31 Paper 3 Theory (Core)",
-      "sourceUrl": "https://dynamicpapers.com/paper/2015/09/0625_w25_qp_31",
-      "finalUrl": "https://dynamicpapers.com/paper/2015/09/0625_w25_qp_31",
+      "id": "gk-2024-xkb2-chinese",
+      "verdict": "pass",
       "httpStatus": 200,
-      "bytes": 419844,
-      "title": "0625/31/O/N/25 Question Paper – Physics Oct/Nov 2025 Paper 31 – IGCSE Past Papers",
-      "qCount": 0,
-      "sampleHits": [
+      "checkedAt": "2026-12-08T00:54:19Z",
+      "qCount": 23,
+      "samples": [
         {
           "q": "1",
-          "head": "Fig. 1.1 shows the d",
-          "found": true
+          "head": "下列对材料一中画横线语句的图解，排序恰当",
+          "found": true,
+          "reason": "ok"
         },
         {
-          "q": "4",
-          "head": "Fig. 4.1 shows a stu",
-          "found": true
+          "q": "11",
+          "head": "下列对材料中加点的词语及相关内容的解说，",
+          "found": true,
+          "reason": "ok"
         },
         {
-          "q": "7",
-          "head": "(a) A student has si",
-          "found": true
+          "q": "22",
+          "head": "下列句子中的“相信”与文中加点的“相信”",
+          "found": true,
+          "reason": "ok"
         }
       ],
-      "verdict": "pass",
-      "backups": [],
-      "error": null
-    },
-    {
-      "id": "ig-0625-32-on24",
-      "examSystem": "igcse",
-      "subject": "物理 0625",
-      "year": 2024,
-      "paperName": "0625/32 Paper 3 Theory (Core)",
-      "sourceUrl": "https://dynamicpapers.com/paper/2015/09/0625_w24_qp_32",
-      "finalUrl": "https://dynamicpapers.com/paper/2015/09/0625_w24_qp_32",
-      "httpStatus": 200,
-      "bytes": 421576,
-      "title": "0625/32/O/N/24 Question Paper – Physics Oct/Nov 2024 Paper 32 – IGCSE Past Papers",
-      "qCount": 0,
-      "sampleHits": [
+      "matched": 3,
+      "cross": 3,
+      "backups": [
         {
-          "q": "1",
-          "head": "Fig. 1.1 shows the d",
-          "found": true
-        },
-        {
-          "q": "4",
-          "head": "(a) Energy stored in",
-          "found": true
-        },
-        {
-          "q": "7",
-          "head": "(a) The direction of",
-          "found": true
+          "url": "https://www.jxew.net/zyxz/gkzt/3603.html",
+          "httpStatus": 200,
+          "checkedAt": "2026-12-08T00:54:20Z"
         }
       ],
-      "verdict": "pass",
-      "backups": [],
-      "error": null
+      "error": null,
+      "finalUrl": "https://gaokaohub.com/paper/2024-xinkebiao-ii-chinese.html",
+      "title": "2024新高考二卷语文真题及答案解析（登录免费看）｜新课标 II 卷 - GaokaoHub"
     },
     {
-      "id": "al-9709-32-on24",
-      "examSystem": "alevel",
-      "subject": "数学 9709",
-      "year": 2024,
-      "paperName": "9709/32 Paper 3 Pure Mathematics 3",
-      "sourceUrl": "https://dynamicpapers.com/paper/2015/09/9709_w24_qp_32",
-      "finalUrl": "https://dynamicpapers.com/paper/2015/09/9709_w24_qp_32",
+      "id": "gk-2024-xkb2-math",
+      "verdict": "pass",
       "httpStatus": 200,
-      "bytes": 416125,
-      "title": "9709/32/O/N/24 Question Paper – Maths Oct/Nov 2024 Paper 32 – A Level Past Papers",
-      "qCount": 0,
-      "sampleHits": [
+      "checkedAt": "2026-12-08T00:54:22Z",
+      "qCount": 19,
+      "samples": [
         {
           "q": "1",
-          "head": "Expand (9 - 3x) 2 in",
-          "found": true
+          "head": "已知 $z=-1-\\mathrm{i}$",
+          "found": true,
+          "reason": "ok"
         },
         {
-          "q": "5",
-          "head": "(a) The complex numb",
-          "found": true
+          "q": "10",
+          "head": "抛物线 $C\\colon y^{2}=4",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "19",
+          "head": "已知双曲线 $C: x^2 - y^2 ",
+          "found": true,
+          "reason": "ok"
+        }
+      ],
+      "matched": 3,
+      "cross": 0,
+      "backups": [],
+      "error": null,
+      "finalUrl": "https://gaokaohub.com/paper/2024-xinkebiao-ii-math-01133.html",
+      "title": "2024新高考二卷数学真题及答案解析（登录免费看）｜新课标 II 卷 - GaokaoHub"
+    },
+    {
+      "id": "gk-2025-xkb1-chinese",
+      "verdict": "pass",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:54:25Z",
+      "qCount": 23,
+      "samples": [
+        {
+          "q": "1",
+          "head": "下列对原文相关内容的理解和分析，正确的一",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "13",
+          "head": "把材料中画横线的句子翻译成现代汉语。（8",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "23",
+          "head": "阅读下面的材料，根据要求写作。（60分）",
+          "found": true,
+          "reason": "ok"
+        }
+      ],
+      "matched": 3,
+      "cross": 3,
+      "backups": [
+        {
+          "url": "https://www.jxew.net/zyxz/gkzt/4937.html",
+          "httpStatus": 200,
+          "checkedAt": "2026-12-08T00:54:26Z"
+        }
+      ],
+      "error": null,
+      "finalUrl": "https://gaokaohub.com/paper/2025-xinkebiao-i-chinese.html",
+      "title": "2025新高考一卷语文真题及答案解析（登录免费看）｜新课标 I 卷 - GaokaoHub"
+    },
+    {
+      "id": "gk-2026-xkb1-chinese",
+      "verdict": "pass",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:54:29Z",
+      "qCount": 22,
+      "samples": [
+        {
+          "q": "1",
+          "head": "下列对材料相关内容的理解和分析，不正确的",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "12",
+          "head": "下列对材料有关内容的概述，不正确的一项是",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "22",
+          "head": "阅读下面的材料，根据要求写作(60分)\n",
+          "found": true,
+          "reason": "ok"
+        }
+      ],
+      "matched": 3,
+      "cross": 0,
+      "backups": [],
+      "error": null,
+      "finalUrl": "https://gaokaohub.com/paper/2026-xinkebiao-i-chinese.html",
+      "title": "2026新高考一卷语文真题及答案解析（登录免费看）｜新课标 I 卷 - GaokaoHub"
+    },
+    {
+      "id": "zk-2019-changzhou",
+      "verdict": "pass",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:54:31Z",
+      "qCount": 21,
+      "samples": [
+        {
+          "q": "1",
+          "head": "试题共三部分， 6 页，计 21 题。总",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "11",
+          "head": "本文的题目有什么妙处？请简要分析。（ 3",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "21",
+          "head": "设身处地，站在“他人”的角度思考问题，是",
+          "found": true,
+          "reason": "ok"
+        }
+      ],
+      "matched": 3,
+      "cross": 0,
+      "backups": [],
+      "error": null,
+      "finalUrl": "https://jky.czedu.cn/html/article5615304.html",
+      "title": "2019年常州市中考语文试题和答案-语文 - 常州市教育科学研究院"
+    },
+    {
+      "id": "zk-2020-shanghai",
+      "verdict": "pass",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:54:33Z",
+      "qCount": 22,
+      "samples": [
+        {
+          "q": "1",
+          "head": "本试卷共26题。",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "12",
+          "head": "下列对文章的分析和理解，正确的一项是( ",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "22",
+          "head": "题目：有一种甜 要求：⑴写一篇600字左",
+          "found": true,
+          "reason": "ok"
+        }
+      ],
+      "matched": 3,
+      "cross": 0,
+      "backups": [],
+      "error": null,
+      "finalUrl": "https://www.ddwk123.cn/archives/198758",
+      "title": "2020年各科中考真题2020年上海市中考语文试题（教师版含解析） - 花好月圆形考网"
+    },
+    {
+      "id": "zk-2021-guangdong",
+      "verdict": "pass",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:54:36Z",
+      "qCount": 22,
+      "samples": [
+        {
+          "q": "1",
+          "head": "默写古诗文。 （1）青青子衿，_____",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "12",
+          "head": "下列对上述材料的理解分析，不正确的一项是",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "22",
+          "head": "讽刺是《儒林外史》突出的艺术特色，请以伊",
+          "found": true,
+          "reason": "ok"
+        }
+      ],
+      "matched": 3,
+      "cross": 0,
+      "backups": [],
+      "error": null,
+      "finalUrl": "https://zy.21cnjy.com/9514665",
+      "title": "广东省2021年中考语文试题真题试卷（word版，含解析）_21世纪教育网-二一教育"
+    },
+    {
+      "id": "zk-2024-guangan-chinese",
+      "verdict": "unverified",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:54:38Z",
+      "qCount": 10,
+      "samples": [],
+      "matched": 0,
+      "cross": 0,
+      "backups": [],
+      "error": null,
+      "finalUrl": "https://www.chujuan.cn/paper/view-5320664.shtml",
+      "title": "【中考真题】四川省广安市2024年中考语文真题试卷-在线组卷"
+    },
+    {
+      "id": "zk-2024-guangdong-chinese",
+      "verdict": "unverified",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:54:40Z",
+      "qCount": 8,
+      "samples": [],
+      "matched": 0,
+      "cross": 0,
+      "backups": [],
+      "error": null,
+      "finalUrl": "https://www.chujuan.cn/paper/view-5342504.shtml",
+      "title": "【中考真题】广东省2024年中考语文真题试卷-在线组卷"
+    },
+    {
+      "id": "zk-2024-guizhou-math",
+      "verdict": "unverified",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:54:42Z",
+      "qCount": 25,
+      "samples": [],
+      "matched": 0,
+      "cross": 0,
+      "backups": [],
+      "error": null,
+      "finalUrl": "https://tiku.zujuan.com/map/paper-5333921.shtml",
+      "title": "贵州省2024年中考数学试卷-在线组卷题库"
+    },
+    {
+      "id": "zk-2024-hebei-math",
+      "verdict": "unverified",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:54:43Z",
+      "qCount": 2,
+      "samples": [],
+      "matched": 0,
+      "cross": 0,
+      "backups": [],
+      "error": null,
+      "finalUrl": "https://zujuan.21cnjy.com/paper/view/5333538",
+      "title": "河北省2024年中考数学试卷"
+    },
+    {
+      "id": "zk-2024-mudanjiang-math",
+      "verdict": "unverified",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:54:45Z",
+      "qCount": 27,
+      "samples": [],
+      "matched": 0,
+      "cross": 0,
+      "backups": [],
+      "error": null,
+      "finalUrl": "https://www.chujuan.cn/paper/view-5344634.shtml",
+      "title": "黑龙江省牡丹江市2024年中考数学试卷-在线组卷"
+    },
+    {
+      "id": "zk-2024-qiqihar-math",
+      "verdict": "unverified",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:54:47Z",
+      "qCount": 4,
+      "samples": [],
+      "matched": 0,
+      "cross": 0,
+      "backups": [],
+      "error": null,
+      "finalUrl": "https://www.chujuan.cn/paper/view-5341599.shtml",
+      "title": "黑龙江省齐齐哈尔市2024年中考数学试卷-在线组卷"
+    },
+    {
+      "id": "zk-2024-shanxi-chinese",
+      "verdict": "unverified",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:54:49Z",
+      "qCount": 9,
+      "samples": [],
+      "matched": 0,
+      "cross": 0,
+      "backups": [],
+      "error": null,
+      "finalUrl": "https://www.chujuan.cn/paper/view-5330880.shtml",
+      "title": "【中考真题】山西省2024年中考语文真题试卷-在线组卷"
+    },
+    {
+      "id": "zk-2025-luzhou",
+      "verdict": "pass",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:54:51Z",
+      "qCount": 24,
+      "samples": [
+        {
+          "q": "1",
+          "head": "本试题共8页，全卷满分120分，考试时间",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "13",
+          "head": "下列说法与上述材料内容相符的一项（ ） ",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "24",
+          "head": "阅读下面的材料，按要求写作。 中文指中国",
+          "found": true,
+          "reason": "ok"
+        }
+      ],
+      "matched": 3,
+      "cross": 0,
+      "backups": [],
+      "error": null,
+      "finalUrl": "https://zy.21cnjy.com/23218332",
+      "title": "2025年四川省泸州市中考语文真题(原卷版+解析版)_21世纪教育网-二一教育"
+    },
+    {
+      "id": "ig-0625-2016",
+      "verdict": "pass",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:54:52Z",
+      "qCount": 7,
+      "samples": [
+        {
+          "q": "1",
+          "head": "A student investigat",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "6",
+          "head": "Fig. 6.1 shows the r",
+          "found": true,
+          "reason": "ok"
         },
         {
           "q": "9",
-          "head": "With respect to the ",
-          "found": true
+          "head": "(a) The resistance o",
+          "found": true,
+          "reason": "ok"
         }
       ],
-      "verdict": "pass",
+      "matched": 3,
+      "cross": 0,
       "backups": [],
-      "error": null
+      "error": null,
+      "finalUrl": "https://dynamicpapers.com/paper/2026/12/0625_s16_qp_32/",
+      "title": "0625/32/M/J/16 Question Paper – Physics May/June 2016 Paper 32 &#8211; IGCSE Past Papers"
     },
     {
-      "id": "al-9709-52-on24",
-      "examSystem": "alevel",
-      "subject": "数学 9709",
-      "year": 2024,
-      "paperName": "9709/52 Paper 5 Probability & Statistics 2",
-      "sourceUrl": "https://dynamicpapers.com/paper/2015/09/9709_w24_qp_52",
-      "finalUrl": "https://dynamicpapers.com/paper/2015/09/9709_w24_qp_52",
+      "id": "ig-0625-2017",
+      "verdict": "pass",
       "httpStatus": 200,
-      "bytes": 413487,
-      "title": "9709/52/O/N/24 Question Paper – Maths Oct/Nov 2024 Paper 52 – A Level Past Papers",
-      "qCount": 0,
-      "sampleHits": [
+      "checkedAt": "2026-12-08T00:54:56Z",
+      "qCount": 9,
+      "samples": [
         {
           "q": "1",
-          "head": "At a college, the st",
-          "found": true
+          "head": "Fig. 1.1 shows stude",
+          "found": true,
+          "reason": "ok"
         },
         {
+          "q": "5",
+          "head": "(a) A potato snack p",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "9",
+          "head": "Fig. 9.1 shows a cur",
+          "found": true,
+          "reason": "ok"
+        }
+      ],
+      "matched": 3,
+      "cross": 0,
+      "backups": [],
+      "error": null,
+      "finalUrl": "https://dynamicpapers.com/paper/2026/12/0625_s17_qp_32/",
+      "title": "0625/32/M/J/17 Question Paper – Physics May/June 2017 Paper 32 &#8211; IGCSE Past Papers"
+    },
+    {
+      "id": "ig-0625-2018",
+      "verdict": "pass",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:55:02Z",
+      "qCount": 9,
+      "samples": [
+        {
+          "q": "1",
+          "head": "Fig. 1.1 shows the s",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "5",
+          "head": "Fig. 5.1 represents ",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "9",
+          "head": "(a) Fig. 9.1 shows a",
+          "found": true,
+          "reason": "ok"
+        }
+      ],
+      "matched": 3,
+      "cross": 0,
+      "backups": [],
+      "error": null,
+      "finalUrl": "https://dynamicpapers.com/paper/2026/12/0625_s18_qp_32/",
+      "title": "0625/32/M/J/18 Question Paper – Physics May/June 2018 Paper 32 &#8211; IGCSE Past Papers"
+    },
+    {
+      "id": "ig-0625-2019",
+      "verdict": "pass",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:55:07Z",
+      "qCount": 9,
+      "samples": [
+        {
+          "q": "1",
+          "head": "A student moves a mo",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "5",
+          "head": "(a) A nuclear power ",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "9",
+          "head": "Fig. 9.1 shows a pla",
+          "found": true,
+          "reason": "ok"
+        }
+      ],
+      "matched": 3,
+      "cross": 0,
+      "backups": [],
+      "error": null,
+      "finalUrl": "https://dynamicpapers.com/paper/2026/12/0625_s19_qp_32/",
+      "title": "0625/32/M/J/19 Question Paper – Physics May/June 2019 Paper 32 &#8211; IGCSE Past Papers"
+    },
+    {
+      "id": "ig-0625-2020",
+      "verdict": "pass",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:55:12Z",
+      "qCount": 9,
+      "samples": [
+        {
+          "q": "1",
+          "head": "Some students observ",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "5",
+          "head": "Fig. 5.1 shows a ray",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "9",
+          "head": "Some students plot t",
+          "found": true,
+          "reason": "ok"
+        }
+      ],
+      "matched": 3,
+      "cross": 0,
+      "backups": [],
+      "error": null,
+      "finalUrl": "https://dynamicpapers.com/paper/2026/12/0625_s20_qp_32/",
+      "title": "0625/32/M/J/20 Question Paper – Physics May/June 2020 Paper 32 &#8211; IGCSE Past Papers"
+    },
+    {
+      "id": "ig-0625-2021",
+      "verdict": "pass",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:55:16Z",
+      "qCount": 9,
+      "samples": [
+        {
+          "q": "1",
+          "head": "Fig. 1.1 shows the c",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "5",
+          "head": "www.dynamicpapers.co",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "9",
+          "head": "(a) Fig. 9.1 shows a",
+          "found": true,
+          "reason": "ok"
+        }
+      ],
+      "matched": 3,
+      "cross": 0,
+      "backups": [],
+      "error": null,
+      "finalUrl": "https://dynamicpapers.com/paper/2015/09/0625_s21_qp_32",
+      "title": "0625/32/M/J/21 Question Paper – Physics May/June 2021 Paper 32 &#8211; IGCSE Past Papers"
+    },
+    {
+      "id": "ig-0625-2022",
+      "verdict": "pass",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:55:20Z",
+      "qCount": 4,
+      "samples": [
+        {
+          "q": "1",
+          "head": "A student investigat",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "8",
+          "head": "(a) A student has a ",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "9",
+          "head": "A student has a batt",
+          "found": true,
+          "reason": "ok"
+        }
+      ],
+      "matched": 3,
+      "cross": 0,
+      "backups": [],
+      "error": null,
+      "finalUrl": "https://dynamicpapers.com/paper/2015/09/0625_s22_qp_32",
+      "title": "0625/32/M/J/22 Question Paper – Physics May/June 2022 Paper 32 &#8211; IGCSE Past Papers"
+    },
+    {
+      "id": "ig-0620-42-mj23",
+      "verdict": "unverified",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:55:24Z",
+      "qCount": 3,
+      "samples": [],
+      "matched": 0,
+      "cross": 0,
+      "backups": [],
+      "error": null,
+      "finalUrl": "https://dynamicpapers.com/paper/2015/09/0620_s23_qp_42",
+      "title": "0620/42/M/J/23 Question Paper – Chemistry May/June 2023 Paper 42 &#8211; IGCSE Past Papers"
+    },
+    {
+      "id": "ig-0625-2023",
+      "verdict": "pass",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:55:27Z",
+      "qCount": 4,
+      "samples": [
+        {
+          "q": "1",
+          "head": "A student measures t",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "8",
+          "head": "X T 6\n4\n2\n0 Y\n0 10 2",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "9",
+          "head": "www.dynamicpapers.co",
+          "found": true,
+          "reason": "ok"
+        }
+      ],
+      "matched": 3,
+      "cross": 0,
+      "backups": [],
+      "error": null,
+      "finalUrl": "https://dynamicpapers.com/paper/2015/09/0625_s23_qp_32",
+      "title": "0625/32/M/J/23 Question Paper – Physics May/June 2023 Paper 32 &#8211; IGCSE Past Papers"
+    },
+    {
+      "id": "ig-0625-2024",
+      "verdict": "pass",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:55:30Z",
+      "qCount": 16,
+      "samples": [
+        {
+          "q": "1",
+          "head": "DO NOT WRITE IN THIS",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "9",
+          "head": "6 , A student studie",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "16",
+          "head": "Permission to reprod",
+          "found": true,
+          "reason": "ok"
+        }
+      ],
+      "matched": 3,
+      "cross": 0,
+      "backups": [],
+      "error": null,
+      "finalUrl": "https://dynamicpapers.com/paper/2015/09/0625_s24_qp_32",
+      "title": "0625/32/M/J/24 Question Paper – Physics May/June 2024 Paper 32 &#8211; IGCSE Past Papers"
+    },
+    {
+      "id": "ig-0625-2025",
+      "verdict": "pass",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:55:33Z",
+      "qCount": 16,
+      "samples": [
+        {
+          "q": "1",
+          "head": "(a) Fig. 1.1 shows t",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "9",
+          "head": ", (b) A student demo",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "16",
+          "head": "Scientists use the B",
+          "found": true,
+          "reason": "ok"
+        }
+      ],
+      "matched": 3,
+      "cross": 0,
+      "backups": [],
+      "error": null,
+      "finalUrl": "https://dynamicpapers.com/paper/2015/09/0625_s25_qp_32",
+      "title": "0625/32/M/J/25 Question Paper – Physics May/June 2025 Paper 32 &#8211; IGCSE Past Papers"
+    },
+    {
+      "id": "ig-0625-2026",
+      "verdict": "pass",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:55:37Z",
+      "qCount": 14,
+      "samples": [
+        {
+          "q": "1",
+          "head": "(a) Figure 1.1 shows",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "10",
+          "head": "DO NOT WRITE IN THIS",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "16",
+          "head": "Permission to reprod",
+          "found": true,
+          "reason": "ok"
+        }
+      ],
+      "matched": 3,
+      "cross": 0,
+      "backups": [],
+      "error": null,
+      "finalUrl": "https://dynamicpapers.com/paper/2015/09/0625%20Physics%20June%202026%20Question%20Paper%20%2032/",
+      "title": "0625/32/M/J/26 Question paper – Cambridge IGCSE Physics Paper 32 May/June 2026 &#8211; IGCSE Past Pa"
+    },
+    {
+      "id": "al-9709-2016",
+      "verdict": "pass",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:55:41Z",
+      "qCount": 7,
+      "samples": [
+        {
           "q": "4",
-          "head": "The heights, in metr",
-          "found": true
+          "head": "Use logarithms to so",
+          "found": true,
+          "reason": "ok"
         },
         {
           "q": "7",
-          "head": "In a game, players a",
-          "found": true
+          "head": "dx\n= x sin 21,\nd1 (i",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "10",
+          "head": "(a) Showing all nece",
+          "found": true,
+          "reason": "ok"
         }
       ],
-      "verdict": "pass",
+      "matched": 3,
+      "cross": 0,
       "backups": [],
-      "error": null
+      "error": null,
+      "finalUrl": "https://dynamicpapers.com/paper/2015/09/9709_s16_qp_32",
+      "title": "9709/32/M/J/16 Question Paper – Maths May/June 2016 Paper 32 &#8211; A Level Past Papers"
+    },
+    {
+      "id": "al-9709-2017",
+      "verdict": "pass",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:55:44Z",
+      "qCount": 10,
+      "samples": [
+        {
+          "q": "1",
+          "head": "Solve the equation l",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "6",
+          "head": "Throughout this ques",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "10",
+          "head": "y\nM O p 1\n40 x The d",
+          "found": true,
+          "reason": "ok"
+        }
+      ],
+      "matched": 3,
+      "cross": 0,
+      "backups": [],
+      "error": null,
+      "finalUrl": "https://dynamicpapers.com/paper/2015/09/9709_s17_qp_32",
+      "title": "9709/32/M/J/17 Question Paper – Maths May/June 2017 Paper 32 &#8211; A Level Past Papers"
+    },
+    {
+      "id": "al-9709-2018",
+      "verdict": "pass",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:55:46Z",
+      "qCount": 10,
+      "samples": [
+        {
+          "q": "1",
+          "head": "Showing all necessar",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "6",
+          "head": "A\na 1 rad B a\nC The ",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "10",
+          "head": "Two lines l and m ha",
+          "found": true,
+          "reason": "ok"
+        }
+      ],
+      "matched": 3,
+      "cross": 0,
+      "backups": [],
+      "error": null,
+      "finalUrl": "https://dynamicpapers.com/paper/2015/09/9709_s18_qp_32",
+      "title": "9709/32/M/J/18 Question Paper – Maths May/June 2018 Paper 32 &#8211; A Level Past Papers"
+    },
+    {
+      "id": "al-9709-2019",
+      "verdict": "pass",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:55:49Z",
+      "qCount": 10,
+      "samples": [
+        {
+          "q": "1",
+          "head": "Find the coefficient",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "6",
+          "head": "A\nx rad\nC B r\nO\nIn t",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "10",
+          "head": "y R O 1\n20 x M\nThe d",
+          "found": true,
+          "reason": "ok"
+        }
+      ],
+      "matched": 3,
+      "cross": 0,
+      "backups": [],
+      "error": null,
+      "finalUrl": "https://dynamicpapers.com/paper/2015/09/9709_s19_qp_32",
+      "title": "9709/32/M/J/19 Question Paper – Maths May/June 2019 Paper 32 &#8211; A Level Past Papers"
+    },
+    {
+      "id": "al-9709-2020",
+      "verdict": "pass",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:55:53Z",
+      "qCount": 9,
+      "samples": [
+        {
+          "q": "1",
+          "head": "Find the quotient an",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "6",
+          "head": "y\nM O\nThe diagram sh",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "10",
+          "head": "−−¿\nWith respect to ",
+          "found": true,
+          "reason": "ok"
+        }
+      ],
+      "matched": 3,
+      "cross": 0,
+      "backups": [],
+      "error": null,
+      "finalUrl": "https://dynamicpapers.com/paper/2015/09/9709_s20_qp_32",
+      "title": "9709/32/M/J/20 Question Paper – Maths May/June 2020 Paper 32 &#8211; A Level Past Papers"
+    },
+    {
+      "id": "al-9709-2021",
+      "verdict": "pass",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:55:56Z",
+      "qCount": 11,
+      "samples": [
+        {
+          "q": "1",
+          "head": "Solve the inequality",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "6",
+          "head": "(a) Prove that cosec",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "11",
+          "head": "−−¿\nWith respect to ",
+          "found": true,
+          "reason": "ok"
+        }
+      ],
+      "matched": 3,
+      "cross": 0,
+      "backups": [],
+      "error": null,
+      "finalUrl": "https://dynamicpapers.com/paper/2015/09/9709_s21_qp_32",
+      "title": "9709/32/M/J/21 Question Paper – Maths May/June 2021 Paper 32 &#8211; A Level Past Papers"
+    },
+    {
+      "id": "al-9709-2022",
+      "verdict": "pass",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:55:59Z",
+      "qCount": 10,
+      "samples": [
+        {
+          "q": "1",
+          "head": "Solve the equation l",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "6",
+          "head": "The variables x and ",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "10",
+          "head": "The complex number −",
+          "found": true,
+          "reason": "ok"
+        }
+      ],
+      "matched": 3,
+      "cross": 0,
+      "backups": [],
+      "error": null,
+      "finalUrl": "https://dynamicpapers.com/paper/2015/09/9709_s22_qp_32",
+      "title": "9709/32/M/J/22 Question Paper – Maths May/June 2022 Paper 32 &#8211; A Level Past Papers"
+    },
+    {
+      "id": "al-9709-2023",
+      "verdict": "pass",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:56:02Z",
+      "qCount": 11,
+      "samples": [
+        {
+          "q": "1",
+          "head": "Solve the inequality",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "6",
+          "head": "The equation cot 21 ",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "11",
+          "head": "The points A and B h",
+          "found": true,
+          "reason": "ok"
+        }
+      ],
+      "matched": 3,
+      "cross": 0,
+      "backups": [],
+      "error": null,
+      "finalUrl": "https://dynamicpapers.com/paper/2015/09/9709_s23_qp_32",
+      "title": "9709/32/M/J/23 Question Paper – Maths May/June 2023 Paper 32 &#8211; A Level Past Papers"
+    },
+    {
+      "id": "al-9701-22-on24",
+      "verdict": "unverified",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:56:07Z",
+      "qCount": 6,
+      "samples": [],
+      "matched": 0,
+      "cross": 0,
+      "backups": [],
+      "error": null,
+      "finalUrl": "https://dynamicpapers.com/paper/2015/09/9701_w24_qp_22",
+      "title": "9701/22/O/N/24 Question Paper – Chemistry Oct/Nov 2024 Paper 22 &#8211; A Level Past Papers"
     },
     {
       "id": "al-9702-42-on24",
-      "examSystem": "alevel",
-      "subject": "物理 9702",
-      "year": 2024,
-      "paperName": "9702/42 Paper 4 A Level Structured Questions",
-      "sourceUrl": "https://dynamicpapers.com/paper/2015/09/9702_w24_qp_42",
-      "finalUrl": "https://dynamicpapers.com/paper/2015/09/9702_w24_qp_42",
+      "verdict": "pass",
       "httpStatus": 200,
-      "bytes": 425973,
-      "title": "9702/42/O/N/24 Question Paper – Physics Oct/Nov 2024 Paper 42 – A Level Past Papers",
-      "qCount": 0,
-      "sampleHits": [
+      "checkedAt": "2026-12-08T00:56:11Z",
+      "qCount": 9,
+      "samples": [
         {
           "q": "1",
           "head": "A metal wheel consis",
-          "found": true
-        },
-        {
-          "q": "3",
-          "head": "(a) Define specific ",
-          "found": true
+          "found": true,
+          "reason": "ok"
         },
         {
           "q": "5",
           "head": "Fig. 5.1 shows a pen",
-          "found": true
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "9",
+          "head": "Electrons in a vacuu",
+          "found": true,
+          "reason": "ok"
         }
       ],
+      "matched": 3,
+      "cross": 0,
+      "backups": [],
+      "error": null,
+      "finalUrl": "https://dynamicpapers.com/paper/2015/09/9702_w24_qp_42",
+      "title": "9702/42/O/N/24 Question Paper – Physics Oct/Nov 2024 Paper 42 &#8211; A Level Past Papers"
+    },
+    {
+      "id": "al-9709-2024",
       "verdict": "pass",
+      "httpStatus": 200,
+      "checkedAt": "2026-12-08T00:56:15Z",
+      "qCount": 9,
+      "samples": [
+        {
+          "q": "1",
+          "head": "www.dynamicpapers.co",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "5",
+          "head": "www.dynamicpapers.co",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "9",
+          "head": "www.dynamicpapers.co",
+          "found": true,
+          "reason": "ok"
+        }
+      ],
+      "matched": 3,
+      "cross": 0,
       "backups": [],
-      "error": null
+      "error": null,
+      "finalUrl": "https://dynamicpapers.com/paper/2015/09/9709_s24_qp_32",
+      "title": "9709/32/M/J/24 Question Paper – Maths May/June 2024 Paper 32 &#8211; A Level Past Papers"
     },
     {
-      "id": "zk-2024-shanxi-chinese",
-      "examSystem": "zhongkao",
-      "subject": "语文",
-      "year": 2024,
-      "paperName": "山西省卷",
-      "sourceUrl": "https://www.zujuan.com/paper/view-5330880.shtml",
-      "finalUrl": "https://www.chujuan.cn/paper/view-5330880.shtml",
+      "id": "al-9709-2025",
+      "verdict": "pass",
       "httpStatus": 200,
-      "bytes": 167585,
-      "title": "【中考真题】山西省2024年中考语文真题试卷-在线组卷",
-      "qCount": 2,
-      "sampleHits": [],
-      "verdict": "unverified",
+      "checkedAt": "2026-12-08T00:56:19Z",
+      "qCount": 8,
+      "samples": [
+        {
+          "q": "1",
+          "head": "Solve the equation e",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "6",
+          "head": ", (a) By sketching a",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "9",
+          "head": "With respect to the ",
+          "found": true,
+          "reason": "ok"
+        }
+      ],
+      "matched": 3,
+      "cross": 0,
       "backups": [],
-      "error": null
+      "error": null,
+      "finalUrl": "https://dynamicpapers.com/paper/2015/09/9709_s25_qp_32",
+      "title": "9709/32/M/J/25 Question Paper – Maths May/June 2025 Paper 32 &#8211; A Level Past Papers"
     },
     {
-      "id": "zk-2024-guangdong-chinese",
-      "examSystem": "zhongkao",
-      "subject": "语文",
-      "year": 2024,
-      "paperName": "广东省卷",
-      "sourceUrl": "https://www.zujuan.com/paper/view-5342504.shtml",
-      "finalUrl": "https://www.chujuan.cn/paper/view-5342504.shtml",
+      "id": "al-9709-2026",
+      "verdict": "pass",
       "httpStatus": 200,
-      "bytes": 161463,
-      "title": "【中考真题】广东省2024年中考语文真题试卷-在线组卷",
-      "qCount": 2,
-      "sampleHits": [],
-      "verdict": "unverified",
+      "checkedAt": "2026-12-08T00:56:22Z",
+      "qCount": 9,
+      "samples": [
+        {
+          "q": "1",
+          "head": "Find the quotient an",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "5",
+          "head": "The parametric equat",
+          "found": true,
+          "reason": "ok"
+        },
+        {
+          "q": "9",
+          "head": "4\n3\nThe points A and",
+          "found": true,
+          "reason": "ok"
+        }
+      ],
+      "matched": 3,
+      "cross": 0,
       "backups": [],
-      "error": null
-    },
-    {
-      "id": "zk-2024-mudanjiang-math",
-      "examSystem": "zhongkao",
-      "subject": "数学",
-      "year": 2024,
-      "paperName": "黑龙江省牡丹江市卷",
-      "sourceUrl": "https://www.zujuan.com/paper/view-5344634.shtml",
-      "finalUrl": "https://www.chujuan.cn/paper/view-5344634.shtml",
-      "httpStatus": 200,
-      "bytes": 235013,
-      "title": "黑龙江省牡丹江市2024年中考数学试卷-在线组卷",
-      "qCount": 2,
-      "sampleHits": [],
-      "verdict": "unverified",
-      "backups": [],
-      "error": null
-    },
-    {
-      "id": "zk-2024-qiqihar-math",
-      "examSystem": "zhongkao",
-      "subject": "数学",
-      "year": 2024,
-      "paperName": "黑龙江省齐齐哈尔市卷",
-      "sourceUrl": "https://www.zujuan.com/paper/view-5341599.shtml",
-      "finalUrl": "https://www.chujuan.cn/paper/view-5341599.shtml",
-      "httpStatus": 200,
-      "bytes": 237635,
-      "title": "黑龙江省齐齐哈尔市2024年中考数学试卷-在线组卷",
-      "qCount": 2,
-      "sampleHits": [],
-      "verdict": "unverified",
-      "backups": [],
-      "error": null
-    },
-    {
-      "id": "zk-2024-guizhou-math",
-      "examSystem": "zhongkao",
-      "subject": "数学",
-      "year": 2024,
-      "paperName": "贵州省卷",
-      "sourceUrl": "https://tiku.zujuan.com/map/paper-5333921.shtml",
-      "finalUrl": "https://tiku.zujuan.com/map/paper-5333921.shtml",
-      "httpStatus": 200,
-      "bytes": 73131,
-      "title": "贵州省2024年中考数学试卷-在线组卷题库",
-      "qCount": 24,
-      "sampleHits": [],
-      "verdict": "unverified",
-      "backups": [],
-      "error": null
-    },
-    {
-      "id": "zk-2024-hebei-math",
-      "examSystem": "zhongkao",
-      "subject": "数学",
-      "year": 2024,
-      "paperName": "河北省卷",
-      "sourceUrl": "https://zujuan.21cnjy.com/paper/view/5333538",
-      "finalUrl": "https://zujuan.21cnjy.com/paper/view/5333538",
-      "httpStatus": 200,
-      "bytes": 174375,
-      "title": "河北省2024年中考数学试卷",
-      "qCount": 2,
-      "sampleHits": [],
-      "verdict": "unverified",
-      "backups": [],
-      "error": null
-    },
-    {
-      "id": "zk-2024-guangan-chinese",
-      "examSystem": "zhongkao",
-      "subject": "语文",
-      "year": 2024,
-      "paperName": "四川省广安市卷",
-      "sourceUrl": "https://www.zujuan.com/paper/view-5320664.shtml",
-      "finalUrl": "https://www.chujuan.cn/paper/view-5320664.shtml",
-      "httpStatus": 200,
-      "bytes": 193715,
-      "title": "【中考真题】四川省广安市2024年中考语文真题试卷-在线组卷",
-      "qCount": 2,
-      "sampleHits": [],
-      "verdict": "unverified",
-      "backups": [],
-      "error": null
-    },
-    {
-      "id": "ig-0620-42-mj23",
-      "examSystem": "igcse",
-      "subject": "化学 0620",
-      "year": 2023,
-      "paperName": "0620/42 Paper 4 Theory (Extended)",
-      "sourceUrl": "https://dynamicpapers.com/paper/2015/09/0620_s23_qp_42",
-      "finalUrl": "https://dynamicpapers.com/paper/2015/09/0620_s23_qp_42",
-      "httpStatus": 200,
-      "bytes": 418316,
-      "title": "0620/42/M/J/23 Question Paper – Chemistry May/June 2023 Paper 42 – IGCSE Past Papers",
-      "qCount": 0,
-      "sampleHits": [],
-      "verdict": "unverified",
-      "backups": [],
-      "error": null
-    },
-    {
-      "id": "al-9701-22-on24",
-      "examSystem": "alevel",
-      "subject": "化学 9701",
-      "year": 2024,
-      "paperName": "9701/22 Paper 2 AS Structured Questions",
-      "sourceUrl": "https://dynamicpapers.com/paper/2015/09/9701_w24_qp_22",
-      "finalUrl": "https://dynamicpapers.com/paper/2015/09/9701_w24_qp_22",
-      "httpStatus": 200,
-      "bytes": 424111,
-      "title": "9701/22/O/N/24 Question Paper – Chemistry Oct/Nov 2024 Paper 22 – A Level Past Papers",
-      "qCount": 6,
-      "sampleHits": [],
-      "verdict": "unverified",
-      "backups": [],
-      "error": null
+      "error": null,
+      "finalUrl": "https://dynamicpapers.com/paper/2026/11/9709%20Mathematics%20June%202026%20Question%20Paper%20%2032/",
+      "title": "9709/32/M/J/26 Question paper – Cambridge International AS &#038; A Level Mathematics Paper 32 May/J"
     }
   ]
 }

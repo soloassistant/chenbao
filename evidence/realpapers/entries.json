@@ -1,36 +1,733 @@
 [
-  { "id": "gk-2025-xkb1-chinese", "examSystem": "gaokao", "subject": "语文", "year": 2025, "paperName": "新课标 I 卷", "sourceUrl": "https://gaokaohub.com/paper/2025-xinkebiao-i-chinese.html", "sourceName": "GaokaoHub", "backupUrls": ["https://www.jxew.net/zyxz/gkzt/4937.html"], "backupName": "jxew.net" },
-  { "id": "gk-2024-xkb1-chinese", "examSystem": "gaokao", "subject": "语文", "year": 2024, "paperName": "新课标 I 卷", "sourceUrl": "https://gaokaohub.com/paper/2024-xinkebiao-i-chinese.html", "sourceName": "GaokaoHub", "backupUrls": ["https://www.jxew.net/zyxz/gkzt/3604.html"], "backupName": "jxew.net" },
-  { "id": "gk-2024-xkb2-chinese", "examSystem": "gaokao", "subject": "语文", "year": 2024, "paperName": "新课标 II 卷", "sourceUrl": "https://gaokaohub.com/paper/2024-xinkebiao-ii-chinese.html", "sourceName": "GaokaoHub", "backupUrls": ["https://www.jxew.net/zyxz/gkzt/3603.html"], "backupName": "jxew.net" },
-  { "id": "gk-2024-jia-chinese", "examSystem": "gaokao", "subject": "语文", "year": 2024, "paperName": "全国甲卷", "sourceUrl": "https://gaokaohub.com/paper/2024-quanguo-jia-chinese.html", "sourceName": "GaokaoHub", "backupUrls": ["https://www.jxew.net/zyxz/gkzt/3605.html"], "backupName": "jxew.net" },
-  { "id": "gk-2023-xkb1-chinese", "examSystem": "gaokao", "subject": "语文", "year": 2023, "paperName": "新课标 I 卷", "sourceUrl": "https://gaokaohub.com/paper/2023-xinkebiao-i-chinese.html", "sourceName": "GaokaoHub", "backupUrls": ["https://www.jxew.net/zyxz/gkzt/2457.html"], "backupName": "jxew.net" },
-  { "id": "gk-2023-xkb2-chinese", "examSystem": "gaokao", "subject": "语文", "year": 2023, "paperName": "新课标 II 卷", "sourceUrl": "https://gaokaohub.com/paper/2023-xinkebiao-ii-chinese.html", "sourceName": "GaokaoHub", "backupUrls": ["https://www.jxew.net/zyxz/gkzt/2458.html"], "backupName": "jxew.net" },
-  { "id": "gk-2023-jia-chinese", "examSystem": "gaokao", "subject": "语文", "year": 2023, "paperName": "全国甲卷", "sourceUrl": "https://gaokaohub.com/paper/2023-quanguo-jia-chinese.html", "sourceName": "GaokaoHub", "backupUrls": ["https://www.jxew.net/zyxz/gkzt/2460.html"], "backupName": "jxew.net" },
-  { "id": "gk-2023-yi-chinese", "examSystem": "gaokao", "subject": "语文", "year": 2023, "paperName": "全国乙卷", "sourceUrl": "https://gaokaohub.com/paper/2023-quanguo-yi-chinese.html", "sourceName": "GaokaoHub", "backupUrls": ["https://www.jxew.net/zyxz/gkzt/2461.html"], "backupName": "jxew.net" },
-  { "id": "gk-2022-jia-chinese", "examSystem": "gaokao", "subject": "语文", "year": 2022, "paperName": "全国甲卷", "sourceUrl": "https://gaokaohub.com/paper/2022-quanguo-jia-chinese.html", "sourceName": "GaokaoHub", "backupUrls": ["https://www.jxew.net/zyxz/gkzt/1887.html"], "backupName": "jxew.net" },
-  { "id": "gk-2022-xkb1-chinese", "examSystem": "gaokao", "subject": "语文", "year": 2022, "paperName": "新课标 I 卷", "sourceUrl": "https://gaokaohub.com/paper/2022-xinkebiao-i-chinese.html", "sourceName": "GaokaoHub", "backupUrls": ["https://www.jxew.net/zyxz/gkzt/1877.html"], "backupName": "jxew.net" },
-  { "id": "gk-2022-xkb2-chinese", "examSystem": "gaokao", "subject": "语文", "year": 2022, "paperName": "新课标 II 卷", "sourceUrl": "https://gaokaohub.com/paper/2022-xinkebiao-ii-chinese.html", "sourceName": "GaokaoHub", "backupUrls": ["https://www.jxew.net/zyxz/gkzt/1994.html"], "backupName": "jxew.net" },
-  { "id": "gk-2021-yi-chinese", "examSystem": "gaokao", "subject": "语文", "year": 2021, "paperName": "全国乙卷", "sourceUrl": "https://gaokaohub.com/paper/2021-quanguo-yi-chinese.html", "sourceName": "GaokaoHub", "backupUrls": ["https://www.jxew.net/zyxz/gkzt/1667.html"], "backupName": "jxew.net" },
-  { "id": "gk-2021-jia-chinese", "examSystem": "gaokao", "subject": "语文", "year": 2021, "paperName": "全国甲卷", "sourceUrl": "https://gaokaohub.com/paper/2021-quanguo-jia-chinese.html", "sourceName": "GaokaoHub", "backupUrls": ["https://www.jxew.net/zyxz/gkzt/1668.html"], "backupName": "jxew.net" },
-  { "id": "gk-2021-xkb2-chinese", "examSystem": "gaokao", "subject": "语文", "year": 2021, "paperName": "新课标 II 卷", "sourceUrl": "https://gaokaohub.com/paper/2021-xinkebiao-ii-chinese.html", "sourceName": "GaokaoHub", "backupUrls": ["https://www.jxew.net/zyxz/gkzt/1666.html"], "backupName": "jxew.net" },
-  { "id": "gk-2021-xkb1-chinese", "examSystem": "gaokao", "subject": "语文", "year": 2021, "paperName": "新课标 I 卷", "sourceUrl": "https://gaokaohub.com/paper/2021-xinkebiao-i-chinese.html", "sourceName": "GaokaoHub", "backupUrls": ["https://www.jxew.net/zyxz/gkzt/1665.html"], "backupName": "jxew.net" },
-  { "id": "gk-2024-xkb1-math", "examSystem": "gaokao", "subject": "数学", "year": 2024, "paperName": "新课标 I 卷", "sourceUrl": "https://gaokaohub.com/paper/2024-xinkebiao-i-math-32369.html", "sourceName": "GaokaoHub", "backupUrls": [], "backupName": "" },
-  { "id": "gk-2024-xkb2-math", "examSystem": "gaokao", "subject": "数学", "year": 2024, "paperName": "新课标 II 卷", "sourceUrl": "https://gaokaohub.com/paper/2024-xinkebiao-ii-math-01133.html", "sourceName": "GaokaoHub", "backupUrls": [], "backupName": "" },
-  { "id": "gk-2024-jia-limath", "examSystem": "gaokao", "subject": "数学", "year": 2024, "paperName": "全国甲卷（理科数学）", "sourceUrl": "https://gaokaohub.com/paper/2024-quanguo-jia-li-math.html", "sourceName": "GaokaoHub", "backupUrls": [], "backupName": "" },
-  { "id": "gk-2024-xkb1-physics", "examSystem": "gaokao", "subject": "物理", "year": 2024, "paperName": "新课标 I 卷", "sourceUrl": "https://gaokaohub.com/paper/2024-xinkebiao-i-physics.html", "sourceName": "GaokaoHub", "backupUrls": [], "backupName": "" },
-  { "id": "ig-0625-31-on25", "examSystem": "igcse", "subject": "物理 0625", "year": 2025, "paperName": "0625/31 Paper 3 Theory (Core)", "sourceUrl": "https://dynamicpapers.com/paper/2015/09/0625_w25_qp_31", "sourceName": "Dynamic Papers（dynamicpapers.com）", "backupUrls": [], "backupName": "" },
-  { "id": "ig-0625-32-on24", "examSystem": "igcse", "subject": "物理 0625", "year": 2024, "paperName": "0625/32 Paper 3 Theory (Core)", "sourceUrl": "https://dynamicpapers.com/paper/2015/09/0625_w24_qp_32", "sourceName": "Dynamic Papers（dynamicpapers.com）", "backupUrls": [], "backupName": "" },
-  { "id": "al-9709-32-on24", "examSystem": "alevel", "subject": "数学 9709", "year": 2024, "paperName": "9709/32 Paper 3 Pure Mathematics 3", "sourceUrl": "https://dynamicpapers.com/paper/2015/09/9709_w24_qp_32", "sourceName": "Dynamic Papers（dynamicpapers.com）", "backupUrls": [], "backupName": "" },
-  { "id": "al-9709-52-on24", "examSystem": "alevel", "subject": "数学 9709", "year": 2024, "paperName": "9709/52 Paper 5 Probability & Statistics 2", "sourceUrl": "https://dynamicpapers.com/paper/2015/09/9709_w24_qp_52", "sourceName": "Dynamic Papers（dynamicpapers.com）", "backupUrls": [], "backupName": "" },
-  { "id": "al-9702-42-on24", "examSystem": "alevel", "subject": "物理 9702", "year": 2024, "paperName": "9702/42 Paper 4 A Level Structured Questions", "sourceUrl": "https://dynamicpapers.com/paper/2015/09/9702_w24_qp_42", "sourceName": "Dynamic Papers（dynamicpapers.com）", "backupUrls": [], "backupName": "" },
-
-  { "id": "zk-2024-shanxi-chinese", "examSystem": "zhongkao", "subject": "语文", "year": 2024, "paperName": "山西省卷", "sourceUrl": "https://www.zujuan.com/paper/view-5330880.shtml", "sourceName": "在线组卷（zujuan.com）", "backupUrls": [], "backupName": "", "reject": true, "note": "组卷页混卷：第 9 题标注「2025九上·普宁开学考」，整卷不是 2024 山西卷，判未核验" },
-  { "id": "zk-2024-guangdong-chinese", "examSystem": "zhongkao", "subject": "语文", "year": 2024, "paperName": "广东省卷", "sourceUrl": "https://www.zujuan.com/paper/view-5342504.shtml", "sourceName": "在线组卷（zujuan.com）", "backupUrls": [], "backupName": "", "reject": true, "note": "组卷页混卷：第 8 题标注「2025·潮阳模拟」，整卷不是 2024 广东卷，判未核验" },
-  { "id": "zk-2024-mudanjiang-math", "examSystem": "zhongkao", "subject": "数学", "year": 2024, "paperName": "黑龙江省牡丹江市卷", "sourceUrl": "https://www.zujuan.com/paper/view-5344634.shtml", "sourceName": "在线组卷（zujuan.com）", "backupUrls": [], "backupName": "", "reject": true, "note": "组卷页混卷：第 4 题标注「2026九上·扶绥期末」，整卷不是 2024 牡丹江卷" },
-  { "id": "zk-2024-qiqihar-math", "examSystem": "zhongkao", "subject": "数学", "year": 2024, "paperName": "黑龙江省齐齐哈尔市卷", "sourceUrl": "https://www.zujuan.com/paper/view-5341599.shtml", "sourceName": "在线组卷（zujuan.com）", "backupUrls": [], "backupName": "", "reject": true, "note": "组卷页混卷：第 1 题标注「2026九下·义乌月考」，整卷不是 2024 齐齐哈尔卷" },
-  { "id": "zk-2024-guizhou-math", "examSystem": "zhongkao", "subject": "数学", "year": 2024, "paperName": "贵州省卷", "sourceUrl": "https://tiku.zujuan.com/map/paper-5333921.shtml", "sourceName": "在线组卷（zujuan.com）", "backupUrls": [], "backupName": "", "reject": true, "note": "抓到的 HTML 里抽不出「题号+题干」（正文靠前端渲染），看不到题就没法题级核验" },
-  { "id": "zk-2024-hebei-math", "examSystem": "zhongkao", "subject": "数学", "year": 2024, "paperName": "河北省卷", "sourceUrl": "https://zujuan.21cnjy.com/paper/view/5333538", "sourceName": "二一组卷网（21cnjy）", "backupUrls": [], "backupName": "", "reject": true, "note": "抓到的 HTML 里抽不出「题号+题干」（正文靠前端渲染），看不到题就没法题级核验" },
-  { "id": "zk-2024-guangan-chinese", "examSystem": "zhongkao", "subject": "语文", "year": 2024, "paperName": "四川省广安市卷", "sourceUrl": "https://www.zujuan.com/paper/view-5320664.shtml", "sourceName": "在线组卷（zujuan.com）", "backupUrls": [], "backupName": "", "reject": true, "note": "组卷页把整卷拆成「1. 选择题 → (1)(2)…」的容器结构，题号对不上整卷；同批组卷页已证实会混入他卷题目，本批不纳入" },
-  { "id": "ig-0620-42-mj23", "examSystem": "igcse", "subject": "化学 0620", "year": 2023, "paperName": "0620/42 Paper 4 Theory (Extended)", "sourceUrl": "https://dynamicpapers.com/paper/2015/09/0620_s23_qp_42", "sourceName": "Dynamic Papers（dynamicpapers.com）", "backupUrls": [], "backupName": "", "reject": true, "note": "该页 PDF 没有可检索的文本层，抓不到题干，无法做 3 题抽查" },
-  { "id": "al-9701-22-on24", "examSystem": "alevel", "subject": "化学 9701", "year": 2024, "paperName": "9701/22 Paper 2 AS Structured Questions", "sourceUrl": "https://dynamicpapers.com/paper/2015/09/9701_w24_qp_22", "sourceName": "Dynamic Papers（dynamicpapers.com）", "backupUrls": [], "backupName": "", "reject": true, "note": "只抽到 1 道可核对题干（其余是表格碎片），凑不出 3 题" }
+  {
+    "id": "gk-2016-xkb1-chinese",
+    "examSystem": "gaokao",
+    "subject": "语文",
+    "year": 2016,
+    "paperName": "新课标 I 卷",
+    "sourceUrl": "https://gaokaohub.com/paper/2016-xinkebiao-i-chinese.html",
+    "sourceName": "GaokaoHub",
+    "backupUrls": [],
+    "backupName": ""
+  },
+  {
+    "id": "gk-2017-xkb1-chinese",
+    "examSystem": "gaokao",
+    "subject": "语文",
+    "year": 2017,
+    "paperName": "新课标 I 卷",
+    "sourceUrl": "https://gaokaohub.com/paper/2017-xinkebiao-i-chinese.html",
+    "sourceName": "GaokaoHub",
+    "backupUrls": [],
+    "backupName": ""
+  },
+  {
+    "id": "gk-2018-xkb1-chinese",
+    "examSystem": "gaokao",
+    "subject": "语文",
+    "year": 2018,
+    "paperName": "新课标 I 卷",
+    "sourceUrl": "https://gaokaohub.com/paper/2018-xinkebiao-i-chinese.html",
+    "sourceName": "GaokaoHub",
+    "backupUrls": [],
+    "backupName": ""
+  },
+  {
+    "id": "gk-2019-xkb1-chinese",
+    "examSystem": "gaokao",
+    "subject": "语文",
+    "year": 2019,
+    "paperName": "新课标 I 卷",
+    "sourceUrl": "https://gaokaohub.com/paper/2019-xinkebiao-i-chinese.html",
+    "sourceName": "GaokaoHub",
+    "backupUrls": [],
+    "backupName": ""
+  },
+  {
+    "id": "gk-2020-xkb1-chinese",
+    "examSystem": "gaokao",
+    "subject": "语文",
+    "year": 2020,
+    "paperName": "新课标 I 卷",
+    "sourceUrl": "https://gaokaohub.com/paper/2020-xinkebiao-i-chinese.html",
+    "sourceName": "GaokaoHub",
+    "backupUrls": [],
+    "backupName": ""
+  },
+  {
+    "id": "gk-2021-jia-chinese",
+    "examSystem": "gaokao",
+    "subject": "语文",
+    "year": 2021,
+    "paperName": "全国甲卷",
+    "sourceUrl": "https://gaokaohub.com/paper/2021-quanguo-jia-chinese.html",
+    "sourceName": "GaokaoHub",
+    "backupUrls": [
+      "https://www.jxew.net/zyxz/gkzt/1668.html"
+    ],
+    "backupName": "jxew.net"
+  },
+  {
+    "id": "gk-2021-xkb1-chinese",
+    "examSystem": "gaokao",
+    "subject": "语文",
+    "year": 2021,
+    "paperName": "新课标 I 卷",
+    "sourceUrl": "https://gaokaohub.com/paper/2021-xinkebiao-i-chinese.html",
+    "sourceName": "GaokaoHub",
+    "backupUrls": [
+      "https://www.jxew.net/zyxz/gkzt/1665.html"
+    ],
+    "backupName": "jxew.net"
+  },
+  {
+    "id": "gk-2021-xkb2-chinese",
+    "examSystem": "gaokao",
+    "subject": "语文",
+    "year": 2021,
+    "paperName": "新课标 II 卷",
+    "sourceUrl": "https://gaokaohub.com/paper/2021-xinkebiao-ii-chinese.html",
+    "sourceName": "GaokaoHub",
+    "backupUrls": [
+      "https://www.jxew.net/zyxz/gkzt/1666.html"
+    ],
+    "backupName": "jxew.net"
+  },
+  {
+    "id": "gk-2021-yi-chinese",
+    "examSystem": "gaokao",
+    "subject": "语文",
+    "year": 2021,
+    "paperName": "全国乙卷",
+    "sourceUrl": "https://gaokaohub.com/paper/2021-quanguo-yi-chinese.html",
+    "sourceName": "GaokaoHub",
+    "backupUrls": [
+      "https://www.jxew.net/zyxz/gkzt/1667.html"
+    ],
+    "backupName": "jxew.net"
+  },
+  {
+    "id": "gk-2022-jia-chinese",
+    "examSystem": "gaokao",
+    "subject": "语文",
+    "year": 2022,
+    "paperName": "全国甲卷",
+    "sourceUrl": "https://gaokaohub.com/paper/2022-quanguo-jia-chinese.html",
+    "sourceName": "GaokaoHub",
+    "backupUrls": [
+      "https://www.jxew.net/zyxz/gkzt/1887.html"
+    ],
+    "backupName": "jxew.net"
+  },
+  {
+    "id": "gk-2022-xkb1-chinese",
+    "examSystem": "gaokao",
+    "subject": "语文",
+    "year": 2022,
+    "paperName": "新课标 I 卷",
+    "sourceUrl": "https://gaokaohub.com/paper/2022-xinkebiao-i-chinese.html",
+    "sourceName": "GaokaoHub",
+    "backupUrls": [
+      "https://www.jxew.net/zyxz/gkzt/1877.html"
+    ],
+    "backupName": "jxew.net"
+  },
+  {
+    "id": "gk-2022-xkb2-chinese",
+    "examSystem": "gaokao",
+    "subject": "语文",
+    "year": 2022,
+    "paperName": "新课标 II 卷",
+    "sourceUrl": "https://gaokaohub.com/paper/2022-xinkebiao-ii-chinese.html",
+    "sourceName": "GaokaoHub",
+    "backupUrls": [
+      "https://www.jxew.net/zyxz/gkzt/1994.html"
+    ],
+    "backupName": "jxew.net"
+  },
+  {
+    "id": "gk-2023-jia-chinese",
+    "examSystem": "gaokao",
+    "subject": "语文",
+    "year": 2023,
+    "paperName": "全国甲卷",
+    "sourceUrl": "https://gaokaohub.com/paper/2023-quanguo-jia-chinese.html",
+    "sourceName": "GaokaoHub",
+    "backupUrls": [
+      "https://www.jxew.net/zyxz/gkzt/2460.html"
+    ],
+    "backupName": "jxew.net"
+  },
+  {
+    "id": "gk-2023-xkb1-chinese",
+    "examSystem": "gaokao",
+    "subject": "语文",
+    "year": 2023,
+    "paperName": "新课标 I 卷",
+    "sourceUrl": "https://gaokaohub.com/paper/2023-xinkebiao-i-chinese.html",
+    "sourceName": "GaokaoHub",
+    "backupUrls": [
+      "https://www.jxew.net/zyxz/gkzt/2457.html"
+    ],
+    "backupName": "jxew.net"
+  },
+  {
+    "id": "gk-2023-xkb2-chinese",
+    "examSystem": "gaokao",
+    "subject": "语文",
+    "year": 2023,
+    "paperName": "新课标 II 卷",
+    "sourceUrl": "https://gaokaohub.com/paper/2023-xinkebiao-ii-chinese.html",
+    "sourceName": "GaokaoHub",
+    "backupUrls": [
+      "https://www.jxew.net/zyxz/gkzt/2458.html"
+    ],
+    "backupName": "jxew.net"
+  },
+  {
+    "id": "gk-2023-yi-chinese",
+    "examSystem": "gaokao",
+    "subject": "语文",
+    "year": 2023,
+    "paperName": "全国乙卷",
+    "sourceUrl": "https://gaokaohub.com/paper/2023-quanguo-yi-chinese.html",
+    "sourceName": "GaokaoHub",
+    "backupUrls": [
+      "https://www.jxew.net/zyxz/gkzt/2461.html"
+    ],
+    "backupName": "jxew.net"
+  },
+  {
+    "id": "gk-2024-jia-chinese",
+    "examSystem": "gaokao",
+    "subject": "语文",
+    "year": 2024,
+    "paperName": "全国甲卷",
+    "sourceUrl": "https://gaokaohub.com/paper/2024-quanguo-jia-chinese.html",
+    "sourceName": "GaokaoHub",
+    "backupUrls": [
+      "https://www.jxew.net/zyxz/gkzt/3605.html"
+    ],
+    "backupName": "jxew.net"
+  },
+  {
+    "id": "gk-2024-jia-limath",
+    "examSystem": "gaokao",
+    "subject": "数学",
+    "year": 2024,
+    "paperName": "全国甲卷（理科数学）",
+    "sourceUrl": "https://gaokaohub.com/paper/2024-quanguo-jia-li-math.html",
+    "sourceName": "GaokaoHub",
+    "backupUrls": [],
+    "backupName": ""
+  },
+  {
+    "id": "gk-2024-xkb1-chinese",
+    "examSystem": "gaokao",
+    "subject": "语文",
+    "year": 2024,
+    "paperName": "新课标 I 卷",
+    "sourceUrl": "https://gaokaohub.com/paper/2024-xinkebiao-i-chinese.html",
+    "sourceName": "GaokaoHub",
+    "backupUrls": [
+      "https://www.jxew.net/zyxz/gkzt/3604.html"
+    ],
+    "backupName": "jxew.net"
+  },
+  {
+    "id": "gk-2024-xkb1-math",
+    "examSystem": "gaokao",
+    "subject": "数学",
+    "year": 2024,
+    "paperName": "新课标 I 卷",
+    "sourceUrl": "https://gaokaohub.com/paper/2024-xinkebiao-i-math-32369.html",
+    "sourceName": "GaokaoHub",
+    "backupUrls": [],
+    "backupName": ""
+  },
+  {
+    "id": "gk-2024-xkb1-physics",
+    "examSystem": "gaokao",
+    "subject": "物理",
+    "year": 2024,
+    "paperName": "新课标 I 卷",
+    "sourceUrl": "https://gaokaohub.com/paper/2024-xinkebiao-i-physics.html",
+    "sourceName": "GaokaoHub",
+    "backupUrls": [],
+    "backupName": ""
+  },
+  {
+    "id": "gk-2024-xkb2-chinese",
+    "examSystem": "gaokao",
+    "subject": "语文",
+    "year": 2024,
+    "paperName": "新课标 II 卷",
+    "sourceUrl": "https://gaokaohub.com/paper/2024-xinkebiao-ii-chinese.html",
+    "sourceName": "GaokaoHub",
+    "backupUrls": [
+      "https://www.jxew.net/zyxz/gkzt/3603.html"
+    ],
+    "backupName": "jxew.net"
+  },
+  {
+    "id": "gk-2024-xkb2-math",
+    "examSystem": "gaokao",
+    "subject": "数学",
+    "year": 2024,
+    "paperName": "新课标 II 卷",
+    "sourceUrl": "https://gaokaohub.com/paper/2024-xinkebiao-ii-math-01133.html",
+    "sourceName": "GaokaoHub",
+    "backupUrls": [],
+    "backupName": ""
+  },
+  {
+    "id": "gk-2025-xkb1-chinese",
+    "examSystem": "gaokao",
+    "subject": "语文",
+    "year": 2025,
+    "paperName": "新课标 I 卷",
+    "sourceUrl": "https://gaokaohub.com/paper/2025-xinkebiao-i-chinese.html",
+    "sourceName": "GaokaoHub",
+    "backupUrls": [
+      "https://www.jxew.net/zyxz/gkzt/4937.html"
+    ],
+    "backupName": "jxew.net"
+  },
+  {
+    "id": "gk-2026-xkb1-chinese",
+    "examSystem": "gaokao",
+    "subject": "语文",
+    "year": 2026,
+    "paperName": "新课标 I 卷",
+    "sourceUrl": "https://gaokaohub.com/paper/2026-xinkebiao-i-chinese.html",
+    "sourceName": "GaokaoHub",
+    "backupUrls": [],
+    "backupName": ""
+  },
+  {
+    "id": "zk-2019-changzhou",
+    "examSystem": "zhongkao",
+    "subject": "语文",
+    "year": 2019,
+    "paperName": "江苏省常州市卷",
+    "sourceUrl": "https://jky.czedu.cn/html/article5615304.html",
+    "sourceName": "常州市教育科学研究院",
+    "backupUrls": [],
+    "backupName": ""
+  },
+  {
+    "id": "zk-2020-shanghai",
+    "examSystem": "zhongkao",
+    "subject": "语文",
+    "year": 2020,
+    "paperName": "上海市卷",
+    "sourceUrl": "https://www.ddwk123.cn/archives/198758",
+    "sourceName": "花好月圆形考网",
+    "backupUrls": [],
+    "backupName": ""
+  },
+  {
+    "id": "zk-2021-guangdong",
+    "examSystem": "zhongkao",
+    "subject": "语文",
+    "year": 2021,
+    "paperName": "广东省卷",
+    "sourceUrl": "https://zy.21cnjy.com/9514665",
+    "sourceName": "二一教育（21cnjy）",
+    "backupUrls": [],
+    "backupName": ""
+  },
+  {
+    "id": "zk-2024-guangan-chinese",
+    "examSystem": "zhongkao",
+    "subject": "语文",
+    "year": 2024,
+    "paperName": "四川省广安市卷",
+    "sourceUrl": "https://www.zujuan.com/paper/view-5320664.shtml",
+    "sourceName": "在线组卷（zujuan.com）",
+    "backupUrls": [],
+    "backupName": "",
+    "reject": true,
+    "note": "组卷页把整卷拆成「1. 选择题 → (1)(2)…」的容器结构，题号对不上整卷；同批组卷页已证实会混入他卷题目，本批不纳入"
+  },
+  {
+    "id": "zk-2024-guangdong-chinese",
+    "examSystem": "zhongkao",
+    "subject": "语文",
+    "year": 2024,
+    "paperName": "广东省卷",
+    "sourceUrl": "https://www.zujuan.com/paper/view-5342504.shtml",
+    "sourceName": "在线组卷（zujuan.com）",
+    "backupUrls": [],
+    "backupName": "",
+    "reject": true,
+    "note": "组卷页混卷：第 8 题标注「2025·潮阳模拟」，整卷不是 2024 广东卷，判未核验"
+  },
+  {
+    "id": "zk-2024-guizhou-math",
+    "examSystem": "zhongkao",
+    "subject": "数学",
+    "year": 2024,
+    "paperName": "贵州省卷",
+    "sourceUrl": "https://tiku.zujuan.com/map/paper-5333921.shtml",
+    "sourceName": "在线组卷（zujuan.com）",
+    "backupUrls": [],
+    "backupName": "",
+    "reject": true,
+    "note": "抓到的 HTML 里抽不出「题号+题干」（正文靠前端渲染），看不到题就没法题级核验"
+  },
+  {
+    "id": "zk-2024-hebei-math",
+    "examSystem": "zhongkao",
+    "subject": "数学",
+    "year": 2024,
+    "paperName": "河北省卷",
+    "sourceUrl": "https://zujuan.21cnjy.com/paper/view/5333538",
+    "sourceName": "二一组卷网（21cnjy）",
+    "backupUrls": [],
+    "backupName": "",
+    "reject": true,
+    "note": "抓到的 HTML 里抽不出「题号+题干」（正文靠前端渲染），看不到题就没法题级核验"
+  },
+  {
+    "id": "zk-2024-mudanjiang-math",
+    "examSystem": "zhongkao",
+    "subject": "数学",
+    "year": 2024,
+    "paperName": "黑龙江省牡丹江市卷",
+    "sourceUrl": "https://www.zujuan.com/paper/view-5344634.shtml",
+    "sourceName": "在线组卷（zujuan.com）",
+    "backupUrls": [],
+    "backupName": "",
+    "reject": true,
+    "note": "组卷页混卷：第 4 题标注「2026九上·扶绥期末」，整卷不是 2024 牡丹江卷"
+  },
+  {
+    "id": "zk-2024-qiqihar-math",
+    "examSystem": "zhongkao",
+    "subject": "数学",
+    "year": 2024,
+    "paperName": "黑龙江省齐齐哈尔市卷",
+    "sourceUrl": "https://www.zujuan.com/paper/view-5341599.shtml",
+    "sourceName": "在线组卷（zujuan.com）",
+    "backupUrls": [],
+    "backupName": "",
+    "reject": true,
+    "note": "组卷页混卷：第 1 题标注「2026九下·义乌月考」，整卷不是 2024 齐齐哈尔卷"
+  },
+  {
+    "id": "zk-2024-shanxi-chinese",
+    "examSystem": "zhongkao",
+    "subject": "语文",
+    "year": 2024,
+    "paperName": "山西省卷",
+    "sourceUrl": "https://www.zujuan.com/paper/view-5330880.shtml",
+    "sourceName": "在线组卷（zujuan.com）",
+    "backupUrls": [],
+    "backupName": "",
+    "reject": true,
+    "note": "组卷页混卷：第 9 题标注「2025九上·普宁开学考」，整卷不是 2024 山西卷，判未核验"
+  },
+  {
+    "id": "zk-2025-luzhou",
+    "examSystem": "zhongkao",
+    "subject": "语文",
+    "year": 2025,
+    "paperName": "四川省泸州市卷",
+    "sourceUrl": "https://zy.21cnjy.com/23218332",
+    "sourceName": "二一教育（21cnjy）",
+    "backupUrls": [],
+    "backupName": ""
+  },
+  {
+    "id": "ig-0625-2016",
+    "examSystem": "igcse",
+    "subject": "物理 0625",
+    "year": 2016,
+    "paperName": "0625/32 Paper 3 Theory (Core)",
+    "sourceUrl": "https://dynamicpapers.com/paper/2015/09/0625_s16_qp_32",
+    "sourceName": "Dynamic Papers（dynamicpapers.com）",
+    "backupUrls": [],
+    "backupName": ""
+  },
+  {
+    "id": "ig-0625-2017",
+    "examSystem": "igcse",
+    "subject": "物理 0625",
+    "year": 2017,
+    "paperName": "0625/32 Paper 3 Theory (Core)",
+    "sourceUrl": "https://dynamicpapers.com/paper/2015/09/0625_s17_qp_32",
+    "sourceName": "Dynamic Papers（dynamicpapers.com）",
+    "backupUrls": [],
+    "backupName": ""
+  },
+  {
+    "id": "ig-0625-2018",
+    "examSystem": "igcse",
+    "subject": "物理 0625",
+    "year": 2018,
+    "paperName": "0625/32 Paper 3 Theory (Core)",
+    "sourceUrl": "https://dynamicpapers.com/paper/2015/09/0625_s18_qp_32",
+    "sourceName": "Dynamic Papers（dynamicpapers.com）",
+    "backupUrls": [],
+    "backupName": ""
+  },
+  {
+    "id": "ig-0625-2019",
+    "examSystem": "igcse",
+    "subject": "物理 0625",
+    "year": 2019,
+    "paperName": "0625/32 Paper 3 Theory (Core)",
+    "sourceUrl": "https://dynamicpapers.com/paper/2015/09/0625_s19_qp_32",
+    "sourceName": "Dynamic Papers（dynamicpapers.com）",
+    "backupUrls": [],
+    "backupName": ""
+  },
+  {
+    "id": "ig-0625-2020",
+    "examSystem": "igcse",
+    "subject": "物理 0625",
+    "year": 2020,
+    "paperName": "0625/32 Paper 3 Theory (Core)",
+    "sourceUrl": "https://dynamicpapers.com/paper/2015/09/0625_s20_qp_32",
+    "sourceName": "Dynamic Papers（dynamicpapers.com）",
+    "backupUrls": [],
+    "backupName": ""
+  },
+  {
+    "id": "ig-0625-2021",
+    "examSystem": "igcse",
+    "subject": "物理 0625",
+    "year": 2021,
+    "paperName": "0625/32 Paper 3 Theory (Core)",
+    "sourceUrl": "https://dynamicpapers.com/paper/2015/09/0625_s21_qp_32",
+    "sourceName": "Dynamic Papers（dynamicpapers.com）",
+    "backupUrls": [],
+    "backupName": ""
+  },
+  {
+    "id": "ig-0625-2022",
+    "examSystem": "igcse",
+    "subject": "物理 0625",
+    "year": 2022,
+    "paperName": "0625/32 Paper 3 Theory (Core)",
+    "sourceUrl": "https://dynamicpapers.com/paper/2015/09/0625_s22_qp_32",
+    "sourceName": "Dynamic Papers（dynamicpapers.com）",
+    "backupUrls": [],
+    "backupName": ""
+  },
+  {
+    "id": "ig-0620-42-mj23",
+    "examSystem": "igcse",
+    "subject": "化学 0620",
+    "year": 2023,
+    "paperName": "0620/42 Paper 4 Theory (Extended)",
+    "sourceUrl": "https://dynamicpapers.com/paper/2015/09/0620_s23_qp_42",
+    "sourceName": "Dynamic Papers（dynamicpapers.com）",
+    "backupUrls": [],
+    "backupName": "",
+    "reject": true,
+    "note": "该页 PDF 没有可检索的文本层，抓不到题干，无法做 3 题抽查"
+  },
+  {
+    "id": "ig-0625-2023",
+    "examSystem": "igcse",
+    "subject": "物理 0625",
+    "year": 2023,
+    "paperName": "0625/32 Paper 3 Theory (Core)",
+    "sourceUrl": "https://dynamicpapers.com/paper/2015/09/0625_s23_qp_32",
+    "sourceName": "Dynamic Papers（dynamicpapers.com）",
+    "backupUrls": [],
+    "backupName": ""
+  },
+  {
+    "id": "ig-0625-2024",
+    "examSystem": "igcse",
+    "subject": "物理 0625",
+    "year": 2024,
+    "paperName": "0625/32 Paper 3 Theory (Core)",
+    "sourceUrl": "https://dynamicpapers.com/paper/2015/09/0625_s24_qp_32",
+    "sourceName": "Dynamic Papers（dynamicpapers.com）",
+    "backupUrls": [],
+    "backupName": ""
+  },
+  {
+    "id": "ig-0625-2025",
+    "examSystem": "igcse",
+    "subject": "物理 0625",
+    "year": 2025,
+    "paperName": "0625/32 Paper 3 Theory (Core)",
+    "sourceUrl": "https://dynamicpapers.com/paper/2015/09/0625_s25_qp_32",
+    "sourceName": "Dynamic Papers（dynamicpapers.com）",
+    "backupUrls": [],
+    "backupName": ""
+  },
+  {
+    "id": "ig-0625-2026",
+    "examSystem": "igcse",
+    "subject": "物理 0625",
+    "year": 2026,
+    "paperName": "0625/32 Paper 3 Theory (Core)",
+    "sourceUrl": "https://dynamicpapers.com/paper/2015/09/0625_s26_qp_32",
+    "sourceName": "Dynamic Papers（dynamicpapers.com）",
+    "backupUrls": [],
+    "backupName": ""
+  },
+  {
+    "id": "al-9709-2016",
+    "examSystem": "alevel",
+    "subject": "数学 9709",
+    "year": 2016,
+    "paperName": "9709/32 Paper 3 Pure Mathematics 3",
+    "sourceUrl": "https://dynamicpapers.com/paper/2015/09/9709_s16_qp_32",
+    "sourceName": "Dynamic Papers（dynamicpapers.com）",
+    "backupUrls": [],
+    "backupName": ""
+  },
+  {
+    "id": "al-9709-2017",
+    "examSystem": "alevel",
+    "subject": "数学 9709",
+    "year": 2017,
+    "paperName": "9709/32 Paper 3 Pure Mathematics 3",
+    "sourceUrl": "https://dynamicpapers.com/paper/2015/09/9709_s17_qp_32",
+    "sourceName": "Dynamic Papers（dynamicpapers.com）",
+    "backupUrls": [],
+    "backupName": ""
+  },
+  {
+    "id": "al-9709-2018",
+    "examSystem": "alevel",
+    "subject": "数学 9709",
+    "year": 2018,
+    "paperName": "9709/32 Paper 3 Pure Mathematics 3",
+    "sourceUrl": "https://dynamicpapers.com/paper/2015/09/9709_s18_qp_32",
+    "sourceName": "Dynamic Papers（dynamicpapers.com）",
+    "backupUrls": [],
+    "backupName": ""
+  },
+  {
+    "id": "al-9709-2019",
+    "examSystem": "alevel",
+    "subject": "数学 9709",
+    "year": 2019,
+    "paperName": "9709/32 Paper 3 Pure Mathematics 3",
+    "sourceUrl": "https://dynamicpapers.com/paper/2015/09/9709_s19_qp_32",
+    "sourceName": "Dynamic Papers（dynamicpapers.com）",
+    "backupUrls": [],
+    "backupName": ""
+  },
+  {
+    "id": "al-9709-2020",
+    "examSystem": "alevel",
+    "subject": "数学 9709",
+    "year": 2020,
+    "paperName": "9709/32 Paper 3 Pure Mathematics 3",
+    "sourceUrl": "https://dynamicpapers.com/paper/2015/09/9709_s20_qp_32",
+    "sourceName": "Dynamic Papers（dynamicpapers.com）",
+    "backupUrls": [],
+    "backupName": ""
+  },
+  {
+    "id": "al-9709-2021",
+    "examSystem": "alevel",
+    "subject": "数学 9709",
+    "year": 2021,
+    "paperName": "9709/32 Paper 3 Pure Mathematics 3",
+    "sourceUrl": "https://dynamicpapers.com/paper/2015/09/9709_s21_qp_32",
+    "sourceName": "Dynamic Papers（dynamicpapers.com）",
+    "backupUrls": [],
+    "backupName": ""
+  },
+  {
+    "id": "al-9709-2022",
+    "examSystem": "alevel",
+    "subject": "数学 9709",
+    "year": 2022,
+    "paperName": "9709/32 Paper 3 Pure Mathematics 3",
+    "sourceUrl": "https://dynamicpapers.com/paper/2015/09/9709_s22_qp_32",
+    "sourceName": "Dynamic Papers（dynamicpapers.com）",
+    "backupUrls": [],
+    "backupName": ""
+  },
+  {
+    "id": "al-9709-2023",
+    "examSystem": "alevel",
+    "subject": "数学 9709",
+    "year": 2023,
+    "paperName": "9709/32 Paper 3 Pure Mathematics 3",
+    "sourceUrl": "https://dynamicpapers.com/paper/2015/09/9709_s23_qp_32",
+    "sourceName": "Dynamic Papers（dynamicpapers.com）",
+    "backupUrls": [],
+    "backupName": ""
+  },
+  {
+    "id": "al-9701-22-on24",
+    "examSystem": "alevel",
+    "subject": "化学 9701",
+    "year": 2024,
+    "paperName": "9701/22 Paper 2 AS Structured Questions",
+    "sourceUrl": "https://dynamicpapers.com/paper/2015/09/9701_w24_qp_22",
+    "sourceName": "Dynamic Papers（dynamicpapers.com）",
+    "backupUrls": [],
+    "backupName": "",
+    "reject": true,
+    "note": "只抽到 1 道可核对题干（其余是表格碎片），凑不出 3 题"
+  },
+  {
+    "id": "al-9702-42-on24",
+    "examSystem": "alevel",
+    "subject": "物理 9702",
+    "year": 2024,
+    "paperName": "9702/42 Paper 4 A Level Structured Questions",
+    "sourceUrl": "https://dynamicpapers.com/paper/2015/09/9702_w24_qp_42",
+    "sourceName": "Dynamic Papers（dynamicpapers.com）",
+    "backupUrls": [],
+    "backupName": ""
+  },
+  {
+    "id": "al-9709-2024",
+    "examSystem": "alevel",
+    "subject": "数学 9709",
+    "year": 2024,
+    "paperName": "9709/32 Paper 3 Pure Mathematics 3",
+    "sourceUrl": "https://dynamicpapers.com/paper/2015/09/9709_s24_qp_32",
+    "sourceName": "Dynamic Papers（dynamicpapers.com）",
+    "backupUrls": [],
+    "backupName": ""
+  },
+  {
+    "id": "al-9709-2025",
+    "examSystem": "alevel",
+    "subject": "数学 9709",
+    "year": 2025,
+    "paperName": "9709/32 Paper 3 Pure Mathematics 3",
+    "sourceUrl": "https://dynamicpapers.com/paper/2015/09/9709_s25_qp_32",
+    "sourceName": "Dynamic Papers（dynamicpapers.com）",
+    "backupUrls": [],
+    "backupName": ""
+  },
+  {
+    "id": "al-9709-2026",
+    "examSystem": "alevel",
+    "subject": "数学 9709",
+    "year": 2026,
+    "paperName": "9709/32 Paper 3 Pure Mathematics 3",
+    "sourceUrl": "https://dynamicpapers.com/paper/2015/09/9709_s26_qp_32",
+    "sourceName": "Dynamic Papers（dynamicpapers.com）",
+    "backupUrls": [],
+    "backupName": ""
+  },
+  {
+    "id": "gk-2017-xkb1-physics",
+    "examSystem": "gaokao",
+    "subject": "物理",
+    "year": 2017,
+    "paperName": "新课标 I 卷",
+    "sourceUrl": "https://gaokaohub.com/paper/2017-xinkebiao-i-physics.html",
+    "sourceName": "GaokaoHub",
+    "backupUrls": [],
+    "backupName": "",
+    "note": "2017 语文页只公开 2 题（不足 3 题抽查），改用同年物理卷；该页 16 个题块完整"
+  }
 ]

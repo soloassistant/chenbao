@@ -21,6 +21,7 @@ import { openExternalPage } from '@/utils/externalLink';
 import {
   INDEX_GENERATED_AT,
   REAL_PAPERS,
+  REAL_PAPER_SYSTEMS,
   filterPapers,
   groupBySystem,
   hasUsableBackup,
@@ -45,6 +46,11 @@ export default function RealPapersPage() {
   const subjects = useMemo(() => subjectsOf(listed), [listed]);
   const filtered = useMemo(() => filterPapers(listed, { year, subject }), [listed, year, subject]);
   const groups = useMemo(() => groupBySystem(filtered), [filtered]);
+  // 整块没有已核验条目的体系：页面要说「本期没有验过的公开原卷页」，不能默默不显示
+  const missingSystems = useMemo(
+    () => REAL_PAPER_SYSTEMS.filter((s) => !listed.some((p) => p.examSystem === s)),
+    [listed]
+  );
 
   const handleBack = useCallback(() => {
     const pages = Taro.getCurrentPages();
@@ -90,12 +96,28 @@ export default function RealPapersPage() {
         </View>
         <View className={styles.footer}>
           <Text className={styles.source}>{p.sourceName}</Text>
-          <Text className={p.verified === '双源' ? styles.verifyDual : styles.verifySingle}>
-            {p.verified === '双源' ? t('rp.dual') : t('rp.single')}
+          <Text
+            className={
+              p.verified === '双源'
+                ? styles.verifyDual
+                : p.verified === '部分双源'
+                  ? styles.verifyPartial
+                  : styles.verifySingle
+            }
+          >
+            {p.verified === '双源'
+              ? t('rp.dual')
+              : p.verified === '部分双源'
+                ? t('rp.partial', { n: p.spotCheck?.crossSourceHits || 0 })
+                : t('rp.single')}
           </Text>
         </View>
         <Text className={styles.spot}>
-          {t('rp.spot', { q: (p.verifiedBy || []).join(' / '), at: p.verifiedAt.slice(0, 10) })}
+          {t('rp.spot', {
+            q: (p.verifiedBy || []).join(' / '),
+            at: (p.verifiedAt || '').slice(0, 10),
+            n: p.qCount || 0,
+          })}
         </Text>
         {backup ? (
           <Text
@@ -193,6 +215,13 @@ export default function RealPapersPage() {
           </View>
         ))
       )}
+
+      {/* 有些体系整块空缺时要说出来，否则用户会以为「这个体系没有真题」而不是「我们没验过」 */}
+      {missingSystems.length > 0 ? (
+        <Text className={styles.buildNote}>
+          {t('rp.missingSystems', { list: missingSystems.map((s) => t(`qb.system.${s}`)).join(' / ') })}
+        </Text>
+      ) : null}
 
       {excluded.length > 0 ? (
         <View className={styles.excluded}>

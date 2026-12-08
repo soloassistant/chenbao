@@ -2141,8 +2141,9 @@ const zh = {
   'rp.score': '{n} 分',
   'rp.duration': '{n} 分钟',
   'rp.dual': '双源核验',
+  'rp.partial': '部分双源（{n}/3）',
   'rp.single': '单源核验',
-  'rp.spot': '抽查第 {q} 题，题干可在原页核对（{at}）',
+  'rp.spot': '抽查第 {q} 题，题干可在原页核对（{at}，该页可见 {n} 题）',
   'rp.backup': '备用：{name}',
   'rp.openLabel': '打开原卷',
   'rp.openBackup': '打开备用链接',
@@ -2158,6 +2159,7 @@ const zh = {
   'rp.badUnverified': '未核验',
   'rp.httpStatus': 'HTTP {code}',
   'rp.useBackup': '主链失效，可用备用链接',
+  'rp.missingSystems': '本期没有通过题级核验的公开原卷页：{list}（缺口与试过的来源见核验报告）',
   'rp.buildNote': '索引里只有链接与核验痕迹：不存题干、不存答案、不存评分标准，也没有站内下载。',
   'rp.builtAt': '索引生成于 {at}，每次校验都会回写 HTTP 状态。',
   /* ---- 2026-12-03 i18n 收口：登录门禁墙 / 启动失败层 / 收件箱（en 模式下此前漏中文）---- */

@@ -2051,8 +2051,9 @@ export const en: Record<LangKey, string> = {
   'rp.score': '{n} marks',
   'rp.duration': '{n} min',
   'rp.dual': 'Two sources',
+  'rp.partial': 'Partly two sources ({n}/3)',
   'rp.single': 'Single source',
-  'rp.spot': 'Spot-checked Q{q}; the text can be re-checked on the page ({at})',
+  'rp.spot': 'Spot-checked Q{q}; re-checkable on the page ({at}, {n} questions visible)',
   'rp.backup': 'Backup: {name}',
   'rp.openLabel': 'Open the original paper',
   'rp.openBackup': 'Open the backup link',
@@ -2068,6 +2069,7 @@ export const en: Record<LangKey, string> = {
   'rp.badUnverified': 'Unverified',
   'rp.httpStatus': 'HTTP {code}',
   'rp.useBackup': 'Main link is dead; use the backup',
+  'rp.missingSystems': 'No verified public paper page this round for: {list} (gaps and sources tried are listed in the verification report)',
   'rp.buildNote': 'The index holds links and verification traces only: no question text, no answers, no mark schemes, no downloads.',
   'rp.builtAt': 'Index built {at}; every check writes the HTTP status back.',
   /* ---- 2026-12-03 i18n closure: auth gate / boot failure / inbox ---- */

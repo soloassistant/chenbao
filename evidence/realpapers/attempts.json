@@ -1,0 +1,64 @@
+[
+  {
+    "examSystem": "ap",
+    "years": "2016–2026",
+    "status": "未取得",
+    "tried": [
+      {
+        "url": "https://apcentral.collegeboard.org/courses/ap-calculus-ab/exam/past-exam-questions",
+        "httpStatus": 200,
+        "qCount": 0,
+        "note": "AP Central 的历年题只有 PDF 下载链接，页面上没有题干文本；按口径「只有下载按钮 = 未核验」"
+      }
+    ],
+    "detail": "College Board 官方只发布 PDF（FRQ/答案分离），没有可做「题号 + 题干」抽查的 HTML 页面；第三方 AP 站基本是自编练习题，不是真题卷，不满足「题目对」。"
+  },
+  {
+    "examSystem": "zhongkao",
+    "years": "2023",
+    "status": "未取得",
+    "tried": [
+      {
+        "url": "https://www.21cnjy.com/H/2/18821/17437220.shtml",
+        "httpStatus": 200,
+        "qCount": 0,
+        "note": "资源页只给预览图与下载入口，正文题干抽不出来"
+      }
+    ],
+    "detail": "组卷/资源站把整卷放在付费文档里，页面本身看不到题干。"
+  },
+  {
+    "examSystem": "zhongkao",
+    "years": "2024",
+    "status": "未取得",
+    "tried": [
+      {
+        "url": "https://zujuan.21cnjy.com/paper/view/5579874",
+        "httpStatus": 200,
+        "qCount": 2,
+        "note": "只渲染出 2 个题块，其余要登录/翻页"
+      },
+      {
+        "url": "https://www.zujuan.com/paper/view-5330880.shtml",
+        "httpStatus": 200,
+        "qCount": 0,
+        "note": "同类组卷页：混卷 / 前端渲染，已在内页逐条判未核验"
+      }
+    ],
+    "detail": "2024 年的组卷页要么混入他卷（本表另有 4 条在内页单列），要么只渲染前几题。"
+  },
+  {
+    "examSystem": "zhongkao",
+    "years": "2016–2018 / 2022 / 2026",
+    "status": "未取得",
+    "tried": [
+      {
+        "url": "https://www.zhongkao.com/",
+        "httpStatus": 0,
+        "qCount": 0,
+        "note": "中考网在本机不可达（fetch failed：DNS/连接被拒），搜索引擎能读到但脚本打不开，无法记录 HTTP 状态"
+      }
+    ],
+    "detail": "这几年没有找到「本机可访问 + 页面直接显示题干」的中考真题页；中考网的页面文本只能通过搜索引擎缓存看到，不能作为 HTTP 核验证据。"
+  }
+]

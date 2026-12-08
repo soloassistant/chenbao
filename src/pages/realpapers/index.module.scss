@@ -66,6 +66,7 @@
 .footer { display: flex; align-items: center; justify-content: space-between; gap: $spacing-sm; margin-top: $spacing-xs; }
 .source { flex: 1; min-width: 0; font-size: $font-size-xs; color: $color-text-tertiary; }
 .verifyDual { flex: 0 0 auto; padding: 4rpx 10rpx; border-radius: $radius-xs; background: rgba(23, 138, 97, 0.12); font-size: $font-size-xs; color: #178a61; }
+.verifyPartial { flex: 0 0 auto; padding: 4rpx 10rpx; border-radius: $radius-xs; background: rgba(161, 98, 7, 0.14); font-size: $font-size-xs; color: #a16207; }
 .verifySingle { flex: 0 0 auto; padding: 4rpx 10rpx; border-radius: $radius-xs; background: rgba(180, 83, 9, 0.12); font-size: $font-size-xs; color: #b45309; }
 .spot { display: block; margin-top: 6rpx; font-size: $font-size-xs; color: $color-text-tertiary; }
 .backup { display: inline-flex; align-items: center; min-height: 44PX; margin-top: 4rpx; font-size: $font-size-xs; color: $color-primary-strong; cursor: pointer; }

@@ -1,0 +1,11 @@
+✓ S1 题号绑定：题干在别的题块里不算命中
+  ✓ S1b 题号绑定：题号与题干同块才算命中
+  ✓ S2 只读：--check 不写数据（字节完全一致）
+  ✓ S2b 只读：不留任何快照/报告文件
+  ✓ S3 降级：sample-miss 后 verified 变「未核验」
+  ✓ S3b 降级：spotCheck.result 变 fail
+  ✓ S3c 降级：不写「核验时间」（verifiedAt=null）
+  ✓ S3d 降级：listedByData=false（页面移出正常列表）
+  ✓ S3e --write 确实回写了数据
+
+SELF-TEST PASS 9 / FAIL 0
