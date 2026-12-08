@@ -310,7 +310,8 @@ export default function MockExamPage() {
 
   /** 每次作答/翻题都落草稿；200ms 防抖只为合并连续输入，不改变语义。 */
   useEffect(() => {
-    // finishing 已置位（人工交卷 / 到点自动交卷）后不再回写草稿，否则会在成绩页留下新草稿\n    if (!draftChecked || status !== 'ready' || !plan || finishing.current || !hasExamParams) return undefined;
+    // finishing 已置位（人工交卷 / 到点自动交卷）后不再回写草稿，否则会在成绩页留下新草稿
+    if (!draftChecked || status !== 'ready' || !plan || finishing.current || !hasExamParams) return undefined;
     const timer = setTimeout(() => {
       saveMockExamDraft(appStorage(), {
         id: examDraftKey,
