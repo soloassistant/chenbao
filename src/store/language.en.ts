@@ -1532,6 +1532,8 @@ export const en: Record<LangKey, string> = {
   'mine.subStatusExpired': 'Expired {n} days ago',
   'mine.subStatusToday': 'Expires today',
   'mine.quotaShort': 'Voice {used}/{quota} this month',
+  // 用量读不到时的状态：不能显示 0/20（那是在断言「一次没用」）
+  'mine.quotaUnknown': 'Unavailable now',
 
   /* ---- Keyboard shortcuts (2026-10-27, desktop H5) ---- */
   'hotkeys.title': 'Keyboard shortcuts',

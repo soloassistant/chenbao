@@ -1590,6 +1590,8 @@ const zh = {
   'mine.subStatusExpired': '已过期 {n} 天',
   'mine.subStatusToday': '今天到期',
   'mine.quotaShort': '语音 {used}/{quota} 条',
+  // 用量读不到时显示的状态。不能显示 0/20 —— 那是在替用户断言「一次没用」（P1-5）
+  'mine.quotaUnknown': '暂时未知',
 
   /* ---- 键盘快捷键（2026-10-27，桌面端 H5） ----
      这些 key 由 src/utils/hotkeys.ts 的 HOTKEYS[].labelKey 直接引用，

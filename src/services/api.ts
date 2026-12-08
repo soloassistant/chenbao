@@ -425,9 +425,28 @@ export async function apiUpdateSettings(
   return callFunction<UserProfile>('updateSettings', payload);
 }
 
-/** 用量查询 */
+/**
+ * 拿不到服务端用量时的占位。数字口径与服务端降级体一致
+ * （cloudfunctions/getUsage/index.js 的 fallback：0 / 20 / 0 / 50），
+ * 但 `unknown: true` 是唯一可信的信号 —— **页面必须据此渲染「未知」**，
+ * 这些数字不得当成真实用量展示（P1-5）。
+ */
+const UNKNOWN_USAGE: Usage = {
+  voiceUsed: 0,
+  voiceQuota: 20,
+  collectionCount: 0,
+  collectionQuota: 50,
+  unknown: true
+};
+
+/** 用量查询（失败降级为 unknown，不把 DB 故障伪装成「本月 0/20」） */
 export function apiGetUsage(): Promise<Usage> {
-  return callFunction<Usage>('getUsage');
+  return callFunction<Usage>('getUsage').catch((err) => {
+    // 失败体现在带 code:-1（cloud.ts:761-768 把非 0 code 当失败抛出）。
+    // 「用量读不到」≠「用户没用量」：降级为显式 unknown，绝不能失败即归零。
+    console.error('[api] getUsage failed, degrade to unknown:', err);
+    return { ...UNKNOWN_USAGE };
+  });
 }
 
 /** 创建订阅订单（三通道路由） */
