@@ -68,5 +68,13 @@ export default [
     from: "    if (order.status !== 'paid') {\n      return send(res, 409, { error: 'not-paid', status: order.status });\n    }",
     to: "    if (false) {\n      return send(res, 409, { error: 'not-paid', status: order.status });\n    }",
     cmd: 'node .tools/verify-h5pay.mjs'
+  },
+  {
+    // P1-1（2026-12-08）：金额漂移只在「SQL 白名单」这一侧，C3 那条两方比对看不见。
+    label: 'SQL 核销白名单与网关/前端漂移（付 ¥79 却要 8800 才能核销 ⇒ 钱收了权益开不了）',
+    file: '.tools/sql/v9-h5-paid-orders.sql',
+    from: "                      WHEN 'yearly'            THEN 7900",
+    to: "                      WHEN 'yearly'            THEN 8800",
+    cmd: 'node .tools/verify-h5pay.mjs'
   }
 ];
