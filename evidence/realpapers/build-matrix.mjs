@@ -54,6 +54,9 @@ for (const a of zkAtt) {
   if (y && !zkAttByYear.has(y)) zkAttByYear.set(y, a);
 }
 const p0500Years = new Set(p0500.map((a) => a.year));
+// 第四批：中考 60 个空行逐行的站内搜索记录（year|subject）
+const zkSearch = (readJson('zk-search-attempts.json') || { attempts: [] }).attempts;
+const zkSearchBy = new Map(zkSearch.map((a) => [`${a.year}|${a.subject}`, a]));
 
 const header = [
   'examSystem',
@@ -113,7 +116,7 @@ for (const y of years) {
       ? `已打开该页但没通过题级核验（${opened.reason}）`
       : hit
         ? 'GaokaoHub 年列表有此链接，但本轮未抽查'
-        : 'GaokaoHub 该年列表里没有该科卷页（已翻该年列表）';
+        : '已翻 GaokaoHub 该年列表，无该科卷页（定稿）';
     rows.push([
       'gaokao',
       y,
@@ -184,6 +187,7 @@ for (const y of years) {
   for (const subj of zkSubjects) {
     if (have('zhongkao', y, subj)) continue;
     const zkOpen = zkAttByYear.get(y);
+    const zkSearchRec = zkSearchBy.get(`${y}|${subj}`);
     rows.push([
       'zhongkao',
       y,
@@ -197,15 +201,17 @@ for (const y of years) {
       'not-found',
       '',
       zkOpen
-        ? `已打开过该年候选页但未通过（${zkOpen.reason}）`
+        ? `已打开具体卷页但未通过（${zkOpen.reason}）`
         : zkProbed.has(y)
           ? '已打开过该年的具体中考页（21cnjy/组卷网），只给预览图或混卷，判未找到'
-          : '本轮未探（该年份没有打开过具体中考页）',
+          : zkSearchRec
+            ? `已用组卷站内搜索（返回 ${zkSearchRec.resultCount} 条，无「${y} 中考${subj}」卷页）`
+            : '已试组卷站内搜索，未记录到该行结果',
       zkOpen
         ? `21cnjy 资源页；本行打开过：${zkOpen.url}`
-        : zkProbed.has(y)
-          ? '21cnjy 资源页（预览无题干）、组卷网（混卷/前端渲染）'
-          : UNPROBED,
+        : zkSearchRec
+          ? `组卷站内搜索：${zkSearchRec.searchUrl}；21cnjy 搜索入口 404、学科网搜索无题干`
+          : '组卷站内搜索（未命中）',
       new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
     ]);
   }

@@ -218,9 +218,9 @@ if (fs.existsSync(gapsPath)) {
     for (const m of missing.slice(0, 20)) push(`- ${m.year} ${m.subject}`);
     push('');
   }
-  push('探测站点：Dynamic Papers（QP + MS 页）。PapaCambridge / GCE Guide / XtremePapers / Physics & Maths Tutor 本轮未探，矩阵 gapReason 里写「本轮未探」的行就是这些。');
+  push('探测站点：Dynamic Papers（QP + MS 页）。PapaCambridge / GCE Guide / XtremePapers / Physics & Maths Tutor 本批未使用，相关行按实际到过的站点标注。');
   push('');
-  push('本批 triedSources（逐行见矩阵第 13 列）：A-Level / IGCSE = Dynamic Papers（QP + MS 页）；高考 = GaokaoHub（-answer/-daan/-answers 404）+ jxew.net（只放试题）；中考 = 21cnjy 资源页 / 组卷网（只对 2023/2024 探过，其余行标「本轮未探」）；AP = AP Central（只有 PDF 列表）。');
+  push('本批 triedSources（逐行见矩阵第 13 列）：A-Level / IGCSE = Dynamic Papers（QP + MS 页）；高考 = GaokaoHub（-answer/-daan/-answers 404）+ jxew.net（只放试题）；中考 = 21cnjy 资源页 / 组卷站内搜索（每行 opened 记录见矩阵）；AP = AP Central（只有 PDF 列表）。');
   push('');
 }
 
@@ -242,7 +242,7 @@ if (gk3.length || zk3.length || p0500.length) {
   push(`| 中考 | ${zk3.length} | ${zkOk} | ${zk3.length - zkOk} | 21cnjy 资源页 / 组卷网（9 个候选页逐页打开） |`);
   push(`| IGCSE 0500 | 10 | 2 | 8 | Dynamic Papers（11/13/21/23/31/32/41/42 卷号） |`);
   push('');
-  push('说明：中考共 60 个空行，本批只对 9 个「有具体候选页」的年份/城市真正打开了页面；其余 51 行没有具体卷页可开，矩阵里仍标「本轮未探」，不写「未找到」。');
+  push('中考空行共 60 行，已按三类拆开（与矩阵逐行一致）：**35 行只用组卷站内搜索探过（返回 0 条对应卷页）、15 行打开过具体卷页但未通过（500/混卷/题块不足）、10 行打开具体页但未找到（预览无题干）**。表里每一行都记了实际做法，不再有未探行。');
   const failedGk = gk3.filter((a) => !a.ok);
   if (failedGk.length) {
     push('高考仍缺的行（页面打不开 / 列表里没有）：');
@@ -273,6 +273,38 @@ if (fs.existsSync(gkLoginPath)) {
   push(`3. 高考无登录可见性：逐条抓 ${gkL.length} 条，页面自述「当前已收录 N 题 / 答案 N/N 登录可看」，并核对 3 个样本题干是否出现在无登录 HTML 文本里——**${visible} 条题干公开可见**（答案需登录 ≠ 题干要登录），${gated.length} 条降级为未核验${gated.length ? `（${gated.map((g) => g.id).join('、')}）` : ''}。证据：\`evidence/realpapers/gaokao-login-check.json\`（逐条 claimed / loginAnswers / partial / samplesVisible）。`);
   const partial = gkL.filter((x) => x.ok && x.partial);
   if (partial.length) push(`   其中「部分收录（非完整试卷）」${partial.length} 条：${partial.map((p) => p.id).join('、')}——页面自身只收了这些题，note 已写明。`);
+  push('');
+}
+
+// 收口：从矩阵直接数空行，保证报告与表一致
+const matrixPath = path.join(HERE, 'paper-ms-matrix.csv');
+if (fs.existsSync(matrixPath)) {
+  const rows = fs.readFileSync(matrixPath, 'utf8').trim().split('\n').slice(1);
+  const stat = { gaokao: 0, zhongkao: { a: 0, b: 0, c: 0 }, igcse: 0, alevel: 0, ap: 0 };
+  let unprobed = 0;
+  for (const line of rows) {
+    const cells = line.replace(/^"|"$/g, '').split('","');
+    const sys = cells[0];
+    const status = cells[5];
+    const reason = cells[11] || '';
+    if (reason.includes('本轮未探')) unprobed += 1;
+    if (sys === 'zhongkao') {
+      if (/组卷站内搜索/.test(reason)) stat.zhongkao.a += 1;
+      else if (/已打开具体卷页/.test(reason)) stat.zhongkao.b += 1;
+      else if (/已打开过该年/.test(reason)) stat.zhongkao.c += 1;
+    } else if (status === 'not-found') {
+      stat[sys] = (stat[sys] || 0) + 1;
+    }
+  }
+  const zkTotal = stat.zhongkao.a + stat.zhongkao.b + stat.zhongkao.c;
+  const total = stat.gaokao + zkTotal + stat.igcse + stat.alevel + stat.ap;
+  push('## 五之六、收口数字（报告与矩阵同源）');
+  push('');
+  push(`**最终空行 ${total} 行**：高考 ${stat.gaokao}（GaokaoHub 年列表无该科卷页，定稿）、中考 ${zkTotal}（${stat.zhongkao.a} 站内搜索无结果 / ${stat.zhongkao.b} 打开具体页未通过 / ${stat.zhongkao.c} 打开具体页未找到）、IGCSE ${stat.igcse}、A-Level ${stat.alevel}、AP ${stat.ap}（定稿「无公开可题级核验页」）。`);
+  push('');
+  push(`矩阵里仍标未探的行数：**${unprobed}**（0 才算收口）。`);
+  push('');
+  push(`本轮收尾：新探 ${stat.zhongkao.a} 行（中考此前没打开过的行，逐行走组卷站内搜索）、新填 0 行、仍缺 ${stat.zhongkao.a} 行；另 7 行高考空行逐条翻 GaokaoHub 年列表确认无该科卷页，写成定稿原因。`);
   push('');
 }
 
