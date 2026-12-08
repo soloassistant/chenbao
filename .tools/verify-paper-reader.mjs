@@ -298,7 +298,8 @@ console.log('\n── B. 阅读浮层与列表页的接线──');
   ok('B3b 列表页有「下载」按钮', /onDownload\(row\)/.test(libCode));
 
   /* B4 阅读浮层：H5 挂 iframe，小程序走 openDocument */
-  ok('B4 H5 分支把 PDF 挂成 iframe（应用内正文）', /createElement\('iframe'\)/.test(readerCode));
+  ok('B4 H5 分支把 PDF 挂成 iframe 并挂进页面（应用内正文）',
+    /createElement\('iframe'\)/.test(readerCode) && /document\.body\.appendChild\(iframe\)/.test(readerCode));
   ok('B4b 小程序分支用 openDocument（微信原生阅读器）', /openDocument\(\{/.test(readerCode));
   ok('B4c 浮层在卸载时清理 iframe 与 blob URL', /revokeObjectURL/.test(readerCode) && /removeChild/.test(readerCode));
 
