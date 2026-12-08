@@ -64,6 +64,12 @@ const BROWSER = new Map([
   ['verify-auth-gate-render.mjs', 'CDP 驱动真 Chrome 20 次直链会话门禁（路由竞态 + 页面容器可见性，Node 里造不出来）'],
   // 同一族：登录页改 hash 到受保护页 / back-forward / 冷启动对照，同样只能真渲染判可见性。
   ['verify-auth-gate-hash.mjs', 'CDP 驱动真 Chrome 判「hash 回 login 后受保护页是否可见可点」（可见性与命中点，Node 里造不出来）'],
+  // 2026-12-08（P2-1/P2-3/P1-2）：三条会话生命周期门禁都要真 Chrome ——
+  // 标签页/sessionStorage 生命周期、storage 事件与 BroadcastChannel、输入受控组件的 React 状态，
+  // Node 里都造不出来；变异场景由各自的断言形状（勾选/标记/中止）承担。
+  ['verify-session-persistence.mjs', 'CDP 驱动真 Chrome：开/关标签页验证 sessionStorage 生命周期（Node 没有标签页概念）'],
+  ['verify-session-multitab.mjs', 'CDP 驱动真 Chrome：双标签 + storage/Broadcast 通知 + 到期定时器（Node 里造不出来）'],
+  ['verify-switch-account.mjs', 'CDP 驱动真 Chrome：弹窗受控输入、按钮可见性、uid 是否被切换（运行时事实）'],
   // 2026-11-24：输入框对齐巡检，同样靠真实渲染后的 DOM 几何（rect / 计算内边距），
   // Node 里造不出来 ⇒ 浏览器类豁免；变异场景在 verify-inputs 的 INPUT_MUTATION 自检里。
   ['verify-inputs.mjs', 'CDP 驱动真 Chrome 量输入框几何（rect/计算样式，Node 里造不出来）'],

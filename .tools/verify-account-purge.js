@@ -122,7 +122,7 @@ ok('MinePage 把 denied-authenticated 当错误留痕（不并入灰度分支）
   // 2026-12-08（P2-7）：清理改由 allSettled 收口后，任何非 ok 的 purge 状态
   // （含 denied-authenticated / not-deployed / failed）都走同一条 console.error，
   // 且状态值写进日志。判据从「枚举两个状态」升级为「非 ok 即 error」。
-  /purge !== 'ok'[\s\S]{0,200}console\.error\(`\[MinePage\] purgeMyH5Data = \$\{purge\}/.test(mine)
+  /purge !== 'ok'[\s\S]{0,240}console\.error\(`\[MinePage\][^`]*purgeMyH5Data = \$\{purge\}/.test(mine)
   || /status === 'failed'[^\n]*status === 'denied-authenticated'/.test(mine));
 ok('P2-7 H5 注销用 Promise.allSettled 等两条云端清理都落地',
   /Promise\.allSettled\(\[purgeMyH5Data\(\), kvClear\(\)\]\)/.test(mine));

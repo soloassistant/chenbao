@@ -1260,12 +1260,12 @@ function MinePage() {
         } else if (purge !== 'ok') {
           // 42501 按成因分流（2026-11-08 复审）：denied-anon = 会话已过期，属灰度态；
           // denied-authenticated = 带有效会话仍被拒，所有用户都清不掉，必须留痕。
-          console.error(`[MinePage] purgeMyH5Data = ${purge} — 三表残留未清偿，需人工核查`);
+          console.error(`[MinePage] 注销清库失败（需人工核查）：purgeMyH5Data = ${purge} — 三表残留未清偿`);
         }
         if (kvRes.status === 'rejected') {
           console.error('[MinePage] kvClear threw:', kvRes.reason);
         } else if (typeof kvRows !== 'number') {
-          console.error('[MinePage] kvClear 未返回行数 — 云端同步键可能残留');
+          console.error('[MinePage] 注销清库失败（需人工核查）：kvClear returned null — 云端同步键可能残留');
         }
         return { ok: purge === 'ok' && typeof kvRows === 'number', purge, kvRows };
       };

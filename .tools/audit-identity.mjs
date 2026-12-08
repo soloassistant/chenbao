@@ -80,7 +80,12 @@ const fnNames = fs
  */
 const PERSONAL_EXEMPT = new Map([
   ['payConfig', '支付商户配置，按固定 _id 存，与用户无关'],
-  ['hotspotCache', '热点/视频的全局缓存，按固定 _id 存，不含个人信息']
+  ['hotspotCache', '热点/视频的全局缓存，按固定 _id 存，不含个人信息'],
+  // 2026-12-08（P2-6）：交易记录依法留存 —— 注销**刻意不删**，不是漏删。
+  // 三处必须同源：这里 / deleteAccount 文件头的「刻意不删除」清单 /
+  // verify-cloudfunctions-flow 的 RETAINED_BY_LAW。
+  ['orders', '订单/交易记录：依法留存 ≥3 年（电子商务法），注销不删；退款/对账/司法调查依赖它'],
+  ['refund_attempts', '退款尝试/审计记录（含 accepted 永久凭据）：随订单留存，注销不删']
 ]);
 
 /** @type {Map<string, {writers:Set<string>, openid:boolean, ownerId:boolean}>} */

@@ -293,24 +293,22 @@ const daListed = daArr ? [...daArr[1].matchAll(/'([^']+)'/g)].map((m) => m[1]) :
 const daHasRefundBranch = /collection\('refund_attempts'\)[\s\S]{0,200}?where\(\s*\{\s*openid[\s\S]{0,200}?\.remove\(\)/.test(
   daCode
 );
+// 2026-12-08（P2-6）：refund_attempts 与 orders 同属交易审计，**依法留存 ≥3 年**，
+// 注销不再删除。断言从「必须覆盖删除」改为「必须不删 + 保留理由写清楚」。
 assert(
-  'M20 deleteAccount 的注销清单覆盖 refund_attempts（存 openid 且 accepted 状态永久保留）',
-  daListed.includes('refund_attempts') || daHasRefundBranch,
-  daListed.includes('refund_attempts')
-    ? '在 collections 清单里'
-    : daHasRefundBranch
-      ? '走独立的 openid 维度删除分支（等价覆盖）'
-      : `清单=[${daListed.join(', ')}]，且没有 refund_attempts 的删除分支`
+  'M20 deleteAccount 不再删除 refund_attempts（退款审计随订单留存 ≥3 年）',
+  !daListed.includes('refund_attempts') && !daHasRefundBranch,
+  daListed.includes('refund_attempts') ? '仍在 collections 清单里' : daHasRefundBranch ? '仍有独立删除分支' : ''
 );
 assert(
-  'M21 deleteAccount 删 refund_attempts 时按 openid 过滤（不能误删别人的退款审计）',
-  daHasRefundBranch || (daListed.includes('refund_attempts') && /where\(\s*\{\s*openid:\s*OPENID\s*\}\)/.test(daCode)),
-  '必须 where({ openid: OPENID })；整表删会把别人的退款记录也删掉'
+  'M21 交易审计留存有明确注释（orders / refund_attempts 都在「刻意不删除」清单里）',
+  /刻意\*\*不删除\*\*的集合/.test(daSrc) && /orders/.test(daSrc) && /refund_attempts/.test(daSrc),
+  '文件头必须写清为什么保留（否则下一轮会被当成漏删补回去）'
 );
 assert(
-  'M22 deleteAccount 的 refund_attempts 删除失败必须计入 failed（不得静默成功）',
-  /failed\.push\(\s*'refund_attempts'\s*\)/.test(daCode),
-  '缺 failed.push ⇒ 删失败会被报成「已删除全部」'
+  'M22 orders 也不在注销清单里（与 refund_attempts 同口径）',
+  !daListed.includes('orders'),
+  `清单=[${daListed.join(', ')}]`
 );
 
 /* ═══════════════════ 10. 列一致性：代码 ↔ SQL ═══════════════════ */

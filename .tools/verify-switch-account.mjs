@@ -272,7 +272,7 @@ const OBSERVE = `(() => {
       return els.map((el) => (el.innerText || '').trim()).filter(Boolean).join(' | ');
     })(),
     switchAbort: /已有账号，不能把当前数据迁进去/.test(allText),
-    switchConfirmVisible: !!byMod('submit') && /验证并迁移/.test(allText),
+    switchConfirmVisible: !!byMod('submit') && /(确认迁移|验证并迁移)/.test(allText),
     countShown: /检测到当前账号有 \\d+ 条可迁移的同步数据/.test(allText),
     blockedNoCode: !byMod('codeRow'),
     uid: session && session.user ? session.user.id : null,

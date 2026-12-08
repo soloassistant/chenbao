@@ -1839,7 +1839,7 @@ const zh = {
   'auth.switchSnapshotFailed': '读不到当前账号的数据，为避免数据丢失已中止。请检查网络后重试；当前账号仍是登录状态，数据没有变动。',
   'auth.switchConfirmTitle': '确认切换并迁移？',
   'auth.switchConfirmBody': '将把当前账号的 {n} 条数据复制到 {phone} 对应的新账号。\n· 只是复制，不会删除旧账号的数据；\n· 会员与订单不随数据迁移；\n· 切换后如需回到原账号，请退出登录并用原方式登录。',
-  'auth.switchConfirmOk': '验证并迁移',
+  'auth.switchConfirmOk': '确认迁移',
   'auth.switchSkip': '暂不切换，用当前账号进入',
   'auth.switchTroubleHint': '短信通道刚才出错了。你可以稍后重试，或先「暂不切换」用当前账号进入。',
   'auth.switchMigrateFailed': '已切换到手机号账号，但数据没复制完整。旧账号的数据仍在，可退出后回原账号重试，或联系客服。',

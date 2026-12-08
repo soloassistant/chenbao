@@ -89,6 +89,16 @@ if (cspMatch) {
   ok("P2-4 CSP 仍含 'unsafe-inline'（Taro 行内启动脚本，报告里必须写明这是部分缓解）", /'unsafe-inline'/.test(scriptSrc), scriptSrc.trim());
 }
 
+/* 源模板与产物必须用**同一份** CSP：只改产物或只改源都会让下一次构建把防线悄悄退回去。
+   （变异测试 mutations-h5-security.mjs 就靠这条抓住「删掉 object-src / base-uri」） */
+const srcMeta = [...src.html.matchAll(/<meta\b[\s\S]*?>/gi)].map((m) => m[0]).find((t) => /Content-Security-Policy/i.test(t));
+const srcCsp = srcMeta ? (/\bcontent\s*=\s*"([^"]*)"/i.exec(srcMeta) || [])[1] : null;
+ok(
+  'P2-4 源模板（src/index.html）与产物使用同一份 CSP',
+  !!srcCsp && !!cspMatch && srcCsp === cspMatch[1],
+  `src=${srcCsp ? srcCsp.slice(0, 60) + '…' : '(无)'}`
+);
+
 /* ── P2-4：注入面 ── */
 /** 去掉注释再匹配：a11y.ts / intelGroups.ts 里都有「不使用 dangerouslySetInnerHTML」的说明文字，
  *  直接 grep 会把这两条注释当成真实调用（实测假红 2 条）。 */
@@ -122,8 +132,10 @@ ok(
   ''
 );
 ok(
-  'P2-5 发码冷却落本地（刷新页面不清零）',
-  /OTP_COOLDOWN_KEY/.test(src.login) && /readOtpCooldown\(id\)/.test(src.login) && /writeOtpCooldown\(/.test(src.login),
+  'P2-5 发码冷却落本地（刷新页面不清零；主表单与切换弹窗两条发送路径都检查/写入）',
+  /OTP_COOLDOWN_KEY/.test(src.login) &&
+    (src.login.match(/readOtpCooldown\(id\)/g) || []).length >= 2 &&
+    (src.login.match(/writeOtpCooldown\(/g) || []).length >= 2,
   ''
 );
 ok(

@@ -138,7 +138,11 @@ ok(
   const mineSrc = stripComments(read('src/pages/mine/index.tsx'));
   ok('K1 账号卡有常驻「修改密码」入口（mine.pwdRow）', /mine\.pwdRow/.test(mineSrc));
   ok('K2 走 SDK 已登录改密契约（resetPasswordForOld）', /resetPasswordForOld\(\{ oldPassword: oldPwd, newPassword: newPwd \}\)/.test(mineSrc));
-  ok('K3 新密码 ≥8 位校验', /newPwd\.length < 8/.test(mineSrc));
+  // 2026-12-08（P3-2）：改密不再用裸长度判据，改走统一密码策略 checkPassword（内部含 ≥8 位）。
+// 断言跟着口径改：必须调用 checkPassword 且把 short 映射到「密码至少 8 位」文案，不能放松成「什么都不查」。
+ok('K3 新密码走统一密码策略（≥8 位由 checkPassword 保证）',
+  /checkPassword\(newPwd, account\)/.test(mineSrc) &&
+    /chk\.issue === 'short'[\s\S]{0,80}auth\.errPassword/.test(mineSrc));
   ok('K4 两次输入一致性校验（防手滑锁死）', /newPwd !== confirmPwd/.test(mineSrc));
   ok('K5 弹窗三个密码输入（旧/新/确认，password 类型不回显）', /password\s*\n\s*value=\{oldPwd\}|password\s*\n\s*value=\{newPwd\}|password\s*\n\s*value=\{confirmPwd\}/.test(mineSrc));
   ok('K6 后端不可用 ≠ 旧密码错（分开提示，不误导反复试）', /res\.error\.kind === 'backend-unavailable'/.test(mineSrc));
@@ -1135,8 +1139,13 @@ if (typeof feedMod.feedRetryDelay === 'function') {
   ok('M57b 云函数接收并校验该字段（只认真 true）',
     upd.includes('payload.subscribeAccepted === true') && upd.includes('update.subscribeAccepted = true'));
   const mine = read('src/pages/mine/index.tsx');
-  ok('M58a 云端清除未执行时给用户可见提示，不再只 console.info',
-    mine.includes("t('mine.deleteCloudWarn')") && /not-deployed[\s\S]{0,300}deleteCloudWarn/.test(mine));
+  // 2026-12-08（P2-7）：不再用 toast 兜底「not-deployed」，改成 allSettled 收口 +
+  // 完成页「本地已清、云端待处理」+ 工单号 + 重试入口 —— 比一次性 toast 更持久、更可追溯。
+  // 断言跟着口径改：必须把 cloudOk=false 的待处理状态**渲染出来**，而不是只写日志。
+  ok('M58a 云端清除未确认时渲染「云端待处理」状态（不再只 console.info）',
+    /closeDone\.cloudOk === false/.test(mine) &&
+      /mine\.closureTitlePending/.test(mine) &&
+      /mine\.closureCloudPending/.test(mine));
   const all = read('.tools/verify-all.mjs');
   ok('M59a 门禁普查包含 test: 命名空间',
     all.includes("k.startsWith('test:')") && /verify\|audit\|test/.test(all));
@@ -1404,8 +1413,11 @@ if (typeof feedMod.feedRetryDelay === 'function') {
   const login = read('src/pages/login/index.tsx');
   ok('M76a 账号框允许邮箱（text + 含 @ 分流）',
     login.includes('accountIsEmail') && !login.includes("type='number'\n                value={account}\n                maxlength={15}"));
-  ok('M76b 密码登录只校验非空，注册/重置仍要求 8 位',
-    login.includes("if (!password) {") && login.includes("if (isSignup && password.length < 8)"));
+  // 2026-12-08（P3-2）：注册/重置改走统一密码策略；密码登录仍只校验非空（老账号可能 <8 位，
+  // 本地拦下会让本人也登不进去）。断言口径：登录非空 + 注册/重置调 checkPassword。
+  ok('M76b 密码登录只校验非空，注册/重置走统一密码策略',
+    login.includes("if (!password) {") &&
+      (login.match(/checkPassword\(password, account\)/g) || []).length >= 2);
 }
 
 /* M77（2026-11-24）：登录页会话检查必须有超时，不能一直停在「稍等」。 */

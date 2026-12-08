@@ -66,10 +66,14 @@ const externalResource =
 assert('A4 没有任何外部资源加载（离线可看、无 CDN 依赖；外链导航不算）', !externalResource);
 assert('A5 没有内联 <script>（静态页，不跑 JS）', !/<script/i.test(html));
 
-/* 应用正式域名只认 cloudAuth.ts 里的 CLOUD_ENDPOINT —— 落地页不许自己再写一份。
-   两处各写一个域名，改一处忘一处 = 官网把访客送到一个不存在的站。 */
+/* 应用正式域名只认 `CLOUD_ENDPOINT` 的那**一处**定义 —— 落地页不许自己再写一份。
+   两处各写一个域名，改一处忘一处 = 官网把访客送到一个不存在的站。
+   2026-12-08：常量从 cloudAuth.ts 抽到 cloudKeys.ts（sessionBus 也要用它拼会话键），
+   这里按「先 cloudKeys、再兼容旧位置」取值，避免因重构假红。 */
 const appUrl = (() => {
-  const m = /const CLOUD_ENDPOINT = '([^']+)'/.exec(read('src/services/cloudAuth.ts'));
+  const m =
+    /const CLOUD_ENDPOINT = '([^']+)'/.exec(read('src/services/cloudKeys.ts')) ||
+    /const CLOUD_ENDPOINT = '([^']+)'/.exec(read('src/services/cloudAuth.ts'));
   return m ? m[1].replace(/\/+$/, '') : null;
 })();
 const anchors = [...html.matchAll(/<a\b[^>]*\bhref="([^"]*)"/g)].map((m) => m[1]);
