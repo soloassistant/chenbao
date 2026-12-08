@@ -229,7 +229,8 @@ export function msHeaderOk(text, paperName, year) {
 
 export function msBlocksFor(entry, html) {
   if (entry.msKind === 'official') return extractDpMsBlocks(html);
-  if (entry.msKind === 'third-party-answer') return extractInlineAnswerBlocks(html);
+  if (entry.msKind === 'third-party-answer' || entry.msKind === 'same-page-answer')
+    return extractInlineAnswerBlocks(html);
   return extractByNumber(html);
 }
 

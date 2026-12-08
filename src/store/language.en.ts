@@ -2055,6 +2055,7 @@ export const en: Record<LangKey, string> = {
   'rp.msNotice': 'Mark schemes / answers also live off-site; nothing is stored here. Third-party answers are labelled unofficial.',
   'rp.msOpenOfficial': 'Mark scheme (exam board)',
   'rp.msOpenThird': 'Answer key (third-party, unofficial)',
+  'rp.msSamePage': 'Answers on the same page (third-party)',
   'rp.msMatched': 'Mark scheme · {n}/3 questions matched',
   'rp.msPartial': 'Mark scheme · partly matched',
   'rp.msNone': 'No public mark scheme found',

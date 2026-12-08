@@ -1,0 +1,86 @@
+{
+  "generatedAt": "2026-12-08T02:14:46Z",
+  "attempts": [
+    {
+      "id": "zk-2019-liangshan-chinese",
+      "url": "https://zy.21cnjy.com/12986999",
+      "status": 200,
+      "q": 17,
+      "yearOk": true,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "id": "zk-2019-changsha-chinese",
+      "url": "https://zy.21cnjy.com/12986842",
+      "status": 200,
+      "q": 17,
+      "yearOk": true,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "id": "zk-2019-chengdu-chinese",
+      "url": "https://zy.21cnjy.com/12986978",
+      "status": 200,
+      "q": 13,
+      "yearOk": true,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "id": "zk-2021-yunnan-chinese",
+      "url": "https://zy.21cnjy.com/12437142",
+      "status": 200,
+      "q": 16,
+      "yearOk": true,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "id": "zk-2021-hainan-chinese",
+      "url": "https://zy.21cnjy.com/12231263",
+      "status": 0,
+      "q": 0,
+      "yearOk": false,
+      "ok": false,
+      "reason": "status=0 q=0 yearOk=false"
+    },
+    {
+      "id": "zk-2021-chengdu-chinese",
+      "url": "https://zy.21cnjy.com/9496739",
+      "status": 200,
+      "q": 14,
+      "yearOk": true,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "id": "zk-2025-weihai-chinese",
+      "url": "https://zy.21cnjy.com/23372416",
+      "status": 200,
+      "q": 21,
+      "yearOk": true,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "id": "zk-2025-suining-chinese",
+      "url": "https://zy.21cnjy.com/23216843",
+      "status": 200,
+      "q": 25,
+      "yearOk": true,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "id": "zk-2025-nantong-chinese",
+      "url": "https://zujuan.21cnjy.com/paper/view/5753894",
+      "status": 200,
+      "q": 2,
+      "yearOk": true,
+      "ok": false,
+      "reason": "status=200 q=2 yearOk=true"
+    }
+  ]
+}

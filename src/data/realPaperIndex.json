@@ -50,10 +50,10 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；该页仅公开展示 3 题，抽查题都在可见范围内",
+      "note": "页面自述「部分收录（非完整试卷）」，已收录 3 题；抽查题均在无登录页面可见",
       "msUrl": "",
       "msSourceName": "",
-      "msCheckedAt": "2026-12-08T01:57:54Z",
+      "msCheckedAt": "2026-12-08T02:25:38Z",
       "msHttpStatus": 0,
       "msKind": "",
       "msMatch": "no-public-ms",
@@ -94,19 +94,19 @@
         ],
         "crossSourceHits": 0,
         "lastRun": {
-          "at": "2026-12-08T00:53:11Z",
+          "at": "2026-12-08T02:19:09Z",
           "hit": 2,
           "total": 2,
-          "verdict": "unverified"
+          "verdict": "login-gated"
         }
       },
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "该页仅公开展示 2 题，凑不满 3 题抽查，判未核验",
+      "note": "未登录看不到全部抽查题干（可见 2/2，页面自述收录 2 题）→ 判需登录/不可公开核验",
       "msUrl": "",
       "msSourceName": "",
-      "msCheckedAt": "2026-12-08T01:57:54Z",
+      "msCheckedAt": "2026-12-08T02:25:38Z",
       "msHttpStatus": 0,
       "msKind": "",
       "msMatch": "no-public-ms",
@@ -161,10 +161,10 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "2017 语文页只公开 2 题（不足 3 题抽查），改用同年物理卷；该页 16 个题块完整",
+      "note": "无登录可见题目 16 题；答案需登录（页面标注登录可看），题干不受影响",
       "msUrl": "",
       "msSourceName": "",
-      "msCheckedAt": "2026-12-08T01:57:54Z",
+      "msCheckedAt": "2026-12-08T02:25:38Z",
       "msHttpStatus": 0,
       "msKind": "",
       "msMatch": "no-public-ms",
@@ -219,10 +219,10 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；页面标题自述卷别，抽查题题干可在页复核",
+      "note": "无登录可见题目 10 题；答案需登录（页面标注登录可看），题干不受影响",
       "msUrl": "",
       "msSourceName": "",
-      "msCheckedAt": "2026-12-08T01:57:54Z",
+      "msCheckedAt": "2026-12-08T02:25:38Z",
       "msHttpStatus": 0,
       "msKind": "",
       "msMatch": "no-public-ms",
@@ -277,10 +277,10 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；页面标题自述卷别，抽查题题干可在页复核",
+      "note": "无登录可见题目 10 题；答案需登录（页面标注登录可看），题干不受影响",
       "msUrl": "",
       "msSourceName": "",
-      "msCheckedAt": "2026-12-08T01:57:55Z",
+      "msCheckedAt": "2026-12-08T02:25:38Z",
       "msHttpStatus": 0,
       "msKind": "",
       "msMatch": "no-public-ms",
@@ -335,10 +335,10 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；该页仅公开展示 3 题，抽查题都在可见范围内",
+      "note": "页面自述「部分收录（非完整试卷）」，已收录 3 题；抽查题均在无登录页面可见",
       "msUrl": "",
       "msSourceName": "",
-      "msCheckedAt": "2026-12-08T01:57:55Z",
+      "msCheckedAt": "2026-12-08T02:25:39Z",
       "msHttpStatus": 0,
       "msKind": "",
       "msMatch": "no-public-ms",
@@ -397,10 +397,10 @@
       "backupStatus": [
         200
       ],
-      "note": "主链与备用源 jxew.net 同题号 3/3 一致",
+      "note": "页面自述「部分收录（非完整试卷）」，已收录 16 题；抽查题均在无登录页面可见",
       "msUrl": "",
       "msSourceName": "",
-      "msCheckedAt": "2026-12-08T01:57:55Z",
+      "msCheckedAt": "2026-12-08T02:25:39Z",
       "msHttpStatus": 0,
       "msKind": "",
       "msMatch": "no-public-ms",
@@ -459,10 +459,10 @@
       "backupStatus": [
         200
       ],
-      "note": "主链与备用源 jxew.net 同题号 3/3 一致",
+      "note": "无登录可见题目 23 题；答案需登录（页面标注登录可看），题干不受影响",
       "msUrl": "",
       "msSourceName": "",
-      "msCheckedAt": "2026-12-08T01:57:55Z",
+      "msCheckedAt": "2026-12-08T02:25:39Z",
       "msHttpStatus": 0,
       "msKind": "",
       "msMatch": "no-public-ms",
@@ -521,10 +521,10 @@
       "backupStatus": [
         200
       ],
-      "note": "主链与备用源 jxew.net 同题号 3/3 一致",
+      "note": "页面自述「部分收录（非完整试卷）」，已收录 11 题；抽查题均在无登录页面可见",
       "msUrl": "",
       "msSourceName": "",
-      "msCheckedAt": "2026-12-08T01:57:56Z",
+      "msCheckedAt": "2026-12-08T02:25:39Z",
       "msHttpStatus": 0,
       "msKind": "",
       "msMatch": "no-public-ms",
@@ -583,10 +583,10 @@
       "backupStatus": [
         200
       ],
-      "note": "主链与备用源 jxew.net 同题号 3/3 一致",
+      "note": "无登录可见题目 22 题；答案需登录（页面标注登录可看），题干不受影响",
       "msUrl": "",
       "msSourceName": "",
-      "msCheckedAt": "2026-12-08T01:57:56Z",
+      "msCheckedAt": "2026-12-08T02:25:39Z",
       "msHttpStatus": 0,
       "msKind": "",
       "msMatch": "no-public-ms",
@@ -645,10 +645,10 @@
       "backupStatus": [
         200
       ],
-      "note": "主链与备用源 jxew.net 同题号 3/3 一致",
+      "note": "无登录可见题目 22 题；答案需登录（页面标注登录可看），题干不受影响",
       "msUrl": "",
       "msSourceName": "",
-      "msCheckedAt": "2026-12-08T01:57:56Z",
+      "msCheckedAt": "2026-12-08T02:25:40Z",
       "msHttpStatus": 0,
       "msKind": "",
       "msMatch": "no-public-ms",
@@ -707,10 +707,10 @@
       "backupStatus": [
         200
       ],
-      "note": "主链与备用源 jxew.net 同题号 3/3 一致",
+      "note": "无登录可见题目 23 题；答案需登录（页面标注登录可看），题干不受影响",
       "msUrl": "",
       "msSourceName": "",
-      "msCheckedAt": "2026-12-08T01:57:56Z",
+      "msCheckedAt": "2026-12-08T02:25:40Z",
       "msHttpStatus": 0,
       "msKind": "",
       "msMatch": "no-public-ms",
@@ -769,10 +769,10 @@
       "backupStatus": [
         200
       ],
-      "note": "主链与备用源 jxew.net 同题号 3/3 一致",
+      "note": "无登录可见题目 23 题；答案需登录（页面标注登录可看），题干不受影响",
       "msUrl": "",
       "msSourceName": "",
-      "msCheckedAt": "2026-12-08T01:57:56Z",
+      "msCheckedAt": "2026-12-08T02:25:40Z",
       "msHttpStatus": 0,
       "msKind": "",
       "msMatch": "no-public-ms",
@@ -831,10 +831,10 @@
       "backupStatus": [
         200
       ],
-      "note": "主链与备用源 jxew.net 同题号 3/3 一致",
+      "note": "无登录可见题目 22 题；答案需登录（页面标注登录可看），题干不受影响",
       "msUrl": "",
       "msSourceName": "",
-      "msCheckedAt": "2026-12-08T01:57:56Z",
+      "msCheckedAt": "2026-12-08T02:25:40Z",
       "msHttpStatus": 0,
       "msKind": "",
       "msMatch": "no-public-ms",
@@ -893,10 +893,10 @@
       "backupStatus": [
         200
       ],
-      "note": "主链与备用源 jxew.net 同题号 3/3 一致",
+      "note": "无登录可见题目 23 题；答案需登录（页面标注登录可看），题干不受影响",
       "msUrl": "",
       "msSourceName": "",
-      "msCheckedAt": "2026-12-08T01:57:56Z",
+      "msCheckedAt": "2026-12-08T02:25:40Z",
       "msHttpStatus": 0,
       "msKind": "",
       "msMatch": "no-public-ms",
@@ -955,10 +955,10 @@
       "backupStatus": [
         200
       ],
-      "note": "主链与备用源 jxew.net 同题号 3/3 一致",
+      "note": "无登录可见题目 23 题；答案需登录（页面标注登录可看），题干不受影响",
       "msUrl": "",
       "msSourceName": "",
-      "msCheckedAt": "2026-12-08T01:57:56Z",
+      "msCheckedAt": "2026-12-08T02:25:41Z",
       "msHttpStatus": 0,
       "msKind": "",
       "msMatch": "no-public-ms",
@@ -1017,10 +1017,10 @@
       "backupStatus": [
         200
       ],
-      "note": "主链与备用源 jxew.net 同题号 3/3 一致",
+      "note": "无登录可见题目 22 题；答案需登录（页面标注登录可看），题干不受影响",
       "msUrl": "",
       "msSourceName": "",
-      "msCheckedAt": "2026-12-08T01:57:57Z",
+      "msCheckedAt": "2026-12-08T02:25:41Z",
       "msHttpStatus": 0,
       "msKind": "",
       "msMatch": "no-public-ms",
@@ -1079,10 +1079,10 @@
       "backupStatus": [
         200
       ],
-      "note": "主链与备用源 jxew.net 同题号 3/3 一致",
+      "note": "无登录可见题目 20 题；答案需登录（页面标注登录可看），题干不受影响",
       "msUrl": "",
       "msSourceName": "",
-      "msCheckedAt": "2026-12-08T01:57:57Z",
+      "msCheckedAt": "2026-12-08T02:25:41Z",
       "msHttpStatus": 0,
       "msKind": "",
       "msMatch": "no-public-ms",
@@ -1137,10 +1137,10 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；页面标题自述卷别，抽查题题干可在页复核",
+      "note": "无登录可见题目 23 题；答案需登录（页面标注登录可看），题干不受影响",
       "msUrl": "",
       "msSourceName": "",
-      "msCheckedAt": "2026-12-08T01:57:57Z",
+      "msCheckedAt": "2026-12-08T02:25:41Z",
       "msHttpStatus": 0,
       "msKind": "",
       "msMatch": "no-public-ms",
@@ -1199,10 +1199,10 @@
       "backupStatus": [
         200
       ],
-      "note": "主链与备用源 jxew.net 同题号 3/3 一致",
+      "note": "无登录可见题目 23 题；答案需登录（页面标注登录可看），题干不受影响",
       "msUrl": "",
       "msSourceName": "",
-      "msCheckedAt": "2026-12-08T01:57:57Z",
+      "msCheckedAt": "2026-12-08T02:25:41Z",
       "msHttpStatus": 0,
       "msKind": "",
       "msMatch": "no-public-ms",
@@ -1257,10 +1257,10 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；页面标题自述卷别，抽查题题干可在页复核",
+      "note": "无登录可见题目 19 题；答案需登录（页面标注登录可看），题干不受影响",
       "msUrl": "",
       "msSourceName": "",
-      "msCheckedAt": "2026-12-08T01:57:58Z",
+      "msCheckedAt": "2026-12-08T02:25:41Z",
       "msHttpStatus": 0,
       "msKind": "",
       "msMatch": "no-public-ms",
@@ -1315,10 +1315,10 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；页面标题自述卷别，抽查题题干可在页复核",
+      "note": "无登录可见题目 13 题；答案需登录（页面标注登录可看），题干不受影响",
       "msUrl": "",
       "msSourceName": "",
-      "msCheckedAt": "2026-12-08T01:57:58Z",
+      "msCheckedAt": "2026-12-08T02:25:41Z",
       "msHttpStatus": 0,
       "msKind": "",
       "msMatch": "no-public-ms",
@@ -1377,10 +1377,10 @@
       "backupStatus": [
         200
       ],
-      "note": "主链与备用源 jxew.net 同题号 3/3 一致",
+      "note": "无登录可见题目 23 题；答案需登录（页面标注登录可看），题干不受影响",
       "msUrl": "",
       "msSourceName": "",
-      "msCheckedAt": "2026-12-08T01:57:58Z",
+      "msCheckedAt": "2026-12-08T02:25:41Z",
       "msHttpStatus": 0,
       "msKind": "",
       "msMatch": "no-public-ms",
@@ -1435,10 +1435,10 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；页面标题自述卷别，抽查题题干可在页复核",
+      "note": "无登录可见题目 19 题；答案需登录（页面标注登录可看），题干不受影响",
       "msUrl": "",
       "msSourceName": "",
-      "msCheckedAt": "2026-12-08T01:57:58Z",
+      "msCheckedAt": "2026-12-08T02:25:41Z",
       "msHttpStatus": 0,
       "msKind": "",
       "msMatch": "no-public-ms",
@@ -1497,10 +1497,10 @@
       "backupStatus": [
         200
       ],
-      "note": "主链与备用源 jxew.net 同题号 3/3 一致",
+      "note": "无登录可见题目 23 题；答案需登录（页面标注登录可看），题干不受影响",
       "msUrl": "",
       "msSourceName": "",
-      "msCheckedAt": "2026-12-08T01:57:59Z",
+      "msCheckedAt": "2026-12-08T02:25:41Z",
       "msHttpStatus": 0,
       "msKind": "",
       "msMatch": "no-public-ms",
@@ -1555,10 +1555,10 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；页面标题自述卷别，抽查题题干可在页复核",
+      "note": "无登录可见题目 22 题；答案需登录（页面标注登录可看），题干不受影响",
       "msUrl": "",
       "msSourceName": "",
-      "msCheckedAt": "2026-12-08T01:57:59Z",
+      "msCheckedAt": "2026-12-08T02:25:42Z",
       "msHttpStatus": 0,
       "msKind": "",
       "msMatch": "no-public-ms",
@@ -1616,7 +1616,7 @@
       "note": "单源；页面标题自述卷别，抽查题题干可在页复核",
       "msUrl": "",
       "msSourceName": "",
-      "msCheckedAt": "2026-12-08T01:57:59Z",
+      "msCheckedAt": "2026-12-08T02:25:42Z",
       "msHttpStatus": 0,
       "msKind": "",
       "msMatch": "no-public-ms",
@@ -1674,12 +1674,12 @@
       "note": "单源；页面标题自述卷别，抽查题题干可在页复核",
       "msUrl": "https://www.ddwk123.cn/archives/198758",
       "msSourceName": "花好月圆形考网",
-      "msCheckedAt": "2026-12-08T01:57:59Z",
+      "msCheckedAt": "2026-12-08T02:25:42Z",
       "msHttpStatus": 200,
-      "msKind": "third-party-answer",
+      "msKind": "same-page-answer",
       "answerLevel": "D",
       "msMatch": "matched",
-      "msNote": "第三方答案（含解析），与试题同页；非官方评分标准，页面上已标注",
+      "msNote": "同页含答案（第三方，与试题同一页面）；不是独立评分标准",
       "msSpotCheck": [
         {
           "q": "1",
@@ -1752,12 +1752,12 @@
       "note": "单源；页面标题自述卷别，抽查题题干可在页复核",
       "msUrl": "https://zy.21cnjy.com/9514665",
       "msSourceName": "二一教育（21cnjy）",
-      "msCheckedAt": "2026-12-08T01:58:00Z",
+      "msCheckedAt": "2026-12-08T02:25:42Z",
       "msHttpStatus": 200,
-      "msKind": "third-party-answer",
+      "msKind": "same-page-answer",
       "answerLevel": "D",
       "msMatch": "mismatch",
-      "msNote": "第三方答案（含解析），与试题同页；非官方评分标准，页面上已标注",
+      "msNote": "同页含答案（第三方，与试题同一页面）；不是独立评分标准",
       "msSpotCheck": [
         {
           "q": "1",
@@ -1813,7 +1813,7 @@
       "note": "组卷页把整卷拆成「1. 选择题 → (1)(2)…」的容器结构，题号对不上整卷；同批组卷页已证实会混入他卷题目，本批不纳入",
       "msUrl": "",
       "msSourceName": "",
-      "msCheckedAt": "2026-12-08T01:58:00Z",
+      "msCheckedAt": "2026-12-08T02:25:42Z",
       "msHttpStatus": 0,
       "msKind": "",
       "msMatch": "no-public-ms",
@@ -1854,7 +1854,7 @@
       "note": "组卷页混卷：第 8 题标注「2025·潮阳模拟」，整卷不是 2024 广东卷，判未核验",
       "msUrl": "",
       "msSourceName": "",
-      "msCheckedAt": "2026-12-08T01:58:00Z",
+      "msCheckedAt": "2026-12-08T02:25:43Z",
       "msHttpStatus": 0,
       "msKind": "",
       "msMatch": "no-public-ms",
@@ -1895,7 +1895,7 @@
       "note": "抓到的 HTML 里抽不出「题号+题干」（正文靠前端渲染），看不到题就没法题级核验",
       "msUrl": "",
       "msSourceName": "",
-      "msCheckedAt": "2026-12-08T01:58:00Z",
+      "msCheckedAt": "2026-12-08T02:25:43Z",
       "msHttpStatus": 0,
       "msKind": "",
       "msMatch": "no-public-ms",
@@ -1936,7 +1936,7 @@
       "note": "抓到的 HTML 里抽不出「题号+题干」（正文靠前端渲染），看不到题就没法题级核验",
       "msUrl": "",
       "msSourceName": "",
-      "msCheckedAt": "2026-12-08T01:58:00Z",
+      "msCheckedAt": "2026-12-08T02:25:43Z",
       "msHttpStatus": 0,
       "msKind": "",
       "msMatch": "no-public-ms",
@@ -1977,7 +1977,7 @@
       "note": "组卷页混卷：第 4 题标注「2026九上·扶绥期末」，整卷不是 2024 牡丹江卷",
       "msUrl": "",
       "msSourceName": "",
-      "msCheckedAt": "2026-12-08T01:58:01Z",
+      "msCheckedAt": "2026-12-08T02:25:44Z",
       "msHttpStatus": 0,
       "msKind": "",
       "msMatch": "no-public-ms",
@@ -2018,7 +2018,7 @@
       "note": "组卷页混卷：第 1 题标注「2026九下·义乌月考」，整卷不是 2024 齐齐哈尔卷",
       "msUrl": "",
       "msSourceName": "",
-      "msCheckedAt": "2026-12-08T01:58:01Z",
+      "msCheckedAt": "2026-12-08T02:25:44Z",
       "msHttpStatus": 0,
       "msKind": "",
       "msMatch": "no-public-ms",
@@ -2059,7 +2059,7 @@
       "note": "组卷页混卷：第 9 题标注「2025九上·普宁开学考」，整卷不是 2024 山西卷，判未核验",
       "msUrl": "",
       "msSourceName": "",
-      "msCheckedAt": "2026-12-08T01:58:01Z",
+      "msCheckedAt": "2026-12-08T02:25:44Z",
       "msHttpStatus": 0,
       "msKind": "",
       "msMatch": "no-public-ms",
@@ -2117,12 +2117,12 @@
       "note": "单源；页面标题自述卷别，抽查题题干可在页复核",
       "msUrl": "https://zy.21cnjy.com/23218332",
       "msSourceName": "二一教育（21cnjy）",
-      "msCheckedAt": "2026-12-08T01:58:01Z",
+      "msCheckedAt": "2026-12-08T02:25:44Z",
       "msHttpStatus": 200,
-      "msKind": "third-party-answer",
+      "msKind": "same-page-answer",
       "answerLevel": "D",
       "msMatch": "matched",
-      "msNote": "第三方答案（含解析），与试题同页；非官方评分标准，页面上已标注",
+      "msNote": "同页含答案（第三方，与试题同一页面）；不是独立评分标准",
       "msSpotCheck": [
         {
           "q": "1",
@@ -2195,7 +2195,7 @@
       "note": "单源；该页仅公开展示 7 题，抽查题都在可见范围内",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0625_s16_ms_32",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:01Z",
+      "msCheckedAt": "2026-12-08T02:25:45Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -2272,7 +2272,7 @@
       "note": "单源；该页仅公开展示 9 题，抽查题都在可见范围内",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0625_s17_ms_32",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:02Z",
+      "msCheckedAt": "2026-12-08T02:25:45Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -2349,7 +2349,7 @@
       "note": "单源；该页仅公开展示 9 题，抽查题都在可见范围内",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0625_s18_ms_32",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:02Z",
+      "msCheckedAt": "2026-12-08T02:25:45Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -2426,7 +2426,7 @@
       "note": "单源；该页仅公开展示 9 题，抽查题都在可见范围内",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0625_s19_ms_32",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:02Z",
+      "msCheckedAt": "2026-12-08T02:25:45Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -2503,7 +2503,7 @@
       "note": "单源；该页仅公开展示 9 题，抽查题都在可见范围内",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0625_s20_ms_32",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:05Z",
+      "msCheckedAt": "2026-12-08T02:25:45Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -2580,7 +2580,7 @@
       "note": "单源；该页仅公开展示 9 题，抽查题都在可见范围内",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0625_s21_ms_32",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:05Z",
+      "msCheckedAt": "2026-12-08T02:25:50Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -2657,7 +2657,7 @@
       "note": "单源；该页仅公开展示 4 题，抽查题都在可见范围内",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0625_s22_ms_32",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:06Z",
+      "msCheckedAt": "2026-12-08T02:25:51Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -2717,10 +2717,10 @@
       "note": "该页 PDF 没有可检索的文本层，抓不到题干，无法做 3 题抽查",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0620_s23_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:07Z",
-      "msHttpStatus": 0,
+      "msCheckedAt": "2026-12-08T02:25:51Z",
+      "msHttpStatus": 200,
       "msKind": "official",
-      "msMatch": "dead",
+      "msMatch": "mismatch",
       "msNote": "MS 页头含 0620/42 与 2023；题号块 4 个",
       "msSpotCheck": []
     },
@@ -2775,7 +2775,7 @@
       "note": "单源；该页仅公开展示 4 题，抽查题都在可见范围内",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0625_s23_ms_32",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:08Z",
+      "msCheckedAt": "2026-12-08T02:25:52Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -2852,7 +2852,7 @@
       "note": "单源；页面标题自述卷别，抽查题题干可在页复核",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0625_s24_ms_32",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:09Z",
+      "msCheckedAt": "2026-12-08T02:25:52Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -2929,7 +2929,7 @@
       "note": "单源；页面标题自述卷别，抽查题题干可在页复核",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0625_s25_ms_32",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:09Z",
+      "msCheckedAt": "2026-12-08T02:25:57Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -3006,7 +3006,7 @@
       "note": "单源；页面标题自述卷别，抽查题题干可在页复核",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0625_s26_ms_32",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:12Z",
+      "msCheckedAt": "2026-12-08T02:25:58Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -3083,7 +3083,7 @@
       "note": "单源；该页仅公开展示 7 题，抽查题都在可见范围内",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9709_s16_ms_32",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:12Z",
+      "msCheckedAt": "2026-12-08T02:25:58Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "mismatch",
@@ -3160,7 +3160,7 @@
       "note": "单源；页面标题自述卷别，抽查题题干可在页复核",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9709_s17_ms_32",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:14Z",
+      "msCheckedAt": "2026-12-08T02:25:59Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -3237,7 +3237,7 @@
       "note": "单源；页面标题自述卷别，抽查题题干可在页复核",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9709_s18_ms_32",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:15Z",
+      "msCheckedAt": "2026-12-08T02:26:00Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -3314,7 +3314,7 @@
       "note": "单源；页面标题自述卷别，抽查题题干可在页复核",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9709_s19_ms_32",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:16Z",
+      "msCheckedAt": "2026-12-08T02:26:01Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -3391,7 +3391,7 @@
       "note": "单源；该页仅公开展示 9 题，抽查题都在可见范围内",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9709_s20_ms_32",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:17Z",
+      "msCheckedAt": "2026-12-08T02:26:02Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -3468,7 +3468,7 @@
       "note": "单源；页面标题自述卷别，抽查题题干可在页复核",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9709_s21_ms_32",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:19Z",
+      "msCheckedAt": "2026-12-08T02:26:03Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -3545,7 +3545,7 @@
       "note": "单源；页面标题自述卷别，抽查题题干可在页复核",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9709_s22_ms_32",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:20Z",
+      "msCheckedAt": "2026-12-08T02:26:04Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -3622,7 +3622,7 @@
       "note": "单源；页面标题自述卷别，抽查题题干可在页复核",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9709_s23_ms_32",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:21Z",
+      "msCheckedAt": "2026-12-08T02:26:05Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -3682,7 +3682,7 @@
       "note": "只抽到 1 道可核对题干（其余是表格碎片），凑不出 3 题",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9701_w24_ms_22",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:23Z",
+      "msCheckedAt": "2026-12-08T02:26:06Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "mismatch",
@@ -3740,7 +3740,7 @@
       "note": "单源；该页仅公开展示 9 题，抽查题都在可见范围内",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9702_w24_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:24Z",
+      "msCheckedAt": "2026-12-08T02:26:07Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -3817,7 +3817,7 @@
       "note": "单源；该页仅公开展示 9 题，抽查题都在可见范围内",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9709_s24_ms_32",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:24Z",
+      "msCheckedAt": "2026-12-08T02:26:07Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -3894,7 +3894,7 @@
       "note": "单源；该页仅公开展示 8 题，抽查题都在可见范围内",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9709_s25_ms_32",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:27Z",
+      "msCheckedAt": "2026-12-08T02:26:09Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -3971,7 +3971,7 @@
       "note": "单源；该页仅公开展示 9 题，抽查题都在可见范围内",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9709_s26_ms_32",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:28Z",
+      "msCheckedAt": "2026-12-08T02:26:09Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -4042,7 +4042,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9231_s23_ms_12",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:28Z",
+      "msCheckedAt": "2026-12-08T02:26:09Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -4113,7 +4113,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9231_s24_ms_12",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:31Z",
+      "msCheckedAt": "2026-12-08T02:26:10Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -4184,7 +4184,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9231_s25_ms_12",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:33Z",
+      "msCheckedAt": "2026-12-08T02:26:11Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -4255,7 +4255,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9231_s26_ms_12",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:34Z",
+      "msCheckedAt": "2026-12-08T02:26:12Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -4326,7 +4326,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9231_s21_ms_12",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:36Z",
+      "msCheckedAt": "2026-12-08T02:26:14Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -4397,7 +4397,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9231_s20_ms_12",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:36Z",
+      "msCheckedAt": "2026-12-08T02:26:15Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -4468,7 +4468,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9231_s22_ms_12",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:38Z",
+      "msCheckedAt": "2026-12-08T02:26:15Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -4539,7 +4539,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9231_s19_ms_12",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:38Z",
+      "msCheckedAt": "2026-12-08T02:26:17Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -4610,7 +4610,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9231_s17_ms_12",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:39Z",
+      "msCheckedAt": "2026-12-08T02:26:17Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -4681,7 +4681,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9231_s18_ms_12",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:41Z",
+      "msCheckedAt": "2026-12-08T02:26:18Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -4752,7 +4752,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9702_s26_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:42Z",
+      "msCheckedAt": "2026-12-08T02:26:19Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -4823,7 +4823,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9231_s16_ms_12",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:43Z",
+      "msCheckedAt": "2026-12-08T02:26:19Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -4894,7 +4894,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9702_s21_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:44Z",
+      "msCheckedAt": "2026-12-08T02:26:21Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -4965,7 +4965,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9702_s25_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:44Z",
+      "msCheckedAt": "2026-12-08T02:26:24Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -5036,7 +5036,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9702_s23_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:47Z",
+      "msCheckedAt": "2026-12-08T02:26:25Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -5107,7 +5107,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9702_s22_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:48Z",
+      "msCheckedAt": "2026-12-08T02:26:25Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -5178,7 +5178,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9702_s20_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:48Z",
+      "msCheckedAt": "2026-12-08T02:26:26Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -5249,7 +5249,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9702_s19_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:48Z",
+      "msCheckedAt": "2026-12-08T02:26:27Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -5320,7 +5320,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9702_s18_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:50Z",
+      "msCheckedAt": "2026-12-08T02:26:28Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -5391,7 +5391,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9702_s17_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:51Z",
+      "msCheckedAt": "2026-12-08T02:26:28Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -5462,7 +5462,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9701_s25_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:51Z",
+      "msCheckedAt": "2026-12-08T02:26:28Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -5533,7 +5533,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9702_s16_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:52Z",
+      "msCheckedAt": "2026-12-08T02:26:29Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "mismatch",
@@ -5604,7 +5604,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9701_s26_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:55Z",
+      "msCheckedAt": "2026-12-08T02:26:31Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -5675,7 +5675,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9701_s23_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:55Z",
+      "msCheckedAt": "2026-12-08T02:26:32Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -5746,7 +5746,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9701_s21_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:55Z",
+      "msCheckedAt": "2026-12-08T02:26:32Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -5817,7 +5817,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9701_s22_ms_22",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:56Z",
+      "msCheckedAt": "2026-12-08T02:26:32Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -5888,7 +5888,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9701_s19_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:59Z",
+      "msCheckedAt": "2026-12-08T02:26:34Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -5959,7 +5959,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9701_s20_ms_12",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:59Z",
+      "msCheckedAt": "2026-12-08T02:26:34Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -6030,7 +6030,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9701_s18_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:58:59Z",
+      "msCheckedAt": "2026-12-08T02:26:36Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -6101,7 +6101,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9701_s17_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:00Z",
+      "msCheckedAt": "2026-12-08T02:26:37Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -6172,7 +6172,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9701_s16_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:02Z",
+      "msCheckedAt": "2026-12-08T02:26:37Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -6243,7 +6243,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9700_s26_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:02Z",
+      "msCheckedAt": "2026-12-08T02:26:37Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -6314,7 +6314,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9700_s25_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:02Z",
+      "msCheckedAt": "2026-12-08T02:26:38Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -6385,7 +6385,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9700_s24_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:03Z",
+      "msCheckedAt": "2026-12-08T02:26:40Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -6456,7 +6456,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9700_s23_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:05Z",
+      "msCheckedAt": "2026-12-08T02:26:40Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -6527,7 +6527,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9700_s22_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:06Z",
+      "msCheckedAt": "2026-12-08T02:26:41Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -6598,7 +6598,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9700_s21_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:07Z",
+      "msCheckedAt": "2026-12-08T02:26:41Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -6669,7 +6669,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9700_s19_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:07Z",
+      "msCheckedAt": "2026-12-08T02:26:43Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -6740,7 +6740,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9700_s20_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:07Z",
+      "msCheckedAt": "2026-12-08T02:26:43Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -6811,7 +6811,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9700_s18_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:10Z",
+      "msCheckedAt": "2026-12-08T02:26:44Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -6882,7 +6882,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9700_s17_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:10Z",
+      "msCheckedAt": "2026-12-08T02:26:44Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -6953,7 +6953,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9700_s16_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:10Z",
+      "msCheckedAt": "2026-12-08T02:26:45Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "mismatch",
@@ -7024,7 +7024,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9708_s25_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:11Z",
+      "msCheckedAt": "2026-12-08T02:26:47Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -7095,7 +7095,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9708_s26_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:13Z",
+      "msCheckedAt": "2026-12-08T02:26:47Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -7166,7 +7166,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9708_s24_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:13Z",
+      "msCheckedAt": "2026-12-08T02:26:48Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -7237,7 +7237,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9708_s21_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:15Z",
+      "msCheckedAt": "2026-12-08T02:26:49Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -7308,7 +7308,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9708_s22_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:16Z",
+      "msCheckedAt": "2026-12-08T02:26:49Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -7379,7 +7379,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9708_s23_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:16Z",
+      "msCheckedAt": "2026-12-08T02:26:50Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -7450,7 +7450,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9708_s20_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:19Z",
+      "msCheckedAt": "2026-12-08T02:26:54Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -7521,7 +7521,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9708_s18_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:19Z",
+      "msCheckedAt": "2026-12-08T02:26:54Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -7592,7 +7592,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9708_s19_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:19Z",
+      "msCheckedAt": "2026-12-08T02:26:55Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -7663,7 +7663,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9708_s17_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:20Z",
+      "msCheckedAt": "2026-12-08T02:26:55Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -7734,7 +7734,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/9708_s16_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:22Z",
+      "msCheckedAt": "2026-12-08T02:26:55Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -7805,7 +7805,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0620_s24_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:23Z",
+      "msCheckedAt": "2026-12-08T02:26:57Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -7876,7 +7876,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0620_s25_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:23Z",
+      "msCheckedAt": "2026-12-08T02:26:58Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -7947,7 +7947,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0620_s26_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:23Z",
+      "msCheckedAt": "2026-12-08T02:26:58Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -8018,7 +8018,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0620_s22_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:26Z",
+      "msCheckedAt": "2026-12-08T02:26:59Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -8089,7 +8089,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0620_s20_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:26Z",
+      "msCheckedAt": "2026-12-08T02:26:59Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -8160,7 +8160,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0620_s21_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:27Z",
+      "msCheckedAt": "2026-12-08T02:27:01Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -8231,7 +8231,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0620_s18_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:29Z",
+      "msCheckedAt": "2026-12-08T02:27:02Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -8302,7 +8302,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0620_s19_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:30Z",
+      "msCheckedAt": "2026-12-08T02:27:02Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -8373,7 +8373,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0620_s17_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:30Z",
+      "msCheckedAt": "2026-12-08T02:27:02Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -8444,7 +8444,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0620_s16_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:31Z",
+      "msCheckedAt": "2026-12-08T02:27:03Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -8515,7 +8515,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0610_s25_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:32Z",
+      "msCheckedAt": "2026-12-08T02:27:04Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -8586,7 +8586,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0610_s24_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:34Z",
+      "msCheckedAt": "2026-12-08T02:27:05Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -8657,7 +8657,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0610_s26_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:34Z",
+      "msCheckedAt": "2026-12-08T02:27:07Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -8728,7 +8728,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0610_s23_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:34Z",
+      "msCheckedAt": "2026-12-08T02:27:07Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -8799,7 +8799,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0610_s21_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:35Z",
+      "msCheckedAt": "2026-12-08T02:27:08Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -8870,7 +8870,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0610_s22_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:38Z",
+      "msCheckedAt": "2026-12-08T02:27:08Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -8941,7 +8941,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0610_s20_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:38Z",
+      "msCheckedAt": "2026-12-08T02:27:10Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -9012,7 +9012,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0610_s19_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:38Z",
+      "msCheckedAt": "2026-12-08T02:27:11Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -9083,7 +9083,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0610_s18_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:39Z",
+      "msCheckedAt": "2026-12-08T02:27:11Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -9154,7 +9154,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0610_s17_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:41Z",
+      "msCheckedAt": "2026-12-08T02:27:11Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -9225,7 +9225,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0610_s16_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:42Z",
+      "msCheckedAt": "2026-12-08T02:27:13Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -9296,7 +9296,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0580_s26_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:43Z",
+      "msCheckedAt": "2026-12-08T02:27:13Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -9367,7 +9367,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0580_s25_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:44Z",
+      "msCheckedAt": "2026-12-08T02:27:14Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -9438,7 +9438,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0580_s24_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:44Z",
+      "msCheckedAt": "2026-12-08T02:27:15Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -9509,7 +9509,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0580_s23_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:45Z",
+      "msCheckedAt": "2026-12-08T02:27:15Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -9580,7 +9580,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0580_s21_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:47Z",
+      "msCheckedAt": "2026-12-08T02:27:16Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -9651,7 +9651,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0580_s19_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:47Z",
+      "msCheckedAt": "2026-12-08T02:27:17Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -9722,7 +9722,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0580_s18_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:48Z",
+      "msCheckedAt": "2026-12-08T02:27:18Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -9793,7 +9793,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0580_s20_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:48Z",
+      "msCheckedAt": "2026-12-08T02:27:18Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -9864,7 +9864,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0580_s17_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:49Z",
+      "msCheckedAt": "2026-12-08T02:27:20Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -9935,7 +9935,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0580_s16_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:51Z",
+      "msCheckedAt": "2026-12-08T02:27:20Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -10006,7 +10006,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0455_s26_ms_22",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:51Z",
+      "msCheckedAt": "2026-12-08T02:27:20Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -10077,7 +10077,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0455_s24_ms_22",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:52Z",
+      "msCheckedAt": "2026-12-08T02:27:21Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -10148,7 +10148,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0455_s25_ms_22",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:54Z",
+      "msCheckedAt": "2026-12-08T02:27:22Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -10219,7 +10219,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0455_s23_ms_22",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:54Z",
+      "msCheckedAt": "2026-12-08T02:27:24Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -10290,7 +10290,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0455_s21_ms_22",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:55Z",
+      "msCheckedAt": "2026-12-08T02:27:24Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -10361,7 +10361,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0455_s22_ms_22",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:56Z",
+      "msCheckedAt": "2026-12-08T02:27:25Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -10432,7 +10432,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0455_s20_ms_22",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:57Z",
+      "msCheckedAt": "2026-12-08T02:27:25Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -10503,7 +10503,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0455_s19_ms_22",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:58Z",
+      "msCheckedAt": "2026-12-08T02:27:26Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "partial",
@@ -10574,7 +10574,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0455_s18_ms_22",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:58Z",
+      "msCheckedAt": "2026-12-08T02:27:27Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -10645,7 +10645,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0455_s17_ms_22",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T01:59:59Z",
+      "msCheckedAt": "2026-12-08T02:27:28Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -10716,7 +10716,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0455_s16_ms_22",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T02:00:01Z",
+      "msCheckedAt": "2026-12-08T02:27:28Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "mismatch",
@@ -10787,7 +10787,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0580_s22_ms_42",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T02:00:01Z",
+      "msCheckedAt": "2026-12-08T02:27:28Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -10858,7 +10858,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0500_s16_ms_12",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T02:00:02Z",
+      "msCheckedAt": "2026-12-08T02:27:30Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -10929,7 +10929,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0470_s25_ms_12",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T02:00:04Z",
+      "msCheckedAt": "2026-12-08T02:27:31Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -11000,7 +11000,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0470_s26_ms_12",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T02:00:04Z",
+      "msCheckedAt": "2026-12-08T02:27:31Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -11071,7 +11071,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0470_s24_ms_12",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T02:00:05Z",
+      "msCheckedAt": "2026-12-08T02:27:31Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -11142,7 +11142,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0470_s23_ms_12",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T02:00:05Z",
+      "msCheckedAt": "2026-12-08T02:27:32Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -11213,7 +11213,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0470_s22_ms_12",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T02:00:09Z",
+      "msCheckedAt": "2026-12-08T02:27:33Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -11284,7 +11284,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0470_s21_ms_12",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T02:00:09Z",
+      "msCheckedAt": "2026-12-08T02:27:34Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -11355,7 +11355,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0470_s20_ms_12",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T02:00:10Z",
+      "msCheckedAt": "2026-12-08T02:27:35Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -11426,7 +11426,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0470_s18_ms_12",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T02:00:10Z",
+      "msCheckedAt": "2026-12-08T02:27:35Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -11497,7 +11497,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0470_s19_ms_12",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T02:00:11Z",
+      "msCheckedAt": "2026-12-08T02:27:37Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -11568,7 +11568,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0470_s17_ms_12",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T02:00:12Z",
+      "msCheckedAt": "2026-12-08T02:27:38Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "matched",
@@ -11639,7 +11639,7 @@
       "note": "第二批补探（Dynamic Papers，官方 QP 页）",
       "msUrl": "https://dynamicpapers.com/paper/2015/09/0470_s16_ms_12",
       "msSourceName": "Dynamic Papers",
-      "msCheckedAt": "2026-12-08T02:00:13Z",
+      "msCheckedAt": "2026-12-08T02:27:39Z",
       "msHttpStatus": 200,
       "msKind": "official",
       "msMatch": "mismatch",
@@ -11660,6 +11660,2915 @@
         {
           "q": "9",
           "paperExcerpt": "militarytacticswer",
+          "msExcerpt": "",
+          "result": "mismatch"
+        }
+      ]
+    },
+    {
+      "id": "gk-2026-biology",
+      "examSystem": "gaokao",
+      "subject": "生物",
+      "year": 2026,
+      "paperName": "新课标 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2026-province-legacy-biology-44018.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:04:40Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "11",
+        "21"
+      ],
+      "verifiedAt": "2026-12-08T02:04:40Z",
+      "qCount": 21,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "在我国一些地区有端午节吃绿豆糕和粽子的习"
+          },
+          {
+            "q": "11",
+            "head": "将人类免疫球蛋白（Ig）基因导入小鼠胚胎"
+          },
+          {
+            "q": "21",
+            "head": "（11分）\n 研究人员筛选天然抗虫蛋白时"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "无登录可见题目 21 题；答案需登录（页面标注登录可看），题干不受影响",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:39Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "gk-2026-physics",
+      "examSystem": "gaokao",
+      "subject": "物理",
+      "year": 2026,
+      "paperName": "新课标 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2026-shanghai-physics.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:04:42Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "3",
+        "5"
+      ],
+      "verifiedAt": "2026-12-08T02:04:42Z",
+      "qCount": 5,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "航天器中一种可能的铀核裂变方程为 $^{"
+          },
+          {
+            "q": "3",
+            "head": "假设在某段时间内，某空间站轨道高度先后进"
+          },
+          {
+            "q": "5",
+            "head": "地球磁场会对运行在近地空间的带电物体产生"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "无登录可见题目 5 题；答案需登录（页面标注登录可看），题干不受影响",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:40Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "igcse-0500-2018",
+      "examSystem": "igcse",
+      "subject": "英语一 0500",
+      "year": 2018,
+      "paperName": "0500/13 2018",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://dynamicpapers.com/paper/2015/09/0500_s18_qp_13",
+      "sourceName": "Dynamic Papers（dynamicpapers.com）",
+      "checkedAt": "2026-12-08T02:09:23Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "2",
+        "3"
+      ],
+      "verifiedAt": "2026-12-08T02:09:23Z",
+      "qCount": 3,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": " ‘When the girl stop"
+          },
+          {
+            "q": "2",
+            "head": " ‘In the middle sits"
+          },
+          {
+            "q": "3",
+            "head": " ‘...more of an outc"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "第三批补探（0500 更多卷号）",
+      "msUrl": "https://dynamicpapers.com/paper/2015/09/0500_s18_ms_13",
+      "msSourceName": "Dynamic Papers",
+      "msCheckedAt": "2026-12-08T02:27:40Z",
+      "msHttpStatus": 200,
+      "msKind": "official",
+      "msMatch": "matched",
+      "msNote": "官方评分标准（Dynamic Papers 文本页）",
+      "msSpotCheck": [
+        {
+          "q": "1",
+          "paperExcerpt": "whenthegirlstop",
+          "msExcerpt": "note1allexaminersareinstructedthataltern",
+          "result": "matched"
+        },
+        {
+          "q": "2",
+          "paperExcerpt": "inthemiddlesits",
+          "msExcerpt": "21b11c21d21e21f21gi",
+          "result": "partial"
+        },
+        {
+          "q": "3",
+          "paperExcerpt": "moreofanoutc",
+          "msExcerpt": "31gii6total20page4of15050013cambridgeigc",
+          "result": "matched"
+        }
+      ]
+    },
+    {
+      "id": "gk-2025-english",
+      "examSystem": "gaokao",
+      "subject": "英语",
+      "year": 2025,
+      "paperName": "新课标 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2025-xinkebiao-i-english.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:13:20Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "21",
+        "32",
+        "58"
+      ],
+      "verifiedAt": "2026-12-08T02:13:20Z",
+      "qCount": 10,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "21",
+            "head": "What percentage of g"
+          },
+          {
+            "q": "32",
+            "head": "D\n Microplastics hav"
+          },
+          {
+            "q": "58",
+            "head": "第二节（共10小题；每小题1.5分，满分"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "页面自述「部分收录（非完整试卷）」，已收录 13 题；抽查题均在无登录页面可见",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:41Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "gk-2025-physics",
+      "examSystem": "gaokao",
+      "subject": "物理",
+      "year": 2025,
+      "paperName": "新课标 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2025-xinkebiao-i-physics.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:13:22Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "8",
+        "15"
+      ],
+      "verifiedAt": "2026-12-08T02:13:22Z",
+      "qCount": 15,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "野外高空作业时，使用无人机给工人运送零件"
+          },
+          {
+            "q": "8",
+            "head": "贾湖骨笛是河南博物院镇馆之宝之一，被誉为"
+          },
+          {
+            "q": "15",
+            "head": "（17 分）\n如图，水平虚线上方区域有垂"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "无登录可见题目 15 题；答案需登录（页面标注登录可看），题干不受影响",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:41Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "gk-2026-chemistry",
+      "examSystem": "gaokao",
+      "subject": "化学",
+      "year": 2026,
+      "paperName": "新课标 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2026-shanghai-chemistry.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:13:23Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "20",
+        "38"
+      ],
+      "verifiedAt": "2026-12-08T02:13:23Z",
+      "qCount": 38,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "已知 $\\mathrm{Na_2[Fe("
+          },
+          {
+            "q": "20",
+            "head": "在起始 GBL1 mol、灰氢 6mol"
+          },
+          {
+            "q": "38",
+            "head": "国家环保规定排污时 $\\mathrm{C"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "无登录可见题目 38 题；答案需登录（页面标注登录可看），题干不受影响",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:42Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "gk-2026-math",
+      "examSystem": "gaokao",
+      "subject": "数学",
+      "year": 2026,
+      "paperName": "新课标 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2026-xinkebiao-i-math.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:13:24Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "10",
+        "19"
+      ],
+      "verifiedAt": "2026-12-08T02:13:24Z",
+      "qCount": 19,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "样本数据6，8，4，5，12的中位数为"
+          },
+          {
+            "q": "10",
+            "head": "在空间中，$A , B$ 为两个定点，动"
+          },
+          {
+            "q": "19",
+            "head": "已知函数 $f(x)$ 的定义域为 $\\"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "无登录可见题目 19 题；答案需登录（页面标注登录可看），题干不受影响",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:42Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "gk-2025-math",
+      "examSystem": "gaokao",
+      "subject": "数学",
+      "year": 2025,
+      "paperName": "新课标 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2025-xinkebiao-i-math.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:13:25Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "10",
+        "19"
+      ],
+      "verifiedAt": "2026-12-08T02:13:25Z",
+      "qCount": 19,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "$(1+5 \\mathrm{i}) \\m"
+          },
+          {
+            "q": "10",
+            "head": "设抛物线 $C: y^{2}=6 x$ "
+          },
+          {
+            "q": "19",
+            "head": "（17分）设函数 $f(x)=5\\cos"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "无登录可见题目 19 题；答案需登录（页面标注登录可看），题干不受影响",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:42Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "gk-2025-biology",
+      "examSystem": "gaokao",
+      "subject": "生物",
+      "year": 2025,
+      "paperName": "新课标 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2025-zhejiang-biology.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:13:29Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "7",
+        "15",
+        "17"
+      ],
+      "verifiedAt": "2026-12-08T02:13:29Z",
+      "qCount": 6,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "7",
+            "head": "由于DDT严重危害生物的健康且不易降解，"
+          },
+          {
+            "q": "15",
+            "head": "为研究甲状腺激素分泌的调控，某同学给大鼠"
+          },
+          {
+            "q": "17",
+            "head": "制备蛙的坐骨神经腓肠肌标本，将其置于生理"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "页面自述「部分收录（非完整试卷）」，已收录 6 题；抽查题均在无登录页面可见",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:42Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "gk-2026-english",
+      "examSystem": "gaokao",
+      "subject": "英语",
+      "year": 2026,
+      "paperName": "新课标 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2026-xinkebiao-i-english.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:13:30Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "31",
+        "60"
+      ],
+      "verifiedAt": "2026-12-08T02:13:30Z",
+      "qCount": 60,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "Who is the man?\n 【听力"
+          },
+          {
+            "q": "31",
+            "head": "C\n New York City is "
+          },
+          {
+            "q": "60",
+            "head": "第二节（共 10小题；每小题 1.5 分"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "无登录可见题目 65 题；答案需登录（页面标注登录可看），题干不受影响",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:43Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "gk-2024-english",
+      "examSystem": "gaokao",
+      "subject": "英语",
+      "year": 2024,
+      "paperName": "新课标 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2024-xinkebiao-i-english-72201.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:13:30Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "23",
+        "31",
+        "35"
+      ],
+      "verifiedAt": "2026-12-08T02:13:30Z",
+      "qCount": 4,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "23",
+            "head": "What are the volunte"
+          },
+          {
+            "q": "31",
+            "head": "What does the author"
+          },
+          {
+            "q": "35",
+            "head": "What is Daru’s sugge"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "页面自述「部分收录（非完整试卷）」，已收录 6 题；抽查题均在无登录页面可见",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:43Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "gk-2024-chemistry",
+      "examSystem": "gaokao",
+      "subject": "化学",
+      "year": 2024,
+      "paperName": "新课标 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2024-quanguo-jia-chemistry-27719.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:13:31Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "6",
+        "11"
+      ],
+      "verifiedAt": "2026-12-08T02:13:31Z",
+      "qCount": 11,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "人类对能源的利用经历了柴薪、煤炭和石油时"
+          },
+          {
+            "q": "6",
+            "head": "科学家使用 $\\mathsf{\\delt"
+          },
+          {
+            "q": "11",
+            "head": "ⅣA 族元素具有丰富的化学性质，其化合物"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "无登录可见题目 11 题；答案需登录（页面标注登录可看），题干不受影响",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:43Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "gk-2025-chemistry",
+      "examSystem": "gaokao",
+      "subject": "化学",
+      "year": 2025,
+      "paperName": "新课标 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2025-province-legacy-chemistry-32180.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:13:31Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "10",
+        "18"
+      ],
+      "verifiedAt": "2026-12-08T02:13:31Z",
+      "qCount": 18,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "河北省古建筑数量大，历史跨度长，种类齐全"
+          },
+          {
+            "q": "10",
+            "head": "科研工作者设计了一种用于废弃电极材料 $"
+          },
+          {
+            "q": "18",
+            "head": "（14分）依拉雷诺（Q）是一种用于治疗非"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "无登录可见题目 18 题；答案需登录（页面标注登录可看），题干不受影响",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:44Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "gk-2023-biology",
+      "examSystem": "gaokao",
+      "subject": "生物",
+      "year": 2023,
+      "paperName": "新课标 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2023-quanguo-jia-biology-26547.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:13:33Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "7",
+        "12"
+      ],
+      "verifiedAt": "2026-12-08T02:13:33Z",
+      "qCount": 12,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "物质输入和输出细胞都需要经过细胞膜。下列"
+          },
+          {
+            "q": "7",
+            "head": "某同学将从菠菜叶中分离到的叶绿体悬浮于缓"
+          },
+          {
+            "q": "12",
+            "head": "接种疫苗是预防传染病的一项重要措施，乙肝"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "无登录可见题目 12 题；答案需登录（页面标注登录可看），题干不受影响",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:44Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "gk-2024-biology",
+      "examSystem": "gaokao",
+      "subject": "生物",
+      "year": 2024,
+      "paperName": "新课标 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2024-quanguo-jia-biology-95343.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:13:35Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "7",
+        "12"
+      ],
+      "verifiedAt": "2026-12-08T02:13:35Z",
+      "qCount": 12,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "细胞是生物体结构和功能的基本单位。下列叙"
+          },
+          {
+            "q": "7",
+            "head": "在自然条件下，某植物叶片光合速率和呼吸速"
+          },
+          {
+            "q": "12",
+            "head": "某同学采用基因工程技术在大肠杆菌中表达蛋"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "无登录可见题目 12 题；答案需登录（页面标注登录可看），题干不受影响",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:44Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "gk-2023-math",
+      "examSystem": "gaokao",
+      "subject": "数学",
+      "year": 2023,
+      "paperName": "新课标 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2023-xinkebiao-i-math-23932.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:13:35Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "12",
+        "22"
+      ],
+      "verifiedAt": "2026-12-08T02:13:35Z",
+      "qCount": 22,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "已知集合 $M=\\{-2,-1,0,1,"
+          },
+          {
+            "q": "12",
+            "head": "下列物体中，能够被整体放入棱长为 1（单"
+          },
+          {
+            "q": "22",
+            "head": "在直角坐标系 $xOy$ 中，点 $P$"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "无登录可见题目 22 题；答案需登录（页面标注登录可看），题干不受影响",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:44Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "gk-2022-math",
+      "examSystem": "gaokao",
+      "subject": "数学",
+      "year": 2022,
+      "paperName": "新课标 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2022-xinkebiao-i-math-60661.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:13:37Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "12",
+        "22"
+      ],
+      "verifiedAt": "2026-12-08T02:13:37Z",
+      "qCount": 22,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "若集合 $M = \\{ x \\vert "
+          },
+          {
+            "q": "12",
+            "head": "已知函数f x( ) 及其导函数 ( )"
+          },
+          {
+            "q": "22",
+            "head": "已知函数 $f(x)=\\mathrm{e"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "无登录可见题目 22 题；答案需登录（页面标注登录可看），题干不受影响",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:45Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "gk-2023-physics",
+      "examSystem": "gaokao",
+      "subject": "物理",
+      "year": 2023,
+      "paperName": "新课标 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2023-xinkebiao-i-physics.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:13:37Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "7",
+        "13"
+      ],
+      "verifiedAt": "2026-12-08T02:13:37Z",
+      "qCount": 13,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "船上的人和水下的潜水员都能听见轮船的鸣笛"
+          },
+          {
+            "q": "7",
+            "head": "一质量为 1kg 的物体在水平拉力的作用"
+          },
+          {
+            "q": "13",
+            "head": "一边长为 $L$、质量为 $m$ 的正方"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "无登录可见题目 13 题；答案需登录（页面标注登录可看），题干不受影响",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:45Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "gk-2022-biology",
+      "examSystem": "gaokao",
+      "subject": "生物",
+      "year": 2022,
+      "paperName": "新课标 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2022-quanguo-jia-biology-51181.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:13:39Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "2",
+        "7",
+        "12"
+      ],
+      "verifiedAt": "2026-12-08T02:13:39Z",
+      "qCount": 6,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "2",
+            "head": "植物成熟叶肉细胞的细胞液浓度可以不同。现"
+          },
+          {
+            "q": "7",
+            "head": "根据光合作用中 CO2 的固定方式不同，"
+          },
+          {
+            "q": "12",
+            "head": "某牧场引进一只产肉性能优异的良种公羊，为"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "页面自述「部分收录（非完整试卷）」，已收录 6 题；抽查题均在无登录页面可见",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:45Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "gk-2022-physics",
+      "examSystem": "gaokao",
+      "subject": "物理",
+      "year": 2022,
+      "paperName": "新课标 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2022-quanguo-jia-physics-75937.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:13:40Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "9",
+        "16"
+      ],
+      "verifiedAt": "2026-12-08T02:13:40Z",
+      "qCount": 16,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "北京2022年冬奥会首钢滑雪大跳台局部示"
+          },
+          {
+            "q": "9",
+            "head": "某同学要测量微安表内阻，可利用 实验器材"
+          },
+          {
+            "q": "16",
+            "head": "如图，边长为a的正方形ABCD为一棱镜的"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "无登录可见题目 16 题；答案需登录（页面标注登录可看），题干不受影响",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:45Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "gk-2023-english",
+      "examSystem": "gaokao",
+      "subject": "英语",
+      "year": 2023,
+      "paperName": "新课标 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2023-xinkebiao-i-english-60335.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:13:43Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "31",
+        "60"
+      ],
+      "verifiedAt": "2026-12-08T02:13:43Z",
+      "qCount": 60,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "听下面一段对话，回答第 1 小题。\n T"
+          },
+          {
+            "q": "31",
+            "head": "What does the author"
+          },
+          {
+            "q": "60",
+            "head": "阅读下面短文，在空白处填入 1 个适当的"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "无登录可见题目 67 题；答案需登录（页面标注登录可看），题干不受影响",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:46Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "gk-2022-english",
+      "examSystem": "gaokao",
+      "subject": "英语",
+      "year": 2022,
+      "paperName": "新课标 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2022-xinkebiao-ii-english.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:13:43Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "24",
+        "47"
+      ],
+      "verifiedAt": "2026-12-08T02:13:43Z",
+      "qCount": 47,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "听下面一段对话，回答第 1 题。\n Te"
+          },
+          {
+            "q": "24",
+            "head": "第一节（共 15 小题；每小题 1 分，"
+          },
+          {
+            "q": "47",
+            "head": "阅读下面材料，根据其内容和所给段落开头语"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "无登录可见题目 47 题；答案需登录（页面标注登录可看），题干不受影响",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:46Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "gk-2021-math",
+      "examSystem": "gaokao",
+      "subject": "数学",
+      "year": 2021,
+      "paperName": "新课标 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2021-xinkebiao-i-math-34644.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:13:46Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "12",
+        "22"
+      ],
+      "verifiedAt": "2026-12-08T02:13:46Z",
+      "qCount": 22,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "设集合 $A=\\{x \\mid-2<x<"
+          },
+          {
+            "q": "12",
+            "head": "在正三棱柱 $A B C-A_{1} B"
+          },
+          {
+            "q": "22",
+            "head": "已知函数 $f(x)=x(1-\\ln x"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "无登录可见题目 22 题；答案需登录（页面标注登录可看），题干不受影响",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:46Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "gk-2021-biology",
+      "examSystem": "gaokao",
+      "subject": "生物",
+      "year": 2021,
+      "paperName": "新课标 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2021-quanguo-jia-biology.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:13:48Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "4",
+        "6",
+        "9"
+      ],
+      "verifiedAt": "2026-12-08T02:13:48Z",
+      "qCount": 5,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "4",
+            "head": "人体下丘脑具有内分泌功能，也是一些调节中"
+          },
+          {
+            "q": "6",
+            "head": "群落是一个不断发展变化的动态系统。下列关"
+          },
+          {
+            "q": "9",
+            "head": "捕食是一种生物以另一种生物为食的现象，能"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "页面自述「部分收录（非完整试卷）」，已收录 5 题；抽查题均在无登录页面可见",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:46Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "gk-2021-physics",
+      "examSystem": "gaokao",
+      "subject": "物理",
+      "year": 2021,
+      "paperName": "新课标 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2021-quanguo-jia-physics-08758.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:13:48Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "6",
+        "16"
+      ],
+      "verifiedAt": "2026-12-08T02:13:48Z",
+      "qCount": 9,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "如图，将光滑长平板的下端置于铁架台水平底"
+          },
+          {
+            "q": "6",
+            "head": "某电场的等势面如图所示，图中a、b、c、"
+          },
+          {
+            "q": "16",
+            "head": "均匀介质中质点A、B的平衡位置位于x轴上"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "页面自述「部分收录（非完整试卷）」，已收录 9 题；抽查题均在无登录页面可见",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:46Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "gk-2021-english",
+      "examSystem": "gaokao",
+      "subject": "英语",
+      "year": 2021,
+      "paperName": "新课标 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2021-xinkebiao-i-english-43475.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:13:48Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "31",
+        "60"
+      ],
+      "verifiedAt": "2026-12-08T02:13:48Z",
+      "qCount": 60,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "听下面一段对话，从题中所给的 A、B、C"
+          },
+          {
+            "q": "31",
+            "head": "Which of the followi"
+          },
+          {
+            "q": "60",
+            "head": "第二节（共 10 小题；每小题 1. 5"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "无登录可见题目 67 题；答案需登录（页面标注登录可看），题干不受影响",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:46Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "gk-2020-physics",
+      "examSystem": "gaokao",
+      "subject": "物理",
+      "year": 2020,
+      "paperName": "全国 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2020-xinkebiao-i-physics.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:13:49Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "9",
+        "16"
+      ],
+      "verifiedAt": "2026-12-08T02:13:49Z",
+      "qCount": 16,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "（6分）行驶中的汽车如果发生剧烈碰撞，车"
+          },
+          {
+            "q": "9",
+            "head": "（6分）某同学用伏安法测量一阻值为几十欧"
+          },
+          {
+            "q": "16",
+            "head": "一振动片以频率 $f$ 做简谐振动时，固"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "无登录可见题目 16 题；答案需登录（页面标注登录可看），题干不受影响",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:46Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "gk-2020-chemistry",
+      "examSystem": "gaokao",
+      "subject": "化学",
+      "year": 2020,
+      "paperName": "全国 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2020-xinkebiao-i-chemistry-31304.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:13:50Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "5",
+        "7"
+      ],
+      "verifiedAt": "2026-12-08T02:13:50Z",
+      "qCount": 6,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "（6分）宋代《千里江山图）描绘了山清水秀"
+          },
+          {
+            "q": "5",
+            "head": "（6分）对于下列实验，能正确描述其反应的"
+          },
+          {
+            "q": "7",
+            "head": "（6分）W、X、Y、Z为原子序数依次增大"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "页面自述「部分收录（非完整试卷）」，已收录 6 题；抽查题均在无登录页面可见",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:46Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "gk-2019-english",
+      "examSystem": "gaokao",
+      "subject": "英语",
+      "year": 2019,
+      "paperName": "全国 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2019-xinkebiao-i-english.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:13:51Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "15",
+        "17",
+        "19"
+      ],
+      "verifiedAt": "2026-12-08T02:13:51Z",
+      "qCount": 5,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "15",
+            "head": "Who is Monica Stansf"
+          },
+          {
+            "q": "17",
+            "head": "What did John enjoy "
+          },
+          {
+            "q": "19",
+            "head": "Why did John go hunt"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "页面自述「部分收录（非完整试卷）」，已收录 5 题；抽查题均在无登录页面可见",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:46Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "gk-2020-math",
+      "examSystem": "gaokao",
+      "subject": "数学",
+      "year": 2020,
+      "paperName": "全国 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2020-xinkebiao-i-li-math.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:13:51Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "12",
+        "22"
+      ],
+      "verifiedAt": "2026-12-08T02:13:51Z",
+      "qCount": 22,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "若 $\\mathrm{z}=1+i$ ，"
+          },
+          {
+            "q": "12",
+            "head": "若 $2^{a}+\\log _{2} a"
+          },
+          {
+            "q": "22",
+            "head": "在直角坐标系 $x O y$ 中，曲线 "
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "无登录可见题目 22 题；答案需登录（页面标注登录可看），题干不受影响",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:47Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "gk-2020-biology",
+      "examSystem": "gaokao",
+      "subject": "生物",
+      "year": 2020,
+      "paperName": "全国 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2020-xinkebiao-i-biology-66225.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:13:52Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "2",
+        "5",
+        "11"
+      ],
+      "verifiedAt": "2026-12-08T02:13:52Z",
+      "qCount": 6,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "2",
+            "head": "（6分）取燕麦胚芽鞘切段，随机分成三组，"
+          },
+          {
+            "q": "5",
+            "head": "（6分）新冠病毒是一种RNA病毒。新冠肺"
+          },
+          {
+            "q": "11",
+            "head": "（15分）水果可以用来加工制作果汁、果酒"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "页面自述「部分收录（非完整试卷）」，已收录 6 题；抽查题均在无登录页面可见",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:47Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "gk-2019-physics",
+      "examSystem": "gaokao",
+      "subject": "物理",
+      "year": 2019,
+      "paperName": "全国 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2019-xinkebiao-i-physics.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:13:52Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "9",
+        "16"
+      ],
+      "verifiedAt": "2026-12-08T02:13:52Z",
+      "qCount": 16,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "（6 分）氢原子能级示意图如图所示。光子"
+          },
+          {
+            "q": "9",
+            "head": "（5分）某小组利用打点计时器对物块沿倾斜"
+          },
+          {
+            "q": "16",
+            "head": "如图，一艘帆船静止在湖面上，帆船的竖直桅"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "无登录可见题目 16 题；答案需登录（页面标注登录可看），题干不受影响",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:47Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "gk-2019-math",
+      "examSystem": "gaokao",
+      "subject": "数学",
+      "year": 2019,
+      "paperName": "全国 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2019-xinkebiao-i-math-35084.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:13:53Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "2",
+        "12",
+        "23"
+      ],
+      "verifiedAt": "2026-12-08T02:13:53Z",
+      "qCount": 16,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "2",
+            "head": "设复数z满足 $\\big|z-\\math"
+          },
+          {
+            "q": "12",
+            "head": "已知三棱锥P-\n ABC的四个顶点在球O"
+          },
+          {
+            "q": "23",
+            "head": "[选修4-5：不等式选讲]\n 已知a，b"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "页面自述「部分收录（非完整试卷）」，已收录 16 题；抽查题均在无登录页面可见",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:47Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "gk-2019-chemistry",
+      "examSystem": "gaokao",
+      "subject": "化学",
+      "year": 2019,
+      "paperName": "全国 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2019-xinkebiao-i-chemistry-05863.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:13:53Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "5",
+        "12"
+      ],
+      "verifiedAt": "2026-12-08T02:13:53Z",
+      "qCount": 6,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "（6分）陶瓷是火与土的结晶，是中华文明的"
+          },
+          {
+            "q": "5",
+            "head": "（6分）NaOH溶液滴定邻苯二甲酸氢钾 "
+          },
+          {
+            "q": "12",
+            "head": "化合物G是一种药物合成中间体，其合成路线"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "页面自述「部分收录（非完整试卷）」，已收录 6 题；抽查题均在无登录页面可见",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:47Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "gk-2019-biology",
+      "examSystem": "gaokao",
+      "subject": "生物",
+      "year": 2019,
+      "paperName": "全国 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2019-xinkebiao-i-biology-34756.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:13:55Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "2",
+        "5",
+        "10"
+      ],
+      "verifiedAt": "2026-12-08T02:13:55Z",
+      "qCount": 5,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "2",
+            "head": "（6分）马铃薯块茎储藏不当会出现酸味，这"
+          },
+          {
+            "q": "5",
+            "head": "（6分）某种植物的羽裂叶和全缘叶是一对相"
+          },
+          {
+            "q": "10",
+            "head": "（12分）某种甘蓝的叶色有绿色和紫色。已"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "页面自述「部分收录（非完整试卷）」，已收录 5 题；抽查题均在无登录页面可见",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:47Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "gk-2018-physics",
+      "examSystem": "gaokao",
+      "subject": "物理",
+      "year": 2018,
+      "paperName": "全国 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2018-xinkebiao-i-physics.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:13:56Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "9",
+        "16"
+      ],
+      "verifiedAt": "2026-12-08T02:13:56Z",
+      "qCount": 16,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "（6分）高铁列车在启动阶段的运动可看作初"
+          },
+          {
+            "q": "9",
+            "head": "（5分）如图（a），一弹簧上端固定在支架"
+          },
+          {
+            "q": "16",
+            "head": "（10 分）一列简谐横波在 $\\math"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "无登录可见题目 16 题；答案需登录（页面标注登录可看），题干不受影响",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:48Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "gk-2018-biology",
+      "examSystem": "gaokao",
+      "subject": "生物",
+      "year": 2018,
+      "paperName": "全国 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2018-xinkebiao-i-biology-70011.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:13:56Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "4",
+        "6"
+      ],
+      "verifiedAt": "2026-12-08T02:13:56Z",
+      "qCount": 5,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "（6分）下列关于人体中蛋白质功能的叙述，"
+          },
+          {
+            "q": "4",
+            "head": "（6分）有些作物的种子入库前需要经过风干"
+          },
+          {
+            "q": "6",
+            "head": "（6分）在致癌因子的作用下，正常动物细胞"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "页面自述「部分收录（非完整试卷）」，已收录 5 题；抽查题均在无登录页面可见",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:48Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "gk-2018-math",
+      "examSystem": "gaokao",
+      "subject": "数学",
+      "year": 2018,
+      "paperName": "全国 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2018-xinkebiao-i-wen-math.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:13:57Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "12",
+        "23"
+      ],
+      "verifiedAt": "2026-12-08T02:13:57Z",
+      "qCount": 23,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "（5分）已知集合$A={0$，2}，$B"
+          },
+          {
+            "q": "12",
+            "head": "（5分）设函数 $f(x)=\\left\\"
+          },
+          {
+            "q": "23",
+            "head": "已知 $f(x)=|x+1|-|ax-1"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "无登录可见题目 23 题；答案需登录（页面标注登录可看），题干不受影响",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:48Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "gk-2018-chemistry",
+      "examSystem": "gaokao",
+      "subject": "化学",
+      "year": 2018,
+      "paperName": "全国 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2018-xinkebiao-i-chemistry-37963.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:13:58Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "7",
+        "12"
+      ],
+      "verifiedAt": "2026-12-08T02:13:58Z",
+      "qCount": 12,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "（6 分）磷酸亚铁锂 $(\\mathsf"
+          },
+          {
+            "q": "7",
+            "head": "（6分）最近我国科学家设计了一种 $\\m"
+          },
+          {
+            "q": "12",
+            "head": "（15分）化合物W可用作高分子膨胀剂，一"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "无登录可见题目 12 题；答案需登录（页面标注登录可看），题干不受影响",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:48Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "gk-2017-chemistry",
+      "examSystem": "gaokao",
+      "subject": "化学",
+      "year": 2017,
+      "paperName": "全国 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2017-xinkebiao-i-chemistry-58290.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:14:00Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "3",
+        "9"
+      ],
+      "verifiedAt": "2026-12-08T02:14:00Z",
+      "qCount": 5,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "（6分）下列说法错误的是（ ）"
+          },
+          {
+            "q": "3",
+            "head": "（6分）a、b、c、d为原子序数依次增大"
+          },
+          {
+            "q": "9",
+            "head": "（14分）丁烯是一种重要的化工原料，可由"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "页面自述「部分收录（非完整试卷）」，已收录 5 题；抽查题均在无登录页面可见",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:48Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "gk-2017-biology",
+      "examSystem": "gaokao",
+      "subject": "生物",
+      "year": 2017,
+      "paperName": "全国 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2017-xinkebiao-ii-biology.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:14:00Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "6",
+        "12"
+      ],
+      "verifiedAt": "2026-12-08T02:14:00Z",
+      "qCount": 7,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "（6 分）已知某种细胞有 4 条染色体，"
+          },
+          {
+            "q": "6",
+            "head": "（6 分）若某哺乳动物毛色由 3 对位于"
+          },
+          {
+            "q": "12",
+            "head": "几丁质是许多真菌细胞壁的重要成分，几丁质"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "页面自述「部分收录（非完整试卷）」，已收录 7 题；抽查题均在无登录页面可见",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:49Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "gk-2016-physics",
+      "examSystem": "gaokao",
+      "subject": "物理",
+      "year": 2016,
+      "paperName": "全国 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2016-xinkebiao-i-physics.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:14:01Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "10",
+        "18"
+      ],
+      "verifiedAt": "2026-12-08T02:14:01Z",
+      "qCount": 18,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "（6分）一平行电容器两极板之间充满云母介"
+          },
+          {
+            "q": "10",
+            "head": "（10 分）现要组装一个由热敏电阻控制的"
+          },
+          {
+            "q": "18",
+            "head": "某游乐园入口旁有一喷泉，喷出的水柱将一质"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "无登录可见题目 18 题；答案需登录（页面标注登录可看），题干不受影响",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:49Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "gk-2016-biology",
+      "examSystem": "gaokao",
+      "subject": "生物",
+      "year": 2016,
+      "paperName": "全国 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2016-xinkebiao-i-biology-25597.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:14:03Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "3",
+        "5",
+        "10"
+      ],
+      "verifiedAt": "2026-12-08T02:14:03Z",
+      "qCount": 5,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "3",
+            "head": "（6分）若除酶外所有试剂均已预保温，则在"
+          },
+          {
+            "q": "5",
+            "head": "（6分）在漫长的历史时期内，我们的祖先通"
+          },
+          {
+            "q": "10",
+            "head": "（12分）已知果蝇的灰体和黄体受一对等位"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "页面自述「部分收录（非完整试卷）」，已收录 5 题；抽查题均在无登录页面可见",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:49Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "gk-2017-math",
+      "examSystem": "gaokao",
+      "subject": "数学",
+      "year": 2017,
+      "paperName": "全国 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2017-xinkebiao-i-wen-math.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:14:05Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "12",
+        "23"
+      ],
+      "verifiedAt": "2026-12-08T02:14:05Z",
+      "qCount": 23,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "（5分）已知集合 $A=\\{x \\mid"
+          },
+          {
+            "q": "12",
+            "head": "（5分）设 $A, B$ 是椭圆 $C:"
+          },
+          {
+            "q": "23",
+            "head": "已知函数$f(x) = -x^2 + a"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "无登录可见题目 23 题；答案需登录（页面标注登录可看），题干不受影响",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:49Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "gk-2016-chemistry",
+      "examSystem": "gaokao",
+      "subject": "化学",
+      "year": 2016,
+      "paperName": "全国 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2016-xinkebiao-i-chemistry-85980.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:14:05Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "5",
+        "11"
+      ],
+      "verifiedAt": "2026-12-08T02:14:05Z",
+      "qCount": 8,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "（6分）化学与生活密切相关，下列有关说法"
+          },
+          {
+            "q": "5",
+            "head": "（6分）三室式电渗析法处理含Na2SO4"
+          },
+          {
+            "q": "11",
+            "head": "（15分）高锰酸钾$\\mathrm{(K"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "页面自述「部分收录（非完整试卷）」，已收录 8 题；抽查题均在无登录页面可见",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:49Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "gk-2016-math",
+      "examSystem": "gaokao",
+      "subject": "数学",
+      "year": 2016,
+      "paperName": "全国 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2016-xinkebiao-i-math-24260.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T02:14:06Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "13",
+        "24"
+      ],
+      "verifiedAt": "2026-12-08T02:14:06Z",
+      "qCount": 24,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "（5分）设集合 $\\cdot\\maths"
+          },
+          {
+            "q": "13",
+            "head": "（5分）设向量 $\\vec{a}= (x"
+          },
+          {
+            "q": "24",
+            "head": "已知函数 $f(x)=|x+1|-|2x"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "无登录可见题目 24 题；答案需登录（页面标注登录可看），题干不受影响",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:50Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "高考无官方 MS；GaokaoHub 无答案页、jxew 只放试题、21cnjy/学科网付费，本轮仍未找到可题级核对的答案页",
+      "msSpotCheck": []
+    },
+    {
+      "id": "zk-2019-liangshan-chinese",
+      "examSystem": "zhongkao",
+      "subject": "语文",
+      "year": 2019,
+      "paperName": "四川省凉山州卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://zy.21cnjy.com/12986999",
+      "sourceName": "二一教育（21cnjy）",
+      "checkedAt": "2026-12-08T02:14:30Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "9",
+        "43"
+      ],
+      "verifiedAt": "2026-12-08T02:14:30Z",
+      "qCount": 17,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "选出下列加点字字音字形全部正确的一项（ "
+          },
+          {
+            "q": "9",
+            "head": "从下面两个题目中任选一题，按照要求写一篇"
+          },
+          {
+            "q": "43",
+            "head": "37K [语文试卷] 资源下载 资源简介"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "第三批补探（中考·21cnjy 资源页）",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:50Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "页内没有答案区",
+      "msSpotCheck": [
+        {
+          "q": "1",
+          "paperExcerpt": "选出下列加点字字音字形全部正确的一项",
+          "msExcerpt": "",
+          "result": "mismatch"
+        },
+        {
+          "q": "9",
+          "paperExcerpt": "从下面两个题目中任选一题按照要求写一篇",
+          "msExcerpt": "",
+          "result": "mismatch"
+        },
+        {
+          "q": "43",
+          "paperExcerpt": "37k语文试卷资源下载资源简介",
+          "msExcerpt": "",
+          "result": "mismatch"
+        }
+      ]
+    },
+    {
+      "id": "zk-2019-changsha-chinese",
+      "examSystem": "zhongkao",
+      "subject": "语文",
+      "year": 2019,
+      "paperName": "湖南省长沙市卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://zy.21cnjy.com/12986842",
+      "sourceName": "二一教育（21cnjy）",
+      "checkedAt": "2026-12-08T02:14:31Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "9",
+        "45"
+      ],
+      "verifiedAt": "2026-12-08T02:14:31Z",
+      "qCount": 17,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "下列句子中，没有错别字且加点字的注音完全"
+          },
+          {
+            "q": "9",
+            "head": "《水浒传》里的梁山好汉们大都有好“打抱不"
+          },
+          {
+            "q": "45",
+            "head": "34K [语文试卷] 资源下载 资源简介"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "第三批补探（中考·21cnjy 资源页）",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:50Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "页内没有答案区",
+      "msSpotCheck": [
+        {
+          "q": "1",
+          "paperExcerpt": "下列句子中没有错别字且加点字的注音完全",
+          "msExcerpt": "",
+          "result": "mismatch"
+        },
+        {
+          "q": "9",
+          "paperExcerpt": "水浒传里的梁山好汉们大都有好打抱不",
+          "msExcerpt": "",
+          "result": "mismatch"
+        },
+        {
+          "q": "45",
+          "paperExcerpt": "34k语文试卷资源下载资源简介",
+          "msExcerpt": "",
+          "result": "mismatch"
+        }
+      ]
+    },
+    {
+      "id": "zk-2019-chengdu-chinese",
+      "examSystem": "zhongkao",
+      "subject": "语文",
+      "year": 2019,
+      "paperName": "四川省成都市卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://zy.21cnjy.com/12986978",
+      "sourceName": "二一教育（21cnjy）",
+      "checkedAt": "2026-12-08T02:14:32Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "7",
+        "13"
+      ],
+      "verifiedAt": "2026-12-08T02:14:32Z",
+      "qCount": 13,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "下面加点字注音有误的一项是（ ） A.惦"
+          },
+          {
+            "q": "7",
+            "head": "阅读下面文章，完成下列问题。（10分） "
+          },
+          {
+            "q": "13",
+            "head": "童谣，融入我们的生活，伴随我们的成长。请"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "第三批补探（中考·21cnjy 资源页）",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:50Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "页内没有答案区",
+      "msSpotCheck": [
+        {
+          "q": "1",
+          "paperExcerpt": "下面加点字注音有误的一项是a惦",
+          "msExcerpt": "",
+          "result": "mismatch"
+        },
+        {
+          "q": "7",
+          "paperExcerpt": "阅读下面文章完成下列问题10分",
+          "msExcerpt": "",
+          "result": "mismatch"
+        },
+        {
+          "q": "13",
+          "paperExcerpt": "童谣融入我们的生活伴随我们的成长请",
+          "msExcerpt": "",
+          "result": "mismatch"
+        }
+      ]
+    },
+    {
+      "id": "zk-2021-yunnan-chinese",
+      "examSystem": "zhongkao",
+      "subject": "语文",
+      "year": 2021,
+      "paperName": "云南省卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://zy.21cnjy.com/12437142",
+      "sourceName": "二一教育（21cnjy）",
+      "checkedAt": "2026-12-08T02:14:33Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "9",
+        "16"
+      ],
+      "verifiedAt": "2026-12-08T02:14:33Z",
+      "qCount": 16,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "下列词语中加点字的注音，不完全正确的一项"
+          },
+          {
+            "q": "9",
+            "head": "（4分）[材料链接]名著中的名言： ①辛"
+          },
+          {
+            "q": "16",
+            "head": "（50分）请以“莫辜负___”为题写一篇"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "第三批补探（中考·21cnjy 资源页）",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:50Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "页内没有答案区",
+      "msSpotCheck": [
+        {
+          "q": "1",
+          "paperExcerpt": "下列词语中加点字的注音不完全正确的一项",
+          "msExcerpt": "",
+          "result": "mismatch"
+        },
+        {
+          "q": "9",
+          "paperExcerpt": "4分材料链接名著中的名言①辛",
+          "msExcerpt": "",
+          "result": "mismatch"
+        },
+        {
+          "q": "16",
+          "paperExcerpt": "50分请以莫辜负为题写一篇",
+          "msExcerpt": "",
+          "result": "mismatch"
+        }
+      ]
+    },
+    {
+      "id": "zk-2021-chengdu-chinese",
+      "examSystem": "zhongkao",
+      "subject": "语文",
+      "year": 2021,
+      "paperName": "四川省成都市卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://zy.21cnjy.com/9496739",
+      "sourceName": "二一教育（21cnjy）",
+      "checkedAt": "2026-12-08T02:14:41Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "8",
+        "14"
+      ],
+      "verifiedAt": "2026-12-08T02:14:41Z",
+      "qCount": 14,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "下面加点字注音有误的一项是（ ） A．蜗"
+          },
+          {
+            "q": "8",
+            "head": "（60分）三年前的你，刚刚掀开初中的帷幕"
+          },
+          {
+            "q": "14",
+            "head": "（12分）下面是一组有关“古诗中的植物”"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "第三批补探（中考·21cnjy 资源页）",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:50Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "页内没有答案区",
+      "msSpotCheck": [
+        {
+          "q": "1",
+          "paperExcerpt": "下面加点字注音有误的一项是a．蜗",
+          "msExcerpt": "",
+          "result": "mismatch"
+        },
+        {
+          "q": "8",
+          "paperExcerpt": "60分三年前的你刚刚掀开初中的帷幕",
+          "msExcerpt": "",
+          "result": "mismatch"
+        },
+        {
+          "q": "14",
+          "paperExcerpt": "12分下面是一组有关古诗中的植物",
+          "msExcerpt": "",
+          "result": "mismatch"
+        }
+      ]
+    },
+    {
+      "id": "zk-2025-weihai-chinese",
+      "examSystem": "zhongkao",
+      "subject": "语文",
+      "year": 2025,
+      "paperName": "山东省威海市卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://zy.21cnjy.com/23372416",
+      "sourceName": "二一教育（21cnjy）",
+      "checkedAt": "2026-12-08T02:14:42Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "11",
+        "21"
+      ],
+      "verifiedAt": "2026-12-08T02:14:42Z",
+      "qCount": 21,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "本试卷共6页，共120分，其中5分为卷面"
+          },
+          {
+            "q": "11",
+            "head": "下列对文章内容理解与赏析有误一项是（ ）"
+          },
+          {
+            "q": "21",
+            "head": "题目：此刻，你不一样 要求：①自选角度，"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "第三批补探（中考·21cnjy 资源页）",
+      "msUrl": "https://zy.21cnjy.com/23372416",
+      "msSourceName": "二一教育（同页答案）",
+      "msCheckedAt": "2026-12-08T02:27:50Z",
+      "msHttpStatus": 200,
+      "msKind": "same-page-answer",
+      "answerLevel": "D",
+      "msMatch": "matched",
+      "msNote": "同页含答案（第三方，与试题同一页面）；不是独立评分标准",
+      "msSpotCheck": [
+        {
+          "q": "1",
+          "paperExcerpt": "本试卷共6页共120分其中5分为卷面",
+          "msExcerpt": "答案a解析详解本题考查字音和字形b以身做则以身作则c遒劲jìnjìngd持之以桓",
+          "result": "matched"
+        },
+        {
+          "q": "11",
+          "paperExcerpt": "下列对文章内容理解与赏析有误一项是",
+          "msExcerpt": "",
+          "result": "mismatch"
+        },
+        {
+          "q": "21",
+          "paperExcerpt": "题目此刻你不一样要求①自选角度",
+          "msExcerpt": "答案例文此刻你不一样寒风裹挟着细雨拍打着玻璃窗我缩在公交站台里望着街道上匆匆而过",
+          "result": "matched"
+        }
+      ]
+    },
+    {
+      "id": "zk-2025-suining-chinese",
+      "examSystem": "zhongkao",
+      "subject": "语文",
+      "year": 2025,
+      "paperName": "四川省遂宁市卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://zy.21cnjy.com/23216843",
+      "sourceName": "二一教育（21cnjy）",
+      "checkedAt": "2026-12-08T02:14:43Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "13",
+        "25"
+      ],
+      "verifiedAt": "2026-12-08T02:14:43Z",
+      "qCount": 25,
+      "spotCheck": {
+        "result": "pass",
+        "method": "题号绑定 + 3 题题干同块命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "答题前，考生务必将自己的学校、姓名、准考"
+          },
+          {
+            "q": "13",
+            "head": "概括本文从哪些方面说明了机器人为什么要“"
+          },
+          {
+            "q": "25",
+            "head": "请从下面两题中任选一题，按要求作文。 题"
+          }
+        ],
+        "crossSourceHits": 0
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "第三批补探（中考·21cnjy 资源页）",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T02:27:50Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "页内没有答案区",
+      "msSpotCheck": [
+        {
+          "q": "1",
+          "paperExcerpt": "答题前考生务必将自己的学校姓名准考",
+          "msExcerpt": "",
+          "result": "mismatch"
+        },
+        {
+          "q": "13",
+          "paperExcerpt": "概括本文从哪些方面说明了机器人为什么要",
+          "msExcerpt": "",
+          "result": "mismatch"
+        },
+        {
+          "q": "25",
+          "paperExcerpt": "请从下面两题中任选一题按要求作文题",
           "msExcerpt": "",
           "result": "mismatch"
         }

@@ -327,7 +327,7 @@ export function checkMsSamples(samples, paperBlocks, msBlocks, kind) {
     if (!ms) return { q: s.q, paperExcerpt, msExcerpt: '', result: 'mismatch' };
     const msExcerpt = norm(ms).slice(0, 40);
     // 第三方「同页答案」：答案本身不会复述题干，判据改成「该题块里有明确答案标记」
-    if (kind === 'third-party-answer') {
+    if (kind === 'third-party-answer' || kind === 'same-page-answer') {
       const hasAnswer = /【答案】|答案[:：]|参考答案/.test(ms);
       return { q: s.q, paperExcerpt, msExcerpt, result: hasAnswer ? 'matched' : 'partial' };
     }

@@ -42,6 +42,19 @@ const intlGaps = fs.existsSync(gapsFile) ? JSON.parse(fs.readFileSync(gapsFile, 
 const probedKey = new Set(intlGaps.map((r) => r.key));
 const foundKey = new Set(intlGaps.filter((r) => r.found).map((r) => r.key));
 
+// 第三批的实际尝试记录（逐行判「探过 / 未探」用）
+const readJson = (f) => (fs.existsSync(path.join(HERE, f)) ? JSON.parse(fs.readFileSync(path.join(HERE, f), 'utf8')) : null);
+const gkAtt = (readJson('gaokao-attempts.json') || { attempts: [] }).attempts;
+const zkAtt = (readJson('zk-attempts.json') || { attempts: [] }).attempts;
+const p0500 = (readJson('igcse-0500-attempts.json') || { attempts: [] }).attempts;
+const gkAttBy = new Map(gkAtt.map((a) => [`${a.year}|${a.subject}`, a]));
+const zkAttByYear = new Map();
+for (const a of zkAtt) {
+  const y = Number((a.id || '').match(/^zk-(\d{4})/)?.[1] || 0);
+  if (y && !zkAttByYear.has(y)) zkAttByYear.set(y, a);
+}
+const p0500Years = new Set(p0500.map((a) => a.year));
+
 const header = [
   'examSystem',
   'year',
@@ -93,20 +106,28 @@ for (const y of years) {
     if (have('gaokao', y, subj)) continue;
     const slug = gaokaoSlug[subj];
     const hit = links.find((l) => new RegExp(`-${slug}(-|$)`, 'i').test(l)) || '';
+    const att = gkAttBy.get(`${y}|${subj}`);
+    const opened = att && att.url ? att : null;
+    const url = opened ? opened.url : hit ? `https://gaokaohub.com${hit}` : '未找到';
+    const gap = opened
+      ? `已打开该页但没通过题级核验（${opened.reason}）`
+      : hit
+        ? 'GaokaoHub 年列表有此链接，但本轮未抽查'
+        : 'GaokaoHub 该年列表里没有该科卷页（已翻该年列表）';
     rows.push([
       'gaokao',
       y,
       subj,
       y >= 2021 ? '新课标 I 卷' : '全国 I 卷',
-      hit ? `https://gaokaohub.com${hit}` : '未找到',
-      hit ? 'found-unverified' : 'not-found',
+      url,
+      opened && opened.ok ? 'verified' : opened ? 'rejected' : hit ? 'found-unverified' : 'not-found',
       '未找到',
       '未找到',
       '',
       'not-found',
       '',
-      hit ? '链接来自 GaokaoHub 年列表，本轮未做 3 题抽查' : 'GaokaoHub 该年列表里没有该科卷页',
-      TRIED.gaokao,
+      gap,
+      opened ? `${TRIED.gaokao}；本行打开过：${opened.url}` : TRIED.gaokao,
       new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
     ]);
   }
@@ -145,10 +166,12 @@ for (const y of years) {
       '',
       'not-found',
       '',
-      probed
-        ? `已按 Dynamic Papers 探过 ${code} 的 ${papers} 卷号，没有可题级核验的页`
+      probed || (code === '0500' && p0500Years.has(y))
+        ? code === '0500' && p0500Years.has(y)
+          ? '已按 Dynamic Papers 探过 0500 的 11/13/21/23/31/32/41/42 卷号，没有可题级核验的页'
+          : `已按 Dynamic Papers 探过 ${code} 的 ${papers} 卷号，没有可题级核验的页`
         : '本轮未探（该科目未列入本批探测）',
-      probed ? TRIED[sys] : UNPROBED,
+      probed || (code === '0500' && p0500Years.has(y)) ? TRIED[sys] : UNPROBED,
       new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
     ]);
   }
@@ -160,22 +183,29 @@ const zkProbed = new Set([2023, 2024]);
 for (const y of years) {
   for (const subj of zkSubjects) {
     if (have('zhongkao', y, subj)) continue;
+    const zkOpen = zkAttByYear.get(y);
     rows.push([
       'zhongkao',
       y,
       subj,
       '各省市卷',
-      '未找到',
-      'not-found',
+      zkOpen ? zkOpen.url : '未找到',
+      zkOpen ? 'rejected' : 'not-found',
       '未找到',
       '未找到',
       '',
       'not-found',
       '',
-      zkProbed.has(y)
-        ? '已打开过该年的具体中考页（21cnjy/组卷网），只给预览图或混卷，判未找到'
-        : '本轮未探（该年份没有打开过具体中考页）',
-      zkProbed.has(y) ? '21cnjy 资源页（预览无题干）、组卷网（混卷/前端渲染）' : UNPROBED,
+      zkOpen
+        ? `已打开过该年候选页但未通过（${zkOpen.reason}）`
+        : zkProbed.has(y)
+          ? '已打开过该年的具体中考页（21cnjy/组卷网），只给预览图或混卷，判未找到'
+          : '本轮未探（该年份没有打开过具体中考页）',
+      zkOpen
+        ? `21cnjy 资源页；本行打开过：${zkOpen.url}`
+        : zkProbed.has(y)
+          ? '21cnjy 资源页（预览无题干）、组卷网（混卷/前端渲染）'
+          : UNPROBED,
       new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
     ]);
   }
@@ -198,7 +228,7 @@ for (const s of apSubjects) {
     '',
     'not-found',
     '',
-    'College Board 只发布 PDF，页面没有题干；第三方 AP 站是自编练习题',
+    '无公开可题级核验页（定稿：官方只发 PDF，第三方为自编练习题，已确认不再探）',
     TRIED.ap,
     new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
   ]);

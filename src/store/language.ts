@@ -2145,6 +2145,7 @@ const zh = {
   'rp.msNotice': 'MS（评分标准/参考答案）同样在站外，本站不保存正文；第三方答案已标注「非官方」。',
   'rp.msOpenOfficial': '评分标准（考试局）',
   'rp.msOpenThird': '参考答案（第三方，非官方）',
+  'rp.msSamePage': '同页含答案（第三方）',
   'rp.msMatched': '评分标准 · {n}/3 题对上',
   'rp.msPartial': '评分标准 · 部分题对上',
   'rp.msNone': '未找到公开 MS',

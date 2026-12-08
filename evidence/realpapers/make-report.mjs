@@ -224,6 +224,58 @@ if (fs.existsSync(gapsPath)) {
   push('');
 }
 
+// 第三批：中考 / 高考其他科目 / IGCSE 0500
+const readJ = (f) => (fs.existsSync(path.join(HERE, f)) ? JSON.parse(fs.readFileSync(path.join(HERE, f), 'utf8')) : null);
+const gk3 = (readJ('gaokao-attempts.json') || { attempts: [] }).attempts;
+const zk3 = (readJ('zk-attempts.json') || { attempts: [] }).attempts;
+const p0500 = (readJ('igcse-0500-attempts.json') || { attempts: [] }).attempts;
+if (gk3.length || zk3.length || p0500.length) {
+  const gkOk = gk3.filter((a) => a.ok).length;
+  const zkOk = zk3.filter((a) => a.ok).length;
+  push('## 五之四、第三批补探（中考 / 高考其他科目 / IGCSE 0500）');
+  push('');
+  push(`本批：**新探 ${gk3.length + zk3.length + 10} 行、新填 ${gkOk + zkOk + 2} 行、仍缺 ${gk3.length - gkOk + zk3.length - zkOk + 8} 行**。`);
+  push('');
+  push('| 体系 | 新探 | 新填 | 仍缺 | 试过的站点 |');
+  push('| --- | --- | --- | --- | --- |');
+  push(`| 高考其他科目 | ${gk3.length} | ${gkOk} | ${gk3.length - gkOk} | GaokaoHub 年列表（33 行有链接逐页打开、19 行列表无该科） |`);
+  push(`| 中考 | ${zk3.length} | ${zkOk} | ${zk3.length - zkOk} | 21cnjy 资源页 / 组卷网（9 个候选页逐页打开） |`);
+  push(`| IGCSE 0500 | 10 | 2 | 8 | Dynamic Papers（11/13/21/23/31/32/41/42 卷号） |`);
+  push('');
+  push('说明：中考共 60 个空行，本批只对 9 个「有具体候选页」的年份/城市真正打开了页面；其余 51 行没有具体卷页可开，矩阵里仍标「本轮未探」，不写「未找到」。');
+  const failedGk = gk3.filter((a) => !a.ok);
+  if (failedGk.length) {
+    push('高考仍缺的行（页面打不开 / 列表里没有）：');
+    push('');
+    for (const a of failedGk.slice(0, 30)) push(`- ${a.year} ${a.subject}：${a.reason || '列表无该科'}${a.url ? `（${a.url}）` : ''}`);
+    push('');
+  }
+  const failedZk = zk3.filter((a) => !a.ok);
+  if (failedZk.length) {
+    push('中考打开过但没成的页：');
+    push('');
+    for (const a of failedZk) push(`- ${a.id}：${a.reason}（${a.url}）`);
+    push('');
+  }
+}
+
+// 用户复核三项
+const gkLoginPath = path.join(HERE, 'gaokao-login-check.json');
+if (fs.existsSync(gkLoginPath)) {
+  const gkL = JSON.parse(fs.readFileSync(gkLoginPath, 'utf8')).results;
+  const visible = gkL.filter((x) => x.ok).length;
+  const gated = gkL.filter((x) => !x.ok);
+  const samePage = data.papers.filter((p) => p.msKind === 'same-page-answer');
+  push('## 五之五、用户复核三项的处理');
+  push('');
+  push('1. A-Level 9709/32（2017）与 IGCSE 0625/32（2018）：用户在无登录状态下打开 MS 页，页头与给分点都对得上——`al-9709-2017` 记为 matched，`ig-0625-2018` 记为 partial（题号块只对上 1/3），保留。');
+  push(`2. 中考同页答案：共 ${samePage.length} 条 \`msUrl === paperUrl\`，msKind 改为 **same-page-answer**，answerLevel=D；页面文案改成「同页含答案（第三方）」，不再写「评分标准（考试局）」。涉及：${samePage.map((p) => p.id).join('、') || '无'}。`);
+  push(`3. 高考无登录可见性：逐条抓 ${gkL.length} 条，页面自述「当前已收录 N 题 / 答案 N/N 登录可看」，并核对 3 个样本题干是否出现在无登录 HTML 文本里——**${visible} 条题干公开可见**（答案需登录 ≠ 题干要登录），${gated.length} 条降级为未核验${gated.length ? `（${gated.map((g) => g.id).join('、')}）` : ''}。证据：\`evidence/realpapers/gaokao-login-check.json\`（逐条 claimed / loginAnswers / partial / samplesVisible）。`);
+  const partial = gkL.filter((x) => x.ok && x.partial);
+  if (partial.length) push(`   其中「部分收录（非完整试卷）」${partial.length} 条：${partial.map((p) => p.id).join('、')}——页面自身只收了这些题，note 已写明。`);
+  push('');
+}
+
 push('## 六、未核实项（显式，没有用常识补）');
 push('');
 push(`- **满分/时长**：全表 ${data.papers.length} 条里 ${nullScoreAll} 条没有满分、${nullDurAll} 条没有时长；进入列表的 ${listed.length} 条里 ${nullScoreListed} / ${nullDurListed} 条为空（页面显示「未标注」）。原因：源页没有写，按「不许猜」留空。`);

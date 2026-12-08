@@ -85,8 +85,9 @@ export default function RealPapersPage() {
   const renderMs = (p: RealPaper) => {
     const has = p.msMatch === 'matched' || p.msMatch === 'partial';
     if (has && p.msUrl) {
+      const samePage = p.msKind === 'same-page-answer' || (p.msUrl && p.msUrl === p.sourceUrl);
       const third = p.msKind === 'third-party-answer' || p.answerLevel === 'D';
-      const label = third ? t('rp.msOpenThird') : t('rp.msOpenOfficial');
+      const label = samePage ? t('rp.msSamePage') : third ? t('rp.msOpenThird') : t('rp.msOpenOfficial');
       return (
         <Text
           className={styles.msLink}

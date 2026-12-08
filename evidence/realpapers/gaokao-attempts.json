@@ -1,0 +1,448 @@
+{
+  "generatedAt": "2026-12-08T02:14:06Z",
+  "attempts": [
+    {
+      "year": 2023,
+      "subject": "化学",
+      "url": "",
+      "status": 0,
+      "ok": false,
+      "reason": "GaokaoHub 该年列表里没有该科卷页"
+    },
+    {
+      "year": 2022,
+      "subject": "化学",
+      "url": "",
+      "status": 0,
+      "ok": false,
+      "reason": "GaokaoHub 该年列表里没有该科卷页"
+    },
+    {
+      "year": 2021,
+      "subject": "化学",
+      "url": "",
+      "status": 0,
+      "ok": false,
+      "reason": "GaokaoHub 该年列表里没有该科卷页"
+    },
+    {
+      "year": 2020,
+      "subject": "英语",
+      "url": "",
+      "status": 0,
+      "ok": false,
+      "reason": "GaokaoHub 该年列表里没有该科卷页"
+    },
+    {
+      "year": 2018,
+      "subject": "英语",
+      "url": "",
+      "status": 0,
+      "ok": false,
+      "reason": "GaokaoHub 该年列表里没有该科卷页"
+    },
+    {
+      "year": 2017,
+      "subject": "英语",
+      "url": "",
+      "status": 0,
+      "ok": false,
+      "reason": "GaokaoHub 该年列表里没有该科卷页"
+    },
+    {
+      "year": 2016,
+      "subject": "英语",
+      "url": "",
+      "status": 0,
+      "ok": false,
+      "reason": "GaokaoHub 该年列表里没有该科卷页"
+    },
+    {
+      "year": 2025,
+      "subject": "英语",
+      "url": "https://gaokaohub.com/paper/2025-xinkebiao-i-english.html",
+      "status": 200,
+      "q": 10,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "year": 2025,
+      "subject": "物理",
+      "url": "https://gaokaohub.com/paper/2025-xinkebiao-i-physics.html",
+      "status": 200,
+      "q": 15,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "year": 2026,
+      "subject": "化学",
+      "url": "https://gaokaohub.com/paper/2026-shanghai-chemistry.html",
+      "status": 200,
+      "q": 38,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "year": 2026,
+      "subject": "数学",
+      "url": "https://gaokaohub.com/paper/2026-xinkebiao-i-math.html",
+      "status": 200,
+      "q": 19,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "year": 2025,
+      "subject": "数学",
+      "url": "https://gaokaohub.com/paper/2025-xinkebiao-i-math.html",
+      "status": 200,
+      "q": 19,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "year": 2025,
+      "subject": "生物",
+      "url": "https://gaokaohub.com/paper/2025-zhejiang-biology.html",
+      "status": 200,
+      "q": 6,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "year": 2026,
+      "subject": "英语",
+      "url": "https://gaokaohub.com/paper/2026-xinkebiao-i-english.html",
+      "status": 200,
+      "q": 60,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "year": 2024,
+      "subject": "英语",
+      "url": "https://gaokaohub.com/paper/2024-xinkebiao-i-english-72201.html",
+      "status": 200,
+      "q": 4,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "year": 2024,
+      "subject": "化学",
+      "url": "https://gaokaohub.com/paper/2024-quanguo-jia-chemistry-27719.html",
+      "status": 200,
+      "q": 11,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "year": 2025,
+      "subject": "化学",
+      "url": "https://gaokaohub.com/paper/2025-province-legacy-chemistry-32180.html",
+      "status": 200,
+      "q": 18,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "year": 2023,
+      "subject": "生物",
+      "url": "https://gaokaohub.com/paper/2023-quanguo-jia-biology-26547.html",
+      "status": 200,
+      "q": 12,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "year": 2024,
+      "subject": "生物",
+      "url": "https://gaokaohub.com/paper/2024-quanguo-jia-biology-95343.html",
+      "status": 200,
+      "q": 12,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "year": 2023,
+      "subject": "数学",
+      "url": "https://gaokaohub.com/paper/2023-xinkebiao-i-math-23932.html",
+      "status": 200,
+      "q": 22,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "year": 2022,
+      "subject": "数学",
+      "url": "https://gaokaohub.com/paper/2022-xinkebiao-i-math-60661.html",
+      "status": 200,
+      "q": 22,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "year": 2023,
+      "subject": "物理",
+      "url": "https://gaokaohub.com/paper/2023-xinkebiao-i-physics.html",
+      "status": 200,
+      "q": 13,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "year": 2022,
+      "subject": "生物",
+      "url": "https://gaokaohub.com/paper/2022-quanguo-jia-biology-51181.html",
+      "status": 200,
+      "q": 6,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "year": 2022,
+      "subject": "物理",
+      "url": "https://gaokaohub.com/paper/2022-quanguo-jia-physics-75937.html",
+      "status": 200,
+      "q": 16,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "year": 2023,
+      "subject": "英语",
+      "url": "https://gaokaohub.com/paper/2023-xinkebiao-i-english-60335.html",
+      "status": 200,
+      "q": 60,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "year": 2022,
+      "subject": "英语",
+      "url": "https://gaokaohub.com/paper/2022-xinkebiao-ii-english.html",
+      "status": 200,
+      "q": 47,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "year": 2021,
+      "subject": "数学",
+      "url": "https://gaokaohub.com/paper/2021-xinkebiao-i-math-34644.html",
+      "status": 200,
+      "q": 22,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "year": 2021,
+      "subject": "生物",
+      "url": "https://gaokaohub.com/paper/2021-quanguo-jia-biology.html",
+      "status": 200,
+      "q": 5,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "year": 2021,
+      "subject": "物理",
+      "url": "https://gaokaohub.com/paper/2021-quanguo-jia-physics-08758.html",
+      "status": 200,
+      "q": 9,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "year": 2021,
+      "subject": "英语",
+      "url": "https://gaokaohub.com/paper/2021-xinkebiao-i-english-43475.html",
+      "status": 200,
+      "q": 60,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "year": 2020,
+      "subject": "物理",
+      "url": "https://gaokaohub.com/paper/2020-xinkebiao-i-physics.html",
+      "status": 200,
+      "q": 16,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "year": 2020,
+      "subject": "化学",
+      "url": "https://gaokaohub.com/paper/2020-xinkebiao-i-chemistry-31304.html",
+      "status": 200,
+      "q": 6,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "year": 2019,
+      "subject": "英语",
+      "url": "https://gaokaohub.com/paper/2019-xinkebiao-i-english.html",
+      "status": 200,
+      "q": 5,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "year": 2020,
+      "subject": "数学",
+      "url": "https://gaokaohub.com/paper/2020-xinkebiao-i-li-math.html",
+      "status": 200,
+      "q": 22,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "year": 2020,
+      "subject": "生物",
+      "url": "https://gaokaohub.com/paper/2020-xinkebiao-i-biology-66225.html",
+      "status": 200,
+      "q": 6,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "year": 2019,
+      "subject": "物理",
+      "url": "https://gaokaohub.com/paper/2019-xinkebiao-i-physics.html",
+      "status": 200,
+      "q": 16,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "year": 2019,
+      "subject": "数学",
+      "url": "https://gaokaohub.com/paper/2019-xinkebiao-i-math-35084.html",
+      "status": 200,
+      "q": 16,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "year": 2019,
+      "subject": "化学",
+      "url": "https://gaokaohub.com/paper/2019-xinkebiao-i-chemistry-05863.html",
+      "status": 200,
+      "q": 6,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "year": 2019,
+      "subject": "生物",
+      "url": "https://gaokaohub.com/paper/2019-xinkebiao-i-biology-34756.html",
+      "status": 200,
+      "q": 5,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "year": 2018,
+      "subject": "物理",
+      "url": "https://gaokaohub.com/paper/2018-xinkebiao-i-physics.html",
+      "status": 200,
+      "q": 16,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "year": 2018,
+      "subject": "生物",
+      "url": "https://gaokaohub.com/paper/2018-xinkebiao-i-biology-70011.html",
+      "status": 200,
+      "q": 5,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "year": 2018,
+      "subject": "数学",
+      "url": "https://gaokaohub.com/paper/2018-xinkebiao-i-wen-math.html",
+      "status": 200,
+      "q": 23,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "year": 2018,
+      "subject": "化学",
+      "url": "https://gaokaohub.com/paper/2018-xinkebiao-i-chemistry-37963.html",
+      "status": 200,
+      "q": 12,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "year": 2017,
+      "subject": "化学",
+      "url": "https://gaokaohub.com/paper/2017-xinkebiao-i-chemistry-58290.html",
+      "status": 200,
+      "q": 5,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "year": 2017,
+      "subject": "生物",
+      "url": "https://gaokaohub.com/paper/2017-xinkebiao-ii-biology.html",
+      "status": 200,
+      "q": 7,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "year": 2016,
+      "subject": "物理",
+      "url": "https://gaokaohub.com/paper/2016-xinkebiao-i-physics.html",
+      "status": 200,
+      "q": 18,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "year": 2016,
+      "subject": "生物",
+      "url": "https://gaokaohub.com/paper/2016-xinkebiao-i-biology-25597.html",
+      "status": 200,
+      "q": 5,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "year": 2017,
+      "subject": "数学",
+      "url": "https://gaokaohub.com/paper/2017-xinkebiao-i-wen-math.html",
+      "status": 200,
+      "q": 23,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "year": 2016,
+      "subject": "化学",
+      "url": "https://gaokaohub.com/paper/2016-xinkebiao-i-chemistry-85980.html",
+      "status": 200,
+      "q": 8,
+      "ok": true,
+      "reason": ""
+    },
+    {
+      "year": 2016,
+      "subject": "数学",
+      "url": "https://gaokaohub.com/paper/2016-xinkebiao-i-math-24260.html",
+      "status": 200,
+      "q": 24,
+      "ok": true,
+      "reason": ""
+    }
+  ]
+}

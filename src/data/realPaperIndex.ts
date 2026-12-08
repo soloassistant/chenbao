@@ -65,7 +65,9 @@ export interface RealPaper {
   msCheckedAt?: string;
   msHttpStatus?: number;
   /** official = 考试局评分标准；third-party-answer = 第三方参考答案（页面必须标注） */
-  msKind?: 'official' | 'official-scoring-guidelines' | 'third-party-answer' | 'third-party-mirror' | '';
+  /** official = 考试局评分标准；third-party-answer = 第三方独立答案页；
+   *  same-page-answer = 答案就嵌在真题页里（同一 URL），不是独立评分标准，页面文案必须区分 */
+  msKind?: 'official' | 'official-scoring-guidelines' | 'third-party-answer' | 'same-page-answer' | 'third-party-mirror' | '';
   /** D = 第三方答案（非官方评分标准） */
   answerLevel?: 'D';
   msMatch?: 'matched' | 'partial' | 'mismatch' | 'no-public-ms' | 'dead';
