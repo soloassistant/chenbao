@@ -1,0 +1,33 @@
+-- v20-auth-write-revoke.sql —— 收紧 feedback / llm_events 的多余改删（2026-12-08，P1-7）
+--
+-- 【调用面已核，才动的】
+--   · chenbao-admin/assets/cloud.js:311 updateTicket  → feedback.update({status})
+--     chenbao-admin/assets/cloud.js:469 replyFeedback  → feedback.update({reply,replied_at})
+--     这两条都走 authenticated 会话，依赖 feedback UPDATE + feedback_admin_update 策略。
+--     ⇒ **feedback UPDATE 必须保留**，收了后台「标记已处理 / 回复」会静默坏。
+--   · feedback DELETE：全仓没有调用方，收回。
+--   · llm_events UPDATE / DELETE：全仓没有调用方，只该 INSERT/SELECT，收回。
+--
+-- 【为什么不在 v18/v19 里做】
+--   第一批只做无调用方依赖的 anon SELECT；mock_rankings 要先有迁移再收权限。
+--   本条依赖「后台直写 feedback」这个事实，单独留痕，避免以后有人把 UPDATE 当超额收掉。
+--
+-- 【幂等】
+--   REVOKE 重复执行无副作用。
+--
+-- 【执行后自检】
+--   SELECT c.relname,
+--          has_table_privilege('authenticated', c.oid, 'UPDATE') AS auth_update,
+--          has_table_privilege('authenticated', c.oid, 'DELETE') AS auth_delete
+--     FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+--    WHERE n.nspname='public' AND c.relname IN ('feedback','llm_events')
+--    ORDER BY c.relname;
+--   期望：feedback UPDATE=true / DELETE=false；llm_events UPDATE=false / DELETE=false。
+--
+-- 【回滚】
+--   GRANT DELETE ON TABLE public.feedback TO authenticated;
+--   GRANT UPDATE, DELETE ON TABLE public.llm_events TO authenticated;
+--   —— 只在排障时用；恢复即重新打开多余写面。
+
+REVOKE DELETE ON TABLE public.feedback FROM authenticated;
+REVOKE UPDATE, DELETE ON TABLE public.llm_events FROM authenticated;

@@ -636,11 +636,11 @@ const dupNums = [...new Set(versionNums.filter((n, i) => versionNums.indexOf(n) 
 const namingBad = versionedSqlFiles.filter((f) => !/^v\d+-[a-z0-9][a-z0-9-]*\.sql$/.test(f));
 const maxNum = versionNums.length ? Math.max(...versionNums) : 0;
 assert(
-  'M26 v17 存在、命名合规、编号为当前最大；历史重复号只允许 v10（两个文件均已执行）',
+  'M26 v17 存在、命名合规、编号 ≥17（允许 v18+ 继续递增）；历史重复号只允许 v10（两个文件均已执行）',
   v17Exists &&
     versionedSqlFiles.filter((f) => /^v17-/.test(f)).length === 1 &&
     namingBad.length === 0 &&
-    maxNum === 17 &&
+    maxNum >= 17 &&
     dupNums.every((n) => n === 10),
   `版本号=[${versionNums.join(',')}] 命名不合规=[${namingBad.join(',') || '无'}] 重复号=[${dupNums.join(',') || '无'}]`
 );
