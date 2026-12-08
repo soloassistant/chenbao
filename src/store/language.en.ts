@@ -1317,7 +1317,7 @@ export const en: Record<LangKey, string> = {
   'ledgerImport.noKindHint': 'The direction cannot be inferred, so the preview below treats every row as an expense. Switch if the whole bill is income:',
   'ledgerImport.directionExpense': 'All expenses',
   'ledgerImport.directionIncome': 'All income',
-  'ledgerImport.directionAssumed': ' · direction as selected (not stated in the bill)',
+  'ledgerImport.directionAssumed': ' · by selected direction',
   'ledgerImport.directionInferred': ' · direction inferred from the amount sign',
   'ledgerImport.imported': 'Imported {n} entries',
   // ★ 2026-11-29 progress + failure count: per-row failures used to be skipped silently,

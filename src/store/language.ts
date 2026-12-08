@@ -1386,7 +1386,7 @@ const zh = {
   'ledgerImport.noKindHint': '无法判断收支方向，下面按「支出」预览。整份账单是收入就点右边切换：',
   'ledgerImport.directionExpense': '全部按支出',
   'ledgerImport.directionIncome': '全部按收入',
-  'ledgerImport.directionAssumed': ' · 方向按所选（账单未写）',
+  'ledgerImport.directionAssumed': ' · 按所选方向',
   'ledgerImport.directionInferred': ' · 方向由金额正负推断',
   'ledgerImport.imported': '已导入 {n} 条',
   // ★ 2026-11-29 进度与失败计数：确认导入此前**没有「正在导入」阶段、没有进度**，
