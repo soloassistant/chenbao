@@ -171,7 +171,7 @@ export async function startTrial(): Promise<TrialResult> {
        * 这里把「找不到函数」「权限不足」「schema 缓存没有」都算 unsigned（如实说不可用），
        * 把明确的鉴权失败算 no-session —— 都不再冒充「网络异常」。
        */
-      if (/PGRST202|42501|PGRST204|404|not allowed/i.test(code) || /could not find|does not exist|permission denied|schema cache|not allowed/i.test(msg)) {
+      if (/PGRST202|42501|PGRST204|42703|404|not allowed/i.test(code) || /could not find|does not exist|permission denied|schema cache|not allowed/i.test(msg)) {
         return 'unsigned';
       }
       if (/PGRST301|401|JWT|not authorized|unauthorized/i.test(code) || /jwt|not authorized|unauthorized/i.test(msg)) {
