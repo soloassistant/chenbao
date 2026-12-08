@@ -7,8 +7,8 @@ export default [
     // 墙条件只拦「检查中」不拦「明确未登录」⇒ 未登录仍能进能点
     label: '门禁墙只拦检查中（明确未登录反而不拦）',
     file: 'src/app.tsx',
-    from: 'needsAuthGate && authed !== true && !isLoginPage',
-    to: 'needsAuthGate && authed !== false && !isLoginPage /* MUT */',
+    from: 'const gateBlocked = needsAuthGate && authed !== true && !(loginOnScreen && !gateHold);',
+    to: 'const gateBlocked = needsAuthGate && authed !== false && !(loginOnScreen && !gateHold); /* MUT */',
     cmd: 'node .tools/verify-auth-gate.mjs'
   },
   {

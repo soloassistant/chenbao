@@ -59,6 +59,11 @@ const BROWSER = new Map([
   // 用 CDP 驱动真 Chrome 把页面渲染出来、量每个文字元素「计算样式 + alpha 合成背景」对比度；
   // 渲染后的计算样式与 DOM 几何只有真浏览器能造出来，变异框架改不动它依赖的浏览器行为 ⇒ 浏览器类豁免。
   ['verify-contrast-render.mjs', 'CDP 驱动真 Chrome 真实渲染后量每个文字元素对比度（渲染计算样式，Node 里造不出来）'],
+  // 2026-12-08 P1-1：无会话直链题库 × 20 次，人为延迟题库分包，断言任何一帧都不露出。
+  // 依赖真 Chrome 的路由/渲染/多页面容器可见性 —— Node 里造不出来 ⇒ 浏览器类豁免。
+  ['verify-auth-gate-render.mjs', 'CDP 驱动真 Chrome 20 次直链会话门禁（路由竞态 + 页面容器可见性，Node 里造不出来）'],
+  // 同一族：登录页改 hash 到受保护页 / back-forward / 冷启动对照，同样只能真渲染判可见性。
+  ['verify-auth-gate-hash.mjs', 'CDP 驱动真 Chrome 判「hash 回 login 后受保护页是否可见可点」（可见性与命中点，Node 里造不出来）'],
   // 2026-11-24：输入框对齐巡检，同样靠真实渲染后的 DOM 几何（rect / 计算内边距），
   // Node 里造不出来 ⇒ 浏览器类豁免；变异场景在 verify-inputs 的 INPUT_MUTATION 自检里。
   ['verify-inputs.mjs', 'CDP 驱动真 Chrome 量输入框几何（rect/计算样式，Node 里造不出来）'],

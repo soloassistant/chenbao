@@ -8,7 +8,7 @@ import { HELP_EVENT, focusSearchBox, useGlobalHotkeys } from '@/hooks/useHotkeys
 import { hotkeyRoute, hotkeyTab } from '@/utils/hotkeys';
 import type { HotkeyId } from '@/utils/hotkeys';
 // 进入门禁：H5/发布版未登录不得进入（微信端身份由微信提供，直接放行）
-import { needsAuthGate, getSession, markGateRedirect, getCloudUserId, hasStoredSession, isStoredSessionExpiring, onAuthSessionChange } from '@/services/cloudAuth';
+import { needsAuthGate, getSession, markGateRedirect, getCloudUserId, hasStoredSession, isStoredSessionExpiring, onAuthSessionChange, AUTH_LOGIN_SHOW_EVENT, AUTH_LOGIN_HIDE_EVENT, AUTH_LOGIN_SUCCESS_EVENT } from '@/services/cloudAuth';
 // 只依赖「同意读写」小模块：三份法务正文（~11 KB gzip）不该为这一个布尔值进首屏包
 import { hasAgreedConsent } from '@/data/legal-consent';
 import { useLanguageStore, useT, dict, isEnDictLoaded, loadEnDict, STORAGE_KEY as LANG_KEY } from '@/store/language';
@@ -226,6 +226,19 @@ function App(props: PropsWithChildren) {
   // authed 三态（2026-11-30）：null = 会话恢复中（未知，不盖墙，避免登录用户闪登录墙）；
   // true = 有会话；false = 明确未登录 ⇒ 全屏门禁墙拦住。weapp 端 needsAuthGate=false，恒 true。
   const [authed, setAuthed] = useState<boolean | null>(() => (needsAuthGate ? null : true));
+  /**
+   * 登录页**真的在屏**（P1-1，2026-12-08）：由登录页自己的 onShow/onHide 驱动，
+   * 不看路由字符串。墙的撤除条件是「登录页在屏且没有被顶掉」，不是
+   * 「location.hash 里写着 login」—— 实测 hash 回到 login 后记账页仍可见可点。
+   */
+  const [loginOnScreen, setLoginOnScreen] = useState(false);
+  /** 未登录时登录页被别的页顶掉（或还没真正画出来）—— 墙立即恢复并重新送登录页 */
+  const [gateHold, setGateHold] = useState(false);
+  /** 供事件回调读到最新 authed（回调只注册一次，闭包会拿到旧值） */
+  const authedRef = useRef<boolean | null>(authed);
+  useEffect(() => {
+    authedRef.current = authed;
+  }, [authed]);
   // 当前会话的 uid：引导完成时按账号落库
   const [onboardUid, setOnboardUid] = useState<string | null>(null);
   useEffect(() => {
@@ -724,6 +737,160 @@ function App(props: PropsWithChildren) {
     });
   }, []);
 
+  /**
+   * 登录页在屏状态（P1-1，2026-12-08）。
+   *
+   * 墙的旧开关是 `!isLoginPage`（路由字符串）。实测（390×844，80ms 采样）：
+   *   · 未登录先开登录页、再把 hash 改成 ledger：hash 已回到 login，屏幕上却是
+   *     完整记账页，**63 个采样点全部露出**，门禁墙一次都没在屏；
+   *   · 冷启动直链受保护页也有 1 个采样点的窗口（墙撤除早于上一页隐藏）。
+   * 根因是「hash 里的 login」不等于「登录页在屏」：迟到的受保护页 render 会以 PUSH
+   * 落在登录页之上，或登录页先挂载、墙先撤，旧页还没隐藏。
+   *
+   * 这里改成听登录页自己的 onShow/onHide：只要未登录、登录页又不在屏，就恢复墙
+   * （并给 body 挂 .auth-gate-blocked，CSS 里先把所有 .taro_page 藏起来），再重新送
+   * 登录页。登录成功走 AUTH_LOGIN_SUCCESS_EVENT，不会把刚登录的人弹回去。
+   */
+  useEffect(() => {
+    if (!needsAuthGate) return;
+    let alive = true;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let releaseTimer: ReturnType<typeof setTimeout> | null = null;
+    let releaseTries = 0;
+    /** 页面栈顶是不是登录页（onShow 不等于在屏：迟到的受保护页紧接着就会 PUSH 上来） */
+    const topIsLogin = () => {
+      const pages = Taro.getCurrentPages();
+      const top = pages[pages.length - 1];
+      return !!top && String(top.route || '').indexOf('login') >= 0;
+    };
+    /** 登录页 DOM 真的画出来了（display 由 Taro 的 .taro_page_show 控制；
+     *  visibility 会被 .auth-gate-blocked 临时压掉，这里不能看 visibility） */
+    const loginPainted = () => {
+      if (typeof document === 'undefined') return false;
+      const loginEl = document.querySelector('.taro_page[id*="login"]');
+      if (!loginEl) return false;
+      const cs = getComputedStyle(loginEl);
+      const r = loginEl.getBoundingClientRect();
+      return cs.display !== 'none' && r.width > 0 && r.height > 0;
+    };
+    const blockPages = () => {
+      if (typeof document !== 'undefined') document.body.classList.add('auth-gate-blocked');
+    };
+    const unblockPages = () => {
+      if (typeof document !== 'undefined') document.body.classList.remove('auth-gate-blocked');
+    };
+    const clearRelease = () => {
+      if (releaseTimer) {
+        clearTimeout(releaseTimer);
+        releaseTimer = null;
+      }
+    };
+    const hold = () => {
+      if (!alive) return;
+      setLoginOnScreen(false);
+      setGateHold(true);
+      blockPages();
+    };
+    /** 撤墙条件：栈顶是登录页 **且** 登录页真的画出来了。
+     *  只看栈顶不够 —— 栈顶已切换、旧页还没隐藏的那一帧会把人带进受保护页。 */
+    const release = () => {
+      if (!alive) return;
+      if (!topIsLogin() || !loginPainted()) {
+        hold();
+        if (releaseTries < 20) {
+          releaseTries += 1;
+          clearRelease();
+          releaseTimer = setTimeout(release, 60);
+        } else {
+          // 登录页 1.2s 还画不出来 ⇒ 保持墙（fail-closed），再送一次登录页；
+          // 不在这里放行：放行就等于把上一页露出来。
+          console.error('[App] 登录页 1.2s 内未画出，保持门禁墙并重送登录页');
+          releaseTries = 0;
+          markGateRedirect();
+          void Taro.reLaunch({ url: '/pages/login/index' }).catch((err) => {
+            console.error('[App] 登录页未画出后重送失败:', err);
+          });
+        }
+        return;
+      }
+      releaseTries = 0;
+      setLoginOnScreen(true);
+      setGateHold(false);
+      unblockPages();
+    };
+    /** 等这一轮迟到的 render 落地后再重送。
+     *  ★ 不能在 onHide 里立刻 reLaunch：那一刻 Taro 的 render 还没走完
+     *    （它紧接着才 stacks.method='' + handler.load 受保护页），实测墙在、登录页回不来。 */
+    const resendLogin = () => {
+      if (retryTimer) clearTimeout(retryTimer);
+      retryTimer = setTimeout(() => {
+        retryTimer = null;
+        if (!alive || authedRef.current === true) return;
+        if (topIsLogin()) {
+          release();
+          return;
+        }
+        hold();
+        markGateRedirect();
+        void Taro.reLaunch({ url: '/pages/login/index' }).catch((err) => {
+          console.error('[App] 登录页被顶掉后重新送登录页失败:', err);
+        });
+      }, 160);
+    };
+    const onLoginShow = () => {
+      if (!topIsLogin()) {
+        hold();
+        return;
+      }
+      release();
+    };
+    const onLoginHide = () => {
+      if (!alive) return;
+      setLoginOnScreen(false);
+      // 已登录后的正常离开不算；切后台也会触发页面 onHide（Taro H5 实测），不算
+      if (authedRef.current === true) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      hold();
+      resendLogin();
+    };
+    const onLoginSuccess = () => {
+      // 登录页只在确认拿到会话后才发这个事件 ⇒ 直接按已登录处理，收起墙
+      authedRef.current = true;
+      setAuthed(true);
+      setLoginOnScreen(true);
+      setGateHold(false);
+      unblockPages();
+    };
+    Taro.eventCenter.on(AUTH_LOGIN_SHOW_EVENT, onLoginShow);
+    Taro.eventCenter.on(AUTH_LOGIN_HIDE_EVENT, onLoginHide);
+    Taro.eventCenter.on(AUTH_LOGIN_SUCCESS_EVENT, onLoginSuccess);
+    return () => {
+      alive = false;
+      if (retryTimer) clearTimeout(retryTimer);
+      if (releaseTimer) clearTimeout(releaseTimer);
+      Taro.eventCenter.off(AUTH_LOGIN_SHOW_EVENT, onLoginShow);
+      Taro.eventCenter.off(AUTH_LOGIN_HIDE_EVENT, onLoginHide);
+      Taro.eventCenter.off(AUTH_LOGIN_SUCCESS_EVENT, onLoginSuccess);
+    };
+  }, []);
+
+  /**
+   * 门禁墙的开关（P1-1）：未确认登录 且 不是「登录页真的在屏」。
+   * 不再绑 `!isLoginPage` —— hash 回到 login 不代表受保护页已经卸载。
+   */
+  const gateBlocked = needsAuthGate && authed !== true && !(loginOnScreen && !gateHold);
+  // ★ 零帧兜底：受保护页挂进 DOM 可能早于门禁墙的下一帧。用**同步**的 body 类在 CSS 里
+  //   先把所有 .taro_page 藏起来（app.scss: body.auth-gate-blocked .taro_page）。不用
+  //   useEffect：effect 在 paint 之后才跑，那一帧已经露出去了。
+  if (process.env.TARO_ENV === 'h5' && typeof document !== 'undefined') {
+    document.body.classList.toggle('auth-gate-blocked', gateBlocked);
+  }
+  // 卸载时清掉，避免把登录页/正常页留给下一个宿主（热更新、多入口时实测会残留）
+  useEffect(() => {
+    if (process.env.TARO_ENV !== 'h5' || typeof document === 'undefined') return;
+    return () => document.body.classList.remove('auth-gate-blocked');
+  }, []);
+
   return (
     <>
       {/* ★ 2026-10-30：侧栏必须排在正文**之前**。
@@ -737,77 +904,69 @@ function App(props: PropsWithChildren) {
         </Suspense>
       ) : null}
       {langReady ? props.children : null}
+      {/* 登录门禁墙（P1-1，2026-12-08：从 `{isLoginPage ? null : …}` 外壳里**挪出来**）。
+          旧实现把墙放在 isLoginPage 外壳里，且开关是 `!isLoginPage`：hash 一变 login，
+          整块墙连卸载都没了 —— 而受保护页可能还在屏（实测登录页内改 hash 到记账页，
+          地址回到 login 后记账页可见可点，63 个采样点全部露出）。墙必须比「路由字符串」
+          活得更久，所以开关改成「登录页是否真的在屏」（loginOnScreen / gateHold），
+          authed 三态仍全部拦（null=检查中 / false=明确未登录）。
+          叠放：压在正文之上、同意层之下（--z-auth-gate 1500 < --z-consent 2000）。 */}
+      {gateBlocked ? (
+        <div
+          role='alertdialog'
+          aria-label={t('auth.gateAria')}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 'var(--z-auth-gate, 1500)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '16PX',
+            padding: '24PX',
+            textAlign: 'center',
+            background: 'var(--dm-bg-page, #f7f8fa)',
+            color: 'var(--dm-text-primary, #1c1c1e)'
+          }}
+        >
+          {authed === false ? (
+            <>
+              <p style={{ margin: 0, fontSize: '16PX', fontWeight: 600 }}>{t('auth.gateTitle')}</p>
+              <p style={{ margin: 0, fontSize: '14PX', opacity: 0.75 }}>{t('auth.gateDesc')}</p>
+            </>
+          ) : (
+            <p style={{ margin: 0, fontSize: '16PX', fontWeight: 600 }}>{t('auth.gateVerifying')}</p>
+          )}
+          <button
+            type='button'
+            onClick={() => {
+              // ★ 2026-12-01：只在**已确认未登录**（authed===false）时才记「门禁送来的」。
+              //   authed===null 是「检查中 / 检查超时」——会话可能还有效（只是没查出来），
+              //   这时让登录页自己再查一次，才能无缝恢复；
+              //   若这里也 markGateRedirect，登录页会跳过自己的会话检查（避免重复 token 请求），
+              //   用户就被迫重新输密码了（2026-10-31 用户实测 #3 的老坑）。
+              if (authed === false) markGateRedirect();
+              void Taro.reLaunch({ url: '/pages/login/index' });
+            }}
+            style={{
+              minHeight: '44PX',
+              minWidth: '120PX',
+              padding: '0 24PX',
+              border: 'none',
+              borderRadius: '999PX',
+              background: 'var(--brand-strong, #c7371a)',
+              color: '#fff',
+              fontSize: '16PX'
+            }}
+          >
+            {t('auth.gateCta')}
+          </button>
+        </div>
+      ) : null}
       {/* 应用外壳一律不进登录页：未登录时它既无用又泄漏"应用已就绪"的错觉 */}
       {isLoginPage ? null : (
         <React.Fragment>
-          {/* 登录门禁墙（2026-11-30）：H5 上会话明确判负（authed===false）且不在登录页时全屏拦住。
-              改前门禁只异步 reLaunch，重定向前受保护页已渲染、数据已加载 ⇒ 访客能看能用
-              （用户实测「不登录可以直接进」「热点随时刷新」）。
-              用「盖在 children 之上的全屏层」而不是不渲染 children —— 不渲染会打断 Taro
-              页面生命周期（实测白屏，见 useDidShow 门禁注释）。叠放顺序：压在正文之上、
-              同意层之下（法务先行，新访客先看到同意层）。 */}
-          {/* 登录门禁墙（2026-11-30）：H5 上会话**未确认**（authed !== true：null=检查中 / false=明确未登录）
-              且不在登录页时全屏拦住。
-              改前门禁只异步 reLaunch，重定向前受保护页已渲染、数据已加载 ⇒ 访客能看能用
-              （用户实测「不登录可以直接进」「热点随时刷新」）。
-              用「盖在 children 之上的全屏层」而不是不渲染 children —— 不渲染会打断 Taro
-              页面生命周期（实测白屏，见 useDidShow 门禁注释）。叠放顺序：压在正文之上、
-              同意层之下（法务先行，新访客先看到同意层）。
-              ★ null 态也必须拦：否则 getSession() 一直 pending 时用户能进能点
-              （fail-open），这是「拦住」的关键 —— 不是等判负才拦。 */}
-          {needsAuthGate && authed !== true && !isLoginPage ? (
-            <div
-              role='alertdialog'
-              aria-label={t('auth.gateAria')}
-              style={{
-                position: 'fixed',
-                inset: 0,
-                  zIndex: 'var(--z-auth-gate, 1500)',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '16PX',
-                padding: '24PX',
-                textAlign: 'center',
-                background: 'var(--dm-bg-page, #f7f8fa)',
-                color: 'var(--dm-text-primary, #1c1c1e)'
-              }}
-            >
-              {authed === false ? (
-                <>
-                  <p style={{ margin: 0, fontSize: '16PX', fontWeight: 600 }}>{t('auth.gateTitle')}</p>
-                  <p style={{ margin: 0, fontSize: '14PX', opacity: 0.75 }}>{t('auth.gateDesc')}</p>
-                </>
-              ) : (
-                <p style={{ margin: 0, fontSize: '16PX', fontWeight: 600 }}>{t('auth.gateVerifying')}</p>
-              )}
-              <button
-                type='button'
-                onClick={() => {
-                  // ★ 2026-12-01：只在**已确认未登录**（authed===false）时才记「门禁送来的」。
-                  //   authed===null 是「检查中 / 检查超时」——会话可能还有效（只是没查出来），
-                  //   这时让登录页自己再查一次，才能无缝恢复；
-                  //   若这里也 markGateRedirect，登录页会跳过自己的会话检查（避免重复 token 请求），
-                  //   用户就被迫重新输密码了（2026-10-31 用户实测 #3 的老坑）。
-                  if (authed === false) markGateRedirect();
-                  void Taro.reLaunch({ url: '/pages/login/index' });
-                }}
-                style={{
-                  minHeight: '44PX',
-                  minWidth: '120PX',
-                  padding: '0 24PX',
-                  border: 'none',
-                  borderRadius: '999PX',
-                  background: 'var(--brand-strong, #c7371a)',
-                  color: '#fff',
-                  fontSize: '16PX'
-                }}
-              >
-                {t('auth.gateCta')}
-              </button>
-            </div>
-          ) : null}
           {/* 2026-10-27：全局 AI 悬浮球已移除。全站唯一的 AI 入口是「我的 → AI 助手」
               （pages/assistant）。理由：它和晨报页底部输入条是同一件事的两个入口，
               两套实现各自维护；收敛成一个页面后，页面上不再有悬浮物遮挡正文。 */}

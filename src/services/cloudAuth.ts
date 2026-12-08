@@ -302,6 +302,18 @@ async function safeAuth<T>(
 /** 是否需要在进入前拦截（仅 H5/发布版；微信小程序侧由微信身份直接登录，不走这里） */
 export const needsAuthGate = H5;
 
+/* ---------------- 登录页生命周期事件（P1-1，2026-12-08） ----------------
+ * 门禁墙此前用「路由字符串是不是 login」当开关。实测：门禁 reLaunch 后路由先变成
+ * login，登录页先挂载；而冷启动里那条**尚未完成的初始页 render** 会晚到，以 PUSH
+ * 落在登录页之上，把 login 容器顶成隐藏态 —— 此时墙已经撤掉、地址仍是 login，
+ * 题库/记账整页可见可点（2026-12-08：登录页内改 hash 到 ledger，63 个 80ms 采样点
+ * 全部露出）。所以墙的开关必须看「登录页是否真的在屏」，而不是路由字符串。
+ */
+export const AUTH_LOGIN_SHOW_EVENT = 'auth-gate:login-show';
+export const AUTH_LOGIN_HIDE_EVENT = 'auth-gate:login-hide';
+/** 登录页确认拿到会话、即将进入应用（此时收起墙，不算「被顶掉」） */
+export const AUTH_LOGIN_SUCCESS_EVENT = 'auth-gate:login-success';
+
 /* ---------------- 门禁重定向标记（消除重复的 token 请求） ---------------- */
 /** app.tsx 的门禁刚把「未登录」用户 reLaunch 到登录页时会打这个标记。
  *  登录页 onLoad 里本来还要再查一次会话；冷启动未登录时两次检查都会打到
