@@ -8,7 +8,7 @@ import { brandVars, useThemeStore, useThemeMode, themeModeClass } from '@/store/
 import { useT, useLanguageStore, dict } from '@/store/language';
 import type { LangKey } from '@/store/language';
 import { apiCreateOrder, type CreateOrderPayload } from '@/services/api';
-import { ordersListOwn, type CloudOrder } from '@/services/cloudOrders';
+import { ordersListMine, type CloudOrder } from '@/services/cloudOrders';
 import { recordPaidOrder, recordPromoOrder, startTrial } from '@/services/subscription';
 import { getSession } from '@/services/cloudAuth';
 import { refreshEntitlement } from '@/services/entitlement';
@@ -220,7 +220,9 @@ function MembershipPage() {
     setOrdersLoading(true);
     setOrdersError(false);
     setOrdersNoAuth(false);
-    const res = await ordersListOwn(20);
+    // 按端分流：weapp 走 ordersList 云函数（订单在微信云库），H5 走 WorkBuddy orders 表。
+    // 直接用 ordersListOwn 在 weapp 上恒 no-session ⇒ 已登录用户被说成没登录（P1-4）。
+    const res = await ordersListMine(20);
     setOrdersLoading(false);
     if (res.ok) {
       setOrders(res.orders);
@@ -441,8 +443,12 @@ function MembershipPage() {
         // —— 已付款：走核销，把权益真正落到服务端 ——
         const claimed = await claimH5Order(orderId);
         if (cancelled) return;
-        if (claimed.state !== 'ok') {
-          // 拿不到凭证（网关未配 secret / 未付 / 老订单缺账号绑定 / 超时）
+        if (claimed.state === 'legacy-order') {
+          // 409 里的 legacy-order：老账本缺 owner 绑定，网关签不出有效凭证。
+          // 不能和「拿不到付款凭证」共用一句 toast —— 那会让用户以为钱丢了（P2-3）。
+          setH5ClaimIssue(t('mine.h5payLegacyOrder', { orderId }));
+        } else if (claimed.state !== 'ok') {
+          // 拿不到凭证（网关未配 secret / 未付 / 超时）
           Taro.showToast({ title: t('mine.h5payClaimFailed'), icon: 'none', duration: 3600 });
         } else {
           const redeemed = await recordPaidOrder(claimed.claim);
@@ -769,14 +775,16 @@ function MembershipPage() {
   };
 
   /* ---------------- 额度百分比 ---------------- */
+  // unknown（服务端没给出可信数字）时一律按 0 宽渲染：不画一个「没用过」的进度条，
+  // 数字在 quotaValue 里显示「未知」。
   const voicePercent = useMemo(() => {
-    if (!usage) return 0;
+    if (!usage || usage.unknown) return 0;
     if (usage.voiceQuota < 0) return 0;
     return Math.min(100, Math.round((usage.voiceUsed / usage.voiceQuota) * 100));
   }, [usage]);
 
   const collectionPercent = useMemo(() => {
-    if (!usage) return 0;
+    if (!usage || usage.unknown) return 0;
     if (usage.collectionQuota < 0) return 0;
     return Math.min(100, Math.round((usage.collectionCount / usage.collectionQuota) * 100));
   }, [usage]);
@@ -1149,9 +1157,11 @@ function MembershipPage() {
             <Text className={styles.quotaLabel}>{t('mine.quotaVoice')}</Text>
             <Text className={styles.quotaValue}>
               {usage
-                ? usage.voiceQuota < 0
-                  ? t('mine.unlimited')
-                  : `${usage.voiceUsed}/${usage.voiceQuota}${lang === 'zh' ? ' 条' : ''}`
+                ? usage.unknown
+                  ? t('mine.quotaUnknown')
+                  : usage.voiceQuota < 0
+                    ? t('mine.unlimited')
+                    : `${usage.voiceUsed}/${usage.voiceQuota}${lang === 'zh' ? ' 条' : ''}`
                 : '…'}
             </Text>
           </View>
@@ -1167,9 +1177,11 @@ function MembershipPage() {
             <Text className={styles.quotaLabel}>{t('mine.quotaFav')}</Text>
             <Text className={styles.quotaValue}>
               {usage
-                ? usage.collectionQuota < 0
-                  ? t('mine.unlimited')
-                  : `${usage.collectionCount}/${usage.collectionQuota}${lang === 'zh' ? ' 条' : ''}`
+                ? usage.unknown
+                  ? t('mine.quotaUnknown')
+                  : usage.collectionQuota < 0
+                    ? t('mine.unlimited')
+                    : `${usage.collectionCount}/${usage.collectionQuota}${lang === 'zh' ? ' 条' : ''}`
                 : '…'}
             </Text>
           </View>
