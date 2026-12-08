@@ -102,6 +102,12 @@ export default function MockExamPage() {
     () => `mock:${examSystem}:${subject}:${tagsKey}:${title}`,
     [examSystem, subject, tagsKey, title]
   );
+  /**
+   * 2026-12-08（五项核查 ②，防幽灵草稿）：只有**带考卷参数**的进入才是真考试。
+   * `redirectTo('?view=result')` 过程中路由会先挂一个空参数瞬时实例，它也会组卷并落草稿
+   * （实测 key = `mock:alevel:::`）；空参数入口本身无题可考，不该写任何草稿。
+   */
+  const hasExamParams = Boolean(params.examSystem || params.subject || params.tags || params.title || params.qp);
 
   const [status, setStatus] = useState<'loading' | 'ready' | 'error' | 'paper'>('loading');
   const [errText, setErrText] = useState('');
@@ -304,7 +310,7 @@ export default function MockExamPage() {
 
   /** 每次作答/翻题都落草稿；200ms 防抖只为合并连续输入，不改变语义。 */
   useEffect(() => {
-    // finishing 已置位（人工交卷 / 到点自动交卷）后不再回写草稿，否则会在成绩页留下新草稿\n    if (!draftChecked || status !== 'ready' || !plan || finishing.current) return undefined;
+    // finishing 已置位（人工交卷 / 到点自动交卷）后不再回写草稿，否则会在成绩页留下新草稿\n    if (!draftChecked || status !== 'ready' || !plan || finishing.current || !hasExamParams) return undefined;
     const timer = setTimeout(() => {
       saveMockExamDraft(appStorage(), {
         id: examDraftKey,
@@ -315,7 +321,7 @@ export default function MockExamPage() {
       });
     }, 200);
     return () => clearTimeout(timer);
-  }, [draftChecked, examDraftKey, idx, plan, responses, status]);
+  }, [draftChecked, examDraftKey, hasExamParams, idx, plan, responses, status]);
 
   /** 真正的交卷落库（不确认；到点自动交卷、用户确认后都走这里） */
   const doFinish = useCallback(() => {
