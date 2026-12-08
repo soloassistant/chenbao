@@ -159,10 +159,26 @@ for (const p of plan) {
   }
 
   let res;
-  try {
-    res = await fetch(p.url, { headers: { 'User-Agent': UA }, redirect: 'follow' });
-  } catch (e) {
-    failed.push(`${p.key}/${p.role}: 网络失败 ${String(e.message || e)}`);
+  let lastError = '';
+  /* 重试 3 次：源站会限流（实测连抓两轮各有几份「fetch failed」）⇒
+   * 网络层失败属「不确定」，重试后再判；只有拿到文件才算成功。 */
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    try {
+      res = await fetch(p.url, { headers: { 'User-Agent': UA }, redirect: 'follow' });
+      if (res.ok) break;
+      lastError = `HTTP ${res.status}`;
+      res = null;
+    } catch (e) {
+      lastError = String(e.message || e);
+      res = null;
+    }
+    if (attempt < 3) {
+      console.log(`· ${p.key}/${p.role} 第 ${attempt} 次失败（${lastError}）⇒ 重试`);
+      await new Promise((r) => setTimeout(r, 1500 * attempt));
+    }
+  }
+  if (!res) {
+    failed.push(`${p.key}/${p.role}: 网络失败 ${lastError}`);
     continue;
   }
   if (!res.ok) {
