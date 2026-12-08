@@ -14,6 +14,14 @@
  * 另一处危险是**静默的数据损坏**：替代解法被删掉 / 溯源字段被改 / unresolved 被抹掉，
  * 都不会报错，只会让用户拿到一个错分数或看不到「未能核实」的提示。
  */
+
+/**
+ * JSON 里嵌套数组的缩进（每层 2 空格）—— **手数空格容易差 1 个字符**，
+ * 差了就变成「锚点出现 0 次」（实测踩过：多 3 个空格，case 直接判 ERROR）。
+ * 这里用 repeat() 构造，缩进只在一个地方定义。
+ */
+const J = (indent, line) => ' '.repeat(indent) + line;
+
 export default [
   {
     label: '自评得分恒为 0（勾了也不给分）⇒ B6 必须红',
@@ -155,7 +163,13 @@ export default [
   {
     label: '删掉一条替代解法给分点（数据丢失）⇒ C6 必须红',
     file: 'src/data/paperStructures.json',
-    from: '            {\n              "code": "dM1",\n              "mark": 1,\n              "text": "Substitute $x = 4$, $y = 1$ into their $f(x)$ containing $+c$ to obtain $c"\n            },\n',
+    from: [
+      J(12, '{'),
+      J(14, '"code": "dM1",'),
+      J(14, '"mark": 1,'),
+      J(14, '"text": "Substitute $x = 4$, $y = 1$ into their $f(x)$ containing $+c$ to obtain $c$"'),
+      J(12, '},')
+    ].join('\n') + '\n',
     to: '',
     cmd: 'node .tools/verify-paper-self-assess.mjs'
   },
