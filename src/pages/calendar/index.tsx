@@ -18,6 +18,12 @@ import {
   apiDeleteEvent
 } from '@/services/api';
 import { brandVars, themeModeClass, useThemeMode, useThemeStore } from '@/store/theme';
+import {
+  getSyncPullState,
+  retryPull,
+  subscribeSyncPullState,
+  type SyncPullState
+} from '@/services/cloudSync';
 import { formatEventTime } from '@/utils/date';
 import { logActivity } from '@/utils/activityLog';
 import {
@@ -56,6 +62,13 @@ function CalendarPage() {
   /** 2026-12-07 B2：显式三态 —— 首次加载出骨架、失败出常驻重试、真读到 0 条才出空态 */
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+  /**
+   * 2026-12-07（新增并入）：云端拉取状态。
+   * 断云时 H5 的 getBriefing 静默回退本地空数据 ⇒ dayEvents/dayTodos 都是空，
+   * 页面此前只能显示「这一天没有安排」。现在按「首轮未完成 / 拉取失败 / 真空」三态渲染。
+   */
+  const [pull, setPull] = useState<SyncPullState>(() => getSyncPullState());
+  useEffect(() => subscribeSyncPullState(setPull), []);
   /** 快速添加进行中：防连点写两条 */
   const [adding, setAdding] = useState(false);
   const addingRef = useRef(false);
@@ -73,6 +86,8 @@ function CalendarPage() {
   /** 手动快速添加日程（真实录入入口，不再只有 AI 提取一条路） */
   const [addTitle, setAddTitle] = useState('');
   const [addTime, setAddTime] = useState('09:00');
+  /** B8：时间格式非法时把输入框标红（不静默兜底成 09:00） */
+  const [addTimeError, setAddTimeError] = useState(false);
   /** 一键重排提案（S-01：仅预览，勾选确认后才经 apiApplyPlan 落库） */
   const [rescheduleProposal, setRescheduleProposal] = useState<PlanProposal | null>(null);
   /** 最近一次**成功**加载完成时间：useDidShow 据此做 60s 新鲜窗口判断 */
@@ -257,7 +272,19 @@ function CalendarPage() {
       Taro.showToast({ title: t('calendar.enterTitleFirst'), icon: 'none' });
       return;
     }
-    const hm = /^([0-1]?\d|2[0-3]):[0-5]\d$/.test(addTime.trim()) ? addTime.trim() : '09:00';
+    /**
+     * 2026-12-07 B8：非法时间不再静默改成 09:00。
+     * 改前正则不匹配就替换成 `09:00` —— 用户填「9点半」会得到一个早上九点的日程，
+     * 到点才发现。现在：不落库 + 字段红字 + 说明格式。
+     */
+    const hmText = addTime.trim();
+    if (!/^([0-1]?\d|2[0-3]):[0-5]\d$/.test(hmText)) {
+      setAddTimeError(true);
+      Taro.showToast({ title: t('calendar.timeFormatHint'), icon: 'none', duration: 2400 });
+      return;
+    }
+    setAddTimeError(false);
+    const hm = hmText;
     addingRef.current = true;
     setAdding(true);
     try {
@@ -331,9 +358,27 @@ function CalendarPage() {
         Taro.showToast({ title: res.reason === 'not_found' ? t('calendar.editNotFound') : t('calendar.editFailed'), icon: 'none' });
         return;
       }
+      /**
+       * 2026-12-07（新增并入 · A1）：成功以「回读到的数据真的变了」为准。
+       * 改前：写接口返回 ok 就弹「日程已更新」并关闭面板；若读路径仍拿到旧值
+       * （云端 KV 未推送 / 缓存未失效），界面停在旧时间 —— 提示成功但没生效。
+       * 现在：重新读取并逐字段核对，没生效就如实报错、保留编辑面板。
+       */
+      const fresh = await apiGetBriefing();
+      const hit = (fresh.events || []).find((e) => e.id === editing.id);
+      const applied =
+        !!hit &&
+        hit.title === title.slice(0, 30) &&
+        hit.startTime === startTime &&
+        (hit.endTime || '') === endTime;
+      if (!applied) {
+        setBriefing(fresh);
+        Taro.showToast({ title: t('calendar.editNotApplied'), icon: 'none', duration: 2600 });
+        return;
+      }
+      setBriefing(fresh);
       setEditing(null);
       selectDate(editDate); // 改到别的日期/月份时，让用户直接看到新位置
-      await loadBriefing();
       Taro.showToast({ title: t('calendar.editSaved'), icon: 'success' });
       logActivity('✏️', `编辑日程：${title.slice(0, 14)}`);
     } catch (err) {
@@ -372,7 +417,14 @@ function CalendarPage() {
       setEditing(null);
       // 重排提案里可能还引用着这条日程，删掉后不能再让它被批准落库
       setRescheduleProposal(null);
-      await loadBriefing();
+      // 新增并入 A1：删除同样以回读为准 —— 读回来还在，就不能说「已删除」
+      const fresh = await apiGetBriefing();
+      if ((fresh.events || []).some((e) => e.id === target.id)) {
+        setBriefing(fresh);
+        Taro.showToast({ title: t('calendar.deleteNotApplied'), icon: 'none', duration: 2600 });
+        return;
+      }
+      setBriefing(fresh);
       Taro.showToast({ title: t('calendar.deleteDone'), icon: 'success' });
       logActivity('🗑', `删除日程：${target.title.slice(0, 14)}`);
     } catch (err) {
@@ -669,11 +721,14 @@ function CalendarPage() {
             onConfirm={handleQuickAdd}
           />
           <Input
-            className={styles.qaTime}
+            className={classnames(styles.qaTime, addTimeError && styles.qaTimeError)}
             value={addTime}
             placeholder='09:00'
             maxlength={5}
-            onInput={(e) => setAddTime(e.detail.value)}
+            onInput={(e) => {
+              setAddTime(e.detail.value);
+              if (addTimeError) setAddTimeError(false);
+            }}
             onConfirm={handleQuickAdd}
           />
           <View
@@ -685,6 +740,7 @@ function CalendarPage() {
             {adding ? t('calendar.adding') : t('calendar.addBtn')}
           </View>
         </View>
+        {addTimeError ? <Text className={styles.qaHint}>{t('calendar.timeFormatHint')}</Text> : null}
 
         {/* 编辑日程（fix(calendar-edit)）：标题/日期/时间/地点/备注，保存走正常持久化通道 */}
         {editing ? (
@@ -767,13 +823,30 @@ function CalendarPage() {
             </View>
           )
         ) : dayEvents.length === 0 && dayTodos.length === 0 ? (
-          <EmptyState
-            icon='🗓'
-            title={t('calendar.emptyDayTitle')}
-            hint={t('calendar.emptyDayHint')}
-            action={t('calendar.emptyDayAction')}
-            onAction={() => Taro.navigateTo({ url: '/pages/inbox/index' })}
-          />
+          // 三态：首轮拉取未完成 → 加载中；拉取失败 → 可重试；都成功且为空 → 真空
+          !pull.settled ? (    // 只认首轮：30s 轮询的 running 不能让空白天闪成加载态
+            <View className={styles.loadState}>
+              <Text className={styles.loadStateText}>{t('calendar.loadingDay')}</Text>
+            </View>
+          ) : pull.status === 'failed' ? (
+            <EmptyState
+              icon='⚠️'
+              title={t('calendar.syncFailTitle')}
+              hint={t('calendar.syncFailHint')}
+              action={t('common.retry')}
+              onAction={() => {
+                void retryPull().then(() => loadBriefing());
+              }}
+            />
+          ) : (
+            <EmptyState
+              icon='🗓'
+              title={t('calendar.emptyDayTitle')}
+              hint={t('calendar.emptyDayHint')}
+              action={t('calendar.emptyDayAction')}
+              onAction={() => Taro.navigateTo({ url: '/pages/inbox/index' })}
+            />
+          )
         ) : (
           <>
             {dayEvents.map((evt) => (

@@ -368,7 +368,10 @@ t('接线：页面 import 并调用了 apiLedgerExport', () => {
     || '页面未接线 apiLedgerExport';
 });
 t('接线：页面有导出按钮（catExport）与 showActionSheet 二选一', () => {
-  return pageSrc.includes('styles.catExport') && pageSrc.includes('Taro.showActionSheet') && pageSrc.includes("t('ledger.export')")
+  // 2026-12-07 C6：导出入口从「有分类才渲染的 catTitleRow」移到月行常驻工具区（monthTools）。
+  // 断言意图不变：页面必须有导出入口 + ActionSheet + 入口文案。
+  const hasEntry = pageSrc.includes('styles.catExport') || pageSrc.includes('styles.monthTools');
+  return hasEntry && pageSrc.includes('Taro.showActionSheet') && pageSrc.includes("t('ledger.export')")
     || '导出按钮 / ActionSheet / 入口文案缺一';
 });
 t('接线：页面有 busy 守卫（防重复点击）', () => {

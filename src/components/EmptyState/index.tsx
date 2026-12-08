@@ -14,10 +14,25 @@ interface EmptyStateProps {
    */
   action?: string;
   onAction?: () => void;
+  /**
+   * 2026-12-07 C7：次级入口（纯文字链接）。
+   * 收藏空态原来只有「订阅解锁云端同步」——文案说去收件箱、按钮却指向付款，
+   * 用户点了只会更困惑。主 CTA 回到「去收件箱」，订阅降为这里的次级链接。
+   */
+  secondaryAction?: string;
+  onSecondaryAction?: () => void;
 }
 
 /** 空状态占位组件 */
-export default function EmptyState({ icon = '🌅', title, hint, action, onAction }: EmptyStateProps) {
+export default function EmptyState({
+  icon = '🌅',
+  title,
+  hint,
+  action,
+  onAction,
+  secondaryAction,
+  onSecondaryAction
+}: EmptyStateProps) {
   return (
     <View className={styles.container}>
       <Text className={styles.icon}>{icon}</Text>
@@ -27,6 +42,11 @@ export default function EmptyState({ icon = '🌅', title, hint, action, onActio
         <View className={styles.action} onClick={onAction}>
           <Text className={styles.actionText}>{action}</Text>
         </View>
+      ) : null}
+      {secondaryAction && onSecondaryAction ? (
+        <Text className={styles.secondary} onClick={onSecondaryAction}>
+          {secondaryAction}
+        </Text>
       ) : null}
     </View>
   );

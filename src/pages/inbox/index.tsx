@@ -16,6 +16,7 @@ import type { Briefing, ExtractResult } from '@/types';
 import { useLanguageStore, useT } from '@/store/language';
 import { safetyRefusal, screenContent } from '@/utils/contentSafety';
 import { AiSchemaError } from '@/utils/aiSchema';
+import { getLastChatFailure } from '@/services/cloudLlm';
 import { useSubmitHotkey } from '@/hooks/useHotkeys';
 import FlowNextSteps from '@/components/FlowNextSteps';
 import styles from './index.module.scss';
@@ -168,6 +169,10 @@ function InboxPage() {
   const [restoredNotice, setRestoredNotice] = useState(!!bootSnap && !!(bootSnap.content || bootSnap.drafts.length));
   /** 截图超出 sessionStorage 配额，本次只保留了文字 */
   const [draftImagesDropped, setDraftImagesDropped] = useState(false);
+  /** 2026-12-07 B8：校验不通过的草稿（标题为空 / 时间非法），输入框标红 */
+  const [invalidDrafts, setInvalidDrafts] = useState<Record<string, 'title' | 'time'>>({});
+  /** 2026-12-07 B11：登录过期（与"网络失败"分开提示） */
+  const [authExpired, setAuthExpired] = useState(false);
   const [workAction, setWorkAction] = useState<WorkAction>('summary');
   const [workBusy, setWorkBusy] = useState(false);
   const [workResult, setWorkResult] = useState('');
@@ -507,9 +512,22 @@ function InboxPage() {
       // 旧结果卡不会自己消失（0 条时也不清空草稿，那是对的），所以必须标明「这是上一次的」。
       // 只弹 toast 的话，1.5 秒后屏幕上只剩一份看起来全新的旧结果，用户会照着它点确认入库。
       setParseFailedAt(dayjs().format('HH:mm'));
+      /**
+       * 2026-12-07 B11：登录过期 ≠ 网络失败。
+       * 改前一律「检查网络」—— 用户反复重试永远修不好，最后放弃。
+       * cloudLlm 已经把 auth 单独分了类，这里读它并给可执行的「重新登录」。
+       */
+      const authIssue = getLastChatFailure() === 'auth';
+      setAuthExpired(authIssue);
       // A06：模型返回结构不合法时给专门文案，不混进「网络/能力不可用」
       Taro.showToast({
-        title: t(err instanceof AiSchemaError ? 'inbox.schemaInvalid' : 'inbox.parseFailed'),
+        title: t(
+          err instanceof AiSchemaError
+            ? 'inbox.schemaInvalid'
+            : authIssue
+              ? 'inbox.authExpiredToast'
+              : 'inbox.parseFailed'
+        ),
         icon: 'none'
       });
     } finally {
@@ -562,10 +580,22 @@ function InboxPage() {
 
   const editDraftTitle = (key: string, title: string) => {
     setDrafts((prev) => prev.map((d) => (d.key === key ? { ...d, title } : d)));
+    setInvalidDrafts((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
   };
 
   const editDraftTime = (key: string, time: string) => {
     setDrafts((prev) => prev.map((d) => (d.key === key ? { ...d, time } : d)));
+    setInvalidDrafts((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
   };
 
   /** 采用 AI 建议时段，并移除对应冲突提示 */
@@ -616,6 +646,37 @@ function InboxPage() {
       Taro.showToast({ title: t('inbox.selectFirst'), icon: 'none' });
       return;
     }
+    /**
+     * 2026-12-07 B8：非法输入不落库 + 字段标红。
+     * 改前标题可删空、时间可自由文本，原样入库 → 晨报渲染出空标题行 / Invalid Date。
+     * 现在逐条校验，指出第几条的哪个字段有问题，保留用户已填内容。
+     */
+    const bad: Record<string, 'title' | 'time'> = {};
+    for (let i = 0; i < checked.length; i += 1) {
+      const d = checked[i];
+      if (!d.title.trim()) {
+        bad[d.key] = 'title';
+        continue;
+      }
+      if (d.kind === 'event' || d.kind === 'todo') {
+        const raw = (d.time || '').trim();
+        if (raw && !dayjs(raw).isValid()) {
+          bad[d.key] = 'time';
+        }
+      }
+    }
+    if (Object.keys(bad).length > 0) {
+      const firstIdx = checked.findIndex((d) => bad[d.key]);
+      const field = bad[checked[firstIdx].key];
+      setInvalidDrafts(bad);
+      Taro.showToast({
+        title: t(field === 'title' ? 'inbox.missingTitleAt' : 'inbox.badTimeAt', { n: firstIdx + 1 }),
+        icon: 'none',
+        duration: 2600
+      });
+      return;
+    }
+    setInvalidDrafts({});
     if (saving) return;
     setSaving(true);
     const confirmStartedAt = Date.now();
@@ -834,6 +895,24 @@ function InboxPage() {
         </View>
       ) : null}
 
+      {/* B11：登录过期 —— 常驻横幅 + 直达登录页（不让人反复"检查网络"） */}
+      {authExpired ? (
+        <View className={styles.authCard}>
+          <Text className={styles.authText}>{t('inbox.authExpiredBanner')}</Text>
+          <Text
+            className={styles.authBtn}
+            onClick={() => {
+              Taro.reLaunch({ url: '/pages/login/index' }).catch((err) => {
+                console.error('[InboxPage] 跳转登录失败:', err);
+                Taro.showToast({ title: t('inbox.authJumpFailed'), icon: 'none' });
+              });
+            }}
+          >
+            {t('inbox.relogin')}
+          </Text>
+        </View>
+      ) : null}
+
       <View className={styles.inputCard}>
         <Text className={styles.inputTitle}>{t('inbox.pasteTitle')}</Text>
         {/* 模式切换：提取入库 / 工作助手分析 */}
@@ -1022,7 +1101,10 @@ function InboxPage() {
               </View>
               <View className={styles.itemBody}>
                 <Input
-                  className={styles.itemTitleInput}
+                  className={classnames(
+                    styles.itemTitleInput,
+                    invalidDrafts[draft.key] === 'title' && styles.inputInvalid
+                  )}
                   value={draft.title}
                   onInput={(e) => editDraftTitle(draft.key, e.detail.value)}
                 />
@@ -1039,7 +1121,10 @@ function InboxPage() {
                   </>
                 ) : (
                   <Input
-                    className={styles.itemTimeInput}
+                    className={classnames(
+                      styles.itemTimeInput,
+                      invalidDrafts[draft.key] === 'time' && styles.inputInvalid
+                    )}
                     value={draft.time || ''}
                     placeholder={t('inbox.timePlaceholder')}
                     onInput={(e) => editDraftTime(draft.key, e.detail.value)}

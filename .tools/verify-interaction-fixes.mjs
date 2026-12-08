@@ -1476,17 +1476,25 @@ if (typeof feedMod.feedRetryDelay === 'function') {
     }
     return null;
   };
-  // 纯转发壳：默认导出只允许 redirectTo + 空 <View />，不许状态 / 其他 JSX / 渲染逻辑
+  // 纯转发壳：默认导出只允许转发 + 空 <View />（或唯一占位 <ShellOpening />），
+  // 不许状态 / className / 其他 JSX / 渲染逻辑。
+  // 2026-12-07 C1c：旧链接进入要先显示「正在打开…」—— 允许且仅允许 <ShellOpening />；
+  // 转发既可直接 Taro.redirectTo，也可走统一封装 openShellTarget（栈深不同走 redirectTo/reLaunch）。
   const pureRedirectShell = (src) => {
     const body = defaultExportBody(src);
     if (body == null) return false;
     const code = stripComments(body);
-    if (!/Taro\.redirectTo\s*\(/.test(code)) return false;
+    const redirects = /Taro\.redirectTo\s*\(/.test(code) || /openShellTarget\s*\(/.test(code);
+    if (!redirects) return false;
     if (/\buse(State|Reducer|Memo|Callback)\s*\(/.test(code)) return false;
     if (/\b(className|onClick|onInput|onChange)\s*=|style\s*=/.test(code)) return false;
-    // 剥掉唯一允许的空占位（自闭合或成对空标签），还有 JSX 就说明壳里长了真渲染
-    const rest = code.replace(/<View\s*\/>/g, '').replace(/<View\s*>\s*<\/View>/g, '');
+    // 剥掉允许的空占位与唯一占位组件，还有 JSX 就说明壳里长了真渲染
+    const rest = code
+      .replace(/<View\s*\/>/g, '')
+      .replace(/<View\s*>\s*<\/View>/g, '')
+      .replace(/<ShellOpening\s*\/>/g, '');
     if (/<[A-Za-z][A-Za-z0-9.]*/.test(rest)) return false;
+    if (/<ShellOpening\s*\/>/.test(code) && !/import\s+ShellOpening\s+from/.test(src)) return false;
     return true;
   };
   const dir = path.join(ROOT, 'src', 'pages');
@@ -1500,10 +1508,11 @@ if (typeof feedMod.feedRetryDelay === 'function') {
     // questionBankAnswer / mockExamResult 等），自己渲染 `<View />` 后立刻转走，
     // 不产生可见页面根 ⇒ 主题类由宿主 questionBank 承担，不该按独立页要求。
     const redirectShell =
-      /export default function \w+Page\(\)/.test(src) && /redirectTo\s*\(/.test(src);
+      /export default function \w+Page\(\)/.test(src) &&
+      (/redirectTo\s*\(/.test(src) || /openShellTarget\s*\(/.test(src));
     return !redirectShell;
   });
-  ok('M81 除 trade 外所有页面根都挂 themeModeClass（合并壳只许纯 redirectTo）', missing.length === 0);
+  ok('M81 除 trade 外所有页面根都挂 themeModeClass（合并壳只许转发，最多带唯一占位）', missing.length === 0);
 }
 
 /* M82（2026-11-25）：同意勾选态只能看同意行自己，不能拿全页文字判。 */

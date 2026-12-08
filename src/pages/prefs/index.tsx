@@ -464,7 +464,8 @@ function PrefsPage() {
 
   return (
     <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>
-      <SubPageHeader />
+      {/* 2026-12-07 C1：直链进入时兜底回「我的」（偏好是从「我的」进的） */}
+      <SubPageHeader fallbackUrl='/pages/mine/index' />
       <View className={styles.card}>
         <Text className={styles.cardTitle}>{t('mine.settingGeneral')}</Text>
         {/* 周报与晨报存档入口（2026-10-31，产品评估 §7.2 A/B）：个人数据视图，v1 先挂在设置页，

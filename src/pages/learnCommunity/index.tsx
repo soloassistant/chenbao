@@ -105,11 +105,15 @@ function readCommunity(): CommunityStore {
   return { posts: seedPosts(useLanguageStore.getState().lang) };
 }
 
-function writeCommunity(store: CommunityStore) {
+function writeCommunity(store: CommunityStore): boolean {
   try {
     Taro.setStorageSync(COMMUNITY_STORE_KEY, store);
+    // 2026-12-07 B3：回读校验。改前这里吞异常，发布/点赞失败仍提示"已发布"。
+    const back = Taro.getStorageSync(COMMUNITY_STORE_KEY) as CommunityStore | '';
+    return !!back && Array.isArray(back.posts) && back.posts.length === store.posts.length;
   } catch (err) {
-    console.warn('[learnCommunity] write failed:', err);
+    console.error('[learnCommunity] write failed:', err);
+    return false;
   }
 }
 
@@ -163,8 +167,12 @@ function LearnCommunityPage() {
       mine: true
     };
     const next = [post, ...posts].slice(0, 50);
+    // 先落盘、成功才改 UI 并清输入 —— 反过来就是"提示已发布、刷新后消失"的假成功。
+    if (!writeCommunity({ posts: next })) {
+      Taro.showToast({ title: t('common.saveFailed'), icon: 'none' });
+      return;
+    }
     setPosts(next);
-    writeCommunity({ posts: next });
     setDraft('');
     Taro.showToast({
       title: t(isH5 ? 'community.postedH5' : 'community.postedWeapp'),
@@ -176,8 +184,11 @@ function LearnCommunityPage() {
     const next = posts.map((p) =>
       p.id === id ? { ...p, liked: !p.liked, likes: p.likes + (p.liked ? -1 : 1) } : p
     );
+    if (!writeCommunity({ posts: next })) {
+      Taro.showToast({ title: t('common.saveFailed'), icon: 'none' });
+      return;
+    }
     setPosts(next);
-    writeCommunity({ posts: next });
   };
 
   const saveName = () => {

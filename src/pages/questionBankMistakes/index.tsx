@@ -6,23 +6,18 @@
  * 这些能力都随实现一起搬进了宿主页（见 pages/questionBank 的 mistakes 段），
  * 本文件只负责不让旧链接 404。
  *
- * v4 起本路由**不再是导航页**：旧链接进入后立即 redirectTo 到
- * pages/questionBank/index?view=mistakes。用 redirectTo（而不是 navigateTo）
- * 把本页从返回栈里替换掉 —— 从学习 Tab 进来仍是 1 步，返回仍回到学习页。
+ * 2026-12-07 C1：直链进入改用 reLaunch，站内进入仍 redirectTo；先给占位，不闪空白。
  */
 import { useEffect } from 'react';
-import { View } from '@tarojs/components';
-import Taro from '@tarojs/taro';
+import ShellOpening from '@/components/ShellOpening';
+import { openShellTarget } from '@/utils/shellRedirect';
 
 const TARGET = '/pages/questionBank/index?view=mistakes';
 
 export default function QuestionBankMistakesPage() {
   useEffect(() => {
-    Taro.redirectTo({ url: TARGET }).catch((err) => {
-      console.warn('[QuestionBankMistakes] redirect to questionBank failed:', err);
-      Taro.reLaunch({ url: '/pages/briefing/index' }).catch(() => {});
-    });
+    openShellTarget(TARGET);
   }, []);
 
-  return <View />;
+  return <ShellOpening />;
 }

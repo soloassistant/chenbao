@@ -54,6 +54,48 @@
   margin-bottom: $spacing-xs;
 }
 
+/* B7：月份翻页（‹ 2026-12 ›）与「回到本月」 */
+.monthNav {
+  display: flex;
+  align-items: center;
+  gap: 4rpx;
+  min-width: 0;
+}
+
+.monthArrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44PX;
+  min-height: 44PX;
+  font-size: $font-size-lg;
+  color: $color-text-tertiary;
+  cursor: pointer;
+}
+
+.monthMetaRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-sm;
+}
+
+.backThisMonth {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44PX;
+  font-size: $font-size-xs;
+  color: var(--brand-strong, #{$color-brand-solid});
+  cursor: pointer;
+}
+
+/* C6：导出/导入常驻工具行（月行下方，不随空态消失） */
+.monthTools {
+  display: flex;
+  gap: $spacing-lg;
+  margin-top: $spacing-xs;
+}
+
 .monthLabel {
   @include text-tertiary-sm;
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { View, Text } from '@tarojs/components';
 import Taro, { useDidShow } from '@tarojs/taro';
 import { useSyncRefresh } from '@/hooks/useSyncRefresh';
@@ -398,26 +398,12 @@ function LearnPage() {
   };
 
   /**
-   * 明确的返回入口：H5 的 TabRouter 不渲染原生导航栏，二级页没有返回键会走进死路。
-   * 优先 navigateBack（保留来源页状态），栈里只剩本页时兜底 reLaunch 回晨报。
+   * 2026-12-07 C1：学习是 tabBar 一级页，左上角不再放「‹ 返回」。
+   * 改前它 reLaunch 去晨报 —— 与底部 tab 的语义直接冲突（"返回"到底回哪？），
+   * 且一级页本来就没有"上一层"。返回键只属于二级页（见 components/SubPageHeader）。
    */
-  const handleBack = useCallback(() => {
-    const pages = Taro.getCurrentPages();
-    if (pages.length > 1) {
-      Taro.navigateBack().catch(() => {
-        Taro.reLaunch({ url: '/pages/briefing/index' });
-      });
-      return;
-    }
-    Taro.reLaunch({ url: '/pages/briefing/index' });
-  }, []);
-
   return (
     <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>
-      <View className={styles.backButton} onClick={handleBack}>
-        <Text className={styles.backIcon}>‹</Text>
-        <Text className={styles.backText}>{t('common.back')}</Text>
-      </View>
 
       {/* 两条赛道（2026-11-27）：语言学习 / 学科学习 —— 用户进来先选"我要干嘛" */}
       <View className={styles.trackBar}>

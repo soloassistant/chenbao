@@ -299,6 +299,15 @@ function LibraryPage() {
   const { focus, missing: focusMissing, highlightId } = useSearchFocusLocate(router.params, !loading, itemExists);
   // U-01 骨架屏：首屏加载 >300ms 才显示 3 张资讯卡骨架
   const [showSkeleton, setShowSkeleton] = useState(false);
+  /**
+   * 2026-12-07 B4：首屏读失败必须留一条常驻错误行 + 重试。
+   * 改前只有 1.5 秒 toast，随后页面停在空态 —— 用户以为"今天没热点"，
+   * 也没有可执行的下一步（要等 60s 新鲜窗口过期才可能重试）。
+   */
+  const [loadError, setLoadError] = useState(false);
+  /** 2026-12-07 B12：收藏卡的 ⋯ 菜单（复制摘要 / 打开原文）与详情弹层 */
+  const [favMenuId, setFavMenuId] = useState<string | null>(null);
+  const [favDetail, setFavDetail] = useState<CollectionItem | null>(null);
   // N-01：一次性派生反馈表与反馈条初始态（重进页面仍显示已评价，但撤销入口不再展示）
   const initialFeedback = useMemo(readFeedbackState, []);
   const [feedbackMap, setFeedbackMap] = useState<Record<string, FeedbackValue>>(initialFeedback.map);
@@ -537,6 +546,7 @@ function LibraryPage() {
         apiVideoNews()
       ]);
       if (!aliveRef.current || seq !== loadSeq.current) return;
+      setLoadError(false);
       setItems(lib);
       setNews(hotspot);
       setVideos(vids);
@@ -552,6 +562,7 @@ function LibraryPage() {
       // 错误痕迹与是否已卸载无关，始终记录
       console.error('[LibraryPage] load failed:', err);
       if (aliveRef.current && seq === loadSeq.current) {
+        setLoadError(true);
         Taro.showToast({ title: t('common.loadFailed'), icon: 'none' });
       }
     } finally {
@@ -737,6 +748,24 @@ function LibraryPage() {
       data: `${item.title}\n${item.summary}`,
       success: () => Taro.showToast({ title: t('library.summaryCopied'), icon: 'success' })
     }).catch((err) => console.error('[LibraryPage] copy failed:', err));
+  };
+
+  /**
+   * 2026-12-07 B12：点收藏卡 = 打开这条收藏的详情（先看全文摘要），不再只是复制。
+   * 「稍后读」的语义要求点得开；复制降级为卡内 ⋯ 菜单里的动作。
+   */
+  const openFavDetail = (item: CollectionItem) => {
+    setFavMenuId(null);
+    setFavDetail(item);
+  };
+
+  /** 收藏详情里「打开原文」：无链接如实说，不当成成功 */
+  const openFavOriginal = (item: CollectionItem) => {
+    if (!item.url) {
+      Taro.showToast({ title: t('library.noOriginal'), icon: 'none' });
+      return;
+    }
+    void openExternalPage(item.url);
   };
 
   /** 删除收藏：必须二次确认 + 显式推空（缺陷 B3，删最后一条时跨端生效） */
@@ -1457,6 +1486,15 @@ function LibraryPage() {
             </View>
           ) : null}
 
+          {/* B4：读失败常驻行（与「真的没有资讯」分开） */}
+          {loadError && !loading ? (
+            <View className={styles.loadErrorRow} onClick={() => void load()}>
+              <Text className={styles.loadErrorIcon}>📡</Text>
+              <Text className={styles.loadErrorText}>{t('library.loadFailedTitle')}</Text>
+              <Text className={styles.loadErrorRetry}>{`${t('common.retry')} ›`}</Text>
+            </View>
+          ) : null}
+
       {searchMode || newsFiltered.length > 0 ? (
         <View className={classnames(styles.hotspot, styles.contentFade)}>
           {/* C-03 内容侧：个性化推荐开启时，内容区右上角常驻拒绝入口 */}
@@ -1470,9 +1508,18 @@ function LibraryPage() {
           <View className={styles.sectionBar}>
             <Text className={styles.sectionBarIcon}>{searchMode ? '🔎' : '🔥'}</Text>
             <Text className={styles.sectionBarTitle}>
-              {searchMode ? `${t('library.searchOnlineTitle')} · ${keyword.trim().slice(0, 12)}` : t('library.hotTitle')}
+              {searchMode
+                ? `${t(isWeapp ? 'library.searchOnlineTitle' : 'library.searchLocalTitle')} · ${keyword.trim().slice(0, 12)}`
+                : t('library.hotTitle')}
             </Text>
-            <Text className={styles.sectionBarHint}>{searchMode ? t('library.searchOnlineHint') : t('library.hotHint')}</Text>
+            <Text className={styles.sectionBarHint}>
+              {/* B9：H5 只有本地资讯源，就如实写「本地热点 N 条」，不自称联网 */}
+              {searchMode
+                ? isWeapp
+                  ? t('library.searchOnlineHint')
+                  : t('library.searchLocalHint', { n: searchResults.length })
+                : t('library.hotHint')}
+            </Text>
           </View>
           {!searchMode && hotMeta && (hotMeta.stale || (hotMeta.updatedAt && new Date(hotMeta.updatedAt).toDateString() !== new Date().toDateString())) ? (
             // 2026-12-01 审查：整页写「今日热点」，数据却是 2 天前的，只在 12px 小字里说
@@ -1710,7 +1757,9 @@ function LibraryPage() {
           ) : null}
           {searchMode && searching ? (
             <View className={styles.searchingTip}>
-              <Text className={styles.searchingText}>{t('library.searchSearching')}</Text>
+              <Text className={styles.searchingText}>
+                {t(isWeapp ? 'library.searchSearching' : 'library.searchLocalSearching')}
+              </Text>
             </View>
           ) : null}
           <View
@@ -1821,6 +1870,16 @@ function LibraryPage() {
         <Text className={styles.sectionBarHint}>{t('library.favHint')}</Text>
       </View>
 
+      {/* C8：顶部搜索词也过滤收藏，必须说清楚，否则用户以为收藏被清空 */}
+      {keyword.trim() ? (
+        <View className={styles.favFilterNote}>
+          <Text className={styles.favFilterText}>{t('library.favFilteredBy', { q: keyword.trim() })}</Text>
+          <Text className={styles.favFilterClear} onClick={() => setKeyword('')}>
+            {t('library.clearFilter')}
+          </Text>
+        </View>
+      ) : null}
+
       <View className={styles.filterBar}>
         <ScrollView scrollX className={styles.chipScroll}>
           {tags.map((tag) => (
@@ -1841,13 +1900,22 @@ function LibraryPage() {
             id={focusDomId(item.id)}
             style={highlightId === item.id ? focusHighlightStyle : undefined}
             className={styles.card}
-            onClick={() => handleCopy(item)}
+            onClick={() => openFavDetail(item)}
           >
             <View className={styles.cardHeader}>
               <Text className={styles.typeIcon}>{TYPE_ICONS[item.sourceType] || TYPE_ICON_FALLBACK}</Text>
               <Text className={styles.title}>{item.title}</Text>
               <Text className={styles.time}>{fromNow(item.createTime)}</Text>
-              {/* 删除入口：Text 不透传 data-testid，用稳定 className 供自动化选择（见 AGENTS.md） */}
+              {/* B12：复制/打开原文收进 ⋯ 菜单；删除仍是独立的 ✕（已有二次确认） */}
+              <Text
+                className={styles.favMenuBtn}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setFavMenuId((cur) => (cur === item.id ? null : item.id));
+                }}
+              >
+                ⋯
+              </Text>
               {!keyword && (
                 <Text
                   className={styles.removeFavBtn}
@@ -1860,6 +1928,30 @@ function LibraryPage() {
                 </Text>
               )}
             </View>
+            {favMenuId === item.id ? (
+              <View className={styles.favMenu} onClick={(e) => e.stopPropagation()}>
+                <Text
+                  className={styles.favMenuItem}
+                  onClick={() => {
+                    handleCopy(item);
+                    setFavMenuId(null);
+                  }}
+                >
+                  {t('library.copySummary')}
+                </Text>
+                {item.url ? (
+                  <Text
+                    className={styles.favMenuItem}
+                    onClick={() => {
+                      openFavOriginal(item);
+                      setFavMenuId(null);
+                    }}
+                  >
+                    {t('library.openOriginal')}
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
             <Text className={styles.summary}>{item.summary}</Text>
             <View className={styles.tagRow}>
               {item.tags.map((tg) => (
@@ -1885,9 +1977,47 @@ function LibraryPage() {
               ? t('library.favSearchEmptyHint')
               : t('library.favEmptyAllHint')
           }
-          action={!profile?.subscribed ? t('library.favEmptyProCta') : undefined}
-          onAction={!profile?.subscribed ? handleGoSubscribe : undefined}
+          /* C7：主 CTA 回到文案承诺的那个动作（去收件箱）；订阅降为次级文字链接 */
+          action={t('library.favEmptyInboxCta')}
+          onAction={() => {
+            Taro.navigateTo({ url: '/pages/inbox/index' }).catch((err) => {
+              console.error('[LibraryPage] 跳转收件箱失败:', err);
+              Taro.showToast({ title: t('library.inboxJumpFailed'), icon: 'none' });
+            });
+          }}
+          secondaryAction={!profile?.subscribed ? t('library.favEmptyProCta') : undefined}
+          onSecondaryAction={!profile?.subscribed ? handleGoSubscribe : undefined}
         />
+      ) : null}
+
+      {/* B12：收藏详情（点卡即开；复制与打开原文在卡内 ⋯ 菜单或这里） */}
+      {favDetail ? (
+        <View className={styles.favMask} onClick={() => setFavDetail(null)}>
+          <View className={styles.favSheet} onClick={(e) => e.stopPropagation()}>
+            <View className={styles.favSheetHead}>
+              <Text className={styles.favSheetTitle}>{favDetail.title}</Text>
+              <Text className={styles.favSheetClose} onClick={() => setFavDetail(null)}>
+                ✕
+              </Text>
+            </View>
+            <ScrollView scrollY className={styles.favSheetBody}>
+              <Text className={styles.favSheetSummary}>{favDetail.summary}</Text>
+              <View className={styles.tagRow}>
+                {favDetail.tags.map((tg) => (
+                  <TagChip key={tg} label={tagLabel(tg)} />
+                ))}
+              </View>
+            </ScrollView>
+            <View className={styles.favSheetActions}>
+              <Text className={styles.favSheetAction} onClick={() => handleCopy(favDetail)}>
+                {t('library.copySummary')}
+              </Text>
+              <Text className={styles.favSheetActionPrimary} onClick={() => openFavOriginal(favDetail)}>
+                {t('library.openOriginal')}
+              </Text>
+            </View>
+          </View>
+        </View>
       ) : null}
 
       {blockTarget ? renderBlockSheet() : null}

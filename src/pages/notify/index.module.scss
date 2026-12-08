@@ -47,6 +47,48 @@
   font-weight: $font-weight-semibold;
 }
 
+/* C3：未读数（标题旁的小号数字，不占导航位） */
+.unread {
+  font-size: $font-size-xs;
+  font-weight: $font-weight-medium;
+  color: $color-primary-strong;
+}
+
+/* C3：全部已读 / 清空 —— 常驻在列表上方，不随空态消失 */
+.tools {
+  display: flex;
+  justify-content: flex-end;
+  gap: $spacing-md;
+  margin: -#{$spacing-sm} 0 $spacing-md;
+}
+
+.toolLink {
+  font-size: $font-size-xs;
+  color: $color-primary-strong;
+  padding: 6rpx 0;
+  cursor: pointer;
+}
+
+.toolLinkDim {
+  color: $color-text-tertiary;
+}
+
+.rowTap {
+  cursor: pointer;
+}
+
+/* 已读：整行弱化，但仍可点回发生地 */
+.rowRead {
+  opacity: 0.55;
+}
+
+.rowArrow {
+  flex: 0 0 auto;
+  align-self: center;
+  font-size: $font-size-lg;
+  color: $color-text-tertiary;
+}
+
 /* 右上角这句是承诺：notifyLog 真的按 30 天过滤（KEEP_DAYS 同一个常量） */
 .keep {
   flex: 0 0 auto;

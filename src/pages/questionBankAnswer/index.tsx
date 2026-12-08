@@ -17,6 +17,8 @@ import { createQuestionBankProgress } from '@/data/questionBankProgress';
 import { formatAnswerKey, gradeAnswer, isResponseComplete, type UserResponse } from '@/utils/questionBankGrading';
 import { openClassroom } from '@/utils/openClassroom';
 import { pressableProps } from '@/utils/a11y';
+import { openShellTarget } from '@/utils/shellRedirect';
+import ShellOpening from '@/components/ShellOpening';
 import styles from '../questionBank/shared.module.scss';
 
 type LoadState =
@@ -243,18 +245,16 @@ export function QuestionBankAnswerView({ id, onBack }: { id: string; onBack: () 
   );
 }
 
-/** 兼容壳：旧路由 → questionBank?view=answer&id=…（v4 IA M-3） */
+/** 兼容壳：旧路由 → questionBank?view=answer&id=…（v4 IA M-3）
+ *  2026-12-07 C1：直链进入用 reLaunch，站内进入仍 redirectTo；先给占位，不闪空白。 */
 export default function QuestionBankAnswerPage() {
   const router = useRouter();
   const id = router.params.id || '';
   const target = '/pages/questionBank/index?view=answer';
 
   useEffect(() => {
-    Taro.redirectTo({ url: id ? `${target}&id=${encodeURIComponent(id)}` : target }).catch((err) => {
-      console.warn('[QuestionBankAnswer] redirect to questionBank failed:', err);
-      Taro.reLaunch({ url: '/pages/briefing/index' }).catch(() => {});
-    });
+    openShellTarget(id ? `${target}&id=${encodeURIComponent(id)}` : target);
   }, [id, target]);
 
-  return <View />;
+  return <ShellOpening />;
 }

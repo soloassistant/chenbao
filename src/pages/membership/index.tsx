@@ -7,7 +7,7 @@ import { useUserStore } from '@/store/user';
 import { brandVars, useThemeStore, useThemeMode, themeModeClass } from '@/store/theme';
 import { useT, useLanguageStore, dict } from '@/store/language';
 import type { LangKey } from '@/store/language';
-import { apiCreateOrder, type CreateOrderPayload } from '@/services/api';
+import { apiCreateOrder, apiSubmitFeedback, type CreateOrderPayload } from '@/services/api';
 import { ordersListOwn, type CloudOrder } from '@/services/cloudOrders';
 import { recordPaidOrder, recordPromoOrder, startTrial } from '@/services/subscription';
 import { getSession } from '@/services/cloudAuth';
@@ -193,6 +193,8 @@ function MembershipPage() {
   /** 7 天试用（v10）。trialBlocked 只用于「服务端说不行」后不再重复展示按钮；
    *  真正的资格判定永远在服务端函数里，本机这个布尔改不了任何权益。 */
   const [trialBusy, setTrialBusy] = useState(false);
+  /** C4：同一 tick 的连点守卫（state 要等下一次渲染才变） */
+  const trialBusyRef = useRef(false);
   const [trialBlocked, setTrialBlocked] = useState(false);
   const [trialMsg, setTrialMsg] = useState<string | null>(null);
   /** 支付成功但对账失败/未确认时的可见提示（X7）：不允许只写 console.warn 让用户干等 */
@@ -424,69 +426,154 @@ function MembershipPage() {
    * 核销失败也绝不谎报「已开通」：unsigned（函数没部署）走人工兜底文案，
    * rejected（验签/归属不过）说明这笔凭证不可信，两个都不是「成功」。
    */
+  /**
+   * 2026-12-07 A4：H5 支付回跳的可见状态机。
+   *
+   * 改前：pending / 凭证失败只弹 3 秒 toast，随后无论结果如何都把 URL 上的
+   * `h5pay_order` 删掉 —— 用户付了钱，页面看起来和没付一样，订单号也没了。
+   * 现在：
+   *   · 进页立刻挂「正在确认支付结果…」常驻卡（含订单号），期间禁用订阅/试用；
+   *   · pending 每 5 秒自动重查，共 3 次；仍未确认就停在卡上，可手动重试；
+   *   · 只有到了终态（已开通 / 订单已关闭）才从 URL 清掉订单号；
+   *   · 任何"钱可能已付但权益没到"都留在卡上，不清 URL、不谎报成功。
+   */
+  const [payReturn, setPayReturn] = useState<
+    { orderId: string; phase: 'checking' | 'pending' | 'claimFailed' | 'closed' | 'granted' } | null
+  >(null);
+  const [payRetry, setPayRetry] = useState(0);
+  /** A4：阶段 → 文案键（集中一处，避免模板字符串拼 key） */
+  const PAY_RETURN_TITLE: Record<'checking' | 'pending' | 'claimFailed' | 'closed' | 'granted', LangKey> = {
+    checking: 'mine.payReturn.checking.title',
+    pending: 'mine.payReturn.pending.title',
+    claimFailed: 'mine.payReturn.claimFailed.title',
+    closed: 'mine.payReturn.closed.title',
+    granted: 'mine.payReturn.granted.title'
+  };
+  const PAY_RETURN_BODY: Record<'checking' | 'pending' | 'claimFailed' | 'closed' | 'granted', LangKey> = {
+    checking: 'mine.payReturn.checking.body',
+    pending: 'mine.payReturn.pending.body',
+    claimFailed: 'mine.payReturn.claimFailed.body',
+    closed: 'mine.payReturn.closed.body',
+    granted: 'mine.payReturn.granted.body'
+  };
+
   useEffect(() => {
     const orderId = readReturnedOrderId();
     if (!orderId) return;
     let cancelled = false;
-    void (async () => {
-      const r = await queryH5Order(orderId);
-      if (cancelled) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
 
-      if (r.status === 'closed') {
-        Taro.showToast({ title: t('mine.h5payClosed'), icon: 'none', duration: 2600 });
-      } else if (r.status !== 'paid') {
-        // pending / unknown：上游不通时用户可能已经付了钱，不下结论
-        Taro.showToast({ title: t('mine.h5payPending'), icon: 'none', duration: 3000 });
-      } else {
-        // —— 已付款：走核销，把权益真正落到服务端 ——
-        const claimed = await claimH5Order(orderId);
-        if (cancelled) return;
-        if (claimed.state !== 'ok') {
-          // 拿不到凭证（网关未配 secret / 未付 / 老订单缺账号绑定 / 超时）
-          Taro.showToast({ title: t('mine.h5payClaimFailed'), icon: 'none', duration: 3600 });
-        } else {
-          const redeemed = await recordPaidOrder(claimed.claim);
-          if (cancelled) return;
-          if (redeemed === 'granted' || redeemed === 'already') {
-            // 权益真值在服务端：必须刷新才知道到期日（不写本地凭证）
-            await refreshEntitlement();
-            if (cancelled) return;
-            // 权益真值刷新后要重拉 profile（apiLogin → buildProfileFromSession 读权益缓存），
-            // 否则页面还按免费档渲染，用户会以为「付了钱没生效」。
-            await init();
-            if (cancelled) return;
-            Taro.showToast({ title: t('mine.h5paySuccess'), icon: 'success' });
-            void loadOrders();
-            void reconcilePaidOrder(orderId);
-          } else if (redeemed === 'unsigned') {
-            // 函数没部署/没授权：钱已到账但开不了。如实说明并给人工兜底指引
-            setH5ClaimIssue(t('mine.h5payNeedManual', { orderId }));
-          } else if (redeemed === 'no-session') {
-            setH5ClaimIssue(t('mine.h5payNeedLoginRetry', { orderId }));
-          } else {
-            setH5ClaimIssue(t('mine.h5payRejected', { orderId }));
-          }
-        }
-      }
-
+    const clearParam = () => {
       try {
         const url = new URL(window.location.href);
         url.searchParams.delete('h5pay_order');
         window.history.replaceState(null, '', url.toString());
       } catch {
-        /* 非浏览器环境（测试/小程序）不需要清理 */
+        /* 非浏览器环境不需要清理 */
       }
-    })();
+    };
+
+    const run = async (attempt: number) => {
+      if (cancelled) return;
+      setPayReturn({ orderId, phase: attempt === 0 ? 'checking' : 'pending' });
+      const r = await queryH5Order(orderId);
+      if (cancelled) return;
+
+      if (r.status === 'closed') {
+        setPayReturn({ orderId, phase: 'closed' });
+        clearParam();
+        return;
+      }
+      if (r.status !== 'paid') {
+        // pending / unknown：上游不通时用户可能已经付了钱，不下结论
+        setPayReturn({ orderId, phase: 'pending' });
+        if (attempt < 3) timer = setTimeout(() => void run(attempt + 1), 5000);
+        return;
+      }
+
+      // —— 已付款：走核销，把权益真正落到服务端 ——
+      const claimed = await claimH5Order(orderId);
+      if (cancelled) return;
+      if (claimed.state !== 'ok') {
+        setPayReturn({ orderId, phase: 'claimFailed' });
+        setH5ClaimIssue(t('mine.h5payClaimFailed'));
+        return;
+      }
+      const redeemed = await recordPaidOrder(claimed.claim);
+      if (cancelled) return;
+      if (redeemed === 'granted' || redeemed === 'already') {
+        await refreshEntitlement();
+        if (cancelled) return;
+        await init();
+        if (cancelled) return;
+        setPayReturn({ orderId, phase: 'granted' });
+        clearParam();
+        Taro.showToast({ title: t('mine.h5paySuccess'), icon: 'success' });
+        void loadOrders();
+        void reconcilePaidOrder(orderId);
+      } else if (redeemed === 'unsigned') {
+        setPayReturn({ orderId, phase: 'claimFailed' });
+        setH5ClaimIssue(t('mine.h5payNeedManual', { orderId }));
+      } else if (redeemed === 'no-session') {
+        setPayReturn({ orderId, phase: 'claimFailed' });
+        setH5ClaimIssue(t('mine.h5payNeedLoginRetry', { orderId }));
+      } else {
+        setPayReturn({ orderId, phase: 'claimFailed' });
+        setH5ClaimIssue(t('mine.h5payRejected', { orderId }));
+      }
+    };
+
+    void run(0);
     return () => {
       cancelled = true;
+      if (timer) clearTimeout(timer);
     };
-    // 只在进页面时跑一次：orderId 来自地址栏，不是响应式状态
+    // payRetry 用于卡上的「重新核对」：重跑同一套状态机
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [payRetry]);
+
+  /** 支付确认进行中：订阅/试用按钮先别响应，避免"正在对账又下一单" */
+  const payReturnBusy = !!payReturn && (payReturn.phase === 'checking' || payReturn.phase === 'pending');
+
+  /**
+   * C4：异常卡片里的客服入口。
+   * 改前反复要求「联系客服并提供订单号」，页内却没有任何客服入口 —— 死胡同。
+   * 现在：把订单号连同问题描述作为一条 feedback（type=account）真正提交到后台，
+   * 失败如实提示并提供「复制订单号」兜底；不承诺任何时限。
+   */
+  const ticketBusyRef = useRef(false);
+  const [ticketBusy, setTicketBusy] = useState(false);
+  const submitOrderTicket = useCallback(
+    async (orderId: string) => {
+      if (!orderId || ticketBusyRef.current) return;
+      ticketBusyRef.current = true;
+      setTicketBusy(true);
+      try {
+        const ok = await apiSubmitFeedback({
+          type: 'account',
+          content: `支付订单待核对：${orderId}。请协助核对到账并补发权益。`,
+          page: 'membership'
+        });
+        Taro.showToast({
+          title: ok ? t('mine.ticketSubmitted') : t('mine.ticketFailed'),
+          icon: 'none',
+          duration: 2600
+        });
+        if (!ok) {
+          await Taro.setClipboardData({ data: orderId }).catch(() => undefined);
+        }
+      } finally {
+        ticketBusyRef.current = false;
+        setTicketBusy(false);
+      }
+    },
+    [t]
+  );
 
   /* ---------------- 支付 ---------------- */
   const handleSubscribe = async () => {
-    if (paying) return;
+    // A4：正在确认上一笔支付时，不再放行新的下单
+    if (paying || payReturnBusy) return;
 
     const channel = getPayChannel();
     if (!channel) {
@@ -666,7 +753,9 @@ function MembershipPage() {
 
   /* ---------------- 7 天试用 ---------------- */
   const handleStartTrial = useCallback(async () => {
-    if (trialBusy) return;
+    // C4：ref 守卫同一 tick 的连点（state 要等下一次渲染才变）
+    if (trialBusy || trialBusyRef.current || payReturnBusy) return;
+    trialBusyRef.current = true;
     setTrialBusy(true);
     setTrialMsg(null);
     try {
@@ -709,9 +798,10 @@ function MembershipPage() {
     } finally {
       // 整个流程（含刷新权益）结束才解禁：否则刷新那 1–2 秒里按钮又能点，
       // 第二次请求会拿到 already，弹一句「已经领取过」，用户会以为自己点坏了。
+      trialBusyRef.current = false;
       setTrialBusy(false);
     }
-  }, [trialBusy, t, init, loadOrders]);
+  }, [trialBusy, t, init, loadOrders, payReturnBusy]);
 
   /* ---------------- 促销码 ---------------- */
   const handleRedeemPromo = async () => {
@@ -835,8 +925,10 @@ function MembershipPage() {
 
   return (
     <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>
-      {/* H5 二级页返回入口（原生导航栏不渲染） */}
-      <SubPageHeader />
+      {/* H5 二级页返回入口（原生导航栏不渲染）。
+          2026-12-07 C1：直链进入（栈里只有本页）时兜底回「我的」而不是晨报 ——
+          会员是从「我的」进来的，把人扔到晨报等于丢了来路。 */}
+      <SubPageHeader fallbackUrl='/pages/mine/index' />
       {/* ===== 订阅区（B-01 锁价文案 / B-02 涨价通知 / 三通道支付） ===== */}
       <View className={styles.subCard}>
         <Text className={styles.subTitle}>{t('mine.subTitle')}</Text>
@@ -848,9 +940,10 @@ function MembershipPage() {
             <Text className={styles.trialTitle}>{t('mine.trialTitle')}</Text>
             <Text className={styles.trialDesc}>{t('mine.trialDesc')}</Text>
             <Text
-              className={classnames(styles.trialBtn, trialBusy && styles.trialBtnBusy)}
-              style={trialBusy ? { opacity: 0.6 } : undefined}
-              onClick={trialBusy ? undefined : handleStartTrial}
+              className={classnames(styles.trialBtn, (trialBusy || payReturnBusy) && styles.trialBtnBusy)}
+              style={trialBusy || payReturnBusy ? { opacity: 0.6 } : undefined}
+              aria-disabled={trialBusy || payReturnBusy}
+              onClick={trialBusy || payReturnBusy ? undefined : handleStartTrial}
             >
               {trialBusy ? t('mine.trialBusy') : t('mine.trialBtn')}
             </Text>
@@ -914,12 +1007,51 @@ function MembershipPage() {
           ) : null}
         </View>
 
+        {/* A4：支付回跳的常驻确认卡（订单号 + 分阶段说明 + 重试） */}
+        {payReturn ? (
+          <View className={styles.reconcileCard}>
+            <Text className={styles.reconcileTitle}>{t(PAY_RETURN_TITLE[payReturn.phase])}</Text>
+            <Text className={styles.reconcileText}>
+              {t(PAY_RETURN_BODY[payReturn.phase])}
+              {` ${t('mine.payReturn.orderNo', { id: payReturn.orderId })}`}
+            </Text>
+            <View className={styles.reconcileActions}>
+              <Text
+                className={classnames(styles.reconcileRetry, ticketBusy && styles.reconcileRetryBusy)}
+                onClick={() => void submitOrderTicket(payReturn.orderId)}
+              >
+                {ticketBusy ? t('mine.ticketBusy') : t('mine.submitTicket')}
+              </Text>
+              {payReturn.phase === 'pending' || payReturn.phase === 'claimFailed' ? (
+                <Text
+                  className={classnames(styles.reconcileRetry, payReturn.phase === 'pending' && styles.reconcileRetryBusy)}
+                  onClick={() => {
+                    if (payReturnBusy) return;
+                    setPayRetry((n) => n + 1);
+                  }}
+                >
+                  {payReturn.phase === 'pending' ? t('membership.rechecking') : t('membership.recheck')}
+                </Text>
+              ) : null}
+              <Text className={styles.reconcileDismiss} onClick={() => setPayReturn(null)}>
+                {t('common.close')}
+              </Text>
+            </View>
+          </View>
+        ) : null}
+
         {/* 支付成功但权益未确认（X7）：可见卡片 + 订单号 + 重新核对，不静默 */}
         {reconcileIssue ? (
           <View className={styles.reconcileCard}>
             <Text className={styles.reconcileTitle}>{t('mine.reconcileTitle')}</Text>
             <Text className={styles.reconcileText}>{reconcileIssue.text}</Text>
             <View className={styles.reconcileActions}>
+              <Text
+                className={classnames(styles.reconcileRetry, ticketBusy && styles.reconcileRetryBusy)}
+                onClick={() => void submitOrderTicket(reconcileIssue.orderId)}
+              >
+                {ticketBusy ? t('mine.ticketBusy') : t('mine.submitTicket')}
+              </Text>
               <Text
                 className={classnames(styles.reconcileRetry, rechecking && styles.reconcileRetryBusy)}
                 onClick={handleRecheck}
@@ -941,6 +1073,14 @@ function MembershipPage() {
             <Text className={styles.reconcileTitle}>{t('mine.h5claimIssueTitle')}</Text>
             <Text className={styles.reconcileText}>{h5ClaimIssue}</Text>
             <View className={styles.reconcileActions}>
+              {payReturn?.orderId ? (
+                <Text
+                  className={classnames(styles.reconcileRetry, ticketBusy && styles.reconcileRetryBusy)}
+                  onClick={() => void submitOrderTicket(payReturn.orderId)}
+                >
+                  {ticketBusy ? t('mine.ticketBusy') : t('mine.submitTicket')}
+                </Text>
+              ) : null}
               <Text className={styles.reconcileDismiss} onClick={() => setH5ClaimIssue(null)}>
                 {t('mine.h5claimIssueDismiss')}
               </Text>

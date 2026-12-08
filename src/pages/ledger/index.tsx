@@ -25,7 +25,6 @@ import { syncNow } from '@/services/cloudSync';
 import {
   currentMonthStr,
   filterByRange,
-  prevMonthStr,
   resolveCategory,
   summarize,
   todayStr
@@ -103,7 +102,19 @@ function LedgerPage() {
   });
 
   const today = todayStr();
-  const month = currentMonthStr();
+  /**
+   * 2026-12-07 B7：月视图可切换。
+   * 改前月份固定为「当前月」：补记上月、或把日期改到上月后，这笔账从列表里消失，
+   * 用户以为没记上。现在标题可左右翻月，非当月提供「回到本月」。
+   */
+  const thisMonth = currentMonthStr();
+  const [viewMonth, setViewMonth] = useState(() => currentMonthStr());
+  const month = viewMonth;
+  const shiftMonth = useCallback((ym: string, delta: number) => {
+    const [y, m] = ym.split('-').map((v) => Number(v));
+    const d = new Date(y, (m - 1) + delta, 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  }, []);
   /** 正在编辑那一档的当前上限（用于回填与是否展示「清除上限」） */
   const budgetEditValue = budgetEdit ? budget[budgetEdit] : undefined;
 
@@ -111,9 +122,9 @@ function LedgerPage() {
   const monthSum = useMemo(() => summarize(monthList, budget), [monthList, budget]);
   const todaySum = useMemo(() => summarize(filterByRange(entries, today, today), budget), [entries, today, budget]);
   const prevSum = useMemo(() => {
-    const pm = prevMonthStr();
+    const pm = shiftMonth(month, -1);
     return summarize(filterByRange(entries, `${pm}-01`, `${pm}-31`), {});
-  }, [entries]);
+  }, [entries, month, shiftMonth]);
 
   const tabCategories = useMemo(
     () => categories.filter((c) => c.kind === tab),
@@ -154,16 +165,25 @@ function LedgerPage() {
 
   const submit = useCallback(async () => {
     if (submittingRef.current) return;
-    const n = Number(amount);
-    if (!Number.isFinite(n) || n <= 0) {
-      Taro.showToast({ title: t('ledger.invalidAmount'), icon: 'none' });
+    /**
+     * 2026-12-07 B8：金额解析按用户实际输入来。
+     * 改前 `Number(amount)`：`1,000` 直接判无效（提示「请输入有效金额」，却不说不能带逗号）；
+     * `12.345` 被静默取整成 12.35（用户以为记的是 12.345）。
+     * 现在：剥离千分位；超过两位小数明确按分取整并在成功提示里说明。
+     */
+    const rawAmount = amount.trim().replace(/[,，\s]/g, '');
+    const n = Number(rawAmount);
+    const rounded = Number.isFinite(n) && Math.round(n * 100) / 100 !== n;
+    if (!rawAmount || !Number.isFinite(n) || n <= 0) {
+      Taro.showToast({ title: t('ledger.invalidAmountHint'), icon: 'none', duration: 2400 });
       return;
     }
     if (!pickedCategory) {
       Taro.showToast({ title: t('ledger.pickCategory'), icon: 'none' });
       return;
     }
-    const form = { amount: n, kind: tab, categoryId: pickedCategory, date: entryDate, note: entryNote };
+    const amountValue = Math.round(n * 100) / 100;
+    const form = { amount: amountValue, kind: tab, categoryId: pickedCategory, date: entryDate, note: entryNote };
     submittingRef.current = true;
     setSubmitting(true);
     try {
@@ -191,19 +211,23 @@ function LedgerPage() {
       setEntryDate(todayStr());
       setEntryNote('');
       await reload();
+      // B7：补记到非当月时，把视图切到那一个月 —— 否则这笔账"记上了但列表里看不到"。
+      const entryMonth = entryDate.slice(0, 7);
+      if (entryMonth && entryMonth !== thisMonth) setViewMonth(entryMonth);
       // 超预算即时提示：晨报卡片是「事后呈报」，这里给「当场反馈」，
       // 避免用户记完超支了却要等到第二天才知道。
       const after = await summarize(filterByRange(await apiLedgerEntries(), today, today), await apiLedgerBudget());
-      if (after.overDaily) {
-        Taro.showToast({ title: t('ledger.overDailyNow'), icon: 'none', duration: 2200 });
-      } else {
-        Taro.showToast({ title: t('ledger.added'), icon: 'success' });
-      }
+      // B7：成功提示与超支/补记说明合并成一条，别再让超支把"已记一笔"吞掉。
+      const parts = [t('ledger.added')];
+      if (after.overDaily) parts.push(t('ledger.overDailyShort'));
+      if (entryMonth && entryMonth !== thisMonth) parts.push(t('ledger.addedOtherMonth', { m: entryMonth.slice(5) }));
+      if (rounded) parts.push(t('ledger.amountRounded'));
+      Taro.showToast({ title: parts.join(' · '), icon: 'none', duration: 2600 });
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
     }
-  }, [amount, pickedCategory, tab, today, reload, t, editingId, entryDate, entryNote]);
+  }, [amount, pickedCategory, tab, today, reload, t, editingId, entryDate, entryNote, thisMonth]);
 
   const remove = useCallback(
     (id: string) => {
@@ -431,7 +455,13 @@ function LedgerPage() {
       <View className={styles.entryCard}>
         <Input
           className={styles.entryInput}
-          type='digit'
+          /**
+           * 2026-12-07 B8：改为文本输入 + 数字键盘。
+           * `type='digit'` 在 H5 渲染成 number 输入框，粘贴「1,000」会被浏览器直接吞成空串 ——
+           * 用户看到的仍是「请输入有效金额」，却不知道是逗号的问题。文本输入允许粘贴，
+           * 由 submit 统一剥离千分位并校验。
+           */
+          type='text'
           value={amount}
           placeholder={t('ledger.amountPlaceholder')}
           focus={false}
@@ -466,18 +496,28 @@ function LedgerPage() {
 
       {/* AI 月度消费点评（2026-10-31，产品评估 §7.2 D）：自包含组件，吃当前 entries */}
       <MonthReview entries={entries} />
-      {/* 导入入口（2026-11-27）：记账支持导入账单文件 + 授权数据来源。
-          放在录入区之后、月度汇总之前 —— 不占首屏最上面的位置（首屏第一眼仍是"能记账"）。 */}
-      <View className={styles.dataTools}>
-        <Text className={styles.dataToolLink} onClick={() => Taro.navigateTo({ url: '/pages/ledgerImport/index' })}>
-          {t('ledgerImport.title')}
-        </Text>
-      </View>
       <View className={styles.head}>
         <View className={styles.monthRow}>
-          <Text className={styles.monthLabel}>
-            {month} · {t('ledger.monthExpense')}
-          </Text>
+          {/* B7：月份可左右翻；非当月给「回到本月」 */}
+          <View className={styles.monthNav}>
+            <Text
+              className={styles.monthArrow}
+              aria-label={t('ledger.prevMonth')}
+              onClick={() => setViewMonth((m) => shiftMonth(m, -1))}
+            >
+              ‹
+            </Text>
+            <Text className={styles.monthLabel}>
+              {month} · {t('ledger.monthExpense')}
+            </Text>
+            <Text
+              className={styles.monthArrow}
+              aria-label={t('ledger.nextMonth')}
+              onClick={() => setViewMonth((m) => shiftMonth(m, 1))}
+            >
+              ›
+            </Text>
+          </View>
           <View>
             <Text className={styles.monthAmount}>{formatMoney(monthSum.expense)}</Text>
             {monthSum.income > 0 ? (
@@ -485,9 +525,34 @@ function LedgerPage() {
             ) : null}
           </View>
         </View>
-        <Text className={styles.monthLabel}>
-          {t('ledger.lastMonth')} {formatMoney(prevSum.expense)}
-        </Text>
+        <View className={styles.monthMetaRow}>
+          <Text className={styles.monthLabel}>
+            {t('ledger.lastMonth')} {formatMoney(prevSum.expense)}
+          </Text>
+          {month !== thisMonth ? (
+            <Text className={styles.backThisMonth} onClick={() => setViewMonth(thisMonth)}>
+              {t('ledger.backToThisMonth')}
+            </Text>
+          ) : null}
+        </View>
+
+        {/* C6：导出/导入常驻在月行下方 —— 改前导出写在「当月有支出」分支里（空月就消失），
+            导入沉在 AI 点评之后。两者都是全量数据操作，不该随空态或页面长度消失。 */}
+        <View className={styles.monthTools}>
+          <Text
+            className={styles.dataToolLink}
+            style={exportBusy ? { opacity: 0.5 } : undefined}
+            onClick={() => void exportData()}
+          >
+            {t('ledger.export')}
+          </Text>
+          <Text
+            className={styles.dataToolLink}
+            onClick={() => Taro.navigateTo({ url: '/pages/ledgerImport/index' })}
+          >
+            {t('ledgerImport.title')}
+          </Text>
+        </View>
 
         <View className={styles.budgetRow}>
           <View
@@ -547,16 +612,7 @@ function LedgerPage() {
         <View className={styles.catBlock}>
           <View className={styles.catTitleRow}>
             <Text className={styles.catTitle}>{t('ledger.monthByCategory')}</Text>
-            {/* 导出入口：照 briefing habitAdd 的 Text 文字按钮范式 ——
-                flex 行里用 Button 会被 taro-button-core 默认 width:100% 挤爆布局
-                （见本文件 SCSS 的 .addBtn:233-244 注释），故用 Text + onClick */}
-            <Text
-              className={styles.catExport}
-              style={exportBusy ? { opacity: 0.5 } : undefined}
-              onClick={() => void exportData()}
-            >
-              {t('ledger.export')}
-            </Text>
+            {/* C6：导出入口已上移到月行常驻工具区（随空态消失是原来的缺陷） */}
           </View>
           {monthSum.byCategory.slice(0, 5).map((c) => {
             const cat = resolveCategory(categories, c.categoryId);

@@ -300,6 +300,18 @@
   color: $color-text-primary;
 }
 
+/* B8：时间格式非法 —— 输入框标红 + 下方说明（不再静默 09:00） */
+.qaTimeError {
+  border: 1rpx solid $color-error;
+}
+
+.qaHint {
+  display: block;
+  margin: -#{$spacing-sm} 0 $spacing-md;
+  font-size: $font-size-xs;
+  color: $color-error-strong;
+}
+
 .qaBtn {
   @include button-reset;
   // 2026-11-20：实测 43×24（320）低于 44；改实尺寸，不再透明外扩

@@ -63,6 +63,7 @@ import type { Briefing, CollectionItem, ScheduleEvent, TodoItem } from '@/types'
 import { pushNotify } from '@/data/notifyLog';
 import { useT, useLanguageStore } from '@/store/language';
 import FlowNextSteps from '@/components/FlowNextSteps';
+import SyncConflictNotice from '@/components/SyncConflictNotice';
 import type { LangKey } from '@/store/language';
 import { readPrefs } from '@/utils/prefs';
 // 天气展示收口（2026-12-03）：图标/文案/穿衣建议都从 weatherView 取，
@@ -808,6 +809,19 @@ function BriefingPage() {
     Taro.navigateTo({ url: '/pages/search/index' });
   };
 
+  /**
+   * 2026-12-07 B6：收件箱常驻入口。
+   * 收件箱 2026-12-05 从 tabBar 降级为普通页后，唯一入口是「我的 → 宫格」或晨报滚到底，
+   * 而它是产品核心闭环（粘贴 → 拆日程）。头部动作区加一个 📥：所有状态下都渲染，
+   * 跳转失败给 toast（点了没反应是本轮反复修的同一类缺陷）。
+   */
+  const handleGoInbox = () => {
+    Taro.navigateTo({ url: '/pages/inbox/index' }).catch((err) => {
+      console.error('[BriefingPage] 跳转收件箱失败:', err);
+      Taro.showToast({ title: t('briefing.inboxJumpFailed'), icon: 'none' });
+    });
+  };
+
   /** 待办勾选完成：走确定性写库接口，不经过 LLM 对话通道。 */
   const handleToggleTodo = async (todoId: string, title: string) => {
     const next = new Set(doneIds);
@@ -1469,6 +1483,14 @@ function BriefingPage() {
             </View>
           </View>
           <View className={styles.headerActions}>
+            {/* B6：收件箱入口 —— 常驻，不随 hasContent 变化 */}
+            <Button
+              className={styles.inboxButton}
+              onClick={handleGoInbox}
+              aria-label={t('briefing.inboxBtn')}
+            >
+              📥
+            </Button>
             {hasContent ? (
               <Button
                 className={classnames(styles.audioButton, isSpeaking && styles.audioButtonActive)}
@@ -1504,6 +1526,8 @@ function BriefingPage() {
         </View>
       </View>
 
+      {/* B10：跨设备同步冲突的全局轻提示（有冲突才出现，可关闭，点「去处理」到「我的」） */}
+      <SyncConflictNotice />
 
       {/* X4 订阅临期续订提醒条：晨报加载完成后（有内容）且授权临期时显示，仅 weapp；可关闭（本次会话不再显示）。
           样式复用周末横幅类，语义为「横幅区提示条」。 */}

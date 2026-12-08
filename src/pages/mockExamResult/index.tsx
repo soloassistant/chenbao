@@ -25,6 +25,8 @@ import { runtimeIsEn } from '@/utils/langRuntime';
 import type { QuestionBankStorage } from '@/data/questionBankRepo';
 import { openClassroom } from '@/utils/openClassroom';
 import { pressableProps } from '@/utils/a11y';
+import { openShellTarget } from '@/utils/shellRedirect';
+import ShellOpening from '@/components/ShellOpening';
 import styles from '@/pages/questionBank/shared.module.scss';
 
 /**
@@ -456,18 +458,16 @@ export function MockExamResultView({ id }: { id: string }) {
   );
 }
 
-/** 兼容壳：旧路由 → mockExam?view=result&id=…（v4 IA M-5） */
+/** 兼容壳：旧路由 → mockExam?view=result&id=…（v4 IA M-5）
+ *  2026-12-07 C1：直链进入用 reLaunch，站内进入仍 redirectTo；先给占位，不闪空白。 */
 export default function MockExamResultPage() {
   const router = useRouter();
   const id = router.params.id || '';
   const target = '/pages/mockExam/index?view=result';
 
   useEffect(() => {
-    Taro.redirectTo({ url: id ? `${target}&id=${encodeURIComponent(id)}` : target }).catch((err) => {
-      console.warn('[MockExamResult] redirect to mockExam failed:', err);
-      Taro.reLaunch({ url: '/pages/questionBank/index' }).catch(() => {});
-    });
+    openShellTarget(id ? `${target}&id=${encodeURIComponent(id)}` : target);
   }, [id, target]);
 
-  return <View />;
+  return <ShellOpening />;
 }

@@ -38,6 +38,16 @@ function SearchPage() {
    * 此前本页只做本地过滤，apiNewsSearch 一直没被调用 —— "搜索"实际只能搜到自己的数据。
    */
   const [scope, setScope] = useState<'local' | 'web'>('local');
+  /**
+   * 2026-12-07 B9：H5 不提供「全网」检索。
+   *
+   * H5 的 invoke() 对 webSearch 一律立即抛错（dataSource 的 RPC 白名单在 H5 为空），
+   * apiNewsSearch 恒返回 null ⇒ 这个 tab 永远只会显示「暂不可用」，等于把
+   * 「能力没有」伪装成「你没搜到」。H5 直接不渲染它；小程序端保持原样。
+   */
+  const hasWebScope = !isH5;
+  /** B4：全网检索失败后的手动重试（不重试就只能改关键词） */
+  const [webRetry, setWebRetry] = useState(0);
   const [webItems, setWebItems] = useState<HotspotNews[] | null>(null);
   const [webLoading, setWebLoading] = useState(false);
   const [webFailed, setWebFailed] = useState(false);
@@ -133,7 +143,7 @@ function SearchPage() {
         });
     }, 400);
     return () => clearTimeout(timer);
-  }, [keyword, scope]);
+  }, [keyword, scope, webRetry]);
 
   const scopeLabel = useCallback(
     (k: 'local' | 'web') =>
@@ -192,20 +202,23 @@ function SearchPage() {
         />
       </View>
 
-      {/* 搜索范围切换：本站（日程/待办/收藏，纯本地）· 全网（webSearch.searchNews） */}
-      <View className={styles.scopeTabs}>
-        {(['local', 'web'] as const).map((k) => (
-          <View
-            key={k}
-            className={`${styles.scopeTab} ${scope === k ? styles.scopeTabActive : ''}`}
-            onClick={() => setScope(k)}
-          >
-            <Text className={scope === k ? styles.scopeTabTextActive : styles.scopeTabText}>
-              {scopeLabel(k)}
-            </Text>
-          </View>
-        ))}
-      </View>
+      {/* 搜索范围切换：本站（日程/待办/收藏，纯本地）· 全网（webSearch.searchNews）
+          2026-12-07 B9：H5 无全网通道，整块不渲染 —— 不给一个永远失败的入口。 */}
+      {hasWebScope ? (
+        <View className={styles.scopeTabs}>
+          {(['local', 'web'] as const).map((k) => (
+            <View
+              key={k}
+              className={`${styles.scopeTab} ${scope === k ? styles.scopeTabActive : ''}`}
+              onClick={() => setScope(k)}
+            >
+              <Text className={scope === k ? styles.scopeTabTextActive : styles.scopeTabText}>
+                {scopeLabel(k)}
+              </Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
 
       {/* ★ 2026-11-29 常驻错误行：加载失败时一直挂在这里（可点重试），
           不再只靠 1.5s 的 toast —— 否则失败与「真的没搜到」无法区分。 */}
@@ -233,9 +246,10 @@ function SearchPage() {
             <Text>{t('search.loading')}</Text>
           </View>
         ) : webFailed ? (
-          <View className={styles.hint}>
+          <View className={styles.hint} onClick={() => setWebRetry((n) => n + 1)}>
             <Text className={styles.hintIcon}>📡</Text>
             <Text>{t('search.webUnavailable')}</Text>
+            <Text className={styles.hintSub}>{`${t('common.retry')} ›`}</Text>
           </View>
         ) : webItems && webItems.length > 0 ? (
           <ScrollView scrollY className={styles.results}>

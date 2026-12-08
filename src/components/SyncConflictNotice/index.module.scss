@@ -1,0 +1,44 @@
+@use '@/styles/variables.scss' as *;
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  margin: 0 $page-padding $spacing-sm;
+  padding: $spacing-xs $spacing-sm;
+  border: 1rpx solid #f7d7b8;
+  border-radius: $radius-sm;
+  background: #fff8ef;
+}
+
+.noticeIcon {
+  flex: none;
+  font-size: $font-size-sm;
+  line-height: 1;
+}
+
+.noticeText {
+  flex: 1;
+  min-width: 0;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}
+
+.noticeGo {
+  flex: none;
+  font-size: $font-size-xs;
+  font-weight: $font-weight-medium;
+  color: $color-primary-strong;
+  padding: 6rpx 0;
+}
+
+.noticeClose {
+  flex: none;
+  min-width: 44PX;
+  min-height: 44PX;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: $font-size-sm;
+  color: $color-text-tertiary;
+}

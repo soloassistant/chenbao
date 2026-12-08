@@ -46,3 +46,15 @@
   color: #fff;
   line-height: $line-height-normal;
 }
+
+/* C7：次级入口 —— 纯文字、低权重，不与主 CTA 抢注意力 */
+.secondary {
+  margin-top: $spacing-md;
+  padding: $spacing-xs 0;
+  min-height: 44PX;
+  display: inline-flex;
+  align-items: center;
+  font-size: $font-size-sm;
+  color: $color-text-tertiary;
+  text-decoration: underline;
+}

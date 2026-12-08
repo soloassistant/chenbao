@@ -50,6 +50,39 @@
   margin-bottom: $spacing-xs;
 }
 
+/* C5：结论卡头行 —— 左「结论」，右「基于当前参数」角标 */
+.conclusionHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: $spacing-sm;
+}
+
+.conclusionVerifyToggle {
+  /* C5：这一行是可展开控件，命中区必须 >=44px（门禁 B3 实测 265x16） */
+  display: inline-flex;
+  align-items: center;
+  min-height: 44PX;
+}
+
+.conclusionParams {
+  flex: 0 0 auto;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+/* C5：未核实清单就地展开（结论卡内，不跳页底） */
+.verifyList {
+  padding: $spacing-xs 0 0;
+}
+
+.verifyLine {
+  display: block;
+  font-size: $font-size-xs;
+  line-height: 1.6;
+  color: $color-text-secondary;
+}
+
 .conclusionTitle {
   display: block;
   font-size: $font-size-lg;

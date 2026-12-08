@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Input, ScrollView } from '@tarojs/components';
 import Taro, { useDidShow } from '@tarojs/taro';
 import classnames from 'classnames';
@@ -7,6 +7,12 @@ import PromptModal from '@/components/PromptModal';
 import DemoDataHint from '@/components/DemoDataHint';
 import { brandVars, themeModeClass, useThemeMode, useThemeStore } from '@/store/theme';
 import { useT } from '@/store/language';
+import {
+  getSyncPullState,
+  retryPull,
+  subscribeSyncPullState,
+  type SyncPullState
+} from '@/services/cloudSync';
 import PartnerEntry, { PartnerSectionHeader } from '@/components/PartnerEntry';
 import { SXM_ENTRY_URL } from '@/config/partners';
 import {
@@ -140,6 +146,13 @@ function ShoppingPage() {
   /** 加载失败态（2026-10-24 审计）：与「真空清单」区分 —— 原来 load 失败只 console.error，
    *  list 保持 []，页面渲染「购物清单还是空的」，把「拉取失败」伪装成「真的没数据」。 */
   const [loadFailed, setLoadFailed] = useState(false);
+  /**
+   * 2026-12-07（新增并入）：云端拉取状态。
+   * 首屏的 list=[] 既可能是「还没拉完」也可能是「拉取失败」——两种都不是真空。
+   * 只有 pull 已有结论且成功时，才允许出「购物清单还是空的」。
+   */
+  const [pull, setPull] = useState<SyncPullState>(() => getSyncPullState());
+  useEffect(() => subscribeSyncPullState(setPull), []);
   const [name, setName] = useState('');
   const [targetPrice, setTargetPrice] = useState('');
   /** 2026-12-07 B5：添加忙态。连点两次不能写两条同名商品。 */
@@ -273,7 +286,12 @@ function ShoppingPage() {
       success: async (res) => {
         if (res.confirm) {
           const done = await apiShoppingRemove(id);
-          if (done) setList((prev) => prev.filter((it) => it.id !== id));
+          if (done) {
+            setList((prev) => prev.filter((it) => it.id !== id));
+          } else {
+            // 2026-12-07（新增并入 · A3）：删除失败必须提示，不能点完什么都不发生
+            Taro.showToast({ title: t('common.saveFailed'), icon: 'none' });
+          }
         }
       }
     });
@@ -725,10 +743,23 @@ function ShoppingPage() {
         </View>
 
         {list.length === 0 ? (
-          loadFailed ? (
+          // 三态顺序不能反：加载中 → 失败（可重试）→ 真空。
+          // 2026-12-07 新增并入：断云时 callFunction 静默回退本地空数组，
+          // 若不看 pull 状态，这一屏就是「购物清单还是空的」（用户以为数据被清空）。
+          !pull.settled ? (    // 只认首轮：后续轮询不把空清单闪成加载态
+            <EmptyState icon='⏳' title={t('shopping.syncingTitle')} hint={t('shopping.syncingHint')} />
+          ) : loadFailed || pull.status === 'failed' ? (
             // 加载失败 ≠ 空清单：文案必须说清是「没读到」而不是「没有」，否则用户
             // 会以为自己清单被清空了（2026-10-24 审计，铁律「不静默失败」）
-            <EmptyState icon='⚠️' title={t('shopping.loadFailTitle')} hint={t('shopping.loadFailHint')} />
+            <EmptyState
+              icon='⚠️'
+              title={t('shopping.loadFailTitle')}
+              hint={t('shopping.loadFailHint')}
+              action={t('common.retry')}
+              onAction={() => {
+                void retryPull().then(() => load());
+              }}
+            />
           ) : (
             <EmptyState icon='🛒' title={t('shopping.emptyTitle')} hint={t('shopping.emptyHint')} />
           )

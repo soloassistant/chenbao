@@ -907,6 +907,47 @@ function writeConfirm(confirm: Record<string, string>) {
 let conflictCache: SyncConflict[] = readConflictsFromStorage();
 const conflictListeners = new Set<(list: SyncConflict[]) => void>();
 
+/**
+ * 2026-12-07（新增并入 · 云端失败被显示成空数据）：
+ * 最近一次「拉取云端」的状态，供页面区分「加载中 / 拉取失败 / 真的空」。
+ *
+ * 为什么必须暴露：H5 的日程/购物页读的是本机缓存，云端拉取失败时本地就是空数组，
+ * 页面此前无法区分「还没有数据」和「没取到数据」——于是断网时显示「这一天没有安排」
+ * 「清单还是空的」，用户以为数据被清空。
+ */
+export interface SyncPullState {
+  status: 'idle' | 'running' | 'ok' | 'failed' | 'skipped';
+  /** 第一次拉取是否已有结论（页面用它决定「加载中」还是「空态」） */
+  settled: boolean;
+  at: number;
+  reason?: string;
+}
+let pullState: SyncPullState = { status: 'idle', settled: false, at: 0 };
+const pullListeners = new Set<(state: SyncPullState) => void>();
+function setPullState(patch: Partial<SyncPullState>): void {
+  pullState = { ...pullState, ...patch, at: Date.now() };
+  const snapshot = { ...pullState };
+  pullListeners.forEach((cb) => {
+    try {
+      cb(snapshot);
+    } catch (err) {
+      console.warn('[cloudSync] pull listener failed:', err);
+    }
+  });
+}
+export function getSyncPullState(): SyncPullState {
+  return { ...pullState };
+}
+export function subscribeSyncPullState(cb: (state: SyncPullState) => void): () => void {
+  pullListeners.add(cb);
+  cb({ ...pullState });
+  return () => pullListeners.delete(cb);
+}
+/** 页面「重试」入口：重跑一轮拉取（不重置熔断/不重登） */
+export async function retryPull(): Promise<void> {
+  await pullRemote();
+}
+
 function readConflictsFromStorage(): SyncConflict[] {
   const raw = rawGetJSON<unknown>(CONFLICT_KEY, []);
   if (!Array.isArray(raw)) return [];
@@ -1712,27 +1753,45 @@ function timeFieldOf(spec: MergeSpec, conflictId: string): string {
  * 未登录 → 直接返回（不是故障）；拉取失败 → warn 一次，本地数据不受影响。
  */
 async function pullRemote(): Promise<void> {
-  if (syncDisabled) return; // 熔断后停的是「整个跨设备同步」：缺表/缺策略不会自愈，拉取每次都会同样失败
+  if (syncDisabled) {
+    // 熔断：不是「空数据」，而是同步整体不可用（页面应显示失败/重试，而不是空态）
+    setPullState({ status: 'failed', settled: true, reason: 'sync-disabled' });
+    return; // 熔断后停的是「整个跨设备同步」：缺表/缺策略不会自愈，拉取每次都会同样失败
+  }
   if (pulling) return;
   pulling = true;
+  setPullState({ status: 'running' });
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), PULL_TIMEOUT_MS);
+  /** 本轮结论：只在这里统一落状态，避免十几个 return 各写一套 */
+  let outcome: { status: 'ok' | 'failed' | 'skipped'; reason?: string } = { status: 'ok' };
   try {
     const sessionOwner = (await getSession())?.user?.id || null;
-    if (!sessionOwner) return; // 未登录：无云端数据可拉
+    if (!sessionOwner) {
+      // 未登录：没有云端数据可拉，页面不该显示「拉取失败」
+      outcome = { status: 'skipped', reason: 'no-session' };
+      return;
+    }
     // 缺陷 B1：拉取前校验归属；若本机还挂着旧账号数据（隔离未完成），绝不能把新账号的
     // 远端数据写进同一个本地命名空间，否则旧数据会被「新数据」混着展示、甚至反推回新账号。
     if (ownerMismatch(sessionOwner)) {
       console.error('[cloudSync] pull aborted: 本机数据归属与当前会话不一致');
+      outcome = { status: 'failed', reason: 'owner-mismatch' };
       return;
     }
     // 2026-11-05（PR-3）：先拿版本，没有更新的行就不拉 value —— 打开态每 30 秒拉一次时，
     // 全量 value（browseHistory / sportRuns / ai-memory 可达数百 KB）省下来，只有 key+ts 的往返。
     const versions = await kvGetVersions(controller.signal);
-    if (versions === null) return; // 真故障，kvGetVersions 内已 warn
-    if (!hasNewerRemote(versions, readMeta())) return; // 远端没有更新：本轮无需全量拉
+    if (versions === null) {
+      outcome = { status: 'failed', reason: 'network' };
+      return; // 真故障，kvGetVersions 内已 warn
+    }
+    if (!hasNewerRemote(versions, readMeta())) return; // 远端没有更新（= 成功）
     const rows = await kvGetAll(controller.signal);
-    if (rows === null) return; // 真故障，kvGetAll 内已 warn
+    if (rows === null) {
+      outcome = { status: 'failed', reason: 'network' };
+      return; // 真故障，kvGetAll 内已 warn
+    }
     const afterOwner = (await getSession())?.user?.id || null;
     if (afterOwner !== sessionOwner) {
       console.error('[cloudSync] pull aborted: 会话账号在拉取过程中变化（', sessionOwner, '→', afterOwner, '）');
@@ -1741,11 +1800,13 @@ async function pullRemote(): Promise<void> {
     const restored = applyRemoteData(rows);
     if (restored) console.info('[cloudSync] restored', restored, 'keys from cloud');
   } catch (err) {
-    // 网络失败 / 超时中止：有意静默降级（本地数据不受影响），warn 一次便于排查。
+    // 网络失败 / 超时中止：本地数据不受影响，但页面必须知道这一轮没取到
     console.warn('[cloudSync] pull failed:', err);
+    outcome = { status: 'failed', reason: 'network' };
   } finally {
     clearTimeout(timer);
     pulling = false;
+    setPullState({ status: outcome.status, settled: true, reason: outcome.reason });
   }
 }
 

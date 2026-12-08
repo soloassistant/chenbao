@@ -17,6 +17,8 @@ import { useT, type LangKey } from '@/store/language';
 import { disabledAttr } from '@/utils/buttonDisabled';
 import { createQuestionBankRepo } from '@/data/questionBankRepo';
 import { importQuestionBank, type ImportDuplicate, type ImportProgress, type ImportResult } from '@/data/questionBankImport';
+import { openShellTarget } from '@/utils/shellRedirect';
+import ShellOpening from '@/components/ShellOpening';
 import styles from '../questionBank/shared.module.scss';
 
 const isWeapp = process.env.TARO_ENV === 'weapp';
@@ -242,14 +244,12 @@ export function QuestionBankImportView({ onImported }: { onImported?: () => void
   );
 }
 
-/** 兼容壳：旧路由 → questionBank?view=import（v4 IA M-4） */
+/** 兼容壳：旧路由 → questionBank?view=import（v4 IA M-4）
+ *  2026-12-07 C1：直链进入用 reLaunch，站内进入仍 redirectTo；先给占位，不闪空白。 */
 export default function QuestionBankImportPage() {
   useEffect(() => {
-    Taro.redirectTo({ url: '/pages/questionBank/index?view=import' }).catch((err) => {
-      console.warn('[QuestionBankImport] redirect to questionBank failed:', err);
-      Taro.reLaunch({ url: '/pages/briefing/index' }).catch(() => {});
-    });
+    openShellTarget('/pages/questionBank/index?view=import');
   }, []);
 
-  return <View />;
+  return <ShellOpening />;
 }

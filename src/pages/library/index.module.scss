@@ -180,6 +180,38 @@
     color: $color-text-tertiary;
   }
 
+/* B4：首屏读失败常驻行 —— 与"今天真的没资讯"分开，且自带重试 */
+.loadErrorRow {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  margin: 0 $page-padding $spacing-sm;
+  padding: $spacing-sm $spacing-md;
+  border: 1rpx solid #f5c2c0;
+  border-radius: $radius-md;
+  background: #fff4f3;
+  cursor: pointer;
+}
+
+.loadErrorIcon {
+  font-size: $font-size-md;
+  line-height: 1;
+}
+
+.loadErrorText {
+  flex: 1;
+  min-width: 0;
+  font-size: $font-size-sm;
+  color: $color-error-strong;
+}
+
+.loadErrorRetry {
+  flex: 0 0 auto;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-medium;
+  color: $color-primary-strong;
+}
+
 /* 2026-11-03（J3）：桌面阅读列与右侧辅助栏。
    手机/平板（<1024）保持单列原样，辅助栏不渲染（display:none）。 */
 .contentRow {
@@ -611,6 +643,145 @@
   margin-left: $spacing-xs;
   color: $color-text-tertiary;
   font-size: 32rpx;
+}
+
+/* B12：收藏卡 ⋯ 菜单与详情弹层 */
+.favMenuBtn {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44PX;
+  min-height: 44PX;
+  color: $color-text-tertiary;
+  font-size: 32rpx;
+}
+
+.favMenu {
+  display: flex;
+  gap: $spacing-md;
+  padding: $spacing-xs 0 $spacing-sm;
+  margin-bottom: $spacing-xs;
+  border-bottom: 1rpx solid $color-divider;
+}
+
+.favMenuItem {
+  font-size: $font-size-sm;
+  color: $color-primary-strong;
+  padding: 6rpx 0;
+}
+
+.favFilterNote {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  margin: 0 $page-padding $spacing-sm;
+  padding: $spacing-xs $spacing-sm;
+  border-radius: $radius-sm;
+  background: $color-bg-hover;
+}
+
+.favFilterText {
+  flex: 1;
+  min-width: 0;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+  @include text-ellipsis;
+}
+
+.favFilterClear {
+  flex: none;
+  font-size: $font-size-xs;
+  color: $color-primary-strong;
+  padding: 6rpx 0;
+}
+
+.favMask {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(0, 0, 0, 0.42);
+}
+
+.favSheet {
+  width: 100%;
+  max-height: 78vh;
+  display: flex;
+  flex-direction: column;
+  padding: $spacing-lg $page-padding calc(#{$spacing-lg} + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  background: $color-bg-card;
+  border-radius: $radius-xl $radius-xl 0 0;
+}
+
+.favSheetHead {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-sm;
+  margin-bottom: $spacing-sm;
+}
+
+.favSheetTitle {
+  flex: 1;
+  min-width: 0;
+  font-size: $font-size-lg;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+  line-height: $line-height-tight;
+}
+
+.favSheetClose {
+  flex: none;
+  min-width: 44PX;
+  min-height: 44PX;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: $color-text-tertiary;
+  font-size: $font-size-lg;
+}
+
+.favSheetBody {
+  flex: 1;
+  min-height: 0;
+  max-height: 48vh;
+}
+
+.favSheetSummary {
+  display: block;
+  font-size: $font-size-md;
+  line-height: $line-height-loose;
+  color: $color-text-secondary;
+  white-space: pre-wrap;
+}
+
+.favSheetActions {
+  display: flex;
+  gap: $spacing-md;
+  margin-top: $spacing-md;
+}
+
+.favSheetAction,
+.favSheetActionPrimary {
+  flex: 1;
+  min-height: 44PX;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: $radius-button;
+  font-size: $font-size-md;
+}
+
+.favSheetAction {
+  border: 1rpx solid $color-card-border;
+  color: $color-text-secondary;
+}
+
+.favSheetActionPrimary {
+  background: $color-brand-solid;
+  color: #fff;
 }
 
 .summary {

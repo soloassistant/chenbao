@@ -115,15 +115,31 @@ export function readPlan(): DailyPlan {
  *      删除这一事实必须能同步过去，否则另一端会把它复活。
  *      读侧（readPlan）过滤墓碑 ⇒ 界面完全不受影响。
  */
-export function writePlan(plan: DailyPlan) {
+export function writePlan(plan: DailyPlan): boolean {
   try {
     const prev = readRawPlan();
     Taro.setStorageSync(PLAN_KEY, {
       events: mergeRecords(prev.events, plan.events ?? []),
       todos: mergeRecords(prev.todos, plan.todos ?? [])
     });
+    // 2026-12-07 B3：写盘结果必须回给调用方。此前本函数吞掉异常，
+    // 旅行页/收件箱在写入失败时仍然弹「已写入日历」—— 假成功比报错更伤信任。
+    // 回读校验一次：setStorageSync 在某些实现下不抛错但也没落盘。
+    // 逐 id 比对（墓碑不算条目），不能只比长度 —— 删空时长度比较会给出假阳性。
+    const back = Taro.getStorageSync(PLAN_KEY) as { events?: unknown[] } | '';
+    if (!back || typeof back !== 'object') return false;
+    const backIds = new Set(
+      (Array.isArray(back.events) ? back.events : [])
+        .filter((e) => !isTombstone(e))
+        .map((e) => idOf(e))
+        .filter((id): id is string => !!id)
+    );
+    const wantIds = (plan.events ?? []).map((e) => e.id).filter((id): id is string => !!id);
+    if (wantIds.length !== backIds.size) return false;
+    return wantIds.every((id) => backIds.has(id));
   } catch (err) {
-    console.warn('[mock:dailyPlan] write failed:', err);
+    console.error('[mock:dailyPlan] write failed:', err);
+    return false;
   }
 }
 

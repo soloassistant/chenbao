@@ -24,6 +24,11 @@
   min-width: 0;
 }
 
+/* B6：收件箱入口 —— 与 🔍/🔄 同尺寸同视觉，但用独立类名（门禁按类名区分头部动作） */
+.inboxButton {
+  @extend .searchButton;
+}
+
 .searchButton {
   @include button-reset;
   // U-03：37×37 低于 44px 触控下限，提到 88rpx（44px）

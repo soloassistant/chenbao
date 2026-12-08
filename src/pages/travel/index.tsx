@@ -106,6 +106,8 @@ export default function TravelPage() {
   const [weatherAt, setWeatherAt] = useState('');
   const [checkedByDest, setCheckedByDest] = useState<ChecklistState>({});
   const [startDate, setStartDate] = useState(() => defaultStartDate(now.getMonth() + 1));
+  /** C5：结论卡里的「未核实清单」就地展开（原来是页面最底部一段，和数字分离） */
+  const [verifyOpen, setVerifyOpen] = useState(false);
 
   const recs = useMemo(
     () => recommendDestinations(TRAVEL_DESTINATIONS, month, interests, 3),
@@ -197,6 +199,16 @@ export default function TravelPage() {
       Taro.showToast({ title: t('travel.dateInvalid'), icon: 'none' });
       return;
     }
+    // 2026-12-07 C5：所选月份与出发日期必须一致。
+    // 改前选 7 月、出发日期留在 12 月也能写入 —— 日历里多出一段"明年才出发的 7 月行程"。
+    if (start.getMonth() + 1 !== month) {
+      Taro.showToast({
+        title: t('travel.monthDateMismatch', { month, date: startDate }),
+        icon: 'none',
+        duration: 2600
+      });
+      return;
+    }
     const plan = readPlan();
     const budgetNote = budget
       ? `｜${t('travel.conclusionBudget')} ¥${budget.total} (${t('travel.budgetPerPerson')} ¥${budget.perPerson})`
@@ -220,7 +232,13 @@ export default function TravelPage() {
     for (const i of addIdx) {
       plan.events.push({ ...drafts[i], id: nextId('evt'), createTime });
     }
-    writePlan(plan);
+    // 2026-12-07 B3：写入结果必须回读。改前 writePlan 吞异常，写失败仍弹「已写入日历」，
+    // 用户回头在日历里找不到，只会以为是自己记错了。
+    const wrote = writePlan(plan);
+    if (!wrote) {
+      Taro.showToast({ title: t('common.saveFailed'), icon: 'none', duration: 2600 });
+      return;
+    }
     if (skipped > 0) {
       Taro.showToast({
         title: t('travel.addedToastSkipped', { n: addIdx.length, m: skipped }),
@@ -229,7 +247,7 @@ export default function TravelPage() {
     } else {
       Taro.showToast({ title: t('travel.addedToast', { n: addIdx.length }), icon: 'success' });
     }
-  }, [plans, selected, budget, t, pick, startDate]);
+  }, [plans, selected, budget, t, pick, startDate, month]);
 
   const handleCopy = useCallback(() => {
     if (!selected || !budget) return;
@@ -267,7 +285,12 @@ export default function TravelPage() {
       {/* ① 结论先行：先把结论给出来，再给参数与明细。 */}
       {selected && budget ? (
         <View className={styles.conclusion}>
-          <Text className={styles.conclusionLabel}>{t('travel.conclusionLabel')}</Text>
+          <View className={styles.conclusionHead}>
+            <Text className={styles.conclusionLabel}>{t('travel.conclusionLabel')}</Text>
+            {/* 2026-12-07 C5：结论卡的数字随参数即时重算 —— 必须标明「基于当前参数」，
+                否则用户改完档位/人数，看到金额变了却不知道是按新参数还是旧参数算的。 */}
+            <Text className={styles.conclusionParams}>{t('travel.basedOnParams')}</Text>
+          </View>
           <Text className={styles.conclusionTitle}>
             {pick(selected.name, selected.nameEn)} · {pick(selected.region, selected.regionEn)}
           </Text>
@@ -300,10 +323,24 @@ export default function TravelPage() {
           </View>
           <View className={styles.conclusionRow}>
             <Text className={styles.conclusionKey}>{t('travel.conclusionVerify')}</Text>
-            <Text className={styles.conclusionValue}>
+            {/* C5：点数不再只给一个数字 —— 就地展开清单，不用滚到页面最底部找。 */}
+            <Text
+              className={`${styles.conclusionValue} ${styles.conclusionVerifyToggle}`}
+              onClick={() => setVerifyOpen((v) => !v)}
+            >
               {t('travel.unverifiedCount', { n: UNVERIFIED_ITEMS.length })}
+              {verifyOpen ? ' ▾' : ' ›'}
             </Text>
           </View>
+          {verifyOpen ? (
+            <View className={styles.verifyList}>
+              {UNVERIFIED_ITEMS.map((item) => (
+                <Text key={item.en} className={styles.verifyLine}>
+                  · {pick(item.zh, item.en)}
+                </Text>
+              ))}
+            </View>
+          ) : null}
           {/* 2026-11-20 合并 WorkBuddy 版：把「行程是规则生成的、不含票价等易变信息」写进结论卡。
               之前只有「金额是估算」这一句，读者仍可能把逐日行程当成实时攻略。 */}
           <Text className={styles.conclusionNote}>{t('travel.disclaimer')}</Text>

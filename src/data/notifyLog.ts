@@ -25,6 +25,9 @@ export interface NotifyEntry {
   title: string;
   desc: string;
   at: number;
+  /** 2026-12-07 C3：已读时刻（epoch ms）。缺省 = 未读。
+   *  通知页此前只能看，没有已读/清空语义 —— 用户无法把处理过的条目收起来。 */
+  readAt?: number;
 }
 
 function readRaw(): NotifyEntry[] {
@@ -78,6 +81,37 @@ export function listNotify(now = Date.now()): NotifyEntry[] {
 
 export function clearNotify(): void {
   writeRaw([]);
+}
+
+/** 2026-12-07 C3：全部标为已读。返回 false = 写盘失败（页面必须如实提示，不能把没存上说成已读）。 */
+export function markAllNotifyRead(now = Date.now()): boolean {
+  const list = readRaw();
+  if (list.length === 0) return true;
+  const next = list.map((e) => (e.readAt ? e : { ...e, readAt: now }));
+  try {
+    Taro.setStorageSync(NOTIFY_KEY, next.slice(0, MAX_ENTRIES));
+    return true;
+  } catch (err) {
+    console.error('[notify] mark read failed:', err);
+    return false;
+  }
+}
+
+/** 未读条数（页面头部角标用；只统计近 30 天，与列表口径一致） */
+export function countNotifyUnread(now = Date.now()): number {
+  return listNotify(now).filter((e) => !e.readAt).length;
+}
+
+/** 2026-12-07 C3：清空。返回 false = 写盘失败。 */
+export function clearNotifyChecked(): boolean {
+  try {
+    Taro.setStorageSync(NOTIFY_KEY, []);
+    const back = Taro.getStorageSync(NOTIFY_KEY);
+    return Array.isArray(back) && back.length === 0;
+  } catch (err) {
+    console.error('[notify] clear failed:', err);
+    return false;
+  }
 }
 
 export interface NotifyGroup {

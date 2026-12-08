@@ -124,6 +124,26 @@ function SyncConflictHint() {
     return acc;
   }, {});
 
+  /** B10：跳到冲突所在页面（只到模块，不做条目定位 —— 冲突项可能已被另一处改过）。 */
+  const jumpFor = (key: string) => {
+    const mod = moduleOf(key);
+    const tab = mod === 'library' ? '/pages/library/index' : mod === 'learn' ? '/pages/learn/index' : null;
+    const page =
+      mod === 'plan' ? '/pages/calendar/index'
+      : mod === 'ledger' ? '/pages/ledger/index'
+      : mod === 'shopping' ? '/pages/shopping/index'
+      : null;
+    const go = tab
+      ? Taro.switchTab({ url: tab })
+      : page
+        ? Taro.navigateTo({ url: page })
+        : Taro.switchTab({ url: '/pages/mine/index' });
+    go.catch((err) => {
+      console.error('[SyncConflictHint] jump failed:', err);
+      Taro.showToast({ title: t('syncConflict.jumpFailed'), icon: 'none' });
+    });
+  };
+
   const handleResolveAll = async () => {
     // 45 个键换设备时可能一次冒出十几条；逐条点不现实。
     // 「较新者为准」= 每条各自比 remoteTs/localTs，而不是一刀切用云端。
@@ -239,6 +259,11 @@ function SyncConflictHint() {
                       <Text className={styles.itemSummary} aria-label={remoteText}>{remoteText}</Text>
                     </View>
                     <View className={styles.itemActions}>
+                      {/* B10：冲突条目要能跳回它所在的页面 —— 只告诉"哪条打架"却不让去看，
+                          用户无法判断该保留哪边。按键归到宿主页（tab 页只能 switchTab）。 */}
+                      <Text className={styles.action} onClick={() => jumpFor(c.key)}>
+                        {t('syncConflict.goSee')}
+                      </Text>
                       {/* 用 Text 而非 Button：flex 行内的 Button 受 taro-button-core 默认 width:100%
                           影响会挤占兄弟元素（项目既有坑）；文本按钮与 mine 页 linkText 模式一致 */}
                       <Text className={styles.action} onClick={() => void handleResolve(c.key, 'local')}>
