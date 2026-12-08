@@ -261,18 +261,26 @@ export async function runCheckMs(opts) {
   const fetchFn = opts.fetchFn || fetchText;
   const gap = opts.gapMs === undefined ? 800 : opts.gapMs;
   const detail = [];
-  for (const entry of json.papers) {
-    if (gap > 0) await new Promise((r) => setTimeout(r, gap));
-    const ev = await evaluateMs(entry, fetchFn);
-    entry.msHttpStatus = ev.msHttpStatus;
-    entry.msCheckedAt = ev.msCheckedAt;
-    if (ev.msMatch !== 'no-public-ms') {
-      entry.msMatch = ev.msMatch;
-      entry.msSpotCheck = ev.rows;
+  // 有限并发：170 条串行 + 个别站点 25s 超时会把复核拖到半小时（2026-12-08 实测），
+  // 这里默认 3 路；`MS_CONCURRENCY` 可覆盖。只读/写文件语义不变。
+  const conc = Math.max(1, Number(process.env.MS_CONCURRENCY || 3));
+  const queue = [...json.papers];
+  async function worker() {
+    while (queue.length) {
+      const entry = queue.shift();
+      if (gap > 0) await new Promise((r) => setTimeout(r, gap));
+      const ev = await evaluateMs(entry, fetchFn);
+      entry.msHttpStatus = ev.msHttpStatus;
+      entry.msCheckedAt = ev.msCheckedAt;
+      if (ev.msMatch !== 'no-public-ms') {
+        entry.msMatch = ev.msMatch;
+        entry.msSpotCheck = ev.rows;
+      }
+      detail.push({ id: entry.id, msMatch: ev.msMatch, msHttpStatus: ev.msHttpStatus });
+      if (!opts.quiet) console.log(`${ev.msMatch.padEnd(11)} ${String(ev.msHttpStatus).padEnd(4)} ${entry.id}`);
     }
-    detail.push({ id: entry.id, msMatch: ev.msMatch, msHttpStatus: ev.msHttpStatus });
-    if (!opts.quiet) console.log(`${ev.msMatch.padEnd(11)} ${String(ev.msHttpStatus).padEnd(4)} ${entry.id}`);
   }
+  await Promise.all(Array.from({ length: Math.min(conc, queue.length) }, () => worker()));
   const counts = detail.reduce((a, d) => ((a[d.msMatch] = (a[d.msMatch] || 0) + 1), a), {});
   const written = [];
   if (opts.write) {

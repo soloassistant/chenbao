@@ -192,6 +192,36 @@ for (const p of data.papers) {
 }
 push('');
 
+// 第二批：国际卷补探
+const gapsPath = path.join(HERE, 'intl-gaps.json');
+if (fs.existsSync(gapsPath)) {
+  const gaps = JSON.parse(fs.readFileSync(gapsPath, 'utf8')).results;
+  const found = gaps.filter((g) => g.found);
+  const missing = gaps.filter((g) => !g.found);
+  const bySubject = {};
+  for (const g of gaps) {
+    const s = (bySubject[g.subject] = bySubject[g.subject] || { probed: 0, found: 0 });
+    s.probed += 1;
+    if (g.found) s.found += 1;
+  }
+  push('## 五之三、第二批补探（A-Level / IGCSE 缺的科目）');
+  push('');
+  push(`本批：**新探 ${gaps.length} 行、新填 ${found.length} 行、仍缺 ${missing.length} 行**（按 2026→2016）。`);
+  push('');
+  push('| 科目 | 探过 | 命中 |');
+  push('| --- | --- | --- |');
+  for (const [k, v] of Object.entries(bySubject)) push(`| ${k} | ${v.probed} | ${v.found} |`);
+  push('');
+  if (missing.length) {
+    push('仍缺的行（试过的站点见矩阵 triedSources）：');
+    push('');
+    for (const m of missing.slice(0, 20)) push(`- ${m.year} ${m.subject}`);
+    push('');
+  }
+  push('探测站点：Dynamic Papers（QP + MS 页）。PapaCambridge / GCE Guide / XtremePapers / Physics & Maths Tutor 本轮未探，矩阵 gapReason 里写「本轮未探」的行就是这些。');
+  push('');
+}
+
 push('## 六、未核实项（显式，没有用常识补）');
 push('');
 push(`- **满分/时长**：全表 ${data.papers.length} 条里 ${nullScoreAll} 条没有满分、${nullDurAll} 条没有时长；进入列表的 ${listed.length} 条里 ${nullScoreListed} / ${nullDurListed} 条为空（页面显示「未标注」）。原因：源页没有写，按「不许猜」留空。`);

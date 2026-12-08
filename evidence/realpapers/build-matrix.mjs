@@ -14,9 +14,19 @@ const hub = fs.existsSync(path.join(HERE, 'gaokao-year-links.json'))
   ? JSON.parse(fs.readFileSync(path.join(HERE, 'gaokao-year-links.json'), 'utf8'))
   : {};
 
-const TRIED =
-  'GaokaoHub（无答案页：-answer/-daan/-answers 均 404）、jxew.net（只放试题）、21cnjy/学科网（答案在付费文档）、apcentral.collegeboard.org（只有 PDF 列表）';
-const TRIED_MS_INTL = 'Dynamic Papers（已用 _ms_ 页）、PapaCambridge / GCE Guide（本轮未逐一抓取）';
+const TRIED = {
+  gaokao:
+    'GaokaoHub（无答案页：-answer/-daan/-answers 均 404）、jxew.net（只放试题、无答案）、21cnjy/学科网（答案在付费文档）',
+  zhongkao: '中考网（本机不可达）、组卷网（混卷/前端渲染）、21cnjy 资源页（预览无题干）、常州教科研页（只有试题）',
+  igcse: 'Dynamic Papers（QP + MS 页）、PapaCambridge / GCE Guide（本轮未探）',
+  alevel: 'Dynamic Papers（QP + MS 页）、PapaCambridge / GCE Guide（本轮未探）',
+  ap: 'apcentral.collegeboard.org（只有 PDF 列表）、第三方 AP 站（自编练习题，不是真题卷）',
+};
+const TRIED_MS_INTL = 'Dynamic Papers（QP + MS 页）；PapaCambridge / GCE Guide 本轮未探';
+const gapsFile = path.join(HERE, 'intl-gaps.json');
+const intlGaps = fs.existsSync(gapsFile) ? JSON.parse(fs.readFileSync(gapsFile, 'utf8')).results : [];
+const probedKey = new Set(intlGaps.map((r) => r.key));
+const foundKey = new Set(intlGaps.filter((r) => r.found).map((r) => r.key));
 
 const header = [
   'examSystem',
@@ -52,7 +62,7 @@ for (const p of data.papers) {
     p.msMatch === 'no-public-ms' ? 'not-found' : p.msMatch,
     p.msMatch || '',
     p.msMatch === 'no-public-ms' ? p.msNote : '',
-    p.msMatch === 'no-public-ms' ? TRIED : TRIED_MS_INTL,
+    p.msMatch === 'no-public-ms' ? TRIED[p.examSystem] || TRIED.gaokao : TRIED_MS_INTL,
     p.msCheckedAt || p.checkedAt,
   ]);
 }
@@ -82,7 +92,7 @@ for (const y of years) {
       'not-found',
       '',
       hit ? '链接来自 GaokaoHub 年列表，本轮未做 3 题抽查' : 'GaokaoHub 该年列表里没有该科卷页',
-      TRIED,
+      TRIED.gaokao,
       new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
     ]);
   }
@@ -106,6 +116,8 @@ const intl = [
 for (const y of years) {
   for (const [sys, subject, code] of intl) {
     if (have(sys, y, subject)) continue;
+    const key = `${sys}|${subject}|${y}`;
+    const probed = probedKey.has(key);
     rows.push([
       sys,
       y,
@@ -118,14 +130,18 @@ for (const y of years) {
       '',
       'not-found',
       '',
-      '本轮未逐科探该卷号（时间盒）；已核的只有 9709 / 9702 / 0625',
-      'Dynamic Papers（本轮只逐条抓了 9709 / 9702 / 0625）、PapaCambridge / GCE Guide（未抓）',
+      probed
+        ? `已按 Dynamic Papers 逐卷号探过（${code} 的 12/22/32/42 之一），没有可题级核验的页`
+        : '本轮未探（该科目未列入本批探测）',
+      TRIED[sys],
       new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
     ]);
   }
 }
 
 const zkSubjects = ['语文', '数学', '英语', '物理', '化学', '生物'];
+// 本轮真正打开过具体中考页的年份（2019/2020/2021/2025 已入库；2023/2024 探过但没成）
+const zkProbed = new Set([2023, 2024]);
 for (const y of years) {
   for (const subj of zkSubjects) {
     if (have('zhongkao', y, subj)) continue;
@@ -141,8 +157,10 @@ for (const y of years) {
       '',
       'not-found',
       '',
-      '本轮只核到 2019/2020/2021/2025 的语文；其余年份/科目未找到可题级核验的页',
-      '中考网（本机不可达）、组卷网（混卷/前端渲染）、21cnjy 资源页（预览无题干）',
+      zkProbed.has(y)
+        ? '已打开过该年的具体中考页（21cnjy/组卷网），只给预览图或混卷，判未找到'
+        : '本轮未探（该年份没有打开过具体中考页）',
+      TRIED.zhongkao,
       new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
     ]);
   }
@@ -166,7 +184,7 @@ for (const s of apSubjects) {
     'not-found',
     '',
     'College Board 只发布 PDF，页面没有题干；第三方 AP 站是自编练习题',
-    'apcentral.collegeboard.org（200，题块 0）',
+    TRIED.ap,
     new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
   ]);
 }
