@@ -2132,6 +2132,7 @@ export const en: Record<LangKey, string> = {
   'trade.needTarget': 'Enter target price first',
   'trade.slEqualsEntry': 'Stop loss cannot equal entry',
   'trade.invalidPrice': 'Price must be greater than 0',
+  'trade.invalidPriceHint': 'Price is 0 or negative — calculation paused (points / P&L / risk-reward)',
   'trade.sizingRisk': 'Risk % of equity',
   'trade.sizingDist': 'Stop distance (pips)',
   'trade.sizingResult': 'Suggested lots',

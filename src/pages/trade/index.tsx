@@ -1270,7 +1270,7 @@ function TradePage() {
               </View>
             </View>
             {/* 2026-12-08（五项核查 ①）：非法价格（0/负数）不再静默照算 */}
-            {calcInvalidPrice ? <Text className={styles.calcWarn}>{t('trade.invalidPrice')}</Text> : null}
+            {calcInvalidPrice ? <Text className={styles.calcWarn}>{t('trade.invalidPriceHint')}</Text> : null}
             {/* 2026-11-23：A/B/C/D 不能只给字母 —— 阈值不写，用户不知道 D 是「差」还是「不同口径」 */}
             {calcRR !== null ? <Text className={styles.rrHint}>{t('trade.rrGradeHint')}</Text> : null}
           </View>

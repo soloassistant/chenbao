@@ -2235,6 +2235,7 @@ const zh = {
   'trade.needTarget': '需先填目标价',
   'trade.slEqualsEntry': '止损价不能等于开仓价',
   'trade.invalidPrice': '价格必须大于 0',
+  'trade.invalidPriceHint': '价格为 0 或负数，已暂停计算（点数 / 盈亏 / 风险回报比）',
   'trade.sizingRisk': '可亏净值 %',
   'trade.sizingDist': '止损距离（点）',
   'trade.sizingResult': '建议手数',
