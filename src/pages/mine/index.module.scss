@@ -1674,7 +1674,9 @@
   padding: $spacing-sm $spacing-xs;
 
   @media (min-width: 600PX) {
-    grid-template-columns: repeat(7, minmax(0, 1fr));
+    /* 2026-12-08 视觉走查（P1）：入口已从 7 个增到 8 个（新增「通知」），
+       7 列会把第 8 个挤成孤行，右侧整片留白。宽屏按 8 列一行排。 */
+    grid-template-columns: repeat(8, minmax(0, 1fr));
   }
 }
 

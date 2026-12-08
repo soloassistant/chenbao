@@ -137,6 +137,10 @@
 
 .postButton {
   margin: 0;
+  /* 2026-12-08 视觉走查（P0）：Taro Button 默认 width:100%，在 flex 行里把
+     左侧语种胶囊挤成 20px 竖排（「英/语」两行）。按钮按内容定宽、不参与挤压。 */
+  width: auto;
+  flex: 0 0 auto;
   padding: 0 40rpx;
   height: 60rpx;
   line-height: 60rpx;

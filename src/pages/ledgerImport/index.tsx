@@ -536,7 +536,7 @@ function LedgerImportPage() {
             placeholder={t('ledgerImport.sourceName')}
             onInput={(e) => setSourceName(e.detail.value)}
           />
-          <Button className={styles.primaryBtn} disabled={disabledAttr(!sourceName.trim())} onClick={handleGrant}>
+          <Button className={classnames(styles.primaryBtn, styles.grantBtn)} disabled={disabledAttr(!sourceName.trim())} onClick={handleGrant}>
             {t('ledgerImport.grant')}
           </Button>
         </View>

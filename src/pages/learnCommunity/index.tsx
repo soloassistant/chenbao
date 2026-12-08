@@ -189,10 +189,7 @@ function LearnCommunityPage() {
   return (
     <View className={classnames(styles.page, themeModeClass(resolved))}>
         <SubPageHeader fallbackUrl='/pages/learn/index' />
-        {/* 页内回路（2026-11-28 独立复核发现）：
-            SubPageHeader 只在 H5 渲染（weapp 端 return null）⇒ 小程序端这页没有任何回到学习的入口，
-            只能靠系统导航栏返回。挂上「接下来」后两端都有回路，且回路由流程图统一驱动。 */}
-        <FlowNextSteps from='learnCommunity' />
+
       {/* 头部：学习身份 + 成就进度 */}
       <View className={styles.headCard} style={{ background: lang.accent }}>
         <View className={styles.headRow}>
@@ -292,6 +289,10 @@ function LearnCommunityPage() {
           {t(isH5 ? 'community.cloudNoteH5' : 'community.cloudNoteWeapp')}
         </Text>
       </View>
+
+      {/* 2026-12-08 视觉走查（P1）：与其它页一致，「接下来」放在页面末尾。
+          原先挂在页首，用户第一眼看到的是流程图而不是自己的成就。 */}
+      <FlowNextSteps from='learnCommunity' />
     </View>
   );
 }

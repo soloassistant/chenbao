@@ -314,7 +314,9 @@ function LearnWordsPage() {
                   ))}
                 </View>
               ) : null}
-              {wordBook && !finished ? (
+              {/* 2026-12-08 视觉走查（P1）：有词书 Tab 时再渲染一次 current 名称，
+                  同一行出现两遍「核心基础」（截图实测）。只有单本（无 Tab）时才需要名称。 */}
+              {wordBook && !finished && wordBooks.length <= 1 ? (
                 <Text className={styles.wordBookName}>{uiLang === 'en' ? wordBook.nameEn : wordBook.name}</Text>
               ) : null}
             </>

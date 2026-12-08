@@ -622,6 +622,13 @@
   border: 1rpx solid $color-card-border;
 }
 
+/* 2026-12-08 视觉走查（P0）：本区块此前没有左右内边距 —— 「今日学习」贴左边缘、
+   「0 XP」贴右边缘，而下方分段控件/教材卡都是 16px 缩进。用 margin 与其它区块对齐；
+   不改 CTA 的 100% 宽语义（margin 内仍撑满可用宽度）。 */
+.todayPanel {
+  margin: 0 $page-padding;
+}
+
 .todayHead {
   display: flex;
   align-items: center;
@@ -1020,7 +1027,9 @@
 .wordBookRowMeta {
   flex: 1;
   font-size: $font-size-xs;
-  color: $color-text-tertiary;
+  /* 2026-12-08 对比度门禁实测：tertiary #657080 压词书行底色 #f1efec 只有 4.37:1，
+     低于 AA 4.5（正文 11.7px 不适用大字豁免）。改 secondary #4e5969 ≈ 7.3:1。 */
+  color: $color-text-secondary;
   line-height: $line-height-loose;
 }
 
