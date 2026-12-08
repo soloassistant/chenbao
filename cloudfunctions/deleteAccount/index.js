@@ -19,7 +19,6 @@ exports.main = async () => {
   //   briefings  getBriefing（定时 + 首次打开落库）
   //   usage      chat / getUsage / webSearch（LLM 额度账本）
   //   shopping   chat / getBriefing
-  //   orders     createOrder
   //   user_prefs    chat savePrefs / getPrefs
   //   user_affinity chat saveAffinity / getAffinity
   //   newsFeedback  webSearch feedback
@@ -28,14 +27,16 @@ exports.main = async () => {
   //   moderation_failures chat / extract（内容安全失败留证：openid / textHash，2026-11 新增）
   //   history    早期版本遗留，当前无写入点；保留以清理历史存量，集合不存在时忽略
   //
-  // 2026-11-29 补：refund_attempts 也存 openid（退款尝试/审计记录，accepted 状态永久保留），
-  //   改前不在注销清单里 ⇒ 注销后 openid 永久留在退款审计文档。
-  //   它走**独立分支**而不是上面的数组，原因见下方注释（写入形态让静态对齐扫描器看不见它，
-  //   塞进数组会被那条断言判成「写错名字」而假红）。
-  //
-  // 2026-10 补：原清单**漏了 errors**（reportError 会写 openid/page/stack），等于「注销后崩溃
-  // 上报仍留着这个人的身份与页面」。现在由 .tools/verify-cloudfunctions-flow.mjs 的
-  // 「注销清单 ↔ 写入点」静态对齐断言守着：任何按 openid 写入的集合没登记在这里，门禁即红。
+  // ── 刻意**不删除**的集合（2026-12-08，P2-6）─────────────────────────────
+  //   orders          订单/交易记录：法务要求「自交易完成之日起保存不少于 3 年」
+  //                   （docs/legal/07-账号注销与数据删除指引.md 5.1，依《电子商务法》）。
+  //                   改前它在删除清单里 ⇒ 小程序端注销会销毁交易凭据，退款、对账、
+  //                   司法调查全部失去依据，且与 H5「不删订单」的口径冲突。
+  //   refund_attempts 退款尝试/审计记录（含 accepted 永久凭据）：同属交易审计，
+  //                   随订单一起留存。改前这里有一段按 openid 的 remove —— 已删除。
+  //   ⇒ 两者改为「保留 + 仅客服/服务端可读」，不再随注销删除。
+  //     如果将来法务确认可去标识化，应改为「保留订单号/金额、清除 openid」的更新，
+  //     而不是 remove（remove 会把审计一起毁掉）。
   const collections = [
     'users',
     'events',
@@ -44,7 +45,6 @@ exports.main = async () => {
     'briefings',
     'usage',
     'shopping',
-    'orders',
     'user_prefs',
     'user_affinity',
     'newsFeedback',
@@ -105,62 +105,38 @@ exports.main = async () => {
     }
   }
 
-  // 2026-11-29 补：refund_attempts（退款尝试记录）——改前行为：**不在注销清单里**。
-  //   它由 cloudfunctions/refundOrder/index.js 写入，每条文档带 openid；
-  //   而 status='accepted' 的记录是**永久保留**的退款审计凭据
-  //   （purgeRefundAttempts 只删 180 天前的 failed，pending 是并发锁永不按龄删）。
-  //   ⇒ 改前：用户注销后，他发起过的每一笔退款（含已成功的）都还带着他的 openid 留在云端，
-  //     与《账号注销与数据删除指引》docs/legal/07 的「删除全部数据」承诺不符。
-  //   改后：按 openid 一并删除本人名下的全部退款尝试记录。
-  //
-  //   ⚠️ 为什么走**独立分支**而不是塞进上面的 collections 数组：
-  //     .tools/verify-cloudfunctions-flow.mjs 的「注销清单 ↔ 写入点」静态对齐断言
-  //     （caseStaticAlignment）是靠扫「collection(X) 后面紧跟 add/set/update，
-  //     且该片段里出现 openid」来判定「这个集合有 openid 写入点」的。
-  //     而 refundOrder 写它的形态是
-  //       db.collection(ATTEMPTS).add({ data: Object.assign({ _id: meta.refundNo }, meta) })
-  //     —— openid 在**调用处**的 meta 里（reserveAttempt({ orderId, openid: OPENID, ... })），
-  //     不在这段代码片段内 ⇒ 扫描器扫不到 refund_attempts ⇒ 把它写进 collections 数组
-  //     会被那条断言判成「写错名字 / 无任何写入点」而**假红**（实测：382/1）。
-  //     独立分支的删除语义与数组里的 remove 完全一致（where({ openid: OPENID }).remove()），
-  //     且「集合不存在」照样按「本来就没有数据可删」跳过。
-    try {
-      const refundRes = await db
-        .collection('refund_attempts')
-        .where({ openid: OPENID })
-        .remove();
-      deleted += (refundRes.stats && refundRes.stats.removed) || 0;
-    } catch (err) {
-      if (isCollectionMissing(err)) {
-        console.info(`[deleteAccount] collection refund_attempts not exists, skipped`);
-      } else {
-        console.error(`[deleteAccount] collection refund_attempts remove FAILED (${(err && err.code) || 'unknown'})`);
-        failed.push('refund_attempts');
-      }
-    }
+  // 2026-12-08（P2-6）：**不再删除 refund_attempts**。
+  //   它是退款审计凭据（status='accepted' 永久保留；pending 是并发锁），与 orders 同属
+  //   交易记录，依法留存不少于 3 年（docs/legal/07 5.1）。改前这里按 openid remove，
+  //   会把「这个人退过哪几笔、退了多少钱」的审计一并销毁 —— 退款纠纷、对账、司法调查
+  //   都会失去依据，而且与 H5「不删订单与支付记录」的口径直接冲突。
+  //   ⇒ 保留，仅客服/服务端可读；不在注销流程里触碰。
+  //   ⚠️ 这也意味着注销后该集合里仍有 openid 原文。这是**法定义务优先于删除请求**的例外，
+  //     已在 docs/legal/07 的「不删除」清单里明确列出，不能靠改代码偷偷绕过。
 
-    // 2026-11-29 补：login_sessions（登录会话记录）。
-    //   该集合**按哈希归属**（`openidHash = sha256(openid) 前 32 位`）—— 落库不存身份标识原文。
-    //   ⇒ 上面那种 `where({ openid: OPENID })` **删不到它** ⇒ 注销后登录记录会残留
-    //      （与《账号注销与数据删除指引》docs/legal/07「删除全部数据」的承诺不符）。
-    //   ⇒ 这里按同一哈希口径删除，且**只删自己的**（哈希由服务端从 OPENID 现算，客户端传不了）。
-    //   改前行为：本集合根本不在注销覆盖范围内。
-    try {
-      const ownerHash = crypto.createHash('sha256').update(String(OPENID)).digest('hex').slice(0, 32);
-      const sessionRes = await db
-        .collection('login_sessions')
-        .where({ openidHash: ownerHash })
-        .remove();
-      deleted += (sessionRes.stats && sessionRes.stats.removed) || 0;
-    } catch (err) {
-      if (isCollectionMissing(err)) {
-        // 集合还没在控制台建（2026-11-29 新增）⇒ 「本来就没有数据可删」⇒ 不算失败。
-        console.info(`[deleteAccount] collection login_sessions not exists, skipped`);
-      } else {
-        console.error(`[deleteAccount] collection login_sessions remove FAILED (${(err && err.code) || 'unknown'})`);
-        failed.push('login_sessions');
-      }
+  // 2026-11-29 补：login_sessions（登录会话记录）。
+  //   该集合**按哈希归属**（`openidHash = sha256(openid) 前 32 位`）—— 落库不存身份标识原文。
+  //   ⇒ 上面那种 `where({ openid: OPENID })` **删不到它** ⇒ 注销后登录记录会残留
+  //      （与《账号注销与数据删除指引》docs/legal/07「删除全部数据」的承诺不符）。
+  //   ⇒ 这里按同一哈希口径删除，且**只删自己的**（哈希由服务端从 OPENID 现算，客户端传不了）。
+  //   改前行为：本集合根本不在注销覆盖范围内。
+  //   ⚠️ 登录会话记录不属于「交易记录」，无留存义务 ⇒ 仍然删除。
+  try {
+    const ownerHash = crypto.createHash('sha256').update(String(OPENID)).digest('hex').slice(0, 32);
+    const sessionRes = await db
+      .collection('login_sessions')
+      .where({ openidHash: ownerHash })
+      .remove();
+    deleted += (sessionRes.stats && sessionRes.stats.removed) || 0;
+  } catch (err) {
+    if (isCollectionMissing(err)) {
+      // 集合还没在控制台建（2026-11-29 新增）⇒ 「本来就没有数据可删」⇒ 不算失败。
+      console.info(`[deleteAccount] collection login_sessions not exists, skipped`);
+    } else {
+      console.error(`[deleteAccount] collection login_sessions remove FAILED (${(err && err.code) || 'unknown'})`);
+      failed.push('login_sessions');
     }
+  }
 
 
   // 2026-11-19：OpenID 是用户标识，绝不进日志。只留尾 4 位用于把同一请求的多行日志串起来，
