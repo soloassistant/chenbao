@@ -181,6 +181,57 @@ assert(
   'app_secrets 的密钥可被改写/删除 ⇒ 已发放订单的验签凭据失效'
 );
 
+/* ═══════════════════ 5b. 授权表必须开 RLS（自动发现，别再手抄清单） ═══════════════════
+ *
+ * 2026-12-08（P1-2 回归）：上面的 M10 是一份**手抄的四表清单**，它保证不了
+ * 「别的表被授权时也开了 RLS」。实际就漏了 `admin_actions`：
+ *   v10:64 / v13:51 都 `GRANT SELECT ... TO authenticated`，v10:65 / v13:53 都建了
+ *   `USING (is_app_admin())` 策略，但**全仓没有 ENABLE ROW LEVEL SECURITY**
+ *   ⇒ RLS 关闭时策略完全不生效 ⇒ 任何已登录用户都能读全部审计行
+ *   （actor / target / payload：管理员 uid、被操作用户 uid、订单号、人工开通原因）。
+ *
+ * 所以判据改成「从 SQL 里**自动发现**授了 SELECT 的表」，再要求每张都在
+ * （任意版本化迁移里）开过 RLS。手抄清单一漏，这条仍然抓得到。
+ */
+const CLIENT_ROLES = ['authenticated', 'anon', 'public'];
+const grantedSelect = new Map(); // table -> 授权出现在哪些文件
+const rlsEnabled = new Set();
+for (const f of versionedSqlFiles) {
+  const code = stripSqlComments(fs.readFileSync(path.join(sqlDir, f), 'utf8'));
+  // GRANT SELECT[, ...] ON TABLE [public.]x TO <roles>;
+  for (const m of code.matchAll(
+    /GRANT\s+([A-Za-z\s,]+?)\s+ON\s+TABLE\s+(?:public\.)?([A-Za-z_]\w*)\s+TO\s+([^;]+);/gi
+  )) {
+    const privs = m[1].toUpperCase().split(',').map((s) => s.trim());
+    const roles = m[3].split(',').map((s) => s.trim().toLowerCase());
+    if (!privs.includes('SELECT') && !privs.includes('ALL')) continue;
+    if (!roles.some((r) => CLIENT_ROLES.includes(r))) continue; // 只授 service_role 不算
+    const t = m[2].toLowerCase();
+    grantedSelect.set(t, [...(grantedSelect.get(t) || []), f]);
+  }
+  // ALTER TABLE [ONLY] [public.]x ENABLE ROW LEVEL SECURITY;
+  for (const m of code.matchAll(
+    /ALTER\s+TABLE\s+(?:ONLY\s+)?(?:public\.)?([A-Za-z_]\w*)\s+ENABLE\s+ROW\s+LEVEL\s+SECURITY/gi
+  )) {
+    rlsEnabled.add(m[1].toLowerCase());
+  }
+}
+const missingRls = [...grantedSelect.keys()].filter((t) => !rlsEnabled.has(t));
+assert(
+  'M11b 判据本身不是瞎的：自动发现结果里必须有 orders / feedback / admin_actions 三张授权表',
+  ['orders', 'feedback', 'admin_actions'].every((t) => grantedSelect.has(t)),
+  `发现 ${grantedSelect.size} 张授权表：${[...grantedSelect.keys()].sort().join('、')}`
+);
+assert(
+  'M11c 授了 SELECT 给 authenticated/anon 的表都必须开 RLS（没开 = 策略不生效 = 授权即全表开放）',
+  grantedSelect.size > 0 && missingRls.length === 0,
+  missingRls.length
+    ? `缺 ENABLE ROW LEVEL SECURITY：${missingRls
+        .map((t) => `${t}（授权见 ${[...new Set(grantedSelect.get(t))].join('、')}）`)
+        .join('；')}`
+    : `${grantedSelect.size} 张授权表全部开了 RLS`
+);
+
 /* ═══════════════════ 6. student_* ═══════════════════ */
 needAll(v12, 'M12 student_profiles 补 UNIQUE(owner_id)（幂等：先判存在再建）+ 三张表收回 PUBLIC/anon', [
   ['UNIQUE 判定块（DO $$ ... $$）', /DO\s+\$do\$\s*[\s\S]*?UNIQUE\s*\(\s*owner_id\s*\)\s*;/i],
