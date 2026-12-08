@@ -1563,9 +1563,11 @@ function MinePage() {
               : t('mine.subStatusNone')}
           </Text>
           <Text className={styles.subBarMeta}>
-            {usage && usage.voiceQuota > 0
-              ? t('mine.quotaShort', { used: usage.voiceUsed, quota: usage.voiceQuota })
-              : t('mine.quotaUnlimited')}
+            {usage?.unknown
+              ? t('mine.quotaUnknown')
+              : usage && usage.voiceQuota > 0
+                ? t('mine.quotaShort', { used: usage.voiceUsed, quota: usage.voiceQuota })
+                : t('mine.quotaUnlimited')}
           </Text>
         </View>
         {/* 免费版用户的按钮不能写「管理订阅」——没有订阅可管理，点了只会进一个推销页。

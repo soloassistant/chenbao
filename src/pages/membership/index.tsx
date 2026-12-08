@@ -443,12 +443,8 @@ function MembershipPage() {
         // —— 已付款：走核销，把权益真正落到服务端 ——
         const claimed = await claimH5Order(orderId);
         if (cancelled) return;
-        if (claimed.state === 'legacy-order') {
-          // 409 里的 legacy-order：老账本缺 owner 绑定，网关签不出有效凭证。
-          // 不能和「拿不到付款凭证」共用一句 toast —— 那会让用户以为钱丢了（P2-3）。
-          setH5ClaimIssue(t('mine.h5payLegacyOrder', { orderId }));
-        } else if (claimed.state !== 'ok') {
-          // 拿不到凭证（网关未配 secret / 未付 / 超时）
+        if (claimed.state !== 'ok') {
+          // 拿不到凭证（网关未配 secret / 未付 / 老订单缺账号绑定 / 超时）
           Taro.showToast({ title: t('mine.h5payClaimFailed'), icon: 'none', duration: 3600 });
         } else {
           const redeemed = await recordPaidOrder(claimed.claim);

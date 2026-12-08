@@ -140,6 +140,12 @@ exports.main = async (event) => {
     if (action === 'getLockedPrice') {
       return { code: -1, message: 'getUsage failed', degraded: true, data: { lockedPrice: null } };
     }
-    return fallback;
+    // 裸业务体的失败**也必须带 code**（2026-12-08，P1-5）。
+    //   前端解包器 src/services/cloud.ts:761-768 只认 `code`：没有 code 的响应会被
+    //   **原样当成成功**返回 ⇒ 本文件上面的降级体（voiceUsed:0 / quota:20）被渲染成
+    //   「本月 0/20」，与「一次都没用」无法区分 —— 正是 getUsage:117-122 自述要避免的。
+    //   带 code:-1 后 cloud.ts 会抛错，apiGetUsage 据此降级为显式 unknown，
+    //   页面显示「未知」而不是编一个 0。
+    return { code: -1, message: 'getUsage failed', degraded: true, data: fallback };
   }
 };
