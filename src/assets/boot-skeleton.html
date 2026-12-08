@@ -59,6 +59,17 @@
       #boot-skeleton .bs-fail { display: none; font-size: 13px; line-height: 1.6; text-align: center; padding: 0 32px; color: #a3231a; }
       #boot-skeleton.is-fail .bs-fail { display: block; }
       #boot-skeleton.is-fail .bs-bar { display: none; }
+      /* 访问链接失效：8s 无进展时探到一个渲染必需资源被 4xx 拒（平台分享链接闸门 403 /
+         产物与 HTML 不同版 404）。这时候说「网络断了」是撒谎 —— 用户会一直重连 WiFi。
+         必须排在 is-slow / is-stall / is-fail 之后，才能盖掉那些「网络」类文案。 */
+      #boot-skeleton .bs-gone { display: none; font-size: 13px; line-height: 1.7; text-align: center; padding: 0 32px; color: #a3231a; }
+      #boot-skeleton.is-gone .bs-gone { display: block; }
+      #boot-skeleton.is-gone .bs-fail,
+      #boot-skeleton.is-gone .bs-stall,
+      #boot-skeleton.is-gone .bs-slow,
+      #boot-skeleton.is-gone .bs-prog,
+      #boot-skeleton.is-gone .bs-bar { display: none; }
+      #boot-skeleton .bs-gone-hint { display: block; margin-top: 6px; opacity: 0.78; font-size: 12px; }
       #boot-skeleton .bs-retry {
         display: none;
         margin-top: 6px;
@@ -71,12 +82,14 @@
       }
       #boot-skeleton.is-slow .bs-retry,
       #boot-skeleton.is-stall .bs-retry,
-      #boot-skeleton.is-fail .bs-retry { display: inline-block; }
+      #boot-skeleton.is-fail .bs-retry,
+      #boot-skeleton.is-gone .bs-retry { display: inline-block; }
       @media (prefers-color-scheme: dark) {
         #boot-skeleton { background: #14110f; color: #ece6dc; }
         #boot-skeleton .bs-bar { background: rgba(236, 230, 220, 0.16); }
         #boot-skeleton .bs-stall { color: #e0a458; }
         #boot-skeleton .bs-fail { color: #ef8a80; }
+        #boot-skeleton .bs-gone { color: #ef8a80; }
       }
       @media (prefers-reduced-motion: reduce) {
         #boot-skeleton .bs-bar::after { animation: none; width: 100%; }
@@ -92,6 +105,17 @@
       <div class="bs-stall">网络似乎卡住了，正在继续等…</div>
       <div class="bs-slow">加载得有点慢。检查一下网络，或者点下面重试。</div>
       <div class="bs-fail">页面始终没能加载出来。多半是网络断了或服务器在抽风，点「重新加载」再试一次。</div>
+      <!--
+        访问链接失效（2026-12-08）：平台「分享链接」闸门下，HTML 带 sharecode 能 200，
+        但它引用的 js/css 不带 sharecode，要靠 HTML 响应里种下的 __wb_rsc cookie 放行；
+        cookie 没落地时这几个渲染必需资源全被 403（响应体是平台的「链接不完整」HTML）。
+        旧文案把这件事说成「网络似乎卡住了 / 网络断了」，用户会一直重连网络 —— 谎报。
+        判据放在 watchdog 里：8s 无进展时对同源一个渲染必需资源探一次，4xx 才切这句。
+      -->
+      <div class="bs-gone">
+        服务器拒绝提供页面文件（<span class="bs-gone-code">HTTP 4xx</span>）—— 不是网速慢，是访问链接本身的问题。
+        <span class="bs-gone-hint">访问链接已失效或需要重新获取：请回到收到这条链接的地方（应用面板 / 聊天记录）重新打开，或向发链接给你的人索取新链接。</span>
+      </div>
       <!--
         重试**必须带 cache-busting 的 query**：网关把卡住的那一次响应缓存下来的话，
         同一个 URL 再请求还是同样的慢/同样的坏。query 换一个 key，强制取新响应。
@@ -112,12 +136,18 @@
       门禁 verify:boot-skeleton 现在会数 id="app" 的出现次数，别再写回来。
     -->
     <script>
-      // 首屏进度 + 状态机（2026-10-30）。
+      // 首屏进度 + 状态机（2026-10-30；2026-12-08 补「访问链接失效」分支）。
       // 为什么要有：2026-10-30 实测线上首屏**最慢挂载 30 秒以上**（网关单请求首字节
       // 长尾 20–31 秒，见 src/index.html 里的说明）。此前骨架只会转圈 + 一句
       // 「正在准备今天的晨报…」，用户既不知道在等什么、也没法判断是不是死了。
       // 现在：用 performance API 报**真实下载进度**，并按「多久没进展 / 等了多久」
-      // 分成三种文案，最后给一个能真正重试（带 cache-busting）的按钮。
+      // 分成几种文案，最后给一个能真正重试（带 cache-busting）的按钮。
+      //
+      // 2026-12-08 补：8s 无进展时**探一次**同源的渲染必需资源。
+      //   4xx ⇒ 服务器明确拒绝（平台分享链接闸门 cookie 没落地 / 产物与 HTML 不同版），
+      //         文案切成「访问链接已失效或需要重新获取」，不再把平台问题说成用户网络问题；
+      //   5xx / 2xx / 3xx / 网络错误 / 超时 ⇒ 保持原来的网络类文案（宁可少断言，不可误报）。
+      //   探测只发一次、异步、不阻塞首屏、不引入任何第三方请求。
       (function () {
         var skel = document.getElementById('boot-skeleton');
         if (!skel) return;
@@ -125,9 +155,16 @@
         // 分母由构建期注入（copy-assets.js 按 dist 里真实的 JS/CSS 体积算），
         // 没注入时为 0 → 只报「已下载 X KB」，不编造一个假分母。
         var TOTAL = parseInt('__BOOT_TOTAL_BYTES__', 10) || 0;
+        // 探测目标同样由构建期注入（dist/index.html 里体积最大的本地 JS/CSS ——
+        // 一定是本次产物里真实存在的文件）。没注入时回落到 DOM 里的 app 分包，再回落 SDK。
+        var PROBE_URL = '__BOOT_PROBE_URL__';
+        var STALL_MS = 8000;
+        var PROBE_TIMEOUT_MS = 4000;
         var started = Date.now();
         var lastBytes = -1;
         var lastChange = started;
+        // 探测状态：'idle' → 'pending' → 'gone'（4xx）| 'net'（探测本身失败）| 'ok'
+        var probeState = 'idle';
 
         function bytesNow() {
           try {
@@ -148,6 +185,74 @@
           if (b >= 1048576) return (b / 1048576).toFixed(1) + ' MB';
           return Math.round(b / 1024) + ' KB';
         }
+        function probeTarget() {
+          if (PROBE_URL && PROBE_URL.indexOf('__') !== 0) return PROBE_URL;
+          var tags = document.querySelectorAll('script[src],link[rel="stylesheet"][href]');
+          for (var i = 0; i < tags.length; i++) {
+            var u = tags[i].getAttribute('src') || tags[i].getAttribute('href');
+            if (u && u.indexOf('/js/app.') >= 0) return u;
+          }
+          return './assets/wb-sdk.js';
+        }
+        function markGone(code) {
+          probeState = 'gone';
+          var codeEl = skel.querySelector('.bs-gone-code');
+          if (codeEl) codeEl.textContent = 'HTTP ' + code;
+          skel.classList.add('is-gone');
+        }
+        // 探一次：HEAD 只要状态码、不下正文；服务器不认 HEAD（405/501）才补一次
+        // Range GET，拿到响应头立刻 abort。任何异常都只记 'net'，不动文案。
+        function probeOnce() {
+          if (probeState !== 'idle') return; // 只探一次
+          if (typeof fetch !== 'function' || typeof AbortController !== 'function') return;
+          probeState = 'pending';
+          var url = probeTarget();
+          var ctrl = new AbortController();
+          var done = false;
+          var timer = setTimeout(function () {
+            if (done) return;
+            done = true;
+            try { ctrl.abort(); } catch (e) {}
+            probeState = 'net'; // 探测超时 ≠ 链接失效
+          }, PROBE_TIMEOUT_MS);
+          function settle(code) {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            if (code >= 400 && code < 500) markGone(code);
+            else probeState = 'ok'; // 2xx/3xx/5xx：服务器有回应，保持网络类文案
+          }
+          function fail() {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            probeState = 'net'; // 网络错误 / 被拦：不知道原因，不指控链接
+          }
+          function viaGet() {
+            return fetch(url, {
+              method: 'GET',
+              cache: 'no-store',
+              credentials: 'same-origin',
+              headers: { Range: 'bytes=0-0' },
+              signal: ctrl.signal
+            }).then(function (res) {
+              var code = res.status;
+              try { ctrl.abort(); } catch (e) {} // 只要状态码，别把正文拉完
+              return code;
+            });
+          }
+          try {
+            fetch(url, { method: 'HEAD', cache: 'no-store', credentials: 'same-origin', signal: ctrl.signal })
+              .then(function (res) {
+                if (res.status === 405 || res.status === 501) return viaGet();
+                return res.status;
+              })
+              .then(settle)
+              .catch(fail);
+          } catch (e) {
+            fail();
+          }
+        }
         function tick() {
           if (!document.getElementById('boot-skeleton')) return; // 已被 app 移除
           var b = bytesNow();
@@ -157,7 +262,7 @@
           }
           var elapsed = Date.now() - started;
           var ready = document.readyState === 'complete';
-          if (prog) {
+          if (prog && probeState !== 'gone') {
             if (ready) {
               prog.textContent = '资源已下载完成，正在启动…';
             } else if (b > 0) {
@@ -168,7 +273,10 @@
             }
           }
           if (elapsed > 10000) skel.classList.add('is-slow');
-          if (Date.now() - lastChange > 8000) skel.classList.add('is-stall');
+          if (Date.now() - lastChange > STALL_MS) {
+            skel.classList.add('is-stall');
+            probeOnce(); // 8s 一个字节都没多：探一次，分清「慢」和「被拒」
+          }
           if (elapsed > 45000) {
             skel.classList.add('is-fail');
             return; // 失败态是终态，不再刷进度
