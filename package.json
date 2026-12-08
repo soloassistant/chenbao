@@ -181,6 +181,7 @@
     "verify:paper-structures": "node .tools/verify-paper-structures.mjs",
     "verify:paper-exam": "node .tools/verify-paper-exam.mjs",
     "verify:papers-links": "node .tools/verify-papers-links.mjs",
+    "verify:paper-boundary": "node .tools/verify-paper-boundary.mjs",
     "verify:travel": "node .tools/verify-travel.mjs",
     "verify:trial": "node .tools/verify-trial.mjs"
   },

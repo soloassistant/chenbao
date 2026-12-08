@@ -4,8 +4,10 @@
  *
  * 守什么（每条都对应一种「看起来对、其实错」的坏数据）：
  *   A. `src/data/paperStructures.json` 存在、schema 合法（version / papers 结构）。
- *   B. 每个卷子的 key 必须能在 `src/data/papers.json` 里找到对应的 qp URL
- *      —— 防「指向已删除的卷」（papers.json 是别的 agent 在改的活数据）。
+ *   B. 站内结构化卷**只许自编样例**（2026-12-08 边界收口）：
+ *        qpUrl / msUrl 只能是 `sample://` 站内标识，不得是可下载链接；
+ *        title 必须明确标注「样例卷·自编题，非历年真题」；
+ *        key 必须等于 sha1(qpUrl)；且该标识不得出现在真题索引 papers.json 里。
  *   C. totalMarks == 各题 mark 之和 == 各 markScheme[].totalMark 之和。
  *   D. 每个题号在 questions 与 markScheme 中**一一对应**：
  *      不许「有题无给分点」（无法按 ms 批改），也不许「有给分点无题」（脏数据）。
@@ -21,7 +23,7 @@
  *
  * 用法：
  *   node .tools/verify-paper-structures.mjs
- *       校验 src/data/paperStructures.json（含 papers.json 交叉校验 + 夹具自检）。
+ *       校验 src/data/paperStructures.json（含「只许自编样例」+ 夹具自检）。
  *   node .tools/verify-paper-structures.mjs --file=<path>
  *       只校验 <path> 这一份 store 的 schema 与 C~G 不变量（**不做** papers.json 交叉校验：
  *       夹具用的是 example.invalid 假链接）。变异用例靠这个入口打靶。
@@ -72,26 +74,37 @@ ok(store && store.version === STORE_VERSION, `version 必须是 ${STORE_VERSION}
 ok(store && Array.isArray(store.papers) && store.papers.length > 0,
   `papers 必须是非空数组（实有 ${store?.papers?.length ?? 0} 份卷子）`);
 
-// ── B. key ↔ papers.json 的 qp URL 对应关系（仅默认模式）──────────────────
+// ── B. 内置卷只许自编样例（仅默认模式）──────────────────────────────────
 let crossErrors = () => [];
 if (!ONLY_FILE) {
-  console.log('\n── B. 每个卷子的 qp URL 必须能在 papers.json 里找到 ──');
+  console.log('\n── B. 内置卷只许自编样例（sample:// + 明确标注 + 不在真题索引里）──');
   const paperUrls = new Set();
   let paperRows = 0;
   try {
     const raw = JSON.parse(fs.readFileSync(PAPERS_JSON, 'utf8'));
     for (const b of raw.boards || []) for (const s of b.subjects || []) for (const u of s.units || []) for (const ss of u.sessions || []) {
-      if (ss.qp) { paperUrls.add(ss.qp); paperRows++; }
+      paperRows++;
+      if (ss.qp) paperUrls.add(ss.qp);
       if (ss.ms) paperUrls.add(ss.ms);
     }
-    ok(true, `papers.json 解析成功（${paperRows} 份卷子 / ${paperUrls.size} 个直链）`);
+    ok(true, `papers.json 解析成功（${paperRows} 条卷目 / ${paperUrls.size} 个直链）`);
+    ok(paperUrls.size === 0, 'papers.json 不含任何 qp/ms 直链', `${paperUrls.size} 个`);
   } catch (e) {
     ok(false, 'papers.json 解析成功', e.message);
   }
   crossErrors = (p) => {
     const errs = [];
-    if (typeof p.qpUrl !== 'string' || !paperUrls.has(p.qpUrl)) errs.push(`qpUrl 不在 papers.json 里：${p.qpUrl}`);
-    if (p.msUrl && !paperUrls.has(p.msUrl)) errs.push(`msUrl 不在 papers.json 里：${p.msUrl}`);
+    for (const field of ['qpUrl', 'msUrl']) {
+      const v = p[field];
+      if (typeof v !== 'string' || !v.startsWith('sample://')) {
+        errs.push(`${field} 必须是站内 sample:// 标识（不能是可下载链接）：${v}`);
+      } else if (paperUrls.has(v)) {
+        errs.push(`${field} 出现在真题索引 papers.json 里（说明它是真题，不是自编样例）：${v}`);
+      }
+    }
+    if (!String(p.title || '').includes('样例卷·自编题，非历年真题')) {
+      errs.push('title 必须明确标注「样例卷·自编题，非历年真题」');
+    }
     if (p.key && typeof p.qpUrl === 'string' && sha1(p.qpUrl) !== p.key) {
       errs.push(`key 与 sha1(qpUrl) 不一致（${p.key} ≠ ${sha1(p.qpUrl)}）`);
     }
@@ -100,7 +113,7 @@ if (!ONLY_FILE) {
 }
 
 const storeErrs = validateStore(store, crossErrors);
-ok(storeErrs.length === 0, `整份 store 通过 schema${ONLY_FILE ? '' : ' + 交叉校验'}（${storeErrs.length} 处问题）`,
+ok(storeErrs.length === 0, `整份 store 通过 schema${ONLY_FILE ? '' : ' + 自编样例约束'}（${storeErrs.length} 处问题）`,
   storeErrs.slice(0, 12).join(' | '));
 
 // ── C/D/E/F/G 逐条显式断言（不只靠 validateStore 一句总账）────────────────

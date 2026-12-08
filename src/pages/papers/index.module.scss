@@ -336,6 +336,71 @@ $paper-active-ink: #a82c13;
   cursor: pointer;
 }
 
+/* 自编样例卷卡（2026-12-08）：本页唯一可开考的入口。
+   颜色全走全局 token，深色主题不需要单独覆盖。 */
+.sampleCard {
+  margin: $spacing-md 0;
+  padding: $spacing-md;
+  background: $color-bg-card;
+  border: 1rpx solid $color-border;
+  border-radius: $radius-md;
+}
+
+.sampleBadge {
+  display: inline-block;
+  padding: 2rpx 10rpx;
+  border-radius: $radius-xs;
+  background: $color-bg-hover;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}
+
+.sampleTitle {
+  display: block;
+  margin-top: 8rpx;
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  line-height: 1.5;
+  color: $color-text-primary;
+}
+
+.sampleMeta {
+  display: block;
+  margin-top: 4rpx;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.sampleAction {
+  @include hit-expand-min(44PX, 0);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44PX;
+  margin-top: $spacing-sm;
+  padding: 0 $spacing-md;
+  border-radius: $radius-button;
+  background: $color-brand-solid;
+  cursor: pointer;
+}
+
+.sampleActionText {
+  font-size: $font-size-sm;
+  color: $color-text-white;
+}
+
+/* 「仅卷目」标签：与 pdfOnlyTag 同一视觉，但语义是「这里没有卷子」而不是「只能看原卷」 */
+.catalogOnly {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  padding: 2rpx 10rpx;
+  border-radius: $radius-xs;
+  background: rgba(0, 0, 0, 0.04);
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+  line-height: 1.4;
+}
+
 .note {
   margin-top: $spacing-lg;
   padding: $spacing-md;

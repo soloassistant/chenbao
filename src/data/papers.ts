@@ -1,11 +1,12 @@
 /**
- * A Level 历年真题索引。
+ * 历年真题**卷目索引**（只有书目信息，没有任何试卷 / 评分标准直链）。
  *
- * 数据来源：alevelclouds.com（第三方转存站），只收录 **链接**，不存任何试卷文件。
- * 版权归 Pearson Edexcel / AQA / Cambridge 各自所有，站内只做「原站跳转」，
- * 不复制、不镜像、不解析成题 —— 这是刻意选择，别为了"体验完整"改成自建副本。
+ * 2026-12-08 边界收口：`qp` / `ms` 两个直链字段已从 `papers.json` 删除。
+ * 页面只按考试局 / 科目 / 单元 / 考季列出卷目，不提供下载入口；
+ * 站内唯一能作答的是 `paperStructures.json` 里的自编样例卷。
  *
- * 重新抓取：`.tools/` 下的抓取脚本会重新生成 `papers.json`（结构见下方接口）。
+ * ⚠️ 别为了「体验完整」把直链加回来：仓库是 public，加回链接就等于我们替别人分发试卷。
+ * 门禁 `verify:paper-boundary` 会扫 `src/data/**` 与 `src/pages/**`，命中即红。
  */
 import raw from './papers.json';
 
@@ -14,10 +15,6 @@ export interface PaperSession {
   y: number;
   /** 月份，1 / 5 / 6 / 10 */
   m: number;
-  /** 试卷（Question Paper / 试题）直链，缺失为空串 */
-  qp: string;
-  /** 评分标准（Mark Scheme / 答案）直链，缺失为空串 */
-  ms: string;
   /** 同年同单元内的区分标记，如高考「数学」的文/理、综合的文/理 */
   tag?: string | null;
 }
@@ -36,7 +33,7 @@ export interface PaperSubject {
   id: string;
   name: string;
   units: PaperUnit[];
-  /** 该科目试卷总数（不含评分标准） */
+  /** 该科目收录的卷目条数（只计数；不含评分标准，也不含任何链接） */
   qpCount: number;
 }
 
@@ -54,7 +51,6 @@ interface PapersRaw {
 
 const DATA = raw as unknown as PapersRaw;
 
-export const PAPERS_SOURCE = DATA.source;
 export const PAPER_BOARDS: PaperBoard[] = DATA.boards;
 
 /** 一场考季 + 它来自哪个变体卷（A 卷 / R 卷 / 基准卷） */
@@ -95,7 +91,7 @@ export function groupUnits(subject: PaperSubject): UnitGroup[] {
   return order.map((key) => bucket.get(key)!);
 }
 
-/** 全站试卷总数（各科目相加，仅试卷不含评分标准） */
+/** 全站收录的卷目总数（各科目相加；只计数，不含任何下载链接） */
 export function totalPapers(): number {
   return PAPER_BOARDS.reduce(
     (sum, b) => sum + b.subjects.reduce((s2, s) => s2 + s.qpCount, 0),

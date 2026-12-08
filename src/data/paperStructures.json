@@ -2,10 +2,10 @@
   "version": 1,
   "papers": [
     {
-      "key": "36b30a059e6c949787ab3a7dab93b8c7e63f7240",
-      "qpUrl": "https://edemat.alevelclouds.com/19_06_QP_P1.pdf",
-      "msUrl": "https://edemat.alevelclouds.com/19_06_MS_P1.pdf",
-      "title": "Edexcel 数学 · 纯数 1 · 2019-06",
+      "key": "467474a24633eb8f2fbe4619fa938493d70a337f",
+      "qpUrl": "sample://chenbao/paper/pure-1-sample-v1",
+      "msUrl": "sample://chenbao/paper/pure-1-sample-v1/mark-scheme",
+      "title": "自编样例卷 · 纯数基础（样例卷·自编题，非历年真题）",
       "totalMarks": 75,
       "durationMin": 90,
       "questions": [
@@ -13,101 +13,101 @@
           "no": "1",
           "mark": 6,
           "kind": "written",
-          "stem": "The curve $C$ has equation $y = \\frac{1}{8}x^3 - \\frac{24}{\\sqrt{x}} + 1$\n\n(a) Find $\\frac{dy}{dx}$, giving the answer in its simplest form.\n(3)\n\nThe point $P(4, -3)$ lies on $C$.\n\n(b) Find the equation of the tangent to $C$ at the point $P$. Write your answer in the form $y = mx + c$, where $m$ and $c$ are constants to be found.\n(3)",
+          "stem": "A curve has equation y = 2x³ − 6√x + 5/x.\n\n(a) Find dy/dx.\n(3)\n\n(b) Hence find the gradient of the curve at the point where x = 4.\n(3)",
           "options": [],
           "answer": [],
-          "command": "",
+          "command": "Give each term in its simplest form.",
           "pageIndex": 1
         },
         {
           "no": "2",
           "mark": 5,
-          "kind": "written",
-          "stem": "(a) Simplify $\\frac{1}{4 - 2\\sqrt{2}}$, giving your answer in the form $a + b\\sqrt{2}$ where $a$ and $b$ are rational numbers.\n(2)\n\n(b) Hence, or otherwise, solve the equation $4x = 2\\sqrt{2}x + 20\\sqrt{2}$, giving your answer in the form $p + q\\sqrt{2}$ where $p$ and $q$ are rational numbers.\n(3)",
+          "kind": "numeric",
+          "stem": "An arithmetic sequence has first term 7 and common difference 4.\n\nFind the sum of the first 20 terms.",
           "options": [],
-          "answer": [],
-          "command": "Answer this question showing each stage of your working.",
-          "pageIndex": 3
+          "answer": ["900"],
+          "command": "",
+          "pageIndex": 2
         },
         {
           "no": "3",
-          "mark": 9,
+          "mark": 8,
           "kind": "written",
-          "stem": "Figure 1 shows the plan of a garden. The marked angles are right angles.\n\nThe six edges are straight lines.\n\nThe lengths shown in the diagram are given in metres.\n\nGiven that the perimeter of the garden is greater than $29$ m,\n\n(a) show that $x > 1.5$ m\n(3)\n\nGiven also that the area of the garden is less than $72$ m$^2$,\n\n(b) form and solve a quadratic inequality in $x$.\n(5)\n\n(c) Hence state the range of possible values of $x$.\n(1)",
+          "stem": "The circle C has equation x² + y² − 6x + 8y − 75 = 0.\n\n(a) Find the centre and the radius of C.\n(4)\n\n(b) The point P(11, −10) lies on C. Find an equation of the tangent to C at P, giving your answer in the form ax + by + c = 0 where a, b and c are integers.\n(4)",
+          "options": [],
+          "answer": [],
+          "command": "",
+          "pageIndex": 3
+        },
+        {
+          "no": "4",
+          "mark": 6,
+          "kind": "numeric",
+          "stem": "Evaluate ∫₁³ (3x² − 4x + 1) dx.",
+          "options": [],
+          "answer": ["12"],
+          "command": "",
+          "pageIndex": 4
+        },
+        {
+          "no": "5",
+          "mark": 7,
+          "kind": "written",
+          "stem": "f(x) = 2x³ − 3x² − 11x + 6\n\n(a) Show that (x − 3) is a factor of f(x).\n(2)\n\n(b) Factorise f(x) completely.\n(3)\n\n(c) Solve f(x) = 0.\n(2)",
           "options": [],
           "answer": [],
           "command": "",
           "pageIndex": 5
         },
         {
-          "no": "4",
-          "mark": 5,
+          "no": "6",
+          "mark": 8,
           "kind": "written",
-          "stem": "Find $\\int \\frac{4x^2 + 1}{2\\sqrt{x}} dx$, giving the answer in its simplest form.\n(5)",
+          "stem": "(a) Find the first four terms, in ascending powers of x, of the binomial expansion of (1 + 2x)⁷.\n(4)\n\n(b) Use your answer to part (a), with a suitable value of x, to find an estimate for 1.02⁷, giving your answer to 4 decimal places.\n(4)",
+          "options": [],
+          "answer": [],
+          "command": "Give each coefficient as an integer.",
+          "pageIndex": 6
+        },
+        {
+          "no": "7",
+          "mark": 10,
+          "kind": "written",
+          "stem": "Solve, for 0° ≤ θ < 360°,\n\n2 sin²θ + 3 cosθ = 3",
+          "options": [],
+          "answer": [],
+          "command": "Give your answers in degrees.",
+          "pageIndex": 7
+        },
+        {
+          "no": "8",
+          "mark": 9,
+          "kind": "written",
+          "stem": "The curve C has equation y = x³ − 6x² + 9x + 2.\n\n(a) Find dy/dx.\n(2)\n\n(b) Find the coordinates of the stationary points of C.\n(4)\n\n(c) Determine the nature of each stationary point.\n(3)",
+          "options": [],
+          "answer": [],
+          "command": "",
+          "pageIndex": 8
+        },
+        {
+          "no": "9",
+          "mark": 7,
+          "kind": "written",
+          "stem": "A geometric series has first term 3 and common ratio 2/3.\n\n(a) Find the sum to infinity of the series.\n(2)\n\n(b) Find the smallest value of n for which the sum of the first n terms is greater than 8.5.\n(5)",
           "options": [],
           "answer": [],
           "command": "",
           "pageIndex": 9
         },
         {
-          "no": "5",
-          "mark": 7,
-          "kind": "written",
-          "stem": "(a) Find, using algebra, all real solutions of $2x^3 + 3x^2 - 35x = 0$\n(3)\n\n(b) Hence find all real solutions of $2(y - 5)^6 + 3(y - 5)^4 - 35(y - 5)^2 = 0$\n(4)",
-          "options": [],
-          "answer": [],
-          "command": "",
-          "pageIndex": 11
-        },
-        {
-          "no": "6",
-          "mark": 7,
-          "kind": "written",
-          "stem": "The line with equation $y = 4x + c$, where $c$ is a constant, meets the curve with equation $y = x(x - 3)$ at only one point.\n\n(a) Find the value of $c$.\n(4)\n\n(b) Hence find the coordinates of the point of intersection.\n(3)",
-          "options": [],
-          "answer": [],
-          "command": "",
-          "pageIndex": 13
-        },
-        {
-          "no": "7",
-          "mark": 10,
-          "kind": "written",
-          "stem": "The shape $ABCDA$ consists of a sector $ABCOA$ of a circle, centre $O$, joined to a triangle $AOD$, as shown in Figure 2.\n\nThe point $D$ lies on $OC$.\n\nThe radius of the circle is $6$ cm, length $AD$ is $5$ cm and angle $AOD$ is $0.7$ radians.\n\n(a) Find the area of the sector $ABCOA$, giving your answer to one decimal place.\n(3)\n\nGiven angle $ADO$ is obtuse,\n\n(b) find the size of angle $ADO$, giving your answer to 3 decimal places.\n(3)\n\n(c) Hence find the perimeter of shape $ABCDA$, giving your answer to one decimal place.\n(4)",
-          "options": [],
-          "answer": [],
-          "command": "",
-          "pageIndex": 15
-        },
-        {
-          "no": "8",
+          "no": "10",
           "mark": 9,
           "kind": "written",
-          "stem": "The curve $C$ with equation $y = f(x)$, $x > 0$, passes through the point $P(4, 1)$.\n\nGiven that $f'(x) = 4\\sqrt{x} - 2 - \\frac{8}{3x^2}$\n\n(a) find the equation of the normal to $C$ at $P$. Write your answer in the form $ax + by + c = 0$, where $a$, $b$ and $c$ are integers to be found.\n(4)\n\n(b) Find $f(x)$.\n(5)",
+          "stem": "The function f is defined by f(x) = x² − 4x + 7 for x ≥ 2.\n\n(a) Express f(x) in the form (x − a)² + b.\n(2)\n\n(b) State the range of f.\n(1)\n\n(c) Find f⁻¹(x), stating its domain.\n(4)\n\n(d) Solve f⁻¹(x) = 5.\n(2)",
           "options": [],
           "answer": [],
           "command": "",
-          "pageIndex": 19
-        },
-        {
-          "no": "9",
-          "mark": 7,
-          "kind": "written",
-          "stem": "Figure 3 shows a plot of the curve with equation $y = \\sin\\theta$, $0 \\leqslant \\theta \\leqslant 360^\\circ$.\n\n(a) State the coordinates of the minimum point on the curve with equation $y = 4\\sin\\theta$, $0 \\leqslant \\theta \\leqslant 360^\\circ$\n(2)\n\nA copy of Figure 3, called Diagram 1, is shown on the next page.\n\n(b) On Diagram 1, sketch and label the curves\n(i) $y = 1 + \\sin\\theta$, $0 \\leqslant \\theta \\leqslant 360^\\circ$\n(ii) $y = \\tan\\theta$, $0 \\leqslant \\theta \\leqslant 360^\\circ$\n(2)\n\n(c) Hence find the number of solutions of the equation $\\tan\\theta = 1 + \\sin\\theta$ that lie in the region\n(i) $0 \\leqslant \\theta \\leqslant 2160^\\circ$\n(ii) $0 \\leqslant \\theta \\leqslant 1980^\\circ$\n(3)",
-          "options": [],
-          "answer": [],
-          "command": "",
-          "pageIndex": 23
-        },
-        {
-          "no": "10",
-          "mark": 10,
-          "kind": "written",
-          "stem": "A curve has equation $y = f(x)$, where $f(x) = (x - 4)(2x + 1)^2$.\n\nThe curve touches the $x$-axis at the point $P$ and crosses the $x$-axis at the point $Q$.\n\n(a) State the coordinates of the point $P$.\n(1)\n\n(b) Find $f'(x)$.\n(4)\n\n(c) Hence show that the equation of the tangent to the curve at the point where $x = \\frac{5}{2}$ can be expressed in the form $y = k$, where $k$ is a constant to be found.\n(3)\n\nThe curve with equation $y = f(x + a)$, where $a$ is a constant, passes through the origin $O$.\n\n(d) State the possible values of $a$.\n(2)",
-          "options": [],
-          "answer": [],
-          "command": "",
-          "pageIndex": 25
+          "pageIndex": 10
         }
       ],
       "markScheme": [
@@ -115,570 +115,123 @@
           "no": "1",
           "totalMark": 6,
           "points": [
-            {
-              "code": "M1",
-              "mark": 1,
-              "text": "For reducing a correct power by one on either $x$ term. Allow for either $x^3 \\to x^{3-1}$ or $x^{-\\frac{1}{2}} \\to x^{-\\frac{1}{2}-1}$. So this cannot be awarded for $\\frac{24}{x^{0.5}} \\to \\frac{24}{0.5x^{-0.5}}$"
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "One term of $\\frac{3}{8}x^2 + 12x^{-\\frac{3}{2}}$ correct and simplified"
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "$\\frac{dy}{dx} = \\frac{3}{8}x^2 + 12x^{-\\frac{3}{2}}$ or exact simplified equivalent such as $\\frac{dy}{dx} = \\frac{3}{8}x^2 + \\frac{12}{x\\sqrt{x}}$. ISW after a correct answer. There is no need to see the $\\frac{dy}{dx}$"
-            },
-            {
-              "code": "M1",
-              "mark": 1,
-              "text": "For attempting to find the value of their $\\frac{dy}{dx}$ at $x = 4$. Score for sight of embedded 4's followed by an answer. Condone slips. If no calculations are seen then only award if the value is correct for their $\\frac{dy}{dx}$"
-            },
-            {
-              "code": "M1",
-              "mark": 1,
-              "text": "For correct method of finding the equation of the tangent at $(4, -3)$ using their numerical $\\left.\\frac{dy}{dx}\\right|_{x=4}$. Condone one error on the sign of the 4 and -3 within the tangent formula. If the form $y = mx + c$ is used they must proceed as far as $c = ...$. It cannot be awarded from a made-up gradient"
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "$y = 7.5x - 33$ or exact equivalent in the form $y = mx + c$. ISW after a correct answer. If the form $y = mx + c$ is used they must get correct $m$ and $c$ and write $y = 7.5x - 33$"
-            }
+            { "code": "M1", "mark": 2, "text": "Differentiate each term: 6x², −3x^(−1/2) and −5x^(−2)." },
+            { "code": "A1", "mark": 2, "text": "dy/dx = 6x² − 3/√x − 5/x² with all three terms correct and simplified." },
+            { "code": "M1", "mark": 1, "text": "Substitute x = 4 into the derivative." },
+            { "code": "A1", "mark": 1, "text": "1507/16 (or 94.1875)." }
           ]
         },
         {
           "no": "2",
           "totalMark": 5,
           "points": [
-            {
-              "code": "M1",
-              "mark": 1,
-              "text": "For sight of $\\frac{1}{4 - 2\\sqrt{2}} \\times \\frac{4 + 2\\sqrt{2}}{4 + 2\\sqrt{2}}$ oe"
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "For achieving $\\frac{1}{2} + \\frac{1}{4}\\sqrt{2}$ or exact equivalent such as $0.5 + \\frac{\\sqrt{2}}{4}$, $\\frac{2}{4} + \\frac{2}{8}\\sqrt{2}$ or correct $a$ and $b$. Remember it does not have to be simplified and isw following a correct answer"
-            },
-            {
-              "code": "M1",
-              "mark": 1,
-              "text": "Hence. For attempting to collect the terms in $x$ on one side of the equation and the constant term on the other side. Condone slips but there must be an attempt to collect terms with a bracket or implied bracket"
-            },
-            {
-              "code": "dM1",
-              "mark": 1,
-              "text": "For using part (a) and attempting to find $k\\sqrt{2} \\times (a)$"
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "$10\\sqrt{2} + 10$ or $10 + 10\\sqrt{2}$ but NOT $10(\\sqrt{2} + 1)$. It cannot be awarded without sight of $k\\sqrt{2} \\times (a)$"
-            },
-            {
-              "code": "M1",
-              "mark": 1,
-              "text": "Alternative (squaring approach): squaring both sides $4x = 2\\sqrt{2}x + 20\\sqrt{2} \\Rightarrow 16x^2 = 8x^2 + 160x + 800$. Condone slips on coefficients. Cannot be scored by squaring each term. Look $ax^2 = px^2 + qx + r$"
-            },
-            {
-              "code": "dM1",
-              "mark": 1,
-              "text": "Re-arranging and attempting to solve their 3TQ usual rules. Eg $8x^2 - 160x - 800 = 0 \\Rightarrow x^2 - 20x - 100 = 0 \\Rightarrow x = \\frac{20 \\pm \\sqrt{400 + 400}}{2}$"
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "$10\\sqrt{2} + 10$ or $10 + 10\\sqrt{2}$ following a correct solution of the quadratic equation seen above"
-            },
-            {
-              "code": "M1",
-              "mark": 1,
-              "text": "Alternative (repeating the process of part (a)): rearranges $4x = 2\\sqrt{2}x + 20\\sqrt{2} \\Rightarrow (4 \\pm 2\\sqrt{2})x = 20\\sqrt{2}$, condoning slips. May even divide by 2 first"
-            },
-            {
-              "code": "dM1",
-              "mark": 1,
-              "text": "Then divide, rationalise and attempt to simplify. Eg $x = \\frac{20\\sqrt{2}}{(4 - 2\\sqrt{2})} \\times \\frac{(4 + 2\\sqrt{2})}{(4 + 2\\sqrt{2})} = \\frac{80\\sqrt{2} + 40\\sqrt{2} \\times \\sqrt{2}}{16 - 8}$ oe"
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "$10\\sqrt{2} + 10$ or $10 + 10\\sqrt{2}$ only. It cannot be awarded without sight of the correct intermediate line seen above"
-            }
+            { "code": "M1", "mark": 2, "text": "20th term = 7 + 19 × 4 = 83." },
+            { "code": "M1", "mark": 2, "text": "S₂₀ = 20/2 × (7 + 83)." },
+            { "code": "A1", "mark": 1, "text": "900." }
           ]
         },
         {
           "no": "3",
-          "totalMark": 9,
+          "totalMark": 8,
           "points": [
-            {
-              "code": "M1",
-              "mark": 1,
-              "text": "An attempt at finding the perimeter of the garden. Scored for sight of $5x + 2x - 1 + 2x + 6x - 2 +$ additional term(s) involving $x$. Individual lengths may not be seen so imply for sight of a total of $ax + b$, where $a > 15$"
-            },
-            {
-              "code": "dM1",
-              "mark": 1,
-              "text": "Sets their $P > 29$ and attempts to solve by proceeding to $ax > c$. You may condone an attempt in which $P = 29 \\Rightarrow ax = c$"
-            },
-            {
-              "code": "A1*",
-              "mark": 1,
-              "text": "cso with at least one correct intermediate (simplified) line $22x > 33$ or $x > \\frac{33}{22}$ before $x > 1.5$ seen. Condone an attempt in which you see $P = 29 \\Rightarrow x = 1.5$ before $x > 1.5$ seen. Note that it is possible to start with $x > 1.5$ and prove $P > 29$ but for the A1* to be scored there must be a final statement of the type \"hence $x > 1.5$\". There is no requirement for any units"
-            },
-            {
-              "code": "M1",
-              "mark": 1,
-              "text": "Mark part (b) and (c) together. For an attempt at finding the area of the garden. For this to be scored look for: the sum of two areas $2x(2x - 1) + \\ldots + x(6x - 2)$ condoning slips; the sum of two areas $5x(2x - 1) + \\ldots + x(\\ldots x \\pm \\ldots)$ condoning slips; the difference between two areas $5x(6x - 2) - 2x(\\ldots x \\pm \\ldots)$ condoning slips"
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "A \"correct and simplified\" equality or inequality, condoning $< \\Leftrightarrow \\leqslant \\Leftrightarrow =$. Eg. $22x^2 - 8x - 72 < 0$ oe"
-            },
-            {
-              "code": "M1",
-              "mark": 1,
-              "text": "A valid attempt to find the critical values of their 3TQ. Allow factorisation, formula, completion of square or use of calculator. If a calculator is used then the answer(s) must be correct for their 3TQ. Condone candidates who fail to state the negative root of their quadratic"
-            },
-            {
-              "code": "ddM1",
-              "mark": 1,
-              "text": "Dependent upon both M's. For choosing the inside region for their critical values. Condone $< \\Leftrightarrow \\leqslant$. Condone for this mark replacing a negative root with 0, 0.5 or 1.5. So accept for example one of either \"$1.5 < x < 2$\", \"$0 < x < 2$\" or \"$0.5 < x < 2$\""
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "$-\\frac{18}{11} < x < 2$. Allow $0 < x < 2$ or $0.5 < x < 2$ due to context. Allow alternative notation. See below"
-            },
-            {
-              "code": "B1",
-              "mark": 1,
-              "text": "$1.5 < x < 2$. Accept versions such as $(1.5, 2)$, $x > 1.5$ and $x < 2$, $x > 1.5 \\cap x < 2$. Do not allow $x > 1.5$ or $x < 2$ alone"
-            }
+            { "code": "M1", "mark": 2, "text": "Complete the square: (x − 3)² + (y + 4)² = 75 + 9 + 16." },
+            { "code": "A1", "mark": 1, "text": "Centre (3, −4)." },
+            { "code": "A1", "mark": 1, "text": "Radius 10." },
+            { "code": "B1", "mark": 1, "text": "Check P: (11 − 3)² + (−10 + 4)² = 8² + 6² = 100, so P lies on C." },
+            { "code": "M1", "mark": 1, "text": "Radius gradient = (−10 − (−4))/(11 − 3) = −3/4." },
+            { "code": "M1", "mark": 1, "text": "Tangent gradient = 4/3 (negative reciprocal)." },
+            { "code": "A1", "mark": 1, "text": "4x − 3y − 74 = 0." }
           ]
         },
         {
           "no": "4",
-          "totalMark": 5,
+          "totalMark": 6,
           "points": [
-            {
-              "code": "M1",
-              "mark": 1,
-              "text": "Attempts to write $\\frac{4x^2 + 1}{2\\sqrt{x}}$ as a sum of two terms. Award if any index is correct and processed for a form $Px^m + Qx^n$. Do not allow if the indices are unprocessed. Eg. $\\frac{x^2}{\\sqrt{x}} = x^{2 - \\frac{1}{2}}$"
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "$2x^{\\frac{3}{2}} + \\frac{1}{2}x^{-\\frac{1}{2}}$ oe. The coefficients do not have to be simplified. Condone $\\frac{4x^{\\frac{3}{2}} + x^{-\\frac{1}{2}}}{2}$ for M1 A1"
-            },
-            {
-              "code": "M1",
-              "mark": 1,
-              "text": "Raises the power of one correct index by one. The index must be processed correctly so award for sight of $\\to \\ldots x^{\\frac{5}{2}}$ or $\\ldots x^{\\frac{1}{2}}$"
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "For one correct term and in simplest form. Either $+\\frac{4}{5}x^{\\frac{5}{2}}$ or $+x^{\\frac{1}{2}}$"
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "Fully correct $\\frac{4}{5}x^{\\frac{5}{2}} + x^{\\frac{1}{2}} + c$. Accept exact equivalent simplified answers such as $0.8x^2\\sqrt{x} + \\sqrt{x} + c$. Condone spurious notation such as $\\int$ or a $dx$. Condone $\\frac{4}{5}x^{\\frac{5}{2}} + 1x^{\\frac{1}{2}} + c$"
-            }
+            { "code": "M1", "mark": 2, "text": "Integrate term by term to obtain x³ − 2x² + x." },
+            { "code": "A1", "mark": 2, "text": "Correct primitive x³ − 2x² + x." },
+            { "code": "M1", "mark": 1, "text": "Substitute the limits 3 and 1." },
+            { "code": "A1", "mark": 1, "text": "12." }
           ]
         },
         {
           "no": "5",
           "totalMark": 7,
           "points": [
-            {
-              "code": "M1",
-              "mark": 1,
-              "text": "Takes out a common factor of $x$. Score if each term is divided by $x$"
-            },
-            {
-              "code": "dM1",
-              "mark": 1,
-              "text": "Attempts to solve the resulting quadratic via algebra (usual rules). Allow factorisation, formula or completion of square. They cannot just write down answers from their calculator for this mark"
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "$x = -5, 0, \\frac{7}{2}$. Note 1: Some candidates will just write down their answers from a calculator. This scores 0,0,0. Note 2: Some students will attempt to solve the cubic by the quadratic formula. Eg. $2x^3 + 3x^2 - 35x = 0 \\Rightarrow a = 2, b = 3, c = -35$ and use $x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a} \\Rightarrow x = -5, \\frac{7}{2}$. This scores 0,0,0 as the method used is incorrect"
-            },
-            {
-              "code": "B1",
-              "mark": 1,
-              "text": "States that 5 is a solution of the given equation in (b)"
-            },
-            {
-              "code": "M1",
-              "mark": 1,
-              "text": "Realises that $x = (y - 5)^2$ and proceeds to find a value for $y$ using $(y - 5)^2 = \\frac{7}{2} \\Rightarrow y = \\ldots$. Follow through on any positive value from (a). Allow decimal answers here. Don't be overly concerned by the mechanics of their solution"
-            },
-            {
-              "code": "A1ft",
-              "mark": 1,
-              "text": "A solution of $5 + \\sqrt{\\frac{7}{2}}$ or $5 - \\sqrt{\\frac{7}{2}}$. You should follow through on their positive root. Allow decimals for this mark only. So accept awrt 6.87 or awrt 3.13"
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "Both $5 + \\sqrt{\\frac{7}{2}}$ and $5 - \\sqrt{\\frac{7}{2}}$ with no other solutions for part (b) apart from 5. Do not allow decimal equivalents. Don't allow complex solutions"
-            }
+            { "code": "M1", "mark": 1, "text": "Attempt f(3) = 54 − 27 − 33 + 6." },
+            { "code": "A1", "mark": 1, "text": "f(3) = 0, so (x − 3) is a factor." },
+            { "code": "M1", "mark": 1, "text": "Divide f(x) by (x − 3), by long division or by inspection." },
+            { "code": "A1", "mark": 1, "text": "Quotient 2x² + 3x − 2." },
+            { "code": "A1", "mark": 1, "text": "f(x) = (x − 3)(2x − 1)(x + 2)." },
+            { "code": "B1", "mark": 1, "text": "x = 3 and x = 1/2." },
+            { "code": "B1", "mark": 1, "text": "x = −2 as well, with no extra roots." }
           ]
         },
         {
           "no": "6",
-          "totalMark": 7,
+          "totalMark": 8,
           "points": [
-            {
-              "code": "M1",
-              "mark": 1,
-              "text": "Sets $4x + c = x(x - 3)$ and attempts to write as a 3TQ. All terms don't need to be on the same side of the equation and you should condone slips"
-            },
-            {
-              "code": "dM1",
-              "mark": 1,
-              "text": "Attempts to use $b^2 = 4ac$ or $b^2 - 4ac = 0$ for their 3TQ. This may be implied by later work. For a correct 3TQ, errors on $c$ will be common, so condone $\\pm 49 \\pm 4c = 0$ oe"
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "Correct equation formed in $c$"
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "Correct solution $c = -12.25$ oe"
-            },
-            {
-              "code": "M1",
-              "mark": 1,
-              "text": "Attempts to solve their $x^2 - 7x - c = 0$ with their $c$ ($c \\neq 0$). Allow usual methods. If a calculator is used then the answer(s) must be correct for their 3TQ. Incorrect values of $c$ may produce two values of $x$"
-            },
-            {
-              "code": "dM1",
-              "mark": 1,
-              "text": "Attempt to find the $y$ coordinate from their $x$ coordinate. It is dependent upon the previous M. If there are two coordinates they only need to find the $y$ value for one of their $x$ values to score this mark"
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "Correct coordinate given $(\\frac{7}{2}, \\frac{7}{4})$ or exact equivalent. Allow written separately $x = 3.5, y = 1.75$. If $c$ is correct allow the answer to score all 3 marks as long as no incorrect working is seen"
-            },
-            {
-              "code": "M1",
-              "mark": 1,
-              "text": "Alternative to (a) by using gradients: attempts to set $\\frac{d}{dx}(x^2 - 3x) = 4 \\Rightarrow 2x - 3 = 4 \\Rightarrow x = \\ldots$"
-            },
-            {
-              "code": "dM1",
-              "mark": 1,
-              "text": "Attempts to find the $y$ coordinate by substituting this answer in $y = x(x - 3)$"
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "Correct equation in $c$. Eg $\\frac{7}{4} = 4 \\times \\frac{7}{2} + c$"
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "Correct solution $c = -12.25$ oe. Note: Using this method the answer to (b) is found before (a). Some candidates will not realise this however. For the marks in (b) to be awarded there must be a statement somewhere in the solution to the effect that they know that they have solved part (b). This could be simply (b) $(3.5, 1.75)$ or coordinates of point of intersection is $(\\frac{7}{2}, \\frac{7}{4})$"
-            }
+            { "code": "M1", "mark": 1, "text": "Use the binomial coefficients 1, 7, 21, 35." },
+            { "code": "A1", "mark": 1, "text": "14x." },
+            { "code": "A1", "mark": 1, "text": "84x²." },
+            { "code": "A1", "mark": 1, "text": "280x³." },
+            { "code": "M1", "mark": 1, "text": "Substitute x = 0.01 into 1 + 14x + 84x² + 280x³." },
+            { "code": "A1", "mark": 1, "text": "1 + 0.14 + 0.0084 + 0.00028." },
+            { "code": "A1", "mark": 1, "text": "1.14868." },
+            { "code": "A1", "mark": 1, "text": "1.1487 correct to 4 decimal places." }
           ]
         },
         {
           "no": "7",
           "totalMark": 10,
           "points": [
-            {
-              "code": "M1",
-              "mark": 1,
-              "text": "Attempts to use $\\frac{1}{2}r^2\\theta$ with $r = 6$ and any allowable angle $\\theta$"
-            },
-            {
-              "code": "M1",
-              "mark": 1,
-              "text": "Full method to find area $\\frac{1}{2} \\times 6^2 \\times (2\\pi - 0.7)$ or $\\pi \\times 6^2 - \\frac{1}{2} \\times 6^2 \\times 0.7$"
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "$= 100.5 \\text{ cm}^2$ (awrt)"
-            },
-            {
-              "code": "M1",
-              "mark": 1,
-              "text": "Attempts $\\frac{\\sin \\angle ADO}{6} = \\frac{\\sin 0.7}{5} \\Rightarrow \\sin \\angle ADO = 0.77 \\ldots$"
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "$\\angle ADO = 2.258$ (awrt)"
-            },
-            {
-              "code": "M1",
-              "mark": 1,
-              "text": "Attempts arc length $ABC = 6 \\times (2\\pi - 0.7)$ giving 33.50"
-            },
-            {
-              "code": "M1",
-              "mark": 1,
-              "text": "Attempts length $OD$: $\\frac{\\sin(\\pi - 0.7 - 2.258)}{OD} = \\frac{\\sin 0.7}{5} \\Rightarrow OD = \\ldots$ giving 1.42"
-            },
-            {
-              "code": "ddM1",
-              "mark": 1,
-              "text": "Full method to find perimeter $= 33.50 + 5 + 6 - 1.42$"
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "$= 43.1 \\text{ cm}$"
-            },
-            {
-              "code": "M1",
-              "mark": 1,
-              "text": "Attempts to use $\\frac{1}{2}r^2\\theta$ with $r = 6$ and any angle allowable angle $\\theta$. Allowable angles are: $0.7$, $\\pi - 0.7 =$ allow awrt 2.4, $2\\pi - 0.7 =$ allow awrt 5.6"
-            },
-            {
-              "code": "M1",
-              "mark": 1,
-              "text": "A correct attempt to find the area of sector $ABCOA$. See scheme. Accept awrt 100 or 101 for this mark"
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "awrt $100.5 (\\text{cm}^2)$. The units are not required"
-            },
-            {
-              "code": "M1",
-              "mark": 1,
-              "text": "Attempts the sine rule with the lengths and angles in the correct positions $\\frac{\\sin \\angle ADO}{6} = \\frac{\\sin 0.7}{5}$"
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "Correct value for $\\sin \\angle ADO = 0.77 \\ldots$. Be careful here: $\\angle ADO = 0.77 \\ldots$ is A0"
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "May be implied by either a correct answer or awrt 0.88, awrt $\\angle ADO = 2.258$ or $129.4^\\circ$"
-            },
-            {
-              "code": "M1",
-              "mark": 1,
-              "text": "A correct method to find arc length $ABC$. May be implied by sight of $6 \\times$ awrt 5.6 or awrt 33.5 or 33.6"
-            },
-            {
-              "code": "M1",
-              "mark": 1,
-              "text": "A correct method to find length $OD$ using either the sine rule or cosine rule. The angle $OAD$ must be attempted using a correct method $(\\pi - 0.7 - 2.258)$. Eg. for the sine rule $\\frac{OD}{\\sin(\\pi - 0.7 - 2.258)} = \\frac{5}{\\sin 0.7} = \\frac{6}{\\sin 2.258} \\Rightarrow OD = \\ldots$. For cosine rule it could be $5^2 = 6^2 + x^2 - 2 \\times 6 \\times x \\times \\cos(0.7) \\Rightarrow$ 3TQ in $x$ which must be solved by correct methods"
-            },
-            {
-              "code": "ddM1",
-              "mark": 1,
-              "text": "Both previous M's must have been scored. It is for a correct method to find the perimeter of the shape. Look for \"33.5\" + 5 + 6 - \"1.42\". It is implied by awrt 43"
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "cso and cao 43.1 cm. Units are not required"
-            }
+            { "code": "M1", "mark": 2, "text": "Use sin²θ = 1 − cos²θ." },
+            { "code": "A1", "mark": 2, "text": "Obtain 2cos²θ − 3cosθ + 1 = 0." },
+            { "code": "M1", "mark": 2, "text": "Factorise as (2cosθ − 1)(cosθ − 1) = 0." },
+            { "code": "A1", "mark": 1, "text": "cosθ = 1/2 or cosθ = 1." },
+            { "code": "B1", "mark": 2, "text": "θ = 60° and θ = 300°." },
+            { "code": "B1", "mark": 1, "text": "θ = 0° as well, and no other solutions in 0° ≤ θ < 360°." }
           ]
         },
         {
           "no": "8",
           "totalMark": 9,
           "points": [
-            {
-              "code": "M1",
-              "mark": 1,
-              "text": "Substitutes $x = 4$ in $f'(4) = 4 \\times 2 - 2 - \\frac{8}{3 \\times 4^2} = \\left(\\frac{35}{6}\\right)$"
-            },
-            {
-              "code": "dM1",
-              "mark": 1,
-              "text": "Attempts to find the gradient of the perpendicular $= -\\frac{6}{35}$"
-            },
-            {
-              "code": "M1",
-              "mark": 1,
-              "text": "Attempts the normal $y - 1 = -\\frac{6}{35} \\times (x - 4) \\Rightarrow 6x + 35y - 59 = 0$"
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "$f'(x) = 4x^{\\frac{1}{2}} - 2 - \\frac{8}{3x^2} \\Rightarrow f(x) = \\frac{8}{3}x^{\\frac{3}{2}} - 2x + \\frac{8}{3x} (+c)$"
-            },
-            {
-              "code": "dM1",
-              "mark": 1,
-              "text": "$x = 4$, $f(x) = 1 \\Rightarrow 1 = \\frac{8}{3} \\times 8 - 8 + \\frac{2}{3} + c \\Rightarrow c = \\ldots (-13)$"
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "$f(x) = \\frac{8}{3}x^{\\frac{3}{2}} - 2x + \\frac{8}{3x} - 13$"
-            },
-            {
-              "code": "M1",
-              "mark": 1,
-              "text": "(b) Raises any correct index by one: $x^{\\frac{1}{2}} \\rightarrow x^{\\frac{3}{2}}$, $2 \\rightarrow 2x$, $\\frac{1}{x^2} \\rightarrow \\frac{1}{x}$. The indices must be processed"
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "Any two terms correct (may be un-simplified) with or without $+c$. Do not allow the indices or the coefficients to be left un processed. Eg $4x^{\\frac{1}{2}} \\rightarrow \\frac{4}{1 + \\frac{1}{2}}x^{\\frac{1}{2} + 1}$"
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "All three terms correct and simplified with or without $+c$. Condone spurious notation. Look for $\\frac{8}{3}x^{\\frac{3}{2}} - 2x + \\frac{8}{3x}$ or exact simplified equivalent such as $\\frac{8x^{\\frac{3}{2}}}{3} - 2x + \\frac{8}{3}x^{-1}$. This may be implied by a final line where $c$ has been found"
-            },
-            {
-              "code": "dM1",
-              "mark": 1,
-              "text": "Substitute $x = 4$, $y = 1$ into their $f(x)$ containing $+c$ to obtain $c$"
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "$f(x) = \\frac{8}{3}x^{\\frac{3}{2}} - 2x + \\frac{8}{3x} - 13$ or exact simplified equivalent such as $f(x) = \\frac{8}{3}x\\sqrt{x} - 2x + \\frac{8}{3}x^{-1} - 13$. Condone $f(x) = y$ or allow if there is no left-hand side at all. ISW after a correct answer"
-            }
+            { "code": "M1", "mark": 1, "text": "Differentiate to obtain a quadratic expression." },
+            { "code": "A1", "mark": 1, "text": "dy/dx = 3x² − 12x + 9." },
+            { "code": "M1", "mark": 2, "text": "Set dy/dx = 0 and solve 3(x − 1)(x − 3) = 0." },
+            { "code": "A1", "mark": 1, "text": "x = 1 and x = 3." },
+            { "code": "A1", "mark": 1, "text": "y = 6 when x = 1, and y = 2 when x = 3." },
+            { "code": "M1", "mark": 1, "text": "Use the second derivative or a sign test." },
+            { "code": "A1", "mark": 1, "text": "(1, 6) is a maximum." },
+            { "code": "B1", "mark": 1, "text": "(3, 2) is a minimum." }
           ]
         },
         {
           "no": "9",
           "totalMark": 7,
           "points": [
-            {
-              "code": "B1",
-              "mark": 1,
-              "text": "$(270^\\circ, -4)$"
-            },
-            {
-              "code": "B1",
-              "mark": 1,
-              "text": "For $y = 1 + \\sin\\theta$"
-            },
-            {
-              "code": "B1",
-              "mark": 1,
-              "text": "$y = \\tan\\theta$"
-            },
-            {
-              "code": "M1",
-              "mark": 1,
-              "text": "(i) $6 \\times 2 = 12$"
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "$12$ (cso)"
-            },
-            {
-              "code": "B1",
-              "mark": 1,
-              "text": "(ii) $11$ (ft)"
-            }
+            { "code": "M1", "mark": 1, "text": "Use S∞ = a/(1 − r)." },
+            { "code": "A1", "mark": 1, "text": "S∞ = 3/(1/3) = 9." },
+            { "code": "M1", "mark": 1, "text": "Write S_n = 9(1 − (2/3)^n)." },
+            { "code": "A1", "mark": 1, "text": "Set 9(1 − (2/3)^n) > 8.5, giving (2/3)^n < 1/18." },
+            { "code": "M1", "mark": 1, "text": "Solve by logarithms or by trialling values of n." },
+            { "code": "A1", "mark": 1, "text": "n = 8." },
+            { "code": "B1", "mark": 1, "text": "Check that n = 7 gives about 8.47, which is not greater than 8.5, so 8 is the smallest." }
           ]
         },
         {
           "no": "10",
-          "totalMark": 10,
+          "totalMark": 9,
           "points": [
-            {
-              "code": "B1",
-              "mark": 1,
-              "text": "$P = \\left(-\\frac{1}{2}, 0\\right)$"
-            },
-            {
-              "code": "M1",
-              "mark": 1,
-              "text": "$f(x) = (x - 4)(2x + 1)^2 \\Rightarrow f(x) = ax^3 + bx^2 + cx + d$"
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "$= 4x^3 - 12x^2 - 15x - 4$ oe"
-            },
-            {
-              "code": "dM1",
-              "mark": 1,
-              "text": "$f'(x) = 12x^2 - 24x - 15$"
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "$f'(x) = 12x^2 - 24x - 15$ (independent of the previous M)"
-            },
-            {
-              "code": "M1",
-              "mark": 1,
-              "text": "Attempts $f'(2.5) = 12 \\times 2.5^2 - 24 \\times 2.5 - 15 = 0$"
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "Finds $y$ coordinate for $x = 2.5$: $y = -54$"
-            },
-            {
-              "code": "B1",
-              "mark": 1,
-              "text": "For one of $-\\frac{1}{2}, (+)4$. Alternatively score for both $a = +\\frac{1}{2}, -4$"
-            },
-            {
-              "code": "B1",
-              "mark": 1,
-              "text": "For both $a = -\\frac{1}{2}, (+)4$ and no others. Cannot be $x = \\ldots$ but allow just the values $-\\frac{1}{2}, (+)4$"
-            },
-            {
-              "code": "M1",
-              "mark": 1,
-              "text": "Attempts $f'(2.5)$ for their $f'(x)$"
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "Shows $f'(2.5) = 12 \\times 2.5^2 - 24 \\times 2.5 - 15 = 0$ with either embedded values shown or $f'(2.5) = 75 - 60 - 15 = 0$. For this to be scored $f'(x)$ must be correct"
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "CSO finds $y$ coordinate for $x = 2.5 \\Rightarrow$ equation of tangent $y = -54$, but allow $k = -54$"
-            },
-            {
-              "code": "M1",
-              "mark": 1,
-              "text": "Alternative method: attempts to solve their $f'(x) = 0$"
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "For $f'(x) = 0 \\Rightarrow x = (-0.5), 2.5$. For this to be scored $f'(x)$ must be correct"
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "CSO finds $y$ coordinate for $x = 2.5 \\Rightarrow$ equation of tangent $y = -54$, but allow $k = -54$"
-            },
-            {
-              "code": "B1",
-              "mark": 1,
-              "text": "For one of $-\\frac{1}{2}, (+)4$. Alternatively score for both $a = +\\frac{1}{2}, -4$"
-            },
-            {
-              "code": "B1",
-              "mark": 1,
-              "text": "For both $a = -\\frac{1}{2}, (+)4$ and no others. Cannot be $x = \\ldots$ but allow just the values $-\\frac{1}{2}, (+)4$"
-            }
+            { "code": "M1", "mark": 1, "text": "Complete the square for x² − 4x + 7." },
+            { "code": "A1", "mark": 1, "text": "(x − 2)² + 3." },
+            { "code": "B1", "mark": 1, "text": "Range f(x) ≥ 3." },
+            { "code": "M1", "mark": 1, "text": "Write y = (x − 2)² + 3 and make x the subject." },
+            { "code": "M1", "mark": 1, "text": "x − 2 = √(y − 3), taking the positive root because x ≥ 2." },
+            { "code": "A1", "mark": 1, "text": "f⁻¹(x) = 2 + √(x − 3)." },
+            { "code": "B1", "mark": 1, "text": "Domain x ≥ 3." },
+            { "code": "M1", "mark": 1, "text": "Set 2 + √(x − 3) = 5." },
+            { "code": "A1", "mark": 1, "text": "x = 12." }
           ]
         }
       ]

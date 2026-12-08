@@ -940,64 +940,86 @@ console.log('\n── D. 真题列表的按钮口径（用户点之前就知道�
 }
 
 /* D2 列表页接线（源码结构级：组件引 Taro，离线打包跑不起来）
- * 列表页必须真的调用 hasPaperStructure 来**分文案**，
- * 而不是对所有卷显示同一句（用户点进去才发现「这套卷还没有站内题目」＝ 点进去才知道的坏体验）。 */
+ * 2026-12-08 边界收口后，列表页不再为「每套真题」分发下载 / 开考按钮：
+ *   · 不得再引用 hasPaperStructure / row.qp / row.ms（那是旧的三入口）
+ *   · 站内唯一可开考的是 paperStructures.json 里的自编样例，必须由 listPaperStructures() 取
+ *   · 样例标题必须带「样例卷·自编题，非历年真题」，不能只靠 UI 文案口头说明 */
 {
   const libSrc = read('src/components/PaperLibrary/index.tsx');
   const libCode = stripComments(libSrc);
-  ok('D2a 列表页引入了 paperExam 服务的 hasPaperStructure', /from '@\/services\/paperExam'/.test(libCode) && /hasPaperStructure\(/.test(libCode));
   ok(
-    'D2b 列表页按 hasPaperStructure 的结果**分两套文案**（站内作答 / 仅原卷）',
-    /hasPaperStructure\(/.test(libCode) && /papers\.inlineStart/.test(libCode) && /papers\.pdfOnlyTag/.test(libCode)
+    'D2a 列表页不再引用 hasPaperStructure（旧「站内作答」分发已下线）',
+    !/hasPaperStructure\s*\(/.test(libCode)
   );
+  ok('D2b 列表页不再按 row.qp / row.ms 生成逐卷入口', !/\brow\.(?:qp|ms)\b/.test(libCode));
   ok(
-    'D2c 列表页不再对每套卷显示同一句「组模拟卷」（那句话说的是另一件事，与实际动作对不上）',
-    !/t\('papers\.mockStart'\)\}：\$\{row\.code\}/.test(libCode)
+    'D2c 列表页只从结构化索引取自编样例（listPaperStructures + sample.qp）',
+    /listPaperStructures\s*\(/.test(libCode) && /startSample/.test(libCode) && /sample\.qp/.test(libCode)
+  );
+  let titles = [];
+  try {
+    const store = JSON.parse(read('src/data/paperStructures.json'));
+    titles = (store.papers || []).map((p) => String(p.title || ''));
+  } catch (e) {
+    ok('D2d-pre paperStructures.json 可解析', false, e.message);
+  }
+  ok(
+    'D2d 内置样例标题带「样例卷·自编题，非历年真题」',
+    titles.length > 0 && titles.every((t) => t.includes('样例卷·自编题，非历年真题')),
+    titles.join(' | ')
   );
   /* 新文案键中英齐全 */
   const langZh = read('src/store/language.ts');
   const langEn = read('src/store/language.en.ts');
-  const newKeys = ['papers.inlineStart', 'papers.pdfOnlyTag'];
+  const newKeys = ['papers.sampleBadge', 'papers.sampleMeta', 'papers.catalogOnly'];
   const missingZh = newKeys.filter((k) => !langZh.includes(`'${k}':`));
   const missingEn = newKeys.filter((k) => !langEn.includes(`'${k}':`));
-  ok('D2d 列表按钮文案键中文侧齐全', missingZh.length === 0, missingZh.join(','));
-  ok('D2e 列表按钮文案键英文侧齐全', missingEn.length === 0, missingEn.join(','));
+  ok('D2e 样例卡 / 仅卷目标签文案键中文侧齐全', missingZh.length === 0, missingZh.join(','));
+  ok('D2f 样例卡 / 仅卷目标签文案键英文侧齐全', missingEn.length === 0, missingEn.join(','));
   /* 列表页不得硬编码中文 */
   const libCjk = libCode.match(/[\u4e00-\u9fff]/g);
   ok(
-    'D2f 列表页代码里没有硬编码中文（文案一律走 t()）',
+    'D2g 列表页代码里没有硬编码中文（文案一律走 t()）',
     !libCjk,
     libCjk ? `出现 ${libCjk.length} 个中文字：${[...new Set(libCjk)].slice(0, 20).join('')}` : ''
   );
 }
 
-/* D3 仅原卷的行不许跳作答页（一次点击只做一件事）
- * 之前的实现：所有卷都渲染一个「开考」按钮，点无结构化题面的卷会跳到作答页，
- * 再被告知「这套卷还没有站内题目」—— 一次点击做两件事，中间页是纯噪音；
- * 而同排的「试卷」按钮本来就是 PDF 入口。
- * 期望：站内作答按钮**只**给有结构化题面的卷；其余的卷只显示不可点的状态标签。 */
+/* D3 外链收口：只许官方考纲 / 科目说明页
+ * 旧版「试卷 / 评分标准 / 开考」三个按钮就是下载入口；现在页脚只留一个官方考纲入口。
+ * 判据不是「有没有外链」，而是「外链 host 在不在官方白名单」。 */
 {
   const libCode = stripComments(read('src/components/PaperLibrary/index.tsx'));
-  /* 站内作答按钮必须被 hasPaperStructure(row.qp) 把门（与作答页同一个查表函数） */
+  ok('D3a 不再把逐卷链接交给 open()', !/\bopen\(\s*row\.(?:qp|ms)/.test(libCode));
+  const urls = [...libCode.matchAll(/https?:\/\/[^\s"'<>`)\]}]+/g)].map((m) => m[0]);
+  const hosts = new Set();
+  for (const u of urls) {
+    try {
+      hosts.add(new URL(u).host);
+    } catch {
+      /* 解析不了的串不在这里判（有专门的门禁） */
+    }
+  }
+  const official = [
+    'qualifications.pearson.com',
+    'www.aqa.org.uk',
+    'www.cambridgeinternational.org',
+    'www.neea.edu.cn',
+    'apcentral.collegeboard.org',
+    'www.ibo.org'
+  ];
+  const outside = [...hosts].filter((h) => !official.includes(h));
+  ok('D3b 列表页外链 host 全在官方考纲白名单里', outside.length === 0, outside.join(','));
   ok(
-    'D3a 站内作答按钮受 hasPaperStructure(row.qp) 把门（无结构化题面的卷不给这个按钮）',
-    /hasPaperStructure\(row\.qp\)\s*\?\s*\(/.test(libCode)
+    'D3c 列表页没出现真题站域名',
+    !/alevelclouds|papacambridge|pastpaperprep|eol\.cn|gceguide|xtremepapers|physicsandmathstutor/i.test(libCode)
   );
-  /* 无结构化题面的分支渲染的是不可点的状态标签，不是又一个 onStartPaper 按钮 */
   ok(
-    'D3b 无结构化题面的卷渲染「仅原卷」状态标签，而不是又一个可点的作答按钮',
-    /hasPaperStructure\(row\.qp\)\s*\?\s*\([\s\S]{0,2000}?\)\s*:\s*\([\s\S]{0,400}?<Text className=\{styles\.pdfOnlyTag\}>/.test(
-      libCode
-    )
+    'D3d 页脚用 OFFICIAL_SYLLABUS（不再回落到 PAPERS_SOURCE）',
+    /OFFICIAL_SYLLABUS\[board\.id\]/.test(libCode) && !/PAPERS_SOURCE/.test(libCode)
   );
-  /* 标签自身不可点：那个 Text 上没有 onClick */
-  ok(
-    'D3c 「仅原卷」标签不可点（纯状态标签，没有 onClick）',
-    !/<Text className=\{styles\.pdfOnlyTag\}[^>]*onClick/.test(libCode)
-  );
-  /* 标签样式必须存在（含深色适配） */
   const scss = read('src/pages/papers/index.module.scss');
-  ok('D3d 仅有原卷标签的样式（含深色适配）', /\.pdfOnlyTag/.test(scss) && /\.theme-dark[\s\S]*?\.pdfOnlyTag/.test(scss));
+  ok('D3e 「仅卷目」标签样式存在', /\.catalogOnly/.test(scss));
 }
 
 /* D4 组模拟卷按钮的文案必须对得上它实际做的事
@@ -1045,6 +1067,13 @@ console.log('\n── D. 真题列表的按钮口径（用户点之前就知道�
   const langEn = read('src/store/language.en.ts');
   ok('D5c mock.paperTitle 中文侧齐全', langZh.includes("'mock.paperTitle':"));
   ok('D5d mock.paperTitle 英文侧齐全', langEn.includes("'mock.paperTitle':"));
+  /* 2026-12-08：站内唯一可作答的是自编样例，页头不能再说「历年真题」——
+   * 否则样例卷一进来，页面顶部就把它标成了真题。 */
+  ok(
+    'D5e 整卷模考页头不再自称「历年真题」',
+    !/'mock\.paperTitle': '历年真题'/.test(langZh) && !/'mock\.paperTitle': 'Past paper'/.test(langEn),
+    '中/英页头仍有「历年真题 / Past paper」'
+  );
 }
 
 /* C9 计时初始化接线（2026-12-01 修复）

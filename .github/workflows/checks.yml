@@ -445,19 +445,17 @@ jobs:
           npm run test:question-bank-import
           npm run test:mock-exam
 
-      - name: 历年真题索引门禁（结构 / 去重 / 直链形态 / 考点映射闭环）
-        # papers.json 是「只存链接」的索引，写坏了症状很安静：页面照样列卷，点下去 404。
-        # 这条门禁守数据形状（schema / qpCount / (y,m) 唯一 / 全站 URL 去重 /
-        # CAIE 直链的 host+路径模板一致 / CAIE 考点映射在题库闭集内）。
-        # **离线**跑：默认不发任何网络请求（外网抖动不该让 CI 变红）；
-        # 真要在线抽查用 `npm run verify:papers-links -- --live`。
+      - name: 历年真题卷目门禁（结构 / 只存书目 / 考季去重 / 考点映射闭环）
+        # papers.json 只存书目元数据（2026-12-08 边界收口：qp/ms 直链已移除）。
+        # 守：schema / qpCount / session 只许 y/m/tag / 全文无链接或真题站域名 /
+        # (y,m) 唯一 / CAIE 考点映射在题库闭集内。**离线**跑，默认零网络。
         run: npm run verify:papers-links
 
-      - name: 真题结构化数据门禁（schema / 题目闭合 / 评分标准完整 / 反例夹具）
-        # src/data/paperStructures.json 是「真题站内作答」的唯一题面来源：
+      - name: 站内卷面门禁（只许自编样例 / schema / 评分标准完整 / 反例夹具）
+        # src/data/paperStructures.json 是站内唯一可作答的卷面来源，2026-12-08 起只许放
+        # 自编样例卷（qpUrl/msUrl 必须是 sample://，标题必须写「非历年真题」）。
         # 形状写坏的症状很安静 —— 卷子照样列出来，进作答页才发现题目缺失或评分标准对不上。
-        # 这条门禁**零网络、零 python**（纯 Node 读 JSON + schema 校验 + 反例夹具），
-        # 直接进 CI 静态段；配套变异用例在 verify:mutation 里证明它能抓到回归。
+        # 零网络、零 python；配套变异用例在 verify:mutation 里证明它能抓到回归。
         run: npm run verify:paper-structures
 
       - name: 真题站内作答与 AI 批改 行为门禁（解析 / 组卷 / 判分 / 越权拦截）
@@ -465,6 +463,13 @@ jobs:
         # 答题解析、得分汇总、AI 批改的分数与评分标准是否对得上、AI 返回不可用时的降级。
         # 模型调用被桩掉 ⇒ 零网络、零额度；桩里的假结果与真实结果不一致时门禁必须红。
         run: npm run verify:paper-exam
+
+      - name: 真题边界门禁（不内置真题 / 不提供下载入口）
+        # 2026-12-08：paperStructures.json 的内置真题换成自编样例，papers.json 只留书目，
+        # PaperLibrary 的「试卷 / 评分标准 / 开考」外链下线。这条门禁守住三件事，命中即红：
+        # PDF 直链 / 真题站域名 / 真题文件名 / 样例缺标注 / 组件里 row.qp 入口回归。
+        # 纯静态、零网络；判别力由 red/green 向量自检（真实 PDF 必红、官方考纲页必放行）。
+        run: npm run verify:paper-boundary
 
       - name: 键盘快捷键门禁（真值表 + 表自洽 + 接线）
         # 快捷键的缺陷不报错、不崩溃，只是「按了没反应」或「按了干别的事」：

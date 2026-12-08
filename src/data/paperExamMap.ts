@@ -158,7 +158,7 @@ const CAIE_IGCSE_BIO_ALL = [
 ];
 
 /* ── IB（2026-12-03）──
-   数据来源：pastpaperprep.com 的页面索引（不是 PDF 直链，papers.json 里 ms 刻意留空）。
+   数据来源：第三方公开页面索引（2026-12-08 边界收口后不再列出域名与直链）。
    IB 的考纲颗粒度和别家不一样：Paper 1/2 覆盖整门课，Paper 3 只出高阶拓展题，
    所以 P1/P2 映射全考纲，P3 只映射高阶那几块 —— 这不是「抽到就完事」的近似，是 IB 的实际结构。 */
 const IB_AA_ALL = [

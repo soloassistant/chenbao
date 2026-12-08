@@ -1,14 +1,16 @@
 /**
- * PaperLibrary —— 历年真题库主体（组件）。
+ * PaperLibrary —— 历年真题**卷目库**主体（组件）。
  *
  * 为什么做成组件：真题库要「并入题库页」（同一个入口下两个 tab），
  * 同时保留原独立页（老链接不能死）。两份实现必然分叉 —— 这个仓库已经吃过一次
  * 「两处副本逐字一致」的亏（static-server 的旧副本），所以这里只留一份实现，
  * 两个页面都渲染它。样式也直接复用 pages/papers 的 module.scss，不复制第二份。
  *
- * 只做「索引 + 跳转原站」：试卷与评分标准都在第三方站点上，本组件不存副本、不解析题目。
- * 版权归各考试局（Pearson Edexcel / AQA / Cambridge International / College Board / 中国教育在线），
- * 来源与版权说明必须保留 —— 这不是装饰，删了就等于把别人的卷子包装成自己的。
+ * 边界（2026-12-08）：本组件只展示书目信息（考试局 / 科目 / 单元 / 考季），
+ * **不提供试卷、评分标准或「开考」外链** —— 那三个都是下载入口。
+ * 站内唯一可开考的是 paperStructures.json 里的**自编样例卷**（标题里明确写「非历年真题」）；
+ * 要练真题，用你自己持有的卷子，不从这里下载。
+ * 页脚只允许指向官方考纲 / 科目说明页（见 OFFICIAL_SYLLABUS）。
  */
 import { useCallback, useMemo, useState } from 'react';
 import { View, Text, ScrollView } from '@tarojs/components';
@@ -16,22 +18,32 @@ import Taro from '@tarojs/taro';
 import classnames from 'classnames';
 import { useT } from '@/store/language';
 import { brandVars, themeModeClass, useThemeMode, useThemeStore } from '@/store/theme';
-import { PAPER_BOARDS, PAPERS_SOURCE, groupUnits, totalPapers, type SessionRow } from '@/data/papers';
+import { PAPER_BOARDS, groupUnits, totalPapers, type SessionRow } from '@/data/papers';
 import { bindingForSubject, bindingForUnit, type PaperExamBinding } from '@/data/paperExamMap';
-import { hasPaperStructure } from '@/services/paperExam';
+import { listPaperStructures } from '@/services/paperExam';
 import type { Board, Level } from '@/types/questionBank';
 import { openExternalPage } from '@/utils/externalLink';
 import { pressableProps } from '@/utils/a11y';
 import styles from '@/pages/papers/index.module.scss';
 
-/** 各来源的落地页：页脚「前往源站」按当前考试局走，避免把人送到不相干的站点 */
-const BOARD_SOURCE: Record<string, string> = {
-  edexcel: 'https://alevelclouds.com',
-  aqa: 'https://alevelclouds.com',
-  gaokao: 'https://gaokao.eol.cn/e_html/gk/gkst/',
-  ap: 'https://apcentral.collegeboard.org/',
-  // CAIE：落到 pastpapers.papacambridge.com 的 CAIE 索引页（直链本身在该站的 download 目录）
-  cie: 'https://pastpapers.papacambridge.com/caie/cambridge-advanced'
+/** 各考试局的**官方考纲 / 科目说明页**（2026-12-08 逐条实测 HTTP 200）。
+ *
+ *  边界：这里只许放官方资格/大纲/科目说明页；**不得**指向任何可下载试卷或评分标准的页面。
+ *  换链接前先想清楚：一个「点开就能拿到 PDF」的地址放进来，等于把下载入口又开了。
+ */
+const OFFICIAL_SYLLABUS: Record<string, string> = {
+  // Pearson Edexcel International AS/A Levels（官方资格页：科目可用性 + 大纲入口）
+  edexcel: 'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels.html',
+  // AQA 官方 Subjects 页
+  aqa: 'https://www.aqa.org.uk/subjects',
+  // Cambridge International 官方 Programmes & Qualifications（syllabus）页
+  cie: 'https://www.cambridgeinternational.org/programmes-and-qualifications/',
+  // 教育部教育考试院官方信息页（不是试题下载站）
+  gaokao: 'https://www.neea.edu.cn/',
+  // College Board AP 官方课程说明页
+  ap: 'https://apcentral.collegeboard.org/courses',
+  // IB 官方 DP 课程页
+  ib: 'https://www.ibo.org/programmes/diploma-programme/curriculum/'
 };
 
 export interface PaperLibraryProps {
@@ -48,9 +60,9 @@ export interface PaperLibraryProps {
     board?: Board;
     level?: Level;
   }) => void;
-  /** 点某套真题的「开考」：带原卷 PDF 进模拟考（2026-11-16）。
-   *  与 onStartMock 的区别：那个是按考点从本地题库组卷，用户没导入题就开不了；
-   *  这个直接拿真题原卷开考，站内只负责计时。 */
+  /** 开考一份**站内结构化卷**（当前只有自编样例；2026-12-08 起不再用真题 PDF 开考）。
+   *  qp 必须是 paperStructures.json 里的 `sample://` key，ms 一律空串。
+   *  与 onStartMock 的区别：那个是按考点从本地题库组卷；这个直接开内置样例卷。 */
   onStartPaper?: (payload: {
     title: string;
     qp: string;
@@ -74,6 +86,15 @@ export default function PaperLibrary({ showHeader = true, onStartMock, onStartPa
   const subject = board.subjects.find((s) => s.id === subjectId) || board.subjects[0];
 
   const groups = useMemo(() => groupUnits(subject), [subject]);
+
+  /**
+   * 站内唯一内置卷：**自编样例**（非历年真题）。
+   * 从结构化索引取唯一一条 —— 不在 UI 里重复写 qp 字符串，避免数据与入口两处漂移。
+   */
+  const sample = useMemo(() => {
+    const entries = Object.entries(listPaperStructures());
+    return entries.length ? { qp: entries[0][0], paper: entries[0][1] } : null;
+  }, []);
 
   const [unitBase, setUnitBase] = useState(groups[0].base);
   // 已知考试局/层级就往下传；不认识的值不猜，交给 resolveGenMetadata 兜底
@@ -128,7 +149,7 @@ export default function PaperLibrary({ showHeader = true, onStartMock, onStartPa
   /**
    * 点考点 → 题库已按「体系 + 学科 + 知识点」筛好（2026-12-03）。
    *
-   * 为什么不「按章节拆卷」：本组件只存第三方链接，不存 PDF、不解析题目（见文件头）。
+   * 为什么不「按章节拆卷」：本组件只存书目索引，不存 PDF、不解析题目（见文件头）。
    * 所以这里做的不是拆题，而是把「这套卷考哪些考点」摊开，点一个就进题库按该考点练 ——
    * 真题与章节练习据此连上，且不需要碰任何版权内容。
    */
@@ -166,6 +187,20 @@ export default function PaperLibrary({ showHeader = true, onStartMock, onStartPa
       tags: mockBinding.tags,
       board: boardMeta,
       level: levelMeta
+    });
+  };
+
+  /** 开考自编样例卷：board 写 other —— 它不对应任何真实考试局，别被当成 Edexcel/AQA 的卷子 */
+  const startSample = () => {
+    if (!onStartPaper || !sample) return;
+    onStartPaper({
+      title: sample.paper.title,
+      qp: sample.qp,
+      ms: '',
+      examSystem: 'alevel',
+      subject: 'mathematics',
+      board: 'other',
+      level: 'na'
     });
   };
 
@@ -236,6 +271,29 @@ export default function PaperLibrary({ showHeader = true, onStartMock, onStartPa
         </View>
       </ScrollView>
 
+      {/* 站内唯一可开考的卷：自编样例（非历年真题）。
+          放在列表上方且只有一张：用户先看到「能做什么」，再看到「这里只有卷目」。 */}
+      {sample && onStartPaper ? (
+        <View className={styles.sampleCard}>
+          <Text className={styles.sampleBadge}>{t('papers.sampleBadge')}</Text>
+          <Text className={styles.sampleTitle}>{sample.paper.title}</Text>
+          <Text className={styles.sampleMeta}>
+            {t('papers.sampleMeta', {
+              n: String(sample.paper.questions.length),
+              marks: String(sample.paper.totalMarks),
+              min: String(sample.paper.durationMin)
+            })}
+          </Text>
+          <View
+            className={styles.sampleAction}
+            onClick={startSample}
+            {...pressableProps(`${t('papers.inlineStart')}：${sample.paper.title}`)}
+          >
+            <Text className={styles.sampleActionText}>{t('papers.inlineStart')} →</Text>
+          </View>
+        </View>
+      ) : null}
+
       {/* 覆盖的考点（2026-12-03）：点一个直接去题库按该考点练 ——
           这是「按章节练真题」在不存卷、不解析题的前提下能做到的形态 */}
       {mockBinding ? (
@@ -283,52 +341,9 @@ export default function PaperLibrary({ showHeader = true, onStartMock, onStartPa
                     <Text className={styles.variantTag}>{row.tag || row.code}</Text>
                   ) : null}
                 </View>
-                <View className={styles.rowActions}>
-                  {onStartPaper && row.qp ? (
-                    /* 能不能站内作答与作答页是同一个查表函数（hasPaperStructure）⇒ 两处不会分叉。
-                     * 只有命中结构化题面的卷才给「站内作答」按钮。 */
-                    hasPaperStructure(row.qp) ? (
-                      <View
-                        className={styles.action}
-                        onClick={() =>
-                          onStartPaper({
-                            title: `${board.nameCn} ${subject.name} · ${row.code} · ${row.y}-${row.m}`,
-                            qp: row.qp,
-                            ms: row.ms || '',
-                            // 真实体系/学科：AI 出题要用它去匹配题库闭集（alevel 的数学是 'mathematics' 不是 'maths'）
-                            examSystem: (bindingForUnit(board.id, subject.id, active.base) || mockBinding)?.examSystem || 'alevel',
-                            subject: (bindingForUnit(board.id, subject.id, active.base) || mockBinding)?.subject || 'mathematics',
-                            board: boardMeta,
-                            level: levelMeta
-                          })
-                        }
-                        {...pressableProps(`${t('papers.inlineStart')}：${row.code} ${row.y}-${row.m}`)}
-                      >
-                        {/* 按钮文案必须说清这次点击会发生什么：
-                         * 只有「有结构化题面」的卷才给这个按钮 —— 点了就是站内作答（可交卷、AI 按评分标准批改）。 */}
-                        <Text className={styles.actionText}>{t('papers.inlineStart')}</Text>
-                      </View>
-                    ) : (
-                      /* 仅原卷：不给假入口，也不做二次跳转 —— 之前点它会跳到作答页，
-                       * 再被告知「这套卷还没有站内题目」；PDF 本来就由旁边的「试卷」按钮直达。 */
-                      <Text className={styles.pdfOnlyTag}>{t('papers.pdfOnlyTag')}</Text>
-                    )
-                  ) : null}
-                  <View
-                    className={classnames(styles.action, !row.qp && styles.actionDisabled)}
-                    onClick={() => void open(row.qp)}
-                    {...pressableProps(`${t('papers.qp')}：${row.code} ${row.y}-${row.m}`)}
-                  >
-                    <Text className={styles.actionText}>{t('papers.qp')}</Text>
-                  </View>
-                  <View
-                    className={classnames(styles.actionGhost, !row.ms && styles.actionDisabled)}
-                    onClick={() => void open(row.ms)}
-                    {...pressableProps(`${t('papers.ms')}：${row.code} ${row.y}-${row.m}`)}
-                  >
-                    <Text className={styles.actionGhostText}>{t('papers.ms')}</Text>
-                  </View>
-                </View>
+                {/* 只标「仅卷目」：2026-12-08 起本页不再提供试卷 / 评分标准 / 开考入口。
+                    不给假按钮，也不做「点进去才知道没有」的二次跳转。 */}
+                <Text className={styles.catalogOnly}>{t('papers.catalogOnly')}</Text>
               </View>
             ))}
           </View>
@@ -339,7 +354,7 @@ export default function PaperLibrary({ showHeader = true, onStartMock, onStartPa
         <Text className={styles.noteText}>{t('papers.sourceNote')}</Text>
         <View
           className={styles.noteLink}
-          onClick={() => void open(BOARD_SOURCE[board.id] || PAPERS_SOURCE)}
+          onClick={() => void open(OFFICIAL_SYLLABUS[board.id] || OFFICIAL_SYLLABUS.cie)}
           {...pressableProps(t('papers.sourceVisit'))}
         >
           <Text className={styles.noteLinkText}>{t('papers.sourceVisit')} ↗</Text>

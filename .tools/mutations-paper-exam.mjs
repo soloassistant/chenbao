@@ -110,17 +110,31 @@ export default [
     cmd: 'node .tools/verify-paper-exam.mjs'
   },
   {
-    label: '列表页取消 hasPaperStructure 把门（所有卷都给「站内作答」按钮 ⇒ 无结构化题面的卷也跳作答页，一次点击做两件事）',
+    label: '列表页又按 row.qp 生成逐卷入口（下载入口回来了）',
     file: 'src/components/PaperLibrary/index.tsx',
-    from: '                    hasPaperStructure(row.qp) ? (',
-    to: '                    true ? (',
+    from: '            onClick={startSample}',
+    to: '            onClick={() => void open(row.qp)}',
     cmd: 'node .tools/verify-paper-exam.mjs'
   },
   {
-    label: '「仅原卷」标签变成可点的（把状态说明又做成一个假入口）',
+    label: '页脚外链又指向外部 PDF（官方考纲被换成下载地址）',
     file: 'src/components/PaperLibrary/index.tsx',
-    from: '                      <Text className={styles.pdfOnlyTag}>{t(\'papers.pdfOnlyTag\')}</Text>',
-    to: '                      <Text className={styles.pdfOnlyTag} onClick={() => onStartPaper({ title: \'x\', qp: row.qp, ms: \'\' })}>{t(\'papers.pdfOnlyTag\')}</Text>',
+    from: "  edexcel: 'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels.html',",
+    to: "  edexcel: 'https://example.invalid/paper.pdf',",
+    cmd: 'node .tools/verify-paper-exam.mjs'
+  },
+  {
+    label: '样例标题去掉「非历年真题」标注（用户分不清真假卷）',
+    file: 'src/data/paperStructures.json',
+    from: '"title": "自编样例卷 · 纯数基础（样例卷·自编题，非历年真题）",',
+    to: '"title": "自编样例卷 · 纯数基础",',
+    cmd: 'node .tools/verify-paper-exam.mjs'
+  },
+  {
+    label: '整卷模考页头又写回「历年真题」（样例卷被标成真题）',
+    file: 'src/store/language.ts',
+    from: "'mock.paperTitle': '整卷模考',",
+    to: "'mock.paperTitle': '历年真题',",
     cmd: 'node .tools/verify-paper-exam.mjs'
   },
   {
