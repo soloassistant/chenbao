@@ -76,5 +76,21 @@ export default [
     from: "                      WHEN 'yearly'            THEN 7900",
     to: "                      WHEN 'yearly'            THEN 8800",
     cmd: 'node .tools/verify-h5pay.mjs'
+  },
+  {
+    // P2-3（2026-12-08）：503 曾在下单侧被压成 gateway-error。
+    label: '下单把 503 压回 gateway-error（未开通被说成支付服务不可用）',
+    file: 'src/services/h5Pay.ts',
+    from: "    if (res.status === 503) return { state: 'unconfigured', detail: `HTTP ${res.status}` };",
+    to: '',
+    cmd: 'node .tools/verify-h5pay.mjs'
+  },
+  {
+    // P2-3：409 的两义被合并回一个 not-paid。
+    label: '409 合并回 not-paid（老订单用户只看到「拿不到付款凭证」）',
+    file: 'src/services/h5Pay.ts',
+    from: "      return code === 'legacy-order' ? { state: 'legacy-order' } : { state: 'not-paid' };",
+    to: "      return { state: 'not-paid' };",
+    cmd: 'node .tools/verify-h5pay.mjs'
   }
 ];

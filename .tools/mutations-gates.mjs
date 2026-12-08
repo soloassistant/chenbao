@@ -295,13 +295,14 @@ export default [
     cmd: 'node .tools/verify-contrast-strong.mjs'
   },
   {
-    // 行为后果：订阅记录退回微信云函数查询 —— H5 没有 Taro.cloud，这条路在网页端
-    // 永远不通，页面又变回「加载失败 + 重试」的死循环。
-    // 哪条变红：I4。
-    label: '订阅记录退回微信云函数查询（H5 上永远失败）',
-    file: 'src/pages/membership/index.tsx',
-    from: 'const res = await ordersListOwn(20);',
-    to: 'const res = { ok: true as const, orders: [] };',
+    // 2026-12-08（P1-4）：页面调用点已改为 ordersListMine，变异改打在**分流入口**上。
+    // 行为后果：分流被拆掉 ⇒ weapp 又去读 WorkBuddy 云库 ⇒ 小程序没有会话
+    //   ⇒ 恒 no-session ⇒ 已登录用户看到「登录后查看订阅记录」，退款入口不可达。
+    // 哪条变红：I4（要求 cloudOrders 里存在按端分流表达式）。
+    label: '订阅记录退回只读云库（weapp 恒 no-session，误报「请登录」）',
+    file: 'src/services/cloudOrders.ts',
+    from: "  return process.env.TARO_ENV === 'weapp' ? listWeapp(limit) : ordersListOwn(limit);",
+    to: '  return ordersListOwn(limit);',
     cmd: 'node .tools/verify-contrast-strong.mjs'
   },
   {
