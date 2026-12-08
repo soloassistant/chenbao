@@ -124,9 +124,55 @@ for (const m of gw.matchAll(/^\s{2}(earlybird_monthly|monthly|yearly):\s*\{ pric
 }
 const mismatch = Object.keys(frontPrice).filter((k) => Math.abs((serverPrice[k] ?? -1) - frontPrice[k]) > 1e-9);
 ok(
-  `C3 三方价格一致（服务端 PLANS = 前端价目表，共 ${Object.keys(frontPrice).length} 档）`,
+  `C3 两方价格一致（网关 PLANS = 前端价目表，共 ${Object.keys(frontPrice).length} 档；SQL 白名单见 C3S）`,
   Object.keys(frontPrice).length > 0 && mismatch.length === 0 && Object.keys(serverPrice).length === Object.keys(frontPrice).length,
   `前端 ${JSON.stringify(frontPrice)} / 服务端 ${JSON.stringify(serverPrice)}`
+);
+
+/* ★ 2026-12-08 补（P1-1）：金额有**三个**真源，C3 只比了两个。
+ *
+ * 漏掉的那个是 SQL 里的核销白名单：`redeem_paid_order` 的 `v_expect_cents`。
+ * 当时 v9 把 yearly 写成 8800，而前端 ¥79、网关 PLANS 7900、createOrder 7900 都一致
+ * ⇒ 用户付 ¥79 → 网关签 7900 分凭证 → SQL 要求 8800 → 核销必抛「金额与套餐不符」
+ * ⇒ **钱收了、权益开不了**（只能人工补开）。
+ *
+ * 判据取「**所有**对 redeem_paid_order 的重新定义」而不是只看 v9：
+ * v9 已在生产执行过，光改 v9 对线上无效 —— 必须另有一条迁移把函数体换掉。
+ * 少一条迁移（只剩 v9）也会红，防「改了源文件就以为修好了」。
+ */
+const stripSql = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/--[^\n]*/g, '');
+const sqlDir = path.join(ROOT, '.tools/sql');
+const paidOrderDefs = fs
+  .readdirSync(sqlDir)
+  .filter((f) => /^v\d+.*\.sql$/.test(f))
+  .map((f) => ({ file: f, code: stripSql(fs.readFileSync(path.join(sqlDir, f), 'utf8')) }))
+  .filter((x) => /CREATE\s+OR\s+REPLACE\s+FUNCTION\s+public\.redeem_paid_order/i.test(x.code));
+
+const sqlWhitelists = paidOrderDefs.map(({ file, code }) => {
+  const block = /v_expect_cents\s*:=\s*CASE\s+p_plan_id([\s\S]*?)\bEND\b/.exec(code);
+  const prices = {};
+  if (block) {
+    for (const m of block[1].matchAll(/WHEN\s+'(earlybird_monthly|monthly|yearly)'\s+THEN\s+(\d+)/g)) {
+      prices[m[1]] = Number(m[2]);
+    }
+  }
+  return { file, prices };
+});
+const plans = Object.keys(frontPrice);
+const sqlDrift = [];
+for (const { file, prices } of sqlWhitelists) {
+  for (const k of plans) {
+    const expectCents = Math.round((serverPrice[k] ?? NaN) * 100);
+    if (prices[k] !== expectCents) sqlDrift.push(`${file}:${k}=${prices[k] ?? '缺'}（应为 ${expectCents}）`);
+  }
+}
+ok(
+  'C3S 三方金额一致（SQL 白名单 = 网关 PLANS = 前端价目表），单位：分',
+  // ≥2 份定义 = 「v9 历史定义」+「对已有库生效的重新定义」；只剩 v9 说明还没写迁移
+  plans.length === 3 && sqlWhitelists.length >= 2 && sqlDrift.length === 0,
+  sqlDrift.length
+    ? sqlDrift.join('；')
+    : `${sqlWhitelists.map((x) => x.file).join(' + ')}（共 ${sqlWhitelists.length} 份定义），${plans.length} 档全一致`
 );
 
 /* ---------------- D. 前端诚实性 ---------------- */
@@ -152,6 +198,16 @@ ok(
 ok(
   'D5 前端不自己算金额/不传金额给网关（价格只认服务端）',
   !/total_fee|totalFee/.test(h5pay)
+);
+// 2026-12-08（P2-3）：503 曾在下单侧被压成 gateway-error ⇒ 用户看到「支付服务暂时不可用」，
+// 而不是「在线支付还没开通」。claim 侧一直是 unconfigured，现在两侧一致。
+ok(
+  'D6 503 归为 unconfigured（下单 + 取凭证两处），不再压成 gateway-error',
+  (h5pay.match(/res\.status === 503\) return \{ state: 'unconfigured'/g) || []).length >= 2
+);
+ok(
+  'D7 409 区分 not-paid 与 legacy-order（老订单用户不再只看到「拿不到付款凭证」）',
+  /res\.status === 409/.test(h5pay) && /code === 'legacy-order' \? \{ state: 'legacy-order' \}/.test(h5pay)
 );
 
 /* ---------------- E. 权益闭环（支付 → 权益）---------------- */
