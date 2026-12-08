@@ -8,7 +8,8 @@ import classnames from 'classnames';
 import SafeImage from '@/components/SafeImage';
 import { apiChat, apiChatStream, apiApplyPlan, apiGetBriefing } from '@/services/api';
 import { runAiAction } from '@/services/aiActionExec';
-import { bumpLocalUsage, canChat, getAiQuota } from '@/services/aiQuota';
+import { bumpLocalUsage } from '@/services/aiQuota';
+import { guardAiEntry } from '@/services/aiEntryGuard';
 import { isDegraded } from '@/services/cloud';
 import { clearLastChatFailure, getLastChatFailure } from '@/services/cloudLlm';
 import { useLanguageStore, useT } from '@/store/language';
@@ -300,14 +301,21 @@ function AiAssistant({ context = '', activeHint, offset = 0, embedded = false }:
         setInput(content);
         return;
       }
-      // AI 对话额度闸门（2026-10-29）：llm_events 以前只写不读，免费用户可以无限用付费 AI。
-      // 计数走云端（权威）+ 本地镜像（离线/刚发完的即时值），两者取大，见 services/aiQuota.ts。
-      // 判据放在 setSending(true) **之前**：额度用尽不该让界面进入"发送中"。
-      const quota = await getAiQuota();
-      if (!canChat(quota)) {
+      // AI 闸门（2026-11-19 收口，2026-12-08 P1-2 分档）：对话是会员能力，免费档上限 0。
+      // 与出题/批改/提取走同一个 guardAiEntry；判据放在 setSending(true) **之前**：
+      // 额度用尽不该让界面进入"发送中"。
+      const guard = await guardAiEntry(content, 'chat');
+      if (!guard.ok) {
+        if (guard.reason === 'unsafe') {
+          // weapp 没有本地 screenContent 前置（上面那段只对 H5 生效），这里补同一条出口
+          push('user', content);
+          push('assistant', safetyRefusal(useLanguageStore.getState().lang));
+          setInput(content);
+          return;
+        }
         Taro.showModal({
           title: t('ai.quotaLimitTitle'),
-          content: t('ai.quotaLimitContent', { n: String(quota.limit) }),
+          content: t('ai.quotaLimitContent'),
           confirmText: t('briefing.goSubscribe'),
           success: (r) => {
             if (r.confirm) Taro.navigateTo({ url: '/pages/membership/index' });

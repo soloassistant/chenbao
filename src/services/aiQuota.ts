@@ -18,11 +18,12 @@ import {
   dayKey,
   decideQuota,
   FREE_CHAT_PER_DAY,
+  FREE_EXTRACT_PER_DAY,
   isSameDay,
   type QuotaDecision
 } from './aiQuotaRules';
 
-export { FREE_CHAT_PER_DAY, canChat };
+export { FREE_CHAT_PER_DAY, FREE_EXTRACT_PER_DAY, canChat };
 export type AiQuota = QuotaDecision;
 
 /** 本地镜像 storage key（每日一条 { day, used }） */
@@ -90,10 +91,16 @@ async function countCloudToday(now = new Date()): Promise<number | null> {
   }
 }
 
-/** 当前额度状态（一次云端往返；失败自动降级到本地镜像） */
-export async function getAiQuota(now = new Date()): Promise<AiQuota> {
+/**
+ * 当前额度状态（一次云端往返；失败自动降级到本地镜像）。
+ *
+ * @param limit 免费档上限：对话/出题/批改 = FREE_CHAT_PER_DAY(0)，提取 = FREE_EXTRACT_PER_DAY(10)。
+ *              云端 llm_events 的 kind 统一是 'chat'（提取也走这条计费），所以同一个
+ *              「今日已用」对各入口是同一份计数：免费档只要对话是 0，实际就只有提取在涨。
+ */
+export async function getAiQuota(now = new Date(), limit: number = FREE_CHAT_PER_DAY): Promise<AiQuota> {
   const local = readLocalUsage(now);
   const cloud = await countCloudToday(now);
   // AC-03：不限额度只给服务端确认过的会员（本地伪造凭证不再生效）
-  return decideQuota({ subscribed: hasProEntitlement(), cloudCount: cloud, localUsed: local.used });
+  return decideQuota({ subscribed: hasProEntitlement(), cloudCount: cloud, localUsed: local.used, limit });
 }

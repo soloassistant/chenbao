@@ -6,8 +6,19 @@
  * 拆出来后：规则在这里（可被 esbuild 编成 CJS 直接跑），IO 在 aiQuota.ts。
  */
 
-/** 免费档每天可用条数（会员页/弹窗文案以此为源） */
-export const FREE_CHAT_PER_DAY = 20;
+/**
+ * 免费档每天可用条数（会员页/弹窗文案以此为源）。
+ *
+ * ★ 2026-12-08（审计 P1-2，口径已定）：**免费不再送 AI 对话**。
+ *   会员 = AI 对话与执行；免费 = 基础功能 + 三项有额度的 AI
+ *   （收件箱文字提取 / AI 精选 / AI 比价）。
+ *   以前这里是 20，而提取（extractViaCloudLlm）根本没有闸门 ⇒ 免费可无限刷真实模型。
+ *   现在对话/出题/批改的免费上限 = 0（会员才有），提取的免费上限见 FREE_EXTRACT_PER_DAY。
+ */
+export const FREE_CHAT_PER_DAY = 0;
+
+/** 免费档每天 AI 提取次数（与云端 AI 精选的 INTEL_DAILY_LIMIT=10 同档）。 */
+export const FREE_EXTRACT_PER_DAY = 10;
 
 export interface QuotaInput {
   /** 是否订阅中（订阅 → 不限） */
@@ -16,7 +27,7 @@ export interface QuotaInput {
   cloudCount: number | null;
   /** 本地镜像今日条数 */
   localUsed: number;
-  /** 免费档上限，默认 FREE_CHAT_PER_DAY（测试可覆盖） */
+  /** 免费档上限，默认 FREE_CHAT_PER_DAY（对话）；提取传 FREE_EXTRACT_PER_DAY */
   limit?: number;
 }
 
@@ -40,7 +51,10 @@ export interface QuotaDecision {
  *   ③ 订阅 → unlimited，且 remaining 记为 -1（沿用 voiceQuota 的 -1 约定，UI 直接认）。
  */
 export function decideQuota(input: QuotaInput): QuotaDecision {
-  const limit = typeof input.limit === 'number' && input.limit > 0 ? input.limit : FREE_CHAT_PER_DAY;
+  // ★ 0 是合法上限（免费对话归 0），不能用 `> 0` 把它当缺省：
+  //   否则 limit:0 会退回 FREE_CHAT_PER_DAY，免费对话就又被放开了。
+  const raw = typeof input.limit === 'number' && Number.isFinite(input.limit) ? input.limit : FREE_CHAT_PER_DAY;
+  const limit = Math.max(0, Math.floor(raw));
   const localUsed = Number.isFinite(input.localUsed) ? Math.max(0, Math.floor(input.localUsed)) : 0;
   const cloud = typeof input.cloudCount === 'number' && Number.isFinite(input.cloudCount)
     ? Math.max(0, Math.floor(input.cloudCount))

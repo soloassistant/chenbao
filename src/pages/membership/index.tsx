@@ -1181,7 +1181,9 @@ function MembershipPage() {
           </View>
         </View>
         {/* AI 对话额度（2026-10-29）：llm_events 以前只写不读，用户既看不到剩余也无从得知上限。
-            这里只读展示，扣减走 AiAssistant 的闸门；取不到（未登录/断网）显示 …，不编数字。 */}
+            2026-12-08（P1-2）：免费不再送对话条数（FREE_CHAT_PER_DAY=0），这里不能显示
+            「0/0 条/天」或「0/20」——免费档直接写「会员专享」，与 aiQuotaRules 同一口径。
+            这里只读展示，扣减走 guardAiEntry；取不到（未登录/断网）显示 …，不编数字。 */}
         <View className={styles.quotaRow}>
           <View className={styles.quotaHead}>
             <Text className={styles.quotaLabel}>{t('mine.quotaAi')}</Text>
@@ -1190,12 +1192,16 @@ function MembershipPage() {
                 ? '…'
                 : aiQuota.unlimited
                   ? t('mine.unlimited')
-                  : `${aiQuota.used}/${aiQuota.limit}${lang === 'zh' ? ' 条/天' : ' / day'}`}
+                  : t('mine.quotaAiMemberOnly')}
             </Text>
           </View>
           <View className={styles.bar}>
             <View
-              className={aiQuota && !aiQuota.unlimited && aiQuota.used >= aiQuota.limit * 0.9 ? styles.barFillWarning : styles.barFill}
+              className={
+                aiQuota && !aiQuota.unlimited && aiQuota.limit > 0 && aiQuota.used >= aiQuota.limit * 0.9
+                  ? styles.barFillWarning
+                  : styles.barFill
+              }
               style={{
                 width: `${aiQuota && !aiQuota.unlimited && aiQuota.limit > 0 ? Math.min(100, Math.round((aiQuota.used / aiQuota.limit) * 100)) : 0}%`
               }}

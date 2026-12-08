@@ -117,7 +117,7 @@ export async function reviewWrongAnswers(items: ReviewItem[]): Promise<ReviewOut
   ].join('\n');
 
   // 讲解与新出题走同一道闸：内容 + 额度检查在调用前，成功后只补本地镜像（2026-11-19）
-  const guard = await guardAiEntry(userContent);
+  const guard = await guardAiEntry(userContent, 'grade');
   if (!guard.ok) return { ok: false, reason: guard.reason };
   const raw = await cloudLlmChat({
     system: '你是严谨的国际课程老师，擅长把学生的错因说透。只输出 JSON 对象，不要解释文字。',

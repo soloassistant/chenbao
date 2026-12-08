@@ -43,6 +43,10 @@ const zh = {
   'shopping.removeShort': '删',
   'inbox.schemaInvalid': 'AI 返回格式不对，请重试',
   'inbox.parseFailed': '没能解析，检查网络后再点一次',
+  // 2026-12-08（P1-2）：提取的免费额度闸门（10 次/天，与 AI 精选同档）
+  'inbox.extractQuotaTitle': '今天的 AI 提取次数用完了',
+  'inbox.extractQuota': '免费版每天 {n} 次 AI 提取，明天零点恢复；会员不限次数。',
+  'inbox.extractUnsafe': '这段内容不适合交给 AI 解析，请修改后再试',
   'inbox.analyzeFailed': '没能分析，网络或服务暂时不可用',
   'inbox.selectFirst': '先勾一条要写进去的',
   'inbox.collectionFull': '收藏空间已满（50 条），订阅后可继续写进去',
@@ -124,6 +128,8 @@ const zh = {
   'mine.quotaVoice': '🎙 语音对话',
   'mine.quotaFav': '🔖 收藏空间',
   'mine.quotaAi': '🤖 AI 对话',
+  // 2026-12-08（P1-2）：免费不再送 AI 对话条数（FREE_CHAT_PER_DAY=0），额度区不再显示 0/20
+  'mine.quotaAiMemberOnly': '会员专享',
   // 功能记账（2026-10-24）：只记真实调用，按天聚合。见 utils/featureUsage.ts 顶部说明
   'mine.usageTitle': '用掉了多少',
   'mine.usageToday': '今天',
@@ -733,8 +739,8 @@ const zh = {
   'ai.act.rescheduleFailed': '改期失败，原日程未变',
   'ai.thinking': '💭 正在思考…',
   // 2026-10-29：AI 对话额度闸门（免费 20 条/天，订阅不限）。文案里不写「无限试用」「保证」
-  'ai.quotaLimitTitle': '今日 AI 对话额度已用完',
-  'ai.quotaLimitContent': '免费档每天 {n} 条 AI 对话，明天零点恢复。订阅后不限条数。',
+  'ai.quotaLimitTitle': 'AI 对话是会员能力',
+  'ai.quotaLimitContent': '免费版保留基础功能与每天 10 次 AI 提取；会员可不限次数对话与执行。',
   'ai.greeting': '你好，我是你的 AI 助理 🤖 需要我帮你做点什么？',
   'ai.greetingWithSuggestion': '你好，我是你的 AI 助理 🤖\n\n需要我帮你做点什么？比如：「{hint}」',
   'ai.memorySourceSeed': '初始',

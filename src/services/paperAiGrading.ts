@@ -260,7 +260,7 @@ export async function gradeWrittenWithAi(opts: {
   const prompt = buildGradingPrompt(structure, answers, nos);
 
   // 与出题 / 讲解同一道闸门：内容安全 + 额度，必须在**调用模型之前**
-  const guard = await guardAiEntry(prompt);
+  const guard = await guardAiEntry(prompt, 'grade');
   if (!guard.ok) {
     return { ok: false, reason: guard.reason === 'quota' ? 'quota' : 'unsafe' };
   }
@@ -268,8 +268,9 @@ export async function gradeWrittenWithAi(opts: {
   const raw = await cloudLlmChat({ system: SYSTEM_PROMPT, userContent: prompt });
   if (!raw) return { ok: false, reason: 'ai-unavailable' };
 
+  // 后置检查只可能是 unsafe（额度已经在调用前拦过）⇒ 不写 quota 分支，免得留下死比较
   const after = finishAiEntry(raw);
-  if (!after.ok) return { ok: false, reason: after.reason === 'quota' ? 'quota' : 'unsafe' };
+  if (!after.ok) return { ok: false, reason: 'unsafe' };
 
   return parseGradingReply(raw, expected);
 }

@@ -16,6 +16,8 @@ import type { Briefing, ExtractResult } from '@/types';
 import { useLanguageStore, useT } from '@/store/language';
 import { safetyRefusal, screenContent } from '@/utils/contentSafety';
 import { AiSchemaError } from '@/utils/aiSchema';
+import { AiEntryBlockedError } from '@/services/aiEntryGuard';
+import { FREE_EXTRACT_PER_DAY } from '@/services/aiQuotaRules';
 import { useSubmitHotkey } from '@/hooks/useHotkeys';
 import FlowNextSteps from '@/components/FlowNextSteps';
 import styles from './index.module.scss';
@@ -336,7 +338,12 @@ function InboxPage() {
         )
       );
     } catch (err) {
-      const errCode = err instanceof AiSchemaError ? 'schema_invalid' : 'request_failed';
+      const blocked = err instanceof AiEntryBlockedError ? err : null;
+      const errCode = blocked
+        ? `ai_${blocked.reason}`
+        : err instanceof AiSchemaError
+          ? 'schema_invalid'
+          : 'request_failed';
       // 错误对象可能夹带响应体/上下文，整包打印有内容外泄风险：
       // 只留阶段、错误码、耗时与条数，保证可定位但不含数据本身。
       console.error('[InboxPage] extract failed:', {
@@ -349,6 +356,25 @@ function InboxPage() {
       // 旧结果卡不会自己消失（0 条时也不清空草稿，那是对的），所以必须标明「这是上一次的」。
       // 只弹 toast 的话，1.5 秒后屏幕上只剩一份看起来全新的旧结果，用户会照着它点确认入库。
       setParseFailedAt(dayjs().format('HH:mm'));
+      if (blocked) {
+        // 闸门拒绝 = **没有发请求、也没有降级到本地示例**（见 cloudLlm.extractViaCloudLlm：
+        // 拒绝时上抛 AiEntryBlockedError，不返回 null）。这里只负责把原因说清楚。
+        if (blocked.reason === 'quota') {
+          const n = String(blocked.limit > 0 ? blocked.limit : FREE_EXTRACT_PER_DAY);
+          Taro.showModal({
+            title: t('inbox.extractQuotaTitle'),
+            content: t('inbox.extractQuota', { n }),
+            confirmText: t('briefing.goSubscribe'),
+            cancelText: t('cancel'),
+            success: (r) => {
+              if (r.confirm) void Taro.navigateTo({ url: '/pages/membership/index' });
+            }
+          });
+        } else {
+          Taro.showToast({ title: t('inbox.extractUnsafe'), icon: 'none' });
+        }
+        return;
+      }
       // A06：模型返回结构不合法时给专门文案，不混进「网络/能力不可用」
       Taro.showToast({
         title: t(err instanceof AiSchemaError ? 'inbox.schemaInvalid' : 'inbox.parseFailed'),

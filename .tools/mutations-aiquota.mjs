@@ -32,8 +32,8 @@ export default [
   {
     label: '闸门被绕过（发送前不再查额度，回到 llm_events 只写不读）',
     file: 'src/components/AiAssistant/index.tsx',
-    from: 'const quota = await getAiQuota();',
-    to: 'const quota = { unlimited: true, limit: -1, used: 0, remaining: -1, source: \'cloud\' as const };',
+    from: "const guard = await guardAiEntry(content, 'chat');",
+    to: "const guard = { ok: true } as const; /* MUT */",
     cmd: 'node .tools/verify-ai-quota.mjs'
   },
   {

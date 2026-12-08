@@ -142,7 +142,7 @@ export async function generateQuestions(opts: {
    * 其实模型已经正常返回了 JSON 数组）。
    * cloudLlmChat 要求 system 非空（硬契约），所以这里的 system 是命题指令本身。 */
   // 与 AI 助手同一套闸门：内容检查 + 额度检查必须在**调用模型之前**（2026-11-19）
-  const guard = await guardAiEntry(prompt);
+  const guard = await guardAiEntry(prompt, 'gen');
   if (!guard.ok) return { ok: false, reason: guard.reason };
   const raw = await cloudLlmChat({
     system: '你是严格的国际课程命题老师。只输出 JSON 数组，不要 markdown 代码块，不要任何解释文字。',

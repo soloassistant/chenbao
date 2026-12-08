@@ -24,6 +24,7 @@ import Taro from '@tarojs/taro';
 import { getCloudLlm, signOut } from './cloudAuth';
 import type { LlmMessage } from './cloudAuth';
 import { llmEventInsert } from './cloudDb';
+import { AiEntryBlockedError, finishAiEntry, guardAiEntry } from './aiEntryGuard';
 import { readPlan } from '../data/dailyPlan';
 import { sanitizeMemoriesForPrompt, renderMemoryBlock } from '../utils/memoryPrompt';
 import type { ExtractResult } from '../types';
@@ -673,6 +674,14 @@ export async function extractViaCloudLlm(data?: {
     console.warn('[cloudLlm] extract: only images given — cloud.llm channel has no multimodal support, skip');
     return null;
   }
+  // ★ 2026-12-08（审计 P1-2）：提取也要过闸门。以前这里直接 cloudLlmChat，
+  //   免费用户可以无限次调用真实模型（每次都是真金白银的成本）。
+  //   免费 10 次/天；会员不限。拒绝时**上抛**，不返回 null —— 返回 null 会被
+  //   callChatOrExtract 当成「云端不可用」降级到本地示例，用户看到假数据而非额度提示。
+  const guard = await guardAiEntry(content, 'extract');
+  if (!guard.ok) {
+    throw new AiEntryBlockedError(guard.reason, guard.reason === 'quota' ? guard.quota.limit : 0);
+  }
   // 相对日期（明天下午/下周五）需要基准，模型自己不知道今天几号
   const now = new Date();
   const today = now.toLocaleDateString('sv-SE'); // YYYY-MM-DD，不受 locale 影响
@@ -685,6 +694,9 @@ export async function extractViaCloudLlm(data?: {
     '\n"""';
   const raw = await cloudLlmChat({ system: EXTRACT_SYSTEM_PROMPT, userContent });
   if (!raw) return null;
+  // 成功一次才记一次本地镜像（云端已由 cloudLlmChat 写 llm_events，不重复记）。
+  const after = finishAiEntry(raw);
+  if (!after.ok) throw new AiEntryBlockedError('unsafe');
   const parsed = safeParseReply<RawExtract>(raw);
   if (!parsed || typeof parsed !== 'object') return null;
   return coerceExtract(parsed);

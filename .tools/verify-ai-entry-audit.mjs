@@ -86,8 +86,8 @@ const reviewSrc = stripComments(read('src/services/mockReview.ts'));
 const resultSrc = read('src/pages/mockExamResult/index.tsx');
 const examSrc = read('src/pages/mockExam/index.tsx');
 const delSrc = read('cloudfunctions/deleteAccount/index.js');
-ok('C1 出题/讲解都过统一闸门，且不再单独写云端用量',
-  paperSrc.includes('guardAiEntry(prompt)') && reviewSrc.includes('guardAiEntry(userContent)') &&
+ok('C1 出题/讲解都过统一闸门（显式 gen/grade 档位），且不再单独写云端用量',
+  paperSrc.includes("guardAiEntry(prompt, 'gen')") && reviewSrc.includes("guardAiEntry(userContent, 'grade')") &&
   paperSrc.includes('finishAiEntry(raw)') && reviewSrc.includes('finishAiEntry(raw)') &&
   !paperSrc.includes('llmEventInsert') && !reviewSrc.includes('llmEventInsert'));
 ok('C2 结果页不再自动调用讲解，且复用已存结果',
