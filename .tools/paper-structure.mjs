@@ -664,7 +664,23 @@ function cmdMerge(flags) {
         errors.push(`${label}: durationMin(${paper.durationMin}) 与试卷文本层(${hints.durationMin}) 不一致`);
       }
       const hq = new Map(hints.questions.map((q) => [String(q.no), q.mark]));
+      /* ⚠️ 逐题交叉校验**只在文本层真的给出了逐题分值时**才有基准可比。
+       *
+       * 2026-12-08 实测：CAIE 的卷面**不写** "Q1 (Total 6 marks)" 或
+       * "Total for Question 1 is 6 marks" 这类逐题标注（它的总分写在
+       * "total mark for this paper is 50."），文本层抽出来的 `hints.questions` 是**空的**。
+       * 原写法把「文本层里没有这个题号」当成「这个题号不存在于试卷里」⇒
+       * CAIE 的卷子**一道题都合不进去**（每题都会报「题号 N 不在试卷里（已知题号：无）」）。
+       *
+       * ⇒ 基准为空时**跳过**逐题交叉校验（不是放过错，是没有基准可比），
+       *    并如实记一行「本卷无法做逐题交叉校验」；基准非空时行为不变，
+       *    缺题号仍然判失败（那才是真·对不上）。 */
+      const crossCheckable = hq.size > 0;
+      if (!crossCheckable) {
+        console.error(`  ⚠ ${label}: 试卷文本层没有逐题分值标注 ⇒ 本卷不做逐题交叉校验（总分与时长仍会核对）`);
+      }
       for (const q of paper.questions || []) {
+        if (!crossCheckable) break;
         const no = String(q.no);
         if (!hq.has(no)) { errors.push(`${label}: 题号 ${no} 不在试卷里（已知题号：${[...hq.keys()].join(',') || '无'}）`); continue; }
         if (q.mark != null && Number(q.mark) !== hq.get(no)) {
@@ -672,6 +688,7 @@ function cmdMerge(flags) {
         }
       }
       for (const m of paper.markScheme || []) {
+        if (!crossCheckable) break;
         const no = String(m.no);
         if (hq.has(no) && m.totalMark != null && Number(m.totalMark) !== hq.get(no)) {
           errors.push(`${label}: 题号 ${no} 给分点总分(${m.totalMark}) 与试卷标注(${hq.get(no)}) 不一致`);

@@ -1,0 +1,206 @@
+@use '@/styles/variables.scss' as *;
+
+/**
+ * PaperReader —— 真题「应用内阅读」浮层的样式。
+ *
+ * 浮层是 fixed 全屏（H5 的 PDF iframe 也挂在 body 上，用同一套 z-index 区间）。
+ * 深色模式下 PDF 阅读器仍然是白底（那是浏览器渲染的页面，我们改不了），
+ * 所以浮层头部/底部用自己的深色配色，不去反色 PDF 区。
+ */
+
+.overlay {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 998;
+  display: flex;
+  flex-direction: column;
+  padding: $spacing-md $page-padding $spacing-lg;
+  background: $color-bg-page;
+  color: $color-text-primary;
+  box-sizing: border-box;
+  overflow-y: auto;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  margin-bottom: $spacing-sm;
+  /* 与 H5 iframe 的 top 对齐：头部占 96px，正文区从 96px 开始 */
+  min-height: 48rpx;
+}
+
+.back {
+  @include hit-expand-min(44PX, 16PX);
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.backText {
+  font-size: $font-size-md;
+  color: $color-primary-strong;
+}
+
+.title {
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: $font-size-md;
+  color: $color-text-primary;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tabRow {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  margin-bottom: $spacing-sm;
+  flex-wrap: wrap;
+}
+
+.tab {
+  @include hit-expand-min(44PX, 12PX);
+  display: inline-flex;
+  align-items: center;
+  padding: 0 $spacing-md;
+  min-height: 44PX;
+  border-radius: $radius-button;
+  border: 1rpx solid $color-border;
+  background: $color-bg-card;
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+  cursor: pointer;
+}
+
+.tabActive {
+  background: $color-brand-solid;
+  border-color: transparent;
+  color: $color-text-white;
+}
+
+.cachedTag {
+  font-size: $font-size-xs;
+  color: $color-success;
+}
+
+.hint {
+  margin-bottom: $spacing-sm;
+}
+
+.hintText {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  margin-bottom: $spacing-sm;
+}
+
+.action {
+  @include hit-expand-min(44PX, 0);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44PX;
+  min-width: 44PX;
+  padding: 0 $spacing-md;
+  border-radius: $radius-button;
+  background: $color-brand-solid;
+  cursor: pointer;
+}
+
+.actionText {
+  font-size: $font-size-sm;
+  color: $color-text-white;
+}
+
+.actionGhost {
+  @include hit-expand-min(44PX, 0);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44PX;
+  min-width: 44PX;
+  padding: 0 $spacing-md;
+  border-radius: $radius-button;
+  border: 1rpx solid $color-border;
+  background: $color-bg-card;
+  cursor: pointer;
+}
+
+.actionGhostText {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
+.blockedBox {
+  margin-bottom: $spacing-sm;
+  padding: $spacing-md;
+  border-radius: $radius-sm;
+  background: $color-bg-card;
+  border: 1rpx solid $color-card-border;
+}
+
+.blockedText {
+  display: block;
+  font-size: $font-size-sm;
+  color: $color-text-primary;
+  line-height: 1.6;
+  margin-bottom: $spacing-sm;
+}
+
+.msgBox {
+  margin-bottom: $spacing-sm;
+  padding: $spacing-sm $spacing-md;
+  border-radius: $radius-sm;
+  background: $color-bg-card;
+  border: 1rpx solid $color-card-border;
+}
+
+.msgText {
+  font-size: $font-size-sm;
+  color: $color-text-primary;
+}
+
+.note {
+  margin-top: auto;
+}
+
+.noteText {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  line-height: 1.6;
+}
+
+.overlay:global(.theme-dark) {
+  .tab {
+    background: $color-bg-card;
+    border-color: $color-border;
+    color: $color-text-secondary;
+  }
+
+  .tabActive {
+    background: var(--dm-brand-solid, $color-primary-strong);
+    border-color: transparent;
+    color: $color-text-white;
+  }
+
+  .actionGhost {
+    background: $color-bg-card;
+    border-color: $color-border;
+    color: $color-text-secondary;
+  }
+
+  .msgBox {
+    background: $color-bg-card;
+    border-color: $color-card-border;
+  }
+}

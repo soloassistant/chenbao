@@ -163,6 +163,29 @@ for (const [i, p] of (store?.papers || []).entries()) {
   }
 }
 
+// ── I. 流水线的逐题交叉校验语义（2026-12-08）─────────────────────────────────
+//
+// 为什么这条要守：CAIE 的卷面**不写** "Q1 (Total 6 marks)" 这类逐题分值标注，
+// 文本层抽出来的 `hints.questions` 是空的（实测：9709/21 的文本层只有
+// "total mark for this paper is 50."，没有任何逐题标注）。
+// 原实现把「文本层里查不到这个题号」当成「这个题号不存在于试卷里」
+// ⇒ CAIE 的卷子**一道题都合不进去**（每题都报「题号 N 不在试卷里（已知题号：无）」）。
+//
+// 正确语义：**没有基准时跳过**（不是放过错，是没有可比的东西），并如实记一行；
+// 基准非空时行为不变（缺题号 / 分值对不上仍然判失败 —— 那才是真·对不上）。
+if (!ONLY_FILE) {
+  console.log('\n── I. 流水线的逐题交叉校验语义 ──');
+  const toolSrc = fs.readFileSync(path.join(ROOT, '.tools', 'paper-structure.mjs'), 'utf8');
+  ok(/crossCheckable/.test(toolSrc),
+    'I1 逐题交叉校验有「基准是否可用」的判定（crossCheckable）');
+  ok(/crossCheckable\s*\)\s*break;/.test(toolSrc) || /if\s*\(!crossCheckable\)\s*break;/.test(toolSrc),
+    'I2 基准不可用时跳过逐题比对，而不是把每一题都判成「不在试卷里」');
+  ok(/!hq\.has\(no\)\)\s*\{\s*errors\.push/.test(toolSrc.replace(/\s+/g, ' ')),
+    'I3 基准可用时「题号不在试卷里」仍然判失败（没被放过）');
+  ok(/没有逐题分值标注/.test(toolSrc),
+    'I4 基准不可用时如实报一行（不是静默跳过）');
+}
+
 // ── H. 夹具自检（门禁自己有判别力，不是恒真）—— 仅默认模式 ─────────────────
 if (!ONLY_FILE) {
   console.log('\n── H. 夹具自检（门禁自己有判别力，不是恒真）──');
