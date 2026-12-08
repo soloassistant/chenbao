@@ -29,6 +29,12 @@
  * - 阈值、开头长度都放在参数里并有默认值，便于门禁用构造输入直接打靶。
  */
 
+import { detectTextGarble } from './paperTextQuality';
+
+/* 判定逻辑仍然只有一份：乱码检测放在 `src/data/paperTextQuality.ts`，
+   这里直接调用（并在下面再导出一次，方便门禁 / 流水线从这一个入口取）。 */
+export { detectTextGarble, isGarbledText } from './paperTextQuality';
+
 export type DualSourceStatus = 'dual-verified' | 'single-source' | 'divergent' | 'unresolved';
 
 export interface DualQuestionHead {
@@ -159,6 +165,43 @@ export function headsMatch(
   return headOverlap(a, b) >= minOverlap;
 }
 
+/**
+ * 一个来源的题面是不是「取不到」，以及**是哪种取不到**。
+ *
+ * 两种「取不到」必须分开：
+ *   · **空**（empty）—— 文本层里这一道根本没抽到（空行 / 抽不出来）；
+ *   · **乱码**（garbled）—— 抽到了，但抽出来的是乱码（源站字体编码问题）。
+ *     实测两类样本：`)LJXUH VKRZV WKH SODQ RI D JDUGHQ`（字母整体移位）、
+ *     `Ĭ×Ċ®Ġ´íÈõÏĪÅĊÞù¸þ×`（Latin-1 扩展区高位字符）。
+ *
+ * ⚠️ 这两种都**不是「对不上」**：对不上（divergent）要退回重核，
+ * 取不到（unresolved）要去把题面取回来 —— 处置完全不同，不能混。
+ * （2026-12-09 实测：改判据前，第二源乱码会被拿去比对 ⇒ 重合率 0 ⇒ 误判成「分歧」。）
+ */
+export type HeadDefectKind = 'empty' | 'garbled';
+
+export interface HeadDefect {
+  no: string;
+  kind: HeadDefectKind;
+  /** 人可读的说明（乱码时写明命中了哪条判据） */
+  detail: string;
+}
+
+/** 找出第一个「取不到」的题（空或乱码）；都取得到则返回 null。 */
+export function findHeadDefect(questions: DualQuestionHead[]): HeadDefect | null {
+  for (const q of questions || []) {
+    const head = String(q?.head || '').trim();
+    if (!head) {
+      return { no: String(q?.no ?? ''), kind: 'empty', detail: '题干开头为空' };
+    }
+    const report = detectTextGarble(head);
+    if (report.garbled) {
+      return { no: String(q?.no ?? ''), kind: 'garbled', detail: report.reason };
+    }
+  }
+  return null;
+}
+
 /** 逐题比对两个来源的题干开头。 */
 export function compareQuestionSets(
   primary: DualQuestionHead[],
@@ -201,7 +244,7 @@ export function compareQuestionSets(
  *  · dual-verified —— ≥2 个**不同 host** 的来源，题号与题干开头全部对上；
  *  · single-source —— 只有一个来源（或多个来源同站，不算互相独立）；
  *  · divergent     —— 两个独立来源对不上（题号缺失 / 题干开头不一致）；
- *  · unresolved    —— 来源存在但取不到题面（题面为空）。
+ *  · unresolved    —— 来源存在但取不到题面（题面为空，**或题面是乱码**）。
  */
 export function verifyDualSource(input: DualSourceInput): DualSourceResult {
   const minOverlap = input.minOverlap ?? DEFAULT_MIN_OVERLAP;
@@ -223,12 +266,18 @@ export function verifyDualSource(input: DualSourceInput): DualSourceResult {
     return { status: 'unresolved', matched: 0, total: 0, mismatches: [], reasons, hosts };
   }
 
-  // 题面存在但**某一道的开头是空的** ⇒ 那道题取不到 ⇒ 整卷「未取得」，
+  // 题面存在但**某一道的开头是空的 / 是乱码** ⇒ 那道题取不到 ⇒ 整卷「未取得」，
   // 不能把它当成「对不上」（分歧）。两者含义不同：分歧要退回重核，
   // 未取得要先去把题面取回来。
-  const blankHead = primary.questions.find((q) => !String(q.head || '').trim());
-  if (blankHead) {
-    reasons.push(`主来源题号 ${blankHead.no} 的题干开头取不到 ⇒ 未取得`);
+  // ⚠️ 乱码也要走这条路（2026-12-09 实测）：第二源是乱码时，拿去比对重合率必然是 0
+  // ⇒ 旧逻辑判成「分歧」，而真相是「这个源根本没取到题面」。
+  const primaryDefect = findHeadDefect(primary.questions);
+  if (primaryDefect) {
+    reasons.push(
+      primaryDefect.kind === 'empty'
+        ? `主来源题号 ${primaryDefect.no} 的题干开头取不到 ⇒ 未取得`
+        : `主来源题号 ${primaryDefect.no} 的题干开头是乱码（${primaryDefect.detail}）⇒ 该来源取不到题面 ⇒ 未取得`
+    );
     return { status: 'unresolved', matched: 0, total: primary.questions.length, mismatches: [], reasons, hosts };
   }
 
@@ -254,6 +303,16 @@ export function verifyDualSource(input: DualSourceInput): DualSourceResult {
   for (const sec of independent) {
     if (!Array.isArray(sec.questions) || sec.questions.length === 0) {
       reasons.push(`来源「${sec.sourceId || sec.host}」取不到题面`);
+      return { status: 'unresolved', matched, total: total || primary.questions.length, mismatches, reasons, hosts };
+    }
+    /* 第二源也要逐题查「取不到」（空 / 乱码）：同样是「未取得」，不是「分歧」。 */
+    const secDefect = findHeadDefect(sec.questions);
+    if (secDefect) {
+      reasons.push(
+        secDefect.kind === 'empty'
+          ? `来源「${sec.sourceId || sec.host}」题号 ${secDefect.no} 的题干开头取不到 ⇒ 未取得`
+          : `来源「${sec.sourceId || sec.host}」题号 ${secDefect.no} 的题干开头是乱码（${secDefect.detail}）⇒ 该来源取不到题面 ⇒ 未取得`
+      );
       return { status: 'unresolved', matched, total: total || primary.questions.length, mismatches, reasons, hosts };
     }
     const cmp = compareQuestionSets(primary.questions, sec.questions, minOverlap);

@@ -233,7 +233,9 @@ const included = primary.questions.filter((q) => q.ok);
 const excluded = primary.questions.filter((q) => !q.ok);
 const REASON_TEXT = {
   'options-not-in-text-layer': '选项在图上，文本层还原不了',
-  'options-merged-table-cells': '选项是表格单元合并碎片，不可读'
+  'options-merged-table-cells': '选项是表格单元合并碎片，不可读',
+  'stem-garbled': '题干是文本层乱码（源站字体编码问题）',
+  'options-garbled': '选项是文本层乱码（源站字体编码问题）'
 };
 console.log(`入库题数：${included.length}（排除 ${excluded.length}）`);
 for (const q of excluded.slice(0, 10)) {

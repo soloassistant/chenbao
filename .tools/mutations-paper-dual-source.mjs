@@ -3,7 +3,8 @@
  *
  * ## 打靶对象
  *
- * `src/data/paperDualSource.ts`（共享的**双源判定纯函数**）。
+ * `src/data/paperDualSource.ts`（共享的**双源判定纯函数**）
+ * 以及 `src/data/paperTextQuality.ts`（共享的**文本层乱码检测纯函数**）。
  * 门禁不复刻判定逻辑，而是 esbuild 打包后**直接调用**它 ⇒ 改坏它门禁必须红。
  *
  * ## 为什么必须配变异
@@ -38,10 +39,10 @@ export default [
     cmd: 'node .tools/verify-paper-dual-source.mjs'
   },
   {
-    label: '题面取不到（题头为空）不再判「未取得」⇒ B11 必须红',
+    label: '主来源的「取不到」（题头为空 / 是乱码）不再判「未取得」⇒ B11/B20 必须红',
     file: 'src/data/paperDualSource.ts',
-    from: "  const blankHead = primary.questions.find((q) => !String(q.head || '').trim());",
-    to: '  const blankHead = undefined;',
+    from: '  const primaryDefect = findHeadDefect(primary.questions);',
+    to: '  const primaryDefect = null;',
     cmd: 'node .tools/verify-paper-dual-source.mjs'
   },
   {
@@ -84,6 +85,42 @@ export default [
     file: 'src/data/paperDualSource.ts',
     from: "      mismatches.push({ no, a: q.head, b: '', score: 0, reason: 'missing-in-secondary' });",
     to: '      void q;',
+    cmd: 'node .tools/verify-paper-dual-source.mjs'
+  },
+  /* ── 乱码检测（2026-12-09 新增）────────────────────────────────── */
+  {
+    label: '第二来源的「取不到」（空/乱码）不再判「未取得」⇒ B19/B21 必须红（乱码会被误判成分歧）',
+    file: 'src/data/paperDualSource.ts',
+    from: '    const secDefect = findHeadDefect(sec.questions);',
+    to: '    const secDefect = null;',
+    cmd: 'node .tools/verify-paper-dual-source.mjs'
+  },
+  {
+    label: '乱码检测整体失效（永远判「不是乱码」）⇒ B16/B17/B19/B20 必须红',
+    file: 'src/data/paperTextQuality.ts',
+    from: '  const garbled = signals.length > 0;',
+    to: '  const garbled = false;',
+    cmd: 'node .tools/verify-paper-dual-source.mjs'
+  },
+  {
+    label: '高位乱码密度阈值被悄悄放宽（0.15 → 0.9）⇒ B17b 必须红',
+    file: 'src/data/paperTextQuality.ts',
+    from: 'export const GARBLE_MIN_SUSPICIOUS_RATIO = 0.15;',
+    to: 'export const GARBLE_MIN_SUSPICIOUS_RATIO = 0.9;',
+    cmd: 'node .tools/verify-paper-dual-source.mjs'
+  },
+  {
+    label: '移位乱码阈值被悄悄放宽（0.2 → 0.9）⇒ B16b 必须红',
+    file: 'src/data/paperTextQuality.ts',
+    from: 'export const GARBLE_MIN_CIPHER_STOPWORD_RATIO = 0.2;',
+    to: 'export const GARBLE_MIN_CIPHER_STOPWORD_RATIO = 0.9;',
+    cmd: 'node .tools/verify-paper-dual-source.mjs'
+  },
+  {
+    label: 'mojibake 二连判据失效（`â€œ…â€` 这类检不出）⇒ B17c/B17d 必须红',
+    file: 'src/data/paperTextQuality.ts',
+    from: "  if (hasMojibakeBigram(text)) signals.push('mojibake-bigram');",
+    to: "  if (false) signals.push('mojibake-bigram');",
     cmd: 'node .tools/verify-paper-dual-source.mjs'
   }
 ];

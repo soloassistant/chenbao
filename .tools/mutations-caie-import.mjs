@@ -3,6 +3,7 @@
  *
  * 打靶对象：
  *   · `.tools/lib/caie-mc-extract.mjs`（CAIE 客观题抽取，纯函数）
+ *   · `src/data/paperTextQuality.ts`（共享的**文本层乱码检测纯函数**）
  *   · `src/data/paperStructures.json`（已入库的双源卷数据）
  *
  * 为什么这些都要变异：这条门禁守的是「站内真题正文入库链路没有把坏数据放进来」。
@@ -16,6 +17,7 @@
  *   · 图题把下一题的选项吞进来；
  *   · 表格单元合并碎片（`good when solidreacts64`）被当成可读选项；
  *   · 题干提到图却不告诉用户图在原卷第几页；
+ *   · 题干/选项是**文本层乱码**（源站字体编码问题）却被当成可读内容入库；
  *   · 已入库的卷：答案不在选项里 / 答案与评分标准脱节 / 状态被改 /
  *     标题不写明入库题数 / 标题题数与实际不符 / qpUrl 不在索引里。
  *
@@ -156,6 +158,35 @@ export default [
     file: 'src/data/paperStructures.json',
     from: '"qpUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0610_s26_qp_11.pdf",',
     to: '"qpUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0610_s26_qp_12.pdf",',
+    cmd: 'node .tools/verify-caie-import.mjs'
+  },
+  /* ── 乱码检测（2026-12-09 新增）────────────────────────────────── */
+  {
+    label: '抽取：乱码题干不再判为不可用 ⇒ B24 必须红（乱码会被入库发给用户）',
+    file: '.tools/lib/caie-mc-extract.mjs',
+    from: "    if (stemGarbled) reason = 'stem-garbled';",
+    to: "    if (false) reason = 'stem-garbled';",
+    cmd: 'node .tools/verify-caie-import.mjs'
+  },
+  {
+    label: '抽取：乱码选项不再判为不可用 ⇒ B25 必须红',
+    file: '.tools/lib/caie-mc-extract.mjs',
+    from: "    else if (optionsGarbled) reason = 'options-garbled';",
+    to: "    else if (false) reason = 'options-garbled';",
+    cmd: 'node .tools/verify-caie-import.mjs'
+  },
+  {
+    label: '乱码检测：移位判据阈值被悄悄放宽（0.2 → 0.9）⇒ B21 必须红',
+    file: 'src/data/paperTextQuality.ts',
+    from: 'export const GARBLE_MIN_CIPHER_STOPWORD_RATIO = 0.2;',
+    to: 'export const GARBLE_MIN_CIPHER_STOPWORD_RATIO = 0.9;',
+    cmd: 'node .tools/verify-caie-import.mjs'
+  },
+  {
+    label: '乱码检测：控制字符不再算乱码信号 ⇒ B22b 必须红',
+    file: 'src/data/paperTextQuality.ts',
+    from: "  if (controls > 0) signals.push('control-char');",
+    to: "  if (false) signals.push('control-char');",
     cmd: 'node .tools/verify-caie-import.mjs'
   }
 ];

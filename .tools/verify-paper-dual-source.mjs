@@ -23,6 +23,7 @@
  *   · 题号缺一道 ⇒ divergent
  *   · 题干开头对不上 ⇒ divergent
  *   · 来源取不到题面 ⇒ unresolved
+ *   · 来源文本层是**乱码** ⇒ unresolved（不是 divergent：真相是「取不到题面」）
  *   · 空格/大小写/全角/LaTeX 记号差异 ⇒ 仍判一致
  *
  * 配套变异用例在 `.tools/mutations-paper-dual-source.mjs`（打在被测函数上）。
@@ -87,7 +88,7 @@ const { createRequire } = await import('node:module');
 const requireRepo = createRequire(path.join(ROOT, 'package.json'));
 const impl = requireRepo(implPath);
 
-for (const fn of ['verifyDualSource', 'compareQuestionSets', 'headOverlap', 'headsMatch', 'tokenize', 'normalizeForCompare', 'stripLatex', 'headOf']) {
+for (const fn of ['verifyDualSource', 'compareQuestionSets', 'headOverlap', 'headsMatch', 'tokenize', 'normalizeForCompare', 'stripLatex', 'headOf', 'detectTextGarble', 'isGarbledText', 'findHeadDefect']) {
   ok(`A${fn ? ' ' + fn : ''} 导出存在且是函数`, typeof impl[fn] === 'function');
 }
 ok('A 默认阈值明确（headLength / minOverlap）',
@@ -224,6 +225,65 @@ const base = {
   ok('B15 LaTeX 命令名不进词集合（否则双源永远判分歧）', !t.includes('frac'), JSON.stringify(t));
 }
 
+/* ── 乱码检测（2026-12-09 新增）────────────────────────────────────
+ * 两个**实测**样本（不是编的）：
+ *   · Pearson 图形页：字母整体移位 +3 ⇒ `)LJXUH  VKRZV WKH SODQ RI D JDUGHQ`
+ *     （还原出来是 "Figure shows the plan of a garden"）
+ *   · CAIE 页脚：Latin-1 扩展区高位字符 ⇒ `Ĭ×Ċ®Ġ´íÈõÏĪÅĊÞù¸þ×`
+ */
+{
+  const ROT = ')LJXUH  VKRZV WKH SODQ RI D JDUGHQ';
+  const LATIN1 = 'Ĭ×Ċ®Ġ´íÈõÏĪÅĊÞù¸þ×';
+
+  const rotReport = impl.detectTextGarble(ROT);
+  ok('B16 移位乱码样本被检出', rotReport.garbled === true, rotReport.reason);
+  ok('B16b 命中的是 cipher-shift 判据（不许靠别的判据蒙混过关）',
+    rotReport.signals.includes('cipher-shift'), JSON.stringify(rotReport.signals));
+  const latin1Report = impl.detectTextGarble(LATIN1);
+  ok('B17 Latin-1 乱码样本被检出', latin1Report.garbled === true, latin1Report.reason);
+  ok('B17b 命中的是 latin-ext 判据',
+    latin1Report.signals.includes('latin-ext'), JSON.stringify(latin1Report.signals));
+  /* UTF-8 字节被按 cp1252 解码的**典型**长相：`“` ⇒ `â€œ` */
+  const mojibakeReport = impl.detectTextGarble('â€œWhat is an SI base quantity?â€');
+  ok('B17c UTF-8→cp1252 典型（â€œ…â€）被检出',
+    mojibakeReport.garbled === true, mojibakeReport.reason);
+  ok('B17d 命中的是 mojibake-bigram 判据',
+    mojibakeReport.signals.includes('mojibake-bigram'), JSON.stringify(mojibakeReport.signals));
+  ok('B18 正常英文题干不被误判为乱码（误判会把好题剔掉）',
+    impl.detectTextGarble('Solve the equation 3x + 7 = 25 and show your working.').garbled === false);
+  ok('B18b 含数学符号 / 中文 / 选项符号的题干不被误判',
+    impl.detectTextGarble('u = 1.66 × 10–27 kg').garbled === false &&
+    impl.detectTextGarble('解方程 3x + 7 = 25 并写出解题过程。').garbled === false &&
+    impl.detectTextGarble('✗✗✓').garbled === false);
+
+  const r1 = impl.verifyDualSource({
+    ...base,
+    secondaries: [doc('mirror', 'mirror.example', [q(1, ROT), q(2, A[1].head), q(3, A[2].head)])]
+  });
+  ok('B19 第二来源是乱码 ⇒ unresolved（真相是「取不到题面」，不是「对不上」）',
+    r1.status === 'unresolved', `status=${r1.status}`);
+  ok('B19b 未取得的理由必须写明是乱码（能追到原因）',
+    r1.reasons.some((x) => x.includes('乱码')), r1.reasons.join(' / '));
+
+  const r2 = impl.verifyDualSource({
+    ...base,
+    primary: doc('official', 'official.example', [q(1, LATIN1), q(2, A[1].head), q(3, A[2].head)])
+  });
+  ok('B20 主来源是乱码 ⇒ unresolved', r2.status === 'unresolved', `status=${r2.status}`);
+
+  const r3 = impl.verifyDualSource({
+    ...base,
+    secondaries: [doc('mirror', 'mirror.example', [q(1, ''), q(2, A[1].head), q(3, A[2].head)])]
+  });
+  ok('B21 第二来源某道题题干为空 ⇒ unresolved（取不到 ≠ 对不上）',
+    r3.status === 'unresolved', `status=${r3.status}`);
+
+  const defect = impl.findHeadDefect([q(1, 'fine text here'), q(2, ROT)]);
+  ok('B22 能定位到第一个「取不到」的题号与类型',
+    !!defect && defect.no === '2' && defect.kind === 'garbled',
+    JSON.stringify(defect));
+}
+
 /* ── C. 真实数据一致性 ────────────────────────────────────────────── */
 section('C. 真实数据（paperStructures.json 的核验记录）');
 
@@ -238,6 +298,7 @@ if (!structures || !Array.isArray(structures.papers)) {
   let noEvidence = [];
   let sameHost = [];
   let headMismatch = [];
+  let garbledInStore = [];
 
   for (const p of papers) {
     const v = p.verification;
@@ -274,6 +335,26 @@ if (!structures || !Array.isArray(structures.papers)) {
       }
     }
     if (!primary || !(primary.questions || []).length) noEvidence.push(`${p.key || p.title}: 没有主来源题面证据`);
+
+    /* 已入库的题面不得是乱码：乱码一旦入库，就是把坏内容发给用户。
+       （判据用共享实现 ⇒ 与入库流水线同源） */
+    for (const qq of p.questions || []) {
+      if (impl.detectTextGarble(qq.stem || '').garbled) {
+        garbledInStore.push(`${p.key || p.title}: 题号 ${qq.no} 的题干判为乱码`);
+      }
+      for (const opt of qq.options || []) {
+        if (impl.detectTextGarble(String(opt)).garbled) {
+          garbledInStore.push(`${p.key || p.title}: 题号 ${qq.no} 的选项判为乱码`);
+        }
+      }
+    }
+    for (const s of sources) {
+      for (const item of s.questions || []) {
+        if (impl.detectTextGarble(item.head || '').garbled) {
+          garbledInStore.push(`${p.key || p.title}: 来源 ${s.host} 题号 ${item.no} 的题干开头判为乱码`);
+        }
+      }
+    }
   }
 
   ok('C2 每份卷记录的核验状态与重算结果一致', statusMismatch.length === 0, statusMismatch.slice(0, 3).join(' | '));
@@ -287,6 +368,8 @@ if (!structures || !Array.isArray(structures.papers)) {
   console.log(`  ℹ 未带核验记录的卷：${papers.length - withRecord} 份（这些卷**没有**被当成已核验）`);
   ok('C6 未做双源核验的卷不得被标成 dual-verified',
     papers.filter((p) => p.verification && p.verification.status === 'dual-verified' && !p.verification.sources).length === 0);
+  ok('C7 已入库的题面不得是乱码（乱码入库 = 把坏内容发给用户）',
+    garbledInStore.length === 0, garbledInStore.slice(0, 3).join(' | '));
 }
 
 fs.rmSync(tmp, { recursive: true, force: true });

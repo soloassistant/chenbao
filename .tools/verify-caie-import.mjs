@@ -18,6 +18,7 @@
  *   · 图题的选项在图上（文本层只有 `A B`）却被硬凑成选项；
  *   · 表格题选项是单元合并碎片（`good when solidreacts64`）却被当成可读选项；
  *   · 水印（`PapaCambridge · …`）混进题干；
+ *   · 题干/选项是**文本层乱码**（源站字体编码问题，实测两类样本）却被当成可读内容入库；
  *   · 题干提到图却没有告诉用户「图在原卷第几页」。
  *
  * 分三组：
@@ -72,7 +73,7 @@ function readJson(rel) {
 section('A. 抽取模块（.tools/lib/caie-mc-extract.mjs）');
 
 const mod = await import(pathToFileURL(path.join(ROOT, '.tools', 'lib', 'caie-mc-extract.mjs')).href);
-for (const fn of ['cleanLine', 'cleanPages', 'splitOptionLine', 'findOptionBlocks', 'stemLooksReal', 'needsFigureNote', 'optionsLookMerged', 'parseMcLayout']) {
+for (const fn of ['cleanLine', 'cleanPages', 'splitOptionLine', 'findOptionBlocks', 'stemLooksReal', 'needsFigureNote', 'optionsLookMerged', 'textLooksGarbled', 'detectTextGarble', 'parseMcLayout']) {
   ok(`A ${fn} 导出存在且是函数`, typeof mod[fn] === 'function');
 }
 
@@ -207,6 +208,60 @@ ok('B12 同位素写法不误判为碎片（`C10 6` / `60Co`）',
     qs.length === 0, JSON.stringify(qs.map((q) => q.no)));
 }
 
+/* ── 乱码检测（2026-12-09 新增）────────────────────────────────────
+ * 两个**实测**样本：
+ *   · Pearson 图形页：字母整体移位 +3 ⇒ `)LJXUH  VKRZV WKH SODQ RI D JDUGHQ`
+ *   · CAIE 页脚：Latin-1 扩展区高位字符 ⇒ `Ĭ×Ċ®Ġ´íÈõÏĪÅĊÞù¸þ×`
+ */
+{
+  const ROT = ')LJXUH  VKRZV WKH SODQ RI D JDUGHQ';
+  const LATIN1 = 'Ĭ×Ċ®Ġ´íÈõÏĪÅĊÞù¸þ×';
+  ok('B21 移位乱码样本被检出', mod.textLooksGarbled(ROT) === true);
+  ok('B22 Latin-1 乱码样本被检出', mod.textLooksGarbled(LATIN1) === true);
+  ok('B22b 含控制字符的文本判为乱码（文本层被切坏的直接证据）',
+    mod.textLooksGarbled('What is an SI base quantity?\u0007') === true);
+  ok('B23 正常题干不被误判为乱码（误判会把好题剔掉）',
+    mod.textLooksGarbled('What is an SI base quantity?') === false);
+}
+
+{
+  /* 乱码题干 ⇒ 这道题不许入库（判 stem-garbled） */
+  const qs = mod.parseMcLayout([
+    {
+      page: 3,
+      lines: [
+        '1 )LJXUH  VKRZV WKH SODQ RI D JDUGHQ',
+        'A first option here',
+        'B second option here',
+        'C third option here',
+        'D fourth option here'
+      ]
+    }
+  ]);
+  ok('B24 乱码题干判为不可用（stem-garbled）',
+    qs.length === 1 && qs[0].ok === false && qs[0].reason === 'stem-garbled',
+    JSON.stringify(qs.map((q) => [q.no, q.ok, q.reason])));
+}
+
+{
+  /* 乱码选项 ⇒ 这道题不许入库（判 options-garbled） */
+  const qs = mod.parseMcLayout([
+    {
+      page: 3,
+      lines: [
+        '1 What is an SI base quantity?',
+        'A Ĭ×Ċ®Ġ´íÈõÏĪÅĊÞù¸þ×',
+        'B charge',
+        'C coulomb',
+        'D current'
+      ]
+    }
+  ]);
+  ok('B25 乱码选项判为不可用（options-garbled）',
+    qs.length === 1 && qs[0].ok === false && qs[0].reason === 'options-garbled',
+    JSON.stringify(qs.map((q) => [q.no, q.ok, q.reason])));
+}
+
 /* ── C. 真实数据 ─────────────────────────────────────────────────── */
 section('C. 真实数据（paperStructures.json 里的 CAIE 卷）');
 
@@ -249,6 +304,7 @@ if (!structures || !Array.isArray(structures.papers)) {
   let watermarkInStem = [];
   let emptyStem = [];
   let answerNotMatchScheme = [];
+  let garbledInStore = [];
 
   for (const p of caie) {
     const v = p.verification || {};
@@ -276,6 +332,15 @@ if (!structures || !Array.isArray(structures.papers)) {
       if (!String(q.stem || '').trim()) emptyStem.push(`${p.title} 题号 ${q.no}：题干为空`);
       if (/PapaCambridge|Trace ID|Re-uploading/i.test(String(q.stem || ''))) {
         watermarkInStem.push(`${p.title} 题号 ${q.no}：题干里有水印/页脚`);
+      }
+      /* 乱码题不许入库（判定用共享实现 ⇒ 与抽取器同源） */
+      if (mod.textLooksGarbled(q.stem || '')) {
+        garbledInStore.push(`${p.title} 题号 ${q.no}：题干是乱码`);
+      }
+      for (const o of q.options || []) {
+        if (mod.textLooksGarbled(String(o))) {
+          garbledInStore.push(`${p.title} 题号 ${q.no}：选项是乱码`);
+        }
       }
       /* 答案文本必须与评分标准里的**字母**对得上（markScheme 的 code 是 `ANSx`）：
        * 否则「答案」与「官方给的字母」会各说各话（C5 只验答案在选项里，验不了对错）。 */
@@ -323,6 +388,7 @@ if (!structures || !Array.isArray(structures.papers)) {
   ok('C10 题干不得为空', emptyStem.length === 0, emptyStem.slice(0, 3).join(' | '));
   ok('C11 题干不得含水印/页脚', watermarkInStem.length === 0, watermarkInStem.slice(0, 3).join(' | '));
   ok('C12 答案文本必须与评分标准里的字母一致', answerNotMatchScheme.length === 0, answerNotMatchScheme.slice(0, 3).join(' | '));
+  ok('C13 已入库的题干 / 选项不得是乱码', garbledInStore.length === 0, garbledInStore.slice(0, 3).join(' | '));
 
   console.log(`  ℹ CAIE 双源入库卷：${caie.length} 份`);
   for (const p of caie) {

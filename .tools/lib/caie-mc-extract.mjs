@@ -33,7 +33,16 @@
  *  ④ **图题**：选项在图上，文本层只有 `A B` 这种字母对 ⇒ 凑不齐 A/B/C/D ⇒ 排除。
  *  ⑤ **卷首常量表**（`1 u = 1.66 × 10–27 kg`）不能当题号 ⇒ 题干要有实词。
  *  ⑥ **页眉页脚/水印**必须先清掉，否则 `PapaCambridge · …` 会混进题干。
+ *  ⑦ **文本层乱码**（源站字体编码问题，实测两类：字母整体移位
+ *     `)LJXUH VKRZV WKH SODQ RI D JDUGHQ`、Latin-1 扩展区高位字符
+ *     `Ĭ×Ċ®Ġ´íÈõÏĪÅĊÞù¸þ×`）⇒ 乱码题**不许入库**（判 `stem-garbled` /
+ *     `options-garbled`）。判定用**共享实现** `src/data/paperTextQuality.ts`
+ *     （由 `./ts-shared.mjs` 加载）⇒ 与双源核验、门禁同源，不会分叉。
  */
+
+import { detectTextGarble } from './ts-shared.mjs';
+
+export { detectTextGarble };
 
 /* ------------------------------------------------------------------ *
  * 清洗
@@ -283,6 +292,19 @@ export function optionsLookMerged(options) {
   return (options || []).some((o) => /[a-z]\d{2,}/.test(String(o)) || /\d{2,}[a-z]/.test(String(o)));
 }
 
+/**
+ * 这段文本是不是**文本层乱码**（源站字体编码问题）。
+ *
+ * 判定逻辑在 `src/data/paperTextQuality.ts`（共享纯函数），这里只是转出，
+ * 好让门禁直接断言**抽取器**的行为，而不是断言一个中间层的副本。
+ *
+ * @param {string} text
+ * @returns {boolean}
+ */
+export function textLooksGarbled(text) {
+  return detectTextGarble(String(text ?? '')).garbled;
+}
+
 /* ------------------------------------------------------------------ *
  * 主解析
  * ------------------------------------------------------------------ */
@@ -349,7 +371,12 @@ export function parseMcLayout(pages) {
     const stem = stemLines.join(' ').replace(/\s+/g, ' ').trim();
 
     let reason = '';
-    if (!block) reason = 'options-not-in-text-layer';
+    /* 乱码优先：题干是乱码时「选项在图上」这类原因没有意义 —— 先把题面取回来再说。 */
+    const stemGarbled = textLooksGarbled(stem);
+    const optionsGarbled = !!block && block.options.some((o) => textLooksGarbled(o));
+    if (stemGarbled) reason = 'stem-garbled';
+    else if (optionsGarbled) reason = 'options-garbled';
+    else if (!block) reason = 'options-not-in-text-layer';
     else if (optionsLookMerged(block.options)) reason = 'options-merged-table-cells';
 
     questions.push({
