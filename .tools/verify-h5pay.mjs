@@ -172,7 +172,9 @@ ok(
   plans.length === 3 && sqlWhitelists.length >= 2 && sqlDrift.length === 0,
   sqlDrift.length
     ? sqlDrift.join('；')
-    : `${sqlWhitelists.map((x) => x.file).join(' + ')}（共 ${sqlWhitelists.length} 份定义），${plans.length} 档全一致`
+    : sqlWhitelists.length < 2
+      ? `只有 ${sqlWhitelists.length} 份定义（需要 v9 + 至少一条「对已有库生效」的迁移；只改 v9 对线上无效）`
+      : `${sqlWhitelists.map((x) => x.file).join(' + ')}（共 ${sqlWhitelists.length} 份定义），${plans.length} 档全一致`
 );
 
 /* ---------------- D. 前端诚实性 ---------------- */
