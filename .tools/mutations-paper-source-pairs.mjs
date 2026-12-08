@@ -4,24 +4,41 @@
  * 打靶对象：`src/data/paperSourcePairs.json`（双源配对登记）。
  *
  * 为什么这份数据也要变异：这条门禁守的是「登记没有自相矛盾」。
- * 如果它恒绿，下列三种数据错误就抓不到：
+ * 如果它恒绿，下列几种数据错误就抓不到：
  *   · 把「发布方 + 镜像」（字节相同）混进双源配对 ⇒ 左手打右手也算核验；
- *   · 把独立再发布的两边改成同一份文件（sha256 相同）却仍标 independent；
- *   · 两个来源写成同一个 host（其实只有一个来源）。
+ *   · 两个来源写成同一个 host（其实只有一个来源）；
+ *   · 独立再发布的两边被改成同一份文件（sha256 相同）却仍标 independent；
+ *   · 发布方佐证混进双源配对（重复计入）。
+ *
+ * 锚点纪律：`from` 在目标文件里必须**正好出现 1 次**（mutation-verify 会断言）。
  */
 export default [
   {
     label: '把一条双源配对的独立性改成「发布方+镜像」（实测 sha256 不同 ⇒ 口径自相矛盾）⇒ B3 必须红',
     file: 'src/data/paperSourcePairs.json',
-    from: '"independence": "independent-republish"',
-    to: '"independence": "publisher-mirror"',
+    from:
+      '      "independence": "independent-republish"\n' +
+      '    },\n' +
+      '    {\n' +
+      '      "key": "9702_s26_11_qp",',
+    to:
+      '      "independence": "publisher-mirror"\n' +
+      '    },\n' +
+      '    {\n' +
+      '      "key": "9702_s26_11_qp",',
     cmd: 'node .tools/verify-paper-source-pairs.mjs'
   },
   {
     label: '把一条双源配对的第二个来源换成**同一个 host**（其实只有一个来源）⇒ B1 必须红',
     file: 'src/data/paperSourcePairs.json',
-    from: '"host": "dynamicpapers.com",\n        "url": "https://dynamicpapers.com/wp-content/uploads/2026/11/9709%20Mathematics%20June%202026%20Question%20Paper%20%2011.pdf"',
-    to: '"host": "pastpapers.papacambridge.com",\n        "url": "https://dynamicpapers.com/wp-content/uploads/2026/11/9709%20Mathematics%20June%202026%20Question%20Paper%20%2011.pdf"',
+    from:
+      '          "sourceId": "dynamicpapers.com",\n' +
+      '          "host": "dynamicpapers.com",\n' +
+      '          "url": "https://dynamicpapers.com/wp-content/uploads/2026/11/9709%20Mathematics%20June%202026%20Question%20Paper%20%2011.pdf",',
+    to:
+      '          "sourceId": "dynamicpapers.com",\n' +
+      '          "host": "pastpapers.papacambridge.com",\n' +
+      '          "url": "https://dynamicpapers.com/wp-content/uploads/2026/11/9709%20Mathematics%20June%202026%20Question%20Paper%20%2011.pdf",',
     cmd: 'node .tools/verify-paper-source-pairs.mjs'
   },
   {
@@ -32,10 +49,10 @@ export default [
     cmd: 'node .tools/verify-paper-source-pairs.mjs'
   },
   {
-    label: '把一条发布方佐证的两边 sha256 改不同（口径反了 ⇒ 其实不是同一份文件）⇒ C1 必须红',
+    label: '把一条发布方佐证改成与双源配对同名（重复计入双源）⇒ C2 必须红',
     file: 'src/data/paperSourcePairs.json',
-    from: '"sha256": "3f974ef05f6a',
-    to: '"sha256": "000000000000',
+    from: '"key": "9709_s24_11_qp",',
+    to: '"key": "9709_s26_11_qp",',
     cmd: 'node .tools/verify-paper-source-pairs.mjs'
   }
 ];
