@@ -109,8 +109,8 @@ ok('B9 提到图 ⇒ 判为含图题',
   mod.needsFigureNote('The diagram shows four forces acting on a small object.') === true);
 ok('B10 纯文字题 ⇒ 不判为含图题',
   mod.needsFigureNote('What is an SI base quantity?') === false);
-ok('B20 复数形式也要判为含图题（`The diagrams show …`）',
-  mod.needsFigureNote('The diagrams show cross-sections through a root and a stem.') === true);
+ok('B20 复数形式也要判为含图题（`In the diagrams, …`）',
+  mod.needsFigureNote('In the diagrams, the structures X, Y and Z are labelled.') === true);
 ok('B11 表格单元合并碎片判为不可用（`good when solidreacts64`）',
   mod.optionsLookMerged(['good when solidreacts64', 'always poorinsoluble113']) === true);
 ok('B12 同位素写法不误判为碎片（`C10 6` / `60Co`）',
