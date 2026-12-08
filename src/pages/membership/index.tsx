@@ -1300,7 +1300,7 @@ function MembershipPage() {
                       {channelIcon} {channelLabel}
                     </Text>
                     <Text className={styles.orderStatus} style={{ color: statusColor }}>
-                      {statusLabel}
+                      {t(statusLabel)}
                     </Text>
                   </View>
                   <View className={styles.orderBody}>

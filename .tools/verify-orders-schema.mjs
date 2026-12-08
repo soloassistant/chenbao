@@ -239,6 +239,10 @@ const OK_EMPTY = { data: [], error: null, count: 0 };
       en.includes("'mine.ordersDegraded'") &&
       en.includes("'mine.ordersSchemaError'")
   );
+  ok(
+    'E5 订单行状态渲染翻译而不是 i18n key（基线把 mine.orderStatusPaid 直接印在页面上）',
+    page.includes('t(statusLabel)') && !/\{statusLabel\}<\/Text>/.test(page)
+  );
 }
 
 console.log(`\n_RESULT pass=${pass} fail=${fail}`);

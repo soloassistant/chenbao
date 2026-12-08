@@ -22,5 +22,12 @@ export default [
     from: "const planDaysInferred = explicitDays === null && channel === 'trial';",
     to: 'const planDaysInferred = false; /* MUT: 不推定 7 天 */',
     cmd: 'node .tools/verify-orders-schema.mjs'
+  },
+  {
+    label: '订单行：状态渲染回 i18n key（页面上直接出现 mine.orderStatusPaid）',
+    file: 'src/pages/membership/index.tsx',
+    from: '{t(statusLabel)}',
+    to: '{statusLabel /* MUT: 渲染 key */}',
+    cmd: 'node .tools/verify-orders-schema.mjs'
   }
 ];
