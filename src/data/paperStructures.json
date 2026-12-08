@@ -739,6 +739,1340 @@
           }
         ]
       }
+    },
+    {
+      "key": "a3afcaf39b1caa905ef594cba0d29ef42da3c68a",
+      "qpUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s26_qp_11.pdf",
+      "msUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s26_ms_11.pdf",
+      "title": "CAIE 物理 9702/11 · 2026-06 · 客观题（文本层入库 36/40 题）",
+      "totalMarks": 36,
+      "durationMin": 75,
+      "questions": [
+        {
+          "no": "1",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "What is an SI base quantity?",
+          "options": [
+            "ampere",
+            "charge",
+            "coulomb",
+            "current"
+          ],
+          "answer": [
+            "current"
+          ],
+          "command": "",
+          "pageIndex": 2
+        },
+        {
+          "no": "2",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "The surface area of one face of a cube is determined with an uncertainty of ± 1.0%. This area is used to calculate the volume of the cube. What is the percentage uncertainty in the calculated volume of the cube?",
+          "options": [
+            "± 1.0%",
+            "± 1.5%",
+            "± 3.0%",
+            "± 6.0%"
+          ],
+          "answer": [
+            "± 1.5%"
+          ],
+          "command": "",
+          "pageIndex": 2
+        },
+        {
+          "no": "3",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "What represents a physical quantity?",
+          "options": [
+            "3.0",
+            "kilogram",
+            "7 N",
+            "40%"
+          ],
+          "answer": [
+            "7 N"
+          ],
+          "command": "",
+          "pageIndex": 2
+        },
+        {
+          "no": "4",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "The diagram shows four forces acting on a small object. 6 N2 N 1 N 4 N What is the magnitude of the resultant force? [Figure: see page 3 of the original paper.]",
+          "options": [
+            "1 N",
+            "5 N",
+            "7 N",
+            "13 N"
+          ],
+          "answer": [
+            "5 N"
+          ],
+          "command": "",
+          "pageIndex": 2
+        },
+        {
+          "no": "5",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "A ball is thrown across a flat field. path of ball Air resistance is negligible. Which statement describes the motion of the ball?",
+          "options": [
+            "The ball lands with the same velocity at which it is thrown.",
+            "The horizontal component of acceleration is constant throughout the motion.",
+            "The horizontal and vertical components of acceleration are both zero at the highest point of the motion.",
+            "The horizontal and vertical components of velocity are both zero at the highest point of the motion."
+          ],
+          "answer": [
+            "The horizontal component of acceleration is constant throughout the motion."
+          ],
+          "command": "",
+          "pageIndex": 3
+        },
+        {
+          "no": "6",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "What is the definition of velocity?",
+          "options": [
+            "distance travelled per unit time",
+            "product of acceleration and change in time",
+            "product of frequency and wavelength",
+            "rate of change of displacement"
+          ],
+          "answer": [
+            "rate of change of displacement"
+          ],
+          "command": "",
+          "pageIndex": 3
+        },
+        {
+          "no": "7",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "A ball is thrown horizontally with a speed of 10.0 m s–1 above horizontal ground. The ball hits the ground at a time of 3.0 s after being thrown. Air resistance is negligible. What is the speed of the ball just before it hits the ground?",
+          "options": [
+            "10 m s–1",
+            "29 m s–1",
+            "31 m s–1",
+            "39 m s–1"
+          ],
+          "answer": [
+            "31 m s–1"
+          ],
+          "command": "",
+          "pageIndex": 3
+        },
+        {
+          "no": "8",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "A parent and a child run from rest at the bottom of a stairway to the top of the stairway. Both take the same time. The mass of the parent is greater than the mass of the child. Which physical quantity for the parent and for the child has the same numerical value as a result of climbing the stairway?",
+          "options": [
+            "average kinetic energy",
+            "average velocity",
+            "gravitational potential energy gained",
+            "power generated"
+          ],
+          "answer": [
+            "average velocity"
+          ],
+          "command": "",
+          "pageIndex": 3
+        },
+        {
+          "no": "9",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "A book rests on a table. The book has weight W. Newton’s third law describes the relationship between pairs of forces. Which force pairs with W to make a Newton’s third law pair of forces? [Figure: see page 5 of the original paper.]",
+          "options": [
+            "the contact force acting on the book due to the table",
+            "the contact force acting on the table due to the book",
+            "the friction force between the book and the table",
+            "the gravitational force acting on the Earth due to the book"
+          ],
+          "answer": [
+            "the gravitational force acting on the Earth due to the book"
+          ],
+          "command": "",
+          "pageIndex": 4
+        },
+        {
+          "no": "10",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "The mass of a fully grown African elephant is approximately four times the mass of an average car. The maximum speed of an African elephant is 40 km per hour. What is a reasonable estimate of the maximum momentum of a fully grown African elephant?",
+          "options": [
+            "5  103 kg m s–1",
+            "7  104 kg m s–1",
+            "9  105 kg m s–1",
+            "2  106 kg m s–1"
+          ],
+          "answer": [
+            "7  104 kg m s–1"
+          ],
+          "command": "",
+          "pageIndex": 4
+        },
+        {
+          "no": "11",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "A ball of mass 0.20 kg is falling vertically through a liquid and has not reached terminal velocity. The upthrust on the ball is 0.65 N. At one instant, the drag force on the ball is 0.50 N. What is the magnitude of the resultant force on the ball at this instant?",
+          "options": [
+            "0.81 N",
+            "1.5 N",
+            "1.8 N",
+            "2.0 N"
+          ],
+          "answer": [
+            "0.81 N"
+          ],
+          "command": "",
+          "pageIndex": 4
+        },
+        {
+          "no": "12",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "The diagram shows the view from above of two hard balls rolling along a horizontal table. P 5.5 m s–1 Q 4.2 m s–1 X The balls each have a mass of 0.16 kg. The initial velocity of ball P is 5.5 m s–1 and the initial velocity of ball Q is 4.2 m s–1. The initial velocity of ball P is perpendicular to the initial velocity of ball Q. The balls collide at point X where ball Q stops immediately. There are no resistive forces acting on the balls. What is the speed of ball P after the collision? [Figure: see page 6 of the original paper.]",
+          "options": [
+            "1.3 m s–1",
+            "5.5 m s–1",
+            "6.9 m s–1",
+            "9.7 m s–1"
+          ],
+          "answer": [
+            "6.9 m s–1"
+          ],
+          "command": "",
+          "pageIndex": 5
+        },
+        {
+          "no": "13",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "Two forces, each of magnitude F, act on a beam of length x as shown. x F F y The perpendicular distance between the forces is y and the two forces form a couple. What is the torque of the couple? [Figure: see page 6 of the original paper.]",
+          "options": [
+            "Fx",
+            "2Fx",
+            "Fy",
+            "2Fy"
+          ],
+          "answer": [
+            "Fy"
+          ],
+          "command": "",
+          "pageIndex": 5
+        },
+        {
+          "no": "14",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "An object is submerged in a liquid. Which statement about the upthrust acting on the object is correct?",
+          "options": [
+            "It is proportional to the density of the liquid.",
+            "It is proportional to the density of the object.",
+            "It is proportional to the total depth of the liquid.",
+            "It is proportional to the weight of the object."
+          ],
+          "answer": [
+            "It is proportional to the density of the liquid."
+          ],
+          "command": "",
+          "pageIndex": 5
+        },
+        {
+          "no": "15",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "A horizontal uniform rod of length 10.0 cm is shown. F1 F2 F3 2.0 cm 3.0 cm 2.0 cm2.0 cm 1.0 cm W The rod is acted on by its weight W and by three forces F1, F2 and F3. The rod is in equilibrium. All the forces are vertical. F2 = 33 4 F What is the ratio ? F F [Figure: see page 7 of the original paper.]",
+          "options": [
+            "4 1",
+            "2 1",
+            "1",
+            "2"
+          ],
+          "answer": [
+            "2 1"
+          ],
+          "command": "",
+          "pageIndex": 6
+        },
+        {
+          "no": "16",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "What is a unit for density?",
+          "options": [
+            "N m–3",
+            "g mm–1",
+            "kg cm–2",
+            "g mm–3"
+          ],
+          "answer": [
+            "g mm–3"
+          ],
+          "command": "",
+          "pageIndex": 6
+        },
+        {
+          "no": "17",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "What is meant by the efficiency of a system?",
+          "options": [
+            "the difference between the useful energy output from the system and the total energy input",
+            "the difference between the useful energy output from the system and the wasted energy output",
+            "the ratio of the useful energy output from the system to the total energy input",
+            "the ratio of the useful energy output from the system to the wasted energy output"
+          ],
+          "answer": [
+            "the ratio of the useful energy output from the system to the total energy input"
+          ],
+          "command": "",
+          "pageIndex": 6
+        },
+        {
+          "no": "18",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "Object X is at a small height h above the surface of the Earth and then falls from rest to the surface. The speed of object X when it reaches the surface of the Earth is vX. Object Y is at a small height 2h above the surface of the Moon and then falls from rest to the surface. The speed of object Y when it reaches the surface of the Moon is vY. The acceleration of free fall on the Moon is 1.6 m s–2. The drag force acting on both objects is negligible. What is the ratio ? Y X v v",
+          "options": [
+            "1.0",
+            "1.8",
+            "2.5",
+            "3.1"
+          ],
+          "answer": [
+            "1.8"
+          ],
+          "command": "",
+          "pageIndex": 7
+        },
+        {
+          "no": "19",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "Which equation is not required to derive the formula P = Fv ?",
+          "options": [
+            "W = Fs",
+            "v = t s",
+            "F = ma",
+            "P = t W"
+          ],
+          "answer": [
+            "F = ma"
+          ],
+          "command": "",
+          "pageIndex": 7
+        },
+        {
+          "no": "20",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "A metal wire is stretched by a tensile force. The tensile force is increased. The volume of the wire remains constant and the limit of proportionality is not exceeded. Which quantity remains constant?",
+          "options": [
+            "the cross-sectional area of the wire",
+            "the strain of the wire",
+            "the stress in the wire",
+            "the Young modulus of the metal"
+          ],
+          "answer": [
+            "the Young modulus of the metal"
+          ],
+          "command": "",
+          "pageIndex": 7
+        },
+        {
+          "no": "21",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "The graph shows the variation of the elastic potential energy Ep stored in a spring with the square of the extension of the spring. 0 0.04 0.48 Ep / J extension2 / m2 What is the spring constant of the spring? [Figure: see page 9 of the original paper.]",
+          "options": [
+            "0.0096 N m–1",
+            "6.0 N m–1",
+            "12 N m–1",
+            "24 N m–1"
+          ],
+          "answer": [
+            "24 N m–1"
+          ],
+          "command": "",
+          "pageIndex": 8
+        },
+        {
+          "no": "23",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "A vertically polarised electromagnetic wave has an intensity of 3.2  104 W m–2. The wave is incident on a polarising filter that has a transmission axis at an angle  to the vertical. The transmitted wave has an intensity of 2.5  104 W m–2. What is  ?",
+          "options": [
+            "28°",
+            "39°",
+            "52°",
+            "62°"
+          ],
+          "answer": [
+            "28°"
+          ],
+          "command": "",
+          "pageIndex": 8
+        },
+        {
+          "no": "24",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "A train is travelling with a constant velocity. It operates its whistle as it moves directly towards a student. The whistle emits a continuous sound of constant frequency. Which graph shows the variation with time t of the frequency f of the sound heard by the student? [Figure: see page 10 of the original paper.]",
+          "options": [
+            "f t 0",
+            "f t 0",
+            "f t 0",
+            "f t"
+          ],
+          "answer": [
+            "f t 0"
+          ],
+          "command": "",
+          "pageIndex": 9
+        },
+        {
+          "no": "25",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "An electromagnetic wave in free space has a wavelength of 0.1 nm. In which principal region of the electromagnetic spectrum does this wave lie?",
+          "options": [
+            "infrared",
+            "ultraviolet",
+            "visible",
+            "X-ray"
+          ],
+          "answer": [
+            "X-ray"
+          ],
+          "command": "",
+          "pageIndex": 9
+        },
+        {
+          "no": "26",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "A wave is incident on a surface of area S placed perpendicular to the direction of travel of the wave. The wave has amplitude R and the power incident on the surface is P. The amplitude of the wave is increased to 3R and the wave is now incident normally on a surface of area 3S. What is the power incident on the surface of area 3S ?",
+          "options": [
+            "P",
+            "3P",
+            "9P",
+            "27P"
+          ],
+          "answer": [
+            "27P"
+          ],
+          "command": "",
+          "pageIndex": 9
+        },
+        {
+          "no": "27",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "A string is stretched between a vibration generator and a fixed point. When the vibration generator is vibrating at a frequency f, a stationary wave with five nodes is created on the stretched string, as shown. There is a node at the end of the string that is attached to the vibration generator. vibration generator fixed point The frequency of vibration of the vibration generator is slowly increased. What is the next frequency that produces a stationary wave on the string? [Figure: see page 11 of the original paper.]",
+          "options": [
+            "1.25f",
+            "1.50f",
+            "1.75f",
+            "2.00f"
+          ],
+          "answer": [
+            "1.25f"
+          ],
+          "command": "",
+          "pageIndex": 10
+        },
+        {
+          "no": "28",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "Water waves of wavelength  are incident normally on an obstacle with a narrow gap. The width of the gap is equal to . The waves from the gap emerge over an angle  as shown. /g84 /g79 /g79 incident water waves emerging water waves The gap is slowly widened. Which changes, if any, occur to  and to the wavelength of the emerging waves?  wavelength [Figure: see page 11 of the original paper.]",
+          "options": [
+            "decreases remains the same",
+            "increases remains the same",
+            "remains the same decreases",
+            "remains the same increases"
+          ],
+          "answer": [
+            "decreases remains the same"
+          ],
+          "command": "",
+          "pageIndex": 10
+        },
+        {
+          "no": "29",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "What is a condition for two sources of waves to produce an interference pattern?",
+          "options": [
+            "The waves must be electromagnetic waves.",
+            "The waves must be emitted with a constant phase difference.",
+            "The waves must be emitted with the same amplitude.",
+            "The waves must be emitted with the same intensity."
+          ],
+          "answer": [
+            "The waves must be emitted with a constant phase difference."
+          ],
+          "command": "",
+          "pageIndex": 11
+        },
+        {
+          "no": "30",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "Green light of wavelength 550 nm passes through a double slit. This produces an interference pattern with a fringe spacing of 5.0 cm on a screen. Which changes to the experimental arrangement result in a fringe spacing of 2.5 cm? slit separation distance between slits and screen",
+          "options": [
+            "doubled unchanged",
+            "unchanged doubled",
+            "halved doubled",
+            "doubled halved"
+          ],
+          "answer": [
+            "doubled unchanged"
+          ],
+          "command": "",
+          "pageIndex": 11
+        },
+        {
+          "no": "31",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "What is the definition of the potential difference (p.d.) across a component?",
+          "options": [
+            "the energy transferred per unit charge",
+            "the energy transferred per unit current",
+            "the power transferred per unit charge",
+            "the power transferred per unit current"
+          ],
+          "answer": [
+            "the energy transferred per unit charge"
+          ],
+          "command": "",
+          "pageIndex": 11
+        },
+        {
+          "no": "34",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "There is an electric current of 10 mA in a conductor. What is the charge that passes a fixed point in the conductor in a time of 50 s?",
+          "options": [
+            "0.5 C",
+            "5",
+            "C 500 C",
+            "5000 C"
+          ],
+          "answer": [
+            "0.5 C"
+          ],
+          "command": "",
+          "pageIndex": 12
+        },
+        {
+          "no": "36",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "A circuit consists of a battery, a high-resistance voltmeter and four fixed resistors as shown. The battery has an electromotive force (e.m.f.) of 15.0 V and negligible internal resistance. V 24.0 /g58 6.0 /g58 6.0 /g58 9.0 /g58 15.0 V What is the reading on the voltmeter? [Figure: see page 14 of the original paper.]",
+          "options": [
+            "3.0 V",
+            "6.0 V",
+            "9.0 V",
+            "12.0 V"
+          ],
+          "answer": [
+            "6.0 V"
+          ],
+          "command": "",
+          "pageIndex": 13
+        },
+        {
+          "no": "37",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "The diagram shows a resistor connected in series with a light-dependent resistor (LDR) and a battery. [Figure: see page 14 of the original paper.]",
+          "options": [
+            "V The light intensity incident on the LDR increases. What is the effect of this change on the voltmeter and ammeter readings? voltmeter reading ammeter reading A decreases decreases",
+            "decreases increases",
+            "increases decreases",
+            "increases increases"
+          ],
+          "answer": [
+            "increases increases"
+          ],
+          "command": "",
+          "pageIndex": 13
+        },
+        {
+          "no": "38",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "A stream of identical particles flows between two points. The stream of particles does not form an electric current. What could the particles be?",
+          "options": [
+            "-particles",
+            "– particles",
+            "neutrons",
+            "protons"
+          ],
+          "answer": [
+            "neutrons"
+          ],
+          "command": "",
+          "pageIndex": 14
+        },
+        {
+          "no": "39",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "C10 6 decays by positron emission. Which nuclide is the product of the decay?",
+          "options": [
+            "B10 5",
+            "B11 5",
+            "C10 6",
+            "C11 6"
+          ],
+          "answer": [
+            "B10 5"
+          ],
+          "command": "",
+          "pageIndex": 14
+        },
+        {
+          "no": "40",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "A positively charged meson consists of a quark and an antiquark. What could be the quark and antiquark?",
+          "options": [
+            "charm and antiup",
+            "down and antitop",
+            "strange and antibottom",
+            "up and antistrange reasonable effort has been made by the publisher (Cambridge University Press & Assessment) to trace copyright holders, but if any items requiring clearance have unwittingly been included, the publisher will be pleased to make amends at the earliest possible opportunity. To avoid the issue of disclosure of answer-related information to candidates, all copyright acknowledgements are reproduced online in our Copyright Acknowledgements Booklet. This is produced for each series of examinations and is freely available to download at www.cambridgeinternational.org after the live examination series. Cambridge International Education is the name of our awarding body and a part of Cambridge University Press & Assessment, which is a department of the University of Cambridge."
+          ],
+          "answer": [
+            "up and antistrange reasonable effort has been made by the publisher (Cambridge University Press & Assessment) to trace copyright holders, but if any items requiring clearance have unwittingly been included, the publisher will be pleased to make amends at the earliest possible opportunity. To avoid the issue of disclosure of answer-related information to candidates, all copyright acknowledgements are reproduced online in our Copyright Acknowledgements Booklet. This is produced for each series of examinations and is freely available to download at www.cambridgeinternational.org after the live examination series. Cambridge International Education is the name of our awarding body and a part of Cambridge University Press & Assessment, which is a department of the University of Cambridge."
+          ],
+          "command": "",
+          "pageIndex": 14
+        }
+      ],
+      "markScheme": [
+        {
+          "no": "1",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSD",
+              "mark": 1,
+              "text": "Answer: D"
+            }
+          ]
+        },
+        {
+          "no": "2",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSB",
+              "mark": 1,
+              "text": "Answer: B"
+            }
+          ]
+        },
+        {
+          "no": "3",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSC",
+              "mark": 1,
+              "text": "Answer: C"
+            }
+          ]
+        },
+        {
+          "no": "4",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSB",
+              "mark": 1,
+              "text": "Answer: B"
+            }
+          ]
+        },
+        {
+          "no": "5",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSB",
+              "mark": 1,
+              "text": "Answer: B"
+            }
+          ]
+        },
+        {
+          "no": "6",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSD",
+              "mark": 1,
+              "text": "Answer: D"
+            }
+          ]
+        },
+        {
+          "no": "7",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSC",
+              "mark": 1,
+              "text": "Answer: C"
+            }
+          ]
+        },
+        {
+          "no": "8",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSB",
+              "mark": 1,
+              "text": "Answer: B"
+            }
+          ]
+        },
+        {
+          "no": "9",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSD",
+              "mark": 1,
+              "text": "Answer: D"
+            }
+          ]
+        },
+        {
+          "no": "10",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSB",
+              "mark": 1,
+              "text": "Answer: B"
+            }
+          ]
+        },
+        {
+          "no": "11",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSA",
+              "mark": 1,
+              "text": "Answer: A"
+            }
+          ]
+        },
+        {
+          "no": "12",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSC",
+              "mark": 1,
+              "text": "Answer: C"
+            }
+          ]
+        },
+        {
+          "no": "13",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSC",
+              "mark": 1,
+              "text": "Answer: C"
+            }
+          ]
+        },
+        {
+          "no": "14",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSA",
+              "mark": 1,
+              "text": "Answer: A"
+            }
+          ]
+        },
+        {
+          "no": "15",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSB",
+              "mark": 1,
+              "text": "Answer: B"
+            }
+          ]
+        },
+        {
+          "no": "16",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSD",
+              "mark": 1,
+              "text": "Answer: D"
+            }
+          ]
+        },
+        {
+          "no": "17",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSC",
+              "mark": 1,
+              "text": "Answer: C"
+            }
+          ]
+        },
+        {
+          "no": "18",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSB",
+              "mark": 1,
+              "text": "Answer: B"
+            }
+          ]
+        },
+        {
+          "no": "19",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSC",
+              "mark": 1,
+              "text": "Answer: C"
+            }
+          ]
+        },
+        {
+          "no": "20",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSD",
+              "mark": 1,
+              "text": "Answer: D"
+            }
+          ]
+        },
+        {
+          "no": "21",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSD",
+              "mark": 1,
+              "text": "Answer: D"
+            }
+          ]
+        },
+        {
+          "no": "23",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSA",
+              "mark": 1,
+              "text": "Answer: A"
+            }
+          ]
+        },
+        {
+          "no": "24",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSC",
+              "mark": 1,
+              "text": "Answer: C"
+            }
+          ]
+        },
+        {
+          "no": "25",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSD",
+              "mark": 1,
+              "text": "Answer: D"
+            }
+          ]
+        },
+        {
+          "no": "26",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSD",
+              "mark": 1,
+              "text": "Answer: D"
+            }
+          ]
+        },
+        {
+          "no": "27",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSA",
+              "mark": 1,
+              "text": "Answer: A"
+            }
+          ]
+        },
+        {
+          "no": "28",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSA",
+              "mark": 1,
+              "text": "Answer: A"
+            }
+          ]
+        },
+        {
+          "no": "29",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSB",
+              "mark": 1,
+              "text": "Answer: B"
+            }
+          ]
+        },
+        {
+          "no": "30",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSA",
+              "mark": 1,
+              "text": "Answer: A"
+            }
+          ]
+        },
+        {
+          "no": "31",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSA",
+              "mark": 1,
+              "text": "Answer: A"
+            }
+          ]
+        },
+        {
+          "no": "34",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSA",
+              "mark": 1,
+              "text": "Answer: A"
+            }
+          ]
+        },
+        {
+          "no": "36",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSB",
+              "mark": 1,
+              "text": "Answer: B"
+            }
+          ]
+        },
+        {
+          "no": "37",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSD",
+              "mark": 1,
+              "text": "Answer: D"
+            }
+          ]
+        },
+        {
+          "no": "38",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSC",
+              "mark": 1,
+              "text": "Answer: C"
+            }
+          ]
+        },
+        {
+          "no": "39",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSA",
+              "mark": 1,
+              "text": "Answer: A"
+            }
+          ]
+        },
+        {
+          "no": "40",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSD",
+              "mark": 1,
+              "text": "Answer: D"
+            }
+          ]
+        }
+      ],
+      "verification": {
+        "status": "dual-verified",
+        "checkedAt": "2026-12-08",
+        "headLength": 160,
+        "note": "题面由两个**不同 host** 的 s26 PDF 文本层抽取后逐题比对（36/36 题对上）；主来源题面片段为 PDF 文本层原文（headKind=text-layer）。另有 4 道题因含图/选项无法从文本层还原，未入库。",
+        "sources": [
+          {
+            "sourceId": "pastpapers.papacambridge.com",
+            "host": "pastpapers.papacambridge.com",
+            "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s26_qp_11.pdf",
+            "role": "primary",
+            "headKind": "text-layer",
+            "questions": [
+              {
+                "no": "1",
+                "head": "What is an SI base quantity?"
+              },
+              {
+                "no": "2",
+                "head": "The surface area of one face of a cube is determined with an uncertainty of ± 1.0%. This area is used to calculate the volume of the cube. What is the percentag"
+              },
+              {
+                "no": "3",
+                "head": "What represents a physical quantity?"
+              },
+              {
+                "no": "4",
+                "head": "The diagram shows four forces acting on a small object. 6 N2 N 1 N 4 N What is the magnitude of the resultant force?"
+              },
+              {
+                "no": "5",
+                "head": "A ball is thrown across a flat field. path of ball Air resistance is negligible. Which statement describes the motion of the ball?"
+              },
+              {
+                "no": "6",
+                "head": "What is the definition of velocity?"
+              },
+              {
+                "no": "7",
+                "head": "A ball is thrown horizontally with a speed of 10.0 m s–1 above horizontal ground. The ball hits the ground at a time of 3.0 s after being thrown. Air resistance"
+              },
+              {
+                "no": "8",
+                "head": "A parent and a child run from rest at the bottom of a stairway to the top of the stairway. Both take the same time. The mass of the parent is greater than the m"
+              },
+              {
+                "no": "9",
+                "head": "A book rests on a table. The book has weight W. Newton’s third law describes the relationship between pairs of forces. Which force pairs with W to make a Newton"
+              },
+              {
+                "no": "10",
+                "head": "The mass of a fully grown African elephant is approximately four times the mass of an average car. The maximum speed of an African elephant is 40 km per hour. W"
+              },
+              {
+                "no": "11",
+                "head": "A ball of mass 0.20 kg is falling vertically through a liquid and has not reached terminal velocity. The upthrust on the ball is 0.65 N. At one instant, the dra"
+              },
+              {
+                "no": "12",
+                "head": "The diagram shows the view from above of two hard balls rolling along a horizontal table. P 5.5 m s–1 Q 4.2 m s–1 X The balls each have a mass of 0.16 kg. The i"
+              },
+              {
+                "no": "13",
+                "head": "Two forces, each of magnitude F, act on a beam of length x as shown. x F F y The perpendicular distance between the forces is y and the two forces form a couple"
+              },
+              {
+                "no": "14",
+                "head": "An object is submerged in a liquid. Which statement about the upthrust acting on the object is correct?"
+              },
+              {
+                "no": "15",
+                "head": "A horizontal uniform rod of length 10.0 cm is shown. F1 F2 F3 2.0 cm 3.0 cm 2.0 cm2.0 cm 1.0 cm W The rod is acted on by its weight W and by three forces F1, F2"
+              },
+              {
+                "no": "16",
+                "head": "What is a unit for density?"
+              },
+              {
+                "no": "17",
+                "head": "What is meant by the efficiency of a system?"
+              },
+              {
+                "no": "18",
+                "head": "Object X is at a small height h above the surface of the Earth and then falls from rest to the surface. The speed of object X when it reaches the surface of the"
+              },
+              {
+                "no": "19",
+                "head": "Which equation is not required to derive the formula P = Fv ?"
+              },
+              {
+                "no": "20",
+                "head": "A metal wire is stretched by a tensile force. The tensile force is increased. The volume of the wire remains constant and the limit of proportionality is not ex"
+              },
+              {
+                "no": "21",
+                "head": "The graph shows the variation of the elastic potential energy Ep stored in a spring with the square of the extension of the spring. 0 0.04 0.48 Ep / J extension"
+              },
+              {
+                "no": "23",
+                "head": "A vertically polarised electromagnetic wave has an intensity of 3.2  104 W m–2. The wave is incident on a polarising filter that has a transmission axis at an "
+              },
+              {
+                "no": "24",
+                "head": "A train is travelling with a constant velocity. It operates its whistle as it moves directly towards a student. The whistle emits a continuous sound of constant"
+              },
+              {
+                "no": "25",
+                "head": "An electromagnetic wave in free space has a wavelength of 0.1 nm. In which principal region of the electromagnetic spectrum does this wave lie?"
+              },
+              {
+                "no": "26",
+                "head": "A wave is incident on a surface of area S placed perpendicular to the direction of travel of the wave. The wave has amplitude R and the power incident on the su"
+              },
+              {
+                "no": "27",
+                "head": "A string is stretched between a vibration generator and a fixed point. When the vibration generator is vibrating at a frequency f, a stationary wave with five n"
+              },
+              {
+                "no": "28",
+                "head": "Water waves of wavelength  are incident normally on an obstacle with a narrow gap. The width of the gap is equal to . The waves from the gap emerge over an an"
+              },
+              {
+                "no": "29",
+                "head": "What is a condition for two sources of waves to produce an interference pattern?"
+              },
+              {
+                "no": "30",
+                "head": "Green light of wavelength 550 nm passes through a double slit. This produces an interference pattern with a fringe spacing of 5.0 cm on a screen. Which changes "
+              },
+              {
+                "no": "31",
+                "head": "What is the definition of the potential difference (p.d.) across a component?"
+              },
+              {
+                "no": "34",
+                "head": "There is an electric current of 10 mA in a conductor. What is the charge that passes a fixed point in the conductor in a time of 50 s?"
+              },
+              {
+                "no": "36",
+                "head": "A circuit consists of a battery, a high-resistance voltmeter and four fixed resistors as shown. The battery has an electromotive force (e.m.f.) of 15.0 V and ne"
+              },
+              {
+                "no": "37",
+                "head": "The diagram shows a resistor connected in series with a light-dependent resistor (LDR) and a battery."
+              },
+              {
+                "no": "38",
+                "head": "A stream of identical particles flows between two points. The stream of particles does not form an electric current. What could the particles be?"
+              },
+              {
+                "no": "39",
+                "head": "C10 6 decays by positron emission. Which nuclide is the product of the decay?"
+              },
+              {
+                "no": "40",
+                "head": "A positively charged meson consists of a quark and an antiquark. What could be the quark and antiquark?"
+              }
+            ]
+          },
+          {
+            "sourceId": "dynamicpapers.com",
+            "host": "dynamicpapers.com",
+            "url": "https://dynamicpapers.com/wp-content/uploads/2026/11/9702%20Physics%20June%202026%20Question%20Paper%20%2011.pdf",
+            "role": "secondary",
+            "headKind": "text-layer",
+            "questions": [
+              {
+                "no": "1",
+                "head": "What is an SI base quantity?"
+              },
+              {
+                "no": "2",
+                "head": "The surface area of one face of a cube is determined with an uncertainty of ± 1.0%. This area is used to calculate the volume of the cube. What is the percentag"
+              },
+              {
+                "no": "3",
+                "head": "What represents a physical quantity?"
+              },
+              {
+                "no": "4",
+                "head": "The diagram shows four forces acting on a small object. 6 N2 N 1 N 4 N What is the magnitude of the resultant force?"
+              },
+              {
+                "no": "5",
+                "head": "A ball is thrown across a flat field. path of ball Air resistance is negligible. Which statement describes the motion of the ball?"
+              },
+              {
+                "no": "6",
+                "head": "What is the definition of velocity?"
+              },
+              {
+                "no": "7",
+                "head": "A ball is thrown horizontally with a speed of 10.0 m s–1 above horizontal ground. The ball hits the ground at a time of 3.0 s after being thrown. Air resistance"
+              },
+              {
+                "no": "8",
+                "head": "A parent and a child run from rest at the bottom of a stairway to the top of the stairway. Both take the same time. The mass of the parent is greater than the m"
+              },
+              {
+                "no": "9",
+                "head": "A book rests on a table. The book has weight W. Newton’s third law describes the relationship between pairs of forces. Which force pairs with W to make a Newton"
+              },
+              {
+                "no": "10",
+                "head": "The mass of a fully grown African elephant is approximately four times the mass of an average car. The maximum speed of an African elephant is 40 km per hour. W"
+              },
+              {
+                "no": "11",
+                "head": "A ball of mass 0.20 kg is falling vertically through a liquid and has not reached terminal velocity. The upthrust on the ball is 0.65 N. At one instant, the dra"
+              },
+              {
+                "no": "12",
+                "head": "The diagram shows the view from above of two hard balls rolling along a horizontal table. P 5.5 m s–1 Q 4.2 m s–1 X The balls each have a mass of 0.16 kg. The i"
+              },
+              {
+                "no": "13",
+                "head": "Two forces, each of magnitude F, act on a beam of length x as shown. x F F y The perpendicular distance between the forces is y and the two forces form a couple"
+              },
+              {
+                "no": "14",
+                "head": "An object is submerged in a liquid. Which statement about the upthrust acting on the object is correct?"
+              },
+              {
+                "no": "15",
+                "head": "A horizontal uniform rod of length 10.0 cm is shown. F1 F2 F3 2.0 cm 3.0 cm 2.0 cm2.0 cm 1.0 cm W The rod is acted on by its weight W and by three forces F1, F2"
+              },
+              {
+                "no": "16",
+                "head": "What is a unit for density?"
+              },
+              {
+                "no": "17",
+                "head": "What is meant by the efficiency of a system?"
+              },
+              {
+                "no": "18",
+                "head": "Object X is at a small height h above the surface of the Earth and then falls from rest to the surface. The speed of object X when it reaches the surface of the"
+              },
+              {
+                "no": "19",
+                "head": "Which equation is not required to derive the formula P = Fv ?"
+              },
+              {
+                "no": "20",
+                "head": "A metal wire is stretched by a tensile force. The tensile force is increased. The volume of the wire remains constant and the limit of proportionality is not ex"
+              },
+              {
+                "no": "21",
+                "head": "The graph shows the variation of the elastic potential energy Ep stored in a spring with the square of the extension of the spring. 0 0.04 0.48 Ep / J extension"
+              },
+              {
+                "no": "23",
+                "head": "A vertically polarised electromagnetic wave has an intensity of 3.2  104 W m–2. The wave is incident on a polarising filter that has a transmission axis at an "
+              },
+              {
+                "no": "24",
+                "head": "A train is travelling with a constant velocity. It operates its whistle as it moves directly towards a student. The whistle emits a continuous sound of constant"
+              },
+              {
+                "no": "25",
+                "head": "An electromagnetic wave in free space has a wavelength of 0.1 nm. In which principal region of the electromagnetic spectrum does this wave lie?"
+              },
+              {
+                "no": "26",
+                "head": "A wave is incident on a surface of area S placed perpendicular to the direction of travel of the wave. The wave has amplitude R and the power incident on the su"
+              },
+              {
+                "no": "27",
+                "head": "A string is stretched between a vibration generator and a fixed point. When the vibration generator is vibrating at a frequency f, a stationary wave with five n"
+              },
+              {
+                "no": "28",
+                "head": "Water waves of wavelength  are incident normally on an obstacle with a narrow gap. The width of the gap is equal to . The waves from the gap emerge over an an"
+              },
+              {
+                "no": "29",
+                "head": "What is a condition for two sources of waves to produce an interference pattern?"
+              },
+              {
+                "no": "30",
+                "head": "Green light of wavelength 550 nm passes through a double slit. This produces an interference pattern with a fringe spacing of 5.0 cm on a screen. Which changes "
+              },
+              {
+                "no": "31",
+                "head": "What is the definition of the potential difference (p.d.) across a component?"
+              },
+              {
+                "no": "34",
+                "head": "There is an electric current of 10 mA in a conductor. What is the charge that passes a fixed point in the conductor in a time of 50 s?"
+              },
+              {
+                "no": "36",
+                "head": "A circuit consists of a battery, a high-resistance voltmeter and four fixed resistors as shown. The battery has an electromotive force (e.m.f.) of 15.0 V and ne"
+              },
+              {
+                "no": "37",
+                "head": "The diagram shows a resistor connected in series with a light-dependent resistor (LDR) and a battery."
+              },
+              {
+                "no": "38",
+                "head": "A stream of identical particles flows between two points. The stream of particles does not form an electric current. What could the particles be?"
+              },
+              {
+                "no": "39",
+                "head": "C10 6 decays by positron emission. Which nuclide is the product of the decay?"
+              },
+              {
+                "no": "40",
+                "head": "A positively charged meson consists of a quark and an antiquark. What could be the quark and antiquark?"
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

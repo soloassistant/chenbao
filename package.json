@@ -184,6 +184,7 @@
     "verify:paper-dual-source": "node .tools/verify-paper-dual-source.mjs",
     "verify:paper-self-assess": "node .tools/verify-paper-self-assess.mjs",
     "verify:paper-source-pairs": "node .tools/verify-paper-source-pairs.mjs",
+    "verify:caie-import": "node .tools/verify-caie-import.mjs",
     "verify:papers-links": "node .tools/verify-papers-links.mjs",
     "verify:travel": "node .tools/verify-travel.mjs",
     "verify:trial": "node .tools/verify-trial.mjs"

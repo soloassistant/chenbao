@@ -482,6 +482,13 @@ jobs:
         # 这条门禁**零网络**：只守登记自身不自相矛盾（外网那半由 fetch-paper-sources.mjs 跑）。
         run: npm run verify:paper-source-pairs
 
+      - name: CAIE 双源客观题入库门禁（抽取行为 / 题号齐全 / 答案在选项里 / 索引可达）
+        # 站内真题正文的第一条入库链路：两个 host 的 PDF 文本层 → 抽取 → 双源核验 → 写进
+        # src/data/paperStructures.json。写坏的症状很安静：题干里的大写字母被当成选项、
+        # 卷首常量表被当成题号、答案不在选项里、qpUrl 不在索引里（写进去了也查不到）。
+        # 零网络、零 python ⇒ 直接进 CI 静态段（抽取器本身在 .tools/lib/caie-mc-extract.mjs）。
+        run: npm run verify:caie-import
+
       - name: 真题站内作答与 AI 批改 行为门禁（解析 / 组卷 / 判分 / 越权拦截）
         # esbuild 打包 src/services/paperExam.ts + paperAiGrading.ts 并**真的跑**一遍：
         # 答题解析、得分汇总、AI 批改的分数与评分标准是否对得上、AI 返回不可用时的降级。
