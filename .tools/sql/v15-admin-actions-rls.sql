@@ -1,4 +1,4 @@
--- v15-admin-actions-rls.sql —— 审计表 admin_actions 开启 RLS（2026-12-08，P1-2）
+-- v15-admin-actions-rls.sql —— 审计/核销表开启 RLS（2026-12-08，P1-2）
 --
 -- 【问题】
 --   v10-admin-ops.sql:53      CREATE TABLE public.admin_actions
@@ -43,3 +43,8 @@
 --   —— 除非是在排查「管理员自己也读不到」的问题，否则不要执行：回滚等于重新公开审计表。
 
 ALTER TABLE public.admin_actions ENABLE ROW LEVEL SECURITY;
+
+-- paid_order_claims 同样在 v10 授了 authenticated SELECT + is_app_admin() 策略，
+-- 但 v12 的 ENABLE 从未在已有库执行（v12 是部分状态）。不补这一句，任何登录用户
+-- 都能读到全部核销行（order_id / owner_id / amount_cents）。
+ALTER TABLE public.paid_order_claims ENABLE ROW LEVEL SECURITY;
