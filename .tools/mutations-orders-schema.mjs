@@ -29,5 +29,12 @@ export default [
     from: '{t(statusLabel)}',
     to: '{statusLabel /* MUT: 渲染 key */}',
     cmd: 'node .tools/verify-orders-schema.mjs'
+  },
+  {
+    label: '订单行：渠道标签判断退回 dict 顶层（所有渠道显示「其他」）',
+    file: 'src/pages/membership/index.tsx',
+    from: 'channelKey && channelKey in dict.zh',
+    to: 'channelKey && channelKey in dict /* MUT: 顶层恒 false */',
+    cmd: 'node .tools/verify-orders-schema.mjs'
   }
 ];

@@ -243,6 +243,10 @@ const OK_EMPTY = { data: [], error: null, count: 0 };
     'E5 订单行状态渲染翻译而不是 i18n key（基线把 mine.orderStatusPaid 直接印在页面上）',
     page.includes('t(statusLabel)') && !/\{statusLabel\}<\/Text>/.test(page)
   );
+  ok(
+    'E6 渠道标签按语言表查键（基线 `channelKey in dict` 恒 false ⇒ 所有渠道显示「其他」）',
+    page.includes('channelKey in dict.zh')
+  );
 }
 
 console.log(`\n_RESULT pass=${pass} fail=${fail}`);

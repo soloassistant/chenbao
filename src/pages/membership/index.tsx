@@ -1273,7 +1273,10 @@ function MembershipPage() {
               const channelKey = channelBase
                 ? (`mine.orderChannel${channelBase[0].toUpperCase()}${channelBase.slice(1)}` as LangKey)
                 : null;
-              const channelLabel = channelKey && channelKey in dict
+              // 2026-12-08：原来写 `channelKey in dict`，而 dict 是 {zh, en} 两张表 ——
+              // 键永远不在 dict 顶层里，于是所有渠道都显示「其他」。按表内键集判断才对
+              // （zh/en 的 orderChannel* 键集一致，这里查 zh 即可）。
+              const channelLabel = channelKey && channelKey in dict.zh
                 ? t(channelKey)
                 : t('mine.orderChannelOther');
               const channelIcon = CHANNEL_ICON[ch] || CHANNEL_ICON_FALLBACK;
