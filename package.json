@@ -182,6 +182,7 @@
     "verify:paper-exam": "node .tools/verify-paper-exam.mjs",
     "verify:paper-reader": "node .tools/verify-paper-reader.mjs",
     "verify:paper-dual-source": "node .tools/verify-paper-dual-source.mjs",
+    "verify:paper-self-assess": "node .tools/verify-paper-self-assess.mjs",
     "verify:papers-links": "node .tools/verify-papers-links.mjs",
     "verify:travel": "node .tools/verify-travel.mjs",
     "verify:trial": "node .tools/verify-trial.mjs"

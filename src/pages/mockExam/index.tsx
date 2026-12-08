@@ -32,6 +32,7 @@ import { buildMockExam, saveMockExamSession, type MockExamPlan } from '@/data/mo
 import {
   buildPaperQuestionViews,
   getPaperDurationMin,
+  getPaperMarkPoints,
   getPaperStructure,
   gradePaperObjective,
   loadPaperExamSession,
@@ -43,6 +44,11 @@ import {
   type PaperStructure
 } from '@/services/paperExam';
 import { gradeWrittenWithAi, type AiGradeQuestion } from '@/services/paperAiGrading';
+import {
+  gradeSelfAssess,
+  planSelfAssess,
+  toggleSelfAssessTick
+} from '@/services/paperSelfAssess';
 import type { Board, ExamSystem, Level, Question } from '@/types/questionBank';
 import type { UserResponse } from '@/utils/questionBankGrading';
 import { pressableProps } from '@/utils/a11y';
@@ -223,6 +229,20 @@ export default function MockExamPage() {
     () => paperViews.filter((v) => v.kind === 'written').map((v) => v.no),
     [paperViews]
   );
+
+  /**
+   * 主观题「自评勾分」的本地状态：题号 → 用户勾上的给分点键。
+   *
+   * 为什么是自评而不是自动判：解答题是过程分，自动判必然误判（写对了但步骤不同 ⇒
+   * 判错；蒙对答案 ⇒ 判对）。所以只摊开官方评分标准，让用户自己勾，程序只负责求和。
+   * ⚠️ 只有「给分点分值合计 == 题面标称分值」的题才给自评分数（见 planSelfAssess），
+   * 否则宁可不给分，也不给一个看起来很确定的错分数。
+   */
+  const [paperSelfTicks, setPaperSelfTicks] = useState<Record<string, string[]>>({});
+
+  const toggleSelfAssess = useCallback((no: string, key: string) => {
+    setPaperSelfTicks((prev) => ({ ...prev, [no]: toggleSelfAssessTick(prev[no] || [], key) }));
+  }, []);
 
   /** 保存真题作答进度（写失败必须出声：用户会以为存上了） */
   const persistPaperAnswers = useCallback(
@@ -632,6 +652,13 @@ export default function MockExamPage() {
               const objective = paperObjective.find((g) => g.no === v.no);
               const ai = paperAiGrades[v.no];
               const graded = !!objective || !!ai;
+              /* 自评：只有给分点分值合计与题面分值对得上时才给分数（planSelfAssess 守卫） */
+              const saPlan =
+                v.kind === 'written' && paperStructure
+                  ? planSelfAssess(getPaperMarkPoints(paperStructure, v.no), v.mark)
+                  : null;
+              const saResult =
+                saPlan && saPlan.usable ? gradeSelfAssess(saPlan.items, paperSelfTicks[v.no] || []) : null;
               return (
                 <View key={v.no} className={styles.card}>
                   <View className={styles.meta}>
@@ -667,6 +694,46 @@ export default function MockExamPage() {
                       {ai.comment ? (
                         <Text className={styles.detailRow}>{`${t('mock.paperComment')}：${ai.comment}`}</Text>
                       ) : null}
+                    </View>
+                  ) : null}
+                  {v.kind === 'written' ? (
+                    <View>
+                      <Text className={styles.badge}>{t('mock.paperSelfAssess')}</Text>
+                      {saPlan && saPlan.usable ? (
+                        <View>
+                          {saPlan.items.map((it) => {
+                            const ticked = (paperSelfTicks[v.no] || []).includes(it.key);
+                            return (
+                              <View
+                                key={it.key}
+                                className={styles.actionRow}
+                                onClick={() => toggleSelfAssess(v.no, it.key)}
+                                {...pressableProps(`${it.code} ${it.text}`)}
+                              >
+                                <Text className={styles.detailRow}>
+                                  {`${ticked ? '☑' : '☐'} ${it.code}（${it.mark} 分）${it.text}`}
+                                </Text>
+                              </View>
+                            );
+                          })}
+                          {saResult ? (
+                            <Text className={styles.detailRow}>
+                              {t('mock.paperSelfScore', {
+                                awarded: String(saResult.awarded),
+                                max: String(saResult.max)
+                              })}
+                            </Text>
+                          ) : null}
+                        </View>
+                      ) : (
+                        <Text className={styles.detailRow}>
+                          {t(
+                            saPlan && saPlan.reason === 'no-scheme'
+                              ? 'mock.paperSelfNoScheme'
+                              : 'mock.paperSelfMismatch'
+                          )}
+                        </Text>
+                      )}
                     </View>
                   ) : null}
                   {v.kind === 'written' && !ai ? (

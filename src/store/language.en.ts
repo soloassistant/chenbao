@@ -403,6 +403,12 @@ export const en: Record<LangKey, string> = {
   'mock.paperPointMiss': 'missed',
   'mock.paperComment': 'Comment',
   'mock.paperNotGraded': 'This written question has not been marked yet',
+  /* Subjective questions: reference answer + self-assessment (2026-12-08).
+     Process marks are not auto-marked — we show the scheme and let you tick what you earned. */
+  'mock.paperSelfAssess': 'Self-assess (tick the mark scheme points you earned)',
+  'mock.paperSelfScore': 'Self-assessed {awarded} / {max} marks (your own ticks — the official grade comes from the real marking)',
+  'mock.paperSelfNoScheme': 'This paper has no mark scheme, so self-assessment is unavailable',
+  'mock.paperSelfMismatch': 'The mark scheme points do not add up to the question marks here, so no self-assessed score is shown (rather than showing a wrong one)',
   'qb.practiceHint': '{total} questions available; wrong / unseen ones come first',
   'qb.practiceEmpty': 'Load samples or import your own questions first',
   'qb.classroomCta': 'Learn this topic in ChenBao Classroom',

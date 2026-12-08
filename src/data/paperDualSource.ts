@@ -138,7 +138,7 @@ export function headOf(input: string, headLength: number = DEFAULT_HEAD_LENGTH):
  * 两个题干开头是否「一致」。
  * 判据：词集合重合率 ≥ minOverlap。返回 score 便于门禁/报告引用。
  */
-export function headOverlap(a: string, b: string, minOverlap: number = DEFAULT_MIN_OVERLAP): number {
+export function headOverlap(a: string, b: string): number {
   const ta = tokenize(a);
   const tb = tokenize(b);
   if (ta.length === 0 || tb.length === 0) return 0;
@@ -156,7 +156,7 @@ export function headsMatch(
   b: string,
   minOverlap: number = DEFAULT_MIN_OVERLAP
 ): boolean {
-  return headOverlap(a, b, minOverlap) >= minOverlap;
+  return headOverlap(a, b) >= minOverlap;
 }
 
 /** 逐题比对两个来源的题干开头。 */
@@ -176,7 +176,7 @@ export function compareQuestionSets(
       mismatches.push({ no, a: q.head, b: '', score: 0, reason: 'missing-in-secondary' });
       continue;
     }
-    const score = headOverlap(q.head, other.head, minOverlap);
+    const score = headOverlap(q.head, other.head);
     if (score < minOverlap) {
       mismatches.push({ no, a: q.head, b: other.head, score, reason: 'head-mismatch' });
     } else {

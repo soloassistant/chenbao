@@ -413,6 +413,11 @@ const zh = {
   'mock.paperPointMiss': '没命中',
   'mock.paperComment': '评语',
   'mock.paperNotGraded': '这道解答题还没批改',
+  /* 主观题「参考答案 + 自评勾分」2026-12-08：过程分不自动判，只给评分标准让用户自己勾 */
+  'mock.paperSelfAssess': '自评（按评分标准勾你拿到的给分点）',
+  'mock.paperSelfScore': '自评得分 {awarded} / {max} 分（这是你自己勾的，最终给分以正式评分为准）',
+  'mock.paperSelfNoScheme': '这份卷没有评分标准，没法自评',
+  'mock.paperSelfMismatch': '这份卷的评分标准分值和题目分值对不上，先不给自评分数（免得给你一个错的分数）',
   'qb.practiceHint': '共 {total} 题，优先抽错题与没做过的题',
   'qb.practiceEmpty': '先载入示例题或导入自己的题目',
   'qb.classroomCta': '去晨报课堂学这个考点',
