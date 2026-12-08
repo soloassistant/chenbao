@@ -25,6 +25,26 @@
  *   **v12 本身一个字节都不改**（它已部分执行，改了就与实际跑过的正文分叉）。
  *   本节（M26~M35）守的是：v17 覆盖恰好这四张表 + 定义与 v12 **逐字一致** + 幂等可重跑。
  *
+ * 2026-12-08 追加（⑩）：平台**新建表默认把 `ALL` 授给 `authenticated`**，而「只 `GRANT` 子集」
+ *   **不会移除** `TRUNCATE` / `REFERENCES` / `TRIGGER`（v17 执行时实测：support_tickets 还带
+ *   DELETE/UPDATE）。正确口径是**先 `REVOKE ALL FROM PUBLIC, anon, authenticated`，再按需 `GRANT`**。
+ *   本节（M36~M39）守的是这条口径本身，不是某一版的文本：
+ *     · M36 对「v≥17 的文件新建的表」逐表检查 —— 必须有覆盖**三主体**的 `REVOKE ALL`，
+ *       且**排在该表第一条 GRANT 之前**（只写 GRANT ⇒ 红）；
+ *     · M37 用**累积模型**核算每张表的客户端残余权限（基线按最坏情况 = 平台默认 ALL，
+ *       再按版本顺序施加全部 REVOKE/GRANT）—— 任何客户端角色都不许残留
+ *       `TRUNCATE` / `REFERENCES` / `TRIGGER`，也不许出现 `GRANT ALL ... TO 客户端角色`；
+ *     · M38/M39 把「预期授权面」写成**表 → 权限集**的对照表逐表比对（多一位即红），
+ *       这样 support_tickets「只该 INSERT/SELECT」这类口径不会被下一次迁移悄悄放宽。
+ *   仓库里能直接看到这条坑的两次前科：`v7-support-tickets.sql:22` 的 `REVOKE ALL ... FROM anon, PUBLIC`
+ *   **漏了 authenticated**（于是 support_tickets 一直带着 ALL，直到 v12/v17 才补）；
+ *   `v11-classroom-tables.sql:88-90` 对课堂三表**只 GRANT 没 REVOKE**。
+ *
+ *   ⚠️ 本节是**仓库口径**的静态断言，不是线上状态的证明：线上到底哪些表还带超额权限，
+ *      只能连库查 `information_schema.role_table_grants`（见 docs/授权超额-全库扫描-2026-12-08.md）。
+ *   ⚠️ `service_role` 不在本节判据内：它的授权来自平台默认与表属主，静态文件读不出真实面，
+ *      必须连库核（同上文档「未能核实」一节）。
+ *
  * 本门禁只做**静态**断言（不连数据库、不需要外网），全部读仓库文件。
  *
  * 用法：
@@ -771,6 +791,159 @@ assert(
     /DROP TABLE IF EXISTS public\.student_profiles/.test(v17Raw) &&
     /(不可恢复|数据损失|丢数据)/.test(v17Raw),
   v17Exists ? '自检 0-A~0-G + 回滚段 + 丢数据提示 齐备' : '缺文件'
+);
+
+/* ═══════════════════ 13. 新建表授权面：先 REVOKE ALL 再按需 GRANT（2026-12-08） ═══════════════════ */
+/**
+ * 判据读取顺序 = **版本号顺序**（不是文件名字典序 —— 字典序会把 v10 排到 v2 前面，
+ * 于是"先授后收"的语义会算反）。v10 有两个文件且都已执行，同号内按文件名排。
+ */
+const ACL_ALL = ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER'];
+const CLIENT_ROLES = ['public', 'anon', 'authenticated'];
+const DANGEROUS_PRIVS = ['TRUNCATE', 'REFERENCES', 'TRIGGER'];
+
+/** 表级 ACL：`REVOKE|GRANT <privs> ON TABLE [ONLY] [public.]t1[, public.t2 …] FROM|TO <roles>;` */
+function parseTableAcl(code, meta) {
+  const out = [];
+  const re = /\b(REVOKE|GRANT)\s+([A-Za-z][A-Za-z,\s]*?)\s+ON\s+TABLE\s+((?:ONLY\s+)?[^;]+?)\s+(FROM|TO)\s+([^;]+);/gi;
+  let m;
+  while ((m = re.exec(code))) {
+    const privs = m[2].split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
+    out.push({
+      ...meta,
+      kind: m[1].toUpperCase(),
+      bits: privs.includes('ALL') ? ACL_ALL : privs,
+      tables: m[3]
+        .split(',')
+        .map((s) => s.trim().replace(/^ONLY\s+/i, '').replace(/^public\./i, '').toLowerCase())
+        .filter(Boolean),
+      roles: m[5].split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
+      at: m.index
+    });
+  }
+  return out;
+}
+
+const versionedFiles = versionedSqlFiles
+  .map((f) => ({ f, n: Number(/^v(\d+)/.exec(f)[1]) }))
+  .sort((a, b) => a.n - b.n || a.f.localeCompare(b.f));
+const fileCode = new Map(versionedFiles.map((x) => [x.f, stripSqlComments(read(`.tools/sql/${x.f}`))]));
+const tableAcl = versionedFiles.flatMap((x) => parseTableAcl(fileCode.get(x.f), { version: x.n, file: x.f }));
+
+/**
+ * 累积残余权限：基线取**最坏情况** = 平台默认把 ALL 授给每个客户端角色，
+ * 再按版本顺序施加全部 REVOKE（减）/ GRANT（加）。service_role 不参与客户端判据。
+ */
+function residualFor(table) {
+  const res = { public: new Set(ACL_ALL), anon: new Set(ACL_ALL), authenticated: new Set(ACL_ALL) };
+  for (const st of tableAcl) {
+    if (!st.tables.includes(table)) continue;
+    for (const role of st.roles) {
+      if (!CLIENT_ROLES.includes(role)) continue;
+      for (const bit of st.bits) {
+        if (st.kind === 'REVOKE') res[role].delete(bit);
+        else res[role].add(bit);
+      }
+    }
+  }
+  return res;
+}
+
+// —— M36 逐表检查「先全收回、再按需授」 ——
+/** 新口径从 v17 起算：v12 已部分执行且一个字节都不许改，回溯判它只会逼人改历史 */
+const ACL_START_VERSION = 17;
+const aclRuleProblems = [];
+const aclRuleChecked = [];
+for (const x of versionedFiles.filter((v) => v.n >= ACL_START_VERSION)) {
+  for (const t of tableStmts(fileCode.get(x.f)).keys()) {
+    const stmts = tableAcl.filter((s) => s.file === x.f && s.tables.includes(t));
+    const fullRevoke = stmts.find(
+      (s) => s.kind === 'REVOKE' && s.bits.length === ACL_ALL.length && CLIENT_ROLES.every((r) => s.roles.includes(r))
+    );
+    const firstGrant = stmts.find((s) => s.kind === 'GRANT');
+    aclRuleChecked.push(`${x.f}:${t}`);
+    if (!fullRevoke) {
+      aclRuleProblems.push(`${x.f} 的 ${t}：没有一条 REVOKE ALL 同时覆盖 PUBLIC+anon+authenticated`);
+    } else if (firstGrant && fullRevoke.at > firstGrant.at) {
+      aclRuleProblems.push(`${x.f} 的 ${t}：REVOKE ALL 排在 GRANT 之后（先授再收 = 最终态依赖语句顺序）`);
+    }
+  }
+}
+assert(
+  `M36 v≥${ACL_START_VERSION} 的新建表必须先 REVOKE ALL FROM PUBLIC, anon, authenticated 再按需 GRANT（只写 GRANT ⇒ 平台默认的 TRUNCATE/REFERENCES/TRIGGER 仍在）`,
+  aclRuleChecked.length > 0 && aclRuleProblems.length === 0,
+  aclRuleProblems.length ? aclRuleProblems.join('；') : `${aclRuleChecked.length} 张新建表都是「先全收回、再按需授」`
+);
+
+// —— M37 客户端残余权限不得含危险位 ——
+const allAclTables = [...new Set(tableAcl.flatMap((s) => s.tables))].sort();
+const grantAllToClient = tableAcl.filter(
+  (s) => s.kind === 'GRANT' && s.bits.length === ACL_ALL.length && s.roles.some((r) => CLIENT_ROLES.includes(r))
+);
+const dangerousLeftover = [];
+for (const t of allAclTables) {
+  const res = residualFor(t);
+  for (const role of CLIENT_ROLES) {
+    const bad = [...res[role]].filter((b) => DANGEROUS_PRIVS.includes(b)).sort();
+    if (bad.length) dangerousLeftover.push(`${t}@${role}=${bad.join('/')}`);
+  }
+}
+assert(
+  'M37 按全部迁移累积核算，任何客户端角色都不残留 TRUNCATE / REFERENCES / TRIGGER，且没有 GRANT ALL 给客户端角色（= 这条系统性坑的正面判据）',
+  allAclTables.length > 0 && dangerousLeftover.length === 0 && grantAllToClient.length === 0,
+  [
+    ...dangerousLeftover,
+    ...grantAllToClient.map((s) => `${s.file}:${s.kind} ALL → ${s.roles.join(',')}`)
+  ].join('；') || `核了 ${allAclTables.length} 张表的残余权限，危险位为 0`
+);
+
+/** 授权面对照表：表 → authenticated 应有的权限（顺序无关，比对前排序） */
+const EXPECTED_SURFACE = {
+  support_tickets: ['INSERT', 'SELECT'],
+  student_profiles: ['DELETE', 'INSERT', 'SELECT', 'UPDATE'],
+  student_sessions: ['DELETE', 'INSERT', 'SELECT', 'UPDATE'],
+  student_facts: ['DELETE', 'INSERT', 'SELECT', 'UPDATE'],
+  orders: ['SELECT'],
+  feedback: ['INSERT', 'SELECT'],
+  llm_events: ['INSERT', 'SELECT'],
+  user_kv: ['DELETE', 'INSERT', 'SELECT', 'UPDATE']
+};
+function surfaceProblems(tables) {
+  const problems = [];
+  for (const t of tables) {
+    const want = EXPECTED_SURFACE[t];
+    const res = residualFor(t);
+    const got = [...res.authenticated].sort().join(',');
+    const wantSorted = [...want].sort().join(',');
+    if (got !== wantSorted) {
+      problems.push(`${t}: authenticated=${[...res.authenticated].sort().join('+') || '∅'}（应为 ${[...want].sort().join('+') || '∅'}）`);
+    }
+    for (const role of ['anon', 'public']) {
+      if (res[role].size) problems.push(`${t}: ${role}=${[...res[role]].sort().join('+')}（应为 ∅）`);
+    }
+  }
+  return problems;
+}
+const ticketProblems = surfaceProblems(['support_tickets']);
+assert(
+  'M38 support_tickets 的授权面 = authenticated 仅 INSERT/SELECT，anon 与 PUBLIC 为空（工单带 contact/user_ref 两个 PII；多一位 UPDATE/DELETE 就能改别人的注销申请）',
+  ticketProblems.length === 0,
+  ticketProblems.join('；') ||
+    `authenticated=INSERT+SELECT，anon=∅，PUBLIC=∅`
+);
+const classroomProblems = surfaceProblems([
+  'student_profiles',
+  'student_sessions',
+  'student_facts',
+  'orders',
+  'feedback',
+  'llm_events',
+  'user_kv'
+]);
+assert(
+  'M39 课堂三表 / orders / feedback / llm_events / user_kv 的授权面与口径一致（残余权限逐表比对，多一位即红）',
+  classroomProblems.length === 0,
+  classroomProblems.join('；') || `7 张表与对照表逐位一致`
 );
 
 /* ═══════════════════ 输出 ═══════════════════ */
