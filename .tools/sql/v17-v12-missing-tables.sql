@@ -199,7 +199,7 @@ SELECT count(*) AS profiles_unique_owner
 -- ---------- 0-F RLS 策略与表级权限 ----------
 -- 期望 5 行：support_tickets 两条（INSERT / SELECT，只 TO authenticated），
 --            student_* 各一条 own_all（ALL，TO authenticated，USING + WITH CHECK 都有 owner_id = auth.uid()）
-SELECT tablename, policyname, cmd, roles::text AS roles, qual, with_check
+SELECT tablename, policyname, cmd, array_to_string(roles, ',') AS roles, qual, with_check
   FROM pg_policies
  WHERE schemaname = 'public'
    AND tablename IN ('support_tickets','student_profiles','student_sessions','student_facts')
