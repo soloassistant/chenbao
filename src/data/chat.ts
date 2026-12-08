@@ -3,6 +3,9 @@ import Taro from '@tarojs/taro';
 import dayjs from 'dayjs';
 import type { ScheduleEvent, TodoItem } from '../types';
 import { readPlan, writePlan, nextId } from './dailyPlan';
+// 提醒类指令单独成模块：api 层要在调 LLM 之前拦下它（LLM 写不了本机 storage），
+// 但 chat.ts 带着热点/购物 mock，不能为这一个意图被静态拉进首屏包。
+import { matchReminder, handleReminder } from './chatReminder';
 import type { DailyPlan } from './dailyPlan';
 import getHotspot from './getHotspot';
 import { SHOP_PLATFORMS } from '../config/sxmPlatforms';
@@ -58,6 +61,7 @@ export default async function chat(data?: {
   // 涉及本地 storage 写入/读取的操作类意图不交给 LLM（LLM 不会写本地 storage，会导致假回复）
   const localIntent =
     matchBatchSchedule(msg) ||
+    matchReminder(msg) ||
     /帮我安排|排一下|帮我约|重新排|排班|确认|就这么排|取消|算了/.test(msg) ||
     /热点|新闻|资讯|热搜/.test(msg) ||
     matchShopList(msg) ||
@@ -105,10 +109,11 @@ export default async function chat(data?: {
     };
   }
 
-  let reply = '好的，已收到你的指令。';
+  let reply = '这条我还没法在本地执行，也没有写进任何日程或待办。可以说「提醒我明天9点开会」，或到日程页手动新建。';
   let replyImage: string | undefined;
   // F24 批量/周期排班：固定每周会议、一句话多条日程（优先于单条排班建议）
   if (matchBatchSchedule(msg)) reply = handleBatchSchedule(msg);
+  else if (matchReminder(msg)) reply = handleReminder(msg);
   else if (/帮我安排|排一下|帮我约|重新排|排班/.test(msg))
     // 兜底模式下如实说明：不虚构用户日程，引导给出事项+时间
     reply = readPlan().events.length

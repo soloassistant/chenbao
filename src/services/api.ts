@@ -21,6 +21,9 @@ import type { LedgerExportResult } from '@/data/ledger';
 import type { PlanProposalRaw } from '@/utils/schedule';
 import { validateExtractResult } from '@/utils/aiSchema';
 import { applyPlanLocally, setTodoStatus, updateEvent, deleteEvent } from '@/data/dailyPlan';
+// P1-2（2026-12-08）：提醒类指令本机就能落成待办 ⇒ 必须在调 LLM 之前拦下。
+// LLM 写不了本机 storage，让它代答就会出现「说已收到、实际零写入」的假确认。
+import { runReminderIntent } from '@/data/chatReminder';
 import { normalizeVideoItems } from '@/utils/videoNews';
 import type { VideoNewsItem } from '@/utils/videoNews';
 import { recordUsage } from '@/utils/usageLog';
@@ -232,6 +235,8 @@ export function apiChat(
   proposals?: PlanProposalRaw[];
   memories?: string[];
 }> {
+  const localIntent = runReminderIntent(message);
+  if (localIntent) return Promise.resolve(localIntent);
   return callFunction<{
     reply: string;
     action: string;
@@ -264,6 +269,9 @@ export function apiChatStream(
   memories?: string[],
   hooks?: ChatStreamHooks
 ): Promise<ChatStreamResult | null> {
+  // P1-2：提醒类指令是本地写入，不是 AI 生成 —— 直接返回本地执行结果（无流式增量）
+  const localIntent = runReminderIntent(message);
+  if (localIntent) return Promise.resolve(localIntent);
   return chatCloudStream(message, deep, onDelta, memories, hooks);
 }
 

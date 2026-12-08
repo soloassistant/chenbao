@@ -1,7 +1,7 @@
 import { pressableProps } from '@/utils/a11y';
 import { ONBOARD_PENDING_KEY } from '@/components/Onboarding/state';
 import React, { useEffect, useState } from 'react';
-import Taro from '@tarojs/taro';
+import Taro, { useDidShow, useDidHide } from '@tarojs/taro';
 import { View, Text, Input } from '@tarojs/components';
 import { themeModeClass, useThemeMode } from '@/store/theme';
 import { useT } from '@/store/language';
@@ -10,6 +10,9 @@ import {
   isCloudReady,
   getSession,
   consumeGateRedirect,
+  AUTH_LOGIN_SHOW_EVENT,
+  AUTH_LOGIN_HIDE_EVENT,
+  AUTH_LOGIN_SUCCESS_EVENT,
   signInWithPassword,
   sendLoginCode,
   verifyLoginCode,
@@ -267,6 +270,26 @@ export default function LoginPage() {
   // 「下次自动登录」：默认 true —— 与 SDK 侧的实际行为一致（会话本就持久化）。
   // 用户取消勾选时，下次登录成功后会主动清掉 SDK 会话。
   const [rememberLogin, setRememberLogin] = useState(readRememberLogin);
+
+  /* P1-1（2026-12-08）：把「登录页是否真的在屏」报给 app.tsx 的门禁墙。
+     墙不能再用路由字符串当开关 —— 冷启动里迟到的初始页 render 会把受保护页
+     顶到登录页之上，而 hash 仍停在 login。这里用页面自己的 onShow/onHide 作为
+     唯一事实来源；登录成功时先发 SUCCESS，避免 onHide 被当成「被顶掉」弹回来。 */
+  useDidShow(() => {
+    Taro.eventCenter.trigger(AUTH_LOGIN_SHOW_EVENT);
+  });
+  useDidHide(() => {
+    Taro.eventCenter.trigger(AUTH_LOGIN_HIDE_EVENT);
+  });
+  useEffect(() => {
+    // 子组件的 effect 早于 App 的订阅 effect ⇒ 挂载那一刻补发的 SHOW 会被漏掉。
+    // 放进 setTimeout(0)：App 的订阅已注册，墙不会在登录页上多留一帧。
+    const timer = setTimeout(() => Taro.eventCenter.trigger(AUTH_LOGIN_SHOW_EVENT), 0);
+    return () => {
+      clearTimeout(timer);
+      Taro.eventCenter.trigger(AUTH_LOGIN_HIDE_EVENT);
+    };
+  }, []);
 
   // 邮箱登录后「绑定手机号」弹窗状态
   const [bindPhone, setBindPhone] = useState(false);
@@ -639,6 +662,9 @@ export default function LoginPage() {
 
   /** 进入应用：switchTab 跳首个 tab（登录页不是 tab 页，不能留在导航栈里） */
   function goToApp() {
+    // 已确认拿到会话才走到这里 ⇒ 先告诉门禁「登录成功」，再跳；否则这次 onHide
+    // 会被当成「登录页被顶掉」而把人弹回登录页。
+    Taro.eventCenter.trigger(AUTH_LOGIN_SUCCESS_EVENT);
     Taro.switchTab({ url: '/pages/briefing/index' }).catch(() => {
       // 主通道（tab 跳转）失败时退回普通跳转；登录已成功，两条通道都失败会卡在登录页，必须留痕
       Taro.redirectTo({ url: '/pages/briefing/index' }).catch((err) => {

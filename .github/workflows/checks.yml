@@ -880,6 +880,21 @@ jobs:
           fi
           exit "$code"
 
+      - name: 登录门禁直链渲染门禁（无头 Chrome，20 次）
+        # P1-1（2026-12-08）：无会话直链 /pages/questionBank/index，人为把题库分包延迟 1.6s
+        # （真实弱网下这个 1.1MB 分包本来就要好几秒），逐 80ms 采样断言「任何一帧都不露出题库」。
+        # 基线实测 20/20 露出（766 个采样点），修复版 0/20（0 个采样点）。
+        # 退出码约定同上：2 = harness 出错（Chrome 没起来 / 找不到分包）按 SKIP。
+        run: |
+          set +e
+          npm run verify:auth-gate-render
+          code=$?
+          if [ "$code" -eq 2 ]; then
+            echo "::warning::直链门禁 harness 出错（exit=2），非代码缺陷，按 SKIP 处理"
+            exit 0
+          fi
+          exit "$code"
+
       - name: 暗色像素判据自测（注入白屏必须判红）
         # 只跑「平时全绿」不算证明：挂上 theme-dark 再铺全屏白，门禁必须报浅色。
         run: |

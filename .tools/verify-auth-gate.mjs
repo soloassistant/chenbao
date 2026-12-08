@@ -42,9 +42,16 @@ ok('A1 门禁抽成 runAuthGate 并在 useDidShow 调用',
 ok('A1b H5 路由跟随 effect 每次导航复查门禁（在 runAuthGate 定义之后）',
   appSrc.includes('runAuthGate(route);') && appSrc.includes('[route, runAuthGate]'), '');
 
-/* A2 未登录明确判负 ⇒ 全屏墙（修「不登录可以直接进」） */
-ok('A2 全屏墙条件：未确认即拦（authed !== true）',
-  appSrc.includes('needsAuthGate && authed !== true && !isLoginPage'), '');
+/* A2 未登录明确判负 ⇒ 全屏墙（修「不登录可以直接进」）
+   ★ 2026-12-08 P1-1：开关从「路由字符串是 login」改成「登录页真的在屏」。
+     旧条件 `authed !== true && !isLoginPage` 会让 hash 一变 login 墙就撤，
+     而迟到的初始页 render 会把题库顶到登录页之上（实测 10/20；延迟分包 20/20）。 */
+ok('A2 全屏墙条件：未确认即拦（authed !== true）且按「登录页真在屏」放行',
+  appSrc.includes('needsAuthGate && authed !== true && !(loginOnScreen && !gateHold)') &&
+  !appSrc.includes('authed !== true && !isLoginPage'), '');
+ok('A2a 墙在 isLoginPage 外壳之外（否则路由一变 login，整块墙连卸载都没了）',
+  appSrc.indexOf('needsAuthGate && authed !== true && !(loginOnScreen') <
+    appSrc.indexOf('{isLoginPage ? null : ('), '');
 ok('A2b 墙是全屏 fixed 层（不是卸载 children —— 卸载会打断 Taro 生命周期实测白屏）',
   appSrc.includes('{langReady ? props.children : null}') &&
   appSrc.includes("position: 'fixed'"), '');
@@ -115,6 +122,33 @@ ok('A8b 超时不当成未登录（保持未确认，不误杀成「重新输密
   !/timedOut = true;[\s\S]{0,200}?setAuthed\(false\);/.test(appSrc), '');
 ok('A8c 墙的「去登录」只在已确认未登录时 markGateRedirect（超时态允许登录页自己复查会话）',
   appSrc.includes('if (authed === false) markGateRedirect();'), '');
+
+/* A9 登录页「真在屏」是唯一事实来源（P1-1，2026-12-08）
+   墙不能再信路由字符串：冷启动里 hash 已经是 login 时，题库页仍可能后来居上。 */
+const loginSrc = read('src/pages/login/index.tsx');
+ok('A9 登录页上报 onShow / onHide（页面自己的生命周期，不是路由字符串）',
+  loginSrc.includes('useDidShow(') && loginSrc.includes('AUTH_LOGIN_SHOW_EVENT') &&
+  loginSrc.includes('useDidHide(') && loginSrc.includes('AUTH_LOGIN_HIDE_EVENT'), '');
+ok('A9b App 订阅三个事件（show / hide / success）',
+  appSrc.includes('AUTH_LOGIN_SHOW_EVENT, onLoginShow') &&
+  appSrc.includes('AUTH_LOGIN_HIDE_EVENT, onLoginHide') &&
+  appSrc.includes('AUTH_LOGIN_SUCCESS_EVENT, onLoginSuccess'), '');
+ok('A9c 登录成功后先发「成功」再跳（否则 onHide 会被当成被顶掉，把人弹回登录页）',
+  loginSrc.indexOf('AUTH_LOGIN_SUCCESS_EVENT') > 0 &&
+  loginSrc.indexOf('AUTH_LOGIN_SUCCESS_EVENT') < loginSrc.indexOf("Taro.switchTab({ url: '/pages/briefing/index' })"), '');
+
+/* A10 被顶掉后的恢复必须等这一轮 render 落地（立刻 reLaunch 会被 in-flight render 吃掉） */
+ok('A10 登录页被顶掉后延时重送，并以页面栈顶是否为 login 判定',
+  appSrc.includes('const resendLogin') && appSrc.includes('topIsLogin()') &&
+  /resendLogin = \(\) => \{[\s\S]{0,400}?setTimeout\(/.test(appSrc), '');
+ok('A10b onShow 不等于在屏：栈顶不是 login 时保持墙',
+  /const onLoginShow = \(\) => \{[\s\S]{0,200}?if \(!topIsLogin\(\)\)/.test(appSrc), '');
+
+/* A11 零帧兜底：异常窗口里所有 .taro_page 先不可见（React 墙要等下一帧才画得出来） */
+ok('A11 未登录异常窗口挂 body.auth-gate-blocked，CSS 隐藏全部 .taro_page',
+  appSrc.includes("classList.add('auth-gate-blocked')") &&
+  cssSrc.includes('body.auth-gate-blocked .taro_page') &&
+  /body\.auth-gate-blocked \.taro_page\s*\{[^}]*visibility:\s*hidden\s*!important/.test(cssSrc), '');
 
 console.log(`\n_RESULT pass=${pass} fail=${fail} total=${pass + fail}`);
 process.exit(fail === 0 ? 0 : 1);
