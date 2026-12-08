@@ -247,3 +247,101 @@ export function listedByData(p) {
   if (!p.spotCheck || p.spotCheck.result !== 'pass') return false;
   return p.verified === '双源' || p.verified === '单源' || p.verified === '部分双源';
 }
+
+/* ------------------------------------------------------------------ MS 侧 */
+
+/** 4-gram 集合（归一化后）：判断「答案块」与「题面块」有没有词面重合 */
+export function grams(s, n = 4) {
+  const x = norm(s);
+  const out = new Set();
+  for (let i = 0; i + n <= x.length; i += 1) out.add(x.slice(i, i + n));
+  return out;
+}
+
+export function gramOverlap(a, b) {
+  let n = 0;
+  for (const g of a) if (b.has(g)) n += 1;
+  return n;
+}
+
+/**
+ * Dynamic Papers 的 MS 页：按题号切块。
+ *   · A-Level 数学页眉带 `Question 3`（有时写作 `Question / 3`）；
+ *   · IGCSE 物理答案表用 `1(a)` 这种「题号(小问)」独占一段。
+ * 只认 1,2,3… 递增序列，同一题的小问并进该题块。
+ */
+export function extractDpMsBlocks(html) {
+  const block = (html.split('class="dp-pv__text-in"')[1] || '').slice(0, 500000);
+  const paras = [...block.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/g)].map((m) => htmlToText(m[1]));
+  const map = new Map();
+  const cands = [];
+  paras.forEach((p, i) => {
+    const t = p.replace(/\s+/g, ' ').trim();
+    let m = /Question[\s/]*(\d{1,2})/i.exec(t);
+    if (!m) m = /^(\d{1,2})(?:\([a-z]\))?$/.exec(t);
+    if (m) cands.push({ n: Number(m[1]), i });
+  });
+  let expect = 1;
+  let cur = null;
+  for (const c of cands) {
+    if (c.n === expect) {
+      if (cur) map.set(cur.n, paras.slice(cur.i, c.i).join(' '));
+      cur = { n: c.n, i: c.i };
+      expect += 1;
+    }
+  }
+  if (cur) map.set(cur.n, paras.slice(cur.i, Math.min(paras.length, cur.i + 60)).join(' '));
+  return map;
+}
+
+/** 中考页内答案：按行首题号切段，段里取 `【答案】…` 那一段 */
+export function extractInlineAnswerBlocks(html) {
+  const text = htmlToText(html);
+  const map = new Map();
+  const re = /(?:^|\n)\s*(\d{1,2})\s*[.．、]\s*/g;
+  const hits = [];
+  let m;
+  while ((m = re.exec(text))) hits.push({ n: Number(m[1]), i: m.index });
+  for (let k = 0; k < hits.length; k += 1) {
+    const seg = text.slice(hits[k].i, k + 1 < hits.length ? hits[k + 1].i : hits[k].i + 3000);
+    const ansIdx = seg.indexOf('【答案】');
+    if (ansIdx < 0) continue;
+    if (!map.has(hits[k].n)) map.set(hits[k].n, seg.slice(ansIdx, ansIdx + 600));
+  }
+  return map;
+}
+
+/**
+ * MS 对应核验：用条目已有的 3 个题号，去 MS 块里找同题号的答案/给分点。
+ * 判据只看题号级证据：
+ *   · MS 里没有该题块 → mismatch；
+ *   · 有块且与纸面题块有 4-gram 重合、或块里带 M1/A1/B1 这类给分标记 → matched；
+ *   · 有块但都没重合 → partial。
+ */
+export function checkMsSamples(samples, paperBlocks, msBlocks, kind) {
+  return (samples || []).map((s) => {
+    const q = Number(s.q);
+    const ms = msBlocks.get(q);
+    const paper = paperBlocks.get(q) || s.head || '';
+    const paperExcerpt = norm(paper).slice(0, 40);
+    if (!ms) return { q: s.q, paperExcerpt, msExcerpt: '', result: 'mismatch' };
+    const msExcerpt = norm(ms).slice(0, 40);
+    // 第三方「同页答案」：答案本身不会复述题干，判据改成「该题块里有明确答案标记」
+    if (kind === 'third-party-answer') {
+      const hasAnswer = /【答案】|答案[:：]|参考答案/.test(ms);
+      return { q: s.q, paperExcerpt, msExcerpt, result: hasAnswer ? 'matched' : 'partial' };
+    }
+    const ov = gramOverlap(grams(paper), grams(ms));
+    const hasMark = /\b[ABM]\d\b|M1|A1|B1/.test(ms);
+    return { q: s.q, paperExcerpt, msExcerpt, result: ov >= 1 || hasMark ? 'matched' : 'partial' };
+  });
+}
+
+/** 3 题汇总：≥2 matched → matched；有 matched 或 partial → partial；全 mismatch → mismatch */
+export function summarizeMsMatch(rows) {
+  const matched = (rows || []).filter((r) => r.result === 'matched').length;
+  const partial = (rows || []).filter((r) => r.result === 'partial').length;
+  if (matched >= 2) return 'matched';
+  if (matched === 1 || partial >= 1) return 'partial';
+  return 'mismatch';
+}

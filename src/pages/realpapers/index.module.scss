@@ -70,6 +70,8 @@
 .verifySingle { flex: 0 0 auto; padding: 4rpx 10rpx; border-radius: $radius-xs; background: rgba(180, 83, 9, 0.12); font-size: $font-size-xs; color: #b45309; }
 .spot { display: block; margin-top: 6rpx; font-size: $font-size-xs; color: $color-text-tertiary; }
 .backup { display: inline-flex; align-items: center; min-height: 44PX; margin-top: 4rpx; font-size: $font-size-xs; color: $color-primary-strong; cursor: pointer; }
+.msLink { display: inline-flex; align-items: center; min-height: 44PX; font-size: $font-size-xs; color: $color-primary-strong; cursor: pointer; }
+.msGrey { display: block; margin-top: 6rpx; font-size: $font-size-xs; color: $color-text-tertiary; }
 
 .state { display: flex; flex-direction: column; align-items: center; padding: 120rpx 0; text-align: center; }
 .stateIcon { font-size: 64rpx; line-height: 1; opacity: 0.6; }

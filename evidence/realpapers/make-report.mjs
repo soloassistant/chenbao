@@ -67,6 +67,14 @@ push(
   `覆盖到的高考 2016–2026 每年都有条目；A-Level / IGCSE 逐年补齐；**中考只有 ${listed.filter((p) => p.examSystem === 'zhongkao').length} 年可用、AP 全缺**，` +
     '按口径写进「未取得」并列出试过的来源，没有用标题或站点名充数。'
 );
+const msMatchedCount = data.papers.filter((p) => p.msMatch === 'matched').length;
+const msHasCount = data.papers.filter((p) => p.msMatch === 'matched' || p.msMatch === 'partial').length;
+const msNoneCount = data.papers.filter((p) => !p.msMatch || p.msMatch === 'no-public-ms').length;
+push(
+  `MS 侧：${data.papers.length} 条里 ${msHasCount} 条找到可公开访问的 MS（matched ${msMatchedCount}），` +
+    `${msNoneCount} 条标 no-public-ms（高考全缺、AP 全缺，试过的站点见 五之二 与 attempts.json）；` +
+    '第三方答案一律标 third-party-answer + answerLevel D。'
+);
 push('');
 push('口径没有退回「只许官方科目页」：A-Level / IGCSE 用的是能核到题级的第三方站（Dynamic Papers），高考用 GaokaoHub + jxew.net 双源，中考用官方教科研页与 21cnjy 资源页，全部以题级抽查为唯一准入。');
 push('');
@@ -145,6 +153,43 @@ if (snap) {
   push('');
 }
 push('档位说明：**双源** = 主链与备用源 3/3 同题号题干一致；**部分双源** = 两源都打开但只对上 2/3；**单源** = 只有一个可复核来源。部分双源单列一档，不再混写「双源」。');
+push('');
+
+push('## 五之二、MS（评分标准/参考答案）覆盖与题号级对应');
+push('');
+const msSys = {};
+for (const p of data.papers) {
+  const s = (msSys[p.examSystem] = msSys[p.examSystem] || { rows: 0, has: 0, matched: 0, partial: 0, mismatch: 0, none: 0, dead: 0 });
+  s.rows += 1;
+  if (p.msMatch === 'matched') s.matched += 1;
+  if (p.msMatch === 'partial') s.partial += 1;
+  if (p.msMatch === 'mismatch') s.mismatch += 1;
+  if (p.msMatch === 'dead') s.dead += 1;
+  if (!p.msMatch || p.msMatch === 'no-public-ms') s.none += 1;
+  if (p.msMatch === 'matched' || p.msMatch === 'partial') s.has += 1;
+}
+push('| 体系 | 条目 | 有 MS | matched | partial | mismatch | no-public-ms | dead |');
+push('| --- | --- | --- | --- | --- | --- | --- | --- |');
+for (const k of ['gaokao', 'zhongkao', 'igcse', 'alevel', 'ap']) {
+  const s = msSys[k] || { rows: 0, has: 0, matched: 0, partial: 0, mismatch: 0, none: 0, dead: 0 };
+  push(`| ${sysName[k]} | ${s.rows} | ${s.has} | ${s.matched} | ${s.partial} | ${s.mismatch} | ${s.none} | ${s.dead} |`);
+}
+push('');
+push('题号级对应抽样（10 条，paper 题干短摘 ↔ MS 答案/给分点短摘）：');
+push('');
+push('| 卷 | MS 链接 | 题号证据 |');
+push('| --- | --- | --- |');
+let shown = 0;
+for (const p of data.papers) {
+  if (shown >= 10) break;
+  if (p.msMatch !== 'matched' || !p.msUrl) continue;
+  const ev = (p.msSpotCheck || [])
+    .slice(0, 3)
+    .map((r) => `Q${r.q}: “${r.paperExcerpt}” ↔ “${r.msExcerpt}” (${r.result})`)
+    .join('<br>');
+  push(`| ${p.year} ${p.paperName} ${p.subject} | ${p.msUrl} | ${ev} |`);
+  shown += 1;
+}
 push('');
 
 push('## 六、未核实项（显式，没有用常识补）');

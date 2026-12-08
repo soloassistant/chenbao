@@ -50,7 +50,15 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；该页仅公开展示 3 题，抽查题都在可见范围内"
+      "note": "单源；该页仅公开展示 3 题，抽查题都在可见范围内",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T01:39:03Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "未找到可公开访问且能题级核对的答案页；试过：GaokaoHub 无答案页（-answer/-daan 均 404）、jxew.net 页只放试题不含答案、21cnjy/学科网答案在付费文档里",
+      "msSpotCheck": []
     },
     {
       "id": "gk-2017-xkb1-chinese",
@@ -95,7 +103,15 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "该页仅公开展示 2 题，凑不满 3 题抽查，判未核验"
+      "note": "该页仅公开展示 2 题，凑不满 3 题抽查，判未核验",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T01:39:03Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "未找到可公开访问且能题级核对的答案页；试过：GaokaoHub 无答案页（-answer/-daan 均 404）、jxew.net 页只放试题不含答案、21cnjy/学科网答案在付费文档里",
+      "msSpotCheck": []
     },
     {
       "id": "gk-2017-xkb1-physics",
@@ -145,7 +161,15 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "2017 语文页只公开 2 题（不足 3 题抽查），改用同年物理卷；该页 16 个题块完整"
+      "note": "2017 语文页只公开 2 题（不足 3 题抽查），改用同年物理卷；该页 16 个题块完整",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T01:39:04Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "未找到可公开访问且能题级核对的答案页；试过：GaokaoHub 无答案页（-answer/-daan 均 404）、jxew.net 页只放试题不含答案、21cnjy/学科网答案在付费文档里",
+      "msSpotCheck": []
     },
     {
       "id": "gk-2018-xkb1-chinese",
@@ -195,7 +219,15 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；页面标题自述卷别，抽查题题干可在页复核"
+      "note": "单源；页面标题自述卷别，抽查题题干可在页复核",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T01:39:05Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "未找到可公开访问且能题级核对的答案页；试过：GaokaoHub 无答案页（-answer/-daan 均 404）、jxew.net 页只放试题不含答案、21cnjy/学科网答案在付费文档里",
+      "msSpotCheck": []
     },
     {
       "id": "gk-2019-xkb1-chinese",
@@ -245,7 +277,15 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；页面标题自述卷别，抽查题题干可在页复核"
+      "note": "单源；页面标题自述卷别，抽查题题干可在页复核",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T01:39:06Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "未找到可公开访问且能题级核对的答案页；试过：GaokaoHub 无答案页（-answer/-daan 均 404）、jxew.net 页只放试题不含答案、21cnjy/学科网答案在付费文档里",
+      "msSpotCheck": []
     },
     {
       "id": "gk-2020-xkb1-chinese",
@@ -295,7 +335,15 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；该页仅公开展示 3 题，抽查题都在可见范围内"
+      "note": "单源；该页仅公开展示 3 题，抽查题都在可见范围内",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T01:39:07Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "未找到可公开访问且能题级核对的答案页；试过：GaokaoHub 无答案页（-answer/-daan 均 404）、jxew.net 页只放试题不含答案、21cnjy/学科网答案在付费文档里",
+      "msSpotCheck": []
     },
     {
       "id": "gk-2021-jia-chinese",
@@ -349,7 +397,15 @@
       "backupStatus": [
         200
       ],
-      "note": "主链与备用源 jxew.net 同题号 3/3 一致"
+      "note": "主链与备用源 jxew.net 同题号 3/3 一致",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T01:39:07Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "未找到可公开访问且能题级核对的答案页；试过：GaokaoHub 无答案页（-answer/-daan 均 404）、jxew.net 页只放试题不含答案、21cnjy/学科网答案在付费文档里",
+      "msSpotCheck": []
     },
     {
       "id": "gk-2021-xkb1-chinese",
@@ -403,7 +459,15 @@
       "backupStatus": [
         200
       ],
-      "note": "主链与备用源 jxew.net 同题号 3/3 一致"
+      "note": "主链与备用源 jxew.net 同题号 3/3 一致",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T01:39:08Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "未找到可公开访问且能题级核对的答案页；试过：GaokaoHub 无答案页（-answer/-daan 均 404）、jxew.net 页只放试题不含答案、21cnjy/学科网答案在付费文档里",
+      "msSpotCheck": []
     },
     {
       "id": "gk-2021-xkb2-chinese",
@@ -457,7 +521,15 @@
       "backupStatus": [
         200
       ],
-      "note": "主链与备用源 jxew.net 同题号 3/3 一致"
+      "note": "主链与备用源 jxew.net 同题号 3/3 一致",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T01:39:09Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "未找到可公开访问且能题级核对的答案页；试过：GaokaoHub 无答案页（-answer/-daan 均 404）、jxew.net 页只放试题不含答案、21cnjy/学科网答案在付费文档里",
+      "msSpotCheck": []
     },
     {
       "id": "gk-2021-yi-chinese",
@@ -511,7 +583,15 @@
       "backupStatus": [
         200
       ],
-      "note": "主链与备用源 jxew.net 同题号 3/3 一致"
+      "note": "主链与备用源 jxew.net 同题号 3/3 一致",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T01:39:10Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "未找到可公开访问且能题级核对的答案页；试过：GaokaoHub 无答案页（-answer/-daan 均 404）、jxew.net 页只放试题不含答案、21cnjy/学科网答案在付费文档里",
+      "msSpotCheck": []
     },
     {
       "id": "gk-2022-jia-chinese",
@@ -565,7 +645,15 @@
       "backupStatus": [
         200
       ],
-      "note": "主链与备用源 jxew.net 同题号 3/3 一致"
+      "note": "主链与备用源 jxew.net 同题号 3/3 一致",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T01:39:11Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "未找到可公开访问且能题级核对的答案页；试过：GaokaoHub 无答案页（-answer/-daan 均 404）、jxew.net 页只放试题不含答案、21cnjy/学科网答案在付费文档里",
+      "msSpotCheck": []
     },
     {
       "id": "gk-2022-xkb1-chinese",
@@ -619,7 +707,15 @@
       "backupStatus": [
         200
       ],
-      "note": "主链与备用源 jxew.net 同题号 3/3 一致"
+      "note": "主链与备用源 jxew.net 同题号 3/3 一致",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T01:39:11Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "未找到可公开访问且能题级核对的答案页；试过：GaokaoHub 无答案页（-answer/-daan 均 404）、jxew.net 页只放试题不含答案、21cnjy/学科网答案在付费文档里",
+      "msSpotCheck": []
     },
     {
       "id": "gk-2022-xkb2-chinese",
@@ -673,7 +769,15 @@
       "backupStatus": [
         200
       ],
-      "note": "主链与备用源 jxew.net 同题号 3/3 一致"
+      "note": "主链与备用源 jxew.net 同题号 3/3 一致",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T01:39:12Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "未找到可公开访问且能题级核对的答案页；试过：GaokaoHub 无答案页（-answer/-daan 均 404）、jxew.net 页只放试题不含答案、21cnjy/学科网答案在付费文档里",
+      "msSpotCheck": []
     },
     {
       "id": "gk-2023-jia-chinese",
@@ -727,7 +831,15 @@
       "backupStatus": [
         200
       ],
-      "note": "主链与备用源 jxew.net 同题号 3/3 一致"
+      "note": "主链与备用源 jxew.net 同题号 3/3 一致",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T01:39:13Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "未找到可公开访问且能题级核对的答案页；试过：GaokaoHub 无答案页（-answer/-daan 均 404）、jxew.net 页只放试题不含答案、21cnjy/学科网答案在付费文档里",
+      "msSpotCheck": []
     },
     {
       "id": "gk-2023-xkb1-chinese",
@@ -781,7 +893,15 @@
       "backupStatus": [
         200
       ],
-      "note": "主链与备用源 jxew.net 同题号 3/3 一致"
+      "note": "主链与备用源 jxew.net 同题号 3/3 一致",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T01:39:14Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "未找到可公开访问且能题级核对的答案页；试过：GaokaoHub 无答案页（-answer/-daan 均 404）、jxew.net 页只放试题不含答案、21cnjy/学科网答案在付费文档里",
+      "msSpotCheck": []
     },
     {
       "id": "gk-2023-xkb2-chinese",
@@ -835,7 +955,15 @@
       "backupStatus": [
         200
       ],
-      "note": "主链与备用源 jxew.net 同题号 3/3 一致"
+      "note": "主链与备用源 jxew.net 同题号 3/3 一致",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T01:39:15Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "未找到可公开访问且能题级核对的答案页；试过：GaokaoHub 无答案页（-answer/-daan 均 404）、jxew.net 页只放试题不含答案、21cnjy/学科网答案在付费文档里",
+      "msSpotCheck": []
     },
     {
       "id": "gk-2023-yi-chinese",
@@ -889,7 +1017,15 @@
       "backupStatus": [
         200
       ],
-      "note": "主链与备用源 jxew.net 同题号 3/3 一致"
+      "note": "主链与备用源 jxew.net 同题号 3/3 一致",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T01:39:15Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "未找到可公开访问且能题级核对的答案页；试过：GaokaoHub 无答案页（-answer/-daan 均 404）、jxew.net 页只放试题不含答案、21cnjy/学科网答案在付费文档里",
+      "msSpotCheck": []
     },
     {
       "id": "gk-2024-jia-chinese",
@@ -943,7 +1079,15 @@
       "backupStatus": [
         200
       ],
-      "note": "主链与备用源 jxew.net 同题号 3/3 一致"
+      "note": "主链与备用源 jxew.net 同题号 3/3 一致",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T01:39:16Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "未找到可公开访问且能题级核对的答案页；试过：GaokaoHub 无答案页（-answer/-daan 均 404）、jxew.net 页只放试题不含答案、21cnjy/学科网答案在付费文档里",
+      "msSpotCheck": []
     },
     {
       "id": "gk-2024-jia-limath",
@@ -993,7 +1137,15 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；页面标题自述卷别，抽查题题干可在页复核"
+      "note": "单源；页面标题自述卷别，抽查题题干可在页复核",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T01:39:17Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "未找到可公开访问且能题级核对的答案页；试过：GaokaoHub 无答案页（-answer/-daan 均 404）、jxew.net 页只放试题不含答案、21cnjy/学科网答案在付费文档里",
+      "msSpotCheck": []
     },
     {
       "id": "gk-2024-xkb1-chinese",
@@ -1047,7 +1199,15 @@
       "backupStatus": [
         200
       ],
-      "note": "主链与备用源 jxew.net 同题号 3/3 一致"
+      "note": "主链与备用源 jxew.net 同题号 3/3 一致",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T01:39:18Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "未找到可公开访问且能题级核对的答案页；试过：GaokaoHub 无答案页（-answer/-daan 均 404）、jxew.net 页只放试题不含答案、21cnjy/学科网答案在付费文档里",
+      "msSpotCheck": []
     },
     {
       "id": "gk-2024-xkb1-math",
@@ -1097,7 +1257,15 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；页面标题自述卷别，抽查题题干可在页复核"
+      "note": "单源；页面标题自述卷别，抽查题题干可在页复核",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T01:39:19Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "未找到可公开访问且能题级核对的答案页；试过：GaokaoHub 无答案页（-answer/-daan 均 404）、jxew.net 页只放试题不含答案、21cnjy/学科网答案在付费文档里",
+      "msSpotCheck": []
     },
     {
       "id": "gk-2024-xkb1-physics",
@@ -1147,7 +1315,15 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；页面标题自述卷别，抽查题题干可在页复核"
+      "note": "单源；页面标题自述卷别，抽查题题干可在页复核",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T01:39:20Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "未找到可公开访问且能题级核对的答案页；试过：GaokaoHub 无答案页（-answer/-daan 均 404）、jxew.net 页只放试题不含答案、21cnjy/学科网答案在付费文档里",
+      "msSpotCheck": []
     },
     {
       "id": "gk-2024-xkb2-chinese",
@@ -1201,7 +1377,15 @@
       "backupStatus": [
         200
       ],
-      "note": "主链与备用源 jxew.net 同题号 3/3 一致"
+      "note": "主链与备用源 jxew.net 同题号 3/3 一致",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T01:39:20Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "未找到可公开访问且能题级核对的答案页；试过：GaokaoHub 无答案页（-answer/-daan 均 404）、jxew.net 页只放试题不含答案、21cnjy/学科网答案在付费文档里",
+      "msSpotCheck": []
     },
     {
       "id": "gk-2024-xkb2-math",
@@ -1251,7 +1435,15 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；页面标题自述卷别，抽查题题干可在页复核"
+      "note": "单源；页面标题自述卷别，抽查题题干可在页复核",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T01:39:21Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "未找到可公开访问且能题级核对的答案页；试过：GaokaoHub 无答案页（-answer/-daan 均 404）、jxew.net 页只放试题不含答案、21cnjy/学科网答案在付费文档里",
+      "msSpotCheck": []
     },
     {
       "id": "gk-2025-xkb1-chinese",
@@ -1305,7 +1497,15 @@
       "backupStatus": [
         200
       ],
-      "note": "主链与备用源 jxew.net 同题号 3/3 一致"
+      "note": "主链与备用源 jxew.net 同题号 3/3 一致",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T01:39:22Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "未找到可公开访问且能题级核对的答案页；试过：GaokaoHub 无答案页（-answer/-daan 均 404）、jxew.net 页只放试题不含答案、21cnjy/学科网答案在付费文档里",
+      "msSpotCheck": []
     },
     {
       "id": "gk-2026-xkb1-chinese",
@@ -1355,7 +1555,15 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；页面标题自述卷别，抽查题题干可在页复核"
+      "note": "单源；页面标题自述卷别，抽查题题干可在页复核",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T01:39:23Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "未找到可公开访问且能题级核对的答案页；试过：GaokaoHub 无答案页（-answer/-daan 均 404）、jxew.net 页只放试题不含答案、21cnjy/学科网答案在付费文档里",
+      "msSpotCheck": []
     },
     {
       "id": "zk-2019-changzhou",
@@ -1405,7 +1613,15 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；页面标题自述卷别，抽查题题干可在页复核"
+      "note": "单源；页面标题自述卷别，抽查题题干可在页复核",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T01:39:24Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "未找到可公开访问且能题级核对的答案页",
+      "msSpotCheck": []
     },
     {
       "id": "zk-2020-shanghai",
@@ -1455,7 +1671,35 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；页面标题自述卷别，抽查题题干可在页复核"
+      "note": "单源；页面标题自述卷别，抽查题题干可在页复核",
+      "msUrl": "https://www.ddwk123.cn/archives/198758",
+      "msSourceName": "花好月圆形考网",
+      "msCheckedAt": "2026-12-08T01:39:24Z",
+      "msHttpStatus": 200,
+      "msKind": "third-party-answer",
+      "answerLevel": "D",
+      "msMatch": "matched",
+      "msNote": "第三方答案（含解析），与试题同页；非官方评分标准，页面上已标注",
+      "msSpotCheck": [
+        {
+          "q": "1",
+          "paperExcerpt": "本试卷共26题",
+          "msExcerpt": "答案1初日照高林2白水绕东城3东风无力百花残4先天下之忧而忧5青山绿水6白草红叶",
+          "result": "matched"
+        },
+        {
+          "q": "12",
+          "paperExcerpt": "下列对文章的分析和理解正确的一项是",
+          "msExcerpt": "",
+          "result": "mismatch"
+        },
+        {
+          "q": "22",
+          "paperExcerpt": "题目有一种甜要求⑴写一篇600字左",
+          "msExcerpt": "答案例文有一种甜有一种甜那是母爱从降临开始就有一双眼睛始终注视着你为你舔舐每一滴",
+          "result": "matched"
+        }
+      ]
     },
     {
       "id": "zk-2021-guangdong",
@@ -1505,7 +1749,35 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；页面标题自述卷别，抽查题题干可在页复核"
+      "note": "单源；页面标题自述卷别，抽查题题干可在页复核",
+      "msUrl": "https://zy.21cnjy.com/9514665",
+      "msSourceName": "二一教育（21cnjy）",
+      "msCheckedAt": "2026-12-08T01:39:26Z",
+      "msHttpStatus": 200,
+      "msKind": "third-party-answer",
+      "answerLevel": "D",
+      "msMatch": "mismatch",
+      "msNote": "第三方答案（含解析），与试题同页；非官方评分标准，页面上已标注",
+      "msSpotCheck": [
+        {
+          "q": "1",
+          "paperExcerpt": "默写古诗文1青青子衿",
+          "msExcerpt": "",
+          "result": "mismatch"
+        },
+        {
+          "q": "12",
+          "paperExcerpt": "下列对上述材料的理解分析不正确的一项是",
+          "msExcerpt": "",
+          "result": "mismatch"
+        },
+        {
+          "q": "22",
+          "paperExcerpt": "讽刺是儒林外史突出的艺术特色请以伊",
+          "msExcerpt": "",
+          "result": "mismatch"
+        }
+      ]
     },
     {
       "id": "zk-2024-guangan-chinese",
@@ -1538,7 +1810,15 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "组卷页把整卷拆成「1. 选择题 → (1)(2)…」的容器结构，题号对不上整卷；同批组卷页已证实会混入他卷题目，本批不纳入"
+      "note": "组卷页把整卷拆成「1. 选择题 → (1)(2)…」的容器结构，题号对不上整卷；同批组卷页已证实会混入他卷题目，本批不纳入",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T01:39:28Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "未找到可公开访问且能题级核对的答案页",
+      "msSpotCheck": []
     },
     {
       "id": "zk-2024-guangdong-chinese",
@@ -1571,7 +1851,15 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "组卷页混卷：第 8 题标注「2025·潮阳模拟」，整卷不是 2024 广东卷，判未核验"
+      "note": "组卷页混卷：第 8 题标注「2025·潮阳模拟」，整卷不是 2024 广东卷，判未核验",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T01:39:28Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "未找到可公开访问且能题级核对的答案页",
+      "msSpotCheck": []
     },
     {
       "id": "zk-2024-guizhou-math",
@@ -1604,7 +1892,15 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "抓到的 HTML 里抽不出「题号+题干」（正文靠前端渲染），看不到题就没法题级核验"
+      "note": "抓到的 HTML 里抽不出「题号+题干」（正文靠前端渲染），看不到题就没法题级核验",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T01:39:29Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "未找到可公开访问且能题级核对的答案页",
+      "msSpotCheck": []
     },
     {
       "id": "zk-2024-hebei-math",
@@ -1637,7 +1933,15 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "抓到的 HTML 里抽不出「题号+题干」（正文靠前端渲染），看不到题就没法题级核验"
+      "note": "抓到的 HTML 里抽不出「题号+题干」（正文靠前端渲染），看不到题就没法题级核验",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T01:39:30Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "未找到可公开访问且能题级核对的答案页",
+      "msSpotCheck": []
     },
     {
       "id": "zk-2024-mudanjiang-math",
@@ -1670,7 +1974,15 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "组卷页混卷：第 4 题标注「2026九上·扶绥期末」，整卷不是 2024 牡丹江卷"
+      "note": "组卷页混卷：第 4 题标注「2026九上·扶绥期末」，整卷不是 2024 牡丹江卷",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T01:39:31Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "未找到可公开访问且能题级核对的答案页",
+      "msSpotCheck": []
     },
     {
       "id": "zk-2024-qiqihar-math",
@@ -1703,7 +2015,15 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "组卷页混卷：第 1 题标注「2026九下·义乌月考」，整卷不是 2024 齐齐哈尔卷"
+      "note": "组卷页混卷：第 1 题标注「2026九下·义乌月考」，整卷不是 2024 齐齐哈尔卷",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T01:39:32Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "未找到可公开访问且能题级核对的答案页",
+      "msSpotCheck": []
     },
     {
       "id": "zk-2024-shanxi-chinese",
@@ -1736,7 +2056,15 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "组卷页混卷：第 9 题标注「2025九上·普宁开学考」，整卷不是 2024 山西卷，判未核验"
+      "note": "组卷页混卷：第 9 题标注「2025九上·普宁开学考」，整卷不是 2024 山西卷，判未核验",
+      "msUrl": "",
+      "msSourceName": "",
+      "msCheckedAt": "2026-12-08T01:39:32Z",
+      "msHttpStatus": 0,
+      "msKind": "",
+      "msMatch": "no-public-ms",
+      "msNote": "未找到可公开访问且能题级核对的答案页",
+      "msSpotCheck": []
     },
     {
       "id": "zk-2025-luzhou",
@@ -1786,7 +2114,35 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；页面标题自述卷别，抽查题题干可在页复核"
+      "note": "单源；页面标题自述卷别，抽查题题干可在页复核",
+      "msUrl": "https://zy.21cnjy.com/23218332",
+      "msSourceName": "二一教育（21cnjy）",
+      "msCheckedAt": "2026-12-08T01:39:33Z",
+      "msHttpStatus": 200,
+      "msKind": "third-party-answer",
+      "answerLevel": "D",
+      "msMatch": "matched",
+      "msNote": "第三方答案（含解析），与试题同页；非官方评分标准，页面上已标注",
+      "msSpotCheck": [
+        {
+          "q": "1",
+          "paperExcerpt": "本试题共8页全卷满分120分考试时间",
+          "msExcerpt": "答案b解析详解本题考查汉字字音a记载zàizǎic侍弄sìshìd大相径庭jìn",
+          "result": "matched"
+        },
+        {
+          "q": "13",
+          "paperExcerpt": "下列说法与上述材料内容相符的一项",
+          "msExcerpt": "",
+          "result": "mismatch"
+        },
+        {
+          "q": "24",
+          "paperExcerpt": "阅读下面的材料按要求写作中文指中国",
+          "msExcerpt": "答案例文外婆的成语匣子后院的老藤椅在晚风里摇晃发出细碎的吱呀声像是岁月在呢喃每当",
+          "result": "matched"
+        }
+      ]
     },
     {
       "id": "ig-0625-2016",
@@ -1836,7 +2192,34 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；该页仅公开展示 7 题，抽查题都在可见范围内"
+      "note": "单源；该页仅公开展示 7 题，抽查题都在可见范围内",
+      "msUrl": "https://dynamicpapers.com/paper/2015/09/0625_s16_ms_32",
+      "msSourceName": "Dynamic Papers",
+      "msCheckedAt": "2026-12-08T01:39:35Z",
+      "msHttpStatus": 200,
+      "msKind": "official",
+      "msMatch": "matched",
+      "msNote": "MS 页头含 0625/32 与 2016；题号块 12 个",
+      "msSpotCheck": [
+        {
+          "q": "1",
+          "paperExcerpt": "astudentinvestigat",
+          "msExcerpt": "question1asyllabus0625paper32expectedans",
+          "result": "matched"
+        },
+        {
+          "q": "6",
+          "paperExcerpt": "fig61showsther",
+          "msExcerpt": "6ax-raysmicrowavesb1b16bradiowavesb16can",
+          "result": "matched"
+        },
+        {
+          "q": "9",
+          "paperExcerpt": "atheresistanceo",
+          "msExcerpt": "9atotal9questionexpectedanswermark",
+          "result": "partial"
+        }
+      ]
     },
     {
       "id": "ig-0625-2017",
@@ -1886,7 +2269,34 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；该页仅公开展示 9 题，抽查题都在可见范围内"
+      "note": "单源；该页仅公开展示 9 题，抽查题都在可见范围内",
+      "msUrl": "https://dynamicpapers.com/paper/2015/09/0625_s17_ms_32",
+      "msSourceName": "Dynamic Papers",
+      "msCheckedAt": "2026-12-08T01:39:39Z",
+      "msHttpStatus": 200,
+      "msKind": "official",
+      "msMatch": "matched",
+      "msNote": "MS 页头含 0625/32 与 2017；题号块 8 个",
+      "msSpotCheck": [
+        {
+          "q": "1",
+          "paperExcerpt": "fig11showsstude",
+          "msExcerpt": "question1amayjune2017answermarksflexible",
+          "result": "matched"
+        },
+        {
+          "q": "5",
+          "paperExcerpt": "aapotatosnackp",
+          "msExcerpt": "question5amayjune2017answermarksanytwofr",
+          "result": "matched"
+        },
+        {
+          "q": "9",
+          "paperExcerpt": "fig91showsacur",
+          "msExcerpt": "",
+          "result": "mismatch"
+        }
+      ]
     },
     {
       "id": "ig-0625-2018",
@@ -1936,7 +2346,34 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；该页仅公开展示 9 题，抽查题都在可见范围内"
+      "note": "单源；该页仅公开展示 9 题，抽查题都在可见范围内",
+      "msUrl": "https://dynamicpapers.com/paper/2015/09/0625_s18_ms_32",
+      "msSourceName": "Dynamic Papers",
+      "msCheckedAt": "2026-12-08T01:39:42Z",
+      "msHttpStatus": 200,
+      "msKind": "official",
+      "msMatch": "partial",
+      "msNote": "MS 页头含 0625/32 与 2018；题号块 6 个",
+      "msSpotCheck": [
+        {
+          "q": "1",
+          "paperExcerpt": "fig11showsthes",
+          "msExcerpt": "1amayjune2018marks31markforeachcorrectli",
+          "result": "matched"
+        },
+        {
+          "q": "5",
+          "paperExcerpt": "fig51represents",
+          "msExcerpt": "question5aanswermarksfocallength5cm15bis",
+          "result": "partial"
+        },
+        {
+          "q": "9",
+          "paperExcerpt": "afig91showsa",
+          "msExcerpt": "",
+          "result": "mismatch"
+        }
+      ]
     },
     {
       "id": "ig-0625-2019",
@@ -1986,7 +2423,34 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；该页仅公开展示 9 题，抽查题都在可见范围内"
+      "note": "单源；该页仅公开展示 9 题，抽查题都在可见范围内",
+      "msUrl": "https://dynamicpapers.com/paper/2015/09/0625_s19_ms_32",
+      "msSourceName": "Dynamic Papers",
+      "msCheckedAt": "2026-12-08T01:39:46Z",
+      "msHttpStatus": 200,
+      "msKind": "official",
+      "msMatch": "matched",
+      "msNote": "MS 页头含 0625/32 与 2019；题号块 5 个",
+      "msSpotCheck": [
+        {
+          "q": "1",
+          "paperExcerpt": "astudentmovesamo",
+          "msExcerpt": "question1a1banswermarksaacceleratingunif",
+          "result": "matched"
+        },
+        {
+          "q": "5",
+          "paperExcerpt": "aanuclearpower",
+          "msExcerpt": "question5amayjune2019answermarksfthenhb1",
+          "result": "matched"
+        },
+        {
+          "q": "9",
+          "paperExcerpt": "fig91showsapla",
+          "msExcerpt": "",
+          "result": "mismatch"
+        }
+      ]
     },
     {
       "id": "ig-0625-2020",
@@ -2036,7 +2500,34 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；该页仅公开展示 9 题，抽查题都在可见范围内"
+      "note": "单源；该页仅公开展示 9 题，抽查题都在可见范围内",
+      "msUrl": "https://dynamicpapers.com/paper/2015/09/0625_s20_ms_32",
+      "msSourceName": "Dynamic Papers",
+      "msCheckedAt": "2026-12-08T01:39:50Z",
+      "msHttpStatus": 200,
+      "msKind": "official",
+      "msMatch": "matched",
+      "msNote": "MS 页头含 0625/32 与 2020；题号块 12 个",
+      "msSpotCheck": [
+        {
+          "q": "1",
+          "paperExcerpt": "somestudentsobserv",
+          "msExcerpt": "question1atime20÷50c104sa11bimeasuringcy",
+          "result": "matched"
+        },
+        {
+          "q": "5",
+          "paperExcerpt": "fig51showsaray",
+          "msExcerpt": "question5breflectsoffflatsurfaceatsamean",
+          "result": "matched"
+        },
+        {
+          "q": "9",
+          "paperExcerpt": "somestudentsplott",
+          "msExcerpt": "8bquestion9a©ucles2020answermarksvibrate",
+          "result": "matched"
+        }
+      ]
     },
     {
       "id": "ig-0625-2021",
@@ -2086,7 +2577,34 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；该页仅公开展示 9 题，抽查题都在可见范围内"
+      "note": "单源；该页仅公开展示 9 题，抽查题都在可见范围内",
+      "msUrl": "https://dynamicpapers.com/paper/2015/09/0625_s21_ms_32",
+      "msSourceName": "Dynamic Papers",
+      "msCheckedAt": "2026-12-08T01:39:53Z",
+      "msHttpStatus": 200,
+      "msKind": "official",
+      "msMatch": "partial",
+      "msNote": "MS 页头含 0625/32 与 2021；题号块 6 个",
+      "msSpotCheck": [
+        {
+          "q": "1",
+          "paperExcerpt": "fig11showsthec",
+          "msExcerpt": "1a1b1canswer2aii2b",
+          "result": "partial"
+        },
+        {
+          "q": "5",
+          "paperExcerpt": "wwwdynamicpapersco",
+          "msExcerpt": "5bquestionanswermarks32°cb16aii1toenable",
+          "result": "matched"
+        },
+        {
+          "q": "9",
+          "paperExcerpt": "afig91showsa",
+          "msExcerpt": "",
+          "result": "mismatch"
+        }
+      ]
     },
     {
       "id": "ig-0625-2022",
@@ -2136,7 +2654,34 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；该页仅公开展示 4 题，抽查题都在可见范围内"
+      "note": "单源；该页仅公开展示 4 题，抽查题都在可见范围内",
+      "msUrl": "https://dynamicpapers.com/paper/2015/09/0625_s22_ms_32",
+      "msSourceName": "Dynamic Papers",
+      "msCheckedAt": "2026-12-08T01:39:56Z",
+      "msHttpStatus": 200,
+      "msKind": "official",
+      "msMatch": "partial",
+      "msNote": "MS 页头含 0625/32 与 2022；题号块 6 个",
+      "msSpotCheck": [
+        {
+          "q": "1",
+          "paperExcerpt": "astudentinvestigat",
+          "msExcerpt": "1correctcorrect4responses",
+          "result": "partial"
+        },
+        {
+          "q": "8",
+          "paperExcerpt": "aastudenthasa",
+          "msExcerpt": "",
+          "result": "mismatch"
+        },
+        {
+          "q": "9",
+          "paperExcerpt": "astudenthasabatt",
+          "msExcerpt": "",
+          "result": "mismatch"
+        }
+      ]
     },
     {
       "id": "ig-0620-42-mj23",
@@ -2169,7 +2714,15 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "该页 PDF 没有可检索的文本层，抓不到题干，无法做 3 题抽查"
+      "note": "该页 PDF 没有可检索的文本层，抓不到题干，无法做 3 题抽查",
+      "msUrl": "https://dynamicpapers.com/paper/2015/09/0620_s23_ms_42",
+      "msSourceName": "Dynamic Papers",
+      "msCheckedAt": "2026-12-08T01:40:00Z",
+      "msHttpStatus": 200,
+      "msKind": "official",
+      "msMatch": "mismatch",
+      "msNote": "MS 页头含 0620/42 与 2023；题号块 4 个",
+      "msSpotCheck": []
     },
     {
       "id": "ig-0625-2023",
@@ -2219,7 +2772,34 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；该页仅公开展示 4 题，抽查题都在可见范围内"
+      "note": "单源；该页仅公开展示 4 题，抽查题都在可见范围内",
+      "msUrl": "https://dynamicpapers.com/paper/2015/09/0625_s23_ms_32",
+      "msSourceName": "Dynamic Papers",
+      "msCheckedAt": "2026-12-08T01:40:02Z",
+      "msHttpStatus": 200,
+      "msKind": "official",
+      "msMatch": "matched",
+      "msNote": "MS 页头含 0625/32 与 2023；题号块 11 个",
+      "msSpotCheck": [
+        {
+          "q": "1",
+          "paperExcerpt": "astudentmeasurest",
+          "msExcerpt": "question1ai1aiianswermarks43cma258–15c1a",
+          "result": "matched"
+        },
+        {
+          "q": "8",
+          "paperExcerpt": "xt6420y0102",
+          "msExcerpt": "question8a8b8c©ucles2023answermarksammet",
+          "result": "matched"
+        },
+        {
+          "q": "9",
+          "paperExcerpt": "wwwdynamicpapersco",
+          "msExcerpt": "question9aanswermayjune2023wwwdynamicpap",
+          "result": "matched"
+        }
+      ]
     },
     {
       "id": "ig-0625-2024",
@@ -2269,7 +2849,34 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；页面标题自述卷别，抽查题题干可在页复核"
+      "note": "单源；页面标题自述卷别，抽查题题干可在页复核",
+      "msUrl": "https://dynamicpapers.com/paper/2015/09/0625_s24_ms_32",
+      "msSourceName": "Dynamic Papers",
+      "msCheckedAt": "2026-12-08T01:40:04Z",
+      "msHttpStatus": 200,
+      "msKind": "official",
+      "msMatch": "matched",
+      "msNote": "MS 页头含 0625/32 与 2024；题号块 11 个",
+      "msSpotCheck": [
+        {
+          "q": "1",
+          "paperExcerpt": "donotwriteinthis",
+          "msExcerpt": "1aconstantaccelerationoracceleratingorin",
+          "result": "matched"
+        },
+        {
+          "q": "9",
+          "paperExcerpt": "6astudentstudie",
+          "msExcerpt": "question9amayjune2024wwwdynamicpaperscom",
+          "result": "matched"
+        },
+        {
+          "q": "16",
+          "paperExcerpt": "permissiontoreprod",
+          "msExcerpt": "",
+          "result": "mismatch"
+        }
+      ]
     },
     {
       "id": "ig-0625-2025",
@@ -2319,7 +2926,34 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；页面标题自述卷别，抽查题题干可在页复核"
+      "note": "单源；页面标题自述卷别，抽查题题干可在页复核",
+      "msUrl": "https://dynamicpapers.com/paper/2015/09/0625_s25_ms_32",
+      "msSourceName": "Dynamic Papers",
+      "msCheckedAt": "2026-12-08T01:40:07Z",
+      "msHttpStatus": 200,
+      "msKind": "official",
+      "msMatch": "partial",
+      "msNote": "MS 页头含 0625/32 与 2025；题号块 3 个",
+      "msSpotCheck": [
+        {
+          "q": "1",
+          "paperExcerpt": "afig11showst",
+          "msExcerpt": "question1aianswermayjune2025marksracingc",
+          "result": "matched"
+        },
+        {
+          "q": "9",
+          "paperExcerpt": "bastudentdemo",
+          "msExcerpt": "",
+          "result": "mismatch"
+        },
+        {
+          "q": "16",
+          "paperExcerpt": "scientistsusetheb",
+          "msExcerpt": "",
+          "result": "mismatch"
+        }
+      ]
     },
     {
       "id": "ig-0625-2026",
@@ -2369,7 +3003,34 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；页面标题自述卷别，抽查题题干可在页复核"
+      "note": "单源；页面标题自述卷别，抽查题题干可在页复核",
+      "msUrl": "https://dynamicpapers.com/paper/2015/09/0625_s26_ms_32",
+      "msSourceName": "Dynamic Papers",
+      "msCheckedAt": "2026-12-08T01:40:10Z",
+      "msHttpStatus": 200,
+      "msKind": "official",
+      "msMatch": "partial",
+      "msNote": "MS 页头含 0625/32 与 2026；题号块 4 个",
+      "msSpotCheck": [
+        {
+          "q": "1",
+          "paperExcerpt": "afigure11shows",
+          "msExcerpt": "1constantuniformspeedb1acceptmovingwithn",
+          "result": "matched"
+        },
+        {
+          "q": "10",
+          "paperExcerpt": "donotwriteinthis",
+          "msExcerpt": "",
+          "result": "mismatch"
+        },
+        {
+          "q": "16",
+          "paperExcerpt": "permissiontoreprod",
+          "msExcerpt": "",
+          "result": "mismatch"
+        }
+      ]
     },
     {
       "id": "al-9709-2016",
@@ -2419,7 +3080,34 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；该页仅公开展示 7 题，抽查题都在可见范围内"
+      "note": "单源；该页仅公开展示 7 题，抽查题都在可见范围内",
+      "msUrl": "https://dynamicpapers.com/paper/2015/09/9709_s16_ms_32",
+      "msSourceName": "Dynamic Papers",
+      "msCheckedAt": "2026-12-08T01:40:14Z",
+      "msHttpStatus": 200,
+      "msKind": "official",
+      "msMatch": "mismatch",
+      "msNote": "MS 页头含 9709/32 与 2016；题号块 0 个",
+      "msSpotCheck": [
+        {
+          "q": "4",
+          "paperExcerpt": "uselogarithmstoso",
+          "msExcerpt": "",
+          "result": "mismatch"
+        },
+        {
+          "q": "7",
+          "paperExcerpt": "dxxsin21d1i",
+          "msExcerpt": "",
+          "result": "mismatch"
+        },
+        {
+          "q": "10",
+          "paperExcerpt": "ashowingallnece",
+          "msExcerpt": "",
+          "result": "mismatch"
+        }
+      ]
     },
     {
       "id": "al-9709-2017",
@@ -2469,7 +3157,34 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；页面标题自述卷别，抽查题题干可在页复核"
+      "note": "单源；页面标题自述卷别，抽查题题干可在页复核",
+      "msUrl": "https://dynamicpapers.com/paper/2015/09/9709_s17_ms_32",
+      "msSourceName": "Dynamic Papers",
+      "msCheckedAt": "2026-12-08T01:40:19Z",
+      "msHttpStatus": 200,
+      "msKind": "official",
+      "msMatch": "matched",
+      "msNote": "MS 页头含 9709/32 与 2017；题号块 10 个",
+      "msSpotCheck": [
+        {
+          "q": "1",
+          "paperExcerpt": "solvetheequationl",
+          "msExcerpt": "question1answermarksuselawofthelogarithm",
+          "result": "matched"
+        },
+        {
+          "q": "6",
+          "paperExcerpt": "throughoutthisques",
+          "msExcerpt": "question6ianswermarksm1either2substitute",
+          "result": "matched"
+        },
+        {
+          "q": "10",
+          "paperExcerpt": "ymop140xthed",
+          "msExcerpt": "10iusecorrectproductruleobtaincorrectder",
+          "result": "matched"
+        }
+      ]
     },
     {
       "id": "al-9709-2018",
@@ -2519,7 +3234,34 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；页面标题自述卷别，抽查题题干可在页复核"
+      "note": "单源；页面标题自述卷别，抽查题题干可在页复核",
+      "msUrl": "https://dynamicpapers.com/paper/2015/09/9709_s18_ms_32",
+      "msSourceName": "Dynamic Papers",
+      "msCheckedAt": "2026-12-08T01:40:22Z",
+      "msHttpStatus": 200,
+      "msKind": "official",
+      "msMatch": "matched",
+      "msNote": "MS 页头含 9709/32 与 2018；题号块 10 个",
+      "msSpotCheck": [
+        {
+          "q": "1",
+          "paperExcerpt": "showingallnecessar",
+          "msExcerpt": "970932question1mayjune2018wwwdynamicpape",
+          "result": "matched"
+        },
+        {
+          "q": "6",
+          "paperExcerpt": "aa1radbacthe",
+          "msExcerpt": "6iusecorrectmethodforfindingtheareaofase",
+          "result": "matched"
+        },
+        {
+          "q": "10",
+          "paperExcerpt": "twolineslandmha",
+          "msExcerpt": "question10ianswermarksequateatleasttwopa",
+          "result": "matched"
+        }
+      ]
     },
     {
       "id": "al-9709-2019",
@@ -2569,7 +3311,34 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；页面标题自述卷别，抽查题题干可在页复核"
+      "note": "单源；页面标题自述卷别，抽查题题干可在页复核",
+      "msUrl": "https://dynamicpapers.com/paper/2015/09/9709_s19_ms_32",
+      "msSourceName": "Dynamic Papers",
+      "msCheckedAt": "2026-12-08T01:40:25Z",
+      "msHttpStatus": 200,
+      "msKind": "official",
+      "msMatch": "matched",
+      "msNote": "MS 页头含 9709/32 与 2019；题号块 10 个",
+      "msSpotCheck": [
+        {
+          "q": "1",
+          "paperExcerpt": "findthecoefficient",
+          "msExcerpt": "1stateunsimplifiedterminx2oritscoefficie",
+          "result": "matched"
+        },
+        {
+          "q": "6",
+          "paperExcerpt": "axradcbroint",
+          "msExcerpt": "6question6ianswermarkscorrectuseoftrigon",
+          "result": "matched"
+        },
+        {
+          "q": "10",
+          "paperExcerpt": "yro120xmthed",
+          "msExcerpt": "question10ianswermarksstatecorrectexpans",
+          "result": "matched"
+        }
+      ]
     },
     {
       "id": "al-9709-2020",
@@ -2619,7 +3388,34 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；该页仅公开展示 9 题，抽查题都在可见范围内"
+      "note": "单源；该页仅公开展示 9 题，抽查题都在可见范围内",
+      "msUrl": "https://dynamicpapers.com/paper/2015/09/9709_s20_ms_32",
+      "msSourceName": "Dynamic Papers",
+      "msCheckedAt": "2026-12-08T01:40:29Z",
+      "msHttpStatus": 200,
+      "msKind": "official",
+      "msMatch": "matched",
+      "msNote": "MS 页头含 9709/32 与 2020；题号块 10 个",
+      "msSpotCheck": [
+        {
+          "q": "1",
+          "paperExcerpt": "findthequotientan",
+          "msExcerpt": "question1answermayjune2020wwwdynamicpape",
+          "result": "matched"
+        },
+        {
+          "q": "6",
+          "paperExcerpt": "ymothediagramsh",
+          "msExcerpt": "6ausequotientorproductrulem1obtaincorrec",
+          "result": "matched"
+        },
+        {
+          "q": "10",
+          "paperExcerpt": "−−¿withrespectto",
+          "msExcerpt": "10amayjune2020wwwdynamicpaperscomanswerm",
+          "result": "matched"
+        }
+      ]
     },
     {
       "id": "al-9709-2021",
@@ -2669,7 +3465,34 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；页面标题自述卷别，抽查题题干可在页复核"
+      "note": "单源；页面标题自述卷别，抽查题题干可在页复核",
+      "msUrl": "https://dynamicpapers.com/paper/2015/09/9709_s21_ms_32",
+      "msSourceName": "Dynamic Papers",
+      "msCheckedAt": "2026-12-08T01:40:33Z",
+      "msHttpStatus": 200,
+      "msKind": "official",
+      "msMatch": "matched",
+      "msNote": "MS 页头含 9709/32 与 2021；题号块 11 个",
+      "msSpotCheck": [
+        {
+          "q": "1",
+          "paperExcerpt": "solvetheinequality",
+          "msExcerpt": "question1mayjune2021wwwdynamicpaperscomc",
+          "result": "matched"
+        },
+        {
+          "q": "6",
+          "paperExcerpt": "aprovethatcosec",
+          "msExcerpt": "6amayjune2021wwwdynamicpaperscomcambridg",
+          "result": "matched"
+        },
+        {
+          "q": "11",
+          "paperExcerpt": "−−¿withrespectto",
+          "msExcerpt": "11ashowthatoaobb1cwo5evaluatethescalarpr",
+          "result": "matched"
+        }
+      ]
     },
     {
       "id": "al-9709-2022",
@@ -2719,7 +3542,34 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；页面标题自述卷别，抽查题题干可在页复核"
+      "note": "单源；页面标题自述卷别，抽查题题干可在页复核",
+      "msUrl": "https://dynamicpapers.com/paper/2015/09/9709_s22_ms_32",
+      "msSourceName": "Dynamic Papers",
+      "msCheckedAt": "2026-12-08T01:40:37Z",
+      "msHttpStatus": 200,
+      "msKind": "official",
+      "msMatch": "matched",
+      "msNote": "MS 页头含 9709/32 与 2022；题号块 10 个",
+      "msSpotCheck": [
+        {
+          "q": "1",
+          "paperExcerpt": "solvetheequationl",
+          "msExcerpt": "question1answermarksguidanceuselawofthel",
+          "result": "matched"
+        },
+        {
+          "q": "6",
+          "paperExcerpt": "thevariablesxand",
+          "msExcerpt": "970932question6amayjune2022wwwdynamicpap",
+          "result": "matched"
+        },
+        {
+          "q": "10",
+          "paperExcerpt": "thecomplexnumber−",
+          "msExcerpt": "question10aanswermarkssubstitutex17iin",
+          "result": "matched"
+        }
+      ]
     },
     {
       "id": "al-9709-2023",
@@ -2769,7 +3619,34 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；页面标题自述卷别，抽查题题干可在页复核"
+      "note": "单源；页面标题自述卷别，抽查题题干可在页复核",
+      "msUrl": "https://dynamicpapers.com/paper/2015/09/9709_s23_ms_32",
+      "msSourceName": "Dynamic Papers",
+      "msCheckedAt": "2026-12-08T01:40:41Z",
+      "msHttpStatus": 200,
+      "msKind": "official",
+      "msMatch": "matched",
+      "msNote": "MS 页头含 9709/32 与 2023；题号块 11 个",
+      "msSpotCheck": [
+        {
+          "q": "1",
+          "paperExcerpt": "solvetheinequality",
+          "msExcerpt": "question1answermayjune2023wwwdynamicpape",
+          "result": "matched"
+        },
+        {
+          "q": "6",
+          "paperExcerpt": "theequationcot21",
+          "msExcerpt": "question6aanswermayjune2023wwwdynamicpap",
+          "result": "matched"
+        },
+        {
+          "q": "11",
+          "paperExcerpt": "thepointsaandbh",
+          "msExcerpt": "970932question11acambridgeinternationala",
+          "result": "matched"
+        }
+      ]
     },
     {
       "id": "al-9701-22-on24",
@@ -2802,7 +3679,15 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "只抽到 1 道可核对题干（其余是表格碎片），凑不出 3 题"
+      "note": "只抽到 1 道可核对题干（其余是表格碎片），凑不出 3 题",
+      "msUrl": "https://dynamicpapers.com/paper/2015/09/9701_w24_ms_22",
+      "msSourceName": "Dynamic Papers",
+      "msCheckedAt": "2026-12-08T01:40:43Z",
+      "msHttpStatus": 200,
+      "msKind": "official",
+      "msMatch": "mismatch",
+      "msNote": "MS 页头含 9701/22 与 2024；题号块 2 个",
+      "msSpotCheck": []
     },
     {
       "id": "al-9702-42-on24",
@@ -2852,7 +3737,34 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；该页仅公开展示 9 题，抽查题都在可见范围内"
+      "note": "单源；该页仅公开展示 9 题，抽查题都在可见范围内",
+      "msUrl": "https://dynamicpapers.com/paper/2015/09/9702_w24_ms_42",
+      "msSourceName": "Dynamic Papers",
+      "msCheckedAt": "2026-12-08T01:40:46Z",
+      "msHttpStatus": 200,
+      "msKind": "official",
+      "msMatch": "matched",
+      "msNote": "MS 页头含 9702/42 与 2024；题号块 9 个",
+      "msSpotCheck": [
+        {
+          "q": "1",
+          "paperExcerpt": "ametalwheelconsis",
+          "msExcerpt": "question1aianswervrmarksc1085140a1120m",
+          "result": "matched"
+        },
+        {
+          "q": "5",
+          "paperExcerpt": "fig51showsapen",
+          "msExcerpt": "970242question5aanswermarksarrowfromsphe",
+          "result": "matched"
+        },
+        {
+          "q": "9",
+          "paperExcerpt": "electronsinavacuu",
+          "msExcerpt": "9adiffractionischaracteristicofwavebehav",
+          "result": "matched"
+        }
+      ]
     },
     {
       "id": "al-9709-2024",
@@ -2902,7 +3814,34 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；该页仅公开展示 9 题，抽查题都在可见范围内"
+      "note": "单源；该页仅公开展示 9 题，抽查题都在可见范围内",
+      "msUrl": "https://dynamicpapers.com/paper/2015/09/9709_s24_ms_32",
+      "msSourceName": "Dynamic Papers",
+      "msCheckedAt": "2026-12-08T01:40:49Z",
+      "msHttpStatus": 200,
+      "msKind": "official",
+      "msMatch": "matched",
+      "msNote": "MS 页头含 9709/32 与 2024；题号块 10 个",
+      "msSpotCheck": [
+        {
+          "q": "1",
+          "paperExcerpt": "wwwdynamicpapersco",
+          "msExcerpt": "question1aanswermarksmayjune2024wwwdynam",
+          "result": "matched"
+        },
+        {
+          "q": "5",
+          "paperExcerpt": "wwwdynamicpapersco",
+          "msExcerpt": "question5aanswermarksmayjune2024wwwdynam",
+          "result": "matched"
+        },
+        {
+          "q": "9",
+          "paperExcerpt": "wwwdynamicpapersco",
+          "msExcerpt": "5question9aanswermarksb1orexactequiv",
+          "result": "matched"
+        }
+      ]
     },
     {
       "id": "al-9709-2025",
@@ -2952,7 +3891,34 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；该页仅公开展示 8 题，抽查题都在可见范围内"
+      "note": "单源；该页仅公开展示 8 题，抽查题都在可见范围内",
+      "msUrl": "https://dynamicpapers.com/paper/2015/09/9709_s25_ms_32",
+      "msSourceName": "Dynamic Papers",
+      "msCheckedAt": "2026-12-08T01:40:54Z",
+      "msHttpStatus": 200,
+      "msKind": "official",
+      "msMatch": "matched",
+      "msNote": "MS 页头含 9709/32 与 2025；题号块 11 个",
+      "msSpotCheck": [
+        {
+          "q": "1",
+          "paperExcerpt": "solvetheequatione",
+          "msExcerpt": "question1answermarksobtaina3-termquadrat",
+          "result": "matched"
+        },
+        {
+          "q": "6",
+          "paperExcerpt": "abysketchinga",
+          "msExcerpt": "question6aanswermayjune20254markssketcha",
+          "result": "matched"
+        },
+        {
+          "q": "9",
+          "paperExcerpt": "withrespecttothe",
+          "msExcerpt": "question9aanswermayjune2025marksguidance",
+          "result": "matched"
+        }
+      ]
     },
     {
       "id": "al-9709-2026",
@@ -3002,7 +3968,34 @@
       "backupUrls": [],
       "backupName": "",
       "backupStatus": [],
-      "note": "单源；该页仅公开展示 9 题，抽查题都在可见范围内"
+      "note": "单源；该页仅公开展示 9 题，抽查题都在可见范围内",
+      "msUrl": "https://dynamicpapers.com/paper/2015/09/9709_s26_ms_32",
+      "msSourceName": "Dynamic Papers",
+      "msCheckedAt": "2026-12-08T01:40:57Z",
+      "msHttpStatus": 200,
+      "msKind": "official",
+      "msMatch": "matched",
+      "msNote": "MS 页头含 9709/32 与 2026；题号块 10 个",
+      "msSpotCheck": [
+        {
+          "q": "1",
+          "paperExcerpt": "findthequotientan",
+          "msExcerpt": "question1answermayjune2026marksguidancek",
+          "result": "matched"
+        },
+        {
+          "q": "5",
+          "paperExcerpt": "theparametricequat",
+          "msExcerpt": "5©cambridgeuniversitypressassessment2026",
+          "result": "matched"
+        },
+        {
+          "q": "9",
+          "paperExcerpt": "43thepointsaand",
+          "msExcerpt": "question9aanswermayjune2026marksguidance",
+          "result": "matched"
+        }
+      ]
     }
   ],
   "checkedAt": "2026-12-08T00:56:24Z"

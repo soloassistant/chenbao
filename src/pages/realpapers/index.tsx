@@ -39,12 +39,21 @@ export default function RealPapersPage() {
   const { resolved } = useThemeMode();
   const [year, setYear] = useState<number | null>(null);
   const [subject, setSubject] = useState<string | null>(null);
+  const [msFilter, setMsFilter] = useState<'all' | 'has' | 'none' | 'mismatch'>('all');
 
   const listed = useMemo(() => REAL_PAPERS.filter(isListed), []);
   const excluded = useMemo(() => REAL_PAPERS.filter((p) => !isListed(p)), []);
   const years = useMemo(() => yearsOf(listed), [listed]);
   const subjects = useMemo(() => subjectsOf(listed), [listed]);
-  const filtered = useMemo(() => filterPapers(listed, { year, subject }), [listed, year, subject]);
+  const byMs = useMemo(() => {
+    const hasMs = (p: RealPaper) => p.msMatch === 'matched' || p.msMatch === 'partial';
+    const noneMs = (p: RealPaper) => !p.msMatch || p.msMatch === 'no-public-ms';
+    if (msFilter === 'has') return listed.filter(hasMs);
+    if (msFilter === 'none') return listed.filter(noneMs);
+    if (msFilter === 'mismatch') return listed.filter((p) => p.msMatch === 'mismatch' || p.msMatch === 'dead');
+    return listed;
+  }, [listed, msFilter]);
+  const filtered = useMemo(() => filterPapers(byMs, { year, subject }), [byMs, year, subject]);
   const groups = useMemo(() => groupBySystem(filtered), [filtered]);
   // 整块没有已核验条目的体系：页面要说「本期没有验过的公开原卷页」，不能默默不显示
   const missingSystems = useMemo(
@@ -71,6 +80,34 @@ export default function RealPapersPage() {
   );
 
   const openLabel = (p: RealPaper) => `${t('rp.openLabel')}：${p.year} ${p.paperName} ${p.subject}`;
+
+  /** MS（评分标准/参考答案）：matched/partial 可点，其余给灰字说明；第三方必须标注 */
+  const renderMs = (p: RealPaper) => {
+    const has = p.msMatch === 'matched' || p.msMatch === 'partial';
+    if (has && p.msUrl) {
+      const third = p.msKind === 'third-party-answer' || p.answerLevel === 'D';
+      const label = third ? t('rp.msOpenThird') : t('rp.msOpenOfficial');
+      return (
+        <Text
+          className={styles.msLink}
+          onClick={(e) => {
+            e.stopPropagation();
+            void open(p.msUrl as string);
+          }}
+          {...pressableProps(`${label}：${p.year} ${p.paperName}`)}
+        >
+          {label} · {p.msMatch === 'matched' ? t('rp.msMatched', { n: 3 }) : t('rp.msPartial')}
+        </Text>
+      );
+    }
+    const why =
+      p.msMatch === 'mismatch'
+        ? t('rp.msMismatch')
+        : p.msMatch === 'dead'
+          ? t('rp.msDead')
+          : t('rp.msNone');
+    return <Text className={styles.msGrey}>{why}</Text>;
+  };
 
   const renderCard = (p: RealPaper) => {
     const backup = hasUsableBackup(p) ? p.backupName || p.backupUrls[0] : '';
@@ -119,6 +156,7 @@ export default function RealPapersPage() {
             n: p.qCount || 0,
           })}
         </Text>
+        {renderMs(p)}
         {backup ? (
           <Text
             className={styles.backup}
@@ -150,6 +188,7 @@ export default function RealPapersPage() {
       <View className={styles.notice}>
         <Text className={styles.noticeTitle}>{t('rp.noticeTitle')}</Text>
         <Text className={styles.noticeBody}>{t('rp.noticeBody')}</Text>
+        <Text className={styles.noticeBody}>{t('rp.msNotice')}</Text>
       </View>
 
       {years.length > 0 ? (
@@ -195,6 +234,27 @@ export default function RealPapersPage() {
           ))}
         </View>
       ) : null}
+
+      {/* MS 状态筛选：有 MS / 无公开 MS / 不匹配（含失效） */}
+      <View className={styles.chips}>
+        {(
+          [
+            ['all', t('rp.msFilterAll')],
+            ['has', t('rp.msFilterHas')],
+            ['none', t('rp.msFilterNone')],
+            ['mismatch', t('rp.msFilterMismatch')],
+          ] as const
+        ).map(([key, label]) => (
+          <Text
+            key={key}
+            className={msFilter === key ? `${styles.chip} ${styles.chipActive}` : styles.chip}
+            onClick={() => setMsFilter(key)}
+            {...pressableProps(label)}
+          >
+            {label}
+          </Text>
+        ))}
+      </View>
 
       {listed.length > 0 ? <Text className={styles.count}>{t('rp.total', { n: filtered.length })}</Text> : null}
 

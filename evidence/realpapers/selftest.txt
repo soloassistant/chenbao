@@ -7,5 +7,9 @@
   ✓ S3c 降级：不写「核验时间」（verifiedAt=null）
   ✓ S3d 降级：listedByData=false（页面移出正常列表）
   ✓ S3e --write 确实回写了数据
+  ✓ S4 MS 卷别不符（9709/33 vs 9709/32）判 mismatch
+  ✓ S5 MS 题号对不上（缺第 1 题块）判 mismatch
+  ✓ S6 答案键错位不判 matched（partial）
+  ✓ S7 第三方答案可解析且标 answerLevel=D
 
-SELF-TEST PASS 9 / FAIL 0
+SELF-TEST PASS 13 / FAIL 0

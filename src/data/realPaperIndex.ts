@@ -59,6 +59,19 @@ export interface RealPaper {
   backupName: string;
   backupStatus: number[];
   note: string;
+  /** MS 字段（评分标准/参考答案）：只存链接与题号级核验痕迹，不存正文 */
+  msUrl?: string;
+  msSourceName?: string;
+  msCheckedAt?: string;
+  msHttpStatus?: number;
+  /** official = 考试局评分标准；third-party-answer = 第三方参考答案（页面必须标注） */
+  msKind?: 'official' | 'official-scoring-guidelines' | 'third-party-answer' | 'third-party-mirror' | '';
+  /** D = 第三方答案（非官方评分标准） */
+  answerLevel?: 'D';
+  msMatch?: 'matched' | 'partial' | 'mismatch' | 'no-public-ms' | 'dead';
+  msNote?: string;
+  msBackupUrls?: string[];
+  msSpotCheck?: { q: string; paperExcerpt: string; msExcerpt: string; result: 'matched' | 'partial' | 'mismatch' }[];
 }
 
 interface RealPaperIndexRaw {

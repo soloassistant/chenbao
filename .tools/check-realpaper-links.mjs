@@ -29,6 +29,10 @@ import {
   crossSourceHits,
   listedByData,
   norm,
+  extractDpMsBlocks,
+  extractInlineAnswerBlocks,
+  checkMsSamples,
+  summarizeMsMatch,
 } from './lib/realpaper-extract.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -213,6 +217,76 @@ function renderReport(json, detail, counts) {
   return `${lines.join('\n')}\n`;
 }
 
+// --------------------------------------------------------------- MS 复核
+
+/** 卷别一致性：MS 页必须能读到试卷号与场次年 */
+export function msHeaderOk(text, paperName, year) {
+  const code = /(\d{4})\/(\d{1,2})/.exec(paperName || '');
+  const codeOk = code ? text.includes(`${code[1]}/${code[2]}`) : true;
+  const yearOk = text.includes(String(year));
+  return { ok: codeOk && yearOk, codeOk, yearOk };
+}
+
+export function msBlocksFor(entry, html) {
+  if (entry.msKind === 'official') return extractDpMsBlocks(html);
+  if (entry.msKind === 'third-party-answer') return extractInlineAnswerBlocks(html);
+  return extractByNumber(html);
+}
+
+/** 单条 MS 评估（纯函数，fetch 注入） */
+export async function evaluateMs(entry, fetchFn = fetchText) {
+  const at = nowIso();
+  if (!entry.msUrl) {
+    return { id: entry.id, msMatch: 'no-public-ms', msHttpStatus: 0, msCheckedAt: at, rows: [], text: '' };
+  }
+  const r = await fetchFn(entry.msUrl);
+  if (r.status === 0 || r.status >= 400) {
+    return { id: entry.id, msMatch: 'dead', msHttpStatus: r.status, msCheckedAt: at, rows: [], text: '' };
+  }
+  const text = htmlToText(r.text || '');
+  const hdr = msHeaderOk(text, entry.paperName, entry.year);
+  const msBlocks = msBlocksFor(entry, r.text || '');
+  const paperBlocks = new Map(((entry.spotCheck && entry.spotCheck.samples) || []).map((s) => [Number(s.q), s.head]));
+  const samples = (entry.spotCheck && entry.spotCheck.samples) || [];
+  const rows = checkMsSamples(samples, paperBlocks, msBlocks, entry.msKind);
+  const msMatch = hdr.ok ? summarizeMsMatch(rows) : 'mismatch';
+  return { id: entry.id, msMatch, msHttpStatus: r.status, msCheckedAt: at, rows, text, header: hdr };
+}
+
+/** 只读/回写由调用方决定；回写只动 MS 字段 */
+export async function runCheckMs(opts) {
+  const dataPath = opts.dataPath || DEFAULT_DATA;
+  const raw = fs.readFileSync(dataPath, 'utf8').replace(/^\uFEFF/, '');
+  const json = JSON.parse(raw);
+  const fetchFn = opts.fetchFn || fetchText;
+  const gap = opts.gapMs === undefined ? 800 : opts.gapMs;
+  const detail = [];
+  for (const entry of json.papers) {
+    if (gap > 0) await new Promise((r) => setTimeout(r, gap));
+    const ev = await evaluateMs(entry, fetchFn);
+    entry.msHttpStatus = ev.msHttpStatus;
+    entry.msCheckedAt = ev.msCheckedAt;
+    if (ev.msMatch !== 'no-public-ms') {
+      entry.msMatch = ev.msMatch;
+      entry.msSpotCheck = ev.rows;
+    }
+    detail.push({ id: entry.id, msMatch: ev.msMatch, msHttpStatus: ev.msHttpStatus });
+    if (!opts.quiet) console.log(`${ev.msMatch.padEnd(11)} ${String(ev.msHttpStatus).padEnd(4)} ${entry.id}`);
+  }
+  const counts = detail.reduce((a, d) => ((a[d.msMatch] = (a[d.msMatch] || 0) + 1), a), {});
+  const written = [];
+  if (opts.write) {
+    fs.writeFileSync(dataPath, `${JSON.stringify(json, null, 2)}\n`, 'utf8');
+    written.push(dataPath);
+  }
+  if (opts.outPath) {
+    fs.mkdirSync(path.dirname(opts.outPath), { recursive: true });
+    fs.writeFileSync(opts.outPath, JSON.stringify({ checkedAt: nowIso(), counts, detail }, null, 2), 'utf8');
+    written.push(opts.outPath);
+  }
+  return { json, counts, written };
+}
+
 // ------------------------------------------------------------------ self-test
 
 async function selfTest() {
@@ -293,6 +367,46 @@ async function selfTest() {
   ok(listedByData(p) === false, 'S3d 降级：listedByData=false（页面移出正常列表）');
   ok(fs.readFileSync(tmpData, 'utf8') !== before, 'S3e --write 确实回写了数据');
 
+  // 4) MS：卷别不符必须判 mismatch（只看标题/文件名不算数）
+  const msHtml = (code, year, body) =>
+    `<div class="dp-pv__text-in"><p>Cambridge International A Level</p><p>${code}</p><p>${year}</p><p>MARK SCHEME</p>${body}</div>`;
+  const wrongPaper = msHtml('9709/33', 'May/June 2024', '<p>Question 1</p><p>answer for another paper</p>');
+  const entryA = {
+    id: 't-ms',
+    paperName: '9709/32 Paper 3 Pure Mathematics 3',
+    year: 2024,
+    msUrl: 'https://example.invalid/ms',
+    msKind: 'official',
+    spotCheck: { samples: [{ q: '1', head: 'Expand the bracket' }] },
+  };
+  const evA = await evaluateMs(entryA, async () => ({ status: 200, text: wrongPaper }));
+  ok(evA.msMatch === 'mismatch', 'S4 MS 卷别不符（9709/33 vs 9709/32）判 mismatch', evA.msMatch);
+
+  // 5) 题号对不上：MS 里没有第 1 题块
+  const noQ = msHtml('9709/32', 'May/June 2024', '<p>Question 2</p><p>something else</p>');
+  const evB = await evaluateMs(entryA, async () => ({ status: 200, text: noQ }));
+  ok(evB.msMatch === 'mismatch', 'S5 MS 题号对不上（缺第 1 题块）判 mismatch', evB.msMatch);
+
+  // 6) 答案键错位：块在、内容对不上 → 最多 partial，绝不许判 matched
+  const wrongKey = msHtml('9709/32', 'May/June 2024', '<p>Question 1</p><p>unrelated content zzzz</p>');
+  const evC = await evaluateMs(entryA, async () => ({ status: 200, text: wrongKey }));
+  ok(evC.rows[0].result === 'partial' && evC.msMatch === 'partial', 'S6 答案键错位不判 matched（partial）', evC.rows[0].result);
+
+  // 7) 第三方答案：同页解析必须能被解析，且带 answerLevel=D 标注
+  const zkHtml =
+    '<html><body><p>一、基础</p><p>1.下列词语中加点字的读音 correct question text</p><p>【答案】 A</p><p>【解析】 解析文字</p><p>2.第二题 question text</p><p>【答案】 B</p></body></html>';
+  const entryZk = {
+    id: 't-zk',
+    paperName: '广东省卷',
+    year: 2021,
+    msUrl: 'https://example.invalid/zk',
+    msKind: 'third-party-answer',
+    answerLevel: 'D',
+    spotCheck: { samples: [{ q: '1', head: '下列词语中加点字的读音' }] },
+  };
+  const evD = await evaluateMs(entryZk, async () => ({ status: 200, text: zkHtml }));
+  ok(evD.rows[0].result === 'matched' && entryZk.answerLevel === 'D', 'S7 第三方答案可解析且标 answerLevel=D', `${evD.rows[0].result}/${entryZk.answerLevel}`);
+
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log(`\nSELF-TEST PASS ${pass} / FAIL ${fail}`);
   return fail === 0;
@@ -353,6 +467,14 @@ if (has('--self-test')) {
     fs.writeFileSync(out, JSON.stringify({ probedAt: nowIso(), results }, null, 2), 'utf8');
     console.log(`→ ${out}`);
   }
+} else if (has('--check-ms')) {
+  const r = await runCheckMs({
+    dataPath: arg('--data'),
+    write: has('--write'),
+    outPath: arg('--out'),
+  });
+  console.log(`\nMS 复核：${Object.entries(r.counts).map(([k, v]) => `${k}=${v}`).join(' / ')}`);
+  console.log(`写文件：${r.written.length ? r.written.join(' , ') : '无（默认只读）'}`);
 } else if (has('--check')) {
   const r = await runCheck({
     dataPath: arg('--data'),
@@ -368,6 +490,7 @@ if (has('--self-test')) {
   console.log('用法：');
   console.log('  node .tools/check-realpaper-links.mjs --probe <candidates.csv> [--out <json>]');
   console.log('  node .tools/check-realpaper-links.mjs --check [--data <json>] [--write] [--out <json>] [--report <md>]');
+  console.log('  node .tools/check-realpaper-links.mjs --check-ms [--data <json>] [--write] [--out <json>]');
   console.log('  node .tools/check-realpaper-links.mjs --self-test');
   process.exit(2);
 }

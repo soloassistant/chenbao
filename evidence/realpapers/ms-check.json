@@ -1,0 +1,321 @@
+{
+  "checkedAt": "2026-12-08T01:41:00Z",
+  "counts": {
+    "no-public-ms": 34,
+    "matched": 19,
+    "mismatch": 4,
+    "partial": 5
+  },
+  "detail": [
+    {
+      "id": "gk-2016-xkb1-chinese",
+      "msMatch": "no-public-ms",
+      "msHttpStatus": 0
+    },
+    {
+      "id": "gk-2017-xkb1-chinese",
+      "msMatch": "no-public-ms",
+      "msHttpStatus": 0
+    },
+    {
+      "id": "gk-2017-xkb1-physics",
+      "msMatch": "no-public-ms",
+      "msHttpStatus": 0
+    },
+    {
+      "id": "gk-2018-xkb1-chinese",
+      "msMatch": "no-public-ms",
+      "msHttpStatus": 0
+    },
+    {
+      "id": "gk-2019-xkb1-chinese",
+      "msMatch": "no-public-ms",
+      "msHttpStatus": 0
+    },
+    {
+      "id": "gk-2020-xkb1-chinese",
+      "msMatch": "no-public-ms",
+      "msHttpStatus": 0
+    },
+    {
+      "id": "gk-2021-jia-chinese",
+      "msMatch": "no-public-ms",
+      "msHttpStatus": 0
+    },
+    {
+      "id": "gk-2021-xkb1-chinese",
+      "msMatch": "no-public-ms",
+      "msHttpStatus": 0
+    },
+    {
+      "id": "gk-2021-xkb2-chinese",
+      "msMatch": "no-public-ms",
+      "msHttpStatus": 0
+    },
+    {
+      "id": "gk-2021-yi-chinese",
+      "msMatch": "no-public-ms",
+      "msHttpStatus": 0
+    },
+    {
+      "id": "gk-2022-jia-chinese",
+      "msMatch": "no-public-ms",
+      "msHttpStatus": 0
+    },
+    {
+      "id": "gk-2022-xkb1-chinese",
+      "msMatch": "no-public-ms",
+      "msHttpStatus": 0
+    },
+    {
+      "id": "gk-2022-xkb2-chinese",
+      "msMatch": "no-public-ms",
+      "msHttpStatus": 0
+    },
+    {
+      "id": "gk-2023-jia-chinese",
+      "msMatch": "no-public-ms",
+      "msHttpStatus": 0
+    },
+    {
+      "id": "gk-2023-xkb1-chinese",
+      "msMatch": "no-public-ms",
+      "msHttpStatus": 0
+    },
+    {
+      "id": "gk-2023-xkb2-chinese",
+      "msMatch": "no-public-ms",
+      "msHttpStatus": 0
+    },
+    {
+      "id": "gk-2023-yi-chinese",
+      "msMatch": "no-public-ms",
+      "msHttpStatus": 0
+    },
+    {
+      "id": "gk-2024-jia-chinese",
+      "msMatch": "no-public-ms",
+      "msHttpStatus": 0
+    },
+    {
+      "id": "gk-2024-jia-limath",
+      "msMatch": "no-public-ms",
+      "msHttpStatus": 0
+    },
+    {
+      "id": "gk-2024-xkb1-chinese",
+      "msMatch": "no-public-ms",
+      "msHttpStatus": 0
+    },
+    {
+      "id": "gk-2024-xkb1-math",
+      "msMatch": "no-public-ms",
+      "msHttpStatus": 0
+    },
+    {
+      "id": "gk-2024-xkb1-physics",
+      "msMatch": "no-public-ms",
+      "msHttpStatus": 0
+    },
+    {
+      "id": "gk-2024-xkb2-chinese",
+      "msMatch": "no-public-ms",
+      "msHttpStatus": 0
+    },
+    {
+      "id": "gk-2024-xkb2-math",
+      "msMatch": "no-public-ms",
+      "msHttpStatus": 0
+    },
+    {
+      "id": "gk-2025-xkb1-chinese",
+      "msMatch": "no-public-ms",
+      "msHttpStatus": 0
+    },
+    {
+      "id": "gk-2026-xkb1-chinese",
+      "msMatch": "no-public-ms",
+      "msHttpStatus": 0
+    },
+    {
+      "id": "zk-2019-changzhou",
+      "msMatch": "no-public-ms",
+      "msHttpStatus": 0
+    },
+    {
+      "id": "zk-2020-shanghai",
+      "msMatch": "matched",
+      "msHttpStatus": 200
+    },
+    {
+      "id": "zk-2021-guangdong",
+      "msMatch": "mismatch",
+      "msHttpStatus": 200
+    },
+    {
+      "id": "zk-2024-guangan-chinese",
+      "msMatch": "no-public-ms",
+      "msHttpStatus": 0
+    },
+    {
+      "id": "zk-2024-guangdong-chinese",
+      "msMatch": "no-public-ms",
+      "msHttpStatus": 0
+    },
+    {
+      "id": "zk-2024-guizhou-math",
+      "msMatch": "no-public-ms",
+      "msHttpStatus": 0
+    },
+    {
+      "id": "zk-2024-hebei-math",
+      "msMatch": "no-public-ms",
+      "msHttpStatus": 0
+    },
+    {
+      "id": "zk-2024-mudanjiang-math",
+      "msMatch": "no-public-ms",
+      "msHttpStatus": 0
+    },
+    {
+      "id": "zk-2024-qiqihar-math",
+      "msMatch": "no-public-ms",
+      "msHttpStatus": 0
+    },
+    {
+      "id": "zk-2024-shanxi-chinese",
+      "msMatch": "no-public-ms",
+      "msHttpStatus": 0
+    },
+    {
+      "id": "zk-2025-luzhou",
+      "msMatch": "matched",
+      "msHttpStatus": 200
+    },
+    {
+      "id": "ig-0625-2016",
+      "msMatch": "matched",
+      "msHttpStatus": 200
+    },
+    {
+      "id": "ig-0625-2017",
+      "msMatch": "matched",
+      "msHttpStatus": 200
+    },
+    {
+      "id": "ig-0625-2018",
+      "msMatch": "partial",
+      "msHttpStatus": 200
+    },
+    {
+      "id": "ig-0625-2019",
+      "msMatch": "matched",
+      "msHttpStatus": 200
+    },
+    {
+      "id": "ig-0625-2020",
+      "msMatch": "matched",
+      "msHttpStatus": 200
+    },
+    {
+      "id": "ig-0625-2021",
+      "msMatch": "partial",
+      "msHttpStatus": 200
+    },
+    {
+      "id": "ig-0625-2022",
+      "msMatch": "partial",
+      "msHttpStatus": 200
+    },
+    {
+      "id": "ig-0620-42-mj23",
+      "msMatch": "mismatch",
+      "msHttpStatus": 200
+    },
+    {
+      "id": "ig-0625-2023",
+      "msMatch": "matched",
+      "msHttpStatus": 200
+    },
+    {
+      "id": "ig-0625-2024",
+      "msMatch": "matched",
+      "msHttpStatus": 200
+    },
+    {
+      "id": "ig-0625-2025",
+      "msMatch": "partial",
+      "msHttpStatus": 200
+    },
+    {
+      "id": "ig-0625-2026",
+      "msMatch": "partial",
+      "msHttpStatus": 200
+    },
+    {
+      "id": "al-9709-2016",
+      "msMatch": "mismatch",
+      "msHttpStatus": 200
+    },
+    {
+      "id": "al-9709-2017",
+      "msMatch": "matched",
+      "msHttpStatus": 200
+    },
+    {
+      "id": "al-9709-2018",
+      "msMatch": "matched",
+      "msHttpStatus": 200
+    },
+    {
+      "id": "al-9709-2019",
+      "msMatch": "matched",
+      "msHttpStatus": 200
+    },
+    {
+      "id": "al-9709-2020",
+      "msMatch": "matched",
+      "msHttpStatus": 200
+    },
+    {
+      "id": "al-9709-2021",
+      "msMatch": "matched",
+      "msHttpStatus": 200
+    },
+    {
+      "id": "al-9709-2022",
+      "msMatch": "matched",
+      "msHttpStatus": 200
+    },
+    {
+      "id": "al-9709-2023",
+      "msMatch": "matched",
+      "msHttpStatus": 200
+    },
+    {
+      "id": "al-9701-22-on24",
+      "msMatch": "mismatch",
+      "msHttpStatus": 200
+    },
+    {
+      "id": "al-9702-42-on24",
+      "msMatch": "matched",
+      "msHttpStatus": 200
+    },
+    {
+      "id": "al-9709-2024",
+      "msMatch": "matched",
+      "msHttpStatus": 200
+    },
+    {
+      "id": "al-9709-2025",
+      "msMatch": "matched",
+      "msHttpStatus": 200
+    },
+    {
+      "id": "al-9709-2026",
+      "msMatch": "matched",
+      "msHttpStatus": 200
+    }
+  ]
+}
