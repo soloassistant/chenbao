@@ -88,29 +88,37 @@ export interface SystemGroup {
 }
 
 /**
+ * 科目排序。**不用 `new Intl.Collator`**：小程序端的 JS 运行时不一定带 Intl 构造函数，
+ * 缺失时抛错会让整页白屏——排序这件小事不值得冒白屏的险。
+ * `localeCompare` 在各端都存在；不支持中文拼音时按码位排，也是稳定顺序。
+ */
+function compareSubject(a: string, b: string): number {
+  return a.localeCompare(b, 'zh-Hans-CN');
+}
+
+/**
  * 分栏 + 排序：体系按 REAL_PAPER_SYSTEMS 的固定顺序；栏内年份倒序，同年按科目排。
- * 科目按中文拼音序（zh-CN collator），保证「物理 / 数学 / 语文」这种顺序稳定可预期。
  */
 export function groupBySystem(papers: RealPaper[]): SystemGroup[] {
-  const collator = new Intl.Collator('zh-CN');
   const groups: SystemGroup[] = [];
   for (const system of REAL_PAPER_SYSTEMS) {
     const list = papers.filter((p) => p.examSystem === system);
     if (!list.length) continue;
-    list.sort((a, b) => b.year - a.year || collator.compare(a.subject, b.subject) || collator.compare(a.paperName, b.paperName));
+    list.sort(
+      (a, b) => b.year - a.year || compareSubject(a.subject, b.subject) || compareSubject(a.paperName, b.paperName)
+    );
     groups.push({ system, papers: list });
   }
   return groups;
 }
 
-/** 筛选用的年份（倒序）与科目（去重后按拼音序） */
+/** 筛选用的年份（倒序）与科目（去重后按科目序） */
 export function yearsOf(papers: RealPaper[]): number[] {
   return [...new Set(papers.map((p) => p.year))].sort((a, b) => b - a);
 }
 
 export function subjectsOf(papers: RealPaper[]): string[] {
-  const collator = new Intl.Collator('zh-CN');
-  return [...new Set(papers.map((p) => p.subject))].sort(collator.compare);
+  return [...new Set(papers.map((p) => p.subject))].sort(compareSubject);
 }
 
 export function filterPapers(papers: RealPaper[], filter: { year: number | null; subject: string | null }): RealPaper[] {

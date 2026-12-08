@@ -177,7 +177,20 @@ push('A  evidence/realpapers/*                 （entries / 快照 / 报告）')
 push('```');
 push('');
 
-push('## 九、风险与限制');
+push('## 九、验证记录（跑到哪一步、哪一步没跑）');
+push('');
+push('| 检查 | 命令 | 结果 |');
+push('| --- | --- | --- |');
+push('| 类型检查 | `tsc -p tsconfig.json --noEmit` | 通过（exit 0） |');
+push('| H5 构建 | `taro build --type h5` | 成功，compiled in 31s（仅 2 条包体积 warning） |');
+push('| 产物包含本页 | 在 `dist/js/app.*.js` 里查「原卷在站外」与路由名 | 命中（页面已进包） |');
+push('| 逐条 URL 复核 | `node .tools/verify-realpaper-links.mjs --check --write` | 24 通过 / 0 失效 / 9 未核验 |');
+push('');
+push('**没跑的**：浏览器级渲染与命中区验收（`verify:touch-target`、`verify:a11y-keyboard` 需 Chrome + `dist/`，且本页受登录门禁保护）。');
+push('所以本报告只能证明「编译通过、产物包含、数据与链接可复核」，不能证明「真机上每一个 chip 都点得到」。');
+push('');
+
+push('## 十、风险与限制');
 push('');
 push('1. **核验是快照**：`checkedAt` 只代表当天这次 GET。链接会腐，页面会改版；复跑脚本即可刷新并写回状态。');
 push(`2. **单源占比高**：${listed.length} 条里 ${single.length} 条只有单源（数学/物理/国际卷找不到第二个可复核的公开页），这部分的「题目对」只有页面自述 + 题干可复核，强度弱于双源。`);
@@ -186,7 +199,7 @@ push('4. **组卷站的「真题卷」不可靠**：本轮 6 条中考页里 4 �
 push('5. **页面暂无入口**：这是有意的（避免与题库页改版撞车），但意味着用户目前只能通过路径访问。');
 push('');
 
-push('## 十、复跑与交付物');
+push('## 十一、复跑与交付物');
 push('');
 push('```bash');
 push('# 1. 重新校验全部链接，回写 httpStatus / checkedAt，并重新生成核验报告');
