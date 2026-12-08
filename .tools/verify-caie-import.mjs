@@ -132,6 +132,11 @@ section('C. 真实数据（paperStructures.json 里的 CAIE 卷）');
 
 const structures = readJson('src/data/paperStructures.json');
 const papersIndex = readJson('src/data/papers.json');
+const pairsReg = readJson('src/data/paperSourcePairs.json');
+/** 登记过的双源 qp URL（`src/data/paperSourcePairs.json` 的 role=qp 配对里两侧的 URL）。 */
+const registeredQpUrls = new Set(
+  ((pairsReg?.pairs || []).filter((p) => p.role === 'qp').flatMap((p) => (p.sources || []).map((s) => s.url)))
+);
 const indexQpUrls = new Set();
 if (papersIndex) {
   for (const board of papersIndex.boards || []) {
@@ -186,6 +191,11 @@ if (!structures || !Array.isArray(structures.papers)) {
       }
     }
     if (!indexQpUrls.has(p.qpUrl)) notInIndex.push(`${p.title}：qpUrl 不在 papers.json 索引里 ⇒ 站内查不到`);
+    // 索引里有很多同组件的卷（11/12/13…）⇒ 光「在索引里」不够：
+    // 还必须是**登记过的双源 qp URL**（否则换个同组件的卷号照样能在索引里查到 ⇒ 假绿）。
+    if (!registeredQpUrls.has(p.qpUrl)) {
+      notInIndex.push(`${p.title}：qpUrl 不是登记过的双源 qp URL（${p.qpUrl}）`);
+    }
     // 题数少于官方题数 ⇒ 标题必须写明「入库 N/M 题」（不能让人以为卷是完整的）
     const official = (v.sources || []).reduce((s, src) => s, 0);
     if (!/入库\s*\d+\s*\/\s*\d+\s*题/.test(p.title || '')) {

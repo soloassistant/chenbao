@@ -102,8 +102,9 @@ export default [
   {
     label: '数据：把某题的答案改成不在选项里的值 ⇒ C5 必须红',
     file: 'src/data/paperStructures.json',
-    from: '     "answer": [\n      "current"\n     ],',
-    to: '     "answer": [\n      "1.0 A"\n     ],',
+    // ⚠️ 锚点必须按目标文件的**实际换行风格**构造（store 是 CRLF ⇒ 字面量用 \r\n）
+    from: '          "answer": [\r\n            "current"\r\n          ],',
+    to: '          "answer": [\r\n            "1.0 A"\r\n          ],',
     cmd: 'node .tools/verify-caie-import.mjs'
   },
   {
