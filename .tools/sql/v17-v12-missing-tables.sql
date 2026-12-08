@@ -59,7 +59,7 @@
 /*
 -- ---------- 0-A 四张表是否存在 / 列数 / RLS 是否已开 ----------
 -- 执行前期望：0 行（= 四表都不存在，本文件适用）
--- 执行后期望：4 行，col_count = support_tickets 12 / student_profiles 12 /
+-- 执行后期望：4 行，col_count = support_tickets 12 / student_profiles 13 /
 --            student_sessions 15 / student_facts 11，rls_enabled 全 true
 SELECT c.relname              AS table_name,
        c.relrowsecurity       AS rls_enabled,
@@ -98,6 +98,7 @@ WITH expected(tbl, col, typ) AS (VALUES
   ('student_profiles','level','text'),
   ('student_profiles','teaching_style','text'),
   ('student_profiles','pace','text'),
+  ('student_profiles','notes','text'),
   ('student_profiles','sessions_count','integer'),
   ('student_profiles','total_seconds','integer'),
   ('student_profiles','created_at','timestamp with time zone'),
@@ -142,7 +143,7 @@ SELECT e.tbl, e.col, e.typ AS expected_type, c.data_type AS actual_type
  ORDER BY e.tbl, e.col;
 
 -- ---------- 0-C 默认值（owner_id / id / 时间列） ----------
--- 期望：id = gen_random_uuid()、owner_id = auth.uid()、created_at/updated_at = now()；
+-- 期望：id = gen_random_uuid()、owner_id = auth.uid()::text、created_at/updated_at = now()；
 --       support_tickets.local_deleted_at 为 NULL（可空，无默认）
 SELECT table_name, column_name, column_default, is_nullable
   FROM information_schema.columns
@@ -198,7 +199,7 @@ SELECT count(*) AS profiles_unique_owner
 
 -- ---------- 0-F RLS 策略与表级权限 ----------
 -- 期望 5 行：support_tickets 两条（INSERT / SELECT，只 TO authenticated），
---            student_* 各一条 own_all（ALL，TO authenticated，USING + WITH CHECK 都有 owner_id = auth.uid()）
+--            student_* 各一条 own_all（ALL，TO authenticated，USING + WITH CHECK 都有 owner_id = auth.uid()::text）
 SELECT tablename, policyname, cmd, array_to_string(roles, ',') AS roles, qual, with_check
   FROM pg_policies
  WHERE schemaname = 'public'
@@ -271,11 +272,11 @@ ALTER TABLE public.support_tickets ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS support_tickets_insert_own ON public.support_tickets;
 CREATE POLICY support_tickets_insert_own ON public.support_tickets
-  FOR INSERT TO authenticated WITH CHECK (owner_id = auth.uid());
+  FOR INSERT TO authenticated WITH CHECK (owner_id = auth.uid()::text);
 
 DROP POLICY IF EXISTS support_tickets_select_own ON public.support_tickets;
 CREATE POLICY support_tickets_select_own ON public.support_tickets
-  FOR SELECT TO authenticated USING (owner_id = auth.uid());
+  FOR SELECT TO authenticated USING (owner_id = auth.uid()::text);
 
 REVOKE ALL ON TABLE public.support_tickets FROM PUBLIC, anon;
 GRANT INSERT, SELECT ON TABLE public.support_tickets TO authenticated;
@@ -302,6 +303,7 @@ CREATE TABLE IF NOT EXISTS public.student_profiles (
   level          TEXT,
   teaching_style TEXT,
   pace           TEXT,
+  notes          TEXT,
   sessions_count INTEGER     NOT NULL DEFAULT 0,
   total_seconds  INTEGER     NOT NULL DEFAULT 0,
   created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -359,20 +361,20 @@ ALTER TABLE public.student_facts ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS student_profiles_own_all ON public.student_profiles;
 CREATE POLICY student_profiles_own_all ON public.student_profiles
   FOR ALL TO authenticated
-  USING (owner_id = auth.uid())
-  WITH CHECK (owner_id = auth.uid());
+  USING (owner_id = auth.uid()::text)
+  WITH CHECK (owner_id = auth.uid()::text);
 
 DROP POLICY IF EXISTS student_sessions_own_all ON public.student_sessions;
 CREATE POLICY student_sessions_own_all ON public.student_sessions
   FOR ALL TO authenticated
-  USING (owner_id = auth.uid())
-  WITH CHECK (owner_id = auth.uid());
+  USING (owner_id = auth.uid()::text)
+  WITH CHECK (owner_id = auth.uid()::text);
 
 DROP POLICY IF EXISTS student_facts_own_all ON public.student_facts;
 CREATE POLICY student_facts_own_all ON public.student_facts
   FOR ALL TO authenticated
-  USING (owner_id = auth.uid())
-  WITH CHECK (owner_id = auth.uid());
+  USING (owner_id = auth.uid()::text)
+  WITH CHECK (owner_id = auth.uid()::text);
 
 -- ---------- 2.7 表级权限（v12:566-573） ----------
 REVOKE ALL ON TABLE public.student_profiles FROM PUBLIC, anon;

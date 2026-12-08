@@ -376,11 +376,11 @@ ALTER TABLE public.support_tickets ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS support_tickets_insert_own ON public.support_tickets;
 CREATE POLICY support_tickets_insert_own ON public.support_tickets
-  FOR INSERT TO authenticated WITH CHECK (owner_id = auth.uid());
+  FOR INSERT TO authenticated WITH CHECK (owner_id = auth.uid()::text);
 
 DROP POLICY IF EXISTS support_tickets_select_own ON public.support_tickets;
 CREATE POLICY support_tickets_select_own ON public.support_tickets
-  FOR SELECT TO authenticated USING (owner_id = auth.uid());
+  FOR SELECT TO authenticated USING (owner_id = auth.uid()::text);
 
 REVOKE ALL ON TABLE public.support_tickets FROM PUBLIC, anon;
 GRANT INSERT, SELECT ON TABLE public.support_tickets TO authenticated;
@@ -492,6 +492,7 @@ CREATE TABLE IF NOT EXISTS public.student_profiles (
   level          TEXT,
   teaching_style TEXT,
   pace           TEXT,
+  notes          TEXT,
   sessions_count INTEGER     NOT NULL DEFAULT 0,
   total_seconds  INTEGER     NOT NULL DEFAULT 0,
   created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -548,20 +549,20 @@ ALTER TABLE public.student_facts ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS student_profiles_own_all ON public.student_profiles;
 CREATE POLICY student_profiles_own_all ON public.student_profiles
   FOR ALL TO authenticated
-  USING (owner_id = auth.uid())
-  WITH CHECK (owner_id = auth.uid());
+  USING (owner_id = auth.uid()::text)
+  WITH CHECK (owner_id = auth.uid()::text);
 
 DROP POLICY IF EXISTS student_sessions_own_all ON public.student_sessions;
 CREATE POLICY student_sessions_own_all ON public.student_sessions
   FOR ALL TO authenticated
-  USING (owner_id = auth.uid())
-  WITH CHECK (owner_id = auth.uid());
+  USING (owner_id = auth.uid()::text)
+  WITH CHECK (owner_id = auth.uid()::text);
 
 DROP POLICY IF EXISTS student_facts_own_all ON public.student_facts;
 CREATE POLICY student_facts_own_all ON public.student_facts
   FOR ALL TO authenticated
-  USING (owner_id = auth.uid())
-  WITH CHECK (owner_id = auth.uid());
+  USING (owner_id = auth.uid()::text)
+  WITH CHECK (owner_id = auth.uid()::text);
 
 -- ---------- 8.4 表级权限：收回 PUBLIC / anon，功能权限只给已登录用户 ----------
 REVOKE ALL ON TABLE public.student_profiles FROM PUBLIC, anon;
