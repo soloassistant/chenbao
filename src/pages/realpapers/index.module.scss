@@ -1,0 +1,90 @@
+@use '@/styles/variables.scss' as *;
+
+/* 真题索引（外链）—— 独立页，不复用题库样式，避免与题库三页的改版互相牵连。
+   命中区口径沿用仓库约定：可点元素给实尺寸 44PX（大写 PX = 真 CSS px，不随 pxtransform 换算），
+   不用透明外扩，否则相邻 chip 的命中带会互相吃掉。 */
+.page {
+  min-height: 100vh;
+  padding: $spacing-md $page-padding $spacing-xl;
+  background: $color-bg-page;
+  box-sizing: border-box;
+  color: $color-text-primary;
+}
+
+.header { display: flex; align-items: center; gap: $spacing-sm; margin-bottom: $spacing-md; }
+.back { display: inline-flex; align-items: center; gap: 4rpx; flex: 0 0 auto; min-height: 44PX; min-width: 44PX; cursor: pointer; }
+.backIcon { font-size: 34rpx; line-height: 1; color: $color-text-tertiary; }
+.backText { font-size: $font-size-sm; color: $color-text-tertiary; }
+.title { flex: 1; min-width: 0; font-size: $font-size-xxl; font-weight: $font-weight-semibold; }
+
+/* 产品承诺块：原卷在站外、本站不保存正文 */
+.notice {
+  margin-bottom: $spacing-md;
+  padding: $spacing-sm $spacing-md;
+  background: rgba(199, 55, 26, 0.06);
+  border-left: 4rpx solid var(--brand, #c7371a);
+  border-radius: $radius-md;
+}
+.noticeTitle { display: block; font-size: $font-size-md; font-weight: $font-weight-semibold; }
+.noticeBody { display: block; margin-top: 6rpx; font-size: $font-size-sm; line-height: $line-height-normal; color: $color-text-secondary; }
+
+.chips { display: flex; flex-wrap: wrap; gap: $spacing-xs; margin-bottom: $spacing-sm; }
+.chip {
+  min-height: 44PX;
+  min-width: 44PX;
+  display: inline-flex;
+  align-items: center;
+  padding: 8rpx $spacing-sm;
+  border-radius: $radius-tier-sm;
+  background: $color-bg-hover;
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+  cursor: pointer;
+}
+.chipActive { background: $color-brand-solid; color: #fff; }
+
+.count { display: block; margin-bottom: $spacing-sm; font-size: $font-size-xs; color: $color-text-tertiary; }
+
+.section { margin-bottom: $spacing-lg; }
+.sectionHead { display: flex; align-items: baseline; gap: $spacing-xs; margin-bottom: $spacing-sm; }
+.sectionTitle { font-size: $font-size-lg; font-weight: $font-weight-semibold; }
+.sectionCount { font-size: $font-size-xs; color: $color-text-tertiary; }
+
+.card {
+  margin-bottom: $spacing-sm;
+  padding: $spacing-md;
+  background: $color-bg-card;
+  border: 1rpx solid $color-card-border;
+  border-radius: $radius-lg;
+  cursor: pointer;
+}
+.cardTop { display: flex; align-items: baseline; justify-content: space-between; gap: $spacing-sm; }
+.paperName { flex: 1; min-width: 0; font-size: $font-size-md; font-weight: $font-weight-semibold; line-height: $line-height-normal; }
+.year { flex: 0 0 auto; font-size: $font-size-sm; color: $color-text-tertiary; }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: $spacing-xs; margin-top: $spacing-xs; }
+.badge { padding: 4rpx 10rpx; border-radius: $radius-xs; background: $color-bg-hover; font-size: $font-size-xs; color: $color-text-tertiary; }
+.footer { display: flex; align-items: center; justify-content: space-between; gap: $spacing-sm; margin-top: $spacing-xs; }
+.source { flex: 1; min-width: 0; font-size: $font-size-xs; color: $color-text-tertiary; }
+.verifyDual { flex: 0 0 auto; padding: 4rpx 10rpx; border-radius: $radius-xs; background: rgba(23, 138, 97, 0.12); font-size: $font-size-xs; color: #178a61; }
+.verifySingle { flex: 0 0 auto; padding: 4rpx 10rpx; border-radius: $radius-xs; background: rgba(180, 83, 9, 0.12); font-size: $font-size-xs; color: #b45309; }
+.spot { display: block; margin-top: 6rpx; font-size: $font-size-xs; color: $color-text-tertiary; }
+.backup { display: inline-flex; align-items: center; min-height: 44PX; margin-top: 4rpx; font-size: $font-size-xs; color: $color-primary-strong; cursor: pointer; }
+
+.state { display: flex; flex-direction: column; align-items: center; padding: 120rpx 0; text-align: center; }
+.stateIcon { font-size: 64rpx; line-height: 1; opacity: 0.6; }
+.stateTitle { margin-top: $spacing-md; font-size: $font-size-md; }
+.stateDesc { margin-top: 8rpx; font-size: $font-size-sm; color: $color-text-tertiary; }
+
+/* 未通过核验 / 链接失效：单列，不进正常列表 */
+.excluded { margin-top: $spacing-lg; padding-top: $spacing-md; border-top: 1rpx solid $color-card-border; }
+.excludedTitle { display: block; font-size: $font-size-md; font-weight: $font-weight-semibold; color: $color-text-secondary; }
+.excludedNote { display: block; margin-top: 6rpx; font-size: $font-size-xs; line-height: $line-height-normal; color: $color-text-tertiary; }
+.excludedRow { margin-top: $spacing-sm; padding: $spacing-sm; background: $color-bg-card; border: 1rpx dashed $color-card-border; border-radius: $radius-md; }
+.excludedTop { display: flex; align-items: baseline; justify-content: space-between; gap: $spacing-sm; }
+.excludedName { flex: 1; min-width: 0; font-size: $font-size-sm; color: $color-text-secondary; }
+.badgeDead { flex: 0 0 auto; padding: 4rpx 10rpx; border-radius: $radius-xs; background: rgba(194, 65, 58, 0.12); font-size: $font-size-xs; color: #c2413a; }
+.badgeUnverified { flex: 0 0 auto; padding: 4rpx 10rpx; border-radius: $radius-xs; background: rgba(161, 98, 7, 0.12); font-size: $font-size-xs; color: #a16207; }
+.excludedWhy { display: block; margin-top: 4rpx; font-size: $font-size-xs; color: $color-text-tertiary; }
+.excludedLink { display: inline-flex; align-items: center; min-height: 44PX; margin-top: 2rpx; font-size: $font-size-xs; color: $color-primary-strong; cursor: pointer; }
+
+.buildNote { display: block; margin-top: $spacing-sm; font-size: $font-size-xs; line-height: $line-height-normal; color: $color-text-tertiary; }

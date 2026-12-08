@@ -48,6 +48,9 @@ export default defineAppConfig({
     'pages/questionBankImport/index',
     // 2026-11-10：历年真题库（第三方链接索引，试卷本体不落本地）
     'pages/papers/index',
+    // 2026-12-08：真题索引（外链）。与上面的真题库不是一回事：这里按体系/年份/科目列出
+    // 「能点去看原卷」的链接，每条带题级抽查痕迹；不存题干答案、不做站内下载。
+    'pages/realpapers/index',
     // 模拟考试：卷面结构来自历年真题库，题目来自本地题库（见 data/mockExam.ts）
     'pages/mockExam/index',
     'pages/mockExamResult/index',

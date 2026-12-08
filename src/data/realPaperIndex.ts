@@ -1,0 +1,120 @@
+/**
+ * 真题索引（realPaperIndex.json）的唯一读取口。
+ *
+ * 这里只做「带人去看原卷」的索引：**不存题干、不存答案、不存评分标准，也不提供站内下载**。
+ * 每条链接必须带核验痕迹（verifiedBy / spotCheck / verifiedAt / httpStatus），
+ * 由 `.tools/verify-realpaper-links.mjs --check` 复核；核验不过或链接失效的条目
+ * 不进入正常列表，只在页面底部单列。
+ */
+import raw from './realPaperIndex.json';
+
+/** 与 `types/questionBank.ts` 的 ExamSystem 对齐的闭集（只用会出现在索引里的五个体系）。 */
+export type RealPaperSystem = 'gaokao' | 'zhongkao' | 'igcse' | 'alevel' | 'ap';
+
+/** 页面按此顺序分栏；没数据的体系不渲染空栏。 */
+export const REAL_PAPER_SYSTEMS: readonly RealPaperSystem[] = ['gaokao', 'zhongkao', 'igcse', 'alevel', 'ap'];
+
+export interface SpotSample {
+  /** 抽查题号，如 "1" */
+  q: string;
+  /** 题干开头 20 字（来自真实抓取，用于脚本复核页面是否仍含该题） */
+  head: string;
+}
+
+export interface SpotCheck {
+  result: 'pass' | 'fail';
+  method: string;
+  samples: SpotSample[];
+  crossSourceHits?: number;
+}
+
+/** verified 三档 + 两个「不进正常列表」的结果 */
+export type VerifiedState = '双源' | '单源' | '未核验' | '失效';
+
+export interface RealPaper {
+  id: string;
+  examSystem: RealPaperSystem;
+  subject: string;
+  year: number;
+  paperName: string;
+  /** 页面没写就是 null —— 界面上显示「未标注」，不许估算 */
+  totalScore: number | null;
+  durationMin: number | null;
+  sourceUrl: string;
+  sourceName: string;
+  checkedAt: string;
+  httpStatus: number;
+  verified: VerifiedState;
+  verifiedBy: string[];
+  verifiedAt: string;
+  spotCheck?: SpotCheck;
+  backupUrls: string[];
+  backupName: string;
+  backupStatus: number[];
+  note: string;
+}
+
+interface RealPaperIndexRaw {
+  generatedAt: string;
+  note: string;
+  papers: RealPaper[];
+}
+
+const DATA = raw as unknown as RealPaperIndexRaw;
+
+export const REAL_PAPERS: RealPaper[] = DATA.papers;
+export const INDEX_GENERATED_AT = DATA.generatedAt;
+
+/** 链接死了：4xx/5xx、或核验结果被判失效 */
+export function isDead(p: RealPaper): boolean {
+  return p.verified === '失效' || p.httpStatus === 0 || p.httpStatus >= 400;
+}
+
+/** 能进正常列表：主链可用且题级抽查通过 */
+export function isListed(p: RealPaper): boolean {
+  if (isDead(p)) return false;
+  if (p.spotCheck && p.spotCheck.result !== 'pass') return false;
+  return p.verified === '双源' || p.verified === '单源';
+}
+
+/** 主链失效但有备用链接：页面要提示「用备用」 */
+export function hasUsableBackup(p: RealPaper): boolean {
+  return (p.backupStatus || []).some((s) => s >= 200 && s < 400);
+}
+
+export interface SystemGroup {
+  system: RealPaperSystem;
+  papers: RealPaper[];
+}
+
+/**
+ * 分栏 + 排序：体系按 REAL_PAPER_SYSTEMS 的固定顺序；栏内年份倒序，同年按科目排。
+ * 科目按中文拼音序（zh-CN collator），保证「物理 / 数学 / 语文」这种顺序稳定可预期。
+ */
+export function groupBySystem(papers: RealPaper[]): SystemGroup[] {
+  const collator = new Intl.Collator('zh-CN');
+  const groups: SystemGroup[] = [];
+  for (const system of REAL_PAPER_SYSTEMS) {
+    const list = papers.filter((p) => p.examSystem === system);
+    if (!list.length) continue;
+    list.sort((a, b) => b.year - a.year || collator.compare(a.subject, b.subject) || collator.compare(a.paperName, b.paperName));
+    groups.push({ system, papers: list });
+  }
+  return groups;
+}
+
+/** 筛选用的年份（倒序）与科目（去重后按拼音序） */
+export function yearsOf(papers: RealPaper[]): number[] {
+  return [...new Set(papers.map((p) => p.year))].sort((a, b) => b - a);
+}
+
+export function subjectsOf(papers: RealPaper[]): string[] {
+  const collator = new Intl.Collator('zh-CN');
+  return [...new Set(papers.map((p) => p.subject))].sort(collator.compare);
+}
+
+export function filterPapers(papers: RealPaper[], filter: { year: number | null; subject: string | null }): RealPaper[] {
+  return papers.filter(
+    (p) => (filter.year === null || p.year === filter.year) && (filter.subject === null || p.subject === filter.subject)
+  );
+}

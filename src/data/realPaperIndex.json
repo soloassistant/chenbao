@@ -1,0 +1,1522 @@
+{
+  "generatedAt": "2026-12-08T00:03:26Z",
+  "note": "真题索引：只存「去哪看原卷」的链接与核验痕迹，不存题干、答案、评分标准，也不做站内下载。每条都要求 3 道抽查题的题干能在页面上命中（verifiedBy / spotCheck.samples），由 .tools/verify-realpaper-links.mjs 复核。",
+  "papers": [
+    {
+      "id": "gk-2025-xkb1-chinese",
+      "examSystem": "gaokao",
+      "subject": "语文",
+      "year": 2025,
+      "paperName": "新课标 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2025-xinkebiao-i-chinese.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T00:08:32Z",
+      "httpStatus": 200,
+      "verified": "双源",
+      "verifiedBy": [
+        "1",
+        "12",
+        "23"
+      ],
+      "verifiedAt": "2026-12-08T00:07:24Z",
+      "spotCheck": {
+        "result": "pass",
+        "method": "标题与卷别一致 + 3 题题干在页命中 + 与备用源比对",
+        "samples": [
+          {
+            "q": "1",
+            "head": "下列对原文相关内容的理解和分析，正确的一"
+          },
+          {
+            "q": "12",
+            "head": "下列对材料有关内容的概述，不正确的一项是"
+          },
+          {
+            "q": "23",
+            "head": "阅读下面的材料，根据要求写作。（60分）"
+          }
+        ],
+        "crossSourceHits": 3,
+        "lastRun": {
+          "at": "2026-12-08T00:08:32Z",
+          "hit": 3,
+          "total": 3,
+          "verdict": "pass"
+        }
+      },
+      "backupUrls": [
+        "https://www.jxew.net/zyxz/gkzt/4937.html"
+      ],
+      "backupName": "jxew.net",
+      "backupStatus": [
+        200
+      ],
+      "note": "主链与备用源 jxew.net 同题号题干一致"
+    },
+    {
+      "id": "gk-2024-xkb1-chinese",
+      "examSystem": "gaokao",
+      "subject": "语文",
+      "year": 2024,
+      "paperName": "新课标 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2024-xinkebiao-i-chinese.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T00:08:32Z",
+      "httpStatus": 200,
+      "verified": "双源",
+      "verifiedBy": [
+        "1",
+        "12",
+        "23"
+      ],
+      "verifiedAt": "2026-12-08T00:07:24Z",
+      "spotCheck": {
+        "result": "pass",
+        "method": "标题与卷别一致 + 3 题题干在页命中 + 与备用源比对",
+        "samples": [
+          {
+            "q": "1",
+            "head": "下列对材料相关内容的理解和分析，不正确的"
+          },
+          {
+            "q": "12",
+            "head": "下列对材料有关内容的概述，不正确的一项是"
+          },
+          {
+            "q": "23",
+            "head": "随着互联网的普及、人工智能的应用，越来越"
+          }
+        ],
+        "crossSourceHits": 3,
+        "lastRun": {
+          "at": "2026-12-08T00:08:32Z",
+          "hit": 3,
+          "total": 3,
+          "verdict": "pass"
+        }
+      },
+      "backupUrls": [
+        "https://www.jxew.net/zyxz/gkzt/3604.html"
+      ],
+      "backupName": "jxew.net",
+      "backupStatus": [
+        200
+      ],
+      "note": "主链与备用源 jxew.net 同题号题干一致"
+    },
+    {
+      "id": "gk-2024-xkb2-chinese",
+      "examSystem": "gaokao",
+      "subject": "语文",
+      "year": 2024,
+      "paperName": "新课标 II 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2024-xinkebiao-ii-chinese.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T00:08:32Z",
+      "httpStatus": 200,
+      "verified": "双源",
+      "verifiedBy": [
+        "1",
+        "12",
+        "23"
+      ],
+      "verifiedAt": "2026-12-08T00:07:24Z",
+      "spotCheck": {
+        "result": "pass",
+        "method": "标题与卷别一致 + 3 题题干在页命中 + 与备用源比对",
+        "samples": [
+          {
+            "q": "1",
+            "head": "下列对材料一中画横线语句的图解，排序恰当"
+          },
+          {
+            "q": "12",
+            "head": "下列对材料有关内容的概述，不正确的一项是"
+          },
+          {
+            "q": "23",
+            "head": "阅读下面的材料，根据要求写作。"
+          }
+        ],
+        "crossSourceHits": 3,
+        "lastRun": {
+          "at": "2026-12-08T00:08:32Z",
+          "hit": 3,
+          "total": 3,
+          "verdict": "pass"
+        }
+      },
+      "backupUrls": [
+        "https://www.jxew.net/zyxz/gkzt/3603.html"
+      ],
+      "backupName": "jxew.net",
+      "backupStatus": [
+        200
+      ],
+      "note": "主链与备用源 jxew.net 同题号题干一致"
+    },
+    {
+      "id": "gk-2024-jia-chinese",
+      "examSystem": "gaokao",
+      "subject": "语文",
+      "year": 2024,
+      "paperName": "全国甲卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2024-quanguo-jia-chinese.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T00:08:32Z",
+      "httpStatus": 200,
+      "verified": "双源",
+      "verifiedBy": [
+        "1",
+        "11",
+        "20"
+      ],
+      "verifiedAt": "2026-12-08T00:07:24Z",
+      "spotCheck": {
+        "result": "pass",
+        "method": "标题与卷别一致 + 3 题题干在页命中 + 与备用源比对",
+        "samples": [
+          {
+            "q": "1",
+            "head": "下列关于原文内容的理解和分析，不正确的一"
+          },
+          {
+            "q": "11",
+            "head": "下列对文中加点的词语及相关内容的解说，不"
+          },
+          {
+            "q": "20",
+            "head": "文中标序号的部分有两处表述不当，请指出其"
+          }
+        ],
+        "crossSourceHits": 3,
+        "lastRun": {
+          "at": "2026-12-08T00:08:32Z",
+          "hit": 3,
+          "total": 3,
+          "verdict": "pass"
+        }
+      },
+      "backupUrls": [
+        "https://www.jxew.net/zyxz/gkzt/3605.html"
+      ],
+      "backupName": "jxew.net",
+      "backupStatus": [
+        200
+      ],
+      "note": "主链与备用源 jxew.net 同题号题干一致"
+    },
+    {
+      "id": "gk-2023-xkb1-chinese",
+      "examSystem": "gaokao",
+      "subject": "语文",
+      "year": 2023,
+      "paperName": "新课标 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2023-xinkebiao-i-chinese.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T00:08:32Z",
+      "httpStatus": 200,
+      "verified": "双源",
+      "verifiedBy": [
+        "1",
+        "12",
+        "23"
+      ],
+      "verifiedAt": "2026-12-08T00:07:24Z",
+      "spotCheck": {
+        "result": "pass",
+        "method": "标题与卷别一致 + 3 题题干在页命中 + 与备用源比对",
+        "samples": [
+          {
+            "q": "1",
+            "head": "下列对原文相关内容的理解和分析，不正确的"
+          },
+          {
+            "q": "12",
+            "head": "下列对材料有关内容的概述，不正确的一项是"
+          },
+          {
+            "q": "23",
+            "head": "阅读下面的材料，根据要求写作。"
+          }
+        ],
+        "crossSourceHits": 3,
+        "lastRun": {
+          "at": "2026-12-08T00:08:32Z",
+          "hit": 3,
+          "total": 3,
+          "verdict": "pass"
+        }
+      },
+      "backupUrls": [
+        "https://www.jxew.net/zyxz/gkzt/2457.html"
+      ],
+      "backupName": "jxew.net",
+      "backupStatus": [
+        200
+      ],
+      "note": "主链与备用源 jxew.net 同题号题干一致"
+    },
+    {
+      "id": "gk-2023-xkb2-chinese",
+      "examSystem": "gaokao",
+      "subject": "语文",
+      "year": 2023,
+      "paperName": "新课标 II 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2023-xinkebiao-ii-chinese.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T00:08:32Z",
+      "httpStatus": 200,
+      "verified": "双源",
+      "verifiedBy": [
+        "1",
+        "12",
+        "23"
+      ],
+      "verifiedAt": "2026-12-08T00:07:24Z",
+      "spotCheck": {
+        "result": "pass",
+        "method": "标题与卷别一致 + 3 题题干在页命中 + 与备用源比对",
+        "samples": [
+          {
+            "q": "1",
+            "head": "下列对材料相关内容的理解和分析，正确的一"
+          },
+          {
+            "q": "12",
+            "head": "下列对材料有关内容的概述，不正确的一项是"
+          },
+          {
+            "q": "23",
+            "head": "阅读下面的材料，根据要求写作。"
+          }
+        ],
+        "crossSourceHits": 3,
+        "lastRun": {
+          "at": "2026-12-08T00:08:32Z",
+          "hit": 3,
+          "total": 3,
+          "verdict": "pass"
+        }
+      },
+      "backupUrls": [
+        "https://www.jxew.net/zyxz/gkzt/2458.html"
+      ],
+      "backupName": "jxew.net",
+      "backupStatus": [
+        200
+      ],
+      "note": "主链与备用源 jxew.net 同题号题干一致"
+    },
+    {
+      "id": "gk-2023-jia-chinese",
+      "examSystem": "gaokao",
+      "subject": "语文",
+      "year": 2023,
+      "paperName": "全国甲卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2023-quanguo-jia-chinese.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T00:08:32Z",
+      "httpStatus": 200,
+      "verified": "双源",
+      "verifiedBy": [
+        "1",
+        "12",
+        "22"
+      ],
+      "verifiedAt": "2026-12-08T00:07:24Z",
+      "spotCheck": {
+        "result": "pass",
+        "method": "标题与卷别一致 + 3 题题干在页命中 + 与备用源比对",
+        "samples": [
+          {
+            "q": "1",
+            "head": "下列关于原文内容的理解和分析，正确的一项"
+          },
+          {
+            "q": "12",
+            "head": "下列对原文有关内容的概述，不正确的一项是"
+          },
+          {
+            "q": "22",
+            "head": "阅读下面的材料，根据要求写作。"
+          }
+        ],
+        "crossSourceHits": 3,
+        "lastRun": {
+          "at": "2026-12-08T00:08:32Z",
+          "hit": 3,
+          "total": 3,
+          "verdict": "pass"
+        }
+      },
+      "backupUrls": [
+        "https://www.jxew.net/zyxz/gkzt/2460.html"
+      ],
+      "backupName": "jxew.net",
+      "backupStatus": [
+        200
+      ],
+      "note": "主链与备用源 jxew.net 同题号题干一致"
+    },
+    {
+      "id": "gk-2023-yi-chinese",
+      "examSystem": "gaokao",
+      "subject": "语文",
+      "year": 2023,
+      "paperName": "全国乙卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2023-quanguo-yi-chinese.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T00:08:32Z",
+      "httpStatus": 200,
+      "verified": "双源",
+      "verifiedBy": [
+        "1",
+        "12",
+        "22"
+      ],
+      "verifiedAt": "2026-12-08T00:07:24Z",
+      "spotCheck": {
+        "result": "pass",
+        "method": "标题与卷别一致 + 3 题题干在页命中 + 与备用源比对",
+        "samples": [
+          {
+            "q": "1",
+            "head": "下列关于原文内容的理解和分析，不正确的一"
+          },
+          {
+            "q": "12",
+            "head": "下列对原文有关内容的概述，不正确的一项是"
+          },
+          {
+            "q": "22",
+            "head": "阅读下面的材料，根据要求写作。"
+          }
+        ],
+        "crossSourceHits": 3,
+        "lastRun": {
+          "at": "2026-12-08T00:08:32Z",
+          "hit": 3,
+          "total": 3,
+          "verdict": "pass"
+        }
+      },
+      "backupUrls": [
+        "https://www.jxew.net/zyxz/gkzt/2461.html"
+      ],
+      "backupName": "jxew.net",
+      "backupStatus": [
+        200
+      ],
+      "note": "主链与备用源 jxew.net 同题号题干一致"
+    },
+    {
+      "id": "gk-2022-jia-chinese",
+      "examSystem": "gaokao",
+      "subject": "语文",
+      "year": 2022,
+      "paperName": "全国甲卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2022-quanguo-jia-chinese.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T00:08:32Z",
+      "httpStatus": 200,
+      "verified": "双源",
+      "verifiedBy": [
+        "1",
+        "12",
+        "22"
+      ],
+      "verifiedAt": "2026-12-08T00:07:24Z",
+      "spotCheck": {
+        "result": "pass",
+        "method": "标题与卷别一致 + 3 题题干在页命中 + 与备用源比对",
+        "samples": [
+          {
+            "q": "1",
+            "head": "下列关于原文内容的理解和分析，正确的一项"
+          },
+          {
+            "q": "12",
+            "head": "下列对原文有关内容的概述，不正确的一项是"
+          },
+          {
+            "q": "22",
+            "head": "阅读下面的材料，根据要求写作。《红楼梦》"
+          }
+        ],
+        "crossSourceHits": 2,
+        "lastRun": {
+          "at": "2026-12-08T00:08:32Z",
+          "hit": 3,
+          "total": 3,
+          "verdict": "pass"
+        }
+      },
+      "backupUrls": [
+        "https://www.jxew.net/zyxz/gkzt/1887.html"
+      ],
+      "backupName": "jxew.net",
+      "backupStatus": [
+        200
+      ],
+      "note": "主链与备用源 jxew.net 部分一致（2/3）"
+    },
+    {
+      "id": "gk-2022-xkb1-chinese",
+      "examSystem": "gaokao",
+      "subject": "语文",
+      "year": 2022,
+      "paperName": "新课标 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2022-xinkebiao-i-chinese.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T00:08:32Z",
+      "httpStatus": 200,
+      "verified": "双源",
+      "verifiedBy": [
+        "1",
+        "12",
+        "23"
+      ],
+      "verifiedAt": "2026-12-08T00:07:24Z",
+      "spotCheck": {
+        "result": "pass",
+        "method": "标题与卷别一致 + 3 题题干在页命中 + 与备用源比对",
+        "samples": [
+          {
+            "q": "1",
+            "head": "下列对材料相关内容的理解和分析，不正确的"
+          },
+          {
+            "q": "12",
+            "head": "下列对原文有关内容的概述，不正确的一项是"
+          },
+          {
+            "q": "23",
+            "head": "阅读下面的材料，根据要求写作。"
+          }
+        ],
+        "crossSourceHits": 3,
+        "lastRun": {
+          "at": "2026-12-08T00:08:32Z",
+          "hit": 3,
+          "total": 3,
+          "verdict": "pass"
+        }
+      },
+      "backupUrls": [
+        "https://www.jxew.net/zyxz/gkzt/1877.html"
+      ],
+      "backupName": "jxew.net",
+      "backupStatus": [
+        200
+      ],
+      "note": "主链与备用源 jxew.net 同题号题干一致"
+    },
+    {
+      "id": "gk-2022-xkb2-chinese",
+      "examSystem": "gaokao",
+      "subject": "语文",
+      "year": 2022,
+      "paperName": "新课标 II 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2022-xinkebiao-ii-chinese.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T00:08:32Z",
+      "httpStatus": 200,
+      "verified": "双源",
+      "verifiedBy": [
+        "1",
+        "12",
+        "23"
+      ],
+      "verifiedAt": "2026-12-08T00:07:24Z",
+      "spotCheck": {
+        "result": "pass",
+        "method": "标题与卷别一致 + 3 题题干在页命中 + 与备用源比对",
+        "samples": [
+          {
+            "q": "1",
+            "head": "下列对材料相关内容的梳理，正确的一项是（"
+          },
+          {
+            "q": "12",
+            "head": "下列对原文有关内容的概述，不正确的一项是"
+          },
+          {
+            "q": "23",
+            "head": "阅读下面的材料，根据要求写作。"
+          }
+        ],
+        "crossSourceHits": 3,
+        "lastRun": {
+          "at": "2026-12-08T00:08:32Z",
+          "hit": 3,
+          "total": 3,
+          "verdict": "pass"
+        }
+      },
+      "backupUrls": [
+        "https://www.jxew.net/zyxz/gkzt/1994.html"
+      ],
+      "backupName": "jxew.net",
+      "backupStatus": [
+        200
+      ],
+      "note": "主链与备用源 jxew.net 同题号题干一致"
+    },
+    {
+      "id": "gk-2021-yi-chinese",
+      "examSystem": "gaokao",
+      "subject": "语文",
+      "year": 2021,
+      "paperName": "全国乙卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2021-quanguo-yi-chinese.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T00:08:32Z",
+      "httpStatus": 200,
+      "verified": "双源",
+      "verifiedBy": [
+        "1",
+        "12",
+        "22"
+      ],
+      "verifiedAt": "2026-12-08T00:07:24Z",
+      "spotCheck": {
+        "result": "pass",
+        "method": "标题与卷别一致 + 3 题题干在页命中 + 与备用源比对",
+        "samples": [
+          {
+            "q": "1",
+            "head": "下列关于原文内容的理解和分析，不正确的一"
+          },
+          {
+            "q": "12",
+            "head": "下列对原文有关内容的概述，不正确的一项是"
+          },
+          {
+            "q": "22",
+            "head": "阅读下面的材料，根据要求写作。"
+          }
+        ],
+        "crossSourceHits": 3,
+        "lastRun": {
+          "at": "2026-12-08T00:08:32Z",
+          "hit": 3,
+          "total": 3,
+          "verdict": "pass"
+        }
+      },
+      "backupUrls": [
+        "https://www.jxew.net/zyxz/gkzt/1667.html"
+      ],
+      "backupName": "jxew.net",
+      "backupStatus": [
+        200
+      ],
+      "note": "主链与备用源 jxew.net 同题号题干一致"
+    },
+    {
+      "id": "gk-2021-jia-chinese",
+      "examSystem": "gaokao",
+      "subject": "语文",
+      "year": 2021,
+      "paperName": "全国甲卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2021-quanguo-jia-chinese.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T00:08:32Z",
+      "httpStatus": 200,
+      "verified": "双源",
+      "verifiedBy": [
+        "1",
+        "10",
+        "22"
+      ],
+      "verifiedAt": "2026-12-08T00:07:24Z",
+      "spotCheck": {
+        "result": "pass",
+        "method": "标题与卷别一致 + 3 题题干在页命中 + 与备用源比对",
+        "samples": [
+          {
+            "q": "1",
+            "head": "下列关于原文内容的理解和分析，不正确的一"
+          },
+          {
+            "q": "10",
+            "head": "下列对文中画波浪线部分的断句，正确的一项"
+          },
+          {
+            "q": "22",
+            "head": "阅读下面材料，按要求作文。"
+          }
+        ],
+        "crossSourceHits": 2,
+        "lastRun": {
+          "at": "2026-12-08T00:08:32Z",
+          "hit": 3,
+          "total": 3,
+          "verdict": "pass"
+        }
+      },
+      "backupUrls": [
+        "https://www.jxew.net/zyxz/gkzt/1668.html"
+      ],
+      "backupName": "jxew.net",
+      "backupStatus": [
+        200
+      ],
+      "note": "主链与备用源 jxew.net 部分一致（2/3）"
+    },
+    {
+      "id": "gk-2021-xkb2-chinese",
+      "examSystem": "gaokao",
+      "subject": "语文",
+      "year": 2021,
+      "paperName": "新课标 II 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2021-xinkebiao-ii-chinese.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T00:08:32Z",
+      "httpStatus": 200,
+      "verified": "双源",
+      "verifiedBy": [
+        "1",
+        "6",
+        "23"
+      ],
+      "verifiedAt": "2026-12-08T00:07:24Z",
+      "spotCheck": {
+        "result": "pass",
+        "method": "标题与卷别一致 + 3 题题干在页命中 + 与备用源比对",
+        "samples": [
+          {
+            "q": "1",
+            "head": "下列对原文内容的理解和分析，正确的一项是"
+          },
+          {
+            "q": "6",
+            "head": "下列对文本一相关内容和艺术特色的分析鉴赏"
+          },
+          {
+            "q": "23",
+            "head": "阅读下面的材料，根据要求写作。"
+          }
+        ],
+        "crossSourceHits": 3,
+        "lastRun": {
+          "at": "2026-12-08T00:08:32Z",
+          "hit": 3,
+          "total": 3,
+          "verdict": "pass"
+        }
+      },
+      "backupUrls": [
+        "https://www.jxew.net/zyxz/gkzt/1666.html"
+      ],
+      "backupName": "jxew.net",
+      "backupStatus": [
+        200
+      ],
+      "note": "主链与备用源 jxew.net 同题号题干一致"
+    },
+    {
+      "id": "gk-2021-xkb1-chinese",
+      "examSystem": "gaokao",
+      "subject": "语文",
+      "year": 2021,
+      "paperName": "新课标 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2021-xinkebiao-i-chinese.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T00:08:32Z",
+      "httpStatus": 200,
+      "verified": "双源",
+      "verifiedBy": [
+        "1",
+        "12",
+        "23"
+      ],
+      "verifiedAt": "2026-12-08T00:07:24Z",
+      "spotCheck": {
+        "result": "pass",
+        "method": "标题与卷别一致 + 3 题题干在页命中 + 与备用源比对",
+        "samples": [
+          {
+            "q": "1",
+            "head": "下列对材料相关内容的理解和分析，不正确的"
+          },
+          {
+            "q": "12",
+            "head": "下列对原文有关内容的概述，不正确的一项是"
+          },
+          {
+            "q": "23",
+            "head": "1917年4月，毛泽东在《新青年》发表《"
+          }
+        ],
+        "crossSourceHits": 3,
+        "lastRun": {
+          "at": "2026-12-08T00:08:32Z",
+          "hit": 3,
+          "total": 3,
+          "verdict": "pass"
+        }
+      },
+      "backupUrls": [
+        "https://www.jxew.net/zyxz/gkzt/1665.html"
+      ],
+      "backupName": "jxew.net",
+      "backupStatus": [
+        200
+      ],
+      "note": "主链与备用源 jxew.net 同题号题干一致"
+    },
+    {
+      "id": "gk-2024-xkb1-math",
+      "examSystem": "gaokao",
+      "subject": "数学",
+      "year": 2024,
+      "paperName": "新课标 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2024-xinkebiao-i-math-32369.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T00:08:32Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "10",
+        "19"
+      ],
+      "verifiedAt": "2026-12-08T00:03:26Z",
+      "spotCheck": {
+        "result": "pass",
+        "method": "标题与卷别一致 + 3 题题干在页命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "已知集合 $A=\\left\\{x \\mi"
+          },
+          {
+            "q": "10",
+            "head": "设函数 $f ( x ) = ( x -"
+          },
+          {
+            "q": "19",
+            "head": "设 $m$ 为正整数，数列 $a_{1}"
+          }
+        ],
+        "crossSourceHits": 0,
+        "lastRun": {
+          "at": "2026-12-08T00:08:32Z",
+          "hit": 3,
+          "total": 3,
+          "verdict": "pass"
+        }
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "单源；页面标题自述卷别，抽查题题干可在页复核"
+    },
+    {
+      "id": "gk-2024-xkb2-math",
+      "examSystem": "gaokao",
+      "subject": "数学",
+      "year": 2024,
+      "paperName": "新课标 II 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2024-xinkebiao-ii-math-01133.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T00:08:32Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "10",
+        "19"
+      ],
+      "verifiedAt": "2026-12-08T00:03:26Z",
+      "spotCheck": {
+        "result": "pass",
+        "method": "标题与卷别一致 + 3 题题干在页命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "已知 $z=-1-\\mathrm{i}$"
+          },
+          {
+            "q": "10",
+            "head": "抛物线 $C\\colon y^{2}=4"
+          },
+          {
+            "q": "19",
+            "head": "已知双曲线 $C: x^2 - y^2 "
+          }
+        ],
+        "crossSourceHits": 0,
+        "lastRun": {
+          "at": "2026-12-08T00:08:32Z",
+          "hit": 3,
+          "total": 3,
+          "verdict": "pass"
+        }
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "单源；页面标题自述卷别，抽查题题干可在页复核"
+    },
+    {
+      "id": "gk-2024-jia-limath",
+      "examSystem": "gaokao",
+      "subject": "数学",
+      "year": 2024,
+      "paperName": "全国甲卷（理科数学）",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2024-quanguo-jia-li-math.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T00:08:32Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "12",
+        "23"
+      ],
+      "verifiedAt": "2026-12-08T00:03:26Z",
+      "spotCheck": {
+        "result": "pass",
+        "method": "标题与卷别一致 + 3 题题干在页命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "设 $z=5+\\mathrm{i}$ ，"
+          },
+          {
+            "q": "12",
+            "head": "已知 $b$ 是 $a, c$ 的等差中"
+          },
+          {
+            "q": "23",
+            "head": "实数 $a, b$ 满足 $a+b \\g"
+          }
+        ],
+        "crossSourceHits": 0,
+        "lastRun": {
+          "at": "2026-12-08T00:08:32Z",
+          "hit": 3,
+          "total": 3,
+          "verdict": "pass"
+        }
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "单源；页面标题自述卷别，抽查题题干可在页复核"
+    },
+    {
+      "id": "gk-2024-xkb1-physics",
+      "examSystem": "gaokao",
+      "subject": "物理",
+      "year": 2024,
+      "paperName": "新课标 I 卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://gaokaohub.com/paper/2024-xinkebiao-i-physics.html",
+      "sourceName": "GaokaoHub",
+      "checkedAt": "2026-12-08T00:08:32Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "7",
+        "13"
+      ],
+      "verifiedAt": "2026-12-08T00:03:26Z",
+      "spotCheck": {
+        "result": "pass",
+        "method": "标题与卷别一致 + 3 题题干在页命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "一质点做直线运动，下列描述其位移 $x$"
+          },
+          {
+            "q": "7",
+            "head": "电动汽车制动时可利用车轮转动将其动能转换"
+          },
+          {
+            "q": "13",
+            "head": "一质量为 $m$ 、电荷量为 $q(q>"
+          }
+        ],
+        "crossSourceHits": 0,
+        "lastRun": {
+          "at": "2026-12-08T00:08:32Z",
+          "hit": 3,
+          "total": 3,
+          "verdict": "pass"
+        }
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "单源；页面标题自述卷别，抽查题题干可在页复核"
+    },
+    {
+      "id": "ig-0625-31-on25",
+      "examSystem": "igcse",
+      "subject": "物理 0625",
+      "year": 2025,
+      "paperName": "0625/31 Paper 3 Theory (Core)",
+      "totalScore": 80,
+      "durationMin": 75,
+      "sourceUrl": "https://dynamicpapers.com/paper/2015/09/0625_w25_qp_31",
+      "sourceName": "Dynamic Papers（dynamicpapers.com）",
+      "checkedAt": "2026-12-08T00:08:32Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "4",
+        "7"
+      ],
+      "verifiedAt": "2026-12-08T00:03:26Z",
+      "spotCheck": {
+        "result": "pass",
+        "method": "标题与卷别一致 + 3 题题干在页命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "Fig. 1.1 shows the d"
+          },
+          {
+            "q": "4",
+            "head": "Fig. 4.1 shows a stu"
+          },
+          {
+            "q": "7",
+            "head": "(a) A student has si"
+          }
+        ],
+        "crossSourceHits": 0,
+        "lastRun": {
+          "at": "2026-12-08T00:08:32Z",
+          "hit": 3,
+          "total": 3,
+          "verdict": "pass"
+        }
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "单源；页面标题自述卷别，抽查题题干可在页复核"
+    },
+    {
+      "id": "ig-0625-32-on24",
+      "examSystem": "igcse",
+      "subject": "物理 0625",
+      "year": 2024,
+      "paperName": "0625/32 Paper 3 Theory (Core)",
+      "totalScore": 80,
+      "durationMin": 75,
+      "sourceUrl": "https://dynamicpapers.com/paper/2015/09/0625_w24_qp_32",
+      "sourceName": "Dynamic Papers（dynamicpapers.com）",
+      "checkedAt": "2026-12-08T00:08:32Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "4",
+        "7"
+      ],
+      "verifiedAt": "2026-12-08T00:03:26Z",
+      "spotCheck": {
+        "result": "pass",
+        "method": "标题与卷别一致 + 3 题题干在页命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "Fig. 1.1 shows the d"
+          },
+          {
+            "q": "4",
+            "head": "(a) Energy stored in"
+          },
+          {
+            "q": "7",
+            "head": "(a) The direction of"
+          }
+        ],
+        "crossSourceHits": 0,
+        "lastRun": {
+          "at": "2026-12-08T00:08:32Z",
+          "hit": 3,
+          "total": 3,
+          "verdict": "pass"
+        }
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "单源；页面标题自述卷别，抽查题题干可在页复核"
+    },
+    {
+      "id": "al-9709-32-on24",
+      "examSystem": "alevel",
+      "subject": "数学 9709",
+      "year": 2024,
+      "paperName": "9709/32 Paper 3 Pure Mathematics 3",
+      "totalScore": 75,
+      "durationMin": 110,
+      "sourceUrl": "https://dynamicpapers.com/paper/2015/09/9709_w24_qp_32",
+      "sourceName": "Dynamic Papers（dynamicpapers.com）",
+      "checkedAt": "2026-12-08T00:08:32Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "5",
+        "9"
+      ],
+      "verifiedAt": "2026-12-08T00:03:26Z",
+      "spotCheck": {
+        "result": "pass",
+        "method": "标题与卷别一致 + 3 题题干在页命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "Expand (9 - 3x) 2 in"
+          },
+          {
+            "q": "5",
+            "head": "(a) The complex numb"
+          },
+          {
+            "q": "9",
+            "head": "With respect to the "
+          }
+        ],
+        "crossSourceHits": 0,
+        "lastRun": {
+          "at": "2026-12-08T00:08:32Z",
+          "hit": 3,
+          "total": 3,
+          "verdict": "pass"
+        }
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "单源；页面标题自述卷别，抽查题题干可在页复核"
+    },
+    {
+      "id": "al-9709-52-on24",
+      "examSystem": "alevel",
+      "subject": "数学 9709",
+      "year": 2024,
+      "paperName": "9709/52 Paper 5 Probability & Statistics 2",
+      "totalScore": 50,
+      "durationMin": 75,
+      "sourceUrl": "https://dynamicpapers.com/paper/2015/09/9709_w24_qp_52",
+      "sourceName": "Dynamic Papers（dynamicpapers.com）",
+      "checkedAt": "2026-12-08T00:08:32Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "4",
+        "7"
+      ],
+      "verifiedAt": "2026-12-08T00:03:26Z",
+      "spotCheck": {
+        "result": "pass",
+        "method": "标题与卷别一致 + 3 题题干在页命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "At a college, the st"
+          },
+          {
+            "q": "4",
+            "head": "The heights, in metr"
+          },
+          {
+            "q": "7",
+            "head": "In a game, players a"
+          }
+        ],
+        "crossSourceHits": 0,
+        "lastRun": {
+          "at": "2026-12-08T00:08:32Z",
+          "hit": 3,
+          "total": 3,
+          "verdict": "pass"
+        }
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "单源；页面标题自述卷别，抽查题题干可在页复核"
+    },
+    {
+      "id": "al-9702-42-on24",
+      "examSystem": "alevel",
+      "subject": "物理 9702",
+      "year": 2024,
+      "paperName": "9702/42 Paper 4 A Level Structured Questions",
+      "totalScore": 100,
+      "durationMin": null,
+      "sourceUrl": "https://dynamicpapers.com/paper/2015/09/9702_w24_qp_42",
+      "sourceName": "Dynamic Papers（dynamicpapers.com）",
+      "checkedAt": "2026-12-08T00:08:32Z",
+      "httpStatus": 200,
+      "verified": "单源",
+      "verifiedBy": [
+        "1",
+        "3",
+        "5"
+      ],
+      "verifiedAt": "2026-12-08T00:03:26Z",
+      "spotCheck": {
+        "result": "pass",
+        "method": "标题与卷别一致 + 3 题题干在页命中（单源）",
+        "samples": [
+          {
+            "q": "1",
+            "head": "A metal wheel consis"
+          },
+          {
+            "q": "3",
+            "head": "(a) Define specific "
+          },
+          {
+            "q": "5",
+            "head": "Fig. 5.1 shows a pen"
+          }
+        ],
+        "crossSourceHits": 0,
+        "lastRun": {
+          "at": "2026-12-08T00:08:32Z",
+          "hit": 3,
+          "total": 3,
+          "verdict": "pass"
+        }
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "单源；页面标题自述卷别，抽查题题干可在页复核"
+    },
+    {
+      "id": "zk-2024-shanxi-chinese",
+      "examSystem": "zhongkao",
+      "subject": "语文",
+      "year": 2024,
+      "paperName": "山西省卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://www.zujuan.com/paper/view-5330880.shtml",
+      "sourceName": "在线组卷（zujuan.com）",
+      "checkedAt": "2026-12-08T00:08:32Z",
+      "httpStatus": 200,
+      "verified": "未核验",
+      "verifiedBy": [],
+      "verifiedAt": "2026-12-08T00:03:26Z",
+      "spotCheck": {
+        "result": "fail",
+        "method": "未通过核验",
+        "samples": [],
+        "lastRun": {
+          "at": "2026-12-08T00:08:32Z",
+          "hit": 0,
+          "total": 0,
+          "verdict": "unverified"
+        }
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "组卷页混卷：第 9 题标注「2025九上·普宁开学考」，整卷不是 2024 山西卷，判未核验"
+    },
+    {
+      "id": "zk-2024-guangdong-chinese",
+      "examSystem": "zhongkao",
+      "subject": "语文",
+      "year": 2024,
+      "paperName": "广东省卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://www.zujuan.com/paper/view-5342504.shtml",
+      "sourceName": "在线组卷（zujuan.com）",
+      "checkedAt": "2026-12-08T00:08:32Z",
+      "httpStatus": 200,
+      "verified": "未核验",
+      "verifiedBy": [],
+      "verifiedAt": "2026-12-08T00:03:26Z",
+      "spotCheck": {
+        "result": "fail",
+        "method": "未通过核验",
+        "samples": [],
+        "lastRun": {
+          "at": "2026-12-08T00:08:32Z",
+          "hit": 0,
+          "total": 0,
+          "verdict": "unverified"
+        }
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "组卷页混卷：第 8 题标注「2025·潮阳模拟」，整卷不是 2024 广东卷，判未核验"
+    },
+    {
+      "id": "zk-2024-mudanjiang-math",
+      "examSystem": "zhongkao",
+      "subject": "数学",
+      "year": 2024,
+      "paperName": "黑龙江省牡丹江市卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://www.zujuan.com/paper/view-5344634.shtml",
+      "sourceName": "在线组卷（zujuan.com）",
+      "checkedAt": "2026-12-08T00:08:32Z",
+      "httpStatus": 200,
+      "verified": "未核验",
+      "verifiedBy": [],
+      "verifiedAt": "2026-12-08T00:03:26Z",
+      "spotCheck": {
+        "result": "fail",
+        "method": "未通过核验",
+        "samples": [],
+        "lastRun": {
+          "at": "2026-12-08T00:08:32Z",
+          "hit": 0,
+          "total": 0,
+          "verdict": "unverified"
+        }
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "组卷页混卷：第 4 题标注「2026九上·扶绥期末」，整卷不是 2024 牡丹江卷"
+    },
+    {
+      "id": "zk-2024-qiqihar-math",
+      "examSystem": "zhongkao",
+      "subject": "数学",
+      "year": 2024,
+      "paperName": "黑龙江省齐齐哈尔市卷",
+      "totalScore": 30,
+      "durationMin": null,
+      "sourceUrl": "https://www.zujuan.com/paper/view-5341599.shtml",
+      "sourceName": "在线组卷（zujuan.com）",
+      "checkedAt": "2026-12-08T00:08:32Z",
+      "httpStatus": 200,
+      "verified": "未核验",
+      "verifiedBy": [],
+      "verifiedAt": "2026-12-08T00:03:26Z",
+      "spotCheck": {
+        "result": "fail",
+        "method": "未通过核验",
+        "samples": [],
+        "lastRun": {
+          "at": "2026-12-08T00:08:32Z",
+          "hit": 0,
+          "total": 0,
+          "verdict": "unverified"
+        }
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "组卷页混卷：第 1 题标注「2026九下·义乌月考」，整卷不是 2024 齐齐哈尔卷"
+    },
+    {
+      "id": "zk-2024-guizhou-math",
+      "examSystem": "zhongkao",
+      "subject": "数学",
+      "year": 2024,
+      "paperName": "贵州省卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://tiku.zujuan.com/map/paper-5333921.shtml",
+      "sourceName": "在线组卷（zujuan.com）",
+      "checkedAt": "2026-12-08T00:08:32Z",
+      "httpStatus": 200,
+      "verified": "未核验",
+      "verifiedBy": [],
+      "verifiedAt": "2026-12-08T00:03:26Z",
+      "spotCheck": {
+        "result": "fail",
+        "method": "未通过核验",
+        "samples": [],
+        "lastRun": {
+          "at": "2026-12-08T00:08:32Z",
+          "hit": 0,
+          "total": 0,
+          "verdict": "unverified"
+        }
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "抓到的 HTML 里抽不出「题号+题干」（正文靠前端渲染），看不到题就没法题级核验"
+    },
+    {
+      "id": "zk-2024-hebei-math",
+      "examSystem": "zhongkao",
+      "subject": "数学",
+      "year": 2024,
+      "paperName": "河北省卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://zujuan.21cnjy.com/paper/view/5333538",
+      "sourceName": "二一组卷网（21cnjy）",
+      "checkedAt": "2026-12-08T00:08:32Z",
+      "httpStatus": 200,
+      "verified": "未核验",
+      "verifiedBy": [],
+      "verifiedAt": "2026-12-08T00:03:26Z",
+      "spotCheck": {
+        "result": "fail",
+        "method": "未通过核验",
+        "samples": [],
+        "lastRun": {
+          "at": "2026-12-08T00:08:32Z",
+          "hit": 0,
+          "total": 0,
+          "verdict": "unverified"
+        }
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "抓到的 HTML 里抽不出「题号+题干」（正文靠前端渲染），看不到题就没法题级核验"
+    },
+    {
+      "id": "zk-2024-guangan-chinese",
+      "examSystem": "zhongkao",
+      "subject": "语文",
+      "year": 2024,
+      "paperName": "四川省广安市卷",
+      "totalScore": null,
+      "durationMin": null,
+      "sourceUrl": "https://www.zujuan.com/paper/view-5320664.shtml",
+      "sourceName": "在线组卷（zujuan.com）",
+      "checkedAt": "2026-12-08T00:08:32Z",
+      "httpStatus": 200,
+      "verified": "未核验",
+      "verifiedBy": [],
+      "verifiedAt": "2026-12-08T00:05:24Z",
+      "spotCheck": {
+        "result": "fail",
+        "method": "未通过核验",
+        "samples": [],
+        "lastRun": {
+          "at": "2026-12-08T00:08:32Z",
+          "hit": 0,
+          "total": 0,
+          "verdict": "unverified"
+        }
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "组卷页把整卷拆成「1. 选择题 → (1)(2)…」的容器结构，题号对不上整卷；同批组卷页已证实会混入他卷题目，本批不纳入"
+    },
+    {
+      "id": "ig-0620-42-mj23",
+      "examSystem": "igcse",
+      "subject": "化学 0620",
+      "year": 2023,
+      "paperName": "0620/42 Paper 4 Theory (Extended)",
+      "totalScore": 80,
+      "durationMin": 75,
+      "sourceUrl": "https://dynamicpapers.com/paper/2015/09/0620_s23_qp_42",
+      "sourceName": "Dynamic Papers（dynamicpapers.com）",
+      "checkedAt": "2026-12-08T00:08:32Z",
+      "httpStatus": 200,
+      "verified": "未核验",
+      "verifiedBy": [],
+      "verifiedAt": "2026-12-08T00:03:26Z",
+      "spotCheck": {
+        "result": "fail",
+        "method": "未通过核验",
+        "samples": [],
+        "lastRun": {
+          "at": "2026-12-08T00:08:32Z",
+          "hit": 0,
+          "total": 0,
+          "verdict": "unverified"
+        }
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "该页 PDF 没有可检索的文本层，抓不到题干，无法做 3 题抽查"
+    },
+    {
+      "id": "al-9701-22-on24",
+      "examSystem": "alevel",
+      "subject": "化学 9701",
+      "year": 2024,
+      "paperName": "9701/22 Paper 2 AS Structured Questions",
+      "totalScore": 60,
+      "durationMin": 75,
+      "sourceUrl": "https://dynamicpapers.com/paper/2015/09/9701_w24_qp_22",
+      "sourceName": "Dynamic Papers（dynamicpapers.com）",
+      "checkedAt": "2026-12-08T00:08:32Z",
+      "httpStatus": 200,
+      "verified": "未核验",
+      "verifiedBy": [],
+      "verifiedAt": "2026-12-08T00:03:26Z",
+      "spotCheck": {
+        "result": "fail",
+        "method": "未通过核验",
+        "samples": [],
+        "lastRun": {
+          "at": "2026-12-08T00:08:32Z",
+          "hit": 0,
+          "total": 0,
+          "verdict": "unverified"
+        }
+      },
+      "backupUrls": [],
+      "backupName": "",
+      "backupStatus": [],
+      "note": "只抽到 1 道可核对题干（其余是表格碎片），凑不出 3 题"
+    }
+  ],
+  "checkedAt": "2026-12-08T00:08:32Z"
+}

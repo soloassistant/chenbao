@@ -1958,6 +1958,41 @@ const zh = {
 'flow.node.ledger': "账本",
 'flow.node.ledgerImport': "导入账单",
 'flow.node.report': "我的报告",
+
+  /* ---- 真题索引（外链索引页 pages/realpapers，2026-12-08）----
+     这一页只带路、不存正文：凡是「满分/时长」取不到就写「未标注」，所以文案里
+     只有 title / openLabel 这类界面词，没有一处替用户断言卷面规格。 */
+  'rp.title': '真题索引',
+  'rp.noticeTitle': '原卷在站外，本站不保存正文',
+  'rp.noticeBody': '这里只负责带你去原卷所在页面。题干、答案与评分标准一律不存本地，也不提供站内下载。',
+  'rp.allYears': '全部年份',
+  'rp.allSubjects': '全部科目',
+  'rp.yearChip': '{y} 年',
+  'rp.total': '共 {n} 条已核验',
+  'rp.unknown': '未标注',
+  'rp.score': '{n} 分',
+  'rp.duration': '{n} 分钟',
+  'rp.dual': '双源核验',
+  'rp.single': '单源核验',
+  'rp.spot': '抽查第 {q} 题，题干可在原页核对（{at}）',
+  'rp.backup': '备用：{name}',
+  'rp.openLabel': '打开原卷',
+  'rp.openBackup': '打开备用链接',
+  'rp.openFailed': '打开失败：链接不可用',
+  'rp.openCopied': '链接已复制，请粘贴到浏览器打开',
+  'rp.empty': '当前筛选没有已核验的真题',
+  'rp.emptyHint': '换个年份或科目试试',
+  'rp.emptyAll': '还没有通过核验的真题条目',
+  'rp.emptyAllHint': '核验不过的链接一律不进列表，以免点开发现不是那份卷',
+  'rp.excludedTitle': '未通过核验 / 链接失效（{n} 条）',
+  'rp.excludedNote': '这些链接不进正常列表：页面看不到题干、页面混入了别的卷子的题，或者链接本身打不开。',
+  'rp.badDead': '链接失效',
+  'rp.badUnverified': '未核验',
+  'rp.httpStatus': 'HTTP {code}',
+  'rp.openAnyway': '仍然打开（自行判断）',
+  'rp.useBackup': '主链失效，可用备用链接',
+  'rp.buildNote': '索引里只有链接与核验痕迹：不存题干、不存答案、不存评分标准，也没有站内下载。',
+  'rp.builtAt': '索引生成于 {at}，每次校验都会回写 HTTP 状态。',
 };
 
 /* ---------------- 英文词典按需加载（2026-11-19 首屏字节） ---------------- */
