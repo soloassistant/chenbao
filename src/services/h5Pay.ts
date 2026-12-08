@@ -101,6 +101,10 @@ export async function createH5Order(planId: string, ownerId: string): Promise<H5
       10000
     );
     if (res === 'timeout') return { state: 'timeout' };
+    // 503 = 网关在、但商户参数/账本没配好（网关 index.mjs 的 unconfigured /
+    // ledger-unavailable / unconfigured-claim）。这与 claimH5Order 的处理一致：
+    // 如实归为「未开通」，而不是让用户看到「支付服务暂时不可用」（P2-3）。
+    if (res.status === 503) return { state: 'unconfigured', detail: `HTTP ${res.status}` };
     if (!res.ok) return { state: 'gateway-error', detail: `HTTP ${res.status}` };
     const body = (await res.json()) as { orderId?: string; payUrl?: string };
     if (!body || !body.orderId || !body.payUrl) {
@@ -161,6 +165,7 @@ export interface H5PayClaim {
 export type H5ClaimResult =
   | { state: 'ok'; claim: H5PayClaim }
   | { state: 'not-paid' } // 上游还没确认收款：页面显示「待确认」，不催不谎报
+  | { state: 'legacy-order' } // 老账本缺 owner 绑定：签不出有效凭证，只能按订单号人工核
   | { state: 'unconfigured' }
   | { state: 'no-session' }
   | { state: 'timeout' }
@@ -179,7 +184,20 @@ export async function claimH5Order(orderId: string): Promise<H5ClaimResult> {
       8000
     );
     if (res === 'timeout') return { state: 'timeout' };
-    if (res.status === 409) return { state: 'not-paid' };
+    if (res.status === 409) {
+      // 409 有两个意思（网关 index.mjs:394 / :399），不能合并成一个「拿不到凭证」：
+      //   not-paid     —— 上游还没确认到账（页面：待确认，可稍后再核）
+      //   legacy-order —— 老账本缺 owner 绑定，签不出有效凭证（页面：凭订单号人工开通）
+      // 读不出 body 时按 not-paid 处理（更保守：不宣称"老订单"，也不宣称失败原因）。
+      let code = '';
+      try {
+        const body = (await res.json()) as { error?: string };
+        code = String(body?.error || '');
+      } catch {
+        /* body 不是 JSON：按 not-paid 处理 */
+      }
+      return code === 'legacy-order' ? { state: 'legacy-order' } : { state: 'not-paid' };
+    }
     if (res.status === 503) return { state: 'unconfigured' };
     if (!res.ok) return { state: 'gateway-error', detail: `HTTP ${res.status}` };
     const body = (await res.json()) as Partial<H5PayClaim>;
