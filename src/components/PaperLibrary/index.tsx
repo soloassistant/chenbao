@@ -20,6 +20,7 @@ import { PAPER_BOARDS, PAPERS_SOURCE, groupUnits, totalPapers, type SessionRow }
 import { bindingForSubject, bindingForUnit, type PaperExamBinding } from '@/data/paperExamMap';
 import { hasPaperStructure } from '@/services/paperExam';
 import { downloadPaperToDevice } from '@/services/paperCache';
+import { paperAssetFileName, resolvePaperUrl } from '@/services/paperAssets';
 import PaperReader, { type PaperReaderPaper } from '@/components/PaperReader';
 import type { Board, Level } from '@/types/questionBank';
 import { openExternalPage } from '@/utils/externalLink';
@@ -165,7 +166,9 @@ export default function PaperLibrary({ showHeader = true, onStartMock, onStartPa
     async (row: SessionRow) => {
       if (!row.qp || downloading) return;
       setDownloading(row.qp);
-      const r = await downloadPaperToDevice(row.qp);
+      /* 优先本站托管副本（同源 ⇒ 一定能下成）；没有副本才用源站直链 */
+      const resolved = resolvePaperUrl(row.qp);
+      const r = await downloadPaperToDevice(resolved.url, paperAssetFileName(row.qp) || undefined);
       setDownloading('');
       if (r.ok) {
         Taro.showToast({ title: t('papers.reader.downloaded'), icon: 'none', duration: 2500 });

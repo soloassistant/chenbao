@@ -19,7 +19,7 @@
  * 下载 / 缓存都可能失败（源站不给跨域读、网络断、文件太大），
  * 每一种失败都有对应的人话文案，**不允许**出现「点了没反应」或假装成功。
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import classnames from 'classnames';
@@ -33,6 +33,7 @@ import {
   resolveLocalPaperUrl
 } from '@/services/paperCache';
 import { canEmbedInApp } from '@/data/paperEmbed';
+import { paperAssetFileName, resolvePaperUrl } from '@/services/paperAssets';
 import { openExternalPage } from '@/utils/externalLink';
 import { pressableProps } from '@/utils/a11y';
 import styles from './index.module.scss';
@@ -97,6 +98,17 @@ export default function PaperReader({ paper, onClose }: PaperReaderProps) {
 
   const currentUrl = paper ? (tab === 'ms' ? paper.ms : paper.qp) : '';
 
+  /**
+   * 实际要用的地址：**优先本站托管副本**（同源 ⇒ 一定能内嵌读、一定能下载），
+   * 没有副本才用源站直链（能否读由源站决定，界面上要如实说）。
+   */
+  const paperTarget = useMemo(
+    () => resolvePaperUrl(currentUrl),
+    [currentUrl]
+  );
+  /** 是否走了本站副本（用于界面如实说明「这份从哪儿来」） */
+  const selfHosted = paperTarget.selfHosted;
+
   /* 换卷 / 换 tab ⇒ 重置状态 */
   useEffect(() => {
     setTab(paper?.initialTab === 'ms' && paper?.ms ? 'ms' : 'qp');
@@ -106,17 +118,17 @@ export default function PaperReader({ paper, onClose }: PaperReaderProps) {
     setEmbedBlocked(false);
   }, [paper?.title, paper?.qp, paper?.initialTab]);
 
-  /* 缓存标记：进层时查一次 */
+  /* 缓存标记：进层时查一次（键 = 实际使用的地址：副本优先） */
   useEffect(() => {
     if (!paper) return;
-    setCached(isPaperCached(paper.qp));
+    setCached(isPaperCached(resolvePaperUrl(paper.qp).url));
   }, [paper]);
 
   /* H5：把 PDF 挂进 iframe；优先读本地副本（离线可用），没有再读网络源 */
   useEffect(() => {
     if (!paper || !isH5) return;
     let disposed = false;
-    const url = currentUrl;
+    const url = paperTarget.url;
     if (!url) return;
     /* 先清掉上一次的 */
     if (cleanupRef.current) {
@@ -140,8 +152,9 @@ export default function PaperReader({ paper, onClose }: PaperReaderProps) {
         return;
       }
       /* 源站拒绝被内嵌（实测：CAIE 在 iframe 里回 403）⇒ 不挂 iframe，
-       * 也不能让用户对着一个 403 错误页发呆：明说 + 给「新标签打开」。 */
-      if (!canEmbedInApp(url)) {
+       * 也不能让用户对着一个 403 错误页发呆：明说 + 给「新标签打开」。
+       * ⚠️ 本站托管副本是同源地址 ⇒ 一定能内嵌，不走这条判断。 */
+      if (!selfHosted && !canEmbedInApp(url)) {
         setEmbedBlocked(true);
         return;
       }
@@ -150,7 +163,7 @@ export default function PaperReader({ paper, onClose }: PaperReaderProps) {
     return () => {
       disposed = true;
     };
-  }, [paper, currentUrl]);
+  }, [paper, paperTarget.url, selfHosted]);
 
   /* 卸载时把 iframe 与 blob URL 收干净 */
   useEffect(
@@ -193,16 +206,16 @@ export default function PaperReader({ paper, onClose }: PaperReaderProps) {
   /* 小程序端：切 tab 时打开对应文档 */
   useEffect(() => {
     if (!paper || isH5) return;
-    if (!currentUrl) return;
-    void openInWeapp(currentUrl);
-  }, [paper, currentUrl, openInWeapp]);
+    if (!paperTarget.url) return;
+    void openInWeapp(paperTarget.url);
+  }, [paper, paperTarget.url, openInWeapp]);
 
-  /** 下载到设备 */
+  /** 下载到设备（优先本站副本 ⇒ 同源 ⇒ 一定能下成） */
   const onDownload = useCallback(async () => {
-    if (!currentUrl || busy) return;
+    if (!paperTarget.url || busy) return;
     setBusy(true);
     setMsg(t('papers.reader.downloading'));
-    const r = await downloadPaperToDevice(currentUrl);
+    const r = await downloadPaperToDevice(paperTarget.url, paperAssetFileName(currentUrl) || undefined);
     setBusy(false);
     if (r.ok) {
       setMsg(
@@ -229,20 +242,20 @@ export default function PaperReader({ paper, onClose }: PaperReaderProps) {
       default:
         setMsg(t('papers.reader.downloadFailedGeneric'));
     }
-  }, [currentUrl, busy, t]);
+  }, [currentUrl, paperTarget.url, busy, t]);
 
   /** 缓存到本地（离线可读） */
   const onCache = useCallback(async () => {
-    if (!currentUrl || busy) return;
+    if (!paperTarget.url || busy) return;
     if (cached) {
-      await removeCachedPaper(currentUrl);
+      await removeCachedPaper(paperTarget.url);
       setCached(false);
       setMsg(t('papers.reader.cacheRemoved'));
       return;
     }
     setBusy(true);
     setMsg(t('papers.reader.caching'));
-    const r = await cachePaper(currentUrl);
+    const r = await cachePaper(paperTarget.url);
     setBusy(false);
     if (r.ok) {
       setCached(true);
@@ -265,7 +278,7 @@ export default function PaperReader({ paper, onClose }: PaperReaderProps) {
       default:
         setMsg(t('papers.reader.cacheFailedGeneric'));
     }
-  }, [currentUrl, busy, cached, t]);
+  }, [paperTarget.url, busy, cached, t]);
 
   if (!paper) return null;
 
@@ -319,6 +332,13 @@ export default function PaperReader({ paper, onClose }: PaperReaderProps) {
       {!isH5 ? (
         <View className={styles.hint}>
           <Text className={styles.hintText}>{t('papers.reader.weappHint')}</Text>
+        </View>
+      ) : null}
+      {/* 走本站副本时如实说明「这份从哪儿来」（2026-12-08：CAIE 源站不给跨域读，
+       *  站内可读可下载靠的就是这份经哈希校验的本站副本） */}
+      {selfHosted ? (
+        <View className={styles.hint}>
+          <Text className={styles.hintText}>{t('papers.reader.selfHosted')}</Text>
         </View>
       ) : null}
 

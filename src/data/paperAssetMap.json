@@ -1,0 +1,167 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-08T04:49:24.054Z",
+  "note": "源站直链 → 本站自托管副本的寻址表（由 .tools/gen-paper-asset-map.mjs 从 src/data/paperSourcePairs.json 派生，数字不手写）。客户端读它把「阅读 / 下载」切到同源副本 ⇒ 不再受源站 CORS / 403 策略影响。",
+  "bySourceUrl": {
+    "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9709_s26_qp_11.pdf": {
+      "key": "9709_s26_11_qp",
+      "role": "qp",
+      "path": "papers/9709_s26_11_qp/qp.pdf",
+      "bytes": 119163,
+      "sha256": "ec79869627835e4c73a540286e0cb142985fe2597f30a3e8fe876bca9c130d9f",
+      "copiedFrom": "dynamicpapers.com"
+    },
+    "https://dynamicpapers.com/wp-content/uploads/2026/11/9709%20Mathematics%20June%202026%20Question%20Paper%20%2011.pdf": {
+      "key": "9709_s26_11_qp",
+      "role": "qp",
+      "path": "papers/9709_s26_11_qp/qp.pdf",
+      "bytes": 119163,
+      "sha256": "ec79869627835e4c73a540286e0cb142985fe2597f30a3e8fe876bca9c130d9f",
+      "copiedFrom": "dynamicpapers.com"
+    },
+    "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9709_s26_ms_11.pdf": {
+      "key": "9709_s26_11_ms",
+      "role": "ms",
+      "path": "papers/9709_s26_11_ms/ms.pdf",
+      "bytes": 622663,
+      "sha256": "7203bd291797fa23029c496505dc668aeef3afb82c43253de4b0fa81a8419df0",
+      "copiedFrom": "dynamicpapers.com"
+    },
+    "https://dynamicpapers.com/wp-content/uploads/2026/11/9709%20Mathematics%20June%202026%20Mark%20Scheme%20%2011.pdf": {
+      "key": "9709_s26_11_ms",
+      "role": "ms",
+      "path": "papers/9709_s26_11_ms/ms.pdf",
+      "bytes": 622663,
+      "sha256": "7203bd291797fa23029c496505dc668aeef3afb82c43253de4b0fa81a8419df0",
+      "copiedFrom": "dynamicpapers.com"
+    },
+    "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s26_qp_11.pdf": {
+      "key": "9702_s26_11_qp",
+      "role": "qp",
+      "path": "papers/9702_s26_11_qp/qp.pdf",
+      "bytes": 379237,
+      "sha256": "3164439174f61118a5bd4c97516ef6bd1f9f1deefebdb321adf40a04938d1179",
+      "copiedFrom": "dynamicpapers.com"
+    },
+    "https://dynamicpapers.com/wp-content/uploads/2026/11/9702%20Physics%20June%202026%20Question%20Paper%20%2011.pdf": {
+      "key": "9702_s26_11_qp",
+      "role": "qp",
+      "path": "papers/9702_s26_11_qp/qp.pdf",
+      "bytes": 379237,
+      "sha256": "3164439174f61118a5bd4c97516ef6bd1f9f1deefebdb321adf40a04938d1179",
+      "copiedFrom": "dynamicpapers.com"
+    },
+    "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s26_ms_11.pdf": {
+      "key": "9702_s26_11_ms",
+      "role": "ms",
+      "path": "papers/9702_s26_11_ms/ms.pdf",
+      "bytes": 202216,
+      "sha256": "85e5cc471e2831c04821a0ee1da33c55aa135a269d0552a0b5d7b470ed1c2ce9",
+      "copiedFrom": "dynamicpapers.com"
+    },
+    "https://dynamicpapers.com/wp-content/uploads/2026/11/9702%20Physics%20June%202026%20Mark%20Scheme%20%2011.pdf": {
+      "key": "9702_s26_11_ms",
+      "role": "ms",
+      "path": "papers/9702_s26_11_ms/ms.pdf",
+      "bytes": 202216,
+      "sha256": "85e5cc471e2831c04821a0ee1da33c55aa135a269d0552a0b5d7b470ed1c2ce9",
+      "copiedFrom": "dynamicpapers.com"
+    },
+    "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9701_s26_qp_11.pdf": {
+      "key": "9701_s26_11_qp",
+      "role": "qp",
+      "path": "papers/9701_s26_11_qp/qp.pdf",
+      "bytes": 927993,
+      "sha256": "9ac25d8a4e8024dea562cf8938722538d1d2c27d24cea4713d78f0f17c7e5c4d",
+      "copiedFrom": "dynamicpapers.com"
+    },
+    "https://dynamicpapers.com/wp-content/uploads/2026/11/9701%20Chemistry%20June%202026%20Question%20Paper%20%2011.pdf": {
+      "key": "9701_s26_11_qp",
+      "role": "qp",
+      "path": "papers/9701_s26_11_qp/qp.pdf",
+      "bytes": 927993,
+      "sha256": "9ac25d8a4e8024dea562cf8938722538d1d2c27d24cea4713d78f0f17c7e5c4d",
+      "copiedFrom": "dynamicpapers.com"
+    },
+    "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9701_s26_ms_11.pdf": {
+      "key": "9701_s26_11_ms",
+      "role": "ms",
+      "path": "papers/9701_s26_11_ms/ms.pdf",
+      "bytes": 202226,
+      "sha256": "3969db640dedb1b4b1dc1b596d323b9c4c33eb7851d47f5e60637ab3699cf72f",
+      "copiedFrom": "dynamicpapers.com"
+    },
+    "https://dynamicpapers.com/wp-content/uploads/2026/11/9701%20Chemistry%20June%202026%20Mark%20Scheme%20%2011.pdf": {
+      "key": "9701_s26_11_ms",
+      "role": "ms",
+      "path": "papers/9701_s26_11_ms/ms.pdf",
+      "bytes": 202226,
+      "sha256": "3969db640dedb1b4b1dc1b596d323b9c4c33eb7851d47f5e60637ab3699cf72f",
+      "copiedFrom": "dynamicpapers.com"
+    },
+    "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0610_s26_qp_11.pdf": {
+      "key": "0610_s26_11_qp",
+      "role": "qp",
+      "path": "papers/0610_s26_11_qp/qp.pdf",
+      "bytes": 2045705,
+      "sha256": "16d18e18bfeabcf3a0e7a0b517796e233093f213bc9e84b01e8e48443cf06182",
+      "copiedFrom": "dynamicpapers.com"
+    },
+    "https://dynamicpapers.com/wp-content/uploads/2015/09/0610%20Biology%20June%202026%20Question%20Paper%20%2011.pdf": {
+      "key": "0610_s26_11_qp",
+      "role": "qp",
+      "path": "papers/0610_s26_11_qp/qp.pdf",
+      "bytes": 2045705,
+      "sha256": "16d18e18bfeabcf3a0e7a0b517796e233093f213bc9e84b01e8e48443cf06182",
+      "copiedFrom": "dynamicpapers.com"
+    },
+    "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0610_s26_ms_11.pdf": {
+      "key": "0610_s26_11_ms",
+      "role": "ms",
+      "path": "papers/0610_s26_11_ms/ms.pdf",
+      "bytes": 202674,
+      "sha256": "a060f21a3e328334dabf7f1571780e7dbc2d93392010a688d7915d851a5e5250",
+      "copiedFrom": "dynamicpapers.com"
+    },
+    "https://dynamicpapers.com/wp-content/uploads/2015/09/0610%20Biology%20June%202026%20Mark%20Scheme%20%2011.pdf": {
+      "key": "0610_s26_11_ms",
+      "role": "ms",
+      "path": "papers/0610_s26_11_ms/ms.pdf",
+      "bytes": 202674,
+      "sha256": "a060f21a3e328334dabf7f1571780e7dbc2d93392010a688d7915d851a5e5250",
+      "copiedFrom": "dynamicpapers.com"
+    },
+    "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0500_s26_qp_11.pdf": {
+      "key": "0500_s26_11_qp",
+      "role": "qp",
+      "path": "papers/0500_s26_11_qp/qp.pdf",
+      "bytes": 98934,
+      "sha256": "39ea47811f1dfd7295fb4fd8453855cb148d1662638b1d1eca7325539012f62a",
+      "copiedFrom": "dynamicpapers.com"
+    },
+    "https://dynamicpapers.com/wp-content/uploads/2015/09/0500%20English%20-%20First%20Language%20June%202026%20Question%20Paper%20%2011.pdf": {
+      "key": "0500_s26_11_qp",
+      "role": "qp",
+      "path": "papers/0500_s26_11_qp/qp.pdf",
+      "bytes": 98934,
+      "sha256": "39ea47811f1dfd7295fb4fd8453855cb148d1662638b1d1eca7325539012f62a",
+      "copiedFrom": "dynamicpapers.com"
+    },
+    "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0500_s26_ms_11.pdf": {
+      "key": "0500_s26_11_ms",
+      "role": "ms",
+      "path": "papers/0500_s26_11_ms/ms.pdf",
+      "bytes": 525634,
+      "sha256": "b34a7e5bb7e240d6547068ca6b8d7e6ce29311f9ce3a8d61494017fe7b8bfafe",
+      "copiedFrom": "dynamicpapers.com"
+    },
+    "https://dynamicpapers.com/wp-content/uploads/2015/09/0500%20English%20-%20First%20Language%20June%202026%20Mark%20Scheme%20%2011.pdf": {
+      "key": "0500_s26_11_ms",
+      "role": "ms",
+      "path": "papers/0500_s26_11_ms/ms.pdf",
+      "bytes": 525634,
+      "sha256": "b34a7e5bb7e240d6547068ca6b8d7e6ce29311f9ce3a8d61494017fe7b8bfafe",
+      "copiedFrom": "dynamicpapers.com"
+    }
+  }
+}

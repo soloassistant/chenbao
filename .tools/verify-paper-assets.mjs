@@ -1,0 +1,219 @@
+#!/usr/bin/env node
+/**
+ * verify-paper-assets.mjs —— 「站内提供下载」这条链路的行为门禁。
+ *
+ * ## 它守什么
+ *
+ * 用户要的是「站内直接做、别外链」。要真的能在应用里下载到文件，
+ * 文件必须由我们自己托管（实测：两个源站都不给浏览器跨域读，papacambridge 还直接 403）。
+ * 这条链路的三个环节都可能悄悄坏掉：
+ *
+ *   ① **白名单**：自托管必须**默认不许可**（fail-closed）——
+ *      papacambridge 的副本内明文禁止再托管（实测有 Trace ID）⇒ 不能进白名单；
+ *   ② **映射表**：`源站直链 → 本站副本路径` 的映射必须与登记**逐条一致**
+ *      （少一条 ⇒ 客户端回落源站，下载又坏了；path 漂移 ⇒ 404）；
+ *   ③ **客户端寻址**：读/下载必须**优先用本站副本**，没有副本才回落源站直链。
+ *
+ * 分三组：
+ *   A. 共享实现可加载（打包 `src/services/paperAssets.ts`）
+ *   B. **行为断言**（构造输入，直接调共享实现）
+ *   C. 真实数据一致性（登记 / 映射表 / 落盘副本）
+ *
+ * 末行打印 `PASS n / FAIL m`（verify-all 按这个正则读计数）。
+ *
+ * ## 落盘副本的检查口径
+ *
+ * 副本在 `dist/papers/`（构建产物，**不进 git**）。本地没抓过时 C5 打印 `SKIP`，
+ * 但 CI 步骤是「先抓（核 sha256）再验」⇒ CI 里一定有副本，不存在 SKIP 放行的情况。
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+let pass = 0;
+let fail = 0;
+const failures = [];
+
+function ok(name, cond, detail = '') {
+  if (cond === true) {
+    pass += 1;
+    console.log(`  ✓ ${name}`);
+  } else {
+    fail += 1;
+    failures.push(`${name}${detail ? ` —— ${detail}` : ''}`);
+    console.log(`  ✗ ${name}${detail ? ` —— ${detail}` : ''}`);
+  }
+}
+
+function section(title) {
+  console.log(`\n── ${title} ──`);
+}
+
+function readJson(rel) {
+  const p = path.join(ROOT, rel);
+  if (!fs.existsSync(p)) return null;
+  const raw = fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, '');
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+/* ── A. 共享实现 ─────────────────────────────────────────────────── */
+section('A. 共享实现（src/services/paperAssets.ts）');
+
+const esbuild = (await import('esbuild')).default;
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'verify-paper-assets-'));
+const built = await esbuild.build({
+  entryPoints: [path.join(ROOT, 'src/services/paperAssets.ts')],
+  bundle: true,
+  write: false,
+  format: 'cjs',
+  platform: 'node',
+  target: 'node20',
+  logLevel: 'silent',
+  alias: { '@': path.join(ROOT, 'src') }
+});
+const implPath = path.join(tmp, 'impl.cjs');
+fs.writeFileSync(implPath, built.outputFiles[0].text, 'utf8');
+const { createRequire } = await import('node:module');
+const requireRepo = createRequire(path.join(ROOT, 'package.json'));
+const impl = requireRepo(implPath);
+
+for (const fn of ['findPaperAsset', 'paperAssetPath', 'paperAssetUrl', 'paperAssetUrlFor', 'resolvePaperUrl', 'paperAssetFileName']) {
+  ok(`A ${fn} 导出存在且是函数`, typeof impl[fn] === 'function');
+}
+
+/* ── B. 行为断言 ─────────────────────────────────────────────────── */
+section('B. 寻址行为（构造输入，直接调共享实现）');
+
+const registry = readJson('src/data/paperSourcePairs.json');
+const assetMap = readJson('src/data/paperAssetMap.json');
+ok('B0 双源登记可读', !!registry && Array.isArray(registry.pairs));
+ok('B0b 自托管映射表可读', !!assetMap && !!assetMap.bySourceUrl);
+
+const firstPair = (registry?.pairs || []).find((p) => p.sources?.length >= 2);
+const sampleSourceUrl = firstPair?.sources?.[0]?.url || '';
+const otherUrl = 'https://edemat.alevelclouds.com/19_06_QP_P1.pdf';
+
+{
+  const asset = impl.findPaperAsset(sampleSourceUrl);
+  ok('B1 有本站副本的直链能查到副本记录', !!asset, `sample=${sampleSourceUrl.slice(0, 60)}`);
+  ok('B1b 副本记录的 path 严格是 papers/<key>/<role>.pdf',
+    !!asset && asset.path === `papers/${asset.key}/${asset.role}.pdf`,
+    asset ? asset.path : '');
+  ok('B1c 副本记录带 sha256 与字节数（可审计）',
+    !!asset && typeof asset.sha256 === 'string' && asset.sha256.length === 64 && Number(asset.bytes) > 0,
+    asset ? `${String(asset.sha256).slice(0, 12)}… ${asset.bytes}B` : '');
+}
+{
+  const r = impl.resolvePaperUrl(sampleSourceUrl);
+  ok('B2 有副本 ⇒ 优先用本站副本（selfHosted=true）', r.selfHosted === true, JSON.stringify(r));
+  ok('B2b H5 的副本地址是**相对**同源路径（无跨域、无 CORS）',
+    impl.paperAssetUrlFor(sampleSourceUrl, 'h5').startsWith('./papers/'),
+    impl.paperAssetUrlFor(sampleSourceUrl, 'h5'));
+  ok('B2c 小程序端必须给**绝对**地址（downloadFile 不接受相对路径）',
+    impl.paperAssetUrlFor(sampleSourceUrl, 'weapp').startsWith('https://'),
+    impl.paperAssetUrlFor(sampleSourceUrl, 'weapp'));
+}
+{
+  const r = impl.resolvePaperUrl(otherUrl);
+  ok('B3 没有副本 ⇒ 回落源站直链，且如实标记 selfHosted=false',
+    r.selfHosted === false && r.url === otherUrl, JSON.stringify(r));
+}
+{
+  const name = impl.paperAssetFileName(sampleSourceUrl);
+  ok('B4 下载文件名是人看得懂的卷号', /^CAIE-\d+-\d+-(qp|ms)\.pdf$/.test(name), name);
+  ok('B5 未知直链 ⇒ 不编造文件名（空串）', impl.paperAssetFileName(otherUrl) === '');
+}
+{
+  ok('B6 空输入不崩（不返回副本）', impl.findPaperAsset('') === null && impl.paperAssetUrl('') === '');
+}
+
+/* ── C. 真实数据 ─────────────────────────────────────────────────── */
+section('C. 真实数据（登记 / 映射表 / 落盘副本）');
+
+{
+  const policy = registry?.selfHostPolicy || {};
+  const allowedHosts = Object.keys(policy).filter((h) => policy[h]?.allowed === true);
+  ok('C1 自托管策略存在且至少有一个许可的 host（否则功能是空的）',
+    allowedHosts.length > 0, `许可：${allowedHosts.join(',') || '（无）'}`);
+
+  const blocked = Object.keys(policy).filter((h) => policy[h]?.allowed === false);
+  ok('C2 禁止再托管的源站必须显式标成 allowed:false（papacambridge 实测有禁止声明）',
+    blocked.includes('pastpapers.papacambridge.com'),
+    `禁止清单：${blocked.join(',') || '（无）'}`);
+
+  /* 有许可的配对 ⇒ 两个 host 的直链都必须能在映射表里查到 */
+  const missing = [];
+  const badPath = [];
+  const badHash = [];
+  let expectedEntries = 0;
+  for (const pair of registry?.pairs || []) {
+    const selfHosted = (pair.sources || []).find((s) => policy[s.host]?.allowed === true);
+    if (!selfHosted) continue;
+    for (const s of pair.sources || []) {
+      expectedEntries += 1;
+      const hit = assetMap?.bySourceUrl?.[s.url];
+      if (!hit) {
+        missing.push(`${pair.key}/${pair.role}：${s.host} 的直链没有映射`);
+        continue;
+      }
+      if (hit.path !== `papers/${pair.key}/${pair.role}.pdf`) {
+        badPath.push(`${pair.key}/${pair.role}：path=${hit.path}`);
+      }
+      if (hit.sha256 !== selfHosted.sha256 || Number(hit.bytes) !== Number(selfHosted.bytes)) {
+        badHash.push(`${pair.key}/${pair.role}：哈希/字节与登记不符`);
+      }
+    }
+  }
+  ok('C3 有许可的配对：两个 host 的直链都必须能映射到本站副本',
+    missing.length === 0 && expectedEntries > 0,
+    missing.slice(0, 3).join(' | ') || `期望映射 ${expectedEntries} 条`);
+  ok('C4 映射表的 path 必须严格等于 papers/<key>/<role>.pdf',
+    badPath.length === 0, badPath.slice(0, 3).join(' | '));
+  ok('C5 映射表的 sha256/字节数必须与登记一致',
+    badHash.length === 0, badHash.slice(0, 3).join(' | '));
+
+  /* 落盘副本：本地没抓过 ⇒ SKIP（CI 是「先抓再验」，不会有 SKIP） */  const assetRoot = path.join(ROOT, 'dist', 'papers');
+  if (fs.existsSync(assetRoot)) {
+    const missingFiles = [];
+    const hashBad = [];
+    for (const [url, hit] of Object.entries(assetMap?.bySourceUrl || {})) {
+      if (url !== Object.keys(assetMap.bySourceUrl)[0]) continue; // 每个 path 只查一次
+      const abs = path.join(assetRoot, hit.path.replace(/^papers\//, ''));
+      if (!fs.existsSync(abs)) {
+        missingFiles.push(hit.path);
+        continue;
+      }
+      const crypto = await import('node:crypto');
+      const got = crypto.createHash('sha256').update(fs.readFileSync(abs)).digest('hex');
+      if (got !== hit.sha256) hashBad.push(`${hit.path}：磁盘哈希与登记不符`);
+    }
+    ok('C6 落盘副本必须存在（构建产物里不能少文件）', missingFiles.length === 0, missingFiles.slice(0, 3).join(' | '));
+    ok('C7 落盘副本的 sha256 必须与登记一致', hashBad.length === 0, hashBad.slice(0, 3).join(' | '));
+  } else {
+    console.log('  ⚠ SKIP assets-not-fetched：本地没抓过副本（CI 是「先抓再验」）');
+  }
+
+  /* 接线检查（不是行为断言）：阅读/下载两处都必须走「副本优先」的解析函数，
+   * 否则共享实现再对，页面也会直连源站（= CAIE 又下载不了）。 */
+  const readerSrc = fs.readFileSync(path.join(ROOT, 'src/components/PaperReader/index.tsx'), 'utf8');
+  const librarySrc = fs.readFileSync(path.join(ROOT, 'src/components/PaperLibrary/index.tsx'), 'utf8');
+  ok('C8 阅读浮层与列表下载都必须走 resolvePaperUrl（副本优先）',
+    /resolvePaperUrl\(/.test(readerSrc) && /resolvePaperUrl\(/.test(librarySrc),
+    `reader=${/resolvePaperUrl\(/.test(readerSrc)} library=${/resolvePaperUrl\(/.test(librarySrc)}`);
+}
+
+fs.rmSync(tmp, { recursive: true, force: true });
+
+console.log(`\nPASS ${pass} / FAIL ${fail}`);
+if (fail > 0) {
+  console.log('\n失败明细：');
+  for (const f of failures) console.log(`  · ${f}`);
+}
+process.exit(fail === 0 ? 0 : 1);

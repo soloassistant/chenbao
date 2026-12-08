@@ -677,5 +677,16 @@
         "pastpapers.papacambridge.com"
       ]
     }
-  ]
+  ],
+  "selfHostPolicy": {
+    "dynamicpapers.com": {
+      "allowed": true,
+      "reason": "副本内**无**再分发声明、无水印、无 Trace ID（2026-12-08 实测 PDF 文本层）⇒ 可作为自托管副本来源。注意：它本身仍是第三方对考试局材料的再发布，自托管前需产品侧确认授权范围。"
+    },
+    "pastpapers.papacambridge.com": {
+      "allowed": false,
+      "reason": "副本内含「Re-uploading, mirroring or re-hosting this file on any other website or domain is unauthorised and traceable.」且每页带 Trace ID（2026-12-08 实测）⇒ **禁止再托管**，只作双源核验用的取数来源。"
+    }
+  },
+  "selfHostNote": "自托管（把副本抓到本站静态资源、供站内阅读/下载）白名单：**默认不许可**。只有在这里显式 allowed:true 的 host 才能被抓成本站副本；papacambridge 因副本内明文禁止再托管而被排除。"
 }

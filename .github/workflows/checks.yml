@@ -489,6 +489,20 @@ jobs:
         # 零网络、零 python ⇒ 直接进 CI 静态段（抽取器本身在 .tools/lib/caie-mc-extract.mjs）。
         run: npm run verify:caie-import
 
+      - name: 真题自托管副本抓取（只从白名单来源取 + 逐份核 sha256）
+        # 「站内提供下载」的前提：文件得由我们自己托管（实测两个源站都不给浏览器跨域读，
+        # papacambridge 还对浏览器式请求直接 403 ⇒ 前端直连下不到）。
+        # 本步骤**要外网**：从 src/data/paperSourcePairs.json 的自托管白名单里取副本，
+        # 逐份核 sha256（对不上就不写、整轮作废）。白名单默认不许可 ⇒ fail-closed。
+        # 失败（源站挂、哈希变了、没网络）⇒ 本 job 红（fail-closed，不允许「没跑也绿」）。
+        run: npm run fetch:paper-assets
+
+      - name: 真题自托管副本门禁（副本优先寻址 / 映射表与登记一致 / 白名单 fail-closed）
+        # 守「下载到底走不走本站副本」：客户端若直连源站，CAIE 就又下载不了；
+        # 映射表少一条 / path 漂移 / 哈希对不上，都会变成「点了没反应」。
+        # 零网络（只读本地文件与 dist/papers）⇒ 可直接进 CI 静态段。
+        run: npm run verify:paper-assets
+
       - name: 真题站内作答与 AI 批改 行为门禁（解析 / 组卷 / 判分 / 越权拦截）
         # esbuild 打包 src/services/paperExam.ts + paperAiGrading.ts 并**真的跑**一遍：
         # 答题解析、得分汇总、AI 批改的分数与评分标准是否对得上、AI 返回不可用时的降级。
