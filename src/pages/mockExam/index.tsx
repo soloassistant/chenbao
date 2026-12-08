@@ -232,14 +232,43 @@ export default function MockExamPage() {
   useEffect(() => {
     if (status !== 'ready' || !plan || draftChecked) return;
     const draft = loadMockExamDraft(appStorage(), examDraftKey);
-    if (!draft || Object.keys(draft.responses).length === 0) {
+    if (!draft) {
       setDraftChecked(true);
       return;
     }
     const remain = plan.durationMin * 60 - Math.floor((Date.now() - draft.startedAt) / 1000);
     if (remain <= 0) {
-      // 时间已经走完：不能把用户直接推进成绩单（可能是误关页面），清草稿重新开始
-      clearMockExamDraft(appStorage(), examDraftKey);
+      /**
+       * ★ 2026-12-08（Bunny 五项核查 ②）：到点后刷新 = **交卷**，不再「清草稿重开」。
+       *
+       * 改前行为：remain <= 0 就 clearMockExamDraft + 重开计时 ⇒ 同一场考试可以无限重开，
+       * 截止时间形同虚设（实测预置过期草稿 reload：09:58、0/2、无成绩）。
+       * 现在：按截止时间落一份已交卷会话并进成绩页，与「停留在页面上到点自动交卷」一致。
+       *   · finishedAt 取**截止时刻**（startedAt + duration），不是 now —— 否则成绩页会把
+       *     「关页多久」算进考试时长；
+       *   · 空作答的过期草稿也照样交卷（0 分是真实结果），不再因为「没答过题」被静默丢弃。
+       */
+      if (!finishing.current) {
+        finishing.current = true;
+        saveMockExamSession(appStorage(), {
+          id: plan.id,
+          title: plan.title,
+          subtitle: plan.subtitle,
+          plan,
+          questions,
+          responses: draft.responses,
+          startedAt: draft.startedAt,
+          finishedAt: draft.startedAt + plan.durationMin * 60 * 1000
+        });
+        clearMockExamDraft(appStorage(), examDraftKey);
+      }
+      setDraftChecked(true);
+      Taro.redirectTo({ url: `/pages/mockExam/index?view=result&id=${plan.id}` }).catch(() => {
+        Taro.reLaunch({ url: '/pages/questionBank/index' });
+      });
+      return;
+    }
+    if (Object.keys(draft.responses).length === 0) {
       setDraftChecked(true);
       return;
     }
@@ -263,11 +292,11 @@ export default function MockExamPage() {
         setDraftChecked(true);
       }
     }).catch(() => undefined);
-  }, [draftChecked, examDraftKey, plan, questions.length, status, t]);
+  }, [draftChecked, examDraftKey, plan, questions, status, t]);
 
   /** 每次作答/翻题都落草稿；200ms 防抖只为合并连续输入，不改变语义。 */
   useEffect(() => {
-    if (!draftChecked || status !== 'ready' || !plan) return undefined;
+    // finishing 已置位（人工交卷 / 到点自动交卷）后不再回写草稿，否则会在成绩页留下新草稿\n    if (!draftChecked || status !== 'ready' || !plan || finishing.current) return undefined;
     const timer = setTimeout(() => {
       saveMockExamDraft(appStorage(), {
         id: examDraftKey,
