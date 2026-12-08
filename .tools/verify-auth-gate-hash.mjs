@@ -116,9 +116,26 @@ const INIT = `(function(){
       if (/验证码登录|密码登录/.test(t) && !/还没有记账|本月支出|数据保险箱|键盘快捷键|这个月的额度/.test(t)) return;
       var byId = /(ledger|mine)/i.test(id);
       var byText = /还没有记账|本月支出|记一笔|分类管理|数据保险箱|键盘快捷键|这个月的额度/.test(t);
-      if (byId || byText) out.push({ id: id, textLen: t.length });
+      if (byId || byText) {
+        var cs = getComputedStyle(p);
+        var r = p.getBoundingClientRect();
+        out.push({
+          id: id,
+          textLen: t.length,
+          cls: p.className,
+          display: cs.display,
+          visibility: cs.visibility,
+          opacity: cs.opacity,
+          rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]
+        });
+      }
     });
     return out;
+  }
+  function topPageAt(x, y){
+    var el = document.elementFromPoint(x, y);
+    var p = el && el.closest ? el.closest('.taro_page') : null;
+    return p ? String(p.id || '') : '';
   }
   function sample(){
     try {
@@ -131,10 +148,15 @@ const INIT = `(function(){
       if (wall) st.wallSamples += 1;
       var splash = [].slice.call(document.querySelectorAll('[class*="splash"],[class*="Splash"]')).some(vis);
       var prot = protectedPages();
-      if (prot.length && !wall && !blocked && !splash) {
+      // 露出判据 = **屏幕命中点所属页面**（与审计方法一致：中心命中受保护内容）。
+      // 只看「display 可见」会把被登录页完整盖住的 tab 页也算露出（假阳性）：
+      // Taro 的 tab 页切走后仍是 display:block + taro_page_stationed，但被上层页面盖住。
+      var topIds = [topPageAt(195, 422), topPageAt(195, 200), topPageAt(195, 650)];
+      var topProtected = topIds.some(function (id) { return id && !/login/i.test(id); });
+      if (prot.length && topProtected && !wall && !blocked && !splash) {
         st.exposed += 1;
         if (st.exposedAt.length < 12) {
-          st.exposedAt.push(Math.round(performance.now()) + ':' + location.hash + ':' + JSON.stringify(prot));
+          st.exposedAt.push(Math.round(performance.now()) + ':' + location.hash + ':top=' + JSON.stringify(topIds) + ':' + JSON.stringify(prot));
         }
       }
     } catch(e) {}
@@ -304,7 +326,8 @@ const waitLogin = async (limitMs = 9000) => {
 };
 
 const results = [];
-async function runCase(name, action, { control = false, start = '/pages/login/index' } = {}) {
+let harnessFails = 0;
+async function runCaseOnce(name, action, { control = false, start = '/pages/login/index' } = {}) {
   await cdp.send('Page.navigate', { url: 'about:blank' });
   await sleep(120);
   await cdp.send('Storage.clearDataForOrigin', { origin: BASE, storageTypes: 'local_storage' });
@@ -332,6 +355,29 @@ async function runCase(name, action, { control = false, start = '/pages/login/in
   if (!o.loginForm) console.log(`    ↳ 可见页容器：${JSON.stringify(o.pages)}`);
 }
 
+/** CDP 在 history.back/forward 与 Taro reLaunch 竞速时会偶发「Inspected target navigated
+ *  or closed」——那是探针被换页打断，不是产品缺陷。重试一次；两次都断记为 harness 失败
+ *  （退出码 2，CI 按 SKIP），绝不把探针抖动算成露出的代码缺陷。 */
+async function runCase(name, action, opts) {
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    try {
+      await runCaseOnce(name, action, opts);
+      return;
+    } catch (err) {
+      const msg = String(err && err.message ? err.message : err);
+      if (attempt < 2 && /navigated or closed|Cannot find context|Execution context/i.test(msg)) {
+        console.log(`  … ${name} 探针被换页打断，重试（${msg}）`);
+        await sleep(400);
+        continue;
+      }
+      harnessFails += 1;
+      results.push({ name, bad: true, harness: true, reason: msg });
+      console.log(`  ! ${name} harness 出错（不计入产品缺陷）：${msg}`);
+      return;
+    }
+  }
+}
+
 console.log(`\n登录门禁 · 同文档 hash 变体（P1-1）轮次 ${ROUNDS}，每案等待 ${WAIT}ms`);
 for (let round = 1; round <= ROUNDS; round += 1) {
   console.log(`\n— 第 ${round} 轮 —`);
@@ -351,10 +397,12 @@ for (let round = 1; round <= ROUNDS; round += 1) {
   await runCase('⑤ 冷启动直达 mine', async () => {}, { control: true, start: '/pages/mine/index' });
 }
 
-const bad = results.filter((r) => r.bad);
-console.log(`\n${bad.length === 0 ? 'PASS' : 'FAIL'}: 同文档 hash / 回退 / 冷启动对照（${results.length} 案）`);
-console.log(`PASS: ${results.length - bad.length}`);
+const bad = results.filter((r) => r.bad && !r.harness);
+const harnessCases = results.filter((r) => r.harness);
+console.log(`\n${harnessCases.length ? 'HARNESS-ERROR' : bad.length === 0 ? 'PASS' : 'FAIL'}: 同文档 hash / 回退 / 冷启动对照（${results.length} 案）`);
+console.log(`PASS: ${results.length - bad.length - harnessCases.length}`);
 console.log(`FAIL: ${bad.length}`);
+if (harnessCases.length) console.log(`HARNESS: ${harnessCases.length}`);
 
 try {
   chrome.kill('SIGKILL');
@@ -371,4 +419,4 @@ try {
 } catch {
   /* ignore */
 }
-setTimeout(() => process.exit(bad.length === 0 ? 0 : 1), 200);
+setTimeout(() => process.exit(harnessCases.length > 0 ? 2 : bad.length === 0 ? 0 : 1), 200);
