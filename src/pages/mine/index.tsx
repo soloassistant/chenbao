@@ -14,6 +14,13 @@ import { useT, useLanguageStore, LANG_OPTIONS } from '@/store/language';
 import type { LangKey } from '@/store/language';
 import { apiDeleteAccount, apiApplyPlan, apiSubmitFeedback } from '@/services/api';
 import { signOut, resetPasswordForOld, getSession } from '@/services/cloudAuth';
+import {
+  LEGACY_SWITCH_DONE_KEY,
+  LEGACY_SWITCH_DISMISS_KEY,
+  switchDoneKey,
+  switchDismissKey
+} from '@/services/bindPhoneGate';
+import { checkPassword, passwordStrength } from '@/utils/passwordPolicy';
 import { feedbackListMine, kvClear, purgeMyH5Data, supportTicketInsert, type MyFeedbackRow } from '@/services/cloudDb';
 import { TERMS_TEXT, PRIVACY_TEXT, AI_SERVICES_TEXT } from '@/data/legal';
 // 「最近登录」取数层 + 本地双语字典（2026-11-29 新增）。
@@ -169,7 +176,12 @@ const readTicketHistory = (): TicketHistoryItem[] => {
 };
 const ticketDeletedAtLabel = (at: string) =>
   at && !Number.isNaN(new Date(at).getTime()) ? new Date(at).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }) : '';
-interface CloseOutcome { no: string; ok: boolean; }
+interface CloseOutcome {
+  no: string;
+  ok: boolean;
+  /** H5：两条云端清理是否都确认成功（P2-7）。weapp 不传 ⇒ undefined */
+  cloudOk?: boolean;
+}
 
 /**
  * 注销时自动提单（2026-11-05）。
@@ -1027,6 +1039,39 @@ function MinePage() {
    *   后者会把记账、日程这些同步键一起清掉，用户重登后数据全没了，
    *   那就不是「退出登录」而是「注销账号」了。
    */
+  /**
+   * 清除「登录态相关」的设备级/账号级标记（P2-11，2026-12-08）。
+   *
+   * 改前退出只做 signOut + 删 sxm-remember-login：
+   *   · `sxm-phone-bind-done` / `sxm-privacy-consent` / 发码冷却（含手机号）都留着 ——
+   *     共享设备上，下一位使用者继承「已同意隐私」「已绑手机」；
+   *   · 更糟的是删了 `sxm-remember-login` ⇒ 用户明确设过的「不记住」被重置回默认 true。
+   *
+   * 现在的边界（刻意如此）：
+   *   · 清：本 uid 的切换/跳过标记、旧设备级残留、隐私同意、发码冷却（含号码）、临时会话记录；
+   *   · 留：业务数据（日程/记账/收藏…）与 `cloud-sync-owner` —— 退出 ≠ 注销，
+   *     用户重新登录后本地数据还在；换账号登录时会由 cloudSync 隔离到 pii-quarantine。
+   *   · 留：`sxm-remember-login`（用户偏好不该被一次退出改写）、区号偏好（纯 UI）。
+   */
+  const clearDeviceLoginMarks = (uid: string) => {
+    const exact = [
+      'sxm-privacy-consent',
+      'sxm-otp-cooldown',
+      LEGACY_SWITCH_DONE_KEY,
+      LEGACY_SWITCH_DISMISS_KEY
+    ];
+    if (uid) {
+      exact.push(switchDoneKey(uid), switchDismissKey(uid));
+    }
+    for (const key of exact) {
+      try {
+        Taro.removeStorageSync(key);
+      } catch {
+        /* 存储不可用：不影响登出本身 */
+      }
+    }
+  };
+
   const handleSignOut = () => {
     void (async () => {
       const confirmRes = await Taro.showModal({
@@ -1038,14 +1083,10 @@ function MinePage() {
       });
       if (!confirmRes.confirm) return;
       try {
+        // 先取 uid：signOut 之后会话就没了，按 uid 的标记必须在这之前记下来
+        const uid = (await getSession().catch(() => null))?.user?.id?.trim() || '';
         await signOut();
-        // 清「下次自动登录」偏好：既然用户主动登出了，下次不该再被自动记住。
-        // 反过来不清会让下次打开又被自动登录 —— 与「我刚退出了」的意图相反。
-        try {
-          Taro.removeStorageSync('sxm-remember-login');
-        } catch {
-          /* 存储不可用不影响登出本身 */
-        }
+        clearDeviceLoginMarks(uid);
         // 回到登录页：必须走 reLaunch 而非 navigateBack ——
         // 门禁在 App 层（app.tsx 的 useDidShow），留在栈里会显示一堆受保护页面。
         Taro.reLaunch({ url: '/pages/login/index' });
@@ -1116,12 +1157,22 @@ function MinePage() {
       setPwdErr(t('auth.errPassword'));
       return;
     }
-    if (newPwd.length < 8) {
-      setPwdErr(t('auth.errPassword'));
-      return;
-    }
     if (newPwd !== confirmPwd) {
       setPwdErr(t('mine.pwdErrMismatch'));
+      return;
+    }
+    // P3-2：与注册/重置同一份策略（弱口令、明显规律、与账号相同都拒）
+    const s = await getSession().catch(() => null);
+    const account = s?.user?.email || s?.user?.phone || '';
+    const chk = checkPassword(newPwd, account);
+    if (!chk.ok) {
+      setPwdErr(
+        chk.issue === 'same-as-account'
+          ? t('auth.errPasswordSame')
+          : chk.issue === 'short'
+            ? t('auth.errPassword')
+            : t('auth.errPasswordWeak')
+      );
       return;
     }
     setPwdErr('');
@@ -1171,9 +1222,9 @@ function MinePage() {
         return;
       }
       Taro.showToast({
-        // ⚠️ 文案必须说真话（2026-10-29 审计）：weapp 的 deleteAccount 是**当场删**，
-        //    H5 只清了 user_kv（llm_events / feedback / client_errors 仍在云端）。
-        //    H5 的完成页由 finishDelete(close) 单独渲染，不走这条 toast。
+        // ⚠️ 文案必须说真话（2026-12-08 复审）：
+        //   weapp 的 deleteAccount 是当场删业务数据，但**订单与退款审计按法务要求留存**；
+        //   账号本体（openid/认证记录）也不在本函数能力内。别再说「账号已注销」。
         title: t(process.env.TARO_ENV === 'h5' ? 'mine.deleteDoneH5' : 'mine.deleteDone'),
         icon: 'none'
       });
@@ -1191,63 +1242,55 @@ function MinePage() {
     //        先 signOut 会让删除请求被数据库侧拒绝，data 变成「登出但云端还在」。
     //   · weapp：保持原逻辑，调 deleteAccount 真删服务端数据。
     if (process.env.TARO_ENV === 'h5') {
-      // 清云端同步键。失败**不阻断**注销（不能因为云端抖动把用户卡在注销页），
-      // 但必须留痕 —— 静默失败会变成又一份「以为删了其实没删」的数据。
-      // 2026-10-31（I3b 客户端半件）：并行发起三表残留清偿（llm_events/feedback/
-      // client_errors）。函数未部署（v3-h5-purge.sql 未在控制台执行）时返回
-      // 'not-deployed' —— 属预期灰度状态，console.info 会被生产构建剔除，无需留痕；
-      // 真失败才 console.error。必须在 signOut 之前把请求发出去（RLS 按 auth.uid()
-      // 收敛，登出后调用会被数据库侧拒绝）。
-      // 42501 按成因分流（2026-11-08 复审）：'denied-anon' = 会话已过期、请求实际以
-      // anon 发出，属灰度态（完成页走工单补删）；'denied-authenticated' = 带有效会话
-      // 仍被拒，说明 authenticated 的 EXECUTE 被改坏，**所有用户都清不掉数据** ——
-      // 必须走 console.error，绝不能和灰度态一起静默。
-      void purgeMyH5Data()
-        .then((status) => {
-          if (status === 'failed' || status === 'no-db' || status === 'denied-authenticated') {
-            console.error(`[MinePage] purgeMyH5Data = ${status} — 三表残留未清偿，需人工核查`);
-            Taro.showToast({ title: t('mine.deleteCloudWarn'), icon: 'none', duration: 4000 });
-          } else if (status === 'not-deployed') {
-            // N5：函数未部署时三表不清，用户此前完全无感知；至少给一次性提示
-            console.error('[MinePage] purgeMyH5Data = not-deployed — 云端三表未清除');
-            Taro.showToast({ title: t('mine.deleteCloudWarn'), icon: 'none', duration: 4000 });
-          } else {
-            console.info('[MinePage] purgeMyH5Data =', status);
-          }
-        })
-        .catch((err) => {
-          console.error('[MinePage] purgeMyH5Data threw:', err);
+      /**
+       * P2-7（2026-12-08）：两条云端清理**并行发起并等它们全部落地**，再决定说什么。
+       *
+       * 改前：purgeMyH5Data() 以 void 启动、kvClear() 另起一条链，kvClear 一完成就
+       * 提单 + signOut；purge 的 RPC 可能还在飞，登出后请求以 anon 身份发出被拒；
+       * 而 kvClear 返回 null（失败）时只 console.error，完成页照样写「注销已完成」。
+       * 现在 allSettled 收口：任何一条没确认成功，完成页就说「本地已清、云端待处理」，
+       * 并给工单号与重试入口 —— 不再谎报。
+       */
+      const runCloudCleanup = async (): Promise<{ ok: boolean; purge: string; kvRows: number | null }> => {
+        const [purgeRes, kvRes] = await Promise.allSettled([purgeMyH5Data(), kvClear()]);
+        const purge = purgeRes.status === 'fulfilled' ? purgeRes.value : 'failed';
+        const kvRows = kvRes.status === 'fulfilled' ? kvRes.value : null;
+        if (purgeRes.status === 'rejected') {
+          console.error('[MinePage] purgeMyH5Data threw:', purgeRes.reason);
+        } else if (purge !== 'ok') {
+          // 42501 按成因分流（2026-11-08 复审）：denied-anon = 会话已过期，属灰度态；
+          // denied-authenticated = 带有效会话仍被拒，所有用户都清不掉，必须留痕。
+          console.error(`[MinePage] purgeMyH5Data = ${purge} — 三表残留未清偿，需人工核查`);
+        }
+        if (kvRes.status === 'rejected') {
+          console.error('[MinePage] kvClear threw:', kvRes.reason);
+        } else if (typeof kvRows !== 'number') {
+          console.error('[MinePage] kvClear 未返回行数 — 云端同步键可能残留');
+        }
+        return { ok: purge === 'ok' && typeof kvRows === 'number', purge, kvRows };
+      };
+
+      let cleanup = await runCloudCleanup();
+      if (!cleanup.ok) {
+        // 重试入口（P2-7）：会话还在，此刻重试是**唯一**还带着有效身份的机会；
+        // 仍失败才走工单（登出后只能重新登录补提）。
+        const retry = await Taro.showModal({
+          title: t('mine.deleteCloudPendingTitle'),
+          content: t('mine.deleteCloudPendingBody'),
+          confirmText: t('mine.deleteRetry'),
+          cancelText: t('mine.deleteTicketOnly')
         });
-      kvClear()
-        .then((n) => {
-          if (n === null) {
-            // ⚠️ 必须是 console.error：生产构建的 babel 插件 stripConsoleExceptError
-            //    只保留 console.error，console.log/info/warn 的调用点会被整条改写成
-            //    void 0 —— 之前这里用 console.warn，源码注释承诺的「必须留痕」在生产
-            //    产物里根本不存在（线上 app.*.js 查不到这段字符串）。
-            console.error('[MinePage] kvClear returned null — 云端同步键可能未清除，需人工核查');
-          } else {
-            console.info('[MinePage] cloud user_kv cleared, rows =', n);
-          }
-        })
-        .catch((err) => {
-          console.error('[MinePage] kvClear failed:', err);
-        })
-        // 2026-11-05（栈叠 PR）：注销即自动提单 —— 顺序 = 清同步键 → **提单** → 登出 → 完成页。
-        // 前两步都依赖当前 auth.uid()，必须在 signOut 之前；提单失败不阻断注销。
-        .then(async () => {
-          const ticket = await autoClosureTicket();
-          try {
-            await signOut();
-          } catch (err) {
-            console.error('[MinePage] signOut failed:', err);
-          }
-          finishDelete(ticket);
-        })
-        .catch(async (err) => {
-          console.error('[MinePage] delete flow failed:', err);
-          finishDelete({ no: '', ok: false });
-        });
+        if (retry.confirm) cleanup = await runCloudCleanup();
+      }
+      // 2026-11-05（栈叠 PR）：注销即自动提单 —— 顺序 = 清同步键 → **提单** → 登出 → 完成页。
+      // 前两步都依赖当前 auth.uid()，必须在 signOut 之前；提单失败不阻断注销。
+      const ticket = await autoClosureTicket();
+      try {
+        await signOut();
+      } catch (err) {
+        console.error('[MinePage] signOut failed:', err);
+      }
+      finishDelete({ no: ticket.no, ok: ticket.ok, cloudOk: cleanup.ok });
     } else {
       apiDeleteAccount()
         .then(() => finishDelete())
@@ -1315,6 +1358,16 @@ function MinePage() {
   };
 
   const fbCopy = FEEDBACK_TEXT[lang];
+  // P3-2：改密弹层的强度提示（只做提示，放行判定在 submitChangePassword）
+  const pwdStrengthText = newPwd
+    ? t(
+        passwordStrength(newPwd) === 'strong'
+          ? 'auth.pwdStrengthStrong'
+          : passwordStrength(newPwd) === 'fair'
+            ? 'auth.pwdStrengthFair'
+            : 'auth.pwdStrengthWeak'
+      )
+    : '';
 
   /**
    * 关闭反馈弹层：**不清草稿**。
@@ -2131,8 +2184,16 @@ function MinePage() {
           handleContactService
         )}
         {renderRow(t('mine.feedback'), null, () => setFbOpen(true))}
-        {/* C-04：注销不可逆提示 + 15 个工作日处理时限（页内明示） */}
-        <Text className={styles.deleteWarn}>{t('mine.deleteWarn')}</Text>
+        {/* P2-12（2026-12-08）：手机号口径必须可见 —— 平台没有解绑/换绑接口，
+            隐私政策里「至解绑」的承诺无法兑现。这里明说「不可自助解绑」，
+            并给唯一可行的出口（注销）与客服路径，不再让用户去找一个不存在的入口。 */}
+        {renderRow(
+          t('mine.phoneBinding'),
+          <Text className={styles.valueText}>{t('mine.phoneBindingValue')}</Text>
+        )}
+        <Text className={styles.valueHint}>{t('mine.phoneBindingHint')}</Text>
+        {/* C-04：删除业务数据不可逆提示（账号本体不删，见 P2-8） */}
+        <Text className={styles.deleteWarn}>{t('mine.deleteRowWarn')}</Text>
         {renderRow(
           t('mine.deleteAccount'),
           <>
@@ -2463,20 +2524,55 @@ function MinePage() {
       {closeDone ? (
         <View className={styles.docMask} onClick={closeClosureDone}>
           <View className={classnames(styles.docPanel, styles.fbPanel)} onClick={(e) => e.stopPropagation()}>
-            <Text className={styles.docTitle}>{t('mine.closureDoneTitle')}</Text>
-            {closeDone.ok ? (
+            {/* P2-8：标题不再说「注销已完成」——
+                账号本体（手机号/邮箱及认证记录）仍在，只删了业务数据。
+                云端是否清完按 allSettled 的真实结果分两种标题（P2-7）。 */}
+            <Text className={styles.docTitle}>
+              {t(closeDone.cloudOk === false ? 'mine.closureTitlePending' : 'mine.closureTitleOk')}
+            </Text>
+            <Text className={styles.fbNote}>{t('mine.closureLocalOk')}</Text>
+            {closeDone.cloudOk === false ? (
               <>
-                <Text className={styles.fbLabel}>{t('mine.closureTicketNo')}</Text>
-                <Text className={styles.valueText}>{closeDone.no}</Text>
-                <Text className={styles.fbNote}>{t('mine.closureEta')}</Text>
+                <Text className={styles.fbError}>{t('mine.closureCloudPending')}</Text>
+                {closeDone.ok ? (
+                  <>
+                    <Text className={styles.fbLabel}>{t('mine.closureTicketNo')}</Text>
+                    <Text className={styles.valueText}>{closeDone.no}</Text>
+                  </>
+                ) : (
+                  <Text className={styles.fbError}>{t('mine.closureTicketFail')}</Text>
+                )}
+                <Text className={styles.fbNote}>{t('mine.closureCloudPendingHint')}</Text>
               </>
             ) : (
               <>
-                <Text className={styles.fbError}>{t('mine.closureTicketFail')}</Text>
-                <Text className={styles.fbNote}>{t('mine.closureTicketFailHint')}</Text>
+                <Text className={styles.fbNote}>{t('mine.closureCloudOk')}</Text>
+                {closeDone.ok ? (
+                  <>
+                    <Text className={styles.fbLabel}>{t('mine.closureTicketArchived')}</Text>
+                    <Text className={styles.valueText}>{closeDone.no}</Text>
+                  </>
+                ) : (
+                  <Text className={styles.fbNote}>{t('mine.closureTicketFailHint')}</Text>
+                )}
               </>
             )}
+            {/* P2-8：账号本体必须明说没删，并给客服路径 */}
+            <Text className={styles.fbNote}>{t('mine.closureAccountNote')}</Text>
             <View className={styles.fbActions}>
+              {closeDone.cloudOk === false ? (
+                <Button
+                  className={styles.fbCancel}
+                  onClick={() => {
+                    setCloseDone(null);
+                    // 已登出：补提工单需要有效会话 ⇒ 先回登录页，用户登录后从
+                    // 「我的 - 补提交注销工单」提交（表单会带出本机删除时间）。
+                    Taro.reLaunch({ url: '/pages/login/index' });
+                  }}
+                >
+                  {t('mine.closureRetryBtn')}
+                </Button>
+              ) : null}
               <Button className={styles.fbSubmit} onClick={closeClosureDone}>
                 {t('mine.closureDoneBtn')}
               </Button>
@@ -2515,6 +2611,7 @@ function MinePage() {
               onInput={(e) => setConfirmPwd(e.detail.value)}
             />
             {pwdErr ? <Text className={styles.fbError}>{pwdErr}</Text> : null}
+            {pwdStrengthText ? <Text className={styles.fbNote}>{pwdStrengthText}</Text> : null}
             {/* 诚实边界：补设密码无服务端接口。短信登录不受影响，不会被锁在门外。 */}
             <Text className={styles.fbIntro}>{t('mine.pwdHintPasswordless')}</Text>
             <View className={styles.fbActions}>

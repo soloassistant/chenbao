@@ -30,9 +30,15 @@
  *   这里必须同步更新，否则登录会在服务端被拒 —— 这是本文件唯一的硬耦合。
  */
 
-/** 来自 workbuddy_cloud_service inspect/activate 返回的 publicConfig */
-const CLOUD_ENDPOINT = 'https://48f86dcd48e3462dbe897b5fce534551.app.workbuddy.host';
-const CLOUD_PUBLISHABLE_KEY = 'wbpk_nT3qDLBM2NVl5IdCtfJOex_V995lF7ChHLBFND6zV3jJqBl4mRYQ3pY';
+import { CLOUD_ENDPOINT, CLOUD_PUBLISHABLE_KEY, SESSION_STORAGE_KEY } from './cloudKeys';
+import { DIAL_CODES } from '../data/dialCodes';
+import {
+  clearEphemeralMark,
+  clearPersistedSession,
+  isEphemeralRestart,
+  notifyAuthChange,
+  readStoredExpiresAt
+} from './sessionBus';
 
 const H5 = process.env.TARO_ENV === 'h5';
 
@@ -43,6 +49,9 @@ const H5 = process.env.TARO_ENV === 'h5';
  * token 有效期内正常导航零闪烁。
  */
 const SESSION_EXPIRY_LEEWAY_MS = 90_000;
+
+/** 供 App 的「到期主动盖墙」定时器复用同一提前量（改一处即可，避免两处漂移） */
+export { SESSION_EXPIRY_LEEWAY_MS };
 
 /** 认证结果统一形状（与 SDK 一致）：error 为 null 表示成功 */
 export interface AuthResp<T> {
@@ -339,7 +348,7 @@ export function markGateRedirect(): void {
 export function hasStoredSession(): boolean {
   if (!H5) return false;
   try {
-    const raw = window.localStorage.getItem(`workbuddy-cloud.session.${CLOUD_PUBLISHABLE_KEY}`);
+    const raw = window.localStorage.getItem(SESSION_STORAGE_KEY);
     if (!raw) return false;
     const parsed = JSON.parse(raw) as { refreshToken?: unknown };
     return typeof parsed?.refreshToken === 'string' && parsed.refreshToken !== '';
@@ -361,15 +370,21 @@ export function hasStoredSession(): boolean {
  */
 export function isStoredSessionExpiring(): boolean {
   if (!H5) return false;
-  try {
-    const raw = window.localStorage.getItem(`workbuddy-cloud.session.${CLOUD_PUBLISHABLE_KEY}`);
-    if (!raw) return false;
-    const parsed = JSON.parse(raw) as { expiresAt?: unknown };
-    if (typeof parsed?.expiresAt !== 'number') return false;
-    return parsed.expiresAt - Date.now() < SESSION_EXPIRY_LEEWAY_MS;
-  } catch {
-    return false;
-  }
+  const expiresAt = readStoredExpiresAt();
+  if (expiresAt === null) return false;
+  return expiresAt - Date.now() < SESSION_EXPIRY_LEEWAY_MS;
+}
+
+/**
+ * 本地会话的过期时间戳（ms）；没有会话 → null。
+ *
+ * P2-3（2026-12-08）：门禁只在**路由变化**时复查过期，用户不导航就一直看着已过期的
+ * 受保护内容。App 层据此在 `expiresAt - 90s` 设一个定时器主动盖墙（与 SDK 的刷新
+ * 提前量一致，避免 token 有效期内无谓闪墙）。
+ */
+export function getStoredSessionExpiresAt(): number | null {
+  if (!H5) return null;
+  return readStoredExpiresAt();
 }
 
 /** 取用一次即失效；超过 TTL 视为陈旧（用户可能在登录页停留很久后手动刷新）。 */
@@ -388,8 +403,25 @@ export async function isCloudReady(): Promise<boolean> {
   return !!(await getCloudClient());
 }
 
+/**
+ * P2-1：若上一次登录选了「不记住」，而浏览器已经重开（标签页标记消失），
+ * 就在这里把残留会话清掉 —— 保证**任何**会话读取都拿不到它。
+ *
+ * 为什么收口在 getSession 而不是只在 App 启动时做一次：冷启动可能直接落在登录页，
+ * 登录页自己也会 getSession；两处各写一遍必然漏一条路径。这里是唯一入口。
+ */
+function enforceEphemeralSessionLifetime(): void {
+  if (!H5) return;
+  if (!isEphemeralRestart()) return;
+  clearPersistedSession();
+  clearEphemeralMark();
+  // 让 SDK 也丢掉内存里的那份（幂等；它内部失败不影响结果）
+  void signOut();
+}
+
 /** 取当前会话；未登录 / SDK 不可用都返回 null（调用方据此显示登录页） */
 export async function getSession(): Promise<CloudSession | null> {
+  enforceEphemeralSessionLifetime();
   const c = await getCloudClient();
   if (!c) return null;
   try {
@@ -557,15 +589,36 @@ export function requestPasswordReset(
  * 一旦官方 SDK 补上这个能力，这里的三个请求整体换成 SDK 调用即可（协议不变）。
  * ============================================================ */
 
-/** 手机号 → 服务端要求的 `+CC 号码` 形态。口径与 SDK 内部 normalizePhone 一致：
- *  只认大陆号（/^1\d{10}$/，剥掉 0086/86 前缀）；不符合就原样回传，让服务端报错，
- *  而不是在前端猜一个格式（猜错会把「号码写错了」显示成「网络错误」）。 */
+/** 手机号 → 服务端要求的 `+CC 号码` 形态（国家码与号码之间**必须有空格**）。
+ *
+ *  服务端强校验 `^\+[1-9][0-9]{0,3}\s[0-9]{4,20}$`（见 requestPasswordResetByPhone 的探测记录）。
+ *
+ *  ★ 2026-12-08 修（P2-9）：改前只对大陆号加空格，其他区号原样返回 `+85291234567`
+ *    ⇒ 非大陆用户点「忘记密码」只会拿到通用 invalid-request，永远重置不了。
+ *    现在**所有受支持的区号统一** `+<cc> <national>`：用区号表做最长前缀匹配
+ *    （不能简单切前 1–3 位：`+8613800138000` 会被切成 `+8613 800138000`）。
+ *    裸大陆号（1[3-9]xxxxxxxxx / 0086 / 86 前缀）仍兼容；表外区号不猜、原样回传 ——
+ *    猜错会把「号码写错」显示成「网络错误」，比不格式化更糟。
+ *  ⚠️ 不能依赖 SDK 的 normalizePhone：它只处理 +86，其他区号原样透传。 */
 function toApiPhone(raw: string): string {
-  const digits = String(raw || '').replace(/\D/g, '');
-  let n = digits;
-  if (n.startsWith('0086')) n = n.slice(4);
-  else if (n.startsWith('86') && n.length === 13) n = n.slice(2);
-  return /^1\d{10}$/.test(n) ? `+86 ${n}` : String(raw || '').trim();
+  const s = String(raw || '').trim();
+  const digits = s.replace(/\D/g, '');
+  if (!digits) return s;
+  // 已知区号：最长前缀优先（852 先于 8，886 先于 88…），并要求剩余位数落在该区号区间内
+  const byCodeLen = [...DIAL_CODES].sort((a, b) => b.code.length - a.code.length);
+  for (const entry of byCodeLen) {
+    if (!digits.startsWith(entry.code)) continue;
+    const national = digits.slice(entry.code.length);
+    if (national.length >= entry.minLen && national.length <= entry.maxLen) {
+      return `+${entry.code} ${national}`;
+    }
+  }
+  // 裸大陆号（不带区号）
+  if (/^1[3-9]\d{9}$/.test(digits)) return `+86 ${digits}`;
+  if (digits.startsWith('0086') && /^1[3-9]\d{9}$/.test(digits.slice(4))) return `+86 ${digits.slice(4)}`;
+  if (digits.startsWith('86') && /^1[3-9]\d{9}$/.test(digits.slice(2))) return `+86 ${digits.slice(2)}`;
+  // 表外区号：不猜分区，原样回传让服务端报错（不制造一个「看起来合法」的号码）
+  return s;
 }
 
 /** 裸调云端 auth 接口。**绝不 reject**（与 safeAuth 同一纪律：抛出去会让调用方的
@@ -675,13 +728,40 @@ export async function requestPasswordResetByPhone(
   };
 }
 
+/**
+ * 退出登录（P2-11，2026-12-08 加固）。
+ *
+ * 改前：`const c = await getCloudClient(); if (!c) return;` —— SDK 没加载/被墙时
+ * **直接返回**，本地 `workbuddy-cloud.session.<key>` 原样留着；界面回到登录页，
+ * 但 token 还在，下次 SDK 可用时可能自动登录（审计 signOut 分支实测）。
+ *
+ * 现在无论 SDK 是否可用、signOut 是否抛错，都**本地兜底清会话键**；
+ * 并广播给其它标签页（P2-3：A 标签退出，B 标签立即盖墙）。
+ * 顺序：先让 SDK 发请求（它要从存储读 refresh token），再无条件清本地。
+ */
 export async function signOut(): Promise<void> {
-  const c = await getCloudClient();
-  if (!c) return;
+  // 连 SDK 的创建都要 try：createWorkBuddyCloud 在脚本半加载时可能直接抛，
+  // 抛出去会让调用方的 catch 接管，而**本地兜底清理就永远不执行**了。
+  let c: CloudClient | null = null;
   try {
-    await c.auth.signOut();
+    c = await getCloudClient();
   } catch {
-    /* 登出失败不阻塞：调用方会重新走门禁 */
+    c = null;
+  }
+  try {
+    if (c) await c.auth.signOut();
+  } catch {
+    /* 登出失败不阻塞：下面照样清本地，调用方会重新走门禁 */
+  }
+  if (H5) {
+    try {
+      const removed = clearPersistedSession();
+      if (removed) console.info('[cloudAuth] signOut: 已兜底清除本地会话键');
+    } catch {
+      /* ignore */
+    }
+    clearEphemeralMark();
+    notifyAuthChange('signout');
   }
 }
 

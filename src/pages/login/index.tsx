@@ -23,8 +23,15 @@ import {
   type AuthIdentifier
 } from '@/services/cloudAuth';
 import { ensureCaptchaPassed } from '@/utils/captcha';
+import { checkPassword, passwordStrength } from '@/utils/passwordPolicy';
+import { markEphemeralSession, markPersistentSession, notifyAuthChange } from '@/services/sessionBus';
 import { kvGetAll, kvSetMany } from '@/services/cloudDb';
-import { decidePostLogin } from '@/services/bindPhoneGate';
+import {
+  decidePostLogin,
+  switchDoneKey,
+  switchDismissKey,
+  SWITCH_DISMISS_TTL_MS
+} from '@/services/bindPhoneGate';
 import DialCodePicker from '@/components/DialCodePicker';
 import { DEFAULT_DIAL_CODE, isSupportedDialCode } from '@/data/dialCodes';
 import { buildPhoneE164, normalizeNational, validateNational } from '@/utils/phoneIntl';
@@ -88,6 +95,7 @@ type AuthErrKey =
   | 'auth.errSdkUnavailable'
   | 'auth.errNetwork'
   | 'auth.errRateLimited'
+  | 'auth.errOtpInvalid'
   | 'auth.errInvalidRequest';
 type TranslateFn = (key: AuthErrKey) => string;
 
@@ -134,6 +142,24 @@ function sdkDownText(
   }
 }
 
+/**
+ * 验证码校验场景的错误文案（P2-10，2026-12-08）。
+ *
+ * 为什么不能复用 sdkDownText：SDK 把**所有** HTTP 400 都归成 `invalid-request`
+ * （`src/assets/wb-sdk.js` 的 `case 400:return"invalid-request"`），而验证码错/过期
+ * 在服务端正是 400。于是改前用户输错验证码，看到的是「参数或状态不合法」——
+ * 既不是他做错的事，也不知道下一步该干什么，只会反复重试直到被限流。
+ *
+ * 这里**只对验证码/重置场景**改口径：密码登录仍走 sdkDownText + 反枚举通用文案，
+ * 因为那里说真话会泄露「账号是否存在」。验证码场景没有枚举风险（码是发到
+ * 用户声称持有的号码上的），应该说清楚。
+ */
+function otpErrText(error: { kind?: string; message?: string } | null | undefined, t: TranslateFn): string | null {
+  if (!error) return null;
+  if (error.kind === 'invalid-request' || error.kind === 'invalid_request') return t('auth.errOtpInvalid');
+  return sdkDownText(error, t);
+}
+
 /** 隐私同意的本地留存键。**默认不勾选** —— 未经用户主动同意不得发起任何登录/取码动作。 */
 const PRIVACY_CONSENT_KEY = 'sxm-privacy-consent';
 
@@ -151,6 +177,49 @@ const PRIVACY_CONSENT_KEY = 'sxm-privacy-consent';
  */
 const REMEMBER_LOGIN_KEY = 'sxm-remember-login';
 
+/* ---------------- 发码冷却（P2-5，2026-12-08） ----------------
+ * 改前只有 React state 里的 60s 倒计时：刷新页面即清零 ⇒ 同号码可以无限连发。
+ * 现在把「下次可发时间 + 失败等级」落到本地，刷新后仍然生效；429 走指数退避。
+ * ⚠️ 这只是**前端**限流，挡不住改脚本/换设备；服务端配额必须在平台侧配置（见报告）。 */
+const OTP_COOLDOWN_KEY = 'sxm-otp-cooldown';
+const OTP_BASE_MS = 60_000;
+const OTP_MAX_MS = 15 * 60_000;
+/** 非限流类发码失败的冷却：短，防连点即可；网络类不冷却（用户应当可以立刻重试） */
+const OTP_SOFT_RETRY_MS = 15_000;
+
+function otpIdKey(id: AuthIdentifier): string {
+  return isPhoneIdentifier(id) ? `phone:${id.phone}` : `email:${id.email.trim().toLowerCase()}`;
+}
+
+function readOtpCooldown(id: AuthIdentifier): { nextAt: number; level: number } | null {
+  try {
+    const raw = Taro.getStorageSync(OTP_COOLDOWN_KEY);
+    if (!raw || typeof raw !== 'object') return null;
+    const rec = (raw as Record<string, unknown>)[otpIdKey(id)] as { nextAt?: unknown; level?: unknown } | undefined;
+    if (!rec || typeof rec.nextAt !== 'number') return null;
+    return { nextAt: rec.nextAt, level: typeof rec.level === 'number' ? rec.level : 0 };
+  } catch {
+    return null;
+  }
+}
+
+function writeOtpCooldown(id: AuthIdentifier, nextAt: number, level: number): void {
+  try {
+    const raw = Taro.getStorageSync(OTP_COOLDOWN_KEY);
+    const map = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+    map[otpIdKey(id)] = { nextAt, level };
+    Taro.setStorageSync(OTP_COOLDOWN_KEY, map);
+  } catch {
+    /* 存储不可用：本次会话内仍有 state 倒计时 */
+  }
+}
+
+/** 429 的指数退避：60s → 120s → 240s → 480s → 900s（封顶） */
+function rateLimitBackoffMs(level: number): number {
+  return Math.min(OTP_BASE_MS * 2 ** Math.max(0, level - 1), OTP_MAX_MS);
+}
+
+
 /** 默认记住：与实际行为一致（SDK 侧本来就持久化），且登录态是本应用的门禁前提。 */
 function readRememberLogin(): boolean {
   try {
@@ -167,40 +236,37 @@ function readRememberLogin(): boolean {
   }
 }
 
-/** 绑定手机号弹窗「稍后再说」的本地留存键。**存时间戳**：跳过是「稍后」不是永久豁免。 */
-const PHONE_BIND_DISMISSED_KEY = 'sxm-phone-bind-dismissed';
+/* ---------------- 切换账号（P1-2 / P2-2）：标记按 uid 作用域 ---------------- */
 
-/** 跳过后多久重新要求绑定。产品口径是「强制绑手机」，跳过只是放过一次，
- *  不能让一次点击变成这台设备的永久豁免（2026-10-30 用户当面指出这个缺口）。 */
-const BIND_DISMISS_TTL_MS = 24 * 60 * 60 * 1000;
-
-/** 读「跳过」标记并判是否仍在有效期内。旧格式（true）按已过期处理。 */
-function readBindDismissed(): boolean {
+/** 读当前 uid 的「已切换」标记。旧设备级键**故意不读**：无法判断属于哪个账号，
+ *  继承它等于让 A 的标记替 B 免检（审计 P2-2 的核心问题）。 */
+function readSwitchDone(uid: string): boolean {
+  if (!uid) return false;
   try {
-    const v = Taro.getStorageSync(PHONE_BIND_DISMISSED_KEY) as number | boolean | '';
-    const at = typeof v === 'number' ? v : 0;
-    return at > 0 && Date.now() - at < BIND_DISMISS_TTL_MS;
+    return Taro.getStorageSync(switchDoneKey(uid)) === true;
   } catch {
     return false;
   }
 }
 
-/** 本机「手机号已绑定」的本地留存键。成功绑定 / 成功手机号登录后置 true —— 此后进入不再强弹。
- *
- * 为什么需要它（2026-10-21 根因修复）：此前的代码只在「跳过」时写 PHONE_BIND_DISMISSED_KEY，
- * **成功绑定后什么都不记**。而 H5 会话的 `user`（`wb-sdk.js` 的 `userFromSessionPayload`）恒为
- * `{ id, name, avatarUrl, isAnonymous, raw }`，**不含 phone**（`src/services/localProfile.ts:108` 已坐实），
- * 所以 `afterLogin` 的 `session.user.phone` 判据是死代码 —— 邮箱账号即便"绑过手机"也永远触发弹窗，
- * 形成"每次邮箱登录都重绑一次"的循环。本键把"本机已绑定"这个事实落盘，破掉循环。
- * 这是本机级标记（与 SKIP 同性质）；跨设备仍需各端各绑一次，属已知的产品约束。 */
-const PHONE_BIND_DONE_KEY = 'sxm-phone-bind-done';
-
-/** 记录本机"手机号已绑定"：成功绑定或成功以手机号登录后调用，后续进入不再强弹。 */
-function markPhoneBound(): void {
+/** 读当前 uid 的「跳过」标记并判 TTL（值为时间戳）。 */
+function readSwitchDismissed(uid: string): boolean {
+  if (!uid) return false;
   try {
-    Taro.setStorageSync(PHONE_BIND_DONE_KEY, true);
+    const v = Taro.getStorageSync(switchDismissKey(uid)) as number | boolean | '';
+    const at = typeof v === 'number' ? v : 0;
+    return at > 0 && Date.now() - at < SWITCH_DISMISS_TTL_MS;
   } catch {
-    /* 存储不可用也不阻塞：最坏只是下次多弹一次，不致命 */
+    return false;
+  }
+}
+
+function markSwitchDone(uid: string): void {
+  if (!uid) return;
+  try {
+    Taro.setStorageSync(switchDoneKey(uid), true);
+  } catch {
+    /* 存储不可用也不阻塞：最坏只是下次多提示一次 */
   }
 }
 
@@ -292,8 +358,10 @@ export default function LoginPage() {
     };
   }, []);
 
-  // 邮箱登录后「绑定手机号」弹窗状态
+  // 邮箱账号登录后「切换到手机号账号（可选）」弹窗状态
   const [bindPhone, setBindPhone] = useState(false);
+  /** 弹窗所属账号 uid：标记按 uid 写，退出时也能精确清理（P2-2） */
+  const [bindUid, setBindUid] = useState('');
   const [bindPhoneVal, setBindPhoneVal] = useState('');
   const [bindCode, setBindCode] = useState('');
   const [bindPending, setBindPending] = useState<PendingOtp | null>(null);
@@ -301,10 +369,12 @@ export default function LoginPage() {
   const [bindBusy, setBindBusy] = useState(false);
   const [bindError, setBindError] = useState('');
   const [bindNotice, setBindNotice] = useState('');
-  /** 发码接口真的失败过（不是本地校验报错）——只有这种"通道坏了"才给逃生口 */
+  /** 发码接口真的失败过（通道坏了）—— 这是唯一允许「稍后再说」的情形（P2-2） */
   const [bindTrouble, setBindTrouble] = useState(false);
-  /** 连续验证失败次数：短信收不到时用户会反复试，试到第 3 次仍失败也给逃生口 */
-  const [bindFailCount, setBindFailCount] = useState(0);
+  /** 目标号码已有账号 ⇒ 拒绝迁移，明确告知（P1-2） */
+  const [bindBlocked, setBindBlocked] = useState(false);
+  /** 当前账号的可迁移条目数；null = 还没读到 */
+  const [bindItemCount, setBindItemCount] = useState<number | null>(null);
 
   // 挂载校验：已有会话就进应用；否则显示登录表单。微信端身份由微信提供，直接放行。
   useEffect(() => {
@@ -403,12 +473,11 @@ export default function LoginPage() {
   /**
    * 切换「下次自动登录」。
    *
-   * ⚠️ 取消勾选必须**真的清掉 SDK 的会话**，否则这个开关是假的：
-   *   会话由 SDK 的 SessionStore 存在 localStorage，本应用无法「只在内存里保留」。
-   *   所以「不记住」的唯一诚实实现就是**立即登出**。
-   *
-   * 因此语义是：用户取消勾选 = 「我不想被记住，请把我登出」。
-   * 此刻若本来就没登录（正常首访场景），什么都不做。
+   * 2026-12-08 语义补齐（P2-1）：
+   *   · 勾选 = 会话跨浏览器保留（SDK 默认行为）；取消 = 本次会话**只在当前标签页有效**，
+   *     关闭标签页/重开浏览器后回登录页（启动时由 App 清掉 SDK 的会话键）。
+   *   · 因此取消勾选时若当前已登录，必须**立即登出** —— 否则「不记住」对这次会话不生效。
+   *   · 反过来，登录成功时若未勾选，afterLogin 会写临时会话记录（applySessionPersistence）。
    */
   const toggleRememberLogin = () => {
     const next = !rememberLogin;
@@ -418,7 +487,15 @@ export default function LoginPage() {
     } catch {
       /* 存储不可用：本次会话内仍以 React state 为准 */
     }
-    if (next) return;
+    if (next) {
+      // 改回「记住」：清掉可能残留的临时会话记录，避免下次启动被误判成重开
+      try {
+        markPersistentSession();
+      } catch {
+        /* ignore */
+      }
+      return;
+    }
     void (async () => {
       try {
         const s = await getSession();
@@ -528,26 +605,48 @@ export default function LoginPage() {
     if (busy || countdown > 0) return;
     if (!requirePrivacy()) return;
     if (!ensureAccount()) return;
+    const id = currentId();
+    // P2-5：刷新页面不能让冷却清零 —— 冷却时间落本地，点之前先查。
+    const cd = readOtpCooldown(id);
+    if (cd && cd.nextAt > Date.now()) {
+      const left = Math.ceil((cd.nextAt - Date.now()) / 1000);
+      setCountdown(left);
+      setError(t('auth.errRateLimited'));
+      return;
+    }
     // 2026-11-01 人机验证门槛（配置位：utils/captcha.ts 的 CAPTCHA_APPID，空=关闭且行为不变）。
     // 验证码短信是会被脚本刷的真金白银（探针实测发码接口未登录可调）；返回 false = 用户关掉了滑块。
     if (!(await ensureCaptchaPassed())) return;
     clearMsg();
     setBusy(true);
-    const res = await sendLoginCode(currentId());
+    const res = await sendLoginCode(id);
     setBusy(false);
     if (res.error) {
+      const kind = res.error.kind || '';
+      const prev = cd?.level || 0;
+      if (kind === 'rate-limited' || kind === 'rate_limited') {
+        // 429：指数退避，并把「还要等多久」说清楚（统一文案补上秒数）
+        const level = prev + 1;
+        const wait = rateLimitBackoffMs(level);
+        writeOtpCooldown(id, Date.now() + wait, level);
+        setCountdown(Math.ceil(wait / 1000));
+        setError(t('auth.errRateLimitedWait').replace('{s}', String(Math.ceil(wait / 1000))));
+        return;
+      }
+      // 其余失败：短冷却防连点；网络类不冷却（可能只是抖了一下，应允许立刻重试）
+      if (kind !== 'network') {
+        writeOtpCooldown(id, Date.now() + OTP_SOFT_RETRY_MS, prev);
+        setCountdown(Math.ceil(OTP_SOFT_RETRY_MS / 1000));
+      }
       setError(sdkDownText(res.error, t) || t('auth.errGeneric'));
       return;
     }
-    setPending({ id: currentId(), verificationId: res.data.verificationId, isExistingUser: !!res.data.isExistingUser });
-    // 2026-10-31（用户实测 #4）：注册页签发现「该手机号已注册」（provider 的 is_user）——
-    // 别让用户填完密码走到最后才撞「只能注册一次」：就地提示并切到验证码登录页签，
-    // 刚收到的验证码直接可用（pending 状态两个页签共用）。
-    if (tab === 'signup' && res.data.isExistingUser) {
-      setTab('otp');
-      setNotice(t('auth.alreadyRegistered'));
-      return;
-    }
+    setPending({ id, verificationId: res.data.verificationId, isExistingUser: !!res.data.isExistingUser });
+    // ★ P3-1（2026-12-08）：发码成功一律同一文案。
+    //   改前在注册页签发现 `isExistingUser` 就提示「该手机号已注册」——
+    //   任何人对任意号码点一次取码即可枚举注册状态（代价一条短信）。
+    //   现在不再提示、也不再自动切页签：是否已存在只在验证码通过后由服务端处理。
+    writeOtpCooldown(id, Date.now() + OTP_BASE_MS, 0);
     setCountdown(RESEND_SECONDS);
     setNotice(channel === 'phone' ? t('auth.smsSent') : t('auth.otpSent'));
   };
@@ -564,9 +663,19 @@ export default function LoginPage() {
     // 此前手机号通道是选填 —— 理由是"短信本就能登"，但那等于允许账号永远没有密码，
     // 一旦换号/换设备就只能靠短信，找回路径单一。现在两条通道一视同仁，都 ≥8 位。
     const isSignup = withPassword && !pending.isExistingUser;
-    if (isSignup && password.length < 8) {
-      setError(t('auth.errPassword'));
-      return;
+    if (isSignup) {
+      // P3-2：注册放行口径 = 长度 + 弱口令 + 明显规律 + 不与账号相同（utils/passwordPolicy）
+      const chk = checkPassword(password, account);
+      if (!chk.ok) {
+        setError(
+          chk.issue === 'same-as-account'
+            ? t('auth.errPasswordSame')
+            : chk.issue === 'short'
+              ? t('auth.errPassword')
+              : t('auth.errPasswordWeak')
+        );
+        return;
+      }
     }
     const wantsPassword = isSignup;
     clearMsg();
@@ -580,7 +689,7 @@ export default function LoginPage() {
     });
     setBusy(false);
     if (res.error) {
-      setError(sdkDownText(res.error, t) || t('auth.errGeneric'));
+      setError(otpErrText(res.error, t) || t('auth.errGeneric'));
       return;
     }
     setPending(null);
@@ -592,9 +701,8 @@ export default function LoginPage() {
         /* 存储不可用则不弹，不影响登录 */
       }
     }
-    // 手机号通道登录成功 = 本机已持有手机号，落"已绑定"标记，避免之后邮箱登录再被强弹
-    if (channel === 'phone') markPhoneBound();
-    void afterLogin();
+    // 手机号通道登录成功 = 这次用的标识就是手机号，afterLogin 据此不再提示「切换」
+    void afterLogin({ identifierIsPhone: isPhoneIdentifier(pending.id) });
   };
 
   const submitPassword = async () => {
@@ -618,7 +726,7 @@ export default function LoginPage() {
       setError(sdkDownText(res.error, t) || t('auth.errWrongCredentials'));
       return;
     }
-    void afterLogin();
+    void afterLogin({ identifierIsPhone: isPhoneIdentifier(currentId()) });
   };
 
   const startReset = async () => {
@@ -643,8 +751,16 @@ export default function LoginPage() {
 
   const submitReset = async () => {
     if (busy || !resetTicket) return;
-    if (password.length < 8) {
-      setError(t('auth.errPassword'));
+    // P3-2：重置同样过统一密码策略（弱口令/规律/与账号相同都拒）
+    const chk = checkPassword(password, account);
+    if (!chk.ok) {
+      setError(
+        chk.issue === 'same-as-account'
+          ? t('auth.errPasswordSame')
+          : chk.issue === 'short'
+            ? t('auth.errPassword')
+            : t('auth.errPasswordWeak')
+      );
       return;
     }
     clearMsg();
@@ -652,13 +768,16 @@ export default function LoginPage() {
     const res = await resetTicket.updateUser({ nonce: code.trim(), password });
     setBusy(false);
     if (res.error) {
-      setError(sdkDownText(res.error, t) || t('auth.errGeneric'));
+      // 重置流程的 400 绝大多数是「验证码错/过期」，按 P2-10 说清楚
+      setError(otpErrText(res.error, t) || t('auth.errGeneric'));
       return;
     }
     // 重置成功后 SDK 会直接建立会话；再取一次确认，取不到就回登录页（不放行）
     const s = await getSession();
-    if (s) goToApp();
-    else setError(t('auth.errGeneric'));
+    if (s) {
+      applySessionPersistence(s.user?.id?.trim() || '');
+      goToApp();
+    } else setError(t('auth.errGeneric'));
   };
 
   /** 进入应用：switchTab 跳首个 tab（登录页不是 tab 页，不能留在导航栈里） */
@@ -674,41 +793,86 @@ export default function LoginPage() {
     });
   }
 
-  /** 登录成功后：所有用户都必须用手机号登录（产品硬约束）。
-   *  放行判据按可信度从高到低（2026-10-21 修复，详见 PHONE_BIND_DONE_KEY 注释）：
-   *   1) session.user.phone —— 当前 SDK 的 H5 会话 user 不含 phone，恒 undefined（前向兼容，未来 SDK 下发才生效）；
-   *   2) user.raw 里的 phone 声明（phone 通道登录时服务端令牌载荷可能带 phone_number / phone）；
-   *   3) 本机曾成功绑定 / 跳过 → PHONE_BIND_DONE_KEY / PHONE_BIND_DISMISSED_KEY。
-   *  以上都不满足（邮箱账号且本机从未绑过）→ 跳出「绑定手机号」弹窗，验证通过才算完成登录。 */
-  async function afterLogin() {
+  /**
+   * 落「下次自动登录」的实际行为（P2-1，2026-12-08）。
+   *
+   * 为什么不是简单地「不记住就不写会话」：会话由 SDK 的 SessionStore 写 localStorage，
+   * 本应用改不了它的存储介质。能做的诚实实现是：
+   *   · 勾选 → 清掉临时会话记录，行为与原来一致（关掉浏览器仍是登录态）；
+   *   · 取消 → 写一份「本次是临时会话」记录（localStorage）+ 本标签页标记（sessionStorage）。
+   *     App 启动时若发现记录在、标签页标记不在（= 浏览器重开）⇒ 清会话回登录页。
+   * 这样「关闭标签页即失效」在 SDK 架构内成立，且不需要动 SDK。
+   */
+  function applySessionPersistence(uid: string) {
+    try {
+      if (rememberLogin) markPersistentSession();
+      else markEphemeralSession(uid);
+    } catch (err) {
+      console.error('[LoginPage] 会话持久化偏好落盘失败:', err);
+    }
+    notifyAuthChange('signin');
+  }
+
+  /** 读当前账号可迁移条目数（只用于展示；真正的快照在提交时**重新读一次**）。
+   *  -1 = 读不到（展示「暂时读不到」，提交时会再拦一次）。 */
+  async function refreshBindCount() {
+    setBindItemCount(null);
+    const rows = await kvGetAll().catch(() => null);
+    setBindItemCount(rows ? rows.length : -1);
+  }
+
+  /** 登录成功后：判断要不要提示「切换到手机号账号（可选）」。
+   *
+   *  ★ 2026-12-08（P1-2）：这个弹窗**不再是绑定**，也不再是强制。
+   *    改前的产品口径是「强制绑手机」，但代码自己承认 SDK 没有绑定接口 ——
+   *    所谓绑定实际是「切到另一个手机号账号并把旧数据写进去」，且目标可能是别人的账号。
+   *    既然做不成绑定，就不能再用「绑定」的名义逼用户做一次账号切换。
+   *    现在的语义：可选、可拒绝、只在目标**尚未注册**时允许迁移、迁移前二次确认。
+   *
+   *  放行判据：会话带 phone / 本次就是用手机号登录 / 该 uid 已切换过或主动跳过过。 */
+  async function afterLogin(opts?: { identifierIsPhone?: boolean }) {
+    const session = await getSession().catch(() => null);
+    const uid = session?.user?.id?.trim() || '';
+    applySessionPersistence(uid);
     let phone: string | null = null;
     try {
-      const s = await getSession();
-      const raw = (s?.user as unknown as
+      const raw = (session?.user as unknown as
         | { raw?: { phone_number?: string; phone?: string; user?: { phone?: string } } }
         | undefined)?.raw;
       phone =
-        s?.user?.phone ||
+        session?.user?.phone ||
         raw?.phone_number ||
         raw?.phone ||
         raw?.user?.phone ||
         null;
     } catch {
-      /* 取不到会话也走绑定弹窗 */
+      /* 取不到会话也继续判：identifierIsPhone / 本机标记仍可放行 */
     }
-    let boundDone = false;
-    let dismissed = false;
-    try {
-      boundDone = Taro.getStorageSync(PHONE_BIND_DONE_KEY) === true;
-      dismissed = readBindDismissed();
-    } catch {
-      /* 存储不可用 → 仍弹窗 */
-    }
-    if (decidePostLogin({ phone, boundDone, dismissed }) === 'enter-app') {
+    const switched = readSwitchDone(uid);
+    const dismissed = readSwitchDismissed(uid);
+    if (
+      decidePostLogin({
+        phone,
+        switched,
+        dismissed,
+        identifierIsPhone: !!opts?.identifierIsPhone
+      }) === 'enter-app'
+    ) {
       goToApp();
       return;
     }
+    // 打开弹窗前把状态清干净：上一次的号码/验证码/错误绝不能带进来
+    setBindUid(uid);
+    setBindPhoneVal('');
+    setBindCode('');
+    setBindPending(null);
+    setBindCountdown(0);
+    setBindError('');
+    setBindNotice('');
+    setBindTrouble(false);
+    setBindBlocked(false);
     setBindPhone(true);
+    void refreshBindCount();
   }
 
   /** 绑定弹窗遮罩（H5 内联，px/rgba，不写 rpx 以免被丢弃） */
@@ -726,9 +890,19 @@ export default function LoginPage() {
     padding: '0 24px'
   };
 
+  /**
+   * 切换账号第一步：给目标号码发码，并**先判断目标账号是否存在**。
+   *
+   * 为什么必须在发码后立刻判断：SDK 没有「查询号码是否注册」的接口，而把验证码交出去
+   * 就等于用对方的账号登了录（会话当场切换）。唯一在切换**之前**能拿到的判据，就是
+   * `sendLoginCode` 返回的 `isExistingUser`。所以：
+   *   已存在 → 立即中止（不进入验证步骤、不切会话、不写任何数据）；
+   *   不存在 → 才允许进入「迁移确认 → 验证」。
+   * ⚠️ 短信已经发出（无法撤回），但比「把数据写进别人的账号」代价小得多。
+   */
   const doBindSendCode = async () => {
-    if (bindBusy || bindCountdown > 0) return;
-    // 绑定弹窗与主表单共用 dialCode：换区号时 changeDialCode 已经把两侧的 pending 都作废了。
+    if (bindBusy || bindCountdown > 0 || bindBlocked) return;
+    // 弹窗与主表单共用 dialCode：换区号时 changeDialCode 已经把两侧的 pending 都作废了。
     const issue = validateNational(dialCode, bindPhoneVal);
     if (issue === 'empty') {
       setBindError(t('auth.errPhoneEmpty'));
@@ -742,29 +916,64 @@ export default function LoginPage() {
       setBindError(t('auth.errPhone'));
       return;
     }
-    const phone = buildPhoneE164(dialCode, bindPhoneVal);
+    const id: AuthIdentifier = { phone: buildPhoneE164(dialCode, bindPhoneVal) };
+    const cd = readOtpCooldown(id);
+    if (cd && cd.nextAt > Date.now()) {
+      const left = Math.ceil((cd.nextAt - Date.now()) / 1000);
+      setBindCountdown(left);
+      setBindError(t('auth.errRateLimitedWait').replace('{s}', String(left)));
+      return;
+    }
     setBindError('');
     setBindNotice('');
     setBindBusy(true);
-    // 绑定手机号同样发短信——同人机验证门槛（配置位关闭时行为不变）
+    // 切换账号同样发短信——同人机验证门槛（配置位关闭时行为不变）
     if (!(await ensureCaptchaPassed())) {
       setBindBusy(false);
       return;
     }
-    const res = await sendLoginCode({ phone });
+    const res = await sendLoginCode(id);
     setBindBusy(false);
     if (res.error) {
+      const kind = res.error.kind || '';
+      const prev = cd?.level || 0;
+      if (kind === 'rate-limited' || kind === 'rate_limited') {
+        const level = prev + 1;
+        const wait = rateLimitBackoffMs(level);
+        writeOtpCooldown(id, Date.now() + wait, level);
+        setBindCountdown(Math.ceil(wait / 1000));
+        setBindError(t('auth.errRateLimitedWait').replace('{s}', String(Math.ceil(wait / 1000))));
+        return;
+      }
       setBindError(sdkDownText(res.error, t) || t('auth.errGeneric'));
-      setBindTrouble(true); // 通道异常 → 允许逃生，避免"永远发不出去 = 永远进不去"
+      setBindTrouble(true); // 真实发码失败 → 唯一允许「暂不切换」尽快出现的情形
       return;
     }
-    setBindPending({ id: { phone }, verificationId: res.data.verificationId, isExistingUser: !!res.data.isExistingUser });
+    writeOtpCooldown(id, Date.now() + OTP_BASE_MS, 0);
     setBindCountdown(RESEND_SECONDS);
-    setBindNotice(t('auth.bindPhoneSent'));
+    if (res.data.isExistingUser) {
+      // ★ P1-2 核心：目标号码已有账号 ⇒ 明确中止，绝不把当前账号的数据迁进去
+      setBindBlocked(true);
+      setBindPending(null);
+      setBindError(t('auth.switchTargetExists'));
+      return;
+    }
+    setBindPending({ id, verificationId: res.data.verificationId, isExistingUser: false });
+    setBindNotice(t('auth.switchCodeSentNew'));
+    void refreshBindCount();
   };
 
+  /**
+   * 切换账号第二步：验证码 + 二次确认 + 复制数据。
+   *
+   * 顺序是硬约束：
+   *   ① 快照必须**在 verifyLoginCode 之前**读（之后会话已切到新账号，读的是空库）；
+   *   ② 二次确认必须在**切换之前**（切了再问就晚了 —— 会话已经换人）；
+   *   ③ 写入只在验证成功后，且带 `migrated-from`；
+   *   ④ 旧账号数据**不删**（迁移是复制），界面明说可随时用原方式回原账号。
+   */
   const doBindVerify = async () => {
-    if (bindBusy || !bindPending) return;
+    if (bindBusy || !bindPending || bindBlocked) return;
     // 与 doBindSendCode 用同一个拼法：pending.id 与这里的 id 必须逐字符相等，
     // sameId 比较的是 phone 字符串，任何一处少了 `+区号` 都会判成「换了号码」。
     const id: AuthIdentifier = { phone: buildPhoneE164(dialCode, bindPhoneVal) };
@@ -772,13 +981,35 @@ export default function LoginPage() {
       setBindError(t('auth.errCodeNeeded'));
       return;
     }
+    // 双保险：发码阶段已拦过；万一状态漂移（旧标签页、回退），这里再拒一次
+    if (bindPending.isExistingUser) {
+      setBindBlocked(true);
+      setBindError(t('auth.switchTargetExists'));
+      return;
+    }
     setBindError('');
     setBindBusy(true);
-    /* 迁移快照（2026-11-13）：这一步的验证实际是「用手机号登录」（SDK 无绑定接口），
-     * 成功后会话会切到手机号账号，旧账号的 user_kv 不会跟过来。
-     * 切之前把数据读出来，切完写进新账号；会员订单不能复制，留 migrated-from 供运营补。 */
     const kvSnapshot = await kvGetAll().catch(() => null);
+    if (!kvSnapshot) {
+      // 读不到快照就不能切换：切了以后旧账号数据再也拿不回来（会话已换人）
+      setBindBusy(false);
+      setBindError(t('auth.switchSnapshotFailed'));
+      return;
+    }
     const beforeUid = (await getSession().catch(() => null))?.user?.id?.trim() || '';
+    const count = kvSnapshot.length;
+    const confirmed = await Taro.showModal({
+      title: t('auth.switchConfirmTitle'),
+      content: t('auth.switchConfirmBody')
+        .replace('{n}', String(count))
+        .replace('{phone}', `${id.phone}`),
+      confirmText: t('auth.switchConfirmOk'),
+      cancelText: t('common.cancel')
+    });
+    if (!confirmed.confirm) {
+      setBindBusy(false);
+      return;
+    }
     const res = await verifyLoginCode({
       id: bindPending.id,
       verificationId: bindPending.verificationId,
@@ -787,34 +1018,46 @@ export default function LoginPage() {
     });
     setBindBusy(false);
     if (res.error) {
-      setBindError(sdkDownText(res.error, t) || t('auth.errGeneric'));
-      setBindFailCount((n) => n + 1); // 收不到短信的人会反复试；试满 3 次给逃生口
+      setBindError(otpErrText(res.error, t) || t('auth.errGeneric'));
       return;
     }
-    if (kvSnapshot && kvSnapshot.length) {
+    const newUid = (await getSession().catch(() => null))?.user?.id?.trim() || '';
+    if (kvSnapshot.length) {
       const items = kvSnapshot.map((r) => ({ key: r.key, value: r.value, ts: r.clientTs }));
       if (beforeUid) {
-        items.push({ key: 'migrated-from', value: { uid: beforeUid, at: Date.now() }, ts: Date.now() });
+        items.push({
+          key: 'migrated-from',
+          value: { uid: beforeUid, at: Date.now(), items: count },
+          ts: Date.now()
+        });
       }
       const migrated = await kvSetMany(items);
       if (migrated === null) {
-        // 不阻塞登录，但必须让人看见
-        Taro.showToast({ title: t('auth.bindMigrateFailed'), icon: 'none', duration: 5000 });
+        // 不阻塞登录，但必须让人看见：数据没搬全，旧账号那份还在
+        Taro.showToast({ title: t('auth.switchMigrateFailed'), icon: 'none', duration: 5000 });
       }
     }
     setBindPhone(false);
     setBindPending(null);
-    markPhoneBound(); // 成功绑定后置标记，本机后续进入不再强弹
+    markSwitchDone(newUid || bindUid);
     goToApp();
   };
 
-  /** 逃生口：只有「发码通道异常」或「连续验证失败 3 次」才可达（见 bindTrouble / bindFailCount）。
-   *  记录**时间戳**而不是 true —— 「稍后再说」是延后，不是永久豁免；过期后重新要求绑定。 */
+  /**
+   * 「暂不切换」—— **始终可达**。
+   *
+   * 改前它只在「发码失败」或「连续验证失败 3 次」后出现，用户可故意输错 3 次绕过（P2-2）；
+   * 但更根本的问题是：现在这个操作**不是绑定**，而是切到另一个账号。把「切换账号」
+   * 做成不可拒绝的强制流程，本身就是错的 —— 用户有权留在当前账号。
+   * 记录按 uid + 24h TTL：只是「稍后别烦我」，不是永久豁免，也不会影响其它账号。
+   */
   const skipBind = () => {
-    try {
-      Taro.setStorageSync(PHONE_BIND_DISMISSED_KEY, Date.now());
-    } catch {
-      /* 存储不可用也不阻塞 */
+    if (bindUid) {
+      try {
+        Taro.setStorageSync(switchDismissKey(bindUid), Date.now());
+      } catch {
+        /* 存储不可用也不阻塞：最坏下次多提示一次 */
+      }
     }
     setBindPhone(false);
     goToApp();
@@ -839,6 +1082,17 @@ export default function LoginPage() {
   }
 
   const canResend = countdown <= 0 && !busy;
+  // P3-2：设置密码处（注册 / 重置）给强度提示。只做提示，放行判定在 checkPassword。
+  const pwdStrength = passwordStrength(password);
+  const pwdStrengthText = password
+    ? t(
+        pwdStrength === 'strong'
+          ? 'auth.pwdStrengthStrong'
+          : pwdStrength === 'fair'
+            ? 'auth.pwdStrengthFair'
+            : 'auth.pwdStrengthWeak'
+      )
+    : '';
   // 两个通道都有「密码登录」（SDK 的 signInWithPassword 接受 phone 标识），
   // 也都有「忘记密码」：邮箱走 SDK 的 resetPasswordForEmail，手机号走
   // cloudAuth.requestPasswordResetByPhone（2026-10-29 探测服务端后补齐）。
@@ -995,6 +1249,7 @@ export default function LoginPage() {
                   placeholder={t('auth.passwordPlaceholder')}
                   onInput={(e) => setPassword(String(e.detail.value || ''))}
                 />
+                {pwdStrengthText ? <Text className={styles.hint}>{pwdStrengthText}</Text> : null}
               </View>
             ) : null}
           </React.Fragment>
@@ -1021,6 +1276,7 @@ export default function LoginPage() {
                 placeholder={t('auth.passwordPlaceholder')}
                 onInput={(e) => setPassword(String(e.detail.value || ''))}
               />
+              {pwdStrengthText ? <Text className={styles.hint}>{pwdStrengthText}</Text> : null}
             </View>
           </React.Fragment>
         ) : null}
@@ -1079,8 +1335,17 @@ export default function LoginPage() {
       {bindPhone ? (
         <View style={overlayStyle}>
           <View className={styles.card}>
-            <Text className={styles.title}>{t('auth.bindPhoneTitle')}</Text>
-            <Text className={styles.subtitle}>{t('auth.bindPhoneSubtitle')}</Text>
+            {/* P1-2：标题/说明全部改成「切换账号 + 迁移数据」。
+                绝不出现「绑定」——SDK 没有绑定接口，说绑定就是骗人。 */}
+            <Text className={styles.title}>{t('auth.switchTitle')}</Text>
+            <Text className={styles.subtitle}>{t('auth.switchSubtitle')}</Text>
+            {bindItemCount !== null ? (
+              <Text className={styles.hint}>
+                {bindItemCount < 0
+                  ? t('auth.switchCountUnknown')
+                  : t('auth.switchCount').replace('{n}', String(bindItemCount))}
+              </Text>
+            ) : null}
             <View className={styles.field}>
               <Text className={styles.label}>{t('auth.phone')}</Text>
               <View className={styles.phoneRow}>
@@ -1097,45 +1362,50 @@ export default function LoginPage() {
                   onInput={(e) => {
                     setBindPhoneVal(normalizeNational(String(e.detail.value || '')));
                     setBindError('');
+                    // 换了号码 = 换了目标：作废旧 challenge，也不许再显示「已存在」结论
+                    setBindPending(null);
+                    setBindBlocked(false);
                   }}
                 />
               </View>
             </View>
-            <View className={styles.field}>
-              <Text className={styles.label}>{t('auth.code')}</Text>
-              <View className={styles.codeRow}>
-                <Input
-                  className={`${styles.input} ${styles.codeInput}`}
-                  type='number'
-                  value={bindCode}
-                  placeholder={t('auth.smsCodePlaceholder')}
-                  onInput={(e) => setBindCode(String(e.detail.value || ''))}
-                />
-                <View
-                  className={`${styles.codeBtn} ${bindCountdown <= 0 && !bindBusy ? '' : styles.btnDisabled}`}
-                  onClick={doBindSendCode}
-                >
-                  <Text className={styles.codeBtnText}>
-                    {bindCountdown > 0 ? t('auth.resend').replace('{s}', String(bindCountdown)) : t('auth.sendCode')}
-                  </Text>
+            {/* 目标号码已有账号：明确中止，不再给验证码输入框 —— 避免用户以为还能继续 */}
+            {bindBlocked ? null : (
+              <View className={styles.field}>
+                <Text className={styles.label}>{t('auth.code')}</Text>
+                <View className={styles.codeRow}>
+                  <Input
+                    className={`${styles.input} ${styles.codeInput}`}
+                    type='number'
+                    value={bindCode}
+                    placeholder={t('auth.smsCodePlaceholder')}
+                    onInput={(e) => setBindCode(String(e.detail.value || ''))}
+                  />
+                  <View
+                    className={`${styles.codeBtn} ${bindCountdown <= 0 && !bindBusy ? '' : styles.btnDisabled}`}
+                    onClick={doBindSendCode}
+                  >
+                    <Text className={styles.codeBtnText}>
+                      {bindCountdown > 0 ? t('auth.resend').replace('{s}', String(bindCountdown)) : t('auth.sendCode')}
+                    </Text>
+                  </View>
                 </View>
               </View>
-            </View>
+            )}
             {bindNotice ? <Text className={styles.notice}>{bindNotice}</Text> : null}
             {bindError ? <Text className={styles.error}>{bindError}</Text> : null}
-            <View className={`${styles.submit} ${bindBusy ? styles.btnDisabled : ''}`} onClick={doBindVerify}>
-              <Text className={styles.submitText}>{t('auth.bindPhoneConfirm')}</Text>
-            </View>
-            {/* 逃生口只在**真出问题**时才给：
-                  ① 发码接口报错（bindTrouble）——通道坏了，不能把人锁死；
-                  ② 连续验证失败 3 次 —— 短信收不到的人会反复试，试够了也该放行。
-                产品口径是「强制绑手机」（docs/competitive-analysis-2026-10-19.md:153），
-                常驻「稍后再说」等于一次点击就永久豁免，与强制相反。 */}
-            {bindTrouble || bindFailCount >= 3 ? (
-              <View style={{ marginTop: '12px', textAlign: 'center' }} onClick={skipBind}>
-                <Text style={{ color: '#888', fontSize: '14px' }}>{t('auth.bindPhoneSkip')}</Text>
+            {bindBlocked ? null : (
+              <View className={`${styles.submit} ${bindBusy ? styles.btnDisabled : ''}`} onClick={doBindVerify}>
+                <Text className={styles.submitText}>{t('auth.switchConfirmOk')}</Text>
               </View>
-            ) : null}
+            )}
+            {/* 「暂不切换」**始终可达**（P2-2）：这不是绑定，是切到另一个账号 ——
+                用户有权留在当前账号。改前它只在「发码失败 / 连错 3 次」后出现，
+                既能把人锁死，也能被故意输错 3 次绕过。 */}
+            <View style={{ marginTop: '12px', textAlign: 'center' }} onClick={skipBind}>
+              <Text style={{ color: '#888', fontSize: '14px' }}>{t('auth.switchSkip')}</Text>
+            </View>
+            {bindTrouble ? <Text className={styles.hint}>{t('auth.switchTroubleHint')}</Text> : null}
           </View>
         </View>
       ) : null}

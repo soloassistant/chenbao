@@ -9,6 +9,21 @@
     <meta name="robots" content="noindex, nofollow" />
     <meta name="apple-web-app-status-bar-style" content="white" />
     <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
+    <!--
+      CSP（2026-12-08，P2-4）：只做**能做的**那一半，不假装解决了 token 存放问题。
+        · script-src 只允许同源 + 内联（Taro 的启动脚本是行内 <script>，删不掉 ⇒
+          必须保留 'unsafe-inline'；这意味着「注入行内脚本」仍可能执行，CSP 不能替代 BFF）。
+        · 有价值的部分：禁止加载**外部**脚本（最常见的 XSS 载荷投递方式）、禁用 object、
+          锁死 base-uri（防 <base> 劫持把相对 URL 指到攻击者域）。
+        · connect-src 保持宽松（*）：前端直连的第三方接口较多（行情/天气/地理编码/热点镜像），
+          按域白名单一旦漏一个就会静默废掉一个功能 —— 信任成本高于收益。
+        · 腾讯验证码域名预先放行（CAPTCHA_APPID 为空时不会加载，启用时无需再改 CSP）。
+      真正解决「token 可被同源 JS 读取」需要 BFF + HttpOnly cookie，见审计报告 P2-4。
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'unsafe-inline' https://turing.captcha.qcloud.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src *; media-src 'self' data: blob: https:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
+    />
     <title>私人晨报助理</title>
     <link
       rel="icon"

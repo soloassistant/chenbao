@@ -8,7 +8,9 @@ import { HELP_EVENT, focusSearchBox, useGlobalHotkeys } from '@/hooks/useHotkeys
 import { hotkeyRoute, hotkeyTab } from '@/utils/hotkeys';
 import type { HotkeyId } from '@/utils/hotkeys';
 // 进入门禁：H5/发布版未登录不得进入（微信端身份由微信提供，直接放行）
-import { needsAuthGate, getSession, markGateRedirect, getCloudUserId, hasStoredSession, isStoredSessionExpiring, onAuthSessionChange, AUTH_LOGIN_SHOW_EVENT, AUTH_LOGIN_HIDE_EVENT, AUTH_LOGIN_SUCCESS_EVENT } from '@/services/cloudAuth';
+import { needsAuthGate, getSession, markGateRedirect, getCloudUserId, hasStoredSession, isStoredSessionExpiring, onAuthSessionChange, getStoredSessionExpiresAt, SESSION_EXPIRY_LEEWAY_MS, AUTH_LOGIN_SHOW_EVENT, AUTH_LOGIN_HIDE_EVENT, AUTH_LOGIN_SUCCESS_EVENT } from '@/services/cloudAuth';
+// P2-3：跨标签页登录态广播（只判会话键存在性，不解析令牌内容）
+import { subscribeAuthChange } from '@/services/sessionBus';
 // 只依赖「同意读写」小模块：三份法务正文（~11 KB gzip）不该为这一个布尔值进首屏包
 import { hasAgreedConsent } from '@/data/legal-consent';
 import { useLanguageStore, useT, dict, isEnDictLoaded, loadEnDict, STORAGE_KEY as LANG_KEY } from '@/store/language';
@@ -640,6 +642,9 @@ function App(props: PropsWithChildren) {
       if (timer) { clearTimeout(timer); timer = null; }
     };
     const runGateCheck = () => {
+      /* ★ P2-1（2026-12-08）：「不记住」的会话生命周期判定在 `getSession()` 内部收口
+         （cloudAuth.enforceEphemeralSessionLifetime）—— 必须在**任何**会话读取之前生效，
+         否则冷启动直接落在登录页时，登录页自己那次 getSession 就会把残留会话恢复起来。 */
       getSession().then((s) => {
         clearTimer();
         if (timedOut) {
@@ -736,6 +741,94 @@ function App(props: PropsWithChildren) {
       setAuthed(!!session);
     });
   }, []);
+
+  /**
+   * P2-3（2026-12-08）：多标签页退出 / 会话到期主动盖墙。
+   *
+   * 改前只有两条路径能发现掉登录态：路由变化（useEffect [route]）和 SDK 的
+   * onAuthSessionChange（只在**本标签页**内触发）。于是：
+   *   · A 标签退出，B 标签继续显示已加载的受保护内容（直到 B 自己切页/发请求）；
+   *   · token 过期后用户不导航，页面就一直停在那里，什么都不会发生。
+   *
+   * 这里补三条：
+   *   ① 订阅跨标签页事件（BroadcastChannel 为主、storage 为兜底）——
+   *      别的标签退出 ⇒ 本标签立即盖墙并重新过门禁；
+   *   ② 按本地 expiresAt - 90s 设定时器（与 SDK 刷新提前量一致）主动盖墙；
+   *   ③ 切回前台（visibilitychange）复查一次 —— 后台标签的定时器会被浏览器节流。
+   * 墙只是"先挡住"，随后的 getSession 会把有效会话恢复回来（刷新成功即撤墙）。
+   */
+  useEffect(() => {
+    if (!needsAuthGate || process.env.TARO_ENV !== 'h5') return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let disposed = false;
+    const currentRoute = () => {
+      const pages = Taro.getCurrentPages();
+      const top = pages[pages.length - 1];
+      return top ? top.route || '' : '';
+    };
+    /** 先盖墙，再走一次门禁（有效会话会被恢复，无效则送登录页） */
+    const wall = () => {
+      if (disposed) return;
+      setAuthed(null);
+      runAuthGate(currentRoute());
+    };
+    const arm = () => {
+      if (disposed) return;
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      const at = getStoredSessionExpiresAt();
+      if (!at) return;
+      const now = Date.now();
+      const pre = at - SESSION_EXPIRY_LEEWAY_MS;
+      let delay: number;
+      if (now < pre) {
+        // 还没进入刷新窗口：到「到期前 90s」先盖墙，给 SDK 一个刷新往返的时间
+        delay = pre - now;
+      } else if (now < at + 250) {
+        // 已进入窗口：刷新成功会写新的 expiresAt；这里再排一次「真正到期」的检查，
+        // 避免「-90s 盖墙 → 刷新失败但没人再查」的窗口
+        delay = Math.max(0, at + 250 - now);
+      } else {
+        wall();
+        return;
+      }
+      // setTimeout 的上限是 2^31-1 ms（约 24.8 天）；更远的过期时间交给轮询
+      if (delay > 2 ** 31 - 1) return;
+      timer = setTimeout(() => {
+        timer = null;
+        wall();
+      }, delay);
+    };
+    // 兜底轮询：定时器在后台会被节流，15s 一次的本地检查保证「最多晚 15s」而不是「永远不」
+    const poll = setInterval(() => {
+      if (isStoredSessionExpiring()) wall();
+    }, 15_000);
+    const unsub = subscribeAuthChange((ev) => {
+      if (ev.kind === 'signout') {
+        wall();
+        return;
+      }
+      // 别的标签页登录成功：本标签页同步放开（会话是同一份 localStorage）
+      setAuthed(true);
+      arm();
+    });
+    const onVisibility = () => {
+      if (typeof document === 'undefined' || document.visibilityState !== 'visible') return;
+      if (isStoredSessionExpiring()) wall();
+      arm();
+    };
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility);
+    arm();
+    return () => {
+      disposed = true;
+      if (timer) clearTimeout(timer);
+      clearInterval(poll);
+      unsub();
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [runAuthGate]);
 
   /**
    * 登录页在屏状态（P1-1，2026-12-08）。

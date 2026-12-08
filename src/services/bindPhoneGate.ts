@@ -1,30 +1,54 @@
 /**
- * 登录后「是否还须强弹绑定手机号」的纯决策（2026-10-21 从 login/index.tsx 的
- * afterLogin 抽离，便于单测与回归守护）。
+ * 登录后「要不要提示切换到手机号账号」的纯决策 + 本机标记键名。
  *
- * 为什么抽出来：原 afterLogin 把「取会话 → 读本地标记 → 分支」揉在一个 async 闭包里，
- * 既没法单测，也正是在这儿埋了「邮箱账号永远强弹、且绑定成功也不记标记」的回归坑
- * （详见 PHONE_BIND_DONE_KEY 注释与 2026-10-21 的修复）。
+ * ★ 2026-12-08 改名（P1-2 / P2-2）：原函数与键都叫 `bind`，但代码自己承认
+ *   「SDK 没有绑定接口，这一步实际是用手机号登录」—— 名字在骗人。现在统一改成
+ *   **切换账号（switch）**：提示语、入口、键名、注释都说同一件事。
  *
  * 判据可信度从高到低：
- *   1) 会话 user 带 phone —— 当前 H5 会话 user 不含 phone（wb-sdk 的 userFromSessionPayload
- *      无此字段），恒 undefined；这里保留是为了前向兼容未来 SDK 下发 phone 的情况。
- *   2) 本机曾成功绑定（boundDone）/ 曾主动跳过（dismissed）→ 不再强弹。
- * 都不满足（邮箱账号且本机从未绑过）→ 强弹「绑定手机号」，验证通过才算完成登录。
+ *   1) 会话 user 带 phone（当前 H5 会话 user 不含 phone；保留给未来 SDK 下发）；
+ *   2) 本机**该 uid** 曾成功切换 / 曾主动跳过 → 不再提示。
+ * 都不满足 → 提示「切换到手机号账号（可选）」，验证通过才切换。
+ *
+ * ⚠️ 标记必须按 uid 作用域（`sxm-phone-switch-done:<uid>`）：
+ *    改前是设备级键，同一浏览器上任何账号只要曾绑定/跳过，下一个账号就被放行 ——
+ *    共享设备上等于「A 的标记替 B 免检」。旧设备级键**不迁移**（无法判断属于谁），
+ *    直接忽略 ⇒ 老用户会在新版本里多看到一次提示，这是安全上正确的取舍。
  */
-export type BindDecision = 'enter-app' | 'show-bind';
+
+export type PostLoginDecision = 'enter-app' | 'show-switch';
 
 export interface PostLoginInput {
   /** 会话 user 携带的手机号（H5 会话通常没有，恒 undefined）。 */
   phone?: string | null;
-  /** 本机曾成功绑定手机号（doBindVerify 成功后 markPhoneBound 写入）。 */
-  boundDone?: boolean;
-  /** 本机曾主动跳过绑定（skipBind 写入，仅本地偏好，不阻塞登录）。 */
+  /** 本次登录用的标识本身就是手机号（验证码/密码通道）—— 不需要再提示切换。 */
+  identifierIsPhone?: boolean;
+  /** 本机**当前 uid** 曾成功切换过手机号账号。 */
+  switched?: boolean;
+  /** 本机**当前 uid** 曾主动跳过切换（带 TTL）。 */
   dismissed?: boolean;
 }
 
-export function decidePostLogin(input: PostLoginInput): BindDecision {
+export function decidePostLogin(input: PostLoginInput): PostLoginDecision {
   if (input.phone) return 'enter-app';
-  if (input.boundDone || input.dismissed) return 'enter-app';
-  return 'show-bind';
+  if (input.identifierIsPhone) return 'enter-app';
+  if (input.switched || input.dismissed) return 'enter-app';
+  return 'show-switch';
 }
+
+/** 旧版设备级键（只用于**退出时清理残留**，不再作为放行依据） */
+export const LEGACY_SWITCH_DONE_KEY = 'sxm-phone-bind-done';
+export const LEGACY_SWITCH_DISMISS_KEY = 'sxm-phone-bind-dismissed';
+
+/** 当前 uid 曾成功切换到手机号账号 */
+export function switchDoneKey(uid: string): string {
+  return `sxm-phone-switch-done:${String(uid || '').trim()}`;
+}
+
+/** 当前 uid 曾主动跳过切换（值 = 时间戳，带 TTL） */
+export function switchDismissKey(uid: string): string {
+  return `sxm-phone-switch-dismiss:${String(uid || '').trim()}`;
+}
+
+/** 跳过后多久重新提示。跳过是「稍后」不是永久豁免。 */
+export const SWITCH_DISMISS_TTL_MS = 24 * 60 * 60 * 1000;
