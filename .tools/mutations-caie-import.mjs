@@ -2,130 +2,158 @@
  * mutations-caie-import.mjs —— `verify:caie-import` 的变异用例。
  *
  * 打靶对象：
- *   · `.tools/lib/caie-mc-extract.mjs`（CAIE 客观题文本层抽取，纯函数）
+ *   · `.tools/lib/caie-mc-extract.mjs`（CAIE 客观题抽取，纯函数）
  *   · `src/data/paperStructures.json`（已入库的双源卷数据）
  *
  * 为什么这些都要变异：这条门禁守的是「站内真题正文入库链路没有把坏数据放进来」。
  * 如果它恒绿，下列错误就抓不到：
- *   · 题干里以大写字母开头的单词（`A ball is thrown …`）被当成选项标记 ⇒ 切出错的选项；
- *   · 卷首常量表（`1 u = 1.66 × 10–27 kg`）被当成题号 ⇒ 整卷题号错位；
- *   · 题号不按顺序递推 ⇒ 跳号/串号；
- *   · 选项不足 4 个也放行 ⇒ 用户看到一道缺选项的题；
- *   · 水印混进题干；
- *   · 提到图却不告诉用户图在原卷第几页；
- *   · 已入库的卷：答案不在选项里 / 状态被改 / 标题不写明入库题数 / qpUrl 不在索引里。
+ *   · 题干里以大写字母开头的说明句（`A , B , C and D all have …`）被当成选项行；
+ *   · 选项字母顺序不对（A/B/C/D 乱了）也被当成选项块；
+ *   · 题干里的编号列表（`2 NaOH(aq) reacts with …`）被当成新题 ⇒ 题号整体错位；
+ *   · 卷首常量表（`1 u = 1.66 × 10–27 kg`）被当成题号；
+ *   · 选项文字跨行时不并进上一个选项 ⇒ 选项被截断；
+ *   · 图题（选项在图上）硬凑出选项 ⇒ 用户看到的是错的选项；
+ *   · 图题把下一题的选项吞进来；
+ *   · 表格单元合并碎片（`good when solidreacts64`）被当成可读选项；
+ *   · 题干提到图却不告诉用户图在原卷第几页；
+ *   · 已入库的卷：答案不在选项里 / 答案与评分标准脱节 / 状态被改 /
+ *     标题不写明入库题数 / 标题题数与实际不符 / qpUrl 不在索引里。
  *
  * 锚点纪律：`from` 在目标文件里必须**正好出现 1 次**（mutation-verify 会断言）。
  */
 export default [
   {
-    label: '抽取：不再清洗水印/页眉页脚 ⇒ B1 必须红',
+    label: '抽取：不再清洗水印/页脚 ⇒ B1 必须红',
     file: '.tools/lib/caie-mc-extract.mjs',
     from: "  if (NOISE_PATTERNS.some((re) => re.test(line))) return '';",
     to: "  if (false && NOISE_PATTERNS.some((re) => re.test(line))) return '';",
     cmd: 'node .tools/verify-caie-import.mjs'
   },
   {
-    label: '抽取：不再排除卷首常量表（`1 u = 1.66 × 10–27 kg`）⇒ B5 必须红',
+    label: '抽取：选项文字允许以标点开头（题干里的说明句会被当成选项）⇒ B6 必须红',
     file: '.tools/lib/caie-mc-extract.mjs',
-    from: "  if (/^\\d{1,2}\\s+[^\\s=]{1,14}\\s*=/.test(line)) return null;",
-    to: "  if (false && /^\\d{1,2}\\s+[^\\s=]{1,14}\\s*=/.test(line)) return null;",
+    from: '  if (!firstText || /^[,.;:)\\]]/.test(firstText)) return null;',
+    to: '  if (!firstText) return null;',
     cmd: 'node .tools/verify-caie-import.mjs'
   },
   {
-    label: '抽取：题号不再按顺序递推（跳号也认）⇒ B7/B14 必须红',
+    label: '抽取：不校验选项字母顺序 ⇒ B7 必须红',
     file: '.tools/lib/caie-mc-extract.mjs',
-    from:
-      'export function matchLeadingQuestionNo(line, expected) {\n' +
-      '  const m = /^(\\d{1,2})\\s+(.*)$/.exec(line);\n' +
-      '  if (!m) return null;\n' +
-      '  const no = Number(m[1]);\n' +
-      '  if (no !== expected) return null;',
-    to:
-      'export function matchLeadingQuestionNo(line, expected) {\n' +
-      '  const m = /^(\\d{1,2})\\s+(.*)$/.exec(line);\n' +
-      '  if (!m) return null;\n' +
-      '  const no = Number(m[1]);\n' +
-      '  if (false) return null;',
+    from: '          if (expect >= 4 || o.letter !== letters[expect]) {',
+    to: '          if (expect >= 4) {',
     cmd: 'node .tools/verify-caie-import.mjs'
   },
   {
-    label: '抽取：选项只取第一个 A 候选（题干里的大写字母会吃掉选项）⇒ B9 必须红',
+    label: '抽取：题号不再要求递增（题干里的编号列表会被当成新题）⇒ B15 必须红',
     file: '.tools/lib/caie-mc-extract.mjs',
-    from:
-      "  const first = letterRe('A');\n" +
-      '  let m;\n' +
-      '  while ((m = first.exec(text)) !== null) {',
-    to:
-      "  const first = letterRe('A');\n" +
-      '  let m;\n' +
-      '  if ((m = first.exec(text)) !== null) {',
+    from: '    if (!q || q.no <= lastNo) continue;',
+    to: '    if (!q) continue;',
     cmd: 'node .tools/verify-caie-import.mjs'
   },
   {
-    label: '抽取：选项凑不齐 4 个也放行 ⇒ B10 必须红',
+    label: '抽取：不再挡卷首常量表（`1 u = 1.66 × 10–27 kg`）⇒ B8 必须红',
     file: '.tools/lib/caie-mc-extract.mjs',
-    from:
-      '      const hit = re.exec(text);\n' +
-      '      if (!hit) {\n' +
-      '        ok = false;\n' +
-      '        break;\n' +
-      '      }\n' +
-      '      const at = hit.index + hit[1].length;\n' +
-      '      options.push(text.slice(cursor + 2, at).trim());\n' +
-      '      cursor = at;\n' +
-      '    }\n' +
-      '    if (ok) {\n' +
-      '      const last = text.slice(cursor + 2).trim();\n' +
-      '      if (!last) continue;',
-    to:
-      '      const hit = re.exec(text);\n' +
-      '      if (!hit) {\n' +
-      '        break;\n' +
-      '      }\n' +
-      '      const at = hit.index + hit[1].length;\n' +
-      '      options.push(text.slice(cursor + 2, at).trim());\n' +
-      '      cursor = at;\n' +
-      '    }\n' +
-      '    if (ok) {\n' +
-      '      const last = text.slice(cursor + 2).trim();\n' +
-      '      if (!last) { return { stem: text.slice(0, aAt).trim(), options }; }',
+    from: '  const real = words.filter((w) => /[A-Za-z]{2,}/.test(w));',
+    to: '  const real = words;',
     cmd: 'node .tools/verify-caie-import.mjs'
   },
   {
-    label: '抽取：含图判定恒为 false ⇒ B11 必须红',
+    label: '抽取：选项文字跨行时不并进上一个选项 ⇒ B14 必须红',
     file: '.tools/lib/caie-mc-extract.mjs',
-    from: '  return /\\b(diagram|graph|figure|photograph|shown|sketch|table)\\b/i.test(stem);',
+    from: '        cur.text += ` ${items[j].text}`;',
+    to: '        cur.text += "";',
+    cmd: 'node .tools/verify-caie-import.mjs'
+  },
+  {
+    label: '抽取：不再识别表格单元合并碎片 ⇒ B11 必须红',
+    file: '.tools/lib/caie-mc-extract.mjs',
+    from: '  return (options || []).some((o) => /[a-z]\\d{2,}/.test(String(o)) || /\\d{2,}[a-z]/.test(String(o)));',
     to: '  return false;',
     cmd: 'node .tools/verify-caie-import.mjs'
   },
   {
-    label: '数据：把某题的答案改成不在选项里的值 ⇒ C5 必须红',
-    file: 'src/data/paperStructures.json',
-    // ⚠️ 锚点必须按目标文件的**实际换行风格**构造（store 是 CRLF ⇒ 字面量用 \r\n）
-    from: '          "answer": [\r\n            "current"\r\n          ],',
-    to: '          "answer": [\r\n            "1.0 A"\r\n          ],',
+    label: '抽取：选项块不再受「下一题起点」约束（图题会吞掉下一题的选项）⇒ B17/B18 必须红',
+    file: '.tools/lib/caie-mc-extract.mjs',
+    from: '    const scoped = findOptionBlocks(items, start.idx + 1, nextStart);',
+    to: '    const scoped = findOptionBlocks(items, start.idx + 1);',
     cmd: 'node .tools/verify-caie-import.mjs'
   },
   {
-    label: '数据：把已入库 CAIE 卷的核验状态改成 single-source ⇒ C2 必须红',
+    label: '抽取：一行里只切第一个选项（`A ± 1.0% B ± 1.5% …` 切不出来）⇒ B5/B16 必须红',
+    file: '.tools/lib/caie-mc-extract.mjs',
+    from: "  for (const next of ['B', 'C', 'D']) {",
+    to: '  for (const next of []) {',
+    cmd: 'node .tools/verify-caie-import.mjs'
+  },
+  {
+    label: '抽取：含图判定恒为 false ⇒ B9 必须红',
+    file: '.tools/lib/caie-mc-extract.mjs',
+    from: '  return /\\b(diagrams?|graphs?|figures?|photographs?|micrographs?|photomicrographs?|shows?|shown|showing|sketches|tables?)\\b/i.test(',
+    to: '  return false && /\\b(diagrams?|graphs?|figures?|photographs?|micrographs?|photomicrographs?|shows?|shown|showing|sketches|tables?)\\b/i.test(',
+    cmd: 'node .tools/verify-caie-import.mjs'
+  },
+  {
+    label: '抽取：含图判定不认复数（`The diagrams show …` 认不出）⇒ B20 必须红',
+    file: '.tools/lib/caie-mc-extract.mjs',
+    from: 'diagrams?|graphs?',
+    to: 'diagram|graph',
+    cmd: 'node .tools/verify-caie-import.mjs'
+  },
+  {
+    label: '数据：把答案改成另一个选项（仍在选项里，但与评分标准脱节）⇒ C12 必须红',
     file: 'src/data/paperStructures.json',
-    from: '"status": "dual-verified",',
-    to: '"status": "single-source",',
+    // ⚠️ 锚点必须按目标文件的**实际换行风格**构造（store 是 CRLF ⇒ 字面量用 \r\n）
+    from: '          "answer": [\r\n            "ciliated cells"\r\n          ],',
+    to: '          "answer": [\r\n            "neurones"\r\n          ],',
+    cmd: 'node .tools/verify-caie-import.mjs'
+  },
+  {
+    label: '数据：把答案改成不在选项里的值 ⇒ C5 必须红',
+    file: 'src/data/paperStructures.json',
+    from:
+      '          "answer": [\r\n' +
+      '            "The reaction C(s) + CO2(g) \u2192 2CO(g) absorbs heat from its surroundings."\r\n' +
+      '          ],',
+    to:
+      '          "answer": [\r\n' +
+      '            "absorbs heat from its surroundings"\r\n' +
+      '          ],',
     cmd: 'node .tools/verify-caie-import.mjs'
   },
   {
     label: '数据：标题不写明「入库 N/M 题」（让人以为卷是完整的）⇒ C7 必须红',
     file: 'src/data/paperStructures.json',
-    from: '"title": "CAIE 物理 9702/11 · 2026-06 · 客观题（文本层入库 36/40 题）"',
-    to: '"title": "CAIE 物理 9702/11 · 2026-06 · 客观题"',
+    from: '"title": "CAIE \u751f\u7269 0610/11 \u00b7 2026-06 \u00b7 \u5ba2\u89c2\u9898\uff08\u6587\u672c\u5c42\u5165\u5e93 35/40 \u9898\uff09"',
+    to: '"title": "CAIE \u751f\u7269 0610/11 \u00b7 2026-06 \u00b7 \u5ba2\u89c2\u9898"',
+    cmd: 'node .tools/verify-caie-import.mjs'
+  },
+  {
+    label: '数据：标题里的入库题数与卷内实际题数不符 ⇒ C9 必须红',
+    file: 'src/data/paperStructures.json',
+    from: '"title": "CAIE \u5316\u5b66 9701/11 \u00b7 2026-06 \u00b7 \u5ba2\u89c2\u9898\uff08\u6587\u672c\u5c42\u5165\u5e93 32/40 \u9898\uff09"',
+    to: '"title": "CAIE \u5316\u5b66 9701/11 \u00b7 2026-06 \u00b7 \u5ba2\u89c2\u9898\uff08\u6587\u672c\u5c42\u5165\u5e93 33/40 \u9898\uff09"',
+    cmd: 'node .tools/verify-caie-import.mjs'
+  },
+  {
+    label: '数据：把某卷的核验状态改成 single-source ⇒ C2 必须红',
+    file: 'src/data/paperStructures.json',
+    from:
+      '        "status": "dual-verified",\r\n' +
+      '        "checkedAt": "2026-12-08",\r\n' +
+      '        "headLength": 160,\r\n' +
+      '        "note": "\u9898\u9762\u7531\u4e24\u4e2a**\u4e0d\u540c host** \u7684 s26 PDF \u6587\u672c\u5c42\u62bd\u53d6\u540e\u9010\u9898\u6bd4\u5bf9\uff0832/32 \u9898\u5bf9\u4e0a\uff09\uff1b',
+    to:
+      '        "status": "single-source",\r\n' +
+      '        "checkedAt": "2026-12-08",\r\n' +
+      '        "headLength": 160,\r\n' +
+      '        "note": "\u9898\u9762\u7531\u4e24\u4e2a**\u4e0d\u540c host** \u7684 s26 PDF \u6587\u672c\u5c42\u62bd\u53d6\u540e\u9010\u9898\u6bd4\u5bf9\uff0832/32 \u9898\u5bf9\u4e0a\uff09\uff1b',
     cmd: 'node .tools/verify-caie-import.mjs'
   },
   {
     label: '数据：qpUrl 改成不在 papers.json 索引里的 URL（站内查不到）⇒ C6 必须红',
     file: 'src/data/paperStructures.json',
-    from: '"qpUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s26_qp_11.pdf",',
-    to: '"qpUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s26_qp_12.pdf",',
+    from: '"qpUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0610_s26_qp_11.pdf",',
+    to: '"qpUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0610_s26_qp_12.pdf",',
     cmd: 'node .tools/verify-caie-import.mjs'
   }
 ];

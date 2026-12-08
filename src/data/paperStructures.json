@@ -744,15 +744,15 @@
       "key": "a3afcaf39b1caa905ef594cba0d29ef42da3c68a",
       "qpUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s26_qp_11.pdf",
       "msUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s26_ms_11.pdf",
-      "title": "CAIE 物理 9702/11 · 2026-06 · 客观题（文本层入库 36/40 题）",
-      "totalMarks": 36,
+      "title": "CAIE 物理 9702/11 · 2026-06 · 客观题（文本层入库 34/40 题）",
+      "totalMarks": 34,
       "durationMin": 75,
       "questions": [
         {
           "no": "1",
           "mark": 1,
           "kind": "mc",
-          "stem": "What is an SI base quantity?",
+          "stem": "What is an S I base quantity?",
           "options": [
             "ampere",
             "charge",
@@ -803,7 +803,7 @@
           "no": "4",
           "mark": 1,
           "kind": "mc",
-          "stem": "The diagram shows four forces acting on a small object. 6 N2 N 1 N 4 N What is the magnitude of the resultant force? [Figure: see page 3 of the original paper.]",
+          "stem": "The diagram shows four forces acting on a small object. 1 N 6 N2 N 4 N What is the magnitude of the resultant force? [Figure: see page 3 of the original paper.]",
           "options": [
             "1 N",
             "5 N",
@@ -825,7 +825,7 @@
             "The ball lands with the same velocity at which it is thrown.",
             "The horizontal component of acceleration is constant throughout the motion.",
             "The horizontal and vertical components of acceleration are both zero at the highest point of the motion.",
-            "The horizontal and vertical components of velocity are both zero at the highest point of the motion."
+            "The horizontal and vertical components of velocity are both zero at the highest point of"
           ],
           "answer": [
             "The horizontal component of acceleration is constant throughout the motion."
@@ -888,7 +888,7 @@
           "no": "9",
           "mark": 1,
           "kind": "mc",
-          "stem": "A book rests on a table. The book has weight W. Newton’s third law describes the relationship between pairs of forces. Which force pairs with W to make a Newton’s third law pair of forces? [Figure: see page 5 of the original paper.]",
+          "stem": "A book rests on a table. The book has weight W . Newton’s third law describes the relationship between pairs of forces. Which force pairs with W to make a Newton’s third law pair of forces? [Figure: see page 5 of the original paper.]",
           "options": [
             "the contact force acting on the book due to the table",
             "the contact force acting on the table due to the book",
@@ -939,7 +939,7 @@
           "no": "12",
           "mark": 1,
           "kind": "mc",
-          "stem": "The diagram shows the view from above of two hard balls rolling along a horizontal table. P 5.5 m s–1 Q 4.2 m s–1 X The balls each have a mass of 0.16 kg. The initial velocity of ball P is 5.5 m s–1 and the initial velocity of ball Q is 4.2 m s–1. The initial velocity of ball P is perpendicular to the initial velocity of ball Q. The balls collide at point X where ball Q stops immediately. There are no resistive forces acting on the balls. What is the speed of ball P after the collision? [Figure: see page 6 of the original paper.]",
+          "stem": "The diagram shows the view from above of two hard balls rolling along a horizontal table. 5.5 m s–1 P X 4.2 m s–1 Q The balls each have a mass of 0.16 kg. The initial velocity of ball P is 5.5 m s–1 and the initial velocity of ball Q is 4.2 m s–1. The initial velocity of ball P is perpendicular to the initial velocity of ball Q. The balls collide at point X where ball Q stops immediately. There are no resistive forces acting on the balls. What is the speed of ball P after the collision? [Figure: see page 6 of the original paper.]",
           "options": [
             "1.3 m s–1",
             "5.5 m s–1",
@@ -956,12 +956,12 @@
           "no": "13",
           "mark": 1,
           "kind": "mc",
-          "stem": "Two forces, each of magnitude F, act on a beam of length x as shown. x F F y The perpendicular distance between the forces is y and the two forces form a couple. What is the torque of the couple? [Figure: see page 6 of the original paper.]",
+          "stem": "Two forces, each of magnitude F , act on a beam of length x as shown. F x y F The perpendicular distance between the forces is y and the two forces form a couple. What is the torque of the couple? [Figure: see page 6 of the original paper.]",
           "options": [
             "Fx",
-            "2Fx",
+            "2 Fx",
             "Fy",
-            "2Fy"
+            "2 Fy"
           ],
           "answer": [
             "Fy"
@@ -987,23 +987,6 @@
           "pageIndex": 5
         },
         {
-          "no": "15",
-          "mark": 1,
-          "kind": "mc",
-          "stem": "A horizontal uniform rod of length 10.0 cm is shown. F1 F2 F3 2.0 cm 3.0 cm 2.0 cm2.0 cm 1.0 cm W The rod is acted on by its weight W and by three forces F1, F2 and F3. The rod is in equilibrium. All the forces are vertical. F2 = 33 4 F What is the ratio ? F F [Figure: see page 7 of the original paper.]",
-          "options": [
-            "4 1",
-            "2 1",
-            "1",
-            "2"
-          ],
-          "answer": [
-            "2 1"
-          ],
-          "command": "",
-          "pageIndex": 6
-        },
-        {
           "no": "16",
           "mark": 1,
           "kind": "mc",
@@ -1012,10 +995,10 @@
             "N m–3",
             "g mm–1",
             "kg cm–2",
-            "g mm–3"
+            " g mm–3"
           ],
           "answer": [
-            "g mm–3"
+            " g mm–3"
           ],
           "command": "",
           "pageIndex": 6
@@ -1041,7 +1024,7 @@
           "no": "18",
           "mark": 1,
           "kind": "mc",
-          "stem": "Object X is at a small height h above the surface of the Earth and then falls from rest to the surface. The speed of object X when it reaches the surface of the Earth is vX. Object Y is at a small height 2h above the surface of the Moon and then falls from rest to the surface. The speed of object Y when it reaches the surface of the Moon is vY. The acceleration of free fall on the Moon is 1.6 m s–2. The drag force acting on both objects is negligible. What is the ratio ? Y X v v",
+          "stem": "Object X is at a small height h above the surface of the Earth and then falls from rest to the surface. The speed of object X when it reaches the surface of the Earth is v X. Object Y is at a small height 2 h above the surface of the Moon and then falls from rest to the surface. The speed of object Y when it reaches the surface of the Moon is v Y. The acceleration of free fall on the Moon is 1.6 m s–2. The drag force acting on both objects is negligible. v X What is the ratio ? v Y",
           "options": [
             "1.0",
             "1.8",
@@ -1058,12 +1041,12 @@
           "no": "19",
           "mark": 1,
           "kind": "mc",
-          "stem": "Which equation is not required to derive the formula P = Fv ?",
+          "stem": "Which equation is not required to derive the formula P = Fv ? s W",
           "options": [
             "W = Fs",
-            "v = t s",
+            "v =",
             "F = ma",
-            "P = t W"
+            "P ="
           ],
           "answer": [
             "F = ma"
@@ -1092,7 +1075,7 @@
           "no": "21",
           "mark": 1,
           "kind": "mc",
-          "stem": "The graph shows the variation of the elastic potential energy Ep stored in a spring with the square of the extension of the spring. 0 0.04 0.48 Ep / J extension2 / m2 What is the spring constant of the spring? [Figure: see page 9 of the original paper.]",
+          "stem": "The graph shows the variation of the elastic potential energy E p stored in a spring with the square of the extension of the spring. 0.48 E p / J 0 0 0.04 extension2 / m2 What is the spring constant of the spring? [Figure: see page 9 of the original paper.]",
           "options": [
             "0.0096 N m–1",
             "6.0 N m–1",
@@ -1123,23 +1106,6 @@
           "pageIndex": 8
         },
         {
-          "no": "24",
-          "mark": 1,
-          "kind": "mc",
-          "stem": "A train is travelling with a constant velocity. It operates its whistle as it moves directly towards a student. The whistle emits a continuous sound of constant frequency. Which graph shows the variation with time t of the frequency f of the sound heard by the student? [Figure: see page 10 of the original paper.]",
-          "options": [
-            "f t 0",
-            "f t 0",
-            "f t 0",
-            "f t"
-          ],
-          "answer": [
-            "f t 0"
-          ],
-          "command": "",
-          "pageIndex": 9
-        },
-        {
           "no": "25",
           "mark": 1,
           "kind": "mc",
@@ -1160,15 +1126,15 @@
           "no": "26",
           "mark": 1,
           "kind": "mc",
-          "stem": "A wave is incident on a surface of area S placed perpendicular to the direction of travel of the wave. The wave has amplitude R and the power incident on the surface is P. The amplitude of the wave is increased to 3R and the wave is now incident normally on a surface of area 3S. What is the power incident on the surface of area 3S ?",
+          "stem": "A wave is incident on a surface of area S placed perpendicular to the direction of travel of the wave. The wave has amplitude R and the power incident on the surface is P . The amplitude of the wave is increased to 3 R and the wave is now incident normally on a surface of area 3 S . What is the power incident on the surface of area 3 S ?",
           "options": [
             "P",
-            "3P",
-            "9P",
-            "27P"
+            "3 P",
+            "9 P",
+            "27 P"
           ],
           "answer": [
-            "27P"
+            "27 P"
           ],
           "command": "",
           "pageIndex": 9
@@ -1177,15 +1143,15 @@
           "no": "27",
           "mark": 1,
           "kind": "mc",
-          "stem": "A string is stretched between a vibration generator and a fixed point. When the vibration generator is vibrating at a frequency f, a stationary wave with five nodes is created on the stretched string, as shown. There is a node at the end of the string that is attached to the vibration generator. vibration generator fixed point The frequency of vibration of the vibration generator is slowly increased. What is the next frequency that produces a stationary wave on the string? [Figure: see page 11 of the original paper.]",
+          "stem": "A string is stretched between a vibration generator and a fixed point. When the vibration generator is vibrating at a frequency f , a stationary wave with five nodes is created on the stretched string, as shown. There is a node at the end of the string that is attached to the vibration generator. fixed point vibration generator The frequency of vibration of the vibration generator is slowly increased. What is the next frequency that produces a stationary wave on the string? [Figure: see page 11 of the original paper.]",
           "options": [
-            "1.25f",
-            "1.50f",
-            "1.75f",
-            "2.00f"
+            "1.25 f",
+            "1.50 f",
+            "1.75 f",
+            "2.00 f"
           ],
           "answer": [
-            "1.25f"
+            "1.25 f"
           ],
           "command": "",
           "pageIndex": 10
@@ -1194,7 +1160,7 @@
           "no": "28",
           "mark": 1,
           "kind": "mc",
-          "stem": "Water waves of wavelength  are incident normally on an obstacle with a narrow gap. The width of the gap is equal to . The waves from the gap emerge over an angle  as shown. /g84 /g79 /g79 incident water waves emerging water waves The gap is slowly widened. Which changes, if any, occur to  and to the wavelength of the emerging waves?  wavelength [Figure: see page 11 of the original paper.]",
+          "stem": "Water waves of wavelength  are incident normally on an obstacle with a narrow gap. The width of the gap is equal to  . The waves from the gap emerge over an angle  as shown. /g79 /g79 incident emerging /g84 water waves water waves The gap is slowly widened. Which changes, if any, occur to  and to the wavelength of the emerging waves?  wavelength [Figure: see page 11 of the original paper.]",
           "options": [
             "decreases remains the same",
             "increases remains the same",
@@ -1279,7 +1245,7 @@
           "no": "36",
           "mark": 1,
           "kind": "mc",
-          "stem": "A circuit consists of a battery, a high-resistance voltmeter and four fixed resistors as shown. The battery has an electromotive force (e.m.f.) of 15.0 V and negligible internal resistance. V 24.0 /g58 6.0 /g58 6.0 /g58 9.0 /g58 15.0 V What is the reading on the voltmeter? [Figure: see page 14 of the original paper.]",
+          "stem": "A circuit consists of a battery, a high-resistance voltmeter and four fixed resistors as shown. The battery has an electromotive force (e.m.f.) of 15.0 V and negligible internal resistance. 15.0 V 24.0 /g58 6.0 /g58 V 6.0 /g58 9.0 /g58 What is the reading on the voltmeter? [Figure: see page 14 of the original paper.]",
           "options": [
             "3.0 V",
             "6.0 V",
@@ -1296,9 +1262,9 @@
           "no": "37",
           "mark": 1,
           "kind": "mc",
-          "stem": "The diagram shows a resistor connected in series with a light-dependent resistor (LDR) and a battery. [Figure: see page 14 of the original paper.]",
+          "stem": "The diagram shows a resistor connected in series with a light-dependent resistor (LDR) and a battery. A V The light intensity incident on the LDR increases. What is the effect of this change on the voltmeter and ammeter readings? voltmeter reading ammeter reading [Figure: see page 14 of the original paper.]",
           "options": [
-            "V The light intensity incident on the LDR increases. What is the effect of this change on the voltmeter and ammeter readings? voltmeter reading ammeter reading A decreases decreases",
+            "decreases decreases",
             "decreases increases",
             "increases decreases",
             "increases increases"
@@ -1315,8 +1281,8 @@
           "kind": "mc",
           "stem": "A stream of identical particles flows between two points. The stream of particles does not form an electric current. What could the particles be?",
           "options": [
-            "-particles",
-            "– particles",
+            " -particles – particles",
+            "",
             "neutrons",
             "protons"
           ],
@@ -1352,10 +1318,10 @@
             "charm and antiup",
             "down and antitop",
             "strange and antibottom",
-            "up and antistrange reasonable effort has been made by the publisher (Cambridge University Press & Assessment) to trace copyright holders, but if any items requiring clearance have unwittingly been included, the publisher will be pleased to make amends at the earliest possible opportunity. To avoid the issue of disclosure of answer-related information to candidates, all copyright acknowledgements are reproduced online in our Copyright Acknowledgements Booklet. This is produced for each series of examinations and is freely available to download at www.cambridgeinternational.org after the live examination series. Cambridge International Education is the name of our awarding body and a part of Cambridge University Press & Assessment, which is a department of the University of Cambridge."
+            "up and antistrange"
           ],
           "answer": [
-            "up and antistrange reasonable effort has been made by the publisher (Cambridge University Press & Assessment) to trace copyright holders, but if any items requiring clearance have unwittingly been included, the publisher will be pleased to make amends at the earliest possible opportunity. To avoid the issue of disclosure of answer-related information to candidates, all copyright acknowledgements are reproduced online in our Copyright Acknowledgements Booklet. This is produced for each series of examinations and is freely available to download at www.cambridgeinternational.org after the live examination series. Cambridge International Education is the name of our awarding body and a part of Cambridge University Press & Assessment, which is a department of the University of Cambridge."
+            "up and antistrange"
           ],
           "command": "",
           "pageIndex": 14
@@ -1517,17 +1483,6 @@
           ]
         },
         {
-          "no": "15",
-          "totalMark": 1,
-          "points": [
-            {
-              "code": "ANSB",
-              "mark": 1,
-              "text": "Answer: B"
-            }
-          ]
-        },
-        {
           "no": "16",
           "totalMark": 1,
           "points": [
@@ -1601,17 +1556,6 @@
               "code": "ANSA",
               "mark": 1,
               "text": "Answer: A"
-            }
-          ]
-        },
-        {
-          "no": "24",
-          "totalMark": 1,
-          "points": [
-            {
-              "code": "ANSC",
-              "mark": 1,
-              "text": "Answer: C"
             }
           ]
         },
@@ -1763,7 +1707,7 @@
         "status": "dual-verified",
         "checkedAt": "2026-12-08",
         "headLength": 160,
-        "note": "题面由两个**不同 host** 的 s26 PDF 文本层抽取后逐题比对（36/36 题对上）；主来源题面片段为 PDF 文本层原文（headKind=text-layer）。另有 4 道题因含图/选项无法从文本层还原，未入库。",
+        "note": "题面由两个**不同 host** 的 s26 PDF 文本层抽取后逐题比对（34/34 题对上）；主来源题面片段为 PDF 文本层原文（headKind=text-layer）。另有 6 道题因含图/选项无法从文本层还原，未入库。",
         "sources": [
           {
             "sourceId": "pastpapers.papacambridge.com",
@@ -1774,7 +1718,7 @@
             "questions": [
               {
                 "no": "1",
-                "head": "What is an SI base quantity?"
+                "head": "What is an S I base quantity?"
               },
               {
                 "no": "2",
@@ -1786,7 +1730,7 @@
               },
               {
                 "no": "4",
-                "head": "The diagram shows four forces acting on a small object. 6 N2 N 1 N 4 N What is the magnitude of the resultant force?"
+                "head": "The diagram shows four forces acting on a small object. 1 N 6 N2 N 4 N What is the magnitude of the resultant force?"
               },
               {
                 "no": "5",
@@ -1806,7 +1750,7 @@
               },
               {
                 "no": "9",
-                "head": "A book rests on a table. The book has weight W. Newton’s third law describes the relationship between pairs of forces. Which force pairs with W to make a Newton"
+                "head": "A book rests on a table. The book has weight W . Newton’s third law describes the relationship between pairs of forces. Which force pairs with W to make a Newto"
               },
               {
                 "no": "10",
@@ -1818,19 +1762,15 @@
               },
               {
                 "no": "12",
-                "head": "The diagram shows the view from above of two hard balls rolling along a horizontal table. P 5.5 m s–1 Q 4.2 m s–1 X The balls each have a mass of 0.16 kg. The i"
+                "head": "The diagram shows the view from above of two hard balls rolling along a horizontal table. 5.5 m s–1 P X 4.2 m s–1 Q The balls each have a mass of 0.16 kg. The i"
               },
               {
                 "no": "13",
-                "head": "Two forces, each of magnitude F, act on a beam of length x as shown. x F F y The perpendicular distance between the forces is y and the two forces form a couple"
+                "head": "Two forces, each of magnitude F , act on a beam of length x as shown. F x y F The perpendicular distance between the forces is y and the two forces form a coupl"
               },
               {
                 "no": "14",
                 "head": "An object is submerged in a liquid. Which statement about the upthrust acting on the object is correct?"
-              },
-              {
-                "no": "15",
-                "head": "A horizontal uniform rod of length 10.0 cm is shown. F1 F2 F3 2.0 cm 3.0 cm 2.0 cm2.0 cm 1.0 cm W The rod is acted on by its weight W and by three forces F1, F2"
               },
               {
                 "no": "16",
@@ -1846,7 +1786,7 @@
               },
               {
                 "no": "19",
-                "head": "Which equation is not required to derive the formula P = Fv ?"
+                "head": "Which equation is not required to derive the formula P = Fv ? s W"
               },
               {
                 "no": "20",
@@ -1854,15 +1794,11 @@
               },
               {
                 "no": "21",
-                "head": "The graph shows the variation of the elastic potential energy Ep stored in a spring with the square of the extension of the spring. 0 0.04 0.48 Ep / J extension"
+                "head": "The graph shows the variation of the elastic potential energy E p stored in a spring with the square of the extension of the spring. 0.48 E p / J 0 0 0.04 exten"
               },
               {
                 "no": "23",
                 "head": "A vertically polarised electromagnetic wave has an intensity of 3.2  104 W m–2. The wave is incident on a polarising filter that has a transmission axis at an "
-              },
-              {
-                "no": "24",
-                "head": "A train is travelling with a constant velocity. It operates its whistle as it moves directly towards a student. The whistle emits a continuous sound of constant"
               },
               {
                 "no": "25",
@@ -1874,11 +1810,11 @@
               },
               {
                 "no": "27",
-                "head": "A string is stretched between a vibration generator and a fixed point. When the vibration generator is vibrating at a frequency f, a stationary wave with five n"
+                "head": "A string is stretched between a vibration generator and a fixed point. When the vibration generator is vibrating at a frequency f , a stationary wave with five "
               },
               {
                 "no": "28",
-                "head": "Water waves of wavelength  are incident normally on an obstacle with a narrow gap. The width of the gap is equal to . The waves from the gap emerge over an an"
+                "head": "Water waves of wavelength  are incident normally on an obstacle with a narrow gap. The width of the gap is equal to  . The waves from the gap emerge over an a"
               },
               {
                 "no": "29",
@@ -1902,7 +1838,7 @@
               },
               {
                 "no": "37",
-                "head": "The diagram shows a resistor connected in series with a light-dependent resistor (LDR) and a battery."
+                "head": "The diagram shows a resistor connected in series with a light-dependent resistor (LDR) and a battery. A V The light intensity incident on the LDR increases. Wha"
               },
               {
                 "no": "38",
@@ -1927,7 +1863,7 @@
             "questions": [
               {
                 "no": "1",
-                "head": "What is an SI base quantity?"
+                "head": "What is an S I base quantity?"
               },
               {
                 "no": "2",
@@ -1939,7 +1875,7 @@
               },
               {
                 "no": "4",
-                "head": "The diagram shows four forces acting on a small object. 6 N2 N 1 N 4 N What is the magnitude of the resultant force?"
+                "head": "The diagram shows four forces acting on a small object. 1 N 6 N2 N 4 N What is the magnitude of the resultant force?"
               },
               {
                 "no": "5",
@@ -1959,7 +1895,7 @@
               },
               {
                 "no": "9",
-                "head": "A book rests on a table. The book has weight W. Newton’s third law describes the relationship between pairs of forces. Which force pairs with W to make a Newton"
+                "head": "A book rests on a table. The book has weight W . Newton’s third law describes the relationship between pairs of forces. Which force pairs with W to make a Newto"
               },
               {
                 "no": "10",
@@ -1971,19 +1907,15 @@
               },
               {
                 "no": "12",
-                "head": "The diagram shows the view from above of two hard balls rolling along a horizontal table. P 5.5 m s–1 Q 4.2 m s–1 X The balls each have a mass of 0.16 kg. The i"
+                "head": "The diagram shows the view from above of two hard balls rolling along a horizontal table. 5.5 m s–1 P X 4.2 m s–1 Q The balls each have a mass of 0.16 kg. The i"
               },
               {
                 "no": "13",
-                "head": "Two forces, each of magnitude F, act on a beam of length x as shown. x F F y The perpendicular distance between the forces is y and the two forces form a couple"
+                "head": "Two forces, each of magnitude F , act on a beam of length x as shown. F x y F The perpendicular distance between the forces is y and the two forces form a coupl"
               },
               {
                 "no": "14",
                 "head": "An object is submerged in a liquid. Which statement about the upthrust acting on the object is correct?"
-              },
-              {
-                "no": "15",
-                "head": "A horizontal uniform rod of length 10.0 cm is shown. F1 F2 F3 2.0 cm 3.0 cm 2.0 cm2.0 cm 1.0 cm W The rod is acted on by its weight W and by three forces F1, F2"
               },
               {
                 "no": "16",
@@ -1999,7 +1931,7 @@
               },
               {
                 "no": "19",
-                "head": "Which equation is not required to derive the formula P = Fv ?"
+                "head": "Which equation is not required to derive the formula P = Fv ? s W"
               },
               {
                 "no": "20",
@@ -2007,15 +1939,11 @@
               },
               {
                 "no": "21",
-                "head": "The graph shows the variation of the elastic potential energy Ep stored in a spring with the square of the extension of the spring. 0 0.04 0.48 Ep / J extension"
+                "head": "The graph shows the variation of the elastic potential energy E p stored in a spring with the square of the extension of the spring. 0.48 E p / J 0 0 0.04 exten"
               },
               {
                 "no": "23",
                 "head": "A vertically polarised electromagnetic wave has an intensity of 3.2  104 W m–2. The wave is incident on a polarising filter that has a transmission axis at an "
-              },
-              {
-                "no": "24",
-                "head": "A train is travelling with a constant velocity. It operates its whistle as it moves directly towards a student. The whistle emits a continuous sound of constant"
               },
               {
                 "no": "25",
@@ -2027,11 +1955,11 @@
               },
               {
                 "no": "27",
-                "head": "A string is stretched between a vibration generator and a fixed point. When the vibration generator is vibrating at a frequency f, a stationary wave with five n"
+                "head": "A string is stretched between a vibration generator and a fixed point. When the vibration generator is vibrating at a frequency f , a stationary wave with five "
               },
               {
                 "no": "28",
-                "head": "Water waves of wavelength  are incident normally on an obstacle with a narrow gap. The width of the gap is equal to . The waves from the gap emerge over an an"
+                "head": "Water waves of wavelength  are incident normally on an obstacle with a narrow gap. The width of the gap is equal to  . The waves from the gap emerge over an a"
               },
               {
                 "no": "29",
@@ -2055,7 +1983,7 @@
               },
               {
                 "no": "37",
-                "head": "The diagram shows a resistor connected in series with a light-dependent resistor (LDR) and a battery."
+                "head": "The diagram shows a resistor connected in series with a light-dependent resistor (LDR) and a battery. A V The light intensity incident on the LDR increases. Wha"
               },
               {
                 "no": "38",
@@ -2068,6 +1996,2494 @@
               {
                 "no": "40",
                 "head": "A positively charged meson consists of a quark and an antiquark. What could be the quark and antiquark?"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "key": "dec49f89dbfd334fcf3f1a36a13f4d0c38c50069",
+      "qpUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0610_s26_qp_11.pdf",
+      "msUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0610_s26_ms_11.pdf",
+      "title": "CAIE 生物 0610/11 · 2026-06 · 客观题（文本层入库 35/40 题）",
+      "totalMarks": 35,
+      "durationMin": 50,
+      "questions": [
+        {
+          "no": "1",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "A single-celled organism swims towards a source of light. Which characteristics of living things does this behaviour involve?",
+          "options": [
+            "growth and excretion",
+            "growth and sensitivity",
+            "movement and sensitivity",
+            "movement and excretion"
+          ],
+          "answer": [
+            "movement and sensitivity"
+          ],
+          "command": "",
+          "pageIndex": 1
+        },
+        {
+          "no": "2",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "Which specialised cells move mucus?",
+          "options": [
+            "ciliated cells",
+            "neurones",
+            "white blood cells",
+            "root hair cells"
+          ],
+          "answer": [
+            "ciliated cells"
+          ],
+          "command": "",
+          "pageIndex": 1
+        },
+        {
+          "no": "3",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "The diagram shows a cell from a plant leaf. The structure labelled Y contains a green pigment. Y X Z Which labelled structures are also present in animal cells? key ✓ = also present in animal cells ✗ = not present in animal cells ZYX [Figure: see page 3 of the original paper.]",
+          "options": [
+            "✗✗✓",
+            "✗✓✓",
+            "✓✗✗",
+            "✓✓✗"
+          ],
+          "answer": [
+            "✗✗✓"
+          ],
+          "command": "",
+          "pageIndex": 2
+        },
+        {
+          "no": "4",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "Potato cylinders were placed in sucrose solutions of different concentrations. The masses of the potato cylinders changed. Which statement explains the changes in mass?",
+          "options": [
+            "In a potato cylinder that gained mass, sucrose and water moved into the potato cells.",
+            "In a potato cylinder that gained mass, only water moved into the potato cells.",
+            "In a potato cylinder that lost mass, only sucrose moved out of the potato cells.",
+            "In a potato cylinder that lost mass, sucrose and water moved out of the potato cells."
+          ],
+          "answer": [
+            "In a potato cylinder that gained mass, only water moved into the potato cells."
+          ],
+          "command": "",
+          "pageIndex": 2
+        },
+        {
+          "no": "6",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "The graph shows the effect of pH on the activity of two enzymes. enzyme activity 1 2 3 4 5 6 7 8 9 pH At which pH is the activity of both enzymes the same? [Figure: see page 4 of the original paper.]",
+          "options": [
+            "8",
+            "5",
+            "3",
+            "1"
+          ],
+          "answer": [
+            "5"
+          ],
+          "command": "",
+          "pageIndex": 3
+        },
+        {
+          "no": "7",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "An aquatic plant was kept in darkness for 12 hours in a sealed container with hydrogencarbonate indicator. Which statement explains why the colour of the hydrogencarbonate indicator changed from red to yellow?",
+          "options": [
+            "The plant did not respire or photosynthesise.",
+            "The plant photosynthesised and respired.",
+            "The plant only photosynthesised.",
+            "The plant only respired."
+          ],
+          "answer": [
+            "The plant only respired."
+          ],
+          "command": "",
+          "pageIndex": 4
+        },
+        {
+          "no": "8",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "Which carbohydrate is transported in the phloem?",
+          "options": [
+            "cellulose",
+            "glycogen",
+            "starch",
+            "sucrose"
+          ],
+          "answer": [
+            "sucrose"
+          ],
+          "command": "",
+          "pageIndex": 4
+        },
+        {
+          "no": "9",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "How are most leaves adapted for photosynthesis?",
+          "options": [
+            "They have a large surface area and are thick.",
+            "They have a large surface area and are thin.",
+            "They have a small surface area and are thick.",
+            "They have a small surface area and are thin."
+          ],
+          "answer": [
+            "They have a large surface area and are thin."
+          ],
+          "command": "",
+          "pageIndex": 4
+        },
+        {
+          "no": "10",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "A lack of which component of the diet causes rickets?",
+          "options": [
+            "iron",
+            "protein",
+            "vitamin C",
+            "vitamin D"
+          ],
+          "answer": [
+            "vitamin D"
+          ],
+          "command": "",
+          "pageIndex": 4
+        },
+        {
+          "no": "12",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "The diagrams show cross-sections through a root and a stem. root stem Y V W Z Which labels are correct? ZYWV [Figure: see page 6 of the original paper.]",
+          "options": [
+            "phloemxylemxylemphloem",
+            "xylemphloemxylemphloem",
+            "phloemxylemphloemxylem",
+            "xylemphloemphloemxylem"
+          ],
+          "answer": [
+            "xylemphloemxylemphloem"
+          ],
+          "command": "",
+          "pageIndex": 5
+        },
+        {
+          "no": "13",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "What is the pathway for water through a plant?",
+          "options": [
+            "root cortex cells → root hair cells → xylem → mesophyll cells",
+            "root cortex cells → root hair cells → mesophyll cells → xylem",
+            "root hair cells → xylem → root cortex cells → mesophyll cells",
+            "root hair cells → root cortex cells → xylem → mesophyll cells"
+          ],
+          "answer": [
+            "root hair cells → root cortex cells → xylem → mesophyll cells"
+          ],
+          "command": "",
+          "pageIndex": 6
+        },
+        {
+          "no": "15",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "The graph shows an ECG trace from a normal human heart. time taken for one heartbeat 0.20.0 0.4 0.6 0.8 1.0 1.2 time / seconds What is the heart rate in heartbeats per minute? [Figure: see page 8 of the original paper.]",
+          "options": [
+            "97",
+            "88",
+            "68",
+            "58"
+          ],
+          "answer": [
+            "88"
+          ],
+          "command": "",
+          "pageIndex": 7
+        },
+        {
+          "no": "16",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "The diagram shows a section through a blood vessel. P Q Which type of blood vessel is shown, and in which direction does the blood flow? type direction of vessel of flow [Figure: see page 8 of the original paper.]",
+          "options": [
+            "P to Qartery",
+            "Q to Partery",
+            "P to Qvein",
+            "Q to Pvein"
+          ],
+          "answer": [
+            "Q to Pvein"
+          ],
+          "command": "",
+          "pageIndex": 7
+        },
+        {
+          "no": "17",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "The photomicrograph shows some of the cells in human blood. X What is the function of the cell labelled X? [Figure: see page 9 of the original paper.]",
+          "options": [
+            "antibody production",
+            "blood clotting",
+            "transport of hormones",
+            "transport of oxygen"
+          ],
+          "answer": [
+            "transport of oxygen"
+          ],
+          "command": "",
+          "pageIndex": 8
+        },
+        {
+          "no": "18",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "What is a pathogen defined as?",
+          "options": [
+            "a contaminated surface or food",
+            "a disease-causing organism",
+            "a transmissible disease",
+            "a virus"
+          ],
+          "answer": [
+            "a disease-causing organism"
+          ],
+          "command": "",
+          "pageIndex": 8
+        },
+        {
+          "no": "19",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "What is the order of the parts of the breathing system through which air moves from the nose into the lungs?",
+          "options": [
+            "bronchus → bronchioles → trachea",
+            "bronchus → trachea → bronchioles",
+            "trachea → bronchi → bronchioles",
+            "trachea → bronchioles → bronchi"
+          ],
+          "answer": [
+            "trachea → bronchi → bronchioles"
+          ],
+          "command": "",
+          "pageIndex": 8
+        },
+        {
+          "no": "20",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "What is produced by bacteria during aerobic respiration? lactic acidethanolcarbon dioxide",
+          "options": [
+            "yesyesno",
+            "noyesyes",
+            "nonoyes",
+            "yesnono"
+          ],
+          "answer": [
+            "nonoyes"
+          ],
+          "command": "",
+          "pageIndex": 9
+        },
+        {
+          "no": "21",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "Processes which occur in living organisms are listed. 1 active transport 2 diffusion 3 osmosis 4 passage of a nerve impulse Which two processes require energy from respiration?",
+          "options": [
+            "1 and 2",
+            "1 and 4",
+            "2 and 3",
+            "3 and 4"
+          ],
+          "answer": [
+            "1 and 4"
+          ],
+          "command": "",
+          "pageIndex": 9
+        },
+        {
+          "no": "22",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "Which organ of the body excretes urea?",
+          "options": [
+            "bladder",
+            "kidney",
+            "large intestine",
+            "liver"
+          ],
+          "answer": [
+            "kidney"
+          ],
+          "command": "",
+          "pageIndex": 9
+        },
+        {
+          "no": "23",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "Which sequence shows a simple reflex arc? [Figure: see page 10 of the original paper.]",
+          "options": [
+            "effector → motor neurone → relay neurone → sensory neurone → receptor",
+            "effector → sensory neurone → motor neurone → relay neurone → receptor",
+            "receptor → sensory neurone → relay neurone → motor neurone → effector",
+            "receptor → motor neurone → relay neurone → sensory neurone → effector"
+          ],
+          "answer": [
+            "receptor → sensory neurone → relay neurone → motor neurone → effector"
+          ],
+          "command": "",
+          "pageIndex": 9
+        },
+        {
+          "no": "25",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "The diagram shows the appearance of the iris and the pupil in three different light conditions. iris pupil 1 2 3 Which row shows the size of the pupil of the eye in each light condition? no moderate bright light light light [Figure: see page 11 of the original paper.]",
+          "options": [
+            "321",
+            "231",
+            "312",
+            "123"
+          ],
+          "answer": [
+            "231"
+          ],
+          "command": "",
+          "pageIndex": 10
+        },
+        {
+          "no": "26",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "Which statement about human hormones is correct?",
+          "options": [
+            "A hormonal response lasts for a very short time.",
+            "Hormones are transported by red blood cells.",
+            "The heart is one of the target organs of adrenaline.",
+            "The testes produce adrenaline."
+          ],
+          "answer": [
+            "The heart is one of the target organs of adrenaline."
+          ],
+          "command": "",
+          "pageIndex": 11
+        },
+        {
+          "no": "27",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "How do shoots and roots normally respond to light and gravity? direction of growth of rootsdirection of growth of shoots gravitylightgravitylight",
+          "options": [
+            "towardsawayawaytowards",
+            "awaytowardstowardsaway",
+            "awaytowardsawaytowards",
+            "towardsawaytowardsaway"
+          ],
+          "answer": [
+            "towardsawayawaytowards"
+          ],
+          "command": "",
+          "pageIndex": 11
+        },
+        {
+          "no": "28",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "What is the correct definition of a drug?",
+          "options": [
+            "a substance that affects or modifies chemical reactions in the body",
+            "a substance that can have negative social implications",
+            "a substance that can affect reaction times and self-control",
+            "a substance that can kill bacteria"
+          ],
+          "answer": [
+            "a substance that affects or modifies chemical reactions in the body"
+          ],
+          "command": "",
+          "pageIndex": 11
+        },
+        {
+          "no": "29",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "In pollination, where are pollen grains transferred to after they leave the anther?",
+          "options": [
+            "ovules",
+            "stamen",
+            "stigma",
+            "style"
+          ],
+          "answer": [
+            "stigma"
+          ],
+          "command": "",
+          "pageIndex": 11
+        },
+        {
+          "no": "31",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "What causes the development of female secondary sexual characteristics?",
+          "options": [
+            "ovulation occurring",
+            "oestrogen production",
+            "menstrual cycle starting",
+            "adrenaline production"
+          ],
+          "answer": [
+            "oestrogen production"
+          ],
+          "command": "",
+          "pageIndex": 12
+        },
+        {
+          "no": "32",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "Which statement about the human sex chromosomes is correct?",
+          "options": [
+            "Females have an X chromosome and a Y chromosome.",
+            "Females have two Y chromosomes.",
+            "Males and females have at least one X chromosome.",
+            "Males and females have at least one Y chromosome."
+          ],
+          "answer": [
+            "Males and females have at least one X chromosome."
+          ],
+          "command": "",
+          "pageIndex": 12
+        },
+        {
+          "no": "33",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "In mice, the allele for black coat colour, B , is dominant to the allele for brown coat colour, b . What is the expected phenotypic ratio of the offspring of two heterozygous black mice?",
+          "options": [
+            "all black",
+            "all brown",
+            "1 black : 1 brown",
+            "3 black : 1 brown"
+          ],
+          "answer": [
+            "3 black : 1 brown"
+          ],
+          "command": "",
+          "pageIndex": 13
+        },
+        {
+          "no": "34",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "Farmers have bred Holstein − Friesian cattle to produce more milk than older breeds of cattle. Which process was used to produce these cattle?",
+          "options": [
+            "adaptation",
+            "genetic engineering",
+            "natural selection",
+            "selective breeding"
+          ],
+          "answer": [
+            "selective breeding"
+          ],
+          "command": "",
+          "pageIndex": 13
+        },
+        {
+          "no": "35",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "The information listed describes the feeding relationships in a habitat. Frogs are amphibians and secondary consumers. Herons are birds that eat frogs. What describes the heron?",
+          "options": [
+            "quaternary consumer and carnivore",
+            "quaternary consumer and herbivore",
+            "tertiary consumer and carnivore",
+            "tertiary consumer and herbivore"
+          ],
+          "answer": [
+            "tertiary consumer and carnivore"
+          ],
+          "command": "",
+          "pageIndex": 13
+        },
+        {
+          "no": "36",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "What describes a decomposer?",
+          "options": [
+            "an animal that gets its energy by eating other animals",
+            "an animal that gets its energy by eating plants",
+            "an organism that gets its energy from dead or organic waste material",
+            "an organism that makes its own organic nutrients"
+          ],
+          "answer": [
+            "an organism that gets its energy from dead or organic waste material"
+          ],
+          "command": "",
+          "pageIndex": 13
+        },
+        {
+          "no": "37",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "The diagram represents the carbon cycle. carbon dioxide in the atmosphere smoke factory car gradual production of fossil fuels coal, oil and gas Which process produces the carbon dioxide from the factory and the car? [Figure: see page 15 of the original paper.]",
+          "options": [
+            "combustion",
+            "condensation",
+            "decomposition",
+            "precipitation"
+          ],
+          "answer": [
+            "combustion"
+          ],
+          "command": "",
+          "pageIndex": 14
+        },
+        {
+          "no": "38",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "The graph shows a population growth curve. 2 population number 1 time Which row identifies the different stages in the population growth curve? stage 2stage 1 [Figure: see page 16 of the original paper.]",
+          "options": [
+            "lagexponential (log)",
+            "stationaryexponential (log)",
+            "exponential (log)lag",
+            "stationarylag"
+          ],
+          "answer": [
+            "stationarylag"
+          ],
+          "command": "",
+          "pageIndex": 15
+        },
+        {
+          "no": "39",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "What is a definition of biodiversity?",
+          "options": [
+            "a group of organisms of one species living in the same area at the same time",
+            "all of the populations of different species in an ecosystem",
+            "the community of organisms and the environment interacting together",
+            "the number of different species that live in an area"
+          ],
+          "answer": [
+            "the number of different species that live in an area"
+          ],
+          "command": "",
+          "pageIndex": 15
+        },
+        {
+          "no": "40",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "Bacteria are used for many genetic modification and biotechnology purposes. Which factors make bacteria useful for genetic modification and biotechnology? 1 Bacteria can make complex molecules. 2 Bacteria do not mutate. 3 Bacteria are living organisms. 4 Bacteria reproduce rapidly.",
+          "options": [
+            "1 and 3",
+            "1 and 4",
+            "2 and 3",
+            "2 and 4"
+          ],
+          "answer": [
+            "1 and 4"
+          ],
+          "command": "",
+          "pageIndex": 15
+        }
+      ],
+      "markScheme": [
+        {
+          "no": "1",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSC",
+              "mark": 1,
+              "text": "Answer: C"
+            }
+          ]
+        },
+        {
+          "no": "2",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSA",
+              "mark": 1,
+              "text": "Answer: A"
+            }
+          ]
+        },
+        {
+          "no": "3",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSA",
+              "mark": 1,
+              "text": "Answer: A"
+            }
+          ]
+        },
+        {
+          "no": "4",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSB",
+              "mark": 1,
+              "text": "Answer: B"
+            }
+          ]
+        },
+        {
+          "no": "6",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSB",
+              "mark": 1,
+              "text": "Answer: B"
+            }
+          ]
+        },
+        {
+          "no": "7",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSD",
+              "mark": 1,
+              "text": "Answer: D"
+            }
+          ]
+        },
+        {
+          "no": "8",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSD",
+              "mark": 1,
+              "text": "Answer: D"
+            }
+          ]
+        },
+        {
+          "no": "9",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSB",
+              "mark": 1,
+              "text": "Answer: B"
+            }
+          ]
+        },
+        {
+          "no": "10",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSD",
+              "mark": 1,
+              "text": "Answer: D"
+            }
+          ]
+        },
+        {
+          "no": "12",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSB",
+              "mark": 1,
+              "text": "Answer: B"
+            }
+          ]
+        },
+        {
+          "no": "13",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSD",
+              "mark": 1,
+              "text": "Answer: D"
+            }
+          ]
+        },
+        {
+          "no": "15",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSB",
+              "mark": 1,
+              "text": "Answer: B"
+            }
+          ]
+        },
+        {
+          "no": "16",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSD",
+              "mark": 1,
+              "text": "Answer: D"
+            }
+          ]
+        },
+        {
+          "no": "17",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSD",
+              "mark": 1,
+              "text": "Answer: D"
+            }
+          ]
+        },
+        {
+          "no": "18",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSB",
+              "mark": 1,
+              "text": "Answer: B"
+            }
+          ]
+        },
+        {
+          "no": "19",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSC",
+              "mark": 1,
+              "text": "Answer: C"
+            }
+          ]
+        },
+        {
+          "no": "20",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSC",
+              "mark": 1,
+              "text": "Answer: C"
+            }
+          ]
+        },
+        {
+          "no": "21",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSB",
+              "mark": 1,
+              "text": "Answer: B"
+            }
+          ]
+        },
+        {
+          "no": "22",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSB",
+              "mark": 1,
+              "text": "Answer: B"
+            }
+          ]
+        },
+        {
+          "no": "23",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSC",
+              "mark": 1,
+              "text": "Answer: C"
+            }
+          ]
+        },
+        {
+          "no": "25",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSB",
+              "mark": 1,
+              "text": "Answer: B"
+            }
+          ]
+        },
+        {
+          "no": "26",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSC",
+              "mark": 1,
+              "text": "Answer: C"
+            }
+          ]
+        },
+        {
+          "no": "27",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSA",
+              "mark": 1,
+              "text": "Answer: A"
+            }
+          ]
+        },
+        {
+          "no": "28",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSA",
+              "mark": 1,
+              "text": "Answer: A"
+            }
+          ]
+        },
+        {
+          "no": "29",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSC",
+              "mark": 1,
+              "text": "Answer: C"
+            }
+          ]
+        },
+        {
+          "no": "31",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSB",
+              "mark": 1,
+              "text": "Answer: B"
+            }
+          ]
+        },
+        {
+          "no": "32",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSC",
+              "mark": 1,
+              "text": "Answer: C"
+            }
+          ]
+        },
+        {
+          "no": "33",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSD",
+              "mark": 1,
+              "text": "Answer: D"
+            }
+          ]
+        },
+        {
+          "no": "34",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSD",
+              "mark": 1,
+              "text": "Answer: D"
+            }
+          ]
+        },
+        {
+          "no": "35",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSC",
+              "mark": 1,
+              "text": "Answer: C"
+            }
+          ]
+        },
+        {
+          "no": "36",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSC",
+              "mark": 1,
+              "text": "Answer: C"
+            }
+          ]
+        },
+        {
+          "no": "37",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSA",
+              "mark": 1,
+              "text": "Answer: A"
+            }
+          ]
+        },
+        {
+          "no": "38",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSD",
+              "mark": 1,
+              "text": "Answer: D"
+            }
+          ]
+        },
+        {
+          "no": "39",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSD",
+              "mark": 1,
+              "text": "Answer: D"
+            }
+          ]
+        },
+        {
+          "no": "40",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSB",
+              "mark": 1,
+              "text": "Answer: B"
+            }
+          ]
+        }
+      ],
+      "verification": {
+        "status": "dual-verified",
+        "checkedAt": "2026-12-08",
+        "headLength": 160,
+        "note": "题面由两个**不同 host** 的 s26 PDF 文本层抽取后逐题比对（35/35 题对上）；主来源题面片段为 PDF 文本层原文（headKind=text-layer）。另有 5 道题因含图/选项无法从文本层还原，未入库。",
+        "sources": [
+          {
+            "sourceId": "pastpapers.papacambridge.com",
+            "host": "pastpapers.papacambridge.com",
+            "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0610_s26_qp_11.pdf",
+            "role": "primary",
+            "headKind": "text-layer",
+            "questions": [
+              {
+                "no": "1",
+                "head": "A single-celled organism swims towards a source of light. Which characteristics of living things does this behaviour involve?"
+              },
+              {
+                "no": "2",
+                "head": "Which specialised cells move mucus?"
+              },
+              {
+                "no": "3",
+                "head": "The diagram shows a cell from a plant leaf. The structure labelled Y contains a green pigment. Y X Z Which labelled structures are also present in animal cells?"
+              },
+              {
+                "no": "4",
+                "head": "Potato cylinders were placed in sucrose solutions of different concentrations. The masses of the potato cylinders changed. Which statement explains the changes "
+              },
+              {
+                "no": "6",
+                "head": "The graph shows the effect of pH on the activity of two enzymes. enzyme activity 1 2 3 4 5 6 7 8 9 pH At which pH is the activity of both enzymes the same?"
+              },
+              {
+                "no": "7",
+                "head": "An aquatic plant was kept in darkness for 12 hours in a sealed container with hydrogencarbonate indicator. Which statement explains why the colour of the hydrog"
+              },
+              {
+                "no": "8",
+                "head": "Which carbohydrate is transported in the phloem?"
+              },
+              {
+                "no": "9",
+                "head": "How are most leaves adapted for photosynthesis?"
+              },
+              {
+                "no": "10",
+                "head": "A lack of which component of the diet causes rickets?"
+              },
+              {
+                "no": "12",
+                "head": "The diagrams show cross-sections through a root and a stem. root stem Y V W Z Which labels are correct? ZYWV"
+              },
+              {
+                "no": "13",
+                "head": "What is the pathway for water through a plant?"
+              },
+              {
+                "no": "15",
+                "head": "The graph shows an ECG trace from a normal human heart. time taken for one heartbeat 0.20.0 0.4 0.6 0.8 1.0 1.2 time / seconds What is the heart rate in heartbe"
+              },
+              {
+                "no": "16",
+                "head": "The diagram shows a section through a blood vessel. P Q Which type of blood vessel is shown, and in which direction does the blood flow? type direction of vesse"
+              },
+              {
+                "no": "17",
+                "head": "The photomicrograph shows some of the cells in human blood. X What is the function of the cell labelled X?"
+              },
+              {
+                "no": "18",
+                "head": "What is a pathogen defined as?"
+              },
+              {
+                "no": "19",
+                "head": "What is the order of the parts of the breathing system through which air moves from the nose into the lungs?"
+              },
+              {
+                "no": "20",
+                "head": "What is produced by bacteria during aerobic respiration? lactic acidethanolcarbon dioxide"
+              },
+              {
+                "no": "21",
+                "head": "Processes which occur in living organisms are listed. 1 active transport 2 diffusion 3 osmosis 4 passage of a nerve impulse Which two processes require energy f"
+              },
+              {
+                "no": "22",
+                "head": "Which organ of the body excretes urea?"
+              },
+              {
+                "no": "23",
+                "head": "Which sequence shows a simple reflex arc?"
+              },
+              {
+                "no": "25",
+                "head": "The diagram shows the appearance of the iris and the pupil in three different light conditions. iris pupil 1 2 3 Which row shows the size of the pupil of the ey"
+              },
+              {
+                "no": "26",
+                "head": "Which statement about human hormones is correct?"
+              },
+              {
+                "no": "27",
+                "head": "How do shoots and roots normally respond to light and gravity? direction of growth of rootsdirection of growth of shoots gravitylightgravitylight"
+              },
+              {
+                "no": "28",
+                "head": "What is the correct definition of a drug?"
+              },
+              {
+                "no": "29",
+                "head": "In pollination, where are pollen grains transferred to after they leave the anther?"
+              },
+              {
+                "no": "31",
+                "head": "What causes the development of female secondary sexual characteristics?"
+              },
+              {
+                "no": "32",
+                "head": "Which statement about the human sex chromosomes is correct?"
+              },
+              {
+                "no": "33",
+                "head": "In mice, the allele for black coat colour, B , is dominant to the allele for brown coat colour, b . What is the expected phenotypic ratio of the offspring of tw"
+              },
+              {
+                "no": "34",
+                "head": "Farmers have bred Holstein − Friesian cattle to produce more milk than older breeds of cattle. Which process was used to produce these cattle?"
+              },
+              {
+                "no": "35",
+                "head": "The information listed describes the feeding relationships in a habitat. Frogs are amphibians and secondary consumers. Herons are birds that eat frogs. What des"
+              },
+              {
+                "no": "36",
+                "head": "What describes a decomposer?"
+              },
+              {
+                "no": "37",
+                "head": "The diagram represents the carbon cycle. carbon dioxide in the atmosphere smoke factory car gradual production of fossil fuels coal, oil and gas Which process p"
+              },
+              {
+                "no": "38",
+                "head": "The graph shows a population growth curve. 2 population number 1 time Which row identifies the different stages in the population growth curve? stage 2stage 1"
+              },
+              {
+                "no": "39",
+                "head": "What is a definition of biodiversity?"
+              },
+              {
+                "no": "40",
+                "head": "Bacteria are used for many genetic modification and biotechnology purposes. Which factors make bacteria useful for genetic modification and biotechnology? 1 Bac"
+              }
+            ]
+          },
+          {
+            "sourceId": "dynamicpapers.com",
+            "host": "dynamicpapers.com",
+            "url": "https://dynamicpapers.com/wp-content/uploads/2015/09/0610%20Biology%20June%202026%20Question%20Paper%20%2011.pdf",
+            "role": "secondary",
+            "headKind": "text-layer",
+            "questions": [
+              {
+                "no": "1",
+                "head": "A single-celled organism swims towards a source of light. Which characteristics of living things does this behaviour involve?"
+              },
+              {
+                "no": "2",
+                "head": "Which specialised cells move mucus?"
+              },
+              {
+                "no": "3",
+                "head": "The diagram shows a cell from a plant leaf. The structure labelled Y contains a green pigment. Y X Z Which labelled structures are also present in animal cells?"
+              },
+              {
+                "no": "4",
+                "head": "Potato cylinders were placed in sucrose solutions of different concentrations. The masses of the potato cylinders changed. Which statement explains the changes "
+              },
+              {
+                "no": "6",
+                "head": "The graph shows the effect of pH on the activity of two enzymes. enzyme activity 1 2 3 4 5 6 7 8 9 pH At which pH is the activity of both enzymes the same?"
+              },
+              {
+                "no": "7",
+                "head": "An aquatic plant was kept in darkness for 12 hours in a sealed container with hydrogencarbonate indicator. Which statement explains why the colour of the hydrog"
+              },
+              {
+                "no": "8",
+                "head": "Which carbohydrate is transported in the phloem?"
+              },
+              {
+                "no": "9",
+                "head": "How are most leaves adapted for photosynthesis?"
+              },
+              {
+                "no": "10",
+                "head": "A lack of which component of the diet causes rickets?"
+              },
+              {
+                "no": "12",
+                "head": "The diagrams show cross-sections through a root and a stem. root stem Y V W Z Which labels are correct? ZYWV"
+              },
+              {
+                "no": "13",
+                "head": "What is the pathway for water through a plant?"
+              },
+              {
+                "no": "15",
+                "head": "The graph shows an ECG trace from a normal human heart. time taken for one heartbeat 0.20.0 0.4 0.6 0.8 1.0 1.2 time / seconds What is the heart rate in heartbe"
+              },
+              {
+                "no": "16",
+                "head": "The diagram shows a section through a blood vessel. P Q Which type of blood vessel is shown, and in which direction does the blood flow? type direction of vesse"
+              },
+              {
+                "no": "17",
+                "head": "The photomicrograph shows some of the cells in human blood. X What is the function of the cell labelled X?"
+              },
+              {
+                "no": "18",
+                "head": "What is a pathogen defined as?"
+              },
+              {
+                "no": "19",
+                "head": "What is the order of the parts of the breathing system through which air moves from the nose into the lungs?"
+              },
+              {
+                "no": "20",
+                "head": "What is produced by bacteria during aerobic respiration? lactic acidethanolcarbon dioxide"
+              },
+              {
+                "no": "21",
+                "head": "Processes which occur in living organisms are listed. 1 active transport 2 diffusion 3 osmosis 4 passage of a nerve impulse Which two processes require energy f"
+              },
+              {
+                "no": "22",
+                "head": "Which organ of the body excretes urea?"
+              },
+              {
+                "no": "23",
+                "head": "Which sequence shows a simple reflex arc?"
+              },
+              {
+                "no": "25",
+                "head": "The diagram shows the appearance of the iris and the pupil in three different light conditions. iris pupil 1 2 3 Which row shows the size of the pupil of the ey"
+              },
+              {
+                "no": "26",
+                "head": "Which statement about human hormones is correct?"
+              },
+              {
+                "no": "27",
+                "head": "How do shoots and roots normally respond to light and gravity? direction of growth of rootsdirection of growth of shoots gravitylightgravitylight"
+              },
+              {
+                "no": "28",
+                "head": "What is the correct definition of a drug?"
+              },
+              {
+                "no": "29",
+                "head": "In pollination, where are pollen grains transferred to after they leave the anther?"
+              },
+              {
+                "no": "31",
+                "head": "What causes the development of female secondary sexual characteristics?"
+              },
+              {
+                "no": "32",
+                "head": "Which statement about the human sex chromosomes is correct?"
+              },
+              {
+                "no": "33",
+                "head": "In mice, the allele for black coat colour, B , is dominant to the allele for brown coat colour, b . What is the expected phenotypic ratio of the offspring of tw"
+              },
+              {
+                "no": "34",
+                "head": "Farmers have bred Holstein − Friesian cattle to produce more milk than older breeds of cattle. Which process was used to produce these cattle?"
+              },
+              {
+                "no": "35",
+                "head": "The information listed describes the feeding relationships in a habitat. Frogs are amphibians and secondary consumers. Herons are birds that eat frogs. What des"
+              },
+              {
+                "no": "36",
+                "head": "What describes a decomposer?"
+              },
+              {
+                "no": "37",
+                "head": "The diagram represents the carbon cycle. carbon dioxide in the atmosphere smoke factory car gradual production of fossil fuels coal, oil and gas Which process p"
+              },
+              {
+                "no": "38",
+                "head": "The graph shows a population growth curve. 2 population number 1 time Which row identifies the different stages in the population growth curve? stage 2stage 1"
+              },
+              {
+                "no": "39",
+                "head": "What is a definition of biodiversity?"
+              },
+              {
+                "no": "40",
+                "head": "Bacteria are used for many genetic modification and biotechnology purposes. Which factors make bacteria useful for genetic modification and biotechnology? 1 Bac"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "key": "e7d7ed7684b0ad03a69316a2c36e309d5eb0c28d",
+      "qpUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9701_s26_qp_11.pdf",
+      "msUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9701_s26_ms_11.pdf",
+      "title": "CAIE 化学 9701/11 · 2026-06 · 客观题（文本层入库 32/40 题）",
+      "totalMarks": 32,
+      "durationMin": 75,
+      "questions": [
+        {
+          "no": "2",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "Why is the first ionisation energy of sulfur lower than that of phosphorus?",
+          "options": [
+            "Sulfur is more electronegative than phosphorus.",
+            "Sulfur forms anions more readily.",
+            "In sulfur, the electron lost is paired with another electron.",
+            "The sulfur atom is larger than the phosphorus atom."
+          ],
+          "answer": [
+            "In sulfur, the electron lost is paired with another electron."
+          ],
+          "command": "",
+          "pageIndex": 1
+        },
+        {
+          "no": "3",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "Which statement is correct?",
+          "options": [
+            "The mass of the unified atomic mass unit is 12.0.",
+            "The relative molecular mass of sodium chloride is 58.1.",
+            "The relative formula mass of magnesium chloride is 95.3.",
+            "The relative atomic mass of oxygen is 32.0."
+          ],
+          "answer": [
+            "The relative formula mass of magnesium chloride is 95.3."
+          ],
+          "command": "",
+          "pageIndex": 1
+        },
+        {
+          "no": "4",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "Which sample of gas has the smallest volume at room conditions?",
+          "options": [
+            "17 g of ammonia",
+            "4 g of helium",
+            "4 g of hydrogen",
+            "35.5 g of chlorine"
+          ],
+          "answer": [
+            "35.5 g of chlorine"
+          ],
+          "command": "",
+          "pageIndex": 2
+        },
+        {
+          "no": "5",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "Which molecule or structure does not contain three atoms bonded at an angle between 109° and 110°?",
+          "options": [
+            "ethanoic acid",
+            "graphite",
+            "propane",
+            "silicon (IV) oxide"
+          ],
+          "answer": [
+            "graphite"
+          ],
+          "command": "",
+          "pageIndex": 2
+        },
+        {
+          "no": "7",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "Elements X, Y and Z are all found in the first two periods of the Periodic Table. Their Pauling electronegativity values are shown. electronegativityelement 1.0X 2.1Y 4.0Z Substances exist with formulae XZ, YZ and Z2. Which row shows these substances in order of increasing melting point? lowest highest melting point melting point [Figure: see page 4 of the original paper.]",
+          "options": [
+            "Z2YZXZ",
+            "YZZ2XZ",
+            "XZYZZ2",
+            "YZXZZ2"
+          ],
+          "answer": [
+            "XZYZZ2"
+          ],
+          "command": "",
+          "pageIndex": 3
+        },
+        {
+          "no": "8",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "The equation for a reaction is shown. C(s) + CO2(g) → 2CO(g) This reaction has an enthalpy change of +172 kJ mol–1. Which deduction can be made from this information? [Figure: see page 4 of the original paper.]",
+          "options": [
+            "Carbon can be used as a fuel by reacting it with carbon dioxide.",
+            "The reaction C(s) + CO2(g) → 2CO(g) absorbs heat from its surroundings.",
+            "The standard enthalpy change of combustion of carbon is +172 kJ mol–1.",
+            "The standard enthalpy change of formation of CO is +86 kJ mol–1."
+          ],
+          "answer": [
+            "The reaction C(s) + CO2(g) → 2CO(g) absorbs heat from its surroundings."
+          ],
+          "command": "",
+          "pageIndex": 3
+        },
+        {
+          "no": "9",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "Sulfur can be oxidised to produce two different oxides. S(s) + O → SO2(g) ∆ H = –297 kJ mol–1 2(g) f o S(s) + 1.5O2(g) → SO3(g) ∆ H = –395 kJ mol–1 f o o What is the standard enthalpy change, ∆ H ,ofthe reaction 2SO2(g) + O2(g) → 2SO3(g)?",
+          "options": [
+            "–196 kJ mol–1",
+            "–98 kJ mol–1",
+            "+98 kJ mol–1",
+            "+196 kJ mol–1"
+          ],
+          "answer": [
+            "–196 kJ mol–1"
+          ],
+          "command": "",
+          "pageIndex": 4
+        },
+        {
+          "no": "10",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "Which statement about the dichromate ion, Cr2O7 2–, is correct?",
+          "options": [
+            "It acts as an oxidising agent when it gains electrons.",
+            "It is formed when the CrO4 2– ion disproportionates into two chromium containing products.",
+            "The oxidation number of chromium is +12.",
+            "The sum of the oxidation numbers of all the chromium and oxygen atoms is zero."
+          ],
+          "answer": [
+            "It acts as an oxidising agent when it gains electrons."
+          ],
+          "command": "",
+          "pageIndex": 4
+        },
+        {
+          "no": "11",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "The equation for the reaction between nitric acid and arsenous acid, H3AsO3, is shown. x HNO3 + y H3AsO3 → x NO + y H3AsO4 + z H2O What are the numerical values of x and y ? yx [Figure: see page 5 of the original paper.]",
+          "options": [
+            "11",
+            "32",
+            "23",
+            "35"
+          ],
+          "answer": [
+            "32"
+          ],
+          "command": "",
+          "pageIndex": 4
+        },
+        {
+          "no": "12",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "Nitrogen dioxide dissociates according to the equation shown. 2NO2(g) ⇌ 2NO(g) + O2(g) When 0.75 mol of nitrogen dioxide is heated in a vessel of volume 9.80 dm3 at 500 °C, 7.04 g of oxygen is found in the equilibrium mixture. What is the value of K c at this temperature? [Figure: see page 5 of the original paper.]",
+          "options": [
+            "3.84 × 10–3",
+            "0.0452",
+            "0.443",
+            "22.1"
+          ],
+          "answer": [
+            "0.0452"
+          ],
+          "command": "",
+          "pageIndex": 4
+        },
+        {
+          "no": "14",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "Nitrogen and hydrogen react to form ammonia in a reversible reaction. N2 +3H2 ⇌ 2NH3 ∆ H = –92 kJ mol–1 A sealed reaction vessel contains a mixture of nitrogen, hydrogen and ammonia at equilibrium at 500 K. This mixture is put into a much larger sealed vessel. The temperature in this vessel is maintained at 300 K. Which prediction can be made with certainty?",
+          "options": [
+            "Dynamic equilibrium will not re-establish.",
+            "The position of equilibrium will not change.",
+            "The rate of the forward reaction will increase.",
+            "The rate of the backward reaction will decrease."
+          ],
+          "answer": [
+            "The rate of the backward reaction will decrease."
+          ],
+          "command": "",
+          "pageIndex": 5
+        },
+        {
+          "no": "15",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "The diagram shows the Boltzmann distribution of energies in one mole of a gas. The gas takes part in a reaction with an activation energy, E a. P number of particles E a energy Which statement correctly describes the effect of an increase in temperature? [Figure: see page 7 of the original paper.]",
+          "options": [
+            "Peak P will be higher and fewer molecules will have energy > E a.",
+            "Peak P will be higher and more molecules will have energy > E a.",
+            "Peak P will be lower and fewer molecules will have energy > E a.",
+            "Peak P will be lower and more molecules will have energy > E"
+          ],
+          "answer": [
+            "Peak P will be lower and more molecules will have energy > E"
+          ],
+          "command": "",
+          "pageIndex": 6
+        },
+        {
+          "no": "16",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "Four different reactions occur. 1N2(g) reacts with O2(g). 2 NaOH(aq) reacts with NH4C l (aq). 3NH3(aq) reacts with HNO3(aq). 4SO2(g) reacts with O2(g). Which reactions produce a basic soluble gas?",
+          "options": [
+            "1, 3 and 4",
+            "1 and 4 only",
+            "2 and 3",
+            "2 only"
+          ],
+          "answer": [
+            "2 only"
+          ],
+          "command": "",
+          "pageIndex": 6
+        },
+        {
+          "no": "17",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "The table contains some statements about Period 3 elements and their compounds. In which row are both statements correct? statement 2statement 1 [Figure: see page 8 of the original paper.]",
+          "options": [
+            "the electronegativity of sodium the pH of dissolved sodium oxide is lower than that of sulfur is lower than the pH of dissolved sulfur dioxide",
+            "the first ionisation energy of magnesium the melting point of magnesium oxide is lower than that of sodium is higher than that of sodium oxide",
+            "the melting point of aluminium the melting point of aluminium chloride is higher than that of sodium is lower than that of sodium chloride",
+            "the atomic radius of silicon the melting point of silicon chloride"
+          ],
+          "answer": [
+            "the melting point of aluminium the melting point of aluminium chloride is higher than that of sodium is lower than that of sodium chloride"
+          ],
+          "command": "",
+          "pageIndex": 7
+        },
+        {
+          "no": "18",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "Which statement explains why silicon has the highest melting point of the elements of Period 3?",
+          "options": [
+            "Each silicon atom contributes four delocalised electrons into its metallic structure.",
+            "Silicon ions have the highest charge of the ions of the Period 3 elements.",
+            "Silicon molecules have the strongest intermolecular forces of the Period 3 elements.",
+            "Strong covalent bonds need to be broken for silicon to melt."
+          ],
+          "answer": [
+            "Strong covalent bonds need to be broken for silicon to melt."
+          ],
+          "command": "",
+          "pageIndex": 7
+        },
+        {
+          "no": "19",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "Which reaction produces the smallest total number of moles of gas? [relative formula mass: CaCO3, 100.1; Sr(NO3)2, 211.6; BaCO3, 197.3]",
+          "options": [
+            "3.60 g magnesium is added to 75.0 cm3 of 3.00 mol dm–3 sulfuric acid",
+            "16.0 g calcium carbonate is added to 50.0 cm3 of 4.80 mol dm–3 hydrochloric acid",
+            "10.6 g strontium nitrate is decomposed by heating",
+            "27.6 g barium carbonate is decomposed by heating"
+          ],
+          "answer": [
+            "16.0 g calcium carbonate is added to 50.0 cm3 of 4.80 mol dm–3 hydrochloric acid"
+          ],
+          "command": "",
+          "pageIndex": 7
+        },
+        {
+          "no": "20",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "Barium reacts with water to produce a colourless solution, V. A sample of V is shaken with MgC l l (aq) 2(aq) to produce mixture W. An excess of HC is added to mixture W to produce mixture X. A second sample of V is shaken with MgSO4(aq) to produce mixture Y. An excess of HC l (aq) is added to mixture Y to produce mixture Z. Observations of W, X, Y and Z are made when any reaction is complete. In which of W, X, Y and Z is a white solid observed?",
+          "options": [
+            "W, X, Y and Z",
+            "W, Y and Z only",
+            "W and Y only",
+            "X, Y and Z only"
+          ],
+          "answer": [
+            "W, Y and Z only"
+          ],
+          "command": "",
+          "pageIndex": 8
+        },
+        {
+          "no": "21",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "Which statement is correct?",
+          "options": [
+            "Bromide ions react to form a white precipitate when added to silver nitrate solution.",
+            "Bromine does not oxidise chloride ions when added to sodium chloride solution.",
+            "Fluorine atoms form cations by accepting electrons when they react.",
+            "Chloride ions are stronger reducing agents than iodide ions."
+          ],
+          "answer": [
+            "Bromine does not oxidise chloride ions when added to sodium chloride solution."
+          ],
+          "command": "",
+          "pageIndex": 8
+        },
+        {
+          "no": "22",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "Chlorine reacts separately with water, cold aqueous sodium hydroxide and hot aqueous sodium hydroxide. Which statement about these reactions is correct? – ions are formed in two of these reactions only.",
+          "options": [
+            "C l",
+            "Chlorine reacts with hot NaOH(aq) to form HC l O3.",
+            "Chlorine reacts with water to form HOC l .",
+            "Chlorine reacts with cold NaOH(aq) to form NaC l O2."
+          ],
+          "answer": [
+            "Chlorine reacts with water to form HOC l ."
+          ],
+          "command": "",
+          "pageIndex": 8
+        },
+        {
+          "no": "23",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "Halide ion X reacts with concentrated sulfuric acid. Among the products of the reaction is a sulfur-containing compound in which the oxidation number of the sulfur is –2. − Which halide ion is X ?",
+          "options": [
+            "chloride ion or bromide ion",
+            "chloride ion only",
+            "bromide ion or iodide ion",
+            "iodide ion only"
+          ],
+          "answer": [
+            "iodide ion only"
+          ],
+          "command": "",
+          "pageIndex": 9
+        },
+        {
+          "no": "25",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "The formula of 11- cis- retinal is C20H28O. The structure of 11- cis -retinal consists of a cyclohexene ring and a long aliphatic side chain ending in an aldehyde group. The long aliphatic side chain contains one or more C=C bonds. One C=C bond is between carbons numbered 11 and 12. The arrangement is cis at this point. Which row is correct? arrangement around total number of the adjacent carbons >C=C< double bonds 11 and 12 R1 R2",
+          "options": [
+            "5 C C HH R1 H",
+            "5 C C R2H R1 R2",
+            "6 C C HH R1 H",
+            "6 C C"
+          ],
+          "answer": [
+            "5 C C HH R1 H"
+          ],
+          "command": "",
+          "pageIndex": 10
+        },
+        {
+          "no": "26",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "Which compound has the empirical formula CH2O?",
+          "options": [
+            "butane-2,3-diol",
+            "ethanol",
+            "methyl methanoate",
+            "propanoic acid"
+          ],
+          "answer": [
+            "methyl methanoate"
+          ],
+          "command": "",
+          "pageIndex": 10
+        },
+        {
+          "no": "28",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "This question is about the conversion of but-2-ene to butanone. What are the correct steps to carry out this conversion?",
+          "options": [
+            "adding hot concentrated acidified KMnO4 and heating the mixture under reflux",
+            "heating with steam using an H3PO4 catalyst followed by heating under reflux with acidified K2Cr2O7",
+            "adding hydrogen bromide followed by boiling the mixture with NaOH(aq)",
+            "heating with acidified K2Cr2O7 followed by distillation"
+          ],
+          "answer": [
+            "heating with steam using an H3PO4 catalyst followed by heating under reflux with acidified K2Cr2O7"
+          ],
+          "command": "",
+          "pageIndex": 11
+        },
+        {
+          "no": "29",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "Which compound will decolourise Br2(aq) in the dark?",
+          "options": [
+            "CH3CH2CH2CH2CH2CO2H",
+            "CH3CH2CHOHCH2CH2CH3",
+            "CH3CHCHCH2CH2CH2OH",
+            "CH3CH2CH2CO2CH2CH3"
+          ],
+          "answer": [
+            "CH3CHCHCH2CH2CH2OH"
+          ],
+          "command": "",
+          "pageIndex": 12
+        },
+        {
+          "no": "31",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "Structural isomerism and stereoisomerism should be taken into account when answering this question. A sample of 2-bromobutane is strongly heated in a concentrated ethanolic solution of sodium hydroxide. How many isomeric organic products are formed?",
+          "options": [
+            "1",
+            "2",
+            "3",
+            "4"
+          ],
+          "answer": [
+            "3"
+          ],
+          "command": "",
+          "pageIndex": 12
+        },
+        {
+          "no": "32",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "Which organic reaction has a nucleophilic substitution mechanism?",
+          "options": [
+            "CH3CH2Br + NaOH → CH3CH2OH + NaBr",
+            "CH3CH2Br + NaOH → CH2CH2 + NaBr + H2O",
+            "C2H4 +HC l → C2H5C l",
+            "C2H6 +C l → C2H5C l +HC l"
+          ],
+          "answer": [
+            "CH3CH2Br + NaOH → CH3CH2OH + NaBr"
+          ],
+          "command": "",
+          "pageIndex": 13
+        },
+        {
+          "no": "34",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "The structural formulas of four isomers of C5H10O are listed. CH3CH(OH)CH2CH=CH2 (CH3)3CCHO CH3COCH2CH2CH3 (CH3)2CHCOCH3 Structural isomerism only should be taken into account when answering this question. Which row is correct? the number of these isomers the number of these isomers that give a precipitate that give a precipitate with 2,4-DNPH with alkaline I 2(aq)",
+          "options": [
+            "22",
+            "32",
+            "23",
+            "33"
+          ],
+          "answer": [
+            "33"
+          ],
+          "command": "",
+          "pageIndex": 13
+        },
+        {
+          "no": "35",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "Which reaction has ethanoic acid as one of the products?",
+          "options": [
+            "CH3CN is heated with dilute alkali under reflux.",
+            "CH3CH2CN is heated with dilute acid under reflux.",
+            "CH3COOCH3 is heated with dilute alkali under reflux.",
+            "CH3COOCH2CH2CH3 is heated with dilute acid under reflux."
+          ],
+          "answer": [
+            "CH3COOCH2CH2CH3 is heated with dilute acid under reflux."
+          ],
+          "command": "",
+          "pageIndex": 14
+        },
+        {
+          "no": "36",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "Primary alcohols are produced from carboxylic acids. RCOOH + 4[H] → RCH2OH + H2O Which statement about this reaction is correct?",
+          "options": [
+            "LiA l H4 reduces RCOOH to RCH2OH, but NaBH4 does not .",
+            "LiA l H4 and NaBH4 will each reduce RCOOH to RCH2OH.",
+            "LiA l H4 and NaBH4 will each hydrolyse RCOOH to RCH2OH.",
+            "LiA l H4 hydrolyses RCOOH to RCH2OH, but NaBH4 does not ."
+          ],
+          "answer": [
+            "LiA l H4 reduces RCOOH to RCH2OH, but NaBH4 does not ."
+          ],
+          "command": "",
+          "pageIndex": 14
+        },
+        {
+          "no": "37",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "Three equations are shown. 1CH3COOH + MgCO3 → CH3COOMg + CO2 +H2O 2CH3CH2COOH + Na → CH3CH2COONa + 0.5H2 3CH3CH2COOH + 2Ba(OH)2 → CH3CH2COOBa2 +2H2O Which of the equations are correct? [Figure: see page 15 of the original paper.]",
+          "options": [
+            "1, 2 and 3",
+            "1 and 2 only",
+            "2 only",
+            "3 only"
+          ],
+          "answer": [
+            "2 only"
+          ],
+          "command": "",
+          "pageIndex": 14
+        },
+        {
+          "no": "38",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "Which fragment could appear in the chain produced by polymerising 1,1-dichloroethene?",
+          "options": [
+            "–CH2 –CH2 –CC l l 2 –CC 2 –CH2 –CH2 –",
+            "– CHC l – CHC l – CHC l – CHC l – CHC l – CHC l –",
+            "–CH2 –CC l l 2 –CH2 –CH2 –CH2 –CC 2 –",
+            "–CC l l l"
+          ],
+          "answer": [
+            "–CH2 –CH2 –CC l l 2 –CC 2 –CH2 –CH2 –"
+          ],
+          "command": "",
+          "pageIndex": 14
+        },
+        {
+          "no": "39",
+          "mark": 1,
+          "kind": "mc",
+          "stem": "A sample of 2.76 g of ethanol was mixed with an excess of aqueous acidified potassium dichromate (VI) . The reaction mixture was then heated under reflux for one hour. The required organic product was then collected by distillation. The yield of product was 75.0%. Which mass of product was collected?",
+          "options": [
+            "1.26 g",
+            "1.98 g",
+            "2.07 g",
+            "2.70 g"
+          ],
+          "answer": [
+            "2.70 g"
+          ],
+          "command": "",
+          "pageIndex": 15
+        }
+      ],
+      "markScheme": [
+        {
+          "no": "2",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSC",
+              "mark": 1,
+              "text": "Answer: C"
+            }
+          ]
+        },
+        {
+          "no": "3",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSC",
+              "mark": 1,
+              "text": "Answer: C"
+            }
+          ]
+        },
+        {
+          "no": "4",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSD",
+              "mark": 1,
+              "text": "Answer: D"
+            }
+          ]
+        },
+        {
+          "no": "5",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSB",
+              "mark": 1,
+              "text": "Answer: B"
+            }
+          ]
+        },
+        {
+          "no": "7",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSC",
+              "mark": 1,
+              "text": "Answer: C"
+            }
+          ]
+        },
+        {
+          "no": "8",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSB",
+              "mark": 1,
+              "text": "Answer: B"
+            }
+          ]
+        },
+        {
+          "no": "9",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSA",
+              "mark": 1,
+              "text": "Answer: A"
+            }
+          ]
+        },
+        {
+          "no": "10",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSA",
+              "mark": 1,
+              "text": "Answer: A"
+            }
+          ]
+        },
+        {
+          "no": "11",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSB",
+              "mark": 1,
+              "text": "Answer: B"
+            }
+          ]
+        },
+        {
+          "no": "12",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSB",
+              "mark": 1,
+              "text": "Answer: B"
+            }
+          ]
+        },
+        {
+          "no": "14",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSD",
+              "mark": 1,
+              "text": "Answer: D"
+            }
+          ]
+        },
+        {
+          "no": "15",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSD",
+              "mark": 1,
+              "text": "Answer: D"
+            }
+          ]
+        },
+        {
+          "no": "16",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSD",
+              "mark": 1,
+              "text": "Answer: D"
+            }
+          ]
+        },
+        {
+          "no": "17",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSC",
+              "mark": 1,
+              "text": "Answer: C"
+            }
+          ]
+        },
+        {
+          "no": "18",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSD",
+              "mark": 1,
+              "text": "Answer: D"
+            }
+          ]
+        },
+        {
+          "no": "19",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSB",
+              "mark": 1,
+              "text": "Answer: B"
+            }
+          ]
+        },
+        {
+          "no": "20",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSB",
+              "mark": 1,
+              "text": "Answer: B"
+            }
+          ]
+        },
+        {
+          "no": "21",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSB",
+              "mark": 1,
+              "text": "Answer: B"
+            }
+          ]
+        },
+        {
+          "no": "22",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSC",
+              "mark": 1,
+              "text": "Answer: C"
+            }
+          ]
+        },
+        {
+          "no": "23",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSD",
+              "mark": 1,
+              "text": "Answer: D"
+            }
+          ]
+        },
+        {
+          "no": "25",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSA",
+              "mark": 1,
+              "text": "Answer: A"
+            }
+          ]
+        },
+        {
+          "no": "26",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSC",
+              "mark": 1,
+              "text": "Answer: C"
+            }
+          ]
+        },
+        {
+          "no": "28",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSB",
+              "mark": 1,
+              "text": "Answer: B"
+            }
+          ]
+        },
+        {
+          "no": "29",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSC",
+              "mark": 1,
+              "text": "Answer: C"
+            }
+          ]
+        },
+        {
+          "no": "31",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSC",
+              "mark": 1,
+              "text": "Answer: C"
+            }
+          ]
+        },
+        {
+          "no": "32",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSA",
+              "mark": 1,
+              "text": "Answer: A"
+            }
+          ]
+        },
+        {
+          "no": "34",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSD",
+              "mark": 1,
+              "text": "Answer: D"
+            }
+          ]
+        },
+        {
+          "no": "35",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSD",
+              "mark": 1,
+              "text": "Answer: D"
+            }
+          ]
+        },
+        {
+          "no": "36",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSA",
+              "mark": 1,
+              "text": "Answer: A"
+            }
+          ]
+        },
+        {
+          "no": "37",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSC",
+              "mark": 1,
+              "text": "Answer: C"
+            }
+          ]
+        },
+        {
+          "no": "38",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSA",
+              "mark": 1,
+              "text": "Answer: A"
+            }
+          ]
+        },
+        {
+          "no": "39",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "ANSD",
+              "mark": 1,
+              "text": "Answer: D"
+            }
+          ]
+        }
+      ],
+      "verification": {
+        "status": "dual-verified",
+        "checkedAt": "2026-12-08",
+        "headLength": 160,
+        "note": "题面由两个**不同 host** 的 s26 PDF 文本层抽取后逐题比对（32/32 题对上）；主来源题面片段为 PDF 文本层原文（headKind=text-layer）。另有 8 道题因含图/选项无法从文本层还原，未入库。",
+        "sources": [
+          {
+            "sourceId": "pastpapers.papacambridge.com",
+            "host": "pastpapers.papacambridge.com",
+            "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9701_s26_qp_11.pdf",
+            "role": "primary",
+            "headKind": "text-layer",
+            "questions": [
+              {
+                "no": "2",
+                "head": "Why is the first ionisation energy of sulfur lower than that of phosphorus?"
+              },
+              {
+                "no": "3",
+                "head": "Which statement is correct?"
+              },
+              {
+                "no": "4",
+                "head": "Which sample of gas has the smallest volume at room conditions?"
+              },
+              {
+                "no": "5",
+                "head": "Which molecule or structure does not contain three atoms bonded at an angle between 109° and 110°?"
+              },
+              {
+                "no": "7",
+                "head": "Elements X, Y and Z are all found in the first two periods of the Periodic Table. Their Pauling electronegativity values are shown. electronegativityelement 1.0"
+              },
+              {
+                "no": "8",
+                "head": "The equation for a reaction is shown. C(s) + CO2(g) → 2CO(g) This reaction has an enthalpy change of +172 kJ mol–1. Which deduction can be made from this inform"
+              },
+              {
+                "no": "9",
+                "head": "Sulfur can be oxidised to produce two different oxides. S(s) + O → SO2(g) ∆ H = –297 kJ mol–1 2(g) f o S(s) + 1.5O2(g) → SO3(g) ∆ H = –395 kJ mol–1 f o o What i"
+              },
+              {
+                "no": "10",
+                "head": "Which statement about the dichromate ion, Cr2O7 2–, is correct?"
+              },
+              {
+                "no": "11",
+                "head": "The equation for the reaction between nitric acid and arsenous acid, H3AsO3, is shown. x HNO3 + y H3AsO3 → x NO + y H3AsO4 + z H2O What are the numerical values"
+              },
+              {
+                "no": "12",
+                "head": "Nitrogen dioxide dissociates according to the equation shown. 2NO2(g) ⇌ 2NO(g) + O2(g) When 0.75 mol of nitrogen dioxide is heated in a vessel of volume 9.80 dm"
+              },
+              {
+                "no": "14",
+                "head": "Nitrogen and hydrogen react to form ammonia in a reversible reaction. N2 +3H2 ⇌ 2NH3 ∆ H = –92 kJ mol–1 A sealed reaction vessel contains a mixture of nitrogen,"
+              },
+              {
+                "no": "15",
+                "head": "The diagram shows the Boltzmann distribution of energies in one mole of a gas. The gas takes part in a reaction with an activation energy, E a. P number of part"
+              },
+              {
+                "no": "16",
+                "head": "Four different reactions occur. 1N2(g) reacts with O2(g). 2 NaOH(aq) reacts with NH4C l (aq). 3NH3(aq) reacts with HNO3(aq). 4SO2(g) reacts with O2(g). Which re"
+              },
+              {
+                "no": "17",
+                "head": "The table contains some statements about Period 3 elements and their compounds. In which row are both statements correct? statement 2statement 1"
+              },
+              {
+                "no": "18",
+                "head": "Which statement explains why silicon has the highest melting point of the elements of Period 3?"
+              },
+              {
+                "no": "19",
+                "head": "Which reaction produces the smallest total number of moles of gas? [relative formula mass: CaCO3, 100.1; Sr(NO3)2, 211.6; BaCO3, 197.3]"
+              },
+              {
+                "no": "20",
+                "head": "Barium reacts with water to produce a colourless solution, V. A sample of V is shaken with MgC l l (aq) 2(aq) to produce mixture W. An excess of HC is added to "
+              },
+              {
+                "no": "21",
+                "head": "Which statement is correct?"
+              },
+              {
+                "no": "22",
+                "head": "Chlorine reacts separately with water, cold aqueous sodium hydroxide and hot aqueous sodium hydroxide. Which statement about these reactions is correct? – ions "
+              },
+              {
+                "no": "23",
+                "head": "Halide ion X reacts with concentrated sulfuric acid. Among the products of the reaction is a sulfur-containing compound in which the oxidation number of the sul"
+              },
+              {
+                "no": "25",
+                "head": "The formula of 11- cis- retinal is C20H28O. The structure of 11- cis -retinal consists of a cyclohexene ring and a long aliphatic side chain ending in an aldehy"
+              },
+              {
+                "no": "26",
+                "head": "Which compound has the empirical formula CH2O?"
+              },
+              {
+                "no": "28",
+                "head": "This question is about the conversion of but-2-ene to butanone. What are the correct steps to carry out this conversion?"
+              },
+              {
+                "no": "29",
+                "head": "Which compound will decolourise Br2(aq) in the dark?"
+              },
+              {
+                "no": "31",
+                "head": "Structural isomerism and stereoisomerism should be taken into account when answering this question. A sample of 2-bromobutane is strongly heated in a concentrat"
+              },
+              {
+                "no": "32",
+                "head": "Which organic reaction has a nucleophilic substitution mechanism?"
+              },
+              {
+                "no": "34",
+                "head": "The structural formulas of four isomers of C5H10O are listed. CH3CH(OH)CH2CH=CH2 (CH3)3CCHO CH3COCH2CH2CH3 (CH3)2CHCOCH3 Structural isomerism only should be tak"
+              },
+              {
+                "no": "35",
+                "head": "Which reaction has ethanoic acid as one of the products?"
+              },
+              {
+                "no": "36",
+                "head": "Primary alcohols are produced from carboxylic acids. RCOOH + 4[H] → RCH2OH + H2O Which statement about this reaction is correct?"
+              },
+              {
+                "no": "37",
+                "head": "Three equations are shown. 1CH3COOH + MgCO3 → CH3COOMg + CO2 +H2O 2CH3CH2COOH + Na → CH3CH2COONa + 0.5H2 3CH3CH2COOH + 2Ba(OH)2 → CH3CH2COOBa2 +2H2O Which of th"
+              },
+              {
+                "no": "38",
+                "head": "Which fragment could appear in the chain produced by polymerising 1,1-dichloroethene?"
+              },
+              {
+                "no": "39",
+                "head": "A sample of 2.76 g of ethanol was mixed with an excess of aqueous acidified potassium dichromate (VI) . The reaction mixture was then heated under reflux for on"
+              }
+            ]
+          },
+          {
+            "sourceId": "dynamicpapers.com",
+            "host": "dynamicpapers.com",
+            "url": "https://dynamicpapers.com/wp-content/uploads/2026/11/9701%20Chemistry%20June%202026%20Question%20Paper%20%2011.pdf",
+            "role": "secondary",
+            "headKind": "text-layer",
+            "questions": [
+              {
+                "no": "2",
+                "head": "Why is the first ionisation energy of sulfur lower than that of phosphorus?"
+              },
+              {
+                "no": "3",
+                "head": "Which statement is correct?"
+              },
+              {
+                "no": "4",
+                "head": "Which sample of gas has the smallest volume at room conditions?"
+              },
+              {
+                "no": "5",
+                "head": "Which molecule or structure does not contain three atoms bonded at an angle between 109° and 110°?"
+              },
+              {
+                "no": "7",
+                "head": "Elements X, Y and Z are all found in the first two periods of the Periodic Table. Their Pauling electronegativity values are shown. electronegativityelement 1.0"
+              },
+              {
+                "no": "8",
+                "head": "The equation for a reaction is shown. C(s) + CO2(g) → 2CO(g) This reaction has an enthalpy change of +172 kJ mol–1. Which deduction can be made from this inform"
+              },
+              {
+                "no": "9",
+                "head": "Sulfur can be oxidised to produce two different oxides. S(s) + O → SO2(g) ∆ H = –297 kJ mol–1 2(g) f o S(s) + 1.5O2(g) → SO3(g) ∆ H = –395 kJ mol–1 f o o What i"
+              },
+              {
+                "no": "10",
+                "head": "Which statement about the dichromate ion, Cr2O7 2–, is correct?"
+              },
+              {
+                "no": "11",
+                "head": "The equation for the reaction between nitric acid and arsenous acid, H3AsO3, is shown. x HNO3 + y H3AsO3 → x NO + y H3AsO4 + z H2O What are the numerical values"
+              },
+              {
+                "no": "12",
+                "head": "Nitrogen dioxide dissociates according to the equation shown. 2NO2(g) ⇌ 2NO(g) + O2(g) When 0.75 mol of nitrogen dioxide is heated in a vessel of volume 9.80 dm"
+              },
+              {
+                "no": "14",
+                "head": "Nitrogen and hydrogen react to form ammonia in a reversible reaction. N2 +3H2 ⇌ 2NH3 ∆ H = –92 kJ mol–1 A sealed reaction vessel contains a mixture of nitrogen,"
+              },
+              {
+                "no": "15",
+                "head": "The diagram shows the Boltzmann distribution of energies in one mole of a gas. The gas takes part in a reaction with an activation energy, E a. P number of part"
+              },
+              {
+                "no": "16",
+                "head": "Four different reactions occur. 1N2(g) reacts with O2(g). 2 NaOH(aq) reacts with NH4C l (aq). 3NH3(aq) reacts with HNO3(aq). 4SO2(g) reacts with O2(g). Which re"
+              },
+              {
+                "no": "17",
+                "head": "The table contains some statements about Period 3 elements and their compounds. In which row are both statements correct? statement 2statement 1"
+              },
+              {
+                "no": "18",
+                "head": "Which statement explains why silicon has the highest melting point of the elements of Period 3?"
+              },
+              {
+                "no": "19",
+                "head": "Which reaction produces the smallest total number of moles of gas? [relative formula mass: CaCO3, 100.1; Sr(NO3)2, 211.6; BaCO3, 197.3]"
+              },
+              {
+                "no": "20",
+                "head": "Barium reacts with water to produce a colourless solution, V. A sample of V is shaken with MgC l l (aq) 2(aq) to produce mixture W. An excess of HC is added to "
+              },
+              {
+                "no": "21",
+                "head": "Which statement is correct?"
+              },
+              {
+                "no": "22",
+                "head": "Chlorine reacts separately with water, cold aqueous sodium hydroxide and hot aqueous sodium hydroxide. Which statement about these reactions is correct? – ions "
+              },
+              {
+                "no": "23",
+                "head": "Halide ion X reacts with concentrated sulfuric acid. Among the products of the reaction is a sulfur-containing compound in which the oxidation number of the sul"
+              },
+              {
+                "no": "25",
+                "head": "The formula of 11- cis- retinal is C20H28O. The structure of 11- cis -retinal consists of a cyclohexene ring and a long aliphatic side chain ending in an aldehy"
+              },
+              {
+                "no": "26",
+                "head": "Which compound has the empirical formula CH2O?"
+              },
+              {
+                "no": "28",
+                "head": "This question is about the conversion of but-2-ene to butanone. What are the correct steps to carry out this conversion?"
+              },
+              {
+                "no": "29",
+                "head": "Which compound will decolourise Br2(aq) in the dark?"
+              },
+              {
+                "no": "31",
+                "head": "Structural isomerism and stereoisomerism should be taken into account when answering this question. A sample of 2-bromobutane is strongly heated in a concentrat"
+              },
+              {
+                "no": "32",
+                "head": "Which organic reaction has a nucleophilic substitution mechanism?"
+              },
+              {
+                "no": "34",
+                "head": "The structural formulas of four isomers of C5H10O are listed. CH3CH(OH)CH2CH=CH2 (CH3)3CCHO CH3COCH2CH2CH3 (CH3)2CHCOCH3 Structural isomerism only should be tak"
+              },
+              {
+                "no": "35",
+                "head": "Which reaction has ethanoic acid as one of the products?"
+              },
+              {
+                "no": "36",
+                "head": "Primary alcohols are produced from carboxylic acids. RCOOH + 4[H] → RCH2OH + H2O Which statement about this reaction is correct?"
+              },
+              {
+                "no": "37",
+                "head": "Three equations are shown. 1CH3COOH + MgCO3 → CH3COOMg + CO2 +H2O 2CH3CH2COOH + Na → CH3CH2COONa + 0.5H2 3CH3CH2COOH + 2Ba(OH)2 → CH3CH2COOBa2 +2H2O Which of th"
+              },
+              {
+                "no": "38",
+                "head": "Which fragment could appear in the chain produced by polymerising 1,1-dichloroethene?"
+              },
+              {
+                "no": "39",
+                "head": "A sample of 2.76 g of ethanol was mixed with an excess of aqueous acidified potassium dichromate (VI) . The reaction mixture was then heated under reflux for on"
               }
             ]
           }

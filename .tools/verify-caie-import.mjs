@@ -109,6 +109,8 @@ ok('B9 提到图 ⇒ 判为含图题',
   mod.needsFigureNote('The diagram shows four forces acting on a small object.') === true);
 ok('B10 纯文字题 ⇒ 不判为含图题',
   mod.needsFigureNote('What is an SI base quantity?') === false);
+ok('B20 复数形式也要判为含图题（`The diagrams show …`）',
+  mod.needsFigureNote('The diagrams show cross-sections through a root and a stem.') === true);
 ok('B11 表格单元合并碎片判为不可用（`good when solidreacts64`）',
   mod.optionsLookMerged(['good when solidreacts64', 'always poorinsoluble113']) === true);
 ok('B12 同位素写法不误判为碎片（`C10 6` / `60Co`）',
@@ -246,6 +248,7 @@ if (!structures || !Array.isArray(structures.papers)) {
   let figureNotNoted = [];
   let watermarkInStem = [];
   let emptyStem = [];
+  let answerNotMatchScheme = [];
 
   for (const p of caie) {
     const v = p.verification || {};
@@ -274,6 +277,17 @@ if (!structures || !Array.isArray(structures.papers)) {
       if (/PapaCambridge|Trace ID|Re-uploading/i.test(String(q.stem || ''))) {
         watermarkInStem.push(`${p.title} 题号 ${q.no}：题干里有水印/页脚`);
       }
+      /* 答案文本必须与评分标准里的**字母**对得上（markScheme 的 code 是 `ANSx`）：
+       * 否则「答案」与「官方给的字母」会各说各话（C5 只验答案在选项里，验不了对错）。 */
+      const msEntry = (p.markScheme || []).find((m) => String(m.no) === String(q.no));
+      const code = (msEntry?.points || []).map((pt) => pt.code || '').find((c) => /^ANS[A-D]$/.test(c));
+      if (code) {
+        const idx = code.charCodeAt(3) - 65;
+        const expect = (q.options || [])[idx];
+        if (!expect || (q.answer || [])[0] !== expect) {
+          answerNotMatchScheme.push(`${p.title} 题号 ${q.no}：评分标准是 ${code}（选项 ${JSON.stringify(expect)}）但答案是 ${JSON.stringify((q.answer || [])[0])}`);
+        }
+      }
     }
     if (!indexQpUrls.has(p.qpUrl)) notInIndex.push(`${p.title}：qpUrl 不在 papers.json 索引里 ⇒ 站内查不到`);
     // 索引里有很多同组件的卷（11/12/13…）⇒ 光「在索引里」不够：
@@ -290,8 +304,9 @@ if (!structures || !Array.isArray(structures.papers)) {
       titleCountMismatch.push(`${p.title}：标题写「入库 ${m[1]} 题」但卷内实际 ${(p.questions || []).length} 题`);
     }
     // 题干提到图 ⇒ 题干里必须能看到「图见原卷第 N 页」的提示
+    // （判定用**共享实现** mod.needsFigureNote ⇒ 流水线与门禁不会分叉）
     for (const q of p.questions || []) {
-      if (/diagram|figure|graph/i.test(q.stem || '') && !/see page \d+ of the original paper/i.test(q.stem || '')) {
+      if (mod.needsFigureNote(q.stem || '') && !/see page \d+ of the original paper/i.test(q.stem || '')) {
         figureNotNoted.push(`${p.title} 题号 ${q.no}：提到图但没标注原卷页码`);
       }
     }
@@ -307,6 +322,7 @@ if (!structures || !Array.isArray(structures.papers)) {
   ok('C9 标题里的入库题数必须等于卷内实际题数', titleCountMismatch.length === 0, titleCountMismatch.slice(0, 3).join(' | '));
   ok('C10 题干不得为空', emptyStem.length === 0, emptyStem.slice(0, 3).join(' | '));
   ok('C11 题干不得含水印/页脚', watermarkInStem.length === 0, watermarkInStem.slice(0, 3).join(' | '));
+  ok('C12 答案文本必须与评分标准里的字母一致', answerNotMatchScheme.length === 0, answerNotMatchScheme.slice(0, 3).join(' | '));
 
   console.log(`  ℹ CAIE 双源入库卷：${caie.length} 份`);
   for (const p of caie) {

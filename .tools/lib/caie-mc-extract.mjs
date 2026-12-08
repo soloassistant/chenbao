@@ -259,9 +259,17 @@ export function stemLooksReal(stem) {
   return real.length >= 2;
 }
 
-/** 题干里提到图/表 ⇒ 文本层没有图，必须告诉用户去哪看。 */
+/**
+ * 题干里提到图/表 ⇒ 文本层没有图，必须告诉用户去哪看。
+ *
+ * ⚠️ 要能匹配**复数**（`The diagrams show …`、`cross-sections through a root and a stem`）：
+ * 早先用 `/\b(diagram|…)\b/` 时 `diagrams` 匹配不上 ⇒ 图题不带「图见原卷第 N 页」提示，
+ * 被门禁 C8 抓出来（实测 0610 第 12/17 题）。
+ */
 export function needsFigureNote(stem) {
-  return /\b(diagram|graph|figure|photograph|shown|sketch|table)\b/i.test(stem);
+  return /\b(diagrams?|graphs?|figures?|photographs?|micrographs?|photomicrographs?|shows?|shown|showing|sketches|tables?)\b/i.test(
+    String(stem || '')
+  );
 }
 
 /**
