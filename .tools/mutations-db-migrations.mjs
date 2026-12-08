@@ -137,10 +137,12 @@ export default [
   {
     // P1-2（2026-12-08）：策略在、RLS 没开 = 策略完全不生效。
     // 这条变异把 v15 的那一句开关注释掉，M11c 必须红。
+    // ⚠️ 锚点带前导换行：v15 的【问题】段引用过同一句（带 `--` 与缩进），
+    //    不带换行的裸串会出现 2 次 ⇒ 变异被判 ERROR（根本没跑）。
     label: 'admin_actions 不开 RLS（策略仍在但完全失效 ⇒ 任何登录用户可读全部审计行）',
     file: '.tools/sql/v15-admin-actions-rls.sql',
-    from: 'ALTER TABLE public.admin_actions ENABLE ROW LEVEL SECURITY;',
-    to: '-- ALTER TABLE public.admin_actions ENABLE ROW LEVEL SECURITY;',
+    from: '\nALTER TABLE public.admin_actions ENABLE ROW LEVEL SECURITY;',
+    to: '\n-- ALTER TABLE public.admin_actions ENABLE ROW LEVEL SECURITY;',
     cmd: 'node .tools/verify-db-migrations.mjs'
   }
 ];
