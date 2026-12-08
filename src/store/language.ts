@@ -1666,7 +1666,7 @@ const zh = {
   'papers.ms': '答案',
   'papers.copiedHint': '链接已复制，去浏览器打开即可',
   'papers.openFailed': '打不开这个链接，稍后再试',
-  'papers.sourceNote': '试卷与答案都存放在第三方站点（Edexcel/AQA 见 alevelclouds.com，高考见中国教育在线 gaokao.eol.cn，AP 见 College Board 官网），本应用只提供链接索引、不保存副本。版权归各考试局与考试机构所有，仅供个人备考参考，请勿转载或商用。',
+  'papers.sourceNote': '索引里的试卷与答案存放在第三方站点（Edexcel/AQA 见 alevelclouds.com，高考见中国教育在线 gaokao.eol.cn，AP 见 College Board 官网），本应用只提供链接索引。站内可作答的真题正文只收录**通过双源核验**的卷（两个独立来源在题号与题干开头上一致才入库，核验状态逐卷标注）。版权归各考试局与考试机构所有，仅供个人备考参考。',
   'papers.sourceVisit': '前往源站',
   'papers.entryTitle': '历年真题库',
   'papers.entryDesc': '高考 / AP / Edexcel / AQA 试卷与答案',

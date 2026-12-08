@@ -1,11 +1,19 @@
 /**
  * A Level 历年真题索引。
  *
- * 数据来源：alevelclouds.com（第三方转存站），只收录 **链接**，不存任何试卷文件。
- * 版权归 Pearson Edexcel / AQA / Cambridge 各自所有，站内只做「原站跳转」，
- * 不复制、不镜像、不解析成题 —— 这是刻意选择，别为了"体验完整"改成自建副本。
+ * **索引层（就是本文件）**：只收录 **链接**（qp / ms 直链），不存任何试卷文件。
+ * 数据来源：alevelclouds.com（第三方转存站）等；重新抓取见 `.tools/` 下的脚本。
  *
- * 重新抓取：`.tools/` 下的抓取脚本会重新生成 `papers.json`（结构见下方接口）。
+ * **正文层（2026-12-08 起与索引层分开）**：站内可作答的真题正文放在
+ * `src/data/paperStructures.json`。准入线是**双源核验** —— 同一道真题要有
+ * **两个互相独立的来源**，且在「年份 / 考季 / 组件号 / 卷号 / 题号 / 题干开头」
+ * 上都对得上才入库；单源不算已核验、两源对不上记分歧退回重核、取不到记未取得，
+ * 三种状态都要**显式记录**（`verification.status`），不许只留一个「已核验」布尔值。
+ * 判定逻辑只有一份：`src/data/paperDualSource.ts`；
+ * 门禁 `verify:paper-dual-source` 直接调用它并用构造输入打靶。
+ *
+ * 版权归 Pearson Edexcel / AQA / Cambridge 各自所有：索引只做「原站跳转」，
+ * 正文层只收双源核验通过、且带核验记录的卷。
  */
 import raw from './papers.json';
 

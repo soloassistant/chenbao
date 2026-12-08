@@ -681,7 +681,64 @@
             }
           ]
         }
-      ]
+      ],
+      "verification": {
+        "status": "single-source",
+        "checkedAt": "2026-12-08",
+        "headLength": 160,
+        "note": "题面转写自站内已有的 PDF（edemat.alevelclouds.com）；主来源题面片段为**转写版**（headKind=transcript），第二个独立来源尚未取得 ⇒ 单源，不算已核验。",
+        "sources": [
+          {
+            "sourceId": "alevelclouds",
+            "host": "edemat.alevelclouds.com",
+            "url": "https://edemat.alevelclouds.com/19_06_QP_P1.pdf",
+            "role": "primary",
+            "headKind": "transcript",
+            "questions": [
+              {
+                "no": "1",
+                "head": "The curve $C$ has equation $y = \\frac{1}{8}x^3 - \\frac{24}{\\sqrt{x}} + 1$\n\n(a) Find $\\frac{dy}{dx}$, giving the answer in its simplest form.\n(3)\n\nThe point $P(4"
+              },
+              {
+                "no": "2",
+                "head": "(a) Simplify $\\frac{1}{4 - 2\\sqrt{2}}$, giving your answer in the form $a + b\\sqrt{2}$ where $a$ and $b$ are rational numbers.\n(2)\n\n(b) Hence, or otherwise, sol"
+              },
+              {
+                "no": "3",
+                "head": "Figure 1 shows the plan of a garden. The marked angles are right angles.\n\nThe six edges are straight lines.\n\nThe lengths shown in the diagram are given in metre"
+              },
+              {
+                "no": "4",
+                "head": "Find $\\int \\frac{4x^2 + 1}{2\\sqrt{x}} dx$, giving the answer in its simplest form.\n(5)"
+              },
+              {
+                "no": "5",
+                "head": "(a) Find, using algebra, all real solutions of $2x^3 + 3x^2 - 35x = 0$\n(3)\n\n(b) Hence find all real solutions of $2(y - 5)^6 + 3(y - 5)^4 - 35(y - 5)^2 = 0$\n(4)"
+              },
+              {
+                "no": "6",
+                "head": "The line with equation $y = 4x + c$, where $c$ is a constant, meets the curve with equation $y = x(x - 3)$ at only one point.\n\n(a) Find the value of $c$.\n(4)\n\n("
+              },
+              {
+                "no": "7",
+                "head": "The shape $ABCDA$ consists of a sector $ABCOA$ of a circle, centre $O$, joined to a triangle $AOD$, as shown in Figure 2.\n\nThe point $D$ lies on $OC$.\n\nThe radi"
+              },
+              {
+                "no": "8",
+                "head": "The curve $C$ with equation $y = f(x)$, $x > 0$, passes through the point $P(4, 1)$.\n\nGiven that $f'(x) = 4\\sqrt{x} - 2 - \\frac{8}{3x^2}$\n\n(a) find the equation"
+              },
+              {
+                "no": "9",
+                "head": "Figure 3 shows a plot of the curve with equation $y = \\sin\\theta$, $0 \\leqslant \\theta \\leqslant 360^\\circ$.\n\n(a) State the coordinates of the minimum point on "
+              },
+              {
+                "no": "10",
+                "head": "A curve has equation $y = f(x)$, where $f(x) = (x - 4)(2x + 1)^2$.\n\nThe curve touches the $x$-axis at the point $P$ and crosses the $x$-axis at the point $Q$.\n\n"
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

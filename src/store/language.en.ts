@@ -1604,7 +1604,7 @@ export const en: Record<LangKey, string> = {
   'papers.ms': 'Marks',
   'papers.copiedHint': 'Link copied — open it in your browser',
   'papers.openFailed': 'Could not open this link, try again later',
-  'papers.sourceNote': 'Papers and answers are hosted by third-party sites (alevelclouds.com for Edexcel/AQA, gaokao.eol.cn for Gaokao, College Board for AP). This app only indexes links and keeps no copies. Copyright belongs to the respective boards and exam authorities; for personal exam preparation only — do not redistribute or use commercially.',
+  'papers.sourceNote': 'Papers and answers in the index are hosted by third-party sites (alevelclouds.com for Edexcel/AQA, gaokao.eol.cn for Gaokao, College Board for AP). This app indexes links only. In-app past-paper content is admitted only after dual-source verification (two independent sources must agree on question numbers and stem openings); the verification state is shown per paper. Copyright belongs to the respective boards and exam authorities; for personal exam preparation only.',
   'papers.sourceVisit': 'Visit source site',
   'papers.entryTitle': 'Past papers',
   'papers.entryDesc': 'Gaokao / AP / Edexcel / AQA papers and answers',

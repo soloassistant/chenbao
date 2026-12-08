@@ -460,6 +460,14 @@ jobs:
         # 直接进 CI 静态段；配套变异用例在 verify:mutation 里证明它能抓到回归。
         run: npm run verify:paper-structures
 
+      - name: 真题双源核验门禁（四态判定 / 行为级断言 / 变异打靶）
+        # 站内真题正文的准入线是**双源**：两个互相独立的来源在题号与题干开头上一致
+        # 才算已核验；单源 / 分歧 / 未取得都必须显式记录。
+        # 判定逻辑只有一份（src/data/paperDualSource.ts），本门禁 esbuild 打包后
+        # **直接调用**它并用构造输入断言行为（不复刻一份判定逻辑）。
+        # 零网络、零 python ⇒ 直接进 CI 静态段。
+        run: npm run verify:paper-dual-source
+
       - name: 真题站内作答与 AI 批改 行为门禁（解析 / 组卷 / 判分 / 越权拦截）
         # esbuild 打包 src/services/paperExam.ts + paperAiGrading.ts 并**真的跑**一遍：
         # 答题解析、得分汇总、AI 批改的分数与评分标准是否对得上、AI 返回不可用时的降级。
