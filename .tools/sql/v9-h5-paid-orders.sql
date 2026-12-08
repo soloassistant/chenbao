@@ -3,6 +3,13 @@
 -- ✅ 2026-12-03 核实：本文件已在生产库执行（redeem_paid_order 6 参数存在、prosecdef=t）。
 --    但线上 orders 至今 0 行 —— 函数可用，支付通道本身仍未接（缺商户参数）。
 --
+-- ⚠️ 2026-12-08（P1-1）：yearly 金额白名单由 8800 改为 7900，与
+--    server/pay-gateway/index.mjs:53、cloudfunctions/createOrder/index.js:24、
+--    src/utils/subscription.ts:39（¥79）统一。
+--    **本文件已执行过，改这里对线上无效** —— 已有库必须再执行
+--    `.tools/sql/v14-paid-yearly-amount-7900.sql` 才会替换函数体。
+--    此处同步修改的目的只是「将来重建空库时口径一致」。
+--
 -- 【为什么必须新增这个函数，不能复用 redeem_promo_order】
 --   H5 支付走聚合支付网关，钱是真收到了，但「钱到账」这件事只有网关知道。
 --   而 orders 表写入被三重收紧过：
@@ -103,7 +110,7 @@ BEGIN
   v_expect_cents := CASE p_plan_id
                       WHEN 'earlybird_monthly' THEN 690
                       WHEN 'monthly'           THEN 990
-                      WHEN 'yearly'            THEN 8800
+                      WHEN 'yearly'            THEN 7900
                       ELSE NULL
                     END;
   IF v_months IS NULL THEN
