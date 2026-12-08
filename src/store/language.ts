@@ -494,9 +494,11 @@ const zh = {
   'qbImport.placeholder': '粘贴 JSON 数组或 CSV 文本…',
   'qbImport.preview': '检查并预览',
   'qbImport.confirmSummary': '将写入 {n} 条，其中 {m} 条已存在会被跳过',
-  'qbImport.confirmRejected': '另有 {k} 条未通过校验，不会被写入。',
-  // 2026-12-08（P2-5）：全量被拒时只给数量等于「功能不可用」—— 逐行原因必须在预览页可见
-  'qbImport.confirmAllRejected': '全部 {k} 条都没通过校验，一条也写不进去。原因如下：',
+  'qbImport.confirmRejected': '另有 {k} 处校验没通过，不会被写入。',
+  // 2026-12-08（P2-5）：全量被拒时只给数量等于「功能不可用」—— 逐行原因必须在预览页可见。
+  // ⚠ 单位是「处」不是「条」：一次导入被拒会逐条 push 每个 issue（同一行可能 3 处），
+  //   说成「3 条」会让用户以为自己的文件里有 3 道题。
+  'qbImport.confirmAllRejected': '全部 {k} 处校验没通过，没有一条能写入。原因如下：',
   'qbImport.rejectedLine': '第 {row} 行 · {field} · {code} · {message}',
   'qbImport.rejectedMore': '…另有 {k} 条未列出',
   'qbImport.confirmRejectedHint': '常见缺项：langCode（语言）、examSystem（考试体系）、options（选项）、answerKey（答案）。补上后重新点「检查并预览」。',
