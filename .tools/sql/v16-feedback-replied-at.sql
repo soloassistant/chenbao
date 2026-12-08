@@ -1,0 +1,48 @@
+-- v16-feedback-replied-at.sql —— feedback 补 replied_at 列（2026-12-08，P1-3）
+--
+-- 【问题】
+--   v13-admin-console.sql:301-305 的 admin_set_feedback_status 里写着：
+--     UPDATE public.feedback
+--        SET status = p_status,
+--            reply  = coalesce(p_reply, reply),
+--            replied_at = CASE WHEN p_status = '待处理' THEN replied_at ELSE now() END
+--      WHERE id = p_id;
+--   而 `replied_at` 这一列**在任何 DDL 里都不存在**（v12:128-148 的 feedback 建表没有它；
+--   全仓 `replied_at` 只在 v13:304 出现过一次）。
+--
+--   后果：plpgsql 对函数体里的 SQL 语句做**解析期**检查（与运行时走哪个分支无关）
+--   ⇒ 每次调用都报 42703 `column "replied_at" does not exist`
+--   ⇒ 运营后台「标记已处理」按钮每次都失败，而 admin.html:94-98 会把原始数据库错误
+--     直接打到界面上。
+--
+-- 【为什么补列，而不是删掉那段 SET】
+--   replied_at 是「处理时间」，运营侧真实需要的信息（v13 写它就是为了留痕）；
+--   删掉 SET 会连带丢掉 7 天 / 30 天处理时效的统计基础。补列成本更低、不丢语义，
+--   且与 v12 的建表口径同步后，重建环境也不会再漏。
+--
+-- 【幂等 / 语义】
+--   · ADD COLUMN IF NOT EXISTS，可重复执行。
+--   · 可空、**不给默认值**：历史行 replied_at = NULL，表示"处理时间未知"。
+--     不编一个 now() 出来 —— 那会让所有历史反馈看起来都在迁移当天处理过。
+--
+-- 【前置】
+--   feedback 表存在（v12 §2 已建，或线上历史表）。表不存在会报 undefined_table。
+--
+-- 【同步修改】
+--   v12-cloud-rls-and-ddl.sql 的 feedback 建表 / 补列 / 自检清单（10.3、10.6）
+--   已同步补上这一列，避免"重建后自检报齐备、实际缺列"的假绿。
+--
+-- 【执行后自检】
+--   A) 列已存在且可空：
+--      SELECT column_name, data_type, is_nullable FROM information_schema.columns
+--       WHERE table_schema = 'public' AND table_name = 'feedback' AND column_name = 'replied_at';
+--      期望：1 行 / timestamptz / YES
+--   B) 后台函数不再 42703（用管理员登录态，id 换成一条真实反馈）：
+--      SELECT public.admin_set_feedback_status(<id>, '已处理', '已修复');
+--      期望：{"ok": true, "id": …, "status": "已处理"}；改前必报 42703
+--
+-- 【回滚】
+--   ALTER TABLE public.feedback DROP COLUMN replied_at;
+--   —— 会让 v13 的函数重新变成必失败，只在极端情况下用。
+
+ALTER TABLE public.feedback ADD COLUMN IF NOT EXISTS replied_at timestamptz;

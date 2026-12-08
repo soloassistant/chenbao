@@ -123,6 +123,11 @@ CREATE INDEX IF NOT EXISTS orders_owner_paid_idx
 --   ⇒ **status / reply 两列在线上不存在** ⇒ 「我的反馈」列表一 SELECT 就 400，
 --   前端把它渲染成「读失败」，用户看到的是「反馈丢了」。
 --   contact 是 PII：客户端不读它（见 verify-db-contract.mjs 的 S6），但表里照存。
+--
+--   2026-12-08 补 replied_at（P1-3）：v13 的 admin_set_feedback_status 要写这一列
+--   （v13:304），而 v12 初版的列里没有它 ⇒ 运营后台「标记已处理」每次都 42703。
+--   ⚠️ 若 v12 已在某个库执行过，改本文件**不会**给那个库补列 ——
+--      已有库要另外执行 v16-feedback-replied-at.sql。本文件同步补是为了重建一致。
 -- =====================================================================
 
 CREATE TABLE IF NOT EXISTS public.feedback (
@@ -134,6 +139,10 @@ CREATE TABLE IF NOT EXISTS public.feedback (
   page       text        NOT NULL DEFAULT '',
   status     text        NOT NULL DEFAULT 'open',
   reply      text        NOT NULL DEFAULT '',
+  -- 运营后台「标记已处理」写这一列（v13:304）。2026-12-08 补：v12 初版漏了它，
+  -- 而 v13 的 UPDATE 在**解析期**就要解析该列 ⇒ 每次调用 42703（P1-3）。
+  -- 可空、无默认值：历史行 = 处理时间未知，不编一个 now() 出来。
+  replied_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
@@ -145,6 +154,7 @@ ALTER TABLE public.feedback ADD COLUMN IF NOT EXISTS contact    text        NOT 
 ALTER TABLE public.feedback ADD COLUMN IF NOT EXISTS page       text        NOT NULL DEFAULT '';
 ALTER TABLE public.feedback ADD COLUMN IF NOT EXISTS status     text        NOT NULL DEFAULT 'open';
 ALTER TABLE public.feedback ADD COLUMN IF NOT EXISTS reply      text        NOT NULL DEFAULT '';
+ALTER TABLE public.feedback ADD COLUMN IF NOT EXISTS replied_at timestamptz;
 ALTER TABLE public.feedback ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now();
 
 ALTER TABLE public.feedback ENABLE ROW LEVEL SECURITY;
@@ -732,12 +742,12 @@ SELECT column_name, data_type, is_nullable, column_default
    AND column_name IN ('model','prompt_chars','completion_chars');
 -- 期望：3 行（model / prompt_chars / completion_chars）
 
--- 10.3 feedback 的 status / reply 是否补上了
+-- 10.3 feedback 的 status / reply / replied_at 是否补上了
 SELECT column_name, data_type, is_nullable
   FROM information_schema.columns
  WHERE table_schema = 'public' AND table_name = 'feedback'
-   AND column_name IN ('status','reply');
--- 期望：2 行
+   AND column_name IN ('status','reply','replied_at');
+-- 期望：3 行（replied_at 为 timestamptz / YES）
 
 -- 10.4 student_profiles 的 owner_id 唯一约束
 SELECT conname, contype, pg_get_constraintdef(oid) AS def
@@ -766,7 +776,8 @@ SELECT table_name, column_name
      ('orders','amount_cents'),('orders','months'),('orders','status'),
      ('orders','refund_status'),('orders','created_at'),('orders','paid_at'),
      ('feedback','id'),('feedback','type'),('feedback','content'),
-     ('feedback','status'),('feedback','reply'),('feedback','created_at'),
+     ('feedback','status'),('feedback','reply'),('feedback','replied_at'),
+     ('feedback','created_at'),
      ('llm_events','kind'),('llm_events','model'),
      ('llm_events','prompt_chars'),('llm_events','completion_chars'),
      ('user_kv','key'),('user_kv','value'),('user_kv','client_ts'),('user_kv','updated_at'),
@@ -775,7 +786,9 @@ SELECT table_name, column_name
      ('support_tickets','record_kinds'),('support_tickets','note'),('support_tickets','contact')
    )
  ORDER BY table_name, column_name;
--- 期望：32 行（缺哪一行，就说明哪一列还得补）
+-- 期望：31 行（缺哪一行，就说明哪一列还得补）
+--   2026-12-08 现数：清单共 31 个 (table,column) 条目（补 replied_at 前是 30）。
+--   旧注释写「32 行」与清单实际条目数不符，属陈旧数字，已按现数改正。
 
 -- 10.7 执行 UNIQUE 前的重复行检查（**先跑这一条**）
 SELECT owner_id, count(*) FROM public.student_profiles GROUP BY owner_id HAVING count(*) > 1;
