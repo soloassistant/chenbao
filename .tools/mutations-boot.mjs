@@ -62,16 +62,10 @@ export default [
     from: '    <script>',
     to: '    <div id="app"></div>\n    <script>',
     cmd: 'node .tools/verify-boot-skeleton.mjs --no-browser'
-  },
-  {
-    // 2026-12-08 线上故障：平台分享链接闸门 ⇒ js/css 全 403，旧骨架说「网络似乎卡住了」。
-    // 这条变异把「探测失败保持网络文案」改成「一律判链接失效」—— 断网用户会被带去重拿链接。
-    // ⚠️ 必须走**真浏览器**：源码层 C21 只查「存在保持原状的分支」，删掉一条它看不出来；
-    //    B19（断网对照）才是能区分「如实」与「乱甩锅」的那条断言。
-    label: '探测失败也判链接失效（断网被误报成「链接失效」）',
-    file: 'src/assets/boot-skeleton.html',
-    from: "probeState = 'net'; // 网络错误 / 被拦：不知道原因，不指控链接",
-    to: 'markGone(0);',
-    cmd: 'node .tools/verify-boot-skeleton.mjs'
   }
+  // ⚠️ 2026-12-08：这里**故意不**放「探测失败也判链接失效」的源码变异。
+  //    实测过一次：B16–B19 读的是 **dist/index.html 里已经注入的骨架**，改 src 不会重建产物，
+  //    变异因此 NOT-CAUGHT（假绿）—— 变异工具报 22/23，唯一没抓住的正是这一条。
+  //    这条断言的判别力改由「直接改产物」的一次性变异证明（见报告 §5，含 sha256 恢复核对），
+  //    不放成常驻用例：它依赖 dist 存在，干净检出/CI 上会变成一条必然红的假故障。
 ];
