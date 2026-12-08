@@ -161,6 +161,7 @@ push('- 该分支负责 **PaperLibrary 组件与「内置卷」**（`components/
 push('- 本分支只加 **站外索引**（`data/realPaperIndex.*`、`pages/realpapers/*`、`.tools/check-realpaper-links.mjs`），两边没有共同文件；');
 push('- 唯一共享面是 `src/app.config.ts` 的 pages 数组与 `store/language*.ts` 的文案表 —— 都是**追加一行/一段**，合并时两侧都保留即可；');
 push('- 因此「内置卷判红」不会把 realpapers 的站外索引一起判红：两套数据的判据不同（内置卷查版权与正文来源，站外索引查题号+题干与 HTTP 状态）。');
+push('- **合并顺序**：两者没有共同文件，谁先合都不冲突；推荐 paper-boundary 先合，本分支再 merge 最新 main 后重跑 tsc / build / verify:docs。本次就是这么做的（已 merge origin/main，落后 0 个提交；`app.config.ts` 与 `language*.ts` 的冲突两侧都保留）。');
 push('');
 
 push('## 八、边界自查');
