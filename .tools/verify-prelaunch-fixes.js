@@ -237,10 +237,14 @@ console.log('\n--- D. deleteAccount 集合清单---');
 {
   const src = fs.readFileSync(path.join(ROOT, 'cloudfunctions/deleteAccount/index.js'), 'utf8');
   // 所有按 openid 写入用户数据的集合（逐一对照 db.collection(...) 的实际写入点确认）
-  const required = ['users', 'events', 'todos', 'items', 'briefings', 'usage', 'shopping', 'orders', 'user_prefs', 'user_affinity', 'newsFeedback'];
+  // 2026-12-08（P2-6）：orders 从「应删」移到「应留」——交易记录依法留存 ≥3 年。
+  const required = ['users', 'events', 'todos', 'items', 'briefings', 'usage', 'shopping', 'user_prefs', 'user_affinity', 'newsFeedback'];
   const missing = required.filter((c) => !new RegExp("'" + c + "'").test(src));
   ok('D1 deleteAccount 覆盖全部 ' + required.length + ' 个用户数据集合', missing.length === 0);
   if (missing.length) console.log('      缺失: ' + missing.join(', '));
+  ok('D1b 交易审计不随注销删除（orders / refund_attempts 不在删除清单，也没有独立删除分支）',
+    !/const collections = \[[^\]]*'orders'/.test(src) &&
+      !/collection\('refund_attempts'\)[\s\S]{0,160}\.remove\(\)/.test(src));
 
   // 反向校验：清单里的每个集合都真的存在 openid 字段（否则 where 删不到，等于假覆盖）
   // 注意口径：user_prefs / user_affinity 在 chat/index.js 里是以**常量**引用的

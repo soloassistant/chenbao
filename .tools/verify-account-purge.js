@@ -119,7 +119,17 @@ ok('cloudDb 有会话的 42501 留 console.error 痕迹（不是 info）',
   /console\.error\('[^']*42501 WITH active session[\s\S]{0,200}return 'denied-authenticated';/.test(db));
 const mine = read('src/pages/mine/index.tsx');
 ok('MinePage 把 denied-authenticated 当错误留痕（不并入灰度分支）',
-  /status === 'failed'[^\n]*status === 'denied-authenticated'/.test(mine));
+  // 2026-12-08（P2-7）：清理改由 allSettled 收口后，任何非 ok 的 purge 状态
+  // （含 denied-authenticated / not-deployed / failed）都走同一条 console.error，
+  // 且状态值写进日志。判据从「枚举两个状态」升级为「非 ok 即 error」。
+  /purge !== 'ok'[\s\S]{0,200}console\.error\(`\[MinePage\] purgeMyH5Data = \$\{purge\}/.test(mine)
+  || /status === 'failed'[^\n]*status === 'denied-authenticated'/.test(mine));
+ok('P2-7 H5 注销用 Promise.allSettled 等两条云端清理都落地',
+  /Promise\.allSettled\(\[purgeMyH5Data\(\), kvClear\(\)\]\)/.test(mine));
+ok('P2-7 完成页带云端结果（cloudOk），失败不谎报完成',
+  /cloudOk: cleanup\.ok/.test(mine) && /closeDone\.cloudOk === false/.test(mine));
+ok('P2-7 云端失败时提供当场重试（仍带有效会话）',
+  /mine\.deleteRetry/.test(read('src/store/language.ts')) && /const retry = await Taro\.showModal/.test(mine));
 ok('注销前发起 purgeMyH5Data', /purgeMyH5Data\(\)/.test(mine));
 ok('注销前清云端 user_kv（kvClear）', /kvClear\(\)/.test(mine));
 const purgeAt = mine.indexOf('purgeMyH5Data()');

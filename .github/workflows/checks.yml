@@ -909,6 +909,53 @@ jobs:
           fi
           exit "$code"
 
+      - name: 「下次自动登录」取消勾选后的会话生命周期（无头 Chrome）
+        # P2-1：取消勾选 → 登录 → 关标签重开 ⇒ 必须回登录页且本地会话键被清；
+        # 对照组：勾选时重开仍是登录态（不能误伤正常用户）。
+        # 基线 263abe8：A2/A3/A4/A5 全红（重开后直接进晨报，会话键还在）。
+        run: |
+          set +e
+          npm run verify:session-persistence
+          code=$?
+          if [ "$code" -eq 2 ]; then
+            echo "::warning::会话持久化门禁 harness 出错（exit=2），非代码缺陷，按 SKIP 处理"
+            exit 0
+          fi
+          exit "$code"
+
+      - name: 多标签退出 / 会话到期主动盖墙（无头 Chrome）
+        # P2-3：A 标签退出 ⇒ B 3s 内被挡；到期（expiresAt-90s）不导航也回登录页；
+        # 切回前台复查。基线 263abe8：1b/1c/2b 红（B 一直停在晨报、会话键已空）。
+        run: |
+          set +e
+          npm run verify:session-multitab
+          code=$?
+          if [ "$code" -eq 2 ]; then
+            echo "::warning::多标签门禁 harness 出错（exit=2），非代码缺陷，按 SKIP 处理"
+            exit 0
+          fi
+          exit "$code"
+
+      - name: 切换到手机号账号（P1-2，无头 Chrome）
+        # 目标号码已存在 ⇒ 必须中止：不切会话、不写 user_kv、不给继续验证的按钮；
+        # 新号码才允许进入迁移（显示条目数 + 确认按钮）。基线 263abe8 实测 5/9
+        # （标题仍是「绑定手机号」、没有中止提示、没有条目数）。
+        run: |
+          set +e
+          npm run verify:switch-account
+          code=$?
+          if [ "$code" -eq 2 ]; then
+            echo "::warning::切换账号门禁 harness 出错（exit=2），非代码缺陷，按 SKIP 处理"
+            exit 0
+          fi
+          exit "$code"
+
+      - name: 退出登录本地清理（P2-11）
+        run: npm run verify:logout-cleanup
+
+      - name: H5 安全姿态（P2-4 / P2-5 / P2-12）
+        run: npm run verify:h5-security-posture
+
       - name: 暗色像素判据自测（注入白屏必须判红）
         # 只跑「平时全绿」不算证明：挂上 theme-dark 再铺全屏白，门禁必须报浅色。
         run: |

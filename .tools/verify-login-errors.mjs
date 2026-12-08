@@ -272,8 +272,8 @@ async function loadCloudAuth(taroEnv) {
 }
 
 /** 真跑一次手机号重置：把 fetch 换掉计数，返回「调了几次 / 发了什么 / 回什么」。 */
-async function probeReset(taroEnv) {
-  const out = { env: taroEnv, calls: [], error: null, res: null, body: null };
+async function probeReset(taroEnv, phone = '+8613800138000') {
+  const out = { env: taroEnv, input: phone, calls: [], error: null, res: null, body: null };
   try {
     const api = await loadCloudAuth(taroEnv);
     if (!api || typeof api.requestPasswordResetByPhone !== 'function') {
@@ -290,7 +290,7 @@ async function probeReset(taroEnv) {
       };
     };
     try {
-      out.res = await api.requestPasswordResetByPhone('+8613800138000');
+      out.res = await api.requestPasswordResetByPhone(phone);
     } finally {
       globalThis.fetch = realFetch;
     }
@@ -307,6 +307,10 @@ async function probeReset(taroEnv) {
 
 const weappProbe = await probeReset('weapp');
 const h5Probe = await probeReset('h5');
+// 2026-12-08（P2-9）：非大陆区号也必须走 `+CC 号码`。
+// 改前 toApiPhone 只对大陆号加空格，+852/+853 原样发出 ⇒ 服务端强校验拒绝 ⇒ 永远重置不了。
+const hkProbe = await probeReset('h5', '+85291234567');
+const moProbe = await probeReset('h5', '+85366123456');
 
 assert(
   'F3 小程序端必须回 error（不能是 error:null —— 那会让界面谎报「验证码已发送」）',
@@ -332,6 +336,17 @@ assert(
   'F7 手机号必须归一成「+CC 号码」（国家码后有空格）—— 服务端强校验 ^\\+[1-9][0-9]{0,3}\\s[0-9]{4,20}$',
   !!h5Probe.body && h5Probe.body.phone_number === '+86 13800138000',
   `phone_number=${h5Probe.body ? h5Probe.body.phone_number : 'n/a'}`
+);
+// P2-9：非大陆区号必须同样带空格（否则服务端 400 ⇒ 用户永远重置不了密码）
+assert(
+  'F7b 香港号码（+852）也归一成「+852 91234567」',
+  !!hkProbe.body && hkProbe.body.phone_number === '+852 91234567',
+  `phone_number=${hkProbe.body ? hkProbe.body.phone_number : 'n/a'}${hkProbe.error ? '｜' + hkProbe.error : ''}`
+);
+assert(
+  'F7c 澳门号码（+853）也归一成「+853 66123456」',
+  !!moProbe.body && moProbe.body.phone_number === '+853 66123456',
+  `phone_number=${moProbe.body ? moProbe.body.phone_number : 'n/a'}${moProbe.error ? '｜' + moProbe.error : ''}`
 );
 assert(
   'F8 服务端的业务拒绝必须被如实带回（不能被前端吞成「已发送」）',

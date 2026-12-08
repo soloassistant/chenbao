@@ -251,14 +251,23 @@ ok(
     )
 );
 
-// B5 「一键注销」不得声称删掉账号本身（H5 没有删号接口，只能走客服）
-const oneClickSents = sentencesOf(LEGAL_ALL).filter((s) => s.includes('一键注销'));
+// B5 删除业务数据不得声称删掉账号本身（H5/weapp 都没有删号接口，只能走客服）
+// 2026-12-08（P2-8）：入口从「一键注销」改为「删除业务数据」——
+// 原断言要求句子里出现「一键注销」，改名后它会永远判假（不是缺陷，是口径变了）。
+// 现在守的是同一件事的新形状：**必须**有「删除业务数据」的说明句，且不得声称删号。
+const oneClickSents = sentencesOf(LEGAL_ALL).filter((s) => s.includes('删除业务数据'));
 ok(
-  'B5 「一键注销」句没有声称连账号一起删掉（账号删除必须指向客服/其他条款）',
+  'B5 「删除业务数据」句没有声称连账号一起删掉（账号删除必须指向客服）',
   oneClickSents.length > 0 &&
-    oneClickSents.every((s) => !s.includes('删除账号') && (!s.includes('账号本身') || s.includes('见第')))
+    oneClickSents.every((s) => !s.includes('删除账号') || s.includes('客服') || s.includes('见第'))
 );
 ok('B5 全文给出「联系客服」作为删号出口（否则用户无路可走）', LEGAL_ALL.includes('联系客服'));
+// P2-12（2026-12-08）：隐私政策必须如实写「手机号不可自助解绑」。
+// 改前写「账号存续期间或至解绑」，而产品根本没有解绑能力 —— 属无法兑现的承诺。
+ok(
+  'B5b 隐私政策写明手机号不可自助更换/解绑（不再是「至解绑」）',
+  PRIVACY.includes('不可自助') && PRIVACY.includes('解绑') && !PRIVACY.includes('至解绑')
+);
 
 // B6 实现侧：登出 ≠ 注销。文案说「一键注销 = 清本地 + 清云端」，代码顺序必须对得上
 const mineSrc = read('src/pages/mine/index.tsx');

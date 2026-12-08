@@ -734,18 +734,30 @@ async function caseDeleteAccount() {
       redeemCodes: [
         { _id: 'rc-shared', code: 'PRO-SHARED', planDays: 30, maxUses: 50, usedBy: [OWNER, OTHER] },
         { _id: 'rc-other', code: 'PRO-OTHER', planDays: 30, maxUses: 50, usedBy: [OTHER] }
+      ],
+      // 2026-12-08（P2-6）：退款审计与订单同属交易记录，注销**不得删除**。
+      // 改前这里有一段 where({openid}).remove()，会销毁退款凭据。
+      refund_attempts: [
+        { _id: 'ra-a', openid: OWNER, orderId: 'ord_a', status: 'accepted' },
+        { _id: 'ra-b', openid: OTHER, orderId: 'ord_b', status: 'accepted' }
       ]
     }
   });
-  const scoped = ['users', 'orders', 'todos', 'items', 'errors'];
+  // ⚠️ orders 刻意不在 scoped 里：它必须**保留**（P2-6）。留在 scoped 里会让
+  //    「全部清空」这条断言把正确行为判成失败。
+  const scoped = ['users', 'todos', 'items', 'errors'];
   const r = await capture(() => main({}));
   const res = noThrow('deleteAccount 正常调用不抛错', r);
   eq('返回 {code:0, data.deleted:true}', [res.code, res.data.deleted], [0, true]);
-  eq('removed 计数覆盖本人 6 处（5 条文档 + 共享码池 usedBy 的 1 次 pull）', res.data.removed, 6);
-  ok('本人 users/orders/todos/items/errors 全部清空', scoped.every((c) => cloud.__docs(c).every((d) => d.openid !== OWNER)), json(cloud.__dump()));
+  eq('removed 计数覆盖本人 5 处（4 条文档 + 共享码池 usedBy 的 1 次 pull）', res.data.removed, 5);
+  ok('本人 users/todos/items/errors 全部清空', scoped.every((c) => cloud.__docs(c).every((d) => d.openid !== OWNER)), json(cloud.__dump()));
   ok('别人的数据一条都不能少（含 errors）', scoped.every((c) => cloud.__docs(c).filter((d) => d.openid === OTHER).length === 1), json(cloud.__dump()));
   eq('注销后 errors 里该 openid 的记录为 0（F18：崩溃上报也算个人数据）', cloud.__docs('errors').filter((d) => d.openid === OWNER).length, 0);
   eq('别人的 errors 仍然保留（不能误删）', cloud.__docs('errors').filter((d) => d.openid === OTHER).map((d) => d._id), ['e-b']);
+  // P2-6：订单与退款审计依法留存 —— 注销后本人那几条必须**还在**
+  eq('订单按法务要求留存（注销不删 orders）', cloud.__docs('orders').filter((d) => d.openid === OWNER).map((d) => d._id), ['o-a']);
+  eq('退款审计按法务要求留存（注销不删 refund_attempts）', cloud.__docs('refund_attempts').filter((d) => d.openid === OWNER).map((d) => d._id), ['ra-a']);
+  eq('别人的退款审计也未受影响', cloud.__docs('refund_attempts').filter((d) => d.openid === OTHER).map((d) => d._id), ['ra-b']);
   ok('未创建的遗留集合（history 等）被跳过而不是判失败', res.data.failed === undefined, json(res.data));
   // 2026-10-31（I1b）：usedBy 数组内成员的清偿——本人被 pull、别人保留、池文档本身不删
   const shared = cloud.__docs('redeemCodes').find((d) => d._id === 'rc-shared');
@@ -1924,6 +1936,22 @@ const GLOBAL_COLLECTIONS = new Map([
   ['hotspotCache', '全用户共享的 RSS/视频缓存（readHotspotCache/writeHotspotCache），文档是 items 而非用户数据']
 ]);
 
+/**
+ * **依法留存**、刻意不随注销删除的用户集合（2026-12-08，P2-6）。
+ * 白名单同样必须写理由，而且下面有一条反断言：这些集合**不许**出现在删除清单里
+ * （否则「加了白名单」会悄悄退化成「又开始删订单」）。
+ */
+const RETAINED_BY_LAW = new Map([
+  [
+    'orders',
+    '订单/交易记录：《电子商务法》要求自交易完成之日起保存不少于 3 年（docs/legal/07 5.1）；退款、对账、司法调查都依赖它'
+  ],
+  [
+    'refund_attempts',
+    '退款尝试/审计记录（含 accepted 永久凭据）：同属交易审计，随订单留存；remove 会销毁退款凭据'
+  ]
+]);
+
 /** 把 `collection('x')` / `collection(PREFS_COLLECTION)` 的集合名解析出来 */
 function resolveCollectionName(src, arg) {
   const literal = arg.match(/^['"]([^'"]+)['"]$/);
@@ -2018,9 +2046,16 @@ async function caseStaticAlignment() {
   for (const m of src.matchAll(/collection\('([^']+)'\)\s*\.where\(\{[^}]*\bopenid\b[^}]*\}\)\s*\.remove\(\)/g)) {
     if (!listed.includes(m[1]) && !branchCovered.includes(m[1])) branchCovered.push(m[1]);
   }
-  ok('deleteAccount 的独立删除分支（where({openid}).remove()）被识别为已覆盖',
-    branchCovered.length > 0 && branchCovered.every((c) => found.has(c)),
+  // 2026-12-08（P2-6）：refund_attempts 的独立删除分支已移除（改为依法留存），
+  // 于是 branchCovered 可能为空 —— 不能再要求 length > 0，改为「只要有分支就必须已覆盖」。
+  ok('deleteAccount 的独立删除分支（where({openid}).remove()）若存在则已覆盖',
+    branchCovered.every((c) => found.has(c)),
     `branchCovered=${branchCovered.join(', ') || '(无)'}｜found=${[...found].join(', ')}`);
+
+  // 仍必须保留的独立分支：login_sessions 按 openidHash 归属（openid 原文不落库），
+  // 它不属交易记录、无留存义务 ⇒ 注销要删。这条防止「移除退款分支」时把它一起误删。
+  ok('login_sessions 仍按哈希归属删除（不属交易记录，无留存义务）',
+    /collection\('login_sessions'\)\s*\.where\(\{\s*openidHash/.test(src));
 
   ok('redeemCodes 的 pull 分支存在且被识别为已覆盖（usedBy 是数组成员，remove 语义够不着）',
     pullCovered.length === 1 && found.has('redeemCodes'), json({ pullCovered, found: [...found] }));
@@ -2029,13 +2064,32 @@ async function caseStaticAlignment() {
     (c) =>
       !listed.includes(c) &&
       !GLOBAL_COLLECTIONS.has(c) &&
+      !RETAINED_BY_LAW.has(c) &&
       !pullCovered.includes(c) &&
       !branchCovered.includes(c)
   );
   ok(
-    '所有按 openid 写入的集合都已登记进注销清单',
+    '所有按 openid 写入的集合都已登记进注销清单（或依法留存 / 全局共享）',
     missing.length === 0,
     `未登记: ${missing.join(', ') || '(无)'} —— 注销会把这些集合里的用户数据留在云端（F18）`
+  );
+
+  // 反断言（2026-12-08，P2-6）：依法留存的集合**必须不在**删除清单里。
+  // 只加白名单不写这一条，下一次有人"顺手补回 orders"时门禁仍会绿 —— 那就白改了。
+  const wronglyDeleted = [...RETAINED_BY_LAW.keys()].filter((c) => listed.includes(c));
+  ok(
+    '依法留存的集合（orders / refund_attempts）没有被注销清单删除',
+    wronglyDeleted.length === 0,
+    `被删: ${wronglyDeleted.join(', ') || '(无)'} —— 交易记录须留存 ≥3 年`
+  );
+  // 也不许用独立分支再删一次（refund_attempts 曾是这样删的）
+  const retainedBranch = [...src.matchAll(/collection\('([^']+)'\)\s*\.where\([^)]*\)\s*\.remove\(\)/g)]
+    .map((m) => m[1])
+    .filter((c) => RETAINED_BY_LAW.has(c));
+  ok(
+    '依法留存的集合没有走独立删除分支（where(...).remove()）',
+    retainedBranch.length === 0,
+    `仍有删除分支: ${retainedBranch.join(', ') || '(无)'}`
   );
 
   const stale = listed.filter((c) => c !== 'history' && !found.has(c));

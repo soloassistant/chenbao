@@ -103,7 +103,11 @@ ok('A6 cloudAuth 提供本地过期预判（读 expiresAt，不发网络请求�
   authSrc.includes('export function isStoredSessionExpiring(): boolean') &&
   authSrc.includes('SESSION_EXPIRY_LEEWAY_MS'), '');
 ok('A6b 本地预判真的看 expiresAt（不是恒 false 的空壳）',
-  /parsed\.expiresAt - Date\.now\(\) < SESSION_EXPIRY_LEEWAY_MS/.test(authSrc), '');
+  // 2026-12-08：解析逻辑抽到 sessionBus.readStoredExpiresAt（P2-1/P2-3 共用），
+  // 断言从「必须有 parsed.expiresAt」改为「必须有 expiresAt 与提前量比较」，
+  // 并额外要求它真的来自本地会话键的解析（防止有人改成恒 false 的空壳）。
+  /expiresAt\s*-\s*Date\.now\(\)\s*<\s*SESSION_EXPIRY_LEEWAY_MS/.test(authSrc) &&
+    /readStoredExpiresAt\(\)/.test(authSrc), '');
 ok('A6c 路由复查前先盖墙（本地已过期 ⇒ authed=null ⇒ 墙挡住受保护内容）',
   appSrc.includes('if (isStoredSessionExpiring()) setAuthed(null);') &&
   appSrc.indexOf('if (isStoredSessionExpiring()) setAuthed(null);') <

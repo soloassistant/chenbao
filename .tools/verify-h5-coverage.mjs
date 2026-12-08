@@ -77,8 +77,15 @@ const DEVICE_ONLY_KEYS = {
   // 同步到别的设备反而会与云端权益打架。
   'promo-redeemed': '本机促销码已用账本（权益以服务端订单为准，设备级）',
   'burst-banner-dismissed': '弹窗关闭状态（设备级）',
-  'sxm-phone-bind-done': '绑定引导状态（设备级）',
-  'sxm-phone-bind-dismissed': '绑定引导状态（设备级）',
+  // 2026-12-08（P2-2）：切换账号的标记改成按 uid 作用域（sxm-phone-switch-done:<uid>），
+  // 旧设备级键不再读取（无法判断属于谁 ⇒ 继承等于替别的账号免检），只保留「退出时清理残留」。
+  // 这里登记的是**前缀**语义：扫描器按字面键收集，动态键在下面单独说明。
+  // 这里登记的是**动态键的模板前缀**（扫描器取 `${` 之前的那段，含冒号）。
+  'sxm-phone-switch-done:': '切换手机号账号的完成标记（按 uid 作用域，设备级）',
+  'sxm-phone-switch-dismiss:': '切换手机号账号的跳过标记（按 uid 作用域 + 24h TTL，设备级）',
+  // 2026-12-08（P2-5）：发码冷却（含号码与退避等级）。设备级：换设备本就该按新设备重新计时，
+  // 同步过去反而会让另一台设备被本机的 429 冷却锁住。
+  'sxm-otp-cooldown': '发码冷却（号码 → 下次可发时间/退避等级，设备级）',
   'sxm-remember-login': '记住登录（会话/设备级）',
   'sxm-dial-code': '拨号区号偏好（设备级）',
   // 2026-11-27：记账「数据来源授权」记录（utils/ledgerAuth.ts）。
@@ -232,6 +239,14 @@ const syncSet = new Set(syncKeys);
   };
   walk(path.join(ROOT, 'src'));
   const localKeys = new Set();
+  // 跨文件的函数体索引（动态键的构造器可能在别的模块，例：bindPhoneGate.switchDoneKey）
+  const allBodies = new Map();
+  for (const f of files) {
+    const s = fs.readFileSync(f, 'utf8');
+    for (const m of s.matchAll(/function\s+([A-Za-z_$][\w$]*)\s*\([^)]*\)\s*(?::\s*[^={]+)?\{([\s\S]{0,800}?)\n\}/g)) {
+      allBodies.set(m[1], m[2]);
+    }
+  }
   for (const f of files) {
     const src = fs.readFileSync(f, 'utf8');
     const consts = new Map();
@@ -265,6 +280,17 @@ const syncSet = new Set(syncKeys);
       }
     };
     for (const m of src.matchAll(/setStorageSync\(([^)]{0,120})\)/g)) collectFrom(m[1], 0);
+    // ⚠️ 2026-12-08（P2-2）：还有第三种形态 —— **按 uid 作用域的动态键**：
+    //   `setStorageSync(switchDoneKey(uid), true)`，函数体返回 `` `sxm-phone-switch-done:${uid}` ``。
+    //   改前扫描器只认「字面量 / 常量 / 常量中转」，这类键会凭空消失 ⇒
+    //   要么 A3 看不见（漏登记也没人管），要么 A4 把豁免判成「已不存在」（实测）。
+    //   修法：对被 setStorageSync 直接调用的函数，取其模板字面量的**前缀**作为键登记。
+    //   （只取 `${` 之前的部分 —— 那才是稳定的键空间，后缀是用户 id。）
+    for (const [name, body] of allBodies) {
+      if (!new RegExp(`setStorageSync\\(\\s*${name}\\(`).test(src)) continue;
+      const tpl = /return\s+`([^`$]{1,60})\$\{/.exec(body);
+      if (tpl) localKeys.add(tpl[1]);
+    }
   }
   const unlisted = [...localKeys].filter((k) => !syncSet.has(k) && !(k in DEVICE_ONLY_KEYS));
   assert(

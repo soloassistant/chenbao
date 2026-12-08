@@ -69,6 +69,10 @@ const BROWSER = new Map([
   ['verify:contrast-render', 'CDP 通道驱动真 Chrome，把 5 个公开页真实渲染后量每个文字元素「计算样式 + alpha 合成背景」对比度（WCAG 2.2 AA）'],
   ['verify:auth-gate-render', 'CDP 驱动真 Chrome，无会话直链题库 × 20 次（人为延迟题库分包），断言任何一帧都不露出题库内容'],
   ['verify:auth-gate-hash', 'CDP 驱动真 Chrome，未登录登录页改 hash 到 ledger/mine × back/forward + 冷启动对照，断言任何一帧都不露出受保护内容'],
+  // 2026-12-08（P2-1 / P2-3）：两条会话生命周期的运行时门禁，都要真 Chrome（标签页/sessionStorage 语义）。
+  ['verify:session-persistence', 'CDP 驱动真 Chrome：取消「下次自动登录」→ 登录 → 关标签重开，断言回登录页且会话键被清（含「勾选时仍保持」对照组）'],
+  ['verify:session-multitab', 'CDP 驱动真 Chrome：双标签（A 退出 ⇒ B 立即被挡）+ 会话到期主动盖墙 + 切回前台复查'],
+  ['verify:switch-account', 'CDP 驱动真 Chrome：邮箱登录后弹「切换到手机号账号」，目标号码已存在时中止（不切会话、不写 user_kv），新号码才允许迁移'],
   ['verify:theme-dark', 'cdp-probe 驱动真 Chrome，把 27 个路由 × 3 档视口在暗色主题下全渲染一遍'],
   ['verify:inputs', 'cdp-probe 驱动真 Chrome，量所有输入框的左边缘/内边距/高度/溢出'],
   ['verify:layout-pages', 'cdp-probe 驱动真 Chrome，逐页量 5 个内页的面板几何与像素'],
@@ -101,7 +105,10 @@ const ARTIFACT = new Map([
   ['verify:deploy-fresh', '依赖新鲜 dist 产物：改完 src 未重建时必然红，发布前单独跑'],
   // 2026-10-29 审计复检新增：验**发布目录**（D:\Agent\dist，产品入口 = 用户真正拿到的那份）。
   // 它同样是产物类：发布目录没同步时必然红，而红的含义是「该同步了」不是「代码坏了」。
-  ['verify:publish-preflight', '依赖发布目录已同步（D:\\Agent\\dist）：未同步时必然红，发布前单独跑']
+  ['verify:publish-preflight', '依赖发布目录已同步（D:\\Agent\\dist）：未同步时必然红，发布前单独跑'],
+  // 2026-12-08（P2-4/P2-5/P2-12）：查的是**构建产物**（CSP meta、<script src> 来源、SDK 本地托管）
+  // 加源码注入面；没有 dist 就没法判「产物里有没有第三方脚本」⇒ 归产物组，构建后单独跑。
+  ['verify:h5-security-posture', '依赖构建产物 dist/index.html：验 CSP 元标签、脚本来源、SDK 本地托管与源码注入面']
 ]);
 // 自身（递归跑会无限循环）。
 const SELF = new Set(['verify:all']);
