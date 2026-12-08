@@ -183,9 +183,9 @@ if (fs.existsSync(distIndexPath) && artifactFresh) {
   assert('C14 产物里的 SDK 标签是 async', !!dTag && /\basync\b/.test(dTag) && !/\bdefer\b/.test(dTag), dTag);
 
   assert(
-    'C15 产物里没有残留的进度占位符（copy-assets 没注入成功）',
-    !distHtml.includes('__BOOT_TOTAL_BYTES__'),
-    'dist/index.html 仍含 __BOOT_TOTAL_BYTES__'
+    'C15 产物里没有残留的占位符（copy-assets 没注入成功）',
+    !distHtml.includes('__BOOT_TOTAL_BYTES__') && !distHtml.includes('__BOOT_PROBE_URL__'),
+    'dist/index.html 仍含 __BOOT_TOTAL_BYTES__ / __BOOT_PROBE_URL__'
   );
 
   // 首屏引用的本地资源必须都在（缺一个 = 线上 404 = 白屏）
@@ -195,6 +195,18 @@ if (fs.existsSync(distIndexPath) && artifactFresh) {
     return !fs.existsSync(f);
   });
   assert('C16 产物首屏引用的本地 JS/CSS 都存在（缺一个就是线上 404）', missing.length === 0, `missing=${missing.join(',')}`);
+
+  // C23：闸门探测的靶子必须是产物里真实存在的文件。
+  //   猜路径的代价很大：靶子 404 ⇒ 骨架会把「部署漏文件」说成「访问链接失效」，
+  //   等于用一个新的假结论替换旧的假结论。所以只允许「从 index.html 里真实引用的
+  //   本地 JS/CSS 中挑一个」，并在这里核对它真的存在（C16 只覆盖 src/href 引用）。
+  const probeMatch = distHtml.match(/var PROBE_URL = '([^']*)'/);
+  const probeRel = probeMatch ? probeMatch[1] : '';
+  assert(
+    'C23 闸门探测靶子指向产物里真实存在的资源（靶子 404 会误报「链接失效」）',
+    !!probeRel && !probeRel.includes('__') && fs.existsSync(path.join(DIST, probeRel.replace(/^\.?\//, ''))),
+    `probe=${probeRel}`
+  );
 
   // 首屏**阻塞型**脚本（defer 且不是 async）必须都是 webpack 的 initial chunk。
   // 第三方脚本一旦混进来，它卡住就会把整个应用卡住（2026-10-30 实测 30 秒起）。
