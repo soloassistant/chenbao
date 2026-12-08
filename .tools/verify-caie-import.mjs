@@ -4,18 +4,20 @@
  *
  * ## 它守什么
  *
- * 站内真题正文从「只存外链」改成「站内可作答」后，第一份**双源核验通过**的
- * CAIE 卷走的是一条新链路：
+ * 站内真题正文从「只存外链」改成「站内可作答」后，走的是一条新链路：
  *
- *   两个 host 的 PDF 文本层 → `.tools/lib/caie-mc-extract.mjs`（纯函数）切题
+ *   两个 host 的 PDF → `.tools/lib/pdf_lines.py`（按坐标重建成视觉行）
+ *   → `.tools/lib/caie-mc-extract.mjs`（纯函数）切题
  *   → `src/data/paperDualSource.ts`（共享判定）跑双源核验
  *   → merge 进 `src/data/paperStructures.json`
  *
  * 这条链路上最容易出错的不是「算错」，而是**把不该入库的东西放进去了**：
- *   · 题干里以大写字母开头的单词（`A ball is thrown …`）被当成选项标记；
- *   · 卷首的常量表（`1 u = 1.66 × 10–27 kg`）被当成题号；
+ *   · 题号被题干里的编号列表带偏（实测 9701 第 16 题题干里有 `2 NaOH(aq) …`）；
+ *   · 卷首常量表（`1 u = 1.66 × 10–27 kg`）被当成题号；
+ *   · 题干里的说明句（`A , B , C and D all have …`）被当成选项行；
+ *   · 图题的选项在图上（文本层只有 `A B`）却被硬凑成选项；
+ *   · 表格题选项是单元合并碎片（`good when solidreacts64`）却被当成可读选项；
  *   · 水印（`PapaCambridge · …`）混进题干；
- *   · 选项没凑齐 4 个也照样入库（用户看到的是一道缺选项的题）；
  *   · 题干提到图却没有告诉用户「图在原卷第几页」。
  *
  * 分三组：
@@ -25,7 +27,7 @@
  *
  * ## 为什么 B 组必须用构造输入
  *
- * 只读 JSON 声明的门禁是假绿温床。B 组用**构造出来的**文本层片段去调抽取函数，
+ * 只读 JSON 声明的门禁是假绿温床。B 组用**构造出来的**行去调抽取函数，
  * 断言它的**行为**。配套变异用例在 `.tools/mutations-caie-import.mjs`。
  *
  * 末行打印 `PASS n / FAIL m`（verify-all 按这个正则读计数）。
@@ -70,7 +72,7 @@ function readJson(rel) {
 section('A. 抽取模块（.tools/lib/caie-mc-extract.mjs）');
 
 const mod = await import(pathToFileURL(path.join(ROOT, '.tools', 'lib', 'caie-mc-extract.mjs')).href);
-for (const fn of ['cleanLine', 'cleanPages', 'splitLeadingOptions', 'splitTrailingOptions', 'matchLeadingQuestionNo', 'matchTrailingQuestionNo', 'matchLoneQuestionNo', 'needsFigureNote', 'parseLeadingLayout', 'parseTrailingLayout']) {
+for (const fn of ['cleanLine', 'cleanPages', 'splitOptionLine', 'findOptionBlocks', 'stemLooksReal', 'needsFigureNote', 'optionsLookMerged', 'parseMcLayout']) {
   ok(`A ${fn} 导出存在且是函数`, typeof mod[fn] === 'function');
 }
 
@@ -81,50 +83,126 @@ ok('B1 水印行被清掉',
   mod.cleanLine('PapaCambridge · papacambridge.com 9702/11 Question Paper June 2026') === '');
 ok('B2 页眉行被清掉',
   mod.cleanLine('© Cambridge University Press & Assessment 2026') === '');
-ok('B3 页码行被清掉',
-  mod.cleanLine('12') === '');
-ok('B4 正文行保留（且折叠空白）',
+ok('B3 正文行保留（且折叠空白）',
   mod.cleanLine('  What   is an SI base quantity? ') === 'What is an SI base quantity?');
-
-ok('B5 卷首常量表不算题号',
-  mod.matchLeadingQuestionNo('1 u = 1.66 × 10–27 kg', 1) === null,
-  `实际=${mod.matchLeadingQuestionNo('1 u = 1.66 × 10–27 kg', 1)}`);
-ok('B6 正常题号行认得出',
-  mod.matchLeadingQuestionNo('1 What is an SI base quantity?', 1) === 1);
-ok('B7 题号不连续就不认',
-  mod.matchLeadingQuestionNo('5 What is an SI base quantity?', 1) === null);
-ok('B8 问号在行尾的题号也认得出',
-  mod.matchTrailingQuestionNo('Which specialised cells move mucus?2', 2) === 2);
+ok('B4 考生号条被清掉',
+  mod.cleanLine('* 0000800000002 *') === '');
 
 {
-  const parsed = mod.splitLeadingOptions('A ball is thrown across a flat field. A The ball lands with the same speed B It lands slower C It lands faster D It never lands');
-  ok('B9 题干里以大写字母开头的单词不被当成选项标记',
-    !!parsed && parsed.options.length === 4 && parsed.options[0] === 'The ball lands with the same speed',
-    JSON.stringify(parsed));
+  const opts = mod.splitOptionLine('A ± 1.0% B ± 1.5% C ± 3.0% D ± 6.0%');
+  ok('B5 一行四个选项能切出来（9702 实测版式）',
+    !!opts && opts.length === 4 && opts[0].text === '± 1.0%' && opts[3].text === '± 6.0%',
+    JSON.stringify(opts));
 }
-{
-  const parsed = mod.splitLeadingOptions('What is this? A one B two');
-  ok('B10 选项不足 4 个 ⇒ 判不出（不产出半截选项）',
-    parsed === null, JSON.stringify(parsed));
-}
-ok('B11 提到图 ⇒ 判为含图题',
+ok('B6 题干里的说明句（`A , B , C and D all have …`）不是选项行（9701 第 6 题实测）',
+  mod.splitOptionLine('A , B , C and D all have different types of structure.') === null);
+ok('B7 选项字母顺序不对时不产生选项块',
+  mod.findOptionBlocks([
+    { page: 1, text: 'A first option here' },
+    { page: 1, text: 'C third option here' },
+    { page: 1, text: 'B second option here' },
+    { page: 1, text: 'D fourth option here' }
+  ]).length === 0);
+ok('B8 卷首常量表不算题干（`1 u = 1.66 × 10–27 kg`）',
+  mod.stemLooksReal('u = 1.66 × 10–27 kg') === false);
+ok('B9 提到图 ⇒ 判为含图题',
   mod.needsFigureNote('The diagram shows four forces acting on a small object.') === true);
-ok('B12 纯文字题 ⇒ 不判为含图题',
+ok('B10 纯文字题 ⇒ 不判为含图题',
   mod.needsFigureNote('What is an SI base quantity?') === false);
+ok('B11 表格单元合并碎片判为不可用（`good when solidreacts64`）',
+  mod.optionsLookMerged(['good when solidreacts64', 'always poorinsoluble113']) === true);
+ok('B12 同位素写法不误判为碎片（`C10 6` / `60Co`）',
+  mod.optionsLookMerged(['B10 5', 'C10 6', '60Co']) === false);
 
 {
   const pages = [
-    { page: 3, lines: ['1 What is an SI base quantity?', 'A ampere', 'B charge', 'C coulomb', 'D current'] },
-    { page: 4, lines: ['2 A ball is thrown across a flat field.', 'A The ball lands with the same speed', 'B It lands slower', 'C It lands faster', 'D It never lands'] }
+    {
+      page: 3,
+      lines: [
+        '3',
+        '1 What is an SI base quantity?',
+        'A ampere',
+        'B charge',
+        'C coulomb',
+        'D current',
+        '2 A ball is thrown across a flat field.',
+        'Which statement describes the motion of the ball?',
+        'A The ball lands with the same velocity at which it is thrown.',
+        'B The horizontal component of acceleration is constant throughout the motion.',
+        'C The horizontal and vertical components of acceleration are both zero at the highest point of',
+        'the motion.',
+        'D The horizontal and vertical components of velocity are both zero at the highest point of',
+        'the motion.'
+      ]
+    }
   ];
-  const qs = mod.parseLeadingLayout(pages);
-  ok('B13 行首题号版式能切出题号与 4 个选项',
+  const qs = mod.parseMcLayout(pages);
+  ok('B13 题号在行首的版式能切出题号与 4 个选项',
     qs.length === 2 && qs[0].no === '1' && qs[0].options.length === 4 && qs[1].no === '2',
     JSON.stringify(qs.map((q) => [q.no, q.options.length])));
-  ok('B14 题号不按顺序递推的行不会被当成新题',
-    !mod.parseLeadingLayout([{ page: 1, lines: ['1 first question here', 'A a', 'B b', 'C c', 'D d', '7 not a question', 'A x', 'B y', 'C z', 'D w'] }])
-      .some((q) => q.no === '7'),
-    '不应出现题号 7');
+  ok('B14 选项文字跨行时要并进上一个选项（9702 第 5 题实测）',
+    qs.length === 2 && qs[1].options[2] === 'The horizontal and vertical components of acceleration are both zero at the highest point of the motion.',
+    JSON.stringify(qs[1] ? qs[1].options : null));
+}
+
+{
+  /* 题干里的编号列表不得被当成新题（9701 第 16 题实测：`2 NaOH(aq) reacts with …`） */
+  const pages = [
+    {
+      page: 7,
+      lines: [
+        '16 Four different reactions occur.',
+        '1N2(g) reacts with O2(g).',
+        '2 NaOH(aq) reacts with NH4C l (aq).',
+        '3NH3(aq) reacts with HNO3(aq).',
+        '4SO2(g) reacts with O2(g).',
+        'Which reactions produce a basic soluble gas?',
+        'A 1, 3 and 4 B 1 and 4 only C 2 and 3 D 2 only'
+      ]
+    }
+  ];
+  const qs = mod.parseMcLayout(pages);
+  ok('B15 题干里的编号列表不被当成新题（题号必须递增）',
+    qs.length === 1 && qs[0].no === '16',
+    JSON.stringify(qs.map((q) => q.no)));
+  ok('B16 一行四个选项（`A 1, 3 and 4 B 1 and 4 only C 2 and 3 D 2 only`）能切出来',
+    qs.length === 1 && qs[0].options.length === 4 && qs[0].options[1] === '1 and 4 only',
+    JSON.stringify(qs[0] ? qs[0].options : null));
+}
+
+{
+  /* 图题：选项在图上，文本层只有 `A B` / `C D` ⇒ 不许硬凑选项，也不许吞下一题的选项 */
+  const pages = [
+    {
+      page: 2,
+      lines: [
+        '2',
+        '1 Which diagram shows the trend in radius for the five species?',
+        'A B',
+        'radius radius',
+        'C D',
+        '2 Why is the first ionisation energy of sulfur lower than that of phosphorus?',
+        'A Sulfur is more electronegative than phosphorus.',
+        'B Sulfur forms anions more readily.',
+        'C In sulfur, the electron lost is paired with another electron.',
+        'D The sulfur atom is larger than the phosphorus atom.'
+      ]
+    }
+  ];
+  const qs = mod.parseMcLayout(pages);
+  ok('B17 图题不产出选项（判为不可用）',
+    qs.length === 2 && qs[0].no === '1' && qs[0].options.length === 0 && qs[0].ok === false,
+    JSON.stringify(qs.map((q) => [q.no, q.options.length])));
+  ok('B18 图题不吞掉下一题的选项',
+    qs.length === 2 && qs[1].options.length === 4 && qs[1].options[2] === 'In sulfur, the electron lost is paired with another electron.',
+    JSON.stringify(qs[1] ? qs[1].options : null));
+}
+
+{
+  /* 页码是单独一行的裸数字 ⇒ 不是题号 */
+  const qs = mod.parseMcLayout([{ page: 4, lines: ['4', 'A x', 'B y', 'C z', 'D w'] }]);
+  ok('B19 单独成行的页码不被当成题号',
+    qs.length === 0, JSON.stringify(qs.map((q) => q.no)));
 }
 
 /* ── C. 真实数据 ─────────────────────────────────────────────────── */
@@ -164,7 +242,10 @@ if (!structures || !Array.isArray(structures.papers)) {
   let answerNotInOptions = [];
   let notInIndex = [];
   let titleNotHonest = [];
+  let titleCountMismatch = [];
   let figureNotNoted = [];
+  let watermarkInStem = [];
+  let emptyStem = [];
 
   for (const p of caie) {
     const v = p.verification || {};
@@ -189,6 +270,10 @@ if (!structures || !Array.isArray(structures.papers)) {
       for (const a of q.answer || []) {
         if (!q.options.includes(a)) answerNotInOptions.push(`${p.title} 题号 ${q.no}：答案 ${JSON.stringify(a)} 不在选项里`);
       }
+      if (!String(q.stem || '').trim()) emptyStem.push(`${p.title} 题号 ${q.no}：题干为空`);
+      if (/PapaCambridge|Trace ID|Re-uploading/i.test(String(q.stem || ''))) {
+        watermarkInStem.push(`${p.title} 题号 ${q.no}：题干里有水印/页脚`);
+      }
     }
     if (!indexQpUrls.has(p.qpUrl)) notInIndex.push(`${p.title}：qpUrl 不在 papers.json 索引里 ⇒ 站内查不到`);
     // 索引里有很多同组件的卷（11/12/13…）⇒ 光「在索引里」不够：
@@ -198,8 +283,11 @@ if (!structures || !Array.isArray(structures.papers)) {
     }
     // 题数少于官方题数 ⇒ 标题必须写明「入库 N/M 题」（不能让人以为卷是完整的）
     const official = (v.sources || []).reduce((s, src) => s, 0);
-    if (!/入库\s*\d+\s*\/\s*\d+\s*题/.test(p.title || '')) {
+    const m = /入库\s*(\d+)\s*\/\s*(\d+)\s*题/.exec(p.title || '');
+    if (!m) {
       titleNotHonest.push(`${p.title}：标题没写明入库题数/官方题数`);
+    } else if (Number(m[1]) !== (p.questions || []).length) {
+      titleCountMismatch.push(`${p.title}：标题写「入库 ${m[1]} 题」但卷内实际 ${(p.questions || []).length} 题`);
     }
     // 题干提到图 ⇒ 题干里必须能看到「图见原卷第 N 页」的提示
     for (const q of p.questions || []) {
@@ -216,6 +304,9 @@ if (!structures || !Array.isArray(structures.papers)) {
   ok('C6 卷的 qpUrl 必须在 papers.json 索引里（否则站内查不到）', notInIndex.length === 0, notInIndex.slice(0, 3).join(' | '));
   ok('C7 题数不完整时标题必须写明「入库 N/M 题」', titleNotHonest.length === 0, titleNotHonest.slice(0, 3).join(' | '));
   ok('C8 提到图的题必须标注原卷页码', figureNotNoted.length === 0, figureNotNoted.slice(0, 3).join(' | '));
+  ok('C9 标题里的入库题数必须等于卷内实际题数', titleCountMismatch.length === 0, titleCountMismatch.slice(0, 3).join(' | '));
+  ok('C10 题干不得为空', emptyStem.length === 0, emptyStem.slice(0, 3).join(' | '));
+  ok('C11 题干不得含水印/页脚', watermarkInStem.length === 0, watermarkInStem.slice(0, 3).join(' | '));
 
   console.log(`  ℹ CAIE 双源入库卷：${caie.length} 份`);
   for (const p of caie) {

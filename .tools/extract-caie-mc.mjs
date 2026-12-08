@@ -5,8 +5,8 @@
  * ## 它做什么
  *
  *   1. 从 `.tools/paper-cache/pairs/<key>_qp|ms/` 取**两个 host** 的 PDF（papacambridge × dynamicpapers）；
- *   2. 用 pypdf 取文本层（公式在文本层是坏的，所以文本层只用来定位与比对，
- *      题面入库的取舍由「选项是否凑齐 4 个」+「含图标注」决定）；
+ *   2. 用 `.tools/lib/pdf_lines.py`（pypdf + 坐标）把每页**按视觉顺序**重建成行
+ *      （默认 `extract_text()` 是内容流顺序，遇到图形会乱 ⇒ 题号与题目错位，实测 9701 第 4 页）；
  *   3. 用 `.tools/lib/caie-mc-extract.mjs`（纯函数）切出题号 / 题干 / 4 个选项；
  *   4. 从 ms 的答案表取每题答案（**两个 host 的答案表都要取，且必须一致**）；
  *   5. 用**共享判定实现** `src/data/paperDualSource.ts` 跑双源核验；
@@ -20,7 +20,7 @@
  *
  * ## 用法
  *
- *   node .tools/extract-caie-mc.mjs --key 9702_s26_11_qp --layout leading \
+ *   node .tools/extract-caie-mc.mjs --key 9702_s26_11_qp \
  *        --component 9702/11 --title "CAIE 物理 9702/11 · 2026-06 · 客观题" --duration 75
  *
  * ⚠️ 写盘前会断言「期望的入库题数」，命中数不符 ⇒ 退出不写盘（防止半成品进仓库）。
@@ -46,34 +46,17 @@ function arg(name, fallback = null) {
   return v === undefined || v.startsWith('--') ? true : v;
 }
 const KEY = arg('key');
-const LAYOUT = arg('layout', 'leading');
 const COMPONENT = arg('component');
 const TITLE = arg('title');
 const DURATION = Number(arg('duration', 0));
 const EXPECT_MIN = Number(arg('expect-min', 0));
 const DRY_RUN = !!arg('dry-run');
 if (!KEY || !COMPONENT || !TITLE) {
-  console.error('用法：--key <pairs 目录前缀> --component <组件号> --title <标题> [--layout leading|trailing] [--duration 75] [--expect-min 30] [--dry-run]');
+  console.error('用法：--key <pairs 目录前缀> --component <组件号> --title <标题> [--duration 75] [--expect-min 30] [--dry-run]');
   process.exit(2);
 }
 
 /* ── python：PDF 文本层 ───────────────────────────────────────────── */
-
-const PY_HELPER = `
-import json, sys, warnings
-warnings.filterwarnings("ignore")
-from pypdf import PdfReader
-pdf = sys.argv[1]
-reader = PdfReader(pdf)
-pages = []
-for p in reader.pages:
-    try:
-        t = p.extract_text() or ""
-    except Exception:
-        t = ""
-    pages.append(t)
-sys.stdout.write(json.dumps(pages, ensure_ascii=False))
-`;
 
 function findPython() {
   if (process.env.PAPER_PYTHON) return [process.env.PAPER_PYTHON, []];
@@ -84,12 +67,19 @@ function findPython() {
   return null;
 }
 
-/** 取 PDF 文本层（每页一段文本）。结果缓存到 pairs 目录旁边，避免重复解析。 */
-function pdfPages(pdfPath) {
-  const cachePath = `${pdfPath}.pages.json`;
+/**
+ * 取 PDF 的**视觉行**（按坐标重建）。
+ *
+ * 为什么不用 `extract_text()`：它是内容流顺序，遇到图形对象就乱（实测 9701 第 4 页
+ * 把第 9 题排到第 8 题前面 ⇒ 题号与题目整体错位 ⇒ 答案表对不上）。
+ * 结果缓存到 PDF 旁边，避免重复解析。
+ */
+function pdfLines(pdfPath) {
+  const cachePath = `${pdfPath}.lines.json`;
   if (fs.existsSync(cachePath)) {
     try {
-      return JSON.parse(fs.readFileSync(cachePath, 'utf8').replace(/^\uFEFF/, ''));
+      const cached = JSON.parse(fs.readFileSync(cachePath, 'utf8').replace(/^\uFEFF/, ''));
+      if (Array.isArray(cached.pages) && cached.pages.length) return cached.pages;
     } catch {
       /* 缓存坏了就重算 */
     }
@@ -99,21 +89,21 @@ function pdfPages(pdfPath) {
     console.error('✗ 缺 python3（pypdf）⇒ 无法抽文本层。');
     process.exit(2);
   }
-  const r = spawnSync(py[0], [...py[1], '-', pdfPath], {
-    input: PY_HELPER, encoding: 'utf8', maxBuffer: 128 * 1024 * 1024, timeout: 300000
+  const helper = path.join(ROOT, '.tools', 'lib', 'pdf_lines.py');
+  const r = spawnSync(py[0], [...py[1], helper, pdfPath, cachePath], {
+    encoding: 'utf8', maxBuffer: 128 * 1024 * 1024, timeout: 300000
   });
   if (r.status !== 0) {
     console.error(`✗ 抽取失败：${pdfPath}\n${String(r.stderr || '').slice(0, 600)}`);
     process.exit(2);
   }
-  const pages = JSON.parse(r.stdout || '[]');
-  fs.writeFileSync(cachePath, JSON.stringify(pages), 'utf8');
-  return pages;
+  return JSON.parse(fs.readFileSync(cachePath, 'utf8').replace(/^\uFEFF/, '')).pages;
 }
 
 /* ── 加载共享实现 ─────────────────────────────────────────────────── */
 
-const { parseLeadingLayout, parseTrailingLayout, cleanPages, needsFigureNote } =
+/* 契约：解析器接收**按视觉顺序重建过的页** `{page, lines}`（清洗在解析器内部做）。 */
+const { parseMcLayout, needsFigureNote } =
   await import(pathToFileURL(path.join(ROOT, '.tools', 'lib', 'caie-mc-extract.mjs')).href);
 
 const esbuild = (await import('esbuild')).default;
@@ -150,14 +140,15 @@ if (hosts.length < 2) {
 function parseSide(host) {
   const qpPdf = path.join(qpDir, `${host}-qp.pdf`);
   const msPdf = path.join(msDir, `${host}-ms.pdf`);
-  const qpPages = pdfPages(qpPdf).map((text, i) => ({ page: i + 1, text }));
-  const msText = pdfPages(msPdf).join('\n');
-  const pages = cleanPages(qpPages);
-  const questions = LAYOUT === 'leading' ? parseLeadingLayout(pages) : parseTrailingLayout(pages);
+  const qpPages = pdfLines(qpPdf);
+  const msPages = pdfLines(msPdf);
+  const questions = parseMcLayout(qpPages);
   const answers = {};
-  for (const line of msText.split('\n')) {
-    const m = /^\s*(\d{1,2})\s+([A-D])\s+(\d+)\s*$/.exec(line);
-    if (m) answers[m[1]] = { letter: m[2], mark: Number(m[3]) };
+  for (const p of msPages) {
+    for (const line of p.lines || []) {
+      const m = /^\s*(\d{1,2})\s+([A-D])\s+(\d+)\s*$/.exec(line);
+      if (m) answers[m[1]] = { letter: m[2], mark: Number(m[3]) };
+    }
   }
   return { host, qpPdf, msPdf, questions, answers };
 }
@@ -240,8 +231,14 @@ for (const s of answerMismatch.slice(0, 5)) console.log(`  ! ${s}`);
 
 const included = primary.questions.filter((q) => q.ok);
 const excluded = primary.questions.filter((q) => !q.ok);
-console.log(`入库题数：${included.length}（排除 ${excluded.length}：选项没凑齐 4 个，多为含图题）`);
-for (const q of excluded.slice(0, 8)) console.log(`  - 题号 ${q.no}（p${q.page}）：${q.stem.slice(0, 110)}`);
+const REASON_TEXT = {
+  'options-not-in-text-layer': '选项在图上，文本层还原不了',
+  'options-merged-table-cells': '选项是表格单元合并碎片，不可读'
+};
+console.log(`入库题数：${included.length}（排除 ${excluded.length}）`);
+for (const q of excluded.slice(0, 10)) {
+  console.log(`  - 题号 ${q.no}（p${q.page}）：${REASON_TEXT[q.reason] || q.reason || '原因未知'}｜${q.stem.slice(0, 90)}`);
+}
 
 if (EXPECT_MIN > 0 && included.length < EXPECT_MIN) {
   console.error(`✗ 入库题数 ${included.length} < 期望下限 ${EXPECT_MIN} ⇒ 不写盘。`);

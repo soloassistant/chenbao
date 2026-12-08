@@ -1,27 +1,38 @@
 /**
- * CAIE 客观题（MC）文本层抽取 —— 纯函数，零 I/O。
+ * CAIE 客观题（MC）抽取 —— 纯函数，零 I/O。
  *
  * 为什么要有这一层：`src/data/paperStructures.json` 里的题面不能手写（正文数字一律派生），
  * 也不能直接塞 PDF 文本层的原文（公式乱码、页眉页脚、图注）。这一层把
  * 「PDF 文本层 → 题号 / 题干 / 4 个选项」做成**可单测的纯函数**，
  * 门禁直接调用它断言行为，抽取流水线也调用同一份实现。
  *
- * ## 实测到的两种版式（CAIE s26 客观题）
+ * ## 输入契约：按坐标重建过的「视觉行」
  *
- *   leading  ：题号在**行首**，选项字母在**行首**（9702 物理）
- *              例：`1 What is an SI base quantity?` / `A ampere` / `B charge` …
- *   trailing ：题号在**行尾**（或单独成行），选项字母在**行尾**（0610 生物 / 9701 化学）
- *              例：`Which specialised cells move mucus?2` / `ciliated cellsA` …
+ * PDF 文本层的**内容流顺序 ≠ 阅读顺序**（实测：9701 第 4 页的表格题被排到第 8 题前面，
+ * 导致题号与题目整体错位）。所以输入不是原始 `text`，而是
+ * `.tools/lib/pdf_lines.py` 按 y 聚类、按 x 排序重建出来的 `lines`：
  *
- * ## 实测到的坑
+ *   [{ page: 3, lines: ['3', '1 A single-celled organism swims towards a source of light.',
+ *                       'Which characteristics of living things does this behaviour involve?',
+ *                       'A growth and excretion', 'B growth and sensitivity', ...] }]
  *
- *  ① **题干里会出现大写字母开头的单词**（`A ball is thrown …`）⇒ 找选项标记「A 」时
- *     不能取第一个命中，必须**逐个候选试**，取第一个能顺出 A→B→C→D 的位置。
- *  ② **卷首页的「Data / Formulae」常量表**形如 `1 u = 1.66 × 10–27 kg` ⇒ 行首是数字，
- *     但它不是题号。用「数字 + 短符号 + 等号」排除。
- *  ③ **图注会混进题干**（`The diagram shows … 6 N2 N 1 N 4 N`）⇒ 图本身不在文本层，
- *     题干里要显式标注「图见原卷第 N 页」，否则用户看到的是一道缺图的题。
- *  ④ **页眉页脚/水印**必须先清掉，否则 `PapaCambridge · …` 会混进题干。
+ * 重建之后，三科 MC 卷的版式**完全一致**：
+ *
+ *   · 题目首行 = `题号 + 题干开头`：`1 What is an SI base quantity?`
+ *   · 选项行 = `字母 + 选项文字`：`A ampere`
+ *   · 一行里也可能塞四个选项：`A ± 1.0% B ± 1.5% C ± 3.0% D ± 6.0%`
+ *   · 页码是**单独一行**的裸数字（`2`）⇒ 不是题号（题号后面一定带题干）。
+ *
+ * ## 实测到的坑（都在代码注释里标了出处）
+ *
+ *  ① **选项文字可能整行都在选项里**（`A ± 1.0% B ± 1.5% …`）⇒ 要能一行切四个。
+ *  ② **题干里会出现 `A , B , C and D all have …`**（CAIE 的说明句）⇒ 它长得像选项行，
+ *     但它后面没有 B/C/D 三个选项行 ⇒ 不能当成选项块，否则会把下一题的选项吞掉。
+ *  ③ **表格题**：选项是表格单元合并出来的碎片（`good when solidreacts64`）⇒ 不可用，
+ *     必须排除（`optionsLookMerged`），不能把碎片当选项发给用户。
+ *  ④ **图题**：选项在图上，文本层只有 `A B` 这种字母对 ⇒ 凑不齐 A/B/C/D ⇒ 排除。
+ *  ⑤ **卷首常量表**（`1 u = 1.66 × 10–27 kg`）不能当题号 ⇒ 题干要有实词。
+ *  ⑥ **页眉页脚/水印**必须先清掉，否则 `PapaCambridge · …` 会混进题干。
  */
 
 /* ------------------------------------------------------------------ *
@@ -41,6 +52,7 @@ const NOISE_PATTERNS = [
   /^\s*\[?Turn over/i,
   /^\s*\d{4,}\s*$/, // 条码 / 追踪码
   /^\s*\*+\s*$/,
+  /^\s*\*\s*\d{6,}\s*\*\s*$/, // 考生号条（` * 0000800000002 *`）
   /^\s*DFD\s*$/,
   /^\s*BLANK PAGE\s*$/i,
   /^\s*Additional page\s*$/i,
@@ -78,16 +90,23 @@ const NOISE_PATTERNS = [
   /^\s*Max(imum)? Mark:/i
 ];
 
-/** 单行清洗：去噪 → 折叠空白 → 去掉行尾数字噪声。返回 '' 表示这行被丢掉。 */
+/**
+ * 单行清洗：去噪 → 折叠空白。返回 '' 表示这行被丢掉。
+ *
+ * @param {string} raw
+ */
 export function cleanLine(raw) {
   const line = String(raw ?? '')
     .replace(/\u00a0/g, ' ')
     .replace(/[\u200b-\u200f\u2028\u2029]/g, '')
+    /* 去掉行首的项目符号（`• `、`· `）：否则 `• There are forty questions…`
+     * 这类说明行匹配不上噪声表 ⇒ 会污染第一题的题干。
+     * ⚠️ 不剥 `*`：考生号条 `* 0000800000002 *` 要靠噪声表整条丢掉，
+     * 剥掉前导 `*` 之后它会变成 `0000800000002 *` ⇒ 噪声表就认不出来了。 */
+    .replace(/^[\u2022\u2023\u00b7]\s+/, '')
     .trim();
   if (!line) return '';
   if (NOISE_PATTERNS.some((re) => re.test(line))) return '';
-  // 裸数字行 = 页码（题号单独成行的情况由解析器单独处理，这里只丢「页码形态」）
-  if (/^\d{1,3}$/.test(line)) return '';
   // Cambridge 印章（自定义字体编码）：高位字符 + 长大写串
   if (/[\u0080-\uffff]/.test(line) && /[A-Z]{6,}/.test(line)) return '';
   // 页眉：`9702/11/M/J/26`
@@ -95,14 +114,15 @@ export function cleanLine(raw) {
   return line.replace(/\s+/g, ' ').trim();
 }
 
-/** 逐页清洗。 */
+/**
+ * 逐页清洗（输入是坐标重建过的 `lines`）。
+ *
+ * @param {{page:number,lines:string[]}[]} pages
+ */
 export function cleanPages(pages) {
-  return pages.map((p) => ({
+  return (pages || []).map((p) => ({
     page: p.page,
-    lines: String(p.text ?? '')
-      .split('\n')
-      .map(cleanLine)
-      .filter(Boolean)
+    lines: (p.lines || []).map((line) => cleanLine(line)).filter(Boolean)
   }));
 }
 
@@ -111,202 +131,228 @@ export function cleanPages(pages) {
  * ------------------------------------------------------------------ */
 
 /**
- * 行首字母版式的选项切分：`A xxx B yyy C zzz D www`。
+ * 一行里的选项标记：`A`、`B`、`C`、`D`。
  *
- * 逐个候选试「A」的位置，取第一个能顺出 A→B→C→D 的（题干里可能有 `A ball is thrown …`）。
+ * 判定规则（每条都有实测出处）：
+ *   · 字母必须在**行首**（CAIE 的选项永远顶格）⇒ `A , B , C and D all have …`
+ *     这种说明句虽然也以 A 开头，但它的选项文字以 `,` 开头 ⇒ 直接判不是选项行；
+ *   · 行内可能有多个选项（`A 8 B 5 C 3 D 1`、`A ± 1.0% B ± 1.5% …`）⇒ 按
+ *     **期望的下一个字母**（B→C→D）依次找「独立成词」的字母标记，
+ *     避免把选项正文里的字母误当成标记。
+ *
+ * @returns {{letter:string,text:string}[]|null}
  */
-export function splitLeadingOptions(block) {
-  const text = String(block ?? '').replace(/\s+/g, ' ').trim();
-  if (!text) return null;
-  const letterRe = (letter) => new RegExp(`(^|\\s)${letter}\\s`, 'g');
-  const first = letterRe('A');
-  let m;
-  while ((m = first.exec(text)) !== null) {
-    const aAt = m.index + m[1].length;
-    const options = [];
-    let cursor = aAt;
-    let ok = true;
-    for (const letter of ['B', 'C', 'D']) {
-      const re = letterRe(letter);
-      re.lastIndex = cursor;
-      const hit = re.exec(text);
-      if (!hit) {
-        ok = false;
-        break;
-      }
-      const at = hit.index + hit[1].length;
-      options.push(text.slice(cursor + 2, at).trim());
-      cursor = at;
-    }
-    if (ok) {
-      const last = text.slice(cursor + 2).trim();
-      if (!last) continue;
-      options.push(last);
-      const stem = text.slice(0, aAt).trim();
-      if (!stem) continue;
-      if (options.some((o) => !o)) continue;
-      return { stem, options };
-    }
+export function splitOptionLine(line) {
+  const raw = String(line ?? '').trim();
+  if (!raw) return null;
+  const head = /^([A-D])\s+(.*)$/.exec(raw);
+  if (!head) return null;
+  const firstText = head[2].trim();
+  // 选项文字不能以标点开头（`A , B , C and D …` 是题干里的说明句，不是选项）
+  if (!firstText || /^[,.;:)\]]/.test(firstText)) return null;
+
+  const options = [];
+  let cur = { letter: head[1], text: '' };
+  let textStart = head[0].length - firstText.length;
+  for (const next of ['B', 'C', 'D']) {
+    const at = findStandaloneLetter(raw, next, textStart);
+    if (at < 0) break;
+    const text = raw.slice(textStart, at).trim();
+    if (!text) break;
+    cur.text = text;
+    options.push(cur);
+    cur = { letter: next, text: '' };
+    textStart = at + 1;
   }
-  return null;
+  const lastText = raw.slice(textStart).trim();
+  if (!lastText) return options.length ? options : null;
+  cur.text = lastText;
+  options.push(cur);
+  return options;
 }
 
 /**
- * 行尾字母版式的选项切分：每行以字母结尾（`ciliated cellsA`）。
- * 输入应是 4 行（每个选项一行）。
+ * 在 `text` 里从 `from` 起找「独立成词」的字母标记（前面是空白或行首，后面是空白或行尾）。
+ * @returns {number} 命中的下标；找不到返回 -1
  */
-export function splitTrailingOptions(lines) {
-  const options = [];
-  for (const line of lines) {
-    const m = /^(.*?)([A-D])$/.exec(line.trim());
-    if (!m) return null;
-    const value = m[1].trim();
-    if (!value) return null;
-    options.push(value);
+function findStandaloneLetter(text, letter, from) {
+  let idx = from;
+  for (;;) {
+    const at = text.indexOf(letter, idx);
+    if (at < 0) return -1;
+    const before = at > 0 ? text[at - 1] : ' ';
+    const after = at + 1 < text.length ? text[at + 1] : ' ';
+    if (/\s/.test(before) && (/\s/.test(after) || at + 1 === text.length)) return at;
+    idx = at + 1;
   }
-  if (options.length !== 4) return null;
-  const letters = options.map((o) => o.charAt(o.length - 1));
-  return { stem: '', options };
+}
+
+/**
+ * 找出「选项块」：字母顺序必须是 A → B → C → D。
+ *
+ * 两种形态（都有实测出处）：
+ *   · 一行四个：`A ± 1.0% B ± 1.5% C ± 3.0% D ± 6.0%`
+ *   · 每行一个，**且选项文字可以跨行**：
+ *       `A The horizontal and vertical components of acceleration are both zero at the highest point of`
+ *       `the motion.`          ← 续行，要并进上一个选项
+ *
+ * 图题（选项在图上，文本层只有裸字母 `A` `B` `C` `D`）⇒ 凑不齐 ⇒ 不产生选项块。
+ *
+ * @param {{page:number,text:string}[]} items
+ * @param {number} [from] 起始下标（含）
+ * @param {number} [to]   结束下标（不含）
+ * @returns {{start:number,end:number,options:string[],page:number}[]}
+ */
+export function findOptionBlocks(items, from = 0, to = items.length) {
+  const blocks = [];
+  const letters = ['A', 'B', 'C', 'D'];
+  for (let i = Math.max(0, from); i < Math.min(to, items.length); i += 1) {
+    const first = splitOptionLine(items[i].text);
+    if (!first || first.length === 0 || first[0].letter !== 'A') continue;
+    let expect = 0;
+    const texts = [];
+    let cur = null;
+    let j = i;
+    let ok = true;
+    while (j < Math.min(to, items.length) && expect < 4) {
+      const opts = splitOptionLine(items[j].text);
+      if (opts && opts.length) {
+        for (const o of opts) {
+          if (expect >= 4 || o.letter !== letters[expect]) {
+            ok = false;
+            break;
+          }
+          cur = { letter: o.letter, text: o.text };
+          texts.push(cur);
+          expect += 1;
+        }
+        if (!ok) break;
+      } else if (expect === 0) {
+        ok = false;
+        break;
+      } else {
+        /* 续行：并进上一个选项（实测 9702 第 5 题的 C/D 选项都跨行） */
+        cur.text += ` ${items[j].text}`;
+      }
+      j += 1;
+    }
+    if (ok && expect === 4) {
+      blocks.push({ start: i, end: j - 1, options: texts.map((t) => t.text), page: items[i].page });
+      i = j - 1;
+    }
+  }
+  return blocks;
 }
 
 /* ------------------------------------------------------------------ *
  * 题号识别
  * ------------------------------------------------------------------ */
 
-/** `1 What is …` 形态的题号行；排除常量表（`1 u = 1.66 × 10–27 kg`）。 */
-export function matchLeadingQuestionNo(line, expected) {
-  const m = /^(\d{1,2})\s+(.*)$/.exec(line);
-  if (!m) return null;
-  const no = Number(m[1]);
-  if (no !== expected) return null;
-  // 常量表形态：数字 + 很短的符号 + 等号
-  if (/^\d{1,2}\s+[^\s=]{1,14}\s*=/.test(line)) return null;
-  // 题干至少要有几个词
-  if (m[2].trim().split(/\s+/).length < 3) return null;
-  return no;
+/**
+ * 题干是否像真的题干（用来挡掉卷首常量表 `1 u = 1.66 × 10–27 kg`）。
+ *
+ * 判据：至少有两个「≥2 个字母」的词。`u = 1.66 × 10–27 kg` 只有 `kg` ⇒ 判否。
+ */
+export function stemLooksReal(stem) {
+  const words = String(stem || '').split(/\s+/).filter(Boolean);
+  const real = words.filter((w) => /[A-Za-z]{2,}/.test(w));
+  return real.length >= 2;
 }
 
-/** `…?2` / `…? 2` 形态（题号在行尾）。 */
-export function matchTrailingQuestionNo(line, expected) {
-  const m = /^(.*\S)\s*(\d{1,2})$/.exec(line);
-  if (!m) return null;
-  const no = Number(m[2]);
-  if (no !== expected) return null;
-  if (!m[1].trim()) return null;
-  return no;
-}
-
-/** 单独成行的题号（`1`）。 */
-export function matchLoneQuestionNo(line, expected) {
-  const m = /^(\d{1,2})$/.exec(line.trim());
-  if (!m) return null;
-  const no = Number(m[1]);
-  return no === expected ? no : null;
-}
-
-/* ------------------------------------------------------------------ *
- * 图题标注
- * ------------------------------------------------------------------ */
-
-/** 题干里提到图 ⇒ 文本层没有图，必须告诉用户去哪看。 */
+/** 题干里提到图/表 ⇒ 文本层没有图，必须告诉用户去哪看。 */
 export function needsFigureNote(stem) {
   return /\b(diagram|graph|figure|photograph|shown|sketch|table)\b/i.test(stem);
 }
 
-/* ------------------------------------------------------------------ *
- * 版式 A：题号在行首（9702 物理）
- * ------------------------------------------------------------------ */
-
-
-
-export function parseLeadingLayout(pages) {
-  const blocks = [];
-  for (const p of pages) {
-    for (const line of p.lines) {
-      const no = matchLeadingQuestionNo(line, blocks.length + 1);
-      if (no !== null) {
-        blocks.push({ no: String(no), page: p.page, lines: [line.replace(/^\d{1,2}\s+/, '')] });
-        continue;
-      }
-      const cur = blocks[blocks.length - 1];
-      if (cur) cur.lines.push(line);
-    }
-  }
-  return blocks.map((b) => {
-    const parsed = splitLeadingOptions(b.lines.join(' '));
-    const stem = parsed ? parsed.stem : b.lines.join(' ').trim();
-    return {
-      no: b.no,
-      page: b.page,
-      stem,
-      options: parsed ? parsed.options : [],
-      ok: !!parsed && parsed.options.length === 4,
-      hasFigure: needsFigureNote(stem)
-    };
-  });
+/**
+ * 选项文字是不是「表格单元合并出来的碎片」。
+ *
+ * 实测（9701 第 6 题）：`good when solidreacts64` / `always poorinsoluble113` ⇒
+ * **小写字母紧跟数字**（`s64` / `e113`）⇒ 是两个单元被拼到一行了，不可读。
+ * 正常选项不会命中：`CO2`（大写+1位数字）、`60Co`（大写+小写）、`13 N`（有空格）。
+ */
+export function optionsLookMerged(options) {
+  return (options || []).some((o) => /[a-z]\d{2,}/.test(String(o)) || /\d{2,}[a-z]/.test(String(o)));
 }
 
 /* ------------------------------------------------------------------ *
- * 版式 B：题号在行尾（0610 生物 / 9701 化学）
+ * 主解析
  * ------------------------------------------------------------------ */
 
-export function parseTrailingLayout(pages) {
-  // 先扫成「事件流」：题号标记 or 普通行
-  const events = [];
-  let pending = [];
-  const flushPending = (page) => {
-    for (const t of pending) events.push({ kind: 'line', text: t, page });
-    pending = [];
-  };
-  for (const p of pages) {
-    for (const line of p.lines) {
-      const expected = events.filter((e) => e.kind === 'q').length + 1;
-      const trailing = matchTrailingQuestionNo(line, expected);
-      const lone = trailing === null ? matchLoneQuestionNo(line, expected) : null;
-      if (trailing !== null || lone !== null) {
-        flushPending(p.page);
-        if (trailing !== null) {
-          const prefix = line.replace(/\s*\d{1,2}$/, '').trim();
-          if (prefix) pending.push(prefix);
-        }
-        events.push({ kind: 'q', no: String(expected), page: p.page });
-        continue;
-      }
-      pending.push(line);
-      // 题号一直没出现 ⇒ 版式判断可能错了，别让 stem 无限长
-      if (pending.length > 12) pending = pending.slice(-4);
-    }
+/**
+ * 解析一份 MC 卷（输入：坐标重建过的页）。
+ *
+ * @param {{page:number,lines:string[]}[]} pages
+ * @returns {{no:string,page:number,stem:string,options:string[],ok:boolean,hasFigure:boolean,reason:string}[]}
+ */
+export function parseMcLayout(pages) {
+  const cleaned = cleanPages(pages);
+  const items = [];
+  for (const p of cleaned) {
+    for (const text of p.lines) items.push({ page: p.page, text });
   }
-  flushPending(pages.length ? pages[pages.length - 1].page : 1);
 
-  // 题号 i 的选项 = 标记 i 之后、标记 i+1 之前的普通行
-  const out = [];
-  for (let i = 0; i < events.length; i += 1) {
-    const ev = events[i];
-    if (ev.kind !== 'q') continue;
-    const stemLines = [];
-    const optLines = [];
-    let j = i - 1;
-    while (j >= 0 && events[j].kind === 'line') {
-      stemLines.unshift(events[j].text);
-      j -= 1;
+  const blocks = findOptionBlocks(items);
+  void blocks;
+
+  /** 是不是题目首行：`题号 + 题干开头`。 */
+  const questionStart = (text) => {
+    const m = /^(\d{1,2})\s+(.+)$/.exec(text);
+    if (!m) return null;
+    if (!stemLooksReal(m[2])) return null;
+    return { no: Number(m[1]), stem: m[2] };
+  };
+
+  /**
+   * 预扫：按出现顺序接受**题号递增**的题目起点。
+   *
+   * 为什么不能「看到 `数字 + 空格` 就算题目」：题干里会出现编号列表
+   * （实测 9701 第 16 题的题干里有 `2 NaOH(aq) reacts with NH4C l (aq).`）
+   * ⇒ 必须靠「题号必须比上一个题号大」把它挡掉（它比上一个题号小 ⇒ 挡掉）。
+   */
+  const starts = [];
+  let lastNo = 0;
+  for (let i = 0; i < items.length; i += 1) {
+    const q = questionStart(items[i].text);
+    if (!q || q.no <= lastNo) continue;
+    starts.push({ idx: i, no: q.no, stem: q.stem });
+    lastNo = q.no;
+  }
+
+  const questions = [];
+  for (let k = 0; k < starts.length; k += 1) {
+    const start = starts[k];
+    const nextStart = k + 1 < starts.length ? starts[k + 1].idx : items.length;
+
+    /* 选项块必须落在「本题起点」与「下一题起点」之间 —— 否则会把下一题的选项吞进来
+     * （实测：9701 第 1 题的选项在图上，文本层只有 `A B`）。 */
+    const scoped = findOptionBlocks(items, start.idx + 1, nextStart);
+    const block = scoped.length ? scoped[0] : null;
+
+    const stemLines = [start.stem];
+    let endIdx;
+    if (block) {
+      for (let j = start.idx + 1; j < block.start; j += 1) stemLines.push(items[j].text);
+      endIdx = block.end;
+    } else {
+      for (let j = start.idx + 1; j < nextStart; j += 1) stemLines.push(items[j].text);
+      endIdx = nextStart - 1;
     }
-    let k = i + 1;
-    while (k < events.length && events[k].kind === 'line') {
-      optLines.push(events[k].text);
-      k += 1;
-    }
-    const stem = stemLines.join(' ').trim();
-    const parsed = splitTrailingOptions(optLines.slice(0, 4));
-    const options = parsed ? parsed.options : [];
-    out.push({
-      no: ev.no,
-      page: ev.page,
+    const stem = stemLines.join(' ').replace(/\s+/g, ' ').trim();
+
+    let reason = '';
+    if (!block) reason = 'options-not-in-text-layer';
+    else if (optionsLookMerged(block.options)) reason = 'options-merged-table-cells';
+
+    questions.push({
+      no: String(start.no),
+      page: items[start.idx].page,
       stem,
-      options,
-      ok: options.length === 4,
-      hasFigure: needsFigureNote(stem)
+      options: block ? block.options : [],
+      ok: !!block && !reason,
+      hasFigure: needsFigureNote(stem),
+      reason
     });
   }
-  return out;
+  return questions;
 }
