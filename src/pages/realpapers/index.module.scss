@@ -85,6 +85,5 @@
 .badgeDead { flex: 0 0 auto; padding: 4rpx 10rpx; border-radius: $radius-xs; background: rgba(194, 65, 58, 0.12); font-size: $font-size-xs; color: #c2413a; }
 .badgeUnverified { flex: 0 0 auto; padding: 4rpx 10rpx; border-radius: $radius-xs; background: rgba(161, 98, 7, 0.12); font-size: $font-size-xs; color: #a16207; }
 .excludedWhy { display: block; margin-top: 4rpx; font-size: $font-size-xs; color: $color-text-tertiary; }
-.excludedLink { display: inline-flex; align-items: center; min-height: 44PX; margin-top: 2rpx; font-size: $font-size-xs; color: $color-primary-strong; cursor: pointer; }
 
 .buildNote { display: block; margin-top: $spacing-sm; font-size: $font-size-xs; line-height: $line-height-normal; color: $color-text-tertiary; }

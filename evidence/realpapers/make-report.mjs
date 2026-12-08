@@ -160,6 +160,7 @@ push('| 不内置题干、答案、评分标准 | 是 | 页面只渲染卷名/�
 push('| 不改答题页 / 模考页 / 抽题逻辑 | 是 | 改动文件清单见下，未触碰 `pages/questionBankAnswer`、`pages/mockExam*`、`data/questionBankQuery.ts` |');
 push('| 路由登记只加一行 | 是 | `src/app.config.ts` 增 `pages/realpapers/index`（含两行注释） |');
 push('| 不做下载 / 不抓正文 / 不缓存页面 | 是 | 无下载按钮；核验只读页面文本做包含匹配，原始 HTML 未入库 |');
+push('| 核验不过的一律不链 | 是 | 页面底部「未通过核验」区**只显示文字、不给可点链接**，不留「仍然打开」的后门 |');
 push('| 提交在工作树内，不 push、不开 PR | 是 | 分支 `feat/realpaper-index-20261208`，工作树 `.worktrees/realpaper-index-20261208` |');
 push('');
 push('改动文件：');

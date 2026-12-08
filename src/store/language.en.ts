@@ -1899,7 +1899,6 @@ export const en: Record<LangKey, string> = {
   'rp.badDead': 'Dead link',
   'rp.badUnverified': 'Unverified',
   'rp.httpStatus': 'HTTP {code}',
-  'rp.openAnyway': 'Open anyway (judge for yourself)',
   'rp.useBackup': 'Main link is dead; use the backup',
   'rp.buildNote': 'The index holds links and verification traces only: no question text, no answers, no mark schemes, no downloads.',
   'rp.builtAt': 'Index built {at}; every check writes the HTTP status back.',

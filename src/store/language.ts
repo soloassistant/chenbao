@@ -1989,7 +1989,6 @@ const zh = {
   'rp.badDead': '链接失效',
   'rp.badUnverified': '未核验',
   'rp.httpStatus': 'HTTP {code}',
-  'rp.openAnyway': '仍然打开（自行判断）',
   'rp.useBackup': '主链失效，可用备用链接',
   'rp.buildNote': '索引里只有链接与核验痕迹：不存题干、不存答案、不存评分标准，也没有站内下载。',
   'rp.builtAt': '索引生成于 {at}，每次校验都会回写 HTTP 状态。',

@@ -213,16 +213,9 @@ export default function RealPapersPage() {
                 <Text className={styles.excludedWhy}>
                   {t('rp.httpStatus', { code: p.httpStatus })} · {p.note || p.sourceName}
                 </Text>
-                {!dead ? (
-                  <Text
-                    className={styles.excludedLink}
-                    onClick={() => void open(p.sourceUrl)}
-                    {...pressableProps(openLabel(p))}
-                  >
-                    {t('rp.openAnyway')}
-                  </Text>
-                ) : null}
-                {dead && hasUsableBackup(p) ? <Text className={styles.excludedLink}>{t('rp.useBackup')}</Text> : null}
+                {/* 这里**故意不给可点链接**：用户口径是「核验不过的一律不链」。
+                    单列出来是为了让人知道「这些页面存在但我们不推荐」，不是给一条后门。 */}
+                {dead && hasUsableBackup(p) ? <Text className={styles.excludedWhy}>{t('rp.useBackup')}</Text> : null}
               </View>
             );
           })}
