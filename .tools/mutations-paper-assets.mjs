@@ -49,15 +49,35 @@ export default [
   {
     label: '数据：把映射表里一条的 sha256 改错 ⇒ C5 必须红',
     file: 'src/data/paperAssetMap.json',
-    from: '"sha256": "ec79869627835e4c73a540286e0cb142985fe2597f30a3e8fe876bca9c130d9f"',
-    to: '"sha256": "0000000000000000000000000000000000000000000000000000000000000000"',
+    from:
+      '    "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9709_s26_qp_11.pdf": {\n' +
+      '      "key": "9709_s26_11_qp",\n' +
+      '      "role": "qp",\n' +
+      '      "path": "papers/9709_s26_11_qp/qp.pdf",\n' +
+      '      "bytes": 119163,\n' +
+      '      "sha256": "ec79869627835e4c73a540286e0cb142985fe2597f30a3e8fe876bca9c130d9f",',
+    to:
+      '    "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9709_s26_qp_11.pdf": {\n' +
+      '      "key": "9709_s26_11_qp",\n' +
+      '      "role": "qp",\n' +
+      '      "path": "papers/9709_s26_11_qp/qp.pdf",\n' +
+      '      "bytes": 119163,\n' +
+      '      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",',
     cmd: 'node .tools/verify-paper-assets.mjs'
   },
   {
     label: '数据：把映射表里一条的 path 改漂移 ⇒ C4 必须红',
     file: 'src/data/paperAssetMap.json',
-    from: '"path": "papers/9709_s26_11_qp/qp.pdf"',
-    to: '"path": "papers/9709_s26_11_qp/paper.pdf"',
+    from:
+      '    "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9709_s26_qp_11.pdf": {\n' +
+      '      "key": "9709_s26_11_qp",\n' +
+      '      "role": "qp",\n' +
+      '      "path": "papers/9709_s26_11_qp/qp.pdf",',
+    to:
+      '    "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9709_s26_qp_11.pdf": {\n' +
+      '      "key": "9709_s26_11_qp",\n' +
+      '      "role": "qp",\n' +
+      '      "path": "papers/9709_s26_11_qp/paper.pdf",',
     cmd: 'node .tools/verify-paper-assets.mjs'
   },
   {
