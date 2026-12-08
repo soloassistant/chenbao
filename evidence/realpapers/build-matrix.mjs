@@ -15,14 +15,28 @@ const hub = fs.existsSync(path.join(HERE, 'gaokao-year-links.json'))
   : {};
 
 const TRIED = {
-  gaokao:
-    'GaokaoHub（无答案页：-answer/-daan/-answers 均 404）、jxew.net（只放试题、无答案）、21cnjy/学科网（答案在付费文档）',
-  zhongkao: '中考网（本机不可达）、组卷网（混卷/前端渲染）、21cnjy 资源页（预览无题干）、常州教科研页（只有试题）',
-  igcse: 'Dynamic Papers（QP + MS 页）、PapaCambridge / GCE Guide（本轮未探）',
-  alevel: 'Dynamic Papers（QP + MS 页）、PapaCambridge / GCE Guide（本轮未探）',
-  ap: 'apcentral.collegeboard.org（只有 PDF 列表）、第三方 AP 站（自编练习题，不是真题卷）',
+  gaokao: 'GaokaoHub（无答案页：-answer/-daan/-answers 均 404）、jxew.net（只放试题、无答案）',
+  zhongkao: '21cnjy 资源页（预览无题干/付费）、组卷网（混卷/前端渲染）、常州教科研页（只有试题）',
+  igcse: 'Dynamic Papers（QP + MS 页）',
+  alevel: 'Dynamic Papers（QP + MS 页）',
+  ap: 'apcentral.collegeboard.org（只有 PDF 列表）',
 };
-const TRIED_MS_INTL = 'Dynamic Papers（QP + MS 页）；PapaCambridge / GCE Guide 本轮未探';
+// 每个科目本轮实际探过的卷号（写进 gapReason，避免「12/22/32/42 之一」这种含糊话）
+const paperList = {
+  9231: ['12', '22', '32', '42'],
+  9702: ['42', '22', '12'],
+  9701: ['42', '22', '12'],
+  9700: ['42', '22', '12'],
+  9708: ['42', '32', '22', '12'],
+  '0620': ['42', '22'],
+  '0610': ['42', '22'],
+  '0580': ['42', '22'],
+  '0455': ['22', '42'],
+  '0500': ['12', '22'],
+  '0470': ['12', '42'],
+};
+const UNPROBED = '（本轮未探）';
+const TRIED_MS_INTL = 'Dynamic Papers（QP + MS 页）';
 const gapsFile = path.join(HERE, 'intl-gaps.json');
 const intlGaps = fs.existsSync(gapsFile) ? JSON.parse(fs.readFileSync(gapsFile, 'utf8')).results : [];
 const probedKey = new Set(intlGaps.map((r) => r.key));
@@ -118,11 +132,12 @@ for (const y of years) {
     if (have(sys, y, subject)) continue;
     const key = `${sys}|${subject}|${y}`;
     const probed = probedKey.has(key);
+    const papers = (paperList[code] || ['12']).join('/');
     rows.push([
       sys,
       y,
       subject,
-      `${code}/32 ${sys === 'alevel' ? 'A Level' : 'IGCSE'} Paper`,
+      `${code} ${sys === 'alevel' ? 'A Level' : 'IGCSE'} 试卷（未定卷号）`,
       '未找到',
       'not-found',
       '未找到',
@@ -131,9 +146,9 @@ for (const y of years) {
       'not-found',
       '',
       probed
-        ? `已按 Dynamic Papers 逐卷号探过（${code} 的 12/22/32/42 之一），没有可题级核验的页`
+        ? `已按 Dynamic Papers 探过 ${code} 的 ${papers} 卷号，没有可题级核验的页`
         : '本轮未探（该科目未列入本批探测）',
-      TRIED[sys],
+      probed ? TRIED[sys] : UNPROBED,
       new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
     ]);
   }
@@ -160,7 +175,7 @@ for (const y of years) {
       zkProbed.has(y)
         ? '已打开过该年的具体中考页（21cnjy/组卷网），只给预览图或混卷，判未找到'
         : '本轮未探（该年份没有打开过具体中考页）',
-      TRIED.zhongkao,
+      zkProbed.has(y) ? '21cnjy 资源页（预览无题干）、组卷网（混卷/前端渲染）' : UNPROBED,
       new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
     ]);
   }
