@@ -68,5 +68,29 @@ export default [
     from: "    if (order.status !== 'paid') {\n      return send(res, 409, { error: 'not-paid', status: order.status });\n    }",
     to: "    if (false) {\n      return send(res, 409, { error: 'not-paid', status: order.status });\n    }",
     cmd: 'node .tools/verify-h5pay.mjs'
+  },
+  {
+    // P1-1（2026-12-08）：金额漂移只在「SQL 白名单」这一侧，C3 那条两方比对看不见。
+    label: 'SQL 核销白名单与网关/前端漂移（付 ¥79 却要 8800 才能核销 ⇒ 钱收了权益开不了）',
+    file: '.tools/sql/v9-h5-paid-orders.sql',
+    from: "                      WHEN 'yearly'            THEN 7900",
+    to: "                      WHEN 'yearly'            THEN 8800",
+    cmd: 'node .tools/verify-h5pay.mjs'
+  },
+  {
+    // P2-3（2026-12-08）：503 曾在下单侧被压成 gateway-error。
+    label: '下单把 503 压回 gateway-error（未开通被说成支付服务不可用）',
+    file: 'src/services/h5Pay.ts',
+    from: "    if (res.status === 503) return { state: 'unconfigured', detail: `HTTP ${res.status}` };",
+    to: '',
+    cmd: 'node .tools/verify-h5pay.mjs'
+  },
+  {
+    // P2-3：409 的两义被合并回一个 not-paid。
+    label: '409 合并回 not-paid（老订单用户只看到「拿不到付款凭证」）',
+    file: 'src/services/h5Pay.ts',
+    from: "      return code === 'legacy-order' ? { state: 'legacy-order' } : { state: 'not-paid' };",
+    to: "      return { state: 'not-paid' };",
+    cmd: 'node .tools/verify-h5pay.mjs'
   }
 ];

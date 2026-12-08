@@ -664,6 +664,8 @@ export const en: Record<LangKey, string> = {
   'mine.h5payNeedManual': 'Your payment is recorded (order {orderId}) but activation is not available yet. Send the order number to support to activate it manually — you will not be charged twice.',
   'mine.h5payNeedLoginRetry': 'Your session expired (order {orderId}). Sign in again and return to this page; the membership will be activated automatically.',
   'mine.h5payRejected': 'This payment receipt failed verification (order {orderId}). If you were charged, send the order number to support.',
+  // The other 409: legacy ledger order without owner binding cannot be signed
+  'mine.h5payLegacyOrder': 'This order was created by an older version (order {orderId}) and is not linked to an account, so it cannot be activated automatically. Send the order number to support for manual verification — you will not be charged twice.',
   'common.retry': 'Retry',
   'mine.orderStatusPaid': 'Paid',
   'mine.orderStatusCreated': 'Pending',
@@ -1532,6 +1534,8 @@ export const en: Record<LangKey, string> = {
   'mine.subStatusExpired': 'Expired {n} days ago',
   'mine.subStatusToday': 'Expires today',
   'mine.quotaShort': 'Voice {used}/{quota} this month',
+  // 用量读不到时的状态：不能显示 0/20（那是在断言「一次没用」）
+  'mine.quotaUnknown': 'Unavailable now',
 
   /* ---- Keyboard shortcuts (2026-10-27, desktop H5) ---- */
   'hotkeys.title': 'Keyboard shortcuts',

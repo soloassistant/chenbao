@@ -405,9 +405,14 @@ async function caseGetUsageDegraded() {
   const r = await capture(() => a.main({}));
   ok('DB 查询失败时不抛错（页面不白屏）', !r.threw, errMsg(r));
   ok('失败路径带降级标记 degraded:true', !r.threw && r.value && r.value.degraded === true, json(r.value));
-  ok('失败路径带 ok:false（与成功路径可区分）', !r.threw && r.value && r.value.ok === false, json(r.value));
-  ok('失败路径仍保留免费额度兜底（页面能渲染）',
-    !r.threw && r.value && r.value.voiceQuota === 20 && r.value.collectionQuota === 50, json(r.value));
+  // 2026-12-08（P1-5）：裸业务体的失败**必须带 code**。
+  //   前端解包器（src/services/cloud.ts:761-768）只认 code：缺 code 的失败体会被
+  //   原样当成成功 ⇒ 页面把 DB 故障渲染成「本月 0/20」，与「一次没用」无法区分。
+  ok('失败路径带 code:-1（前端据此判失败，不再当成功）',
+    !r.threw && r.value && r.value.code === -1, json(r.value));
+  ok('失败路径仍保留免费额度兜底（在 data 里，供审计/直连读者）',
+    !r.threw && r.value && r.value.data && r.value.data.voiceQuota === 20 && r.value.data.collectionQuota === 50,
+    json(r.value));
 
   // 成功路径保持原形（不新增字段，不破坏既有调用方）
   const b = boot('getUsage', {
@@ -427,6 +432,8 @@ async function caseGetUsageDegraded() {
   // 静态层：失败分支必须带明确标记
   const code = stripComments(srcOf('getUsage'));
   ok('静态：getUsage 的失败分支带降级标记字段', /degraded/.test(code), '未找到 degraded 标记');
+  ok('静态：失败分支返回带 code:-1 的失败体（不是裸业务体）',
+    /return \{ code: -1, message: 'getUsage failed'/.test(code), '未找到 code:-1 失败体');
 }
 
 /* ================================================================== *

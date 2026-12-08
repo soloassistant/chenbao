@@ -9,7 +9,7 @@
  *   锚点漂移（出现 0 次或多次）= 这条变异**根本没跑** = 静默失去覆盖。
  *   （.tools/mutation-verify.mjs 会把这类 case 判成 ERROR，不会假装通过。）
  *
- * ⚠️ 变异范围纪律：只改 **v12 新迁移** 与 **deleteAccount**。
+ * ⚠️ 变异范围纪律：只改 **新迁移（v12 起）** 与 **deleteAccount**。
  *   v1~v11 是历史迁移，不可改（改了等于伪造已执行的历史）；
  *   它们的幂等缺口由 v12 补救，对应判据在 verify-db-migrations.mjs 的 M16~M19。
  */
@@ -132,6 +132,17 @@ export default [
     file: '.tools/sql/v12-cloud-rls-and-ddl.sql',
     from: 'REVOKE UPDATE, DELETE ON TABLE public.feedback FROM PUBLIC, authenticated;',
     to: '-- REVOKE UPDATE, DELETE ON TABLE public.feedback FROM PUBLIC, authenticated;',
+    cmd: 'node .tools/verify-db-migrations.mjs'
+  },
+  {
+    // P1-2（2026-12-08）：策略在、RLS 没开 = 策略完全不生效。
+    // 这条变异把 v15 的那一句开关注释掉，M11c 必须红。
+    // ⚠️ 锚点带前导换行：v15 的【问题】段引用过同一句（带 `--` 与缩进），
+    //    不带换行的裸串会出现 2 次 ⇒ 变异被判 ERROR（根本没跑）。
+    label: 'admin_actions 不开 RLS（策略仍在但完全失效 ⇒ 任何登录用户可读全部审计行）',
+    file: '.tools/sql/v15-admin-actions-rls.sql',
+    from: '\nALTER TABLE public.admin_actions ENABLE ROW LEVEL SECURITY;',
+    to: '\n-- ALTER TABLE public.admin_actions ENABLE ROW LEVEL SECURITY;',
     cmd: 'node .tools/verify-db-migrations.mjs'
   }
 ];

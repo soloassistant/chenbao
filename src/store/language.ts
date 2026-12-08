@@ -680,6 +680,8 @@ const zh = {
   'mine.h5payNeedManual': '你的付款已记录（订单 {orderId}），但开通服务暂未就绪。请把订单号发给客服人工开通，不会重复扣款。',
   'mine.h5payNeedLoginRetry': '登录状态已失效（订单 {orderId}）。请重新登录后回到本页，权益会自动补开。',
   'mine.h5payRejected': '这笔付款凭证未能通过校验（订单 {orderId}）。如已扣款，请把订单号发给客服核对。',
+  // 409 的另一个含义：老账本订单缺 owner 绑定，签不出凭证（P2-3 之前与「拿不到凭证」合并）
+  'mine.h5payLegacyOrder': '这笔订单是旧版本下的（订单 {orderId}），缺少账号绑定，系统没法自动开通。请把订单号发给客服人工核对，不会重复扣款。',
   'common.retry': '重试',
   'mine.orderStatusPaid': '已支付',
   'mine.orderStatusCreated': '待支付',
@@ -1590,6 +1592,8 @@ const zh = {
   'mine.subStatusExpired': '已过期 {n} 天',
   'mine.subStatusToday': '今天到期',
   'mine.quotaShort': '语音 {used}/{quota} 条',
+  // 用量读不到时显示的状态。不能显示 0/20 —— 那是在替用户断言「一次没用」（P1-5）
+  'mine.quotaUnknown': '暂时未知',
 
   /* ---- 键盘快捷键（2026-10-27，桌面端 H5） ----
      这些 key 由 src/utils/hotkeys.ts 的 HOTKEYS[].labelKey 直接引用，

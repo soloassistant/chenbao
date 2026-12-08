@@ -237,6 +237,12 @@ export interface Usage {
   collectionCount: number;
   /** 收藏额度（-1 表示无限） */
   collectionQuota: number;
+  /**
+   * true = 服务端没给出可信数字（DB 故障 / 降级）。
+   * 页面必须渲染「未知」，**不得**把此时的数量当成真实用量（P1-5：
+   * 曾经把失败体当成功，用户看到「0/20」，与「一次没用」完全一样）。
+   */
+  unknown?: boolean;
 }
 
 /** 对话消息 */

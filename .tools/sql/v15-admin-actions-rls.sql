@@ -1,0 +1,50 @@
+-- v15-admin-actions-rls.sql —— 审计/核销表开启 RLS（2026-12-08，P1-2）
+--
+-- 【问题】
+--   v10-admin-ops.sql:53      CREATE TABLE public.admin_actions
+--   v10-admin-ops.sql:61      REVOKE ALL ... FROM PUBLIC, anon, authenticated
+--   v10-admin-ops.sql:64      GRANT SELECT ... TO authenticated
+--   v10-admin-ops.sql:65      CREATE POLICY admin_actions_admin_select USING (is_app_admin())
+--   v13-admin-console.sql:42-54 又把建表 / 授权 / 策略各写了一遍（幂等重做）
+--   —— 但**全仓没有任何一句**
+--      ALTER TABLE public.admin_actions ENABLE ROW LEVEL SECURITY;
+--
+--   PostgreSQL 的语义：RLS **没开**时策略**完全不生效**。于是那两条
+--   `GRANT SELECT TO authenticated` + `USING (is_app_admin())` 的实际效果是：
+--   任何**已登录**用户都能 `GET /rest/admin_actions?select=*` 读到全部审计行，
+--   里面是 actor（管理员 uid）、target（被操作用户 uid）、payload（订单号 / 金额 /
+--   人工开通原因）。「策略在」不等于「策略生效」，这一句开关才是生效前提。
+--
+-- 【为什么只开 RLS、不重建策略】
+--   策略 admin_actions_admin_select 已在 v10:65 与 v13:52-54 建过（USING is_app_admin()）。
+--   再 CREATE POLICY 同名会报 42710（除非先 DROP）；本文件不重复建，只补那一句开关。
+--   若某个库里连策略都缺（v10 半执行），开启 RLS 后的效果是「除管理员外谁读都返回 0 行」
+--   —— 这是 fail-closed，比"任何登录用户可读全表"正确。
+--
+-- 【幂等】
+--   ALTER TABLE ... ENABLE ROW LEVEL SECURITY 重复执行无副作用。
+--
+-- 【前置】
+--   需要 v10（建表 + 策略）已执行。表不存在时本句会报 undefined_table —— 这是对的，
+--   说明 v10 从未执行过，应先补 v10，而不是在这里偷偷建表。
+--
+-- 【执行后自检】
+--   A) 表的 RLS 已开：
+--      SELECT relname, relrowsecurity FROM pg_class WHERE oid = 'public.admin_actions'::regclass;
+--      期望：relrowsecurity = t
+--   B) 策略仍在（没有被本文件影响）：
+--      SELECT polname, polcmd FROM pg_policy WHERE polrelid = 'public.admin_actions'::regclass;
+--      期望：admin_actions_admin_select / r
+--   C) 生效验证（用**非管理员**登录态）：GET /rest/admin_actions?select=*
+--      期望：[]（0 行）；改前会返回全部审计行
+--
+-- 【回滚】
+--   ALTER TABLE public.admin_actions DISABLE ROW LEVEL SECURITY;
+--   —— 除非是在排查「管理员自己也读不到」的问题，否则不要执行：回滚等于重新公开审计表。
+
+ALTER TABLE public.admin_actions ENABLE ROW LEVEL SECURITY;
+
+-- paid_order_claims 同样在 v10 授了 authenticated SELECT + is_app_admin() 策略，
+-- 但 v12 的 ENABLE 从未在已有库执行（v12 是部分状态）。不补这一句，任何登录用户
+-- 都能读到全部核销行（order_id / owner_id / amount_cents）。
+ALTER TABLE public.paid_order_claims ENABLE ROW LEVEL SECURITY;

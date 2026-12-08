@@ -1020,7 +1020,10 @@
 .wordBookRowMeta {
   flex: 1;
   font-size: $font-size-xs;
-  color: $color-text-tertiary;
+  /* 2026-12-07：卡片底是 #f1efec，不是白；tertiary(#657080) 实测 4.37:1，
+     phone/iPad 均不达 AA。用 secondary token：浅色 6.19:1，深色跟随主题翻亮，
+     不能再写字面色 —— 字面 #5c6675 在深色底上只有 2.61:1。 */
+  color: $color-text-secondary;
   line-height: $line-height-loose;
 }
 
