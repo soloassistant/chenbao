@@ -220,6 +220,8 @@ if (fs.existsSync(gapsPath)) {
   }
   push('探测站点：Dynamic Papers（QP + MS 页）。PapaCambridge / GCE Guide / XtremePapers / Physics & Maths Tutor 本轮未探，矩阵 gapReason 里写「本轮未探」的行就是这些。');
   push('');
+  push('本批 triedSources（逐行见矩阵第 13 列）：A-Level / IGCSE = Dynamic Papers（QP + MS 页）；高考 = GaokaoHub（-answer/-daan/-answers 404）+ jxew.net（只放试题）；中考 = 21cnjy 资源页 / 组卷网（只对 2023/2024 探过，其余行标「本轮未探」）；AP = AP Central（只有 PDF 列表）。');
+  push('');
 }
 
 push('## 六、未核实项（显式，没有用常识补）');
