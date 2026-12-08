@@ -145,7 +145,15 @@ export default function MockExamPage() {
   const paperAnswersRef = useRef<PaperResponses>({});
 
   useEffect(() => {
-    if (isResultView) return; // 成绩单视图不组卷、不计时
+    if (isResultView) {
+      /**
+       * 2026-12-08（五项核查 ②）：进成绩页即**不该再有任何未交卷草稿**。
+       * redirectTo 到 ?view=result 时，路由会先挂一个空参数的瞬时实例（它会建卷并落一份
+       * mock:alevel::: 草稿）—— 这里统一清掉，避免成绩页背后留一份幽灵草稿。
+       */
+      clearMockExamDraft(appStorage());
+      return; // 成绩单视图不组卷、不计时
+    }
     /* 真题模式优先：有 qp 就不碰本地题库（用户没导入题也能开考）。
      * 时长以结构化数据的 durationMin 为准，缺失则 90 分钟
      * （Edexcel 单卷标准时长，PDF 首页写着 Time: 1 hour 30 minutes）。 */
