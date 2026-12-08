@@ -51,6 +51,7 @@ const argv = process.argv.slice(2);
 const outArg = argv.find((a) => a.startsWith('--out='));
 const codesArg = argv.find((a) => a.startsWith('--codes='));
 const concArg = argv.find((a) => a.startsWith('--concurrency='));
+const tasksArg = argv.find((a) => a.startsWith('--tasks='));
 
 const BASE = 'https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/';
 const OUT = outArg ? path.resolve(ROOT, outArg.slice('--out='.length)) : path.join(ROOT, '.tools', 'paper-cache', 'caie-probe.json');
@@ -72,6 +73,28 @@ const DEFAULT_CODES = {
   '9709': 'maths-existing',
   '0580': 'igcse-maths-existing'
 };
+
+/* ── 单实例锁 ──
+ *
+ * 2026-12-08 实测踩过：两个探测进程同时写同一个 JSON，
+ * 落盘文件里出现了「done=2200 却含第 5 个科目的记录」这种自相矛盾的数据，整轮作废。
+ * ⇒ 启动时写锁文件（含 pid），发现已有活着的进程就直接退出。 */
+const LOCK = OUT + '.lock';
+function processAlive(pid) {
+  try { process.kill(pid, 0); return true; } catch { return false; }
+}
+if (fs.existsSync(LOCK)) {
+  let prev = null;
+  try { prev = JSON.parse(fs.readFileSync(LOCK, 'utf8')); } catch { /* 锁坏了 ⇒ 当作没有 */ }
+  if (prev && prev.pid && processAlive(prev.pid)) {
+    console.error(`✗ 已有探测在跑（pid ${prev.pid}，runId ${prev.runId}）—— 不重复启动`);
+    process.exit(3);
+  }
+  console.log(`（发现上次残留的锁 pid ${prev && prev.pid}，进程已不在 ⇒ 接管）`);
+}
+const RUN_ID = new Date().toISOString();
+fs.writeFileSync(LOCK, JSON.stringify({ pid: process.pid, runId: RUN_ID, startedAt: RUN_ID }), 'utf8');
+process.on('exit', () => { try { fs.unlinkSync(LOCK); } catch { /* 已删 */ } });
 
 const CODES = codesArg
   ? Object.fromEntries(
@@ -154,14 +177,14 @@ async function probeWithRetry(url) {
   return { ...last, retries: RETRY_DELAYS.length };
 }
 
-async function run(tasks, onProgress) {
+async function run(list, onProgress) {
   const alive = [];
   const unresolved = [];
   let i = 0;
   let done = 0;
   async function worker() {
-    while (i < tasks.length) {
-      const t = tasks[i++];
+    while (i < list.length) {
+      const t = list[i++];
       const r = await probeWithRetry(t.url);
       const rec = { ...t, status: r.status, type: r.type, len: r.len, magic: r.magic, retries: r.retries };
       const isAlive = (r.status === 200 || r.status === 206) && /pdf/.test(r.type) && r.magic.startsWith('%PDF');
@@ -170,7 +193,7 @@ async function run(tasks, onProgress) {
       done++;
       if (done % 200 === 0) {
         if (onProgress) onProgress({ done, alive, unresolved });
-        console.error(`  进度 ${done}/${tasks.length}`);
+        console.error(`  进度 ${done}/${list.length}`);
       }
     }
   }
@@ -178,34 +201,78 @@ async function run(tasks, onProgress) {
   return { alive, unresolved, done };
 }
 
+/* ── 断点续跑：读已有结果，跳过跑过的 URL ──
+ * 2026-12-08 实测踩过：长跑任务被中断 ⇒ 只在最后写盘 ⇒ 前功尽弃。
+ * 续跑时把 alive/unresolved 的 URL 集合当作「已跑过」。 */
+let alive = [];
+let unresolved = [];
+const doneUrls = new Set();
+if (fs.existsSync(OUT)) {
+  try {
+    const prev = JSON.parse(fs.readFileSync(OUT, 'utf8').replace(/^\uFEFF/, ''));
+    for (const a of prev.alive || []) { alive.push(a); doneUrls.add(a.url); }
+    for (const u of prev.unresolved || []) { unresolved.push(u); doneUrls.add(u.url); }
+    console.log(`续跑：已有 alive ${alive.length} / unresolved ${unresolved.length}（runId ${prev.runId || '?'}）`);
+  } catch (e) {
+    console.log(`（旧结果读不了，${e.message} ⇒ 从头跑）`);
+  }
+}
+
+/* ── 任务组装 ──
+ * 默认：全网格（自包含，换台机器就能跑）。
+ * `--tasks=<file>`：用外部候选清单（单元集来自**上一次实测数据**的并集，
+ *   而不是全网格 33098 个 URL）—— 跑得更快，且单元集是测出来的不是猜的。 */
 const tasks = [];
-for (const [code, subject] of Object.entries(CODES)) {
-  for (const [season, yy] of SEASONS) {
-    for (const unit of UNITS) {
-      for (const role of ['qp', 'ms']) {
-        tasks.push({
-          code, subject, season, yy, unit, role,
-          url: `${BASE}${code}_${season}${yy}_${role}_${unit}.pdf`
-        });
+const seenUrls = new Set();
+function addTask(code, subject, season, yy, unit, role) {
+  const url = `${BASE}${code}_${season}${yy}_${role}_${unit}.pdf`;
+  if (seenUrls.has(url)) return;
+  seenUrls.add(url);
+  tasks.push({ code, subject, season, yy, unit, role, url });
+}
+if (tasksArg) {
+  const spec = JSON.parse(fs.readFileSync(path.resolve(ROOT, tasksArg.slice('--tasks='.length)), 'utf8').replace(/^\uFEFF/, ''));
+  for (const code of spec.codes) {
+    const subject = DEFAULT_CODES[code] || code;
+    for (const [season, yy] of spec.seasons) {
+      for (const unit of (spec.unitsByCode && spec.unitsByCode[code]) || UNITS) {
+        for (const role of ['qp', 'ms']) addTask(code, subject, season, yy, unit, role);
+      }
+    }
+    /* 发现轮：全单元 × 一个考季（兜住「某单元在旧一轮全被 504 淹没」） */
+    if (spec.discovery && spec.discovery[code]) {
+      for (const unit of spec.discovery[code]) {
+        for (const role of ['qp', 'ms']) addTask(code, subject, 's', 26, unit, role);
+      }
+    }
+  }
+} else {
+  for (const [code, subject] of Object.entries(CODES)) {
+    for (const [season, yy] of SEASONS) {
+      for (const unit of UNITS) {
+        for (const role of ['qp', 'ms']) addTask(code, subject, season, yy, unit, role);
       }
     }
   }
 }
 
-console.log(`待探测 ${tasks.length} 个 URL（并发 ${CONC}，超时 ${TIMEOUT_MS}ms，不确定状态最多重试 ${RETRY_DELAYS.length} 次）…`);
+const todo = tasks.filter((t) => !doneUrls.has(t.url));
+console.log(`待探测 ${todo.length} 个 URL（总计 ${tasks.length}，已跑 ${tasks.length - todo.length}；并发 ${CONC}，超时 ${TIMEOUT_MS}ms，不确定状态最多重试 ${RETRY_DELAYS.length} 次）…`);
 const t0 = Date.now();
 /* 增量落盘：每 200 条写一次（只在最后写 ⇒ 中断全丢，本轮踩过）。 */
-const flush = (done, alive, unresolved) => {
+const flush = (done, a, u) => {
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(
     OUT,
-    JSON.stringify({ probedAt: new Date().toISOString(), total: tasks.length, done, alive, unresolved }, null, 1),
+    JSON.stringify({ runId: RUN_ID, updatedAt: new Date().toISOString(), total: tasks.length, done, alive: a, unresolved: u }, null, 1),
     'utf8'
   );
 };
-const { alive, unresolved } = await run(tasks, ({ done, alive: a, unresolved: u }) => {
+const r4 = await run(todo, ({ done, alive: a, unresolved: u }) => {
   flush(done, a, u);
 });
+alive = r4.alive;
+unresolved = r4.unresolved;
 flush(tasks.length, alive, unresolved);
 console.log(`探测完成：${((Date.now() - t0) / 1000).toFixed(0)}s，命中 ${alive.length} / ${tasks.length}`);
 console.log(`不确定（重试后仍失败，不进索引）：${unresolved.length}`);
