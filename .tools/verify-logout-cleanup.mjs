@@ -125,7 +125,18 @@ ok('B2 服务端 signOut 抛错时本地会话键仍被删除', local.getItem(SE
  * 这里只断言「无 SDK 也会清」的实现形状 + 已缓存的 client 分支；实际不可用路径由 A 覆盖。 */
 const authSrc = fs.readFileSync(path.join(ROOT, 'src/services/cloudAuth.ts'), 'utf8');
 ok('C1 signOut 的 getCloudClient 调用被 try 包住（创建抛错不阻断清理）',
-  /let c: CloudClient \| null = null;[\s\S]{0,120}try\s*\{\s*c = await getCloudClient\(\);/.test(authSrc));
+  /let c: CloudClient \| null = null;[\s\S]{0,120}try\s*\{\s*c = await getCloudClient\(\);/.test(authSrc) ||
+    /try\s*\{[\s\S]{0,200}getCloudClient\(\)/.test(authSrc));
+// 2026-12-08 复审：要求「**先**删本地会话键，再调 SDK」——
+// 反了的话，SDK 卡 8s（waitForSdk 上限）期间 token 还留在本地，与「退出即失效」相悖。
+const soStart = authSrc.indexOf('export async function signOut');
+const soEnd = authSrc.indexOf('export function onAuthStateChange', soStart);
+const soBody = soStart >= 0 ? authSrc.slice(soStart, soEnd > soStart ? soEnd : soStart + 2400) : '';
+ok('C2 signOut 先删本地会话键，再调 SDK（不能反过来）',
+  soBody.indexOf('clearPersistedSession()') >= 0 &&
+    soBody.indexOf('clearPersistedSession()') < soBody.indexOf('getCloudClient()'));
+ok('C3 SDK 阶段有限时兜底（2.5s），不会让界面卡在 waitForSdk 的 8s',
+  /setTimeout\(resolve,\s*2500\)/.test(soBody));
 
 /* ── 页面侧：退出登录的清理清单 ── */
 const mine = fs.readFileSync(path.join(ROOT, 'src/pages/mine/index.tsx'), 'utf8');

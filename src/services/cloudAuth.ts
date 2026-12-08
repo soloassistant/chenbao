@@ -735,32 +735,40 @@ export async function requestPasswordResetByPhone(
  * **直接返回**，本地 `workbuddy-cloud.session.<key>` 原样留着；界面回到登录页，
  * 但 token 还在，下次 SDK 可用时可能自动登录（审计 signOut 分支实测）。
  *
- * 现在无论 SDK 是否可用、signOut 是否抛错，都**本地兜底清会话键**；
- * 并广播给其它标签页（P2-3：A 标签退出，B 标签立即盖墙）。
- * 顺序：先让 SDK 发请求（它要从存储读 refresh token），再无条件清本地。
+ * 现在：**先**删本地会话键（安全优先：SDK 再慢也不能让 token 多留一秒），
+ * 再尽力调 SDK 做服务端注销，最后再删一次并广播其它标签页（P2-3）。
+ * SDK 阶段限时 2.5s：`waitForSdk` 在脚本没加载时要轮询 8s，
+ * 那 8s 里界面会卡在「已点退出但没反应」——超出预期的等待比注销失败更糟。
  */
 export async function signOut(): Promise<void> {
-  // 连 SDK 的创建都要 try：createWorkBuddyCloud 在脚本半加载时可能直接抛，
-  // 抛出去会让调用方的 catch 接管，而**本地兜底清理就永远不执行**了。
-  let c: CloudClient | null = null;
-  try {
-    c = await getCloudClient();
-  } catch {
-    c = null;
-  }
-  try {
-    if (c) await c.auth.signOut();
-  } catch {
-    /* 登出失败不阻塞：下面照样清本地，调用方会重新走门禁 */
-  }
   if (H5) {
     try {
-      const removed = clearPersistedSession();
-      if (removed) console.info('[cloudAuth] signOut: 已兜底清除本地会话键');
+      clearPersistedSession();
     } catch {
       /* ignore */
     }
     clearEphemeralMark();
+  }
+  await Promise.race([
+    (async () => {
+      try {
+        const c = await getCloudClient();
+        if (c) await c.auth.signOut();
+      } catch {
+        /* 登出失败不阻塞：本地已经清干净，调用方会重新走门禁 */
+      }
+    })(),
+    // 兜底时限：到点就继续，SDK 的请求若还在飞就让它自生自灭（不会回写本地会话）
+    new Promise<void>((resolve) => {
+      setTimeout(resolve, 2500);
+    })
+  ]);
+  if (H5) {
+    try {
+      clearPersistedSession();
+    } catch {
+      /* ignore */
+    }
     notifyAuthChange('signout');
   }
 }
