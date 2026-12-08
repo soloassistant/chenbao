@@ -1,4 +1,4 @@
-/**
+﻿/**
  * 英文词典（从 store/language.ts 拆出，2026-11-19）。
  * 中英双语在同一文件里约 75KB gzip，其中一半英文；绝大多数用户用中文，却要为英文付首屏字节。
  * 这里改为**动态 import**，只有切到英文（或上次选英文）时才加载。
@@ -2128,6 +2128,10 @@ export const en: Record<LangKey, string> = {
   'trade.rrGradeHint': 'Grade by reward/risk: A ≥ 3, B ≥ 2, C ≥ 1, D < 1. Higher means more reward per unit of risk.',
   'trade.calcRR': 'Risk-reward',
   'trade.needSl': 'Enter stop loss first',
+  'trade.needEntry': 'Enter entry price first',
+  'trade.needTarget': 'Enter target price first',
+  'trade.slEqualsEntry': 'Stop loss cannot equal entry',
+  'trade.invalidPrice': 'Price must be greater than 0',
   'trade.sizingRisk': 'Risk % of equity',
   'trade.sizingDist': 'Stop distance (pips)',
   'trade.sizingResult': 'Suggested lots',

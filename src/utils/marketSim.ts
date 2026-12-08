@@ -1,4 +1,4 @@
-/**
+﻿/**
  * marketSim.ts —— 黄金/外汇**模拟行情**引擎（纯函数 + 独立模块）。
  *
  * 定位：给 pages/trade 的专业交易终端页提供一套**可脱离页面单测**的行情与
@@ -35,6 +35,13 @@ export interface SymbolDef {
   nameZh: string;
   nameEn: string;
   category: 'gold' | 'forex';
+  /**
+   * 基准货币 / 报价货币（2026-12-08）：折算与名义价值**只认这两个字段**，
+   * 不再用 `symbol.startsWith('USD')` 猜 —— 那个判据把 USDJPY 当成「报价是 USD」，
+   * 方向正好反了（详见 pipValueUsd 的注释）。
+   */
+  baseCurrency: string;
+  quoteCurrency: string;
   /** 合约规模：XAUUSD 100 盎司/手；外汇 100000 基准货币/手 */
   contractSize: number;
   /** 初始锚定价（也是「现在」的现货价起点） */
@@ -130,6 +137,8 @@ export const SYMBOLS: SymbolDef[] = [
     nameZh: '现货黄金',
     nameEn: 'Gold Spot',
     category: 'gold',
+    baseCurrency: 'XAU',
+    quoteCurrency: 'USD',
     contractSize: 100,
     basePrice: 4120.5,
     digits: 2,
@@ -141,6 +150,8 @@ export const SYMBOLS: SymbolDef[] = [
     nameZh: '欧元/美元',
     nameEn: 'EUR/USD',
     category: 'forex',
+    baseCurrency: 'EUR',
+    quoteCurrency: 'USD',
     contractSize: 100000,
     basePrice: 1.13384,
     digits: 5,
@@ -152,6 +163,8 @@ export const SYMBOLS: SymbolDef[] = [
     nameZh: '英镑/美元',
     nameEn: 'GBP/USD',
     category: 'forex',
+    baseCurrency: 'GBP',
+    quoteCurrency: 'USD',
     contractSize: 100000,
     basePrice: 1.33915,
     digits: 5,
@@ -163,6 +176,8 @@ export const SYMBOLS: SymbolDef[] = [
     nameZh: '美元/日元',
     nameEn: 'USD/JPY',
     category: 'forex',
+    baseCurrency: 'USD',
+    quoteCurrency: 'JPY',
     contractSize: 100000,
     basePrice: 157.03,
     digits: 3,
@@ -174,6 +189,8 @@ export const SYMBOLS: SymbolDef[] = [
     nameZh: '澳元/美元',
     nameEn: 'AUD/USD',
     category: 'forex',
+    baseCurrency: 'AUD',
+    quoteCurrency: 'USD',
     contractSize: 100000,
     basePrice: 0.6475,
     digits: 5,
@@ -185,6 +202,8 @@ export const SYMBOLS: SymbolDef[] = [
     nameZh: '美元/离岸人民币',
     nameEn: 'USD/CNH',
     category: 'forex',
+    baseCurrency: 'USD',
+    quoteCurrency: 'CNH',
     contractSize: 100000,
     basePrice: 7.0875,
     digits: 4,
@@ -207,9 +226,9 @@ export function tfMs(tf: Timeframe): number {
 
 /** 名义价值（USD，近似：USD 计价直乘，USD 为基准的按现货折算） */
 export function notionalUsd(def: SymbolDef, lots: number, price: number): number {
-  // XAUUSD / *USD 报价：名义 = 手数 × 合约 × 价
-  // USDJPY / USDCNH（USD 为基准）：名义 = 手数 × 合约 × 价 ÷ 价 = 手数 × 合约（USD）
-  if (def.symbol.startsWith('USD')) return lots * def.contractSize;
+  // *USD 报价：名义 = 手数 × 合约 × 价
+  // USD 为基准（USDJPY / USDCNH）：名义 = 手数 × 合约 × 价 ÷ 价 = 手数 × 合约（USD）
+  if (def.baseCurrency === 'USD') return lots * def.contractSize;
   return lots * def.contractSize * price;
 }
 
@@ -220,21 +239,73 @@ export function feeOf(def: SymbolDef, lots: number, price: number): number {
   return notionalUsd(def, lots, price) * FEE_RATE;
 }
 
-/** 每点价值：1 个 pip × 1 手，折 USD */
+/**
+ * 每点价值：1 个 pip × 1 手，折 USD。
+ *
+ * ★ 2026-12-08（Bunny 五项核查 ①）：改前用 `symbol.startsWith('USD')` 判「报价货币是 USD」，
+ *   恰好判反 —— 只命中 USDJPY/USDCNH（USD 是**基准**），于是 XAUUSD/EURUSD 走去 `perLot / price`：
+ *   1 手 XAUUSD 100 点算出 +0.24 USD（应为 1000），仓位建议算出 ~4100 手（应为 1.00）。
+ *   现在按**报价货币**判：quote=USD（*USD）直接就是 USD；quote 非 USD（USDJPY/USDCNH）除以现货。
+ *
+ * 价格非正时返回 NaN（调用方据此出「—」，不拿 0 做除数算出 Infinity）。
+ */
 export function pipValueUsd(def: SymbolDef, price: number): number {
   const perLot = def.contractSize * def.pipSize;
-  if (def.symbol.startsWith('USD')) {
-    // 报价货币是 USD（XAUUSD、*USD）→ 直接是 USD
-    return perLot;
-  }
-  // USD 为基准（USDJPY/USDCNH）→ 盈亏以报价货币计，除以现货折 USD
+  if (def.quoteCurrency === 'USD') return perLot;
+  if (!(price > 0)) return NaN;
   return perLot / price;
 }
 
-/** 把「报价货币计价的盈亏」折成 USD */
+/**
+ * 把「报价货币计价的盈亏」折成 USD。
+ * 与 pipValueUsd 同一口径：quote=USD 原样，否则按现货折算（USD 为基准时才成立）。
+ */
 export function toUsd(def: SymbolDef, quoteAmount: number, spot: number): number {
-  if (def.symbol.startsWith('USD')) return quoteAmount; // 报价货币即 USD（XAUUSD、*USD）
-  return quoteAmount / spot; // USDJPY/USDCNH：盈亏在 JPY/CNH，除以现货
+  if (def.quoteCurrency === 'USD') return quoteAmount;
+  if (!(spot > 0)) return NaN;
+  return quoteAmount / spot;
+}
+
+/** 计算器输入问题（2026-12-08）：非法价格 / 缺项 / 止损=开仓，各给各的文案 */
+export type PriceIssue = 'invalid-price' | 'need-entry' | 'need-target' | 'need-sl' | 'sl-equals-entry';
+
+/** 任一「已填」价格 <= 0 即非法（0 会让点数/盈亏算出无意义的大数，且旧版完全无提示） */
+export function hasInvalidPrice(entry: number, target: number, sl: number): boolean {
+  return [entry, target, sl].some((n) => Number.isFinite(n) && n <= 0);
+}
+
+/**
+ * 风险回报比的唯一判定处（页面只负责把 issue 映射成文案）。
+ * 返回 rr=null 时 issue 一定非空 —— 页面不得再用「需先填止损价」一句话兜掉所有情况。
+ */
+export function riskRewardOf(
+  entry: number,
+  target: number,
+  sl: number
+): { rr: number | null; issue: PriceIssue | null } {
+  if (hasInvalidPrice(entry, target, sl)) return { rr: null, issue: 'invalid-price' };
+  if (!Number.isFinite(entry)) return { rr: null, issue: 'need-entry' };
+  if (!Number.isFinite(target)) return { rr: null, issue: 'need-target' };
+  if (!Number.isFinite(sl)) return { rr: null, issue: 'need-sl' };
+  const risk = Math.abs(entry - sl);
+  if (risk <= 1e-12) return { rr: null, issue: 'sl-equals-entry' };
+  return { rr: Math.abs(target - entry) / risk, issue: null };
+}
+
+/** 计算器盈亏（USD）：价格非法/缺失时返回 null，由页面显示「—」 */
+export function calcPnlUsd(
+  def: SymbolDef,
+  side: Side,
+  entry: number,
+  target: number,
+  lots: number,
+  spot: number
+): number | null {
+  if (hasInvalidPrice(entry, target, Number.NaN)) return null;
+  if (!Number.isFinite(entry) || !Number.isFinite(target)) return null;
+  const pips = ((target - entry) / def.pipSize) * (side === 'buy' ? 1 : -1);
+  const value = pips * pipValueUsd(def, spot) * lots;
+  return Number.isFinite(value) ? value : null;
 }
 
 /** 持仓浮动盈亏（USD） */

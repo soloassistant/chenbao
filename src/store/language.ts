@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+﻿import { useCallback } from 'react';
 import { create } from 'zustand';
 import Taro from '@tarojs/taro';
 import { setRuntimeLang } from '../utils/langRuntime';
@@ -2230,6 +2230,11 @@ const zh = {
   'trade.calcRR': '风险回报比',
   'trade.rrGradeHint': '评级按风险回报比：A ≥ 3、B ≥ 2、C ≥ 1、D < 1；比值越高，目标收益相对止损空间越大。',
   'trade.needSl': '需先填止损价',
+  // 2026-12-08（五项核查 ①）：RR 的缺项/非法值各有各的原因，不能都用「需先填止损价」兜
+  'trade.needEntry': '需先填开仓价',
+  'trade.needTarget': '需先填目标价',
+  'trade.slEqualsEntry': '止损价不能等于开仓价',
+  'trade.invalidPrice': '价格必须大于 0',
   'trade.sizingRisk': '可亏净值 %',
   'trade.sizingDist': '止损距离（点）',
   'trade.sizingResult': '建议手数',

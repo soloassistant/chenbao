@@ -1,4 +1,4 @@
-/**
+﻿/**
  * pages/trade —— 行情与测算（黄金/外汇，模拟行情）。
  *
  * 定位与边界（诚实性铁律）：
@@ -32,10 +32,13 @@ import {
   boll,
   closesOf,
   convertCurrency,
+  calcPnlUsd,
   createEngine,
   equityOf,
+  hasInvalidPrice,
   macd,
   pipValueUsd,
+  riskRewardOf,
   reanchorSeries,
   rsi,
   sma,
@@ -918,23 +921,42 @@ function TradePage() {
   const calcTargetN = Number.parseFloat(calcTarget);
   const calcSlN = Number.parseFloat(calcSl);
   const calcLotsN = Number.parseFloat(calcLots) || 0;
-  const calcPoints = !Number.isNaN(calcEntryN) && !Number.isNaN(calcTargetN)
-    ? Math.abs(calcTargetN - calcEntryN) / selDef.pipSize
-    : null;
-  const calcPnl = calcPoints !== null
-    ? ((calcTargetN - calcEntryN) / selDef.pipSize) * (calcDir === 'buy' ? 1 : -1) * estPipValue * calcLotsN
-    : null;
-  const calcRR =
-    !Number.isNaN(calcEntryN) && !Number.isNaN(calcTargetN) && !Number.isNaN(calcSlN) && Math.abs(calcEntryN - calcSlN) > 1e-12
-      ? Math.abs(calcTargetN - calcEntryN) / Math.abs(calcEntryN - calcSlN)
+  /**
+   * 2026-12-08（五项核查 ①）：0/负价格不再「照算」—— 旧版拿 0 当开仓价会算出天量点数/盈亏，
+   * 页面一句提示都没有。现在非法价格先拦下（点数/盈亏显示「—」），并给出明确原因。
+   */
+  const calcInvalidPrice = hasInvalidPrice(calcEntryN, calcTargetN, calcSlN);
+  const calcPoints =
+    !calcInvalidPrice && Number.isFinite(calcEntryN) && Number.isFinite(calcTargetN)
+      ? Math.abs(calcTargetN - calcEntryN) / selDef.pipSize
       : null;
+  const calcPnl = calcInvalidPrice
+    ? null
+    : calcPnlUsd(selDef, calcDir, calcEntryN, calcTargetN, calcLotsN, spot);
+  /**
+   * 风险回报比：判定收口到 riskRewardOf（页面只做文案映射）。
+   * 旧版把「止损=开仓」「缺目标价」都兜成「需先填止损价」—— 同一句话指错两个原因。
+   */
+  const { rr: calcRR, issue: calcRrIssue } = riskRewardOf(calcEntryN, calcTargetN, calcSlN);
   const calcGrade = calcRR === null ? null : calcRR >= 3 ? 'A' : calcRR >= 2 ? 'B' : calcRR >= 1 ? 'C' : 'D';
+  const calcRrText =
+    calcRR !== null
+      ? `${calcRR.toFixed(2)} ${calcGrade}`
+      : calcRrIssue === 'invalid-price'
+        ? t('trade.invalidPrice')
+        : calcRrIssue === 'need-entry'
+          ? t('trade.needEntry')
+          : calcRrIssue === 'need-target'
+            ? t('trade.needTarget')
+            : calcRrIssue === 'sl-equals-entry'
+              ? t('trade.slEqualsEntry')
+              : t('trade.needSl');
 
   // 仓位风控：反推建议手数
   const riskN = Number.parseFloat(riskPct) || 0;
   const slPipsN = Number.parseFloat(slPips) || 0;
   const suggestLots =
-    riskN > 0 && slPipsN > 0
+    riskN > 0 && slPipsN > 0 && Number.isFinite(estPipValue) && estPipValue > 0
       ? Math.max(0.01, Math.floor(((equity * riskN) / 100 / (slPipsN * estPipValue)) * 100) / 100)
       : null;
 
@@ -1244,9 +1266,11 @@ function TradePage() {
               </View>
               <View className={styles.resItem}>
                 <Text className={styles.resLabel}>{t('trade.calcRR')}</Text>
-                <Text className={styles.resValue}>{calcRR === null ? t('trade.needSl') : `${calcRR.toFixed(2)} ${calcGrade}`}</Text>
+                <Text className={styles.resValue}>{calcRrText}</Text>
               </View>
             </View>
+            {/* 2026-12-08（五项核查 ①）：非法价格（0/负数）不再静默照算 */}
+            {calcInvalidPrice ? <Text className={styles.calcWarn}>{t('trade.invalidPrice')}</Text> : null}
             {/* 2026-11-23：A/B/C/D 不能只给字母 —— 阈值不写，用户不知道 D 是「差」还是「不同口径」 */}
             {calcRR !== null ? <Text className={styles.rrHint}>{t('trade.rrGradeHint')}</Text> : null}
           </View>
