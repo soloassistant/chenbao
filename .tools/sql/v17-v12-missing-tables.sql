@@ -256,7 +256,7 @@ SELECT
 CREATE TABLE IF NOT EXISTS public.support_tickets (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   ticket_no text NOT NULL UNIQUE,
-  owner_id text NOT NULL DEFAULT auth.uid(),
+  owner_id text NOT NULL DEFAULT auth.uid()::text,
   request_type text NOT NULL DEFAULT 'delete_cloud_records' CHECK (request_type IN ('delete_cloud_records')),
   user_ref text NOT NULL DEFAULT '',
   local_deleted_at timestamptz,
@@ -296,7 +296,7 @@ CREATE INDEX IF NOT EXISTS support_tickets_owner_created_idx
 -- ---------- 2.1 ~ 2.3 建表（v12:486-531） ----------
 CREATE TABLE IF NOT EXISTS public.student_profiles (
   id             UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
-  owner_id       TEXT        NOT NULL DEFAULT auth.uid(),
+  owner_id       TEXT        NOT NULL DEFAULT auth.uid()::text,
   grade          TEXT,
   system         TEXT,
   goal           TEXT,
@@ -312,7 +312,7 @@ CREATE TABLE IF NOT EXISTS public.student_profiles (
 
 CREATE TABLE IF NOT EXISTS public.student_sessions (
   id            UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
-  owner_id      TEXT        NOT NULL DEFAULT auth.uid(),
+  owner_id      TEXT        NOT NULL DEFAULT auth.uid()::text,
   course_title  TEXT        NOT NULL DEFAULT '未命名课程',
   subject       TEXT,
   grade         TEXT,
@@ -330,7 +330,7 @@ CREATE TABLE IF NOT EXISTS public.student_sessions (
 
 CREATE TABLE IF NOT EXISTS public.student_facts (
   id         UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
-  owner_id   TEXT        NOT NULL DEFAULT auth.uid(),
+  owner_id   TEXT        NOT NULL DEFAULT auth.uid()::text,
   kind       TEXT        NOT NULL DEFAULT 'context',
   content    TEXT        NOT NULL,
   subject    TEXT,
