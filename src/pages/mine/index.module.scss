@@ -191,6 +191,62 @@
   border: 2rpx solid rgba(255, 255, 255, 0.22);
 }
 
+/* ========== 7 天试用（v10，2026-12-03） ==========
+   放在深色 .subCard 内 → 文字必须走白色系；按钮白底品牌色字沿用 .subButton 的 5.26:1 口径。 */
+.trialBlock {
+  margin-top: $spacing-md;
+  margin-bottom: $spacing-md;
+  padding: $spacing-md;
+  border-radius: $radius-md;
+  background: rgba(0, 0, 0, 0.18);
+  border: 2rpx solid rgba(255, 255, 255, 0.22);
+}
+
+.trialTitle {
+  display: block;
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: $color-text-white;
+}
+
+.trialDesc {
+  display: block;
+  margin-top: $spacing-xs;
+  font-size: $font-size-xs;
+  color: rgba(255, 255, 255, 0.86);
+  line-height: $line-height-normal;
+}
+
+.trialBtn {
+  @include hit-expand-min(44PX);
+  display: inline-block;
+  margin-top: $spacing-sm;
+  padding: 0 $spacing-lg;
+  height: 40px;
+  line-height: 40px;
+  border-radius: $radius-button;
+  background: $color-text-white;
+  /* 2026-12-04：背景是固定白，文字就不能跟 --brand-strong 走 ——
+     深色主题下该变量是浅桃色 rgb(255,181,154)，白底上只有 1.7:1。
+     固定用深品牌色，任何主题压白底都 ≥5:1。 */
+  /* 变量本身就是 var(--dm-brand-strong)，深色下会翻成浅桃；这里必须用字面色。 */
+  color: #c7371a;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+}
+
+.trialBtnBusy {
+  opacity: 0.6;
+}
+
+.trialMsg {
+  display: block;
+  margin-top: $spacing-xs;
+  font-size: $font-size-xs;
+  color: rgba(255, 255, 255, 0.92);
+  line-height: $line-height-normal;
+}
+
 .renewHead {
   display: flex;
   align-items: center;
@@ -596,6 +652,35 @@
   font-size: $font-size-md;
   color: var(--brand-strong, $color-secondary-strong); // 5.26:1（原 --brand-deep #e85d2a 仅 3.48:1）
   font-weight: $font-weight-medium;
+}
+
+/* 「最近登录」收起态那一行的摘要（2026-11-29）。
+   为什么单独一个类：.rowLabel 是 flex-shrink: 0 —— 摘要可能很长
+   （降级文案「暂时取不到登录记录」/ 英文 "Sign-in records are temporarily unavailable"），
+   不给它 flex: 1 + min-width: 0 的话，它会把行撑破卡片、把箭头挤出去。
+   text-align: right ⇒ 摘要贴着右侧的箭头（与本页其它「左标签 / 右取值」的行一致）。 */
+.sessionSummary {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+  font-size: $font-size-md;
+  color: $color-text-secondary;
+}
+
+/* 「最近登录」区块里的动作链接（重试 / 清除这些记录）。
+   命中区必须 ≥44PX：改前是纯文字链接，实测命中区只有 30.3×17px（320 视口）
+   / 35~37×20px（375/390/1280），低于 44 的触控下限（.tools/verify-touch-target.mjs 判红）。
+   口径与题库 chip 一致（.tools/verify-interaction-fixes.mjs 的 M68）：
+   用**实尺寸 44PX**，**不用** hit-expand 透明外扩 ——
+   透明外扩会把命中区扩到卡片边界 / 相邻行上，点侧边会命中隔壁（M68c 就是守这条）。 */
+.sessionLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44PX;
+  min-width: 44PX;
+  font-size: $font-size-md;
+  font-weight: $font-weight-medium;
+  color: var(--brand-strong, $color-secondary-strong); // 与 .linkText 同色
 }
 
 .dangerText {

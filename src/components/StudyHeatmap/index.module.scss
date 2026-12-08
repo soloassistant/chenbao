@@ -1,0 +1,89 @@
+@use '@/styles/variables.scss' as *;
+
+/* 练习热力图（2026-12-03）
+   颜色全部走 $color-* 与主色 rgba：$color-bg-hover / $color-card-border 在深色下是 var(--dm-*)，
+   会自动跟随主题；主色档位用 alpha 叠在卡片底色上，深色下也不会糊成一块。 */
+.wrap {
+  margin-bottom: $spacing-md;
+  padding: $spacing-md;
+  background: $color-bg-card;
+  border: 1rpx solid $color-card-border;
+  border-radius: $radius-lg;
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: $spacing-sm;
+}
+
+.title {
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.meta {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.grid {
+  display: flex;
+  gap: 8rpx;
+}
+
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+/* 32rpx：16 列 × 32 + 15 × 8 = 632rpx，正好填满卡片内容宽（654rpx），右侧不留大块空白 */
+.cell {
+  width: 32rpx;
+  height: 32rpx;
+  border-radius: 6rpx;
+  background: $color-bg-hover;
+}
+
+/* 未来日期：不画。虚线在浅底上会被读成「那天没练」，留空反而最准确 */
+.cellFuture {
+  background: transparent;
+}
+
+.lv0 { background: $color-bg-hover; }
+/* 色阶比第一版更实：0.22 在浅底上几乎看不出深浅差别 */
+.lv1 { background: rgba(199, 55, 26, 0.32); }
+.lv2 { background: rgba(199, 55, 26, 0.55); }
+.lv3 { background: rgba(199, 55, 26, 0.78); }
+.lv4 { background: $color-primary-strong; }
+
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: $spacing-sm;
+}
+
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+}
+
+/* 图例用小块：跟网格同尺寸会喧宾夺主 */
+.legendCell {
+  width: 22rpx;
+  height: 22rpx;
+  border-radius: 4rpx;
+  background: $color-bg-hover;
+}
+
+.empty {
+  display: block;
+  margin-top: $spacing-xs;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}

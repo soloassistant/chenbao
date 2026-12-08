@@ -25,20 +25,27 @@ export function FlowNextSteps({
   from,
   avoidFab,
   params,
+  compact,
 }: {
   from: string;
   avoidFab?: boolean;
   params?: Record<string, string>;
+  /** 2026-12-04：收成一行 chips，去掉标题/说明/逐行列表（晨报页不再用目录块压内容）。 */
+  compact?: boolean;
 }) {
   const t = useT();
   const steps: FlowStep[] = flowNextSteps(from);
   if (steps.length === 0) return null;
 
   return (
-    <View className={classnames(styles.block, avoidFab && styles.blockFabSafe)}>
-      <Text className={styles.title}>{t('flow.nextTitle')}</Text>
-      <Text className={styles.hint}>{t('flow.nextHint')}</Text>
-      <View className={styles.list}>
+    <View className={classnames(styles.block, compact && styles.blockCompact, avoidFab && styles.blockFabSafe)}>
+      {!compact ? (
+        <>
+          <Text className={styles.title}>{t('flow.nextTitle')}</Text>
+          <Text className={styles.hint}>{t('flow.nextHint')}</Text>
+        </>
+      ) : null}
+      <View className={classnames(styles.list, compact && styles.listCompact)}>
         {steps.map((node) => (
           <View
             key={node.id}
@@ -47,7 +54,7 @@ export function FlowNextSteps({
             onClick={() => openFlowNode(node, params)}
           >
             <Text className={styles.rowTitle}>{t(node.titleKey as LangKey)}</Text>
-            <Text className={styles.rowGo}>›</Text>
+            {compact ? null : <Text className={styles.rowGo}>›</Text>}
           </View>
         ))}
       </View>

@@ -13,10 +13,15 @@ export default [
     // 守「情报被 hasContent 吃掉」：去掉 hasIntel，pure-intel 用户重新看到空态卡
     // 锚点 2026-10-24 二次校正：并行会话把 hasContent 压行 + optional chaining 空值保护后，
     // 旧锚点（briefing.digest.length > 0 || hasIntel）命中 0 次 → 框架判 ERROR。
+    // 锚点 2026-12-02 第三次校正：比价批次给 hasContent 加了 `|| hasPriceAlerts`
+    //   （降价提醒也算「今天有内容」⇒ 有提醒没有日程的用户不再落进空态），
+    //   末行随之变成 `... || hasIntel || hasPriceAlerts);` ⇒ 旧锚点再次命中 0 次。
+    //   本仓这类「锚点漂移」**只有 CI 的变异自检抓得到**（本地 verify:all 不含变异集），
+    //   症状是 CI 步骤「断言判别力元验证（变异测试）」红而代码本身没问题。
     label: 'hasContent 不再统计情报（有情报却显示「今天还没有安排」）',
     file: 'src/pages/briefing/index.tsx',
-    from: '(briefing.digest?.length ?? 0) > 0 || hasIntel);',
-    to: '(briefing.digest?.length ?? 0) > 0);',
+    from: '(briefing.digest?.length ?? 0) > 0 || hasIntel || hasPriceAlerts);',
+    to: '(briefing.digest?.length ?? 0) > 0 || hasPriceAlerts);',
     cmd: 'node .tools/verify-briefing-structure.js'
   },
   {

@@ -45,6 +45,7 @@ const rootArg = process.argv.find((a) => a.startsWith('--root='));
 const ROOT = rootArg ? path.resolve(rootArg.slice('--root='.length)) : path.resolve(HERE, '..');
 
 const FILES = {
+  app: 'src/app.tsx',
   report: 'src/pages/report/index.tsx',
   search: 'src/pages/search/index.tsx',
   qbImport: 'src/pages/questionBankImport/index.tsx',
@@ -546,6 +547,51 @@ if (has('learnPage')) {
   ok(codeHas('learnPage', /learnLevelName/), 'H21 learn 页级别名走 learnLevelName');
   ok(!/node\.course\.title/.test(code.learnPage), 'H22 learn 页不再直接渲染中文 course.title');
   ok(!/\{node\.levelName\}\s*·\s*\{node\.course\.theme\}/.test(code.learnPage), 'H23 learn 页不再直接渲染中文 course.theme');
+}
+
+/* 2026-12-03（W3 i18n 收口）：登录门禁墙 / 启动失败层 / 收件箱 —— en 模式下不再漏中文。
+   判据：旧字面量必须缺席，且替换点的 i18n 键必须真的被接线（不是只加了词典键）。 */
+if (has('app')) {
+  ok(!code.app.includes('请先登录后再使用'), 'H24 app 门禁墙没有硬编码「请先登录后再使用」');
+  ok(!code.app.includes('登录后才能查看你的晨报与数据'), 'H25 app 门禁墙没有硬编码「登录后才能查看…」');
+  ok(!code.app.includes('正在验证登录状态'), 'H26 app 校验中文案没有硬编码');
+  ok(!code.app.includes('去登录'), 'H27 app 「去登录」按钮不是裸中文');
+  ok(codeHasAll('app', [/auth\.gateTitle/, /auth\.gateDesc/, /auth\.gateVerifying/]), 'H28 app 门禁墙标题/说明/校验中文案走 auth.gate* 键');
+  ok(codeHasAll('app', [/auth\.gateCta/, /auth\.gateAria/]), 'H29 app 按钮文案与 aria-label 走 auth.gateCta / gateAria');
+  ok(!code.app.includes('二次失败') && codeHas('app', /boot\.bailOut/), 'H30 app 启动二次失败文案走 boot.bailOut');
+  ok(!code.app.includes('sessionStorage 不可用') && codeHas('app', /boot\.noStorage/), 'H31 app sessionStorage 兜底文案走 boot.noStorage');
+  ok(/import[^\n]*useT[^\n]*from\s*'@\/store\/language'/.test(code.app) && /const t = useT\(\)/.test(code.app), 'H32 app 引入并调用了 useT（文案真的能翻译，不是只 import）');
+}
+if (has('inbox')) {
+  ok(!code.inbox.includes('张截图`') && codeHas('inbox', /inbox\.maxShots/), 'H33 截图上限 toast 走 inbox.maxShots');
+  ok(!/已添加 \$\{added\} 张截图/.test(code.inbox) && codeHas('inbox', /inbox\.shotsAdded/), 'H34 已添加截图 toast 走 inbox.shotsAdded');
+  ok(!code.inbox.includes('没找到日程或待办') && codeHas('inbox', /inbox\.noExtractResult/), 'H35 提取空结果兜底走 inbox.noExtractResult');
+  ok(!code.inbox.includes('这次没生成结果') && codeHas('inbox', /inbox\.workEmpty/), 'H36 工作助手空结果兜底走 inbox.workEmpty');
+  ok(!/已改到 \$\{/.test(code.inbox) && codeHas('inbox', /inbox\.rescheduledTo/), 'H37 「已改到」toast 走 inbox.rescheduledTo');
+  ok(!/已入库 \$\{res\.saved\} 条/.test(code.inbox) && codeHas('inbox', /inbox\.savedCount/), 'H38 入库成功 toast 走 inbox.savedCount');
+  ok(!code.inbox.includes('🖼 截图×') && !code.inbox.includes("' + 文字'") && codeHasAll('inbox', [/inbox\.sourceShots/, /inbox\.sourceTextSuffix/]), 'H39 来源标签（截图×N + 文字）走 inbox.sourceShots / sourceTextSuffix');
+  ok(codeHasAll('inbox', [/inbox\.kindEvent/, /inbox\.kindTodo/, /inbox\.kindCollection/]) && !/event:\s*'日程'/.test(code.inbox), 'H40 草稿类型映射走 inbox.kind* 键');
+  ok(!/已记 \$\{saved\}/.test(code.inbox) && codeHasAll('inbox', [/inbox\.billsPartial/, /inbox\.billsAll/]), 'H41 账单转存提示走 inbox.bills* 键');
+  ok(!/已加入 \$\{saved\}/.test(code.inbox) && codeHasAll('inbox', [/inbox\.shoppingPartial/, /inbox\.shoppingAll/]), 'H42 购物转存提示走 inbox.shopping* 键');
+  ok(!code.inbox.includes('例：明天上午') && codeHas('inbox', /inbox\.phExtract/), 'H43 提取模式 placeholder 走 inbox.phExtract');
+  ok(!code.inbox.includes('粘贴报告、会议记录或邮件') && codeHas('inbox', /inbox\.phWork/), 'H44 工作模式 placeholder 走 inbox.phWork');
+  ok(!code.inbox.includes('✍️ 总结') && !code.inbox.includes('📌 提取要点') && !code.inbox.includes('💡 给建议') && codeHasAll('inbox', [/inbox\.workSummary/, /inbox\.workPoints/, /inbox\.workAdvice/]), 'H45 工作助手三个 chip 走 inbox.work* 键');
+  ok(!code.inbox.includes('分析中…') && codeHas('inbox', /inbox\.workAnalyzing/), 'H46 「分析中…」走 inbox.workAnalyzing');
+  ok(!code.inbox.includes('时间冲突，建议改到') && codeHas('inbox', /inbox\.conflictItem/), 'H47 冲突提示走 inbox.conflictItem');
+  ok(!/改到 \{dayjs\(s\)/.test(code.inbox) && codeHas('inbox', /inbox\.moveTo/), 'H48 候选时段按钮走 inbox.moveTo');
+  ok(!code.inbox.includes('入库中…') && !code.inbox.includes('>确认入库<') && codeHasAll('inbox', [/inbox\.saving/, /inbox\.confirmSave/]), 'H49 入库按钮两态走 inbox.saving / confirmSave');
+  ok(!/入库 \{h\.count\} 条/.test(code.inbox) && codeHas('inbox', /inbox\.historyEntry/), 'H50 处理记录走 inbox.historyEntry');
+}
+if (has('langZh') && has('langEn')) {
+  const keys = ['auth.gateTitle','auth.gateDesc','auth.gateVerifying','auth.gateCta','auth.gateAria','boot.bailOut','boot.noStorage',
+    'inbox.maxShots','inbox.shotsAdded','inbox.noExtractResult','inbox.workEmpty','inbox.rescheduledTo','inbox.savedCount',
+    'inbox.sourceShots','inbox.sourceTextSuffix','inbox.kindEvent','inbox.kindTodo','inbox.kindCollection',
+    'inbox.billsPartial','inbox.billsAll','inbox.shoppingPartial','inbox.shoppingAll','inbox.phExtract','inbox.phWork',
+    'inbox.conflictItem','inbox.moveTo','inbox.saving','inbox.confirmSave','inbox.historyEntry'];
+  const missZh = keys.filter((k) => !code.langZh.includes(`'${k}'`));
+  ok(missZh.length === 0, 'H51 中文词典收录全部收口键', `缺：${missZh.join('、')}`);
+  const missEn = keys.filter((k) => !code.langEn.includes(`'${k}'`));
+  ok(missEn.length === 0, 'H52 英文词典同步（漏一个键 tsc/运行时就会回退中文）', `缺：${missEn.join('、')}`);
 }
 
 /* ------------------------------------------------------------------ */

@@ -25,6 +25,13 @@ export const useUserStore = create<UserState>((set, get) => ({
       set({ profile, usage });
       console.info('[UserStore] init done', { nickname: profile.nickname });
     } catch (err) {
+      // 未登录是**正常状态**，不是初始化失败：门禁会把用户送去登录页。
+      // 2026-12-01 实测：登录页控制台因此每刷一次就报一条 error，误导排查。
+      const msg = String((err as { message?: string })?.message || err);
+      if (msg.includes('no-cloud-session')) {
+        set({ profile: null, usage: null });
+        return;
+      }
       console.error('[UserStore] init failed:', err);
       Taro.showToast({ title: '初始化失败，请下拉重试', icon: 'none' });
     } finally {
@@ -37,7 +44,8 @@ export const useUserStore = create<UserState>((set, get) => ({
       const usage = await apiGetUsage();
       set({ usage });
     } catch (err) {
-      console.error('[UserStore] refreshUsage failed:', err);
+      const msg = String((err as { message?: string })?.message || err);
+      if (!msg.includes('no-cloud-session')) console.error('[UserStore] refreshUsage failed:', err);
     }
   },
 

@@ -55,6 +55,82 @@ export const DEFAULT_CATEGORIES: LedgerCategory[] = [
   { id: 'cat_other_inc', name: '其他收入', icon: '📥', kind: 'income' }
 ];
 
+/**
+ * 账单文本 → 支出分类 id（2026-12-03）。
+ *
+ * 为什么收口在数据层：收件箱的账单转存此前把 categoryId 写死成 `cat_subscription`，
+ * 于是外卖、打车、水电费**一律**被记成「订阅」——月度汇总被系统性污染，用户只能逐条手改。
+ * 分类归属是记账域的规则，放在这里，后续截图记账/语音记账等入口能复用同一套判定，
+ * 不用在每个入口各猜一遍。
+ *
+ * 判定顺序即优先级：`京东会员` 要先命中订阅再命中购物，所以订阅排最前。
+ * 匹配不到就落「其他支出」——宁可让用户改一次分类，也不猜一个错分类。
+ * 返回值保证在当前分类表里且方向为支出（用户可能删过内置分类，
+ * `addEntry` 遇到不存在的分类会直接返回 null，等于转存静默失败）。
+ */
+const BILL_CATEGORY_RULES: Array<[string, RegExp]> = [
+  [
+    'cat_subscription',
+    /订阅|会员|月费|年费|续费|包月|套餐|流媒体|iCloud|Netflix|Spotify|YouTube|ChatGPT|Notion|WPS|网盘|爱奇艺|腾讯视频|优酷|网易云|QQ音乐|Apple Music/i
+  ],
+  [
+    'cat_food',
+    /外卖|餐厅|餐馆|饭店|食堂|早餐|午餐|晚餐|夜宵|聚餐|火锅|烧烤|咖啡|奶茶|星巴克|瑞幸|麦当劳|肯德基|必胜客|美团|饿了么|水果|生鲜|food|coffee|restaurant|lunch|dinner/i
+  ],
+  [
+    'cat_transport',
+    /打车|滴滴|出租车|网约车|地铁|公交|高铁|火车|机票|航班|加油|油费|停车|过路|ETC|uber|taxi|metro|train|flight|fuel|parking/i
+  ],
+  [
+    'cat_home',
+    /房租|租金|物业|水费|电费|燃气|取暖|宽带|家政|维修|rent|utility|electricity/i
+  ],
+  [
+    'cat_shopping',
+    /淘宝|天猫|京东|拼多多|超市|商场|购物|服饰|数码|盒马|山姆|Costco|Amazon|taobao|shopping/i
+  ],
+  ['cat_fun', /电影|游戏|演出|话剧|门票|KTV|影院|健身|旅游|酒店|game|movie|cinema|hotel/i]
+];
+
+/** 账单文本 → 分类 id。传 source 一起参与匹配（「支付宝-滴滴出行」靠它命中交通）。 */
+export function guessExpenseCategory(text: string): string {
+  const body = String(text || '');
+  const cats = loadCategories().filter((c) => c && c.kind === 'expense');
+  const has = (id: string) => cats.some((c) => c.id === id);
+  for (const [id, re] of BILL_CATEGORY_RULES) {
+    if (has(id) && re.test(body)) return id;
+  }
+  // 内置 id 可能被用户删掉：依次退到「其他支出」→ 第一个支出分类，保证一定写得进去
+  if (has('cat_other_exp')) return 'cat_other_exp';
+  return cats[0]?.id || 'cat_other_exp';
+}
+
+/**
+ * 账单 → 记账条目（收件箱转存专用，2026-12-03）。
+ *
+ * 两件事必须在数据层做完，不能留给页面：
+ * 1. **分类**：按原文推断，兜底「其他支出」；
+ * 2. **日期**：账单自带 dueDate 就用它（账单月/扣款日才是这笔钱的归属月），
+ *    只有缺日期时才用今天。此前一律写今天，跨月账单会掉进错误月份。
+ */
+export function addEntryFromBill(bill: {
+  title: string;
+  amount: number;
+  dueDate?: string | null;
+  source?: string;
+}): LedgerEntry | null {
+  if (!bill || typeof bill.title !== 'string') return null;
+  const note = `${bill.title}${bill.source ? `（${bill.source}）` : ''}`;
+  return addEntry({
+    amount: bill.amount,
+    kind: 'expense',
+    categoryId: guessExpenseCategory(`${bill.title} ${bill.source || ''}`),
+    note: note.slice(0, 60),
+    // dueDate 非法（模型给出 2026-02-30 之类）就当没有，让 addEntry 用今天兜底
+    date: isValidLedgerDate(bill.dueDate) ? bill.dueDate : undefined
+  });
+}
+
 function readRaw<T>(key: string, fallback: T): T {
   try {
     const v = Taro.getStorageSync(key);
@@ -171,6 +247,9 @@ export function isValidEntry(e: unknown): e is LedgerEntry {
   if (!isValidLedgerDate(o.date)) return false;
   if (typeof o.createdAt !== 'string') return false;
   if (o.note !== undefined && typeof o.note !== 'string') return false;
+  // 2026-11-29（P0-B）：externalId 是去重的首选键，脏数据（不是字符串）会让键变成 "[object Object]"
+  // ⇒ 两条不同的账被判成同一笔。脏的挡掉，不让它进统计。
+  if (o.externalId !== undefined && typeof o.externalId !== 'string') return false;
   return true;
 }
 
@@ -196,6 +275,19 @@ export interface AddEntryPayload {
   categoryId: string;
   note?: string;
   date?: string;
+  /**
+   * 外部交易号（支付宝/微信账单里的「交易单号」「商户订单号」等）。
+   *
+   * ★ 2026-11-29（P0-B）：这个字段**必须落库**，否则导入的去重键在写盘后就丢了：
+   *   导入时的首选去重键是「交易号」，但改前 addEntry 落库的字段只有
+   *   id/amount/kind/categoryId/note/date/createdAt/updatedAt —— **不含 externalId**。
+   *   ⇒ 首次导入后本机条目只剩「同日同额」键，再解析同一份文件仍是「交易号」键
+   *   ⇒ 键永不相等 ⇒ 同一份账单重复导入会把**全部条目再写一遍**（收入/支出翻倍，
+   *   预算假超支，且没有撤销入口）。实测 reimportSameBill: count=3 / duplicates=0。
+   *
+   *   手记的账没有这个号 ⇒ 不传即可（不写这个 key）。
+   */
+  externalId?: string;
 }
 
 /** 新增一笔。返回落库后的条目，校验不过返回 null（调用方负责提示）。 */
@@ -212,12 +304,16 @@ export function addEntry(payload: AddEntryPayload): LedgerEntry | null {
   const date = payload.date ?? dayjs().format('YYYY-MM-DD');
   if (!isValidLedgerDate(date)) return null;
   const note = typeof payload.note === 'string' ? payload.note.trim().slice(0, 100) : '';
+  // 2026-11-29（P0-B）：外部交易号要**落库**（见 AddEntryPayload 的说明：
+  // 不落库 ⇒ 重复导入时去重键对不上 ⇒ 同一份账单被写两遍）。
+  const externalId = typeof payload.externalId === 'string' ? payload.externalId.trim().slice(0, 64) : '';
   const entry: LedgerEntry = {
     id: newId('lg'),
     amount: Math.round(amount * 100) / 100,
     kind: payload.kind,
     categoryId: cat.id,
     ...(note ? { note } : {}),
+    ...(externalId ? { externalId } : {}),
     date,
     createdAt: new Date().toISOString(),
     // 2026-11-29（G14）：条目级合并凭据。没有它，跨设备合并只能按「整键谁新谁赢」，

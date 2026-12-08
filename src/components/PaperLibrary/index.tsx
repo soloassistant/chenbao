@@ -7,7 +7,7 @@
  * 两个页面都渲染它。样式也直接复用 pages/papers 的 module.scss，不复制第二份。
  *
  * 只做「索引 + 跳转原站」：试卷与评分标准都在第三方站点上，本组件不存副本、不解析题目。
- * 版权归各考试局（Pearson Edexcel / AQA / College Board / 中国教育在线），
+ * 版权归各考试局（Pearson Edexcel / AQA / Cambridge International / College Board / 中国教育在线），
  * 来源与版权说明必须保留 —— 这不是装饰，删了就等于把别人的卷子包装成自己的。
  */
 import { useCallback, useMemo, useState } from 'react';
@@ -18,6 +18,7 @@ import { useT } from '@/store/language';
 import { brandVars, themeModeClass, useThemeMode, useThemeStore } from '@/store/theme';
 import { PAPER_BOARDS, PAPERS_SOURCE, groupUnits, totalPapers, type SessionRow } from '@/data/papers';
 import { bindingForSubject, bindingForUnit, type PaperExamBinding } from '@/data/paperExamMap';
+import { hasPaperStructure } from '@/services/paperExam';
 import type { Board, Level } from '@/types/questionBank';
 import { openExternalPage } from '@/utils/externalLink';
 import { pressableProps } from '@/utils/a11y';
@@ -28,7 +29,9 @@ const BOARD_SOURCE: Record<string, string> = {
   edexcel: 'https://alevelclouds.com',
   aqa: 'https://alevelclouds.com',
   gaokao: 'https://gaokao.eol.cn/e_html/gk/gkst/',
-  ap: 'https://apcentral.collegeboard.org/'
+  ap: 'https://apcentral.collegeboard.org/',
+  // CAIE：落到 pastpapers.papacambridge.com 的 CAIE 索引页（直链本身在该站的 download 目录）
+  cie: 'https://pastpapers.papacambridge.com/caie/cambridge-advanced'
 };
 
 export interface PaperLibraryProps {
@@ -122,8 +125,23 @@ export default function PaperLibrary({ showHeader = true, onStartMock, onStartPa
     [t]
   );
 
-  const pickBoard = (id: string) => {
-    if (id === boardId) return;
+  /**
+   * 点考点 → 题库已按「体系 + 学科 + 知识点」筛好（2026-12-03）。
+   *
+   * 为什么不「按章节拆卷」：本组件只存第三方链接，不存 PDF、不解析题目（见文件头）。
+   * 所以这里做的不是拆题，而是把「这套卷考哪些考点」摊开，点一个就进题库按该考点练 ——
+   * 真题与章节练习据此连上，且不需要碰任何版权内容。
+   */
+  const openTagPractice = (tag: string) => {
+    if (!mockBinding) return;
+    Taro.navigateTo({
+      url: `/pages/questionBank/index?system=${encodeURIComponent(
+        mockBinding.examSystem
+      )}&subject=${encodeURIComponent(mockBinding.subject)}&tag=${encodeURIComponent(tag)}`
+    }).catch((err) => console.warn('[PaperLibrary] openTagPractice failed:', err));
+  };
+
+  const pickBoard = (id: string) => {    if (id === boardId) return;
     const next = PAPER_BOARDS.find((b) => b.id === id);
     if (!next) return;
     setBoardId(id);
@@ -218,6 +236,23 @@ export default function PaperLibrary({ showHeader = true, onStartMock, onStartPa
         </View>
       </ScrollView>
 
+      {/* 覆盖的考点（2026-12-03）：点一个直接去题库按该考点练 ——
+          这是「按章节练真题」在不存卷、不解析题的前提下能做到的形态 */}
+      {mockBinding ? (
+        <View className={styles.tagBlock}>
+          <Text className={styles.tagBlockTitle}>
+            {t('papers.tagsTitle')} · {mockBinding.tags.length}
+          </Text>
+          <View className={styles.tagChips}>
+            {mockBinding.tags.map((tg) => (
+              <Text key={tg} className={styles.tagChip} onClick={() => openTagPractice(tg)}>
+                {tg}
+              </Text>
+            ))}
+          </View>
+        </View>
+      ) : null}
+
       {/* 组模拟卷：没有显式考点映射的单元组不了 —— 直接说清，不给假入口 */}
       {onStartMock ? (
         <View className={styles.note}>
@@ -250,24 +285,34 @@ export default function PaperLibrary({ showHeader = true, onStartMock, onStartPa
                 </View>
                 <View className={styles.rowActions}>
                   {onStartPaper && row.qp ? (
-                    <View
-                      className={styles.action}
-                      onClick={() =>
-                        onStartPaper({
-                          title: `${board.nameCn} ${subject.name} · ${row.code} · ${row.y}-${row.m}`,
-                          qp: row.qp,
-                          ms: row.ms || '',
-                          // 真实体系/学科：AI 出题要用它去匹配题库闭集（alevel 的数学是 'mathematics' 不是 'maths'）
-                          examSystem: (bindingForUnit(board.id, subject.id, active.base) || mockBinding)?.examSystem || 'alevel',
-                          subject: (bindingForUnit(board.id, subject.id, active.base) || mockBinding)?.subject || 'mathematics',
-                          board: boardMeta,
-                          level: levelMeta
-                        })
-                      }
-                      {...pressableProps(`${t('papers.mockStart')}：${row.code} ${row.y}-${row.m}`)}
-                    >
-                      <Text className={styles.actionText}>{t('papers.mockStart')}</Text>
-                    </View>
+                    /* 能不能站内作答与作答页是同一个查表函数（hasPaperStructure）⇒ 两处不会分叉。
+                     * 只有命中结构化题面的卷才给「站内作答」按钮。 */
+                    hasPaperStructure(row.qp) ? (
+                      <View
+                        className={styles.action}
+                        onClick={() =>
+                          onStartPaper({
+                            title: `${board.nameCn} ${subject.name} · ${row.code} · ${row.y}-${row.m}`,
+                            qp: row.qp,
+                            ms: row.ms || '',
+                            // 真实体系/学科：AI 出题要用它去匹配题库闭集（alevel 的数学是 'mathematics' 不是 'maths'）
+                            examSystem: (bindingForUnit(board.id, subject.id, active.base) || mockBinding)?.examSystem || 'alevel',
+                            subject: (bindingForUnit(board.id, subject.id, active.base) || mockBinding)?.subject || 'mathematics',
+                            board: boardMeta,
+                            level: levelMeta
+                          })
+                        }
+                        {...pressableProps(`${t('papers.inlineStart')}：${row.code} ${row.y}-${row.m}`)}
+                      >
+                        {/* 按钮文案必须说清这次点击会发生什么：
+                         * 只有「有结构化题面」的卷才给这个按钮 —— 点了就是站内作答（可交卷、AI 按评分标准批改）。 */}
+                        <Text className={styles.actionText}>{t('papers.inlineStart')}</Text>
+                      </View>
+                    ) : (
+                      /* 仅原卷：不给假入口，也不做二次跳转 —— 之前点它会跳到作答页，
+                       * 再被告知「这套卷还没有站内题目」；PDF 本来就由旁边的「试卷」按钮直达。 */
+                      <Text className={styles.pdfOnlyTag}>{t('papers.pdfOnlyTag')}</Text>
+                    )
                   ) : null}
                   <View
                     className={classnames(styles.action, !row.qp && styles.actionDisabled)}

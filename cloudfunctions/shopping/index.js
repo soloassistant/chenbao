@@ -85,6 +85,20 @@ exports.main = async (event) => {
         data: { targetPrice: _.remove(), lastNotifiedPrice: _.remove() }
       });
       data = { id: event.id };
+    } else if (action === 'markNotified') {
+      // P-01：手动记价命中心理价位后，把「已提醒价」回写到云端。
+      //
+      // 改前行为：手动提醒只写客户端本地 storage ⇒ 服务端 lastNotifiedPrice 一直为空
+      //   ⇒ ① 次日晨报的 collectPriceAlerts 读到空值，对**同一价位**再次提醒（重复打扰）；
+      //   ② 用户每次重新记同一个价，购物页也再次弹提醒（列表项 lastNotifiedPrice 恒空）。
+      // 去重必须落在**服务端这份清单**上，才能跨天、跨设备成立。
+      const r = await col.doc(event.id).get();
+      const d = r.data;
+      if (!d || d.openid !== OPENID) throw new Error('not found');
+      const price = Number(event.price);
+      if (!Number.isFinite(price) || price <= 0) throw new Error('bad price');
+      await col.doc(event.id).update({ data: { lastNotifiedPrice: price } });
+      data = { id: event.id, lastNotifiedPrice: price };
     } else {
       throw new Error('unknown action: ' + action);
     }

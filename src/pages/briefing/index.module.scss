@@ -91,6 +91,17 @@
   margin-bottom: $spacing-xs;
 }
 
+/* 问候语下的事实副行（接下来哪条 / 已结束 / 剩 N 个待办）
+   2026-12-03：原来这段事实拼在 .greeting 里，长日程名下实测 5 行 212px ⇒ 单独一行 + 省略，
+   保证标题恒为一行、今日日程回到首屏。 */
+.headerSubline {
+  display: block;
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+  margin-bottom: $spacing-xs;
+  @include text-ellipsis;
+}
+
 .dateRow {
   display: flex;
   align-items: center;
@@ -388,12 +399,18 @@
   border-radius: $radius-round;
 }
 
-/* v2.1 习惯守护：「设为习惯」入口（今日日程区块右上） */
+/* v2.1 习惯守护：「设为习惯」入口（今日日程区块右上）
+   2026-12-03：实测 46×18px，远低于 44 命中区且无 ::before 扩展（门禁跑的是空数据页，
+   这个控件根本没渲染 ⇒ 一直是绿的漏网项）。用项目既有 hit-expand-min 只扩命中不扩视觉，
+   左右各 8rpx（4px）不会压到左侧「N 项」计数（实测间距 17px）。 */
 .habitAdd {
   font-size: $font-size-xs;
   color: var(--brand, $color-primary);
   margin-left: $spacing-sm;
   flex-shrink: 0;
+  // 320 宽下实测矩形只有 38×15 ⇒ 外扩后刚好 44×44，零余量（四舍五入就可能掉到 43.9）。
+  // 故取 48PX 高 / 左右 12rpx：有效 50×48，仍在 17px 的行内间距里放得下。
+  @include hit-expand-min(48PX, 12rpx);
 }
 
 .eventItem {
@@ -429,9 +446,18 @@
   // 参考稿：时间灰字（2026-10-27）
   font-size: $font-size-md;
   font-weight: $font-weight-medium;
-  color: $color-text-muted;
+  // 2026-12-03 巡检：原 $color-text-muted(#8a8177) on 白卡实测 3.83:1，14.56px 正文不达 AA。
+  // 换 $color-text-secondary：浅色 #4e5969 ≈7.1:1；且它是 var(--dm-text-secondary)，
+  // 深色会切到 #c9bfb2 —— 原 token 是静止 hex，深色下不跟随。
+  color: $color-text-secondary;
   // 大字号/英文环境下 "HH:mm" 不折行成「14:」/「30」两行
   white-space: nowrap;
+}
+
+/* 「全天」占位：只有日期没有时刻的待办（不编造 00:00）。
+   字号降一档，避免 96rpx 时间列在英文 "All day" 下被顶宽。 */
+.timeAllDay {
+  font-size: $font-size-xs;
 }
 
 .eventBody {
@@ -460,6 +486,9 @@
   align-items: center;
   gap: $spacing-md;
   padding: $spacing-md;
+  // 320 宽下整行只有 40px（padding 按 rpx 缩放，字也小）⇒ 低于 44 命中区。
+  // 固定 44PX（不随视口缩）而不是加 padding：390/1280 下本来已 ≥44，只补窄屏。
+  min-height: 44PX;
   background: $color-todo-bg;
   border-radius: $radius-md;
   margin-bottom: $spacing-sm;
@@ -533,6 +562,22 @@
   gap: $spacing-sm;
 }
 
+/* 天气文字可伸缩：英文文案比中文长，窄屏下要能正常换行，
+   而不是把 flex-shrink:0 的定位按钮挤出容器或自己溢出（2026-12-03 实测 390px 折行） */
+.weatherRow .digestText {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* 天气文字是「点开 15 天预报」的入口 —— 命中区抬到 44PX（对比度/命中区门禁实测 23px）。
+   display:flex 让 min-height 真正生效，同时保持文字垂直居中。 */
+.weatherTap {
+  display: flex;
+  align-items: center;
+  min-height: 44PX;
+  cursor: pointer;
+}
+
 .locateBtn {
   flex-shrink: 0;
   // 2026-11-28（命中区门禁）：实测只有 25.6px 高 ⇒ 抬到 44PX
@@ -544,6 +589,38 @@
   color: $color-primary-strong; // 白底 5.26:1（原 $color-primary 仅 2.59:1）
   background: rgba(255, 122, 69, 0.12); // 品牌色 12% 底（主题色为 CSS 变量，scss 用固定近似值）
   border-radius: $radius-round;
+}
+
+/* 穿衣建议：图标 + 文字一行（图标只做视觉锚点，档位信息在文字里） */
+.weatherDress {
+  display: flex;
+  align-items: center;
+  gap: 4PX;
+  margin-top: $spacing-xs;
+}
+
+/* 衣服图标：14px 与 11.4px 小字同高，flex-shrink:0 防止被长文案压扁
+   （PNG 由 #7b8798 单色线条栅格化，浅底 3.6:1 / 深底 4.75:1，均过图形 3:1 门槛） */
+.dressIcon {
+  width: 14PX;
+  height: 14PX;
+  flex-shrink: 0;
+}
+
+.weatherDressText {
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+  line-height: $line-height-loose;
+}
+
+/* 天气过期提示：说明这是缓存数据，不是实时值。
+   用次要色而不是 $color-warning（#ff7d00 在白底约 2.6:1，小字不达 AA） */
+.weatherStale {
+  display: block;
+  margin-top: $spacing-xs;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+  line-height: $line-height-loose;
 }
 
 /* C-02 位置权限降级提示条：多次拒绝后常驻，附「去设置开启」 */
@@ -593,6 +670,47 @@
   color: $color-text-secondary;
   line-height: $line-height-loose;
   @include text-ellipsis-multi(2);
+}
+
+/* ---- 运动块（F74d）----
+   整行是点击区（进运动页）：min-height 44PX 走实尺寸，不用透明外扩 ——
+   外扩会压到下一条（命中区门禁 2026-11-28 的判定口径）。 */
+.sportRow {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  min-height: 44PX;
+  padding: $spacing-xs 0;
+}
+
+.sportRowText {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+  flex: 1;
+  // 少了 min-width:0，长文案（如「距离未记录」+ 长日期）会把右侧箭头挤出卡片
+  min-width: 0;
+}
+
+.sportRowGoal {
+  font-size: $font-size-sm;
+  font-weight: $font-weight-medium;
+  color: $color-text-primary;
+  line-height: $line-height-normal;
+  @include text-ellipsis-multi(1);
+}
+
+.sportRowLast {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  line-height: $line-height-normal;
+  @include text-ellipsis-multi(1);
+}
+
+.sportRowArrow {
+  font-size: $font-size-lg;
+  color: $color-text-tertiary;
+  flex-shrink: 0;
 }
 
 /* 今日情报：来源标注已随平铺条目迁往 IntelGroupCard 的 itemSource（2026-10-22），
@@ -990,6 +1108,11 @@
   margin-top: 4rpx;
   font-size: $font-size-xs;
   color: $color-on-dark-muted;
+  // 结构兜底：320 宽 + 英文/大字号下格子只有 ~66px，宁可省略号也不要折成两行
+  // 把数字块顶高（文案侧已换短标签，见 briefing.statSchedule/statTodo/statIntel）
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* 底行：连续阅读天数（readStreak 真实数据；无睡眠数据源，不做参考稿的睡眠行） */
@@ -1249,6 +1372,29 @@
   line-height: $line-height-loose;
 }
 
+/* 右栏穿衣建议：图标 + 文字，与卡片正文同字号但弱一档，避免和天气事实抢视线 */
+.railWeatherDress {
+  display: flex;
+  align-items: center;
+  gap: 4PX;
+  margin-top: $spacing-xs;
+}
+
+.railWeatherDressText {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+  line-height: $line-height-loose;
+}
+
+/* 右栏天气过期提示（同移动端口径） */
+.railWeatherStale {
+  display: block;
+  margin-top: $spacing-xs;
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+  line-height: $line-height-loose;
+}
+
 .railHelperList {
   display: flex;
   flex-direction: column;
@@ -1274,4 +1420,199 @@
 .railHelperLabel {
   font-size: $font-size-md;
   color: $color-text-secondary;
+}
+
+/* ── 天气详情弹层（15 天） ──────────────────────────────────────────
+   小程序的原生 tabBar 层级高于普通元素，遮罩盖不住它 —— 卡片底部留出
+   间距，视觉上像「从 tabBar 上方升起」，而不是硬贴一个盖不住底边的遮罩。 */
+.sheetMask {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 900;
+  display: flex;
+  align-items: flex-end;
+}
+
+.sheet {
+  width: 100%;
+  max-height: 70vh;
+  background: $color-bg-card;
+  border-radius: $radius-tier-lg $radius-tier-lg 0 0;
+  /* 底部要多留 tabBar 的高度：小程序原生 tabBar 层级高于普通元素，遮罩盖不住它，
+     不留这段间距的话「数据来源」那行会被 tabBar 压住（390px 实测确认过）。 */
+  padding: $spacing-lg $spacing-lg calc(50PX + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+
+.sheetHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sheetTitle {
+  font-size: $font-size-md;
+  font-weight: 600;
+  color: $color-text-primary;
+}
+
+.sheetClose {
+  font-size: $font-size-md;
+  color: $color-text-tertiary;
+  padding: 0 $spacing-sm;
+}
+
+.sheetBody {
+  display: flex;
+  flex-direction: column;
+  min-height: 0; /* 让内部 ScrollView 能收缩，否则会撑破卡片 */
+}
+
+.sheetSummary {
+  display: block;
+  margin-top: $spacing-xs;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}
+
+.sheetList {
+  margin-top: $spacing-sm;
+  max-height: 48vh;
+}
+
+.dayRow {
+  display: flex;
+  align-items: center;
+  gap: $spacing-xs;
+  padding: $spacing-xs 0;
+  border-bottom: 1px solid $color-divider;
+}
+
+.dayDate {
+  /* 120rpx：要容得下英文的「Tomorrow」（92rpx 会折行） */
+  width: 120rpx;
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 今天那一行：淡品牌底色 + 去掉分隔线，让「从哪天开始」一眼可见 */
+.dayRowToday {
+  background: rgba(255, 122, 69, 0.06);
+  border-bottom-color: transparent;
+  border-radius: $radius-xs;
+}
+
+.dayRowToday .dayDate {
+  color: $color-primary-strong;
+  font-weight: 600;
+}
+
+.dayIcon {
+  width: 42rpx;
+  font-size: $font-size-md;
+}
+
+.dayLabel {
+  flex: 1;
+  font-size: $font-size-sm;
+  color: $color-text-primary;
+}
+
+.dayTemp {
+  font-size: $font-size-sm;
+  color: $color-text-primary;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 降水概率：<50% 弱化，≥50% 用信息蓝 + 加粗 —— 一眼扫出「哪几天要带伞」 */
+.dayRain {
+  width: 76rpx;
+  text-align: right;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  font-variant-numeric: tabular-nums;
+}
+
+.dayRainHigh {
+  color: $color-info;
+  font-weight: 600;
+}
+
+.sheetHint {
+  display: block;
+  padding: $spacing-lg 0;
+  text-align: center;
+  font-size: $font-size-sm;
+  color: $color-text-tertiary;
+}
+
+.sheetFoot {
+  display: block;
+  margin-top: $spacing-sm;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  line-height: $line-height-loose;
+}
+
+/* ── 桌面端：底部抽屉改成居中弹窗 ────────────────────────────────
+   1280px 下让一个 100% 宽的卡片贴着底边拉伸，像把手机面板放大了贴上去，
+   既浪费横向空间又压不住视觉重心。桌面改成居中、限宽、四角圆角。
+   768px 这个断点在小程序端不会命中（手机逻辑宽度远小于它），不影响小程序。 */
+@media (min-width: 768px) {
+  .sheetMask {
+    align-items: center;
+    justify-content: center;
+  }
+
+  .sheet {
+    max-width: 560px;
+    max-height: 78vh;
+    border-radius: $radius-tier-lg;
+    padding-bottom: $spacing-lg;
+  }
+
+  .sheetList {
+    max-height: 56vh;
+  }
+}
+
+/* 2026-12-04：移动端快捷工具行。桌面右栏已有同一组入口 ⇒ ≥1024 隐藏，避免主列重复两张大卡。 */
+.mobileTools {
+  display: flex;
+  gap: $spacing-md;
+  padding: 0 $page-padding;
+  margin: $spacing-lg 0;
+}
+
+.mobileToolItem {
+  flex: 1;
+  padding: $spacing-md 0;
+  border-radius: $radius-lg;
+  background: var(--bg-card, #ffffff);
+  text-align: center;
+}
+
+.mobileToolIcon {
+  display: block;
+  font-size: 40rpx;
+}
+
+.mobileToolLabel {
+  display: block;
+  margin-top: 8rpx;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}
+
+@media (min-width: 1024px) {
+  .mobileTools {
+    display: none;
+  }
 }

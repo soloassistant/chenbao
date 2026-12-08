@@ -33,8 +33,10 @@ export interface RunSample {
 /**
  * 一次跑步记录。
  * `source` 决定这次记录能不能参与"配速"类统计：
- *   gps   —— 有定位，距离可信
- *   timer —— 只有计时（定位被拒/不可用），距离为 0 且 `distanceKnown=false`
+ *   gps    —— 有定位，距离可信
+ *   timer  —— 只有计时（定位被拒/不可用），距离为 0 且 `distanceKnown=false`
+ *   manual —— 用户手动补录（跑步机/忘带手机/手表记录）。距离是**用户自报**，
+ *             不是测出来的 ⇒ 计入周跑量，但**不参与配速趋势**（见 paceDeltaSec）。
  * 之所以用 source 而不是 distanceM > 0 判断：真实数据里确实存在"原地跑了 0 米"，
  * 拿距离当标志位会把两种情况混成一件事。
  */
@@ -45,7 +47,7 @@ export interface RunRecord {
   distanceM: number;
   distanceKnown: boolean;
   samples: RunSample[];
-  source: 'gps' | 'timer';
+  source: 'gps' | 'timer' | 'manual';
 }
 
 export const DEFAULT_GOAL_KM = 30;
@@ -83,7 +85,8 @@ function normalizeRecord(raw: unknown): RunRecord | null {
   const durationSec = Number(r.durationSec);
   const distanceM = Number(r.distanceM);
   if (!Number.isFinite(durationSec) || durationSec < 0) return null;
-  const source: RunRecord['source'] = r.source === 'timer' ? 'timer' : 'gps';
+  const source: RunRecord['source'] =
+    r.source === 'timer' ? 'timer' : r.source === 'manual' ? 'manual' : 'gps';
   const samples = Array.isArray(r.samples)
     ? r.samples.filter(
         (s): s is RunSample =>
@@ -140,6 +143,136 @@ export function activeElapsedSec(
   return Math.max(0, Math.floor((now - startedAt - pausedTotalMs - ongoingPauseMs) / 1000));
 }
 
+/**
+ * 落库一条跑步记录的**唯一口径**（2026-12-02）。
+ *
+ * 为什么必须收敛到一处：页面有**两条**落库路径 ——
+ *   ① 显式点「结束」；
+ *   ② 没点结束就离开页面（返回 / 左栏切走 / 刷新）时的自动保存残段。
+ * 以前两条各写一份构造，于是同一件事有两种结果：
+ *   · 残段路径的时长**没扣掉当前进行中的那段暂停** ⇒ 暂停 5 分钟再离开，时长凭空多 5 分钟；
+ *   · 两条路径判断「距离是否可信」的口径不同（一条看定位状态、一条看距离是否 > 0）
+ *     ⇒ 同一条记录换个保存方式，source / distanceKnown 就不同，周跑量统计随保存方式而变。
+ *
+ * 口径（与本文件头部的「诚实边界」一致）：
+ *   · 时长 = 净活动时长（扣掉已结束的暂停**和当前进行中的那段暂停**）—— 统一走 activeElapsedSec；
+ *   · 距离可信 ⇔ 本次拿到过有效定位（geoOk）：有定位但原地没动，距离就是 0（**不是未知**）；
+ *     没定位 ⇒ 距离未知 ⇒ distanceM 记 0、distanceKnown=false、source='timer'。
+ */
+export interface RunDraft {
+  /** 开始时间戳（ms） */
+  startedAt: number;
+  /** 结束时间戳（ms） */
+  endedAt: number;
+  /** 已结束的暂停累计（ms） */
+  pausedTotalMs: number;
+  /** 当前进行中的暂停开始时刻（0 = 未暂停） */
+  pausedAt: number;
+  /** GPS 累计距离（米） */
+  distanceM: number;
+  /** 本次是否拿到过有效定位（哪怕距离为 0，也是「测到了 0」） */
+  geoOk: boolean;
+  samples: RunSample[];
+}
+
+/**
+ * 收尾一条记录：算净时长、套保存门槛、构造记录。
+ * @returns 记录对象；不足最低保存时长（30 秒）时返回 null —— 由调用方决定是提示还是静默丢弃。
+ */
+export function buildRunRecord(id: string, d: RunDraft): RunRecord | null {
+  const durationSec = activeElapsedSec(d.startedAt, d.endedAt, d.pausedTotalMs, d.pausedAt);
+  if (!isRunWorthSaving(durationSec)) return null;
+  const distanceKnown = d.geoOk === true;
+  const distanceM = distanceKnown && Number.isFinite(d.distanceM) && d.distanceM > 0 ? d.distanceM : 0;
+  return {
+    id,
+    startedAt: d.startedAt,
+    durationSec,
+    distanceM,
+    distanceKnown,
+    samples: d.samples,
+    source: distanceKnown ? 'gps' : 'timer'
+  };
+}
+
+/** 手动补录的入参（跑步机 / 忘带手机 / 手表记录）。 */
+export interface ManualRunInput {
+  /** 'YYYY-MM-DD'，Picker 直接产出这个格式 */
+  dateIso: string;
+  /** 时长（分钟） */
+  minutes: number;
+  /** 距离（公里）；**null = 没量过**，不是 0 */
+  km: number | null;
+}
+
+/** 补录被拒的原因：页面要能说清为什么，不能只弹「保存失败」。 */
+export type ManualRunError = 'badDate' | 'future' | 'tooShort' | 'tooLong' | 'badDistance';
+
+/**
+ * 构造一条手动补录记录（唯一入口）。
+ *
+ * 诚实边界：
+ *   · 距离留空 ⇒ `distanceM=0` + `distanceKnown=false`，界面继续显示「距离未记录」。
+ *     不许把「没量」写成 0 公里，也不许按配速反推一个距离。
+ *   · `source='manual'` ⇒ 计入周跑量，但**排除在配速趋势之外**（见 paceDeltaSec）。
+ *   · 时间只精确到日（补录本来就没有精确时刻），统一记到当天 12:00，
+ *     避免被时区/零点边界算进相邻的那一周。
+ */
+export function buildManualRun(
+  id: string,
+  input: ManualRunInput,
+  now: number
+): { record: RunRecord } | { error: ManualRunError } {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(input.dateIso || '');
+  if (!m) return { error: 'badDate' };
+  const startedAt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0, 0).getTime();
+  if (!Number.isFinite(startedAt)) return { error: 'badDate' };
+  // 允许 5 分钟时钟误差，超过就是未来
+  // 未来判定只比「日期」，不比「时刻」：补录统一落在当天 12:00，
+  // 若拿时刻比，早上 9 点补录**今天**会被误判成未来（2026-12-03 审计发现的阻断缺陷）。
+  const today = new Date(now);
+  const todayMark = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 23, 59, 59, 999).getTime();
+  if (startedAt > todayMark) return { error: 'future' };
+
+  const durationSec = Math.round((Number(input.minutes) || 0) * 60);
+  if (!Number.isFinite(durationSec) || durationSec < MIN_SAVE_SEC) return { error: 'tooShort' };
+  // 上限 24 小时：手滑多打一个 0（30 → 300 分钟）还只是数据难看，3000 分钟就该拦住。
+  // 跑步没有超过 24 小时的，这条不是限制，是防呆。
+  if (durationSec > 24 * 3600) return { error: 'tooLong' };
+
+  const km = input.km;
+  if (km !== null && (!Number.isFinite(km) || km <= 0 || km > 200)) return { error: 'badDistance' };
+
+  return {
+    record: {
+      id,
+      startedAt,
+      durationSec,
+      distanceM: km === null ? 0 : Math.round(km * 1000),
+      distanceKnown: km !== null,
+      samples: [],
+      source: 'manual'
+    }
+  };
+}
+
+/** 最近一次跑步的展示口径：距离未知时**不能**显示成 0.00 公里。 */
+export type LastRunSummary =
+  | { kind: 'empty' }
+  | { kind: 'distance'; distanceM: number }
+  | { kind: 'unknown'; durationSec: number };
+
+/**
+ * 最近一次跑步该怎么念。
+ * 距离未知的记录只能报时长 —— 报「0.00 公里」是把「没测到」说成「跑了 0 公里」，
+ * 与详情页的「距离未记录」自相矛盾。
+ */
+export function summarizeLastRun(run: RunRecord | undefined): LastRunSummary {
+  if (!run) return { kind: 'empty' };
+  if (run.distanceKnown) return { kind: 'distance', distanceM: run.distanceM };
+  return { kind: 'unknown', durationSec: run.durationSec };
+}
+
 export function saveRun(rec: RunRecord): RunRecord[] {
   const all = readRuns().filter((r) => r.id !== rec.id);
   all.push(rec);
@@ -189,6 +322,81 @@ export function shouldSample(lastT: number | null, t: number): boolean {
 }
 
 /** 配速（秒/公里）。距离为 0 或未知返回 null —— 交给调用方显示"—"，不编 0'00"。 */
+/** 分段配速的一段：`distanceM` 是这段的长度（整公里段恰为 1000，最后一段可能更短） */
+export interface RunSplit {
+  distanceM: number;
+  sec: number;
+}
+
+/** 尾段门槛：不足 50 米的碎片不算一段 —— 0.02 公里的「配速」全是采样误差。 */
+const MIN_TAIL_M = 50;
+
+/**
+ * 按累计距离切出每公里分段（跑步用户真正会看的东西）。
+ *
+ * 为什么需要插值：采样是 5 秒一次的，里程刻度几乎不会正好落在采样点上。
+ * 拿两个相邻采样点线性插值求「跑到第 k 公里那一刻的秒数」，再用相邻刻度差算分段用时 ——
+ * 这是 GPS 手表算 split 的标准做法，比自己另编一套好。
+ *
+ * 诚实边界：
+ *   · 采样点少于 2 个 / 距离为 0 ⇒ 返回空数组，界面显示「算不出」，不给假分段。
+ *   · 距离回退或时间不前进的坏点直接跳过；跳过可能导致总时长略短，但不制造虚假分段。
+ *   · 尾段 <50 米丢弃；50 米以上单独成段并如实标注它的真实长度。
+ *
+ * @param totalDistanceM 记录里的总距离；缺省用最后一个采样点的累计距离
+ */
+export function runSplits(samples: RunSample[], totalDistanceM?: number): RunSplit[] {
+  const pts = (samples || []).filter((s) => Number.isFinite(s.t) && Number.isFinite(s.d));
+  if (pts.length < 2) return [];
+  const lastD = pts[pts.length - 1].d;
+  const end =
+    typeof totalDistanceM === 'number' && totalDistanceM > 0
+      ? Math.min(totalDistanceM, lastD)
+      : lastD;
+  if (!(end > 0)) return [];
+
+  const tAt = (targetD: number, a: RunSample, b: RunSample): number =>
+    a.t + ((targetD - a.d) / (b.d - a.d)) * (b.t - a.t);
+
+  const out: RunSplit[] = [];
+  let markD = pts[0].d;
+  let markT = pts[0].t;
+  let nextKm = 1000;
+
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1];
+    const b = pts[i];
+    // 跳点（距离回退）或时间不前进：跳过这一段，别用坏点切分
+    if (b.d <= a.d || b.t <= a.t) continue;
+    while (nextKm <= Math.min(b.d, end) + 1e-9) {
+      const tMark = tAt(nextKm, a, b);
+      out.push({ distanceM: nextKm - markD, sec: Math.max(0, tMark - markT) });
+      markD = nextKm;
+      markT = tMark;
+      nextKm += 1000;
+    }
+  }
+
+  const rest = end - markD;
+  if (rest > MIN_TAIL_M) {
+    // ★ 2026-12-03 审计修复：尾段的结束时刻必须按 `end` 插值求。
+    //   原来直接取最后一个采样点的 t —— 采样跑到 3 km、而记录总距只有 2.5 km 时，
+    //   最后 500 m 会被记成 500 秒（真实约 150 秒），等于凭空造了一个慢配速段。
+    let tEnd = pts[pts.length - 1].t;
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1];
+      const b = pts[i];
+      if (b.d <= a.d) continue;
+      if (end <= b.d) {
+        tEnd = tAt(end, a, b);
+        break;
+      }
+    }
+    out.push({ distanceM: rest, sec: Math.max(0, tEnd - markT) });
+  }
+  return out;
+}
+
 export function paceSecPerKm(distanceM: number, durationSec: number): number | null {
   if (!(distanceM > 0) || !(durationSec > 0)) return null;
   const km = distanceM / 1000;
@@ -239,10 +447,17 @@ export interface WeekStat {
 }
 
 /** 本周统计（只统计距离已知的记录） */
+/** 本周统计：`km` 只累计**距离已知**的记录，`count` 数**本周全部记录**。
+ *
+ * 为什么两者口径不同（2026-12-03 审计修正）：以前 count 也只在 distanceKnown 里数，
+ * 于是「本周跑了 3 次，2 次没带手机只有计时」会显示成「本周 1 次」，
+ * 用户看到的是「我的记录没了」。次数是行为计数，不该被"有没有测到距离"过滤；
+ * 跑量是测量值，只算测到的部分 —— 两者分开才对。 */
 export function weeklyStat(runs: RunRecord[], now: number): WeekStat {
   const start = startOfWeek(now);
-  const inWeek = runs.filter((r) => r.startedAt >= start && r.distanceKnown);
-  const meters = inWeek.reduce((sum, r) => sum + r.distanceM, 0);
+  const inWeek = runs.filter((r) => r.startedAt >= start);
+  const measured = inWeek.filter((r) => r.distanceKnown);
+  const meters = measured.reduce((sum, r) => sum + r.distanceM, 0);
   return { start, km: meters / 1000, count: inWeek.length };
 }
 
@@ -253,8 +468,8 @@ export function weekBuckets(runs: RunRecord[], now: number, weeks = 8): WeekStat
   for (let i = weeks - 1; i >= 0; i--) {
     const start = thisStart - i * 7 * 24 * 3600 * 1000;
     const end = start + 7 * 24 * 3600 * 1000;
-    const inWeek = runs.filter((r) => r.startedAt >= start && r.startedAt < end && r.distanceKnown);
-    const meters = inWeek.reduce((sum, r) => sum + r.distanceM, 0);
+    const inWeek = runs.filter((r) => r.startedAt >= start && r.startedAt < end);
+    const meters = inWeek.filter((r) => r.distanceKnown).reduce((sum, r) => sum + r.distanceM, 0);
     out.push({ start, km: meters / 1000, count: inWeek.length });
   }
   return out;
@@ -263,10 +478,13 @@ export function weekBuckets(runs: RunRecord[], now: number, weeks = 8): WeekStat
 /**
  * 配速趋势：最近一次 vs 上一次（两次都要有可信配速）。
  * 返回 null 表示"数据不够，别下结论" —— 只有 1 次记录时任何"快了/慢了"都是编的。
+ *
+ * ★ 手动补录（source='manual'）一律排除：距离是用户自报的，拿自报距离算配速趋势
+ *   等于把"我大概跑了 5 公里"当成测量值，趋势会随填报习惯漂移。
  */
 export function paceDeltaSec(runs: RunRecord[]): number | null {
   const withPace = runs
-    .filter((r) => r.distanceKnown)
+    .filter((r) => r.distanceKnown && r.source !== 'manual')
     .map((r) => paceSecPerKm(r.distanceM, r.durationSec))
     .filter((p): p is number => p !== null);
   if (withPace.length < 2) return null;
@@ -279,6 +497,50 @@ export function paceDeltaSec(runs: RunRecord[]): number | null {
 export function weekAdvice(km: number, goalKm: number): { done: number; remainKm: number } {
   const done = goalKm > 0 ? Math.min(1, km / goalKm) : 0;
   return { done, remainKm: Math.max(0, goalKm - km) };
+}
+
+/**
+ * 晨报「运动」区块的只读快照（F74d）。
+ *
+ * 为什么放在数据层而不是晨报页里现算：口径只有一份。晨报要的「本周跑量」必须与
+ * 运动页的周统计一致（只统计 distanceKnown 的记录），否则同一周在两个页面显示两个数。
+ *
+ * 返回 null 只有一种情况：**一条记录都没有** ⇒ 调用方整块不渲染。
+ * 不返回 `weekKm: 0` 的「有值」对象 —— 没有数据不等于跑了 0 公里。
+ *
+ * ⚠️ 健康数据同意不在这里判断：那是页面级闸门（services/healthConsent）。
+ *    撤回同意后晨报**必须整块不出现**，由调用方先判 hasHealthConsent()。
+ */
+export interface SportBrief {
+  weekKm: number;
+  weekCount: number;
+  goalKm: number;
+  remainKm: number;
+  /** 最近一次；distanceM 为 null ⇒ 距离未知，界面只能报时长 */
+  last: { startedAt: number; durationSec: number; distanceM: number | null } | null;
+}
+
+export function buildSportBrief(runs: RunRecord[], goalKm: number, now: number): SportBrief | null {
+  if (!Array.isArray(runs) || runs.length === 0) return null;
+  const week = weeklyStat(runs, now);
+  const { remainKm } = weekAdvice(week.km, goalKm);
+  const latest = runs.reduce<RunRecord | null>(
+    (acc, r) => (!acc || r.startedAt > acc.startedAt ? r : acc),
+    null
+  );
+  return {
+    weekKm: week.km,
+    weekCount: week.count,
+    goalKm,
+    remainKm,
+    last: latest
+      ? {
+          startedAt: latest.startedAt,
+          durationSec: latest.durationSec,
+          distanceM: latest.distanceKnown ? latest.distanceM : null
+        }
+      : null
+  };
 }
 
 /** 记录里的"傍晚/早晨"时段标签（按开始时间） */

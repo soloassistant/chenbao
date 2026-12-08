@@ -318,6 +318,15 @@ console.log('\n4. 返回体不外泄（scanned / total）');
   ok('summary 返回体不含 scanned / total',
     !!m && !/\bscanned\b/.test(m[1]) && !/\btotal\b/.test(m[1]),
     m ? '返回体字段：' + m[1].trim() : '没找到 summary 字面量');
+  // ★ 2026-12-03（推送审计 S1）：ok 只代表「处理完」，送达 0 条必须单独可观测。
+  ok('summary 单独记 delivered / noTemplate / notAccepted（零送达不再伪装成 ok）',
+    !!m && /\bdelivered\b/.test(m[1]) && /\bnoTemplate\b/.test(m[1]) && /\bnotAccepted\b/.test(m[1]));
+  ok('汇总行打印 delivered= 且含 noTemplate/notAccepted',
+    /delivered=\$\{delivered\}/.test(CODE_STR) && /noTemplate=\$\{noTemplate\}/.test(CODE_STR));
+  ok('有用户但 delivered=0 时走 console.error（zero-delivery）',
+    /delivered === 0/.test(CODE_STR) && /zero-delivery/.test(CODE_STR));
+  ok('窗口内 total=0 时单独 warn（no-users-in-window）',
+    /total === 0/.test(CODE_STR) && /no-users-in-window/.test(CODE_STR));
   const scheduledDef = /exports\.scheduled\s*=[^\n]*/.exec(SRC);
   ok('exports.scheduled（规范入口）存在', !!scheduledDef);
   ok('exports.scheduled 不打开规模开关（返回体里没有 scanned / total）',

@@ -184,11 +184,19 @@ ok(
   ok('M6 history 页已删（路由不注册 + 文件不存在）', !/pages\/history\/index/.test(read('src/app.config.ts')) && !fs.existsSync(path.join(ROOT, 'src/pages/history/index.tsx')));
 }
 
-/* ---------------- N. 晨报页快捷工具行（2026-10-25） ----------------
-   记账/购物/学习/搜索四工具融进晨报主页（用户指令「融入到前面几页」）；标签复用 mine.grid* 键。 */
+/* ---------------- N. 晨报页快捷工具行（2026-10-25；2026-12-04 去重） ----------------
+   只保留左栏没有的入口（购物清单/全网搜索）；记账/学习/旅行已在 DesktopNav 里，
+   再放一份等于第二套导航。 */
 {
   const brief = stripComments(read('src/pages/briefing/index.tsx'));
-  ok('N1 快捷工具行存在（TOOL_TILES 四工具）', /const TOOL_TILES = \[/.test(brief) && (brief.match(/mine\.grid(Ledger|Shopping|Learn|Search)/g) || []).length >= 4);
+  const railTools = brief.match(/mine\.grid(Ledger|Shopping|Learn|Search|Travel)/g) || [];
+  ok(
+    'N1 快捷工具行只放左栏没有的入口（购物/搜索）',
+    /const TOOL_TILES = \[/.test(brief) &&
+      railTools.length === 2 &&
+      railTools.includes('mine.gridShopping') &&
+      railTools.includes('mine.gridSearch')
+  );
   ok('N2 工具块点击页内跳转（navigateTo({ url: tool.url })）', /navigateTo\(\{ url: tool\.url \}\)/.test(brief));
 }
 
@@ -203,9 +211,12 @@ ok(
   ok('O3 inbox 有三类展示块（账单转存记账 / 物品转存购物 / 生词复制）',
     /handleSaveBills/.test(inboxSrc) && /handleSaveShopping/.test(inboxSrc) && /handleCopyVocab/.test(inboxSrc));
   // X9：旧断言把「直写 H5 本地数据层」当成正确行为，小程序端因此断裂。
-  // 现在必须走统一 apiLedgerAdd（云端/本地由 API 决定），并等待真实结果。
-  ok('O4 账单转存走统一 apiLedgerAdd（不再直写本地层）',
-    /apiLedgerAdd\(\{/.test(inboxSrc) && /cat_subscription/.test(inboxSrc) && !/from '@\/data\/ledger'/.test(inboxSrc));
+  // 2026-12-03：断言再往前一步 —— 原来还要求页面里出现 `cat_subscription`，
+  //   那正是「所有账单都记成订阅」的 P0 本身，现在分类/日期由 data/ledger.ts 推断。
+  ok('O4 账单转存走统一记账 API（apiLedgerAddBill，分类/日期由数据层推断）',
+    /apiLedgerAddBill\(\{/.test(inboxSrc) &&
+      !/cat_subscription/.test(inboxSrc) &&
+      !/from '@\/data\/ledger'/.test(inboxSrc));
   ok('O5 三类结果独立于日程草稿渲染（drafts 为空也显示）',
     /bills\.length > 0 \? \(/.test(inboxSrc) && /shoppingHits\.length > 0 \? \(/.test(inboxSrc));
 }
@@ -634,9 +645,9 @@ const fullQuotes = langSrc.match(/'briefing\.quoteFull':\s*'([^']*)'/g) || [];
 ok('R5 自选满额文案中英各一处，且都用 {max} 占位符（不写死 8）',
   fullQuotes.length === 2 && fullQuotes.every((l) => l.includes('{max}')));
 const briefSrc = stripComments(read('src/pages/briefing/index.tsx'));
-ok('R6 调用处把 WATCHLIST_MAX 传进文案',
-  /t\('briefing\.quoteFull',\s*\{\s*max:\s*WATCHLIST_MAX\s*\}\)/.test(briefSrc) &&
-  /WATCHLIST_MAX/.test(briefSrc.split('\n').find((l) => l.includes("from '@/utils/quotes'")) || ''));
+// 2026-12-04 A-01：自选股行情从晨报下沉交易页，晨报不应再有 quotes UI / 满额文案调用。
+ok('R6 晨报不再承载自选股 UI（已下沉交易页）',
+  !/handleAddStock|handleRemoveStock|briefing\.quoteFull|from '@\/utils\/quotes'/.test(briefSrc));
 
 /* R7：小程序侧 toNews 对无发布时间条目**不伪造 now**。
  * 背景：parseRss 对无 pubDate 条目给 ts=0（内部按 ts=0 排末尾），而旧实现
@@ -1082,8 +1093,10 @@ if (typeof feedMod.feedRetryDelay === 'function') {
   ok('M54a 提取 0 条时提前返回，不覆盖已有草稿',
     /if \(next\.length === 0\)[\s\S]{0,200}return;/.test(inbox));
   const brief = read('src/pages/briefing/index.tsx');
-  ok('M55a 未订阅角标走 upgradePro 文案',
-    brief.includes("t('briefing.upgradePro')") && !/>\s*⚡ PRO\s*</.test(brief));
+  // 2026-12-04 减法：头像旁不再放「升级 PRO」角标；付费入口只留在情报区的上下文 CTA。
+  ok('M55a 付费入口只在情报上下文，不再放头像旁 PRO 角标',
+    brief.includes("t('briefing.intelFreeCta')") &&
+      !/⚡ \{t\('briefing\.upgradePro'\)\}/.test(brief));
   const zh = read('src/store/language.ts');
   const en = read('src/store/language.en.ts');
   ok('M55b upgradePro 中英齐全',
@@ -1215,10 +1228,12 @@ if (typeof feedMod.feedRetryDelay === 'function') {
   const member = read('src/pages/membership/index.tsx');
   const mine = read('src/pages/mine/index.tsx');
   const shop = read('src/pages/shopping/index.tsx');
+  // 允许带插值参数（2026-12-03：按钮文案补了数量「记入账本（{n} 笔）」）
+  const tKey = (src, key) => new RegExp("t\\('" + key.replace(/\./g, '\\.') + "'").test(src);
   ok('M67a 收件箱三段操作区走词典',
-    inbox.includes("t('inbox.billsSaveAll')") &&
-      inbox.includes("t('inbox.shoppingSaveAll')") &&
-      inbox.includes("t('inbox.vocabCopyAll')") &&
+    tKey(inbox, 'inbox.billsSaveAll') &&
+      tKey(inbox, 'inbox.shoppingSaveAll') &&
+      tKey(inbox, 'inbox.vocabCopyAll') &&
       !inbox.includes('全部记为今日订阅支出'));
   ok('M67b 会员核对状态、我的保存密码、购物删除走词典',
     member.includes("t('membership.recheck')") &&
@@ -1346,7 +1361,15 @@ if (typeof feedMod.feedRetryDelay === 'function') {
   const bundle = read('.tools/check-bundle-markers.js');
   ok('M79a 产物标记扫描覆盖全部 chunk', bundle.includes('全量扫描') && !bundle.includes("filter((f) => /^app\\..*\\.js$/"));
   const layout = read('.tools/verify-layout-pages.mjs');
-  ok('M79b 640 档按「导航 64 + 面板」判几何', layout.includes('vp.w - navW - gutter * 2'));
+  // 2026-12-03：几何判据从内联 navW 公式收敛到 expectedPanel()（照抄 app.scss 断点表，
+  // 额外覆盖 748/1200 两档）。断言跟着改成「公式在 + 调用点真用它」——
+  // 否则函数在、没人调，门禁照样假绿。
+  ok(
+    'M79b 640 档按「导航 64 + 面板」判几何',
+    layout.includes('function expectedPanel') &&
+      layout.includes('vw - 64 - 32') &&
+      layout.includes('expectedPanel(vp.w)')
+  );
   const visual = read('.tools/visual-pass.mjs');
   ok('M79c 页面未渲染时 visual-pass 判红', visual.includes("chrome-error://") && visual.includes('pageEls === 0'));
   const stub = read('.tools/verify-h5-login-path.cjs');
@@ -1568,10 +1591,12 @@ if (typeof feedMod.feedRetryDelay === 'function') {
     r({ source: '源9', ref: 9 }).url === undefined);
   ok('M103c ref=10（候选池确有 10 条）⇒ 仍不给 url',
     r({ source: '源10', ref: 10 }).url === undefined);
-  ok('M103d ref 与自述来源不一致 ⇒ 不给 url',
-    r({ source: '源1', ref: 3 }).url === undefined);
-  ok('M103e 自述来源不在素材来源集合内（编造来源）⇒ 不给 url',
-    r({ source: '不存在媒体', ref: 1 }).url === undefined);
+  // 2026-12-03（推送审计 S7）：ref 才是模型声明的素材编号；自述 source 冲突时以 ref 为准，
+  // 保留链接并把展示来源改写成素材真实来源（旧行为直接丢 url，付费档因此不可点原文）。
+  ok('M103d ref 与自述来源不一致 ⇒ 仍按 ref 给 url，并把来源改成素材真实来源',
+    r({ source: '源1', ref: 3 }).url === 'https://example.com/3' && r({ source: '源1', ref: 3 }).source === '源3');
+  ok('M103e 自述来源编造 ⇒ 仍按 ref 给 url，来源以素材为准',
+    r({ source: '不存在媒体', ref: 1 }).url === 'https://example.com/1' && r({ source: '不存在媒体', ref: 1 }).source === '源1');
   ok('M103f 无 ref / ref=0 ⇒ 不给 url',
     r({ source: '源1' }).url === undefined && r({ source: '源1', ref: 0 }).url === undefined);
   ok('M103g 来源归一容错（空白差异不算不同来源）',
@@ -1612,8 +1637,10 @@ if (typeof feedMod.feedRetryDelay === 'function') {
   const g = (it) => intelUrl.resolveIntelUrl(it, pool, (u) => String(u));
   ok('M104d 组内条目 ref 同源 ⇒ 有 url',
     g({ source: '源3', ref: 3 }).url === 'https://example.com/3');
-  ok('M104e 组内条目无 ref / 来源不符 ⇒ 无 url',
-    g({ source: '源3' }).url === undefined && g({ source: '源1', ref: 3 }).url === undefined);
+  ok('M104e 组内条目无 ref ⇒ 无 url；ref 有效但来源不符 ⇒ 按 ref 回填',
+    g({ source: '源3' }).url === undefined
+      && g({ source: '源1', ref: 3 }).url === 'https://example.com/3'
+      && g({ source: '源1', ref: 3 }).source === '源3');
 }
 
   /* M105（2026-11-27 学习页重组）：语言学习 / 学科学习 两条赛道 + 百词斩式词汇记忆。
@@ -1718,17 +1745,17 @@ if (typeof feedMod.feedRetryDelay === 'function') {
       srs.isMastered({ stage: 2, dueAt: now, lapses: 0, streak: 2, lastAt: now }) === false &&
       srs.isMastered(undefined) === false);
   }
-  /* M107（2026-11-27）：「省钱 → 记账」的接线 —— 购物清单里已买的条目能一键记一笔。
-     守的是三件容易被改坏的事：
-       ① 金额口径 = **各平台比价记录里的最低价**（这才是"省下来的那笔"），
-          改成最高价就等于按贵的那家记账 ⇒ 用户的账会虚高；
-       ② 分类必须是「购物」（cat_shopping）且方向=支出 ⇒ 写成别的类或方向错会被 addEntry 拒；
-       ③ 只在**已买**时出现按钮 —— 清单是"想买"，账本是"已花"，混在一起会污染月度统计。 */
+    /* M107（2026-11-27 引入；2026-11-29 改口径）：「省钱 → 记账」的接线 —— 购物清单里已买的条目能一键记一笔。
+       守的是三件容易被改坏的事：
+        ① 金额口径 = **用户自己填的实际成交价**（比价记录/心理价位只是参考，绝不替他决定花了多少）
+           —— 改回取最低价/目标价兜底 ⇒ 账记的不是真实消费；
+        ② 分类必须是「购物」（cat_shopping）且方向=支出 ⇒ 写成别的类或方向错会被 addEntry 拒；
+        ③ 只在**已买**时出现按钮 —— 清单是"想买"，账本是"已花"，混在一起会污染月度统计。 */
   {
     const shop = read('src/pages/shopping/index.tsx');
     ok('M107a 记一笔写进账本（走 apiLedgerAdd）', shop.includes('apiLedgerAdd('), '');
-    ok('M107b 金额取各平台比价记录里的**最低价**',
-        shop.includes('Math.min(...prices)') && !shop.includes('Math.max(...prices)'), '');
+    ok('M107b 金额来自用户填的实际成交价（绝不用目标价/比价最低价兜底）',
+        shop.includes('writeExpense(item, parsed.price') && !shop.includes('writeExpense(item, item.targetPrice'), '');
       ok('M107c 分类是「购物」且方向=支出（只看 apiLedgerAdd 调用块）',
         shop.includes("LEDGER_CATEGORY_SHOPPING = 'cat_shopping'") &&
         ledgerCallBlock(shop).includes("kind: 'expense'") &&

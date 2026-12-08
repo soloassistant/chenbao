@@ -8,8 +8,7 @@
  *   源码断言既能精确捕捉回归，又能在变异验证里给出明确的 FAIL 集合。
  *
  * 这一批守的是 2026-10-24 审计发现并修掉的 6 个缺陷，全部来自「手感」层面：
- *   1. 记账卡被误粘进 headerActions（右上角图标按钮那一行，flex + flex-shrink:0）内部
- *      → 卡片按内容宽度撑开，把问候语列压到 0 宽、整页横向溢出；
+ *   1. 记账卡曾被误粘进 headerActions（已于 A-01 下沉账本页，现守「不许回潮」）；
  *   2. hasContent 只看日程/待办/收藏，不看情报 → 「今天没安排但有情报」的用户情报整块消失；
  *   3. 首帧 briefing=null 且骨架未武装 → 先闪一下「今天还没有安排」再出内容；
  *   4. 加载失败只 toast，页面落进「真空态」→ 断网时被告知今天没安排，且没有任何重试入口；
@@ -66,15 +65,9 @@ assert('headerActions 窗口内确实装着播报键与搜索键（窗口取对�
 assert('记账卡不在 headerActions 里（否则卡片在 flex 行内被撑开、压垮问候语列）',
   headerWindow.includes('ledgerBrief') === false);
 
-const ledgerIdx = PAGE.indexOf('ledgerBrief && ledgerBrief.count > 0');
-// 2026-10-25 信息架构重排（用户：「第一面最重要的是工作安排提醒，不要本末倒置」）：
-// 日程/待办（contentFade）升为 header 后第一主内容；记账/工具行/行情/回顾等附加块
-// 后移到 contentFade 收口之后。新判据钉死这个顺序，防回退。
-const fadeOpen = PAGE.indexOf('styles.contentFade');
-const fadeClose = PAGE.indexOf(')}', fadeOpen);
-assert('记账卡渲染在 header 闭合之后（即 header 之外）', ledgerIdx > haClose && haClose > 0);
-assert('记账卡在主内容（contentFade 日程/待办）之后 —— 工作安排是第一面主角，附加内容后置',
-  fadeOpen > 0 && fadeClose > fadeOpen && ledgerIdx > fadeClose);
+// 2026-12-04 A-01：记账卡已从晨报下沉账本页；这里改守「不许回潮」。
+assert('记账卡已从晨报移除（A-01 下沉账本页，防止首屏又变 8 域）',
+  PAGE.includes('ledgerBrief') === false && PAGE.includes("t('briefing.sectionLedger')") === false);
 
 /* ============================================================
  * 二、hasContent 必须把情报算进去

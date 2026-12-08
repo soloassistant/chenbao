@@ -9,10 +9,22 @@
 }
 
 .topBar {
+  /* 2026-12-04：两行布局。原来单行 flex 放 5 组控件，320/390 下右侧直接出屏。
+     行内仍用 flex；min-width:0 让长词书名/进度条可收缩而不是把页面撑宽。 */
+  display: block;
+  padding: $spacing-md $page-padding $spacing-sm;
+}
+
+.topRow,
+.topRowSecond {
   display: flex;
   align-items: center;
   gap: $spacing-md;
-  padding: $spacing-md $page-padding $spacing-sm;
+  min-width: 0;
+}
+
+.topRowSecond {
+  margin-top: $spacing-xs;
 }
 
 .backButton {
@@ -43,8 +55,98 @@
   color: $color-text-tertiary;
 }
 
+/* 语种切换（2026-12-02）：进错语种不用退回学习页重进 */
+.langTabs {
+  display: flex;
+  gap: $spacing-xs;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.langTab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  // ⚠️ 命中区不能只有文字宽：320 视口下「英语」只有 36px < 44px（真浏览器实测）。
+  //   横向一排三个语种 ⇒ 视口越窄越挤 ⇒ 命中区必须给足下限。
+  //   下限必须写 CSS px（大写 PX）：rpx 会随视口缩放，320 下 88rpx 只有 37.5px。
+  //   放不下就横向滚动（.langTabs 已 overflow-x: auto）。
+  min-width: 44PX;
+  min-height: 44PX;
+  padding: 0 $spacing-sm;
+  border-radius: $radius-button;
+  border: 2rpx solid $color-card-border;
+  background: $color-bg-card;
+  white-space: nowrap;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+}
+
+.langTabActive {
+  border-color: transparent;
+}
+
+.langTabText {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
+.langTabActive .langTabText {
+  color: #fff;
+}
+
+/* 单词书切换（2026-12-02 单词书维度）：词汇页可就地换词书 */
+.wordBookTabs {
+  display: flex;
+  gap: $spacing-xs;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.wordBookTab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  // 命中区下限 44 CSS px（rpx 会随视口缩放 ⇒ 320 视口下 88rpx 只有 37.5px）
+  min-width: 44PX;
+  min-height: 44PX;
+  padding: 0 $spacing-sm;
+  border-radius: $radius-button;
+  border: 2rpx solid $color-card-border;
+  background: $color-bg-card;
+  white-space: nowrap;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+}
+
+.wordBookTabActive {
+  border-color: transparent;
+}
+
+.wordBookTabText {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
+.wordBookTabActive .wordBookTabText {
+  color: #fff;
+}
+
+.wordBookName {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .progressWrap {
-  flex: 1;
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: $spacing-sm;
@@ -134,6 +236,25 @@
   font-size: $font-size-sm;
   color: $color-text-tertiary;
   text-align: center;
+}
+
+/* 发音按钮（2026-12-02）：端不支持该语种时不渲染
+   ⇒ 命中区给足 44PX，且独立于卡牌点击（stopPropagation） */
+.speakBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44PX;
+  min-width: 44PX;
+  padding: 0 $spacing-sm;
+  border-radius: $radius-button;
+  background: $color-bg-hover;
+  cursor: pointer;
+}
+
+.speakBtnText {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
 }
 
 .flipHint {
@@ -289,3 +410,137 @@
   font-size: $font-size-md;
   color: $color-text-secondary;
 }
+
+/* ============ 每日词量 + 错词本（2026-12-02） ============ */
+.quotaBar {
+  display: flex;
+  gap: $spacing-xs;
+  flex-wrap: wrap;
+  padding: 0 $page-padding $spacing-sm;
+}
+
+.quotaChip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* 命中区下限 44 CSS px（rpx 会随视口缩放，320 视口下会不达标） */
+  min-height: 44PX;
+  min-width: 44PX;
+  padding: 0 $spacing-md;
+  border-radius: $radius-round;
+  border: 2rpx solid $color-card-border;
+  background: $color-bg-card;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  cursor: pointer;
+}
+
+.quotaChipActive {
+  border-color: $color-brand-solid;
+}
+
+.quotaChipText {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
+.quotaPick {
+  padding: 0 $page-padding $spacing-sm;
+}
+
+.quotaPickTitle {
+  display: block;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  margin-bottom: $spacing-xs;
+}
+
+.quotaOpts {
+  display: flex;
+  gap: $spacing-xs;
+  flex-wrap: wrap;
+}
+
+.quotaOpt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44PX;
+  min-height: 44PX;
+  padding: 0 $spacing-sm;
+  border-radius: $radius-button;
+  border: 2rpx solid $color-card-border;
+  background: $color-bg-card;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  cursor: pointer;
+}
+
+.quotaOptActive {
+  border-color: transparent;
+}
+
+.quotaOptText {
+  font-size: $font-size-md;
+  color: $color-text-primary;
+  font-variant-numeric: tabular-nums;
+}
+
+.wrongPanel {
+  margin: 0 $page-padding $spacing-sm;
+  padding: $spacing-md;
+  border-radius: $radius-xl;
+  background: $color-bg-card;
+  border: 2rpx solid $color-card-border;
+  box-sizing: border-box;
+}
+
+.wrongHint {
+  display: block;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  line-height: $line-height-loose;
+}
+
+.wrongEmpty {
+  display: block;
+  margin-top: $spacing-sm;
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
+.wrongList {
+  max-height: 320rpx;
+  overflow-y: auto;
+  margin-top: $spacing-sm;
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+}
+
+.wrongRow {
+  display: flex;
+  align-items: baseline;
+  gap: $spacing-sm;
+  min-height: 44PX;
+  box-sizing: border-box;
+}
+
+.wrongTerm {
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+  flex: 0 0 auto;
+}
+
+.wrongMeaning {
+  flex: 1;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}
+
+.wrongActions {
+  display: flex;
+  margin-top: $spacing-md;
+}
+

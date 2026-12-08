@@ -60,12 +60,138 @@ const AP_CALCULUS = [
   'numerical approximations'
 ];
 
+/* ---- CAIE（剑桥国际）----
+ *
+ * 卷名不是自造的：每个单元组的 label 来自 CAIE 官方 PDF 封面
+ * （9709/11 = "Paper 1 Pure Mathematics 1"、9702/31 = "Paper 3 Advanced Practical
+ * Skills 1"…），组件号第 1 位就是 CAIE 印刷卷号，第 2 位区分组件/考季变体。
+ * 下面的 tags 全部取自 SYLLABUS_TOPICS 的闭集。
+ */
+const CAIE_PURE_1 = [
+  'algebra and functions',
+  'coordinate geometry',
+  'sequences and series',
+  'differentiation',
+  'integration',
+  'trigonometry',
+  'exponentials and logarithms',
+  'proof'
+];
+const CAIE_PURE_2 = [...CAIE_PURE_1, 'vectors'];
+const CAIE_MECH = ['kinematics', 'forces and equilibrium'];
+const CAIE_STATS = ['probability and distributions'];
+
+/* A Level 物理：闭集里的 8 个考点（P1 单项选择覆盖全卷） */
+const CAIE_PHYSICS_ALL = [
+  'mechanics',
+  'materials',
+  'waves',
+  'electricity',
+  'fields',
+  'nuclear physics',
+  'thermal physics',
+  'circular motion'
+];
+/* A Level 化学 / 生物闭集 */
+const CAIE_CHEM_ALL = [
+  'atomic structure',
+  'bonding',
+  'equilibrium',
+  'kinetics',
+  'redox',
+  'organic chemistry',
+  'periodicity',
+  'thermodynamics'
+];
+const CAIE_BIO_ALL = [
+  'cell structure',
+  'biological molecules',
+  'enzymes',
+  'genetics',
+  'photosynthesis',
+  'respiration',
+  'homeostasis'
+];
+/* IGCSE 闭集：题库没有「核心/扩展」「计算器/非计算器」这种层级标签，
+ * 所以同一个科目的几张卷只能共用同一组考点 —— 这是闭集粒度的限制，不是漏映射。 */
+const CAIE_IGCSE_MATH_ALL = [
+  'number',
+  'algebra',
+  'algebraic manipulation',
+  'geometry',
+  'mensuration',
+  'trigonometry',
+  'statistics',
+  'probability',
+  'ratio and proportion',
+  'graphs of functions'
+];
+const CAIE_IGCSE_PHYSICS_ALL = [
+  'forces and motion',
+  'energy',
+  'waves',
+  'electricity',
+  'magnetism',
+  'thermal physics',
+  'light',
+  'radioactivity'
+];
+const CAIE_IGCSE_CHEM_ALL = [
+  'atomic structure',
+  'bonding',
+  'stoichiometry',
+  'acids and bases',
+  'rates of reaction',
+  'electrolysis',
+  'organic chemistry',
+  'periodic table'
+];
+const CAIE_IGCSE_BIO_ALL = [
+  'cell structure',
+  'enzymes',
+  'photosynthesis',
+  'transport in plants',
+  'human nutrition',
+  'respiration',
+  'homeostasis',
+  'inheritance'
+];
+
+/* ── IB（2026-12-03）──
+   数据来源：pastpaperprep.com 的页面索引（不是 PDF 直链，papers.json 里 ms 刻意留空）。
+   IB 的考纲颗粒度和别家不一样：Paper 1/2 覆盖整门课，Paper 3 只出高阶拓展题，
+   所以 P1/P2 映射全考纲，P3 只映射高阶那几块 —— 这不是「抽到就完事」的近似，是 IB 的实际结构。 */
+const IB_AA_ALL = [
+  'algebra',
+  'functions',
+  'sequences and series',
+  'complex numbers',
+  'vectors',
+  'trigonometry',
+  'statistics',
+  'probability',
+  'calculus',
+  'proof',
+  'binomial theorem',
+  'geometry'
+];
+/** AA HL 的 Paper 3：两道拓展长题，只落在高阶内容上 */
+const IB_AA_P3 = ['complex numbers', 'vectors', 'proof', 'calculus', 'statistics', 'probability'];
+const IB_PHYS_ALL = [
+  'mechanics',
+  'thermal physics',
+  'waves',
+  'electricity and magnetism',
+  'circular motion',
+  'atomic and nuclear physics',
+  'energy production'
+];
+
 /**
  * 显式映射表。
  * ⚠️ 只登记「单元名能唯一确定考点范围」的条目 —— 见文件头说明。
  */
-export const PAPER_EXAM_BINDINGS: Record<string, PaperExamBinding> = {
-  /* ── Edexcel 数学 ── */
+export const PAPER_EXAM_BINDINGS: Record<string, PaperExamBinding> = {  /* ── Edexcel 数学 ── */
   'edexcel/maths/P1': { examSystem: 'alevel', subject: 'mathematics', tags: EDEXCEL_PURE_1 },
   'edexcel/maths/P2': {
     examSystem: 'alevel',
@@ -182,7 +308,119 @@ export const PAPER_EXAM_BINDINGS: Record<string, PaperExamBinding> = {
     'evolution',
     'ecology',
     'homeostasis'
-  ] }
+  ] },
+
+  /* ── CAIE（剑桥国际）──
+   *
+   * 单元键 = cie/{科目 id}/P{卷号}。卷号取组件号第 1 位（9709/11 → P1 = "Pure Mathematics 1"）。
+   *
+   * ⚠️ 刻意**不登记**的单元：
+   *   · P3「高级实验技能」与 P5「计划、分析与评价」（A Level 科学）
+   *   · P5「实验测试」与 P6「实验替代题」（IGCSE 科学）
+   * 这些卷考的是实验方法与实验设计，而题库闭集里**没有**对应的考点标签
+   * （alevel:physics / alevel:chemistry / alevel:biology / igcse:* 的闭集都没有
+   * "experimental design"）。按本文件头的规矩，宁可说「这套卷组不了」，
+   * 也不要抽一堆不相干的题凑一卷。
+   */
+
+  /* 9709 A Level 数学 */
+  'cie/maths/P1': { examSystem: 'alevel', subject: 'mathematics', tags: CAIE_PURE_1 },
+  'cie/maths/P2': { examSystem: 'alevel', subject: 'mathematics', tags: CAIE_PURE_2 },
+  'cie/maths/P3': { examSystem: 'alevel', subject: 'mathematics', tags: CAIE_PURE_2 },
+  'cie/maths/P4': { examSystem: 'alevel', subject: 'mathematics', tags: CAIE_MECH },
+  'cie/maths/P5': { examSystem: 'alevel', subject: 'mathematics', tags: CAIE_STATS },
+  'cie/maths/P6': { examSystem: 'alevel', subject: 'mathematics', tags: CAIE_STATS },
+  'cie/maths/P7': { examSystem: 'alevel', subject: 'mathematics', tags: CAIE_STATS },
+
+  /* 9702 A Level 物理 */
+  'cie/physics/P1': { examSystem: 'alevel', subject: 'physics', tags: CAIE_PHYSICS_ALL },
+  'cie/physics/P2': { examSystem: 'alevel', subject: 'physics', tags: [
+    'mechanics',
+    'waves',
+    'electricity',
+    'thermal physics',
+    'circular motion'
+  ] },
+  'cie/physics/P4': { examSystem: 'alevel', subject: 'physics', tags: [
+    'mechanics',
+    'circular motion',
+    'fields',
+    'nuclear physics',
+    'electricity',
+    'thermal physics'
+  ] },
+
+  /* 9701 A Level 化学 */
+  'cie/chemistry/P1': { examSystem: 'alevel', subject: 'chemistry', tags: CAIE_CHEM_ALL },
+  'cie/chemistry/P2': { examSystem: 'alevel', subject: 'chemistry', tags: [
+    'atomic structure',
+    'bonding',
+    'periodicity',
+    'organic chemistry'
+  ] },
+  'cie/chemistry/P4': { examSystem: 'alevel', subject: 'chemistry', tags: [
+    'equilibrium',
+    'kinetics',
+    'redox',
+    'thermodynamics',
+    'organic chemistry'
+  ] },
+
+  /* 9700 A Level 生物 */
+  'cie/biology/P1': { examSystem: 'alevel', subject: 'biology', tags: CAIE_BIO_ALL },
+  'cie/biology/P2': { examSystem: 'alevel', subject: 'biology', tags: [
+    'cell structure',
+    'biological molecules',
+    'enzymes',
+    'photosynthesis',
+    'respiration'
+  ] },
+  'cie/biology/P4': { examSystem: 'alevel', subject: 'biology', tags: [
+    'homeostasis',
+    'genetics',
+    'cell structure',
+    'biological molecules',
+    'enzymes'
+  ] },
+
+  /* 0580 IGCSE 数学 */
+  'cie/igcse-maths/P1': { examSystem: 'igcse', subject: 'mathematics', tags: CAIE_IGCSE_MATH_ALL },
+  'cie/igcse-maths/P2': { examSystem: 'igcse', subject: 'mathematics', tags: CAIE_IGCSE_MATH_ALL },
+  'cie/igcse-maths/P3': { examSystem: 'igcse', subject: 'mathematics', tags: CAIE_IGCSE_MATH_ALL },
+  'cie/igcse-maths/P4': { examSystem: 'igcse', subject: 'mathematics', tags: CAIE_IGCSE_MATH_ALL },
+
+  /* 0625 IGCSE 物理 */
+  'cie/igcse-physics/P1': { examSystem: 'igcse', subject: 'physics', tags: CAIE_IGCSE_PHYSICS_ALL },
+  'cie/igcse-physics/P2': { examSystem: 'igcse', subject: 'physics', tags: CAIE_IGCSE_PHYSICS_ALL },
+  'cie/igcse-physics/P3': { examSystem: 'igcse', subject: 'physics', tags: CAIE_IGCSE_PHYSICS_ALL },
+  'cie/igcse-physics/P4': { examSystem: 'igcse', subject: 'physics', tags: CAIE_IGCSE_PHYSICS_ALL },
+
+  /* 0620 IGCSE 化学 */
+  'cie/igcse-chemistry/P1': { examSystem: 'igcse', subject: 'chemistry', tags: CAIE_IGCSE_CHEM_ALL },
+  'cie/igcse-chemistry/P2': { examSystem: 'igcse', subject: 'chemistry', tags: CAIE_IGCSE_CHEM_ALL },
+  'cie/igcse-chemistry/P3': { examSystem: 'igcse', subject: 'chemistry', tags: CAIE_IGCSE_CHEM_ALL },
+  'cie/igcse-chemistry/P4': { examSystem: 'igcse', subject: 'chemistry', tags: CAIE_IGCSE_CHEM_ALL },
+
+  /* 0610 IGCSE 生物 */
+  'cie/igcse-biology/P1': { examSystem: 'igcse', subject: 'biology', tags: CAIE_IGCSE_BIO_ALL },
+  'cie/igcse-biology/P2': { examSystem: 'igcse', subject: 'biology', tags: CAIE_IGCSE_BIO_ALL },
+  'cie/igcse-biology/P3': { examSystem: 'igcse', subject: 'biology', tags: CAIE_IGCSE_BIO_ALL },
+  'cie/igcse-biology/P4': { examSystem: 'igcse', subject: 'biology', tags: CAIE_IGCSE_BIO_ALL },
+
+  /* ── IB：数学 AA HL ──
+     ⚠️ 题库里 IB 的题很少（math-aa 现仅 1 道），组卷会因题量不足而截断 ——
+     这是如实暴露，不是 bug；卷面本身（考纲范围）是对的。 */
+  'ib/math-aa-hl/P1': { examSystem: 'ib', subject: 'mathematics-aa', tags: IB_AA_ALL },
+  'ib/math-aa-hl/P2': { examSystem: 'ib', subject: 'mathematics-aa', tags: IB_AA_ALL },
+  'ib/math-aa-hl/P3': { examSystem: 'ib', subject: 'mathematics-aa', tags: IB_AA_P3 },
+
+  /* ── IB：物理 HL ── */
+  'ib/physics-hl/P1': { examSystem: 'ib', subject: 'physics', tags: IB_PHYS_ALL },
+  'ib/physics-hl/P2': { examSystem: 'ib', subject: 'physics', tags: IB_PHYS_ALL },
+  'ib/physics-hl/P3': { examSystem: 'ib', subject: 'physics', tags: IB_PHYS_ALL },
+  /* 2025 起新大纲把 Paper 1 拆成 1A（MC）/ 1B（数据与实验），单元单列，映射仍覆盖全考纲 */
+  'ib/physics-hl/P1A': { examSystem: 'ib', subject: 'physics', tags: IB_PHYS_ALL },
+  'ib/physics-hl/P1B': { examSystem: 'ib', subject: 'physics', tags: IB_PHYS_ALL }
 };
 
 /**
@@ -268,7 +506,11 @@ export const GAOKAO_SUBJECT_BINDINGS: Record<string, PaperExamBinding> = {
     subject: '历史',
     tags: ['中国古代史', '中国近现代史', '世界古代史', '世界近现代史', '史料实证', '历史解释']
   },
-  思想政治: {
+  /* 2026-12-03 审计修：键必须是 papers.json 里的 subjectId（「政治」），
+     而 value 里的 subject 是**题库学科名**（「思想政治」）—— 这两个词本来就不一样。
+     改前键写成「思想政治」，papers 传「政治」时 GAOKAO_SUBJECT_BINDINGS['政治'] 是 undefined
+     ⇒ 高考政治整套真题一条也组不了卷（库里明明有 10 个卷单元）。 */
+  政治: {
     examSystem: 'gaokao',
     subject: '思想政治',
     tags: ['中国特色社会主义', '经济与社会', '政治与法治', '哲学与文化', '唯物辩证法', '认识论']

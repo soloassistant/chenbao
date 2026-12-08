@@ -156,6 +156,15 @@ jobs:
         # 改期失败原日程原样不动、schedule/shopping 一律不写库、载荷真的透传。
         run: npm run verify:ai-actions
 
+      - name: AI 提取结构校验回归
+        # 守 todos.dueDate 契约：提示词允许 YYYY-MM-DD HH:mm，校验器不能只认日期；
+        # 以及 2026-02-30 / 25:00 这类非法值不被 dayjs 非严格模式放过。
+        run: npm run verify:ai-schema
+
+      - name: 晨报首页密度回归
+        # A-01：账本/行情/视频/冷知识/订阅提醒不许回潮；页尾目录 ≤4；今天条数单一口径。
+        run: npm run verify:briefing-density
+
       - name: 资讯来源开关回归
         # 守三件事：存储容错（缺键返空串）、过滤保持原顺序、下限保护（不能把源全关光）。
         # 收口点在 services/cloud 的载荷出口，删掉它等于开关点了没效果。
@@ -171,6 +180,18 @@ jobs:
         # 两处副本逐字一致（static-server 留有同名旧副本，只改一边就是口径分叉）、
         # 同机构不算多家佐证 / 跨天不并 / isSameEvent 唯一入口。
         run: npm run verify:topic-cluster
+
+      - name: 7 天试用服务端发放
+        # 守试用：服务端发放、按天回放、重复领取不叠加；本地 SQL 迁移必须与 RPC 同口径。
+        run: npm run verify:trial
+
+      - name: 旅行规划门禁（静态组）
+        # 守「旅游规划」这个新功能的**事实层**：路由已注册、zh/en 键位齐平、
+        # 事实库必填项齐备且中英成对、票价等易变信息不许进代码、预算合计=分项和、
+        # 未选出发地不许把大交通写成 0、风险矩阵按等级排序且月份过滤正确、
+        # 行前清单四阶段齐备。浏览器组（命中区≥44px/无溢出/无 console 错）
+        # 需要 dist 产物，在下面的 contrast-render job 里跑。
+        run: npm run verify:travel -- --no-browser
 
       - name: 热点抓取回归闸判定回归
         # 守 fetch-data guardRegression 的纯判定：条数回退照拦 + 格式维度放行
@@ -188,6 +209,11 @@ jobs:
         # 以及「认不出格式」必须整批拒收而不是假装导入成功。
         # 关键往返：**本机导出的 JSON/CSV 能被自己导回来**（换设备/备份恢复的闭环）。
         run: npm run verify:ledger-import
+      - name: 记账导入 P0 回归（方向兜底恒等式 + externalId 落库）
+        # 守的是两件事：① 账单没有「收/支」列时方向不再恒等兜底成支出（收入被记成支出）；
+        # ② externalId 真的落库 —— 不然重复导入把同一笔全量再写一遍。
+        # 判别力自证：改动前版本跑同一脚本必须 FAIL。
+        run: npm run verify:ledger-import-p0
       - name: 晨报课堂自有化回归
         # 守的是「课堂是本仓自有的」：副本无外部品牌、云环境指向晨报自己的、
         # 四个入口都走本地副本、三张表有 DDL 交付。
@@ -206,11 +232,31 @@ jobs:
         # 判别力自证：AUTH_APP_SRC=<改动前 app.tsx> 跑同一脚本必须 FAIL。
         run: npm run verify:auth-gate
 
+      - name: H5 访客态数据面（访客不得拿到编造内容；mock 兜底只允许真实本地数据）
+        # 守两件：① 明确未登录的访客不得拿到 src/data 里的假热点/假聊天兜底；
+        # ② 通用 mock 兜底只允许读本机真实数据的 4 个 action（假订单/假 openid/假注销成功一律拒绝）。
+        run: npm run verify:h5-auth-data
+
       - name: 省心买决策纯逻辑回归
         # 守的是「拿不到就必须如实失败」：resolveCityName 认不出返回 null、给不出深链返回 ok:false，
         # 不允许静默降级成一个看起来能点的假链接；产出的 URL 必须落在 12306 / 淘宝官方域。
         # 就地 bundle src 源码（不走 dist，避免 terser 重命名导致断言失焦）。
         run: npm run verify:sxm
+
+      - name: 比价 / 降价提醒回归（P-01）
+        # 守三件：① 晨报页真的渲染降价提醒（时机②此前只算不显示，用户永远看不到）；
+        # ② 「同一价位不重复提醒」的落点在**服务端清单**上（此前只写客户端 storage
+        #    ⇒ 次日晨报对同一价位重复打扰）；③ 云函数侧真写库、越权拒写。
+        # 纯离线（esbuild 就地编译 + wx-server-sdk 内存实现），可安全进 CI。
+        run: npm run verify:price-alerts
+
+      - name: 结构化比价回归（P-01 · 免 key）
+        # 守四件：① 平台不给 key 也能比价 —— 价格来自通义联网检索，不接平台 API；
+        # ② 检索不到/解析失败 ⇒ rows 为空 + 如实说明，**绝不编造价格**；
+        # ③ 非法行（空平台/0/负价/javascript: 链接）必须丢掉，且单次最多 8 行；
+        # ④ 历史价只做合规跳转（慢慢买 HistoryLowest?url=），不抓第三方数据。
+        # 纯离线（LLM 用桩，esbuild 就地 bundle + wx-server-sdk 内存实现），可安全进 CI。
+        run: npm run verify:price-compare
 
       - name: 同步冲突回归
         # 守的是「跨设备冲突不再静默覆盖」：classifyPull 判定矩阵、未裁决键不参与推送、
@@ -227,6 +273,21 @@ jobs:
         # 与「删完回读校验」任一被改坏即红。事故背景：2026-11 定向审核发现撤回后
         # 30s 轮询仍把含 GPS 轨迹的 sportRuns 整包上传（敏感个人信息）。
         run: npm run verify:health-consent
+
+      - name: 运动模块口径与诚实边界回归
+        # 守三件用户看得见的事实：①「结束」与「离开页面自动保存残段」两条落库路径
+        # 产出同一条记录（时长都扣进行中的暂停、距离口径一致）；②首页副标题不把
+        # 「距离未知」说成 0.00 公里；③详情页大号距离对未知的显示「—」。
+        # 纯离线（esbuild 就地编译 + vm 真渲染页面 + 真读 localStorage 落库记录）。
+        run: npm run verify:sport-integrity
+
+      - name: 收件箱口径回归
+        # 守三件用户能直接感知的事：①账单转存的分类由数据层按原文推断（页面不得写死
+        # 「订阅」，否则外卖/打车全记成订阅，月度汇总被污染）；②冲突检测每次页面显示
+        # 都重取简报（tabBar 页不卸载，只在 useEffect([]) 拉一次 ⇒ 日历新增日程后漏报）；
+        # ③截图读取失败必须在结果区留痕，不许只 console.warn。
+        # 另含 7 处 UI 回归钉（44px 命中区 / 部分失败不清空 / 空态矛盾 / 右栏时间口径等）。
+        run: npm run verify:inbox
 
       - name: 偏好选位回归
         # 守的是「用户偏好真的改变**集合**，而不是只在已截断的 10 条里改顺序」：
@@ -378,6 +439,27 @@ jobs:
           npm run test:question-bank-import
           npm run test:mock-exam
 
+      - name: 历年真题索引门禁（结构 / 去重 / 直链形态 / 考点映射闭环）
+        # papers.json 是「只存链接」的索引，写坏了症状很安静：页面照样列卷，点下去 404。
+        # 这条门禁守数据形状（schema / qpCount / (y,m) 唯一 / 全站 URL 去重 /
+        # CAIE 直链的 host+路径模板一致 / CAIE 考点映射在题库闭集内）。
+        # **离线**跑：默认不发任何网络请求（外网抖动不该让 CI 变红）；
+        # 真要在线抽查用 `npm run verify:papers-links -- --live`。
+        run: npm run verify:papers-links
+
+      - name: 真题结构化数据门禁（schema / 题目闭合 / 评分标准完整 / 反例夹具）
+        # src/data/paperStructures.json 是「真题站内作答」的唯一题面来源：
+        # 形状写坏的症状很安静 —— 卷子照样列出来，进作答页才发现题目缺失或评分标准对不上。
+        # 这条门禁**零网络、零 python**（纯 Node 读 JSON + schema 校验 + 反例夹具），
+        # 直接进 CI 静态段；配套变异用例在 verify:mutation 里证明它能抓到回归。
+        run: npm run verify:paper-structures
+
+      - name: 真题站内作答与 AI 批改 行为门禁（解析 / 组卷 / 判分 / 越权拦截）
+        # esbuild 打包 src/services/paperExam.ts + paperAiGrading.ts 并**真的跑**一遍：
+        # 答题解析、得分汇总、AI 批改的分数与评分标准是否对得上、AI 返回不可用时的降级。
+        # 模型调用被桩掉 ⇒ 零网络、零额度；桩里的假结果与真实结果不一致时门禁必须红。
+        run: npm run verify:paper-exam
+
       - name: 键盘快捷键门禁（真值表 + 表自洽 + 接线）
         # 快捷键的缺陷不报错、不崩溃，只是「按了没反应」或「按了干别的事」：
         # 输入法组字时按 g 被当成跳转、Mac 上 Ctrl+Enter 也触发、绑到浏览器的 ⌘W。
@@ -397,6 +479,12 @@ jobs:
         # weapp 曾走 apiChat 让 LLM 解析「完成了『xxx』」决定改哪一条 → 假完成 / 标错条目。
         # 现在本地写后回读校验 + 云函数按 _id+openid 收敛，页面必须先写后改 UI。
         run: npm run verify:todo
+
+      - name: 日历当日面板回归（翻月 / 排序 / 时段校验 / 假成功）
+        # 守的是四个用户可见形态：翻月后当日面板停在旧月份、当日日程按落库序渲染
+        # （17:00 排在后加的 09:00 前面）、编辑存出负时长事件（isOverlap 恒判不冲突）、
+        # 快速添加写盘失败也弹「已添加」。纯逻辑真执行 + 页面接线断言，无浏览器依赖。
+        run: npm run verify:calendar-day
 
       - name: 崩溃上报回归
         # 守的是「H5 崩了有人知道」：改前上报只挂在 Taro.cloud.callFunction 上，
@@ -608,6 +696,11 @@ jobs:
         # 债务上限锁死 14，只许减不许增 —— 新增门禁必须同时配一条反向变异。
 
         run: npm run verify:mutation-coverage
+      - name: 跨设备冲突逐条裁决门禁（条目摘要 / 逐条保留或采用 / 敏感字段不入摘要）
+        run: npm run verify:conflict-item-ui
+
+      - name: 登录会话记录门禁（异地新设备记录 / 不存位置 / 脱敏 / 失败如实降级）
+        run: npm run verify:login-sessions
       - name: 晨报定时触发入口门禁（定时分支鉴权 / 推送去重 / 43101 不改授权位）
         run: npm run verify:getbriefing-trigger
 
@@ -622,6 +715,17 @@ jobs:
 
       - name: 条目级合并门禁（用户云数据不冲突：墓碑 / 计数取大 / 保险箱合并）
         run: npm run verify:merge-items
+      - name: 学习与题库域门禁（学习页白屏 / SRS 反向删进度 / 每日配额 / 忘了的词不再出现 / 模拟考入口 / 模考重复记账 / 题库进度跨端合并 / 英文漏中文 / 题库改删）
+        # 判别力自证：LEARN_SRC=<改动前的 src> 跑同一脚本必须 FAIL。
+        run: npm run verify:learn-domain
+
+      - name: 语言学习 · 词汇记忆闭环门禁（还没记住⇒进复习队列 / 再来一轮不是空按钮 / 巩固轮不占额度 / 队列为空如实说明 / 本轮进度不重置 / 发音按钮）
+        # 判别力自证：LEARN_SRC=<改动前的 src> 跑同一脚本必须 FAIL
+        run: npm run verify:learn-words-loop
+
+      - name: 语言学习 · 教材与模块门禁（每语种多本教材 / 教材选择落盘且按语种分开 / 进度按教材分开 / 五个模块 / 写作判分 / 显式语法题）
+        # 判别力自证：LEARN_SRC=<改动前的 src> 跑同一脚本必须 FAIL
+        run: npm run verify:learn-textbook-modules
 
       - name: 数据库迁移门禁（v12：RLS / DDL / 幂等 / 列一致性）
         run: npm run verify:db-migrations
@@ -777,6 +881,22 @@ jobs:
           code=$?
           if [ "$code" -eq 2 ]; then
             echo "::warning::布局门禁 harness 出错（exit=2），按 SKIP 处理"
+            exit 0
+          fi
+          exit "$code"
+
+      - name: 旅行规划页门禁（真浏览器）
+        # 上面这个 job 已经构建了 H5 产物且 runner 有 Chrome —— 正好用来跑旅行页的
+        # **真实渲染**断言：可点元素命中区 ≥44 CSS px、无横向溢出、无 console 错误、
+        # 改参数后内容联动、行前清单勾选落盘。
+        # ⚠️ 这组断言正是 2026-11-20 审计「全站 790 个可点元素有 515 个 <44px」的
+        #    同类问题：静态读 scss 只能证明「写了 mixin」，量不到真实盒模型。
+        run: |
+          set +e
+          node .tools/verify-travel.mjs
+          code=$?
+          if [ "$code" -eq 2 ]; then
+            echo "::warning::旅行规划门禁 harness 出错（exit=2），非代码缺陷，按 SKIP 处理"
             exit 0
           fi
           exit "$code"

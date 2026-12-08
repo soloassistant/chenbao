@@ -31,6 +31,15 @@ exports.main = async (event) => {
   if (payload.subscribeAccepted === true) {
     update.subscribeAccepted = true;
   }
+  // 降价提醒模板的授权标记（P-01 · 比价）：**独立字段**。
+  // ⚠️ 不能复用 subscribeAccepted：微信一次性订阅逐模板授权，
+  //   晨报模板的一次授权不能拿来发降价提醒模板（服务端会收到 43101）；
+  //   反过来降价提醒的授权也不该把晨报推送打开（越权触达）。
+  // 服务端只把 true 写进来：授权机会由微信侧按次数消耗，
+  // 用掉之后服务端会在 43101 分支停发，无需客户端写回 false。
+  if (payload.priceAlertAccepted === true) {
+    update.priceAlertAccepted = true;
+  }
   if (Object.keys(update).length === 0) {
     throw new Error('no valid fields to update');
   }

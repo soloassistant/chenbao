@@ -53,8 +53,38 @@
   font-size: $font-size-md;
   box-sizing: border-box;
 }
-.chips { display: flex; flex-wrap: wrap; gap: $spacing-xs; margin-bottom: $spacing-sm; }
-  // 2026-11-27（命中区相交实测）：chip 原来靠 ::before 横向外扩 8rpx(4px)，
+/* 知识点筛选（2026-12-03）
+   默认折叠：一个学科下能有十几个知识点，全摊开会把「开始练习」和题目列表挤出首屏。
+   展开后每个 chip 带「练过/总数 + 掌握阶梯」，这是从「有 tag」变成「能按薄弱练」的关键一步。 */
+.tagBlock { margin-bottom: $spacing-sm; }
+.tagToggle {
+  display: flex;
+  align-items: center;
+  /* 箭头紧跟文字：space-between 会把它顶到屏幕最右，和「按知识点」之间空出一整屏 */
+  justify-content: flex-start;
+  gap: 8rpx;
+  min-height: 44PX; /* 命中区：与 .chip 同口径，行内盒上 min-height 不生效所以要 flex */
+  padding: 8rpx 0;
+  cursor: pointer;
+}
+.tagToggleText { font-size: $font-size-sm; color: $color-primary-strong; }
+.tagToggleIcon { font-size: $font-size-xs; color: $color-text-tertiary; }
+
+/* 掌握度小标签：贴在知识点 chip 内，一档一色 */
+.masteryTag {
+  margin-left: 6rpx;
+  padding: 0 6rpx;
+  border-radius: 4rpx;
+  font-size: 20rpx;
+  line-height: 1.7;
+}
+.mastery_untouched { color: $color-text-tertiary; background: $color-bg-hover; }
+.mastery_attempted { color: $color-error-strong; background: rgba(245, 63, 63, 0.1); }
+.mastery_familiar { color: $color-text-secondary; background: $color-bg-hover; }
+.mastery_proficient { color: $color-primary-strong; background: rgba(199, 55, 26, 0.12); }
+.mastery_mastered { color: $color-success; background: rgba(0, 180, 42, 0.12); }
+
+.chips { display: flex; flex-wrap: wrap; gap: $spacing-xs; margin-bottom: $spacing-sm; }  // 2026-11-27（命中区相交实测）：chip 原来靠 ::before 横向外扩 8rpx(4px)，
   // 而 chips 行的 gap 只有 4px ⇒ **相邻 chip 的命中带横向重叠 4px**
   // （实测「我的题库」×「历年真题」重叠 4×44 ⇒ 点 chip 侧边会命中隔壁）。
   // 统一口径：命中区改**实尺寸 44PX**（含最小宽度），**不再用透明外扩**。
@@ -129,6 +159,58 @@
 .countItem { flex: 1; padding: $spacing-sm; background: $color-bg-card; border: 1rpx solid $color-card-border; border-radius: $radius-md; text-align: center; }
 .countValue { display: block; font-size: $font-size-xxl; font-weight: $font-weight-semibold; }
 .countLabel { font-size: $font-size-xs; color: $color-text-tertiary; }
+/* 模考结果：本次错在哪些知识点（2026-12-03）
+   模考报告原来只回答「几分」，不回答「哪里不行」—— 这一块补的就是后半句。 */
+.weakBlock {
+  margin-top: $spacing-md;
+  padding: $spacing-md;
+  background: $color-bg-card;
+  border: 1rpx solid $color-card-border;
+  border-radius: $radius-lg;
+}
+.weakTitle {
+  display: block;
+  margin-bottom: 4rpx;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+.weakRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44PX; /* 命中区：整行可点，去题库补这个知识点 */
+  padding: 12rpx 0;
+  border-top: 1rpx solid $color-border;
+  cursor: pointer;
+}
+.weakName { flex: 1; font-size: $font-size-sm; color: $color-text-primary; }
+.weakMeta { font-size: $font-size-xs; color: $color-error-strong; }
+.weakGo { margin-left: 8rpx; font-size: $font-size-md; color: $color-text-tertiary; }
+
+/* 匿名排名（2026-12-03）：结果页底部的小块，不抢成绩的位置 */
+.rankBlock {
+  margin-top: $spacing-md;
+  padding: $spacing-md;
+  background: $color-bg-card;
+  border: 1rpx solid $color-card-border;
+  border-radius: $radius-md;
+}
+.rankResult {
+  display: block;
+  margin-bottom: 4rpx;
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: $color-primary-strong;
+}
+.rankPrivacy {
+  display: block;
+  margin-top: 4rpx;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  line-height: 1.5;
+}
+
 .detailToggle { margin-top: $spacing-sm; font-size: $font-size-sm; color: $color-primary-strong; cursor: pointer; }
 .detailList { margin-top: $spacing-sm; }
 .detailRow { display: block; margin-bottom: 8rpx; font-size: $font-size-xs; line-height: $line-height-normal; color: $color-text-secondary; word-break: break-all; }

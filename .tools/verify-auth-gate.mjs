@@ -53,7 +53,12 @@ ok('A2c 墙用独立层级变量 --z-auth-gate（不与同意层共用层级）'
 /* A2c2 验真实层级，而不是源码位置顺序：
    同 z-index 时谁在上面只取决于 DOM 顺序（巧合，不是契约）⇒ 必须比数值。
    解析 app.scss 里的 CSS 变量定义，两条断言都对引号/缩进不敏感。 */
-const cssSrc = read('src/app.scss');
+/* app.scss 同样可指向改动前的版本（判别力自证 / CSS 变异需要）。
+   否则层级变量被改坏 ⇒ 这类改动门禁看不见（读的是当前文件，篡改）。 */
+const cssSrcPath = process.env.AUTH_CSS_SRC && path.isAbsolute(process.env.AUTH_CSS_SRC)
+  ? process.env.AUTH_CSS_SRC
+  : path.join(ROOT, process.env.AUTH_CSS_SRC || 'src/app.scss');
+const cssSrc = fs.readFileSync(cssSrcPath, 'utf8');
 function cssVarNum(name) {
   const m = cssSrc.match(new RegExp('--' + name + '\\s*:\\s*(\\d+)'));
   return m ? Number(m[1]) : null;
@@ -67,7 +72,7 @@ ok('A2d 墙上的「去登录」先 markGateRedirect 再 reLaunch（与门禁同
   appSrc.includes("void Taro.reLaunch({ url: '/pages/login/index' });") &&
   appSrc.includes('markGateRedirect();'), '');
 ok('A2e 检查中（authed===null）也拦，且有独立文案（不许 fail-open）',
-  appSrc.includes('正在验证登录状态'), '');
+  appSrc.includes("t('auth.gateVerifying')") && !appSrc.includes('正在验证登录状态'), '');
 const catchIdx = appSrc.indexOf("console.error('[App] 会话检查失败:'");
 ok('A2f 会话检查失败 ⇒ fail-closed（判负，不卡在检查中）',
   catchIdx >= 0 && appSrc.indexOf('setAuthed(false);', catchIdx) > catchIdx, '');

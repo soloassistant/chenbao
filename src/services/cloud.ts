@@ -1,8 +1,9 @@
 import Taro from '@tarojs/taro'
 import type { Briefing, BriefingIntel, HotspotNews } from '../types'
 import type { UserPrefs } from '../utils/prefs'
-import { fetchWeatherDirect } from '../utils/weather'
-import { evaluatePriceAlerts, type PricedItem, type PriceAlert } from '../utils/price'
+import { fetchWeatherDirect, type WeatherNow } from '../utils/weather'
+import { fetchWeatherDetailDirect, type WeatherDetailDay } from '../utils/weatherDetail'
+import { type PriceAlert } from '../utils/price'
 import { categoryOf } from '../utils/categoryLabel'
 import { selectByPreference, type PrefSelectItem } from '../utils/prefSelect'
 import { mixExploration } from '../utils/exploreMix'
@@ -11,6 +12,7 @@ import { readProfileSettings } from './localProfile'
 import { invoke, isWeapp } from './dataSource'
 import { chatViaCloudLlm, extractViaCloudLlm, typewriter, cloudLlmChat } from './cloudLlm'
 import { recordUsage } from '../utils/usageLog'
+import { isVisitorState, mockFallbackAllowed, mockFallbackDeniedError, visitorDataDeniedError } from '../utils/visitorGuard'
 
 /** 热点数据来源元信息（服务端 /api/hotspot 附带，mock/真机路径为 null） */
 export interface HotspotMeta {
@@ -47,6 +49,34 @@ const degradedListeners = new Set<(actions: string[]) => void>()
  *  注释与**它自身的行为**一致，矛盾在于**调用路径把他当 mock**。
  *  新增本地模块时请同步维护本表。 */
 const REAL_LOCAL_ACTIONS = new Set(['getLibrary', 'shopping', 'confirmItem', 'getUsage'])
+
+/**
+ * 访客态判定（2026-11-30）。
+ *
+ * **只对 H5 生效**（`process.env.TARO_ENV === 'h5'`）：小程序端身份由微信提供，
+ * 不用这里判。注意不能用 `!isWeapp` —— 那会把 alipay/tt/swan 一并算进来，
+ * 而 CI 只构建 h5+weapp，发现不了这个差异。
+ *
+ * 「访客」= **明确未登录**，不是「后端不可达」：SDK 没就绪 / 断网时返回 false，
+ * 离线用户仍按原样拿到演示数据 + 诚实的降级提示（这是既有行为，不改）。
+ *
+ * cloudAuth 用**动态 import**：它是 SDK 装载层，静态 import 会被打进所有端的首屏包体，
+ * 而这里只在**已经要降级**的罕见路径上才需要它。
+ */
+async function isVisitor(): Promise<boolean> {
+  if (process.env.TARO_ENV !== 'h5') return false
+  try {
+    const { getSession, isCloudReady } = await import('./cloudAuth')
+    const ready = await isCloudReady()
+    if (!ready) return false
+    const session = await getSession()
+    return isVisitorState({ ready, hasSession: !!session })
+  } catch {
+    // 取不到会话 ≠ 未登录：宁可放行（保持离线可用），也不要因为一次网络抖动
+    // 就把已登录用户当成访客（那会让内容突然消失，比现在更糟）。
+    return false
+  }
+}
 
 function emitDegraded(): void {
   const snapshot = Array.from(degradedActions)
@@ -333,18 +363,44 @@ async function loadHotspotPayload(): Promise<HotspotPayload | null> {
   return fetchHotspotJson(LOCAL_API_HOTSPOT_URL)
 }
 
-/** H5 天气数据源：同源 /api/briefing（本地预览）→ 失败直连 Open-Meteo（Pages 线上）→ null */
-async function loadWeather(city: string): Promise<{ text: string; updateTime: string } | null> {
+/** H5 天气数据源：同源 /api/briefing（本地预览）→ 失败直连 Open-Meteo（Pages 线上）→ null
+ *
+ *  2026-12-03：同源接口的 `stale` 必须透传进 weather 对象。改前只 `return p.weather`，
+ *  把「磁盘兜底的隔夜天气」和「刚取到的实时天气」显示成完全一样 —— 用户无法分辨，
+ *  属于静默失败。现在 stale=true 时渲染层会明确标注「可能已过期」。
+ */
+async function loadWeather(city: string): Promise<WeatherNow | null> {
   try {
     const res = await fetch(`/api/briefing?city=${encodeURIComponent(city)}`)
     if (res.ok) {
       const p = await res.json()
-      if (p && p.weather) return p.weather
+      if (p && p.weather) return { ...p.weather, stale: p.stale === true }
     }
   } catch {
     /* 同源接口不可用，直连 Open-Meteo */
   }
   return fetchWeatherDirect(city)
+}
+
+/**
+ * 天气详情（15 天）：H5 直连 Open-Meteo，微信端走云函数 action=weatherDetail。
+ * 失败一律返回 null，弹层显示「暂不可用」—— 不拿上一次的数据充数。
+ */
+export async function loadWeatherDetail(city: string): Promise<WeatherDetailDay[] | null> {
+  if (process.env.TARO_ENV !== 'h5') {
+    try {
+      const res = await callFunction<{ days?: WeatherDetailDay[] | null }>('webSearch', {
+        action: 'weatherDetail',
+        city,
+        days: 15
+      })
+      return res && res.days ? res.days : null
+    } catch (err) {
+      console.warn('[cloud] weatherDetail failed:', err)
+      return null
+    }
+  }
+  return fetchWeatherDetailDirect(city)
 }
 
 /** 流式 chat 结果（F-03）：与 apiChat 最小公共字段对齐 */
@@ -468,12 +524,15 @@ async function callChatOrExtract<T>(name: string, data?: Record<string, unknown>
 /**
  * H5 端晨报的降价提醒（P-01 时机② 晨报生成时）：
  * 读 mock 购物清单里已有的价格记录，按 utils/price.ts 的同一规则比对心理价位，失败降级为空数组。
+ *
+ * ⚠️ 2026-12-01：改为复用 data/getBriefing 的**同一个** collect 实现（去重回写 + 当日缓存都在里面）。
+ * 改前这里自己调 evaluatePriceAlerts ⇒ 不回写已提醒价、不读当日缓存
+ * ⇒ 与 mock 晨报那份分叉：走这条兜底时同一价位会重复提醒、刷新即消失。
  */
 async function loadMockPriceAlerts(): Promise<PriceAlert[]> {
   try {
-    const shopModule = await import('../data/shopping')
-    const items = shopModule.default({ action: 'list' }) as unknown as PricedItem[]
-    return evaluatePriceAlerts(Array.isArray(items) ? items : [])
+    const mod = await import('../data/getBriefing')
+    return mod.collectMockPriceAlerts()
   } catch (err) {
     console.warn('[Cloud] price alerts failed:', err)
     return []
@@ -566,6 +625,12 @@ export async function callFunction<T = unknown>(
         return selectForDisplay(payload.items, prefs, payload.items.length) as T
       }
       hotspotMeta = null
+      // 2026-11-30：访客（明确未登录）不得拿到 src/data/getHotspot.ts 的
+      // 5 条写死假新闻 + 假配图 —— 那是以真实资讯形态出现的**编造内容**，
+      // 不是「降级」。后端不可达/离线仍按原样给演示数据 + 诚实横幅。
+      if (await isVisitor()) {
+        throw visitorDataDeniedError('getHotspot')
+      }
       markDegraded('getHotspot')
       const mockModule = await import('../data/getHotspot')
       return mockModule.default() as T
@@ -644,6 +709,14 @@ export async function callFunction<T = unknown>(
         return ai
       }
       console.warn(`[Cloud] all AI paths unavailable, fallback to mock: ${name}`)
+      // 2026-11-30：访客不得拿到 src/data/chat.ts 的写死兜底 ——
+      // 它的 handleNewsQuery() 会把 src/data/getHotspot.ts 的 5 条假新闻
+      // 写成「今天值得看的热点」，那是编造内容。
+      // extract 的 mock **不拦**：它已是诚实失败（空产出 + note 说明原因），
+      // 且被 verify-honesty-sample.js 的 E1–E7 逐条锁死。
+      if (name === 'chat' && (await isVisitor())) {
+        throw visitorDataDeniedError('chat')
+      }
       markDegraded(name)
       const mockModule = await import(`../data/${name}`)
       return mockModule.default(data) as T
@@ -657,6 +730,13 @@ export async function callFunction<T = unknown>(
       return viaCloud
     } catch (err) {
       console.warn(`[Cloud] ${name} via cloud rpc failed, fallback to mock:`, err)
+    }
+    // 2026-11-30：通用兜底**只允许**读本机真实数据的 action（REAL_LOCAL_ACTIONS）。
+    // 其余 src/data/<name>.ts 里是**假成功**（createOrder 的假订单、updateSettings 的
+    // 假 openid、login 的假档案、deleteAccount 的假 {deleted:true}）—— 一旦有人删掉
+    // api.ts 里的 !isWeapp 分流就会把假成功发给访客。故此处直接拒绝，不再动态 import。
+    if (!mockFallbackAllowed(name, REAL_LOCAL_ACTIONS)) {
+      throw mockFallbackDeniedError(name)
     }
     markDegraded(name)
     const mockModule = await import(`../data/${name}`)

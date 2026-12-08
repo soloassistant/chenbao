@@ -225,6 +225,9 @@
   background: #fff7f2;
   outline: 1rpx solid rgba(199, 55, 26, 0.25);
   outline-offset: -1rpx;
+  /* 2026-12-04：编辑态的「删除」在行尾，右下固定 FAB（56PX + 16PX 右留白）
+     会压住它。只给编辑行让出 FAB 的横向占位，其它行版式不变。 */
+  padding-right: 72PX;
 }
 
 .rowDelete {

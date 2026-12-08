@@ -34,6 +34,7 @@ const GATE = '.tools/verify-ui-states.mjs';
 
 /** 门禁会读到的文件（自证 runner 只需复制这些） */
 const GATE_FILES = [
+  'src/app.tsx',
   'src/pages/report/index.tsx',
   'src/pages/search/index.tsx',
   'src/pages/questionBankImport/index.tsx',
@@ -142,7 +143,40 @@ const CASES = [
     from: "  'cat.hotTag': 'Hot list',\n",
     to: '',
     cmd: `node ${GATE}`
+  },
+  {
+    // 登录门禁墙标题回退字面量 ⇒ en 模式又漏中文（H24/H28 应红）
+    label: 'i18n① 门禁墙标题回退硬编码中文',
+    file: 'src/app.tsx',
+    from: "{t('auth.gateTitle')}",
+    to: '请先登录后再使用',
+    cmd: 'node .tools/verify-ui-states.mjs'
+  },
+  {
+    // 启动失败文案回退模板串 ⇒ 英文界面在崩溃兜底时漏中文（H30 应红）
+    label: 'i18n② 启动二次失败文案回退硬编码',
+    file: 'src/app.tsx',
+    from: "showBootFailure(t('boot.bailOut', { msg }));",
+    to: 'showBootFailure(`二次失败，放弃自动重载：${msg}`);',
+    cmd: 'node .tools/verify-ui-states.mjs'
+  },
+  {
+    // 工作助手 chip 回退字面量 ⇒ 英文界面三个动作漏中文（H45 应红）
+    label: 'i18n③ 收件箱工作助手 chip 回退硬编码',
+    file: 'src/pages/inbox/index.tsx',
+    from: "['summary', `✍️ ${t('inbox.workSummary')}`],",
+    to: "['summary', '✍️ 总结'],",
+    cmd: 'node .tools/verify-ui-states.mjs'
+  },
+  {
+    // 英文词典删掉一个键 ⇒ tsc 会红，但门禁必须先抓住「en 缺键」（H52 应红）
+    label: 'i18n④ 英文词典漏掉 auth.gateCta',
+    file: 'src/store/language.en.ts',
+    from: "  'auth.gateCta': 'Sign in',\n",
+    to: '',
+    cmd: 'node .tools/verify-ui-states.mjs'
   }
+
 ];
 
 export default CASES;

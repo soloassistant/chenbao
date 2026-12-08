@@ -25,6 +25,9 @@ export default defineAppConfig({
     // 2026-10-27：全站唯一的 AI 对话入口（原晨报页底部输入条 + 全局悬浮球已移除）
     'pages/assistant/index',
     'pages/search/index',
+    // 2026-11-20：旅行规划（结论先行 + 预算明细 + 风险矩阵 + 行前清单）。
+    // 行程参数由用户自选；票价/营业时间/预约名额不进代码，页面显式列为待核实项。
+    'pages/travel/index',
     // pages/history 已于 2026-10-25 并入热点页「最近浏览」区（IA 瘦身：13 → 12 页）
     'pages/shopping/index',
       'pages/ledger/index',
@@ -38,6 +41,9 @@ export default defineAppConfig({
       // 每天有到期复习队列；?lang= 指定语种。
       'pages/learnWords/index',
       'pages/learnCommunity/index',
+      // 定级测评（2026-12-03）：9 道词义题定起点，?lang= 指定语种。
+      // 不做 N1/N2 空壳级别 —— 课程只到 N3/B1/TOPIK 3，结果页如实说明覆盖上限。
+      'pages/learnPlacement/index',
     // 题库（接入批次 2/6）：列表 / 搜索 / 体系与学科筛选；数据目前只来自本机题库
     'pages/questionBank/index',
     // 题库答题页（接入批次 4/6）：?id= 定位题目，结果页在同一页内完成

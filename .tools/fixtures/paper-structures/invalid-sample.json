@@ -1,0 +1,52 @@
+{
+  "_comment": "故意**非法**的样例：门禁必须能拒它。每一处都对应一条判据，mutations 用它做反向验证。",
+  "version": 1,
+  "papers": [
+    {
+      "key": "fixture-invalid",
+      "qpUrl": "https://example.invalid/fixtures/invalid-qp.pdf",
+      "msUrl": "https://example.invalid/fixtures/invalid-ms.pdf",
+      "title": "故意非法 · 非真题",
+      "totalMarks": 4,
+      "durationMin": 60,
+      "questions": [
+        {
+          "no": "1",
+          "mark": 2,
+          "kind": "mc",
+          "stem": "Pick one.",
+          "options": ["only one option"],
+          "answer": ["only one option"],
+          "command": "",
+          "pageIndex": 0
+        },
+        {
+          "no": "2",
+          "mark": 3,
+          "kind": "written",
+          "stem": "A written question with no mark scheme entry at all.",
+          "options": [],
+          "answer": [],
+          "command": "",
+          "pageIndex": 0
+        }
+      ],
+      "markScheme": [
+        {
+          "no": "1",
+          "totalMark": 2,
+          "points": [
+            { "code": "A1", "mark": 2, "text": "Answer is right." }
+          ]
+        },
+        {
+          "no": "3",
+          "totalMark": 3,
+          "points": [
+            { "code": "M1", "mark": 3, "text": "A mark scheme entry with no matching question." }
+          ]
+        }
+      ]
+    }
+  ]
+}

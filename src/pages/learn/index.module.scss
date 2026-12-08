@@ -109,7 +109,13 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 4rpx;
+  /* ★ 2026-12-04：这一格现在是可点的（「今日未学」点进去学），
+     实测高度 375 下 43.8px、320 下 37.4px，够不到 44 触控下限。
+     宁可把统计区撑高几个像素，也不要让用户点不中。 */
+  min-height: 44PX;
+  justify-content: center;
 }
 
 .statNum {
@@ -577,8 +583,9 @@
   align-items: center;
   justify-content: center;
   gap: 6rpx;
-  /* 命中区实尺寸 44PX（不用透明外扩，避免两个 Tab 的命中区互相咬到） */
-  min-height: 88rpx;
+  /* 命中区实尺寸 44PX（不用透明外扩，避免两个 Tab 的命中区互相咬到）
+     2026-12-04：88rpx 在 320 档只有 37.5px，必须写 PX 才不随根字号缩 */
+  min-height: 44PX;
   padding: 0 $spacing-sm;
   border-radius: $radius-button;
   background: $color-bg-card;
@@ -659,7 +666,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 88rpx;
+  /* 320 档实测 37.5px；命中区用 PX，不随根字号缩 */
+  min-height: 44PX;
   border-radius: $radius-button;
   background: $color-brand-solid;
   cursor: pointer;
@@ -679,6 +687,157 @@
 }
 
 /* 多邻国式关卡路径 */
+/* ============ 教材选择器（2026-12-02） ============ */
+.textbookBlock {
+  margin: $spacing-lg $page-padding 0;
+}
+
+.textbookRow {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+  margin-top: $spacing-sm;
+}
+
+.textbookCard {
+  padding: $spacing-md;
+  border-radius: $radius-xl;
+  background: $color-bg-card;
+  border: 2rpx solid $color-card-border;
+  min-height: 88rpx;
+  box-sizing: border-box;
+}
+
+.textbookCardActive {
+  border-width: 2rpx;
+}
+
+.textbookName {
+  display: block;
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.textbookDesc {
+  display: block;
+  margin-top: 4rpx;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  line-height: $line-height-loose;
+}
+
+/* ============ 模块 Tab（2026-12-02） ============ */
+.moduleBar {
+  display: flex;
+  gap: $spacing-xs;
+  margin: $spacing-lg $page-padding 0;
+  flex-wrap: wrap;
+}
+
+.moduleTab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6rpx;
+  min-height: 44PX;
+  padding: 0 $spacing-md;
+  border-radius: $radius-button;
+  border: 2rpx solid $color-card-border;
+  background: $color-bg-card;
+  box-sizing: border-box;
+}
+
+.moduleTabActive {
+  border-color: transparent;
+}
+
+.moduleTabIcon {
+  font-size: $font-size-sm;
+}
+
+.moduleTabLabel {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
+.moduleTabActive .moduleTabLabel {
+  color: #fff;
+}
+
+/* 模块 Tab 上的进度徽标（★ 2026-12-02：选了模块就能看到练到哪） */
+.moduleTabBadge {
+  margin-left: 6rpx;
+  padding: 0 8rpx;
+  border-radius: $radius-tier-sm;
+  background: $color-bg-hover;
+  color: $color-text-secondary;
+  font-size: $font-size-xs;
+  line-height: 32rpx;
+}
+
+.moduleTabActive .moduleTabBadge {
+  /* 白字 + 22% 白底叠在 accent 上实测只有 3.45:1；压暗底才够 AA */
+  background: rgba(0, 0, 0, 0.28);
+  color: #fff;
+}
+
+/* ============ 模块进度面板（2026-12-02） ============ */
+.modulePanel {
+  margin: $spacing-md $page-padding 0;
+  padding: $spacing-md;
+  border-radius: $radius-xl;
+  background: $color-bg-card;
+  border: 2rpx solid $color-card-border;
+}
+
+.modulePanelHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.modulePanelTitle {
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.modulePanelStat {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
+/* 模块进度条（独立类名，区别于课程总进度的 progressTrack） */
+.moduleProgressTrack {
+  height: 10rpx;
+  margin-top: $spacing-sm;
+  border-radius: $radius-round;
+  background: $color-bg-card;
+  overflow: hidden;
+}
+
+.moduleProgressFill {
+  height: 100%;
+  border-radius: $radius-round;
+  transition: width $transition-base;
+}
+
+.moduleStartBtn {
+  margin-top: $spacing-md;
+  min-height: 44PX;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: $radius-button;
+}
+
+.moduleStartText {
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
 .pathBlock {
   margin: 0 $page-padding $spacing-lg;
 }
@@ -825,4 +984,99 @@
 .subjectStatLabel {
   font-size: $font-size-xs;
   color: $color-text-tertiary;
+}
+
+/* ============ 单词书列表（2026-12-02 单词书维度） ============ */
+.wordBookList {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+  margin-top: $spacing-sm;
+}
+
+.wordBookRow {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  min-height: 44PX;
+  padding: $spacing-sm;
+  border-radius: $radius-button;
+  border: 2rpx solid $color-card-border;
+  background: $color-bg-card;
+  box-sizing: border-box;
+}
+
+.wordBookRowActive {
+  background: $color-bg-hover;
+}
+
+.wordBookRowName {
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+  flex: 0 0 auto;
+}
+
+.wordBookRowMeta {
+  flex: 1;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  line-height: $line-height-loose;
+}
+
+.wordBookRowStat {
+  flex: 0 0 auto;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 定级测评入口（2026-12-03）：让「不知道该从哪学」的用户有个出口。
+   命中区 88rpx（375 下 44px），与页面其它入口卡一致。 */
+.placementEntry {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  min-height: 88rpx;
+  margin-top: $spacing-md;
+  padding: $spacing-md $spacing-lg;
+  background: $color-bg-card;
+  border-radius: $radius-lg;
+  box-shadow: $shadow-card;
+  cursor: pointer;
+
+  &:active {
+    opacity: 0.8;
+  }
+}
+
+.placementIcon {
+  flex: 0 0 auto;
+  font-size: $font-size-lg;
+}
+
+.placementBody {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+  min-width: 0;
+}
+
+.placementTitle {
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.placementDesc {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  @include text-ellipsis;
+}
+
+.placementGo {
+  flex: 0 0 auto;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
 }

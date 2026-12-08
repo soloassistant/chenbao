@@ -142,8 +142,10 @@ export default [
     // 归属校验失效 = 拿到别人的 eventId 就能改别人的日程时间。
     label: 'chat applyPlan 去掉日程归属校验（可改他人日程）',
     file: 'cloudfunctions/chat/index.js',
-    from: 'if (!doc.data || doc.data.openid !== openid) continue;',
-    to: 'if (!doc.data) continue;',
+    // 2026-12-03：删除分支也加了同一句归属校验（两处锚点）⇒ 锚点带上 update 行保持唯一；
+    // 只匹配「改期分支」，删除分支的归属校验由 mutations-calendar-day.mjs 单独守。
+    from: '        if (!doc.data || doc.data.openid !== openid) continue;\n        const update = { startTime: item.startTime, updatedAt: now };',
+    to: '        /* MUT: 去掉归属校验 */\n        const update = { startTime: item.startTime, updatedAt: now };',
     cmd: FLOW_CMD
   },
 
@@ -215,6 +217,74 @@ export default [
     file: 'cloudfunctions/chat/index.js',
     from: '  return { _id: added._id, ...doc };',
     to: '  return doc;',
+    cmd: FLOW_CMD
+  },
+  {
+    // 守 flow「免打扰时段内不下发订阅消息」。
+    // 判定改成恒 false = 退回改前行为（偏好只存不用，免打扰形同虚设）。
+    label: 'getBriefing 定时路径不再判免打扰（免打扰形同虚设）',
+    file: 'cloudfunctions/getBriefing/index.js',
+    from: '      if (pushPrefs.isPushQuiet(prefs, new Date())) {',
+    to: '      if (false) {',
+    cmd: FLOW_CMD
+  },
+  {
+    // 守 flow「isInDndWindow 跨零点正确」。
+    // 去掉跨零点分支后，22:00–07:00 的窗口在凌晨判成「不在免打扰」⇒ 深夜照样弹用户。
+    label: '免打扰窗口不再处理跨零点（22:00–07:00 在凌晨失效）',
+    file: 'cloudfunctions/getBriefing/pushPrefs.js',
+    from: '  return start > end ? cur >= start || cur < end : cur >= start && cur < end;',
+    to: '  return cur >= start && cur < end;',
+    cmd: FLOW_CMD
+  },
+  {
+    // 守 flow「周末免打扰：周六命中 / 周一不命中」。
+    label: '周末免打扰恒不命中（周末照样弹用户）',
+    file: 'cloudfunctions/getBriefing/pushPrefs.js',
+    from: '  return dow === 0 || dow === 6;',
+    to: '  return false;',
+    cmd: FLOW_CMD
+  },
+  {
+    // 守 flow「日程模块关掉 ⇒ 晨报不带日程」。
+    label: '模块开关不再裁日程（关了日程模块晨报照样带日程）',
+    file: 'cloudfunctions/getBriefing/pushPrefs.js',
+    from: "  if (!moduleEnabled(prefs, 'events') && Array.isArray(out.events) && out.events.length > 0) {",
+    to: '  if (false) {',
+    cmd: FLOW_CMD
+  },
+  {
+    // 守 flow「资讯模块关掉 ⇒ 情报条目为空」。
+    label: '模块开关不再清空资讯条目（关了资讯模块照样推一堆资讯）',
+    file: 'cloudfunctions/getBriefing/pushPrefs.js',
+    from: "  if (!moduleEnabled(prefs, 'news')) {",
+    to: '  if (false) {',
+    cmd: FLOW_CMD
+  },
+  {
+    // 守 flow「数量档位：较少 = 3 / 适中 = 5 / 较多 = 10」。
+    label: '推送数量档位不再裁剪条目（较少/适中/较多全是摆设）',
+    file: 'cloudfunctions/getBriefing/pushPrefs.js',
+    from: '    const limit = intelLimitFor(prefs);',
+    to: '    const limit = null;',
+    cmd: FLOW_CMD
+  },
+  {
+    // 守 flow「清洗：非法时间格式被丢弃」。
+    // 放宽后 '25:99' 这类脏值会被当成免打扰时段写进判定 ⇒ 用户莫名其妙收不到推送。
+    label: '偏好清洗放宽时间格式校验（脏值进免打扰判定）',
+    file: 'cloudfunctions/getBriefing/pushPrefs.js',
+    from: "  if (typeof raw.dndStart === 'string' && PREF_TIME_RE.test(raw.dndStart)) out.dndStart = raw.dndStart;",
+    to: "  if (typeof raw.dndStart === 'string') out.dndStart = raw.dndStart;",
+    cmd: FLOW_CMD
+  },
+  {
+    // 守 flow「推送文案：日程模块关掉 ⇒ 整句不提日程」。
+    // 退回固定文案后会对用户说「你有 0 个日程」—— 用户明明有 3 个日程（编事实）。
+    label: '推送文案退回固定串（关掉日程模块却说「0 个日程」）',
+    file: 'cloudfunctions/getBriefing/pushPrefs.js',
+    from: "  if (moduleEnabled(prefs, 'events')) {",
+    to: '  if (true) {',
     cmd: FLOW_CMD
   }
 ];

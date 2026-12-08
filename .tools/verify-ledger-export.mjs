@@ -117,7 +117,7 @@ const fieldsOf = (csv, rowIdx) => bodyLines(csv)[rowIdx + 1].split(',');
 t('CSV 表头逐字符精确匹配', () => {
   const csv = le.buildLedgerCsv([E({})], CATS);
   const header = bodyLines(csv)[0];
-  return header === 'id,date,kind,categoryId,categoryName,amount,note,createdAt' || `got: ${header}`;
+  return header === 'id,date,kind,categoryId,categoryName,amount,note,createdAt,externalId' || `got: ${header}`;
 });
 t('UTF-8 BOM 在首位（Excel 打开中文不乱码）', () => {
   const csv = le.buildLedgerCsv([E({})], CATS);
