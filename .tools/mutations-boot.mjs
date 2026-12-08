@@ -62,5 +62,16 @@ export default [
     from: '    <script>',
     to: '    <div id="app"></div>\n    <script>',
     cmd: 'node .tools/verify-boot-skeleton.mjs --no-browser'
+  },
+  {
+    // 2026-12-08 线上故障：平台分享链接闸门 ⇒ js/css 全 403，旧骨架说「网络似乎卡住了」。
+    // 这条变异把「探测失败保持网络文案」改成「一律判链接失效」—— 断网用户会被带去重拿链接。
+    // ⚠️ 必须走**真浏览器**：源码层 C21 只查「存在保持原状的分支」，删掉一条它看不出来；
+    //    B19（断网对照）才是能区分「如实」与「乱甩锅」的那条断言。
+    label: '探测失败也判链接失效（断网被误报成「链接失效」）',
+    file: 'src/assets/boot-skeleton.html',
+    from: "probeState = 'net'; // 网络错误 / 被拦：不知道原因，不指控链接",
+    to: 'markGone(0);',
+    cmd: 'node .tools/verify-boot-skeleton.mjs'
   }
 ];

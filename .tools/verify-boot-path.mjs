@@ -135,6 +135,31 @@ assert(
   `count=${(frag.match(/id="app"/g) || []).length}`
 );
 
+// C19–C22：平台「分享链接」闸门（2026-12-08）。症状是 HTML 200、子资源全 403，
+//   旧骨架把它说成「网络似乎卡住了 / 多半是网络断了」—— 把平台问题伪装成用户网络问题。
+//   判据同样不能只查字符串在不在，要「CSS 真的会显示」+「JS 真的会加」+「只有 4xx 才加」。
+assert(
+  'C19 骨架有「访问链接失效」态（CSS 显示规则 + JS 真会加上）',
+  /#boot-skeleton\.is-gone \.bs-gone\s*\{/.test(frag) && frag.includes("classList.add('is-gone')"),
+  'is-gone 态没有同时出现在 CSS 与 JS'
+);
+assert(
+  'C20 闸门探测只发一次（有 idle 守卫，否则每次 tick 都发一个请求）',
+  /probeState !== 'idle'\)\s*return/.test(frag) && /probeState = 'pending'/.test(frag),
+  '没有「只探一次」的守卫'
+);
+assert(
+  'C21 只有 4xx 才判链接失效；探测失败/超时保持网络类文案（不许误报）',
+  /code >= 400 && code < 500/.test(frag) && /probeState = 'net'/.test(frag) &&
+    /probeState = 'ok'/.test(frag),
+  '4xx 判定分支或「探测失败保持原状」分支缺失'
+);
+assert(
+  'C22 45s 终态沿用同一分支（is-gone 时盖掉网络类失败文案与进度行）',
+  /#boot-skeleton\.is-gone \.bs-fail[,{]/.test(frag) && /#boot-skeleton\.is-gone \.bs-prog[,{]/.test(frag),
+  'is-gone 没有覆盖 is-fail / bs-prog'
+);
+
 /* ───────────── A'. 产物层 ─────────────
  * ⚠️ 只在「产物是干净构建」时才跑：
  *   产物层断言的是「**这份产物**里有没有」，而 dist 常常落后于源码（改完没重建）。

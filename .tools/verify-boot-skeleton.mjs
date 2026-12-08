@@ -145,12 +145,18 @@ if (NO_BROWSER) {
   await new Promise((r) => server.listen(port, '127.0.0.1', r));
 
   /** 打开一页；js=0 表示禁用脚本执行（证明骨架不依赖 JS）
-   *  opts.failChunks=1 时用 Fetch 域**精确失败数字前缀的分包**，模拟「切页时分包取不到」。 */
+   *  opts.failChunks=1 时用 Fetch 域**精确失败数字前缀的分包**，模拟「切页时分包取不到」。
+   *  opts.gate4xx=1 模拟平台「分享链接」闸门：文档 200，但它引用的 js/css 全 403（正文是
+   *   一张 HTML「链接不完整」页）—— 2026-12-08 线上故障的真实形态。
+   *  opts.offline=1 模拟纯断网：文档能拿到，其余子资源全部 ERR_INTERNET_DISCONNECTED。 */
   async function openPage(js, opts) {
     const failChunks = !!(opts && opts.failChunks);
     const hangChunks = !!(opts && opts.hangChunks);
     const failSdk = !!(opts && opts.failSdk);
-    const dbgPort = port + 100 + js + (failChunks ? 10 : 0) + (hangChunks ? 20 : 0) + (failSdk ? 30 : 0);
+    const gate4xx = !!(opts && opts.gate4xx);
+    const offline = !!(opts && opts.offline);
+    const dbgPort = port + 100 + js + (failChunks ? 10 : 0) + (hangChunks ? 20 : 0) + (failSdk ? 30 : 0) +
+      (gate4xx ? 40 : 0) + (offline ? 50 : 0);
     const udd = path.join(os.tmpdir(), `bs-${Date.now()}-${js}`);
     const child = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
       '--disable-extensions', '--no-proxy-server', `--remote-debugging-port=${dbgPort}`,
@@ -179,7 +185,9 @@ if (NO_BROWSER) {
     };
     await send('Page.enable');
     await send('Runtime.enable');
-    if (failChunks || hangChunks || failSdk) {
+    // 统计：探针 HEAD 次数（「只探一次」的运行时判据）+ 被拒/失败的子资源数
+    const stats = { head: 0, sub403: 0, subFail: 0 };
+    if (failChunks || hangChunks || failSdk || gate4xx || offline) {
       // ⚠️ 不能用 Network.setBlockedURLs(['*/js/[0-9]*.js'])：它只支持 * 和 ?，
       //    字符类会被当字面量 —— 实测一个请求都没拦到，却得出「页面正常」的假结论。
       // ⚠️ 也不能按时间（"导航 3 秒后才拦"）：分包在启动过程中就可能被拦到，
@@ -190,7 +198,33 @@ if (NO_BROWSER) {
       ws.addEventListener('message', (e) => {
         const m = JSON.parse(e.data);
         if (m.method !== 'Fetch.requestPaused') return;
-        const { requestId, request } = m.params;
+        const { requestId, request, resourceType } = m.params;
+        if (gate4xx) {
+          // 平台闸门的真实形态：文档 200；子资源 403，正文是一张「链接不完整」的 HTML
+          // （MIME 不符 ⇒ 脚本被丢弃 ⇒ net::ERR_ABORTED）。
+          if (resourceType === 'Document') { send('Fetch.continueRequest', { requestId }); return; }
+          if (request.method === 'HEAD') stats.head++;
+          if (/\.(js|css)(\?|$)/.test(request.url)) {
+            stats.sub403++;
+            send('Fetch.fulfillRequest', {
+              requestId,
+              responseCode: 403,
+              responseHeaders: [{ name: 'Content-Type', value: 'text/html; charset=utf-8' }],
+              body: Buffer.from('<!DOCTYPE html><html><body><h1>链接不完整</h1><p>请从原入口重新打开分享链接。</p></body></html>', 'utf8').toString('base64')
+            });
+            return;
+          }
+          send('Fetch.continueRequest', { requestId });
+          return;
+        }
+        if (offline) {
+          // 纯断网：文档已在本地服务上拿到（这一步 continue），其余一律像真断网那样失败
+          if (resourceType === 'Document') { send('Fetch.continueRequest', { requestId }); return; }
+          if (request.method === 'HEAD') stats.head++;
+          stats.subFail++;
+          send('Fetch.failRequest', { requestId, errorReason: 'InternetDisconnected' });
+          return;
+        }
         if (failSdk && /\/assets\/wb-sdk\.js/.test(request.url)) {
           send('Fetch.failRequest', { requestId, errorReason: 'Failed' });
           return;
@@ -215,8 +249,9 @@ if (NO_BROWSER) {
     }
     navAt = Date.now();
     await send('Page.navigate', { url: `http://127.0.0.1:${port}/${failChunks ? '#/pages/briefing/index' : ''}` });
-    await new Promise((r) => setTimeout(r, js ? 9000 : 2500));
-    return { ev, setFail: (v) => { startFailing = !!v; }, close: () => { try { ws.close(); } catch { /* 已关 */ } child.kill(); } };
+    // 闸门/断网两条用例要等过 8s 的探测阈值（8.3s 触发 + 余量）
+    await new Promise((r) => setTimeout(r, gate4xx || offline ? 9500 : js ? 9000 : 2500));
+    return { ev, stats, setFail: (v) => { startFailing = !!v; }, close: () => { try { ws.close(); } catch { /* 已关 */ } child.kill(); } };
   }
 
   // B1–B3：禁用 JS —— 骨架必须自己站着（这是"不依赖产物"的唯一硬证据）
@@ -367,6 +402,59 @@ if (NO_BROWSER) {
   // 「有可见内容」，不要求是简报页：45 节点的登录页也算正常渲染。
   assert('B15 该情况下页面仍有可见内容（登录页也算，不是白屏）',
     sdkState.nodes > 20 && String(sdkState.text).length > 10, `nodes=${sdkState.nodes} text=${sdkState.text}`);
+
+  // B16–B19：平台「分享链接」闸门（2026-12-08 线上故障的真实形态）
+  //   文档 200，但它引用的 js/css 全 403（正文是「链接不完整」的 HTML）。
+  //   旧行为：8s 说「网络似乎卡住了」、45s 说「多半是网络断了」—— 把平台闸门说成用户网络问题，
+  //   用户于是反复重连 WiFi。新行为：8s 无进展时对同源一个渲染必需资源探一次，4xx ⇒ 明说链接失效。
+  const sampleSkeleton = `(() => {
+    const skel = document.getElementById('boot-skeleton');
+    const q = (s) => (skel ? skel.querySelector(s) : null);
+    const vis = (n) => !!n && n.getBoundingClientRect().height > 0 && getComputedStyle(n).display !== 'none';
+    const gone = q('.bs-gone');
+    const fail = q('.bs-fail');
+    const stall = q('.bs-stall');
+    const prog = q('.bs-prog');
+    const retry = q('.bs-retry');
+    const app = document.getElementById('app');
+    return JSON.stringify({
+      cls: skel ? String(skel.className) : '',
+      goneVisible: vis(gone),
+      goneText: gone ? gone.textContent.replace(/\\s+/g, ' ').trim().slice(0, 140) : '',
+      failVisible: vis(fail),
+      stallVisible: vis(stall),
+      stallText: stall ? stall.textContent.replace(/\\s+/g, ' ').trim() : '',
+      progVisible: vis(prog),
+      retryVisible: vis(retry),
+      mounted: !!app && app.children.length > 0,
+      visibleText: (document.body.innerText || '').replace(/\\s+/g, ' ').trim().slice(0, 200)
+    });
+  })()`;
+
+  const gatePage = await openPage(1, { gate4xx: 1 });
+  const g1 = JSON.parse(String(await gatePage.ev(sampleSkeleton)));
+  const gateHead = gatePage.stats.head;
+  gatePage.close();
+  assert('B16a 前置：403 用例真的没挂载（4 个渲染必需资源被拒，React 起不来）',
+    g1.mounted === false, JSON.stringify(g1).slice(0, 160));
+  assert('B16 子资源被 4xx 拒时，8–10s 内切成「访问链接」文案（不再说成网络问题）',
+    g1.goneVisible === true && /链接|重新获取/.test(String(g1.goneText)) &&
+      !/网络似乎卡住了|网络断了/.test(String(g1.visibleText)),
+    JSON.stringify(g1).slice(0, 240));
+  assert('B17 该状态仍给可见的重试按钮（不只是把用户堵在新文案上）',
+    g1.retryVisible === true, JSON.stringify(g1).slice(0, 200));
+  assert('B18 探测只发一次（HEAD 计数 = 1，不许每 500ms 打一次服务器）',
+    gateHead === 1, `head=${gateHead}`);
+
+  // B19：纯断网对照 —— 子资源全部 ERR_INTERNET_DISCONNECTED，探测本身也失败。
+  //   这时必须保持原来的网络类文案，**不许**误报「链接失效」（否则就是把锅甩给链接）。
+  const offlinePage = await openPage(1, { offline: 1 });
+  const o1 = JSON.parse(String(await offlinePage.ev(sampleSkeleton)));
+  offlinePage.close();
+  assert('B19 纯断网时仍是网络类文案、不误报链接失效',
+    o1.goneVisible === false && !/is-gone/.test(String(o1.cls)) &&
+      /网络似乎卡住了|加载得有点慢|正在下载页面资源/.test(String(o1.visibleText)),
+    JSON.stringify(o1).slice(0, 240));
 
   server.close();
 }

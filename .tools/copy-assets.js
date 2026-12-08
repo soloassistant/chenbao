@@ -330,19 +330,29 @@ function bootPayloadBytes(html) {
   let m;
   let total = 0;
   let files = 0;
+  let probe = '';
+  let probeSize = 0;
   while ((m = re.exec(html))) {
     const rel = m[1].replace(/^\.?\//, '');
     const f = path.join(dist, rel);
     try {
       if (fs.existsSync(f) && fs.statSync(f).isFile()) {
-        total += fs.statSync(f).size;
+        const size = fs.statSync(f).size;
+        total += size;
         files += 1;
+        // 「访问闸门探测」的靶子 = 本页体积最大的那个本地 JS/CSS（必然是渲染必需的主包）。
+        // 必须取 index.html 里**真实引用且真实存在**的文件名，不能猜路径：
+        // 猜错了会 404，而 404 会让骨架把「部署漏文件」也说成「链接失效」。
+        if (size > probeSize) {
+          probeSize = size;
+          probe = rel;
+        }
       }
     } catch (e) {
       /* 单个文件读不到就跳过，不影响其余统计 */
     }
   }
-  return { total, files };
+  return { total, files, probe };
 }
 
 function injectBootSkeleton() {
@@ -355,6 +365,8 @@ function injectBootSkeleton() {
     const payload = bootPayloadBytes(html);
     // 占位符替换：没算到就是 0，骨架会自动退化成「只报已下载字节数」
     frag = frag.replace(/__BOOT_TOTAL_BYTES__/g, String(payload.total));
+    // 探测目标同样只在算到时才填；留空 ⇒ 骨架回落到「从 DOM 里找 js/app.*」，不猜路径
+    frag = frag.replace(/__BOOT_PROBE_URL__/g, payload.probe ? './' + payload.probe : '');
     const m = frag.match(/^\s*<style>[\s\S]*?<\/style>\s*/);
     const styleBlock = m ? m[0] : '';
     const bodyBlock = m ? frag.slice(m[0].length) : frag;
@@ -367,7 +379,7 @@ function injectBootSkeleton() {
     fs.writeFileSync(indexPath, out);
     console.log(
       `[copy-assets] 首屏骨架已注入 dist/index.html（${styleBlock.length + bodyBlock.length} B，` +
-        `首屏资源 ${payload.files} 个 / ${payload.total} B）`
+        `首屏资源 ${payload.files} 个 / ${payload.total} B，闸门探针 ${payload.probe || '未算出（骨架回落到 DOM 查找）'}）`
     );
   } catch (e) {
     // 失败只告警不阻塞构建：发布前的 verify:boot-skeleton 会把它拦下来

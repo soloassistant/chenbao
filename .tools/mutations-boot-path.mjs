@@ -94,5 +94,27 @@ export default [
     from: '<div class="bs-prog">正在下载页面资源…</div>',
     to: '<div class="bs-prog" id="app">正在下载页面资源…</div>',
     cmd: 'node .tools/verify-boot-path.mjs'
+  },
+  {
+    // 2026-12-08：平台分享链接闸门 ⇒ 子资源 403。判据一旦放宽，403 又会被说成网络问题
+    label: '4xx 不再判「链接失效」（403 又被说成用户网络问题）',
+    file: 'src/assets/boot-skeleton.html',
+    from: 'if (code >= 400 && code < 500) markGone(code);',
+    to: 'if (code >= 500) markGone(code);',
+    cmd: 'node .tools/verify-boot-path.mjs'
+  },
+  {
+    label: '闸门探测没有「只探一次」守卫（每次 tick 都打一次服务器）',
+    file: 'src/assets/boot-skeleton.html',
+    from: "if (probeState !== 'idle') return; // 只探一次",
+    to: 'if (false) return; // 只探一次',
+    cmd: 'node .tools/verify-boot-path.mjs'
+  },
+  {
+    label: '45s 终态切回网络文案（同一故障两种说法，用户又被指回网络）',
+    file: 'src/assets/boot-skeleton.html',
+    from: '      #boot-skeleton.is-gone .bs-fail,\n',
+    to: '      #boot-skeleton.is-gone .bs-fail-q,\n',
+    cmd: 'node .tools/verify-boot-path.mjs'
   }
 ];
