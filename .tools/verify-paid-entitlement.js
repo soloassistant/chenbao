@@ -619,6 +619,29 @@ const hasValidExpiredAt = () => {
   assert('DECODE/篡改字段/返回 400', !!alTampered && alTampered.httpCode === 400 && alTampered.body === 'fail');
   assert('DECODE/篡改字段/订单未变', state.orderUpdates.length === 0 && state.orders[0].status === 'pending');
 
+  /* ---------- 14. P1-4：订阅记录按端分流（weapp 不再恒空 + 误报未登录） ---------- */
+  // 改前：会员页无条件调 ordersListOwn（WorkBuddy 云库），而 cloudAuth.getSession()
+  // 在非 H5 恒返回 null ⇒ weapp 永远 no-session ⇒ 已登录用户看到「登录后查看订阅记录」，
+  // 退款入口（依赖列表选中）不可达。ordersList 云函数一直在，只是前端零调用点。
+  const ordersSrc = fs.readFileSync(path.join(ROOT, 'src/services/cloudOrders.ts'), 'utf8');
+  assert(
+    'P1-4/分流/ordersListMine 按端选择数据源',
+    /process\.env\.TARO_ENV === 'weapp' \? listWeapp\(limit\) : ordersListOwn\(limit\)/.test(ordersSrc)
+  );
+  assert(
+    'P1-4/weapp 走 ordersList 云函数（按 OPENID 查微信云库）',
+    /'ordersList',\s*\n?\s*\{ limit:/.test(ordersSrc)
+  );
+  assert(
+    'P1-4/weapp 的 no openid 归为 no-session，其余为可重试故障',
+    /msg === 'no openid' \? 'no-session' : 'db-error'/.test(ordersSrc)
+  );
+  assert(
+    'P1-4/会员页只调 ordersListMine（不再直接调用 H5 专用的 ordersListOwn）',
+    // 只禁「调用」（带括号）；注释里提这个名字是允许的（说明为什么不能这么调）
+    /await ordersListMine\(20\)/.test(uiSrc) && !/ordersListOwn\(/.test(uiSrc)
+  );
+
   /* ---------- 汇总 ---------- */
   console.log(`\n通过 ${pass} / 失败 ${failures.length}`);
   if (failures.length) {
