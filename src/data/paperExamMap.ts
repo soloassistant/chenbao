@@ -522,6 +522,9 @@ export const PAPER_EXAM_BINDINGS: Record<string, PaperExamBinding> = {  /* ─�
   'cie/igcse-economics/P2': { examSystem: 'igcse', subject: 'economics', tags: CAIE_IGCSE_ECON_ALL },
   'cie/igcse-english-first-language/P1': { examSystem: 'igcse', subject: 'english-first-language', tags: CAIE_IGCSE_EFL_ALL },
   'cie/igcse-english-first-language/P2': { examSystem: 'igcse', subject: 'english-first-language', tags: CAIE_IGCSE_EFL_ALL },
+  /* 0500 的组件号 31/32/33（只有 s19 有）落在卷组 P3（十位=卷号、个位=变体号）
+   * ⇒ 不登记 P3 的话，这 3 份卷在索引里点得开、但组不出卷。 */
+  'cie/igcse-english-first-language/P3': { examSystem: 'igcse', subject: 'english-first-language', tags: CAIE_IGCSE_EFL_ALL },
   'cie/igcse-geography/P1': { examSystem: 'igcse', subject: 'geography', tags: CAIE_IGCSE_GEO_ALL },
   'cie/igcse-geography/P2': { examSystem: 'igcse', subject: 'geography', tags: CAIE_IGCSE_GEO_ALL },
   'cie/igcse-history/P1': { examSystem: 'igcse', subject: 'history', tags: CAIE_IGCSE_HIST_ALL },
