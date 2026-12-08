@@ -278,7 +278,7 @@ DROP POLICY IF EXISTS support_tickets_select_own ON public.support_tickets;
 CREATE POLICY support_tickets_select_own ON public.support_tickets
   FOR SELECT TO authenticated USING (owner_id = auth.uid()::text);
 
-REVOKE ALL ON TABLE public.support_tickets FROM PUBLIC, anon;
+REVOKE ALL ON TABLE public.support_tickets FROM PUBLIC, anon, authenticated;
 GRANT INSERT, SELECT ON TABLE public.support_tickets TO authenticated;
 GRANT ALL ON TABLE public.support_tickets TO service_role;
 
@@ -377,9 +377,9 @@ CREATE POLICY student_facts_own_all ON public.student_facts
   WITH CHECK (owner_id = auth.uid()::text);
 
 -- ---------- 2.7 表级权限（v12:566-573） ----------
-REVOKE ALL ON TABLE public.student_profiles FROM PUBLIC, anon;
-REVOKE ALL ON TABLE public.student_sessions FROM PUBLIC, anon;
-REVOKE ALL ON TABLE public.student_facts FROM PUBLIC, anon;
+REVOKE ALL ON TABLE public.student_profiles FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON TABLE public.student_sessions FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON TABLE public.student_facts FROM PUBLIC, anon, authenticated;
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.student_profiles TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.student_sessions TO authenticated;
