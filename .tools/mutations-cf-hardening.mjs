@@ -71,11 +71,14 @@ export default [
     cmd: 'node .tools/verify-cf-hardening.mjs'
   },
   {
-    // 守「失败必须可区分」：删掉降级标记 ⇒ 失败与「真实 0 用量」同形，前端无从分辨
-    label: 'getUsage 删掉失败路径的降级标记（失败伪装成 0 用量）',
+    // 守「失败必须可区分」：2026-12-08（P1-5）把失败体升级成带 code:-1 的失败信封 ——
+    //   前端解包器（cloud.ts:761-768）只认 code，缺 code 的失败体会被原样当成成功。
+    //   这条变异退回裸业务体（既有降级标记、但没有 code）⇒ 页面又显示「本月 0/20」。
+    // 哪条变红：case 7 的「失败路径带 code:-1」。
+    label: 'getUsage 失败体退回裸业务体（没有 code ⇒ 前端当成成功，显示 0/20）',
     file: 'cloudfunctions/getUsage/index.js',
-    from: '\n      degraded: true,\n',
-    to: '\n',
+    from: "    return { code: -1, message: 'getUsage failed', degraded: true, data: fallback };",
+    to: '    return fallback;',
     cmd: 'node .tools/verify-cf-hardening.mjs'
   }
 ];

@@ -319,16 +319,22 @@ try {
     (lang.match(/'common\.retry':/g) || []).length === 2 &&
     (lang.match(/'mine\.ordersNeedLogin':/g) || []).length === 2);
 
-  /* 订单从微信云函数改成 WorkBuddy 云数据库 `orders` 表。判据要框住「谁在查」：
-     光判「文件里出现 ordersListOwn」（import 也算）是假绿，必须收窄到 loadOrders 的函数体。
+  /* 2026-12-08（P1-4）：判据从「页面必须直接调 ordersListOwn」改成「页面走按端分流的
+     唯一入口」。旧口径正好是缺陷的成因：ordersListOwn 读 WorkBuddy 云库，而小程序
+     没有 WorkBuddy 会话（getSession 在非 H5 恒 null）⇒ weapp 恒 no-session
+     ⇒ 已登录用户看到「登录后查看订阅记录」。
+     现在：页面只调 ordersListMine；分流写在 cloudOrders 里
+     （weapp→ordersList 云函数，H5→ordersListOwn 云库），这里两条都框住。
      ⚠️ 必须剥注释：函数体里的说明文字照抄了 `setOrdersError(true)` 这个符号本身，
      不剥会把注释里的字样算成一次真实调用（第一次写这条断言就是这么误红的）。 */
   const loadAt = src.indexOf('const loadOrders');
   const loadRaw = loadAt >= 0 ? src.slice(loadAt, src.indexOf('}, []);', loadAt)) : '';
   const loadBlock = loadRaw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
   ok('I1 loadOrders 函数体可定位', loadBlock.length > 0);
-  ok('I4 订阅记录从云数据库读（ordersListOwn），不再调微信云函数 ordersList',
-    /ordersListOwn\(/.test(loadBlock) && !/ordersList['"]/.test(loadBlock));
+  ok('I4 订阅记录走按端分流的 ordersListMine（weapp→ordersList 云函数，H5→orders 云库）',
+    /ordersListMine\(/.test(loadBlock) &&
+      !/ordersListOwn\(/.test(loadBlock) &&
+      /process\.env\.TARO_ENV === 'weapp' \? listWeapp\(limit\) : ordersListOwn\(limit\)/.test(svc));
 
   /* 三态：ok / no-session / db-error。「没登录」不是故障，不能给重试按钮。 */
   const noAuthAt = loadBlock.indexOf("res.reason === 'no-session'");
