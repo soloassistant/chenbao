@@ -98,6 +98,14 @@
   cursor: pointer;
 }
 
+/* 2026-12-08 视觉走查（P0）：授权行是 flex 行，Taro Button 默认 width:100%
+   会把左侧输入框压成 24px（只剩一个空胶囊）。这一处按内容定宽。 */
+.grantBtn {
+  width: auto;
+  flex: 0 0 auto;
+  padding: 0 $spacing-lg;
+}
+
 .ghostBtn {
   display: flex;
   align-items: center;

@@ -1117,7 +1117,9 @@
 .wordBookRowMeta {
   flex: 1;
   font-size: $font-size-xs;
-  color: $color-text-tertiary;
+  /* 2026-12-08 对比度门禁实测：tertiary #657080 压词书行底色 #f1efec 只有 4.37:1，
+     低于 AA 4.5（正文 11.7px 不适用大字豁免）。改 secondary #4e5969 ≈ 7.3:1。 */
+  color: $color-text-secondary;
   line-height: $line-height-loose;
 }
 
