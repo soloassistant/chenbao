@@ -95,8 +95,10 @@ export default [
   {
     label: '抽取：含图判定不认复数（`The diagrams show …` 认不出）⇒ B20 必须红',
     file: '.tools/lib/caie-mc-extract.mjs',
-    from: 'diagrams?|graphs?',
-    to: 'diagram|graph',
+    // ⚠️ 必须把**整组**复数写法都去掉（只改 `diagrams?` 不够：同一句里的 `shows`
+    //    也能命中 ⇒ 变异抓不住 ⇒ 实测 NOT-CAUGHT）。
+    from: 'diagrams?|graphs?|figures?|photographs?|micrographs?|photomicrographs?|shows?|shown|showing|sketches|tables?',
+    to: 'diagram|graph|figure|photograph|micrograph|photomicrograph|show|shown|showing|sketch|table',
     cmd: 'node .tools/verify-caie-import.mjs'
   },
   {
