@@ -9,9 +9,10 @@
  *   锚点漂移（出现 0 次或多次）= 这条变异**根本没跑** = 静默失去覆盖。
  *   （.tools/mutation-verify.mjs 会把这类 case 判成 ERROR，不会假装通过。）
  *
- * ⚠️ 变异范围纪律：只改 **v12 新迁移** 与 **deleteAccount**。
+ * ⚠️ 变异范围纪律：只改 **v12 / v17 新迁移** 与 **deleteAccount**。
  *   v1~v11 是历史迁移，不可改（改了等于伪造已执行的历史）；
  *   它们的幂等缺口由 v12 补救，对应判据在 verify-db-migrations.mjs 的 M16~M19。
+ *   v17 是 2026-12-08 新增的「只补 v12 漏建的四张表」，对应判据 M26~M35。
  */
 export default [
   {
@@ -132,6 +133,35 @@ export default [
     file: '.tools/sql/v12-cloud-rls-and-ddl.sql',
     from: 'REVOKE UPDATE, DELETE ON TABLE public.feedback FROM PUBLIC, authenticated;',
     to: '-- REVOKE UPDATE, DELETE ON TABLE public.feedback FROM PUBLIC, authenticated;',
+    cmd: 'node .tools/verify-db-migrations.mjs'
+  },
+  {
+    label: 'v17 的 student_sessions 建表去掉 IF NOT EXISTS（⇒ 第二次跑 42P07 ⇒ 半执行；M27b 必须红）',
+    file: '.tools/sql/v17-v12-missing-tables.sql',
+    from: 'CREATE TABLE IF NOT EXISTS public.student_sessions (',
+    to: 'CREATE TABLE public.student_sessions (',
+    cmd: 'node .tools/verify-db-migrations.mjs'
+  },
+  {
+    label: 'v17 的 student_sessions 策略改成授予 anon（⇒ 与 v12 的 authenticated 口径分叉，匿名可互读课堂记录；M31 必须红）',
+    file: '.tools/sql/v17-v12-missing-tables.sql',
+    from:
+      'CREATE POLICY student_sessions_own_all ON public.student_sessions\n' +
+      '  FOR ALL TO authenticated',
+    to:
+      'CREATE POLICY student_sessions_own_all ON public.student_sessions\n' +
+      '  FOR ALL TO anon',
+    cmd: 'node .tools/verify-db-migrations.mjs'
+  },
+  {
+    label: 'v17 的 student_facts 索引列序写反（⇒ (last_seen DESC, owner_id) 用不上"按 owner 取最近"这条主查询；M29 必须红）',
+    file: '.tools/sql/v17-v12-missing-tables.sql',
+    from:
+      'CREATE INDEX IF NOT EXISTS student_facts_owner_seen_idx\n' +
+      '  ON public.student_facts (owner_id, last_seen DESC);',
+    to:
+      'CREATE INDEX IF NOT EXISTS student_facts_owner_seen_idx\n' +
+      '  ON public.student_facts (last_seen DESC, owner_id);',
     cmd: 'node .tools/verify-db-migrations.mjs'
   }
 ];

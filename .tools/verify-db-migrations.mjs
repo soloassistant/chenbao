@@ -20,6 +20,11 @@
  *   ⑧ `v1` 的 CREATE TABLE/INDEX 无 IF NOT EXISTS、`v7` 的 CREATE POLICY 无 DROP POLICY IF EXISTS
  *      ⇒ 重跑即炸 ⇒ 半执行。
  *
+ * 2026-12-08 追加（⑨）：线上 v12 是**部分执行** —— §6 support_tickets 与 §8 三张课堂表
+ *   在生产不存在（工单 42P01、课堂画像读不到）。补救只能新起 `.tools/sql/v17-v12-missing-tables.sql`，
+ *   **v12 本身一个字节都不改**（它已部分执行，改了就与实际跑过的正文分叉）。
+ *   本节（M26~M35）守的是：v17 覆盖恰好这四张表 + 定义与 v12 **逐字一致** + 幂等可重跑。
+ *
  * 本门禁只做**静态**断言（不连数据库、不需要外网），全部读仓库文件。
  *
  * 用法：
@@ -531,6 +536,241 @@ assert(
   'M25 客户端调用的 RPC 函数在 SQL 里存在且签名逐字一致（PostgREST 按参数名匹配，不一致即 PGRST202）',
   rpcCalls.length > 0 && rpcGaps.length === 0,
   rpcGaps.length ? rpcGaps.join('；') : `核对了 ${rpcCalls.length} 个 RPC：${rpcCalls.map((c) => c.name).join(', ')}`
+);
+
+/* ═══════════════════ 12. v17：只补 v12 漏建的四张表（2026-12-08） ═══════════════════ */
+/**
+ * 判据的强度取「归一化后逐语句文本比对」，不是关键词抽查：
+ *   关键词判据挡不住「列类型被改、但 owner_id 还在」这种漂移，而这次的验收标准正是
+ *   「定义与 v12 一致」。所以四张表的 CREATE TABLE / 5 条索引 / 5 条策略 /
+ *   9 条 ACL / 1 个 UNIQUE DO 块，全部与 v12 原文比文本（去注释、折叠空白后）。
+ */
+const V17_REL = '.tools/sql/v17-v12-missing-tables.sql';
+const v17Exists = fs.existsSync(path.join(ROOT, V17_REL));
+const v17Raw = v17Exists ? read(V17_REL) : '';
+const v17 = stripSqlComments(v17Raw);
+const MISSING = ['support_tickets', 'student_profiles', 'student_sessions', 'student_facts'];
+
+/** 归一化：折叠空白 + 去尾分号 + 小写（只用于比较，不改 SQL 语义） */
+const normSql = (s) => s.replace(/\s+/g, ' ').trim().replace(/;$/, '').trim().toLowerCase();
+
+/** 取 `CREATE TABLE [IF NOT EXISTS] public.X (…)` 整条语句（按括号配平，不按分号切） */
+function tableStmts(code) {
+  const out = new Map();
+  const re = /CREATE\s+TABLE\s+(IF\s+NOT\s+EXISTS\s+)?(?:public\.)?([A-Za-z_][\w]*)\s*\(/gi;
+  let m;
+  while ((m = re.exec(code))) {
+    let i = re.lastIndex;
+    let depth = 1;
+    while (i < code.length && depth > 0) {
+      if (code[i] === '(') depth++;
+      else if (code[i] === ')') depth--;
+      i++;
+    }
+    const end = code.indexOf(';', i);
+    out.set(m[2].toLowerCase(), {
+      stmt: normSql(code.slice(m.index, end === -1 ? code.length : end + 1)),
+      idem: Boolean(m[1])
+    });
+    re.lastIndex = i;
+  }
+  return out;
+}
+
+/** `CREATE [UNIQUE] INDEX [IF NOT EXISTS] name ON table …;` */
+function indexStmts(code) {
+  const out = new Map();
+  for (const m of code.matchAll(
+    /CREATE\s+(?:UNIQUE\s+)?INDEX\s+(IF\s+NOT\s+EXISTS\s+)?([A-Za-z_][\w]*)\s+ON\s+(?:public\.)?([A-Za-z_][\w]*)[^;]*;/gi
+  )) {
+    out.set(m[2].toLowerCase(), { stmt: normSql(m[0]), table: m[3].toLowerCase(), idem: Boolean(m[1]) });
+  }
+  return out;
+}
+
+/** `DROP POLICY IF EXISTS …` 与 `CREATE POLICY …`（键 = 策略名@表名） */
+function policyStmts(code) {
+  const drops = new Set();
+  for (const m of code.matchAll(/DROP\s+POLICY\s+IF\s+EXISTS\s+([A-Za-z_][\w]*)\s+ON\s+(?:public\.)?([A-Za-z_][\w]*)/gi)) {
+    drops.add(`${m[1].toLowerCase()}@${m[2].toLowerCase()}`);
+  }
+  const creates = new Map();
+  for (const m of code.matchAll(/CREATE\s+POLICY\s+([A-Za-z_][\w]*)\s+ON\s+(?:public\.)?([A-Za-z_][\w]*)[^;]*;/gi)) {
+    creates.set(`${m[1].toLowerCase()}@${m[2].toLowerCase()}`, normSql(m[0]));
+  }
+  return { drops, creates };
+}
+
+/** 只取这四张表上的 REVOKE/GRANT（v12 里其余表的 ACL 不属于本文件） */
+const aclStmts = (code) =>
+  [...code.matchAll(/(?:REVOKE|GRANT)[^;]*;/gi)]
+    .map((m) => normSql(m[0]))
+    .filter((s) => MISSING.some((t) => s.includes(`public.${t}`)))
+    .sort();
+
+const doStmts = (code) => [...code.matchAll(/DO\s+\$do\$[\s\S]*?\$do\$\s*;/gi)].map((m) => normSql(m[0]));
+
+// —— M26 编号 / 顺序 / 命名 ——
+const versionNums = versionedSqlFiles.map((f) => Number(/^v(\d+)/.exec(f)[1]));
+const dupNums = [...new Set(versionNums.filter((n, i) => versionNums.indexOf(n) !== i))].sort((a, b) => a - b);
+const namingBad = versionedSqlFiles.filter((f) => !/^v\d+-[a-z0-9][a-z0-9-]*\.sql$/.test(f));
+const maxNum = versionNums.length ? Math.max(...versionNums) : 0;
+assert(
+  'M26 v17 存在、命名合规、编号为当前最大；历史重复号只允许 v10（两个文件均已执行）',
+  v17Exists &&
+    versionedSqlFiles.filter((f) => /^v17-/.test(f)).length === 1 &&
+    namingBad.length === 0 &&
+    maxNum === 17 &&
+    dupNums.every((n) => n === 10),
+  `版本号=[${versionNums.join(',')}] 命名不合规=[${namingBad.join(',') || '无'}] 重复号=[${dupNums.join(',') || '无'}]`
+);
+assert(
+  'M26b v17 文件头登记了顺序：v14/v15/v16 已在线上执行，本文件承接 v16（本地缺号是有意的）',
+  v17Exists && /\bv14\b/.test(v17Raw) && /\bv15\b/.test(v17Raw) && /\bv16\b/.test(v17Raw),
+  v17Exists ? '文件头含 v14 / v15 / v16 的顺序说明' : `缺文件 ${V17_REL}`
+);
+
+// —— M27 覆盖恰好四张表 ——
+const v17Tables = tableStmts(v17);
+const v17TableNames = [...v17Tables.keys()].sort();
+const wantTableNames = [...MISSING].sort();
+assert(
+  'M27 v17 恰好创建这四张表（多一张 = 夹带 v12 其它对象；少一张 = 缺口没补）',
+  v17Exists && v17TableNames.length === 4 && v17TableNames.every((t, i) => t === wantTableNames[i]),
+  `实际=[${v17TableNames.join(',') || '无'}]`
+);
+assert(
+  'M27b v17 的四条 CREATE TABLE 全部带 IF NOT EXISTS（重跑不能炸）',
+  v17Exists && [...v17Tables.values()].every((t) => t.idem),
+  v17Exists ? `带 IF NOT EXISTS ${[...v17Tables.values()].filter((t) => t.idem).length}/${v17Tables.size}` : '缺文件'
+);
+
+// —— M28 定义与 v12 逐字一致（整条语句文本比较） ——
+const v12TableStmts = tableStmts(v12);
+const tableDrift = MISSING.filter((t) => {
+  const a = v12TableStmts.get(t);
+  const b = v17Tables.get(t);
+  return !a || !b || a.stmt !== b.stmt;
+});
+assert(
+  'M28 v17 四张表的 CREATE TABLE 与 v12 逐字一致（列名/类型/默认值/CHECK/UNIQUE 全覆盖，归一化后整条比较）',
+  v17Exists && tableDrift.length === 0,
+  tableDrift.length ? `与 v12 不一致：${tableDrift.join('、')}` : `${MISSING.length} 张表逐字一致`
+);
+
+// —— M29 索引 ——
+const WANT_IDX = {
+  support_tickets: ['support_tickets_owner_created_idx'],
+  student_profiles: ['student_profiles_owner_idx'],
+  student_sessions: ['student_sessions_owner_time_idx'],
+  student_facts: ['student_facts_owner_seen_idx', 'student_facts_owner_content_idx']
+};
+const WANT_IDX_ALL = Object.values(WANT_IDX).flat();
+const v12Idx = indexStmts(v12);
+const v17Idx = indexStmts(v17);
+const idxDrift = [];
+for (const [t, names] of Object.entries(WANT_IDX)) {
+  for (const n of names) {
+    const a = v12Idx.get(n);
+    const b = v17Idx.get(n);
+    if (!a || !b) idxDrift.push(`${n}（${!a ? 'v12 缺' : 'v17 缺'}）`);
+    else if (a.stmt !== b.stmt) idxDrift.push(`${n}（语句与 v12 不一致）`);
+    else if (b.table !== t) idxDrift.push(`${n}（挂在 ${b.table}，应为 ${t}）`);
+  }
+}
+const idxExtra = [...v17Idx.keys()].filter((n) => !WANT_IDX_ALL.includes(n));
+assert(
+  'M29 v17 的 5 条索引与 v12 逐字一致（名称/所属表/列序），且没有多建',
+  v17Exists && idxDrift.length === 0 && idxExtra.length === 0,
+  [...idxDrift, ...(idxExtra.length ? [`多建：${idxExtra.join('、')}`] : [])].join('；') || `${WANT_IDX_ALL.length} 条一致`
+);
+assert(
+  'M29b v17 的每条 CREATE INDEX 都带 IF NOT EXISTS',
+  v17Exists && [...v17Idx.values()].length === 5 && [...v17Idx.values()].every((x) => x.idem),
+  v17Exists ? `带 IF NOT EXISTS ${[...v17Idx.values()].filter((x) => x.idem).length}/${v17Idx.size}` : '缺文件'
+);
+
+// —— M30 RLS ——
+const rlsMissing = MISSING.filter(
+  (t) => !new RegExp(`ALTER\\s+TABLE\\s+public\\.${t}\\s+ENABLE\\s+ROW\\s+LEVEL\\s+SECURITY\\s*;`, 'i').test(v17)
+);
+assert(
+  'M30 v17 对四张表都 ENABLE ROW LEVEL SECURITY（与 v12 同一条语句，不是"只建表"）',
+  v17Exists && rlsMissing.length === 0,
+  rlsMissing.length ? `缺：${rlsMissing.join('、')}` : '4 张表都开了 RLS'
+);
+
+// —— M31 策略（含"先 DROP 再 CREATE"的幂等） ——
+const WANT_POL = [
+  'support_tickets_insert_own@support_tickets',
+  'support_tickets_select_own@support_tickets',
+  'student_profiles_own_all@student_profiles',
+  'student_sessions_own_all@student_sessions',
+  'student_facts_own_all@student_facts'
+];
+const v12Pol = policyStmts(v12);
+const v17Pol = policyStmts(v17);
+const polProblems = [];
+for (const k of WANT_POL) {
+  if (!v17Pol.creates.has(k)) polProblems.push(`${k}：v17 缺 CREATE POLICY`);
+  else if (!v17Pol.drops.has(k)) polProblems.push(`${k}：CREATE 前没有 DROP POLICY IF EXISTS`);
+  else if (!v12Pol.creates.has(k) || v12Pol.creates.get(k) !== v17Pol.creates.get(k)) {
+    polProblems.push(`${k}：策略正文与 v12 不一致`);
+  }
+}
+const polExtra = [...v17Pol.creates.keys()].filter((k) => !WANT_POL.includes(k));
+assert(
+  'M31 v17 的 5 条策略与 v12 逐字一致，且每条 CREATE 之前都有同名 DROP POLICY IF EXISTS',
+  v17Exists && polProblems.length === 0 && polExtra.length === 0,
+  [...polProblems, ...(polExtra.length ? [`多建：${polExtra.join('、')}`] : [])].join('；') || '5 条策略一致且幂等'
+);
+
+// —— M32 表级权限 ——
+const v12Acl = aclStmts(v12);
+const v17Acl = aclStmts(v17);
+const aclOnlyV12 = v12Acl.filter((s) => !v17Acl.includes(s));
+const aclOnlyV17 = v17Acl.filter((s) => !v12Acl.includes(s));
+assert(
+  'M32 v17 的 REVOKE/GRANT 与 v12 完全一致（support_tickets 只授 INSERT,SELECT；课堂三表授四种 DML）',
+  v17Exists && v12Acl.length === v17Acl.length && aclOnlyV12.length === 0 && aclOnlyV17.length === 0,
+  aclOnlyV12.length || aclOnlyV17.length
+    ? `v12 独有=${aclOnlyV12.length} 条 / v17 独有=${aclOnlyV17.length} 条：${[...aclOnlyV12, ...aclOnlyV17].join(' | ')}`
+    : `${v17Acl.length} 条一致`
+);
+
+// —— M33 UNIQUE(owner_id) DO 块 ——
+const v12Do = doStmts(v12);
+const v17Do = doStmts(v17);
+assert(
+  'M33 student_profiles 的 UNIQUE(owner_id) DO 块与 v12 逐字一致（先查 pg_index 再 ADD CONSTRAINT）',
+  v17Exists && v17Do.length === 1 && v12Do.length === 1 && v17Do[0] === v12Do[0],
+  `v12 DO 块 ${v12Do.length} 个 / v17 DO 块 ${v17Do.length} 个` +
+    (v17Do.length === 1 && v12Do.length === 1 && v17Do[0] !== v12Do[0] ? '：正文不一致' : '')
+);
+
+// —— M34 边界：不碰其它对象 ——
+const touchedTables = [
+  ...v17.matchAll(/\b(?:ALTER|DROP|CREATE)\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:public\.)?([A-Za-z_][\w]*)/gi)
+].map((m) => m[1].toLowerCase());
+const outsideTables = [...new Set(touchedTables.filter((t) => !MISSING.includes(t)))];
+const forbiddenObj = /CREATE\s+(?:OR\s+REPLACE\s+)?(?:FUNCTION|TYPE|SEQUENCE|TRIGGER|EXTENSION|SCHEMA)\b/i.test(v17);
+assert(
+  'M34 v17 不碰其它对象：没有第五张表，没有 CREATE FUNCTION/TYPE/SEQUENCE/TRIGGER/EXTENSION',
+  v17Exists && outsideTables.length === 0 && !forbiddenObj,
+  `${outsideTables.length ? `越界表：${outsideTables.join('、')}` : ''}${forbiddenObj ? ' 出现禁止的 CREATE 对象' : ''}`.trim() ||
+    `只涉及 ${MISSING.length} 张表`
+);
+
+// —— M35 自检与回滚说明（交付要求本身也要可判） ——
+assert(
+  'M35 v17 文件头含只读自检（0-A~0-G）与回滚说明（只 DROP 这四张表 + 明确"会丢数据"）',
+  v17Exists &&
+    /0-G/.test(v17Raw) &&
+    /§4\. 回滚/.test(v17Raw) &&
+    /DROP TABLE IF EXISTS public\.support_tickets/.test(v17Raw) &&
+    /DROP TABLE IF EXISTS public\.student_profiles/.test(v17Raw) &&
+    /(不可恢复|数据损失|丢数据)/.test(v17Raw),
+  v17Exists ? '自检 0-A~0-G + 回滚段 + 丢数据提示 齐备' : '缺文件'
 );
 
 /* ═══════════════════ 输出 ═══════════════════ */
