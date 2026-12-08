@@ -475,6 +475,13 @@ jobs:
         # 零网络、零 python ⇒ 直接进 CI 静态段。
         run: npm run verify:paper-self-assess
 
+      - name: 真题双源来源登记门禁（两个 host / 字节不同 / 镜像不算双源）
+        # src/data/paperSourcePairs.json 是「哪道题的真题能从哪两个**独立**站点取到」的登记。
+        # 写坏的症状很安静：入库流水线会去下载一个 403 的链接，或把**同一份文件的两个镜像**
+        # 当成双源（那不叫核验，叫左手打右手）。
+        # 这条门禁**零网络**：只守登记自身不自相矛盾（外网那半由 fetch-paper-sources.mjs 跑）。
+        run: npm run verify:paper-source-pairs
+
       - name: 真题站内作答与 AI 批改 行为门禁（解析 / 组卷 / 判分 / 越权拦截）
         # esbuild 打包 src/services/paperExam.ts + paperAiGrading.ts 并**真的跑**一遍：
         # 答题解析、得分汇总、AI 批改的分数与评分标准是否对得上、AI 返回不可用时的降级。
