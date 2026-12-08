@@ -41,6 +41,11 @@ export interface CloudOrder {
    * 试用是 7 天，用 months 表达不了：写 1 个月会送成 30 天，写 0 等于没权益。
    */
   planDays: number | null;
+  /**
+   * 2026-12-08：planDays 是**推定**出来的（订单表缺 plan_days 列，或该值缺失）。
+   * 产品只有 7 天试用 ⇒ trial 行按 7 天推定；界面必须标注「旧口径估算」，不能当成服务端明说的天数。
+   */
+  planDaysInferred: boolean;
   /** ISO 时间串；缺失时为空串（调用方不要编一个日期出来） */
   createTime: string;
   paidTime: string | null;
@@ -48,11 +53,41 @@ export interface CloudOrder {
 
 /** 查询结果：ok=false 时带上原因，调用方据此决定「给不给重试」 */
 export type OrdersFetch =
-  | { ok: true; orders: CloudOrder[] }
-  | { ok: false; reason: 'no-session' | 'db-error' };
+  | {
+      ok: true;
+      orders: CloudOrder[];
+      /**
+       * 2026-12-08：本次是**降级查询**（订单表缺 plan_days，用旧列集重查）。
+       * true 时界面要如实说明「按旧口径估算」，不能假装一切正常。
+       */
+      degraded: boolean;
+    }
+  | { ok: false; reason: 'no-session' | 'db-error' | 'schema-error' };
 
 /** 只取展示需要的列 —— 刻意不含 owner_id（客户端不需要，也不该拿到别人的） */
 const ORDER_COLUMNS = 'order_id, channel, plan_id, amount_cents, months, plan_days, status, refund_status, created_at, paid_at';
+
+/**
+ * 旧列集（不含 plan_days）：生产库没执行 v10 时用它降级重查。
+ * 为什么不是「先查列」：PostgREST 对不存在的列是**整条 SELECT 报错**，
+ * 没有「查一列试试」的轻量接口；用一次失败换一次重查，比让所有付费用户显示未订阅便宜得多。
+ */
+const ORDER_COLUMNS_LEGACY =
+  'order_id, channel, plan_id, amount_cents, months, status, refund_status, created_at, paid_at';
+
+/** 产品口径：试用固定 7 天（v10 的 plan_days 只对试用有意义） */
+export const TRIAL_PLAN_DAYS = 7;
+
+/**
+ * 是否是「列不存在 / schema 缓存对不上」类错误（2026-12-08）。
+ * 42703 = undefined_column；PGRST204 = PostgREST 的 schema cache 类错误；
+ * 其余按错误文本兜底（不同网关的 code 不稳定，但这句话是 PostgreSQL 的标准报错）。
+ */
+export function isMissingColumnError(err: { code?: unknown; message?: unknown } | null | undefined): boolean {
+  const code = String(err && err.code ? err.code : '');
+  const msg = String(err && err.message ? err.message : '');
+  return /42703|PGRST204/.test(code) || /column [^ ]+ does not exist|schema cache/i.test(msg);
+}
 
 /**
  * 拉取超时。没有超时的话，请求悬住时界面就永远停在「…」——和那个假重试按钮是同一类
@@ -68,14 +103,22 @@ export function toCloudOrder(row: Record<string, unknown>): CloudOrder {
   const cents = Number(row.amount_cents);
   const months = Number(row.months);
   const planDays = Number(row.plan_days);
+  const channel = String(row.channel || '');
+  const explicitDays = Number.isFinite(planDays) && planDays > 0 ? Math.round(planDays) : null;
+  /**
+   * 2026-12-08：trial 行缺 plan_days（列不存在，或旧数据该字段为空）时按 7 天推定。
+   * 不推成 months×30 的原因：试用是 7 天，按 1 个月回放会把 7 天说成 30 天（白送 23 天）。
+   * 非 trial 行仍返回 null ⇒ 回放走 months×30，历史口径不变。
+   */
+  const planDaysInferred = explicitDays === null && channel === 'trial';
   return {
     orderId: String(row.order_id || ''),
-    channel: String(row.channel || ''),
+    channel,
     planId: String(row.plan_id || ''),
     price: Number.isFinite(cents) ? Math.round(cents) / 100 : 0,
     months: Number.isFinite(months) && months > 0 ? months : 1,
-    // 缺列/旧数据一律 null —— 回放走 months×30，历史口径不变
-    planDays: Number.isFinite(planDays) && planDays > 0 ? Math.round(planDays) : null,
+    planDays: explicitDays === null ? (planDaysInferred ? TRIAL_PLAN_DAYS : null) : explicitDays,
+    planDaysInferred,
     status: String(row.status || 'created'),
     refundStatus: String(row.refund_status || 'none'),
     createTime: typeof row.created_at === 'string' ? row.created_at : '',
@@ -104,21 +147,41 @@ async function listOwn(opts: OrdersListOptions): Promise<OrdersFetch> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), LIST_TIMEOUT_MS);
   try {
-    const ordered = db
-      .from('orders')
-      .select(ORDER_COLUMNS)
-      .order(opts.orderBy, { ascending: opts.ascending });
-    const query = opts.limit === undefined ? ordered : ordered.limit(Math.max(1, Math.min(opts.limit, 50)));
-    const res = await query.abortSignal(controller.signal);
+    const build = (columns: string) => {
+      const ordered = db
+        .from('orders')
+        .select(columns)
+        .order(opts.orderBy, { ascending: opts.ascending });
+      return opts.limit === undefined ? ordered : ordered.limit(Math.max(1, Math.min(opts.limit, 50)));
+    };
+
+    let res = await build(ORDER_COLUMNS).abortSignal(controller.signal);
+    let degraded = false;
+    if (res.error && isMissingColumnError(res.error)) {
+      /**
+       * ★ 2026-12-08（五项核查 ③）：生产库可能没执行 v10（orders 无 plan_days）。
+       *   PostgREST 对不存在的列是**整条 SELECT 报错** ⇒ listOwn 直接 db-error ⇒
+       *   entitlement 拿不到任何订单 ⇒ 所有 H5 付费/试用用户被显示成未订阅。
+       *   这里用旧列集重查一次；成功即按降级口径返回，并**必须留痕**（不许静默）。
+       */
+      console.error(
+        '[cloudOrders] orders 缺 plan_days，降级用旧列集重查:',
+        res.error.code || '',
+        res.error.message || ''
+      );
+      res = await build(ORDER_COLUMNS_LEGACY).abortSignal(controller.signal);
+      degraded = true;
+    }
 
     if (res.error) {
+      const schema = isMissingColumnError(res.error);
       // console.error 而非 warn：后者会被生产构建剔除，线上零痕迹（本仓铁律）
-      console.error('[cloudOrders] listOwn failed:', res.error.code || '', res.error.message || '');
-      return { ok: false, reason: 'db-error' };
+      console.error('[cloudOrders] listOwn failed:', res.error.code || '', res.error.message || '', schema ? '(schema)' : '');
+      return { ok: false, reason: schema ? 'schema-error' : 'db-error' };
     }
 
     const rows = Array.isArray(res.data) ? (res.data as Array<Record<string, unknown>>) : [];
-    return { ok: true, orders: rows.map(toCloudOrder) };
+    return { ok: true, orders: rows.map(toCloudOrder), degraded };
   } catch (err) {
     // 中止（超时）或网络异常：一律算可重试的故障
     console.error('[cloudOrders] listOwn aborted/failed:', err instanceof Error ? err.message : String(err));

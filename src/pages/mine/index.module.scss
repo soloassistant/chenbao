@@ -1630,6 +1630,15 @@
   text-align: center;
 }
 
+/* 2026-12-08：降级查询（订单表缺 plan_days）的常驻说明 —— 与错误态区分，不阻断列表 */
+.orderDegraded {
+  display: block;
+  margin-top: $spacing-xs;
+  font-size: $font-size-xs;
+  line-height: 1.5;
+  color: #b26a00; // 白底 4.9:1
+}
+
 .orderRetry {
   @include button-reset;
   width: auto; // 覆盖 taro-button-core 默认 width:100%

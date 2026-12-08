@@ -173,6 +173,10 @@ function MembershipPage() {
   const [orders, setOrders] = useState<CloudOrder[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [ordersError, setOrdersError] = useState(false);
+  /** 2026-12-08：订单表缺 plan_days ⇒ 降级查询（旧列集），界面要说明「按旧口径估算」 */
+  const [ordersDegraded, setOrdersDegraded] = useState(false);
+  /** 2026-12-08：真正的结构不匹配（缺列且重查也失败）——不是网络问题，文案必须分开 */
+  const [ordersSchemaError, setOrdersSchemaError] = useState(false);
   /** 未登录：既不是「没有订单」也不是「加载失败」，第三种状态 */
   const [ordersNoAuth, setOrdersNoAuth] = useState(false);
   const [refunding, setRefunding] = useState(false);
@@ -230,18 +234,26 @@ function MembershipPage() {
     setOrdersLoading(true);
     setOrdersError(false);
     setOrdersNoAuth(false);
+    setOrdersSchemaError(false);
     const res = await ordersListOwn(20);
     setOrdersLoading(false);
     if (res.ok) {
       setOrders(res.orders);
+      setOrdersDegraded(res.degraded);
       return;
     }
+    setOrdersDegraded(false);
     // 三态而不是两态：没登录不该给「重试」（重试也不会变成已登录），
     // 后端故障才值得重试。旧实现在 H5 把「这条链路根本不存在」也算成失败，
     // 于是那个「重试」按钮点多少次都不会成功。
     if (res.reason === 'no-session') {
       setOrders([]);
       setOrdersNoAuth(true);
+      return;
+    }
+    /* 2026-12-08：结构不匹配（缺列且降级重查也失败）≠ 网络失败。分开渲染，别让用户去查网络。 */
+    if (res.reason === 'schema-error') {
+      setOrdersSchemaError(true);
       return;
     }
     setOrdersError(true);
@@ -1222,12 +1234,21 @@ function MembershipPage() {
       {/* ===== 订阅记录 ===== */}
       <View className={styles.card}>
         <Text className={styles.cardTitle}>{t('mine.ordersTitle')}</Text>
+        {/* 2026-12-08：降级查询（订单表缺 plan_days）必须如实说明，不能假装一切正常 */}
+        {ordersDegraded ? <Text className={styles.orderDegraded}>{t('mine.ordersDegraded')}</Text> : null}
         {ordersLoading && orders.length === 0 ? (
           <Text className={styles.orderLoading}>…</Text>
         ) : ordersNoAuth ? (
           /* 未登录：既不是「没有订单」也不是「加载失败」。不给重试（重试不会让人
              变成已登录），也不说「暂无记录」（那是在替用户断言他没买过）。 */
           <Text className={styles.orderUnavailable}>{t('mine.ordersNeedLogin')}</Text>
+        ) : ordersSchemaError && orders.length === 0 ? (
+          <View className={styles.orderErrorBox}>
+            <Text className={styles.orderErrorText}>{t('mine.ordersSchemaError')}</Text>
+            <Text className={styles.orderRetry} onClick={() => void loadOrders()}>
+              {t('common.retry')}
+            </Text>
+          </View>
         ) : ordersError && orders.length === 0 ? (
           /* 查询失败与「真的没有记录」必须分开：老写法把两者都渲染成 ordersEmpty，
              已付费用户查不到订单时会看到「暂无订阅记录」——这是把故障伪装成空态。
@@ -1286,7 +1307,7 @@ function MembershipPage() {
                     <Text className={styles.orderPlan}>{planLabel}</Text>
                     <Text className={styles.orderPrice}>
                       {isTrial
-                        ? t('mine.orderTrialSpan', { n: o.planDays || 7 })
+                        ? `${t('mine.orderTrialSpan', { n: o.planDays || 7 })}${o.planDaysInferred ? t('mine.orderTrialInferred') : ''}`
                         : `¥${o.price} · ${t('mine.orderMonths', { n: o.months })}`}
                     </Text>
                   </View>
