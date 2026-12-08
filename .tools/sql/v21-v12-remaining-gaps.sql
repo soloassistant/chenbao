@@ -14,13 +14,15 @@
 --   函数：
 --     purge_my_h5_data_v2() 不存在 ⇒ 线上 purge_my_h5_data() 仍是 v3 的三表版本：
 --       DELETE llm_events / feedback / client_errors
---     完全不认识 support_tickets / student_profiles / student_sessions / student_facts。
+--     完全不认识 support_tickets / student_profiles / student_sessions / student_facts；
+--     user_kv 虽由客户端 kvClear() 单独清，但不进 v2 就没有原子性（kvClear 失败即残留）。
 --     客户端 src/services/cloudDb.ts:190 调的是 purge_my_h5_data，所以注销后
 --     工单和课堂画像会留在库里——这是现在就在发生的隐私缺口，不是未来风险。
 --
 -- 【本文件做什么】
 --   1) 补 3 个索引（v12 原文定义）。
---   2) 新建 purge_my_h5_data_v2()，在 v12 的 4 张表基础上加 3 张课堂表，共 7 张。
+--   2) 新建 purge_my_h5_data_v2()，在 v12 的 4 张表基础上加 3 张课堂表 + user_kv，共 8 张。
+--      user_kv 与客户端 kvClear() 重复，但注销是安全动作，冗余比「少一张」便宜。
 --   3) 把 purge_my_h5_data() 改成一行委托 v2，客户端不用改。
 --   4) 函数 ACL 与 v3/v12 同口径：PUBLIC/anon/service_role 无 EXECUTE，
 --      只授 authenticated。
@@ -42,7 +44,7 @@
 --   B) v2 存在且 v1 委托：
 --      SELECT pg_get_functiondef('public.purge_my_h5_data_v2()'::regprocedure);
 --      SELECT pg_get_functiondef('public.purge_my_h5_data()'::regprocedure);
---      期望：v2 含 7 张表 DELETE；v1 正文只有 RETURN public.purge_my_h5_data_v2();
+--      期望：v2 含 8 张表 DELETE（含 user_kv）；v1 正文只有 RETURN public.purge_my_h5_data_v2();
 --   C) ACL：
 --      SELECT p.proname, p.prosecdef,
 --             has_function_privilege('anon', p.oid, 'EXECUTE') AS anon_exec,
@@ -71,9 +73,9 @@ CREATE INDEX IF NOT EXISTS orders_owner_paid_idx
   ON public.orders (owner_id, paid_at);
 
 -- =====================================================================
--- §2. purge v2：7 张表
+-- §2. purge v2：8 张表
 --
--- 顺序：先旧三表，再 support_tickets，再课堂三表。
+-- 顺序：先旧三表，再 support_tickets，再课堂三表，最后 user_kv。
 -- 每张表单独 EXCEPTION：某张表在别的环境不存在时记 0，不让整次注销失败
 -- （v12 §9 的「集合不存在 ≠ 失败」口径）。
 -- =====================================================================
@@ -91,6 +93,7 @@ DECLARE
   removed_profiles  bigint := 0;
   removed_sessions  bigint := 0;
   removed_facts     bigint := 0;
+  removed_kv        bigint := 0;
 BEGIN
   BEGIN
     DELETE FROM public.llm_events WHERE owner_id = auth.uid();
@@ -148,6 +151,15 @@ BEGIN
     WHEN undefined_column THEN removed_facts := 0;
   END;
 
+
+  BEGIN
+    DELETE FROM public.user_kv WHERE owner_id = auth.uid();
+    GET DIAGNOSTICS removed_kv = ROW_COUNT;
+  EXCEPTION
+    WHEN undefined_table THEN removed_kv := 0;
+    WHEN undefined_column THEN removed_kv := 0;
+  END;
+
   RETURN json_build_object(
     'purged', true,
     'llm_events', removed_events,
@@ -156,7 +168,8 @@ BEGIN
     'support_tickets', removed_tickets,
     'student_profiles', removed_profiles,
     'student_sessions', removed_sessions,
-    'student_facts', removed_facts
+    'student_facts', removed_facts,
+    'user_kv', removed_kv
   );
 END;
 $fn$;
