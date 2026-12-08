@@ -711,7 +711,11 @@ export default function MockExamPage() {
                                 {...pressableProps(`${it.code} ${it.text}`)}
                               >
                                 <Text className={styles.detailRow}>
-                                  {`${ticked ? '☑' : '☐'} ${it.code}（${it.mark} 分）${it.text}`}
+                                  {`${ticked ? '☑' : '☐'} ${t('mock.paperSelfPoint', {
+                                    code: it.code,
+                                    mark: String(it.mark),
+                                    text: it.text
+                                  })}`}
                                 </Text>
                               </View>
                             );

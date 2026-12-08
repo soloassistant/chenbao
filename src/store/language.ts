@@ -415,6 +415,7 @@ const zh = {
   'mock.paperNotGraded': '这道解答题还没批改',
   /* 主观题「参考答案 + 自评勾分」2026-12-08：过程分不自动判，只给评分标准让用户自己勾 */
   'mock.paperSelfAssess': '自评（按评分标准勾你拿到的给分点）',
+  'mock.paperSelfPoint': '{code}（{mark} 分）{text}',
   'mock.paperSelfScore': '自评得分 {awarded} / {max} 分（这是你自己勾的，最终给分以正式评分为准）',
   'mock.paperSelfNoScheme': '这份卷没有评分标准，没法自评',
   'mock.paperSelfMismatch': '这份卷的评分标准分值和题目分值对不上，先不给自评分数（免得给你一个错的分数）',

@@ -406,6 +406,7 @@ export const en: Record<LangKey, string> = {
   /* Subjective questions: reference answer + self-assessment (2026-12-08).
      Process marks are not auto-marked — we show the scheme and let you tick what you earned. */
   'mock.paperSelfAssess': 'Self-assess (tick the mark scheme points you earned)',
+  'mock.paperSelfPoint': '{code} ({mark} marks) {text}',
   'mock.paperSelfScore': 'Self-assessed {awarded} / {max} marks (your own ticks — the official grade comes from the real marking)',
   'mock.paperSelfNoScheme': 'This paper has no mark scheme, so self-assessment is unavailable',
   'mock.paperSelfMismatch': 'The mark scheme points do not add up to the question marks here, so no self-assessed score is shown (rather than showing a wrong one)',
