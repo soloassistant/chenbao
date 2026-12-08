@@ -145,7 +145,10 @@
               "mark": 1,
               "text": "$y = 7.5x - 33$ or exact equivalent in the form $y = mx + c$. ISW after a correct answer. If the form $y = mx + c$ is used they must get correct $m$ and $c$ and write $y = 7.5x - 33$"
             }
-          ]
+          ],
+          "sourcePointCount": 6,
+          "sourcePointTotal": 6,
+          "structureStatus": "consistent"
         },
         {
           "no": "2",
@@ -175,7 +178,12 @@
               "code": "A1",
               "mark": 1,
               "text": "$10\\sqrt{2} + 10$ or $10 + 10\\sqrt{2}$ but NOT $10(\\sqrt{2} + 1)$. It cannot be awarded without sight of $k\\sqrt{2} \\times (a)$"
-            },
+            }
+          ],
+          "sourcePointCount": 11,
+          "sourcePointTotal": 11,
+          "structureStatus": "alternative-tail",
+          "alternativePoints": [
             {
               "code": "M1",
               "mark": 1,
@@ -257,7 +265,10 @@
               "mark": 1,
               "text": "$1.5 < x < 2$. Accept versions such as $(1.5, 2)$, $x > 1.5$ and $x < 2$, $x > 1.5 \\cap x < 2$. Do not allow $x > 1.5$ or $x < 2$ alone"
             }
-          ]
+          ],
+          "sourcePointCount": 9,
+          "sourcePointTotal": 9,
+          "structureStatus": "consistent"
         },
         {
           "no": "4",
@@ -288,7 +299,10 @@
               "mark": 1,
               "text": "Fully correct $\\frac{4}{5}x^{\\frac{5}{2}} + x^{\\frac{1}{2}} + c$. Accept exact equivalent simplified answers such as $0.8x^2\\sqrt{x} + \\sqrt{x} + c$. Condone spurious notation such as $\\int$ or a $dx$. Condone $\\frac{4}{5}x^{\\frac{5}{2}} + 1x^{\\frac{1}{2}} + c$"
             }
-          ]
+          ],
+          "sourcePointCount": 5,
+          "sourcePointTotal": 5,
+          "structureStatus": "consistent"
         },
         {
           "no": "5",
@@ -329,7 +343,10 @@
               "mark": 1,
               "text": "Both $5 + \\sqrt{\\frac{7}{2}}$ and $5 - \\sqrt{\\frac{7}{2}}$ with no other solutions for part (b) apart from 5. Do not allow decimal equivalents. Don't allow complex solutions"
             }
-          ]
+          ],
+          "sourcePointCount": 7,
+          "sourcePointTotal": 7,
+          "structureStatus": "consistent"
         },
         {
           "no": "6",
@@ -369,7 +386,12 @@
               "code": "A1",
               "mark": 1,
               "text": "Correct coordinate given $(\\frac{7}{2}, \\frac{7}{4})$ or exact equivalent. Allow written separately $x = 3.5, y = 1.75$. If $c$ is correct allow the answer to score all 3 marks as long as no incorrect working is seen"
-            },
+            }
+          ],
+          "sourcePointCount": 11,
+          "sourcePointTotal": 11,
+          "structureStatus": "alternative-tail",
+          "alternativePoints": [
             {
               "code": "M1",
               "mark": 1,
@@ -445,7 +467,12 @@
               "code": "M1",
               "mark": 1,
               "text": "Attempts to use $\\frac{1}{2}r^2\\theta$ with $r = 6$ and any angle allowable angle $\\theta$. Allowable angles are: $0.7$, $\\pi - 0.7 =$ allow awrt 2.4, $2\\pi - 0.7 =$ allow awrt 5.6"
-            },
+            }
+          ],
+          "sourcePointCount": 19,
+          "sourcePointTotal": 19,
+          "structureStatus": "alternative-tail",
+          "alternativePoints": [
             {
               "code": "M1",
               "mark": 1,
@@ -541,7 +568,12 @@
               "code": "A1",
               "mark": 1,
               "text": "All three terms correct and simplified with or without $+c$. Condone spurious notation. Look for $\\frac{8}{3}x^{\\frac{3}{2}} - 2x + \\frac{8}{3x}$ or exact simplified equivalent such as $\\frac{8x^{\\frac{3}{2}}}{3} - 2x + \\frac{8}{3}x^{-1}$. This may be implied by a final line where $c$ has been found"
-            },
+            }
+          ],
+          "sourcePointCount": 11,
+          "sourcePointTotal": 11,
+          "structureStatus": "alternative-tail",
+          "alternativePoints": [
             {
               "code": "dM1",
               "mark": 1,
@@ -588,7 +620,12 @@
               "mark": 1,
               "text": "(ii) $11$ (ft)"
             }
-          ]
+          ],
+          "sourcePointCount": 6,
+          "sourcePointTotal": 6,
+          "structureStatus": "mismatch",
+          "unresolved": true,
+          "unresolvedReason": "给分点合计 6 分 ≠ 题面标称 7 分，且找不到分值等于标称分值的前缀 ⇒ 未能核实，不自评"
         },
         {
           "no": "10",
@@ -643,7 +680,12 @@
               "code": "M1",
               "mark": 1,
               "text": "Attempts $f'(2.5)$ for their $f'(x)$"
-            },
+            }
+          ],
+          "sourcePointCount": 17,
+          "sourcePointTotal": 17,
+          "structureStatus": "alternative-tail",
+          "alternativePoints": [
             {
               "code": "A1",
               "mark": 1,
