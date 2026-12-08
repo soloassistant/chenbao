@@ -86,6 +86,13 @@ export default function MockExamPage() {
   const tags = useMemo(() => tagsKey.split('|').filter(Boolean), [tagsKey]);
   const title = decodeURIComponent(params.title || '');
   /**
+   * 2026-12-08（P2-3）：**无参数直链**（旧收藏/分享进来的 `/pages/mockExam/index`）。
+   * 这种进入方式没有任何考卷范围 ⇒ 组卷必然失败，页面必须给「去选卷」的出口，
+   * 而不是把用户留在只有「返回」的死路上。
+   */
+  const isDirectEntry =
+    !params.qp && !params.tags && !params.subject && !params.title && !params.examSystem;
+  /**
    * 2026-12-07 A3：草稿的稳定身份。
    * `plan.id` 每次组卷都会重新生成（含时间戳/随机数），拿它当草稿键 ⇒ 刷新后永远对不上。
    * 同一套卷（体系+学科+考点+标题）应恢复同一份草稿，所以用参数派生一个稳定 key；
@@ -480,11 +487,15 @@ export default function MockExamPage() {
       if (!r.ok) {
         setGenState('fail');
         setGenMsg(
-          r.reason === 'ai-unavailable'
-            ? t('mock.genNoAi')
-            : r.reason === 'ai-bad-json' || r.reason === 'ai-all-invalid'
-              ? t('mock.genBadOutput')
-              : t('mock.genFailed')
+          r.reason === 'quota'
+            ? t('mock.genQuota')
+            : r.reason === 'ai-unavailable'
+              // 2026-12-08（P2-3）：改前这句是「未登录或额度用尽」，把网络/模型不可用
+              // 一律说成账号或额度问题，用户会去重新登录、查额度（都不是原因）。
+              ? t('mock.genNoAi')
+              : r.reason === 'ai-bad-json' || r.reason === 'ai-all-invalid'
+                ? t('mock.genBadOutput')
+                : t('mock.genFailed')
         );
         return;
       }
@@ -869,6 +880,21 @@ export default function MockExamPage() {
           <Text className={styles.stateIcon}>📄</Text>
           <Text className={styles.stateTitle}>{t('mock.cannotStart')}</Text>
           <Text className={styles.stateDesc}>{errText}</Text>
+          {/* 2026-12-08（P2-3）：无参数直链没有任何考卷范围 ⇒ 直接给「去选卷」主出口，
+              不再只留一个「返回」（返回后仍是死路）。 */}
+          {isDirectEntry ? (
+            <View
+              className={styles.retry}
+              onClick={() => {
+                Taro.redirectTo({ url: '/pages/questionBank/index?view=papers' }).catch(() => {
+                  Taro.reLaunch({ url: '/pages/questionBank/index?view=papers' });
+                });
+              }}
+              {...pressableProps(t('mock.goPapers'))}
+            >
+              <Text className={styles.retryText}>{t('mock.goPapers')}</Text>
+            </View>
+          ) : null}
           <View className={styles.retry} onClick={back} {...pressableProps(t('common.back'))}>
             <Text className={styles.retryText}>{t('common.back')}</Text>
           </View>

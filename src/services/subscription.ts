@@ -164,8 +164,18 @@ export async function startTrial(): Promise<TrialResult> {
       const code = String(res.error.code || '');
       const msg = String(res.error.message || '');
       console.error('[subscription] start_trial failed:', code, msg);
-      if (code === 'PGRST202' || code === '42501' || /permission denied|could not find/i.test(msg)) {
+      /**
+       * ★ 2026-12-08（P2-4）：「函数没部署 / 没授权」的识别面放宽。
+       * 改前只认 PGRST202 / 42501 两个码 ⇒ 换一个 PostgREST 版本（或网关返回 404）
+       * 时同一件事会落进 db-error，页面报成「网络异常」，用户只会反复重试。
+       * 这里把「找不到函数」「权限不足」「schema 缓存没有」都算 unsigned（如实说不可用），
+       * 把明确的鉴权失败算 no-session —— 都不再冒充「网络异常」。
+       */
+      if (/PGRST202|42501|PGRST204|404|not allowed/i.test(code) || /could not find|does not exist|permission denied|schema cache|not allowed/i.test(msg)) {
         return 'unsigned';
+      }
+      if (/PGRST301|401|JWT|not authorized|unauthorized/i.test(code) || /jwt|not authorized|unauthorized/i.test(msg)) {
+        return 'no-session';
       }
       return 'db-error';
     }

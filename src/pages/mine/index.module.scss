@@ -247,6 +247,73 @@
   line-height: $line-height-normal;
 }
 
+/* 2026-12-08（P2-4）：试用失败的常驻面板（区分「通道未开通」与「没连上服务端」，
+   并给「重试 / 用促销码」两条出路）。底色比 trialBlock 更深一档，避免和品牌卡混在一起。 */
+.trialFailBox {
+  margin-top: $spacing-sm;
+  padding: $spacing-sm;
+  border-radius: $radius-md;
+  border: 2rpx solid rgba(255, 255, 255, 0.4);
+  background: rgba(0, 0, 0, 0.24);
+}
+
+.trialFailTitle {
+  display: block;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  color: $color-text-white;
+}
+
+.trialFailReason {
+  display: block;
+  margin-top: $spacing-xs;
+  font-size: $font-size-xs;
+  color: rgba(255, 255, 255, 0.94);
+  line-height: $line-height-normal;
+}
+
+.trialFailHint {
+  display: block;
+  margin-top: 4rpx;
+  font-size: $font-size-xs;
+  color: rgba(255, 255, 255, 0.8);
+  line-height: $line-height-normal;
+}
+
+.trialFailActions {
+  display: flex;
+  gap: $spacing-sm;
+  margin-top: $spacing-sm;
+}
+
+.trialFailBtn {
+  @include hit-expand-min(44PX);
+  display: inline-block;
+  flex: 1;
+  text-align: center;
+  height: 40px;
+  line-height: 40px;
+  border-radius: $radius-button;
+  border: 2rpx solid rgba(255, 255, 255, 0.5);
+  font-size: $font-size-sm;
+  color: $color-text-white;
+}
+
+/* 白底 + 深品牌字（与 .trialBtn 同口径：白底上不用品牌变量，避免深色主题下变浅桃色） */
+.trialFailBtnPrimary {
+  @include hit-expand-min(44PX);
+  display: inline-block;
+  flex: 1;
+  text-align: center;
+  height: 40px;
+  line-height: 40px;
+  border-radius: $radius-button;
+  background: $color-text-white;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-medium;
+  color: #a8401f;
+}
+
 .renewHead {
   display: flex;
   align-items: center;

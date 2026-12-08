@@ -197,6 +197,14 @@ function MembershipPage() {
   const trialBusyRef = useRef(false);
   const [trialBlocked, setTrialBlocked] = useState(false);
   const [trialMsg, setTrialMsg] = useState<string | null>(null);
+  /**
+   * 2026-12-08（P2-4）：试用失败后的**常驻**状态。
+   * 改前：所有失败都只写一行 trialMsg，按钮还在 ⇒ 用户看到的是一句「网络异常」，
+   * 重复点击还是同一句，没有任何下一步。
+   * 现在：区分「服务端试用通道未开通」与「没连上服务端」，面板常驻并给两条出路
+   * （重试 / 用促销码开通），按钮不再邀请用户反复点。
+   */
+  const [trialError, setTrialError] = useState<'unavailable' | 'network' | null>(null);
   /** 支付成功但对账失败/未确认时的可见提示（X7）：不允许只写 console.warn 让用户干等 */
   const [reconcileIssue, setReconcileIssue] = useState<{ orderId: string; text: string } | null>(null);
   const [rechecking, setRechecking] = useState(false);
@@ -758,6 +766,7 @@ function MembershipPage() {
     trialBusyRef.current = true;
     setTrialBusy(true);
     setTrialMsg(null);
+    setTrialError(null);
     try {
       const res = await startTrial();
       if (res === 'granted') {
@@ -786,15 +795,15 @@ function MembershipPage() {
         return;
       }
       if (res === 'unsigned') {
-        // 函数没部署/没授权：如实说不可用，不假装「已开通」
-        setTrialMsg(t('mine.trialUnavailable'));
+        // 函数没部署/没授权：如实说不可用，不假装「已开通」，也不说成网络问题
+        setTrialError('unavailable');
         return;
       }
       if (res === 'no-session') {
         setTrialMsg(t('mine.trialNeedLogin'));
         return;
       }
-      setTrialMsg(t('mine.trialFailed'));
+      setTrialError('network');
     } finally {
       // 整个流程（含刷新权益）结束才解禁：否则刷新那 1–2 秒里按钮又能点，
       // 第二次请求会拿到 already，弹一句「已经领取过」，用户会以为自己点坏了。
@@ -939,14 +948,45 @@ function MembershipPage() {
           <View className={styles.trialBlock}>
             <Text className={styles.trialTitle}>{t('mine.trialTitle')}</Text>
             <Text className={styles.trialDesc}>{t('mine.trialDesc')}</Text>
-            <Text
-              className={classnames(styles.trialBtn, (trialBusy || payReturnBusy) && styles.trialBtnBusy)}
-              style={trialBusy || payReturnBusy ? { opacity: 0.6 } : undefined}
-              aria-disabled={trialBusy || payReturnBusy}
-              onClick={trialBusy || payReturnBusy ? undefined : handleStartTrial}
-            >
-              {trialBusy ? t('mine.trialBusy') : t('mine.trialBtn')}
-            </Text>
+            {trialError ? (
+              /* 失败常驻面板：不再只用一行「网络异常」+ 一个还能反复点的按钮 */
+              <View className={styles.trialFailBox}>
+                <Text className={styles.trialFailTitle}>{t('mine.trialFailTitle')}</Text>
+                <Text className={styles.trialFailReason}>
+                  {trialError === 'unavailable' ? t('mine.trialUnavailable') : t('mine.trialFailed')}
+                </Text>
+                <Text className={styles.trialFailHint}>{t('mine.trialFailHint')}</Text>
+                <View className={styles.trialFailActions}>
+                  <Text
+                    className={styles.trialFailBtn}
+                    onClick={() => {
+                      setTrialError(null);
+                      void handleStartTrial();
+                    }}
+                  >
+                    {t('mine.trialRetry')}
+                  </Text>
+                  <Text
+                    className={styles.trialFailBtnPrimary}
+                    onClick={() => {
+                      setTrialError(null);
+                      setPromoOpen(true);
+                    }}
+                  >
+                    {t('mine.trialGoPromo')}
+                  </Text>
+                </View>
+              </View>
+            ) : (
+              <Text
+                className={classnames(styles.trialBtn, (trialBusy || payReturnBusy) && styles.trialBtnBusy)}
+                style={trialBusy || payReturnBusy ? { opacity: 0.6 } : undefined}
+                aria-disabled={trialBusy || payReturnBusy}
+                onClick={trialBusy || payReturnBusy ? undefined : handleStartTrial}
+              >
+                {trialBusy ? t('mine.trialBusy') : t('mine.trialBtn')}
+              </Text>
+            )}
             {trialMsg ? <Text className={styles.trialMsg}>{trialMsg}</Text> : null}
           </View>
         ) : null}

@@ -144,6 +144,64 @@
   line-height: 1.5;
 }
 
+/* 2026-12-08（P2-1）：没有「收/支」列时的方向选择 ── 假设要摆在最上面，且可一键切换。
+   用比普通提示更重的底色/边框，避免被当成又一行小字（与 EmptyState 的教训同源）。 */
+.directionBox {
+  margin-top: $spacing-sm;
+  padding: $spacing-sm;
+  border-radius: $radius-md;
+  border: 1rpx solid #e8b25a;
+  background: #fff8e8;
+}
+
+.directionTitle {
+  display: block;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-medium;
+  color: #8a5a00;
+}
+
+.directionHint {
+  display: block;
+  margin-top: 4rpx;
+  font-size: $font-size-xs;
+  color: #8a5a00;
+  line-height: 1.5;
+}
+
+.directionRow {
+  display: flex;
+  gap: $spacing-sm;
+  margin-top: $spacing-sm;
+}
+
+.directionChip {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* 命中区：实尺寸 44PX（与页面其他按钮同口径，不靠透明外扩） */
+  min-height: 44PX;
+  border-radius: $radius-button;
+  border: 1rpx solid #e8b25a;
+  background: #fff;
+  cursor: pointer;
+}
+
+.directionChipActive {
+  background: #8a5a00;
+  border-color: #8a5a00;
+}
+
+.directionChipText {
+  font-size: $font-size-sm;
+  color: #8a5a00;
+}
+
+.directionChipActive .directionChipText {
+  color: #fff;
+}
+
 .rejectList {
   max-height: 320rpx;
   margin-top: $spacing-sm;

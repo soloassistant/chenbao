@@ -291,6 +291,39 @@ out.noKindColumn = (() => {
   };
 })();
 
+// ①-b 没有「收/支」列 + 金额全为正 ⇒ 符号不携带方向（2026-12-08 P2-1）
+//   改前行为：decideLedgerDirection('', 正数) 恒返回 income ⇒ 支出被整批记成收入，
+//   而且分类（餐饮等支出分类）与 income 对不上 ⇒ 预览再报「本机没有的分类」。
+out.noKindAllPositive = (() => {
+  const csv = [
+    '日期,金额,分类,备注',
+    '2026-12-05,18.50,餐饮,午饭',
+    '2026-12-06,3.00,餐饮,晚饭'
+  ].join('\\n');
+  const def = parseLedgerImport(csv, { categories: CATS, existing: [], now: NOW });
+  const inc = parseLedgerImport(csv, { categories: CATS, existing: [], now: NOW, directionOverride: 'income' });
+  const withKind = parseLedgerImport(
+    ['日期,金额,收/支,分类,备注', '2026-12-05,18.50,支出,餐饮,午饭'].join('\\n'),
+    { categories: CATS, existing: [], now: NOW }
+  );
+  return {
+    kindColumn: def.kindColumn,
+    ambiguous: def.directionAmbiguous,
+    assumedKind: def.assumedKind,
+    kinds: sum(def.entries),
+    assumed: (def.assumedEntryIds || []).length,
+    inferred: (def.inferredEntryIds || []).length,
+    cats: def.entries.map((e) => e.categoryId).join(','),
+    unknown: def.unknownCategories.join('、'),
+    wrongDirectionUnmatched: inc.entries.every((e) => e.categoryId === 'cat_other_inc'),
+    overrideKinds: sum(inc.entries),
+    overrideAssumedKind: inc.assumedKind,
+    withKindKindColumn: withKind.kindColumn,
+    withKindAmbiguous: withKind.directionAmbiguous,
+    withKindKinds: sum(withKind.entries)
+  };
+})();
+
 // ② 方向列有值但认不出 ⇒ 拒收该行（不猜），不能默认成支出
 out.unknownKind = (() => {
   const csv = [
@@ -746,6 +779,42 @@ if (d) {
   t('P0-A 无方向列：两行都标成「方向由推断得出」', d.noKindColumn.inferred === 2, JSON.stringify(d.noKindColumn));
   t('P0-A 无方向列：不产生拒收', d.noKindColumn.rejected === 0, JSON.stringify(d.noKindColumn));
 
+  /* ── P2-1（2026-12-08）：无方向列 + 金额全为正 ⇒ 不能默认推成收入 ── */
+  t(
+    'P2-1 无「收/支」列且金额全为正 ⇒ 判为「方向无从判断」',
+    d.noKindAllPositive.kindColumn === false && d.noKindAllPositive.ambiguous === true,
+    JSON.stringify(d.noKindAllPositive)
+  );
+  t(
+    'P2-1 默认按支出处理（改前是整批记成收入）',
+    d.noKindAllPositive.kinds === 'expense,expense' && d.noKindAllPositive.assumedKind === 'expense',
+    JSON.stringify(d.noKindAllPositive)
+  );
+  t(
+    'P2-1 两行标「方向按所选」而不是「推断」',
+    d.noKindAllPositive.assumed === 2 && d.noKindAllPositive.inferred === 0,
+    JSON.stringify(d.noKindAllPositive)
+  );
+  t(
+    'P2-1 分类列仍然生效（餐饮 ⇒ cat_food，不再落「其他收入」）',
+    d.noKindAllPositive.cats === 'cat_food,cat_food' && d.noKindAllPositive.unknown === '',
+    JSON.stringify(d.noKindAllPositive)
+  );
+  t(
+    'P2-1 切到「按收入」后两行都变收入，分类落到其他收入（方向一致才匹配）',
+    d.noKindAllPositive.overrideKinds === 'income,income' &&
+      d.noKindAllPositive.overrideAssumedKind === 'income' &&
+      d.noKindAllPositive.wrongDirectionUnmatched === true,
+    JSON.stringify(d.noKindAllPositive)
+  );
+  t(
+    'P2-1 有「收/支」列时不受影响（不进入假设分支）',
+    d.noKindAllPositive.withKindKindColumn === true &&
+      d.noKindAllPositive.withKindAmbiguous === false &&
+      d.noKindAllPositive.withKindKinds === 'expense',
+    JSON.stringify(d.noKindAllPositive)
+  );
+
   t(
     'P0-A 方向列的值认不出 ⇒ 拒收该行（不是默认 expense）',
     d.unknownKind.count === 0 && d.unknownKind.rejected === 1,
@@ -974,9 +1043,19 @@ t(
   '确认页只给总数 ⇒ P0 类错误不可察觉'
 );
 t(
-  'P1-5 方向靠推断得出的行单独标出来',
-  importPage.includes('方向由推断得出') && importPage.includes('inferred'),
-  'inferred 标记'
+  'P1-5 方向靠推断/选定得出的行单独标出来',
+  importPage.includes('ledgerImport.directionInferred') &&
+    importPage.includes('ledgerImport.directionAssumed') &&
+    importPage.includes('assumedEntryIds') &&
+    importPage.includes('inferred'),
+  '推断与「按所选」必须是两种标记（P2-1 后不能混为一谈）'
+);
+t(
+  'P2-1 无方向列时页面给出方向切换（不是只改一行文案）',
+  importPage.includes('directionAmbiguous') &&
+    importPage.includes('switchDirection') &&
+    importPage.includes('ledgerImport.directionExpense'),
+  '页面必须让用户选，且能重新解析'
 );
 t(
   'P1-3 记一笔不再默认取比价最低价',

@@ -7,7 +7,7 @@ import { brandVars, themeModeClass, useThemeMode, useThemeStore } from '@/store/
 import { apiLedgerAdd, apiLedgerAddCategory, apiLedgerCategories, apiLedgerEntries, apiLedgerInit, type LedgerAddPayload } from '@/services/api';
 import { parseLedgerImport, type LedgerImportResult } from '@/utils/ledgerImport';
 import { disabledAttr } from '@/utils/buttonDisabled';
-import type { LedgerCategory, LedgerEntry } from '@/types';
+import type { LedgerCategory, LedgerEntry, LedgerKind } from '@/types';
 import {
   grantLedgerSource,
   listLedgerSources,
@@ -36,7 +36,14 @@ interface LedgerImportFailure {
 
 type Phase =
   | { kind: 'input' }
-  | { kind: 'confirm'; result: LedgerImportResult; sourceName: string; categories: LedgerCategory[] }
+  | {
+      kind: 'confirm';
+      result: LedgerImportResult;
+      sourceName: string;
+      categories: LedgerCategory[];
+      /** 预览时本机已有条目：切换方向要按同一份基数重算「跳过重复」 */
+      existing: LedgerEntry[];
+    }
   | { kind: 'importing'; done: number; total: number }
   | { kind: 'done'; imported: number; failed: LedgerImportFailure[] };
 
@@ -61,8 +68,10 @@ export interface LedgerPreviewRow {
   amountText: string;
   /** 分类名（本机没有的用导出里带回来的名字） */
   categoryName: string;
-  /** 方向是**推断**得出（账单没写「收/支」）⇒ 必须让用户看见 */
+  /** 方向是**推断**得出（账单没写「收/支」，是按金额符号推的）⇒ 必须让用户看见 */
   inferred: boolean;
+  /** 方向是**用户选定**的（账单没写方向，金额也全为正 ⇒ 符号不带方向；2026-12-08 P2-1） */
+  assumed: boolean;
 }
 
 /** 预览最多列多少行（再多页面也读不完；但要如实告诉用户「共 N 条」） */
@@ -84,13 +93,15 @@ export function buildLedgerPreviewRows(
   categories: LedgerCategory[]
 ): LedgerPreviewRow[] {
   const inferred = new Set(result.inferredEntryIds || []);
+  const assumed = new Set(result.assumedEntryIds || []);
   return result.entries.slice(0, LEDGER_PREVIEW_LIMIT).map((e, i) => ({
     key: `${e.id}-${i}`,
     date: e.date,
     kindText: e.kind === 'income' ? '收入' : '支出',
     amountText: `¥${e.amount.toFixed(2)}`,
     categoryName: categoryNameOf(e.categoryId, categories, result),
-    inferred: inferred.has(e.id)
+    inferred: inferred.has(e.id),
+    assumed: assumed.has(e.id)
   }));
 }
 
@@ -151,6 +162,12 @@ function LedgerImportPage() {
   const [fileName, setFileName] = useState('');
   const [sources, setSources] = useState<LedgerAuthSource[]>([]);
   const [sourceName, setSourceName] = useState('');
+  /**
+   * 2026-12-08（P2-1）：账单没有「收/支」列、金额又全为正时，方向**无从判断**。
+   * 改前行为是默认推成收入（支出整批变成收入）；现在默认支出 + 预览常驻方向切换，
+   * 用户选了就按选的重新解析（不改原始文本，只改方向）。
+   */
+  const [direction, setDirection] = useState<LedgerKind>('expense');
 
   /** 读本机账目与分类（api 层返回 Promise ⇒ 必须 await） */
   const reload = useCallback(async () => {
@@ -218,13 +235,42 @@ function LedgerImportPage() {
     try {
       const [cats, list] = await Promise.all([apiLedgerCategories(), apiLedgerEntries()]);
       const source: string | Uint8Array = fileBytes ?? pasteText;
-      const result = parseLedgerImport(source, { categories: cats, existing: list });
-      setPhase({ kind: 'confirm', result, sourceName: fileName || sourceName, categories: cats });
+      const result = parseLedgerImport(source, {
+        categories: cats,
+        existing: list,
+        directionOverride: direction
+      });
+      setPhase({ kind: 'confirm', result, sourceName: fileName || sourceName, categories: cats, existing: list });
     } catch (err) {
       console.error('[LedgerImport] preview failed:', err);
       Taro.showToast({ title: t('ledgerImport.importFailed'), icon: 'none' });
     }
-  }, [fileBytes, fileName, pasteText, sourceName, t]);
+  }, [direction, fileBytes, fileName, pasteText, sourceName, t]);
+
+  /**
+   * 2026-12-08（P2-1）：切换「整份账单的方向」后**重新解析同一份内容**。
+   * 只改方向、不改输入 ⇒ 用户可以来回对比两种方向的统计，再决定确认。
+   */
+  const switchDirection = useCallback(
+    (kind: LedgerKind) => {
+      if (kind === direction) return;
+      setDirection(kind);
+      if (phase.kind !== 'confirm') return;
+      try {
+        const source: string | Uint8Array = fileBytes ?? pasteText;
+        const result = parseLedgerImport(source, {
+          categories: phase.categories,
+          existing: phase.existing,
+          directionOverride: kind
+        });
+        setPhase({ ...phase, result });
+      } catch (err) {
+        console.error('[LedgerImport] re-parse failed:', err);
+        Taro.showToast({ title: t('ledgerImport.importFailed'), icon: 'none' });
+      }
+    },
+    [direction, fileBytes, pasteText, phase, t]
+  );
 
   /**
    * 换设备/恢复备份：导出文件里**带回来的分类**本机可能还没有 ⇒ 先在本机建出来，
@@ -385,6 +431,33 @@ function LedgerImportPage() {
       {phase.kind === 'confirm' ? (
         <View>
           <Text className={styles.previewTitle}>{t('ledgerImport.previewTitle')}</Text>
+          {/*
+            ★ 2026-12-08（P2-1）：账单没有「收/支」列、金额全为正时，方向**无从判断**。
+            改前行为：悄悄推成「收入」，支出整批记成收入（分类还会全落到「其他收入」）。
+            现在把假设摆在最上面，并给一键切换 —— 用户不选也能看到「按支出」这个默认。
+          */}
+          {phase.result.directionAmbiguous ? (
+            <View className={styles.directionBox}>
+              <Text className={styles.directionTitle}>{t('ledgerImport.noKindTitle')}</Text>
+              <Text className={styles.directionHint}>{t('ledgerImport.noKindHint')}</Text>
+              <View className={styles.directionRow}>
+                {(['expense', 'income'] as const).map((kind) => (
+                  <View
+                    key={kind}
+                    className={classnames(
+                      styles.directionChip,
+                      (phase.result.assumedKind || direction) === kind && styles.directionChipActive
+                    )}
+                    onClick={() => switchDirection(kind)}
+                  >
+                    <Text className={styles.directionChipText}>
+                      {t(kind === 'expense' ? 'ledgerImport.directionExpense' : 'ledgerImport.directionIncome')}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+          ) : null}
           <Text className={styles.statLine}>
             {t('ledgerImport.willImport', { n: String(phase.result.entries.length) })}
           </Text>
@@ -434,7 +507,7 @@ function LedgerImportPage() {
                 {buildLedgerPreviewRows(phase.result, phase.categories).map((row) => (
                   <Text key={row.key} className={styles.statLine}>
                     {`${row.date} · ${row.kindText} · ${row.amountText} · ${row.categoryName}${
-                      row.inferred ? ' · 方向由推断得出' : ''
+                      row.assumed ? t('ledgerImport.directionAssumed') : row.inferred ? t('ledgerImport.directionInferred') : ''
                     }`}
                   </Text>
                 ))}

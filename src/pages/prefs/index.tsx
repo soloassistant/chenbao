@@ -504,8 +504,13 @@ function PrefsPage() {
             )}
           </Picker>
         ) : (
-          // H5 没有定时推送，时间选择器同样是死控件：整行不显示，避免设置一个不会生效的时间。
-          null
+          /**
+           * 2026-12-08（P3-2）：改前这里**整行不渲染**，而「我的 → 偏好设置」的副标题
+           * 写着「称呼、晨报时间、城市、播报语速」⇒ 用户按副标题找，找不到这一项。
+           * 现在按本页既有惯例（晨报提醒那行）如实显示「网页版暂不支持」，
+           * 但**不做成死控件**：没有 Picker、没有箭头、不可点。
+           */
+          renderRow(t('mine.briefingTime'), <Text className={styles.valueText}>{t('prefs.remindH5')}</Text>)
         )}
         {renderRow(
           t('mine.briefingRemind'),

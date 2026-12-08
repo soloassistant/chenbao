@@ -70,8 +70,33 @@ export interface LedgerImportResult {
    * UI 要把这些行单独标出来让用户核对（2026-11-29 P1-5）。
    */
   inferredEntryIds: string[];
+  /**
+   * 方向既不是账单写明的、也不是按金额符号推的，而是**按用户选定的默认方向**处理的条目 id
+   * （2026-12-08 P2-1）。与 inferredEntryIds 分开：一个是「推出来的」，一个是「用户选的」，
+   * 预览要让用户分得清。
+   */
+  assumedEntryIds: string[];
+  /**
+   * 表头里有没有可识别的「收/支」列（2026-12-08 P2-1）。
+   * false ⇒ 这一列压根没有，方向只能靠符号或用户选定。
+   */
+  kindColumn: boolean;
+  /**
+   * 方向**无从判断**（2026-12-08 P2-1）：没有「收/支」列，且所有金额都是正数
+   * ⇒ 符号也不携带方向信息。改前行为是默认推成「收入」，把支出整批记成收入；
+   * 现在页面必须让用户明确选一次（不选就用「支出」，并在预览上常驻说明）。
+   */
+  directionAmbiguous: boolean;
+  /** 本次解析实际采用的默认方向（只在 directionAmbiguous 时非 null） */
+  assumedKind: LedgerKind | null;
   /** 解析到的数据行总数（不含表头） */
   total: number;
+}
+
+/** 解析时可选的预算/覆盖项（2026-12-08 P2-1） */
+export interface LedgerImportOptions {
+  /** 账单没写「收/支」且金额全为正时，按这个方向处理（页面让用户选，默认支出） */
+  directionOverride?: LedgerKind;
 }
 
 /** 被跳过的行（不计收支 / 转账）：既不记入任何方向，也不算「拒收」 */
@@ -254,6 +279,8 @@ export type LedgerDirectionDecision =
   | { outcome: 'explicit'; kind: LedgerKind }
   /** 账单没写方向 ⇒ 按金额符号推出来的（负=支出、正=收入）—— UI 要标出来让用户核对 */
   | { outcome: 'inferred'; kind: LedgerKind }
+  /** 账单没写方向、金额符号也不带方向（全为正）⇒ 用**用户选定的方向**（2026-12-08 P2-1） */
+  | { outcome: 'assumed'; kind: LedgerKind; detail: string }
   /** 「不计收支 / 转账」⇒ 整行跳过，不记入任何方向 */
   | { outcome: 'neutral'; detail: string }
   /** 判不出来 ⇒ 拒收该行（不猜） */
@@ -446,7 +473,7 @@ function readExportedCategories(raw: unknown): LedgerCategory[] {
  */
 export function parseLedgerImport(
   input: string | Uint8Array,
-  ctx: { categories: LedgerCategory[]; existing?: LedgerEntry[]; now?: string }
+  ctx: { categories: LedgerCategory[]; existing?: LedgerEntry[]; now?: string } & LedgerImportOptions
 ): LedgerImportResult {
   const categories = ctx.categories || [];
   const existing = ctx.existing || [];
@@ -460,6 +487,10 @@ export function parseLedgerImport(
     unknownCategories: [],
     missingCategories: [],
     inferredEntryIds: [],
+    assumedEntryIds: [],
+    kindColumn: true,
+    directionAmbiguous: false,
+    assumedKind: null,
     total: 0
   };
 
@@ -501,7 +532,7 @@ export function parseLedgerImport(
       return result;
     }
     result.format = 'bill-xlsx';
-    parseBillRows(rows, headerIdx, result, categories, now);
+    parseBillRows(rows, headerIdx, result, categories, now, ctx.directionOverride);
     dedupeEntries(result, existing);
     return result;
   }
@@ -600,6 +631,28 @@ export function parseLedgerImport(
     //   ⚠ 只在**列存在**时取；老版本导出的 CSV 没有这一列 ⇒ colExtId = -1，退回「同日同额+备注」去重。
     const colExtId = isApp ? head.indexOf('externalid') : pickColumn(head, BILL_ALIASES.externalId);
     const cell = (row: string[], idx: number) => (idx >= 0 ? String(row[idx] == null ? '' : row[idx]).trim() : '');
+    /**
+     * ★ 2026-12-08（P2-1）：方向列的**存在性**要先判，而不是等逐行兜底。
+     *
+     * 改前行为：没有「收/支」列时 `decideLedgerDirection('', 正数)` 恒返回 income
+     * ⇒ 一份 `日期,金额,分类,备注` 的支出账单被整批记成**收入**，而且分类名（餐饮/交通）
+     * 是支出分类、与 income 对不上 ⇒ 预览再报「本机没有的分类」。
+     * 两个症状其实是同一个根因：**没有方向列这件事被当成了「方向=收入」**。
+     *
+     * 现在：没有方向列时先看金额符号——
+     *   · 有负数 ⇒ 符号本身携带方向（负=支出、正=收入），照旧标 inferred 让用户核对；
+     *   · 全为正 ⇒ 符号不携带方向 ⇒ directionAmbiguous，交给页面让用户选（默认支出）。
+     */
+    const kindColumn = colKind >= 0 && String(head[colKind] || '').trim() !== '';
+    const hasNegativeAmount = body.some((row) => {
+      const a = normalizeLedgerAmount(cell(row, colAmount));
+      return a != null && a < 0;
+    });
+    const directionAmbiguous = !kindColumn && !hasNegativeAmount;
+    const assumedKind: LedgerKind | null = directionAmbiguous ? ctx.directionOverride || 'expense' : null;
+    result.kindColumn = kindColumn;
+    result.directionAmbiguous = directionAmbiguous;
+    result.assumedKind = assumedKind;
 
     body.forEach((row, i) => {
       const rowNo = headerIdx + i + 2; // 1 基行号（表头所在行也算）
@@ -624,7 +677,9 @@ export function parseLedgerImport(
        *   现在：写明了就用写明的；「不计收支/转账」整行跳过；没写就按符号推（标 inferred）；
        *   认不出 ⇒ 拒收该行（不猜）。
        */
-      const decision = decideLedgerDirection(cell(row, colKind), rawAmount);
+      const decision = assumedKind
+        ? ({ outcome: 'assumed' as const, kind: assumedKind, detail: '账单没写方向，按所选方向处理' })
+        : decideLedgerDirection(cell(row, colKind), rawAmount);
       if (decision.outcome === 'neutral') {
         result.skipped.push({ row: rowNo, detail: decision.detail });
         return;
@@ -647,6 +702,7 @@ export function parseLedgerImport(
       const externalId = cell(row, colExtId).slice(0, 64);
       const entry = buildEntry(kind, resolved.id, date, amount, note, i, now, externalId);
       if (decision.outcome === 'inferred') result.inferredEntryIds.push(entry.id);
+      if (decision.outcome === 'assumed') result.assumedEntryIds.push(entry.id);
       result.entries.push(entry);
     });
   }
@@ -714,7 +770,8 @@ function parseBillRows(
   headerIdx: number,
   result: LedgerImportResult,
   categories: LedgerCategory[],
-  now: string
+  now: string,
+  directionOverride?: LedgerKind
 ): void {
   const head = (rows[headerIdx] || []).map((h) => String(h || '').trim().toLowerCase());
   const body = rows.slice(headerIdx + 1).filter((r) => r.some((c) => String(c || '').trim() !== ''));
@@ -726,6 +783,17 @@ function parseBillRows(
   const colNote = pickColumn(head, BILL_ALIASES.note);
   const colExtId = pickColumn(head, BILL_ALIASES.externalId);
   const cell = (row: string[], idx: number) => (idx >= 0 ? String(row[idx] == null ? '' : row[idx]).trim() : '');
+  /** 与 CSV 分支同一套「方向列存在性」判定（2026-12-08 P2-1），见 parseLedgerImport 里的注释 */
+  const kindColumn = colKind >= 0 && String(head[colKind] || '').trim() !== '';
+  const hasNegativeAmount = body.some((row) => {
+    const a = normalizeLedgerAmount(cell(row, colAmount));
+    return a != null && a < 0;
+  });
+  const directionAmbiguous = !kindColumn && !hasNegativeAmount;
+  const assumedKind: LedgerKind | null = directionAmbiguous ? directionOverride || 'expense' : null;
+  result.kindColumn = kindColumn;
+  result.directionAmbiguous = directionAmbiguous;
+  result.assumedKind = assumedKind;
 
   body.forEach((row, i) => {
     const rowNo = headerIdx + i + 2;
@@ -744,7 +812,9 @@ function parseBillRows(
       return;
     }
     // 方向：与 CSV 同一套判定（P0-A：写明就用写明的；不计收支跳过；没写按符号推；认不出拒收）
-    const decision = decideLedgerDirection(cell(row, colKind), rawAmount);
+    const decision = assumedKind
+      ? ({ outcome: 'assumed' as const, kind: assumedKind, detail: '账单没写方向，按所选方向处理' })
+      : decideLedgerDirection(cell(row, colKind), rawAmount);
     if (decision.outcome === 'neutral') {
       result.skipped.push({ row: rowNo, detail: decision.detail });
       return;
@@ -763,6 +833,7 @@ function parseBillRows(
     const externalId = cell(row, colExtId).slice(0, 64);
     const entry = buildEntry(kind, resolved.id, date, Math.abs(rawAmount), note, i, now, externalId);
     if (decision.outcome === 'inferred') result.inferredEntryIds.push(entry.id);
+    if (decision.outcome === 'assumed') result.assumedEntryIds.push(entry.id);
     result.entries.push(entry);
   });
 }

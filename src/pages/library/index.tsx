@@ -14,7 +14,8 @@ import DemoDataHint from '@/components/DemoDataHint';
 import { NewsCardSkeleton } from '@/components/Skeleton';
 import SafeImage from '@/components/SafeImage';
 import { apiGetLibrary, apiGetHotspot, apiNewsSearch, apiVideoNews } from '@/services/api';
-import { removeCollection } from '@/data/collectionStore';
+import { addCollection, removeCollection } from '@/data/collectionStore';
+import getUsage from '@/data/getUsage';
 import { syncNow } from '@/services/cloudSync';
 import { getHotspotMeta, refreshHotspotPayload, apiAiNewsFilter, apiGetAffinity, apiSaveAffinity } from '@/services/cloud';
 import { pressableProps } from '@/utils/a11y';
@@ -792,6 +793,56 @@ function LibraryPage() {
     }).catch(() => undefined);
   };
 
+  /**
+   * 2026-12-08（P2-2）：收藏在 H5 的**写入路径**。
+   *
+   * 改前行为：全仓只有「收件箱确认入库」一处调用 addCollection，而 H5 的收件箱提取
+   * 依赖云端 LLM、失败时明确提示「未解析」⇒ 网页版的收藏只读：文章视图只有
+   * 「阅读原文 / 取消」，空态却让用户「去收件箱勾选收藏」，那条路在 H5 永远走不到。
+   * 现在：文章视图直接给「收藏这条摘要」，写的就是同一个 collectionStore（含配额）。
+   *
+   * 三条纪律：
+   *  ① 幂等：同标题同链接已在收藏里 ⇒ 只提示、不重复写（用户看不到 id，只能按内容判重）；
+   *  ② 配额：付费墙的唯一硬边界是 addCollection 的 quota（免费 50 条），超限要如实说；
+   *  ③ 不假成功：写盘失败（addCollection 抛错）与配额超限分开提示。
+   */
+  const handleCollectArticle = useCallback(
+    (item: HotspotNews) => {
+      const title = (item.title || '').trim();
+      if (!title) return;
+      const url = item.url || '';
+      if (items.some((c) => c.title === title && (c.url || '') === url)) {
+        Taro.showToast({ title: t('library.collectAlready'), icon: 'none' });
+        return;
+      }
+      try {
+        const saved = addCollection(
+          {
+            title,
+            summary: (item.summary || item.content || '').trim().slice(0, 300),
+            tags: Array.isArray(item.tags) && item.tags.length ? item.tags.slice(0, 3) : [t('library.collectTagDefault')],
+            url: item.url,
+            sourceType: 'article'
+          },
+          { quota: getUsage().collectionQuota }
+        );
+        setItems((prev) => [saved, ...prev]);
+        hasDataRef.current = true;
+        void syncNow(['collectionStore']);
+        Taro.showToast({ title: t('library.collectDone'), icon: 'success' });
+      } catch (err) {
+        const quota = (err as { quota?: number })?.quota;
+        if (quota) {
+          Taro.showToast({ title: t('library.collectQuota', { n: String(quota) }), icon: 'none', duration: 2600 });
+        } else {
+          console.warn('[LibraryPage] add collection failed:', err);
+          Taro.showToast({ title: t('library.collectFailed'), icon: 'none' });
+        }
+      }
+    },
+    [items, t]
+  );
+
   const handleNewsTap = (item: HotspotNews) => {
     recordBrowseHistory({ id: item.id, title: item.title, source: item.source });
     // 类目偏好学习（点击 = 弱信号）；存下来的类目会在 handleAiFilter 里回灌给 AI 精选
@@ -1291,6 +1342,14 @@ function LibraryPage() {
         <Text className={styles.articleBody}>{digestText(item.content || item.summary, digestMode)}</Text>
         <Text className={styles.articleSourceNote}>{t('library.articleSourceNote')}</Text>
         <View className={styles.articleCta}>
+          {/* 2026-12-08（P2-2）：网页版收藏的真实写入口 —— 写 collectionStore，与收件箱同一条落库通道 */}
+          <Button className={styles.articleSaveBtn} onClick={() => handleCollectArticle(item)}>
+            <Text className={styles.articleSaveText}>
+              {items.some((c) => c.title === item.title && (c.url || '') === (item.url || ''))
+                ? t('library.collected')
+                : t('library.collectSummary')}
+            </Text>
+          </Button>
           {item.url ? (
             <Button
               className={styles.articleCtaBtn}
@@ -1975,15 +2034,27 @@ function LibraryPage() {
           hint={
             keyword
               ? t('library.favSearchEmptyHint')
-              : t('library.favEmptyAllHint')
+              : // 2026-12-08（P2-2）：H5 的收件箱提取依赖云端 LLM，失败时明确「未解析」
+                // ⇒「去收件箱勾选收藏」在网页版是**必然走不到**的路。网页版改指真实可用的
+                // 写入路径（上面的热点文章 → 收藏摘要）；小程序保留收件箱那条。
+                isWeapp
+                ? t('library.favEmptyAllHint')
+                : t('library.favEmptyH5Hint')
           }
-          /* C7：主 CTA 回到文案承诺的那个动作（去收件箱）；订阅降为次级文字链接 */
-          action={t('library.favEmptyInboxCta')}
+          /* C7：主 CTA 回到文案承诺的那个动作；网页版指向「热点」，小程序指向收件箱 */
+          action={isWeapp ? t('library.favEmptyInboxCta') : t('library.favEmptyHotCta')}
           onAction={() => {
-            Taro.navigateTo({ url: '/pages/inbox/index' }).catch((err) => {
-              console.error('[LibraryPage] 跳转收件箱失败:', err);
-              Taro.showToast({ title: t('library.inboxJumpFailed'), icon: 'none' });
-            });
+            if (isWeapp) {
+              Taro.navigateTo({ url: '/pages/inbox/index' }).catch((err) => {
+                console.error('[LibraryPage] 跳转收件箱失败:', err);
+                Taro.showToast({ title: t('library.inboxJumpFailed'), icon: 'none' });
+              });
+              return;
+            }
+            // 热点列表在本页顶部：清掉筛选并回到顶端，比跳到另一个页面少一步
+            setKeyword('');
+            setActiveTag('全部');
+            void Taro.pageScrollTo({ scrollTop: 0, duration: 300 }).catch(() => undefined);
           }}
           secondaryAction={!profile?.subscribed ? t('library.favEmptyProCta') : undefined}
           onSecondaryAction={!profile?.subscribed ? handleGoSubscribe : undefined}

@@ -1525,6 +1525,19 @@
   background: $color-bg-page;
 }
 
+/* 2026-12-08（P2-2）：文章视图里的收藏按钮（第二动作，视觉弱于「阅读原文」） */
+.articleSaveBtn {
+  flex: 1;
+  background: $color-bg-card;
+  border: 1rpx solid $color-card-border;
+}
+
+.articleSaveText {
+  font-size: $font-size-md;
+  font-weight: $font-weight-medium;
+  color: $color-brand-strong;
+}
+
 // ============================================================
 // 平板/桌面（≥748px）：详情从"底部弹层"改成"右侧推入栏"（设计稿 p51/p52）
 // ------------------------------------------------------------

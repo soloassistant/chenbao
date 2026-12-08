@@ -978,6 +978,16 @@ function BriefingPage() {
    */
   const hasAnyPlan = todaySchedule.length + pendingTodayTodos + doneTodayCount > 0;
   /**
+   * 2026-12-08（P3-1）：**不进今日时间线、但确实存在且未完成**的待办。
+   *
+   * 改前行为：全 0 时概览降级成一行「今天没有日程和待办 · 情报 N 条」，
+   * 而这一行的判据只看得到「今天到期」的待办；从晨报「转为待办」建出来的待办
+   * **没有到期日**（addDigestAsTodo 不写 dueDate）⇒ 头部说「没有待办」，
+   * 下面「待办」区却列着 1 条 —— 同一屏两句话打架，用户会以为没保存成功。
+   * 现在：这行改用与下方待办区同源的口径（laterTodos 里未完成的），不再谎报「没有待办」。
+   */
+  const pendingLaterTodos = laterTodos.filter((todo) => !doneIds.has(todo.id)).length;
+  /**
    * 头部称呼：只在昵称「像人名」时才展示。
    * H5 会话链路里 nickname 可能回落到**邮箱**（视觉巡检截图实测：
    * `p***@example.test，中午好 · 今天没有安排`）。上市产品不会用邮箱称呼用户，
@@ -1659,7 +1669,12 @@ function BriefingPage() {
           ) : (
             <View className={styles.overviewLean}>
               <Text className={styles.overviewLeanText}>
-                {intelFailed ? t('briefing.intelFailedShort') : t('briefing.leanOverview', { n: intelCount })}
+                {intelFailed
+                  ? t('briefing.intelFailedShort')
+                  : pendingLaterTodos > 0
+                    ? // 2026-12-08（P3-1）：有待办就不能说「没有待办」（见 pendingLaterTodos）
+                      t('briefing.leanOverviewWithTodos', { t: pendingLaterTodos, n: intelCount })
+                    : t('briefing.leanOverview', { n: intelCount })}
               </Text>
             </View>
           )}

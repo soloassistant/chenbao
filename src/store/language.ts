@@ -252,9 +252,15 @@ const zh = {
   'mine.trialRefreshPending': '试用已开通，但状态没能刷新，请退出本页再进来核对',
   'mine.trialAlready': '这个账号已经领取过试用',
   'mine.trialNotEligible': '有购买或兑换记录的账号不能领取试用',
-  'mine.trialUnavailable': '试用功能暂不可用，请稍后再试',
+  'mine.trialUnavailable': '当前环境的试用通道未开通（不是你的账号问题）',
   'mine.trialNeedLogin': '请先登录再领取试用',
-  'mine.trialFailed': '网络异常，试用未开通',
+  // 2026-12-08（P2-4）：改前是「网络异常，试用未开通」—— 把「服务端没这个函数」也
+  // 说成网络问题，用户只会反复重试。现在只说事实，并给「重试 / 促销码」两条出路。
+  'mine.trialFailed': '没能连上服务端完成校验，试用未开通',
+  'mine.trialFailTitle': '试用没有开通',
+  'mine.trialFailHint': '可以改用促销码开通，或稍后重试。',
+  'mine.trialRetry': '重试',
+  'mine.trialGoPromo': '输入促销码',
   'mine.learn': '📚 语言学习',
   'mine.learnDesc': '英/日/韩 · 碎片时间学一门',
 
@@ -349,7 +355,9 @@ const zh = {
   'mock.genBtn': 'AI 按本卷考点出一套',
   'mock.genBusy': '正在出题…（约 20 秒）',
   'mock.genDone': '已生成 {n} 道题并入题库，正在组卷…',
-  'mock.genNoAi': 'AI 暂不可用（未登录或额度用尽），可稍后重试',
+  'mock.genNoAi': 'AI 服务当前不可用（网络或模型服务未就绪），可稍后重试；不影响用真题组卷开考',
+  'mock.genQuota': '本月 AI 额度已用尽 —— 这是额度问题，不是登录问题；可稍后在会员页查看',
+  'mock.goPapers': '去选卷（历年真题）',
   'mock.genBadOutput': 'AI 返回的题目格式不合格，已丢弃，请重试',
   'mock.genFailed': '出题失败，请重试',
   'mock.aiReview': 'AI 讲解',
@@ -487,6 +495,11 @@ const zh = {
   'qbImport.preview': '检查并预览',
   'qbImport.confirmSummary': '将写入 {n} 条，其中 {m} 条已存在会被跳过',
   'qbImport.confirmRejected': '另有 {k} 条未通过校验，不会被写入。',
+  // 2026-12-08（P2-5）：全量被拒时只给数量等于「功能不可用」—— 逐行原因必须在预览页可见
+  'qbImport.confirmAllRejected': '全部 {k} 条都没通过校验，一条也写不进去。原因如下：',
+  'qbImport.rejectedLine': '第 {row} 行 · {field} · {code} · {message}',
+  'qbImport.rejectedMore': '…另有 {k} 条未列出',
+  'qbImport.confirmRejectedHint': '常见缺项：langCode（语言）、examSystem（考试体系）、options（选项）、answerKey（答案）。补上后重新点「检查并预览」。',
   'qbImport.confirm': '确认写入',
   'qbImport.importing': '正在写入…',
   'qbImport.progress': '第 {batch} 批 · 已处理 {processed}/{total} · 已导入 {imported} · 被拒 {rejected} · 重复 {duplicates}',
@@ -783,6 +796,8 @@ const zh = {
   'briefing.sectionOverview': '今日概览',
   // 没有日程/待办时替代深色四格卡的一行说明（2026-10-30）
   'briefing.leanOverview': '今天没有日程和待办 · 情报 {n} 条',
+  // 2026-12-08（P3-1）：有未排期待办时不能说「没有待办」（与下方待办区同源）
+  'briefing.leanOverviewWithTodos': '今天没有日程 · 待办 {t} 项 · 情报 {n} 条',
   'briefing.statDone': '已完成',
   // 概览四格专用短标签（中文与原 sectionToday/sectionTodo/sectionIntel 一致；
   // 英文必须单行放得下：320 宽下每格 ~66px，"Today's Schedule" 会折两行）
@@ -1077,6 +1092,16 @@ const zh = {
   'library.favEmptyTagTitle': '这个标签下还没有内容',
   'library.favSearchEmptyHint': '换个关键词试试，支持匹配标题、摘要和标签',
   'library.favEmptyAllHint': '在收件箱粘贴内容时勾选「收藏」，AI 摘要会存到这里',
+  // 2026-12-08（P2-2）：网页版收件箱提取不可用 ⇒ 空态必须指向真实能走通的写入路径
+  'library.favEmptyH5Hint': '点开上面的热点文章，点「收藏摘要」就会存到这里',
+  'library.favEmptyHotCta': '去热点看资讯',
+  'library.collectSummary': '收藏摘要',
+  'library.collected': '已收藏',
+  'library.collectDone': '已收藏这条摘要',
+  'library.collectAlready': '这条已经在收藏里了',
+  'library.collectFailed': '收藏没写进去，请重试',
+  'library.collectQuota': '收藏空间已满（{n} 条），订阅后可继续收藏',
+  'library.collectTagDefault': '资讯',
   'library.favEmptyProCta': '订阅解锁云端同步',
   'library.searchPlaceholder': '搜索热点和收藏',
   'library.feedbackSaved': '已记录，内容将更贴合你',
@@ -1353,6 +1378,14 @@ const zh = {
   'ledgerImport.skippedDup': '跳过重复 {n} 条',
   'ledgerImport.rejectedCount': '拒收 {n} 条',
   'ledgerImport.unknownCats': '本机没有的分类：{names}（已归入「其他支出 / 其他收入」）',
+  // ★ 2026-12-08（P2-1）：账单没有「收/支」列、金额又全为正时，方向无从判断。
+  //   改前默认推成收入（支出整批变收入）；现在默认支出 + 常驻切换，且两种「非写明」分开标。
+  'ledgerImport.noKindTitle': '这份账单没有「收/支」列',
+  'ledgerImport.noKindHint': '无法判断收支方向，下面按「支出」预览。整份账单是收入就点右边切换：',
+  'ledgerImport.directionExpense': '全部按支出',
+  'ledgerImport.directionIncome': '全部按收入',
+  'ledgerImport.directionAssumed': ' · 方向按所选（账单未写）',
+  'ledgerImport.directionInferred': ' · 方向由金额正负推断',
   'ledgerImport.imported': '已导入 {n} 条',
   // ★ 2026-11-29 进度与失败计数：确认导入此前**没有「正在导入」阶段、没有进度**，
   //   逐条 await apiLedgerAdd 失败则**静默跳过**，done 阶段只显示成功数

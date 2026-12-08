@@ -145,11 +145,42 @@ export function QuestionBankImportView({ onImported }: { onImported?: () => void
 
   const renderConfirm = (source: string, p: ImportResult) => {
     const write = p.candidates.length;
+    /**
+     * 2026-12-08（P2-5）：改前这里只显示「另有 K 条未通过校验」，**不给字段名、不给行号、
+     * 没有展开入口**（逐行原因只在导入完成页才出现）。全量被拒时用户等于看到
+     * 「0 条可写 + 1 条没通过」，完全不知道该补什么。
+     * 现在：确认页常驻逐行原因（行号 · 字段 · 错误码 · 说明），全量被拒时再加一句结论。
+     */
+    const allRejected = write === 0 && p.rejected.length > 0;
     return (
       <View className={styles.result}>
         <Text className={styles.resultGood}>{t('qbImport.confirm')}</Text>
         <Text className={styles.explanation}>{t('qbImport.confirmSummary', { n: write, m: p.duplicates.length })}</Text>
-        {p.rejected.length > 0 ? <Text className={styles.explanation}>{t('qbImport.confirmRejected', { k: p.rejected.length })}</Text> : null}
+        {p.rejected.length > 0 ? (
+          <Text className={styles.explanation}>
+            {allRejected
+              ? t('qbImport.confirmAllRejected', { k: p.rejected.length })
+              : t('qbImport.confirmRejected', { k: p.rejected.length })}
+          </Text>
+        ) : null}
+        {p.rejected.length > 0 ? (
+          <View className={styles.detailList}>
+            {p.rejected.slice(0, 20).map((r, i) => (
+              <Text key={`pr${i}`} className={styles.detailRow}>
+                {t('qbImport.rejectedLine', {
+                  row: String(r.row),
+                  field: r.field,
+                  code: r.code,
+                  message: r.message
+                })}
+              </Text>
+            ))}
+            {p.rejected.length > 20 ? (
+              <Text className={styles.detailRow}>{t('qbImport.rejectedMore', { k: p.rejected.length - 20 })}</Text>
+            ) : null}
+          </View>
+        ) : null}
+        {allRejected ? <Text className={styles.explanation}>{t('qbImport.confirmRejectedHint')}</Text> : null}
         <View className={styles.actions}>
           <View className={styles.secondaryBtn} onClick={() => setPhase({ kind: 'input' })}><Text>{t('common.cancel')}</Text></View>
           <Button className={styles.importPrimary} disabled={disabledAttr(write === 0)} onClick={() => runImport(source)}>
