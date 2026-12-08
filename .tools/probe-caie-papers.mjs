@@ -16,10 +16,24 @@
  *   · 存在的文件 → **206** Partial Content（注意不是 200），前 1KB 就能验 `%PDF` 头；
  *   · 不存在的 → 404，立刻回。
  *
- * ## 口径
+ * ## 「不存在」与「没测出来」必须分开（2026-12-08 实测踩坑）
  *
- * 只有 **status ∈ {200, 206} 且 content-type 含 pdf 且文件头是 %PDF** 才算存在。
- * 超时（status 0）与 404 都算「不存在」—— 但**两者分别计数**，不混成一种结果。
+ * v2 版本把 `status 0`（连接失败）与 `status 504`（源站过载）**一律当「不存在」**，
+ * 结果 15314 个 URL 里有 **5009 个（占三分之一）**其实是源站没响应，
+ * ⇒ 8693 英语语言整科被误判成「不存在」（假阴性）。
+ *
+ * v3 口径：
+ *   · 存在 ⇔ status ∈ {200, 206} 且 content-type 含 pdf 且文件头是 %PDF；
+ *   · 404 ⇔ 确定不存在（源站明确回 404）；
+ *   · status ∈ {0, 429, 500, 502, 503, 504, 520, 522, 525} ⇔ **不确定**
+ *     ⇒ 最多重试 3 次（退避 1.5s / 3s / 6s），仍失败则记为 `unresolved`，
+ *     **`unresolved` 的 URL 不进索引**，并在报告里如实登记「未能核实」。
+ *
+ * 另外两处修正：
+ *   · **单元候选补上补零形式**（`01`–`09`）。CAIE 英语语言的卷号是 `01`/`02`，
+ *     只试 `11`–`63` 会整科漏测。
+ *   · **并发默认 16 → 8**：源站在高并发下大量 504。
+ *   · **增量落盘**：每 200 条写一次结果文件（只在最后写 ⇒ 中断全丢）。
  *
  * ## 用法
  *
@@ -75,12 +89,26 @@ for (const yy of [26, 25, 24, 23, 22, 21, 20, 19]) SEASONS.push(['s', yy]);
 for (const yy of [26, 25, 24, 23, 22, 21]) SEASONS.push(['m', yy]);
 for (const yy of [25, 24, 23, 22, 21]) SEASONS.push(['w', yy]);
 
-/* 单元号候选：CAIE 的组件号不统一（数学 11~73、经济 11~53、ICT 2/3…），全试一遍 */
-const UNITS = ['1', '2', '3', '4', '5', '11', '12', '13', '14', '15', '21', '22', '23', '24', '25',
-  '31', '32', '33', '34', '35', '41', '42', '43', '44', '45', '51', '52', '53', '61', '62', '63'];
+/* 单元号候选：CAIE 的组件号不统一（数学 11~73、经济 11~53、英语 01/02…），全试一遍。
+ * ⚠️ 必须含**补零形式** 01–09：CAIE 英语语言（8693）的卷号是 01/02，
+ *    只试两位形式会把整科漏成 0 命中（v2 实测）。 */
+const UNITS = [
+  '01', '02', '03', '04', '05', '06', '07', '08', '09', '10',
+  '11', '12', '13', '14', '15', '16', '17', '18', '19',
+  '21', '22', '23', '24', '25', '26', '27', '28', '29',
+  '31', '32', '33', '34', '35', '36', '37', '38', '39',
+  '41', '42', '43', '44', '45', '46', '47', '48', '49',
+  '51', '52', '53', '54', '55', '56', '57', '58', '59',
+  '61', '62', '63', '64', '65', '66', '67', '68', '69',
+  '71', '72', '73'
+];
 
-const TIMEOUT_MS = 9000;
-const CONC = concArg ? Number(concArg.slice('--concurrency='.length)) : 16;
+const TIMEOUT_MS = 12000;
+/* 并发默认 8：源站在高并发下大量 504（v2 用 16 时有 2568 个 504）。 */
+const CONC = concArg ? Number(concArg.slice('--concurrency='.length)) : 8;
+/* 不确定状态（源站过载/连接失败）⇒ 重试 */
+const UNCERTAIN = new Set([0, 429, 500, 502, 503, 504, 520, 522, 525]);
+const RETRY_DELAYS = [1500, 3000, 6000];
 
 function probe1k(url) {
   return new Promise((resolve) => {
@@ -113,21 +141,41 @@ function probe1k(url) {
   });
 }
 
-async function run(tasks) {
-  const out = [];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** 探一次，必要时重试；返回最终结果与重试次数。 */
+async function probeWithRetry(url) {
+  let last = null;
+  for (let attempt = 0; attempt <= RETRY_DELAYS.length; attempt++) {
+    last = await probe1k(url);
+    if (!UNCERTAIN.has(last.status)) return { ...last, retries: attempt };
+    if (attempt < RETRY_DELAYS.length) await sleep(RETRY_DELAYS[attempt]);
+  }
+  return { ...last, retries: RETRY_DELAYS.length };
+}
+
+async function run(tasks, onProgress) {
+  const alive = [];
+  const unresolved = [];
   let i = 0;
   let done = 0;
   async function worker() {
     while (i < tasks.length) {
       const t = tasks[i++];
-      const r = await probe1k(t.url);
-      out.push({ ...t, ...r });
+      const r = await probeWithRetry(t.url);
+      const rec = { ...t, status: r.status, type: r.type, len: r.len, magic: r.magic, retries: r.retries };
+      const isAlive = (r.status === 200 || r.status === 206) && /pdf/.test(r.type) && r.magic.startsWith('%PDF');
+      if (isAlive) alive.push(rec);
+      else if (UNCERTAIN.has(r.status)) unresolved.push(rec);
       done++;
-      if (done % 500 === 0) console.error(`  进度 ${done}/${tasks.length}`);
+      if (done % 200 === 0) {
+        if (onProgress) onProgress({ done, alive, unresolved });
+        console.error(`  进度 ${done}/${tasks.length}`);
+      }
     }
   }
   await Promise.all(Array.from({ length: CONC }, worker));
-  return out;
+  return { alive, unresolved, done };
 }
 
 const tasks = [];
@@ -144,15 +192,26 @@ for (const [code, subject] of Object.entries(CODES)) {
   }
 }
 
-console.log(`待探测 ${tasks.length} 个 URL（并发 ${CONC}，超时 ${TIMEOUT_MS}ms）…`);
+console.log(`待探测 ${tasks.length} 个 URL（并发 ${CONC}，超时 ${TIMEOUT_MS}ms，不确定状态最多重试 ${RETRY_DELAYS.length} 次）…`);
 const t0 = Date.now();
-const res = await run(tasks);
-const alive = res.filter((r) => (r.status === 200 || r.status === 206) && /pdf/.test(r.type) && r.magic.startsWith('%PDF'));
+/* 增量落盘：每 200 条写一次（只在最后写 ⇒ 中断全丢，本轮踩过）。 */
+const flush = (done, alive, unresolved) => {
+  fs.mkdirSync(path.dirname(OUT), { recursive: true });
+  fs.writeFileSync(
+    OUT,
+    JSON.stringify({ probedAt: new Date().toISOString(), total: tasks.length, done, alive, unresolved }, null, 1),
+    'utf8'
+  );
+};
+const { alive, unresolved } = await run(tasks, ({ done, alive: a, unresolved: u }) => {
+  flush(done, a, u);
+});
+flush(tasks.length, alive, unresolved);
+console.log(`探测完成：${((Date.now() - t0) / 1000).toFixed(0)}s，命中 ${alive.length} / ${tasks.length}`);
+console.log(`不确定（重试后仍失败，不进索引）：${unresolved.length}`);
 const stat = {};
-for (const r of res) stat[r.status] = (stat[r.status] || 0) + 1;
-console.log(`探测完成：${((Date.now() - t0) / 1000).toFixed(0)}s，命中 ${alive.length} / ${res.length}`);
+for (const r of [...alive, ...unresolved]) stat[r.status] = (stat[r.status] || 0) + 1;
 console.log('状态分布：' + Object.entries(stat).map(([k, v]) => `${k}=${v}`).join(' '));
-
 const byCode = new Map();
 for (const r of alive) {
   if (!byCode.has(r.code)) byCode.set(r.code, { subject: r.subject, units: new Set(), seasons: new Set(), n: 0 });
@@ -165,6 +224,13 @@ for (const [code, e] of byCode) {
   console.log(`  ${code} ${e.subject}: ${e.n} 个文件 | 单元 ${[...e.units].sort().join(',')} | 考季 ${[...e.seasons].sort().join(',')}`);
 }
 
-fs.mkdirSync(path.dirname(OUT), { recursive: true });
-fs.writeFileSync(OUT, JSON.stringify({ probedAt: new Date().toISOString(), alive }, null, 1), 'utf8');
+const unresolvedCodes = new Map();
+for (const r of unresolved) {
+  if (!unresolvedCodes.has(r.code)) unresolvedCodes.set(r.code, 0);
+  unresolvedCodes.set(r.code, unresolvedCodes.get(r.code) + 1);
+}
+if (unresolvedCodes.size) {
+  console.log('  ⚠ 仍有不确定的科目（重试后仍未定论）：' +
+    [...unresolvedCodes.entries()].map(([c, n]) => `${c}=${n}`).join(' '));
+}
 console.log(`已写 ${OUT}`);

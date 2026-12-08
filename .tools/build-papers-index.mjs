@@ -151,16 +151,25 @@ for (const t of TARGETS) {
     }
     if (!sessions.length) continue;
     sessions.sort((a, b) => b.y - a.y || b.m - a.m);
+    /* 单元组（base）的推导：CAIE 的组件号里，**十位是卷号**，个位是变体号。
+     *   '11' / '12' / '13' → P1（同一份卷的三个变体）
+     *   '21' / '22'      → P2
+     *   '01' / '02'      → P1 / P2（英语语言 8693 用补零形式）
+     * ⚠️ 补零形式必须单独处理：直接取 unit[0] 会得到 'P0'（一个不存在的卷组）。
+     *    组卷映射（paperExamMap）就是按 base 匹配的，算错 ⇒ 新科目组不出卷。 */
+    const paperNo = unit[0] === '0' ? unit[1] : unit[0];
     unitObjs.push({
       code: `${t.code}/${unit}`,
-      base: `P${unit[0]}`,
-      label: `试卷 ${unit[0]}`,
+      base: `P${paperNo}`,
+      label: `试卷 ${paperNo}`,
       sessions
     });
   }
   if (!unitObjs.length) { skipped.push(`${t.code}(${t.subjectId})：有文件但组装后没有带 qp 的考季`); continue; }
 
-  const qpCount = unitObjs.reduce((n, u) => n + u.sessions.length, 0);
+  /* qpCount 口径必须与既有 30 个科目一致 = 「各单元里 qp 非空的 session 数」。
+   * （实测确认：现有 30 个科目全部满足这个等式；这里显式按同一口径算，不靠「反正都收有 qp 的」。） */
+  const qpCount = unitObjs.reduce((n, u) => n + u.sessions.filter((x) => x.qp).length, 0);
   addedSubjects.push({ id: t.subjectId, name: t.name, units: unitObjs, qpCount });
   console.log(`  + ${t.code} ${t.subjectId}（${t.name}）：${unitObjs.length} 个单元 / ${qpCount} 份卷`);
 }
