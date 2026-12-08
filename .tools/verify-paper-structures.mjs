@@ -175,15 +175,62 @@ for (const [i, p] of (store?.papers || []).entries()) {
 // 基准非空时行为不变（缺题号 / 分值对不上仍然判失败 —— 那才是真·对不上）。
 if (!ONLY_FILE) {
   console.log('\n── I. 流水线的逐题交叉校验语义 ──');
-  const toolSrc = fs.readFileSync(path.join(ROOT, '.tools', 'paper-structure.mjs'), 'utf8');
-  ok(/crossCheckable/.test(toolSrc),
-    'I1 逐题交叉校验有「基准是否可用」的判定（crossCheckable）');
-  ok(/crossCheckable\s*\)\s*break;/.test(toolSrc) || /if\s*\(!crossCheckable\)\s*break;/.test(toolSrc),
-    'I2 基准不可用时跳过逐题比对，而不是把每一题都判成「不在试卷里」');
-  ok(/!hq\.has\(no\)\)\s*\{\s*errors\.push/.test(toolSrc.replace(/\s+/g, ' ')),
-    'I3 基准可用时「题号不在试卷里」仍然判失败（没被放过）');
-  ok(/没有逐题分值标注/.test(toolSrc),
-    'I4 基准不可用时如实报一行（不是静默跳过）');
+  // ⚠️ 这里**调用**共享实现（.tools/lib/paper-cross-check.mjs），不是用正则去读源码。
+  //   原因：正则只能证明「代码里有这几个字」，不能证明「这几行真会这么判」——
+  //   那种断言是本仓反复出现过的假绿来源。行为级断言才能被变异打红。
+  const { crossCheckAgainstTextLayer } = await import('./lib/paper-cross-check.mjs');
+
+  /* I1/I2/I3：基准为空（CAIE 卷面没有逐题分值标注）⇒ 跳过逐题比对，不误判 */
+  {
+    const paper = {
+      totalMarks: 50,
+      durationMin: 60,
+      questions: [{ no: '1', mark: 20 }, { no: '2', mark: 30 }],
+      markScheme: [{ no: '1', totalMark: 20 }, { no: '2', totalMark: 30 }]
+    };
+    const hintsNoPerQuestion = { totalMarks: 50, durationMin: 60, questions: [] };
+    const r = crossCheckAgainstTextLayer(paper, hintsNoPerQuestion, 'TEST');
+    ok(r.crossCheckable === false,
+      'I1 文本层没有逐题分值时，判定为「不可逐题交叉校验」（crossCheckable=false）');
+    ok(r.errors.length === 0,
+      'I2 基准不可用时不把每一题都判成「不在试卷里」（否则 CAIE 卷一道题都合不进去）',
+      r.errors.join('; '));
+    ok(r.notes.length === 1 && /没有逐题分值标注/.test(r.notes[0]),
+      'I3 基准不可用时如实记一行（不是静默跳过）', JSON.stringify(r.notes));
+  }
+
+  /* I4/I5：基准非空 ⇒ 缺题号 / 分值不一致仍然判失败（没被放过） */
+  {
+    const paper = {
+      totalMarks: 50,
+      questions: [{ no: '1', mark: 20 }, { no: '2', mark: 30 }],
+      markScheme: [{ no: '1', totalMark: 20 }, { no: '2', totalMark: 30 }]
+    };
+    const missing = crossCheckAgainstTextLayer(
+      paper, { totalMarks: 50, questions: [{ no: '1', mark: 20 }] }, 'TEST');
+    ok(missing.crossCheckable === true, 'I4 基准非空时判定为可逐题交叉校验');
+    ok(missing.errors.some((e) => /题号 2 不在试卷里/.test(e)),
+      'I5 基准可用时「题号不在试卷里」仍然判失败（没被放过）', missing.errors.join('; '));
+
+    const mismatch = crossCheckAgainstTextLayer(
+      paper, { totalMarks: 50, questions: [{ no: '1', mark: 25 }, { no: '2', mark: 30 }] }, 'TEST');
+    ok(mismatch.errors.some((e) => /题号 1 分值\(20\) 与试卷标注\(25\)/.test(e)),
+      'I6 基准可用时逐题分值不一致仍然判失败', mismatch.errors.join('; '));
+
+    const msMismatch = crossCheckAgainstTextLayer(
+      paper, { totalMarks: 50, questions: [{ no: '1', mark: 20 }, { no: '2', mark: 30 }] }, 'TEST');
+    ok(msMismatch.errors.length === 0,
+      'I7 基准与卷面完全一致时不产生任何错误', msMismatch.errors.join('; '));
+  }
+
+  /* I8：merge 必须真的调用这份共享实现（不许各写一份） */
+  {
+    const toolSrc = fs.readFileSync(path.join(ROOT, '.tools', 'paper-structure.mjs'), 'utf8');
+    ok(/crossCheckAgainstTextLayer\(paper,\s*hints,\s*label\)/.test(toolSrc),
+      'I8 merge 走的是共享的 crossCheckAgainstTextLayer（不是自己内联一份）');
+    ok(!/const hq = new Map\(hints\.questions/.test(toolSrc),
+      'I9 merge 里不再留一份内联的逐题校验（避免两处逻辑分叉）');
+  }
 }
 
 // ── H. 夹具自检（门禁自己有判别力，不是恒真）—— 仅默认模式 ─────────────────
