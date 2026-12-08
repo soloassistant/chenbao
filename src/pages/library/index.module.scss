@@ -46,6 +46,11 @@
 .staleBannerAction {
   flex-shrink: 0;
   min-height: 44PX;
+  // 2026-12-08（审计 P2-5）：只有 min-height，文字「刷新」实测有效宽 25px。
+  // 弱网提示旁的恢复入口必须好点：补到 44 的命中下限，视觉仍是同一行文字。
+  min-width: 44PX;
+  justify-content: center;
+  padding: 0 8PX;
   display: inline-flex;
   align-items: center;
   font-size: $font-size-sm;
@@ -163,7 +168,9 @@
   margin-left: $spacing-sm;
   color: var(--brand-strong, #c7371a);
   font-size: $font-size-xs;
-  @include hit-expand-min(44PX, 8PX);
+  // 2026-12-08（审计 P2-5）：文字「刷新」实测 23px，8px 外扩只有 38.9px。
+  // 外扩改 12px ⇒ 有效宽 47px，视觉不变（命中带是透明伪元素）。
+  @include hit-expand-min(44PX, 12PX);
 }
 
   .dataMetaText {

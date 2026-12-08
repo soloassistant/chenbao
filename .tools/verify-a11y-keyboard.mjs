@@ -319,8 +319,13 @@ window.__runA16 = async function () {
   const host = mk();
   const mask = mk();
   const btn = mk();
+  // P2-6（2026-12-08）：只挂 stopPropagation 的容器用 data-a11y-ignore='1' 显式退出自动标记
+  const skip = mk();
   btn.addEventListener('click', NOOP); // 走 a11y 包装过的 addEventListener → clickBound 记一笔
+  skip.setAttribute('data-a11y-ignore', '1');
+  skip.addEventListener('click', NOOP); // 它有 click（吞冒泡），但作者声明「我不是按钮」
   mask.appendChild(btn);
+  mask.appendChild(skip);
   host.appendChild(mask);
   document.body.appendChild(host);
   markClickableAsPressable(host);     // 真实公开 API 的同步路径
@@ -328,7 +333,8 @@ window.__runA16 = async function () {
     buttonMarked: btn.getAttribute('data-pressable') === '1',
     buttonTabindex: btn.getAttribute('tabindex'),
     maskMarked: mask.hasAttribute('data-pressable'),
-    containerMarked: host.hasAttribute('data-pressable')
+    containerMarked: host.hasAttribute('data-pressable'),
+    ignoredMarked: skip.hasAttribute('data-pressable')
   };
 
   // A16d：首屏扫完之后「动态插入」的新子树（模拟列表数据到位）必须被扫到
@@ -418,6 +424,9 @@ if (NO_BROWSER) {
     v ? JSON.stringify(b) : String(r.raw).slice(-400));
   assert('A16b2 正例：自己挂了 click 的节点确实被标成可操作（含 tabindex）',
     v !== null && b.buttonMarked === true && b.buttonTabindex === '0',
+    v ? JSON.stringify(b) : String(r.raw).slice(-400));
+  assert('A16b3 data-a11y-ignore=1 的容器即使挂了 click 也不标（P2-6 退出开关）',
+    v !== null && b.ignoredMarked === false,
     v ? JSON.stringify(b) : String(r.raw).slice(-400));
   assert('A16d 渲染后动态插入的子树会被扫到（动态列表才覆盖得到）',
     v !== null && d.marked > 0 && d.total > 0,

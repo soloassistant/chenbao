@@ -612,8 +612,19 @@ function LedgerPage() {
       </Button>
 
       {sheetOpen ? (
-        <View className={styles.mask} onClick={() => setSheetOpen(false)}>
-          <View className={styles.sheet} onClick={(e) => e.stopPropagation()}>
+        <View className={styles.mask} onClick={() => setSheetOpen(false)} aria-label={t('cancel')}>
+          {/* P2-6（2026-12-08）：这个容器只挂 onClick 吞冒泡，没有真实动作。
+              以前被 a11y 自动标记成 role=button + aria-label=「选分类支出收入…管理分类」，
+              键盘会停在一个点不动的巨型按钮上。现在显式退出自动标记，并按弹层语义声明
+              role=dialog（遮罩保留可点关闭，给了「取消」名字）。 */}
+          <View
+            className={styles.sheet}
+            onClick={(e) => e.stopPropagation()}
+            data-a11y-ignore='1'
+            role='dialog'
+            aria-modal='true'
+            aria-label={t('ledger.pickCategory')}
+          >
             <Text className={styles.sheetTitle}>{t('ledger.pickCategory')}</Text>
             <View className={styles.tabs}>
               <Button

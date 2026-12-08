@@ -11,6 +11,8 @@
  *   2. `markClickableAsPressable()` **自动**把「有 onClick 的 Taro 元素」标成可操作
  *      （靠 React 挂在 DOM 上的 `__reactProps$*` 反查）。全站 239 处 onClick 不可能一一手改，
  *      而且手改必然漏 —— 见该函数上方注释。
+ *      ★ 例外：`data-a11y-ignore='1'` 的元素不标。只挂 `stopPropagation` 的容器
+ *      （弹层面板/遮罩）没有真实动作，标成按钮会污染焦点顺序与读屏语义（P2-6）。
  *   3. `activatePressable()` 由 **App 上的全局 keydown 代理**调用：
  *      Enter / Space 在「当前焦点是 [data-pressable]」时触发它的 click()。
  *      为什么不给每个元素挂 onKeyDown：`taro-view-core` 对 React 合成事件的转发
@@ -270,9 +272,14 @@ function collectCandidates(root: ParentNode): Element[] {
   return out;
 }
 
-/** 标单个元素。返回是否真的标上了（已标过的、没挂 click 的都返回 false） */
+/** 标单个元素。返回是否真的标上了（已标过的、没挂 click 的、显式退出的都返回 false） */
 function markOne(el: Element): boolean {
   if (el.hasAttribute('data-pressable')) return false; // 手工标过的别再动，尊重作者写的 aria-label
+  // ★ 2026-12-08（审计 P2-6）：容器只是挂 onClick 吞冒泡（stopPropagation）时没有真实动作，
+  //   标成 role=button 会让键盘/读屏多一个点不动的巨型按钮（记账分类面板实测：
+  //   aria-label 拼进全部类目）。这类容器用 data-a11y-ignore='1' 显式退出；
+  //   语义该由作者自己给（面板用 role='dialog'，真按钮用 pressableProps）。
+  if (el.getAttribute('data-a11y-ignore') === '1') return false;
   if (!clickBound.has(el)) return false; // 没挂 click = 不是可操作元素（含遮罩/弹层的吞点击节点）
 
   // 便宜的三件套：同步写完，不读任何文本、不碰布局
