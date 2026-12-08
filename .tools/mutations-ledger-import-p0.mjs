@@ -131,5 +131,26 @@ export default [
     from: '  if (!/^[¥￥元块]*$/.test(tail)) return null; // 价格必须是串尾',
     to: '  // MUT: 价格不必在串尾（取到第一组数字就当价格）',
     cmd: 'node .tools/verify-ledger-import-p0.mjs'
+  },
+  {
+    // ⑭（2026-12-08 P2-1）无方向列 + 金额全为正时**不再判歧义** ⇒ 退回按符号推成「收入」，
+    //    支出整批变成收入、分类全部落「其他收入」。新断言必须红。
+    label: 'P2-1 无方向列全正数时退回按符号推断（支出变收入）',
+    file: 'src/utils/ledgerImport.ts',
+    from:
+      "    const directionAmbiguous = !kindColumn && !hasNegativeAmount;\n    const assumedKind: LedgerKind | null = directionAmbiguous ? ctx.directionOverride || 'expense' : null;",
+    to:
+      '    const directionAmbiguous = false; /* MUT: 退回按符号推断 */\n    const assumedKind: LedgerKind | null = null;',
+    cmd: 'node .tools/verify-ledger-import-p0.mjs'
+  },
+  {
+    // ⑮（2026-12-08 P2-1）默认方向从「支出」改成「收入」⇒ 又一次把支出记成收入（改前的症状）。
+    label: 'P2-1 默认方向改成收入（支出被记成收入）',
+    file: 'src/utils/ledgerImport.ts',
+    from:
+      "    const assumedKind: LedgerKind | null = directionAmbiguous ? ctx.directionOverride || 'expense' : null;",
+    to:
+      "    const assumedKind: LedgerKind | null = directionAmbiguous ? ctx.directionOverride || 'income' : null; /* MUT: 默认收入 */",
+    cmd: 'node .tools/verify-ledger-import-p0.mjs'
   }
 ];
