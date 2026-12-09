@@ -251,12 +251,13 @@ ok(
     )
 );
 
-// B5 「一键注销」不得声称删掉账号本身（H5 没有删号接口，只能走客服）
-const oneClickSents = sentencesOf(LEGAL_ALL).filter((s) => s.includes('一键注销'));
+// B5 「清除云端数据」不得声称删掉账号本身（H5 没有删号接口，只能走客服）
+// 2026-12-09：按钮从「注销账号」改为「清除云端数据」，判据跟随新词，不降标准。
+const clearSents = sentencesOf(LEGAL_ALL).filter((s) => s.includes('清除云端数据'));
 ok(
-  'B5 「一键注销」句没有声称连账号一起删掉（账号删除必须指向客服/其他条款）',
-  oneClickSents.length > 0 &&
-    oneClickSents.every((s) => !s.includes('删除账号') && (!s.includes('账号本身') || s.includes('见第')))
+  'B5 「清除云端数据」句没有声称连账号一起删掉（账号删除必须指向客服/其他条款）',
+  clearSents.length > 0 &&
+    clearSents.every((s) => !s.includes('删除账号') && (!s.includes('账号本身') || s.includes('见第') || s.includes('客服')))
 );
 ok('B5 全文给出「联系客服」作为删号出口（否则用户无路可走）', LEGAL_ALL.includes('联系客服'));
 

@@ -20,7 +20,7 @@ import Taro from '@tarojs/taro';
  * ⚠️ 它不是「用户需要重新同意的版本」：未签字定稿前带 PENDING-SIGNATURE，
  *    绝不能拿它驱动复同意 —— 否则用户会为一份草稿同意两次。
  */
-export const LEGAL_VERSION = 'v1.12-20261105-PENDING-SIGNATURE';
+export const LEGAL_VERSION = 'v1.13-20261209-PENDING-SIGNATURE';
 
 /**
  * 同意版本：**只有签字定稿**后才推进；首启 / 复同意只比对这一个值。
