@@ -512,6 +512,18 @@ jobs:
         # 零网络（只读本地文件与 dist/papers）⇒ 可直接进 CI 静态段。
         run: npm run verify:paper-assets
 
+      - name: 图书库官方原件抓取（考试局原件 / 逐份核 sha256 / 白名单与体积上限 fail-closed）
+        # 图书库 = 教材性质资料（大纲 / 大纲更新 / 等级描述 / 考官报告 / 教学说明 / 通知），
+        # 只收考试局官方 host 的原件；第三方转存站一律不许（授权口径不同）。
+        # 本步骤**要外网**：逐份下载并核 sha256（对不上就不写、整轮作废）；
+        # 失败（源站挂、哈希变了、没网络）⇒ 本 job 红（fail-closed）。
+        run: npm run fetch:library-assets
+
+      - name: 图书库门禁（角色闭集 / 体积上限 / 登记与副本一致 / 副本优先寻址）
+        # 守三道闸：只许官方 host（白名单）、只许闭集内的资料角色（试卷/评分标准不许混进来）、
+        # 单份与总体积都有上限（站点会被撑爆）。零网络（只读本地文件与 dist/library）。
+        run: npm run verify:resource-library
+
       - name: 真题站内作答与 AI 批改 行为门禁（解析 / 组卷 / 判分 / 越权拦截）
         # esbuild 打包 src/services/paperExam.ts + paperAiGrading.ts 并**真的跑**一遍：
         # 答题解析、得分汇总、AI 批改的分数与评分标准是否对得上、AI 返回不可用时的降级。

@@ -187,6 +187,8 @@
     "verify:caie-import": "node .tools/verify-caie-import.mjs",
     "verify:paper-import": "node .tools/verify-paper-import-reproducible.mjs",
     "verify:paper-assets": "node .tools/verify-paper-assets.mjs",
+    "verify:resource-library": "node .tools/verify-resource-library.mjs",
+    "fetch:library-assets": "node .tools/fetch-library-assets.mjs --out dist",
     "fetch:paper-assets": "node .tools/fetch-paper-assets.mjs --out dist",
     "verify:papers-links": "node .tools/verify-papers-links.mjs",
     "verify:travel": "node .tools/verify-travel.mjs",

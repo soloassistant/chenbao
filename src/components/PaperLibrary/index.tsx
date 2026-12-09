@@ -14,13 +14,14 @@ import { useCallback, useMemo, useState } from 'react';
 import { View, Text, ScrollView } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import classnames from 'classnames';
-import { useT } from '@/store/language';
+import { useT, type LangKey } from '@/store/language';
 import { brandVars, themeModeClass, useThemeMode, useThemeStore } from '@/store/theme';
 import { PAPER_BOARDS, PAPERS_SOURCE, groupUnits, totalPapers, type SessionRow } from '@/data/papers';
 import { bindingForSubject, bindingForUnit, type PaperExamBinding } from '@/data/paperExamMap';
 import { hasPaperStructure } from '@/services/paperExam';
 import { downloadPaperToDevice } from '@/services/paperCache';
 import { paperAssetFileName, resolvePaperUrl } from '@/services/paperAssets';
+import { resourceFileName, resolveResourceUrl, resourceItemsForSubject, resourceRoleLabelKey } from '@/services/resourceLibrary';
 import PaperReader, { type PaperReaderPaper } from '@/components/PaperReader';
 import type { Board, Level } from '@/types/questionBank';
 import { openExternalPage } from '@/utils/externalLink';
@@ -202,6 +203,40 @@ export default function PaperLibrary({ showHeader = true, onStartMock, onStartPa
       )}&subject=${encodeURIComponent(mockBinding.subject)}&tag=${encodeURIComponent(tag)}`
     }).catch((err) => console.warn('[PaperLibrary] openTagPractice failed:', err));
   };
+
+  /** 图书库：考试局官方原件（大纲 / 等级描述 / 考官报告 …），站内自托管副本。
+   *  只有 CAIE 官方公开了这些文件 ⇒ 其它考试局这一块为空（不编造内容）。 */
+  const resources = useMemo(
+    () => (board.id === 'cie' ? resourceItemsForSubject(subject.id) : []),
+    [board.id, subject.id]
+  );
+  /** 正在下载的资料（同一时刻只允许一个） */
+  const [resDownloading, setResDownloading] = useState('');
+
+  /** 下载一份资料到用户设备（优先本站副本 ⇒ 同源 ⇒ 一定能下成） */
+  const onDownloadResource = useCallback(
+    async (item: { url: string; title: string }) => {
+      if (!item.url || resDownloading) return;
+      setResDownloading(item.url);
+      const resolved = resolveResourceUrl(item.url);
+      const r = await downloadPaperToDevice(resolved.url, resourceFileName(item.url) || undefined);
+      setResDownloading('');
+      if (r.ok) {
+        Taro.showToast({ title: t('resource.downloaded'), icon: 'none', duration: 2500 });
+        return;
+      }
+      const msg =
+        r.reason === 'cors-blocked'
+          ? t('papers.reader.downloadFailedCors')
+          : r.reason === 'too-large'
+            ? t('papers.reader.downloadFailedTooLarge')
+            : r.reason === 'network'
+              ? t('papers.reader.downloadFailedNetwork')
+              : t('papers.reader.downloadFailedGeneric');
+      Taro.showToast({ title: msg, icon: 'none', duration: 3000 });
+    },
+    [resDownloading, t]
+  );
 
   const pickBoard = (id: string) => {    if (id === boardId) return;
     const next = PAPER_BOARDS.find((b) => b.id === id);
@@ -403,6 +438,39 @@ export default function PaperLibrary({ showHeader = true, onStartMock, onStartPa
           </View>
         ))}
       </View>
+
+      {/* 图书库：考试局官方原件（站内自托管副本）—— 只对 CAIE 有内容 */}
+      {board.id === 'cie' ? (
+        <View className={styles.tagBlock}>
+          <Text className={styles.tagBlockTitle}>{t('resource.sectionTitle')}</Text>
+          {resources.length === 0 ? (
+            <Text className={styles.noteText}>{t('resource.empty')}</Text>
+          ) : (
+            <View className={styles.list}>
+              {resources.map((item) => (
+                <View key={item.id} className={styles.row}>
+                  <View className={styles.rowLeft}>
+                    <Text className={styles.rowDate}>
+                      {t(resourceRoleLabelKey(item.role) as LangKey)}
+                    </Text>
+                    <Text className={styles.variantTag}>{item.title}</Text>
+                  </View>
+                  <View className={styles.rowActions}>
+                    <View
+                      className={classnames(styles.actionGhost, !!resDownloading && styles.actionDisabled)}
+                      onClick={() => void onDownloadResource(item)}
+                      {...pressableProps(`${t('resource.download')}：${item.title}`)}
+                    >
+                      <Text className={styles.actionGhostText}>{t('resource.download')}</Text>
+                    </View>
+                  </View>
+                </View>
+              ))}
+            </View>
+          )}
+          <Text className={styles.noteText}>{t('resource.note')}</Text>
+        </View>
+      ) : null}
 
       <View className={styles.note}>
         <Text className={styles.noteText}>{t('papers.sourceNote')}</Text>

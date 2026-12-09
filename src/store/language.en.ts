@@ -1654,6 +1654,19 @@ export const en: Record<LangKey, string> = {
   'papers.reader.selfHosted': 'This paper is served from a copy hosted by this site: you can read and download it in the app.',
   'papers.reader.selfHostedFallback': 'This source has no copy hosted by this site yet, so the original address is used (in-app downloading depends on the source site’s cross-origin policy).',
 
+  /* ---- Resource library (official exam-board files) 2026-12-09 ---- */
+  'resource.sectionTitle': 'Official materials (exam board files)',
+  'resource.download': 'Download',
+  'resource.downloaded': 'Download started — check your browser download list',
+  'resource.empty': 'No official materials are listed for this subject yet',
+  'resource.note': 'These are study materials published by Cambridge International (syllabus, syllabus updates, grade descriptions, examiner reports, guidance and notices). This site hosts a hash-checked copy, so in-app download uses a same-origin address. Question papers and mark schemes belong to the past-paper library and are not repeated here. Copyright belongs to Cambridge International; for personal exam preparation only.',
+  'resource.role.syllabus': 'Syllabus',
+  'resource.role.syllabusUpdate': 'Syllabus update',
+  'resource.role.gradeDescriptions': 'Grade descriptions',
+  'resource.role.examinerReport': 'Examiner report',
+  'resource.role.guidance': 'Guidance',
+  'resource.role.notice': 'Notice',
+
   'cat.life': 'Digital life',
   'cat.tech': 'Tech',
   'cat.ai': 'AI',

@@ -1715,6 +1715,19 @@ const zh = {
   'papers.reader.selfHosted': '本卷已由本站托管副本提供：应用内可直接阅读与下载。',
   'papers.reader.selfHostedFallback': '这个来源暂时没有本站副本，将使用原站地址（能否在应用内下载取决于原站的跨域策略）。',
 
+  /* ---- 图书库（考试局官方原件）2026-12-09 ---- */
+  'resource.sectionTitle': '官方资料（考试局原件）',
+  'resource.download': '下载',
+  'resource.downloaded': '已开始下载，请查看浏览器的下载列表',
+  'resource.empty': '这个科目暂时没有收录官方资料',
+  'resource.note': '这里列的是剑桥国际官方发布的教材性质资料（考试大纲 / 大纲更新 / 等级描述 / 考官报告 / 教学说明 / 通知），已由本站托管一份经哈希校验的副本，应用内下载走本站地址（同源）。试卷与评分标准属于历年真题库，不在这里重复。版权归剑桥国际所有，仅供个人备考参考。',
+  'resource.role.syllabus': '考试大纲',
+  'resource.role.syllabusUpdate': '大纲更新',
+  'resource.role.gradeDescriptions': '等级描述',
+  'resource.role.examinerReport': '考官报告',
+  'resource.role.guidance': '教学说明',
+  'resource.role.notice': '通知',
+
   // 资讯类目的展示名（唯一来源见 src/utils/categoryLabel.ts）。
   // 为什么要单独做一套键：类目 tag 是**数据层写入的中文串**（RSS 源的 tag / 垂类热榜的 tag），
   // 直接渲染会导致 en 语言下混进中文，与整站双语不一致。
