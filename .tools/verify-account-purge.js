@@ -118,17 +118,22 @@ ok('cloudDb 42501 有会话分支 → denied-authenticated（真故障，不并�
 ok('cloudDb 有会话的 42501 留 console.error 痕迹（不是 info）',
   /console\.error\('[^']*42501 WITH active session[\s\S]{0,200}return 'denied-authenticated';/.test(db));
 const mine = read('src/pages/mine/index.tsx');
-ok('MinePage 把 denied-authenticated 当错误留痕（不并入灰度分支）',
-  /status === 'failed'[^\n]*status === 'denied-authenticated'/.test(mine));
-ok('注销前发起 purgeMyH5Data', /purgeMyH5Data\(\)/.test(mine));
+// 2026-12-09：页面不再逐个状态列举，改成「只要不是 ok 就是错」——
+// 覆盖 failed / no-db / denied-anon / denied-authenticated / not-deployed 全部分支，
+// 比原枚举更宽；灰度与真故障的区分仍在 cloudDb（上面 116-119 已断言）。
+ok('MinePage 把 denied-authenticated 等非 ok 状态当错误留痕（不并入静默分支）',
+  /if \(status !== 'ok'\)[\s\S]{0,160}console\.error\(/.test(mine) &&
+    /云端数据未清偿，需人工核查/.test(mine));
+ok('注销前发起 purgeMyH5Data（带本轮回执号）', /purgeMyH5Data\(closureNo\)/.test(mine));
 ok('注销前清云端 user_kv（kvClear）', /kvClear\(\)/.test(mine));
-const purgeAt = mine.indexOf('purgeMyH5Data()');
+const purgeAt = mine.indexOf('purgeMyH5Data(closureNo)');
 const kvAt = mine.indexOf('kvClear()');
 // 2026-11-06（#72）：流程改成「清同步键 → 自动提单 → signOut → 完成页」，
 // signOut 不再是 `.then(() => signOut())` 的旧形状。锚点定位改成「提单之后的那次 signOut」，
 // 但不变式不变：purge / kvClear / 自动提单都必须在它之前。
+// 2026-12-09：提单调用带上了本轮单号（autoClosureTicket(closureNo)），锚点同步更新。
 // ⚠️ 比较时 indexOf 的返回值放左边：-1 在左才能让「找不到」判假；反过来写会把缺失当成通过。
-const ticketAt = mine.indexOf('const ticket = await autoClosureTicket();');
+const ticketAt = mine.indexOf('const ticket = await autoClosureTicket(closureNo);');
 const signOutAt = mine.indexOf('await signOut()', ticketAt);
 ok('purge 调用位置在 signOut 之前', purgeAt > 0 && signOutAt > 0 && signOutAt > purgeAt);
 ok('kvClear 调用位置在 signOut 之前', kvAt > 0 && signOutAt > 0 && signOutAt > kvAt);

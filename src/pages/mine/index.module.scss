@@ -1694,7 +1694,10 @@
 .featureGrid {
   /* 2026-11-26：7 个入口挤一行时，每格约 50px，4 字标签换行数不同，
      每个 tile 各自垂直居中 ⇒ 图标高低错落（截图实测「购物清单」「省心买」下沉）。
-     栅格化 + 统一 tile 最小高度，窄屏 4 列 × 2 行，宽屏 7 列一行。 */
+     栅格化 + 统一 tile 最小高度，窄屏 4 列 × 2 行。
+     2026-12-09（视觉审计 V-08）：入口已是 8 个，宽屏仍写 7 列 ⇒ 第 8 个「通知」
+     孤零零占第二行、右边 90% 空白，像少了入口。列数必须与入口数对齐：宽屏 8 列一行。
+     以后增删入口时，这里的列数要跟 index.tsx 的宫格数组长度一起改（门禁 verify-interaction-fixes 有断言）。 */
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: $spacing-xs 0;
@@ -1706,7 +1709,7 @@
   padding: $spacing-sm $spacing-xs;
 
   @media (min-width: 600PX) {
-    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-template-columns: repeat(8, minmax(0, 1fr));
   }
 }
 

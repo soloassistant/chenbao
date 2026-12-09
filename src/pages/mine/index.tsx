@@ -112,17 +112,25 @@ const readTicketHistory = (): TicketHistoryItem[] => {
 };
 const ticketDeletedAtLabel = (at: string) =>
   at && !Number.isNaN(new Date(at).getTime()) ? new Date(at).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }) : '';
-interface CloseOutcome { no: string; ok: boolean; }
+interface TicketOutcome {
+  no: string;
+  /** 完成页是否允许展示单号：只有「插入成功 **且** 回读核到这一行」才为 true */
+  ok: boolean;
+}
+interface CloseOutcome extends TicketOutcome {
+  /** 云端是否真的清干净了（purge=ok 且 kvClear 有结果）；false 时完成页必须如实说未清完 */
+  cleared: boolean;
+}
 
 /**
  * 注销时自动提单（2026-11-05）。
  * ⚠️ 顺序铁律：必须在 `signOut()` 之前调用 —— 工单写入依赖当前 `auth.uid()`，
  *    会话销毁后插入必失败；也不能把「用户重新登录再补提」当成默认路径。
- * 返回 ok=false 时**不许**吞掉：完成页据此显示「工单未提交成功」，
+ * 单号由调用方**在 purge 之前**生成并交给 purge 排除（v23），两处必须是同一个号，
+ * 否则排除的不是这张单。返回 ok=false 时**不许**吞掉：完成页据此显示「工单未提交成功」，
  * 失败不阻断注销本身（数据该清的照清，登出照做）。
  */
-const autoClosureTicket = async (): Promise<CloseOutcome> => {
-  const no = makeTicketNo();
+const autoClosureTicket = async (no: string): Promise<TicketOutcome> => {
   try {
     // 注销回执只写 ticket_no / request_type；owner_id、created_at 由表默认值填。
     // 不传 userRef / note / contact —— 工单不是客服对话，不携带正文或 PII。
@@ -201,6 +209,8 @@ function MinePage() {
   const [tkHistory, setTkHistory] = useState<TicketHistoryItem[]>([]);
   /** H5 注销完成页（含自动提单结果）；null = 未注销 */
   const [closeDone, setCloseDone] = useState<CloseOutcome | null>(null);
+  /** 注销流程重入锁（useRef 而非 state：同一 tick 内连按两次，state 还没重渲染就已经进了第二轮） */
+  const deleteBusyRef = useRef(false);
   // v2.2（2026-10-24）：续费提醒
   // 额度 / 功能记账 / 连续阅读已移入「会员中心」—— 同类信息只在一个地方出现
   const [remindOn, setRemindOn] = useState(true);
@@ -773,6 +783,11 @@ function MinePage() {
       Taro.showToast({ title: t('mine.deleteInputMismatch'), icon: 'none' });
       return;
     }
+    // 重入锁（2026-12-09）：确认弹窗能挡双击，挡不住回车连按 / 弹窗刚关又点一次。
+    // 两轮并发注销时，后一轮的 purge 会把前一轮刚落库的回执一起删掉 —— 单号又对不上。
+    // 锁只在本次页面会话内，跨标签仍需服务端排除（v23 的 p_keep_ticket）兜底。
+    if (deleteBusyRef.current) return;
+    deleteBusyRef.current = true;
     setDeleteOpen(false);
     // 删除后的收尾：H5 带自动提单结果 → 完成页；weapp 沿用 toast + 回首页
     const finishDelete = (close?: CloseOutcome) => {
@@ -828,23 +843,31 @@ function MinePage() {
       // anon 发出，属灰度态（完成页走工单补删）；'denied-authenticated' = 带有效会话
       // 仍被拒，说明 authenticated 的 EXECUTE 被改坏，**所有用户都清不掉数据** ——
       // 必须走 console.error，绝不能和灰度态一起静默。
-      // 顺序铁律（2026-12-09 改）：先 await 清云端 8 表 → 清 kv → 提单 → 登出。
-      // 旧写法是 void purge，purge 与 autoClosureTicket 存在竞态：工单可能刚插就被
-      // purge 删掉，且无法从界面复现。现在必须等 purge 有结果再提单。
+      // 顺序铁律（2026-12-09 定稿）：先 await 清云端 8 表 → 清 kv → 提单 → 登出。
+      // 旧写法是 void purge，purge 与 autoClosureTicket 存在竞态：工单刚插就被 purge
+      // 删掉（purge 自己会清 support_tickets），而完成页照旧显示单号。
+      // 现在两道闸：① 必须等 purge 返回再提单；② 单号提前生成并随 purge 下发，
+      // 服务端清 support_tickets 时排除它（v23 的 p_keep_ticket）—— 就算这次请求在
+      // 客户端超时、服务端还在跑，本轮回执也不在删除范围里。
+      // 为什么不合成「清表 + 提单」一个服务端函数：那样客户端只剩一次调用，
+      // 「清表 / 清 kv / 提单」三个结果就没法分别如实汇报（哪一步失败、要不要提示
+      // 人工核查都失去了依据），与既定口径不符。这里保留四步、逐步 await + 回读。
       void (async () => {
-        const status = await purgeMyH5Data().catch((err) => {
+        // 本轮回执号：**必须在 purge 之前定下来**。purge 拿它做删除排除（v23 的
+        // p_keep_ticket），提单再用同一个号；分两次 makeTicketNo 等于「排除了一张、
+        // 提交了另一张」，排除就白做了。
+        const closureNo = makeTicketNo();
+        const status = await purgeMyH5Data(closureNo).catch((err) => {
           console.error('[MinePage] purgeMyH5Data threw:', err);
           return 'failed' as const;
         });
-        if (status === 'failed' || status === 'no-db' || status === 'denied-authenticated') {
+        // 流程中途不再弹「已自动提交删除工单」的 toast：那一刻工单还没写，
+        // 文案等于替尚未发生的事背书。清没清干净、单有没有落库，统一由完成页
+        // 按 cleared / ok 如实分流（失败不谎报成功）。
+        if (status !== 'ok') {
           console.error(`[MinePage] purgeMyH5Data = ${status} — 云端数据未清偿，需人工核查`);
-          Taro.showToast({ title: t('mine.deleteCloudWarn'), icon: 'none', duration: 4000 });
-        } else if (status === 'not-deployed') {
-          // N5：函数未部署时数据不清，用户此前完全无感知；至少给一次性提示
-          console.error('[MinePage] purgeMyH5Data = not-deployed — 云端数据未清除');
-          Taro.showToast({ title: t('mine.deleteCloudWarn'), icon: 'none', duration: 4000 });
         } else {
-          console.info('[MinePage] purgeMyH5Data =', status);
+          console.info('[MinePage] purgeMyH5Data = ok');
         }
 
         const kvN = await kvClear().catch((err) => {
@@ -860,23 +883,32 @@ function MinePage() {
 
         // 2026-11-05：注销即自动提单 —— 顺序 = 清云端 → 清同步键 → 提单 → 登出 → 完成页。
         // 前三步都依赖当前 auth.uid()，必须在 signOut 之前；提单失败不阻断注销。
-        const ticket = await autoClosureTicket();
+        // autoClosureTicket 内部会回读核对：ok=true 才代表这张单真的能在库里核到。
+        const ticket = await autoClosureTicket(closureNo);
+        const cleared = status === 'ok' && kvN !== null;
         try {
           await signOut();
         } catch (err) {
           console.error('[MinePage] signOut failed:', err);
         }
-        finishDelete(ticket);
-      })().catch(async (err) => {
-        console.error('[MinePage] delete flow failed:', err);
-        finishDelete({ no: '', ok: false });
-      });
+        finishDelete({ ...ticket, cleared });
+      })()
+        .catch(async (err) => {
+          console.error('[MinePage] delete flow failed:', err);
+          finishDelete({ no: '', ok: false, cleared: false });
+        })
+        .finally(() => {
+          deleteBusyRef.current = false;
+        });
     } else {
       apiDeleteAccount()
         .then(() => finishDelete())
         .catch((err) => {
           console.error('[MinePage] deleteAccount failed:', err);
           Taro.showToast({ title: t('mine.deleteFailed'), icon: 'none', duration: 3000 });
+        })
+        .finally(() => {
+          deleteBusyRef.current = false;
         });
     }
   };
@@ -1811,6 +1843,9 @@ function MinePage() {
               <>
                 <Text className={styles.fbLabel}>{t('mine.closureTicketNo')}</Text>
                 <Text className={styles.valueText}>{closeDone.no}</Text>
+                {/* 清没清干净必须单独说：单号只代表「这张回执在库里」，不代表数据已删干净。
+                    清表/purge 或清 kv 任一步失败都不能让完成页只显示成功。 */}
+                {closeDone.cleared ? null : <Text className={styles.fbError}>{t('mine.deleteCloudWarn')}</Text>}
                 <Text className={styles.fbNote}>{t('mine.closureEta')}</Text>
               </>
             ) : (

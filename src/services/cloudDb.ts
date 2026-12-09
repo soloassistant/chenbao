@@ -58,6 +58,20 @@ function unwrap<T>(res: DbResponse<T>, what: string): T | null {
 }
 
 /**
+ * 归一错误码（2026-12-09 实测）：本平台（WorkBuddy 云数据库）把 PostgreSQL / PostgREST
+ * 的错误码统一加了 `DATABASE_` 前缀 —— 实测拿到的是 `DATABASE_42501`（权限拒绝）与
+ * `DATABASE_PGRST202`（函数不存在），而 SDK 层文档写的是裸 `42501` / `PGRST202`。
+ *
+ * 为什么必须做这一步：注销链路的分流全靠这三个码 ——
+ *   · PGRST202 → 'not-deployed'（SQL 未上线，灰度静默）
+ *   · 42501    → 'denied-anon' / 'denied-authenticated'（会话过期 vs 真故障）
+ *   · 23505    → 单号已存在（重复提单）
+ * 用裸码比较时**一次都不会命中**，全部塌成 'failed'：灰度分支静默失效、
+ * 每次重试都被报成失败、完成页因此更容易谎报「未提交」。两种形态都认。
+ */
+const pgCode = (code?: string | null) => String(code || '').replace(/^DATABASE_/, '');
+
+/**
  * 读当前用户全部同步键。
  * RLS 保证只返回自己的行；未登录时数据库侧直接拒绝（返回 null）。
  * signal 供调用方做拉取超时（SDK 构建器原生支持 abortSignal）。
@@ -179,18 +193,36 @@ export async function kvClear(): Promise<number | null> {
  *   · 带有效会话仍被拒 → authenticated 的 EXECUTE 被改坏 → 'denied-authenticated'，
  *     这是**所有用户都清不掉数据**的真故障，必须留 console.error，绝不能吞成「预期态」。
  */
-export async function purgeMyH5Data(): Promise<
-  'ok' | 'not-deployed' | 'denied-anon' | 'denied-authenticated' | 'failed' | 'no-db'
-> {
+export async function purgeMyH5Data(
+  /**
+   * 本轮注销回执的工单号：服务端清 `support_tickets` 时排除它（v23 的 `p_keep_ticket`）。
+   *
+   * 为什么单号要由客户端先定好再交给 purge（2026-12-09，P1 竞态）：
+   * 注销的既定顺序是「清表 → 清 kv → 提单 → 登出」，工单注定在 purge 之后才插入。
+   * 只把 `void purge` 改成 `await` 能挡住「正常返回」的情况，**挡不住请求在客户端超时/
+   * 断网、服务端仍在执行**的情况 —— 那时 insert 会落在 purge 的删除窗口里，完成页
+   * 显示的单号在库里不存在。带上号让服务端自己排除，才不依赖两边时序。
+   */
+  keepTicket?: string
+): Promise<'ok' | 'not-deployed' | 'denied-anon' | 'denied-authenticated' | 'failed' | 'no-db'> {
   const db = await getCloudDatabase();
   if (!db) return 'no-db';
   // 先取会话（这是「本次请求是否带有效会话」的唯一可信判据；localStorage 里有残留不代表有效）。
   const session = await getSession();
   const hadSession = Boolean(session);
-  const res = await db.rpc<{ purged?: boolean }>('purge_my_h5_data', {});
+  const call = (params: Record<string, unknown>) => db.rpc<{ purged?: boolean }>('purge_my_h5_data', params);
+  const ticket = (keepTicket || '').trim();
+  let res = ticket ? await call({ p_keep_ticket: ticket }) : await call({});
+  if (ticket && pgCode(res.error?.code) === 'PGRST202') {
+    // v23 未执行（线上仍是零参签名）时，PostgREST 报「找不到带该参数的函数」，**一句 SQL 都没跑**。
+    // 退回零参调用：行为与迁移前逐字一致，不因为参数没上线就让注销卡住。
+    // 留 info 而不是 error —— 这是灰度期预期态，和真故障必须分开（生产构建只保留 error）。
+    console.info('[cloudDb] purge_my_h5_data 尚无 p_keep_ticket（v23 未执行），回退零参调用');
+    res = await call({});
+  }
   if (res.error) {
-    if (res.error.code === 'PGRST202') return 'not-deployed';
-    if (res.error.code === '42501') {
+    if (pgCode(res.error.code) === 'PGRST202') return 'not-deployed';
+    if (pgCode(res.error.code) === '42501') {
       if (!hadSession) {
         console.info('[cloudDb] purge_my_h5_data 42501 without session (anon request):', res.error.message || '');
         return 'denied-anon';
@@ -386,15 +418,26 @@ export async function closureTicketInsert(input: { ticketNo: string }): Promise<
     ticket_no: input.ticketNo,
     request_type: 'delete_cloud_records'
   });
-  if (res.error?.code === '23505') return 'duplicate';
-  if (res.error) {
+  const duplicate = pgCode(res.error?.code) === '23505';
+  if (res.error && !duplicate) {
     unwrap(res, 'support_tickets insert');
     return 'failed';
   }
   // insert 不要求返回 representation；data=null 不代表失败。
   // 旧写法 `unwrap(...) !== null` 会把「行已写入但 data 为空」误报成 failed，
   // 注销完成页因此显示「工单未提交成功」，用户可能重复提单。
-  return 'ok';
+  //
+  // 但「写成功」也不等于「这张单是我的、且真的在库里」（2026-12-09 复审）：
+  // ticket_no 是全局唯一，23505 可能来自别人的同号行；而完成页一旦显示单号，
+  // 就等于向用户承诺「客服侧有这张单」。所以回读一次（RLS 只放行自己的行）：
+  // 读不到 = 不可承诺，如实返回 failed，绝不把别人的号展示成回执。
+  const chk = await db.from('support_tickets').select('ticket_no').eq('ticket_no', input.ticketNo).limit(1);
+  const rows = unwrap(chk, 'support_tickets verify');
+  if (!Array.isArray(rows) || rows.length !== 1) {
+    console.error('[cloudDb] closure ticket verify failed: 回执行不可读，拒绝宣称已提交', input.ticketNo);
+    return 'failed';
+  }
+  return duplicate ? 'duplicate' : 'ok';
 }
 
 export async function supportTicketInsert(input: SupportTicketInput): Promise<SupportTicketResult> {
@@ -409,7 +452,7 @@ export async function supportTicketInsert(input: SupportTicketInput): Promise<Su
     note: input.note || '',
     contact: input.contact || ''
   });
-  if (res.error?.code === '23505') return 'duplicate';
+  if (pgCode(res.error?.code) === '23505') return 'duplicate';
   return unwrap(res, 'support_tickets insert') !== null ? 'ok' : 'failed';
 }
 
