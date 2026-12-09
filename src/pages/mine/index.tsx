@@ -130,9 +130,9 @@ const PUSH_MODULE_LABEL: Record<(typeof PUSH_MODULES)[number], LangKey> = {
 /**
  * C-04 注销校验词：用户需在确认弹窗内键入该词才能提交。
  * ⚠️ 这是「用户输入的校验 token」，不是界面文案，故不走 i18n；
- *    英文语境下同样要求键入「注销」二字（与 mine.deleteInputHint 提示一致）。
+ *    英文语境下同样要求键入「清除」二字（与 mine.deleteInputHint 提示一致）。
  */
-const DELETE_CONFIRM_WORD = '注销';
+const DELETE_CONFIRM_WORD = '清除';
 
 /* 2026-11-15 删除 SERVICE_CORP_ID：它只是 'TODO_CORP_ID' 占位，唯一的调用点
  * （openCustomerServiceChat 分支）已随客服入口改造一起删除。将来真要接企业微信客服，

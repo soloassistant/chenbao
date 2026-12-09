@@ -215,8 +215,8 @@ const PGRST202 = { code: 'PGRST202', message: 'Could not find the function publi
     // ST7：完成页文案 —— 成功给工单号 + 15 个工作日，失败如实说未提交（中英同步）
     check('ST7', '完成页中英文案：成功含工单号/15 个工作日，失败如实写未提交',
       /'mine\.closureTicketNo'/.test(langSrc) &&
-        /'mine\.closureEta': '客服将在 15 个工作日内删除/.test(langSrc) &&
-        /'mine\.closureEta': 'Support will delete .*within 15 business days/.test(langSrc) &&
+        /'mine\.closureEta': '客服将在 15 个工作日内处理/.test(langSrc) &&
+        /'mine\.closureEta': 'Support will process .*within 15 business days/.test(langSrc) &&
         /'mine\.closureTicketFail': '工单未提交成功/.test(langSrc) &&
         /'mine\.closureTicketFail': 'Request NOT submitted/.test(langSrc));
   }
