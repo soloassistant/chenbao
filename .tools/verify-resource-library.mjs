@@ -148,6 +148,10 @@ if (sample) {
   ok('B5d 体积上限判定：0 字节不通过（占位文件不算数）', impl.resourceWithinFileCap(0) === false);
   ok('B5e 图书库总体积在总上限之内', impl.libraryWithinTotalCap() === true,
     `${impl.libraryTotalBytes()}B / 上限 ${impl.RESOURCE_POLICY?.maxTotalBytes}B`);
+  const totalCap = Number(impl.RESOURCE_POLICY?.maxTotalBytes || 0);
+  ok('B5f 总体积上限判定：刚好等于上限算通过', impl.libraryWithinTotalCap(totalCap) === true, `${totalCap}B`);
+  ok('B5g 总体积上限判定：超上限不通过（构造输入 ⇒ 抓得住「恒真」变异）',
+    impl.libraryWithinTotalCap(totalCap + 1) === false, `${totalCap + 1}B`);
 }
 
 {

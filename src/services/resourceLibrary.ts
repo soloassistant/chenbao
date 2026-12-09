@@ -110,11 +110,17 @@ export function libraryTotalBytes(): number {
   return RESOURCE_ITEMS.reduce((n, it) => n + Number(it.bytes || 0), 0);
 }
 
-/** 图书库总体积在上限之内吗？ */
-export function libraryWithinTotalCap(): boolean {
+/**
+ * 图书库总体积在上限之内吗？
+ *
+ * `totalBytes` 可注入 ⇒ 门禁能用**构造输入**断言边界行为（超上限必须不通过），
+ * 而不是只断言「现在这一份恰好在上限内」—— 后者恒真，抓不住任何变异。
+ */
+export function libraryWithinTotalCap(totalBytes?: number): boolean {
   const cap = Number(RESOURCE_POLICY.maxTotalBytes || 0);
   if (!cap) return false;
-  return libraryTotalBytes() <= cap;
+  const total = totalBytes === undefined ? libraryTotalBytes() : Number(totalBytes);
+  return total <= cap;
 }
 
 /* ── 寻址（与真题副本同一套平台差异） ─────────────────────────────── */

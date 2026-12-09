@@ -39,10 +39,10 @@ export default [
     cmd: 'node .tools/verify-resource-library.mjs'
   },
   {
-    label: '实现：总体积上限判定失效（站点被撑爆也不红）⇒ B5e 必须红',
+    label: '实现：总体积上限判定失效（站点被撑爆也不红）⇒ B5g 必须红',
     file: 'src/services/resourceLibrary.ts',
-    from: '  return libraryTotalBytes() <= cap;',
-    to: '  return true;',
+    from: '  const total = totalBytes === undefined ? libraryTotalBytes() : Number(totalBytes);\n  return total <= cap;',
+    to: '  const total = totalBytes === undefined ? libraryTotalBytes() : Number(totalBytes);\n  return true;',
     cmd: 'node .tools/verify-resource-library.mjs'
   },
   {
