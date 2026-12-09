@@ -357,10 +357,10 @@ ok('E2 同意逻辑（hasAgreedConsent / saveConsent）只比对 LEGAL_CONSENT_V
   hasAgreedFn.includes('rec.version === LEGAL_CONSENT_VERSION') &&
     saveConsentFn.includes('version: LEGAL_CONSENT_VERSION') &&
     !/LEGAL_VERSION/.test(hasAgreedFn + saveConsentFn));
-ok('E2b 未签字文案版本不得驱动复同意（LEGAL_VERSION 带 PENDING-SIGNATURE，且与 LEGAL_CONSENT_VERSION 不同值）',
-  copyVer.endsWith('-PENDING-SIGNATURE') &&
+ok('E2b 定稿后同意版本与文案版本一致，且不带 PENDING-SIGNATURE（B 案：旧同意失效）',
+  !copyVer.includes('PENDING-SIGNATURE') &&
     !consentVer.includes('PENDING-SIGNATURE') &&
-    copyVer !== consentVer);
+    copyVer === consentVer);
 
 /* ================================================================== */
 /* E3. 敏感个人信息（运动/健康）的单独同意闸门                            */
