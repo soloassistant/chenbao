@@ -300,6 +300,65 @@ export async function feedbackListMine(limit = 20): Promise<MyFeedbackRow[] | nu
   return Array.isArray(rows) ? (rows as unknown as MyFeedbackRow[]) : [];
 }
 
+/**
+ * 读当前用户自己的「清除云端数据」回执单（2026-12-09）。
+ *
+ * 为什么放在「我的 - 反馈」里：用户在后台看到的两种工单（反馈 / 删除工单）都应该
+ * 能在应用内查到进度；只显示反馈会让人以为注销申请没提交。
+ * 读取靠 v7 的 `support_tickets_select_own`（owner_id = auth.uid()），不需要新后端能力。
+ * 返回 null = 读不到（未登录 / 网络 / 表未建），调用方必须与「真的没有」分开渲染。
+ */
+export interface MySupportTicketRow {
+  id: string;
+  ticket_no: string;
+  request_type: string;
+  status: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export async function supportTicketListMine(limit = 10): Promise<MySupportTicketRow[] | null> {
+  const db = await getCloudDatabase();
+  if (!db) return null;
+  const res = await db
+    .from('support_tickets')
+    .select('id, ticket_no, request_type, status, created_at, updated_at')
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  const rows = unwrap(res, 'supportTicketListMine');
+  if (!rows) return null;
+  return Array.isArray(rows) ? (rows as unknown as MySupportTicketRow[]) : [];
+}
+
+/**
+ * 读当前用户自己的工单回复（2026-12-09）。
+ *
+ * RLS 判据是 `ticket_owner = auth.uid() AND ticket_owner <> 'anon'`
+ * （见 .tools/sql/v22-support-tickets-console.sql），所以这里不需要再传 owner。
+ * feedback 与 support 两种来源共表，按 source + ticket_id 归并到列表行上。
+ * 返回 null 表示读不到（v22 未执行 / 网络），界面必须退回「只看 feedback.reply」。
+ */
+export interface MyTicketReplyRow {
+  source: 'feedback' | 'support';
+  ticket_id: string;
+  body: string;
+  author_role: string;
+  created_at: string;
+}
+
+export async function ticketRepliesMine(limit = 30): Promise<MyTicketReplyRow[] | null> {
+  const db = await getCloudDatabase();
+  if (!db) return null;
+  const res = await db
+    .from('ticket_replies')
+    .select('source, ticket_id, body, author_role, created_at')
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  const rows = unwrap(res, 'ticketRepliesMine');
+  if (!rows) return null;
+  return Array.isArray(rows) ? (rows as unknown as MyTicketReplyRow[]) : [];
+}
+
 /** 注销工单（H5）。owner_id 由 DEFAULT auth.uid() 填充，RLS 只允许插入自己的行。 */
 export interface SupportTicketInput {
   ticketNo: string;

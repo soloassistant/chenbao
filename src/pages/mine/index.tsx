@@ -10,7 +10,7 @@ import { brandVars, useThemeStore, useThemeMode, themeModeClass } from '@/store/
 import { useT, useLanguageStore } from '@/store/language';
 import { apiDeleteAccount, apiApplyPlan, apiSubmitFeedback } from '@/services/api';
 import { signOut, resetPasswordForOld, getSession } from '@/services/cloudAuth';
-import { feedbackListMine, kvClear, purgeMyH5Data, closureTicketInsert, supportTicketInsert, type MyFeedbackRow } from '@/services/cloudDb';
+import { feedbackListMine, kvClear, purgeMyH5Data, closureTicketInsert, supportTicketInsert, supportTicketListMine, ticketRepliesMine, type MyFeedbackRow, type MySupportTicketRow, type MyTicketReplyRow } from '@/services/cloudDb';
 import { TERMS_TEXT, PRIVACY_TEXT, AI_SERVICES_TEXT } from '@/data/legal';
 // 「最近登录」取数层 + 本地双语字典（2026-11-29 新增）。
 // ⚠️ 文案**不走** src/store/language.ts —— 那个文件正被另一条会话占用（并行改动），
@@ -948,28 +948,99 @@ function MinePage() {
    * 关闭反馈弹层：**不清草稿**。
    * 误触遮罩就丢掉刚打完的一段字，是最容易让人放弃反馈的那种细节。
    */
-  /* 「我提交过的反馈」（2026-11-15）。
-   * 为什么必须有：后台 2026-11-15 起能给 feedback.reply 写答复，但用户侧没有入口
+  /* 「我提交过的反馈与工单」（2026-11-15 起，2026-12-09 扩到删除工单）。
+   * 为什么必须有：后台能给 feedback.reply 写答复、能给工单改状态，但用户侧没有入口
    * 就等于没回 —— 提交完再也找不到自己那条，也不知道有人处理过。
-   * 读取靠 feedback_select_own（RLS 早就有），不需要新后端能力。
-   * null = 还没加载/读失败，必须与「真的没有」分开渲染。 */
+   * 读取靠 RLS（feedback_select_own / support_tickets_select_own / ticket_replies 的
+   * own 策略），不需要新后端能力。
+   * null = 还没加载/读失败，必须与「真的没有」分开渲染。
+   * 三种数据分开存：删除工单表和回复表都是 v22 才有的，任何一个读不到都不该
+   * 把已经能读到的反馈一起变成「空」。 */
   const [fbHistory, setFbHistory] = useState<MyFeedbackRow[] | null>(null);
   const [fbHistoryErr, setFbHistoryErr] = useState(false);
+  const [stHistory, setStHistory] = useState<MySupportTicketRow[] | null>(null);
+  const [stHistoryErr, setStHistoryErr] = useState(false);
+  const [ticketReplies, setTicketReplies] = useState<MyTicketReplyRow[] | null>(null);
   const loadFbHistory = async () => {
-    const rows = await feedbackListMine(10);
+    const [rows, tickets, replies] = await Promise.all([
+      feedbackListMine(10),
+      supportTicketListMine(10),
+      ticketRepliesMine(30)
+    ]);
     if (rows === null) {
       setFbHistoryErr(true);
       setFbHistory([]);
-      return;
+    } else {
+      setFbHistoryErr(false);
+      setFbHistory(rows);
     }
-    setFbHistoryErr(false);
-    setFbHistory(rows);
+    if (tickets === null) {
+      setStHistoryErr(true);
+      setStHistory([]);
+    } else {
+      setStHistoryErr(false);
+      setStHistory(tickets);
+    }
+    setTicketReplies(replies || []);
   };
   // 打开反馈弹层时拉一次（弹层关闭期间提交的记录，下次打开会看到）
   useEffect(() => {
     if (fbOpen) void loadFbHistory();
   }, [fbOpen]);
   const closeFeedback = () => setFbOpen(false);
+
+  /* 工单状态口径：库里存 open/processing/done/rejected（feedback 老数据可能是中文），
+   * 两种都归一后再显示 —— 用户不该看到英文枚举，也不该看到两种叫法。 */
+  const ticketStatusText = (s: string) => {
+    const v = String(s || '').trim().toLowerCase();
+    if (v === 'processing' || v === '处理中') return lang === 'zh' ? '处理中' : 'In progress';
+    if (v === 'done' || v === '已闭环' || v === 'closed') return lang === 'zh' ? '已处理' : 'Resolved';
+    if (v === 'rejected' || v === '已驳回') return lang === 'zh' ? '未采纳' : 'Closed';
+    return lang === 'zh' ? '待处理' : 'Pending';
+  };
+
+  /* 把两种工单 + 回复串成一张列表。feedback 有历史单条 reply（镜像列），
+   * 没有线程时退回它 —— 老数据也能看到答复，不会因为上 v22 而失联。 */
+  type MineHistoryItem = {
+    key: string;
+    tag: string;
+    status: string;
+    at: string;
+    summary: string;
+    replies: Array<{ body: string; at: string }>;
+  };
+  const historyItems: MineHistoryItem[] = (() => {
+    const out: MineHistoryItem[] = [];
+    const repliesOf = (source: string, id: string) =>
+      (ticketReplies || [])
+        .filter((r) => r.source === source && String(r.ticket_id) === String(id))
+        .slice()
+        .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+    (fbHistory || []).forEach((f) => {
+      const thread = repliesOf('feedback', String(f.id));
+      out.push({
+        key: 'fb:' + f.id,
+        tag: lang === 'zh' ? '反馈' : 'Report',
+        status: ticketStatusText(f.status),
+        at: String(f.created_at || ''),
+        summary: String(f.content || '').slice(0, 40),
+        replies: thread.length
+          ? thread.map((r) => ({ body: r.body, at: r.created_at }))
+          : (f.reply ? [{ body: f.reply, at: '' }] : [])
+      });
+    });
+    (stHistory || []).forEach((t) => {
+      out.push({
+        key: 'st:' + t.id,
+        tag: lang === 'zh' ? '删除工单' : 'Deletion',
+        status: ticketStatusText(t.status),
+        at: String(t.created_at || ''),
+        summary: `${t.ticket_no} · ${lang === 'zh' ? '清除云端数据' : 'Clear cloud data'}`,
+        replies: repliesOf('support', String(t.id)).map((r) => ({ body: r.body, at: r.created_at }))
+      });
+    });
+    return out.sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 10);
+  })();
 
   /**
    * 提交意见反馈。
@@ -1640,42 +1711,47 @@ function MinePage() {
               {fbCopy.service}
             </Text>
 
-            {/* 我提交过的反馈 + 后台答复。没有这个区块，后台写了 reply 用户也看不见。 */}
+            {/* 我提交过的反馈与工单 + 后台答复/状态（2026-12-09 扩到删除工单）。
+                没有这个区块，后台写了回复用户也看不见；只显示反馈则注销申请像没提交过。 */}
             <View style={{ marginTop: '20PX' }}>
               <Text className={styles.fbLabel}>
-                {lang === 'zh' ? '我提交过的反馈' : 'My reports'}
+                {lang === 'zh' ? '我提交过的反馈与工单' : 'My reports & requests'}
               </Text>
-              {fbHistory === null ? (
+              {fbHistory === null || stHistory === null ? (
                 <Text className={styles.fbIntro}>{lang === 'zh' ? '加载中…' : 'Loading…'}</Text>
-              ) : fbHistoryErr ? (
+              ) : historyItems.length === 0 ? (
                 <Text className={styles.fbIntro}>
-                  {lang === 'zh' ? '读取失败，稍后再试' : 'Could not load, try again later'}
-                </Text>
-              ) : fbHistory.length === 0 ? (
-                <Text className={styles.fbIntro}>
-                  {lang === 'zh' ? '还没有提交过反馈' : 'No reports yet'}
+                  {fbHistoryErr || stHistoryErr
+                    ? (lang === 'zh' ? '读取失败，稍后再试' : 'Could not load, try again later')
+                    : (lang === 'zh' ? '还没有提交过反馈或工单' : 'Nothing submitted yet')}
                 </Text>
               ) : (
-                fbHistory.map((f) => (
-                  <View
-                    key={f.id}
-                    style={{ padding: '10PX 0', borderTop: '1PX solid rgba(0,0,0,0.06)' }}
-                  >
-                    <Text className={styles.fbIntro} style={{ fontSize: '13PX' }}>
-                      {`${f.status || (lang === 'zh' ? '待处理' : 'Pending')} · ${String(
-                        f.created_at || ''
-                      ).slice(0, 10)} · ${String(f.content || '').slice(0, 40)}`}
+                <>
+                  {fbHistoryErr || stHistoryErr ? (
+                    <Text className={styles.fbIntro} style={{ fontSize: '12PX' }}>
+                      {lang === 'zh' ? '有一部分没读出来，下面是能读到的' : 'Some items could not be loaded'}
                     </Text>
-                    {f.reply ? (
-                      <Text
-                        className={styles.fbIntro}
-                        style={{ marginTop: '6PX', fontSize: '13PX' }}
-                      >
-                        {`${lang === 'zh' ? '答复：' : 'Reply: '}${f.reply}`}
+                  ) : null}
+                  {historyItems.map((it) => (
+                    <View
+                      key={it.key}
+                      style={{ padding: '10PX 0', borderTop: '1PX solid rgba(0,0,0,0.06)' }}
+                    >
+                      <Text className={styles.fbIntro} style={{ fontSize: '13PX' }}>
+                        {`[${it.tag}] ${it.status} · ${it.at.slice(0, 10)} · ${it.summary}`}
                       </Text>
-                    ) : null}
-                  </View>
-                ))
+                      {it.replies.map((r, i) => (
+                        <Text
+                          key={i}
+                          className={styles.fbIntro}
+                          style={{ marginTop: '6PX', fontSize: '13PX' }}
+                        >
+                          {`${lang === 'zh' ? '答复' : 'Reply'}${it.replies.length > 1 ? ' ' + (i + 1) : ''}：${r.body}`}
+                        </Text>
+                      ))}
+                    </View>
+                  ))}
+                </>
               )}
             </View>
           </View>

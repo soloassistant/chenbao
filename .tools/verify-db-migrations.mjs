@@ -946,6 +946,135 @@ assert(
   classroomProblems.join('；') || `7 张表与对照表逐位一致`
 );
 
+/* ═══════════════════ 12. 客服工单台（v22，2026-12-09） ═══════════════════
+ * 这一组守的是「第二个人不给全量个人信息权限」这件事本身：
+ *   · 新对象是否真的先 REVOKE ALL 再按需 GRANT；
+ *   · 回复表是否只有 SELECT（写只能走函数，否则客户端可以伪造「管理员回复」）；
+ *   · 每个函数是否 SECURITY DEFINER + search_path + 只给 authenticated；
+ *   · 写函数是否都带身份门禁、都落 admin_actions。
+ * 判据读的是**剥掉注释后的 SQL 正文** —— 注释里写着「已 REVOKE」而正文没有，必须红。
+ * 行为层另有一份执行级对照（交付物里的 pgsandbox.mjs）：在 WASM Postgres 上跑同一份
+ * SQL，断言管理员 / 客服 / 普通用户 / 匿名四种身份的读写边界 31 条。本组管静态形状。
+ */
+const V22_REL = '.tools/sql/v22-support-tickets-console.sql';
+const v22Raw = fs.existsSync(path.join(ROOT, V22_REL)) ? read(V22_REL) : '';
+const v22 = stripSqlComments(v22Raw);
+
+assert(
+  'G1 v22 客服工单脚本存在且非空',
+  v22.length > 500,
+  v22 ? `${V22_REL}，正文 ${v22.length} 字符` : '缺文件'
+);
+
+const v22Tables = [...v22.matchAll(/CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+public\.(\w+)/gi)].map((m) => m[1]);
+const missingRevoke = v22Tables.filter((t) => {
+  const re = new RegExp(`REVOKE\\s+ALL\\s+ON\\s+TABLE\\s+public\\.${t}\\s+FROM\\s+PUBLIC\\s*,\\s*anon\\s*,\\s*authenticated`, 'i');
+  return !re.test(v22);
+});
+assert(
+  'G2 v22 里每张新表都显式 REVOKE ALL FROM PUBLIC, anon, authenticated（再按需 GRANT）',
+  v22Tables.length >= 2 && missingRevoke.length === 0,
+  missingRevoke.length ? `缺 REVOKE：${missingRevoke.join(', ')}` : `新表：${v22Tables.join(', ')}`
+);
+
+assert(
+  'G3 ticket_replies 开了 RLS，且有「用户读自己」与「客服读全部」两条 SELECT 策略',
+  /ALTER\s+TABLE\s+public\.ticket_replies\s+ENABLE\s+ROW\s+LEVEL\s+SECURITY/i.test(v22) &&
+    /CREATE\s+POLICY\s+ticket_replies_select_own[\s\S]{0,200}?ticket_owner\s*=\s*auth\.uid\(\)/i.test(v22) &&
+    /CREATE\s+POLICY\s+ticket_replies_select_staff[\s\S]{0,160}?is_ticket_staff\(\)/i.test(v22),
+  'own 策略绑定 ticket_owner = auth.uid()，staff 策略绑定 is_ticket_staff()'
+);
+
+assert(
+  'G4 匿名工单（owner_id = anon）的回复不对用户可见 —— 防「匿名访客互读」',
+  /ticket_owner\s*<>\s*'anon'/i.test(v22) &&
+    /visible_to_user/i.test(v22) &&
+    /v_owner\s*<>\s*'anon'/i.test(v22),
+  'own 策略与 reply 写入都排除 owner=anon，且落 visible_to_user'
+);
+
+/* ticket_replies 对 authenticated 只能 SELECT：写权限出现任何一个即红 */
+const replyGrants = [...v22.matchAll(/GRANT\s+([A-Z, ]+)\s+ON\s+TABLE\s+public\.ticket_replies\s+TO\s+([\w, ]+)/gi)];
+const badReplyGrant = replyGrants.some(([, privs, roles]) =>
+  /\bauthenticated\b/i.test(roles) && /\b(INSERT|UPDATE|DELETE|TRUNCATE)\b/i.test(privs)
+);
+assert(
+  'G5 authenticated 对 ticket_replies 只有 SELECT（回复不能由客户端直接 INSERT）',
+  replyGrants.some(([, privs, roles]) => /\bauthenticated\b/i.test(roles) && /SELECT/i.test(privs)) && !badReplyGrant,
+  badReplyGrant ? '出现了写权限 GRANT' : replyGrants.map((g) => g[0]).join('；')
+);
+
+/* 函数级：SECURITY DEFINER + search_path + REVOKE/GRANT EXECUTE */
+const fnDefs = [...v22.matchAll(/CREATE\s+OR\s+REPLACE\s+FUNCTION\s+public\.(\w+)\s*\(([\s\S]*?)\$\$;/gi)]
+  .map((m) => ({ name: m[1], body: m[2] }));
+const ticketFns = [
+  'support_ticket_list', 'support_ticket_detail', 'support_ticket_reply',
+  'support_ticket_set_status', 'support_agent_list', 'support_agent_add', 'support_agent_remove'
+];
+const fnProblems = [];
+for (const name of ticketFns) {
+  const def = fnDefs.find((d) => d.name === name);
+  if (!def) { fnProblems.push(`${name}：没有定义`); continue; }
+  if (!/SECURITY\s+DEFINER/i.test(def.body)) fnProblems.push(`${name}：缺 SECURITY DEFINER`);
+  if (!/SET\s+search_path\s*=\s*public,\s*pg_temp/i.test(def.body)) fnProblems.push(`${name}：缺 search_path 收口`);
+}
+assert(
+  'G6 所有工单函数都 SECURITY DEFINER + 固定 search_path（防 search_path 劫持）',
+  fnProblems.length === 0,
+  fnProblems.length ? fnProblems.join('；') : `核对了 ${ticketFns.length} 个函数`
+);
+
+const aclProblems = [];
+for (const name of ticketFns) {
+  const esc = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (!new RegExp(`REVOKE\\s+ALL\\s+ON\\s+FUNCTION\\s+public\\.${esc}\\s*\\([^)]*\\)\\s+FROM\\s+PUBLIC\\s*,\\s*anon`, 'i').test(v22)) {
+    aclProblems.push(`${name}：缺 REVOKE EXECUTE ... FROM PUBLIC, anon`);
+  }
+  if (!new RegExp(`GRANT\\s+EXECUTE\\s+ON\\s+FUNCTION\\s+public\\.${esc}\\s*\\([^)]*\\)\\s+TO\\s+authenticated`, 'i').test(v22)) {
+    aclProblems.push(`${name}：缺 GRANT EXECUTE TO authenticated`);
+  }
+}
+assert(
+  'G7 工单函数一律先 REVOKE PUBLIC/anon，再只 GRANT 给 authenticated',
+  aclProblems.length === 0,
+  aclProblems.length ? aclProblems.join('；') : `核对了 ${ticketFns.length} 个函数`
+);
+
+/* 写函数必须带身份门 + 审计 */
+const writers = ['support_ticket_reply', 'support_ticket_set_status', 'support_agent_add', 'support_agent_remove'];
+const writerProblems = [];
+for (const name of writers) {
+  const def = fnDefs.find((d) => d.name === name);
+  if (!def) { writerProblems.push(`${name}：没有定义`); continue; }
+  if (!/IF\s+NOT\s+public\.is_(ticket_staff|app_admin)\(\)/i.test(def.body)) {
+    writerProblems.push(`${name}：函数体内没有身份门禁`);
+  }
+  if (!/INSERT\s+INTO\s+public\.admin_actions/i.test(def.body)) {
+    writerProblems.push(`${name}：没有写 admin_actions`);
+  }
+}
+assert(
+  'G8 每个写函数都「先判身份、再写审计」（没有审计的写动作不允许存在）',
+  writerProblems.length === 0,
+  writerProblems.length ? writerProblems.join('；') : `核对了 ${writers.length} 个写函数`
+);
+
+assert(
+  'G9 v22 幂等补列 feedback.replied_at（线上可能没有这列，缺了整页 42703）',
+  /ALTER\s+TABLE\s+public\.feedback\s+ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+replied_at/i.test(v22),
+  'feedback.replied_at 由本脚本幂等补列'
+);
+
+/* 客服角色不许拿到个人信息表：v22 里不该出现对这些表的任何 GRANT */
+const newTablesGranted = [...v22.matchAll(/GRANT\s+([A-Z, ]+)\s+ON\s+TABLE\s+public\.(\w+)\s+TO\s+([\w, ]+)/gi)]
+  .filter(([, , t]) => t === 'orders' || t === 'user_kv' || t === 'llm_events' || t === 'client_errors')
+  .map(([, , t]) => t);
+assert(
+  'G10 v22 不得给任何角色新开 orders / user_kv / llm_events / client_errors 的权限',
+  newTablesGranted.length === 0,
+  newTablesGranted.length ? `出现了：${newTablesGranted.join(', ')}` : '未触碰个人信息表'
+);
+
 /* ═══════════════════ 输出 ═══════════════════ */
 for (const r of rows) {
   console.log(`${r.ok ? 'PASS' : 'FAIL'} ${r.name}${r.detail ? `  — ${r.detail}` : ''}`);
