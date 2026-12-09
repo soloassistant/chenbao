@@ -51,6 +51,8 @@ const TITLE = arg('title');
 const DURATION = Number(arg('duration', 0));
 const EXPECT_MIN = Number(arg('expect-min', 0));
 const DRY_RUN = !!arg('dry-run');
+/** 比对模式：把抽取结果以 `@@PAPER@@<json>` 打到 stdout（不写盘） */
+const EMIT_JSON = !!arg('emit-json');
 if (!KEY || !COMPONENT || !TITLE) {
   console.error('用法：--key <pairs 目录前缀> --component <组件号> --title <标题> [--duration 75] [--expect-min 30] [--dry-run]');
   process.exit(2);
@@ -333,6 +335,27 @@ for (const s of paper.verification.sources) {
 
 if (DRY_RUN) {
   console.log('\n--dry-run：不写盘。--');
+  if (EMIT_JSON) {
+    /* ── 比对模式：把抽取结果吐成 JSON（stdout 最后一行）──
+     * 用途：`.tools/verify-paper-import-reproducible.mjs` 用它把
+     * **源站当前文件重新抽取的结果**与仓库里的 `paperStructures.json` 逐字段比对，
+     * 防止「仓库里的题面与源站漂移」这类静默腐烂。
+     * ⚠️ 只输出**数据**，不输出日志 ⇒ 调用方按最后一个 `@@PAPER@@` 前缀行取。 */
+    const payload = {
+      key,
+      qpUrl,
+      msUrl,
+      title: paper.title,
+      status: verdict.status,
+      totalMarks,
+      questions: paper.questions.map((q) => ({
+        no: q.no, mark: q.mark, kind: q.kind, stem: q.stem, options: q.options, answer: q.answer
+      })),
+      markScheme: paper.markScheme,
+      excluded: excluded.map((q) => ({ no: q.no, reason: q.reason }))
+    };
+    console.log(`@@PAPER@@${JSON.stringify(payload)}`);
+  }
   console.log(JSON.stringify({ qpUrl, key, totalMarks, questions: questions.length, status: verdict.status }, null, 1));
   process.exit(0);
 }

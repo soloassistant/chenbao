@@ -489,6 +489,15 @@ jobs:
         # 零网络、零 python ⇒ 直接进 CI 静态段（抽取器本身在 .tools/lib/caie-mc-extract.mjs）。
         run: npm run verify:caie-import
 
+      - name: 真题入库复现门禁（仓库里的题面 == 重新抽取的那份；离线层）
+        # 仓库里的题面是从 PDF 文本层抽出来的。源站换文件、抽取器改逻辑、卷面改版，
+        # 都会让它**悄悄过期** —— 症状是「站内做的题和卷子对不上」，而所有静态门禁都还是绿的。
+        # 判定逻辑只有一份（.tools/lib/paper-import-check.mjs，纯函数），本门禁直接调用它、
+        # 用构造输入断言行为；「图见原卷第 N 页」这类入库时追加的内容必须被归一化掉。
+        # **零网络、零 python** ⇒ 进 CI 静态段；联网那一层（抓源站 → 重抽 → 比对）
+        # 在 .github/workflows/paper-import.yml 里单独跑。
+        run: npm run verify:paper-import
+
       - name: 真题自托管副本抓取（只从白名单来源取 + 逐份核 sha256）
         # 「站内提供下载」的前提：文件得由我们自己托管（实测两个源站都不给浏览器跨域读，
         # papacambridge 还对浏览器式请求直接 403 ⇒ 前端直连下不到）。
