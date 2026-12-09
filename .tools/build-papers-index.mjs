@@ -57,7 +57,11 @@ const TARGETS = [
   { code: '9696', subjectId: 'geography', name: '地理' },
   { code: '9990', subjectId: 'psychology', name: '心理' },
   { code: '9608', subjectId: 'computer-science', name: '计算机' },
-  { code: '8693', subjectId: 'english-language', name: '英语' },
+  { code: '8693', subjectId: 'english-language-legacy', name: '英语（旧大纲）' },
+  /* 9093 = 2014 年起取代 8693 的现 syllabus（A Level 英语语言）。
+     实测：papacambridge 上 479 个 URL 全部 200/206 + application/pdf + %PDF
+     （probe/out/english-board-probe.json，2026-12-09 复验 596/596 可取）。 */
+  { code: '9093', subjectId: 'english-language', name: '英语' },
   /* IGCSE */
   { code: '0455', subjectId: 'igcse-economics', name: '经济' },
   { code: '0500', subjectId: 'igcse-english-first-language', name: '英语' },

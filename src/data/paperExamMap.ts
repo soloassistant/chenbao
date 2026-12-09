@@ -518,6 +518,11 @@ export const PAPER_EXAM_BINDINGS: Record<string, PaperExamBinding> = {  /* ─�
   'cie/english-language/P1': { examSystem: 'alevel', subject: 'english-language', tags: CAIE_ALEVEL_ENG_ALL },
   'cie/english-language/P2': { examSystem: 'alevel', subject: 'english-language', tags: CAIE_ALEVEL_ENG_ALL },
   'cie/english-language/P3': { examSystem: 'alevel', subject: 'english-language', tags: CAIE_ALEVEL_ENG_ALL },
+  /* 8693 = 2002–2013 的旧 syllabus（A Level 英语语言），2014 起由 9093 取代。
+     闭集是**同一学科**（alevel:english-language）⇒ 用同一组 tags；
+     旧大纲与现大纲的卷面差异不体现在闭集粒度上（闭集只有 5 个 topic）。 */
+  'cie/english-language-legacy/P1': { examSystem: 'alevel', subject: 'english-language', tags: CAIE_ALEVEL_ENG_ALL },
+  'cie/english-language-legacy/P2': { examSystem: 'alevel', subject: 'english-language', tags: CAIE_ALEVEL_ENG_ALL },
   'cie/igcse-economics/P1': { examSystem: 'igcse', subject: 'economics', tags: CAIE_IGCSE_ECON_ALL },
   'cie/igcse-economics/P2': { examSystem: 'igcse', subject: 'economics', tags: CAIE_IGCSE_ECON_ALL },
   'cie/igcse-english-first-language/P1': { examSystem: 'igcse', subject: 'english-first-language', tags: CAIE_IGCSE_EFL_ALL },
