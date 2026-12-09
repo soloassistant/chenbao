@@ -328,7 +328,14 @@ export async function closureTicketInsert(input: { ticketNo: string }): Promise<
     request_type: 'delete_cloud_records'
   });
   if (res.error?.code === '23505') return 'duplicate';
-  return unwrap(res, 'support_tickets insert') !== null ? 'ok' : 'failed';
+  if (res.error) {
+    unwrap(res, 'support_tickets insert');
+    return 'failed';
+  }
+  // insert 不要求返回 representation；data=null 不代表失败。
+  // 旧写法 `unwrap(...) !== null` 会把「行已写入但 data 为空」误报成 failed，
+  // 注销完成页因此显示「工单未提交成功」，用户可能重复提单。
+  return 'ok';
 }
 
 export async function supportTicketInsert(input: SupportTicketInput): Promise<SupportTicketResult> {
