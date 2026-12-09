@@ -335,7 +335,11 @@ assert(
 );
 assert(
   'F8 服务端的业务拒绝必须被如实带回（不能被前端吞成「已发送」）',
-  !!h5Probe.res && !!h5Probe.res.error && h5Probe.res.error.kind === 'invalid-request',
+  /* 2026-12-09（b121a51）：找回密码发码失败时 cloudAuth 只把「账号不存在」这一种
+     400 FAILED_PRECONDITION 归一成 `account-not-found`（登录接口仍不区分），
+     页面据此给出「这个邮箱没注册」而不是「参数不合法」。断言仍然要求
+     **必须回 error 且 kind 精确等于约定值**，只是约定值随这次修正一起变了。 */
+  !!h5Probe.res && !!h5Probe.res.error && h5Probe.res.error.kind === 'account-not-found',
   JSON.stringify(h5Probe.res && h5Probe.res.error)
 );
 

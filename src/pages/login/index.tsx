@@ -85,8 +85,12 @@ type AuthErrKey =
   | 'auth.errSdkUnavailable'
   | 'auth.errNetwork'
   | 'auth.errRateLimited'
-  | 'auth.errInvalidRequest';
-type TranslateFn = (key: AuthErrKey) => string;
+  | 'auth.errInvalidRequest'
+  | 'auth.errGeneric'
+  | 'auth.errAccountNotFoundEmail'
+  | 'auth.errAccountNotFoundPhone'
+  | 'auth.errCodeWrong';
+type TranslateFn = (key: AuthErrKey, params?: Record<string, string | number>) => string;
 
 /**
  * 错误归一（**一处收口**）：`cloudAuth.safeAuth` 在「SDK 根本没加载 / 连不上后端」时
@@ -129,6 +133,44 @@ function sdkDownText(
     default:
       return null;
   }
+}
+
+/**
+ * 「发送重置验证码」失败 → 用户能看懂的一句话。
+ *
+ * 三类必须分开（2026-12-09 实测服务端响应）：
+ *   · 账号不存在 → cloudAuth 已把 400 FAILED_PRECONDITION 归一成 `account-not-found`
+ *     （SDK 原本把 400 一律说成 invalid-request，用户只会看到「参数不合法」）；
+ *   · 发送过于频繁 → 429，sdkDownText 的 rate-limited 文案；
+ *   · 网络断 / 后端不可用 → sdkDownText 的专用文案，不能误导成「你账号有问题」。
+ * 只有以上都不是，才落通用文案。
+ */
+function resetSendErrorText(
+  error: { kind?: string; message?: string } | null | undefined,
+  t: TranslateFn,
+  isEmail: boolean
+): string {
+  const down = sdkDownText(error, t);
+  if (down) return down;
+  if (error && error.kind === 'account-not-found') {
+    return t(isEmail ? 'auth.errAccountNotFoundEmail' : 'auth.errAccountNotFoundPhone');
+  }
+  return t('auth.errGeneric');
+}
+
+/**
+ * 「提交验证码 + 新密码」失败 → 可读文案。
+ * 限流/网络优先（不是用户的码错）；其次识别验证码错误；其余通用。
+ */
+function resetSubmitErrorText(
+  error: { kind?: string; message?: string } | null | undefined,
+  t: TranslateFn
+): string {
+  const down = sdkDownText(error, t);
+  if (down) return down;
+  const msg = error && error.message ? String(error.message) : '';
+  if (/验证码|verification/i.test(msg)) return t('auth.errCodeWrong');
+  return t('auth.errGeneric');
 }
 
 /** 隐私同意的本地留存键。**默认不勾选** —— 未经用户主动同意不得发起任何登录/取码动作。 */
@@ -255,8 +297,13 @@ export default function LoginPage() {
   const [code, setCode] = useState('');
   const [pending, setPending] = useState<PendingOtp | null>(null);
   const [resetTicket, setResetTicket] = useState<{
-    updateUser(input: { nonce: string; password: string }): Promise<{ error: { message?: string } | null }>;
+    updateUser(input: {
+      nonce: string;
+      password: string;
+    }): Promise<{ error: { kind?: string; message?: string } | null }>;
   } | null>(null);
+  /** 已发送的通道：决定「验证码从哪来」的文案（邮件/短信）。 */
+  const [resetChannel, setResetChannel] = useState<'email' | 'phone'>('email');
   const { resolved } = useThemeMode();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -604,6 +651,7 @@ export default function LoginPage() {
 
   const startReset = async () => {
     if (busy) return;
+    if (!requirePrivacy()) return;
     if (!ensureAccount()) return;
     /* 2026-12-10 补齐：找回密码也是**发码入口**（手机号走 POST /v1/verification
      * usage=PASSWORD_RESET 发短信；邮箱走 resetPasswordForEmail 发邮件），
@@ -618,21 +666,29 @@ export default function LoginPage() {
     setBusy(true);
     // 按**用户实际输入的标识**分流：账号框允许邮箱后，channel 恒为 phone，
     // 再用 channel 判断会把邮箱地址拼成 +86 号码去发短信。
-    const res = accountIsEmail()
-      ? await requestPasswordReset(account.trim())
-      : await requestPasswordResetByPhone(buildPhoneE164(dialCode, account));
+    const isEmail = accountIsEmail();
+    const target = isEmail ? account.trim() : buildPhoneE164(dialCode, account);
+    const res = isEmail
+      ? await requestPasswordReset(target)
+      : await requestPasswordResetByPhone(target);
     setBusy(false);
     if (res.error) {
-      setError(sdkDownText(res.error, t) || t('auth.errGeneric'));
+      setError(resetSendErrorText(res.error, t, isEmail));
       return;
     }
     setResetTicket({ updateUser: res.data.updateUser });
+    setResetChannel(isEmail ? 'email' : 'phone');
+    setCode('');
     setCountdown(RESEND_SECONDS);
-    setNotice(t('auth.forgotSent'));
+    setNotice(t(isEmail ? 'auth.forgotSentEmail' : 'auth.forgotSentSms', { target }));
   };
 
   const submitReset = async () => {
     if (busy || !resetTicket) return;
+    if (!code.trim()) {
+      setError(t('auth.errCodeNeeded'));
+      return;
+    }
     if (password.length < 8) {
       setError(t('auth.errPassword'));
       return;
@@ -642,13 +698,18 @@ export default function LoginPage() {
     const res = await resetTicket.updateUser({ nonce: code.trim(), password });
     setBusy(false);
     if (res.error) {
-      setError(sdkDownText(res.error, t) || t('auth.errGeneric'));
+      setError(resetSubmitErrorText(res.error, t));
       return;
     }
-    // 重置成功后 SDK 会直接建立会话；再取一次确认，取不到就回登录页（不放行）
-    const s = await getSession();
-    if (s) goToApp();
-    else setError(t('auth.errGeneric'));
+    // 重置成功后 SDK 会直接建立会话。按产品口径回到登录页，让用户亲手用新密码登录一次
+    // （自动放行会掩盖「密码其实没设上」这类问题）。signOut 内部已 catch，不会 reject。
+    await signOut();
+    setResetTicket(null);
+    setCode('');
+    setPassword('');
+    setCountdown(0);
+    setTab('password');
+    setNotice(t('auth.resetDone'));
   };
 
   /** 进入应用：switchTab 跳首个 tab（登录页不是 tab 页，不能留在导航栈里） */
@@ -877,14 +938,23 @@ export default function LoginPage() {
           ))}
         </View>
 
+        {/* 忘记密码：入口说明按「当前输入的是邮箱还是手机号」切换。
+            平台邮件模板只有 6 位验证码、没有链接（2026-12-09 实测），
+            所以本页就是用户收到码之后的「设置新密码」页。 */}
+        {tab === 'forgot' ? (
+          <Text className={styles.hint}>
+            {accountIsEmail() ? t('auth.forgotIntroEmail') : t('auth.forgotIntroPhone')}
+          </Text>
+        ) : null}
+
         <View className={styles.field}>
-          <Text className={styles.label}>{channel === 'phone' ? t('auth.phone') : t('auth.email')}</Text>
+          <Text className={styles.label}>{accountIsEmail() ? t('auth.email') : t('auth.phone')}</Text>
           {channel === 'phone' ? (
             // 区号按钮 + 本地号码输入。两者分在两个字段里存，提交时才拼 E.164。
             <View className={styles.phoneRow}>
               <View
                 className={styles.dialBtn}
-                style={accountIsEmail() ? { display: 'none' } : undefined}
+                style={accountIsEmail() || (tab === 'forgot' && !!resetTicket) ? { display: 'none' } : undefined}
                 onClick={() => setDialPickerOpen(true)}
               >
                 <Text className={styles.dialText}>{`+${dialCode}`}</Text>
@@ -895,6 +965,9 @@ export default function LoginPage() {
                 type='text'
                 value={account}
                 maxlength={64}
+                // 发码后锁住账号：改账号会让「已发到 A 的码」被用户当作 B 的码填进来。
+                // 要换账号就切页签（switchTab 会作废 challenge）。
+                disabled={tab === 'forgot' && !!resetTicket}
                 // 大陆用户看到「11 位手机号」最直观；其他国家只能提示「不含区号」，
                 // 否则用户会把 +852 再输一遍（区号已经由左侧按钮提供）。
                 placeholder={dialCode === '86' ? t('auth.phonePlaceholder') : t('auth.phoneIntlPlaceholder')}
@@ -1004,9 +1077,21 @@ export default function LoginPage() {
                 className={`${styles.input} ${styles.codeInput}`}
                 type='number'
                 value={code}
-                placeholder={t(channel === 'phone' ? 'auth.smsCodePlaceholder' : 'auth.codePlaceholder')}
+                placeholder={t(resetChannel === 'email' ? 'auth.codePlaceholder' : 'auth.smsCodePlaceholder')}
                 onInput={(e) => setCode(String(e.detail.value || ''))}
               />
+              {/* 重发：倒计时结束前只显示剩余时间，不响应点击（避免空点）。
+                  重发会生成新的 verification_id，旧码随之作废 —— startReset 里会清空输入。 */}
+              <View
+                className={styles.forgotPhoneRow}
+                onClick={countdown > 0 ? undefined : () => void startReset()}
+              >
+                <Text className={styles.forgotPhoneText}>
+                  {countdown > 0
+                    ? t('auth.forgotResendIn', { s: String(countdown) })
+                    : t('auth.forgotResendNow')}
+                </Text>
+              </View>
             </View>
             <View className={styles.field}>
               <Text className={styles.label}>{t('auth.newPassword')}</Text>
@@ -1017,16 +1102,26 @@ export default function LoginPage() {
                 placeholder={t('auth.passwordPlaceholder')}
                 onInput={(e) => setPassword(String(e.detail.value || ''))}
               />
+              <Text className={styles.hint}>{t('auth.resetRule')}</Text>
             </View>
           </React.Fragment>
         ) : null}
 
         {notice ? <Text className={styles.notice}>{notice}</Text> : null}
         {/* 用户报「收不到验证码」时，最常见的原因就是进了垃圾箱或地址/号码写错 —— 直接给排查方向 */}
-        {notice && (tab === 'otp' || tab === 'signup' || (tab === 'forgot' && channel === 'phone')) ? (
+        {notice && (tab === 'otp' || tab === 'signup') ? (
           <Text className={styles.hint}>{channel === 'phone' ? t('auth.smsSentHint') : t('auth.otpSentHint')}</Text>
         ) : null}
+        {notice && tab === 'forgot' ? (
+          <Text className={styles.hint}>
+            {resetChannel === 'email' ? t('auth.forgotMailHint') : t('auth.smsSentHint')}
+          </Text>
+        ) : null}
         {error ? <Text className={styles.error}>{error}</Text> : null}
+        {/* 没绑邮箱的手机号账号的明路：不能只给「发邮件」一条，否则这类用户会卡死在这里。 */}
+        {tab === 'forgot' ? (
+          <Text className={styles.hint}>{t('auth.forgotNoEmail')}</Text>
+        ) : null}
 
         {/* 个保法「明示同意」：默认未勾选（☐），且未勾选时提交会被 requirePrivacy 拦下。
             整块可点，扩大勾选热区 —— 移动端小对勾很难点准。 */}
@@ -1055,7 +1150,7 @@ export default function LoginPage() {
         <View
           className={`${styles.submit} ${busy || !privacyOk ? styles.btnDisabled : ''}`}
           onClick={handleSubmit}
-          {...pressableProps(t(tab === 'signup' ? 'auth.signup' : tab === 'forgot' ? (resetTicket ? 'auth.resetSubmit' : 'auth.sendCode') : 'auth.login'))}
+          {...pressableProps(t(tab === 'signup' ? 'auth.signup' : tab === 'forgot' ? (resetTicket ? 'auth.resetSubmit' : accountIsEmail() ? 'auth.forgotSendEmail' : 'auth.forgotSendSms') : 'auth.login'))}
         >
           <Text className={styles.submitText}>
             {t(
@@ -1067,7 +1162,9 @@ export default function LoginPage() {
                     ? 'auth.signup'
                     : resetTicket
                       ? 'auth.resetSubmit'
-                      : 'auth.sendCode'
+                      : accountIsEmail()
+                        ? 'auth.forgotSendEmail'
+                        : 'auth.forgotSendSms'
             )}
           </Text>
         </View>

@@ -517,10 +517,31 @@ const NOOP_UPDATE_USER = {
   })
 };
 
-export function requestPasswordReset(
+/**
+ * 找回密码「发码」失败的错误归一（**一处收口**）。
+ *
+ * 服务端对未注册的邮箱/手机号返回 400 `FAILED_PRECONDITION` + 「账号不存在」，
+ * 但 SDK 的 errorKind 把 400 一律归一成 `invalid-request`（见 src/assets/wb-sdk.js 的
+ * `errorKind`）—— 页面只能显示「参数或状态不合法」，用户会以为系统坏了，
+ * 然后一直等一封永远不会到的邮件（2026-12-09 实测服务端原文：账号不存在）。
+ * 这里只补这一种语义，其余 kind 原样透传（429 限流、网络、后端不可用由页面另行分流）。
+ *
+ * ⚠️ 这是**有意暴露账号是否存在**：找回密码场景下，让用户知道「这个地址没注册」
+ *    比反枚举更重要；登录接口仍保持不区分（见 login/index.tsx 的 submitPassword 注释）。
+ */
+function normalizeResetSend<T>(resp: AuthResp<T>): AuthResp<T> {
+  const message = resp.error && resp.error.message ? String(resp.error.message) : '';
+  if (resp.error && message.includes('账号不存在')) {
+    return { data: resp.data, error: { ...resp.error, kind: 'account-not-found' } };
+  }
+  return resp;
+}
+
+export async function requestPasswordReset(
   email: string
 ): Promise<AuthResp<{ updateUser(input: { nonce: string; password: string }): Promise<AuthResp<CloudSession>> }>> {
-  return safeAuth((c) => c.auth.resetPasswordForEmail(email), NOOP_UPDATE_USER);
+  const res = await safeAuth((c) => c.auth.resetPasswordForEmail(email), NOOP_UPDATE_USER);
+  return normalizeResetSend(res);
 }
 
 /* ============================================================
@@ -632,7 +653,7 @@ export async function requestPasswordResetByPhone(
     usage: 'PASSWORD_RESET',
     target: 'USER'
   });
-  if (sent.error) return { data: NOOP_UPDATE_USER, error: sent.error };
+  if (sent.error) return normalizeResetSend({ data: NOOP_UPDATE_USER, error: sent.error });
   const verificationId = sent.data && sent.data.verification_id;
   if (!verificationId) {
     return { data: NOOP_UPDATE_USER, error: { kind: 'unknown', message: '服务端未返回 verification_id' } };
