@@ -2305,6 +2305,11 @@ const zh = {
   /* 点条目要真的打开对应内容（2026-12-09 旅程审计 P2-7）；没有去向时也要说清 */
   'notify.noTarget': '这条通知没有可打开的页面',
   'notify.openFailed': '打开失败，请稍后重试',
+  'bookLibrary.title': '图书库',
+  'bookLibrary.desc': '按索书号排列书目，并标出作者、分类与馆藏状态。',
+  'bookLibrary.emptyTitle': '还没有书目',
+  'bookLibrary.emptyHint': '书目与馆藏状态会列在这里。',
+  'bookLibrary.entryHint': '书目与馆藏',
   'sync.key.user-avatar': '头像',
 
   /* ---- 行情与测算（2026-10-28，pages/trade，模拟行情）----

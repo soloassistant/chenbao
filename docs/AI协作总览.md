@@ -144,7 +144,7 @@
 | 间距 | **4px 网格** | `design/morning-brief/pages/design-system.css` 文件头 |
 | 卡片高度档 | **56 / 64 / 112 / 152**：56 行高、64 收件箱/底栏、112 任务卡、152 任务进度卡 | `design/morning-brief/colors_and_type.css` 的 `--chenbao-height-*` |
 | 数字唯一真源 | 页数 / 断言 / 变异 / 密度数字一律从 **`gateManifest` + 实测采集**派生；文档不手抄 | `report/ia-target.json → gateManifest`；`probe/cap/data/*` |
-| 页数口径 | 按 `flowMap` 导航页计：31 路由剔除 `learnPlacement` = 真实基线 30；目标 28（重判后 26，待回写） | `report/ia-target.json → budget.pageCount`；`review/28页重判…` |
+| 页数口径 | 按 `flowMap` 导航页计：32 路由剔除 `learnPlacement` 与预留页 `bookLibrary` = 真实基线 30；判定目标 26（预留页不计预算） | `report/ia-target.json → budget.pageCount`；`review/28页重判…` |
 | 密度判定 | 首屏 chars / clickables；「点击后不改变路由」的控件（日历日期格、城市 chip）按内容计，不按导航入口计 | `report/ia-target.json → budget.applicability`；`review/密度超标收敛方案…` §2.3 |
 
 ---

@@ -46,7 +46,8 @@
    "mockExam",
    "mockExamResult",
    "sport",
-   "notify"
+   "notify",
+   "bookLibrary"
   ]
  },
  "pages": [
@@ -3730,6 +3731,17 @@
       "sel": "back"
      }
     ]
+   }
+  },
+  {
+   "page": "bookLibrary",
+   "source": "fixture/demo",
+   "note": "尚未真实采集；预留空态页，仅登记页集合（内容接入后重采）",
+   "metrics": {
+    "firstScreen": {
+     "clickables": 0
+    },
+    "clickables": []
    }
   }
  ]

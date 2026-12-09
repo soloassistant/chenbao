@@ -2207,6 +2207,11 @@ export const en: Record<LangKey, string> = {
   'notify.briefingDescEmpty': 'No events today; the briefing is updated',
   'notify.noTarget': 'This notification has nothing to open',
   'notify.openFailed': 'Could not open it — please try again',
+  'bookLibrary.title': 'Book library',
+  'bookLibrary.desc': 'Catalog entries arranged by call number, with author, class and holding status.',
+  'bookLibrary.emptyTitle': 'No entries yet',
+  'bookLibrary.emptyHint': 'Entries and holding status will be listed here.',
+  'bookLibrary.entryHint': 'Catalog & holdings',
   'sync.key.user-avatar': 'Avatar',
 
   /* ---- Market & calculators (2026-10-28, pages/trade; gold spot may be live, rest simulated) ---- */

@@ -15,7 +15,7 @@ const coveragePath = 'docs/ia-coverage.json';
 const appConfigPath = 'src/app.config.ts';
 const mirrorPath = process.env.IA_MIRROR || process.argv[2] || '';
 
-// ── 覆盖口径（31 路由）：与 app.config.ts 实际注册集合比对，独立于 26 页判定真源 ──
+// ── 覆盖口径（= app.config.ts 实际注册路由数）：与注册集合比对，独立于 26 页判定真源 ──
 const covDiffs = [];
 if (!fs.existsSync(coveragePath)) {
   covDiffs.push(`覆盖基线不存在: ${coveragePath}`);
@@ -32,11 +32,11 @@ if (!fs.existsSync(coveragePath)) {
   if (extra.length) covDiffs.push(`覆盖基线有而 app.config.ts 无: ${extra.join(', ')}`);
 }
 if (covDiffs.length) {
-  console.error(`DRIFT(覆盖): ${covDiffs.length} 处不一致（31 路由口径）`);
+  console.error(`DRIFT(覆盖): ${covDiffs.length} 处不一致（路由口径）`);
   for (const d of covDiffs) console.error('  - ' + d);
   process.exit(1);
 }
-console.log('OK(覆盖): 31 路由与 src/app.config.ts 一致');
+console.log('OK(覆盖): 覆盖基线与 src/app.config.ts 的注册路由一致');
 
 if (!mirrorPath) {
   console.log('SKIP: 未提供 IA_MIRROR（工作区镜像路径）；26 页判定镜像检查未执行');

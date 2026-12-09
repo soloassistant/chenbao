@@ -72,7 +72,11 @@ export default defineAppConfig({
     // 用单页内的视图切换实现，不拆路由 —— 它们是"同一条记录的四个视角"。
     'pages/sport/index',
     // 2026-10-28：通知中心（设计稿 p17），只展示真实发生过的事件
-    'pages/notify/index'
+    'pages/notify/index',
+    // 图书库接入预留（2026-12-09）：路由始终注册，但不是 tabBar；「我的」页入口由
+    // src/config/bookLibrary.ts 的 BOOK_LIBRARY_ENTRY_ENABLED 控制（默认 false）。
+    // 数据层见 src/services/bookLibrary.ts（当前返回空数组，不迁数据）。
+    'pages/bookLibrary/index'
   ],
   // 定位权限（weapp 生效，H5 忽略）：晨报天气城市自动定位 + 运动轨迹记录
   // ⚠️ 文案必须与 location.ts / sportLocation.ts 的真实行为一致（2026-10-12 合规修正）：

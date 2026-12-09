@@ -22,9 +22,9 @@
  * 口径（2026-12-06 合并定稿，两个数分开存、分开报）：
  *   · **判定基线**：`docs/ia-target.json` 的 26 页目标（budget.pageCount === pages.length），
  *     只对有可见首屏的页面判预算；
- *   · **覆盖基线**：`docs/ia-coverage.json` 的 31 个实际路由（= src/app.config.ts），
+ *   · **覆盖基线**：`docs/ia-coverage.json` 的全部实际路由（= src/app.config.ts 注册数），
  *     用于断言「路由 / 采集 / 页面集合」不漂移，不参与预算判定。
- *   两者刻意分文件：把 31 塞回 ia-target 会让重定向壳被迫记假基线或永久例外。
+ *   两者刻意分文件：把全部路由塞回 ia-target 会让重定向壳被迫记假基线或永久例外。
  *
  * 约定：默认路径由脚本自身位置推导，不依赖 cwd；环境变量 IA_TARGET_FILE / PAGE_DENSITY_IA 可覆盖。
  *      出现 --capture 但取不到有效路径、或路径不存在/不是数组，一律 exit 2（不静默跳过）。
@@ -404,11 +404,11 @@ function readIa() {
 }
 
 /**
- * 覆盖基线（独立文件 `docs/ia-coverage.json`）：31 = src/app.config.ts 实际路由。
+ * 覆盖基线（独立文件 `docs/ia-coverage.json`）：= src/app.config.ts 实际路由数。
  *
- * 为什么不并进 ia-target：判定基线只有 26 个「有可见首屏」的目标页；把 31 塞进同一份
+ * 为什么不并进 ia-target：判定基线只有 26 个「有可见首屏」的目标页；把全部路由塞进同一份
  * pages[] 会逼着 5 个重定向壳 + learnPlacement 记假基线或永久例外。两个口径必须分开存。
- * 这里只做结构断言：31 条路由、每条都有 route；非目标路由必须显式登记 kind/why。
+ * 这里只做结构断言：路由数与 app.config.ts 一致、每条都有 route；非目标路由必须显式登记 kind/why。
  */
 function readCoverage() {
   if (!fs.existsSync(DEFAULT_COVERAGE)) {
@@ -581,7 +581,7 @@ if (opts.selfTest) {
 const result = evaluate(ia);
 printReport(ia, result);
 // 覆盖口径独立读、独立报：不塞进 ia-target 的任何字段。
-// 只在跑仓库真源时校验；显式传自定义 ia-target（自测/变异夹具）时跳过 —— 夹具路由本就不在 31 路由里。
+// 只在跑仓库真源时校验；显式传自定义 ia-target（自测/变异夹具）时跳过 —— 夹具路由本就不在实际路由里。
 const coverageResult = opts.ia
   ? { failures: [], targetCount: (ia.pages || []).length, routeCount: 0, nonTarget: 0, targetNotRouted: [], skipped: true }
   : checkCoverage(ia, readCoverage(), capturePath ? readCapture() : null);

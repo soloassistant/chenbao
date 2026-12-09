@@ -32,6 +32,8 @@ import { pressableProps } from '@/utils/a11y';
 import { guardUserText } from '@/utils/userTextGuard';
 import { AVATAR_CLOUD_PREFIX, deleteAvatar, resolveAvatarUrl, uploadAvatar } from '@/services/cloudStorage';
 import { SXM_ENTRY_URL } from '@/config/partners';
+// 图书库接入预留（2026-12-09）：入口是否渲染由开关决定，默认关闭（线上看不到）。
+import { BOOK_LIBRARY_ENTRY_ENABLED, BOOK_LIBRARY_ROUTE } from '@/config/bookLibrary';
 import { fromNow, dayKey } from '@/utils/date';
 import { getActivityLogs } from '@/utils/activityLog';
 import type { ActivityLogItem } from '@/utils/activityLog';
@@ -1154,6 +1156,13 @@ function MinePage() {
     });
   };
 
+  /** 图书库（接入预留）：入口只在 BOOK_LIBRARY_ENTRY_ENABLED 为 true 时渲染。 */
+  const handleOpenBookLibrary = () => {
+    Taro.navigateTo({ url: BOOK_LIBRARY_ROUTE }).catch((err) => {
+      console.error('[MinePage] open book library failed:', err);
+    });
+  };
+
   const renderRow = (label: string, valueNode: React.ReactNode, onClick?: () => void) => (
     <View className={styles.row} onClick={onClick}>
       <Text className={styles.rowLabel}>{label}</Text>
@@ -1423,6 +1432,22 @@ function MinePage() {
           </View>
         </View>
       </View>
+
+      {/* ===== 图书库（接入预留，2026-12-09）=====
+          开关 BOOK_LIBRARY_ENTRY_ENABLED 默认 false ⇒ 线上不渲染这张卡；
+          改成 true 才出现入口，点击进 pages/bookLibrary/index。
+          与上面的 AI 助手卡同形同级：一行标题 + 右侧提示 + 箭头。 */}
+      {BOOK_LIBRARY_ENTRY_ENABLED ? (
+        <View className={styles.card} onClick={handleOpenBookLibrary}>
+          <View className={styles.row}>
+            <Text className={styles.rowLabel}>{t('bookLibrary.title')}</Text>
+            <View className={styles.rowValue}>
+              <Text className={styles.valueHint}>{t('bookLibrary.entryHint')}</Text>
+              <Text className={styles.arrow}>›</Text>
+            </View>
+          </View>
+        </View>
+      ) : null}
 
       <Text className={styles.groupLabel}>{t('mine.groupSettings')}</Text>
 

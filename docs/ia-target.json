@@ -2,11 +2,11 @@
   "_meta": {
     "role": "density gate fixture — repo-derived, single source for CI",
     "source": [
-      "src/app.config.ts（31 路由）",
+      "src/app.config.ts（32 路由）",
       ".tools/fixtures/density-capture-390x844.json（可点数；仅 inbox/trade/ledger/prefs 为 2026-12-06 真实采集，其余为历史夹具）",
       ".tools/fixtures/density-snapshot-390x844.json（块快照）"
     ],
-    "derivation": "目标 26 页 = 真实基线 30（31 路由剔除不在 flowMap 的 learnPlacement）− 5 个合并壳（papers/questionBankMistakes/questionBankAnswer/questionBankImport/mockExamResult）− practice + allFeatures；usage→membership、blocklist→prefs 并回，不占页数。深度 {0:5,1:20,2:1}（等价 {0:5,1:20,2:1,3:0}）。",
+    "derivation": "目标 26 页 = 真实基线 30（32 路由剔除不在 flowMap 的 learnPlacement 与预留页 bookLibrary）− 5 个合并壳（papers/questionBankMistakes/questionBankAnswer/questionBankImport/mockExamResult）− practice + allFeatures；usage→membership、blocklist→prefs 并回，不占页数。深度 {0:5,1:20,2:1}（等价 {0:5,1:20,2:1,3:0}）。",
     "generatedAt": "2026-12-05",
     "captureProvenance": {
       "realPages": ["inbox", "ledger", "prefs", "trade"],
