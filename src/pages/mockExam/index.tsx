@@ -23,12 +23,21 @@ import { View, Text, Input, Textarea } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import classnames from 'classnames';
 import { useT } from '@/store/language';
+import type { LangKey } from '@/store/language';
 import { brandVars, useThemeStore, useThemeMode, themeModeClass } from '@/store/theme';
 import { loadQuestionBank } from '@/data/questionBankQuery';
 import { createQuestionBankRepo } from '@/data/questionBankRepo';
 import { generateQuestions } from '@/services/paperGen';
 import { appStorage } from '@/utils/appStorage';
-import { buildMockExam, saveMockExamSession, type MockExamPlan } from '@/data/mockExam';
+import {
+  buildMockExam,
+  countMockExamCandidates,
+  mockExamDurationMin,
+  saveMockExamSession,
+  MOCK_EXAM_COUNT_OPTIONS,
+  MOCK_EXAM_DEFAULT_COUNT,
+  type MockExamPlan
+} from '@/data/mockExam';
 import {
   buildPaperQuestionViews,
   getPaperDurationMin,
@@ -44,12 +53,14 @@ import {
 } from '@/services/paperExam';
 import { gradeWrittenWithAi, type AiGradeQuestion } from '@/services/paperAiGrading';
 import type { Board, ExamSystem, Level, Question } from '@/types/questionBank';
+import { EXAM_SYSTEMS, SYLLABUS_TOPICS } from '@/types/questionBank';
 import type { UserResponse } from '@/utils/questionBankGrading';
 import { pressableProps } from '@/utils/a11y';
 import { openExternalPage } from '@/utils/externalLink';
 import { MockExamResultView } from '@/pages/mockExamResult';
 import FlowNextSteps from '@/components/FlowNextSteps';
 import styles from '@/pages/questionBank/shared.module.scss';
+import setupStyles from './index.module.scss';
 
 function readParams(): Record<string, string> {
   const router = Taro.getCurrentInstance().router;
@@ -59,6 +70,50 @@ function readParams(): Record<string, string> {
 /** 填空题的空位数 = 标准答案数组长度（一空一项）；答案缺失时至少 1 空。 */
 function fillBlankCount(q: Question): number {
   return Array.isArray(q.answerKey) ? Math.max(1, q.answerKey.length) : 1;
+}
+
+/* ---------------- 组卷页的可选项（全部来自本地题库，不猜） ---------------- */
+
+/** 题库里真的有题的体系，按 EXAM_SYSTEMS 的固定顺序排 */
+function systemsOf(bank: Question[]): ExamSystem[] {
+  const has = new Set(bank.map((q) => q.examSystem));
+  return EXAM_SYSTEMS.filter((s) => has.has(s));
+}
+
+/** 某体系下真的有题的学科：题多的排前面（缺省就要选能开考的那个），同题量按名称 */
+function subjectsOf(bank: Question[], sys: ExamSystem): string[] {
+  const present = [...new Set(bank.filter((q) => q.examSystem === sys).map((q) => q.subject))];
+  const countOf = (sub: string) => bank.filter((q) => q.examSystem === sys && q.subject === sub).length;
+  return present.sort((a, b) => countOf(b) - countOf(a) || a.localeCompare(b, 'zh-Hans-CN'));
+}
+
+/**
+ * 某体系·学科的考点全集。
+ * 先用大纲闭集（题库录入时已按闭集校验），闭集缺失/为空时退回题库里真实出现过的 tag ——
+ * 组卷引擎按 tag 分桶，传空数组会组出 0 题的「假成功」，所以这里必须给出非空集合。
+ */
+function tagsOfSubject(bank: Question[], sys: ExamSystem, subj: string): string[] {
+  const closed = SYLLABUS_TOPICS[`${sys}:${subj}`] || [];
+  if (closed.length) return [...closed];
+  return [...new Set(bank.filter((q) => q.examSystem === sys && q.subject === subj).flatMap((q) => q.knowledgeTags))];
+}
+
+/** 缺省体系：入口给的体系真的有题就用它，否则取题量最多的体系 */
+function pickSystem(bank: Question[], preferred: ExamSystem): ExamSystem {
+  const systems = systemsOf(bank);
+  if (!systems.length) return preferred;
+  if (systems.includes(preferred)) return preferred;
+  const countOf = (s: ExamSystem) => bank.filter((q) => q.examSystem === s).length;
+  return systems.slice().sort((a, b) => countOf(b) - countOf(a))[0];
+}
+
+/** 缺省学科：入口给的学科真的有题就用它，否则取该体系下题量最多的学科 */
+function pickSubject(bank: Question[], sys: ExamSystem, preferred: string): string {
+  const subjects = subjectsOf(bank, sys);
+  if (!subjects.length) return '';
+  if (preferred && subjects.includes(preferred)) return preferred;
+  const countOf = (sub: string) => bank.filter((q) => q.examSystem === sys && q.subject === sub).length;
+  return subjects.slice().sort((a, b) => countOf(b) - countOf(a))[0];
 }
 
 export default function MockExamPage() {
@@ -79,13 +134,27 @@ export default function MockExamPage() {
   const tags = useMemo(() => tagsKey.split('|').filter(Boolean), [tagsKey]);
   const title = decodeURIComponent(params.title || '');
 
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error' | 'paper'>('loading');
+  const [status, setStatus] = useState<'loading' | 'setup' | 'ready' | 'error' | 'paper'>('loading');
   const [errText, setErrText] = useState('');
   const [plan, setPlan] = useState<MockExamPlan | null>(null);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [responses, setResponses] = useState<Record<string, UserResponse>>({});
   const [idx, setIdx] = useState(0);
   const [left, setLeft] = useState(0);
+  /* ---------------- 组卷（2026-12-09 补） ----------------
+   * 改前：点「模拟考场」带着上一次的考点直接开考，题不够也照开 —— 审计实测进了
+   * 「10 分钟 / 1 道题」的考试，页面自己写「目标 20 题，少 19 题」；不带参数则是
+   * 「无法开始模拟考试」死路。现在开考前先组卷：范围（体系/学科/本卷考点）+ 题量，
+   * 题量不足当场阻断并说明，时长按实际入卷题量算。 */
+  const [bank, setBank] = useState<Question[]>([]);
+  const [scopeSystem, setScopeSystem] = useState<ExamSystem>(examSystem);
+  const [scopeSubject, setScopeSubject] = useState<string>(subject);
+  /** 考「整科」还是只考带进来的「本卷考点」；只有 qp/tags 入口才提供后者 */
+  const [scopeMode, setScopeMode] = useState<'paper' | 'subject'>('subject');
+  const [targetCount, setTargetCount] = useState<number>(MOCK_EXAM_DEFAULT_COUNT);
+  /** 组卷页的可见失败原因（范围不够 / 组卷失败）——不静默失败 */
+  const [setupMsg, setSetupMsg] = useState('');
+  const didInitScope = useRef(false);
   /* AI 出题（2026-11-16）：空题库时的出路。生成的题直接写进本地题库，
    * 用户之后在「我的题库」里也能看到、能编辑、能复用。 */
   const [genState, setGenState] = useState<'idle' | 'busy' | 'fail'>('idle');
@@ -184,19 +253,108 @@ export default function MockExamPage() {
       setStatus('error');
       return;
     }
-    const p = buildMockExam(res.questions, { title, examSystem, subject, tags });
-    if (!p) {
-      setErrText(t('mock.noQuestions'));
-      setStatus('error');
+    setBank(res.questions);
+    /* 默认范围只在第一次进来时定：AI 出题后 reloadKey 让本 effect 重跑，
+     * 不能把用户已经选好的体系/学科/题量重置回入口参数。 */
+    if (!didInitScope.current) {
+      didInitScope.current = true;
+      /* 缺省范围要选「真的有题且题最多」的那一个：
+       * 入口没带参数时如果随手选到只有 1 题的学科，用户一进来就撞上「题量不足」，
+       * 看起来像功能坏了 —— 这也是旧版直接组出 1 题卷的成因之一。 */
+      const sys = pickSystem(res.questions, examSystem);
+      const subj = pickSubject(res.questions, sys, subject);
+      setScopeSystem(sys);
+      setScopeSubject(subj);
+      /* 只有入口真的带了「本卷考点」、且这些考点在题库里能命中时才默认「只考本卷」；
+       * 否则默认整科 —— 否则用户一进来就是「1 题」的窄范围，等于重演旧缺陷。 */
+      const paperHit = tags.length > 0 && res.questions.some(
+        (q) => q.examSystem === sys && q.subject === subj && q.knowledgeTags.some((tag) => tags.includes(tag))
+      );
+      setScopeMode(paperHit ? 'paper' : 'subject');
+    }
+    setStatus('setup');
+  }, [examSystem, subject, tags, tagsKey, title, t, reloadKey, isResultView]);
+
+  /* ---------------- 组卷页派生值 ---------------- */
+  const systems = useMemo(() => systemsOf(bank), [bank]);
+  const subjects = useMemo(() => subjectsOf(bank, scopeSystem), [bank, scopeSystem]);
+  const subjectTags = useMemo(() => tagsOfSubject(bank, scopeSystem, scopeSubject), [bank, scopeSystem, scopeSubject]);
+  const paperTagsUsable = useMemo(
+    () =>
+      tags.length > 0 &&
+      bank.some(
+        (q) => q.examSystem === scopeSystem && q.subject === scopeSubject && q.knowledgeTags.some((tag) => tags.includes(tag))
+      ),
+    [bank, scopeSystem, scopeSubject, tags]
+  );
+  /** 实际参与组卷的考点：本卷考点 或 整科大纲考点 */
+  const scopeTags = useMemo(
+    () => (scopeMode === 'paper' && paperTagsUsable ? tags : subjectTags),
+    [scopeMode, paperTagsUsable, tags, subjectTags]
+  );
+  const available = useMemo(
+    () => countMockExamCandidates(bank, { examSystem: scopeSystem, subject: scopeSubject, tags: scopeTags }),
+    [bank, scopeSystem, scopeSubject, scopeTags]
+  );
+  /** 只考本卷考点时的可用题数（组卷页两个范围选项各自显示真实数量） */
+  const paperAvailable = useMemo(
+    () => (paperTagsUsable ? countMockExamCandidates(bank, { examSystem: scopeSystem, subject: scopeSubject, tags }) : 0),
+    [bank, scopeSystem, scopeSubject, tags, paperTagsUsable]
+  );
+  /** 整科范围的可用题数（与「本卷考点」并列给用户看，方便判断该不该放宽） */
+  const subjectAvailable = useMemo(
+    () => countMockExamCandidates(bank, { examSystem: scopeSystem, subject: scopeSubject, tags: subjectTags }),
+    [bank, scopeSystem, scopeSubject, subjectTags]
+  );
+  const minCount = MOCK_EXAM_COUNT_OPTIONS[0];
+  const countFeasible = available >= minCount;
+  /* 换范围后原题量可能装不下：自动收到「该范围能选的最大一档」，
+   * 让「选的题量」始终是能开的，而不是让用户对着灰按钮猜原因。 */
+  useEffect(() => {
+    if (!countFeasible) return;
+    if (targetCount <= available) return;
+    const feasible = MOCK_EXAM_COUNT_OPTIONS.filter((n) => n <= available);
+    setTargetCount(feasible.length ? feasible[feasible.length - 1] : minCount);
+  }, [available, countFeasible, targetCount, minCount]);
+
+  const scopeTitle = useMemo(() => {
+    if (title) return title;
+    const sysLabel = t(`qb.system.${scopeSystem}` as LangKey);
+    return scopeSubject ? `${sysLabel} · ${scopeSubject}` : sysLabel;
+  }, [title, scopeSystem, scopeSubject, t]);
+
+  const startExam = useCallback(() => {
+    if (!countFeasible || available < targetCount) {
+      setSetupMsg(t('mock.setupShortage', { n: available, want: targetCount }));
       return;
     }
-    const byId = new Map(res.questions.map((q) => [q.id, q]));
+    const p = buildMockExam(bank, {
+      title: scopeTitle,
+      examSystem: scopeSystem,
+      subject: scopeSubject,
+      tags: scopeTags,
+      targetCount
+    });
+    if (!p) {
+      setSetupMsg(t('mock.noQuestions'));
+      return;
+    }
+    const byId = new Map(bank.map((q) => [q.id, q]));
     const qs = p.questionIds.map((id) => byId.get(id)).filter(Boolean) as Question[];
+    if (!qs.length) {
+      setSetupMsg(t('mock.noQuestions'));
+      return;
+    }
+    responsesRef.current = {};
+    setResponses({});
+    setIdx(0);
     setPlan(p);
     setQuestions(qs);
+    startedAt.current = Date.now();
     setLeft(p.durationMin * 60);
+    setSetupMsg('');
     setStatus('ready');
-  }, [examSystem, subject, tags, tagsKey, title, t, reloadKey, isResultView]);
+  }, [available, bank, countFeasible, scopeSubject, scopeSystem, scopeTags, scopeTitle, t, targetCount]);
 
   const finish = useCallback(() => {
     if (finishing.current || !plan) return;
@@ -339,6 +497,8 @@ export default function MockExamPage() {
   };
 
   /* AI 按考点出一套题：生成 → 写入本地题库 → 触发重新组卷。
+   * 范围以**组卷页当前选中的体系/学科/考点**为准（不是 URL 参数），
+   * 否则用户换了范围再点「出一套」会拿错范围出题。
    * 失败必须出声（模型不可用 / JSON 不合法 / 全部校验不过），不能让按钮点了没反应。 */
   const genAi = useCallback(async () => {
     if (genState === 'busy') return;
@@ -346,13 +506,13 @@ export default function MockExamPage() {
     setGenMsg(t('mock.genBusy'));
     try {
       const r = await generateQuestions({
-        topic: `${title || t('mock.title')} · ${subject || ''}`.trim(),
-        tags,
+        topic: `${scopeTitle} · ${scopeSubject || ''}`.trim(),
+        tags: scopeTags,
         count: 6,
-        examSystem,
+        examSystem: scopeSystem,
         board,
         level,
-        subject: subject || undefined
+        subject: scopeSubject || undefined
       });
       if (!r.ok) {
         setGenState('fail');
@@ -388,7 +548,7 @@ export default function MockExamPage() {
       setGenState('fail');
       setGenMsg(t('mock.genFailed'));
     }
-  }, [genState, title, subject, tags, examSystem, board, level, t]);
+  }, [genState, scopeTitle, scopeSubject, scopeTags, scopeSystem, board, level, t]);
 
   const back = useCallback(() => {
     Taro.navigateBack().catch(() => Taro.reLaunch({ url: '/pages/questionBank/index' }));
@@ -412,6 +572,183 @@ export default function MockExamPage() {
         <View className={styles.state}>
           <Text className={styles.stateTitle}>{t('mock.loading')}</Text>
         </View>
+      </View>
+    );
+  }
+
+  if (status === 'setup') {
+    const totalScore = targetCount * 5;
+    const passScore = Math.ceil(totalScore * 0.6);
+    const durationMin = mockExamDurationMin(targetCount);
+    const startable = countFeasible && available >= targetCount;
+    const rangeNote = !countFeasible
+      ? t('mock.setupShortage', { n: available, want: minCount })
+      : setupMsg;
+    return (
+      <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>
+        <View className={styles.header}>
+          <View className={styles.back} onClick={back} {...pressableProps(t('common.back'))}>
+            <Text className={styles.backIcon}>‹</Text>
+            <Text className={styles.backText}>{t('common.back')}</Text>
+          </View>
+          <Text className={styles.title}>{t('mock.title')}</Text>
+        </View>
+
+        {bank.length === 0 ? (
+          <View className={styles.state}>
+            <Text className={styles.stateIcon}>📚</Text>
+            <Text className={styles.stateTitle}>{t('mock.setupEmptyTitle')}</Text>
+            <Text className={styles.stateDesc}>{t('mock.setupEmptyDesc')}</Text>
+            <View
+              className={styles.primaryBtn}
+              onClick={() => void Taro.navigateTo({ url: '/pages/questionBank/index' }).catch(() => undefined)}
+              {...pressableProps(t('mock.setupToBank'))}
+            >
+              <Text className={styles.primaryText}>{t('mock.setupToBank')}</Text>
+            </View>
+          </View>
+        ) : (
+          <View>
+            <Text className={setupStyles.intro}>{t('mock.setupIntro')}</Text>
+            {title ? <Text className={setupStyles.paperName}>{t('mock.setupFrom', { name: title })}</Text> : null}
+
+            <View className={setupStyles.card}>
+              <Text className={setupStyles.cardTitle}>{t('mock.setupScope')}</Text>
+
+              <Text className={setupStyles.fieldLabel}>{t('mock.setupSystem')}</Text>
+              <View className={styles.chips}>
+                {systems.map((s) => (
+                  <View
+                    key={s}
+                    className={s === scopeSystem ? `${styles.chip} ${styles.chipActive}` : styles.chip}
+                    onClick={() => {
+                      if (s === scopeSystem) return;
+                      const nextSubjects = subjectsOf(bank, s);
+                      setScopeSystem(s);
+                      setScopeSubject(nextSubjects.includes(scopeSubject) ? scopeSubject : nextSubjects[0] || '');
+                      /* 本卷考点只属于入口那一套体系/学科：换体系就回到整科范围 */
+                      setScopeMode('subject');
+                      setSetupMsg('');
+                    }}
+                    {...pressableProps(t(`qb.system.${s}` as LangKey))}
+                  >
+                    <Text>{t(`qb.system.${s}` as LangKey)}</Text>
+                  </View>
+                ))}
+              </View>
+
+              <Text className={setupStyles.fieldLabel}>{t('mock.setupSubject')}</Text>
+              <View className={styles.chips}>
+                {subjects.map((sub) => (
+                  <View
+                    key={sub}
+                    className={sub === scopeSubject ? `${styles.chip} ${styles.chipActive}` : styles.chip}
+                    onClick={() => {
+                      if (sub === scopeSubject) return;
+                      setScopeSubject(sub);
+                      setScopeMode('subject');
+                      setSetupMsg('');
+                    }}
+                    {...pressableProps(sub)}
+                  >
+                    <Text>{sub}</Text>
+                  </View>
+                ))}
+              </View>
+
+              {paperTagsUsable ? (
+                <>
+                  <Text className={setupStyles.fieldLabel}>{t('mock.setupTags')}</Text>
+                  <View className={styles.chips}>
+                    <View
+                      className={scopeMode === 'paper' ? `${styles.chip} ${styles.chipActive}` : styles.chip}
+                      onClick={() => {
+                        setScopeMode('paper');
+                        setSetupMsg('');
+                      }}
+                      {...pressableProps(t('mock.setupPaperScope', { n: paperAvailable }))}
+                    >
+                      <Text>{t('mock.setupPaperScope', { n: paperAvailable })}</Text>
+                    </View>
+                    <View
+                      className={scopeMode === 'subject' ? `${styles.chip} ${styles.chipActive}` : styles.chip}
+                      onClick={() => {
+                        setScopeMode('subject');
+                        setSetupMsg('');
+                      }}
+                      {...pressableProps(t('mock.setupSubjectScope', { n: subjectAvailable }))}
+                    >
+                      <Text>{t('mock.setupSubjectScope', { n: subjectAvailable })}</Text>
+                    </View>
+                  </View>
+                </>
+              ) : null}
+            </View>
+
+            <View className={setupStyles.card}>
+              <Text className={setupStyles.cardTitle}>{t('mock.setupCount')}</Text>
+              <View className={styles.chips}>
+                {MOCK_EXAM_COUNT_OPTIONS.map((n) => {
+                  const disabled = n > available;
+                  const active = n === targetCount;
+                  return (
+                    <View
+                      key={n}
+                      className={classnames(
+                        styles.chip,
+                        active && !disabled ? styles.chipActive : '',
+                        disabled ? setupStyles.chipDisabled : ''
+                      )}
+                      onClick={
+                        disabled
+                          ? undefined
+                          : () => {
+                              setTargetCount(n);
+                              setSetupMsg('');
+                            }
+                      }
+                      {...(disabled ? {} : pressableProps(t('mock.setupCountUnit', { n })))}
+                    >
+                      <Text>{t('mock.setupCountUnit', { n })}</Text>
+                    </View>
+                  );
+                })}
+              </View>
+              <Text className={styles.stateDesc}>{t('mock.setupCountHint', { n: available })}</Text>
+              {/* 卷面口径只在「真能开考」时展示：题量不够时还写「20 题 · 30 分钟」会让人
+                  以为这张卷可以开，和下面的阻断提示自相矛盾。 */}
+              {startable ? (
+                <Text className={setupStyles.planLine}>
+                  {t('mock.setupPlan', {
+                    n: targetCount,
+                    min: durationMin,
+                    pass: passScore,
+                    total: totalScore
+                  })}
+                </Text>
+              ) : null}
+              <View
+                className={startable ? styles.primaryBtn : `${styles.primaryBtn} ${styles.primaryBtnDisabled}`}
+                onClick={startable ? startExam : undefined}
+                {...(startable ? pressableProps(t('mock.setupStart')) : {})}
+              >
+                <Text className={styles.primaryText}>{t('mock.setupStart')}</Text>
+              </View>
+              {rangeNote ? <Text className={setupStyles.warn}>{rangeNote}</Text> : null}
+            </View>
+
+            <View
+              className={styles.retry}
+              onClick={() => void genAi()}
+              {...pressableProps(t('mock.setupGen'))}
+            >
+              <Text className={styles.retryText}>
+                {genState === 'busy' ? t('mock.genBusy') : t('mock.setupGen')}
+              </Text>
+            </View>
+            {genMsg ? <Text className={styles.stateDesc}>{genMsg}</Text> : null}
+          </View>
+        )}
       </View>
     );
   }
@@ -716,16 +1053,14 @@ export default function MockExamPage() {
           <Text className={styles.stateIcon}>📄</Text>
           <Text className={styles.stateTitle}>{t('mock.cannotStart')}</Text>
           <Text className={styles.stateDesc}>{errText}</Text>
-          <View className={styles.retry} onClick={back} {...pressableProps(t('common.back'))}>
-            <Text className={styles.retryText}>{t('common.back')}</Text>
-          </View>
-          {/* 空题库的出路：按本卷考点让 AI 出一套（生成的题会存进本地题库） */}
+          {/* 视觉审计 V-16：原来「返回」和「AI 出一套」同为描边按钮、返回在前，
+              用户一失败就顺手退出。返回已在页头，这里只留**唯一可继续**的动作，且用实心主按钮。 */}
           <View
-            className={styles.retry}
+            className={styles.primaryBtn}
             onClick={() => void genAi()}
             {...pressableProps(t('mock.genBtn'))}
           >
-            <Text className={styles.retryText}>
+            <Text className={styles.primaryText}>
               {genState === 'busy' ? t('mock.genBusy') : t('mock.genBtn')}
             </Text>
           </View>

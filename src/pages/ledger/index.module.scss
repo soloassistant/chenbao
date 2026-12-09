@@ -225,9 +225,8 @@
   background: #fff7f2;
   outline: 1rpx solid rgba(199, 55, 26, 0.25);
   outline-offset: -1rpx;
-  /* 2026-12-04：编辑态的「删除」在行尾，右下固定 FAB（56PX + 16PX 右留白）
-     会压住它。只给编辑行让出 FAB 的横向占位，其它行版式不变。 */
-  padding-right: 72PX;
+  /* 行尾让位已由 .row 统一给（2026-12-09），这里不再重复写 padding-right：
+     当时只给编辑行让位，普通行的「删除」照旧被 FAB 压住（旅程审计 P2-4 实测重叠 38×19）。 */
 }
 
 .rowDelete {
@@ -257,6 +256,14 @@
   align-items: center;
   gap: $spacing-sm;
   padding: $spacing-sm $spacing-md;
+  /* ★ 2026-12-09 旅程审计 P2-4：右下角固定「记账」FAB（右 32rpx + 直径 56PX）会压住
+     行尾「删除」——实测普通行重叠 38×19，点删除要点在按钮边缘才中。
+     原实现只给**编辑态**那一行让位（.rowEditing），普通行没有；这里把让位提到所有行：
+     FAB 左缘 = 视口右缘 − 16 − 56，行右内边距 72 后内容右缘再左移 72 ⇒ 与 FAB 留 16px 间隙。
+     桌面端 FAB 恒定内缩在内容列右缘内侧 16PX（见 .fab 的媒体查询），同一组数字仍然成立。
+     代价是每行右侧留一条 FAB 车道；这是「FAB 不覆盖行内操作」的必然取舍（审计给的两个
+     选项之一），比让用户去点被压住一半的删除按钮更安全。 */
+  padding-right: 72PX;
   border-radius: $radius-md;
   background: $color-bg-card;
 }

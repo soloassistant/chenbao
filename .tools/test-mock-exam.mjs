@@ -334,7 +334,13 @@ import { appStorage } from '@/utils/appStorage';
   });
   globalThis.__QUESTIONS__ = [
     pageQ('multi1', { type: 'multi', answerKey: ['A', 'C'] }),
-    pageQ('fill1', { type: 'fill', answerKey: ['x=2', 'y=3'], options: [] })
+    pageQ('fill1', { type: 'fill', answerKey: ['x=2', 'y=3'], options: [] }),
+    /* 2026-12-09 组卷页上线后，模考要够 5 题才能开考（开考前阻断的题量下限），
+     * 补 3 道单选题，让 D 组仍然是真的「组卷 → 开考 → 作答 → 交卷」全流程。
+     * 选项文字与多选/填空区分开：多选靠「alpha/gamma」识别，单选固定选错（three）。 */
+    pageQ('single1', { type: 'single', answerKey: 'A', options: [{ key: 'A', text: 'one' }, { key: 'B', text: 'two' }, { key: 'C', text: 'three' }] }),
+    pageQ('single2', { type: 'single', answerKey: 'A', options: [{ key: 'A', text: 'one' }, { key: 'B', text: 'two' }, { key: 'C', text: 'three' }] }),
+    pageQ('single3', { type: 'single', answerKey: 'A', options: [{ key: 'A', text: 'one' }, { key: 'B', text: 'two' }, { key: 'C', text: 'three' }] })
   ];
   globalThis.__ROUTER__ = { examSystem: 'alevel', subject: 'mathematics', tags: 'integration' };
   await import(pathToFileURL(bundlePath).href);
@@ -362,21 +368,26 @@ import { appStorage } from '@/utils/appStorage';
     await api.act(async () => { root.render(api.React.createElement(api.page)); });
     return root;
   };
-  const answerAll = async ({ multi, fill }) => {
+  const answerRound = async ({ multi, fill, total }) => {
     let multiActive = -1;
     let fillCount = -1;
-    for (let step = 0; step < 2; step++) {
+    for (let i = 0; i < total; i++) {
       if (options().length) {
-        for (const frag of multi) if (!(await clickOption(frag))) return { ok: false, why: `找不到多选选项 ${frag}` };
-        multiActive = options().filter((el) => el.className.includes('optionActive')).length;
+        /* 多选题用「含 alpha 的选项组」认出来（页面对多选/单选渲染同一套 .option） */
+        if (options().some((el) => el.textContent.includes('alpha'))) {
+          for (const frag of multi) if (!(await clickOption(frag))) return { ok: false, why: `找不到多选选项 ${frag}` };
+          multiActive = options().filter((el) => el.className.includes('optionActive')).length;
+        } else {
+          await clickOption('three'); // 单选题固定选错，避免把多选/填空的判分断言掩盖掉
+        }
       } else if (fills().length) {
         fillCount = fills().length;
         if (fillCount !== fill.length) return { ok: false, why: `填空输入框 ${fillCount} 个，期望 ${fill.length} 个` };
-        for (let i = 0; i < fillCount; i++) await type(fills()[i], fill[i]);
+        for (let k = 0; k < fillCount; k++) await type(fills()[k], fill[k]);
       } else {
-        return { ok: false, why: `第 ${step + 1} 题没有任何作答控件` };
+        return { ok: false, why: `第 ${i + 1} 题没有任何作答控件` };
       }
-      if (step === 0 && !(await clickText('mock.next'))) return { ok: false, why: '找不到下一题按钮' };
+      if (i < total - 1 && !(await clickText('mock.next'))) return { ok: false, why: '找不到下一题按钮' };
     }
     return { ok: true, multiActive, fillCount };
   };
@@ -386,9 +397,14 @@ import { appStorage } from '@/utils/appStorage';
     await api.act(async () => { btn.dispatchEvent(new W.MouseEvent('click', { bubbles: true })); });
     return true;
   };
+  /* 组卷页（2026-12-09）：进页面先是组卷，点「开始考试」才进卷面 —— 测试也跟着走这一步 */
+  const startExam = async () => {
+    if (!(await clickText('mock.setupStart'))) return false;
+    return !!container.querySelector('.questionStem');
+  };
   let root = await mount();
-  ok(!!container.querySelector('.questionStem'), '题库模式渲染出卷面', '页面可能停在「无法开考」');
-  const good = await answerAll({ multi: ['alpha', 'gamma'], fill: [' X = 2 ', 'ｙ＝３'] });
+  ok(await startExam(), '组卷页可开考（点「开始考试」进入卷面）', '页面可能停在组卷页或「无法开考」');
+  const good = await answerRound({ multi: ['alpha', 'gamma'], fill: [' X = 2 ', 'ｙ＝３'], total: 5 });
   ok(good.ok, '多选可多选、填空可输入', good.why || '');
   ok(good.multiActive === 2, `多选两项可同时选中（active=${good.multiActive}）`);
   ok(good.fillCount === 2, `填空按空位渲染输入框（${good.fillCount} 个）`);
@@ -400,7 +416,10 @@ import { appStorage } from '@/utils/appStorage';
   if (s1) {
     const r1 = api.MockExam.gradeMockExam(s1.questions, s1.responses, s1.plan.scorePerQuestion);
     ok(r1.correctCount === 2, `多选全对 + 填空归一化后都判对（${r1.correctCount}/2）`);
-    ok(r1.details.every((d) => d.correct), '逐题 correct 与单选口径一致（布尔）');
+    ok(
+      r1.details.filter((d) => d.question.id === 'multi1' || d.question.id === 'fill1').every((d) => d.correct),
+      '逐题 correct 与单选口径一致（布尔）'
+    );
   }
   /* 按交卷跳转的目标参数重新挂载：必须进入成绩视图（不是重新组卷开考） */
   const resultParams = Object.fromEntries(new URLSearchParams(redirect.split('?')[1] || ''));
@@ -416,7 +435,8 @@ import { appStorage } from '@/utils/appStorage';
   globalThis.__ROUTER__ = { examSystem: 'alevel', subject: 'mathematics', tags: 'integration' };
   globalThis.__REDIRECT__ = '';
   root = await mount();
-  const bad = await answerAll({ multi: ['alpha'], fill: ['x=2', 'y=4'] });
+  ok(await startExam(), '第二场同样能组卷开考');
+  const bad = await answerRound({ multi: ['alpha'], fill: ['x=2', 'y=4'], total: 5 });
   ok(bad.ok, '第二场同样能作答', bad.why || '');
   ok(await submit(), '第二场交卷按钮可达');
   const s2 = api.readSession();

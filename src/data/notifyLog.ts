@@ -16,6 +16,16 @@ export const NOTIFY_KEY = 'notify-log';
 export const KEEP_DAYS = 30;
 const MAX_ENTRIES = 60;
 
+/**
+ * 「晨报已生成」的合并窗口：20 分钟内同类只留一条（更新为最新那条）。
+ *
+ * 为什么需要（2026-12-09 旅程审计 P2-7）：晨报每次内容变动都会换 dedupeKey
+ * （`briefing:<内容哈希>`），用户一天里改几次日程/待办，就刷出几条几乎相同的
+ * 「晨报已生成」——审计实测 20 分钟 3 条。同一件事重复播报不是「历史」，是噪音。
+ * 只合并 briefing：提醒（reminder）每条对应不同的日程，合并会丢掉真正的提醒。
+ */
+export const NOTIFY_MERGE_WINDOW_MS = 20 * 60 * 1000;
+
 export type NotifyKind = 'briefing' | 'extract' | 'reminder' | 'system';
 
 export interface NotifyEntry {
@@ -63,6 +73,15 @@ export function pushNotify(
     const hit = list.find((e) => e.id.startsWith(`${entry.dedupeKey}:`));
     if (hit) return;
   }
+  /* 同类播报合并（见 NOTIFY_MERGE_WINDOW_MS）：窗口内直接更新最新那条，
+   * 不再新增 —— 旧日志里已有的多条由页面的展示层合并（不能指望历史数据自己消失）。 */
+  if (entry.kind === 'briefing') {
+    const newest = list[0];
+    if (newest && newest.kind === 'briefing' && at - newest.at <= NOTIFY_MERGE_WINDOW_MS) {
+      writeRaw([{ ...newest, title: entry.title, desc: entry.desc, at }, ...list.slice(1)]);
+      return;
+    }
+  }
   const id = `${entry.dedupeKey || entry.kind}:${at}:${Math.random().toString(36).slice(2, 6)}`;
   const next: NotifyEntry = { id, kind: entry.kind, title: entry.title, desc: entry.desc, at };
   writeRaw([next, ...list]);
@@ -80,15 +99,16 @@ export function clearNotify(): void {
   writeRaw([]);
 }
 
-export interface NotifyGroup {
+/** 泛型参数让页面能在条目上挂展示层字段（如合并计数 ×N）而不用再按 id 查一次表。 */
+export interface NotifyGroup<T extends NotifyEntry = NotifyEntry> {
   key: 'today' | 'yesterday' | 'earlier';
   at: number;
-  items: NotifyEntry[];
+  items: T[];
 }
 
 /** 按「今天 / 昨天 / 更早」分组。用本地日界切，不用 24 小时差 —— 凌晨看昨天的通知
  *  不该被算进"今天"（用户对"今天"的理解是日历日，不是滚动 24 小时）。 */
-export function groupNotify(entries: NotifyEntry[], now = Date.now()): NotifyGroup[] {
+export function groupNotify<T extends NotifyEntry = NotifyEntry>(entries: T[], now = Date.now()): NotifyGroup<T>[] {
   const startOfDay = (ts: number) => {
     const d = new Date(ts);
     d.setHours(0, 0, 0, 0);
@@ -96,7 +116,7 @@ export function groupNotify(entries: NotifyEntry[], now = Date.now()): NotifyGro
   };
   const today = startOfDay(now);
   const yesterday = today - 24 * 3600 * 1000;
-  const groups: NotifyGroup[] = [
+  const groups: NotifyGroup<T>[] = [
     { key: 'today', at: today, items: [] },
     { key: 'yesterday', at: yesterday, items: [] },
     { key: 'earlier', at: 0, items: [] }

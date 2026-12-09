@@ -34,6 +34,10 @@ import FlowNextSteps from '@/components/FlowNextSteps';
 import { groupEntriesByDateDesc, LEDGER_NOTE_MAX, toAddEntryPayload, toUpdateEntryPatch } from '@/utils/ledgerEntryForm';
 import MonthReview from './MonthReview';
 import styles from './index.module.scss';
+import { findScrollContainer } from '@/utils/scrollRestore';
+
+/** 本页在 Taro H5 里的页面容器 key（与 .taro_page 的 id 一致），滚动复位要用 */
+const PAGE_KEY = 'pages/ledger/index';
 
 /** 金额展示：整数部分带千分位，**统一两位小数**（2026-11-04 UI 口径统一）。
  *  历史行为是「有小数才显示」（¥80 / ¥80.5），与晨报卡片的 ¥80.00 不一致，用户对不上账。 */
@@ -167,6 +171,24 @@ function LedgerPage() {
     setPickedCategory(e.categoryId);
     setEntryDate(e.date);
     setEntryNote(e.note ?? '');
+    /* 2026-12-09 旅程审计 P2-5：录入区在页面顶部，用户是从列表中部点进来的 ⇒
+     * 表单在屏幕外（实测输入框 y=-247），而右下「保存」按钮还在视口里 —— 用户会盲存。
+     * 点行即把录入区滚回视口顶部，并把光标放进金额框（补记/改金额是最常见的编辑动作）。
+     * 走 findScrollContainer 而不是 window：Taro H5 的滚动容器是 .taro_page，
+     * 直接改 window.scrollY 在这套壳里无效（实测 scrollY 恒为 0）。 */
+    const scroller = findScrollContainer(PAGE_KEY);
+    if (scroller) {
+      scroller.scrollTop = 0;
+      const amountEl = scroller.querySelector('input[inputmode="decimal"]') as HTMLInputElement | null;
+      if (amountEl) {
+        try {
+          amountEl.focus({ preventScroll: true });
+        } catch {
+          /* 老 WebView 不支持 focus(options)：聚焦失败不影响「表单可见」这个主目标 */
+        }
+      }
+    }
+    if (typeof window !== 'undefined') window.scrollTo(0, 0);
   }, []);
 
   const cancelEdit = useCallback(() => {
