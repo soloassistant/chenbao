@@ -140,6 +140,7 @@ copySxm();
     'index.html',
     'css/style.css',
     'js/app.js',
+    'js/content-safety.js',
     'assets/teacher-avatar.jpg',
     'assets/teacher-thumb.jpg'
   ];

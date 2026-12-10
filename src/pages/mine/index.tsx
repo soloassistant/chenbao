@@ -33,6 +33,7 @@ import { AI_LABEL_VERSION } from '@/utils/aiLabel';
 import { disabledAttr } from '@/utils/buttonDisabled';
 import { openExternalPage } from '@/utils/externalLink';
 import { pressableProps } from '@/utils/a11y';
+import { guardUserText } from '@/utils/userTextGuard';
 import { AVATAR_CLOUD_PREFIX, deleteAvatar, resolveAvatarUrl, uploadAvatar } from '@/services/cloudStorage';
 import { SXM_ENTRY_URL } from '@/config/partners';
 import { fromNow, dayKey } from '@/utils/date';
@@ -1269,6 +1270,11 @@ function MinePage() {
     if (!tk) return;
     if (!tk.userRef) return patchTk({ error: t('mine.ticketNoUser') });
     if (!tk.kinds.length) return patchTk({ error: t('mine.ticketNoKind') });
+    // A06：注销工单备注同属客服通道，只提示不硬拦；联系方式（A07）不扫。
+    const noteOk = await guardUserText(tk.note.trim(), 'feedback', lang, {
+      keepLabel: lang === 'zh' ? '仍然提交' : 'Submit anyway'
+    });
+    if (!noteOk) return;
     patchTk({ sending: true, error: '' });
     try {
       const r = await supportTicketInsert({
@@ -1342,6 +1348,12 @@ function MinePage() {
       Taro.showToast({ title: fbCopy.emptyHint, icon: 'none' });
       return;
     }
+    /* A04：反馈是举报通道，共享模块已把 block 降级为 warn；这里只给“仍然提交”的
+       显式出口，不做硬拦、不写审计表、不静默丢。 */
+    const contentOk = await guardUserText(content, 'feedback', lang, {
+      keepLabel: lang === 'zh' ? '仍然提交' : 'Submit anyway'
+    });
+    if (!contentOk) return;
     setFbSending(true);
     let landed = false;
     try {

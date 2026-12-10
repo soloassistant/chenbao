@@ -257,6 +257,17 @@ function InboxPage() {
       return;
     }
     if (extracting) return;
+    // A08：H5 提取没有 msgSecCheck；文字输入复用与 AI 对话相同的 6 条红线。
+    // 图片仍无内容检查（云函数未部署，图片审核不在本轮），不假装已覆盖。
+    if (isH5 && text && !screenContent(text).ok) {
+      const lang = useLanguageStore.getState().lang;
+      Taro.showModal({
+        title: lang === 'zh' ? '内容安全提示' : 'Content safety',
+        content: safetyRefusal(lang),
+        showCancel: false
+      });
+      return;
+    }
     setExtracting(true);
     setImageReadFailed(0);
     const startedAt = Date.now();
