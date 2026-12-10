@@ -295,7 +295,7 @@ const zh = {
   'learn.practiceTitle': '今日练习',
   'learn.practiceDesc': '只有这里的课程计入学习进度（本机 / 云同步口径不变）',
   'learn.sourcesTitle': '更多学习来源',
-  'learn.sourcesDesc': '以下为独立产品，进度不并入上方统计',
+  'learn.sourcesDesc': '课程入口；课堂用晨报账号登录，进度不并入上方统计',
   'learn.plusTitle': 'Plus 升级层 · 语桥',
   'learn.plusDesc': '独立付费的进阶陪练，暂未接入课程内容',
   'learn.plusBadge': '会员入口',

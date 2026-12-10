@@ -286,7 +286,7 @@ export const en: Record<LangKey, string> = {
   'learn.practiceTitle': "Today's practice",
   'learn.practiceDesc': 'Only the courses here count toward progress (local / cloud sync unchanged)',
   'learn.sourcesTitle': 'More learning sources',
-  'learn.sourcesDesc': 'Independent products below; their progress is not merged into the stats above',
+  'learn.sourcesDesc': 'Course entries; the classroom uses your ChenBao account. Progress is not merged into the stats above',
   'learn.plusTitle': 'Plus upgrade · Yuqiao',
   'learn.plusDesc': 'A separate paid coaching tier, not connected yet',
   'learn.plusBadge': 'Membership',

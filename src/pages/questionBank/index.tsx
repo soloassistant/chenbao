@@ -605,6 +605,21 @@ export default function QuestionBankPage() {
         </View>
       ) : null}
 
+      {/* 课堂常驻入口（2026-12-10）：此前只在「空题库」与「选中知识点」两种状态出现，
+          用户一旦有题、又没选知识点，整页就找不到课堂（实测 113 题时为 0 个入口）。
+          放在开始练习之后：它回答的是「练完了想听课怎么办」，不抢主 CTA。
+          选了知识点时由下面那张带 tag 的卡片接管，避免两张重复。 */}
+      {questions.length > 0 && !tag ? (
+        <View
+          className={styles.classroom}
+          onClick={() => void goClassroom()}
+          {...pressableProps(t('qb.classroomCta'))}
+        >
+          <Text className={styles.classroomTitle}>{t('qb.classroomCta')} →</Text>
+          <Text className={styles.classroomDesc}>{t('qb.classroomHint')}</Text>
+        </View>
+      ) : null}
+
       {systems.length > 0 ? (
         <View className={styles.chips}>
           <Text className={!system ? `${styles.chip} ${styles.chipActive}` : styles.chip} onClick={() => changeSystem(null)}>

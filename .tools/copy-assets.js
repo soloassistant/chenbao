@@ -144,7 +144,10 @@ copySxm();
     'css/style.css',
     'js/app.js',
     'assets/teacher-avatar.jpg',
-    'assets/teacher-thumb.jpg'
+    'assets/teacher-thumb.jpg',
+    // 2026-12-10：pptxgenjs 从 CDN 收进仓内（只用于导出 PPT）。
+    // 不列在这里 = 页面加载时 404 = 导出按钮静默失效，所以必须显式上线。
+    'vendor/pptxgen.bundle.js'
   ];
 
   function copyClassroom() {
