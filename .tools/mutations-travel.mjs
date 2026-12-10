@@ -121,11 +121,12 @@ export default [
     cmd: 'node .tools/verify-travel.mjs --no-browser'
   },
   {
-    // 删掉「示意图（非实拍）」标注 ⇒ 插画被当成景点照片（诚实边界塌了）
-    label: '删掉示意图的「非实拍」标注',
+    // 2026-12-10 重挂：示意图那套已被实拍替换（原文锚点消失，变异长期空转）。
+    // 现在守的是「卡片上必须有作者署名」—— 删掉它，页面就变成一张没署名的图。
+    label: '实拍卡片删掉作者署名（只剩图注）',
     file: 'src/pages/travel/index.tsx',
-    from: "            <Text className={styles.sceneNote}>{t('travel.sceneNote')}</Text>\n",
-    to: '',
+    from: "                  ? `${pick(photo.captionZh, photo.captionEn)} · ${t('travel.photoCredit')} ${photo.author}`",
+    to: "                  ? `${pick(photo.captionZh, photo.captionEn)}`",
     cmd: 'node .tools/verify-travel.mjs --no-browser'
   },
   {

@@ -568,7 +568,10 @@ const DEST_LIST = DESTS.TRAVEL_DESTINATIONS;
     pageSrc.includes('srcSet: `${photo.src1x} 1x, ${photo.src2x} 2x`') &&
     pageSrc.includes("loading: 'lazy'") &&
     pageSrc.includes('styles.cardSceneFallback') &&
-    pageSrc.includes('styles.sourceUrl');
+    pageSrc.includes('styles.sourceUrl') &&
+    // 2026-12-10：卡片上的**作者署名**也必须是页面真的渲染出来的（不是只在数据里有）——
+    // 门禁原先只查数据层，删掉这行「图注 · 摄影 · 作者」也能全绿。
+    pageSrc.includes("t('travel.photoCredit')");
   const noLegacy =
     !pageSrc.includes('sceneSvgDataUri') && !pageSrc.includes('travel.sceneNote');
   const noHotlink = !/images\.unsplash\.com|plus\.unsplash\.com/.test(pageSrc);
