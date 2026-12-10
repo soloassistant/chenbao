@@ -1818,6 +1818,7 @@ const zh = {
   'auth.errWrongCredentials': '账号和密码对不上。再核对一次；忘了密码就切到「验证码登录」。',
   'auth.errGeneric': '这一步没走完，多半是网络抖了一下。再点一次；还是不行就刷新页面重来。',
   'auth.errSdkUnavailable': '登录服务没连上，可能是网络断了，也可能云端正在重启。先看下网络，再点一次。',
+  'auth.errCaptchaUnavailable': '人机验证组件没加载出来（不是号码或密码的问题）。检查一下网络再点一次；反复失败就稍后再试，别连续点。',
   'auth.errNetwork': '连不上服务器。检查一下网络（或代理/VPN）再重试；这一步不是你的密码错了。',
   'auth.errRateLimited': '操作太频繁，被服务端暂时限流了。等一两分钟再试，别连续点。',
   'auth.errInvalidRequest': '这次请求被服务端拒下了（参数或状态不合法）。换一种方式或稍后重试。',
