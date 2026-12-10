@@ -11,13 +11,17 @@ import {
   type TravelPace,
   type TravelTier
 } from '@/data/travelDestinations';
+import { cityLabel, travelGuideForCity, type TravelCity } from '@/data/travelCities';
 import {
-  cityLabel,
-  resolveTravelCity,
-  suggestTravelCities,
-  travelGuideForCity,
-  type TravelCity
-} from '@/data/travelCities';
+  cityCountryLabel,
+  cityLabelOf,
+  exampleCities,
+  resolveCityInIndex,
+  suggestCitiesInIndex,
+  type CitySuggestion
+} from '@/data/travelCityIndex';
+import { noteForCity } from '@/data/travelCityNotes';
+import { useCityTable } from '@/utils/travelCityStore';
 import {
   DATA_CHECKED_AT,
   UNVERIFIED_ITEMS,
@@ -34,7 +38,7 @@ import {
   toggleChecklist,
   type ChecklistState
 } from '@/utils/travelPlan';
-import { buildTravelRoute } from '@/utils/travelRoute';
+import { buildTravelRoute, showsRailRow } from '@/utils/travelRoute';
 import {
   normalizeTravelRecents,
   pushTravelRecent,
@@ -52,6 +56,38 @@ import styles from './index.module.scss';
 const INTERESTS: TravelInterest[] = ['food', 'nature', 'culture', 'family', 'photo'];
 const TIERS: TravelTier[] = ['economy', 'comfort', 'premium'];
 const PACES: TravelPace[] = ['compact', 'balanced', 'relaxed'];
+
+/**
+ * 境外城市「攻略待补」时给的行前清单（2026-12-10）。
+ * 只放**能确定**的流程项：签证结论、票价、电压数值一律写「需自行核实」。
+ * 没有数据源就不写 —— 一个看起来确定但会变的数字，比一句「请自查」更有害。
+ */
+const CROSS_BORDER_CHECKLIST: { zh: string; en: string }[] = [
+  {
+    zh: '护照有效期与空白页：按目的地官方要求逐条自查',
+    en: 'Passport validity and blank pages: check each destination requirement'
+  },
+  {
+    zh: '入境许可 / 签证：本页不下结论，以使领馆与官方公告为准',
+    en: 'Entry permission and visa: no conclusion here; check the embassy and official notices'
+  },
+  {
+    zh: '往返机票与住宿：本页不提供班次与价格',
+    en: 'Flights and lodging: no schedules or prices are offered here'
+  },
+  {
+    zh: '落地时间：按下面的时区自己排，别按国内作息订接机',
+    en: 'Arrival timing: plan with the time zone below, not your home time'
+  },
+  {
+    zh: '货币、电压与插头：需自行核实',
+    en: 'Currency, voltage and plugs: verify locally'
+  },
+  {
+    zh: '保险、离线地图与紧急联系人',
+    en: 'Insurance, offline maps and an emergency contact'
+  }
+];
 
 /** 行前清单勾选状态存本地（设备级进度，不是用户数据；换设备重勾即可）。 */
 const CHECKLIST_KEY = 'travel-checklist-v1';
@@ -200,21 +236,35 @@ export default function TravelPage() {
   const [destSettled, setDestSettled] = useState(false);
   const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const originCity = useMemo(() => resolveTravelCity(originQuery), [originQuery]);
-  const destCity = useMemo(() => resolveTravelCity(destQuery), [destQuery]);
-  /** 目的地对应的攻略；认不出/没有攻略时为 null（页面必须明说，不许回退到默认城市）。 */
+  /* ── 全球城市表（2026-12-10）：按需 fetch，3000+ 城；失败只认老 48 城并明说 ── */
+  const { index: cityIndex, status: cityStatus } = useCityTable();
+  /** 输入解析统一走全球索引；表没到时它只认老 48 城（不静默降级，页面另有提示）。 */
+  const resolveCity = useCallback(
+    (value: string | null | undefined) => resolveCityInIndex(cityIndex, value),
+    [cityIndex]
+  );
+
+  const originCity = useMemo(() => resolveCity(originQuery), [resolveCity, originQuery]);
+  const destCity = useMemo(() => resolveCity(destQuery), [resolveCity, destQuery]);
+  /** 目的地对应的**国内**攻略；认不出/没有攻略时为 null（页面必须明说，不许回退到默认城市）。 */
   const selected = useMemo(() => travelGuideForCity(destCity), [destCity]);
+  /** 目的地对应的**境外笔记**；只有 5 个城市有，其余境外城市显示「攻略待补」。 */
+  const note = useMemo(() => noteForCity(destCity), [destCity]);
+  /** 境外目的地（港澳台按国内处理，与跨境口径一致）。 */
+  const overseas = Boolean(destCity && destCity.country !== 'CN');
   const route = useMemo(
-    () => (originCity && destCity ? buildTravelRoute(originCity.zh, destCity.zh) : null),
+    () => (originCity && destCity ? buildTravelRoute(originCity, destCity) : null),
     [originCity, destCity]
   );
   const originInvalid = originQuery.trim().length > 0 && !originCity && (originBlurred || originSettled);
   const destInvalid = destQuery.trim().length > 0 && !destCity && (destBlurred || destSettled);
   const suggestions = useMemo(
-    () => (focusedField ? suggestTravelCities(focusedField === 'origin' ? originQuery : destQuery, 6) : []),
-    [focusedField, originQuery, destQuery]
+    () => (focusedField ? suggestCitiesInIndex(cityIndex, focusedField === 'origin' ? originQuery : destQuery, 6) : []),
+    [focusedField, originQuery, destQuery, cityIndex]
   );
-  const popular = useMemo(() => suggestTravelCities('', 3), []);
+  const examples = useMemo(() => exampleCities(cityIndex), [cityIndex]);
+  /** 「攻略待补」态里的示例出口：东京（有真笔记的城市） */
+  const noteSample = useMemo(() => resolveCityInIndex(cityIndex, '东京'), [cityIndex]);
   const focusedQuery = focusedField === 'origin' ? originQuery : destQuery;
   const focusedCity = focusedField === 'origin' ? originCity : destCity;
 
@@ -275,14 +325,20 @@ export default function TravelPage() {
   }, []);
 
   // 最近用过的起终点：下次打开直接落回上一次这一趟（2026-12-10）。
-  // 只跑一次：语言后续切换不应把已经输入的原文重置掉。
+  // 2026-12-10 二次改造：最近记录里可能有境外城市（东京→巴黎），而全球表是异步加载的 ——
+  // 必须等 `cityStatus === 'ready'` 再归一，否则初次挂载时会把境外条目全丢掉。
+  // 仍然只跑一次（restoredRef）：语言切换、用户后续输入都不该被覆盖。
+  const restoredRef = useRef(false);
   useEffect(() => {
+    if (restoredRef.current) return;
+    if (cityStatus === 'loading') return;
+    restoredRef.current = true;
     try {
-      const norm = normalizeTravelRecents(Taro.getStorageSync(RECENT_KEY));
+      const norm = normalizeTravelRecents(Taro.getStorageSync(RECENT_KEY), resolveCity);
       setRecents(norm.pairs);
-      if (norm.last) {
-        const o = resolveTravelCity(norm.last.origin);
-        const d = resolveTravelCity(norm.last.dest);
+      if (norm.last && !originQuery.trim() && !destQuery.trim()) {
+        const o = resolveCity(norm.last.origin);
+        const d = resolveCity(norm.last.dest);
         if (o) setOriginQuery(isEn ? o.en : o.zh);
         if (d) setDestQuery(isEn ? d.en : d.zh);
       }
@@ -290,14 +346,14 @@ export default function TravelPage() {
       /* 读失败就从空态开始：绝不拿默认城市顶上 */
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [cityStatus, resolveCity]);
 
   // 两端都认出来了才记一条「最近使用」；相同的一对不重复写盘。
   const pairOrigin = originCity?.zh ?? '';
   const pairDest = destCity?.zh ?? '';
   useEffect(() => {
     if (!pairOrigin || !pairDest) return;
-    const next = pushTravelRecent(recents, { origin: pairOrigin, dest: pairDest });
+    const next = pushTravelRecent(recents, { origin: pairOrigin, dest: pairDest }, resolveCity);
     if (next === recents) return;
     setRecents(next);
     try {
@@ -308,7 +364,7 @@ export default function TravelPage() {
     } catch {
       /* 存失败只影响「下次打开」：当前这一趟照常可用 */
     }
-  }, [pairOrigin, pairDest, recents]);
+  }, [pairOrigin, pairDest, recents, resolveCity]);
 
   // 换月份 = 一份新计划：出发日期回到该月的默认起点（用户仍可手改）。
   useEffect(() => {
@@ -327,31 +383,32 @@ export default function TravelPage() {
   }, [suggestions]);
 
   // 认不出：停手 600ms 且**一条候选都没有**才提示（有候选时先让用户选）。
+  // 表还在加载时不判「认不出」—— 否则输入「东京」会先闪一下错误再变成已识别。
   useEffect(() => {
-    if (!originQuery.trim() || originCity) {
+    if (!originQuery.trim() || originCity || cityStatus === 'loading') {
       setOriginSettled(false);
       return undefined;
     }
-    if (suggestTravelCities(originQuery, 1).length > 0) {
+    if (suggestCitiesInIndex(cityIndex, originQuery, 1).length > 0) {
       setOriginSettled(false);
       return undefined;
     }
     const timer = setTimeout(() => setOriginSettled(true), 600);
     return () => clearTimeout(timer);
-  }, [originQuery, originCity]);
+  }, [originQuery, originCity, cityIndex, cityStatus]);
 
   useEffect(() => {
-    if (!destQuery.trim() || destCity) {
+    if (!destQuery.trim() || destCity || cityStatus === 'loading') {
       setDestSettled(false);
       return undefined;
     }
-    if (suggestTravelCities(destQuery, 1).length > 0) {
+    if (suggestCitiesInIndex(cityIndex, destQuery, 1).length > 0) {
       setDestSettled(false);
       return undefined;
     }
     const timer = setTimeout(() => setDestSettled(true), 600);
     return () => clearTimeout(timer);
-  }, [destQuery, destCity]);
+  }, [destQuery, destCity, cityIndex, cityStatus]);
 
   const toggleInterest = (i: TravelInterest) => {
     setInterests((prev) => (prev.includes(i) ? prev.filter((x) => x !== i) : [...prev, i]));
@@ -389,7 +446,7 @@ export default function TravelPage() {
 
   const submitCity = useCallback(
     (field: CityFieldKey) => {
-      const hit = resolveTravelCity(field === 'origin' ? originQuery : destQuery);
+      const hit = resolveCity(field === 'origin' ? originQuery : destQuery);
       if (hit) {
         pickCity(field, hit);
         return;
@@ -400,7 +457,7 @@ export default function TravelPage() {
       setFocusedField(field);
       setActiveIdx(-1);
     },
-    [originQuery, destQuery, pickCity]
+    [originQuery, destQuery, pickCity, resolveCity]
   );
 
   const changeCity = (field: CityFieldKey, value: string) => {
@@ -607,9 +664,25 @@ export default function TravelPage() {
         : t('travel.routePickTie');
 
   const recentLabel = (p: TravelPair) => {
-    const o = resolveTravelCity(p.origin);
-    const d = resolveTravelCity(p.dest);
-    return `${o ? cityLabel(o, isEn) : p.origin} → ${d ? cityLabel(d, isEn) : p.dest}`;
+    const o = resolveCity(p.origin);
+    const d = resolveCity(p.dest);
+    return `${o ? cityLabelOf(o, isEn) : p.origin} → ${d ? cityLabelOf(d, isEn) : p.dest}`;
+  };
+
+  /**
+   * 候选行的副标题：国家（境外才显示）+ 攻略状态。
+   * 境外城市的「没有攻略」必须写成**攻略待补**，不能和国内「暂无攻略」混为一谈 ——
+   * 前者是「我们还没写」，后者是「这个站不在攻略范围内」。
+   */
+  const suggestMetaText = (s: CitySuggestion) => {
+    const country = cityCountryLabel(s, isEn);
+    const status =
+      s.guideId || s.noteId
+        ? t('travel.cityHasGuide')
+        : s.country === 'CN'
+          ? t('travel.cityNoGuide')
+          : t('travel.notePending');
+    return country ? `${country} · ${status}` : status;
   };
 
   return (
@@ -670,7 +743,9 @@ export default function TravelPage() {
                 ? t('travel.cityPopular')
                 : focusedCity
                   ? t('travel.cityPicked')
-                  : t('travel.cityMatches')}
+                  : suggestions[0]?.match === 'country'
+                    ? t('travel.cityCountryTop')
+                    : t('travel.cityMatches')}
             </Text>
             {suggestions.length > 0 ? (
               suggestions.map((s, i) => (
@@ -678,28 +753,35 @@ export default function TravelPage() {
                   key={s.zh}
                   className={`${styles.suggestRow} ${i === activeIdx ? styles.suggestRowOn : ''}`}
                   onClick={() => pickCity(focusedField, s)}
-                  {...pressableProps(`${cityLabel(s, isEn)}, ${s.guideId ? t('travel.cityHasGuide') : t('travel.cityNoGuide')}`)}
+                  {...pressableProps(`${cityLabelOf(s, isEn)}, ${suggestMetaText(s)}`)}
                 >
-                  <Text className={styles.suggestName}>{cityLabel(s, isEn)}</Text>
-                  <Text className={`${styles.suggestMeta} ${s.guideId ? styles.suggestMetaGuide : ''}`}>
-                    {s.guideId ? t('travel.cityHasGuide') : t('travel.cityNoGuide')}
+                  <Text className={styles.suggestName}>{cityLabelOf(s, isEn)}</Text>
+                  <Text
+                    className={`${styles.suggestMeta} ${s.guideId || s.noteId ? styles.suggestMetaGuide : ''}`}
+                  >
+                    {suggestMetaText(s)}
                   </Text>
                 </View>
               ))
+            ) : cityStatus === 'loading' ? (
+              // 表还在路上：明说「加载中」，不冒充「认不出」，也不回退默认城市
+              <View className={styles.suggestEmpty}>
+                <Text className={styles.suggestEmptyText}>{t('travel.cityLoading')}</Text>
+              </View>
             ) : (
               <View className={styles.suggestEmpty}>
                 <Text className={styles.suggestEmptyText}>
                   {t('travel.cityNoMatch', { q: focusedQuery })}
                 </Text>
                 <View className={styles.suggestExamples}>
-                  {popular.map((s) => (
+                  {examples.map((s) => (
                     <Text
                       key={s.zh}
                       className={styles.chip}
                       onClick={() => pickCity(focusedField, s)}
-                      {...pressableProps(cityLabel(s, isEn))}
+                      {...pressableProps(cityLabelOf(s, isEn))}
                     >
-                      {cityLabel(s, isEn)}
+                      {cityLabelOf(s, isEn)}
                     </Text>
                   ))}
                 </View>
@@ -709,6 +791,9 @@ export default function TravelPage() {
         ) : null}
 
         <Text className={styles.cityHint}>{t('travel.cityHint')}</Text>
+        {cityStatus === 'failed' ? (
+          <Text className={styles.cityWarning}>{t('travel.cityLoadFailed')}</Text>
+        ) : null}
 
         {recents.length > 0 ? (
           <View className={styles.recentRow}>
@@ -718,8 +803,8 @@ export default function TravelPage() {
                 key={`${p.origin}-${p.dest}`}
                 className={styles.chip}
                 onClick={() => {
-                  const o = resolveTravelCity(p.origin);
-                  const d = resolveTravelCity(p.dest);
+                  const o = resolveCity(p.origin);
+                  const d = resolveCity(p.dest);
                   if (o) setOriginQuery(isEn ? o.en : o.zh);
                   if (d) setDestQuery(isEn ? d.en : d.zh);
                   setOriginBlurred(false);
@@ -777,6 +862,63 @@ export default function TravelPage() {
               <Text className={styles.conclusionValue}>
                 {t('travel.unverifiedCount', { n: UNVERIFIED_ITEMS.length })}
               </Text>
+            </View>
+          </>
+        ) : note ? (
+          // 境外城市有笔记攻略（5 城）：一句话结论 + 预算区间 + 预约要点，明细在下面「笔记」区。
+          <>
+            <Text className={styles.conclusionTitle}>
+              {cityLabelOf(destCity!, isEn)} · {pick(note.countryZh, note.countryEn)}
+            </Text>
+            <Text className={styles.conclusionMeta}>{pick(note.oneLineZh, note.oneLineEn)}</Text>
+            <View className={styles.conclusionRow}>
+              <Text className={styles.conclusionKey}>{t('travel.noteBudget')}</Text>
+              <Text className={styles.conclusionValue}>
+                ¥{note.budgetLow}–{note.budgetHigh}
+                {t('travel.perDay')}
+                {isEn ? '' : `（${t('travel.budgetExFlight')}）`}
+                {isEn ? ` (${t('travel.budgetExFlight')})` : ''}
+              </Text>
+            </View>
+            <View className={styles.conclusionRow}>
+              <Text className={styles.conclusionKey}>{t('travel.noteDays')}</Text>
+              <Text className={styles.conclusionValue}>
+                {note.days.map((d) => /D\d+/.exec(pick(d.titleZh, d.titleEn))?.[0] ?? '').filter(Boolean).join(' · ')}
+              </Text>
+            </View>
+            <View className={styles.conclusionRow}>
+              <Text className={styles.conclusionKey}>{t('travel.noteBooking')}</Text>
+              <Text className={styles.conclusionValue}>{pick(note.booking[0].zh, note.booking[0].en)}</Text>
+            </View>
+            <View className={styles.conclusionRow}>
+              <Text className={styles.conclusionKey}>{t('travel.conclusionVerify')}</Text>
+              <Text className={styles.conclusionValue}>{t('travel.noteVerifyLine')}</Text>
+            </View>
+          </>
+        ) : destCity && overseas ? (
+          // 境外城市但还没有笔记：给「路线 + 清单 + 攻略待补」，不拿通用模板冒充本地攻略。
+          <>
+            <Text className={styles.conclusionTitle}>
+              {t('travel.notePendingTitle', { city: cityLabelOf(destCity, isEn) })}
+            </Text>
+            <Text className={styles.conclusionMeta}>{t('travel.notePendingBody')}</Text>
+            <View className={styles.stateActions}>
+              <Text
+                className={styles.stateAction}
+                onClick={() => focusField('dest')}
+                {...pressableProps(t('travel.noGuideAction'))}
+              >
+                {t('travel.noGuideAction')}
+              </Text>
+              {noteSample ? (
+                <Text
+                  className={styles.chip}
+                  onClick={() => applyDestination(noteSample.zh, noteSample.en)}
+                  {...pressableProps(`${t('travel.tryInstead')} ${cityLabelOf(noteSample, isEn)}`)}
+                >
+                  {t('travel.tryInstead')} {cityLabelOf(noteSample, isEn)}
+                </Text>
+              ) : null}
             </View>
           </>
         ) : destCity ? (
@@ -868,34 +1010,55 @@ export default function TravelPage() {
             ) : (
               <>
                 <Text className={styles.routeDistance}>{t('travel.routeDistance', { km: route.km })}</Text>
-                <View className={styles.routeMode}>
-                  <Text className={styles.routeModeName}>{t('travel.routeRail')}</Text>
-                  <Text className={styles.routeModeTime}>
-                    {route.railHours !== null
-                      ? t('travel.routeHours', { h: formatRouteHours(route.railHours, isEn) })
-                      : route.railCaveat === 'none'
-                        ? t('travel.routeNoRail')
-                        : t('travel.routeRailSlow')}
-                  </Text>
-                </View>
-                {route.airHours !== null ? (
-                  <View className={styles.routeMode}>
-                    <Text className={styles.routeModeName}>{t('travel.routeAir')}</Text>
-                    <Text className={styles.routeModeTime}>
-                      {t('travel.routeHours', { h: formatRouteHours(route.airHours, isEn) })}
-                    </Text>
-                  </View>
+                {route.scope === 'cross-border' ? (
+                  // 跨境：**铁路整行不出现**。拿「高铁 250 km/h」估「北京→东京」会算出
+                  // 一条不存在的铁路；这里只给飞行估算，并说明口径。
+                  <>
+                    {route.airHours !== null ? (
+                      <View className={styles.routeMode}>
+                        <Text className={styles.routeModeName}>{t('travel.routeAir')}</Text>
+                        <Text className={styles.routeModeTime}>
+                          {t('travel.routeHours', { h: formatRouteHours(route.airHours, isEn) })}
+                        </Text>
+                      </View>
+                    ) : null}
+                    <Text className={styles.routeNote}>{t('travel.routeCrossBorder')}</Text>
+                    <Text className={styles.routeBasis}>{t('travel.routeCrossBorderBasis')}</Text>
+                  </>
                 ) : (
-                  <Text className={styles.routeNote}>{t('travel.routeShortHaul')}</Text>
+                  <>
+                    {showsRailRow(route) ? (
+                      <View className={styles.routeMode}>
+                        <Text className={styles.routeModeName}>{t('travel.routeRail')}</Text>
+                        <Text className={styles.routeModeTime}>
+                          {route.railHours !== null
+                            ? t('travel.routeHours', { h: formatRouteHours(route.railHours, isEn) })
+                            : route.railCaveat === 'none'
+                              ? t('travel.routeNoRail')
+                              : t('travel.routeRailSlow')}
+                        </Text>
+                      </View>
+                    ) : null}
+                    {route.airHours !== null ? (
+                      <View className={styles.routeMode}>
+                        <Text className={styles.routeModeName}>{t('travel.routeAir')}</Text>
+                        <Text className={styles.routeModeTime}>
+                          {t('travel.routeHours', { h: formatRouteHours(route.airHours, isEn) })}
+                        </Text>
+                      </View>
+                    ) : (
+                      <Text className={styles.routeNote}>{t('travel.routeShortHaul')}</Text>
+                    )}
+                    {route.pick !== 'short' ? (
+                      <Text className={styles.routePick}>{routePickText}</Text>
+                    ) : null}
+                    <Text className={styles.routeBasis}>{t('travel.routeBasis')}</Text>
+                  </>
                 )}
-                {route.pick !== 'short' ? (
-                  <Text className={styles.routePick}>{routePickText}</Text>
-                ) : null}
-                <Text className={styles.routeBasis}>{t('travel.routeBasis')}</Text>
               </>
             )}
           </View>
-        ) : selected ? (
+        ) : selected || note || overseas ? (
           <View className={styles.routeBlock}>
             <View className={styles.routeHead}>
               <Text className={styles.routeTitle}>{t('travel.routeTitle')}</Text>
@@ -916,11 +1079,115 @@ export default function TravelPage() {
 
         {selected && budget ? (
           <Text className={styles.conclusionNote}>{t('travel.disclaimer')}</Text>
+        ) : note ? (
+          <Text className={styles.conclusionNote}>{t('travel.noteSourceNote')}</Text>
         ) : null}
       </View>
 
-      {/* ② 出行参数：全部由用户决定。 */}
-      <View className={styles.section}>
+      {/* 境外笔记（2026-12-10）：短句、按天、避坑、预算、预约与清单 —— 用户要的「小红书式」形态。
+          只给 5 个城市写；其余境外城市走下面的「攻略待补」，不拿通用模板冒充本地攻略。 */}
+      {note && destCity ? (
+        <View className={styles.detail}>
+          <View className={styles.detailHead}>
+            <Text className={styles.detailTitle}>{cityLabelOf(destCity, isEn)}</Text>
+            <Text className={styles.detailMeta}>
+              {t('travel.noteBadge')} · {pick(note.countryZh, note.countryEn)}
+            </Text>
+          </View>
+          <Text className={styles.noteOneLine}>{pick(note.oneLineZh, note.oneLineEn)}</Text>
+
+          <Text className={styles.blockTitle}>{t('travel.noteDays')}</Text>
+          {note.days.map((d, i) => (
+            <View key={`note-day-${i}`} className={styles.dayCard}>
+              <Text className={styles.dayTitle}>{pick(d.titleZh, d.titleEn)}</Text>
+              {d.items.map((it, j) => (
+                <Text key={`note-day-${i}-${j}`} className={styles.noteItem}>
+                  · {pick(it.zh, it.en)}
+                </Text>
+              ))}
+            </View>
+          ))}
+          <Text className={styles.noteExtra}>
+            {t('travel.noteExtraDay')}
+            {colon}
+            {pick(note.extraDayZh, note.extraDayEn)}
+          </Text>
+
+          <Text className={styles.blockTitle}>{t('travel.notePitfalls')}</Text>
+          {note.pitfalls.map((it, i) => (
+            <Text key={`pitfall-${i}`} className={styles.noteItem}>
+              · {pick(it.zh, it.en)}
+            </Text>
+          ))}
+
+          <Text className={styles.blockTitle}>{t('travel.noteBudget')}</Text>
+          <Text className={styles.noteBudget}>
+            ¥{note.budgetLow}–{note.budgetHigh}
+            {t('travel.perDay')} · {pick(note.budgetNoteZh, note.budgetNoteEn)}
+          </Text>
+
+          <Text className={styles.blockTitle}>{t('travel.noteBooking')}</Text>
+          {note.booking.map((it, i) => (
+            <Text key={`booking-${i}`} className={styles.noteItem}>
+              · {pick(it.zh, it.en)}
+            </Text>
+          ))}
+
+          <Text className={styles.blockTitle}>{t('travel.notePacking')}</Text>
+          {note.packing.map((it, i) => (
+            <Text key={`packing-${i}`} className={styles.noteItem}>
+              · {pick(it.zh, it.en)}
+            </Text>
+          ))}
+
+          <Text className={styles.blockTitle}>{t('travel.notePractical')}</Text>
+          {note.practical.map((it, i) => (
+            <Text key={`practical-${i}`} className={styles.noteItem}>
+              · {pick(it.zh, it.en)}
+            </Text>
+          ))}
+          {destCity.tz ? (
+            <Text className={styles.dataLine}>
+              · {t('travel.dataTimezone')}
+              {colon}
+              {destCity.tz}
+            </Text>
+          ) : null}
+          <Text className={styles.dataMeta}>
+            {t('travel.noteCheckedAt')}
+            {colon}
+            {note.checkedAt}
+          </Text>
+        </View>
+      ) : null}
+
+      {/* 境外城市但还没写笔记：明确「攻略待补」+ 能确定的部分（路线在上面、清单在这里）。
+          不许拿「西湖/宽窄巷子」那套国内模板套上去 —— 那是编造。 */}
+      {overseas && !note && destCity ? (
+        <View className={styles.detail}>
+          <View className={styles.detailHead}>
+            <Text className={styles.detailTitle}>{cityLabelOf(destCity, isEn)}</Text>
+            <Text className={styles.detailMeta}>{t('travel.notePending')}</Text>
+          </View>
+          <Text className={styles.noteOneLine}>{t('travel.notePendingCard')}</Text>
+          <Text className={styles.blockTitle}>{t('travel.pendingListTitle')}</Text>
+          {CROSS_BORDER_CHECKLIST.map((it) => (
+            <Text key={it.en} className={styles.noteItem}>
+              · {pick(it.zh, it.en)}
+            </Text>
+          ))}
+          <Text className={styles.dataLine}>
+            · {t('travel.dataTimezone')}
+            {colon}
+            {destCity.tz || t('travel.verifyYourself')}
+          </Text>
+          <Text className={styles.noteExtra}>{t('travel.pendingNoTemplate')}</Text>
+        </View>
+      ) : null}
+
+      {/* ② 出行参数：全部由用户决定。境外目的地不给这套模板参数（笔记自带天数与预算），
+          否则用户会以为「改人数/档位」也是在给境外城市算预算。 */}
+      {!overseas ? (<><View className={styles.section}>
         <Text className={styles.label}>{t('travel.month')}</Text>
         <ScrollView scrollX className={styles.chipScroll}>
           <View className={styles.chipRow}>
@@ -1019,7 +1286,9 @@ export default function TravelPage() {
         </View>
       </View>
 
-      {/* 推荐目的地 */}
+</>) : null}
+
+      {!overseas ? (<>{/* 推荐目的地 */}
       <View className={styles.section}>
         <Text className={styles.label}>{t('travel.recommend')}</Text>
         {recs.map((r) => {
@@ -1058,7 +1327,7 @@ export default function TravelPage() {
             </View>
           );
         })}
-      </View>
+      </View></>) : null}
 
       {selected && budget ? (
         <View className={styles.detail}>
@@ -1250,8 +1519,9 @@ export default function TravelPage() {
       ) : null}
 
       {/* ⑧ 图片来源与许可（2026-12-09）：10 张实拍逐张给出作者、原始页面与许可。
-          Unsplash License 不强制署名，这里仍然给 —— 换图时同一份清单也能被门禁核对。 */}
-      <View className={styles.sources}>
+          Unsplash License 不强制署名，这里仍然给 —— 换图时同一份清单也能被门禁核对。
+          境外城市不显示这一块：图库只有国内 10 个目的地，混在一起会让人以为「东京这张图」也在此列。 */}
+      {!overseas ? (<View className={styles.sources}>
         <Text className={styles.blockTitle}>{t('travel.photoSources')}</Text>
         <Text className={styles.sourceNote}>{t('travel.photoLicenseNote')}</Text>
         {TRAVEL_DESTINATIONS.map((d) => {
@@ -1270,7 +1540,7 @@ export default function TravelPage() {
           );
         })}
         <Text className={styles.sourceMeta}>{TRAVEL_PHOTO_LICENSE_URL}</Text>
-      </View>
+      </View>) : null}
     </View>
   );
 }

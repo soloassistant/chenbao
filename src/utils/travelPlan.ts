@@ -231,10 +231,15 @@ export function estimateBudget(
       perPerson: transport ? transport.roundTrip : null,
       noteZh: transport
         ? `${transport.modeZh}，${transport.basisZh}`
-        : '未选择出发城市，未估算大交通 —— 这部分预算缺口请自己补上。',
+        : // 2026-12-10：境外出发（东京→杭州）不在国内估费模型里，不能写成「没选出发地」
+          originCity
+          ? '出发地在境外或不在国内估费模型内，大交通未估算，请按机票实际价格另算。'
+          : '未选择出发城市，未估算大交通 —— 这部分预算缺口请自己补上。',
       noteEn: transport
         ? `${transport.modeEn}. ${transport.basisEn}`
-        : 'No origin city selected, so transport is not estimated — fill this gap yourself.'
+        : originCity
+          ? 'Origin is overseas or outside the domestic fare model, so transport is not estimated; add your actual flight cost.'
+          : 'No origin city selected, so transport is not estimated — fill this gap yourself.'
     },
     {
       key: 'stay',
@@ -286,7 +291,9 @@ export function estimateBudget(
     '不含购物、纪念品、特种票（如索道/游船）与临时打车费。',
     transport
       ? '大交通按直线距离与票价系数推算，未核实时价；临近出发请以实际查询为准。'
-      : '未选择出发城市，大交通未计入 —— 总价因此偏低，不要当成全包价。',
+      : originCity
+        ? '出发地在境外，大交通未计入 —— 总价因此偏低，不要当成全包价。'
+        : '未选择出发城市，大交通未计入 —— 总价因此偏低，不要当成全包价。',
     '门票价格、开放时间、预约名额均未核实，出发前逐项确认。'
   ];
   if (peak) caveatsZh.push(`${month} 月是该地旺季，住宿与机票通常明显上浮，预算建议再留 15% 机动。`);
@@ -295,7 +302,9 @@ export function estimateBudget(
     'Excludes shopping, souvenirs, special tickets (cable cars, cruises) and ad-hoc taxis.',
     transport
       ? 'Transport is derived from straight-line distance and fare factors — live fares are not verified.'
-      : 'No origin city selected: transport is excluded, so the total is not all-inclusive.',
+      : originCity
+        ? 'Overseas origin: transport is excluded, so the total is not all-inclusive.'
+        : 'No origin city selected: transport is excluded, so the total is not all-inclusive.',
     'Ticket prices, opening hours and booking slots are not verified — confirm before departure.'
   ];
   if (peak) caveatsEn.push(`${month} is peak season here; allow another 15% as buffer.`);
