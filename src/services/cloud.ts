@@ -196,6 +196,16 @@ export function getHotspotBoards(): HotBoards | null {
   return hotspotBoardsCache
 }
 
+/** 最近一次热榜取数**失败**的原因；null = 最近一次成功（或本轮还没取过）。
+ *
+ *  2026-12-10：热榜失败原先只 `console.warn`，页面表现为「本来就没有这块」——
+ *  用户分不清「源站今天没榜」和「这次没取到」。失败必须看得见，故单独登记一份状态，
+ *  由热点页渲染成降级提示（与 console 无关）。成功即清，避免一次失败永久挂横幅。 */
+let hotspotBoardsError: string | null = null
+export function getHotspotBoardsError(): string | null {
+  return hotspotBoardsError
+}
+
 /** 归一 hotBoards：服务端聚合产物未逐字段校验，UI 直接 `b.items.length` 会因脏数据整页崩。
  *  这里只认「boards 是数组、items 是数组」，其余字段缺省即空 —— 与 items 的收口口径一致。 */
 function normalizeHotBoards(raw: unknown): HotBoards | null {
@@ -299,6 +309,8 @@ export async function refreshHotspotPayload(): Promise<HotspotPayload | null> {
   if (gen !== hotspotGeneration) return null
   hotspotCache = { at: Date.now(), payload: filtered }
   hotspotBoardsCache = filtered.hotBoards
+  // 刷新成功即「没取到」结束（快照里没有 hotBoards 字段是格式问题，不是失败）
+  hotspotBoardsError = null
   // 元信息也必须在这一条路径里更新，否则用户点了刷新、列表换了、顶部「更新于」还是旧时间
   hotspotMeta = filtered.updatedAt
     ? { updatedAt: filtered.updatedAt, stale: !!filtered.stale, sources: filtered.sources }
@@ -680,6 +692,9 @@ export async function apiGetAffinity(): Promise<Array<AffinitySyncItem> | null> 
   }
 }
 
+/** webSearch 同一 action 的**在途合并**见 `callWebSearchOnce`（定义在 callFunction 之后：
+ *  它是 callFunction 之上的薄包装，不是 H5 分支里的调用点）。 */
+
 export async function callFunction<T = unknown>(
   name: string,
   data?: Record<string, unknown>
@@ -700,6 +715,8 @@ export async function callFunction<T = unknown>(
           ? { updatedAt: payload.updatedAt, stale: !!payload.stale || ageStale, sources: payload.sources }
           : null
         hotspotBoardsCache = payload.hotBoards
+        // 拿到载荷就说明「这次没取到」结束了：旧快照本来就没有 hotBoards 字段，那不算失败
+        hotspotBoardsError = null
         clearDegraded('getHotspot')
         // 2026-10-23：按用户偏好重排（云函数 selectForUser 的客户端镜像），
         // 不改条数、不截断 —— 只让用户选了「科学/文化/健康」时这些条目排前面。
@@ -708,7 +725,11 @@ export async function callFunction<T = unknown>(
         return selectForDisplay(payload.items, prefs, payload.items.length) as T
       }
       hotspotMeta = null
-      hotspotBoardsCache = null
+      // 2026-12-10：**不再**抹掉上次成功的榜单 —— 与本文件小程序端同一类连坐。
+      // 一次取数失败只说明「这次的快照拿不到」，不代表上次那份榜作废；页面带
+      // 「实时源暂不可用 · 以上为上次成功抓取」如实说明。一次都没成功过时缓存本来就是 null，
+      // 页面显示「这次没拿到」（不能默认用户「本来就没有这块」）。
+      hotspotBoardsError = 'hotspot-payload-unavailable'
       // 2026-11-30：访客（明确未登录）不得拿到 src/data/getHotspot.ts 的
       // 5 条写死假新闻 + 假配图 —— 那是以真实资讯形态出现的**编造内容**，
       // 不是「降级」。后端不可达/离线仍按原样给演示数据 + 诚实横幅。
@@ -828,28 +849,45 @@ export async function callFunction<T = unknown>(
   }
   if (name === 'getHotspot') {
     // 热点资讯：真机走 webSearch 云函数（RSS 聚合，强制标注来源），失败降级本地 mock
-    try {
-      // 榜单（2026-12-10）与资讯**并行**取，两者互不拖累：
-      //   · 榜单失败 → catch 成 null ⇒ 卡片整块不渲染（不拿资讯流冒充榜单）；
-      //   · 资讯失败 → 走既有 mock 降级（下面 catch），榜单结果一并作废，避免旧榜配假新闻。
-      const [viaCloud, boards] = await Promise.all([
-        callFunction<T>('webSearch', { action: 'hotspot' }),
-        callFunction<HotBoards>('webSearch', { action: 'hotBoards' }).catch((err) => {
-          console.warn('[Cloud] hotBoards unavailable:', err)
-          return null
-        })
-      ])
-      clearDegraded('getHotspot')
-      // 与 H5 同一个归一函数：云函数返回值同样不可逐字段信任
-      hotspotBoardsCache = normalizeHotBoards(boards)
-      return viaCloud
-    } catch (err) {
-      console.warn('[Cloud] getHotspot via webSearch failed, fallback to mock:', err)
-      markDegraded('getHotspot')
-      hotspotBoardsCache = null
-      const mockModule = await import('../data/getHotspot')
-      return mockModule.default() as T
+    //
+    // ★ 2026-12-10：资讯流与热榜**各走各的失败路径**。改前两者被 Promise.all 绑在一起：
+    //   · `hotspot` 一失败就整体进 catch ⇒ hotspotBoardsCache 被置 null ⇒ **已经取到的榜单跟着消失**；
+    //   · `hotBoards` 失败只 console.warn ⇒ 用户看到的是「本来就没有这块」。
+    //   这不是边角：hotspot 要抓 43 个 RSS（本机实测 10.6s），比热榜（6.3s）慢得多，
+    //   云函数默认 3s 超时下它几乎必挂 ⇒「热榜能不能看见」取决于资讯流成不成功。
+    const hotspotTask = callWebSearchOnce<T>('hotspot').then(
+      (value) => ({ ok: true as const, value }),
+      (error) => ({ ok: false as const, error })
+    )
+    const boardsTask = callWebSearchOnce<HotBoards>('hotBoards').then(
+      (value) => ({ ok: true as const, value }),
+      (error) => ({ ok: false as const, error })
+    )
+    // 仍然等两条都有结果再返回：页面在 apiGetHotspot() 之后**同步**读 getHotspotBoards()，
+    // 若提前放行资讯流，热榜晚到就会「这一轮不显示、下一轮才出现」（等于没修）。
+    const [hotspotRes, boardsRes] = await Promise.all([hotspotTask, boardsTask])
+    // 与 H5 同一个归一函数：云函数返回值同样不可逐字段信任
+    const nextBoards = boardsRes.ok ? normalizeHotBoards(boardsRes.value) : null
+    if (nextBoards) {
+      hotspotBoardsCache = nextBoards
+      hotspotBoardsError = null
+    } else {
+      // 失败（含「回来了但结构不可用」）**不动缓存**：保留上次成功那批（页面标「上次成功抓取」）；
+      // 一次都没成功过时缓存本来就是 null，页面显示「这次没拿到」。
+      hotspotBoardsError = boardsRes.ok
+        ? 'hotBoards payload unusable'
+        : String((boardsRes.error && boardsRes.error.message) || boardsRes.error || 'unknown')
+      console.warn('[Cloud] hotBoards unavailable (资讯流不受影响):', boardsRes.ok ? 'payload unusable' : boardsRes.error)
     }
+    if (hotspotRes.ok) {
+      clearDegraded('getHotspot')
+      return hotspotRes.value
+    }
+    console.warn('[Cloud] getHotspot via webSearch failed, fallback to mock:', hotspotRes.error)
+    markDegraded('getHotspot')
+    // 榜单不清：资讯流降级成本地演示数据，榜单仍是真数据（页面另有降级提示）
+    const mockModule = await import('../data/getHotspot')
+    return mockModule.default() as T
   }
   const result = (await invoke(name, data)) as Record<string, unknown> | null
   // 返回协议兼容：webSearch/shopping/deleteAccount 全包 { code, message, data }；
@@ -862,6 +900,43 @@ export async function callFunction<T = unknown>(
     return result.data as T
   }
   return result as T
+}
+
+/** webSearch 同一 action 的**在途合并**（2026-12-10，与 hotspotInFlight 同一手法）。
+ *
+ *  为什么需要：资讯流（hotspot）与热榜（hotBoards）拆成两条失败路径后，页面「切回 tab /
+ *  下拉刷新 / 定时轮询」可能同时触发两轮 `getHotspot`。若各发各的，同一份云函数请求就被打两遍
+ *  —— 而 hotspot 在真机上要抓 43 个 RSS（本机实测 10.6s），双发等于把超时概率翻倍。
+ *  只合并**在途**请求（完成即释放），不做结果缓存：缓存与 TTL 仍归 callFunction 之上的既有逻辑管。
+ *
+ *  ⚠️ key 只取 action，前提是这两个动作的参数恒为 `{ action }`（当前唯一使用点是
+ *    callFunction 的 getHotspot 小程序分支）。将来若带参数，key 必须把参数一并算进去，
+ *    否则不同参数的请求会被错误地合并。
+ *  ⚠️ 只在这两个 action 上使用：它绕不开 callFunction 的 H5 分支，H5 调 webSearch 仍会走
+ *    「RPC 白名单为空 ⇒ 立即抛错」的既有闸门（verify-live-bridge A8）。 */
+const webSearchInFlight = new Map<string, Promise<unknown>>()
+
+function callWebSearchOnce<T>(action: 'hotspot' | 'hotBoards'): Promise<T> {
+  const key = `webSearch:${action}`
+  const pending = webSearchInFlight.get(key)
+  if (pending) return pending as Promise<T>
+  const run = callFunction<T>('webSearch', { action })
+  webSearchInFlight.set(key, run)
+  const release = () => {
+    // 只释放自己那一发：期间若已换成新请求，别把新的删掉
+    if (webSearchInFlight.get(key) === run) webSearchInFlight.delete(key)
+  }
+  // 用 then(onOk, onErr) 而非 finally：与 cloudSync/api.ts 的既有写法一致，且**不吞错**
+  return run.then(
+    (value) => {
+      release()
+      return value
+    },
+    (err) => {
+      release()
+      throw err
+    }
+  )
 }
 
 /** 资讯 AI 精选（手动触发）。

@@ -1045,6 +1045,8 @@ const zh = {
   'library.rankTitle': '实时热榜',
   'library.rankAsOf': '数据截至 {t}',
   'library.rankStale': '实时源暂不可用 · 以上为上次成功抓取的榜单',
+  // 一次都没成功过（没有上次可退）时的说法：明确「这次没拿到」，不能让整块静默消失
+  'library.rankUnavailable': '实时热榜这次没拿到 · 稍后刷新再试',
   'library.searchGo': '搜索',
   'library.searchOnlineTitle': '联网搜索',
   'library.searchOnlineHint': '必应资讯 · 标注来源',

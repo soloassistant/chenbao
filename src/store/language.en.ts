@@ -990,6 +990,7 @@ export const en: Record<LangKey, string> = {
   'library.rankTitle': 'Live hot lists',
   'library.rankAsOf': 'as of {t}',
   'library.rankStale': 'Live source unavailable · showing the last successful fetch',
+  'library.rankUnavailable': 'Live hot lists unavailable this time · try again later',
 
   'library.searchGo': 'Search',
   'library.searchOnlineTitle': 'Web search',
