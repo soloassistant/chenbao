@@ -366,24 +366,16 @@ function buildVideos(boardItems) {
   return out;
 }
 
-/** 热榜板块的退避表（2026-12-09）。
+/** 热榜板块的退避表与「失败沿用上次」的合并口径 —— **与云函数共用同一份实现**
+ *  （cloudfunctions/webSearch/hot-boards.js）。为什么要共用：小程序端现在也会产出
+ *  hotBoards，两端各写一遍退避/合并，必然在「连败怎么数、stale 的 fetchedAt 取哪次」
+ *  这类细节上分叉（本仓库为此吃过多次亏）。
  *
- *  为什么要退避：这些是公开接口，不是我们的后端。源抖动时每 30 分钟照打一遍，
- *  只会把「临时 5xx」拖成「你的 IP 被限」—— 把源打死之后连恢复都恢复不了。
- *  节奏与 refresh-data.yml 的实际触发对齐：30min 起步，翻倍，封顶 6h。
- *
- *   连败 1 → 30min 后再试；2 → 1h；3 → 2h；4 → 4h；≥5 → 6h（封顶）
- *
+ *  口径：连败 1 → 30min；2 → 1h；3 → 2h；4 → 4h；≥5 → 6h（封顶）。
  *  ⚠️ 退避只影响**是否发请求**，不影响展示：窗口内沿用上次成功的榜单并标 stale，
  *     用户看到的仍是「数据截至 X」，不是空白。
  */
-const BOARD_BACKOFF_BASE_MS = 30 * 60 * 1000;
-const BOARD_BACKOFF_CAP_MS = 6 * 60 * 60 * 1000;
-function boardRetryAt(streak) {
-  const n = Math.max(1, Number(streak) || 1);
-  const ms = Math.min(BOARD_BACKOFF_BASE_MS * Math.pow(2, n - 1), BOARD_BACKOFF_CAP_MS);
-  return new Date(Date.now() + ms).toISOString();
-}
+const { boardRetryAt, mergeBoards } = require('../cloudfunctions/webSearch/hot-boards.js');
 
 /** 上一份快照里「还没到重试时间」的板块 id —— 这些本次不发请求。 */
 function backoffSkipIds(prev, now) {
@@ -494,57 +486,16 @@ async function fetchHotspot(prev, skipIds) {
     boards.ok = r.statuses.filter((s) => s.ok).length;
     boards.items = r.items.length;
     boardItems = r.items;
-    const prevById = new Map(
-      (((prev || {}).hotBoards || {}).boards || []).filter((b) => b && b.id).map((b) => [b.id, b])
-    );
     for (const s of r.statuses) {
       srcStatus.push({ name: s.label, count: 0, ok: s.ok, reason: s.reason || '' });
       if (!s.ok) boards.skipped.push(s.label + '(' + (s.reason || 'unknown') + ')');
     }
-    for (const b of r.boards || []) {
-      const prevB = prevById.get(b.id) || null;
-      const prevItems = prevB && Array.isArray(prevB.items) ? prevB.items : [];
-      const prevStreak = prevB && Number.isFinite(Number(prevB.failStreak)) ? Number(prevB.failStreak) : 0;
-      const fresh = b.ok && Array.isArray(b.list) && b.list.length > 0;
-      let entry;
-      if (fresh) {
-        entry = {
-          id: b.id,
-          label: b.label,
-          ok: true,
-          reason: '',
-          stale: false,
-          fetchedAt: nowIso,
-          failStreak: 0,
-          nextRetryAt: null,
-          items: b.list.map((it, i) => ({
-            rank: i + 1,
-            title: it.title,
-            hot: it.hot || '',
-            url: it.mobileUrl || it.url || ''
-          }))
-        };
-      } else {
-        // 被退避跳过 ≠ 又失败一次：不累加连败、不改下次重试时间，只为「不请求」记一笔。
-        const skip = b.reason === 'backoff';
-        const streak = skip ? prevStreak : prevStreak + 1;
-        entry = {
-          id: b.id,
-          label: b.label,
-          ok: false,
-          reason: b.reason || 'unknown',
-          stale: prevItems.length > 0,
-          fetchedAt: prevB && prevB.fetchedAt ? prevB.fetchedAt : null,
-          failStreak: streak,
-          nextRetryAt: skip && prevB && prevB.nextRetryAt ? prevB.nextRetryAt : boardRetryAt(streak),
-          items: prevItems
-        };
-      }
-      entry.count = entry.items.length;
-      hotBoards.boards.push(entry);
+    // 合并口径抽到 hot-boards.js（与小程序云函数共用）：成功→新数据；失败/退避→沿用上次并标 stale
+    hotBoards.boards = mergeBoards(prev && prev.hotBoards ? prev.hotBoards.boards : [], r.boards, nowIso);
+    for (const entry of hotBoards.boards) {
       if (entry.stale) {
         console.warn(
-          '[fetch-data] 热榜 ' + b.label + ' 本次无新数据（' + entry.reason + '）→ 沿用上次 ' +
+          '[fetch-data] 热榜 ' + entry.label + ' 本次无新数据（' + entry.reason + '）→ 沿用上次 ' +
             entry.items.length + ' 条，截至 ' + (entry.fetchedAt || '未知')
         );
       }

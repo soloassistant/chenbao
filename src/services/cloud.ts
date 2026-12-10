@@ -829,12 +829,24 @@ export async function callFunction<T = unknown>(
   if (name === 'getHotspot') {
     // 热点资讯：真机走 webSearch 云函数（RSS 聚合，强制标注来源），失败降级本地 mock
     try {
-      const viaCloud = await callFunction<T>('webSearch', { action: 'hotspot' })
+      // 榜单（2026-12-10）与资讯**并行**取，两者互不拖累：
+      //   · 榜单失败 → catch 成 null ⇒ 卡片整块不渲染（不拿资讯流冒充榜单）；
+      //   · 资讯失败 → 走既有 mock 降级（下面 catch），榜单结果一并作废，避免旧榜配假新闻。
+      const [viaCloud, boards] = await Promise.all([
+        callFunction<T>('webSearch', { action: 'hotspot' }),
+        callFunction<HotBoards>('webSearch', { action: 'hotBoards' }).catch((err) => {
+          console.warn('[Cloud] hotBoards unavailable:', err)
+          return null
+        })
+      ])
       clearDegraded('getHotspot')
+      // 与 H5 同一个归一函数：云函数返回值同样不可逐字段信任
+      hotspotBoardsCache = normalizeHotBoards(boards)
       return viaCloud
     } catch (err) {
       console.warn('[Cloud] getHotspot via webSearch failed, fallback to mock:', err)
       markDegraded('getHotspot')
+      hotspotBoardsCache = null
       const mockModule = await import('../data/getHotspot')
       return mockModule.default() as T
     }

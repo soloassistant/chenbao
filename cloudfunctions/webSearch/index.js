@@ -14,6 +14,9 @@
 const cloud = require('wx-server-sdk');
 const https = require('https');
 const { URL } = require('url');
+// 热榜板块的解析/取数/降级合并：**与 H5 产出链路（.tools/boards-core.js）同一份实现**。
+// 住在本目录是为了云函数打包自带（微信云开发只上传 cloudfunctions/<name>/ 这棵子树）。
+const { BOARD_DEFS, mergeBoards, fetchBoards } = require('./hot-boards.js');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 // 原子计数（_.inc）：读-改-写（usage.intelUsed + 1）在并发下会互相覆盖 ⇒ 计数丢失 ⇒ 日限额可被绕过
@@ -894,6 +897,109 @@ async function fetchAllSources() {
   // 放晚一步毒条目已经进了缓存，也已经进过 LLM 的 prompt。
   const { kept: items, softItems } = filterNewsItems(raw, { label: 'webSearch' }); // 返回 { kept, dropped, softItems }
   return { items, sourceHealth, softItems: softItems || [] };
+}
+
+/* ---------------- 实时热榜：板块名次榜（与 H5 卡片同一份数据契约） ---------------- */
+
+/** 热榜缓存的固定 _id：与 hotspot / video 同集合不同文档，互不覆盖 */
+const BOARDS_CACHE_ID = 'hotBoards';
+/** 热榜缓存 TTL：热搜本身分钟级更新，10 分钟聚合一次足够（与 H5 的 cron 节奏对齐）。
+ *  比热点资讯的 1 小时短得多 —— 拿 1 小时会把「此刻的热搜」显示成「一小时前的热搜」。 */
+const BOARDS_CACHE_MS = 10 * 60 * 1000;
+/** 每板块向下游给几条（卡片就是 10 条名次） */
+const BOARDS_LIMIT = 10;
+
+async function readBoardsCache() {
+  try {
+    const byId = await db.collection('hotspotCache').doc(BOARDS_CACHE_ID).get();
+    if (byId && byId.data) return byId.data;
+  } catch (err) {
+    // 文档/集合不存在 → 走下面的回退
+  }
+  try {
+    const res = await db
+      .collection('hotspotCache')
+      .where({ key: 'hotBoards' })
+      .orderBy('updateTime', 'desc')
+      .limit(1)
+      .get();
+    return res.data[0] || null;
+  } catch (err) {
+    return null;
+  }
+}
+
+/** 写热榜缓存：固定 _id + set = 幂等 upsert（与 hotspot/video 同机制） */
+async function writeBoardsCache(at, boards) {
+  try {
+    await db
+      .collection('hotspotCache')
+      .doc(BOARDS_CACHE_ID)
+      .set({ data: { key: 'hotBoards', at, boards, updateTime: new Date().toISOString() } });
+  } catch (err) {
+    console.warn('[webSearch] writeBoardsCache failed:', err && err.message);
+  }
+}
+
+/** 云函数侧的取数适配器：hot-boards.js 的注入式接口 → 本文件既有的 https.get 实现。
+ *  微信云开发的 Node 运行时**没有全局 fetch**（index.js 顶部那个 fetchText 就是为此存在的），
+ *  所以这里不能直接透传 fetch。 */
+function boardFetchText(url, opts) {
+  const o = opts || {};
+  return fetchText(url, {
+    Accept: o.accept || 'application/json, text/plain, */*',
+    'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8'
+  });
+}
+
+/**
+ * 取实时热榜。**任何一步失败都不抛给调用方**：
+ *   · 缓存 10 分钟内 → 直接返回；
+ *   · 过期 → 重新抓；单板块失败/退避 → 沿用该板块上次成功数据并标 stale（fetchedAt 保持旧时刻）；
+ *   · 全部板块都拿不到 → 返回缓存里的旧榜（同样标 stale），绝不返回空壳；
+ *   · 连缓存都没有（首次部署 + 全部源不通）→ boards 为空数组，前端整块不渲染。
+ * @param {{force?:boolean}} [opts]
+ * @returns {Promise<{at:string|null, boards:Array, fromCache:boolean}>}
+ */
+async function getHotBoards(opts) {
+  const o = opts || {};
+  const cache = await readBoardsCache();
+  const age = cache && cache.updateTime ? Date.now() - Date.parse(cache.updateTime) : NaN;
+  if (!o.force && Number.isFinite(age) && age < BOARDS_CACHE_MS) {
+    return { at: cache.at || null, boards: cache.boards || [], fromCache: true };
+  }
+
+  const prev = cache && Array.isArray(cache.boards) ? cache.boards : [];
+  const now = Date.now();
+  // 退避窗口内的板块本次不请求（与 H5 同一份 nextRetryAt 语义）。
+  // ⚠️ force 时**连退避一起跳过**：那是人工排查，必须真的打一次源才能看到真实原因
+  //    （否则只会得到一串 reason=backoff，把「网络不通」误读成「没在请求」）。
+  const skipIds = o.force
+    ? []
+    : prev.filter((b) => b && b.nextRetryAt && Date.parse(b.nextRetryAt) > now).map((b) => b.id);
+
+  const at = new Date(now).toISOString();
+  let results = [];
+  try {
+    const r = await fetchBoards({
+      defs: BOARD_DEFS,
+      fetchText: boardFetchText,
+      limitPerBoard: BOARDS_LIMIT,
+      timeoutMs: FETCH_TIMEOUT_MS,
+      skipIds
+    });
+    results = r.boards;
+  } catch (err) {
+    // fetchBoards 内部已逐板块兜底，这里只防未预料异常：整体失败也走「沿用上次」
+    console.warn('[webSearch] hotBoards fetch failed:', err && err.message);
+    results = prev.map((b) => ({ id: b.id, label: b.label, ok: false, reason: 'fetch-failed', list: [] }));
+  }
+
+  const boards = mergeBoards(prev, results, at);
+  await writeBoardsCache(at, boards);
+  const reused = boards.filter((b) => b.stale).length;
+  if (reused) console.warn('[webSearch] hotBoards 沿用上次数据的板块数：' + reused);
+  return { at, boards, fromCache: false };
 }
 
 /* ---------------- hotspot：热点页资讯流 ---------------- */
@@ -1858,6 +1964,14 @@ exports.main = async (event) => {
       const page = pickDiverseHotspot(items, HOTSPOT_ITEMS_LIMIT);
       // data 保持既有形状（HotspotNews[]，前端按此渲染）；sourceHealth 为新增的可观测字段，前端会忽略
       return { code: 0, message: 'ok', data: page, sourceHealth };
+    }
+
+    if (action === 'hotBoards') {
+      // 实时热榜（2026-12-10）：与 hotspot / videoNews 同为**公开内容**，免 openid。
+      // data 的形状与 H5 快照的 meta.hotBoards 完全一致（{ at, boards[] }），
+      // 前端两端的卡片因此共用同一套归一与渲染。
+      const data = await getHotBoards({ force: event && event.force === true });
+      return { code: 0, message: 'ok', data };
     }
 
     if (action === 'videoNews') {
