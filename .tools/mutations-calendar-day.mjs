@@ -40,5 +40,21 @@ export default [
     from: '        await db.collection(\'events\').doc(item.eventId).remove();',
     to: '        await db.collection(\'events\').doc(item.eventId).get(); /* MUT */',
     cmd: CMD
+  },
+  {
+    // 2026-12-10 走查追加：把「非法时间拦下」改回「静默改成 09:00」⇒ 用户设的时间被悄悄替换
+    label: '非法时间静默退回 09:00（2026-12-10 的原始缺陷）',
+    file: 'src/pages/calendar/index.tsx',
+    from: '    const hm = normalizeHm(addTime);',
+    to: "    const hm = /^([0-1]?\\d|2[0-3]):[0-5]\\d$/.test(addTime.trim()) ? addTime.trim() : '09:00'; /* MUT */",
+    cmd: CMD
+  },
+  {
+    // 2026-12-10 走查追加：去掉落库前的重叠检查 ⇒ 又变成「先写进去、事后只报个数」
+    label: '新建不再做冲突预检（退回落库后才提示）',
+    file: 'src/pages/calendar/index.tsx',
+    from: '    const clash = dayEvents.find((evt) => isOverlap(startTime, undefined, evt.startTime, evt.endTime));',
+    to: '    const clash = undefined; /* MUT: 不预检 */',
+    cmd: CMD
   }
 ];

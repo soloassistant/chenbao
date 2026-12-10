@@ -183,5 +183,54 @@ ok('删除项不再被 TIME_RE 过滤掉', /e\.deleted \? !!e\.eventId/.test(clo
 ok('中英文案齐全', zh.includes("'calendar.deleteDone'") && en.includes("'calendar.deleteDone'") && zh.includes("'calendar.eventDelete'") && en.includes("'calendar.eventDelete'"));
 ok('删除按钮有独立样式（靠左 + 危险色）', /\.editDelete \{[\s\S]{0,220}?margin-right: auto;/.test(scss));
 
+/* ================= 4. 落库前的冲突提示（2026-12-10 走查） ================= */
+console.log('\n── 8. 冲突明细（真执行 findDayConflicts） ──');
+const { findDayConflicts } = require(modFile);
+const pairA = findDayConflicts([
+  { id: 'a', title: '季度汇报', startTime: '2026-12-11 09:00', endTime: '2026-12-11 10:00' },
+  { id: 'b', title: '电话会', startTime: '2026-12-11 09:00' }
+]);
+ok('两条重叠 → 1 处，且点名双方', pairA.length === 1 && pairA[0].aTitle === '季度汇报' && pairA[0].bTitle === '电话会');
+ok(
+  '缺 endTime 的条目按 90 分钟推算（09:00 电话会 ↔ 10:00 开始的那条不算撞车）',
+  findDayConflicts([
+    { id: 'a', title: '电话会', startTime: '2026-12-11 09:00' },
+    { id: 'b', title: '复盘', startTime: '2026-12-11 10:30' }
+  ]).length === 0
+);
+ok(
+  '重叠区间文案是 HH:mm–HH:mm（不是机器时间戳）',
+  /^\d\d:\d\d–\d\d:\d\d$/.test(pairA[0].aRange) && pairA[0].aRange === '09:00–10:00'
+);
+ok('三条连撞算两处（不做传递合并，与计数口径一致）', (() => {
+  const three = findDayConflicts([
+    { id: 'a', title: 'A', startTime: '2026-12-11 09:00', endTime: '2026-12-11 11:00' },
+    { id: 'b', title: 'B', startTime: '2026-12-11 10:00', endTime: '2026-12-11 12:00' },
+    { id: 'c', title: 'C', startTime: '2026-12-11 10:30', endTime: '2026-12-11 11:30' }
+  ]);
+  return three.length === 3;
+})());
+
+console.log('\n── 9. 新建/编辑的冲突预检接线 ──');
+ok('快速添加不再把非法时间静默改成 09:00', !/\? addTime\.trim\(\) : '09:00'/.test(page));
+ok('时间非法要拦下并提示（timeInvalid）', /if \(!hm\) \{[\s\S]{0,160}?calendar\.timeInvalid/.test(page));
+ok('落库前查重叠（isOverlap(startTime, undefined, evt.startTime …)）', /isOverlap\(startTime, undefined, evt\.startTime, evt\.endTime\)/.test(page));
+ok('提示里点名冲突日程与时段（clashWith + clashRange）', /calendar\.clashWith/.test(page) && /clashRange:/.test(page));
+ok('给出「改到建议时段」的出口（clashMove）', /calendar\.clashMove/.test(page) && /suggestSlotCandidates\(startTime, undefined, dayEvents/.test(page));
+ok('「仍然添加」走原时间落库', /const handleClashKeep = async/.test(page) && /saveQuickAdd\(title, hm\)/.test(page));
+ok('编辑保存同样先查重叠', /const handleSaveEdit = async \(force = false\)/.test(page) && /setEditClash\(/.test(page));
+ok('保存按钮包一层箭头函数（否则事件对象会被当成 force 传进去，永远跳过检查）', /onClick=\{\(\) => void handleSaveEdit\(\)\}/.test(page));
+ok('冲突条点名（conflictPairs + conflictDetail）', /conflictPairs/.test(page) && /calendar\.conflictDetail/.test(page));
+ok('计数变量名保留（不许把 conflictCount 换成内联长度）', /const conflictCount = conflictPairs\.length;/.test(page));
+ok('日期说明与时间标签齐全', /calendar\.addingTo/.test(page) && /calendar\.timeLabel/.test(page));
+
+console.log('\n── 10. 一键重排可撤回 ──');
+const undo = read('src/utils/planUndo.ts');
+ok('撤销实现存在且按 eventId 分支', /apiUpdateEvent/.test(undo) && /apiDeleteEvent/.test(undo));
+ok('新建条目按「标题 + 开始时间 + 不在快照里」找回', /!beforeIds\.has\(e\.id\) && e\.title === ev\.title && e\.startTime === ev\.startTime/.test(undo));
+ok('部分失败如实返回条数（不把失败吞成成功）', /result\.failed \+= 1/.test(undo));
+ok('日历批准后留快照并渲染 UndoBar', /setAppliedPlan\(\{ events, before \}\)/.test(page) && /UndoBar/.test(page));
+ok('撤销失败不宣称成功（undoFailed / undoPartial）', /calendar\.rescheduleFailed/.test(page) && /plan\.undoPartial/.test(page));
+
 console.log(`\n=== calendar-day: ${pass} PASS / ${fail} FAIL ===`);
 process.exit(fail === 0 ? 0 : 1);

@@ -6,6 +6,7 @@ import dayjs, { Dayjs } from 'dayjs';
 import classnames from 'classnames';
 import EmptyState from '@/components/EmptyState';
 import PlanProposalCard from '@/components/PlanProposalCard';
+import UndoBar from '@/components/UndoBar';
 import SearchJumpBar from '@/components/SearchJumpBar';
 import { useSearchFocusLocate } from '@/hooks/useSearchFocusLocate';
 import { focusDomId, focusHighlightStyle, readSearchFocus } from '@/utils/searchFocus';
@@ -27,9 +28,13 @@ import {
   DEFAULT_DURATION_MINUTES,
   SCHED_GAP_BUFFER_MINUTES,
   sortEventsByStart,
-  isValidEventRange
+  isValidEventRange,
+  findDayConflicts,
+  suggestSlotCandidates,
+  SCAN_NO_LIMIT
 } from '@/utils/schedule';
 import type { PlanProposal, PlanApplyEvent } from '@/utils/schedule';
+import { undoAppliedPlan, type AppliedPlanSnapshot } from '@/utils/planUndo';
 import type { Briefing, ScheduleEvent, TodoItem } from '@/types';
 import { buildIcs } from '@/utils/icsExport';
 import { useT, useLanguageStore } from '@/store/language';
@@ -66,6 +71,18 @@ function CalendarPage() {
   /** 手动快速添加日程（真实录入入口，不再只有 AI 提取一条路） */
   const [addTitle, setAddTitle] = useState('');
   const [addTime, setAddTime] = useState('09:00');
+  /**
+   * 落库前的冲突提示（2026-12-10 走查）：非空表示「这条和当天日程撞了、还没写进去」，
+   * 用户点「仍然添加 / 改到 HH:mm / 取消」才继续。存标题与时间是为了在提示里直接落库，
+   * 不必让用户回到输入框再按一次（那时输入可能已被改动，落库的就不是提示里那一条了）。
+   */
+  const [pendingAdd, setPendingAdd] = useState<{
+    title: string;
+    hm: string;
+    clashTitle: string;
+    clashRange: string;
+    altHm: string;
+  } | null>(null);
   /** 一键重排提案（S-01：仅预览，勾选确认后才经 apiApplyPlan 落库） */
   const [rescheduleProposal, setRescheduleProposal] = useState<PlanProposal | null>(null);
   /** 最近一次**成功**加载完成时间：useDidShow 据此做 60s 新鲜窗口判断 */
@@ -79,6 +96,11 @@ function CalendarPage() {
   const [editLocation, setEditLocation] = useState('');
   const [editNote, setEditNote] = useState('');
   const [editSaving, setEditSaving] = useState(false);
+  /** 编辑保存前的冲突提示（同 pendingAdd：非空 = 撞了、还没写）。force 仅供「仍然保存」二次提交 */
+  const [editClash, setEditClash] = useState<{ title: string; range: string } | null>(null);
+  /** 刚批准的重排快照（非空 = 显示「已写入 N 条 · 撤销」）；切换日期即作废 */
+  const [appliedPlan, setAppliedPlan] = useState<AppliedPlanSnapshot | null>(null);
+  const [undoing, setUndoing] = useState(false);
 
   const loadBriefing = useCallback(async (): Promise<Briefing | null> => {
     try {
@@ -199,23 +221,21 @@ function CalendarPage() {
 
   /** 冲突检测：当天日程两两做时间重叠判断（endTime 为空的按项目缺省时长语义处理——
    *  复用 schedule.ts 的 isOverlap，其内部对空 endTime 按 DEFAULT_DURATION_MINUTES=90 兜底，
-   *  项目无 DEFAULT_EVENT_MINUTES 常量，不重复造轮子） */
-  const conflictCount = useMemo(() => {
-    const list = dayEvents;
-    let n = 0;
-    for (let i = 0; i < list.length; i += 1) {
-      for (let j = i + 1; j < list.length; j += 1) {
-        if (isOverlap(list[i].startTime, list[i].endTime, list[j].startTime, list[j].endTime)) n += 1;
-      }
-    }
-    return n;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [briefing, selected]);
+   *  项目无 DEFAULT_EVENT_MINUTES 常量，不重复造轮子）
+   *
+   *  2026-12-10 走查：此前只有 conflictCount 一个数字，用户知道「有 1 处冲突」却不知道是
+   *  **哪两条**。现在同时留明细（findDayConflicts 与计数同源：同一份排序 + 同一套 isOverlap），
+   *  冲突条直接点名；计数口径不变（重叠一对算一处，不做传递合并）。 */
+  const conflictPairs = useMemo(() => findDayConflicts(dayEvents), [dayEvents]);
+  const conflictCount = conflictPairs.length;
 
-  /** 切换日期时收起提案与编辑态（编辑只属于当前选中日） */
+  /** 切换日期时收起提案与编辑态（编辑只属于当前选中日）；冲突提示同理，不能跨天残留 */
   useEffect(() => {
     setRescheduleProposal(null);
     setEditing(null);
+    setPendingAdd(null);
+    setEditClash(null);
+    setAppliedPlan(null);
   }, [selected]);
 
   const handleToggleTodo = async (todo: TodoItem) => {
@@ -237,14 +257,15 @@ function CalendarPage() {
     if (finishing) logActivity('✅', `完成待办：${todo.title.slice(0, 14)}`);
   };
 
-  /** 快速添加：写入当前选中日期（H5 本地 confirmItem 落库，weapp 走云函数），完成后刷新视图 */
-  const handleQuickAdd = async () => {
-    const title = addTitle.trim();
-    if (!title) {
-      Taro.showToast({ title: t('calendar.enterTitleFirst'), icon: 'none' });
-      return;
-    }
-    const hm = /^([0-1]?\d|2[0-3]):[0-5]\d$/.test(addTime.trim()) ? addTime.trim() : '09:00';
+  /** 把 '9:30' 归一成 '09:30'；格式非法返回 null（**不再静默改成 09:00**，见 handleQuickAdd 注释） */
+  const normalizeHm = (v: string): string | null => {
+    const m = /^([0-1]?\d|2[0-3]):([0-5]\d)$/.exec(v.trim());
+    if (!m) return null;
+    return `${m[1].padStart(2, '0')}:${m[2]}`;
+  };
+
+  /** 真正落库（预检通过后才调用）：写入当前选中日期，完成后刷新视图 */
+  const saveQuickAdd = async (title: string, hm: string) => {
     try {
       const res = await apiConfirmItem({
         events: [{ title: title.slice(0, 24), startTime: `${selected} ${hm}`, source: '手动添加' }],
@@ -265,6 +286,74 @@ function CalendarPage() {
     }
   };
 
+  /**
+   * 快速添加：先校验时间，再**在落库前**查冲突。
+   *
+   * 2026-12-10 走查实测的两个问题：
+   *  ① 时间填错（"9:5"）会被静默改成 09:00 照样入库 —— 用户以为自己设的就是那个时间；
+   *  ② 撞车要等存进去之后才在下方出现「今日有 1 处时间冲突」，不指名、也不给候选，
+   *     唯一出口是「一键重排」把整天一起动。
+   * 现在：格式非法就拦下并说清；与当天日程重叠则**不落库**，就地给出「改到 HH:mm / 仍然添加 / 取消」。
+   */
+  const handleQuickAdd = async () => {
+    const title = addTitle.trim();
+    if (!title) {
+      Taro.showToast({ title: t('calendar.enterTitleFirst'), icon: 'none' });
+      return;
+    }
+    const hm = normalizeHm(addTime);
+    if (!hm) {
+      Taro.showToast({ title: t('calendar.timeInvalid'), icon: 'none' });
+      return;
+    }
+    const startTime = `${selected} ${hm}`;
+    const clash = dayEvents.find((evt) => isOverlap(startTime, undefined, evt.startTime, evt.endTime));
+    if (clash) {
+      /**
+       * 建议时段：取**最早的、且与相邻日程留 ≥10 分钟间隙**的空档（P1-F 的既有规则），
+       * 而不是按打分排序的第一名 —— 打分里「留白」权重很大，实测会把 09:00 的撞车
+       * 建议成 14:00（当天 10:00 之后明明空着），用户看到的是「让我挪到下午」。
+       * 一个都找不到时退回最早的可用候选（只是不满足间隙，仍然如实标出时间）。
+       */
+      const usable = suggestSlotCandidates(startTime, undefined, dayEvents, { limit: SCAN_NO_LIMIT })
+        .filter((c) => c.busyness !== 'clash')
+        .sort((a, b) => (a.startTime < b.startTime ? -1 : 1));
+      const alt = usable.find((c) => hasGapBuffer(c.startTime, c.endTime, dayEvents)) || usable[0];
+      const clashStart = dayjs(clash.startTime);
+      // 结束时间缺失时按项目缺省 90 分钟推算（与 isOverlap 同口径），不谎报成「只占一格」
+      const clashEnd = clash.endTime && dayjs(clash.endTime).isValid()
+        ? dayjs(clash.endTime)
+        : clashStart.add(DEFAULT_DURATION_MINUTES, 'minute');
+      setPendingAdd({
+        title,
+        hm,
+        clashTitle: clash.title,
+        clashRange: `${clashStart.format('HH:mm')}–${clashEnd.format('HH:mm')}`,
+        altHm: alt ? dayjs(alt.startTime).format('HH:mm') : ''
+      });
+      return;
+    }
+    setPendingAdd(null);
+    await saveQuickAdd(title, hm);
+  };
+
+  /** 冲突提示里点「仍然添加」：用户已知情，照原时间写入 */
+  const handleClashKeep = async () => {
+    if (!pendingAdd) return;
+    const { title, hm } = pendingAdd;
+    setPendingAdd(null);
+    await saveQuickAdd(title, hm);
+  };
+
+  /** 冲突提示里点「改到 HH:mm」：一步改成建议时段并直接写入（不要求再点一次添加） */
+  const handleClashMove = async () => {
+    if (!pendingAdd || !pendingAdd.altHm) return;
+    const { title, altHm } = pendingAdd;
+    setPendingAdd(null);
+    setAddTime(altHm);
+    await saveQuickAdd(title, altHm);
+  };
+
   /** 进入编辑态：用当前事件值预填（日期与时间从 startTime 拆出） */
   const startEdit = (evt: ScheduleEvent) => {
     const start = dayjs(evt.startTime);
@@ -277,8 +366,13 @@ function CalendarPage() {
     setEditNote(evt.note || '');
   };
 
-  /** 保存编辑：走正常持久化通道（H5 dailyPlan / 小程序 chat.applyPlan），成功才刷新视图 */
-  const handleSaveEdit = async () => {
+  /**
+   * 保存编辑：走正常持久化通道（H5 dailyPlan / 小程序 chat.applyPlan），成功才刷新视图。
+   *
+   * force=true 只由冲突提示里的「仍然保存」传入 —— 用户已经看过「和哪条重叠」并选择照存。
+   * 2026-12-10 走查：改时间此前不做任何重叠检查，改完才发现下方多了一条「今日有 N 处冲突」。
+   */
+  const handleSaveEdit = async (force = false) => {
     if (!editing || editSaving) return;
     const title = editTitle.trim();
     const dateOk = /^\d{4}-\d{2}-\d{2}$/.test(editDate) && dayjs(editDate).isValid() && dayjs(editDate).format('YYYY-MM-DD') === editDate;
@@ -299,6 +393,21 @@ function CalendarPage() {
       Taro.showToast({ title: t('calendar.editInvalid'), icon: 'none' });
       return;
     }
+    if (!force) {
+      // dayEvents 只代表「当前选中日」：改到别的日期时这里没有可比对象，交给保存后的冲突条
+      const sameDay = editDate === selected ? dayEvents.filter((evt) => evt.id !== editing.id) : [];
+      const clash = sameDay.find((evt) => isOverlap(startTime, endTime || undefined, evt.startTime, evt.endTime));
+      if (clash) {
+        const cStart = dayjs(clash.startTime);
+        const cEnd =
+          clash.endTime && dayjs(clash.endTime).isValid()
+            ? dayjs(clash.endTime)
+            : cStart.add(DEFAULT_DURATION_MINUTES, 'minute');
+        setEditClash({ title: clash.title, range: `${cStart.format('HH:mm')}–${cEnd.format('HH:mm')}` });
+        return;
+      }
+    }
+    setEditClash(null);
     setEditSaving(true);
     try {
       const res = await apiUpdateEvent({
@@ -507,17 +616,53 @@ function CalendarPage() {
 
   /** 确认落库：唯一写库通道 apiApplyPlan（S-01）。内部已 catch 不 reject，必须检查返回值 ok */
   const handleApproveReschedule = async (events: PlanApplyEvent[], src: PlanProposal) => {
+    // 批准前先留快照：撤销时要按原值写回（见 utils/planUndo.ts）
+    const before = dayEvents.slice();
     const result = await apiApplyPlan({ events, proposalId: src.id, count: events.length });
     if (result.ok) {
       Taro.showToast({ title: t('calendar.rescheduleSaved', { n: result.saved }), icon: 'success' });
       setRescheduleProposal(null);
+      setAppliedPlan({ events, before });
       await loadBriefing(); // 刷新当天数据
     } else {
       Taro.showToast({ title: t('calendar.rescheduleFailed'), icon: 'none' });
     }
   };
 
+  /**
+   * 撤销刚批准的重排（2026-12-10 走查：一键重排把整天一起动，批准后没有任何回退入口）。
+   * 失败如实报数：撤了 1 条、剩 1 条没撤掉，就照这个说，不宣称「已恢复」。
+   */
+  const handleUndoReschedule = async () => {
+    if (!appliedPlan || undoing) return;
+    const snap = appliedPlan;
+    setUndoing(true);
+    try {
+      const fresh = await loadBriefing();
+      const result = await undoAppliedPlan(snap, fresh?.events || []);
+      // 撤销是**逐条写库**：写完必须重新拉一次，否则界面还停在批准后的时间（看起来像没撤成功）
+      await loadBriefing();
+      const done = result.restored + result.removed;
+      if (result.failed === 0 && done > 0) {
+        Taro.showToast({ title: t('plan.undoDone', { n: done }), icon: 'success' });
+        setAppliedPlan(null);
+      } else if (done > 0) {
+        Taro.showToast({ title: t('plan.undoPartial', { n: done, m: result.failed }), icon: 'none' });
+        setAppliedPlan(null);
+      } else {
+        Taro.showToast({ title: t('plan.undoFailed'), icon: 'none' });
+      }
+    } finally {
+      setUndoing(false);
+    }
+  };
+
   const monthLabel = t('calendar.monthFormat', { y: month.year(), m: month.month() + 1 });
+  /** 快速添加框上方的日期说明：「添加到 12月11日 周五」 */
+  const addDateLabel = `${t('calendar.dateFormat', {
+    m: selectedDate.month() + 1,
+    d: selectedDate.date()
+  })} ${t('calendar.weekdays').split('|')[selectedDate.day()]}`;
 
   const renderCell = (d: Dayjs) => {
     const key = d.format('YYYY-MM-DD');
@@ -640,13 +785,19 @@ function CalendarPage() {
           ) : null}
         </View>
 
+        {/* 2026-12-10 走查：日期此前只体现在上方的日头标题里，添加框本身不说是加到哪天；
+            时间框也没有标签（看上去像占位符）。这里补一行「添加到 …」，并给时间框可读标签。 */}
+        <Text className={styles.qaCaption}>{t('calendar.addingTo', { d: addDateLabel })}</Text>
         <View className={styles.quickAdd}>
           <Input
             className={styles.qaTitle}
             value={addTitle}
             placeholder={t('calendar.manualAddPlaceholder')}
             maxlength={24}
-            onInput={(e) => setAddTitle(e.detail.value)}
+            onInput={(e) => {
+              setAddTitle(e.detail.value);
+              setPendingAdd(null);
+            }}
             confirmType='done'
             onConfirm={handleQuickAdd}
           />
@@ -655,13 +806,44 @@ function CalendarPage() {
             value={addTime}
             placeholder='09:00'
             maxlength={5}
-            onInput={(e) => setAddTime(e.detail.value)}
+            aria-label={t('calendar.timeLabel')}
+            onInput={(e) => {
+              setAddTime(e.detail.value);
+              setPendingAdd(null);
+            }}
             onConfirm={handleQuickAdd}
           />
           <View className={styles.qaBtn} onClick={handleQuickAdd}>
             {t('calendar.addBtn')}
           </View>
         </View>
+
+        {/* 落库前的冲突提示：说清和哪条重叠 + 三个出口（改到建议时段 / 仍然添加 / 取消） */}
+        {pendingAdd ? (
+          <View className={styles.clashHint}>
+            <Text className={styles.clashHintText}>
+              ⚠️ {t('calendar.clashWith', { title: pendingAdd.clashTitle, range: pendingAdd.clashRange })}
+            </Text>
+            <View className={styles.clashActions}>
+              {pendingAdd.altHm ? (
+                <View className={styles.clashPrimary} onClick={handleClashMove}>
+                  <Text className={styles.clashPrimaryText}>{t('calendar.clashMove', { time: pendingAdd.altHm })}</Text>
+                </View>
+              ) : null}
+              <View className={styles.clashGhost} onClick={handleClashKeep}>
+                <Text className={styles.clashGhostText}>{t('calendar.clashKeep')}</Text>
+              </View>
+              <View className={styles.clashGhost} onClick={() => setPendingAdd(null)}>
+                <Text className={styles.clashGhostText}>{t('calendar.clashCancel')}</Text>
+              </View>
+            </View>
+          </View>
+        ) : null}
+
+        {/* 刚批准的重排：写明写了几条 + 撤销（批准后提案卡片已移除，这里是唯一回退入口） */}
+        {appliedPlan ? (
+          <UndoBar count={appliedPlan.events.length} onUndo={handleUndoReschedule} busy={undoing} />
+        ) : null}
 
         {/* 编辑日程（fix(calendar-edit)）：标题/日期/时间/地点/备注，保存走正常持久化通道 */}
         {editing ? (
@@ -691,10 +873,26 @@ function CalendarPage() {
               <Text className={styles.editLabel}>{t('calendar.eventNoteLabel')}</Text>
               <Input className={styles.editInput} value={editNote} maxlength={60} onInput={(e) => setEditNote(e.detail.value)} />
             </View>
+            {editClash ? (
+              <View className={styles.clashHint}>
+                <Text className={styles.clashHintText}>
+                  ⚠️ {t('calendar.clashWith', { title: editClash.title, range: editClash.range })}
+                </Text>
+                <View className={styles.clashActions}>
+                  <View className={styles.clashPrimary} onClick={() => void handleSaveEdit(true)}>
+                    <Text className={styles.clashPrimaryText}>{t('calendar.clashKeepSave')}</Text>
+                  </View>
+                  <View className={styles.clashGhost} onClick={() => setEditClash(null)}>
+                    <Text className={styles.clashGhostText}>{t('calendar.clashCancel')}</Text>
+                  </View>
+                </View>
+              </View>
+            ) : null}
             <View className={styles.editActions}>
               <View className={styles.editDelete} onClick={handleDeleteEvent}>{t('calendar.eventDelete')}</View>
               <View className={styles.editCancel} onClick={() => setEditing(null)}>{t('calendar.eventCancel')}</View>
-              <View className={styles.editSave} onClick={handleSaveEdit}>{t('calendar.eventSave')}</View>
+              {/* 必须包一层：直接把 handleSaveEdit 当 handler 会把事件对象当 force 传进去，等于永远跳过冲突检查 */}
+              <View className={styles.editSave} onClick={() => void handleSaveEdit()}>{t('calendar.eventSave')}</View>
             </View>
           </View>
         ) : null}
@@ -711,7 +909,17 @@ function CalendarPage() {
           </View>
         ) : conflictCount > 0 ? (
           <View className={styles.conflictBar}>
-            <Text className={styles.conflictText}>{t('calendar.conflictCount', { n: conflictCount })}</Text>
+            <View className={styles.conflictBody}>
+              <Text className={styles.conflictText}>{t('calendar.conflictCount', { n: conflictCount })}</Text>
+              {/* 点名：只报数目时用户无法判断该动哪条（2026-12-10 走查） */}
+              <Text className={styles.conflictNames}>
+                {conflictPairs
+                  .slice(0, 2)
+                  .map((p) => t('calendar.conflictDetail', { a: p.aTitle, b: p.bTitle }))
+                  .join('、')}
+                {conflictPairs.length > 2 ? ` +${conflictPairs.length - 2}` : ''}
+              </Text>
+            </View>
             <View className={styles.rescheduleBtn} onClick={handleStartReschedule}>
               <Text className={styles.rescheduleBtnText}>{t('calendar.rescheduleBtn')}</Text>
             </View>

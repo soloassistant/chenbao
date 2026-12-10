@@ -16,9 +16,11 @@ import { safetyRefusal, screenContent } from '@/utils/contentSafety';
 import type { LangKey } from '@/store/language';
 import { loadChatLog, saveChatLog } from '@/utils/chatLog';
 import { buildPlanProposal, type PlanProposal, type PlanProposalRaw, type PlanApplyEvent } from '@/utils/schedule';
+import { undoAppliedPlan, type AppliedPlanSnapshot } from '@/utils/planUndo';
 import { readMemory, writeMemory, undoMemory, memoryToast, MEMORY_UNDO_WINDOW_MS, type MemoryItem } from '@/utils/memory';
 import type { ScheduleEvent } from '@/types';
 import PlanProposalCard from '@/components/PlanProposalCard';
+import UndoBar from '@/components/UndoBar';
 import VoiceButton from '@/components/VoiceButton';
 import type { VoiceResult } from '@/components/VoiceButton';
 import getUsage from '@/data/getUsage';
@@ -112,6 +114,11 @@ interface AssistantMsg {
   image?: string;
   /** 排班方案（S-01：AI 只提议，勾选后由 apiApplyPlan 落库） */
   proposal?: PlanProposal;
+  /**
+   * 已批准写入的批次（2026-12-10 走查补）：非空 = 气泡里显示「已写入 N 条 · 撤销」。
+   * 批准后原方案卡片会移除（避免二次批准），所以撤销入口必须挂在消息本身上。
+   */
+  applied?: AppliedPlanSnapshot;
   /** P1-E 记忆溯源：本次随请求发送的记忆条数（仅在携带排班提案的回复上记录） */
   memoryCount?: number;
   /** P1-E 记忆溯源：本次发送的记忆明细（footnote 展开面板逐条展示） */
@@ -141,9 +148,17 @@ function AiAssistant({ context = '', activeHint, offset = 0, embedded = false }:
    *  TS2448/2454 与 no-use-before-define。 */
   const [fabHidden, setFabHidden] = useState(false);
   // AI 对话本地持久化：重进恢复上下文；恢复后打开面板不再重复欢迎语（messages.length > 0）
-  const [messages, setMessages] = useState<AssistantMsg[]>(() => loadChatLog<AssistantMsg>(AI_LOG_KEY));
+  /**
+   * 恢复历史对话时**丢掉 applied**：撤销快照只在「刚批准、同一会话」内有效。
+   * 重启后数据可能已被别处改动，再点撤销就成了拿旧值覆盖新值 —— 宁可不给入口。
+   */
+  const [messages, setMessages] = useState<AssistantMsg[]>(() =>
+    loadChatLog<AssistantMsg>(AI_LOG_KEY).map((m) => ({ ...m, applied: undefined }))
+  );
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
+  /** 正在撤销的消息 id（同一条不许连点两次，避免把回退写两遍） */
+  const [undoingId, setUndoingId] = useState<string | null>(null);
   // 记忆写入 toast（M-03）：底部展示 + 5s 内可撤销
   const [memoryToastState, setMemoryToastState] = useState<MemoryToastState | null>(null);
   // P1-E 记忆溯源：展开明细面板的消息 id（null = 全部收起）
@@ -210,8 +225,9 @@ function AiAssistant({ context = '', activeHint, offset = 0, embedded = false }:
     setMessages((prev) => prev.filter((m) => m.id !== id));
   }, []);
 
-  /** 加载现有日程（方案卡片换时段时重跑冲突检测用）；失败静默降级为空数组 */
-  const loadExistingEvents = useCallback(async () => {
+  /** 加载现有日程（方案卡片换时段时重跑冲突检测用）；失败静默降级为空数组。
+   *  返回最新列表供撤销流程使用（撤销要按「批准后」的日程找回新建条目的 id）。 */
+  const loadExistingEvents = useCallback(async (): Promise<ScheduleEvent[]> => {
     try {
       const briefing = await apiGetBriefing();
       existingEventsRef.current = briefing?.events || [];
@@ -219,6 +235,7 @@ function AiAssistant({ context = '', activeHint, offset = 0, embedded = false }:
       console.warn('[AiAssistant] load briefing for conflict check failed:', err);
       existingEventsRef.current = [];
     }
+    return existingEventsRef.current;
   }, []);
 
   /** 执行模型给的动作并如实反馈（2026-10-31）。
@@ -519,19 +536,45 @@ function AiAssistant({ context = '', activeHint, offset = 0, embedded = false }:
     Taro.showToast({ title: t('briefing.voiceNoPlugin'), icon: 'none', duration: 2000 });
   };
 
-  /** 批准方案：透传 apiApplyPlan 落库（S-01），成功后 toast 并从消息中移除卡片 */
+  /** 批准方案：透传 apiApplyPlan 落库（S-01）。成功后把卡片换成「已写入 N 条 · 撤销」 */
   const handleApprovePlan = useCallback(
     async (events: PlanApplyEvent[], src: PlanProposal, msgId: string) => {
       if (events.length === 0) return;
+      // 批准前快照：撤销时按原值写回（见 utils/planUndo.ts）
+      const before = existingEventsRef.current.slice();
       const result = await apiApplyPlan({ events, proposalId: src.id, count: events.length });
       if (result.ok) {
         Taro.showToast({ title: t('plan.savedToast', { n: result.saved }), icon: 'success' });
-        // 落库成功后移除卡片，日历页立即可见（PRD 4.2）
-        setMessages((prev) => prev.map((m) => (m.id === msgId ? { ...m, proposal: undefined } : m)));
+        // 落库后：移除方案卡片（防止二次批准），同时留一条可撤销的批次
+        setMessages((prev) =>
+          prev.map((m) => (m.id === msgId ? { ...m, proposal: undefined, applied: { events, before } } : m))
+        );
         // 日程已变更，刷新本地缓存供后续冲突检测
         await loadExistingEvents();
       } else {
         Taro.showToast({ title: t('common.writeFailed'), icon: 'none' });
+      }
+    },
+    [t, loadExistingEvents]
+  );
+
+  /**
+   * 撤销刚批准的一批（2026-12-10 走查：AI 排班批准后卡片消失、无法回退）。
+   * 失败不宣称成功，按真实条数报：撤了几条、几条没撤掉。
+   */
+  const handleUndoPlan = useCallback(
+    async (msgId: string, snap: AppliedPlanSnapshot) => {
+      const fresh = await loadExistingEvents();
+      const result = await undoAppliedPlan(snap, fresh);
+      const done = result.restored + result.removed;
+      if (result.failed === 0 && done > 0) {
+        Taro.showToast({ title: t('plan.undoDone', { n: done }), icon: 'success' });
+        setMessages((prev) => prev.map((m) => (m.id === msgId ? { ...m, applied: undefined } : m)));
+      } else if (done > 0) {
+        Taro.showToast({ title: t('plan.undoPartial', { n: done, m: result.failed }), icon: 'none' });
+        setMessages((prev) => prev.map((m) => (m.id === msgId ? { ...m, applied: undefined } : m)));
+      } else {
+        Taro.showToast({ title: t('plan.undoFailed'), icon: 'none' });
       }
     },
     [t, loadExistingEvents]
@@ -834,6 +877,20 @@ function AiAssistant({ context = '', activeHint, offset = 0, embedded = false }:
                       existing={existingEventsRef.current}
                       onApprove={(events, src) => handleApprovePlan(events, src, m.id)}
                       onAbandon={() => handleAbandonPlan(m.id)}
+                    />
+                  ) : null}
+                  {/* 已批准：明确「写了几条」并留一个撤销入口（批准后卡片已移除，这里是唯一回退点） */}
+                  {m.applied ? (
+                    <UndoBar
+                      count={m.applied.events.length}
+                      busy={undoingId === m.id}
+                      onUndo={() => {
+                        if (undoingId) return;
+                        const snap = m.applied;
+                        if (!snap) return;
+                        setUndoingId(m.id);
+                        void handleUndoPlan(m.id, snap).finally(() => setUndoingId(null));
+                      }}
                     />
                   ) : null}
                   {/* P0-2 合规显式标识：AI 回复气泡底部标注「AI 生成内容」（用户消息与错误态不标） */}

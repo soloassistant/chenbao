@@ -79,6 +79,19 @@ export type Busyness = 'free' | 'clash' | 'crowded';
 /** 排序理由（三选一，PRD S-03） */
 export type SlotReason = 'earliest' | 'habit' | 'buffer';
 
+/**
+ * 方案条目「为什么是这个时间」的依据（展示用，**不参与打分**）。
+ *
+ * - `preferred`：沿用了调用方（AI / 重排）给的时间，没有换过；
+ * - `gap`：原时间本身不冲突，但与相邻日程贴得太近（< SCHED_GAP_BUFFER_MINUTES），按 P1-F 挪开；
+ * - 其余三值与产生它的候选一致（habit / buffer / earliest）。
+ *
+ * 为什么单独存一条：`buildPlanProposal` 会悄悄把冲突的 toTime 换成排名第一的候选，
+ * 但 UI 只打印 toTime —— 用户看到「09:00 → 11:00」却没有任何理由，
+ * 而「AI 给的时间必须能解释依据」是 S-01 的验收项（2026-12-10 走查发现）。
+ */
+export type SlotBasis = 'preferred' | 'gap' | SlotReason;
+
 /** 常用时段画像 */
 export type HabitPeriod = 'am' | 'pm';
 
@@ -122,6 +135,8 @@ export interface PlanProposalItem extends PlanProposalItemBase {
   dayShifted: boolean;
   /** P1-F：true = 该条时段在找不到「与相邻事件 ≥ SCHED_GAP_BUFFER_MINUTES 间隙」的候选时，回退为无缓冲候选（提案 UI 据此标注） */
   noBufferFallback?: boolean;
+  /** 该条时间是怎么来的（展示依据；缺省视为未提供 = 不解释，不编造理由） */
+  basis?: SlotBasis;
 }
 
 /** 排班方案：AI 只提议，勾选后才由 apiApplyPlan 落库 */
@@ -387,6 +402,46 @@ export function detectConflicts(
 }
 
 /**
+ * 当日日程两两重叠清单（日历页「今日有 N 处时间冲突」的明细来源）。
+ *
+ * 为什么需要（2026-12-10 走查）：页面此前只算个数并渲染「今日有 1 处时间冲突」，
+ * 用户看得见数字、看不见**是哪两条**在打架 —— 唯一出口是「一键重排」（整天一起动）。
+ * 口径必须与原来的计数循环完全一致：按开始时间排序后两两 `isOverlap`，
+ * 重叠一对算一处（不做传递合并，避免把 3 条连撞说成 1 处）。
+ * 返回的 aRange/bRange 是 `HH:mm–HH:mm`，缺失 endTime 时按 DEFAULT_DURATION_MINUTES 推算。
+ */
+export interface DayConflictPair {
+  aTitle: string;
+  aRange: string;
+  bTitle: string;
+  bRange: string;
+}
+
+function rangeLabel(start: string, end?: string): string {
+  const s = dayjs(start);
+  const e = dayjs(end && dayjs(end).isValid() ? end : s.add(DEFAULT_DURATION_MINUTES, 'minute').format('YYYY-MM-DD HH:mm'));
+  if (!s.isValid()) return '';
+  return `${s.format('HH:mm')}–${e.format('HH:mm')}`;
+}
+
+export function findDayConflicts(events: ScheduleEvent[]): DayConflictPair[] {
+  const list = sortEventsByStart(Array.isArray(events) ? events.filter((e) => !!e && !!e.startTime) : []);
+  const pairs: DayConflictPair[] = [];
+  for (let i = 0; i < list.length; i += 1) {
+    for (let j = i + 1; j < list.length; j += 1) {
+      if (!isOverlap(list[i].startTime, list[i].endTime, list[j].startTime, list[j].endTime)) continue;
+      pairs.push({
+        aTitle: list[i].title,
+        aRange: rangeLabel(list[i].startTime, list[i].endTime),
+        bTitle: list[j].title,
+        bRange: rangeLabel(list[j].startTime, list[j].endTime)
+      });
+    }
+  }
+  return pairs;
+}
+
+/**
  * 生成 ranked 候选：按事件时长在扫描窗口内逐格推进，
  * 每条带忙闲标记、排序理由与分值，返回前 `limit` 个。
  */
@@ -583,6 +638,20 @@ export function buildPlanProposal(
     const preferredOk = preferredFree && preferredGapOk;
     const toTime = preferredOk || picked.candidates.length === 0 ? preferred : picked.candidates[0].startTime;
 
+    /**
+     * 依据（展示用，不改选取逻辑）：
+     * 沿用原时间 → preferred；原时间不冲突只是贴边 → gap（这才是它被挪走的真实原因）；
+     * 被换过 → 落点候选自己的 reason；找不到对应候选 → 不给理由（undefined）。
+     * 刻意**不**用「最早可用」兜底：那会把没算过的情况说成一个结论。
+     */
+    const basis: SlotBasis | undefined = !preferred
+      ? undefined
+      : toTime === preferred
+        ? 'preferred'
+        : preferredFree && !preferredGapOk
+          ? 'gap'
+          : picked.candidates.find((c) => c.startTime === toTime)?.reason;
+
     return {
       key: nextId('planItem'),
       title,
@@ -596,7 +665,8 @@ export function buildPlanProposal(
       candidatesOpen: false,
       dayShifted: picked.dayShifted,
       // P1-F：pickCandidates 回退无缓冲，或沿用调用方已标注的无缓冲 toTime（仅当 toTime 未被替换时）
-      noBufferFallback: picked.noBufferFallback || (!!r && r.noBufferFallback === true && toTime === preferred) || undefined
+      noBufferFallback: picked.noBufferFallback || (!!r && r.noBufferFallback === true && toTime === preferred) || undefined,
+      basis
     };
   });
 
@@ -675,7 +745,9 @@ export function selectCandidate(
             ...item,
             toTime: candidate.startTime,
             endTime: candidate.endTime,
-            candidatesOpen: false
+            candidatesOpen: false,
+            // 用户手选了候选 ⇒ 依据改成该候选自己的理由（否则卡片会继续显示换之前的理由）
+            basis: candidate.reason
           }
         : item
     )

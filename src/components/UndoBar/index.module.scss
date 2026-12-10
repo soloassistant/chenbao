@@ -1,0 +1,53 @@
+@use '@/styles/variables.scss' as *;
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-sm;
+  margin-bottom: $spacing-md;
+  padding: $spacing-sm $spacing-md;
+  border-radius: $radius-md;
+  background: rgba(22, 163, 74, 0.12);
+
+  :global(.theme-dark) & {
+    background: rgba(52, 211, 153, 0.14);
+  }
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  font-size: $font-size-xs;
+  color: #15803d;
+
+  :global(.theme-dark) & {
+    color: #6ee7b7;
+  }
+}
+
+.undo,
+.undoBusy {
+  flex: 0 0 auto;
+  padding: 8rpx 24rpx;
+  border-radius: 999rpx;
+  background: rgba(22, 163, 74, 0.16);
+
+  :global(.theme-dark) & {
+    background: rgba(52, 211, 153, 0.18);
+  }
+}
+
+.undoBusy {
+  opacity: 0.5;
+}
+
+.undoText {
+  font-size: $font-size-xs;
+  font-weight: $font-weight-medium;
+  color: #15803d;
+
+  :global(.theme-dark) & {
+    color: #6ee7b7;
+  }
+}
