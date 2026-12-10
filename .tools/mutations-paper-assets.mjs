@@ -35,7 +35,7 @@ export default [
   {
     label: '实现：下载文件名退化成固定名（用户拿到一堆 paper.pdf）⇒ B4 必须红',
     file: 'src/services/paperAssets.ts',
-    from: "  return `CAIE-${component}${paper ? '-' + paper : ''}-${role}.pdf`;",
+    from: '  return `CAIE-${parts.code}-${parts.component}-${role}.pdf`;',
     to: "  return 'paper.pdf';",
     cmd: 'node .tools/verify-paper-assets.mjs'
   },
@@ -118,8 +118,8 @@ export default [
   {
     label: '数据：把站内副本的来源改成第三方转存站 ⇒ C11 必须红',
     file: 'src/data/paperBuiltin.json',
-    from: '    "sourceHost": "www.cambridgeinternational.org",\n    "items": [',
-    to: '    "sourceHost": "dynamicpapers.com",\n    "items": [',
+    from: '  "sourceHost": "www.cambridgeinternational.org",\n  "items": [',
+    to: '  "sourceHost": "dynamicpapers.com",\n  "items": [',
     cmd: 'node .tools/verify-paper-assets.mjs'
   },
   {
