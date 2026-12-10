@@ -185,6 +185,7 @@
     "verify:paper-exam": "node .tools/verify-paper-exam.mjs",
     "verify:papers-links": "node .tools/verify-papers-links.mjs",
     "verify:travel": "node .tools/verify-travel.mjs",
+    "data:travel-cities": "node .tools/build-travel-cities.mjs",
     "verify:trial": "node .tools/verify-trial.mjs"
   },
   "engines": {

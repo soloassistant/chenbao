@@ -957,6 +957,54 @@
   word-break: break-all;
 }
 
+/* ── 全球城市表与境外笔记（2026-12-10）──
+   这里的颜色全部走主题令牌（$color-text-* 本身就是 var(--dm-*)，暗色下自动切换），
+   只有块底色要用 --dm-chip-bg 兜底，否则深色下会是一块刺眼浅色补丁。 */
+
+.cityWarning {
+  display: block;
+  margin-top: 4rpx;
+  font-size: 20rpx;
+  line-height: 1.6;
+  color: var(--dm-danger-text, #{$color-error-strong});
+}
+
+.noteOneLine {
+  display: block;
+  margin-bottom: $spacing-sm;
+  padding: $spacing-sm;
+  border-left: 6rpx solid $color-primary;
+  border-radius: $radius-sm;
+  background: var(--dm-chip-bg, #{$color-voice-bg});
+  color: $color-text-primary;
+  font-size: $font-size-sm;
+  line-height: 1.7;
+}
+
+.noteItem {
+  display: block;
+  margin-bottom: 6rpx;
+  color: $color-text-primary;
+  font-size: $font-size-sm;
+  line-height: 1.7;
+}
+
+.noteExtra {
+  display: block;
+  margin: $spacing-xs 0 $spacing-sm;
+  color: $color-text-secondary;
+  font-size: $font-size-xs;
+  line-height: 1.7;
+}
+
+.noteBudget {
+  display: block;
+  margin-bottom: $spacing-sm;
+  color: $color-text-primary;
+  font-size: $font-size-sm;
+  line-height: 1.7;
+}
+
 /* ── 暗色模式（2026-11-20）──
    main 在 028f238 落地了 .theme-dark 体系（--dm-* 令牌），本页写在那之前。
    下面这几处是**写死**的浅色取值，不会随主题切换，深色下会失效（实测值）：

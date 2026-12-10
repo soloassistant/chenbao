@@ -133,6 +133,8 @@ let CREDITS;
 let CITIES;
 let ROUTE;
 let RECENTS;
+let IDX;
+let NOTES;
 try {
   const build = async (entry) => {
     const out = await esbuild.build({
@@ -152,6 +154,8 @@ try {
   CITIES = await build(['data', 'travelCities.ts']);
   ROUTE = await build(['utils', 'travelRoute.ts']);
   RECENTS = await build(['utils', 'travelRecents.ts']);
+  IDX = await build(['data', 'travelCityIndex.ts']);
+  NOTES = await build(['data', 'travelCityNotes.ts']);
 } catch (err) {
   log('FAIL  A0 逻辑模块编译失败 — ' + (err && err.message ? err.message : String(err)));
   if (!asJson) console.error(err);
@@ -730,6 +734,353 @@ const DEST_LIST = DESTS.TRAVEL_DESTINATIONS;
     missing.length === 0 && noChips === true && badgeZh.includes('估算') && /Estimate/i.test(badgeEn),
     `缺=${missing.join(',') || '无'} 旧 chip 残留=${!noChips} 标注=${badgeZh}/${badgeEn}`
   );
+}
+
+/* ───────────────── A36–A44：全球城市表与境外（2026-12-10） ───────────────── */
+
+/* 城市表是**本地静态数据**（按需 fetch 的 assets/travel/cities.json），不是运行时抓第三方接口：
+   数据源与筛选口径全部写在 .tools/build-travel-cities.mjs 里，下面只核对产物契约。 */
+const CITY_TABLE_SRC = read('src/assets/travel/cities.json');
+let CITY_TABLE = null;
+try {
+  CITY_TABLE = JSON.parse(CITY_TABLE_SRC);
+} catch {
+  CITY_TABLE = null;
+}
+const CITY_INDEX = CITY_TABLE ? IDX.buildCityIndex(CITY_TABLE) : null;
+const cityOf = (q) => (CITY_INDEX ? IDX.resolveCityInIndex(CITY_INDEX, q) : null);
+const zhOf = (q) => {
+  const hit = cityOf(q);
+  return hit ? hit.zh : 'null';
+};
+
+// A36 产物契约：来源与许可可说清、坐标/人口合法、国家标签中英齐备、只允许约定的字段
+{
+  const bad = [];
+  const CITY_ROW_KEYS = ['z', 'e', 'c', 'lat', 'lon', 'p', 't', 'alt', 'cur'];
+  if (!CITY_TABLE) bad.push('cities.json 解析失败');
+  else {
+    const meta = CITY_TABLE.meta || {};
+    if (!/public domain/i.test(String(meta.license || ''))) bad.push(`许可不是公有领域（${meta.license}）`);
+    if (!/naturalearthdata\.com/.test(String(meta.sourceUrl || ''))) bad.push('来源链接缺失或不是 Natural Earth');
+    if (!Array.isArray(CITY_TABLE.cities)) bad.push('cities 不是数组');
+    if (!(Number(meta.count) >= 2500)) bad.push(`城市数 ${meta.count} 少于 2500`);
+    if (Array.isArray(CITY_TABLE.cities) && CITY_TABLE.cities.length !== Number(meta.count)) {
+      bad.push(`meta.count=${meta.count} 与条目数 ${CITY_TABLE.cities.length} 不符`);
+    }
+    const codes = new Set();
+    for (const c of CITY_TABLE.cities || []) {
+      if (!c.z || !c.e || !c.c) bad.push(`城市缺字段：${JSON.stringify(c).slice(0, 40)}`);
+      if (!Number.isFinite(c.lat) || !Number.isFinite(c.lon)) bad.push(`${c.z} 坐标非数字`);
+      if (Math.abs(c.lat) > 90 || Math.abs(c.lon) > 180) bad.push(`${c.z} 坐标越界`);
+      if (!(c.p > 0)) bad.push(`${c.z} 人口非正`);
+      codes.add(c.c);
+      for (const k of Object.keys(c)) if (!CITY_ROW_KEYS.includes(k)) bad.push(`${c.z} 多了字段 ${k}`);
+    }
+    for (const code of codes) {
+      const label = (CITY_TABLE.countries || {})[code];
+      if (!label || !label.zh || !label.en) bad.push(`国家 ${code} 缺中英标签`);
+    }
+    if (((CITY_TABLE.countries || {}).TW || {}).zh !== '中国台湾') bad.push('台湾地区标签不是「中国台湾」');
+    if (((CITY_TABLE.countries || {}).HK || {}).zh !== '中国香港') bad.push('香港地区标签不是「中国香港」');
+  }
+  t(
+    'A36 全球城市表产物契约（公有领域/来源/字段/坐标/国家标签/无编造字段）',
+    bad.length === 0,
+    bad.slice(0, 5).join('; ') || `${CITY_TABLE ? CITY_TABLE.meta.count : 0} 城`
+  );
+}
+
+// A37 境外识别：中英名 / 繁体 / 旧译 / 国家+城市 / 口语别名，且认不出必须 null
+{
+  const bad = [];
+  const cases = [
+    ['东京', '东京'],
+    ['Tokyo', '东京'],
+    ['tokyo', '东京'],
+    ['東京', '东京'],
+    ['日本 东京', '东京'],
+    ['日本东京', '东京'],
+    ['Tokyo, Japan', '东京'],
+    ['Japan Tokyo', '东京'],
+    ['巴黎', '巴黎'],
+    ['Paris', '巴黎'],
+    ['首尔', '首尔'],
+    ['Seoul', '首尔'],
+    ['汉城', '首尔'],
+    ['纽约', '纽约'],
+    ['New York', '纽约'],
+    ['NYC', '纽约'],
+    ['紐約', '纽约'],
+    ['旧金山', '旧金山'],
+    ['三藩市', '旧金山'],
+    ['圣地亚哥 美国', '圣迭戈'],
+    ['新加坡', '新加坡'],
+    ['Singapore', '新加坡'],
+    ['伦敦', '伦敦'],
+    // 老 48 城的口语别名优先级最高（数据集里没有「沪」「羊城」）
+    ['沪', '上海'],
+    ['羊城', '广州'],
+    ['鹏城', '深圳'],
+    ['香江', '中国香港'],
+    ['北京市', '北京']
+  ];
+  for (const [input, want] of cases) {
+    const got = zhOf(input);
+    if (got !== want) bad.push(`「${input}」→ ${got}（应为 ${want}）`);
+  }
+  // 认不出：必须 null —— 页面据此明说，绝不回退默认城市
+  for (const input of ['火星', '省会', '北京上海', '', '   ', '日本', '美国', '中国']) {
+    const hit = cityOf(input);
+    if (hit !== null) bad.push(`「${input}」不该被认出来（得到 ${hit.zh}）`);
+  }
+  t('A37 境外识别（中英名/繁体/国家+城市/别名；认不出返回 null）', bad.length === 0, bad.slice(0, 6).join('; '));
+}
+
+// A38 候选：上限 6、匹配度排序、只写国家给该国城市、无匹配为空
+{
+  const bad = [];
+  const RANK = { exact: 3, prefix: 2, contains: 1, popular: 0, country: 0 };
+  const sug = (q, n = 6) => (CITY_INDEX ? IDX.suggestCitiesInIndex(CITY_INDEX, q, n) : []);
+  const dong = sug('东');
+  if (!dong.length) bad.push('「东」无候选');
+  if (dong[0] && dong[0].zh !== '东京') bad.push(`「东」首条 ${dong[0] ? dong[0].zh : '—'}（应为 东京）`);
+  const ba = sug('巴');
+  if (!ba.length || ba[0].zh !== '巴黎') bad.push(`「巴」首条 ${ba[0] ? ba[0].zh : '—'}`);
+  if (sug('').length !== 6 || sug('')[0].zh !== '北京') bad.push('空输入热门不是「北京 + 6 条」');
+  if (sug('Tok', 1).length !== 1) bad.push('limit 未生效');
+  if (sug('火星').length !== 0) bad.push('无匹配时仍有候选');
+  const jp = sug('日本');
+  if (jp.length !== 6 || jp.some((c) => c.country !== 'JP')) bad.push('「日本」未给出该国主要城市');
+  for (const list of [dong, ba, sug('newyork')]) {
+    for (let i = 1; i < list.length; i += 1) {
+      if (RANK[list[i - 1].match] < RANK[list[i].match]) bad.push(`候选未按匹配度排序：${list[i - 1].zh}→${list[i].zh}`);
+    }
+  }
+  if (sug('newyork')[0] && sug('newyork')[0].zh !== '纽约') bad.push('「newyork」首条不是纽约');
+  t('A38 城市候选（上限/排序/国家/无匹配为空）', bad.length === 0, bad.slice(0, 5).join('; '));
+}
+
+// A39 跨境只出飞行：铁路数字为空、飞行口径 = 直线距离/700 + 3h、境内仍有铁路
+{
+  const bad = [];
+  const pair = (a, b) => ROUTE.buildTravelRoute(cityOf(a), cityOf(b));
+  const bjTyo = pair('北京', '东京');
+  if (!bjTyo) bad.push('北京→东京 无结果');
+  else {
+    if (bjTyo.scope !== 'cross-border') bad.push(`北京→东京 scope=${bjTyo.scope}`);
+    if (bjTyo.railHours !== null) bad.push('跨境仍给出了铁路耗时（公式会算出一条不存在的铁路）');
+    if (ROUTE.showsRailRow(bjTyo)) bad.push('跨境仍显示铁路行');
+    if (!(bjTyo.airHours > 0)) bad.push('跨境缺飞行耗时');
+    // 口径：km 取整到 10 公里，用 ±5 公里的包络判定，别把取整误差算成口径错
+    const lo = (bjTyo.km - 5) / 700 + 3;
+    const hi = (bjTyo.km + 5) / 700 + 3;
+    if (!(bjTyo.airHours >= lo && bjTyo.airHours <= hi)) {
+      bad.push(`飞行口径不符：${bjTyo.airHours} 不在 [${lo.toFixed(2)}, ${hi.toFixed(2)}]`);
+    }
+    const keys = Object.keys(bjTyo).sort().join(',');
+    if (keys !== 'airHours,dest,km,origin,pick,railCaveat,railHours,sameCity,scope') bad.push(`路线字段多了/少了：${keys}`);
+    if (/签证|免签|航班号|车次|票价|visa|fare/i.test(JSON.stringify(bjTyo))) bad.push('路线结果混入签证/票价/航班号');
+  }
+  const shSg = pair('上海', '新加坡');
+  if (!shSg || shSg.scope !== 'cross-border' || shSg.railHours !== null) bad.push('上海→新加坡 未按跨境处理');
+  const hkTyo = pair('中国香港', '东京');
+  if (!hkTyo || hkTyo.scope !== 'cross-border' || hkTyo.railHours !== null) bad.push('香港→东京 未按跨境处理');
+  const bjHz = pair('北京', '杭州');
+  if (!bjHz || bjHz.scope !== 'domestic') bad.push('北京→杭州 不是境内');
+  else {
+    if (!ROUTE.showsRailRow(bjHz)) bad.push('境内线路没有铁路行');
+    if (!(bjHz.railHours > 0)) bad.push('境内线路缺铁路耗时');
+  }
+  const tpGz = pair('中国台北', '广州');
+  if (!tpGz || tpGz.scope !== 'domestic') bad.push('台北→广州 被误判为跨境（港澳台按国内组）');
+  const macGz = pair('中国澳门', '广州');
+  if (!macGz || macGz.railCaveat !== 'none' || macGz.airHours !== null) bad.push('澳门短途例外没保住');
+  t('A39 跨境只出飞行（铁路为空/口径正确/境内仍有铁路/港澳台不跨境）', bad.length === 0, bad.slice(0, 5).join('; '));
+}
+
+/* A40/A41 境外笔记：5 城有真攻略，其余「待补」；不许出现编造字段与结论。
+   为什么单独守：这类数据最容易「顺手加一个票价/免签」，而用户会拿它做决定。
+   字段白名单是硬约束 —— 多一个 visa/price 字段就红。 */
+const NOTE_KEYS = [
+  'id',
+  'cityEn',
+  'country',
+  'cityZh',
+  'countryZh',
+  'countryEn',
+  'oneLineZh',
+  'oneLineEn',
+  'days',
+  'pitfalls',
+  'budgetLow',
+  'budgetHigh',
+  'budgetNoteZh',
+  'budgetNoteEn',
+  'booking',
+  'packing',
+  'practical',
+  'extraDayZh',
+  'extraDayEn',
+  'checkedAt'
+];
+const NOTE_TEXT_FORBIDDEN = [
+  [/免签|落地签|电子签|visa[- ]free|visa on arrival|no visa required/i, '签证结论'],
+  [/航班号|车次\s*[:：]|票价\s*[:：]|\b[A-Z]{2}\d{2,4}\b/, '航班号/车次/票价'],
+  [/¥\s*\d|门票\s*\d+\s*元|人均\s*\d+\s*元/, '具体价格']
+];
+
+// A40 笔记数据契约（字段白名单 / 中英成对 / 英文不露中文 / 无编造结论）
+{
+  const bad = [];
+  const list = NOTES.TRAVEL_CITY_NOTES || [];
+  if (list.length < 5) bad.push(`笔记只覆盖 ${list.length} 城（至少 5 城）`);
+  const ids = list.map((n) => n.id);
+  for (const id of ['tokyo', 'osaka', 'seoul', 'bangkok', 'singapore']) {
+    if (!ids.includes(id)) bad.push(`缺 ${id}`);
+  }
+  for (const n of list) {
+    for (const k of Object.keys(n)) if (!NOTE_KEYS.includes(k)) bad.push(`${n.id} 多了字段 ${k}`);
+    const lines = [n.oneLineZh, n.oneLineEn, n.extraDayZh, n.extraDayEn, n.budgetNoteZh, n.budgetNoteEn];
+    for (const d of n.days) {
+      lines.push(d.titleZh, d.titleEn);
+      for (const it of d.items) lines.push(it.zh, it.en);
+    }
+    for (const arr of [n.pitfalls, n.booking, n.packing, n.practical]) {
+      for (const it of arr) lines.push(it.zh, it.en);
+    }
+    if (lines.some((s) => !s || !String(s).trim())) bad.push(`${n.id} 有空白文案`);
+    const en = [n.oneLineEn, n.extraDayEn, n.budgetNoteEn, ...n.days.flatMap((d) => [d.titleEn, ...d.items.map((i) => i.en)]), ...[...n.pitfalls, ...n.booking, ...n.packing, ...n.practical].map((i) => i.en)];
+    if (en.some((s) => /[\u4e00-\u9fff]/.test(String(s)))) bad.push(`${n.id} 英文文案露中文`);
+    for (const s of lines) {
+      for (const [re, why] of NOTE_TEXT_FORBIDDEN) {
+        if (re.test(String(s))) bad.push(`${n.id} 出现${why}：${String(s).slice(0, 24)}`);
+      }
+    }
+    if (!(n.budgetLow > 0 && n.budgetHigh > n.budgetLow)) bad.push(`${n.id} 预算区间不成立`);
+    if (n.days.length < 3) bad.push(`${n.id} 按天路线少于 3 天`);
+    for (const d of n.days) if (d.items.length < 2) bad.push(`${n.id}/${d.titleZh} 当天少于 2 条`);
+    if (n.pitfalls.length < 3) bad.push(`${n.id} 避坑少于 3 条`);
+    if (n.booking.length < 2) bad.push(`${n.id} 预约少于 2 条`);
+    if (n.packing.length < 2) bad.push(`${n.id} 清单少于 2 条`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(n.checkedAt))) bad.push(`${n.id} checkedAt 不是日期`);
+    if (n.countryZh && n.countryEn && n.cityZh && n.cityEn) {
+      const city = cityOf(n.cityEn);
+      if (!city || city.country !== n.country) bad.push(`${n.id} 的城市不在城市表里（${n.cityEn}/${n.country}）`);
+    }
+  }
+  t('A40 境外笔记数据契约（字段白名单/中英成对/英文无中文/无签证票价航班号）', bad.length === 0, bad.slice(0, 5).join('; '));
+}
+
+// A41 「攻略待补」：只有这 5 城有笔记，其余境外城市必须是待补（不拿通用模板冒充）
+{
+  const bad = [];
+  const noteIds = new Set((NOTES.TRAVEL_CITY_NOTES || []).map((n) => n.id));
+  let overseasWithNote = 0;
+  let overseasTotal = 0;
+  for (const city of (CITY_INDEX ? CITY_INDEX.cities : [])) {
+    if (city.country === 'CN') continue;
+    overseasTotal += 1;
+    const has = Boolean(city.noteId) && noteIds.has(city.noteId);
+    if (has) overseasWithNote += 1;
+    // 境外城市要么有真笔记，要么明确没有（null ⇒ 页面走「攻略待补」）
+    if (city.noteId && !noteIds.has(city.noteId)) bad.push(`${city.zh} 指向不存在的笔记 ${city.noteId}`);
+  }
+  if (overseasWithNote !== 5) bad.push(`境外有笔记的城市 ${overseasWithNote} 个（应为 5）`);
+  for (const q of ['巴黎', '悉尼', '开罗', '罗马', '纽约']) {
+    const city = cityOf(q);
+    if (!city) bad.push(`${q} 认不出`);
+    else if (NOTES.noteForCity(city) !== null) bad.push(`${q} 显示了笔记（应当「攻略待补」）`);
+    else if (city.noteId !== null) bad.push(`${q} noteId 应为 null`);
+  }
+  for (const q of ['东京', '大阪', '首尔', '曼谷', '新加坡']) {
+    const city = cityOf(q);
+    if (!city || !NOTES.noteForCity(city)) bad.push(`${q} 没有笔记`);
+  }
+  const pageHasPending =
+    pageSrc.includes('travel.notePending') &&
+    pageSrc.includes('travel.notePendingBody') &&
+    pageSrc.includes('overseas && !note') &&
+    pageSrc.includes('CROSS_BORDER_CHECKLIST');
+  if (!pageHasPending) bad.push('页面没有「攻略待补」分支/清单');
+  t(
+    'A41 攻略待补（5 城有笔记，其余境外城市明确待补，页面有对应分支）',
+    bad.length === 0,
+    bad.slice(0, 5).join('; ') || `境外 ${overseasTotal} 城，有笔记 ${overseasWithNote}`
+  );
+}
+
+// A42 页面接线：跨境分支里没有铁路行、失败要说、备注不许绕过 pick()
+{
+  const bad = [];
+  const must = [
+    'useCityTable',
+    'resolveCityInIndex',
+    'suggestCitiesInIndex',
+    'buildTravelRoute(originCity, destCity)',
+    'showsRailRow(route)',
+    'travel.routeCrossBorder',
+    'travel.routeCrossBorderBasis',
+    'travel.cityLoadFailed',
+    'travel.noteBadge',
+    'travel.pendingListTitle'
+  ];
+  for (const k of must) if (!pageSrc.includes(k)) bad.push(`页面缺 ${k}`);
+  // 结构性断言：跨境分支的**分支体**里不许出现铁路行（不是「铁路行在文件里靠后就行」）
+  const crossAt = pageSrc.indexOf("route.scope === 'cross-border'");
+  if (crossAt < 0) bad.push('页面没有跨境分支');
+  else {
+    const branchEnd = pageSrc.indexOf(') : (', crossAt);
+    const branchBody = branchEnd > crossAt ? pageSrc.slice(crossAt, branchEnd) : '';
+    if (!branchBody) bad.push('跨境分支体没找到');
+    if (branchBody.includes('travel.routeRail')) bad.push('跨境分支体里出现了铁路行');
+  }
+  const railAt = pageSrc.indexOf("t('travel.routeRail')");
+  const guardAt = pageSrc.indexOf('showsRailRow(route)');
+  if (railAt < 0 || guardAt < 0 || railAt < guardAt) bad.push('铁路行没有挂在 showsRailRow(route) 之后');
+  t('A42 页面接线（跨境无铁路行/加载失败明说/待补分支/showsRailRow 守卫）', bad.length === 0, bad.slice(0, 5).join('; '));
+}
+
+// A43 新文案中英齐备且英文不露中文（A5 只查键；这里查值）
+{
+  const bad = [];
+  const zhKeys = (block) => new Set([...block.matchAll(/^\s*'([^']+)':/gm)].map((m) => m[1]));
+  const zhK = zhKeys(zhBlock);
+  const enK = zhKeys(enBlock);
+  const newKeys = [
+    'travel.cityLoading',
+    'travel.cityLoadFailed',
+    'travel.cityCountryTop',
+    'travel.noteBadge',
+    'travel.noteDays',
+    'travel.notePitfalls',
+    'travel.noteBudget',
+    'travel.noteBooking',
+    'travel.notePacking',
+    'travel.notePractical',
+    'travel.noteExtraDay',
+    'travel.noteCheckedAt',
+    'travel.noteVerifyLine',
+    'travel.noteSourceNote',
+    'travel.notePending',
+    'travel.notePendingTitle',
+    'travel.notePendingBody',
+    'travel.notePendingCard',
+    'travel.pendingListTitle',
+    'travel.pendingNoTemplate',
+    'travel.budgetExFlight',
+    'travel.dataTimezone',
+    'travel.verifyYourself',
+    'travel.routeCrossBorder',
+    'travel.routeCrossBorderBasis'
+  ];
+  for (const k of newKeys) {
+    if (!zhK.has(k)) bad.push(`中文缺 ${k}`);
+    if (!enK.has(k)) bad.push(`英文缺 ${k}`);
+  }
+  const enLines = enBlock.split(/\r?\n/).filter((l) => newKeys.some((k) => l.includes(`'${k}'`)));
+  for (const l of enLines) if (/[\u4e00-\u9fff]/.test(l)) bad.push(`英文文案露中文：${l.trim().slice(0, 40)}`);
+  t('A43 新增文案中英齐备且英文无中文', bad.length === 0, bad.slice(0, 5).join('; '));
 }
 
 /* ───────────────────────── B 组：真浏览器 ───────────────────────── */

@@ -34,7 +34,10 @@ const jobs = [
   // 词汇闯关（2026-12-10）：词图（720×405 WebP，显示尺寸 2 倍）+ 词书正文（按需 fetch）。
   // 为什么走这里而不是 config.copy：H5 端 Taro 不执行 config.copy（本文件第一行就是这句）。
   { from: path.join(src, 'word-images'), to: path.join(dist, 'assets/word-images'), ext: ['.webp', '.jpg', '.png'] },
-  { from: path.join(src, 'wordbooks'), to: path.join(dist, 'assets/wordbooks'), ext: ['.json'] }
+  { from: path.join(src, 'wordbooks'), to: path.join(dist, 'assets/wordbooks'), ext: ['.json'] },
+  // 旅行页全球城市表（2026-12-10）：3000+ 城，页面打开时按需 fetch，不进主包。
+  // 数据源与筛选口径见 .tools/build-travel-cities.mjs；小程序端本期不打包（同词书口径）。
+  { from: path.join(src, 'travel'), to: path.join(dist, 'assets/travel'), ext: ['.json'] }
 ];
 
 let copied = 0;
