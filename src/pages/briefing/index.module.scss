@@ -713,6 +713,14 @@
   color: $color-text-tertiary;
 }
 
+/* 待办卡范围提示：未排期 N · 已逾期 N · 以后 N（2026-12-10） */
+.todoScope {
+  display: block;
+  margin: 0 0 $spacing-sm;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
 .digestItem {
   padding: $spacing-sm 0;
   border-bottom: 1rpx solid $color-divider;

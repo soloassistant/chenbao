@@ -765,6 +765,16 @@ const zh = {
   'briefing.sectionOverview': '今日概览',
   // 没有日程/待办时替代深色四格卡的一行说明（2026-10-30）
   'briefing.leanOverview': '今天没有日程和待办 · 情报 {n} 条',
+  // 2026-12-10：存在非今日待办时，摘要不许再说「没有待办」；两种口径见 utils/briefingTodoScope
+  'briefing.leanOverviewUnscheduled': '今天没有日程 · {k} 项待办未排期 · 情报 {n} 条',
+  'briefing.leanOverviewPending': '今天没有日程 · 另有 {k} 项待办不在今天 · 情报 {n} 条',
+  // 待办卡范围提示（只列非零项）
+  'briefing.todoScopeUnscheduled': '未排期 {n}',
+  'briefing.todoScopeOverdue': '已逾期 {n}',
+  'briefing.todoScopeUpcoming': '以后 {n}',
+  // 待办卡逐行口径：未排期 / 已逾期（显示原定日期，不混进今天）
+  'briefing.todoUnscheduled': '未排期',
+  'briefing.todoOverdueOn': '已逾期 · 原定 {date}',
   'briefing.statDone': '已完成',
   // 概览四格专用短标签（中文与原 sectionToday/sectionTodo/sectionIntel 一致；
   // 英文必须单行放得下：320 宽下每格 ~66px，"Today's Schedule" 会折两行）

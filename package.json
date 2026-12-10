@@ -83,6 +83,7 @@
     "verify:rollbacks": "node .tools/verify-entitlement-rollbacks.mjs",
     "verify:deploy": "node .tools/verify-deploy-preflight.mjs",
     "verify:briefing": "node .tools/verify-briefing-structure.js",
+    "verify:briefing-todo-scope": "node .tools/verify-briefing-todo-scope.js",
     "verify:buttons": "node .tools/verify-button-disabled.mjs",
     "verify:consent-hitarea": "node .tools/verify-consent-hitarea.mjs",
     "verify:modal-text": "node .tools/verify-modal-text.mjs",

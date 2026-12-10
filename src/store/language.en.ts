@@ -743,6 +743,14 @@ export const en: Record<LangKey, string> = {
   'briefing.sectionFav': "Yesterday's Picks",
   'briefing.sectionOverview': 'Today at a Glance',
   'briefing.leanOverview': 'No events or todos today · {n} brief items',
+  // 2026-12-10: when non-today to-dos exist, the summary must not claim there are none.
+  'briefing.leanOverviewUnscheduled': 'No events today · {k} unscheduled to-dos · {n} brief items',
+  'briefing.leanOverviewPending': 'No events today · {k} more to-dos outside today · {n} brief items',
+  'briefing.todoScopeUnscheduled': 'Unscheduled {n}',
+  'briefing.todoScopeOverdue': 'Overdue {n}',
+  'briefing.todoScopeUpcoming': 'Later {n}',
+  'briefing.todoUnscheduled': 'Unscheduled',
+  'briefing.todoOverdueOn': 'Overdue · was due {date}',
   'briefing.statDone': 'Done',
   // 概览四格专用短标签：必须单行放得下（320 宽每格 ~66px，原 "Today's Schedule"/"Today Briefing Intel" 会折行）
   'briefing.statSchedule': 'Schedule',

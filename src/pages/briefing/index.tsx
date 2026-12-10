@@ -45,6 +45,7 @@ import type { LocateFailReason } from '@/utils/permission';
 import { useUserStore } from '@/store/user';
 import { brandVars, useThemeStore, useThemeMode, themeModeClass } from '@/store/theme';
 import { dayKey, formatEventTime, isDateOnly } from '@/utils/date';
+import { leanOverviewKey, leanOverviewParams, scopesOfLaterTodos, todoScopeKey } from '@/utils/briefingTodoScope';
 import { logActivity } from '@/utils/activityLog';
 import { computeAdaptive } from '@/utils/adaptive';
 import { formatAlert } from '@/utils/price';
@@ -928,9 +929,24 @@ function BriefingPage() {
     if (a.hasTime !== b.hasTime) return a.hasTime ? -1 : 1;
     return dayjs(a.time).valueOf() - dayjs(b.time).valueOf();
   });
-  /** 时间线里已经出现的待办 id：下方「待办」区不再重复列一遍（同一条待办一屏出现两次） */
-  const timelineTodoIds = new Set(todaySchedule.filter((item) => item.kind === 'todo').map((item) => item.id));
-  const laterTodos = (briefing?.todos || []).filter((todo) => !timelineTodoIds.has(todo.id));
+  /**
+   * 待办卡与摘要共用同一口径（2026-12-10）：later = 没进今日时间线的
+   * 未排期 / 已逾期 / 以后到期。摘要的「今天没有日程和待办」只在 later 为空时成立。
+   */
+  const laterTodoModel = scopesOfLaterTodos(briefing?.todos);
+  const laterTodos = laterTodoModel.later;
+  /** 卡片范围提示：未排期 / 已逾期 / 以后各几项（只列非零项） */
+  const laterScopeParts = [
+    laterTodoModel.counts.unscheduled > 0
+      ? t('briefing.todoScopeUnscheduled', { n: laterTodoModel.counts.unscheduled })
+      : '',
+    laterTodoModel.counts.overdue > 0
+      ? t('briefing.todoScopeOverdue', { n: laterTodoModel.counts.overdue })
+      : '',
+    laterTodoModel.counts.upcoming > 0
+      ? t('briefing.todoScopeUpcoming', { n: laterTodoModel.counts.upcoming })
+      : ''
+  ].filter(Boolean);
 
   /**
    * 今日「接下来」的那条日程（对标 Sunsama / Structured / Motion 的 Now/Next 头部）：
@@ -1723,7 +1739,9 @@ function BriefingPage() {
           ) : (
             <View className={styles.overviewLean}>
               <Text className={styles.overviewLeanText}>
-                {intelFailed ? t('briefing.intelFailedShort') : t('briefing.leanOverview', { n: intelCount })}
+                {intelFailed
+                  ? t('briefing.intelFailedShort')
+                  : t(leanOverviewKey(laterTodoModel.leanMode), leanOverviewParams(laterTodoModel, intelCount))}
               </Text>
             </View>
           )}
@@ -1818,11 +1836,12 @@ function BriefingPage() {
 
           
 
-          {/* 待办区只列**没进今日时间线**的（未排期 / 以后到期）。
-              2026-12-03 巡检：原来列全量 ⇒ 今天的待办在同一屏出现两次
-              （时间线一次、这里一次），区块计数还把重复算进去。 */}
+          {/* 待办区只列**没进今日时间线**的：未排期 / 已逾期 / 以后到期。
+              2026-12-10：每行必须标出它属于哪一类（未排期 / 已逾期 · 原定 X），
+              否则摘要说「没有待办」、这里列着写邮寄，用户无法判断今天到底有没有事。
+              过期的显示原定日期，不混进今天。 */}
           {briefing && laterTodos.length > 0 ? (
-            <View className={styles.section}>
+            <View className={styles.section} data-todo-card data-todo-later-count={laterTodos.length}>
               <View className={styles.sectionHeader}>
                 <Text className={styles.sectionIcon}>✅</Text>
                 <Text className={styles.sectionTitle}>{t('briefing.sectionTodo')}</Text>
@@ -1830,21 +1849,36 @@ function BriefingPage() {
                   {laterTodos.length} {t('common.itemCount')}
                 </Text>
               </View>
-              {laterTodos.map((todo) => {
+              {laterScopeParts.length > 0 ? (
+                <Text
+                  className={styles.todoScope}
+                  data-todo-scope-line
+                  data-todo-scope-parts={laterScopeParts.join('|')}
+                >
+                  {laterScopeParts.join(' · ')}
+                </Text>
+              ) : null}
+              {laterTodos.map(({ todo, scope }) => {
                 const done = doneIds.has(todo.id);
+                const scopeKey = todoScopeKey(scope);
+                const dueLabel = scopeKey
+                  ? t(scopeKey, { date: formatEventTime(todo.dueDate || '') })
+                  : formatEventTime(todo.dueDate || '');
                 return (
                   <View
                     key={todo.id}
                     id={focusDomId(todo.id)}
                     style={highlightId === todo.id ? focusHighlightStyle : undefined}
                     className={styles.todoItem}
+                    data-todo-id={todo.id}
+                    data-todo-scope={scope}
                     onClick={() => handleToggleTodo(todo.id, todo.title)}
                   >
                     <View className={classnames(styles.checkbox, done && styles.checkboxDone)}>
                       {done ? <Text className={styles.checkboxMark}>✓</Text> : null}
                     </View>
                     <Text className={classnames(styles.todoTitle, done && styles.todoDone)}>{todo.title}</Text>
-                    {todo.dueDate ? <Text className={styles.todoDue}>{formatEventTime(todo.dueDate)}</Text> : null}
+                    <Text className={styles.todoDue}>{dueLabel}</Text>
                   </View>
                 );
               })}
