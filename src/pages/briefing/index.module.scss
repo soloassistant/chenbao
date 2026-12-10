@@ -37,6 +37,8 @@
   background: rgba(255, 255, 255, 0.85);
   box-shadow: $shadow-card;
   font-size: 32rpx;
+  // 线稿图标的取色源（图标本身 background-color: currentColor）
+  color: $color-text-secondary;
   transition: all $transition-fast;
 
   &:active {
@@ -49,6 +51,63 @@
   align-items: center;
   gap: $spacing-sm;
   flex-shrink: 0;
+}
+
+/* ---------- 页头线稿图标（2026-12-10） ----------
+   四枚功能按钮原本各画一个 emoji（📥 🔊 🔍 🔄），emoji 是与主题无关的彩色位图：
+   深色档要靠「暖浅底 + 黑 emoji」的补丁才看得见（见文件尾部 .theme-dark 块），
+   也与全站「24px 线稿、emoji 不作功能图标」的约定不符。
+   这里换成同一套 24×24 / 描边 1.5 / 圆头端点的线稿，两端共用一份 CSS：
+   mask-image 的 SVG data-URI 做遮罩 + background-color: currentColor 上色。
+   为什么不是内联 <svg>：小程序 WXML 没有 SVG DOM，内联 svg 元素在小程序端不渲染
+   （仓内 tsx 里 0 处 <svg> 元素；sport 页那份 svg 是编码成 data-URI 交给 <Image> 的，
+   不是 DOM 元素 —— 同一份 data-URI 也能当 CSS 遮罩用，这正是本方案选它的原因）；
+   为什么不用 PNG：位图拿不到 currentColor，深色档只能再出一套图（＝硬编码颜色）。
+   几何源头见产物目录 _src/icons.json，改图标跑 build-icons.mjs 重新生成。 */
+.headerIcon {
+  display: block;
+  width: 24PX;
+  height: 24PX;
+  flex-shrink: 0;
+  // 线稿取色：按钮上的 color 决定图标颜色（深色档由 token 翻转，不写死色值）
+  background-color: currentColor;
+  // 长写法而非 mask 简写：Safari 对简写的解析历史问题多，拆开最稳
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+}
+
+/* 收件箱：<path d="M5.45 6.11 2 13v5a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5l-3.45-6.89A2 2 0 0 0 16.76 5H7.24a2 2 0 0 0-1.79 1.11z"/><path d="M22 13h-6l-2 3h-4l-2-3H2"/> */
+.iconInbox {
+  -webkit-mask-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik01LjQ1IDYuMTEgMiAxM3Y1YTIgMiAwIDAgMCAyIDJoMTZhMiAyIDAgMCAwIDItMnYtNWwtMy40NS02Ljg5QTIgMiAwIDAgMCAxNi43NiA1SDcuMjRhMiAyIDAgMCAwLTEuNzkgMS4xMXoiLz48cGF0aCBkPSJNMjIgMTNoLTZsLTIgM2gtNGwtMi0zSDIiLz48L3N2Zz4=');
+  mask-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik01LjQ1IDYuMTEgMiAxM3Y1YTIgMiAwIDAgMCAyIDJoMTZhMiAyIDAgMCAwIDItMnYtNWwtMy40NS02Ljg5QTIgMiAwIDAgMCAxNi43NiA1SDcuMjRhMiAyIDAgMCAwLTEuNzkgMS4xMXoiLz48cGF0aCBkPSJNMjIgMTNoLTZsLTIgM2gtNGwtMi0zSDIiLz48L3N2Zz4=');
+}
+
+/* 音频·播放：<path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/> */
+.iconAudioPlay {
+  -webkit-mask-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0xMSA1IDYgOUgydjZoNGw1IDRWNVoiLz48cGF0aCBkPSJNMTUuNTQgOC40NmE1IDUgMCAwIDEgMCA3LjA3Ii8+PHBhdGggZD0iTTE5LjA3IDQuOTNhMTAgMTAgMCAwIDEgMCAxNC4xNCIvPjwvc3ZnPg==');
+  mask-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0xMSA1IDYgOUgydjZoNGw1IDRWNVoiLz48cGF0aCBkPSJNMTUuNTQgOC40NmE1IDUgMCAwIDEgMCA3LjA3Ii8+PHBhdGggZD0iTTE5LjA3IDQuOTNhMTAgMTAgMCAwIDEgMCAxNC4xNCIvPjwvc3ZnPg==');
+}
+
+/* 音频·停止：<path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 9.5h5a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1z" fill="#000" stroke="none"/> */
+.iconAudioStop {
+  -webkit-mask-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0xMSA1IDYgOUgydjZoNGw1IDRWNVoiLz48cGF0aCBkPSJNMTUuNSA5LjVoNWExIDEgMCAwIDEgMSAxdjNhMSAxIDAgMCAxLTEgMWgtNWExIDEgMCAwIDEtMS0xdi0zYTEgMSAwIDAgMSAxLTF6IiBmaWxsPSIjMDAwIiBzdHJva2U9Im5vbmUiLz48L3N2Zz4=');
+  mask-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0xMSA1IDYgOUgydjZoNGw1IDRWNVoiLz48cGF0aCBkPSJNMTUuNSA5LjVoNWExIDEgMCAwIDEgMSAxdjNhMSAxIDAgMCAxLTEgMWgtNWExIDEgMCAwIDEtMS0xdi0zYTEgMSAwIDAgMSAxLTF6IiBmaWxsPSIjMDAwIiBzdHJva2U9Im5vbmUiLz48L3N2Zz4=');
+}
+
+/* 搜索：<path d="M17.5 10.5a7 7 0 1 1-14 0 7 7 0 0 1 14 0z"/><path d="m15.6 15.6 4.9 4.9"/> */
+.iconSearch {
+  -webkit-mask-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0xNy41IDEwLjVhNyA3IDAgMSAxLTE0IDAgNyA3IDAgMCAxIDE0IDB6Ii8+PHBhdGggZD0ibTE1LjYgMTUuNiA0LjkgNC45Ii8+PC9zdmc+');
+  mask-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0xNy41IDEwLjVhNyA3IDAgMSAxLTE0IDAgNyA3IDAgMCAxIDE0IDB6Ii8+PHBhdGggZD0ibTE1LjYgMTUuNiA0LjkgNC45Ii8+PC9zdmc+');
+}
+
+/* 刷新：<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/> */
+.iconRefresh {
+  -webkit-mask-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0yMSAxMmE5IDkgMCAxIDEtOS05YzIuNTIgMCA0LjkzIDEgNi43NCAyLjc0TDIxIDgiLz48cGF0aCBkPSJNMjEgM3Y1aC01Ii8+PC9zdmc+');
+  mask-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0yMSAxMmE5IDkgMCAxIDEtOS05YzIuNTIgMCA0LjkzIDEgNi43NCAyLjc0TDIxIDgiLz48cGF0aCBkPSJNMjEgM3Y1aC01Ii8+PC9zdmc+');
 }
 
 /* ---------- 收件箱常驻入口（2026-12-10） ----------
@@ -74,16 +133,13 @@
   border-radius: $radius-round;
   background: rgba(255, 255, 255, 0.85);
   box-shadow: $shadow-card;
+  // 线稿取色源（与音频/搜索同一档；深色档在文件尾部整体改成墨色）
+  color: $color-text-secondary;
   transition: all $transition-fast;
 
   &:active {
     transform: scale(0.92);
   }
-}
-
-.inboxEntryIcon {
-  font-size: 32rpx;
-  line-height: 1;
 }
 
 /* 未读数徽标：语义色取既有令牌 $color-error-strong（#c62828，白字 5.72:1 达 AA），
@@ -114,7 +170,7 @@
   }
 }
 
-/* F20 音频晨报：🔊 播报 / ⏹ 停止 */
+/* F20 音频晨报：播报/停止两态各一枚线稿（同一只喇叭，只换右侧标记） */
 .audioButton {
   @include button-reset;
   // 2026-11-28（命中区门禁）：72rpx 在 390 档只有 36px 宽 ⇒ 改为实尺寸 44PX
@@ -124,6 +180,7 @@
   background: rgba(255, 255, 255, 0.85);
   box-shadow: $shadow-card;
   font-size: 32rpx;
+  color: $color-text-secondary;
   transition: all $transition-fast;
 
   &:active {
@@ -131,8 +188,11 @@
   }
 }
 
+/* 播报中：品牌色底 + 墨色线稿（白线在品牌橙上只有 2.6:1，墨色 5.6:1）。
+   原来的 ⏹ 也是深色 emoji，视觉上延续旧观感。 */
 .audioButtonActive {
   background: var(--brand, $color-secondary);
+  color: $color-ink-dark;
   animation: audio-pulse 1.4s ease-in-out infinite;
 }
 
@@ -989,12 +1049,18 @@
   font-size: $font-size-xs;
 }
 
-/* 深色模式：页头两个悬浮圆钮原来写死 rgba(255,255,255,.85)，暗底上是一块刺眼白 */
+/* 深色模式：页头三个悬浮圆钮原来写死 rgba(255,255,255,.85)，暗底上是一块刺眼白。
+   2026-12-10 图标换成线稿后，承载面仍是这块「暖浅底」（不跟着暗到底：这排钮在暗色页头
+   是唯一的一组操作入口，纯暗底会与背景糊在一起），但**线色改取墨色令牌** $color-ink-dark，
+   对 #e8e0d5 是 11:1 —— 而 $color-text-secondary 在深色档会翻成 #c9bfb2，压在这块浅底上
+   只剩 1.3:1，等于图标消失。收件箱钮此前不在这个列表里，深色档独留一块白底，与同排另两枚
+   不一致，这里一并对齐（同一行、同一组件集合，不该有两套承载面）。 */
 .page:global(.theme-dark) {
   .searchButton,
-  .audioButton {
-    // 图标是黑色 emoji，纯暗底会「消失」；用暖浅底承载，而非刺眼纯白
+  .audioButton,
+  .inboxButton {
     background: #e8e0d5;
+    color: $color-ink-dark;
     box-shadow: none;
   }
 }

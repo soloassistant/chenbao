@@ -74,7 +74,7 @@ const CASES = [
     cmd: `node ${GATE}`
   },
   {
-    label: '③ 去掉 briefing 🔍 按钮的 aria-label（读屏只能念 emoji）',
+    label: '③ 去掉 briefing 搜索按钮的 aria-label（图标是无线稿文本，读屏就没有名字了）',
     file: 'src/pages/briefing/index.tsx',
     from: "aria-label={t('briefing.searchBtn')}",
     to: '',
