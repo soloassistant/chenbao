@@ -129,7 +129,7 @@ t('A8 页面无内联 rpx', inlineRpx === false);
 /* ── 编译被测逻辑（src 源码，不碰 dist，避免 terser 重命名让断言失焦） ── */
 let PLAN;
 let DESTS;
-let SCENE;
+let CREDITS;
 try {
   const build = async (entry) => {
     const out = await esbuild.build({
@@ -145,7 +145,7 @@ try {
   };
   PLAN = await build(['utils', 'travelPlan.ts']);
   DESTS = await build(['data', 'travelDestinations.ts']);
-  SCENE = await build(['utils', 'travelScene.ts']);
+  CREDITS = await build(['data', 'travelPhotoCredits.ts']);
 } catch (err) {
   log('FAIL  A0 逻辑模块编译失败 — ' + (err && err.message ? err.message : String(err)));
   if (!asJson) console.error(err);
@@ -497,38 +497,93 @@ const DEST_LIST = DESTS.TRAVEL_DESTINATIONS;
   );
 }
 
-/* ── A29：目的地示意图（2026-12-03）──
-   没有可核验的授权实拍，就不放照片；这里放的是**本地生成的抽象插画**。
-   门禁守三件事：场景类型合法、产物是纯本地 SVG（无外链/无内嵌文字）、
-   页面必须带「示意图（非实拍）」标注 —— 少了标注就是拿插画冒充景点照片。 */
+/* ── A29/A30：目的地实拍（2026-12-09）──
+   2026-12-03 那版因为「没有可核验的授权实拍」放的是本地 SVG 插画，并用 A29 守住
+   「必须标注非实拍」。现在换成 Unsplash 实拍，A29 的口径跟着翻转：
+   · A29 守**署名事实**：10 个目的地逐条有图注/作者/handle/原始页面，且不是 Unsplash+ 付费图；
+   · A30 守**落地**：本地 WebP 真实存在（RIFF/WEBP 头）、双档齐全、页面确实用 2x + srcset +
+     lazy + 失败兜底，且运行时不再外链图床、不再生成 SVG 示意图。
+   署名是可核验的事实，不是「写了个 Unsplash 字样」—— 所以逐条查字段，不查关键词。 */
 {
-  const allowedScenes = ['coast', 'mountain', 'water', 'city'];
-  const badScene = DEST_LIST.filter((d) => !allowedScenes.includes(d.scene)).map(
-    (d) => `${d.id}:${d.scene}`
-  );
-  const uri = SCENE.sceneSvgDataUri('xiamen', 'coast');
-  const again = SCENE.sceneSvgDataUri('xiamen', 'coast');
-  const decoded = decodeURIComponent(uri.replace(/^data:image\/svg\+xml;charset=utf-8,/, ''));
-  // 只允许 SVG 命名空间这一个「http」；任何图片/资源外链都算失败
-  const body = decoded.replace('http://www.w3.org/2000/svg', '');
-  const hasExternal = /https?:\/\//.test(body) || /<image[\s>]/.test(body) || /url\(\s*['"]?https?:/.test(body);
-  const zhNote = (zhBlock.match(/'travel\.sceneNote':\s*'([^']*)'/) || [])[1] || '';
-  const enNote = (enBlock.match(/'travel\.sceneNote':\s*'([^']*)'/) || [])[1] || '';
-  const okAll =
-    badScene.length === 0 &&
-    uri.startsWith('data:image/svg+xml') &&
-    uri === again &&
-    !hasExternal &&
-    !/<text[\s>]/.test(decoded) &&
-    pageSrc.includes('sceneSvgDataUri(r.dest.id, r.dest.scene)') &&
-    // 必须是**可见的标注节点**：alt 里也有同一个键，只查键会让「删掉标注」的变异漏网
-    pageSrc.includes("<Text className={styles.sceneNote}>{t('travel.sceneNote')}</Text>") &&
-    zhNote.includes('示意') &&
-    enNote.toLowerCase().includes('not a photo');
+  const credits = CREDITS.TRAVEL_PHOTO_CREDITS;
+  const missing = DEST_LIST.filter((d) => !credits[d.id]).map((d) => d.id);
+  const badField = DEST_LIST.filter((d) => {
+    const c = credits[d.id];
+    if (!c) return true;
+    const pageOk = /^https:\/\/unsplash\.com\/photos\/[A-Za-z0-9_-]+$/.test(c.pageUrl);
+    const notPaid = !/plus\.unsplash|gettyimages|istockphoto/i.test(c.pageUrl);
+    return !(
+      typeof c.captionZh === 'string' && c.captionZh.trim().length >= 4 &&
+      typeof c.captionEn === 'string' && c.captionEn.trim().length >= 4 &&
+      typeof c.author === 'string' && c.author.trim().length > 1 &&
+      /^[A-Za-z0-9_]+$/.test(c.authorHandle) &&
+      pageOk && notPaid
+    );
+  }).map((d) => d.id);
+  const licenseOk =
+    CREDITS.TRAVEL_PHOTO_LICENSE === 'Unsplash License' &&
+    CREDITS.TRAVEL_PHOTO_LICENSE_URL === 'https://unsplash.com/license';
   t(
-    'A29 目的地示意图为本地 SVG 且明确标注「非实拍」（无外链、可复现）',
-    okAll,
-    `场景非法=${badScene.join(',') || '无'} 确定性=${uri === again} 外链=${hasExternal} 标注="${zhNote}"`
+    'A29 每个目的地都有实拍署名（图注/作者/handle/原始页面，且非 Unsplash+ 付费图）',
+    missing.length === 0 && badField.length === 0 && licenseOk === true,
+    `缺署名=${missing.join(',') || '无'} 字段不合格=${badField.join(',') || '无'} 许可=${CREDITS.TRAVEL_PHOTO_LICENSE}`
+  );
+}
+
+{
+  const photosSrc = read('src/data/travelPhotos.ts');
+  const files = [...photosSrc.matchAll(/@\/assets\/travel\/([a-z0-9-]+\.webp)/g)].map((m) => m[1]);
+  const uniqueFiles = [...new Set(files)];
+  const expect = DEST_LIST.flatMap((d) => [`${d.id}-360.webp`, `${d.id}-720.webp`]);
+  const missingFiles = expect.filter((f) => !uniqueFiles.includes(f));
+  const badFiles = [];
+  for (const f of expect) {
+    const p = path.join(ROOT, 'src/assets/travel', f);
+    if (!fs.existsSync(p)) {
+      badFiles.push(`${f}:missing`);
+      continue;
+    }
+    const buf = fs.readFileSync(p);
+    const isWebp =
+      buf.length > 12 &&
+      buf.toString('ascii', 0, 4) === 'RIFF' &&
+      buf.toString('ascii', 8, 12) === 'WEBP';
+    if (!isWebp) badFiles.push(`${f}:not-webp`);
+    // 小于 4KB 多半是占位/空文件；实拍 360 档最小也在 12KB 上下
+    if (buf.length < 4096) badFiles.push(`${f}:too-small(${buf.length})`);
+  }
+
+  const wiring =
+    pageSrc.includes('TRAVEL_PHOTOS[r.dest.id]') &&
+    pageSrc.includes('srcSet: `${photo.src1x} 1x, ${photo.src2x} 2x`') &&
+    pageSrc.includes("loading: 'lazy'") &&
+    pageSrc.includes('styles.cardSceneFallback') &&
+    pageSrc.includes('styles.sourceUrl');
+  const noLegacy =
+    !pageSrc.includes('sceneSvgDataUri') && !pageSrc.includes('travel.sceneNote');
+  const noHotlink = !/images\.unsplash\.com|plus\.unsplash\.com/.test(pageSrc);
+
+  const zhNote = (zhBlock.match(/'travel\.photoLicenseNote':\s*'([^']*)'/) || [])[1] || '';
+  const enNote = (enBlock.match(/'travel\.photoLicenseNote':\s*'([^']*)'/) || [])[1] || '';
+  const keysOk =
+    zhBlock.includes("'travel.photoCredit':") &&
+    zhBlock.includes("'travel.photoSources':") &&
+    enBlock.includes("'travel.photoCredit':") &&
+    enBlock.includes("'travel.photoSources':") &&
+    !zhBlock.includes("'travel.sceneNote'") &&
+    !enBlock.includes("'travel.sceneNote'");
+
+  t(
+    'A30 实拍为本地 WebP 双档且页面用 srcset+lazy+失败兜底（不外链图床）',
+    missingFiles.length === 0 &&
+      badFiles.length === 0 &&
+      wiring === true &&
+      noLegacy === true &&
+      noHotlink === true &&
+      keysOk === true &&
+      zhNote.includes('Unsplash') &&
+      enNote.includes('Unsplash'),
+    `缺文件=${missingFiles.join(',') || '无'} 坏文件=${badFiles.join(',') || '无'} 接线=${wiring} 旧代码=${noLegacy} 外链=${!noHotlink} 文案=${keysOk}`
   );
 }
 
@@ -554,6 +609,7 @@ function serveDist() {
     '.css': 'text/css; charset=utf-8',
     '.json': 'application/json; charset=utf-8',
     '.png': 'image/png',
+    '.webp': 'image/webp',
     '.svg': 'image/svg+xml',
     '.ico': 'image/x-icon'
   };
