@@ -1,5 +1,5 @@
 import {
-  BOARDS, ENGLISH_EXAMS, EXAM_SYSTEMS, LANG_CODES, LEVELS, LEVELS_BY_EXAM, QUESTION_SOURCES,
+  BOARDS, BOARDS_BY_EXAM, ENGLISH_EXAMS, EXAM_SYSTEMS, LANG_CODES, LEVELS, LEVELS_BY_EXAM, QUESTION_SOURCES,
   QUESTION_TYPES, SUBJECTS_BY_EXAM, SYLLABUS_TOPICS, type LangCode, type Question
 } from '../types/questionBank';
 
@@ -111,6 +111,10 @@ export function validateQuestion(q: Question): ValidationResult {
   if (!Number.isInteger(q.difficulty) || q.difficulty < 1 || q.difficulty > 5) err('difficulty', 'difficulty.range', '难度必须是 1–5 的整数');
   if (!EXAM_SYSTEMS.includes(q.examSystem)) err('examSystem', 'examSystem.invalid', `examSystem「${q.examSystem}」不在枚举内`);
   if (!BOARDS.includes(q.board)) err('board', 'board.invalid', `board「${q.board}」不在枚举内`);
+  else if (BOARDS_BY_EXAM[q.examSystem] && !BOARDS_BY_EXAM[q.examSystem].includes(q.board)) {
+    // examSystem 非法时这里查不到表（undefined），错误已由上面的 examSystem 分支报出
+    err('board', 'board.mismatch', `board「${q.board}」不适用于 ${q.examSystem}`);
+  }
   if (!LEVELS.includes(q.level)) err('level', 'level.invalid', `level「${q.level}」不在枚举内`);
   else if (LEVELS_BY_EXAM[q.examSystem] && !LEVELS_BY_EXAM[q.examSystem].includes(q.level)) {
     err('level', 'level.mismatch', `level「${q.level}」不适用于 ${q.examSystem}`);
