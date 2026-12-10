@@ -206,19 +206,30 @@ export default [
     cmd: 'node .tools/verify-paper-assets.mjs'
   },
   {
-    /* ⚠️ 第一版打的是 `if (!fs.existsSync(abs))` 那条快路径 —— 实测 **NOT-CAUGHT**：
-     *   把快路径改成 `if (false)` 之后，读不到文件会落到 `catch` 分支，
-     *   而 catch 分支**照样** `missing.push(it.path)` ⇒ 行为没变 ⇒ 变异无效。
-     *   ⇒ 改打**真正生效**的那条分支（catch：读失败时必须报「缺文件」）。
+    /* ⚠️ 前两版分别打在两条「报缺文件」的路径上，都 **NOT-CAUGHT**：
+     *   ① 只改 `if (!fs.existsSync(abs))` 快路径 ⇒ 文件读不到时落到 `catch` 分支，
+     *      catch 照样 `missing.push` ⇒ 行为没变；
+     *   ② 只改 `catch` 分支 ⇒ 快路径先命中（existsSync 为假）⇒ catch 根本走不到。
+     *   ⇒ 「缺文件」有**两条**报告路径，必须**一起**打掉才算真的改了行为。
      *   判据本身不用收紧：它已经能区分「缺文件」（C19b 构造输入已验）。 */
-    label: '实现：落盘判定读不到文件时不再报「缺文件」（产物少文件也算通过）⇒ C19b 必须红',
+    label: '实现：落盘判定不再报「缺文件」（两条报告路径都打掉 ⇒ 产物少文件也算通过）⇒ C19b 必须红',
     file: '.tools/lib/paper-assets-on-disk.mjs',
     from:
+      '    if (!fs.existsSync(abs)) {\n' +
+      '      missing.push(it.path);\n' +
+      '      continue;\n' +
+      '    }\n' +
+      '    let got = \'\';\n' +
+      '    try {\n' +
+      '      got = hashFile(abs);\n' +
       '    } catch {\n' +
       '      missing.push(it.path);\n' +
       '      continue;\n' +
       '    }',
     to:
+      '    let got = \'\';\n' +
+      '    try {\n' +
+      '      got = hashFile(abs);\n' +
       '    } catch {\n' +
       '      continue;\n' +
       '    }',
