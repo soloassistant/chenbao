@@ -237,7 +237,7 @@ if (!CHROME) fail('找不到 Chrome（设 CHROME_BIN 或装到默认路径）');
 
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'nav-icons-'));
 
-function shoot(html, w, h, tag) {
+function shoot(html, w, h, tag, scale = 1) {
   const htmlPath = path.join(TMP, `${tag}.html`);
   const pngPath = path.join(TMP, `${tag}.png`);
   const udd = path.join(TMP, `ud-${tag}`);
@@ -252,7 +252,7 @@ function shoot(html, w, h, tag) {
       '--disable-extensions',
       '--no-proxy-server',
       '--hide-scrollbars',
-      '--force-device-scale-factor=1',
+      '--force-device-scale-factor=' + scale,
       `--window-size=${w},${h}`,
       // 透明底：tabBar 的 PNG 必须能压在任意底色上，白色方角会把 tabBar 的圆角/底色卡得很硬
       '--default-background-color=00000000',
@@ -485,7 +485,8 @@ if (SHEET_OUT && CHROME) {
     `<div class="sub">桌面左栏 + 手机底栏 + 页内功能位用同一套几何：24×24 网格、描边 1.5、圆头端点与圆角连接；颜色一律取 currentColor 或既有令牌，不新建色值。</div>` +
     `<div class="spec">grid ${GRID.size}×${GRID.size} · stroke ${GRID.strokeWidth} · cap ${GRID.strokeLinecap} · join ${GRID.strokeLinejoin} · ${genEntries.length} glyphs · 左：每格 1 单位 = 4px　右：24 / 20 / 16 实尺寸</div></div>` +
     `<div class="wrap">${cards}</div></body></html>`;
-  const buf = shoot(html, W, H, 'sheet');
+  // 设计稿按 2x 渲染：几何不变，只是像素密度翻倍 —— 1.5 描边和 10px 标注在评审图里不能糊。
+  const buf = shoot(html, W, H, 'sheet', 2);
   fs.mkdirSync(path.dirname(SHEET_OUT), { recursive: true });
   fs.writeFileSync(SHEET_OUT, buf);
   console.log(`设计稿：${SHEET_OUT}（${W}×${H}）`);
