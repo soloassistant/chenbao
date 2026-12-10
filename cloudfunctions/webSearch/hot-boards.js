@@ -26,17 +26,52 @@ const DEFAULT_LIMIT = 10;
 const ACCEPT_JSON = 'application/json, text/plain, */*';
 const ACCEPT_HTML = 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8';
 
+/** 常见命名实体（只收上游实际会用的那批；未登记的原样保留，不猜）。 */
+const NAMED_ENTITIES = {
+  nbsp: ' ',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  amp: '&',
+  hellip: '…',
+  mdash: '—',
+  ndash: '–',
+  lsquo: '‘',
+  rsquo: '’',
+  ldquo: '“',
+  rdquo: '”',
+  middot: '·',
+  times: '×',
+  bull: '•'
+};
+
+/** 实体解码：命名实体 + 十进制/十六进制数字实体。
+ *  为什么必须支持数字实体：WordPress REST 的 title.rendered 会把弯引号/破折号输出成
+ *  `&#8216;` / `&#8211;`，只认 `&#39;` 的话搜出来的标题会原样带一串 `&#8216;`。
+ *  非法码点（0 / 代理区 / > U+10FFFF）原样保留 —— 解不出来的宁可留着，也不猜一个字符。 */
+function decodeEntities(s) {
+  return String(s == null ? '' : s).replace(/&(#x[0-9a-f]+|#\d+|[a-z][a-z0-9]*);/gi, (m, body) => {
+    if (body.charAt(0) === '#') {
+      const hex = body.charAt(1) === 'x' || body.charAt(1) === 'X';
+      const n = parseInt(body.slice(hex ? 2 : 1), hex ? 16 : 10);
+      if (!Number.isFinite(n) || n <= 0 || n > 0x10ffff) return m;
+      try {
+        return String.fromCodePoint(n);
+      } catch (e) {
+        return m;
+      }
+    }
+    const v = NAMED_ENTITIES[body.toLowerCase()];
+    return v == null ? m : v;
+  });
+}
+
 /** 文本归一：解码常见实体 → 剥标签 → 折叠空白 → trim。
  *  这不是洁癖：数字尾巴的 title 实测带回车换行前缀（"\r\n智美新境，越级而来。智能…"），
  *  不压平会污染标题，也会污染由 title 求出的 id。 */
 function wash(s) {
-  return String(s == null ? '' : s)
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&amp;/g, '&')
+  return decodeEntities(s)
     .replace(/<[^>]*>/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -422,6 +457,8 @@ function normalizeList(list, limit) {
     const play = Number(it.play);
     const publishedAt = typeof it.publishedAt === 'string' ? it.publishedAt.trim() : '';
     out.push({
+      // 可选 id：资讯搜索需要稳定 key（热榜条目没有，故缺省不字段化）
+      ...(it.id ? { id: String(it.id) } : {}),
       title,
       url: String(it.url || ''),
       mobileUrl: String(it.mobileUrl || ''),

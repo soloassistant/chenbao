@@ -27,6 +27,7 @@ import { recordUsage } from '@/utils/usageLog';
 import { callFunction, chatCloudStream, getHotspotPayload } from './cloud';
 import type { ChatStreamHooks, ChatStreamResult } from './cloud';
 import { invoke, isWeapp } from './dataSource';
+import { searchWebNews } from './webSearch';
 import { feedbackInsert } from './cloudDb';
 import { getSession } from './cloudAuth';
 import { buildProfileFromSession, writeProfileSettings } from './localProfile';
@@ -309,12 +310,39 @@ export async function apiVideoNews(): Promise<HotspotNews[]> {
   }
 }
 
-/** 全网资讯搜索（F29）：走 webSearch 云函数（Bing News RSS）。
- *  2026-10-05 起 H5 也走真后端 —— 经 dataSource 转到云服务 database.rpc，
- *  此前这里直接 `return null`，等于 H5 的全网搜索从来没真正工作过。 */
+/** 全网资讯搜索（F29）。
+ *
+ *  2026-12-10 改口径 —— **H5 不再走 webSearch 云函数**（应用数据库里没有这个 PG 函数，
+ *  线上实测 404 PGRST202；`invoke` 在发请求之前就会抛 `rpc-not-allowed:webSearch`，
+ *  所以改前 H5 的「全网」永远是失败态、一个网络请求都不发）。
+ *  H5 现在直连**公开资讯源**（站点自己的 WP REST 搜索接口，CORS 由源站开放，无需 key）：
+ *  取数与归一化在 services/webSearch.ts + cloudfunctions/webSearch/news-search.js，
+ *  与云函数共用同一份解析。返回 **null = 通道失败（可重试）**，**[] = 真的没搜到**。
+ *
+ *  weapp 端语义不变：仍走微信云函数（Taro.cloud.callFunction），不经过 H5 的直连通道。
+ */
 export async function apiNewsSearch(keyword: string): Promise<HotspotNews[] | null> {
   const kw = keyword.trim();
   if (!kw) return [];
+  if (!isWeapp) {
+    try {
+      const res = await searchWebNews(kw);
+      if (!res.ok) {
+        // 全部源失败：如实返回失败态（不吞成 []，否则「没搜到」和「没连上」混为一谈）
+        console.warn(
+          '[api] newsSearch all sources failed:',
+          res.sources.filter((s) => !s.ok).map((s) => `${s.id}:${s.reason}`).join(',')
+        );
+        return null;
+      }
+      // 功能记账：至少有一个源成功响应（含零结果）才算一次真实检索
+      recordUsage('search');
+      return res.items;
+    } catch (err) {
+      console.warn('[api] newsSearch failed:', err);
+      return null;
+    }
+  }
   try {
     const payload = (await invoke('webSearch', { action: 'searchNews', keyword: kw.slice(0, 30) })) as {
       code: number;

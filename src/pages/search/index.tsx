@@ -33,13 +33,15 @@ function SearchPage() {
   const [restoreTop, setRestoreTop] = useState<number | undefined>(initialFocus.scroll || undefined);
   /**
    * 搜索范围（2026-10-24 新增）：本站 = 日程/待办/收藏纯本地过滤；
-   * 全网 = webSearch 云函数 action='searchNews'（Bing News RSS + LLM 兜底）。
+   * 全网 = 站外公开资讯（2026-12-10 改：H5 直连公开源的搜索接口，weapp 仍走 webSearch 云函数）。
    * 此前本页只做本地过滤，apiNewsSearch 一直没被调用 —— "搜索"实际只能搜到自己的数据。
    */
   const [scope, setScope] = useState<'local' | 'web'>('local');
   const [webItems, setWebItems] = useState<HotspotNews[] | null>(null);
   const [webLoading, setWebLoading] = useState(false);
   const [webFailed, setWebFailed] = useState(false);
+  /** 失败重试计数器：加进 effect deps，点一下就是一次真实重发（不是只清提示） */
+  const [webRetry, setWebRetry] = useState(0);
   const webSeq = useRef(0);
   const [briefing, setBriefing] = useState<Briefing | null>(null);
   const [library, setLibrary] = useState<CollectionItem[]>([]);
@@ -95,12 +97,11 @@ function SearchPage() {
   const total = result.events.length + result.todos.length + result.collections.length;
 
   /**
-   * 全网检索（2026-10-24 接上）：`apiNewsSearch` 早已实现（webSearch 云函数
-   * action='searchNews'，Bing News RSS + LLM 联网兜底），但本页此前从未调用 —— 用户
-   * 搜什么都只能搜到自己的日程/待办/收藏。
+   * 全网检索（2026-10-24 接上；2026-12-10 换真通道）：`apiNewsSearch` 的 H5 分支
+   * 直连公开资讯源（源站自己的 WP REST 搜索、CORS 由源站开放），小程序仍走云函数。
    *
    * 语义三分（失败 ≠ 空是本项目反复修过的坑，这里必须分开）：
-   *   · null  → 通道不可用（云端未就绪 / 未登录 / 网络失败）→ 如实提示，不伪装成"没搜到"
+   *   · null  → 全部源失败（网络 / CORS / 被挡）→ 常驻失败块，**可点重试**
    *   · []    → 真没搜到 → 正常空态
    *   · items → 展示
    */
@@ -132,7 +133,7 @@ function SearchPage() {
         });
     }, 400);
     return () => clearTimeout(timer);
-  }, [keyword, scope]);
+  }, [keyword, scope, webRetry]);
 
   const scopeLabel = useCallback(
     (k: 'local' | 'web') =>
@@ -191,7 +192,7 @@ function SearchPage() {
         />
       </View>
 
-      {/* 搜索范围切换：本站（日程/待办/收藏，纯本地）· 全网（webSearch.searchNews） */}
+      {/* 搜索范围切换：本站（日程/待办/收藏，纯本地）· 全网（H5 直连公开资讯源；weapp 走云函数） */}
       <View className={styles.scopeTabs}>
         {(['local', 'web'] as const).map((k) => (
           <View
@@ -232,9 +233,11 @@ function SearchPage() {
             <Text>{t('search.loading')}</Text>
           </View>
         ) : webFailed ? (
-          <View className={styles.hint}>
+          /* 失败 ≠ 空：常驻可点重试，点一下真的重发（webRetry 加进 effect deps） */
+          <View className={styles.hint} onClick={() => setWebRetry((n) => n + 1)}>
             <Text className={styles.hintIcon}>📡</Text>
             <Text>{t('search.webUnavailable')}</Text>
+            <Text className={styles.hintSub}>{`${t('common.retry')} ›`}</Text>
           </View>
         ) : webItems && webItems.length > 0 ? (
           <ScrollView scrollY className={styles.results}>
