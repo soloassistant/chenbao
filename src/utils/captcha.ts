@@ -46,6 +46,10 @@ export function captchaEnabled(): boolean {
 export type CaptchaOutcome = { ok: true } | { ok: false; reason: 'cancelled' | 'unavailable' };
 
 let scriptPromise: Promise<void> | null = null;
+/** 同一时刻只允许一个挑战。连点两次「获取验证码」会开两个滑块 —— 60s 倒计时是**发码成功后**
+ *  才起的，两次点击都会通过前置判断，最坏各发一条短信。第二次调用直接按「用户没验」处理：
+ *  静默返回，不另开控件。（超时兜底保证这个标记一定会被清掉，不会永久锁死。） */
+let challengeOpen = false;
 
 function loadTcaptchaScript(): Promise<void> {
   if (scriptPromise) return scriptPromise;
@@ -107,17 +111,21 @@ type TencentCaptchaCtor = new (
  */
 export async function ensureCaptchaPassed(): Promise<CaptchaOutcome> {
   if (!captchaEnabled()) return { ok: true };
+  if (challengeOpen) return { ok: false, reason: 'cancelled' };
+  challengeOpen = true;
   try {
     await loadTcaptchaScript();
   } catch (err) {
     // 不打印 AppId / ticket；只留失败类型，便于排查「是超时还是 404/被拦」
     console.error('[captcha] TCaptcha.js 加载失败，本次不发码（fail-closed）:', err);
+    challengeOpen = false;
     return { ok: false, reason: 'unavailable' };
   }
   const w = window as unknown as { TencentCaptcha?: TencentCaptchaCtor };
   const Ctor = w.TencentCaptcha;
   if (typeof Ctor !== 'function') {
     console.error('[captcha] TCaptcha.js 已加载但没有 TencentCaptcha 构造器，本次不发码');
+    challengeOpen = false;
     return { ok: false, reason: 'unavailable' };
   }
   return new Promise<CaptchaOutcome>((resolve) => {
@@ -127,6 +135,7 @@ export async function ensureCaptchaPassed(): Promise<CaptchaOutcome> {
       if (done) return;
       done = true;
       clearTimeout(timer);
+      challengeOpen = false;
       resolve(out);
     };
     // 先挂超时再 show()：mock 或极快回调在 show() 内同步触发时也不会留下悬挂的定时器

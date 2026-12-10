@@ -29,8 +29,10 @@ export default [
     label: '脚本加载失败改回静默放行（降级策略回归）',
     file: 'src/utils/captcha.ts',
     from: `    console.error('[captcha] TCaptcha.js 加载失败，本次不发码（fail-closed）:', err);
+    challengeOpen = false;
     return { ok: false, reason: 'unavailable' };`,
     to: `    console.error('[captcha] TCaptcha.js 加载失败，本次不发码（fail-closed）:', err);
+    challengeOpen = false;
     return { ok: true };`,
     cmd: 'node .tools/verify-captcha.mjs'
   },
@@ -76,6 +78,13 @@ export default [
     to: `      }
       return;
     }`,
+    cmd: 'node .tools/verify-captcha.mjs'
+  },
+  {
+    label: '并发保护被删（连点两次 = 两个滑块 = 两条短信）',
+    file: 'src/utils/captcha.ts',
+    from: "  if (challengeOpen) return { ok: false, reason: 'cancelled' };\n  challengeOpen = true;",
+    to: '  challengeOpen = true;',
     cmd: 'node .tools/verify-captcha.mjs'
   },
 ];
