@@ -60,7 +60,7 @@
 }
 
 /* 进度归属声明：明确「只有今日练习计入进度」，避免和下方外部来源混在一起 */
-.sourceHead { display: flex; flex-direction: column; gap: $spacing-xs; margin: $spacing-md $page-padding $spacing-sm; }
+.sourceHead { display: flex; flex-direction: column; gap: $spacing-xs; margin: $spacing-lg $page-padding $spacing-sm; }
 .sourceHeadTitle { font-size: $font-size-lg; font-weight: $font-weight-semibold; color: $color-text-primary; }
 .sourceHeadDesc { font-size: $font-size-xs; color: $color-text-tertiary; line-height: $line-height-normal; }
 
@@ -196,7 +196,7 @@
   display: flex;
   align-items: center;
   gap: $spacing-sm;
-  margin: $spacing-sm $page-padding 0;
+  margin: $spacing-lg $page-padding 0;
 }
 
 .freezeBadge {
@@ -358,7 +358,7 @@
 
 /* 个性化学习路径推荐 */
 .recCard {
-  margin: $spacing-md $page-padding 0;
+  margin: $spacing-lg $page-padding 0;
   padding: $spacing-lg;
   background: $color-bg-card;
   border-radius: $radius-lg;
@@ -439,7 +439,9 @@
 
 /* 页脚（外部来源 + 社区入口 + 「更多语种」说明） */
 .footer {
-  margin-top: $spacing-xl;
+  /* 2026-12-10：原来 $spacing-xl(48rpx) ⇒ 页脚与上一块差 25px，而其它区块间是 16.6。
+     统一到区块间距；页面收尾的分量交给 .page 的底部 padding（$page-pad-bottom-tab）。 */
+  margin-top: $spacing-lg;
   /* ★ 2026-12-10：原来是 text-align: center。居中只对「一句话说明」成立，
      但页脚现在装的是 LearnSources 卡片 + .communityEntry 卡片 —— 两张卡都各自写了
      `text-align: left` 去抵住父级的居中，这本身就是「居中已成遗留」的证据。
@@ -608,7 +610,10 @@
 .trackBar {
   display: flex;
   gap: $spacing-sm;
-  margin: 0 $page-padding $spacing-md;
+  /* 2026-12-10 间距统一：区块之间一律 $spacing-lg（32rpx）。
+     原来这里 / .modulePanel / .pathBlock(0) / .sourceHead / .placementEntry / .streakToolbar /
+     .recCard / .footer 各用一档（0 / 8.3 / 12.5 / 16.6 / 25）⇒ 同一页出现五种区块间距。 */
+  margin: 0 $page-padding $spacing-lg;
 }
 
 .trackTab {
@@ -665,7 +670,9 @@
    （自本条起 `.todayCard` 已无任何引用，属死代码；留着只为对照，不参与渲染。） */
 .todayPanel {
   margin: 0 $page-padding $spacing-lg;
-  padding: $spacing-lg $spacing-md;
+  /* 2026-12-10：水平内边距原来是 $spacing-md(12.48)，比同列其它卡片(16.64)窄 4.16
+     ⇒ 卡内文字比 recCard / placementEntry 左移 3.2px（实测 30.1 vs 33.3）。统一到 $spacing-lg。 */
+  padding: $spacing-lg;
   background: $color-bg-card;
   border-radius: $radius-xl;
   border: 1rpx solid $color-card-border;
@@ -749,7 +756,8 @@
 }
 
 .textbookCard {
-  padding: $spacing-md;
+  /* 2026-12-10：同 todayPanel —— 12.48 的左右内边距让卡内文字比同列卡片左移 3.2px。 */
+  padding: $spacing-lg;
   border-radius: $radius-xl;
   background: $color-bg-card;
   border: 2rpx solid $color-card-border;
@@ -833,8 +841,8 @@
 
 /* ============ 模块进度面板（2026-12-02） ============ */
 .modulePanel {
-  margin: $spacing-md $page-padding 0;
-  padding: $spacing-md;
+  margin: $spacing-lg $page-padding 0;
+  padding: $spacing-lg;
   border-radius: $radius-xl;
   background: $color-bg-card;
   border: 2rpx solid $color-card-border;
@@ -888,7 +896,8 @@
 }
 
 .pathBlock {
-  margin: 0 $page-padding $spacing-lg;
+  /* 2026-12-10：原来 margin-top 是 0 ⇒ 与上面的模块进度卡**贴住**（实测 gap=0，全页唯一一处）。 */
+  margin: $spacing-lg $page-padding $spacing-lg;
 }
 
 .pathHead {
@@ -904,7 +913,9 @@
 
 .pathHint {
   display: block;
-  margin-top: 4rpx;
+  /* 2026-12-10：原来写死 4rpx(2.08px)，而 .sourceHead 用的是 $spacing-xs(4.16px)
+     ⇒ 同页两个「标题 + 说明」结构的间距差 2.08px。统一到 token（不再用裸 rpx）。 */
+  margin-top: $spacing-xs;
   font-size: $font-size-xs;
   color: $color-text-tertiary;
 }
@@ -1090,8 +1101,8 @@
   align-items: center;
   gap: $spacing-sm;
   min-height: 88rpx;
-  margin: $spacing-md $page-padding 0;
-  padding: $spacing-md $spacing-lg;
+  margin: $spacing-lg $page-padding 0;
+  padding: $spacing-lg;
   background: $color-bg-card;
   border-radius: $radius-lg;
   box-shadow: $shadow-card;
