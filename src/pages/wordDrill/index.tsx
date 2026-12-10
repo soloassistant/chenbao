@@ -94,6 +94,7 @@ const TEXT = {
     spellEmpty: '先输入再提交',
     listenFallbackHint: '发音不可用 · 已显示单词',
     noQuestion: '这个词暂时出不了题',
+    imgFailed: '配图没加载出来',
     /* 保存失败：反馈块只说「没存上」与后果，复习计划值一个都不出现 */
     saveFailTitle: '这次作答没存上',
     saveFailBody: '还没记进复习计划，下次复习时间要等存上才成立 —— 现在给不了。离开这一页，这次作答就丢了。',
@@ -125,6 +126,7 @@ const TEXT = {
     spellEmpty: 'Type the word first',
     listenFallbackHint: 'No audio · the word is shown',
     noQuestion: 'No question can be built for this word yet',
+    imgFailed: 'Picture did not load',
     saveFailTitle: 'This answer did not save',
     saveFailBody:
       'It is not in your review plan yet, so there is no next-review time to show — that only exists once the answer is stored. Leaving this page discards it.',
@@ -265,6 +267,8 @@ export default function WordDrillPage() {
   /** 发音失败的原因（空串 = 正常）；TTS 静默失败必须落到界面上 */
   const [ttsError, setTtsError] = useState('');
   const [imgBroken, setImgBroken] = useState(false);
+  /** 词卡大图加载失败（与题干图分开记：一张图坏了不该影响另一张的判定） */
+  const [cardImgBroken, setCardImgBroken] = useState(false);
   const [spellEmpty, setSpellEmpty] = useState(false);
 
   const startedAt = useRef<number>(Date.now());
@@ -379,6 +383,7 @@ export default function WordDrillPage() {
     setView('card');
     setTtsError('');
     setImgBroken(false);
+    setCardImgBroken(false);
     setFeedback(null);
     setSaveFailed(false);
     pendingSave.current = null;
@@ -653,7 +658,20 @@ export default function WordDrillPage() {
         </View>
 
         <View className={styles.card}>
-          {cardWord.image ? <Image className={styles.cardImage} src={cardWord.image} mode='aspectFill' lazyLoad /> : null}
+          {/*
+           * 有图才画图。无图（词书里 95/120 个词、以及图源还没落时的全部词）不留空图位、
+           * 不放占位假图 —— 卡片直接从词形开始，和"这个词就只有文字"是同一件事，不是坏了。
+           * 图文件缺失/加载失败同理：只留一句行内事实，不留一个灰框。
+           */}
+          {cardWord.image && !cardImgBroken ? (
+            <Image
+              className={styles.cardImage}
+              src={cardWord.image}
+              mode='aspectFill'
+              lazyLoad
+              onError={() => setCardImgBroken(true)}
+            />
+          ) : null}
           <View className={styles.cardHead}>
             <View className={styles.cardWordRow}>
               <Text className={styles.cardWord}>{cardWord.term}</Text>
@@ -671,7 +689,8 @@ export default function WordDrillPage() {
           </View>
           {cardWord.example ? <Text className={styles.cardExample}>{cardWord.example}</Text> : null}
           {cardWord.exampleCn ? <Text className={styles.cardExampleCn}>{cardWord.exampleCn}</Text> : null}
-          {ttsError ? <Text className={styles.inlineError}>{ttsError}</Text> : null}
+          {cardImgBroken ? <Text className={styles.cardNote}>{t.imgFailed}</Text> : null}
+          {ttsError ? <Text className={styles.cardNote}>{ttsError}</Text> : null}
           {canPractice ? (
             <View className={classnames(styles.primaryBtn, styles.cardAction)} onClick={() => startPractice(cardWord)}>
               <Text className={styles.primaryBtnText}>{t.start}</Text>
@@ -749,7 +768,8 @@ export default function WordDrillPage() {
           </View>
         ) : null}
 
-        {question.kind === 'imageToWord' && question.promptImage ? (
+        {/* 题干图加载失败时整块不画（上面那行已经说了原因），不留一个空灰框 */}
+        {question.kind === 'imageToWord' && question.promptImage && !imgBroken ? (
           <View className={styles.promptBox}>
             <Image
               className={styles.promptImage}

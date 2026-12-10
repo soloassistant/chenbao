@@ -298,6 +298,15 @@
   color: $color-text-tertiary;
 }
 
+/* 卡片内的行内事实（配图没加载出来 / 发音没播出来）：一句话、不占图位 */
+.cardNote {
+  display: block;
+  margin-top: $spacing-xs;
+  font-size: $font-size-xs;
+  line-height: $line-height-normal;
+  color: $color-error-strong;
+}
+
 /* 词卡与题干里的发音按钮：图标按钮，40×40 命中区由 min-height/width 保证 */
 .speakBtn {
   display: inline-flex;
