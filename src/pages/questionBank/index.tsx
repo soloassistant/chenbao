@@ -39,6 +39,20 @@ type Tab = 'mine' | 'papers' | 'mistakes' | 'import' | 'answer';
 /** 答题视图的来源段：返回时回到这里（缺省 = 题库列表） */
 type AnswerFrom = Exclude<Tab, 'answer'>;
 
+/**
+ * 两个**主视图**（2026-12-10 合并口径）：
+ *   · practice —— 练习题：题目列表 / 错题本 / 导入 / 答题（四段都在这一视图内）
+ *   · papers   —— 真题卷：考卷结构 + 按结构组模拟卷（只存结构，不存卷面正文）
+ *
+ * 为什么分出主视图：改前「我的题库 / 历年真题 / 错题本 / 导入」是四个等权 chip，
+ * 学习页也各有一张卡（题库练习 + 历年真题库），用户看到的是**两个并列题库**。
+ * 现在主视图只回答「练习还是真题」，错题本/导入是练习视图内的段 —— 层级与页面归属一致。
+ * 旧深链（?view=papers / mistakes / import / answer）全部保留，落到对应视图的对应段。
+ */
+type BankView = 'practice' | 'papers';
+/** 练习视图内的段（答题不是可停靠的段：离开答题视图即回到列表，见 backFromAnswer） */
+type PracticeTab = 'mine' | 'mistakes' | 'import';
+
 /** 读窗口滚动位置：本页 `.page` 是窗口滚动，H5 下 window.scrollY 才是真值 */
 function readWindowScrollTop(): number {
   if (typeof window === 'undefined') return 0;
@@ -96,7 +110,8 @@ export default function QuestionBankPage() {
   const [tag, setTag] = useState<string | null>(null);
   const [tagOpen, setTagOpen] = useState(false);
   const [keyword, setKeyword] = useState('');
-  // 题库 / 真题库 / 错题本 / 导入 / 答题五段：后四者已并入本页（原独立页 papers / questionBankMistakes / questionBankImport / questionBankAnswer）
+  // 练习视图 / 真题卷两个主视图；练习视图内再分 题库列表 / 错题本 / 导入 / 答题四段。
+  // 后四段均已并入本页（原独立页 papers / questionBankMistakes / questionBankImport / questionBankAnswer）
   // v4 IA：旧路由降为转发壳，重定向到 ?view=papers / ?view=mistakes / ?view=import / ?view=answer ⇒ 这里按 view 落到对应段
   const router = useRouter();
   const initialTab: Tab =
@@ -110,6 +125,19 @@ export default function QuestionBankPage() {
             ? 'answer'
             : 'mine';
   const [tab, setTab] = useState<Tab>(initialTab);
+  /**
+   * 练习视图「上次停在哪一段」：从真题卷切回练习时回到这一段，
+   * 不是每次都弹回题目列表（在错题本与真题卷之间来回对照时不该丢上下文）。
+   */
+  const lastPracticeTab = useRef<PracticeTab>(
+    initialTab === 'papers' || initialTab === 'answer' ? 'mine' : initialTab
+  );
+  /** 切到练习视图的某一段（同时记为「上次停靠点」） */
+  const goPracticeTab = useCallback((next: PracticeTab) => {
+    lastPracticeTab.current = next;
+    setTab(next);
+  }, []);
+  const primary: BankView = tab === 'papers' ? 'papers' : 'practice';
   const [answerId, setAnswerId] = useState(router.params?.id || '');
   /** 答题视图的来源段：redoMistake 传 mistakes，缺省回题库；直接带 from 路由也认 */
   const [answerFrom, setAnswerFrom] = useState<AnswerFrom>(
@@ -211,6 +239,8 @@ export default function QuestionBankPage() {
   /** 从答题返回列表：回到来源段，并还原进入前的滚动位置 */
   const backFromAnswer = useCallback(() => {
     setTab(answerFrom);
+    // 停靠点只记练习视图内的段（papers 不是练习视图的段）
+    if (answerFrom !== 'papers') lastPracticeTab.current = answerFrom;
     try {
       void Taro.pageScrollTo({ scrollTop: listScrollTop.current, duration: 0 });
     } catch {
@@ -511,37 +541,53 @@ export default function QuestionBankPage() {
         <Text className={styles.title}>{t('qb.title')}</Text>
       </View>
 
-      {/* 题库 / 真题库 / 错题本 / 导入：后三者并入本页，旧独立页保留为转发壳（同一实现，不会分叉） */}
-      <View className={styles.chips}>
+      {/* 主视图切换（2026-12-10 合并）：只回答「练习还是真题卷」。
+          改前是四个等权 chip（我的题库/历年真题/错题本/导入）+ 学习页两张并列卡，
+          用户看到的是两个题库；现在层级与页面归属一致：错题本、导入属于练习视图。
+          旧独立页仍是转发壳（papers / mistakes / import / answer），同一实现不会分叉。 */}
+      <View className={styles.viewSwitch}>
         <Text
-          className={tab === 'mine' ? `${styles.chip} ${styles.chipActive}` : styles.chip}
-          onClick={() => setTab('mine')}
-          {...pressableProps(t('qb.tabMine'))}
+          className={primary === 'practice' ? `${styles.viewTab} ${styles.viewTabActive}` : styles.viewTab}
+          onClick={() => setTab(lastPracticeTab.current)}
+          {...pressableProps(t('qb.tabPractice'))}
         >
-          {t('qb.tabMine')}
+          {t('qb.tabPractice')}
         </Text>
         <Text
-          className={tab === 'papers' ? `${styles.chip} ${styles.chipActive}` : styles.chip}
+          className={primary === 'papers' ? `${styles.viewTab} ${styles.viewTabActive}` : styles.viewTab}
           onClick={() => setTab('papers')}
           {...pressableProps(t('qb.tabPapers'))}
         >
           {t('qb.tabPapers')}
         </Text>
-        <Text
-          className={tab === 'mistakes' ? `${styles.chip} ${styles.chipActive}` : styles.chip}
-          onClick={() => setTab('mistakes')}
-          {...pressableProps(t('qb.mistakesTitle'))}
-        >
-          {t('qb.mistakesTitle')}
-        </Text>
-        <Text
-          className={tab === 'import' ? `${styles.chip} ${styles.chipActive}` : styles.chip}
-          onClick={() => setTab('import')}
-          {...pressableProps(t('qb.openImport'))}
-        >
-          {t('qb.openImport')}
-        </Text>
       </View>
+
+      {/* 练习视图内的三段。答题视图也保留这一行：从答题直接切走是既有行为，不改。 */}
+      {primary === 'practice' ? (
+        <View className={styles.chips}>
+          <Text
+            className={tab === 'mine' ? `${styles.chip} ${styles.chipActive}` : styles.chip}
+            onClick={() => goPracticeTab('mine')}
+            {...pressableProps(t('qb.tabAll'))}
+          >
+            {t('qb.tabAll')}
+          </Text>
+          <Text
+            className={tab === 'mistakes' ? `${styles.chip} ${styles.chipActive}` : styles.chip}
+            onClick={() => goPracticeTab('mistakes')}
+            {...pressableProps(t('qb.mistakesTitle'))}
+          >
+            {t('qb.mistakesTitle')}
+          </Text>
+          <Text
+            className={tab === 'import' ? `${styles.chip} ${styles.chipActive}` : styles.chip}
+            onClick={() => goPracticeTab('import')}
+            {...pressableProps(t('qb.openImport'))}
+          >
+            {t('qb.openImport')}
+          </Text>
+        </View>
+      ) : null}
 
       {tab === 'mine' ? (
       <>
@@ -655,21 +701,26 @@ export default function QuestionBankPage() {
       {renderBody()}
       </>
       ) : tab === 'papers' ? (
-        <PaperLibrary
-          showHeader={false}
-          onStartMock={({ binding, title, tags: paperTags, board, level }) =>
-            startMockExam(
-              { title, examSystem: binding.examSystem, subject: binding.subject, tags: paperTags, board, level },
-              t('mock.startFailed')
-            )
-          }
-          onStartPaper={({ title, qp, ms, examSystem, subject: paperSubject, board, level }) =>
-            startMockExam(
-              { title, examSystem: examSystem as ExamSystem, subject: paperSubject, tags: [], paperQp: qp, paperMs: ms, board, level },
-              t('mock.startFailed')
-            )
-          }
-        />
+        <>
+          {/* 真题卷视图口径（法务边界，别删）：只索引考卷结构，不存卷面正文；
+              原卷/评分标准跳第三方站点，模拟卷的题来自本地题库、不是原卷真题。 */}
+          <Text className={styles.viewNote}>{t('qb.papersBoundary')}</Text>
+          <PaperLibrary
+            showHeader={false}
+            onStartMock={({ binding, title, tags: paperTags, board, level }) =>
+              startMockExam(
+                { title, examSystem: binding.examSystem, subject: binding.subject, tags: paperTags, board, level },
+                t('mock.startFailed')
+              )
+            }
+            onStartPaper={({ title, qp, ms, examSystem, subject: paperSubject, board, level }) =>
+              startMockExam(
+                { title, examSystem: examSystem as ExamSystem, subject: paperSubject, tags: [], paperQp: qp, paperMs: ms, board, level },
+                t('mock.startFailed')
+              )
+            }
+          />
+        </>
       ) : tab === 'mistakes' ? (
         <>
           {mistakesView.status === 'ready' && mistakeItems.length > 0 ? (

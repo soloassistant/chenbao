@@ -868,6 +868,11 @@ function LearnPage() {
               ★ 2026-12-09：点格子可看当天的作答数、正确率与各题型分布。 */}
           {!qbError ? <StudyHeatmap log={practiceLog} uiLang={uiLang} /> : null}
 
+          {/* 题库（2026-12-10 合并）：改前这里有两张并列卡 ——「题库练习」与「历年真题库」，
+              点进去落在同一页的两个 chip 上 ⇒ 用户看到的是两个题库、两条入口。
+              现在只留这一张卡，页内用「练习 / 真题卷」切换（真题卷只索引考卷结构，不存卷面正文）。
+              错题本是同一页「练习」视图内的段，保留为快捷深链 —— 它是「我的错题」这个状态，
+              不是第二个题库入口。 */}
           <View className={styles.recCard} onClick={() => openPage('/pages/questionBank/index')}>
             <View className={styles.recHeader}>
               <Text className={styles.recTitle}>📚 {t('qb.learnEntryTitle')}</Text>
@@ -882,14 +887,6 @@ function LearnPage() {
               <Text className={styles.recGo}>›</Text>
             </View>
             <Text className={styles.recHint}>{t('learn.subjectMistakesHint')}</Text>
-          </View>
-
-          <View className={styles.recCard} onClick={() => openPage('/pages/questionBank/index?view=papers')}>
-            <View className={styles.recHeader}>
-              <Text className={styles.recTitle}>📄 {t('papers.entryTitle')}</Text>
-              <Text className={styles.recGo}>›</Text>
-            </View>
-            <Text className={styles.recHint}>{t('papers.entryDesc')}</Text>
           </View>
 
           <View className={styles.recCard} onClick={openMockExam}>

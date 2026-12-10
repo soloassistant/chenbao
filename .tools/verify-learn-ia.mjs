@@ -19,9 +19,15 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const exists = (rel) => fs.existsSync(path.join(ROOT, rel));
 const pageFile = (r) => `src/pages/${r.replace(/^pages\//, '').replace(/\/index$/, '')}/index.tsx`;
 
-/** 已并入的旧路由 → 宿主页 + 首屏段参数 + 学习 Tab 是否有直链入口（§6.3 M-1/M-2/M-4、§6.4） */
+/** 已并入的旧路由 → 宿主页 + 首屏段参数 + 学习 Tab 是否有独立直链入口（§6.3 M-1/M-2/M-4、§6.4）
+ *
+ * 2026-12-10：papers 的 learnEntry 由 true 改为 false —— 题库与真题卷合并成**一个**入口
+ * （学习页「题库」卡 → 宿主页，页内「练习 / 真题卷」切换）。这不是把可达性降级：
+ * 学习页到真题卷仍是 1 步 + 页内 1 次切换，且下面新增了两条断言把这件事钉住
+ * （学习页只能有宿主页入口；宿主页必须真的提供切到 papers 的操作）。
+ */
 const MERGED_SHELLS = {
-  'pages/papers/index': { host: 'pages/questionBank/index', view: 'papers', learnEntry: true },
+  'pages/papers/index': { host: 'pages/questionBank/index', view: 'papers', learnEntry: false },
   'pages/questionBankMistakes/index': { host: 'pages/questionBank/index', view: 'mistakes', learnEntry: true },
   'pages/questionBankImport/index': { host: 'pages/questionBank/index', view: 'import', learnEntry: false },
   'pages/questionBankAnswer/index': { host: 'pages/questionBank/index', view: 'answer', learnEntry: false },
@@ -186,6 +192,27 @@ for (const [route, spec] of Object.entries(MERGED_SHELLS)) {
     t(`宿主页可按 view=${spec.view} 进入该段`,
       read(pageFile(spec.host)).includes(`view === '${spec.view}'`), '宿主页没有读取该 view 段');
   }
+}
+
+// ── 2026-12-10 题库 / 真题卷合并：入口只剩一个，但「可达」必须仍有代码依据 ──
+// ① 学习页只有一张「题库」卡，指向宿主页本身（不带 view）—— 不再有并行的真题入口；
+// ② 宿主页必须真的提供「切到真题卷」的操作（点击把 tab 置成 papers），而不是只在文案里提一句。
+// 这两条一起守「入口变少 ≠ 内容变得进不去」：删掉入口却不给页内切换，第一条绿、第二条红。
+{
+  const bankSrc = read(pageFile('pages/questionBank/index'));
+  t('学习页的题库入口指向宿主页（单入口，页内切换主视图）',
+    learnSrc.includes("openPage('/pages/questionBank/index')"),
+    '学习页既没有宿主页入口，入口可能还挂在旧路由上');
+  t('学习页不再有并行的真题入口（真题卷只能从宿主页内切换到达）',
+    !learnSrc.includes('?view=papers'), '学习页仍有 ?view=papers 直连卡 ⇒ 又变成两个并列入口');
+  t('题库页有「真题卷」主视图：点击真的把视图切到 papers',
+    /onClick=\{\(\) => setTab\('papers'\)\}/.test(bankSrc),
+    '宿主页没有 setTab(\'papers\') ⇒ 旧 ?view=papers 能进，但用户从页内点不过去');
+  t('题库页两个主视图的文案键中英都有',
+    read('src/store/language.ts').includes("'qb.tabPractice':") &&
+      read('src/store/language.ts').includes("'qb.tabPapers':") &&
+      read('src/store/language.en.ts').includes("'qb.tabPractice':") &&
+      read('src/store/language.en.ts').includes("'qb.tabPapers':"));
 }
 
 // S4 补的 questionBank → briefing 边：必须有真实交互支撑，不接受只在 flowMap 里声明

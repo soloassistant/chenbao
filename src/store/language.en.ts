@@ -312,9 +312,11 @@ export const en: Record<LangKey, string> = {
   'qb.seedDone': 'Loaded {n} sample questions',
   'qb.seedFailed': 'Failed to load, try again later',
   'qb.practiceCta': 'Start practice · one question',
-  // 两个 tab（past papers merged into the question bank page）
-  'qb.tabMine': 'My questions',
+  // Two primary views (merged 2026-12-10): practice / past papers; mistakes & import live inside practice
+  'qb.tabPractice': 'Practice',
+  'qb.tabAll': 'All questions',
   'qb.tabPapers': 'Past papers',
+  'qb.papersBoundary': 'Exam structure only (board / subject / unit / session); no paper text is stored. Mock paper questions come from your local bank, not the original paper.',
   // Build a mock exam from a past paper
   'papers.mockStart': 'Build a mock exam from this unit syllabus',
   'papers.tagsTitle': 'Topics covered — tap one to practise',
@@ -449,8 +451,8 @@ export const en: Record<LangKey, string> = {
   'qb.wrongTimes': 'Missed {n}×',
   'qb.redo': 'Redo',
   // Learn page entry (batch 6/6)
-  'qb.learnEntryTitle': 'Question bank practice',
-  'qb.learnEntryHint': 'Practise by exam system and subject; missed questions go to your mistakes book.',
+  'qb.learnEntryTitle': 'Question bank',
+  'qb.learnEntryHint': 'Practice, mistakes and past papers on one page; the papers view holds exam structure only, not paper text.',
   // Question bank bulk import entry
   'qb.openImport': 'Import',
   'qbImport.chooseFile': 'Choose a JSON / CSV file',
@@ -1627,8 +1629,6 @@ export const en: Record<LangKey, string> = {
   'papers.openFailed': 'Could not open this link, try again later',
   'papers.sourceNote': 'Papers and answers are hosted by third-party sites (alevelclouds.com for Edexcel/AQA, gaokao.eol.cn for Gaokao, College Board for AP). This app only indexes links and keeps no copies. Copyright belongs to the respective boards and exam authorities; for personal exam preparation only — do not redistribute or use commercially.',
   'papers.sourceVisit': 'Visit source site',
-  'papers.entryTitle': 'Past papers',
-  'papers.entryDesc': 'Gaokao / AP / Edexcel / AQA papers and answers',
 
   'cat.life': 'Digital life',
   'cat.tech': 'Tech',
