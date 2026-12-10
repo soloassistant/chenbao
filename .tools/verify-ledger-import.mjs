@@ -194,6 +194,24 @@ t('导入页如实说明文件从哪导出（支付宝/微信/银行 + 不会替
 // 2026-11-27：真实账单文件必须走**字节**（xlsx 是 zip、支付宝是 GBK）⇒ 只读字符串一定导不进来。
 t('导入页读的是字节（支持 xlsx / GBK），不是只读字符串',
   pageSrc.includes('arrayBuffer') && pageSrc.includes('.xlsx') && pageSrc.includes('Uint8Array'), 'bytes path');
+/**
+ * ★ 2026-12-10 返工补的回归点：**同一份文件再选一次必须能再读**。
+ *
+ * 为什么要有这条：这个能力完全依赖「每次点选择文件都新建一个 <input>」——
+ *   浏览器对同一个 file input **不会**在两次选同一文件时都触发 change（值没变）。
+ *   一旦有人为了「省事」把 input 缓存起来复用（或复用后不清 value），
+ *   用户第二次选同一份账单就会被读成空内容。它不是假设：本轮 E2E 的第二轮
+ *   就是因为测试钩子留下了旧的 input 而命中了旧节点，`preview` 解析空字符串 ⇒
+ *   报「第 0 行 · 找不到账单表头」，而**看起来像**「去重成功」。
+ * 静态断言只能守住「创建方式」，真正的行为验证在 E2E（.tmp-verify/ledger-bill）。
+ */
+t('选文件入口每次点击都新建 <input>（重选同一份文件仍能触发 change）',
+  /const input = document\.createElement\('input'\)/.test(pageSrc) &&
+    pageSrc.includes('input.onchange = () =>') &&
+    pageSrc.includes('input.click()') &&
+    // 不能复用同一个 input 再清 value（那是"看起来一样、行为不同"的写法）
+    !/reuseInput|fileInputRef/.test(pageSrc),
+  'fresh input per click');
 t('解析入口同时接受字符串与字节',
   read('src/utils/ledgerImport.ts').includes('input: string | Uint8Array'), 'parse input');
 t('GBK / xlsx 判定有独立模块且被门禁覆盖',
