@@ -403,6 +403,16 @@
   color: $color-warning;
 }
 
+/* 精度提示（低精度/只画点）：$color-warning #ff7d00 在白底只有 ~2.9:1，
+   不能当正文；这里用已过对比度门禁的强品牌色。 */
+.accHint {
+  display: block;
+  margin-top: $spacing-sm;
+  font-size: $font-size-xs;
+  line-height: 1.5;
+  color: $color-primary-strong;
+}
+
 .mapBox {
   margin-top: $spacing-sm;
   padding: $spacing-sm;

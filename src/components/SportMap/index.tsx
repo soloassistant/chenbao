@@ -12,6 +12,12 @@
  *      （线 + 起终点 + 比例尺），并写明「地图瓦片不可用，已改为简笔轨迹」
  *   ③ 连坐标都没有 → 明确空态（说明为什么没有），**不白屏、不画假线**
  *
+ * ★ 精度降级（2026-12-10）：
+ *   代表精度 >50 米时**不画线**，只画采样点（bad）；30–50 米画虚线（warn），
+ *   页面同时提示「轨迹仅供参考」。精度来自系统 accuracy，不猜、不补。
+ *   漂移点由 utils/sportGeo 的速度上限剔除；导入文件/手动补点不套用该过滤
+ *   （它们不是本机连续采样，手动补点已显式标注「两点直线」）。
+ *
  * 首屏不阻塞：瓦片在挂载后下一帧才开始请求，且简笔轨迹先画出来（瓦片只是背景）。
  * 地图只出现在详情/记录中视图，不在首页。
  *
@@ -28,7 +34,13 @@ import { View, Text, Image } from '@tarojs/components';
 import { useT } from '@/store/language';
 import { useThemeStore, useThemeMode } from '@/store/theme';
 import type { RunSample, SportType } from '@/data/sport';
-import { MAP_H, MAP_PAD, MAP_W, TILE, layoutTrack, tilesFor } from './geo';
+import {
+  buildTrackSegments,
+  samplesBand,
+  smoothTrackPoints
+} from '@/utils/sportGeo';
+import type { AccuracyBand, TrackPoint, TrackSegment } from '@/utils/sportGeo';
+import { MAP_H, MAP_W, TILE, layoutTrack, tilesFor, trackOverlaySvg } from './geo';
 import styles from './index.module.scss';
 
 /** 免 key 瓦片源。换源只改这一处（并同步 README 的署名与使用条款）。 */
@@ -40,6 +52,13 @@ export interface SportMapProps {
   type: SportType;
   /** 记录中：还没有终点，不画终点标记 */
   recording?: boolean;
+  /** 本次记录的代表精度分档；缺省按 samples 的 acc 中位数算（旧记录 = unknown） */
+  band?: AccuracyBand;
+  /**
+   * 是否套用「漂移点剔除」。默认 true（本机连续采样）。
+   * 导入文件/手动补点传 false：它们不是本机连续采样，不能拿跑步速度上限二次裁剪。
+   */
+  filterDrift?: boolean;
 }
 
 /** base64：小程序 `<image>` 对 URL 编码的 SVG 支持不稳，base64 两端都认。
@@ -73,7 +92,7 @@ function typeClass(type: SportType): string {
   return styles.typeRun;
 }
 
-export default function SportMap({ samples, type, recording }: SportMapProps) {
+export default function SportMap({ samples, type, recording, band, filterDrift = true }: SportMapProps) {
   const t = useT();
   const { theme } = useThemeStore();
   const { resolved } = useThemeMode();
@@ -90,7 +109,40 @@ export default function SportMap({ samples, type, recording }: SportMapProps) {
     [samples]
   );
 
-  const layout = useMemo(() => layoutTrack(coords), [coords]);
+  /** 没有传 band 时按 acc 中位数算；旧记录/导入文件没有 acc ⇒ unknown（不冒充精度） */
+  const resolvedBand: AccuracyBand = band ?? samplesBand(samples);
+
+  /**
+   * 连续采样按速度上限切段（同时剔除漂移点）；导入/手动轨迹原样成段，
+   * 只做画线平滑（点数不变，不插值）。
+   */
+  const segments = useMemo<TrackSegment[]>(() => {
+    if (resolvedBand === 'bad') return [];
+    if (!filterDrift) {
+      const points: TrackPoint[] = coords.map((s) => ({
+        lat: s.lat,
+        lng: s.lng,
+        t: s.t,
+        ...(typeof s.acc === 'number' && Number.isFinite(s.acc) && s.acc > 0 ? { acc: s.acc } : {})
+      }));
+      return points.length ? [{ points, smoothed: smoothTrackPoints(points) }] : [];
+    }
+    return buildTrackSegments(coords, type);
+  }, [coords, resolvedBand, filterDrift, type]);
+
+  /**
+   * 画布范围用「实际要画出来的点」：
+   * bad = 全部采样点；其余 = 过滤后的段。全部被判漂移时退回全部点（避免整图空掉，
+   * 此时按 bad 只画点，不连线）。
+   */
+  const effectiveBand: AccuracyBand =
+    resolvedBand !== 'bad' && segments.length === 0 && coords.length > 1 ? 'bad' : resolvedBand;
+  const displayCoords = useMemo<Array<{ lat: number; lng: number }>>(
+    () => (effectiveBand === 'bad' ? coords : segments.flatMap((s) => s.points)),
+    [effectiveBand, coords, segments]
+  );
+
+  const layout = useMemo(() => layoutTrack(displayCoords), [displayCoords]);
 
   /* ---------------- 瓦片：挂载后下一帧再请求 ---------------- */
   const [tilesOn, setTilesOn] = useState(false);
@@ -143,30 +195,15 @@ export default function SportMap({ samples, type, recording }: SportMapProps) {
     const end = resolved === 'dark' ? theme.onDark : theme.deep;
     // 描边光晕取主题自带的浅底/实心色，不写字面色值（新增硬编码颜色是被禁止的）
     const halo = resolved === 'dark' ? theme.solid : theme.soft;
-    const path = layout.pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
-    const first = layout.pts[0];
-    const last = layout.pts[layout.pts.length - 1];
-    const bar = layout.scale;
-    const barX = MAP_PAD;
-    const barY = MAP_H - MAP_PAD - 6;
-    const label =
-      bar.meters >= 1000
-        ? `${(bar.meters / 1000).toFixed(bar.meters % 1000 ? 1 : 0)} km`
-        : `${bar.meters} m`;
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${MAP_W} ${MAP_H}" width="${MAP_W}" height="${MAP_H}">
-<g font-family="system-ui,-apple-system,sans-serif" font-size="20" font-weight="600">
-<polyline points="${path}" fill="none" stroke="${halo}" stroke-opacity="0.85" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
-<polyline points="${path}" fill="none" stroke="${line}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-<circle cx="${first.x.toFixed(1)}" cy="${first.y.toFixed(1)}" r="9" fill="${start}" stroke="${halo}" stroke-width="4"/>
-${recording ? '' : `<circle cx="${last.x.toFixed(1)}" cy="${last.y.toFixed(1)}" r="10" fill="${halo}" stroke="${end}" stroke-width="5"/>`}
-<line x1="${barX}" y1="${barY}" x2="${(barX + bar.units).toFixed(1)}" y2="${barY}" stroke="${line}" stroke-width="4" stroke-linecap="round"/>
-<line x1="${barX}" y1="${barY - 7}" x2="${barX}" y2="${barY + 7}" stroke="${line}" stroke-width="4"/>
-<line x1="${(barX + bar.units).toFixed(1)}" y1="${barY - 7}" x2="${(barX + bar.units).toFixed(1)}" y2="${barY + 7}" stroke="${line}" stroke-width="4"/>
-<text x="${barX}" y="${barY - 12}" fill="${line}">${label}</text>
-</g>
-</svg>`;
+    const svg = trackOverlaySvg(
+      layout,
+      segments,
+      coords,
+      { line, start, end, halo },
+      { band: effectiveBand, recording }
+    );
     return svgDataUrl(svg);
-  }, [layout, theme, resolved, recording]);
+  }, [layout, segments, coords, effectiveBand, theme, resolved, recording]);
 
   if (!layout) {
     return (
@@ -182,6 +219,7 @@ ${recording ? '' : `<circle cx="${last.x.toFixed(1)}" cy="${last.y.toFixed(1)}" 
       <View
         className={`${styles.map} ${typeClass(type)} ${tileState === 'failed' ? styles.mapPlain : ''}`}
         data-map-mode={tileState === 'failed' ? 'sketch' : 'map'}
+        data-track-band={effectiveBand}
       >
       {tilesOn ? (
         <View className={styles.tiles}>

@@ -37,6 +37,12 @@ export interface RunSample {
   d: number;
   lat?: number;
   lng?: number;
+  /**
+   * 这个采样点的定位精度（米，系统 accuracy）。
+   * 旧记录没有该字段 = 精度未知；**不要拿 0 或 1 补**——那是编精度。
+   * 只增字段，不改 sportRuns 存储 key 与距离/周统计口径。
+   */
+  acc?: number;
 }
 
 /** 轨迹从哪来 —— 决定界面上要不要标「非实测」：
