@@ -1,0 +1,1060 @@
+@use '@/styles/variables.scss' as *;
+
+/* ============================================================================
+ * 学科学习（2026-12-10 重建）
+ *
+ * 形态参照 U-challenge：学科入口 → 学科详情 → 一轮作答 → 本轮回看。
+ * 全部颜色/圆角/阴影只用晨报既有令牌；本文件不写裸 hex，也不写数字 rgba。
+ * ========================================================================== */
+
+.studyArea {
+  display: block;
+}
+
+/* ── 体系筛选 ─────────────────────────────────────────────── */
+.systemBar {
+  display: flex;
+  gap: $spacing-xs;
+  margin: $spacing-sm $page-padding 0;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.systemChip {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44PX;
+  padding: 0 $spacing-md;
+  border-radius: $radius-button;
+  border: 2rpx solid $color-card-border;
+  background: $color-bg-card;
+  color: $color-text-secondary;
+  font-size: $font-size-sm;
+  white-space: nowrap;
+
+  &:active {
+    opacity: 0.7;
+  }
+}
+
+.systemChipActive {
+  background: $color-brand-solid;
+  border-color: $color-brand-solid;
+  color: $color-text-white;
+  font-weight: $font-weight-semibold;
+}
+
+/* ── 学科卡 ───────────────────────────────────────────────── */
+.subjectGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: $spacing-sm;
+  margin: $spacing-sm $page-padding 0;
+}
+
+.subjectCard {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+  min-height: 148rpx;
+  padding: $spacing-md;
+  border-radius: $radius-lg;
+  border: 1rpx solid $color-card-border;
+  background: $color-bg-card;
+  box-shadow: $shadow-card;
+  box-sizing: border-box;
+
+  &:active {
+    transform: scale(0.98);
+    box-shadow: $shadow-card-hover;
+  }
+}
+
+.subjectTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: $spacing-xs;
+  min-width: 0;
+}
+
+.subjectName {
+  flex: 1;
+  min-width: 0;
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+  line-height: $line-height-tight;
+  text-transform: capitalize;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.subjectBar {
+  height: 10rpx;
+  border-radius: $radius-round;
+  background: $color-bg-hover;
+  overflow: hidden;
+}
+
+.subjectBarFill {
+  height: 100%;
+  border-radius: $radius-round;
+  background: $color-brand-solid;
+  transition: width $transition-base;
+}
+
+.subjectMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6rpx $spacing-xs;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  line-height: $line-height-normal;
+}
+
+.subjectWrong {
+  color: $color-error-strong;
+}
+
+.subjectLast {
+  color: $color-text-secondary;
+}
+
+.subjectEmptyMeta {
+  color: $color-text-tertiary;
+}
+
+/* ── 学科详情 ─────────────────────────────────────────────── */
+.detail {
+  display: block;
+}
+
+.detailHead {
+  display: flex;
+  align-items: center;
+  gap: $spacing-xs;
+  min-height: 44PX;
+  margin: 0 $page-padding;
+  color: $color-text-secondary;
+  font-size: $font-size-sm;
+
+  &:active {
+    opacity: 0.6;
+  }
+}
+
+.detailBackIcon {
+  font-size: $font-size-xl;
+  line-height: 1;
+}
+
+.detailBody {
+  margin: $spacing-sm $page-padding 0;
+}
+
+.eyebrow {
+  display: block;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  letter-spacing: 1rpx;
+}
+
+.detailTitle {
+  display: block;
+  margin-top: $spacing-xs;
+  font-size: 44rpx;
+  font-weight: $font-weight-bold;
+  color: $color-text-primary;
+  line-height: $line-height-tight;
+  text-transform: capitalize;
+}
+
+.detailSub {
+  display: block;
+  margin-top: $spacing-xs;
+  font-size: $font-size-sm;
+  color: $color-text-tertiary;
+}
+
+.detailStats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: $spacing-md;
+  padding: $spacing-md 0;
+  border-radius: $radius-lg;
+  border: 1rpx solid $color-card-border;
+  background: $color-bg-card;
+  box-shadow: $shadow-card;
+}
+
+.detailStat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4rpx;
+  min-width: 0;
+}
+
+.detailStatNum {
+  font-size: $font-size-xl;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+  font-variant-numeric: tabular-nums;
+}
+
+.detailStatLabel {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.startCard {
+  margin-top: $spacing-md;
+  padding: $spacing-lg $spacing-md;
+  border-radius: $radius-xl;
+  border: 1rpx solid $color-accent-border;
+  background: $color-accent-wash;
+  box-shadow: $shadow-card;
+}
+
+.startTitle {
+  display: block;
+  font-size: $font-size-lg;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.startHint {
+  display: block;
+  margin-top: $spacing-xs;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+  line-height: $line-height-loose;
+}
+
+.startActions {
+  display: flex;
+  gap: $spacing-sm;
+  margin-top: $spacing-md;
+}
+
+.primaryBtn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44PX;
+  padding: 0 $spacing-md;
+  border-radius: $radius-button;
+  background: $color-brand-solid;
+  color: $color-text-white;
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+
+  &:active {
+    opacity: 0.85;
+  }
+}
+
+.primaryBtnDisabled {
+  background: $color-bg-hover;
+  color: $color-text-disabled;
+}
+
+.secondaryBtn {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44PX;
+  padding: 0 $spacing-md;
+  border-radius: $radius-button;
+  border: 2rpx solid $color-card-border;
+  background: $color-bg-card;
+  color: $color-text-secondary;
+  font-size: $font-size-sm;
+
+  &:active {
+    opacity: 0.7;
+  }
+}
+
+.sectionHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: $spacing-sm;
+  margin-top: $spacing-lg;
+}
+
+.sectionTitle {
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.sectionHint {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.recentList {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+  margin-top: $spacing-sm;
+}
+
+.recentRow {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  min-height: 44PX;
+  padding: $spacing-sm $spacing-md;
+  border-radius: $radius-md;
+  border: 1rpx solid $color-card-border;
+  background: $color-bg-card;
+
+  &:active {
+    background: $color-bg-hover;
+  }
+}
+
+.recentRound {
+  flex: 0 0 auto;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.recentMeta {
+  flex: 1;
+  min-width: 0;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recentScore {
+  flex: 0 0 auto;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+  font-variant-numeric: tabular-nums;
+}
+
+.recentGo {
+  flex: 0 0 auto;
+  font-size: $font-size-sm;
+  color: $color-text-tertiary;
+}
+
+.emptyCard {
+  margin-top: $spacing-md;
+  padding: $spacing-lg $spacing-md;
+  border-radius: $radius-lg;
+  border: 1rpx dashed $color-card-border;
+  background: $color-bg-card;
+}
+
+.emptyTitle {
+  display: block;
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.emptyHint {
+  display: block;
+  margin-top: $spacing-xs;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  line-height: $line-height-loose;
+}
+
+.retryBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44PX;
+  margin-top: $spacing-sm;
+  padding: 0 $spacing-lg;
+  border-radius: $radius-button;
+  background: $color-brand-solid;
+  color: $color-text-white;
+  font-size: $font-size-sm;
+}
+
+.hubNotice {
+  margin-left: $page-padding;
+  margin-right: $page-padding;
+}
+
+.notice {
+  display: block;
+  margin-top: $spacing-sm;
+  padding: $spacing-sm $spacing-md;
+  border-radius: $radius-md;
+  border-left: 6rpx solid $color-warning;
+  background: $color-bg-card;
+  color: $color-text-secondary;
+  font-size: $font-size-xs;
+  line-height: $line-height-loose;
+}
+
+.heatBlock {
+  margin-top: $spacing-lg;
+}
+
+/* ── 一轮作答 ─────────────────────────────────────────────── */
+.session {
+  display: block;
+}
+
+.sessionBar {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  margin: 0 $page-padding;
+  min-height: 44PX;
+}
+
+.sessionExit {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4rpx;
+  min-height: 44PX;
+  color: $color-text-secondary;
+  font-size: $font-size-sm;
+
+  &:active {
+    opacity: 0.6;
+  }
+}
+
+.sessionTitle {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sessionCount {
+  flex: 0 0 auto;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  font-variant-numeric: tabular-nums;
+}
+
+.progressTrack {
+  height: 8rpx;
+  margin: $spacing-xs $page-padding 0;
+  border-radius: $radius-round;
+  background: $color-bg-hover;
+  overflow: hidden;
+}
+
+.progressFill {
+  height: 100%;
+  border-radius: $radius-round;
+  background: $color-brand-solid;
+  transition: width $transition-base;
+}
+
+.questionCard {
+  margin: $spacing-md $page-padding 0;
+  padding: $spacing-lg $spacing-md;
+  border-radius: $radius-xl;
+  border: 1rpx solid $color-card-border;
+  background: $color-bg-card;
+  box-shadow: $shadow-card;
+}
+
+.questionMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-xs;
+  margin-bottom: $spacing-sm;
+}
+
+.metaChip {
+  padding: 2rpx 10rpx;
+  border-radius: $radius-xs;
+  background: $color-bg-hover;
+  color: $color-text-tertiary;
+  font-size: $font-size-xs;
+  line-height: 1.7;
+}
+
+.questionStem {
+  display: block;
+  font-size: 34rpx;
+  line-height: $line-height-loose;
+  color: $color-text-primary;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+  margin-top: $spacing-md;
+}
+
+.option {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-sm;
+  min-height: 88rpx;
+  padding: $spacing-sm $spacing-md;
+  border-radius: $radius-md;
+  border: 2rpx solid $color-card-border;
+  background: $color-bg-page;
+  box-sizing: border-box;
+
+  &:active {
+    opacity: 0.8;
+  }
+}
+
+.optionActive {
+  border-color: $color-brand-solid;
+  background: $color-bg-card;
+  box-shadow: 0 0 0 2rpx rgba($color-primary, 0.18);
+}
+
+.optionKey {
+  flex: 0 0 auto;
+  width: 44rpx;
+  height: 44rpx;
+  border-radius: $radius-round;
+  background: $color-bg-card;
+  border: 1rpx solid $color-card-border;
+  color: $color-text-secondary;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  line-height: 42rpx;
+  text-align: center;
+}
+
+.optionActive .optionKey {
+  background: $color-brand-solid;
+  border-color: $color-brand-solid;
+  color: $color-text-white;
+}
+
+.optionText {
+  flex: 1;
+  min-width: 0;
+  padding-top: 4rpx;
+  font-size: $font-size-md;
+  line-height: $line-height-normal;
+  color: $color-text-primary;
+  word-break: break-word;
+}
+
+.judgeRow {
+  display: flex;
+  gap: $spacing-sm;
+  margin-top: $spacing-md;
+}
+
+.judgeBtn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 88rpx;
+  border-radius: $radius-md;
+  border: 2rpx solid $color-card-border;
+  background: $color-bg-page;
+  font-size: $font-size-md;
+  color: $color-text-secondary;
+}
+
+.fillInput {
+  width: 100%;
+  min-height: 88rpx;
+  margin-top: $spacing-sm;
+  padding: 0 $spacing-md;
+  border-radius: $radius-md;
+  border: 2rpx solid $color-card-border;
+  background: $color-bg-page;
+  color: $color-text-primary;
+  font-size: $font-size-md;
+  box-sizing: border-box;
+}
+
+.submitBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44PX;
+  margin: $spacing-md $page-padding 0;
+  border-radius: $radius-button;
+  background: $color-brand-solid;
+  color: $color-text-white;
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+
+  &:active {
+    opacity: 0.85;
+  }
+}
+
+.submitDisabled {
+  background: $color-bg-hover;
+  color: $color-text-disabled;
+}
+
+.feedback {
+  margin: $spacing-md $page-padding 0;
+  padding: $spacing-md;
+  border-radius: $radius-lg;
+  border: 2rpx solid $color-card-border;
+  background: $color-bg-card;
+}
+
+.feedbackCorrect {
+  border-color: rgba($color-success, 0.55);
+  background: rgba($color-success, 0.08);
+}
+
+.feedbackWrong {
+  border-color: rgba($color-error, 0.5);
+  background: rgba($color-error, 0.06);
+}
+
+.feedbackTitle {
+  display: block;
+  font-size: $font-size-lg;
+  font-weight: $font-weight-bold;
+}
+
+.feedbackTitleCorrect {
+  /* 绿字压 8% 绿底对比不足；「答对」本身已是文字信号，颜色交给左侧描边。 */
+  color: $color-text-primary;
+}
+
+.feedbackTitleWrong {
+  color: $color-error-strong;
+}
+
+.feedbackLine {
+  display: flex;
+  gap: $spacing-sm;
+  margin-top: $spacing-sm;
+  font-size: $font-size-sm;
+  line-height: $line-height-normal;
+}
+
+.feedbackLabel {
+  flex: 0 0 auto;
+  color: $color-text-tertiary;
+}
+
+.feedbackText {
+  flex: 1;
+  min-width: 0;
+  color: $color-text-primary;
+  word-break: break-word;
+}
+
+.explanation {
+  display: block;
+  margin-top: $spacing-xs;
+  font-size: $font-size-sm;
+  line-height: $line-height-loose;
+  color: $color-text-secondary;
+  white-space: pre-wrap;
+}
+
+.feedbackNotice {
+  margin-top: $spacing-sm;
+  padding: $spacing-xs $spacing-sm;
+  border-radius: $radius-sm;
+  border-left: 6rpx solid $color-warning;
+  background: $color-bg-card;
+  color: $color-error-strong;
+  font-size: $font-size-xs;
+  line-height: $line-height-normal;
+}
+
+.nextBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44PX;
+  margin: $spacing-md $page-padding 0;
+  border-radius: $radius-button;
+  background: $color-brand-solid;
+  color: $color-text-white;
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+}
+
+/* ── 本轮结果 ─────────────────────────────────────────────── */
+.result {
+  display: block;
+}
+
+.resultHead {
+  margin: 0 $page-padding;
+}
+
+.resultTitle {
+  display: block;
+  font-size: $font-size-xl;
+  font-weight: $font-weight-bold;
+  color: $color-text-primary;
+}
+
+.resultDone {
+  display: block;
+  margin-top: $spacing-xs;
+  font-size: $font-size-sm;
+  color: $color-text-tertiary;
+}
+
+.scoreCard {
+  margin: $spacing-md $page-padding 0;
+  padding: $spacing-lg $spacing-md;
+  border-radius: $radius-xl;
+  border: 1rpx solid $color-card-border;
+  background: $color-bg-card;
+  box-shadow: $shadow-card;
+}
+
+.scoreRow {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: $spacing-md;
+}
+
+.scoreBig {
+  font-size: 72rpx;
+  font-weight: $font-weight-bold;
+  color: $color-text-primary;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.scorePercent {
+  font-size: $font-size-xl;
+  font-weight: $font-weight-semibold;
+  color: $color-brand-solid;
+  font-variant-numeric: tabular-nums;
+}
+
+.scoreBar {
+  height: 14rpx;
+  margin-top: $spacing-md;
+  border-radius: $radius-round;
+  background: $color-bg-hover;
+  overflow: hidden;
+}
+
+.scoreBarFill {
+  height: 100%;
+  border-radius: $radius-round;
+  background: $color-brand-solid;
+}
+
+.resultStats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: $spacing-md;
+  padding-top: $spacing-md;
+  border-top: 1rpx solid $color-divider;
+}
+
+.resultStat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4rpx;
+}
+
+.resultStatNum {
+  font-size: $font-size-lg;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+  font-variant-numeric: tabular-nums;
+}
+
+.resultStatLabel {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.resultActions {
+  display: flex;
+  gap: $spacing-sm;
+  margin: $spacing-md $page-padding 0;
+}
+
+.resultPrimary {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44PX;
+  border-radius: $radius-button;
+  background: $color-brand-solid;
+  color: $color-text-white;
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+}
+
+.resultSecondary {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44PX;
+  padding: 0 $spacing-md;
+  border-radius: $radius-button;
+  border: 2rpx solid $color-card-border;
+  background: $color-bg-card;
+  color: $color-text-secondary;
+  font-size: $font-size-sm;
+}
+
+.resultNotice {
+  display: block;
+  margin: $spacing-sm $page-padding 0;
+  padding: $spacing-sm $spacing-md;
+  border-radius: $radius-md;
+  border-left: 6rpx solid $color-error;
+  background: rgba($color-error, 0.06);
+  color: $color-error-strong;
+  font-size: $font-size-xs;
+  line-height: $line-height-normal;
+}
+
+.filterBar {
+  display: flex;
+  gap: $spacing-xs;
+  margin: $spacing-lg $page-padding 0;
+}
+
+.filterChip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44PX;
+  padding: 0 $spacing-md;
+  border-radius: $radius-button;
+  border: 2rpx solid $color-card-border;
+  background: $color-bg-card;
+  color: $color-text-secondary;
+  font-size: $font-size-sm;
+}
+
+.filterChipActive {
+  background: $color-brand-solid;
+  border-color: $color-brand-solid;
+  color: $color-text-white;
+  font-weight: $font-weight-semibold;
+}
+
+.reviewList {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+  margin: $spacing-sm $page-padding 0;
+}
+
+.reviewRow {
+  border-radius: $radius-md;
+  border: 1rpx solid $color-card-border;
+  background: $color-bg-card;
+  overflow: hidden;
+}
+
+.reviewRowHead {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-sm;
+  min-height: 88rpx;
+  padding: $spacing-sm $spacing-md;
+  box-sizing: border-box;
+
+  &:active {
+    background: $color-bg-hover;
+  }
+}
+
+.reviewNo {
+  flex: 0 0 auto;
+  width: 44rpx;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  color: $color-text-tertiary;
+  line-height: $line-height-normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.reviewStatus {
+  flex: 0 0 auto;
+  width: 40rpx;
+  height: 40rpx;
+  border-radius: $radius-round;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-bold;
+  line-height: 40rpx;
+  text-align: center;
+}
+
+.reviewStatusGood {
+  background: rgba($color-success, 0.16);
+  color: $color-text-primary;
+  border: 1rpx solid rgba($color-success, 0.45);
+}
+
+.reviewStatusBad {
+  background: rgba($color-error, 0.1);
+  color: $color-error-strong;
+}
+
+.reviewStem {
+  flex: 1;
+  min-width: 0;
+  font-size: $font-size-sm;
+  line-height: $line-height-normal;
+  color: $color-text-primary;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.reviewGo {
+  flex: 0 0 auto;
+  color: $color-text-tertiary;
+  font-size: $font-size-sm;
+  line-height: $line-height-normal;
+}
+
+.reviewBody {
+  padding: 0 $spacing-md $spacing-md 108rpx;
+}
+
+.reviewLine {
+  display: flex;
+  gap: $spacing-sm;
+  margin-top: 6rpx;
+  font-size: $font-size-xs;
+  line-height: $line-height-normal;
+}
+
+.reviewLabel {
+  flex: 0 0 auto;
+  color: $color-text-tertiary;
+}
+
+.reviewAnswer {
+  flex: 1;
+  min-width: 0;
+  color: $color-text-primary;
+  word-break: break-word;
+}
+
+.reviewExplanation {
+  display: block;
+  margin-top: $spacing-xs;
+  font-size: $font-size-xs;
+  line-height: $line-height-loose;
+  color: $color-text-secondary;
+  white-space: pre-wrap;
+}
+
+.reviewEmpty {
+  display: block;
+  margin: $spacing-md $page-padding 0;
+  padding: $spacing-lg;
+  border-radius: $radius-lg;
+  border: 1rpx dashed $color-card-border;
+  color: $color-text-tertiary;
+  font-size: $font-size-sm;
+  text-align: center;
+}
+
+/* ── 深色 ─────────────────────────────────────────────────── */
+:global(.theme-dark) {
+  .subjectCard,
+  .detailStats,
+  .startCard,
+  .questionCard,
+  .feedback,
+  .scoreCard,
+  .reviewRow,
+  .recentRow,
+  .emptyCard {
+    box-shadow: none;
+  }
+
+  .feedbackCorrect {
+    background: rgba($color-success, 0.14);
+    border-color: rgba($color-success, 0.55);
+  }
+
+  .feedbackWrong {
+    background: rgba($color-error, 0.12);
+    border-color: rgba($color-error, 0.55);
+  }
+
+  .feedbackTitleCorrect {
+    color: $color-text-primary;
+  }
+}
+
+/* ── 平板 / 桌面：同一套卡片，三列 ───────────────────────────── */
+@media (min-width: 600px) {
+  .subjectGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .detailBody,
+  .sessionBar,
+  .progressTrack,
+  .questionCard,
+  .submitBtn,
+  .feedback,
+  .nextBtn,
+  .resultHead,
+  .scoreCard,
+  .resultActions,
+  .filterBar,
+  .reviewList,
+  .systemBar {
+    max-width: 560PX;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .systemBar,
+  .subjectGrid {
+    margin-left: auto;
+    margin-right: auto;
+  }
+}
