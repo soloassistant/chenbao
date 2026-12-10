@@ -1847,6 +1847,11 @@ const zh = {
 
   /* ---- 同步冲突（cloudSync「新者赢」不再静默覆盖，2026-10-19）---- */
   'syncConflict.title': '数据同步冲突',
+  // 2026-12-10：默认折叠 —— 收起态一行必须说清「有几条、涉及几个模块、要你裁决」。
+  'syncConflict.totalCount': '共 {n} 条',
+  'syncConflict.summaryMeta': '涉及 {m} 个模块 · 待你裁决',
+  'syncConflict.expand': '展开冲突详情',
+  'syncConflict.collapse': '收起冲突详情',
   'syncConflict.desc': '另一台设备也修改过以下数据，本机有尚未上传的修改。请逐条选择保留哪一份；未选择前两端数据都不会被覆盖，该条目的同步会暂停。',
   'syncConflict.group.plan': '日程与待办',
   'syncConflict.group.ledger': '记账',
