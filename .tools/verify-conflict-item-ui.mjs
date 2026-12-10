@@ -240,6 +240,27 @@ if (SC) {
   t('① 键级对象的结构摘要**仍不含任何正文**（text 为空串）',
     dToo.local === '' && dToo.remote === '', JSON.stringify({ local: dToo.local, remote: dToo.remote }));
 
+  // 条目级时间：必须用**条目自己的** updatedAt/lastAt，不能用键级 localTs/remoteTs
+  const dItemTime = describeConflictItem(
+    'ledgerEntries',
+    'lg-1',
+    { id: 'lg-1', amount: 1, updatedAt: 1700000000000 },
+    { id: 'lg-1', amount: 2, updatedAt: 1700000600000 },
+    { localTs: 999999, remoteTs: 999999 }
+  );
+  t('★① 条目级时间用条目自己的 updatedAt（不是键级 localTs/remoteTs）',
+    dItemTime.localSide?.updatedAt === 1700000000000 && dItemTime.remoteSide?.updatedAt === 1700000600000,
+    `${dItemTime.localSide?.updatedAt}/${dItemTime.remoteSide?.updatedAt}`);
+  const dLearnTime = describeConflictItem(
+    'learnStore',
+    'progress#w1',
+    { id: 'w1', lastAt: 1700000000000 },
+    { id: 'w1', lastAt: 1700000600000 }
+  );
+  t('★① 条目级时间兼容 lastAt（学习进度）',
+    dLearnTime.localSide?.updatedAt === 1700000000000 && dLearnTime.remoteSide?.updatedAt === 1700000600000,
+    `${dLearnTime.localSide?.updatedAt}/${dLearnTime.remoteSide?.updatedAt}`);
+
   const dUnsupported = describeConflictItem('ledgerEntries', 'lg-1', 42, { id: 'lg-1', amount: 1 });
   t('★① 类型不支持：条目级拿到标量 ⇒ state=unsupported，不伪装成已删除',
     dUnsupported.localSide?.state === 'unsupported' && dUnsupported.localMissing === false,

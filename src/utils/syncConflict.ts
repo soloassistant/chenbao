@@ -637,6 +637,38 @@ function summarizeByKey(
   return genericSummary(value);
 }
 
+/** 时间字段 ⇒ epoch ms（兼容数字与 ISO 字符串）。 */
+function toEpochMs(value: unknown): number | undefined {
+  if (typeof value === 'number' && Number.isFinite(value) && value > 0) return value;
+  if (typeof value === 'string') {
+    const n = Number(value);
+    if (Number.isFinite(n) && n > 0) return n;
+    const d = Date.parse(value);
+    if (Number.isFinite(d)) return d;
+  }
+  return undefined;
+}
+
+/**
+ * 条目自己的修改时间（2026-12-10）。
+ *
+ * ⚠️ 不能用冲突记录里的 `localTs` / `remoteTs`：条目级冲突的 `remoteTs` 是**云端整键**的
+ * client_ts，`localTs` 是 `meta[key]`（键级确认时间），都不属于某一条。
+ * 条目级合并判新旧用的是 `SYNC_MERGE_SPECS` 的 timeField，覆盖这三种：
+ *   · updatedAt（记账 / 收藏 / 日程 / 待办 / 题库）
+ *   · lastAt（学习进度 / 单词）
+ *   · lastAnsweredAt（题库答题记录）
+ */
+function itemTimeOf(value: unknown): number | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const v = value as Record<string, unknown>;
+  for (const field of ['updatedAt', 'lastAt', 'lastAnsweredAt']) {
+    const ts = toEpochMs(v[field]);
+    if (ts !== undefined) return ts;
+  }
+  return undefined;
+}
+
 /**
  * 一侧描述：优先按**实际值**生成摘要；值不在（被快照上限省略 / 解析失败 / 真没有）时，
  * 按 cloudSync 记录的 snapshot 状态降级，**不把「未保存」误报成「已删除」**。
@@ -723,13 +755,17 @@ export function describeConflictItem(
   opts?: ConflictItemSummaryOptions
 ): ConflictItemDescription {
   const itemLevel = !!itemId;
+  // 条目级：用**条目自己的**时间字段；键级：用拉取记录的 localTs/remoteTs。
+  // （条目级记录的 localTs 是 meta[key]、remoteTs 是云端整键 client_ts，不能标到某一条上。）
+  const localUpdatedAt = itemLevel ? itemTimeOf(localValue) : opts?.localTs;
+  const remoteUpdatedAt = itemLevel ? itemTimeOf(remoteValue) : opts?.remoteTs;
   const localSide = describeConflictSide(
     key,
     itemId,
     localValue,
     opts?.localSnapshot,
     opts,
-    itemLevel ? undefined : opts?.localTs
+    localUpdatedAt
   );
   const remoteSide = describeConflictSide(
     key,
@@ -737,7 +773,7 @@ export function describeConflictItem(
     remoteValue,
     opts?.remoteSnapshot,
     opts,
-    itemLevel ? undefined : opts?.remoteTs
+    remoteUpdatedAt
   );
   return {
     local: localSide.text,

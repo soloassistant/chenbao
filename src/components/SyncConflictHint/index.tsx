@@ -160,9 +160,10 @@ function SyncConflictHint() {
     return t(isLocal ? 'syncConflict.item.local' : 'syncConflict.item.remote', { v: value });
   };
 
-  /** 键级冲突的修改时间（本机 / 云端各一条；条目级时间来自各自摘要，不重复展示）。 */
+  /** 修改时间：键级用拉取记录的 localTs/remoteTs；
+   *  条目级用**条目自己的** updatedAt/lastAt/lastAnsweredAt（见 describeConflictItem）。
+   *  ⚠️ 条目级不能用 c.localTs/c.remoteTs：那是键级 meta / 云端整键时间，标到某一条上会误导。 */
   const timePartsOf = (desc: ReturnType<typeof describeConflictItem>): { local: string; remote: string } => {
-    if (desc.itemLevel) return { local: '', remote: '' };
     const local = formatConflictTime(desc.localSide.updatedAt);
     const remote = formatConflictTime(desc.remoteSide.updatedAt);
     return {
