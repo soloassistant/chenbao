@@ -133,6 +133,19 @@ for (const site of SEND_SITES) {
 }
 ok(orderOk, `A1 全部 ${SEND_SITES.length} 个发码点都在发码前过验证并按结果拦截`, orderDetail.join('；'));
 
+/* A4：绑定弹窗是登录后的**强制**弹层，验证组件不可用时必须开逃生口，
+ * 否则被广告拦截挡掉 turing 域名的用户「发不出码也退不出去」= 锁在弹窗里。
+ * fail-closed 只该堵发码，不该堵住进门。 */
+{
+  const bindBlock = functionBlock(loginSrc, 'doBindSendCode');
+  const gateIdx = bindBlock ? bindBlock.body.search(gateCallRe) : -1;
+  const tail = gateIdx >= 0 ? bindBlock.body.slice(gateIdx, gateIdx + 500) : '';
+  ok(
+    gateIdx >= 0 && /setBindTrouble\(\s*true\s*\)/.test(tail),
+    'A4 绑定弹窗在验证组件不可用时开逃生口（setBindTrouble），不把人锁在弹窗里'
+  );
+}
+
 /* A2：反向扫描 —— 登录页里所有发码调用都必须落在白名单函数内（防止新增入口漏网）。 */
 const SEND_FN_RE = /\bawait\s+(sendLoginCode|requestPasswordResetByPhone|requestPasswordReset)\s*\(/g;
 const sendHits = [...loginSrc.matchAll(SEND_FN_RE)].map((m) => ({ fn: m[1], index: m.index }));
