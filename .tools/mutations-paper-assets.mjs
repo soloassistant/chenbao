@@ -188,5 +188,36 @@ export default [
       '        {\n' +
       '          "sourceId": "pastpapers.papacambridge.com",',
     cmd: 'node .tools/verify-paper-assets.mjs'
+  },
+  /* ── 落盘判定的判别力（2026-12-10 新增）──────────────────────────────
+   * 打的是**共享纯函数** `.tools/lib/paper-assets-on-disk.mjs`（判定逻辑只有一份，
+   * 门禁的 C16–C18 与构造输入断言 C19–C19d 共用它）。
+   * ⚠️ 为什么这条不依赖「本机有没有语料」：C19 用构造输入（正确/缺/哈希不符/非 PDF）
+   *    ⇒ 本机清掉语料后这条变异照样被打红 ⇒ 不会出现「清干净语料 ⇒ 变异失效 ⇒ 假绿」。 */
+  {
+    label: '实现：落盘判定不再比对哈希（错误页/被换掉的字节都算通过）⇒ C19 必须红',
+    file: '.tools/lib/paper-assets-on-disk.mjs',
+    from:
+      '    if (got !== it.sha256) {\n' +
+      '      hashBad.push(`${it.path}：磁盘哈希与登记不符`);',
+    to:
+      '    if (false) {\n' +
+      '      hashBad.push(`${it.path}：磁盘哈希与登记不符`);',
+    cmd: 'node .tools/verify-paper-assets.mjs'
+  },
+  {
+    label: '实现：落盘判定不再认「缺文件」（构建产物少文件也算通过）⇒ C19b 必须红',
+    file: '.tools/lib/paper-assets-on-disk.mjs',
+    from:
+      '    if (!fs.existsSync(abs)) {\n' +
+      '      missing.push(it.path);\n' +
+      '      continue;\n' +
+      '    }',
+    to:
+      '    if (false) {\n' +
+      '      missing.push(it.path);\n' +
+      '      continue;\n' +
+      '    }',
+    cmd: 'node .tools/verify-paper-assets.mjs'
   }
 ];

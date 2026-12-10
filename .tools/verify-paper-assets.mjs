@@ -31,6 +31,7 @@ import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { checkBuiltinFilesOnDisk } from './lib/paper-assets-on-disk.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -319,23 +320,57 @@ section('C. 真实数据（登记 / 映射表 / 落盘副本）');
 
   /* 落盘副本：本地没抓过 ⇒ SKIP（CI 是「先抓再验」） */
   if (fs.existsSync(assetRoot)) {
-    const bMissing = [];
-    const bHashBad = [];
-    const bMagicBad = [];
-    for (const it of bItems) {
-      const abs = path.join(ROOT, 'dist', it.path);
-      if (!fs.existsSync(abs)) { bMissing.push(it.path); continue; }
-      const buf = fs.readFileSync(abs);
-      const got = crypto.createHash('sha256').update(buf).digest('hex');
-      if (got !== it.sha256) bHashBad.push(`${it.path}：磁盘哈希与登记不符`);
-      if (buf.subarray(0, 5).toString('latin1') !== '%PDF-') bMagicBad.push(`${it.path}：不是 PDF`);
-    }
-    ok('C16 站内真题副本必须都在盘上（构建产物里不能少文件）', bMissing.length === 0,
-      bMissing.slice(0, 3).join(' | '));
-    ok('C17 站内真题副本的 sha256 必须与登记一致', bHashBad.length === 0, bHashBad.slice(0, 3).join(' | '));
-    ok('C18 站内真题副本必须真的是 PDF（不是错误页）', bMagicBad.length === 0, bMagicBad.slice(0, 3).join(' | '));
+    /* 判定逻辑走**共享实现**（`.tools/lib/paper-assets-on-disk.mjs`）——
+     * 同一份实现被 C19 的构造输入断言与这里共用 ⇒ 判据的判别力不依赖「本机抓过没有」。 */
+    const onDisk = checkBuiltinFilesOnDisk(
+      bItems,
+      assetRoot,
+      (abs) => crypto.createHash('sha256').update(fs.readFileSync(abs)).digest('hex')
+    );
+    ok('C16 站内真题副本必须都在盘上（构建产物里不能少文件）', onDisk.missing.length === 0,
+      onDisk.missing.slice(0, 3).join(' | '));
+    ok('C17 站内真题副本的 sha256 必须与登记一致', onDisk.hashBad.length === 0,
+      onDisk.hashBad.slice(0, 3).join(' | '));
+    ok('C18 站内真题副本必须真的是 PDF（不是错误页）', onDisk.magicBad.length === 0,
+      onDisk.magicBad.slice(0, 3).join(' | '));
   } else {
-    console.log('  ⚠ SKIP library-not-fetched：本地没抓过图书库副本（CI 是「先抓再验」）');
+    console.log('  ⚠ SKIP paper-not-fetched：本地没抓过考试局官方原件副本（CI 是「先抓再验」）');
+  }
+
+  /* C19 **行为断言（构造输入）**：落盘判定必须真的能区分「有 / 缺 / 哈希不符 / 不是 PDF」，
+   * 与本机有没有语料无关（清掉本机语料后这条仍然有效 ⇒ 判据不会退化成 SKIP）。
+   * 这条是 C16–C18 的**判别力证据**：它证明共享实现不是恒真。 */
+  {
+    const sandbox = path.join(tmp, 'on-disk-fixture');
+    const goodFile = path.join(sandbox, 'good', 'qp.pdf');
+    const badFile = path.join(sandbox, 'bad', 'qp.pdf');
+    const notPdf = path.join(sandbox, 'notpdf', 'qp.pdf');
+    fs.mkdirSync(path.dirname(goodFile), { recursive: true });
+    fs.mkdirSync(path.dirname(badFile), { recursive: true });
+    fs.mkdirSync(path.dirname(notPdf), { recursive: true });
+    fs.writeFileSync(goodFile, '%PDF-1.7\nfixture-good');
+    fs.writeFileSync(badFile, '%PDF-1.7\nfixture-bad');
+    fs.writeFileSync(notPdf, 'NOT-A-PDF-fixture');
+    const hashOf = (abs) => crypto.createHash('sha256').update(fs.readFileSync(abs)).digest('hex');
+    const fixtureItems = [
+      { path: 'papers/good/qp.pdf', sha256: hashOf(goodFile) },
+      { path: 'papers/bad/qp.pdf', sha256: '0'.repeat(64) },
+      { path: 'papers/notpdf/qp.pdf', sha256: hashOf(notPdf) },
+      { path: 'papers/absent/qp.pdf', sha256: '1'.repeat(64) }
+    ];
+    const r = checkBuiltinFilesOnDisk(fixtureItems, sandbox, hashOf);
+    ok('C19 落盘判定能区分「哈希不符」（构造输入，不依赖本机语料）',
+      r.hashBad.length === 1 && r.hashBad[0].includes('bad'),
+      `hashBad=${JSON.stringify(r.hashBad)}`);
+    ok('C19b 落盘判定能区分「缺文件」',
+      r.missing.length === 1 && r.missing[0].includes('absent'),
+      `missing=${JSON.stringify(r.missing)}`);
+    ok('C19c 落盘判定能区分「不是 PDF」（错误页不算副本）',
+      r.magicBad.length === 1 && r.magicBad[0].includes('notpdf'),
+      `magicBad=${JSON.stringify(r.magicBad)}`);
+    ok('C19d 落盘判定不误伤正确文件',
+      r.checked.length === 1 && r.checked[0].includes('good'),
+      `checked=${JSON.stringify(r.checked)}`);
   }
 }
 

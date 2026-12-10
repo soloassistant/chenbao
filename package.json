@@ -162,7 +162,7 @@
     "build:swan": "taro build --type swan",
     "build:alipay": "taro build --type alipay",
     "build:tt": "taro build --type tt",
-    "build:h5": "node .tools/verify-deploy-fresh.mjs --prebuild && taro build --type h5 && node .tools/copy-assets.js dist && node .tools/fetch-paper-assets.mjs --out dist && node .tools/fetch-data.js --out dist/api/hotspot.json --status dist/api/hotspot.status.json --allow-stale",
+    "build:h5": "node .tools/verify-deploy-fresh.mjs --prebuild && taro build --type h5 && node .tools/copy-assets.js dist && node .tools/fetch-paper-assets.mjs --out dist && node .tools/fetch-paper-builtin.mjs --out dist && node .tools/fetch-library-assets.mjs --out dist && node .tools/fetch-data.js --out dist/api/hotspot.json --status dist/api/hotspot.status.json --allow-stale",
     "build:rn": "taro build --type rn",
     "build:qq": "taro build --type qq",
     "build:jd": "taro build --type jd",
@@ -190,6 +190,7 @@
     "verify:resource-library": "node .tools/verify-resource-library.mjs",
     "fetch:library-assets": "node .tools/fetch-library-assets.mjs --out dist",
     "fetch:paper-assets": "node .tools/fetch-paper-assets.mjs --out dist",
+    "fetch:paper-builtin": "node .tools/fetch-paper-builtin.mjs --out dist",
     "verify:papers-links": "node .tools/verify-papers-links.mjs",
     "verify:travel": "node .tools/verify-travel.mjs",
     "verify:trial": "node .tools/verify-trial.mjs"
