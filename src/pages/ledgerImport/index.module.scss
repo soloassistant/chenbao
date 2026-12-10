@@ -1,4 +1,5 @@
-/* 记账导入页（2026-11-27）：选文件/粘贴 → 预览 → 确认；底部是数据来源授权。 */
+/* 记账导入页（2026-11-27；2026-12-10 去掉「数据来源授权」区块）：
+   选文件/粘贴 → 预览 → 确认；页面顶部是「账单文件从哪导出」的折叠说明。 */
 
 @use '@/styles/variables.scss' as *;
 
@@ -160,57 +161,35 @@
   line-height: 1.6;
 }
 
-.sourceBlock {
-  margin-top: $spacing-xl;
-  padding-top: $spacing-lg;
-  border-top: 1rpx solid $color-border;
-}
-
-.sourceRow {
+/* 「账单文件从哪导出」的折叠入口：一行可点文字，实尺寸 44PX 命中区 */
+.guideToggle {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: $spacing-sm;
-  margin-top: $spacing-sm;
-  padding: $spacing-sm 0;
-}
-
-.sourceMain {
-  flex: 1;
-  min-width: 0;
-}
-
-.sourceName {
-  display: block;
-  font-size: $font-size-md;
-  color: $color-text-primary;
-}
-
-.sourceMeta {
-  display: block;
-  font-size: $font-size-xs;
-  color: $color-text-tertiary;
-}
-
-.sourceAction {
-  flex: 0 0 auto;
+  min-height: 44PX;
+  margin-top: $spacing-xs;
   font-size: $font-size-sm;
   color: $color-brand-solid;
   cursor: pointer;
-  /* 命中区：实尺寸 44PX */
-  min-height: 44PX;
-  display: flex;
-  align-items: center;
+
+  &:active {
+    opacity: 0.6;
+  }
 }
 
-.sourceInput {
-  flex: 1;
-  min-width: 0;
-  height: 88rpx;
-  padding: 0 $spacing-sm;
+.guideBlock {
+  margin-top: $spacing-xs;
+  padding: $spacing-sm;
   background: $color-bg-card;
-  border-radius: $radius-button;
+  border-radius: $radius-md;
   border: 1rpx solid $color-card-border;
-  font-size: $font-size-sm;
-  box-sizing: border-box;
 }
+
+.guideLine {
+  display: block;
+  margin-bottom: $spacing-xs;
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+  line-height: 1.6;
+}
+
+

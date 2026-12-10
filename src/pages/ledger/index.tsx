@@ -610,7 +610,20 @@ function LedgerPage() {
       ) : null}
 
       {grouped.length === 0 ? (
-        <EmptyState icon='🧾' title={t('ledger.empty')} hint={t('ledger.emptyHint')} />
+        /**
+         * ★ 2026-12-10：本月空、但其他月份有账（典型场景：导入上个月的账单）时，
+         *   不能再写「还没有记账」—— 那句会让用户以为导入失败了。
+         *   这里如实说明：本月没有，其他月份有多少条，上月合计在上方。
+         */
+        entries.length > 0 ? (
+          <EmptyState
+            icon='🕘'
+            title={t('ledger.emptyMonth')}
+            hint={t('ledger.emptyMonthHint', { n: String(entries.length) })}
+          />
+        ) : (
+          <EmptyState icon='🧾' title={t('ledger.empty')} hint={t('ledger.emptyHint')} />
+        )
       ) : (
         <View className={styles.list}>
           {grouped.map(([date, list]) => (

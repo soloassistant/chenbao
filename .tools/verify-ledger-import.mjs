@@ -132,6 +132,43 @@ if (d) {
   t('去重：同一天同额但交易单号不同 ⇒ 两条都留', d.extIdDedupe.count === 2 && d.extIdDedupe.duplicates === 0, JSON.stringify(d.extIdDedupe));
   t('去重：交易单号相同 ⇒ 跳过一条', d.extIdSame.count === 1 && d.extIdSame.duplicates === 1, JSON.stringify(d.extIdSame));
   t('Excel 日期序列号可转日期', d.excelSerial === '2025-11-27' || /^\d{4}-\d{2}-\d{2}$/.test(String(d.excelSerial)), String(d.excelSerial));
+
+  /* ---------------- 2026-12-10：真实账单形状 ---------------- */
+  // 银行流水：没有单一「金额」列，收入/支出分两列；日期取「交易日」（不是只含时刻的「交易时间」）
+  t('银行流水：收入/支出分列 ⇒ 3 条全部导入且不拒收',
+    d.bankSplit.count === 3 && d.bankSplit.rejected === 0 && d.bankSplit.skipped === 0, JSON.stringify(d.bankSplit));
+  t('银行流水：方向按「哪一列有值」定，不是靠猜符号',
+    d.bankSplit.kinds === 'expense|income|expense' && d.bankSplit.inferred === 0, JSON.stringify(d.bankSplit));
+  t('银行流水：日期取「交易日」（表里另有一列只含时刻的「交易时间」）',
+    d.bankSplit.dates === '2026-11-02|2026-11-10|2026-11-12', String(d.bankSplit.dates));
+  t('银行流水：金额取分列那一格（不把「余额」当金额）',
+    d.bankSplit.amounts === '12.5|8000|1500', String(d.bankSplit.amounts));
+  t('银行流水：备注列（交易备注）被认出来',
+    d.bankSplit.notes === '早餐|11月工资|房租', String(d.bankSplit.notes));
+  t('分列金额与「收/支」列矛盾 ⇒ 拒收并说明（不猜哪边对）',
+    d.bankContradiction.count === 0 && d.bankContradiction.rejected === 1 && /矛盾/.test(d.bankContradiction.detail),
+    JSON.stringify(d.bankContradiction));
+  // 微信账单：收/支 是「/」，交易类型是零钱提现 ⇒ 跳过（不计收支），不是「方向认不出」的报错
+  t('微信账单：收/支「/」+ 零钱提现 ⇒ 跳过而不是拒收',
+    d.wechatPlaceholder.count === 1 && d.wechatPlaceholder.rejected === 0 && d.wechatPlaceholder.skipped === 1,
+    JSON.stringify(d.wechatPlaceholder));
+  t('微信账单：备注取「对方 · 商品」，不取占位符「/」',
+    d.wechatPlaceholder.note === '全家便利店 · 早餐' && d.wechatPlaceholder.amount === 9.5, String(d.wechatPlaceholder.note));
+  t('微信账单：收/支「/」但交易类型看不出转账类 ⇒ 拒收并说清',
+    d.wechatSlashUnknown.count === 0 && d.wechatSlashUnknown.rejected === 1 && /未导入/.test(d.wechatSlashUnknown.detail),
+    JSON.stringify(d.wechatSlashUnknown));
+  // 支付宝：前置 4 行说明 + 末尾分隔线（旧版把分隔线报成「列数与表头不一致」）
+  t('支付宝账单：前置说明行之后的表头能被找到，格式判为 bill-csv',
+    d.alipayShape.format === 'bill-csv' && d.alipayShape.count === 1, JSON.stringify(d.alipayShape));
+  t('支付宝账单：末尾分隔线归入「非数据行」，不算拒收',
+    d.alipayShape.rejected === 0 && d.alipayShape.skipped === 2 && /非数据行/.test(d.alipayShape.skippedDetail),
+    JSON.stringify(d.alipayShape));
+  t('支付宝账单：备注「对方 · 商品」且交易号被保留',
+    d.alipayShape.note === '老王早餐铺 · 豆浆油条' && d.alipayShape.extId === '2026110110000000000001',
+    JSON.stringify(d.alipayShape));
+  t('银行流水重复导入：没有交易号也靠「日期+方向+金额+分类+备注」去重',
+    d.bankReimport.first === 2 && d.bankReimport.again === 0 && d.bankReimport.duplicates === 2,
+    JSON.stringify(d.bankReimport));
 }
 
 // ---- B. 接线（读源码）----
@@ -141,11 +178,19 @@ t('记账页有导入入口', read('src/pages/ledger/index.tsx').includes('/page
 t('导入页先预览再写入（确认前不写账）',
   pageSrc.includes('kind: \'confirm\'') && pageSrc.includes('apiLedgerAdd') && /preview[\s\S]*?setPhase\(\{ kind: 'confirm'/.test(pageSrc), 'phase machine');
 t('导入页支持选文件与粘贴两条路', pageSrc.includes('chooseMessageFile') && pageSrc.includes('createElement') && pageSrc.includes('Textarea'), 'pick file');
-t('授权记录是设备级且不进云同步',
-  read('src/utils/ledgerAuth.ts').includes("'mb_ledger_sources'") &&
-  !read('src/services/cloudSync.ts').includes('mb_ledger_sources'), 'device level');
-t('远程来源未接入时要如实说明（不假装已开通）',
-  read('src/utils/ledgerAuth.ts').includes('listSourcesWithoutProvider') && pageSrc.includes('remotePending'), 'honest gating');
+/**
+ * ★ 2026-12-10：删掉「数据来源授权」区块后，这条接线断言改成**反向**的：
+ *   页面上不许再出现「授权 / 撤回 / 数据来源」这类承诺 —— 那条通道对个人开发者不存在
+ *   （支付宝/微信支付/银行的账单接口只对商户开放），点了按钮只是写一条本地记录，
+ *   却会弹「已授权」。所以现在守的是「不许再长回来」。
+ */
+t('导入页不再承诺「授权」（那条通道对个人不存在）',
+  !pageSrc.includes('ledgerAuth') && !pageSrc.includes('grantLedgerSource') &&
+    !pageSrc.includes('ledgerImport.grant') && !pageSrc.includes('ledgerImport.sourceTitle') &&
+    !fs.existsSync(path.join(REPO, 'src/utils/ledgerAuth.ts')), 'no fake authorization');
+t('导入页如实说明文件从哪导出（支付宝/微信/银行 + 不会替你登录）',
+  pageSrc.includes('ledgerImport.guideAlipay') && pageSrc.includes('ledgerImport.guideWechat') &&
+    pageSrc.includes('ledgerImport.guideBank') && pageSrc.includes('ledgerImport.guideNoAuth'), 'export guide');
 // 2026-11-27：真实账单文件必须走**字节**（xlsx 是 zip、支付宝是 GBK）⇒ 只读字符串一定导不进来。
 t('导入页读的是字节（支持 xlsx / GBK），不是只读字符串',
   pageSrc.includes('arrayBuffer') && pageSrc.includes('.xlsx') && pageSrc.includes('Uint8Array'), 'bytes path');
