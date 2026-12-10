@@ -4,11 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>晨报课堂 · AI 一对一直播课</title>
-<meta name="description" content="晨报课堂：晨报自有的 AI 一对一直播课。AI 老师实时讲课、随时可打断提问，并跨课程记住每一位学生。"/>>
-<meta name="theme-color" content="#5B5CE6">
+<meta name="description" content="晨报课堂：晨报自有的 AI 一对一直播课。AI 老师实时讲课、随时可打断提问，并跨课程记住每一位学生。"/>
+<meta name="theme-color" content="#faf6f0">
 <meta name="color-scheme" content="light">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https://ai-tutor-live.app.workbuddy.host https://*.workbuddy.host; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%235B5CE6'/%3E%3Cpath d='M10 21.5V11l6 6 6-6v10.5' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https://*.workbuddy.host; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23c7371a'/%3E%3Cpath d='M12 22.5V10.5l4 4 4-4v12' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -17,13 +17,15 @@
 
 <header class="nav">
   <div class="nav-inner">
+    <!-- 返回晨报：与晨报二级页的「‹ 返回」同一套规则；有来源页时优先 history.back() -->
+    <a class="cb-back" id="btn-back-chenbao" href="../index.html#/pages/learn/index" aria-label="返回晨报学习页">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      <span>返回晨报</span>
+    </a>
     <a class="brand" data-nav="home" href="#">
-      <svg width="30" height="30" viewBox="0 0 32 32" fill="none">
-        <rect x="1" y="1" width="30" height="30" rx="9" fill="url(#lg-brand)"/>
-        <defs><linearGradient id="lg-brand" x1="0" y1="0" x2="32" y2="32">
-          <stop stop-color="#6366F1"/><stop offset="1" stop-color="#8B5CF6"/>
-        </linearGradient></defs>
-        <path d="M10 21.5V11l6 6 6-6v10.5" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <svg class="brand-ico" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 6.4C10.3 5.2 7.9 4.6 5.2 4.6c-.8 0-1.4.6-1.4 1.4v10.6c0 .8.6 1.4 1.4 1.4 2.7 0 5.1.6 6.8 1.8 1.7-1.2 4.1-1.8 6.8-1.8.8 0 1.4-.6 1.4-1.4V6c0-.8-.6-1.4-1.4-1.4-2.7 0-5.1.6-6.8 1.8z"/>
+        <path d="M12 6.4v13.4"/>
       </svg>
       <span class="brand-name">晨报课堂</span>
       <span class="brand-sub">AI 一对一</span>
@@ -78,83 +80,83 @@
         <svg viewBox="0 0 560 440" fill="none" xmlns="http://www.w3.org/2000/svg">
           <defs>
             <linearGradient id="hg1" x1="0" y1="0" x2="1" y2="1">
-              <stop stop-color="#6366F1"/><stop offset="1" stop-color="#8B5CF6"/>
+              <stop stop-color="var(--primary)"/><stop offset="1" stop-color="var(--primary-2)"/>
             </linearGradient>
           </defs>
           <ellipse cx="280" cy="240" rx="252" ry="180" fill="url(#hg1)" opacity="0.10"/>
-          <ellipse cx="470" cy="70" rx="58" ry="16" fill="#F97316" opacity="0.14"/>
+          <ellipse cx="470" cy="70" rx="58" ry="16" fill="var(--primary-2)" opacity="0.14"/>
 
           <g class="float-slow">
             <!-- 主窗口 -->
-            <rect x="80" y="70" width="400" height="290" rx="18" fill="#FFFFFF" stroke="#E7E9F2" stroke-width="1.5"/>
-            <path d="M80 88 a18 18 0 0 1 18 -18 h364 a18 18 0 0 1 18 18 v24 h-400 z" fill="#F3F4FB"/>
-            <circle cx="104" cy="91" r="5" fill="#E0E2F0"/>
-            <circle cx="122" cy="91" r="5" fill="#FDBA74"/>
-            <circle cx="140" cy="91" r="5" fill="#6EE7B7"/>
+            <rect x="80" y="70" width="400" height="290" rx="18" fill="var(--card)" stroke="var(--line)" stroke-width="1.5"/>
+            <path d="M80 88 a18 18 0 0 1 18 -18 h364 a18 18 0 0 1 18 18 v24 h-400 z" fill="var(--surface-sunken)"/>
+            <circle cx="104" cy="91" r="5" fill="var(--line)"/>
+            <circle cx="122" cy="91" r="5" fill="var(--primary-300)"/>
+            <circle cx="140" cy="91" r="5" fill="var(--green-200)"/>
             <!-- LIVE -->
-            <rect x="98" y="124" width="66" height="26" rx="13" fill="#FEE2E2"/>
-            <circle cx="114" cy="137" r="4.5" fill="#EF4444"/>
-            <text x="126" y="141.5" font-size="12" font-weight="700" fill="#EF4444" font-family="Arial">LIVE</text>
+            <rect x="98" y="124" width="66" height="26" rx="13" fill="var(--danger-soft)"/>
+            <circle cx="114" cy="137" r="4.5" fill="var(--danger)"/>
+            <text x="126" y="141.5" font-size="12" font-weight="700" fill="var(--danger)" font-family="Arial">LIVE</text>
 
             <!-- AI 老师 -->
-            <circle cx="180" cy="218" r="54" fill="#EEF0FF"/>
-            <rect x="150" y="236" width="60" height="36" rx="17" fill="#6366F1"/>
-            <circle cx="180" cy="215" r="27" fill="#FFDCC8"/>
-            <path d="M153 216 a27 27 0 0 1 54 0 z" fill="#3F3D56"/>
-            <circle cx="171" cy="218" r="7" fill="#FFFFFF" fill-opacity="0.85" stroke="#3F3D56" stroke-width="2"/>
-            <circle cx="189" cy="218" r="7" fill="#FFFFFF" fill-opacity="0.85" stroke="#3F3D56" stroke-width="2"/>
-            <line x1="178" y1="218" x2="182" y2="218" stroke="#3F3D56" stroke-width="2"/>
-            <path d="M172 231 q8 7 16 0" stroke="#C97B5A" stroke-width="2.5" stroke-linecap="round" fill="none"/>
-            <circle cx="164" cy="226" r="3" fill="#FFB4A2" opacity="0.7"/>
-            <circle cx="196" cy="226" r="3" fill="#FFB4A2" opacity="0.7"/>
-            <path d="M148 210 a32 32 0 0 1 64 0" stroke="#F97316" stroke-width="3.5" fill="none" stroke-linecap="round"/>
-            <circle cx="148" cy="216" r="5.5" fill="#F97316"/>
-            <circle cx="212" cy="216" r="5.5" fill="#F97316"/>
+            <circle cx="180" cy="218" r="54" fill="var(--primary-soft)"/>
+            <rect x="150" y="236" width="60" height="36" rx="17" fill="var(--primary)"/>
+            <circle cx="180" cy="215" r="27" fill="#ffdcc8"/>
+            <path d="M153 216 a27 27 0 0 1 54 0 z" fill="var(--ink-dark)"/>
+            <circle cx="171" cy="218" r="7" fill="var(--card)" fill-opacity="0.85" stroke="var(--ink-dark)" stroke-width="2"/>
+            <circle cx="189" cy="218" r="7" fill="var(--card)" fill-opacity="0.85" stroke="var(--ink-dark)" stroke-width="2"/>
+            <line x1="178" y1="218" x2="182" y2="218" stroke="var(--ink-dark)" stroke-width="2"/>
+            <path d="M172 231 q8 7 16 0" stroke="#c98a6b" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+            <circle cx="164" cy="226" r="3" fill="#ffb4a2" opacity="0.7"/>
+            <circle cx="196" cy="226" r="3" fill="#ffb4a2" opacity="0.7"/>
+            <path d="M148 210 a32 32 0 0 1 64 0" stroke="var(--primary-2)" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+            <circle cx="148" cy="216" r="5.5" fill="var(--primary-2)"/>
+            <circle cx="212" cy="216" r="5.5" fill="var(--primary-2)"/>
 
             <!-- 学生 -->
-            <circle cx="345" cy="226" r="44" fill="#FFF1E6"/>
-            <rect x="319" y="248" width="52" height="30" rx="15" fill="#14B8A6"/>
-            <circle cx="345" cy="224" r="22" fill="#FFE3D0"/>
-            <path d="M323 222 a22 22 0 0 1 44 0 z" fill="#6B4A3A"/>
-            <circle cx="338" cy="226" r="2.2" fill="#3F3D56"/>
-            <circle cx="352" cy="226" r="2.2" fill="#3F3D56"/>
-            <path d="M339 234 q6 5 12 0" stroke="#C97B5A" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+            <circle cx="345" cy="226" r="44" fill="var(--primary-soft)"/>
+            <rect x="319" y="248" width="52" height="30" rx="15" fill="var(--info)"/>
+            <circle cx="345" cy="224" r="22" fill="#ffe3d0"/>
+            <path d="M323 222 a22 22 0 0 1 44 0 z" fill="#6b4a3a"/>
+            <circle cx="338" cy="226" r="2.2" fill="var(--ink-dark)"/>
+            <circle cx="352" cy="226" r="2.2" fill="var(--ink-dark)"/>
+            <path d="M339 234 q6 5 12 0" stroke="#c98a6b" stroke-width="2.2" stroke-linecap="round" fill="none"/>
 
             <!-- 气泡 -->
-            <rect x="243" y="148" width="62" height="26" rx="13" fill="#EEF0FF"/>
-            <rect x="252" y="157" width="28" height="4" rx="2" fill="#8B8FE8"/>
-            <rect x="252" y="164" width="40" height="4" rx="2" fill="#C3C5F2"/>
-            <rect x="246" y="252" width="54" height="24" rx="12" fill="#D9F6F1"/>
-            <circle cx="262" cy="264" r="2.6" fill="#14B8A6"/>
-            <circle cx="273" cy="264" r="2.6" fill="#14B8A6"/>
-            <circle cx="284" cy="264" r="2.6" fill="#14B8A6"/>
+            <rect x="243" y="148" width="62" height="26" rx="13" fill="var(--primary-soft)"/>
+            <rect x="252" y="157" width="28" height="4" rx="2" fill="var(--primary-300)"/>
+            <rect x="252" y="164" width="40" height="4" rx="2" fill="var(--primary-200)"/>
+            <rect x="246" y="252" width="54" height="24" rx="12" fill="var(--info-soft)"/>
+            <circle cx="262" cy="264" r="2.6" fill="var(--info)"/>
+            <circle cx="273" cy="264" r="2.6" fill="var(--info)"/>
+            <circle cx="284" cy="264" r="2.6" fill="var(--info)"/>
 
             <!-- 进度 -->
-            <rect x="108" y="298" width="344" height="10" rx="5" fill="#EEF0FF"/>
+            <rect x="108" y="298" width="344" height="10" rx="5" fill="var(--primary-soft)"/>
             <rect x="108" y="298" width="212" height="10" rx="5" fill="url(#hg1)"/>
-            <rect x="108" y="322" width="200" height="8" rx="4" fill="#EFF1F8"/>
-            <rect x="108" y="338" width="150" height="8" rx="4" fill="#EFF1F8"/>
+            <rect x="108" y="322" width="200" height="8" rx="4" fill="var(--divider)"/>
+            <rect x="108" y="338" width="150" height="8" rx="4" fill="var(--divider)"/>
           </g>
 
           <!-- 浮动卡片 -->
           <g class="float-chip" transform="translate(8 52) rotate(-6)">
-            <rect width="122" height="42" rx="12" fill="#FFFFFF" stroke="#E7E9F2"/>
-            <text x="61" y="27" text-anchor="middle" font-size="15" font-weight="700" fill="#5B5CE6" font-family="Georgia">a² + b² = c²</text>
+            <rect width="122" height="42" rx="12" fill="var(--card)" stroke="var(--line)"/>
+            <text x="61" y="27" text-anchor="middle" font-size="15" font-weight="700" fill="var(--primary)" font-family="Georgia">a² + b² = c²</text>
           </g>
           <g class="float-chip2" transform="translate(436 322) rotate(5)">
-            <rect width="112" height="40" rx="12" fill="#FFFFFF" stroke="#E7E9F2"/>
-            <text x="56" y="26" text-anchor="middle" font-size="14" font-weight="700" fill="#14B8A6" font-family="Arial">Hello! 你好！</text>
+            <rect width="112" height="40" rx="12" fill="var(--card)" stroke="var(--line)"/>
+            <text x="56" y="26" text-anchor="middle" font-size="14" font-weight="700" fill="var(--info)" font-family="Arial">Hello! 你好！</text>
           </g>
           <g transform="translate(28 336)">
-            <rect x="0" y="4" width="40" height="30" rx="4" fill="#F97316"/>
-            <rect x="34" y="0" width="40" height="34" rx="4" fill="#FDBA74"/>
-            <line x1="44" y1="10" x2="64" y2="10" stroke="#FFF7ED" stroke-width="3"/>
-            <line x1="44" y1="18" x2="64" y2="18" stroke="#FFF7ED" stroke-width="3"/>
+            <rect x="0" y="4" width="40" height="30" rx="4" fill="var(--primary-2)"/>
+            <rect x="34" y="0" width="40" height="34" rx="4" fill="var(--primary-300)"/>
+            <line x1="44" y1="10" x2="64" y2="10" stroke="#fff7ed" stroke-width="3"/>
+            <line x1="44" y1="18" x2="64" y2="18" stroke="#fff7ed" stroke-width="3"/>
           </g>
-          <path d="M508 128 l4 10 10 4 -10 4 -4 10 -4 -10 -10 -4 10 -4 z" fill="#8B5CF6" opacity="0.8"/>
-          <path d="M64 176 l3 8 8 3 -8 3 -3 8 -3 -8 -8 -3 8 -3 z" fill="#F97316" opacity="0.8"/>
-          <circle cx="530" cy="52" r="5" fill="#6366F1" opacity="0.5"/>
-          <circle cx="40" cy="70" r="4" fill="#14B8A6" opacity="0.5"/>
+          <path d="M508 128 l4 10 10 4 -10 4 -4 10 -4 -10 -10 -4 10 -4 z" fill="var(--primary-2)" opacity="0.8"/>
+          <path d="M64 176 l3 8 8 3 -8 3 -3 8 -3 -8 -8 -3 8 -3 z" fill="var(--primary-2)" opacity="0.8"/>
+          <circle cx="530" cy="52" r="5" fill="var(--primary)" opacity="0.5"/>
+          <circle cx="40" cy="70" r="4" fill="var(--info)" opacity="0.5"/>
         </svg>
       </div>
     </div>
@@ -265,12 +267,12 @@
       <div class="gen-result" id="gen-result">
         <div class="gen-empty" id="gen-empty">
           <svg width="120" height="120" viewBox="0 0 120 120" fill="none">
-            <rect x="18" y="26" width="84" height="62" rx="10" fill="#EEF0FF"/>
-            <rect x="30" y="40" width="40" height="6" rx="3" fill="#C3C5F2"/>
-            <rect x="30" y="52" width="56" height="6" rx="3" fill="#DDE0F7"/>
-            <rect x="30" y="64" width="30" height="6" rx="3" fill="#DDE0F7"/>
-            <circle cx="84" cy="72" r="14" fill="#8B5CF6"/>
-            <path d="M84 66v12M78 72h12" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
+            <rect x="18" y="26" width="84" height="62" rx="10" fill="var(--primary-soft)"/>
+            <rect x="30" y="40" width="40" height="6" rx="3" fill="var(--primary-200)"/>
+            <rect x="30" y="52" width="56" height="6" rx="3" fill="var(--primary-soft)"/>
+            <rect x="30" y="64" width="30" height="6" rx="3" fill="var(--primary-soft)"/>
+            <circle cx="84" cy="72" r="14" fill="var(--primary-2)"/>
+            <path d="M84 66v12M78 72h12" stroke="var(--card)" stroke-width="2.5" stroke-linecap="round"/>
           </svg>
           <p>生成的课程方案会出现在这里<br>包括知识点、教学环节与课后练习</p>
         </div>
@@ -325,17 +327,17 @@
                     </div>
                     <div class="teacher-avatar" id="teacher-avatar">
                       <svg viewBox="0 0 96 96" fill="none">
-                        <circle cx="48" cy="48" r="48" fill="#EEF0FF"/>
-                        <rect x="24" y="66" width="48" height="30" rx="15" fill="#6366F1"/>
-                        <circle cx="48" cy="44" r="22" fill="#FFDCC8"/>
-                        <path d="M26 45 a22 22 0 0 1 44 0 z" fill="#3F3D56"/>
-                        <circle cx="40" cy="46" r="6" fill="#fff" fill-opacity="0.9" stroke="#3F3D56" stroke-width="1.8"/>
-                        <circle cx="56" cy="46" r="6" fill="#fff" fill-opacity="0.9" stroke="#3F3D56" stroke-width="1.8"/>
-                        <line x1="46" y1="46" x2="50" y2="46" stroke="#3F3D56" stroke-width="1.8"/>
-                        <path d="M41 57 q7 6 14 0" stroke="#C97B5A" stroke-width="2.2" stroke-linecap="round" fill="none"/>
-                        <path d="M22 42 a26 26 0 0 1 52 0" stroke="#F97316" stroke-width="3" fill="none" stroke-linecap="round"/>
-                        <circle cx="22" cy="47" r="4.5" fill="#F97316"/>
-                        <circle cx="74" cy="47" r="4.5" fill="#F97316"/>
+                        <circle cx="48" cy="48" r="48" fill="var(--primary-soft)"/>
+                        <rect x="24" y="66" width="48" height="30" rx="15" fill="var(--primary)"/>
+                        <circle cx="48" cy="44" r="22" fill="#ffdcc8"/>
+                        <path d="M26 45 a22 22 0 0 1 44 0 z" fill="var(--ink-dark)"/>
+                        <circle cx="40" cy="46" r="6" fill="var(--card)" fill-opacity="0.9" stroke="var(--ink-dark)" stroke-width="1.8"/>
+                        <circle cx="56" cy="46" r="6" fill="var(--card)" fill-opacity="0.9" stroke="var(--ink-dark)" stroke-width="1.8"/>
+                        <line x1="46" y1="46" x2="50" y2="46" stroke="var(--ink-dark)" stroke-width="1.8"/>
+                        <path d="M41 57 q7 6 14 0" stroke="#c98a6b" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+                        <path d="M22 42 a26 26 0 0 1 52 0" stroke="var(--primary-2)" stroke-width="3" fill="none" stroke-linecap="round"/>
+                        <circle cx="22" cy="47" r="4.5" fill="var(--primary-2)"/>
+                        <circle cx="74" cy="47" r="4.5" fill="var(--primary-2)"/>
                       </svg>
                     </div>
                     <div class="voice-wave" id="voice-wave"><i></i><i></i><i></i><i></i><i></i></div>
@@ -534,8 +536,8 @@
 </main>
 
 <footer class="footer">
-  <div>晨报课堂 ChenBao Classroom · AI 一对一直播课</div>
-  <div class="footer-sub">AI 生成内容仅供学习参考 · 由 WorkBuddy 云服务驱动</div>
+  <div>晨报课堂 · AI 一对一直播课</div>
+  <div class="footer-sub">AI 生成内容仅供学习参考 · 由晨报云服务驱动 · <a href="../index.html#/pages/learn/index">返回晨报学习页</a></div>
   <div class="footer-legal">
     <a href="#" data-doc="terms">用户协议</a>
     <span>·</span>
@@ -796,10 +798,11 @@
 <!-- 2026-11-16 复制进晨报时改造：
      SDK 原来从 jsdelivr CDN 加载，大陆基本拉不下来（晨报主站就是因为这个才自托管）。
      改为同源 ../assets/wb-sdk.js —— Taro 构建会把 wb-sdk.js 复制到 dist/assets/。
-     pptxgenjs 只用于导出 PPT，保留 CDN 但加 onerror 容错：拉不到时页面照常可用，
-     只是「导出 PPT」按钮点了没反应（比整页白屏好）。 -->
+     2026-12-10：pptxgenjs 也改为仓内 vendor/（COPY 进 dist/classroom/vendor/），
+     不再依赖 cdn.jsdelivr.net —— CSP 的 script-src 因此可以收回 'self'。
+     出处在 vendor/PROVENANCE.md（版本 + sha256）；onerror 容错保留。 -->
 <script src="../assets/wb-sdk.js" onerror="console.error('[classroom] wb-sdk.js 加载失败')"></script>
-<script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js" onerror="console.warn('[classroom] pptxgenjs 不可用，导出 PPT 降级')"></script>
+<script src="vendor/pptxgen.bundle.js" onerror="console.warn('[classroom] pptxgenjs 不可用，导出 PPT 降级')"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

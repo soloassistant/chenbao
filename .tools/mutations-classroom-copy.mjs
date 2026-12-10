@@ -46,5 +46,37 @@ export default [
     from: "export const CLASSROOM_H5_PATH = '/classroom/index.html';",
     to: "export const CLASSROOM_H5_PATH = 'https://bb6ae4d03fbd4b109cbbe6dbbc84502d.app.workbuddy.host/'; /* MUT */",
     cmd: 'node .tools/verify-classroom-copy.mjs'
+  },
+  {
+    // 课堂又去外部 CDN 拉脚本 ⇒ CSP 放行外部源、大陆网络下拉不到
+    label: 'pptxgenjs 改回外部 CDN',
+    file: 'src/classroom/index.html',
+    from: '<script src="vendor/pptxgen.bundle.js"',
+    to: '<script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js" /* MUT */',
+    cmd: 'node .tools/verify-classroom-copy.mjs'
+  },
+  {
+    // 返回晨报的入口被摘掉 ⇒ 用户进去只能靠浏览器后退
+    label: '课堂摘掉「返回晨报」入口',
+    file: 'src/classroom/index.html',
+    from: 'id="btn-back-chenbao"',
+    to: 'id="btn-back-removed" /* MUT */',
+    cmd: 'node .tools/verify-classroom-copy.mjs'
+  },
+  {
+    // 配色退回外部产品的冷蓝白 ⇒ 课堂又长得像别人的产品
+    label: '课堂底色退回外部产品的冷蓝白',
+    file: 'src/classroom/css/style.css',
+    from: '  --bg: #faf6f0;',
+    to: '  --bg: #F6F7FB; /* MUT */',
+    cmd: 'node .tools/verify-classroom-copy.mjs'
+  },
+  {
+    // 本地化文件没进白名单 ⇒ 构建后 404，导出 PPT 静默失效
+    label: 'pptxgenjs 漏出复制白名单',
+    file: '.tools/copy-assets.js',
+    from: "    'vendor/pptxgen.bundle.js'",
+    to: "    'vendor/pptxgen-missing.js' /* MUT */",
+    cmd: 'node .tools/verify-classroom-copy.mjs'
   }
 ];

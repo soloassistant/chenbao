@@ -26,5 +26,6 @@
     }
   },
   "include": ["src", "types", "config"],
+  "exclude": ["node_modules", "src/classroom/vendor"],
   "compileOnSave": false
 }
