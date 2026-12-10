@@ -9,9 +9,9 @@
  *  3. **不编**：拿不到结果就返回结构化失败，页面显示「暂时拿不到建议」+ 重试；
  *     数据不足直接 `no-data`，不硬生成一段套话。
  */
-import { cloudLlmChat } from './cloudLlm';
 import { buildReviewPrompt, hasAnalyzableData } from '@/utils/sportReviewPrompt';
 import type { RunRecord } from '@/data/sport';
+import { cloudLlmChat } from './cloudLlm';
 
 export type SportReviewFailure =
   /** 数据不足（没有距离/时长太短），不该消耗一次生成 */
