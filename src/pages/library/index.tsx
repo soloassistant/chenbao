@@ -16,7 +16,7 @@ import SafeImage from '@/components/SafeImage';
 import { apiGetLibrary, apiGetHotspot, apiNewsSearch, apiVideoNews } from '@/services/api';
 import { removeCollection } from '@/data/collectionStore';
 import { syncNow } from '@/services/cloudSync';
-import { getHotspotMeta, getHotspotBoards, refreshHotspotPayload, apiAiNewsFilter, apiGetAffinity, apiSaveAffinity } from '@/services/cloud';
+import { getHotspotMeta, getHotspotBoards, getHotspotBoardsError, refreshHotspotPayload, apiAiNewsFilter, apiGetAffinity, apiSaveAffinity } from '@/services/cloud';
 import type { HotBoards } from '@/services/cloud';
 import { pressableProps } from '@/utils/a11y';
 import { invoke } from '@/services/dataSource';
@@ -235,9 +235,13 @@ function LibraryPage() {
   const [items, setItems] = useState<CollectionItem[]>([]);
   const [news, setNews] = useState<HotspotNews[]>([]);
   const [hotMeta, setHotMeta] = useState<ReturnType<typeof getHotspotMeta>>(null);
-  /** 实时热榜（2026-12-09）：按板块的名次榜。null = 这份快照没有 hotBoards（旧快照/小程序端
-   *  走云函数），整块不渲染 —— 不拿资讯流冒充「热榜」。 */
+  /** 实时热榜（2026-12-09）：按板块的名次榜。null = 手上没有可用榜单（旧快照没有 hotBoards、
+   *  或这次没取到）—— 此时由下面的 boardsFailed 决定是「整块不渲染（本来就没有）」
+   *  还是「渲染一条降级提示（这次没拿到）」。不拿资讯流冒充「热榜」。 */
   const [hotBoards, setHotBoards] = useState<HotBoards | null>(null);
+  /** 热榜这次**没取到**（2026-12-10）：与「本来就没有这块」是两回事 ——
+   *  失败要么显示上次成功那批并标注，要么明确说这次没拿到，不许静默消失。 */
+  const [boardsFailed, setBoardsFailed] = useState(false);
   /** 当前选中的热榜板块。默认主源（百度热搜）；用户点了别的就一直停在那儿。 */
   const [boardTab, setBoardTab] = useState<string>('');
   const [hotspotRefreshing, setHotspotRefreshing] = useState(false);
@@ -569,6 +573,7 @@ function LibraryPage() {
       // 数据来源元信息（mock/真机 webSearch 路径为 null，不显示来源栏）
       setHotMeta(getHotspotMeta());
       setHotBoards(getHotspotBoards());
+      setBoardsFailed(!!getHotspotBoardsError());
       refreshUsage();
       // 只有**成功结束**才记时间：失败时保持旧值，下次切回 tab 仍会重试而不是被窗口挡住
       lastLoadedAt.current = Date.now();
@@ -627,6 +632,7 @@ function LibraryPage() {
         const nextMeta = getHotspotMeta();
         setHotMeta(nextMeta);
         setHotBoards(getHotspotBoards());
+        setBoardsFailed(!!getHotspotBoardsError());
         const changed = !!nextMeta?.updatedAt && nextMeta.updatedAt !== before;
         if (!silent) {
           Taro.showToast({
@@ -1460,6 +1466,9 @@ function LibraryPage() {
     };
     return hotBoards.boards.filter((b) => b.items.length > 0).sort((a, b) => order(a.id) - order(b.id));
   }, [hotBoards]);
+  /** 热榜降级（2026-12-10）：请求失败，或云函数回来了却一个可用板块都没有（源站全挂）。
+   *  两者对用户是同一件事 —— 此刻没有实时榜，必须说出来，不许整块静默消失。 */
+  const boardsDegraded = boardsFailed || (!!hotBoards && rankBoards.length === 0);
   /** 选中的板块：用户点过就用它，否则主源；点过的板块这次没数据就自动回落到第一个可用的。 */
   const activeBoard = rankBoards.find((b) => b.id === boardTab) || rankBoards[0] || null;
   /** 「数据截至」用的时间：取**当前板块自己的** fetchedAt（不是整包 updatedAt）——
@@ -1523,44 +1532,56 @@ function LibraryPage() {
           {/* 实时热榜（2026-12-09）：整页叫「今日热点」，就先把**热搜榜**摆出来 ——
               名次、热度、来源、以及这个板块自己的截至时间。数据来自服务端定时抓取的快照
               （.tools/fetch-data.js → api/hotspot.json 的 hotBoards），前端不直连源站。
-              没有 hotBoards 的旧快照 / 小程序端走云函数 ⇒ 整块不渲染，不拿资讯流冒充榜单。 */}
-          {!searchMode && activeBoard ? (
+              2026-12-10：没有榜单时不再整块消失 —— 取数失败就明说这次没拿到（有上次成功的数据
+              就照旧列出并标注），否则用户会把「这次没取到」当成「本来就没有」。 */}
+          {!searchMode && (activeBoard || boardsDegraded) ? (
             <View className={styles.rankCard}>
               <View className={styles.rankHead}>
                 <Text className={styles.rankTitle}>{t('library.rankTitle')}</Text>
-                <Text className={styles.rankAsOf}>
-                  {t('library.rankAsOf').replace('{t}', boardAsOf)}
-                </Text>
-              </View>
-              <ScrollView scrollX className={styles.rankTabs}>
-                {rankBoards.map((b) => (
-                  <Text
-                    key={b.id}
-                    className={classnames(styles.rankTab, b.id === activeBoard.id && styles.rankTabActive)}
-                    onClick={() => setBoardTab(b.id)}
-                  >
-                    {b.label}
+                {activeBoard ? (
+                  <Text className={styles.rankAsOf}>
+                    {t('library.rankAsOf').replace('{t}', boardAsOf)}
                   </Text>
-                ))}
-              </ScrollView>
-              <View className={styles.rankList}>
-                {activeBoard.items.map((it) => (
-                  <View
-                    key={`${activeBoard.id}-${it.rank}`}
-                    className={styles.rankRow}
-                    onClick={() => handleOpenBoardItem(it.url)}
-                  >
-                    <Text className={classnames(styles.rankNo, it.rank <= 3 && styles.rankNoTop)}>{it.rank}</Text>
-                    <Text className={styles.rankName}>{it.title}</Text>
-                    {it.hot ? <Text className={styles.rankHot}>{hotText(it.hot)}</Text> : null}
-                  </View>
-                ))}
+                ) : null}
               </View>
-              {/* 降级说明只在真的降级时出现：失败/退避 → 显示的是上次成功那批，
-                  必须说明「实时源不可用」，否则用户会把旧榜当此刻的热搜。 */}
-              {activeBoard.stale ? (
-                <Text className={styles.rankStale}>{t('library.rankStale')}</Text>
+              {activeBoard ? (
+                <>
+                  <ScrollView scrollX className={styles.rankTabs}>
+                    {rankBoards.map((b) => (
+                      <Text
+                        key={b.id}
+                        className={classnames(styles.rankTab, b.id === activeBoard.id && styles.rankTabActive)}
+                        onClick={() => setBoardTab(b.id)}
+                      >
+                        {b.label}
+                      </Text>
+                    ))}
+                  </ScrollView>
+                  <View className={styles.rankList}>
+                    {activeBoard.items.map((it) => (
+                      <View
+                        key={`${activeBoard.id}-${it.rank}`}
+                        className={styles.rankRow}
+                        onClick={() => handleOpenBoardItem(it.url)}
+                      >
+                        <Text className={classnames(styles.rankNo, it.rank <= 3 && styles.rankNoTop)}>{it.rank}</Text>
+                        <Text className={styles.rankName}>{it.title}</Text>
+                        {it.hot ? <Text className={styles.rankHot}>{hotText(it.hot)}</Text> : null}
+                      </View>
+                    ))}
+                  </View>
+                </>
               ) : null}
+              {/* 降级说明只在真的降级时出现：
+                  · 这次没取到但手上有上次成功那批 → 与单板块 stale 同一句「实时源暂不可用 · 上次成功」；
+                  · 连上次成功的都没有 → 明说这次没拿到，而不是让整块消失。 */}
+              {activeBoard ? (
+                boardsFailed || activeBoard.stale ? (
+                  <Text className={styles.rankStale}>{t('library.rankStale')}</Text>
+                ) : null
+              ) : (
+                <Text className={styles.rankStale}>{t('library.rankUnavailable')}</Text>
+              )}
             </View>
           ) : null}
 
