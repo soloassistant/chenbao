@@ -2203,5 +2203,10 @@ export const en: Record<LangKey, string> = {
   'travel.dateInvalid': 'Use the format YYYY-MM-DD',
   'travel.checklistProgress': 'Checked {done}/{total}',
   'travel.addedToastSkipped': 'Added {n} days, skipped {m} duplicates',
-  'travel.sceneNote': 'Illustration, not a photo'
+  // 2026-12-09: illustrations replaced by Unsplash photos — per-card credit and a source list
+  'travel.photoCredit': 'Photo',
+  'travel.photoSources': 'Photo credits & licenses',
+  'travel.photoLicenseNote':
+    'All photos are from Unsplash under the Unsplash License (free for commercial use; attribution not required, credited here anyway).',
+  'travel.photoUnavailable': 'Photo coming soon'
 };

@@ -158,14 +158,32 @@
   box-shadow: 0 2rpx 10rpx rgba(0, 0, 0, 0.06);
 }
 
-/* 目的地示意图（2026-12-03）：本地生成的插画，不是实拍。
-   尺寸固定 16:9，失败时 SafeImage 用同一 class 给同尺寸占位，不会跳版。 */
+/* 目的地实拍（2026-12-09）：Unsplash 免费图，720×324（2x）/ 360×162（1x）。
+   固定 150PX 高 + aspectFill：图片没到之前是暖色底，不是白框；
+   加载失败时 DestinationPhoto 换成同 class 的底色块，尺寸不变、不跳版。 */
 .cardScene {
   display: block;
   width: 100%;
   height: 150PX;
   border-radius: 12rpx;
   margin-bottom: $spacing-xs;
+  background: $color-bg-hover;
+}
+
+.cardSceneFallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: $spacing-sm;
+  box-sizing: border-box;
+  background: linear-gradient(135deg, $color-bg-header, $color-bg-hover);
+}
+
+.cardSceneFallbackText {
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+  text-align: center;
+  line-height: 1.5;
 }
 
 .sceneNote {
@@ -605,6 +623,51 @@
   background: $color-bg-card;
   color: $color-text-primary;
   font-size: $font-size-sm;
+}
+
+/* ── 图片来源与许可（2026-12-09）──
+   10 张实拍逐张署名：图注 / 作者 / 原始页面。纯文本、不做可点链接 ——
+   外链跳转在两端语义不同，而署名只需要「可核对」，不需要可点。 */
+.sources {
+  margin-top: $spacing-lg;
+  padding: $spacing-md;
+  border-radius: $radius-md;
+  border: 1PX solid $color-border;
+  background: $color-bg-card;
+}
+
+.sourceNote {
+  display: block;
+  margin-bottom: $spacing-xs;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+  line-height: 1.6;
+}
+
+.sourceItem {
+  padding: $spacing-xs 0;
+  border-top: 1PX solid $color-divider;
+}
+
+.sourceTitle {
+  display: block;
+  font-size: $font-size-sm;
+  color: $color-text-primary;
+}
+
+.sourceMeta {
+  display: block;
+  margin-top: 2rpx;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}
+
+.sourceUrl {
+  display: block;
+  margin-top: 2rpx;
+  font-size: $font-size-xs;
+  color: $color-primary-strong;
+  word-break: break-all;
 }
 
 /* ── 暗色模式（2026-11-20）──

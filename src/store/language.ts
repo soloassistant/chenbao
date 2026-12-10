@@ -2291,8 +2291,12 @@ const zh = {
   // 2026-12-03：清单进度与「加入日历」去重提示
   'travel.checklistProgress': '已勾选 {done}/{total}',
   'travel.addedToastSkipped': '已写入 {n} 天，跳过 {m} 条重复',
-  // 2026-12-03：目的地插图必须标明「不是实拍」——没有这句就是拿插画冒充景点照片
-  'travel.sceneNote': '示意图（非实拍）'
+  // 2026-12-09：示意图换成 Unsplash 实拍后，卡片图注 / 署名与页尾来源清单
+  'travel.photoCredit': '摄影',
+  'travel.photoSources': '图片来源与许可',
+  'travel.photoLicenseNote':
+    '以下实拍均来自 Unsplash，按 Unsplash License 免费商用（不强制署名，此处逐张署名）。',
+  'travel.photoUnavailable': '实拍暂缺，稍后补上'
 };
 
 /* ---------------- 英文词典按需加载（2026-11-19 首屏字节） ---------------- */

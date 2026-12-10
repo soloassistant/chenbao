@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, Button, Input, ScrollView } from '@tarojs/components';
+import { View, Text, Button, Input, ScrollView, Image } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import SubPageHeader from '@/components/SubPageHeader';
-import SafeImage from '@/components/SafeImage';
 import { useT, useLanguageStore } from '@/store/language';
 import { brandVars, useThemeStore, useThemeMode, themeModeClass } from '@/store/theme';
 import { pressableProps } from '@/utils/a11y';
@@ -31,7 +30,11 @@ import {
   type ChecklistState
 } from '@/utils/travelPlan';
 import { fetchTravelWeather, type TravelWeatherDay } from '@/services/travelWeather';
-import { sceneSvgDataUri } from '@/utils/travelScene';
+import {
+  TRAVEL_PHOTOS,
+  type TravelPhoto
+} from '@/data/travelPhotos';
+import { TRAVEL_PHOTO_LICENSE, TRAVEL_PHOTO_LICENSE_URL } from '@/data/travelPhotoCredits';
 import { nextId, readPlan, writePlan } from '@/data/dailyPlan';
 import styles from './index.module.scss';
 
@@ -43,6 +46,56 @@ const PACES: TravelPace[] = ['compact', 'balanced', 'relaxed'];
 const CHECKLIST_KEY = 'travel-checklist-v1';
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
+
+const isH5 = process.env.TARO_ENV === 'h5';
+
+/**
+ * 卡片实拍（2026-12-09）。
+ *
+ * H5 给 srcset（1x/2x）+ 固有宽高 + lazy：390 宽的卡片图约 332×150 CSS px，
+ * 2x 屏拿 720×324，1x 屏拿 360×162，不在首屏的图不抢先加载。
+ * 小程序端 Image 不支持 srcset，统一用 2x（微信会按 DPR 自行缩放）。
+ *
+ * 失败兜底：换成同尺寸的暖色底块 + 图注，不留白框、不显示破图图标；
+ * 换图（列表复用节点）时重置失败态。
+ */
+function DestinationPhoto({ photo, alt }: { photo: TravelPhoto; alt: string }) {
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [photo.src2x]);
+
+  if (failed) {
+    return (
+      <View className={`${styles.cardScene} ${styles.cardSceneFallback}`}>
+        <Text className={styles.cardSceneFallbackText}>{alt}</Text>
+      </View>
+    );
+  }
+
+  return (
+    <Image
+      className={styles.cardScene}
+      src={photo.src2x}
+      mode='aspectFill'
+      onError={() => setFailed(true)}
+      nativeProps={
+        isH5
+          ? {
+              alt,
+              srcSet: `${photo.src1x} 1x, ${photo.src2x} 2x`,
+              sizes: '(max-width: 480px) 92vw, 340px',
+              width: photo.width,
+              height: photo.height,
+              loading: 'lazy',
+              decoding: 'async'
+            }
+          : { alt }
+      }
+    />
+  );
+}
 
 /**
  * 默认出发日期（2026-12-03）：
@@ -438,34 +491,42 @@ export default function TravelPage() {
       {/* 推荐目的地 */}
       <View className={styles.section}>
         <Text className={styles.label}>{t('travel.recommend')}</Text>
-        {recs.map((r) => (
-          <View
-            key={r.dest.id}
-            className={`${styles.card} ${selected?.id === r.dest.id ? styles.cardOn : ''}`}
-            onClick={() => setSelectedId(r.dest.id)}
-            {...pressableProps(pick(r.dest.name, r.dest.nameEn))}
-          >
-            {/* 示意图（2026-12-03）：本地生成的抽象插画，**不是实拍**。
-                下方文案必须保留 —— 没有它就等于拿插画冒充景点照片。 */}
-            <SafeImage
-              className={styles.cardScene}
-              src={sceneSvgDataUri(r.dest.id, r.dest.scene)}
-              mode='aspectFill'
-              alt={`${pick(r.dest.name, r.dest.nameEn)} ${t('travel.sceneNote')}`}
-            />
-            <Text className={styles.sceneNote}>{t('travel.sceneNote')}</Text>
-            <View className={styles.cardHead}>
-              <Text className={styles.cardName}>{pick(r.dest.name, r.dest.nameEn)}</Text>
-              <Text className={styles.cardRegion}>{pick(r.dest.region, r.dest.regionEn)}</Text>
-              <Text className={styles.cardBudget}>
-                ¥{r.dest.budgetPerDay}
-                {t('travel.perDay')}
+        {recs.map((r) => {
+          const photo = TRAVEL_PHOTOS[r.dest.id];
+          const destName = pick(r.dest.name, r.dest.nameEn);
+          return (
+            <View
+              key={r.dest.id}
+              className={`${styles.card} ${selected?.id === r.dest.id ? styles.cardOn : ''}`}
+              onClick={() => setSelectedId(r.dest.id)}
+              {...pressableProps(destName)}
+            >
+              {/* 实拍（2026-12-09）：Unsplash 免费图，逐张署名见页尾「图片来源与许可」。
+                  图注紧跟图片，必须描述照片里真实出现的内容（不是泛称「风景照」）。 */}
+              {photo ? (
+                <DestinationPhoto
+                  photo={photo}
+                  alt={`${destName} ${pick(photo.captionZh, photo.captionEn)}`}
+                />
+              ) : null}
+              <Text className={styles.sceneNote}>
+                {photo
+                  ? `${pick(photo.captionZh, photo.captionEn)} · ${t('travel.photoCredit')} ${photo.author}`
+                  : t('travel.photoUnavailable')}
               </Text>
+              <View className={styles.cardHead}>
+                <Text className={styles.cardName}>{destName}</Text>
+                <Text className={styles.cardRegion}>{pick(r.dest.region, r.dest.regionEn)}</Text>
+                <Text className={styles.cardBudget}>
+                  ¥{r.dest.budgetPerDay}
+                  {t('travel.perDay')}
+                </Text>
+              </View>
+              <Text className={styles.cardReason}>{pick(r.reasonZh, r.reasonEn)}</Text>
+              <Text className={styles.cardBooking}>{pick(r.dest.bookingNote, r.dest.bookingNoteEn)}</Text>
             </View>
-            <Text className={styles.cardReason}>{pick(r.reasonZh, r.reasonEn)}</Text>
-            <Text className={styles.cardBooking}>{pick(r.dest.bookingNote, r.dest.bookingNoteEn)}</Text>
-          </View>
-        ))}
+          );
+        })}
       </View>
 
       {selected && budget ? (
@@ -656,6 +717,29 @@ export default function TravelPage() {
           </View>
         </View>
       ) : null}
+
+      {/* ⑧ 图片来源与许可（2026-12-09）：10 张实拍逐张给出作者、原始页面与许可。
+          Unsplash License 不强制署名，这里仍然给 —— 换图时同一份清单也能被门禁核对。 */}
+      <View className={styles.sources}>
+        <Text className={styles.blockTitle}>{t('travel.photoSources')}</Text>
+        <Text className={styles.sourceNote}>{t('travel.photoLicenseNote')}</Text>
+        {TRAVEL_DESTINATIONS.map((d) => {
+          const photo = TRAVEL_PHOTOS[d.id];
+          if (!photo) return null;
+          return (
+            <View key={d.id} className={styles.sourceItem}>
+              <Text className={styles.sourceTitle}>
+                {pick(d.name, d.nameEn)} · {pick(photo.captionZh, photo.captionEn)}
+              </Text>
+              <Text className={styles.sourceMeta}>
+                {photo.author} (@{photo.authorHandle}) · {TRAVEL_PHOTO_LICENSE}
+              </Text>
+              <Text className={styles.sourceUrl}>{photo.pageUrl.replace(/^https:\/\//, '')}</Text>
+            </View>
+          );
+        })}
+        <Text className={styles.sourceMeta}>{TRAVEL_PHOTO_LICENSE_URL}</Text>
+      </View>
     </View>
   );
 }
