@@ -52,6 +52,16 @@ function wash(s) {
     .replace(/&#39;/g, "'")
     // 2026-12-10：RSS 源（NPR 实测）用 &apos; 表示撇号，不补这一条标题里就会带字面量
     .replace(/&apos;/g, "'")
+    // 数字实体：TechCrunch 的 RSS 实测有 &#8217;（右单引号）。
+    // 不还原就会把「原文标题」变成一串 &#8217;，等于篡改了标题原文。
+    .replace(/&#(\d{2,6});/g, (m, d) => {
+      const n = Number(d);
+      return n > 0 && n < 0x110000 ? String.fromCodePoint(n) : m;
+    })
+    .replace(/&#x([0-9a-f]{2,6});/gi, (m, h) => {
+      const n = parseInt(h, 16);
+      return n > 0 && n < 0x110000 ? String.fromCodePoint(n) : m;
+    })
     .replace(/&amp;/g, '&')
     .replace(/<[^>]*>/g, ' ')
     .replace(/\s+/g, ' ')

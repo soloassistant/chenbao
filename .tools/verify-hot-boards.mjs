@@ -118,6 +118,11 @@ for (const id of NEW_IDS) {
     const l = d.parse(read('.tools/fixtures/hot-boards/' + (id === 'npr' ? 'npr.xml' : 'techcrunch.xml')), 10);
     assert(`A ${id} RSS 条目带发布时间（ISO）`, l.filter((x) => x.publishedAt).length >= 3, `${l.filter((x) => x.publishedAt).length} 条有时间`);
     assert(`A ${id} 标题里没有残留实体 &apos;`, l.every((x) => !/&apos;/.test(x.title)), l.find((x) => /&apos;/.test(x.title))?.title || '');
+    assert(
+      `A ${id} 标题里没有残留数字实体（&#8217; 之类必须还原成原文）`,
+      l.every((x) => !/&#x?[0-9a-f]+;/i.test(x.title)),
+      l.find((x) => /&#x?[0-9a-f]+;/i.test(x.title))?.title || ''
+    );
   }
 
   // 负向：结构不认识时 RSS 解析器返回 []（不抛、也不编条目）
