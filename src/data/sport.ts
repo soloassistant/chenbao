@@ -22,6 +22,15 @@ export const SPORT_KEYS = {
   goalKm: 'sport-goal-km'
 } as const;
 
+/** 运动类型：跑步 / 骑行 / 健走。三者同构但看的指标不同（见 metricOf）。 */
+export type SportType = 'run' | 'ride' | 'walk';
+
+export const SPORT_TYPES: SportType[] = ['run', 'ride', 'walk'];
+
+export function isSportType(v: unknown): v is SportType {
+  return v === 'run' || v === 'ride' || v === 'walk';
+}
+
 /** 地图/轨迹采样点。d = 累计距离（米），t = 相对开始的秒数。 */
 export interface RunSample {
   t: number;
@@ -29,6 +38,13 @@ export interface RunSample {
   lat?: number;
   lng?: number;
 }
+
+/** 轨迹从哪来 —— 决定界面上要不要标「非实测」：
+ *   gps    页面采集的定位点
+ *   import GPX/TCX 文件（第三方设备记录，点是实测的，但不是本机采的）
+ *   manual 用户手填的起终点（**两点直线，不是实测轨迹**，必须显式标注）
+ *   没有这个字段 = 没有轨迹（只有计时或补录距离）。 */
+export type TrackSource = 'gps' | 'import' | 'manual';
 
 /**
  * 一次跑步记录。
@@ -48,6 +64,14 @@ export interface RunRecord {
   distanceKnown: boolean;
   samples: RunSample[];
   source: 'gps' | 'timer' | 'manual';
+  /** 运动类型。旧记录没有这个字段 → 一律按跑步（那时只有跑步）。 */
+  type: SportType;
+  /** 步数：只有真的拿到步数才存在（文件自带 / 用户手填）。H5 拿不到计步器，
+   *  所以**不许**用距离或时长估一个出来（见 metricOf 的说明）。 */
+  steps?: number;
+  stepsSource?: 'file' | 'manual';
+  /** 轨迹来源；没有轨迹点时为 undefined */
+  trackSource?: TrackSource;
 }
 
 export const DEFAULT_GOAL_KM = 30;
@@ -104,7 +128,19 @@ function normalizeRecord(raw: unknown): RunRecord | null {
     distanceKnown:
       typeof r.distanceKnown === 'boolean' ? r.distanceKnown : source === 'gps',
     samples,
-    source
+    source,
+    // 旧记录只有跑步：缺字段时按 run 读，不做「猜成骑行」这种会改写用户历史的推断
+    type: isSportType(r.type) ? r.type : 'run',
+    // 步数只认正整数且必须在合理区间：1 步/天与 20 万步都不是计数，是脏数据
+    ...(Number.isFinite(r.steps) && Number(r.steps) > 0 && Number(r.steps) <= 200000
+      ? {
+          steps: Math.round(Number(r.steps)),
+          stepsSource: r.stepsSource === 'file' ? ('file' as const) : ('manual' as const)
+        }
+      : {}),
+    ...(samples.some((s) => typeof s.lat === 'number' && typeof s.lng === 'number')
+      ? { trackSource: r.trackSource === 'import' ? ('import' as const) : r.trackSource === 'manual' ? ('manual' as const) : ('gps' as const) }
+      : {})
   };
 }
 
@@ -173,6 +209,8 @@ export interface RunDraft {
   /** 本次是否拿到过有效定位（哪怕距离为 0，也是「测到了 0」） */
   geoOk: boolean;
   samples: RunSample[];
+  /** 运动类型；缺省跑步（旧调用点不用改） */
+  type?: SportType;
 }
 
 /**
@@ -184,6 +222,9 @@ export function buildRunRecord(id: string, d: RunDraft): RunRecord | null {
   if (!isRunWorthSaving(durationSec)) return null;
   const distanceKnown = d.geoOk === true;
   const distanceM = distanceKnown && Number.isFinite(d.distanceM) && d.distanceM > 0 ? d.distanceM : 0;
+  const hasTrack = (d.samples || []).some(
+    (s) => typeof s.lat === 'number' && typeof s.lng === 'number'
+  );
   return {
     id,
     startedAt: d.startedAt,
@@ -191,7 +232,9 @@ export function buildRunRecord(id: string, d: RunDraft): RunRecord | null {
     distanceM,
     distanceKnown,
     samples: d.samples,
-    source: distanceKnown ? 'gps' : 'timer'
+    source: distanceKnown ? 'gps' : 'timer',
+    type: isSportType(d.type) ? d.type : 'run',
+    ...(hasTrack ? { trackSource: 'gps' as const } : {})
   };
 }
 
@@ -203,10 +246,17 @@ export interface ManualRunInput {
   minutes: number;
   /** 距离（公里）；**null = 没量过**，不是 0 */
   km: number | null;
+  /** 运动类型；缺省跑步 */
+  type?: SportType;
+  /** 用户自己数的步数（健走常见）；null/缺省 = 没数过，不编 */
+  steps?: number | null;
+  /** 起始经纬度（可选）：只有用户自己填了才画一条两点直线，并标为「手动补点」 */
+  start?: { lat: number; lng: number } | null;
+  end?: { lat: number; lng: number } | null;
 }
 
 /** 补录被拒的原因：页面要能说清为什么，不能只弹「保存失败」。 */
-export type ManualRunError = 'badDate' | 'future' | 'tooShort' | 'tooLong' | 'badDistance';
+export type ManualRunError = 'badDate' | 'future' | 'tooShort' | 'tooLong' | 'badDistance' | 'badSteps' | 'badPoint';
 
 /**
  * 构造一条手动补录记录（唯一入口）。
@@ -243,6 +293,26 @@ export function buildManualRun(
   const km = input.km;
   if (km !== null && (!Number.isFinite(km) || km <= 0 || km > 200)) return { error: 'badDistance' };
 
+  const steps =
+    input.steps === null || input.steps === undefined ? undefined : Math.round(Number(input.steps));
+  if (steps !== undefined && (!Number.isFinite(steps) || steps <= 0 || steps > 200000)) {
+    return { error: 'badSteps' };
+  }
+
+  // 手动补点：两点都填了才画直线；只填一个 = 没填（不给「半条轨迹」）
+  const hasStart = !!input.start && isFiniteCoord(input.start);
+  const hasEnd = !!input.end && isFiniteCoord(input.end);
+  if (!!input.start !== !!input.end) return { error: 'badPoint' };
+  let samples: RunSample[] = [];
+  if (hasStart && hasEnd && input.start && input.end) {
+    // 累计距离按两点球面距离算；记录里的 distanceM 仍是用户自报值，**不覆盖**
+    const d = Math.round(haversineM(input.start, input.end));
+    samples = [
+      { t: 0, d: 0, lat: input.start.lat, lng: input.start.lng },
+      { t: durationSec, d, lat: input.end.lat, lng: input.end.lng }
+    ];
+  }
+
   return {
     record: {
       id,
@@ -250,10 +320,21 @@ export function buildManualRun(
       durationSec,
       distanceM: km === null ? 0 : Math.round(km * 1000),
       distanceKnown: km !== null,
-      samples: [],
-      source: 'manual'
+      samples,
+      source: 'manual',
+      type: isSportType(input.type) ? input.type : 'run',
+      ...(steps !== undefined ? { steps, stepsSource: 'manual' as const } : {}),
+      ...(samples.length ? { trackSource: 'manual' as const } : {})
     }
   };
+}
+
+/** 经纬度合法性：0,0 视为「没填」，避免把空表单当成几内亚湾 */
+function isFiniteCoord(p: { lat: number; lng: number } | null | undefined): boolean {
+  if (!p) return false;
+  if (!Number.isFinite(p.lat) || !Number.isFinite(p.lng)) return false;
+  if (Math.abs(p.lat) > 90 || Math.abs(p.lng) > 180) return false;
+  return !(Math.abs(p.lat) < 1e-6 && Math.abs(p.lng) < 1e-6);
 }
 
 /** 最近一次跑步的展示口径：距离未知时**不能**显示成 0.00 公里。 */
@@ -420,6 +501,56 @@ export function formatKm(distanceM: number): string {
   return (Math.max(0, distanceM) / 1000).toFixed(2);
 }
 
+/**
+ * 平均速度（km/h）—— 骑行看这个，跑步/健走看配速。
+ * 与 paceSecPerKm 同一套合理性边界：<2 km/h 或 >80 km/h 不是人骑出来的，判为坏数据（返回 null）。
+ */
+export function speedKmh(distanceM: number, durationSec: number): number | null {
+  if (!(distanceM > 0) || !(durationSec > 0)) return null;
+  const v = (distanceM / 1000) / (durationSec / 3600);
+  if (!Number.isFinite(v) || v < 2 || v > 80) return null;
+  return v;
+}
+
+/** 速度格式：12.4（km/h，一位小数）；null → '—' */
+export function formatSpeed(v: number | null): string {
+  if (v === null || !Number.isFinite(v)) return '—';
+  return v.toFixed(1);
+}
+
+/**
+ * 步频（步/分钟）—— **只在有真实步数时**才算。
+ * H5 没有计步器：没有 steps 就是 null，界面写「未记录步数」，不许按距离反推。
+ */
+export function cadencePerMin(steps: number | undefined, durationSec: number): number | null {
+  if (!Number.isFinite(steps) || !steps || steps <= 0) return null;
+  if (!(durationSec > 0)) return null;
+  const v = (steps / durationSec) * 60;
+  if (!Number.isFinite(v) || v < 20 || v > 240) return null;
+  return Math.round(v);
+}
+
+/** 一条记录该看哪些指标 —— 三种类型同构、指标不同，页面只读这一个函数，不各写各的。 */
+export interface RecordMetric {
+  /** 主指标：跑步/健走是配速，骑行是速度 */
+  kind: 'pace' | 'speed';
+  /** 主指标数值（配速秒/公里 或 速度 km/h），不可信时为 null */
+  value: number | null;
+  /** 步数（只有真的有时才非空） */
+  steps: number | null;
+  /** 步频（由步数算；没有步数就是 null） */
+  cadence: number | null;
+}
+
+export function metricOf(r: RunRecord): RecordMetric {
+  const steps = Number.isFinite(r.steps) && r.steps && r.steps > 0 ? r.steps : null;
+  const cadence = cadencePerMin(steps ?? undefined, r.durationSec);
+  if (r.type === 'ride') {
+    return { kind: 'speed', value: speedKmh(r.distanceM, r.durationSec), steps, cadence };
+  }
+  return { kind: 'pace', value: paceSecPerKm(r.distanceM, r.durationSec), steps, cadence };
+}
+
 /** 时长格式：27:48（超过 1 小时 → 1:02:33） */
 export function formatDuration(sec: number): string {
   const s = Math.max(0, Math.round(sec));
@@ -452,27 +583,113 @@ export interface WeekStat {
  * 为什么两者口径不同（2026-12-03 审计修正）：以前 count 也只在 distanceKnown 里数，
  * 于是「本周跑了 3 次，2 次没带手机只有计时」会显示成「本周 1 次」，
  * 用户看到的是「我的记录没了」。次数是行为计数，不该被"有没有测到距离"过滤；
- * 跑量是测量值，只算测到的部分 —— 两者分开才对。 */
-export function weeklyStat(runs: RunRecord[], now: number): WeekStat {
+ * 跑量是测量值，只算测到的部分 —— 两者分开才对。
+ *
+ * `type` 只是**过滤**，口径不变：分类型看与合计必须是同一份数据、同一套规则。
+ */
+export function weeklyStat(runs: RunRecord[], now: number, type?: SportType): WeekStat {
   const start = startOfWeek(now);
-  const inWeek = runs.filter((r) => r.startedAt >= start);
+  const scope = type ? runs.filter((r) => r.type === type) : runs;
+  const inWeek = scope.filter((r) => r.startedAt >= start);
   const measured = inWeek.filter((r) => r.distanceKnown);
   const meters = measured.reduce((sum, r) => sum + r.distanceM, 0);
   return { start, km: meters / 1000, count: inWeek.length };
 }
 
-/** 近 N 周的圆柱（旧 → 新）。最后一根是本周。 */
-export function weekBuckets(runs: RunRecord[], now: number, weeks = 8): WeekStat[] {
+/** 本周「分类型 + 合计」一次算完（页面只渲染这一份结果，避免分与合两套口径）。 */
+export interface WeekByType {
+  byType: Record<SportType, WeekStat>;
+  total: WeekStat;
+}
+
+export function weeklyByType(runs: RunRecord[], now: number): WeekByType {
+  const start = startOfWeek(now);
+  const byType = {
+    run: weeklyStat(runs, now, 'run'),
+    ride: weeklyStat(runs, now, 'ride'),
+    walk: weeklyStat(runs, now, 'walk')
+  };
+  // 合计必须由**同一批**本周记录直接算，而不是把三个 km 相加 ——
+  // 相加在类型字段缺失/未来新增类型时会漏算；直接算才是「合」的真值。
+  const total = weeklyStat(runs, now);
+  return { byType, total: { ...total, start } };
+}
+
+/** 近 N 周的圆柱（旧 → 新）。最后一根是本周。可按类型过滤。 */
+export function weekBuckets(runs: RunRecord[], now: number, weeks = 8, type?: SportType): WeekStat[] {
   const thisStart = startOfWeek(now);
+  const scope = type ? runs.filter((r) => r.type === type) : runs;
   const out: WeekStat[] = [];
   for (let i = weeks - 1; i >= 0; i--) {
     const start = thisStart - i * 7 * 24 * 3600 * 1000;
     const end = start + 7 * 24 * 3600 * 1000;
-    const inWeek = runs.filter((r) => r.startedAt >= start && r.startedAt < end);
+    const inWeek = scope.filter((r) => r.startedAt >= start && r.startedAt < end);
     const meters = inWeek.filter((r) => r.distanceKnown).reduce((sum, r) => sum + r.distanceM, 0);
     out.push({ start, km: meters / 1000, count: inWeek.length });
   }
   return out;
+}
+
+/**
+ * 「连续天数」：从今天（或昨天，今天还没动时）往前数，每天至少一条记录。
+ * 与周统计同一个作用域（可按类型过滤）。不用"最近一次"当起点 ——
+ * 那会把「停了 3 天又跑了一次」算成连续 2 天。
+ */
+export function streakDays(runs: RunRecord[], now: number, type?: SportType): number {
+  const scope = type ? runs.filter((r) => r.type === type) : runs;
+  if (!scope.length) return 0;
+  const dayKey = (ts: number) => {
+    const d = new Date(ts);
+    return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+  };
+  const days = new Set(scope.map((r) => dayKey(r.startedAt)));
+  const cursor = new Date(now);
+  cursor.setHours(12, 0, 0, 0);
+  // 今天还没记录：允许从昨天开始数（一天没动不该立刻把连续性清零）
+  if (!days.has(dayKey(cursor.getTime()))) cursor.setDate(cursor.getDate() - 1);
+  let n = 0;
+  while (days.has(dayKey(cursor.getTime()))) {
+    n += 1;
+    cursor.setDate(cursor.getDate() - 1);
+    if (n > 3660) break;
+  }
+  return n;
+}
+
+/** 轨迹点里带经纬度的数量（地图能不能画，只看这个） */
+export function countTrackPoints(samples: RunSample[]): number {
+  return (samples || []).filter(
+    (s) => typeof s.lat === 'number' && typeof s.lng === 'number' && Number.isFinite(s.lat) && Number.isFinite(s.lng)
+  ).length;
+}
+
+/**
+ * 把一条导入/补点的轨迹挂到记录上（唯一入口）。
+ *   · 距离：记录里已有可信距离 → 保留原值；否则用轨迹累计距离（**测出来的**，不算未知）；
+ *   · 类型/开始时间/时长：调用方决定是否采用文件里的值；
+ *   · trackSource 标成 import，界面据此标注「来自文件，非本机采集」。
+ */
+export function attachTrack(
+  rec: RunRecord,
+  track: { samples: RunSample[]; distanceM: number; startedAt?: number; durationSec?: number; steps?: number },
+  source: TrackSource
+): RunRecord {
+  const samples = track.samples;
+  const measured = Math.round(track.distanceM);
+  const useMeasured = !rec.distanceKnown && measured > 0;
+  return {
+    ...rec,
+    ...(useMeasured ? { distanceM: measured, distanceKnown: true, source: 'gps' as const } : {}),
+    ...(track.startedAt && track.startedAt > 0 ? { startedAt: track.startedAt } : {}),
+    ...(track.durationSec && track.durationSec >= MIN_SAVE_SEC
+      ? { durationSec: Math.round(track.durationSec) }
+      : {}),
+    samples,
+    trackSource: source,
+    ...(Number.isFinite(track.steps) && (track.steps as number) > 0
+      ? { steps: Math.round(track.steps as number), stepsSource: 'file' as const }
+      : {})
+  };
 }
 
 /**
@@ -482,14 +699,26 @@ export function weekBuckets(runs: RunRecord[], now: number, weeks = 8): WeekStat
  * ★ 手动补录（source='manual'）一律排除：距离是用户自报的，拿自报距离算配速趋势
  *   等于把"我大概跑了 5 公里"当成测量值，趋势会随填报习惯漂移。
  */
-export function paceDeltaSec(runs: RunRecord[]): number | null {
+export function paceDeltaSec(runs: RunRecord[], type?: SportType): number | null {
   const withPace = runs
+    // 类型不同不能比：把骑行速度换算成配速再和跑步比，等于拿两把尺子量同一件事
+    .filter((r) => (!type || r.type === type) && r.type !== 'ride')
     .filter((r) => r.distanceKnown && r.source !== 'manual')
     .map((r) => paceSecPerKm(r.distanceM, r.durationSec))
     .filter((p): p is number => p !== null);
   if (withPace.length < 2) return null;
   // runs 已按时间倒序，[0] 是最新
   return withPace[1] - withPace[0];
+}
+
+/** 骑行趋势：最近一次 vs 上一次的平均速度（km/h，正数 = 更快）。数据不足返回 null。 */
+export function speedDeltaKmh(runs: RunRecord[]): number | null {
+  const speeds = runs
+    .filter((r) => r.type === 'ride' && r.distanceKnown && r.source !== 'manual')
+    .map((r) => speedKmh(r.distanceM, r.durationSec))
+    .filter((v): v is number => v !== null);
+  if (speeds.length < 2) return null;
+  return speeds[0] - speeds[1];
 }
 
 /** 今日建议用的"本周节奏"：拿本周跑量对照周目标，给出可执行的下一步。
@@ -516,14 +745,19 @@ export interface SportBrief {
   weekCount: number;
   goalKm: number;
   remainKm: number;
+  /** 分类型本周小结（晨报卡片要说清「这些公里里有多少是骑车」） */
+  byType: Record<SportType, { km: number; count: number }>;
+  /** 连续天数（全部类型合计；没有记录时 0） */
+  streak: number;
   /** 最近一次；distanceM 为 null ⇒ 距离未知，界面只能报时长 */
-  last: { startedAt: number; durationSec: number; distanceM: number | null } | null;
+  last: { startedAt: number; durationSec: number; distanceM: number | null; type: SportType } | null;
 }
 
 export function buildSportBrief(runs: RunRecord[], goalKm: number, now: number): SportBrief | null {
   if (!Array.isArray(runs) || runs.length === 0) return null;
   const week = weeklyStat(runs, now);
   const { remainKm } = weekAdvice(week.km, goalKm);
+  const typed = weeklyByType(runs, now);
   const latest = runs.reduce<RunRecord | null>(
     (acc, r) => (!acc || r.startedAt > acc.startedAt ? r : acc),
     null
@@ -533,11 +767,18 @@ export function buildSportBrief(runs: RunRecord[], goalKm: number, now: number):
     weekCount: week.count,
     goalKm,
     remainKm,
+    byType: {
+      run: { km: typed.byType.run.km, count: typed.byType.run.count },
+      ride: { km: typed.byType.ride.km, count: typed.byType.ride.count },
+      walk: { km: typed.byType.walk.km, count: typed.byType.walk.count }
+    },
+    streak: streakDays(runs, now),
     last: latest
       ? {
           startedAt: latest.startedAt,
           durationSec: latest.durationSec,
-          distanceM: latest.distanceKnown ? latest.distanceM : null
+          distanceM: latest.distanceKnown ? latest.distanceM : null,
+          type: latest.type
         }
       : null
   };
