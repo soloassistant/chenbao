@@ -1,30 +1,35 @@
 @use '@/styles/variables.scss' as *;
 
 /**
- * 穿衣小人 —— **线稿 + 淡填充**（纯 View/CSS 绘制）。
+ * 穿衣小人 v3 —— **线稿 + 淡填充**（纯 View/CSS 绘制，42×46，1px 描边）。
  *
- * 设计约束（2026-12-09 改版）：
- * 1. 档位差异必须落在**轮廓**上：袖长 / 裤长 / 外套有无 / 外套长短 / 外套厚度 /
- *    围巾 / 护耳帽。颜色只做次要线索（暖档偏橙、冷档偏蓝），不作为判据 ——
- *    「换了个颜色」在 44×52 上根本看不出来，而「有没有外套、外套到哪」看得出来。
- * 2. 线稿 + 淡填充：线走 `--ink`，填充只是分区用的 20–30% 透明色块。
- *    纯线稿版（`variant='line'`）把填充置空，见文件末尾 `.vLine`。
- * 3. 尺寸一律大写 `PX`（小写 px 在 H5 会被 pxtransform 当 rpx 缩小，AGENTS.md §3.3）。
+ * 2026-12-10 改版依据（42×46 的 1x/2x/3x 实测，见 Bunny 产物
+ * `artifacts/f47832c0-穿衣小人视觉优化/`）：
+ * 1. **1px 整数网格**：v2 的 1.5px 描边在 1x 被浏览器取整成 1px、在 3x 又变 4.5px，
+ *    同一根线三种粗细；42×46 画布改成整数坐标 + 1PX，1x/2x/3x 分别是 1/2/3 个设备像素。
+ * 2. **档位差落在轮廓**：外套长短（30 / 35 / 33）、宽窄（18 / 18 / 20）、
+ *    帽（无 / 无 / 有）、围巾（无 / 有 / 有）、袖子（短 / 长 / 长）、裤子（短裤 / 长裤 / 长裤 / 长裤）。
+ *    颜色只做冷暖暗示，不承担判据 —— 「只换颜色」在 42px 上等于没换。
+ * 3. **三处接缝**：头底与衣领之间留 1px 脖子（v2 头直接浮在衣服上）；手臂从身体顶边
+ *    往下 4px 才露出（v2 的袖根在肩外吊一个圆头，1x 上像两片土豆）；脚底压在影子上
+ *    （v2 的鞋底离影子 3px，整个人是飘的）。
+ * 4. **腿不再穿进半透明外套**：长外套档的腿从外套下摆才开始画（--legs-top）。
+ *    v2 的腿从身体底边就画，被 20–40% 透明度的外套盖住 ⇒ 外套下摆透出一圈浅色「裙边」。
+ * 5. **线稿 + 淡填充**：线走 --ink（深色模式自动翻成浅色），填充只分区。填充色沿用
+ *    v2 的既有取值，**没有新增色值**；档位不靠颜色。
  *
- * 坐标系：设计稿 44×52，**从底边往上**定位（`bottom:`），因为外套长度、裤长、
- * 围巾位置都是「离地面多高」，而不是「离头顶多远」。
+ * 坐标系：42×46，从左上角起算，所有几何值取整数 PX。独立展示时整只等比放大 1.2。
  */
-
 .buddy {
   position: relative;
   flex-shrink: 0;
-  width: 44PX;
-  height: 52PX;
+  width: 42PX;
+  height: 46PX;
   animation: buddy-in $transition-base both;
 
-  /* 墨色：深色模式下跟着全局 token 翻成浅色，不用另出一套配色 */
+  /* 墨色：深色模式下跟着全局 token 翻成浅色（见文件末尾），不用另出一套配色 */
   --ink: #{$color-text-primary};
-  /* 分区淡填充（默认暖调；冷档在各 tier 里改色相） */
+  /* 分区淡填充（默认冷调；各档只改既有取值，不新增色值） */
   --skin: rgba(226, 176, 133, 0.32);
   --top: rgba(82, 98, 132, 0.22);
   --bottom: rgba(56, 70, 100, 0.26);
@@ -36,26 +41,25 @@
 
 .figure {
   position: absolute;
-  left: 50%;
-  bottom: 0;
-  width: 44PX;
-  height: 52PX;
-  margin-left: -22PX;
+  left: 0;
+  top: 0;
+  width: 42PX;
+  height: 46PX;
   transform-origin: bottom center;
 }
 
-/* 紧凑尺寸（穿衣行左侧的默认形态）44×52。这个类必须显式存在：
+/* 紧凑尺寸（穿衣行左侧的默认形态）42×46。这个类必须显式存在：
    下面的 `.buddy:not(.compact)` 要有一个真类名可排除 —— 若类名没导出，
-   页面会拼出 "undefined"，`:not()` 反而命中，小人被放大到 53×62 顶掉文字。 */
+   页面会拼出 "undefined"，`:not()` 反而命中，小人被放大顶掉文字。 */
 .compact {
-  width: 44PX;
-  height: 52PX;
+  width: 42PX;
+  height: 46PX;
 }
 
 /* non-compact 只用于独立展示（对比图/预览），等比放大 1.2 */
 .buddy:not(.compact) {
-  width: 53PX;
-  height: 62PX;
+  width: 50.4PX;
+  height: 55.2PX;
 
   .figure {
     transform: scale(1.2);
@@ -80,106 +84,168 @@
   }
 }
 
-/* 地面阴影：让人「站」在纸面上（深色模式换白透明，否则看不出落点） */
+/* 地面阴影：2px 高、比肩窄；脚底与它**相接**，不再悬空 3px */
 .plate {
   position: absolute;
-  left: 9PX;
-  right: 9PX;
+  left: 11PX;
+  width: 20PX;
   bottom: 0;
-  height: 3.2PX;
+  height: 2PX;
   border-radius: 50%;
   background: rgba(45, 41, 38, 0.1);
 }
 
-/* ---------- 腿（先画：被上身压住） ---------- */
+/* 脖子：只露 1px，把「头浮在衣服上」接住。画在最底层，上下都被头/身盖住 */
+.neck {
+  position: absolute;
+  left: 20PX;
+  top: 14PX;
+  width: 2PX;
+  height: 3PX;
+  background: var(--skin);
+}
+
+/* ---------- 腿 ----------
+ * top 由档位控制：长外套档从外套下摆才开始画，腿不会透进半透明外套里。
+ * height 固定为「到 41px 的鞋口」的差值，所以所有档的**脚底线相同**，不会越冷越飘。
+ */
 .legs {
   position: absolute;
-  left: 50%;
-  bottom: 6.4PX;
+  left: 14PX;
+  top: var(--legs-top, 31PX);
+  width: 14PX;
+  height: 14PX;
   display: flex;
-  /* 腿宽 5.5 + 间距 5：两条 1.5px 描边各占 1.5，可见缝隙还剩 2px。
-     间距给到 4 时缝隙只剩 1px，两条腿会糊成一块「靴子」。 */
-  gap: 5PX;
-  margin-left: -8PX;
+  justify-content: space-between;
 }
 
 .leg {
   position: relative;
-  width: 5.5PX;
-  /* 高度由档位控制：外套填色是半透明的，被外套盖住的那段腿会**透出来**，
-     看着像「裤子画在衣服里面」。所以长外套档把腿缩短到外套下摆以下。 */
-  height: var(--leg-h, 9PX);
-  border: 1.5PX solid var(--ink);
-  border-radius: 2PX 2PX 2.5PX 2.5PX;
+  width: 5PX;
+  height: var(--leg-h, 10PX);
+  border: 1PX solid var(--ink);
+  border-radius: 1.5PX;
   background: var(--bottom);
   box-sizing: border-box;
 }
 
-/* 短裤：上端一小截裤管，其余是腿。fill 版看色块，line 版看这道下摆线 */
-.leg::after {
+/* 短裤：只给 hot 画一截裤管 + 一道下摆线；长裤档整条腿就是裤子 */
+.leg::before {
   content: '';
   position: absolute;
   left: 0;
   right: 0;
   top: 0;
   height: var(--shorts-h, 0);
-  border-radius: 2PX 2PX 0 0;
-  border-bottom: 1.5PX solid var(--shorts-line, transparent);
+  border-bottom: var(--shorts-line, 0) solid var(--ink);
+  border-radius: 1PX 1PX 0 0;
   background: var(--bottom);
   box-sizing: border-box;
 }
 
-/* 短裤档：裤管下沿要画线，否则纯线稿版里「短裤」和「长裤」长得一模一样 */
+/* 短裤档的小腿是皮肤，裤管由 ::before 补 */
 .hot .leg {
   background: var(--skin);
 }
 
-/* 鞋：比小腿略宽、向下压一点。不带描边 —— 它压在小腿的底边上，
-   再加一圈线会和腿的描边叠成双线（手臂第一版就是这个毛病） */
+/* 鞋：比小腿宽 1px（只向外扩），3px 高，纯填充不描边 —— 描边会和腿的底边叠成双线 */
 .shoe {
   position: absolute;
   left: -1PX;
-  right: -1PX;
-  bottom: -1.5PX;
-  height: 3.2PX;
-  border-radius: 1PX 1PX 2.6PX 2.6PX;
+  right: 0;
+  bottom: -1PX;
+  height: 3PX;
+  border-radius: 1PX 1PX 2PX 2PX;
   background: var(--shoe);
 }
 
-/* 描边色与描边宽度都由变量控制：
-   · 无外套档（hot/tee）用 1.5px 墨色勾出身体；
-   · 有外套档要**把边框宽度置 0**，不能只把颜色设成透明 —— 透明边框仍占 1.5px，
-     外套会整体下移 1.5px，肩线跟头对不上（第一版实测差 1px，看着像头浮在衣服上）。 */
+/* ---------- 手臂 ----------
+ * 手臂是独立胶囊，但袖顶比身体顶边低 4px、内边压进身体 1px：
+ * 肩是**一道横向接缝**，不再是一个悬在身体外侧的圆头（v2 在 1x 上读成「两片土豆」）。
+ */
+.arm {
+  position: absolute;
+  top: 20PX;
+  width: 6PX;
+  height: var(--arm-h, 11PX);
+  border: 1PX solid var(--ink);
+  border-radius: 3PX;
+  background: var(--skin);
+  box-sizing: border-box;
+}
+
+.armL {
+  left: calc(8PX + var(--arm-shift, 0PX));
+}
+
+.armR {
+  right: calc(8PX + var(--arm-shift, 0PX));
+}
+
+/* 袖：只负责「盖到哪」与袖色；描边交给手臂本身，避免袖/臂两条边并成双线 */
+.sleeve {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: var(--sleeve-h, 4PX);
+  border-bottom: var(--sleeve-line, 1PX) solid var(--ink);
+  border-radius: 4PX 4PX 0 0;
+  background: var(--sleeve-fill, var(--top));
+  box-sizing: border-box;
+}
+
+/* 手：袖口以下的一小截；长袖档用一道腕线分开，短袖档也保留（1x 下没有腕线就看不出手） */
+.hand {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3PX;
+  border-top: var(--hand-line, 0PX) solid var(--ink);
+  background: var(--skin);
+  box-sizing: border-box;
+}
+
+/* ---------- 上身 ---------- */
 .body {
   position: absolute;
-  left: 50%;
-  bottom: 13PX;
-  width: 17PX;
-  height: 18PX;
-  margin-left: -8.5PX;
-  border: var(--body-bw, 0PX) solid var(--body-line, transparent);
-  border-radius: 6.5PX 6.5PX 5PX 5PX;
+  left: 13PX;
+  top: 16PX;
+  width: 16PX;
+  height: var(--body-h, 15PX);
+}
+
+/* 内搭：无外套档它就是衣服本身；有外套档被外套整块盖住。
+   外套档的 --top 取裤子色 —— 短外套露出的下摆要读成「裤腰」，不是「一圈肉」 */
+.top {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  border: 1PX solid var(--ink);
+  border-radius: 4PX;
   background: var(--top);
   box-sizing: border-box;
 }
 
-/* 外套：从肩线（body 顶边）起画，长短只改下摆 ⇒ 厚薄在轮廓上看得见。
-   top 不能为负 —— 那会让领口线横在下巴上（头比上身晚画也不会被盖，因为外套在 body 里） */
+/* 外套：左右可以比身体宽（负 left），长短只改高度 ⇒ 厚薄在轮廓上 */
 .coat {
   position: absolute;
   left: 50%;
   top: 0;
-  width: var(--coat-w, 18.5PX);
-  height: var(--coat-h, 12PX);
-  margin-left: calc(var(--coat-w, 18.5PX) / -2);
-  border: 1.5PX solid var(--ink);
-  border-radius: 7PX 7PX 5.5PX 5.5PX;
+  width: var(--coat-w, 18PX);
+  height: var(--coat-h, 15PX);
+  margin-left: calc(var(--coat-w, 18PX) / -2);
+  border: 1PX solid var(--ink);
+  border-radius: 4PX;
   background: var(--coat);
   opacity: var(--coat-on, 0);
   box-sizing: border-box;
 }
 
-/* 绗缝横线：羽绒的「鼓」不靠颜色，靠这三道横向分割 */
+/* 绗缝：只给羽绒两条横线。v2 是三条横线 + 竖开襟 = 一张网格，1x 下像机器人胸甲 */
 .coat::after {
   content: '';
   position: absolute;
@@ -187,158 +253,83 @@
   right: 1PX;
   top: 4PX;
   bottom: 1PX;
-  border-radius: 5PX;
-  background-image: repeating-linear-gradient(
+  border-radius: 3PX;
+  background-image: linear-gradient(
     to bottom,
-    var(--ink) 0,
-    var(--ink) 1.2PX,
-    transparent 1.2PX,
-    transparent 5PX
+    transparent 0,
+    transparent 4PX,
+    var(--ink) 4PX,
+    var(--ink) 5PX,
+    transparent 5PX,
+    transparent 11PX,
+    var(--ink) 11PX,
+    var(--ink) 12PX,
+    transparent 12PX
   );
   opacity: var(--quilt-on, 0);
   pointer-events: none;
 }
 
-/* 立领：只画一道 1.2px 的领口线，不填成黑条 —— 实心条压在下巴底下会读成「嘴被糊住了」 */
-.coat::before {
-  content: '';
+/* 开襟：一条 1px 竖线（v2 是 4px 宽带 + 两条边线，在 1x 上变成两根白柱） */
+.seam {
   position: absolute;
-  left: 4PX;
-  right: 4PX;
-  top: 1PX;
-  height: 0;
-  border-top: 1.2PX solid var(--ink);
-  opacity: var(--collar-on, 0);
+  left: 7PX;
+  top: 2PX;
+  width: 1PX;
+  height: var(--seam-h, 0);
+  background: var(--ink);
+  opacity: var(--seam-on, 0);
 }
 
-/* 开襟：外套前面露出一条内搭（线和填充都有 ⇒ 两版都可读）。
-   高度必须等于外套高（--coat-h）—— 用 100% 会伸到身体下摆外，
-   在腿的区域拖出两条竖线（第一版实测就是这个）。 */
-.inner {
-  position: absolute;
-  left: 50%;
-  top: 0;
-  width: 4PX;
-  height: var(--coat-h, 12PX);
-  margin-left: -2PX;
-  border-left: 1.5PX solid var(--ink);
-  border-right: 1.5PX solid var(--ink);
-  border-radius: 3PX 3PX 0 0;
-  background: var(--top);
-  box-sizing: border-box;
-  opacity: var(--coat-on, 0);
-}
-
-/* ---------- 手臂 ----------
- * 坐标系改成**画布**（不再是 body 内）：手臂是 .figure 的直接子元素，画在上身之前，
- * 于是肩关节被上身盖住 —— 袖根不会在肩外吊一个圆头，袖内边也不会和外套轮廓并成双线。
- * left/right 的算法：画布中线(50%) − 上身半宽(8.5) + 每档的外移量。
- */
-.arm {
-  position: absolute;
-  top: 21PX;
-  width: 5.4PX;
-  height: var(--arm-h, 11PX);
-  border: 1.2PX solid var(--ink);
-  border-radius: 2.7PX;
-  background: var(--skin);
-  box-sizing: border-box;
-}
-
-.armL {
-  left: calc(50% - 8.5PX + var(--arm-left, -3PX));
-  transform: rotate(var(--arm-rot, 6deg));
-  transform-origin: top center;
-}
-
-.armR {
-  right: calc(50% - 8.5PX + var(--arm-left, -3PX));
-  transform: rotate(calc(var(--arm-rot, 6deg) * -1));
-  transform-origin: top center;
-}
-
-/* 袖：短袖只盖住上端一截，长袖铺满（外套档换成外套色）。
-   盒子和手臂完全重合（inset 0）—— 往外扩会让两条描边错位叠在一起，手臂看起来粗一倍。 */
-.sleeve {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  height: var(--sleeve-h, 4.6PX);
-  border: 1.2PX solid var(--ink);
-  border-radius: 2.7PX 2.7PX 1.2PX 1.2PX;
-  background: var(--sleeve-fill, var(--top));
-  box-sizing: border-box;
-}
-
-/* 手：袖口以下的一小截，兼作短袖的「袖口分界线」。
-   长袖档要把那道腕线关掉（--hand-line: 0）：整条胳膊都是袖子时，
-   腕线会把袖口切成一个「深色环」，44px 下像挂了个把手。 */
-.hand {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: var(--hand-h, 3PX);
-  border-top: var(--hand-line, 1.2PX) solid var(--ink);
-  background: var(--skin);
-  box-sizing: border-box;
-}
-
-/* ---------- 围巾（在 body 内定位：bottom 相对上身底边，不是整只画布） ---------- */
+/* 围巾：贴着下巴的一道 3px 带子 + 一条垂在左胸的尾巴（不在正中，避免读成领带）。
+   v2 是 4.2px 高的横条、尾巴 2.6px 宽（1.5px 描边后内腔为 0）⇒ 1x 上只剩「一条舌头」 */
 .scarf {
   position: absolute;
-  left: 50%;
-  /* 上身底边在画布 13px 处，围巾下沿落在 28.4px ⇒ 15.4 = 28.4 − 13。
-     再高会顶到嘴（下唇在画布 34.2px 处）—— 这正是 df48b15 那版「红围巾糊住脸」的原因。 */
-  bottom: 15.4PX;
-  width: 17PX;
-  height: 4.2PX;
-  margin-left: -8.5PX;
-  border: 1.5PX solid var(--ink);
-  border-radius: 2.5PX;
+  left: 1PX;
+  top: -2PX;
+  width: 14PX;
+  height: 3PX;
+  border: 1PX solid var(--ink);
+  border-radius: 1.5PX;
   background: var(--accent);
   opacity: var(--scarf-on, 0);
   box-sizing: border-box;
 }
 
-/* 垂下来的一截：只有一侧有，才不像项圈 */
 .scarf::after {
   content: '';
   position: absolute;
-  right: 1.2PX;
-  top: 2.2PX;
-  width: 2.6PX;
-  height: 8.5PX;
-  border: 1.5PX solid var(--ink);
-  border-radius: 1.6PX;
+  left: 2PX;
+  top: 2PX;
+  width: 4PX;
+  height: 6PX;
+  border: 1PX solid var(--ink);
+  border-radius: 1.5PX;
   background: var(--accent);
   box-sizing: border-box;
 }
 
-/* ---------- 头（最后画：下巴压住围巾上沿） ---------- */
+/* ---------- 头 ---------- */
 .head {
   position: absolute;
-  left: 50%;
-  bottom: 31PX;
-  width: 15PX;
-  height: 15PX;
-  margin-left: -7.5PX;
-  border: 1.5PX solid var(--ink);
-  border-radius: 50%;
+  left: 14PX;
+  top: 1PX;
+  width: 14PX;
+  height: 14PX;
+  border: 1PX solid var(--ink);
+  border-radius: 6PX 6PX 5PX 5PX;
   background: var(--skin);
   box-sizing: border-box;
 }
 
-/* 头发：贴着头皮画，不要外扩 —— 外扩 1px 会和头部的描边连成一圈很粗的暗环，
-   15px 的头会变成「戴头盔」 */
+/* 头发：5px / 14px 头 = 36%（v2 是 6.2/15 = 41%，且与 1.5px 头描边同色，1x 上整个头顶是一块黑） */
 .hair {
   position: absolute;
   left: 0;
   right: 0;
   top: 0;
-  height: 6.2PX;
-  border-radius: 7.5PX 7.5PX 1PX 1PX;
+  height: 5PX;
+  border-radius: 6PX 6PX 0 0;
   background: var(--hair);
 }
 
@@ -350,61 +341,45 @@
   bottom: 0;
 }
 
+/* 1×2 的眼睛：1x 下一个像素宽也站得住；v2 的 1.6×2.4 在 1x 上是两个 2×2 灰点 */
 .eye {
   position: absolute;
-  top: 6.6PX;
-  width: 1.6PX;
-  height: 2.4PX;
-  border-radius: 50%;
+  top: 7PX;
+  width: 1PX;
+  height: 2PX;
+  border-radius: 1PX;
   background: var(--ink);
 }
 
 .eyeL {
-  left: 3.4PX;
+  left: 4PX;
 }
 
 .eyeR {
-  right: 3.4PX;
+  right: 4PX;
 }
 
 .mouth {
   position: absolute;
   left: 50%;
-  bottom: 3.2PX;
-  width: 4.6PX;
-  height: 2.2PX;
-  margin-left: -2.3PX;
-  border-bottom: 1.5PX solid var(--ink);
-  border-radius: 0 0 4PX 4PX;
+  bottom: 2PX;
+  width: 4PX;
+  height: 2PX;
+  margin-left: -2PX;
+  border-bottom: 1PX solid var(--ink);
+  border-radius: 0 0 2PX 2PX;
 }
 
-.cheek {
-  position: absolute;
-  bottom: 3.6PX;
-  width: 2.4PX;
-  height: 1.6PX;
-  border-radius: 50%;
-  background: var(--accent);
-  opacity: 0.55;
-}
-
-.cheekL {
-  left: 1.8PX;
-}
-
-.cheekR {
-  right: 1.8PX;
-}
-
-/* 护耳帽：比头略宽，护耳压到脸颊外沿 —— 头顶轮廓变宽是「严寒」的第一信号 */
+/* 冷帽：只给 -3，16×6、压在发际线上，带一道 1.5px 帽檐。
+   没有绒球、没有护耳片 —— 帽子的作用是「这是最冷一档」，不是精致 */
 .hat {
   position: absolute;
-  left: -1.2PX;
-  right: -1.2PX;
-  top: -2PX;
-  height: 7PX;
-  border: 1.5PX solid var(--ink);
-  border-radius: 8PX 8PX 2PX 2PX;
+  left: -1PX;
+  top: 0;
+  width: 16PX;
+  height: 6PX;
+  border: 1PX solid var(--ink);
+  border-radius: 5PX 5PX 2PX 2PX;
   background: var(--coat);
   opacity: var(--hat-on, 0);
   box-sizing: border-box;
@@ -413,229 +388,201 @@
 .hat::after {
   content: '';
   position: absolute;
-  left: -1.6PX;
-  right: -1.6PX;
-  bottom: -2.6PX;
-  height: 3PX;
-  border: 1.5PX solid var(--ink);
-  border-radius: 1.5PX;
-  background: var(--coat);
-  box-sizing: border-box;
-}
-
-.hat::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: -3.4PX;
-  width: 3.4PX;
-  height: 3.4PX;
-  margin-left: -1.7PX;
-  border: 1.5PX solid var(--ink);
-  border-radius: 50%;
-  background: var(--coat);
-  box-sizing: border-box;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1.5PX;
+  background: var(--ink);
+  opacity: 0.85;
 }
 
 /* ============================================================
  * 8 档穿搭（类名与 weatherView.DressTier 一一对应）
- * 每档只改两样东西：轮廓（几何变量）+ 色相（填充变量）。
+ * 每档只改两样东西：轮廓（几何变量）+ 色相（填充变量，只用既有取值）。
  * 几何变量：
- *   --coat-on 外套显隐  --coat-w / --coat-h 外套宽高  --collar-on 立领
- *   --quilt-on 绗缝     --arm-h / --arm-rot / --arm-left 手臂姿态
- *   --sleeve-h / --sleeve-fill 袖长与袖色            --scarf-on / --hat-on
+ *   --coat-on 外套显隐  --coat-w / --coat-h 外套宽高  --body-h 身体高度
+ *   --legs-top / --leg-h 腿的起点与长度（脚底线恒为 41）  --quilt-on 绗缝
+ *   --arm-h / --arm-shift 手臂长度与外移  --sleeve-h / --sleeve-fill 袖长与袖色
+ *   --scarf-on / --hat-on 围巾与冷帽  --seam-on / --seam-h 开襟
  * ============================================================ */
 
-/* ≥30 短袖短裤：露手臂露腿，两臂外张（热得张开） */
+/* ≥30 短袖短裤：露手臂、短裤下摆、衣服下摆就是身体底边 */
 .hot {
   --coat-on: 0;
-  /* 无外套档要自己勾身体轮廓（有外套档由外套的轮廓承担） */
-  --body-line: var(--ink);
-  --body-bw: 1.5PX;
-  --arm-h: 9PX;
-  --arm-rot: 9deg;
-  --arm-left: -3.2PX;
+  --arm-h: 12PX;
   --sleeve-h: 4PX;
+  --sleeve-fill: rgba(247, 205, 88, 0.55);
   --skin: rgba(232, 176, 132, 0.42);
   --top: rgba(247, 205, 88, 0.55);
   --bottom: rgba(112, 168, 214, 0.36);
+  --shorts-h: 4PX;
+  --shorts-line: 1PX;
   --accent: rgba(226, 96, 60, 0.55);
   --hair: rgba(58, 42, 32, 0.85);
-}
-
-.hot .mouth {
-  width: 5.2PX;
-  height: 2.6PX;
-  margin-left: -2.6PX;
 }
 
 /* 25–29 短袖长裤 */
 .tee {
   --coat-on: 0;
-  --body-line: var(--ink);
-  --body-bw: 1.5PX;
-  --arm-h: 10PX;
-  --arm-rot: 7deg;
-  --sleeve-h: 4.4PX;
+  --arm-h: 11PX;
+  --sleeve-h: 4PX;
+  --sleeve-fill: rgba(120, 176, 226, 0.46);
   --top: rgba(120, 176, 226, 0.46);
   --bottom: rgba(96, 118, 154, 0.3);
 }
 
-/* 20–24 长袖 + 薄外套（短款，没有立领） */
+/* 20–24 薄外套：短夹克，下摆到胯，只有一条开襟线（v2 的十字开襟已去掉） */
 .lightLayer {
   --coat-on: 1;
-  --coat-w: 18.6PX;
-  --coat-h: 12.5PX;
-  --arm-h: 10.5PX;
-  --arm-rot: 4deg;
-  --arm-left: -4.2PX;
-  --sleeve-h: 10.5PX;
-  --sleeve-fill: var(--coat);
-  --hand-h: 2.6PX;
-  --hand-line: 0PX;
-  --top: rgba(126, 172, 146, 0.46);
+  --coat-w: 18PX;
+  --coat-h: 12PX;
+  --seam-on: 1;
+  --seam-h: 9PX;
+  --arm-h: 11PX;
+  --sleeve-h: 6PX;
+  --sleeve-fill: rgba(96, 150, 118, 0.42);
+  --top: rgba(88, 104, 136, 0.28);
   --coat: rgba(96, 150, 118, 0.42);
   --bottom: rgba(88, 104, 136, 0.28);
 }
 
-/* 15–19 外套 + 立领 */
+/* 15–19 夹克：下摆刚过胯，袖口一道线 */
 .jacket {
   --coat-on: 1;
-  --coat-w: 19.6PX;
-  --coat-h: 15PX;
-  --collar-on: 1;
-  --arm-h: 12.5PX;
-  --arm-rot: 4deg;
-  --arm-left: -4.7PX;
-  --sleeve-h: 12.5PX;
-  --sleeve-fill: var(--coat);
-  --hand-h: 2.6PX;
-  --hand-line: 0PX;
-  --top: rgba(206, 146, 96, 0.42);
+  --coat-w: 18PX;
+  --coat-h: 14PX;
+  --seam-on: 1;
+  --seam-h: 11PX;
+  --arm-h: 12PX;
+  --sleeve-h: 8PX;
+  --sleeve-fill: rgba(184, 114, 72, 0.46);
+  --hand-line: 1PX;
+  --top: rgba(80, 92, 120, 0.3);
   --coat: rgba(184, 114, 72, 0.46);
   --bottom: rgba(80, 92, 120, 0.3);
 }
 
-/* 10–14 长风衣（下摆过臀，明显比夹克长） */
+/* 10–14 长风衣：明显过胯的长下摆 */
 .trench {
   --coat-on: 1;
-  --coat-w: 19.6PX;
-  --coat-h: 21PX;
-  --leg-h: 3.6PX;
-  --collar-on: 1;
-  --arm-h: 17PX;
-  --arm-rot: 4deg;
-  --arm-left: -4.7PX;
-  --sleeve-h: 17PX;
-  --sleeve-fill: var(--coat);
-  --hand-h: 2.6PX;
-  --hand-line: 0PX;
-  --top: rgba(126, 146, 186, 0.28);
+  --coat-w: 18PX;
+  --coat-h: 20PX;
+  --body-h: 20PX;
+  --seam-on: 1;
+  --seam-h: 17PX;
+  --legs-top: 36PX;
+  --leg-h: 5PX;
+  --arm-h: 12PX;
+  --sleeve-h: 8PX;
+  --sleeve-fill: rgba(92, 112, 158, 0.32);
+  --hand-line: 1PX;
+  --top: rgba(70, 84, 116, 0.32);
   --coat: rgba(92, 112, 158, 0.32);
   --bottom: rgba(70, 84, 116, 0.32);
 }
 
-/* 5–9 厚外套 + 围巾（轮廓变宽、两臂内收缩着） */
+/* 5–9 厚外套 + 围巾：最长的一档，下摆到膝上；围巾是唯一暖色 */
 .warmCoat {
   --coat-on: 1;
-  --coat-w: 20.8PX;
-  --coat-h: 16.5PX;
-  --leg-h: 8.1PX;
-  --collar-on: 1;
+  --coat-w: 18PX;
+  --coat-h: 19PX;
+  --body-h: 19PX;
+  --seam-on: 1;
+  --seam-h: 16PX;
+  --legs-top: 35PX;
+  --leg-h: 6PX;
   --scarf-on: 1;
-  --arm-h: 13.5PX;
-  --arm-rot: 3deg;
-  --arm-left: -5.3PX;
-  --sleeve-h: 13.5PX;
-  --sleeve-fill: var(--coat);
-  --hand-h: 2.6PX;
-  --hand-line: 0PX;
+  --arm-h: 12PX;
+  --sleeve-h: 8PX;
+  --sleeve-fill: rgba(74, 92, 126, 0.36);
+  --hand-line: 1PX;
   --coat: rgba(74, 92, 126, 0.36);
   --bottom: rgba(58, 70, 98, 0.36);
   --hair: rgba(40, 32, 28, 0.9);
 }
 
-.warmCoat .mouth,
-.down .mouth,
-.heavyDown .mouth {
-  width: 3.4PX;
-  height: 1.2PX;
-  margin-left: -1.7PX;
-  border-radius: 1PX;
-}
-
-/* 0–4 棉服/羽绒 + 围巾（绗缝 + 更鼓） */
+/* 0–4 棉服/羽绒：比厚外套更宽、更短，加两道绗缝 */
 .down {
   --coat-on: 1;
-  --coat-w: 22PX;
-  --coat-h: 18PX;
-  --leg-h: 6.6PX;
-  --collar-on: 1;
+  --coat-w: 20PX;
+  --coat-h: 17PX;
+  --body-h: 17PX;
+  --legs-top: 33PX;
+  --leg-h: 8PX;
   --quilt-on: 1;
   --scarf-on: 1;
-  --arm-h: 15PX;
-  --arm-rot: 3deg;
-  --arm-left: -5.9PX;
-  --sleeve-h: 15PX;
-  --sleeve-fill: var(--coat);
-  --hand-h: 2.6PX;
-  --hand-line: 0PX;
+  --arm-shift: -1PX;
+  --arm-h: 12PX;
+  --sleeve-h: 8PX;
+  --sleeve-fill: rgba(62, 84, 122, 0.4);
+  --hand-line: 1PX;
   --coat: rgba(62, 84, 122, 0.4);
   --bottom: rgba(48, 62, 92, 0.4);
   --hair: rgba(38, 30, 26, 0.92);
 }
 
-/* <0 羽绒 + 围巾 + 护耳帽（最宽 + 头顶轮廓变化） */
+/* <0 羽绒 + 围巾 + 冷帽：最宽 + 头顶被帽子改写 */
 .heavyDown {
   --coat-on: 1;
-  --coat-w: 22.6PX;
-  --coat-h: 18.6PX;
-  --leg-h: 6.0PX;
-  --collar-on: 1;
+  --coat-w: 20PX;
+  --coat-h: 17PX;
+  --body-h: 17PX;
+  --legs-top: 33PX;
+  --leg-h: 8PX;
   --quilt-on: 1;
   --scarf-on: 1;
   --hat-on: 1;
-  --arm-h: 15.5PX;
-  --arm-rot: 2deg;
-  --arm-left: -6.2PX;
-  --sleeve-h: 15.5PX;
-  --sleeve-fill: var(--coat);
-  --hand-h: 2.6PX;
-  --hand-line: 0PX;
+  --arm-shift: -1PX;
+  --arm-h: 12PX;
+  --sleeve-h: 8PX;
+  --sleeve-fill: rgba(54, 74, 110, 0.42);
+  --hand-line: 1PX;
   --coat: rgba(54, 74, 110, 0.42);
   --bottom: rgba(44, 56, 84, 0.42);
   --hair: rgba(36, 28, 24, 0.92);
 }
 
-/* 短裤档：只有 hot 露腿（裤管下沿画线，line 版也读得出「这是短裤」） */
-.hot {
-  --shorts-h: 4.2PX;
-  --shorts-line: #{$color-text-primary};
-}
-
-/* ---------- 纯线稿版（variant='line'）：分区填充一律清空 ---------- */
-/* 线与袖口/裤口的分界仍在 ⇒ 「有没有外套、袖子多长、裤子多长」照样读得出来 */
+/* 纯线稿版（variant='line'）：分区填充一律清空，线与分界仍在 */
 .vLine {
+  .neck,
   .head,
   .arm,
   .hand,
   .leg,
-  .leg::after,
-  .body,
+  .leg::before,
+  .top,
   .coat,
-  .inner,
+  .seam,
   .scarf,
   .scarf::after,
   .hat,
-  .hat::after,
-  .hat::before,
   .sleeve,
-  .cheek {
+  .shoe {
     background: transparent;
+  }
+
+  .coat::after,
+  .hat::after {
+    background-image: none;
+    background: transparent;
+  }
+
+  .seam {
+    opacity: 0;
   }
 }
 
-/* 深色模式：地面阴影调成白色透明，保证「站」的落点可辨 */
+/* 深色模式：描边从 primary 退一档到 secondary（#f5efe7 → #c9bfb2），
+   否则 1px 线在暖黑底上像荧光丝；开襟线在暗底上是一条亮缝，直接关掉；
+   地面阴影翻成浅色，落点才看得见 */
+:global(.theme-dark) .buddy {
+  --ink: #{$color-text-secondary};
+}
+
+:global(.theme-dark) .seam {
+  opacity: 0;
+}
+
 :global(.theme-dark) .plate {
   background: rgba(255, 255, 255, 0.12);
 }
