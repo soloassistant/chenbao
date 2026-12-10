@@ -96,17 +96,72 @@ export const FALLBACK_CATEGORY = {
 const APP_CSV_HEADER = ['id', 'date', 'kind', 'categoryId', 'categoryName', 'amount', 'note', 'createdAt'];
 const APP_CSV_HEADER_LOWER = APP_CSV_HEADER.map((h) => h.toLowerCase());
 
-/** 通用账单的表头别名：左边是本机认的字段，右边是可能的列名（按出现顺序取第一个命中的） */
+/**
+ * 通用账单的表头别名：左边是本机认的字段，右边是可能的列名（按出现顺序取第一个命中的）。
+ *
+ * ★ 2026-12-10：补「银行流水」两件事（此前银行导出的 CSV 整份被拒收）：
+ *   ① 日期列可能叫「交易日」（招商银行网银导出），而同一张表里还有一个只含时刻的
+ *      「交易时间」列 ⇒ 「交易日」必须排在「交易时间」前面，否则会拿到 `09:31:00`
+ *      这种没有年月日的值，整批行日期认不出。
+ *   ② 银行流水常常**收入、支出分两列**（借方/贷方），没有单一「金额」列 ⇒
+ *      单列找不到时，从 `amountIn` / `amountOut` 两列取（见 parseBillRows）。
+ */
 const BILL_ALIASES: Record<string, string[]> = {
-  date: ['交易时间', '交易日期', '日期', '记账日期', '时间'],
-  amount: ['交易金额', '金额', '发生额', '收支金额'],
-  kind: ['收/支', '收支', '收支类型', '类型', '借贷'],
+  date: ['交易日期', '交易日', '记账日期', '交易时间', '日期', '时间'],
+  amount: ['交易金额', '发生额', '收支金额', '金额'],
+  /** 收入列（钱进来）：银行/部分平台把它和支出拆成两列 */
+  amountIn: ['收入金额', '收入', '贷方金额', '贷方发生额', '贷方', '存入金额', '存入'],
+  /** 支出列（钱出去） */
+  amountOut: ['支出金额', '支出', '借方金额', '借方发生额', '借方', '取出金额', '取出'],
   category: ['分类', '类别', '交易分类'],
-  note: ['商品说明', '商品名称', '备注', '说明', '交易对方', '对方户名', '摘要'],
-  counterparty: ['交易对方', '对方户名', '商户名称', '对方'],
+  note: ['商品说明', '商品名称', '商品', '摘要', '说明', '备注'],
+  counterparty: ['交易对方', '对方户名', '商户名称', '对方', '收款方', '付款方'],
+  /** 交易类型：只在「收/支」写成占位符（'/'、'-'）时用来判断这是不是转账类 */
+  tradeType: ['交易类型', '交易说明', '业务类型', '交易种类'],
   // 2026-11-27：外部交易号 ⇒ 首选去重键（只靠"同日+同额"会误删同一天两笔同额消费）
-  externalId: ['交易单号', '交易号', '订单号', '商户订单号', '交易订单号', '流水号']
+  externalId: ['交易单号', '交易号', '订单号', '商户订单号', '交易订单号', '流水号', '交易流水号']
 };
+
+/**
+ * 方向列的两档别名（2026-12-10）。
+ *
+ * 为什么要分档：`类型` 这个词太泛 —— 招商银行流水里也有「交易类型」列，值是
+ * `快捷支付/消费/代发工资`。若按旧逻辑（含「类型」即命中），这一列会被当成方向列，
+ * 于是「快捷支付」认不出 ⇒ 整行拒收、「消费」被当成支出 ⇒ 方向可能凭空翻转。
+ *
+ *  · **强档**：表头本身就写明是收支方向（收/支、收支、借贷标志…）⇒ 直接用（沿用旧行为，
+ *    即使个别值认不出也只拒收那一行，这是 P0-A 的既定契约）；
+ *  · **弱档**（类型/交易类型）：只有**没有分列金额**、且该列抽样里 ≥60% 的值确实是方向词时
+ *    才采用（见 pickDirectionColumn）。
+ */
+const KIND_ALIASES_STRONG = ['收/支', '收支类型', '收支', '借贷标志', '借贷方向', '借/贷', '收付标志', '借贷'];
+const KIND_ALIASES_WEAK = ['交易类型', '类型'];
+
+/** 占位单元格：账单里用它们表示「不适用 / 空」（微信账单的 备注、收/支 都是 '/'） */
+const PLACEHOLDER_CELLS = new Set(['/', '／', '-', '—', '--', 'n/a', 'N/A', '无', 'null', 'NULL']);
+
+/** 这个单元格是不是占位符（空也算） */
+function isPlaceholderCell(v: string): boolean {
+  const s = String(v == null ? '' : v).trim();
+  return !s || PLACEHOLDER_CELLS.has(s);
+}
+
+/**
+ * 非数据行（2026-12-10）：支付宝账单末尾有一条 `------` 分隔线，部分导出还会带
+ * `共 N 笔记录` / `已支出: 1 笔 …` 这类汇总行。它们**不是账单条目**，
+ * 旧逻辑会把它们当数据行 → 报「列数与表头不一致」的结构拒收 ⇒ 用户以为账单有问题。
+ * 现在单独归类为 skipped（**仍然逐行报出来**，不静默吞掉）。
+ */
+const NON_DATA_ROW_PATTERN =
+  /^[-—=_·*#~]{3,}$|^(共\s*\d|合计|总计|累计|小计|收入[:：]|支出[:：]|已收入|已支出|总收入|总支出|中性交易)/;
+
+function isNonDataRow(cells: string[]): boolean {
+  const first = cells.map((c) => String(c || '').trim()).find((c) => c !== '') || '';
+  return NON_DATA_ROW_PATTERN.test(first);
+}
+
+/** 转账/提现/充值这类**不计收支**的交易类型（只用于「收/支」是占位符时判断） */
+const NEUTRAL_TRADE_TYPE_PATTERN = /提现|充值|还款|理财|零钱通|内部转账|互转|转入零钱|信用卡/;
 
 /* ------------------------------------------------------------------ *
  * 归一化
@@ -363,12 +418,20 @@ export function detectLedgerImportFormat(text: string): LedgerImportFormat {
   }
   const rows = parseCsv(s);
   if (!rows.length) return 'unknown';
-  const head = rows[0].map((h) => String(h || '').trim().toLowerCase());
+  const head0 = rows[0].map((h) => String(h || '').trim().toLowerCase());
+  if (APP_CSV_HEADER_LOWER.every((h) => head0.includes(h))) return 'app-csv';
+  /**
+   * ★ 2026-12-10：账单表头**不在第一行**（支付宝账单前面有 4 行说明、微信 xlsx 有十几行）
+   *   ⇒ 旧逻辑只看 rows[0]，于是支付宝账单被判成 'unknown'（虽然还能被后置的
+   *   findHeaderRow 救回来，但 format 字段是错的，排查时会误导）。
+   */
+  const headerIdx = findHeaderRow(rows);
+  if (headerIdx < 0) return 'unknown';
+  const head = rows[headerIdx].map((h) => String(h || '').trim().toLowerCase());
   if (APP_CSV_HEADER_LOWER.every((h) => head.includes(h))) return 'app-csv';
-  const hitAliases = Object.values(BILL_ALIASES).some((names) => names.some((n) => head.includes(n.toLowerCase())));
-  const hasAmount = head.some((h) => BILL_ALIASES.amount.includes(h));
-  const hasDate = head.some((h) => BILL_ALIASES.date.includes(h));
-  if (hitAliases && hasAmount && hasDate) return 'bill-csv';
+  const hasAmount = hasAlias(head, BILL_ALIASES.amount);
+  const hasSplit = hasAlias(head, BILL_ALIASES.amountIn) || hasAlias(head, BILL_ALIASES.amountOut);
+  if (hasAlias(head, BILL_ALIASES.date) && (hasAmount || hasSplit)) return 'bill-csv';
   return 'unknown';
 }
 
@@ -379,6 +442,36 @@ function pickColumn(head: string[], aliases: string[]): number {
     if (idx >= 0) return idx;
   }
   return -1;
+}
+
+/** 这个值像不像一个收支方向（含转账/不计收支这类中性词） */
+function looksLikeDirectionValue(raw: string): boolean {
+  const s = String(raw == null ? '' : raw).trim();
+  if (!s || isPlaceholderCell(s)) return false;
+  if (KIND_NEUTRAL_PATTERN.test(s)) return true;
+  if (matchExactLedgerKind(s)) return true;
+  return KIND_EXPENSE_PATTERN.test(s) || KIND_INCOME_PATTERN.test(s);
+}
+
+/**
+ * 选「收/支」列（2026-12-10 分两档，见 KIND_ALIASES_STRONG 的注释）。
+ * @param allowWeak 没有分列金额时才允许用「类型」这类泛表头 —— 银行流水里的
+ *   「交易类型」是业务分类（消费/代发工资），拿它当方向会整行判错。
+ */
+function pickDirectionColumn(head: string[], body: string[][], allowWeak: boolean): number {
+  const strong = pickColumn(head, KIND_ALIASES_STRONG);
+  if (strong >= 0) return strong;
+  if (!allowWeak) return -1;
+  const weak = pickColumn(head, KIND_ALIASES_WEAK);
+  if (weak < 0) return weak;
+  // 抽样看这一列到底是不是方向词；不是就当作「没有方向列」，交给金额符号/分列判断
+  const sample = body
+    .slice(0, 40)
+    .map((r) => String(r[weak] == null ? '' : r[weak]).trim())
+    .filter((v) => v !== '');
+  if (!sample.length) return -1;
+  const hits = sample.filter(looksLikeDirectionValue).length;
+  return hits / sample.length >= 0.6 ? weak : -1;
 }
 
 /** 统一的条目装配：id 用「导入」前缀 + 序号（不与本机 id 冲突），createdAt 用传入的 now */
@@ -587,18 +680,32 @@ export function parseLedgerImport(
       return result;
     }
     const head = (csvRows[headerIdx] || []).map((h) => String(h || '').trim().toLowerCase());
+    /**
+     * ★ 2026-12-10：账单 CSV 与 xlsx **共用同一条解析路径**（parseBillRows）。
+     *   改前两份实现各写一遍列识别与方向判定 ⇒ 支付宝账单能导、微信 xlsx 能导，
+     *   但两边的修法会漂移（例如微信的「商品」列从未被映射成备注）。
+     *   本机导出的 CSV（app-csv）走另一条路：它带 categoryId / kind / externalId，语义不同。
+     */
+    const isApp = format === 'app-csv' || APP_CSV_HEADER_LOWER.every((h) => head.includes(h));
+    if (!isApp) {
+      // 2026-12-10：format 要如实写回来 —— 旧版账单 CSV 走完解析后 format 仍是 'unknown'，
+      //   排查「这份文件到底被认成什么」时会误导。
+      result.format = 'bill-csv';
+      parseBillRows(csvRows, headerIdx, result, categories, now);
+      dedupeEntries(result, existing);
+      return result;
+    }
     const body = csvRows.slice(headerIdx + 1).filter((r) => r.some((c) => String(c || '').trim() !== ''));
     result.total = body.length;
-    const isApp = format === 'app-csv';
-    const colDate = isApp ? head.indexOf('date') : pickColumn(head, BILL_ALIASES.date);
-    const colAmount = isApp ? head.indexOf('amount') : pickColumn(head, BILL_ALIASES.amount);
-    const colKind = isApp ? head.indexOf('kind') : pickColumn(head, BILL_ALIASES.kind);
-    const colCat = isApp ? head.indexOf('categoryid') : pickColumn(head, BILL_ALIASES.category);
-    const colCatName = isApp ? head.indexOf('categoryname') : -1;
-    const colNote = isApp ? head.indexOf('note') : pickColumn(head, BILL_ALIASES.note);
+    const colDate = head.indexOf('date');
+    const colAmount = head.indexOf('amount');
+    const colKind = head.indexOf('kind');
+    const colCat = head.indexOf('categoryid');
+    const colCatName = head.indexOf('categoryname');
+    const colNote = head.indexOf('note');
     // 2026-11-29（P0-B）：本机导出的 CSV 现在**带 externalId 列** ⇒ 导入时能拿到交易号（去重首选键）。
     //   ⚠ 只在**列存在**时取；老版本导出的 CSV 没有这一列 ⇒ colExtId = -1，退回「同日同额+备注」去重。
-    const colExtId = isApp ? head.indexOf('externalid') : pickColumn(head, BILL_ALIASES.externalId);
+    const colExtId = head.indexOf('externalid');
     const cell = (row: string[], idx: number) => (idx >= 0 ? String(row[idx] == null ? '' : row[idx]).trim() : '');
 
     body.forEach((row, i) => {
@@ -637,8 +744,8 @@ export function parseLedgerImport(
       const amount = Math.abs(rawAmount);
       // 2026-11-29（P1-7）：本机导出的 CSV 同时带 categoryId 与 categoryName ⇒ 先按 id 精确命中，
       //   命中不了再按名字（分类改名后重导仍能对上）。
-      const catIdCell = isApp ? cell(row, colCat) : '';
-      const catName = isApp ? cell(row, colCatName) || cell(row, colCat) : cell(row, colCat);
+      const catIdCell = cell(row, colCat);
+      const catName = cell(row, colCatName) || cell(row, colCat);
       const resolved = resolveLedgerCategoryId(catName, kind, categories, catIdCell);
       if (!resolved.matched && catName && !result.unknownCategories.includes(catName)) {
         result.unknownCategories.push(catName);
@@ -692,9 +799,9 @@ function hasAlias(head: string[], aliases: string[]): boolean {
 }
 
 /**
- * 定位表头行（2026-11-27）：微信账单的 xlsx 前面有十几行「导出说明 / 统计说明」，
- * 表头不在第 1 行 ⇒ 必须在前 60 行里找到那一行。
- * 判据：同一行里同时命中「日期/交易时间」与「金额」两列（或整行就是本机导出的表头）。
+ * 定位表头行（2026-11-27；2026-12-10 补银行流水）：微信账单的 xlsx 前面有十几行
+ * 「导出说明 / 统计说明」，支付宝账单前面有 4 行说明 ⇒ 表头不在第 1 行。
+ * 判据：同一行里同时命中「日期/交易日」与（「金额」**或** 收入/支出分列）三选一。
  * 找不到返回 -1（调用方据此整批拒收，**不猜**）。
  */
 export function findHeaderRow(rows: string[][]): number {
@@ -703,7 +810,10 @@ export function findHeaderRow(rows: string[][]): number {
     const head = (rows[i] || []).map((h) => String(h || '').trim().toLowerCase());
     if (!head.length) continue;
     if (APP_CSV_HEADER_LOWER.every((h) => head.includes(h))) return i;
-    if (hasAlias(head, BILL_ALIASES.date) && hasAlias(head, BILL_ALIASES.amount)) return i;
+    if (!hasAlias(head, BILL_ALIASES.date)) continue;
+    if (hasAlias(head, BILL_ALIASES.amount)) return i;
+    // 银行流水：收入、支出分两列，没有单一「金额」列
+    if (hasAlias(head, BILL_ALIASES.amountIn) || hasAlias(head, BILL_ALIASES.amountOut)) return i;
   }
   return -1;
 }
@@ -721,48 +831,169 @@ function parseBillRows(
   result.total = body.length;
   const colDate = pickColumn(head, BILL_ALIASES.date);
   const colAmount = pickColumn(head, BILL_ALIASES.amount);
-  const colKind = pickColumn(head, BILL_ALIASES.kind);
+  const colIn = pickColumn(head, BILL_ALIASES.amountIn);
+  const colOut = pickColumn(head, BILL_ALIASES.amountOut);
+  /** 分列金额：没有单一「金额」列、但有收入/支出（借方/贷方）两列之一 ⇒ 走分列判定 */
+  const useSplit = colAmount < 0 && (colIn >= 0 || colOut >= 0);
+  const colKind = pickDirectionColumn(head, body, !useSplit);
+  const colType = pickColumn(head, BILL_ALIASES.tradeType);
   const colCat = pickColumn(head, BILL_ALIASES.category);
   const colNote = pickColumn(head, BILL_ALIASES.note);
+  const colParty = pickColumn(head, BILL_ALIASES.counterparty);
   const colExtId = pickColumn(head, BILL_ALIASES.externalId);
   const cell = (row: string[], idx: number) => (idx >= 0 ? String(row[idx] == null ? '' : row[idx]).trim() : '');
 
-  body.forEach((row, i) => {
+  body.forEach((raw, i) => {
     const rowNo = headerIdx + i + 2;
+    // 全空行：CSV 末尾常见，既不是数据也不是错误（不计数、不报）
+    if (!raw.some((c) => String(c == null ? '' : c).trim() !== '')) return;
+    // 分隔线 / 汇总行（支付宝账单末尾的 `-----`、`共 N 笔记录`）⇒ 归入「非数据行」
+    if (isNonDataRow(raw.map((c) => String(c == null ? '' : c).trim()))) {
+      result.skipped.push({ row: rowNo, detail: '非数据行（分隔线 / 汇总行），已忽略' });
+      return;
+    }
+    /**
+     * 列数必须与表头一致 —— **不做「补齐/截断」**。
+     *   少一列可能意味着数据整体左移（A 列的值被当成 B 列），多一列同理：
+     *   最典型的是金额里带千分位逗号却没加引号（`1,299.00` 会被切成两格）。
+     *   猜着对齐会把错值写进账本，所以一律拒收这一行，并把行号与列数报出来。
+     */
+    const row = raw.map((c) => String(c == null ? '' : c).trim());
     if (row.length !== head.length) {
-      result.rejected.push({ row: rowNo, reason: 'structure', detail: `列数与表头不一致（表头 ${head.length} 列，本行 ${row.length} 列）` });
+      result.rejected.push({
+        row: rowNo,
+        reason: 'structure',
+        detail: `列数与表头不一致（表头 ${head.length} 列，本行 ${row.length} 列）—— 常见原因：金额里的千分位逗号没加引号，或该行多/少了一个逗号`
+      });
       return;
     }
-    const date = normalizeLedgerDate(cell(row, colDate));
+
+    const dateRaw = cell(row, colDate);
+    const date = normalizeLedgerDate(dateRaw);
     if (!date) {
-      result.rejected.push({ row: rowNo, reason: 'semantic', detail: '日期认不出或不是真实日期' });
+      result.rejected.push({
+        row: rowNo,
+        reason: 'semantic',
+        detail: dateRaw ? `日期「${dateRaw.slice(0, 24)}」认不出（需要年月日）` : '日期是空的'
+      });
       return;
     }
-    const rawAmount = normalizeLedgerAmount(cell(row, colAmount));
-    if (rawAmount == null) {
-      result.rejected.push({ row: rowNo, reason: 'semantic', detail: '金额不是数字' });
-      return;
+
+    /* ---------------- 金额与方向 ---------------- */
+    const kindRaw = cell(row, colKind);
+    let amount = 0;
+    let kind: LedgerKind | null = null;
+    let inferred = false;
+
+    if (useSplit) {
+      // 银行流水：收入列有值 = 收入；支出列有值 = 支出
+      const inRaw = cell(row, colIn);
+      const outRaw = cell(row, colOut);
+      const inAmt = inRaw ? normalizeLedgerAmount(inRaw) : null;
+      const outAmt = outRaw ? normalizeLedgerAmount(outRaw) : null;
+      const hasIn = inAmt != null && inAmt !== 0;
+      const hasOut = outAmt != null && outAmt !== 0;
+      if (hasIn && hasOut) {
+        result.rejected.push({
+          row: rowNo,
+          reason: 'semantic',
+          detail: `收入与支出两列同时有金额（收入 ${inRaw} / 支出 ${outRaw}），看不出方向`
+        });
+        return;
+      }
+      if (!hasIn && !hasOut) {
+        result.rejected.push({
+          row: rowNo,
+          reason: 'semantic',
+          detail: `收入与支出两列都没有金额（收入「${inRaw}」支出「${outRaw}」）`
+        });
+        return;
+      }
+      kind = hasIn ? 'income' : 'expense';
+      amount = Math.abs((hasIn ? inAmt : outAmt) as number);
+      // 表里另有明确的「收/支 / 借贷标志」列时，必须与金额列一致，否则不猜
+      if (!isPlaceholderCell(kindRaw)) {
+        const decided = decideLedgerDirection(kindRaw, kind === 'income' ? amount : -amount);
+        if (decided.outcome === 'neutral') {
+          result.skipped.push({ row: rowNo, detail: decided.detail });
+          return;
+        }
+        if (decided.outcome === 'unknown') {
+          result.rejected.push({ row: rowNo, reason: 'semantic', detail: decided.detail });
+          return;
+        }
+        if (decided.kind !== kind) {
+          result.rejected.push({
+            row: rowNo,
+            reason: 'semantic',
+            detail: `方向列写「${kindRaw}」但金额落在「${kind === 'income' ? '收入' : '支出'}」列，两者矛盾`
+          });
+          return;
+        }
+      }
+    } else {
+      const amountRaw = cell(row, colAmount);
+      const rawAmount = normalizeLedgerAmount(amountRaw);
+      if (rawAmount == null) {
+        result.rejected.push({
+          row: rowNo,
+          reason: 'semantic',
+          detail: amountRaw ? `金额「${amountRaw.slice(0, 24)}」不是数字` : '金额是空的'
+        });
+        return;
+      }
+      /**
+       * ★ 2026-12-10：微信账单里「收/支」是 `/`（零钱提现、充值这类的占位符）。
+       *   旧逻辑把它当「认不出的方向值」⇒ 整行拒收并报错，用户只看到一句看不懂的提示。
+       *   现在：先看「交易类型」是不是提现/充值/还款这类**不计收支**的交易 ⇒ 整行跳过；
+       *   否则仍然拒收（宁可少收一行，也不把方向猜成收入）。
+       */
+      if (isPlaceholderCell(kindRaw) && kindRaw) {
+        const typeRaw = cell(row, colType);
+        if (typeRaw && NEUTRAL_TRADE_TYPE_PATTERN.test(typeRaw)) {
+          result.skipped.push({ row: rowNo, detail: `「${typeRaw}」不计收支（方向列是「${kindRaw}」）` });
+          return;
+        }
+        result.rejected.push({
+          row: rowNo,
+          reason: 'semantic',
+          detail: `方向列是「${kindRaw}」，且交易类型「${typeRaw || '空'}」看不出是转账类，未导入`
+        });
+        return;
+      }
+      const decision = decideLedgerDirection(kindRaw, rawAmount);
+      if (decision.outcome === 'neutral') {
+        result.skipped.push({ row: rowNo, detail: decision.detail });
+        return;
+      }
+      if (decision.outcome === 'unknown') {
+        result.rejected.push({ row: rowNo, reason: 'semantic', detail: decision.detail });
+        return;
+      }
+      kind = decision.kind;
+      amount = Math.abs(rawAmount);
+      inferred = decision.outcome === 'inferred';
     }
-    // 方向：与 CSV 同一套判定（P0-A：写明就用写明的；不计收支跳过；没写按符号推；认不出拒收）
-    const decision = decideLedgerDirection(cell(row, colKind), rawAmount);
-    if (decision.outcome === 'neutral') {
-      result.skipped.push({ row: rowNo, detail: decision.detail });
-      return;
-    }
-    if (decision.outcome === 'unknown') {
-      result.rejected.push({ row: rowNo, reason: 'semantic', detail: decision.detail });
-      return;
-    }
-    const kind = decision.kind;
-    const resolved = resolveLedgerCategoryId(cell(row, colCat), kind, categories);
+
+    /* ---------------- 分类与备注 ---------------- */
     const catName = cell(row, colCat);
+    const resolved = resolveLedgerCategoryId(catName, kind, categories);
     if (!resolved.matched && catName && !result.unknownCategories.includes(catName)) {
       result.unknownCategories.push(catName);
     }
-    const note = cell(row, colNote).slice(0, 100);
+    /**
+     * 备注（2026-12-10）：账单里最有信息量的是「交易对方 + 商品」。
+     *   改前：微信账单的备注列是 `/` ⇒ 每条笔记的备注都是 "/"（商品列从未被读），
+     *   而备注又要参与去重键 ⇒ 账目看得见但完全分不清是哪笔。
+     *   现在：交易对方 · 商品/说明（去掉 `/`、`-` 这类占位符），没有对方就只用商品。
+     */
+    const noteCell = isPlaceholderCell(cell(row, colNote)) ? '' : cell(row, colNote);
+    const partyCell =
+      colParty >= 0 && colParty !== colNote && !isPlaceholderCell(cell(row, colParty)) ? cell(row, colParty) : '';
+    const note = [partyCell, noteCell].filter(Boolean).join(' · ').slice(0, 100);
     const externalId = cell(row, colExtId).slice(0, 64);
-    const entry = buildEntry(kind, resolved.id, date, Math.abs(rawAmount), note, i, now, externalId);
-    if (decision.outcome === 'inferred') result.inferredEntryIds.push(entry.id);
+    const entry = buildEntry(kind, resolved.id, date, amount, note, i, now, externalId);
+    if (inferred) result.inferredEntryIds.push(entry.id);
     result.entries.push(entry);
   });
 }

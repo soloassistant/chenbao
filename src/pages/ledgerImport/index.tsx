@@ -1,20 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text, Textarea, Input, Button, ScrollView } from '@tarojs/components';
+import { View, Text, Textarea, Button, ScrollView } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import classnames from 'classnames';
 import { useT } from '@/store/language';
 import { brandVars, themeModeClass, useThemeMode, useThemeStore } from '@/store/theme';
 import { apiLedgerAdd, apiLedgerAddCategory, apiLedgerCategories, apiLedgerEntries, apiLedgerInit, type LedgerAddPayload } from '@/services/api';
 import { parseLedgerImport, type LedgerImportResult } from '@/utils/ledgerImport';
+import { currentMonthStr } from '@/utils/ledgerAggregate';
 import { disabledAttr } from '@/utils/buttonDisabled';
 import type { LedgerCategory, LedgerEntry } from '@/types';
-import {
-  grantLedgerSource,
-  listLedgerSources,
-  listSourcesWithoutProvider,
-  revokeLedgerSource,
-  type LedgerAuthSource
-} from '@/utils/ledgerAuth';
 import styles from './index.module.scss';
 
 const isWeapp = process.env.TARO_ENV === 'weapp';
@@ -129,15 +123,20 @@ function categoryNameOf(id: string, cats: LedgerCategory[], result: LedgerImport
 }
 
 /**
- * 记账导入 + 数据来源授权（2026-11-27）。
+ * 记账导入页（2026-11-27；2026-12-10 重做「数据来源」这一段）。
  *
- * 两条路（用户诉求：「记账可不可以导入或者由用户授权数据」）：
- *  · **导入**：本机导出的 JSON/CSV（换设备、备份恢复）或带常见表头的账单 CSV（支付宝/微信等）。
- *    判定在 utils/ledgerImport.ts（纯函数）⇒ 页面只负责「选文件 → 预览 → 确认」。
- *  · **授权**：用户授权某个数据来源后，本机记住（设备级、不上云、可撤回）；
- *    远程自动拉取需要第三方账单服务的资质与密钥 ⇒ 没有就**如实说不可用**（不假装已开通）。
+ * 只有**一条**真实可用的路：把账单文件交给本机解析。
+ *   · 支付宝导出的 CSV（GBK + 前置说明行）→ utils/ledgerImport.ts 判编码、找表头；
+ *   · 微信支付导出的 xlsx（前置十几行说明）→ utils/ledgerImport/xlsx.ts 只读第一张表；
+ *   · 银行流水 CSV / Excel（收入、支出分两列）→ 同一套列识别。
+ *   文件只在本机解析，不上传、不出网。
  *
- * 数据流向：**文件只在本机解析**，不上传、不出网（导入记录与授权记录都不进云同步）。
+ * ★ 2026-12-10 删掉了原来的「数据来源授权」区块。原因（诊断证据）：
+ *   那个「授权」按钮**不连任何平台**（点击后实测 0 个网络请求），只是把用户手填的一行字
+ *   存进设备本地存储 `mb_ledger_sources`，然后弹「已授权「支付宝账单」」。
+ *   支付宝 / 微信支付 / 银行都没有对个人开发者开放的「账单授权拉取」接口
+ *   （只有面向商户的账单接口，要商户资质与密钥），所以这个入口**永远走不通**，
+ *   而它还会让用户以为自己已经授权成功。现在改成如实说明「文件从哪导出」。
  */
 function LedgerImportPage() {
   const t = useT();
@@ -149,15 +148,13 @@ function LedgerImportPage() {
   /** 选中的文件字节（走 xlsx / GBK 判定） */
   const [fileBytes, setFileBytes] = useState<Uint8Array | null>(null);
   const [fileName, setFileName] = useState('');
-  const [sources, setSources] = useState<LedgerAuthSource[]>([]);
-  const [sourceName, setSourceName] = useState('');
+  /** 「账单文件从哪导出」的步骤默认收起（三段步骤太长，且多数时候用户只需要选文件） */
+  const [guideOpen, setGuideOpen] = useState(false);
 
   /** 读本机账目与分类（api 层返回 Promise ⇒ 必须 await） */
   const reload = useCallback(async () => {
     apiLedgerInit();
-    // 分类与条目在预览时另行读取；这里只需要刷新"已授权来源"列表
     await Promise.all([apiLedgerCategories(), apiLedgerEntries()]);
-    setSources(listLedgerSources());
   }, []);
 
   useEffect(() => {
@@ -172,10 +169,10 @@ function LedgerImportPage() {
     [t]
   );
 
-    const applyFile = useCallback((name: string, bytes: Uint8Array) => {
-      setFileName(name);
-      setFileBytes(bytes);
-    }, []);
+  const applyFile = useCallback((name: string, bytes: Uint8Array) => {
+    setFileName(name);
+    setFileBytes(bytes);
+  }, []);
 
   /** 选文件：小程序走会话文件，H5 走真实 <input type="file">（照题库导入页的同一范式）
    *  读的是**字节**而不是字符串：微信账单是 .xlsx（zip），支付宝账单是 GBK 编码的 CSV
@@ -219,12 +216,12 @@ function LedgerImportPage() {
       const [cats, list] = await Promise.all([apiLedgerCategories(), apiLedgerEntries()]);
       const source: string | Uint8Array = fileBytes ?? pasteText;
       const result = parseLedgerImport(source, { categories: cats, existing: list });
-      setPhase({ kind: 'confirm', result, sourceName: fileName || sourceName, categories: cats });
+      setPhase({ kind: 'confirm', result, sourceName: fileName, categories: cats });
     } catch (err) {
       console.error('[LedgerImport] preview failed:', err);
       Taro.showToast({ title: t('ledgerImport.importFailed'), icon: 'none' });
     }
-  }, [fileBytes, fileName, pasteText, sourceName, t]);
+  }, [fileBytes, fileName, pasteText, t]);
 
   /**
    * 换设备/恢复备份：导出文件里**带回来的分类**本机可能还没有 ⇒ 先在本机建出来，
@@ -238,10 +235,11 @@ function LedgerImportPage() {
    *  ★ 2026-11-29 两处补齐：
    *   ① **「正在导入」阶段 + 进度**：改前没有这一步，页面像卡住了，用户不知道在做什么；
    *   ② **失败不再静默跳过**：改前 `if (ok) written += 1;` 之外什么都不做，
-   *      部分失败被吞、done 阶段只报成功数。现在逐条记账并报「成功 N / 失败 M」。 */
+   *      部分失败被吞、done 阶段只报成功数。现在逐条记账并报「成功 N / 失败 M」。
+   */
   const confirmImport = useCallback(async () => {
     if (phase.kind !== 'confirm') return;
-    const { result, sourceName: srcName, categories: cats } = phase;
+    const { result, categories: cats } = phase;
     // ★ 2026-11-29（P1-1）：先把导出里带回来、本机还没有的分类建出来，
     //   再把条目上的「导出 id」换成「本机 id」—— 否则这些条目写不进去（分类不存在会被 addEntry 拒）。
     const idMap = await ensureImportedCategories(result.missingCategories, cats, apiLedgerAddCategory);
@@ -276,9 +274,6 @@ function LedgerImportPage() {
       }
       setPhase({ kind: 'importing', done: i + 1, total });
     }
-    // 授权：把这次来源记下来（设备级、不上云、可撤回）
-    const name = (srcName || '').trim();
-    if (name) grantLedgerSource(name, 'file', t('ledgerImport.sourceDesc'));
     await reload();
     setPhase({ kind: 'done', imported: written, failed });
     // 有失败时**不报成功**（否则「成功 N 条」在吞掉 M 条失败）
@@ -325,20 +320,6 @@ function LedgerImportPage() {
     setPhase({ kind: 'done', imported: phase.imported + written, failed });
   }, [phase, reload, t]);
 
-  const handleGrant = useCallback(() => {
-    const name = sourceName.trim();
-    if (!name) return;
-    grantLedgerSource(name, 'file', t('ledgerImport.sourceDesc'));
-    setSources(listLedgerSources());
-    setSourceName('');
-    Taro.showToast({ title: t('ledgerImport.granted', { name }), icon: 'success' });
-  }, [sourceName, t]);
-
-  const handleRevoke = useCallback((id: string) => {
-    revokeLedgerSource(id);
-    setSources(listLedgerSources());
-  }, []);
-
   const handleBack = useCallback(() => {
     const pages = Taro.getCurrentPages();
     if (pages.length > 1) {
@@ -348,8 +329,19 @@ function LedgerImportPage() {
     Taro.reLaunch({ url: '/pages/ledger/index' });
   }, []);
 
-  const pendingRemote = listSourcesWithoutProvider();
   const hasContent = fileBytes ? fileBytes.length > 0 : !!pasteText.trim();
+
+  /**
+   * 这批账目落在哪几个月（2026-12-10）。
+   * 为什么要说：记账页**按自然月显示本月**，导入上个月的账单后本月列表不会多出条目 ——
+   * 用户很容易以为「没导进来」。这里提前如实告诉他是哪个月、本月看不看得到。
+   */
+  const batchMonths =
+    phase.kind === 'confirm'
+      ? Array.from(new Set(phase.result.entries.map((e) => e.date.slice(0, 7)))).sort()
+      : [];
+  const batchOutsideThisMonth =
+    batchMonths.length > 0 && !batchMonths.includes(currentMonthStr());
 
   return (
     <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>
@@ -361,6 +353,21 @@ function LedgerImportPage() {
       <Text className={styles.title}>{t('ledgerImport.title')}</Text>
       <Text className={styles.intro}>{t('ledgerImport.intro')}</Text>
 
+      {/* 账单文件从哪导出：默认收起（三步说明太长，首屏只放一行入口） */}
+      <Text className={styles.guideToggle} onClick={() => setGuideOpen((v) => !v)}>
+        {guideOpen ? t('ledgerImport.guideClose') : t('ledgerImport.guideOpen')}
+      </Text>
+      {guideOpen ? (
+        <View className={styles.guideBlock}>
+          <Text className={styles.guideLine}>{t('ledgerImport.guideAlipay')}</Text>
+          <Text className={styles.guideLine}>{t('ledgerImport.guideWechat')}</Text>
+          <Text className={styles.guideLine}>{t('ledgerImport.guideBank')}</Text>
+          <Text className={styles.warnLine}>{t('ledgerImport.guideNoAuth')}</Text>
+        </View>
+      ) : null}
+      <Text className={styles.intro}>{t('ledgerImport.formats')}</Text>
+      <Text className={styles.intro}>{t('ledgerImport.categoryHint')}</Text>
+
       {phase.kind === 'input' ? (
         <View>
           <View className={styles.fileRow}>
@@ -369,16 +376,16 @@ function LedgerImportPage() {
             </Button>
             {fileName ? <Text className={styles.fileName}>{fileName}</Text> : null}
           </View>
-            <Textarea
-              className={styles.textarea}
-              value={pasteText}
-              maxlength={-1}
-              placeholder={t('ledgerImport.pastePlaceholder')}
-              onInput={(e) => setPasteText(e.detail.value)}
-            />
-            <Button className={styles.primaryBtn} disabled={disabledAttr(!hasContent)} onClick={() => void preview()}>
-              {t('ledgerImport.preview')}
-            </Button>
+          <Textarea
+            className={styles.textarea}
+            value={pasteText}
+            maxlength={-1}
+            placeholder={t('ledgerImport.pastePlaceholder')}
+            onInput={(e) => setPasteText(e.detail.value)}
+          />
+          <Button className={styles.primaryBtn} disabled={disabledAttr(!hasContent)} onClick={() => void preview()}>
+            {t('ledgerImport.preview')}
+          </Button>
         </View>
       ) : null}
 
@@ -388,20 +395,28 @@ function LedgerImportPage() {
           <Text className={styles.statLine}>
             {t('ledgerImport.willImport', { n: String(phase.result.entries.length) })}
           </Text>
+          {batchMonths.length > 0 ? (
+            <Text className={styles.statLine}>
+              {t('ledgerImport.batchMonths', { months: batchMonths.join('、') })}
+            </Text>
+          ) : null}
+          {batchOutsideThisMonth ? (
+            <Text className={styles.warnLine}>{t('ledgerImport.batchOutsideMonth')}</Text>
+          ) : null}
           {phase.result.duplicates > 0 ? (
             <Text className={styles.statLine}>
               {t('ledgerImport.skippedDup', { n: String(phase.result.duplicates) })}
             </Text>
           ) : null}
-          {phase.result.rejected.length > 0 ? (
-            <Text className={styles.statLine}>
-              {t('ledgerImport.rejectedCount', { n: String(phase.result.rejected.length) })}
-            </Text>
-          ) : null}
-          {/* 「不计收支 / 转账」：跳过不是拒收 —— 但必须让用户看见有多少行没进来 */}
+          {/* 「不计收支 / 转账 / 分隔汇总行」：跳过不是拒收 —— 但必须逐行让用户看见 */}
           {phase.result.skipped.length > 0 ? (
             <Text className={styles.statLine}>
-              {`${phase.result.skipped.length} 行不计收支/转账，已跳过（不记入任何方向）`}
+              {t('ledgerImport.skippedTitle', { n: String(phase.result.skipped.length) })}
+            </Text>
+          ) : null}
+          {phase.result.rejected.length > 0 ? (
+            <Text className={styles.warnLine}>
+              {t('ledgerImport.rejectedTitle', { n: String(phase.result.rejected.length) })}
             </Text>
           ) : null}
           {phase.result.unknownCategories.length > 0 ? (
@@ -412,9 +427,10 @@ function LedgerImportPage() {
           {/* 换设备/恢复备份：导出带回来的分类本机还没有 ⇒ 导入时会先建出来 */}
           {phase.result.missingCategories.length > 0 ? (
             <Text className={styles.warnLine}>
-              {`将新建 ${phase.result.missingCategories.length} 个分类：${phase.result.missingCategories
-                .map((c) => c.name)
-                .join('、')}`}
+              {t('ledgerImport.missingCats', {
+                n: String(phase.result.missingCategories.length),
+                names: phase.result.missingCategories.map((c) => c.name).join('、')
+              })}
             </Text>
           ) : null}
           {/*
@@ -428,24 +444,40 @@ function LedgerImportPage() {
           {phase.result.entries.length > 0 ? (
             <View>
               <Text className={styles.statLine}>
-                {`将写入的条目（前 ${Math.min(LEDGER_PREVIEW_LIMIT, phase.result.entries.length)} 条 / 共 ${phase.result.entries.length} 条）`}
+                {t('ledgerImport.previewRows', {
+                  shown: String(Math.min(LEDGER_PREVIEW_LIMIT, phase.result.entries.length)),
+                  n: String(phase.result.entries.length)
+                })}
               </Text>
               <ScrollView className={styles.rejectList} scrollY>
                 {buildLedgerPreviewRows(phase.result, phase.categories).map((row) => (
                   <Text key={row.key} className={styles.statLine}>
                     {`${row.date} · ${row.kindText} · ${row.amountText} · ${row.categoryName}${
-                      row.inferred ? ' · 方向由推断得出' : ''
+                      row.inferred ? ` · ${t('ledgerImport.inferredMark')}` : ''
                     }`}
                   </Text>
                 ))}
               </ScrollView>
             </View>
           ) : null}
+          {/*
+            ★ 2026-12-10：**无法识别的行必须逐行说明原因**（旧版只给数量，用户不知道哪一行坏了）。
+            行号 + 具体原因（含出错的值）都能对上原始文件，用户能自己回去改。
+          */}
           {phase.result.rejected.length > 0 ? (
             <ScrollView className={styles.rejectList} scrollY>
-              {phase.result.rejected.slice(0, 20).map((r, i) => (
+              {phase.result.rejected.slice(0, 50).map((r, i) => (
                 <Text key={`${r.row}-${i}`} className={styles.rejectLine}>
-                  {r.row} · {r.detail}
+                  {t('ledgerImport.rejectLine', { row: String(r.row), detail: r.detail })}
+                </Text>
+              ))}
+            </ScrollView>
+          ) : null}
+          {phase.result.skipped.length > 0 ? (
+            <ScrollView className={styles.rejectList} scrollY>
+              {phase.result.skipped.slice(0, 50).map((s, i) => (
+                <Text key={`${s.row}-${i}`} className={styles.rejectLine}>
+                  {t('ledgerImport.rejectLine', { row: String(s.row), detail: s.detail })}
                 </Text>
               ))}
             </ScrollView>
@@ -487,7 +519,7 @@ function LedgerImportPage() {
                 {t('ledgerImport.failedTitle', { n: String(phase.failed.length) })}
               </Text>
               <ScrollView className={styles.rejectList} scrollY>
-                {phase.failed.slice(0, 20).map((f, i) => (
+                {phase.failed.slice(0, 50).map((f, i) => (
                   <Text key={`${f.row}-${i}`} className={styles.rejectLine}>
                     {t('ledgerImport.failedLine', { row: String(f.row), note: f.note })}
                   </Text>
@@ -503,44 +535,6 @@ function LedgerImportPage() {
           </Button>
         </View>
       ) : null}
-
-      {/* 数据来源授权 */}
-      <View className={styles.sourceBlock}>
-        <Text className={styles.previewTitle}>{t('ledgerImport.sourceTitle')}</Text>
-        <Text className={styles.intro}>{t('ledgerImport.sourceDesc')}</Text>
-        {sources.length === 0 ? <Text className={styles.statLine}>{t('ledgerImport.noSources')}</Text> : null}
-        {sources.map((s) => (
-          <View key={s.id} className={styles.sourceRow}>
-            <View className={styles.sourceMain}>
-              <Text className={styles.sourceName}>{s.name}</Text>
-              {s.revokedAt ? (
-                <Text className={styles.sourceMeta}>{t('ledgerImport.revoked')}</Text>
-              ) : null}
-            </View>
-            {s.revokedAt ? null : (
-              <Text className={styles.sourceAction} onClick={() => handleRevoke(s.id)}>
-                {t('ledgerImport.revoke')}
-              </Text>
-            )}
-          </View>
-        ))}
-        {pendingRemote.map((s) => (
-          <Text key={`pending-${s.id}`} className={styles.warnLine}>
-            {t('ledgerImport.remotePending', { name: s.name })}
-          </Text>
-        ))}
-        <View className={styles.fileRow}>
-          <Input
-            className={styles.sourceInput}
-            value={sourceName}
-            placeholder={t('ledgerImport.sourceName')}
-            onInput={(e) => setSourceName(e.detail.value)}
-          />
-          <Button className={styles.primaryBtn} disabled={disabledAttr(!sourceName.trim())} onClick={handleGrant}>
-            {t('ledgerImport.grant')}
-          </Button>
-        </View>
-      </View>
     </View>
   );
 }

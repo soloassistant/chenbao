@@ -203,6 +203,85 @@ const out = {
     const r = parseLedgerImport(csv, { categories, existing: [], now: NOW });
     return { count: r.entries.length, duplicates: r.duplicates };
   })(),
-  excelSerial: excelSerialToDate(45999)
+  excelSerial: excelSerialToDate(45999),
+  /* ---------------- 2026-12-10：真实账单形状（银行分列 / 微信占位符 / 支付宝前置说明） ---------------- */
+  // 银行流水：交易日 + 只含时刻的「交易时间」，收入、支出**分两列**
+  bankSplit: (() => {
+    const csv = [
+      '交易日,交易时间,收入,支出,余额,交易类型,交易备注',
+      '2026-11-02,09:31:00,,12.50,1234.50,快捷支付,早餐',
+      '2026-11-10,10:15:00,8000.00,,8966.50,代发工资,11月工资',
+      '2026-11-12,08:00:00,,1500.00,7466.50,转账汇款,房租'
+    ].join('\n');
+    const r = parseLedgerImport(csv, { categories, existing: [], now: NOW });
+    return {
+      count: r.entries.length,
+      rejected: r.rejected.length,
+      skipped: r.skipped.length,
+      dates: r.entries.map((e) => e.date).join('|'),
+      kinds: r.entries.map((e) => e.kind).join('|'),
+      amounts: r.entries.map((e) => e.amount).join('|'),
+      notes: r.entries.map((e) => e.note || '').join('|'),
+      inferred: r.inferredEntryIds.length
+    };
+  })(),
+  // 分列金额与「收/支」列互相矛盾 ⇒ 拒收（不猜哪边对）
+  bankContradiction: (() => {
+    const csv = ['交易日,收入,支出,收/支,交易备注', '2026-11-10,8000.00,,支出,工资'].join('\n');
+    const r = parseLedgerImport(csv, { categories, existing: [], now: NOW });
+    return { count: r.entries.length, rejected: r.rejected.length, detail: r.rejected[0] ? r.rejected[0].detail : '' };
+  })(),
+  // 微信账单：收/支 是「/」+ 交易类型是零钱提现 ⇒ 跳过（不计收支），不是拒收
+  wechatPlaceholder: (() => {
+    const csv = [
+      '交易时间,交易类型,交易对方,商品,收/支,金额(元),备注,交易单号',
+      '2026-11-06 10:00:00,零钱提现,招商银行(1234),/,/,¥500.00,/,4200000000202611060003',
+      '2026-11-01 08:20:11,商户消费,全家便利店,早餐,支出,¥9.50,/,4200000000202611010001'
+    ].join('\n');
+    const r = parseLedgerImport(csv, { categories, existing: [], now: NOW });
+    return {
+      count: r.entries.length,
+      rejected: r.rejected.length,
+      skipped: r.skipped.length,
+      note: r.entries[0] ? r.entries[0].note || '' : '',
+      amount: r.entries[0] ? r.entries[0].amount : null
+    };
+  })(),
+  // 「/」但交易类型看不出是转账类 ⇒ 拒收，并说清原因（不许静默丢掉）
+  wechatSlashUnknown: (() => {
+    const csv = ['交易时间,交易类型,交易对方,商品,收/支,金额(元)', '2026-11-01 08:20:11,商户消费,全家便利店,早餐,/,¥9.50'].join('\n');
+    const r = parseLedgerImport(csv, { categories, existing: [], now: NOW });
+    return { count: r.entries.length, rejected: r.rejected.length, detail: r.rejected[0] ? r.rejected[0].detail : '' };
+  })(),
+  // 支付宝账单：前置 4 行说明 + 末尾分隔线
+  alipayShape: (() => {
+    const csv = [
+      '支付宝交易记录明细查询',
+      '账号:[138****8888]',
+      '起始日期:[2026-11-01 00:00:00]    终止日期:[2026-11-30 23:59:59]',
+      '---------------------------------交易记录明细列表------------------------------------',
+      '交易号,商家订单号,交易创建时间,付款时间,最近修改时间,交易来源地,类型,交易对方,商品名称,金额（元）,收/支,交易状态,服务费（元）,成功退款（元）,备注,资金状态',
+      '2026110110000000000001,T1,2026-11-01 08:12:33,2026-11-01 08:12:40,2026-11-01 08:12:40,其他,即时到账交易,老王早餐铺,豆浆油条,12.50,支出,交易成功,0.00,0.00,,已支出',
+      '2026110510000000000003,,2026-11-05 09:00:00,2026-11-05 09:00:00,2026-11-05 09:00:00,其他,余额宝,余额宝,转入,500.00,不计收支,交易成功,0.00,0.00,,其他',
+      '------------------------------------------------------------------------------------'
+    ].join('\n');
+    const r = parseLedgerImport(csv, { categories, existing: [], now: NOW });
+    return {
+      format: r.format,
+      count: r.entries.length,
+      rejected: r.rejected.length,
+      skipped: r.skipped.length,
+      note: r.entries[0] ? r.entries[0].note || '' : '',
+      extId: r.entries[0] ? r.entries[0].externalId || '' : '',
+      skippedDetail: r.skipped.map((s) => s.detail).join('|')
+    };
+  })(),
+  // 重复导入（银行流水没有交易号）：靠「日期+方向+金额+分类+备注」去重
+  bankReimport: (() => {
+    const csv = ['交易日,收入,支出,交易备注', '2026-11-02,,-12.50,早餐', '2026-11-02,,12.50,晚餐'].join('\n');
+    const first = parseLedgerImport(csv, { categories, existing: [], now: NOW });
+    const again = parseLedgerImport(csv, { categories, existing: first.entries, now: NOW });
+    return { first: first.entries.length, again: again.entries.length, duplicates: again.duplicates };
+  })()
 };
 console.log(JSON.stringify(out));
