@@ -155,6 +155,13 @@ export const FLOW_EDGES: FlowEdge[] = [
   E('mine', 'assistant'),
   E('mine', 'notify'),
   E('mine', 'sport'),
+  // 2026-12-10（「我的」页与偏好设置归并）：mine → prefs 是本轮唯一新增的边。
+  //   改前：「我的」页既有设置项（推送偏好 / 未成年人模式 / AI 个性化 / 外观）又有
+  //   「偏好设置」入口 —— 同一个目的地在图上却只画了一条（prefs 的入边来自 library），
+  //   「我的」那行门是**代码里有、图里没有**。现在设置项全部搬进 prefs，「我的」只留
+  //   那一行门 ⇒ 这条边必须显式画出来：它是用户在「我的」页想到的下一步。
+  //   prefs 不是 tabBar 页，走 navigateTo（页内 handleOpenPrefs 就是这么写的）。
+  E('mine', 'prefs'),
   // 注：「我的」页不放「接下来」区块 —— verify:layout-pages 有「我的页总高 ≤1.8 屏」的 IA 约束
   //（2026-10 的 IA 瘦身成果不许回潮）⇒ 「我的」是入口聚合页（九宫格），再加一层是重复。
 

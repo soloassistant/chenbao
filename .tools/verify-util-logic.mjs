@@ -556,7 +556,9 @@ assert(
 
 assert(
   'I5 我的页/偏好页真的按端取这些键（键存在但页面不用 = 文案没生效）',
-  /process\.env\.TARO_ENV === 'weapp'[\s\S]{0,200}settings\.memoryPrivacyWeapp/.test(mineSrc) &&
+  // 2026-12-10：记忆管理区块搬入 pages/prefs，这条判据跟着换页 ——
+  // 它守的是「键写了要有人用」，不是「必须在某一页」，所以按新落点核对，断言不删。
+  /process\.env\.TARO_ENV === 'weapp'[\s\S]{0,200}settings\.memoryPrivacyWeapp/.test(prefsSrc) &&
     /process\.env\.TARO_ENV === 'weapp'[\s\S]{0,200}data\.localOnlyBody/.test(mineSrc) &&
     /process\.env\.TARO_ENV === 'weapp'[\s\S]{0,200}data\.vaultNote/.test(prefsSrc)
 );

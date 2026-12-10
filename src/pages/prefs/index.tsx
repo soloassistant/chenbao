@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Input, Picker, Switch, Button } from '@tarojs/components';
-import type { CommonEvent, PickerTimeProps } from '@tarojs/components';
+import type { CommonEvent, PickerTimeProps, PickerSelectorProps } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import classnames from 'classnames';
 import { useUserStore } from '@/store/user';
-import { brandVars, useThemeStore, useThemeMode, themeModeClass } from '@/store/theme';
-import { useT, useLanguageStore } from '@/store/language';
+import { brandVars, useThemeStore, useThemeMode, themeModeClass, THEME_PRESETS } from '@/store/theme';
+import type { ThemeMode } from '@/store/theme';
+import { useUiScaleStore, UI_SCALE_PRESETS } from '@/store/uiScale';
+import { useT, useLanguageStore, LANG_OPTIONS } from '@/store/language';
 import type { LangKey } from '@/store/language';
 import { disabledAttr } from '@/utils/buttonDisabled';
 import { hasKeyboard, requestHotkeyHelp, useEscapeKey } from '@/hooks/useHotkeys';
@@ -20,26 +22,44 @@ import { guardUserText } from '@/utils/userTextGuard';
 import { SYNC_KEYS, isKeyUnchangedSinceSync, reportSyncConflicts } from '@/services/cloudSync';
 import { planVaultImport, type VaultImportReportItem } from '@/utils/mergeItems';
 import { readWatchKeywords, saveWatchKeywords } from '@/utils/intelWatchStore';
-import { getHotspotPayload, resetHotspotCache } from '@/services/cloud';
+import { getHotspotPayload, resetHotspotCache, apiSavePrefs, apiGetPrefs } from '@/services/cloud';
 import { readDisabledSources, setSourceEnabled } from '@/utils/sourcePrefs';
 import SubPageHeader from '@/components/SubPageHeader';
+import { fromNow } from '@/utils/date';
+import { pressableProps } from '@/utils/a11y';
+import { getPersonalization, setPersonalization } from '@/utils/permission';
+import { clearMemory, deleteMemory, readMemory, setMemoryEnabled, truncateSummary } from '@/utils/memory';
+import type { MemoryItem, MemoryStore } from '@/utils/memory';
+import { clearBlockRules, listBlockRules, restoreBlockRule } from '@/utils/blocklist';
+import type { BlockDimension, BlockRule } from '@/utils/blocklist';
+import { readPrefs, updatePrefs, isInDnd } from '@/utils/prefs';
+import type { UserPrefs, PushFreq } from '@/utils/prefs';
 import { CITY_TEXT } from '../mine/feedbackText';
 import styles from '../mine/index.module.scss';
 
 /**
- * 偏好设置（2026-10-26 从「我的」页拆出）。
+ * 偏好设置（2026-10-26 从「我的」页拆出；2026-12-10 归并全部设置项）。
  *
- * 为什么拆：原「我的」页里这张通用设置卡高 366px（6 行），
+ * 为什么拆（2026-10-26）：原「我的」页里这张通用设置卡高 366px（6 行），
  * 加上订阅卡 526px，两块占了整页 1780px 的一半 —— 而它们都不是「打开 App 要看的东西」。
  * 拆出后「我的」页回到身份页，改设置这件事变成一次明确的进入。
  *
- * 界线：这里只放**会影响下次晨报长什么样**的偏好。
- *   · 放这里：称呼、推送时间、晨报提醒、所在城市、语速、音色；
- *   · 不放这里：主题/字号/语言（在外观区，即时生效可预览）、AI 个性化与推送开关
- *     （「我的」页折叠区，属低频配置）、账号与合规（法务，保留在最外侧）。
+ * 为什么再归并（2026-12-10）：拆页只搬了「通用设置卡」6 行，推送偏好 / 未成年人模式 /
+ * AI 个性化 / 外观**仍留在「我的」页**，于是同一页里既有设置项又有「偏好设置」入口 ——
+ * 用户看到的是一件事两个入口（同一页两套设置面）。本轮把「我的」页里**所有设置类交互**
+ * 搬到这里，「我的」只留一行「偏好设置」入口。
  *
- * ⚠️ 存储键与写入方式与「我的」页原实现完全一致（`user-settings` / `user-city` / TTS 偏好），
- *    否则老用户的设置会在升级后"丢一次"。拆页不改数据契约。
+ * 界线：这里放**会影响下一次打开长什么样 / 会改行为**的偏好。
+ *   · 放这里：称呼、推送时间、晨报提醒、所在城市、语速、音色、追踪关键词、资讯来源、
+ *     推送数量与免打扰/模块开关/周末设置、未成年人模式、AI 个性化（偏好标签/回复风格/
+ *     记忆/精选/个性化推荐/屏蔽清单）、外观（主题色/显示模式/界面大小/语言）、
+ *     快捷键、数据保险箱；
+ *   · 不放这里：账号与合规（改密/协议/注销/退出登录）、意见反馈、最近登录 ——
+ *     那些是**账号事实与法务入口**，不是偏好；它们留在「我的」（账号页）。
+ *
+ * ⚠️ 存储键与写入方式与「我的」页原实现完全一致（`user-settings` / `user-city` / TTS 偏好 /
+ *    `mb-prefs` / `ai-memory` / `mb_news_blocklist` / `mb_personalization`），
+ *    否则老用户的设置会在升级后"丢一次"。搬页不改数据契约。
  */
 const CUSTOM_SETTINGS_KEY = 'user-settings';
 
@@ -78,6 +98,73 @@ const TTS_VOICE_MODES: Array<{ id: TtsVoiceMode; labelKey: LangKey }> = [
 ];
 
 const isWeapp = process.env.TARO_ENV === 'weapp';
+const isH5 = process.env.TARO_ENV === 'h5';
+
+/* ==================================================================== */
+/* 2026-12-10 从「我的」页搬入的四组设置：常量与查表                     */
+/* 常量原样搬移（值、键名、默认值都不改），只改它们所在的文件。          */
+/* ==================================================================== */
+
+/** 危险操作确认按钮统一色值（设计文档第六章 B）—— 原在「我的」页，随删除类设置项一起搬入 */
+const DANGER_COLOR = '#E85D2A';
+
+const PREF_TAG_LABEL: Record<string, LangKey> = {
+  '科技': 'mine.prefTech',
+  '效率工具': 'mine.prefProductivity',
+  '财经': 'mine.prefFinance',
+  '健康': 'mine.prefHealth',
+  '科学': 'mine.prefScience',
+  '文化': 'mine.prefCulture',
+  '出行': 'mine.prefTravel',
+  '生活': 'mine.prefLife',
+  'AI': 'mine.prefAi'
+};
+
+const REPLY_STYLE_LABEL: Record<string, LangKey> = {
+  '简洁': 'mine.replyConcise',
+  '均衡': 'mine.replyBalanced',
+  '详细': 'mine.replyDetailed'
+};
+
+const UI_SCALE_LABEL: Record<string, LangKey> = {
+  small: 'mine.uiSizeSmall',
+  standard: 'mine.uiSizeStandard',
+  large: 'mine.uiSizeLarge',
+  xlarge: 'mine.uiSizeXlarge'
+};
+
+/** N-03 屏蔽维度文案（来源 / 话题标签，复用热点页同一组 key） */
+const BLOCK_DIMENSION_LABEL: Record<BlockDimension, LangKey> = {
+  source: 'library.blockSource',
+  tag: 'library.blockTag'
+};
+
+/** X3 推送数量三档 */
+const PUSH_FREQ_OPTIONS: Array<{ id: PushFreq; labelKey: LangKey }> = [
+  { id: 'low', labelKey: 'settings.pushFreqLow' },
+  { id: 'mid', labelKey: 'settings.pushFreqMid' },
+  { id: 'high', labelKey: 'settings.pushFreqHigh' }
+];
+
+/** X3 四个推送模块（顺序即展示顺序） */
+const PUSH_MODULES = ['weather', 'events', 'news', 'review'] as const;
+
+const PUSH_MODULE_LABEL: Record<(typeof PUSH_MODULES)[number], LangKey> = {
+  weather: 'settings.moduleWeather',
+  events: 'settings.moduleEvents',
+  news: 'settings.moduleNews',
+  review: 'settings.moduleReview'
+};
+
+const PREF_TAGS = ['科技', '效率工具', '财经', '健康', '出行', '生活', 'AI', '科学', '文化'];
+const REPLY_STYLES = ['简洁', '均衡', '详细'];
+
+/** 显示模式三档（跟随系统/浅色/深色） */
+const THEME_MODES: { id: ThemeMode; zh: string; en: string }[] = [
+  { id: 'system', zh: '跟随系统', en: 'System' },
+  { id: 'light', zh: '浅色', en: 'Light' },
+  { id: 'dark', zh: '深色', en: 'Dark' }
+];
 
 /** 导入报告里每种处置的展示标签（2026-11-29 G14）。
  *  ⚠️ 暂时写死中文：i18n 词典在 src/store/language.ts，**不在本次改动范围内**。
@@ -91,11 +178,12 @@ const VAULT_ACTION_LABEL: Record<VaultImportReportItem['action'], string> = {
 };
 
 function PrefsPage() {
-  const { resolved } = useThemeMode();
+  const { mode, resolved, setMode } = useThemeMode();
   const { profile, saveSettings } = useUserStore();
-  const { theme } = useThemeStore();
+  const { theme, setTheme } = useThemeStore();
+  const { id: scaleId, setScale } = useUiScaleStore();
   const t = useT();
-  const { lang } = useLanguageStore();
+  const { lang, setLang } = useLanguageStore();
 
   const [nickname, setNickname] = useState('');
   // 2026-11-19：昵称 Input 改为「值就绪后再挂载」。
@@ -116,6 +204,21 @@ function PrefsPage() {
   const [cityDraft, setCityDraft] = useState('');
   const [cityChecking, setCityChecking] = useState(false);
 
+  /* ===== 2026-12-10 从「我的」页搬入的状态（默认值与语义与原实现一致）===== */
+  /** 偏好标签（主题兴趣）：原「我的」页也是从空数组起步，选中即写 profile.preferences */
+  const [prefs, setPrefs] = useState<string[]>([]);
+  const [memory, setMemory] = useState<MemoryStore>({ enabled: true, items: [] });
+  const [blocks, setBlocks] = useState<BlockRule[]>([]);
+  const [personalOn, setPersonalOn] = useState(true);
+  const [appPrefs, setAppPrefs] = useState<UserPrefs>(() => readPrefs());
+  const [dndActive, setDndActive] = useState(false);
+  /** X11 家长密码弹层：set = 首次开启设置密码；verify = 关闭前校验 */
+  const [pinOverlay, setPinOverlay] = useState<null | { mode: 'set' | 'verify' }>(null);
+  const [pinInput, setPinInput] = useState('');
+  /** 分区折叠（原「我的」页同一套交互）：低频区默认收起 */
+  const [foldAi, setFoldAi] = useState(false);
+  const [foldPush, setFoldPush] = useState(false);
+
   useEffect(() => {
     if (!profile) return;
     // 先把值写进 state，再让 Input 在下一拍挂载 —— 初次渲染就带着最终值，
@@ -128,6 +231,11 @@ function PrefsPage() {
   useEffect(() => {
     setCustom(loadCustom());
     setTtsPrefs(getTtsPrefs());
+    // 从「我的」页搬入：这些是本机偏好，挂载即读（与原来进入「我的」页时同口径）
+    setPersonalOn(getPersonalization());
+    setMemory(readMemory());
+    setBlocks(listBlockRules());
+    setAppPrefs(readPrefs());
   }, []);
 
   const persistCustom = (patch: Partial<CustomSettings>) => {
@@ -187,10 +295,10 @@ function PrefsPage() {
   const openVoicePicker = async () => {
     try {
       const res = await Taro.showActionSheet({
-        itemList: TTS_VOICE_MODES.map((mode) => t(mode.labelKey))
+        itemList: TTS_VOICE_MODES.map((opt) => t(opt.labelKey))
       });
-      const mode = TTS_VOICE_MODES[res.tapIndex];
-      if (mode) handlePickVoiceMode(mode.id);
+      const picked = TTS_VOICE_MODES[res.tapIndex];
+      if (picked) handlePickVoiceMode(picked.id);
     } catch {
       /* 用户取消，不处理 */
     }
@@ -451,6 +559,254 @@ function PrefsPage() {
     });
   };
 
+  /* ==================================================================== */
+  /* 2026-12-10 从「我的」页搬入：AI 个性化 / 外观 / 推送 / 未成年人模式    */
+  /* 逻辑逐字搬移（读写时机、键名、默认值、开关语义不变），只改了所在文件。 */
+  /* ==================================================================== */
+
+  /** 偏好标签：最多 5 个是产品口径，超了要说出来（静默丢弃会让人以为选上了） */
+  const handleTogglePref = (tag: string) => {
+    if (prefs.includes(tag)) {
+      const next = prefs.filter((p) => p !== tag);
+      setPrefs(next);
+      void saveSettings({ preferences: next });
+      return;
+    }
+    if (prefs.length >= 5) {
+      Taro.showToast({ title: t('mine.prefMax'), icon: 'none' });
+      return;
+    }
+    const next = [...prefs, tag];
+    setPrefs(next);
+    void saveSettings({ preferences: next });
+  };
+
+  const handleReplyStyle = (e: CommonEvent<PickerSelectorProps.ChangeEventDetail>) => {
+    const idx = Number(e.detail.value);
+    persistCustom({ replyStyle: REPLY_STYLES[idx] || '均衡' });
+  };
+
+  const memorySummary = useMemo(() => t('mine.memoryCount', { n: memory.items.length }), [memory, t]);
+
+  /** P1-E 记忆溯源次行文案：chat 来源显示「时间 · 来自「短语」」，seed 显示「时间 · 初始化内置」，旧数据缺字段兜底「—」 */
+  const memoryItemMeta = (item: MemoryItem): string => {
+    const date = item.createdAt ? fromNow(item.createdAt) : '';
+    const snippet = item.sourceSnippet ? item.sourceSnippet : '';
+    if (!date && !snippet) return '—';
+    if (item.source === 'seed' || !snippet) {
+      return t('mine.memoryMetaSeed', { date: date || '—' });
+    }
+    return t('mine.memoryMetaChat', { date, snippet });
+  };
+
+  /* ---------------- C-03 个性化推荐开关 ---------------- */
+  const handleTogglePersonal = (on: boolean) => {
+    setPersonalOn(on);
+    setPersonalization(on);
+    if (!on) {
+      Taro.showToast({ title: t('library.personalOffToast'), icon: 'none' });
+    }
+  };
+
+  /* ---------------- M-01 / M-02 记忆管理三入口 ---------------- */
+  const handleToggleMemory = (on: boolean) => {
+    setMemoryEnabled(on);
+    setMemory(readMemory());
+  };
+
+  /** ① 逐条删除（二次确认） */
+  const handleDeleteMemoryItem = (item: MemoryItem) => {
+    Taro.showModal({
+      title: t('mine.memoryDeleteTitle'),
+      content: t('mine.memoryDeleteBody', { text: truncateSummary(item.content) }),
+      cancelText: t('cancel'),
+      confirmText: t('mine.memoryItemDelete'),
+      confirmColor: DANGER_COLOR,
+      success: (res) => {
+        if (!res.confirm) return;
+        deleteMemory(item.id);
+        setMemory(readMemory());
+      }
+    });
+  };
+
+  /** ② 清空全部记忆（二次确认，明示条数与不可恢复） */
+  const handleClearMemory = () => {
+    Taro.showModal({
+      title: t('mine.memoryClearTitle'),
+      content: t('mine.memoryClearBody', { n: memory.items.length }),
+      cancelText: t('cancel'),
+      confirmText: t('mine.memoryClearConfirm'),
+      confirmColor: DANGER_COLOR,
+      success: (res) => {
+        if (!res.confirm) return;
+        clearMemory();
+        setMemory(readMemory());
+      }
+    });
+  };
+
+  /* ---------------- N-03 资讯偏好（屏蔽清单管理） ---------------- */
+  const handleRestoreBlock = (rule: BlockRule) => {
+    setBlocks(restoreBlockRule(rule.id));
+  };
+
+  const handleClearBlocks = () => {
+    Taro.showModal({
+      title: t('library.blockClear'),
+      content: t('library.blockClearConfirm'),
+      cancelText: t('cancel'),
+      confirmText: t('library.blockClear'),
+      confirmColor: DANGER_COLOR,
+      success: (res) => {
+        if (!res.confirm) return;
+        clearBlockRules();
+        setBlocks(listBlockRules());
+      }
+    });
+  };
+
+  /* ---------------- 偏好云上报（仅 weapp；失败静默，不影响本机写入） ---------------- */
+  const prefsReportTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (prefsReportTimerRef.current) clearTimeout(prefsReportTimerRef.current);
+    },
+    []
+  );
+  /** 设置变更后的 1s 防抖上报：连续切换只上报最后一次 */
+  const queuePrefsReport = (next: UserPrefs) => {
+    if (!isWeapp) return;
+    if (prefsReportTimerRef.current) clearTimeout(prefsReportTimerRef.current);
+    prefsReportTimerRef.current = setTimeout(() => {
+      prefsReportTimerRef.current = null;
+      // apiSavePrefs 内部已 catch 返回 false，此处再兜一层确保不外抛
+      apiSavePrefs(next).catch(() => {});
+    }, 1000);
+  };
+  /** 统一偏好提交入口：本机落盘 + 触发防抖云上报 */
+  const commitPrefs = (patch: Partial<UserPrefs>): UserPrefs => {
+    const next = updatePrefs(patch);
+    setAppPrefs(next);
+    queuePrefsReport(next);
+    return next;
+  };
+  // 进入设置页时拉云端偏好合并（仅 weapp，页面首载一次）。
+  // 合并取舍：UserPrefs 没有可靠的「更新时间」字段可判本地/云端谁更新（云端 updatedAt 与本机时钟不可比），
+  // 二选一采用「云端存在即覆盖本地」——云端值是本端最后一次成功上报的快照，单设备场景与本地一致；
+  // 换机/重装场景以云端为准可让偏好跟随账号，代价是本机清数据后的新改动可能被云端旧值盖回。
+  useEffect(() => {
+    if (!isWeapp) return;
+    apiGetPrefs()
+      .then((cloudPrefs) => {
+        if (!cloudPrefs) return;
+        setAppPrefs(updatePrefs(cloudPrefs));
+      })
+      .catch(() => {
+        /* 静默：apiGetPrefs 内部已吞异常并记录、失败返回 null（services/cloud.ts:240），
+           拉不到云端偏好就沿用本地值，属预期降级，不打扰用户 */
+      });
+  }, []);
+
+  // 偏好变化后重算免打扰状态，辅助说明用
+  useEffect(() => {
+    setDndActive(isInDnd());
+  }, [appPrefs]);
+
+  /* ---------------- L2 AI 精选开关（与资讯页共享 mb-prefs，实时生效） ---------------- */
+  const handleToggleAiFilter = (on: boolean) => {
+    commitPrefs({ aiFilterEnabled: on });
+  };
+
+  /* ---------------- X3 推送偏好 ---------------- */
+  const handlePickPushFreq = (freq: PushFreq) => {
+    commitPrefs({ pushFreq: freq });
+  };
+
+  const handlePickDndStart = (e: CommonEvent<PickerTimeProps.ChangeEventDetail>) => {
+    commitPrefs({ dndStart: e.detail.value });
+  };
+
+  const handlePickDndEnd = (e: CommonEvent<PickerTimeProps.ChangeEventDetail>) => {
+    commitPrefs({ dndEnd: e.detail.value });
+  };
+
+  const handleToggleModule = (key: (typeof PUSH_MODULES)[number], on: boolean) => {
+    commitPrefs({ modules: { ...appPrefs.modules, [key]: on } });
+  };
+
+  /* ---------------- X11 未成年人模式（家长控制，辅助性质非安全凭据） ---------------- */
+  const closePinOverlay = () => {
+    setPinOverlay(null);
+    setPinInput('');
+  };
+
+  /** 开启：未设密码先走设置弹层（弹层内数字键盘 Input）；已设密码直接开启。关闭：必须先校验密码 */
+  const handleToggleMinorMode = (on: boolean) => {
+    if (on) {
+      if (appPrefs.parentPin) {
+        commitPrefs({ minorMode: true });
+      } else {
+        setPinInput('');
+        setPinOverlay({ mode: 'set' });
+      }
+    } else {
+      setPinInput('');
+      setPinOverlay({ mode: 'verify' });
+    }
+  };
+
+  const handlePinSubmit = () => {
+    const overlay = pinOverlay;
+    if (!overlay) return;
+    const pin = pinInput.trim();
+    if (!/^\d{4}$/.test(pin)) {
+      Taro.showToast({ title: t('mine.need4Digit'), icon: 'none' });
+      return;
+    }
+    if (overlay.mode === 'set') {
+      // parentPin 仅用于家长控制的辅助校验，非安全凭据（本机存储可被清除）
+      commitPrefs({ parentPin: pin, minorMode: true });
+      Taro.showToast({ title: t('settings.parentPinSet'), icon: 'success' });
+      closePinOverlay();
+    } else {
+      if (pin !== appPrefs.parentPin) {
+        Taro.showToast({ title: t('mine.pinWrong'), icon: 'none' });
+        setPinInput('');
+        return;
+      }
+      commitPrefs({ minorMode: false });
+      Taro.showToast({ title: t('mine.minorExited'), icon: 'none' });
+      closePinOverlay();
+    }
+  };
+
+  /** 密码遗忘：重置入口，双重确认并诚实提示控制为辅助性质 */
+  const handleResetParentPin = () => {
+    Taro.showModal({
+      title: t('settings.pinReset'),
+      content: t('settings.pinResetConfirm'),
+      cancelText: t('cancel'),
+      confirmText: t('mine.continue'),
+      confirmColor: DANGER_COLOR,
+      success: (res) => {
+        if (!res.confirm) return;
+        Taro.showModal({
+          title: t('mine.pinResetAgain'),
+          content: t('mine.pinResetBody'),
+          cancelText: t('cancel'),
+          confirmText: t('mine.pinResetConfirm'),
+          confirmColor: DANGER_COLOR,
+          success: (res2) => {
+            if (!res2.confirm) return;
+            commitPrefs({ parentPin: '', minorMode: false });
+            Taro.showToast({ title: t('mine.pinReset'), icon: 'none' });
+          }
+        });
+      }
+    });
+  };
+
   const renderRow = (label: string, valueNode: React.ReactNode, onClick?: () => void) => (
     <View className={styles.row} onClick={onClick}>
       <Text className={styles.rowLabel}>{label}</Text>
@@ -463,14 +819,16 @@ function PrefsPage() {
   /* ================================================================== */
   /**
    * Esc 关掉城市编辑半屏（改前行为：本页 docMask **只接了背景点击**，
-   * 按 Esc 毫无反应）。本页另两处弹层是 PromptModal，由组件自己处理 Esc。
+   * 按 Esc 毫无反应）。PromptModal 由组件自己处理 Esc。
+   * 2026-12-10：家长密码弹层随未成年人模式一起搬入，同样接 Esc（层栈只让最上层响应）。
    */
   useEscapeKey(() => setCityOpen(false), cityOpen);
+  useEscapeKey(closePinOverlay, pinOverlay !== null);
 
   /**
    * 弹层打开时锁住背景滚动（改前行为：弹层开着时遮罩下的页面仍能被滚轮滚走）。
    */
-  const anyDialogOpen = cityOpen;
+  const anyDialogOpen = cityOpen || pinOverlay !== null;
   useEffect(() => {
     if (!anyDialogOpen) return;
     return lockBackgroundScroll();
@@ -603,7 +961,7 @@ function PrefsPage() {
           <>
             <Text className={styles.valueText}>
               {t(
-                TTS_VOICE_MODES.find((mode) => mode.id === ttsPrefs.voiceMode)?.labelKey ?? 'tts.voiceAuto'
+                TTS_VOICE_MODES.find((opt) => opt.id === ttsPrefs.voiceMode)?.labelKey ?? 'tts.voiceAuto'
               )}
             </Text>
             <Text className={styles.arrow}>›</Text>
@@ -613,6 +971,355 @@ function PrefsPage() {
         {/* 微信端同声传译插件无 rate/pitch 参数（PRD Q2 已知限制），显式标注 */}
         {isWeapp ? <Text className={styles.platformHint}>{t('perm.platformUnsupported')}</Text> : null}
       </View>
+
+      {/* ===== AI 个性化与外观（2026-12-10 从「我的」页搬入）=====
+          原「我的」页里它是折叠区第一块；搬到这里后仍是折叠区（低频调整），
+          JSX 与默认收起状态原样保留 —— 用户看到的交互不变，只是位置变了。 */}
+      <View className={styles.foldHeadCard} onClick={() => setFoldAi(!foldAi)}>
+        <Text className={styles.foldIcon}>🤖</Text>
+        <Text className={styles.foldTitle}>{t('mine.settingAi')}</Text>
+        <Text className={styles.foldCaret}>{foldAi ? '▾' : '›'}</Text>
+      </View>
+      {foldAi ? (
+        <>
+      <View className={styles.card}>
+        <Text className={styles.cardTitle}>{t('mine.settingAi')}</Text>
+        <View className={styles.row}>
+          <Text className={styles.rowLabel}>{t('mine.prefTags')}</Text>
+          <Text className={styles.valueHint}>{t('mine.prefMax')}</Text>
+        </View>
+        <View className={styles.tagList}>
+          {PREF_TAGS.map((tag) => (
+            <View
+              key={tag}
+              className={classnames(styles.tag, prefs.includes(tag) && styles.tagActive)}
+              onClick={() => handleTogglePref(tag)}
+            >
+              <Text className={classnames(styles.tagText, prefs.includes(tag) && styles.tagTextActive)}>
+                {t(PREF_TAG_LABEL[tag] || '')}
+              </Text>
+            </View>
+          ))}
+        </View>
+        <Picker
+          mode='selector'
+          range={REPLY_STYLES.map((s) => t(REPLY_STYLE_LABEL[s]))}
+          value={REPLY_STYLES.indexOf(custom.replyStyle)}
+          onChange={handleReplyStyle}
+        >
+          {renderRow(
+            t('mine.replyStyle'),
+            <>
+              <Text className={styles.valueText}>{t(REPLY_STYLE_LABEL[custom.replyStyle] || '')}</Text>
+              <Text className={styles.arrow}>›</Text>
+            </>
+          )}
+        </Picker>
+
+        {/* ===== M-01 / M-02 记忆管理三入口 ===== */}
+        <View className={styles.memoryBlock}>
+          <View className={styles.row}>
+            <Text className={styles.rowLabel}>{t('mine.aiMemory')}</Text>
+            <Text className={styles.valueText}>{memorySummary}</Text>
+          </View>
+          {/* M-01 说明条：常驻，明示「开关 ≠ 删除」 */}
+          <View className={styles.noticeBar}>
+            <Text className={styles.noticeBarText}>{t('mine.memoryNotice')}</Text>
+          </View>
+          {/* ③ 全局开关：关闭后 AI 不再读写，已有条目保留 */}
+          <View className={styles.row}>
+            <View className={styles.rowMain}>
+              <Text className={styles.rowLabel}>{t('mine.memorySwitch')}</Text>
+              <Text className={styles.valueHint}>{t('mine.memorySwitchHint')}</Text>
+            </View>
+            <Switch
+              checked={memory.enabled}
+              color={theme.color}
+              onChange={(e) => handleToggleMemory(e.detail.value)}
+            />
+          </View>
+          {/* ① 逐条删除：每条右侧红色文字按钮（与开关间距 ≥12px，见 scss .memoryList） */}
+          {memory.items.length > 0 ? (
+            <View className={styles.memoryList}>
+              {memory.items.map((item) => (
+                <View className={styles.memoryItem} key={item.id}>
+                  <View className={styles.memoryMain}>
+                    <Text className={styles.memoryText}>{item.content}</Text>
+                    {/* P1-E 溯源次行：时间 + 来源短语；旧数据缺字段时兜底「—」 */}
+                    <Text className={styles.memoryMeta}>
+                      {memoryItemMeta(item)}
+                    </Text>
+                  </View>
+                  <Text className={styles.memoryDelete} onClick={() => handleDeleteMemoryItem(item)}>
+                    {t('mine.memoryItemDelete')}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          ) : (
+            <Text className={styles.memoryEmpty}>{t('mine.memoryEmpty')}</Text>
+          )}
+          {/* ② 清空全部记忆 */}
+          <View className={styles.memoryActions}>
+            <Text className={styles.dangerText} onClick={handleClearMemory}>
+              {t('mine.memoryClearTitle')}
+            </Text>
+          </View>
+          {/* L4 记忆隐私声明：合规要求逐字展示键值，纯声明不可交互 */}
+          <Text className={styles.memoryPrivacy}>
+            {process.env.TARO_ENV === 'weapp' ? t('settings.memoryPrivacyWeapp') : t('settings.memoryPrivacy')}
+          </Text>
+        </View>
+        {renderRow(
+          t('mine.hotNews'),
+          <Switch
+            checked={custom.newsEnabled}
+            color={theme.color}
+            onChange={(e) => persistCustom({ newsEnabled: e.detail.value })}
+          />
+        )}
+        {/* C-03 个性化推荐开关（与热点页右上角入口共享 mb_personalization） */}
+        <View className={styles.row}>
+          <View className={styles.rowMain}>
+            <Text className={styles.rowLabel}>{t('mine.personalLabel')}</Text>
+            <Text className={styles.valueHint}>{t('mine.personalHint')}</Text>
+          </View>
+          <Switch checked={personalOn} color={theme.color} onChange={(e) => handleTogglePersonal(e.detail.value)} />
+        </View>
+        {/* L2 AI 精选开关：与资讯页共享 mb-prefs，变更即时落盘实时生效 */}
+        <View className={styles.row}>
+          <View className={styles.rowMain}>
+            <Text className={styles.rowLabel}>{t('settings.aiFilter')}</Text>
+            <Text className={styles.valueHint}>{t('settings.aiFilterDesc')}</Text>
+          </View>
+          <Switch
+            checked={appPrefs.aiFilterEnabled}
+            color={theme.color}
+            onChange={(e) => handleToggleAiFilter(e.detail.value)}
+          />
+        </View>
+        {/* N-03 资讯偏好：已屏蔽的来源 / 标签，逐条可恢复 */}
+        <View className={styles.subSection}>
+          <Text className={styles.subSectionTitle}>{t('library.blockSection')}</Text>
+          {blocks.map((rule) => (
+            <View className={styles.blockItem} key={rule.id}>
+              <Text className={styles.blockDim}>{t(BLOCK_DIMENSION_LABEL[rule.dimension])}</Text>
+              <Text className={styles.blockValue}>{rule.value}</Text>
+              <Text className={styles.linkText} onClick={() => handleRestoreBlock(rule)}>
+                {t('library.blockRestore')}
+              </Text>
+            </View>
+          ))}
+          {/* 空态：屏蔽清单为空时给出占位文案，避免整块空白被误认为加载失败 */}
+          {blocks.length === 0 ? (
+            <Text className={styles.valueHint}>{t('mine.blockEmpty')}</Text>
+          ) : null}
+          {blocks.length > 0 ? (
+            <View className={styles.memoryActions}>
+              <Text className={styles.dangerText} onClick={handleClearBlocks}>
+                {t('library.blockClear')}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+      </View>
+
+        </>
+      ) : null}
+
+      {/* 外观（2026-12-10 从「我的」页搬入）：主题色 / 显示模式 / 界面大小 / 语言。
+          原页面是常开卡片（不是折叠区），这里保持常开 —— 外观改动即时可见，不需要二次展开。 */}
+      <View className={styles.card}>
+        <Text className={styles.cardTitle}>{t('mine.settingAppearance')}</Text>
+        <View className={styles.row}>
+          <Text className={styles.rowLabel}>{t('mine.uiColor')}</Text>
+          <View className={styles.swatchList}>
+            {THEME_PRESETS.map((preset) => (
+              <View
+                key={preset.id}
+                className={classnames(styles.swatch, theme.id === preset.id && styles.swatchActive)}
+                style={{ background: preset.color }}
+                onClick={() => setTheme(preset.id)}
+                {...pressableProps(`${t('mine.uiColor')}：${preset.name}`)}
+              >
+                {theme.id === preset.id ? <Text className={styles.swatchCheck}>✓</Text> : null}
+              </View>
+            ))}
+          </View>
+        </View>
+        {/* 显示模式：跟随系统 / 浅色 / 深色（默认跟随系统） */}
+        <View className={styles.row}>
+          <Text className={styles.rowLabel}>{lang === 'en' ? 'Appearance mode' : '显示模式'}</Text>
+          <View className={styles.scaleList}>
+            {THEME_MODES.map((item) => (
+              <View
+                key={item.id}
+                className={classnames(styles.scaleChip, mode === item.id && styles.scaleChipActive)}
+                onClick={() => setMode(item.id)}
+              >
+                <Text className={classnames(styles.scaleText, mode === item.id && styles.scaleTextActive)}>
+                  {lang === 'en' ? item.en : item.zh}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </View>
+        {/* 界面大小：H5 端通过 --ui-scale 调节 rem 基准，即时生效（weapp 端 rpx 字号暂不支持全局缩放） */}
+        {isH5 ? (
+          <View className={styles.row}>
+            <Text className={styles.rowLabel}>{t('mine.uiSize')}</Text>
+            <View className={styles.scaleList}>
+              {UI_SCALE_PRESETS.map((p) => (
+                <View
+                  key={p.id}
+                  className={classnames(styles.scaleChip, scaleId === p.id && styles.scaleChipActive)}
+                  onClick={() => setScale(p.id)}
+                >
+                  <Text className={classnames(styles.scaleText, scaleId === p.id && styles.scaleTextActive)}>
+                    {t(UI_SCALE_LABEL[p.id])}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        ) : null}
+        {/* 语言切换：中 / EN，全局即时生效 */}
+        <View className={styles.row}>
+          <Text className={styles.rowLabel}>{t('mine.uiLang')}</Text>
+          <View className={styles.scaleList}>
+            {LANG_OPTIONS.map((opt) => (
+              <View
+                key={opt.id}
+                className={classnames(styles.scaleChip, lang === opt.id && styles.scaleChipActive)}
+                onClick={() => setLang(opt.id)}
+              >
+                <Text className={classnames(styles.scaleText, lang === opt.id && styles.scaleTextActive)}>
+                  {opt.label}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      </View>
+
+      {/* ===== 推送偏好（2026-12-10 从「我的」页搬入）：折叠区，默认收起 ===== */}
+      <View className={styles.foldHeadCard} onClick={() => setFoldPush(!foldPush)}>
+        <Text className={styles.foldIcon}>🔔</Text>
+        <Text className={styles.foldTitle}>{t('settings.push')}</Text>
+        <Text className={styles.foldCaret}>{foldPush ? '▾' : '›'}</Text>
+      </View>
+      {foldPush ? (
+        <>
+      {/* ===== 竞品分析 X3 / X6：推送偏好（数量三档 / 免打扰 / 模块开关 / 周末设置） ===== */}
+      <View className={styles.card}>
+        <Text className={styles.cardTitle}>{t('settings.push')}</Text>
+        {/* 2026-10-26 诚实性：本卡片全部偏好（数量三档/免打扰/模块开关/周末免打扰）都作用于
+            **消息推送**，而当前版本没有推送通道（订阅消息模板 id 仍是占位、模板未申请）。
+            不标注会让人以为「设置了免打扰就真不会被吵」——实际这些开关暂不产生任何行为。
+            推送落地后删掉这一行即可（连带门禁断言一起删）。 */}
+        <Text className={styles.pushNote}>{t('settings.pushNote')}</Text>
+        {/* ① 推送数量三档 */}
+        <View className={styles.row}>
+          <Text className={styles.rowLabel}>{t('settings.pushFreq')}</Text>
+          <View className={styles.scaleList}>
+            {PUSH_FREQ_OPTIONS.map((opt) => (
+              <View
+                key={opt.id}
+                className={classnames(styles.scaleChip, appPrefs.pushFreq === opt.id && styles.scaleChipActive)}
+                onClick={() => handlePickPushFreq(opt.id)}
+              >
+                <Text
+                  className={classnames(styles.scaleText, appPrefs.pushFreq === opt.id && styles.scaleTextActive)}
+                >
+                  {t(opt.labelKey)}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </View>
+        {/* ② 免打扰时段：起 / 止两个 time picker（跨零点由 isInDnd 处理） */}
+        <View className={styles.row}>
+          <View className={styles.rowMain}>
+            <Text className={styles.rowLabel}>{t('settings.dnd')}</Text>
+            {dndActive ? <Text className={styles.valueHint}>{t('settings.dndActive')}</Text> : null}
+          </View>
+          <View className={styles.scaleList}>
+            <Picker mode='time' value={appPrefs.dndStart} onChange={handlePickDndStart}>
+              <View className={styles.scaleChip}>
+                <Text className={styles.scaleText}>{appPrefs.dndStart}</Text>
+              </View>
+            </Picker>
+            <Text className={styles.dndSep}>–</Text>
+            <Picker mode='time' value={appPrefs.dndEnd} onChange={handlePickDndEnd}>
+              <View className={styles.scaleChip}>
+                <Text className={styles.scaleText}>{appPrefs.dndEnd}</Text>
+              </View>
+            </Picker>
+          </View>
+        </View>
+        {/* ③ 四个模块开关 */}
+        {PUSH_MODULES.map((key) => (
+          <View className={styles.row} key={key}>
+            <Text className={styles.rowLabel}>{t(PUSH_MODULE_LABEL[key])}</Text>
+            <Switch
+              checked={appPrefs.modules[key]}
+              color={theme.color}
+              onChange={(e) => handleToggleModule(key, e.detail.value)}
+            />
+          </View>
+        ))}
+        {/* ④ 周末免打扰 */}
+        <View className={styles.row}>
+          <Text className={styles.rowLabel}>{t('settings.weekendQuiet')}</Text>
+          <Switch
+            checked={appPrefs.weekendQuiet}
+            color={theme.color}
+            onChange={(e) => commitPrefs({ weekendQuiet: e.detail.value })}
+          />
+        </View>
+        {/* X6 周末轻量版 */}
+        <View className={styles.row}>
+          <View className={styles.rowMain}>
+            <Text className={styles.rowLabel}>{t('settings.weekendEdition')}</Text>
+            <Text className={styles.valueHint}>{t('settings.weekendEditionDesc')}</Text>
+          </View>
+          <Switch
+            checked={appPrefs.weekendEdition}
+            color={theme.color}
+            onChange={(e) => commitPrefs({ weekendEdition: e.detail.value })}
+          />
+        </View>
+      </View>
+
+      {/* ===== 竞品分析 X11：未成年人模式（设置侧，家长控制为辅助性质非安全凭据） ===== */}
+      <View className={styles.card}>
+        <Text className={styles.cardTitle}>{t('settings.minorMode')}</Text>
+        <View className={styles.row}>
+          <View className={styles.rowMain}>
+            <Text className={styles.rowLabel}>{t('settings.minorMode')}</Text>
+            <Text className={styles.valueHint}>{t('settings.minorModeDesc')}</Text>
+          </View>
+          <Switch
+            checked={appPrefs.minorMode}
+            color={theme.color}
+            onChange={(e) => handleToggleMinorMode(e.detail.value)}
+          />
+        </View>
+        <View className={styles.row}>
+          <Text className={styles.rowLabel}>{t('settings.parentPin')}</Text>
+            <Text className={styles.valueText}>{appPrefs.parentPin ? t('settings.parentPinSet') : t('settings.parentPinNotSet')}</Text>
+        </View>
+        {appPrefs.parentPin ? (
+          <View className={styles.memoryActions}>
+            <Text className={styles.dangerText} onClick={handleResetParentPin}>
+              {t('settings.pinReset')}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+
+        </>
+      ) : null}
 
       {/* 天气城市编辑弹层（与反馈/促销码共用半屏语言与控件样式，不引入第三套观感） */}
       {cityOpen ? (
@@ -637,6 +1344,37 @@ function PrefsPage() {
                 onClick={() => void handleSaveCity()}
               >
                 {cityChecking ? cityCopy.saving : cityCopy.save}
+              </Button>
+            </View>
+          </View>
+        </View>
+      ) : null}
+      {/* X11 家长密码弹层（2026-12-10 随未成年人模式从「我的」页搬入）：
+          数字键盘 Input，双端一致（showModal editable 在 H5 兼容性不可靠） */}
+      {pinOverlay ? (
+        <View className={styles.docMask} onClick={closePinOverlay}>
+          <View className={styles.docPanel} onClick={(e) => e.stopPropagation()}>
+            <Text className={styles.docTitle}>
+              {pinOverlay.mode === 'set' ? t('settings.pinSetTitle') : t('settings.pinVerifyTitle')}
+            </Text>
+            <Text className={styles.pinHint}>
+              {pinOverlay.mode === 'set' ? t('mine.pinSetupHint') : t('mine.pinEnterHint')}
+            </Text>
+            <Input
+              className={styles.pinInput}
+              type='number'
+              password
+              maxlength={4}
+              value={pinInput}
+              placeholder={t('mine.pinPlaceholder')}
+              onInput={(e) => setPinInput(e.detail.value)}
+            />
+            <View className={styles.pinActions}>
+              <Button className={styles.pinCancel} onClick={closePinOverlay}>
+                {t('cancel')}
+              </Button>
+              <Button className={styles.docClose} onClick={handlePinSubmit}>
+                {t('mine.savePassword')}
               </Button>
             </View>
           </View>

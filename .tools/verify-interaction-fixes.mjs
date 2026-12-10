@@ -71,6 +71,10 @@ ok('B2 .time 声明 white-space: nowrap', Boolean(timeCls) && /white-space:\s*no
 
 /* ---------------- C. 客服给可执行动作 ---------------- */
 const mine = stripComments(read('src/pages/mine/index.tsx'));
+/* 2026-12-10：「我的」页的设置类区块（推送偏好 / 未成年人模式 / AI 个性化 / 外观）
+ * 已整体搬入 pages/prefs。凡断言「某个设置文案被真实消费」的判据，位置改成 prefs 页 ——
+ * 断言本身不删（删了就等于没人盯「键写了却没人用」这件事）。 */
+const prefsPage = stripComments(read('src/pages/prefs/index.tsx'));
 const svcFn = /const handleContactService = \(\) => \{([\s\S]*?)\n  \};/.exec(mine);
 const svcBody = svcFn ? svcFn[1] : '';
 ok('C1 handleContactService 函数体可定位', svcBody.length > 0);
@@ -672,9 +676,10 @@ ok('S1 小程序头像转存永久文件（saveFile），不直接存 tempFilePa
 ok('S2 转存失败不谎称已保存（提示仅本次显示）',
   avatarBlock !== '' && /mine\.avatarTempOnly/.test(avatarBlock) && /avatarSaved/.test(avatarBlock));
 
-/* S3 推送偏好卡片：当前无推送通道，整卡偏好不产生行为 —— 必须有如实说明且键真的被消费（不是孤儿键） */
+/* S3 推送偏好卡片：当前无推送通道，整卡偏好不产生行为 —— 必须有如实说明且键真的被消费（不是孤儿键）。
+ * 2026-12-10：卡片搬到 pages/prefs，判据跟着改到那一页（键与说明必须同处一页，不能只在别处存在）。 */
 ok('S3 推送偏好卡片有如实说明且键被消费（非孤儿键）',
-  /'settings\.pushNote':/.test(langSrc) && /t\('settings\.pushNote'\)/.test(mine));
+  /'settings\.pushNote':/.test(langSrc) && /t\('settings\.pushNote'\)/.test(prefsPage));
 
 /* ---------------- T. 头像云存储接线（WorkBuddy storage，2026-10-26） ---------------- */
 
@@ -1237,9 +1242,10 @@ if (typeof feedMod.feedRetryDelay === 'function') {
       tKey(inbox, 'inbox.shoppingSaveAll') &&
       tKey(inbox, 'inbox.vocabCopyAll') &&
       !inbox.includes('全部记为今日订阅支出'));
-  ok('M67b 会员核对状态、我的保存密码、购物删除走词典',
+  ok('M67b 会员核对状态、家长密码保存、购物删除走词典',
     member.includes("t('membership.recheck')") &&
-      mine.includes("t('mine.savePassword')") &&
+      // 2026-12-10：家长密码弹层随未成年人模式搬入 prefs，这行判据跟着换页（断言不删）
+      prefsPage.includes("t('mine.savePassword')") &&
       shop.includes("t('shopping.removeShort')"));
   const voice = read('src/components/VoiceButton/index.tsx');
   ok('M67c 语音启动失败给出可见反馈',

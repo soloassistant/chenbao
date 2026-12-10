@@ -1574,7 +1574,7 @@ export const en: Record<LangKey, string> = {
   'mine.membershipTitle': 'Membership',
   'mine.membershipDesc': 'Plan, quota and subscription records',
   'mine.prefsTitle': 'Preferences',
-  'mine.prefsDesc': 'Name, briefing time, city, speech rate',
+  'mine.prefsDesc': 'Name, city, push, AI and appearance',
   'mine.assistantTitle': 'AI assistant',
   'mine.assistantDesc': 'Chat, scheduling, voice and memory',
   'mine.manageSub': 'Manage',
