@@ -524,6 +524,14 @@ jobs:
         # 截获 sendOtp 请求体，把整张区号表逐条喂给真 SDK 验证「未被改写」。
         run: npm run verify:phone-intl
 
+      - name: 人机验证接线门禁
+        # 守「发码前必须过人机验证」：登录/注册、绑定手机号、找回密码（短信与邮件）四个发码点
+        # 必须在**发码前**调用 ensureCaptchaPassed 并按结果拦截；新增发码入口不改白名单就红。
+        # 同时钉住 2026-12-10 反转的降级策略：脚本加载失败 / 控件异常 → 不发码（旧版静默放行）。
+        # 用 esbuild + vm 在 mock 沙箱里真跑 src/utils/captcha.ts（假定时器造「脚本超时」），
+        # 零网络、零真实短信。
+        run: npm run verify:captcha
+
       - name: 云函数离线门禁
         # 24 个云函数目前**一个都部署不了**（缺 WX_APPID / WX_PRIVATE_KEY_PATH / WX_CLOUD_ENV，
         # 根因是小程序主体未注册）。没人部署，就没有任何环节会去加载这些文件——

@@ -126,6 +126,7 @@
     "verify:parity": "node .tools/verify-all.mjs --parity",
     "verify:identity": "node .tools/audit-identity.mjs",
     "verify:login-errors": "node .tools/verify-login-errors.mjs",
+    "verify:captcha": "node .tools/verify-captcha.mjs",
     "verify:publish-preflight": "node .tools/verify-deploy-fresh.mjs --publish",
     "launch:readiness": "node .tools/launch-readiness.mjs",
     "verify:mutation": "node .tools/verify-mutation-all.mjs",
