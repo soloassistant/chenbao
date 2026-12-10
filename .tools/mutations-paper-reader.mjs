@@ -112,12 +112,25 @@ export default [
   {
     label: '浮层不再问能力表（直接挂 iframe）⇒ B2g 必须红',
     file: 'src/components/PaperReader/index.tsx',
+    // ⚠️ 2026-12-10 锚点同步：取消外链后这一段加了 `!selfHosted &&`（本站副本同源 ⇒ 一定能内嵌）
     from:
-      '      if (!canEmbedInApp(url)) {\n' +
+      '      if (!selfHosted && !canEmbedInApp(url)) {\n' +
       '        setEmbedBlocked(true);\n' +
       '        return;\n' +
       '      }\n',
     to: '',
+    cmd: 'node .tools/verify-paper-reader.mjs'
+  },
+  {
+    label: '阅读器：给「拒绝内嵌」加回站外出口（window.open）⇒ B2h 必须红（外链已取消）',
+    file: 'src/components/PaperReader/index.tsx',
+    from:
+      '      if (!selfHosted && !canEmbedInApp(url)) {\n' +
+      '        setEmbedBlocked(true);\n',
+    to:
+      '      if (!selfHosted && !canEmbedInApp(url)) {\n' +
+      '        setEmbedBlocked(true);\n' +
+      '        window.open(url, \'_blank\');\n',
     cmd: 'node .tools/verify-paper-reader.mjs'
   }
 ];

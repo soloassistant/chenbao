@@ -363,8 +363,16 @@ async function loadPaperEmbed() {
   const mountIdx = readerCode.lastIndexOf('= mountH5Frame(');
   ok('B2g 浮层在挂网络源之前先问能力表', canIdx > 0 && mountIdx > 0 && canIdx < mountIdx,
     `canEmbedInApp@${canIdx} 最后一次 mountH5Frame@${mountIdx}`);
-  ok('B2h 拒绝内嵌时给出明说 + 「在新标签打开」的出口',
-    /embedBlocked/.test(readerCode) && /openInNewTab/.test(readerCode));
+  /* ⚠️ 2026-12-10 显式撤回旧判据：
+   *    旧断言要求「拒绝内嵌时给出『在新标签打开』的出口」—— 那编码的是**外链还没取消时**
+   *    的产品行为。用户要求「取消外链」后，那个按钮已在阅读器里删掉 ⇒ 旧断言必然红。
+   *    ⇒ 不把红当成「实现坏了」，而是把判据改成当前承诺：
+   *      ① 必须明说限制（embedBlocked 文案在用）；
+   *      ② **不得**再有站外出口（openInNewTab / window.open / Taro.openTab 都不许出现）。 */
+  const externalExit = /openInNewTab|window\.open\(|Taro\.openTab\(/.test(readerCode);
+  ok('B2h 拒绝内嵌时明说限制，且不再有站外出口（外链已取消：2026-12-10）',
+    /embedBlocked/.test(readerCode) && !externalExit,
+    externalExit ? '阅读器里仍有站外出口' : '');
 }
 
 /* ────────────────────────── C. 语言键 ────────────────────────── */

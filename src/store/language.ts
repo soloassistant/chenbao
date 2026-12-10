@@ -1715,13 +1715,12 @@ const zh = {
   'papers.reader.unsupported': '当前端不支持在应用内打开这个文件',
   'papers.reader.weappHint': '小程序端用微信原生文档预览打开卷子，右上角菜单可保存到手机',
   'papers.reader.noLink': '这套卷没有可用的链接',
-  'papers.reader.embedBlocked': '这个来源不允许在应用内直接读卷（实测该站点拒绝被内嵌，强行嵌入只会得到一个错误页）。点下面的按钮在新标签打开，用浏览器自带的阅读器看和保存。',
-  'papers.reader.openInNewTab': '在新标签打开原卷',
-  'papers.reader.noLocalCopy': '站内还没有这份卷的副本，暂时读不了。站内不提供站外跳转 —— 等副本内置后就能在这里直接读和做。',
+  'papers.reader.embedBlocked': '这个来源不允许在应用内直接读卷（实测该站点拒绝被内嵌，强行嵌入只会得到一个错误页）。站内不提供站外跳转 —— 等副本内置后就能在这里直接读和做。',
+
   'papers.reader.noLocalCopy': '站内还没有这份卷的副本，暂时读不了。站内不提供站外跳转 —— 等副本内置后就能在这里直接读和做。',
   'papers.reader.sourceNote': '卷子来自第三方站点，版权归各考试局所有。本应用不解析、不改写卷子；已做双源核验的卷另有一份经哈希校验的副本随站点托管（仅供应用内阅读与下载）。仅供个人备考，请勿转载或商用。',
   'papers.reader.selfHosted': '本卷已由本站托管副本提供：应用内可直接阅读与下载。',
-  'papers.reader.selfHostedFallback': '这个来源暂时没有本站副本，将使用原站地址（能否在应用内下载取决于原站的跨域策略）。',
+
 
   /* ---- 图书库（考试局官方原件）2026-12-09 ---- */
   'resource.sectionTitle': '官方资料（考试局原件）',

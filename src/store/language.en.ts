@@ -1651,12 +1651,12 @@ export const en: Record<LangKey, string> = {
   'papers.reader.unsupported': 'This platform cannot open the file inside the app',
   'papers.reader.weappHint': 'The mini program opens papers in WeChat’s document viewer — use the top-right menu to save to your phone',
   'papers.reader.noLink': 'No usable link for this paper',
-  'papers.reader.embedBlocked': 'This source does not allow the paper to be read inside the app (measured: the site refuses to be embedded, so forcing it only shows an error page). Use the button below to open it in a new tab, where the browser’s own viewer works.',
-  'papers.reader.openInNewTab': 'Open the paper in a new tab',
+  'papers.reader.embedBlocked': 'This source does not allow the paper to be read inside the app (measured: the site refuses to be embedded, so forcing it only shows an error page). This site does not link out to other sites — once the copy is built in, you can read and answer it right here.',
+
   'papers.reader.noLocalCopy': 'This paper has no copy on this site yet, so it cannot be read here. This site does not link out to other sites — once the copy is built in, you can read and answer it right here.',
   'papers.reader.sourceNote': 'Papers come from third-party sites; copyright belongs to the respective exam boards. This app neither parses nor rewrites them; papers that passed dual-source verification also have a hash-checked copy hosted with this site (for in-app reading and downloading only). For personal study. Do not redistribute or use commercially.',
   'papers.reader.selfHosted': 'This paper is served from a copy hosted by this site: you can read and download it in the app.',
-  'papers.reader.selfHostedFallback': 'This source has no copy hosted by this site yet, so the original address is used (in-app downloading depends on the source site’s cross-origin policy).',
+
 
   /* ---- Resource library (official exam-board files) 2026-12-09 ---- */
   'resource.sectionTitle': 'Official materials (exam board files)',
