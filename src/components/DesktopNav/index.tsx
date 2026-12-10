@@ -10,6 +10,8 @@
  *   · 分组与设计稿一致：主导航 8 项 + 「其他」2 项（设置 / 我的）。
  *   · 计数只显示**真实的**：收件箱待办数来自 drafts 的持久化键，没有就不显示数字，
  *     绝不为了"看起来像设计稿"编一个 2。
+ *     2026-12-10：这份计数与晨报页头按钮共用 `utils/inboxEntry`（同一个键、同一段跳转），
+ *     本组件不再自己读 storage —— 三处入口各自算一遍必然漂移。
  */
 import { pressableProps } from '@/utils/a11y';
 import { useCallback, useEffect, useState } from 'react';
@@ -17,6 +19,7 @@ import { View, Text } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import { useT } from '@/store/language';
 import { brandVars, useThemeStore } from '@/store/theme';
+import { formatInboxBadge, useInboxPending } from '@/utils/inboxEntry';
 import styles from './index.module.scss';
 
 export interface Item {
@@ -63,6 +66,9 @@ export default function DesktopNav() {
   const t = useT();
   const { theme } = useThemeStore();
   const [route, setRoute] = useState(currentRoute);
+  /* 收件箱未读数：与晨报页头按钮同一个 hook / 同一个键（utils/inboxEntry），
+     本组件不自己算。0 时不渲染徽标。 */
+  const inboxPending = useInboxPending();
 
   // 路由变化：Taro 的 tab 页切换不会卸载本组件，只能靠监听 hash/popstate 同步高亮。
   useEffect(() => {
@@ -92,16 +98,23 @@ export default function DesktopNav() {
 
   const renderItem = (it: Item) => {
     const active = route.indexOf(it.url.replace('/index', '')) >= 0;
+    const unread = it.key === 'inbox' ? inboxPending : 0;
     return (
       <View
         key={it.key}
         className={active ? `${styles.item} ${styles.itemActive}` : styles.item}
         onClick={() => go(it)}
-        // 键盘可达（2026-10-29）：桌面导航是键盘用户最该先摸到的东西
-        {...pressableProps(`${t(it.labelKey as never)}（${active ? '当前页' : '前往'}）`)}
+        // 键盘可达（2026-10-29）：桌面导航是键盘用户最该先摸到的东西。
+        // 收件箱带未读时把条数念出来 —— 徽标是纯视觉的，读屏拿不到它。
+        {...pressableProps(
+          `${unread > 0 ? t('briefing.inboxA11y', { n: unread }) : t(it.labelKey as never)}（${
+            active ? '当前页' : '前往'
+          }）`
+        )}
       >
         <Text className={styles.icon}>{it.icon}</Text>
         <Text className={styles.label}>{t(it.labelKey as never)}</Text>
+        {unread > 0 ? <Text className={styles.count}>{formatInboxBadge(unread)}</Text> : null}
       </View>
     );
   };

@@ -51,6 +51,62 @@
   flex-shrink: 0;
 }
 
+/* ---------- 收件箱常驻入口（2026-12-10） ----------
+   用户原话「收件箱现在路径藏的很深」。首屏页头的第三个操作位前面加一个图标按钮，
+   与音频/搜索/刷新同尺寸同圆角，徽标叠在右上角。
+   · 实尺寸 44PX：命中区门禁（verify:touch-target）的 44×44 下限，rpx 会随视口缩。
+   · 位置：`headerActions` 的第一个 —— 紧挨标题但不压标题（标题在 headerMain 里 flex:1）。
+   · ≥1200px 隐藏：那一档有桌面左栏，同一条「收件箱」已带同一份未读数，
+     页头再画一个就是同一目的地两个入口（左栏是主入口，见 DesktopNav）。 */
+.inboxButton {
+  @include button-reset;
+  position: relative;
+  width: 44PX;
+  height: 44PX;
+  flex-shrink: 0;
+  border-radius: $radius-round;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: $shadow-card;
+  transition: all $transition-fast;
+
+  &:active {
+    transform: scale(0.92);
+  }
+}
+
+.inboxEntryIcon {
+  font-size: 32rpx;
+  line-height: 1;
+}
+
+/* 未读数徽标：语义色取既有令牌 $color-error-strong（#c62828，白字 5.72:1 达 AA），
+   不新增硬编码色值。0 时**不渲染这个节点**（不是 width:0 隐藏），
+   所以「没有未读」时页头就是一个干净图标。 */
+.inboxBadge {
+  position: absolute;
+  top: -4PX;
+  right: -4PX;
+  min-width: 16PX;
+  height: 16PX;
+  padding: 0 3PX;
+  box-sizing: border-box;
+  border-radius: $radius-round;
+  background: $color-error-strong;
+  color: $color-text-white;
+  font-size: 11PX;
+  line-height: 16PX;
+  font-weight: $font-weight-semibold;
+  text-align: center;
+  // 描一圈卡片底色，让徽标压在图标上时边缘可辨（深色模式下也成立）
+  border: 1PX solid $color-bg-card;
+}
+
+@media (min-width: 1200px) {
+  .inboxButton {
+    display: none;
+  }
+}
+
 /* F20 音频晨报：🔊 播报 / ⏹ 停止 */
 .audioButton {
   @include button-reset;
@@ -1548,6 +1604,24 @@
 .sideNavLabel {
   font-size: $font-size-md;
   color: $color-text-secondary;
+}
+
+/* 左栏「收件箱」的未读数（与页头徽标、DesktopNav 同源）
+   同一枚徽标在左栏右对齐：桌面左栏是清单式版式，数字贴行尾比贴图标好扫。 */
+.sideNavCount {
+  margin-left: auto;
+  min-width: 32rpx;
+  padding: 0 $spacing-xs;
+  height: 32rpx;
+  box-sizing: border-box;
+  border-radius: $radius-round;
+  background: $color-error-strong;
+  color: $color-text-white;
+  font-size: $font-size-xs;
+  line-height: 32rpx;
+  font-weight: $font-weight-semibold;
+  text-align: center;
+  flex-shrink: 0;
 }
 
 .sideUser {

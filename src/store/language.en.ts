@@ -749,6 +749,8 @@ export const en: Record<LangKey, string> = {
   'briefing.todayCountLine': '{n} items today',
   'briefing.navToday': 'Today',
   'briefing.navInbox': 'Inbox',
+  'briefing.inboxA11y': 'Inbox, {n} to sort',
+  'briefing.inboxA11yEmpty': 'Inbox',
   'briefing.navHot': 'Hot',
   'briefing.navCalendar': 'Schedule',
   'briefing.navMine': 'Me',

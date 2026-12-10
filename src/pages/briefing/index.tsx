@@ -19,6 +19,7 @@ import { hasHealthConsent } from '@/services/healthConsent';
 import { BriefingSkeleton } from '@/components/Skeleton';
 import BurstBanner from '@/components/BurstBanner';
 import { NAV_MAIN, NAV_MORE, type Item as NavItem } from '@/components/DesktopNav';
+import { formatInboxBadge, goInbox, useInboxPending } from '@/utils/inboxEntry';
 import { recordBriefingArchive } from '@/utils/briefingArchive';
 import { resolveIntelGroups, resolveIntelGroupTitle } from '@/utils/intelGroups';
 import type { IntelSourceRef } from '@/utils/intelGroups';
@@ -270,6 +271,9 @@ const LOCATE_FAIL_KEY: Record<LocateFailReason, LangKey> = {
 function BriefingPage() {
   const t = useT();
   const lang = useLanguageStore((s) => s.lang);
+  /* 收件箱未读数（2026-12-10）：与桌面左栏同一个 hook、同一个键 —— 不许在本页另算一套。
+     0 时徽标不渲染；1–999 显示数字；>99 显示「99+」。 */
+  const inboxPending = useInboxPending();
   const { theme } = useThemeStore();
   const { resolved } = useThemeMode();
   const [briefing, setBriefing] = useState<Briefing | null>(null);
@@ -1380,7 +1384,11 @@ function BriefingPage() {
               // 屏幕上 6 行导航键盘一个都到不了。
               {...pressableProps(
                 t('briefing.navA11y', {
-                  name: t(nav.labelKey as never),
+                  // 收件箱带未读时把条数念出来（与页头按钮同一句文案，不另写一份）
+                  name:
+                    nav.key === 'inbox' && inboxPending > 0
+                      ? t('briefing.inboxA11y', { n: inboxPending })
+                      : t(nav.labelKey as never),
                   state: i === 0 ? t('briefing.navCurrent') : t('briefing.navGo')
                 })
               )}
@@ -1398,6 +1406,10 @@ function BriefingPage() {
             >
               <Text className={styles.sideNavIcon}>{nav.icon}</Text>
               <Text className={styles.sideNavLabel}>{t(nav.labelKey as never)}</Text>
+              {/* 未读数与页头按钮/DesktopNav 同源（utils/inboxEntry）；0 时不画 */}
+              {nav.key === 'inbox' && inboxPending > 0 ? (
+                <Text className={styles.sideNavCount}>{formatInboxBadge(inboxPending)}</Text>
+              ) : null}
             </View>
           ))}
         </View>
@@ -1499,6 +1511,26 @@ function BriefingPage() {
             </View>
           </View>
           <View className={styles.headerActions}>
+            {/* ★ 2026-12-10 收件箱常驻入口：用户原话「收件箱现在路径藏的很深，不太友好」。
+                改前首屏唯一入口是空态卡上的按钮 —— 而空态卡只在**没有内容**时出现，
+                一旦有内容，收件箱就只能去页脚 chips 或「我的」宫格里翻。
+                这里与音频/搜索/刷新同一行、同样 44PX（既有命中区下限），
+                不占标题行；<1200px 显示（≥1200 由桌面左栏接管，见 .inboxButton 的媒体查询）。
+                徽标只在有真实未读数时画，0 时**一个数字都不出现**。 */}
+            <Button
+              className={styles.inboxButton}
+              onClick={() => goInbox('briefing-header')}
+              aria-label={
+                inboxPending > 0
+                  ? t('briefing.inboxA11y', { n: inboxPending })
+                  : t('briefing.inboxA11yEmpty')
+              }
+            >
+              <Text className={styles.inboxEntryIcon}>📥</Text>
+              {inboxPending > 0 ? (
+                <Text className={styles.inboxBadge}>{formatInboxBadge(inboxPending)}</Text>
+              ) : null}
+            </Button>
             {hasContent ? (
               <Button
                 className={classnames(styles.audioButton, isSpeaking && styles.audioButtonActive)}
