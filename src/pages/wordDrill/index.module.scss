@@ -51,48 +51,106 @@
   white-space: nowrap;
 }
 
-.progressWrap {
+/* 顶部状态牌（2026-12-10 UI 状态优化）——
+   进度 / 已保存 / 本轮结果 / 保存失败**四者互斥**，同一时刻只有一句话。
+   旧版是「进度条 + 3/12 文案 + 轮次说明 + 语音警告」四条并列，同一个事实说两遍。
+   ⚠️ 试过 position: sticky，实测在本页的滚动容器（.taro_page：position:absolute +
+   overflow-y:scroll）里不生效 —— 390×500 视口滚动 55px 后状态牌 top 从 65 变 10，
+   整块跟着内容走。做不到就不留这条声明：失败态的「重试保存」在反馈块里，与用户视线同屏，
+   状态牌只负责那一句话。 */
+.statusBar {
+  margin: 0 $page-padding $spacing-sm;
+  padding: $spacing-sm $spacing-md $spacing-xs;
+  background: $color-bg-card;
+  border: 1rpx solid $color-card-border;
+  border-radius: $radius-lg;
+  box-shadow: $shadow-card;
+}
+
+/* 失败态只换底色与描边；句子本身仍然是唯一的信息来源（颜色不是信息） */
+.statusBarFail {
+  background: rgba($color-error, 0.08);
+  border-color: $color-error;
+}
+
+.statusRow {
   display: flex;
   align-items: center;
   gap: $spacing-xs;
-  flex: 0 1 200rpx;
   min-width: 0;
 }
 
-.progressTrack {
+/* 小圆点只是装饰，不承载信息；语义全在文字里 */
+.statusDot {
+  flex: 0 0 auto;
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: $radius-round;
+}
+
+.statusDotBrand {
+  background: $color-primary-strong;
+}
+
+.statusDotOk {
+  background: $color-success;
+}
+
+.statusDotFail {
+  background: $color-error;
+}
+
+.statusText {
   flex: 1 1 auto;
-  height: 8rpx;
+  min-width: 0;
+  font-size: $font-size-sm;
+  line-height: $line-height-normal;
+  color: $color-text-secondary;
+  word-break: break-word;
+}
+
+.statusBarFail .statusText {
+  color: $color-text-primary;
+}
+
+/* 进度只留一条细轨（纯视觉），数字只在上面那句话里出现一次 */
+.rail {
+  margin-top: $spacing-xs;
+  height: 6rpx;
   border-radius: $radius-round;
   background: $color-bg-hover;
   overflow: hidden;
 }
 
-.progressFill {
+.railFill {
   height: 100%;
   border-radius: $radius-round;
   background: $color-primary-strong;
   transition: width $transition-base;
 }
 
-.progressText {
-  flex: 0 0 auto;
-  font-size: $font-size-xs;
-  color: $color-text-tertiary;
-  font-variant-numeric: tabular-nums;
+/* 降级说明：缺图 / 无例句 / 无语音 / 发音失败，逐条写出来 */
+.notice {
+  margin: 0 $page-padding $spacing-sm;
+  padding: $spacing-sm $spacing-md;
+  border-radius: $radius-lg;
+  border-left: 6rpx solid $color-warning;
+  background: rgba($color-warning, 0.1);
 }
 
-.roundLabel {
+.noticeTitle {
   display: block;
-  margin-top: $spacing-xs;
-  font-size: $font-size-xs;
-  color: $color-text-tertiary;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
 }
 
-.audioWarn {
+.noticeLine {
   display: block;
-  margin-top: 6rpx;
-  font-size: $font-size-xs;
-  color: $color-warning;
+  margin-top: 4rpx;
+  font-size: $font-size-sm;
+  line-height: $line-height-normal;
+  color: $color-text-secondary;
 }
 
 .card {
@@ -126,6 +184,15 @@
   margin-top: 6rpx;
   font-size: $font-size-sm;
   color: $color-text-tertiary;
+}
+
+/* 发音失败时的文字兜底：这道听音题仍然可答 */
+.fallbackTerm {
+  margin-top: $spacing-sm;
+  font-size: $font-size-xl;
+  font-weight: $font-weight-bold;
+  color: $color-text-primary;
+  letter-spacing: 1rpx;
 }
 
 .speakBtn {
@@ -180,7 +247,7 @@
   width: 160rpx;
   height: 160rpx;
   border-radius: $radius-round;
-  background: rgba(255, 122, 69, 0.14);
+  background: rgba($color-primary, 0.14);
 }
 
 .listenIcon {
@@ -276,12 +343,12 @@
 
 .optionRight {
   border-color: $color-success;
-  background: rgba(0, 180, 42, 0.12);
+  background: rgba($color-success, 0.12);
 }
 
 .optionWrong {
   border-color: $color-error;
-  background: rgba(245, 63, 63, 0.10);
+  background: rgba($color-error, 0.1);
 }
 
 .optionDim {
@@ -314,6 +381,11 @@
   letter-spacing: 6rpx;
   color: $color-text-tertiary;
   text-align: center;
+}
+
+.spellEmpty {
+  font-size: $font-size-sm;
+  color: $color-error-strong;
 }
 
 .spellActions {
@@ -351,11 +423,11 @@
 }
 
 .feedbackOk {
-  background: rgba(0, 180, 42, 0.12);
+  background: rgba($color-success, 0.12);
 }
 
 .feedbackBad {
-  background: rgba(245, 63, 63, 0.10);
+  background: rgba($color-error, 0.1);
 }
 
 .feedbackTitle {
@@ -450,6 +522,16 @@
   color: $color-text-primary;
 }
 
+/* 空轮次的「结果一句话」：写这一轮怎么了、下一批什么时候到，不写「暂无数据」 */
+.summaryHint {
+  display: block;
+  margin-top: $spacing-xs;
+  text-align: center;
+  font-size: $font-size-sm;
+  line-height: $line-height-normal;
+  color: $color-text-secondary;
+}
+
 .statRow {
   display: flex;
   align-items: center;
@@ -526,6 +608,26 @@
   color: $color-error;
 }
 
+/* 跳过：没作答，不进正确率分母，结算里单独标出来 */
+.markSkip {
+  color: $color-text-tertiary;
+}
+
+.skipTitle {
+  display: block;
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  line-height: $line-height-normal;
+  color: $color-text-primary;
+}
+
+.skipWord {
+  display: block;
+  margin: $spacing-xs 0 $spacing-md;
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
 .resultTerm {
   flex: 1 1 auto;
   min-width: 0;
@@ -598,6 +700,15 @@
   color: $color-primary-strong;
 }
 
+/* 词书加载失败常驻在卡片里（旧版是一闪而过的 toast） */
+.bookError {
+  display: block;
+  margin-top: $spacing-xs;
+  font-size: $font-size-xs;
+  line-height: $line-height-normal;
+  color: $color-error-strong;
+}
+
 .unitGrid {
   display: flex;
   flex-wrap: wrap;
@@ -617,7 +728,12 @@
 }
 
 .unitCellDone {
-  background: rgba(0, 180, 42, 0.12);
+  background: rgba($color-success, 0.12);
+}
+
+/* 空单元（0 词）：不可点，也不该显示 0/0 */
+.unitCellEmpty {
+  opacity: 0.5;
 }
 
 .unitNum {
