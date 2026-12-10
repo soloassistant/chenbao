@@ -925,21 +925,6 @@ function LearnPage() {
             <Text className={styles.recHint}>{t('learn.subjectMockHint')}</Text>
           </View>
 
-          {/* 报告：ca7ca8e 的单行出口里有它，题库收成单卡后这里仍要能点到，
-              沿用语言赛道同一条出口行（同一份文案键），不新增词典。 */}
-          <View
-            className={styles.reportEntry}
-            onClick={() => openPage('/pages/report/index')}
-            {...pressableProps(t('flow.node.report'))}
-          >
-            <Text className={styles.communityIcon}>📊</Text>
-            <View className={styles.communityTextWrap}>
-              <Text className={styles.communityTitle}>{t('flow.node.report')}</Text>
-              <Text className={styles.communityDesc}>{t('report.weekTitle')}</Text>
-            </View>
-            <Text className={styles.courseArrow}>›</Text>
-          </View>
-
           <View className={styles.communityEntry} onClick={() => Taro.navigateTo({ url: '/pages/learnCommunity/index' })}>
             <Text className={styles.communityIcon}>🏅</Text>
             <View className={styles.communityTextWrap}>
