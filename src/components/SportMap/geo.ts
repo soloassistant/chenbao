@@ -4,6 +4,7 @@
  * 用 Web Mercator（OSM 标准）而不是简单的线性缩放：比例尺要能对得上，
  * 线性缩放会把 30°N 的一段路画长出 ~15%。
  */
+import type { AccuracyBand, TrackSegment } from '@/utils/sportGeo';
 
 export const MAP_W = 640;
 export const MAP_H = 320;
@@ -119,6 +120,104 @@ export interface TileRef {
   y: number;
   left: number;
   top: number;
+}
+
+/** 覆盖层配色（全部来自主题令牌，调用方传入；这里不写死品牌色） */
+export interface OverlayColors {
+  line: string;
+  start: string;
+  end: string;
+  halo: string;
+}
+
+export interface OverlayOptions {
+  /** 本次记录的代表精度分档：bad = 只画采样点，不画线 */
+  band: AccuracyBand;
+  /** 记录中：还没有终点，不画终点标记 */
+  recording?: boolean;
+}
+
+function project(layout: GeoLayout, c: Coord): XY {
+  const p = worldPx(c.lat, c.lng, layout.z);
+  return { x: p.x - layout.left, y: p.y - layout.top };
+}
+
+/**
+ * 轨迹覆盖层（纯函数，输出 SVG 字符串；不下载瓦片、不碰 DOM）。
+ *
+ * ★ 低精度降级（2026-12-10）：
+ *   · band='bad'（代表精度 >50 米）⇒ **只画采样点，没有 polyline**。
+ *     线会让人以为「这就是跑过的路线」；50 米以上的点连起来没有路线含义。
+ *   · band='warn'（30–50 米）⇒ 虚线，页面同时写「轨迹仅供参考」。
+ *   · good / unknown ⇒ 实线；unknown 只用于旧记录/导入文件（没有 acc，不冒充精度）。
+ *
+ * ★ 不伪造轨迹：
+ *   · 传入的每段来自真实采样点；这里只做投影与 1-2-1 平滑（点数不变），
+ *     不插值、不补点、不为了线好看改原始数据。
+ *   · 段与段之间不连线（调用方已按漂移/缺口切段）。
+ */
+export function trackOverlaySvg(
+  layout: GeoLayout,
+  segments: TrackSegment[],
+  allPoints: Coord[],
+  colors: OverlayColors,
+  opts: OverlayOptions
+): string {
+  const bar = layout.scale;
+  const barX = MAP_PAD;
+  const barY = MAP_H - MAP_PAD - 6;
+  const label =
+    bar.meters >= 1000
+      ? `${(bar.meters / 1000).toFixed(bar.meters % 1000 ? 1 : 0)} km`
+      : `${bar.meters} m`;
+
+  let body = '';
+  if (opts.band === 'bad') {
+    // 只画采样点：每个点都是真实读数；不画线，避免被读成路线
+    for (const c of allPoints) {
+      const p = project(layout, c);
+      body += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4" fill="${colors.line}" fill-opacity="0.55"/>`;
+    }
+  } else {
+    for (const seg of segments) {
+      const pts = thin(seg.smoothed.map((p) => project(layout, p)));
+      if (pts.length >= 2) {
+        const path = pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+        const dash = opts.band === 'warn' ? ' stroke-dasharray="10 8"' : '';
+        body += `<polyline points="${path}" fill="none" stroke="${colors.halo}" stroke-opacity="0.85" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>`;
+        body += `<polyline points="${path}" fill="none" stroke="${colors.line}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"${dash}/>`;
+      } else if (pts.length === 1) {
+        body += `<circle cx="${pts[0].x.toFixed(1)}" cy="${pts[0].y.toFixed(1)}" r="5" fill="${colors.line}"/>`;
+      }
+    }
+  }
+
+  // 起终点：用实际绘制数据的两端，不额外造点
+  const flat =
+    opts.band === 'bad'
+      ? allPoints
+      : segments.length
+        ? [segments[0].points[0], segments[segments.length - 1].points[segments[segments.length - 1].points.length - 1]]
+        : [];
+  const first = flat.length ? project(layout, flat[0]) : null;
+  const last = flat.length ? project(layout, flat[flat.length - 1]) : null;
+  const marks = first
+    ? `<circle cx="${first.x.toFixed(1)}" cy="${first.y.toFixed(1)}" r="9" fill="${colors.start}" stroke="${colors.halo}" stroke-width="4"/>${
+        opts.recording || !last
+          ? ''
+          : `<circle cx="${last.x.toFixed(1)}" cy="${last.y.toFixed(1)}" r="10" fill="${colors.halo}" stroke="${colors.end}" stroke-width="5"/>`
+      }`
+    : '';
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${MAP_W} ${MAP_H}" width="${MAP_W}" height="${MAP_H}">
+<g font-family="system-ui,-apple-system,sans-serif" font-size="20" font-weight="600">
+${body}${marks}
+<line x1="${barX}" y1="${barY}" x2="${(barX + bar.units).toFixed(1)}" y2="${barY}" stroke="${colors.line}" stroke-width="4" stroke-linecap="round"/>
+<line x1="${barX}" y1="${barY - 7}" x2="${barX}" y2="${barY + 7}" stroke="${colors.line}" stroke-width="4"/>
+<line x1="${(barX + bar.units).toFixed(1)}" y1="${barY - 7}" x2="${(barX + bar.units).toFixed(1)}" y2="${barY + 7}" stroke="${colors.line}" stroke-width="4"/>
+<text x="${barX}" y="${barY - 12}" fill="${colors.line}">${label}</text>
+</g>
+</svg>`;
 }
 
 /** 覆盖画布需要的瓦片（最多 max 张；经度环绕，纬度越界跳过） */

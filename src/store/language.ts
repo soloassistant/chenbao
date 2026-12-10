@@ -2460,7 +2460,24 @@ const zh = {
   'travel.photoSources': '图片来源与许可',
   'travel.photoLicenseNote':
     '以下实拍均来自 Unsplash，按 Unsplash License 免费商用（不强制署名，此处逐张署名）。',
-  'travel.photoUnavailable': '实拍暂缺，稍后补上'
+  'travel.photoUnavailable': '实拍暂缺，稍后补上',
+
+  // 2026-12-10 运动定位精度（独立命名空间，避免改 sport.* 段落与文案任务冲突）
+  'geo.accuracy': '±{m} 米',
+  'geo.accuracyLabel': '定位精度',
+  'geo.weak': '定位精度较低',
+  'geo.convergeHint': '正在等待定位精度收敛：达到 ±{m} 米内才开始计时',
+  'geo.weakTitle': '定位信号弱',
+  'geo.weakBody': '当前精度约 ±{m} 米，建议到开阔处。仍要开始吗？开始后会如实标注低精度轨迹。',
+  'geo.weakNoFixBody': '15 秒内没有取得定位，建议到开阔处。仍要开始吗？开始后只能记录时长。',
+  'geo.startAnyway': '仍要开始',
+  'geo.abandon': '放弃',
+  'geo.startNoGeoTitle': '没有可用的定位',
+  'geo.startNoGeoBody': '当前无法记录轨迹，只能记录时长。仍要开始吗？',
+  'geo.timerOnly': '仅记录时长',
+  'geo.lowHint': '定位精度较低，轨迹仅供参考',
+  'geo.noLineHint': '定位精度过低，仅显示采样点，不画轨迹线',
+  'geo.startCancelled': '还没开始计时，已取消'
 };
 
 /* ---------------- 英文词典按需加载（2026-11-19 首屏字节） ---------------- */

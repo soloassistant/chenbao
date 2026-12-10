@@ -13,13 +13,14 @@
  */
 import classnames from 'classnames';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Input, Picker, Image } from '@tarojs/components';
+import { View, Text, Input, Picker } from '@tarojs/components';
 import Taro, { useDidShow } from '@tarojs/taro';
 import { useT } from '@/store/language';
 import type { LangKey } from '@/store/language';
 import { pressableProps } from '@/utils/a11y';
 import { brandVars, useThemeStore, useThemeMode, themeModeClass } from '@/store/theme';
 import SportMap from '@/components/SportMap';
+import SafeImage from '@/components/SafeImage';
 import {
   DEFAULT_GOAL_KM,
   SPORT_TYPES,
@@ -60,7 +61,17 @@ import {
   hasHealthConsent
 } from '@/services/healthConsent';
 import { geoSupported, startTrack } from '@/services/sportLocation';
-import type { GeoFailReason } from '@/services/sportLocation';
+import type { GeoFailReason, GeoPoint } from '@/services/sportLocation';
+import {
+  ACCURACY_CONVERGE_M,
+  accuracyBand,
+  CONVERGE_DEADLINE_MS,
+  DISTANCE_GAP_SEC,
+  driftCapMps,
+  medianAccuracyM,
+  samplesBand
+} from '@/utils/sportGeo';
+import type { AccuracyBand } from '@/utils/sportGeo';
 import { useCapability } from '@/services/capabilities';
 import { requestSportReview } from '@/services/sportAi';
 import type { SportReviewFailure } from '@/services/sportAi';
@@ -107,7 +118,9 @@ function isoToday(): string {
   const dd = String(d.getDate()).padStart(2, '0');
   return `${d.getFullYear()}-${mm}-${dd}`;
 }
-type GeoState = 'idle' | 'waiting' | 'ok' | 'failed';
+type GeoState = 'idle' | 'waiting' | 'ok' | 'weak' | 'failed';
+/** 记录开始前先等定位精度收敛，避免第一点就落库把起点和距离带歪。 */
+type StartPhase = 'idle' | 'locating' | 'running';
 
 /** 配速/速度曲线：按样本点算分段值（不画没数据的部分）。样本不足 3 个返回 null。
  *  ★ 2026-12-10：用 ≥10 秒的窗口算一段，而不是逐 5 秒点。
@@ -193,20 +206,33 @@ export default function SportPage() {
   /** 定位失败的原因（如实分类；不再一律说「被拒绝」） */
   const [geoReason, setGeoReason] = useState<GeoFailReason | null>(null);
   const [samples, setSamples] = useState<RunSample[]>([]);
+  /** 'locating' = 正在等精度收敛，**计时还没开始**；'running' = 已开始计时 */
+  const [startPhase, setStartPhase] = useState<StartPhase>('idle');
+  /** 最近一个点的系统 accuracy（米）；null = 还没有/系统没给 */
+  const [liveAcc, setLiveAcc] = useState<number | null>(null);
 
   const startedAtRef = useRef(0);
   const pausedAtRef = useRef(0);
   const pausedTotalRef = useRef(0);
-  const lastPosRef = useRef<{ lat: number; lng: number } | null>(null);
+  /** 最后一个「用于计距」的有效点。漂移点不更新它（GPS 抖一下不连累下一个正常点）。 */
+  const lastGoodRef = useRef<{ lat: number; lng: number; t: number } | null>(null);
   const distRef = useRef(0);
   const samplesRef = useRef<RunSample[]>([]);
-  /** 采点停止函数（H5 = clearWatch，weapp = clearInterval）；null = 没在采 */
+  /** 采点停止函数（H5 = clearWatch，weapp = 停止轮询）；null = 没在采 */
   const stopTrackRef = useRef<(() => void) | null>(null);
-  /** 「本次记录的类型」的 ref 版本：卸载清理里读不到 state */
+  /** 「本次记录的类型」的 ref 版本：卸载清理/定位回调里读不到 state */
   const trackTypeRef = useRef<SportType>('run');
   const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  /** 等精度收敛的超时定时器：15 秒没收敛就问用户「仍要开始/放弃」 */
+  const convergeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** 最近一个定位点（收敛阶段用它作为开始时的锚点；不直接落库） */
+  const latestPosRef = useRef<{ pos: GeoPoint; at: number } | null>(null);
+  /** 同一时间只允许一个「弱信号/无定位」决策弹窗；弹窗期间不自动开始 */
+  const decisionOpenRef = useRef(false);
+  /** 权限被拒/环境不支持后不再自动重开定位（暂停恢复也不重开） */
+  const geoBlockedRef = useRef(false);
   /** 是否曾经拿到过一个**有效**定位点（accuracy ≤ 50 米）。
-   *  为什么不看 `geo` state：定位中途出错时 error 回调会把 geo 改成 'denied'，
+   *  为什么不看 `geo` state：定位中途出错时 error 回调会把 geo 改成 'failed'，
    *  但此前已经采到的点是真的 —— 距离可信度不能因为一次报错就翻脸。
    *  用 ref 而不是 state：卸载清理里读不到新 state。 */
   const geoOkRef = useRef(false);
@@ -230,6 +256,10 @@ export default function SportPage() {
       if (tickRef.current) clearInterval(tickRef.current);
       stopTrackRef.current?.();
       stopTrackRef.current = null;
+      if (convergeTimerRef.current) {
+        clearTimeout(convergeTimerRef.current);
+        convergeTimerRef.current = null;
+      }
       // 没点「结束」就离开页面（浏览器返回、左栏切走、刷新前）：
       // 把已经跑出来的这一段存下来，别让用户白跑。
       // 与「显式结束」走**同一个** buildRunRecord ⇒ 时长口径、距离口径完全一致
@@ -288,6 +318,258 @@ export default function SportPage() {
     }
   }, []);
 
+  const clearConvergeTimer = useCallback(() => {
+    if (convergeTimerRef.current) {
+      clearTimeout(convergeTimerRef.current);
+      convergeTimerRef.current = null;
+    }
+  }, []);
+
+  /** 放弃本次开始：还没计时就退出，不落库、不留 0 秒记录 */
+  const abortStart = useCallback(() => {
+    clearConvergeTimer();
+    stopWatch();
+    stopTick();
+    activeRef.current = false;
+    startedAtRef.current = 0;
+    decisionOpenRef.current = false;
+    latestPosRef.current = null;
+    lastGoodRef.current = null;
+    samplesRef.current = [];
+    pausedAtRef.current = 0;
+    pausedTotalRef.current = 0;
+    setStartPhase('idle');
+    setRecording(false);
+    setPaused(false);
+    setElapsed(0);
+    setDistanceM(0);
+    setSamples([]);
+    setLiveAcc(null);
+    setGeo('idle');
+    setGeoReason(null);
+    setView('home');
+  }, [clearConvergeTimer, stopTick, stopWatch]);
+
+  /**
+   * 真正开始计时（收敛成功，或用户明确选择「仍要开始」）。
+   * `fallback` = 开始那一刻最近的一个定位点；null = 没有定位（只记时长）。
+   * 计时从此刻开始，不把收敛等待的 15 秒算进成绩。
+   */
+  const beginRun = useCallback(
+    (fallback: GeoPoint | null, noFixReason?: GeoFailReason) => {
+      if (startedAtRef.current !== 0) return;
+      clearConvergeTimer();
+      startedAtRef.current = Date.now();
+      activeRef.current = true;
+      setStartPhase('running');
+      setElapsed(0);
+      setDistanceM(0);
+      setPaused(false);
+      pausedAtRef.current = 0;
+      pausedTotalRef.current = 0;
+      distRef.current = 0;
+      geoOkRef.current = false;
+      lastGoodRef.current = null;
+      samplesRef.current = [];
+      setSamples([]);
+
+      const pos = fallback ?? latestPosRef.current?.pos ?? null;
+      if (pos) {
+        const acc = pos.accuracy;
+        const accKnown = typeof acc === 'number' && Number.isFinite(acc) && acc > 0;
+        setLiveAcc(accKnown ? (acc as number) : null);
+        const band = accuracyBand(acc);
+        setGeo(band === 'good' ? 'ok' : band === 'unknown' ? 'waiting' : 'weak');
+        if (!(accKnown && (acc as number) > 50)) {
+          geoOkRef.current = true;
+          lastGoodRef.current = { lat: pos.lat, lng: pos.lng, t: Date.now() };
+        }
+        // 第一个采样点（t=0, d=0）：精度未知也保留原始读数，不补 0
+        samplesRef.current = [
+          {
+            t: 0,
+            d: 0,
+            lat: pos.lat,
+            lng: pos.lng,
+            ...(accKnown ? { acc: acc as number } : {})
+          }
+        ];
+        setSamples(samplesRef.current);
+      } else if (noFixReason) {
+        setGeo('failed');
+        setGeoReason(noFixReason);
+      }
+
+      tickRef.current = setInterval(() => {
+        // SP-01：暂停期间计时表必须停走（把「当前这段暂停」也扣掉）
+        setElapsed(
+          activeElapsedSec(startedAtRef.current, Date.now(), pausedTotalRef.current, pausedAtRef.current)
+        );
+      }, 500);
+    },
+    [clearConvergeTimer]
+  );
+
+  /**
+   * 采到一个点（**原始读数**，可能精度很差）。
+   * 距离只用「精度 ≤50 米」的点算；漂移点按各运动的合理速度上限剔除，
+   * 但原始采样仍然入 samples（不插值、不改写）。
+   */
+  const consumePoint = useCallback((pos: GeoPoint) => {
+    const at = Date.now();
+    const acc = pos.accuracy;
+    const accKnown = typeof acc === 'number' && Number.isFinite(acc) && acc > 0;
+    const usable = !(accKnown && (acc as number) > 50);
+
+    if (usable) {
+      geoOkRef.current = true;
+      if (accKnown && (acc as number) > 30) setGeo('weak');
+      else if (accKnown) setGeo('ok');
+      const prev = lastGoodRef.current;
+      if (!prev) {
+        lastGoodRef.current = { lat: pos.lat, lng: pos.lng, t: at };
+      } else {
+        const dt = (at - prev.t) / 1000;
+        if (dt > DISTANCE_GAP_SEC) {
+          // 缺口太长：缺口里的距离就是没测到，重新起锚，不补
+          lastGoodRef.current = { lat: pos.lat, lng: pos.lng, t: at };
+        } else if (dt > 0) {
+          const step = haversineM(prev, pos);
+          if (step / dt <= driftCapMps(trackTypeRef.current)) {
+            distRef.current += step;
+            setDistanceM(distRef.current);
+            lastGoodRef.current = { lat: pos.lat, lng: pos.lng, t: at };
+          }
+          // 超上限 = 漂移：不累加、不更新锚点（下一个正常点仍相对上一个有效点判断）
+        }
+      }
+    } else {
+      setGeo('weak');
+    }
+
+    const t0 = activeElapsedSec(
+      startedAtRef.current,
+      at,
+      pausedTotalRef.current,
+      pausedAtRef.current
+    );
+    const lastT = samplesRef.current.length
+      ? samplesRef.current[samplesRef.current.length - 1].t
+      : null;
+    if (shouldSample(lastT, t0)) {
+      const next = [
+        ...samplesRef.current,
+        {
+          t: t0,
+          d: distRef.current,
+          lat: pos.lat,
+          lng: pos.lng,
+          ...(accKnown ? { acc: acc as number } : {})
+        }
+      ];
+      samplesRef.current = next;
+      setSamples(next);
+    }
+  }, []);
+
+  /** 收敛阶段：只记最近点/更新精度，不采样、不计时；达到 30 米内才真正开始 */
+  const handlePoint = useCallback(
+    (pos: GeoPoint) => {
+      latestPosRef.current = { pos, at: Date.now() };
+      const acc = pos.accuracy;
+      const accKnown = typeof acc === 'number' && Number.isFinite(acc) && acc > 0;
+      setLiveAcc(accKnown ? (acc as number) : null);
+
+      if (startedAtRef.current === 0) {
+        if (!decisionOpenRef.current && accKnown && (acc as number) <= ACCURACY_CONVERGE_M) {
+          beginRun(pos);
+        }
+        return;
+      }
+      if (pausedAtRef.current !== 0) return; // 暂停期间的点不计入
+      consumePoint(pos);
+    },
+    [beginRun, consumePoint]
+  );
+
+  /** 只有采点、没有「开始前收敛」的那套 UI —— 用于暂停后恢复 */
+  const watchOnly = useCallback(
+    (locating: boolean) => {
+      if (geoBlockedRef.current) return;
+      stopWatch();
+      stopTrackRef.current = startTrack(handlePoint, (reason) => {
+        if (reason === 'denied' || reason === 'insecure' || reason === 'unsupported') {
+          geoBlockedRef.current = true;
+        }
+        // 已经采到过点：一次超时不该把「测到的距离」翻脸成未知，只提示、不降级
+        if (!locating && geoOkRef.current) {
+          if (reason === 'timeout' || reason === 'unavailable') return;
+        }
+        setGeo('failed');
+        setGeoReason(reason);
+        if (locating && startedAtRef.current === 0) {
+          // 还没开始计时：把「只能记录时间」的决定交给用户，不静默开跑
+          clearConvergeTimer();
+          if (!decisionOpenRef.current) void askStartWithoutGeo(reason);
+        }
+      });
+    },
+    // askStartWithoutGeo 定义在下方（函数体在事件/回调触发时才执行，届时已初始化）
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [clearConvergeTimer, handlePoint, stopWatch]
+  );
+
+  /** 开始前先 watch，等 accuracy 收敛到 30 米内再计时 */
+  const beginLocating = useCallback(() => {
+    clearConvergeTimer();
+    convergeTimerRef.current = setTimeout(() => {
+      void askWeakStart();
+    }, CONVERGE_DEADLINE_MS);
+    watchOnly(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clearConvergeTimer, watchOnly]);
+
+  /** 15 秒还没收敛：明确提示信号弱，由用户决定「仍要开始」还是「放弃」 */
+  const askWeakStart = useCallback(async () => {
+    if (startedAtRef.current !== 0 || decisionOpenRef.current) return;
+    decisionOpenRef.current = true;
+    const pos = latestPosRef.current?.pos ?? null;
+    const acc = pos?.accuracy;
+    const m =
+      typeof acc === 'number' && Number.isFinite(acc) && acc > 0
+        ? Math.max(1, Math.round(acc))
+        : null;
+    const res = await Taro.showModal({
+      title: t('geo.weakTitle'),
+      content: m !== null ? t('geo.weakBody', { m }) : t('geo.weakNoFixBody'),
+      confirmText: t('geo.startAnyway'),
+      cancelText: t('geo.abandon')
+    }).catch(() => ({ confirm: false, cancel: true }));
+    decisionOpenRef.current = false;
+    if (startedAtRef.current !== 0) return;
+    if (res.confirm) beginRun(latestPosRef.current?.pos ?? pos, 'timeout');
+    else abortStart();
+  }, [abortStart, beginRun, t]);
+
+  /** 没有可用定位（拒绝/非 https/不支持）：说清只能记时长，由用户决定 */
+  const askStartWithoutGeo = useCallback(
+    async (reason: GeoFailReason) => {
+      if (startedAtRef.current !== 0 || decisionOpenRef.current) return;
+      decisionOpenRef.current = true;
+      const res = await Taro.showModal({
+        title: t('geo.startNoGeoTitle'),
+        content: t('geo.startNoGeoBody'),
+        confirmText: t('geo.timerOnly'),
+        cancelText: t('geo.abandon')
+      }).catch(() => ({ confirm: false, cancel: true }));
+      decisionOpenRef.current = false;
+      if (startedAtRef.current !== 0) return;
+      if (res.confirm) beginRun(null, reason);
+      else abortStart();
+    },
+    [abortStart, beginRun, t]
+  );
+
   const start = useCallback(async () => {
     // 敏感个人信息的单独同意闸门：未同意不开始（不能先采集后补同意）
     const consented = await ensureHealthConsent();
@@ -297,13 +579,17 @@ export default function SportPage() {
       return;
     }
     trackTypeRef.current = trackType;
-    startedAtRef.current = Date.now();
+    startedAtRef.current = 0;
     pausedTotalRef.current = 0;
     pausedAtRef.current = 0;
-    lastPosRef.current = null;
+    lastGoodRef.current = null;
     distRef.current = 0;
     samplesRef.current = [];
     geoOkRef.current = false;
+    geoBlockedRef.current = false;
+    decisionOpenRef.current = false;
+    latestPosRef.current = null;
+    setLiveAcc(null);
     setGeoReason(null);
     setSamples([]);
     setElapsed(0);
@@ -312,77 +598,50 @@ export default function SportPage() {
     setAiPhase('idle');
     setAiText('');
     setAiReason(null);
-    activeRef.current = true;
+    // 收敛前 activeRef 保持 false：这时离开页面不会落一条 0 秒记录
+    activeRef.current = false;
+    setStartPhase('locating');
     setRecording(true);
     setView('recording');
+    setGeo('waiting');
 
-    tickRef.current = setInterval(() => {
-      // SP-01：暂停期间计时表必须停走（把「当前这段暂停」也扣掉）
-      setElapsed(activeElapsedSec(startedAtRef.current, Date.now(), pausedTotalRef.current, pausedAtRef.current));
-    }, 500);
-
-    // 小程序端没有 navigator：这里统一走 services/sportLocation（H5=watchPosition，weapp=getLocation 轮询）
+    // 小程序端没有 navigator：统一走 services/sportLocation（H5=watchPosition，weapp=getLocation 轮询）
     if (!geoSupported()) {
+      geoBlockedRef.current = true;
       setGeo('failed');
       setGeoReason('unsupported');
+      void askStartWithoutGeo('unsupported');
       return;
     }
-    setGeo('waiting');
-    stopTrackRef.current = startTrack(
-      (pos) => {
-        if (pausedAtRef.current !== 0) return; // 暂停期间的点不计入
-        const cur = { lat: pos.lat, lng: pos.lng };
-        // 精度差于 50 米直接丢弃：城市里这种点会让里程凭空多出几百米
-        if (typeof pos.accuracy === 'number' && pos.accuracy > 50) return;
-        // 拿到过有效定位 ⇒ 这次的距离是**测到的**（哪怕最终是 0 米，也不是未知）
-        geoOkRef.current = true;
-        const prev = lastPosRef.current;
-        if (prev) {
-          const step = haversineM(prev, cur);
-          // 单步 >100 米（5 秒内）判定为跳点，不累加
-          if (step > 100) {
-            lastPosRef.current = cur;
-            return;
-          }
-          distRef.current += step;
-          setDistanceM(distRef.current);
-        }
-        lastPosRef.current = cur;
-        setGeo('ok');
-        const t0 = Math.floor((Date.now() - startedAtRef.current - pausedTotalRef.current) / 1000);
-        const lastT = samplesRef.current.length
-          ? samplesRef.current[samplesRef.current.length - 1].t
-          : null;
-        if (shouldSample(lastT, t0)) {
-          const next = [...samplesRef.current, { t: t0, d: distRef.current, ...cur }];
-          samplesRef.current = next;
-          setSamples(next);
-        }
-      },
-      (reason) => {
-        // 已经采到过点：一次超时不该把「测到的距离」翻脸成未知，只提示、不降级
-        if (geoOkRef.current) {
-          if (reason === 'timeout' || reason === 'unavailable') return;
-        }
-        setGeo('failed');
-        setGeoReason(reason);
-      }
-    );
+    beginLocating();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [t, trackType]);
 
   const togglePause = useCallback(() => {
-    if (!recording) return;
+    if (!recording || startPhase !== 'running') return;
     if (paused) {
       pausedTotalRef.current += Date.now() - pausedAtRef.current;
       pausedAtRef.current = 0;
       setPaused(false);
+      // 暂停期间不跨段计距/连线：恢复后从当前点重新起锚
+      lastGoodRef.current = null;
+      // 恢复采样；权限被拒/环境不支持时 watchOnly 会直接返回（不再反复弹权限）
+      watchOnly(false);
     } else {
       pausedAtRef.current = Date.now();
       setPaused(true);
+      // 暂停即停高精度定位：不用在暂停的几分钟里一直占着 GNSS
+      stopWatch();
     }
-  }, [paused, recording]);
+  }, [paused, recording, startPhase, stopWatch, watchOnly]);
 
   const finish = useCallback(() => {
+    // 还在等精度收敛（计时未开始）：结束 = 取消，不落一条 0 秒记录
+    if (startedAtRef.current === 0) {
+      abortStart();
+      Taro.showToast({ title: t('geo.startCancelled'), icon: 'none' }).catch(() => undefined);
+      return;
+    }
     const startedAt = startedAtRef.current;
     // SP-01：结束在暂停状态下时，必须把这段暂停也扣掉（否则暂停 5 秒白送 5 秒）
     // 与卸载残段走同一个 buildRunRecord ⇒ 两条落库路径口径完全一致。
@@ -398,6 +657,8 @@ export default function SportPage() {
     });
     stopTick();
     stopWatch();
+    clearConvergeTimer();
+    setStartPhase('idle');
     // SP-03：显式结束此前无最短门槛，11 秒 / 0.2km 的记录会直接入账并让周跑量 +1；
     // 与「离开页面」路径统一为 30 秒门槛（buildRunRecord 内判定，不足则返回 null）。
     if (!rec) {
@@ -427,7 +688,7 @@ export default function SportPage() {
     pausedAtRef.current = 0;
     setDetailId(rec.id);
     setView('detail');
-  }, [stopTick, stopWatch, t]);
+  }, [abortStart, clearConvergeTimer, stopTick, stopWatch, t]);
 
   const discard = useCallback(() => {
     Taro.showModal({
@@ -437,16 +698,11 @@ export default function SportPage() {
       cancelText: t('common.cancel'),
       success: (res) => {
         if (!res.confirm) return;
-        activeRef.current = false;
-        stopTick();
-        stopWatch();
-        setRecording(false);
-        setPaused(false);
-        pausedAtRef.current = 0;
-        setView('home');
+        // 与「开始前取消」同一条收口：停采、清定时器、清状态、回首页
+        abortStart();
       }
     }).catch(() => undefined);
-  }, [stopTick, stopWatch, t]);
+  }, [abortStart, t]);
 
   /**
    * 记录中切后台/锁屏：H5 会停掉 watchPosition 采样（后台定时器被节流），
@@ -821,6 +1077,16 @@ export default function SportPage() {
   /** 记录列表里的「最近一次」指标 */
   const lastMetric = useMemo(() => (lastRun ? metricOf(lastRun) : null), [lastRun]);
 
+  /** 记录中的实时精度：显示成「±X 米」；没有 accuracy 就不显示，不编 0 */
+  const liveAccText =
+    liveAcc !== null ? t('geo.accuracy', { m: Math.max(1, Math.round(liveAcc)) }) : '';
+  const liveBand: AccuracyBand = accuracyBand(liveAcc);
+  /** 详情页代表精度：采样 acc 的中位数（旧记录没有 acc ⇒ null，不显示精度） */
+  const detailAccM = useMemo(() => (detail ? medianAccuracyM(detail.samples) : null), [detail]);
+  const detailBand: AccuracyBand = samplesBand(detail?.samples ?? []);
+  const detailAccText =
+    detailAccM !== null ? t('geo.accuracy', { m: Math.max(1, Math.round(detailAccM)) }) : '';
+
   /**
    * 趋势文案。**「全部」不跨类型比**：把健走配速和跑步配速放进同一条趋势，
    * 会得出「比上次快 376 秒」这种把两种运动混为一谈的结论（实测踩到）。
@@ -1019,12 +1285,14 @@ export default function SportPage() {
             </View>
             <Text className={geo === 'ok' ? styles.geoOk : styles.geoWarn}>
               {geo === 'ok'
-                ? t('sport.geoOk')
-                : geo === 'waiting'
-                  ? t('sport.geoWaiting')
-                  : geo === 'failed'
-                    ? t(geoFailKey(geoReason))
-                    : ''}
+                ? `${t('sport.geoOk')}${liveAccText ? ` · ${liveAccText}` : ''}`
+                : geo === 'weak'
+                  ? `${t('geo.weak')}${liveAccText ? ` · ${liveAccText}` : ''}`
+                  : geo === 'waiting'
+                    ? `${t('sport.geoWaiting')}${liveAccText ? ` · ${liveAccText}` : ''}`
+                    : geo === 'failed'
+                      ? t(geoFailKey(geoReason))
+                      : ''}
             </Text>
           </View>
 
@@ -1065,11 +1333,30 @@ export default function SportPage() {
               <Text className={styles.cardLabel}>{t('sport.route')}</Text>
               <Text className={styles.cardAccent}>{distanceM > 0 ? `${formatKm(distanceM)} km` : '—'}</Text>
             </View>
-            <SportMap samples={samples} type={trackType} recording />
+            {startPhase === 'locating' ? (
+              <Text className={styles.accHint}>
+                {t('geo.convergeHint', { m: ACCURACY_CONVERGE_M })}
+              </Text>
+            ) : (
+              <View>
+                <SportMap samples={samples} type={trackType} recording band={liveBand} />
+                {liveBand === 'warn' ? (
+                  <Text className={styles.accHint}>{t('geo.lowHint')}</Text>
+                ) : null}
+                {liveBand === 'bad' ? (
+                  <Text className={styles.accHint}>{t('geo.noLineHint')}</Text>
+                ) : null}
+              </View>
+            )}
           </View>
 
           <View className={styles.recActions}>
-            <View className={styles.pauseBtn} {...pressableProps(paused ? t('sport.resume') : t('sport.pause'))} onClick={togglePause}>
+            <View
+              className={styles.pauseBtn}
+              style={{ opacity: startPhase === 'running' ? 1 : 0.55 }}
+              {...pressableProps(paused ? t('sport.resume') : t('sport.pause'))}
+              onClick={togglePause}
+            >
               <Text className={styles.pauseBtnText}>{paused ? t('sport.resume') : t('sport.pause')}</Text>
             </View>
             <View className={styles.finishBtn} {...pressableProps(t('sport.finish'))} onClick={finish}>
@@ -1084,7 +1371,7 @@ export default function SportPage() {
         <View>
           <Text className={styles.title}>{t('sport.detail')}</Text>
           <Text className={styles.subtitle}>
-            {`${t(`sport.type.${detail.type}`)} · ${new Date(detail.startedAt).getMonth() + 1}/${new Date(detail.startedAt).getDate()} · ${t(`sport.period.${dayPeriod(detail.startedAt)}`)}`}
+            {`${t(`sport.type.${detail.type}`)} · ${new Date(detail.startedAt).getMonth() + 1}/${new Date(detail.startedAt).getDate()} · ${t(`sport.period.${dayPeriod(detail.startedAt)}`)}${detailAccText ? ` · ${detailAccText}` : ''}`}
           </Text>
 
           <View className={styles.darkCard}>
@@ -1137,7 +1424,19 @@ export default function SportPage() {
               <Text className={styles.cardLabel}>{t('sport.route')}</Text>
               <Text className={styles.cardAccent}>{detail.distanceKnown ? `${formatKm(detail.distanceM)} km` : '—'}</Text>
             </View>
-            <SportMap samples={detail.samples} type={detail.type} />
+            {/* 导入文件/手动补点不是本机连续采样，不套用跑步速度上限二次裁剪 */}
+            <SportMap samples={detail.samples} type={detail.type} band={detailBand}
+              filterDrift={detail.trackSource !== 'import' && detail.trackSource !== 'manual'}
+            />
+            {detailAccM !== null ? (
+              <Text className={styles.cardHint}>{`${t('geo.accuracyLabel')} ${detailAccText}`}</Text>
+            ) : null}
+            {detailBand === 'warn' ? (
+              <Text className={styles.accHint}>{t('geo.lowHint')}</Text>
+            ) : null}
+            {detailBand === 'bad' ? (
+              <Text className={styles.accHint}>{t('geo.noLineHint')}</Text>
+            ) : null}
             {/* 轨迹来源如实标注：文件导入不是本机采集，手动补点更是两点直线 */}
             {detail.trackSource === 'import' ? (
               <Text className={styles.trackNote}>{t('sport.trackImported')}</Text>
@@ -1164,7 +1463,12 @@ export default function SportPage() {
             </Text>
             {detailPaceUrl ? (
               <View className={styles.curveBox}>
-                <Image className={styles.curveImg} src={detailPaceUrl} mode='aspectFit' />
+                <SafeImage
+                  className={styles.curveImg}
+                  src={detailPaceUrl}
+                  mode='aspectFit'
+                  alt={detail.type === 'ride' ? t('sport.speedCurve') : t('sport.paceCurve')}
+                />
               </View>
             ) : (
               <Text className={styles.emptyHint}>{t('sport.curveEmpty')}</Text>
@@ -1484,35 +1788,40 @@ export default function SportPage() {
             {filteredRuns.length === 0 ? (
               <Text className={styles.emptyHint}>{t('sport.noRecords')}</Text>
             ) : (
-              filteredRuns.map((r) => (
-                <View
-                  key={r.id}
-                  className={styles.listRow}
-                  {...pressableProps(`${formatKm(r.distanceM)} km · ${t('sport.viewDetail')}`)}
-                  onClick={() => {
-                    setDetailId(r.id);
-                    setView('detail');
-                  }}
-                >
-                  <View className={styles.listMain}>
-                    <Text className={styles.listMeta}>
-                      {`${t(`sport.type.${r.type}`)} · ${new Date(r.startedAt).getMonth() + 1}月${new Date(r.startedAt).getDate()}日 · ${t(`sport.period.${dayPeriod(r.startedAt)}`)}`}
-                    </Text>
-                    <Text className={styles.listTitle}>
+              filteredRuns.map((r) => {
+                const accM = medianAccuracyM(r.samples);
+                const accText =
+                  accM !== null ? t('geo.accuracy', { m: Math.max(1, Math.round(accM)) }) : '';
+                return (
+                  <View
+                    key={r.id}
+                    className={styles.listRow}
+                    {...pressableProps(`${formatKm(r.distanceM)} km · ${t('sport.viewDetail')}`)}
+                    onClick={() => {
+                      setDetailId(r.id);
+                      setView('detail');
+                    }}
+                  >
+                    <View className={styles.listMain}>
+                      <Text className={styles.listMeta}>
+                        {`${t(`sport.type.${r.type}`)} · ${new Date(r.startedAt).getMonth() + 1}月${new Date(r.startedAt).getDate()}日 · ${t(`sport.period.${dayPeriod(r.startedAt)}`)}${accText ? ` · ${accText}` : ''}`}
+                      </Text>
+                      <Text className={styles.listTitle}>
+                        {r.distanceKnown
+                          ? `${formatKm(r.distanceM)} 公里 · ${formatDuration(r.durationSec)}`
+                          : `${formatDuration(r.durationSec)} · ${t('sport.distanceUnknown')}`}
+                      </Text>
+                    </View>
+                    <Text className={styles.listPace}>
                       {r.distanceKnown
-                        ? `${formatKm(r.distanceM)} 公里 · ${formatDuration(r.durationSec)}`
-                        : `${formatDuration(r.durationSec)} · ${t('sport.distanceUnknown')}`}
+                        ? r.type === 'ride'
+                          ? `${formatSpeed(speedKmh(r.distanceM, r.durationSec))} km/h`
+                          : formatPace(paceSecPerKm(r.distanceM, r.durationSec))
+                        : '—'}
                     </Text>
                   </View>
-                  <Text className={styles.listPace}>
-                    {r.distanceKnown
-                      ? r.type === 'ride'
-                        ? `${formatSpeed(speedKmh(r.distanceM, r.durationSec))} km/h`
-                        : formatPace(paceSecPerKm(r.distanceM, r.durationSec))
-                      : '—'}
-                  </Text>
-                </View>
-              ))
+                );
+              })
             )}
           </View>
         </View>

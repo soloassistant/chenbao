@@ -2370,5 +2370,22 @@ export const en: Record<LangKey, string> = {
   'travel.photoSources': 'Photo credits & licenses',
   'travel.photoLicenseNote':
     'All photos are from Unsplash under the Unsplash License (free for commercial use; attribution not required, credited here anyway).',
-  'travel.photoUnavailable': 'Photo coming soon'
+  'travel.photoUnavailable': 'Photo coming soon',
+
+  // 2026-12-10 Sport location accuracy (separate namespace; avoids the sport.* wording task)
+  'geo.accuracy': '±{m} m',
+  'geo.accuracyLabel': 'Location accuracy',
+  'geo.weak': 'Low location accuracy',
+  'geo.convergeHint': 'Waiting for location accuracy to settle: timing starts once it is within ±{m} m',
+  'geo.weakTitle': 'Weak location signal',
+  'geo.weakBody': 'Accuracy is about ±{m} m. Move to open sky. Start anyway? The low-accuracy track will be labelled honestly.',
+  'geo.weakNoFixBody': 'No location fix in 15 seconds. Move to open sky. Start anyway? Only duration will be recorded.',
+  'geo.startAnyway': 'Start anyway',
+  'geo.abandon': 'Discard',
+  'geo.startNoGeoTitle': 'No usable location',
+  'geo.startNoGeoBody': 'Cannot record a track right now; only duration can be recorded. Start anyway?',
+  'geo.timerOnly': 'Duration only',
+  'geo.lowHint': 'Low location accuracy — the track is for reference only',
+  'geo.noLineHint': 'Location accuracy too low — sampling points only, no route line',
+  'geo.startCancelled': 'Timing had not started; cancelled'
 };
