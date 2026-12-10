@@ -9,7 +9,7 @@
 // 本文件把「不需要 cookie / 不需要签名、裸请求就能取到」的板块做成**直接打上游**的实现，
 // 让线上定时任务也能取到热榜，不再依赖本机服务。
 //
-// 【为什么只做 6 个】（下表是 2026-09-28 用**不带 cookie 的裸请求**实测的结果）
+// 【为什么只做这些】（下表是 2026-09-28 用**不带 cookie 的裸请求**实测的结果，2026-12-09 复测补两行）
 //
 //   板块            上游                                              实测结论
 //   ---------------------------------------------------------------------------------------
@@ -19,11 +19,20 @@
 //   B站热榜        https://api.bilibili.com/x/web-interface/ranking/v2 ✅ 200 / 149KB（无需 WBI 签名）
 //   百度热点       https://top.baidu.com/board?tab=realtime            ✅ 200 / 190KB（HTML 内嵌 JSON）
 //   豆瓣电影       https://movie.douban.com/chart                      ✅ 200 / 50KB（服务端渲染 HTML）
-//   微博热搜       https://weibo.com/ajax/side/hotSearch               ❌ fetch failed（拒绝无 cookie 访问）
-//   知乎热榜       https://api.zhihu.com/topstory/hot-lists/total      ❌ fetch failed
+//   微博热搜       https://weibo.com/ajax/side/hotSearch               ❌ 403 Forbidden（拒绝无 cookie 访问）
 //   抖音热点       https://www.douyin.com/aweme/v1/web/hot/search/...  ❌ http 200 但 **0 字节**（需先取 cookie）
 //
-// 后 3 个在原生日志服务器环境里拿不到数据（必须带 cookie 或签名），**故不在本文件实现**。
+// ★ 2026-12-09 复测并**改口**：上面这张表是 2026-09-28 的读数，其中「知乎热榜 ❌ fetch failed」
+//   已经过时 —— 用同样的裸请求（不带 cookie、不带 key）实测：
+//     https://api.zhihu.com/topstory/hot-lists/total?limit=50   ✅ 200 / 57KB / 30 条 / 168ms
+//     https://www.toutiao.com/hot-event/hot-board/?origin=toutiao_pc ✅ 200 / 130KB / 50 条 / 160ms
+//   两轮复测均 PASS（见 Bunny 产物 probe-sources-round{1,2}.json）。二者已加入 ROUTES。
+//   注意知乎**走 api.zhihu.com**：www.zhihu.com/api/v3/... 同一个榜单返回
+//   401 {"code":101,"name":"AuthenticationError"} ⇒ 「知乎要登录」这个结论只对 v3 成立。
+//   微博仍然是 403（移动端 m.weibo.cn 回落成 HTML 登录页），**保持不实现** —— 那需要 cookie，
+//   属于「要登录才看得到的内容」，按边界不抓、也不做绕反爬。
+//
+// 拿不到的那两个（微博/抖音）**不在本文件实现**。
 // 不要试图硬来：不内置任何 cookie、不伪造签名、不用第三方镜像站 —— 那类做法要么违法
 // 平台条款/随时失效，要么等于把「热榜」变成不可控的第三方中间层。它们保持只在
 // 本机 DailyHotApi 路径可用（见 .tools/static-server.js 的 hotBoard 清单）。
@@ -291,6 +300,51 @@ function parseBaidu(text) {
   return items;
 }
 
+/** 知乎热榜：官方 JSON，条目在 data[]，正文标题在 target.title。
+ *
+ *  ★ 链接必须用 **target.url 字符串重写**，不能用 target.id 拼：
+ *    该 id 是 19 位整数（如 2113732610417504694），JSON.parse 成 number 会丢精度
+ *    （实测解析成 2113732610417504800 ⇒ 拼出的链接指向一个不存在的问题）。
+ *    target.url 是字符串形态的精确 id，重写 host 即可得到规范页。
+ *
+ *  hot 取 detail_text（"1771 万热度"）：它已经是给人看的形态，不再自己算。 */
+function parseZhihu(text) {
+  const d = JSON.parse(text);
+  const arr = Array.isArray(d && d.data) ? d.data : [];
+  return arr.map((it) => {
+    const t = (it && it.target) || {};
+    const raw = typeof t.url === 'string' ? t.url : '';
+    const url = raw
+      .replace('https://api.zhihu.com/questions/', 'https://www.zhihu.com/question/')
+      .replace('https://api.zhihu.com/articles/', 'https://zhuanlan.zhihu.com/p/');
+    return {
+      title: t.title,
+      url,
+      mobileUrl: url,
+      hot: it && it.detail_text,
+      desc: t.excerpt
+    };
+  });
+}
+
+/** 头条热榜：官方 hot-board JSON，条目在 data[]；字段是大写开头的 Title/Url/HotValue。
+ *  Url 自带追踪参数（log_pb/base64），原样保留 —— 去掉参数反而可能打不开。 */
+function parseToutiao(text) {
+  const d = JSON.parse(text);
+  const arr = Array.isArray(d && d.data) ? d.data : [];
+  return arr.map((it) => {
+    const url = it && typeof it.Url === 'string' ? it.Url : '';
+    const hot = it && it.HotValue != null ? it.HotValue : '';
+    return {
+      title: it && it.Title,
+      url,
+      mobileUrl: url,
+      hot: hot === '' ? '' : String(hot),
+      desc: it && it.Abstract
+    };
+  });
+}
+
 /** 豆瓣电影：服务端渲染 HTML，热门榜条目是 <tr class="item"> 行。
  *  用正则抽取（不引 cheerio）：按行切分再在**行内定长窗口**里找 `<a class="nbg" href title>`。
  *  坑（实测）：a 标签属性间是**两个空格**（`class="nbg" href="…"  title="…"`），
@@ -376,6 +430,25 @@ const ROUTES = [
     accept: ACCEPT_HTML,
     kind: 'html',
     parse: parseBaidu
+  },
+  {
+    id: 'zhihu',
+    label: '知乎热榜',
+    tag: '', // 综合榜：不挂类目
+    // ★ 必须 api.zhihu.com：www.zhihu.com/api/v3/ 同一榜单要登录（实测 401 code 101）
+    url: 'https://api.zhihu.com/topstory/hot-lists/total?limit=50',
+    accept: ACCEPT_JSON,
+    kind: 'json',
+    parse: parseZhihu
+  },
+  {
+    id: 'toutiao',
+    label: '头条热榜',
+    tag: '', // 综合榜：不挂类目
+    url: 'https://www.toutiao.com/hot-event/hot-board/?origin=toutiao_pc',
+    accept: ACCEPT_JSON,
+    kind: 'json',
+    parse: parseToutiao
   },
   {
     id: 'github',
@@ -522,10 +595,20 @@ async function fetchBoard(id, opts) {
  *     id = 'hot_' + hash(label + title)、summary = "<label> 第 N 位[ · 热度 X]"、
  *     source = label、tags = ['热榜', tag]。
  *
- * @returns {Promise<{items:Array, statuses:Array<{id:string,label:string,ok:boolean,count:number,reason:string,ms:number}>}>}
+ *   · `skipIds`（2026-12-09 新增）：退避窗口内**不发请求**的板块 id —— 由调用方按
+ *     「连续失败次数」算出来（见 .tools/fetch-data.js 的 boardBackoff()）。
+ *     被跳过的板块在 statuses 里 ok=false、reason='backoff'，调用方据此沿用上次成功数据。
+ *     这里只管「不请求」，不持有任何状态：状态属于快照文件，本模块保持无状态。
+ *
+ *   · `boards`（2026-12-09 新增）：**按板块分组**的原始列表（含 rank），供「实时热榜」
+ *     榜单 UI 直接用。items 是混进资讯流的统一条目，两者视角不同，别合并。
+ *
+ * @returns {Promise<{items:Array, statuses:Array<{id:string,label:string,ok:boolean,count:number,reason:string,ms:number}>,
+ *                    boards:Array<{id:string,label:string,tag:string,ok:boolean,reason:string,ms:number,list:Array}>}>}
  */
 async function fetchAllBoards(opts) {
   const o = opts || {};
+  const skip = new Set(Array.isArray(o.skipIds) ? o.skipIds : []);
 
   const results = await Promise.all(
     BOARDS.map(async (board) => {
@@ -533,6 +616,9 @@ async function fetchAllBoards(opts) {
       const trace = {};
       let list = [];
       let reason = '';
+      if (skip.has(board.id)) {
+        return { board, list, reason: 'backoff', ms: 0 };
+      }
       try {
         list = await fetchBoard(board.id, Object.assign({}, o, { trace }));
         if (!list.length) reason = trace.reason || 'empty-parse';
@@ -547,7 +633,17 @@ async function fetchAllBoards(opts) {
 
   const items = [];
   const statuses = [];
+  const boards = [];
   for (const r of results) {
+    boards.push({
+      id: r.board.id,
+      label: r.board.label,
+      tag: r.board.tag,
+      ok: r.list.length > 0,
+      reason: r.list.length > 0 ? '' : r.reason || 'empty-parse',
+      ms: r.ms,
+      list: r.list
+    });
     for (let i = 0; i < r.list.length; i++) {
       const it = r.list[i];
       items.push({
@@ -581,7 +677,7 @@ async function fetchAllBoards(opts) {
     });
   }
 
-  return { items, statuses };
+  return { items, statuses, boards };
 }
 
 // ---------------------------------------------------------------------------

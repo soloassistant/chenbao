@@ -16,7 +16,8 @@ import SafeImage from '@/components/SafeImage';
 import { apiGetLibrary, apiGetHotspot, apiNewsSearch, apiVideoNews } from '@/services/api';
 import { removeCollection } from '@/data/collectionStore';
 import { syncNow } from '@/services/cloudSync';
-import { getHotspotMeta, refreshHotspotPayload, apiAiNewsFilter, apiGetAffinity, apiSaveAffinity } from '@/services/cloud';
+import { getHotspotMeta, getHotspotBoards, refreshHotspotPayload, apiAiNewsFilter, apiGetAffinity, apiSaveAffinity } from '@/services/cloud';
+import type { HotBoards } from '@/services/cloud';
 import { pressableProps } from '@/utils/a11y';
 import { invoke } from '@/services/dataSource';
 import { useUserStore } from '@/store/user';
@@ -99,6 +100,24 @@ const LIBRARY_PAGE_PATH = '/pages/library/index';
 const isWeapp = process.env.TARO_ENV === 'weapp';
 /** 竞品分析 X11：未成年人模式屏蔽的话题关键词（命中任一 tag 即过滤） */
 const MINOR_BLOCK_KEYWORDS = ['财经', '股票', '投资', '社会'];
+
+/** 实时热榜板块的展示优先级（2026-12-09）。
+ *  为什么不按服务端顺序：boards-core 的 ROUTES 顺序是**取数实现的顺序**（垂类榜在前），
+ *  而用户点开「今日热点」要的是综合热搜 —— 主源（百度热搜）必须排在第一个，
+ *  备源（知乎/头条）紧随，垂类榜（开源/科学/数码/影视）排后面。 */
+const HOT_BOARD_PRIORITY = ['baidu', 'zhihu', 'toutiao', 'bilibili', 'github', 'hellogithub', 'guokr', 'dgtle', 'douban-movie'];
+
+/** 热度数值的显示形态：7904494 → 790万；知乎的「1782 万热度」这种已经是人话，原样用。
+ *  不做千分位：热榜一列宽度有限，数字越短越不挤掉标题。 */
+function hotText(hot: string): string {
+  const n = Number(hot);
+  if (Number.isFinite(n) && n > 0) {
+    if (n >= 1e8) return `${(n / 1e8).toFixed(1).replace(/\.0$/, '')}亿`;
+    if (n >= 1e4) return `${Math.round(n / 1e4)}万`;
+    return String(n);
+  }
+  return hot.length > 10 ? hot.slice(0, 10) : hot;
+}
 
 /** AI 精选：兴趣标签存储与预设（手动触发筛选，画像上云随 cloudSync 同步） */
 const INTERESTS_KEY = 'news-interests';
@@ -216,6 +235,11 @@ function LibraryPage() {
   const [items, setItems] = useState<CollectionItem[]>([]);
   const [news, setNews] = useState<HotspotNews[]>([]);
   const [hotMeta, setHotMeta] = useState<ReturnType<typeof getHotspotMeta>>(null);
+  /** 实时热榜（2026-12-09）：按板块的名次榜。null = 这份快照没有 hotBoards（旧快照/小程序端
+   *  走云函数），整块不渲染 —— 不拿资讯流冒充「热榜」。 */
+  const [hotBoards, setHotBoards] = useState<HotBoards | null>(null);
+  /** 当前选中的热榜板块。默认主源（百度热搜）；用户点了别的就一直停在那儿。 */
+  const [boardTab, setBoardTab] = useState<string>('');
   const [hotspotRefreshing, setHotspotRefreshing] = useState(false);
   /** 刷新结果留痕（2026-11-27）：toast ~2 秒就没了，用户眼里"点了没反应" ⇒
    *  结果另存一份常驻在页面上，直到下一次刷新。kind: updated / same / fail */
@@ -544,6 +568,7 @@ function LibraryPage() {
       consumeOpenHistoryFlag();
       // 数据来源元信息（mock/真机 webSearch 路径为 null，不显示来源栏）
       setHotMeta(getHotspotMeta());
+      setHotBoards(getHotspotBoards());
       refreshUsage();
       // 只有**成功结束**才记时间：失败时保持旧值，下次切回 tab 仍会重试而不是被窗口挡住
       lastLoadedAt.current = Date.now();
@@ -601,6 +626,7 @@ function LibraryPage() {
         setNews(filterBlocked(payload.items, blockRules));
         const nextMeta = getHotspotMeta();
         setHotMeta(nextMeta);
+        setHotBoards(getHotspotBoards());
         const changed = !!nextMeta?.updatedAt && nextMeta.updatedAt !== before;
         if (!silent) {
           Taro.showToast({
@@ -801,6 +827,26 @@ function LibraryPage() {
           Taro.showToast({ title: t('library.linkFailed'), icon: 'none', duration: 1800 });
         }
         // 'opened'（H5 新标签已开）：不再弹 toast 干扰
+      })
+      .catch(() => {
+        /* openExternalPage 内部已降级，不叠加错误弹窗 */
+      });
+  };
+
+  /** 热榜条目点击：打开语义与「阅读原文」完全一致（H5 新标签 / weapp 复制链接告知），
+   *  不新造一套 —— 两处行为分叉的话，同一条链接在卡片里和榜里会有两种结果。 */
+  const handleOpenBoardItem = (url: string) => {
+    if (!url) {
+      Taro.showToast({ title: t('library.noOriginal'), icon: 'none', duration: 1800 });
+      return;
+    }
+    void openExternalPage(url)
+      .then((r) => {
+        if (r === 'copied') {
+          Taro.showToast({ title: t('library.linkCopied'), icon: 'none', duration: 1800 });
+        } else if (r === 'failed') {
+          Taro.showToast({ title: t('library.linkFailed'), icon: 'none', duration: 1800 });
+        }
       })
       .catch(() => {
         /* openExternalPage 内部已降级，不叠加错误弹窗 */
@@ -1405,6 +1451,23 @@ function LibraryPage() {
     `${searchMode ? 's' : 'n'}|${searchMode ? keyword : activeNewsTag}|${activeNewsList.length}|${activeNewsList[0]?.id || ''}`
   );
 
+  /** 热榜板块：只留**有条目**的（抓取失败且没有上次成功的板块不占位），按展示优先级排。 */
+  const rankBoards = useMemo(() => {
+    if (!hotBoards) return [];
+    const order = (id: string) => {
+      const i = HOT_BOARD_PRIORITY.indexOf(id);
+      return i < 0 ? HOT_BOARD_PRIORITY.length : i;
+    };
+    return hotBoards.boards.filter((b) => b.items.length > 0).sort((a, b) => order(a.id) - order(b.id));
+  }, [hotBoards]);
+  /** 选中的板块：用户点过就用它，否则主源；点过的板块这次没数据就自动回落到第一个可用的。 */
+  const activeBoard = rankBoards.find((b) => b.id === boardTab) || rankBoards[0] || null;
+  /** 「数据截至」用的时间：取**当前板块自己的** fetchedAt（不是整包 updatedAt）——
+   *  百度 22:10 抓到、知乎 21:30 抓到，两个板块的截至时间本来就不同，混用就是给用户假时间。 */
+  const boardAsOf = activeBoard?.fetchedAt
+    ? formatDate(activeBoard.fetchedAt, true)
+    : t('library.dataUpdatedUnknown');
+
   return (
     <View className={`${styles.page} ${themeModeClass(resolved)}`} style={brandVars(theme, resolved)}>
       <SearchJumpBar focus={focus} missing={focusMissing} />
@@ -1454,6 +1517,50 @@ function LibraryPage() {
               {[0, 1, 2].map((i) => (
                 <NewsCardSkeleton key={i} />
               ))}
+            </View>
+          ) : null}
+
+          {/* 实时热榜（2026-12-09）：整页叫「今日热点」，就先把**热搜榜**摆出来 ——
+              名次、热度、来源、以及这个板块自己的截至时间。数据来自服务端定时抓取的快照
+              （.tools/fetch-data.js → api/hotspot.json 的 hotBoards），前端不直连源站。
+              没有 hotBoards 的旧快照 / 小程序端走云函数 ⇒ 整块不渲染，不拿资讯流冒充榜单。 */}
+          {!searchMode && activeBoard ? (
+            <View className={styles.rankCard}>
+              <View className={styles.rankHead}>
+                <Text className={styles.rankTitle}>{t('library.rankTitle')}</Text>
+                <Text className={styles.rankAsOf}>
+                  {t('library.rankAsOf').replace('{t}', boardAsOf)}
+                </Text>
+              </View>
+              <ScrollView scrollX className={styles.rankTabs}>
+                {rankBoards.map((b) => (
+                  <Text
+                    key={b.id}
+                    className={classnames(styles.rankTab, b.id === activeBoard.id && styles.rankTabActive)}
+                    onClick={() => setBoardTab(b.id)}
+                  >
+                    {b.label}
+                  </Text>
+                ))}
+              </ScrollView>
+              <View className={styles.rankList}>
+                {activeBoard.items.map((it) => (
+                  <View
+                    key={`${activeBoard.id}-${it.rank}`}
+                    className={styles.rankRow}
+                    onClick={() => handleOpenBoardItem(it.url)}
+                  >
+                    <Text className={classnames(styles.rankNo, it.rank <= 3 && styles.rankNoTop)}>{it.rank}</Text>
+                    <Text className={styles.rankName}>{it.title}</Text>
+                    {it.hot ? <Text className={styles.rankHot}>{hotText(it.hot)}</Text> : null}
+                  </View>
+                ))}
+              </View>
+              {/* 降级说明只在真的降级时出现：失败/退避 → 显示的是上次成功那批，
+                  必须说明「实时源不可用」，否则用户会把旧榜当此刻的热搜。 */}
+              {activeBoard.stale ? (
+                <Text className={styles.rankStale}>{t('library.rankStale')}</Text>
+              ) : null}
             </View>
           ) : null}
 
