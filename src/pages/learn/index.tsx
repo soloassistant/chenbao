@@ -54,7 +54,6 @@ import StudyHeatmap from '@/components/StudyHeatmap';
 import { loadQuestionBank } from '@/data/questionBankQuery';
 import type { Question } from '@/types/questionBank';
 import LearnSources from '@/components/LearnSources';
-import FlowNextSteps from '@/components/FlowNextSteps';
 import styles from './index.module.scss';
 
 /**
@@ -778,11 +777,11 @@ function LearnPage() {
             </View>
           ) : null}
 
-          {/* 「接下来」：2026-12-10 收成一行 chips，并挪到**页脚之前**。
-              收窄前它是 6 行目录块（390 档实测高 347.2，占页高 11.3%），挂在页脚之后 ——
-              等于把「更多学习来源 / 成就与打卡社区」顶成中间层，页脚不再是页面收尾。
-              现在：主流程（今日任务 → 路径 → 练习 → 为推荐）→ 接下来 chips → 页脚收尾。 */}
-          <FlowNextSteps from='learn' compact params={{ courseId: flowCourseId, lang: langId }} />
+          {/* 「接下来」块已于 2026-12-10 删除：首屏重点是词表入口，这块把下一步动作
+              又列了一遍（6 条边里 4 条同页已有入口）。它不承载任何状态（没有「上次学到哪」，
+              只转发 courseId / lang，两个值页面自己就有），所以没有信息需要迁出。
+              ★ 唯一的功能面变化：语言轨道不再有「题库 / 模拟考」的跨轨道快捷入口，
+                这两页在「学科学习」轨道内各有一张卡（index.tsx 下方）。 */}
 
           <View className={styles.footer}>
             {/* 外部来源统一入口：Plus 升级层 + 灵犀课堂课程源（都不展示进度） */}
@@ -897,10 +896,6 @@ function LearnPage() {
             </View>
             <Text className={styles.courseArrow}>›</Text>
           </View>
-
-          {/* 学科轨道的「接下来」：这条轨道没有页脚（LearnSources 只在语言轨道），
-              末位就是它，所以保持原位置、只收窄成 chips。 */}
-          <FlowNextSteps from='learn' compact params={{ courseId: flowCourseId, lang: langId }} />
         </>
       )}
       </View>
