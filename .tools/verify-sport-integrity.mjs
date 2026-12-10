@@ -594,7 +594,7 @@ if (app) {
   const subtitleEmptyText = subtitleEmpty ? textOf(subtitleEmpty) : '';
   t(
     'SI-2f 没有记录时副标题是空态文案（不是距离未记录）',
-    subtitleEmptyText.includes('还没有跑步记录') && !subtitleEmptyText.includes('距离未记录'),
+    subtitleEmptyText.includes('还没有运动记录') && !subtitleEmptyText.includes('距离未记录'),
     `subtitle="${subtitleEmptyText}"`
   );
 
