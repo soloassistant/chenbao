@@ -40,11 +40,15 @@ export default [
     cmd: 'node .tools/verify-flow-links.mjs'
   },
   {
-    // 页面不再提供参数（2026-11-28）：即使边声明了 requires，页面不给也等于没带。
-    label: '学习页不再把 courseId 交给「接下来」',
+    // 2026-12-10：学习页删掉「接下来」块后改为**自实现跳转**（不再渲染组件），
+    // 聚合断言随之改成「渲染组件 **或** 源码含全部出边目标路由」。
+    // 这条变异把 learn → report 的真实入口摘掉，用来证明新口径**没有放水**：
+    // 少实现一条出边，聚合断言必须变红（边级 ③ 同时也会红）。
+    // 注：原用例「学习页不再把 courseId 交给「接下来」」随块删除已不再适用，故替换。
+    label: '删掉学习页「我的报告」的真实入口（learn → report 断头）',
     file: 'src/pages/learn/index.tsx',
-    from: 'params={{ courseId: flowCourseId, lang: langId }}',
-    to: 'params={{ lang: langId }} /* MUT: 不给 courseId */',
+    from: "onClick={() => Taro.navigateTo({ url: '/pages/report/index' }).catch(() => {})}",
+    to: "onClick={() => { /* MUT: 我的报告入口被删 */ }}",
     cmd: 'node .tools/verify-flow-links.mjs'
   },
   {
