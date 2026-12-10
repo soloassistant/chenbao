@@ -103,6 +103,45 @@
     &::before { content: none; }
   }
 .chipActive { background: $color-brand-solid; color: #fff; }
+
+/* 主视图切换（2026-12-10 合并）：练习 / 真题卷 两段式。
+   与 .chip 同一口径：命中区是**实尺寸 44PX**（不用 ::before 外扩，避免相邻命中带重叠）；
+   两段各占一半宽 ⇒ 在 390 与 1280 下都读作「一个视图切换器」，而不是两个并列入口。 */
+.viewSwitch {
+  display: flex;
+  gap: 4rpx;
+  padding: 4rpx;
+  margin-bottom: $spacing-sm;
+  background: $color-bg-hover;
+  border-radius: $radius-button;
+}
+.viewTab {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 44PX;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8rpx 0;
+  border-radius: $radius-tier-sm;
+  font-size: $font-size-md;
+  color: $color-text-secondary;
+  cursor: pointer;
+  &::before { content: none; }
+}
+.viewTabActive {
+  background: $color-brand-solid;
+  color: #fff;
+  font-weight: $font-weight-semibold;
+}
+/* 真题卷视图顶部的口径说明（只存结构、不存正文）：小字、不与操作行争注意力 */
+.viewNote {
+  display: block;
+  margin-bottom: $spacing-sm;
+  font-size: $font-size-xs;
+  line-height: $line-height-normal;
+  color: $color-text-tertiary;
+}
 .count { display: block; margin-bottom: $spacing-sm; font-size: $font-size-xs; color: $color-text-tertiary; }
 .card {
   margin-bottom: $spacing-sm;

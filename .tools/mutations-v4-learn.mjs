@@ -8,10 +8,21 @@
  */
 export default [
   {
-    label: '学习 IA：学习 Tab 的真题入口回退到旧路由',
+    // 2026-12-10：题库与真题卷合并成单入口后，这条变异从「真题卡回退旧路由」
+    // 改指**单入口回退旧路由** —— 学习页若把「题库」卡改回 /pages/papers/index，
+    // 门禁既会抓到残留入口（residual），也会抓到「学习页没有宿主页入口」。
+    label: '学习 IA：学习页的题库单入口回退到旧真题路由',
     file: 'src/pages/learn/index.tsx',
-    from: "openPage('/pages/questionBank/index?view=papers')",
-    to: "openPage('/pages/papers/index')",
+    from: "<View className={styles.recCard} onClick={() => openPage('/pages/questionBank/index')}>",
+    to: "<View className={styles.recCard} onClick={() => openPage('/pages/papers/index')}>",
+    cmd: 'node .tools/verify-learn-ia.mjs'
+  },
+  {
+    // 2026-12-10：入口合并后，页内切换就是唯一通路 —— 它点了不生效，真题卷就真进不去了。
+    label: '题库页：真题卷主视图点击失效（切回练习列表）',
+    file: 'src/pages/questionBank/index.tsx',
+    from: "onClick={() => setTab('papers')}",
+    to: "onClick={() => setTab('mine')}",
     cmd: 'node .tools/verify-learn-ia.mjs'
   },
   {

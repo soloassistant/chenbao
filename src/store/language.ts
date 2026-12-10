@@ -321,9 +321,12 @@ const zh = {
   'qb.seedDone': '已载入 {n} 道示例题',
   'qb.seedFailed': '载入失败，请稍后重试',
   'qb.practiceCta': '开始练习 · 每日一题',
-  // 题库 / 真题库 两个 tab（真题库已并入题库页）
-  'qb.tabMine': '我的题库',
-  'qb.tabPapers': '历年真题',
+  // 两个主视图（2026-12-10 合并）：练习题 / 真题卷；错题本与导入是练习视图内的段
+  'qb.tabPractice': '练习',
+  'qb.tabAll': '全部题目',
+  'qb.tabPapers': '真题卷',
+  // 真题卷视图顶部的口径说明（法务边界）：只索引考卷结构，不存卷面正文
+  'qb.papersBoundary': '只收录考卷结构（考试局 / 科目 / 单元 / 考季），不存卷面正文；模拟卷题目来自本地题库（自编练习题），不是原卷真题。',
   // 真题库里的「组模拟卷」入口
   'papers.mockStart': '按本单元考点组一套模拟卷',
   // 真题单元上方的「覆盖考点」区：点一个进题库按该考点练（2026-12-03）
@@ -458,9 +461,9 @@ const zh = {
   'qb.progressFailedHint': '这不代表没有错题：本机答题记录可能损坏或版本不兼容。',
   'qb.wrongTimes': '错 {n} 次',
   'qb.redo': '重做',
-  // 学习页入口（接入批次 6/6）
-  'qb.learnEntryTitle': '题库练习',
-  'qb.learnEntryHint': '按体系与学科刷题，答错自动进入错题本。',
+  // 学习页入口（接入批次 6/6）：2026-12-10 题库与真题卷合并成一个入口，页内切换
+  'qb.learnEntryTitle': '题库',
+  'qb.learnEntryHint': '练习、错题本与历年真题卷，都在这一页；真题卷只存考卷结构，不含卷面正文。',
   // 题库批量导入入口（页面）：确认前只预演不写盘；被拒与重复都按行展开
   'qb.openImport': '导入题目',
   'qbImport.chooseFile': '选择 JSON / CSV 文件',
@@ -1694,8 +1697,6 @@ const zh = {
   'papers.openFailed': '打不开这个链接，稍后再试',
   'papers.sourceNote': '试卷与答案都存放在第三方站点（Edexcel/AQA 见 alevelclouds.com，高考见中国教育在线 gaokao.eol.cn，AP 见 College Board 官网），本应用只提供链接索引、不保存副本。版权归各考试局与考试机构所有，仅供个人备考参考，请勿转载或商用。',
   'papers.sourceVisit': '前往源站',
-  'papers.entryTitle': '历年真题库',
-  'papers.entryDesc': '高考 / AP / Edexcel / AQA 试卷与答案',
 
   // 资讯类目的展示名（唯一来源见 src/utils/categoryLabel.ts）。
   // 为什么要单独做一套键：类目 tag 是**数据层写入的中文串**（RSS 源的 tag / 垂类热榜的 tag），

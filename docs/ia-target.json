@@ -401,7 +401,7 @@
           "pages/questionBankImport/index"
         ],
         "allowedFirstScreenClickables": 12,
-        "why": "题库页首屏基线实测 8 可点（probe/cap/data/current-mobile-6938f8e.json.json）。合并 4 个页 ⇒ 首屏多一行 4 个 tab 切换器（题库/历年真题/错题本/导入）⇒ 8 + 4 = 12，正好等于默认预算上限，不放宽"
+        "why": "题库页首屏基线 8 可点（fixture/demo，尚未真实采集；该快照里 4 个 chip 在 y=73 行）。合并 4 个页；2026-12-10 起切换器改为 2 个主视图（练习 / 真题卷）+ 3 个练习内段（全部题目 / 错题本 / 导入）= 5 个 ⇒ 按同一口径推导 8 − 4 + 5 = 9（推导值，未重采），≤ 默认预算 12。额度仍按上限 12 登记，不放宽"
       },
       {
         "host": "pages/mockExam/index",
