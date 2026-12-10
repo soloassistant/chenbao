@@ -88,9 +88,9 @@ export const COUNTRY_VISA: Record<string, TravelVisa> = {
     stayDays: null,
     checkedYm: '2026-07',
     sourceKind: 'mfa-cn',
-    sourceZh: '中国领事服务网 · 中外互免签证协定一览表（2026-07 版）：仅外交、公务护照互免',
+    sourceZh: '中国领事服务网 · 中外互免签证协定一览表（2026-07 版）：普通护照不在互免范围内',
     sourceEn:
-      'China Consular Service - mutual visa exemption list (Jul 2026): diplomatic and service passports only',
+      'China Consular Service - mutual visa exemption list (Jul 2026): ordinary passports are not covered',
     noteZh: '普通护照需提前办理签证；停留期以签发的签证为准。',
     noteEn: 'Ordinary passports need a visa applied for in advance; the visa sets the stay.'
   },
@@ -134,9 +134,9 @@ export const COUNTRY_VISA: Record<string, TravelVisa> = {
     stayDays: null,
     checkedYm: '2026-07',
     sourceKind: 'mfa-cn',
-    sourceZh: '中国领事服务网 · 中外互免签证协定一览表（2026-07 版）：法国仅外交护照、欧盟通行证互免',
+    sourceZh: '中国领事服务网 · 中外互免签证协定一览表（2026-07 版）：普通护照不在互免范围内',
     sourceEn:
-      'China Consular Service - mutual visa exemption list (Jul 2026): France exempts diplomatic passports only',
+      'China Consular Service - mutual visa exemption list (Jul 2026): ordinary passports are not covered',
     noteZh: '普通护照需提前办理申根签证；停留期以签发的签证为准。',
     noteEn: 'Ordinary passports need a Schengen visa in advance; the visa sets the stay.'
   },

@@ -225,8 +225,8 @@ export default [
     // 来源类别改成博客 ⇒ 类别枚举与机构名双杀（「写不出机构就不该有结论」）
     label: '签证来源改成博客',
     file: 'src/data/travelVisa.ts',
-    from: "    sourceKind: 'mfa-cn',\n    sourceZh: '中国领事服务网 · 中外互免签证协定一览表（2026-07 版）：仅外交、公务护照互免',",
-    to: "    sourceKind: 'blog',\n    sourceZh: '中国领事服务网 · 中外互免签证协定一览表（2026-07 版）：仅外交、公务护照互免',",
+    from: "    sourceKind: 'mfa-cn',\n    sourceZh: '中国领事服务网 · 中外互免签证协定一览表（2026-07 版）：中泰普通护照互免，2024-03-01 生效',",
+    to: "    sourceKind: 'blog',\n    sourceZh: '中国领事服务网 · 中外互免签证协定一览表（2026-07 版）：中泰普通护照互免，2024-03-01 生效',",
     cmd: 'node .tools/verify-travel.mjs --no-browser'
   },
   {
