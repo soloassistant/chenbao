@@ -56,11 +56,13 @@
    与音频/搜索/刷新同尺寸同圆角，徽标叠在右上角。
    · 实尺寸 44PX：命中区门禁（verify:touch-target）的 44×44 下限，rpx 会随视口缩。
    · 位置：`headerActions` 的第一个 —— 紧挨标题但不压标题（标题在 headerMain 里 flex:1）。
-   · **只在 <748px 显示**（2026-12-10 第二轮改）：全站左栏从 600px 就挂载，
+   · **只在 <748px 显示**（2026-12-10 口径修正）：全站左栏从 600px 就挂载，
      748 起是**带文字的完整左栏**，同一条「收件箱」已经带同一份未读数
-     ⇒ 页头再来一个就是同一目的地两个入口（768 实测页头与左栏各挂一个「3」，用户可见的重复）。
-     600–747 是**图标栏**（无文字、64px 宽），那一档页头按钮仍然保留：
-     它比图标栏角落里的小徽标可读得多。 */
+     ⇒ 页头再来一个就是同一目的地两个入口（768 实测页头与左栏各挂一个「3」）。
+     600–747 是**图标栏**（无文字、64px 宽）—— 那一档允许页头按钮与图标栏行共存
+     （角落徽标可读性差，页头按钮是有意保留的），但**同一个「3」不能同屏出现两次**：
+     图标栏那行的徽标在 DesktopNav 里按 600–747 隐藏（行本身保留，导航项数不变），
+     徽标只挂在页头按钮上。≥748 则反过来：页头按钮隐藏，只剩左栏那一行（带徽标）。 */
 .inboxButton {
   @include button-reset;
   position: relative;
@@ -146,12 +148,55 @@
   }
 }
 
+/* 标题：昵称 + 问候语。
+   2026-12-10 响应式接缝：页头多了收件箱入口后，390 档标题可用宽 143.3px
+   （390 − 左右 padding 33.3 − 4×44 按钮 176 − 3×8.32 按钮间距 25 − headerTop 间距 12.5），
+   「小明，下午好」52rpx = 162.3px ⇒ 整串换行 +43.3px。
+   现在恒为一行：nowrap + 昵称可省略（问候语不截断），窄档字号降到 42rpx。
+   · 用 flex 而不是 inline-block：只有 flex 子项能被压缩到 0 并单独省略昵称；
+     问候语 base 是 flex:0 0 auto，永不截断。
+   · 字体档 42rpx 覆盖 ≤419px：390 实测 131px（余 12px）；375 实测 126px 也放得下。
+     420 起 52rpx 在 420 档实测 166.4px < 可用宽 173.3px，不再需要缩小。
+     （419/420 之间是唯一一次字号跳档，落点选在「52rpx 刚好放得下」的宽度上。） */
 .greeting {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  white-space: nowrap;
   // 参考稿标题 26px/600（2026-10-27）：52rpx @375 视口恰为 26px
   font-size: 52rpx;
+  /* 行盒收敛：flex 容器的行盒按 line-height 撑高（继承 1.6 ⇒ 52rpx 下 44.4px），
+     而原来单个 Text 的自然行盒是 40px —— 不写这一句，页头会在所有 1 行档
+     无端 +4.4px（499/748/768 实测 180 vs 175.7）。1.44 = 40 / 27.73（原行盒比例），
+     既保住原高度，又不会裁字（行盒仍是字号的 1.44 倍）。 */
+  line-height: 1.44;
   font-weight: $font-weight-semibold;
   color: $color-text-primary;
   margin-bottom: $spacing-xs;
+}
+
+.greetingName {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.greetingSep {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.greetingBase {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+@media (max-width: 419px) {
+  .greeting {
+    font-size: 42rpx;
+  }
 }
 
 /* 问候语下的事实副行（接下来哪条 / 已结束 / 剩 N 个待办）
@@ -1288,6 +1333,20 @@
   }
 }
 
+/* 1024–1199（iPad 横 / 小桌面）：三栏在这个带宽上装不下。
+   200 左栏 + 260 右栏 + 2×48 间距 + 页面左右 padding 之后，主列只剩 352.8px；
+   页头 3 枚功能按钮占 149 + 间距 12.8，标题/日期只剩 156.8px，
+   而日期行两段只要 82.5 + 9 + 66.9 = 158.4 —— 差 1.6px 被 flex-wrap 推到第二行
+   （1024×768 实测：日期行 49.5 高、页头 194.5，+29；下一张卡被 768 折叠线切掉）。
+   右栏只有「快捷入口」一张两行卡，260 → 200 即可让主列多 60px（标题 216.8），
+   两个入口（购物清单 / 全网搜索）仍在，不牺牲入口可见性；≥1200 仍回 260。
+   （不选「收掉右栏」：那会连这唯一一处快捷入口一起消失 —— 手机工具行在 ≥1024 已隐藏。） */
+@media (min-width: 1024px) and (max-width: 1199px) {
+  .rightRail {
+    width: 200PX;
+  }
+}
+
 /* ---------- 左侧栏 ---------- */
 .sideBrand {
   display: flex;
@@ -1387,6 +1446,23 @@
   font-weight: $font-weight-semibold;
   text-align: center;
   flex-shrink: 0;
+}
+
+/* 短视口（≤880px 高）：左栏 12 行放不进 577px 的列表（scrollHeight 682），
+   「设置」「我的」被底部用户区挡在滚动区外，要用户猜侧栏能滚才够得着。
+   压行高与间距：item padding 24rpx→16rpx（12.8→8.5）、列表 gap 8rpx→2rpx（4.2→1.0）
+   ⇒ 行高 52.9→44.3（仍不低于 44 触控下限），12 行约 544 < 577，全部可见、不用滚。
+   只对短视口生效：≥881px 高时列表本来放得下（900 高时 709 > 682），行高保持原样。
+   ⚠️ 这段必须排在左栏基础样式（.sideNavList / .sideNavItem）之后：
+      媒体查询不增加特异性，同权重下后写的赢；放在前面会被基础 padding 覆盖。 */
+@media (min-width: 1024px) and (max-height: 880px) {
+  .sideNavList {
+    gap: 2rpx;
+  }
+
+  .sideNavItem {
+    padding: 16rpx;
+  }
 }
 
 .sideUser {
@@ -1645,7 +1721,11 @@
 /* ── 桌面端：底部抽屉改成居中弹窗 ────────────────────────────────
    1280px 下让一个 100% 宽的卡片贴着底边拉伸，像把手机面板放大了贴上去，
    既浪费横向空间又压不住视觉重心。桌面改成居中、限宽、四角圆角。
-   768px 这个断点在小程序端不会命中（手机逻辑宽度远小于它），不影响小程序。 */
+   768px 这个断点在小程序端不会命中（手机逻辑宽度远小于它），不影响小程序。
+   ⚠️ 2026-12-10 接缝实测：这里原来写的小写 `560px` 被 Taro pxtransform 当成 rpx
+   换算成 14.9333rem，根字号封顶 20px ⇒ 实际 max-width = **298.67px**（768 实测
+   卡片宽 298.7，只有设计值 560 的 53%）。必须写大写 `560PX` 逃过换算 ——
+   与本文件其它 PX 逃逸写法（44PX / 16PX）同一手法，不新增色值。 */
 @media (min-width: 768px) {
   .sheetMask {
     align-items: center;
@@ -1653,7 +1733,7 @@
   }
 
   .sheet {
-    max-width: 560px;
+    max-width: 560PX;
     max-height: 78vh;
     border-radius: $radius-tier-lg;
     padding-bottom: $spacing-lg;

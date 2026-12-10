@@ -1440,8 +1440,20 @@ function BriefingPage() {
       ) : null}
         <View className={styles.headerTop}>
           <View className={styles.headerMain}>
+            {/* 2026-12-10 响应式接缝：昵称与问候语拆开渲染（昵称 / 逗号 / 问候语三个 Text），
+                **昵称可省略、问候语不截断**。页头多了收件箱入口后（4 枚 44PX 按钮），
+                390 档标题可用宽 143.3px，「小明，下午好」在 52rpx 下要 162.3px
+                ⇒ 整串换行，页头多出 43.3px。
+                现在：① 标题恒为一行（nowrap）；② 窄档字号降到 42rpx（390 实测 131px 放得下）；
+                ③ 更长的昵称只省略昵称本身（「欧阳小…，下午好」），不把「下午好」截掉。 */}
             <Text className={styles.greeting}>
-              {displayName ? `${displayName}，${headerGreeting}` : headerGreeting}
+              {displayName ? (
+                <>
+                  <Text className={styles.greetingName}>{displayName}</Text>
+                  <Text className={styles.greetingSep}>，</Text>
+                </>
+              ) : null}
+              <Text className={styles.greetingBase}>{headerGreeting}</Text>
             </Text>
             {/* 事实副行：接下来哪条 / 今天已结束 / 还剩 N 个待办。单行省略 ——
                 长日程名不再把标题顶成 5 行（2026-12-03 巡检实测 212px → 一行） */}
@@ -1486,8 +1498,10 @@ function BriefingPage() {
                 一旦有内容，收件箱就只能去页脚 chips 或「我的」宫格里翻。
                 这里与音频/搜索/刷新同一行、同样 44PX（既有命中区下限），
                 不占标题行；**只在 <748px 显示**：748 起全站左栏是带文字的完整栏，
-                同一条「收件箱」已带同一份未读数，页头再来一个就是重复入口
-                （600–747 是图标栏，那一档仍有它，见 .inboxButton 的媒体查询）。
+                同一条「收件箱」已带同一份未读数，页头再来一个就是重复入口。
+                600–747 图标栏那一档允许两个入口共存（角落徽标可读性差），
+                但图标栏行上的徽标隐藏，同一个数字不会同屏出现两次
+                （见 DesktopNav 的 .count 媒体查询）。
                 徽标只在有真实未读数时画，0 时**一个数字都不出现**。 */}
             <Button
               className={styles.inboxButton}
