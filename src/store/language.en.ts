@@ -1731,6 +1731,7 @@ export const en: Record<LangKey, string> = {
   'auth.errWrongCredentials': 'That account and password do not match. Check them once more, or switch to signing in with a code.',
   'auth.errGeneric': 'That step did not finish — probably a brief network hiccup. Try again; if it keeps failing, reload the page.',
   'auth.errSdkUnavailable': 'The sign-in service did not respond — the network may be down, or the cloud is restarting. Check your connection and try once more.',
+  'auth.errCaptchaUnavailable': 'The human-verification widget did not load (this is not about your number or password). Check your network and tap again; if it keeps failing, try later rather than tapping repeatedly.',
   'auth.errNetwork': 'Could not reach the server. Check your network (or proxy/VPN) and try again — this is not a wrong password.',
   'auth.errRateLimited': 'Too many attempts — the service is rate-limiting you. Wait a minute or two before trying again.',
   'auth.errInvalidRequest': 'The server rejected this request (invalid parameters or state). Try a different action or retry later.',

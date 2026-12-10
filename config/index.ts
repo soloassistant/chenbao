@@ -78,6 +78,12 @@ export default defineConfig<'webpack5'>(async (merge) => {
       //（2026-11-19 会员页白屏即此：`process is not defined`）。
       // 对照：上面的 TARO_APP_CLOUD_ENV 在 app.tsx 里就是以裸标识符引用的，故用裸键。
       'process.env.H5_PAY_GATEWAY': JSON.stringify(process.env.H5_PAY_GATEWAY || ''),
+      // 腾讯云验证码（天御）AppId（2026-12-10）：登录/注册/找回密码**发码前**的人机验证。
+      // 留空 = 功能完全关闭（登录页行为与未接线时一致）；填了才生效。
+      // ⚠️ 必须写**完整** `process.env.X` 键——理由同上（裸键替换不到 `process.env.X`）。
+      // ⚠️ AppId 是**构建期**注入：改完要重新 `npm run build:h5`，旧产物里没有新值。
+      // 值本身不进仓库：本仓库是 public，只在构建机设环境变量（见 docs 的填法与验证步骤）。
+      'process.env.TARO_APP_CAPTCHA_APPID': JSON.stringify(process.env.TARO_APP_CAPTCHA_APPID || ''),
     },
       copy: {
         patterns: [
