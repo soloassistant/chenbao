@@ -206,16 +206,20 @@ export default [
     cmd: 'node .tools/verify-paper-assets.mjs'
   },
   {
-    label: '实现：落盘判定不再认「缺文件」（构建产物少文件也算通过）⇒ C19b 必须红',
+    /* ⚠️ 第一版打的是 `if (!fs.existsSync(abs))` 那条快路径 —— 实测 **NOT-CAUGHT**：
+     *   把快路径改成 `if (false)` 之后，读不到文件会落到 `catch` 分支，
+     *   而 catch 分支**照样** `missing.push(it.path)` ⇒ 行为没变 ⇒ 变异无效。
+     *   ⇒ 改打**真正生效**的那条分支（catch：读失败时必须报「缺文件」）。
+     *   判据本身不用收紧：它已经能区分「缺文件」（C19b 构造输入已验）。 */
+    label: '实现：落盘判定读不到文件时不再报「缺文件」（产物少文件也算通过）⇒ C19b 必须红',
     file: '.tools/lib/paper-assets-on-disk.mjs',
     from:
-      '    if (!fs.existsSync(abs)) {\n' +
+      '    } catch {\n' +
       '      missing.push(it.path);\n' +
       '      continue;\n' +
       '    }',
     to:
-      '    if (false) {\n' +
-      '      missing.push(it.path);\n' +
+      '    } catch {\n' +
       '      continue;\n' +
       '    }',
     cmd: 'node .tools/verify-paper-assets.mjs'
