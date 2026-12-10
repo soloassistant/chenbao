@@ -1,0 +1,654 @@
+/* 词汇闯关页（2026-12-10）—— 百词斩式闭环：一题一动作、图文四选一、拼写、SM-2。
+   视觉沿用 learnWords 的卡牌 token（同一套变量），不另起一套配色。 */
+@use '@/styles/variables.scss' as *;
+
+.page {
+  min-height: 100vh;
+  padding-bottom: 48rpx;
+  box-sizing: border-box;
+  background: $color-bg-page;
+}
+
+.topBar {
+  padding: $spacing-md $page-padding $spacing-sm;
+}
+
+.topRow {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  min-width: 0;
+}
+
+.backButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 4rpx;
+  flex: 0 0 auto;
+  min-height: 44PX;
+  min-width: 44PX;
+}
+
+.backIcon {
+  font-size: 34rpx;
+  line-height: 1;
+  color: $color-text-tertiary;
+}
+
+.backText {
+  font-size: $font-size-sm;
+  color: $color-text-tertiary;
+}
+
+.title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.progressWrap {
+  display: flex;
+  align-items: center;
+  gap: $spacing-xs;
+  flex: 0 1 200rpx;
+  min-width: 0;
+}
+
+.progressTrack {
+  flex: 1 1 auto;
+  height: 8rpx;
+  border-radius: $radius-round;
+  background: $color-bg-hover;
+  overflow: hidden;
+}
+
+.progressFill {
+  height: 100%;
+  border-radius: $radius-round;
+  background: $color-primary-strong;
+  transition: width $transition-base;
+}
+
+.progressText {
+  flex: 0 0 auto;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  font-variant-numeric: tabular-nums;
+}
+
+.roundLabel {
+  display: block;
+  margin-top: $spacing-xs;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.audioWarn {
+  display: block;
+  margin-top: 6rpx;
+  font-size: $font-size-xs;
+  color: $color-warning;
+}
+
+.card {
+  margin: 0 $page-padding;
+  padding: $spacing-lg;
+  background: $color-bg-card;
+  border-radius: $radius-xl;
+  box-shadow: $shadow-card;
+  box-sizing: border-box;
+}
+
+/* ---------------- 题干 ---------------- */
+
+.promptBox {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: $spacing-sm 0 $spacing-md;
+}
+
+.term {
+  font-size: 64rpx;
+  font-weight: $font-weight-bold;
+  line-height: $line-height-tight;
+  color: $color-text-primary;
+  word-break: break-word;
+  text-align: center;
+}
+
+.phonetic {
+  margin-top: 6rpx;
+  font-size: $font-size-sm;
+  color: $color-text-tertiary;
+}
+
+.speakBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: $spacing-sm;
+  padding: 0 $spacing-md;
+  min-height: 56rpx;
+  border-radius: $radius-round;
+  background: $color-bg-hover;
+}
+
+.speakBtnText {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
+.promptImage {
+  width: 100%;
+  height: 386rpx;
+  border-radius: $radius-lg;
+  background: $color-bg-hover;
+}
+
+.promptHint {
+  margin-top: $spacing-md;
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+  text-align: center;
+}
+
+.spellMeaning {
+  font-size: $font-size-xl;
+  font-weight: $font-weight-medium;
+  color: $color-text-primary;
+  text-align: center;
+  line-height: $line-height-normal;
+}
+
+.stem {
+  font-size: $font-size-lg;
+  line-height: $line-height-loose;
+  color: $color-text-primary;
+  text-align: center;
+}
+
+.listenBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 160rpx;
+  height: 160rpx;
+  border-radius: $radius-round;
+  background: rgba(255, 122, 69, 0.14);
+}
+
+.listenIcon {
+  font-size: 64rpx;
+  line-height: 1;
+}
+
+/* ---------------- 图片四选一 ---------------- */
+
+.imageGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-sm;
+}
+
+.imageOption {
+  position: relative;
+  width: calc(50% - #{$spacing-sm} / 2);
+  border-radius: $radius-lg;
+  overflow: hidden;
+  border: 4rpx solid transparent;
+  box-sizing: border-box;
+  background: $color-bg-hover;
+}
+
+.optionImg {
+  display: block;
+  width: 100%;
+  height: 168rpx;
+  background: $color-bg-hover;
+}
+
+.optionCaption {
+  display: block;
+  padding: 8rpx 0;
+  text-align: center;
+  font-size: $font-size-sm;
+  color: $color-text-primary;
+  background: $color-bg-card;
+}
+
+.imageOptionRight {
+  border-color: $color-success;
+}
+
+.imageOptionWrong {
+  border-color: $color-error;
+}
+
+.imageOptionDim {
+  opacity: 0.55;
+}
+
+/* ---------------- 文字四选一 ---------------- */
+
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  padding: $spacing-md;
+  border-radius: $radius-lg;
+  border: 2rpx solid $color-border;
+  background: $color-bg-card;
+  box-sizing: border-box;
+  min-height: 88rpx;
+}
+
+.optionKey {
+  flex: 0 0 auto;
+  width: 40rpx;
+  height: 40rpx;
+  line-height: 40rpx;
+  text-align: center;
+  border-radius: $radius-round;
+  background: $color-bg-hover;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}
+
+.optionLabel {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: $font-size-md;
+  color: $color-text-primary;
+  line-height: $line-height-normal;
+}
+
+.optionRight {
+  border-color: $color-success;
+  background: rgba(0, 180, 42, 0.12);
+}
+
+.optionWrong {
+  border-color: $color-error;
+  background: rgba(245, 63, 63, 0.10);
+}
+
+.optionDim {
+  opacity: 0.55;
+}
+
+/* ---------------- 拼写 ---------------- */
+
+.spellBox {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+}
+
+.spellInput {
+  width: 100%;
+  height: 96rpx;
+  padding: 0 $spacing-md;
+  box-sizing: border-box;
+  border-radius: $radius-lg;
+  border: 2rpx solid $color-border;
+  background: $color-bg-card;
+  font-size: $font-size-lg;
+  color: $color-text-primary;
+  letter-spacing: 2rpx;
+}
+
+.spellHintText {
+  font-size: $font-size-md;
+  letter-spacing: 6rpx;
+  color: $color-text-tertiary;
+  text-align: center;
+}
+
+.spellActions {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+}
+
+.hintBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-width: 120rpx;
+  height: 80rpx;
+  padding: 0 $spacing-md;
+  border-radius: $radius-button;
+  background: $color-bg-hover;
+}
+
+.hintBtnText {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
+/* ---------------- 反馈 ---------------- */
+
+.feedback {
+  margin-top: $spacing-md;
+  padding: $spacing-md;
+  border-radius: $radius-lg;
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.feedbackOk {
+  background: rgba(0, 180, 42, 0.12);
+}
+
+.feedbackBad {
+  background: rgba(245, 63, 63, 0.10);
+}
+
+.feedbackTitle {
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.feedbackAnswer {
+  font-size: $font-size-sm;
+  color: $color-text-primary;
+}
+
+.feedbackWord {
+  font-size: $font-size-md;
+  color: $color-text-primary;
+}
+
+.feedbackExample {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+  line-height: $line-height-normal;
+}
+
+.feedbackExampleCn {
+  font-size: $font-size-sm;
+  color: $color-text-tertiary;
+}
+
+.feedbackNext {
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}
+
+/* ---------------- 按钮 ---------------- */
+
+.primaryBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
+  min-height: $button-height-md;
+  padding: 0 $spacing-lg;
+  border-radius: $radius-button;
+  background: $color-primary-strong;
+}
+
+.primaryBtnText {
+  font-size: $font-size-md;
+  font-weight: $font-weight-medium;
+  color: $color-text-white;
+}
+
+.ghostBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: $button-height-md;
+  margin-top: $spacing-sm;
+  padding: 0 $spacing-lg;
+  border-radius: $radius-button;
+  border: 2rpx solid $color-border;
+}
+
+.ghostBtnText {
+  font-size: $font-size-md;
+  color: $color-text-secondary;
+}
+
+.finishActions {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+  margin: $spacing-lg $page-padding 0;
+}
+
+/* ---------------- 结算 ---------------- */
+
+.summaryIcon {
+  display: block;
+  text-align: center;
+  font-size: 72rpx;
+  line-height: 1.2;
+}
+
+.summaryTitle {
+  display: block;
+  margin-top: $spacing-xs;
+  text-align: center;
+  font-size: $font-size-lg;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.statRow {
+  display: flex;
+  align-items: center;
+  margin-top: $spacing-md;
+}
+
+.statCell {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.statNum {
+  font-size: $font-size-xl;
+  font-weight: $font-weight-bold;
+  color: $color-text-primary;
+  font-variant-numeric: tabular-nums;
+}
+
+.statLabel {
+  margin-top: 4rpx;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.statDivider {
+  width: 2rpx;
+  height: 48rpx;
+  background: $color-border;
+}
+
+.section {
+  margin: $spacing-md $page-padding 0;
+  padding: $spacing-md;
+  background: $color-bg-card;
+  border-radius: $radius-xl;
+  box-shadow: $shadow-card;
+}
+
+.sectionTitle {
+  display: block;
+  margin-bottom: $spacing-sm;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  color: $color-text-secondary;
+}
+
+.resultRow {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  padding: 10rpx 0;
+  border-bottom: 2rpx solid $color-border;
+}
+
+.resultRow:last-child {
+  border-bottom: none;
+}
+
+.resultMark {
+  flex: 0 0 auto;
+  width: 36rpx;
+  text-align: center;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-bold;
+}
+
+.markOk {
+  color: $color-success;
+}
+
+.markBad {
+  color: $color-error;
+}
+
+.resultTerm {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: $font-size-md;
+  color: $color-text-primary;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.resultDue {
+  flex: 0 0 auto;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+/* ---------------- 词书库 ---------------- */
+
+.bookScroll {
+  height: calc(100vh - 140rpx);
+  padding: 0 $page-padding;
+  box-sizing: border-box;
+}
+
+.bookCard {
+  margin-bottom: $spacing-md;
+  padding: $spacing-md;
+  background: $color-bg-card;
+  border-radius: $radius-xl;
+  border: 2rpx solid transparent;
+  box-shadow: $shadow-card;
+}
+
+.bookCardOpen {
+  border-color: $color-primary-strong;
+}
+
+.bookHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: $spacing-sm;
+}
+
+.bookName {
+  font-size: $font-size-lg;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.bookCount {
+  flex: 0 0 auto;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  font-variant-numeric: tabular-nums;
+}
+
+.bookDesc {
+  display: block;
+  margin-top: 6rpx;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  line-height: $line-height-normal;
+}
+
+.bookHint {
+  display: block;
+  margin-top: $spacing-xs;
+  font-size: $font-size-xs;
+  color: $color-primary-strong;
+}
+
+.unitGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-xs;
+  margin-top: $spacing-sm;
+}
+
+.unitCell {
+  width: calc(20% - #{$spacing-xs} * 4 / 5);
+  padding: 10rpx 0;
+  border-radius: $radius-md;
+  background: $color-bg-hover;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2rpx;
+}
+
+.unitCellDone {
+  background: rgba(0, 180, 42, 0.12);
+}
+
+.unitNum {
+  font-size: $font-size-sm;
+  font-weight: $font-weight-medium;
+  color: $color-text-primary;
+  font-variant-numeric: tabular-nums;
+}
+
+.unitMeta {
+  font-size: 18rpx;
+  color: $color-text-tertiary;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------- 页脚 ---------------- */
+
+.footerLinks {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: $spacing-xs;
+  margin-top: $spacing-lg;
+}
+
+.footerLink {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.footerDot {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}

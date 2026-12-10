@@ -30,7 +30,11 @@ const jobs = [
   { from: path.join(src, 'wb-sdk.js'), to: path.join(dist, 'assets/wb-sdk.js') },
   // 运营后台：与主应用同源同会话，/admin.html 直接用已登录的管理员身份 + RLS。
   // 不放 dist 根以外的目录，避免 SPA fallback 把 index.html 当脚本返回。
-  { from: path.join(src, 'admin.html'), to: path.join(dist, 'admin.html') }
+  { from: path.join(src, 'admin.html'), to: path.join(dist, 'admin.html') },
+  // 词汇闯关（2026-12-10）：词图（720×405 WebP，显示尺寸 2 倍）+ 词书正文（按需 fetch）。
+  // 为什么走这里而不是 config.copy：H5 端 Taro 不执行 config.copy（本文件第一行就是这句）。
+  { from: path.join(src, 'word-images'), to: path.join(dist, 'assets/word-images'), ext: ['.webp', '.jpg', '.png'] },
+  { from: path.join(src, 'wordbooks'), to: path.join(dist, 'assets/wordbooks'), ext: ['.json'] }
 ];
 
 let copied = 0;
@@ -42,8 +46,11 @@ for (const job of jobs) {
   fs.mkdirSync(path.dirname(job.to), { recursive: true });
   if (fs.statSync(job.from).isDirectory()) {
     fs.mkdirSync(job.to, { recursive: true });
+    // 默认只拷 PNG（历史行为：tabbar-png 里混着 svg，不能一起发）；
+    // 词汇闯关的 webp/json 由 job.ext 显式声明。
+    const exts = job.ext || ['.png'];
     for (const f of fs.readdirSync(job.from)) {
-      if (f.endsWith('.png')) {
+      if (exts.some((e) => f.endsWith(e))) {
         fs.copyFileSync(path.join(job.from, f), path.join(job.to, f));
         copied++;
       }

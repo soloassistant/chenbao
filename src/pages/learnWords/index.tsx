@@ -335,6 +335,14 @@ function LearnWordsPage() {
       {/* ★ 2026-12-02 每日词量可调 + 错词本入口。
           为什么放在顶栏下面一行：顶栏已有语种/词书两组 Tab，再塞会挤爆 320 视口。 */}
       <View className={styles.quotaBar}>
+        {/* ★ 2026-12-10：闯关入口。翻卡页保留（速览 + 自评），
+            真正"一题一动作"的百词斩式练习在新页（配图/拼写/听音 + SM-2）。 */}
+        <View
+          className={classnames(styles.quotaChip, styles.quotaChipPrimary)}
+          onClick={() => Taro.navigateTo({ url: '/pages/wordDrill/index' })}
+        >
+          <Text className={styles.quotaChipTextPrimary}>{uiLang === 'en' ? 'Drill' : '闯关背词 ›'}</Text>
+        </View>
         <View className={styles.quotaChip} onClick={() => setQuotaOpen((v) => !v)}>
           <Text className={styles.quotaChipText}>{learnText(uiLang, 'quotaChip', { n: newLimit })}</Text>
         </View>
