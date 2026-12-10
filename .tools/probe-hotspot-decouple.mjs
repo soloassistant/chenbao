@@ -69,6 +69,10 @@ async function buildCloud(srcRel, env = 'weapp') {
     platform: 'node',
     absWorkingDir: ROOT,
     define: { 'process.env.TARO_ENV': JSON.stringify(env) },
+    // 图片按 dataurl 内联：本探针只测 cloud.ts 的降级逻辑，不关心图源；
+    // 但它 bundle 的是**真实模块图**，而旅行实拍（d3984b6）之后 cloud.ts 会经过
+    // travelPhotos.ts 的 `.webp` 导入 —— 不给 loader 时 esbuild 直接 20 个错误退出。
+    loader: { '.webp': 'dataurl', '.png': 'dataurl' },
     logLevel: 'silent',
     plugins: [
       {
