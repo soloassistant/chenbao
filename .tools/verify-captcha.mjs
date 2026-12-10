@@ -249,7 +249,7 @@ const flush = async (turns = 6) => {
  * 关键：真实 SDK 是「脚本 onload 之后」才有 window.TencentCaptcha，这里必须同样时序，
  *      否则被测代码会走「脚本已在」的短路分支，B8/B9 就成了假测。
  */
-async function runScenario(bundle, { appid, taroEnv = 'h5', scenario }) {
+async function runScenario(bundle, { appid, taroEnv = 'h5', scenario, calls = 1 }) {
   const timers = [];
   const scripts = [];
   const sandbox = {
@@ -284,6 +284,7 @@ async function runScenario(bundle, { appid, taroEnv = 'h5', scenario }) {
   const installWidget = () => {
     sandbox.TencentCaptcha = function TencentCaptcha(appId, cb) {
       sandbox.__appidPassed = appId;
+      sandbox.__widgetCount = (sandbox.__widgetCount || 0) + 1;
       return {
         show: () => {
           if (scenario.ctor === 'throw') throw new Error('widget-broken');
@@ -294,7 +295,8 @@ async function runScenario(bundle, { appid, taroEnv = 'h5', scenario }) {
     };
   };
 
-  const p = caps.ensureCaptchaPassed();
+  const started = [caps.ensureCaptchaPassed()];
+  for (let i = 1; i < calls; i++) started.push(caps.ensureCaptchaPassed());
   await flush();
 
   if (scenario.script === 'ok' && scripts.length) {
@@ -317,11 +319,18 @@ async function runScenario(bundle, { appid, taroEnv = 'h5', scenario }) {
   }
 
   // 防挂死：200ms 内不 settle 就判失败（而不是把整个门禁卡住）
-  const outcome = await Promise.race([
-    p,
+  const settled = await Promise.race([
+    Promise.all(started.map((p) => p.then((v) => v, (e) => ({ __err: String(e) })))),
     new Promise((resolve) => realSetTimeout(() => resolve('__HANG__'), 200)),
   ]);
-  return { outcome, appid: sandbox.__appidPassed, scripts: scripts.length };
+  if (settled === '__HANG__') return { outcome: null, outcomes: null, second: null, appid: sandbox.__appidPassed, scripts: scripts.length };
+  return {
+    outcome: settled[0],
+    outcomes: settled,
+    second: settled[1] || null,
+    appid: sandbox.__appidPassed,
+    scripts: scripts.length,
+  };
 }
 
 const bundle = await buildCaptchaBundle();
@@ -382,6 +391,20 @@ const bundle = await buildCaptchaBundle();
 {
   const r = await runScenario(bundle, { appid: '123456789', taroEnv: 'weapp', scenario: { script: 'ok', ctor: 'ok' } });
   ok(r.outcome && r.outcome.ok === true && r.scripts === 0, 'B15 小程序端不加载验证码（无短信通道）', JSON.stringify(r));
+}
+// B16：连点两次（并发调用）→ 第二次直接按「没验」处理，不另开滑块（否则最坏多发一条短信）
+{
+  const r = await runScenario(bundle, {
+    appid: '123456789',
+    calls: 2,
+    scenario: { script: 'ok', ctor: 'ok', reply: { ret: 0, ticket: 'tk-1', randstr: 'rs-1' } },
+  });
+  ok(
+    r.outcomes && r.outcome.ok === true && r.second && r.second.ok === false && r.second.reason === 'cancelled',
+    'B16 并发两次调用：第一次正常验过，第二次静默取消（不另开滑块）',
+    JSON.stringify(r.outcomes)
+  );
+  ok(r.scripts === 1, 'B17 并发两次也只加载一次脚本 / 只弹一个滑块', `scripts=${r.scripts}`);
 }
 
 /* ───────────────────────── C. 配置位与「仓库内无真实 AppId」 ───────────────────────── */
