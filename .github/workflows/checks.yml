@@ -31,6 +31,7 @@
 #   · verify:deploy          云函数部署预检分支回归（AppID/密钥/环境 ID 错在哪，不许到上传时才发现）
 #   · verify:cloudflow       云函数业务逻辑行为回归（忠实 wx-server-sdk 内存实现 + 跨函数链路 / 越权 / 幂等）
 #   · verify:briefing        晨报首屏结构与状态机回归（记账卡位置 / 四态渲染 / 待办勾选回填）
+#   · verify:briefing-todo-scope 晨报摘要与待办卡口径回归（摘要说没有待办 ⇔ 卡片不列待办）
 #   · verify:mutation         元验证：把源码改坏后上面的断言必须变红（守「断言有判别力」）
 #
 # **故意不放进这里**（与 lingxi-class 的取舍一致：联网的东西会让 CI 在 fork/PR 上不可靠）：
@@ -659,6 +660,12 @@ jobs:
         # 「共 N 项已守护」用 navigateTo 跳 tabBar 页点了没反应。
         # 全是结构性判据（JSX 挂在哪个父节点、四态渲染顺序、catch 导向哪个 UI 态），读源码断言。
         run: npm run verify:briefing
+
+      - name: 晨报摘要与待办卡口径回归（未排期/已逾期不混进今天）
+        # 守 2026-12-10 事故：摘要写「今天没有日程和待办 · 情报 3 条」，下面却列着
+        # 「待办 1 项 · 写邮寄」。摘要只数今天到期的，卡片列的是未排期/已逾期/以后到期。
+        # 现在两处取同一组数据：卡片有行 ⇔ 摘要不许说没有待办；过期项显示原定日期。
+        run: npm run verify:briefing-todo-scope
 
       - name: 按钮 disabled 静态门禁
         # Taro H5 把 <Button disabled={false}> 渲染成 disabled="false"，而 CSS 属性选择器
