@@ -462,6 +462,34 @@
   color: $color-text-secondary;
 }
 
+/* 保存失败说明（2026-12-10 收尾）——
+   反馈块里唯一允许出现"没存上"的地方：只写后果与重试，复习计划值（下次复习 / ease）一律不出现。
+   底色用卡片白而不是红色淡底：反馈块本身还带着"答对/答错"色（绿/红），
+   红淡底压在绿底上会发灰发浑；白底 + 左红竖条在任何判定色上都读得清，且不复用两个语义色。 */
+.saveFail {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+  margin-top: $spacing-xs;
+  padding: $spacing-sm $spacing-md;
+  border-radius: $radius-md;
+  border-left: 6rpx solid $color-error;
+  background: $color-bg-card;
+}
+
+/* 文字压 8% 红底时用 error-strong（$color-error 只有 3.34:1，读不清等于没提示） */
+.saveFailTitle {
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  color: $color-error-strong;
+}
+
+.saveFailText {
+  font-size: $font-size-xs;
+  line-height: $line-height-normal;
+  color: $color-text-secondary;
+}
+
 /* ---------------- 按钮 ---------------- */
 
 .primaryBtn {
