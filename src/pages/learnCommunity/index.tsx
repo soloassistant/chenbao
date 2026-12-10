@@ -191,8 +191,10 @@ function LearnCommunityPage() {
         <SubPageHeader fallbackUrl='/pages/learn/index' />
         {/* 页内回路（2026-11-28 独立复核发现）：
             SubPageHeader 只在 H5 渲染（weapp 端 return null）⇒ 小程序端这页没有任何回到学习的入口，
-            只能靠系统导航栏返回。挂上「接下来」后两端都有回路，且回路由流程图统一驱动。 */}
-        <FlowNextSteps from='learnCommunity' />
+            只能靠系统导航栏返回。挂上「接下来」后两端都有回路，且回路由流程图统一驱动。
+            2026-12-10（全站走查）：降级为一行 chip —— 只有「学习」一个目标，且它是返回而非下一步；
+            原来的带标题卡片挂在页首（实测 top=69，位于身份卡之前），比内容还抢眼。 */}
+        <FlowNextSteps from='learnCommunity' compact />
       {/* 头部：学习身份 + 成就进度 */}
       <View className={styles.headCard} style={{ background: lang.accent }}>
         <View className={styles.headRow}>

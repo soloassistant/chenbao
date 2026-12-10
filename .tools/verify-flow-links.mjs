@@ -3,7 +3,10 @@
  *
  * 守的事实（不是实现写法）：
  *   ① 流程图（src/utils/flowMap.ts）里的每个节点，都是 app.config.ts 里真实注册的路由；
- *   ② 每个节点（login 除外，它是入口）**至少一条入边、一条出边** ⇒ 没有断头页、没有死胡同；
+ *   ② 每个节点（login 除外，它是入口）**至少一条入边**；出边要么真实存在，
+ *     要么在 flowMap 的 `FLOW_LEAVES` 里**显式声明为终点页**并写理由
+ *     （2026-12-10：assistant / membership 的「回上一页」边删掉后，它们就是终点页 ——
+ *      「没有出边」和「忘了接出边」必须能区分，所以终点必须是可审计的声明）；
  *   ③ 每条边**跳得动**：起点页的源码里要么出现终点的路由字符串，
  *      要么渲染了 <FlowNextSteps from="起点" />（由流程图统一渲染出边）
  *      ⇒ 不许"图上画了、代码里跳不过去"；
@@ -109,19 +112,45 @@ for (const n of nodes.filter((x) => !x.tab)) {
   t(`非 tab 页没被标成 tab：${n.id}`, !tabPages.includes(n.route), `${n.route} 在 tabBar 列表里`);
 }
 
-// ── ② 每个节点至少一入一出 ──
+// ── 终点页声明（2026-12-10）：FLOW_LEAVES = { id: '理由' } ──
+// ⚠️ 必须解析它 —— 否则「把某页的出边删光」会被当成合法终点（假绿）；
+//    反之，声明成终点却又有出边的，也必须红（说明它是中间页，声明写错了）。
+const leaves = {};
+{
+  const blk = flowCode.match(/FLOW_LEAVES[^=]*=\s*\{([\s\S]*?)\n\};/);
+  if (blk) {
+    for (const mm of blk[1].matchAll(/(\w+)\s*:\s*'([^']*)'/g)) leaves[mm[1]] = mm[2];
+  }
+}
+
+// ── ② 每个节点至少一条入边；出边要么真实存在，要么是已声明的终点页 ──
 for (const n of nodes) {
   if (n.id === 'login') continue; // 入口页
   const inDeg = edges.filter((e) => e.to === n.id).length;
   const outDeg = edges.filter((e) => e.from === n.id).length;
   t(`节点 ${n.id} 至少一条入边`, inDeg >= 1, `入边 ${inDeg} 条`);
-  t(`节点 ${n.id} 至少一条出边`, outDeg >= 1, `出边 ${outDeg} 条`);
+  const reason = leaves[n.id];
+  if (reason !== undefined) {
+    t(`终点页 ${n.id} 没有出边（声明与实际一致）`, outDeg === 0, `实际有 ${outDeg} 条出边 ⇒ 它是中间页，不该声明为终点`);
+    t(`终点页 ${n.id} 写了理由（≥8 字）`, reason.trim().length >= 8, 'FLOW_LEAVES 里必须写清「为什么这页到此为止」，空理由不算');
+  } else {
+    t(
+      `节点 ${n.id} 至少一条出边（或声明为终点页）`,
+      outDeg >= 1,
+      `出边 ${outDeg} 条；若这是终点页，必须在 flowMap 的 FLOW_LEAVES 里声明并写理由`
+    );
+  }
 }
 
 // ── 边两端必须是已知节点 ──
 const known = new Set(ids);
 for (const e of edges) {
   t(`边的两端存在：${e.from} → ${e.to}`, known.has(e.from) && known.has(e.to), '');
+}
+
+// ── 终点声明必须是已知节点（拼错的 id 会让真实节点被误判成「漏出边」）──
+for (const id of Object.keys(leaves)) {
+  t(`终点页声明 ${id} 是已知节点`, known.has(id), 'FLOW_LEAVES 里有图上不存在的 id');
 }
 
 const pageFileOf = (route) => `src/pages/${route.replace(/^\/pages\//, '').replace(/\/index$/, '')}/index.tsx`;

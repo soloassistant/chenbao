@@ -1,7 +1,6 @@
 import classnames from 'classnames';
 import { View } from '@tarojs/components';
 import AiAssistant from '@/components/AiAssistant';
-import FlowNextSteps from '@/components/FlowNextSteps';
 import SubPageHeader from '@/components/SubPageHeader';
 import { brandVars, themeModeClass, useThemeMode, useThemeStore } from '@/store/theme';
 import styles from './index.module.scss';
@@ -26,16 +25,14 @@ export default function AssistantPage() {
   return (
     <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>
       <SubPageHeader />
-      {/* 对话区单独一层：自己占满「返回条之外」的一屏高度，
-          不与下面的「接下来」抢高度（详见 index.module.scss 的 .chat / .flow）。 */}
+      {/* 对话区单独一层：自己占满「返回条之外」的一屏高度。 */}
       <View className={styles.chat}>
         <AiAssistant embedded />
       </View>
-      {/* 「接下来」排在对话区**之下**：不叠在对话区上，也不压在输入行上；
-          页面下滑即可完整露出、可点（滚动容器是 Taro 的 .taro_page）。 */}
-      <View className={styles.flow}>
-        <FlowNextSteps from='assistant' />
-      </View>
+      {/* 2026-12-10：页尾「接下来」块已删（全站走查）。
+          它唯一的目标是「回晨报」，属于返回而不是下一步；本页 H5 有 SubPageHeader、
+          weapp 有系统导航栏 —— 这块只是第二套导航。而且它被 .flow 绝对定位到
+          视口之下（390 实测 top=856 / vp=844），首屏根本看不见，还会被固定输入行压住。 */}
     </View>
   );
 }

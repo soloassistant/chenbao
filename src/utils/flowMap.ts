@@ -107,7 +107,8 @@ const E = (
 ): FlowEdge => ({ from, to, ...(opts || {}) });
 
 /**
- * 主干边。原则：**每个节点至少一条入边、一条出边**（login 除外，它是入口）。
+ * 主干边。原则：**每个节点至少一条入边**；出边要么真实存在（组件或页内跳转），
+ * 要么在 `FLOW_LEAVES` 里**显式声明**为终点页。
  * 凡是「用户在这个页面干完一件事之后，自然会想去哪儿」，就写一条边。
  */
 export const FLOW_EDGES: FlowEdge[] = [
@@ -119,8 +120,8 @@ export const FLOW_EDGES: FlowEdge[] = [
 
   // ── 今日层：热点 → 学习（断点①）──
   E('library', 'learn'),
-  // 热点页自己的入口带 ?focus=sources（来源面板自动展开）⇒ 「接下来」这条也得带，
-  // 否则用户点了「设置」却看不到来源面板，等于这条边没有意义。
+  // 热点页的「设置」入口在页内自带 ?focus=sources（来源面板自动展开）⇒ 这条边声明同样的参数。
+  // 2026-12-10 起热点页不再渲染「接下来」块，边由页内真入口满足（门禁会核对参数供给）。
   E('library', 'prefs', { requires: ['focus'], params: { focus: 'sources' } }),
   E('library', 'membership'),
   E('library', 'mine'),
@@ -138,10 +139,12 @@ export const FLOW_EDGES: FlowEdge[] = [
   // ── 今日层：其余页面的出链 ──
   E('search', 'library'),
   E('search', 'briefing'),
-  E('assistant', 'briefing'),
+  // 2026-12-10（全站「接下来」走查）：assistant → briefing、membership → mine 两条已删。
+  //   两条边原本只由页尾「接下来」块渲染，而它们描述的是**返回**（回晨报 / 回我的），
+  //   不是「接下来做什么」；两页本身都有返回手段（H5 的 SubPageHeader、weapp 的系统导航栏）。
+  //   删边后这两个节点成为终点页 —— 见下面的 FLOW_LEAVES（门禁会盯住这个声明）。
   E('notify', 'briefing'),
   E('prefs', 'report'),
-  E('membership', 'mine'),
   E('sport', 'briefing'),
   E('trade', 'briefing'),
   E('mine', 'search'),
@@ -194,6 +197,23 @@ export const FLOW_EDGES: FlowEdge[] = [
   // ── 登录 ──
   E('login', 'briefing')
 ];
+
+/**
+ * 终点页：**没有出边是它的正确形态**，不是漏了。
+ *
+ * 为什么单列一张声明表（2026-12-10 全站「接下来」走查）：
+ *   · 图上原来用「每节点至少一条出边」防断头页，结果 assistant / membership
+ *     被硬塞了一条「回晨报 / 回我的」边 —— 那是返回，不是下一步，页面上只能靠
+ *     一块「接下来」卡片渲染，等于给每页加第二套导航。
+ *   · 现在把「终点」写成**可审计的声明**：门禁要求这里每条都给出理由（≥8 字），
+ *     没有出边又没声明的节点照样红；声明了却在页面又长出出边的也红。
+ *
+ * 判准：用户在这个页面的任务**到此结束**，下一步只会是「返回」或「离开」。
+ */
+export const FLOW_LEAVES: Record<string, string> = {
+  assistant: 'AI 对话是一个终点：排班/记账方案在对话内落地，离开就是返回（SubPageHeader / 系统返回）',
+  membership: '订阅页是终点：购买/试用/退款都在页内闭环，离开就是返回（SubPageHeader / 系统返回）'
+};
 
 /**
  * 目标页**必须**带的入参（缺了就进空态）。

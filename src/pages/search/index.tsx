@@ -9,7 +9,6 @@ import { buildSearchFocusUrl, readSearchFocus } from '@/utils/searchFocus';
 import { brandVars, themeModeClass, useThemeMode, useThemeStore } from '@/store/theme';
 import type { Briefing, CollectionItem, HotspotNews } from '@/types';
 import { useT, useLanguageStore } from '@/store/language';
-import FlowNextSteps from '@/components/FlowNextSteps';
 import styles from './index.module.scss';
 
 /** H5 预览端：nativeProps 键盘语义仅在 H5 生效（小程序端忽略，无副作用） */
@@ -326,7 +325,10 @@ function SearchPage() {
           ) : null}
         </ScrollView>
       )}
-      <FlowNextSteps from='search' />
+      {/* 2026-12-10：页尾「接下来」块已删（全站走查）。
+          两个目标页内都能到：结果行本身跳热点（openResult('/pages/library/index')），
+          顶部返回键回晨报（handleBack）。空态截图里它就压在「输入关键词」下面，
+          等于在搜索页再放一份「热点/晨报」第二套导航。 */}
     </View>
   );
 }

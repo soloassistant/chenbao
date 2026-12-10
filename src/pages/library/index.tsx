@@ -59,7 +59,6 @@ import {
   type BlockRule,
   type BlockOptionGroups
 } from '@/utils/blocklist';
-import FlowNextSteps from '@/components/FlowNextSteps';
 import styles from './index.module.scss';
 
 const TYPE_ICONS: Record<CollectionItem['sourceType'], string> = {
@@ -1601,6 +1600,19 @@ function LibraryPage() {
               {searchMode ? `${t('library.searchOnlineTitle')} · ${keyword.trim().slice(0, 12)}` : t('library.hotTitle')}
             </Text>
             <Text className={styles.sectionBarHint}>{searchMode ? t('library.searchOnlineHint') : t('library.hotHint')}</Text>
+            {/* 2026-12-10（全站「接下来」走查）：页尾那块「接下来」已删 —— 它排在
+                虚拟列表之后（390 实测距文档顶 134,456px，等于不可达），4 个目标里
+                设置/会员/我的 页内本来就有入口（见 handleGoSubscribe 与来源面板）。
+                剩下的唯一真出口「热点读完去学习」提升为页首这一行，形态最轻。 */}
+            {searchMode ? null : (
+              <Text
+                className={styles.sectionBarLink}
+                onClick={() => Taro.switchTab({ url: '/pages/learn/index' })}
+                {...pressableProps(t('flow.node.learn'))}
+              >
+                {t('flow.node.learn')} ›
+              </Text>
+            )}
           </View>
           {!searchMode && hotMeta && (hotMeta.stale || (hotMeta.updatedAt && new Date(hotMeta.updatedAt).toDateString() !== new Date().toDateString())) ? (
             // 2026-12-01 审查：整页写「今日热点」，数据却是 2 天前的，只在 12px 小字里说
@@ -2022,7 +2034,7 @@ function LibraryPage() {
 
       {/* 站内文章视图（2026-10-25）：点资讯卡先进这里读，想看全文再「阅读原文」出站 */}
       {article ? renderArticleView(article) : null}
-      <FlowNextSteps from='library' />
+      {/* 2026-12-10：页尾「接下来」块已删（全站走查）——理由与替代出口见 newsSectionBar。 */}
     </View>
   );
 }
