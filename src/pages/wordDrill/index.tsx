@@ -77,6 +77,9 @@ const TEXT = {
     newWord: '未学',
     dueNow: '待复习',
     dueIn: '{due}后',
+    /* 词表顶部的概览（2026-12-10 重建）：只写标签，数字全部来自存储里的真实状态 */
+    learned: '已学',
+    listTitle: '词表',
     /* 题型提示 */
     pickImage: '选出与这个单词相符的图片',
     pickWord: '这个图片对应哪个单词？',
@@ -110,6 +113,8 @@ const TEXT = {
     newWord: 'new',
     dueNow: 'due',
     dueIn: 'in {due}',
+    learned: 'learned',
+    listTitle: 'Words',
     pickImage: 'Pick the picture that matches this word',
     pickWord: 'Which word matches this picture?',
     spell: 'Spell the word from its meaning',
@@ -363,6 +368,23 @@ export default function WordDrillPage() {
 
   const cardWord = useMemo(() => (source ? source.words.find((w) => w.id === cardId) : undefined), [source, cardId]);
 
+  /**
+   * 本组词的三个计数（词表与词卡共用）。
+   * 只读 snapshot —— 也就是存储里**已生效**的状态（getAllSm2 的读回），不拿计划值撑场面。
+   * 三个数互斥：已学（有记录）/ 待复习（已学里今天到期）/ 未学（没有记录），加起来 = 本组词数。
+   */
+  const tally = useMemo(() => {
+    const now = Date.now();
+    let due = 0;
+    let fresh = 0;
+    for (const w of words) {
+      const st = snapshot[w.id];
+      if (!st) fresh += 1;
+      else if (isDue(st, now)) due += 1;
+    }
+    return { total: words.length, due, fresh, learned: words.length - fresh };
+  }, [words, snapshot]);
+
   const selectSource = (id: string) => {
     if (id === sourceId) return;
     const pref = readViewPref();
@@ -538,6 +560,8 @@ export default function WordDrillPage() {
       if (isDue(st, now)) return { text: t.dueNow, kind: 'due' as const };
       return { text: fill(t.dueIn, { due: dueLabel(st, lang) }), kind: 'later' as const };
     };
+    const { total: totalN, due: dueN, fresh: newN, learned: learnedN } = tally;
+    const pct = totalN > 0 ? Math.round((learnedN / totalN) * 100) : 0;
     return (
       <View className={styles.page}>
         <View className={styles.topBar}>
@@ -549,6 +573,34 @@ export default function WordDrillPage() {
             <Text className={styles.title}>{source ? source.names[lang] : ''}</Text>
           </View>
         </View>
+
+        {/*
+         * 概览卡：这一页此前一句进度都没有 —— 进来只能看见 24 个「未学」，看不出学到哪。
+         * 现在把「已学 / 待复习 / 未学」一次说清：一个总数 + 一条轨 + 两枚可行动的数。
+         * 没有欢迎语、没有鼓励句，全部是存储里的真实计数。
+         */}
+        {totalN > 0 ? (
+          <View className={styles.summary}>
+            <View className={styles.summaryFigureRow}>
+              <Text className={styles.summaryFigure}>{learnedN}</Text>
+              <Text className={styles.summaryTotal}>/{totalN}</Text>
+              <Text className={styles.summaryFigureLabel}>{t.learned}</Text>
+            </View>
+            <View className={styles.summaryPills}>
+              <View className={styles.summaryPill}>
+                <Text className={classnames(styles.summaryPillNum, dueN > 0 && styles.summaryPillNumDue)}>{dueN}</Text>
+                <Text className={styles.summaryPillLabel}>{t.dueNow}</Text>
+              </View>
+              <View className={styles.summaryPill}>
+                <Text className={styles.summaryPillNum}>{newN}</Text>
+                <Text className={styles.summaryPillLabel}>{t.newWord}</Text>
+              </View>
+            </View>
+            <View className={styles.summaryTrack}>
+              <View className={styles.summaryFill} style={{ width: `${pct}%` }} />
+            </View>
+          </View>
+        ) : null}
 
         {/* 切词书 */}
         <ScrollView scrollX className={styles.chipScroll}>
@@ -601,6 +653,12 @@ export default function WordDrillPage() {
           <Text className={styles.emptyLine}>{source.id === PACK_ID ? t.emptyBook : t.emptyUnit}</Text>
         ) : null}
 
+        {words.length ? (
+          <View className={styles.sectionHead}>
+            <Text className={styles.sectionTitle}>{t.listTitle}</Text>
+          </View>
+        ) : null}
+
         <View className={styles.list}>
           {words.map((w) => {
             const st = statusOf(w);
@@ -610,6 +668,10 @@ export default function WordDrillPage() {
                   <Text className={styles.listTerm}>{w.term}</Text>
                   <Text className={styles.listMeaning}>{w.meaning}</Text>
                 </View>
+                {/*
+                 * 状态只有「待复习」带底色的胶囊 —— 一行里 18 个「未学」都带胶囊时，
+                 * 24 个同样的灰块把真正要处理的那 2 个词淹掉了。文字一个都没少，只是分级。
+                 */}
                 <Text
                   className={classnames(
                     styles.statusChip,
@@ -640,11 +702,8 @@ export default function WordDrillPage() {
       );
     }
     const st = snapshot[cardWord.id];
-    const dueText = !st
-      ? t.newWord
-      : isDue(st, Date.now())
-        ? t.dueNow
-        : fill(t.dueIn, { due: dueLabel(st, lang) });
+    const dueKind: 'new' | 'due' | 'later' = !st ? 'new' : isDue(st, Date.now()) ? 'due' : 'later';
+    const dueText = !st ? t.newWord : dueKind === 'due' ? t.dueNow : fill(t.dueIn, { due: dueLabel(st, lang) });
     return (
       <View className={styles.page}>
         <View className={styles.topBar}>
@@ -657,6 +716,12 @@ export default function WordDrillPage() {
           </View>
         </View>
 
+        {/*
+         * 词卡的排法（2026-12-10 重建）：
+         *   图 → 词形 + 发音 → 音标 + 状态 → 分隔线 → 释义 → 例句 → 底部固定的「开始练习」。
+         * 改前三处问题：状态挂在释义右边（离词太远、读起来像两个东西）、词条与例句之间没有分隔、
+         * 卡片结束后屏幕下半截是死的（不同的词卡片高度不同，主按钮上下乱跳）。
+         */}
         <View className={styles.card}>
           {/*
            * 有图才画图。无图（词书里 95/120 个词、以及图源还没落时的全部词）不留空图位、
@@ -681,24 +746,42 @@ export default function WordDrillPage() {
                 </View>
               ) : null}
             </View>
-            {cardWord.phonetic ? <Text className={styles.cardPhonetic}>/{cardWord.phonetic}/</Text> : null}
-            <View className={styles.cardMeaningRow}>
-              <Text className={styles.cardMeaning}>{cardWord.meaning}</Text>
-              <Text className={classnames(styles.statusChip, st ? styles.statusChipLater : undefined)}>{dueText}</Text>
+            <View className={styles.cardMetaRow}>
+              {cardWord.phonetic ? <Text className={styles.cardPhonetic}>/{cardWord.phonetic}/</Text> : <View />}
+              <Text
+                className={classnames(
+                  styles.cardState,
+                  dueKind === 'due' && styles.cardStateDue,
+                  dueKind === 'later' && styles.cardStateLater
+                )}
+              >
+                {dueText}
+              </Text>
             </View>
+            <View className={styles.cardDivider} />
+            <Text className={styles.cardMeaning}>{cardWord.meaning}</Text>
           </View>
           {cardWord.example ? <Text className={styles.cardExample}>{cardWord.example}</Text> : null}
           {cardWord.exampleCn ? <Text className={styles.cardExampleCn}>{cardWord.exampleCn}</Text> : null}
           {cardImgBroken ? <Text className={styles.cardNote}>{t.imgFailed}</Text> : null}
           {ttsError ? <Text className={styles.cardNote}>{ttsError}</Text> : null}
           {canPractice ? (
-            <View className={classnames(styles.primaryBtn, styles.cardAction)} onClick={() => startPractice(cardWord)}>
-              <Text className={styles.primaryBtnText}>{t.start}</Text>
+            <View className={styles.cardActionWrap}>
+              <View className={styles.primaryBtn} onClick={() => startPractice(cardWord)}>
+                <Text className={styles.primaryBtnText}>{t.start}</Text>
+              </View>
             </View>
           ) : (
             <Text className={styles.emptyLine}>{t.noQuestion}</Text>
           )}
         </View>
+        {/* 卡片外的一行现状：这个词在哪个单元的进度里（已学 / 总数 · 今天到期）。
+            词卡本身只讲一个词，单元进度放这儿，避免又往卡里塞一层。 */}
+        {tally.total > 0 ? (
+          <Text className={styles.cardFootMeta}>
+            {`${t.learned} ${tally.learned} / ${tally.total} · ${t.dueNow} ${tally.due}`}
+          </Text>
+        ) : null}
       </View>
     );
   }
@@ -746,9 +829,13 @@ export default function WordDrillPage() {
             <Text className={styles.backText}>{t.back}</Text>
           </View>
           <Text className={styles.title}>{source ? source.names[lang] : ''}</Text>
-          <Text className={styles.position}>
-            {position}/{queue.length}
-          </Text>
+          {/* 只有真的有多题（答错后换题型重考一次）才显示题号：平时队列就 1 题，
+              恒显示「1/1」是在报一个不存在的进度。 */}
+          {queue.length > 1 ? (
+            <Text className={styles.position}>
+              {position}/{queue.length}
+            </Text>
+          ) : null}
         </View>
       </View>
 
@@ -829,6 +916,13 @@ export default function WordDrillPage() {
                     <Image className={styles.optionImg} src={opt.image} mode='aspectFill' lazyLoad />
                   ) : null}
                   {question.kind === 'imageToWord' ? <Text className={styles.optionCaption}>{opt.label}</Text> : null}
+                  {/* 边框颜色之外再给一枚角标：只靠红绿边框时，色弱用户看到的是两张一样的图 */}
+                  {feedback && opt.key === question.answerKey ? (
+                    <Text className={classnames(styles.optionMark, styles.optionMarkOk)}>✓</Text>
+                  ) : null}
+                  {feedback && opt.key === pickedKey && opt.key !== question.answerKey ? (
+                    <Text className={classnames(styles.optionMark, styles.optionMarkBad)}>✗</Text>
+                  ) : null}
                 </View>
               );
             })}
@@ -849,6 +943,12 @@ export default function WordDrillPage() {
                 <View key={opt.key} className={classnames(styles.option, state)} onClick={() => onPickOption(opt.key)}>
                   <Text className={styles.optionKey}>{String.fromCharCode(65 + i)}</Text>
                   <Text className={styles.optionLabel}>{opt.label}</Text>
+                  {feedback && opt.key === question.answerKey ? (
+                    <Text className={classnames(styles.optionMarkInline, styles.optionMarkOk)}>✓</Text>
+                  ) : null}
+                  {feedback && opt.key === pickedKey && opt.key !== question.answerKey ? (
+                    <Text className={classnames(styles.optionMarkInline, styles.optionMarkBad)}>✗</Text>
+                  ) : null}
                 </View>
               );
             })}
@@ -887,7 +987,18 @@ export default function WordDrillPage() {
 
         {feedback ? (
           <View className={classnames(styles.feedback, feedback.correct ? styles.feedbackOk : styles.feedbackBad)}>
-            <Text className={styles.feedbackTitle}>{feedback.correct ? `✓ ${t.correct}` : `✗ ${t.wrong}`}</Text>
+            {/* 判定行：图标 + 一句结论（改前把 ✓/✗ 直接拼进文字，判定与解释混在同一层字号里） */}
+            <View className={styles.feedbackHead}>
+              <View
+                className={classnames(
+                  styles.verdict,
+                  feedback.correct ? styles.verdictOk : styles.verdictBad
+                )}
+              >
+                <Text className={styles.verdictIcon}>{feedback.correct ? '✓' : '✗'}</Text>
+              </View>
+              <Text className={styles.feedbackTitle}>{feedback.correct ? t.correct : t.wrong}</Text>
+            </View>
             {!feedback.correct ? (
               <Text className={styles.feedbackAnswer}>
                 {t.answer}：{answerLabel}
@@ -899,7 +1010,13 @@ export default function WordDrillPage() {
             </Text>
             {feedback.example ? <Text className={styles.feedbackExample}>{feedback.example}</Text> : null}
             {feedback.exampleCn ? <Text className={styles.feedbackExampleCn}>{feedback.exampleCn}</Text> : null}
-            {plan ? <Text className={styles.feedbackNext}>{plan}</Text> : null}
+            {/* 计划行前一条分隔线：上面是「这道题的结果」，下面是「这个词接下来什么时候再考」 */}
+            {plan ? (
+              <>
+                <View className={styles.feedbackDivider} />
+                <Text className={styles.feedbackNext}>{plan}</Text>
+              </>
+            ) : null}
             {/* 没存上：不给时间、不给 ease，只给后果与重试入口（拼写题的重试在输入框下方，这里不重复第二个按钮） */}
             {saveFailed ? (
               <View className={styles.saveFail}>
