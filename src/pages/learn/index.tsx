@@ -778,6 +778,12 @@ function LearnPage() {
             </View>
           ) : null}
 
+          {/* 「接下来」：2026-12-10 收成一行 chips，并挪到**页脚之前**。
+              收窄前它是 6 行目录块（390 档实测高 347.2，占页高 11.3%），挂在页脚之后 ——
+              等于把「更多学习来源 / 成就与打卡社区」顶成中间层，页脚不再是页面收尾。
+              现在：主流程（今日任务 → 路径 → 练习 → 为推荐）→ 接下来 chips → 页脚收尾。 */}
+          <FlowNextSteps from='learn' compact params={{ courseId: flowCourseId, lang: langId }} />
+
           <View className={styles.footer}>
             {/* 外部来源统一入口：Plus 升级层 + 灵犀课堂课程源（都不展示进度） */}
             <LearnSources />
@@ -787,6 +793,25 @@ function LearnPage() {
               <View className={styles.communityTextWrap}>
                 <Text className={styles.communityTitle}>{t('community.entryTitle')}</Text>
                 <Text className={styles.communityDesc}>{t('community.entryDesc')}</Text>
+              </View>
+              <Text className={styles.courseArrow}>›</Text>
+            </View>
+            {/* 我的报告（周报 + 晨报存档）：2026-12-10 补的页内直入口。
+                此前整页除了底部「接下来」目录块，**没有别处能进 /pages/report**
+                （语言轨道里题库/模拟考同病：它们的卡只在学科轨道）。
+                块一收窄/摘掉，报告就成了只有流程图才知道的隐藏页。
+                刻意放在页脚、不放进「今日练习」区：报告是**全 App 的周报与晨报存档**
+                （ia-target 里它的父级是晨报页，正文是本周价值账 + 晨报存档），摆在练习区
+                会让用户以为是学习统计。 */}
+            <View
+              className={styles.reportEntry}
+              onClick={() => Taro.navigateTo({ url: '/pages/report/index' }).catch(() => {})}
+              {...pressableProps(t('flow.node.report'))}
+            >
+              <Text className={styles.communityIcon}>📊</Text>
+              <View className={styles.communityTextWrap}>
+                <Text className={styles.communityTitle}>{t('flow.node.report')}</Text>
+                <Text className={styles.communityDesc}>{t('report.weekTitle')}</Text>
               </View>
               <Text className={styles.courseArrow}>›</Text>
             </View>
@@ -872,9 +897,12 @@ function LearnPage() {
             </View>
             <Text className={styles.courseArrow}>›</Text>
           </View>
+
+          {/* 学科轨道的「接下来」：这条轨道没有页脚（LearnSources 只在语言轨道），
+              末位就是它，所以保持原位置、只收窄成 chips。 */}
+          <FlowNextSteps from='learn' compact params={{ courseId: flowCourseId, lang: langId }} />
         </>
       )}
-        <FlowNextSteps from='learn' params={{ courseId: flowCourseId, lang: langId }} />
       </View>
     );
   }

@@ -41,6 +41,24 @@
   @include page-root($page-pad-bottom-tab, 0);
 }
 
+/* ★ 2026-12-10 宽屏限宽（P4）：≥1024 内容列限宽居中。
+   1280 档实测：面板宽 = min(100vw − 240 − 64, 1200) = 976，而页面是 375 设计宽的单列
+   ⇒ `.pathCourse` 盒子 863px、标题只占 116px（13%），右侧 700+px 是空白，进度条 `pathBar`
+   拉满 863 却填充 0%。限宽把单列收回可读区间，并把左右空白变成对称留白。
+   32rem 的来源：≥1200 时根字号 = 20px（`html{font-size:calc(min(100vw,500PX)/20)}` 在 500 封顶），
+   32rem = 640px —— 与报告建议的「40rem（CSS 16px 口径 ≈640px）」同一个量级；
+   用 rem 而不是大写 PX，是为了跟随界面字号档（特大 1.3 时同步放大到 832px，
+   否则字放大、框不动，每行字数反而变少）。
+/*   只限宽、不改列数：两列方案见报告 §P4 的对照与取舍。
+   媒体条件写小写 px（与 app.scss 其它断点一致：@media 条件不参与 pxtransform 换算）。 */
+@media (min-width: 1024px) {
+  .page {
+    max-width: 32rem;
+    margin-left: auto;
+    margin-right: auto;
+  }
+}
+
 /* 进度归属声明：明确「只有今日练习计入进度」，避免和下方外部来源混在一起 */
 .sourceHead { display: flex; flex-direction: column; gap: $spacing-xs; margin: $spacing-md $page-padding $spacing-sm; }
 .sourceHeadTitle { font-size: $font-size-lg; font-weight: $font-weight-semibold; color: $color-text-primary; }
@@ -440,8 +458,9 @@
   color: $color-text-tertiary;
 }
 
-/* 社区与成就入口 */
-.communityEntry {
+/* 社区与成就入口 / 我的报告入口（同款卡片） */
+.communityEntry,
+.reportEntry {
   display: flex;
   align-items: center;
   gap: $spacing-md;
