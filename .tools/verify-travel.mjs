@@ -130,6 +130,9 @@ t('A8 页面无内联 rpx', inlineRpx === false);
 let PLAN;
 let DESTS;
 let CREDITS;
+let CITIES;
+let ROUTE;
+let RECENTS;
 try {
   const build = async (entry) => {
     const out = await esbuild.build({
@@ -146,6 +149,9 @@ try {
   PLAN = await build(['utils', 'travelPlan.ts']);
   DESTS = await build(['data', 'travelDestinations.ts']);
   CREDITS = await build(['data', 'travelPhotoCredits.ts']);
+  CITIES = await build(['data', 'travelCities.ts']);
+  ROUTE = await build(['utils', 'travelRoute.ts']);
+  RECENTS = await build(['utils', 'travelRecents.ts']);
 } catch (err) {
   log('FAIL  A0 逻辑模块编译失败 — ' + (err && err.message ? err.message : String(err)));
   if (!asJson) console.error(err);
@@ -587,6 +593,145 @@ const DEST_LIST = DESTS.TRAVEL_DESTINATIONS;
   );
 }
 
+/* ───────────────── A31–A35：起终点自由输入（2026-12-10） ───────────────── */
+
+// A31 城市识别：48 城齐全 + 常见写法/别名/英文名可认 + 认不出必须返回 null
+{
+  const bad = [];
+  const geoBlock = read('src/config/sxmPlatforms.ts');
+  const geoStart = geoBlock.indexOf('export const CITY_GEO');
+  const geoEnd = geoBlock.indexOf('export const CITY_ALIAS');
+  const geoKeys = [...geoBlock.slice(geoStart, geoEnd).matchAll(/"([^"]+)": \[/g)].map((m) => m[1]);
+  if (geoKeys.length < 40) bad.push(`坐标表只括到 ${geoKeys.length} 城`);
+  const en = CITIES.TRAVEL_CITY_EN;
+  for (const key of geoKeys) {
+    if (!en[key]) bad.push(`${key} 缺英文名`);
+    const hit = CITIES.resolveTravelCity(key);
+    if (!hit || hit.zh !== key) bad.push(`${key} 标准名认不出`);
+  }
+  const cases = [
+    ['北京', '北京'],
+    ['北京市', '北京'],
+    [' 上海 ', '上海'],
+    ['沪', '上海'],
+    ['申城', '上海'],
+    ['广州市', '广州'],
+    ['羊城', '广州'],
+    ['鹏城', '深圳'],
+    ['山城', '重庆'],
+    ['长安', '西安'],
+    ['Hangzhou', '杭州'],
+    ["xi'an", '西安'],
+    ['香港', '中国香港'],
+    ['上海，', '上海']
+  ];
+  for (const [input, want] of cases) {
+    const hit = CITIES.resolveTravelCity(input);
+    if (!hit || hit.zh !== want) bad.push(`「${input}」→ ${hit ? hit.zh : 'null'}（应为 ${want}）`);
+  }
+  for (const input of ['火星', '', '   ', '省会', '北京上海']) {
+    if (CITIES.resolveTravelCity(input) !== null) bad.push(`「${input}」不该被认出来`);
+  }
+  t('A31 城市识别（48 城英文名/常见写法/别名，认不出返回 null）', bad.length === 0, bad.slice(0, 6).join('; '));
+}
+
+// A32 候选提示：空输入给热门、前缀/别名命中排前、条数受 limit 约束
+{
+  const bad = [];
+  const top = (q) => {
+    const list = CITIES.suggestTravelCities(q, 6);
+    return list.length ? list[0].zh : '';
+  };
+  if (top('杭') !== '杭州') bad.push(`「杭」首项 ${top('杭')}`);
+  if (top('羊') !== '广州') bad.push(`「羊」首项 ${top('羊')}`);
+  if (top('北京') !== '北京') bad.push(`「北京」首项 ${top('北京')}`);
+  if (top('') !== '北京') bad.push(`空输入首项 ${top('')}`);
+  if (CITIES.suggestTravelCities('', 3).length !== 3) bad.push('limit 未生效');
+  if (CITIES.suggestTravelCities('火星').length !== 0) bad.push('无匹配时仍有候选');
+  if (!CITIES.suggestTravelCities('杭').every((s) => s.match !== 'popular')) bad.push('match 档位缺失');
+  t('A32 城市候选（热门/前缀/别名/上限/无匹配为空）', bad.length === 0, bad.join('; '));
+}
+
+// A33 路线估算：只给距离与耗时，不产出票价/车次；例外线路不硬套高铁速度
+{
+  const bad = [];
+  const bh = ROUTE.buildTravelRoute('北京', '杭州');
+  if (!bh) bad.push('北京→杭州 无结果');
+  else {
+    if (!(bh.km >= 1000 && bh.km <= 1200)) bad.push(`北京→杭州 直线 ${bh.km} 不在合理量级`);
+    if (!(bh.railHours > 0) || !(bh.airHours > 0)) bad.push('北京→杭州 缺耗时');
+    if (bh.railCaveat !== null) bad.push('北京→杭州 不该有铁路例外');
+    const j = JSON.stringify(bh);
+    if (/price|fare|ticket|车次|票价/i.test(j)) bad.push('路线结果混入票价/车次字段');
+  }
+  const same = ROUTE.buildTravelRoute('杭州', '杭州');
+  if (!same || same.sameCity !== true || same.km !== 0) bad.push('同城未单独处理');
+  const slow = ROUTE.buildTravelRoute('成都', '拉萨');
+  if (!slow || slow.railCaveat !== 'slow' || slow.railHours !== null) bad.push('进藏线路仍按高铁速度估算');
+  if (!slow || slow.pick !== 'air') bad.push('进藏线路未推荐飞机');
+  const none = ROUTE.buildTravelRoute('广州', '中国澳门');
+  if (!none || none.railCaveat !== 'none' || none.airHours !== null) bad.push('澳门未按「无直达铁路 + 短途」处理');
+  const hainan = ROUTE.buildTravelRoute('海口', '三亚');
+  if (!hainan || hainan.railCaveat !== null || hainan.railHours === null) bad.push('海南岛内被误判为跨海慢线');
+  if (ROUTE.buildTravelRoute('北京', '火星') !== null) bad.push('认不出的目的地仍给出路线');
+  t('A33 路线估算（量级/同城/进藏/澳门/海南/未知城市）', bad.length === 0, bad.join('; '));
+}
+
+// A34 最近使用：只存标准名、去重提前、上限 3、非法条目丢弃
+{
+  const bad = [];
+  const empty = RECENTS.normalizeTravelRecents(null);
+  if (empty.pairs.length !== 0 || empty.last !== null) bad.push('空存储未归一为空');
+  let list = [];
+  list = RECENTS.pushTravelRecent(list, { origin: '沪', dest: '杭州市' });
+  if (list.length !== 1 || list[0].origin !== '上海' || list[0].dest !== '杭州') bad.push('别名未归一成标准名');
+  const sameRef = RECENTS.pushTravelRecent(list, { origin: '上海', dest: '杭州' });
+  if (sameRef !== list) bad.push('重复的一对产生了新数组（会重复写盘）');
+  list = RECENTS.pushTravelRecent(list, { origin: '北京', dest: '成都' });
+  list = RECENTS.pushTravelRecent(list, { origin: '广州', dest: '桂林' });
+  list = RECENTS.pushTravelRecent(list, { origin: '深圳', dest: '厦门' });
+  if (list.length !== RECENTS.MAX_TRAVEL_RECENTS) bad.push(`上限失效（${list.length}）`);
+  if (list[0].origin !== '深圳') bad.push('最近一对未提到最前');
+  const invalid = RECENTS.pushTravelRecent(list, { origin: '火星', dest: '杭州' });
+  if (invalid !== list) bad.push('非法条目被写进最近使用');
+  const sameCity = RECENTS.pushTravelRecent([], { origin: '杭州', dest: '杭州' });
+  if (sameCity.length !== 0) bad.push('同城对不该入最近使用');
+  const norm = RECENTS.normalizeTravelRecents({
+    pairs: [{ origin: '沪', dest: '杭州市' }, { origin: '火星', dest: '杭州' }],
+    last: { origin: '北京', dest: '成都' }
+  });
+  if (norm.pairs.length !== 1 || norm.last.origin !== '北京') bad.push('normalize 未丢弃非法/保留 last');
+  t('A34 最近使用（标准名/去重/上限/非法丢弃）', bad.length === 0, bad.join('; '));
+}
+
+// A35 页面接线：输入/候选/四态/最近使用/估算标注都真的在页面上
+{
+  const must = [
+    'travel-recent-v1',
+    'travel-city-origin',
+    'travel-city-dest',
+    'resolveTravelCity',
+    'suggestTravelCities',
+    'buildTravelRoute',
+    'travel.routeEstimateBadge',
+    'travel.routeBasis',
+    'travel.noGuideTitle',
+    'travel.emptyTitle',
+    'travel.cityNoMatch',
+    'travel.destInvalidTitle',
+    'travel.needDestTitle'
+  ];
+  const missing = must.filter((k) => !pageSrc.includes(k));
+  const noChips = !pageSrc.includes('TRAVEL_ORIGIN_CITIES');
+  const badgeZh = (zhBlock.match(/'travel\.routeEstimateBadge':\s*'([^']*)'/) || [])[1] || '';
+  const badgeEn = (enBlock.match(/'travel\.routeEstimateBadge':\s*'([^']*)'/) || [])[1] || '';
+  t(
+    'A35 页面接线（输入/候选/四态/最近使用/估算标注）',
+    missing.length === 0 && noChips === true && badgeZh.includes('估算') && /Estimate/i.test(badgeEn),
+    `缺=${missing.join(',') || '无'} 旧 chip 残留=${!noChips} 标注=${badgeZh}/${badgeEn}`
+  );
+}
+
 /* ───────────────────────── B 组：真浏览器 ───────────────────────── */
 
 const CHROME_CANDIDATES = [
@@ -600,6 +745,12 @@ const CHROME_CANDIDATES = [
 const VIEWPORTS = [
   { w: 375, h: 812, note: 'iPhone X / SE 基准' },
   { w: 320, h: 640, note: '最窄常见机型' }
+];
+
+/** 四态与布局：390 竖排 / 1440 双列（2026-12-10）。 */
+const STATE_VIEWPORTS = [
+  { w: 375, h: 812, mode: 'stacked' },
+  { w: 1440, h: 900, mode: 'side' }
 ];
 
 function serveDist() {
@@ -637,6 +788,15 @@ const PROBE_EXPR = `(async () => {
   const hasConclusion = () => !!document.querySelector('[class*="conclusion"]');
   while (!hasConclusion() && Date.now() - t0 < 15000) await sleep(250);
   await sleep(700);
+  // 2026-12-10：页面改成「先填起终点」——空态不再默认选中推荐城市。
+  // 这里先点第一张推荐卡（等价于用户挑一个目的地），后面量命中区/清单/风险徽章才有内容。
+  if (!document.querySelector('[class*="index-module__checkItem"]')) {
+    const firstCard = document.querySelector('[class*="index-module__card___"]');
+    if (firstCard) {
+      firstCard.click();
+      await sleep(900);
+    }
+  }
   const doc = document.documentElement;
   const overflowX = Math.round(doc.scrollWidth - window.innerWidth);
 
@@ -673,16 +833,17 @@ const PROBE_EXPR = `(async () => {
   const covered = items.filter((i) => i.covered);
 
   // 参数联动：改月份 → 页面内容必须跟着变（推荐理由里带月份）
-  const bodyBefore = String(document.body.textContent || '').slice(0, 4000);
+  // 2026-12-10：必须点**不是当前选中**的月份 —— 点已选中的那个，状态不变，断言会假红。
+  const bodyBefore = String(document.body.innerText || '');
   const monthChip = Array.from(document.querySelectorAll('[class*="index-module__chip"]'))
-    .find((c) => /^\\d+月$/.test(String(c.textContent || '').trim()));
+    .find((c) => /^\\d+月$/.test(String(c.textContent || '').trim()) && !/chipOn/.test(String(c.className || '')));
   let clicked = false;
   if (monthChip) {
     monthChip.click();
     clicked = true;
     await sleep(600);
   }
-  const bodyAfter = String(document.body.textContent || '').slice(0, 4000);
+  const bodyAfter = String(document.body.innerText || '');
   const changed = clicked && bodyBefore !== bodyAfter;
 
   // 行前清单勾选：必须真的落盘（localStorage）
@@ -730,16 +891,11 @@ const PROBE_EXPR_EN = `(async () => {
   const hasConclusion = () => !!document.querySelector('[class*="conclusion"]');
   while (!hasConclusion() && Date.now() - t0 < 15000) await sleep(250);
   await sleep(800);
-  // ⚠️ 必须先选一个出发城市再量：默认「不指定」时，出发地相关的文案根本不会渲染
-  //    （导出文本里的「From: 北京」就是靠这一步才暴露出来的）。
-  const originChip = Array.from(document.querySelectorAll('[class*="index-module__chip"]'))
-    .find((c) => /^(Beijing|Shanghai|Guangzhou|Shenzhen|Hangzhou|Chengdu|Wuhan|Xi'an)$/.test(String(c.textContent || '').trim()));
-  let originClicked = false;
-  if (originChip) {
-    originChip.click();
-    originClicked = true;
-    await sleep(900);
-  }
+  // 2026-12-10：起终点改成输入框后，EN 探针的 init 预置了一对「最近使用」（北京→杭州）。
+  // 打开即渲染完整结果与路线（页面按当前语言显示英文名），不再依赖「点出发地 chip」。
+  // 这两项同时当「防假绿」：如果预置没生效、页面其实是空态，CJK=0 也不能算通过。
+  const guideShown = document.querySelectorAll('[class*="index-module__checkItem"]').length > 0;
+  const routeShown = !!document.querySelector('[class*="index-module__routeBlock"]');
   const txt = String(document.body.innerText || '');
   const cjk = txt.match(/[\\u4e00-\\u9fff]/g) || [];
   // 定位：找出真正含中文的文本节点片段，方便修的时候知道改哪
@@ -756,7 +912,8 @@ const PROBE_EXPR_EN = `(async () => {
   return {
     cjkCount: cjk.length,
     hits,
-    originClicked,
+    guideShown,
+    routeShown,
     stored: String(window.localStorage.getItem('app-lang') || '')
   };
 })()`;
@@ -922,6 +1079,141 @@ const PROBE_EXPR_CONTRAST = `(async () => {
   };
 })()`;
 
+/**
+ * 起终点四态探针（2026-12-10）。
+ *
+ * 为什么必须真跑：这四类状态（空输入 / 输入中候选 / 认不出 / 目的地无攻略）
+ * 在静态层只能断言「文案键存在」，断言不了「用户真的能看到、能操作」。
+ * 这里按真实用户路径操作：聚焦 → 键入 → 键盘上下选 → 回车 → 失焦 → 清空。
+ *
+ * ⚠️ Taro H5 的 Input 是自定义元素，内部才是 <input>；必须用原生 value setter
+ *    再派发 input 事件，React 受控值才会更新（直接 el.value = x 不触发 onInput）。
+ */
+const PROBE_EXPR_STATES = `(async () => {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const t0 = Date.now();
+  const hasConclusion = () => !!document.querySelector('[class*="conclusion"]');
+  while (!hasConclusion() && Date.now() - t0 < 15000) await sleep(250);
+  await sleep(600);
+  const inputOf = (id) => { const host = document.getElementById(id); return host ? host.querySelector('input') : null; };
+  const setValue = (id, val) => {
+    const el = inputOf(id);
+    if (!el) return false;
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+    setter.call(el, val);
+    el.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    return true;
+  };
+  const text = () => String(document.body.innerText || '');
+  const rows = () => document.querySelectorAll('[class*="index-module__suggestRow"]');
+  const guide = () => document.querySelectorAll('[class*="index-module__checkItem"]');
+  const err = () => document.querySelector('[class*="index-module__cityError"]');
+  const route = () => document.querySelector('[class*="index-module__routeBlock"]');
+  const focusInput = (id) => { const el = inputOf(id); if (el) el.focus(); return !!el; };
+  const press = (el, key) => el.dispatchEvent(new KeyboardEvent('keydown', { key: key, bubbles: true, cancelable: true }));
+
+  const out = {};
+  // 1) 空态：没有候选、没有「沉默选中」的攻略
+  out.emptyShown = text().includes('先填出发地和目的地');
+  out.emptyNoGuide = guide().length === 0;
+  out.emptyNoRoute = !route();
+
+  // 2) 输入中候选：聚焦目的地、键入「杭」
+  focusInput('travel-city-dest');
+  out.typed = setValue('travel-city-dest', '杭');
+  await sleep(400);
+  out.suggestCount = rows().length;
+  out.suggestFirst = rows()[0] ? String(rows()[0].textContent || '').trim().slice(0, 12) : '';
+
+  // 3) 键盘上下选 + 回车：ArrowDown 高亮第一项，Enter 选中
+  const destInput = inputOf('travel-city-dest');
+  out.kbPressed = !!destInput;
+  if (destInput) {
+    press(destInput, 'ArrowDown');
+    await sleep(250);
+    out.kbHighlighted = !!document.querySelector('[class*="index-module__suggestRowOn"]');
+    press(destInput, 'Enter');
+    await sleep(700);
+  }
+  const destAfter = inputOf('travel-city-dest');
+  out.pickedValue = destAfter ? destAfter.value : '';
+  out.guideAfterPick = guide().length > 0;
+  // 只填目的地：路线区必须明说「还填出发地」，而不是静默不给
+  out.needOriginShown = text().includes('填上出发地');
+
+  // 4) 出发地：键入北京并回车 → 路线卡（估算标注 + 距离）+ 最近使用落盘
+  focusInput('travel-city-origin');
+  setValue('travel-city-origin', '北京');
+  await sleep(300);
+  const originInput = inputOf('travel-city-origin');
+  if (originInput) press(originInput, 'Enter');
+  await sleep(900);
+  out.routeShown = !!route();
+  const routeText = route() ? String(route().textContent || '') : '';
+  out.routeHasEstimate = routeText.includes('估算');
+  out.routeHasDistance = routeText.includes('直线距离');
+  const kmMatch = routeText.match(/([0-9]{2,5})\\s*公里/);
+  out.routeKm = kmMatch ? Number(kmMatch[1]) : 0;
+  out.recentShown = !!document.querySelector('[class*="index-module__recentRow"]');
+  out.recentStored = false;
+  try {
+    const raw = JSON.parse(String(localStorage.getItem('travel-recent-v1') || 'null'));
+    const data = raw && raw.data ? raw.data : null;
+    out.recentStored = !!(data && Array.isArray(data.pairs) && data.pairs.length > 0 &&
+      data.pairs[0].origin === '北京' && data.pairs[0].dest === '杭州');
+  } catch (e) {}
+
+  // 5) 认不出的地名：提示 + 可操作出口（候选按钮）
+  focusInput('travel-city-dest');
+  setValue('travel-city-dest', '火星');
+  await sleep(300);
+  const di = inputOf('travel-city-dest');
+  if (di) di.blur();
+  await sleep(500);
+  out.invalidShown = !!err() && text().includes('认不出');
+  out.invalidHasAction = !!document.querySelector('[class*="index-module__stateAction"]');
+
+  // 6) 认得出但没有攻略（南京）
+  focusInput('travel-city-dest');
+  setValue('travel-city-dest', '南京');
+  await sleep(600);
+  out.noGuideShown = text().includes('暂无可切换的攻略');
+  out.noGuideAction = !!document.querySelector('[class*="index-module__stateAction"]');
+
+  // 7) 清空 → 回到空态（不落回默认城市）
+  setValue('travel-city-dest', '');
+  setValue('travel-city-origin', '');
+  await sleep(500);
+  out.clearedEmpty = text().includes('先填出发地和目的地');
+  out.clearedNoGuide = guide().length === 0;
+
+  // 7b) 只填出发地 → 明确提示「还差目的地」（不静默回到默认城市）
+  focusInput('travel-city-origin');
+  setValue('travel-city-origin', '北京');
+  await sleep(500);
+  out.onlyOriginShown = text().includes('还差目的地');
+  setValue('travel-city-origin', '');
+  await sleep(300);
+
+  // 8) 布局：390 竖排 / 1440 双列；候选面板必须在文档流里（不能遮住结果区）
+  const o = document.getElementById('travel-city-origin');
+  const d = document.getElementById('travel-city-dest');
+  if (o && d) {
+    const ro = o.getBoundingClientRect();
+    const rd = d.getBoundingClientRect();
+    out.stacked = rd.top >= ro.bottom - 2;
+    out.sideBySide = rd.left >= ro.right - 2;
+    out.inputTop = Math.round(ro.top);
+    out.inputBottom = Math.round(rd.bottom);
+  }
+  const panel = document.querySelector('[class*="index-module__suggestPanel"]');
+  out.panelPosition = panel ? getComputedStyle(panel).position : '';
+  out.viewport = [window.innerWidth, window.innerHeight];
+  out.scrollHeight = Math.round(document.documentElement.scrollHeight);
+  out.errors = window.__travelErrors || [];
+  return out;
+})()`;
+
 function runProbe(port, vp, initFile, expr) {
   const args = [
     PROBE,
@@ -996,7 +1288,15 @@ if (noBrowser) {
 })();
 `;
     const initFile = path.join(OUTDIR, '_init.js');
-    fs.writeFileSync(initFile, fs.readFileSync(SESSION_STUB, 'utf8') + ERROR_HOOK);
+    // 2026-12-10：起终点输入会从本地恢复「最近使用」。主探针必须从**空态**开始量，
+    // 所以先清掉这份存储；否则「空态是否存在」永远测不到（上次探针写的记录会把它填满）。
+    const CLEAR_TRAVEL_STATE =
+      "try { localStorage.removeItem('travel-recent-v1'); localStorage.removeItem('travel-checklist-v1'); } catch (e) {}\n";
+    // 预置一对最近使用（Taro 存储格式 = JSON.stringify({data})）：给英文/对比度探针一个
+    // 「打开就是完整结果 + 路线」的确定性起点，同时验证「下次打开直接可用」。
+    const SEED_TRAVEL_RECENT =
+      "try { localStorage.setItem('travel-recent-v1', JSON.stringify({ data: { pairs: [{ origin: '北京', dest: '杭州' }], last: { origin: '北京', dest: '杭州' } } })); } catch (e) {}\n";
+    fs.writeFileSync(initFile, CLEAR_TRAVEL_STATE + fs.readFileSync(SESSION_STUB, 'utf8') + ERROR_HOOK);
 
     const { server, port } = await serveDist();
     // 英文模式用的注入脚本：会话桩 + 错误收集 + **把界面语言预置成 English**。
@@ -1005,8 +1305,23 @@ if (noBrowser) {
     const initFileEn = path.join(OUTDIR, '_init-en.js');
     fs.writeFileSync(
       initFileEn,
-      `try { localStorage.setItem('app-lang', JSON.stringify({ data: 'en' })); } catch (e) {}\n` +
+      SEED_TRAVEL_RECENT +
+        `try { localStorage.setItem('app-lang', JSON.stringify({ data: 'en' })); } catch (e) {}\n` +
         fs.readFileSync(SESSION_STUB, 'utf8')
+    );
+
+    // 四态探针：从干净存储开始（要量空态与「无最近记录」时的空态出口）。
+    const initFileStates = path.join(OUTDIR, '_init-states.js');
+    fs.writeFileSync(
+      initFileStates,
+      CLEAR_TRAVEL_STATE + fs.readFileSync(SESSION_STUB, 'utf8') + ERROR_HOOK
+    );
+
+    // 对比度探针：预置最近使用，让「完整结果 + 路线卡」也在测量范围内。
+    const initFileSeeded = path.join(OUTDIR, '_init-seeded.js');
+    fs.writeFileSync(
+      initFileSeeded,
+      SEED_TRAVEL_RECENT + fs.readFileSync(SESSION_STUB, 'utf8') + ERROR_HOOK
     );
 
     // 暗色模式用的注入脚本：会话桩 + 错误收集 + **把显示模式预置成 dark**。
@@ -1016,6 +1331,7 @@ if (noBrowser) {
     const initFileDark = path.join(OUTDIR, '_init-dark.js');
     fs.writeFileSync(
       initFileDark,
+      SEED_TRAVEL_RECENT +
       `try { localStorage.setItem('theme-mode', JSON.stringify({ data: 'dark' })); } catch (e) {}\n` +
         fs.readFileSync(SESSION_STUB, 'utf8') +
         ERROR_HOOK
@@ -1067,7 +1383,7 @@ if (noBrowser) {
       // 只在 375 基准视口跑：颜色取值与字号档位不随视口变化（rpx 字号在 320/375 下
       // 都 <18.66px ⇒ 阈值同为 4.5），每多一档视口只是多两次浏览器启动。
       if (vp.w === VIEWPORTS[0].w) {
-        const rC = await runProbe(port, vp, initFile, PROBE_EXPR_CONTRAST);
+        const rC = await runProbe(port, vp, initFileSeeded, PROBE_EXPR_CONTRAST);
         const vC = rC.value;
         if (!vC) {
           harnessError += 1;
@@ -1117,6 +1433,77 @@ if (noBrowser) {
         }
       }
     }
+
+    // C 组（2026-12-10）：起终点自由输入的四类状态 + 布局。
+    // 这一组用干净存储跑，覆盖「空态 → 候选 → 键盘选 → 有结果 → 认不出 → 无攻略 → 清空」。
+    log('── C 组：起终点四态与布局 ──');
+    for (const vp of STATE_VIEWPORTS) {
+      const rS = await runProbe(port, vp, initFileStates, PROBE_EXPR_STATES);
+      const vS = rS.value;
+      if (!vS) {
+        harnessError += 1;
+        log(`  WARN  ${vp.w}×${vp.h} 四态探针未返回可解析结果${rS.probeError ? '：' + rS.probeError : ''}`);
+        continue;
+      }
+      const tag = `${vp.w}×${vp.h}`;
+      t(
+        `C1 ${tag} 空态明确提示且不默认选中城市`,
+        vS.emptyShown === true && vS.emptyNoGuide === true && vS.emptyNoRoute === true,
+        `空态=${vS.emptyShown} 无攻略=${vS.emptyNoGuide} 无路线=${vS.emptyNoRoute}`
+      );
+      t(
+        `C2 ${tag} 输入中给出候选（杭 → 杭州）`,
+        vS.suggestCount >= 1 && String(vS.suggestFirst).includes('杭州'),
+        `候选 ${vS.suggestCount} 条，首条「${vS.suggestFirst}」`
+      );
+      t(
+        `C3 ${tag} 键盘可上下选并回车确认`,
+        vS.kbPressed === true && vS.kbHighlighted === true && vS.pickedValue === '杭州' && vS.guideAfterPick === true,
+        `高亮=${vS.kbHighlighted} 选中值=${vS.pickedValue} 攻略=${vS.guideAfterPick}`
+      );
+      t(
+        `C4 ${tag} 有结果：直线距离/耗时/估算标注 + 最近使用落盘`,
+        vS.routeShown === true &&
+          vS.routeHasEstimate === true &&
+          vS.routeHasDistance === true &&
+          vS.routeKm >= 900 &&
+          vS.routeKm <= 1400 &&
+          vS.recentShown === true &&
+          vS.recentStored === true,
+        `路线=${vS.routeShown} 估算=${vS.routeHasEstimate} 距离=${vS.routeKm}km 最近=${vS.recentShown}/${vS.recentStored}`
+      );
+      t(
+        `C5 ${tag} 地名认不出：明确提示 + 可操作出口`,
+        vS.invalidShown === true && vS.invalidHasAction === true,
+        `提示=${vS.invalidShown} 出口=${vS.invalidHasAction}`
+      );
+      t(
+        `C6 ${tag} 目的地无攻略：明确提示 + 换一个出口`,
+        vS.noGuideShown === true && vS.noGuideAction === true,
+        `提示=${vS.noGuideShown} 出口=${vS.noGuideAction}`
+      );
+      t(
+        `C7 ${tag} 清空回到空态（不静默回默认城市）`,
+        vS.clearedEmpty === true && vS.clearedNoGuide === true,
+        `空态=${vS.clearedEmpty} 攻略=${vS.clearedNoGuide}`
+      );
+      t(
+        `C7b ${tag} 只填一边有明确提示与出口`,
+        vS.needOriginShown === true && vS.onlyOriginShown === true,
+        `只填目的地提示=${vS.needOriginShown} 只填出发地提示=${vS.onlyOriginShown}`
+      );
+      const layoutOk = vp.mode === 'stacked' ? vS.stacked === true : vS.sideBySide === true;
+      t(
+        `C8 ${tag} 布局正确且候选面板在文档流内（${vp.mode === 'stacked' ? '竖排' : '双列'}）`,
+        layoutOk &&
+          vS.panelPosition !== 'fixed' &&
+          vS.panelPosition !== 'absolute' &&
+          vS.inputTop >= -1 &&
+          (vS.errors || []).length === 0,
+        `布局=${layoutOk} 面板 position=${vS.panelPosition} 输入框 top=${vS.inputTop} 错误=${(vS.errors || []).length}`
+      );
+    }
+
     server.close();
     // 只有**所有视口的主探针都没跑起来**才算环境不足（exit 2）；
     // 对比度探针单独失败属于代码问题，不能混进这个计数（否则会误判成 SKIP）。

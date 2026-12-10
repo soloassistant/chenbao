@@ -142,6 +142,293 @@
   font-weight: 600;
 }
 
+/* ── ⓪ 起终点输入（2026-12-10）──
+   390 上两个输入框**竖排**（一行放不下，也不该硬塞）；≥600px 才并排。
+   输入框与候选行都按 44 CSS px 命中下限做，且不做任何 position:fixed ——
+   手机键盘弹起时页面仍可滚动，结果区不会被固定层盖住。 */
+
+.cityCard {
+  padding: $spacing-md;
+  margin-bottom: $spacing-lg;
+  border-radius: $radius-lg;
+  border: 1PX solid $color-border;
+  background: $color-bg-card;
+}
+
+.cityCardTitle {
+  display: block;
+  margin-bottom: $spacing-sm;
+  font-size: $font-size-sm;
+  font-weight: 600;
+  color: $color-text-primary;
+}
+
+.cityFields {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+}
+
+.cityField {
+  flex: 1;
+  min-width: 0;
+}
+
+.cityLabel {
+  display: block;
+  margin-bottom: 4rpx;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}
+
+.cityInput {
+  width: 100%;
+  min-height: 44PX;
+  padding: 0 $spacing-sm;
+  box-sizing: border-box;
+  border: 1PX solid $color-border;
+  border-radius: $radius-md;
+  background: $color-bg-card;
+  color: $color-text-primary;
+  font-size: $font-size-md;
+}
+
+.cityInputError {
+  border-color: var(--dm-danger-text, #{$color-error-strong});
+}
+
+.cityError {
+  display: block;
+  margin-top: 4rpx;
+  font-size: 20rpx;
+  line-height: 1.5;
+  color: var(--dm-danger-text, #{$color-error-strong});
+}
+
+.cityArrow {
+  display: none;
+  flex: 0 0 auto;
+  color: $color-text-tertiary;
+  font-size: $font-size-md;
+}
+
+.suggestPanel {
+  margin-top: $spacing-sm;
+  border: 1PX solid $color-border;
+  border-radius: $radius-md;
+  background: $color-bg-card;
+  overflow: hidden;
+}
+
+.suggestHead {
+  display: block;
+  padding: $spacing-xs $spacing-sm;
+  border-bottom: 1PX solid $color-divider;
+  font-size: 20rpx;
+  color: $color-text-tertiary;
+}
+
+.suggestRow {
+  @include hit-expand-min(44PX);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-sm;
+  min-height: 44PX;
+  padding: 0 $spacing-sm;
+  border-bottom: 1PX solid $color-divider;
+  box-sizing: border-box;
+}
+
+.suggestRow:last-child {
+  border-bottom: none;
+}
+
+/* 键盘高亮：用主题令牌，深色下不会变成一块刺眼白贴片 */
+.suggestRowOn {
+  background: var(--dm-chip-bg, #{$color-voice-bg});
+}
+
+.suggestName {
+  font-size: $font-size-sm;
+  color: $color-text-primary;
+}
+
+.suggestMeta {
+  flex: 0 0 auto;
+  font-size: 20rpx;
+  color: $color-text-tertiary;
+}
+
+.suggestMetaGuide {
+  color: $color-primary-strong;
+}
+
+.suggestEmpty {
+  padding: $spacing-sm;
+}
+
+.suggestEmptyText {
+  display: block;
+  margin-bottom: $spacing-xs;
+  font-size: $font-size-xs;
+  line-height: 1.6;
+  color: $color-text-secondary;
+}
+
+.suggestExamples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-xs;
+}
+
+.cityHint {
+  display: block;
+  margin-top: $spacing-sm;
+  font-size: 20rpx;
+  line-height: 1.6;
+  color: $color-text-tertiary;
+}
+
+.recentRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-xs;
+  margin-top: $spacing-sm;
+}
+
+.recentLabel {
+  font-size: 20rpx;
+  color: $color-text-secondary;
+}
+
+/* ≥600px：两栏并排（此时页面已切到左侧导航，内容区够宽）。
+   align-items 必须是 flex-start：一侧出现「认不出」错误行时，不能把另一侧输入框顶下去。 */
+@media (min-width: 600px) {
+  .cityFields {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+
+  .cityArrow {
+    display: block;
+    /* 对齐输入框中线：标签行 + 输入框一半 ≈ 32 CSS px */
+    margin-top: 48rpx;
+  }
+}
+
+/* ── 结论卡内的「这一段路」 ── */
+
+.stateActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-xs;
+  margin-top: $spacing-sm;
+}
+
+.stateAction {
+  @include hit-expand-min(44PX);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44PX;
+  padding: 0 $spacing-md;
+  border-radius: $radius-round;
+  border: 1PX solid $color-primary;
+  color: $color-primary-strong;
+  font-size: $font-size-sm;
+  box-sizing: border-box;
+}
+
+.routeBlock {
+  margin-top: $spacing-sm;
+  padding-top: $spacing-sm;
+  border-top: 1PX solid $color-divider;
+}
+
+.routeHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-xs;
+}
+
+.routeTitle {
+  font-size: $font-size-xs;
+  font-weight: 600;
+  color: $color-text-secondary;
+}
+
+.routeBadge {
+  flex: 0 0 auto;
+  padding: 2rpx $spacing-xs;
+  border: 1PX solid $color-primary;
+  border-radius: $radius-xs;
+  font-size: 20rpx;
+  color: $color-primary-strong;
+}
+
+.routeEnds {
+  display: block;
+  margin-top: 4rpx;
+  font-size: $font-size-sm;
+  font-weight: 600;
+  color: $color-text-primary;
+}
+
+.routeDistance {
+  display: block;
+  margin-top: 2rpx;
+  font-size: $font-size-lg;
+  font-weight: 600;
+  color: $color-text-primary;
+}
+
+.routeMode {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-sm;
+  padding: 4rpx 0;
+}
+
+.routeModeName {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
+.routeModeTime {
+  flex: 0 0 auto;
+  font-size: $font-size-sm;
+  color: $color-text-primary;
+}
+
+.routePick {
+  display: block;
+  margin-top: $spacing-xs;
+  font-size: $font-size-xs;
+  font-weight: 600;
+  color: $color-primary-strong;
+}
+
+.routeBasis {
+  display: block;
+  margin-top: 4rpx;
+  font-size: 20rpx;
+  line-height: 1.6;
+  color: $color-text-tertiary;
+}
+
+.routeNote {
+  display: block;
+  margin-top: 4rpx;
+  font-size: $font-size-xs;
+  line-height: 1.6;
+  color: $color-text-secondary;
+}
+
 /* ── 推荐卡片 ── */
 
 .card {
