@@ -52,6 +52,32 @@ function budgetRatio(used: number, limit?: number): number {
 }
 
 /**
+ * 金额输入框的**显示口径**（2026-12-10 实测修复）：
+ * 只保留数字与一个小数点、最多两位小数；首字符是点时补 0（".5" → "0.5"）。
+ *
+ * 只管输入/显示层 —— 落库精度仍由 `data/ledger.ts` 的 `Math.round(amount * 100) / 100`
+ * 决定，这里不参与任何换算。原来允许输到 3 位小数（12.345），保存后落库 12.35，
+ * 界面上「看到的数」和「存下的数」不是同一个，属于用户对不上账的来源。
+ */
+function normalizeAmountInput(raw: string): string {
+  let s = raw.replace(/[^\d.]/g, '');
+  const dot = s.indexOf('.');
+  if (dot >= 0) {
+    // 只留第一个小数点；小数位超过两位就截掉（而不是等落库时四舍五入）
+    s = s.slice(0, dot + 1) + s.slice(dot + 1).replace(/\./g, '');
+    const [intPart, decPart] = s.split('.');
+    s = `${intPart}.${(decPart || '').slice(0, 2)}`;
+  }
+  if (s.startsWith('.')) s = `0${s}`;
+  return s;
+}
+
+/** 编辑回填：与列表/预算同一口径（两位小数），避免「输入框 12.5、行内 -¥12.50」两种读法。 */
+function amountForInput(n: number): string {
+  return Number.isFinite(n) ? n.toFixed(2) : '';
+}
+
+/**
  * 记账页。
  *
  * 设计取向：**首笔账只要两步**（金额 + 分类），日期默认记今天。
@@ -67,6 +93,9 @@ function LedgerPage() {
   const [categories, setCategories] = useState<LedgerCategory[]>([]);
   const [budget, setBudget] = useState<LedgerBudget>({});
   const [amount, setAmount] = useState('');
+  /** 金额字段级错误（2026-12-10）：原来的校验只有屏幕中央 toast，距输入框 300px 且不标记字段。
+   *  现在错误直接挂在金额行下方，并给输入框红边；仍复用同一个 i18n 键，不新增 key。 */
+  const [amountError, setAmountError] = useState(false);
   const [tab, setTab] = useState<LedgerKind>('expense');
   const [pickedCategory, setPickedCategory] = useState('');
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -101,6 +130,8 @@ function LedgerPage() {
 
   const today = todayStr();
   const month = currentMonthStr();
+  /** 输入框渲染用的金额：规范化只影响显示，不影响 state 里用户敲的原始串 */
+  const amountValue = normalizeAmountInput(amount);
   /** 正在编辑那一档的当前上限（用于回填与是否展示「清除上限」） */
   const budgetEditValue = budgetEdit ? budget[budgetEdit] : undefined;
 
@@ -130,7 +161,8 @@ function LedgerPage() {
   /** 点行进入编辑：回填金额/分类/方向/日期/备注到首屏录入区；删除改由行尾独立按钮触发。 */
   const beginEdit = useCallback((e: LedgerEntry) => {
     setEditingId(e.id);
-    setAmount(String(e.amount));
+    setAmount(amountForInput(e.amount));
+    setAmountError(false);
     setTab(e.kind);
     setPickedCategory(e.categoryId);
     setEntryDate(e.date);
@@ -140,6 +172,7 @@ function LedgerPage() {
   const cancelEdit = useCallback(() => {
     setEditingId(null);
     setAmount('');
+    setAmountError(false);
     setPickedCategory('');
     setEntryDate(todayStr());
     setEntryNote('');
@@ -150,9 +183,10 @@ function LedgerPage() {
   }, []);
 
   const submit = useCallback(async () => {
-    const n = Number(amount);
-    if (!Number.isFinite(n) || n <= 0) {
-      Taro.showToast({ title: t('ledger.invalidAmount'), icon: 'none' });
+    const n = Number(amountValue);
+    if (!amountValue || !Number.isFinite(n) || n <= 0) {
+      // 字段级错误（2026-12-10）：提示就贴在金额行下面，不再只靠屏幕中央的 toast
+      setAmountError(true);
       return;
     }
     if (!pickedCategory) {
@@ -168,6 +202,7 @@ function LedgerPage() {
       }
       setEditingId(null);
       setAmount('');
+      setAmountError(false);
       setPickedCategory('');
       setEntryDate(todayStr());
       setEntryNote('');
@@ -181,6 +216,7 @@ function LedgerPage() {
       return;
     }
     setAmount('');
+    setAmountError(false);
     setEntryDate(todayStr());
     setEntryNote('');
     await reload();
@@ -192,7 +228,7 @@ function LedgerPage() {
     } else {
       Taro.showToast({ title: t('ledger.added'), icon: 'success' });
     }
-  }, [amount, pickedCategory, tab, today, reload, t, editingId, entryDate, entryNote]);
+  }, [amountValue, pickedCategory, tab, today, reload, t, editingId, entryDate, entryNote]);
 
   const remove = useCallback(
     (id: string) => {
@@ -418,15 +454,24 @@ function LedgerPage() {
           用户打开记账页看到的第一屏是点评而不是输入框。
           现在把「金额输入 + 分类」提到点评卡之前，记账按钮固定在右下拇指区。 */}
       <View className={styles.entryCard}>
-        <Input
-          className={styles.entryInput}
-          type='digit'
-          value={amount}
-          placeholder={t('ledger.amountPlaceholder')}
-          focus={false}
-          nativeProps={{ inputMode: 'decimal' }}
-          onInput={(e) => setAmount(e.detail.value)}
-        />
+        {/* 金额行（2026-12-10）：原来是裸 Input，没有货币符号、字号与正文同级（实测 14.56px/400），
+            左侧还比页面正文左缘左移 4px。现在 ¥ 符号 + 放大字重数字装进同一枚字段容器。 */}
+        <View className={amountError ? `${styles.amountField} ${styles.amountFieldError}` : styles.amountField}>
+          <Text className={styles.amountSymbol}>¥</Text>
+          <Input
+            className={styles.entryInput}
+            type='digit'
+            value={amountValue}
+            placeholder={t('ledger.amountPlaceholder')}
+            focus={false}
+            // step 缺省=1 ⇒ 任何小数金额在浏览器里都是 :invalid（实测 12.5/12.50 validity.valid=false）
+            nativeProps={{ inputMode: 'decimal', step: '0.01' }}
+            onInput={(e) => {
+              setAmount(e.detail.value);
+              if (amountError) setAmountError(false);
+            }}
+          />
+        </View>
         <Button className={styles.entryCatBtn} onClick={() => setSheetOpen(true)}>
           {pickedCategory ? resolveCategory(categories, pickedCategory).name : t('ledger.pickCategory')}
         </Button>
@@ -434,6 +479,9 @@ function LedgerPage() {
           <Text className={styles.editCancel} onClick={cancelEdit}>
             {t('ledger.editCancel')}
           </Text>
+        ) : null}
+        {amountError ? (
+          <Text className={styles.amountError}>{t('ledger.invalidAmount')}</Text>
         ) : null}
         {/* 日期 + 备注：不占首行，但必须可录入 —— 否则补记/改日期/写备注都做不到 */}
         <View className={styles.entryMeta}>
