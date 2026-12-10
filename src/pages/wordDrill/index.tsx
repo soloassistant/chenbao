@@ -922,7 +922,7 @@ export default function WordDrillPage() {
             <Image
               className={styles.promptImage}
               src={question.promptImage}
-              mode="aspectFill"
+              mode='aspectFill'
               lazyLoad
               onError={() => setImgBroken(true)}
             />
@@ -973,7 +973,7 @@ export default function WordDrillPage() {
                     : styles.imageOptionDim;
               return (
                 <View key={opt.key} className={classnames(styles.imageOption, state)} onClick={() => onPickOption(opt.key)}>
-                  {question.kind === 'wordToImage' && opt.image ? (<Image className={styles.optionImg} src={opt.image} mode="aspectFill" lazyLoad />) : null}
+                  {question.kind === 'wordToImage' && opt.image ? (<Image className={styles.optionImg} src={opt.image} mode='aspectFill' lazyLoad />) : null}
                   {question.kind === 'imageToWord' ? <Text className={styles.optionCaption}>{opt.label}</Text> : null}
                 </View>
               );
@@ -1012,7 +1012,7 @@ export default function WordDrillPage() {
                 if (spellEmpty) setSpellEmpty(false);
               }}
               onConfirm={onSubmitSpell}
-              confirmType="done"
+              confirmType='done'
               disabled={!!feedback}
             />
             {/* 空输入不再弹 toast：提示留在输入框下面，直到真的输入了字 */}
