@@ -123,6 +123,25 @@
   white-space: nowrap;
 }
 
+/* 未读数（2026-12-10）：语义色取既有令牌 $color-error-strong（白字 5.72:1 达 AA）。
+   全量栏（≥748）右对齐贴行尾；图标栏（600–747，没有文字）叠在图标右上角，
+   否则数字会把图标挤偏 —— 那一档整栏只有 64−16=48px 内容盒。 */
+.count {
+  margin-left: auto;
+  min-width: 16PX;
+  height: 16PX;
+  padding: 0 3PX;
+  box-sizing: border-box;
+  border-radius: 999PX;
+  background: $color-error-strong;
+  color: $color-text-white;
+  font-size: 10PX;
+  line-height: 16PX;
+  font-weight: $font-weight-semibold;
+  text-align: center;
+  flex-shrink: 0;
+}
+
 @media (min-width: 600px) {
   .nav {
     position: fixed;
@@ -156,6 +175,16 @@
     justify-content: center;
     padding: 12PX 0;
   }
+  // 图标栏（600–747）没有文字位：未读数字叠在图标右上角，不参与横向排布
+  .item {
+    position: relative;
+  }
+  .count {
+    position: absolute;
+    top: 4PX;
+    right: 5PX;
+    margin-left: 0;
+  }
 }
 
 // 全量栏（748 起）：文字回来，图标左对齐
@@ -179,6 +208,11 @@
   .item {
     justify-content: flex-start;
     padding: 9PX 10PX;
+  }
+  // 全量栏：数字回到行内、贴行尾（覆盖图标栏的绝对定位）
+  .count {
+    position: static;
+    margin-left: auto;
   }
 }
 

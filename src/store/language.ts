@@ -771,6 +771,11 @@ const zh = {
   'briefing.todayCountLine': '今天 {n} 条',
   'briefing.navToday': '今日',
   'briefing.navInbox': '收件箱',
+  /* 收件箱入口的无障碍名（2026-12-10）：图标按钮只有一个 📥，
+     不写可读名时 Taro H5 会拿 textContent 兜底，读屏念的是「收件箱表情」。
+     有未读时把条数一并念出来，否则用户得先点进去才知道有没有东西。 */
+  'briefing.inboxA11y': '收件箱，{n} 条待整理',
+  'briefing.inboxA11yEmpty': '收件箱',
   'briefing.navHot': '热点',
   'briefing.navCalendar': '日程',
   'briefing.navMine': '我的',
