@@ -10,7 +10,10 @@
 //   · 这里只做「源字段 → 归一化前的中间条目」映射，之后一律交给 normalizeList。
 //
 // 【本文件不 require 外部模块】纯函数 + 注入式取数：
-//   fetchText(url, { accept, timeoutMs }) => Promise<string>
+//   fetchText(url, { accept }) => Promise<string>
+//   · 超时由**注入方**负责（H5：8s AbortController；云函数：FETCH_TIMEOUT_MS），
+//     本文件不把超时参数塞进取数函数 —— 云函数的 fetchText 第二参是 headers，
+//     混入 timeoutMs 会被当成一个奇怪的请求头发出去。
 //   · H5：src/services/webSearch.ts 用全局 fetch + AbortController
 //   · 云函数：index.js 用 https.get（微信云开发运行时没有全局 fetch）
 //
@@ -25,8 +28,6 @@
 
 /** 每源取几条（与云函数搜索结果上限 10 条同一量级；8 源 × 6 = 最多 48 条，去重后仍够用） */
 const DEFAULT_PER_SOURCE = 6;
-/** 单源超时（毫秒）：实测三路中文源 1.4–3.3s，8s 给慢源留余量 */
-const DEFAULT_TIMEOUT_MS = 8000;
 /** 关键词长度上限（与 index.js 的 SEARCH_KEYWORD_MAX、前端 kw.slice(0, 30) 同口径） */
 const SEARCH_KEYWORD_MAX = 30;
 
@@ -119,10 +120,9 @@ function classifySearchError(err) {
  *
  * @param {Object} opts
  * @param {string} opts.keyword
- * @param {(url: string, init?: {accept?: string, timeoutMs?: number}) => Promise<string>} opts.fetchText
+ * @param {(url: string, init?: {accept?: string}) => Promise<string>} opts.fetchText
  * @param {Array} [opts.sources]  默认 NEWS_SEARCH_SOURCES（测试可注入）
  * @param {number} [opts.perSource]
- * @param {number} [opts.timeoutMs]
  * @param {number} [opts.limit]   合并后的总条数上限
  * @returns {Promise<{ok: boolean, keyword: string, items: Array, sources: Array, okCount: number, failCount: number}>}
  *   ok=false ⇒ **没有一个源成功**（网络/CORS/全被挡）；ok=true + items=[] ⇒ 真的没搜到。
@@ -133,7 +133,6 @@ async function searchNews(opts) {
   const fetchText = o.fetchText;
   const sources = Array.isArray(o.sources) && o.sources.length ? o.sources : NEWS_SEARCH_SOURCES;
   const perSource = Number(o.perSource) > 0 ? Math.floor(Number(o.perSource)) : DEFAULT_PER_SOURCE;
-  const timeoutMs = Number(o.timeoutMs) > 0 ? Math.floor(Number(o.timeoutMs)) : DEFAULT_TIMEOUT_MS;
   const limit = Number(o.limit) > 0 ? Math.floor(Number(o.limit)) : 30;
 
   if (!keyword || typeof fetchText !== 'function') {
@@ -148,8 +147,7 @@ async function searchNews(opts) {
       const t0 = Date.now();
       try {
         const text = await fetchText(buildSourceUrl(source, keyword, perSource), {
-          accept: 'application/json',
-          timeoutMs
+          accept: 'application/json'
         });
         const parsed = parseWpPosts(source, text);
         const list = normalizeList(parsed, perSource).map((it) => ({
@@ -215,7 +213,6 @@ async function searchNews(opts) {
 module.exports = {
   NEWS_SEARCH_SOURCES,
   DEFAULT_PER_SOURCE,
-  DEFAULT_TIMEOUT_MS,
   SEARCH_KEYWORD_MAX,
   normalizeKeyword,
   buildSourceUrl,

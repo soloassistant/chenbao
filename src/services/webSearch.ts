@@ -102,7 +102,6 @@ export async function searchWebNews(keyword: string): Promise<WebSearchResult> {
     keyword,
     fetchText: fetchTextH5,
     perSource: PER_SOURCE,
-    timeoutMs: TIMEOUT_MS,
     limit: TOTAL_LIMIT
   })) as RawSearchResult;
 
