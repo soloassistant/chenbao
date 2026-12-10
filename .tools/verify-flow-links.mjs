@@ -221,16 +221,37 @@ for (const n of nodes) {
   }
 }
 
-// 接入页面数：至少覆盖所有**有出边**的节点
+// 接入面：有出边的节点，要么渲染 <FlowNextSteps>，要么**自己在页面里实现全部出边**。
+//
+// ★ 2026-12-10：这条断言以前只统计「渲染了组件的页面数」，阈值写死 `wired >= 14` ——
+//   而它的标题写的是「**或自带跳转**」。实测 24 个有出边的节点里有 10 个
+//   （mine / prefs / notify / sport / trade / learnDetail / learnWords / questionBank /
+//   ledgerImport / login）一直是自实现跳转，从来没被算进来；阈值 14 正好等于当时的
+//   组件接入数，**零余量**。
+//   学习页 2026-12-10 删掉「接下来」块后改为自实现（6 条出边都有页内真实入口），
+//   这条断言就从 14 掉到 13 变红 —— 红的不是链接断了，是统计口径与标题不符。
+//   现在改成「渲染组件 **或** 源码含该节点**全部**出边的目标路由」，阈值收紧到
+//   withOut.size：逐节点全覆盖，缺任何一条出边都会红。
+//   口径与边级 ③ 一致（同样按源码字符串判定，不剥注释）。
 const withOut = new Set(edges.map((e) => e.from));
+const selfWired = (src, id) => {
+  const outs = edges.filter((e) => e.from === id);
+  if (!outs.length) return false;
+  return outs.every((e) => {
+    const to = nodes.find((n) => n.id === e.to);
+    return !!to && src.includes(to.route);
+  });
+};
 let wired = 0;
 for (const id of withOut) {
   const n = nodes.find((x) => x.id === id);
   if (!n) continue;
   const rel = pageFileOf(n.route);
-  if (exists(rel) && flowTagRe(id).test(flatSrc(read(rel)))) wired++;
+  if (!exists(rel)) continue;
+  const src = flatSrc(read(rel));
+  if (flowTagRe(id).test(src) || selfWired(src, id)) wired++;
 }
-t('有出边的节点都接上了 FlowNextSteps（或自带跳转）', wired >= 14, `已接 ${wired} / ${withOut.size}`);
+t('有出边的节点都接上了 FlowNextSteps（或自带跳转）', wired >= withOut.size, `已接 ${wired} / ${withOut.size}`);
 
 // ── 带固定 FAB 的页面必须避开 FAB（否则行的可点范围会横穿 FAB）──
 const fabPages = ['ledger'];
