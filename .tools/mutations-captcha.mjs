@@ -59,4 +59,16 @@ export default [
     to: "const CAPTCHA_APPID = '123456789';",
     cmd: 'node .tools/verify-captcha.mjs'
   },
+  {
+    label: '绑定弹窗的逃生口被摘（验证组件坏了 = 人被锁在弹窗里）',
+    file: 'src/pages/login/index.tsx',
+    from: `        setBindTrouble(true);
+      }
+      return;
+    }`,
+    to: `      }
+      return;
+    }`,
+    cmd: 'node .tools/verify-captcha.mjs'
+  },
 ];
