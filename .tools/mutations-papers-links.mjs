@@ -11,10 +11,14 @@
  *   · 删掉体系学科表里的一个学科 ⇒ CAIE 映射的 subject 不在学科表内 ⇒ H3 必须抓
  *   · 改闭集的 key ⇒ 映射查不到对应闭集 ⇒ H4 必须抓
  *
- * ⚠️ 为什么不动 `src/data/papers.json` / `src/data/paperExamMap.ts`：
- *   它们是本次改动**正在飞**的文件（mutation-verify 会拒绝变异有未提交改动的文件 ——
- *   这是为了不动别人在飞的工作）。数据形状那几组断言（A~G）的判别力由门禁**自带的
- *   夹具自检**（J 组）证明：valid-sample.json 必须通过、invalid-sample.json 必须被拒绝。
+ * ⚠️ 为什么不动 `src/data/papers.json`：
+ *   它是索引本体，改坏它会让「数据形状」那几组断言（A~G）变成测数据而不是测判据；
+ *   数据形状那几组断言（A~G）的判别力由门禁**自带的夹具自检**（J 组）证明：
+ *   valid-sample.json 必须通过、invalid-sample.json 必须被拒绝。
+ *
+ * ⚠️ `src/data/paperExamMap.ts` 现在**可以**被变异了（2026-12-09 起）：
+ *   它已提交且无未提交改动；映射表写坏的症状很安静（卷子点得开、组卷说没题），
+ *   所以必须有变异证明 H3/H4 断言真的会红。
  */
 export default [
   {
@@ -49,6 +53,23 @@ export default [
       "  igcse: ['mathematics', 'physics', 'chemistry', 'biology', 'economics',\n    'english-first-language', 'geography', 'history', 'computer-science', 'business-studies', 'psychology'],",
     to:
       "  igcse: ['mathematics', 'physics', 'chemistry', 'economics',\n    'english-first-language', 'geography', 'history', 'computer-science', 'business-studies', 'psychology'],",
+    cmd: 'node .tools/verify-papers-links.mjs'
+  },
+  /* ── 2026-12-09：新增 cie/english-language-legacy（8693 旧大纲）的组卷映射 ──
+   * 变异打在 `src/data/paperExamMap.ts` 上（已提交、无未提交改动）：
+   * 映射表写坏的症状很安静 —— 卷子点得开，只是组卷说没题 ⇒ 必须有变异证明 H 组断言会红。 */
+  {
+    label: '英语旧大纲 P1 映射的 subject 改成 physics ⇒ 不在 alevel 学科表内（H3 必须红）',
+    file: 'src/data/paperExamMap.ts',
+    from: "  'cie/english-language-legacy/P1': { examSystem: 'alevel', subject: 'english-language', tags: CAIE_ALEVEL_ENG_ALL },",
+    to: "  'cie/english-language-legacy/P1': { examSystem: 'alevel', subject: 'physics', tags: CAIE_ALEVEL_ENG_ALL },",
+    cmd: 'node .tools/verify-papers-links.mjs'
+  },
+  {
+    label: '英语旧大纲 P2 映射的 tags 加一个闭集外标签 ⇒ 标签落到闭集外（H4 必须红）',
+    file: 'src/data/paperExamMap.ts',
+    from: "  'cie/english-language-legacy/P2': { examSystem: 'alevel', subject: 'english-language', tags: CAIE_ALEVEL_ENG_ALL },",
+    to: "  'cie/english-language-legacy/P2': { examSystem: 'alevel', subject: 'english-language', tags: [...CAIE_ALEVEL_ENG_ALL, 'zzz-not-in-closed-set'] },",
     cmd: 'node .tools/verify-papers-links.mjs'
   }
 ];

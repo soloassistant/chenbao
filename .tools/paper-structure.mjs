@@ -127,6 +127,7 @@ const RENDER_DPI = 150;
 const ALGO_VERSION = 2;
 
 const { validatePaper, validateStore, STORE_VERSION } = await import('./lib/paper-structure-schema.mjs');
+const { crossCheckAgainstTextLayer } = await import('./lib/paper-cross-check.mjs');
 
 // ── 内嵌的 Python 渲染器（用 stdin 喂给 `python -`，不落临时文件）────────────
 // 职责：① 用 pypdf 文本层判断「哪些页有内容」；② 用 pypdfium2 把这些页渲染成 150 DPI JPEG。
@@ -663,20 +664,12 @@ function cmdMerge(flags) {
       if (hints.durationMin && paper.durationMin != null && Number(paper.durationMin) !== hints.durationMin) {
         errors.push(`${label}: durationMin(${paper.durationMin}) 与试卷文本层(${hints.durationMin}) 不一致`);
       }
-      const hq = new Map(hints.questions.map((q) => [String(q.no), q.mark]));
-      for (const q of paper.questions || []) {
-        const no = String(q.no);
-        if (!hq.has(no)) { errors.push(`${label}: 题号 ${no} 不在试卷里（已知题号：${[...hq.keys()].join(',') || '无'}）`); continue; }
-        if (q.mark != null && Number(q.mark) !== hq.get(no)) {
-          errors.push(`${label}: 题号 ${no} 分值(${q.mark}) 与试卷标注(${hq.get(no)}) 不一致`);
-        }
-      }
-      for (const m of paper.markScheme || []) {
-        const no = String(m.no);
-        if (hq.has(no) && m.totalMark != null && Number(m.totalMark) !== hq.get(no)) {
-          errors.push(`${label}: 题号 ${no} 给分点总分(${m.totalMark}) 与试卷标注(${hq.get(no)}) 不一致`);
-        }
-      }
+      /* ⚠️ 逐题交叉校验的**判定逻辑**在 .tools/lib/paper-cross-check.mjs 里
+       * （merge 与门禁共用同一份实现，见该文件头的说明）。
+       * 基准为空时跳过逐题比对并如实记一行；基准非空时缺题号/分值不一致仍然判失败。 */
+      const cc = crossCheckAgainstTextLayer(paper, hints, label);
+      for (const n of cc.notes) console.error(`  ⚠ ${n}`);
+      errors.push(...cc.errors);
     }
 
     const errs = validatePaper(paper, { label });

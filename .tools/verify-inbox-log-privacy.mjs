@@ -9,8 +9,13 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = process.cwd();
+// 2026-12-06：默认路径由**脚本自身位置**推导，不依赖 cwd。
+// 旧版用 `process.cwd()` ⇒ 从别的目录跑会指向另一棵树，ENOENT 崩溃且报错信息误导
+// （看起来像源码没了，实际只是 cwd 不对）。仓库约定是「默认路径由脚本自身位置推导」。
+const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = HERE;
 const FILE = path.join(ROOT, 'src', 'pages', 'inbox', 'index.tsx');
 
 const M = (tag) => `__LEAK_${tag}__`;

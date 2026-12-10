@@ -487,7 +487,7 @@ if (NO_BROWSER) {
   await send('Page.enable');
   await send('Runtime.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
-  await send('Page.addScriptToEvaluateOnNewDocument', { source: fs.readFileSync(path.resolve('.tools/cdp-probe-session.js'), 'utf8') });
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: fs.readFileSync(path.join(ROOT, '.tools', 'cdp-probe-session.js'), 'utf8') });
   await send('Page.addScriptToEvaluateOnNewDocument', {
     source: `try{localStorage.setItem('onboarded-v2', JSON.stringify({data:true}));localStorage.setItem('privacy-consent', JSON.stringify({data:true}));}catch(e){}`
   });
