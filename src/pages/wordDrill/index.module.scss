@@ -1,5 +1,8 @@
-/* 词汇闯关页（2026-12-10）—— 百词斩式闭环：一题一动作、图文四选一、拼写、SM-2。
-   视觉沿用 learnWords 的卡牌 token（同一套变量），不另起一套配色。 */
+/* 词汇闯关页（2026-12-10，二次改版：首屏 = 词表）——
+   形态对齐百词斩：进来先看词表（词形 + 一行释义 + 学过/到期），点词进词卡，词卡后接一道题，
+   做完回词表。原生页只有「返回 + 词书名 + 词书/单元胶囊 + 列表」，没有欢迎语、没有状态说明。
+
+   视觉仍沿用 learnWords 的卡牌 token（同一套变量），颜色全部来自令牌，不新增硬编码色值。 */
 @use '@/styles/variables.scss' as *;
 
 .page {
@@ -51,107 +54,173 @@
   white-space: nowrap;
 }
 
-/* 顶部状态牌（2026-12-10 UI 状态优化）——
-   进度 / 已保存 / 本轮结果 / 保存失败**四者互斥**，同一时刻只有一句话。
-   旧版是「进度条 + 3/12 文案 + 轮次说明 + 语音警告」四条并列，同一个事实说两遍。
-   ⚠️ 试过 position: sticky，实测在本页的滚动容器（.taro_page：position:absolute +
-   overflow-y:scroll）里不生效 —— 390×500 视口滚动 55px 后状态牌 top 从 65 变 10，
-   整块跟着内容走。做不到就不留这条声明：失败态的「重试保存」在反馈块里，与用户视线同屏，
-   状态牌只负责那一句话。 */
-.statusBar {
-  margin: 0 $page-padding $spacing-sm;
-  padding: $spacing-sm $spacing-md $spacing-xs;
-  background: $color-bg-card;
-  border: 1rpx solid $color-card-border;
-  border-radius: $radius-lg;
-  box-shadow: $shadow-card;
+/* 题号（1/2）：只有数字，不加"第几题"这类句子 */
+.position {
+  flex: 0 0 auto;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  font-variant-numeric: tabular-nums;
 }
 
-/* 失败态只换底色与描边；句子本身仍然是唯一的信息来源（颜色不是信息） */
-.statusBarFail {
-  background: rgba($color-error, 0.08);
-  border-color: $color-error;
+/* ---------------- 词书 / 单元胶囊 ---------------- */
+
+.chipScroll {
+  width: 100%;
+  white-space: nowrap;
 }
 
-.statusRow {
-  display: flex;
+.chipRow {
+  display: inline-flex;
   align-items: center;
   gap: $spacing-xs;
-  min-width: 0;
+  padding: 0 $page-padding $spacing-xs;
 }
 
-/* 小圆点只是装饰，不承载信息；语义全在文字里 */
-.statusDot {
+/* 胶囊按站点既有的 44pt 命中区口径做（不是 32rpx 那种小标签）：
+   切词书/切单元是这一页最常点的两行，44pt 才不会点空。 */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex: 0 0 auto;
-  width: 12rpx;
-  height: 12rpx;
+  min-height: 88rpx;
+  padding: 0 $spacing-md;
   border-radius: $radius-round;
+  background: $color-bg-hover;
 }
 
-.statusDotBrand {
+.unitChip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-width: 88rpx;
+  min-height: 88rpx;
+  padding: 0 $spacing-xs;
+  border-radius: $radius-round;
+  background: $color-bg-hover;
+  font-variant-numeric: tabular-nums;
+}
+
+.chipOn {
   background: $color-primary-strong;
 }
 
-.statusDotOk {
-  background: $color-success;
-}
-
-.statusDotFail {
-  background: $color-error;
-}
-
-.statusText {
-  flex: 1 1 auto;
-  min-width: 0;
+.chipText {
   font-size: $font-size-sm;
-  line-height: $line-height-normal;
   color: $color-text-secondary;
-  word-break: break-word;
 }
 
-.statusBarFail .statusText {
-  color: $color-text-primary;
+.chipTextOn {
+  color: $color-text-white;
+  font-weight: $font-weight-medium;
 }
 
-/* 进度只留一条细轨（纯视觉），数字只在上面那句话里出现一次 */
-.rail {
-  margin-top: $spacing-xs;
-  height: 6rpx;
-  border-radius: $radius-round;
-  background: $color-bg-hover;
+/* ---------------- 词表 ---------------- */
+
+.list {
+  margin: $spacing-xs $page-padding 0;
+  background: $color-bg-card;
+  border-radius: $radius-xl;
+  box-shadow: $shadow-card;
   overflow: hidden;
 }
 
-.railFill {
-  height: 100%;
-  border-radius: $radius-round;
-  background: $color-primary-strong;
-  transition: width $transition-base;
-}
-
-/* 降级说明：缺图 / 无例句 / 无语音 / 发音失败，逐条写出来 */
-.notice {
-  margin: 0 $page-padding $spacing-sm;
+.listRow {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
   padding: $spacing-sm $spacing-md;
-  border-radius: $radius-lg;
-  border-left: 6rpx solid $color-warning;
-  background: rgba($color-warning, 0.1);
+  min-height: 96rpx;
+  box-sizing: border-box;
+  border-bottom: 2rpx solid $color-border;
 }
 
-.noticeTitle {
-  display: block;
-  font-size: $font-size-sm;
+.listRow:last-child {
+  border-bottom: none;
+}
+
+.listMain {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+
+/* 词形为主：行距压紧、字号比释义大一档，扫读时先看见词 */
+.listTerm {
+  font-size: $font-size-lg;
   font-weight: $font-weight-semibold;
+  line-height: 1.25;
   color: $color-text-primary;
+  word-break: break-word;
 }
 
-.noticeLine {
-  display: block;
-  margin-top: 4rpx;
-  font-size: $font-size-sm;
-  line-height: $line-height-normal;
+.listMeaning {
+  font-size: $font-size-xs;
+  line-height: 1.3;
+  color: $color-text-tertiary;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 状态胶囊：未学（灰）/ 待复习（品牌红）/ X 后（灰）—— 语义全在文字里 */
+.statusChip {
+  flex: 0 0 auto;
+  padding: 4rpx 12rpx;
+  border-radius: $radius-round;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  background: $color-bg-hover;
+  font-variant-numeric: tabular-nums;
+}
+
+.statusChipDue {
+  color: $color-primary-strong;
+  background: rgba($color-primary-strong, 0.12);
+  font-weight: $font-weight-medium;
+}
+
+.statusChipLater {
   color: $color-text-secondary;
 }
+
+.emptyLine {
+  display: block;
+  padding: $spacing-xl $page-padding;
+  text-align: center;
+  font-size: $font-size-sm;
+  line-height: $line-height-normal;
+  color: $color-text-tertiary;
+}
+
+/* 加载失败：常驻一句 + 整块可点重试（不用一闪而过的 toast） */
+.listNote {
+  margin: $spacing-xs $page-padding 0;
+  padding: $spacing-sm $spacing-md;
+  border-radius: $radius-lg;
+  border-left: 6rpx solid $color-error;
+  background: rgba($color-error, 0.08);
+}
+
+.listNoteText {
+  font-size: $font-size-sm;
+  line-height: $line-height-normal;
+  color: $color-error-strong;
+}
+
+/* 行内错误（题干图坏了 / 发音没播出来）：只写事实，不写建议 */
+.inlineError {
+  display: block;
+  margin: 0 $page-padding $spacing-xs;
+  font-size: $font-size-xs;
+  line-height: $line-height-normal;
+  color: $color-error-strong;
+}
+
+/* ---------------- 词卡 ---------------- */
 
 .card {
   margin: 0 $page-padding;
@@ -160,6 +229,91 @@
   border-radius: $radius-xl;
   box-shadow: $shadow-card;
   box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+
+.cardImage {
+  width: 100%;
+  height: 386rpx;
+  border-radius: $radius-lg;
+  background: $color-bg-hover;
+}
+
+.cardHead {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+  margin-top: $spacing-md;
+}
+
+.cardWordRow {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  min-width: 0;
+}
+
+.cardWord {
+  font-size: 60rpx;
+  font-weight: $font-weight-bold;
+  line-height: $line-height-tight;
+  color: $color-text-primary;
+  word-break: break-word;
+}
+
+.cardPhonetic {
+  font-size: $font-size-sm;
+  color: $color-text-tertiary;
+}
+
+.cardMeaningRow {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  margin-top: $spacing-xs;
+  min-width: 0;
+}
+
+.cardMeaning {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: $font-size-lg;
+  line-height: $line-height-normal;
+  color: $color-text-primary;
+}
+
+.cardExample {
+  display: block;
+  margin-top: $spacing-md;
+  font-size: $font-size-md;
+  line-height: $line-height-normal;
+  color: $color-text-secondary;
+}
+
+.cardExampleCn {
+  display: block;
+  margin-top: 6rpx;
+  font-size: $font-size-sm;
+  color: $color-text-tertiary;
+}
+
+/* 词卡与题干里的发音按钮：图标按钮，40×40 命中区由 min-height/width 保证 */
+.speakBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-width: 56rpx;
+  min-height: 56rpx;
+  padding: 0 $spacing-sm;
+  border-radius: $radius-round;
+  background: $color-bg-hover;
+}
+
+.speakBtnText {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
 }
 
 /* ---------------- 题干 ---------------- */
@@ -193,22 +347,6 @@
   font-weight: $font-weight-bold;
   color: $color-text-primary;
   letter-spacing: 1rpx;
-}
-
-.speakBtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  margin-top: $spacing-sm;
-  padding: 0 $spacing-md;
-  min-height: 56rpx;
-  border-radius: $radius-round;
-  background: $color-bg-hover;
-}
-
-.speakBtnText {
-  font-size: $font-size-sm;
-  color: $color-text-secondary;
 }
 
 .promptImage {
@@ -503,296 +641,13 @@
   background: $color-primary-strong;
 }
 
+/* 词卡里的主按钮：与例句之间留一段，别贴着文字 */
+.cardAction {
+  margin-top: $spacing-md;
+}
+
 .primaryBtnText {
   font-size: $font-size-md;
   font-weight: $font-weight-medium;
   color: $color-text-white;
-}
-
-.ghostBtn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: $button-height-md;
-  margin-top: $spacing-sm;
-  padding: 0 $spacing-lg;
-  border-radius: $radius-button;
-  border: 2rpx solid $color-border;
-}
-
-.ghostBtnText {
-  font-size: $font-size-md;
-  color: $color-text-secondary;
-}
-
-.finishActions {
-  display: flex;
-  flex-direction: column;
-  gap: $spacing-sm;
-  margin: $spacing-lg $page-padding 0;
-}
-
-/* ---------------- 结算 ---------------- */
-
-.summaryIcon {
-  display: block;
-  text-align: center;
-  font-size: 72rpx;
-  line-height: 1.2;
-}
-
-.summaryTitle {
-  display: block;
-  margin-top: $spacing-xs;
-  text-align: center;
-  font-size: $font-size-lg;
-  font-weight: $font-weight-semibold;
-  color: $color-text-primary;
-}
-
-/* 空轮次的「结果一句话」：写这一轮怎么了、下一批什么时候到，不写「暂无数据」 */
-.summaryHint {
-  display: block;
-  margin-top: $spacing-xs;
-  text-align: center;
-  font-size: $font-size-sm;
-  line-height: $line-height-normal;
-  color: $color-text-secondary;
-}
-
-.statRow {
-  display: flex;
-  align-items: center;
-  margin-top: $spacing-md;
-}
-
-.statCell {
-  flex: 1 1 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.statNum {
-  font-size: $font-size-xl;
-  font-weight: $font-weight-bold;
-  color: $color-text-primary;
-  font-variant-numeric: tabular-nums;
-}
-
-.statLabel {
-  margin-top: 4rpx;
-  font-size: $font-size-xs;
-  color: $color-text-tertiary;
-}
-
-.statDivider {
-  width: 2rpx;
-  height: 48rpx;
-  background: $color-border;
-}
-
-.section {
-  margin: $spacing-md $page-padding 0;
-  padding: $spacing-md;
-  background: $color-bg-card;
-  border-radius: $radius-xl;
-  box-shadow: $shadow-card;
-}
-
-.sectionTitle {
-  display: block;
-  margin-bottom: $spacing-sm;
-  font-size: $font-size-sm;
-  font-weight: $font-weight-semibold;
-  color: $color-text-secondary;
-}
-
-.resultRow {
-  display: flex;
-  align-items: center;
-  gap: $spacing-sm;
-  padding: 10rpx 0;
-  border-bottom: 2rpx solid $color-border;
-}
-
-.resultRow:last-child {
-  border-bottom: none;
-}
-
-.resultMark {
-  flex: 0 0 auto;
-  width: 36rpx;
-  text-align: center;
-  font-size: $font-size-sm;
-  font-weight: $font-weight-bold;
-}
-
-.markOk {
-  color: $color-success;
-}
-
-.markBad {
-  color: $color-error;
-}
-
-/* 跳过：没作答，不进正确率分母，结算里单独标出来 */
-.markSkip {
-  color: $color-text-tertiary;
-}
-
-.skipTitle {
-  display: block;
-  font-size: $font-size-md;
-  font-weight: $font-weight-semibold;
-  line-height: $line-height-normal;
-  color: $color-text-primary;
-}
-
-.skipWord {
-  display: block;
-  margin: $spacing-xs 0 $spacing-md;
-  font-size: $font-size-sm;
-  color: $color-text-secondary;
-}
-
-.resultTerm {
-  flex: 1 1 auto;
-  min-width: 0;
-  font-size: $font-size-md;
-  color: $color-text-primary;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.resultDue {
-  flex: 0 0 auto;
-  font-size: $font-size-xs;
-  color: $color-text-tertiary;
-}
-
-/* ---------------- 词书库 ---------------- */
-
-.bookScroll {
-  height: calc(100vh - 140rpx);
-  padding: 0 $page-padding;
-  box-sizing: border-box;
-}
-
-.bookCard {
-  margin-bottom: $spacing-md;
-  padding: $spacing-md;
-  background: $color-bg-card;
-  border-radius: $radius-xl;
-  border: 2rpx solid transparent;
-  box-shadow: $shadow-card;
-}
-
-.bookCardOpen {
-  border-color: $color-primary-strong;
-}
-
-.bookHead {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: $spacing-sm;
-}
-
-.bookName {
-  font-size: $font-size-lg;
-  font-weight: $font-weight-semibold;
-  color: $color-text-primary;
-}
-
-.bookCount {
-  flex: 0 0 auto;
-  font-size: $font-size-xs;
-  color: $color-text-tertiary;
-  font-variant-numeric: tabular-nums;
-}
-
-.bookDesc {
-  display: block;
-  margin-top: 6rpx;
-  font-size: $font-size-xs;
-  color: $color-text-tertiary;
-  line-height: $line-height-normal;
-}
-
-.bookHint {
-  display: block;
-  margin-top: $spacing-xs;
-  font-size: $font-size-xs;
-  color: $color-primary-strong;
-}
-
-/* 词书加载失败常驻在卡片里（旧版是一闪而过的 toast） */
-.bookError {
-  display: block;
-  margin-top: $spacing-xs;
-  font-size: $font-size-xs;
-  line-height: $line-height-normal;
-  color: $color-error-strong;
-}
-
-.unitGrid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: $spacing-xs;
-  margin-top: $spacing-sm;
-}
-
-.unitCell {
-  width: calc(20% - #{$spacing-xs} * 4 / 5);
-  padding: 10rpx 0;
-  border-radius: $radius-md;
-  background: $color-bg-hover;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2rpx;
-}
-
-.unitCellDone {
-  background: rgba($color-success, 0.12);
-}
-
-/* 空单元（0 词）：不可点，也不该显示 0/0 */
-.unitCellEmpty {
-  opacity: 0.5;
-}
-
-.unitNum {
-  font-size: $font-size-sm;
-  font-weight: $font-weight-medium;
-  color: $color-text-primary;
-  font-variant-numeric: tabular-nums;
-}
-
-.unitMeta {
-  font-size: 18rpx;
-  color: $color-text-tertiary;
-  font-variant-numeric: tabular-nums;
-}
-
-/* ---------------- 页脚 ---------------- */
-
-.footerLinks {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: $spacing-xs;
-  margin-top: $spacing-lg;
-}
-
-.footerLink {
-  font-size: $font-size-xs;
-  color: $color-text-tertiary;
-}
-
-.footerDot {
-  font-size: $font-size-xs;
-  color: $color-text-tertiary;
 }
