@@ -398,7 +398,10 @@ export default function MockExamPage() {
     return (
       <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>
         <MockExamResultView id={params.id || ''} />
-        <FlowNextSteps from='mockExam' />
+        {/* 2026-12-10（全站「接下来」走查）：降级为一行 chips。
+            「题库」在成绩页里已有真入口（同体系再练 / 返回题库），独有的是「看我的报告」
+            ⇒ 出口保留，但不再占一张带标题与说明的卡片。 */}
+        <FlowNextSteps from='mockExam' compact />
       </View>
     );
   }

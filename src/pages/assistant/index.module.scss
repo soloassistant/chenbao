@@ -6,14 +6,12 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  /* 一屏壳：返回条 + 对话区正好占满视口（「接下来」不参与这屏的高度分配，见 .flow） */
+  /* 一屏壳：返回条 + 对话区正好占满视口 */
   height: 100vh;
-  /* .flow 要落在「这一屏之下」，需要 .page 当定位参照 */
-  position: relative;
   background: $color-bg-page;
 }
 
-/* 对话区：吃掉返回条之外的全部高度 —— 也就是加「接下来」之前的自然高度。
+/* 对话区：吃掉返回条之外的全部高度。
    min-height:0 + 内部 flex：AiAssistant 的整页根（.pageRoot，自带 height:100dvh）
    在这里被压到 .chat 的高度，输入行不会被顶到视口之外。 */
 .chat {
@@ -28,19 +26,4 @@
    会按内容高度顶着 —— 那样输入行会被推到视口之外）。 */
 .chat > * {
   min-height: 0;
-}
-
-/* 「接下来」：放在对话区**之下**、视口之外。
-
-   为什么不放进 .page 的 flex 流里：那会让它分走约 140px，对话区被压矮
-   （390 宽实测 786px → 647px，消息区少 140px，输入行整个上移）。
-   绝对定位到 .page 底边之下 ⇒
-     · 对话区高度回到自然值（不被他挤掉）；
-     · 页面（H5 的滚动容器是 Taro 的 .taro_page）可下滑把它完整露出、可点；
-     · 与对话区不重叠（它在对话区之外），也不产生横向溢出。 */
-.flow {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  right: 0;
 }

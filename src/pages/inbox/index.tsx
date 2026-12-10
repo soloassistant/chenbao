@@ -1001,7 +1001,11 @@ function InboxPage() {
           )}
         </View>
       </View>
-      <FlowNextSteps from='inbox' />
+      {/* 2026-12-10（全站「接下来」走查）：降级为一行 chips。
+          本页没有返回控件（H5 也不渲染 SubPageHeader），块里的「晨报」承担的是返回职责；
+          真下一步只有「账本」「购物清单」两条（保存账单/物品后去核对）。
+          ⇒ 保留出口，去掉标题 + 「接着上一件事继续做」这层卡片壳。 */}
+      <FlowNextSteps from='inbox' compact />
     </View>
   );
 }

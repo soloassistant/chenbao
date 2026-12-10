@@ -412,7 +412,10 @@ function SxmPage() {
           </View>
         ) : null}
       </ScrollView>
-      <FlowNextSteps from='sxm' />
+      {/* 2026-12-10（全站「接下来」走查）：降级为一行 chips。
+          「我的」与顶部返回条（SubPageHeader fallbackUrl='/pages/mine/index'）重合，
+          真正独有的是「比完价 → 去购物清单」这条；整块压成一行即可。 */}
+      <FlowNextSteps from='sxm' compact />
     </View>
   );
 }

@@ -154,6 +154,16 @@
   @include text-ellipsis;
 }
 
+/* 2026-12-10：页首「学习 ›」一行式出口（替代页尾「接下来」块）。
+   sectionBarHint 已经 flex:1 ⇒ 这里必须 flex-shrink:0；颜色沿用现有品牌强色令牌。 */
+.sectionBarLink {
+  flex: 0 0 auto;
+  margin-left: $spacing-xs;
+  color: var(--brand-strong, $color-secondary-strong);
+  font-size: $font-size-xs;
+  @include hit-expand-min(44PX, 8PX);
+}
+
 /* 数据来源与更新时间标注（真实数据元信息，mock 时隐藏） */
 .dataMetaBar {
   margin: 0 $page-padding $spacing-sm;

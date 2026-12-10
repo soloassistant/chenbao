@@ -56,8 +56,36 @@ export default [
     // weapp 端这页变成断头页。
     label: '摘掉 learnCommunity 的「接下来」（小程序端会没回路）',
     file: 'src/pages/learnCommunity/index.tsx',
-    from: "<FlowNextSteps from='learnCommunity' />",
+    from: "<FlowNextSteps from='learnCommunity' compact />",
     to: '{/* MUT: 摘掉 */}',
+    cmd: 'node .tools/verify-flow-links.mjs'
+  },
+  {
+    // 2026-12-10（全站「接下来」走查）：assistant 的「回晨报」边删掉后，它成了终点页。
+    // 这条变异把它的**终点声明**删掉 —— 门禁必须红（否则「删光出边」就成了合法操作，
+    // 以后任何页面漏接出边都能靠删边糊过去）。
+    label: '删掉 assistant 的终点页声明（出边已 0，断言必须红）',
+    file: 'src/utils/flowMap.ts',
+    from: "  assistant: 'AI 对话是一个终点：排班/记账方案在对话内落地，离开就是返回（SubPageHeader / 系统返回）',",
+    to: "  /* MUT: 终点声明被删 */",
+    cmd: 'node .tools/verify-flow-links.mjs'
+  },
+  {
+    // 反向：声明成终点页却又有出边 ⇒ 说明它是中间页，声明写错了，必须红。
+    label: '给已声明为终点的 assistant 接回一条出边',
+    file: 'src/utils/flowMap.ts',
+    from: "  E('notify', 'briefing'),",
+    to: "  E('assistant', 'briefing'), /* MUT */\n  E('notify', 'briefing'),",
+    cmd: 'node .tools/verify-flow-links.mjs'
+  },
+  {
+    // 热点页：页尾「接下来」块已删，唯一真出口是页首那行「学习 ›」。
+    // 把它删掉 ⇒ 边 library → learn 跳不动 + 接入面掉一条，门禁必须红
+    // （证明这行是真入口，不是靠组件把断言糊绿的）。
+    label: '删掉热点页页首的「去学习」入口（library → learn 断头）',
+    file: 'src/pages/library/index.tsx',
+    from: "onClick={() => Taro.switchTab({ url: '/pages/learn/index' })}",
+    to: 'onClick={() => { /* MUT: 去学习入口被删 */ }}',
     cmd: 'node .tools/verify-flow-links.mjs'
   }
 ];
