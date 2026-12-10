@@ -42,8 +42,8 @@ export default [
   {
     label: '接线：列表下载改回直连源站（不再走 resolvePaperUrl）⇒ C8 必须红',
     file: 'src/components/PaperLibrary/index.tsx',
-    from: '      const resolved = resolvePaperUrl(row.qp);\n      const r = await downloadPaperToDevice(resolved.url, paperAssetFileName(row.qp) || undefined);',
-    to: '      const resolved = { url: row.qp, selfHosted: false };\n      const r = await downloadPaperToDevice(resolved.url, paperAssetFileName(row.qp) || undefined);',
+    from: '      const resolved = resolvePaperUrl(row.qp);',
+    to: '      const resolved = { url: row.qp, selfHosted: false };',
     cmd: 'node .tools/verify-paper-assets.mjs'
   },
   {
@@ -99,6 +99,55 @@ export default [
     file: 'src/data/paperSourcePairs.json',
     from: '    "pastpapers.papacambridge.com": {\n      "allowed": false,',
     to: '    "pastpapers.papacambridge.com": {\n      "allowed": true,',
+    cmd: 'node .tools/verify-paper-assets.mjs'
+  },
+  {
+    label: '实现：没有站内副本时仍然回源站直链（外链又回来了）⇒ B3 必须红',
+    file: 'src/services/paperAssets.ts',
+    from: "  const asset = paperAssetUrl(sourceUrl);\n  if (asset) return { url: asset, selfHosted: true };\n  return { url: '', selfHosted: false };",
+    to: "  const asset = paperAssetUrl(sourceUrl);\n  if (asset) return { url: asset, selfHosted: true };\n  return { url: sourceUrl || '', selfHosted: false };",
+    cmd: 'node .tools/verify-paper-assets.mjs'
+  },
+  {
+    label: '实现：key 解析被改坏（索引直链找不到站内副本）⇒ B3b 必须红',
+    file: 'src/services/paperAssets.ts',
+    from: "  const m = url.match(/(\\d{4})_([smw])(\\d{2})_(qp|ms)_(\\d{1,2})\\.pdf/i);\n  if (!m) return '';",
+    to: "  const m = null;\n  if (!m) return '';",
+    cmd: 'node .tools/verify-paper-assets.mjs'
+  },
+  {
+    label: '数据：把站内副本的来源改成第三方转存站 ⇒ C11 必须红',
+    file: 'src/data/paperBuiltin.json',
+    from: '    "sourceHost": "www.cambridgeinternational.org",\n    "items": [',
+    to: '    "sourceHost": "dynamicpapers.com",\n    "items": [',
+    cmd: 'node .tools/verify-paper-assets.mjs'
+  },
+  {
+    label: '数据：把一条站内副本的 sha256 改错（用户拿到别的文件）⇒ C17 必须红',
+    file: 'src/data/paperBuiltin.json',
+    from: '      "sha256": "6123bf7bc150c6fc7ab39e7f4d942001a6fb0e3e8059df9ab603fc528385728f",',
+    to: '      "sha256": "0123bf7bc150c6fc7ab39e7f4d942001a6fb0e3e8059df9ab603fc528385728f",',
+    cmd: 'node .tools/verify-paper-assets.mjs'
+  },
+  {
+    label: '实现：key 解析只认一种形态（内置卷文件名退化成 CAIE-<code>-qp-qp.pdf）⇒ B7 必须红',
+    file: 'src/services/paperAssets.ts',
+    from: "  const b = /^(\\d{4})_([smw]\\d{2})_(qp|ms)_(\\d{1,2})$/.exec(key);\n  if (b) {\n    return { code: b[1], session: b[2], component: b[4], role: b[3] as 'qp' | 'ms' };\n  }",
+    to: "  const b = null;\n  if (b) {\n    return { code: b[1], session: b[2], component: b[4], role: b[3] as 'qp' | 'ms' };\n  }",
+    cmd: 'node .tools/verify-paper-assets.mjs'
+  },
+  {
+    label: '实现：下载文件名把卷号取成 role（内置卷拿到 CAIE-9702-qp-qp.pdf）⇒ B7 必须红',
+    file: 'src/services/paperAssets.ts',
+    from: '  return `CAIE-${parts.code}-${parts.component}-${role}.pdf`;',
+    to: '  return `CAIE-${parts.code}-${role}-${parts.component}.pdf`;',
+    cmd: 'node .tools/verify-paper-assets.mjs'
+  },
+  {
+    label: '数据：把一条站内副本的 key 改掉（索引里点不到的死副本）⇒ C14 必须红',
+    file: 'src/data/paperBuiltin.json',
+    from: '      "key": "0500_s24_qp_11"',
+    to: '      "key": "0500_s24_qp_99"',
     cmd: 'node .tools/verify-paper-assets.mjs'
   }
 ];

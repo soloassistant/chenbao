@@ -24,19 +24,9 @@ import { paperAssetFileName, resolvePaperUrl } from '@/services/paperAssets';
 import { resourceFileName, resolveResourceUrl, resourceItemsForSubject, resourceRoleLabelKey } from '@/services/resourceLibrary';
 import PaperReader, { type PaperReaderPaper } from '@/components/PaperReader';
 import type { Board, Level } from '@/types/questionBank';
-import { openExternalPage } from '@/utils/externalLink';
 import { pressableProps } from '@/utils/a11y';
 import styles from '@/pages/papers/index.module.scss';
 
-/** 各来源的落地页：页脚「前往源站」按当前考试局走，避免把人送到不相干的站点 */
-const BOARD_SOURCE: Record<string, string> = {
-  edexcel: 'https://alevelclouds.com',
-  aqa: 'https://alevelclouds.com',
-  gaokao: 'https://gaokao.eol.cn/e_html/gk/gkst/',
-  ap: 'https://apcentral.collegeboard.org/',
-  // CAIE：落到 pastpapers.papacambridge.com 的 CAIE 索引页（直链本身在该站的 download 目录）
-  cie: 'https://pastpapers.papacambridge.com/caie/cambridge-advanced'
-};
 
 export interface PaperLibraryProps {
   /** 是否自带页头（并入题库页时由外层统一页头，这里不重复渲染） */
@@ -119,19 +109,6 @@ export default function PaperLibrary({ showHeader = true, onStartMock, onStartPa
     Taro.reLaunch({ url: '/pages/learn/index' });
   }, []);
 
-  const open = useCallback(
-    async (url: string) => {
-      if (!url) return;
-      const res = await openExternalPage(url);
-      if (res === 'copied') {
-        Taro.showToast({ title: t('papers.copiedHint'), icon: 'none', duration: 2500 });
-      } else if (res === 'failed') {
-        // 静默失败＝用户以为点坏了，必须出声音
-        Taro.showToast({ title: t('papers.openFailed'), icon: 'none' });
-      }
-    },
-    [t]
-  );
 
   /**
    * 在应用内打开这套卷（正文）。
@@ -169,6 +146,12 @@ export default function PaperLibrary({ showHeader = true, onStartMock, onStartPa
       setDownloading(row.qp);
       /* 优先本站托管副本（同源 ⇒ 一定能下成）；没有副本才用源站直链 */
       const resolved = resolvePaperUrl(row.qp);
+      /* 没有站内副本 ⇒ 如实说「站内暂无副本」，**不外跳**（2026-12-10 用户指令：外链取消） */
+      if (!resolved.url) {
+        setDownloading('');
+        Taro.showToast({ title: t('papers.downloadNoCopy'), icon: 'none', duration: 2500 });
+        return;
+      }
       const r = await downloadPaperToDevice(resolved.url, paperAssetFileName(row.qp) || undefined);
       setDownloading('');
       if (r.ok) {
@@ -472,15 +455,10 @@ export default function PaperLibrary({ showHeader = true, onStartMock, onStartPa
         </View>
       ) : null}
 
+      {/* 外链已取消（2026-12-10）：这里只说清「哪些卷在站内、哪些还没有」，不提供任何站外出口 */}
       <View className={styles.note}>
         <Text className={styles.noteText}>{t('papers.sourceNote')}</Text>
-        <View
-          className={styles.noteLink}
-          onClick={() => void open(BOARD_SOURCE[board.id] || PAPERS_SOURCE)}
-          {...pressableProps(t('papers.sourceVisit'))}
-        >
-          <Text className={styles.noteLinkText}>{t('papers.sourceVisit')} ↗</Text>
-        </View>
+        <Text className={styles.noteText}>{t('papers.builtinNote')}</Text>
       </View>
 
       {/* 应用内阅读浮层：正文 / 下载 / 离线缓存都在这里（不是新页面，IA 页数不变） */}

@@ -25,6 +25,7 @@
  *     「downloadFile 合法域名」⇒ 用本站静态托管的绝对地址（配置那步需要人工，代码里无法代劳）。
  */
 import assetMap from '@/data/paperAssetMap.json';
+import builtinRegistry from '@/data/paperBuiltin.json';
 
 export interface PaperAsset {
   /** 配对 key（如 `9702_s26_11_qp`） */
@@ -41,16 +42,98 @@ export interface PaperAsset {
   copiedFrom: string;
 }
 
+/** 站内真题副本登记（考试局官方原件自托管）里的一条 */
+interface BuiltinItem {
+  key: string;
+  role: 'qp' | 'ms';
+  path: string;
+  bytes: number;
+  sha256: string;
+  sourceHost: string;
+  url: string;
+  title?: string;
+  subjectId?: string;
+}
+
+const BUILTIN = (builtinRegistry as { items?: BuiltinItem[] }).items || [];
+const BUILTIN_BY_KEY = new Map(BUILTIN.map((it) => [it.key, it]));
+
 /** 本站静态托管的绝对地址前缀（小程序端 `downloadFile` 必须给绝对地址）。 */
 export const PAPER_ASSET_ORIGIN = 'https://soloassistant.github.io/chenbao';
 
 const BY_URL = (assetMap as { bySourceUrl?: Record<string, PaperAsset> }).bySourceUrl || {};
 
+/**
+ * 从 CAIE 风格的直链里解析出「站内副本的 key」。
+ *
+ * 索引里的 CAIE 直链是 `.../0610_s24_qp_11.pdf` 这种命名 ⇒ key = `<code>_<season><yy>_<role>_<component>`。
+ * 站内副本登记用的就是同一套 key ⇒ **不需要为每条直链单独登记**（登记里多一条，索引就少一条对应不上）。
+ */
+export function parseBuiltinKey(url: string): string {
+  if (!url) return '';
+  const m = url.match(/(\d{4})_([smw])(\d{2})_(qp|ms)_(\d{1,2})\.pdf/i);
+  if (!m) return '';
+  return `${m[1]}_${m[2]}${m[3]}_${m[4]}_${m[5]}`;
+}
+
+/**
+ * 解析「站内副本的 key」⇒ 拆成卷的四个要素。
+ *
+ * ## 为什么需要它（而不是直接 `key.split('_')`）
+ *
+ * 站里有**两套 key 命名**（各管各的登记表，但都会流到同一个寻址层）：
+ *
+ *   · `src/data/paperAssetMap.json`：`<code>_<session>_<component>_<role>`（如 `9709_s26_11_qp`）
+ *   · `src/data/paperBuiltin.json`：`<code>_<season><yy>_<role>_<component>`（如 `0500_s24_qp_11`）
+ *
+ * 两者**字段顺序不同** ⇒ 按下标取字段会在其中一套上取错
+ * （实测：内置卷下载文件名退化成 `CAIE-0500-qp-qp.pdf`，卷号变成 role）。
+ * ⇒ 统一走这个纯函数：两种形态都认，解析不出来返回 null（不瞎猜）。
+ */
+export interface PaperKeyParts {
+  /** 科目码（如 `9702`） */
+  code: string;
+  /** 考季+年份（如 `s24`、`s26`） */
+  session: string;
+  /** 卷别：`qp` 试卷 / `ms` 评分标准 */
+  role: 'qp' | 'ms';
+  /** 卷号（组件号，如 `11`、`21`） */
+  component: string;
+}
+
+export function parsePaperKey(key: string): PaperKeyParts | null {
+  if (!key) return null;
+  /* 形态 A：<code>_<session>_<component>_<role>（paperAssetMap） */
+  const a = /^(\d{4})_([smw]\d{2})_(\d{1,2})_(qp|ms)$/.exec(key);
+  if (a) {
+    return { code: a[1], session: a[2], component: a[3], role: a[4] as 'qp' | 'ms' };
+  }
+  /* 形态 B：<code>_<session>_<role>_<component>（paperBuiltin） */
+  const b = /^(\d{4})_([smw]\d{2})_(qp|ms)_(\d{1,2})$/.exec(key);
+  if (b) {
+    return { code: b[1], session: b[2], component: b[4], role: b[3] as 'qp' | 'ms' };
+  }
+  return null;
+}
+
 /** 这个源站直链在本站有没有自托管副本？ */
 export function findPaperAsset(url: string): PaperAsset | null {
   if (!url) return null;
   const hit = BY_URL[url];
-  return hit || null;
+  if (hit) return hit;
+  /* 站内真题副本登记（官方原件）：按 key 命中 */
+  const key = parseBuiltinKey(url);
+  if (!key) return null;
+  const item = BUILTIN_BY_KEY.get(key);
+  if (!item) return null;
+  return {
+    key: item.key,
+    role: item.role,
+    path: item.path,
+    bytes: Number(item.bytes),
+    sha256: item.sha256,
+    copiedFrom: item.sourceHost
+  };
 }
 
 /** 本站副本的**相对**路径（`papers/<key>/<role>.pdf`）；没有副本返回空串。 */
@@ -83,24 +166,32 @@ export function paperAssetUrl(url: string): string {
 }
 
 /**
- * 站内阅读/下载**优先用本站副本**，没有副本才用源站直链。
+ * 站内阅读/下载**只用本站副本**。
+ *
+ * ## 为什么不再回落到源站直链（2026-12-10 用户指令「外链取消了」）
+ *
+ * 原来的口径是「没有副本才回落源站直链」⇒ 应用会把人送到第三方站点
+ * （CAIE 那批直链在 papacambridge，而该站的副本内明文禁止再托管）。
+ * 现在改成：**没有站内副本就没有可用的地址**（返回空串），
+ * 界面必须如实说「站内暂无副本」，而不是把人推出去。
  *
  * 返回 `selfHosted: true` ⇒ 这个地址是本站副本（同源 ⇒ 一定能读、一定能下载）。
- * 返回 `selfHosted: false` ⇒ 回落到源站直链，源站是否允许读取由源站决定（界面要如实说）。
+ * 返回 `selfHosted: false` ⇒ **没有副本**，调用方必须显示「站内暂无副本」，不许外跳。
  */
 export function resolvePaperUrl(sourceUrl: string): { url: string; selfHosted: boolean } {
   const asset = paperAssetUrl(sourceUrl);
   if (asset) return { url: asset, selfHosted: true };
-  return { url: sourceUrl || '', selfHosted: false };
+  return { url: '', selfHosted: false };
 }
 
 /** 下载文件名（人看得懂的卷号，如 `CAIE-9702-11-qp.pdf`）。 */
 export function paperAssetFileName(sourceUrl: string): string {
   const hit = findPaperAsset(sourceUrl);
   if (!hit) return '';
-  const parts = hit.key.split('_'); // [component, session, paper, role]
-  const component = parts[0] || 'paper';
-  const paper = parts[2] || '';
+  /* ⚠️ 不能按 key 的字段顺序取卷号：两套 key 命名顺序不同（见 parsePaperKey）。
+   * 统一走共享解析 ⇒ 内置卷（形态 B）不会退化成 `CAIE-0500-qp-qp.pdf`。 */
+  const parts = parsePaperKey(hit.key);
+  if (!parts) return '';
   const role = hit.role;
-  return `CAIE-${component}${paper ? '-' + paper : ''}-${role}.pdf`;
+  return `CAIE-${parts.code}-${parts.component}-${role}.pdf`;
 }

@@ -29,6 +29,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -84,7 +85,7 @@ const { createRequire } = await import('node:module');
 const requireRepo = createRequire(path.join(ROOT, 'package.json'));
 const impl = requireRepo(implPath);
 
-for (const fn of ['findPaperAsset', 'paperAssetPath', 'paperAssetUrl', 'paperAssetUrlFor', 'resolvePaperUrl', 'paperAssetFileName']) {
+for (const fn of ['findPaperAsset', 'paperAssetPath', 'paperAssetUrl', 'paperAssetUrlFor', 'resolvePaperUrl', 'paperAssetFileName', 'parseBuiltinKey', 'parsePaperKey']) {
   ok(`A ${fn} 导出存在且是函数`, typeof impl[fn] === 'function');
 }
 
@@ -122,13 +123,44 @@ const otherUrl = 'https://edemat.alevelclouds.com/19_06_QP_P1.pdf';
 }
 {
   const r = impl.resolvePaperUrl(otherUrl);
-  ok('B3 没有副本 ⇒ 回落源站直链，且如实标记 selfHosted=false',
-    r.selfHosted === false && r.url === otherUrl, JSON.stringify(r));
+  ok('B3 没有副本 ⇒ **不外跳**（地址为空串）+ selfHosted=false（2026-12-10 起取消外链）',
+    r.selfHosted === false && r.url === '', JSON.stringify(r));
+}
+{
+  /* 索引里的 CAIE 直链是 papacambridge 的地址 ⇒ 站内副本靠 **key** 对上（文件名同构） */
+  const builtinKey = impl.parseBuiltinKey(
+    'https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0610_s24_qp_11.pdf'
+  );
+  ok('B3b 能从索引直链解析出站内副本的 key', builtinKey === '0610_s24_qp_11', builtinKey);
+  ok('B3c 非 CAIE 命名的直链解析不出 key（不瞎猜）', impl.parseBuiltinKey(otherUrl) === '',
+    impl.parseBuiltinKey(otherUrl));
 }
 {
   const name = impl.paperAssetFileName(sampleSourceUrl);
   ok('B4 下载文件名是人看得懂的卷号', /^CAIE-\d+-\d+-(qp|ms)\.pdf$/.test(name), name);
   ok('B5 未知直链 ⇒ 不编造文件名（空串）', impl.paperAssetFileName(otherUrl) === '');
+}
+
+/* ⚠️ 内置卷（paperBuiltin.json）的 key 形态与映射表（paperAssetMap.json）**字段顺序不同**：
+ *   映射表 = `<code>_<session>_<component>_<role>`（如 `9709_s26_11_qp`）
+ *   内置登记 = `<code>_<session>_<role>_<component>`（如 `9702_s24_qp_11`）
+ * ⇒ 文件名解析必须两套都认。否则内置卷的下载文件名会退化成
+ *   `CAIE-0500-qp-qp.pdf`（卷号被当成了 role）—— 实测踩过。 */
+{
+  const builtinUrl = 'https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s24_qp_11.pdf';
+  const builtinName = impl.paperAssetFileName(builtinUrl);
+  ok('B7 内置卷的下载文件名带真实卷号（不能退化成 CAIE-<code>-qp-qp.pdf）',
+    builtinName === 'CAIE-9702-11-qp.pdf', builtinName);
+
+  const a = impl.parsePaperKey('9709_s26_11_qp'); // 映射表形态
+  const b = impl.parsePaperKey('9702_s24_qp_11'); // 内置登记形态
+  ok('B8 key 解析：映射表形态 ⇒ 卷号取 component',
+    !!a && a.code === '9709' && a.component === '11' && a.role === 'qp',
+    JSON.stringify(a));
+  ok('B9 key 解析：内置登记形态 ⇒ 卷号取 component（不是 role）',
+    !!b && b.code === '9702' && b.component === '11' && b.role === 'qp',
+    JSON.stringify(b));
+  ok('B10 不认识的 key ⇒ 解析失败（不瞎猜）', impl.parsePaperKey('nonsense') === null);
 }
 {
   ok('B6 空输入不崩（不返回副本）', impl.findPaperAsset('') === null && impl.paperAssetUrl('') === '');
@@ -207,6 +239,76 @@ section('C. 真实数据（登记 / 映射表 / 落盘副本）');
   ok('C8 阅读浮层与列表下载都必须走 resolvePaperUrl（副本优先）',
     /resolvePaperUrl\(/.test(readerSrc) && /resolvePaperUrl\(/.test(librarySrc),
     `reader=${/resolvePaperUrl\(/.test(readerSrc)} library=${/resolvePaperUrl\(/.test(librarySrc)}`);
+
+  /* 外链取消（2026-12-10）：真题/资料两个组件里**不允许**再有站外跳转出口 */
+  const externalExit = /openExternalPage\(|BOARD_SOURCE/;
+  ok('C9 真题列表组件里不允许再有站外跳转出口（外链已取消）',
+    !externalExit.test(librarySrc), externalExit.test(librarySrc) ? '仍存在 openExternalPage/BOARD_SOURCE' : '');
+  ok('C9b 阅读浮层里不允许再有站外跳转出口（外链已取消）',
+    !externalExit.test(readerSrc), externalExit.test(readerSrc) ? '仍存在 openExternalPage/BOARD_SOURCE' : '');
+
+  /* 站内真题副本登记（考试局官方原件自托管） */
+  const builtin = readJson('src/data/paperBuiltin.json');
+  const bItems = builtin?.items || [];
+  ok('C10 站内真题副本登记可读且有条目', bItems.length > 0, `${bItems.length} 条`);
+  const bBadHost = bItems.filter((it) => it.sourceHost !== builtin?.sourceHost);
+  ok('C11 站内副本只允许官方 host（第三方转存站禁止再托管）',
+    bBadHost.length === 0, bBadHost.slice(0, 3).map((it) => it.sourceHost).join(' | '));
+  const bBadHash = bItems.filter((it) => typeof it.sha256 !== 'string' || it.sha256.length !== 64);
+  ok('C12 每条站内副本都有实测 sha256（64 位十六进制）', bBadHash.length === 0, `${bBadHash.length} 条不合格`);
+  const bBadPath = bItems.filter((it) => !/^papers\/(.+_(qp|ms)_\d{1,2})\/(qp|ms)\.pdf$/.test(it.path || ''));
+  ok('C13 站内副本路径形状统一（papers/<key>/<role>.pdf）', bBadPath.length === 0,
+    bBadPath.slice(0, 3).map((it) => it.path).join(' | '));
+
+  /* 站内副本可达性：**按 key 判**（索引直链在 papacambridge，副本是官方原件 ⇒ URL 不同、key 相同） */
+  const index = readJson('src/data/papers.json');
+  const indexUrls = [];
+  for (const b of index?.boards || []) {
+    for (const s of b?.subjects || []) {
+      for (const u of s?.units || []) {
+        for (const sess of u?.sessions || []) {
+          for (const role of ['qp', 'ms']) if (sess?.[role]) indexUrls.push(sess[role]);
+        }
+      }
+    }
+  }
+  /* 索引直链 → key（与共享实现同一套解析） */
+  const indexByKey = new Map();
+  for (const url of indexUrls) {
+    const k = impl.parseBuiltinKey(url);
+    if (k && !indexByKey.has(k)) indexByKey.set(k, url);
+  }
+  const unreachable = bItems.filter((it) => !indexByKey.has(it.key));
+  ok('C14 登记里的每份站内副本都能在索引里找到对应卷（不能是点不到的死副本）',
+    unreachable.length === 0, unreachable.slice(0, 3).map((it) => it.key).join(' | '));
+  const resolvable = bItems.filter((it) => {
+    const url = indexByKey.get(it.key);
+    return !!url && impl.findPaperAsset(url) !== null;
+  });
+  ok('C15 站内副本必须真的能从索引直链解析到（key 对得上 ⇒ 客户端拿得到本站地址）',
+    resolvable.length > 0 && resolvable.length === bItems.length,
+    `可达 ${resolvable.length}/${bItems.length}`);
+
+  /* 落盘副本：本地没抓过 ⇒ SKIP（CI 是「先抓再验」） */
+  if (fs.existsSync(assetRoot)) {
+    const bMissing = [];
+    const bHashBad = [];
+    const bMagicBad = [];
+    for (const it of bItems) {
+      const abs = path.join(ROOT, 'dist', it.path);
+      if (!fs.existsSync(abs)) { bMissing.push(it.path); continue; }
+      const buf = fs.readFileSync(abs);
+      const got = crypto.createHash('sha256').update(buf).digest('hex');
+      if (got !== it.sha256) bHashBad.push(`${it.path}：磁盘哈希与登记不符`);
+      if (buf.subarray(0, 5).toString('latin1') !== '%PDF-') bMagicBad.push(`${it.path}：不是 PDF`);
+    }
+    ok('C16 站内真题副本必须都在盘上（构建产物里不能少文件）', bMissing.length === 0,
+      bMissing.slice(0, 3).join(' | '));
+    ok('C17 站内真题副本的 sha256 必须与登记一致', bHashBad.length === 0, bHashBad.slice(0, 3).join(' | '));
+    ok('C18 站内真题副本必须真的是 PDF（不是错误页）', bMagicBad.length === 0, bMagicBad.slice(0, 3).join(' | '));
+  } else {
+    console.log('  ⚠ SKIP library-not-fetched：本地没抓过图书库副本（CI 是「先抓再验」）');
+  }
 }
 
 fs.rmSync(tmp, { recursive: true, force: true });

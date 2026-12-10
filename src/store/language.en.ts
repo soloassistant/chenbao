@@ -1613,6 +1613,9 @@ export const en: Record<LangKey, string> = {
   'papers.openFailed': 'Could not open this link, try again later',
   'papers.sourceNote': 'Papers and answers in the index are hosted by third-party sites (alevelclouds.com for Edexcel/AQA, gaokao.eol.cn for Gaokao, College Board for AP). For papers that passed dual-source verification, this site also hosts a hash-checked copy, so in-app reading and downloading use a same-origin address instead of the source site. In-app past-paper content is admitted only after dual-source verification (two independent sources must agree on question numbers and stem openings); the verification state is shown per paper. Copyright belongs to the respective boards and exam authorities; for personal exam preparation only.',
   'papers.sourceVisit': 'Visit source site',
+  /* External links removed (2026-12-10): say it plainly instead of sending users out */
+  'papers.downloadNoCopy': 'This paper has no copy on this site yet, so it cannot be downloaded',
+  'papers.builtinNote': 'Only **built-in** papers are available here (hash-checked self-hosted copies of the exam board originals). Other papers in the index have no on-site copy yet — they cannot be read or downloaded here, and you will not be sent to a third-party site.',
   'papers.entryTitle': 'Past papers',
   'papers.entryDesc': 'Gaokao / AP / Edexcel / AQA papers and answers',
   /* "Read" = open the paper in an in-app overlay (not a jump to a third-party site) */
@@ -1650,6 +1653,7 @@ export const en: Record<LangKey, string> = {
   'papers.reader.noLink': 'No usable link for this paper',
   'papers.reader.embedBlocked': 'This source does not allow the paper to be read inside the app (measured: the site refuses to be embedded, so forcing it only shows an error page). Use the button below to open it in a new tab, where the browser’s own viewer works.',
   'papers.reader.openInNewTab': 'Open the paper in a new tab',
+  'papers.reader.noLocalCopy': 'This paper has no copy on this site yet, so it cannot be read here. This site does not link out to other sites — once the copy is built in, you can read and answer it right here.',
   'papers.reader.sourceNote': 'Papers come from third-party sites; copyright belongs to the respective exam boards. This app neither parses nor rewrites them; papers that passed dual-source verification also have a hash-checked copy hosted with this site (for in-app reading and downloading only). For personal study. Do not redistribute or use commercially.',
   'papers.reader.selfHosted': 'This paper is served from a copy hosted by this site: you can read and download it in the app.',
   'papers.reader.selfHostedFallback': 'This source has no copy hosted by this site yet, so the original address is used (in-app downloading depends on the source site’s cross-origin policy).',

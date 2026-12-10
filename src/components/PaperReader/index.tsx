@@ -34,7 +34,6 @@ import {
 } from '@/services/paperCache';
 import { canEmbedInApp } from '@/data/paperEmbed';
 import { paperAssetFileName, resolvePaperUrl } from '@/services/paperAssets';
-import { openExternalPage } from '@/utils/externalLink';
 import { pressableProps } from '@/utils/a11y';
 import styles from './index.module.scss';
 
@@ -315,18 +314,16 @@ export default function PaperReader({ paper, onClose }: PaperReaderProps) {
 
       {/* H5：PDF 由上面挂进页面的 iframe 渲染；小程序端：微信原生文档预览已打开 */}
       {isH5 && embedBlocked ? (
-        /* 源站拒绝被内嵌（实测：CAIE 在 iframe 里回 403）。
-         * 这里**不能**挂 iframe 让用户对着错误页发呆，也不能谎称「能读」——
-         * 明说限制 + 给能用的那条路（新标签打开，浏览器自带阅读器实测 200）。 */
+        /* 外链已取消（2026-12-10）：不给「在新标签打开原卷」这个站外出口，
+         * 只如实说明限制 —— 不能让人对着错误页发呆，也不能谎称「能读」。 */
         <View className={styles.blockedBox}>
           <Text className={styles.blockedText}>{t('papers.reader.embedBlocked')}</Text>
-          <View
-            className={styles.action}
-            onClick={() => void openExternalPage(currentUrl)}
-            {...pressableProps(t('papers.reader.openInNewTab'))}
-          >
-            <Text className={styles.actionText}>{t('papers.reader.openInNewTab')}</Text>
-          </View>
+        </View>
+      ) : null}
+      {isH5 && !paperTarget.url ? (
+        /* 站内还没有这份卷的副本 ⇒ 明说读不了（**不外跳**） */
+        <View className={styles.blockedBox}>
+          <Text className={styles.blockedText}>{t('papers.reader.noLocalCopy')}</Text>
         </View>
       ) : null}
       {!isH5 ? (
