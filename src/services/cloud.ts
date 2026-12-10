@@ -157,10 +157,15 @@ export interface HotBoardItem {
   title: string
   hot: string
   url: string
+  /** 条目发布时间（ISO）。国外 RSS / HN 自带；国内旧板块没有这个键。
+   *  页面用它给国外组标「时间」，取不到就不显示（不拿抓取时间冒充发布时间）。 */
+  publishedAt?: string
 }
 export interface HotBoard {
   id: string
   label: string
+  /** 分组：目前只有 'world'（国外组，仅境外展示）。没有该键 = 国内组（旧快照天然兼容）。 */
+  group?: string
   ok: boolean
   reason: string
   stale: boolean

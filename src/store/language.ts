@@ -1050,6 +1050,9 @@ const zh = {
   'library.rankStale': '实时源暂不可用 · 以上为上次成功抓取的榜单',
   // 一次都没成功过（没有上次可退）时的说法：明确「这次没拿到」，不能让整块静默消失
   'library.rankUnavailable': '实时热榜这次没拿到 · 稍后刷新再试',
+  // 国外组的分组标题（2026-12-10）：只在设备时区判定为境外时渲染这一组。
+  // 国内组不加标题（原样不动），所以这里只有 world 一条。
+  'library.rankWorldTitle': '国际热点',
   'library.searchGo': '搜索',
   'library.searchOnlineTitle': '联网搜索',
   'library.searchOnlineHint': '必应资讯 · 标注来源',

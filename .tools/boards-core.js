@@ -32,6 +32,21 @@
 //   微博仍然是 403（移动端 m.weibo.cn 回落成 HTML 登录页），**保持不实现** —— 那需要 cookie，
 //   属于「要登录才看得到的内容」，按边界不抓、也不做绕反爬。
 //
+// ★ 2026-12-10 扩源实测（上海 / 中国移动 AS24400，裸请求，8s 超时；每个候选连打 2~3 次）：
+//     https://cache.thepaper.cn/contentapi/wwwIndex/rightSidebar        ✅ 3/3 200 / 101KB / hotNews 20 条
+//     https://r.inews.qq.com/gw/event/hot_ranking_list?page_size=50     ✅ 3/3 200 / 474KB / newslist 51 条
+//     https://api.juejin.cn/content_api/v1/content/article_rank?...     ✅ 3/3 200 /  41KB / 20 条
+//     https://hn.algolia.com/api/v1/search?tags=front_page              ✅ 3/3 200 /  21KB / 20 条（国外组）
+//     https://techcrunch.com/feed/                                      ✅ 3/3 200 /  17KB / 20 条（国外组）
+//     https://feeds.npr.org/1001/rss.xml                                ✅ 3/3 200 /  15KB / 10 条（国外组）
+//   ❌ 试过但不接（同一时段、同样本机网络）：
+//     news.ycombinator.com / trends.google.com / feeds.bbci.co.uk / www.reuters.com /
+//     theguardian.com / rss.nytimes.com / aljazeera.com / rss.dw.com —— 8s 超时或握手失败
+//     （Google 系与多家国际媒体在国内直连不可达；firebaseio 虽通但要 1+10 次请求，改用 Algolia）
+//     engadget.com/rss.xml 202 空体；v2ex.com 超时；top.sina.com.cn 404；ithome.com/rank/ 404
+//   ⇒ 国内云环境**不要**再加这几家：接进去就是一条永远只走降级的板块。
+//   国外组的展示由前端按时区决定（src/utils/region.ts），与抓取无关：照样抓、照样进快照。
+//
 // 拿不到的那两个（微博/抖音）**不在本文件实现**。
 // 不要试图硬来：不内置任何 cookie、不伪造签名、不用第三方镜像站 —— 那类做法要么违法
 // 平台条款/随时失效，要么等于把「热榜」变成不可控的第三方中间层。它们保持只在
@@ -142,7 +157,7 @@ const {
   fetchBoards
 } = require('../cloudfunctions/webSearch/hot-boards.js');
 
-const BOARDS = ROUTES.map((b) => ({ id: b.id, label: b.label, tag: b.tag }));
+const BOARDS = ROUTES.map((b) => ({ id: b.id, label: b.label, tag: b.tag, group: b.group || '' }));
 
 /**
  * 取单个板块。
@@ -247,7 +262,23 @@ async function fetchAllBoards(opts) {
   const statuses = [];
   const boards = [];
   for (const r of results) {
-    boards.push({ id: r.id, label: r.label, tag: r.tag, ok: r.ok, reason: r.reason, ms: r.ms, list: r.list });
+    boards.push({
+      id: r.id,
+      label: r.label,
+      tag: r.tag,
+      group: r.group || '',
+      ok: r.ok,
+      reason: r.reason,
+      ms: r.ms,
+      list: r.list
+    });
+    // ★ 国外组（group=world）只进「榜单」视角，**不进资讯流的统一条目**（2026-12-10）：
+    //   items 会在国内被直接渲染成热点卡，混进去就等于「国内默认看到外文标题」，
+    //   与「只在境外展示国外组」的约定相反。榜单视角由前端按时区决定渲不渲染。
+    if (r.group === 'world') {
+      statuses.push({ id: r.id, label: r.label, ok: r.ok, count: r.list.length, reason: r.reason, ms: r.ms });
+      continue;
+    }
     for (let i = 0; i < r.list.length; i++) {
       const it = r.list[i];
       items.push({

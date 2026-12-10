@@ -1,0 +1,369 @@
+<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"
+	xmlns:content="http://purl.org/rss/1.0/modules/content/"
+	xmlns:wfw="http://wellformedweb.org/CommentAPI/"
+	xmlns:dc="http://purl.org/dc/elements/1.1/"
+	xmlns:atom="http://www.w3.org/2005/Atom"
+	xmlns:sy="http://purl.org/rss/1.0/modules/syndication/"
+	xmlns:slash="http://purl.org/rss/1.0/modules/slash/"
+	>
+
+<channel>
+	<title>TechCrunch</title>
+	<atom:link href="https://techcrunch.com/feed/" rel="self" type="application/rss+xml" />
+	<link>https://techcrunch.com/</link>
+	<description>Startup and Technology News</description>
+	<lastBuildDate>Thu, 10 Dec 2026 14:02:25 +0000</lastBuildDate>
+	<language>en-US</language>
+	<sy:updatePeriod>
+	hourly	</sy:updatePeriod>
+	<sy:updateFrequency>
+	1	</sy:updateFrequency>
+	<generator>https://wordpress.org/?v=6.9.12</generator>
+
+<image>
+	<url>https://techcrunch.com/wp-content/uploads/2015/02/cropped-cropped-favicon-gradient.png?w=32</url>
+	<title>TechCrunch</title>
+	<link>https://techcrunch.com/</link>
+	<width>32</width>
+	<height>32</height>
+</image> 
+	<item>
+		<title>Tesla Supercharging veterans raise $20M to power EVs, robotaxis and AI data centers</title>
+		<link>https://techcrunch.com/2026/12/10/tesla-supercharging-veterans-raise-20m-to-power-evs-robotaxis-and-ai/</link>
+		
+		<dc:creator><![CDATA[Kirsten Korosec]]></dc:creator>
+		<pubDate>Thu, 10 Dec 2026 14:00:00 +0000</pubDate>
+				<category><![CDATA[Fundraising]]></category>
+		<category><![CDATA[Transportation]]></category>
+		<category><![CDATA[EV charging]]></category>
+		<category><![CDATA[robotaxis]]></category>
+		<guid isPermaLink="false">https://techcrunch.com/?p=3197242</guid>
+
+					<description><![CDATA[Hubber, a London-based startup, is building out members-only sites called PowerHubs, which are equipped with ultra-rapid charging bays that can deliver up to 600 kilowatts of power. ]]></description>
+		
+		
+		
+			</item>
+		<item>
+		<title>Government immigration systems around the world exposed millions of people&#8217;s passports and travel data</title>
+		<link>https://techcrunch.com/2026/12/10/government-immigration-systems-around-the-world-exposed-millions-of-peoples-passports-and-travel-data/</link>
+		
+		<dc:creator><![CDATA[Zack Whittaker]]></dc:creator>
+		<pubDate>Thu, 10 Dec 2026 13:00:08 +0000</pubDate>
+				<category><![CDATA[Security]]></category>
+		<category><![CDATA[immigration]]></category>
+		<category><![CDATA[cybersecurity]]></category>
+		<category><![CDATA[data breach]]></category>
+		<category><![CDATA[Governments]]></category>
+		<guid isPermaLink="false">https://techcrunch.com/?p=3197536</guid>
+
+					<description><![CDATA[A security researcher found several countries' immigration systems exposed to the web. The bugs, now fixed, spilled millions of people's records online.]]></description>
+		
+		
+		
+			</item>
+		<item>
+		<title>Palantir alums hit $1.35B valuation betting on what AI coding tools miss</title>
+		<link>https://techcrunch.com/2026/12/10/palantir-alums-hit-1-35b-valuation-betting-on-what-ai-coding-tools-miss/</link>
+		
+		<dc:creator><![CDATA[Jagmeet Singh]]></dc:creator>
+		<pubDate>Thu, 10 Dec 2026 13:00:00 +0000</pubDate>
+				<category><![CDATA[Startups]]></category>
+		<category><![CDATA[AI]]></category>
+		<category><![CDATA[Index Ventures]]></category>
+		<category><![CDATA[Palantir]]></category>
+		<category><![CDATA[Exclusive]]></category>
+		<category><![CDATA[ICONIQ]]></category>
+		<guid isPermaLink="false">https://techcrunch.com/?p=3197219</guid>
+
+					<description><![CDATA[Conduct's valuation has jumped 4.5-fold in less than six months as investors double down on AI-driven software modernization for enterprises.]]></description>
+		
+		
+		
+			</item>
+		<item>
+		<title>Uber launches EV charging features to get more drivers to go electric</title>
+		<link>https://techcrunch.com/2026/12/10/uber-launches-ev-charging-feature-to-get-more-drivers-to-go-electric/</link>
+		
+		<dc:creator><![CDATA[Kirsten Korosec]]></dc:creator>
+		<pubDate>Thu, 10 Dec 2026 13:00:00 +0000</pubDate>
+				<category><![CDATA[Transportation]]></category>
+		<category><![CDATA[EVs]]></category>
+		<category><![CDATA[Uber]]></category>
+		<guid isPermaLink="false">https://techcrunch.com/?p=3197518</guid>
+
+					<description><![CDATA[The Charge with Uber feature lets drivers find available chargers, compare prices, initiate charging sessions, and pay for them, all within the Uber Driver app.]]></description>
+		
+		
+		
+			</item>
+		<item>
+		<title>Nothing plans to be more than a challenger in AI wearables, says Carl Pei</title>
+		<link>https://techcrunch.com/2026/12/09/nothing-plans-to-be-more-than-a-challenger-in-ai-wearables-says-carl-pei/</link>
+		
+		<dc:creator><![CDATA[Ivan Mehta]]></dc:creator>
+		<pubDate>Thu, 10 Dec 2026 02:00:00 +0000</pubDate>
+				<category><![CDATA[AI]]></category>
+		<category><![CDATA[hardware]]></category>
+		<category><![CDATA[nothing]]></category>
+		<category><![CDATA[smartphone]]></category>
+		<guid isPermaLink="false">https://techcrunch.com/?p=3196905</guid>
+
+					<description><![CDATA[Pei said that Nothing is not an AI-native company yet in its processes and he wants it to move faster.]]></description>
+		
+		
+		
+			</item>
+		<item>
+		<title>Nvidia just issued a slew of new warnings about problems with its business</title>
+		<link>https://techcrunch.com/2026/12/09/nvidia-just-issued-a-slew-of-new-warnings-about-problems-with-its-business/</link>
+		
+		<dc:creator><![CDATA[Julie Bort]]></dc:creator>
+		<pubDate>Thu, 10 Dec 2026 00:38:14 +0000</pubDate>
+				<category><![CDATA[TC]]></category>
+		<category><![CDATA[AI]]></category>
+		<category><![CDATA[nvidia]]></category>
+		<guid isPermaLink="false">https://techcrunch.com/?p=3197455</guid>
+
+					<description><![CDATA[Nvidia's official 10-Q was overflowing with warnings and admissions of its business issues, ranging from export compliance to China sales to neocloud troubles.]]></description>
+		
+		
+		
+			</item>
+		<item>
+		<title>Former product chief at X launches trust infrastructure startup called Foil</title>
+		<link>https://techcrunch.com/2026/12/09/former-product-chief-at-x-launches-trust-infrastructure-startup-called-foil/</link>
+		
+		<dc:creator><![CDATA[Lucas Ropek]]></dc:creator>
+		<pubDate>Wed, 09 Dec 2026 22:26:39 +0000</pubDate>
+				<category><![CDATA[AI]]></category>
+		<category><![CDATA[bots]]></category>
+		<category><![CDATA[Nikita Bier]]></category>
+		<category><![CDATA[X]]></category>
+		<guid isPermaLink="false">https://techcrunch.com/?p=3197273</guid>
+
+					<description><![CDATA[A new startup seeks to help companies tell the difference between good bots and bad bots, as agents increasingly become integrated into the flow of digital life. ]]></description>
+		
+		
+		
+			</item>
+		<item>
+		<title>AI drug discovery startup Valkai hits $1.5B valuation after checks from Sequoia, Index, a16z</title>
+		<link>https://techcrunch.com/2026/12/09/ai-drug-discovery-startup-valkai-hits-1-5b-valuation-after-checks-from-sequoia-index-a16z/</link>
+		
+		<dc:creator><![CDATA[Julie Bort]]></dc:creator>
+		<pubDate>Wed, 09 Dec 2026 22:19:32 +0000</pubDate>
+				<category><![CDATA[AI]]></category>
+		<category><![CDATA[TC]]></category>
+		<guid isPermaLink="false">https://techcrunch.com/?p=3197412</guid>
+
+					<description><![CDATA[Valkai, a startup run by 29-year-old Vignesh Rajendran, announced a Series B round of funding on Wednesday that values the nearly two-year-old company at $1.5 billion.]]></description>
+		
+		
+		
+			</item>
+		<item>
+		<title>Nvidia has reduced CEO Jensen Huang&#8217;s salary to $1</title>
+		<link>https://techcrunch.com/2026/12/09/nvidia-has-reduced-jensen-huangs-salary-to-1/</link>
+		
+		<dc:creator><![CDATA[Russell Brandom]]></dc:creator>
+		<pubDate>Wed, 09 Dec 2026 21:48:56 +0000</pubDate>
+				<category><![CDATA[AI]]></category>
+		<category><![CDATA[TC]]></category>
+		<guid isPermaLink="false">https://techcrunch.com/?p=3197414</guid>
+
+					<description><![CDATA[In an 8-K notice filed after the closing bell on Wednesday, the company announced that CEO Jensen Huang's salary would be reduced to $1 through the end of the fiscal year. ]]></description>
+		
+		
+		
+			</item>
+		<item>
+		<title>Oura faces U.S. patent setback in smart ring battle with Ultrahuman</title>
+		<link>https://techcrunch.com/2026/12/09/oura-faces-u-s-patent-setback-in-smart-ring-battle-with-ultrahuman/</link>
+		
+		<dc:creator><![CDATA[Jagmeet Singh]]></dc:creator>
+		<pubDate>Wed, 09 Dec 2026 21:43:58 +0000</pubDate>
+				<category><![CDATA[Hardware]]></category>
+		<category><![CDATA[Exclusive]]></category>
+		<category><![CDATA[oura]]></category>
+		<category><![CDATA[ultrahuman]]></category>
+		<guid isPermaLink="false">https://techcrunch.com/?p=3197345</guid>
+
+					<description><![CDATA[A foundational U.S. patent office decision has gone against Oura, but it doesn't automatically cancel the U.S. import ban on Ultrahuman's Ring Air. Oura says it will appeal if necessary.]]></description>
+		
+		
+		
+			</item>
+		<item>
+		<title>World Mechanics launches with $30 million to peer inside the AI that powers robots</title>
+		<link>https://techcrunch.com/2026/12/09/world-mechanics-launches-with-30-million-to-peer-inside-the-ai-that-powers-robots/</link>
+		
+		<dc:creator><![CDATA[Tim Fernholz]]></dc:creator>
+		<pubDate>Wed, 09 Dec 2026 21:17:22 +0000</pubDate>
+				<category><![CDATA[AI]]></category>
+		<category><![CDATA[Robotics]]></category>
+		<guid isPermaLink="false">https://techcrunch.com/?p=3197200</guid>
+
+					<description><![CDATA[A neolab says it will go deep inside neural networks to understand how generative AI understands the physical world. ]]></description>
+		
+		
+		
+			</item>
+		<item>
+		<title>Senator Hawley introduces a data center moratorium bill, the first from a Republican</title>
+		<link>https://techcrunch.com/2026/12/09/senator-hawley-introduces-a-data-center-moratorium-bill-the-first-from-a-republican/</link>
+		
+		<dc:creator><![CDATA[Amanda Silberling]]></dc:creator>
+		<pubDate>Wed, 09 Dec 2026 20:53:13 +0000</pubDate>
+				<category><![CDATA[AI]]></category>
+		<category><![CDATA[Government & Policy]]></category>
+		<guid isPermaLink="false">https://techcrunch.com/?p=3197286</guid>
+
+					<description><![CDATA[Republican lawmakers may face more constituent pressure after the midterm elections proved how unpopular data centers are among voters.]]></description>
+		
+		
+		
+			</item>
+		<item>
+		<title>You might be able to get an iPhone Duo for the holidays after all</title>
+		<link>https://techcrunch.com/2026/12/09/you-might-be-able-to-get-an-iphone-duo-for-the-holidays-after-all/</link>
+		
+		<dc:creator><![CDATA[Sarah Perez]]></dc:creator>
+		<pubDate>Wed, 09 Dec 2026 20:21:26 +0000</pubDate>
+				<category><![CDATA[Hardware]]></category>
+		<category><![CDATA[Apple]]></category>
+		<category><![CDATA[iPhone]]></category>
+		<category><![CDATA[iPhone Duo]]></category>
+		<guid isPermaLink="false">https://techcrunch.com/?p=3197293</guid>
+
+					<description><![CDATA[A leaked Apple sales training video and data from independent inventory trackers suggest the foldable iPhone is getting easier to find.]]></description>
+		
+		
+		
+			</item>
+		<item>
+		<title>AI’s Jevons paradox may be losing steam</title>
+		<link>https://techcrunch.com/2026/12/09/ais-jevons-paradox-may-be-losing-steam/</link>
+		
+		<dc:creator><![CDATA[Rebecca Bellan]]></dc:creator>
+		<pubDate>Wed, 09 Dec 2026 20:04:30 +0000</pubDate>
+				<category><![CDATA[AI]]></category>
+		<category><![CDATA[ai tokens]]></category>
+		<category><![CDATA[Ramp]]></category>
+		<guid isPermaLink="false">https://techcrunch.com/?p=3197301</guid>
+
+					<description><![CDATA[New research from Citadel Securities and corporate spending platform Ramp suggests AI's Jevons paradox, which has justified the AI infrastructure spending boom, is starting to show cracks. ]]></description>
+		
+		
+		
+			</item>
+		<item>
+		<title>AI search startup Exa raises $500M at $7B valuation, a 3x bump in 7 months</title>
+		<link>https://techcrunch.com/2026/12/09/ai-search-startup-exa-raises-500m-at-7b-valuation-a-3x-bump-in-7-months/</link>
+		
+		<dc:creator><![CDATA[Julie Bort]]></dc:creator>
+		<pubDate>Wed, 09 Dec 2026 19:11:23 +0000</pubDate>
+				<category><![CDATA[Fundraising]]></category>
+		<category><![CDATA[Startups]]></category>
+		<category><![CDATA[TC]]></category>
+		<category><![CDATA[AI]]></category>
+		<category><![CDATA[Exa Labs]]></category>
+		<guid isPermaLink="false">https://techcrunch.com/?p=3197257</guid>
+
+					<description><![CDATA[After raising $750 million in seven months, Exa, the search engine for AI agents, now says it's new mission is "to organize all of the world’s information" much like Google's mission in its early days.]]></description>
+		
+		
+		
+			</item>
+		<item>
+		<title>Claude&#8217;s new explore page will let you find artifacts created by your colleagues</title>
+		<link>https://techcrunch.com/2026/12/09/claudes-new-explore-page-will-let-you-find-artifacts-created-by-your-colleagues/</link>
+		
+		<dc:creator><![CDATA[Ivan Mehta]]></dc:creator>
+		<pubDate>Wed, 09 Dec 2026 19:00:00 +0000</pubDate>
+				<category><![CDATA[AI]]></category>
+		<category><![CDATA[Anthropic]]></category>
+		<category><![CDATA[Claude]]></category>
+		<guid isPermaLink="false">https://techcrunch.com/?p=3197251</guid>
+
+					<description><![CDATA[Anthropic is also releasing a curated page of public artifacts.]]></description>
+		
+		
+		
+			</item>
+		<item>
+		<title>As Google launches its AI agent &#8216;minis,&#8217; Meta&#8217;s Muse comes to Messenger</title>
+		<link>https://techcrunch.com/2026/12/09/as-google-launches-its-ai-agent-minis-metas-muse-comes-to-messenger/</link>
+		
+		<dc:creator><![CDATA[Sarah Perez]]></dc:creator>
+		<pubDate>Wed, 09 Dec 2026 17:50:19 +0000</pubDate>
+				<category><![CDATA[AI]]></category>
+		<category><![CDATA[Apps]]></category>
+		<category><![CDATA[ai agent]]></category>
+		<category><![CDATA[In Brief]]></category>
+		<category><![CDATA[Messenger]]></category>
+		<category><![CDATA[Meta]]></category>
+		<category><![CDATA[muse]]></category>
+		<guid isPermaLink="false">https://techcrunch.com/?p=3197217</guid>
+
+					<description><![CDATA[The expansion will put Muse in front of more people in a format that already feels familiar to them — a messaging app — rather than requiring them to download a separate application just to run the AI assistant. ]]></description>
+		
+		
+		
+			</item>
+		<item>
+		<title>ChatGPT is once again Apple&#8217;s most downloaded free iPhone app in the US</title>
+		<link>https://techcrunch.com/2026/12/09/chatgpt-is-once-again-apples-most-downloaded-free-iphone-app-in-the-us/</link>
+		
+		<dc:creator><![CDATA[Aisha Malik]]></dc:creator>
+		<pubDate>Wed, 09 Dec 2026 17:47:47 +0000</pubDate>
+				<category><![CDATA[AI]]></category>
+		<category><![CDATA[Apps]]></category>
+		<category><![CDATA[Apple]]></category>
+		<category><![CDATA[ChatGPT]]></category>
+		<category><![CDATA[Google]]></category>
+		<guid isPermaLink="false">https://techcrunch.com/?p=3197210</guid>
+
+					<description><![CDATA[ChatGPT was followed by Google Gemini, TikTok, WhatsApp, Google, Threads, YouTube, Instagram, Gmail, and CapCut.]]></description>
+		
+		
+		
+			</item>
+		<item>
+		<title>Founder who sold Fig to Amazon raises $41M to bring vibe coding to businesses</title>
+		<link>https://techcrunch.com/2026/12/09/founder-who-sold-fig-to-amazon-raises-41m-to-bring-vibe-coding-to-businesses/</link>
+		
+		<dc:creator><![CDATA[Jagmeet Singh]]></dc:creator>
+		<pubDate>Wed, 09 Dec 2026 17:00:00 +0000</pubDate>
+				<category><![CDATA[AI]]></category>
+		<category><![CDATA[Startups]]></category>
+		<category><![CDATA[a16z]]></category>
+		<category><![CDATA[Exclusive]]></category>
+		<category><![CDATA[fig]]></category>
+		<category><![CDATA[General Catalyst]]></category>
+		<category><![CDATA[vibe coding]]></category>
+		<guid isPermaLink="false">https://techcrunch.com/?p=3196405</guid>
+
+					<description><![CDATA[Hercules, backed by General Catalyst and a16z, aims to help businesses replace off-the-shelf software with AI-generated custom applications.]]></description>
+		
+		
+		
+			</item>
+		<item>
+		<title>Karta raises $50M Series B to help rich foreigners use American credit cards</title>
+		<link>https://techcrunch.com/2026/12/09/karta-raises-50m-series-b-to-help-rich-foreigners-use-american-credit-cards/</link>
+		
+		<dc:creator><![CDATA[Ram Iyer]]></dc:creator>
+		<pubDate>Wed, 09 Dec 2026 16:44:28 +0000</pubDate>
+				<category><![CDATA[Fintech]]></category>
+		<category><![CDATA[Startups]]></category>
+		<category><![CDATA[credit cards]]></category>
+		<guid isPermaLink="false">https://techcrunch.com/?p=3197092</guid>
+
+					<description><![CDATA[The funding round was led by Norwest, with participation from Galaxy Ventures, Illuminate, Canary, F-Prime, and VanEck.]]></description>
+		
+		
+		
+			</item>
+	</channel>
+</rss>
