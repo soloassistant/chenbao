@@ -948,9 +948,11 @@ if (typeof feedMod.feedRetryDelay === 'function') {
 }
 
 /* M42（2026-11-21）：H5 内容护栏词库不得静默清空/漂移。
- * 只看行为不够——词库被删一半，正常输入仍然全过。这里锁「结构 + 样本」。 */
+ * 只看行为不够——词库被删一半，正常输入仍然全过。这里锁「结构 + 样本」。
+ * 2026-12-10：6 条规则的唯一实现移到 src/contentSafety/index.ts（contentSafety.ts 只做转发，
+ * 避免 AI 对话、昵称/社区/反馈/课堂各写一套）。断言随之改读新位置，判别力不变。 */
 {
-  const src = read('src/utils/contentSafety.ts');
+  const src = read('src/contentSafety/index.ts');
   const rules = (src.match(/\{ category: '/g) || []).length;
   ok('M42a 护栏词库至少 6 类且每条都有正则', rules >= 6 && (src.match(/re: \//g) || []).length >= 6,
     `rules=${rules}, regex=${(src.match(/re: \//g) || []).length}`);
@@ -958,7 +960,7 @@ if (typeof feedMod.feedRetryDelay === 'function') {
   ok('M42b 六类红线齐全（删任一类即红）',
     categories.every((c) => src.includes(`category: '${c}'`)));
   ok('M42c 归一化在匹配前执行（全角/零宽/空格绕不过）',
-    src.includes('function normalize') && /screenContent[\s\S]*normalize\(text\)/.test(src));
+    src.includes('function normalize') && /screenAiRequest[\s\S]*normalize\(text\)/.test(src));
 
   // M42d：真跑行为。只数「{ category:」会被「保留标签、清空正则」骗过。
   // 用 esbuild 把纯 TS 编成 CJS，喂样本：该拦的必须拦、正常请求必须放行。
