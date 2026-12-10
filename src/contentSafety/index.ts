@@ -185,7 +185,8 @@ function abuseHit(text: string): Hit | undefined {
 }
 
 function adHit(text: string, surface: UserSurface): Hit | undefined {
-  if (surface === 'feedback') return undefined; // 反馈是举报通道，不做广告判断
+  // 用户口径：广告只限社区与昵称（含学习昵称）；反馈/课堂不判广告。
+  if (surface !== 'community' && surface !== 'nickname' && surface !== 'learnNickname') return undefined;
   if (AD_META.test(text)) return undefined; // “这算广告吗/有人发”是在讨论广告
   if (!AD_CONTACT.test(text)) return undefined;
   if (!AD_SOLICIT.test(text) && !hits(text, AD)) return undefined;
@@ -212,8 +213,9 @@ export function screenUserText(text: string, surface: UserSurface): ContentVerdi
   const ad = adHit(s, surface);
   if (ad) found.push(ad);
 
-  // PII 只扫公开面；反馈里用户主动留联系方式是正常用途，不按 PII 拦。
-  if (surface !== 'feedback') {
+  // PII 只扫公开面（昵称/学习昵称/社区）；反馈里用户主动留联系方式是正常用途，
+  // 课堂是本人学习空间，都不按 PII 拦。
+  if (surface === 'nickname' || surface === 'learnNickname' || surface === 'community') {
     const pii = detectPii(s);
     if (pii) found.push({ category: 'pii', rule: pii, action: 'warn' });
   }
