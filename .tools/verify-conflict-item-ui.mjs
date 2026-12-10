@@ -10,7 +10,9 @@
  *   ② resolveSyncConflicts 支持 key + itemId，且**逐条裁决不影响同键其它条目**；
  *   ③ SyncConflictHint 按 itemId 渲染、每条两个动作、批量操作作用于每一条；
  *   ④ 每条冲突有**含摘要**的 aria-label；
- *   ⑤ 中英词典键集**完全对齐**。
+ *   ⑤ 中英词典键集**完全对齐**；
+ *   ⑥ 内容读不出来时按状态降级（值太大 / 类型不支持 / 解析失败），**不把「快照没存」误报成已删除**；
+ *   ⑦ 实际同步键全集（含退役的 briefingChatLog）都有中英可读标签。
  *
  * 运行：node .tools/verify-conflict-item-ui.mjs
  * 退出码：0 = 全 PASS；1 = 有 FAIL。
@@ -212,6 +214,87 @@ if (SC) {
   t('① 本机没有这一条时 localMissing=true', d8.localMissing === true, JSON.stringify(d8));
   t('① 云端没有这一条时 remoteMissing=true',
     describeConflictItem('ledgerEntries', 'lg-9', ledgerEntry, undefined).remoteMissing === true, JSON.stringify(d8));
+
+  // ── 2026-12-09：内容读不出来时的可区分降级 ──
+  // 改前：键级对象/数组摘要一律空串 ⇒ 组件只剩「内容无法读取」；
+  //       本机大值被 smallSnapshot 丢掉 ⇒ 被误报成「已删除」（键级冲突判定前提就是本机有值）。
+  const bigLocal = Array.from({ length: 80 }, (_, i) => ({ id: `m${i}`, text: '记忆'.repeat(20) }));
+  const bigRemote = Array.from({ length: 81 }, (_, i) => ({ id: `m${i}`, text: '云端'.repeat(20) }));
+  const dToo = describeConflictItem('ai-memory', undefined, undefined, bigRemote, {
+    localSnapshot: { state: 'too-large', kind: 'list', bytes: 6 * 1024, count: 80 },
+    remoteSnapshot: { state: 'present', kind: 'list', bytes: 6.2 * 1024, count: 81 },
+    localTs: 1700000000000,
+    remoteTs: 1700000600000
+  });
+  t('★① 值太大：本机**不再误报已删除**（state=too-large，localMissing=false）',
+    dToo.localMissing === false && dToo.localSide?.state === 'too-large', JSON.stringify(dToo.localSide));
+  t('★① 值太大：保留形状/项数/体积（告诉用户这是什么、大概多大）',
+    dToo.localSide?.kind === 'list' && dToo.localSide?.count === 80 && dToo.localSide?.bytes === 6144,
+    JSON.stringify(dToo.localSide));
+  t('★① 值太大：键级两侧都带修改时间（什么时候改的）',
+    dToo.localSide?.updatedAt === 1700000000000 && dToo.remoteSide?.updatedAt === 1700000600000,
+    `${dToo.localSide?.updatedAt}/${dToo.remoteSide?.updatedAt}`);
+  t('★① 键级对象不再只剩空摘要：结构可读（kind/count/bytes）',
+    dToo.remoteSide?.state === 'present' && dToo.remoteSide?.kind === 'list' && dToo.remoteSide?.count === 81 &&
+      dToo.remoteSide?.bytes > 0, JSON.stringify(dToo.remoteSide));
+  t('① 键级对象的结构摘要**仍不含任何正文**（text 为空串）',
+    dToo.local === '' && dToo.remote === '', JSON.stringify({ local: dToo.local, remote: dToo.remote }));
+
+  const dUnsupported = describeConflictItem('ledgerEntries', 'lg-1', 42, { id: 'lg-1', amount: 1 });
+  t('★① 类型不支持：条目级拿到标量 ⇒ state=unsupported，不伪装成已删除',
+    dUnsupported.localSide?.state === 'unsupported' && dUnsupported.localMissing === false,
+    JSON.stringify(dUnsupported.localSide));
+
+  const dUnreadable = describeConflictItem('user-settings', undefined, undefined, { theme: 'light' }, {
+    localSnapshot: { state: 'unreadable' },
+    remoteSnapshot: { state: 'present', kind: 'object', count: 1, bytes: 18 }
+  });
+  t('★① 解析失败：state=unreadable，且与 missing 可区分',
+    dUnreadable.localSide?.state === 'unreadable' && dUnreadable.localMissing === false,
+    JSON.stringify(dUnreadable.localSide));
+  t('★① 解析失败：云端仍有可读结构（能看出哪边有数据）',
+    dUnreadable.remoteSide?.state === 'present' && dUnreadable.remoteSide?.kind === 'object' &&
+      dUnreadable.remoteSide?.count === 1, JSON.stringify(dUnreadable.remoteSide));
+
+  const dLegacy = describeConflictItem('user-settings', undefined, undefined, { theme: 'light' });
+  t('★① 老记录没有快照状态：键级**不猜已删除**（state=unknown，localMissing=false）',
+    dLegacy.localSide?.state === 'unknown' && dLegacy.localMissing === false,
+    JSON.stringify(dLegacy.localSide));
+
+  const dNull = describeConflictItem('user-settings', undefined, null, { theme: 'light' });
+  t('① null 是「空值」而不是「已删除」', dNull.localMissing === false && dNull.localSide?.kind === 'empty',
+    JSON.stringify(dNull.localSide));
+
+  // 体积/时间格式（两种语言共用单位）。旧代码没有这两个 helper：
+  // 用 typeof 守卫，让「在 HEAD 上跑本门禁」时输出可读的 FAIL，而不是崩在 TypeError。
+  const hasSnapshotFn = typeof SC.snapshotConflictValue === 'function';
+  const bigSnap = hasSnapshotFn
+    ? SC.snapshotConflictValue(Array.from({ length: 80 }, (_, i) => ({ id: i, text: 'x'.repeat(40) })), {
+        maxSerializedChars: 1024
+      })
+    : undefined;
+  t('★① 快照：超过 1024 字符 ⇒ too-large（不保存值本身），但保留 kind/count/bytes',
+    !!bigSnap && bigSnap.state === 'too-large' && bigSnap.kind === 'list' && bigSnap.count === 80 &&
+      bigSnap.bytes > 1024, JSON.stringify(bigSnap));
+  const smallSnap = hasSnapshotFn ? SC.snapshotConflictValue({ theme: 'dark' }) : undefined;
+  t('★① 快照：小值 ⇒ present（可正常生成摘要）',
+    !!smallSnap && smallSnap.state === 'present' && smallSnap.kind === 'object' && smallSnap.count === 1,
+    JSON.stringify(smallSnap));
+  const unreadableSnap = hasSnapshotFn ? SC.snapshotConflictValue(undefined, { unreadable: true }) : undefined;
+  t('★① 快照：存储有原始串但解析失败 ⇒ unreadable（不是 missing）',
+    !!unreadableSnap && unreadableSnap.state === 'unreadable', JSON.stringify(unreadableSnap));
+
+  const hasFormatHelpers =
+    typeof SC.formatConflictBytes === 'function' && typeof SC.formatConflictTime === 'function';
+  t('① 体积文案：B / KB / MB',
+    hasFormatHelpers && SC.formatConflictBytes(980) === '980 B' &&
+      SC.formatConflictBytes(1536) === '1.5 KB' && SC.formatConflictBytes(1.5 * 1024 * 1024) === '1.5 MB',
+    hasFormatHelpers
+      ? `${SC.formatConflictBytes(980)}|${SC.formatConflictBytes(1536)}|${SC.formatConflictBytes(1572864)}`
+      : 'formatConflictBytes 缺失');
+  t('① 时间文案：MM-DD HH:mm',
+    hasFormatHelpers && /^\d{2}-\d{2} \d{2}:\d{2}$/.test(SC.formatConflictTime(1700000000000)),
+    hasFormatHelpers ? SC.formatConflictTime(1700000000000) : 'formatConflictTime 缺失');
 
   // ── 内置分类表不漂移（事实源是 data/ledger.ts 的 DEFAULT_CATEGORIES）──
   const ledgerSrc = readOpt('data/ledger.ts');
@@ -443,6 +526,17 @@ if (cloudText) {
 /* ───────────────────────── 3. SyncConflictHint 静态断言 ───────────────────────── */
 
 const compSrc = readOpt('components/SyncConflictHint/index.tsx');
+const cloudSrc = readOpt('services/cloudSync.ts');
+
+t('★② cloudSync 键级冲突落 localSnapshot（大值不再被当成「已删除」）',
+  /localSnapshot:\s*snapshotConflictValue\(localValue,/.test(cloudSrc) &&
+    /maxSerializedChars:\s*KEY_CONFLICT_SNAPSHOT_MAX/.test(cloudSrc),
+  '未见 localSnapshot');
+t('★② cloudSync 读取旧冲突记录时补齐快照状态（不把 undefined 直接当删除）',
+  /function healConflictRecord\(/.test(cloudSrc) && /\.map\(healConflictRecord\)/.test(cloudSrc),
+  '未见 healConflictRecord');
+t('★② cloudSync 区分「存储存在但解析失败」（unreadable）',
+  /unreadable:\s*!!localRaw && localValue === undefined/.test(cloudSrc), '未见 unreadable 判定');
 
 t('③ SyncConflictHint 用 describeConflictItem 取条目摘要',
   /describeConflictItem\(/.test(compSrc), '组件未取摘要');
@@ -469,6 +563,16 @@ t('③ 摘要行也各自带 aria-label（读屏念得出本机/云端各是什�
   /aria-label=\{localText\}/.test(compSrc) && /aria-label=\{remoteText\}/.test(compSrc), '摘要行缺 aria-label');
 t('③ 摘要行单行截断（320px 下不溢出）',
   /styles\.itemSummary/.test(compSrc), '未见 itemSummary');
+t('★③ 组件按快照状态降级（too-large / unsupported / unreadable / unknown）',
+  ["'too-large'", "'unsupported'", "'unreadable'", "'unknown'"].every((s) => compSrc.includes(s)),
+  '未见状态分支');
+t('★③ 组件用 syncKeyLabel 兜底：缺词时不显示内部 i18n key',
+  /syncKeyLabel\(key\)/.test(compSrc) && compSrc.includes('syncConflict.item.unknownKey'),
+  '未见 syncKeyLabel 兜底');
+t('★③ 组件显示结构/体积/修改时间（列表、对象、改于）',
+  ['syncConflict.item.kindList', 'syncConflict.item.kindObject', 'syncConflict.item.changedLocal', 'syncConflict.item.changedRemote'].every((s) =>
+    compSrc.includes(s)
+  ), '未见结构/体积/时间文案');
 
 // SCSS：摘要必须能截断（overflow hidden + ellipsis + nowrap），否则 320px 下会横向溢出
 const scssSrc = readOpt('components/SyncConflictHint/index.module.scss');
@@ -481,6 +585,14 @@ t('★③ 摘要样式带 overflow:hidden + text-overflow:ellipsis + white-space
     /text-overflow:\s*ellipsis/.test(summaryBlock) &&
     /white-space:\s*nowrap/.test(summaryBlock),
   summaryBlock.replace(/\s+/g, ' ').trim());
+
+// 时间行：独立于单行摘要，允许换行 —— 否则「什么时候改的」会被省略号吃掉
+t('★③ 时间行有独立样式（不挤进单行摘要）',
+  /styles\.itemMeta/.test(compSrc) && /\.itemMeta\s*\{/.test(scssSrc), '未见 itemMeta');
+t('③ 时间行允许换行（不被单行截断）',
+  !/\.itemMeta\s*\{[^}]*white-space:\s*nowrap/.test(scssSrc), 'itemMeta 仍 nowrap');
+t('★③ 时间片段整体换行（日期与时间不会被拆到两行）',
+  /\.itemMetaPart\s*\{[^}]*white-space:\s*nowrap/.test(scssSrc), 'itemMetaPart 未 nowrap');
 
 // 旧的整键渲染（按 key 渲染单条、只显示键级标签）必须已经不在了
 t('★③ 冲突列表不再退回「按 key 渲染一条」（同键多条会撞 React key）',
@@ -522,6 +634,19 @@ if (zhDict && enDict) {
     'syncConflict.item.localMissing',
     'syncConflict.item.remoteMissing',
     'syncConflict.item.unknown',
+    'syncConflict.item.unsupported',
+    'syncConflict.item.unreadable',
+    'syncConflict.item.tooLarge',
+    'syncConflict.item.content',
+    'syncConflict.item.kindList',
+    'syncConflict.item.kindObject',
+    'syncConflict.item.kindText',
+    'syncConflict.item.kindNumber',
+    'syncConflict.item.kindBoolean',
+    'syncConflict.item.kindEmpty',
+    'syncConflict.item.changedLocal',
+    'syncConflict.item.changedRemote',
+    'syncConflict.item.unknownKey',
     'syncConflict.item.aria'
   ];
   for (const k of NEW_KEYS) {
@@ -534,6 +659,20 @@ if (zhDict && enDict) {
   t('④ sync.key.<键> 仍作为分组标题保留（可读键名齐全）',
     typeof zhDict['sync.key.ledgerEntries'] === 'string' &&
       typeof enDict['sync.key.ledgerEntries'] === 'string', '');
+  t('★④ 退役键 briefingChatLog 仍有中英可读标签（旧冲突记录不露内部键名）',
+    typeof zhDict['sync.key.briefingChatLog'] === 'string' &&
+      zhDict['sync.key.briefingChatLog'].length > 0 &&
+      !zhDict['sync.key.briefingChatLog'].includes('sync.key.') &&
+      typeof enDict['sync.key.briefingChatLog'] === 'string' &&
+      enDict['sync.key.briefingChatLog'].length > 0 &&
+      !enDict['sync.key.briefingChatLog'].includes('sync.key.'),
+    `zh=${zhDict['sync.key.briefingChatLog'] || '-'} en=${enDict['sync.key.briefingChatLog'] || '-'}`);
+  t('★④ 三种降级文案互不相同（值太大 / 类型不支持 / 解析失败）',
+    new Set([
+      zhDict['syncConflict.item.tooLarge'],
+      zhDict['syncConflict.item.unsupported'],
+      zhDict['syncConflict.item.unreadable']
+    ]).size === 3, '');
   t('④ 模块分组文案仍保留（中英齐全）',
     ['plan', 'ledger', 'shopping', 'library', 'learn', 'settings'].every(
       (g) => typeof zhDict[`syncConflict.group.${g}`] === 'string' && typeof enDict[`syncConflict.group.${g}`] === 'string'

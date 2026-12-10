@@ -1863,7 +1863,22 @@ const zh = {
   'syncConflict.item.remote': '云端：{v}',
   'syncConflict.item.localMissing': '本机：已删除',
   'syncConflict.item.remoteMissing': '云端：已删除',
-  'syncConflict.item.unknown': '内容无法读取',
+  // 2026-12-09：解析不出来时不能只剩一句「内容无法读取」，按状态给可区分降级。
+  // unknown 只用于**老版本冲突记录**（没有落盘状态），不等于已删除。
+  'syncConflict.item.unknown': '旧记录未保存摘要',
+  'syncConflict.item.unsupported': '类型不支持',
+  'syncConflict.item.unreadable': '解析失败，无法读取',
+  'syncConflict.item.tooLarge': '{what} · {size}（过大）',
+  'syncConflict.item.content': '内容',
+  'syncConflict.item.kindList': '列表 · {n} 项',
+  'syncConflict.item.kindObject': '对象 · {n} 字段',
+  'syncConflict.item.kindText': '文本 · {n} 字',
+  'syncConflict.item.kindNumber': '数字',
+  'syncConflict.item.kindBoolean': '开关值',
+  'syncConflict.item.kindEmpty': '空值',
+  'syncConflict.item.changedLocal': '本机改于 {t}',
+  'syncConflict.item.changedRemote': '云端改于 {t}',
+  'syncConflict.item.unknownKey': '其他同步数据',
   'syncConflict.item.aria': '冲突条目：{local}；{remote}',
   'syncConflict.clockSkewTitle': '设备时间与服务端不一致',
   'syncConflict.clockSkewDesc': '本机时间与服务端相差约 {n} 分钟，「谁更新」的判断不可靠：同期数据冲突已改为由你逐条选择，不会再静默覆盖。',
@@ -1887,8 +1902,9 @@ const zh = {
   'syncConflict.disabledRetry': '重试同步',
   'syncConflict.disabledRetryOk': '已重新开始同步',
   'syncConflict.disabledRetryFail': '仍无法连接云端，请稍后再试',
-  // 21 个 SYNC_KEYS 的可读名（冲突提示逐条列出）；新增同步键时必须同步补这里，
-  // 否则列表里会露出 storageKey 原文。
+  // 实际同步键全集的可读名（SYNC_KEYS ∪ LEGACY_SYNC_KEYS，冲突提示逐条列出）；
+  // 新增同步键时必须同步补这里，否则列表里会露出 storageKey 原文。
+  // 退役键也不能删标签：持久化冲突记录里可能还有它的旧条目（门禁 verify:sync 查全集）。
   'sync.key.shoppingList': '购物清单',
   'sync.key.dailyPlanStore': '日程与待办',
   'sync.key.browseHistory': '浏览历史',
@@ -1938,6 +1954,9 @@ const zh = {
   //   （门禁 verify:sync 的 B3 组「每个 SYNC_KEYS 键都要有中英可读标签」当时是红的）。
   'sync.key.questionBank': '题库',
   'sync.key.questionBankProgress': '题库答题记录',
+  // 2026-12-09：已从 SYNC_KEYS 退役、但仍可能留在持久化冲突记录里的键。
+  // 不能因为删键就删标签 —— 旧记录会显示 `sync.key.briefingChatLog` 这种内部标识。
+  'sync.key.briefingChatLog': '旧版对话记录',
   'common.cancel': '取消',
   'common.delete': '删除',
   'library.removeFavTitle': '删除收藏',

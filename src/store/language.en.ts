@@ -1778,7 +1778,23 @@ export const en: Record<LangKey, string> = {
   'syncConflict.item.remote': 'Cloud: {v}',
   'syncConflict.item.localMissing': 'This device: deleted',
   'syncConflict.item.remoteMissing': 'Cloud: deleted',
-  'syncConflict.item.unknown': 'Content unavailable',
+  // 2026-12-09: degrade with a reason (too large / unsupported / parse failure)
+  // instead of a single "Content unavailable". `unknown` only means an older
+  // conflict record had no snapshot metadata — it is NOT "deleted".
+  'syncConflict.item.unknown': 'No summary in older record',
+  'syncConflict.item.unsupported': 'Unsupported type',
+  'syncConflict.item.unreadable': 'Parse failed — unreadable',
+  'syncConflict.item.tooLarge': '{what} · {size} (too large)',
+  'syncConflict.item.content': 'Content',
+  'syncConflict.item.kindList': 'List · {n} items',
+  'syncConflict.item.kindObject': 'Object · {n} fields',
+  'syncConflict.item.kindText': 'Text · {n} chars',
+  'syncConflict.item.kindNumber': 'Number',
+  'syncConflict.item.kindBoolean': 'On/off value',
+  'syncConflict.item.kindEmpty': 'Empty',
+  'syncConflict.item.changedLocal': 'This device updated {t}',
+  'syncConflict.item.changedRemote': 'Cloud updated {t}',
+  'syncConflict.item.unknownKey': 'Other synced data',
   'syncConflict.item.aria': 'Conflicting entry: {local}; {remote}',
   'syncConflict.clockSkewTitle': 'Device clock differs from server',
   'syncConflict.clockSkewDesc': 'Your clock is about {n} minutes off, so the newer-wins rule is unreliable: conflicting entries now wait for your choice instead of being silently overwritten.',
@@ -1802,8 +1818,10 @@ export const en: Record<LangKey, string> = {
   'syncConflict.disabledRetry': 'Retry sync',
   'syncConflict.disabledRetryOk': 'Sync restarted',
   'syncConflict.disabledRetryFail': 'Cloud still unreachable, please try later',
-  // Readable names for the 21 SYNC_KEYS (listed per item in the conflict notice). When adding
-  // a new sync key, add its label here too — otherwise the raw storageKey leaks into the UI.
+  // Readable names for the full set of synced keys (SYNC_KEYS ∪ LEGACY_SYNC_KEYS,
+  // listed per item in the conflict notice). Add a label for every new sync key —
+  // otherwise the raw storageKey leaks into the UI. Never delete a retired key's
+  // label either: persisted conflict records may still contain it (verify:sync checks the full set).
   'sync.key.shoppingList': 'Shopping list',
   'sync.key.dailyPlanStore': 'Schedule & to-dos',
   'sync.key.browseHistory': 'Browse history',
@@ -1851,6 +1869,9 @@ export const en: Record<LangKey, string> = {
   //   labels ⇒ the sync conflict list showed the raw storage key.
   'sync.key.questionBank': 'Question bank',
   'sync.key.questionBankProgress': 'Question bank progress',
+  // 2026-12-09: retired from SYNC_KEYS but may still exist in a persisted
+  // conflict record — keep the label so the raw i18n key never reaches the UI.
+  'sync.key.briefingChatLog': 'Legacy chat log',
   'common.cancel': 'Cancel',
   'common.delete': 'Delete',
   'library.removeFavTitle': 'Delete saved item',

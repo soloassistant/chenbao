@@ -24,7 +24,7 @@ import Taro from '@tarojs/taro';
 import { getSession, onAuthStateChange } from './cloudAuth';
 import { kvDeleteKeys, kvGetAll, kvGetVersions, kvSetMany } from './cloudDb';
 import type { KvRow, KvVersion } from './cloudDb';
-import { classifyPullWithSkew, estimateClockSkew, isClockSkewed, mergeConflicts, withoutConflicts, withoutResolvedConflicts, valueHash, type ClockSample, type SyncConflict, type SyncConflictTarget } from '../utils/syncConflict';
+import { classifyPullWithSkew, estimateClockSkew, isClockSkewed, mergeConflicts, snapshotConflictValue, withoutConflicts, withoutResolvedConflicts, valueHash, type ClockSample, type SyncConflict, type SyncConflictTarget } from '../utils/syncConflict';
 import {
   SYNC_MERGE_SPECS,
   applyItemOverride,
@@ -120,6 +120,22 @@ export const SYNC_KEYS = [
   //   questionBankProgress 两条 DEVICE_ONLY_KEYS，并加进 CROSS_DEVICE_KEYS。
   'questionBank',          // 题库本地仓储（题目有稳定 id 与 updatedAt ⇒ 走条目级合并）
   'questionBankProgress'   // 题库答题记录 / 错题本（累计计数 ⇒ 计数型字段取大，不是 LWW）
+] as const;
+
+/**
+ * 已从 SYNC_KEYS 移除、但**仍可能出现在持久化冲突记录里**的键（2026-12-09）。
+ *
+ * 为什么要单列：冲突记录持久化在 `cloud-sync-conflict`，旧版本留下的条目不会因为
+ * 删键而消失；而 `t('sync.key.<键>')` 缺词时会**原样返回内部键名**，
+ * 用户看到的就是 `sync.key.briefingChatLog` 这种串（2026-12-09 截图即此）。
+ * 标签门禁 verify:sync 按「SYNC_KEYS ∪ LEGACY_SYNC_KEYS」断言全集，
+ * 下一个新增键或下一个退役键都必须有中英可读名。
+ *
+ * 事实依据：`git log -S` 扫过 cloudSync.ts 全部 36 个历史版本，被移除的同步键只有
+ * `briefingChatLog`（2026-11-22 死键清理，PRD.md 第 12 节第 15 条）。
+ */
+export const LEGACY_SYNC_KEYS = [
+  'briefingChatLog'
 ] as const;
 
 /**
@@ -253,12 +269,15 @@ function isSyncEmptyValue(key: string, v: unknown): boolean {
 const KEY_CONFLICT_SNAPSHOT_MAX = 1024;
 
 /**
- * 键级冲突的「本机那一份」快照（可能返回 undefined = 不存）。
- * 标量（城市、语言…）总是值得存的 —— 它小，而且正是用户要看的差异；
- * 对象/数组只在小体积时存。
+ * 键级冲突的「本机那一份」快照（返回 undefined = 不存值，只留 ConflictSideSnapshot）。
+ *
+ * ⚠️ 返回 undefined **不代表本机没有这个键**：键级冲突的判定前提就是本机有值
+ * （classifyPull 见 utils/syncConflict.ts 的矩阵）。调用方必须同时写入
+ * `localSnapshot`（state='too-large'），否则渲染层会把「快照没存」误报成「已删除」。
  */
 function smallSnapshot(v: unknown): unknown {
-  if (v === undefined || v === null) return undefined;
+  if (v === undefined) return undefined;
+  if (v === null) return null;
   if (typeof v !== 'object') return v;
   try {
     const s = JSON.stringify(v);
@@ -907,14 +926,51 @@ function writeConfirm(confirm: Record<string, string>) {
 let conflictCache: SyncConflict[] = readConflictsFromStorage();
 const conflictListeners = new Set<(list: SyncConflict[]) => void>();
 
+/**
+ * 老版本冲突记录的展示信息补齐（2026-12-09）。
+ *
+ * 旧版本只存 `localValue`，大值又被 smallSnapshot 丢掉 ⇒ 读回来只有 undefined，
+ * 渲染层于是显示「本机：已删除」——但键级冲突的判定前提就是本机有值，这个结论是假的。
+ * 这里用**当前**本机存储判方向：有原始串且能解析 ⇒ 至少给出形状/体积；
+ * 原始串解析失败 ⇒ unreadable；确实没有 ⇒ missing。
+ *
+ * ⚠️ 只补展示字段，不改裁决语义：
+ *   「保留本机」仍以当前存储为准（resolveSyncConflicts 不读 localValue），
+ *   「采用云端」仍用 remoteValue / 重新拉取的最新值。
+ */
+function healConflictRecord(c: SyncConflict): SyncConflict {
+  const next: SyncConflict = { ...c };
+  if (!next.localSnapshot) {
+    if (next.localValue !== undefined) {
+      next.localSnapshot = snapshotConflictValue(next.localValue);
+    } else if (!next.itemId) {
+      const localRaw = rawGet(next.key);
+      const localValue = localRaw ? taroUnwrap(localRaw) : undefined;
+      next.localSnapshot = snapshotConflictValue(localValue, {
+        maxSerializedChars: KEY_CONFLICT_SNAPSHOT_MAX,
+        unreadable: !!localRaw && localValue === undefined
+      });
+      // 小值顺手补回快照：卡片能直接显示摘要；大值只留形状/体积，不再说「已删除」
+      if (next.localSnapshot.state === 'present') next.localValue = smallSnapshot(localValue);
+    } else {
+      // 条目级旧记录缺 localValue：没有可展示的条目，但不能猜成「已删除」
+      next.localSnapshot = { state: 'unknown' };
+    }
+  }
+  if (!next.remoteSnapshot) next.remoteSnapshot = snapshotConflictValue(next.remoteValue);
+  return next;
+}
+
 function readConflictsFromStorage(): SyncConflict[] {
   const raw = rawGetJSON<unknown>(CONFLICT_KEY, []);
   if (!Array.isArray(raw)) return [];
   // 形状校验：只认带 string key 的条目，脏数据整条丢弃（冲突提示丢了可以再检测，不可信数据不能留）
-  return raw.filter(
-    (c): c is SyncConflict =>
-      !!c && typeof c === 'object' && typeof (c as { key?: unknown }).key === 'string'
-  );
+  return raw
+    .filter(
+      (c): c is SyncConflict =>
+        !!c && typeof c === 'object' && typeof (c as { key?: unknown }).key === 'string'
+    )
+    .map(healConflictRecord);
 }
 function writeConflicts(list: SyncConflict[]) {
   rawSet(CONFLICT_KEY, JSON.stringify(list));
@@ -1319,8 +1375,11 @@ function applyItemMerge(
     itemId: c.itemId,
     remoteTs,
     remoteValue: c.remote,
+    // 条目级两侧都是真实条目（mergePair 只在两边都有时判冲突）⇒ 快照可直接取
+    remoteSnapshot: snapshotConflictValue(c.remote),
     localTs: Number(meta[key]) || 0,
     localValue: c.local,
+    localSnapshot: snapshotConflictValue(c.local),
     at: Date.now()
   }));
   const changed = !deepEqual(merged, localValue);
@@ -1415,7 +1474,13 @@ function applyItemMerge(
           key: base,
           remoteTs,
           remoteValue: placeholder,
+          remoteSnapshot: snapshotConflictValue(placeholder),
           localTs: metaTs,
+          localValue: smallSnapshot(localValue),
+          localSnapshot: snapshotConflictValue(localValue, {
+            maxSerializedChars: KEY_CONFLICT_SNAPSHOT_MAX,
+            unreadable: !!localRaw && localValue === undefined
+          }),
           at: Date.now()
         });
         continue;
@@ -1470,13 +1535,19 @@ function applyItemMerge(
         key: row.key,
         remoteTs,
         remoteValue: row.value,
+        remoteSnapshot: snapshotConflictValue(row.value),
         localTs: metaTs,
         // 2026-11-29（G15）：键级冲突也要带**本机那一份**的快照 ——
         // 冲突卡要能同时显示「本机这条」与「云端这条」的摘要；
         // 之前只存了云端那份 ⇒ 用户只能看到一半信息。
         // ⚠️ 但只存**小值**：冲突记录持久化在 localStorage，把整个键抄一份会让记录翻倍
         // （ai-memory 这类键能到几百 KB）⇒ 大值退回按键名展示（见 smallSnapshot）。
+        // 2026-12-09：同时落 localSnapshot —— 否则「快照没存」会被渲染层误报成「已删除」。
         localValue: smallSnapshot(localValue),
+        localSnapshot: snapshotConflictValue(localValue, {
+          maxSerializedChars: KEY_CONFLICT_SNAPSHOT_MAX,
+          unreadable: !!localRaw && localValue === undefined
+        }),
         at: Date.now()
       });
       continue;

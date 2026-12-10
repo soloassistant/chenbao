@@ -6,7 +6,8 @@
  *  B. 接线（读源码 + 编译真实 i18n 字典）：
  *     - cloudSync 用上 classifyPull、pushNow 落确认哈希、collectLocal 跳过未裁决键、导出裁决函数；
  *     - 组件订阅冲突并调用裁决；mine 页挂载组件；
- *     - SYNC_KEYS 的 21 个键在中英文案里都有可读标签（防 storageKey 裸奔）。
+ *     - SYNC_KEYS ∪ LEGACY_SYNC_KEYS（**实际同步键全集**，含已退役但仍可能留在
+ *       持久化冲突记录里的键）在中英文案里都有可读标签（防 storageKey / i18n key 裸奔）。
  *
  * 运行：node .tools/verify-sync-conflict.mjs
  * 退出码 0 = 全 PASS；1 = 有 FAIL。
@@ -127,7 +128,7 @@ t('组件展示时钟偏差提示并可清除（G12）',
   compSrc.includes('syncConflict.clockSkewTitle'), 'clock skew notice');
 t('mine 页挂载组件', read('src/pages/mine/index.tsx').includes('import SyncConflictHint') && read('src/pages/mine/index.tsx').includes('<SyncConflictHint />'), 'mine page');
 
-// ---- B3. i18n：SYNC_KEYS 每个键都要有中英可读标签 ----
+// ---- B3. i18n：实际同步键全集（SYNC_KEYS ∪ LEGACY_SYNC_KEYS）都要有中英可读标签 ----
 let dictData = null;
 try {
   dictData = await buildOne(path.join(HERE, 'verify-sync-conflict-dict-entry.ts'), {
@@ -141,31 +142,59 @@ try {
 if (dictData) {
   const zh = dictData.zh;
   const en = dictData.en;
-  // SYNC_KEYS 从 cloudSync.ts 源码提取（Node 侧 fs 读，别塞进浏览器包）
+  // 键表从 cloudSync.ts 源码提取（Node 侧 fs 读，别塞进浏览器包）。
+  // 2026-12-09：从「当前 SYNC_KEYS」升级为「实际同步键全集」——
+  //   冲突记录持久化在 localStorage，旧版本留下的键（如 briefingChatLog）不会随删键消失；
+  //   只查当前键的话，下一个新增键 / 下一个退役键仍会漏。
   const syncSrc0 = read('src/services/cloudSync.ts');
-  const block = syncSrc0.slice(
-    syncSrc0.indexOf('const SYNC_KEYS = ['),
-    syncSrc0.indexOf('] as const;') + 1
-  );
-  const syncKeys = Array.from(block.matchAll(/^\s*'([^']+)'/gm)).map((m) => m[1]);
+  const extractKeyBlock = (src, marker) => {
+    const start = src.indexOf(marker);
+    if (start < 0) return [];
+    const end = src.indexOf('] as const;', start);
+    if (end < 0) return [];
+    return Array.from(src.slice(start, end).matchAll(/^\s*'([^']+)'/gm)).map((m) => m[1]);
+  };
+  const syncKeys = extractKeyBlock(syncSrc0, 'export const SYNC_KEYS = [');
+  const legacyKeys = extractKeyBlock(syncSrc0, 'export const LEGACY_SYNC_KEYS = [');
+  t('SYNC_KEYS 提取完整（不是空表 / 截断）', syncKeys.length >= 40, `n=${syncKeys.length}`);
+  t('LEGACY_SYNC_KEYS 覆盖已退役键 briefingChatLog',
+    legacyKeys.includes('briefingChatLog'), legacyKeys.join(',') || '(空)');
+  const allKeys = Array.from(new Set([...syncKeys, ...legacyKeys]));
+  t('标签门禁覆盖实际同步键全集（当前键 + 退役键，去重后无遗漏）',
+    allKeys.length === syncKeys.length + legacyKeys.length,
+    `cur=${syncKeys.length} legacy=${legacyKeys.length} all=${allKeys.length}`);
+
   const uiKeys = ['title', 'desc', 'keepLocal', 'takeRemote', 'toastLocal', 'toastRemote', 'failed'];
   for (const k of uiKeys) {
     const key = `syncConflict.${k}`;
     t(`i18n 双语存在：${key}`, typeof zh[key] === 'string' && zh[key].length > 0 && typeof en[key] === 'string' && en[key].length > 0, `${zh[key] || '-'}`);
     t(`i18n 中英不重复：${key}`, zh[key] !== en[key], '');
   }
-  let missing = 0;
-  for (const sk of syncKeys) {
+  const missingLabels = [];
+  for (const sk of allKeys) {
     const key = `sync.key.${sk}`;
-    const okZh = typeof zh[key] === 'string' && zh[key].length > 0 && zh[key] !== sk;
-    const okEn = typeof en[key] === 'string' && en[key].length > 0 && en[key] !== sk;
+    const okZh = typeof zh[key] === 'string' && zh[key].length > 0 && zh[key] !== sk && !zh[key].includes('sync.key.');
+    const okEn = typeof en[key] === 'string' && en[key].length > 0 && en[key] !== sk && !en[key].includes('sync.key.');
     if (!okZh || !okEn) {
-      missing++;
+      missingLabels.push(key);
       t(`i18n 标签缺失：${key}`, false, `zh=${zh[key] || '-'} en=${en[key] || '-'}`);
     }
   }
-  if (missing === 0) t(`i18n：${syncKeys.length} 个同步键标签齐全（中英）`, true, `${syncKeys.length} keys`);
-  else t(`i18n：同步键标签有 ${missing} 个缺失`, false, `${missing} missing`);
+  if (missingLabels.length === 0) {
+    t(`i18n：${allKeys.length} 个实际同步键标签齐全（中英，含 ${legacyKeys.length} 个退役键）`,
+      true, `${syncKeys.length} current + ${legacyKeys.length} legacy`);
+  } else {
+    t(`i18n：实际同步键标签有 ${missingLabels.length} 个缺失`, false, `${missingLabels.length} missing`);
+  }
+  // 反向：词典里不能留下不属于全集的 sync.key.* 孤儿标签（否则删键后标签还在，掩盖真实缺口）
+  const keyPrefix = 'sync.key.';
+  const allSet = new Set(allKeys);
+  const orphans = Object.keys(zh)
+    .filter((k) => k.startsWith(keyPrefix))
+    .map((k) => k.slice(keyPrefix.length))
+    .filter((k) => !allSet.has(k));
+  t('词典里的 sync.key.* 都属于实际同步键全集（没有孤儿标签）',
+    orphans.length === 0, orphans.join(','));
 }
 
 const failed = cases.filter((c) => !c.ok);

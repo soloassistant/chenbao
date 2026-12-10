@@ -69,6 +69,22 @@
   white-space: nowrap;
 }
 
+// 修改时间行（2026-12-09）：键级冲突才有。允许换行 ——
+// 它比摘要次要，但不能因为单行截断把「什么时候改的」吃掉（那正是本次要补的信息）。
+// 每个「本机改于 … / 云端改于 …」是独立 nowrap 片段：换行只发生在片段之间，
+// 不会把「12-09」和「21:20」拆到两行。
+.itemMeta {
+  display: block;
+  margin-top: 2rpx;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  line-height: $line-height-normal;
+}
+
+.itemMetaPart {
+  white-space: nowrap;
+}
+
 // 同步键分组的标题（sync.key.<键>）：模块分组下面再按键分组，一眼看出是哪个功能在冲突
 .keyTitle {
   display: block;

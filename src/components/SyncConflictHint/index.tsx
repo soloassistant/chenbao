@@ -21,8 +21,8 @@ import {
   import type { SyncClockSkewNotice, SyncDisabledState, SyncOwnerNotice, SyncSizeNotice } from '@/services/cloudSync';
 import { useT } from '@/store/language';
 import type { LangKey } from '@/store/language';
-import { describeConflictItem } from '@/utils/syncConflict';
-import type { SyncConflict } from '@/utils/syncConflict';
+import { describeConflictItem, formatConflictBytes, formatConflictTime } from '@/utils/syncConflict';
+import type { ConflictSideDescription, SyncConflict } from '@/utils/syncConflict';
 import { LEDGER_KEYS } from '@/data/ledger';
 import styles from './index.module.scss';
 
@@ -96,6 +96,80 @@ function SyncConflictHint() {
   if (conflicts.length === 0 && !ownerNotice && !sizeNotice && !disabledState.disabled && !clockSkew) return null;
 
   const categoryNames = readCategoryNames();
+
+  /** 同步键 → 可读标签（2026-12-09）。
+   *  缺词时 t() 会**原样返回 i18n key**（`sync.key.briefingChatLog`），
+   *  用户看到的就是一串内部标识 ⇒ 这里做最后一道兜底，绝不把内部键名当标题。
+   *  门禁 verify:sync 负责保证 SYNC_KEYS ∪ LEGACY_SYNC_KEYS 全集都有中英标签。 */
+  const syncKeyLabel = (key: string): string => {
+    const labelKey = `sync.key.${key}` as LangKey;
+    const label = t(labelKey);
+    return !label || label === labelKey ? t('syncConflict.item.unknownKey') : label;
+  };
+
+  /** 结构类文案（列表/对象/文本…）：全部走词典，英文界面不出现中文兜底。 */
+  const shapeOf = (side: ConflictSideDescription): string => {
+    const n = String(side.count ?? 0);
+    switch (side.kind) {
+      case 'list':
+        return t('syncConflict.item.kindList', { n });
+      case 'object':
+        return t('syncConflict.item.kindObject', { n });
+      case 'text':
+        return t('syncConflict.item.kindText', { n });
+      case 'number':
+        return t('syncConflict.item.kindNumber');
+      case 'boolean':
+        return t('syncConflict.item.kindBoolean');
+      case 'empty':
+        return t('syncConflict.item.kindEmpty');
+      default:
+        return '';
+    }
+  };
+
+  /**
+   * 一侧的完整显示文案（2026-12-09）。
+   * 关键：`missing` 只在**确实没有**时出现；「快照没保存」走 too-large / unknown，
+   * 不能再被翻译成「已删除」（键级冲突的判定前提就是本机有值）。
+   * 「什么时候改的」放在条目下方的 itemMeta 行，避免把摘要挤出单行（320px 会截断时间）。
+   */
+  const sideText = (side: ConflictSideDescription, isLocal: boolean): string => {
+    if (side.state === 'missing') {
+      return t(isLocal ? 'syncConflict.item.localMissing' : 'syncConflict.item.remoteMissing');
+    }
+    const shape = shapeOf(side);
+    const size = formatConflictBytes(side.bytes);
+    let value: string;
+    if (side.state === 'too-large') {
+      value = t('syncConflict.item.tooLarge', {
+        what: shape || t('syncConflict.item.content'),
+        size: size || '—'
+      });
+    } else if (side.state === 'unsupported') {
+      value = t('syncConflict.item.unsupported');
+    } else if (side.state === 'unreadable') {
+      value = t('syncConflict.item.unreadable');
+    } else if (side.state === 'unknown') {
+      // 老版本记录：形状/体积若能从当前存储补出来就一起显示，但如实说「摘要未保存」
+      value = [shape, size, t('syncConflict.item.unknown')].filter(Boolean).join(' · ');
+    } else {
+      // present：有内容摘要就用摘要；列表/对象/长文本用「形状 + 体积」
+      value = side.text || [shape, size].filter(Boolean).join(' · ') || t('syncConflict.item.unknown');
+    }
+    return t(isLocal ? 'syncConflict.item.local' : 'syncConflict.item.remote', { v: value });
+  };
+
+  /** 键级冲突的修改时间（本机 / 云端各一条；条目级时间来自各自摘要，不重复展示）。 */
+  const timePartsOf = (desc: ReturnType<typeof describeConflictItem>): { local: string; remote: string } => {
+    if (desc.itemLevel) return { local: '', remote: '' };
+    const local = formatConflictTime(desc.localSide.updatedAt);
+    const remote = formatConflictTime(desc.remoteSide.updatedAt);
+    return {
+      local: local ? t('syncConflict.item.changedLocal', { t: local }) : '',
+      remote: remote ? t('syncConflict.item.changedRemote', { t: remote }) : ''
+    };
+  };
 
   /**
    * 裁决**一条**冲突。
@@ -214,7 +288,7 @@ function SyncConflictHint() {
           ).map(([key, items]) => (
             <View key={key}>
               <Text className={styles.keyTitle}>
-                {t(`sync.key.${key}` as LangKey)} · {t('syncConflict.itemCount', { n: String(items.length) })}
+                {syncKeyLabel(key)} · {t('syncConflict.itemCount', { n: String(items.length) })}
               </Text>
               {items.map((c) => {
                 // 逐条裁决：闭包把「**这一条**的 itemId」绑进去 ⇒ 按钮只传键与选择，
@@ -223,20 +297,36 @@ function SyncConflictHint() {
                   resolveConflict(targetKey, choice, c.itemId);
                 // 摘要：记账给「金额+分类+日期」，收藏/日程给「标题(+时间)」；
                 // 只含标识性字段，**不含备注/正文原文**（见 describeConflictItem）。
-                const desc = describeConflictItem(c.key, c.itemId, c.localValue, c.remoteValue, { categoryNames });
-                const localText = desc.localMissing
-                  ? t('syncConflict.item.localMissing')
-                  : t('syncConflict.item.local', { v: desc.local || t('syncConflict.item.unknown') });
-                const remoteText = desc.remoteMissing
-                  ? t('syncConflict.item.remoteMissing')
-                  : t('syncConflict.item.remote', { v: desc.remote || t('syncConflict.item.unknown') });
+                // 解析不出来时按 side.state 给可区分降级（值太大/类型不支持/解析失败），
+                // 并把键级冲突的形状、体积、修改时间一并带上。
+                const desc = describeConflictItem(c.key, c.itemId, c.localValue, c.remoteValue, {
+                  categoryNames,
+                  localSnapshot: c.localSnapshot,
+                  remoteSnapshot: c.remoteSnapshot,
+                  localTs: c.localTs,
+                  remoteTs: c.remoteTs
+                });
+                const localText = sideText(desc.localSide, true);
+                const remoteText = sideText(desc.remoteSide, false);
+                const timeParts = timePartsOf(desc);
+                const timeLine = [timeParts.local, timeParts.remote].filter(Boolean).join(' · ');
                 // 无障碍名必须**含摘要**：只念「保留本机/采用云端」，读屏用户不知道在裁决哪一条。
-                const aria = t('syncConflict.item.aria', { local: localText, remote: remoteText });
+                const aria = t('syncConflict.item.aria', {
+                  local: timeLine ? `${localText}（${timeLine}）` : localText,
+                  remote: remoteText
+                });
                 return (
                   <View className={styles.item} key={`${c.key}#${c.itemId ?? ''}`} aria-label={aria}>
                     <View className={styles.itemBody}>
                       <Text className={styles.itemSummary} aria-label={localText}>{localText}</Text>
                       <Text className={styles.itemSummary} aria-label={remoteText}>{remoteText}</Text>
+                      {timeLine && (
+                        <Text className={styles.itemMeta}>
+                          {timeParts.local && <Text className={styles.itemMetaPart}>{timeParts.local}</Text>}
+                          {timeParts.local && timeParts.remote && <Text className={styles.itemMetaPart}> · </Text>}
+                          {timeParts.remote && <Text className={styles.itemMetaPart}>{timeParts.remote}</Text>}
+                        </Text>
+                      )}
                     </View>
                     <View className={styles.itemActions}>
                       {/* 用 Text 而非 Button：flex 行内的 Button 受 taro-button-core 默认 width:100%
