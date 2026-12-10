@@ -69,8 +69,12 @@ export default [
   {
     label: '抽取：不再识别表格单元合并碎片 ⇒ B11 必须红',
     file: '.tools/lib/caie-mc-extract.mjs',
-    from: '  return (options || []).some((o) => /[a-z]\\d{2,}/.test(String(o)) || /\\d{2,}[a-z]/.test(String(o)));',
-    to: '  return false;',
+    from:
+      '    if (/[a-z]\\d{2,}/.test(t)) return true;\n' +
+      '    if (/\\d{2,}[a-z]/.test(t)) return true;',
+    to:
+      '    if (false) return true;\n' +
+      '    if (false) return true;',
     cmd: 'node .tools/verify-caie-import.mjs'
   },
   {
@@ -114,14 +118,22 @@ export default [
   {
     label: '数据：把答案改成不在选项里的值 ⇒ C5 必须红',
     file: 'src/data/paperStructures.json',
+    // ⚠️ 答案文本必然与某个选项文本相同（答案就是选项之一）⇒ 只锚答案行会命中 2 次
+    //    （选项数组里也有它）⇒ 必须再带上 `"command"` / `"pageIndex"` 才唯一。
     from:
       '          "answer": [\r\n' +
-      '            "The reaction C(s) + CO2(g) \u2192 2CO(g) absorbs heat from its surroundings."\r\n' +
-      '          ],',
+      '            "The reaction C(s) + CO (g) \u2192 2CO(g) absorbs heat from its surroundings. 2"\r\n' +
+      '          ],\r\n' +
+      '          "command": "",\r\n' +
+      '          "pageIndex": 3\r\n' +
+      '        },',
     to:
       '          "answer": [\r\n' +
       '            "absorbs heat from its surroundings"\r\n' +
-      '          ],',
+      '          ],\r\n' +
+      '          "command": "",\r\n' +
+      '          "pageIndex": 3\r\n' +
+      '        },',
     cmd: 'node .tools/verify-caie-import.mjs'
   },
   {
@@ -143,14 +155,14 @@ export default [
     file: 'src/data/paperStructures.json',
     from:
       '        "status": "dual-verified",\r\n' +
-      '        "checkedAt": "2026-12-08",\r\n' +
+      '        "checkedAt": "2026-12-10",\r\n' +
       '        "headLength": 160,\r\n' +
-      '        "note": "\u9898\u9762\u7531\u4e24\u4e2a**\u4e0d\u540c host** \u7684 s26 PDF \u6587\u672c\u5c42\u62bd\u53d6\u540e\u9010\u9898\u6bd4\u5bf9\uff0832/32 \u9898\u5bf9\u4e0a\uff09\uff1b',
+      '        "note": "\u9898\u9762\u62bd\u81ea**\u8003\u8bd5\u5c40\u5b98\u65b9\u539f\u4ef6**\uff08www.cambridgeinternational.org\uff0c\u81ea\u6258\u7ba1\u526f\u672c sha256 \u4e0e paperBuiltin \u767b\u8bb0\u4e00\u81f4\uff09\uff1b\u4e0e dynamicpapers \u8f6c\u8f7d\u7248\uff08\u5b57\u8282\u4e0d\u540c \u21d2 \u72ec\u7acb\u6e90\uff09\u9010\u9898\u6bd4\u5bf9\u9898\u9762 31/31 \u9898\u4e00\u81f4\uff1b',
     to:
       '        "status": "single-source",\r\n' +
-      '        "checkedAt": "2026-12-08",\r\n' +
+      '        "checkedAt": "2026-12-10",\r\n' +
       '        "headLength": 160,\r\n' +
-      '        "note": "\u9898\u9762\u7531\u4e24\u4e2a**\u4e0d\u540c host** \u7684 s26 PDF \u6587\u672c\u5c42\u62bd\u53d6\u540e\u9010\u9898\u6bd4\u5bf9\uff0832/32 \u9898\u5bf9\u4e0a\uff09\uff1b',
+      '        "note": "\u9898\u9762\u62bd\u81ea**\u8003\u8bd5\u5c40\u5b98\u65b9\u539f\u4ef6**\uff08www.cambridgeinternational.org\uff0c\u81ea\u6258\u7ba1\u526f\u672c sha256 \u4e0e paperBuiltin \u767b\u8bb0\u4e00\u81f4\uff09\uff1b\u4e0e dynamicpapers \u8f6c\u8f7d\u7248\uff08\u5b57\u8282\u4e0d\u540c \u21d2 \u72ec\u7acb\u6e90\uff09\u9010\u9898\u6bd4\u5bf9\u9898\u9762 31/31 \u9898\u4e00\u81f4\uff1b',
     cmd: 'node .tools/verify-caie-import.mjs'
   },
   {

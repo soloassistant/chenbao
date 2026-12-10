@@ -95,16 +95,24 @@ export default [
   {
     label: '把一条缺口的卷号改成已入库的卷（缺口其实已经入库）⇒ E4 必须红',
     file: 'src/data/paperSourcePairs.json',
+    // ⚠️ 缺口条目与「发布方佐证」条目的字段形状一样（key/component/session/paper/role）
+    //    ⇒ 只锚前四个字段会命中 2 次；必须再带上缺口独有的 `"reason"` 行才唯一。
     from:
       '      "key": "0610_s24_21_qp",\n' +
       '      "component": "0610",\n' +
       '      "session": "s24",\n' +
-      '      "paper": "21",',
+      '      "paper": "21",\n' +
+      '      "role": "qp",\n' +
+      '      "subject": "\u751f\u7269",\n' +
+      '      "reason": "\u4e09\u4e2a host \u63d0\u4f9b\u7684\u6587\u4ef6\u5b57\u8282\u5b8c\u5168\u76f8\u540c\uff08sha256 3cf62648a2d3',
     to:
       '      "key": "0610_s24_21_qp",\n' +
       '      "component": "9702",\n' +
       '      "session": "s24",\n' +
-      '      "paper": "11",',
+      '      "paper": "11",\n' +
+      '      "role": "qp",\n' +
+      '      "subject": "\u751f\u7269",\n' +
+      '      "reason": "\u4e09\u4e2a host \u63d0\u4f9b\u7684\u6587\u4ef6\u5b57\u8282\u5b8c\u5168\u76f8\u540c\uff08sha256 3cf62648a2d3',
     cmd: 'node .tools/verify-paper-source-pairs.mjs'
   }
 ];
