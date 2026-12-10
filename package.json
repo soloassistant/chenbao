@@ -48,6 +48,7 @@
     "verify:watchlist-sync": "node .tools/verify-watchlist-sync.mjs",
     "verify:health-consent": "node .tools/verify-health-consent.mjs",
     "verify:sport-integrity": "node .tools/verify-sport-integrity.mjs",
+    "verify:sport-map": "node .tools/verify-sport-map.mjs",
     "verify:account": "node .tools/verify-account-isolation.mjs",
     "verify:sync-delete": "node .tools/verify-sync-delete.mjs",
     "verify:auth": "node .tools/verify-auth-wiring.js",
