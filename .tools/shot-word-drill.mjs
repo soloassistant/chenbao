@@ -234,10 +234,10 @@ async function startQuiz(cdp) {
 
 (async () => {
   let cdp;
-  const mode = ['--list', '--card', '--quiz', '--save-ok', '--fail-save', '--list-book', '--flow'].find((f) =>
+  const mode = ['--list', '--card', '--quiz', '--save-ok', '--fail-save', '--list-book', '--flow', '--due'].find((f) =>
     args.includes(f)
   );
-  if (!mode) throw new Error('缺少模式参数：--list / --card / --quiz / --save-ok / --fail-save / --list-book / --flow');
+  if (!mode) throw new Error('缺少模式参数：--list / --card / --quiz / --save-ok / --fail-save / --list-book / --flow / --due');
   try {
     await waitPort();
     const target = await newTarget('about:blank');
@@ -256,10 +256,38 @@ async function startQuiz(cdp) {
     const failSaveGuard = args.includes('--fail-save')
       ? `\n(() => { const s = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'learn-sm2-v1') throw new Error('forced write failure (--fail-save)'); return s.call(this, k, v); }; })();`
       : '';
+    // --due：种一个"今天到期"的词（bicycle），验证词表第三态「待复习」是按存储算出来的。
+    // 用 JSON.stringify 生成整段字面量，避免手写花括号层数出错（手写那份曾少一个括号，
+    // 注入脚本整体语法错误 ⇒ 登录桩没跑 ⇒ 页面停在登录页）。
+    const dueSeedValue = JSON.stringify({
+      data: {
+        v: 1,
+        rounds: 0,
+        dailyDate: '',
+        dailyNew: 0,
+        dailyReview: 0,
+        words: {
+          'w:bicycle': {
+            ef: 2.5,
+            intervalMin: 1440,
+            reps: 1,
+            lapses: 0,
+            dueAt: Date.now() - 86400000,
+            lastAt: Date.now() - 2 * 86400000,
+            lastQ: 5,
+            seen: 1
+          }
+        }
+      }
+    });
+    const seedDue = args.includes('--due')
+      ? `\ntry{localStorage.setItem('learn-sm2-v1', ${JSON.stringify(dueSeedValue)})}catch(e){}`
+      : '';
     await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
       source:
         stub +
         failSaveGuard +
+        seedDue +
         `\ntry{localStorage.setItem('privacy-consent', JSON.stringify({data:true}));` +
         `localStorage.setItem('onboarded-v2', JSON.stringify({data:true}));` +
         `localStorage.setItem('onboarded-v2:probe-user-0001', JSON.stringify({data:true}));}catch(e){}`
@@ -323,9 +351,20 @@ async function startQuiz(cdp) {
     const rows = await rowCount(cdp);
     const text0 = await bodyText(cdp);
     console.log(`LIST rows=${rows} hasUmbrella=${text0.includes('umbrella')} hasNew=${text0.includes('未学')}`);
-    if (rows < 20) throw new Error(`词表行数异常：${rows}`);
+    if (rows < 20) {
+      const dump = await bodyText(cdp);
+      console.log('DUMP>>>\n' + dump.slice(0, 400));
+      throw new Error(`词表行数异常：${rows}`);
+    }
     if (!text0.includes('umbrella')) throw new Error('词表里没有 umbrella');
     if (/欢迎|开始你的|Hi[，,]/.test(text0)) throw new Error('首屏仍有问候语');
+    if (mode === '--due') {
+      const dueRow = await rowTextOf(cdp, 'bicycle');
+      console.log(`DUE row="${dueRow}"`);
+      if (!dueRow.includes('待复习')) throw new Error('到期的词没有显示「待复习」');
+      await shot(cdp, '29-due-row.png');
+      return;
+    }
     if (mode === '--list') {
       await shot(cdp, '21-word-list.png');
       return;
