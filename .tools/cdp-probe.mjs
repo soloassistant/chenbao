@@ -6,6 +6,11 @@
  *
  * 用法:
  *   node .tools/cdp-probe.mjs <url> <width> <height> [--expr "<js>"] [--png <out.png>] [--wait <ms>]
+ *                                [--timezone <IANA tz>]
+ *
+ * --timezone（2026-12-10）：用 CDP Emulation.setTimezoneOverride 把页面所在的时区改成指定值，
+ *   用来复现「人在境外」——页面里 Intl.DateTimeFormat().resolvedOptions().timeZone 会返回它。
+ *   必须在 Page.navigate 之前设置，否则首屏已经按真实时区渲染完了。
  *
  * 输出: 一行 JSON（--expr 的求值结果），出错时非 0 退出。
  */
@@ -29,6 +34,9 @@ const pngIdx = args.indexOf('--png');
 const png = pngIdx >= 0 ? args[pngIdx + 1] : null;
 const waitIdx = args.indexOf('--wait');
 const waitMs = waitIdx >= 0 ? Number(args[waitIdx + 1]) : 2500;
+/** --timezone <IANA>：把页面时区改掉（复现「人在境外」，见文件头） */
+const tzIdx = args.indexOf('--timezone');
+const timezone = tzIdx >= 0 ? args[tzIdx + 1] : '';
 /** --init-script <file>：在页面脚本之前注入（用于伪造登录态、埋点等测试态） */
 const initIdx = args.indexOf('--init-script');
 const initScript = initIdx >= 0 ? fs.readFileSync(args[initIdx + 1], 'utf8') : null;
@@ -206,6 +214,11 @@ try {
     deviceScaleFactor: 1,
     mobile: width < 600,
   });
+  // 时区覆盖必须早于导航：Intl 的结果在首屏渲染时就被读走了
+  if (timezone) {
+    await cdp.send('Emulation.setTimezoneOverride', { timezoneId: timezone });
+    result.timezone = timezone;
+  }
 
     await cdp.send('Page.navigate', { url });
     await sleep(waitMs);

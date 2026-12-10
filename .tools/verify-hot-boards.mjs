@@ -308,6 +308,21 @@ for (const id of NEW_IDS) {
   );
   assert('E 国外组的 tab 只渲染 worldBoards（不是全部板块）', /worldBoards\.map\(\(b\) =>/.test(page));
 
+  // 归一化是「静默丢字段」的高发点：截图验收时真抓到过一次（group 被丢掉 ⇒ 境外永远不显示）
+  const cloudTs = stripJsComments(read('src/services/cloud.ts'));
+  const normStart = cloudTs.indexOf('function normalizeHotBoards');
+  const normEnd = cloudTs.indexOf('let hotspotCache', normStart);
+  const normBody = normStart >= 0 ? cloudTs.slice(normStart, normEnd > normStart ? normEnd : undefined) : '';
+  assert('E normalizeHotBoards 可定位（判据的前提）', normStart >= 0 && !!normBody);
+  assert(
+    'E 载荷归一化透传 group（丢了它，境外页面永远看不到国际组）',
+    /typeof x\.group === 'string'/.test(normBody) && /group: x\.group/.test(normBody)
+  );
+  assert(
+    'E 载荷归一化透传 publishedAt（丢了它，国外条目只能显示抓取时间）',
+    /typeof y\.publishedAt === 'string'/.test(normBody) && /publishedAt: y\.publishedAt/.test(normBody)
+  );
+
   const zh = read('src/store/language.ts');
   const en = read('src/store/language.en.ts');
   assert("E 中英两份语言表都有 library.rankWorldTitle", /'library\.rankWorldTitle':\s*'[^']+'/.test(zh) && /'library\.rankWorldTitle':\s*'[^']+'/.test(en));

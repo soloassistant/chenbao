@@ -234,12 +234,18 @@ function normalizeHotBoards(raw: unknown): HotBoards | null {
         rank: Number(y.rank) > 0 ? Number(y.rank) : items.length + 1,
         title,
         hot: typeof y.hot === 'string' ? y.hot : String(y.hot == null ? '' : y.hot),
-        url: typeof y.url === 'string' ? y.url : ''
+        url: typeof y.url === 'string' ? y.url : '',
+        // 2026-12-10：国外条目的发布时间必须**透传**。丢掉它，境外页面就只能显示抓取时间，
+        // 而这里正是「归一化静默丢字段」最容易发生的地方（截图验收时抓到过一次）。
+        ...(typeof y.publishedAt === 'string' && y.publishedAt ? { publishedAt: y.publishedAt } : {})
       })
     }
     boards.push({
       id,
       label,
+      // 分组也必须透传：丢了 group，境外页面会把国际榜当国内榜、而国内页面则"恰好正常"，
+      // 这种「只在境外坏」的缺陷最难被发现。
+      ...(typeof x.group === 'string' && x.group ? { group: x.group } : {}),
       ok: x.ok === true,
       reason: typeof x.reason === 'string' ? x.reason : '',
       stale: x.stale === true,
