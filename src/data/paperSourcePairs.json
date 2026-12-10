@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-08T04:19:04.824Z",
+  "generatedAt": "2026-12-10T07:35:04.670Z",
   "note": "站内真题「双源核验」的来源配对登记。**双源的定义：两个不同 host、且不是同一份文件的两个镜像。**pairs 里每一对都实测过（status / contentType / bytes / sha256 全部来自实际请求），independence 恒为 independent-republish（两边 sha256 必须不同）。publisherCorroborations 是**发布方 + 镜像**（sha256 相同），它们能佐证文件出处，但**不构成双源**，不得计入双源配对。",
   "pairs": [
     {
@@ -302,6 +302,426 @@
       ],
       "verifiedAt": "2026-12-08",
       "independence": "independent-republish"
+    },
+    {
+      "key": "0620_s24_11_qp",
+      "component": "0620",
+      "session": "s24",
+      "paper": "11",
+      "role": "qp",
+      "subject": "化学",
+      "sources": [
+        {
+          "sourceId": "pastpapers.papacambridge.com",
+          "host": "pastpapers.papacambridge.com",
+          "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0620_s24_qp_11.pdf",
+          "status": 206,
+          "contentType": "application/pdf",
+          "bytes": 1184491,
+          "sha256": "95228e2a1a8351d4ec53295e8f1c49a77dae2ebdd0ccee61780c201661aa82b4"
+        },
+        {
+          "sourceId": "dynamicpapers.com",
+          "host": "dynamicpapers.com",
+          "url": "https://dynamicpapers.com/wp-content/uploads/2015/09/0620_s24_qp_11.pdf?dl=1",
+          "status": 200,
+          "contentType": "application/pdf",
+          "bytes": 1937277,
+          "sha256": "12a22e07f1250c5f5f1d9ff28a031278832032230de579a8ed166ef18f7a68c3"
+        }
+      ],
+      "verifiedAt": "2026-12-10",
+      "independence": "independent-republish"
+    },
+    {
+      "key": "0620_s24_11_ms",
+      "component": "0620",
+      "session": "s24",
+      "paper": "11",
+      "role": "ms",
+      "subject": "化学",
+      "sources": [
+        {
+          "sourceId": "pastpapers.papacambridge.com",
+          "host": "pastpapers.papacambridge.com",
+          "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0620_s24_ms_11.pdf",
+          "status": 206,
+          "contentType": "application/pdf",
+          "bytes": 96829,
+          "sha256": "136b55e1c7993adc96139c8084c3713fce4cf849767d9e259572d2db65a29111"
+        },
+        {
+          "sourceId": "dynamicpapers.com",
+          "host": "dynamicpapers.com",
+          "url": "https://dynamicpapers.com/wp-content/uploads/2015/09/0620_s24_ms_11.pdf?dl=1",
+          "status": 200,
+          "contentType": "application/pdf",
+          "bytes": 672856,
+          "sha256": "ad4b4ba118bb843f55851286ff5809b7d6a2e0bf69dbc9a521f8e36b53114614"
+        }
+      ],
+      "verifiedAt": "2026-12-10",
+      "independence": "independent-republish"
+    },
+    {
+      "key": "0620_s24_21_qp",
+      "component": "0620",
+      "session": "s24",
+      "paper": "21",
+      "role": "qp",
+      "subject": "化学",
+      "sources": [
+        {
+          "sourceId": "pastpapers.papacambridge.com",
+          "host": "pastpapers.papacambridge.com",
+          "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0620_s24_qp_21.pdf",
+          "status": 206,
+          "contentType": "application/pdf",
+          "bytes": 1294807,
+          "sha256": "70d1207436c7da2de5964799349facb903e0669320785c6da9e71d67616e2284"
+        },
+        {
+          "sourceId": "dynamicpapers.com",
+          "host": "dynamicpapers.com",
+          "url": "https://dynamicpapers.com/wp-content/uploads/2015/09/0620_s24_qp_21.pdf?dl=1",
+          "status": 200,
+          "contentType": "application/pdf",
+          "bytes": 1928313,
+          "sha256": "3d02f23e018a0b040191d500c9ee92418566096129850df628738db218ac47f1"
+        }
+      ],
+      "verifiedAt": "2026-12-10",
+      "independence": "independent-republish"
+    },
+    {
+      "key": "0620_s24_21_ms",
+      "component": "0620",
+      "session": "s24",
+      "paper": "21",
+      "role": "ms",
+      "subject": "化学",
+      "sources": [
+        {
+          "sourceId": "pastpapers.papacambridge.com",
+          "host": "pastpapers.papacambridge.com",
+          "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0620_s24_ms_21.pdf",
+          "status": 206,
+          "contentType": "application/pdf",
+          "bytes": 96793,
+          "sha256": "8a6433f8cd8d6fcb0040bc39b796e0a863cad65c8debc2b8b4feb161849ea557"
+        },
+        {
+          "sourceId": "dynamicpapers.com",
+          "host": "dynamicpapers.com",
+          "url": "https://dynamicpapers.com/wp-content/uploads/2015/09/0620_s24_ms_21.pdf?dl=1",
+          "status": 200,
+          "contentType": "application/pdf",
+          "bytes": 672854,
+          "sha256": "ac8d22a7539e761408e0738b8f1a308e9e5a54110060475021c6fcc38b29e242"
+        }
+      ],
+      "verifiedAt": "2026-12-10",
+      "independence": "independent-republish"
+    },
+    {
+      "key": "0625_s24_11_qp",
+      "component": "0625",
+      "session": "s24",
+      "paper": "11",
+      "role": "qp",
+      "subject": "物理",
+      "sources": [
+        {
+          "sourceId": "pastpapers.papacambridge.com",
+          "host": "pastpapers.papacambridge.com",
+          "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s24_qp_11.pdf",
+          "status": 206,
+          "contentType": "application/pdf",
+          "bytes": 396901,
+          "sha256": "4779076c7ba3b00de397b1cd928c6b797f67ca2c2b0e35897d65d171ea2bfb1a"
+        },
+        {
+          "sourceId": "dynamicpapers.com",
+          "host": "dynamicpapers.com",
+          "url": "https://dynamicpapers.com/wp-content/uploads/2015/09/0625_s24_qp_11.pdf?dl=1",
+          "status": 200,
+          "contentType": "application/pdf",
+          "bytes": 1555446,
+          "sha256": "78799a87b2db84f1471d89602d1b768e2b82c1ee6f0f2b3becbf4854e97f6d0e"
+        }
+      ],
+      "verifiedAt": "2026-12-10",
+      "independence": "independent-republish"
+    },
+    {
+      "key": "0625_s24_11_ms",
+      "component": "0625",
+      "session": "s24",
+      "paper": "11",
+      "role": "ms",
+      "subject": "物理",
+      "sources": [
+        {
+          "sourceId": "pastpapers.papacambridge.com",
+          "host": "pastpapers.papacambridge.com",
+          "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s24_ms_11.pdf",
+          "status": 206,
+          "contentType": "application/pdf",
+          "bytes": 96801,
+          "sha256": "464ecd1df09caaae2ea793434b783d60de46bfe6f422d2753380430e66ae6bf6"
+        },
+        {
+          "sourceId": "dynamicpapers.com",
+          "host": "dynamicpapers.com",
+          "url": "https://dynamicpapers.com/wp-content/uploads/2015/09/0625_s24_ms_11.pdf?dl=1",
+          "status": 200,
+          "contentType": "application/pdf",
+          "bytes": 672841,
+          "sha256": "8f354d1dc711e34ceda204359e820341cd27dd857a8099f47c68b287681907cf"
+        }
+      ],
+      "verifiedAt": "2026-12-10",
+      "independence": "independent-republish"
+    },
+    {
+      "key": "0625_s24_21_qp",
+      "component": "0625",
+      "session": "s24",
+      "paper": "21",
+      "role": "qp",
+      "subject": "物理",
+      "sources": [
+        {
+          "sourceId": "pastpapers.papacambridge.com",
+          "host": "pastpapers.papacambridge.com",
+          "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s24_qp_21.pdf",
+          "status": 206,
+          "contentType": "application/pdf",
+          "bytes": 344851,
+          "sha256": "f0beace935cc99cf4127b5c0c4dcdedc96c9815d082501537459d8511267a623"
+        },
+        {
+          "sourceId": "dynamicpapers.com",
+          "host": "dynamicpapers.com",
+          "url": "https://dynamicpapers.com/wp-content/uploads/2015/09/0625_s24_qp_21.pdf?dl=1",
+          "status": 200,
+          "contentType": "application/pdf",
+          "bytes": 1453177,
+          "sha256": "0e38925a5157d59b4a60e0213c7f283c40d74e8c48b033075b60047042002a42"
+        }
+      ],
+      "verifiedAt": "2026-12-10",
+      "independence": "independent-republish"
+    },
+    {
+      "key": "0625_s24_21_ms",
+      "component": "0625",
+      "session": "s24",
+      "paper": "21",
+      "role": "ms",
+      "subject": "物理",
+      "sources": [
+        {
+          "sourceId": "pastpapers.papacambridge.com",
+          "host": "pastpapers.papacambridge.com",
+          "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s24_ms_21.pdf",
+          "status": 206,
+          "contentType": "application/pdf",
+          "bytes": 97312,
+          "sha256": "88f069c4ff9354150294d6ea086ec19e2902b999d712f81d1c6a17b8a5100f60"
+        },
+        {
+          "sourceId": "dynamicpapers.com",
+          "host": "dynamicpapers.com",
+          "url": "https://dynamicpapers.com/wp-content/uploads/2015/09/0625_s24_ms_21.pdf?dl=1",
+          "status": 200,
+          "contentType": "application/pdf",
+          "bytes": 673403,
+          "sha256": "b6e7af7f075621dbe63db9154030070d2d8d369fba609b0f09dacb88fac1082e"
+        }
+      ],
+      "verifiedAt": "2026-12-10",
+      "independence": "independent-republish"
+    },
+    {
+      "key": "9700_s24_11_qp",
+      "component": "9700",
+      "session": "s24",
+      "paper": "11",
+      "role": "qp",
+      "subject": "生物",
+      "sources": [
+        {
+          "sourceId": "pastpapers.papacambridge.com",
+          "host": "pastpapers.papacambridge.com",
+          "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9700_s24_qp_11.pdf",
+          "status": 206,
+          "contentType": "application/pdf",
+          "bytes": 1749493,
+          "sha256": "245a2373b7dbf6b32df0c9a6c5a8de36067e7144efd0990c531411514cc56886"
+        },
+        {
+          "sourceId": "dynamicpapers.com",
+          "host": "dynamicpapers.com",
+          "url": "https://dynamicpapers.com/wp-content/uploads/2015/09/9700_s24_qp_11.pdf?dl=1",
+          "status": 200,
+          "contentType": "application/pdf",
+          "bytes": 2834857,
+          "sha256": "69e9c66a99b0b81f7e4ec20d60d9180c84eafea6609007b3c97e623ae7cb14a4"
+        }
+      ],
+      "verifiedAt": "2026-12-10",
+      "independence": "independent-republish"
+    },
+    {
+      "key": "9700_s24_11_ms",
+      "component": "9700",
+      "session": "s24",
+      "paper": "11",
+      "role": "ms",
+      "subject": "生物",
+      "sources": [
+        {
+          "sourceId": "pastpapers.papacambridge.com",
+          "host": "pastpapers.papacambridge.com",
+          "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9700_s24_ms_11.pdf",
+          "status": 206,
+          "contentType": "application/pdf",
+          "bytes": 96724,
+          "sha256": "bdb0a44d22074057140dfed74b41f5831b18e5b17591e20e7362e437937e7417"
+        },
+        {
+          "sourceId": "dynamicpapers.com",
+          "host": "dynamicpapers.com",
+          "url": "https://dynamicpapers.com/wp-content/uploads/2015/09/9700_s24_ms_11.pdf?dl=1",
+          "status": 200,
+          "contentType": "application/pdf",
+          "bytes": 672844,
+          "sha256": "c7b6a63acd6bae3675d527b682089041eff593e90a566470ac846f3e715f27b7"
+        }
+      ],
+      "verifiedAt": "2026-12-10",
+      "independence": "independent-republish"
+    },
+    {
+      "key": "9701_s24_11_qp",
+      "component": "9701",
+      "session": "s24",
+      "paper": "11",
+      "role": "qp",
+      "subject": "化学",
+      "sources": [
+        {
+          "sourceId": "pastpapers.papacambridge.com",
+          "host": "pastpapers.papacambridge.com",
+          "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9701_s24_qp_11.pdf",
+          "status": 206,
+          "contentType": "application/pdf",
+          "bytes": 420638,
+          "sha256": "eb17d7aebceb5b1fc0a388ecf74ca77620545e59c4454cc38ad2e785f7e94f48"
+        },
+        {
+          "sourceId": "dynamicpapers.com",
+          "host": "dynamicpapers.com",
+          "url": "https://dynamicpapers.com/wp-content/uploads/2015/09/9701_s24_qp_11.pdf?dl=1",
+          "status": 200,
+          "contentType": "application/pdf",
+          "bytes": 1727660,
+          "sha256": "b3dd2484297912095567c22ae7bd77600e4a848b292f7daed38fc6019935b95c"
+        }
+      ],
+      "verifiedAt": "2026-12-10",
+      "independence": "independent-republish"
+    },
+    {
+      "key": "9701_s24_11_ms",
+      "component": "9701",
+      "session": "s24",
+      "paper": "11",
+      "role": "ms",
+      "subject": "化学",
+      "sources": [
+        {
+          "sourceId": "pastpapers.papacambridge.com",
+          "host": "pastpapers.papacambridge.com",
+          "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9701_s24_ms_11.pdf",
+          "status": 206,
+          "contentType": "application/pdf",
+          "bytes": 96503,
+          "sha256": "03cd159c24464f12e7f4904caf41cf522bad346462a1d7acbee86f85b25ebf06"
+        },
+        {
+          "sourceId": "dynamicpapers.com",
+          "host": "dynamicpapers.com",
+          "url": "https://dynamicpapers.com/wp-content/uploads/2015/09/9701_s24_ms_11.pdf?dl=1",
+          "status": 200,
+          "contentType": "application/pdf",
+          "bytes": 672649,
+          "sha256": "1ef821e6ec00ed3d8d92cbe6126b19274988b63d67e8010412effa1cf2ee7223"
+        }
+      ],
+      "verifiedAt": "2026-12-10",
+      "independence": "independent-republish"
+    },
+    {
+      "key": "9702_s24_11_qp",
+      "component": "9702",
+      "session": "s24",
+      "paper": "11",
+      "role": "qp",
+      "subject": "物理",
+      "sources": [
+        {
+          "sourceId": "pastpapers.papacambridge.com",
+          "host": "pastpapers.papacambridge.com",
+          "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s24_qp_11.pdf",
+          "status": 206,
+          "contentType": "application/pdf",
+          "bytes": 383194,
+          "sha256": "7887f00a08230707e441629a9fde4c0b66837abfde59bcb612a719ee47ad83e3"
+        },
+        {
+          "sourceId": "dynamicpapers.com",
+          "host": "dynamicpapers.com",
+          "url": "https://dynamicpapers.com/wp-content/uploads/2015/09/9702_s24_qp_11.pdf?dl=1",
+          "status": 200,
+          "contentType": "application/pdf",
+          "bytes": 1588166,
+          "sha256": "249b69c5c02c6b2e04bf3aece42f48e6debfbf8d42218324ccf4efecd85bf669"
+        }
+      ],
+      "verifiedAt": "2026-12-10",
+      "independence": "independent-republish"
+    },
+    {
+      "key": "9702_s24_11_ms",
+      "component": "9702",
+      "session": "s24",
+      "paper": "11",
+      "role": "ms",
+      "subject": "物理",
+      "sources": [
+        {
+          "sourceId": "pastpapers.papacambridge.com",
+          "host": "pastpapers.papacambridge.com",
+          "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s24_ms_11.pdf",
+          "status": 206,
+          "contentType": "application/pdf",
+          "bytes": 96260,
+          "sha256": "c3286c39a87917085f1a25092645afeb34cf1316d706ff8696d8814c61587903"
+        },
+        {
+          "sourceId": "dynamicpapers.com",
+          "host": "dynamicpapers.com",
+          "url": "https://dynamicpapers.com/wp-content/uploads/2015/09/9702_s24_ms_11.pdf?dl=1",
+          "status": 200,
+          "contentType": "application/pdf",
+          "bytes": 672386,
+          "sha256": "39223977871a49ab2e7858449a4ef05ff7f978f7fe01773168c35655b1a5c8d9"
+        }
+      ],
+      "verifiedAt": "2026-12-10",
+      "independence": "independent-republish"
     }
   ],
   "publisherCorroborations": [
@@ -392,7 +812,7 @@
           "sha256": "7887f00a08230707e441629a9fde4c0b66837abfde59bcb612a719ee47ad83e3"
         }
       ],
-      "verifiedAt": "2026-12-08",
+      "verifiedAt": "2026-12-10",
       "note": "两源字节完全相同 ⇒ 同一份文件的两个托管（发布方 + 镜像），不算双源"
     },
     {
@@ -422,7 +842,7 @@
           "sha256": "c3286c39a87917085f1a25092645afeb34cf1316d706ff8696d8814c61587903"
         }
       ],
-      "verifiedAt": "2026-12-08",
+      "verifiedAt": "2026-12-10",
       "note": "两源字节完全相同 ⇒ 同一份文件的两个托管（发布方 + 镜像），不算双源"
     },
     {
@@ -452,7 +872,7 @@
           "sha256": "eb17d7aebceb5b1fc0a388ecf74ca77620545e59c4454cc38ad2e785f7e94f48"
         }
       ],
-      "verifiedAt": "2026-12-08",
+      "verifiedAt": "2026-12-10",
       "note": "两源字节完全相同 ⇒ 同一份文件的两个托管（发布方 + 镜像），不算双源"
     },
     {
@@ -482,7 +902,7 @@
           "sha256": "03cd159c24464f12e7f4904caf41cf522bad346462a1d7acbee86f85b25ebf06"
         }
       ],
-      "verifiedAt": "2026-12-08",
+      "verifiedAt": "2026-12-10",
       "note": "两源字节完全相同 ⇒ 同一份文件的两个托管（发布方 + 镜像），不算双源"
     },
     {
@@ -512,7 +932,7 @@
           "sha256": "6d08afd8a72af954e6761ce9b39713a2f98a377521897f0ec7dc254a4229f32d"
         }
       ],
-      "verifiedAt": "2026-12-08",
+      "verifiedAt": "2026-12-10",
       "note": "两源字节完全相同 ⇒ 同一份文件的两个托管（发布方 + 镜像），不算双源"
     },
     {
@@ -542,7 +962,7 @@
           "sha256": "493c2199799618e6687ea2c37e5a1c6e4da01d4d2de7bd8dbf77159fdd01b117"
         }
       ],
-      "verifiedAt": "2026-12-08",
+      "verifiedAt": "2026-12-10",
       "note": "两源字节完全相同 ⇒ 同一份文件的两个托管（发布方 + 镜像），不算双源"
     },
     {
@@ -604,6 +1024,366 @@
       ],
       "verifiedAt": "2026-12-08",
       "note": "两源字节完全相同 ⇒ 同一份文件的两个托管（发布方 + 镜像），不算双源"
+    },
+    {
+      "key": "0610_s24_21_qp",
+      "component": "0610",
+      "session": "s24",
+      "paper": "21",
+      "role": "qp",
+      "subject": "生物",
+      "sources": [
+        {
+          "sourceId": "www.cambridgeinternational.org",
+          "host": "www.cambridgeinternational.org",
+          "url": "https://www.cambridgeinternational.org/Images/520442-june-2024-question-paper-21.pdf",
+          "status": 206,
+          "contentType": "application/pdf",
+          "bytes": 1330037,
+          "sha256": "3cf62648a2d315d22ac652051ce5c16ac082328e92eea267ee942895880e53eb"
+        },
+        {
+          "sourceId": "pastpapers.papacambridge.com",
+          "host": "pastpapers.papacambridge.com",
+          "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0610_s24_qp_21.pdf",
+          "status": 206,
+          "contentType": "application/pdf",
+          "bytes": 1330037,
+          "sha256": "3cf62648a2d315d22ac652051ce5c16ac082328e92eea267ee942895880e53eb"
+        }
+      ],
+      "verifiedAt": "2026-12-10",
+      "note": "两源字节完全相同 ⇒ 同一份文件的两个托管（发布方 + 镜像），不算双源"
+    },
+    {
+      "key": "0610_s24_21_ms",
+      "component": "0610",
+      "session": "s24",
+      "paper": "21",
+      "role": "ms",
+      "subject": "生物",
+      "sources": [
+        {
+          "sourceId": "www.cambridgeinternational.org",
+          "host": "www.cambridgeinternational.org",
+          "url": "https://www.cambridgeinternational.org/Images/520430-june-2024-mark-scheme-paper-21.pdf",
+          "status": 206,
+          "contentType": "application/pdf",
+          "bytes": 96704,
+          "sha256": "4828ec055f49da9b49ae86b6da60e6cc6bce2123436fadd3bc7261a9c2942e88"
+        },
+        {
+          "sourceId": "pastpapers.papacambridge.com",
+          "host": "pastpapers.papacambridge.com",
+          "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0610_s24_ms_21.pdf",
+          "status": 206,
+          "contentType": "application/pdf",
+          "bytes": 96704,
+          "sha256": "4828ec055f49da9b49ae86b6da60e6cc6bce2123436fadd3bc7261a9c2942e88"
+        }
+      ],
+      "verifiedAt": "2026-12-10",
+      "note": "两源字节完全相同 ⇒ 同一份文件的两个托管（发布方 + 镜像），不算双源"
+    },
+    {
+      "key": "0620_s24_11_qp",
+      "component": "0620",
+      "session": "s24",
+      "paper": "11",
+      "role": "qp",
+      "subject": "化学",
+      "sources": [
+        {
+          "sourceId": "www.cambridgeinternational.org",
+          "host": "www.cambridgeinternational.org",
+          "url": "https://www.cambridgeinternational.org/Images/520511-june-2024-question-paper-11.pdf",
+          "status": 206,
+          "contentType": "application/pdf",
+          "bytes": 1184491,
+          "sha256": "95228e2a1a8351d4ec53295e8f1c49a77dae2ebdd0ccee61780c201661aa82b4"
+        },
+        {
+          "sourceId": "pastpapers.papacambridge.com",
+          "host": "pastpapers.papacambridge.com",
+          "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0620_s24_qp_11.pdf",
+          "status": 206,
+          "contentType": "application/pdf",
+          "bytes": 1184491,
+          "sha256": "95228e2a1a8351d4ec53295e8f1c49a77dae2ebdd0ccee61780c201661aa82b4"
+        }
+      ],
+      "verifiedAt": "2026-12-10",
+      "note": "两源字节完全相同 ⇒ 同一份文件的两个托管（发布方 + 镜像），不算双源"
+    },
+    {
+      "key": "0620_s24_11_ms",
+      "component": "0620",
+      "session": "s24",
+      "paper": "11",
+      "role": "ms",
+      "subject": "化学",
+      "sources": [
+        {
+          "sourceId": "www.cambridgeinternational.org",
+          "host": "www.cambridgeinternational.org",
+          "url": "https://www.cambridgeinternational.org/Images/520492-june-2024-mark-scheme-paper-11.pdf",
+          "status": 206,
+          "contentType": "application/pdf",
+          "bytes": 96829,
+          "sha256": "136b55e1c7993adc96139c8084c3713fce4cf849767d9e259572d2db65a29111"
+        },
+        {
+          "sourceId": "pastpapers.papacambridge.com",
+          "host": "pastpapers.papacambridge.com",
+          "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0620_s24_ms_11.pdf",
+          "status": 206,
+          "contentType": "application/pdf",
+          "bytes": 96829,
+          "sha256": "136b55e1c7993adc96139c8084c3713fce4cf849767d9e259572d2db65a29111"
+        }
+      ],
+      "verifiedAt": "2026-12-10",
+      "note": "两源字节完全相同 ⇒ 同一份文件的两个托管（发布方 + 镜像），不算双源"
+    },
+    {
+      "key": "0620_s24_21_qp",
+      "component": "0620",
+      "session": "s24",
+      "paper": "21",
+      "role": "qp",
+      "subject": "化学",
+      "sources": [
+        {
+          "sourceId": "www.cambridgeinternational.org",
+          "host": "www.cambridgeinternational.org",
+          "url": "https://www.cambridgeinternational.org/Images/520512-june-2024-question-paper-21.pdf",
+          "status": 206,
+          "contentType": "application/pdf",
+          "bytes": 1294807,
+          "sha256": "70d1207436c7da2de5964799349facb903e0669320785c6da9e71d67616e2284"
+        },
+        {
+          "sourceId": "pastpapers.papacambridge.com",
+          "host": "pastpapers.papacambridge.com",
+          "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0620_s24_qp_21.pdf",
+          "status": 206,
+          "contentType": "application/pdf",
+          "bytes": 1294807,
+          "sha256": "70d1207436c7da2de5964799349facb903e0669320785c6da9e71d67616e2284"
+        }
+      ],
+      "verifiedAt": "2026-12-10",
+      "note": "两源字节完全相同 ⇒ 同一份文件的两个托管（发布方 + 镜像），不算双源"
+    },
+    {
+      "key": "0620_s24_21_ms",
+      "component": "0620",
+      "session": "s24",
+      "paper": "21",
+      "role": "ms",
+      "subject": "化学",
+      "sources": [
+        {
+          "sourceId": "www.cambridgeinternational.org",
+          "host": "www.cambridgeinternational.org",
+          "url": "https://www.cambridgeinternational.org/Images/520494-june-2024-mark-scheme-paper-21.pdf",
+          "status": 206,
+          "contentType": "application/pdf",
+          "bytes": 96793,
+          "sha256": "8a6433f8cd8d6fcb0040bc39b796e0a863cad65c8debc2b8b4feb161849ea557"
+        },
+        {
+          "sourceId": "pastpapers.papacambridge.com",
+          "host": "pastpapers.papacambridge.com",
+          "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0620_s24_ms_21.pdf",
+          "status": 206,
+          "contentType": "application/pdf",
+          "bytes": 96793,
+          "sha256": "8a6433f8cd8d6fcb0040bc39b796e0a863cad65c8debc2b8b4feb161849ea557"
+        }
+      ],
+      "verifiedAt": "2026-12-10",
+      "note": "两源字节完全相同 ⇒ 同一份文件的两个托管（发布方 + 镜像），不算双源"
+    },
+    {
+      "key": "0625_s24_11_qp",
+      "component": "0625",
+      "session": "s24",
+      "paper": "11",
+      "role": "qp",
+      "subject": "物理",
+      "sources": [
+        {
+          "sourceId": "www.cambridgeinternational.org",
+          "host": "www.cambridgeinternational.org",
+          "url": "https://www.cambridgeinternational.org/Images/570010-june-2024-question-paper-11.pdf",
+          "status": 206,
+          "contentType": "application/pdf",
+          "bytes": 396901,
+          "sha256": "4779076c7ba3b00de397b1cd928c6b797f67ca2c2b0e35897d65d171ea2bfb1a"
+        },
+        {
+          "sourceId": "pastpapers.papacambridge.com",
+          "host": "pastpapers.papacambridge.com",
+          "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s24_qp_11.pdf",
+          "status": 206,
+          "contentType": "application/pdf",
+          "bytes": 396901,
+          "sha256": "4779076c7ba3b00de397b1cd928c6b797f67ca2c2b0e35897d65d171ea2bfb1a"
+        }
+      ],
+      "verifiedAt": "2026-12-10",
+      "note": "两源字节完全相同 ⇒ 同一份文件的两个托管（发布方 + 镜像），不算双源"
+    },
+    {
+      "key": "0625_s24_11_ms",
+      "component": "0625",
+      "session": "s24",
+      "paper": "11",
+      "role": "ms",
+      "subject": "物理",
+      "sources": [
+        {
+          "sourceId": "www.cambridgeinternational.org",
+          "host": "www.cambridgeinternational.org",
+          "url": "https://www.cambridgeinternational.org/Images/570004-june-2024-mark-scheme-paper-11.pdf",
+          "status": 206,
+          "contentType": "application/pdf",
+          "bytes": 96801,
+          "sha256": "464ecd1df09caaae2ea793434b783d60de46bfe6f422d2753380430e66ae6bf6"
+        },
+        {
+          "sourceId": "pastpapers.papacambridge.com",
+          "host": "pastpapers.papacambridge.com",
+          "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s24_ms_11.pdf",
+          "status": 206,
+          "contentType": "application/pdf",
+          "bytes": 96801,
+          "sha256": "464ecd1df09caaae2ea793434b783d60de46bfe6f422d2753380430e66ae6bf6"
+        }
+      ],
+      "verifiedAt": "2026-12-10",
+      "note": "两源字节完全相同 ⇒ 同一份文件的两个托管（发布方 + 镜像），不算双源"
+    },
+    {
+      "key": "0625_s24_21_qp",
+      "component": "0625",
+      "session": "s24",
+      "paper": "21",
+      "role": "qp",
+      "subject": "物理",
+      "sources": [
+        {
+          "sourceId": "www.cambridgeinternational.org",
+          "host": "www.cambridgeinternational.org",
+          "url": "https://www.cambridgeinternational.org/Images/570011-june-2024-question-paper-21.pdf",
+          "status": 206,
+          "contentType": "application/pdf",
+          "bytes": 344851,
+          "sha256": "f0beace935cc99cf4127b5c0c4dcdedc96c9815d082501537459d8511267a623"
+        },
+        {
+          "sourceId": "pastpapers.papacambridge.com",
+          "host": "pastpapers.papacambridge.com",
+          "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s24_qp_21.pdf",
+          "status": 206,
+          "contentType": "application/pdf",
+          "bytes": 344851,
+          "sha256": "f0beace935cc99cf4127b5c0c4dcdedc96c9815d082501537459d8511267a623"
+        }
+      ],
+      "verifiedAt": "2026-12-10",
+      "note": "两源字节完全相同 ⇒ 同一份文件的两个托管（发布方 + 镜像），不算双源"
+    },
+    {
+      "key": "0625_s24_21_ms",
+      "component": "0625",
+      "session": "s24",
+      "paper": "21",
+      "role": "ms",
+      "subject": "物理",
+      "sources": [
+        {
+          "sourceId": "www.cambridgeinternational.org",
+          "host": "www.cambridgeinternational.org",
+          "url": "https://www.cambridgeinternational.org/Images/570005-june-2024-mark-scheme-paper-21.pdf",
+          "status": 206,
+          "contentType": "application/pdf",
+          "bytes": 97312,
+          "sha256": "88f069c4ff9354150294d6ea086ec19e2902b999d712f81d1c6a17b8a5100f60"
+        },
+        {
+          "sourceId": "pastpapers.papacambridge.com",
+          "host": "pastpapers.papacambridge.com",
+          "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s24_ms_21.pdf",
+          "status": 206,
+          "contentType": "application/pdf",
+          "bytes": 97312,
+          "sha256": "88f069c4ff9354150294d6ea086ec19e2902b999d712f81d1c6a17b8a5100f60"
+        }
+      ],
+      "verifiedAt": "2026-12-10",
+      "note": "两源字节完全相同 ⇒ 同一份文件的两个托管（发布方 + 镜像），不算双源"
+    },
+    {
+      "key": "9700_s24_11_qp",
+      "component": "9700",
+      "session": "s24",
+      "paper": "11",
+      "role": "qp",
+      "subject": "生物",
+      "sources": [
+        {
+          "sourceId": "www.cambridgeinternational.org",
+          "host": "www.cambridgeinternational.org",
+          "url": "https://www.cambridgeinternational.org/Images/566829-june-2024-question-paper-11.pdf",
+          "status": 206,
+          "contentType": "application/pdf",
+          "bytes": 1749493,
+          "sha256": "245a2373b7dbf6b32df0c9a6c5a8de36067e7144efd0990c531411514cc56886"
+        },
+        {
+          "sourceId": "pastpapers.papacambridge.com",
+          "host": "pastpapers.papacambridge.com",
+          "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9700_s24_qp_11.pdf",
+          "status": 206,
+          "contentType": "application/pdf",
+          "bytes": 1749493,
+          "sha256": "245a2373b7dbf6b32df0c9a6c5a8de36067e7144efd0990c531411514cc56886"
+        }
+      ],
+      "verifiedAt": "2026-12-10",
+      "note": "两源字节完全相同 ⇒ 同一份文件的两个托管（发布方 + 镜像），不算双源"
+    },
+    {
+      "key": "9700_s24_11_ms",
+      "component": "9700",
+      "session": "s24",
+      "paper": "11",
+      "role": "ms",
+      "subject": "生物",
+      "sources": [
+        {
+          "sourceId": "www.cambridgeinternational.org",
+          "host": "www.cambridgeinternational.org",
+          "url": "https://www.cambridgeinternational.org/Images/566825-june-2024-mark-scheme-paper-11.pdf",
+          "status": 206,
+          "contentType": "application/pdf",
+          "bytes": 96724,
+          "sha256": "bdb0a44d22074057140dfed74b41f5831b18e5b17591e20e7362e437937e7417"
+        },
+        {
+          "sourceId": "pastpapers.papacambridge.com",
+          "host": "pastpapers.papacambridge.com",
+          "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9700_s24_ms_11.pdf",
+          "status": 206,
+          "contentType": "application/pdf",
+          "bytes": 96724,
+          "sha256": "bdb0a44d22074057140dfed74b41f5831b18e5b17591e20e7362e437937e7417"
+        }
+      ],
+      "verifiedAt": "2026-12-10",
+      "note": "两源字节完全相同 ⇒ 同一份文件的两个托管（发布方 + 镜像），不算双源"
     }
   ],
   "mirrorGroups": [
@@ -653,14 +1433,16 @@
       "sha256": "6d08afd8a72af954e6761ce9b39713a2f98a377521897f0ec7dc254a4229f32d",
       "hosts": [
         "www.cambridgeinternational.org",
-        "pastpapers.papacambridge.com"
+        "pastpapers.papacambridge.com",
+        "dynamicpapers.com"
       ]
     },
     {
       "sha256": "493c2199799618e6687ea2c37e5a1c6e4da01d4d2de7bd8dbf77159fdd01b117",
       "hosts": [
         "www.cambridgeinternational.org",
-        "pastpapers.papacambridge.com"
+        "pastpapers.papacambridge.com",
+        "dynamicpapers.com"
       ]
     },
     {
@@ -672,6 +1454,92 @@
     },
     {
       "sha256": "6123bf7bc150c6fc7ab39e7f4d942001a6fb0e3e8059df9ab603fc528385728f",
+      "hosts": [
+        "www.cambridgeinternational.org",
+        "pastpapers.papacambridge.com"
+      ]
+    },
+    {
+      "sha256": "3cf62648a2d315d22ac652051ce5c16ac082328e92eea267ee942895880e53eb",
+      "hosts": [
+        "www.cambridgeinternational.org",
+        "pastpapers.papacambridge.com",
+        "dynamicpapers.com"
+      ]
+    },
+    {
+      "sha256": "4828ec055f49da9b49ae86b6da60e6cc6bce2123436fadd3bc7261a9c2942e88",
+      "hosts": [
+        "www.cambridgeinternational.org",
+        "pastpapers.papacambridge.com",
+        "dynamicpapers.com"
+      ]
+    },
+    {
+      "sha256": "95228e2a1a8351d4ec53295e8f1c49a77dae2ebdd0ccee61780c201661aa82b4",
+      "hosts": [
+        "www.cambridgeinternational.org",
+        "pastpapers.papacambridge.com"
+      ]
+    },
+    {
+      "sha256": "136b55e1c7993adc96139c8084c3713fce4cf849767d9e259572d2db65a29111",
+      "hosts": [
+        "www.cambridgeinternational.org",
+        "pastpapers.papacambridge.com"
+      ]
+    },
+    {
+      "sha256": "70d1207436c7da2de5964799349facb903e0669320785c6da9e71d67616e2284",
+      "hosts": [
+        "www.cambridgeinternational.org",
+        "pastpapers.papacambridge.com"
+      ]
+    },
+    {
+      "sha256": "8a6433f8cd8d6fcb0040bc39b796e0a863cad65c8debc2b8b4feb161849ea557",
+      "hosts": [
+        "www.cambridgeinternational.org",
+        "pastpapers.papacambridge.com"
+      ]
+    },
+    {
+      "sha256": "4779076c7ba3b00de397b1cd928c6b797f67ca2c2b0e35897d65d171ea2bfb1a",
+      "hosts": [
+        "www.cambridgeinternational.org",
+        "pastpapers.papacambridge.com"
+      ]
+    },
+    {
+      "sha256": "464ecd1df09caaae2ea793434b783d60de46bfe6f422d2753380430e66ae6bf6",
+      "hosts": [
+        "www.cambridgeinternational.org",
+        "pastpapers.papacambridge.com"
+      ]
+    },
+    {
+      "sha256": "f0beace935cc99cf4127b5c0c4dcdedc96c9815d082501537459d8511267a623",
+      "hosts": [
+        "www.cambridgeinternational.org",
+        "pastpapers.papacambridge.com"
+      ]
+    },
+    {
+      "sha256": "88f069c4ff9354150294d6ea086ec19e2902b999d712f81d1c6a17b8a5100f60",
+      "hosts": [
+        "www.cambridgeinternational.org",
+        "pastpapers.papacambridge.com"
+      ]
+    },
+    {
+      "sha256": "245a2373b7dbf6b32df0c9a6c5a8de36067e7144efd0990c531411514cc56886",
+      "hosts": [
+        "www.cambridgeinternational.org",
+        "pastpapers.papacambridge.com"
+      ]
+    },
+    {
+      "sha256": "bdb0a44d22074057140dfed74b41f5831b18e5b17591e20e7362e437937e7417",
       "hosts": [
         "www.cambridgeinternational.org",
         "pastpapers.papacambridge.com"
@@ -688,5 +1556,67 @@
       "reason": "副本内含「Re-uploading, mirroring or re-hosting this file on any other website or domain is unauthorised and traceable.」且每页带 Trace ID（2026-12-08 实测）⇒ **禁止再托管**，只作双源核验用的取数来源。"
     }
   },
-  "selfHostNote": "自托管（把副本抓到本站静态资源、供站内阅读/下载）白名单：**默认不许可**。只有在这里显式 allowed:true 的 host 才能被抓成本站副本；papacambridge 因副本内明文禁止再托管而被排除。"
+  "selfHostNote": "自托管（把副本抓到本站静态资源、供站内阅读/下载）白名单：**默认不许可**。只有在这里显式 allowed:true 的 host 才能被抓成本站副本；papacambridge 因副本内明文禁止再托管而被排除。",
+  "gaps": [
+    {
+      "key": "0610_s24_11_qp",
+      "component": "0610",
+      "session": "s24",
+      "paper": "11",
+      "role": "qp",
+      "subject": "生物",
+      "reason": "三个 host 提供的文件字节完全相同（sha256 6d08afd8a72a…）⇒ 同一份文件的多个托管，按纪律「跨站同哈希 = 同源转载」不构成独立第二源⇒ 该卷**不入库**（站内仍可读自托管 PDF）",
+      "evidence": {
+        "officialSha256": "6d08afd8a72af954e6761ce9b39713a2f98a377521897f0ec7dc254a4229f32d",
+        "papacambridgeSha256": "6d08afd8a72af954e6761ce9b39713a2f98a377521897f0ec7dc254a4229f32d",
+        "secondSha256": "6d08afd8a72af954e6761ce9b39713a2f98a377521897f0ec7dc254a4229f32d"
+      },
+      "registeredAt": "2026-12-10"
+    },
+    {
+      "key": "0610_s24_11_ms",
+      "component": "0610",
+      "session": "s24",
+      "paper": "11",
+      "role": "ms",
+      "subject": "生物",
+      "reason": "三个 host 提供的文件字节完全相同（sha256 493c21997996…）⇒ 同一份文件的多个托管，按纪律「跨站同哈希 = 同源转载」不构成独立第二源⇒ 该卷**不入库**（站内仍可读自托管 PDF）",
+      "evidence": {
+        "officialSha256": "493c2199799618e6687ea2c37e5a1c6e4da01d4d2de7bd8dbf77159fdd01b117",
+        "papacambridgeSha256": "493c2199799618e6687ea2c37e5a1c6e4da01d4d2de7bd8dbf77159fdd01b117",
+        "secondSha256": "493c2199799618e6687ea2c37e5a1c6e4da01d4d2de7bd8dbf77159fdd01b117"
+      },
+      "registeredAt": "2026-12-10"
+    },
+    {
+      "key": "0610_s24_21_qp",
+      "component": "0610",
+      "session": "s24",
+      "paper": "21",
+      "role": "qp",
+      "subject": "生物",
+      "reason": "三个 host 提供的文件字节完全相同（sha256 3cf62648a2d3…）⇒ 同一份文件的多个托管，按纪律「跨站同哈希 = 同源转载」不构成独立第二源⇒ 该卷**不入库**（站内仍可读自托管 PDF）",
+      "evidence": {
+        "officialSha256": "3cf62648a2d315d22ac652051ce5c16ac082328e92eea267ee942895880e53eb",
+        "papacambridgeSha256": "3cf62648a2d315d22ac652051ce5c16ac082328e92eea267ee942895880e53eb",
+        "secondSha256": "3cf62648a2d315d22ac652051ce5c16ac082328e92eea267ee942895880e53eb"
+      },
+      "registeredAt": "2026-12-10"
+    },
+    {
+      "key": "0610_s24_21_ms",
+      "component": "0610",
+      "session": "s24",
+      "paper": "21",
+      "role": "ms",
+      "subject": "生物",
+      "reason": "三个 host 提供的文件字节完全相同（sha256 4828ec055f49…）⇒ 同一份文件的多个托管，按纪律「跨站同哈希 = 同源转载」不构成独立第二源⇒ 该卷**不入库**（站内仍可读自托管 PDF）",
+      "evidence": {
+        "officialSha256": "4828ec055f49da9b49ae86b6da60e6cc6bce2123436fadd3bc7261a9c2942e88",
+        "papacambridgeSha256": "4828ec055f49da9b49ae86b6da60e6cc6bce2123436fadd3bc7261a9c2942e88",
+        "secondSha256": "4828ec055f49da9b49ae86b6da60e6cc6bce2123436fadd3bc7261a9c2942e88"
+      },
+      "registeredAt": "2026-12-10"
+    }
+  ]
 }

@@ -188,5 +188,53 @@ export default [
     from: "  if (controls > 0) signals.push('control-char');",
     to: "  if (false) signals.push('control-char');",
     cmd: 'node .tools/verify-caie-import.mjs'
+  },
+  /* ── 表格碎片第二种版式 + 测量值豁免（2026-12-10 新增）──────────── */
+  {
+    label: '抽取：表格碎片第二种版式（数值列在最左）不再判为不可用 ⇒ B11b/B11d 必须红',
+    file: '.tools/lib/caie-mc-extract.mjs',
+    from: '    if (/^\\d{2,}\\s+[a-z]{3,}\\s+[a-z]{2,}/.test(t) && !/^\\d[\\d.,]*\\s+\\w+\\s+per\\s+\\w+/i.test(t)) return true;',
+    to: '    if (false) return true;',
+    cmd: 'node .tools/verify-caie-import.mjs'
+  },
+  {
+    label: '抽取：测量值豁免被去掉（`123 counts per second` 会被误判成碎片）⇒ B11c 必须红',
+    file: '.tools/lib/caie-mc-extract.mjs',
+    from: ' && !/^\\d[\\d.,]*\\s+\\w+\\s+per\\s+\\w+/i.test(t)',
+    to: '',
+    cmd: 'node .tools/verify-caie-import.mjs'
+  },
+  /* ── 双源证据与自托管来源（2026-12-10 新增）──────────────────────── */
+  {
+    label: '数据：第二来源的 sha256 没了 ⇒ C14 必须红（双源没有实测证据）',
+    file: 'src/data/paperStructures.json',
+    from: '            "sha256": "249b69c5c02c6b2e04bf3aece42f48e6debfbf8d42218324ccf4efecd85bf669",',
+    to: '            "sha256": "0",',
+    cmd: 'node .tools/verify-caie-import.mjs'
+  },
+  {
+    label: '数据：第二来源的 sha256 改成与主来源相同（同源转载却标 dual-verified）⇒ C15 必须红',
+    file: 'src/data/paperStructures.json',
+    from: '            "sha256": "249b69c5c02c6b2e04bf3aece42f48e6debfbf8d42218324ccf4efecd85bf669",',
+    to: '            "sha256": "7887f00a08230707e441629a9fde4c0b66837abfde59bcb612a719ee47ad83e3",',
+    cmd: 'node .tools/verify-caie-import.mjs'
+  },
+  {
+    label: '数据：主来源 host 改成 papacambridge（官方原件已自托管却不是主来源）⇒ C16 必须红',
+    file: 'src/data/paperStructures.json',
+    from:
+      '            "host": "www.cambridgeinternational.org",\r\n' +
+      '            "url": "https://www.cambridgeinternational.org/Images/567870-june-2024-question-paper-11.pdf",',
+    to:
+      '            "host": "pastpapers.papacambridge.com",\r\n' +
+      '            "url": "https://www.cambridgeinternational.org/Images/567870-june-2024-question-paper-11.pdf",',
+    cmd: 'node .tools/verify-caie-import.mjs'
+  },
+  {
+    label: '数据：自托管副本登记的 sha256 被改（题面来源追不到原件）⇒ C17 必须红',
+    file: 'src/data/paperBuiltin.json',
+    from: '      "sha256": "7887f00a08230707e441629a9fde4c0b66837abfde59bcb612a719ee47ad83e3",',
+    to: '      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",',
+    cmd: 'node .tools/verify-caie-import.mjs'
   }
 ];

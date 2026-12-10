@@ -116,6 +116,30 @@ ok('B11 表格单元合并碎片判为不可用（`good when solidreacts64`）',
   mod.optionsLookMerged(['good when solidreacts64', 'always poorinsoluble113']) === true);
 ok('B12 同位素写法不误判为碎片（`C10 6` / `60Co`）',
   mod.optionsLookMerged(['B10 5', 'C10 6', '60Co']) === false);
+ok('B11b 表格碎片另一种版式（数值列在最左）也判为不可用（9701 s26 第 6 题实测）',
+  mod.optionsLookMerged(['64 reacts good when solid', '113 insoluble always poor']) === true);
+ok('B11c 测量值不误判为碎片（`123 counts per second` / `1200 cm3`）',
+  mod.optionsLookMerged(['44 counts per second', '123 counts per second', '1200 cm3']) === false);
+
+{
+  /* 表格碎片题不许入库（实测：9701 s26 第 6 题的选项是表格单元碎片） */
+  const qs = mod.parseMcLayout([
+    {
+      page: 4,
+      lines: [
+        '6 Materials can be classified by their chemical structures.',
+        'Which substance has a simple molecular structure?',
+        'A 64 reacts good when solid',
+        'B 113 insoluble always poor',
+        'C 767 soluble good when solid',
+        'D 1600 insoluble always poor'
+      ]
+    }
+  ]);
+  ok('B11d 表格碎片题判为不可用（options-merged-table-cells）',
+    qs.length === 1 && qs[0].ok === false && qs[0].reason === 'options-merged-table-cells',
+    JSON.stringify(qs.map((q) => [q.no, q.ok, q.reason])));
+}
 
 {
   const pages = [
@@ -268,6 +292,9 @@ section('C. 真实数据（paperStructures.json 里的 CAIE 卷）');
 const structures = readJson('src/data/paperStructures.json');
 const papersIndex = readJson('src/data/papers.json');
 const pairsReg = readJson('src/data/paperSourcePairs.json');
+const builtinReg = readJson('src/data/paperBuiltin.json');
+/** 自托管的考试局官方原件登记（key 形态 `<code>_<season>_<role>_<component>`）。 */
+const builtinByKey = new Map((builtinReg?.items || []).map((it) => [it.key, it]));
 /** 登记过的双源 qp URL（`src/data/paperSourcePairs.json` 的 role=qp 配对里两侧的 URL）。 */
 const registeredQpUrls = new Set(
   ((pairsReg?.pairs || []).filter((p) => p.role === 'qp').flatMap((p) => (p.sources || []).map((s) => s.url)))
@@ -305,6 +332,10 @@ if (!structures || !Array.isArray(structures.papers)) {
   let emptyStem = [];
   let answerNotMatchScheme = [];
   let garbledInStore = [];
+  let primaryNotOfficial = [];
+  let primaryShaMismatch = [];
+  let shaMissing = [];
+  let shaSame = [];
 
   for (const p of caie) {
     const v = p.verification || {};
@@ -312,6 +343,33 @@ if (!structures || !Array.isArray(structures.papers)) {
     const hosts = sources.map((s) => s.host);
     if (v.status !== 'dual-verified') statusBad.push(`${p.title}: status=${v.status}`);
     if (new Set(hosts).size < 2) sameHost.push(`${p.title}: hosts=${hosts.join(',')}`);
+
+    /* 两个来源的 sha256 必须**都在**，且**互不相同** ——
+     * 「跨站同哈希 = 同源转载」⇒ 同字节的两个托管不构成双源，
+     * 这种情况不许标成 dual-verified。 */
+    const shas = sources.map((s) => s.sha256 || '');
+    if (shas.some((s) => !/^[0-9a-f]{64}$/.test(s))) {
+      shaMissing.push(`${p.title}：来源缺 sha256（${hosts.join(',')}）`);
+    } else if (shas[0] === shas[1]) {
+      shaSame.push(`${p.title}：两个来源 sha256 相同（${shas[0].slice(0, 12)}…）⇒ 同源转载，不构成双源`);
+    }
+
+    /* 题面主来源：凡官方原件已自托管（`paperBuiltin.json` 有登记）的卷，
+     * 主来源**必须**是考试局官方原件，且哈希与登记一致 ⇒
+     * 「题面抽自站内自托管的官方原件」这句话是可被机器核对的。 */
+    const builtinKey = (() => {
+      const m = /\/(\d{4})_([smw])(\d{2})_qp_(\d{1,2})\.pdf/i.exec(p.qpUrl || '');
+      return m ? `${m[1]}_${m[2]}${m[3]}_qp_${m[4]}` : null;
+    })();
+    const officialReg = builtinKey ? builtinByKey.get(builtinKey) : null;
+    if (officialReg) {
+      const primary = sources.find((s) => s.role === 'primary');
+      if (!primary || primary.host !== 'www.cambridgeinternational.org') {
+        primaryNotOfficial.push(`${p.title}：官方原件已自托管（${builtinKey}），但主来源是 ${primary?.host || '（无）'}`);
+      } else if (primary.sha256 && primary.sha256 !== officialReg.sha256) {
+        primaryShaMismatch.push(`${p.title}：主来源 sha256 ${primary.sha256.slice(0, 12)}… ≠ 自托管副本 ${officialReg.sha256.slice(0, 12)}…`);
+      }
+    }
     const paperNos = new Set((p.questions || []).map((q) => String(q.no)));
     for (const s of sources) {
       for (const item of s.questions || []) {
@@ -389,6 +447,10 @@ if (!structures || !Array.isArray(structures.papers)) {
   ok('C11 题干不得含水印/页脚', watermarkInStem.length === 0, watermarkInStem.slice(0, 3).join(' | '));
   ok('C12 答案文本必须与评分标准里的字母一致', answerNotMatchScheme.length === 0, answerNotMatchScheme.slice(0, 3).join(' | '));
   ok('C13 已入库的题干 / 选项不得是乱码', garbledInStore.length === 0, garbledInStore.slice(0, 3).join(' | '));
+  ok('C14 两个来源都必须留 sha256 实测证据', shaMissing.length === 0, shaMissing.slice(0, 3).join(' | '));
+  ok('C15 两个来源的 sha256 必须不同（同源转载不算双源）', shaSame.length === 0, shaSame.slice(0, 3).join(' | '));
+  ok('C16 官方原件已自托管的卷，主来源必须是考试局官方原件', primaryNotOfficial.length === 0, primaryNotOfficial.slice(0, 3).join(' | '));
+  ok('C17 主来源的 sha256 必须与自托管副本登记一致', primaryShaMismatch.length === 0, primaryShaMismatch.slice(0, 3).join(' | '));
 
   console.log(`  ℹ CAIE 双源入库卷：${caie.length} 份`);
   for (const p of caie) {

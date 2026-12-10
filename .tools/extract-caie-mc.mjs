@@ -5,7 +5,7 @@
  * ## 它做什么
  *
  *   1. 从 `.tools/paper-cache/pairs/<key>_qp|ms/` 取**两个 host** 的 PDF（papacambridge × dynamicpapers）；
- *   2. 用 `.tools/lib/pdf_lines.py`（pypdf + 坐标）把每页**按视觉顺序**重建成行
+ *   2. 用 `.tools/lib/pdf_lines.py`（pdfplumber **字级坐标**）把每页**按视觉顺序**重建成行
  *      （默认 `extract_text()` 是内容流顺序，遇到图形会乱 ⇒ 题号与题目错位，实测 9701 第 4 页）；
  *   3. 用 `.tools/lib/caie-mc-extract.mjs`（纯函数）切出题号 / 题干 / 4 个选项；
  *   4. 从 ms 的答案表取每题答案（**两个 host 的答案表都要取，且必须一致**）；
@@ -70,14 +70,16 @@ function findPython() {
 }
 
 /**
- * 取 PDF 的**视觉行**（按坐标重建）。
+ * 取 PDF 的**视觉行**（按字级坐标重建）。
  *
  * 为什么不用 `extract_text()`：它是内容流顺序，遇到图形对象就乱（实测 9701 第 4 页
  * 把第 9 题排到第 8 题前面 ⇒ 题号与题目整体错位 ⇒ 答案表对不上）。
+ * ⚠️ 缓存文件名带引擎标记（`.plumber-lines.json`）：旧实现（pypdf 文本矩阵）留下的
+ * `.lines.json` 是**内容流顺序**的行，读了会得到错位的题面，不能复用。
  * 结果缓存到 PDF 旁边，避免重复解析。
  */
 function pdfLines(pdfPath) {
-  const cachePath = `${pdfPath}.lines.json`;
+  const cachePath = `${pdfPath}.plumber-lines.json`;
   if (fs.existsSync(cachePath)) {
     try {
       const cached = JSON.parse(fs.readFileSync(cachePath, 'utf8').replace(/^\uFEFF/, ''));
@@ -88,7 +90,7 @@ function pdfLines(pdfPath) {
   }
   const py = findPython();
   if (!py) {
-    console.error('✗ 缺 python3（pypdf）⇒ 无法抽文本层。');
+    console.error('✗ 缺 python3（pdfplumber）⇒ 无法抽文本层。');
     process.exit(2);
   }
   const helper = path.join(ROOT, '.tools', 'lib', 'pdf_lines.py');
@@ -107,6 +109,8 @@ function pdfLines(pdfPath) {
 /* 契约：解析器接收**按视觉顺序重建过的页** `{page, lines}`（清洗在解析器内部做）。 */
 const { parseMcLayout, needsFigureNote } =
   await import(pathToFileURL(path.join(ROOT, '.tools', 'lib', 'caie-mc-extract.mjs')).href);
+/* 卷首声明（时长 / 总分 / 题数）——与 s24 流水线共用一份实现。 */
+const { coverFacts } = await import(pathToFileURL(path.join(ROOT, '.tools', 'lib', 'caie-cover.mjs')).href);
 
 const esbuild = (await import('esbuild')).default;
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'extract-caie-mc-'));
@@ -152,7 +156,9 @@ function parseSide(host) {
       if (m) answers[m[1]] = { letter: m[2], mark: Number(m[3]) };
     }
   }
-  return { host, qpPdf, msPdf, questions, answers };
+  /* 两个来源的 sha256（实测）⇒ 门禁能核对「双源不是同一份文件的两个托管」 */
+  const shaOf = (p) => crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+  return { host, qpPdf, msPdf, qpSha256: shaOf(qpPdf), msSha256: shaOf(msPdf), questions, answers, cover: coverFacts(qpPages) };
 }
 
 const sides = hosts.map(parseSide);
@@ -191,6 +197,8 @@ sides.sort((a, b) => {
 });
 const primary = sides[0];
 const secondary = sides[1];
+/* 卷首声明（主来源那份）：时长 / 官方题数 / 总分 ⇒ 正文数字不手写 */
+const cover = primary.cover;
 if (!indexQpUrls.has(urlOf(regPair, primary.host))) {
   console.error('✗ 两个 host 的 URL 都不在 `src/data/papers.json` 索引里 ⇒ 卷面写进去也查不到 ⇒ 不写盘。');
   process.exit(3);
@@ -280,8 +288,9 @@ for (const q of included) {
 }
 
 const totalMarks = questions.reduce((s, q) => s + q.mark, 0);
-/** 官方总分（ms 答案表所有题的 mark 之和）⇒ 标题里的「入库 N/M 题」是派生的，不手写。 */
-const officialTotal = Object.values(primary.answers).reduce((s, a) => s + (a.mark || 0), 0);
+/** 官方总分（优先卷首声明 `The total mark for this paper is 40`，退回到 ms 答案表分数和）。 */
+const msTotal = Object.values(primary.answers).reduce((s, a) => s + (a.mark || 0), 0);
+const officialTotal = cover.declaredTotalMark ?? msTotal;
 const qpUrl = urlOf(regPair, primary.host);
 const msUrl = urlOf(regPairMs, primary.host);
 if (!qpUrl || !msUrl) {
@@ -296,7 +305,7 @@ const paper = {
   msUrl,
   title: `${TITLE}（文本层入库 ${included.length}/${officialTotal} 题）`,
   totalMarks,
-  durationMin: DURATION > 0 ? DURATION : 90,
+  durationMin: cover.durationMin || (DURATION > 0 ? DURATION : 90),
   questions,
   markScheme,
   verification: {
@@ -314,6 +323,7 @@ const paper = {
         url: primary.qpUrl || '',
         role: 'primary',
         headKind: 'text-layer',
+        sha256: primary.qpSha256,
         questions: headsOf(primary)
       },
       {
@@ -322,6 +332,7 @@ const paper = {
         url: secondary.qpUrl || '',
         role: 'secondary',
         headKind: 'text-layer',
+        sha256: secondary.qpSha256,
         questions: headsOf(secondary)
       }
     ]

@@ -1,7 +1,7 @@
 # 真题入库复现（联网层）：抓源站 → 重新抽取 → 与仓库里的题面逐字段比对。
 #
 # 为什么单独一个 workflow（而不是塞进 checks.yml）：
-#   · 这一层要**外网**（抓源站 PDF）+ **python**（pypdf：按坐标重建视觉行）；
+#   · 这一层要**外网**（抓源站 PDF）+ **python**（pdfplumber：按字级坐标重建视觉行）；
 #     checks.yml 是「离线静态段」—— 把联网的东西塞进去，CI 会因源站抖动而红。
 #   · 仓库里已有的联网步骤（fetch:paper-assets）本来就在 checks.yml 里，但那一步
 #     只核 sha256、不重抽内容；本 workflow 核的是**内容**。
@@ -47,8 +47,13 @@ jobs:
       - name: 安装依赖
         run: yarn install --frozen-lockfile
 
-      - name: 安装 pypdf（按坐标重建 PDF 视觉行要用）
-        run: python -m pip install --upgrade pypdf
+      - name: 安装 pdfplumber（按**字级坐标**重建 PDF 视觉行要用）
+        # ⚠️ 2026-12-10：引擎从 pypdf 换成 pdfplumber。
+        #   pypdf 的 visitor 是**每个 show_text 操作**调一次，同一文本对象里的多个 run
+        #   共享同一个文本矩阵 ⇒ 行内排序退化成内容流顺序 ⇒ 对**重排版**的转载版
+        #   （dynamicpapers）选项字母会跑到行中间 ⇒ 题面对不上（实测 9701 只对上 0/34）。
+        #   pdfplumber 给的是每个 word 的真实 x0/top ⇒ 才是读者看到的顺序。
+        run: python -m pip install --upgrade pdfplumber
 
       - name: 抓源站文件并核 sha256（两个 host 各一份）
         # 只从 src/data/paperSourcePairs.json 的登记里取；逐份核 sha256，对不上就退出。

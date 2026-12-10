@@ -83,8 +83,14 @@ section('C. 发布方佐证：同一份文件的两个托管不算双源');
   const corrob = data.publisherCorroborations || [];
   const notSame = corrob.filter((c) => c.sources?.[0]?.sha256 !== c.sources?.[1]?.sha256);
   ok(`C1 发布方佐证的两边 sha256 相同（${corrob.length} 条）`, notSame.length === 0, notSame.slice(0, 2).map((c) => c.key).join(' | '));
-  const pairKeys = new Set((data.pairs || []).map((p) => p.key));
-  const leaked = corrob.filter((c) => pairKeys.has(c.key));
+  /* 判定按**host 组合**而不是 key：
+   * 同一份卷可以同时有「papacambridge × dynamicpapers 的双源配对」（两边字节不同）
+   * 和「官方原件 ≡ papacambridge 的发布方佐证」（两边字节相同）—— 两条都是**真事实**，
+   * 断言的是「**同一对 host** 不得既当双源配对又当发布方佐证」。 */
+  const pairHostSets = new Set(
+    (data.pairs || []).map((p) => (p.sources || []).map((s) => s.host).sort().join('|'))
+  );
+  const leaked = corrob.filter((c) => pairHostSets.has((c.sources || []).map((s) => s.host).sort().join('|')));
   ok('C2 发布方佐证**没有**混进双源配对里', leaked.length === 0, leaked.map((c) => c.key).join(' | '));
   console.log(`  ℹ 发布方佐证 ${corrob.length} 条（能证明文件出处，但不是双源）`);
 }
@@ -96,8 +102,15 @@ section('C. 镜像谱系：同一份文件的两个镜像不能互为双源');
   for (const g of groups) {
     const hosts = new Set(g.hosts);
     for (const p of data.pairs || []) {
-      const hs = (p.sources || []).map((s) => s.host);
-      if (hs.length === 2 && hosts.has(hs[0]) && hosts.has(hs[1])) {
+      const srcs = p.sources || [];
+      if (srcs.length !== 2) continue;
+      const hs = srcs.map((s) => s.host);
+      /* ⚠️ 必须按 **sha256** 判定，不能只看 host 是否同组：
+       * 同一个 host 在不同考季服务的是**不同文件**（实测：dynamicpapers 的 0610 s24
+       * 与官方同字节，但它的 s26 文件与 papacambridge 的 s26 文件字节不同），
+       * 只看 host 会把合法的独立再发布误判成镜像。 */
+      const sameFile = srcs.some((s) => s.sha256 === g.sha256);
+      if (sameFile && hosts.has(hs[0]) && hosts.has(hs[1])) {
         offenders.push(`${p.key}: ${hs.join(' vs ')} 属于同一镜像谱系（sha256 ${String(g.sha256).slice(0, 12)}）`);
       }
     }
@@ -121,6 +134,45 @@ section('D. 五科覆盖');
   }
   const sessions = [...new Set((data.pairs || []).map((p) => p.session))].sort();
   console.log(`  ℹ 登记覆盖考季：${sessions.join('、')}；配对总数 ${(data.pairs || []).length}`);
+}
+
+section('E. 缺口登记：没拿到独立第二源的卷必须显式登记，且不得入库');
+{
+  const gaps = data.gaps || [];
+  const pairKeys = new Set((data.pairs || []).map((p) => p.key));
+  const structures = (() => {
+    const p = path.join(ROOT, 'src/data/paperStructures.json');
+    if (!fs.existsSync(p)) return null;
+    try { return JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, '')); } catch { return null; }
+  })();
+  /* 已入库卷的 qpUrl 文件名（`<code>_<session>_<role>_<paper>.pdf`） */
+  const inStore = new Set(
+    (structures?.papers || []).map((p) => {
+      const m = /\/(\d{4})_([smw])(\d{2})_(qp|ms)_(\d{1,2})\.pdf/i.exec(p.qpUrl || '');
+      return m ? `${m[1]}_${m[2]}${m[3]}_${m[4]}_${m[5]}` : null;
+    }).filter(Boolean)
+  );
+  /* ⚠️ 缺口条目的字段形态是 `<code>_<session>_<paper>_<role>`（配对 key 形态），
+   *    而 `inStore` 存的是**文件名字母序** `<code>_<session>_<role>_<paper>`
+   *    ⇒ 比较时必须把缺口的 role/paper 位置换过来，否则这条断言**永远不触发**（假绿）。 */
+
+  const leaked = gaps.filter((g) => pairKeys.has(g.key));
+  ok(`E1 缺口里的卷不得同时被登记成双源配对（${gaps.length} 条缺口）`, leaked.length === 0, leaked.map((g) => g.key).join(' | '));
+
+  const noReason = gaps.filter((g) => !g.reason || !/sha256|字节/.test(g.reason));
+  ok('E2 每条缺口都必须写明理由（含实测依据：sha256 / 字节）', noReason.length === 0, noReason.map((g) => g.key).join(' | '));
+
+  const badEvidence = gaps.filter((g) => {
+    const e = g.evidence || {};
+    const set = [e.officialSha256, e.papacambridgeSha256, e.secondSha256].filter(Boolean);
+    return set.length < 2 || new Set(set).size !== 1;
+  });
+  ok('E3 缺口的实测依据必须显示几个 host 的 sha256 **完全相同**（同源转载）', badEvidence.length === 0, badEvidence.map((g) => g.key).join(' | '));
+
+  const admitted = gaps.filter((g) => inStore.has(`${g.component}_${g.session}_${g.role}_${g.paper}`));
+  ok('E4 缺口里的卷不得出现在已入库真题里（缺口 = 站内可读但不可作答）', admitted.length === 0, admitted.map((g) => g.key).join(' | '));
+
+  console.log(`  ℹ 缺口 ${gaps.length} 条：${gaps.map((g) => g.key).join(', ') || '（无）'}`);
 }
 
 console.log(`\nPASS ${pass} / FAIL ${fail}`);

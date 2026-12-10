@@ -49,10 +49,62 @@ export default [
     cmd: 'node .tools/verify-paper-source-pairs.mjs'
   },
   {
-    label: '把一条发布方佐证改成与双源配对同名（重复计入双源）⇒ C2 必须红',
+    /* ⚠️ 2026-12-10 换靶：判据 C2 从「按 key 判重」改成「按 host 组合判重」
+     * （同一份卷可以既有「papacambridge × dynamicpapers 双源配对」（两边字节不同）
+     *  又有「官方原件 ≡ papacambridge 发布方佐证」（两边字节相同）—— 两条都是真事实）。
+     *  ⇒ 旧变异（改 key）不再能打红 ⇒ 改成「把双源配对的第二个来源换成发布方 host」，
+     *     让这对 host 同时出现在配对与佐证里 ⇒ C2 必须红。 */
+    label: '把一条双源配对的第二个来源换成发布方 host（与发布方佐证同 host 组合 ⇒ 重复计入双源）⇒ C2 必须红',
     file: 'src/data/paperSourcePairs.json',
-    from: '"key": "9709_s24_11_qp",',
-    to: '"key": "9709_s26_11_qp",',
+    from:
+      '          "sourceId": "dynamicpapers.com",\n' +
+      '          "host": "dynamicpapers.com",\n' +
+      '          "url": "https://dynamicpapers.com/wp-content/uploads/2026/11/9702%20Physics%20June%202026%20Question%20Paper%20%2011.pdf",',
+    to:
+      '          "sourceId": "www.cambridgeinternational.org",\n' +
+      '          "host": "www.cambridgeinternational.org",\n' +
+      '          "url": "https://dynamicpapers.com/wp-content/uploads/2026/11/9702%20Physics%20June%202026%20Question%20Paper%20%2011.pdf",',
+    cmd: 'node .tools/verify-paper-source-pairs.mjs'
+  },
+  /* ── 缺口登记（2026-12-10 新增）────────────────────────────────── */
+  {
+    label: '把一条缺口的 key 改成某条双源配对的 key（缺口卷被当成已核验）⇒ E1 必须红',
+    file: 'src/data/paperSourcePairs.json',
+    from: '  "gaps": [\n    {\n      "key": "0610_s24_11_qp",',
+    to: '  "gaps": [\n    {\n      "key": "9702_s24_11_qp",',
+    cmd: 'node .tools/verify-paper-source-pairs.mjs'
+  },
+  {
+    label: '把一条缺口的理由改成没有实测依据（不写 sha256 / 字节）⇒ E2 必须红',
+    file: 'src/data/paperSourcePairs.json',
+    from: '"reason": "三个 host 提供的文件字节完全相同（sha256 6d08afd8a72a…）',
+    to: '"reason": "三个 host 提供的内容相同',
+    cmd: 'node .tools/verify-paper-source-pairs.mjs'
+  },
+  {
+    label: '把一条缺口的实测证据改掉（几个 host 的 sha256 不再相同 ⇒ 依据不成立）⇒ E3 必须红',
+    file: 'src/data/paperSourcePairs.json',
+    from:
+      '        "papacambridgeSha256": "6d08afd8a72af954e6761ce9b39713a2f98a377521897f0ec7dc254a4229f32d",\n' +
+      '        "secondSha256": "6d08afd8a72af954e6761ce9b39713a2f98a377521897f0ec7dc254a4229f32d"',
+    to:
+      '        "papacambridgeSha256": "6d08afd8a72af954e6761ce9b39713a2f98a377521897f0ec7dc254a4229f32d",\n' +
+      '        "secondSha256": "1111111111111111111111111111111111111111111111111111111111111111"',
+    cmd: 'node .tools/verify-paper-source-pairs.mjs'
+  },
+  {
+    label: '把一条缺口的卷号改成已入库的卷（缺口其实已经入库）⇒ E4 必须红',
+    file: 'src/data/paperSourcePairs.json',
+    from:
+      '      "key": "0610_s24_21_qp",\n' +
+      '      "component": "0610",\n' +
+      '      "session": "s24",\n' +
+      '      "paper": "21",',
+    to:
+      '      "key": "0610_s24_21_qp",\n' +
+      '      "component": "9702",\n' +
+      '      "session": "s24",\n' +
+      '      "paper": "11",',
     cmd: 'node .tools/verify-paper-source-pairs.mjs'
   }
 ];

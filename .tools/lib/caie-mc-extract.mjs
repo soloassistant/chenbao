@@ -12,6 +12,12 @@
  * 导致题号与题目整体错位）。所以输入不是原始 `text`，而是
  * `.tools/lib/pdf_lines.py` 按 y 聚类、按 x 排序重建出来的 `lines`：
  *
+ *   ⚠️ 2026-12-10 起，行重建改用 **pdfplumber 的字级坐标**（旧实现用 pypdf 的文本
+ *   矩阵 `tm[4]`，同一文本对象里的多个 run 共享同一个 x ⇒ 行内顺序退化成内容流
+ *   顺序 ⇒ 对**重排版**的转载版（dynamicpapers）选项字母会跑到行中间，实测
+ *   9701/11 双源逐题只对上 0/34，看着像「内容分歧」其实是行重建缺陷）。
+ *   换引擎后 8 份卷题面 100% 对上。代价见 `pdf_lines.py` 的说明。
+ *
  *   [{ page: 3, lines: ['3', '1 A single-celled organism swims towards a source of light.',
  *                       'Which characteristics of living things does this behaviour involve?',
  *                       'A growth and excretion', 'B growth and sensitivity', ...] }]
@@ -284,12 +290,33 @@ export function needsFigureNote(stem) {
 /**
  * 选项文字是不是「表格单元合并出来的碎片」。
  *
- * 实测（9701 第 6 题）：`good when solidreacts64` / `always poorinsoluble113` ⇒
- * **小写字母紧跟数字**（`s64` / `e113`）⇒ 是两个单元被拼到一行了，不可读。
- * 正常选项不会命中：`CO2`（大写+1位数字）、`60Co`（大写+小写）、`13 N`（有空格）。
+ * 实测有两种版式（同一道 9701 第 6 题，换行重建引擎后形态不同）：
+ *
+ *   ① 数字在词尾：`good when solidreacts64` / `always poorinsoluble113`
+ *      ⇒ **小写字母紧跟数字**（`s64` / `e113`）⇒ 两个单元被拼到一行了。
+ *   ② 数字在词首：`64 reacts good when solid` / `113 insoluble always poor`
+ *      ⇒ **行首是 ≥2 位裸数字 + 至少两个小写词**（表格的数值列排在最左）。
+ *
+ * 另有第三类会被规则 ① 顺带命中：**上标被拉平**（实测 9702 第 10 题
+ * `5 × 10³ kg` ⇒ `103kg`）⇒ 读成「103 kg」是**错的** ⇒ 同样不许入库。
+ *
+ * 正常选项不会命中：`CO2`（大写+1位数字）、`60Co`（大写+小写）、`13 N`（有空格）、
+ * `1200 cm3`（行首数字但只有一个词，且 `cm` 只有 2 个字母）、
+ * `123 counts per second`（测量值形态，规则 ③ 显式豁免）。
  */
 export function optionsLookMerged(options) {
-  return (options || []).some((o) => /[a-z]\d{2,}/.test(String(o)) || /\d{2,}[a-z]/.test(String(o)));
+  return (options || []).some((o) => {
+    const t = String(o);
+    /* ① 小写字母紧跟 ≥2 位数字（`solidreacts64`）/ ② ≥2 位数字紧跟小写字母（`103kg`） */
+    if (/[a-z]\d{2,}/.test(t)) return true;
+    if (/\d{2,}[a-z]/.test(t)) return true;
+    /* ③ 表格的数值列排在最左：行首 ≥2 位数字，后面跟**至少两个**小写词
+     *    （实测 9701 s26 第 6 题：`64 reacts good when solid`）。
+     *    ⚠️ 豁免「测量值」形态（`123 counts per second`）：`N <单位> per <单位>`
+     *    是合法选项，不是碎片（实测：不豁免会误伤 0625 s24/21 第 36 题）。 */
+    if (/^\d{2,}\s+[a-z]{3,}\s+[a-z]{2,}/.test(t) && !/^\d[\d.,]*\s+\w+\s+per\s+\w+/i.test(t)) return true;
+    return false;
+  });
 }
 
 /**
