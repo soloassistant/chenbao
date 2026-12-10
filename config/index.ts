@@ -85,6 +85,11 @@ export default defineConfig<'webpack5'>(async (merge) => {
           { from: 'src/assets/tabbar-png/', to: 'assets/tabbar-png/', ignore: ['*.svg'] },
           { from: 'src/assets/logo.png', to: 'assets/logo.png' },
           { from: 'src/assets/share-cover.png', to: 'assets/share-cover.png' },
+          // 词汇闯关（2026-12-10）：词图与词书正文**不放进 config.copy**。
+          //   · H5 端 Taro 不执行 config.copy，统一由 .tools/copy-assets.js 拷（那里已加 job）；
+          //   · 小程序端主包有 2 MB 硬上限，24 张 WebP（约 0.8 MB）+ 六本词书（5.8 MB）会把主包顶爆。
+          //     ⇒ weapp 本期不打包词图/词书，页面自动跳过图片题、词书库提示"待接分包"。
+          //   等接了分包再往这里加。
         ],
         options: {},
       },

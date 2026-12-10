@@ -40,6 +40,8 @@ export default defineAppConfig({
       // 词汇记忆（百词斩式）：2026-11-27 学习页重组新增。四档评分 + 间隔重复，
       // 每天有到期复习队列；?lang= 指定语种。
       'pages/learnWords/index',
+      // 词汇闯关（2026-12-10）：一题一动作 + 配图四选一 + SM-2；先用 24 词闭环跑通。
+      'pages/wordDrill/index',
       'pages/learnCommunity/index',
       // 定级测评（2026-12-03）：9 道词义题定起点，?lang= 指定语种。
       // 不做 N1/N2 空壳级别 —— 课程只到 N3/B1/TOPIK 3，结果页如实说明覆盖上限。
