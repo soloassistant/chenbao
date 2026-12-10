@@ -107,12 +107,18 @@
     color: $color-primary-strong;
     font-weight: $font-weight-semibold;
   }
+
+  // 当前项的图标与标签同一档（线稿取色走 currentColor，这里只改 color）
+  .icon {
+    color: $color-primary-strong;
+  }
 }
 
+/* 线稿图标（2026-12-10）：原来这里是 15PX 的 emoji 字号。
+   现在盒子尺寸由 NavIcon 的 size24 决定，这里只管取色 —— 未选中走 secondary、
+   当前项走 $color-primary-strong（与标签同一档），颜色不在 TSX 里写死。 */
 .icon {
-  font-size: 15PX;
-  line-height: 1;
-  flex-shrink: 0;
+  color: $color-text-secondary;
 }
 
 .label {

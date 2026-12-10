@@ -1,0 +1,41 @@
+// ============================================================
+// 统一线稿图标的壳（2026-12-10）
+// 只做「盒子 + 遮罩 + 取色」，几何在 src/styles/nav-icons.module.scss（由 _src/icons.json 生成）。
+// ------------------------------------------------------------
+// background-color: currentColor —— 图标颜色跟父级 color 走：
+//   左栏未选中继承 $color-text-secondary，当前项继承 $color-primary-strong，
+//   深色档由令牌整体翻转，这里一个色值都不写。
+// mask 写法拆成长属性：Safari 对 mask 简写的解析历史问题多（与页头同一组声明）。
+// ============================================================
+
+.icon {
+  display: block;
+  flex-shrink: 0;
+  background-color: currentColor;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+}
+
+.size24 {
+  width: 24PX;
+  height: 24PX;
+}
+
+.size20 {
+  width: 20PX;
+  height: 20PX;
+}
+
+.size18 {
+  width: 18PX;
+  height: 18PX;
+}
+
+.size16 {
+  width: 16PX;
+  height: 16PX;
+}

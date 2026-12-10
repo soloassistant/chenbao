@@ -13,6 +13,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint --report-unused-disable-directives \"src/**/*.{ts,tsx}\"",
     "selfcheck": "node .tools/selfcheck.js",
+    "icons:build": "node _src/build-icons.mjs",
+    "icons:check": "node _src/build-icons.mjs --check",
     "vet:sources": "node .tools/vet-feeds.js",
     "verify:boards": "node .tools/verify-boards.js",
     "verify:intel": "node .tools/analyze-intel.js",

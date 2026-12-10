@@ -19,6 +19,7 @@ import { hasHealthConsent } from '@/services/healthConsent';
 import { BriefingSkeleton } from '@/components/Skeleton';
 import BurstBanner from '@/components/BurstBanner';
 import { NAV_MAIN, NAV_MORE, type Item as NavItem } from '@/components/DesktopNav';
+import NavIcon from '@/components/NavIcon';
 import { formatInboxBadge, goInbox, useInboxPending } from '@/utils/inboxEntry';
 import { recordBriefingArchive } from '@/utils/briefingArchive';
 import { resolveIntelGroups, resolveIntelGroupTitle } from '@/utils/intelGroups';
@@ -233,10 +234,11 @@ const SKELETON_DELAY_MS = 300;
 
 /* 桌面右栏只放**左栏没有的**入口（购物清单、全网搜索）。
    标签复用 mine.grid* 键（与「我的」宫格同一份功能名录）。
-   记账/学习/旅行在 DesktopNav 里已有，重复一遍只是让右栏变成第二份导航。 */
+   记账/学习/旅行在 DesktopNav 里已有，重复一遍只是让右栏变成第二份导航。
+   2026-12-10：图标由 emoji（🛒 🔍）换成同一套线稿的几何键；🔍 直接复用页头「搜索」同一枚。 */
 const TOOL_TILES = [
-  { icon: '🛒', label: 'mine.gridShopping', url: '/pages/shopping/index' },
-  { icon: '🔍', label: 'mine.gridSearch', url: '/pages/search/index' }
+  { icon: 'cart', label: 'mine.gridShopping', url: '/pages/shopping/index' },
+  { icon: 'search', label: 'mine.gridSearch', url: '/pages/search/index' }
 ] as const;
 
 /** 桌面端左侧栏导航（2026-10-27 参考稿改版）。
@@ -251,7 +253,7 @@ const TOOL_TILES = [
  *  第一项是当前页（晨报），点击不动作。 */
 const TRADE_ITEM: NavItem = {
   key: 'trade',
-  icon: '📈',
+  icon: 'trade',
   labelKey: 'briefing.navTrade',
   url: '/pages/trade/index',
   tab: false
@@ -1404,7 +1406,7 @@ function BriefingPage() {
                 });
               }}
             >
-              <Text className={styles.sideNavIcon}>{nav.icon}</Text>
+              <NavIcon name={nav.icon} className={styles.sideNavIcon} />
               <Text className={styles.sideNavLabel}>{t(nav.labelKey as never)}</Text>
               {/* 未读数与页头按钮/DesktopNav 同源（utils/inboxEntry）；0 时不画 */}
               {nav.key === 'inbox' && inboxPending > 0 ? (
@@ -1439,7 +1441,7 @@ function BriefingPage() {
 
       {dueReminder ? (
         <View className={styles.adaptiveBanner}>
-          <Text className={styles.adaptiveIcon}>⏰</Text>
+          <NavIcon name='clock' size={18} className={styles.adaptiveIcon} />
           <Text className={styles.adaptiveText}>
             {t('briefing.dueReminder', {
               time: dayjs(dueReminder.e.startTime).format('HH:mm'),
@@ -1455,7 +1457,7 @@ function BriefingPage() {
 
       {hasContent && adaptiveBanner ? (
         <View className={styles.adaptiveBanner}>
-          <Text className={styles.adaptiveIcon}>⚡</Text>
+          <NavIcon name='bolt' size={18} className={styles.adaptiveIcon} />
           <Text className={styles.adaptiveText}>{adaptiveBanner}</Text>
         </View>
       ) : null}
@@ -1464,7 +1466,7 @@ function BriefingPage() {
           旧当日缓存无该字段（=== true 不成立）不显示横幅 */}
       {hasContent && briefing?.weekendEdition === true && prefsWeekendEdition ? (
         <View className={styles.weekendBanner}>
-          <Text className={styles.weekendIcon}>🧺</Text>
+          <NavIcon name='basket' size={18} className={styles.weekendIcon} />
           <Text className={styles.weekendText}>{t('briefing.weekendBanner')}</Text>
         </View>
       ) : null}
@@ -2285,7 +2287,7 @@ function BriefingPage() {
                 className={styles.railHelperItem}
                 onClick={() => Taro.navigateTo({ url: tool.url })}
               >
-                <Text className={styles.railHelperIcon}>{tool.icon}</Text>
+                <NavIcon name={tool.icon} className={styles.railHelperIcon} />
                 <Text className={styles.railHelperLabel}>{t(tool.label)}</Text>
               </View>
             ))}
