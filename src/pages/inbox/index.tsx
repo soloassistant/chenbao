@@ -17,6 +17,7 @@ import { useLanguageStore, useT } from '@/store/language';
 import { safetyRefusal, screenContent } from '@/utils/contentSafety';
 import { AiSchemaError } from '@/utils/aiSchema';
 import { useSubmitHotkey } from '@/hooks/useHotkeys';
+import { publishInboxPending } from '@/utils/inboxEntry';
 import FlowNextSteps from '@/components/FlowNextSteps';
 import styles from './index.module.scss';
 
@@ -64,6 +65,14 @@ function InboxPage() {
   const [extracting, setExtracting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [drafts, setDrafts] = useState<DraftItem[]>([]);
+  /* 未读数落盘（2026-12-10）：晨报页头与桌面左栏的「收件箱」徽标读的就是这个键
+     （口径与实现见 `utils/inboxEntry` 头注释）。这里只做一件事——把 drafts 的条数
+     镜像出去，**不改本页任何逻辑与信息架构**：drafts 从 0 变 N 时写 N，清空时写 0。
+     ⚠️ 别把它挪进某个"只有提取成功才走"的分支：`handleConfirm` 成功后也会 setDrafts([])，
+     放在 effect 里才能覆盖「提取 → 入库清空」这条完整回路。 */
+  useEffect(() => {
+    publishInboxPending(drafts.length);
+  }, [drafts]);
   const [note, setNote] = useState<string>('');
   /** 三类扩展结果（2026-10-25）：账单/购物/生词 —— 独立展示块，与日程/待办草稿分开
    *  （它们不走「确认入库」批量链路，各自一键转存到记账/购物清单，生词仅展示+复制）。 */
