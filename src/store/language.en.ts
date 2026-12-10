@@ -970,6 +970,10 @@ export const en: Record<LangKey, string> = {
   'library.staleBanner': 'Data as of {t}; live sources are unavailable',
   'library.dataSources': 'Sources: ',
   'library.dataSourcesMore': ' +{n} more',
+  // Live hot lists (2026-12-09)
+  'library.rankTitle': 'Live hot lists',
+  'library.rankAsOf': 'as of {t}',
+  'library.rankStale': 'Live source unavailable · showing the last successful fetch',
 
   'library.searchGo': 'Search',
   'library.searchOnlineTitle': 'Web search',

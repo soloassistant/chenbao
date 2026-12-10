@@ -147,6 +147,34 @@ const HOTSPOT_FRESH_MS = 35 * 60 * 1000
  *  取 5 分钟：远端数据本身是 30 分钟粒度的静态快照，5 分钟足够新。 */
 const HOTSPOT_CACHE_MS = 5 * 60 * 1000
 
+/** 「实时热榜」单个板块（2026-12-09）。与 items 的分工：items 是混进资讯流的统一条目，
+ *  这里是**榜单视角** —— 保留名次、热度与每个板块自己的截至时间。
+ *
+ *  stale=true 的含义很具体：**本次抓取没拿到这个板块的新数据，items 是上次成功的那批**，
+ *  fetchedAt 仍然是上次成功的时刻。UI 必须照这个时刻写「数据截至 X」，不能写「更新于刚刚」。 */
+export interface HotBoardItem {
+  rank: number
+  title: string
+  hot: string
+  url: string
+}
+export interface HotBoard {
+  id: string
+  label: string
+  ok: boolean
+  reason: string
+  stale: boolean
+  fetchedAt: string | null
+  failStreak: number
+  nextRetryAt: string | null
+  count: number
+  items: HotBoardItem[]
+}
+export interface HotBoards {
+  at: string | null
+  boards: HotBoard[]
+}
+
 /** 热点数据载荷（items + videos + 元信息） */
 export interface HotspotPayload {
   items: HotspotNews[]
@@ -156,6 +184,58 @@ export interface HotspotPayload {
   updatedAt: string | null
   stale: boolean
   sources: { name: string; count: number; ok: boolean }[]
+  /** 实时热榜（2026-12-09）：旧快照没有这个字段 ⇒ null，UI 整块不渲染（不是空壳） */
+  hotBoards: HotBoards | null
+}
+
+/** 最近一次成功载荷里的热榜板块（页面在 load / 刷新后读它，与 getHotspotMeta() 同一步调）。
+ *  单独存一份是因为 getHotspotMeta() 只暴露 updatedAt/stale/sources —— 把榜单塞进 meta
+ *  会让「元信息」这个概念变胖，而三处调用点里只有热点页要榜单。 */
+let hotspotBoardsCache: HotBoards | null = null
+export function getHotspotBoards(): HotBoards | null {
+  return hotspotBoardsCache
+}
+
+/** 归一 hotBoards：服务端聚合产物未逐字段校验，UI 直接 `b.items.length` 会因脏数据整页崩。
+ *  这里只认「boards 是数组、items 是数组」，其余字段缺省即空 —— 与 items 的收口口径一致。 */
+function normalizeHotBoards(raw: unknown): HotBoards | null {
+  if (!raw || typeof raw !== 'object') return null
+  const o = raw as { at?: unknown; boards?: unknown }
+  if (!Array.isArray(o.boards)) return null
+  const boards: HotBoard[] = []
+  for (const b of o.boards) {
+    if (!b || typeof b !== 'object') continue
+    const x = b as Record<string, unknown>
+    const id = typeof x.id === 'string' ? x.id : ''
+    const label = typeof x.label === 'string' ? x.label : ''
+    if (!id || !label) continue
+    const items: HotBoardItem[] = []
+    for (const it of Array.isArray(x.items) ? x.items : []) {
+      if (!it || typeof it !== 'object') continue
+      const y = it as Record<string, unknown>
+      const title = typeof y.title === 'string' ? y.title.trim() : ''
+      if (!title) continue
+      items.push({
+        rank: Number(y.rank) > 0 ? Number(y.rank) : items.length + 1,
+        title,
+        hot: typeof y.hot === 'string' ? y.hot : String(y.hot == null ? '' : y.hot),
+        url: typeof y.url === 'string' ? y.url : ''
+      })
+    }
+    boards.push({
+      id,
+      label,
+      ok: x.ok === true,
+      reason: typeof x.reason === 'string' ? x.reason : '',
+      stale: x.stale === true,
+      fetchedAt: typeof x.fetchedAt === 'string' ? x.fetchedAt : null,
+      failStreak: Number(x.failStreak) > 0 ? Number(x.failStreak) : 0,
+      nextRetryAt: typeof x.nextRetryAt === 'string' ? x.nextRetryAt : null,
+      count: items.length,
+      items
+    })
+  }
+  return { at: typeof o.at === 'string' ? o.at : null, boards }
 }
 
 /** 内存缓存 + in-flight 去重：并发调用共用同一个请求；完成后按 TTL 复用。 */
@@ -218,6 +298,7 @@ export async function refreshHotspotPayload(): Promise<HotspotPayload | null> {
   // 期间又点了一次刷新：这一份已经是旧的，不写缓存（否则旧数据会盖掉新数据）
   if (gen !== hotspotGeneration) return null
   hotspotCache = { at: Date.now(), payload: filtered }
+  hotspotBoardsCache = filtered.hotBoards
   // 元信息也必须在这一条路径里更新，否则用户点了刷新、列表换了、顶部「更新于」还是旧时间
   hotspotMeta = filtered.updatedAt
     ? { updatedAt: filtered.updatedAt, stale: !!filtered.stale, sources: filtered.sources }
@@ -317,7 +398,8 @@ async function fetchHotspotJson(url: string): Promise<HotspotPayload | null> {
       videos: norm(payload.videos),
       updatedAt: payload.updatedAt || null,
       stale: !!payload.stale,
-      sources: payload.sources || []
+      sources: payload.sources || [],
+      hotBoards: normalizeHotBoards(payload.hotBoards)
     }
   } catch {
     return null
@@ -617,6 +699,7 @@ export async function callFunction<T = unknown>(
         hotspotMeta = payload.updatedAt
           ? { updatedAt: payload.updatedAt, stale: !!payload.stale || ageStale, sources: payload.sources }
           : null
+        hotspotBoardsCache = payload.hotBoards
         clearDegraded('getHotspot')
         // 2026-10-23：按用户偏好重排（云函数 selectForUser 的客户端镜像），
         // 不改条数、不截断 —— 只让用户选了「科学/文化/健康」时这些条目排前面。
@@ -625,6 +708,7 @@ export async function callFunction<T = unknown>(
         return selectForDisplay(payload.items, prefs, payload.items.length) as T
       }
       hotspotMeta = null
+      hotspotBoardsCache = null
       // 2026-11-30：访客（明确未登录）不得拿到 src/data/getHotspot.ts 的
       // 5 条写死假新闻 + 假配图 —— 那是以真实资讯形态出现的**编造内容**，
       // 不是「降级」。后端不可达/离线仍按原样给演示数据 + 诚实横幅。

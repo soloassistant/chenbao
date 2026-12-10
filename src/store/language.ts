@@ -1021,6 +1021,10 @@ const zh = {
   'library.dataSources': '来源 ',
   // 只列前 3 个源，其余折成计数 —— 23 个源名铺满 4 行会把首屏资讯全挤走
   'library.dataSourcesMore': ' 等 {n} 个',
+  // 实时热榜（2026-12-09）：名次榜的标题 / 每个板块自己的截至时间 / 降级说明
+  'library.rankTitle': '实时热榜',
+  'library.rankAsOf': '数据截至 {t}',
+  'library.rankStale': '实时源暂不可用 · 以上为上次成功抓取的榜单',
   'library.searchGo': '搜索',
   'library.searchOnlineTitle': '联网搜索',
   'library.searchOnlineHint': '必应资讯 · 标注来源',
