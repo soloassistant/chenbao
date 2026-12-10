@@ -1528,7 +1528,7 @@ function BriefingPage() {
                   : t('briefing.inboxA11yEmpty')
               }
             >
-              <Text className={styles.inboxEntryIcon}>📥</Text>
+              <View className={classnames(styles.headerIcon, styles.iconInbox)} />
               {inboxPending > 0 ? (
                 <Text className={styles.inboxBadge}>{formatInboxBadge(inboxPending)}</Text>
               ) : null}
@@ -1539,19 +1539,27 @@ function BriefingPage() {
                 onClick={handleAudioToggle}
                 aria-label={isSpeaking ? t('briefing.audioStop') : t('briefing.audioPlay')}
               >
-                {isSpeaking ? '⏹' : '🔊'}
+                {/* 两态各一枚线稿：同一只喇叭，右侧标记换成实心方块（停止）。
+                    此前两态共用一个 emoji 靠 aria 区分，视觉上「点了没变」不可辨。 */}
+                <View
+                  className={classnames(
+                    styles.headerIcon,
+                    isSpeaking ? styles.iconAudioStop : styles.iconAudioPlay
+                  )}
+                />
               </Button>
             ) : null}
-            {/* ★ 2026-11-29 无障碍：这两个按钮**只画了一个 emoji**，此前没有 aria-label。
+            {/* ★ 2026-11-29 无障碍：这两个按钮**曾经只画了一个 emoji**，此前也没有 aria-label。
                 Taro 在 H5 下拿 textContent 兜底当无障碍名 ⇒ 实测 DOM 是 aria-label="🔍"，
                 读屏念的是「放大镜」而不是「搜索」。同页紧邻的音频按钮本来就有 aria-label
-                ⇒ 这是漏写，不是设计。两条都补上可读名（中英各一条）。 */}
+                ⇒ 那是漏写，不是设计。两条都补上可读名（中英各一条）。
+                2026-12-10 图标改成线稿（无文本节点），aria-label 仍是这两个按钮的唯一无障碍名。 */}
             <Button
               className={styles.searchButton}
               onClick={handleGoSearch}
               aria-label={t('briefing.searchBtn')}
             >
-              🔍
+              <View className={classnames(styles.headerIcon, styles.iconSearch)} />
             </Button>
             {/* ⑤ 手动刷新（竞品倒推 2026-10-25，SmartNews 模式）：force=true 跳过当日缓存重拉。
                 与下拉刷新同一通道；不加 loading 转圈（apiGetBriefing 秒级返回,骨架已有）。
@@ -1562,7 +1570,7 @@ function BriefingPage() {
               onClick={() => void handleRefreshBriefing()}
               aria-label={t('briefing.refreshBtn')}
             >
-              🔄
+              <View className={classnames(styles.headerIcon, styles.iconRefresh)} />
             </Button>
           </View>
         </View>
