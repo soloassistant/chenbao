@@ -166,7 +166,18 @@ const DEVICE_ONLY_KEYS = {
   // 2026-12-10：旅行页「最近用过的起终点」（最多 3 对，只存标准城市名）。
   // 同样是**设备级偏好**：它是快捷入口，不是用户资料；换设备重新选一次即可，
   // 上云反而会让两台设备的「最近」互相覆盖。用户明确要求「本地存储即可」。
-  'travel-recent-v1': '旅行页最近用过的起终点（设备级快捷入口，非用户数据；换设备重选即可）'
+  'travel-recent-v1': '旅行页最近用过的起终点（设备级快捷入口，非用户数据；换设备重选即可）',
+  // 2026-12-10：收件箱「待整理」计数镜像（utils/inboxEntry.ts 的 INBOX_PENDING_KEY）。
+  //   它是**派生徽标**：值是收件箱页 drafts 的条数镜像，drafts 本身是会话级 state（刷新即归零）。
+  //   H5 写 sessionStorage（同寿命），小程序无会话级 API 才退回持久存储 ⇒ 跨设备同步没有意义
+  //   （否则会出现「数字在、草稿没了」的假未读，正是该模块头注释明令禁止的现象）。
+  'inbox-pending': '收件箱「待整理」计数镜像（派生徽标，与会话级 drafts 同寿命；跨设备同步会产生假未读）',
+  // 2026-12-10：词汇闯关的 SM-2 间隔重复状态（utils/wordDrillStore.ts 的 SM2_STORAGE_KEY）。
+  //   ⏳ **到期条件（不是永久豁免）**：词闯接入 cloudSync / SYNC_KEYS 的那一笔 PR 必须**同时删除
+  //      本条目**并把它挪进 CROSS_DEVICE_KEYS；在那之前它在 EXPIRING_DEVICE_ONLY 里逐次复核。
+  //   现状：sm2.ts 头注释已登记「已知双轨」（老翻卡页走 learnSrs、闯关页走这里），
+  //   本轮只做闯关闭环，未接云同步 —— 如实登记为债务，不宣称跨设备。
+  'learn-sm2-v1': '词汇闯关 SM-2 状态（尚未接入云同步；到期条件见上方注释，接入那一笔 PR 必须删除本条目）'
 };
 
 /**
@@ -175,15 +186,61 @@ const DEVICE_ONLY_KEYS = {
  * A3b 负责判：到期仍在豁免表里 ⇒ FAIL（不允许「豁免一旦登记就永久静默」）。
  */
 const EXPIRING_DEVICE_ONLY = {
-  'mb-last-delete-at': { reviewBy: '2026-12-31', consentBaseline: 'v1.10-20261104' },
-  'mb-support-tickets': { reviewBy: '2026-12-31', consentBaseline: 'v1.10-20261104' },
+  // 2026-12-10 显式续期（表头允许的第 ② 条路径：复核后确认仍属本机语义）：
+  //   原到期条件「复核日期 2026-12-31 **或** LEGAL_CONSENT_VERSION 自 v1.10-20261104 起第一次递增」
+  //   中的**后者已经触发**（v1.10-20261104 → v1.13-20261209，12-09 的法务定稿提交）。
+  //   复核结论：这四条依然**不能**上云 ——
+  //     · mb-last-delete-at / mb-support-tickets：注销留痕，同步会把「已注销」与注销意图带到别的设备；
+  //     · mock-exam-session / mock-ai-review:：一次性会话与按场次缓存，同步只会制造半同步的旧卷面/旧讲解。
+  //
+  //   ★ 续期机制（2026-12-10 补，A3b/A3b2/A3b3 三条断言共同守）：
+  //     `consentBaseline` **仍然钉在 v1.10-20261104 不许改**（A3b2：改基线 = 悄悄延期）。
+  //     续期只写在 `renewedConsent` + `renewedAt` + `renewReason` 三个字段里：
+  //       · A3b 用 rename 后的有效期判到期（renewedConsent 优先），所以续过期才不红；
+  //       · A3b3 要求 renewedConsent **必须等于当前同意版本** ⇒ 同意版本下一次递增（v1.14）
+  //         会让它立刻重新变红，逼出下一次显式复核 —— 续期不能被用来「一次续到永远」。
+  'mb-last-delete-at': {
+    reviewBy: '2026-12-31',
+    consentBaseline: 'v1.10-20261104',
+    renewedConsent: 'v1.13-20261209',
+    renewedAt: '2026-12-10',
+    renewReason: '注销完成时间只对本机有意义；同步会把「已注销」带到别的设备'
+  },
+  'mb-support-tickets': {
+    reviewBy: '2026-12-31',
+    consentBaseline: 'v1.10-20261104',
+    renewedConsent: 'v1.13-20261209',
+    renewedAt: '2026-12-10',
+    renewReason: '注销工单留档供本机补提/查询；跨设备同步会泄露注销意图'
+  },
   // 2026-12-01：两个一次性会话容器的到期条件**重写**并纳入本表（此前只活在注释里，没有机器判红）。
   //   原文本写的是「题库接入 SYNC_KEYS 那一笔 PR 必须删掉本条目并挪进 CROSS_DEVICE_KEYS」——
   //   那个条件在 2026-11-29 的 G14 PR 就已触发，但它与条目自己的理由「刻意不同步」互相矛盾：
   //   真按它执行就会强制同步一次性会话，制造「题库同步过来了、但错题本与成绩对不上」的半同步状态。
   //   真实到期条件 = **产品决定支持跨设备续考**那一笔 PR；在此之前一律设备级。
-  'mock-exam-session': { reviewBy: '2026-12-31', consentBaseline: 'v1.10-20261104' },
-  'mock-ai-review:': { reviewBy: '2026-12-31', consentBaseline: 'v1.10-20261104' }
+  'mock-exam-session': {
+    reviewBy: '2026-12-31',
+    consentBaseline: 'v1.10-20261104',
+    renewedConsent: 'v1.13-20261209',
+    renewedAt: '2026-12-10',
+    renewReason: '一次性会话（卷面+作答+时间戳）；换设备续考没有产品价值，同步只会造成半同步'
+  },
+  'mock-ai-review:': {
+    reviewBy: '2026-12-31',
+    consentBaseline: 'v1.10-20261104',
+    renewedConsent: 'v1.13-20261209',
+    renewedAt: '2026-12-10',
+    renewReason: '按场次缓存的 AI 错题讲解（一次性产物）；同步过去就是失真的旧讲解'
+  },
+  // 2026-12-10 新增债务登记：词闯 SM-2 状态尚未接云同步（见 DEVICE_ONLY_KEYS 同名条目的到期条件）。
+  //   接进 SYNC_KEYS 的那一笔 PR 必须删除本条目与上表条目。
+  'learn-sm2-v1': {
+    reviewBy: '2026-12-31',
+    consentBaseline: 'v1.10-20261104',
+    renewedConsent: 'v1.13-20261209',
+    renewedAt: '2026-12-10',
+    renewReason: '词闯首个版本只做本机闭环（sm2.ts 头注释的「已知双轨」）；接入云同步的那笔 PR 必须删条目'
+  }
 };
 
 const syncSrc = read('src/services/cloudSync.ts');
@@ -296,12 +353,14 @@ const syncSet = new Set(syncKeys);
   const baselines = [...new Set(Object.values(EXPIRING_DEVICE_ONLY).map((r) => r.consentBaseline))].join(' / ');
   for (const [key, rule] of Object.entries(EXPIRING_DEVICE_ONLY)) {
     const dateHit = today >= rule.reviewBy;
-    const consentHit = currentConsent !== '' && currentConsent !== rule.consentBaseline;
+    // 显式续期（renewedConsent）优先于 consentBaseline；续期只对**当次**同意版本有效（A3b3 守）
+    const effectiveConsent = rule.renewedConsent || rule.consentBaseline;
+    const consentHit = currentConsent !== '' && currentConsent !== effectiveConsent;
     if (dateHit || consentHit) {
       expired.push(
         `${key}（${[
           dateHit ? `今天 ${today} ≥ 复核日期 ${rule.reviewBy}` : '',
-          consentHit ? `LEGAL_CONSENT_VERSION ${rule.consentBaseline} → ${currentConsent}` : ''
+          consentHit ? `LEGAL_CONSENT_VERSION ${effectiveConsent} → ${currentConsent}` : ''
         ].filter(Boolean).join('；')}）`
       );
     }
@@ -330,6 +389,27 @@ const syncSet = new Set(syncKeys);
     `A3b2 ${Object.keys(EXPIRING_DEVICE_ONLY).length} 条到期型豁免的 consentBaseline 均钉在 ${PINNED_CONSENT_BASELINE}（改基线 = 悄悄延期）`,
     drifted.length === 0,
     drifted.map(([k, r]) => `${k}=${r.consentBaseline ?? '(缺字段)'}`).join(', ')
+  );
+}
+
+// A3b3 显式续期必须「三件套齐全 + 只对当次同意版本有效」：续期不能被用来一次续到永远
+{
+  const consentSrc = read('src/data/legal-consent.ts');
+  const currentConsent = (/export const LEGAL_CONSENT_VERSION = '([^']+)'/.exec(consentSrc) || [])[1] || '';
+  const renewed = Object.entries(EXPIRING_DEVICE_ONLY).filter(([, r]) => r.renewedConsent !== undefined);
+  const incomplete = renewed.filter(
+    ([, r]) =>
+      !r.renewedAt || !r.renewReason || !/^\d{4}-\d{2}-\d{2}$/.test(String(r.renewedAt)) || String(r.renewReason).trim().length < 8
+  );
+  // 续期只能写当前同意版本：写未来版本 = 预支下一次复核（等于永久豁免）
+  const future = renewed.filter(([, r]) => currentConsent !== '' && r.renewedConsent !== currentConsent);
+  assert(
+    `A3b3 ${renewed.length} 条显式续期都写明「续到哪个同意版本 + 复核日期 + 理由」，且只对当前版本 ${currentConsent || '解析失败'} 有效`,
+    incomplete.length === 0 && future.length === 0,
+    [
+      incomplete.length ? `三件套缺失：${incomplete.map(([k]) => k).join(', ')}` : '',
+      future.length ? `续期版本不等于当前同意版本：${future.map(([k, r]) => `${k}=${r.renewedConsent}`).join(', ')}` : ''
+    ].filter(Boolean).join(' | ')
   );
 }
 
