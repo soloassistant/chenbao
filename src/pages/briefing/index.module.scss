@@ -64,6 +64,10 @@
   width: 44PX;
   height: 44PX;
   flex-shrink: 0;
+  /* ★ 必须显式放开：Taro 的按钮内核（taro-button-core）沿用浏览器对 <button> 的
+     overflow:hidden —— 徽标故意压在圆角外 3PX，被裁掉的实测结果是只剩一道红弧，
+     数字「3」整个看不见（2026-12-10 390 视口放大截图证据）。 */
+  overflow: visible;
   border-radius: $radius-round;
   background: rgba(255, 255, 255, 0.85);
   box-shadow: $shadow-card;
@@ -84,8 +88,8 @@
    所以「没有未读」时页头就是一个干净图标。 */
 .inboxBadge {
   position: absolute;
-  top: -4PX;
-  right: -4PX;
+  top: -3PX;
+  right: -3PX;
   min-width: 16PX;
   height: 16PX;
   padding: 0 3PX;
@@ -94,7 +98,7 @@
   background: $color-error-strong;
   color: $color-text-white;
   font-size: 11PX;
-  line-height: 16PX;
+  line-height: 14PX;
   font-weight: $font-weight-semibold;
   text-align: center;
   // 描一圈卡片底色，让徽标压在图标上时边缘可辨（深色模式下也成立）
