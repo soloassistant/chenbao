@@ -2405,6 +2405,22 @@ const zh = {
   'travel.noteVerifyLine': '票价、营业时间与预约名额未核实，出行前按官方页面复核',
   'travel.noteSourceNote':
     '笔记是固定内容，不接实时库存与票价；按天给路线，不排精确到小时的到达时刻。',
+  // 2026-12-10：签证三态（中国普通护照）。只写结论 + 停留天数 + 核对于 + 来源，
+  // 不写材料/费用/办理周期（各领区不同，写死必错）。
+  'travel.visaTitle': '签证（中国普通护照）',
+  'travel.visaShort': '签证',
+  'travel.visaStatus.free': '免签',
+  'travel.visaStatus.evisa': '电子签',
+  'travel.visaStatus.advance': '需提前办理',
+  'travel.visaUnknown': '需自行核实',
+  'travel.visaSumFree': '免签 {n} 天',
+  'travel.visaSumEvisa': '电子签，最长 {n} 天',
+  'travel.visaStay': '可停留 {n} 天',
+  'travel.visaChecked': '核对于 {ym}',
+  'travel.visaSource': '来源',
+  'travel.visaStale': '核对已超过 {months} 个月：政策可能已变，出发前以官方为准',
+  'travel.visaScope': '口径只覆盖中国普通护照；不列材料、费用与办理周期 —— 各领区不同。',
+  'travel.visaNoGuess': '没有可确认的官方页面，就不写结论；出发前按官方公告自查。',
   'travel.notePending': '攻略待补',
   'travel.notePendingTitle': '{city}：攻略待补',
   'travel.notePendingBody':

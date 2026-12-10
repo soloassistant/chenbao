@@ -1005,6 +1005,79 @@
   line-height: 1.7;
 }
 
+/* 签证三态（2026-12-10）：状态徽标 + 停留天数 + 核对于/来源 + 过期提示。
+   颜色全部走主题令牌，暗色下跟着切换；过期提示沿用 .cityWarning 的深色取值。 */
+.visaRow {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  margin-bottom: $spacing-xs;
+  flex-wrap: wrap;
+}
+
+.visaChip {
+  display: inline-block;
+  padding: 4rpx 16rpx;
+  border: 1PX solid $color-divider;
+  border-radius: $radius-round;
+  color: $color-text-primary;
+  font-size: $font-size-xs;
+  line-height: 1.6;
+}
+
+.visa_free {
+  border-color: $color-primary;
+  color: $color-primary;
+}
+
+.visa_evisa {
+  border-color: $color-primary;
+  color: $color-primary;
+}
+
+.visa_advance {
+  border-color: $color-divider;
+  color: $color-text-secondary;
+}
+
+.visaStay {
+  color: $color-text-primary;
+  font-size: $font-size-sm;
+}
+
+.visaStale {
+  display: block;
+  margin-bottom: $spacing-xs;
+  font-size: $font-size-xs;
+  line-height: 1.6;
+  color: var(--dm-danger-text, #{$color-error-strong});
+}
+
+.visaMeta {
+  display: block;
+  margin-bottom: 6rpx;
+  color: $color-text-secondary;
+  font-size: $font-size-xs;
+  line-height: 1.7;
+  word-break: break-word;
+}
+
+.visaNote {
+  display: block;
+  margin-bottom: 6rpx;
+  color: $color-text-primary;
+  font-size: $font-size-sm;
+  line-height: 1.7;
+}
+
+.visaScope {
+  display: block;
+  margin-bottom: $spacing-sm;
+  color: $color-text-secondary;
+  font-size: 20rpx;
+  line-height: 1.6;
+}
+
 /* ── 暗色模式（2026-11-20）──
    main 在 028f238 落地了 .theme-dark 体系（--dm-* 令牌），本页写在那之前。
    下面这几处是**写死**的浅色取值，不会随主题切换，深色下会失效（实测值）：

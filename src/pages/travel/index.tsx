@@ -21,6 +21,7 @@ import {
   type CitySuggestion
 } from '@/data/travelCityIndex';
 import { noteForCity } from '@/data/travelCityNotes';
+import { VISA_FRESH_MONTHS, isVisaStale, visaStatusKey } from '@/data/travelVisa';
 import { useCityTable } from '@/utils/travelCityStore';
 import {
   DATA_CHECKED_AT,
@@ -68,8 +69,8 @@ const CROSS_BORDER_CHECKLIST: { zh: string; en: string }[] = [
     en: 'Passport validity and blank pages: check each destination requirement'
   },
   {
-    zh: '入境许可 / 签证：本页不下结论，以使领馆与官方公告为准',
-    en: 'Entry permission and visa: no conclusion here; check the embassy and official notices'
+    zh: '入境许可 / 签证：按中国普通护照自查，本页不下结论，以使领馆与官方公告为准',
+    en: 'Entry permission and visa: check for a PRC ordinary passport; no conclusion here, follow the embassy and official notices'
   },
   {
     zh: '往返机票与住宿：本页不提供班次与价格',
@@ -250,6 +251,8 @@ export default function TravelPage() {
   const selected = useMemo(() => travelGuideForCity(destCity), [destCity]);
   /** 目的地对应的**境外笔记**；只有 5 个城市有，其余境外城市显示「攻略待补」。 */
   const note = useMemo(() => noteForCity(destCity), [destCity]);
+  /** 页面打开时的「现在」：签证时效只跟月份有关，一次渲染内取一次即可（也方便门禁注入固定时间）。 */
+  const visaNow = useMemo(() => new Date(), []);
   /** 境外目的地（港澳台按国内处理，与跨境口径一致）。 */
   const overseas = Boolean(destCity && destCity.country !== 'CN');
   const route = useMemo(
@@ -891,6 +894,18 @@ export default function TravelPage() {
               <Text className={styles.conclusionValue}>{pick(note.booking[0].zh, note.booking[0].en)}</Text>
             </View>
             <View className={styles.conclusionRow}>
+              <Text className={styles.conclusionKey}>{t('travel.visaShort')}</Text>
+              <Text className={styles.conclusionValue}>
+                {note.visa
+                  ? note.visa.status === 'free' && note.visa.stayDays
+                    ? t('travel.visaSumFree', { n: note.visa.stayDays })
+                    : note.visa.status === 'evisa' && note.visa.stayDays
+                      ? t('travel.visaSumEvisa', { n: note.visa.stayDays })
+                      : t(visaStatusKey(note.visa.status))
+                  : t('travel.visaUnknown')}
+              </Text>
+            </View>
+            <View className={styles.conclusionRow}>
               <Text className={styles.conclusionKey}>{t('travel.conclusionVerify')}</Text>
               <Text className={styles.conclusionValue}>{t('travel.noteVerifyLine')}</Text>
             </View>
@@ -1153,6 +1168,41 @@ export default function TravelPage() {
               {destCity.tz}
             </Text>
           ) : null}
+
+          {/* 签证（2026-12-10）：结构化三态 + 停留天数 + 核对于 + 来源。
+              这里的结论只来自 travelVisa.ts 的结构化数据，正文里不许再散写「免签」。
+              过期（核对月距今超过阈值）就明确提示「政策可能已变」，别让旧结论看着像现行。 */}
+          <Text className={styles.blockTitle}>{t('travel.visaTitle')}</Text>
+          {note.visa ? (
+            <>
+              <View className={styles.visaRow}>
+                <Text className={`${styles.visaChip} ${styles[`visa_${note.visa.status}`]}`}>
+                  {t(visaStatusKey(note.visa.status))}
+                </Text>
+                {note.visa.stayDays ? (
+                  <Text className={styles.visaStay}>{t('travel.visaStay', { n: note.visa.stayDays })}</Text>
+                ) : null}
+              </View>
+              {isVisaStale(note.visa, visaNow) ? (
+                <Text className={styles.visaStale}>{t('travel.visaStale', { months: VISA_FRESH_MONTHS })}</Text>
+              ) : null}
+              <Text className={styles.visaMeta}>
+                {t('travel.visaChecked', { ym: note.visa.checkedYm })}
+                {' · '}
+                {t('travel.visaSource')}
+                {colon}
+                {pick(note.visa.sourceZh, note.visa.sourceEn)}
+              </Text>
+              <Text className={styles.visaNote}>{pick(note.visa.noteZh, note.visa.noteEn)}</Text>
+            </>
+          ) : (
+            <>
+              <Text className={styles.visaChip}>{t('travel.visaUnknown')}</Text>
+              <Text className={styles.visaNote}>{t('travel.visaNoGuess')}</Text>
+            </>
+          )}
+          <Text className={styles.visaScope}>{t('travel.visaScope')}</Text>
+
           <Text className={styles.dataMeta}>
             {t('travel.noteCheckedAt')}
             {colon}
