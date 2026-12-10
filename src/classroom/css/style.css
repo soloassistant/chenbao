@@ -1113,7 +1113,7 @@ main { max-width: 1160px; margin: 0 auto; padding: 0 24px 40px; }
 .qz-ans-body { margin-top: 8px; padding: 10px 12px; background: var(--surface-sunken); border-radius: 10px; }
 .sl-ocean .qz-ans-body { background: var(--info-soft); }
 .qz-ans-line { font-size: 13px; color: var(--stage-3); margin-bottom: 5px; }
-.qz-ans-key { font-weight: 800; color: var(--green); }
+.qz-ans-key { font-weight: 800; color: var(--green-strong); }
 .qz-ans-txt { font-size: 13px; line-height: 1.7; color: var(--text-2); }
 /* 小结页 */
 .sl-summary .sl-head h3::before { content: '★ '; }
