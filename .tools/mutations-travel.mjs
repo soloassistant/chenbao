@@ -194,5 +194,55 @@ export default [
     from: '                    {showsRailRow(route) ? (',
     to: '                    {true ? (',
     cmd: 'node .tools/verify-travel.mjs --no-browser'
+  },
+
+  /* ── 2026-12-10：签证三态（A44–A46）——证明「编一个签证结论」会被抓 ── */
+  {
+    // 把「免签 30 天」散写回正文 ⇒ 结论绕开了结构化的来源与核对于
+    label: '签证结论写回笔记正文（免签 30 天）',
+    file: 'src/data/travelCityNotes.ts',
+    from: "    oneLineZh: '别把寺庙、市集、河岸塞进同一天 —— 会堵在路上；按 BTS/MRT 沿线分区，晚上留给夜市。',",
+    to: "    oneLineZh: '免签 30 天：别把寺庙、市集、河岸塞进同一天 —— 会堵在路上；按 BTS/MRT 沿线分区，晚上留给夜市。',",
+    cmd: 'node .tools/verify-travel.mjs --no-browser'
+  },
+  {
+    // 免签天数从 30 改成 60（结构合法、来源照抄）⇒ 只有独立核对表能抓
+    label: '泰国免签停留天数 30 改成 60',
+    file: 'src/data/travelVisa.ts',
+    from: "  TH: {\n    status: 'free',\n    stayDays: 30,\n    checkedYm: '2026-07',",
+    to: "  TH: {\n    status: 'free',\n    stayDays: 60,\n    checkedYm: '2026-07',",
+    cmd: 'node .tools/verify-travel.mjs --no-browser'
+  },
+  {
+    // 日本「需提前办理」被编成「免签」⇒ 状态与核对表不符，且免签必须写天数
+    label: '日本签证编成免签',
+    file: 'src/data/travelVisa.ts',
+    from: "  JP: {\n    status: 'advance',\n    stayDays: null,",
+    to: "  JP: {\n    status: 'free',\n    stayDays: null,",
+    cmd: 'node .tools/verify-travel.mjs --no-browser'
+  },
+  {
+    // 来源类别改成博客 ⇒ 类别枚举与机构名双杀（「写不出机构就不该有结论」）
+    label: '签证来源改成博客',
+    file: 'src/data/travelVisa.ts',
+    from: "    sourceKind: 'mfa-cn',\n    sourceZh: '中国领事服务网 · 中外互免签证协定一览表（2026-07 版）：仅外交、公务护照互免',",
+    to: "    sourceKind: 'blog',\n    sourceZh: '中国领事服务网 · 中外互免签证协定一览表（2026-07 版）：仅外交、公务护照互免',",
+    cmd: 'node .tools/verify-travel.mjs --no-browser'
+  },
+  {
+    // 核对于写成未来 ⇒ 等于伪造「我核过」
+    label: '核对于写到未来（2027-01）',
+    file: 'src/data/travelVisa.ts',
+    from: "    checkedYm: '2026-12',\n    sourceKind: 'immigration',\n    sourceZh: '新加坡移民与关卡局（ICA）",
+    to: "    checkedYm: '2027-01',\n    sourceKind: 'immigration',\n    sourceZh: '新加坡移民与关卡局（ICA）",
+    cmd: 'node .tools/verify-travel.mjs --no-browser'
+  },
+  {
+    // 把有官方结论的国家悄悄回退成「需自行核实」⇒ 等于用「不知道」掩盖丢数据
+    label: '泰国悄悄回退成需自行核实',
+    file: 'src/data/travelCityNotes.ts',
+    from: "    extraDayEn: 'With an extra day: Ayutthaya if you skipped it, or an overnight in Hua Hin by the sea.',\n    visa: TH,",
+    to: "    extraDayEn: 'With an extra day: Ayutthaya if you skipped it, or an overnight in Hua Hin by the sea.',\n    visa: null,",
+    cmd: 'node .tools/verify-travel.mjs --no-browser'
   }
 ];

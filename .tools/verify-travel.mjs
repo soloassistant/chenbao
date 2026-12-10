@@ -135,6 +135,7 @@ let ROUTE;
 let RECENTS;
 let IDX;
 let NOTES;
+let VISA;
 try {
   const build = async (entry) => {
     const out = await esbuild.build({
@@ -156,6 +157,7 @@ try {
   RECENTS = await build(['utils', 'travelRecents.ts']);
   IDX = await build(['data', 'travelCityIndex.ts']);
   NOTES = await build(['data', 'travelCityNotes.ts']);
+  VISA = await build(['data', 'travelVisa.ts']);
 } catch (err) {
   log('FAIL  A0 逻辑模块编译失败 — ' + (err && err.message ? err.message : String(err)));
   if (!asJson) console.error(err);
@@ -902,9 +904,18 @@ const zhOf = (q) => {
   t('A39 跨境只出飞行（铁路为空/口径正确/境内仍有铁路/港澳台不跨境）', bad.length === 0, bad.slice(0, 5).join('; '));
 }
 
-/* A40/A41 境外笔记：5 城有真攻略，其余「待补」；不许出现编造字段与结论。
+/* A40/A41 境外笔记：15 城以上有真攻略，其余「待补」；不许出现编造字段与结论。
    为什么单独守：这类数据最容易「顺手加一个票价/免签」，而用户会拿它做决定。
-   字段白名单是硬约束 —— 多一个 visa/price 字段就红。 */
+   字段白名单是硬约束 —— 多一个 price 字段就红。
+
+   ★ 2026-12-10 改动（与用户要求同步）：原来 **正文里出现「免签/落地签/电子签」一律红**，
+   现在签证换成结构化字段 `visa`（见 src/data/travelVisa.ts）。所以：
+     · 白名单加入 `visa`，但正文扫描**继续禁止**把签证结论散写回文案 —— 没有放宽，
+       只是把结论搬进一个能被逐字段核对的结构里（A44 负责结构，A45 负责页面接线）；
+     · 结构里必须有 状态 / 停留天数 / 核对于 / 来源 四要素，且 `advance` 不许写死停留天数；
+     · 来源类别只认官方/权威页面枚举，写「网上查到」过不了；
+     · A44 里有一张**独立核对表**（TH/SG 免签 30 天、VN 电子签 90 天、JP/KR/FR/IT/ES/GB 需提前办理），
+       它不读数据文件，所以把「免签」编成「落地签」或把 30 天改成 60 天都会被抓。 */
 const NOTE_KEYS = [
   'id',
   'cityEn',
@@ -925,10 +936,11 @@ const NOTE_KEYS = [
   'practical',
   'extraDayZh',
   'extraDayEn',
+  'visa',
   'checkedAt'
 ];
 const NOTE_TEXT_FORBIDDEN = [
-  [/免签|落地签|电子签|visa[- ]free|visa on arrival|no visa required/i, '签证结论'],
+  [/免签|落地签|电子签|visa[- ]free|visa on arrival|e-?visa/i, '签证结论（应写进 visa 字段）'],
   [/航班号|车次\s*[:：]|票价\s*[:：]|\b[A-Z]{2}\d{2,4}\b/, '航班号/车次/票价'],
   [/¥\s*\d|门票\s*\d+\s*元|人均\s*\d+\s*元/, '具体价格']
 ];
@@ -937,13 +949,35 @@ const NOTE_TEXT_FORBIDDEN = [
 {
   const bad = [];
   const list = NOTES.TRAVEL_CITY_NOTES || [];
-  if (list.length < 5) bad.push(`笔记只覆盖 ${list.length} 城（至少 5 城）`);
+  if (list.length < 15) bad.push(`笔记只覆盖 ${list.length} 城（至少 15 城）`);
   const ids = list.map((n) => n.id);
-  for (const id of ['tokyo', 'osaka', 'seoul', 'bangkok', 'singapore']) {
+  const required = [
+    'tokyo',
+    'osaka',
+    'kyoto',
+    'sapporo',
+    'fukuoka',
+    'seoul',
+    'busan',
+    'jeju',
+    'bangkok',
+    'chiang-mai',
+    'phuket',
+    'singapore',
+    'hanoi',
+    'ho-chi-minh-city',
+    'paris',
+    'rome',
+    'barcelona',
+    'london'
+  ];
+  for (const id of required) {
     if (!ids.includes(id)) bad.push(`缺 ${id}`);
   }
+  if (new Set(ids).size !== ids.length) bad.push('笔记 id 有重复');
   for (const n of list) {
     for (const k of Object.keys(n)) if (!NOTE_KEYS.includes(k)) bad.push(`${n.id} 多了字段 ${k}`);
+    if (!('visa' in n)) bad.push(`${n.id} 缺 visa 字段（没有结论也要显式写 null）`);
     const lines = [n.oneLineZh, n.oneLineEn, n.extraDayZh, n.extraDayEn, n.budgetNoteZh, n.budgetNoteEn];
     for (const d of n.days) {
       lines.push(d.titleZh, d.titleEn);
@@ -972,13 +1006,14 @@ const NOTE_TEXT_FORBIDDEN = [
       if (!city || city.country !== n.country) bad.push(`${n.id} 的城市不在城市表里（${n.cityEn}/${n.country}）`);
     }
   }
-  t('A40 境外笔记数据契约（字段白名单/中英成对/英文无中文/无签证票价航班号）', bad.length === 0, bad.slice(0, 5).join('; '));
+  t('A40 境外笔记数据契约（字段白名单/中英成对/英文无中文/正文无签证票价航班号）', bad.length === 0, bad.slice(0, 5).join('; '));
 }
 
-// A41 「攻略待补」：只有这 5 城有笔记，其余境外城市必须是待补（不拿通用模板冒充）
+// A41 「攻略待补」：有笔记的城市之外的境外城市必须是待补（不拿通用模板冒充）
 {
   const bad = [];
   const noteIds = new Set((NOTES.TRAVEL_CITY_NOTES || []).map((n) => n.id));
+  const noteCount = (NOTES.TRAVEL_CITY_NOTES || []).length;
   let overseasWithNote = 0;
   let overseasTotal = 0;
   for (const city of (CITY_INDEX ? CITY_INDEX.cities : [])) {
@@ -989,14 +1024,14 @@ const NOTE_TEXT_FORBIDDEN = [
     // 境外城市要么有真笔记，要么明确没有（null ⇒ 页面走「攻略待补」）
     if (city.noteId && !noteIds.has(city.noteId)) bad.push(`${city.zh} 指向不存在的笔记 ${city.noteId}`);
   }
-  if (overseasWithNote !== 5) bad.push(`境外有笔记的城市 ${overseasWithNote} 个（应为 5）`);
-  for (const q of ['巴黎', '悉尼', '开罗', '罗马', '纽约']) {
+  if (overseasWithNote !== noteCount) bad.push(`境外有笔记的城市 ${overseasWithNote} 个（笔记 ${noteCount} 份）`);
+  for (const q of ['悉尼', '开罗', '纽约', '布拉格', '马拉喀什']) {
     const city = cityOf(q);
     if (!city) bad.push(`${q} 认不出`);
     else if (NOTES.noteForCity(city) !== null) bad.push(`${q} 显示了笔记（应当「攻略待补」）`);
     else if (city.noteId !== null) bad.push(`${q} noteId 应为 null`);
   }
-  for (const q of ['东京', '大阪', '首尔', '曼谷', '新加坡']) {
+  for (const q of ['东京', '京都', '札幌', '福冈', '首尔', '釜山', '济州', '曼谷', '清迈', '普吉', '新加坡', '河内', '胡志明市', '巴黎', '罗马', '巴塞罗那', '伦敦']) {
     const city = cityOf(q);
     if (!city || !NOTES.noteForCity(city)) bad.push(`${q} 没有笔记`);
   }
@@ -1007,7 +1042,7 @@ const NOTE_TEXT_FORBIDDEN = [
     pageSrc.includes('CROSS_BORDER_CHECKLIST');
   if (!pageHasPending) bad.push('页面没有「攻略待补」分支/清单');
   t(
-    'A41 攻略待补（5 城有笔记，其余境外城市明确待补，页面有对应分支）',
+    'A41 攻略待补（15 城以上有笔记，其余境外城市明确待补，页面有对应分支）',
     bad.length === 0,
     bad.slice(0, 5).join('; ') || `境外 ${overseasTotal} 城，有笔记 ${overseasWithNote}`
   );
@@ -1075,7 +1110,21 @@ const NOTE_TEXT_FORBIDDEN = [
     'travel.dataTimezone',
     'travel.verifyYourself',
     'travel.routeCrossBorder',
-    'travel.routeCrossBorderBasis'
+    'travel.routeCrossBorderBasis',
+    'travel.visaTitle',
+    'travel.visaShort',
+    'travel.visaStatus.free',
+    'travel.visaStatus.evisa',
+    'travel.visaStatus.advance',
+    'travel.visaUnknown',
+    'travel.visaSumFree',
+    'travel.visaSumEvisa',
+    'travel.visaStay',
+    'travel.visaChecked',
+    'travel.visaSource',
+    'travel.visaStale',
+    'travel.visaScope',
+    'travel.visaNoGuess'
   ];
   for (const k of newKeys) {
     if (!zhK.has(k)) bad.push(`中文缺 ${k}`);
@@ -1084,6 +1133,159 @@ const NOTE_TEXT_FORBIDDEN = [
   const enLines = enBlock.split(/\r?\n/).filter((l) => newKeys.some((k) => l.includes(`'${k}'`)));
   for (const l of enLines) if (/[\u4e00-\u9fff]/.test(l)) bad.push(`英文文案露中文：${l.trim().slice(0, 40)}`);
   t('A43 新增文案中英齐备且英文无中文', bad.length === 0, bad.slice(0, 5).join('; '));
+}
+
+/* ── A44–A46 签证三态（2026-12-10）──
+   为什么把「完全禁止签证字段」改成「限定结构」：
+     · 原来那条断言（A40 的 NOTE_TEXT_FORBIDDEN）守的是「正文里不许出现免签/落地签/电子签」——
+       它防的是**编造结论**，但它同时把「有来源的结论」也挡在门外，结果所有境外城市只能写
+       「需自行核实」。用户要的是能用的信息，不是一律不写。
+     · 所以改成：正文仍然不许散写结论（A40 不变），结论只能进 `visa` 字段，且必须四要素齐全
+       （状态 / 停留天数 / 核对于 / 来源类别），来源只认官方或权威页面。写不出来的国家
+       `visa: null` ⇒ 页面回到「需自行核实」。**限制更具体了，不是放宽。**
+     · 下面这张 EXPECT 表是**独立核对表**：它不读 travelCityNotes/travelVisa，是按官方页面
+       另写的一份（中国领事服务网 2026-07 互免一览表；新加坡 ICA；英国 gov.uk）。
+       把「免签」编成「落地签」、把 30 天改成 60 天、把「需提前办理」写成「免签」都会在这里红。
+*/
+{
+  const bad = [];
+  const list = NOTES.TRAVEL_CITY_NOTES || [];
+  const STATUS = new Set(['free', 'evisa', 'advance']);
+  const KIND = {
+    'mfa-cn': /中国领事服务网/,
+    embassy: /使领馆/,
+    immigration: /移民|边境/,
+    'visa-centre': /签证(受理)?中心/
+  };
+  /** 独立核对表：country → [状态, 停留天数]（来源见文件头 A40 注释） */
+  const EXPECT = {
+    TH: ['free', 30],
+    SG: ['free', 30],
+    VN: ['evisa', 90],
+    JP: ['advance', null],
+    KR: ['advance', null],
+    FR: ['advance', null],
+    IT: ['advance', null],
+    ES: ['advance', null],
+    GB: ['advance', null]
+  };
+  /** 这些城市的入境安排与国家结论不同，允许 visa=null（必须写明为什么） */
+  const UNKNOWN_OK = new Map([['jeju', '济州岛有单独的入境安排，本模型不覆盖']]);
+  /** 签证结论里**永远不写**的四类内容：材料、费用、办理周期、领区差异 */
+  const FORBID = /费用|收费|办理周期|工作日|材料清单|银行流水|存款证明|签证费|\bfee\b|\bcost\b|processing|documents? required/i;
+  const now = new Date();
+  const nowIdx = now.getFullYear() * 12 + (now.getMonth() + 1);
+  const byCountry = new Map();
+  let withVisa = 0;
+  let unknown = 0;
+
+  for (const n of list) {
+    const v = n.visa;
+    if (v === null) {
+      unknown += 1;
+      if (EXPECT[n.country] && !UNKNOWN_OK.has(n.id)) {
+        bad.push(`${n.id}（${n.country}）有可核对的官方结论，不许回退成「需自行核实」`);
+      }
+      continue;
+    }
+    if (!v || typeof v !== 'object') {
+      bad.push(`${n.id} visa 既不是对象也不是 null`);
+      continue;
+    }
+    withVisa += 1;
+    if (!STATUS.has(v.status)) bad.push(`${n.id} 状态非法：${v.status}`);
+    // 停留天数：免签必须写；电子签可写；需提前办理必须为空（停留期由签证决定）
+    if (v.status === 'free') {
+      if (!Number.isInteger(v.stayDays) || v.stayDays < 1 || v.stayDays > 180) {
+        bad.push(`${n.id} 免签必须写 1–180 的整数停留天数（现在是 ${v.stayDays}）`);
+      }
+    } else if (v.status === 'advance') {
+      if (v.stayDays !== null) bad.push(`${n.id} 需提前办理不许写死停留天数`);
+    } else if (v.stayDays !== null && (!Number.isInteger(v.stayDays) || v.stayDays < 1 || v.stayDays > 180)) {
+      bad.push(`${n.id} 电子签停留天数非法：${v.stayDays}`);
+    }
+    // 核对于：格式 + 不许写未来（写未来 = 编造核对时间）
+    const ym = /^(\d{4})-(\d{2})$/.exec(String(v.checkedYm || ''));
+    if (!ym) bad.push(`${n.id} checkedYm 不是 YYYY-MM`);
+    else {
+      const idx = Number(ym[1]) * 12 + Number(ym[2]);
+      if (Number(ym[2]) < 1 || Number(ym[2]) > 12) bad.push(`${n.id} checkedYm 月份非法`);
+      if (idx > nowIdx) bad.push(`${n.id} checkedYm 在未来（${v.checkedYm}）`);
+      if (idx < 2024 * 12 + 1) bad.push(`${n.id} checkedYm 早于 2024-01（过旧）`);
+    }
+    // 来源：类别枚举 + 类别对应的机构名必须真的写在 sourceZh 里
+    const kindRe = KIND[v.sourceKind];
+    if (!kindRe) bad.push(`${n.id} 来源类别非法：${v.sourceKind}`);
+    else if (!kindRe.test(String(v.sourceZh || ''))) bad.push(`${n.id} 来源没写出机构（${v.sourceKind}）`);
+    if (!String(v.sourceZh || '').trim() || !String(v.sourceEn || '').trim()) bad.push(`${n.id} 来源为空`);
+    if (/[\u4e00-\u9fff]/.test(String(v.sourceEn || ''))) bad.push(`${n.id} 英文来源露中文`);
+    if (!String(v.noteZh || '').trim() || !String(v.noteEn || '').trim()) bad.push(`${n.id} 限定说明为空`);
+    // 不写材料/费用/办理周期
+    for (const s of [v.sourceZh, v.noteZh, v.sourceEn, v.noteEn]) {
+      if (FORBID.test(String(s))) bad.push(`${n.id} 签证说明写了材料/费用/周期：${String(s).slice(0, 24)}`);
+    }
+    // 与国家结论一致（同一国家的多座城市不许各写一套）
+    const key = `${v.status}|${v.stayDays}|${v.checkedYm}|${v.sourceKind}`;
+    if (byCountry.has(n.country) && byCountry.get(n.country).key !== key) {
+      bad.push(`${n.country} 的城市签证结论不一致（${n.id}）`);
+    }
+    byCountry.set(n.country, { key });
+    // 与独立核对表比对
+    const exp = EXPECT[n.country];
+    if (!exp) bad.push(`${n.country} 未在门禁核对表登记 —— 新增签证结论必须同步登记来源`);
+    else if (exp[0] !== v.status || exp[1] !== v.stayDays) {
+      bad.push(`${n.country} 与核对表不符：数据 ${v.status}/${v.stayDays}，应为 ${exp[0]}/${exp[1]}`);
+    }
+  }
+  for (const code of Object.keys(EXPECT)) {
+    if (!byCountry.has(code)) bad.push(`核对表里的 ${code} 没有任何城市引用`);
+  }
+  if (withVisa < 15) bad.push(`有签证结构的城市 ${withVisa} 个（至少 15）`);
+  if (unknown < 1) bad.push('没有任何「需自行核实」的样例（回退路径必须有人走）');
+  t(
+    'A44 签证三态契约（四要素/来源类别/不写材料费用周期/与国家核对表一致）',
+    bad.length === 0,
+    bad.slice(0, 5).join('; ') || `${withVisa} 城有结论，${unknown} 城需自行核实`
+  );
+}
+
+// A45 页面接线：签证块必须在「有笔记」分支里，且三态文案都真的被渲染
+{
+  const bad = [];
+  const must = [
+    'note.visa ?',
+    'visaStatusKey(',
+    'isVisaStale(',
+    'travel.visaTitle',
+    'travel.visaStale',
+    'travel.visaUnknown',
+    'travel.visaScope',
+    'travel.visaNoGuess',
+    'travel.visaSumFree',
+    'VISA_FRESH_MONTHS'
+  ];
+  for (const k of must) if (!pageSrc.includes(k)) bad.push(`页面缺 ${k}`);
+  const noteBranch = pageSrc.indexOf('note && destCity ?');
+  const visaAt = pageSrc.indexOf('{note.visa ? (');
+  const pendingBranch = pageSrc.indexOf('overseas && !note && destCity ?');
+  if (noteBranch < 0) bad.push('页面缺「有笔记」分支');
+  if (visaAt < 0) bad.push('页面缺签证块');
+  if (noteBranch >= 0 && visaAt >= 0 && !(visaAt > noteBranch)) bad.push('签证块不在有笔记分支里');
+  if (pendingBranch >= 0 && visaAt >= pendingBranch) bad.push('签证块跑到了「攻略待补」分支');
+  t('A45 签证块接线（在有笔记分支/三态与过期提示都渲染）', bad.length === 0, bad.slice(0, 5).join('; '));
+}
+
+// A46 时效阈值：6 个月（同月算 0；第 7 个月起提示），非法日期按过期处理
+{
+  const bad = [];
+  const at = (ym, iso) => VISA.isVisaStale({ checkedYm: ym }, new Date(iso));
+  if (VISA.VISA_FRESH_MONTHS !== 6) bad.push(`阈值应为 6（现在是 ${VISA.VISA_FRESH_MONTHS}）`);
+  if (at('2026-07', '2026-12-10') !== false) bad.push('2026-07 在 2026-12 不该报过期');
+  if (at('2026-07', '2027-01-31') !== false) bad.push('6 个月整不该报过期');
+  if (at('2026-07', '2027-02-01') !== true) bad.push('第 7 个月必须报过期');
+  if (at('2024-03', '2026-12-10') !== true) bad.push('两年前的核对必须报过期');
+  if (at('2026-13', '2026-12-10') !== true) bad.push('非法日期必须按过期处理');
+  t('A46 签证时效阈值（6 个月；边界与非法日期）', bad.length === 0, bad.slice(0, 5).join('; '));
 }
 
 /* ───────────────────────── B 组：真浏览器 ───────────────────────── */
