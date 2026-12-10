@@ -25,7 +25,8 @@ try {
       contents: [
         "export * from './src/utils/sm2.ts';",
         "export * from './src/utils/wordQuiz.ts';",
-        "export * from './src/data/wordDrillPack.ts';"
+        "export * from './src/data/wordDrillPack.ts';",
+        "export * from './src/pages/wordDrill/feedbackText.ts';"
       ].join('\n'),
       resolveDir: ROOT,
       loader: 'ts',
@@ -34,6 +35,8 @@ try {
     bundle: true,
     format: 'cjs',
     platform: 'node',
+    // 页面侧纯函数用 '@/...' 引用工具模块（与运行时同一套别名），这里给 esbuild 同一条映射
+    alias: { '@': path.join(ROOT, 'src') },
     outfile: OUT,
     logLevel: 'silent'
   });
@@ -263,6 +266,31 @@ for (const r of rows) {
 
 ok('S11 推演里出现了 1 天 → 6 天 → 更长的递进', rows.some((r) => r.interval === 1440) && rows.some((r) => r.interval === 8640) && rows.some((r) => r.interval > 8640));
 ok('S12 每个作答都有未来的到期时间', rows.every((r) => Number.isFinite(r.due) && r.due > T0));
+
+/* ---------------- ③ 页面口径：复习计划值只在落盘确认后出现 ---------------- */
+/*
+ * 2026-12-10 收尾的实际病灶：保存失败时反馈块照旧渲染「下次复习：1 天」。
+ * 修法是把计划行抽成 planLine(saved, ...)（false → null），再让页面拿 saveFailed 取反传入。
+ * 这里既断言语义（未落盘取不到值），也断言页面结构（只能经 planLine 出这句话），
+ * 免得以后有人图省事又把时间字符串写回 JSX。
+ */
+const { planLine } = mod;
+const planHide = planLine(false, s1, '下次复习', 'zh');
+ok('U1 没落盘时复习计划行取不到值（不报时间）', planHide === null, `got=${JSON.stringify(planHide)}`);
+
+const planShow = planLine(true, s1, '下次复习', 'zh');
+ok(
+  'U2 落盘确认后复习计划行 = 下次复习 + ease',
+  typeof planShow === 'string' && planShow.startsWith('下次复习：') && planShow.includes(' · ease ' + s1.ef.toFixed(2)),
+  `got=${JSON.stringify(planShow)}`
+);
+
+const pageSrc = fs.readFileSync(path.join(ROOT, 'src', 'pages', 'wordDrill', 'index.tsx'), 'utf8');
+ok(
+  'U3 页面只在 saveFailed 为假时取计划行，失败态给「重试保存」入口',
+  pageSrc.includes('planLine(!saveFailed') && pageSrc.includes('onClick={retrySave}') && pageSrc.includes('t.saveFailBody') && !pageSrc.includes('{t.nextDue}：'),
+  '页面里出现了绕过 planLine 的复习时间，或失败块缺重试入口'
+);
 
 console.log('');
 console.log(`通过 ${pass} · 失败 ${fail}`);

@@ -21,6 +21,7 @@ import { dueLabel, formatInterval, isMastered, type Sm2Quality, type Sm2State } 
 import { loadWordBook, unitWords, type LoadedBook } from '@/utils/wordBooksLoader';
 import { isTtsLangSupported, startSpeak, stopSpeak } from '@/utils/tts';
 import { useLanguageStore } from '@/store/language';
+import { planLine } from './feedbackText';
 import styles from './index.module.scss';
 
 /**
@@ -97,6 +98,10 @@ const TEXT = {
     imgBroken: '题干图没加载出来（文件缺失或网络中断）',
     listenFallbackHint: '发音不可用 · 已显示单词',
     retrySave: '重试保存',
+    /* 保存失败：反馈块只说「没存上」与后果，复习计划值一个都不出现 */
+    saveFailTitle: '这次作答没存上',
+    saveFailBody: '还没记进复习计划，下次复习时间要等存上才成立 —— 现在给不了。离开这一页，这次作答就丢了。',
+    notSaved: '未保存',
     spellEmpty: '先输入再提交',
     roundDone: '今天这轮做完了',
     roundDoneHint: '这批词都排进了复习队列，下一批 {due}后到期',
@@ -163,6 +168,9 @@ const TEXT = {
     imgBroken: 'Prompt image failed to load (missing file or network)',
     listenFallbackHint: 'No audio · the word is shown',
     retrySave: 'Retry save',
+    saveFailTitle: 'This answer did not save',
+    saveFailBody: 'It is not in your review plan yet, so there is no next-review time to show — that only exists once the answer is stored. Leaving this page discards it.',
+    notSaved: 'not saved',
     spellEmpty: 'Type the word first',
     roundDone: 'This round is done',
     roundDoneHint: 'Every word is queued for review; next batch in {due}',
@@ -199,7 +207,10 @@ interface ResultRow {
   wordId: string;
   term: string;
   correct: boolean;
+  /** 计划中的下次复习时间；只有 `saved !== false` 时才允许当已生效值展示 */
   due: string;
+  /** 这题的作答是否真的落盘：false 时结算页写「未保存」，不写复习时间 */
+  saved?: boolean;
   /** 非空 = 这题没生成出来，被显式跳过（结算页要列出来，不许凭空少一道题） */
   skipped?: string;
 }
@@ -434,7 +445,13 @@ export default function WordDrillPage() {
       });
       setResults((prev) => [
         ...prev.filter((r) => r.wordId !== current.word.id),
-        { wordId: current.word.id, term: current.word.term, correct, due: dueLabel(state, uiLang === 'en' ? 'en' : 'zh') }
+        {
+          wordId: current.word.id,
+          term: current.word.term,
+          correct,
+          due: dueLabel(state, uiLang === 'en' ? 'en' : 'zh'),
+          saved: persisted
+        }
       ]);
       // 答错：本轮内换一种题型再考一次，插到 3 张卡之后
       if (!correct && !current.relearn) {
@@ -462,17 +479,27 @@ export default function WordDrillPage() {
   const retrySave = useCallback(() => {
     const pending = pendingSave.current;
     if (!pending) return;
-    if (sameState(readDrillStore().words[pending.wordId], pending.state)) {
-      setSaveFailed(false);
-      flashSaved();
-      return;
+    const lang: 'zh' | 'en' = uiLang === 'en' ? 'en' : 'zh';
+    let state = pending.state;
+    let persisted = sameState(readDrillStore().words[pending.wordId], pending.state);
+    if (!persisted) {
+      const graded = gradeDrill(pending.wordId, pending.quality);
+      state = graded.state;
+      persisted = sameState(readDrillStore().words[pending.wordId], state);
+      if (persisted) pending.state = state;
     }
-    const { state } = gradeDrill(pending.wordId, pending.quality);
-    const persisted = sameState(readDrillStore().words[pending.wordId], state);
-    if (persisted) pending.state = state;
     setSaveFailed(!persisted);
-    if (persisted) flashSaved();
-  }, [flashSaved]);
+    if (!persisted) return;
+    /*
+     * 重试成功 = 这一题终于生效：反馈块与结算行要一起回到「已保存」。
+     * 只清 saveFailed 不改这两处，会让同一屏一半说成功、一半还说没存上。
+     */
+    setFeedback((prev) => (prev ? { ...prev, state } : prev));
+    setResults((prev) =>
+      prev.map((row) => (row.wordId === pending.wordId ? { ...row, saved: true, due: dueLabel(state, lang) } : row))
+    );
+    flashSaved();
+  }, [flashSaved, uiLang]);
 
   const onPickOption = (key: string) => {
     if (!question || !current || feedback) return;
@@ -751,7 +778,9 @@ export default function WordDrillPage() {
                   {r.skipped ? '–' : r.correct ? '✓' : '✗'}
                 </Text>
                 <Text className={styles.resultTerm}>{r.term}</Text>
-                <Text className={styles.resultDue}>{r.skipped ? t.skippedMark : r.due}</Text>
+                <Text className={styles.resultDue}>
+                  {r.skipped ? t.skippedMark : r.saved === false ? t.notSaved : r.due}
+                </Text>
               </View>
             ))}
           </View>
@@ -901,6 +930,15 @@ export default function WordDrillPage() {
 
   const answerLabel = feedback?.answerLabel || current.word.term;
   const isImageKind = question.kind === 'wordToImage' || question.kind === 'imageToWord';
+  /*
+   * 落盘三态（页面里唯一判定源是 saveFailed / pendingSave.current）：
+   *   · 未落定 —— 还没有 feedback：反馈块不渲染，屏上不出现任何计划值；
+   *   · 已落定 —— 写入被读回确认：反馈块给「下次复习 + ease」，顶部写「已保存」；
+   *   · 失败   —— 反馈块换成失败说明 + 重试：两个数字都不出现，不留"默认值"。
+   * 写入是同步的（Taro.setStorageSync + 同一 tick 读回比对），没有「正在保存」的渲染窗口，
+   * 所以界面不会先按成功显示再改口 —— 计划值只在确认后出现，这是结构而不是自觉。
+   */
+  const plan = feedback ? planLine(!saveFailed, feedback.state, t.nextDue, lang) : null;
 
   return shell(
     <View className={styles.card}>
@@ -1045,12 +1083,22 @@ export default function WordDrillPage() {
             </Text>
             {feedback.example ? <Text className={styles.feedbackExample}>{feedback.example}</Text> : null}
             {feedback.exampleCn ? <Text className={styles.feedbackExampleCn}>{feedback.exampleCn}</Text> : null}
-            <Text className={styles.feedbackNext}>
-              {t.nextDue}：{dueLabel(feedback.state, lang)} · ease {feedback.state.ef.toFixed(2)}
-            </Text>
-            {question.kind !== 'spell' ? (
-              <View className={styles.primaryBtn} onClick={saveFailed ? retrySave : goNext}>
-                <Text className={styles.primaryBtnText}>{saveFailed ? t.retrySave : t.next}</Text>
+            {plan ? <Text className={styles.feedbackNext}>{plan}</Text> : null}
+            {/* 没存上：不给时间、不给 ease，只给后果与重试入口（拼写题的重试在输入框下方，这里不重复第二个按钮） */}
+            {saveFailed ? (
+              <View className={styles.saveFail}>
+                <Text className={styles.saveFailTitle}>{t.saveFailTitle}</Text>
+                <Text className={styles.saveFailText}>{t.saveFailBody}</Text>
+                {question.kind !== 'spell' ? (
+                  <View className={styles.primaryBtn} onClick={retrySave}>
+                    <Text className={styles.primaryBtnText}>{t.retrySave}</Text>
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
+            {!saveFailed && question.kind !== 'spell' ? (
+              <View className={styles.primaryBtn} onClick={goNext}>
+                <Text className={styles.primaryBtnText}>{t.next}</Text>
               </View>
             ) : null}
           </View>

@@ -217,10 +217,21 @@ async function typeInto(cdp, value) {
           return `\ntry{localStorage.setItem('learn-sm2-v1', JSON.stringify({data:{v:1,rounds:0,dailyDate:'',dailyNew:0,dailyReview:0,words:{${words}}}}))}catch(e){}`;
         })()
       : '';
+    // --fail-save：把 learn-sm2-v1 的写入打成抛错（只在浏览器里注入，产物代码零改动），
+    // 页面会走到"写入后读回比对不通过"的失败分支 —— 这就是要截的失败态
+    const failSaveGuard = args.includes('--fail-save')
+      ? `\n(() => { const s = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'learn-sm2-v1') throw new Error('forced write failure (--fail-save)'); return s.call(this, k, v); }; })();`
+      : '';
+    // --fail-save-once：只让第一次写入失败，用来验证「重试保存」真能把这一题救回来（成功态随即接管）
+    const failSaveOnceGuard = args.includes('--fail-save-once')
+      ? `\n(() => { const s = Storage.prototype.setItem; let fired = false; Storage.prototype.setItem = function (k, v) { if (k === 'learn-sm2-v1' && !fired) { fired = true; throw new Error('forced write failure (--fail-save-once)'); } return s.call(this, k, v); }; })();`
+      : '';
     await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
       source:
         stub +
         seedShort +
+        failSaveGuard +
+        failSaveOnceGuard +
         `\ntry{localStorage.setItem('privacy-consent', JSON.stringify({data:true}));` +
         `localStorage.setItem('onboarded-v2', JSON.stringify({data:true}));` +
         `localStorage.setItem('onboarded-v2:probe-user-0001', JSON.stringify({data:true}));}catch(e){}`
@@ -237,6 +248,54 @@ async function typeInto(cdp, value) {
     if (consent) {
       await clickText(cdp, '同意并继续', 900);
       console.log('dismissed consent layer');
+    }
+
+    /*
+     * 证据截图（2026-12-10 收尾）：保存失败态 / 保存成功态各一张，同一道题、同一个视口。
+     * 视口拉到 390×760，一屏就能同时看见顶部状态牌与反馈块，不用拼图、也不留大片空白。
+     * 判据落在文本上（不是看颜色）：失败态整页不得出现带值的复习时间与 ease，成功态必须出现。
+     */
+    if (args.includes('--fail-save') || args.includes('--save-ok')) {
+      const isFail = args.includes('--fail-save');
+      await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 760, deviceScaleFactor: 2, mobile: true });
+      await waitFor(cdp, `[...document.querySelectorAll('img')].some(i => (i.getAttribute('src') || '').includes('umbrella'))`, 12000);
+      await clickImageOf(cdp, 'umbrella');
+      await sleep(700);
+      const text = await evaluate(cdp, `document.body.innerText`);
+      // 判据只认"带值的复习时间"：`下次复习：1 天 ...` 那种。失败说明里会出现"下次复习时间要等存上"，
+      // 那是拒绝给时间，不是报时间 —— 用冒号把两者分开
+      const dueShown = /下次复习[:：]\s*\S/.test(text);
+      const easeShown = /ease\s/.test(text);
+      console.log(`STATE ${isFail ? 'save-fail' : 'save-ok'} dueShown=${dueShown} easeShown=${easeShown}`);
+      console.log('>>> PAGE TEXT\n' + text);
+      await shot(cdp, isFail ? '11-save-fail.png' : '12-save-ok.png');
+      if (isFail && (dueShown || easeShown)) throw new Error('失败态仍出现复习时间 / ease');
+      if (!isFail && !dueShown) throw new Error('成功态没有复习时间');
+      return;
+    }
+
+    /*
+     * --fail-save-once：先失败、再点「重试保存」。要证明三件事：
+     * ① 失败态没有复习时间；② 重试真的把这一题写进去了；③ 成功后反馈块立刻回到「下次复习 + 继续」，
+     * 不残留"没存上"（否则就是三态互相打架）。
+     */
+    if (args.includes('--fail-save-once')) {
+      await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 760, deviceScaleFactor: 2, mobile: true });
+      await waitFor(cdp, `[...document.querySelectorAll('img')].some(i => (i.getAttribute('src') || '').includes('umbrella'))`, 12000);
+      await clickImageOf(cdp, 'umbrella');
+      await sleep(700);
+      const before = await evaluate(cdp, `document.body.innerText`);
+      console.log(`RETRY before: hasRetry=${before.includes('重试保存')} dueShown=${/下次复习[:：]/.test(before)}`);
+      if (!before.includes('重试保存') || /下次复习[:：]/.test(before)) throw new Error('失败态不符：应给重试、且不报复习时间');
+      await clickText(cdp, '重试保存', 900);
+      const after = await evaluate(cdp, `document.body.innerText`);
+      console.log(`RETRY after: hasRetry=${after.includes('重试保存')} dueShown=${/下次复习[:：]\s*\S/.test(after)} failText=${after.includes('没存上')}`);
+      if (after.includes('重试保存') || after.includes('没存上') || !/下次复习[:：]\s*\S/.test(after)) {
+        throw new Error('重试成功后仍在失败态，或没有回到「下次复习」');
+      }
+      await shot(cdp, '13-save-retry-ok.png');
+      console.log('>>> PAGE TEXT\n' + after);
+      return;
     }
 
     // --seed-short：只截「结算 + 词书库 + 单元网格」三张（1 张卡就能到结算页）
