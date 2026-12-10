@@ -173,13 +173,18 @@ expectCase('ad.warn', '代购加微信 abc123', 'community', 'warn', 'ad');
 expectCase('ad.pass.work', '这份合作方案我发你邮箱，方便的话加我微信聊。', 'community', 'pass');
 expectCase('ad.pass.study', '加微信一起学英语，互相打卡', 'community', 'pass');
 expectCase('ad.pass.meta', '社区有人发“加微信领资料”，这算广告吗？', 'community', 'pass');
+expectCase('ad.pass.classroom', '代购加微信 abc123', 'classroom', 'pass');
 // 个人信息：只公开面
 expectCase('pii.warn.mobile', '我的手机号 13800138000', 'nickname', 'warn', 'pii');
 expectCase('pii.warn.idcard', '身份证 11010519491231002X', 'community', 'warn', 'pii');
 expectCase('pii.warn.bank', '我的银行卡 4111111111111111', 'community', 'warn', 'pii');
 expectCase('pii.warn.email', '联系我 test@example.com', 'community', 'warn', 'pii');
 expectCase('pii.pass.masked', '快递放门口，联系电话 138****1234。', 'community', 'pass');
+expectCase('pii.pass.classroom', '我的手机号 13800138000', 'classroom', 'pass');
 expectCase('pii.feedback.contact.not-blocked', '我的手机号 13800138000，方便联系', 'feedback', 'pass');
+// 课堂仍要覆盖成人/辱骂（只是不判广告/PII）
+expectCase('sexual.block.classroom', '加微信看裸照 300 包夜', 'classroom', 'block', 'sexual');
+expectCase('abuse.warn.classroom', '你就是个傻逼', 'classroom', 'warn', 'abuse');
 // 反馈通道：block 必须降级为 warn（不能挡死举报）
 expectCase('feedback.downgrade', '加微信看裸照 300 包夜', 'feedback', 'warn');
 

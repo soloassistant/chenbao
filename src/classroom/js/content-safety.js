@@ -957,7 +957,7 @@ var ChenbaoContentSafety = (() => {
     return { category: "abuse", rule: "abuse.term", action: "warn" };
   }
   function adHit(text, surface) {
-    if (surface === "feedback") return void 0;
+    if (surface !== "community" && surface !== "nickname" && surface !== "learnNickname") return void 0;
     if (AD_META.test(text)) return void 0;
     if (!AD_CONTACT.test(text)) return void 0;
     if (!AD_SOLICIT.test(text) && !hits(text, AD)) return void 0;
@@ -976,7 +976,7 @@ var ChenbaoContentSafety = (() => {
     if (abuse) found.push(abuse);
     const ad = adHit(s, surface);
     if (ad) found.push(ad);
-    if (surface !== "feedback") {
+    if (surface === "nickname" || surface === "learnNickname" || surface === "community") {
       const pii = detectPii(s);
       if (pii) found.push({ category: "pii", rule: pii, action: "warn" });
     }
