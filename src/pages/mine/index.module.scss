@@ -810,8 +810,35 @@
   align-items: flex-end;
 }
 
+// 桌面端（≥600px）：左侧竖导航是**常驻外壳**，且它画在页面层叠上下文之上
+// （.taro_page 的 z-index:0 < DesktopNav 的 z-index:20），半屏遮罩即使 z-index:1000
+// 也压不过它 —— 遮罩/面板伸到左栏底下的那一段会被整块盖住。
+// 实测（2026-12-10，1672/1200/1024 三档）：说明文字只剩右半句、输入框里的城市名
+// 与占位符全被盖进左栏，看起来像"输入框塌了"。
+// 让遮罩从导航右边缘起算，面板居中后恰好落在内容列中心（外壳面板是居中的）。
+// 偏移量与 app.scss 的 .taro-tabbar__container 让位逐档一致。
+@media (min-width: 600px) {
+  :global(body.has-desktop-nav) .docMask {
+    left: 64PX;
+  }
+}
+@media (min-width: 748px) {
+  :global(body.has-desktop-nav) .docMask {
+    left: 232PX;
+  }
+}
+@media (min-width: 1200px) {
+  :global(body.has-desktop-nav) .docMask {
+    left: 240PX;
+  }
+}
+
 .docPanel {
   width: 100%;
+  // 桌面端不再铺满整行：720 是内容列在 1024 档的宽度（见 app.scss 面板上限），
+  // 再宽就成了一条横贯整屏的白板。移动端 720 > 视口，行为不变。
+  max-width: min(100%, 720PX);
+  margin: 0 auto;
   max-height: 70vh;
   background: $color-bg-card;
   border-radius: $radius-lg $radius-lg 0 0;
@@ -819,6 +846,11 @@
   display: flex;
   flex-direction: column;
   gap: $spacing-md;
+  // 限高后必须能滚：改前 overflow:visible，内容一旦超过 70vh/88vh，
+  // 超出的部分（通常是最后一行按钮）会被顶到视口外且没有任何滚动条 —— 点不到。
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 .docTitle {
