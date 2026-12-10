@@ -249,7 +249,7 @@ export default function TravelPage() {
   const destCity = useMemo(() => resolveCity(destQuery), [resolveCity, destQuery]);
   /** 目的地对应的**国内**攻略；认不出/没有攻略时为 null（页面必须明说，不许回退到默认城市）。 */
   const selected = useMemo(() => travelGuideForCity(destCity), [destCity]);
-  /** 目的地对应的**境外笔记**；只有 5 个城市有，其余境外城市显示「攻略待补」。 */
+  /** 目的地对应的**境外笔记**；已写 18 城，其余境外城市显示「攻略待补」。 */
   const note = useMemo(() => noteForCity(destCity), [destCity]);
   /** 页面打开时的「现在」：签证时效只跟月份有关，一次渲染内取一次即可（也方便门禁注入固定时间）。 */
   const visaNow = useMemo(() => new Date(), []);
@@ -1100,7 +1100,7 @@ export default function TravelPage() {
       </View>
 
       {/* 境外笔记（2026-12-10）：短句、按天、避坑、预算、预约与清单 —— 用户要的「小红书式」形态。
-          只给 5 个城市写；其余境外城市走下面的「攻略待补」，不拿通用模板冒充本地攻略。 */}
+          已写 18 城；其余境外城市走下面的「攻略待补」，不拿通用模板冒充本地攻略。 */}
       {note && destCity ? (
         <View className={styles.detail}>
           <View className={styles.detailHead}>
