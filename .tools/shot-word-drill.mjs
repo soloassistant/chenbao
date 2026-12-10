@@ -234,10 +234,13 @@ async function startQuiz(cdp) {
 
 (async () => {
   let cdp;
-  const mode = ['--list', '--card', '--quiz', '--save-ok', '--fail-save', '--list-book', '--flow', '--due'].find((f) =>
-    args.includes(f)
+  const mode = ['--list', '--card', '--quiz', '--save-ok', '--fail-save', '--list-book', '--flow', '--due', '--noimg'].find(
+    (f) => args.includes(f)
   );
-  if (!mode) throw new Error('缺少模式参数：--list / --card / --quiz / --save-ok / --fail-save / --list-book / --flow / --due');
+  if (!mode)
+    throw new Error(
+      '缺少模式参数：--list / --card / --quiz / --save-ok / --fail-save / --list-book / --flow / --due / --noimg'
+    );
   try {
     await waitPort();
     const target = await newTarget('about:blank');
@@ -283,11 +286,18 @@ async function startQuiz(cdp) {
     const seedDue = args.includes('--due')
       ? `\ntry{localStorage.setItem('learn-sm2-v1', ${JSON.stringify(dueSeedValue)})}catch(e){}`
       : '';
+    // --noimg：把词书偏好种到「四级核心 · 第 3 单元」，第一个词 each 就是没有配图的词
+    const seedViewNoImg = args.includes('--noimg')
+      ? `\ntry{localStorage.setItem('learn-drill-view-v1', ${JSON.stringify(
+          JSON.stringify({ data: { sourceId: 'cet4', unitBy: { cet4: 3 } } })
+        )})}catch(e){}`
+      : '';
     await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
       source:
         stub +
         failSaveGuard +
         seedDue +
+        seedViewNoImg +
         `\ntry{localStorage.setItem('privacy-consent', JSON.stringify({data:true}));` +
         `localStorage.setItem('onboarded-v2', JSON.stringify({data:true}));` +
         `localStorage.setItem('onboarded-v2:probe-user-0001', JSON.stringify({data:true}));}catch(e){}`
@@ -356,13 +366,37 @@ async function startQuiz(cdp) {
       console.log('DUMP>>>\n' + dump.slice(0, 400));
       throw new Error(`词表行数异常：${rows}`);
     }
-    if (!text0.includes('umbrella')) throw new Error('词表里没有 umbrella');
+    // --noimg 种的是「四级核心 · 第 3 单元」，那里没有 umbrella，别拿闭环包的口径套它
+    if (mode !== '--noimg' && !text0.includes('umbrella')) throw new Error('词表里没有 umbrella');
     if (/欢迎|开始你的|Hi[，,]/.test(text0)) throw new Error('首屏仍有问候语');
     if (mode === '--due') {
       const dueRow = await rowTextOf(cdp, 'bicycle');
       console.log(`DUE row="${dueRow}"`);
       if (!dueRow.includes('待复习')) throw new Error('到期的词没有显示「待复习」');
       await shot(cdp, '29-due-row.png');
+      return;
+    }
+
+    /*
+     * --noimg：词书里 95/120 个词按口径永远没有配图。要证明两件事：
+     * ① 无图词的词卡不留空图位、不出现破图（卡片里 img 数量为 0），文字照常可读；
+     * ② 点「开始练习」不会出图片题（canAsk 已经把它排掉），落到拼写/听音/例句。
+     */
+    if (mode === '--noimg') {
+      await clickText(cdp, 'each', 700);
+      await waitFor(cdp, `document.body.innerText.includes('开始练习')`, 8000);
+      const cardImgs = await evaluate(cdp, `document.querySelectorAll('[class*="card"] img').length`);
+      const cardText = await bodyText(cdp);
+      console.log(`NOIMG cardImgs=${cardImgs} hasTerm=${cardText.includes('each')} hasStart=${cardText.includes('开始练习')}`);
+      if (cardImgs !== 0) throw new Error(`无图词的词卡仍有 ${cardImgs} 个图元素`);
+      await shot(cdp, '30-card-no-image.png');
+
+      await clickText(cdp, '开始练习', 1000);
+      const qText = await bodyText(cdp);
+      const imageKind = qText.includes('选出与这个单词相符的图片') || qText.includes('这个图片对应哪个单词');
+      console.log(`NOIMG imageKind=${imageKind} head=${qText.split('\n').slice(0, 7).join(' | ')}`);
+      if (imageKind) throw new Error('无图词出了图片题');
+      await shot(cdp, '31-question-no-image.png');
       return;
     }
     if (mode === '--list') {
