@@ -81,6 +81,113 @@
   background: $color-bg-hover;
 }
 
+/* ★ 2026-12-09：选中的那格。用 box-shadow 描边而不是 border —— border 会改变盒子尺寸，
+   16 列的网格会因此抖一行像素。 */
+.cellSelected {
+  box-shadow: 0 0 0 2rpx $color-text-primary;
+}
+
+/* 当天明细：点哪格看哪天 */
+.detail {
+  margin-top: $spacing-sm;
+  padding: $spacing-sm;
+  background: $color-bg-hover;
+  border-radius: $radius-sm;
+}
+
+.detailHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.detailDate {
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.detailTag {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-sm;
+  margin-top: 6rpx;
+}
+
+.metric {
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}
+
+/* 样本不足：压低对比度，视觉上就不该被当成"结果"看 */
+.metricThin {
+  color: $color-text-tertiary;
+}
+
+.detailNote {
+  display: block;
+  margin-top: 6rpx;
+  font-size: 18rpx;
+  line-height: 1.5;
+  color: $color-text-tertiary;
+}
+
+.detailEmpty {
+  display: block;
+  margin-top: 6rpx;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.dist {
+  margin-top: $spacing-xs;
+}
+
+.distTitle {
+  display: block;
+  margin-bottom: 4rpx;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.distRow {
+  display: flex;
+  align-items: center;
+  gap: $spacing-xs;
+  padding: 2rpx 0;
+}
+
+.distName {
+  flex: 1;
+  min-width: 0;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}
+
+.distNum {
+  width: 84rpx;
+  text-align: right;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.distRate {
+  width: 132rpx;
+  text-align: right;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}
+
+.distAbandon {
+  font-size: 18rpx;
+  color: $color-text-tertiary;
+}
+
 .empty {
   display: block;
   margin-top: $spacing-xs;

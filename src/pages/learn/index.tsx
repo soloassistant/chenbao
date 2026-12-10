@@ -49,8 +49,9 @@ import { useT, useLanguageStore } from '@/store/language';
 import { pressableProps } from '@/utils/a11y';
 import { brandVars, themeModeClass, useThemeMode, useThemeStore } from '@/store/theme';
 import { appStorage } from '@/utils/appStorage';
-import { readDailyCounts } from '@/data/questionBankProgress';
+import { readPracticeLog, summarize } from '@/data/practiceLog';
 import StudyHeatmap from '@/components/StudyHeatmap';
+import PracticeInsight from '@/components/PracticeInsight';
 import { loadQuestionBank } from '@/data/questionBankQuery';
 import type { Question } from '@/types/questionBank';
 import LearnSources from '@/components/LearnSources';
@@ -349,14 +350,19 @@ function LearnPage() {
   const qbStats = qb.stats;
   const qbError = qb.error;
   /* 练习热力图数据（2026-12-03）：与 qbStats 同款 —— 渲染期直读，切回本页即刷新。
-     读不出来就给空对象：热力图是锦上添花，不该跟统计一起变失败态。 */
-  const qbDaily = (() => {
+     读不出来就给空对象：热力图是锦上添花，不该跟统计一起变失败态。
+     ★ 2026-12-09：读的是「按天 × 题型」的完整日志（热力图只取其中的作答次数），
+     分题型正确率与当天明细都从这一份数据算 —— 不再另读一份，避免两个口径打架。 */
+  const practiceLog = (() => {
     try {
-      return readDailyCounts(appStorage());
+      return readPracticeLog(appStorage());
     } catch {
       return {};
     }
   })();
+  /* summarize 是纯函数（data/practiceLog.ts）：样本门槛、趋势窗口、最低题型都在那里算，
+     页面与组件都不许自己再算一套。 */
+  const practiceSummary = summarize(practiceLog);
 
   const openWords = () => {
     Taro.navigateTo({ url: `/pages/learnWords/index?lang=${langId}` }).catch((err) =>
@@ -828,9 +834,15 @@ function LearnPage() {
             </View>
           )}
 
+          {/* 分题型正确率 + 结论区（2026-12-09）：三个总数只回答「总体怎样」，
+              这张卡回答「哪种题型在拖后腿、最近七天有没有变好」。
+              样本不足的题型不给数值（口径在 data/practiceLog.ts，组件不自己算）。 */}
+          {!qbError ? <PracticeInsight summary={practiceSummary} uiLang={uiLang} /> : null}
+
           {/* 练习热力图：三个数字只回答「总体怎样」，这张图回答「哪天在练」。
-              读失败时跟统计一起隐藏 —— 同一份数据源，不给半张图。 */}
-          {!qbError ? <StudyHeatmap counts={qbDaily} uiLang={uiLang} /> : null}
+              读失败时跟统计一起隐藏 —— 同一份数据源，不给半张图。
+              ★ 2026-12-09：点格子可看当天的作答数、正确率与各题型分布。 */}
+          {!qbError ? <StudyHeatmap log={practiceLog} uiLang={uiLang} /> : null}
 
           <View className={styles.recCard} onClick={() => openPage('/pages/questionBank/index')}>
             <View className={styles.recHeader}>

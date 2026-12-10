@@ -60,7 +60,9 @@ export function recordMockExamProgress(
   }
   try {
     const progress = createQuestionBankProgress(storage);
-    for (const d of answered) progress.record(d.question.id, d.correct);
+    // ★ 2026-12-09：带上题型（分题型正确率用）。未作答的题仍按原口径**不记** ——
+    //   它们不是"放弃的那次"，而是"没答到"，混进来会把正确率拉成假的低值。
+    for (const d of answered) progress.record(d.question.id, d.correct, { type: d.question.type });
     const marked: GradedMockExamSession = { ...session, graded: true };
     saveMockExamSession(storage, marked);
     return { recorded: true, recordedIds: answered.map((d) => d.question.id), unansweredIds, error: null };

@@ -5,6 +5,8 @@ import classnames from 'classnames';
 import { LearnCourse } from '@/data/learn';
 import { buildListeningQuestions, ListeningQuestion } from '@/utils/learnDrills';
 import { addDrillResult } from '@/utils/learn';
+import { appendAnswer } from '@/data/practiceLog';
+import { appStorage } from '@/utils/appStorage';
 import { startSpeak, stopSpeak, TtsLang } from '@/utils/tts';
 import { useT } from '@/store/language';
 import { DrillFinish, DrillOptions, DrillProgress, DrillReveal, vibrateCorrect } from './DrillShared';
@@ -60,10 +62,14 @@ function ListeningDrill({ course, accent, accentText = accent, ttsLang, best }: 
     stopSpeak();
     setPlaying(false);
     setPicked(opt);
-    if (opt === q.answer) {
+    const right = opt === q.answer;
+    if (right) {
       setCorrect((c) => c + 1);
       vibrateCorrect();
     }
+    /* ★ 2026-12-09：词书练习的作答进「按天 × 题型」日志（题型 listen = 听音选义）。
+       判分规则没动，只是把已有的对错记下来。 */
+    appendAnswer(appStorage(), 'listen', right);
   };
 
   const next = () => {

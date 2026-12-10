@@ -6,7 +6,7 @@
  * v4 IA（M-3）：默认导出降为 redirectTo /pages/questionBank/index?view=answer&id=… 的壳；
  * 真正实现在命名导出 QuestionBankAnswerView，由题库页内渲染，不再分叉。
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, Input } from '@tarojs/components';
 import Taro, { useRouter } from '@tarojs/taro';
 import { appStorage } from '@/utils/appStorage';
@@ -14,6 +14,7 @@ import { useT } from '@/store/language';
 import type { Question } from '@/types/questionBank';
 import { loadQuestionBank } from '@/data/questionBankQuery';
 import { createQuestionBankProgress } from '@/data/questionBankProgress';
+import { appendAbandon } from '@/data/practiceLog';
 import { formatAnswerKey, gradeAnswer, isResponseComplete, type UserResponse } from '@/utils/questionBankGrading';
 import { openClassroom } from '@/utils/openClassroom';
 import { pressableProps } from '@/utils/a11y';
@@ -37,6 +38,10 @@ export function QuestionBankAnswerView({ id, onBack }: { id: string; onBack: () 
   const [view, setView] = useState<LoadState>({ status: 'loading' });
   const [response, setResponse] = useState<UserResponse>(null);
   const [result, setResult] = useState<boolean | null>(null);
+  /** 当前这道题（卸载时要拿它的题型记「未完成」，不能靠闭包里的旧值） */
+  const currentRef = useRef<Question | null>(null);
+  /** 这道题是否已经提交过 —— 提交过就不算未完成 */
+  const settledRef = useRef(false);
 
   const load = useCallback(() => {
     setView({ status: 'loading' });
@@ -54,10 +59,31 @@ export function QuestionBankAnswerView({ id, onBack }: { id: string; onBack: () 
       }
       setResponse(initialResponse(question));
       setResult(null);
+      currentRef.current = question;
+      settledRef.current = false;
       setView({ status: 'ready', question });
     });
   }, [id]);
   useEffect(load, [load]);
+
+  /**
+   * ★ 2026-12-09：中途放弃 = 「打开过这道题、没提交就离开」。
+   * 单独记一次未完成（既不算对也不算错，不进正确率分母）—— 改前这类作答**不留任何痕迹**，
+   * 于是"做了三次错两次"里跑掉的那次会被静默忽略，用户看到的分母比实际小。
+   * 只记一次：提交过的题（settledRef）不再记；读题失败/题目不存在不算放弃。
+   */
+  useEffect(
+    () => () => {
+      const q = currentRef.current;
+      if (!q || settledRef.current) return;
+      try {
+        appendAbandon(appStorage(), q.type);
+      } catch (err) {
+        console.warn('[QuestionBankAnswer] abandon write failed:', err);
+      }
+    },
+    []
+  );
 
   const question = view.status === 'ready' ? view.question : null;
   const fillValues = Array.isArray(response) ? response : [];
@@ -68,8 +94,10 @@ export function QuestionBankAnswerView({ id, onBack }: { id: string; onBack: () 
     if (!question || !canSubmit) return;
     const correct = gradeAnswer(question, response);
     setResult(correct);
+    settledRef.current = true;
     try {
-      createQuestionBankProgress(appStorage()).record(question.id, correct);
+      // ★ 2026-12-09：带上题型 —— 分题型正确率靠它，缺了就只能靠 questionId 反查题库（删题即断）
+      createQuestionBankProgress(appStorage()).record(question.id, correct, { type: question.type });
     } catch (err) {
       // 记录失败不阻断判分结果；错题本页会以失败态提示读取问题
       console.error('[QuestionBankAnswer] progress write failed:', err);
@@ -160,7 +188,7 @@ export function QuestionBankAnswerView({ id, onBack }: { id: string; onBack: () 
           <Text className={styles.classroomDesc}>{t('qb.classroomHint')}</Text>
         </View>
         <View className={styles.actions}>
-          <View className={styles.secondaryBtn} onClick={() => { setResponse(initialResponse(question)); setResult(null); }}>
+          <View className={styles.secondaryBtn} onClick={() => { setResponse(initialResponse(question)); setResult(null); settledRef.current = false; }}>
             <Text>{t('qb.tryAgain')}</Text>
           </View>
           <View className={styles.primaryBtn} onClick={onBack}>
