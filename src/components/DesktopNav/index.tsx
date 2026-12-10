@@ -20,11 +20,13 @@ import Taro from '@tarojs/taro';
 import { useT } from '@/store/language';
 import { brandVars, useThemeStore } from '@/store/theme';
 import { formatInboxBadge, useInboxPending } from '@/utils/inboxEntry';
+import NavIcon, { type GlyphName } from '@/components/NavIcon';
 import styles from './index.module.scss';
 
 export interface Item {
   key: string;
-  icon: string;
+  /** 线稿图标的几何键（src/components/NavIcon）。2026-12-10 之前这里存的是 emoji 字符。 */
+  icon: GlyphName;
   labelKey: string;
   url: string;
   /** tabBar 页只能 switchTab，二级页走 navigateTo —— 混用会直接抛错 */
@@ -38,22 +40,23 @@ export interface Item {
  * 桌面用户在晨报页找不到学习/运动/省钱/记账。
  */
 export const NAV_MAIN: Item[] = [
-  { key: 'today', icon: '☀️', labelKey: 'tab.briefing', url: '/pages/briefing/index', tab: true },
+  { key: 'today', icon: 'briefing', labelKey: 'tab.briefing', url: '/pages/briefing/index', tab: true },
   // 2026-12-05 v4 IA：Tab 顺序与移动端一致（晨报 / 学习 / 热点 / 日程 / 我的），
   // 收件箱降级为普通页，仍留在导航里但必须走 navigateTo。
-  { key: 'learn', icon: '📚', labelKey: 'tab.learn', url: '/pages/learn/index', tab: true },
-  { key: 'hot', icon: '🔥', labelKey: 'tab.hotspot', url: '/pages/library/index', tab: true },
-  { key: 'calendar', icon: '📅', labelKey: 'tab.calendar', url: '/pages/calendar/index', tab: true },
-  { key: 'inbox', icon: '📥', labelKey: 'tab.inbox', url: '/pages/inbox/index', tab: false },
-  { key: 'sport', icon: '🏃', labelKey: 'nav.sport', url: '/pages/sport/index', tab: false },
-  { key: 'save', icon: '🛍️', labelKey: 'nav.save', url: '/pages/shopping/index', tab: false },
-  { key: 'travel', icon: '🧳', labelKey: 'nav.travel', url: '/pages/travel/index', tab: false },
-  { key: 'ledger', icon: '🧾', labelKey: 'nav.ledger', url: '/pages/ledger/index', tab: false }
+  // 2026-12-10：icon 由 emoji 换成同一套 24×24/1.5 线稿的几何键（顺序、数量、文案未动）。
+  { key: 'learn', icon: 'learn', labelKey: 'tab.learn', url: '/pages/learn/index', tab: true },
+  { key: 'hot', icon: 'hotspot', labelKey: 'tab.hotspot', url: '/pages/library/index', tab: true },
+  { key: 'calendar', icon: 'calendar', labelKey: 'tab.calendar', url: '/pages/calendar/index', tab: true },
+  { key: 'inbox', icon: 'inbox', labelKey: 'tab.inbox', url: '/pages/inbox/index', tab: false },
+  { key: 'sport', icon: 'sport', labelKey: 'nav.sport', url: '/pages/sport/index', tab: false },
+  { key: 'save', icon: 'save', labelKey: 'nav.save', url: '/pages/shopping/index', tab: false },
+  { key: 'travel', icon: 'travel', labelKey: 'nav.travel', url: '/pages/travel/index', tab: false },
+  { key: 'ledger', icon: 'ledger', labelKey: 'nav.ledger', url: '/pages/ledger/index', tab: false }
 ];
 
 export const NAV_MORE: Item[] = [
-  { key: 'prefs', icon: '⚙️', labelKey: 'nav.settings', url: '/pages/prefs/index', tab: false },
-  { key: 'mine', icon: '🙂', labelKey: 'tab.mine', url: '/pages/mine/index', tab: true }
+  { key: 'prefs', icon: 'prefs', labelKey: 'nav.settings', url: '/pages/prefs/index', tab: false },
+  { key: 'mine', icon: 'mine', labelKey: 'tab.mine', url: '/pages/mine/index', tab: true }
 ];
 
 function currentRoute(): string {
@@ -112,7 +115,7 @@ export default function DesktopNav() {
           }）`
         )}
       >
-        <Text className={styles.icon}>{it.icon}</Text>
+        <NavIcon name={it.icon} className={styles.icon} />
         <Text className={styles.label}>{t(it.labelKey as never)}</Text>
         {unread > 0 ? <Text className={styles.count}>{formatInboxBadge(unread)}</Text> : null}
       </View>

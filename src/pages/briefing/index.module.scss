@@ -309,8 +309,8 @@
 }
 
 .adaptiveIcon {
-  font-size: 26rpx;
-  flex-shrink: 0;
+  // 18px 线稿（原 26rpx emoji）：横幅里与 $font-size-sm 文字同一行，取次要文字色
+  color: $color-text-secondary;
 }
 
 .adaptiveText {
@@ -332,8 +332,8 @@
 }
 
 .weekendIcon {
-  font-size: 26rpx;
-  flex-shrink: 0;
+  // 18px 线稿（原 26rpx emoji）；颜色仍取次要文字色，不新造琥珀色值
+  color: $color-text-secondary;
 }
 
 .weekendText {
@@ -1409,6 +1409,13 @@
   gap: $spacing-md;
   padding: $spacing-md;
   border-radius: $radius-md;
+  /* 命中区守卫（2026-12-10）：图标从 32rpx 的 emoji 换成 24PX 线稿后，行内容盒从
+     27.3px（emoji 行盒）降到 24px ⇒ 1280 实测行高 52.89 → 49.59。虽然仍 >44，
+     但「现有命中区不许缩小」是硬约束，这里按改动前实测值补回下限（53 > 52.89）。
+     显式 border-box：min-height 要含 padding 才是行高（H5 上 Taro 渲染成自定义元素，
+     不能指望 compat.scss 里按标签写的 box-sizing 一定命中）。 */
+  box-sizing: border-box;
+  min-height: 53PX;
   // 桌面端鼠标用户靠悬停判断「这行能点」；没有 pointer 时整条侧栏看着像静态文本
   cursor: pointer;
   transition: background-color 120ms ease;
@@ -1425,11 +1432,17 @@
     color: $color-primary-strong;
     font-weight: $font-weight-semibold;
   }
+
+  /* 当前项的图标跟标签同一档：整行只有一处强调，图标不单独再亮一档 */
+  .sideNavIcon {
+    color: $color-primary-strong;
+  }
 }
 
+/* 线稿图标（2026-12-10）：原来这里是 32rpx 的 emoji 字号，现在盒子由 NavIcon 的 size24 给，
+   这里只管取色 —— 与 DesktopNav 同一档：未选中 secondary、当前项 primary-strong。 */
 .sideNavIcon {
-  font-size: $font-size-lg;
-  flex-shrink: 0;
+  color: $color-text-secondary;
 }
 
 .sideNavLabel {
@@ -1560,8 +1573,8 @@
 }
 
 .railHelperIcon {
-  font-size: $font-size-lg;
-  flex-shrink: 0;
+  // 24px 线稿（原 $font-size-lg emoji）：与左栏同一尺寸、同一套几何
+  color: $color-text-secondary;
 }
 
 .railHelperLabel {
