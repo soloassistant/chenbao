@@ -803,6 +803,8 @@
      出处在 vendor/PROVENANCE.md（版本 + sha256）；onerror 容错保留。 -->
 <script src="../assets/wb-sdk.js" onerror="console.error('[classroom] wb-sdk.js 加载失败')"></script>
 <script src="vendor/pptxgen.bundle.js" onerror="console.warn('[classroom] pptxgenjs 不可用，导出 PPT 降级')"></script>
+<!-- 内容安全：与 H5 同一份规则（src/contentSafety/index.ts），由 .tools/build-content-lexicon.mjs 生成。必须在 app.js 之前加载。 -->
+<script src="js/content-safety.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

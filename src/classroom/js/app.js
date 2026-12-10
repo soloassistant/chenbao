@@ -545,6 +545,19 @@ async function saveProfile(patch) {
 /* 批量写入「老师记住的事」，同内容去重（命中则提升 confidence + hits） */
 async function saveFacts(facts) {
   if (!memReady() || !Array.isArray(facts) || !facts.length) return 0;
+  // A38：学习记忆是长期注入 prompt 的内容。只检查用户来源（manual/diagnostic）；
+  // AI 课堂总结（source=class）不做词表判断，避免把模型对课程内容的正常表述误拦。
+  let rejected = 0;
+  for (const f of facts) {
+    if (!f || !f.content) continue;
+    if (f.source === 'manual' || f.source === 'diagnostic') {
+      if (!guardClassroomText(f.content, '学习记忆')) rejected += 1;
+    }
+  }
+  if (rejected) {
+    toast('有 ' + rejected + ' 条记忆含敏感词，未保存', 'err');
+    return -1;
+  }
   const db = state.cloud.database;
   const list = facts
     .filter((f) => f && f.content && String(f.content).trim())
@@ -1616,6 +1629,41 @@ function toast(text, type = '') {
   $('#toast-wrap').appendChild(el);
   setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .4s'; }, 3200);
   setTimeout(() => el.remove(), 3700);
+}
+
+/* ---------- 内容安全（课堂四个自由文本入口共用） ----------
+   规则源与 H5 是同一份：src/contentSafety/index.ts 由
+   .tools/build-content-lexicon.mjs 打成 js/content-safety.js。
+   这里不复制词表；脚本没加载时 fail-closed，避免构建漏拷就静默放行。 */
+const CS_LABELS = {
+  sexual: '成人/色情类敏感词',
+  illegal: '暴力违法类敏感词',
+  abuse: '侮辱性用语',
+  ad: '广告导流特征',
+  pii: '个人信息',
+};
+function screenClassroomText(text) {
+  const api = window.ChenbaoContentSafety;
+  if (!api || typeof api.screenText !== 'function') {
+    return { action: 'block', categories: [], rules: ['safety.unavailable'] };
+  }
+  return api.screenText(String(text == null ? '' : text), 'classroom');
+}
+function guardClassroomText(text, label) {
+  const value = String(text == null ? '' : text).trim();
+  if (!value) return true;
+  const v = screenClassroomText(value);
+  if (v.action === 'pass') return true;
+  if (v.rules && v.rules.indexOf('safety.unavailable') >= 0) {
+    toast('内容安全组件未加载，已阻止本次提交', 'err');
+    return false;
+  }
+  const cats = (v.categories || []).map((c) => CS_LABELS[c] || c).join('、') || '敏感内容';
+  if (v.action === 'block') {
+    toast(label + '包含' + cats + '，请修改后再试', 'err');
+    return false;
+  }
+  return window.confirm(label + '包含' + cats + '。可能不适合发布，仍然继续？');
 }
 /* ============================================================
    语音合成（TTS）：让晨报老师真的开口讲课
@@ -3044,6 +3092,7 @@ async function addMemoryFact() {
   const content = window.prompt('想让晨报老师记住什么？（例如：我更习惯先看例题再做题）');
   if (!content || !content.trim()) return;
   const n = await saveFacts([{ kind: 'preference', content: content.trim(), source: 'manual', confidence: 0.9 }]);
+  if (n === -1) return; // 内容检查已给出具体提示（saveFacts 内 toast）
   if (n) {
     toast('已记住', 'ok');
     await loadMemory(true);
@@ -3287,6 +3336,9 @@ function buildCourseOutlinePrompt() {
 
 async function generateCourse() {
   if (!requireModel()) return;
+  // A35：课程目标会进 prompt 并随课程落 localStorage；先过同一份检查。
+  const goalText = (($('#gen-goal') || {}).value || '').trim();
+  if (!guardClassroomText(goalText, '学习目标')) return;
   const btn = $('#btn-generate');
   btn.disabled = true;
   btn.textContent = '生成中，请稍候…';
@@ -3691,6 +3743,11 @@ function submitDiagnostic() {
   const p = diagState.paper;
   if (!p || !p.items.length) return;
   const answers = p.items.map((_, i) => diagState.answers[i] || {});
+  // A37：简答题答案会进诊断画像与长期记忆；提交前逐条检查，block 时保留答案让用户改。
+  for (const a of answers) {
+    const value = String((a && a.value) || '').trim();
+    if (value && !guardClassroomText(value, '诊断作答')) return;
+  }
   const profile = buildDiagnostic(p.items, answers);
   diagState.profile = profile;
   renderDiagProfile(profile);
@@ -4843,6 +4900,8 @@ function appendTyping() {
 }
 
 async function sendLive(text, opts = {}) {
+  // A36：学生发言进对话历史/回放/prompt；隐藏指令是系统生成的，不按用户输入检查。
+  if (!opts.hidden && !guardClassroomText(text, '聊天内容')) return;
   const live = state.live;
   if (!live || live.ended) return;
   if (!(await requireModel())) return;

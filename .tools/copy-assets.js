@@ -143,6 +143,7 @@ copySxm();
     'index.html',
     'css/style.css',
     'js/app.js',
+    'js/content-safety.js',
     'assets/teacher-avatar.jpg',
     'assets/teacher-thumb.jpg',
     // 2026-12-10：pptxgenjs 从 CDN 收进仓内（只用于导出 PPT）。

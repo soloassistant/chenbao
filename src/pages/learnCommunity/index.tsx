@@ -10,6 +10,7 @@ import SubPageHeader from '@/components/SubPageHeader';
 import FlowNextSteps from '@/components/FlowNextSteps';
 import { useT, useLanguageStore } from '@/store/language';
 import { pressableProps } from '@/utils/a11y';
+import { guardUserText } from '@/utils/userTextGuard';
 import { fromNow } from '@/utils/date';
 import { themeModeClass, useThemeMode } from '@/store/theme';
 import styles from './index.module.scss';
@@ -126,6 +127,7 @@ function tagAccent(hex: string, dark: boolean): string {
 function LearnCommunityPage() {
   const { resolved } = useThemeMode();
   const t = useT();
+  const { lang: uiLang } = useLanguageStore();
   const [achievements, setAchievements] = useState<Achievement[]>([]);
   const [posts, setPosts] = useState<Post[]>([]);
   const [draft, setDraft] = useState('');
@@ -146,17 +148,23 @@ function LearnCommunityPage() {
 
   const unlocked = achievements.filter((a) => a.unlockedAt).length;
 
-  const submitPost = () => {
+  const submitPost = async () => {
     const text = draft.trim();
     if (!text) {
       Taro.showToast({ title: t('community.empty'), icon: 'none' });
       return;
     }
+    const body = text.slice(0, 200);
+    // A03：社区正文是公开面；block 不落库、保留草稿，warn 可确认后发布。
+    const ok = await guardUserText(body, 'community', uiLang, {
+      keepLabel: uiLang === 'zh' ? '仍然发布' : 'Post anyway'
+    });
+    if (!ok) return;
     const post: Post = {
       id: `p-${Date.now()}`,
       name: getLearnerName(),
       langName: lang.name,
-      text: text.slice(0, 200),
+      text: body,
       at: new Date().toISOString(),
       likes: 0,
       liked: false,
@@ -180,9 +188,18 @@ function LearnCommunityPage() {
     writeCommunity({ posts: next });
   };
 
-  const saveName = () => {
+  const saveName = async () => {
+    const next = (name || '我').trim().slice(0, 12) || '我';
+    // A02：学习昵称会出现在社区头部/帖子作者；block 时留在编辑态让用户改。
+    const ok = await guardUserText(next, 'learnNickname', uiLang, {
+      keepLabel: uiLang === 'zh' ? '仍然使用' : 'Use anyway'
+    });
+    if (!ok) {
+      setEditingName(true);
+      return;
+    }
     setEditingName(false);
-    setLearnerName(name || '我');
+    setLearnerName(next);
     setName(getLearnerName());
   };
 

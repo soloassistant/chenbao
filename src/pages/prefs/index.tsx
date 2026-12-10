@@ -15,6 +15,8 @@ import { getTtsPrefs, saveTtsPrefs, TTS_RATE_OPTIONS } from '@/utils/tts';
 import type { TtsPrefs, TtsVoiceMode } from '@/utils/tts';
 import PromptModal from '@/components/PromptModal';
 import { collectVault, validateVault, buildVaultFilename, pickVaultKeys } from '@/utils/dataVault';
+import { screenVaultContent } from '@/utils/vaultContentGuard';
+import { guardUserText } from '@/utils/userTextGuard';
 import { SYNC_KEYS, isKeyUnchangedSinceSync, reportSyncConflicts } from '@/services/cloudSync';
 import { planVaultImport, type VaultImportReportItem } from '@/utils/mergeItems';
 import { readWatchKeywords, saveWatchKeywords } from '@/utils/intelWatchStore';
@@ -138,7 +140,7 @@ function PrefsPage() {
     }
   };
 
-  const handleBlurNickname = () => {
+  const handleBlurNickname = async () => {
     const name = nickname.trim();
     if (!profile) return;
     if (name === profile.nickname) return;
@@ -148,6 +150,11 @@ function PrefsPage() {
       setNickname(profile.nickname);
       return;
     }
+    // 公开面（昵称会出现在晨报/我的页）先过共享检查；block 时保留草稿让用户改，不静默丢。
+    const ok = await guardUserText(name, 'nickname', lang, {
+      keepLabel: lang === 'zh' ? '仍然使用' : 'Use anyway'
+    });
+    if (!ok) return;
     void saveSettings({ nickname: name });
   };
 
@@ -307,6 +314,22 @@ function PrefsPage() {
       });
       return;
     }
+    /* C01：导入是绕过表单校验的写入点。先过共享内容检查，再进合并计划；
+       被剔除的条目逐条并入下面的导入报告，不静默丢。 */
+    const screened = screenVaultContent(accepted);
+    const acceptedClean = screened.values;
+    if (Object.keys(acceptedClean).length === 0) {
+      setVaultReport(
+        screened.dropped.map((d) => ({ key: d.key, action: 'skipped' as const, detail: d.detail }))
+      );
+      setVaultImportOpen(false);
+      Taro.showToast({
+        title: t('prefs.vaultImportNothing').replace('{m}', String(skipped.length + screened.dropped.length)),
+        icon: 'none',
+        duration: 2600
+      });
+      return;
+    }
     /* 2026-11-29（G14）：**不再整键覆盖**。
        改前：`for (const k of keys) Taro.setStorageSync(k, accepted[k])`
        —— 导入一份**旧备份**会把本机该键整体替换成旧值（本机较新的数据直接没了），
@@ -326,7 +349,7 @@ function PrefsPage() {
       }
     }
     const plan = planVaultImport({
-      backup: accepted,
+      backup: acceptedClean,
       locals,
       untouched: (key) => isKeyUnchangedSinceSync(key)
     });
@@ -356,6 +379,9 @@ function PrefsPage() {
     }
     // 逐键报告（含白名单外被跳过的键 —— 跳过多少必须如实告诉用户）
     const report: VaultImportReportItem[] = plan.report.slice();
+    for (const d of screened.dropped) {
+      report.push({ key: d.key, action: 'skipped', detail: d.detail });
+    }
     if (skipped.length > 0) {
       report.push({ key: '—', action: 'skipped', detail: `跳过 ${skipped.length} 个不在白名单的键` });
     }
