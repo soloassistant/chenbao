@@ -40,7 +40,14 @@ export default [
     from: `    const gate = await ensureCaptchaPassed();
     if (!gate.ok) {
       setBindBusy(false);
-      if (gate.reason === 'unavailable') setBindError(t('auth.errCaptchaUnavailable'));
+      if (gate.reason === 'unavailable') {
+        setBindError(t('auth.errCaptchaUnavailable'));
+        /* 2026-12-10：验证组件不可用时也必须开逃生口。
+         * 绑定弹窗是登录后的强制弹层，而「跳过」只在 bindTrouble / 连续失败 3 次时可达；
+         * 少了这一行，被广告拦截挡掉 turing 域名的用户会**发不出码也退不出去**，
+         * 等于把人锁在弹窗里 —— fail-closed 只该堵发码，不该堵住进门。 */
+        setBindTrouble(true);
+      }
       return;
     }
     const res = await sendLoginCode({ phone });`,
