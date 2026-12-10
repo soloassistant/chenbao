@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Button, Input, ScrollView, Image } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import SubPageHeader from '@/components/SubPageHeader';
@@ -7,12 +7,17 @@ import { brandVars, useThemeStore, useThemeMode, themeModeClass } from '@/store/
 import { pressableProps } from '@/utils/a11y';
 import {
   TRAVEL_DESTINATIONS,
-  TRAVEL_ORIGIN_CITIES,
-  TRAVEL_ORIGIN_CITIES_EN,
   type TravelInterest,
   type TravelPace,
   type TravelTier
 } from '@/data/travelDestinations';
+import {
+  cityLabel,
+  resolveTravelCity,
+  suggestTravelCities,
+  travelGuideForCity,
+  type TravelCity
+} from '@/data/travelCities';
 import {
   DATA_CHECKED_AT,
   UNVERIFIED_ITEMS,
@@ -29,6 +34,12 @@ import {
   toggleChecklist,
   type ChecklistState
 } from '@/utils/travelPlan';
+import { buildTravelRoute } from '@/utils/travelRoute';
+import {
+  normalizeTravelRecents,
+  pushTravelRecent,
+  type TravelPair
+} from '@/utils/travelRecents';
 import { fetchTravelWeather, type TravelWeatherDay } from '@/services/travelWeather';
 import {
   TRAVEL_PHOTOS,
@@ -44,10 +55,14 @@ const PACES: TravelPace[] = ['compact', 'balanced', 'relaxed'];
 
 /** 行前清单勾选状态存本地（设备级进度，不是用户数据；换设备重勾即可）。 */
 const CHECKLIST_KEY = 'travel-checklist-v1';
+/** 最近用过的起终点（2026-12-10）：只存标准城市名，最多 3 对。 */
+const RECENT_KEY = 'travel-recent-v1';
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
 const isH5 = process.env.TARO_ENV === 'h5';
+
+type CityFieldKey = 'origin' | 'dest';
 
 /**
  * 卡片实拍（2026-12-09）。
@@ -115,19 +130,31 @@ function defaultStartDate(month: number): string {
 }
 
 /**
+ * 门到门粗估的展示格式（2026-12-10）。
+ * 与 estimateModes 的口径一致：取整到 15 分钟。中文/英文分开拼，**不复用**
+ * sxmDecision.humanHours —— 它写死中文，英文界面会露中文。
+ */
+function formatRouteHours(hours: number, isEn: boolean): string {
+  const total = Math.round((hours * 60) / 15) * 15;
+  const hh = Math.floor(total / 60);
+  const mm = total % 60;
+  if (isEn) return hh === 0 ? `${mm} min` : mm === 0 ? `${hh} hr` : `${hh} hr ${mm} min`;
+  return hh === 0 ? `${mm} 分钟` : mm === 0 ? `${hh} 小时` : `${hh} 小时 ${mm} 分`;
+}
+
+/**
  * 旅行规划（2026-11-20）。
  *
  * 定位：晨报的「周末去哪儿」延伸，不是 OTA、不卖票、不报价。
  *
  * ★ 页面结构按「结论先行」组织（对标上市企业评审文档的体例）：
- *   ① 结论卡（推荐结果 + 预算结论 + 头号风险 + 待核实提醒）—— 不让用户翻到最后才知道结论；
- *   ② 出行参数（全部由用户决定：出发地 / 月份 / 天数 / 人数 / 档位 / 节奏 / 偏好）；
- *   ③ 逐日行程；④ 预算明细（分项 + 占比 + 口径说明）；⑤ 风险矩阵（等级/影响/应对/触发）；
- *   ⑥ 行前清单（T-14 / T-7 / T-1 / 当日，可勾选）；
- *   ⑦ 数据口径与未核实项（哪些是稳定事实、哪些是估算、哪些必须自行核实）。
+ *   ⓪ 起终点（2026-12-10：可自由输入，含候选与最近使用）
+ *   ① 结论卡（推荐结果 + 预算结论 + 头号风险 + 这一段路的距离/耗时估算 + 待核实提醒）
+ *   ② 出行参数（月份 / 天数 / 人数 / 档位 / 节奏 / 偏好）
+ *   ③ 逐日行程；④ 预算明细；⑤ 风险矩阵；⑥ 行前清单；⑦ 数据口径与未核实项
  *
- * 诚实边界：所有金额都是估算区间中值；票价/营业时间/预约名额一律不进代码，
- * 由页面显式列出「出行前须自行确认」清单。
+ * 诚实边界：所有金额都是估算区间中值；票价/营业时间/预约名额一律不进代码。
+ * 路线：只给「直线距离 + 按平均速度的粗估」，不给车次/航班/票价（仓内没有地图服务）。
  */
 export default function TravelPage() {
   const t = useT();
@@ -151,35 +178,65 @@ export default function TravelPage() {
   const [people, setPeople] = useState(2);
   const [tier, setTier] = useState<TravelTier>('comfort');
   const [pace, setPace] = useState<TravelPace>('balanced');
-  const [origin, setOrigin] = useState<string | null>(null);
   const [interests, setInterests] = useState<TravelInterest[]>(['nature', 'food']);
-  const [selectedId, setSelectedId] = useState<string>('');
   const [weather, setWeather] = useState<TravelWeatherDay[] | null>(null);
   const [weatherLoading, setWeatherLoading] = useState(false);
   const [weatherAt, setWeatherAt] = useState('');
   const [checkedByDest, setCheckedByDest] = useState<ChecklistState>({});
   const [startDate, setStartDate] = useState(() => defaultStartDate(now.getMonth() + 1));
 
+  /* ── 起终点输入（2026-12-10）── */
+  // 输入框里显示的是用户键入的原文（可能是别名/英文名）；解析结果单独求值。
+  const [originQuery, setOriginQuery] = useState('');
+  const [destQuery, setDestQuery] = useState('');
+  const [focusedField, setFocusedField] = useState<CityFieldKey | null>(null);
+  const [activeIdx, setActiveIdx] = useState(-1);
+  const [originBlurred, setOriginBlurred] = useState(false);
+  const [destBlurred, setDestBlurred] = useState(false);
+  const [recents, setRecents] = useState<TravelPair[]>([]);
+  // 输入停顿后才判「认不出」：输入「杭」时还有候选，不能立刻报错；
+  // 停顿 600ms 且**一条候选都没有**才提示（比「等失焦」可靠，Taro H5 的 onBlur 不保证落地）。
+  const [originSettled, setOriginSettled] = useState(false);
+  const [destSettled, setDestSettled] = useState(false);
+  const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const originCity = useMemo(() => resolveTravelCity(originQuery), [originQuery]);
+  const destCity = useMemo(() => resolveTravelCity(destQuery), [destQuery]);
+  /** 目的地对应的攻略；认不出/没有攻略时为 null（页面必须明说，不许回退到默认城市）。 */
+  const selected = useMemo(() => travelGuideForCity(destCity), [destCity]);
+  const route = useMemo(
+    () => (originCity && destCity ? buildTravelRoute(originCity.zh, destCity.zh) : null),
+    [originCity, destCity]
+  );
+  const originInvalid = originQuery.trim().length > 0 && !originCity && (originBlurred || originSettled);
+  const destInvalid = destQuery.trim().length > 0 && !destCity && (destBlurred || destSettled);
+  const suggestions = useMemo(
+    () => (focusedField ? suggestTravelCities(focusedField === 'origin' ? originQuery : destQuery, 6) : []),
+    [focusedField, originQuery, destQuery]
+  );
+  const popular = useMemo(() => suggestTravelCities('', 3), []);
+  const focusedQuery = focusedField === 'origin' ? originQuery : destQuery;
+  const focusedCity = focusedField === 'origin' ? originCity : destCity;
+
   const recs = useMemo(
     () => recommendDestinations(TRAVEL_DESTINATIONS, month, interests, 3),
     [month, interests]
   );
-  const selected = recs.find((r) => r.dest.id === selectedId)?.dest || recs[0]?.dest;
   const plans = useMemo(
     () => (selected ? buildItinerary(selected, days, pace) : []),
     [selected, days, pace]
   );
   const budget = useMemo(
-    () => (selected ? estimateBudget(selected, days, people, tier, month, origin) : null),
-    [selected, days, people, tier, month, origin]
+    () => (selected ? estimateBudget(selected, days, people, tier, month, originCity?.zh ?? null) : null),
+    [selected, days, people, tier, month, originCity]
   );
   const risks = useMemo(
     () => (selected ? buildRisks(selected, month, days, people, tier) : []),
     [selected, month, days, people, tier]
   );
   const checklist = useMemo(
-    () => (selected ? buildChecklist(selected, days, people, origin) : []),
-    [selected, days, people, origin]
+    () => (selected ? buildChecklist(selected, days, people, originCity?.zh ?? null) : []),
+    [selected, days, people, originCity]
   );
   // 勾选按目的地隔离：换目的地不再串上一趟的进度（旧版扁平数据只作首次兜底）。
   const checked = useMemo(
@@ -217,10 +274,84 @@ export default function TravelPage() {
     }
   }, []);
 
+  // 最近用过的起终点：下次打开直接落回上一次这一趟（2026-12-10）。
+  // 只跑一次：语言后续切换不应把已经输入的原文重置掉。
+  useEffect(() => {
+    try {
+      const norm = normalizeTravelRecents(Taro.getStorageSync(RECENT_KEY));
+      setRecents(norm.pairs);
+      if (norm.last) {
+        const o = resolveTravelCity(norm.last.origin);
+        const d = resolveTravelCity(norm.last.dest);
+        if (o) setOriginQuery(isEn ? o.en : o.zh);
+        if (d) setDestQuery(isEn ? d.en : d.zh);
+      }
+    } catch {
+      /* 读失败就从空态开始：绝不拿默认城市顶上 */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // 两端都认出来了才记一条「最近使用」；相同的一对不重复写盘。
+  const pairOrigin = originCity?.zh ?? '';
+  const pairDest = destCity?.zh ?? '';
+  useEffect(() => {
+    if (!pairOrigin || !pairDest) return;
+    const next = pushTravelRecent(recents, { origin: pairOrigin, dest: pairDest });
+    if (next === recents) return;
+    setRecents(next);
+    try {
+      Taro.setStorageSync(RECENT_KEY, {
+        pairs: next,
+        last: { origin: pairOrigin, dest: pairDest }
+      });
+    } catch {
+      /* 存失败只影响「下次打开」：当前这一趟照常可用 */
+    }
+  }, [pairOrigin, pairDest, recents]);
+
   // 换月份 = 一份新计划：出发日期回到该月的默认起点（用户仍可手改）。
   useEffect(() => {
     setStartDate(defaultStartDate(month));
   }, [month]);
+
+  useEffect(
+    () => () => {
+      if (blurTimer.current) clearTimeout(blurTimer.current);
+    },
+    []
+  );
+
+  useEffect(() => {
+    setActiveIdx(-1);
+  }, [suggestions]);
+
+  // 认不出：停手 600ms 且**一条候选都没有**才提示（有候选时先让用户选）。
+  useEffect(() => {
+    if (!originQuery.trim() || originCity) {
+      setOriginSettled(false);
+      return undefined;
+    }
+    if (suggestTravelCities(originQuery, 1).length > 0) {
+      setOriginSettled(false);
+      return undefined;
+    }
+    const timer = setTimeout(() => setOriginSettled(true), 600);
+    return () => clearTimeout(timer);
+  }, [originQuery, originCity]);
+
+  useEffect(() => {
+    if (!destQuery.trim() || destCity) {
+      setDestSettled(false);
+      return undefined;
+    }
+    if (suggestTravelCities(destQuery, 1).length > 0) {
+      setDestSettled(false);
+      return undefined;
+    }
+    const timer = setTimeout(() => setDestSettled(true), 600);
+    return () => clearTimeout(timer);
+  }, [destQuery, destCity]);
 
   const toggleInterest = (i: TravelInterest) => {
     setInterests((prev) => (prev.includes(i) ? prev.filter((x) => x !== i) : [...prev, i]));
@@ -238,6 +369,164 @@ export default function TravelPage() {
       return next;
     });
   }, [selected]);
+
+  /* ── 起终点交互（2026-12-10）── */
+
+  const pickCity = useCallback(
+    (field: CityFieldKey, city: TravelCity) => {
+      if (field === 'origin') {
+        setOriginQuery(isEn ? city.en : city.zh);
+        setOriginBlurred(false);
+      } else {
+        setDestQuery(isEn ? city.en : city.zh);
+        setDestBlurred(false);
+      }
+      setFocusedField(null);
+      setActiveIdx(-1);
+    },
+    [isEn]
+  );
+
+  const submitCity = useCallback(
+    (field: CityFieldKey) => {
+      const hit = resolveTravelCity(field === 'origin' ? originQuery : destQuery);
+      if (hit) {
+        pickCity(field, hit);
+        return;
+      }
+      // 认不出就明说，并且让候选开着 —— 用户下一步就能点一个，而不是对着输入框发呆。
+      if (field === 'origin') setOriginBlurred(true);
+      else setDestBlurred(true);
+      setFocusedField(field);
+      setActiveIdx(-1);
+    },
+    [originQuery, destQuery, pickCity]
+  );
+
+  const changeCity = (field: CityFieldKey, value: string) => {
+    if (field === 'origin') {
+      setOriginQuery(value);
+      setOriginBlurred(false);
+    } else {
+      setDestQuery(value);
+      setDestBlurred(false);
+    }
+    setFocusedField(field);
+    setActiveIdx(-1);
+  };
+
+  const handleCityFocus = (field: CityFieldKey) => {
+    if (blurTimer.current) clearTimeout(blurTimer.current);
+    setFocusedField(field);
+    setActiveIdx(-1);
+  };
+
+  /** 延迟收起候选：点候选会先触发 blur，立刻收起会让点击落空。 */
+  const handleCityBlur = (field: CityFieldKey) => {
+    if (blurTimer.current) clearTimeout(blurTimer.current);
+    blurTimer.current = setTimeout(() => {
+      setFocusedField((cur) => (cur === field ? null : cur));
+      if (field === 'origin') setOriginBlurred(true);
+      else setDestBlurred(true);
+    }, 180);
+  };
+  // H5 的 focusout 监听要拿到「最新一版」回调（它只碰 ref 与 setState，不会过期）。
+  const blurRef = useRef(handleCityBlur);
+  blurRef.current = handleCityBlur;
+
+  /** 把焦点真的送进输入框（而不是只开候选面板），并把卡片滚到视野里。 */
+  const focusField = (field: CityFieldKey) => {
+    setFocusedField(field);
+    setActiveIdx(-1);
+    if (isH5) {
+      const host = document.getElementById(`travel-city-${field}`);
+      const el = host ? host.querySelector<HTMLInputElement>('input') : null;
+      if (el) {
+        el.focus();
+        host?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
+    } else {
+      void Taro.pageScrollTo({ scrollTop: 0, duration: 200 });
+    }
+  };
+
+  const applyDestination = (nameZh: string, nameEn: string) => {
+    setDestQuery(isEn ? nameEn : nameZh);
+    setDestBlurred(false);
+    setFocusedField(null);
+    setActiveIdx(-1);
+  };
+
+  // 键盘上下选 / 回车确认 / Esc 收起。Taro 的 Input 类型里没有 onKeyDown，
+  // 而「输入时用键盘选候选」只在 H5 有意义 —— 用一条原生监听，按容器归属判定。
+  const kbRef = useRef({ suggestions, activeIdx, focusedField, pickCity, submitCity });
+  kbRef.current = { suggestions, activeIdx, focusedField, pickCity, submitCity };
+  useEffect(() => {
+    if (!isH5) return undefined;
+    const onKey = (e: KeyboardEvent) => {
+      const s = kbRef.current;
+      if (!s.focusedField) return;
+      const host = document.getElementById(`travel-city-${s.focusedField}`);
+      const target = e.target as Node | null;
+      if (!host || !target || !host.contains(target)) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        const len = s.suggestions.length;
+        if (!len) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setActiveIdx((i) => (e.key === 'ArrowDown' ? (i + 1) % len : (i - 1 + len) % len));
+      } else if (e.key === 'Enter') {
+        // 必须拦在捕获阶段：否则 Taro 的 keydown 还会再发一次 confirm（keyCode 13），
+        // 用「用户键入的原文」再提交一次 —— 高亮选中的候选会被它覆盖，候选面板又弹回来。
+        e.stopPropagation();
+        if (s.activeIdx >= 0 && s.suggestions[s.activeIdx]) {
+          e.preventDefault();
+          s.pickCity(s.focusedField, s.suggestions[s.activeIdx]);
+        } else {
+          s.submitCity(s.focusedField);
+        }
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        setFocusedField(null);
+        setActiveIdx(-1);
+      }
+    };
+    // ⚠️ 必须用**捕获阶段**：Taro 的 taro-input-core 在 keydown 处理器里调用了
+    //    e.stopPropagation()（node_modules/@tarojs/components/.../taro-input-core.js），
+    //    冒泡到 document 的监听永远收不到按键。捕获阶段先于它执行，才能在它之前拦住。
+    document.addEventListener('keydown', onKey, true);
+    // 失焦同理：Taro H5 的 onBlur 在「原生 blur 移出焦点」这一路径上不一定落地
+    // （实测 programmatic blur 不触发它）。再挂一个捕获阶段的 focusout —— 它由浏览器在
+    // 焦点离开输入框时真正派发，用户点页面别处、点候选都能可靠走到「认不出」的提示。
+    const onFocusOut = (e: FocusEvent) => {
+      const target = e.target as Node | null;
+      if (!target) return;
+      for (const field of ['origin', 'dest'] as const) {
+        const host = document.getElementById(`travel-city-${field}`);
+        if (host && host.contains(target)) {
+          blurRef.current(field);
+          return;
+        }
+      }
+    };
+    document.addEventListener('focusout', onFocusOut, true);
+    // 点两个输入框与候选区之外 → 收起候选（真实点击能可靠触发 pointerdown，
+    // 不依赖 blur；否则候选面板会一直挂在页面上）。
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      const card = document.getElementById('travel-city-card');
+      if (!target || !card || card.contains(target)) return;
+      setFocusedField(null);
+      setActiveIdx(-1);
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return () => {
+      document.removeEventListener('keydown', onKey, true);
+      document.removeEventListener('focusout', onFocusOut, true);
+      document.removeEventListener('pointerdown', onPointerDown, true);
+    };
+  }, []);
 
   /** 把逐日行程写成全天日程（09:00 起，标题带目的地与天数）。
    *  2026-12-03：按用户填的「出发日期」落库，不再一律从今天算；
@@ -294,7 +583,7 @@ export default function TravelPage() {
         tier,
         pace,
         month,
-        originCity: origin,
+        originCity: originCity?.zh ?? null,
         plans,
         budget,
         risks,
@@ -305,10 +594,23 @@ export default function TravelPage() {
     Taro.setClipboardData({ data: text })
       .then(() => Taro.showToast({ title: t('travel.copied'), icon: 'none' }))
       .catch(() => Taro.showToast({ title: t('travel.copyFailed'), icon: 'none' }));
-  }, [selected, budget, days, people, tier, pace, month, origin, plans, risks, checklist, t, lang]);
+  }, [selected, budget, days, people, tier, pace, month, originCity, plans, risks, checklist, t, lang]);
 
   const riskLevelLabel = (level: string) =>
     level === 'high' ? t('travel.riskHigh') : level === 'medium' ? t('travel.riskMedium') : t('travel.riskLow');
+
+  const routePickText =
+    route?.pick === 'rail'
+      ? t('travel.routePickRail')
+      : route?.pick === 'air'
+        ? t('travel.routePickAir')
+        : t('travel.routePickTie');
+
+  const recentLabel = (p: TravelPair) => {
+    const o = resolveTravelCity(p.origin);
+    const d = resolveTravelCity(p.dest);
+    return `${o ? cityLabel(o, isEn) : p.origin} → ${d ? cityLabel(d, isEn) : p.dest}`;
+  };
 
   return (
     <View className={`${styles.page} ${themeModeClass(resolved)}`} style={brandVars(theme, resolved)}>
@@ -317,78 +619,307 @@ export default function TravelPage() {
       <Text className={styles.title}>{t('travel.title')}</Text>
       <Text className={styles.subtitle}>{t('travel.subtitle')}</Text>
 
-      {/* ① 结论先行：先把结论给出来，再给参数与明细。 */}
-      {selected && budget ? (
-        <View className={styles.conclusion}>
-          <Text className={styles.conclusionLabel}>{t('travel.conclusionLabel')}</Text>
-          <Text className={styles.conclusionTitle}>
-            {pick(selected.name, selected.nameEn)} · {pick(selected.region, selected.regionEn)}
-          </Text>
-          <Text className={styles.conclusionMeta}>
-            {days}
-            {t('travel.dayUnit')} · {people}
-            {people === 1 ? t('travel.personUnitOne') : t('travel.personUnit')} ·{' '}
-            {t(`travel.tier.${tier}`)} · {t(`travel.pace.${pace}`)}
-            {t('travel.paceUnit')}
-          </Text>
-
-          <View className={styles.conclusionRow}>
-            <Text className={styles.conclusionKey}>{t('travel.conclusionBudget')}</Text>
-            <Text className={styles.conclusionValue}>
-              ¥{budget.total}
-              {isEn ? ` (${t('travel.budgetPerPerson')} ¥${budget.perPerson})` : `（${t('travel.budgetPerPerson')} ¥${budget.perPerson}）`}
-            </Text>
+      {/* ⓪ 起终点（2026-12-10）：用户可以填自己的出发地与目的地。
+          候选由 resolveTravelCity / suggestTravelCities 给出；认不出不会静默变默认城市。 */}
+      <View className={styles.cityCard} id='travel-city-card'>
+        <Text className={styles.cityCardTitle}>{t('travel.routeSection')}</Text>
+        <View className={styles.cityFields}>
+          <View className={styles.cityField} id='travel-city-origin'>
+            <Text className={styles.cityLabel}>{t('travel.originField')}</Text>
+            <Input
+              className={`${styles.cityInput} ${originInvalid ? styles.cityInputError : ''}`}
+              value={originQuery}
+              maxlength={20}
+              confirmType='search'
+              placeholder={t('travel.originPlaceholder')}
+              onInput={(e) => changeCity('origin', e.detail.value)}
+              onFocus={() => handleCityFocus('origin')}
+              onBlur={() => handleCityBlur('origin')}
+              onConfirm={() => submitCity('origin')}
+            />
+            {originInvalid ? (
+              <Text className={styles.cityError}>{t('travel.originInvalid', { q: originQuery })}</Text>
+            ) : null}
           </View>
-          <View className={styles.conclusionRow}>
-            <Text className={styles.conclusionKey}>{t('travel.conclusionRisk')}</Text>
-            <Text className={styles.conclusionValue}>
-              {topRisk ? `${riskLevelLabel(topRisk.level)} · ${pick(topRisk.titleZh, topRisk.titleEn)}` : '—'}
-            </Text>
+          <Text className={styles.cityArrow}>→</Text>
+          <View className={styles.cityField} id='travel-city-dest'>
+            <Text className={styles.cityLabel}>{t('travel.destField')}</Text>
+            <Input
+              className={`${styles.cityInput} ${destInvalid ? styles.cityInputError : ''}`}
+              value={destQuery}
+              maxlength={20}
+              confirmType='search'
+              placeholder={t('travel.destPlaceholder')}
+              onInput={(e) => changeCity('dest', e.detail.value)}
+              onFocus={() => handleCityFocus('dest')}
+              onBlur={() => handleCityBlur('dest')}
+              onConfirm={() => submitCity('dest')}
+            />
+            {destInvalid ? (
+              <Text className={styles.cityError}>{t('travel.destInvalid', { q: destQuery })}</Text>
+            ) : null}
           </View>
-          <View className={styles.conclusionRow}>
-            <Text className={styles.conclusionKey}>{t('travel.conclusionBooking')}</Text>
-            <Text className={styles.conclusionValue}>
-              {pick(selected.bookingNote, selected.bookingNoteEn)}
-            </Text>
-          </View>
-          <View className={styles.conclusionRow}>
-            <Text className={styles.conclusionKey}>{t('travel.conclusionVerify')}</Text>
-            <Text className={styles.conclusionValue}>
-              {t('travel.unverifiedCount', { n: UNVERIFIED_ITEMS.length })}
-            </Text>
-          </View>
-          {/* 2026-11-20 合并 WorkBuddy 版：把「行程是规则生成的、不含票价等易变信息」写进结论卡。
-              之前只有「金额是估算」这一句，读者仍可能把逐日行程当成实时攻略。 */}
-          <Text className={styles.conclusionNote}>{t('travel.disclaimer')}</Text>
         </View>
-      ) : null}
 
-      {/* ② 出行参数：全部由用户决定。 */}
-      <View className={styles.section}>
-        <Text className={styles.label}>{t('travel.origin')}</Text>
-        <ScrollView scrollX className={styles.chipScroll}>
-          <View className={styles.chipRow}>
-            <Text
-              className={`${styles.chip} ${origin === null ? styles.chipOn : ''}`}
-              onClick={() => setOrigin(null)}
-              {...pressableProps(t('travel.originUnset'))}
-            >
-              {t('travel.originUnset')}
+        {focusedField ? (
+          <View className={styles.suggestPanel}>
+            <Text className={styles.suggestHead}>
+              {focusedField === 'origin' ? t('travel.originField') : t('travel.destField')}
+              {colon}
+              {focusedQuery.trim().length === 0
+                ? t('travel.cityPopular')
+                : focusedCity
+                  ? t('travel.cityPicked')
+                  : t('travel.cityMatches')}
             </Text>
-            {TRAVEL_ORIGIN_CITIES.map((city) => (
+            {suggestions.length > 0 ? (
+              suggestions.map((s, i) => (
+                <View
+                  key={s.zh}
+                  className={`${styles.suggestRow} ${i === activeIdx ? styles.suggestRowOn : ''}`}
+                  onClick={() => pickCity(focusedField, s)}
+                  {...pressableProps(`${cityLabel(s, isEn)}, ${s.guideId ? t('travel.cityHasGuide') : t('travel.cityNoGuide')}`)}
+                >
+                  <Text className={styles.suggestName}>{cityLabel(s, isEn)}</Text>
+                  <Text className={`${styles.suggestMeta} ${s.guideId ? styles.suggestMetaGuide : ''}`}>
+                    {s.guideId ? t('travel.cityHasGuide') : t('travel.cityNoGuide')}
+                  </Text>
+                </View>
+              ))
+            ) : (
+              <View className={styles.suggestEmpty}>
+                <Text className={styles.suggestEmptyText}>
+                  {t('travel.cityNoMatch', { q: focusedQuery })}
+                </Text>
+                <View className={styles.suggestExamples}>
+                  {popular.map((s) => (
+                    <Text
+                      key={s.zh}
+                      className={styles.chip}
+                      onClick={() => pickCity(focusedField, s)}
+                      {...pressableProps(cityLabel(s, isEn))}
+                    >
+                      {cityLabel(s, isEn)}
+                    </Text>
+                  ))}
+                </View>
+              </View>
+            )}
+          </View>
+        ) : null}
+
+        <Text className={styles.cityHint}>{t('travel.cityHint')}</Text>
+
+        {recents.length > 0 ? (
+          <View className={styles.recentRow}>
+            <Text className={styles.recentLabel}>{t('travel.recent')}</Text>
+            {recents.map((p) => (
               <Text
-                key={city}
-                className={`${styles.chip} ${origin === city ? styles.chipOn : ''}`}
-                onClick={() => setOrigin(city)}
-                {...pressableProps(pick(city, TRAVEL_ORIGIN_CITIES_EN[city]))}
+                key={`${p.origin}-${p.dest}`}
+                className={styles.chip}
+                onClick={() => {
+                  const o = resolveTravelCity(p.origin);
+                  const d = resolveTravelCity(p.dest);
+                  if (o) setOriginQuery(isEn ? o.en : o.zh);
+                  if (d) setDestQuery(isEn ? d.en : d.zh);
+                  setOriginBlurred(false);
+                  setDestBlurred(false);
+                  setFocusedField(null);
+                  setActiveIdx(-1);
+                }}
+                {...pressableProps(recentLabel(p))}
               >
-                {pick(city, TRAVEL_ORIGIN_CITIES_EN[city])}
+                {recentLabel(p)}
               </Text>
             ))}
           </View>
-        </ScrollView>
+        ) : null}
       </View>
 
+      {/* ① 结论先行：先把结论给出来，再给参数与明细。 */}
+      <View className={styles.conclusion}>
+        <Text className={styles.conclusionLabel}>{t('travel.conclusionLabel')}</Text>
+
+        {selected && budget ? (
+          <>
+            <Text className={styles.conclusionTitle}>
+              {pick(selected.name, selected.nameEn)} · {pick(selected.region, selected.regionEn)}
+            </Text>
+            <Text className={styles.conclusionMeta}>
+              {days}
+              {t('travel.dayUnit')} · {people}
+              {people === 1 ? t('travel.personUnitOne') : t('travel.personUnit')} ·{' '}
+              {t(`travel.tier.${tier}`)} · {t(`travel.pace.${pace}`)}
+              {t('travel.paceUnit')}
+            </Text>
+
+            <View className={styles.conclusionRow}>
+              <Text className={styles.conclusionKey}>{t('travel.conclusionBudget')}</Text>
+              <Text className={styles.conclusionValue}>
+                ¥{budget.total}
+                {isEn ? ` (${t('travel.budgetPerPerson')} ¥${budget.perPerson})` : `（${t('travel.budgetPerPerson')} ¥${budget.perPerson}）`}
+              </Text>
+            </View>
+            <View className={styles.conclusionRow}>
+              <Text className={styles.conclusionKey}>{t('travel.conclusionRisk')}</Text>
+              <Text className={styles.conclusionValue}>
+                {topRisk ? `${riskLevelLabel(topRisk.level)} · ${pick(topRisk.titleZh, topRisk.titleEn)}` : '—'}
+              </Text>
+            </View>
+            <View className={styles.conclusionRow}>
+              <Text className={styles.conclusionKey}>{t('travel.conclusionBooking')}</Text>
+              <Text className={styles.conclusionValue}>
+                {pick(selected.bookingNote, selected.bookingNoteEn)}
+              </Text>
+            </View>
+            <View className={styles.conclusionRow}>
+              <Text className={styles.conclusionKey}>{t('travel.conclusionVerify')}</Text>
+              <Text className={styles.conclusionValue}>
+                {t('travel.unverifiedCount', { n: UNVERIFIED_ITEMS.length })}
+              </Text>
+            </View>
+          </>
+        ) : destCity ? (
+          // 认出来了，但这一站没有攻略 —— 不切换内容、不假装有攻略，给出可操作的出口。
+          <>
+            <Text className={styles.conclusionTitle}>
+              {t('travel.noGuideTitle', { city: cityLabel(destCity, isEn) })}
+            </Text>
+            <Text className={styles.conclusionMeta}>{t('travel.noGuideBody')}</Text>
+            <View className={styles.stateActions}>
+              <Text
+                className={styles.stateAction}
+                onClick={() => focusField('dest')}
+                {...pressableProps(t('travel.noGuideAction'))}
+              >
+                {t('travel.noGuideAction')}
+              </Text>
+              {recs[0] ? (
+                <Text
+                  className={styles.chip}
+                  onClick={() => applyDestination(recs[0].dest.name, recs[0].dest.nameEn)}
+                  {...pressableProps(`${t('travel.tryInstead')} ${pick(recs[0].dest.name, recs[0].dest.nameEn)}`)}
+                >
+                  {t('travel.tryInstead')} {pick(recs[0].dest.name, recs[0].dest.nameEn)}
+                </Text>
+              ) : null}
+            </View>
+          </>
+        ) : destInvalid ? (
+          // 认不出这个地名：说明 + 下一步（回到候选里挑）。
+          <>
+            <Text className={styles.conclusionTitle}>{t('travel.destInvalidTitle', { q: destQuery })}</Text>
+            <Text className={styles.conclusionMeta}>{t('travel.destInvalidBody')}</Text>
+            <View className={styles.stateActions}>
+              <Text
+                className={styles.stateAction}
+                onClick={() => focusField('dest')}
+                {...pressableProps(t('travel.useSuggest'))}
+              >
+                {t('travel.useSuggest')}
+              </Text>
+            </View>
+          </>
+        ) : (
+          // 还没有目的地（空输入，或只填了出发地）：不拿推荐结果冒充「用户选的」。
+          <>
+            <Text className={styles.conclusionTitle}>
+              {originCity ? t('travel.needDestTitle') : t('travel.emptyTitle')}
+            </Text>
+            <Text className={styles.conclusionMeta}>
+              {originCity
+                ? t('travel.needDestBody', { city: cityLabel(originCity, isEn) })
+                : t('travel.emptyBody')}
+            </Text>
+            <View className={styles.stateActions}>
+              <Text
+                className={styles.stateAction}
+                onClick={() => focusField('dest')}
+                {...pressableProps(t('travel.focusDest'))}
+              >
+                {t('travel.focusDest')}
+              </Text>
+              {recs[0] ? (
+                <Text
+                  className={styles.chip}
+                  onClick={() => applyDestination(recs[0].dest.name, recs[0].dest.nameEn)}
+                  {...pressableProps(`${t('travel.tryInstead')} ${pick(recs[0].dest.name, recs[0].dest.nameEn)}`)}
+                >
+                  {t('travel.tryInstead')} {pick(recs[0].dest.name, recs[0].dest.nameEn)}
+                </Text>
+              ) : null}
+            </View>
+          </>
+        )}
+
+        {/* 这一段路（2026-12-10）：只给直线距离与按平均速度的粗估，明确标「估算」。
+            没有地图服务 ⇒ 不给车次、航班、票价，也不给一个看起来精确的到达时刻。 */}
+        {route ? (
+          <View className={styles.routeBlock}>
+            <View className={styles.routeHead}>
+              <Text className={styles.routeTitle}>{t('travel.routeTitle')}</Text>
+              <Text className={styles.routeBadge}>{t('travel.routeEstimateBadge')}</Text>
+            </View>
+            <Text className={styles.routeEnds}>
+              {cityLabel(route.origin, isEn)} → {cityLabel(route.dest, isEn)}
+            </Text>
+            {route.sameCity ? (
+              <Text className={styles.routeNote}>{t('travel.sameCity')}</Text>
+            ) : (
+              <>
+                <Text className={styles.routeDistance}>{t('travel.routeDistance', { km: route.km })}</Text>
+                <View className={styles.routeMode}>
+                  <Text className={styles.routeModeName}>{t('travel.routeRail')}</Text>
+                  <Text className={styles.routeModeTime}>
+                    {route.railHours !== null
+                      ? t('travel.routeHours', { h: formatRouteHours(route.railHours, isEn) })
+                      : route.railCaveat === 'none'
+                        ? t('travel.routeNoRail')
+                        : t('travel.routeRailSlow')}
+                  </Text>
+                </View>
+                {route.airHours !== null ? (
+                  <View className={styles.routeMode}>
+                    <Text className={styles.routeModeName}>{t('travel.routeAir')}</Text>
+                    <Text className={styles.routeModeTime}>
+                      {t('travel.routeHours', { h: formatRouteHours(route.airHours, isEn) })}
+                    </Text>
+                  </View>
+                ) : (
+                  <Text className={styles.routeNote}>{t('travel.routeShortHaul')}</Text>
+                )}
+                {route.pick !== 'short' ? (
+                  <Text className={styles.routePick}>{routePickText}</Text>
+                ) : null}
+                <Text className={styles.routeBasis}>{t('travel.routeBasis')}</Text>
+              </>
+            )}
+          </View>
+        ) : selected ? (
+          <View className={styles.routeBlock}>
+            <View className={styles.routeHead}>
+              <Text className={styles.routeTitle}>{t('travel.routeTitle')}</Text>
+              <Text className={styles.routeBadge}>{t('travel.routeEstimateBadge')}</Text>
+            </View>
+            <Text className={styles.routeNote}>{t('travel.routeNeedOrigin')}</Text>
+            <View className={styles.stateActions}>
+              <Text
+                className={styles.stateAction}
+                onClick={() => focusField('origin')}
+                {...pressableProps(t('travel.focusOrigin'))}
+              >
+                {t('travel.focusOrigin')}
+              </Text>
+            </View>
+          </View>
+        ) : null}
+
+        {selected && budget ? (
+          <Text className={styles.conclusionNote}>{t('travel.disclaimer')}</Text>
+        ) : null}
+      </View>
+
+      {/* ② 出行参数：全部由用户决定。 */}
       <View className={styles.section}>
         <Text className={styles.label}>{t('travel.month')}</Text>
         <ScrollView scrollX className={styles.chipScroll}>
@@ -498,7 +1029,7 @@ export default function TravelPage() {
             <View
               key={r.dest.id}
               className={`${styles.card} ${selected?.id === r.dest.id ? styles.cardOn : ''}`}
-              onClick={() => setSelectedId(r.dest.id)}
+              onClick={() => applyDestination(r.dest.name, r.dest.nameEn)}
               {...pressableProps(destName)}
             >
               {/* 实拍（2026-12-09）：Unsplash 免费图，逐张署名见页尾「图片来源与许可」。

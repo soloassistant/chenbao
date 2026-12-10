@@ -25,15 +25,22 @@ import {
   type TravelTier
 } from '../data/travelDestinations';
 import { CITY_GEO } from '../config/sxmPlatforms';
+import { TRAVEL_CITY_EN } from '../data/travelCities';
 import { greatCircleKm, modeVerdict } from './sxmDecision';
 
 /**
  * 出发城市的英文名（英文模式下不许露出中文地名）。
- * 取不到就退回原值 —— 宁可显示中文地名，也不要显示空字符串（空 = 信息丢了）。
+ * 2026-12-10：出发地由 8 个 chip 放开成 48 城自由输入，只查 8 城对照表会让
+ * 「南京/重庆/长沙…」在英文界面露出中文 —— 改为先查 48 城英文名，再退回旧表。
+ * 仍取不到就退回原值：宁可显示中文地名，也不要显示空字符串（空 = 信息丢了）。
  */
 export function originCityEn(city: string | null | undefined): string {
   if (!city) return '';
-  return (TRAVEL_ORIGIN_CITIES_EN as Record<string, string>)[city] || city;
+  return (
+    TRAVEL_CITY_EN[city] ||
+    (TRAVEL_ORIGIN_CITIES_EN as Record<string, string>)[city] ||
+    city
+  );
 }
 
 /** 目的地事实的核实时点（页面与导出的方案都要显示它）。 */
