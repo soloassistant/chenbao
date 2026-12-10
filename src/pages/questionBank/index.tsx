@@ -212,6 +212,7 @@ export default function QuestionBankPage() {
         </View>
         <Text className={styles.title}>{t('qb.title')}</Text>
         <View className={styles.headerLinks}>
+          {headerLink('/pages/paperSet/index', t('paper.openBuiltIn'))}
           {headerLink('/pages/questionBankImport/index', t('qb.openImport'))}
           {headerLink('/pages/questionBankMistakes/index', t('qb.openMistakes'))}
         </View>

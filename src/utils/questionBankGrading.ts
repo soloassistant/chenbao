@@ -35,6 +35,7 @@ export function gradeAnswer(question: Question, response: UserResponse): boolean
   const expected = question.answerKey;
   switch (question.type) {
     case 'single':
+    case 'objective':
       return typeof response === 'string' && typeof expected === 'string' && norm(response) !== '' && norm(response) === norm(expected);
     case 'multi':
       return Array.isArray(response) && Array.isArray(expected) && sameSet(expected as string[], response);
@@ -47,6 +48,15 @@ export function gradeAnswer(question: Question, response: UserResponse): boolean
       );
     case 'judge':
       return typeof expected === 'boolean' && typeof response === 'boolean' && response === expected;
+    case 'free': {
+      // 只有 answerStatus='key' 的确定值才判分；rubric / missing 一律不判分
+      if (question.answerStatus !== 'key' || typeof response !== 'string' || typeof expected !== 'string') return false;
+      const got = Number(normFill(response));
+      const want = Number(normFill(expected));
+      if (!Number.isFinite(got) || !Number.isFinite(want)) return false;
+      const tolerance = Number.isFinite(question.tolerance) ? Number(question.tolerance) : 0;
+      return Math.abs(got - want) <= tolerance;
+    }
     default:
       return false;
   }
@@ -62,9 +72,10 @@ export function formatAnswerKey(question: Question): string {
 
 /** 提交前检查是否答完：单选非空、多选至少一项、填空每空非空、判断已选。 */
 export function isResponseComplete(question: Question, response: UserResponse): boolean {
-  if (question.type === 'single') return typeof response === 'string' && response.trim() !== '';
+  if (question.type === 'single' || question.type === 'objective') return typeof response === 'string' && response.trim() !== '';
   if (question.type === 'multi') return Array.isArray(response) && response.length > 0;
   if (question.type === 'fill') return Array.isArray(response) && response.every((v) => v.trim() !== '');
   if (question.type === 'judge') return typeof response === 'boolean';
+  if (question.type === 'free') return typeof response === 'string' && response.trim() !== '';
   return false;
 }

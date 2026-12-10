@@ -5,7 +5,7 @@
  */
 import classnames from 'classnames';
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text, Input } from '@tarojs/components';
+import { View, Text, Input, Textarea } from '@tarojs/components';
 import Taro, { useRouter } from '@tarojs/taro';
 import { appStorage } from '@/utils/appStorage';
 import { useT } from '@/store/language';
@@ -27,8 +27,14 @@ type LoadState =
 function initialResponse(q: Question): UserResponse {
   if (q.type === 'multi') return [];
   if (q.type === 'fill') return Array.isArray(q.answerKey) ? q.answerKey.map(() => '') : [''];
-  if (q.type === 'single') return '';
+  if (q.type === 'single' || q.type === 'objective' || q.type === 'free') return '';
   return null;
+}
+
+/** free 题里只有 answerStatus='key' 才判分；rubric/missing 只展示答案。 */
+function isScored(q: Question): boolean {
+  if (q.type !== 'free') return true;
+  return (q.answerStatus ?? 'key') === 'key';
 }
 
 export default function QuestionBankAnswerPage() {
@@ -40,6 +46,7 @@ export default function QuestionBankAnswerPage() {
   const [view, setView] = useState<LoadState>({ status: 'loading' });
   const [response, setResponse] = useState<UserResponse>(null);
   const [result, setResult] = useState<boolean | null>(null);
+  const [revealed, setRevealed] = useState(false);
 
   const load = useCallback(() => {
     setView({ status: 'loading' });
@@ -57,6 +64,7 @@ export default function QuestionBankAnswerPage() {
       }
       setResponse(initialResponse(question));
       setResult(null);
+      setRevealed(false);
       setView({ status: 'ready', question });
     });
   }, [id]);
@@ -78,8 +86,13 @@ export default function QuestionBankAnswerPage() {
 
   const submit = () => {
     if (!question || !canSubmit) return;
+    if (!isScored(question)) {
+      setRevealed(true);
+      return;
+    }
     const correct = gradeAnswer(question, response);
     setResult(correct);
+    setRevealed(true);
     try {
       createQuestionBankProgress(appStorage()).record(question.id, correct);
     } catch (err) {
@@ -97,7 +110,7 @@ export default function QuestionBankAnswerPage() {
 
   const chooseOption = (key: string) => {
     if (!question) return;
-    if (question.type === 'single') setResponse(key);
+    if (question.type === 'single' || question.type === 'objective') setResponse(key);
     if (question.type === 'multi') {
       setResponse(multiValues.includes(key) ? multiValues.filter((k) => k !== key) : [...multiValues, key]);
     }
@@ -105,9 +118,9 @@ export default function QuestionBankAnswerPage() {
 
   const buildBody = () => {
     if (!question) return null;
-    if (question.type === 'single' || question.type === 'multi') {
+    if (question.type === 'single' || question.type === 'objective' || question.type === 'multi') {
       return question.options.map((o) => {
-        const active = question.type === 'single' ? response === o.key : multiValues.includes(o.key);
+        const active = question.type === 'multi' ? multiValues.includes(o.key) : response === o.key;
         return (
           <View key={o.key} className={active ? `${styles.option} ${styles.optionActive}` : styles.option} onClick={() => chooseOption(o.key)}>
             <Text className={styles.optionKey}>{o.key}</Text>
@@ -115,6 +128,16 @@ export default function QuestionBankAnswerPage() {
           </View>
         );
       });
+    }
+    if (question.type === 'free') {
+      return (
+        <Textarea
+          className={styles.freeInput}
+          value={typeof response === 'string' ? response : ''}
+          placeholder={(question.answerStatus ?? 'key') === 'key' ? t('paper.freePlaceholderKey') : t('paper.freePlaceholderRubric')}
+          onInput={(e) => setResponse(e.detail.value)}
+        />
+      );
     }
     if (question.type === 'fill') {
       return (
@@ -147,32 +170,41 @@ export default function QuestionBankAnswerPage() {
   };
 
   const renderResult = () => {
-    if (!question || result === null) return null;
+    if (!question || !revealed) return null;
+    const scored = isScored(question);
+    const status = question.answerStatus ?? 'key';
     const expectedText =
       question.type === 'judge' && typeof question.answerKey === 'boolean'
         ? t(question.answerKey ? 'qb.true' : 'qb.false')
         : formatAnswerKey(question);
     return (
       <View className={styles.result}>
-        <Text className={result ? styles.resultGood : styles.resultBad}>{t(result ? 'qb.correct' : 'qb.wrong')}</Text>
-        <View className={styles.answerLine}>
-          <Text className={styles.badge}>{t('qb.answerKey')}</Text>
-          <Text className={styles.answerText}>{expectedText}</Text>
-        </View>
+        {scored ? (
+          <Text className={result ? styles.resultGood : styles.resultBad}>{t(result ? 'qb.correct' : 'qb.wrong')}</Text>
+        ) : (
+          <Text className={styles.resultBad}>{status === 'missing' ? t('paper.noAnswer') : t('paper.notScored')}</Text>
+        )}
+        {scored ? (
+          <View className={styles.answerLine}>
+            <Text className={styles.badge}>{t('qb.answerKey')}</Text>
+            <Text className={styles.answerText}>{expectedText}</Text>
+          </View>
+        ) : null}
         {question.explanation ? (
           <View>
-            <Text className={styles.badge}>{t('qb.explanationTitle')}</Text>
+            <Text className={styles.badge}>{scored ? t('qb.explanationTitle') : t('paper.rubricTitle')}</Text>
             <Text className={styles.explanation}>{question.explanation}</Text>
           </View>
         ) : null}
+        {question.pageRef ? <Text className={styles.badge}>{question.pageRef}</Text> : null}
         <View className={styles.classroom} onClick={() => void goClassroom()} {...pressableProps(t('qb.classroomCta'))}>
           <Text className={styles.classroomTitle}>
-            {t(result ? 'qb.classroomMore' : 'qb.explainHelp')} →
+            {t(scored && result ? 'qb.classroomMore' : 'qb.explainHelp')} →
           </Text>
           <Text className={styles.classroomDesc}>{t('qb.classroomHint')}</Text>
         </View>
         <View className={styles.actions}>
-          <View className={styles.secondaryBtn} onClick={() => { setResponse(initialResponse(question)); setResult(null); }}>
+          <View className={styles.secondaryBtn} onClick={() => { setResponse(initialResponse(question)); setResult(null); setRevealed(false); }}>
             <Text>{t('qb.tryAgain')}</Text>
           </View>
           <View className={styles.primaryBtn} onClick={backToList}>
@@ -226,7 +258,7 @@ export default function QuestionBankAnswerPage() {
             <Text className={styles.badge}>{t('qb.difficulty', { n: question.difficulty })}</Text>
           </View>
           <Text className={styles.questionStem}>{question.stem}</Text>
-          {result === null ? (
+          {!revealed ? (
             <View>
               {buildBody()}
               <View className={canSubmit ? styles.primaryBtn : styles.primaryBtnDisabled} onClick={submit}>

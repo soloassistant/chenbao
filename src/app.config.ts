@@ -46,6 +46,10 @@ export default defineAppConfig({
     'pages/questionBankMistakes/index',
     // 题库批量导入（入口在题库列表头部）：文件 / 粘贴 → 确认 → 分批写入 → 结果明细
     'pages/questionBankImport/index',
+    // 2026-12-10：内置真题套卷（解答题按评分标准、客观题自动判分），入口在题库页
+    'pages/paperSet/index',
+    'pages/paperSetAnswer/index',
+    'pages/paperSetEdit/index',
     // 2026-11-10：历年真题库（第三方链接索引，试卷本体不落本地）
     'pages/papers/index',
     // 模拟考试：卷面结构来自历年真题库，题目来自本地题库（见 data/mockExam.ts）

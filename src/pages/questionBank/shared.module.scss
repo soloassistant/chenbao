@@ -250,3 +250,92 @@
   color: $color-text-secondary;
   line-height: 1.5;
 }
+
+/* ---- 内置真题套卷（2026-12-10） ---- */
+.paperCard {
+  margin-bottom: $spacing-md;
+  padding: $spacing-md;
+  background: $color-bg-card;
+  border: 1rpx solid $color-card-border;
+  border-radius: $radius-lg;
+}
+.paperTitle { display: block; font-size: $font-size-md; font-weight: $font-weight-semibold; line-height: $line-height-normal; }
+.paperNote { display: block; margin-top: 6rpx; font-size: $font-size-xs; color: $color-text-tertiary; line-height: 1.6; }
+.paperActions { display: flex; flex-wrap: wrap; gap: $spacing-sm; margin-top: $spacing-sm; }
+.linkAction {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44PX;
+  padding: 0 $spacing-sm;
+  border: 1rpx solid $color-primary-strong;
+  border-radius: $radius-button;
+  font-size: $font-size-sm;
+  color: $color-primary-strong;
+  cursor: pointer;
+}
+.linkActionGhost {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44PX;
+  padding: 0 $spacing-sm;
+  border: 1rpx solid $color-card-border;
+  border-radius: $radius-button;
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+  cursor: pointer;
+}
+.qBlock {
+  margin-bottom: $spacing-md;
+  padding: $spacing-md;
+  background: $color-bg-card;
+  border: 1rpx solid $color-card-border;
+  border-radius: $radius-lg;
+}
+.qHead { display: flex; align-items: center; gap: $spacing-xs; margin-bottom: $spacing-xs; }
+.qNo { flex: 1; min-width: 0; font-size: $font-size-sm; font-weight: $font-weight-semibold; }
+.qScore { font-size: $font-size-xs; color: $color-text-tertiary; }
+.qStem { display: block; font-size: $font-size-sm; line-height: 1.7; white-space: pre-wrap; }
+.freeInput {
+  width: 100%;
+  min-height: 180rpx;
+  margin-top: $spacing-sm;
+  padding: $spacing-sm;
+  background: $color-bg-page;
+  border: 1rpx solid $color-card-border;
+  border-radius: $radius-md;
+  font-size: $font-size-sm;
+  box-sizing: border-box;
+}
+.rubricBox { margin-top: $spacing-sm; padding: $spacing-sm; background: $color-bg-hover; border-radius: $radius-md; }
+.rubricTitle { display: block; margin-bottom: 4rpx; font-size: $font-size-xs; color: $color-text-tertiary; }
+.rubricText { display: block; font-size: $font-size-xs; line-height: 1.7; color: $color-text-secondary; white-space: pre-wrap; }
+.statusRow { display: flex; flex-wrap: wrap; gap: $spacing-xs; margin-top: $spacing-xs; }
+.statusPill { padding: 4rpx 10rpx; border-radius: $radius-xs; background: $color-bg-hover; font-size: $font-size-xs; color: $color-text-tertiary; }
+.statusKey { background: $color-accent-wash; color: $color-primary-strong; }
+.statusMissing { background: $color-bg-hover; color: $color-text-tertiary; }
+.paperMetaRow { display: flex; flex-wrap: wrap; gap: $spacing-xs; margin-top: $spacing-xs; }
+.formLabel { display: block; margin-top: $spacing-md; font-size: $font-size-sm; color: $color-text-secondary; }
+.formInput {
+  width: 100%;
+  height: $button-height-md;
+  margin-top: 6rpx;
+  padding: 0 $spacing-md;
+  background: $color-bg-card;
+  border: 1rpx solid $color-card-border;
+  border-radius: $radius-button;
+  font-size: $font-size-sm;
+  box-sizing: border-box;
+}
+.formTextarea {
+  width: 100%;
+  min-height: 240rpx;
+  margin-top: 6rpx;
+  padding: $spacing-sm;
+  background: $color-bg-card;
+  border: 1rpx solid $color-card-border;
+  border-radius: $radius-md;
+  font-size: $font-size-xs;
+  box-sizing: border-box;
+}
+.formRow { display: flex; gap: $spacing-sm; }
+.formRow > * { flex: 1; min-width: 0; }

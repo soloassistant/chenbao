@@ -1,12 +1,13 @@
 /**
  * 题库领域模型（PR-1）—— 纯类型与闭集常量，零 UI、零 I/O。
- * 硬边界：只做「对齐大纲的自编题」，不复制任何真题。`source='official'` 指用户自己持有的
- * 正版材料录入，不是我们抓取的真题；CAIE / College Board / IBO 真题版权严格，禁止抓取、转载或入库。
+ * 硬边界（2026-12-10 修订）：自编题仍是默认；真题/官方材料**经用户授权可入库**
+ * （source='official'），授权范围与凭证记录在 review 报告 §11。未经授权的材料仍禁止抓取、转载或入库。
  */
 export type ExamSystem = 'gaokao' | 'zhongkao' | 'igcse' | 'alevel' | 'ap' | 'ib' | 'other';
 export type Board = 'cie' | 'edexcel' | 'aqa' | 'ocr' | 'collegeboard' | 'ibo' | 'china_moe' | 'other';
 export type Level = 'hl' | 'sl' | 'as' | 'a2' | 'foundation' | 'higher' | 'standard' | 'na';
-export type QuestionType = 'single' | 'multi' | 'fill' | 'judge';
+/** objective = 客观单选（真题卷）；single 保留为自编单选，两者判分口径一致。 */
+export type QuestionType = 'single' | 'multi' | 'fill' | 'judge' | 'objective' | 'free';
 export type LangCode = 'zh' | 'en';
 /* 'ai' = 由 AI 按考点生成（2026-11-16）。单独一档而不是混进 'manual'：
  * 用户需要能分辨「我自己出的题」和「模型出的题」，后者可能有错。 */
@@ -15,7 +16,7 @@ export type QuestionSource = 'manual' | 'import' | 'official' | 'ai';
 export const EXAM_SYSTEMS: readonly ExamSystem[] = ['gaokao', 'zhongkao', 'igcse', 'alevel', 'ap', 'ib', 'other'];
 export const BOARDS: readonly Board[] = ['cie', 'edexcel', 'aqa', 'ocr', 'collegeboard', 'ibo', 'china_moe', 'other'];
 export const LEVELS: readonly Level[] = ['hl', 'sl', 'as', 'a2', 'foundation', 'higher', 'standard', 'na'];
-export const QUESTION_TYPES: readonly QuestionType[] = ['single', 'multi', 'fill', 'judge'];
+export const QUESTION_TYPES: readonly QuestionType[] = ['single', 'multi', 'fill', 'judge', 'objective', 'free'];
 export const LANG_CODES: readonly LangCode[] = ['zh', 'en'];
 export const QUESTION_SOURCES: readonly QuestionSource[] = ['manual', 'import', 'official', 'ai'];
 /** 英文卷体系：这些体系用 zh 只给 warning，不拒绝（IB 也有中文 B 等课程）。 */
@@ -51,7 +52,7 @@ export const SYLLABUS_TOPICS: Record<string, readonly string[]> = {
   'gaokao:数学': ['集合与常用逻辑', '函数与导数', '三角函数', '解三角形', '平面向量', '数列', '不等式', '立体几何', '解析几何', '概率与统计', '计数原理', '复数'],
   'zhongkao:数学': ['实数与代数式', '方程与不等式', '一次函数', '二次函数', '三角形', '四边形', '圆', '图形变换', '统计与概率', '实际问题建模'],
   'igcse:mathematics': ['number', 'algebra', 'algebraic manipulation', 'geometry', 'mensuration', 'trigonometry', 'statistics', 'probability', 'ratio and proportion', 'graphs of functions'],
-  'alevel:mathematics': ['algebra and functions', 'coordinate geometry', 'sequences and series', 'differentiation', 'integration', 'trigonometry', 'exponentials and logarithms', 'vectors', 'proof', 'kinematics', 'forces and equilibrium', 'probability and distributions'],
+  'alevel:mathematics': ['algebra and functions', 'coordinate geometry', 'sequences and series', 'differentiation', 'integration', 'trigonometry', 'exponentials and logarithms', 'vectors', 'proof', 'kinematics', 'forces and equilibrium', 'probability and distributions', 'algorithms', 'networks', 'linear programming', 'critical path analysis', 'moments', 'projectiles', 'circular motion', 'energy and momentum'],
   'ap:calculus': ['limits and continuity', 'differentiation', 'applications of derivatives', 'integration', 'fundamental theorem of calculus', 'differential equations', 'sequences and series', 'parametric and polar curves', 'vector-valued functions', 'numerical approximations'],
   'ib:mathematics-aa': ['algebra', 'functions', 'sequences and series', 'complex numbers', 'vectors', 'trigonometry', 'statistics', 'probability', 'calculus', 'proof', 'binomial theorem', 'geometry'],
   // 2026-11-11 扩展：为内置示例题覆盖的学科补齐闭集（缺一个闭集，validateQuestion 直接报错）
@@ -117,8 +118,16 @@ export const SYLLABUS_TOPICS: Record<string, readonly string[]> = {
 
 export interface QuestionOption { key: string; text: string }
 
-/** 单选存 key，多选/填空存 key 或字符串数组，判断存 boolean。 */
+/** 单选存 key，多选/填空存 key 或字符串数组，判断存 boolean；free 题存数值字符串。 */
 export type AnswerKey = string | string[] | boolean;
+
+/**
+ * 真题/官方材料题的答案状态：
+ *   · key     = 官方评分标准给出唯一确定值，可按容差自动判分；
+ *   · rubric  = 只有评分标准（解答题），展示参考答案，不判分，只记作答次数/用时；
+ *   · missing = 暂无答案，展示「暂无答案」，不判分。
+ */
+export type AnswerStatus = 'key' | 'rubric' | 'missing';
 
 export interface Question {
   /** 身份：独立随机生成、与内容无关、永不变更；由 utils/questionBank.questionId() 生成。 */
@@ -146,4 +155,30 @@ export interface Question {
   langCode: LangCode;
   createdAt: string;
   updatedAt: string;
+  /* ---- 真题套卷扩展（2026-12-10）：全部可选，旧题不受影响 ---- */
+  /** 答案状态；自编题不填，等价于 key。 */
+  answerStatus?: AnswerStatus;
+  /** 数值判分容差（仅 free 且 answerStatus='key' 时生效）。 */
+  tolerance?: number;
+  /** 页码引用，例如「QP p.4; MS p.9」。 */
+  pageRef?: string;
+  /** 试卷 PDF 与来源哈希（用于核对录入内容与来源一致）。 */
+  sourceUrl?: string;
+  sourceHash?: string;
+  msUrl?: string;
+  msHash?: string;
+  /** 仅对某个小问自动判分时的小问标签，例如「(a)」。 */
+  keyPart?: string;
+  /** 录入说明 / 版权与授权备注。 */
+  note?: string;
+  /** 本题原始分值。 */
+  score?: number;
+  /** 所属套卷与卷内题号。 */
+  paperId?: string;
+  questionNo?: string;
+  /** 授权人与授权时间（真题入库凭证）。 */
+  authorizedBy?: string;
+  authorizedAt?: string;
+  /** 解析来源：official 官方 / none 无 / ai 模型生成。 */
+  explanationSource?: 'official' | 'none' | 'ai';
 }

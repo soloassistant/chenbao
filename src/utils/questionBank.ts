@@ -67,7 +67,7 @@ export function validateQuestion(q: Question): ValidationResult {
   const options = Array.isArray(q.options) ? q.options : [];
   const keys = new Set<string>();
   if (!QUESTION_TYPES.includes(q.type)) err('type', 'type.invalid', `type 必须是 ${QUESTION_TYPES.join('/')}`);
-  if (q.type === 'single' || q.type === 'multi') {
+  if (q.type === 'single' || q.type === 'multi' || q.type === 'objective') {
     if (options.length < 2) err('options', 'options.tooFew', '选择题至少 2 个选项');
     options.forEach((o, i) => {
       const key = typeof o?.key === 'string' ? o.key.trim() : '';
@@ -80,7 +80,7 @@ export function validateQuestion(q: Question): ValidationResult {
   } else if (options.length > 0) err('options', 'options.notApplicable', `${q.type} 题不应携带选项`);
 
   const answer = q.answerKey as unknown;
-  if (q.type === 'single') {
+  if (q.type === 'single' || q.type === 'objective') {
     if (typeof answer !== 'string') err('answerKey', 'answerKey.singleType', '单选答案必须是单个选项 key');
     else if (!keys.has(answer)) err('answerKey', 'answerKey.notInOptions', `答案「${answer}」不在选项 key 集合内`);
   } else if (q.type === 'multi') {
@@ -95,6 +95,16 @@ export function validateQuestion(q: Question): ValidationResult {
     });
   } else if (q.type === 'judge' && typeof answer !== 'boolean') {
     err('answerKey', 'answerKey.judgeType', '判断题答案必须是 true/false');
+  } else if (q.type === 'free') {
+    const status = q.answerStatus ?? 'key';
+    if (!['key', 'rubric', 'missing'].includes(status)) err('answerStatus', 'answerStatus.invalid', 'answerStatus 必须是 key/rubric/missing');
+    if (status === 'key') {
+      if (typeof answer !== 'string' || answer.trim() === '') err('answerKey', 'answerKey.freeEmpty', '可判分的解答题必须给出数值答案');
+      else if (!Number.isFinite(Number(answer))) err('answerKey', 'answerKey.freeNumeric', '可判分的解答题答案必须是数值字符串');
+    }
+    if (q.tolerance !== undefined && (!Number.isFinite(q.tolerance) || q.tolerance < 0)) {
+      err('tolerance', 'tolerance.invalid', 'tolerance 必须是 >=0 的有限数');
+    }
   }
 
   const subjects = SUBJECTS_BY_EXAM[q.examSystem];
