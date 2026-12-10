@@ -249,7 +249,7 @@ function SxmPage() {
                 <View className={styles.resultCard}>
                   <View className={styles.resultRow}>
                     <Text className={styles.resultLabel}>{t('sxm.distanceLabel')}</Text>
-                    <Text className={styles.kmValue}>{Math.round(travel.km as number)} km</Text>
+                    <Text className={styles.kmValue}>{Math.round(travel.km as number)} {t('unit.km')}</Text>
                   </View>
                   <View className={styles.verdictRow}>
                     <Text className={styles.verdictLabel}>{t('sxm.verdictLabel')}</Text>

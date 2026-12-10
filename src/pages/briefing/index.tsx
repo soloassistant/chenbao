@@ -1882,10 +1882,12 @@ function BriefingPage() {
                     <Text className={styles.sportRowLast}>
                       {t('sport.latest', { when: sportLastWhen(sportBrief.last.startedAt) })}
                       {' · '}
-                      {/* 距离未知只报时长：把「没测到」写成 0.00 公里就是编数据 */}
+                      {/* 距离未知只报时长：把「没测到」写成 0.00 公里就是编数据；
+                          单位词走 i18n（unit.km）—— 与上面「周目标」同一套，避免同一张卡
+                          出现「公里」与「km」两种写法 */}
                       {sportBrief.last.distanceM === null
                         ? `${formatDuration(sportBrief.last.durationSec)} · ${t('sport.distanceUnknown')}`
-                        : `${formatKm(sportBrief.last.distanceM)} km · ${formatDuration(sportBrief.last.durationSec)}`}
+                        : `${formatKm(sportBrief.last.distanceM)} ${t('unit.km')} · ${formatDuration(sportBrief.last.durationSec)}`}
                     </Text>
                   ) : null}
                 </View>
@@ -2124,7 +2126,7 @@ function BriefingPage() {
                         <Text className={styles.dressChain}>
                           {wExplain.air != null ? `${t('briefing.weatherAir')} ${wExplain.air}°` : ''}
                           {wExplain.air != null && wExplain.wind != null ? ' · ' : ''}
-                          {wExplain.wind != null ? `${t('briefing.weatherWind')} ${wExplain.wind}km/h` : ''}
+                          {wExplain.wind != null ? `${t('briefing.weatherWind')} ${wExplain.wind} ${t('unit.kmh')}` : ''}
                           {(wExplain.air != null || wExplain.wind != null) && wExplain.hasFeels ? ' → ' : ''}
                           {wExplain.hasFeels ? `${t('briefing.weatherFeels')} ${wExplain.feels}°` : ''}
                           {wExplain.range ? ` → ${wExplain.range} ${t('briefing.dressBand')}` : ''}

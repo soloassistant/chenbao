@@ -1973,7 +1973,6 @@ export const en: Record<LangKey, string> = {
   'sport.curPace': 'Current pace',
   'sport.avgPace': 'Average pace',
   'sport.time': 'Time',
-  'sport.km': 'km',
   'sport.route': 'Route',
   'sport.routeEmpty': 'No route points this time (location off or low accuracy)',
   'sport.paceCurve': 'Pace curve',
@@ -2447,6 +2446,13 @@ export const en: Record<LangKey, string> = {
   'travel.photoLicenseNote':
     'All photos are from Unsplash under the Unsplash License (free for commercial use; attribution not required, credited here anyway).',
   'travel.photoUnavailable': 'Photo coming soon',
+
+  // Single source for unit words (2026-12-10): zh 公里 / 米 / 公里/小时, en km / m / km/h.
+  // Pages must not concatenate unit literals any more (verify-sport-integrity SI-19).
+  // One half-width space between the number and the unit, same rule in both languages.
+  'unit.km': 'km',
+  'unit.m': 'm',
+  'unit.kmh': 'km/h',
 
   // 2026-12-10 Sport location accuracy (separate namespace; avoids the sport.* wording task)
   'geo.accuracy': '±{m} m',

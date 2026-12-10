@@ -247,7 +247,7 @@ function loadZhDict() {
   let m;
   while ((m = re.exec(src)) !== null) {
     const key = m[1];
-    if (!/^(sport|health|geo)\./.test(key)) continue;
+    if (!/^(sport|health|geo|unit)\./.test(key)) continue;
     out[key] = m[2].replace(/\\'/g, "'").replace(/\\"/g, '"');
   }
   return out;
@@ -1275,6 +1275,102 @@ if (app) {
     'SI-18 暂停即停高精度定位（省电），恢复时重新起锚',
     /暂停即停高精度定位/.test(sportPageSrc) && /lastGoodRef\.current = null;/.test(sportPageSrc),
     '暂停没有停采或恢复没有清锚点'
+  );
+
+  /* ═══════════════ SI-19：单位口径（2026-12-10） ═══════════════
+   * 用户点出来的缺陷（截图）：同一张晨报运动卡里「本周目标 30 公里」与
+   * 「最近一次 0.0 km」并存 —— 因为「最近一次」那行在代码里硬编码了 ` km`，
+   * 而同卡其余行走 i18n。所以这里守三层：
+   *   (a) 词典层：中文词典里的距离/速度文案**不许出现拉丁单位**（km / km/h）；
+   *   (b) 接线层：页面上不许再拼单位字面量，必须用 t('unit.*')；
+   *   (c) 渲染层：中文界面真的渲染出「公里」，而不是回退成键名或 km。
+   */
+  const zhDictSrc = fs.readFileSync(path.join(SRC, 'store', 'language.ts'), 'utf8');
+  const enDictSrc = fs.readFileSync(path.join(SRC, 'store', 'language.en.ts'), 'utf8');
+  const dictValue = (src, key) => {
+    const m = new RegExp(`'${key}'\\s*:\\s*'((?:[^'\\\\]|\\\\.)*)'`).exec(src);
+    return m ? m[1] : null;
+  };
+  const unitTable = ['unit.km', 'unit.m', 'unit.kmh'];
+  const zhUnits = unitTable.map((k) => dictValue(zhDictSrc, k));
+  const enUnits = unitTable.map((k) => dictValue(enDictSrc, k));
+  t(
+    'SI-19a 单位键中英齐全且各自写对（公里/米/公里/小时 与 km/m/km/h）',
+    zhUnits.join('|') === '公里|米|公里/小时' && enUnits.join('|') === 'km|m|km/h',
+    `zh=${zhUnits.join('|')} en=${enUnits.join('|')}`
+  );
+
+  // (a) 词典层：把 {占位符} 剥掉再找拉丁单位 —— 「{km} 公里」里的 km 是占位符名，不是单位词
+  const leak = [];
+  const valRe = /'((?:sport|geo)\.[\w.]+)'\s*:\s*'((?:[^'\\]|\\.)*)'/g;
+  let vm;
+  while ((vm = valRe.exec(zhDictSrc)) !== null) {
+    const body = vm[2].replace(/\{[^}]*\}/g, '');
+    if (/(?<![A-Za-z])km(?![A-Za-z])|km\s*\/\s*h/.test(body)) leak.push(`${vm[1]}=${vm[2]}`);
+  }
+  t(
+    'SI-19b 中文词典里的运动/定位文案不含拉丁单位（km / km/h）',
+    leak.length === 0,
+    leak.join(' ; ')
+  );
+
+  // (b) 接线层：两处用户入口页不许再出现单位字面量（先剥注释，注释里提到单位是允许的）
+  const stripComments = (s) =>
+    s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+  const unitLiteralIn = (src) => {
+    const body = stripComments(src);
+    const hit = new Set();
+    // ① 字符串/模板字面量里的单位词（t('unit.*') 先剔除，它是正确写法本身）
+    const strings = body.match(/`(?:[^`\\]|\\.)*`|'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"/g) || [];
+    for (const s of strings) {
+      // 单位键本身（'unit.km'）不是单位字面量 —— 它就是正确的写法
+      if (/^'unit\.[a-z]+'$/.test(s)) continue;
+      const text = s.replace(/t\('unit\.[a-z]+'\)/g, 'U').replace(/\$\{[^}]*\}/g, ' ');
+      if (/(?<![A-Za-z])km(?![A-Za-z])/.test(text)) hit.add('km');
+      if (/km\s*\/\s*h/.test(text)) hit.add('km/h');
+      if (/公里/.test(text)) hit.add('公里');
+    }
+    // ② 插值后面直接跟单位（{x} km / {x}公里）—— 即使不在引号里也算
+    if (/[})]\s*(?:km(?![A-Za-z0-9_:])|公里|km\s*\/\s*h)/.test(body)) hit.add('插值后直接拼单位');
+    return [...hit];
+  };
+  const sportLeak = unitLiteralIn(sportPageSrc);
+  const briefLeak = unitLiteralIn(briefSrc);
+  t(
+    'SI-19c 运动页/晨报页不再拼单位字面量（单位一律来自 t(\'unit.*\')）',
+    sportLeak.length === 0 && briefLeak.length === 0,
+    `sport=${sportLeak.join(',')} briefing=${briefLeak.join(',')}`
+  );
+  t(
+    'SI-19d 晨报「最近一次」的距离单位走 i18n（同一张卡不再出现 公里 与 km 混用）',
+    lastBlock.includes("t('unit.km')") && lastBlock.includes("t('sport.distanceUnknown')"),
+    lastBlock === '' ? '没找到运动块渲染' : '最近一次那行仍硬编码单位'
+  );
+
+  // (c) 渲染层：真的渲染一次首页，中文文案里出现「公里」，且不出现孤立的 km
+  putRuns([
+    {
+      id: 'run_units',
+      startedAt: Date.UTC(2026, 0, 1, 18, 0, 0),
+      durationSec: 1680,
+      distanceM: 5020,
+      distanceKnown: true,
+      samples: [],
+      source: 'gps'
+    }
+  ]);
+  app.__STORE__.delete('sport-goal-km');
+  const pageUnits = renderPage();
+  const unitsText = pageUnits.allText();
+  t(
+    'SI-19e 中文界面渲染出「公里」（不是键名 unit.km，也不是 km）',
+    unitsText.includes('公里') && !unitsText.includes('unit.km'),
+    unitsText.slice(0, 160)
+  );
+  t(
+    'SI-19f 同一页不出现孤立的拉丁单位 km（中文界面单位不混用）',
+    !/(?<![A-Za-z])km(?![A-Za-z])/.test(unitsText),
+    unitsText.slice(0, 160)
   );
 
   /* ═══════════════ 汇总 ═══════════════ */

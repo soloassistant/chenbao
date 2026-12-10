@@ -13,6 +13,63 @@ export const TILE = 256;
 /** Web Mercator 在 ±85.0511° 之外没有定义 */
 export const MAX_LAT = 85.0511;
 
+/* ---------------- SVG → data URL（纯函数，可单测） ---------------- */
+
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+/** 字符串 → UTF-8 字节（手写，不依赖 TextEncoder / btoa：小程序运行时两者都不可靠） */
+function utf8Bytes(input: string): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < input.length; i += 1) {
+    let cp = input.charCodeAt(i);
+    // 代理对（BMP 外字符）：高低位合成一个码位，否则会编码成两个非法码元
+    if (cp >= 0xd800 && cp <= 0xdbff && i + 1 < input.length) {
+      const next = input.charCodeAt(i + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        cp = 0x10000 + ((cp - 0xd800) << 10) + (next - 0xdc00);
+        i += 1;
+      }
+    }
+    if (cp < 0x80) out.push(cp);
+    else if (cp < 0x800) out.push(0xc0 | (cp >> 6), 0x80 | (cp & 0x3f));
+    else if (cp < 0x10000) out.push(0xe0 | (cp >> 12), 0x80 | ((cp >> 6) & 0x3f), 0x80 | (cp & 0x3f));
+    else
+      out.push(
+        0xf0 | (cp >> 18),
+        0x80 | ((cp >> 12) & 0x3f),
+        0x80 | ((cp >> 6) & 0x3f),
+        0x80 | (cp & 0x3f)
+      );
+  }
+  return out;
+}
+
+/**
+ * 轨迹 SVG → data URL（base64）。
+ *
+ * 为什么自己实现而不用 btoa / encodeURIComponent：
+ *   · 小程序运行时**没有 btoa**；走 URL 编码那条路在 weapp 上会渲染成空白
+ *     —— 宁可多二十行，也不要在小程序端静默没有轨迹。
+ * ⚠️ 必须按 **UTF-8** 编码（2026-12-10 单位口径统一时修正）：比例尺标签在中文界面是
+ *   「公里 / 米」，按 `charCodeAt` 当字节逐字符编码会把 >0xFF 的码位截断，
+ *   base64 解出来的就是 U+FFFD 乱码（原来的「内容全是 ASCII」前提不再成立）。
+ */
+export function svgDataUrl(svg: string): string {
+  const bytes = utf8Bytes(svg);
+  let out = '';
+  for (let i = 0; i < bytes.length; i += 3) {
+    const b1 = bytes[i];
+    const b2 = i + 1 < bytes.length ? bytes[i + 1] : NaN;
+    const b3 = i + 2 < bytes.length ? bytes[i + 2] : NaN;
+    const e2 = ((b1 & 3) << 4) | (Number.isNaN(b2) ? 0 : b2 >> 4);
+    const e3 = Number.isNaN(b2) ? 64 : ((b2 & 15) << 2) | (Number.isNaN(b3) ? 0 : b3 >> 6);
+    const e4 = Number.isNaN(b3) ? 64 : b3 & 63;
+    out +=
+      B64[b1 >> 2] + B64[e2] + (e3 === 64 ? '=' : B64[e3]) + (e4 === 64 ? '=' : B64[e4]);
+  }
+  return `data:image/svg+xml;base64,${out}`;
+}
+
 export interface XY {
   x: number;
   y: number;
@@ -135,6 +192,13 @@ export interface OverlayOptions {
   band: AccuracyBand;
   /** 记录中：还没有终点，不画终点标记 */
   recording?: boolean;
+  /**
+   * 比例尺单位词（2026-12-10 单位口径统一）：由调用方从 i18n 传进来（中文 公里/米，英文 km/m）。
+   * 这里**只拼字符串、不判断语言** —— 纯几何模块拿不到界面语言，按语言写死分支就会
+   * 出现「中文界面写 km」这类混用（本次要修的就是它）。缺省值只为兼容既有调用/门禁。
+   */
+  kmUnit?: string;
+  mUnit?: string;
 }
 
 function project(layout: GeoLayout, c: Coord): XY {
@@ -168,8 +232,8 @@ export function trackOverlaySvg(
   const barY = MAP_H - MAP_PAD - 6;
   const label =
     bar.meters >= 1000
-      ? `${(bar.meters / 1000).toFixed(bar.meters % 1000 ? 1 : 0)} km`
-      : `${bar.meters} m`;
+      ? `${(bar.meters / 1000).toFixed(bar.meters % 1000 ? 1 : 0)} ${opts.kmUnit ?? 'km'}`
+      : `${bar.meters} ${opts.mUnit ?? 'm'}`;
 
   let body = '';
   if (opts.band === 'bad') {

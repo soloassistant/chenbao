@@ -292,6 +292,45 @@ async function main() {
     t('SM-7g 单点/零点 ⇒ 不画假线（null）', S.layoutTrack([coords[0]]) === null && S.layoutTrack([]) === null);
     const layout2 = S.layoutTrack(coords);
     t('SM-7h 同样的输入得到同样的布局（无随机）', JSON.stringify(layout) === JSON.stringify(layout2));
+
+    /* 比例尺的单位词（2026-12-10 单位口径统一）：几何模块不判断语言，单位由调用方
+     * 从 i18n 传进来。用户点出来的缺陷是「中文界面比例尺写 km」—— 那正是这里硬编码的。 */
+    const colors = { line: '#123456', start: '#123456', end: '#123456', halo: '#eeeeee' };
+    const labelOf = (svg) => {
+      const m = /<text[^>]*>([^<]*)<\/text>/.exec(svg);
+      return m ? m[1] : '';
+    };
+    const mBar = layout.scale.meters;
+    const num = mBar >= 1000 ? (mBar / 1000).toFixed(mBar % 1000 ? 1 : 0) : String(mBar);
+    const zhBar = labelOf(
+      S.trackOverlaySvg(layout, [], coords, colors, { band: 'good', kmUnit: '公里', mUnit: '米' })
+    );
+    t(
+      'SM-7i 比例尺用调用方给的单位词（中文 公里 / 米，数字一位不多一位不少）',
+      zhBar === `${num} ${mBar >= 1000 ? '公里' : '米'}` && !/(?<![A-Za-z])km(?![A-Za-z])/.test(zhBar),
+      `label="${zhBar}" 期望="${num} ${mBar >= 1000 ? '公里' : '米'}"`
+    );
+    const enBar = labelOf(
+      S.trackOverlaySvg(layout, [], coords, colors, { band: 'good', kmUnit: 'km', mUnit: 'm' })
+    );
+    t(
+      'SM-7j 英文界面比例尺写 km / m，且与中文同一套取整口径',
+      enBar === `${num} ${mBar >= 1000 ? 'km' : 'm'}`,
+      `label="${enBar}"`
+    );
+    t(
+      'SM-7k 不传单位时退回 km / m（既有调用与夹具不炸）',
+      labelOf(S.trackOverlaySvg(layout, [], coords, colors, { band: 'good' })) ===
+        `${num} ${mBar >= 1000 ? 'km' : 'm'}`
+    );
+    const b64Of = (s) => S.svgDataUrl(s).split(',').slice(1).join(',');
+    t(
+      'SM-7l SVG data URL 按 UTF-8 编码（中文单位经 base64 后仍可原样解回，不变乱码）',
+      Buffer.from(b64Of('<svg><text>0.5 公里</text></svg>'), 'base64').toString('utf8') ===
+        '<svg><text>0.5 公里</text></svg>' &&
+        Buffer.from(b64Of('<svg/>'), 'base64').toString('utf8') === '<svg/>',
+      Buffer.from(b64Of('<svg><text>0.5 公里</text></svg>'), 'base64').toString('utf8')
+    );
   }
 
   console.log('\n── SM-8 静态边界 ──');
