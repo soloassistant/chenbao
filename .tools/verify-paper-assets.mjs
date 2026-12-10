@@ -180,14 +180,40 @@ section('C. 真实数据（登记 / 映射表 / 落盘副本）');
     blocked.includes('pastpapers.papacambridge.com'),
     `禁止清单：${blocked.join(',') || '（无）'}`);
 
-  /* 有许可的配对 ⇒ 两个 host 的直链都必须能在映射表里查到 */
+  /* 有许可的配对 ⇒ 站内必须有一份**本地副本**能落到这份卷上。
+   *
+   * ⚠️ 2026-12-10：站内有两套自托管语料，副本来源不同：
+   *   ① **考试局官方原件**已自托管（`paperBuiltin.json` 有登记）⇒ 副本字节是官方原件的
+   *     （比 dynamicpapers 的重排版更权威），客户端按 builtin 索引寻址
+   *     （索引里的直链是 papacambridge 地址 ⇒ parseBuiltinKey → 本地副本）；
+   *   ② 否则副本是**许可 host 的字节**（dynamicpapers 重排版）⇒ 走 `paperAssetMap` 映射表。
+   * 原来只认 ② ⇒ s24 的官方原件语料被误判成「直链没有映射」。 */
+  const builtinReg = readJson('src/data/paperBuiltin.json');
+  const builtinByKey = new Map((builtinReg?.items || []).map((it) => [it.key, it]));
   const missing = [];
   const badPath = [];
   const badHash = [];
+  const badSourceHost = [];
   let expectedEntries = 0;
   for (const pair of registry?.pairs || []) {
     const selfHosted = (pair.sources || []).find((s) => policy[s.host]?.allowed === true);
     if (!selfHosted) continue;
+
+    /* ① 官方原件已自托管 ⇒ 副本就是它（不走映射表） */
+    const builtinKey = `${pair.component}_${pair.session}_${pair.role}_${pair.paper}`;
+    const official = builtinByKey.get(builtinKey);
+    if (official) {
+      expectedEntries += 1;
+      if (official.path !== `papers/${builtinKey}/${pair.role}.pdf`) {
+        badPath.push(`${pair.key}/${pair.role}：官方原件登记 path=${official.path}`);
+      }
+      if (official.sourceHost !== 'www.cambridgeinternational.org') {
+        badSourceHost.push(`${pair.key}/${pair.role}：官方原件登记来源 host=${official.sourceHost}`);
+      }
+      continue;
+    }
+
+    /* ② 副本是许可 host 的字节 ⇒ 两个 host 的直链都必须在映射表里 */
     for (const s of pair.sources || []) {
       expectedEntries += 1;
       const hit = assetMap?.bySourceUrl?.[s.url];
@@ -203,13 +229,15 @@ section('C. 真实数据（登记 / 映射表 / 落盘副本）');
       }
     }
   }
-  ok('C3 有许可的配对：两个 host 的直链都必须能映射到本站副本',
+  ok('C3 有许可的配对：站内必须有一份本地副本能落到这份卷（官方原件自托管 或 映射表收录）',
     missing.length === 0 && expectedEntries > 0,
     missing.slice(0, 3).join(' | ') || `期望映射 ${expectedEntries} 条`);
   ok('C4 映射表的 path 必须严格等于 papers/<key>/<role>.pdf',
     badPath.length === 0, badPath.slice(0, 3).join(' | '));
   ok('C5 映射表的 sha256/字节数必须与登记一致',
     badHash.length === 0, badHash.slice(0, 3).join(' | '));
+  ok('C5b 官方原件语料的登记来源必须是考试局官方站',
+    badSourceHost.length === 0, badSourceHost.slice(0, 3).join(' | '));
 
   /* 落盘副本：本地没抓过 ⇒ SKIP（CI 是「先抓再验」，不会有 SKIP） */  const assetRoot = path.join(ROOT, 'dist', 'papers');
   if (fs.existsSync(assetRoot)) {

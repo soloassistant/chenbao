@@ -149,5 +149,44 @@ export default [
     from: '      "key": "0500_s24_qp_11"',
     to: '      "key": "0500_s24_qp_99"',
     cmd: 'node .tools/verify-paper-assets.mjs'
+  },
+  /* ── 官方原件自托管语料（2026-12-10 新增）────────────────────────── */
+  {
+    label: '数据：官方原件语料的登记来源改成第三方站 ⇒ C5b 必须红',
+    file: 'src/data/paperBuiltin.json',
+    from:
+      '      "sha256": "7887f00a08230707e441629a9fde4c0b66837abfde59bcb612a719ee47ad83e3",\n' +
+      '      "path": "papers/9702_s24_qp_11/qp.pdf",\n' +
+      '      "sourceHost": "www.cambridgeinternational.org",',
+    to:
+      '      "sha256": "7887f00a08230707e441629a9fde4c0b66837abfde59bcb612a719ee47ad83e3",\n' +
+      '      "path": "papers/9702_s24_qp_11/qp.pdf",\n' +
+      '      "sourceHost": "pastpapers.papacambridge.com",',
+    cmd: 'node .tools/verify-paper-assets.mjs'
+  },
+  {
+    label: '数据：把一条 s24 配对的卷号改掉（落到没有官方原件的卷上 ⇒ 映射表查不到）⇒ C3 必须红',
+    file: 'src/data/paperSourcePairs.json',
+    from:
+      '      "key": "0620_s24_11_qp",\n' +
+      '      "component": "0620",\n' +
+      '      "session": "s24",\n' +
+      '      "paper": "11",\n' +
+      '      "role": "qp",\n' +
+      '      "subject": "\u5316\u5b66",\n' +
+      '      "sources": [\n' +
+      '        {\n' +
+      '          "sourceId": "pastpapers.papacambridge.com",',
+    to:
+      '      "key": "0620_s24_11_qp",\n' +
+      '      "component": "0620",\n' +
+      '      "session": "s24",\n' +
+      '      "paper": "12",\n' +
+      '      "role": "qp",\n' +
+      '      "subject": "\u5316\u5b66",\n' +
+      '      "sources": [\n' +
+      '        {\n' +
+      '          "sourceId": "pastpapers.papacambridge.com",',
+    cmd: 'node .tools/verify-paper-assets.mjs'
   }
 ];
