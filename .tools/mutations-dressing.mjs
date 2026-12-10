@@ -33,5 +33,23 @@ export default [
     from: 'const apparent = round(w.apparent);',
     to: 'const apparent = null;',
     cmd: 'node .tools/verify-dressing.mjs'
+  },
+  {
+    // 守「今天怎么变」的读法：y 轴画反后曲线变成「温度越高越往下」，
+    // 界面照样画得出来、tsc 也照样过，只有人能看出不对劲 —— 所以必须有断言钉住方向
+    label: '曲线 y 轴反向（温度越高越往下）',
+    file: 'src/utils/weatherView.ts',
+    from: 'y: CURVE_PAD + (1 - (p.t - lo) / (hi - lo)) * usable,',
+    to: 'y: CURVE_PAD + ((p.t - lo) / (hi - lo)) * usable,',
+    cmd: 'node .tools/verify-dressing.mjs'
+  },
+  {
+    // 守「带伞三态」：阈值降到 10 会把「备把伞」也判成「带伞」，
+    // 三态塌成两态 —— 结论还在，但误报一天要带伞
+    label: '带伞阈值 50→10（备把伞被误判成带伞）',
+    file: 'src/utils/weatherView.ts',
+    from: "if (wet || (precip != null && precip >= 50)) return 'yes';",
+    to: "if (wet || (precip != null && precip >= 10)) return 'yes';",
+    cmd: 'node .tools/verify-dressing.mjs'
   }
 ];
