@@ -1609,10 +1609,7 @@ export const en: Record<LangKey, string> = {
   'papers.sessionLabel': 'Month {m}',
   'papers.qp': 'Paper',
   'papers.ms': 'Marks',
-  'papers.copiedHint': 'Link copied — open it in your browser',
-  'papers.openFailed': 'Could not open this link, try again later',
-  'papers.sourceNote': 'Papers and answers in the index are hosted by third-party sites (alevelclouds.com for Edexcel/AQA, gaokao.eol.cn for Gaokao, College Board for AP). For papers that passed dual-source verification, this site also hosts a hash-checked copy, so in-app reading and downloading use a same-origin address instead of the source site. In-app past-paper content is admitted only after dual-source verification (two independent sources must agree on question numbers and stem openings); the verification state is shown per paper. Copyright belongs to the respective boards and exam authorities; for personal exam preparation only.',
-  'papers.sourceVisit': 'Visit source site',
+  'papers.sourceNote': 'Papers and answers in the index are published by third-party sites (alevelclouds.com for Edexcel/AQA, gaokao.eol.cn for Gaokao, College Board for AP). **This site no longer sends you to third-party sites**: papers built into the site are served from a same-origin address (a self-hosted copy of the official original, hash-checked) and can be read, downloaded and answered here; papers without a built-in copy cannot be read or downloaded here. Answerable question text is admitted only for papers that passed dual-source verification (two independent sources must agree on question numbers and stem openings); the verification state is shown per paper. Copyright belongs to the respective boards and exam authorities; for personal exam preparation only.',
   /* External links removed (2026-12-10): say it plainly instead of sending users out */
   'papers.downloadNoCopy': 'This paper has no copy on this site yet, so it cannot be downloaded',
   'papers.builtinNote': 'Only **built-in** papers are available here (hash-checked self-hosted copies of the exam board originals). Other papers in the index have no on-site copy yet — they cannot be read or downloaded here, and you will not be sent to a third-party site.',
@@ -1654,7 +1651,7 @@ export const en: Record<LangKey, string> = {
   'papers.reader.embedBlocked': 'This source does not allow the paper to be read inside the app (measured: the site refuses to be embedded, so forcing it only shows an error page). This site does not link out to other sites — once the copy is built in, you can read and answer it right here.',
 
   'papers.reader.noLocalCopy': 'This paper has no copy on this site yet, so it cannot be read here. This site does not link out to other sites — once the copy is built in, you can read and answer it right here.',
-  'papers.reader.sourceNote': 'Papers come from third-party sites; copyright belongs to the respective exam boards. This app neither parses nor rewrites them; papers that passed dual-source verification also have a hash-checked copy hosted with this site (for in-app reading and downloading only). For personal study. Do not redistribute or use commercially.',
+  'papers.reader.sourceNote': 'Papers are published by third-party sites; copyright belongs to the respective exam boards. What you read here is a **copy hosted by this site** — the hash-checked official original, reproduced without alteration. Answerable question text is admitted separately, after **dual-source verification** (status shown per paper). For personal study. Do not redistribute or use commercially.',
   'papers.reader.selfHosted': 'This paper is served from a copy hosted by this site: you can read and download it in the app.',
 
 

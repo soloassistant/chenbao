@@ -6,7 +6,8 @@
  * 「两处副本逐字一致」的亏（static-server 的旧副本），所以这里只留一份实现，
  * 两个页面都渲染它。样式也直接复用 pages/papers 的 module.scss，不复制第二份。
  *
- * 只做「索引 + 跳转原站」：试卷与评分标准都在第三方站点上，本组件不存副本、不解析题目。
+ * 只做「索引 + 站内副本」：**不把用户送到第三方站点** —— 站内有副本就走同源地址（自托管、哈希校验），
+ * 没有副本就明说「站内暂无副本」；站内可作答的卷由 paperStructures.json 提供题面，本组件不解析题目。
  * 版权归各考试局（Pearson Edexcel / AQA / Cambridge International / College Board / 中国教育在线），
  * 来源与版权说明必须保留 —— 这不是装饰，删了就等于把别人的卷子包装成自己的。
  */
@@ -16,7 +17,7 @@ import Taro from '@tarojs/taro';
 import classnames from 'classnames';
 import { useT, type LangKey } from '@/store/language';
 import { brandVars, themeModeClass, useThemeMode, useThemeStore } from '@/store/theme';
-import { PAPER_BOARDS, PAPERS_SOURCE, groupUnits, totalPapers, type SessionRow } from '@/data/papers';
+import { PAPER_BOARDS, groupUnits, totalPapers, type SessionRow } from '@/data/papers';
 import { bindingForSubject, bindingForUnit, type PaperExamBinding } from '@/data/paperExamMap';
 import { hasPaperStructure } from '@/services/paperExam';
 import { downloadPaperToDevice } from '@/services/paperCache';
