@@ -50,12 +50,15 @@ import { pressableProps } from '@/utils/a11y';
 import { brandVars, themeModeClass, useThemeMode, useThemeStore } from '@/store/theme';
 import { appStorage } from '@/utils/appStorage';
 import { readPracticeLog, summarize } from '@/data/practiceLog';
-import StudyHeatmap from '@/components/StudyHeatmap';
-import PracticeInsight from '@/components/PracticeInsight';
 import { loadQuestionBank } from '@/data/questionBankQuery';
 import type { Question } from '@/types/questionBank';
 import LearnSources from '@/components/LearnSources';
+import { StudyArea } from './StudyArea';
+import { studyText } from './studyText';
 import styles from './index.module.scss';
+
+/** 模拟考路由（flow-links 的可达性靠这个真实字面量，不靠注释） */
+const MOCK_EXAM_ROUTE = '/pages/mockExam/index';
 
 /**
  * 教材内的五个能力模块（★ 2026-12-02）。
@@ -110,6 +113,11 @@ function LearnPage() {
   // 只需 setStore 触发重渲染（渲染数据走 getLangStats/getCourseProgress 直读工具层）；store 值本身不使用
   const [, setStore] = useState<LearnStore>(() => readLearnStore());
   const [track, setTrack] = useState<LearnTrack>(() => getLearnTrack());
+  /** 学科区刷新令牌：父级 useDidShow / 同步回写时递增，StudyArea 据此重读题库与进度 */
+  const [subjectRefresh, setSubjectRefresh] = useState(0);
+  /** 学科区当前屏：hub / subject / session / result。非 hub 时收起本页赛道与总览，避免双标题 */
+  const [studyView, setStudyView] = useState<'hub' | 'subject' | 'session' | 'result'>('hub');
+  const subjectFocused = track === 'subject' && studyView !== 'hub';
   const [streak, setStreak] = useState(0);
   const [checkedIn, setCheckedIn] = useState(false);
   const [freezeCards, setFreezeCards] = useState(0);
@@ -132,6 +140,7 @@ function LearnPage() {
   );
 
   const refresh = () => {
+    setSubjectRefresh((n) => n + 1);
     setStore(readLearnStore());
     setStreak(getStreak());
     setCheckedIn(isTodayCheckedIn());
@@ -216,6 +225,7 @@ function LearnPage() {
   };
 
   const handleTrackChange = (next: LearnTrack) => {
+    setStudyView('hub');
     setTrack(next);
     setLearnTrack(next);
   };
@@ -394,7 +404,7 @@ function LearnPage() {
       console.warn('[LearnPage] mock exam entry read bank failed:', err);
     }
     const entry = buildMockExamEntry(questions);
-    if (entry) {
+    if (entry && entry.url.startsWith(MOCK_EXAM_ROUTE)) {
       openPage(entry.url);
       return;
     }
@@ -419,28 +429,32 @@ function LearnPage() {
 
   return (
     <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>
-      <View className={styles.backButton} onClick={handleBack}>
-        <Text className={styles.backIcon}>‹</Text>
-        <Text className={styles.backText}>{t('common.back')}</Text>
-      </View>
+      {!subjectFocused ? (
+        <>
+          <View className={styles.backButton} onClick={handleBack}>
+            <Text className={styles.backIcon}>‹</Text>
+            <Text className={styles.backText}>{t('common.back')}</Text>
+          </View>
 
-      {/* 两条赛道（2026-11-27）：语言学习 / 学科学习 —— 用户进来先选"我要干嘛" */}
-      <View className={styles.trackBar}>
-        <View
-          className={classnames(styles.trackTab, track === 'language' && styles.trackTabActive)}
-          onClick={() => handleTrackChange('language')}
-        >
-          <Text className={styles.trackIcon}>🅰️</Text>
-          <Text className={styles.trackName}>{t('learn.trackLanguage')}</Text>
-        </View>
-        <View
-          className={classnames(styles.trackTab, track === 'subject' && styles.trackTabActive)}
-          onClick={() => handleTrackChange('subject')}
-        >
-          <Text className={styles.trackIcon}>📐</Text>
-          <Text className={styles.trackName}>{t('learn.trackSubject')}</Text>
-        </View>
-      </View>
+          {/* 两条赛道（2026-11-27）：语言学习 / 学科学习 —— 用户进来先选"我要干嘛" */}
+          <View className={styles.trackBar}>
+            <View
+              className={classnames(styles.trackTab, track === 'language' && styles.trackTabActive)}
+              onClick={() => handleTrackChange('language')}
+            >
+              <Text className={styles.trackIcon}>🅰️</Text>
+              <Text className={styles.trackName}>{t('learn.trackLanguage')}</Text>
+            </View>
+            <View
+              className={classnames(styles.trackTab, track === 'subject' && styles.trackTabActive)}
+              onClick={() => handleTrackChange('subject')}
+            >
+              <Text className={styles.trackIcon}>📐</Text>
+              <Text className={styles.trackName}>{t('learn.trackSubject')}</Text>
+            </View>
+          </View>
+        </>
+      ) : null}
 
       {track === 'language' ? (
         <>
@@ -825,10 +839,15 @@ function LearnPage() {
         </>
       ) : (
         <>
-          {/* 学科学习：已有学科资源聚成入口 + 如实的练习进度 */}
+          {studyView === 'hub' ? (
+            <>
+          {/* 学科学习（2026-12-10 重建）：入口从「统计 + 四张资源卡」改成
+              「学科卡 → 学科详情 → 一轮作答 → 本轮回看」。
+              统计只留一条总览；分题型正确率与热力图下沉到学科详情，
+              避免首屏被分析卡占满。 */}
           <View className={styles.sourceHead}>
             <Text className={styles.sourceHeadTitle}>{t('learn.subjectTitle')}</Text>
-            <Text className={styles.sourceHeadDesc}>{t('learn.subjectDesc')}</Text>
+            <Text className={styles.sourceHeadDesc}>{studyText(uiLang, 'hubHint')}</Text>
           </View>
 
           {/* 学科侧的统计用**独立类名**：语言侧的 statsCard 全页只出现一次
@@ -858,46 +877,63 @@ function LearnPage() {
             </View>
           )}
 
-          {/* 分题型正确率 + 结论区（2026-12-09）：三个总数只回答「总体怎样」，
-              这张卡回答「哪种题型在拖后腿、最近七天有没有变好」。
-              样本不足的题型不给数值（口径在 data/practiceLog.ts，组件不自己算）。 */}
-          {!qbError ? <PracticeInsight summary={practiceSummary} uiLang={uiLang} /> : null}
+            </>
+          ) : null}
 
-          {/* 练习热力图：三个数字只回答「总体怎样」，这张图回答「哪天在练」。
-              读失败时跟统计一起隐藏 —— 同一份数据源，不给半张图。
-              ★ 2026-12-09：点格子可看当天的作答数、正确率与各题型分布。 */}
-          {!qbError ? <StudyHeatmap log={practiceLog} uiLang={uiLang} /> : null}
+          <StudyArea
+            qbError={qbError}
+            practiceLog={practiceLog}
+            practiceSummary={practiceSummary}
+            uiLang={uiLang}
+            refreshToken={subjectRefresh}
+            onScreenChange={setStudyView}
+            onProgressChanged={() => setSubjectRefresh((n) => n + 1)}
+          />
 
-          <View className={styles.recCard} onClick={() => openPage('/pages/questionBank/index')}>
-            <View className={styles.recHeader}>
-              <Text className={styles.recTitle}>📚 {t('qb.learnEntryTitle')}</Text>
-              <Text className={styles.recGo}>›</Text>
-            </View>
-            <Text className={styles.recHint}>{t('qb.learnEntryHint')}</Text>
-          </View>
-
-          <View className={styles.recCard} onClick={() => openPage('/pages/questionBank/index?view=mistakes')}>
-            <View className={styles.recHeader}>
-              <Text className={styles.recTitle}>🔁 {t('learn.subjectMistakes')}</Text>
-              <Text className={styles.recGo}>›</Text>
-            </View>
-            <Text className={styles.recHint}>{t('learn.subjectMistakesHint')}</Text>
-          </View>
-
-          <View className={styles.recCard} onClick={() => openPage('/pages/questionBank/index?view=papers')}>
-            <View className={styles.recHeader}>
-              <Text className={styles.recTitle}>📄 {t('papers.entryTitle')}</Text>
-              <Text className={styles.recGo}>›</Text>
-            </View>
-            <Text className={styles.recHint}>{t('papers.entryDesc')}</Text>
-          </View>
-
-          <View className={styles.recCard} onClick={openMockExam}>
-            <View className={styles.recHeader}>
-              <Text className={styles.recTitle}>🖊️ {t('learn.subjectMock')}</Text>
-              <Text className={styles.recGo}>›</Text>
-            </View>
-            <Text className={styles.recHint}>{t('learn.subjectMockHint')}</Text>
+          {studyView === 'hub' ? (
+            <>
+          {/* 单行资源出口：题库 / 错题 / 真题 / 模考 / 报告仍可达，
+              但不再各占一张卡 —— 否则学科卡与资源卡就是两套并列导航。 */}
+          <View className={styles.resourceRow}>
+            <Text
+              className={styles.resourceItem}
+              onClick={() => openPage('/pages/questionBank/index')}
+              {...pressableProps(t('qb.learnEntryTitle'))}
+            >
+              {t('qb.learnEntryTitle')}
+            </Text>
+            <View className={styles.resourceDivider} />
+            <Text
+              className={styles.resourceItem}
+              onClick={() => openPage('/pages/questionBank/index?view=mistakes')}
+              {...pressableProps(t('learn.subjectMistakes'))}
+            >
+              {t('learn.subjectMistakes')}
+            </Text>
+            <View className={styles.resourceDivider} />
+            <Text
+              className={styles.resourceItem}
+              onClick={() => openPage('/pages/questionBank/index?view=papers')}
+              {...pressableProps(t('papers.entryTitle'))}
+            >
+              {t('papers.entryTitle')}
+            </Text>
+            <View className={styles.resourceDivider} />
+            <Text
+              className={styles.resourceItem}
+              onClick={openMockExam}
+              {...pressableProps(t('learn.subjectMock'))}
+            >
+              {t('learn.subjectMock')}
+            </Text>
+            <View className={styles.resourceDivider} />
+            <Text
+              className={styles.resourceItem}
+              onClick={() => openPage('/pages/report/index')}
+              {...pressableProps(t('flow.node.report'))}
+            >
+              {t('flow.node.report')}
+            </Text>
           </View>
 
           <View className={styles.communityEntry} onClick={() => Taro.navigateTo({ url: '/pages/learnCommunity/index' })}>
@@ -908,6 +944,8 @@ function LearnPage() {
             </View>
             <Text className={styles.courseArrow}>›</Text>
           </View>
+            </>
+          ) : null}
         </>
       )}
       </View>

@@ -1046,6 +1046,43 @@
   color: $color-text-tertiary;
 }
 
+/* 单行资源出口（2026-12-10）：题库 / 错题 / 真题 / 模考 / 报告。
+   不再各占一张卡 —— 学科卡已经是主入口，资源卡再排一列就是第二套导航。
+   每项 44PX 命中区；分隔线只做视觉分组，不占命中区。 */
+.resourceRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 $spacing-xs;
+  margin: $spacing-sm $page-padding 0;
+  padding: $spacing-xs $spacing-sm;
+  border-radius: $radius-button;
+  border: 1rpx solid $color-card-border;
+  background: $color-bg-card;
+}
+
+.resourceItem {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44PX;
+  padding: 0 $spacing-xs;
+  color: $color-text-secondary;
+  font-size: $font-size-sm;
+  white-space: nowrap;
+
+  &:active {
+    opacity: 0.6;
+  }
+}
+
+.resourceDivider {
+  width: 1rpx;
+  height: 20rpx;
+  background: $color-border;
+}
+
 /* ============ 单词书列表（2026-12-02 单词书维度） ============ */
 .wordBookList {
   display: flex;
