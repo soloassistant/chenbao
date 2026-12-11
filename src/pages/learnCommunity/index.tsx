@@ -12,6 +12,7 @@ import { useT, useLanguageStore } from '@/store/language';
 import { pressableProps } from '@/utils/a11y';
 import { guardUserText } from '@/utils/userTextGuard';
 import { fromNow } from '@/utils/date';
+import { avatarInitial } from '@/utils/avatarInitial';
 import { themeModeClass, useThemeMode } from '@/store/theme';
 import styles from './index.module.scss';
 
@@ -281,7 +282,7 @@ function LearnCommunityPage() {
             className={classnames(styles.postItem, p.sample && styles.postItemSample)}
           >
             <View className={styles.postAvatar}>
-              <Text>{p.name.slice(0, 1)}</Text>
+              <Text>{avatarInitial(p.name)}</Text>
             </View>
             <View className={styles.postBody}>
               <View className={styles.postMeta}>

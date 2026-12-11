@@ -110,6 +110,20 @@ $transition-slow: 0.35s ease;
   }
 }
 
+// 首字头像的字形（2026-12-10）
+// 字号 = 圆直径 × 比例（0.40）：64rpx 的圆 ⇒ 25.6rpx，约等于昵称的 24rpx，
+// 但直接写死字号会和圆脱钩（改圆不跟着改字）。字重必须与昵称文本一致（400），
+// 600 会被系统解析成粗体字面，视觉上就是「两个人写的」。
+// ⚠️ 不要在这里写 `font-family: inherit`：Taro 的 taro-text-core 自带统一字体栈，
+//    显式继承会换成 page 的字体栈，首字与昵称反而分家。
+@mixin initial-avatar-glyph($diameter, $ratio: 0.4) {
+  display: block;
+  font-size: $diameter * $ratio;
+  font-weight: $font-weight-normal;
+  // 行盒收成 1em，垂直居中交给容器的 flex —— 不靠 1.6 默认行高「蒙」位置
+  line-height: 1;
+}
+
 // 水平垂直居中
 @mixin flex-center {
   display: flex;
