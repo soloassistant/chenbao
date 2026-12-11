@@ -875,12 +875,20 @@ const zh = {
   'briefing.weatherDetailHint': '点天气看 15 天预报',
   'briefing.weatherSource': '数据来源 Open-Meteo（境外服务），城市名与目的地坐标会发给它',
   'briefing.weatherEmpty': '详情暂不可用，请稍后再试',
-  // 天气卡的三层读数（2026-12-09）：现在多少度 / 今天怎么变 / 要不要带伞
+  // 天气卡读数（2026-12-09 三层 → 2026-12-10 首屏四项 + 折叠第二层）
   'briefing.weatherNow': '现在',
   'briefing.weatherFeels': '体感',
   'briefing.weatherAir': '气温',
   'briefing.weatherWind': '风',
   'briefing.weatherTrend': '今天怎么变',
+  // 体感与气温的差：差值比「体感 2°」单独一个数可核对（风冷/湿度大都能解释）
+  'briefing.weatherFeelsColder': '比气温低 {n}°',
+  'briefing.weatherFeelsWarmer': '比气温高 {n}°',
+  // 第二层入口：走势 + 穿衣依据默认收起
+  'briefing.weatherFoldTitle': '今日走势与穿衣依据',
+  'briefing.weatherFoldShow': '展开',
+  'briefing.weatherFoldHide': '收起',
+  'briefing.weatherDressWhy': '穿衣依据：',
   'briefing.weatherLow': '最低',
   'briefing.weatherHigh': '最高',
   'briefing.weatherPrecip': '降水',

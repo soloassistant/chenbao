@@ -86,6 +86,8 @@ import {
   type UmbrellaVerdict
 } from '@/utils/weatherView';
 import { detailSummary, dayLabelOf, type WeatherDetailDay } from '@/utils/weatherDetail';
+// 天气卡第二层（逐小时曲线 / 穿衣依据）的展开态：默认收起，会话内记忆
+import { readWeatherFold, writeWeatherFold } from '@/utils/weatherFold';
 import { loadWeatherDetail } from '@/services/cloud';
 import shareCover from '@/assets/share-cover.png';
 // 穿衣行的小人：档位与文案同源（weatherView.dressTier / dressAdvice 共用 DRESS_BANDS），
@@ -1174,6 +1176,29 @@ function BriefingPage() {
   const wNowHour = new Date().getHours();
   const wHour = wNowHour % 2 === 0 ? wNowHour : wNowHour - 1;
 
+  /* ---------------- 天气卡分层（2026-12-10） ----------------
+   * 首屏只留四个结论：当前温度 / 体感（含与气温的差）/ 降水（含带伞结论）/ 穿衣。
+   * 「今天怎么变」（逐小时曲线 + 高低温时刻）和「为什么定这一档」（穿衣因果链 +
+   * 昼夜温差）都是**过程**，降到第二层：默认收起，点一下展开。
+   *
+   * 为什么不删：曲线回答的是「几点开始转凉」，删掉之后「最低 3° · 5:00」又变回
+   * 一对孤立数字；因果链是「这档按几度判的」的唯一可核对依据。
+   * 为什么收起：用户原话是「天气不需要在首屏铺这么长，上面给温度体感降水加穿衣就够」——
+   * 首屏的任务是给结论，不是把全部依据一次铺开。
+   */
+  const [weatherOpen, setWeatherOpen] = useState<boolean>(() => readWeatherFold());
+  const toggleWeatherFold = useCallback(() => {
+    setWeatherOpen((open) => {
+      const next = !open;
+      writeWeatherFold(next);
+      return next;
+    });
+  }, []);
+  /** 第二层是否有内容可展开。旧数据（只有 text）时整块没有依据，就不给一个点不开的入口 */
+  const wHasMore = Boolean(
+    (wCurve && wRange) || (wRange && wNow != null) || (wBand && weatherTier && wExplain)
+  );
+
   /* ---------------- 天气详情弹层（15 天） ----------------
    * 只在用户点开时请求：15 天 × 5 字段的请求不进首屏关键路径。
    * 打开期间关闭（点遮罩 / 点 × / 返回键）都直接丢弃结果 —— 不写缓存，
@@ -1984,10 +2009,11 @@ function BriefingPage() {
               <Text className={styles.curatorTag}>{t('library.curator')}</Text>
               {weather ? (
                 <View className={styles.digestItem}>
-                  {/* 天气卡分三层，对应「每天只想知道的三件事」：
-                      ① 现在多少度（大数字 + 体感）② 今天怎么变（逐小时曲线 + 高低温时刻）
-                      ③ 要不要带伞（降水概率 + 结论）。层次靠**字号与留白**区分，
-                      不靠颜色 —— 一眼扫过去先落在 30° 上，再顺着曲线看走势，最后才是伞。 */}
+                  {/* 天气卡分两层（2026-12-10 用户反馈「天气不需要在首屏铺这么长」）：
+                      第一层只给四项结论 —— ① 当前温度（大字 + 城市/现象）② 体感（含与气温的差）
+                      ③ 降水（概率 + 带伞结论）④ 穿衣一句（小人 + 档位结论）。
+                      第二层默认收起：逐小时曲线/高低温时刻、穿衣因果链、昼夜温差 —— 点「展开」
+                      原地展开。层次靠**信息分层**，不再靠字号把一整条曲线塞进第一屏。 */}
                   <View className={styles.weatherHead}>
                     <View className={styles.weatherCityRow}>
                       {/* 图标随天气码变（原写死 🌤：下雪也显示晴间多云，与文字自相矛盾）；
@@ -2002,7 +2028,9 @@ function BriefingPage() {
                     </Text>
                   </View>
 
-                  {/* ① 现在多少度。整块是「看 15 天预报」的命中区（44PX 起步） */}
+                  {/* ① 现在多少度 + 体感（首屏第一项结论）。
+                      体感后面必须带「比气温低/高几度」——只给一个「体感 2°」看不出是风冷、
+                      湿度大还是穿少了，差值才是可核对的信息。 */}
                   <View
                     className={styles.weatherNow}
                     onClick={openWeatherDetail}
@@ -2021,75 +2049,19 @@ function BriefingPage() {
                       {wExplain && wExplain.hasFeels ? (
                         <Text className={styles.weatherFeels}>
                           {t('briefing.weatherFeels')} {wExplain.feels}°
+                          {wExplain.delta != null && Math.abs(wExplain.delta) >= 1
+                            ? ` · ${t(
+                                wExplain.delta > 0
+                                  ? 'briefing.weatherFeelsColder'
+                                  : 'briefing.weatherFeelsWarmer',
+                                { n: Math.abs(wExplain.delta) }
+                              )}`
+                            : ''}
                         </Text>
                       ) : null}
                     </View>
                     <Text className={styles.weatherDetailLink}>{t('briefing.weatherDetail')} ›</Text>
                   </View>
-
-                  {/* ② 今天怎么变：逐小时曲线。旧缓存/未重新部署的云端没有 hourly，
-                      退回「今日区间条 + 现在的位置」，同样是可比基准，不是孤立数字 */}
-                  {wCurve && wRange ? (
-                    <View className={styles.trend}>
-                      <View className={styles.trendHead}>
-                        <Text className={styles.trendTitle}>{t('briefing.weatherTrend')}</Text>
-                        <Text className={styles.trendAxisLabel}>0 – 24 {t('briefing.weatherHour')}</Text>
-                      </View>
-                      <View className={styles.curveBox}>
-                        <View className={styles.curveInner}>
-                          {wCurve.segs.map((s, i) => (
-                            <View
-                              key={`s${i}`}
-                              className={styles.curveSeg}
-                              style={{
-                                left: `${s.x}%`,
-                                top: `${s.y}%`,
-                                width: `${s.len}%`,
-                                transform: `rotate(${s.angle}deg)`
-                              }}
-                            />
-                          ))}
-                          {wCurve.points.map((p) => (
-                            <View
-                              key={`p${p.h}`}
-                              className={`${styles.curveDot} ${p.h === wHour ? styles.curveDotNow : ''}`}
-                              style={{ left: `${p.x}%`, top: `${p.y}%` }}
-                            />
-                          ))}
-                        </View>
-                      </View>
-                      <View className={styles.trendFoot}>
-                        <Text className={styles.trendFootItem}>
-                          {t('briefing.weatherLow')} {wRange.lo}°
-                          {wRange.loH != null ? ` · ${wRange.loH}:00` : ''}
-                        </Text>
-                        <Text className={styles.trendFootItem}>
-                          {t('briefing.weatherHigh')} {wRange.hi}°
-                          {wRange.hiH != null ? ` · ${wRange.hiH}:00` : ''}
-                        </Text>
-                      </View>
-                    </View>
-                  ) : wRange && wNow != null ? (
-                    <View className={styles.trend}>
-                      <View className={styles.trendHead}>
-                        <Text className={styles.trendTitle}>{t('briefing.weatherTrend')}</Text>
-                        <Text className={styles.trendAxisLabel}>
-                          {t('briefing.weatherLow')} {wRange.lo}° – {t('briefing.weatherHigh')} {wRange.hi}°
-                        </Text>
-                      </View>
-                      <View className={styles.rangeBar}>
-                        <View className={styles.rangeTrack} />
-                        {wNowPos != null ? (
-                          <View className={styles.rangeNow} style={{ left: `${wNowPos * 100}%` }}>
-                            <View className={styles.rangeNowDot} />
-                            <Text className={styles.rangeNowText}>
-                              {t('briefing.weatherNow')} {wNow}°
-                            </Text>
-                          </View>
-                        ) : null}
-                      </View>
-                    </View>
-                  ) : null}
 
                   {/* ③ 要不要带伞：给结论，不沉默。降水概率是依据，跟着一起出现 */}
                   {wUmbrella ? (
@@ -2108,8 +2080,9 @@ function BriefingPage() {
                     </View>
                   ) : null}
 
-                  {/* 穿衣：小人 + 结论 + 因果链。数据不足/档位缺失时整行不渲染（不写废话）。
-                      左侧小人按同一档位换装 —— 文案与形象同源，不会各说一套。 */}
+                  {/* ④ 穿衣一句：小人 + 档位结论。数据不足/档位缺失时整行不渲染（不写废话）。
+                      左侧小人按同一档位换装 —— 文案与形象同源，不会各说一套。
+                      「为什么定这一档」（气温·风→体感→档位）是过程，降到第二层。 */}
                   {wBand && weatherTier && wExplain ? (
                     <View className={styles.weatherDress}>
                       <DressingBuddy tier={weatherTier} />
@@ -2118,25 +2091,128 @@ function BriefingPage() {
                           <Text className={styles.dressLabel}>{t('briefing.weatherDress')}</Text>
                           {wBand}
                         </Text>
-                        {/* 因果链：气温 + 风 → 体感 → 落在哪一档。每一环都是真数据，
-                            不写「感觉偏凉」这种没法核对的理由。
-                            没有体感字段时这一环直接省掉（而不是把气温抄一遍当体感） */}
-                        <Text className={styles.dressChain}>
-                          {wExplain.air != null ? `${t('briefing.weatherAir')} ${wExplain.air}°` : ''}
-                          {wExplain.air != null && wExplain.wind != null ? ' · ' : ''}
-                          {wExplain.wind != null ? `${t('briefing.weatherWind')} ${wExplain.wind}km/h` : ''}
-                          {(wExplain.air != null || wExplain.wind != null) && wExplain.hasFeels ? ' → ' : ''}
-                          {wExplain.hasFeels ? `${t('briefing.weatherFeels')} ${wExplain.feels}°` : ''}
-                          {wExplain.range ? ` → ${wExplain.range} ${t('briefing.dressBand')}` : ''}
-                        </Text>
-                        {wExplain.swing ? (
-                          <Text className={styles.dressNote}>
-                            {t('briefing.dressSwing', { n: wExplain.swing })}
-                          </Text>
-                        ) : null}
                       </View>
                     </View>
                   ) : null}
+
+                  {/* 第二层入口：逐小时走势 + 穿衣依据。默认收起（首屏只留四项结论），
+                      但曲线与因果链**不删** —— 点这一行就在原地展开，再点收起。
+                      整行 44PX 命中区；「展开/收起」+ 箭头同时表达状态，不靠颜色暗示。 */}
+                  {wHasMore ? (
+                    <View
+                      className={styles.weatherFold}
+                      onClick={toggleWeatherFold}
+                      {...pressableProps(
+                        t(weatherOpen ? 'briefing.weatherFoldHide' : 'briefing.weatherFoldShow')
+                      )}
+                    >
+                      <Text className={styles.weatherFoldTitle}>{t('briefing.weatherFoldTitle')}</Text>
+                      <Text className={styles.weatherFoldAction}>
+                        {weatherOpen ? t('briefing.weatherFoldHide') : t('briefing.weatherFoldShow')}
+                        <Text className={styles.weatherFoldArrow}>{weatherOpen ? '▴' : '▾'}</Text>
+                      </Text>
+                    </View>
+                  ) : null}
+
+                  {weatherOpen ? (
+                    <View className={styles.weatherMore}>
+                      {/* 今天怎么变：逐小时曲线。旧缓存/未重新部署的云端没有 hourly，
+                          退回「今日区间条 + 现在的位置」，同样是可比基准，不是孤立数字 */}
+                      {wCurve && wRange ? (
+                        <View className={styles.trend}>
+                          <View className={styles.trendHead}>
+                            <Text className={styles.trendTitle}>{t('briefing.weatherTrend')}</Text>
+                            <Text className={styles.trendAxisLabel}>0 – 24 {t('briefing.weatherHour')}</Text>
+                          </View>
+                          <View className={styles.curveBox}>
+                            <View className={styles.curveInner}>
+                              {wCurve.segs.map((s, i) => (
+                                <View
+                                  key={`s${i}`}
+                                  className={styles.curveSeg}
+                                  style={{
+                                    left: `${s.x}%`,
+                                    top: `${s.y}%`,
+                                    width: `${s.len}%`,
+                                    transform: `rotate(${s.angle}deg)`
+                                  }}
+                                />
+                              ))}
+                              {wCurve.points.map((p) => (
+                                <View
+                                  key={`p${p.h}`}
+                                  className={`${styles.curveDot} ${
+                                    p.h === wHour ? styles.curveDotNow : ''
+                                  }`}
+                                  style={{ left: `${p.x}%`, top: `${p.y}%` }}
+                                />
+                              ))}
+                            </View>
+                          </View>
+                          <View className={styles.trendFoot}>
+                            <Text className={styles.trendFootItem}>
+                              {t('briefing.weatherLow')} {wRange.lo}°
+                              {wRange.loH != null ? ` · ${wRange.loH}:00` : ''}
+                            </Text>
+                            <Text className={styles.trendFootItem}>
+                              {t('briefing.weatherHigh')} {wRange.hi}°
+                              {wRange.hiH != null ? ` · ${wRange.hiH}:00` : ''}
+                            </Text>
+                          </View>
+                        </View>
+                      ) : wRange && wNow != null ? (
+                        <View className={styles.trend}>
+                          <View className={styles.trendHead}>
+                            <Text className={styles.trendTitle}>{t('briefing.weatherTrend')}</Text>
+                            <Text className={styles.trendAxisLabel}>
+                              {t('briefing.weatherLow')} {wRange.lo}° – {t('briefing.weatherHigh')}{' '}
+                              {wRange.hi}°
+                            </Text>
+                          </View>
+                          <View className={styles.rangeBar}>
+                            <View className={styles.rangeTrack} />
+                            {wNowPos != null ? (
+                              <View className={styles.rangeNow} style={{ left: `${wNowPos * 100}%` }}>
+                                <View className={styles.rangeNowDot} />
+                                <Text className={styles.rangeNowText}>
+                                  {t('briefing.weatherNow')} {wNow}°
+                                </Text>
+                              </View>
+                            ) : null}
+                          </View>
+                        </View>
+                      ) : null}
+
+                      {/* 穿衣依据：气温 + 风 → 体感 → 落在哪一档。每一环都是真数据，
+                          不写「感觉偏凉」这种没法核对的理由。
+                          没有体感字段时这一环直接省掉（而不是把气温抄一遍当体感） */}
+                      {wBand && weatherTier && wExplain ? (
+                        <>
+                          <Text className={styles.dressChain}>
+                            <Text className={styles.dressWhyLabel}>
+                              {t('briefing.weatherDressWhy')}
+                            </Text>
+                            {wExplain.air != null ? `${t('briefing.weatherAir')} ${wExplain.air}°` : ''}
+                            {wExplain.air != null && wExplain.wind != null ? ' · ' : ''}
+                            {wExplain.wind != null
+                              ? `${t('briefing.weatherWind')} ${wExplain.wind}km/h`
+                              : ''}
+                            {(wExplain.air != null || wExplain.wind != null) && wExplain.hasFeels
+                              ? ' → '
+                              : ''}
+                            {wExplain.hasFeels ? `${t('briefing.weatherFeels')} ${wExplain.feels}°` : ''}
+                            {wExplain.range ? ` → ${wExplain.range} ${t('briefing.dressBand')}` : ''}
+                          </Text>
+                          {wExplain.swing ? (
+                            <Text className={styles.dressNote}>
+                              {t('briefing.dressSwing', { n: wExplain.swing })}
+                            </Text>
+                          ) : null}
+                        </>
+                      ) : null}
+                    </View>
+                  ) : null}
+
                   {/* 兜底缓存必须自曝身份：隔夜天气和实时天气长得一样，属于静默失败 */}
                   {weather.stale ? (
                     <Text className={styles.weatherStale}>⚠️ {t('briefing.weatherStale')}</Text>

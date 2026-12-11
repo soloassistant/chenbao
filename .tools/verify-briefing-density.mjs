@@ -11,6 +11,8 @@
  *   A3 移动端重复快捷卡与 PRO 角标不许回来
  *   A4 「今天 N 条」必须走同一个 todayTotalCount（两处调用，0 处各算各的）
  *   A5 页尾仍是 compact chips，不是 10 行目录块
+ *   A6 天气卡首屏只留四项结论，曲线/因果链降到折叠第二层（2026-12-10 用户反馈：
+ *      「天气不需要在首屏铺这么长，上面给温度体感降水加穿衣就够」）
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -64,6 +66,41 @@ ok(!brief.includes('{ n: todaySchedule.length }'), 'A4c 不再用「只有日程
 
 /* A5 页尾仍是 compact chips */
 ok(/<FlowNextSteps from='briefing' compact \/>/.test(brief), 'A5 页尾仍是 FlowNextSteps compact');
+
+/* A6 天气卡分层（2026-12-10）：首屏只留四项结论，过程降到第二层。
+ *
+ * 判据按**源码顺序**（stripComments 之后，故只能用代码标记，不能用 JSX 注释）：
+ *   四项结论（温度/体感/降水/穿衣）必须出现在折叠线之前；
+ *   曲线与因果链必须出现在 `weatherOpen ? (` 之后，**且仍然存在**（不是删掉）。
+ * 不量渲染高度：高度由 verify-layout 与截图实测负责，这里只守结构不许回潮。
+ */
+const wAt = (needle) => brief.indexOf(needle);
+const foldAt = wAt('className={styles.weatherFold}');
+const gateAt = wAt('{weatherOpen ? (');
+const curveAt = wAt('styles.curveBox');
+const chainAt = wAt('styles.dressChain');
+const trendAt = wAt("t('briefing.weatherTrend')");
+
+ok(foldAt > 0, 'A6a 有可见的展开控件（weatherFold）');
+ok(gateAt > foldAt, 'A6b 第二层由 weatherOpen 门控，且折叠线在分支之前');
+ok(wAt('styles.weatherTemp') > 0 && wAt('styles.weatherTemp') < foldAt, 'A6c 当前温度在折叠线之上');
+ok(wAt('styles.weatherFeels') > 0 && wAt('styles.weatherFeels') < foldAt, 'A6d 体感在折叠线之上');
+ok(
+  wAt('styles.umbrellaRow') > 0 && wAt('styles.umbrellaRow') < foldAt,
+  'A6e 降水/带伞在折叠线之上'
+);
+ok(
+  wAt('<DressingBuddy') > 0 && wAt('<DressingBuddy') < foldAt,
+  'A6f 穿衣结论在折叠线之上'
+);
+ok(curveAt > gateAt, 'A6g 逐小时曲线在展开分支内（存在，但不占首屏）');
+ok(chainAt > gateAt, 'A6h 穿衣因果链在展开分支内（存在，但不占首屏）');
+ok(trendAt > gateAt, 'A6i 「今天怎么变」标题也在展开分支内');
+ok(
+  /readWeatherFold\(\)/.test(brief) && /writeWeatherFold\(next\)/.test(brief),
+  'A6j 展开态走 weatherFold 记忆（会话级，默认收起）'
+);
+ok(/const wHasMore =/.test(brief), 'A6k 无可展开内容时不渲染死控件（wHasMore 守卫）');
 
 console.log(`\n${fail === 0 ? 'PASS' : 'FAIL'} ${pass} / FAIL ${fail}`);
 process.exit(fail === 0 ? 0 : 1);
