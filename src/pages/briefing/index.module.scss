@@ -1786,6 +1786,9 @@
   }
 }
 
+// 头像圆的直径：字号由它派生（见 .sideUserAvatarText），改尺寸只改这一处。
+$side-user-avatar-size: 64rpx;
+
 .sideUser {
   margin-top: auto;
   display: flex;
@@ -1797,16 +1800,24 @@
 
 .sideUserAvatar {
   @include flex-center;
-  width: 64rpx;
-  height: 64rpx;
+  width: $side-user-avatar-size;
+  height: $side-user-avatar-size;
   flex-shrink: 0;
   border-radius: $radius-round;
   background: $color-bg-hover;
+  // 单字最宽 1em（≈25.6rpx）不会碰到圆边；兜底裁掉任何意外溢出（小于圆半径的圆角裁切不改变观感）
+  overflow: hidden;
 }
 
+/* 2026-12-10：昵称首字与昵称本身必须是同一套字形。
+   改前实测（Windows Chrome / 1280 视口 / rem=20px）：
+     · 首字：14.93px / 600 / 墨迹 13×14px
+     · 昵称：12.8px / 400
+   两者字体栈相同（Taro taro-text-core 的 -apple-system-font…），但 600 被解析成
+   粗体字面、字号又大 1.17 倍 —— 同一昵称的「主」和「主人」看起来像两个人写的。
+   现在字号由圆直径派生（64rpx × 0.40 = 25.6rpx），字重回到 400，与昵称同族同字重。 */
 .sideUserAvatarText {
-  font-size: $font-size-md;
-  font-weight: $font-weight-semibold;
+  @include initial-avatar-glyph($side-user-avatar-size);
   color: $color-text-secondary;
 }
 

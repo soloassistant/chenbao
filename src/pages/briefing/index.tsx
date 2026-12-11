@@ -21,6 +21,7 @@ import BurstBanner from '@/components/BurstBanner';
 import { NAV_MAIN, NAV_MORE, type Item as NavItem } from '@/components/DesktopNav';
 import NavIcon from '@/components/NavIcon';
 import { formatInboxBadge, goInbox, useInboxPending } from '@/utils/inboxEntry';
+import { avatarInitial } from '@/utils/avatarInitial';
 import { recordBriefingArchive } from '@/utils/briefingArchive';
 import { resolveIntelGroups, resolveIntelGroupTitle } from '@/utils/intelGroups';
 import type { IntelSourceRef } from '@/utils/intelGroups';
@@ -1418,7 +1419,7 @@ function BriefingPage() {
         {profile ? (
           <View className={styles.sideUser}>
             <View className={styles.sideUserAvatar}>
-              <Text className={styles.sideUserAvatarText}>{(displayName || '晨').slice(0, 1)}</Text>
+              <Text className={styles.sideUserAvatarText}>{avatarInitial(displayName)}</Text>
             </View>
             <View className={styles.sideUserMeta}>
               {/* ⚠️ 昵称缺失时不能拿「免费档」当名字：下一行本来就写着档位，
