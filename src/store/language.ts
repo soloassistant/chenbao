@@ -1642,7 +1642,7 @@ const zh = {
   'mine.membershipTitle': '会员中心',
   'mine.membershipDesc': '订阅方案、额度与订阅记录',
   'mine.prefsTitle': '偏好设置',
-  'mine.prefsDesc': '称呼、晨报时间、城市、播报语速',
+  'mine.prefsDesc': '称呼、城市、推送、AI 与外观',
   'mine.assistantTitle': 'AI 助理',
   'mine.assistantDesc': '对话、排程、语音与记忆',
   'mine.manageSub': '管理订阅',

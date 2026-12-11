@@ -87,5 +87,15 @@ export default [
     from: "onClick={() => Taro.switchTab({ url: '/pages/learn/index' })}",
     to: 'onClick={() => { /* MUT: 去学习入口被删 */ }}',
     cmd: 'node .tools/verify-flow-links.mjs'
+  },
+  {
+    // 2026-12-10（「我的」页与偏好设置归并）：设置块全部搬进 prefs 后，「我的」页
+    // 只剩这一行门通向设置。把页内跳转删掉 ⇒ 图上的 mine → prefs 变成"画了跳不动"，
+    // 门禁必须红。这条变异守的是「入口真的在页面上」，不是"图上加一条边就算数"。
+    label: '删掉「我的 → 偏好设置」的页内跳转（mine → prefs 断头）',
+    file: 'src/pages/mine/index.tsx',
+    from: "    Taro.navigateTo({ url: '/pages/prefs/index' }).catch((err) => {\n      console.error('[MinePage] open prefs failed:', err);\n    });",
+    to: "    /* MUT: 偏好设置入口的跳转被删 */",
+    cmd: 'node .tools/verify-flow-links.mjs'
   }
 ];

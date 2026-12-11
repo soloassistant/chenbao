@@ -1,17 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Picker, Button, Image, Input, Switch, ScrollView, Textarea } from '@tarojs/components';
-import type { CommonEvent, PickerSelectorProps, PickerTimeProps } from '@tarojs/components';
+import { View, Text, Button, Image, Input, Switch, ScrollView, Textarea } from '@tarojs/components';
 import Taro, { useDidShow } from '@tarojs/taro';
 import classnames from 'classnames';
 import PromptModal from '@/components/PromptModal';
 import DemoDataHint from '@/components/DemoDataHint';
 import SyncConflictHint from '@/components/SyncConflictHint';
 import { useUserStore } from '@/store/user';
-import { brandVars, useThemeStore, useThemeMode, themeModeClass, THEME_PRESETS } from '@/store/theme';
-import type { ThemeMode } from '@/store/theme';
-import { useUiScaleStore, UI_SCALE_PRESETS } from '@/store/uiScale';
-import { useT, useLanguageStore, LANG_OPTIONS } from '@/store/language';
-import type { LangKey } from '@/store/language';
+import { brandVars, useThemeStore, useThemeMode, themeModeClass } from '@/store/theme';
+import { useT, useLanguageStore } from '@/store/language';
 import { apiDeleteAccount, apiApplyPlan, apiSubmitFeedback } from '@/services/api';
 import { signOut, resetPasswordForOld, getSession } from '@/services/cloudAuth';
 import { feedbackListMine, kvClear, purgeMyH5Data, closureTicketInsert, supportTicketInsert, type MyFeedbackRow } from '@/services/cloudDb';
@@ -39,17 +35,9 @@ import { SXM_ENTRY_URL } from '@/config/partners';
 import { fromNow, dayKey } from '@/utils/date';
 import { getActivityLogs } from '@/utils/activityLog';
 import type { ActivityLogItem } from '@/utils/activityLog';
-import { getPersonalization, setPersonalization } from '@/utils/permission';
 import { useEscapeKey } from '@/hooks/useHotkeys';
 import { lockBackgroundScroll } from '@/utils/scrollRestore';
 import { resolveRenewal, shouldRemind } from '@/utils/renewal';
-import { clearMemory, deleteMemory, readMemory, setMemoryEnabled, truncateSummary } from '@/utils/memory';
-import type { MemoryItem, MemoryStore } from '@/utils/memory';
-import { clearBlockRules, listBlockRules, restoreBlockRule } from '@/utils/blocklist';
-import type { BlockDimension, BlockRule } from '@/utils/blocklist';
-import { readPrefs, updatePrefs, isInDnd } from '@/utils/prefs';
-import type { UserPrefs, PushFreq } from '@/utils/prefs';
-import { apiSavePrefs, apiGetPrefs } from '@/services/cloud';
 import {
   listHabits,
   removeHabit,
@@ -78,55 +66,9 @@ const LOGIN_SESSION_DISPLAY_LIMIT = 5;
 /** 危险操作确认按钮统一色值（设计文档第六章 B） */
 const DANGER_COLOR = '#E85D2A';
 
-
-const PREF_TAG_LABEL: Record<string, LangKey> = {
-  '科技': 'mine.prefTech',
-  '效率工具': 'mine.prefProductivity',
-  '财经': 'mine.prefFinance',
-  '健康': 'mine.prefHealth',
-  '科学': 'mine.prefScience',
-  '文化': 'mine.prefCulture',
-  '出行': 'mine.prefTravel',
-  '生活': 'mine.prefLife',
-  'AI': 'mine.prefAi'
-};
-
-const REPLY_STYLE_LABEL: Record<string, LangKey> = {
-  '简洁': 'mine.replyConcise',
-  '均衡': 'mine.replyBalanced',
-  '详细': 'mine.replyDetailed'
-};
-
-const UI_SCALE_LABEL: Record<string, LangKey> = {
-  small: 'mine.uiSizeSmall',
-  standard: 'mine.uiSizeStandard',
-  large: 'mine.uiSizeLarge',
-  xlarge: 'mine.uiSizeXlarge'
-};
-
-
-/** N-03 屏蔽维度文案（来源 / 话题标签，复用热点页同一组 key） */
-const BLOCK_DIMENSION_LABEL: Record<BlockDimension, LangKey> = {
-  source: 'library.blockSource',
-  tag: 'library.blockTag'
-};
-
-/** X3 推送数量三档 */
-const PUSH_FREQ_OPTIONS: Array<{ id: PushFreq; labelKey: LangKey }> = [
-  { id: 'low', labelKey: 'settings.pushFreqLow' },
-  { id: 'mid', labelKey: 'settings.pushFreqMid' },
-  { id: 'high', labelKey: 'settings.pushFreqHigh' }
-];
-
-/** X3 四个推送模块（顺序即展示顺序） */
-const PUSH_MODULES = ['weather', 'events', 'news', 'review'] as const;
-
-const PUSH_MODULE_LABEL: Record<(typeof PUSH_MODULES)[number], LangKey> = {
-  weather: 'settings.moduleWeather',
-  events: 'settings.moduleEvents',
-  news: 'settings.moduleNews',
-  review: 'settings.moduleReview'
-};
+/* 2026-12-10：设置类常量（偏好标签 / 回复风格 / 界面大小 / 屏蔽维度 / 推送三档与模块）
+ * 随对应设置块一起搬到 pages/prefs —— 「我的」页不再渲染任何设置项，只留一行入口。
+ * 搬移不改值、不改键名，见 prefs/index.tsx 头部说明。 */
 
 /**
  * C-04 注销校验词：用户需在确认弹窗内键入该词才能提交。
@@ -195,34 +137,10 @@ const autoClosureTicket = async (): Promise<CloseOutcome> => {
     return { no, ok: false };
   }
 };
-const PREF_TAGS = ['科技', '效率工具', '财经', '健康', '出行', '生活', 'AI', '科学', '文化'];
-const REPLY_STYLES = ['简洁', '均衡', '详细'];
-const CUSTOM_SETTINGS_KEY = 'user-settings';
-
 // 法务文本统一取自 src/data/legal.ts（与首启同意弹窗共用），勿在此重复声明
-// v1.2 起 AI 记忆统一由 src/utils/memory.ts 管理，移除本页原有的 4 条演示 seed（AI_MEMORY_SEED）：
-// 否则三入口（逐条删除 / 清空 / 开关）管不到 seed 数据，会出现「删了又回来」。
+// v1.2 起 AI 记忆统一由 src/utils/memory.ts 管理；三入口（逐条删除 / 清空 / 开关）
+// 已随 AI 个性化设置一起搬到 pages/prefs（2026-12-10）。
 // 已知用户可见变更：老用户升级后原有的 4 条演示记忆不再预置，空态展示「暂无记忆」。
-
-
-interface CustomSettings {
-  replyStyle: string;
-  newsEnabled: boolean;
-  morningReminderEnabled: boolean;
-}
-
-const DEFAULT_CUSTOM: CustomSettings = {
-  replyStyle: '均衡',
-  newsEnabled: true,
-  morningReminderEnabled: true
-};
-
-/** 显示模式三档（跟随系统/浅色/深色） */
-const THEME_MODES: { id: ThemeMode; zh: string; en: string }[] = [
-  { id: 'system', zh: '跟随系统', en: 'System' },
-  { id: 'light', zh: '浅色', en: 'Light' },
-  { id: 'dark', zh: '深色', en: 'Dark' }
-];
 
 /* ---------------- 续费提醒偏好（2026-10-24） ----------------
  * 两个 key 都是**本机偏好**，刻意不进 cloudSync：
@@ -259,27 +177,16 @@ function writeRenewRemindDay(day: string): void {
   }
 }
 
-function loadCustom(): CustomSettings {
-  try {
-    return { ...DEFAULT_CUSTOM, ...(Taro.getStorageSync(CUSTOM_SETTINGS_KEY) || {}) };
-  } catch (err) {
-    return DEFAULT_CUSTOM;
-  }
-}
-
 function MinePage() {
-  const { profile, usage, init, saveSettings } = useUserStore();
-  const { theme, setTheme } = useThemeStore();
-  const { mode, resolved, setMode } = useThemeMode();
-  const { id: scaleId, setScale } = useUiScaleStore();
+  const { profile, usage, init } = useUserStore();
+  const { theme } = useThemeStore();
+  const { resolved } = useThemeMode();
   const t = useT();
-  const { lang, setLang } = useLanguageStore();
+  const { lang } = useLanguageStore();
   const [avatar, setAvatar] = useState('');
   /** 云存储对象键（仅 H5 上传成功后有值）—— 换头像/换 emoji 时据此删旧文件，避免孤儿对象 */
   const [avatarObjectKey, setAvatarObjectKey] = useState('');
   const [logs, setLogs] = useState<ActivityLogItem[]>([]);
-  const [prefs, setPrefs] = useState<string[]>([]);
-  const [custom, setCustom] = useState<CustomSettings>(DEFAULT_CUSTOM);
   const [docView, setDocView] = useState<'terms' | 'privacy' | 'ai' | null>(null);
   /** 注销二次确认弹窗 */
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -294,10 +201,6 @@ function MinePage() {
   const [tkHistory, setTkHistory] = useState<TicketHistoryItem[]>([]);
   /** H5 注销完成页（含自动提单结果）；null = 未注销 */
   const [closeDone, setCloseDone] = useState<CloseOutcome | null>(null);
-  // v1.2 新增：C-03 个性化推荐开关 / V-05 V-07 TTS 偏好 / M-01 M-02 记忆 / N-03 屏蔽清单 / B-01 B-02 订阅
-  const [personalOn, setPersonalOn] = useState(true);
-  const [memory, setMemory] = useState<MemoryStore>({ enabled: true, items: [] });
-  const [blocks, setBlocks] = useState<BlockRule[]>([]);
   // v2.2（2026-10-24）：续费提醒
   // 额度 / 功能记账 / 连续阅读已移入「会员中心」—— 同类信息只在一个地方出现
   const [remindOn, setRemindOn] = useState(true);
@@ -305,12 +208,6 @@ function MinePage() {
   const [habits, setHabits] = useState<Habit[]>([]);
   const [guardRecords, setGuardRecords] = useState<HabitGuardRecord[]>([]);
   const [habitNotices, setHabitNotices] = useState<HabitNotice[]>([]);
-  // 竞品分析本轮：L2 AI 精选 / X3 推送偏好 / X6 周末轻量版 / X11 未成年人模式（mb-prefs 统一契约）
-  const [appPrefs, setAppPrefs] = useState<UserPrefs>(() => readPrefs());
-  const [dndActive, setDndActive] = useState(false);
-  /** X11 家长密码弹层：set = 首次开启设置密码；verify = 关闭前校验 */
-  const [pinOverlay, setPinOverlay] = useState<null | { mode: 'set' | 'verify' }>(null);
-  const [pinInput, setPinInput] = useState('');
   /* 「最近登录」（2026-11-29 新增）：异地 / 新设备 登录的告知链路。
    * 此前全仓没有任何实现 ⇒ 用户在别的设备上登过号，事后无从查证。
    * 诚实性：sessionsDegraded=true 表示**取不到**（不是「只有本机登录过」）——
@@ -407,16 +304,11 @@ function MinePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // profile 就绪后回填设置项 + 读取本地自定义设置 / 个性化开关 / TTS 偏好 / 记忆 / 屏蔽清单 / 锁价与站内信
+  // profile 就绪后回填习惯守护与站内信（设置类状态已搬到 pages/prefs，本页不再持有）
   useEffect(() => {
-    setCustom(loadCustom());
-    setPersonalOn(getPersonalization());
-    setMemory(readMemory());
-    setBlocks(listBlockRules());
     setHabits(listHabits());
     setGuardRecords(listRestorableRecords());
     setHabitNotices(listHabitNotices());
-    setAppPrefs(readPrefs());
   }, [profile]);
 
 
@@ -424,13 +316,9 @@ function MinePage() {
   // 每次切回「我的」页刷新近期动态（最新 3 条）+ 可能被其他页面改动过的共享状态
   useDidShow(() => {
     setLogs(getActivityLogs().slice(0, 3));
-    setMemory(readMemory());
-    setBlocks(listBlockRules());
-    setPersonalOn(getPersonalization());
     setHabits(listHabits());
     setGuardRecords(listRestorableRecords());
     setHabitNotices(listHabitNotices());
-    setAppPrefs(readPrefs());
     // 续费提醒开关在「会员中心」页改，回到本页要重读 —— 否则本页的到期提示会按旧开关走
     setRemindOn(readRenewRemindPref());
     // 最近登录：每次切回「我的」页重拉一次（登录记录是**跨设备**的事实，
@@ -471,58 +359,15 @@ function MinePage() {
   }, [renewal, remindOn, t]);
 
 
-  // 偏好变化（或重新回到本页）后重算免打扰状态，辅助说明用
-  useEffect(() => {
-    setDndActive(isInDnd());
-  }, [appPrefs]);
-
-  /* ---------------- X3 偏好云上报（仅 weapp；失败静默，不影响本机写入） ---------------- */
-  const prefsReportTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /* ---------------- 支付对账兜底定时器（2026-12-10：偏好上报那支已随设置搬到 prefs） ---------------- */
   /** 支付成功后的对账兜底定时器（1800ms）；卸载时清理，避免卸载后 setState + 重复查单 */
   const payReconcileTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // 卸载清理：偏好上报防抖 + 支付对账两个定时器都必须取消。
-  // 原实现只清了 undoTimers（library 页同款），这两个漏了 —— 快速切走时会触发
-  // 一次无谓的云函数调用 / 卸载后 setState（2026-10-24 审计）。
   useEffect(
     () => () => {
-      if (prefsReportTimerRef.current) clearTimeout(prefsReportTimerRef.current);
       if (payReconcileTimerRef.current) clearTimeout(payReconcileTimerRef.current);
     },
     []
   );
-  /** 设置变更后的 1s 防抖上报：连续切换只上报最后一次 */
-  const queuePrefsReport = (next: UserPrefs) => {
-    if (!isWeapp) return;
-    if (prefsReportTimerRef.current) clearTimeout(prefsReportTimerRef.current);
-    prefsReportTimerRef.current = setTimeout(() => {
-      prefsReportTimerRef.current = null;
-      // apiSavePrefs 内部已 catch 返回 false，此处再兜一层确保不外抛
-      apiSavePrefs(next).catch(() => {});
-    }, 1000);
-  };
-  /** 统一偏好提交入口：本机落盘 + 触发防抖云上报 */
-  const commitPrefs = (patch: Partial<UserPrefs>): UserPrefs => {
-    const next = updatePrefs(patch);
-    setAppPrefs(next);
-    queuePrefsReport(next);
-    return next;
-  };
-  // 启动时拉云端偏好合并（仅 weapp，页面首载一次）。
-  // 合并取舍：UserPrefs 没有可靠的「更新时间」字段可判本地/云端谁更新（云端 updatedAt 与本机时钟不可比），
-  // 二选一采用「云端存在即覆盖本地」——云端值是本端最后一次成功上报的快照，单设备场景与本地一致；
-  // 换机/重装场景以云端为准可让偏好跟随账号，代价是本机清数据后的新改动可能被云端旧值盖回。
-  useEffect(() => {
-    if (!isWeapp) return;
-    apiGetPrefs()
-      .then((cloudPrefs) => {
-        if (!cloudPrefs) return;
-        setAppPrefs(updatePrefs(cloudPrefs));
-      })
-      .catch(() => {
-        /* 静默：apiGetPrefs 内部已吞异常并记录、失败返回 null（services/cloud.ts:240），
-           拉不到云端偏好就沿用本地值，属预期降级，不打扰用户 */
-      });
-  }, []);
 
   // 恢复头像。三种取值来源（2026-10-26 接云存储后）：
   //   · `cloud:<对象键>` —— H5 上传到 WorkBuddy 云存储的头像（跨设备可用）：要换签名 URL 才能显示
@@ -707,101 +552,8 @@ function MinePage() {
 
   /** 立即订阅：自动识别三端通道 → 下单 → 拉起支付 */
 
-  // ===== 设置项处理（自独立设置页合并而来） =====
-  const memorySummary = useMemo(() => t('mine.memoryCount', { n: memory.items.length }), [memory, t]);
-
-  /** P1-E 记忆溯源次行文案：chat 来源显示「时间 · 来自「短语」」，seed 显示「时间 · 初始化内置」，旧数据缺字段兜底「—」 */
-  const memoryItemMeta = (item: MemoryItem): string => {
-    const date = item.createdAt ? fromNow(item.createdAt) : '';
-    const snippet = item.sourceSnippet ? item.sourceSnippet : '';
-    if (!date && !snippet) return '—';
-    if (item.source === 'seed' || !snippet) {
-      return t('mine.memoryMetaSeed', { date: date || '—' });
-    }
-    return t('mine.memoryMetaChat', { date, snippet });
-  };
-
-  const persistCustom = (patch: Partial<CustomSettings>) => {
-    const next = { ...custom, ...patch };
-    setCustom(next);
-    try {
-      Taro.setStorageSync(CUSTOM_SETTINGS_KEY, next);
-    } catch (err) {
-      console.error('[MinePage] persist custom failed:', err);
-    }
-  };
-
-
-  const handleTogglePref = (tag: string) => {
-    if (prefs.includes(tag)) {
-      const next = prefs.filter((p) => p !== tag);
-      setPrefs(next);
-      saveSettings({ preferences: next });
-      return;
-    }
-    // 截断要让人知道：老写法 `[...prefs, tag].slice(0, 5)` 静默丢掉溢出的标签，
-    // 用户点了没反应，以为选上了。最多 5 个是产品口径，但「选不了」必须说出来。
-    if (prefs.length >= 5) {
-      Taro.showToast({ title: t('mine.prefMax'), icon: 'none' });
-      return;
-    }
-    const next = [...prefs, tag];
-    setPrefs(next);
-    saveSettings({ preferences: next });
-  };
-
-  const handleReplyStyle = (e: CommonEvent<PickerSelectorProps.ChangeEventDetail>) => {
-    const idx = Number(e.detail.value);
-    persistCustom({ replyStyle: REPLY_STYLES[idx] || '均衡' });
-  };
-
-  /* ---------------- C-03 个性化推荐开关 ---------------- */
-  const handleTogglePersonal = (on: boolean) => {
-    setPersonalOn(on);
-    setPersonalization(on);
-    if (!on) {
-      Taro.showToast({ title: t('library.personalOffToast'), icon: 'none' });
-    }
-  };
-
-
-  /* ---------------- M-01 / M-02 记忆管理三入口 ---------------- */
-  const handleToggleMemory = (on: boolean) => {
-    setMemoryEnabled(on);
-    setMemory(readMemory());
-  };
-
-  /** ② 逐条删除（二次确认） */
-  const handleDeleteMemoryItem = (item: MemoryItem) => {
-    Taro.showModal({
-      title: t('mine.memoryDeleteTitle'),
-      content: t('mine.memoryDeleteBody', { text: truncateSummary(item.content) }),
-      cancelText: t('cancel'),
-      confirmText: t('mine.memoryItemDelete'),
-      confirmColor: DANGER_COLOR,
-      success: (res) => {
-        if (!res.confirm) return;
-        deleteMemory(item.id);
-        setMemory(readMemory());
-      }
-    });
-  };
-
-  /** ③ 清空全部记忆（二次确认，明示条数与不可恢复） */
-  const handleClearMemory = () => {
-    Taro.showModal({
-      title: t('mine.memoryClearTitle'),
-      content: t('mine.memoryClearBody', { n: memory.items.length }),
-      cancelText: t('cancel'),
-      confirmText: t('mine.memoryClearConfirm'),
-      confirmColor: DANGER_COLOR,
-      success: (res) => {
-        if (!res.confirm) return;
-        clearMemory();
-        setMemory(readMemory());
-      }
-    });
-  };
+  /* 2026-12-10：偏好标签 / 回复风格 / 个性化推荐 / AI 记忆 / 屏蔽清单的处理函数
+   * 已随对应设置块搬到 pages/prefs（逻辑逐字搬移，未改默认值与键名）。 */
 
   /* ---------------- v2.1 习惯守护：列表 / 开关 / 还原 / 站内信 ---------------- */
   /** 未读习惯站内信（仅展示未读，与价格通知同构） */
@@ -870,119 +622,8 @@ function MinePage() {
     setHabitNotices(listHabitNotices());
   };
 
-  /* ---------------- N-03 资讯偏好（屏蔽清单管理） ---------------- */
-  const handleRestoreBlock = (rule: BlockRule) => {
-    setBlocks(restoreBlockRule(rule.id));
-  };
-
-  const handleClearBlocks = () => {
-    Taro.showModal({
-      title: t('library.blockClear'),
-      content: t('library.blockClearConfirm'),
-      cancelText: t('cancel'),
-      confirmText: t('library.blockClear'),
-      confirmColor: DANGER_COLOR,
-      success: (res) => {
-        if (!res.confirm) return;
-        clearBlockRules();
-        setBlocks(listBlockRules());
-      }
-    });
-  };
-
-  /* ---------------- L2 AI 精选开关（与资讯页共享 mb-prefs，实时生效） ---------------- */
-  const handleToggleAiFilter = (on: boolean) => {
-    commitPrefs({ aiFilterEnabled: on });
-  };
-
-  /* ---------------- X3 推送偏好 ---------------- */
-  const handlePickPushFreq = (freq: PushFreq) => {
-    commitPrefs({ pushFreq: freq });
-  };
-
-  const handlePickDndStart = (e: CommonEvent<PickerTimeProps.ChangeEventDetail>) => {
-    commitPrefs({ dndStart: e.detail.value });
-  };
-
-  const handlePickDndEnd = (e: CommonEvent<PickerTimeProps.ChangeEventDetail>) => {
-    commitPrefs({ dndEnd: e.detail.value });
-  };
-
-  const handleToggleModule = (key: (typeof PUSH_MODULES)[number], on: boolean) => {
-    commitPrefs({ modules: { ...appPrefs.modules, [key]: on } });
-  };
-
-  /* ---------------- X11 未成年人模式（家长控制，辅助性质非安全凭据） ---------------- */
-  const closePinOverlay = () => {
-    setPinOverlay(null);
-    setPinInput('');
-  };
-
-  /** 开启：未设密码先走设置弹层（弹层内数字键盘 Input）；已设密码直接开启。关闭：必须先校验密码 */
-  const handleToggleMinorMode = (on: boolean) => {
-    if (on) {
-      if (appPrefs.parentPin) {
-        commitPrefs({ minorMode: true });
-      } else {
-        setPinInput('');
-        setPinOverlay({ mode: 'set' });
-      }
-    } else {
-      setPinInput('');
-      setPinOverlay({ mode: 'verify' });
-    }
-  };
-
-  const handlePinSubmit = () => {
-    const overlay = pinOverlay;
-    if (!overlay) return;
-    const pin = pinInput.trim();
-    if (!/^\d{4}$/.test(pin)) {
-      Taro.showToast({ title: t('mine.need4Digit'), icon: 'none' });
-      return;
-    }
-    if (overlay.mode === 'set') {
-      // parentPin 仅用于家长控制的辅助校验，非安全凭据（本机存储可被清除）
-      commitPrefs({ parentPin: pin, minorMode: true });
-      Taro.showToast({ title: t('settings.parentPinSet'), icon: 'success' });
-      closePinOverlay();
-    } else {
-      if (pin !== appPrefs.parentPin) {
-        Taro.showToast({ title: t('mine.pinWrong'), icon: 'none' });
-        setPinInput('');
-        return;
-      }
-      commitPrefs({ minorMode: false });
-      Taro.showToast({ title: t('mine.minorExited'), icon: 'none' });
-      closePinOverlay();
-    }
-  };
-
-  /** 密码遗忘：重置入口，双重确认并诚实提示控制为辅助性质 */
-  const handleResetParentPin = () => {
-    Taro.showModal({
-      title: t('settings.pinReset'),
-      content: t('settings.pinResetConfirm'),
-      cancelText: t('cancel'),
-        confirmText: t('mine.continue'),
-        confirmColor: DANGER_COLOR,
-        success: (res) => {
-          if (!res.confirm) return;
-          Taro.showModal({
-            title: t('mine.pinResetAgain'),
-            content: t('mine.pinResetBody'),
-            cancelText: t('cancel'),
-            confirmText: t('mine.pinResetConfirm'),
-          confirmColor: DANGER_COLOR,
-          success: (res2) => {
-            if (!res2.confirm) return;
-            commitPrefs({ parentPin: '', minorMode: false });
-            Taro.showToast({ title: t('mine.pinReset'), icon: 'none' });
-          }
-        });
-      }
-    });
-  };
+  /* 2026-12-10：屏蔽清单 / AI 精选 / 推送偏好 / 未成年人模式（含家长密码弹层）的处理函数
+   * 已随对应设置块搬到 pages/prefs（逻辑逐字搬移，未改键名与默认值）。 */
 
   const handleOpenPrivacyManage = () => {
     const openPrivacyContract = (Taro as unknown as { openPrivacyContract?: (opt?: Record<string, unknown>) => Promise<unknown> })
@@ -1079,8 +720,6 @@ function MinePage() {
   /** 我的页分区折叠（2026-10-25 瘦身）：低频区默认收起，主路径（个人卡/宫格/订阅/通用设置）常开。
    *  折叠只是视觉收纳 —— 各区块的原 JSX 原样保留在折叠体里，门禁断言的源码模式不受影响。 */
   const [foldUsage, setFoldUsage] = useState(false);
-  const [foldAi, setFoldAi] = useState(false);
-  const [foldPush, setFoldPush] = useState(false);
   const [foldAccount, setFoldAccount] = useState(false);
   const [pwdOpen, setPwdOpen] = useState(false);
   const [oldPwd, setOldPwd] = useState('');
@@ -1431,7 +1070,6 @@ function MinePage() {
    * 关闭动作与「点遮罩」完全一致（同一批 closeXxx），语义不分裂。
    */
   useEscapeKey(() => setDocView(null), docView !== null);
-  useEscapeKey(() => closePinOverlay(), pinOverlay !== null);
   useEscapeKey(() => closeFeedback(), fbOpen);
   useEscapeKey(() => {
     if (!tk || tk.sending) return;
@@ -1445,7 +1083,7 @@ function MinePage() {
    * 任一弹层开着就锁，全部关掉才恢复（lockBackgroundScroll 内部按层数计）。
    */
   const anyDialogOpen =
-    docView !== null || pinOverlay !== null || fbOpen || tk !== null || closeDone !== null || pwdOpen;
+    docView !== null || fbOpen || tk !== null || closeDone !== null || pwdOpen;
   useEffect(() => {
     if (!anyDialogOpen) return;
     return lockBackgroundScroll();
@@ -1697,10 +1335,13 @@ function MinePage() {
         </View>
       ) : null}
 
-      {/* ===== 偏好设置入口（2026-10-26）=====
-          原 366px 通用设置卡（称呼 / 推送时间 / 提醒 / 城市 / 语速 / 音色，共 6 行）
-          已整体移入 pages/prefs。这里只留一行门 —— 但门必须显眼，
-          因为「改推送时间」是真实高频动作，不能让它变成需要探索的功能。 */}
+      {/* ===== 偏好设置入口（2026-10-26 建立；2026-12-10 成为本页唯一入口）=====
+          2026-10-26：原 366px 通用设置卡（称呼 / 推送时间 / 提醒 / 城市 / 语速 / 音色，共 6 行）
+          先移入 pages/prefs，本页留一行门。
+          2026-12-10：推送偏好 / 未成年人模式 / AI 个性化 / 外观**也搬走了** ——
+          此前本页既有设置项又有设置入口，等于一件事两个入口。现在这里只有门：
+          「我的」回答「我是谁、我买了什么、我能去哪」，改设置统一进 pages/prefs。
+          门必须显眼（放在设置分组第一张卡），因为「改推送时间」是真实高频动作。 */}
       <View className={styles.card} onClick={handleOpenPrefs}>
         <View className={styles.row}>
           <Text className={styles.rowLabel}>{t('mine.prefsTitle')}</Text>
@@ -1711,350 +1352,10 @@ function MinePage() {
         </View>
       </View>
 
-      {/* AI 个性化与外观（2026-10-25 折叠）：低频调整 */}
-      <View className={styles.foldHeadCard} onClick={() => setFoldAi(!foldAi)}>
-        <Text className={styles.foldIcon}>🤖</Text>
-        <Text className={styles.foldTitle}>{t('mine.settingAi')}</Text>
-        <Text className={styles.foldCaret}>{foldAi ? '▾' : '›'}</Text>
-      </View>
-      {foldAi ? (
-        <>
-      <View className={styles.card}>
-        <Text className={styles.cardTitle}>{t('mine.settingAi')}</Text>
-        <View className={styles.row}>
-          <Text className={styles.rowLabel}>{t('mine.prefTags')}</Text>
-          <Text className={styles.valueHint}>{t('mine.prefMax')}</Text>
-        </View>
-        <View className={styles.tagList}>
-          {PREF_TAGS.map((tag) => (
-            <View
-              key={tag}
-              className={classnames(styles.tag, prefs.includes(tag) && styles.tagActive)}
-              onClick={() => handleTogglePref(tag)}
-            >
-              <Text className={classnames(styles.tagText, prefs.includes(tag) && styles.tagTextActive)}>
-                {t(PREF_TAG_LABEL[tag] || '')}
-              </Text>
-            </View>
-          ))}
-        </View>
-        <Picker
-          mode='selector'
-          range={REPLY_STYLES.map((s) => t(REPLY_STYLE_LABEL[s]))}
-          value={REPLY_STYLES.indexOf(custom.replyStyle)}
-          onChange={handleReplyStyle}
-        >
-          {renderRow(
-            t('mine.replyStyle'),
-            <>
-              <Text className={styles.valueText}>{t(REPLY_STYLE_LABEL[custom.replyStyle] || '')}</Text>
-              <Text className={styles.arrow}>›</Text>
-            </>
-          )}
-        </Picker>
+      {/* 2026-12-10：外观（主题色 / 显示模式 / 界面大小 / 语言）随设置一起搬入 pages/prefs。 */}
 
-        {/* ===== M-01 / M-02 记忆管理三入口 ===== */}
-        <View className={styles.memoryBlock}>
-          <View className={styles.row}>
-            <Text className={styles.rowLabel}>{t('mine.aiMemory')}</Text>
-            <Text className={styles.valueText}>{memorySummary}</Text>
-          </View>
-          {/* M-01 说明条：常驻，明示「开关 ≠ 删除」 */}
-          <View className={styles.noticeBar}>
-            <Text className={styles.noticeBarText}>{t('mine.memoryNotice')}</Text>
-          </View>
-          {/* ③ 全局开关：关闭后 AI 不再读写，已有条目保留 */}
-          <View className={styles.row}>
-            <View className={styles.rowMain}>
-              <Text className={styles.rowLabel}>{t('mine.memorySwitch')}</Text>
-              <Text className={styles.valueHint}>{t('mine.memorySwitchHint')}</Text>
-            </View>
-            <Switch
-              checked={memory.enabled}
-              color={theme.color}
-              onChange={(e) => handleToggleMemory(e.detail.value)}
-            />
-          </View>
-          {/* ① 逐条删除：每条右侧红色文字按钮（与开关间距 ≥12px，见 scss .memoryList） */}
-          {memory.items.length > 0 ? (
-            <View className={styles.memoryList}>
-              {memory.items.map((item) => (
-                <View className={styles.memoryItem} key={item.id}>
-                  <View className={styles.memoryMain}>
-                    <Text className={styles.memoryText}>{item.content}</Text>
-                    {/* P1-E 溯源次行：时间 + 来源短语；旧数据缺字段时兜底「—」 */}
-                    <Text className={styles.memoryMeta}>
-                      {memoryItemMeta(item)}
-                    </Text>
-                  </View>
-                  <Text className={styles.memoryDelete} onClick={() => handleDeleteMemoryItem(item)}>
-                    {t('mine.memoryItemDelete')}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          ) : (
-            <Text className={styles.memoryEmpty}>{t('mine.memoryEmpty')}</Text>
-          )}
-          {/* ② 清空全部记忆 */}
-          <View className={styles.memoryActions}>
-            <Text className={styles.dangerText} onClick={handleClearMemory}>
-              {t('mine.memoryClearTitle')}
-            </Text>
-          </View>
-          {/* L4 记忆隐私声明：合规要求逐字展示键值，纯声明不可交互 */}
-          <Text className={styles.memoryPrivacy}>
-            {process.env.TARO_ENV === 'weapp' ? t('settings.memoryPrivacyWeapp') : t('settings.memoryPrivacy')}
-          </Text>
-        </View>
-        {renderRow(
-          t('mine.hotNews'),
-          <Switch
-            checked={custom.newsEnabled}
-            color={theme.color}
-            onChange={(e) => persistCustom({ newsEnabled: e.detail.value })}
-          />
-        )}
-        {/* C-03 个性化推荐开关（与热点页右上角入口共享 mb_personalization） */}
-        <View className={styles.row}>
-          <View className={styles.rowMain}>
-            <Text className={styles.rowLabel}>{t('mine.personalLabel')}</Text>
-            <Text className={styles.valueHint}>{t('mine.personalHint')}</Text>
-          </View>
-          <Switch checked={personalOn} color={theme.color} onChange={(e) => handleTogglePersonal(e.detail.value)} />
-        </View>
-        {/* L2 AI 精选开关：与资讯页共享 mb-prefs，变更即时落盘实时生效 */}
-        <View className={styles.row}>
-          <View className={styles.rowMain}>
-            <Text className={styles.rowLabel}>{t('settings.aiFilter')}</Text>
-            <Text className={styles.valueHint}>{t('settings.aiFilterDesc')}</Text>
-          </View>
-          <Switch
-            checked={appPrefs.aiFilterEnabled}
-            color={theme.color}
-            onChange={(e) => handleToggleAiFilter(e.detail.value)}
-          />
-        </View>
-        {/* N-03 资讯偏好：已屏蔽的来源 / 标签，逐条可恢复 */}
-        <View className={styles.subSection}>
-          <Text className={styles.subSectionTitle}>{t('library.blockSection')}</Text>
-          {blocks.map((rule) => (
-            <View className={styles.blockItem} key={rule.id}>
-              <Text className={styles.blockDim}>{t(BLOCK_DIMENSION_LABEL[rule.dimension])}</Text>
-              <Text className={styles.blockValue}>{rule.value}</Text>
-              <Text className={styles.linkText} onClick={() => handleRestoreBlock(rule)}>
-                {t('library.blockRestore')}
-              </Text>
-            </View>
-          ))}
-          {/* 空态：屏蔽清单为空时给出占位文案，避免整块空白被误认为加载失败 */}
-          {blocks.length === 0 ? (
-            <Text className={styles.valueHint}>{t('mine.blockEmpty')}</Text>
-          ) : null}
-          {blocks.length > 0 ? (
-            <View className={styles.memoryActions}>
-              <Text className={styles.dangerText} onClick={handleClearBlocks}>
-                {t('library.blockClear')}
-              </Text>
-            </View>
-          ) : null}
-        </View>
-      </View>
-
-        </>
-      ) : null}
-
-      <View className={styles.card}>
-        <Text className={styles.cardTitle}>{t('mine.settingAppearance')}</Text>
-        <View className={styles.row}>
-          <Text className={styles.rowLabel}>{t('mine.uiColor')}</Text>
-          <View className={styles.swatchList}>
-            {THEME_PRESETS.map((preset) => (
-              <View
-                key={preset.id}
-                className={classnames(styles.swatch, theme.id === preset.id && styles.swatchActive)}
-                style={{ background: preset.color }}
-                onClick={() => setTheme(preset.id)}
-                {...pressableProps(`${t('mine.uiColor')}：${preset.name}`)}
-              >
-                {theme.id === preset.id ? <Text className={styles.swatchCheck}>✓</Text> : null}
-              </View>
-            ))}
-          </View>
-        </View>
-        {/* 显示模式：跟随系统 / 浅色 / 深色（默认跟随系统） */}
-        <View className={styles.row}>
-          <Text className={styles.rowLabel}>{lang === 'en' ? 'Appearance mode' : '显示模式'}</Text>
-          <View className={styles.scaleList}>
-            {THEME_MODES.map((item) => (
-              <View
-                key={item.id}
-                className={classnames(styles.scaleChip, mode === item.id && styles.scaleChipActive)}
-                onClick={() => setMode(item.id)}
-              >
-                <Text className={classnames(styles.scaleText, mode === item.id && styles.scaleTextActive)}>
-                  {lang === 'en' ? item.en : item.zh}
-                </Text>
-              </View>
-            ))}
-          </View>
-        </View>
-        {/* 界面大小：H5 端通过 --ui-scale 调节 rem 基准，即时生效（weapp 端 rpx 字号暂不支持全局缩放） */}
-        {isH5 ? (
-          <View className={styles.row}>
-            <Text className={styles.rowLabel}>{t('mine.uiSize')}</Text>
-            <View className={styles.scaleList}>
-              {UI_SCALE_PRESETS.map((p) => (
-                <View
-                  key={p.id}
-                  className={classnames(styles.scaleChip, scaleId === p.id && styles.scaleChipActive)}
-                  onClick={() => setScale(p.id)}
-                >
-                  <Text className={classnames(styles.scaleText, scaleId === p.id && styles.scaleTextActive)}>
-                    {t(UI_SCALE_LABEL[p.id])}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          </View>
-        ) : null}
-        {/* 语言切换：中 / EN，全局即时生效 */}
-        <View className={styles.row}>
-          <Text className={styles.rowLabel}>{t('mine.uiLang')}</Text>
-          <View className={styles.scaleList}>
-            {LANG_OPTIONS.map((opt) => (
-              <View
-                key={opt.id}
-                className={classnames(styles.scaleChip, lang === opt.id && styles.scaleChipActive)}
-                onClick={() => setLang(opt.id)}
-              >
-                <Text className={classnames(styles.scaleText, lang === opt.id && styles.scaleTextActive)}>
-                  {opt.label}
-                </Text>
-              </View>
-            ))}
-          </View>
-        </View>
-      </View>
-
-      {/* 推送偏好（2026-10-25 折叠）：低频调整 */}
-      <View className={styles.foldHeadCard} onClick={() => setFoldPush(!foldPush)}>
-        <Text className={styles.foldIcon}>🔔</Text>
-        <Text className={styles.foldTitle}>{t('settings.push')}</Text>
-        <Text className={styles.foldCaret}>{foldPush ? '▾' : '›'}</Text>
-      </View>
-      {foldPush ? (
-        <>
-      {/* ===== 竞品分析 X3 / X6：推送偏好（数量三档 / 免打扰 / 模块开关 / 周末设置） ===== */}
-      <View className={styles.card}>
-        <Text className={styles.cardTitle}>{t('settings.push')}</Text>
-        {/* 2026-10-26 诚实性：本卡片全部偏好（数量三档/免打扰/模块开关/周末免打扰）都作用于
-            **消息推送**，而当前版本没有推送通道（订阅消息模板 id 仍是占位、模板未申请）。
-            不标注会让人以为「设置了免打扰就真不会被吵」——实际这些开关暂不产生任何行为。
-            推送落地后删掉这一行即可（连带门禁断言一起删）。 */}
-        <Text className={styles.pushNote}>{t('settings.pushNote')}</Text>
-        {/* ① 推送数量三档 */}
-        <View className={styles.row}>
-          <Text className={styles.rowLabel}>{t('settings.pushFreq')}</Text>
-          <View className={styles.scaleList}>
-            {PUSH_FREQ_OPTIONS.map((opt) => (
-              <View
-                key={opt.id}
-                className={classnames(styles.scaleChip, appPrefs.pushFreq === opt.id && styles.scaleChipActive)}
-                onClick={() => handlePickPushFreq(opt.id)}
-              >
-                <Text
-                  className={classnames(styles.scaleText, appPrefs.pushFreq === opt.id && styles.scaleTextActive)}
-                >
-                  {t(opt.labelKey)}
-                </Text>
-              </View>
-            ))}
-          </View>
-        </View>
-        {/* ② 免打扰时段：起 / 止两个 time picker（跨零点由 isInDnd 处理） */}
-        <View className={styles.row}>
-          <View className={styles.rowMain}>
-            <Text className={styles.rowLabel}>{t('settings.dnd')}</Text>
-            {dndActive ? <Text className={styles.valueHint}>{t('settings.dndActive')}</Text> : null}
-          </View>
-          <View className={styles.scaleList}>
-            <Picker mode='time' value={appPrefs.dndStart} onChange={handlePickDndStart}>
-              <View className={styles.scaleChip}>
-                <Text className={styles.scaleText}>{appPrefs.dndStart}</Text>
-              </View>
-            </Picker>
-            <Text className={styles.dndSep}>–</Text>
-            <Picker mode='time' value={appPrefs.dndEnd} onChange={handlePickDndEnd}>
-              <View className={styles.scaleChip}>
-                <Text className={styles.scaleText}>{appPrefs.dndEnd}</Text>
-              </View>
-            </Picker>
-          </View>
-        </View>
-        {/* ③ 四个模块开关 */}
-        {PUSH_MODULES.map((key) => (
-          <View className={styles.row} key={key}>
-            <Text className={styles.rowLabel}>{t(PUSH_MODULE_LABEL[key])}</Text>
-            <Switch
-              checked={appPrefs.modules[key]}
-              color={theme.color}
-              onChange={(e) => handleToggleModule(key, e.detail.value)}
-            />
-          </View>
-        ))}
-        {/* ④ 周末免打扰 */}
-        <View className={styles.row}>
-          <Text className={styles.rowLabel}>{t('settings.weekendQuiet')}</Text>
-          <Switch
-            checked={appPrefs.weekendQuiet}
-            color={theme.color}
-            onChange={(e) => commitPrefs({ weekendQuiet: e.detail.value })}
-          />
-        </View>
-        {/* X6 周末轻量版 */}
-        <View className={styles.row}>
-          <View className={styles.rowMain}>
-            <Text className={styles.rowLabel}>{t('settings.weekendEdition')}</Text>
-            <Text className={styles.valueHint}>{t('settings.weekendEditionDesc')}</Text>
-          </View>
-          <Switch
-            checked={appPrefs.weekendEdition}
-            color={theme.color}
-            onChange={(e) => commitPrefs({ weekendEdition: e.detail.value })}
-          />
-        </View>
-      </View>
-
-      {/* ===== 竞品分析 X11：未成年人模式（设置侧，家长控制为辅助性质非安全凭据） ===== */}
-      <View className={styles.card}>
-        <Text className={styles.cardTitle}>{t('settings.minorMode')}</Text>
-        <View className={styles.row}>
-          <View className={styles.rowMain}>
-            <Text className={styles.rowLabel}>{t('settings.minorMode')}</Text>
-            <Text className={styles.valueHint}>{t('settings.minorModeDesc')}</Text>
-          </View>
-          <Switch
-            checked={appPrefs.minorMode}
-            color={theme.color}
-            onChange={(e) => handleToggleMinorMode(e.detail.value)}
-          />
-        </View>
-        <View className={styles.row}>
-          <Text className={styles.rowLabel}>{t('settings.parentPin')}</Text>
-            <Text className={styles.valueText}>{appPrefs.parentPin ? t('settings.parentPinSet') : t('settings.parentPinNotSet')}</Text>
-        </View>
-        {appPrefs.parentPin ? (
-          <View className={styles.memoryActions}>
-            <Text className={styles.dangerText} onClick={handleResetParentPin}>
-              {t('settings.pinReset')}
-            </Text>
-          </View>
-        ) : null}
-      </View>
-
-        </>
-      ) : null}
+      {/* 2026-12-10：推送偏好（数量三档 / 免打扰 / 模块开关 / 周末设置）与未成年人模式
+          （含家长密码弹层）随设置一起搬入 pages/prefs。 */}
 
       {/* 账号与合规（F18 提审硬门槛；2026-10-25 折叠：法务文档与注销属极低频动作） */}
       <View className={styles.foldHeadCard} onClick={() => setFoldAccount(!foldAccount)}>
@@ -2275,36 +1576,7 @@ function MinePage() {
         </View>
       ) : null}
 
-      {/* X11 家长密码弹层：数字键盘 Input，双端一致（showModal editable 在 H5 兼容性不可靠） */}
-      {pinOverlay ? (
-        <View className={styles.docMask} onClick={closePinOverlay}>
-          <View className={styles.docPanel} onClick={(e) => e.stopPropagation()}>
-            <Text className={styles.docTitle}>
-              {pinOverlay.mode === 'set' ? t('settings.pinSetTitle') : t('settings.pinVerifyTitle')}
-            </Text>
-            <Text className={styles.pinHint}>
-                {pinOverlay.mode === 'set' ? t('mine.pinSetupHint') : t('mine.pinEnterHint')}
-              </Text>
-              <Input
-                className={styles.pinInput}
-                type='number'
-                password
-                maxlength={4}
-                value={pinInput}
-                placeholder={t('mine.pinPlaceholder')}
-                onInput={(e) => setPinInput(e.detail.value)}
-              />
-            <View className={styles.pinActions}>
-              <Button className={styles.pinCancel} onClick={closePinOverlay}>
-                {t('cancel')}
-              </Button>
-              <Button className={styles.docClose} onClick={handlePinSubmit}>
-                {t('mine.savePassword')}
-              </Button>
-            </View>
-          </View>
-        </View>
-      ) : null}
+      {/* 2026-12-10：家长密码弹层随未成年人模式搬入 pages/prefs。 */}
 
       {/* 意见反馈弹层（2026-10-24）：类型四选 + 描述 + 可选联系方式。
           选择半屏层而不是新页面：反馈是「顺手说一句」，跳页会丢掉当前上下文，
