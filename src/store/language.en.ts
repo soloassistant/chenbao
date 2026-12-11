@@ -63,7 +63,7 @@ export const en: Record<LangKey, string> = {
   'shopping.deleteConfirm': 'Delete',
   'shopping.deleteCancel': 'Keep',
   'search.tryExamples': 'Try: meeting, delivery, favorites',
-  'search.webUnavailable': 'Web search is unavailable right now (cloud not ready). Switch to In-app to search your schedule, to-dos and favorites.',
+  'search.webUnavailable': 'Web search failed. Check your connection and retry, or switch to In-app to search your schedule, to-dos and favorites.',
   'shopping.added': 'Added to shopping list',
   'shopping.priceFormat': 'Format: platform price',
   'shopping.priceSaved': 'Price recorded',

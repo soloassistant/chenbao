@@ -431,8 +431,10 @@ const { orgOfSource, ALSO_FROM_MAX } = require('./cross-source.js');
 // LLM 情报条目的原文链接回填守卫（素材窗口 / ref 上界 / 来源一致性）—— 口径收口在一处，
 // 门禁可直接 require 本模块做行为级验证。2026-11-27 新增（复验 P1-2）。
 const { LLM_MATERIAL_WINDOW, resolveIntelUrl } = require('./intel-url.js');
+// 公开资讯源检索（与 H5 共用同一份实现：源字段映射 + hot-boards 归一化）
+const { searchNews: searchPublicNews } = require('./news-search.js');
 
-/* ---------------- F29 全网资讯搜索（Bing News RSS 主通道 + LLM 联网兜底） ---------------- */
+/* ---------------- F29 全网资讯搜索（公开资讯源主通道 + LLM 联网兜底） ---------------- */
 
 /** 搜索关键词长度上限（与前端 kw.slice(0, 30) 同口径；服务端自己把关，不靠前端自律） */
 const SEARCH_KEYWORD_MAX = 30;
@@ -580,13 +582,18 @@ async function searchNewsByLLM(keyword) {
 }
 
 /**
- * 全网新闻检索瀑布：① 短期缓存命中 → ② Bing News RSS（免费直连）→ ③ LLM 联网兜底。
+ * 全网新闻检索瀑布：① 短期缓存命中 → ② 公开资讯源检索 → ③ LLM 联网兜底。
  * 全部失败返回空数组，不阻塞。
+ *
+ * 2026-12-10 换 ② 的通道：原「Bing News RSS」实测已失效
+ *   （cn.bing.com/news/search?format=RSS → 302 回首页，取不到任何条目），
+ *   改由 `./news-search.js` 并发检索各站点自己的 WP REST 搜索接口 ——
+ *   与 H5 直连用的是**同一份实现**（含 hot-boards.js 的归一化），两端不会分叉。
  *
  * 2026-11-29 补：③ 这一步会带 `Authorization: Bearer <key>` 打**外部 LLM**（通义联网搜索），
  * 改前**既无缓存也无额度** ⇒ 改包客户端可以无限刷外部 LLM（关键词还是用户可控的）。
  * 现在：
- *   · ① 缓存命中直接返回（10 分钟内同一关键词不再打 LLM，也不重复打 Bing）；
+ *   · ① 缓存命中直接返回（10 分钟内同一关键词不再打 LLM，也不重复打资讯源）；
  *   · ③ 之前查日额度 —— 与「今日情报」共用同一个日计数器（intelUsed / intelDate，
  *     限 INTEL_DAILY_LIMIT 次/天），本函数里三处 LLM（摘要 / AI 精选 / 搜索兜底）
  *     因此共享**同一个**日预算，不会各花各的。
@@ -598,17 +605,28 @@ async function searchNewsOnline(keyword, options) {
   const cached = await readSearchCache(cacheKey);
   if (cached && cached.length) return { items: cached, limited: false, cached: true };
 
-  const url = `https://cn.bing.com/news/search?q=${encodeURIComponent(kw)}&format=RSS&setmkt=zh-CN`;
-  try {
-    const xml = await fetchText(url);
-    const items = parseFeed(xml, '必应新闻', '搜索').filter((it) => it.title);
-    if (items.length) {
-      const out = items.slice(0, 10).map(toNews);
-      await writeSearchCache(cacheKey, out);
-      return { items: out, limited: false, cached: false };
-    }
-  } catch (err) {
-    console.warn('[webSearch] searchNews bing failed:', err && err.message);
+  // ② 公开资讯源（各源失败互不影响；全部失败时 found.ok=false，继续走 ③ 兜底）
+  const found = await searchPublicNews({ keyword: kw, fetchText, timeoutMs: 8000, perSource: 6, limit: 20 });
+  if (found.items.length) {
+    const out = found.items.slice(0, 10).map((it) =>
+      toNews({
+        title: it.title,
+        link: it.url,
+        summary: clampSummary(it.desc, 120),
+        content: clampSummary(it.desc, 1000),
+        ts: it.publishedAt ? Date.parse(it.publishedAt) : 0,
+        sourceName: it.source,
+        tag: it.tag
+      })
+    );
+    await writeSearchCache(cacheKey, out);
+    return { items: out, limited: false, cached: false };
+  }
+  if (!found.ok) {
+    console.warn(
+      '[webSearch] searchNews public sources all failed:',
+      found.sources.map((s) => `${s.id}:${s.reason}`).join(',')
+    );
   }
 
   // ③ LLM 联网兜底：要身份（额度按人记）+ 要日额度（额度用尽 ⇒ 明确 limited，不打 LLM）
