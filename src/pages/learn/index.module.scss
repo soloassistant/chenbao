@@ -35,11 +35,32 @@
 }
 
 .page {
-  @include page-root(80rpx, 0);
+  /* ★ 2026-12-10：学习页 2026-12-05 已升级为 tabBar 项（app.config.ts v4 IA），
+     底部留白却还是非 tab 页口径 80rpx（390 档实测 41.6px）⇒ 滚到底最后一块离底栏只有 42.1px。
+     改回 tab 页 token，与同组「热点」页（library 的 page-root($page-pad-bottom-tab, 0)）一致。 */
+  @include page-root($page-pad-bottom-tab, 0);
+}
+
+/* ★ 2026-12-10 宽屏限宽（P4）：≥1024 内容列限宽居中。
+   1280 档实测：面板宽 = min(100vw − 240 − 64, 1200) = 976，而页面是 375 设计宽的单列
+   ⇒ `.pathCourse` 盒子 863px、标题只占 116px（13%），右侧 700+px 是空白，进度条 `pathBar`
+   拉满 863 却填充 0%。限宽把单列收回可读区间，并把左右空白变成对称留白。
+   32rem 的来源：≥1200 时根字号 = 20px（`html{font-size:calc(min(100vw,500PX)/20)}` 在 500 封顶），
+   32rem = 640px —— 与报告建议的「40rem（CSS 16px 口径 ≈640px）」同一个量级；
+   用 rem 而不是大写 PX，是为了跟随界面字号档（特大 1.3 时同步放大到 832px，
+   否则字放大、框不动，每行字数反而变少）。
+/*   只限宽、不改列数：两列方案见报告 §P4 的对照与取舍。
+   媒体条件写小写 px（与 app.scss 其它断点一致：@media 条件不参与 pxtransform 换算）。 */
+@media (min-width: 1024px) {
+  .page {
+    max-width: 32rem;
+    margin-left: auto;
+    margin-right: auto;
+  }
 }
 
 /* 进度归属声明：明确「只有今日练习计入进度」，避免和下方外部来源混在一起 */
-.sourceHead { display: flex; flex-direction: column; gap: $spacing-xs; margin: $spacing-md $page-padding $spacing-sm; }
+.sourceHead { display: flex; flex-direction: column; gap: $spacing-xs; margin: $spacing-lg $page-padding $spacing-sm; }
 .sourceHeadTitle { font-size: $font-size-lg; font-weight: $font-weight-semibold; color: $color-text-primary; }
 .sourceHeadDesc { font-size: $font-size-xs; color: $color-text-tertiary; line-height: $line-height-normal; }
 
@@ -175,7 +196,7 @@
   display: flex;
   align-items: center;
   gap: $spacing-sm;
-  margin: $spacing-sm $page-padding 0;
+  margin: $spacing-lg $page-padding 0;
 }
 
 .freezeBadge {
@@ -337,7 +358,7 @@
 
 /* 个性化学习路径推荐 */
 .recCard {
-  margin: $spacing-md $page-padding 0;
+  margin: $spacing-lg $page-padding 0;
   padding: $spacing-lg;
   background: $color-bg-card;
   border-radius: $radius-lg;
@@ -416,25 +437,40 @@
   color: $color-text-tertiary;
 }
 
-/* 页脚 */
+/* 页脚（外部来源 + 社区入口 + 「更多语种」说明） */
 .footer {
-  margin-top: $spacing-xl;
-  text-align: center;
+  /* 2026-12-10：原来 $spacing-xl(48rpx) ⇒ 页脚与上一块差 25px，而其它区块间是 16.6。
+     统一到区块间距；页面收尾的分量交给 .page 的底部 padding（$page-pad-bottom-tab）。 */
+  margin-top: $spacing-lg;
+  /* ★ 2026-12-10：原来是 text-align: center。居中只对「一句话说明」成立，
+     但页脚现在装的是 LearnSources 卡片 + .communityEntry 卡片 —— 两张卡都各自写了
+     `text-align: left` 去抵住父级的居中，这本身就是「居中已成遗留」的证据。
+     同页其它区块标题（sourceHeadTitle / pathTitle / headTitle）全是左对齐，这里跟齐 ⇒ 左对齐。
+     横向不加 padding：卡片自己带 $page-padding，重复加会让它们比同页卡片窄。 */
+  text-align: left;
 }
 
 .footerText {
+  /* 上面去掉居中后，这段说明文字若不内缩就会贴到视口左边缘（.page 横向 padding 为 0）。
+     用 $page-padding 内缩 ⇒ 文字左缘 = 16.6（390 档），与 sourceHeadTitle / pathTitle / headTitle 同一条基准线。 */
+  display: block;
+  margin: 0 $page-padding;
   font-size: $font-size-xs;
   // 这是**内容**（说明文案），不是失效控件 —— 禁用灰 #c9cdd4 压在页面底 #f7f8fa 上只有 1.50:1。
   color: $color-text-tertiary;
 }
 
-/* 社区与成就入口 */
-.communityEntry {
+/* 社区与成就入口 / 我的报告入口（同款卡片） */
+.communityEntry,
+.reportEntry {
   display: flex;
   align-items: center;
   gap: $spacing-md;
-  // 右侧 160rpx 避让 FAB 悬浮球（巡检实测压住社区入口右下角 8%）
-  margin: 0 160rpx $spacing-lg $page-padding;
+  /* ★ 2026-12-10：右侧原来是 160rpx（= 390 档 83.2px）。那是 05fee85（2026-10-24）为避让
+     FAB 悬浮球加的（当时巡检实测压住本卡右下角 8%）；悬浮球在 9a5b9bf（2026-10-27）已从 app 级移除，
+     本页三视口实测 position:fixed/sticky = 0 ⇒ 这 83.2px 是纯损失，卡比同页卡片窄 66.6px。
+     改回页面基准边距 $page-padding（左本来就是这个值，所以写成右侧同值）。 */
+  margin: 0 $page-padding $spacing-lg;
   padding: $spacing-lg;
   background: $color-bg-card;
   border-radius: $radius-lg;
@@ -469,8 +505,8 @@
   display: flex;
   align-items: center;
   gap: $spacing-md;
-  // 同样右侧留 160rpx 避让 FAB 悬浮球
-  margin: 0 160rpx $spacing-md $page-padding;
+  /* 同 .communityEntry：160rpx 的 FAB 避让已随悬浮球移除作废（2026-12-10），改回页面基准边距 */
+  margin: 0 $page-padding $spacing-md;
   padding: $spacing-lg;
   background: $color-bg-card;
   border-radius: $radius-lg;
@@ -574,7 +610,10 @@
 .trackBar {
   display: flex;
   gap: $spacing-sm;
-  margin: 0 $page-padding $spacing-md;
+  /* 2026-12-10 间距统一：区块之间一律 $spacing-lg（32rpx）。
+     原来这里 / .modulePanel / .pathBlock(0) / .sourceHead / .placementEntry / .streakToolbar /
+     .recCard / .footer 各用一档（0 / 8.3 / 12.5 / 16.6 / 25）⇒ 同一页出现五种区块间距。 */
+  margin: 0 $page-padding $spacing-lg;
 }
 
 .trackTab {
@@ -617,6 +656,23 @@
 .todayCard {
   margin: 0 $page-padding $spacing-lg;
   padding: $spacing-lg $spacing-md;
+  background: $color-bg-card;
+  border-radius: $radius-xl;
+  border: 1rpx solid $color-card-border;
+}
+
+/* ★ 2026-12-10 补：TSX 在 1e039f3（2026-11-27）把 todayCard 改名 todayPanel
+   （它不是内容卡，不该被「卡片配图」判据当图片卡管），但 SCSS 只改了半个 ——
+   `.todayPanel` 不存在 ⇒ CSS Modules 导出 undefined ⇒ React 不输出 class ⇒ 首屏整块丢卡面：
+   红色按钮退化成 390/488/976 通栏色条、`⚡ 0 XP` 右缘贴住视口（实测 x=390/744/1248）。
+   这里把 .todayCard 的五条声明原样带过来。
+   ⚠️ 不要把 TSX 改回 todayCard —— 改名是为躲「卡片配图」判据，改 SCSS 才保住那个意图。
+   （自本条起 `.todayCard` 已无任何引用，属死代码；留着只为对照，不参与渲染。） */
+.todayPanel {
+  margin: 0 $page-padding $spacing-lg;
+  /* 2026-12-10：水平内边距原来是 $spacing-md(12.48)，比同列其它卡片(16.64)窄 4.16
+     ⇒ 卡内文字比 recCard / placementEntry 左移 3.2px（实测 30.1 vs 33.3）。统一到 $spacing-lg。 */
+  padding: $spacing-lg;
   background: $color-bg-card;
   border-radius: $radius-xl;
   border: 1rpx solid $color-card-border;
@@ -700,7 +756,8 @@
 }
 
 .textbookCard {
-  padding: $spacing-md;
+  /* 2026-12-10：同 todayPanel —— 12.48 的左右内边距让卡内文字比同列卡片左移 3.2px。 */
+  padding: $spacing-lg;
   border-radius: $radius-xl;
   background: $color-bg-card;
   border: 2rpx solid $color-card-border;
@@ -784,8 +841,8 @@
 
 /* ============ 模块进度面板（2026-12-02） ============ */
 .modulePanel {
-  margin: $spacing-md $page-padding 0;
-  padding: $spacing-md;
+  margin: $spacing-lg $page-padding 0;
+  padding: $spacing-lg;
   border-radius: $radius-xl;
   background: $color-bg-card;
   border: 2rpx solid $color-card-border;
@@ -839,7 +896,8 @@
 }
 
 .pathBlock {
-  margin: 0 $page-padding $spacing-lg;
+  /* 2026-12-10：原来 margin-top 是 0 ⇒ 与上面的模块进度卡**贴住**（实测 gap=0，全页唯一一处）。 */
+  margin: $spacing-lg $page-padding $spacing-lg;
 }
 
 .pathHead {
@@ -855,7 +913,9 @@
 
 .pathHint {
   display: block;
-  margin-top: 4rpx;
+  /* 2026-12-10：原来写死 4rpx(2.08px)，而 .sourceHead 用的是 $spacing-xs(4.16px)
+     ⇒ 同页两个「标题 + 说明」结构的间距差 2.08px。统一到 token（不再用裸 rpx）。 */
+  margin-top: $spacing-xs;
   font-size: $font-size-xs;
   color: $color-text-tertiary;
 }
@@ -986,6 +1046,43 @@
   color: $color-text-tertiary;
 }
 
+/* 单行资源出口（2026-12-10）：题库 / 错题 / 真题 / 模考 / 报告。
+   不再各占一张卡 —— 学科卡已经是主入口，资源卡再排一列就是第二套导航。
+   每项 44PX 命中区；分隔线只做视觉分组，不占命中区。 */
+.resourceRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 $spacing-xs;
+  margin: $spacing-sm $page-padding 0;
+  padding: $spacing-xs $spacing-sm;
+  border-radius: $radius-button;
+  border: 1rpx solid $color-card-border;
+  background: $color-bg-card;
+}
+
+.resourceItem {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44PX;
+  padding: 0 $spacing-xs;
+  color: $color-text-secondary;
+  font-size: $font-size-sm;
+  white-space: nowrap;
+
+  &:active {
+    opacity: 0.6;
+  }
+}
+
+.resourceDivider {
+  width: 1rpx;
+  height: 20rpx;
+  background: $color-border;
+}
+
 /* ============ 单词书列表（2026-12-02 单词书维度） ============ */
 .wordBookList {
   display: flex;
@@ -1032,14 +1129,17 @@
 }
 
 /* 定级测评入口（2026-12-03）：让「不知道该从哪学」的用户有个出口。
-   命中区 88rpx（375 下 44px），与页面其它入口卡一致。 */
+   命中区 88rpx（375 下 44px），与页面其它入口卡一致。
+   ★ 2026-12-10：原来只写了 margin-top，左右为 0 ⇒ 卡面通栏、border-radius 落到视口外看不见，
+     观感是「一条白色横带把页面切断」。补上左右 $page-padding（与 statsCard / recCard / block 同基准），
+     上下保持原值，vertical 节奏不变。 */
 .placementEntry {
   display: flex;
   align-items: center;
   gap: $spacing-sm;
   min-height: 88rpx;
-  margin-top: $spacing-md;
-  padding: $spacing-md $spacing-lg;
+  margin: $spacing-lg $page-padding 0;
+  padding: $spacing-lg;
   background: $color-bg-card;
   border-radius: $radius-lg;
   box-shadow: $shadow-card;

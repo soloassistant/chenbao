@@ -172,11 +172,15 @@ const CI_EXEMPT = new Map([
   // 2026-11-03/04 新增的两条专项回归：都由 `verify:all` 默认执行，但 checks 工作流尚未接入。
   // 不接入不是遗漏 —— 它们依赖本仓库的 esbuild + .tools/stubs，CI 里另有全量静态门禁，
   // 重复接入只会让 CI 时间翻倍。登记为可核查的豁免。
-    ['verify:watchlist-sync', '专项静态回归（自选股删除同步），由 verify:all 覆盖'],
+  // 2026-12-06：verify:watchlist-sync 不在此列 —— 原先「由 verify:all 覆盖」的豁免不成立：
+  //   CI 从不跑 verify:all，而该门禁的 4 条交互断言曾钉在晨报页，自 58544d8 起恒红却没人看见。
+  //   现断言已改指 pages/trade，并在 checks.yml 里真实执行（纯静态、零网络）。
     ['verify:account', '专项行为回归（换账号隔离，esbuild + stubs），由 verify:all 覆盖'],
     ['verify:sync-delete', '专项行为回归（删除墓碑跨端生效，esbuild + stubs），由 verify:all 覆盖'],
     ['verify:calendar-edit', '专项行为回归（日程编辑落库 + 回读校验，esbuild + stubs），由 verify:all 覆盖'],
-    ['verify:local-write', '专项行为回归（账本/购物/收藏写盘失败必须显式失败，stubs），由 verify:all 覆盖'],
+    // 2026-12-05：基点即存在的欠账（verify-trial.mjs 未接 CI），合并 P0 批次时如实登记，
+    // 不改它的行为；判别力由 .tools/mutations-p0-batch.mjs 的试用变异用例守住。
+        ['verify:local-write', '专项行为回归（账本/购物/收藏写盘失败必须显式失败，stubs），由 verify:all 覆盖'],
     ['verify:account-purge', '专项静态回归（v2 匿名收紧 / v3 注销清偿 SQL 与客户端接线），由 verify:all 覆盖'],
     ['verify:content-safety', '专项行为回归（H5 AI 红线护栏 + 输入输出接线），由 verify:all 覆盖'],
     // 2026-12-01：真题的三条新门禁**已接入** checks.yml 静态段
@@ -191,6 +195,9 @@ const CI_EXEMPT = new Map([
     //   它与全量共用同一份基线 `.tools/fixtures/touch-target-baseline.json`
     //   ⇒ 默认集覆盖不到的那几页，靠本地 `npm run verify:touch-target:all` 定期扫。
     ['verify:touch-target:all', '全量命中区扫描约 20 分钟（156 次真 Chrome 探针），CI 只跑默认集 verify:touch-target（共用同一基线）'],
+    // 2026-12-05：IA 真源漂移检查。仓库侧 docs/ia-target.json 是唯一真源，工作区那份只是镜像；
+    // 检查需要外部镜像路径（IA_MIRROR），CI 上没有该路径 ⇒ 未设置时脚本 SKIP，不阻塞 CI。
+    ['verify:ia-drift', '需外部工作区镜像路径 IA_MIRROR；未设置时 SKIP，不阻塞 CI'],
   ]);
 
 export function checkCiParity(ciText, scripts, exempt = CI_EXEMPT) {
@@ -551,8 +558,9 @@ if (skippedLive.length) {
 }
 // 产物类门禁也必须在"未跑"里显式出现，否则会从摘要里静默消失（等于假装跑过）
 for (const [k, why] of ARTIFACT) console.log(`未跑（需新鲜产物，--only=${k.replace('verify:', '')} 可单独跑）：${k} —— ${why}`);
-const covered = allVerify.filter((k) => !SELF.has(k)).length;
-console.log(`入口普查：package.json 里 ${allVerify.length} 个门禁入口（verify:*/audit:*/无前缀，本次覆盖 ${covered} 个，自身 1 个）`);
+// 入口普查用「实际执行数」而不是 allVerify 全集：--only 与默认排除组（浏览器/变异/外网/产物）
+// 都不在本次跑，之前写全集会让摘要与实跑对不上（实测 142 vs 113）。
+console.log(`入口普查：package.json 里 ${allVerify.length} 个门禁入口（verify:*/audit:*/无前缀，本次实际执行 ${total} 个，自身 1 个）`);
 console.log(line);
 
 process.exit(badN === 0 && staleTables.length === 0 ? 0 : 1);

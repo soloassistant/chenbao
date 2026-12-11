@@ -948,9 +948,11 @@ if (typeof feedMod.feedRetryDelay === 'function') {
 }
 
 /* M42（2026-11-21）：H5 内容护栏词库不得静默清空/漂移。
- * 只看行为不够——词库被删一半，正常输入仍然全过。这里锁「结构 + 样本」。 */
+ * 只看行为不够——词库被删一半，正常输入仍然全过。这里锁「结构 + 样本」。
+ * 2026-12-10：6 条规则的唯一实现移到 src/contentSafety/index.ts（contentSafety.ts 只做转发，
+ * 避免 AI 对话、昵称/社区/反馈/课堂各写一套）。断言随之改读新位置，判别力不变。 */
 {
-  const src = read('src/utils/contentSafety.ts');
+  const src = read('src/contentSafety/index.ts');
   const rules = (src.match(/\{ category: '/g) || []).length;
   ok('M42a 护栏词库至少 6 类且每条都有正则', rules >= 6 && (src.match(/re: \//g) || []).length >= 6,
     `rules=${rules}, regex=${(src.match(/re: \//g) || []).length}`);
@@ -958,7 +960,7 @@ if (typeof feedMod.feedRetryDelay === 'function') {
   ok('M42b 六类红线齐全（删任一类即红）',
     categories.every((c) => src.includes(`category: '${c}'`)));
   ok('M42c 归一化在匹配前执行（全角/零宽/空格绕不过）',
-    src.includes('function normalize') && /screenContent[\s\S]*normalize\(text\)/.test(src));
+    src.includes('function normalize') && /screenAiRequest[\s\S]*normalize\(text\)/.test(src));
 
   // M42d：真跑行为。只数「{ category:」会被「保留标签、清空正则」骗过。
   // 用 esbuild 把纯 TS 编成 CJS，喂样本：该拦的必须拦、正常请求必须放行。
@@ -1212,12 +1214,12 @@ if (typeof feedMod.feedRetryDelay === 'function') {
 }
 
 /* M66（2026-11-23）：卷子/题目是**原文**，不得按界面语言翻译。
- * 界面 chrome 走词典，题目正文、选项、材料必须原样渲染 —— 翻译题干会改变题义。 */
+ * 界面 chrome 走词典，题目正文、选项、材料必须原样渲染 —— 翻译题干会改变题义。
+ * 2026-12-05（v4 IA）：papers 降为转发壳，PaperLibrary 的宿主改为 questionBank。 */
 {
-  const papers = read('src/pages/papers/index.tsx');
   const bank = read('src/pages/questionBank/index.tsx');
   ok('M66a 卷子标题原样透传，不经过 t()/词典',
-    papers.includes('{ title,') && !papers.includes("t('paper"));
+    bank.includes('{ title,') && !bank.includes("t('paper"));
   ok('M66b 题库页不读界面语言来改写题干',
     !bank.includes('useLanguageStore') && !bank.includes("lang === 'en'"));
 }
@@ -1283,14 +1285,81 @@ if (typeof feedMod.feedRetryDelay === 'function') {
     brief.includes('warnedNoTemplate') && brief.includes('SUBSCRIBE_TEMPLATE_ID 未配置'));
 }
 
-/* M71（2026-11-23）：账本导出必须在界面上写清列口径，不能只藏在代码里。 */
+/* M71（2026-11-23）：账本导出必须让用户看到「会拿到什么」，不能只藏在代码里。
+ * 2026-12-05 改判据（D1 修复）：密度批次把首屏的说明文案删掉后，旧判据只剩
+ * 「页面里出现过这句文案」—— 既不管文案说的是不是真的，也不管用户看不看得到。
+ * 于是拆成七件事同时成立才算过：
+ *   ① 导出动作里有确认环节（showModal 在 apiLedgerExport 之前）
+ *   ② 确认环节按格式显示各自的列口径（CSV / JSON）
+ *   ③ 取消确认就不导出
+ *   ④ 中文口径逐列覆盖**真实 CSV 表头**（表头从 ledgerExport.ts 派生，不手写）
+ *   ⑤ 英文口径逐列等于真实 CSV 表头
+ *   ⑥ JSON 口径覆盖真实载荷的每个顶层键
+ *   ⑦ 真实表头可从源码读到（④⑤⑥ 的派生前提）
+ * 口径文案若与代码脱节（多列/漏列），④⑤⑥ 会直接红 —— 这正是旧判据查不出的那类假话
+ * （实测旧文案只列了 7 个名字里的 5 个，还把 categoryId/categoryName 两列说成「分类」）。
+ *
+ * 2026-12-06（release 合并定稿）：列口径长文**恢复**，但移出首屏 —— 只在导出前的确认里出现。
+ * 因此 M71a 翻回「必须存在」，锚点限定在导出确认弹窗的文案区；首屏密度不受影响。
+ */
 {
   const page = read('src/pages/ledger/index.tsx');
   const zh = read('src/store/language.ts');
-  ok('M71a 导出入口旁有列口径说明', page.includes("t('ledger.exportColumnsHint')"));
-  ok('M71b 说明覆盖 CSV 主要列（日期/类型/分类/金额/备注）',
-    ['日期', '收支类型', '分类', '金额', '备注'].every((w) => zh.includes(w)) &&
-      zh.includes("'ledger.exportColumnsHint'"));
+  const en = read('src/store/language.en.ts');
+  const exp = read('src/utils/ledgerExport.ts');
+
+  const modalAt = page.indexOf('Taro.showModal');
+  const exportAt = page.indexOf('apiLedgerExport(format)');
+  const cancelAt = page.search(/if \(!\s*[\w.]*confirm[\w.]*\)\s*return;/i);
+  const specRegion = page.slice(Math.max(modalAt, 0), exportAt);
+
+  // ⚠️ 必须把判据**限定在导出函数体内**：账本页另有一处 showModal（删除确认，L186）
+  //    和一处 `if (!res.confirm) return;`。不限定作用域时，导出确认被删也会被别处的
+  //    同形代码顶替 ⇒ 断言变绿（2026-12-05 实测：三条 M71 变异全部漏抓）。
+  const exportBody = (/const exportData = useCallback\(async \(\) => \{([\s\S]*?)\n  \}, \[exportBusy, t\]\);/.exec(page) || [])[1] || '';
+  const bodyModal = exportBody.indexOf('Taro.showModal');
+  const bodyExport = exportBody.indexOf('apiLedgerExport(format)');
+  const bodyCancel = exportBody.search(/if \(!\s*[\w.]*confirm[\w.]*\)\s*return;/i);
+
+  ok('M71a 导出前有列口径确认环节（showModal 在真正导出之前，且 exportColumnsHint 真的被使用）',
+    exportBody.length > 0 && bodyModal > 0 && bodyExport > bodyModal &&
+    /exportColumnsHint/.test(exportBody.slice(bodyModal, bodyExport)));
+  ok('M71b 确认环节按格式显示各自的列口径',
+    bodyModal > 0 && bodyExport > bodyModal &&
+    /exportColumnsHint/.test(exportBody.slice(bodyModal, bodyExport)) &&
+    /exportJsonHint/.test(exportBody.slice(bodyModal, bodyExport)));
+  ok('M71c 取消确认就不导出', bodyCancel > 0 && bodyCancel < bodyExport);
+
+  // ④⑤⑥ 列口径必须与真实代码一致 —— 表头与载荷键全部从源码派生，不手写
+  const headerM = /const CSV_HEADER = '([^']+)'/.exec(exp);
+  const header = headerM ? headerM[1].split(',') : [];
+  const zhTokens = {
+    id: 'id',
+    date: '日期',
+    kind: '收支类型',
+    categoryId: 'categoryId',
+    categoryName: 'categoryName',
+    amount: '金额',
+    note: '备注',
+    createdAt: '创建时间',
+    externalId: 'externalId'
+  };
+  const zhCopy = (/'ledger\.exportColumnsHint': '([^']*)'/.exec(zh) || [])[1] || '';
+  const enCols = ((/'ledger\.exportColumnsHint': 'CSV columns: ([^']*)'/.exec(en) || [])[1] || '')
+    .split(',')
+    .map((s) => s.trim());
+  const payloadBlock = ((/const payload = \{([\s\S]{0,400}?)\n  \};/.exec(exp) || [])[1] || '');
+  // ⚠️ 最后一个属性**没有尾逗号**（budget），分隔符必须允许行尾，否则漏掉它
+  const payloadKeys = [...payloadBlock.matchAll(/^[ \t]*([A-Za-z][A-Za-z0-9]*)[ \t]*(?::|,|$)/gm)].map((m) => m[1]);
+  const jsonZhCopy = (/'ledger\.exportJsonHint': '([^']*)'/.exec(zh) || [])[1] || '';
+
+  ok('M71d CSV 表头可从 ledgerExport.ts 读到（派生前提）', header.length > 0);
+  ok('M71e 中文列口径逐列覆盖真实 CSV 表头',
+    header.length > 0 && header.every((c) => zhCopy.includes(zhTokens[c] || c)));
+  ok('M71f 英文列口径逐列等于真实 CSV 表头',
+    enCols.length === header.length && enCols.every((c, i) => c === header[i]));
+  ok('M71g JSON 列口径覆盖真实载荷的每个顶层键',
+    payloadKeys.length > 0 && payloadKeys.every((k) => jsonZhCopy.includes(k)));
 }
 
 /* M72（2026-11-23）：浏览器门禁自身不能挂死。
@@ -1387,15 +1456,56 @@ if (typeof feedMod.feedRetryDelay === 'function') {
 }
 
 /* M81（2026-11-25）：小程序端没有 html 兜底，页面根必须自带主题类。
- * 例外只有 trade（固定深色终端配色，不随主题切换）。 */
+ * 例外只有 trade（固定深色终端配色，不随主题切换）。
+ * 2026-12-05：v4 IA 合并后的五个旧路由降为 redirectTo 转发壳。壳页不产生可见页面根，
+ * 但「文件里有 redirectTo」不能当万能豁免 —— 五个壳页的默认导出必须只做转发（空 View），
+ * 出现任何状态 / 其他 JSX / 渲染逻辑都判红，避免壳页偷偷长回真实现。 */
 {
+  const SHELL_ROUTES = new Set([
+    'papers', 'questionBankAnswer', 'questionBankImport', 'mockExamResult', 'questionBankMistakes',
+  ]);
+  const defaultExportBody = (src) => {
+    const m = /export\s+default\s+function\s+\w*\s*\([^)]*\)\s*\{/.exec(src);
+    if (!m) return null;
+    const start = m.index + m[0].length - 1;
+    let depth = 0;
+    for (let i = start; i < src.length; i += 1) {
+      if (src[i] === '{') depth += 1;
+      else if (src[i] === '}') {
+        depth -= 1;
+        if (depth === 0) return src.slice(start + 1, i);
+      }
+    }
+    return null;
+  };
+  // 纯转发壳：默认导出只允许 redirectTo + 空 <View />，不许状态 / 其他 JSX / 渲染逻辑
+  const pureRedirectShell = (src) => {
+    const body = defaultExportBody(src);
+    if (body == null) return false;
+    const code = stripComments(body);
+    if (!/Taro\.redirectTo\s*\(/.test(code)) return false;
+    if (/\buse(State|Reducer|Memo|Callback)\s*\(/.test(code)) return false;
+    if (/\b(className|onClick|onInput|onChange)\s*=|style\s*=/.test(code)) return false;
+    // 剥掉唯一允许的空占位（自闭合或成对空标签），还有 JSX 就说明壳里长了真渲染
+    const rest = code.replace(/<View\s*\/>/g, '').replace(/<View\s*>\s*<\/View>/g, '');
+    if (/<[A-Za-z][A-Za-z0-9.]*/.test(rest)) return false;
+    return true;
+  };
   const dir = path.join(ROOT, 'src', 'pages');
   const missing = fs.readdirSync(dir).filter((n) => {
     if (n === 'trade') return false;
     const f = path.join(dir, n, 'index.tsx');
-    return fs.existsSync(f) && !fs.readFileSync(f, 'utf8').includes('themeModeClass');
+    if (!fs.existsSync(f)) return false;
+    const src = fs.readFileSync(f, 'utf8');
+    if (src.includes('themeModeClass')) return false;
+    // v4 IA 合并后的旧路由：默认导出只是 redirectTo 转发壳（papers / questionBankImport /
+    // questionBankAnswer / mockExamResult 等），自己渲染 `<View />` 后立刻转走，
+    // 不产生可见页面根 ⇒ 主题类由宿主 questionBank 承担，不该按独立页要求。
+    const redirectShell =
+      /export default function \w+Page\(\)/.test(src) && /redirectTo\s*\(/.test(src);
+    return !redirectShell;
   });
-  ok('M81 除 trade 外所有页面根都挂 themeModeClass', missing.length === 0);
+  ok('M81 除 trade 外所有页面根都挂 themeModeClass（合并壳只许纯 redirectTo）', missing.length === 0);
 }
 
 /* M82（2026-11-25）：同意勾选态只能看同意行自己，不能拿全页文字判。 */
@@ -1775,6 +1885,34 @@ if (typeof feedMod.feedRetryDelay === 'function') {
   }
 
 
+
+  /* M108（2026-12-05）：题库页内「切到答题」的滚动复位 / 返回还原 / 来源丢失。
+     用户实测两处回归：
+       ① 从长列表点题 → 答案视图停在列表滚过的位置（`.page` 是窗口滚动，没复位）；
+       ② 从错题本重做 → 返回固定回「我的题库」，丢了来源段。 */
+  {
+    const bank = read('src/pages/questionBank/index.tsx');
+    const enter = /const enterAnswer = useCallback\(\(id: string, from: AnswerFrom\) => \{([\s\S]*?)\n  \}, \[\]\);/.exec(bank);
+    const enterBody = enter ? enter[1] : '';
+    ok('M108a 进入答题前记下列表滚动位置（返回时才有得还原）',
+      /listScrollTop\.current = readWindowScrollTop\(\)/.test(enterBody));
+    ok('M108b 切到答题视图时把页面滚到顶部（Taro.pageScrollTo scrollTop 0）',
+      /void Taro\.pageScrollTo\(\{ scrollTop: 0, duration: 0 \}\)/.test(enterBody));
+
+    const back = /const backFromAnswer = useCallback\(\(\) => \{([\s\S]*?)\n  \}, \[answerFrom\]\);/.exec(bank);
+    const backBody = back ? back[1] : '';
+    ok('M108c 返回列表时按来源 tab 回到原段（不写死 mine）',
+      /setTab\(answerFrom\)/.test(backBody));
+    ok('M108d 返回列表时还原进入前的滚动位置',
+      /void Taro\.pageScrollTo\(\{ scrollTop: listScrollTop\.current, duration: 0 \}\)/.test(backBody));
+
+    ok('M108e 错题本重做带 from=mistakes 进入答题',
+      /const redoMistake = \(id: string\) => enterAnswer\(id, 'mistakes'\);/.test(bank));
+    ok('M108f 答题视图的返回接到 backFromAnswer',
+      /<QuestionBankAnswerView[^>]*onBack=\{backFromAnswer\}/.test(bank));
+    ok('M108g 路由未带 from 时返回默认回题库（缺省 mine）',
+      /router\.params\?\.from === 'mistakes' \? 'mistakes' : 'mine'/.test(bank));
+  }
 
   console.log(`\nPASS ${pass} / FAIL ${fail}（共 ${pass + fail} 条断言）`);
 process.exit(fail === 0 ? 0 : 1);

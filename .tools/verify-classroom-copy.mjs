@@ -141,6 +141,31 @@ const bareRule = gitignore.split('\n').some((l) => l.trim() === 'classroom/');
 t('忽略规则锚定到根目录（/classroom/），不会误伤 src/classroom/ 的新文件', !bareRule, '');
 t('根目录那个陈旧副本仍被忽略', /^\/classroom\/$/m.test(gitignore), '');
 
+/* ---- G. 外壳：返回晨报 / 不留外部 CDN / 不用外部产品配色（2026-12-10） ----
+   这一组守的是「课堂像晨报的一部分」这条**用户可见事实**：
+   ① 进去之后有路回晨报（不能只能靠浏览器后退）；
+   ② 页面不再从外部 CDN 拉脚本（CSP 的 script-src 才能收回 'self'）；
+   ③ 配色是晨报的暖纸底 + 深橙，不再保留外部产品的靛紫/冷蓝白。 */
+const classroomHtml = read('src/classroom/index.html');
+const classroomCss = read('src/classroom/css/style.css');
+t('课堂有明确的「返回晨报」入口（不只能靠浏览器后退）',
+  classroomHtml.includes('id="btn-back-chenbao"') &&
+  classroomHtml.includes('../index.html#/pages/learn/index'), '');
+t('课堂不再加载外部 CDN 脚本', !/https?:\/\/cdn\.jsdelivr\.net/.test(classroomHtml), '');
+t('CSP 不再放行外部课堂域名（ai-tutor-live）', !classroomHtml.includes('ai-tutor-live'), '');
+t('pptxgenjs 已本地化到副本（vendor/pptxgen.bundle.js）且页面引用它',
+  exists('src/classroom/vendor/pptxgen.bundle.js') &&
+  classroomHtml.includes('src="vendor/pptxgen.bundle.js"'), '');
+t('pptxgenjs 已进 copy-assets 白名单（否则构建后 404）',
+  copyAssets.includes("'vendor/pptxgen.bundle.js'"), '');
+t('课堂外壳用晨报暖色底（--bg: #faf6f0）', /--bg:\s*#faf6f0/i.test(classroomCss), '');
+t('课堂 CSS 不再保留外部产品的品牌紫',
+  !/#6366F1|#5B5CE6|#8B5CF6|#4F46E5/i.test(classroomCss), '');
+t('课堂 CSS 不再保留外部产品的冷蓝白底',
+  !/#F6F7FB|#FBFBFE|#F0F1F8/i.test(classroomCss), '');
+t('课堂用 24px / 1.5 描边的线稿图标基类',
+  /\.ico\s*\{[^}]*stroke-width:\s*1\.5/s.test(classroomCss), '');
+
 const failed = cases.filter((c) => !c.ok);
 for (const c of cases) console.log(`${c.ok ? 'PASS' : 'FAIL'}  ${c.name}${c.ok || !c.detail ? '' : '  |  ' + c.detail}`);
 console.log(`\n_RESULT pass=${cases.length - failed.length} fail=${failed.length}`);

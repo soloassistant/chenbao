@@ -68,14 +68,19 @@ function resolveIntelUrl(it, newsItems, cleanUrl) {
   /* 2026-12-03（推送审计 S7）：不再因为「自述来源」与 ref 不一致就丢掉链接。
    * 模型写的 source 是自由文本，ref 才是它声明的素材编号；两者冲突时以 ref 为准，
    * 并把展示来源改写成素材真实来源 —— 既保留可点原文，也不制造假溯源。
-   * 旧行为在付费档实测丢 url（键集仅 text/source），免费档反而带 url，能力与档位倒挂。 */
+   * 旧行为在付费档实测丢 url（键集仅 text/source），免费档反而带 url，能力与档位倒挂。
+   *
+   * 2026-12-06（release 合并定稿）：保留「以 ref 为准、不拒绝入库」；把模型自述来源作为
+   * **次要字段** `declaredSource` 一并带出，并置 `sourceRewritten=true`。前端据此在界面
+   * 标注「来源经改写」—— 改写事实必须可见，而不是只在代码里。两者一致时不产生这两个字段。 */
+  const sourceRewritten = !!declared && !!src && !sameAsRef;
   const raw = src && src.url ? String(src.url) : '';
-  if (!raw) return { refOk: true, sourceOk: sameAsRef, reason: '素材本身没有 url' };
+  if (!raw) return { refOk: true, sourceOk: sameAsRef, ...(sourceRewritten ? { sourceRewritten, declaredSource: declared } : {}), reason: '素材本身没有 url' };
   const url = typeof cleanUrl === 'function' ? cleanUrl(raw) : raw;
   const source = src && src.source ? String(src.source) : '';
   return url
-    ? { url, source, refOk: true, sourceOk: sameAsRef }
-    : { refOk: true, sourceOk: sameAsRef, reason: 'url 清洗后为空' };
+    ? { url, source, refOk: true, sourceOk: sameAsRef, ...(sourceRewritten ? { sourceRewritten, declaredSource: declared } : {}) }
+    : { refOk: true, sourceOk: sameAsRef, ...(sourceRewritten ? { sourceRewritten, declaredSource: declared } : {}), reason: 'url 清洗后为空' };
 }
 
 // ⚠️ 放在文件末尾：`const` 有暂时性死区，导出语句若写在常量声明之前，

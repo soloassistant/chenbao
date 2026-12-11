@@ -1,0 +1,428 @@
+{
+  "_meta": {
+    "role": "density gate fixture — repo-derived, single source for CI",
+    "source": [
+      "src/app.config.ts（31 路由）",
+      ".tools/fixtures/density-capture-390x844.json（可点数；仅 inbox/trade/ledger/prefs 为 2026-12-06 真实采集，其余为历史夹具）",
+      ".tools/fixtures/density-snapshot-390x844.json（块快照）"
+    ],
+    "derivation": "目标 26 页 = 真实基线 30（31 路由剔除不在 flowMap 的 learnPlacement）− 5 个合并壳（papers/questionBankMistakes/questionBankAnswer/questionBankImport/mockExamResult）− practice + allFeatures；usage→membership、blocklist→prefs 并回，不占页数。深度 {0:5,1:20,2:1}（等价 {0:5,1:20,2:1,3:0}）。",
+    "generatedAt": "2026-12-05",
+    "captureProvenance": {
+      "realPages": ["inbox", "ledger", "prefs", "trade"],
+      "capturedAt": "2026-12-06T09:35:53.499Z",
+      "build": {
+        "head": "7073e6ba2dc255f93deca4b61fa279d26dfca965",
+        "inputsHash": "2b1f495e86bd18fb08b31d1f315c57c3b304d4f67a2669d5c76582093c2375b9",
+        "srcHash": "45af40d9669596775db4e5a88e75cd8e7cf5b152f1f38ba134c22d5ebfd8dde2",
+        "builtAt": "2026-12-06T08:21:25.410Z"
+      },
+      "note": "2026-12-06 最小集重采（390×844，hermetic+冻结时钟）：只有 realPages 是真实渲染采集；其余页的 densityBaseline 仍为历史反推/演示夹具，尚未真实采集，source 已标注 fixture/demo。"
+    },
+    "mirrorPolicy": "workspace/report/ia-target.json 只作镜像；用 IA_MIRROR=<path> node .tools/check-ia-drift.mjs 检查漂移，禁止自动覆盖。"
+  },
+  "budget": {
+    "firstScreenChars": 200,
+    "firstScreenClickables": 12,
+    "pageCount": 26,
+    "minDepth1Pages": 20,
+    "maxDepth": 2,
+    "depthDistribution": {
+      "0": 5,
+      "1": 20,
+      "2": 1,
+      "3": 0
+    },
+    "learnLine": {
+      "minPages": 6,
+      "maxPages": 6
+    },
+    "exceptions": [
+      {
+        "route": "pages/mine/index",
+        "firstScreenClickables": 17,
+        "why": "「我的」是账户页。现状首屏实测 22 可点 = 内容 17 + 底栏 5；按 2026-12-05 口径，首屏内容可点只计 17（不含底栏）。设计稿 v6 目标为 9（会员管理 1 + 我的内容 3 + 账户与订阅 3 + 设置前 2）；本例外 17 只作棘轮上限（A21：只能收紧），落地后须重测并收紧到 9。"
+      },
+      {
+        "route": "pages/allFeatures/index",
+        "firstScreenClickables": 12,
+        "why": "「全部功能」是目录页：11 个条目 + 返回 1 = 12（固定底栏 5 项不计入首屏内容可点）。等于默认预算 12，显式登记以便 A22 将目录结构与例外绑定 —— 不登记则新页一律 ≤12。"
+      }
+    ]
+  },
+  "tabBarDelta": {
+    "note": "⚠ 读法声明：`tabBarDelta.current` 是**门禁唯一读取的底栏名单**（verify-page-density.mjs 按它统一扣 5），必须与 src/app.config.ts 的 tabBar.list 逐项一致 —— 该一致性已由门禁断言守护。v4 已落地：底栏 = 晨报 / 学习 / 热点 / 日程 / 我的；inbox 已降为晨报二级页（不是 Tab）。下方 keep / remove / add 仅记录 v3→v4 的迁移过程，不是现状声明。数量恒为 5 项 ⇒ 不需要自定义 tabBar、不触碰微信 tabBar.list 2–5 的上限、两端 Tab 列表天然一致。",
+    "current": [
+      "pages/briefing/index",
+      "pages/learn/index",
+      "pages/library/index",
+      "pages/calendar/index",
+      "pages/mine/index"
+    ],
+    "keep": [
+      "pages/briefing/index",
+      "pages/library/index",
+      "pages/calendar/index",
+      "pages/mine/index"
+    ],
+    "remove": [
+      "pages/inbox/index"
+    ],
+    "add": [
+      "pages/learn/index"
+    ],
+    "codeChanges": [
+      {
+        "file": "src/app.config.ts",
+        "change": "tabBar.list 第 2 项 inbox → learn（pagePath + text + iconPath + selectedIconPath）"
+      },
+      {
+        "file": "src/app.config.ts",
+        "change": "pages 数组保留 'pages/inbox/index'（路由不删，只是不再是 tab）"
+      },
+      {
+        "file": "src/pages/briefing/index.tsx:1569-1574",
+        "change": "Taro.switchTab('/pages/inbox/index') 改 navigateTo（降级后 switchTab 会失败）"
+      },
+      {
+        "file": "src/components/DesktopNav/index.tsx:39",
+        "change": "NAV_MAIN 里 inbox 的 tab: true → false，并按新顺序调整（学习进主栏、收件箱进 More 或随晨报）"
+      },
+      {
+        "file": "src/utils/flowMap.ts:70",
+        "change": "inbox 节点的 'today' 分组标注保留；它仍是晨报的二级页"
+      }
+    ]
+  },
+  "pages": [
+    {
+      "route": "pages/briefing/index",
+      "text": "晨报",
+      "parent": null,
+      "status": "existing"
+    },
+    {
+      "route": "pages/learn/index",
+      "text": "学习",
+      "parent": null,
+      "status": "existing"
+    },
+    {
+      "route": "pages/library/index",
+      "text": "热点",
+      "parent": null,
+      "status": "existing"
+    },
+    {
+      "route": "pages/calendar/index",
+      "text": "日程",
+      "parent": null,
+      "status": "existing"
+    },
+    {
+      "route": "pages/mine/index",
+      "text": "我的",
+      "parent": null,
+      "status": "existing"
+    },
+    {
+      "route": "pages/inbox/index",
+      "text": "收件箱",
+      "parent": "pages/briefing/index",
+      "status": "existing"
+    },
+    {
+      "route": "pages/report/index",
+      "text": "周报",
+      "parent": "pages/briefing/index",
+      "status": "existing"
+    },
+    {
+      "route": "pages/learnWords/index",
+      "text": "背单词",
+      "parent": "pages/learn/index",
+      "status": "existing"
+    },
+    {
+      "route": "pages/learnDetail/index",
+      "text": "课程详情",
+      "parent": "pages/learn/index",
+      "status": "existing"
+    },
+    {
+      "route": "pages/learnCommunity/index",
+      "text": "学习社区",
+      "parent": "pages/learn/index",
+      "status": "existing"
+    },
+    {
+      "route": "pages/questionBank/index",
+      "text": "题库",
+      "parent": "pages/learn/index",
+      "status": "existing"
+    },
+    {
+      "route": "pages/mockExam/index",
+      "text": "模拟考试",
+      "parent": "pages/learn/index",
+      "status": "existing"
+    },
+    {
+      "route": "pages/membership/index",
+      "text": "会员中心",
+      "parent": "pages/mine/index",
+      "status": "existing"
+    },
+    {
+      "route": "pages/prefs/index",
+      "text": "偏好设置",
+      "parent": "pages/mine/index",
+      "status": "existing"
+    },
+    {
+      "route": "pages/assistant/index",
+      "text": "AI 助理",
+      "parent": "pages/mine/index",
+      "status": "existing"
+    },
+    {
+      "route": "pages/search/index",
+      "text": "全网搜索",
+      "parent": "pages/mine/index",
+      "status": "existing"
+    },
+    {
+      "route": "pages/ledger/index",
+      "text": "账本",
+      "parent": "pages/mine/index",
+      "status": "existing"
+    },
+    {
+      "route": "pages/shopping/index",
+      "text": "购物清单",
+      "parent": "pages/mine/index",
+      "status": "existing"
+    },
+    {
+      "route": "pages/sxm/index",
+      "text": "省心买",
+      "parent": "pages/mine/index",
+      "status": "existing"
+    },
+    {
+      "route": "pages/trade/index",
+      "text": "交易",
+      "parent": "pages/mine/index",
+      "status": "existing"
+    },
+    {
+      "route": "pages/sport/index",
+      "text": "运动",
+      "parent": "pages/mine/index",
+      "status": "existing"
+    },
+    {
+      "route": "pages/travel/index",
+      "text": "旅行规划",
+      "parent": "pages/mine/index",
+      "status": "existing"
+    },
+    {
+      "route": "pages/notify/index",
+      "text": "通知",
+      "parent": "pages/mine/index",
+      "status": "existing"
+    },
+    {
+      "route": "pages/allFeatures/index",
+      "text": "全部功能",
+      "parent": "pages/mine/index",
+      "status": "new"
+    },
+    {
+      "route": "pages/ledgerImport/index",
+      "text": "导入账单",
+      "parent": "pages/ledger/index",
+      "status": "existing"
+    },
+    {
+      "route": "pages/login/index",
+      "text": "登录",
+      "parent": "pages/mine/index",
+      "status": "existing"
+    }
+  ],
+  "densityBaseline": {
+    "count": 31,
+    "viewport": "390x844",
+    "values": {
+      "pages/briefing/index": { "chars390": 214, "clickables390": 12, "clickablesTotal390": 28, "screens390": 2.6, "pageChars390": 551, "small390": 1, "tiny390": 0, "contrastFail390": 3, "chars320": 196, "clickables320": 12, "screens320": 3.4, "source": "fixture/demo（尚未真实采集）｜session capture · 首屏=封闭态重采（214/12）；总量=live 重采（天气卡已渲染，含该卡 551/28/2.6）" },
+      "pages/learn/index": { "chars390": 246, "clickables390": 16, "clickablesTotal390": 40, "screens390": 3.7, "pageChars390": 842, "small390": 0, "tiny390": 0, "contrastFail390": 8, "chars320": 155, "clickables320": 14, "screens320": 4.8, "source": "fixture/demo（尚未真实采集）｜session capture" },
+      "pages/library/index": { "chars390": 411, "clickables390": 22, "clickablesTotal390": 116, "screens390": 52, "pageChars390": 2182, "small390": 2, "tiny390": 2, "contrastFail390": 3, "chars320": 218, "clickables320": 14, "screens320": 67.8, "source": "fixture/demo（尚未真实采集）｜session capture" },
+      "pages/calendar/index": { "chars390": 183, "clickables390": 56, "contentSelectors390": 42, "clickablesTotal390": 59, "screens390": 1.5, "pageChars390": 201, "small390": 2, "tiny390": 2, "contrastFail390": 5, "chars320": 131, "clickables320": 50, "screens320": 2.1, "source": "fixture/demo（尚未真实采集）｜session capture" },
+      "pages/mine/index": { "chars390": 146, "clickables390": 22, "clickablesTotal390": 35, "screens390": 1.9, "pageChars390": 224, "small390": 0, "tiny390": 0, "contrastFail390": 0, "chars320": 104, "clickables320": 17, "screens320": 2.5, "source": "fixture/demo（尚未真实采集）｜session capture" },
+      "pages/inbox/index": { "chars390": 157, "clickables390": 7, "clickablesTotal390": 8, "screens390": 1.2, "pageChars390": 156, "small390": 2, "tiny390": 0, "contrastFail390": 1, "chars320": 148, "clickables320": 10, "screens320": 1.6, "source": "real-capture 2026-12-06 @7073e6b（390×844 hermetic+冻结时钟）；P0-2 日志脱敏无可见变化；v4 底栏移除 inbox 后首屏可点 12→7、字数 168→157。320 列未重采，沿用旧值。" },
+      "pages/report/index": { "chars390": 108, "clickables390": 5, "clickablesTotal390": 5, "screens390": 1, "pageChars390": 104, "small390": 0, "tiny390": 0, "contrastFail390": 0, "chars320": 108, "clickables320": 5, "screens320": 1.1, "source": "fixture/demo（尚未真实采集）｜session capture" },
+      "pages/learnWords/index": { "chars390": 71, "clickables390": 10, "clickablesTotal390": 10, "screens390": 1, "pageChars390": 68, "small390": 0, "tiny390": 0, "contrastFail390": 0, "chars320": 71, "clickables320": 10, "screens320": 1, "source": "fixture/demo（尚未真实采集）｜session capture" },
+      "pages/learnDetail/index": { "chars390": 52, "clickables390": 4, "clickablesTotal390": 4, "screens390": 1, "pageChars390": 52, "small390": 0, "tiny390": 0, "contrastFail390": 0, "chars320": 52, "clickables320": 4, "screens320": 1, "source": "fixture/demo（尚未真实采集）｜session capture" },
+      "pages/learnCommunity/index": { "chars390": 197, "clickables390": 5, "clickablesTotal390": 8, "screens390": 1.5, "pageChars390": 319, "small390": 5, "tiny390": 4, "contrastFail390": 3, "chars320": 144, "clickables320": 3, "screens320": 1.9, "source": "fixture/demo（尚未真实采集）｜session capture" },
+      "pages/learnPlacement/index": { "chars390": 114, "clickables390": 2, "clickablesTotal390": 2, "screens390": 1, "pageChars390": 108, "small390": 0, "tiny390": 0, "contrastFail390": 0, "chars320": 114, "clickables320": 2, "screens320": 1, "source": "fixture/demo（尚未真实采集）｜session capture" },
+      "pages/questionBank/index": { "chars390": 132, "clickables390": 8, "clickablesTotal390": 8, "screens390": 1, "pageChars390": 130, "small390": 1, "tiny390": 1, "contrastFail390": 1, "chars320": 132, "clickables320": 8, "screens320": 1, "source": "fixture/demo（尚未真实采集）｜session capture" },
+      "pages/mockExam/index": { "chars390": 47, "clickables390": 3, "clickablesTotal390": 3, "screens390": 1, "pageChars390": 46, "small390": 2, "tiny390": 0, "contrastFail390": 0, "chars320": 47, "clickables320": 3, "screens320": 1, "source": "fixture/demo（尚未真实采集）｜session capture" },
+      "pages/membership/index": { "chars390": 359, "clickables390": 9, "clickablesTotal390": 10, "screens390": 2, "pageChars390": 496, "small390": 2, "tiny390": 0, "contrastFail390": 5, "chars320": 298, "clickables320": 6, "screens320": 2.5, "source": "fixture/demo（尚未真实采集）｜session capture" },
+      "pages/prefs/index": { "chars390": 179, "clickables390": 11, "clickablesTotal390": 11, "screens390": 1, "pageChars390": 172, "small390": 0, "tiny390": 0, "contrastFail390": 0, "chars320": 121, "clickables320": 12, "screens320": 1.4, "source": "real-capture 2026-12-06 @7073e6b；语速/音色收成 2 个行入口 ⇒ 14→11 点、183→179 字。320 列未重采，沿用旧值。" },
+      "pages/assistant/index": { "chars390": 78, "clickables390": 3, "clickablesTotal390": 4, "screens390": 1.2, "pageChars390": 83, "small390": 0, "tiny390": 0, "contrastFail390": 1, "chars320": 78, "clickables320": 3, "screens320": 1.2, "source": "fixture/demo（尚未真实采集）｜session capture" },
+      "pages/search/index": { "chars390": 45, "clickables390": 6, "clickablesTotal390": 6, "screens390": 1, "pageChars390": 45, "small390": 0, "tiny390": 0, "contrastFail390": 0, "chars320": 45, "clickables320": 6, "screens320": 1, "source": "fixture/demo（尚未真实采集）｜session capture" },
+      "pages/ledger/index": { "chars390": 174, "clickables390": 15, "clickablesTotal390": 21, "screens390": 1.6, "pageChars390": 233, "small390": 4, "tiny390": 0, "contrastFail390": 3, "chars320": 210, "clickables320": 9, "screens320": 2.1, "source": "real-capture 2026-12-06 @7073e6b；长说明移入导出确认弹窗 ⇒ 263→174 字、pageChars 317→233；新增分类导出 + 3 条账目行删除入口 ⇒ 首屏 10→15 点（超默认 12，已登记棘轮与变异）。320 列未重采，沿用旧值。" },
+      "pages/shopping/index": { "chars390": 246, "clickables390": 17, "clickablesTotal390": 17, "screens390": 1, "pageChars390": 227, "small390": 11, "tiny390": 5, "contrastFail390": 2, "chars320": 173, "clickables320": 16, "screens320": 1, "source": "fixture/demo（尚未真实采集）｜session capture" },
+      "pages/sxm/index": { "chars390": 143, "clickables390": 18, "contentSelectors390": 10, "clickablesTotal390": 18, "screens390": 1, "pageChars390": 141, "small390": 0, "tiny390": 0, "contrastFail390": 0, "chars320": 143, "clickables320": 18, "screens320": 1, "source": "fixture/demo（尚未真实采集）｜session capture" },
+      "pages/trade/index": { "chars390": 173, "clickables390": 14, "clickablesTotal390": 14, "screens390": 1, "pageChars390": 298, "small390": 4, "tiny390": 4, "contrastFail390": 1, "chars320": 105, "clickables320": 9, "screens320": 2.4, "source": "real-capture 2026-12-06 @1528916（390×844 · 空自选态 CDP 实测）：自选股按 A-01 下沉到交易页后，删 3 个静态分类 tab 与 6 行预设标的，新增 1 个「管理」入口；空自选让下方计算器 3 tab + 做多 + 4 输入上移进首屏 ⇒ 实测 173 字 / 14 可点（超默认 12，已登记 notFixedByNewPages，棘轮上限 14）。320 列未重采，沿用旧值。" },
+      "pages/sport/index": { "chars390": 105, "clickables390": 6, "clickablesTotal390": 6, "screens390": 1, "pageChars390": 100, "small390": 1, "tiny390": 0, "contrastFail390": 0, "chars320": 105, "clickables320": 6, "screens320": 1, "source": "fixture/demo（尚未真实采集）｜session capture" },
+      "pages/travel/index": { "chars390": 317, "clickables390": 28, "clickablesTotal390": 66, "screens390": 5.5, "pageChars390": 2213, "small390": 60, "tiny390": 16, "contrastFail390": 1, "chars320": 268, "clickables320": 16, "screens320": 6.9, "source": "fixture/demo（尚未真实采集）｜session capture" },
+      "pages/notify/index": { "chars390": 69, "clickables390": 1, "clickablesTotal390": 1, "screens390": 1, "pageChars390": 61, "small390": 0, "tiny390": 0, "contrastFail390": 0, "chars320": 69, "clickables320": 1, "screens320": 1, "source": "fixture/demo（尚未真实采集）｜session capture" },
+      "pages/ledgerImport/index": { "chars390": 124, "clickables390": 5, "clickablesTotal390": 5, "screens390": 1, "pageChars390": 122, "small390": 1, "tiny390": 0, "contrastFail390": 2, "chars320": 124, "clickables320": 5, "screens320": 1, "source": "fixture/demo（尚未真实采集）｜session capture" },
+      "pages/login/index": { "chars390": 256, "clickables390": 11, "clickablesTotal390": 11, "screens390": 1, "pageChars390": 254, "small390": 0, "tiny390": 0, "contrastFail390": 0, "chars320": 196, "clickables320": 12, "screens320": 3.3, "source": "fixture/demo（尚未真实采集）｜no-session capture" },
+      "pages/papers/index": { "chars390": 310, "clickables390": 27, "clickablesTotal390": 87, "screens390": 3.8, "pageChars390": 708, "small390": 4, "tiny390": 1, "contrastFail390": 0, "chars320": 271, "clickables320": 21, "screens320": 5.2, "source": "fixture/demo（尚未真实采集）｜session capture · v4 起为转发壳，不计导航页" },
+      "pages/questionBankMistakes/index": { "chars390": 24, "clickables390": 1, "clickablesTotal390": 1, "screens390": 1, "pageChars390": 24, "small390": 0, "tiny390": 0, "contrastFail390": 0, "chars320": 24, "clickables320": 1, "screens320": 1, "source": "fixture/demo（尚未真实采集）｜session capture · v4 起为转发壳，不计导航页" },
+      "pages/questionBankAnswer/index": { "chars390": 35, "clickables390": 2, "clickablesTotal390": 2, "screens390": 1, "pageChars390": 35, "small390": 1, "tiny390": 0, "contrastFail390": 0, "chars320": 35, "clickables320": 2, "screens320": 1, "source": "fixture/demo（尚未真实采集）｜session capture · v4 起为转发壳，不计导航页" },
+      "pages/questionBankImport/index": { "chars390": 28, "clickables390": 4, "clickablesTotal390": 4, "screens390": 1, "pageChars390": 24, "small390": 1, "tiny390": 0, "contrastFail390": 1, "chars320": 28, "clickables320": 4, "screens320": 1, "source": "fixture/demo（尚未真实采集）｜session capture · v4 起为转发壳，不计导航页" },
+      "pages/mockExamResult/index": { "chars390": 15, "clickables390": 1, "clickablesTotal390": 1, "screens390": 1, "pageChars390": 15, "small390": 1, "tiny390": 0, "contrastFail390": 0, "chars320": 15, "clickables320": 1, "screens320": 1, "source": "fixture/demo（尚未真实采集）｜session capture · v4 起为转发壳，不计导航页" }
+    }
+  },
+  "notFixedByNewPages": [
+    {
+      "route": "pages/mine/index",
+      "chars": 146,
+      "clickables390": 22,
+      "clickablesTotal390": 35,
+      "screens": 1.9,
+      "why": "「我的」首屏 22 可点 = 内容 17 + 底栏 5；新口径内容可点 17。设计稿 v6 目标 9（会员管理 1 + 我的内容 3 + 账户与订阅 3 + 设置前 2）；budget.exceptions 记 17 只作棘轮上限（A21 只能收紧）。"
+    },
+    {
+      "route": "pages/library/index",
+      "chars": 411,
+      "clickables390": 22,
+      "screens": 52,
+      "why": "热点页仍是全站密度最差的一页（52 屏 / 116 全页可点）；video/channels 不拆，登记为已知超标。设计稿 v6 首屏内容可点目标 9，落地后重测。v4 底栏成员不动 ⇒ 本页仍是 Tab",
+      "clickablesTotal390": 116
+    },
+    {
+      "route": "pages/travel/index",
+      "chars": 317,
+      "clickables390": 28,
+      "screens": 5.5,
+      "why": "travelPlan 被判为筛选器拆页；本轮只修移动端入口（宫格换位）与 chip 尺寸（60 处 <44px / 16 处 <24px），密度问题登记为已知超标",
+      "clickablesTotal390": 66
+    },
+    {
+      "route": "pages/shopping/index",
+      "chars": 246,
+      "clickables390": 17,
+      "screens": 1,
+      "why": "购物清单超标来自『输入行 + 比价区 + 商品行 + 推广区』，且电商资质未就绪（PRD §12.1），本轮不动",
+      "clickablesTotal390": 17
+    },
+    {
+      "route": "pages/membership/index",
+      "chars": 359,
+      "clickables390": 9,
+      "screens": 2,
+      "why": "会员页 359 字来自方案 + 支付 + 续费 + 账单四件事；usage 已并回本页一段（不再单独成页），订单明细留在本页，迁移后须实测复核",
+      "clickablesTotal390": 10
+    },
+    {
+      "route": "pages/learn/index",
+      "chars": 246,
+      "clickables390": 16,
+      "screens": 3.7,
+      "why": "学习页首屏 16 可点已超 12；改为「今日主卡 + 开始背词大按钮 + 一行入口 + 三分段」后须实测复核。设计稿 v6 首屏内容可点目标 7；v4 合并 5 个子页后入口行减少，须重新实测",
+      "clickablesTotal390": 40
+    },
+    {
+      "route": "pages/calendar/index",
+      "chars": 183,
+      "clickables390": 56,
+      "effectiveClickables390": 9,
+      "screens": 1.5,
+      "why": "按底栏不计口径，首屏内容可点 = 56 − 42 个日期格 − 5 底栏 = 9（≤12）；设计稿 v6 目标 8（今天/本周 agenda）。原始 56 仅作棘轮上限保留。日期格 onClick 只 setSelected、不改路由（src/pages/calendar/index.tsx:429）。",
+      "clickablesTotal390": 59
+    },
+    {
+      "route": "pages/sxm/index",
+      "chars": 143,
+      "clickables390": 18,
+      "effectiveClickables390": 8,
+      "screens": 1,
+      "why": "口径修正后首屏内容可点 = 18 − 10 个城市快捷 chip = 8（≤12）；字符 143 未超。城市 chip onClick 只 pickQuickCity 改输入值、不改路由（src/pages/sxm/index.tsx:109-111/208）。原始 18 仅作棘轮上限。",
+      "clickablesTotal390": 18
+    },
+    {
+      "route": "pages/ledger/index",
+      "chars": 174,
+      "clickables390": 15,
+      "clickablesTotal390": 21,
+      "screens": 1.6,
+      "why": "2026-12-06 390×844 真实重采实测首屏 15 可点（分类导出 1 + 三条账目行的删除入口 3 + 表单/工具/预算/FAB 等），超过默认预算 12。此前口头约定「首屏 10 点」从未写入断言；重采后以实测 15 为上界登记棘轮（再涨即红），对应变异已加入 mutations-page-density。"
+    },
+    {
+      "route": "pages/briefing/index",
+      "chars": 214,
+      "clickables390": 12,
+      "screens": 2.6,
+      "why": "晨报首屏内容可点 12（底栏 5 不计）= 顶栏 2 + 复习卡 2 + 待练卡 2 + 收件箱卡 2 + 时间线 4；与 briefingHome.firstScreen.total = 12、firstScreenTargets 一致（设计稿 v6）。",
+      "clickablesTotal390": 28
+    },
+    {
+      "route": "pages/login/index",
+      "chars": 256,
+      "clickables390": 11,
+      "screens": 1,
+      "why": "登录页（无登录态实测）：首屏 256 字 > 200，字符数超标；本轮不处理，登记为已知超标",
+      "clickablesTotal390": 11
+    },
+    {
+      "route": "pages/trade/index",
+      "chars": 173,
+      "clickables390": 14,
+      "clickablesTotal390": 14,
+      "screens": 1,
+      "why": "2026-12-06 自选股恢复（A-01 下沉到交易页）带来的首屏可点增加：新增「管理」入口 1 个，且空自选态比原 6 行预设标的更矮，使原本在首屏下的计算器 3 个 tab + 做多 + 4 个输入上移进首屏 ⇒ 11→14。按「新能力带来的可点增加」登记棘轮上限 14（再涨即红）；不削原测算内容、不放宽全局预算 12。"
+    }
+  ],
+  "mergeAllowance": {
+    "note": "合并宿主页的首屏可点额度。与 budget.exceptions 分开登记：exceptions 受 A21『只能收紧』约束（有基线的页例外值必须 ≤ 基线实测），而合并宿主页的首屏必然多于宿主基线（多了一行 tab 切换器）。额度公式固定为『宿主基线 + 被合并页数』，且不得超过默认预算 12。",
+    "items": [
+      {
+        "host": "pages/questionBank/index",
+        "mergedIn": [
+          "pages/papers/index",
+          "pages/questionBankMistakes/index",
+          "pages/questionBankAnswer/index",
+          "pages/questionBankImport/index"
+        ],
+        "allowedFirstScreenClickables": 12,
+        "why": "题库页首屏基线 8 可点（fixture/demo，尚未真实采集；该快照里 4 个 chip 在 y=73 行）。合并 4 个页；2026-12-10 起切换器改为 2 个主视图（练习 / 真题卷）+ 3 个练习内段（全部题目 / 错题本 / 导入）= 5 个 ⇒ 按同一口径推导 8 − 4 + 5 = 9（推导值，未重采），≤ 默认预算 12。额度仍按上限 12 登记，不放宽"
+      },
+      {
+        "host": "pages/mockExam/index",
+        "mergedIn": [
+          "pages/mockExamResult/index"
+        ],
+        "allowedFirstScreenClickables": 4,
+        "why": "模考页首屏基线实测 3 可点。合并成绩单 ⇒ 首屏多一个『成绩』tab ⇒ 3 + 1 = 4，仍远低于默认预算 12"
+      }
+    ]
+  },
+  "firstScreenTargets": {
+    "note": "各 Tab 首屏内容可点目标（固定底栏 5 项不计入）。数值来自设计稿 v6；文档只引用本字段派生值，不再另写常量。",
+    "excludeTabBar": true,
+    "tabBarClickables": 5,
+    "pages": {
+      "pages/briefing/index": 12,
+      "pages/learn/index": 7,
+      "pages/library/index": 9,
+      "pages/calendar/index": 8,
+      "pages/mine/index": 9
+    }
+  }
+}

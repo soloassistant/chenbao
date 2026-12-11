@@ -227,7 +227,7 @@ const created: string[] = [];
         [
         `📅 已把「${title}」固定为每周${wm[1]}，未来 4 次已排入：`,
         ...created.map((s) => `· ${s}`),
-        '日历页可查看忙闲分布，晨报会按天提醒。'
+        '日程页可查看忙闲分布，晨报会按天提醒。'
         ].join('\n')
       );
     }
@@ -254,7 +254,7 @@ const created: string[] = [];
     return commitPlan(
       plan,
       (next) => titles.every((t) => next.events.some((e) => e.startTime + ' ' + e.title === t)),
-      [`📅 已批量排入 ${created.length} 条日程：`, ...created.map((s) => `· ${s}`), '日历页可查看忙闲分布。'].join('\n')
+      [`📅 已批量排入 ${created.length} 条日程：`, ...created.map((s) => `· ${s}`), '日程页可查看忙闲分布。'].join('\n')
     );
   }
   return '批量排班可以这样说：「把周会固定到每周二上午」，或「下周一站会、周三评审、周五复盘」。';

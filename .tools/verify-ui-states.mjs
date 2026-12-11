@@ -343,22 +343,26 @@ if (!has('briefing')) {
   ok(false, 'B0 briefing 页源码存在', FILES.briefing);
 } else {
   const buttons = elements(code.briefing, 'Button').filter((b) => b.open.includes('styles.searchButton'));
-  ok(buttons.length === 2, 'B1 头部有两个 searchButton（🔍 与 🔄）', `实际 ${buttons.length} 个`);
-  const searchBtn = buttons.find((b) => b.inner.includes('🔍'));
-  const refreshBtn = buttons.find((b) => b.inner.includes('🔄'));
-  ok(!!searchBtn, 'B2 找得到 🔍 按钮');
-  ok(!!refreshBtn, 'B3 找得到 🔄 按钮');
+  ok(buttons.length === 2, 'B1 头部有两个 searchButton（搜索 与 刷新）', `实际 ${buttons.length} 个`);
+  // ★ 2026-12-10：原来靠子节点的 emoji（🔍 / 🔄）定位这两个按钮。图标换成线稿后
+  //   子节点是无文本的 <View>，emoji 锚点全部失效 —— 改为按**源码顺序**取（第 1 个是搜索、
+  //   第 2 个是刷新），再用各自的 aria-label 键交叉验证（B6 / B8）：若两者写反，B6/B8 会红，
+  //   所以这个顺序不是「拍脑袋认定」，而是被后续断言钉住的。
+  const searchBtn = buttons[0];
+  const refreshBtn = buttons[1];
+  ok(!!searchBtn, 'B2 找得到搜索按钮（源码顺序第 1 个 searchButton）');
+  ok(!!refreshBtn, 'B3 找得到刷新按钮（源码顺序第 2 个 searchButton）');
   const searchAria = searchBtn ? /aria-label\s*=\s*\{([^}]*)\}/.exec(searchBtn.open) : null;
   const refreshAria = refreshBtn ? /aria-label\s*=\s*\{([^}]*)\}/.exec(refreshBtn.open) : null;
-  ok(searchAria !== null, 'B4 🔍 按钮有 aria-label');
-  ok(refreshAria !== null, 'B5 🔄 按钮有 aria-label');
+  ok(searchAria !== null, 'B4 搜索按钮有 aria-label');
+  ok(refreshAria !== null, 'B5 刷新按钮有 aria-label');
   if (searchAria) {
-    ok(/briefing\.searchBtn/.test(searchAria[1]), 'B6 🔍 的 aria-label 指向可读文案键', searchAria[1].trim());
-    ok(!/🔍|🔄/.test(searchAria[1]), 'B7 🔍 的 aria-label 里**没有** emoji', searchAria[1].trim());
+    ok(/briefing\.searchBtn/.test(searchAria[1]), 'B6 搜索按钮的 aria-label 指向可读文案键', searchAria[1].trim());
+    ok(!/🔍|🔄/.test(searchAria[1]), 'B7 搜索按钮的 aria-label 里**没有** emoji', searchAria[1].trim());
   }
   if (refreshAria) {
-    ok(/briefing\.refreshBtn/.test(refreshAria[1]), 'B8 🔄 的 aria-label 指向可读文案键', refreshAria[1].trim());
-    ok(!/🔍|🔄/.test(refreshAria[1]), 'B9 🔄 的 aria-label 里**没有** emoji', refreshAria[1].trim());
+    ok(/briefing\.refreshBtn/.test(refreshAria[1]), 'B8 刷新按钮的 aria-label 指向可读文案键', refreshAria[1].trim());
+    ok(!/🔍|🔄/.test(refreshAria[1]), 'B9 刷新按钮的 aria-label 里**没有** emoji', refreshAria[1].trim());
   }
 }
 
@@ -480,8 +484,10 @@ if (!has('briefing')) {
   ok(codeHas('briefing', /if\s*\(\s*refreshingRef\.current\s*\)\s*return;/), 'G2 守卫生效：已在飞就直接返回');
   ok(codeHas('briefing', /refreshingRef\.current\s*=\s*false/), 'G3 结束后复位（否则第二次刷新永远无效）');
   ok(codeHas('briefing', /handleRefreshBriefing/), 'G4 刷新按钮走带守卫的入口');
-  const refreshBtn = elements(code.briefing, 'Button').find((b) => b.inner.includes('🔄'));
-  ok(!!refreshBtn && /handleRefreshBriefing/.test(refreshBtn.open), 'G5 🔄 按钮调的是带守卫的入口（不是裸 loadBriefing）');
+  // ★ 2026-12-10：原来按子节点的 emoji（🔄）定位刷新按钮；图标改线稿后子节点无文本。
+  //   改按 aria-label 键定位（与本组要断言的 onClick 正交，不会自证）。
+  const refreshBtn = elements(code.briefing, 'Button').find((b) => /briefing\.refreshBtn/.test(b.open));
+  ok(!!refreshBtn && /handleRefreshBriefing/.test(refreshBtn.open), 'G5 刷新按钮调的是带守卫的入口（不是裸 loadBriefing）');
 }
 
 /* ------------------------------------------------------------------ */

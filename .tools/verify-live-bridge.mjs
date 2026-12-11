@@ -234,7 +234,11 @@ assert(
     'B7 视频 url 用 bvid 重建规范形态（前端白名单只认 bilibili.com/video/BV…）',
     /'https:\/\/www\.bilibili\.com\/video\/'\s*\+\s*bvid/.test(fetchData)
   );
-  const boards = stripJsComments(read('.tools/boards-core.js'));
+  // 2026-12-10：板块解析器搬进 cloudfunctions/webSearch/hot-boards.js（云函数打包要自带，
+  // 且与 H5 共用同一份实现）⇒ 断言必须同时读两个文件，否则这里会误报「B站不再带封面」。
+  const boards = stripJsComments(
+    read('.tools/boards-core.js') + '\n' + read('cloudfunctions/webSearch/hot-boards.js')
+  );
   assert(
     'B8 B站解析带齐封面/时长/UP主/播放量/bvid',
     /image: pic/.test(boards) &&

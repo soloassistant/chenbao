@@ -366,8 +366,56 @@ function buildVideos(boardItems) {
   return out;
 }
 
-/** 聚合全部源 → { items, meta }；跨源轮询交错去重 + 新鲜度闸门 */
-async function fetchHotspot() {
+/** 热榜板块的退避表与「失败沿用上次」的合并口径 —— **与云函数共用同一份实现**
+ *  （cloudfunctions/webSearch/hot-boards.js）。为什么要共用：小程序端现在也会产出
+ *  hotBoards，两端各写一遍退避/合并，必然在「连败怎么数、stale 的 fetchedAt 取哪次」
+ *  这类细节上分叉（本仓库为此吃过多次亏）。
+ *
+ *  口径：连败 1 → 30min；2 → 1h；3 → 2h；4 → 4h；≥5 → 6h（封顶）。
+ *  ⚠️ 退避只影响**是否发请求**，不影响展示：窗口内沿用上次成功的榜单并标 stale，
+ *     用户看到的仍是「数据截至 X」，不是空白。
+ */
+const { boardRetryAt, mergeBoards } = require('../cloudfunctions/webSearch/hot-boards.js');
+
+/** 上一份快照里「还没到重试时间」的板块 id —— 这些本次不发请求。 */
+function backoffSkipIds(prev, now) {
+  const list = (((prev || {}).hotBoards || {}).boards || []).filter((b) => b && b.id);
+  const out = [];
+  for (const b of list) {
+    const at = b.nextRetryAt ? Date.parse(b.nextRetryAt) : NaN;
+    if (Number.isFinite(at) && at > now) out.push(b.id);
+  }
+  return out;
+}
+
+/** 故障演练用的 URL 覆盖（2026-12-09）。
+ *
+ *  用法：`HOTBOARD_URL_OVERRIDE='{"baidu":"https://127.0.0.1:9/board"}' node .tools/fetch-data.js ...`
+ *  指向一个必然连不上的地址 ⇒ 走的是与「源真的挂了」**完全相同**的失败路径
+ *  （fetch 抛 network 错 → reason='network'），不用改源码也不用断网。
+ *  生产与 CI 都不设这个变量 ⇒ 返回 undefined，行为零变化。
+ */
+function boardUrlOverride() {
+  const raw = process.env.HOTBOARD_URL_OVERRIDE;
+  if (!raw) return undefined;
+  try {
+    const o = JSON.parse(raw);
+    if (o && typeof o === 'object' && !Array.isArray(o)) return o;
+    console.warn('[fetch-data] HOTBOARD_URL_OVERRIDE 必须是对象，已忽略');
+  } catch (e) {
+    console.warn('[fetch-data] HOTBOARD_URL_OVERRIDE 不是合法 JSON，已忽略:', (e && e.message) || e);
+  }
+  return undefined;
+}
+
+/** 聚合全部源 → { items, meta }；跨源轮询交错去重 + 新鲜度闸门
+ *
+ * @param {object|null} prev  上一份快照（读自 --out 指向的文件）。用途只有一个：
+ *   热榜板块失败时**沿用上一份该板块的条目**，并把「截至时间」如实带出去 ——
+ *   否则一次抖动就会让「实时热榜」整块变空，而这正是用户投诉过的形态。
+ * @param {string[]} skipIds  退避窗口内不请求的板块 id（见 boardRetryAt()）
+ */
+async function fetchHotspot(prev, skipIds) {
   const groups = [];
   const srcStatus = [];
   const now = Date.now();
@@ -415,11 +463,25 @@ async function fetchHotspot() {
     });
   // 热榜板块：走仓库自带的零依赖实现（.tools/boards-core.js），**不依赖本机 DailyHotApi 服务** ——
   // 本脚本跑在 GitHub Actions runner 上，够不到 127.0.0.1:6688，这正是线上长期没有热榜的原因。
-  // 覆盖 6 个板块（含全部 4 个垂类）；微博/知乎/抖音 需 cookie，服务器环境取不到，仍在注释里记明。
-  const boards = { total: 0, ok: 0, items: 0, skipped: [] };
+  // 覆盖 9 个板块（4 个垂类 + 4 个综合热搜 + GitHub 趋势）；微博/抖音需 cookie，服务器环境取不到，
+  // 仍在注释里记明。知乎走 api.zhihu.com 裸请求可取（2026-12-09 实测，见 boards-core.js 文件头）。
+  const boards = { total: 0, ok: 0, items: 0, skipped: [], reused: 0 };
+  /** 「实时热榜」的按板块载荷（2026-12-09 新增）：
+   *  { at, boards:[{ id,label,ok,reason,stale,fetchedAt,failStreak,nextRetryAt,count,items:[{rank,title,hot,url}] }] }
+   *  与 items 的分工：items 是混进资讯流的统一条目，hotBoards 是「榜单」视角
+   *  （要保留名次、热度、以及每个板块**自己**的截至时间）。
+   *  ⚠️ 没拿到新数据不等于没数据：失败/退避时沿用 prev 的同名板块条目，stale=true，
+   *     fetchedAt 保持上次成功的时刻 —— 页面据此显示「数据截至 X」而不是假装刚更新。 */
+  const hotBoards = { at: null, boards: [] };
   let boardItems = [];
   try {
-    const r = await fetchAllBoards({ limitPerBoard: RSS_PER_SOURCE });
+    const r = await fetchAllBoards({
+      limitPerBoard: RSS_PER_SOURCE,
+      skipIds: skipIds || [],
+      urlOverride: boardUrlOverride()
+    });
+    const nowIso = new Date().toISOString();
+    hotBoards.at = nowIso;
     boards.total = r.statuses.length;
     boards.ok = r.statuses.filter((s) => s.ok).length;
     boards.items = r.items.length;
@@ -427,6 +489,16 @@ async function fetchHotspot() {
     for (const s of r.statuses) {
       srcStatus.push({ name: s.label, count: 0, ok: s.ok, reason: s.reason || '' });
       if (!s.ok) boards.skipped.push(s.label + '(' + (s.reason || 'unknown') + ')');
+    }
+    // 合并口径抽到 hot-boards.js（与小程序云函数共用）：成功→新数据；失败/退避→沿用上次并标 stale
+    hotBoards.boards = mergeBoards(prev && prev.hotBoards ? prev.hotBoards.boards : [], r.boards, nowIso);
+    for (const entry of hotBoards.boards) {
+      if (entry.stale) {
+        console.warn(
+          '[fetch-data] 热榜 ' + entry.label + ' 本次无新数据（' + entry.reason + '）→ 沿用上次 ' +
+            entry.items.length + ' 条，截至 ' + (entry.fetchedAt || '未知')
+        );
+      }
     }
     // 每个板块作为独立 group 入组 → 沿用跨源轮询交错，避免单一板块霸占前列（与 static-server 同口径）
     for (const label of new Set(r.items.map((it) => it.source))) {
@@ -448,9 +520,25 @@ async function fetchHotspot() {
         });
       if (g.length) groups.push(g);
     }
+    boards.reused = hotBoards.boards.filter((b) => b.stale).length;
   } catch (e) {
     boards.error = String((e && e.message) || e);
     console.warn('[fetch-data] 热榜板块整体失败（不影响 RSS 部分）：' + boards.error);
+    // 整块失败也要有降级：把上一份的榜单原样带出去并标 stale —— 空榜单比旧榜单更糟，
+    // 用户至少要知道「截至什么时候」而不是看到一块空白。
+    const prevBoards = (((prev || {}).hotBoards || {}).boards || []).filter((b) => b && b.id);
+    if (prevBoards.length) {
+      hotBoards.at = (prev.hotBoards && prev.hotBoards.at) || null;
+      hotBoards.boards = prevBoards.map((b) => ({
+        ...b,
+        ok: false,
+        reason: b.reason || boards.error,
+        stale: Array.isArray(b.items) && b.items.length > 0,
+        failStreak: (Number(b.failStreak) || 0) + 1,
+        nextRetryAt: boardRetryAt((Number(b.failStreak) || 0) + 1)
+      }));
+      boards.reused = hotBoards.boards.filter((b) => b.stale).length;
+    }
   }
 
   for (const st of srcStatus) {
@@ -506,7 +594,14 @@ async function fetchHotspot() {
   return {
     items,
     videos,
-    meta: { updatedAt: new Date().toISOString(), stale: false, sources: srcStatus, dropped, boards }
+    meta: {
+      updatedAt: new Date().toISOString(),
+      stale: false,
+      sources: srcStatus,
+      dropped,
+      boards,
+      hotBoards
+    }
   };
 }
 
@@ -587,6 +682,21 @@ function guardRegression(outPath, newItems) {
  *                       让构建仍能出产物（数据保旧优先）。CI 的 refresh-data **不带**这个开关，
  *                       行为不变（源全挂仍然红灯）—— 那才是 CI 该有的语义。
  */
+/** 读上一份快照（读不出来就是 null，绝不因此中断抓取）。
+ *  只用来做两件事：热榜板块的「沿用上次成功」与退避判断。 */
+function readPrevSnapshot(outPath) {
+  if (!outPath) return null;
+  try {
+    if (!fs.existsSync(outPath)) return null;
+    const raw = fs.readFileSync(outPath, 'utf8');
+    const j = JSON.parse(raw);
+    return j && Array.isArray(j.items) ? j : null;
+  } catch (e) {
+    console.warn('[fetch-data] 上一份快照不可读（按首次运行处理）:', (e && e.message) || e);
+    return null;
+  }
+}
+
 async function main() {
   const argIdx = process.argv.indexOf('--out');
   const outPath = argIdx > -1 ? process.argv[argIdx + 1] : null;
@@ -607,7 +717,12 @@ async function main() {
     }
   };
 
-  const { items, videos, meta } = await fetchHotspot();
+  const prev = readPrevSnapshot(outPath);
+  const skipIds = backoffSkipIds(prev, Date.now());
+  if (skipIds.length) {
+    console.warn('[fetch-data] 热榜退避中，本次不请求：' + skipIds.join(', '));
+  }
+  const { items, videos, meta } = await fetchHotspot(prev, skipIds);
   if (!items.length) {
     const hasExisting = !!(outPath && fs.existsSync(outPath) && fs.statSync(outPath).size > 0);
     console.error('[fetch-data] all sources failed - keep existing output untouched');

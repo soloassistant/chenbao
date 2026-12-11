@@ -313,6 +313,31 @@ export interface SupportTicketInput {
 /** duplicate = 同号工单已落库（网络重试场景），对用户应视为提交成功。 */
 export type SupportTicketResult = 'ok' | 'duplicate' | 'failed' | 'no-db';
 
+/**
+ * 注销闭包工单（2026-12-09）。
+ *
+ * 只写 ticket_no / request_type；owner_id 与 created_at 走表默认值。
+ * **不写 note / contact / user_ref / record_kinds**——注销回执不是客服对话，
+ * 不应携带任何正文或 PII。ticket_no 是用户注销后唯一的回执。
+ */
+export async function closureTicketInsert(input: { ticketNo: string }): Promise<SupportTicketResult> {
+  const db = await getCloudDatabase();
+  if (!db) return 'no-db';
+  const res = await db.from('support_tickets').insert({
+    ticket_no: input.ticketNo,
+    request_type: 'delete_cloud_records'
+  });
+  if (res.error?.code === '23505') return 'duplicate';
+  if (res.error) {
+    unwrap(res, 'support_tickets insert');
+    return 'failed';
+  }
+  // insert 不要求返回 representation；data=null 不代表失败。
+  // 旧写法 `unwrap(...) !== null` 会把「行已写入但 data 为空」误报成 failed，
+  // 注销完成页因此显示「工单未提交成功」，用户可能重复提单。
+  return 'ok';
+}
+
 export async function supportTicketInsert(input: SupportTicketInput): Promise<SupportTicketResult> {
   const db = await getCloudDatabase();
   if (!db) return 'no-db';

@@ -251,12 +251,13 @@ ok(
     )
 );
 
-// B5 「一键注销」不得声称删掉账号本身（H5 没有删号接口，只能走客服）
-const oneClickSents = sentencesOf(LEGAL_ALL).filter((s) => s.includes('一键注销'));
+// B5 「清除云端数据」不得声称删掉账号本身（H5 没有删号接口，只能走客服）
+// 2026-12-09：按钮从「注销账号」改为「清除云端数据」，判据跟随新词，不降标准。
+const clearSents = sentencesOf(LEGAL_ALL).filter((s) => s.includes('清除云端数据'));
 ok(
-  'B5 「一键注销」句没有声称连账号一起删掉（账号删除必须指向客服/其他条款）',
-  oneClickSents.length > 0 &&
-    oneClickSents.every((s) => !s.includes('删除账号') && (!s.includes('账号本身') || s.includes('见第')))
+  'B5 「清除云端数据」句没有声称连账号一起删掉（账号删除必须指向客服/其他条款）',
+  clearSents.length > 0 &&
+    clearSents.every((s) => !s.includes('删除账号') && (!s.includes('账号本身') || s.includes('见第') || s.includes('客服')))
 );
 ok('B5 全文给出「联系客服」作为删号出口（否则用户无路可走）', LEGAL_ALL.includes('联系客服'));
 
@@ -356,10 +357,10 @@ ok('E2 同意逻辑（hasAgreedConsent / saveConsent）只比对 LEGAL_CONSENT_V
   hasAgreedFn.includes('rec.version === LEGAL_CONSENT_VERSION') &&
     saveConsentFn.includes('version: LEGAL_CONSENT_VERSION') &&
     !/LEGAL_VERSION/.test(hasAgreedFn + saveConsentFn));
-ok('E2b 未签字文案版本不得驱动复同意（LEGAL_VERSION 带 PENDING-SIGNATURE，且与 LEGAL_CONSENT_VERSION 不同值）',
-  copyVer.endsWith('-PENDING-SIGNATURE') &&
+ok('E2b 定稿后同意版本与文案版本一致，且不带 PENDING-SIGNATURE（B 案：旧同意失效）',
+  !copyVer.includes('PENDING-SIGNATURE') &&
     !consentVer.includes('PENDING-SIGNATURE') &&
-    copyVer !== consentVer);
+    copyVer === consentVer);
 
 /* ================================================================== */
 /* E3. 敏感个人信息（运动/健康）的单独同意闸门                            */

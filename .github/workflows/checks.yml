@@ -12,6 +12,7 @@
 #   · verify:extlink 外链门禁 isSafeExternalUrl 的判定矩阵回归（纯离线、就地转译源码）
 #   · verify:trust   信任过滤「接线」回归：三条产出链路是否都真的调到了过滤器（纯离线）
 #   · verify:batch1  A 返回键 / B 订阅分叉 / C tab 新鲜窗口的结构性回归（纯离线、读源码断言）
+#   · verify:dressing 穿衣建议档位回归（8 档 × 8 边界 + 体感/均温/降级，--mutate 自证判别力）
 #   · verify:cloudllm 云端 LLM 超时与熔断行为回归（纯离线，用 globalThis 打桩替掉 create）
 #   · verify:ledger-aggregate 记账聚合口径回归（今日口径 / 类目 Top3 / 预算标记 / 未知分类占位）
 #   · verify:ledger-export    记账导出回归（CSV 转义与公式注入前置 / 文件名 / 空数据短路 / 双端分支）
@@ -128,6 +129,11 @@ jobs:
         # 以及 tab 切回时新鲜窗口守卫是否真的包住了刷新。这些点在 2026-10 的 P0 里
         # 「切 tab 不刷新」就是守卫被挪到定时器外面造成的，而当时 41 个 harness 全绿。
         run: npm run verify:batch1
+
+      - name: 穿衣建议档位回归
+        # 文字（dressAdvice）与小人换装（dressTier）必须命中同一张 DRESS_BANDS、同一个体感温度；
+        # 改阈值/档位顺序/体感优先级任一处都会让两者各说一套，而界面零报错。
+        run: npm run verify:dressing -- --mutate
 
       - name: 云端 LLM 超时与熔断回归
         # 守的是「云端卡死时调用方不能无限挂起」：60s 超时须返回 null，且熔断窗口内
@@ -280,6 +286,14 @@ jobs:
         # 「距离未知」说成 0.00 公里；③详情页大号距离对未知的显示「—」。
         # 纯离线（esbuild 就地编译 + vm 真渲染页面 + 真读 localStorage 落库记录）。
         run: npm run verify:sport-integrity
+
+      - name: 运动地图 / 多类型 / AI 意见回归
+        # 守 2026-12-10 这四件事：①分类型统计与合计用同一份数据（三类之和 == 合计）；
+        # ②骑行看速度、健走看配速+步数（没步数不许估）；③GPX/TCX 真算距离/时长，
+        # 无点/单点/超大/非目标格式分别报错；④capability 未知态 fail-closed、
+        # AI 提示词只发指标不发经纬度；⑤地图几何（点落在画布内、瓦片 ≤12、比例尺）。
+        # 纯离线（esbuild 打包纯逻辑 + vm 执行），零网络、零密钥。
+        run: npm run verify:sport-map
 
       - name: 收件箱口径回归
         # 守三件用户能直接感知的事：①账单转存的分类由数据层按原文推断（页面不得写死
@@ -510,6 +524,14 @@ jobs:
         # 截获 sendOtp 请求体，把整张区号表逐条喂给真 SDK 验证「未被改写」。
         run: npm run verify:phone-intl
 
+      - name: 人机验证接线门禁
+        # 守「发码前必须过人机验证」：登录/注册、绑定手机号、找回密码（短信与邮件）四个发码点
+        # 必须在**发码前**调用 ensureCaptchaPassed 并按结果拦截；新增发码入口不改白名单就红。
+        # 同时钉住 2026-12-10 反转的降级策略：脚本加载失败 / 控件异常 → 不发码（旧版静默放行）。
+        # 用 esbuild + vm 在 mock 沙箱里真跑 src/utils/captcha.ts（假定时器造「脚本超时」），
+        # 零网络、零真实短信。
+        run: npm run verify:captcha
+
       - name: 云函数离线门禁
         # 24 个云函数目前**一个都部署不了**（缺 WX_APPID / WX_PRIVATE_KEY_PATH / WX_CLOUD_ENV，
         # 根因是小程序主体未注册）。没人部署，就没有任何环节会去加载这些文件——
@@ -525,6 +547,32 @@ jobs:
         # 2026-11-11 合入 PR #57 时补上门禁接线 —— 此前脚本在仓库里但没人跑
         #（PR 描述里就写着「该测试脚本未接入 verify:all」）。
         run: npm run verify:openid-redaction
+
+      - name: 收件箱提取日志隐私门禁
+        # 守「提取结果不入 console」：会议时间、约定、账单金额、地点、人名等
+        # 用户内容不得随日志落进控制台；只允许条数/耗时/成功与否这类元信息。
+        # 纯静态读源码（把 console 参数放进哨兵作用域求值），零网络，可安全进 CI。
+        run: npm run verify:inbox-log-privacy
+
+      - name: 交易页名实对齐门禁
+        # 守「只读行情 + 测算」的对外承诺边界：交易页文件（含注释）与 trade.* 文案
+        # 不得出现 下单/持仓/成交/买入/卖出；标题与占位文案必须如实写「行情与测算」。
+        # 纯静态读源码，零网络，可安全进 CI。
+        run: npm run verify:trade-honesty
+
+      - name: 自选股同步与删除回归
+        # A-01 把自选股下沉到 pages/trade 后，本门禁的交互断言随之改指交易页：
+        # 云端恢复后重读、useDidShow 重读、删除按钮稳定 className、删一条退出管理态。
+        # 纯静态读源码（cloudSync.ts + pages/trade），零网络、零密钥，CI 可直接跑。
+        # 2026-12-06 之前它被登记进 CI_EXEMPT（理由「由 verify:all 覆盖」），而 CI 从不跑
+        # verify:all ⇒ 4 条断言自 58544d8 起恒红，两天没人发现。现在真实执行。
+        run: npm run verify:watchlist-sync
+
+      - name: 搜索结果定位门禁
+        # 守「点搜索结果真的到归属页并定位」：搜索页 openResult 走 URL query（focus/q/scroll），
+        # 目标页读取 focus 后滚动高亮、找不到给空态；返回搜索保留关键词与滚动位置。
+        # 纯静态读源码，零网络，可安全进 CI。
+        run: npm run verify:search-jump
 
       - name: 提示注入门禁（长期记忆不得被提升为指令）
         # 守 2026-11-11 评审指出的风险：长期记忆来自对话历史（不可信输入），
@@ -630,6 +678,12 @@ jobs:
         # 其中 I 组是**运行时**断言（esbuild 编译 src/utils/burst.ts 后真调 pickBurst）。
         run: npm run verify:interaction
 
+      - name: 首屏密度门禁（G-density）
+        # 读仓库根 docs/ia-target.json 判定首屏字数 / 可点数与登记例外，
+        # 并用 .tools/fixtures/density-capture-390x844.json 校验 390×844 首屏元素快照。
+        # 默认路径由脚本自身位置推导（不依赖 cwd）；缺文件 / 参数不合法时给出可读错误并 exit 2。
+        run: npm run verify:page-density
+
       - name: 主干流程门禁（338 条）
         # 2026-11-27 新增。守「所有页面连成一套完整流程」这件事不许烂掉：
         # 流程图在 src/utils/flowMap.ts（单一事实源），门禁逐条核对
@@ -726,6 +780,12 @@ jobs:
       - name: 语言学习 · 教材与模块门禁（每语种多本教材 / 教材选择落盘且按语种分开 / 进度按教材分开 / 五个模块 / 写作判分 / 显式语法题）
         # 判别力自证：LEARN_SRC=<改动前的 src> 跑同一脚本必须 FAIL
         run: npm run verify:learn-textbook-modules
+
+      - name: 学习线 IA 收敛门禁（导航页 6 / 合并壳转发 / 深度基线）
+        # 守 v4 学习 IA：5 个旧路由必须保留 redirectTo 壳但不计导航页，
+        # 学习域导航页数 = 6，保留页深度不退化，且无指向已合并页的残留入口。
+        # 纯静态读源码，零网络，可安全进 CI。
+        run: npm run verify:learn-ia
 
       - name: 数据库迁移门禁（v12：RLS / DDL / 幂等 / 列一致性）
         run: npm run verify:db-migrations

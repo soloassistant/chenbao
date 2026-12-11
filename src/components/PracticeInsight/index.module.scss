@@ -1,0 +1,212 @@
+@use '@/styles/variables.scss' as *;
+
+/* 分题型正确率（2026-12-09）
+   与练习热力图同一套卡片骨架（$color-bg-card / $color-card-border 在深色下走 var(--dm-*)），
+   保证两张卡挨着放时观感一致。 */
+.wrap {
+  margin-bottom: $spacing-md;
+  padding: $spacing-md;
+  background: $color-bg-card;
+  border: 1rpx solid $color-card-border;
+  border-radius: $radius-lg;
+}
+
+/* 标题与副标题各占一行：390 宽下并排会把「分题型正确率」挤断成两行（2026-12-09 实测） */
+.head {
+  display: block;
+}
+
+.title {
+  display: block;
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.meta {
+  display: block;
+  margin-top: 4rpx;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.range {
+  display: block;
+  margin-top: 4rpx;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+/* 结论区：三条编号结论，比一整块段落更好扫 */
+.conclusion {
+  margin-top: $spacing-sm;
+  padding: $spacing-sm;
+  background: $color-bg-hover;
+  border-radius: $radius-sm;
+}
+
+.conclusionTitle {
+  display: block;
+  margin-bottom: $spacing-xs;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.line {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-xs;
+  margin-top: 6rpx;
+}
+
+.dot {
+  flex-shrink: 0;
+  width: 28rpx;
+  height: 28rpx;
+  line-height: 28rpx;
+  text-align: center;
+  border-radius: $radius-round;
+  background: $color-primary-strong;
+  color: #fff;
+  font-size: 18rpx;
+}
+
+.lineText {
+  flex: 1;
+  font-size: $font-size-sm;
+  line-height: 1.5;
+  color: $color-text-secondary;
+}
+
+.tableHead {
+  display: flex;
+  align-items: center;
+  margin-top: $spacing-md;
+  padding-bottom: $spacing-xs;
+  border-bottom: 1rpx solid $color-card-border;
+}
+
+.thType {
+  flex: 1;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.thNum {
+  width: 96rpx;
+  text-align: right;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.thRate {
+  width: 132rpx;
+  text-align: right;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.group {
+  margin-top: $spacing-sm;
+}
+
+.groupTitle {
+  display: block;
+  margin-bottom: 4rpx;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.row {
+  padding: 10rpx 0 6rpx;
+}
+
+.rowLowest {
+  /* 最低的那行只加一条左侧色条：不加底色，避免把"样本不足"的行也一起染色 */
+  border-left: 4rpx solid $color-primary-strong;
+  padding-left: $spacing-xs;
+}
+
+.rowHead {
+  display: flex;
+  align-items: center;
+}
+
+.typeName {
+  flex: 1;
+  font-size: $font-size-sm;
+  color: $color-text-primary;
+}
+
+.badge {
+  margin-right: $spacing-xs;
+  padding: 0 8rpx;
+  border-radius: $radius-xs;
+  background: $color-primary-strong;
+  color: #fff;
+  font-size: 18rpx;
+  line-height: 26rpx;
+}
+
+.attempts {
+  width: 96rpx;
+  text-align: right;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.rate {
+  width: 132rpx;
+  text-align: right;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+/* 样本不足：压低对比度 + 不给数字，视觉上就不该被当成"结果"看 */
+.rateThin {
+  font-weight: $font-weight-normal;
+  color: $color-text-tertiary;
+}
+
+.barTrack {
+  margin-top: 6rpx;
+  height: 6rpx;
+  border-radius: 3rpx;
+  background: $color-bg-hover;
+  overflow: hidden;
+}
+
+.barFill {
+  height: 100%;
+  border-radius: 3rpx;
+  background: rgba(199, 55, 26, 0.55);
+}
+
+.barFillLowest {
+  background: $color-primary-strong;
+}
+
+.abandon {
+  display: block;
+  margin-top: 4rpx;
+  font-size: 18rpx;
+  color: $color-text-tertiary;
+}
+
+.legacy {
+  display: block;
+  margin-top: $spacing-sm;
+  font-size: $font-size-xs;
+  line-height: 1.5;
+  color: $color-text-tertiary;
+}
+
+.foot {
+  display: block;
+  margin-top: $spacing-xs;
+  font-size: 18rpx;
+  line-height: 1.5;
+  color: $color-text-tertiary;
+}

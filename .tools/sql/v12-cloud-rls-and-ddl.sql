@@ -360,7 +360,7 @@ GRANT ALL ON TABLE public.user_kv TO service_role;
 CREATE TABLE IF NOT EXISTS public.support_tickets (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   ticket_no text NOT NULL UNIQUE,
-  owner_id text NOT NULL DEFAULT auth.uid(),
+  owner_id text NOT NULL DEFAULT auth.uid()::text,
   request_type text NOT NULL DEFAULT 'delete_cloud_records' CHECK (request_type IN ('delete_cloud_records')),
   user_ref text NOT NULL DEFAULT '',
   local_deleted_at timestamptz,
@@ -376,13 +376,13 @@ ALTER TABLE public.support_tickets ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS support_tickets_insert_own ON public.support_tickets;
 CREATE POLICY support_tickets_insert_own ON public.support_tickets
-  FOR INSERT TO authenticated WITH CHECK (owner_id = auth.uid());
+  FOR INSERT TO authenticated WITH CHECK (owner_id = auth.uid()::text);
 
 DROP POLICY IF EXISTS support_tickets_select_own ON public.support_tickets;
 CREATE POLICY support_tickets_select_own ON public.support_tickets
-  FOR SELECT TO authenticated USING (owner_id = auth.uid());
+  FOR SELECT TO authenticated USING (owner_id = auth.uid()::text);
 
-REVOKE ALL ON TABLE public.support_tickets FROM PUBLIC, anon;
+REVOKE ALL ON TABLE public.support_tickets FROM PUBLIC, anon, authenticated;
 GRANT INSERT, SELECT ON TABLE public.support_tickets TO authenticated;
 GRANT ALL ON TABLE public.support_tickets TO service_role;
 
@@ -485,13 +485,14 @@ REVOKE ALL ON TABLE public.promo_redemptions FROM PUBLIC, anon, authenticated;
 -- ---------- 8.1 建表（v11 的幂等副本） ----------
 CREATE TABLE IF NOT EXISTS public.student_profiles (
   id             UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
-  owner_id       TEXT        NOT NULL DEFAULT auth.uid(),
+  owner_id       TEXT        NOT NULL DEFAULT auth.uid()::text,
   grade          TEXT,
   system         TEXT,
   goal           TEXT,
   level          TEXT,
   teaching_style TEXT,
   pace           TEXT,
+  notes          TEXT,
   sessions_count INTEGER     NOT NULL DEFAULT 0,
   total_seconds  INTEGER     NOT NULL DEFAULT 0,
   created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -500,7 +501,7 @@ CREATE TABLE IF NOT EXISTS public.student_profiles (
 
 CREATE TABLE IF NOT EXISTS public.student_sessions (
   id            UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
-  owner_id      TEXT        NOT NULL DEFAULT auth.uid(),
+  owner_id      TEXT        NOT NULL DEFAULT auth.uid()::text,
   course_title  TEXT        NOT NULL DEFAULT '未命名课程',
   subject       TEXT,
   grade         TEXT,
@@ -518,7 +519,7 @@ CREATE TABLE IF NOT EXISTS public.student_sessions (
 
 CREATE TABLE IF NOT EXISTS public.student_facts (
   id         UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
-  owner_id   TEXT        NOT NULL DEFAULT auth.uid(),
+  owner_id   TEXT        NOT NULL DEFAULT auth.uid()::text,
   kind       TEXT        NOT NULL DEFAULT 'context',
   content    TEXT        NOT NULL,
   subject    TEXT,
@@ -548,25 +549,25 @@ ALTER TABLE public.student_facts ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS student_profiles_own_all ON public.student_profiles;
 CREATE POLICY student_profiles_own_all ON public.student_profiles
   FOR ALL TO authenticated
-  USING (owner_id = auth.uid())
-  WITH CHECK (owner_id = auth.uid());
+  USING (owner_id = auth.uid()::text)
+  WITH CHECK (owner_id = auth.uid()::text);
 
 DROP POLICY IF EXISTS student_sessions_own_all ON public.student_sessions;
 CREATE POLICY student_sessions_own_all ON public.student_sessions
   FOR ALL TO authenticated
-  USING (owner_id = auth.uid())
-  WITH CHECK (owner_id = auth.uid());
+  USING (owner_id = auth.uid()::text)
+  WITH CHECK (owner_id = auth.uid()::text);
 
 DROP POLICY IF EXISTS student_facts_own_all ON public.student_facts;
 CREATE POLICY student_facts_own_all ON public.student_facts
   FOR ALL TO authenticated
-  USING (owner_id = auth.uid())
-  WITH CHECK (owner_id = auth.uid());
+  USING (owner_id = auth.uid()::text)
+  WITH CHECK (owner_id = auth.uid()::text);
 
 -- ---------- 8.4 表级权限：收回 PUBLIC / anon，功能权限只给已登录用户 ----------
-REVOKE ALL ON TABLE public.student_profiles FROM PUBLIC, anon;
-REVOKE ALL ON TABLE public.student_sessions FROM PUBLIC, anon;
-REVOKE ALL ON TABLE public.student_facts FROM PUBLIC, anon;
+REVOKE ALL ON TABLE public.student_profiles FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON TABLE public.student_sessions FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON TABLE public.student_facts FROM PUBLIC, anon, authenticated;
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.student_profiles TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.student_sessions TO authenticated;

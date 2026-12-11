@@ -15,6 +15,8 @@ import { getTtsPrefs, saveTtsPrefs, TTS_RATE_OPTIONS } from '@/utils/tts';
 import type { TtsPrefs, TtsVoiceMode } from '@/utils/tts';
 import PromptModal from '@/components/PromptModal';
 import { collectVault, validateVault, buildVaultFilename, pickVaultKeys } from '@/utils/dataVault';
+import { screenVaultContent } from '@/utils/vaultContentGuard';
+import { guardUserText } from '@/utils/userTextGuard';
 import { SYNC_KEYS, isKeyUnchangedSinceSync, reportSyncConflicts } from '@/services/cloudSync';
 import { planVaultImport, type VaultImportReportItem } from '@/utils/mergeItems';
 import { readWatchKeywords, saveWatchKeywords } from '@/utils/intelWatchStore';
@@ -138,7 +140,7 @@ function PrefsPage() {
     }
   };
 
-  const handleBlurNickname = () => {
+  const handleBlurNickname = async () => {
     const name = nickname.trim();
     if (!profile) return;
     if (name === profile.nickname) return;
@@ -148,6 +150,11 @@ function PrefsPage() {
       setNickname(profile.nickname);
       return;
     }
+    // 公开面（昵称会出现在晨报/我的页）先过共享检查；block 时保留草稿让用户改，不静默丢。
+    const ok = await guardUserText(name, 'nickname', lang, {
+      keepLabel: lang === 'zh' ? '仍然使用' : 'Use anyway'
+    });
+    if (!ok) return;
     void saveSettings({ nickname: name });
   };
 
@@ -162,6 +169,31 @@ function PrefsPage() {
 
   const handlePickVoiceMode = (voiceMode: TtsVoiceMode) => {
     setTtsPrefs(saveTtsPrefs({ voiceMode }));
+  };
+
+  // 语速/音色改为「一行当前值 + 半屏选择」：首屏从 5 个平铺 chip 收到 2 个行入口
+  const openRatePicker = async () => {
+    try {
+      const res = await Taro.showActionSheet({
+        itemList: TTS_RATE_OPTIONS.map((opt) => t(TTS_RATE_LABEL[opt.id]))
+      });
+      const opt = TTS_RATE_OPTIONS[res.tapIndex];
+      if (opt) handlePickRate(opt.rate);
+    } catch {
+      /* 用户取消，不处理 */
+    }
+  };
+
+  const openVoicePicker = async () => {
+    try {
+      const res = await Taro.showActionSheet({
+        itemList: TTS_VOICE_MODES.map((mode) => t(mode.labelKey))
+      });
+      const mode = TTS_VOICE_MODES[res.tapIndex];
+      if (mode) handlePickVoiceMode(mode.id);
+    } catch {
+      /* 用户取消，不处理 */
+    }
   };
 
   const cityCopy = CITY_TEXT[lang];
@@ -282,6 +314,22 @@ function PrefsPage() {
       });
       return;
     }
+    /* C01：导入是绕过表单校验的写入点。先过共享内容检查，再进合并计划；
+       被剔除的条目逐条并入下面的导入报告，不静默丢。 */
+    const screened = screenVaultContent(accepted);
+    const acceptedClean = screened.values;
+    if (Object.keys(acceptedClean).length === 0) {
+      setVaultReport(
+        screened.dropped.map((d) => ({ key: d.key, action: 'skipped' as const, detail: d.detail }))
+      );
+      setVaultImportOpen(false);
+      Taro.showToast({
+        title: t('prefs.vaultImportNothing').replace('{m}', String(skipped.length + screened.dropped.length)),
+        icon: 'none',
+        duration: 2600
+      });
+      return;
+    }
     /* 2026-11-29（G14）：**不再整键覆盖**。
        改前：`for (const k of keys) Taro.setStorageSync(k, accepted[k])`
        —— 导入一份**旧备份**会把本机该键整体替换成旧值（本机较新的数据直接没了），
@@ -301,7 +349,7 @@ function PrefsPage() {
       }
     }
     const plan = planVaultImport({
-      backup: accepted,
+      backup: acceptedClean,
       locals,
       untouched: (key) => isKeyUnchangedSinceSync(key)
     });
@@ -331,6 +379,9 @@ function PrefsPage() {
     }
     // 逐键报告（含白名单外被跳过的键 —— 跳过多少必须如实告诉用户）
     const report: VaultImportReportItem[] = plan.report.slice();
+    for (const d of screened.dropped) {
+      report.push({ key: d.key, action: 'skipped', detail: d.detail });
+    }
     if (skipped.length > 0) {
       report.push({ key: '—', action: 'skipped', detail: `跳过 ${skipped.length} 个不在白名单的键` });
     }
@@ -536,42 +587,29 @@ function PrefsPage() {
           </>,
           openCityEditor
         )}
-        {/* V-05 语速三档 */}
-        <View className={styles.row}>
-          <Text className={styles.rowLabel}>{t('tts.rateLabel')}</Text>
-          <View className={styles.scaleList}>
-            {TTS_RATE_OPTIONS.map((opt) => (
-              <View
-                key={opt.id}
-                className={classnames(styles.scaleChip, ttsPrefs.rate === opt.rate && styles.scaleChipActive)}
-                onClick={() => handlePickRate(opt.rate)}
-              >
-                <Text className={classnames(styles.scaleText, ttsPrefs.rate === opt.rate && styles.scaleTextActive)}>
-                  {t(TTS_RATE_LABEL[opt.id])}
-                </Text>
-              </View>
-            ))}
-          </View>
-        </View>
-        {/* V-07 音色策略：跟随场景 / 固定音色 */}
-        <View className={styles.row}>
-          <Text className={styles.rowLabel}>{t('tts.voiceLabel')}</Text>
-          <View className={styles.scaleList}>
-            {TTS_VOICE_MODES.map((mode) => (
-              <View
-                key={mode.id}
-                className={classnames(styles.scaleChip, ttsPrefs.voiceMode === mode.id && styles.scaleChipActive)}
-                onClick={() => handlePickVoiceMode(mode.id)}
-              >
-                <Text
-                  className={classnames(styles.scaleText, ttsPrefs.voiceMode === mode.id && styles.scaleTextActive)}
-                >
-                  {t(mode.labelKey)}
-                </Text>
-              </View>
-            ))}
-          </View>
-        </View>
+        {/* V-05 语速 / V-07 音色：各收成一行当前值，点开半屏选择 */}
+        {renderRow(
+          t('tts.rateLabel'),
+          <>
+            <Text className={styles.valueText}>
+              {t(TTS_RATE_LABEL[TTS_RATE_OPTIONS.find((opt) => opt.rate === ttsPrefs.rate)?.id ?? 'standard'])}
+            </Text>
+            <Text className={styles.arrow}>›</Text>
+          </>,
+          () => void openRatePicker()
+        )}
+        {renderRow(
+          t('tts.voiceLabel'),
+          <>
+            <Text className={styles.valueText}>
+              {t(
+                TTS_VOICE_MODES.find((mode) => mode.id === ttsPrefs.voiceMode)?.labelKey ?? 'tts.voiceAuto'
+              )}
+            </Text>
+            <Text className={styles.arrow}>›</Text>
+          </>,
+          () => void openVoicePicker()
+        )}
         {/* 微信端同声传译插件无 rate/pitch 参数（PRD Q2 已知限制），显式标注 */}
         {isWeapp ? <Text className={styles.platformHint}>{t('perm.platformUnsupported')}</Text> : null}
       </View>

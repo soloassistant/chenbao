@@ -14,7 +14,7 @@ import { useT, useLanguageStore, LANG_OPTIONS } from '@/store/language';
 import type { LangKey } from '@/store/language';
 import { apiDeleteAccount, apiApplyPlan, apiSubmitFeedback } from '@/services/api';
 import { signOut, resetPasswordForOld, getSession } from '@/services/cloudAuth';
-import { feedbackListMine, kvClear, purgeMyH5Data, supportTicketInsert, type MyFeedbackRow } from '@/services/cloudDb';
+import { feedbackListMine, kvClear, purgeMyH5Data, closureTicketInsert, supportTicketInsert, type MyFeedbackRow } from '@/services/cloudDb';
 import { TERMS_TEXT, PRIVACY_TEXT, AI_SERVICES_TEXT } from '@/data/legal';
 // 「最近登录」取数层 + 本地双语字典（2026-11-29 新增）。
 // ⚠️ 文案**不走** src/store/language.ts —— 那个文件正被另一条会话占用（并行改动），
@@ -33,6 +33,7 @@ import { AI_LABEL_VERSION } from '@/utils/aiLabel';
 import { disabledAttr } from '@/utils/buttonDisabled';
 import { openExternalPage } from '@/utils/externalLink';
 import { pressableProps } from '@/utils/a11y';
+import { guardUserText } from '@/utils/userTextGuard';
 import { AVATAR_CLOUD_PREFIX, deleteAvatar, resolveAvatarUrl, uploadAvatar } from '@/services/cloudStorage';
 import { SXM_ENTRY_URL } from '@/config/partners';
 import { fromNow, dayKey } from '@/utils/date';
@@ -130,9 +131,9 @@ const PUSH_MODULE_LABEL: Record<(typeof PUSH_MODULES)[number], LangKey> = {
 /**
  * C-04 注销校验词：用户需在确认弹窗内键入该词才能提交。
  * ⚠️ 这是「用户输入的校验 token」，不是界面文案，故不走 i18n；
- *    英文语境下同样要求键入「注销」二字（与 mine.deleteInputHint 提示一致）。
+ *    英文语境下同样要求键入「清除」二字（与 mine.deleteInputHint 提示一致）。
  */
-const DELETE_CONFIRM_WORD = '注销';
+const DELETE_CONFIRM_WORD = '清除';
 
 /* 2026-11-15 删除 SERVICE_CORP_ID：它只是 'TODO_CORP_ID' 占位，唯一的调用点
  * （openCustomerServiceChat 分支）已随客服入口改造一起删除。将来真要接企业微信客服，
@@ -180,24 +181,10 @@ interface CloseOutcome { no: string; ok: boolean; }
  */
 const autoClosureTicket = async (): Promise<CloseOutcome> => {
   const no = makeTicketNo();
-  let userRef = '';
   try {
-    const s = await getSession();
-    userRef = s?.user?.id || '';
-  } catch {
-    userRef = '';
-  }
-  if (!userRef) {
-    console.error('[MinePage] close ticket skipped: no session user id');
-    return { no, ok: false };
-  }
-  try {
-    const r = await supportTicketInsert({
-      ticketNo: no,
-      userRef,
-      localDeletedAt: new Date().toISOString(),
-      recordKinds: [...TICKET_KINDS]
-    });
+    // 注销回执只写 ticket_no / request_type；owner_id、created_at 由表默认值填。
+    // 不传 userRef / note / contact —— 工单不是客服对话，不携带正文或 PII。
+    const r = await closureTicketInsert({ ticketNo: no });
     if (r !== 'ok' && r !== 'duplicate') {
       console.error('[MinePage] close ticket insert =', r);
       return { no, ok: false };
@@ -1202,52 +1189,49 @@ function MinePage() {
       // anon 发出，属灰度态（完成页走工单补删）；'denied-authenticated' = 带有效会话
       // 仍被拒，说明 authenticated 的 EXECUTE 被改坏，**所有用户都清不掉数据** ——
       // 必须走 console.error，绝不能和灰度态一起静默。
-      void purgeMyH5Data()
-        .then((status) => {
-          if (status === 'failed' || status === 'no-db' || status === 'denied-authenticated') {
-            console.error(`[MinePage] purgeMyH5Data = ${status} — 三表残留未清偿，需人工核查`);
-            Taro.showToast({ title: t('mine.deleteCloudWarn'), icon: 'none', duration: 4000 });
-          } else if (status === 'not-deployed') {
-            // N5：函数未部署时三表不清，用户此前完全无感知；至少给一次性提示
-            console.error('[MinePage] purgeMyH5Data = not-deployed — 云端三表未清除');
-            Taro.showToast({ title: t('mine.deleteCloudWarn'), icon: 'none', duration: 4000 });
-          } else {
-            console.info('[MinePage] purgeMyH5Data =', status);
-          }
-        })
-        .catch((err) => {
+      // 顺序铁律（2026-12-09 改）：先 await 清云端 8 表 → 清 kv → 提单 → 登出。
+      // 旧写法是 void purge，purge 与 autoClosureTicket 存在竞态：工单可能刚插就被
+      // purge 删掉，且无法从界面复现。现在必须等 purge 有结果再提单。
+      void (async () => {
+        const status = await purgeMyH5Data().catch((err) => {
           console.error('[MinePage] purgeMyH5Data threw:', err);
+          return 'failed' as const;
         });
-      kvClear()
-        .then((n) => {
-          if (n === null) {
-            // ⚠️ 必须是 console.error：生产构建的 babel 插件 stripConsoleExceptError
-            //    只保留 console.error，console.log/info/warn 的调用点会被整条改写成
-            //    void 0 —— 之前这里用 console.warn，源码注释承诺的「必须留痕」在生产
-            //    产物里根本不存在（线上 app.*.js 查不到这段字符串）。
-            console.error('[MinePage] kvClear returned null — 云端同步键可能未清除，需人工核查');
-          } else {
-            console.info('[MinePage] cloud user_kv cleared, rows =', n);
-          }
-        })
-        .catch((err) => {
+        if (status === 'failed' || status === 'no-db' || status === 'denied-authenticated') {
+          console.error(`[MinePage] purgeMyH5Data = ${status} — 云端数据未清偿，需人工核查`);
+          Taro.showToast({ title: t('mine.deleteCloudWarn'), icon: 'none', duration: 4000 });
+        } else if (status === 'not-deployed') {
+          // N5：函数未部署时数据不清，用户此前完全无感知；至少给一次性提示
+          console.error('[MinePage] purgeMyH5Data = not-deployed — 云端数据未清除');
+          Taro.showToast({ title: t('mine.deleteCloudWarn'), icon: 'none', duration: 4000 });
+        } else {
+          console.info('[MinePage] purgeMyH5Data =', status);
+        }
+
+        const kvN = await kvClear().catch((err) => {
           console.error('[MinePage] kvClear failed:', err);
-        })
-        // 2026-11-05（栈叠 PR）：注销即自动提单 —— 顺序 = 清同步键 → **提单** → 登出 → 完成页。
-        // 前两步都依赖当前 auth.uid()，必须在 signOut 之前；提单失败不阻断注销。
-        .then(async () => {
-          const ticket = await autoClosureTicket();
-          try {
-            await signOut();
-          } catch (err) {
-            console.error('[MinePage] signOut failed:', err);
-          }
-          finishDelete(ticket);
-        })
-        .catch(async (err) => {
-          console.error('[MinePage] delete flow failed:', err);
-          finishDelete({ no: '', ok: false });
+          return null;
         });
+        if (kvN === null) {
+          // ⚠️ 必须是 console.error：生产构建只保留 error，info/warn 会被整条剔除。
+          console.error('[MinePage] kvClear returned null — 云端同步键可能未清除，需人工核查');
+        } else {
+          console.info('[MinePage] cloud user_kv cleared, rows =', kvN);
+        }
+
+        // 2026-11-05：注销即自动提单 —— 顺序 = 清云端 → 清同步键 → 提单 → 登出 → 完成页。
+        // 前三步都依赖当前 auth.uid()，必须在 signOut 之前；提单失败不阻断注销。
+        const ticket = await autoClosureTicket();
+        try {
+          await signOut();
+        } catch (err) {
+          console.error('[MinePage] signOut failed:', err);
+        }
+        finishDelete(ticket);
+      })().catch(async (err) => {
+        console.error('[MinePage] delete flow failed:', err);
+        finishDelete({ no: '', ok: false });
+      });
     } else {
       apiDeleteAccount()
         .then(() => finishDelete())
@@ -1286,6 +1270,11 @@ function MinePage() {
     if (!tk) return;
     if (!tk.userRef) return patchTk({ error: t('mine.ticketNoUser') });
     if (!tk.kinds.length) return patchTk({ error: t('mine.ticketNoKind') });
+    // A06：注销工单备注同属客服通道，只提示不硬拦；联系方式（A07）不扫。
+    const noteOk = await guardUserText(tk.note.trim(), 'feedback', lang, {
+      keepLabel: lang === 'zh' ? '仍然提交' : 'Submit anyway'
+    });
+    if (!noteOk) return;
     patchTk({ sending: true, error: '' });
     try {
       const r = await supportTicketInsert({
@@ -1359,6 +1348,12 @@ function MinePage() {
       Taro.showToast({ title: fbCopy.emptyHint, icon: 'none' });
       return;
     }
+    /* A04：反馈是举报通道，共享模块已把 block 降级为 warn；这里只给“仍然提交”的
+       显式出口，不做硬拦、不写审计表、不静默丢。 */
+    const contentOk = await guardUserText(content, 'feedback', lang, {
+      keepLabel: lang === 'zh' ? '仍然提交' : 'Submit anyway'
+    });
+    if (!contentOk) return;
     setFbSending(true);
     let landed = false;
     try {
@@ -1532,6 +1527,8 @@ function MinePage() {
           { icon: '🛒', label: t('mine.gridShopping'), url: '/pages/shopping/index' },
           { icon: '🛍️', label: t('mine.gridSxm'), url: '/pages/sxm/index', external: true },
           { icon: '📚', label: t('mine.gridLearn'), url: '/pages/learn/index' },
+          // 收件箱从 Tab 降级后，这里补一个固定入口（晨报首屏卡之外的第二个可达点）
+          { icon: '📥', label: t('mine.gridInbox'), url: '/pages/inbox/index' },
           { icon: '🔍', label: t('mine.gridSearch'), url: '/pages/search/index' },
           { icon: '🏃', label: t('mine.gridSport'), url: '/pages/sport/index' },
           { icon: '🔔', label: t('mine.gridNotify'), url: '/pages/notify/index' }

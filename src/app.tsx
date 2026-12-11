@@ -5,7 +5,7 @@ import Splash from '@/components/Splash';
 // 引导标记读写（拆分后只取布尔/写入函数，不拉入整屏引导组件）
 import { ONBOARD_PENDING_KEY, markOnboardedFor } from '@/components/Onboarding/state';
 import { HELP_EVENT, focusSearchBox, useGlobalHotkeys } from '@/hooks/useHotkeys';
-import { hotkeyRoute } from '@/utils/hotkeys';
+import { hotkeyRoute, hotkeyTab } from '@/utils/hotkeys';
 import type { HotkeyId } from '@/utils/hotkeys';
 // 进入门禁：H5/发布版未登录不得进入（微信端身份由微信提供，直接放行）
 import { needsAuthGate, getSession, markGateRedirect, getCloudUserId, hasStoredSession, isStoredSessionExpiring, onAuthSessionChange } from '@/services/cloudAuth';
@@ -155,7 +155,7 @@ function rehydrateStoresAfterCloudPull(): void {
 }
 
 /** TabBar 文案：语言切换时同步更新（index 与 app.config.ts tabBar list 顺序一致） */
-const TAB_KEYS = ['tab.briefing', 'tab.inbox', 'tab.hotspot', 'tab.calendar', 'tab.mine'] as const;
+const TAB_KEYS = ['tab.briefing', 'tab.learn', 'tab.hotspot', 'tab.calendar', 'tab.mine'] as const;
 
 function syncTabBar(lang: 'zh' | 'en') {
   TAB_KEYS.forEach((key, index) => {
@@ -385,8 +385,12 @@ function App(props: PropsWithChildren) {
     // 不在 App 里再抄一份 switch —— 两处各写一遍，改路径时必漏。
     const url = hotkeyRoute(id);
     if (!url) return;
-    Taro.switchTab({ url }).catch((err) => {
-      console.error('[App] hotkey switchTab failed:', err);
+    // 收件箱已从 Tab 降级为普通页 ⇒ 不能用 switchTab（会直接 reject）。
+    const nav = hotkeyTab(id)
+      ? Taro.switchTab({ url })
+      : Taro.navigateTo({ url });
+    nav.catch((err) => {
+      console.error('[App] hotkey navigate failed:', err);
     });
   }, []);
   const handleSplashGone = useCallback(() => setShellReady(true), []);

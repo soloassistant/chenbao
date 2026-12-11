@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Button, ScrollView, Image } from '@tarojs/components';
-import Taro, { usePullDownRefresh, useDidShow, useDidHide, useShareAppMessage } from '@tarojs/taro';
+import { View, Text, Button, ScrollView } from '@tarojs/components';
+import Taro, { usePullDownRefresh, useDidShow, useDidHide, useShareAppMessage, useRouter } from '@tarojs/taro';
 import { pressableProps } from '@/utils/a11y';
 import dayjs from 'dayjs';
 import classnames from 'classnames';
 import EmptyState from '@/components/EmptyState';
 import PermissionDialog from '@/components/PermissionDialog';
+import SearchJumpBar from '@/components/SearchJumpBar';
+import { useSearchFocusLocate } from '@/hooks/useSearchFocusLocate';
+import { focusDomId, focusHighlightStyle } from '@/utils/searchFocus';
 import IntelGroupCard, { IntelItemRow } from '@/components/IntelGroupCard';
 import HabitGuardBar from '@/components/HabitGuardBar';
 import PlanProposalCard from '@/components/PlanProposalCard';
@@ -16,6 +19,8 @@ import { hasHealthConsent } from '@/services/healthConsent';
 import { BriefingSkeleton } from '@/components/Skeleton';
 import BurstBanner from '@/components/BurstBanner';
 import { NAV_MAIN, NAV_MORE, type Item as NavItem } from '@/components/DesktopNav';
+import NavIcon from '@/components/NavIcon';
+import { formatInboxBadge, goInbox, useInboxPending } from '@/utils/inboxEntry';
 import { recordBriefingArchive } from '@/utils/briefingArchive';
 import { resolveIntelGroups, resolveIntelGroupTitle } from '@/utils/intelGroups';
 import type { IntelSourceRef } from '@/utils/intelGroups';
@@ -60,19 +65,31 @@ import type { Briefing, CollectionItem, ScheduleEvent, TodoItem } from '@/types'
 import { pushNotify } from '@/data/notifyLog';
 import { useT, useLanguageStore } from '@/store/language';
 import FlowNextSteps from '@/components/FlowNextSteps';
+import DressingBuddy from '@/components/DressingBuddy';
+import WeatherGlyph from '@/components/WeatherGlyph';
 import type { LangKey } from '@/store/language';
 import { readPrefs } from '@/utils/prefs';
 // 天气展示收口（2026-12-03）：图标/文案/穿衣建议都从 weatherView 取，
 // 不在页面里各拼一套（英文模式曾因数据层写死中文而整句出中文）
-import { dressAdvice, formatWeatherLine, weatherIcon, weatherLabel, weatherSpeech } from '@/utils/weatherView';
+import {
+  curveGeometry,
+  dressBandText,
+  dressExplain,
+  dressTier,
+  hourlySeries,
+  nowPosition,
+  todayRange,
+  umbrellaVerdict,
+  weatherGlyph,
+  weatherLabel,
+  weatherSpeech,
+  type UmbrellaVerdict
+} from '@/utils/weatherView';
 import { detailSummary, dayLabelOf, type WeatherDetailDay } from '@/utils/weatherDetail';
 import { loadWeatherDetail } from '@/services/cloud';
 import shareCover from '@/assets/share-cover.png';
-// 穿衣行的衣服图标（128px 透明 PNG，构建时按 <10KB 规则内联为 base64）。
-// 为什么不用 SVG：微信小程序 image 虽支持 SVG，但 WXSS/组件对 base64 SVG 的支持因内核而异，
-// PNG 是两端唯一确定可用的格式；为什么只有一个图标而不是按档位三套：
-// 三套「短袖/夹克/羽绒」在 14px 尺寸下区分度极低，档位信息由文字承担，图标只做「这是穿衣建议」的锚点。
-import dressIcon from '@/assets/dress-icon.png';
+// 穿衣行的小人：档位与文案同源（weatherView.dressTier / dressAdvice 共用 DRESS_BANDS），
+// 纯 View/CSS 绘制，不引图片（原 14px 衣服图标已被它取代）。
 // 订阅模板 id 集中配置（上线三件事）：空串 = 未配置，promptSubscribe 内部 noop
 import { SUBSCRIBE_CONFIGURED, SUBSCRIBE_TEMPLATE_ID } from '@/config/subscribe';
 import styles from './index.module.scss';
@@ -99,6 +116,12 @@ const r2r = (n: number): string => `${(n / DESIGN_PX_PER_REM).toFixed(5)}rem`;
 
 /** F-04 晨报当日缓存 key：{ date: 'YYYY-MM-DD', data: Briefing }，同日二次进入秒开 */
 const BRIEFING_CACHE_KEY = 'briefingDailyCache';
+/** 带伞三态 → 文案 key。结论必须落到一句人话，不能只丢一个概率让用户自己算 */
+const UMBRELLA_KEY: Record<UmbrellaVerdict, LangKey> = {
+  yes: 'briefing.umbrellaYes',
+  maybe: 'briefing.umbrellaMaybe',
+  no: 'briefing.umbrellaNo'
+};
 /** X8 连读徽章 storage key：{ last: 'YYYY-MM-DD', count: n }，进页即记当天 */
 const BRIEF_STREAK_KEY = 'mb-brief-streak';
 
@@ -211,25 +234,26 @@ const SKELETON_DELAY_MS = 300;
 
 /* 桌面右栏只放**左栏没有的**入口（购物清单、全网搜索）。
    标签复用 mine.grid* 键（与「我的」宫格同一份功能名录）。
-   记账/学习/旅行在 DesktopNav 里已有，重复一遍只是让右栏变成第二份导航。 */
+   记账/学习/旅行在 DesktopNav 里已有，重复一遍只是让右栏变成第二份导航。
+   2026-12-10：图标由 emoji（🛒 🔍）换成同一套线稿的几何键；🔍 直接复用页头「搜索」同一枚。 */
 const TOOL_TILES = [
-  { icon: '🛒', label: 'mine.gridShopping', url: '/pages/shopping/index' },
-  { icon: '🔍', label: 'mine.gridSearch', url: '/pages/search/index' }
+  { icon: 'cart', label: 'mine.gridShopping', url: '/pages/shopping/index' },
+  { icon: 'search', label: 'mine.gridSearch', url: '/pages/search/index' }
 ] as const;
 
 /** 桌面端左侧栏导航（2026-10-27 参考稿改版）。
  *
  *  ⚠️ **不再自己写一份列表**：直接取 `DesktopNav` 的 `NAV_MAIN`/`NAV_MORE`（全站桌面
- *  左栏的唯一数据源），再插入晨报页专属的「交易」。
+ *  左栏的唯一数据源），再插入晨报页专属的「行情」。
  *  2026-10-29 巡检的根因就是这里有第二份列表、且只有 6 项 —— 桌面用户在晨报页
  *  找不到学习/运动/省钱/记账，而换到别的页又能看到，同一台机器上两套导航。
  *
- *  顺序：主导航 8 项 → 交易（晨报页专属，二级页）→ 设置/我的。
+ *  顺序：主导航 8 项 → 行情（晨报页专属，二级页）→ 设置/我的。
  *  账号类入口一律收尾（手机 tabBar 与 DesktopNav 也都是「我的」结尾）。
  *  第一项是当前页（晨报），点击不动作。 */
 const TRADE_ITEM: NavItem = {
   key: 'trade',
-  icon: '📈',
+  icon: 'trade',
   labelKey: 'briefing.navTrade',
   url: '/pages/trade/index',
   tab: false
@@ -249,6 +273,9 @@ const LOCATE_FAIL_KEY: Record<LocateFailReason, LangKey> = {
 function BriefingPage() {
   const t = useT();
   const lang = useLanguageStore((s) => s.lang);
+  /* 收件箱未读数（2026-12-10）：与桌面左栏同一个 hook、同一个键 —— 不许在本页另算一套。
+     0 时徽标不渲染；1–999 显示数字；>99 显示「99+」。 */
+  const inboxPending = useInboxPending();
   const { theme } = useThemeStore();
   const { resolved } = useThemeMode();
   const [briefing, setBriefing] = useState<Briefing | null>(null);
@@ -257,6 +284,13 @@ function BriefingPage() {
    *  会被当日快照冻住 —— 早上跑完步，中午回到晨报还是「本周 0 次」。
    *  null 语义：**一条记录都没有，或健康数据同意已撤回** ⇒ 整块不渲染。 */
   const [sportBrief, setSportBrief] = useState<SportBrief | null>(null);
+  /* 搜索结果定位（P1）：URL query 参数，数据到位后滚动 + 短暂高亮；找不到给常驻空态。 */
+  const router = useRouter();
+  const todoExists = useCallback(
+    (id: string) => (briefing?.todos || []).some((todo) => todo.id === id),
+    [briefing]
+  );
+  const { focus, missing: focusMissing, highlightId } = useSearchFocusLocate(router.params, !!briefing, todoExists);
   /** 每日回顾（flomo 模式）：≥30 天前的随机一条旧收藏；null = 不渲染 */
   const [memoryFlash, setMemoryFlash] = useState<CollectionItem | null>(null);
   /** 「今日已读完」判据（Kagi 定版模式）：今日浏览过热点（browseHistory 由热点页写入）。
@@ -1120,13 +1154,25 @@ function BriefingPage() {
   // 分组解析放在渲染前一次算好（纯函数，无副作用）；`briefing.intel` 为宽化读取
   const intelResolved = resolveIntelGroups(briefing?.intel);
 
-  /* ---------------- 天气展示（移动端情报区 / 桌面右栏 / TTS 共用同一份结果） ----------------
+  /* ---------------- 天气展示（移动端情报区 / TTS 共用同一份结果） ----------------
    * 数据层只给事实，这里按当前语言生成文案。旧云函数/旧缓存没有结构化字段时
-   * formatWeatherLine 会回退到 weather.text —— 不会出现空天气行。 */
+   * 整块天气退回一行文字（`weather.text`）—— 不会出现空天气行，也不会假装有曲线。 */
   const weather = briefing?.intel?.weather ?? null;
-  const weatherLine = weather ? formatWeatherLine(weather, lang) : '';
-  const weatherDress = weather ? dressAdvice(weather, lang) : '';
-  const weatherPrefix = `${t('briefing.weatherDress')}${lang === 'en' ? ': ' : '：'}`;
+  // 小人档位与文案同源：同一体感温度、同一张 DRESS_BANDS ⇒ 文案说夹克时小人不会穿羽绒服
+  const weatherTier = weather ? dressTier(weather) : null;
+  const wBand = weather ? dressBandText(weather, lang) : '';
+  const wExplain = weather ? dressExplain(weather) : null;
+  const wSeries = weather ? hourlySeries(weather) : null;
+  const wCurve = wSeries ? curveGeometry(wSeries) : null;
+  const wRange = weather ? todayRange(weather) : null;
+  const wNowPos = weather ? nowPosition(weather) : null;
+  const wUmbrella = weather ? umbrellaVerdict(weather) : null;
+  const wGlyph = weatherGlyph(weather?.code);
+  const wNow = typeof weather?.temp === 'number' ? Math.round(weather.temp) : null;
+  // 现在的整点：用来在曲线上点「你在这里」。序列是偶数整点，奇数小时要落到前一格，
+  // 否则一天里有一半时间这颗点不亮（用户会以为标记坏了）。
+  const wNowHour = new Date().getHours();
+  const wHour = wNowHour % 2 === 0 ? wNowHour : wNowHour - 1;
 
   /* ---------------- 天气详情弹层（15 天） ----------------
    * 只在用户点开时请求：15 天 × 5 字段的请求不进首屏关键路径。
@@ -1340,7 +1386,11 @@ function BriefingPage() {
               // 屏幕上 6 行导航键盘一个都到不了。
               {...pressableProps(
                 t('briefing.navA11y', {
-                  name: t(nav.labelKey as never),
+                  // 收件箱带未读时把条数念出来（与页头按钮同一句文案，不另写一份）
+                  name:
+                    nav.key === 'inbox' && inboxPending > 0
+                      ? t('briefing.inboxA11y', { n: inboxPending })
+                      : t(nav.labelKey as never),
                   state: i === 0 ? t('briefing.navCurrent') : t('briefing.navGo')
                 })
               )}
@@ -1356,8 +1406,12 @@ function BriefingPage() {
                 });
               }}
             >
-              <Text className={styles.sideNavIcon}>{nav.icon}</Text>
+              <NavIcon name={nav.icon} className={styles.sideNavIcon} />
               <Text className={styles.sideNavLabel}>{t(nav.labelKey as never)}</Text>
+              {/* 未读数与页头按钮/DesktopNav 同源（utils/inboxEntry）；0 时不画 */}
+              {nav.key === 'inbox' && inboxPending > 0 ? (
+                <Text className={styles.sideNavCount}>{formatInboxBadge(inboxPending)}</Text>
+              ) : null}
             </View>
           ))}
         </View>
@@ -1379,6 +1433,7 @@ function BriefingPage() {
       </View>
 
       <View className={styles.mainCol}>
+      <SearchJumpBar focus={focus} missing={focusMissing} />
       {/* 突发/重大新闻横幅（2026-10-24）：复用已拿到的情报条目做关键词识别，零额外请求。
           诚实边界见 components/BurstBanner 头注释 —— 不是推送、不是官方通报，且可当天关闭。 */}
       <BurstBanner items={briefing?.intel?.intelItems} />
@@ -1386,7 +1441,7 @@ function BriefingPage() {
 
       {dueReminder ? (
         <View className={styles.adaptiveBanner}>
-          <Text className={styles.adaptiveIcon}>⏰</Text>
+          <NavIcon name='clock' size={18} className={styles.adaptiveIcon} />
           <Text className={styles.adaptiveText}>
             {t('briefing.dueReminder', {
               time: dayjs(dueReminder.e.startTime).format('HH:mm'),
@@ -1402,7 +1457,7 @@ function BriefingPage() {
 
       {hasContent && adaptiveBanner ? (
         <View className={styles.adaptiveBanner}>
-          <Text className={styles.adaptiveIcon}>⚡</Text>
+          <NavIcon name='bolt' size={18} className={styles.adaptiveIcon} />
           <Text className={styles.adaptiveText}>{adaptiveBanner}</Text>
         </View>
       ) : null}
@@ -1411,14 +1466,26 @@ function BriefingPage() {
           旧当日缓存无该字段（=== true 不成立）不显示横幅 */}
       {hasContent && briefing?.weekendEdition === true && prefsWeekendEdition ? (
         <View className={styles.weekendBanner}>
-          <Text className={styles.weekendIcon}>🧺</Text>
+          <NavIcon name='basket' size={18} className={styles.weekendIcon} />
           <Text className={styles.weekendText}>{t('briefing.weekendBanner')}</Text>
         </View>
       ) : null}
         <View className={styles.headerTop}>
           <View className={styles.headerMain}>
+            {/* 2026-12-10 响应式接缝：昵称与问候语拆开渲染（昵称 / 逗号 / 问候语三个 Text），
+                **昵称可省略、问候语不截断**。页头多了收件箱入口后（4 枚 44PX 按钮），
+                390 档标题可用宽 143.3px，「小明，下午好」在 52rpx 下要 162.3px
+                ⇒ 整串换行，页头多出 43.3px。
+                现在：① 标题恒为一行（nowrap）；② 窄档字号降到 42rpx（390 实测 131px 放得下）；
+                ③ 更长的昵称只省略昵称本身（「欧阳小…，下午好」），不把「下午好」截掉。 */}
             <Text className={styles.greeting}>
-              {displayName ? `${displayName}，${headerGreeting}` : headerGreeting}
+              {displayName ? (
+                <>
+                  <Text className={styles.greetingName}>{displayName}</Text>
+                  <Text className={styles.greetingSep}>，</Text>
+                </>
+              ) : null}
+              <Text className={styles.greetingBase}>{headerGreeting}</Text>
             </Text>
             {/* 事实副行：接下来哪条 / 今天已结束 / 还剩 N 个待办。单行省略 ——
                 长日程名不再把标题顶成 5 行（2026-12-03 巡检实测 212px → 一行） */}
@@ -1458,25 +1525,57 @@ function BriefingPage() {
             </View>
           </View>
           <View className={styles.headerActions}>
+            {/* ★ 2026-12-10 收件箱常驻入口：用户原话「收件箱现在路径藏的很深，不太友好」。
+                改前首屏唯一入口是空态卡上的按钮 —— 而空态卡只在**没有内容**时出现，
+                一旦有内容，收件箱就只能去页脚 chips 或「我的」宫格里翻。
+                这里与音频/搜索/刷新同一行、同样 44PX（既有命中区下限），
+                不占标题行；**只在 <748px 显示**：748 起全站左栏是带文字的完整栏，
+                同一条「收件箱」已带同一份未读数，页头再来一个就是重复入口。
+                600–747 图标栏那一档允许两个入口共存（角落徽标可读性差），
+                但图标栏行上的徽标隐藏，同一个数字不会同屏出现两次
+                （见 DesktopNav 的 .count 媒体查询）。
+                徽标只在有真实未读数时画，0 时**一个数字都不出现**。 */}
+            <Button
+              className={styles.inboxButton}
+              onClick={() => goInbox('briefing-header')}
+              aria-label={
+                inboxPending > 0
+                  ? t('briefing.inboxA11y', { n: inboxPending })
+                  : t('briefing.inboxA11yEmpty')
+              }
+            >
+              <View className={classnames(styles.headerIcon, styles.iconInbox)} />
+              {inboxPending > 0 ? (
+                <Text className={styles.inboxBadge}>{formatInboxBadge(inboxPending)}</Text>
+              ) : null}
+            </Button>
             {hasContent ? (
               <Button
                 className={classnames(styles.audioButton, isSpeaking && styles.audioButtonActive)}
                 onClick={handleAudioToggle}
                 aria-label={isSpeaking ? t('briefing.audioStop') : t('briefing.audioPlay')}
               >
-                {isSpeaking ? '⏹' : '🔊'}
+                {/* 两态各一枚线稿：同一只喇叭，右侧标记换成实心方块（停止）。
+                    此前两态共用一个 emoji 靠 aria 区分，视觉上「点了没变」不可辨。 */}
+                <View
+                  className={classnames(
+                    styles.headerIcon,
+                    isSpeaking ? styles.iconAudioStop : styles.iconAudioPlay
+                  )}
+                />
               </Button>
             ) : null}
-            {/* ★ 2026-11-29 无障碍：这两个按钮**只画了一个 emoji**，此前没有 aria-label。
+            {/* ★ 2026-11-29 无障碍：这两个按钮**曾经只画了一个 emoji**，此前也没有 aria-label。
                 Taro 在 H5 下拿 textContent 兜底当无障碍名 ⇒ 实测 DOM 是 aria-label="🔍"，
                 读屏念的是「放大镜」而不是「搜索」。同页紧邻的音频按钮本来就有 aria-label
-                ⇒ 这是漏写，不是设计。两条都补上可读名（中英各一条）。 */}
+                ⇒ 那是漏写，不是设计。两条都补上可读名（中英各一条）。
+                2026-12-10 图标改成线稿（无文本节点），aria-label 仍是这两个按钮的唯一无障碍名。 */}
             <Button
               className={styles.searchButton}
               onClick={handleGoSearch}
               aria-label={t('briefing.searchBtn')}
             >
-              🔍
+              <View className={classnames(styles.headerIcon, styles.iconSearch)} />
             </Button>
             {/* ⑤ 手动刷新（竞品倒推 2026-10-25，SmartNews 模式）：force=true 跳过当日缓存重拉。
                 与下拉刷新同一通道；不加 loading 转圈（apiGetBriefing 秒级返回,骨架已有）。
@@ -1487,7 +1586,7 @@ function BriefingPage() {
               onClick={() => void handleRefreshBriefing()}
               aria-label={t('briefing.refreshBtn')}
             >
-              🔄
+              <View className={classnames(styles.headerIcon, styles.iconRefresh)} />
             </Button>
           </View>
         </View>
@@ -1566,11 +1665,9 @@ function BriefingPage() {
             hint={briefing?.intel?.degraded ? t('briefing.degraded') : t('briefing.emptyHint')}
             action={t('briefing.emptyCta')}
             onAction={() => {
-              Taro.switchTab({ url: '/pages/inbox/index' }).catch(() => {
-                // 主通道（tab 跳转）失败时退回普通跳转；两条通道都失败才是真故障，必须留痕
-                Taro.redirectTo({ url: '/pages/inbox/index' }).catch((err) => {
-                  console.error('[BriefingPage] 跳转收件箱失败:', err);
-                });
+              // 收件箱已从 Tab 降级为普通页（2026-12-05 v4 IA）⇒ 只能 navigateTo
+              Taro.navigateTo({ url: '/pages/inbox/index' }).catch((err) => {
+                console.error('[BriefingPage] 跳转收件箱失败:', err);
               });
             }}
           />
@@ -1738,6 +1835,8 @@ function BriefingPage() {
                 return (
                   <View
                     key={todo.id}
+                    id={focusDomId(todo.id)}
+                    style={highlightId === todo.id ? focusHighlightStyle : undefined}
                     className={styles.todoItem}
                     onClick={() => handleToggleTodo(todo.id, todo.title)}
                   >
@@ -1885,28 +1984,157 @@ function BriefingPage() {
               <Text className={styles.curatorTag}>{t('library.curator')}</Text>
               {weather ? (
                 <View className={styles.digestItem}>
-                  <View className={styles.weatherRow}>
-                    {/* 图标随天气码变（原写死 🌤：下雪也显示晴间多云，与文字自相矛盾） */}
-                    <Text
-                      className={classnames(styles.digestText, styles.weatherTap)}
-                      onClick={openWeatherDetail}
-                      {...pressableProps(t('briefing.weatherDetailHint'))}
-                    >
-                      {weatherIcon(weather.code)} {weatherLine}
-                    </Text>
+                  {/* 天气卡分三层，对应「每天只想知道的三件事」：
+                      ① 现在多少度（大数字 + 体感）② 今天怎么变（逐小时曲线 + 高低温时刻）
+                      ③ 要不要带伞（降水概率 + 结论）。层次靠**字号与留白**区分，
+                      不靠颜色 —— 一眼扫过去先落在 30° 上，再顺着曲线看走势，最后才是伞。 */}
+                  <View className={styles.weatherHead}>
+                    <View className={styles.weatherCityRow}>
+                      {/* 图标随天气码变（原写死 🌤：下雪也显示晴间多云，与文字自相矛盾）；
+                          2026-12-09 起换成 24px 线稿，跟全站功能图标同一套语言 */}
+                      <WeatherGlyph family={wGlyph} />
+                      <Text className={styles.weatherCity}>{weather.city || ''}</Text>
+                      <Text className={styles.weatherCond}>{weatherLabel(weather.code, lang)}</Text>
+                    </View>
                     {/* C-02：定位入口双端开放（weapp 是主端，需可触达才可验证授权链路） */}
                     <Text className={styles.locateBtn} onClick={handleLocate}>
                       {locating ? t('briefing.locating') : t('briefing.locateBtn')}
                     </Text>
                   </View>
-                  {/* 穿衣建议：体感温度分段 + 带伞/温差提示；数据不足时整行不渲染（不写废话） */}
-                  {weatherDress ? (
-                    <View className={styles.weatherDress}>
-                      <Image className={styles.dressIcon} src={dressIcon} mode='aspectFit' />
-                      <Text className={styles.weatherDressText}>
-                        {weatherPrefix}
-                        {weatherDress}
+
+                  {/* ① 现在多少度。整块是「看 15 天预报」的命中区（44PX 起步） */}
+                  <View
+                    className={styles.weatherNow}
+                    onClick={openWeatherDetail}
+                    {...pressableProps(t('briefing.weatherDetailHint'))}
+                  >
+                    <View className={styles.weatherNowLeft}>
+                      {wNow != null ? (
+                        <View className={styles.weatherTempRow}>
+                          <Text className={styles.weatherTemp}>{wNow}</Text>
+                          <Text className={styles.weatherUnit}>°C</Text>
+                        </View>
+                      ) : (
+                        // 旧数据（只有 text）：不编温度，原句照排 —— 宁可少一层层次
+                        <Text className={styles.weatherLegacyText}>{weather.text}</Text>
+                      )}
+                      {wExplain && wExplain.hasFeels ? (
+                        <Text className={styles.weatherFeels}>
+                          {t('briefing.weatherFeels')} {wExplain.feels}°
+                        </Text>
+                      ) : null}
+                    </View>
+                    <Text className={styles.weatherDetailLink}>{t('briefing.weatherDetail')} ›</Text>
+                  </View>
+
+                  {/* ② 今天怎么变：逐小时曲线。旧缓存/未重新部署的云端没有 hourly，
+                      退回「今日区间条 + 现在的位置」，同样是可比基准，不是孤立数字 */}
+                  {wCurve && wRange ? (
+                    <View className={styles.trend}>
+                      <View className={styles.trendHead}>
+                        <Text className={styles.trendTitle}>{t('briefing.weatherTrend')}</Text>
+                        <Text className={styles.trendAxisLabel}>0 – 24 {t('briefing.weatherHour')}</Text>
+                      </View>
+                      <View className={styles.curveBox}>
+                        <View className={styles.curveInner}>
+                          {wCurve.segs.map((s, i) => (
+                            <View
+                              key={`s${i}`}
+                              className={styles.curveSeg}
+                              style={{
+                                left: `${s.x}%`,
+                                top: `${s.y}%`,
+                                width: `${s.len}%`,
+                                transform: `rotate(${s.angle}deg)`
+                              }}
+                            />
+                          ))}
+                          {wCurve.points.map((p) => (
+                            <View
+                              key={`p${p.h}`}
+                              className={`${styles.curveDot} ${p.h === wHour ? styles.curveDotNow : ''}`}
+                              style={{ left: `${p.x}%`, top: `${p.y}%` }}
+                            />
+                          ))}
+                        </View>
+                      </View>
+                      <View className={styles.trendFoot}>
+                        <Text className={styles.trendFootItem}>
+                          {t('briefing.weatherLow')} {wRange.lo}°
+                          {wRange.loH != null ? ` · ${wRange.loH}:00` : ''}
+                        </Text>
+                        <Text className={styles.trendFootItem}>
+                          {t('briefing.weatherHigh')} {wRange.hi}°
+                          {wRange.hiH != null ? ` · ${wRange.hiH}:00` : ''}
+                        </Text>
+                      </View>
+                    </View>
+                  ) : wRange && wNow != null ? (
+                    <View className={styles.trend}>
+                      <View className={styles.trendHead}>
+                        <Text className={styles.trendTitle}>{t('briefing.weatherTrend')}</Text>
+                        <Text className={styles.trendAxisLabel}>
+                          {t('briefing.weatherLow')} {wRange.lo}° – {t('briefing.weatherHigh')} {wRange.hi}°
+                        </Text>
+                      </View>
+                      <View className={styles.rangeBar}>
+                        <View className={styles.rangeTrack} />
+                        {wNowPos != null ? (
+                          <View className={styles.rangeNow} style={{ left: `${wNowPos * 100}%` }}>
+                            <View className={styles.rangeNowDot} />
+                            <Text className={styles.rangeNowText}>
+                              {t('briefing.weatherNow')} {wNow}°
+                            </Text>
+                          </View>
+                        ) : null}
+                      </View>
+                    </View>
+                  ) : null}
+
+                  {/* ③ 要不要带伞：给结论，不沉默。降水概率是依据，跟着一起出现 */}
+                  {wUmbrella ? (
+                    <View className={styles.umbrellaRow}>
+                      <Text className={styles.umbrellaPrecip}>
+                        {t('briefing.weatherPrecip')}
+                        {weather.precip != null ? ` ${Math.round(weather.precip)}%` : ' —'}
                       </Text>
+                      <Text
+                        className={`${styles.umbrellaVerdict} ${
+                          wUmbrella === 'yes' ? styles.umbrellaYes : ''
+                        }`}
+                      >
+                        {t(UMBRELLA_KEY[wUmbrella])}
+                      </Text>
+                    </View>
+                  ) : null}
+
+                  {/* 穿衣：小人 + 结论 + 因果链。数据不足/档位缺失时整行不渲染（不写废话）。
+                      左侧小人按同一档位换装 —— 文案与形象同源，不会各说一套。 */}
+                  {wBand && weatherTier && wExplain ? (
+                    <View className={styles.weatherDress}>
+                      <DressingBuddy tier={weatherTier} />
+                      <View className={styles.dressBody}>
+                        <Text className={styles.dressAdvice}>
+                          <Text className={styles.dressLabel}>{t('briefing.weatherDress')}</Text>
+                          {wBand}
+                        </Text>
+                        {/* 因果链：气温 + 风 → 体感 → 落在哪一档。每一环都是真数据，
+                            不写「感觉偏凉」这种没法核对的理由。
+                            没有体感字段时这一环直接省掉（而不是把气温抄一遍当体感） */}
+                        <Text className={styles.dressChain}>
+                          {wExplain.air != null ? `${t('briefing.weatherAir')} ${wExplain.air}°` : ''}
+                          {wExplain.air != null && wExplain.wind != null ? ' · ' : ''}
+                          {wExplain.wind != null ? `${t('briefing.weatherWind')} ${wExplain.wind}km/h` : ''}
+                          {(wExplain.air != null || wExplain.wind != null) && wExplain.hasFeels ? ' → ' : ''}
+                          {wExplain.hasFeels ? `${t('briefing.weatherFeels')} ${wExplain.feels}°` : ''}
+                          {wExplain.range ? ` → ${wExplain.range} ${t('briefing.dressBand')}` : ''}
+                        </Text>
+                        {wExplain.swing ? (
+                          <Text className={styles.dressNote}>
+                            {t('briefing.dressSwing', { n: wExplain.swing })}
+                          </Text>
+                        ) : null}
+                      </View>
                     </View>
                   ) : null}
                   {/* 兜底缓存必须自曝身份：隔夜天气和实时天气长得一样，属于静默失败 */}
@@ -2059,7 +2287,7 @@ function BriefingPage() {
                 className={styles.railHelperItem}
                 onClick={() => Taro.navigateTo({ url: tool.url })}
               >
-                <Text className={styles.railHelperIcon}>{tool.icon}</Text>
+                <NavIcon name={tool.icon} className={styles.railHelperIcon} />
                 <Text className={styles.railHelperLabel}>{t(tool.label)}</Text>
               </View>
             ))}
@@ -2091,7 +2319,9 @@ function BriefingPage() {
                   {detailDays.map((d, i) => (
                     <View key={d.date} className={`${styles.dayRow} ${i === 0 ? styles.dayRowToday : ''}`}>
                       <Text className={styles.dayDate}>{dayLabelOf(d.date, i, lang)}</Text>
-                      <Text className={styles.dayIcon}>{weatherIcon(d.code)}</Text>
+                      <View className={styles.dayIcon}>
+                        <WeatherGlyph family={weatherGlyph(d.code)} size={20} />
+                      </View>
                       <Text className={styles.dayLabel}>{weatherLabel(d.code, lang)}</Text>
                       <Text className={styles.dayTemp}>
                         {d.min}~{d.max}°C

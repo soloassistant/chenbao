@@ -1,0 +1,361 @@
+{
+  "generatedAt": "2026-12-10",
+  "sources": [
+    {
+      "name": "ECDICT",
+      "url": "https://github.com/skywind3000/ECDICT",
+      "license": "MIT",
+      "used": "音标 / 词性 / 中文释义 / 词频 / 考试标签"
+    },
+    {
+      "name": "Tatoeba (中英句对 cmn-eng)",
+      "url": "https://www.manythings.org/anki/",
+      "license": "CC-BY 2.0 FR（每条附 tatoeba.org 句号）",
+      "used": "带中文的例句"
+    },
+    {
+      "name": "Tatoeba (英语单语)",
+      "url": "https://downloads.tatoeba.org/exports/",
+      "license": "CC-BY 2.0 FR",
+      "used": "无中文的英文例句"
+    }
+  ],
+  "books": [
+    {
+      "id": "cet4",
+      "name": "四级核心",
+      "total": 5163,
+      "units": 130,
+      "unitSize": 40,
+      "bytes": 906828,
+      "fields": {
+        "phonetic": 5163,
+        "meaning": 5163,
+        "example": 5163,
+        "exampleCn": 3242,
+        "generated": 18,
+        "pair": 3242,
+        "en": 1903
+      },
+      "tag": "cet4+gk"
+    },
+    {
+      "id": "cet6",
+      "name": "六级核心",
+      "total": 5377,
+      "units": 135,
+      "unitSize": 40,
+      "bytes": 926999,
+      "fields": {
+        "phonetic": 5377,
+        "meaning": 5377,
+        "example": 5377,
+        "exampleCn": 2326,
+        "generated": 75,
+        "pair": 2326,
+        "en": 2976
+      },
+      "tag": "cet6"
+    },
+    {
+      "id": "ky",
+      "name": "考研核心",
+      "total": 4789,
+      "units": 120,
+      "unitSize": 40,
+      "bytes": 837696,
+      "fields": {
+        "phonetic": 4789,
+        "meaning": 4789,
+        "example": 4789,
+        "exampleCn": 2388,
+        "generated": 35,
+        "pair": 2388,
+        "en": 2366
+      },
+      "tag": "ky"
+    },
+    {
+      "id": "ielts",
+      "name": "雅思核心",
+      "total": 4777,
+      "units": 120,
+      "unitSize": 40,
+      "bytes": 826089,
+      "fields": {
+        "phonetic": 4777,
+        "meaning": 4777,
+        "example": 4777,
+        "exampleCn": 1971,
+        "generated": 97,
+        "pair": 1971,
+        "en": 2709
+      },
+      "tag": "ielts"
+    },
+    {
+      "id": "toefl",
+      "name": "托福核心",
+      "total": 6836,
+      "units": 171,
+      "unitSize": 40,
+      "bytes": 1125367,
+      "fields": {
+        "phonetic": 6836,
+        "meaning": 6836,
+        "example": 6836,
+        "exampleCn": 1777,
+        "generated": 505,
+        "pair": 1777,
+        "en": 4554
+      },
+      "tag": "toefl"
+    },
+    {
+      "id": "core",
+      "name": "核心高频",
+      "total": 3000,
+      "units": 75,
+      "unitSize": 40,
+      "bytes": 549261,
+      "fields": {
+        "phonetic": 3000,
+        "meaning": 3000,
+        "example": 3000,
+        "exampleCn": 2288,
+        "generated": 0,
+        "pair": 2288,
+        "en": 712
+      },
+      "tag": "frq-top3000"
+    }
+  ],
+  "spotCheck": {
+    "book": "cet6",
+    "count": 20,
+    "unitSize": 40,
+    "items": [
+      {
+        "word": "tedious",
+        "phonetic": "'ti:diəs",
+        "pos": "a.",
+        "meaning": "a. 沉闷的；冗长乏味的",
+        "example": "The long wait at the airport was tedious.",
+        "exampleCn": "",
+        "src": "tatoeba-en",
+        "unit": 114,
+        "complete": true
+      },
+      {
+        "word": "sleeve",
+        "phonetic": "sli:v",
+        "pos": "n.",
+        "meaning": "n. 袖子；套管；vt. 缝上袖子",
+        "example": "Roll up your sleeve.",
+        "exampleCn": "卷起你的袖子。",
+        "src": "tatoeba-pair",
+        "unit": 62,
+        "complete": true
+      },
+      {
+        "word": "whirl",
+        "phonetic": "hwə:l",
+        "pos": "n.",
+        "meaning": "n. 回旋；旋转；急走；眩晕；vt. 使旋转；使回旋；卷走；vi. 回旋；旋转；急走；发晕",
+        "example": "Let's give it a whirl.",
+        "exampleCn": "",
+        "src": "tatoeba-en",
+        "unit": 100,
+        "complete": true
+      },
+      {
+        "word": "quantitative",
+        "phonetic": "'kwɒntitətiv",
+        "pos": "a.",
+        "meaning": "a. 数量的；定量的",
+        "example": "Quantitative clinical data follow a wide range of distributions.",
+        "exampleCn": "",
+        "src": "tatoeba-en",
+        "unit": 97,
+        "complete": true
+      },
+      {
+        "word": "rescue",
+        "phonetic": "'reskju:",
+        "pos": "n.",
+        "meaning": "n. 援救；解救；营救；vt. 援救；救出；营救",
+        "example": "He came to my rescue.",
+        "exampleCn": "他拯救了我。",
+        "src": "tatoeba-pair",
+        "unit": 51,
+        "complete": true
+      },
+      {
+        "word": "essay",
+        "phonetic": "'esei. e'sei",
+        "pos": "n.",
+        "meaning": "n. 随笔；短文；评论；企图；vt. 试图",
+        "example": "This English essay is far from perfect.",
+        "exampleCn": "这篇英语作文离完美还差得远。",
+        "src": "tatoeba-pair",
+        "unit": 31,
+        "complete": true
+      },
+      {
+        "word": "perfection",
+        "phonetic": "pə'fekʃən",
+        "pos": "n.",
+        "meaning": "n. 完美；完成；极端",
+        "example": "Perfection is a trifle dull.",
+        "exampleCn": "",
+        "src": "tatoeba-en",
+        "unit": 86,
+        "complete": true
+      },
+      {
+        "word": "brutal",
+        "phonetic": "'bru:təl",
+        "pos": "a.",
+        "meaning": "a. 残忍的；野蛮的；不讲理的",
+        "example": "An overwhelming majority voted to abolish the brutal punishment.",
+        "exampleCn": "",
+        "src": "tatoeba-en",
+        "unit": 64,
+        "complete": true
+      },
+      {
+        "word": "momentum",
+        "phonetic": "məu'mentəm",
+        "pos": "n.",
+        "meaning": "n. 动力；动量",
+        "example": "As the days passed, our campaign grew in momentum.",
+        "exampleCn": "",
+        "src": "tatoeba-en",
+        "unit": 59,
+        "complete": true
+      },
+      {
+        "word": "escape",
+        "phonetic": "i'skeip",
+        "pos": "n.",
+        "meaning": "n. 逃亡；避难设备；逃跑；vi. 逃脱；避开；溜走；vt. 逃避；避免；被...忘掉",
+        "example": "I tried to escape.",
+        "exampleCn": "我试图逃跑。",
+        "src": "tatoeba-pair",
+        "unit": 23,
+        "complete": true
+      },
+      {
+        "word": "undoubtedly",
+        "phonetic": "ʌn'dajtidli",
+        "pos": "adv.",
+        "meaning": "adv. 无疑；必定；确实地",
+        "example": "Haruyo is undoubtedly under stress during this entrance-examination season.",
+        "exampleCn": "",
+        "src": "tatoeba-en",
+        "unit": 75,
+        "complete": true
+      },
+      {
+        "word": "willow",
+        "phonetic": "'wiləu",
+        "pos": "n.",
+        "meaning": "n. 柳树；柳木制品；a. 柳树的；柳木制的",
+        "example": "Willow branches don't break under the weight of snow.",
+        "exampleCn": "",
+        "src": "tatoeba-en",
+        "unit": 112,
+        "complete": true
+      },
+      {
+        "word": "complaint",
+        "phonetic": "kəm'pleint",
+        "pos": "n.",
+        "meaning": "n. 诉苦；抱怨；控诉",
+        "example": "There is no cause for complaint.",
+        "exampleCn": "没有理由抱怨。",
+        "src": "tatoeba-pair",
+        "unit": 27,
+        "complete": true
+      },
+      {
+        "word": "typhoon",
+        "phonetic": "tai'fu:n",
+        "pos": "n.",
+        "meaning": "n. 台风",
+        "example": "A typhoon is approaching Japan.",
+        "exampleCn": "颱風正接近日本。",
+        "src": "tatoeba-pair",
+        "unit": 130,
+        "complete": true
+      },
+      {
+        "word": "interpret",
+        "phonetic": "in'tə:prit",
+        "pos": "vt.",
+        "meaning": "vt. 解释；演出；翻译；理解；vi. 翻译；解释",
+        "example": "It doesn't require a scholar to interpret.",
+        "exampleCn": "",
+        "src": "tatoeba-en",
+        "unit": 34,
+        "complete": true
+      },
+      {
+        "word": "groan",
+        "phonetic": "grəun",
+        "pos": "n.",
+        "meaning": "n. 呻吟；叹息；vi. 呻吟；抱怨；受压迫；vt. 呻吟地说",
+        "example": "I am tired of hearing you moan and groan.",
+        "exampleCn": "",
+        "src": "tatoeba-en",
+        "unit": 93,
+        "complete": true
+      },
+      {
+        "word": "neutron",
+        "phonetic": "'nju:trɒn",
+        "pos": "n.",
+        "meaning": "n. 中子",
+        "example": "Magnetars are a type of neutron star with powerful magnetic fields.",
+        "exampleCn": "",
+        "src": "tatoeba-en",
+        "unit": 112,
+        "complete": true
+      },
+      {
+        "word": "propagate",
+        "phonetic": "'prɒpəgeit",
+        "pos": "vt.",
+        "meaning": "vt. 繁殖；传播；传送；vi. 繁殖；蔓延",
+        "example": "Humans are the vehicles that genes use to propagate themselves.",
+        "exampleCn": "",
+        "src": "tatoeba-en",
+        "unit": 118,
+        "complete": true
+      },
+      {
+        "word": "protection",
+        "phonetic": "prə'tekʃən",
+        "pos": "n.",
+        "meaning": "n. 保护；防卫；贸易保护制度",
+        "example": "You need protection.",
+        "exampleCn": "你需要保護。",
+        "src": "tatoeba-pair",
+        "unit": 12,
+        "complete": true
+      },
+      {
+        "word": "reckon",
+        "phonetic": "'rekən",
+        "pos": "vt.",
+        "meaning": "vt. 计算；总计；估计；认为；猜想；vi. 数；计算；估计；依赖；料想",
+        "example": "The rescue flight had to reckon with strong winds and freezing temperatures.",
+        "exampleCn": "",
+        "src": "tatoeba-en",
+        "unit": 104,
+        "complete": true
+      }
+    ],
+    "allComplete": true
+  }
+}

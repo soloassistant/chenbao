@@ -36,9 +36,8 @@ export interface MockExamOptions {
   /** 随机种子；不传则随机（测试里传固定值以保证可复现） */
   seed?: number;
   /**
-   * 参与组卷的题型。默认只取「单选 + 判断」——
-   * 模拟考的答题界面按客观题设计（点一下即作答），多选/填空需要额外的确认交互，
-   * 放进考试流程里容易让用户误操作，所以默认不抽；需要时可显式放开。
+   * 参与组卷的题型。默认四种题型全取 ——
+   * 作答页已支持多选（可多选切换）与填空（按空位输入），不再把这两类排除在考试外。
    */
   includeTypes?: QuestionType[];
 }
@@ -97,9 +96,8 @@ function shuffle<T>(list: T[], seed?: number): T[] {
 export function buildMockExam(questions: Question[], opts: MockExamOptions): MockExamPlan | null {
   const target = opts.targetCount ?? MOCK_EXAM_DEFAULT_COUNT;
   const scorePerQuestion = opts.scorePerQuestion ?? MOCK_EXAM_DEFAULT_SCORE;
-  // 默认只抽客观题：考试界面是「点一下即作答」，多选/填空需要额外的确认交互，
-  // 放进考试流程里容易误操作（显式传 includeTypes 才放开）。
-  const types = opts.includeTypes ?? (['single', 'judge'] as QuestionType[]);
+  // 默认四种题型都抽：作答页对多选/填空都有对应控件，判分也走同一条 gradeAnswer。
+  const types = opts.includeTypes ?? (['single', 'multi', 'fill', 'judge'] as QuestionType[]);
   const tagSet = new Set(opts.tags);
 
   const cands = questions.filter(

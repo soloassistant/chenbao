@@ -142,6 +142,293 @@
   font-weight: 600;
 }
 
+/* ── ⓪ 起终点输入（2026-12-10）──
+   390 上两个输入框**竖排**（一行放不下，也不该硬塞）；≥600px 才并排。
+   输入框与候选行都按 44 CSS px 命中下限做，且不做任何 position:fixed ——
+   手机键盘弹起时页面仍可滚动，结果区不会被固定层盖住。 */
+
+.cityCard {
+  padding: $spacing-md;
+  margin-bottom: $spacing-lg;
+  border-radius: $radius-lg;
+  border: 1PX solid $color-border;
+  background: $color-bg-card;
+}
+
+.cityCardTitle {
+  display: block;
+  margin-bottom: $spacing-sm;
+  font-size: $font-size-sm;
+  font-weight: 600;
+  color: $color-text-primary;
+}
+
+.cityFields {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+}
+
+.cityField {
+  flex: 1;
+  min-width: 0;
+}
+
+.cityLabel {
+  display: block;
+  margin-bottom: 4rpx;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}
+
+.cityInput {
+  width: 100%;
+  min-height: 44PX;
+  padding: 0 $spacing-sm;
+  box-sizing: border-box;
+  border: 1PX solid $color-border;
+  border-radius: $radius-md;
+  background: $color-bg-card;
+  color: $color-text-primary;
+  font-size: $font-size-md;
+}
+
+.cityInputError {
+  border-color: var(--dm-danger-text, #{$color-error-strong});
+}
+
+.cityError {
+  display: block;
+  margin-top: 4rpx;
+  font-size: 20rpx;
+  line-height: 1.5;
+  color: var(--dm-danger-text, #{$color-error-strong});
+}
+
+.cityArrow {
+  display: none;
+  flex: 0 0 auto;
+  color: $color-text-tertiary;
+  font-size: $font-size-md;
+}
+
+.suggestPanel {
+  margin-top: $spacing-sm;
+  border: 1PX solid $color-border;
+  border-radius: $radius-md;
+  background: $color-bg-card;
+  overflow: hidden;
+}
+
+.suggestHead {
+  display: block;
+  padding: $spacing-xs $spacing-sm;
+  border-bottom: 1PX solid $color-divider;
+  font-size: 20rpx;
+  color: $color-text-tertiary;
+}
+
+.suggestRow {
+  @include hit-expand-min(44PX);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-sm;
+  min-height: 44PX;
+  padding: 0 $spacing-sm;
+  border-bottom: 1PX solid $color-divider;
+  box-sizing: border-box;
+}
+
+.suggestRow:last-child {
+  border-bottom: none;
+}
+
+/* 键盘高亮：用主题令牌，深色下不会变成一块刺眼白贴片 */
+.suggestRowOn {
+  background: var(--dm-chip-bg, #{$color-voice-bg});
+}
+
+.suggestName {
+  font-size: $font-size-sm;
+  color: $color-text-primary;
+}
+
+.suggestMeta {
+  flex: 0 0 auto;
+  font-size: 20rpx;
+  color: $color-text-tertiary;
+}
+
+.suggestMetaGuide {
+  color: $color-primary-strong;
+}
+
+.suggestEmpty {
+  padding: $spacing-sm;
+}
+
+.suggestEmptyText {
+  display: block;
+  margin-bottom: $spacing-xs;
+  font-size: $font-size-xs;
+  line-height: 1.6;
+  color: $color-text-secondary;
+}
+
+.suggestExamples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-xs;
+}
+
+.cityHint {
+  display: block;
+  margin-top: $spacing-sm;
+  font-size: 20rpx;
+  line-height: 1.6;
+  color: $color-text-tertiary;
+}
+
+.recentRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-xs;
+  margin-top: $spacing-sm;
+}
+
+.recentLabel {
+  font-size: 20rpx;
+  color: $color-text-secondary;
+}
+
+/* ≥600px：两栏并排（此时页面已切到左侧导航，内容区够宽）。
+   align-items 必须是 flex-start：一侧出现「认不出」错误行时，不能把另一侧输入框顶下去。 */
+@media (min-width: 600px) {
+  .cityFields {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+
+  .cityArrow {
+    display: block;
+    /* 对齐输入框中线：标签行 + 输入框一半 ≈ 32 CSS px */
+    margin-top: 48rpx;
+  }
+}
+
+/* ── 结论卡内的「这一段路」 ── */
+
+.stateActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-xs;
+  margin-top: $spacing-sm;
+}
+
+.stateAction {
+  @include hit-expand-min(44PX);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44PX;
+  padding: 0 $spacing-md;
+  border-radius: $radius-round;
+  border: 1PX solid $color-primary;
+  color: $color-primary-strong;
+  font-size: $font-size-sm;
+  box-sizing: border-box;
+}
+
+.routeBlock {
+  margin-top: $spacing-sm;
+  padding-top: $spacing-sm;
+  border-top: 1PX solid $color-divider;
+}
+
+.routeHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-xs;
+}
+
+.routeTitle {
+  font-size: $font-size-xs;
+  font-weight: 600;
+  color: $color-text-secondary;
+}
+
+.routeBadge {
+  flex: 0 0 auto;
+  padding: 2rpx $spacing-xs;
+  border: 1PX solid $color-primary;
+  border-radius: $radius-xs;
+  font-size: 20rpx;
+  color: $color-primary-strong;
+}
+
+.routeEnds {
+  display: block;
+  margin-top: 4rpx;
+  font-size: $font-size-sm;
+  font-weight: 600;
+  color: $color-text-primary;
+}
+
+.routeDistance {
+  display: block;
+  margin-top: 2rpx;
+  font-size: $font-size-lg;
+  font-weight: 600;
+  color: $color-text-primary;
+}
+
+.routeMode {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-sm;
+  padding: 4rpx 0;
+}
+
+.routeModeName {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
+.routeModeTime {
+  flex: 0 0 auto;
+  font-size: $font-size-sm;
+  color: $color-text-primary;
+}
+
+.routePick {
+  display: block;
+  margin-top: $spacing-xs;
+  font-size: $font-size-xs;
+  font-weight: 600;
+  color: $color-primary-strong;
+}
+
+.routeBasis {
+  display: block;
+  margin-top: 4rpx;
+  font-size: 20rpx;
+  line-height: 1.6;
+  color: $color-text-tertiary;
+}
+
+.routeNote {
+  display: block;
+  margin-top: 4rpx;
+  font-size: $font-size-xs;
+  line-height: 1.6;
+  color: $color-text-secondary;
+}
+
 /* ── 推荐卡片 ── */
 
 .card {
@@ -158,14 +445,32 @@
   box-shadow: 0 2rpx 10rpx rgba(0, 0, 0, 0.06);
 }
 
-/* 目的地示意图（2026-12-03）：本地生成的插画，不是实拍。
-   尺寸固定 16:9，失败时 SafeImage 用同一 class 给同尺寸占位，不会跳版。 */
+/* 目的地实拍（2026-12-09）：Unsplash 免费图，720×324（2x）/ 360×162（1x）。
+   固定 150PX 高 + aspectFill：图片没到之前是暖色底，不是白框；
+   加载失败时 DestinationPhoto 换成同 class 的底色块，尺寸不变、不跳版。 */
 .cardScene {
   display: block;
   width: 100%;
   height: 150PX;
   border-radius: 12rpx;
   margin-bottom: $spacing-xs;
+  background: $color-bg-hover;
+}
+
+.cardSceneFallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: $spacing-sm;
+  box-sizing: border-box;
+  background: linear-gradient(135deg, $color-bg-header, $color-bg-hover);
+}
+
+.cardSceneFallbackText {
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+  text-align: center;
+  line-height: 1.5;
 }
 
 .sceneNote {
@@ -605,6 +910,172 @@
   background: $color-bg-card;
   color: $color-text-primary;
   font-size: $font-size-sm;
+}
+
+/* ── 图片来源与许可（2026-12-09）──
+   10 张实拍逐张署名：图注 / 作者 / 原始页面。纯文本、不做可点链接 ——
+   外链跳转在两端语义不同，而署名只需要「可核对」，不需要可点。 */
+.sources {
+  margin-top: $spacing-lg;
+  padding: $spacing-md;
+  border-radius: $radius-md;
+  border: 1PX solid $color-border;
+  background: $color-bg-card;
+}
+
+.sourceNote {
+  display: block;
+  margin-bottom: $spacing-xs;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+  line-height: 1.6;
+}
+
+.sourceItem {
+  padding: $spacing-xs 0;
+  border-top: 1PX solid $color-divider;
+}
+
+.sourceTitle {
+  display: block;
+  font-size: $font-size-sm;
+  color: $color-text-primary;
+}
+
+.sourceMeta {
+  display: block;
+  margin-top: 2rpx;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}
+
+.sourceUrl {
+  display: block;
+  margin-top: 2rpx;
+  font-size: $font-size-xs;
+  color: $color-primary-strong;
+  word-break: break-all;
+}
+
+/* ── 全球城市表与境外笔记（2026-12-10）──
+   这里的颜色全部走主题令牌（$color-text-* 本身就是 var(--dm-*)，暗色下自动切换），
+   只有块底色要用 --dm-chip-bg 兜底，否则深色下会是一块刺眼浅色补丁。 */
+
+.cityWarning {
+  display: block;
+  margin-top: 4rpx;
+  font-size: 20rpx;
+  line-height: 1.6;
+  color: var(--dm-danger-text, #{$color-error-strong});
+}
+
+.noteOneLine {
+  display: block;
+  margin-bottom: $spacing-sm;
+  padding: $spacing-sm;
+  border-left: 6rpx solid $color-primary;
+  border-radius: $radius-sm;
+  background: var(--dm-chip-bg, #{$color-voice-bg});
+  color: $color-text-primary;
+  font-size: $font-size-sm;
+  line-height: 1.7;
+}
+
+.noteItem {
+  display: block;
+  margin-bottom: 6rpx;
+  color: $color-text-primary;
+  font-size: $font-size-sm;
+  line-height: 1.7;
+}
+
+.noteExtra {
+  display: block;
+  margin: $spacing-xs 0 $spacing-sm;
+  color: $color-text-secondary;
+  font-size: $font-size-xs;
+  line-height: 1.7;
+}
+
+.noteBudget {
+  display: block;
+  margin-bottom: $spacing-sm;
+  color: $color-text-primary;
+  font-size: $font-size-sm;
+  line-height: 1.7;
+}
+
+/* 签证三态（2026-12-10）：状态徽标 + 停留天数 + 核对于/来源 + 过期提示。
+   颜色全部走主题令牌，暗色下跟着切换；过期提示沿用 .cityWarning 的深色取值。 */
+.visaRow {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  margin-bottom: $spacing-xs;
+  flex-wrap: wrap;
+}
+
+.visaChip {
+  display: inline-block;
+  padding: 4rpx 16rpx;
+  border: 1PX solid $color-divider;
+  border-radius: $radius-round;
+  color: $color-text-primary;
+  font-size: $font-size-xs;
+  line-height: 1.6;
+}
+
+.visa_free {
+  border-color: $color-primary;
+  color: $color-primary;
+}
+
+.visa_evisa {
+  border-color: $color-primary;
+  color: $color-primary;
+}
+
+.visa_advance {
+  border-color: $color-divider;
+  color: $color-text-secondary;
+}
+
+.visaStay {
+  color: $color-text-primary;
+  font-size: $font-size-sm;
+}
+
+.visaStale {
+  display: block;
+  margin-bottom: $spacing-xs;
+  font-size: $font-size-xs;
+  line-height: 1.6;
+  color: var(--dm-danger-text, #{$color-error-strong});
+}
+
+.visaMeta {
+  display: block;
+  margin-bottom: 6rpx;
+  color: $color-text-secondary;
+  font-size: $font-size-xs;
+  line-height: 1.7;
+  word-break: break-word;
+}
+
+.visaNote {
+  display: block;
+  margin-bottom: 6rpx;
+  color: $color-text-primary;
+  font-size: $font-size-sm;
+  line-height: 1.7;
+}
+
+.visaScope {
+  display: block;
+  margin-bottom: $spacing-sm;
+  color: $color-text-secondary;
+  font-size: 20rpx;
+  line-height: 1.6;
 }
 
 /* ── 暗色模式（2026-11-20）──

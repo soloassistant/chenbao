@@ -403,6 +403,16 @@
   color: $color-warning;
 }
 
+/* 精度提示（低精度/只画点）：$color-warning #ff7d00 在白底只有 ~2.9:1，
+   不能当正文；这里用已过对比度门禁的强品牌色。 */
+.accHint {
+  display: block;
+  margin-top: $spacing-sm;
+  font-size: $font-size-xs;
+  line-height: 1.5;
+  color: $color-primary-strong;
+}
+
 .mapBox {
   margin-top: $spacing-sm;
   padding: $spacing-sm;
@@ -507,3 +517,147 @@
   color: $color-primary-strong;
 }
 
+
+/* ---------------- 类型选择（跑步 / 骑行 / 健走） ----------------
+   同构但指标不同；配色只用已有令牌：跑步=品牌色、骑行=信息色、健走=成功色。 */
+.typeRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-sm;
+  margin-bottom: $spacing-md;
+}
+
+.typeChip {
+  flex: 1 1 0;
+  min-width: 96rpx;
+  min-height: 44PX;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 $spacing-sm;
+  border: 1rpx solid $color-card-border;
+  border-radius: $radius-round;
+  background: $color-bg-card;
+  box-sizing: border-box;
+  cursor: pointer;
+}
+
+.typeChipOn {
+  background: $color-bg-hover;
+  border-width: 2rpx;
+}
+
+.typeChipText {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
+.typeChipOn .typeChipText,
+.typeChipOn.typeRun .typeChipText {
+  color: $color-primary-strong;
+  font-weight: $font-weight-medium;
+}
+
+.typeChipOn.typeRide .typeChipText {
+  color: $color-info;
+}
+
+.typeChipOn.typeWalk .typeChipText {
+  color: $color-success;
+}
+
+.typeRun {
+  border-color: $color-card-border;
+}
+
+.typeRide {
+  border-color: $color-info;
+}
+
+.typeWalk {
+  border-color: $color-success;
+}
+
+/* 本周分类型小结：三行 + 连续天数 */
+.typeStats {
+  margin-top: $spacing-sm;
+  padding-top: $spacing-sm;
+  border-top: 1rpx solid $color-card-border;
+}
+
+.typeStatRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4rpx 0;
+}
+
+.typeStatName {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.typeStatValue {
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}
+
+/* ---------------- 轨迹来源与导入 ---------------- */
+.trackNote {
+  display: block;
+  margin-top: $spacing-sm;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  line-height: 1.5;
+}
+
+.importRow {
+  margin-top: $spacing-sm;
+}
+
+.coordInput {
+  width: 120rpx;
+  min-height: 44PX;
+  padding: 0 $spacing-sm;
+  border: 1rpx solid $color-border;
+  border-radius: $radius-sm;
+  background: $color-bg-card;
+  font-size: $font-size-sm;
+  color: $color-text-primary;
+}
+
+/* ---------------- AI 意见 ---------------- */
+.aiBadge {
+  padding: 2rpx $spacing-sm;
+  border-radius: $radius-xs;
+  border: 1rpx solid $color-primary;
+  font-size: $font-size-xs;
+  color: $color-primary-strong;
+}
+
+.aiText {
+  display: block;
+  margin-top: $spacing-sm;
+  font-size: $font-size-md;
+  line-height: 1.7;
+  color: $color-text-primary;
+}
+
+.aiLabel {
+  display: block;
+  margin-top: $spacing-sm;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.aiActions {
+  margin-top: $spacing-sm;
+}
+
+.darkFoot {
+  display: block;
+  margin-top: $spacing-sm;
+  font-size: $font-size-xs;
+  color: $color-text-white;
+  opacity: 0.7;
+}

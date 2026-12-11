@@ -822,7 +822,11 @@ function ShoppingPage() {
         onConfirm={(value) => void submitPriceDialog(value)}
         onCancel={() => setPriceDialog(null)}
       />
-      <FlowNextSteps from='shopping' />
+      {/* 2026-12-10（全站「接下来」走查）：降级为一行 chips。
+          「省心买」页内已有原生入口（SXM_NATIVE_PATH 卡片），真正独有的只有
+          「记完东西去账本核对」；本页没有返回控件，块里的「晨报」是唯一的页内回路
+          ⇒ 出口保留，去掉卡片壳与「接着上一件事继续做」这层说明。 */}
+      <FlowNextSteps from='shopping' compact />
     </View>
   );
 }

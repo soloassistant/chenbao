@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import classnames from 'classnames';
-import { View, Text, Input, Button, ScrollView } from '@tarojs/components';
+import { View, Text, Input, Button, ScrollView, Picker } from '@tarojs/components';
 import Taro, { useDidShow } from '@tarojs/taro';
 import { useSyncRefresh } from '@/hooks/useSyncRefresh';
 import EmptyState from '@/components/EmptyState';
@@ -31,6 +31,7 @@ import {
   todayStr
 } from '@/utils/ledgerAggregate';
 import FlowNextSteps from '@/components/FlowNextSteps';
+import { groupEntriesByDateDesc, LEDGER_NOTE_MAX, toAddEntryPayload, toUpdateEntryPatch } from '@/utils/ledgerEntryForm';
 import MonthReview from './MonthReview';
 import styles from './index.module.scss';
 
@@ -51,11 +52,37 @@ function budgetRatio(used: number, limit?: number): number {
 }
 
 /**
+ * 金额输入框的**显示口径**（2026-12-10 实测修复）：
+ * 只保留数字与一个小数点、最多两位小数；首字符是点时补 0（".5" → "0.5"）。
+ *
+ * 只管输入/显示层 —— 落库精度仍由 `data/ledger.ts` 的 `Math.round(amount * 100) / 100`
+ * 决定，这里不参与任何换算。原来允许输到 3 位小数（12.345），保存后落库 12.35，
+ * 界面上「看到的数」和「存下的数」不是同一个，属于用户对不上账的来源。
+ */
+function normalizeAmountInput(raw: string): string {
+  let s = raw.replace(/[^\d.]/g, '');
+  const dot = s.indexOf('.');
+  if (dot >= 0) {
+    // 只留第一个小数点；小数位超过两位就截掉（而不是等落库时四舍五入）
+    s = s.slice(0, dot + 1) + s.slice(dot + 1).replace(/\./g, '');
+    const [intPart, decPart] = s.split('.');
+    s = `${intPart}.${(decPart || '').slice(0, 2)}`;
+  }
+  if (s.startsWith('.')) s = `0${s}`;
+  return s;
+}
+
+/** 编辑回填：与列表/预算同一口径（两位小数），避免「输入框 12.5、行内 -¥12.50」两种读法。 */
+function amountForInput(n: number): string {
+  return Number.isFinite(n) ? n.toFixed(2) : '';
+}
+
+/**
  * 记账页。
  *
- * 设计取向：**首笔账只要两步**（金额 + 分类），备注/日期都可留空。
+ * 设计取向：**首笔账只要两步**（金额 + 分类），日期默认记今天。
  * 记账功能最大的失败模式是「录入太麻烦所以没人用」，
- * 所以分类是横向 chip 一键选、预置 9 个常用项，备注收进「更多」而非必填。
+ * 所以分类是横向 chip 一键选、预置常用项；备注不提供录入（导入账单自带的可展示），不打断记账。
  */
 function LedgerPage() {
   const { resolved } = useThemeMode();
@@ -66,6 +93,9 @@ function LedgerPage() {
   const [categories, setCategories] = useState<LedgerCategory[]>([]);
   const [budget, setBudget] = useState<LedgerBudget>({});
   const [amount, setAmount] = useState('');
+  /** 金额字段级错误（2026-12-10）：原来的校验只有屏幕中央 toast，距输入框 300px 且不标记字段。
+   *  现在错误直接挂在金额行下方，并给输入框红边；仍复用同一个 i18n 键，不新增 key。 */
+  const [amountError, setAmountError] = useState(false);
   const [tab, setTab] = useState<LedgerKind>('expense');
   const [pickedCategory, setPickedCategory] = useState('');
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -76,6 +106,9 @@ function LedgerPage() {
   const [budgetEdit, setBudgetEdit] = useState<'daily' | 'monthly' | null>(null);
   /** 2026-11-03：正在编辑的账目 id。点行进入编辑，金额/分类回填到首屏录入区，FAB 变成「保存」。 */
   const [editingId, setEditingId] = useState<string | null>(null);
+  /** 记账日期（默认今天，可回填修改做补记）；备注可选，上限与落库口径一致 */
+  const [entryDate, setEntryDate] = useState(() => todayStr());
+  const [entryNote, setEntryNote] = useState('');
 
   const reload = useCallback(async () => {
     apiLedgerInit();
@@ -97,6 +130,8 @@ function LedgerPage() {
 
   const today = todayStr();
   const month = currentMonthStr();
+  /** 输入框渲染用的金额：规范化只影响显示，不影响 state 里用户敲的原始串 */
+  const amountValue = normalizeAmountInput(amount);
   /** 正在编辑那一档的当前上限（用于回填与是否展示「清除上限」） */
   const budgetEditValue = budgetEdit ? budget[budgetEdit] : undefined;
 
@@ -123,49 +158,67 @@ function LedgerPage() {
     []
   );
 
-  /** 点行进入编辑：回填金额/分类/方向到首屏录入区；删除改由行尾独立按钮触发。 */
+  /** 点行进入编辑：回填金额/分类/方向/日期/备注到首屏录入区；删除改由行尾独立按钮触发。 */
   const beginEdit = useCallback((e: LedgerEntry) => {
     setEditingId(e.id);
-    setAmount(String(e.amount));
+    setAmount(amountForInput(e.amount));
+    setAmountError(false);
     setTab(e.kind);
     setPickedCategory(e.categoryId);
+    setEntryDate(e.date);
+    setEntryNote(e.note ?? '');
   }, []);
 
   const cancelEdit = useCallback(() => {
     setEditingId(null);
     setAmount('');
+    setAmountError(false);
     setPickedCategory('');
+    setEntryDate(todayStr());
+    setEntryNote('');
+  }, []);
+
+  const handlePickDate = useCallback((e: { detail: { value: string } }) => {
+    setEntryDate(e.detail.value);
   }, []);
 
   const submit = useCallback(async () => {
-    const n = Number(amount);
-    if (!Number.isFinite(n) || n <= 0) {
-      Taro.showToast({ title: t('ledger.invalidAmount'), icon: 'none' });
+    const n = Number(amountValue);
+    if (!amountValue || !Number.isFinite(n) || n <= 0) {
+      // 字段级错误（2026-12-10）：提示就贴在金额行下面，不再只靠屏幕中央的 toast
+      setAmountError(true);
       return;
     }
     if (!pickedCategory) {
       Taro.showToast({ title: t('ledger.pickCategory'), icon: 'none' });
       return;
     }
+    const form = { amount: n, kind: tab, categoryId: pickedCategory, date: entryDate, note: entryNote };
     if (editingId) {
-      const updated = await apiLedgerUpdate(editingId, { amount: n, categoryId: pickedCategory });
+      const updated = await apiLedgerUpdate(editingId, toUpdateEntryPatch(form));
       if (!updated) {
         Taro.showToast({ title: t('common.saveFailed'), icon: 'none' });
         return;
       }
       setEditingId(null);
       setAmount('');
+      setAmountError(false);
       setPickedCategory('');
+      setEntryDate(todayStr());
+      setEntryNote('');
       await reload();
       Taro.showToast({ title: t('ledger.edited'), icon: 'success' });
       return;
     }
-    const created = await apiLedgerAdd({ amount: n, kind: tab, categoryId: pickedCategory });
+    const created = await apiLedgerAdd(toAddEntryPayload(form));
     if (!created) {
       Taro.showToast({ title: t('ledger.addFailed'), icon: 'none' });
       return;
     }
     setAmount('');
+    setAmountError(false);
+    setEntryDate(todayStr());
+    setEntryNote('');
     await reload();
     // 超预算即时提示：晨报卡片是「事后呈报」，这里给「当场反馈」，
     // 避免用户记完超支了却要等到第二天才知道。
@@ -175,7 +228,7 @@ function LedgerPage() {
     } else {
       Taro.showToast({ title: t('ledger.added'), icon: 'success' });
     }
-  }, [amount, pickedCategory, tab, today, reload, t, editingId]);
+  }, [amountValue, pickedCategory, tab, today, reload, t, editingId, entryDate, entryNote]);
 
   const remove = useCallback(
     (id: string) => {
@@ -295,6 +348,25 @@ function LedgerPage() {
         if (!msg.includes('cancel')) console.warn('[LedgerPage] showActionSheet failed:', err);
         return;
       }
+      // 列口径确认（2026-12-05 补 D1）：导出前必须让用户看到「会拿到什么」。
+      // 原设计把说明常驻在导出入口旁（首屏 +30 字，账本页首屏本就超标）；
+      // 密度批次删掉说明后变成「口径只藏在代码里」—— 改成**在导出动作里披露**：
+      // 先选格式 → 按该格式显示列口径 → 确认后才导出；取消就不导出。
+      // 这样首屏不多一个字、不多一个可点，契约反而更靠近真正发生的那一刻。
+      let confirmed = false;
+      try {
+        const r = await Taro.showModal({
+          title: t('ledger.export'),
+          content: format === 'csv' ? t('ledger.exportColumnsHint') : t('ledger.exportJsonHint'),
+          confirmText: t('ledger.export'),
+          cancelText: t('common.cancel')
+        });
+        confirmed = !!r.confirm;
+      } catch (err) {
+        console.warn('[LedgerPage] showModal failed:', err);
+        return;
+      }
+      if (!confirmed) return;
       const result = await apiLedgerExport(format);
       if (result === 'ok') {
         Taro.showToast({
@@ -314,16 +386,8 @@ function LedgerPage() {
     }
   }, [exportBusy, t]);
 
-  // 明细按日分组展示；月内已有数据则不再显示全部（避免长列表淹没概览）
-  const grouped = useMemo(() => {
-    const map = new Map<string, LedgerEntry[]>();
-    monthList.forEach((e) => {
-      const arr = map.get(e.date) || [];
-      arr.push(e);
-      map.set(e.date, arr);
-    });
-    return Array.from(map.entries()).sort((a, b) => b[0].localeCompare(a[0]));
-  }, [monthList]);
+  // 明细按记账日期倒序分组；补记/改期后落在新日期下（与导出 CSV 行序一致）
+  const grouped = useMemo(() => groupEntriesByDateDesc(monthList), [monthList]);
 
   /**
    * 明确的返回入口：H5 的 TabRouter 不渲染原生导航栏，二级页没有返回键会走进死路。
@@ -390,15 +454,24 @@ function LedgerPage() {
           用户打开记账页看到的第一屏是点评而不是输入框。
           现在把「金额输入 + 分类」提到点评卡之前，记账按钮固定在右下拇指区。 */}
       <View className={styles.entryCard}>
-        <Input
-          className={styles.entryInput}
-          type='digit'
-          value={amount}
-          placeholder={t('ledger.amountPlaceholder')}
-          focus={false}
-          nativeProps={{ inputMode: 'decimal' }}
-          onInput={(e) => setAmount(e.detail.value)}
-        />
+        {/* 金额行（2026-12-10）：原来是裸 Input，没有货币符号、字号与正文同级（实测 14.56px/400），
+            左侧还比页面正文左缘左移 4px。现在 ¥ 符号 + 放大字重数字装进同一枚字段容器。 */}
+        <View className={amountError ? `${styles.amountField} ${styles.amountFieldError}` : styles.amountField}>
+          <Text className={styles.amountSymbol}>¥</Text>
+          <Input
+            className={styles.entryInput}
+            type='digit'
+            value={amountValue}
+            placeholder={t('ledger.amountPlaceholder')}
+            focus={false}
+            // step 缺省=1 ⇒ 任何小数金额在浏览器里都是 :invalid（实测 12.5/12.50 validity.valid=false）
+            nativeProps={{ inputMode: 'decimal', step: '0.01' }}
+            onInput={(e) => {
+              setAmount(e.detail.value);
+              if (amountError) setAmountError(false);
+            }}
+          />
+        </View>
         <Button className={styles.entryCatBtn} onClick={() => setSheetOpen(true)}>
           {pickedCategory ? resolveCategory(categories, pickedCategory).name : t('ledger.pickCategory')}
         </Button>
@@ -407,6 +480,25 @@ function LedgerPage() {
             {t('ledger.editCancel')}
           </Text>
         ) : null}
+        {amountError ? (
+          <Text className={styles.amountError}>{t('ledger.invalidAmount')}</Text>
+        ) : null}
+        {/* 日期 + 备注：不占首行，但必须可录入 —— 否则补记/改日期/写备注都做不到 */}
+        <View className={styles.entryMeta}>
+          <Picker mode='date' value={entryDate} onChange={handlePickDate}>
+            <View className={styles.datePicker}>
+              <Text className={styles.dateLabel}>{t('ledger.date')}</Text>
+              <Text className={styles.dateValue}>{entryDate === today ? t('ledger.today') : entryDate}</Text>
+            </View>
+          </Picker>
+          <Input
+            className={styles.noteInput}
+            value={entryNote}
+            maxlength={LEDGER_NOTE_MAX}
+            placeholder={t('ledger.notePlaceholder')}
+            onInput={(e) => setEntryNote(e.detail.value)}
+          />
+        </View>
       </View>
 
       {/* AI 月度消费点评（2026-10-31，产品评估 §7.2 D）：自包含组件，吃当前 entries */}
@@ -417,7 +509,6 @@ function LedgerPage() {
         <Text className={styles.dataToolLink} onClick={() => Taro.navigateTo({ url: '/pages/ledgerImport/index' })}>
           {t('ledgerImport.title')}
         </Text>
-        <Text className={styles.dataToolHint}>{t('ledgerImport.intro')}</Text>
       </View>
       <View className={styles.head}>
         <View className={styles.monthRow}>
@@ -504,8 +595,6 @@ function LedgerPage() {
               {t('ledger.export')}
             </Text>
           </View>
-          {/* 2026-11-23：导出列口径原来只写在 ledgerExport.ts，用户看不到自己会拿到什么列 */}
-          <Text className={styles.exportHint}>{t('ledger.exportColumnsHint')}</Text>
           {monthSum.byCategory.slice(0, 5).map((c) => {
             const cat = resolveCategory(categories, c.categoryId);
             return (
@@ -521,7 +610,20 @@ function LedgerPage() {
       ) : null}
 
       {grouped.length === 0 ? (
-        <EmptyState icon='🧾' title={t('ledger.empty')} hint={t('ledger.emptyHint')} />
+        /**
+         * ★ 2026-12-10：本月空、但其他月份有账（典型场景：导入上个月的账单）时，
+         *   不能再写「还没有记账」—— 那句会让用户以为导入失败了。
+         *   这里如实说明：本月没有，其他月份有多少条，上月合计在上方。
+         */
+        entries.length > 0 ? (
+          <EmptyState
+            icon='🕘'
+            title={t('ledger.emptyMonth')}
+            hint={t('ledger.emptyMonthHint', { n: String(entries.length) })}
+          />
+        ) : (
+          <EmptyState icon='🧾' title={t('ledger.empty')} hint={t('ledger.emptyHint')} />
+        )
       ) : (
         <View className={styles.list}>
           {grouped.map(([date, list]) => (

@@ -1,5 +1,5 @@
 // ============================================
-// 交易终端（pages/trade）—— 深色专业终端风格，自成一体
+// 行情与测算（pages/trade）—— 深色专业终端风格，自成一体
 // ------------------------------------------------------------
 // · 颜色一律引用 theme.scss 的 $t-term-* token，本文件不出现新色值字面量；
 //   token 同时导出为 CSS 自定义属性，canvas 绘制从页面根读取同一份值。
@@ -51,7 +51,7 @@
   font-size: 12PX;
   text-align: left;
 
-  // 顶部账户条：横跨三列
+  // 顶部行情条：横跨三列
   .topbar {
     grid-column: 1 / 3;
     grid-row: 1;
@@ -106,6 +106,17 @@
     font-size: 12PX;
     letter-spacing: 1PX;
     background: rgba(240, 180, 41, 0.08);
+  }
+
+  // 只读边界：常驻声明本页只做行情与测算，不提供交易执行
+  .readonlyNote {
+    flex: 0 0 auto;
+    padding: 3PX 8PX;
+    border: 1PX solid var(--t-line);
+    border-radius: 3PX;
+    color: var(--t-text-dim);
+    font-size: 11PX;
+    letter-spacing: 0.5PX;
   }
 
   .statItem {
@@ -269,11 +280,123 @@
     overflow: hidden;
   }
 
-  .panelTitle {
+  .panelTitleRow {
+    display: flex;
+    align-items: center;
+    gap: 4PX;
     padding: 8PX 10PX 4PX;
+  }
+
+  .panelTitle {
+    flex: 1 1 auto;
     font-size: 11PX;
     color: var(--t-text-dim);
     letter-spacing: 1PX;
+  }
+
+  // 自选管理入口（添加/删除/清空的唯一开关）：默认只占 1 个可点，管理态才展开编辑区
+  .wlManage {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44PX;
+    min-height: 44PX;
+    padding: 0 10PX;
+    border-radius: 3PX;
+    font-size: 11PX;
+    color: var(--t-gold);
+    border: 1PX solid transparent;
+    cursor: pointer;
+  }
+
+  .wlManageActive {
+    color: var(--t-text);
+    border-color: var(--t-border);
+    background: var(--t-panel-deep);
+  }
+
+  .wlEmpty {
+    padding: 12PX 10PX;
+    font-size: 11PX;
+    line-height: 1.6;
+    color: var(--t-text-dim);
+  }
+
+  .wlDown {
+    display: flex;
+    align-items: center;
+    gap: 6PX;
+    padding: 6PX 10PX;
+    border-bottom: 1PX solid var(--t-line);
+  }
+
+  .wlDownText {
+    flex: 1 1 auto;
+    font-size: 10PX;
+    line-height: 1.5;
+    color: var(--t-down);
+  }
+
+  .wlRetry {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44PX;
+    min-height: 44PX;
+    font-size: 11PX;
+    color: var(--t-gold);
+    cursor: pointer;
+  }
+
+  .wlEdit {
+    flex: 0 0 auto;
+    border-top: 1PX solid var(--t-line);
+    padding: 8PX 10PX;
+  }
+
+  .wlInputRow {
+    display: flex;
+    align-items: center;
+    gap: 6PX;
+  }
+
+  .wlInput {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 44PX;
+    padding: 0 10PX;
+    border: 1PX solid var(--t-border);
+    border-radius: 3PX;
+    background: var(--t-bg);
+    color: var(--t-text);
+    font-size: 12PX;
+  }
+
+  .wlAddBtn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44PX;
+    min-height: 44PX;
+    padding: 0 10PX;
+    border-radius: 3PX;
+    border: 1PX solid var(--t-gold);
+    color: var(--t-gold);
+    font-size: 11PX;
+    cursor: pointer;
+  }
+
+  .wlClearBtn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 8PX;
+    min-height: 44PX;
+    border-radius: 3PX;
+    border: 1PX solid var(--t-border);
+    color: var(--t-down);
+    font-size: 11PX;
+    cursor: pointer;
   }
 
   .wlTabs {
@@ -313,12 +436,11 @@
 
   .wlRow {
     display: grid;
-    grid-template-columns: 1fr 64PX;
+    grid-template-columns: 1fr 64PX auto;
     align-items: center;
     gap: 6PX;
     padding: 6PX 10PX;
     border-bottom: 1PX solid var(--t-line);
-    cursor: pointer;
   }
 
   .wlRowActive {
@@ -439,6 +561,35 @@
 
   .ctGroup {
     display: flex;
+    gap: 3PX;
+    align-items: center;
+  }
+
+  /* 图表设置：默认态只占 1 个按钮；展开的面板浮在图表上，不挤压画布高度 */
+  .cfgWrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .cfgPanel {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    gap: 4PX;
+    margin-top: 4PX;
+    padding: 6PX;
+    background: var(--t-panel);
+    border: 1PX solid var(--t-border);
+    border-radius: 4PX;
+  }
+
+  .cfgRow {
+    display: flex;
+    flex-wrap: wrap;
     gap: 3PX;
     align-items: center;
   }
@@ -693,7 +844,7 @@
     padding: 4PX 10PX 10PX;
   }
 
-  // 持仓/委托/成交：两行小卡（300px 窄栏里塞不下六列表格）
+  // 旧版右侧栏的两行小卡样式（当前页面未渲染，仅保留结构）
   .posRow {
     padding: 6PX 0;
     border-bottom: 1PX solid var(--t-line);

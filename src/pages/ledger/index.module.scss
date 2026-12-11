@@ -302,32 +302,108 @@
    原来固定底条把首屏让给 AI 点评，用户必须先看点评才够得着输入框。 */
 .entryCard {
   display: flex;
+  flex-wrap: wrap;
   gap: $spacing-sm;
   align-items: center;
   padding: $spacing-md;
-  margin-bottom: $spacing-md;
+  /* 2026-12-10 实测：原来没有左右 margin ⇒ 卡片满宽贴屏幕两边（390 档卡片 x=0，
+     其它内容左缘 16.64；768 档 256 vs 273.07），卡内输入框比正文左移 4.2px。
+     与 .catBlock / 列表同用 $page-padding，左右缘才和「AI 月度点评」「导入账单」对齐。 */
+  margin: 0 $page-padding $spacing-md;
   background: $color-bg-card;
   border-radius: $radius-lg;
   box-shadow: $shadow-card;
 }
 
-.entryInput {
+/* 金额字段容器（2026-12-10）：原来金额只是一个裸 Input —— 没有货币符号、
+   字号与正文同级（实测 14.56px/400/Arial），在整页里没有任何「这是钱」的表意。
+   现在 ¥ 符号与放大数字共用一个胶囊字段，左缘与页面内容对齐。 */
+.amountField {
+  /* basis 必须是 0：auto 会让字段按「内层 input 的固有宽度」占位，
+     放大字号后固有宽度 > 行宽 − 分类按钮，flex-wrap 会把「选分类」挤到下一行
+     （2026-12-10 实测：catBtn y=112.94 掉行）。 */
   flex: 1;
-  /* 2026-11-21：320 下 88rpx 只有 37.5px，改实尺寸 44PX */
+  min-width: 0;
+  display: flex;
+  align-items: center;
   height: 44PX;
-  min-height: 44PX;
   padding: 0 $spacing-sm;
+  border: 1rpx solid $color-border;
   border-radius: $radius-button;
   background: $color-bg-card;
-  border: 1rpx solid $color-border;
-  font-size: $font-size-md;
+  box-sizing: border-box;
+
+  /* 焦点环从内层 input 挪到容器：内层是直角矩形，会在胶囊字段上套一个方角红框
+     （2026-12-10 截图 before-02-typed-12.5.png）。容器描边跟随 24.96px 圆角。 */
+  &:focus-within {
+    outline: 2PX solid var(--brand-strong, #{$color-primary-strong});
+    outline-offset: 2PX;
+  }
+}
+
+.amountFieldError {
+  border-color: $color-error;
+}
+
+.amountSymbol {
+  flex: 0 0 auto;
+  margin-right: 4rpx;
+  /* 与数字同字号（¥20.80 是常见写法）；靠 500 字重 + 次级文字色退后一层，
+     不靠缩字号 —— 缩到 16.6px 时实测符号宽 9.81px，比数字的左缘缩进太窄。 */
+  font-size: $font-size-xxl;
+  font-weight: $font-weight-medium;
+  line-height: 1;
+  color: $color-text-secondary;
+}
+
+.entryInput {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
   box-sizing: border-box;
 }
 
-/* Taro Input 真正可点的是内部 input.weui-input */
+/* Taro Input 真正可点的是内部 input.weui-input —— 高度必须用 100% 而不是 44PX：
+   宿主是 44PX + 1rpx 边框，内层再写 44PX 会溢出 2px，实测输入框中线比右侧「选分类」
+   低 1px（83.63 vs 82.63），且盖住宿主下边框。 */
 .entryInput :global(.weui-input) {
-  height: 44PX;
-  min-height: 44PX;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: $font-size-xxl;
+  font-weight: $font-weight-semibold;
+  font-variant-numeric: tabular-nums;
+  color: $color-text-primary;
+  box-sizing: border-box;
+}
+
+/* 全局 app.scss 给 `.weui-input:focus-visible` 画的是直角 8px 圆角环，与胶囊字段不匹配；
+   焦点可见性由 .amountField:focus-within 接管（下面的选择器特异性更高，能稳定压过全局规则）。 */
+.amountField :global(.weui-input:focus-visible) {
+  outline: none;
+}
+
+/* 占位文字跟金额同字号（换字号会在开始输入时跳一下），但按常规字重 + 三级文字色，
+   否则 20.8px/600 的「金额」比真正输入的数字还重。 */
+.amountField :global(.weui-input::placeholder) {
+  font-weight: 400;
+  color: $color-text-tertiary;
+}
+
+/* 字段级校验提示：贴在金额行正下方（原来只有屏幕中央 toast，实测距输入框 303.6px） */
+.amountError {
+  flex-basis: 100%;
+  margin-top: -4rpx;
+  font-size: $font-size-xs;
+  line-height: 1.4;
+  color: $color-error;
 }
 
 .entryCatBtn {
@@ -344,6 +420,51 @@
   font-size: $font-size-md;
   font-weight: $font-weight-medium;
   flex-shrink: 0;
+}
+
+/* 日期 + 备注：单独占一行，避免把「金额 + 分类」的首行挤窄 */
+.entryMeta {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+}
+
+.datePicker,
+.noteInput {
+  height: 44PX;
+  min-height: 44PX;
+  padding: 0 $spacing-sm;
+  box-sizing: border-box;
+  border-radius: $radius-button;
+  border: 1rpx solid $color-border;
+  background: $color-bg-card;
+  font-size: $font-size-sm;
+}
+
+.datePicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 4rpx;
+  flex-shrink: 0;
+}
+
+.dateLabel {
+  color: $color-text-secondary;
+}
+
+.dateValue {
+  color: $color-text-primary;
+  font-weight: $font-weight-medium;
+}
+
+.noteInput {
+  flex: 1;
+  /* Taro Input 真正可点的是内部 input.weui-input */
+  :global(.weui-input) {
+    height: 44PX;
+    min-height: 44PX;
+  }
 }
 
 /* 记账主按钮：固定右下拇指区，距底 96px、直径 56px，滚动时不隐藏。

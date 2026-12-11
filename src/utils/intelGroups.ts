@@ -111,6 +111,11 @@ export interface IntelSourceRef {
   image?: string;
   /** 原文链接（同上，仅 fallback 路径带；点击可打开，合规的「查看原文」入口） */
   url?: string;
+  /** 来源是否被按 ref 改写（云端 `resolveIntelUrl` 标记）：true 时界面须标注「来源经改写」。
+   *  只承载事实，不影响是否展示链接 —— 以 ref 为准，不因自述来源不一致而拒绝入库。 */
+  sourceRewritten?: boolean;
+  /** 模型原始自述来源（仅 sourceRewritten 时存在）：作为次要字段保留，便于用户核对 */
+  declaredSource?: string;
 }
 
 /**
@@ -204,6 +209,10 @@ function normalizeRef(raw: unknown): IntelSourceRef | null {
   if (image && !isDroppableImage(image)) ref.image = image;
   const url = safeMediaUrl(obj.url);
   if (url) ref.url = url;
+  if (obj.sourceRewritten === true) {
+    ref.sourceRewritten = true;
+    if (isNonEmptyString(obj.declaredSource)) ref.declaredSource = String(obj.declaredSource).trim();
+  }
   return ref;
 }
 

@@ -329,6 +329,69 @@
   border-bottom: 1rpx solid $color-divider;
 }
 
+/* 快速添加的日期说明（2026-12-10 走查：此前不说是加到哪天） */
+.qaCaption {
+  display: block;
+  margin-bottom: 6rpx;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+/* 落库前的冲突提示：说清和哪条重叠 + 三个出口 */
+.clashHint {
+  margin-bottom: $spacing-md;
+  padding: $spacing-sm $spacing-md;
+  border-radius: $radius-md;
+  background: rgba(217, 119, 6, 0.12);
+  border: 1rpx solid rgba(217, 119, 6, 0.28);
+}
+
+.clashHintText {
+  display: block;
+  font-size: $font-size-xs;
+  font-weight: $font-weight-medium;
+  color: #b45309;
+}
+
+.clashActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-xs;
+  margin-top: $spacing-xs;
+}
+
+.clashPrimary,
+.clashGhost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44PX;
+  padding: 0 24rpx;
+  border-radius: $radius-button;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-medium;
+}
+
+.clashPrimary {
+  background: var(--dm-brand-solid, var(--brand-strong));
+}
+
+.clashPrimaryText {
+  color: #fff;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-medium;
+}
+
+.clashGhost {
+  background: rgba(217, 119, 6, 0.14);
+}
+
+.clashGhostText {
+  color: #b45309;
+  font-size: $font-size-sm;
+}
+
 /* 冲突条 + 一键重排（项目无 danger 语义色变量，用琥珀警示色） */
 .conflictBar {
   display: flex;
@@ -338,6 +401,19 @@
   padding: $spacing-sm $spacing-md;
   border-radius: $radius-md;
   background: rgba(217, 119, 6, 0.12);
+}
+
+.conflictBody {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 点名的第二行：哪两条在打架（只报数目时用户不知道该动哪条） */
+.conflictNames {
+  display: block;
+  margin-top: 2rpx;
+  font-size: $font-size-xs;
+  color: #b45309;
 }
 
 .conflictText {
@@ -616,6 +692,25 @@
 
   .conflictText {
     color: #ffc078;
+  }
+
+  .conflictNames {
+    color: #ffc078;
+  }
+
+  // 落库前的冲突提示与警示条同档（浅色 #b45309 压深色底不足）
+  .clashHint {
+    background: rgba(255, 176, 102, 0.16);
+    border-color: rgba(255, 176, 102, 0.36);
+  }
+
+  .clashHintText,
+  .clashGhostText {
+    color: #ffc078;
+  }
+
+  .clashGhost {
+    background: rgba(255, 176, 102, 0.18);
   }
 
   .rescheduleBtn {

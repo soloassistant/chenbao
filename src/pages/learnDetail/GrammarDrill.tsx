@@ -3,6 +3,8 @@ import { View, Text } from '@tarojs/components';
 import { LearnCourse } from '@/data/learn';
 import { buildGrammarQuestions, GrammarQuestion } from '@/utils/learnDrills';
 import { addDrillResult } from '@/utils/learn';
+import { appendAnswer } from '@/data/practiceLog';
+import { appStorage } from '@/utils/appStorage';
 import EmptyState from '@/components/EmptyState';
 import { useT } from '@/store/language';
 import { DrillFinish, DrillOptions, DrillProgress, DrillReveal, vibrateCorrect } from './DrillShared';
@@ -35,10 +37,14 @@ function GrammarDrill({ course, accent, accentText = accent, best }: GrammarDril
   const pick = (opt: string) => {
     if (picked !== null || !q) return;
     setPicked(opt);
-    if (opt === q.answer) {
+    const right = opt === q.answer;
+    if (right) {
       setCorrect((c) => c + 1);
       vibrateCorrect();
     }
+    /* ★ 2026-12-09：词书练习的作答也进「按天 × 题型」日志（题型 grammar = 选词填空）。
+       判分规则一个字没改，只是把已有的对错记下来 —— 否则统计页上词书题型永远是空的。 */
+    appendAnswer(appStorage(), 'grammar', right);
   };
 
   const next = () => {

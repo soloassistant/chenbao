@@ -545,6 +545,19 @@ async function saveProfile(patch) {
 /* 批量写入「老师记住的事」，同内容去重（命中则提升 confidence + hits） */
 async function saveFacts(facts) {
   if (!memReady() || !Array.isArray(facts) || !facts.length) return 0;
+  // A38：学习记忆是长期注入 prompt 的内容。只检查用户来源（manual/diagnostic）；
+  // AI 课堂总结（source=class）不做词表判断，避免把模型对课程内容的正常表述误拦。
+  let rejected = 0;
+  for (const f of facts) {
+    if (!f || !f.content) continue;
+    if (f.source === 'manual' || f.source === 'diagnostic') {
+      if (!guardClassroomText(f.content, '学习记忆')) rejected += 1;
+    }
+  }
+  if (rejected) {
+    toast('有 ' + rejected + ' 条记忆含敏感词，未保存', 'err');
+    return -1;
+  }
   const db = state.cloud.database;
   const list = facts
     .filter((f) => f && f.content && String(f.content).trim())
@@ -1522,16 +1535,16 @@ const SYSTEMS = [
       { name: '大学 / 成人', ico: '🎓' },
     ],
     subjects: [
-      { name: '数学', ico: '📐', color: '#EEEDFD', desc: '代数 · 几何 · 函数' },
-      { name: '英语', ico: '🔤', color: '#FFF1E6', desc: '语法 · 词汇 · 听说' },
-      { name: '语文', ico: '📖', color: '#FEF3C7', desc: '阅读 · 写作 · 文言' },
-      { name: '物理', ico: '⚛️', color: '#E0F2FE', desc: '力学 · 电学 · 实验' },
-      { name: '化学', ico: '🧪', color: '#D9F6F1', desc: '方程 · 实验 · 推断' },
-      { name: '生物', ico: '🌿', color: '#DCFCE7', desc: '细胞 · 遗传 · 生态' },
-      { name: '历史', ico: '🏛️', color: '#FFE4E6', desc: '脉络 · 史料 · 答题' },
-      { name: '地理', ico: '🌏', color: '#E0F2FE', desc: '自然 · 人文 · 图表' },
-      { name: '编程', ico: '💻', color: '#EDE9FE', desc: 'Python · 算法启蒙' },
-      { name: '竞赛数学', ico: '🏆', color: '#FEF3C7', desc: '奥数 · 思维 · 压轴' },
+      { name: '数学', ico: '📐', color: 'var(--primary-soft)', desc: '代数 · 几何 · 函数' },
+      { name: '英语', ico: '🔤', color: 'var(--primary-soft)', desc: '语法 · 词汇 · 听说' },
+      { name: '语文', ico: '📖', color: 'var(--warning-soft)', desc: '阅读 · 写作 · 文言' },
+      { name: '物理', ico: '⚛️', color: 'var(--info-100)', desc: '力学 · 电学 · 实验' },
+      { name: '化学', ico: '🧪', color: 'var(--info-soft)', desc: '方程 · 实验 · 推断' },
+      { name: '生物', ico: '🌿', color: 'var(--green-soft)', desc: '细胞 · 遗传 · 生态' },
+      { name: '历史', ico: '🏛️', color: 'var(--danger-soft)', desc: '脉络 · 史料 · 答题' },
+      { name: '地理', ico: '🌏', color: 'var(--info-100)', desc: '自然 · 人文 · 图表' },
+      { name: '编程', ico: '💻', color: 'var(--primary-soft)', desc: 'Python · 算法启蒙' },
+      { name: '竞赛数学', ico: '🏆', color: 'var(--warning-soft)', desc: '奥数 · 思维 · 压轴' },
     ],
     goals: [
       '同步课内进度，把没听懂的地方补上',
@@ -1555,22 +1568,22 @@ const SYSTEMS = [
     ],
     grades: ['IGCSE / MYP', 'AS / A2 / DP1-2', '本科 / 研究生', '标化与竞赛备考'],
     subjects: [
-      { name: 'Mathematics 数学', ico: '📐', color: '#EEEDFD', desc: 'AA/AI · Pure · Calculus', boards: ['ib', 'alevel', 'hkdse', 'ap'] },
-      { name: 'Further Math 进阶数学', ico: '🧮', color: '#EDE9FE', desc: 'Further Pure · 向量矩阵', boards: ['alevel', 'hkdse'] },
-      { name: 'English 英语', ico: '🔤', color: '#FFF1E6', desc: 'Lang & Lit · Paper 1/2', boards: ['ib', 'alevel', 'hkdse', 'ap'] },
-      { name: 'Physics 物理', ico: '⚛️', color: '#E0F2FE', desc: 'Mechanics · Fields · 实验', boards: ['ib', 'alevel', 'hkdse', 'ap'] },
-      { name: 'Chemistry 化学', ico: '🧪', color: '#D9F6F1', desc: 'Organic · 机理 · 实验', boards: ['ib', 'alevel', 'hkdse', 'ap'] },
-      { name: 'Biology 生物', ico: '🌿', color: '#DCFCE7', desc: 'Cell · Genetics · 生态', boards: ['ib', 'alevel', 'hkdse', 'ap'] },
-      { name: 'Economics 经济', ico: '📈', color: '#FEF3C7', desc: 'Micro · Macro · 图表题', boards: ['ib', 'alevel', 'hkdse', 'ap'] },
-      { name: 'Business 商科', ico: '💼', color: '#E0F2FE', desc: 'Case · Finance · 分析', boards: ['ib', 'alevel', 'hkdse', 'ap'] },
-      { name: 'CS 计算机', ico: '💻', color: '#EDE9FE', desc: 'Python · Java · 算法', boards: ['ib', 'alevel', 'hkdse', 'ap'] },
-      { name: 'History 历史', ico: '🏛️', color: '#FFE4E6', desc: 'Source · Essay 论文', boards: ['ib', 'alevel', 'hkdse', 'ap'] },
-      { name: 'Geography 地理', ico: '🌏', color: '#E0F2FE', desc: 'Human · Physical · 数据', boards: ['ib', 'alevel', 'hkdse', 'ap'] },
-      { name: '中文 Chinese', ico: '📖', color: '#FEF3C7', desc: 'HKDSE 中文 · IB 中文', boards: ['hkdse', 'ib', 'alevel'] },
-      { name: '公民与社会 CSD', ico: '🤝', color: '#FFE4E6', desc: 'HKDSE 公民与社会发展', boards: ['hkdse'] },
-      { name: 'IELTS / TOEFL', ico: '🎧', color: '#DCFCE7', desc: '听说读写 · 冲分' },
-      { name: 'SAT / ACT', ico: '✏️', color: '#FFF1E6', desc: 'Reading · Math · 文法' },
-      { name: 'AMC 竞赛', ico: '🏆', color: '#FEF3C7', desc: 'AMC/AIME · 逻辑推理' },
+      { name: 'Mathematics 数学', ico: '📐', color: 'var(--primary-soft)', desc: 'AA/AI · Pure · Calculus', boards: ['ib', 'alevel', 'hkdse', 'ap'] },
+      { name: 'Further Math 进阶数学', ico: '🧮', color: 'var(--primary-soft)', desc: 'Further Pure · 向量矩阵', boards: ['alevel', 'hkdse'] },
+      { name: 'English 英语', ico: '🔤', color: 'var(--primary-soft)', desc: 'Lang & Lit · Paper 1/2', boards: ['ib', 'alevel', 'hkdse', 'ap'] },
+      { name: 'Physics 物理', ico: '⚛️', color: 'var(--info-100)', desc: 'Mechanics · Fields · 实验', boards: ['ib', 'alevel', 'hkdse', 'ap'] },
+      { name: 'Chemistry 化学', ico: '🧪', color: 'var(--info-soft)', desc: 'Organic · 机理 · 实验', boards: ['ib', 'alevel', 'hkdse', 'ap'] },
+      { name: 'Biology 生物', ico: '🌿', color: 'var(--green-soft)', desc: 'Cell · Genetics · 生态', boards: ['ib', 'alevel', 'hkdse', 'ap'] },
+      { name: 'Economics 经济', ico: '📈', color: 'var(--warning-soft)', desc: 'Micro · Macro · 图表题', boards: ['ib', 'alevel', 'hkdse', 'ap'] },
+      { name: 'Business 商科', ico: '💼', color: 'var(--info-100)', desc: 'Case · Finance · 分析', boards: ['ib', 'alevel', 'hkdse', 'ap'] },
+      { name: 'CS 计算机', ico: '💻', color: 'var(--primary-soft)', desc: 'Python · Java · 算法', boards: ['ib', 'alevel', 'hkdse', 'ap'] },
+      { name: 'History 历史', ico: '🏛️', color: 'var(--danger-soft)', desc: 'Source · Essay 论文', boards: ['ib', 'alevel', 'hkdse', 'ap'] },
+      { name: 'Geography 地理', ico: '🌏', color: 'var(--info-100)', desc: 'Human · Physical · 数据', boards: ['ib', 'alevel', 'hkdse', 'ap'] },
+      { name: '中文 Chinese', ico: '📖', color: 'var(--warning-soft)', desc: 'HKDSE 中文 · IB 中文', boards: ['hkdse', 'ib', 'alevel'] },
+      { name: '公民与社会 CSD', ico: '🤝', color: 'var(--danger-soft)', desc: 'HKDSE 公民与社会发展', boards: ['hkdse'] },
+      { name: 'IELTS / TOEFL', ico: '🎧', color: 'var(--green-soft)', desc: '听说读写 · 冲分' },
+      { name: 'SAT / ACT', ico: '✏️', color: 'var(--primary-soft)', desc: 'Reading · Math · 文法' },
+      { name: 'AMC 竞赛', ico: '🏆', color: 'var(--warning-soft)', desc: 'AMC/AIME · 逻辑推理' },
     ],
     goals: [
       'IB：跟上 DP 进度，把概念彻底讲清楚，理清 IA/EE 选题',
@@ -1616,6 +1629,41 @@ function toast(text, type = '') {
   $('#toast-wrap').appendChild(el);
   setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .4s'; }, 3200);
   setTimeout(() => el.remove(), 3700);
+}
+
+/* ---------- 内容安全（课堂四个自由文本入口共用） ----------
+   规则源与 H5 是同一份：src/contentSafety/index.ts 由
+   .tools/build-content-lexicon.mjs 打成 js/content-safety.js。
+   这里不复制词表；脚本没加载时 fail-closed，避免构建漏拷就静默放行。 */
+const CS_LABELS = {
+  sexual: '成人/色情类敏感词',
+  illegal: '暴力违法类敏感词',
+  abuse: '侮辱性用语',
+  ad: '广告导流特征',
+  pii: '个人信息',
+};
+function screenClassroomText(text) {
+  const api = window.ChenbaoContentSafety;
+  if (!api || typeof api.screenText !== 'function') {
+    return { action: 'block', categories: [], rules: ['safety.unavailable'] };
+  }
+  return api.screenText(String(text == null ? '' : text), 'classroom');
+}
+function guardClassroomText(text, label) {
+  const value = String(text == null ? '' : text).trim();
+  if (!value) return true;
+  const v = screenClassroomText(value);
+  if (v.action === 'pass') return true;
+  if (v.rules && v.rules.indexOf('safety.unavailable') >= 0) {
+    toast('内容安全组件未加载，已阻止本次提交', 'err');
+    return false;
+  }
+  const cats = (v.categories || []).map((c) => CS_LABELS[c] || c).join('、') || '敏感内容';
+  if (v.action === 'block') {
+    toast(label + '包含' + cats + '，请修改后再试', 'err');
+    return false;
+  }
+  return window.confirm(label + '包含' + cats + '。可能不适合发布，仍然继续？');
 }
 /* ============================================================
    语音合成（TTS）：让晨报老师真的开口讲课
@@ -1859,7 +1907,7 @@ function setSpeakingUI(on) {
    多学生参会者 + 宫格视图
    ============================================================ */
 const PEER_NAMES = ['小美', '子航', '若曦', '嘉禾', '一诺', '思远', '雨桐', '承宇'];
-const PEER_AVATAR_COLORS = ['#F472B6', '#34D399', '#FBBF24', '#60A5FA', '#A78BFA', '#FB923C'];
+const PEER_AVATAR_COLORS = ['var(--primary-2)', 'var(--green)', '#f7ba1e', 'var(--info)', 'var(--primary-2)', 'var(--primary-2)'];
 
 /* 新参会者对象 */
 function makePeer(name, idx) {
@@ -1879,7 +1927,7 @@ function makePeer(name, idx) {
 function mePeer() {
   const live = state.live;
   return {
-    id: 'me', name: '你', color: '#6366F1', isMe: true,
+    id: 'me', name: '你', color: 'var(--primary)', isMe: true,
     muted: live ? !!live.muted : false,
     handUp: live ? !!live.handUp : false,
     camOn: true,
@@ -1887,7 +1935,7 @@ function mePeer() {
 }
 
 function teacherPeer() {
-  return { id: 'teacher', name: '晨报老师', color: '#F97316', isTeacher: true, muted: false, camOn: true };
+  return { id: 'teacher', name: '晨报老师', color: 'var(--primary-2)', isTeacher: true, muted: false, camOn: true };
 }
 
 /* 全部参会者（老师 + 我 + 同学们） */
@@ -1980,8 +2028,8 @@ function renderGallery() {
     const isSpeaking = p.isTeacher && (TTS.speaking || (state.live && state.live.busy));
     const off = !p.camOn;
     const av = p.isMe ? '我' : p.isTeacher ? '灵' : esc(p.name.slice(0, 1));
-    const bg = p.isTeacher ? '#EEF0FF' : p.isMe ? '#EEF0FF' : p.color + '33';
-    const fg = p.isTeacher ? '#6366F1' : p.isMe ? '#6366F1' : p.color;
+    const bg = p.isTeacher ? 'var(--primary-soft)' : p.isMe ? 'var(--primary-soft)' : p.color + '33';
+    const fg = p.isTeacher ? 'var(--primary)' : p.isMe ? 'var(--primary)' : p.color;
     // 老师格子：有真人形象就显示照片
     const camInner = (p.isTeacher && AVATAR.ready)
       ? '<img class="gal-photo" src="' + AVATAR.thumb + '" alt="">' +
@@ -2275,7 +2323,7 @@ function teacherAvatarHTML() {
   if (AVATAR.ready) {
     return '<img class="gal-photo" src="' + AVATAR.thumb + '" alt="晨报老师">';
   }
-  return '<span class="gal-av" style="background:#EEF0FF;color:#6366F1">灵</span>';
+  return '<span class="gal-av" style="background:var(--primary-soft);color:var(--primary)">灵</span>';
 }
 
 /* ---------- 数字人视频生成（云服务） ---------- */
@@ -3044,6 +3092,7 @@ async function addMemoryFact() {
   const content = window.prompt('想让晨报老师记住什么？（例如：我更习惯先看例题再做题）');
   if (!content || !content.trim()) return;
   const n = await saveFacts([{ kind: 'preference', content: content.trim(), source: 'manual', confidence: 0.9 }]);
+  if (n === -1) return; // 内容检查已给出具体提示（saveFacts 内 toast）
   if (n) {
     toast('已记住', 'ok');
     await loadMemory(true);
@@ -3287,6 +3336,9 @@ function buildCourseOutlinePrompt() {
 
 async function generateCourse() {
   if (!requireModel()) return;
+  // A35：课程目标会进 prompt 并随课程落 localStorage；先过同一份检查。
+  const goalText = (($('#gen-goal') || {}).value || '').trim();
+  if (!guardClassroomText(goalText, '学习目标')) return;
   const btn = $('#btn-generate');
   btn.disabled = true;
   btn.textContent = '生成中，请稍候…';
@@ -3691,6 +3743,11 @@ function submitDiagnostic() {
   const p = diagState.paper;
   if (!p || !p.items.length) return;
   const answers = p.items.map((_, i) => diagState.answers[i] || {});
+  // A37：简答题答案会进诊断画像与长期记忆；提交前逐条检查，block 时保留答案让用户改。
+  for (const a of answers) {
+    const value = String((a && a.value) || '').trim();
+    if (value && !guardClassroomText(value, '诊断作答')) return;
+  }
   const profile = buildDiagnostic(p.items, answers);
   diagState.profile = profile;
   renderDiagProfile(profile);
@@ -4802,14 +4859,14 @@ function appendMessage(role, text, extraClass) {
     div.innerHTML = `
       <div class="msg-avatar">
         <svg viewBox="0 0 96 96" fill="none">
-          <circle cx="48" cy="48" r="48" fill="#EEF0FF"/>
-          <rect x="24" y="66" width="48" height="30" rx="15" fill="#6366F1"/>
-          <circle cx="48" cy="44" r="22" fill="#FFDCC8"/>
-          <path d="M26 45 a22 22 0 0 1 44 0 z" fill="#3F3D56"/>
-          <circle cx="40" cy="46" r="6" fill="#fff" fill-opacity="0.9" stroke="#3F3D56" stroke-width="1.8"/>
-          <circle cx="56" cy="46" r="6" fill="#fff" fill-opacity="0.9" stroke="#3F3D56" stroke-width="1.8"/>
-          <line x1="46" y1="46" x2="50" y2="46" stroke="#3F3D56" stroke-width="1.8"/>
-          <path d="M41 57 q7 6 14 0" stroke="#C97B5A" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+          <circle cx="48" cy="48" r="48" fill="var(--primary-soft)"/>
+          <rect x="24" y="66" width="48" height="30" rx="15" fill="var(--primary)"/>
+          <circle cx="48" cy="44" r="22" fill="#ffdcc8"/>
+          <path d="M26 45 a22 22 0 0 1 44 0 z" fill="var(--ink-dark)"/>
+          <circle cx="40" cy="46" r="6" fill="var(--card)" fill-opacity="0.9" stroke="var(--ink-dark)" stroke-width="1.8"/>
+          <circle cx="56" cy="46" r="6" fill="var(--card)" fill-opacity="0.9" stroke="var(--ink-dark)" stroke-width="1.8"/>
+          <line x1="46" y1="46" x2="50" y2="46" stroke="var(--ink-dark)" stroke-width="1.8"/>
+          <path d="M41 57 q7 6 14 0" stroke="#c98a6b" stroke-width="2.2" stroke-linecap="round" fill="none"/>
         </svg>
       </div>
       <div class="msg-bubble">${mdLite(text)}</div>`;
@@ -4826,14 +4883,14 @@ function appendTyping() {
   div.innerHTML = `
     <div class="msg-avatar">
       <svg viewBox="0 0 96 96" fill="none">
-        <circle cx="48" cy="48" r="48" fill="#EEF0FF"/>
-        <rect x="24" y="66" width="48" height="30" rx="15" fill="#6366F1"/>
-        <circle cx="48" cy="44" r="22" fill="#FFDCC8"/>
-        <path d="M26 45 a22 22 0 0 1 44 0 z" fill="#3F3D56"/>
-        <circle cx="40" cy="46" r="6" fill="#fff" fill-opacity="0.9" stroke="#3F3D56" stroke-width="1.8"/>
-        <circle cx="56" cy="46" r="6" fill="#fff" fill-opacity="0.9" stroke="#3F3D56" stroke-width="1.8"/>
-        <line x1="46" y1="46" x2="50" y2="46" stroke="#3F3D56" stroke-width="1.8"/>
-        <path d="M41 57 q7 6 14 0" stroke="#C97B5A" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+        <circle cx="48" cy="48" r="48" fill="var(--primary-soft)"/>
+        <rect x="24" y="66" width="48" height="30" rx="15" fill="var(--primary)"/>
+        <circle cx="48" cy="44" r="22" fill="#ffdcc8"/>
+        <path d="M26 45 a22 22 0 0 1 44 0 z" fill="var(--ink-dark)"/>
+        <circle cx="40" cy="46" r="6" fill="var(--card)" fill-opacity="0.9" stroke="var(--ink-dark)" stroke-width="1.8"/>
+        <circle cx="56" cy="46" r="6" fill="var(--card)" fill-opacity="0.9" stroke="var(--ink-dark)" stroke-width="1.8"/>
+        <line x1="46" y1="46" x2="50" y2="46" stroke="var(--ink-dark)" stroke-width="1.8"/>
+        <path d="M41 57 q7 6 14 0" stroke="#c98a6b" stroke-width="2.2" stroke-linecap="round" fill="none"/>
       </svg>
     </div>
     <div class="msg-bubble"><span class="typing-dots"><i></i><i></i><i></i></span></div>`;
@@ -4843,6 +4900,8 @@ function appendTyping() {
 }
 
 async function sendLive(text, opts = {}) {
+  // A36：学生发言进对话历史/回放/prompt；隐藏指令是系统生成的，不按用户输入检查。
+  if (!opts.hidden && !guardClassroomText(text, '聊天内容')) return;
   const live = state.live;
   if (!live || live.ended) return;
   if (!(await requireModel())) return;
@@ -5512,6 +5571,33 @@ function bindNav() {
   });
 }
 
+/**
+ * 「返回晨报」（2026-12-10）：课堂是整页子页，不能只靠浏览器后退。
+ * 有同源来源页时走 history.back()（保留来源页的状态：题库筛选项、学习进度）；
+ * 直接打开/新标签页时回落到 href 里的学习页。正在直播时先确认 ——
+ * 整页跳转会把课堂挂断，这不是"返回"该有的副作用。
+ */
+function bindBackToBrief() {
+  const link = document.getElementById('btn-back-chenbao');
+  if (!link) return;
+  link.addEventListener('click', (ev) => {
+    const live = document.getElementById('view-live');
+    if (live && live.classList.contains('active') &&
+        !window.confirm('正在上课，返回晨报会离开课堂，确定返回吗？')) {
+      ev.preventDefault();
+      return;
+    }
+    let fromSameOrigin = false;
+    try {
+      fromSameOrigin = !!document.referrer && new URL(document.referrer).origin === location.origin;
+    } catch (_) { /* referrer 不是合法 URL：按直接打开处理 */ }
+    if (fromSameOrigin && history.length > 1) {
+      ev.preventDefault();
+      history.back();
+    }
+  });
+}
+
 function bindLiveEvents() {
   const input = $('#chat-input');
   input.addEventListener('keydown', (ev) => {
@@ -5879,6 +5965,7 @@ function init() {
   safeInit('renderGradeOptions', renderGradeOptions);
   safeInit('loadCourses', loadCourses);
   safeInit('bindNav', bindNav);
+  safeInit('bindBackToBrief', bindBackToBrief);
   safeInit('bindAIStatusRetry', bindAIStatusRetry);
   safeInit('bindModelSelect', bindModelSelect);
   safeInit('bindMobileNav', bindMobileNav);

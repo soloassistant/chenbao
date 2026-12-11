@@ -47,11 +47,18 @@ import type { Board, ExamSystem, Level, Question } from '@/types/questionBank';
 import type { UserResponse } from '@/utils/questionBankGrading';
 import { pressableProps } from '@/utils/a11y';
 import { openExternalPage } from '@/utils/externalLink';
+import { MockExamResultView } from '@/pages/mockExamResult';
+import FlowNextSteps from '@/components/FlowNextSteps';
 import styles from '@/pages/questionBank/shared.module.scss';
 
 function readParams(): Record<string, string> {
   const router = Taro.getCurrentInstance().router;
   return (router?.params || {}) as Record<string, string>;
+}
+
+/** 填空题的空位数 = 标准答案数组长度（一空一项）；答案缺失时至少 1 空。 */
+function fillBlankCount(q: Question): number {
+  return Array.isArray(q.answerKey) ? Math.max(1, q.answerKey.length) : 1;
 }
 
 export default function MockExamPage() {
@@ -61,6 +68,8 @@ export default function MockExamPage() {
   /* 只在挂载时读一次：路由参数进来就不会变，每次渲染新建对象会让 useEffect 依赖不稳定
    * （2026-11-16 加真题模式时 lint 报 exhaustive-deps）。 */
   const params = useMemo(() => readParams(), []);
+  /** v4 IA（M-5）：?view=result 时本页直接渲染成绩单视图，不再跳 mockExamResult */
+  const isResultView = params.view === 'result';
   const examSystem = (params.examSystem || 'alevel') as ExamSystem;
   const subject = decodeURIComponent(params.subject || '');
   // 真题/组卷入口带上来的考试局与层级；缺省不猜（由 resolveGenMetadata 按体系兜底）
@@ -109,6 +118,7 @@ export default function MockExamPage() {
   const paperAnswersRef = useRef<PaperResponses>({});
 
   useEffect(() => {
+    if (isResultView) return; // 成绩单视图不组卷、不计时
     /* 真题模式优先：有 qp 就不碰本地题库（用户没导入题也能开考）。
      * 时长以结构化数据的 durationMin 为准，缺失则 90 分钟
      * （Edexcel 单卷标准时长，PDF 首页写着 Time: 1 hour 30 minutes）。 */
@@ -186,7 +196,7 @@ export default function MockExamPage() {
     setQuestions(qs);
     setLeft(p.durationMin * 60);
     setStatus('ready');
-  }, [examSystem, subject, tags, tagsKey, title, t, reloadKey]);
+  }, [examSystem, subject, tags, tagsKey, title, t, reloadKey, isResultView]);
 
   const finish = useCallback(() => {
     if (finishing.current || !plan) return;
@@ -201,7 +211,7 @@ export default function MockExamPage() {
       startedAt: startedAt.current,
       finishedAt: Date.now()
     });
-    Taro.redirectTo({ url: `/pages/mockExamResult/index?id=${plan.id}` }).catch(() => {
+    Taro.redirectTo({ url: `/pages/mockExam/index?view=result&id=${plan.id}` }).catch(() => {
       Taro.reLaunch({ url: '/pages/questionBank/index' });
     });
   }, [plan, questions]);
@@ -383,6 +393,18 @@ export default function MockExamPage() {
   const back = useCallback(() => {
     Taro.navigateBack().catch(() => Taro.reLaunch({ url: '/pages/questionBank/index' }));
   }, []);
+
+  if (isResultView) {
+    return (
+      <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>
+        <MockExamResultView id={params.id || ''} />
+        {/* 2026-12-10（全站「接下来」走查）：降级为一行 chips。
+            「题库」在成绩页里已有真入口（同体系再练 / 返回题库），独有的是「看我的报告」
+            ⇒ 出口保留，但不再占一张带标题与说明的卡片。 */}
+        <FlowNextSteps from='mockExam' compact />
+      </View>
+    );
+  }
 
   if (status === 'loading') {
     return (
@@ -781,6 +803,42 @@ export default function MockExamPage() {
                 {t(v ? 'qb.true' : 'qb.false')}
               </Text>
             ))}
+          </View>
+        ) : current.type === 'multi' ? (
+          current.options.map((o) => {
+            const picked = Array.isArray(responses[current.id]) ? (responses[current.id] as string[]) : [];
+            const active = picked.includes(o.key);
+            return (
+              <View
+                key={o.key}
+                className={active ? `${styles.option} ${styles.optionActive}` : styles.option}
+                onClick={() => choose(current, active ? picked.filter((k) => k !== o.key) : [...picked, o.key])}
+                {...pressableProps(`${o.key}. ${o.text}`)}
+              >
+                <Text className={styles.optionKey}>{o.key}</Text>
+                <Text className={styles.optionText}>{o.text}</Text>
+              </View>
+            );
+          })
+        ) : current.type === 'fill' ? (
+          <View>
+            {Array.from({ length: fillBlankCount(current) }, (_, i) => {
+              const values = Array.isArray(responses[current.id]) ? (responses[current.id] as string[]) : [];
+              return (
+                <Input
+                  key={i}
+                  className={styles.fillInput}
+                  value={typeof values[i] === 'string' ? values[i] : ''}
+                  placeholder={t('qb.fillPlaceholder')}
+                  onInput={(e) => {
+                    const next = Array.from({ length: fillBlankCount(current) }, (_v, k) =>
+                      k === i ? e.detail.value : typeof values[k] === 'string' ? values[k] : ''
+                    );
+                    choose(current, next);
+                  }}
+                />
+              );
+            })}
           </View>
         ) : (
           current.options.map((o) => {

@@ -239,7 +239,7 @@ function stubPlugin(stubMap) {
 
 /* ───────────────────────── 打包运行 ───────────────────────── */
 
-/** 从真实 i18n 源里抽出 zh 词典（只要 sport.* 与 health.* 键），供渲染断言用。 */
+/** 从真实 i18n 源里抽出 zh 词典（sport.* / health.* / geo.*），供渲染断言用。 */
 function loadZhDict() {
   const src = fs.readFileSync(path.join(SRC, 'store', 'language.ts'), 'utf8');
   const out = {};
@@ -247,7 +247,7 @@ function loadZhDict() {
   let m;
   while ((m = re.exec(src)) !== null) {
     const key = m[1];
-    if (!/^(sport|health)\./.test(key)) continue;
+    if (!/^(sport|health|geo)\./.test(key)) continue;
     out[key] = m[2].replace(/\\'/g, "'").replace(/\\"/g, '"');
   }
   return out;
@@ -260,8 +260,12 @@ try {
       contents: `
 import SportPage from '@/pages/sport/index';
 import * as Sport from '@/data/sport';
+import * as Geo from '@/utils/sportGeo';
+import * as MapGeo from '@/components/SportMap/geo';
 globalThis.__SPORT_PAGE__ = SportPage;
 globalThis.__SPORT__ = Sport;
+globalThis.__GEO__ = Geo;
+globalThis.__MAPGEO__ = MapGeo;
 `,
       resolveDir: SRC,
       sourcefile: 'verify-sport-integrity-entry.ts',
@@ -594,7 +598,7 @@ if (app) {
   const subtitleEmptyText = subtitleEmpty ? textOf(subtitleEmpty) : '';
   t(
     'SI-2f 没有记录时副标题是空态文案（不是距离未记录）',
-    subtitleEmptyText.includes('还没有跑步记录') && !subtitleEmptyText.includes('距离未记录'),
+    subtitleEmptyText.includes('还没有运动记录') && !subtitleEmptyText.includes('距离未记录'),
     `subtitle="${subtitleEmptyText}"`
   );
 
@@ -995,6 +999,282 @@ if (app) {
     'SI-9c 每个 onClick 都有对应 pressableProps（数量必须相等，不留漏网）',
     onClickCount > 0 && onClickCount === pressableCount,
     `onClick=${onClickCount} pressable=${pressableCount}`
+  );
+
+  /* ═══════════════ SI-10：高精度请求（2026-12-10） ═══════════════
+   * 系统只给经纬度 + accuracy（米）。这里守的是「两个端都真的向系统请求了高精度」，
+   * 不是「拿到了亚米级」——后者设备/付费服务才可能做到，个人软件不宣称。 */
+  const Geo = app.__GEO__;
+  const MapGeo = app.__MAPGEO__;
+  const locSrc = fs.readFileSync(path.join(SRC, 'services', 'sportLocation.ts'), 'utf8');
+  const geoUtilSrc = fs.readFileSync(path.join(SRC, 'utils', 'sportGeo.ts'), 'utf8');
+  const mapSrc = fs.readFileSync(path.join(SRC, 'components', 'SportMap', 'index.tsx'), 'utf8');
+  const appCfgSrc = fs.readFileSync(path.join(SRC, 'app.config.ts'), 'utf8');
+
+  t(
+    'SI-10a H5 请求高精度源且不吃缓存（enableHighAccuracy:true + maximumAge:0）',
+    /enableHighAccuracy:\s*true/.test(locSrc) && /maximumAge:\s*0/.test(locSrc),
+    `high=${/enableHighAccuracy:\s*true/.test(locSrc)} maxAge0=${/maximumAge:\s*0/.test(locSrc)}`
+  );
+  t(
+    'SI-10b H5 超时 20 秒 + 超时重试一次（不把冷启动超时说成「被拒绝」）',
+    /H5_GEO_TIMEOUT_MS\s*=\s*20_000/.test(locSrc) && /code === 3 && !retried/.test(locSrc),
+    '缺少超时常量或重试分支'
+  );
+  t(
+    'SI-10c 小程序 isHighAccuracy:true + highAccuracyExpireTime=10s（≥3000ms 才有效）',
+    /isHighAccuracy:\s*true/.test(locSrc) && /WEAPP_HIGH_ACCURACY_EXPIRE_MS\s*=\s*10_000/.test(locSrc),
+    '缺少 isHighAccuracy 或高精度超时'
+  );
+  t(
+    'SI-10d 小程序失败先重试一次，串行轮询（不堆叠并发 getLocation）',
+    /failures === 1 \? 0 : WEAPP_POLL_MS/.test(locSrc) && /timer = setTimeout\(tick/.test(locSrc),
+    '缺少重试或串行调度'
+  );
+  t(
+    'SI-10e 两个取值都写了依据（冷启动 / 2×采样间隔），不是拍脑袋的数',
+    /冷启动/.test(locSrc) && /2 倍间隔/.test(locSrc),
+    '注释里看不到取值依据'
+  );
+
+  /* ═══════════════ SI-11：等精度收敛再开始计时 ═══════════════
+   * 冷启动头几秒常给 100 米以上的点；第一点就落库会把起点和距离带歪。
+   * 要求：先 locating（不计时）→ 30 米内才 beginRun；15 秒没收敛由用户决定。 */
+  const startBlock = sportPageSrc.slice(
+    sportPageSrc.indexOf('const start = useCallback'),
+    sportPageSrc.indexOf('const togglePause')
+  );
+  const beginBlock = sportPageSrc.slice(
+    sportPageSrc.indexOf('const beginRun = useCallback'),
+    sportPageSrc.indexOf('const consumePoint')
+  );
+  t(
+    'SI-11a 开始记录先进入 locating，计时开始前不写 startedAt',
+    startBlock.includes("setStartPhase('locating')") &&
+      !/startedAtRef\.current\s*=\s*Date\.now\(\)/.test(startBlock),
+    startBlock === '' ? '没找到 start 块' : 'start 里提前开始了计时'
+  );
+  t(
+    'SI-11b 收敛目标 30 米 / 最多等 15 秒（纯函数层常量 + 依据）',
+    Geo.ACCURACY_CONVERGE_M === 30 &&
+      Geo.CONVERGE_DEADLINE_MS === 15000 &&
+      /依据/.test(geoUtilSrc),
+    `target=${Geo.ACCURACY_CONVERGE_M} deadline=${Geo.CONVERGE_DEADLINE_MS}`
+  );
+  t(
+    'SI-11c 超时由用户选「仍要开始/放弃」，不静默硬记',
+    /geo\.weakTitle/.test(sportPageSrc) &&
+      /geo\.startAnyway/.test(sportPageSrc) &&
+      /geo\.abandon/.test(sportPageSrc) &&
+      /showModal/.test(sportPageSrc),
+    '缺少超时决策弹窗'
+  );
+  t(
+    'SI-11d 计时只在 beginRun 里开始（收敛成功或用户明确确认之后）',
+    beginBlock !== '' && /startedAtRef\.current = Date\.now\(\)/.test(beginBlock),
+    beginBlock === '' ? '没找到 beginRun 块' : 'beginRun 里没有开始计时'
+  );
+
+  /* ═══════════════ SI-12：±X 米（记录/详情/列表） ═══════════════ */
+  const accSamples = [
+    { t: 0, d: 0, lat: 31.23, lng: 121.47, acc: 8 },
+    { t: 5, d: 15, lat: 31.23005, lng: 121.47005, acc: 8 },
+    { t: 10, d: 30, lat: 31.2301, lng: 121.4701, acc: 9 }
+  ];
+  const accRun = {
+    id: 'run_acc',
+    startedAt: Date.UTC(2026, 1, 1, 7, 0, 0),
+    durationSec: 600,
+    distanceM: 30,
+    distanceKnown: true,
+    samples: accSamples,
+    source: 'gps',
+    type: 'run',
+    trackSource: 'gps'
+  };
+  const openLatest = (page) => {
+    const card = page.findAllByClass('card').find((c) => textOf(c).includes('最近一次'));
+    if (card && typeof card.onClick === 'function') {
+      card.onClick();
+      page.render();
+    }
+  };
+  putRuns([accRun]);
+  const pageAcc = renderPage();
+  openLatest(pageAcc);
+  const accPageText = pageAcc.allText();
+  t(
+    'SI-12a 详情页显示「±X 米」（8 米的记录显示 ±8 米）',
+    accPageText.includes('±8 米'),
+    accPageText.slice(0, 80)
+  );
+  t(
+    'SI-12b 详情页有「定位精度」标签，数字不是孤立的',
+    accPageText.includes('定位精度'),
+    '找不到定位精度标签'
+  );
+
+  const oldRun = {
+    ...accRun,
+    id: 'run_old',
+    samples: accSamples.map(({ acc, ...rest }) => rest)
+  };
+  putRuns([oldRun]);
+  const pageOld = renderPage();
+  openLatest(pageOld);
+  const oldPageText = pageOld.allText();
+  t(
+    'SI-12c 旧记录没有 acc ⇒ 不显示 ±，不编精度',
+    !oldPageText.includes('±'),
+    oldPageText.includes('±') ? '旧记录被补了精度' : 'ok'
+  );
+
+  putRuns([accRun]);
+  const pageList = renderPage();
+  const allRunsBtn = pageList.findAllByClass('textBtn').find((n) => textOf(n).includes('全部记录'));
+  if (allRunsBtn && typeof allRunsBtn.onClick === 'function') {
+    allRunsBtn.onClick();
+    pageList.render();
+  }
+  t(
+    'SI-12d 记录列表也显示「±X 米」',
+    pageList.allText().includes('±8 米'),
+    '列表里没有精度'
+  );
+
+  /* ═══════════════ SI-13：漂移剔除（速度上限，三类型分开） ═══════════════ */
+  const mkPt = (tt, lat, lng, acc = 8) => ({ t: tt, d: 0, lat, lng, acc });
+  const driftTrack = [
+    mkPt(0, 31.23, 121.47),
+    mkPt(5, 31.23015, 121.47),
+    mkPt(10, 31.2303, 121.47),
+    mkPt(15, 31.23045, 121.47),
+    mkPt(20, 31.2306, 121.47),
+    mkPt(25, 31.2318, 121.47), // 133 m / 5 s ≈ 26.6 m/s > 跑步 8 m/s
+    mkPt(30, 31.23075, 121.47)
+  ];
+  const driftCopy = JSON.stringify(driftTrack);
+  const driftSegs = Geo.buildTrackSegments(driftTrack, 'run');
+  const driftPointCount = driftSegs.reduce((n, s) => n + s.points.length, 0);
+  t(
+    'SI-13a 跑步相邻点 26.6 m/s 超过 8 m/s ⇒ 跳点被剔除（6 个有效点）',
+    driftPointCount === 6,
+    `有效点=${driftPointCount}`
+  );
+  t(
+    'SI-13b 剔除/平滑不改写原始采样（深比较一致）',
+    JSON.stringify(driftTrack) === driftCopy,
+    '原始数组被改写了'
+  );
+  t(
+    'SI-13c 平滑只用于显示：每段 smoothed 与 points 点数相同（不插值/不补点）',
+    driftSegs.every((s) => s.smoothed.length === s.points.length),
+    driftSegs.map((s) => `${s.points.length}/${s.smoothed.length}`).join(',')
+  );
+  const caps = [Geo.driftCapMps('run'), Geo.driftCapMps('ride'), Geo.driftCapMps('walk')];
+  t(
+    'SI-13d 跑步/骑行/健走各有各的上限（8 / 25 / 3.5 m/s，不共用一套）',
+    caps[0] === 8 && caps[1] === 25 && caps[2] === 3.5 && new Set(caps).size === 3,
+    caps.join(' / ')
+  );
+  const gapSegs = Geo.buildTrackSegments(
+    [mkPt(0, 31.23, 121.47), mkPt(5, 31.23015, 121.47), mkPt(30, 31.2303, 121.47), mkPt(35, 31.23045, 121.47)],
+    'run'
+  );
+  t(
+    'SI-13e 相邻有效点间隔 >20 秒 ⇒ 断开成两段（不跨缺口画直线）',
+    gapSegs.length === 2,
+    `段数=${gapSegs.length}`
+  );
+
+  /* ═══════════════ SI-14：低精度不画线 ═══════════════ */
+  const mapCoords = [
+    { lat: 31.23, lng: 121.47 },
+    { lat: 31.23003, lng: 121.47003 },
+    { lat: 31.23006, lng: 121.47006 }
+  ];
+  const mapLayout = MapGeo.layoutTrack(mapCoords);
+  const colors = { line: '#000', start: '#000', end: '#000', halo: '#eee' };
+  const badSegs = Geo.buildTrackSegments(
+    mapCoords.map((c, i) => ({ t: i * 5, lat: c.lat, lng: c.lng, acc: 80 })),
+    'run'
+  );
+  const badSvg = mapLayout
+    ? MapGeo.trackOverlaySvg(mapLayout, badSegs, mapCoords, colors, { band: 'bad' })
+    : '';
+  t(
+    'SI-14a 精度 >50 米 ⇒ 只有采样点，没有 polyline（不暗示线就是路线）',
+    mapLayout !== null && !/<polyline/.test(badSvg) && /<circle/.test(badSvg),
+    badSvg === '' ? 'layout 失败' : `polyline=${/<polyline/.test(badSvg)}`
+  );
+  const goodSegs = Geo.buildTrackSegments(
+    mapCoords.map((c, i) => ({ t: i * 5, lat: c.lat, lng: c.lng, acc: 8 })),
+    'run'
+  );
+  const goodSvg = mapLayout
+    ? MapGeo.trackOverlaySvg(mapLayout, goodSegs, mapCoords, colors, { band: 'good' })
+    : '';
+  t(
+    'SI-14b 正常精度 ⇒ 有轨迹线',
+    /<polyline/.test(goodSvg),
+    goodSvg === '' ? 'layout 失败' : '没有 polyline'
+  );
+  const warnSvg = mapLayout
+    ? MapGeo.trackOverlaySvg(mapLayout, goodSegs, mapCoords, colors, { band: 'warn' })
+    : '';
+  t(
+    'SI-14c 30–50 米 ⇒ 虚线（页面同时写「轨迹仅供参考」）',
+    /stroke-dasharray/.test(warnSvg),
+    '警告档没有虚线'
+  );
+  t(
+    'SI-14d 页面把 liveBand/detailBand 传给地图，并渲染两种降级提示',
+    /band=\{liveBand\}/.test(sportPageSrc) &&
+      /band=\{detailBand\}/.test(sportPageSrc) &&
+      /geo\.lowHint/.test(sportPageSrc) &&
+      /geo\.noLineHint/.test(sportPageSrc),
+    '地图没接精度分档或提示缺失'
+  );
+
+  /* ═══════════════ SI-15：不做做不到的宣称 ═══════════════ */
+  const zhDictAll = fs.readFileSync(path.join(SRC, 'store', 'language.ts'), 'utf8');
+  const enDictAll = fs.readFileSync(path.join(SRC, 'store', 'language.en.ts'), 'utf8');
+  const bannedClaim = /双频|全星座|亚米级|RTK|dual[-\s]?band|all[-\s]?constellation|sub[-\s]?meter/i;
+  t(
+    'SI-15 用户可见文案不含双频/全星座/亚米级/RTK 宣称',
+    !bannedClaim.test(zhDictAll) && !bannedClaim.test(enDictAll),
+    `zh=${bannedClaim.test(zhDictAll)} en=${bannedClaim.test(enDictAll)}`
+  );
+  t(
+    'SI-16 定位权限说明已覆盖运动轨迹（用途与代码一致）',
+    /运动轨迹/.test(appCfgSrc) && /第三方境外地图服务/.test(appCfgSrc),
+    '权限说明仍是「只用于天气」'
+  );
+
+  /* ═══════════════ SI-17：落库保留原始采样（含 acc） ═══════════════ */
+  const rawSamples = [
+    { t: 0, d: 0, lat: 31.23, lng: 121.47, acc: 8 },
+    { t: 5, d: 15, lat: 31.23005, lng: 121.47005, acc: 9 }
+  ];
+  const rawRec = Sport.buildRunRecord('run_raw', {
+    startedAt: T0,
+    endedAt: T0 + 60_000,
+    pausedTotalMs: 0,
+    pausedAt: 0,
+    distanceM: 15,
+    geoOk: true,
+    samples: rawSamples,
+    type: 'run'
+  });
+  t(
+    'SI-17 落库不改写原始采样（同一个数组、acc 原样保留）',
+    !!rawRec && rawRec.samples === rawSamples && rawRec.samples[1].acc === 9 && rawRec.samples.length === 2,
+    rawRec ? `n=${rawRec.samples.length} acc=${rawRec.samples[1] && rawRec.samples[1].acc}` : 'null'
+  );
+  t(
+    'SI-18 暂停即停高精度定位（省电），恢复时重新起锚',
+    /暂停即停高精度定位/.test(sportPageSrc) && /lastGoodRef\.current = null;/.test(sportPageSrc),
+    '暂停没有停采或恢复没有清锚点'
   );
 
   /* ═══════════════ 汇总 ═══════════════ */

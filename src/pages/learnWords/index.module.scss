@@ -439,6 +439,18 @@
   border-color: $color-brand-solid;
 }
 
+/* 2026-12-10：闯关入口（主行动，实心）——和"额度/错词本"这些次要 chip 拉开层级 */
+.quotaChipPrimary {
+  border-color: $color-brand-solid;
+  background: $color-brand-solid;
+}
+
+.quotaChipTextPrimary {
+  font-size: $font-size-sm;
+  font-weight: $font-weight-medium;
+  color: $color-text-white;
+}
+
 .quotaChipText {
   font-size: $font-size-sm;
   color: $color-text-secondary;

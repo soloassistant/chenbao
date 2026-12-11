@@ -132,7 +132,10 @@ try {
   ok('④ 认证接口回结构化 401', r1.status === 401, `HTTP ${r1.status} body=${t1.slice(0, 120)}`);
   const r2 = await fetch(`${H}/.cloud/database/rest/user_kv?select=*`, { headers: h });
   const t2 = await r2.text();
-  ok('④ 匿名读 user_kv 回 []', r2.status === 200 && /^\s*\[\s*\]/.test(t2), `HTTP ${r2.status} body=${t2.slice(0, 120)}`);
+  // 2026-12-09：v18 已收回 anon 的 SELECT；匿名读到 401/42501 是正确结果。
+  const anonEmpty = r2.status === 200 && /^\s*\[\s*\]/.test(t2);
+  const anonDenied = r2.status === 401 && /42501|permission denied/i.test(t2);
+  ok('④ 匿名读 user_kv 被拒或空数组（不泄露）', anonEmpty || anonDenied, `HTTP ${r2.status} body=${t2.slice(0, 120)}`);
 } catch (e) {
   ok('④ 未登录语义可测', false, e.message);
 }

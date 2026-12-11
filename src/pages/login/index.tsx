@@ -504,9 +504,14 @@ export default function LoginPage() {
     if (busy || countdown > 0) return;
     if (!requirePrivacy()) return;
     if (!ensureAccount()) return;
-    // 2026-11-01 人机验证门槛（配置位：utils/captcha.ts 的 CAPTCHA_APPID，空=关闭且行为不变）。
-    // 验证码短信是会被脚本刷的真金白银（探针实测发码接口未登录可调）；返回 false = 用户关掉了滑块。
-    if (!(await ensureCaptchaPassed())) return;
+    // 人机验证门槛，**必须在发码之前**（配置位：构建环境变量 TARO_APP_CAPTCHA_APPID，空=关闭）。
+    // 验证码短信是会被脚本刷的真金白银（探针实测发码接口未登录可调）。
+    // 用户自己关掉滑块 → 静默返回；组件不可用 → 必须说话（否则「点了没反应」会被当成号码写错）。
+    const gate = await ensureCaptchaPassed();
+    if (!gate.ok) {
+      if (gate.reason === 'unavailable') setError(t('auth.errCaptchaUnavailable'));
+      return;
+    }
     clearMsg();
     setBusy(true);
     const res = await sendLoginCode(currentId());
@@ -600,6 +605,15 @@ export default function LoginPage() {
   const startReset = async () => {
     if (busy) return;
     if (!ensureAccount()) return;
+    /* 2026-12-10 补齐：找回密码也是**发码入口**（手机号走 POST /v1/verification
+     * usage=PASSWORD_RESET 发短信；邮箱走 resetPasswordForEmail 发邮件），
+     * 此前这一条完全没有门槛 —— 登录/绑定都拦了，最容易被刷的找回密码反而没拦。
+     * 顺序与其它入口一致：先过验证，再发码。 */
+    const gate = await ensureCaptchaPassed();
+    if (!gate.ok) {
+      if (gate.reason === 'unavailable') setError(t('auth.errCaptchaUnavailable'));
+      return;
+    }
     clearMsg();
     setBusy(true);
     // 按**用户实际输入的标识**分流：账号框允许邮箱后，channel 恒为 phone，
@@ -719,9 +733,18 @@ export default function LoginPage() {
     setBindError('');
     setBindNotice('');
     setBindBusy(true);
-    // 绑定手机号同样发短信——同人机验证门槛（配置位关闭时行为不变）
-    if (!(await ensureCaptchaPassed())) {
+    // 绑定手机号同样发短信 —— 同一道门槛，同样**先验后发**（配置位关闭时行为不变）
+    const gate = await ensureCaptchaPassed();
+    if (!gate.ok) {
       setBindBusy(false);
+      if (gate.reason === 'unavailable') {
+        setBindError(t('auth.errCaptchaUnavailable'));
+        /* 2026-12-10：验证组件不可用时也必须开逃生口。
+         * 绑定弹窗是登录后的强制弹层，而「跳过」只在 bindTrouble / 连续失败 3 次时可达；
+         * 少了这一行，被广告拦截挡掉 turing 域名的用户会**发不出码也退不出去**，
+         * 等于把人锁在弹窗里 —— fail-closed 只该堵发码，不该堵住进门。 */
+        setBindTrouble(true);
+      }
       return;
     }
     const res = await sendLoginCode({ phone });

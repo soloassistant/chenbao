@@ -37,7 +37,6 @@ import { claimH5Order, createH5Order, queryH5Order, readReturnedOrderId, redirec
 import SubPageHeader from '@/components/SubPageHeader';
 import { useEscapeKey } from '@/hooks/useHotkeys';
 import { lockBackgroundScroll } from '@/utils/scrollRestore';
-import FlowNextSteps from '@/components/FlowNextSteps';
 import styles from '../mine/index.module.scss';
 
 /**
@@ -1326,7 +1325,9 @@ function MembershipPage() {
           </View>
         </View>
       ) : null}
-      <FlowNextSteps from='membership' />
+      {/* 2026-12-10：页尾「接下来」块已删（全站走查）。
+          它只有「我的」一个目标 = 返回，不是下一步；本页 H5 有 SubPageHeader（返回条）、
+          weapp 有系统导航栏，整块是第二套导航（390 实测它排在 1474px，首屏之外）。 */}
     </View>
   );
 }

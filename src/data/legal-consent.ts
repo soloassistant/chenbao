@@ -20,13 +20,14 @@ import Taro from '@tarojs/taro';
  * ⚠️ 它不是「用户需要重新同意的版本」：未签字定稿前带 PENDING-SIGNATURE，
  *    绝不能拿它驱动复同意 —— 否则用户会为一份草稿同意两次。
  */
-export const LEGAL_VERSION = 'v1.12-20261105-PENDING-SIGNATURE';
+export const LEGAL_VERSION = 'v1.13-20261209';
 
 /**
- * 同意版本：**只有签字定稿**后才推进；首启 / 复同意只比对这一个值。
- * 当前值 = 线上用户实际同意过的版本，本次不改（签字清单见 docs/legal/07）。
+ * 同意版本：签字定稿后推进；首启 / 复同意只比对这一个值。
+ * 2026-12-09 已拍 B：v1.13 的第三项「账号本体保留、删号另走客服」
+ * 属于政策变更，本常量推进到 v1.13，旧 v1.10 同意失效并重新征得同意。
  */
-export const LEGAL_CONSENT_VERSION = 'v1.10-20261104';
+export const LEGAL_CONSENT_VERSION = 'v1.13-20261209';
 
 /** H5 首启同意记录的 storage key（记录同意时的**同意版本**，便于签字定稿后才重新征求同意） */
 export const CONSENT_KEY = 'privacy-consent';

@@ -7,9 +7,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { View, Text } from '@tarojs/components';
 import Taro, { useRouter } from '@tarojs/taro';
-import classnames from 'classnames';
 import { useT } from '@/store/language';
-import { brandVars, useThemeStore, useThemeMode, themeModeClass } from '@/store/theme';
 import { appStorage } from '@/utils/appStorage';
 import {
   loadMockExamSession,
@@ -28,7 +26,6 @@ import type { QuestionBankStorage } from '@/data/questionBankRepo';
 import { openClassroom } from '@/utils/openClassroom';
 import { pressableProps } from '@/utils/a11y';
 import styles from '@/pages/questionBank/shared.module.scss';
-import FlowNextSteps from '@/components/FlowNextSteps';
 
 /**
  * 判分后的会话：多一个 `graded` 标记。
@@ -63,7 +60,9 @@ export function recordMockExamProgress(
   }
   try {
     const progress = createQuestionBankProgress(storage);
-    for (const d of answered) progress.record(d.question.id, d.correct);
+    // ★ 2026-12-09：带上题型（分题型正确率用）。未作答的题仍按原口径**不记** ——
+    //   它们不是"放弃的那次"，而是"没答到"，混进来会把正确率拉成假的低值。
+    for (const d of answered) progress.record(d.question.id, d.correct, { type: d.question.type });
     const marked: GradedMockExamSession = { ...session, graded: true };
     saveMockExamSession(storage, marked);
     return { recorded: true, recordedIds: answered.map((d) => d.question.id), unansweredIds, error: null };
@@ -111,13 +110,10 @@ const RESULT_TEXT: Record<'zh' | 'en', {
   }
 };
 
-export default function MockExamResultPage() {
-  const { resolved } = useThemeMode();
+export function MockExamResultView({ id }: { id: string }) {
   const t = useT();
-  const { theme } = useThemeStore();
-  const router = useRouter();
   /** URL 上的卷 id（考试页交卷时带上）：用来校验「这份结果是不是这一卷的」 */
-  const routeId = String((router?.params?.id || '')).trim();
+  const routeId = String(id || '').trim();
   const [session, setSession] = useState<MockExamSession | null>(null);
   const [result, setResult] = useState<MockExamResult | null>(null);
   const [missing, setMissing] = useState(false);
@@ -299,13 +295,11 @@ export default function MockExamResultPage() {
 
   if (missing || !session || !result) {
     return (
-      <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>
-        <View className={styles.state}>
-          <Text className={styles.stateIcon}>📄</Text>
-          <Text className={styles.stateTitle}>{t('mock.resultMissing')}</Text>
-          <View className={styles.retry} onClick={back} {...pressableProps(t('mock.backToBank'))}>
-            <Text className={styles.retryText}>{t('mock.backToBank')}</Text>
-          </View>
+      <View className={styles.state}>
+        <Text className={styles.stateIcon}>📄</Text>
+        <Text className={styles.stateTitle}>{t('mock.resultMissing')}</Text>
+        <View className={styles.retry} onClick={back} {...pressableProps(t('mock.backToBank'))}>
+          <Text className={styles.retryText}>{t('mock.backToBank')}</Text>
         </View>
       </View>
     );
@@ -315,7 +309,7 @@ export default function MockExamResultPage() {
   const ss = String(usedSec % 60).padStart(2, '0');
 
   return (
-    <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>
+    <>
       <View className={styles.header}>
         <View className={styles.back} onClick={back} {...pressableProps(t('mock.backToBank'))}>
           <Text className={styles.backIcon}>‹</Text>
@@ -460,7 +454,22 @@ export default function MockExamResultPage() {
           <Text>{t('mock.backToBank')}</Text>
         </View>
       </View>
-      <FlowNextSteps from='mockExamResult' />
-    </View>
+    </>
   );
+}
+
+/** 兼容壳：旧路由 → mockExam?view=result&id=…（v4 IA M-5） */
+export default function MockExamResultPage() {
+  const router = useRouter();
+  const id = router.params.id || '';
+  const target = '/pages/mockExam/index?view=result';
+
+  useEffect(() => {
+    Taro.redirectTo({ url: id ? `${target}&id=${encodeURIComponent(id)}` : target }).catch((err) => {
+      console.warn('[MockExamResult] redirect to mockExam failed:', err);
+      Taro.reLaunch({ url: '/pages/questionBank/index' }).catch(() => {});
+    });
+  }, [id, target]);
+
+  return <View />;
 }

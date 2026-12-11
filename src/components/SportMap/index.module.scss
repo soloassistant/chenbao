@@ -1,0 +1,107 @@
+﻿@use '@/styles/variables.scss' as *;
+
+// ============================================================
+// components/SportMap —— 轨迹地图容器
+// 地图只在详情/记录中出现，不参与首屏；瓦片是背景，轨迹层永远在。
+// 颜色全部取现有令牌（$color-*），不新增硬编码色值。
+// ============================================================
+
+.map {
+  position: relative;
+  width: 100%;
+  /* 固定高度：320rpx（=160 设计 px）。不用 aspect-ratio —— 小程序 WXSS 支持不一致，
+     瓦片与轨迹层都按百分比定位，盒子比例略有偏差时两者一起缩放，仍然对齐。 */
+  height: 320rpx;
+  margin-top: $spacing-sm;
+  border-radius: $radius-md;
+  overflow: hidden;
+  // 底色：瓦片没到之前也有个「地图底」，避免一瞬间的纯白闪
+  background: $color-bg-page;
+  border: 1rpx solid $color-card-border;
+  box-sizing: border-box;
+}
+
+.mapPlain {
+  background: $color-bg-hover;
+}
+
+.tiles {
+  position: absolute;
+  inset: 0;
+}
+
+.tile {
+  position: absolute;
+  display: block;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+// 只有真的加载完成的才淡入（onError 的瓦片保持透明，破图图标不会露出来）
+.tileReady {
+  opacity: 1;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+/* 类型配色：只用已有令牌区分类别（跑步=品牌色、骑行=信息色、健走=成功色） */
+.typeRun {
+  border-color: $color-card-border;
+}
+
+.typeRide {
+  border-color: $color-info;
+}
+
+.typeWalk {
+  border-color: $color-success;
+}
+
+.fallbackNote {
+  display: block;
+  margin-top: $spacing-xs;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}
+
+.attribution {
+  position: absolute;
+  right: 6rpx;
+  bottom: 4rpx;
+  padding: 2rpx 6rpx;
+  border-radius: $radius-sm;
+  background: $color-bg-card;
+  font-size: 20rpx;
+  color: $color-text-tertiary;
+}
+
+/* 空态：不白屏，说明为什么没有轨迹 */
+.empty {
+  margin-top: $spacing-sm;
+  padding: $spacing-md;
+  border: 1rpx dashed $color-card-border;
+  border-radius: $radius-md;
+  background: $color-bg-hover;
+  box-sizing: border-box;
+}
+
+.emptyTitle {
+  display: block;
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
+.emptyHint {
+  display: block;
+  margin-top: $spacing-xs;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  line-height: 1.5;
+}

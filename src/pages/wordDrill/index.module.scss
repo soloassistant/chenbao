@@ -1,0 +1,916 @@
+/* 词汇闯关页（2026-12-10，二次改版：首屏 = 词表）——
+   形态对齐百词斩：进来先看词表（词形 + 一行释义 + 学过/到期），点词进词卡，词卡后接一道题，
+   做完回词表。原生页只有「返回 + 词书名 + 词书/单元胶囊 + 列表」，没有欢迎语、没有状态说明。
+
+   视觉仍沿用 learnWords 的卡牌 token（同一套变量），颜色全部来自令牌，不新增硬编码色值。 */
+@use '@/styles/variables.scss' as *;
+
+.page {
+  min-height: 100vh;
+  padding-bottom: 48rpx;
+  box-sizing: border-box;
+  background: $color-bg-page;
+  /* 竖向 flex：词卡靠 flex:1 撑满可视区，主按钮才能稳定停在底部而不是随内容浮动 */
+  display: flex;
+  flex-direction: column;
+}
+
+.topBar {
+  padding: $spacing-md $page-padding $spacing-sm;
+}
+
+.topRow {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  min-width: 0;
+}
+
+.backButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 4rpx;
+  flex: 0 0 auto;
+  min-height: 44PX;
+  min-width: 44PX;
+}
+
+.backIcon {
+  font-size: 34rpx;
+  line-height: 1;
+  color: $color-text-tertiary;
+}
+
+.backText {
+  font-size: $font-size-sm;
+  color: $color-text-tertiary;
+}
+
+.title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 题号（1/2）：只有数字，不加"第几题"这类句子 */
+.position {
+  flex: 0 0 auto;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------- 词书 / 单元胶囊 ---------------- */
+
+.chipScroll {
+  width: 100%;
+  white-space: nowrap;
+}
+
+.chipRow {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-xs;
+  padding: 0 $page-padding $spacing-xs;
+}
+
+/* 胶囊按站点既有的 44pt 命中区口径做（不是 32rpx 那种小标签）：
+   切词书/切单元是这一页最常点的两行，44pt 才不会点空。 */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-height: 88rpx;
+  padding: 0 $spacing-md;
+  border-radius: $radius-round;
+  background: $color-bg-hover;
+}
+
+.unitChip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-width: 88rpx;
+  min-height: 88rpx;
+  padding: 0 $spacing-xs;
+  border-radius: $radius-round;
+  background: $color-bg-hover;
+  font-variant-numeric: tabular-nums;
+}
+
+.chipOn {
+  background: $color-primary-strong;
+}
+
+.chipText {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
+.chipTextOn {
+  color: $color-text-white;
+  font-weight: $font-weight-medium;
+}
+
+/* ---------------- 今日概览（深色卡） ----------------
+   借的是参照站「深色概览卡 + 白色计数胶囊」的**信息结构**（一行结论 + 可行动的数 + 一条轨），
+   颜色全部用晨报既有令牌（$color-ink-dark / $color-on-dark*），一个十六进制都没抄。
+   卡里只有数字：没有"加油"、没有"欢迎回来"。 */
+.summary {
+  margin: 0 $page-padding $spacing-sm;
+  padding: $spacing-md;
+  background: $color-ink-dark;
+  border-radius: $radius-xl;
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+}
+
+.summaryFigureRow {
+  display: flex;
+  align-items: baseline;
+  gap: 4rpx;
+  min-width: 0;
+}
+
+/* 进度主数字：「已学 6/24」里的 6。白字压墨底 13.9:1 */
+.summaryFigure {
+  font-size: 52rpx;
+  font-weight: $font-weight-bold;
+  line-height: 1.1;
+  color: $color-on-dark;
+  font-variant-numeric: tabular-nums;
+}
+
+.summaryTotal {
+  font-size: $font-size-md;
+  color: $color-on-dark-muted;
+  font-variant-numeric: tabular-nums;
+}
+
+.summaryFigureLabel {
+  margin-left: $spacing-xs;
+  font-size: $font-size-sm;
+  color: $color-on-dark-muted;
+}
+
+.summaryPills {
+  display: flex;
+  align-items: center;
+  gap: $spacing-xs;
+  flex-wrap: wrap;
+}
+
+/* 计数胶囊：数字用白字（可读），标签用 68% 白（次级）—— 与参照站的
+   「0 exit tickets」同一手法：标签是被数的东西，不是口号。 */
+.summaryPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6rpx;
+  padding: 2rpx $spacing-sm;
+  border-radius: $radius-round;
+  background: $color-on-dark-wash;
+}
+
+.summaryPillNum {
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  color: $color-on-dark;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 有待复习时数字用品牌橙：这是今天唯一"要动手"的量 */
+.summaryPillNumDue {
+  color: $color-primary;
+}
+
+.summaryPillLabel {
+  font-size: $font-size-xs;
+  color: $color-on-dark-muted;
+}
+
+.summaryTrack {
+  height: 8rpx;
+  margin-top: 2rpx;
+  border-radius: $radius-round;
+  background: $color-on-dark-wash;
+  overflow: hidden;
+}
+
+.summaryFill {
+  height: 100%;
+  border-radius: $radius-round;
+  background: $color-primary;
+  transition: width $transition-fast;
+}
+
+/* ---------------- 词表 ---------------- */
+
+.sectionHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: $spacing-sm;
+  margin: $spacing-xs $page-padding $spacing-xs;
+}
+
+.sectionTitle {
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  color: $color-text-secondary;
+}
+
+.list {
+  margin: $spacing-xs $page-padding 0;
+  background: $color-bg-card;
+  border-radius: $radius-xl;
+  box-shadow: $shadow-card;
+  overflow: hidden;
+}
+
+.listRow {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  /* 行距压到 8rpx、最小高度仍 88rpx（≈45.8px ≥ 44pt）：
+     两行文字自己就撑到 ~46px，等于在不动命中区的前提下把 24 行从 55px 收到 46px。 */
+  padding: $spacing-xs $spacing-md;
+  min-height: 88rpx;
+  box-sizing: border-box;
+  border-bottom: 2rpx solid $color-border;
+}
+
+.listRow:last-child {
+  border-bottom: none;
+}
+
+/* 首尾行各补一段内边距：卡片是圆角，8rpx 的行内边距会让第一个词贴着圆角 */
+.listRow:first-child {
+  padding-top: $spacing-sm;
+}
+
+.listRow:last-child {
+  padding-bottom: $spacing-sm;
+}
+
+.listMain {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+
+/* 词形为主：行距压紧、字号比释义大一档，扫读时先看见词 */
+.listTerm {
+  font-size: $font-size-lg;
+  font-weight: $font-weight-semibold;
+  line-height: 1.2;
+  color: $color-text-primary;
+  word-break: break-word;
+}
+
+.listMeaning {
+  font-size: $font-size-xs;
+  line-height: 1.3;
+  color: $color-text-tertiary;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 状态列（2026-12-10 重建）：
+   只有「待复习」带底色的胶囊 —— 一行 18 个「未学」都套灰胶囊时，24 个一模一样的
+   灰块把真正要处理的那 2 个词淹掉了。文字一个没少（未学 / 待复习 / 3 天后），只分级。 */
+.statusChip {
+  flex: 0 0 auto;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.statusChipDue {
+  padding: 4rpx $spacing-sm;
+  border-radius: $radius-round;
+  color: $color-primary-strong;
+  background: rgba($color-primary-strong, 0.12);
+  font-weight: $font-weight-medium;
+}
+
+.statusChipLater {
+  color: $color-text-secondary;
+}
+
+/* 空态/降级提示：参照站把空态当一等公民（虚线框 + 一句事实），
+   这一页此前是飘在页面中间的一行灰字，读起来像"坏了"。 */
+.emptyLine {
+  display: block;
+  margin: $spacing-md $page-padding;
+  padding: $spacing-lg $spacing-md;
+  border: 2rpx dashed $color-card-border;
+  border-radius: $radius-lg;
+  text-align: center;
+  font-size: $font-size-sm;
+  line-height: $line-height-normal;
+  color: $color-text-tertiary;
+}
+
+/* 加载失败：常驻一句 + 整块可点重试（不用一闪而过的 toast） */
+.listNote {
+  margin: $spacing-xs $page-padding 0;
+  padding: $spacing-sm $spacing-md;
+  border-radius: $radius-lg;
+  border-left: 6rpx solid $color-error;
+  background: rgba($color-error, 0.08);
+}
+
+.listNoteText {
+  font-size: $font-size-sm;
+  line-height: $line-height-normal;
+  color: $color-error-strong;
+}
+
+/* 行内错误（题干图坏了 / 发音没播出来）：只写事实，不写建议 */
+.inlineError {
+  display: block;
+  margin: 0 $page-padding $spacing-xs;
+  font-size: $font-size-xs;
+  line-height: $line-height-normal;
+  color: $color-error-strong;
+}
+
+/* ---------------- 词卡 ---------------- */
+
+.card {
+  margin: 0 $page-padding;
+  padding: $spacing-lg;
+  background: $color-bg-card;
+  border-radius: $radius-xl;
+  box-shadow: $shadow-card;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+
+.cardImage {
+  width: 100%;
+  height: 386rpx;
+  border-radius: $radius-lg;
+  background: $color-bg-hover;
+}
+
+.cardHead {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+  margin-top: $spacing-md;
+}
+
+.cardWordRow {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  min-width: 0;
+}
+
+.cardWord {
+  font-size: 60rpx;
+  font-weight: $font-weight-bold;
+  line-height: $line-height-tight;
+  color: $color-text-primary;
+  word-break: break-word;
+}
+
+/* 音标在左、状态在右：状态与词形同一屏区（改前它挂在释义右边，读起来像另一个字段） */
+.cardMetaRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-sm;
+  min-width: 0;
+}
+
+.cardPhonetic {
+  font-size: $font-size-sm;
+  color: $color-text-tertiary;
+}
+
+.cardState {
+  flex: 0 0 auto;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  font-variant-numeric: tabular-nums;
+}
+
+.cardStateDue {
+  padding: 4rpx $spacing-sm;
+  border-radius: $radius-round;
+  color: $color-primary-strong;
+  background: rgba($color-primary-strong, 0.12);
+  font-weight: $font-weight-medium;
+}
+
+.cardStateLater {
+  color: $color-text-secondary;
+}
+
+/* 词条与例句之间的分隔线：一块讲"这个词是什么"，一块讲"它怎么用" */
+.cardDivider {
+  height: 2rpx;
+  margin: $spacing-sm 0;
+  background: $color-border;
+}
+
+.cardMeaning {
+  font-size: $font-size-lg;
+  line-height: $line-height-normal;
+  color: $color-text-primary;
+  word-break: break-word;
+}
+
+.cardExample {
+  display: block;
+  margin-top: $spacing-md;
+  font-size: $font-size-md;
+  line-height: $line-height-normal;
+  color: $color-text-secondary;
+}
+
+.cardExampleCn {
+  display: block;
+  margin-top: 6rpx;
+  font-size: $font-size-sm;
+  color: $color-text-tertiary;
+}
+
+/* 词卡外的现状行（已学 / 总数 · 今天到期）：数字同样来自 tally */
+.cardFootMeta {
+  display: block;
+  margin: $spacing-md $page-padding 0;
+  font-size: $font-size-xs;
+  line-height: $line-height-normal;
+  color: $color-text-tertiary;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+/* 卡片内的行内事实（配图没加载出来 / 发音没播出来）：一句话、不占图位 */
+.cardNote {
+  display: block;
+  margin-top: $spacing-xs;
+  font-size: $font-size-xs;
+  line-height: $line-height-normal;
+  color: $color-error-strong;
+}
+
+/* 词卡与题干里的发音按钮：44pt 命中区（88rpx ≈ 45.8px @390）。
+   改前是 56rpx（≈28px）—— 实测 33.77×29.11px，比本站自己写的 44pt 口径小一半。 */
+.speakBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-width: 88rpx;
+  min-height: 88rpx;
+  padding: 0 $spacing-sm;
+  border-radius: $radius-round;
+  background: $color-bg-hover;
+}
+
+.speakBtnText {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
+/* ---------------- 题干 ---------------- */
+
+.promptBox {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: $spacing-sm 0 $spacing-md;
+}
+
+.term {
+  font-size: 64rpx;
+  font-weight: $font-weight-bold;
+  line-height: $line-height-tight;
+  color: $color-text-primary;
+  word-break: break-word;
+  text-align: center;
+}
+
+.phonetic {
+  margin-top: 6rpx;
+  font-size: $font-size-sm;
+  color: $color-text-tertiary;
+}
+
+/* 发音失败时的文字兜底：这道听音题仍然可答 */
+.fallbackTerm {
+  margin-top: $spacing-sm;
+  font-size: $font-size-xl;
+  font-weight: $font-weight-bold;
+  color: $color-text-primary;
+  letter-spacing: 1rpx;
+}
+
+.promptImage {
+  width: 100%;
+  height: 386rpx;
+  border-radius: $radius-lg;
+  background: $color-bg-hover;
+}
+
+.promptHint {
+  margin-top: $spacing-md;
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+  text-align: center;
+}
+
+.spellMeaning {
+  font-size: $font-size-xl;
+  font-weight: $font-weight-medium;
+  color: $color-text-primary;
+  text-align: center;
+  line-height: $line-height-normal;
+}
+
+.stem {
+  font-size: $font-size-lg;
+  line-height: $line-height-loose;
+  color: $color-text-primary;
+  text-align: center;
+}
+
+.listenBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 160rpx;
+  height: 160rpx;
+  border-radius: $radius-round;
+  background: rgba($color-primary, 0.14);
+}
+
+.listenIcon {
+  font-size: 64rpx;
+  line-height: 1;
+}
+
+/* ---------------- 图片四选一 ---------------- */
+
+.imageGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-sm;
+}
+
+.imageOption {
+  position: relative;
+  width: calc(50% - #{$spacing-sm} / 2);
+  border-radius: $radius-lg;
+  overflow: hidden;
+  border: 4rpx solid transparent;
+  box-sizing: border-box;
+  background: $color-bg-hover;
+}
+
+.optionImg {
+  display: block;
+  width: 100%;
+  height: 220rpx;
+  background: $color-bg-hover;
+}
+
+.optionCaption {
+  display: block;
+  padding: 8rpx 0;
+  text-align: center;
+  font-size: $font-size-sm;
+  color: $color-text-primary;
+  background: $color-bg-card;
+}
+
+.imageOptionRight {
+  border-color: $color-success;
+}
+
+.imageOptionWrong {
+  border-color: $color-error;
+}
+
+.imageOptionDim {
+  opacity: 0.55;
+}
+
+/* 选项角标（2026-12-10）：边框颜色之外的第二条线索。
+   只靠红/绿边框时，色弱用户在两张图上看到的是同一个框 —— ✓/✗ 不依赖辨色。
+   白字形压实心圆：success 3.0:1 / error 3.4:1，图形对象 ≥3:1。 */
+.optionMark {
+  position: absolute;
+  top: $spacing-xs;
+  right: $spacing-xs;
+  z-index: 1;
+  width: 40rpx;
+  height: 40rpx;
+  line-height: 40rpx;
+  text-align: center;
+  border-radius: $radius-round;
+  font-size: $font-size-xs;
+  color: $color-text-white;
+}
+
+/* 文字选项里的同一枚角标：跟在标签右边，未作答时不渲染 */
+.optionMarkInline {
+  flex: 0 0 auto;
+  width: 36rpx;
+  height: 36rpx;
+  line-height: 36rpx;
+  text-align: center;
+  border-radius: $radius-round;
+  font-size: 20rpx;
+  color: $color-text-white;
+}
+
+.optionMarkOk {
+  background: $color-success;
+}
+
+.optionMarkBad {
+  background: $color-error;
+}
+
+/* ---------------- 文字四选一 ---------------- */
+
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  padding: $spacing-md;
+  border-radius: $radius-lg;
+  border: 2rpx solid $color-border;
+  background: $color-bg-card;
+  box-sizing: border-box;
+  min-height: 88rpx;
+}
+
+.optionKey {
+  flex: 0 0 auto;
+  width: 40rpx;
+  height: 40rpx;
+  line-height: 40rpx;
+  text-align: center;
+  border-radius: $radius-round;
+  background: $color-bg-hover;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}
+
+.optionLabel {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: $font-size-md;
+  color: $color-text-primary;
+  line-height: $line-height-normal;
+}
+
+.optionRight {
+  border-color: $color-success;
+  background: rgba($color-success, 0.12);
+}
+
+.optionWrong {
+  border-color: $color-error;
+  background: rgba($color-error, 0.1);
+}
+
+.optionDim {
+  opacity: 0.55;
+}
+
+/* ---------------- 拼写 ---------------- */
+
+.spellBox {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+}
+
+.spellInput {
+  width: 100%;
+  height: 96rpx;
+  padding: 0 $spacing-md;
+  box-sizing: border-box;
+  border-radius: $radius-lg;
+  border: 2rpx solid $color-border;
+  background: $color-bg-card;
+  font-size: $font-size-lg;
+  color: $color-text-primary;
+  letter-spacing: 2rpx;
+}
+
+.spellHintText {
+  font-size: $font-size-md;
+  letter-spacing: 6rpx;
+  color: $color-text-tertiary;
+  text-align: center;
+}
+
+.spellEmpty {
+  font-size: $font-size-sm;
+  color: $color-error-strong;
+}
+
+.spellActions {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+}
+
+.hintBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-width: 120rpx;
+  height: 80rpx;
+  padding: 0 $spacing-md;
+  border-radius: $radius-button;
+  background: $color-bg-hover;
+}
+
+.hintBtnText {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
+/* ---------------- 反馈 ---------------- */
+
+.feedback {
+  margin-top: $spacing-md;
+  padding: $spacing-md;
+  border-radius: $radius-lg;
+  /* 判定色改成左侧竖条：底色只有 9–10%，边框 6rpx 在任何底色上都读得出对错 */
+  border-left: 6rpx solid transparent;
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.feedbackOk {
+  background: rgba($color-success, 0.1);
+  border-left-color: $color-success;
+}
+
+.feedbackBad {
+  background: rgba($color-error, 0.09);
+  border-left-color: $color-error;
+}
+
+/* 判定行：图标 + 一句结论 */
+.feedbackHead {
+  display: flex;
+  align-items: center;
+  gap: $spacing-xs;
+}
+
+.verdict {
+  flex: 0 0 auto;
+  width: 40rpx;
+  height: 40rpx;
+  line-height: 40rpx;
+  text-align: center;
+  border-radius: $radius-round;
+}
+
+.verdictOk {
+  background: $color-success;
+}
+
+.verdictBad {
+  background: $color-error;
+}
+
+.verdictIcon {
+  font-size: 22rpx;
+  color: $color-text-white;
+}
+
+/* 结果 / 计划之间的分隔线 */
+.feedbackDivider {
+  height: 2rpx;
+  margin: $spacing-xs 0;
+  background: $color-border;
+}
+
+.feedbackTitle {
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.feedbackAnswer {
+  font-size: $font-size-sm;
+  color: $color-text-primary;
+}
+
+.feedbackWord {
+  font-size: $font-size-md;
+  color: $color-text-primary;
+}
+
+.feedbackExample {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+  line-height: $line-height-normal;
+}
+
+.feedbackExampleCn {
+  font-size: $font-size-sm;
+  color: $color-text-tertiary;
+}
+
+.feedbackNext {
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}
+
+/* 保存失败说明（2026-12-10 收尾）——
+   反馈块里唯一允许出现"没存上"的地方：只写后果与重试，复习计划值（下次复习 / ease）一律不出现。
+   底色用卡片白而不是红色淡底：反馈块本身还带着"答对/答错"色（绿/红），
+   红淡底压在绿底上会发灰发浑；白底 + 左红竖条在任何判定色上都读得清，且不复用两个语义色。 */
+.saveFail {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+  margin-top: $spacing-xs;
+  padding: $spacing-sm $spacing-md;
+  border-radius: $radius-md;
+  border-left: 6rpx solid $color-error;
+  background: $color-bg-card;
+}
+
+/* 文字压 8% 红底时用 error-strong（$color-error 只有 3.34:1，读不清等于没提示） */
+.saveFailTitle {
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  color: $color-error-strong;
+}
+
+.saveFailText {
+  font-size: $font-size-xs;
+  line-height: $line-height-normal;
+  color: $color-text-secondary;
+}
+
+/* ---------------- 按钮 ---------------- */
+
+.primaryBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
+  min-height: $button-height-md;
+  padding: 0 $spacing-lg;
+  border-radius: $radius-button;
+  background: $color-primary-strong;
+}
+
+/* 词卡里的主按钮：与例句之间留一段（卡片按内容高度收，不做整屏拉伸 ——
+   试过撑满可视区，例句短时卡片中间会空出一大块白，比按钮位置浮动更难看）。 */
+.cardActionWrap {
+  margin-top: $spacing-md;
+}
+
+.primaryBtnText {
+  font-size: $font-size-md;
+  font-weight: $font-weight-medium;
+  color: $color-text-white;
+}
+
+/* ---------------- 宽屏 ----------------
+   桌面壳在 ≥748 已经是两栏（左侧导航 + 内容列），内容列自己再随视口变宽，
+   一行释义会被拉成一整条、词卡图也会被拉到 500px 高。
+   这里只做一件事：≥1024 时把内容列限宽居中；移动端这条声明一次都不生效。 */
+@media (min-width: 1024px) {
+  .page {
+    width: 100%;
+    max-width: 720PX;
+    margin: 0 auto;
+  }
+}

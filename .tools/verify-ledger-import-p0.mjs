@@ -104,10 +104,6 @@ export const formatAlert = () => '';
 export const markNotified = () => {};
 export const clearNotified = () => {};
 export const disabledAttr = (v) => v;
-export const grantLedgerSource = () => {};
-export const listLedgerSources = () => [];
-export const listSourcesWithoutProvider = () => [];
-export const revokeLedgerSource = () => {};
 export default {};
 `;
 
@@ -625,8 +621,7 @@ out.ensureCategoriesReuse = (async () => {
         '@/services/api': 'api',
         '@/store/language': 'store',
         '@/store/theme': 'store',
-        '@/utils/buttonDisabled': 'misc',
-        '@/utils/ledgerAuth': 'misc'
+        '@/utils/buttonDisabled': 'misc'
       })
     ]
   });
@@ -975,7 +970,11 @@ t(
 );
 t(
   'P1-5 方向靠推断得出的行单独标出来',
-  importPage.includes('方向由推断得出') && importPage.includes('inferred'),
+  // 2026-12-10：文案搬进词条（ledgerImport.inferredMark）⇒ 断言改成「页面用这个键 + 词条里真有这句话」，
+  //   否则只改词条不接线也能过（或反过来：页面写了键但词条丢了，运行时是空白）。
+  importPage.includes('ledgerImport.inferredMark') &&
+    read('store/language.ts').includes("'ledgerImport.inferredMark': '方向由推断得出'") &&
+    importPage.includes('inferred'),
   'inferred 标记'
 );
 t(

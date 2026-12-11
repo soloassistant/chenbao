@@ -49,13 +49,16 @@ import { useT, useLanguageStore } from '@/store/language';
 import { pressableProps } from '@/utils/a11y';
 import { brandVars, themeModeClass, useThemeMode, useThemeStore } from '@/store/theme';
 import { appStorage } from '@/utils/appStorage';
-import { readDailyCounts } from '@/data/questionBankProgress';
-import StudyHeatmap from '@/components/StudyHeatmap';
+import { readPracticeLog, summarize } from '@/data/practiceLog';
 import { loadQuestionBank } from '@/data/questionBankQuery';
 import type { Question } from '@/types/questionBank';
 import LearnSources from '@/components/LearnSources';
-import FlowNextSteps from '@/components/FlowNextSteps';
+import { StudyArea } from './StudyArea';
+import { studyText } from './studyText';
 import styles from './index.module.scss';
+
+/** 模拟考路由（flow-links 的可达性靠这个真实字面量，不靠注释） */
+const MOCK_EXAM_ROUTE = '/pages/mockExam/index';
 
 /**
  * 教材内的五个能力模块（★ 2026-12-02）。
@@ -110,6 +113,11 @@ function LearnPage() {
   // 只需 setStore 触发重渲染（渲染数据走 getLangStats/getCourseProgress 直读工具层）；store 值本身不使用
   const [, setStore] = useState<LearnStore>(() => readLearnStore());
   const [track, setTrack] = useState<LearnTrack>(() => getLearnTrack());
+  /** 学科区刷新令牌：父级 useDidShow / 同步回写时递增，StudyArea 据此重读题库与进度 */
+  const [subjectRefresh, setSubjectRefresh] = useState(0);
+  /** 学科区当前屏：hub / subject / session / result。非 hub 时收起本页赛道与总览，避免双标题 */
+  const [studyView, setStudyView] = useState<'hub' | 'subject' | 'session' | 'result'>('hub');
+  const subjectFocused = track === 'subject' && studyView !== 'hub';
   const [streak, setStreak] = useState(0);
   const [checkedIn, setCheckedIn] = useState(false);
   const [freezeCards, setFreezeCards] = useState(0);
@@ -132,6 +140,7 @@ function LearnPage() {
   );
 
   const refresh = () => {
+    setSubjectRefresh((n) => n + 1);
     setStore(readLearnStore());
     setStreak(getStreak());
     setCheckedIn(isTodayCheckedIn());
@@ -216,6 +225,7 @@ function LearnPage() {
   };
 
   const handleTrackChange = (next: LearnTrack) => {
+    setStudyView('hub');
     setTrack(next);
     setLearnTrack(next);
   };
@@ -349,14 +359,19 @@ function LearnPage() {
   const qbStats = qb.stats;
   const qbError = qb.error;
   /* 练习热力图数据（2026-12-03）：与 qbStats 同款 —— 渲染期直读，切回本页即刷新。
-     读不出来就给空对象：热力图是锦上添花，不该跟统计一起变失败态。 */
-  const qbDaily = (() => {
+     读不出来就给空对象：热力图是锦上添花，不该跟统计一起变失败态。
+     ★ 2026-12-09：读的是「按天 × 题型」的完整日志（热力图只取其中的作答次数），
+     分题型正确率与当天明细都从这一份数据算 —— 不再另读一份，避免两个口径打架。 */
+  const practiceLog = (() => {
     try {
-      return readDailyCounts(appStorage());
+      return readPracticeLog(appStorage());
     } catch {
       return {};
     }
   })();
+  /* summarize 是纯函数（data/practiceLog.ts）：样本门槛、趋势窗口、最低题型都在那里算，
+     页面与组件都不许自己再算一套。 */
+  const practiceSummary = summarize(practiceLog);
 
   const openWords = () => {
     Taro.navigateTo({ url: `/pages/learnWords/index?lang=${langId}` }).catch((err) =>
@@ -389,7 +404,7 @@ function LearnPage() {
       console.warn('[LearnPage] mock exam entry read bank failed:', err);
     }
     const entry = buildMockExamEntry(questions);
-    if (entry) {
+    if (entry && entry.url.startsWith(MOCK_EXAM_ROUTE)) {
       openPage(entry.url);
       return;
     }
@@ -414,28 +429,32 @@ function LearnPage() {
 
   return (
     <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>
-      <View className={styles.backButton} onClick={handleBack}>
-        <Text className={styles.backIcon}>‹</Text>
-        <Text className={styles.backText}>{t('common.back')}</Text>
-      </View>
+      {!subjectFocused ? (
+        <>
+          <View className={styles.backButton} onClick={handleBack}>
+            <Text className={styles.backIcon}>‹</Text>
+            <Text className={styles.backText}>{t('common.back')}</Text>
+          </View>
 
-      {/* 两条赛道（2026-11-27）：语言学习 / 学科学习 —— 用户进来先选"我要干嘛" */}
-      <View className={styles.trackBar}>
-        <View
-          className={classnames(styles.trackTab, track === 'language' && styles.trackTabActive)}
-          onClick={() => handleTrackChange('language')}
-        >
-          <Text className={styles.trackIcon}>🅰️</Text>
-          <Text className={styles.trackName}>{t('learn.trackLanguage')}</Text>
-        </View>
-        <View
-          className={classnames(styles.trackTab, track === 'subject' && styles.trackTabActive)}
-          onClick={() => handleTrackChange('subject')}
-        >
-          <Text className={styles.trackIcon}>📐</Text>
-          <Text className={styles.trackName}>{t('learn.trackSubject')}</Text>
-        </View>
-      </View>
+          {/* 两条赛道（2026-11-27）：语言学习 / 学科学习 —— 用户进来先选"我要干嘛" */}
+          <View className={styles.trackBar}>
+            <View
+              className={classnames(styles.trackTab, track === 'language' && styles.trackTabActive)}
+              onClick={() => handleTrackChange('language')}
+            >
+              <Text className={styles.trackIcon}>🅰️</Text>
+              <Text className={styles.trackName}>{t('learn.trackLanguage')}</Text>
+            </View>
+            <View
+              className={classnames(styles.trackTab, track === 'subject' && styles.trackTabActive)}
+              onClick={() => handleTrackChange('subject')}
+            >
+              <Text className={styles.trackIcon}>📐</Text>
+              <Text className={styles.trackName}>{t('learn.trackSubject')}</Text>
+            </View>
+          </View>
+        </>
+      ) : null}
 
       {track === 'language' ? (
         <>
@@ -778,6 +797,12 @@ function LearnPage() {
             </View>
           ) : null}
 
+          {/* 「接下来」块已于 2026-12-10 删除：首屏重点是词表入口，这块把下一步动作
+              又列了一遍（6 条边里 4 条同页已有入口）。它不承载任何状态（没有「上次学到哪」，
+              只转发 courseId / lang，两个值页面自己就有），所以没有信息需要迁出。
+              ★ 唯一的功能面变化：语言轨道不再有「题库 / 模拟考」的跨轨道快捷入口，
+                这两页在「学科学习」轨道内各有一张卡（index.tsx 下方）。 */}
+
           <View className={styles.footer}>
             {/* 外部来源统一入口：Plus 升级层 + 灵犀课堂课程源（都不展示进度） */}
             <LearnSources />
@@ -790,15 +815,39 @@ function LearnPage() {
               </View>
               <Text className={styles.courseArrow}>›</Text>
             </View>
+            {/* 我的报告（周报 + 晨报存档）：2026-12-10 补的页内直入口。
+                此前整页除了底部「接下来」目录块，**没有别处能进 /pages/report**
+                （语言轨道里题库/模拟考同病：它们的卡只在学科轨道）。
+                块一收窄/摘掉，报告就成了只有流程图才知道的隐藏页。
+                刻意放在页脚、不放进「今日练习」区：报告是**全 App 的周报与晨报存档**
+                （ia-target 里它的父级是晨报页，正文是本周价值账 + 晨报存档），摆在练习区
+                会让用户以为是学习统计。 */}
+            <View
+              className={styles.reportEntry}
+              onClick={() => Taro.navigateTo({ url: '/pages/report/index' }).catch(() => {})}
+              {...pressableProps(t('flow.node.report'))}
+            >
+              <Text className={styles.communityIcon}>📊</Text>
+              <View className={styles.communityTextWrap}>
+                <Text className={styles.communityTitle}>{t('flow.node.report')}</Text>
+                <Text className={styles.communityDesc}>{t('report.weekTitle')}</Text>
+              </View>
+              <Text className={styles.courseArrow}>›</Text>
+            </View>
             <Text className={styles.footerText}>{t('learn.moreComing')}</Text>
           </View>
         </>
       ) : (
         <>
-          {/* 学科学习：已有学科资源聚成入口 + 如实的练习进度 */}
+          {studyView === 'hub' ? (
+            <>
+          {/* 学科学习（2026-12-10 重建）：入口从「统计 + 四张资源卡」改成
+              「学科卡 → 学科详情 → 一轮作答 → 本轮回看」。
+              统计只留一条总览；分题型正确率与热力图下沉到学科详情，
+              避免首屏被分析卡占满。 */}
           <View className={styles.sourceHead}>
             <Text className={styles.sourceHeadTitle}>{t('learn.subjectTitle')}</Text>
-            <Text className={styles.sourceHeadDesc}>{t('learn.subjectDesc')}</Text>
+            <Text className={styles.sourceHeadDesc}>{studyText(uiLang, 'hubHint')}</Text>
           </View>
 
           {/* 学科侧的统计用**独立类名**：语言侧的 statsCard 全页只出现一次
@@ -828,10 +877,30 @@ function LearnPage() {
             </View>
           )}
 
-          {/* 练习热力图：三个数字只回答「总体怎样」，这张图回答「哪天在练」。
-              读失败时跟统计一起隐藏 —— 同一份数据源，不给半张图。 */}
-          {!qbError ? <StudyHeatmap counts={qbDaily} uiLang={uiLang} /> : null}
+            </>
+          ) : null}
 
+          <StudyArea
+            qbError={qbError}
+            practiceLog={practiceLog}
+            practiceSummary={practiceSummary}
+            uiLang={uiLang}
+            refreshToken={subjectRefresh}
+            onScreenChange={setStudyView}
+            onProgressChanged={() => setSubjectRefresh((n) => n + 1)}
+          />
+
+          {studyView === 'hub' ? (
+            <>
+          {/* 学科 hub 的二级出口（冲突解法：保留集成的题库单入口，不采纳分支的「真题」直连）。
+              题库（2026-12-10 合并）：改前这里有两张并列卡 ——「题库练习」与「历年真题库」，
+              点进去落在同一页的两个 chip 上 ⇒ 用户看到的是两个题库、两条入口。
+              现在只留这一张卡，页内用「练习 / 真题卷」切换（真题卷只索引考卷结构，不存卷面正文）。
+              错题本是同一页「练习」视图内的段，保留为快捷深链 —— 它是「我的错题」这个状态，
+              不是第二个题库入口。
+              ★ 分支 ca7ca8e 想把这里压成一行文本出口（含真题卷直连）；未采纳，理由见报告：
+              verify:learn-ia 硬断言学习页不得出现真题卷的 view 直连，且 mutations-v4-learn 的变异锚点
+              就是下面这张 recCard —— 取分支会让 learn-ia 红、变异找不到目标。 */}
           <View className={styles.recCard} onClick={() => openPage('/pages/questionBank/index')}>
             <View className={styles.recHeader}>
               <Text className={styles.recTitle}>📚 {t('qb.learnEntryTitle')}</Text>
@@ -840,20 +909,12 @@ function LearnPage() {
             <Text className={styles.recHint}>{t('qb.learnEntryHint')}</Text>
           </View>
 
-          <View className={styles.recCard} onClick={() => openPage('/pages/questionBankMistakes/index')}>
+          <View className={styles.recCard} onClick={() => openPage('/pages/questionBank/index?view=mistakes')}>
             <View className={styles.recHeader}>
               <Text className={styles.recTitle}>🔁 {t('learn.subjectMistakes')}</Text>
               <Text className={styles.recGo}>›</Text>
             </View>
             <Text className={styles.recHint}>{t('learn.subjectMistakesHint')}</Text>
-          </View>
-
-          <View className={styles.recCard} onClick={() => openPage('/pages/papers/index')}>
-            <View className={styles.recHeader}>
-              <Text className={styles.recTitle}>📄 {t('papers.entryTitle')}</Text>
-              <Text className={styles.recGo}>›</Text>
-            </View>
-            <Text className={styles.recHint}>{t('papers.entryDesc')}</Text>
           </View>
 
           <View className={styles.recCard} onClick={openMockExam}>
@@ -872,9 +933,10 @@ function LearnPage() {
             </View>
             <Text className={styles.courseArrow}>›</Text>
           </View>
+            </>
+          ) : null}
         </>
       )}
-        <FlowNextSteps from='learn' params={{ courseId: flowCourseId, lang: langId }} />
       </View>
     );
   }

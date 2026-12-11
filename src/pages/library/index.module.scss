@@ -154,6 +154,16 @@
   @include text-ellipsis;
 }
 
+/* 2026-12-10：页首「学习 ›」一行式出口（替代页尾「接下来」块）。
+   sectionBarHint 已经 flex:1 ⇒ 这里必须 flex-shrink:0；颜色沿用现有品牌强色令牌。 */
+.sectionBarLink {
+  flex: 0 0 auto;
+  margin-left: $spacing-xs;
+  color: var(--brand-strong, $color-secondary-strong);
+  font-size: $font-size-xs;
+  @include hit-expand-min(44PX, 8PX);
+}
+
 /* 数据来源与更新时间标注（真实数据元信息，mock 时隐藏） */
 .dataMetaBar {
   margin: 0 $page-padding $spacing-sm;
@@ -1490,4 +1500,141 @@
 .aiEditBtn::before,
 .sourceEntry::before {
   content: none;
+}
+
+/* ===== 实时热榜（2026-12-09）=====
+   整页叫「今日热点」，榜单要一眼能扫：名次 + 标题 + 热度，三列对齐。
+   与资讯卡的区别：不配图、行高紧凑、标题两行截断（热搜标题普遍长）。
+   颜色只用会跟随 .theme-dark 的 token —— 品牌强色 #c7371a 压深色卡片只有 3.19:1，
+   所以这里刻意不用它（名次的强调靠字重与明度，不靠色相）。 */
+.rankCard {
+  @include card-surface;
+  margin: 0 $page-padding $spacing-md;
+  padding: $spacing-md;
+}
+
+.rankHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: $spacing-sm;
+  margin-bottom: $spacing-sm;
+}
+
+.rankTitle {
+  font-size: $font-size-lg;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.rankAsOf {
+  flex-shrink: 0;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+/* 横向板签：与 .chipScroll 同一套（Taro ScrollView 自带 overflow-x:scroll，
+   被 overflow:hidden 覆盖就滑不动 —— 2026-11-28 踩过，别重犯）。 */
+.rankTabs {
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: $spacing-xs;
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: nowrap;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.rankTab {
+  display: inline-block;
+  margin-right: $spacing-xs;
+  padding: 0 $spacing-sm;
+  border-radius: $radius-button;
+  background: $color-bg-page;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+  line-height: 56rpx;
+  /* 命中区门禁：56rpx ≈ 29px，外扩到 44PX，视觉大小不变 */
+  @include hit-expand-min(44PX, 4PX);
+
+  &:active {
+    opacity: 0.7;
+  }
+}
+
+.rankTabActive {
+  background: $color-bg-hover;
+  color: $color-text-primary;
+  font-weight: $font-weight-semibold;
+}
+
+.rankList {
+  display: flex;
+  flex-direction: column;
+}
+
+.rankRow {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-sm;
+  padding: $spacing-xs 0;
+  min-height: 44PX;
+  box-sizing: border-box;
+  cursor: pointer;
+
+  &:active {
+    opacity: 0.7;
+  }
+}
+
+.rankNo {
+  flex-shrink: 0;
+  width: 40rpx;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  line-height: 1.5;
+  text-align: center;
+  color: $color-text-tertiary;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 前三名：同一色系里抬明度 + 加粗，不引入新的色相（深色/浅色都不用另加覆盖） */
+.rankNoTop {
+  color: $color-text-primary;
+  font-weight: $font-weight-bold;
+}
+
+.rankName {
+  flex: 1;
+  min-width: 0;
+  font-size: $font-size-md;
+  line-height: 1.5;
+  color: $color-text-primary;
+  @include text-ellipsis-multi(2);
+}
+
+.rankHot {
+  flex-shrink: 0;
+  max-width: 160rpx;
+  font-size: $font-size-xs;
+  line-height: 1.9;
+  text-align: right;
+  color: $color-text-tertiary;
+}
+
+/* 降级说明：数据还在，只是不是此刻的 —— 用弱提示，不抢主内容的注意力。
+   「实时源不可用」这件事由这行字 + 上面的「数据截至 X」两处共同说明。 */
+.rankStale {
+  display: block;
+  margin-top: $spacing-sm;
+  padding-top: $spacing-xs;
+  border-top: 1rpx solid $color-divider;
+  font-size: $font-size-xs;
+  line-height: 1.6;
+  color: $color-text-tertiary;
 }

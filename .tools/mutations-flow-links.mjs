@@ -40,11 +40,15 @@ export default [
     cmd: 'node .tools/verify-flow-links.mjs'
   },
   {
-    // 页面不再提供参数（2026-11-28）：即使边声明了 requires，页面不给也等于没带。
-    label: '学习页不再把 courseId 交给「接下来」',
+    // 2026-12-10：学习页删掉「接下来」块后改为**自实现跳转**（不再渲染组件），
+    // 聚合断言随之改成「渲染组件 **或** 源码含全部出边目标路由」。
+    // 这条变异把 learn → report 的真实入口摘掉，用来证明新口径**没有放水**：
+    // 少实现一条出边，聚合断言必须变红（边级 ③ 同时也会红）。
+    // 注：原用例「学习页不再把 courseId 交给「接下来」」随块删除已不再适用，故替换。
+    label: '删掉学习页「我的报告」的真实入口（learn → report 断头）',
     file: 'src/pages/learn/index.tsx',
-    from: 'params={{ courseId: flowCourseId, lang: langId }}',
-    to: 'params={{ lang: langId }} /* MUT: 不给 courseId */',
+    from: "onClick={() => Taro.navigateTo({ url: '/pages/report/index' }).catch(() => {})}",
+    to: "onClick={() => { /* MUT: 我的报告入口被删 */ }}",
     cmd: 'node .tools/verify-flow-links.mjs'
   },
   {
@@ -52,8 +56,36 @@ export default [
     // weapp 端这页变成断头页。
     label: '摘掉 learnCommunity 的「接下来」（小程序端会没回路）',
     file: 'src/pages/learnCommunity/index.tsx',
-    from: "<FlowNextSteps from='learnCommunity' />",
+    from: "<FlowNextSteps from='learnCommunity' compact />",
     to: '{/* MUT: 摘掉 */}',
+    cmd: 'node .tools/verify-flow-links.mjs'
+  },
+  {
+    // 2026-12-10（全站「接下来」走查）：assistant 的「回晨报」边删掉后，它成了终点页。
+    // 这条变异把它的**终点声明**删掉 —— 门禁必须红（否则「删光出边」就成了合法操作，
+    // 以后任何页面漏接出边都能靠删边糊过去）。
+    label: '删掉 assistant 的终点页声明（出边已 0，断言必须红）',
+    file: 'src/utils/flowMap.ts',
+    from: "  assistant: 'AI 对话是一个终点：排班/记账方案在对话内落地，离开就是返回（SubPageHeader / 系统返回）',",
+    to: "  /* MUT: 终点声明被删 */",
+    cmd: 'node .tools/verify-flow-links.mjs'
+  },
+  {
+    // 反向：声明成终点页却又有出边 ⇒ 说明它是中间页，声明写错了，必须红。
+    label: '给已声明为终点的 assistant 接回一条出边',
+    file: 'src/utils/flowMap.ts',
+    from: "  E('notify', 'briefing'),",
+    to: "  E('assistant', 'briefing'), /* MUT */\n  E('notify', 'briefing'),",
+    cmd: 'node .tools/verify-flow-links.mjs'
+  },
+  {
+    // 热点页：页尾「接下来」块已删，唯一真出口是页首那行「学习 ›」。
+    // 把它删掉 ⇒ 边 library → learn 跳不动 + 接入面掉一条，门禁必须红
+    // （证明这行是真入口，不是靠组件把断言糊绿的）。
+    label: '删掉热点页页首的「去学习」入口（library → learn 断头）',
+    file: 'src/pages/library/index.tsx',
+    from: "onClick={() => Taro.switchTab({ url: '/pages/learn/index' })}",
+    to: 'onClick={() => { /* MUT: 去学习入口被删 */ }}',
     cmd: 'node .tools/verify-flow-links.mjs'
   }
 ];

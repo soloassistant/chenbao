@@ -9,7 +9,7 @@
 // 本文件把「不需要 cookie / 不需要签名、裸请求就能取到」的板块做成**直接打上游**的实现，
 // 让线上定时任务也能取到热榜，不再依赖本机服务。
 //
-// 【为什么只做 6 个】（下表是 2026-09-28 用**不带 cookie 的裸请求**实测的结果）
+// 【为什么只做这些】（下表是 2026-09-28 用**不带 cookie 的裸请求**实测的结果，2026-12-09 复测补两行）
 //
 //   板块            上游                                              实测结论
 //   ---------------------------------------------------------------------------------------
@@ -19,11 +19,20 @@
 //   B站热榜        https://api.bilibili.com/x/web-interface/ranking/v2 ✅ 200 / 149KB（无需 WBI 签名）
 //   百度热点       https://top.baidu.com/board?tab=realtime            ✅ 200 / 190KB（HTML 内嵌 JSON）
 //   豆瓣电影       https://movie.douban.com/chart                      ✅ 200 / 50KB（服务端渲染 HTML）
-//   微博热搜       https://weibo.com/ajax/side/hotSearch               ❌ fetch failed（拒绝无 cookie 访问）
-//   知乎热榜       https://api.zhihu.com/topstory/hot-lists/total      ❌ fetch failed
+//   微博热搜       https://weibo.com/ajax/side/hotSearch               ❌ 403 Forbidden（拒绝无 cookie 访问）
 //   抖音热点       https://www.douyin.com/aweme/v1/web/hot/search/...  ❌ http 200 但 **0 字节**（需先取 cookie）
 //
-// 后 3 个在原生日志服务器环境里拿不到数据（必须带 cookie 或签名），**故不在本文件实现**。
+// ★ 2026-12-09 复测并**改口**：上面这张表是 2026-09-28 的读数，其中「知乎热榜 ❌ fetch failed」
+//   已经过时 —— 用同样的裸请求（不带 cookie、不带 key）实测：
+//     https://api.zhihu.com/topstory/hot-lists/total?limit=50   ✅ 200 / 57KB / 30 条 / 168ms
+//     https://www.toutiao.com/hot-event/hot-board/?origin=toutiao_pc ✅ 200 / 130KB / 50 条 / 160ms
+//   两轮复测均 PASS（见 Bunny 产物 probe-sources-round{1,2}.json）。二者已加入 ROUTES。
+//   注意知乎**走 api.zhihu.com**：www.zhihu.com/api/v3/... 同一个榜单返回
+//   401 {"code":101,"name":"AuthenticationError"} ⇒ 「知乎要登录」这个结论只对 v3 成立。
+//   微博仍然是 403（移动端 m.weibo.cn 回落成 HTML 登录页），**保持不实现** —— 那需要 cookie，
+//   属于「要登录才看得到的内容」，按边界不抓、也不做绕反爬。
+//
+// 拿不到的那两个（微博/抖音）**不在本文件实现**。
 // 不要试图硬来：不内置任何 cookie、不伪造签名、不用第三方镜像站 —— 那类做法要么违法
 // 平台条款/随时失效，要么等于把「热榜」变成不可控的第三方中间层。它们保持只在
 // 本机 DailyHotApi 路径可用（见 .tools/static-server.js 的 hotBoard 清单）。
@@ -55,8 +64,6 @@ const DEFAULT_LIMIT = 10;
 
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36';
-const ACCEPT_JSON = 'application/json, text/plain, */*';
-const ACCEPT_HTML = 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8';
 const ACCEPT_LANG = 'zh-CN,zh;q=0.9,en;q=0.8';
 
 /** 与 .tools/fetch-data.js / .tools/static-server.js 同一个 hash 口径（base36、无符号）。 */
@@ -65,22 +72,6 @@ function hash(s) {
   const str = String(s);
   for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
   return h.toString(36);
-}
-
-/** 文本归一：解码常见实体 → 剥标签 → 折叠空白 → trim。
- *  这不是洁癖：数字尾巴的 title 实测带回车换行前缀（"\r\n智美新境，越级而来。智能…"），
- *  不压平会污染标题，也会污染由 title 求出的 id。 */
-function wash(s) {
-  return String(s == null ? '' : s)
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&amp;/g, '&')
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
 }
 
 /** 造一个带可读 reason 的错误。reason 会一路冒泡到 statuses[].reason。 */
@@ -140,338 +131,18 @@ async function fetchText(url, opts) {
 // 由上方把 reason 记成 empty-parse（真抛了则记 parse-error）。
 // ---------------------------------------------------------------------------
 
-/** HelloGitHub：JSON，条目在 data[]；item_id 是仓库 id（字符串 hash），
- *  链接形如 https://hellogithub.com/repository/<item_id>。hot 用 clicks_total。 */
-function parseHelloGitHub(text) {
-  const d = JSON.parse(text);
-  const arr = Array.isArray(d && d.data) ? d.data : [];
-  return arr.map((it) => {
-    const repoId = it && it.item_id != null ? String(it.item_id) : '';
-    const url = repoId ? 'https://hellogithub.com/repository/' + repoId : '';
-    return {
-      title: it && (it.title || it.name),
-      url,
-      mobileUrl: url,
-      hot: it && it.clicks_total,
-      desc: it && it.summary
-    };
-  });
-}
+/* 解析与取数实现住在云函数目录（cloudfunctions/webSearch/hot-boards.js）：
+ *   ① 微信云开发只打包 cloudfunctions/<name>/ 这棵子树，放在别处部署后 require 不到；
+ *   ② H5 与小程序必须是**同一份**解析逻辑，否则同一个榜单两处解析迟早分叉。
+ * 本文件只保留 H5/CI 特有的部分：Node fetch 取文本、统一条目构造（id/source/tags）、CLI 自测。 */
+const {
+  BOARD_DEFS: ROUTES,
+  normalizeList,
+  fetchBoardRaw,
+  fetchBoards
+} = require('../cloudfunctions/webSearch/hot-boards.js');
 
-/** 果壳：JSON，**顶层就是数组**（不是 {data:[]}）。
- *  实测 summary 全为空串，故 desc 常常为空 —— 如实呈现，不拿别的字段冒充。
- *  hot 用 replies_count（实测多为 0，0 视作无热度）。 */
-function parseGuokr(text) {
-  const d = JSON.parse(text);
-  const arr = Array.isArray(d) ? d : Array.isArray(d && d.result) ? d.result : [];
-  return arr.map((it) => {
-    const id = it && it.id != null ? String(it.id) : '';
-    const url = id ? 'https://www.guokr.com/article/' + id : '';
-    const replies = Number(it && it.replies_count);
-    return {
-      title: it && it.title,
-      url,
-      mobileUrl: url,
-      hot: replies > 0 ? String(replies) : '',
-      desc: it && it.summary
-    };
-  });
-}
-
-/** 数字尾巴：JSON，条目在顶层 items[]（注意不是 data/result）。
- *  链接形如 https://www.dgtle.com/news-<id>-<type>.html，type 实测取值 14 / 5。
- *  hot 留空：上游只有 liketimes(0~1) / membernum / commentnum，都不是「热度」，不硬凑。 */
-function parseDgtle(text) {
-  const d = JSON.parse(text);
-  const arr = Array.isArray(d && d.items) ? d.items : [];
-  return arr.map((it) => {
-    const id = it && it.id != null ? String(it.id) : '';
-    const type = it && it.type != null ? String(it.type) : '';
-    const url = id ? 'https://www.dgtle.com/news-' + id + '-' + type + '.html' : '';
-    return {
-      title: it && it.title,
-      url,
-      mobileUrl: url,
-      hot: '',
-      desc: it && (it.content || it.cate_name)
-    };
-  });
-}
-
-/** 秒 → mm:ss / h:mm:ss（B站 ranking/v2 的 duration 是**秒数**，实测 3435 = 57:15）。
- *  口径与前端 src/utils/videoNews.ts 的 safeDuration（mm:ss|h:mm:ss）一致。 */
-function formatDuration(sec) {
-  const s = Number(sec);
-  if (!Number.isFinite(s) || s <= 0) return '';
-  const total = Math.floor(s);
-  const h = Math.floor(total / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const ss = total % 60;
-  const pad = (n) => String(n).padStart(2, '0');
-  return h > 0 ? `${h}:${pad(m)}:${pad(ss)}` : `${m}:${pad(ss)}`;
-}
-
-/** B站热榜：JSON data.list[]；**实测无需 WBI 签名**，裸请求即可。
- *  链接优先 short_link_v2（形如 https://b23.tv/BV14Baa6JENd，本身已是移动短链），
- *  兜底 https://www.bilibili.com/video/<bvid>。hot 用 stat.view（播放量）。
- *
- *  2026-10-30：补齐**视频元信息**（封面 / 时长 / UP主 / 播放量 / 发布时间）。
- *  之前这五样被整个丢掉 —— 于是线上热点里那 10 条 B站热榜条目**一张封面都没有**，
- *  「热点 + 短视频」这个组合在数据层根本没有素材。现在补上：
- *  ① 封面 pic（B站给的是 http://，统一升 https://，否则 H5 页面在 https 下会被浏览器拦成混合内容）；
- *  ② 时长 duration（**秒数**，转 mm:ss / h:mm:ss）；
- *  ③ UP主 owner.name（旧接口字段 author 兜底）；
- *  ④ 播放量 stat.view（数值型，供前端 formatPlayCount 格式化）；
- *  ⑤ 发布时间 pubdate（unix 秒 → ISO）。
- *  这些字段**只在 B站板块存在**，其余板块为 undefined —— 形状兼容，不影响别的板块。 */
-function parseBilibili(text) {
-  const d = JSON.parse(text);
-  const arr = Array.isArray(d && d.data && d.data.list) ? d.data.list : [];
-  return arr.map((it) => {
-    const bvid = it && it.bvid ? String(it.bvid) : '';
-    const short = it && it.short_link_v2 ? String(it.short_link_v2) : '';
-    const url = short || (bvid ? 'https://www.bilibili.com/video/' + bvid : '');
-    const view = it && it.stat && it.stat.view;
-    const pic = it && typeof it.pic === 'string' ? it.pic.replace(/^http:/, 'https:') : '';
-    const duration = formatDuration(it && it.duration);
-    const owner = it && it.owner && typeof it.owner.name === 'string' ? it.owner.name : '';
-    const legacyAuthor = it && typeof it.author === 'string' ? it.author : '';
-    const pubSec = Number(it && it.pubdate);
-    const publishedAt =
-      Number.isFinite(pubSec) && pubSec > 0 ? new Date(pubSec * 1000).toISOString() : '';
-    return {
-      title: it && it.title,
-      url,
-      mobileUrl: url,
-      hot: view == null ? '' : String(view),
-      desc: it && it.desc,
-      image: pic,
-      duration,
-      author: owner || legacyAuthor,
-      play: typeof view === 'number' && Number.isFinite(view) ? view : undefined,
-      publishedAt,
-      // bvid：视频页规范标识。链接可能是 b23.tv 短链（前端白名单只认 bilibili.com/video/BV… 形态），
-      // 所以规范 URL 要靠 bvid 重建，不能靠短链。
-      bvid
-    };
-  });
-}
-
-/** 百度热点：数据不在接口里，而是**页面 HTML 的注释节点**里内嵌一段 JSON：
- *      <!--s-data:{"data":{"cards":[{"component":"hotList","content":[...]}]}}-->
- *  实测该注释块长达 ~44KB / 51 个条目。这里用 matchAll 抓全部 s-data 块并**逐块容错**
- *  （单块 JSON 坏掉只跳过该块，不影响其他块）。条目字段：word/query 标题、
- *  desc 摘要、hotScore 热度、url 与 rawUrl 链接。 */
-function parseBaidu(text) {
-  const items = [];
-  const re = /<!--s-data:([\s\S]*?)-->/g;
-  let m;
-  while ((m = re.exec(String(text)))) {
-    let d;
-    try {
-      d = JSON.parse(m[1]);
-    } catch (e) {
-      continue; // 单块坏 → 跳过，不拖垮整板块
-    }
-    const cards = d && d.data && Array.isArray(d.data.cards) ? d.data.cards : [];
-    for (const card of cards) {
-      const content = card && Array.isArray(card.content) ? card.content : [];
-      for (const e of content) {
-        if (!e) continue;
-        items.push({
-          title: e.word || e.query,
-          url: e.url || e.rawUrl || '',
-          mobileUrl: e.rawUrl || e.url || '',
-          hot: e.hotScore == null ? '' : String(e.hotScore),
-          desc: e.desc
-        });
-      }
-    }
-  }
-  return items;
-}
-
-/** 豆瓣电影：服务端渲染 HTML，热门榜条目是 <tr class="item"> 行。
- *  用正则抽取（不引 cheerio）：按行切分再在**行内定长窗口**里找 `<a class="nbg" href title>`。
- *  坑（实测）：a 标签属性间是**两个空格**（`class="nbg" href="…"  title="…"`），
- *  所以属性间必须用 \s+ 而不是单个空格，否则 10 行一条都抽不出来。
- *  顺带把评分/评价人数塞进 desc（豆瓣的 rating 不是「热度」，故 hot 留空）。 */
-function parseDouban(text) {
-  const chunks = String(text).split(/<tr\s+class="item">/).slice(1);
-  const out = [];
-  for (const chunk of chunks) {
-    const seg = chunk.slice(0, 2000); // 行内定长窗口，避免跨行误抓
-    const a = seg.match(/<a\s+class="nbg"\s+href="([^"]+)"\s+title="([^"]*)"/);
-    if (!a) continue;
-    const rating = (seg.match(/<span\s+class="rating_nums">([^<]*)<\/span>/) || [])[1] || '';
-    const votes = (seg.match(/<span\s+class="pl">\(?([^<)]*?)\)?<\/span>/) || [])[1] || '';
-    const parts = [];
-    if (wash(rating)) parts.push('豆瓣评分 ' + wash(rating));
-    if (wash(votes)) parts.push(wash(votes));
-    out.push({
-      title: a[2],
-      url: a[1],
-      mobileUrl: a[1],
-      hot: '',
-      desc: parts.join(' · ')
-    });
-  }
-  return out;
-}
-
-// ---------------------------------------------------------------------------
-// 板块注册表 —— **唯一事实源**
-//
-// BOARDS 是从 ROUTES 派生的公开视图（只有 {id,label,tag}），不另抄一份，
-// 免得「公开清单」与「真实注册表」各自维护而发散（这仓库已经为此吃过两次亏）。
-//
-// tag 的取值：垂类榜填类目（开源 / 科学 / 数码 / 影视），**综合榜填空串**。
-// 这与生产口径完全一致：.tools/static-server.js 的 hotBoard(route,label,limit,tag) 里，
-// 综合榜（微博/知乎/百度/抖音/B站）**不传 tag**，条目 tags 只有 ['热榜']，前端 categoryOf()
-// 因此把它们归为「综合热榜」一类；垂类榜才挂 ['热榜', 类目]。
-// 2026-09-28 修正：本模块初版把 B站热榜/百度热点硬塞成「科技」，那会凭空造出一个假的科技类目、
-// 并把综合榜的时政敞口伪装成垂类内容 —— 二者本质都是算法综合榜，必须还原为综合榜语义。
-const ROUTES = [
-  {
-    id: 'hellogithub',
-    label: 'HelloGitHub',
-    tag: '开源',
-    url: 'https://abroad.hellogithub.com/v1/?sort_by=all&tid=&page=1',
-    accept: ACCEPT_JSON,
-    kind: 'json',
-    parse: parseHelloGitHub
-  },
-  {
-    id: 'guokr',
-    label: '果壳',
-    tag: '科学',
-    url: 'https://www.guokr.com/beta/proxy/science_api/articles?limit=30',
-    accept: ACCEPT_JSON,
-    kind: 'json',
-    parse: parseGuokr
-  },
-  {
-    id: 'dgtle',
-    label: '数字尾巴',
-    tag: '数码',
-    url: 'https://opser.api.dgtle.com/v2/news/index',
-    accept: ACCEPT_JSON,
-    kind: 'json',
-    parse: parseDgtle
-  },
-  {
-    id: 'bilibili',
-    label: 'B站热榜',
-    tag: '', // 综合榜：不挂类目（与生产 hotBoard 不传 tag 一致）
-    url: 'https://api.bilibili.com/x/web-interface/ranking/v2?rid=0&type=all',
-    accept: ACCEPT_JSON,
-    kind: 'json',
-    parse: parseBilibili
-  },
-  {
-    id: 'baidu',
-    label: '百度热点',
-    tag: '', // 综合榜：不挂类目；另注意其榜单时政占比高，展示层降权策略须覆盖
-    url: 'https://top.baidu.com/board?tab=realtime',
-    accept: ACCEPT_HTML,
-    kind: 'html',
-    parse: parseBaidu
-  },
-  {
-    id: 'github',
-    label: 'GitHub 趋势',
-    tag: '开源',
-    url: 'https://github.com/trending?since=daily',
-    accept: ACCEPT_HTML,
-    kind: 'html',
-    parse: parseGithubTrending
-  },
-  {
-    id: 'douban-movie',
-    label: '豆瓣电影',
-    tag: '影视',
-    url: 'https://movie.douban.com/chart',
-    accept: ACCEPT_HTML,
-    kind: 'html',
-    parse: parseDouban
-  }
-];
-
-
-/**
- * GitHub Trending（2026-11-26 新增，开发者类目）
- *
- * 官方没有 Trending API，但 /trending 是**服务端渲染 HTML**，结构稳定（article.Box-row）。
- * 与 GitHub Blog 不同：后者要 RSS、源已死；Trending 是活页。
- * 解析：每个 Box-row 取仓库链接（第一个 <h2> 下的 a）、描述、语言、今日 star。
- * 不做 star 数抓取（页面是 "N stars today" 文案，不是总数）——hot 只放今日增量。
- */
-function parseGithubTrending(text) {
-  const chunks = String(text).split(/<article\s+class="Box-row"/).slice(1);
-  const out = [];
-  for (const chunk of chunks) {
-    const seg = chunk.slice(0, 6000); // 行内定长窗口，避免跨行误抓
-    const h2 = seg.match(/<h2[^>]*>[\s\S]{0,400}?<a[^>]*href="\/([^"\/]+)\/([^"\/]+)"/);
-    if (!h2) continue;
-    const repo = h2[1] + '/' + h2[2];
-    const descRaw = (seg.match(/<p[^>]*class="[^"]*color-fg-muted[^"]*"[^>]*>([\s\S]*?)<\/p>/) || [])[1] || '';
-    const desc = descRaw.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-    const lang = (seg.match(/itemprop="programmingLanguage"[^>]*>([^<]+)</) || [])[1] || '';
-    const today = (seg.match(/([\d,]+)\s+stars today/) || [])[1] || '';
-    const parts = [];
-    if (lang) parts.push(lang);
-    if (today) parts.push('+' + today + ' stars today');
-    out.push({
-      title: repo,
-      url: 'https://github.com/' + repo,
-      mobileUrl: 'https://github.com/' + repo,
-      hot: today.replace(/,/g, ''),
-      desc: desc || parts.join(' · '),
-      // 描述里已有语言时仍补一句增量，便于卡片区分「今日热度」
-      summary: desc,
-      extra: parts.join(' · ')
-    });
-  }
-  return out;
-}
-
-/** 公开板块清单：[{ id, label, tag }] */
 const BOARDS = ROUTES.map((b) => ({ id: b.id, label: b.label, tag: b.tag }));
-
-/** 归一 + 截断：保证返回的一定是 {title,url,mobileUrl,hot,desc} 全为字符串的数组，
- *  丢掉空标题项，并按 limit 截断。任何字段类型不符（null/number/object）都被强转成字符串。
- *
- *  2026-10-30：透传**视频类板块的可选元信息**（image / duration / author / play）。
- *  只有 B站热榜产出这四样，其余板块为 undefined ⇒ 缺省即「没有」，形状对别的板块不变。 */
-function normalizeList(list, limit) {
-  if (!Array.isArray(list)) return [];
-  const out = [];
-  for (const it of list) {
-    if (!it) continue;
-    const title = wash(it.title);
-    if (!title) continue;
-    const image = typeof it.image === 'string' ? it.image.trim() : '';
-    const duration = typeof it.duration === 'string' ? it.duration.trim() : '';
-    const author = typeof it.author === 'string' ? it.author.trim() : '';
-    const play = Number(it.play);
-    const publishedAt = typeof it.publishedAt === 'string' ? it.publishedAt.trim() : '';
-    out.push({
-      title,
-      url: String(it.url || ''),
-      mobileUrl: String(it.mobileUrl || ''),
-      hot: wash(it.hot),
-      desc: wash(it.desc),
-      ...(image ? { image } : {}),
-      ...(duration ? { duration } : {}),
-      ...(author ? { author } : {}),
-      ...(Number.isFinite(play) && play > 0 ? { play } : {}),
-      ...(typeof it.bvid === 'string' && it.bvid ? { bvid: it.bvid } : {}),
-      ...(publishedAt ? { publishedAt } : {})
-    });
-    if (out.length >= limit) break;
-  }
-  return out;
-}
 
 /**
  * 取单个板块。
@@ -522,42 +193,71 @@ async function fetchBoard(id, opts) {
  *     id = 'hot_' + hash(label + title)、summary = "<label> 第 N 位[ · 热度 X]"、
  *     source = label、tags = ['热榜', tag]。
  *
- * @returns {Promise<{items:Array, statuses:Array<{id:string,label:string,ok:boolean,count:number,reason:string,ms:number}>}>}
+ *   · `skipIds`（2026-12-09 新增）：退避窗口内**不发请求**的板块 id —— 由调用方按
+ *     「连续失败次数」算出来（见 .tools/fetch-data.js 的 boardBackoff()）。
+ *     被跳过的板块在 statuses 里 ok=false、reason='backoff'，调用方据此沿用上次成功数据。
+ *     这里只管「不请求」，不持有任何状态：状态属于快照文件，本模块保持无状态。
+ *
+ *   · `boards`（2026-12-09 新增）：**按板块分组**的原始列表（含 rank），供「实时热榜」
+ *     榜单 UI 直接用。items 是混进资讯流的统一条目，两者视角不同，别合并。
+ *
+ * @returns {Promise<{items:Array, statuses:Array<{id:string,label:string,ok:boolean,count:number,reason:string,ms:number}>,
+ *                    boards:Array<{id:string,label:string,tag:string,ok:boolean,reason:string,ms:number,list:Array}>}>}
+ */
+/**
+ * 并发取全部板块 → 统一条目 + 状态。
+ *
+ * 关键性质：
+ *   · **单个板块失败绝不影响其他板块**（取数循环在 hot-boards.js，单板块 try/catch）
+ *   · items 按 BOARDS 顺序**按板块分组**输出（板块内保持上游排名），
+ *     是否跨板块轮询交错由集成侧的既有合并逻辑决定 —— 本文件不重复实现那套。
+ *   · 统一条目口径与 .tools/static-server.js:257 的 hotBoard() 完全一致：
+ *     id = 'hot_' + hash(label + title)、summary = "<label> 第 N 位[ · 热度 X]"、
+ *     source = label、tags = ['热榜', tag]。
+ *
+ *   · `skipIds`（2026-12-09）：退避窗口内**不发请求**的板块 id —— 由调用方按
+ *     「连续失败次数」算出来（见 .tools/fetch-data.js 的 boardBackoff()）。
+ *     被跳过的板块在 statuses 里 ok=false、reason='backoff'，调用方据此沿用上次成功数据。
+ *     这里只管「不请求」，不持有任何状态：状态属于快照文件，本模块保持无状态。
+ *
+ *   · `boards`（2026-12-09）：**按板块分组**的原始列表（含 rank），供「实时热榜」
+ *     榜单 UI 直接用。items 是混进资讯流的统一条目，两者视角不同，别合并。
+ *
+ * @returns {Promise<{items:Array, statuses:Array<{id:string,label:string,ok:boolean,count:number,reason:string,ms:number}>,
+ *                    boards:Array<{id:string,label:string,tag:string,ok:boolean,reason:string,ms:number,list:Array}>}>}
  */
 async function fetchAllBoards(opts) {
   const o = opts || {};
-
-  const results = await Promise.all(
-    BOARDS.map(async (board) => {
-      const t0 = Date.now();
-      const trace = {};
-      let list = [];
-      let reason = '';
-      try {
-        list = await fetchBoard(board.id, Object.assign({}, o, { trace }));
-        if (!list.length) reason = trace.reason || 'empty-parse';
-      } catch (e) {
-        // fetchBoard 已保证不因上游问题抛错；这里纯粹是「隔离兜底」：
-        // 万一有未预料的异常，也只影响本板块，绝不让 Promise.all 整体 reject。
-        reason = (e && e.reason) || 'unknown';
-      }
-      return { board, list, reason, ms: Date.now() - t0 };
-    })
-  );
+  const { boards: results } = await fetchBoards({
+    defs: ROUTES,
+    limitPerBoard: o.limitPerBoard,
+    timeoutMs: o.timeoutMs,
+    skipIds: o.skipIds,
+    urlOverride: o.urlOverride,
+    fetchText: (url, fo) =>
+      fetchText(url, {
+        accept: fo && fo.accept,
+        timeoutMs: o.timeoutMs,
+        trace: o.trace,
+        fetchImpl: o.fetch
+      })
+  });
 
   const items = [];
   const statuses = [];
+  const boards = [];
   for (const r of results) {
+    boards.push({ id: r.id, label: r.label, tag: r.tag, ok: r.ok, reason: r.reason, ms: r.ms, list: r.list });
     for (let i = 0; i < r.list.length; i++) {
       const it = r.list[i];
       items.push({
-        id: 'hot_' + hash(r.board.label + it.title),
+        id: 'hot_' + hash(r.label + it.title),
         title: it.title,
-        summary: r.board.label + ' 第 ' + (i + 1) + ' 位' + (it.hot ? ' · 热度 ' + it.hot : ''),
-        source: r.board.label,
+        summary: r.label + ' 第 ' + (i + 1) + ' 位' + (it.hot ? ' · 热度 ' + it.hot : ''),
+        source: r.label,
         url: it.mobileUrl || it.url || '',
         // 综合榜 tag 为空 → 只挂 ['热榜']，前端 categoryOf() 归为「综合热榜」（与 static-server 同口径）
-        tags: r.board.tag ? ['热榜', r.board.tag] : ['热榜'],
+        tags: r.tag ? ['热榜', r.tag] : ['热榜'],
         // 视频元信息（仅 B站热榜有，其余板块为 undefined ⇒ 键不存在）
         // 有了它，热点列表里那 10 条 B站条目才有封面，UI 的 <Image lazyLoad> 才有 src 可用。
         ...(it.image ? { image: it.image } : {}),
@@ -572,16 +272,16 @@ async function fetchAllBoards(opts) {
       });
     }
     statuses.push({
-      id: r.board.id,
-      label: r.board.label,
-      ok: r.list.length > 0,
+      id: r.id,
+      label: r.label,
+      ok: r.ok,
       count: r.list.length,
-      reason: r.list.length > 0 ? '' : r.reason || 'empty-parse',
+      reason: r.reason,
       ms: r.ms
     });
   }
 
-  return { items, statuses };
+  return { items, statuses, boards };
 }
 
 // ---------------------------------------------------------------------------

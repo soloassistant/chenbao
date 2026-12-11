@@ -107,12 +107,18 @@
     color: $color-primary-strong;
     font-weight: $font-weight-semibold;
   }
+
+  // 当前项的图标与标签同一档（线稿取色走 currentColor，这里只改 color）
+  .icon {
+    color: $color-primary-strong;
+  }
 }
 
+/* 线稿图标（2026-12-10）：原来这里是 15PX 的 emoji 字号。
+   现在盒子尺寸由 NavIcon 的 size24 决定，这里只管取色 —— 未选中走 secondary、
+   当前项走 $color-primary-strong（与标签同一档），颜色不在 TSX 里写死。 */
 .icon {
-  font-size: 15PX;
-  line-height: 1;
-  flex-shrink: 0;
+  color: $color-text-secondary;
 }
 
 .label {
@@ -121,6 +127,26 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* 未读数（2026-12-10）：语义色取既有令牌 $color-error-strong（白字 5.72:1 达 AA）。
+   全量栏（≥748）右对齐贴行尾；图标栏（600–747）**不画徽标** ——
+   那一档页头仍保留收件箱按钮（角落徽标可读性差），同一个「3」不能同屏出现两次。
+   导航行本身保留，导航项数不变。 */
+.count {
+  margin-left: auto;
+  min-width: 16PX;
+  height: 16PX;
+  padding: 0 3PX;
+  box-sizing: border-box;
+  border-radius: 999PX;
+  background: $color-error-strong;
+  color: $color-text-white;
+  font-size: 10PX;
+  line-height: 16PX;
+  font-weight: $font-weight-semibold;
+  text-align: center;
+  flex-shrink: 0;
 }
 
 @media (min-width: 600px) {
@@ -158,6 +184,15 @@
   }
 }
 
+/* 图标栏这一档不画未读数（2026-12-10 口径修正）：
+   600–747 允许页头收件箱按钮与图标栏这一行同时存在，但徽标只挂在页头那一个上，
+   否则同一个「3」在一屏里出现两次。行本身保留 —— 导航项数不能变。 */
+@media (min-width: 600px) and (max-width: 747px) {
+  .count {
+    display: none;
+  }
+}
+
 // 全量栏（748 起）：文字回来，图标左对齐
 @media (min-width: 748px) {
   .nav {
@@ -179,6 +214,11 @@
   .item {
     justify-content: flex-start;
     padding: 9PX 10PX;
+  }
+  // 全量栏：数字回到行内、贴行尾（覆盖图标栏的绝对定位）
+  .count {
+    position: static;
+    margin-left: auto;
   }
 }
 

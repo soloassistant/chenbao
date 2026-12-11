@@ -1,0 +1,74 @@
+{
+  "_meta": {
+    "role": "覆盖基线 —— 与判定基线分开存（docs/ia-target.json 是 26 页判定口径）",
+    "source": "src/app.config.ts（31 个实际注册路由）",
+    "why": "判定只对「有可见首屏」的 26 页做；覆盖/漂移检测必须看全部 31 路由，否则删路由、把壳换成实现、新增未登记路由都不会被发现。",
+    "generatedAt": "2026-12-06"
+  },
+  "routeCount": 31,
+  "routes": [
+    "pages/login/index",
+    "pages/briefing/index",
+    "pages/inbox/index",
+    "pages/library/index",
+    "pages/calendar/index",
+    "pages/mine/index",
+    "pages/membership/index",
+    "pages/prefs/index",
+    "pages/report/index",
+    "pages/assistant/index",
+    "pages/search/index",
+    "pages/travel/index",
+    "pages/shopping/index",
+    "pages/ledger/index",
+    "pages/ledgerImport/index",
+    "pages/sxm/index",
+    "pages/learn/index",
+    "pages/learnDetail/index",
+    "pages/learnWords/index",
+    "pages/learnCommunity/index",
+    "pages/learnPlacement/index",
+    "pages/questionBank/index",
+    "pages/questionBankAnswer/index",
+    "pages/questionBankMistakes/index",
+    "pages/questionBankImport/index",
+    "pages/papers/index",
+    "pages/mockExam/index",
+    "pages/mockExamResult/index",
+    "pages/trade/index",
+    "pages/sport/index",
+    "pages/notify/index"
+  ],
+  "nonTarget": [
+    {
+      "route": "pages/papers/index",
+      "kind": "shell",
+      "why": "v4 IA 合并壳：进入即 redirectTo questionBank?view=papers，本身没有可见首屏，不判预算。"
+    },
+    {
+      "route": "pages/questionBankAnswer/index",
+      "kind": "shell",
+      "why": "v4 IA 合并壳：进入即 redirectTo questionBank?view=answer，答题视图由宿主页承载。"
+    },
+    {
+      "route": "pages/questionBankMistakes/index",
+      "kind": "shell",
+      "why": "v4 IA 合并壳：进入即 redirectTo questionBank?view=mistakes，错题本能力已并入宿主页。"
+    },
+    {
+      "route": "pages/questionBankImport/index",
+      "kind": "shell",
+      "why": "v4 IA 合并壳：进入即 redirectTo questionBank?view=import，导入视图由宿主页承载。"
+    },
+    {
+      "route": "pages/mockExamResult/index",
+      "kind": "shell",
+      "why": "v4 IA 合并壳：进入即 redirectTo mockExam?view=result，结果视图已并入模考页。"
+    },
+    {
+      "route": "pages/learnPlacement/index",
+      "kind": "notInFlowMap",
+      "why": "分级测试页不在 flowMap 的 11 页导航基线内，且没有稳定首屏，按非目标登记。"
+    }
+  ]
+}

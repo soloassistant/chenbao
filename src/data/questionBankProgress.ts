@@ -9,65 +9,48 @@
  *   · mistakes() 只列 wrongCount > 0 的题（错题本是复习清单，不是「最近一次答错」）；
  *   · 读不懂的版本/损坏数据一律抛错，页面渲染失败态 —— 绝不静默当「没有错题」。
  */
+import {
+  PRACTICE_LOG_KEY,
+  PRACTICE_LOG_KEEP_DAYS,
+  appendAnswer,
+  heatmapCounts,
+  localDateKey,
+  readPracticeLog,
+  type PracticeType
+} from './practiceLog';
+
 export const QUESTION_BANK_PROGRESS_KEY = 'questionBankProgress';
 export const QUESTION_BANK_PROGRESS_VERSION = 1;
 
 /**
- * 每日答题次数（2026-12-03，练习热力图用）。
+ * 每日答题日志（2026-12-03 起：只有次数；2026-12-09 起：加题型与对错）。
  *
  * 为什么不塞进 progress 文档：entries 是「每题一条」，天然没有「每天答了几次」这个维度；
  * 塞进去要给文档加字段、动版本号、写迁移，代价远大于收益。
  * 这里只累加、不迁移：老用户从升级当天开始有记录，之前的天数就是空的 —— 如实呈现，不补假数据。
+ *
+ * ★ 2026-12-09：键名**不变**（历史次数继续有效），值的形状升级为「天 → { a, c, x, t }」，
+ *   读的时候允许旧值（number）混存。真正的口径与读写实现都在 `data/practiceLog.ts`，
+ *   本文件只负责「题库作答」这条链路往里记一笔，避免两处各算一套。
  */
-export const QUESTION_BANK_DAILY_KEY = 'questionBankDaily';
+export const QUESTION_BANK_DAILY_KEY = PRACTICE_LOG_KEY;
 /** 只保留最近 400 天（热力图最多看 16 周，留足余量，避免无限增长） */
-const DAILY_KEEP_DAYS = 400;
+export const DAILY_KEEP_DAYS = PRACTICE_LOG_KEEP_DAYS;
 
 /**
- * 本地日期键（YYYY-MM-DD）。
+ * 本地日期键（YYYY-MM-DD）—— 实现在 `data/practiceLog.ts`（那里是唯一口径）。
  *
  * 不能直接切 ISO 串前 10 位：那是 UTC。UTC+8 早上 8 点前答题会被记到「昨天」，
  * 热力图会莫名其妙少一天。
  */
-export function localDateKey(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
+export { localDateKey };
 
-function bumpDaily(storage: ProgressStorage, dateKey: string): void {
-  try {
-    const raw = storage.getStorageSync(QUESTION_BANK_DAILY_KEY);
-    const map =
-      raw && typeof raw === 'object' && !Array.isArray(raw)
-        ? { ...(raw as Record<string, number>) }
-        : {};
-    map[dateKey] = (map[dateKey] || 0) + 1;
-    const keys = Object.keys(map).sort();
-    if (keys.length > DAILY_KEEP_DAYS) {
-      for (const k of keys.slice(0, keys.length - DAILY_KEEP_DAYS)) delete map[k];
-    }
-    storage.setStorageSync(QUESTION_BANK_DAILY_KEY, map);
-  } catch (err) {
-    // 热力图是锦上添花：写失败只留痕，绝不能反过来影响答题本身
-    console.warn('[questionBankProgress] daily log write failed:', err);
-  }
-}
-
-/** 读取每日答题次数。坏数据返回空对象 —— 一张统计图不该让整页崩掉。 */
+/**
+ * 读取每日答题次数（热力图用）。只取「已提交作答次数」，坏数据返回空对象 ——
+ * 一张统计图不该让整页崩掉。
+ */
 export function readDailyCounts(storage: ProgressStorage): Record<string, number> {
-  try {
-    const raw = storage.getStorageSync(QUESTION_BANK_DAILY_KEY);
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
-    const out: Record<string, number> = {};
-    for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
-      if (typeof v === 'number' && Number.isFinite(v) && v > 0) out[k] = v;
-    }
-    return out;
-  } catch {
-    return {};
-  }
+  return heatmapCounts(readPracticeLog(storage));
 }
 
 export interface ProgressStorage {
@@ -119,7 +102,12 @@ function writeDoc(storage: ProgressStorage, entries: ProgressEntry[]): void {
 }
 
 export interface QuestionBankProgress {
-  record(questionId: string, correct: boolean): ProgressEntry;
+  /**
+   * 记一次作答。
+   * @param meta.type 题型。**必须传**才能进分题型正确率；不传只进当天总数
+   *                  （宁可少归一类，也不许把没标题型的作答硬塞进某一类把统计算歪）。
+   */
+  record(questionId: string, correct: boolean, meta?: { type?: PracticeType }): ProgressEntry;
   get(questionId: string): ProgressEntry | null;
   list(): ProgressEntry[];
   /** 错题本：曾经答错过的题，按最近作答时间倒序。 */
@@ -130,7 +118,7 @@ export interface QuestionBankProgress {
 export function createQuestionBankProgress(storage: ProgressStorage, options: { now?: () => string } = {}): QuestionBankProgress {
   const now = options.now ?? (() => new Date().toISOString());
   return {
-    record(questionId, correct) {
+    record(questionId, correct, meta) {
       if (typeof questionId !== 'string' || !questionId.trim()) throw new QuestionBankProgressError('questionBankProgress.invalidId', 'questionId 不能为空');
       const doc = readDoc(storage);
       const idx = doc.entries.findIndex((e) => e.questionId === questionId);
@@ -146,10 +134,11 @@ export function createQuestionBankProgress(storage: ProgressStorage, options: { 
       const entries = doc.entries.slice();
       if (idx >= 0) entries[idx] = entry; else entries.push(entry);
       writeDoc(storage, entries);
-      /* 日活累加放在进度写成功之后：进度都没落盘的话，热力图也不该多记一笔。
-         统一在 record 里累加，单题练习、模拟考交卷两条路径自动都覆盖到（一处收口）。 */
+      /* 日活 + 题型累加放在进度写成功之后：进度都没落盘的话，日志也不该多记一笔。
+         统一在 record 里累加，单题练习、模拟考交卷两条路径自动都覆盖到（一处收口）。
+         ★ 2026-12-09：这里补上了**题型**（此前只记次数，看不出哪种题型在拖后腿）。 */
       const at = new Date(now());
-      bumpDaily(storage, localDateKey(Number.isFinite(at.getTime()) ? at : new Date()));
+      appendAnswer(storage, meta?.type ?? null, correct, Number.isFinite(at.getTime()) ? at : new Date());
       return entry;
     },
     get(questionId) {

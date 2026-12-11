@@ -55,7 +55,9 @@ export default [
   },
   {
     label: 'B站条目不再带封面（热点列表与视频卡片的图全空）',
-    file: '.tools/boards-core.js',
+    // 2026-12-10：解析器搬到 cloudfunctions/webSearch/hot-boards.js（云函数打包自带 + 两端共用），
+    // 变异点跟着搬，否则这条变异会变成 NOT-APPLIED（假绿）。
+    file: 'cloudfunctions/webSearch/hot-boards.js',
     from: '      image: pic,',
     to: "      image: '',",
     cmd: 'node .tools/verify-live-bridge.mjs'

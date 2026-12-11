@@ -1,0 +1,75 @@
+/**
+ * mutations-page-density.mjs —— 证明 verify-page-density.mjs 的判定有判别力。
+ *
+ * 密度门禁读的是数据夹具 docs/ia-target.json（纯静态口径判定），所以大部分变异点在夹具本身：
+ * 这里改坏数据，门禁必须变红；改不红就说明判据是摆设。四条分别对应真实可能犯的错：
+ *   1. 某页首屏被塞爆（可点暴涨）却仍判「达标」；
+ *   2. 把某页字数基线改大（记录值被放宽）却没人发现；
+ *   3. 新页例外删掉理由（例外失去可核查性）却照样放行；
+ *   4. 已登记棘轮的上限被悄悄抬高（账本 15 → 16）却仍判「存量登记」。
+ *
+ * 另外两条（⑥⑦）直接改**门禁源码的判据**，cmd 也指向门禁自身并吃最小夹具：
+ *   - ⑥ 预算比较被改坏（超标页不再判红）；
+ *   - ⑦ 底栏扣减反号（有效可点算错 ⇒ 超标漏判）。
+ *   这两条是从 integrate 侧移植的判据自证：数据变异只能证明「数据坏了会红」，
+ *   证明不了「比较逻辑本身坏了会红」。
+ *
+ * 契约同其它 mutations-*.mjs：from 正好出现一次 / 目标文件无未提交改动 / 基线绿。
+ */
+export default [
+  {
+    label: '塞爆 library 首屏可点（+20）仍判达标',
+    file: 'docs/ia-target.json',
+    from: '"pages/library/index": { "chars390": 411, "clickables390": 22',
+    to: '"pages/library/index": { "chars390": 411, "clickables390": 42',
+    cmd: 'node .tools/verify-page-density.mjs'
+  },
+  {
+    label: '把 prefs 页字数基线改大（179 → 260）仍判达标',
+    file: 'docs/ia-target.json',
+    from: '"pages/prefs/index": { "chars390": 179, "clickables390": 11',
+    to: '"pages/prefs/index": { "chars390": 260, "clickables390": 11',
+    cmd: 'node .tools/verify-page-density.mjs'
+  },
+  {
+    label: '删掉新页例外理由仍被放行',
+    file: 'docs/ia-target.json',
+    from: '"why": "「全部功能」是目录页：11 个条目 + 返回 1 = 12（固定底栏 5 项不计入首屏内容可点）。等于默认预算 12，显式登记以便 A22 将目录结构与例外绑定 —— 不登记则新页一律 ≤12。"',
+    to: '"why": ""',
+    cmd: 'node .tools/verify-page-density.mjs'
+  },
+  {
+    // 账本「首屏 10 点」过去只是口头约定、没有断言。真实重采为 15 后按 15 登记棘轮：
+    // 再把基线抬到 16 必须判「可点回潮」，否则这条上限仍然守不住。
+    label: '账本首屏可点从 15 涨到 16（超登记上限）仍被放行',
+    file: 'docs/ia-target.json',
+    from: '"pages/ledger/index": { "chars390": 174, "clickables390": 15',
+    to: '"pages/ledger/index": { "chars390": 174, "clickables390": 16',
+    cmd: 'node .tools/verify-page-density.mjs'
+  },
+  {
+    // ⑥ 预算比较被改坏：超标页不再判红（字符侧恒真）。夹具里 library 100 字 > 0 ⇒ 必须红。
+    label: '⑥ 预算比较被改坏（超标页不再判红）',
+    file: '.tools/verify-page-density.mjs',
+    from: '    } else if (chars <= budget.firstScreenChars && clk <= budget.firstScreenClickables) {',
+    to: '    } else if (chars <= 0 && clk <= budget.firstScreenClickables) {',
+    cmd: 'node .tools/verify-page-density.mjs .tools/fixtures/ia-target-minimal.json'
+  },
+  {
+    // ⑦ 底栏扣减反号：demo 页基线 8 可点、底栏扣 5 ⇒ 反号后 13 > 12 默认预算 ⇒ 必须红。
+    label: '⑦ 底栏扣减被改反号（有效可点算错 ⇒ 超标漏判）',
+    file: '.tools/verify-page-density.mjs',
+    from: '    if (tabs.has(route)) n -= TAB_BAR;',
+    to: '    if (tabs.has(route)) n += TAB_BAR;',
+    cmd: 'node .tools/verify-page-density.mjs .tools/fixtures/ia-target-minimal.json'
+  },
+  {
+    // ⑧ 底栏名单与 app.config.ts 脱钩：把 inbox 塞回 current（顶掉 learn）。
+    // 门禁必须因「多记 inbox / 漏记 learn」判红 —— 否则 inbox 会被多扣 5 点、白送余量。
+    label: '⑧ tabBarDelta 把 inbox 塞回底栏名单（与 app.config.ts 不一致）仍被放行',
+    file: 'docs/ia-target.json',
+    from: '"current": [\n      "pages/briefing/index",\n      "pages/learn/index",',
+    to: '"current": [\n      "pages/briefing/index",\n      "pages/inbox/index",',
+    cmd: 'node .tools/verify-page-density.mjs'
+  }
+];

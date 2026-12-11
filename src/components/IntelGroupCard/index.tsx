@@ -164,6 +164,11 @@ export function IntelItemRow({ item, index }: { item: IntelSourceRef; index?: nu
       <View className={styles.itemFoot}>
         {/* ★ 2026-11-29 英文界面漏中文：「来源：X」此前是硬编码中文串。 */}
         <Text className={styles.itemSource}>{t('intel.sourceLabel', { source: item.source })}</Text>
+        {item.sourceRewritten ? (
+          <Text className={styles.itemSource} aria-label={t('intel.sourceRewritten', { declared: item.declaredSource || '' })}>
+            {t('intel.sourceRewritten', { declared: item.declaredSource || '' })}
+          </Text>
+        ) : null}
         {item.url ? (
           isWeapp ? (
             <Button

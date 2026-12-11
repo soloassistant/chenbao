@@ -69,6 +69,22 @@
   white-space: nowrap;
 }
 
+// 修改时间行（2026-12-09）：键级冲突才有。允许换行 ——
+// 它比摘要次要，但不能因为单行截断把「什么时候改的」吃掉（那正是本次要补的信息）。
+// 每个「本机改于 … / 云端改于 …」是独立 nowrap 片段：换行只发生在片段之间，
+// 不会把「12-09」和「21:20」拆到两行。
+.itemMeta {
+  display: block;
+  margin-top: 2rpx;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  line-height: $line-height-normal;
+}
+
+.itemMetaPart {
+  white-space: nowrap;
+}
+
 // 同步键分组的标题（sync.key.<键>）：模块分组下面再按键分组，一眼看出是哪个功能在冲突
 .keyTitle {
   display: block;
@@ -107,4 +123,67 @@
   font-size: $font-size-xs;
   font-weight: $font-weight-semibold;
   color: $color-text-secondary;
+}
+
+/* ===== 折叠摘要行（2026-12-10）=====
+   背景：45 条冲突全摊开时，390 视口实测卡高 2934px（视口 844）——
+   整张「我的」页首屏只有这一张卡。默认收起，只留一行摘要。
+   高度：摘要行 44PX（= 折叠按钮命中区）+ 卡片上下 $spacing-md 内边距
+   ≈ 68–72px，落在「56–72px 一行」的目标内。 */
+.summaryRow {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  min-height: 44PX;
+}
+
+// min-width:0：长文案（模块数/条数）不能把右侧按钮挤出卡片（flex 行既有坑）
+.summaryText {
+  flex: 1;
+  min-width: 0;
+}
+
+// 标题与「共 N 条」同一行；窄视口允许折行，但条数不能丢
+.summaryTitleLine {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: $spacing-xs;
+}
+
+// 总条数用警示色：折叠态必须一眼看出「有多少条在等我裁决」
+.count {
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  color: $color-warning;
+}
+
+// 涉及模块数 + 「待你裁决」：让收起态读起来是「待处理」，不是一条普通提示
+.summaryMeta {
+  display: block;
+  margin-top: 2rpx;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+  line-height: $line-height-normal;
+}
+
+.toggle {
+  @include button-reset;
+  flex: 0 0 auto;
+  width: 44PX;
+  height: 44PX;
+  min-width: 44PX;
+  background: transparent;
+  border-radius: $radius-tier-sm;
+  color: var(--brand-deep, $color-secondary);
+
+  &:active {
+    background: $color-bg-hover;
+  }
+}
+
+// 折叠指示符：展开 ▾ / 收起 ›（与「我的」页分区折叠头条的 caret 语言一致）
+.toggleIcon {
+  font-size: $font-size-lg;
+  line-height: 1;
 }

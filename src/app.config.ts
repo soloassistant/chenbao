@@ -40,6 +40,8 @@ export default defineAppConfig({
       // 词汇记忆（百词斩式）：2026-11-27 学习页重组新增。四档评分 + 间隔重复，
       // 每天有到期复习队列；?lang= 指定语种。
       'pages/learnWords/index',
+      // 词汇闯关（2026-12-10）：一题一动作 + 配图四选一 + SM-2；先用 24 词闭环跑通。
+      'pages/wordDrill/index',
       'pages/learnCommunity/index',
       // 定级测评（2026-12-03）：9 道词义题定起点，?lang= 指定语种。
       // 不做 N1/N2 空壳级别 —— 课程只到 N3/B1/TOPIK 3，结果页如实说明覆盖上限。
@@ -47,17 +49,23 @@ export default defineAppConfig({
     // 题库（接入批次 2/6）：列表 / 搜索 / 体系与学科筛选；数据目前只来自本机题库
     'pages/questionBank/index',
     // 题库答题页（接入批次 4/6）：?id= 定位题目，结果页在同一页内完成
+    // 2026-12-05 v4 IA（M-3）：已并入题库页答题视图；本路由降为兼容转发壳。
     'pages/questionBankAnswer/index',
     // 题库错题本（接入批次 5/6）：本机答题记录 + 题库联查，读失败有独立失败态
+    // 2026-12-05 v4 IA（M-2）：已并入题库页「错题本」chip；本路由降为兼容转发壳。
     'pages/questionBankMistakes/index',
     // 题库批量导入（入口在题库列表头部）：文件 / 粘贴 → 确认 → 分批写入 → 结果明细
+    // 2026-12-05 v4 IA（M-4）：已并入题库页「导入」chip；本路由降为兼容转发壳。
     'pages/questionBankImport/index',
     // 2026-11-10：历年真题库（第三方链接索引，试卷本体不落本地）
+    // 2026-12-05 v4 IA（M-1）：真题已并入题库页；本路由降为兼容转发壳，
+    // 进入即 redirectTo /pages/questionBank/index?view=papers，不计导航页。
     'pages/papers/index',
     // 模拟考试：卷面结构来自历年真题库，题目来自本地题库（见 data/mockExam.ts）
     'pages/mockExam/index',
+    // 2026-12-05 v4 IA（M-5）：成绩单已并入 mockExam?view=result；本路由降为兼容转发壳。
     'pages/mockExamResult/index',
-    // 2026-10-28：专业交易终端（黄金/外汇，模拟行情）。仅 H5 渲染终端 UI，
+    // 2026-10-28：行情与测算（黄金/外汇，模拟行情）。仅 H5 渲染终端 UI，
     // weapp 渲染「仅网页版可用」占位；非 tabBar 页（navigateTo 进入）。
     'pages/trade/index',
     // 2026-10-28：运动（跑步记录，设计稿 p43–p46）。四屏（首页/记录中/单次/记录）
@@ -66,15 +74,17 @@ export default defineAppConfig({
     // 2026-10-28：通知中心（设计稿 p17），只展示真实发生过的事件
     'pages/notify/index'
   ],
-  // 定位权限（weapp 生效，H5 忽略）：晨报天气城市自动定位
-  // ⚠️ 文案必须与 location.ts 的真实行为一致（2026-10-12 合规修正）：
+  // 定位权限（weapp 生效，H5 忽略）：晨报天气城市自动定位 + 运动轨迹记录
+  // ⚠️ 文案必须与 location.ts / sportLocation.ts 的真实行为一致（2026-10-12 合规修正）：
   // 原文写「坐标不存储」——不存储属实，但**漏了会把坐标发给第三方**做逆地理编码，
   // 属于告知不完整。微信授权弹层的文案是用户决定是否授权的唯一依据，不能只说对自己有利的部分。
   // 2026-10-13 再补：该第三方是 **api.bigdatacloud.net（境外服务）**，此环节可能构成个人信息出境，
   // 只写「第三方」仍不完整，故补「境外」二字。
+  // 2026-12-10：同一 scope 也用于运动轨迹。轨迹不发往逆地理服务，只存本机；
+  // 不能再用「只用于天气」的旧文案（用途与代码不一致 = 告知不实）。
   permission: {
     'scope.userLocation': {
-      desc: '用于获取你所在城市的天气和晨报。坐标会发送至第三方境外地图服务解析出城市名，不做存储'
+      desc: '用于获取所在城市的天气与晨报，以及记录运动轨迹。城市解析会把坐标发送至第三方境外地图服务（坐标不做存储）；运动轨迹保存在本机，不发送给该服务'
     }
   },
   requiredPrivateInfos: ['getLocation'],
@@ -92,6 +102,8 @@ export default defineAppConfig({
     selectedColor: '#C7371A',
     backgroundColor: '#FFFFFF',
     borderStyle: 'white',
+    // 2026-12-05 v4 IA：晨报 / 学习 / 热点 / 日程 / 我的。
+    // 学习升级为 Tab；收件箱降级为普通页（从晨报首屏卡与「我的」进入）。
     list: [
       {
         pagePath: 'pages/briefing/index',
@@ -101,10 +113,10 @@ export default defineAppConfig({
         selectedIconPath: 'assets/tabbar-png/briefing-selected.png'
       },
       {
-        pagePath: 'pages/inbox/index',
-        text: '收件箱',
-        iconPath: 'assets/tabbar-png/inbox.png',
-        selectedIconPath: 'assets/tabbar-png/inbox-selected.png'
+        pagePath: 'pages/learn/index',
+        text: '学习',
+        iconPath: 'assets/tabbar-png/learn.png',
+        selectedIconPath: 'assets/tabbar-png/learn-selected.png'
       },
       {
         pagePath: 'pages/library/index',
@@ -114,7 +126,7 @@ export default defineAppConfig({
       },
       {
         pagePath: 'pages/calendar/index',
-        text: '日历',
+        text: '日程',
         iconPath: 'assets/tabbar-png/calendar.png',
         selectedIconPath: 'assets/tabbar-png/calendar-selected.png'
       },

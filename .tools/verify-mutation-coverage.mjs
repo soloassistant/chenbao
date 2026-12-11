@@ -72,6 +72,8 @@ const BROWSER = new Map([
 
 // ── 承认的缺口：纯静态、可变异，但还没配。**上限锁死**，只许减不许增 ──
 // （verify-interaction-fixes 已于 2026-10-25 配齐 mutations-interaction.mjs，从缺口表移出）
+// 2026-12-05 密度批次：verify-page-density.mjs 已配 mutations-page-density.mjs（3 条，改 ia-target.json
+// 数据夹具驱动），按 C1 规则从缺口表移出，DEBT_CAP 由临时的 15 恢复为 14。
 const DEBT_CAP = 14;
 const DEBT = new Map([
   // 2026-10-29：verify-prelaunch-fixes.js 已配 mutations-prelaunch.mjs（4 条），

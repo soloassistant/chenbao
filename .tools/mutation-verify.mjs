@@ -149,8 +149,25 @@ function runCase(c) {
     return out;
   }
   if (st.stdout.trim() !== '') {
-    out.detail = `目标文件有未提交改动，拒绝变异（避免动别人在飞的工作）: ${st.stdout.trim()}`;
-    return out;
+    /* ⚠️ 「有未提交改动」必须只按**真实内容差异**判定，不能按 `status` 的字面输出。
+     *    2026-12-06 实测（本机）：PATH 里有一个残留在 Node 目录的 git.exe
+     *    （…\node-v22.0.0-win-x64\git.exe），它的 core.autocrlf 未设置（=false），
+     *    而本仓库是按 mingit 的 autocrlf=true 检出的（工作区 CRLF / 索引 LF）
+     *    ⇒ 那个 git 把**每一个** CRLF 文件都报成「已修改」。
+     *    resolveGit() 按约定优先用 PATH 里的 git，于是变异器拒绝变异这些文件
+     *    ⇒ 整组判别力静默归零（interaction 组 30 条里 10 条 ERROR 全是这个原因，
+     *    且同一条目在「字节级还原」之后仍被判脏 —— 还原后字节完全一致却仍报脏）。
+     *    判据：`git diff --quiet --ignore-cr-at-eol`（工作区 vs 索引）与
+     *    `git diff --cached --quiet --ignore-cr-at-eol`（索引 vs HEAD）都无差异
+     *    ⇒ 只是行尾差异，不算「别人在飞的工作」，放行。
+     *    真实内容有改动时仍然拒绝（两个 diff 至少一个非零 ⇒ 保守拒绝）。 */
+    const realWork = spawnSync(GIT, ['diff', '--quiet', '--ignore-cr-at-eol', '--', c.file], { cwd: REPO, encoding: 'utf8' });
+    const realIndex = spawnSync(GIT, ['diff', '--cached', '--quiet', '--ignore-cr-at-eol', '--', c.file], { cwd: REPO, encoding: 'utf8' });
+    if (realWork.status !== 0 || realIndex.status !== 0) {
+      out.detail = `目标文件有未提交改动，拒绝变异（避免动别人在飞的工作）: ${st.stdout.trim()}`;
+      return out;
+    }
+    // 仅行尾差异 ⇒ 视为干净，继续变异（不放行则整组会被环境噪声吃掉判别力）
   }
 
   const before = sha256(raw);

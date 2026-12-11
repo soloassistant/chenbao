@@ -1,0 +1,47 @@
+{
+  "_note": "G-density 门禁自测用的最小 IA 声明样本。用途：① test-page-density.mjs 的合法入参；② mutations-page-density.mjs 里以门禁自身为 cmd 的变异样本。刻意与生产 IA 声明（docs/ia-target.json）分开 —— 两处副本会漂移，漂移后门禁会拿旧口径判新页面。页数必须 ≥20 且 budget.pageCount === pages.length（release 版 validateIa 的防假绿口径）；为满足它只加占位新页，不引入基线。",
+  "budget": {
+    "firstScreenChars": 200,
+    "firstScreenClickables": 12,
+    "pageCount": 20,
+    "exceptions": [
+      {
+        "route": "pages/allFeatures/index",
+        "why": "新页首屏按功能宫格铺开，属于入口型页面，另行登记额度",
+        "firstScreenClickables": 3
+      }
+    ]
+  },
+  "tabBarDelta": { "current": ["pages/demo/index"] },
+  "densityBaseline": {
+    "values": {
+      "pages/demo/index": { "chars390": 100, "clickables390": 8, "clickablesTotal390": 8 },
+      "pages/library/index": { "chars390": 100, "clickables390": 5, "clickablesTotal390": 5 },
+      "pages/trade/index": { "chars390": 100, "clickables390": 12, "clickablesTotal390": 12 }
+    }
+  },
+  "pages": [
+    { "route": "pages/demo/index", "status": "existing" },
+    { "route": "pages/library/index", "status": "existing" },
+    { "route": "pages/trade/index", "status": "existing" },
+    { "route": "pages/allFeatures/index", "status": "new" },
+    { "route": "pages/fixture01/index", "status": "new" },
+    { "route": "pages/fixture02/index", "status": "new" },
+    { "route": "pages/fixture03/index", "status": "new" },
+    { "route": "pages/fixture04/index", "status": "new" },
+    { "route": "pages/fixture05/index", "status": "new" },
+    { "route": "pages/fixture06/index", "status": "new" },
+    { "route": "pages/fixture07/index", "status": "new" },
+    { "route": "pages/fixture08/index", "status": "new" },
+    { "route": "pages/fixture09/index", "status": "new" },
+    { "route": "pages/fixture10/index", "status": "new" },
+    { "route": "pages/fixture11/index", "status": "new" },
+    { "route": "pages/fixture12/index", "status": "new" },
+    { "route": "pages/fixture13/index", "status": "new" },
+    { "route": "pages/fixture14/index", "status": "new" },
+    { "route": "pages/fixture15/index", "status": "new" },
+    { "route": "pages/fixture16/index", "status": "new" }
+  ],
+  "notFixedByNewPages": [],
+  "mergeAllowance": { "items": [] }
+}

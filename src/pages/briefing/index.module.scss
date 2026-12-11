@@ -37,6 +37,8 @@
   background: rgba(255, 255, 255, 0.85);
   box-shadow: $shadow-card;
   font-size: 32rpx;
+  // 线稿图标的取色源（图标本身 background-color: currentColor）
+  color: $color-text-secondary;
   transition: all $transition-fast;
 
   &:active {
@@ -51,7 +53,126 @@
   flex-shrink: 0;
 }
 
-/* F20 音频晨报：🔊 播报 / ⏹ 停止 */
+/* ---------- 页头线稿图标（2026-12-10） ----------
+   四枚功能按钮原本各画一个 emoji（📥 🔊 🔍 🔄），emoji 是与主题无关的彩色位图：
+   深色档要靠「暖浅底 + 黑 emoji」的补丁才看得见（见文件尾部 .theme-dark 块），
+   也与全站「24px 线稿、emoji 不作功能图标」的约定不符。
+   这里换成同一套 24×24 / 描边 1.5 / 圆头端点的线稿，两端共用一份 CSS：
+   mask-image 的 SVG data-URI 做遮罩 + background-color: currentColor 上色。
+   为什么不是内联 <svg>：小程序 WXML 没有 SVG DOM，内联 svg 元素在小程序端不渲染
+   （仓内 tsx 里 0 处 <svg> 元素；sport 页那份 svg 是编码成 data-URI 交给 <Image> 的，
+   不是 DOM 元素 —— 同一份 data-URI 也能当 CSS 遮罩用，这正是本方案选它的原因）；
+   为什么不用 PNG：位图拿不到 currentColor，深色档只能再出一套图（＝硬编码颜色）。
+   几何源头见产物目录 _src/icons.json，改图标跑 build-icons.mjs 重新生成。 */
+.headerIcon {
+  display: block;
+  width: 24PX;
+  height: 24PX;
+  flex-shrink: 0;
+  // 线稿取色：按钮上的 color 决定图标颜色（深色档由 token 翻转，不写死色值）
+  background-color: currentColor;
+  // 长写法而非 mask 简写：Safari 对简写的解析历史问题多，拆开最稳
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+}
+
+/* 收件箱：<path d="M5.45 6.11 2 13v5a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5l-3.45-6.89A2 2 0 0 0 16.76 5H7.24a2 2 0 0 0-1.79 1.11z"/><path d="M22 13h-6l-2 3h-4l-2-3H2"/> */
+.iconInbox {
+  -webkit-mask-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik01LjQ1IDYuMTEgMiAxM3Y1YTIgMiAwIDAgMCAyIDJoMTZhMiAyIDAgMCAwIDItMnYtNWwtMy40NS02Ljg5QTIgMiAwIDAgMCAxNi43NiA1SDcuMjRhMiAyIDAgMCAwLTEuNzkgMS4xMXoiLz48cGF0aCBkPSJNMjIgMTNoLTZsLTIgM2gtNGwtMi0zSDIiLz48L3N2Zz4=');
+  mask-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik01LjQ1IDYuMTEgMiAxM3Y1YTIgMiAwIDAgMCAyIDJoMTZhMiAyIDAgMCAwIDItMnYtNWwtMy40NS02Ljg5QTIgMiAwIDAgMCAxNi43NiA1SDcuMjRhMiAyIDAgMCAwLTEuNzkgMS4xMXoiLz48cGF0aCBkPSJNMjIgMTNoLTZsLTIgM2gtNGwtMi0zSDIiLz48L3N2Zz4=');
+}
+
+/* 音频·播放：<path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/> */
+.iconAudioPlay {
+  -webkit-mask-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0xMSA1IDYgOUgydjZoNGw1IDRWNVoiLz48cGF0aCBkPSJNMTUuNTQgOC40NmE1IDUgMCAwIDEgMCA3LjA3Ii8+PHBhdGggZD0iTTE5LjA3IDQuOTNhMTAgMTAgMCAwIDEgMCAxNC4xNCIvPjwvc3ZnPg==');
+  mask-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0xMSA1IDYgOUgydjZoNGw1IDRWNVoiLz48cGF0aCBkPSJNMTUuNTQgOC40NmE1IDUgMCAwIDEgMCA3LjA3Ii8+PHBhdGggZD0iTTE5LjA3IDQuOTNhMTAgMTAgMCAwIDEgMCAxNC4xNCIvPjwvc3ZnPg==');
+}
+
+/* 音频·停止：<path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 9.5h5a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1z" fill="#000" stroke="none"/> */
+.iconAudioStop {
+  -webkit-mask-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0xMSA1IDYgOUgydjZoNGw1IDRWNVoiLz48cGF0aCBkPSJNMTUuNSA5LjVoNWExIDEgMCAwIDEgMSAxdjNhMSAxIDAgMCAxLTEgMWgtNWExIDEgMCAwIDEtMS0xdi0zYTEgMSAwIDAgMSAxLTF6IiBmaWxsPSIjMDAwIiBzdHJva2U9Im5vbmUiLz48L3N2Zz4=');
+  mask-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0xMSA1IDYgOUgydjZoNGw1IDRWNVoiLz48cGF0aCBkPSJNMTUuNSA5LjVoNWExIDEgMCAwIDEgMSAxdjNhMSAxIDAgMCAxLTEgMWgtNWExIDEgMCAwIDEtMS0xdi0zYTEgMSAwIDAgMSAxLTF6IiBmaWxsPSIjMDAwIiBzdHJva2U9Im5vbmUiLz48L3N2Zz4=');
+}
+
+/* 搜索：<path d="M17.5 10.5a7 7 0 1 1-14 0 7 7 0 0 1 14 0z"/><path d="m15.6 15.6 4.9 4.9"/> */
+.iconSearch {
+  -webkit-mask-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0xNy41IDEwLjVhNyA3IDAgMSAxLTE0IDAgNyA3IDAgMCAxIDE0IDB6Ii8+PHBhdGggZD0ibTE1LjYgMTUuNiA0LjkgNC45Ii8+PC9zdmc+');
+  mask-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0xNy41IDEwLjVhNyA3IDAgMSAxLTE0IDAgNyA3IDAgMCAxIDE0IDB6Ii8+PHBhdGggZD0ibTE1LjYgMTUuNiA0LjkgNC45Ii8+PC9zdmc+');
+}
+
+/* 刷新：<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/> */
+.iconRefresh {
+  -webkit-mask-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0yMSAxMmE5IDkgMCAxIDEtOS05YzIuNTIgMCA0LjkzIDEgNi43NCAyLjc0TDIxIDgiLz48cGF0aCBkPSJNMjEgM3Y1aC01Ii8+PC9zdmc+');
+  mask-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0yMSAxMmE5IDkgMCAxIDEtOS05YzIuNTIgMCA0LjkzIDEgNi43NCAyLjc0TDIxIDgiLz48cGF0aCBkPSJNMjEgM3Y1aC01Ii8+PC9zdmc+');
+}
+
+/* ---------- 收件箱常驻入口（2026-12-10） ----------
+   用户原话「收件箱现在路径藏的很深」。首屏页头的第一个操作位加一个图标按钮，
+   与音频/搜索/刷新同尺寸同圆角，徽标叠在右上角。
+   · 实尺寸 44PX：命中区门禁（verify:touch-target）的 44×44 下限，rpx 会随视口缩。
+   · 位置：`headerActions` 的第一个 —— 紧挨标题但不压标题（标题在 headerMain 里 flex:1）。
+   · **只在 <748px 显示**（2026-12-10 口径修正）：全站左栏从 600px 就挂载，
+     748 起是**带文字的完整左栏**，同一条「收件箱」已经带同一份未读数
+     ⇒ 页头再来一个就是同一目的地两个入口（768 实测页头与左栏各挂一个「3」）。
+     600–747 是**图标栏**（无文字、64px 宽）—— 那一档允许页头按钮与图标栏行共存
+     （角落徽标可读性差，页头按钮是有意保留的），但**同一个「3」不能同屏出现两次**：
+     图标栏那行的徽标在 DesktopNav 里按 600–747 隐藏（行本身保留，导航项数不变），
+     徽标只挂在页头按钮上。≥748 则反过来：页头按钮隐藏，只剩左栏那一行（带徽标）。 */
+.inboxButton {
+  @include button-reset;
+  position: relative;
+  width: 44PX;
+  height: 44PX;
+  flex-shrink: 0;
+  /* ★ 必须显式放开：Taro 的按钮内核（taro-button-core）沿用浏览器对 <button> 的
+     overflow:hidden —— 徽标故意压在圆角外 3PX，被裁掉的实测结果是只剩一道红弧，
+     数字「3」整个看不见（2026-12-10 390 视口放大截图证据）。 */
+  overflow: visible;
+  border-radius: $radius-round;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: $shadow-card;
+  // 线稿取色源（与音频/搜索同一档；深色档在文件尾部整体改成墨色）
+  color: $color-text-secondary;
+  transition: all $transition-fast;
+
+  &:active {
+    transform: scale(0.92);
+  }
+}
+
+/* 未读数徽标：语义色取既有令牌 $color-error-strong（#c62828，白字 5.72:1 达 AA），
+   不新增硬编码色值。0 时**不渲染这个节点**（不是 width:0 隐藏），
+   所以「没有未读」时页头就是一个干净图标。 */
+.inboxBadge {
+  position: absolute;
+  top: -3PX;
+  right: -3PX;
+  min-width: 16PX;
+  height: 16PX;
+  padding: 0 3PX;
+  box-sizing: border-box;
+  border-radius: $radius-round;
+  background: $color-error-strong;
+  color: $color-text-white;
+  font-size: 11PX;
+  line-height: 14PX;
+  font-weight: $font-weight-semibold;
+  text-align: center;
+  // 描一圈卡片底色，让徽标压在图标上时边缘可辨（深色模式下也成立）
+  border: 1PX solid $color-bg-card;
+}
+
+@media (min-width: 748px) {
+  .inboxButton {
+    display: none;
+  }
+}
+
+/* F20 音频晨报：播报/停止两态各一枚线稿（同一只喇叭，只换右侧标记） */
 .audioButton {
   @include button-reset;
   // 2026-11-28（命中区门禁）：72rpx 在 390 档只有 36px 宽 ⇒ 改为实尺寸 44PX
@@ -61,6 +182,7 @@
   background: rgba(255, 255, 255, 0.85);
   box-shadow: $shadow-card;
   font-size: 32rpx;
+  color: $color-text-secondary;
   transition: all $transition-fast;
 
   &:active {
@@ -68,8 +190,11 @@
   }
 }
 
+/* 播报中：品牌色底 + 墨色线稿（白线在品牌橙上只有 2.6:1，墨色 5.6:1）。
+   原来的 ⏹ 也是深色 emoji，视觉上延续旧观感。 */
 .audioButtonActive {
   background: var(--brand, $color-secondary);
+  color: $color-ink-dark;
   animation: audio-pulse 1.4s ease-in-out infinite;
 }
 
@@ -83,12 +208,55 @@
   }
 }
 
+/* 标题：昵称 + 问候语。
+   2026-12-10 响应式接缝：页头多了收件箱入口后，390 档标题可用宽 143.3px
+   （390 − 左右 padding 33.3 − 4×44 按钮 176 − 3×8.32 按钮间距 25 − headerTop 间距 12.5），
+   「小明，下午好」52rpx = 162.3px ⇒ 整串换行 +43.3px。
+   现在恒为一行：nowrap + 昵称可省略（问候语不截断），窄档字号降到 42rpx。
+   · 用 flex 而不是 inline-block：只有 flex 子项能被压缩到 0 并单独省略昵称；
+     问候语 base 是 flex:0 0 auto，永不截断。
+   · 字体档 42rpx 覆盖 ≤419px：390 实测 131px（余 12px）；375 实测 126px 也放得下。
+     420 起 52rpx 在 420 档实测 166.4px < 可用宽 173.3px，不再需要缩小。
+     （419/420 之间是唯一一次字号跳档，落点选在「52rpx 刚好放得下」的宽度上。） */
 .greeting {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  white-space: nowrap;
   // 参考稿标题 26px/600（2026-10-27）：52rpx @375 视口恰为 26px
   font-size: 52rpx;
+  /* 行盒收敛：flex 容器的行盒按 line-height 撑高（继承 1.6 ⇒ 52rpx 下 44.4px），
+     而原来单个 Text 的自然行盒是 40px —— 不写这一句，页头会在所有 1 行档
+     无端 +4.4px（499/748/768 实测 180 vs 175.7）。1.44 = 40 / 27.73（原行盒比例），
+     既保住原高度，又不会裁字（行盒仍是字号的 1.44 倍）。 */
+  line-height: 1.44;
   font-weight: $font-weight-semibold;
   color: $color-text-primary;
   margin-bottom: $spacing-xs;
+}
+
+.greetingName {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.greetingSep {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.greetingBase {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+@media (max-width: 419px) {
+  .greeting {
+    font-size: 42rpx;
+  }
 }
 
 /* 问候语下的事实副行（接下来哪条 / 已结束 / 剩 N 个待办）
@@ -186,8 +354,8 @@
 }
 
 .adaptiveIcon {
-  font-size: 26rpx;
-  flex-shrink: 0;
+  // 18px 线稿（原 26rpx emoji）：横幅里与 $font-size-sm 文字同一行，取次要文字色
+  color: $color-text-secondary;
 }
 
 .adaptiveText {
@@ -209,8 +377,8 @@
 }
 
 .weekendIcon {
-  font-size: 26rpx;
-  flex-shrink: 0;
+  // 18px 线稿（原 26rpx emoji）；颜色仍取次要文字色，不新造琥珀色值
+  color: $color-text-secondary;
 }
 
 .weekendText {
@@ -554,33 +722,45 @@
   }
 }
 
-/* 天气行：文字 + 定位授权按钮（H5 浏览器授权，weapp 走 wx.getLocation） */
-.weatherRow {
+/* ============================================================
+ * 天气卡（2026-12-09 改版）
+ * 阅读顺序：城市/现象 → 现在多少度 → 今天怎么变 → 要不要带伞 → 穿衣
+ * 层次只靠**字号 + 留白**：读数 40px，其余 12/11px，中间用 8–10px 间距分段。
+ * 颜色不参与分层（对比度门禁：小字用 secondary 5.02:1 起，不用 tertiary 以下）
+ * ============================================================ */
+.weatherHead {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: $spacing-sm;
 }
 
-/* 天气文字可伸缩：英文文案比中文长，窄屏下要能正常换行，
-   而不是把 flex-shrink:0 的定位按钮挤出容器或自己溢出（2026-12-03 实测 390px 折行） */
-.weatherRow .digestText {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-/* 天气文字是「点开 15 天预报」的入口 —— 命中区抬到 44PX（对比度/命中区门禁实测 23px）。
-   display:flex 让 min-height 真正生效，同时保持文字垂直居中。 */
-.weatherTap {
+.weatherCityRow {
   display: flex;
   align-items: center;
-  min-height: 44PX;
-  cursor: pointer;
+  gap: 6PX;
+  min-width: 0;
+  flex: 1 1 auto;
 }
 
+.weatherCity {
+  font-size: $font-size-sm;
+  font-weight: 600;
+  color: $color-text-primary;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.weatherCond {
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+  white-space: nowrap;
+}
+
+/* 定位入口：2026-11-28 命中区门禁实测只有 25.6px 高 ⇒ 抬到 44PX */
 .locateBtn {
   flex-shrink: 0;
-  // 2026-11-28（命中区门禁）：实测只有 25.6px 高 ⇒ 抬到 44PX
   display: inline-flex;
   align-items: center;
   min-height: 44PX;
@@ -591,26 +771,256 @@
   border-radius: $radius-round;
 }
 
-/* 穿衣建议：图标 + 文字一行（图标只做视觉锚点，档位信息在文字里） */
-.weatherDress {
+/* 读数区整块可点（44PX 命中区），右侧挂「15 天 ›」作为可点的可见线索 */
+.weatherNow {
   display: flex;
-  align-items: center;
-  gap: 4PX;
-  margin-top: $spacing-xs;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: $spacing-sm;
+  min-height: 56PX;
+  padding-top: 2PX;
+  cursor: pointer;
 }
 
-/* 衣服图标：14px 与 11.4px 小字同高，flex-shrink:0 防止被长文案压扁
-   （PNG 由 #7b8798 单色线条栅格化，浅底 3.6:1 / 深底 4.75:1，均过图形 3:1 门槛） */
-.dressIcon {
-  width: 14PX;
-  height: 14PX;
-  flex-shrink: 0;
+.weatherNowLeft {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 
-.weatherDressText {
+.weatherTempRow {
+  display: flex;
+  align-items: flex-start;
+}
+
+/* 现在多少度：全卡最大的一处，一眼先落这里 */
+.weatherTemp {
+  font-size: 40PX;
+  line-height: 40PX;
+  font-weight: 600;
+  color: $color-text-primary;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.5PX;
+}
+
+.weatherUnit {
+  margin: 4PX 0 0 2PX;
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
+.weatherFeels {
   font-size: $font-size-xs;
   color: $color-text-secondary;
   line-height: $line-height-loose;
+}
+
+/* 旧数据（只有 text）兜底：没有大数字可排，就把原句排成首行 */
+.weatherLegacyText {
+  font-size: $font-size-sm;
+  color: $color-text-primary;
+  line-height: $line-height-loose;
+}
+
+.weatherDetailLink {
+  flex-shrink: 0;
+  padding-bottom: 2PX;
+  font-size: $font-size-xs;
+  color: $color-primary-strong;
+}
+
+/* ---------- 今天怎么变 ---------- */
+.trend {
+  margin-top: 10PX;
+}
+
+.trendHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: $spacing-sm;
+}
+
+.trendTitle {
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}
+
+.trendAxisLabel {
+  font-size: 10PX;
+  color: $color-text-tertiary;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 曲线容器：高度 = 宽度 × 0.18（padding-top 撑开）。
+   固定宽高比才能把「百分比坐标」换算成角度 —— 角度只与宽高比有关，
+   所以任何屏宽下曲线形状都一致，不需要测量 DOM（见 weatherView.curveGeometry） */
+.curveBox {
+  position: relative;
+  width: 100%;
+  padding-top: 18%;
+  margin-top: 2PX;
+}
+
+.curveInner {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+}
+
+/* 折线的一段：1.5px 高的小条，从起点旋转到终点。transform-origin 在左端中点 */
+.curveSeg {
+  position: absolute;
+  height: 1.5PX;
+  margin-top: -0.75PX;
+  border-radius: 1PX;
+  background: $color-text-secondary;
+  transform-origin: 0 50%;
+}
+
+.curveDot {
+  position: absolute;
+  width: 3PX;
+  height: 3PX;
+  margin: -1.5PX 0 0 -1.5PX;
+  border-radius: 50%;
+  background: $color-text-secondary;
+}
+
+/* 「你在这里」：当前整点那颗点实心放大 + 品牌色 */
+.curveDotNow {
+  width: 5PX;
+  height: 5PX;
+  margin: -2.5PX 0 0 -2.5PX;
+  background: $color-primary-strong;
+}
+
+.trendFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 2PX;
+}
+
+.trendFootItem {
+  font-size: 10PX;
+  color: $color-text-tertiary;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 无逐小时数据的兜底：今日区间条 + 现在的位置（同样是比较基准，不是孤立数字） */
+.rangeBar {
+  position: relative;
+  height: 26PX;
+  margin-top: 6PX;
+}
+
+.rangeTrack {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 12PX;
+  height: 3PX;
+  border-radius: 2PX;
+  background: rgba(78, 89, 105, 0.18);
+}
+
+.rangeNow {
+  position: absolute;
+  top: 0;
+  margin-left: -1PX;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.rangeNowDot {
+  width: 7PX;
+  height: 7PX;
+  margin-top: 10PX;
+  border-radius: 50%;
+  background: $color-primary-strong;
+}
+
+.rangeNowText {
+  margin-top: 1PX;
+  font-size: 10PX;
+  color: $color-text-secondary;
+  white-space: nowrap;
+}
+
+/* ---------- 要不要带伞 ---------- */
+.umbrellaRow {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  margin-top: 8PX;
+}
+
+.umbrellaPrecip {
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+  font-variant-numeric: tabular-nums;
+}
+
+.umbrellaVerdict {
+  padding: 1PX 8PX;
+  border-radius: $radius-round;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+  background: rgba(78, 89, 105, 0.08);
+}
+
+/* 要带伞才上色 —— 三态里只有它是「需要行动」的 */
+.umbrellaYes {
+  color: $color-info;
+  background: rgba(52, 145, 250, 0.12);
+  font-weight: 600;
+}
+
+/* ---------- 穿衣 ---------- */
+.weatherDress {
+  display: flex;
+  align-items: flex-start;
+  gap: 8PX;
+  margin-top: 10PX;
+}
+
+.dressBody {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.dressAdvice {
+  font-size: $font-size-sm;
+  color: $color-text-primary;
+  line-height: $line-height-loose;
+}
+
+.dressLabel {
+  margin-right: 6PX;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}
+
+/* 因果链：小一号、次要色 —— 它是「为什么」，不该比结论更响 */
+.dressChain {
+  margin-top: 1PX;
+  font-size: 10PX;
+  color: $color-text-secondary;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.dressNote {
+  margin-top: 1PX;
+  font-size: 10PX;
+  color: $color-text-secondary;
+  line-height: 1.5;
 }
 
 /* 天气过期提示：说明这是缓存数据，不是实时值。
@@ -926,12 +1336,18 @@
   font-size: $font-size-xs;
 }
 
-/* 深色模式：页头两个悬浮圆钮原来写死 rgba(255,255,255,.85)，暗底上是一块刺眼白 */
+/* 深色模式：页头三个悬浮圆钮原来写死 rgba(255,255,255,.85)，暗底上是一块刺眼白。
+   2026-12-10 图标换成线稿后，承载面仍是这块「暖浅底」（不跟着暗到底：这排钮在暗色页头
+   是唯一的一组操作入口，纯暗底会与背景糊在一起），但**线色改取墨色令牌** $color-ink-dark，
+   对 #e8e0d5 是 11:1 —— 而 $color-text-secondary 在深色档会翻成 #c9bfb2，压在这块浅底上
+   只剩 1.3:1，等于图标消失。收件箱钮此前不在这个列表里，深色档独留一块白底，与同排另两枚
+   不一致，这里一并对齐（同一行、同一组件集合，不该有两套承载面）。 */
 .page:global(.theme-dark) {
   .searchButton,
-  .audioButton {
-    // 图标是黑色 emoji，纯暗底会「消失」；用暖浅底承载，而非刺眼纯白
+  .audioButton,
+  .inboxButton {
     background: #e8e0d5;
+    color: $color-ink-dark;
     box-shadow: none;
   }
 }
@@ -1225,6 +1641,20 @@
   }
 }
 
+/* 1024–1199（iPad 横 / 小桌面）：三栏在这个带宽上装不下。
+   200 左栏 + 260 右栏 + 2×48 间距 + 页面左右 padding 之后，主列只剩 352.8px；
+   页头 3 枚功能按钮占 149 + 间距 12.8，标题/日期只剩 156.8px，
+   而日期行两段只要 82.5 + 9 + 66.9 = 158.4 —— 差 1.6px 被 flex-wrap 推到第二行
+   （1024×768 实测：日期行 49.5 高、页头 194.5，+29；下一张卡被 768 折叠线切掉）。
+   右栏只有「快捷入口」一张两行卡，260 → 200 即可让主列多 60px（标题 216.8），
+   两个入口（购物清单 / 全网搜索）仍在，不牺牲入口可见性；≥1200 仍回 260。
+   （不选「收掉右栏」：那会连这唯一一处快捷入口一起消失 —— 手机工具行在 ≥1024 已隐藏。） */
+@media (min-width: 1024px) and (max-width: 1199px) {
+  .rightRail {
+    width: 200PX;
+  }
+}
+
 /* ---------- 左侧栏 ---------- */
 .sideBrand {
   display: flex;
@@ -1280,6 +1710,13 @@
   gap: $spacing-md;
   padding: $spacing-md;
   border-radius: $radius-md;
+  /* 命中区守卫（2026-12-10）：图标从 32rpx 的 emoji 换成 24PX 线稿后，行内容盒从
+     27.3px（emoji 行盒）降到 24px ⇒ 1280 实测行高 52.89 → 49.59。虽然仍 >44，
+     但「现有命中区不许缩小」是硬约束，这里按改动前实测值补回下限（53 > 52.89）。
+     显式 border-box：min-height 要含 padding 才是行高（H5 上 Taro 渲染成自定义元素，
+     不能指望 compat.scss 里按标签写的 box-sizing 一定命中）。 */
+  box-sizing: border-box;
+  min-height: 53PX;
   // 桌面端鼠标用户靠悬停判断「这行能点」；没有 pointer 时整条侧栏看着像静态文本
   cursor: pointer;
   transition: background-color 120ms ease;
@@ -1296,16 +1733,57 @@
     color: $color-primary-strong;
     font-weight: $font-weight-semibold;
   }
+
+  /* 当前项的图标跟标签同一档：整行只有一处强调，图标不单独再亮一档 */
+  .sideNavIcon {
+    color: $color-primary-strong;
+  }
 }
 
+/* 线稿图标（2026-12-10）：原来这里是 32rpx 的 emoji 字号，现在盒子由 NavIcon 的 size24 给，
+   这里只管取色 —— 与 DesktopNav 同一档：未选中 secondary、当前项 primary-strong。 */
 .sideNavIcon {
-  font-size: $font-size-lg;
-  flex-shrink: 0;
+  color: $color-text-secondary;
 }
 
 .sideNavLabel {
   font-size: $font-size-md;
   color: $color-text-secondary;
+}
+
+/* 左栏「收件箱」的未读数（与页头徽标、DesktopNav 同源）
+   同一枚徽标在左栏右对齐：桌面左栏是清单式版式，数字贴行尾比贴图标好扫。 */
+.sideNavCount {
+  margin-left: auto;
+  min-width: 32rpx;
+  padding: 0 $spacing-xs;
+  height: 32rpx;
+  box-sizing: border-box;
+  border-radius: $radius-round;
+  background: $color-error-strong;
+  color: $color-text-white;
+  font-size: $font-size-xs;
+  line-height: 32rpx;
+  font-weight: $font-weight-semibold;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+/* 短视口（≤880px 高）：左栏 12 行放不进 577px 的列表（scrollHeight 682），
+   「设置」「我的」被底部用户区挡在滚动区外，要用户猜侧栏能滚才够得着。
+   压行高与间距：item padding 24rpx→16rpx（12.8→8.5）、列表 gap 8rpx→2rpx（4.2→1.0）
+   ⇒ 行高 52.9→44.3（仍不低于 44 触控下限），12 行约 544 < 577，全部可见、不用滚。
+   只对短视口生效：≥881px 高时列表本来放得下（900 高时 709 > 682），行高保持原样。
+   ⚠️ 这段必须排在左栏基础样式（.sideNavList / .sideNavItem）之后：
+      媒体查询不增加特异性，同权重下后写的赢；放在前面会被基础 padding 覆盖。 */
+@media (min-width: 1024px) and (max-height: 880px) {
+  .sideNavList {
+    gap: 2rpx;
+  }
+
+  .sideNavItem {
+    padding: 16rpx;
+  }
 }
 
 .sideUser {
@@ -1413,8 +1891,8 @@
 }
 
 .railHelperIcon {
-  font-size: $font-size-lg;
-  flex-shrink: 0;
+  // 24px 线稿（原 $font-size-lg emoji）：与左栏同一尺寸、同一套几何
+  color: $color-text-secondary;
 }
 
 .railHelperLabel {
@@ -1516,7 +1994,9 @@
 
 .dayIcon {
   width: 42rpx;
-  font-size: $font-size-md;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
 }
 
 .dayLabel {
@@ -1564,7 +2044,11 @@
 /* ── 桌面端：底部抽屉改成居中弹窗 ────────────────────────────────
    1280px 下让一个 100% 宽的卡片贴着底边拉伸，像把手机面板放大了贴上去，
    既浪费横向空间又压不住视觉重心。桌面改成居中、限宽、四角圆角。
-   768px 这个断点在小程序端不会命中（手机逻辑宽度远小于它），不影响小程序。 */
+   768px 这个断点在小程序端不会命中（手机逻辑宽度远小于它），不影响小程序。
+   ⚠️ 2026-12-10 接缝实测：这里原来写的小写 `560px` 被 Taro pxtransform 当成 rpx
+   换算成 14.9333rem，根字号封顶 20px ⇒ 实际 max-width = **298.67px**（768 实测
+   卡片宽 298.7，只有设计值 560 的 53%）。必须写大写 `560PX` 逃过换算 ——
+   与本文件其它 PX 逃逸写法（44PX / 16PX）同一手法，不新增色值。 */
 @media (min-width: 768px) {
   .sheetMask {
     align-items: center;
@@ -1572,7 +2056,7 @@
   }
 
   .sheet {
-    max-width: 560px;
+    max-width: 560PX;
     max-height: 78vh;
     border-radius: $radius-tier-lg;
     padding-bottom: $spacing-lg;

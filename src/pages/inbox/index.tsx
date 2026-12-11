@@ -17,6 +17,7 @@ import { useLanguageStore, useT } from '@/store/language';
 import { safetyRefusal, screenContent } from '@/utils/contentSafety';
 import { AiSchemaError } from '@/utils/aiSchema';
 import { useSubmitHotkey } from '@/hooks/useHotkeys';
+import { publishInboxPending } from '@/utils/inboxEntry';
 import FlowNextSteps from '@/components/FlowNextSteps';
 import styles from './index.module.scss';
 
@@ -64,6 +65,14 @@ function InboxPage() {
   const [extracting, setExtracting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [drafts, setDrafts] = useState<DraftItem[]>([]);
+  /* 未读数落盘（2026-12-10）：晨报页头与桌面左栏的「收件箱」徽标读的就是这个键
+     （口径与实现见 `utils/inboxEntry` 头注释）。这里只做一件事——把 drafts 的条数
+     镜像出去，**不改本页任何逻辑与信息架构**：drafts 从 0 变 N 时写 N，清空时写 0。
+     ⚠️ 别把它挪进某个"只有提取成功才走"的分支：`handleConfirm` 成功后也会 setDrafts([])，
+     放在 effect 里才能覆盖「提取 → 入库清空」这条完整回路。 */
+  useEffect(() => {
+    publishInboxPending(drafts.length);
+  }, [drafts]);
   const [note, setNote] = useState<string>('');
   /** 三类扩展结果（2026-10-25）：账单/购物/生词 —— 独立展示块，与日程/待办草稿分开
    *  （它们不走「确认入库」批量链路，各自一键转存到记账/购物清单，生词仅展示+复制）。 */
@@ -248,8 +257,20 @@ function InboxPage() {
       return;
     }
     if (extracting) return;
+    // A08：H5 提取没有 msgSecCheck；文字输入复用与 AI 对话相同的 6 条红线。
+    // 图片仍无内容检查（云函数未部署，图片审核不在本轮），不假装已覆盖。
+    if (isH5 && text && !screenContent(text).ok) {
+      const lang = useLanguageStore.getState().lang;
+      Taro.showModal({
+        title: lang === 'zh' ? '内容安全提示' : 'Content safety',
+        content: safetyRefusal(lang),
+        showCancel: false
+      });
+      return;
+    }
     setExtracting(true);
     setImageReadFailed(0);
+    const startedAt = Date.now();
     try {
       const picked = images.length > 0 ? await imagesToBase64() : { list: [], failed: 0 };
       const imagePayload = picked.list;
@@ -260,7 +281,18 @@ function InboxPage() {
         return;
       }
       const result = await apiExtract({ content: text, images: imagePayload });
-      console.info('[InboxPage] extract result:', JSON.stringify(result));
+      // 只记录条数等元信息：完整结果含会议、约定、账单等隐私，禁止进日志
+      console.info('[InboxPage] extract done:', {
+        ok: true,
+        ms: Date.now() - startedAt,
+        events: result.events.length,
+        todos: result.todos.length,
+        bills: result.bills?.length || 0,
+        shopping: result.shoppingItems?.length || 0,
+        vocab: result.vocabularies?.length || 0,
+        hasCollection: Boolean(result.collection),
+        hasNote: Boolean(result.note)
+      });
       const next: DraftItem[] = [];
       result.events.forEach((evt) => {
         draftKey += 1;
@@ -324,7 +356,16 @@ function InboxPage() {
         )
       );
     } catch (err) {
-      console.error('[InboxPage] extract failed:', err);
+      const errCode = err instanceof AiSchemaError ? 'schema_invalid' : 'request_failed';
+      // 错误对象可能夹带响应体/上下文，整包打印有内容外泄风险：
+      // 只留阶段、错误码、耗时与条数，保证可定位但不含数据本身。
+      console.error('[InboxPage] extract failed:', {
+        stage: 'extract',
+        code: errCode,
+        ms: Date.now() - startedAt,
+        images: images.length,
+        textChars: text.length
+      });
       // 旧结果卡不会自己消失（0 条时也不清空草稿，那是对的），所以必须标明「这是上一次的」。
       // 只弹 toast 的话，1.5 秒后屏幕上只剩一份看起来全新的旧结果，用户会照着它点确认入库。
       setParseFailedAt(dayjs().format('HH:mm'));
@@ -439,6 +480,7 @@ function InboxPage() {
     }
     if (saving) return;
     setSaving(true);
+    const confirmStartedAt = Date.now();
     try {
       const events = checked
         .filter((d) => d.kind === 'event')
@@ -484,12 +526,20 @@ function InboxPage() {
       setImages([]);
       refreshUsage();
     } catch (err) {
-      console.error('[InboxPage] confirm failed:', err);
+      const msg = String((err as Error)?.message || err || '');
+      const errCode = /quota/i.test(msg) ? 'quota_exceeded' : 'request_failed';
+      // 错误对象可能夹带响应体/上下文，整包打印有内容外泄风险：
+      // 只留阶段、错误码、耗时与条数，保证可定位但不含数据本身。
+      console.error('[InboxPage] confirm failed:', {
+        stage: 'confirm',
+        code: errCode,
+        ms: Date.now() - confirmStartedAt,
+        checked: checked.length
+      });
       // 收藏配额耗尽必须给出可操作提示（铁律「额度耗尽必须让用户看见」）：
       // mock 路径抛 'collection-quota-exceeded'，云函数路径抛
       // 'collection quota exceeded, please subscribe'（cloudfunctions/confirmItem/index.js:41）——
       // 两者都含 quota。此前一律 toast「入库失败，请重试」，用户不知道是 50 条收藏满了。
-      const msg = String((err as Error)?.message || err || '');
       if (/quota/i.test(msg)) {
         Taro.showToast({ title: t('inbox.collectionFull'), icon: 'none', duration: 3000 });
       } else {
@@ -962,7 +1012,11 @@ function InboxPage() {
           )}
         </View>
       </View>
-      <FlowNextSteps from='inbox' />
+      {/* 2026-12-10（全站「接下来」走查）：降级为一行 chips。
+          本页没有返回控件（H5 也不渲染 SubPageHeader），块里的「晨报」承担的是返回职责；
+          真下一步只有「账本」「购物清单」两条（保存账单/物品后去核对）。
+          ⇒ 保留出口，去掉标题 + 「接着上一件事继续做」这层卡片壳。 */}
+      <FlowNextSteps from='inbox' compact />
     </View>
   );
 }

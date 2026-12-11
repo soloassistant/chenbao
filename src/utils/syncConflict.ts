@@ -42,6 +42,11 @@ export interface SyncConflict {
   itemId?: string;
   /** 条目级冲突：本机那一条的版本（裁决「保留本机」时用它核对，不覆盖别的条目） */
   localValue?: unknown;
+  /** 本机那一侧的落盘快照元信息（2026-12-09）。undefined = 老版本记录；
+   *  渲染层据此区分「值太大 / 类型不支持 / 解析失败 / 真删除」，不再统一说「无法读取」。 */
+  localSnapshot?: ConflictSideSnapshot;
+  /** 云端那一侧的落盘快照元信息 */
+  remoteSnapshot?: ConflictSideSnapshot;
 }
 
 /**
@@ -334,10 +339,61 @@ const LEDGER_CATEGORY_NAMES: Record<string, string> = {
   cat_other_inc: '其他收入'
 };
 
+/* ------------------------------------------------------------------ *
+ * 冲突一侧的「快照状态」（2026-12-09）
+ *
+ * 【为什么需要它】
+ * 冲突记录持久化在 localStorage，但整份值可能很大（ai-memory / browseHistory 能到几百 KB），
+ * cloudSync 只在小体积时保存 localValue。旧实现把「快照没保存」直接当成 undefined，
+ * 渲染层再把它翻译成「本机：已删除」——**这是假话**：
+ * 键级冲突只在 `classifyPull` 判定 localValue !== undefined 时才产生（见上方矩阵），
+ * 所以「本机确实没有这个键」在键级冲突里根本不可能发生。
+ *
+ * 现在 cloudSync 在落盘时记录这一侧的**形状/体积/状态**，渲染层据此给有区分度的降级文案：
+ *   · too-large   值能读到，但超过快照上限 ⇒「列表 · 80 项 · 6.2 KB（过大）」
+ *   · unsupported 类型不支持（函数/符号/大整数；条目级拿到标量）⇒「类型不支持」
+ *   · unreadable  存储里有原始串但反序列化失败 / 序列化抛错 ⇒「解析失败」
+ *   · missing     这一侧确实没有（条目级没有这一条）
+ *   · unknown     老版本冲突记录没留下任何状态 ⇒ 不猜成「已删除」
+ * ------------------------------------------------------------------ */
+
+/** 冲突一侧的内容快照状态 */
+export type ConflictSideState = 'present' | 'too-large' | 'unsupported' | 'unreadable' | 'missing' | 'unknown';
+
+/** 值的结构类型（用于生成「列表 · 12 项」这类不含正文的摘要） */
+export type ConflictValueKind = 'list' | 'object' | 'text' | 'number' | 'boolean' | 'empty';
+
+/** cloudSync 落盘时保存的一侧快照元信息（不含值本身） */
+export interface ConflictSideSnapshot {
+  state: ConflictSideState;
+  /** JSON 序列化后的 UTF-8 字节数（能算出来时） */
+  bytes?: number;
+  /** 结构类型 */
+  kind?: ConflictValueKind;
+  /** 列表项数 / 对象字段数 / 文本字数 */
+  count?: number;
+}
+
+/** 渲染层拿到的一侧描述（在快照元信息上补可读摘要与时间） */
+export interface ConflictSideDescription extends ConflictSideSnapshot {
+  /** 可读摘要（只含标识性字段；结构类为空串，由渲染层按 kind/count 生成文案） */
+  text: string;
+  /** 这一侧的写入时间（epoch ms；仅键级冲突有） */
+  updatedAt?: number;
+}
+
 /** 摘要的可选输入（调用方提供本机的分类名等显示用信息） */
 export interface ConflictItemSummaryOptions {
   /** 记账分类 id → 名称（用户自建分类传这里；不传则用内置表，再不行退回 id 原文） */
   categoryNames?: Record<string, string>;
+  /** 本机那一侧的快照状态（cloudSync 落盘时写入；缺省 = 老版本记录） */
+  localSnapshot?: ConflictSideSnapshot;
+  /** 云端那一侧的快照状态 */
+  remoteSnapshot?: ConflictSideSnapshot;
+  /** 本机那一侧的写入时间（epoch ms，键级冲突用） */
+  localTs?: number;
+  /** 云端那一侧的写入时间（epoch ms，键级冲突用） */
+  remoteTs?: number;
 }
 
 /** 一个冲突条目的双端摘要 */
@@ -352,6 +408,10 @@ export interface ConflictItemDescription {
   remoteMissing: boolean;
   /** 摘要是否来自条目本身（false = 键级冲突，没有条目粒度的摘要） */
   itemLevel: boolean;
+  /** 本机那一侧的完整描述（状态 + 形状 + 体积 + 时间；渲染层据此降级） */
+  localSide: ConflictSideDescription;
+  /** 云端那一侧的完整描述 */
+  remoteSide: ConflictSideDescription;
 }
 
 /** 截断到指定字数（超出加省略号）。空串原样返回。 */
@@ -464,6 +524,95 @@ function scalarSummary(value: unknown): string {
   return '';
 }
 
+/** UTF-8 字节数（不依赖 TextEncoder：门禁会在 vm 里求值本模块）。 */
+function utf8ByteLength(s: string): number {
+  let n = 0;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c < 0x80) n += 1;
+    else if (c < 0x800) n += 2;
+    else if (c >= 0xd800 && c <= 0xdbff) {
+      // 代理对算一个 4 字节字符，并跳过低位代理
+      n += 4;
+      i += 1;
+    } else n += 3;
+  }
+  return n;
+}
+
+/** 值的结构类型；返回 undefined = 不支持的类型（function / symbol / bigint）。 */
+export function conflictValueKind(value: unknown): ConflictValueKind | undefined {
+  if (value === null) return 'empty';
+  if (Array.isArray(value)) return 'list';
+  const t = typeof value;
+  if (t === 'object') return 'object';
+  if (t === 'string') return 'text';
+  if (t === 'number') return 'number';
+  if (t === 'boolean') return 'boolean';
+  return undefined;
+}
+
+/** 列表项数 / 对象字段数 / 文本字数（其它类型没有） */
+function shapeCount(kind: ConflictValueKind, value: unknown): number | undefined {
+  if (kind === 'list' && Array.isArray(value)) return value.length;
+  if (kind === 'object' && value && typeof value === 'object') return Object.keys(value as Record<string, unknown>).length;
+  if (kind === 'text' && typeof value === 'string') return value.length;
+  return undefined;
+}
+
+/**
+ * 生成一侧的快照元信息（纯函数，无 IO）。
+ *
+ * @param opts.maxSerializedChars 超过这个序列化长度 ⇒ state='too-large'（不保存值本身）
+ * @param opts.unreadable         调用方已经确认「存储里有原始串但解析失败」
+ */
+export function snapshotConflictValue(
+  value: unknown,
+  opts?: { maxSerializedChars?: number; unreadable?: boolean }
+): ConflictSideSnapshot {
+  if (opts?.unreadable) return { state: 'unreadable' };
+  if (value === undefined) return { state: 'missing' };
+  const kind = conflictValueKind(value);
+  if (!kind) return { state: 'unsupported' };
+  if (kind === 'empty') return { state: 'present', kind: 'empty', bytes: 4 };
+  let serialized: string;
+  try {
+    const s = JSON.stringify(value);
+    if (typeof s !== 'string') return { state: 'unsupported', kind };
+    serialized = s;
+  } catch {
+    // 循环引用等：内容确实读不出来（与「类型不支持」区分）
+    return { state: 'unreadable', kind };
+  }
+  const snap: ConflictSideSnapshot = { state: 'present', kind, bytes: utf8ByteLength(serialized) };
+  const count = shapeCount(kind, value);
+  if (count !== undefined) snap.count = count;
+  if (opts?.maxSerializedChars && serialized.length > opts.maxSerializedChars) snap.state = 'too-large';
+  return snap;
+}
+
+/** 体积文案（中英通用单位）：`6.2 KB` / `980 B` / `1.3 MB`。 */
+export function formatConflictBytes(bytes: number | undefined): string {
+  const n = Number(bytes);
+  if (!Number.isFinite(n) || n < 0) return '';
+  if (n < 1024) return `${Math.round(n)} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/** 时间文案：`MM-DD HH:mm`（本地时区）。无效时间返回空串。 */
+export function formatConflictTime(ts: number | undefined): string {
+  const n = Number(ts);
+  if (!Number.isFinite(n) || n <= 0) return '';
+  const d = new Date(n);
+  if (!Number.isFinite(d.getTime())) return '';
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mi = String(d.getMinutes()).padStart(2, '0');
+  return `${mm}-${dd} ${hh}:${mi}`;
+}
+
 /** 按同步键选择摘要口径 */
 function summarizeByKey(
   key: string,
@@ -488,6 +637,103 @@ function summarizeByKey(
   return genericSummary(value);
 }
 
+/** 时间字段 ⇒ epoch ms（兼容数字与 ISO 字符串）。 */
+function toEpochMs(value: unknown): number | undefined {
+  if (typeof value === 'number' && Number.isFinite(value) && value > 0) return value;
+  if (typeof value === 'string') {
+    const n = Number(value);
+    if (Number.isFinite(n) && n > 0) return n;
+    const d = Date.parse(value);
+    if (Number.isFinite(d)) return d;
+  }
+  return undefined;
+}
+
+/**
+ * 条目自己的修改时间（2026-12-10）。
+ *
+ * ⚠️ 不能用冲突记录里的 `localTs` / `remoteTs`：条目级冲突的 `remoteTs` 是**云端整键**的
+ * client_ts，`localTs` 是 `meta[key]`（键级确认时间），都不属于某一条。
+ * 条目级合并判新旧用的是 `SYNC_MERGE_SPECS` 的 timeField，覆盖这三种：
+ *   · updatedAt（记账 / 收藏 / 日程 / 待办 / 题库）
+ *   · lastAt（学习进度 / 单词）
+ *   · lastAnsweredAt（题库答题记录）
+ */
+function itemTimeOf(value: unknown): number | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const v = value as Record<string, unknown>;
+  for (const field of ['updatedAt', 'lastAt', 'lastAnsweredAt']) {
+    const ts = toEpochMs(v[field]);
+    if (ts !== undefined) return ts;
+  }
+  return undefined;
+}
+
+/**
+ * 一侧描述：优先按**实际值**生成摘要；值不在（被快照上限省略 / 解析失败 / 真没有）时，
+ * 按 cloudSync 记录的 snapshot 状态降级，**不把「未保存」误报成「已删除」**。
+ */
+function describeConflictSide(
+  key: string,
+  itemId: string | undefined,
+  value: unknown,
+  snapshot: ConflictSideSnapshot | undefined,
+  opts: ConflictItemSummaryOptions | undefined,
+  updatedAt: number | undefined
+): ConflictSideDescription {
+  if (value !== undefined) {
+    if (value === null) return { state: 'present', kind: 'empty', bytes: 4, text: '', updatedAt };
+    const kind = conflictValueKind(value);
+    if (!kind) return { state: 'unsupported', text: '', updatedAt };
+    // 条目级拿到标量 ⇒ 不符合条目契约（类型不支持），不要伪装成一条可读摘要。
+    if (itemId && (kind === 'text' || kind === 'number' || kind === 'boolean' || kind === 'empty')) {
+      return { state: 'unsupported', kind, text: '', updatedAt };
+    }
+    let bytes = Number(snapshot?.bytes);
+    if (!Number.isFinite(bytes) || bytes < 0) {
+      try {
+        const s = JSON.stringify(value);
+        bytes = typeof s === 'string' ? utf8ByteLength(s) : Number.NaN;
+      } catch {
+        // 循环引用等：内容确实读不出来（与「类型不支持」区分）
+        return { state: 'unreadable', kind, text: '', updatedAt };
+      }
+    }
+    if (!Number.isFinite(bytes)) return { state: 'unreadable', kind, text: '', updatedAt };
+    const count = shapeCount(kind, value);
+    return {
+      state: 'present',
+      kind,
+      bytes,
+      ...(count === undefined ? {} : { count }),
+      text: summarizeByKey(key, itemId, value, opts),
+      updatedAt
+    };
+  }
+  const hint = snapshot?.state;
+  if (hint && hint !== 'present') {
+    return {
+      state: hint,
+      ...(snapshot?.kind ? { kind: snapshot.kind } : {}),
+      ...(snapshot?.bytes === undefined ? {} : { bytes: snapshot.bytes }),
+      ...(snapshot?.count === undefined ? {} : { count: snapshot.count }),
+      text: '',
+      updatedAt
+    };
+  }
+  // 老版本记录：localValue 被 smallSnapshot 丢掉时没有留下状态。
+  // 条目级 undefined 仍按「没有这一条」；键级只能说「旧记录未保存摘要」——
+  // 不能断言已删除：键级冲突的判定前提就是本机有值（见 classifyPull 矩阵）。
+  return {
+    state: itemId ? 'missing' : 'unknown',
+    ...(snapshot?.kind ? { kind: snapshot.kind } : {}),
+    ...(snapshot?.bytes === undefined ? {} : { bytes: snapshot.bytes }),
+    ...(snapshot?.count === undefined ? {} : { count: snapshot.count }),
+    text: '',
+    updatedAt
+  };
+}
+
 /**
  * 冲突条目的双端摘要（纯函数，无 IO）。
  *
@@ -495,8 +741,11 @@ function summarizeByKey(
  * @param itemId     条目定位串；undefined = 键级冲突（没有条目粒度的摘要）
  * @param localValue 本机那一条的版本（条目级 = 那一条；键级 = 整键或 undefined）
  * @param remoteValue 云端那一条的版本
+ * @param opts       分类名 + 两侧快照状态 + 键级写入时间
  *
  * 返回的两端摘要**各自 ≤ CONFLICT_SUMMARY_MAX 字**，且只含标识性字段（无备注 / 正文原文）。
+ * `local` / `remote` 保持旧契约：只放**内容摘要**（结构类为空串）；
+ * 结构类与降级信息在 `localSide` / `remoteSide` 里，由渲染层按词典组装。
  */
 export function describeConflictItem(
   key: string,
@@ -506,11 +755,33 @@ export function describeConflictItem(
   opts?: ConflictItemSummaryOptions
 ): ConflictItemDescription {
   const itemLevel = !!itemId;
+  // 条目级：用**条目自己的**时间字段；键级：用拉取记录的 localTs/remoteTs。
+  // （条目级记录的 localTs 是 meta[key]、remoteTs 是云端整键 client_ts，不能标到某一条上。）
+  const localUpdatedAt = itemLevel ? itemTimeOf(localValue) : opts?.localTs;
+  const remoteUpdatedAt = itemLevel ? itemTimeOf(remoteValue) : opts?.remoteTs;
+  const localSide = describeConflictSide(
+    key,
+    itemId,
+    localValue,
+    opts?.localSnapshot,
+    opts,
+    localUpdatedAt
+  );
+  const remoteSide = describeConflictSide(
+    key,
+    itemId,
+    remoteValue,
+    opts?.remoteSnapshot,
+    opts,
+    remoteUpdatedAt
+  );
   return {
-    local: summarizeByKey(key, itemId, localValue, opts),
-    remote: summarizeByKey(key, itemId, remoteValue, opts),
-    localMissing: localValue === undefined || localValue === null,
-    remoteMissing: remoteValue === undefined || remoteValue === null,
-    itemLevel
+    local: localSide.text,
+    remote: remoteSide.text,
+    localMissing: localSide.state === 'missing',
+    remoteMissing: remoteSide.state === 'missing',
+    itemLevel,
+    localSide,
+    remoteSide
   };
 }

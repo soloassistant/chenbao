@@ -3,7 +3,10 @@
  *
  * 守的事实（不是实现写法）：
  *   ① 流程图（src/utils/flowMap.ts）里的每个节点，都是 app.config.ts 里真实注册的路由；
- *   ② 每个节点（login 除外，它是入口）**至少一条入边、一条出边** ⇒ 没有断头页、没有死胡同；
+ *   ② 每个节点（login 除外，它是入口）**至少一条入边**；出边要么真实存在，
+ *     要么在 flowMap 的 `FLOW_LEAVES` 里**显式声明为终点页**并写理由
+ *     （2026-12-10：assistant / membership 的「回上一页」边删掉后，它们就是终点页 ——
+ *      「没有出边」和「忘了接出边」必须能区分，所以终点必须是可审计的声明）；
  *   ③ 每条边**跳得动**：起点页的源码里要么出现终点的路由字符串，
  *      要么渲染了 <FlowNextSteps from="起点" />（由流程图统一渲染出边）
  *      ⇒ 不许"图上画了、代码里跳不过去"；
@@ -84,7 +87,7 @@ const nodeRequires = {};
   }
 }
 
-t('流程图解析出节点', nodes.length >= 29, `解析到 ${nodes.length} 个`);
+t('流程图解析出节点', nodes.length >= 24, `解析到 ${nodes.length} 个`);
 t('流程图解析出边', edges.length >= 40, `解析到 ${edges.length} 条`);
 
 // ── ① 节点路由必须真实注册 ──
@@ -109,19 +112,45 @@ for (const n of nodes.filter((x) => !x.tab)) {
   t(`非 tab 页没被标成 tab：${n.id}`, !tabPages.includes(n.route), `${n.route} 在 tabBar 列表里`);
 }
 
-// ── ② 每个节点至少一入一出 ──
+// ── 终点页声明（2026-12-10）：FLOW_LEAVES = { id: '理由' } ──
+// ⚠️ 必须解析它 —— 否则「把某页的出边删光」会被当成合法终点（假绿）；
+//    反之，声明成终点却又有出边的，也必须红（说明它是中间页，声明写错了）。
+const leaves = {};
+{
+  const blk = flowCode.match(/FLOW_LEAVES[^=]*=\s*\{([\s\S]*?)\n\};/);
+  if (blk) {
+    for (const mm of blk[1].matchAll(/(\w+)\s*:\s*'([^']*)'/g)) leaves[mm[1]] = mm[2];
+  }
+}
+
+// ── ② 每个节点至少一条入边；出边要么真实存在，要么是已声明的终点页 ──
 for (const n of nodes) {
   if (n.id === 'login') continue; // 入口页
   const inDeg = edges.filter((e) => e.to === n.id).length;
   const outDeg = edges.filter((e) => e.from === n.id).length;
   t(`节点 ${n.id} 至少一条入边`, inDeg >= 1, `入边 ${inDeg} 条`);
-  t(`节点 ${n.id} 至少一条出边`, outDeg >= 1, `出边 ${outDeg} 条`);
+  const reason = leaves[n.id];
+  if (reason !== undefined) {
+    t(`终点页 ${n.id} 没有出边（声明与实际一致）`, outDeg === 0, `实际有 ${outDeg} 条出边 ⇒ 它是中间页，不该声明为终点`);
+    t(`终点页 ${n.id} 写了理由（≥8 字）`, reason.trim().length >= 8, 'FLOW_LEAVES 里必须写清「为什么这页到此为止」，空理由不算');
+  } else {
+    t(
+      `节点 ${n.id} 至少一条出边（或声明为终点页）`,
+      outDeg >= 1,
+      `出边 ${outDeg} 条；若这是终点页，必须在 flowMap 的 FLOW_LEAVES 里声明并写理由`
+    );
+  }
 }
 
 // ── 边两端必须是已知节点 ──
 const known = new Set(ids);
 for (const e of edges) {
   t(`边的两端存在：${e.from} → ${e.to}`, known.has(e.from) && known.has(e.to), '');
+}
+
+// ── 终点声明必须是已知节点（拼错的 id 会让真实节点被误判成「漏出边」）──
+for (const id of Object.keys(leaves)) {
+  t(`终点页声明 ${id} 是已知节点`, known.has(id), 'FLOW_LEAVES 里有图上不存在的 id');
 }
 
 const pageFileOf = (route) => `src/pages/${route.replace(/^\/pages\//, '').replace(/\/index$/, '')}/index.tsx`;
@@ -221,16 +250,37 @@ for (const n of nodes) {
   }
 }
 
-// 接入页面数：至少覆盖所有**有出边**的节点
+// 接入面：有出边的节点，要么渲染 <FlowNextSteps>，要么**自己在页面里实现全部出边**。
+//
+// ★ 2026-12-10：这条断言以前只统计「渲染了组件的页面数」，阈值写死 `wired >= 14` ——
+//   而它的标题写的是「**或自带跳转**」。实测 24 个有出边的节点里有 10 个
+//   （mine / prefs / notify / sport / trade / learnDetail / learnWords / questionBank /
+//   ledgerImport / login）一直是自实现跳转，从来没被算进来；阈值 14 正好等于当时的
+//   组件接入数，**零余量**。
+//   学习页 2026-12-10 删掉「接下来」块后改为自实现（6 条出边都有页内真实入口），
+//   这条断言就从 14 掉到 13 变红 —— 红的不是链接断了，是统计口径与标题不符。
+//   现在改成「渲染组件 **或** 源码含该节点**全部**出边的目标路由」，阈值收紧到
+//   withOut.size：逐节点全覆盖，缺任何一条出边都会红。
+//   口径与边级 ③ 一致（同样按源码字符串判定，不剥注释）。
 const withOut = new Set(edges.map((e) => e.from));
+const selfWired = (src, id) => {
+  const outs = edges.filter((e) => e.from === id);
+  if (!outs.length) return false;
+  return outs.every((e) => {
+    const to = nodes.find((n) => n.id === e.to);
+    return !!to && src.includes(to.route);
+  });
+};
 let wired = 0;
 for (const id of withOut) {
   const n = nodes.find((x) => x.id === id);
   if (!n) continue;
   const rel = pageFileOf(n.route);
-  if (exists(rel) && flowTagRe(id).test(flatSrc(read(rel)))) wired++;
+  if (!exists(rel)) continue;
+  const src = flatSrc(read(rel));
+  if (flowTagRe(id).test(src) || selfWired(src, id)) wired++;
 }
-t('有出边的节点都接上了 FlowNextSteps（或自带跳转）', wired >= 15, `已接 ${wired} / ${withOut.size}`);
+t('有出边的节点都接上了 FlowNextSteps（或自带跳转）', wired >= withOut.size, `已接 ${wired} / ${withOut.size}`);
 
 // ── 带固定 FAB 的页面必须避开 FAB（否则行的可点范围会横穿 FAB）──
 const fabPages = ['ledger'];
@@ -258,17 +308,15 @@ t('i18n 有 flow.nextTitle（英）', en.includes("'flow.nextTitle'"), '');
 // ── 六个断点必须真的接上了（回归防线）──
 const BREAKPOINTS = [
   ['library', 'learn', '热点 → 学习'],
-  ['library', 'papers', '热点 → 历年真题'],
-  ['calendar', 'learn', '日历 → 学习'],
-  ['calendar', 'ledger', '日历 → 记账'],
+  ['calendar', 'learn', '日程 → 学习'],
+  ['calendar', 'ledger', '日程 → 记账'],
   ['inbox', 'ledger', '收件箱 → 账本'],
   ['inbox', 'shopping', '收件箱 → 购物清单'],
   ['shopping', 'ledger', '购物清单 → 账本'],
   ['sxm', 'shopping', '省心买 → 购物清单'],
   ['ledger', 'report', '账本 → 报告'],
   ['learn', 'report', '学习 → 报告'],
-  ['papers', 'learn', '真题 → 学习'],
-  ['mockExamResult', 'report', '模考成绩 → 报告']
+  ['mockExam', 'report', '模考成绩 → 报告']
 ];
 for (const [from, to, label] of BREAKPOINTS) {
   t(`断点已接上：${label}`, edges.some((e) => e.from === from && e.to === to), '');
