@@ -21,6 +21,7 @@ import { useT } from '@/store/language';
 import { brandVars, useThemeStore } from '@/store/theme';
 import { formatInboxBadge, useInboxPending } from '@/utils/inboxEntry';
 import NavIcon, { type GlyphName } from '@/components/NavIcon';
+import BrandMark from '@/components/BrandMark';
 import styles from './index.module.scss';
 
 export interface Item {
@@ -126,7 +127,9 @@ export default function DesktopNav() {
     <View className={styles.nav} style={brandVars(theme)}>
       <View className={styles.brandRow}>
         <View className={styles.logo}>
-          <Text className={styles.logoText}>晨</Text>
+          {/* 2026-12-10 品牌改版：原来的红底「晨」字改成图形标记（源 src/assets/brand/mark.svg）。
+              尺寸/圆角/底色仍由 .logo 决定，只换里面的图形；读屏名称在 BrandMark 里。 */}
+          <BrandMark />
         </View>
         <View className={styles.brandMeta}>
           <Text className={styles.brandTitle}>{t('app.title')}</Text>

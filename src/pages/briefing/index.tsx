@@ -20,6 +20,7 @@ import { BriefingSkeleton } from '@/components/Skeleton';
 import BurstBanner from '@/components/BurstBanner';
 import { NAV_MAIN, NAV_MORE, type Item as NavItem } from '@/components/DesktopNav';
 import NavIcon from '@/components/NavIcon';
+import BrandMark from '@/components/BrandMark';
 import { formatInboxBadge, goInbox, useInboxPending } from '@/utils/inboxEntry';
 import { recordBriefingArchive } from '@/utils/briefingArchive';
 import { resolveIntelGroups, resolveIntelGroupTitle } from '@/utils/intelGroups';
@@ -87,7 +88,7 @@ import {
 } from '@/utils/weatherView';
 import { detailSummary, dayLabelOf, type WeatherDetailDay } from '@/utils/weatherDetail';
 import { loadWeatherDetail } from '@/services/cloud';
-import shareCover from '@/assets/share-cover.png';
+import shareCover from '@/assets/share-cover.jpg';
 // 穿衣行的小人：档位与文案同源（weatherView.dressTier / dressAdvice 共用 DRESS_BANDS），
 // 纯 View/CSS 绘制，不引图片（原 14px 衣服图标已被它取代）。
 // 订阅模板 id 集中配置（上线三件事）：空串 = 未配置，promptSubscribe 内部 noop
@@ -1364,7 +1365,8 @@ function BriefingPage() {
       <View className={styles.desktopNav}>
         <View className={styles.sideBrand}>
           <View className={styles.sideLogo}>
-            <Text className={styles.sideLogoText}>晨</Text>
+            {/* 与桌面左栏同一枚标记（2026-12-10 品牌改版）；尺寸/圆角沿用 .sideLogo */}
+            <BrandMark />
           </View>
           <View className={styles.sideBrandText}>
             <Text className={styles.sideBrandTitle}>{t('app.title')}</Text>
@@ -2349,3 +2351,4 @@ function BriefingPage() {
 }
 
 export default BriefingPage;
+

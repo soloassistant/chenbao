@@ -24,7 +24,18 @@ const HOTSPOT_OUT = path.join(dist, 'api/hotspot.json');
 const jobs = [
   { from: path.join(src, 'tabbar-png'), to: path.join(dist, 'assets/tabbar-png') },
   { from: path.join(src, 'logo.png'), to: path.join(dist, 'assets/logo.png') },
-  { from: path.join(src, 'share-cover.png'), to: path.join(dist, 'assets/share-cover.png') },
+  { from: path.join(src, 'share-cover.jpg'), to: path.join(dist, 'assets/share-cover.jpg') },
+  // 站点图标（2026-12-10 品牌改版）：全部由 .tools/build-brand-assets.mjs 从
+  // src/assets/brand/mark.svg 生成，必须落在**产物根目录** —— index.html 里是 ./favicon.ico
+  // 这类根相对路径，放 assets/ 下会 404（图标 404 在浏览器里表现为"默认空白页图标"，
+  // 不报错也不拦构建，属于上一版漏掉的那类缺口）。
+  { from: path.join(src, 'favicon.ico'), to: path.join(dist, 'favicon.ico') },
+  { from: path.join(src, 'favicon.svg'), to: path.join(dist, 'favicon.svg') },
+  { from: path.join(src, 'apple-touch-icon.png'), to: path.join(dist, 'apple-touch-icon.png') },
+  { from: path.join(src, 'icon-192.png'), to: path.join(dist, 'icon-192.png') },
+  { from: path.join(src, 'icon-512.png'), to: path.join(dist, 'icon-512.png') },
+  { from: path.join(src, 'icon-maskable-512.png'), to: path.join(dist, 'icon-maskable-512.png') },
+  { from: path.join(src, 'manifest.webmanifest'), to: path.join(dist, 'manifest.webmanifest') },
   // 2026-10-14 自托管云服务 SDK：不再从 jsdelivr CDN 拉取（中国大陆常被墙 → 登录不可用）。
   // 同源 ./assets/wb-sdk.js，随产物上线，去掉对外部 CDN 的运行时依赖。
   { from: path.join(src, 'wb-sdk.js'), to: path.join(dist, 'assets/wb-sdk.js') },
