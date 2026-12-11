@@ -1,0 +1,27 @@
+# 行尾统一：文本文件一律 LF，检出到 Windows 也不转 CRLF。
+# 原因：门禁（如 .tools/verify-content-safety.mjs）的多行断言按 LF 书写，
+# 在 core.autocrlf=true 的检出里会因 CRLF 匹配失败，报成「内容缺失」假红。
+* text=auto eol=lf
+
+# 二进制/生成物：不参与行尾转换与文本 diff。
+*.png  -text -diff
+*.jpg  -text -diff
+*.jpeg -text -diff
+*.gif  -text -diff
+*.webp -text -diff
+*.ico  -text -diff
+*.bmp  -text -diff
+*.woff -text -diff
+*.woff2 -text -diff
+*.ttf  -text -diff
+*.otf  -text -diff
+*.eot  -text -diff
+*.zip  -text -diff
+*.gz   -text -diff
+*.7z   -text -diff
+*.pdf  -text -diff
+*.xlsx -text -diff
+*.docx -text -diff
+*.mp3  -text -diff
+*.mp4  -text -diff
+*.wav  -text -diff
