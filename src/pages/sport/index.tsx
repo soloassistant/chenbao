@@ -974,7 +974,7 @@ export default function SportPage() {
 
   const pickGoal = useCallback(() => {
     const options = [10, 15, 20, 25, 30, 40, 50, 60, 80, 100];
-    Taro.showActionSheet({ itemList: options.map((n) => `${n} km`) })
+    Taro.showActionSheet({ itemList: options.map((n) => `${n} ${t('unit.km')}`) })
       .then((res) => {
         const km = options[res.tapIndex];
         if (!km) return;
@@ -982,7 +982,7 @@ export default function SportPage() {
         setGoalKm(km);
       })
       .catch(() => undefined);
-  }, []);
+  }, [t]);
 
   /** 撤回健康数据单独同意：停止记录 + 退出同步 + 删云端副本（本机记录保留） */
   const toggleHealthConsent = useCallback(() => {
@@ -1252,7 +1252,7 @@ export default function SportPage() {
             {lastRun ? (
               <Text className={styles.bigValue}>
                 {lastRun.distanceKnown
-                  ? `${formatKm(lastRun.distanceM)} km · ${
+                  ? `${formatKm(lastRun.distanceM)} ${t('unit.km')} · ${
                       lastRun.type === 'ride'
                         ? t('sport.speedShort', { speed: formatSpeed(lastMetric?.value ?? null) })
                         : t('sport.paceShort', { pace: formatPace(lastMetric?.value ?? null) })
@@ -1299,7 +1299,7 @@ export default function SportPage() {
           <View className={styles.darkCard}>
             <View className={styles.distRow}>
               <Text className={styles.distBig}>{formatKm(distanceM)}</Text>
-              <Text className={styles.distUnit}>{t('sport.km')}</Text>
+              <Text className={styles.distUnit}>{t('unit.km')}</Text>
             </View>
             <View className={styles.darkDivider} />
             <View className={styles.darkStats}>
@@ -1331,7 +1331,7 @@ export default function SportPage() {
           <View className={styles.card}>
             <View className={styles.cardRow}>
               <Text className={styles.cardLabel}>{t('sport.route')}</Text>
-              <Text className={styles.cardAccent}>{distanceM > 0 ? `${formatKm(distanceM)} km` : '—'}</Text>
+              <Text className={styles.cardAccent}>{distanceM > 0 ? `${formatKm(distanceM)} ${t('unit.km')}` : '—'}</Text>
             </View>
             {startPhase === 'locating' ? (
               <Text className={styles.accHint}>
@@ -1381,7 +1381,7 @@ export default function SportPage() {
               <Text className={styles.distBig}>
                 {detail.distanceKnown ? formatKm(detail.distanceM) : '—'}
               </Text>
-              <Text className={styles.distUnit}>{detail.distanceKnown ? t('sport.km') : ''}</Text>
+              <Text className={styles.distUnit}>{detail.distanceKnown ? t('unit.km') : ''}</Text>
             </View>
             <View className={styles.darkDivider} />
             <View className={styles.darkStats}>
@@ -1422,7 +1422,7 @@ export default function SportPage() {
           <View className={styles.card}>
             <View className={styles.cardRow}>
               <Text className={styles.cardLabel}>{t('sport.route')}</Text>
-              <Text className={styles.cardAccent}>{detail.distanceKnown ? `${formatKm(detail.distanceM)} km` : '—'}</Text>
+              <Text className={styles.cardAccent}>{detail.distanceKnown ? `${formatKm(detail.distanceM)} ${t('unit.km')}` : '—'}</Text>
             </View>
             {/* 导入文件/手动补点不是本机连续采样，不套用跑步速度上限二次裁剪 */}
             <SportMap samples={detail.samples} type={detail.type} band={detailBand}
@@ -1493,12 +1493,12 @@ export default function SportPage() {
                 <View key={`${i}-${sp.distanceM}`} className={styles.splitRow}>
                   <Text className={styles.splitKm}>
                     {sp.distanceM >= 950
-                      ? `${i + 1} km`
-                      : `${(sp.distanceM / 1000).toFixed(2)} km`}
+                      ? `${i + 1} ${t('unit.km')}`
+                      : `${(sp.distanceM / 1000).toFixed(2)} ${t('unit.km')}`}
                   </Text>
                   <Text className={styles.splitPace}>
                     {detail.type === 'ride'
-                      ? `${formatSpeed(speedKmh(sp.distanceM, sp.sec))} km/h`
+                      ? `${formatSpeed(speedKmh(sp.distanceM, sp.sec))} ${t('unit.kmh')}`
                       : formatPace(paceSecPerKm(sp.distanceM, sp.sec))}
                   </Text>
                 </View>
@@ -1796,7 +1796,7 @@ export default function SportPage() {
                   <View
                     key={r.id}
                     className={styles.listRow}
-                    {...pressableProps(`${formatKm(r.distanceM)} km · ${t('sport.viewDetail')}`)}
+                    {...pressableProps(`${formatKm(r.distanceM)} ${t('unit.km')} · ${t('sport.viewDetail')}`)}
                     onClick={() => {
                       setDetailId(r.id);
                       setView('detail');
@@ -1808,14 +1808,14 @@ export default function SportPage() {
                       </Text>
                       <Text className={styles.listTitle}>
                         {r.distanceKnown
-                          ? `${formatKm(r.distanceM)} 公里 · ${formatDuration(r.durationSec)}`
+                          ? `${formatKm(r.distanceM)} ${t('unit.km')} · ${formatDuration(r.durationSec)}`
                           : `${formatDuration(r.durationSec)} · ${t('sport.distanceUnknown')}`}
                       </Text>
                     </View>
                     <Text className={styles.listPace}>
                       {r.distanceKnown
                         ? r.type === 'ride'
-                          ? `${formatSpeed(speedKmh(r.distanceM, r.durationSec))} km/h`
+                          ? `${formatSpeed(speedKmh(r.distanceM, r.durationSec))} ${t('unit.kmh')}`
                           : formatPace(paceSecPerKm(r.distanceM, r.durationSec))
                         : '—'}
                     </Text>

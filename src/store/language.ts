@@ -603,7 +603,7 @@ const zh = {
   'sxm.pickAir': '选飞机',
   'sxm.pickTie': '看具体时刻',
   'sxm.estimateLabel': '门到门耗时粗估',
-  'sxm.estimateNote': '高铁按含停站约 250km/h、飞机按巡航约 700km/h 估算，已计入进出站 / 往返机场时间。只用于量级判断，不是实际时刻表。',
+  'sxm.estimateNote': '高铁按含停站约 250 公里/小时、飞机按巡航约 700 公里/小时估算，已计入进出站 / 往返机场时间。只用于量级判断，不是实际时刻表。',
   'sxm.estRail': '高铁 · 门到门',
   'sxm.estAir': '飞机 · 门到门',
   'sxm.seatGuide': '席别怎么选',
@@ -2039,7 +2039,7 @@ const zh = {
   'sport.period.night': '夜里',
   'sport.start': '开始记录运动',
   'sport.weekKm': '本周运动量',
-  'sport.weekTimes': '{km} km · {n} 次',
+  'sport.weekTimes': '{km} 公里 · {n} 次',
   'sport.weekEmpty': '本周还没有记录',
   'sport.goal': '本周目标 {km} 公里',
   'sport.goalRemain': '还剩 {km} 公里',
@@ -2052,9 +2052,9 @@ const zh = {
   'sport.paceShort': '配速 {pace}',
   'sport.distanceUnknown': '距离未记录',
   'sport.recordsSummary': '近 8 周 · 共 {n} 次 · {km} 公里',
-  'sport.avgPerWeek': '平均 {km} km / 周',
+  'sport.avgPerWeek': '平均 {km} 公里 / 周',
   'sport.weeksAgo': '8 周前',
-  'sport.thisWeek': '本周 {km} km',
+  'sport.thisWeek': '本周 {km} 公里',
   'sport.trend': '趋势',
   'sport.trendFaster': '比上次快 {sec} 秒（按平均配速算）',
   'sport.trendSlower': '比上次慢 {sec} 秒（按平均配速算）',
@@ -2065,7 +2065,6 @@ const zh = {
   'sport.curPace': '当前配速',
   'sport.avgPace': '平均配速',
   'sport.time': '时间',
-  'sport.km': '公里',
   'sport.route': '轨迹',
   'sport.routeEmpty': '这次没有轨迹点（定位未开启或精度不够）',
   'sport.paceCurve': '配速曲线',
@@ -2109,13 +2108,13 @@ const zh = {
   'sport.type.walk': '健走',
   'sport.typeAll': '全部',
   'sport.startType': '开始记录运动',
-  'sport.speedShort': '均速 {speed} km/h',
+  'sport.speedShort': '均速 {speed} 公里/小时',
   'sport.curSpeed': '当前速度',
   'sport.avgSpeed': '平均速度',
   'sport.steps': '步数',
   'sport.cadenceLine': '步频 {n} 步/分钟',
   'sport.latestType': '最近一次 · {type} · {when}',
-  'sport.typeStat': '{km} km · {n} 次',
+  'sport.typeStat': '{km} 公里 · {n} 次',
   'sport.typeStatEmpty': '本周没有',
   'sport.streak': '连续天数',
   'sport.streakDays': '{n} 天',
@@ -2168,8 +2167,8 @@ const zh = {
   'sport.geoInsecure': '当前不是 https 页面，浏览器不允许定位，只能记录时间',
   'sport.geoTimeout': '定位超时（信号弱或在室内），只能先记录时间',
   'sport.geoUnavailable': '定位暂时不可用，只能记录时间',
-  'sport.trendSpeedFaster': '比上次快 {v} km/h',
-  'sport.trendSpeedSlower': '比上次慢 {v} km/h',
+  'sport.trendSpeedFaster': '比上次快 {v} 公里/小时',
+  'sport.trendSpeedSlower': '比上次慢 {v} 公里/小时',
   'sport.trendPickType': '选一个类型看趋势（不同运动不能直接比）',
   'onb.skip': '跳过',
   'onb.prev': '上一步',
@@ -2419,12 +2418,12 @@ const zh = {
   'travel.routePickAir': '这一段通常飞过去更省时间',
   'travel.routePickTie': '两种方式门到门时间接近，看时刻与价格',
   'travel.routeBasis':
-    '估算口径：按两城中心坐标算直线距离（实际路程更长）；铁路 250 km/h（含停站）再 + 0.5 小时，飞机 700 km/h 再 + 3 小时机场时间。不含车次、航班与票价，实际以 12306 / 航司为准。',
+    '估算口径：按两城中心坐标算直线距离（实际路程更长）；铁路 250 公里/小时（含停站）再 + 0.5 小时，飞机 700 公里/小时再 + 3 小时机场时间。不含车次、航班与票价，实际以 12306 / 航司为准。',
   'travel.routeNeedOrigin': '填上出发地，才能估算这一段的距离与耗时。',
   // 2026-12-10：跨境只给飞行估算（拿高铁速度套跨境线会算出一条不存在的铁路）。
   'travel.routeCrossBorder': '跨境只估算飞行时间；铁路数字只在境内线路上给。',
   'travel.routeCrossBorderBasis':
-    '估算口径：两城中心直线距离 + 700 km/h 巡航 + 3 小时机场时间。不含航班号、票价与签证结论 —— 没有数据源就不写，实际以航司与官方公告为准。',
+    '估算口径：两城中心直线距离 + 700 公里/小时巡航 + 3 小时机场时间。不含航班号、票价与签证结论 —— 没有数据源就不写，实际以航司与官方公告为准。',
   'travel.sameCity': '出发地与目的地是同一座城市，换一个目的地看看。',
   // 2026-12-10：全球城市表 + 境外笔记（用户要的「境外城市」与「小红书式」内容形态）
   'travel.cityLoading': '城市表加载中…（表到之前只认国内城市）',
@@ -2545,6 +2544,13 @@ const zh = {
   'travel.photoLicenseNote':
     '以下实拍均来自 Unsplash，按 Unsplash License 免费商用（不强制署名，此处逐张署名）。',
   'travel.photoUnavailable': '实拍暂缺，稍后补上',
+
+  // 单位词唯一来源（2026-12-10「单位口径统一」）：中文界面一律 公里 / 米 / 公里/小时，
+  // 英文 km / m / km/h。页面里**不许再拼单位字面量**（verify-sport-integrity SI-19 守着）；
+  // 数字与单位之间固定一个半角空格，两端同一规则。
+  'unit.km': '公里',
+  'unit.m': '米',
+  'unit.kmh': '公里/小时',
 
   // 2026-12-10 运动定位精度（独立命名空间，避免改 sport.* 段落与文案任务冲突）
   'geo.accuracy': '±{m} 米',

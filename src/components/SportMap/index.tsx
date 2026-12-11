@@ -40,7 +40,7 @@ import {
   smoothTrackPoints
 } from '@/utils/sportGeo';
 import type { AccuracyBand, TrackPoint, TrackSegment } from '@/utils/sportGeo';
-import { MAP_H, MAP_W, TILE, layoutTrack, tilesFor, trackOverlaySvg } from './geo';
+import { MAP_H, MAP_W, TILE, layoutTrack, svgDataUrl, tilesFor, trackOverlaySvg } from './geo';
 import styles from './index.module.scss';
 
 /** 免 key 瓦片源。换源只改这一处（并同步 README 的署名与使用条款）。 */
@@ -62,28 +62,7 @@ export interface SportMapProps {
 }
 
 /** base64：小程序 `<image>` 对 URL 编码的 SVG 支持不稳，base64 两端都认。
- *  自己实现（不用 btoa）：小程序运行时没有 btoa，而 try/catch 到 URL 编码那条路
- *  在 weapp 上会渲染成空白 —— 宁可多十行，也不要在小程序端静默没有轨迹。
- *  SVG 内容全是 ASCII（数字/英文），逐字符编码不会踩多字节问题。 */
-const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-function base64Ascii(input: string): string {
-  let out = '';
-  for (let i = 0; i < input.length; i += 3) {
-    const c1 = input.charCodeAt(i);
-    const c2 = i + 1 < input.length ? input.charCodeAt(i + 1) : NaN;
-    const c3 = i + 2 < input.length ? input.charCodeAt(i + 2) : NaN;
-    const e1 = c1 >> 2;
-    const e2 = ((c1 & 3) << 4) | (Number.isNaN(c2) ? 0 : c2 >> 4);
-    const e3 = Number.isNaN(c2) ? 64 : ((c2 & 15) << 2) | (Number.isNaN(c3) ? 0 : c3 >> 6);
-    const e4 = Number.isNaN(c3) ? 64 : c3 & 63;
-    out += B64[e1] + B64[e2] + (e3 === 64 ? '=' : B64[e3]) + (e4 === 64 ? '=' : B64[e4]);
-  }
-  return out;
-}
-
-function svgDataUrl(svg: string): string {
-  return `data:image/svg+xml;base64,${base64Ascii(svg)}`;
-}
+ *  编码器在 geo.ts（纯函数，可被 verify-sport-map 单测）—— 这里只负责把 i18n 单位词喂进去。 */
 
 /** 类型只决定 CSS 里取哪一组**已有令牌**，不引入新的硬编码色值 */
 function typeClass(type: SportType): string {
@@ -200,10 +179,16 @@ export default function SportMap({ samples, type, recording, band, filterDrift =
       segments,
       coords,
       { line, start, end, halo },
-      { band: effectiveBand, recording }
+      {
+        band: effectiveBand,
+        recording,
+        // 比例尺单位词跟界面语言走（中文 公里/米，英文 km/m），不在这里判断语言
+        kmUnit: t('unit.km'),
+        mUnit: t('unit.m')
+      }
     );
     return svgDataUrl(svg);
-  }, [layout, segments, coords, effectiveBand, theme, resolved, recording]);
+  }, [layout, segments, coords, effectiveBand, theme, resolved, recording, t]);
 
   if (!layout) {
     return (
