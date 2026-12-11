@@ -214,7 +214,7 @@ copySxm();
 // 白名单同样是显式的 —— dist/ 是公开发布目录，多一个文件就多一份上线风险。
 const SITE_SRC = path.resolve(root, 'site');
 const SITE_OUT = path.join(dist, 'site');
-const SITE_FILES = ['index.html', 'site.css'];
+const SITE_FILES = ['index.html', 'site.css', 'favicon.ico', 'favicon.svg'];
 /** 官网配图（2026-10-28 用真实界面截图替换灰色占位）：只放 png，限 4 个文件防膨胀 */
 const SITE_SHOT_DIR = 'shots';
 
