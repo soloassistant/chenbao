@@ -988,6 +988,43 @@
   font-weight: 600;
 }
 
+/* ---------- 第二层入口（2026-12-10）：默认收起 ---------- */
+/* 首屏只留四项结论；曲线与穿衣依据收在这一行下面。
+   整行可点、44PX 命中区（与全站触控下限一致）；「展开/收起」+ 箭头同时给状态，
+   不靠颜色暗示（对比度门禁：小字仍走 secondary / primary-strong）。 */
+.weatherFold {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-sm;
+  min-height: 44PX;
+  margin-top: 2PX;
+  cursor: pointer;
+}
+
+.weatherFoldTitle {
+  min-width: 0;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+  @include text-ellipsis;
+}
+
+.weatherFoldAction {
+  flex-shrink: 0;
+  font-size: $font-size-xs;
+  color: $color-primary-strong;
+}
+
+.weatherFoldArrow {
+  margin-left: 4PX;
+  font-size: 10PX;
+}
+
+/* 展开体：曲线 + 穿衣依据。展开态的高度是用户主动打开的，不参与首屏高度约束 */
+.weatherMore {
+  margin-top: 2PX;
+}
+
 /* ---------- 穿衣 ---------- */
 .weatherDress {
   display: flex;
@@ -1015,13 +1052,20 @@
   color: $color-text-secondary;
 }
 
-/* 因果链：小一号、次要色 —— 它是「为什么」，不该比结论更响 */
+/* 因果链：小一号、次要色 —— 它是「为什么」，不该比结论更响。
+   2026-12-10 起它只在展开态出现，所以与上方曲线之间留一段呼吸位。 */
 .dressChain {
-  margin-top: 1PX;
+  margin-top: 10PX;
   font-size: 10PX;
   color: $color-text-secondary;
   line-height: 1.5;
   font-variant-numeric: tabular-nums;
+}
+
+/* 因果链的行首标签（穿衣依据）：与链路同色，只做归类，不再加一层字号 */
+.dressWhyLabel {
+  color: $color-text-secondary;
+  font-weight: 600;
 }
 
 .dressNote {
