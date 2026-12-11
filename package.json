@@ -138,6 +138,8 @@
     "verify:inbox-log-privacy": "node .tools/verify-inbox-log-privacy.mjs",
     "verify:memory-injection": "node .tools/verify-memory-injection.mjs",
     "verify:layout": "node .tools/verify-layout.mjs",
+    "brand:assets": "node .tools/build-brand-assets.mjs",
+    "brand:check": "node .tools/build-brand-assets.mjs --check",
     "verify:routes": "node .tools/verify-routes.mjs",
     "verify:theme-dark": "node .tools/verify-routes.mjs --theme=dark",
     "verify:inputs": "node .tools/verify-inputs.mjs",
@@ -255,3 +257,4 @@
   },
   "packageManager": "yarn@1.22.22+sha256.c17d3797fb9a9115bf375e31bfd30058cac6bc9c3b8807a3d8cb2094794b51ca"
 }
+

@@ -1,0 +1,17 @@
+// 由 .tools/build-brand-assets.mjs 生成，勿手改。
+// 源：src/assets/brand/mark-glyph.svg（与 mark.svg 同一套坐标，viewBox 96×96）。
+// 为什么是 mask 而不是 <img>/内联 <svg>：小程序 WXML 没有 SVG DOM，内联 svg 不渲染；
+// PNG 拿不到主题色。mask 只认 alpha，颜色交给 background-color（与 NavIcon 同一套做法）。
+.glyph {
+  width: 100%;
+  height: 100%;
+  background-color: #fff;
+  -webkit-mask-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA5NiA5NiIgd2lkdGg9Ijk2IiBoZWlnaHQ9Ijk2Ij4KICA8ZyBmaWxsPSIjRkZGRkZGIj4KICAgIDxwYXRoIGQ9Ik0yNyA1NGEyMSAyMSAwIDAgMSA0MiAweiIvPgogICAgPHJlY3QgeD0iMTAiIHk9IjU0IiB3aWR0aD0iNzYiIGhlaWdodD0iOSIvPgogICAgPHJlY3QgeD0iMjEiIHk9IjcxIiB3aWR0aD0iMzQiIGhlaWdodD0iNiIgcng9IjMiLz4KICAgIDxyZWN0IHg9IjIxIiB5PSI4MSIgd2lkdGg9IjIyIiBoZWlnaHQ9IjYiIHJ4PSIzIi8+CiAgICA8cmVjdCB4PSI0NSIgeT0iMTciIHdpZHRoPSI2IiBoZWlnaHQ9IjEyIiByeD0iMyIvPgogICAgPHJlY3QgeD0iMjMuNSIgeT0iMjMiIHdpZHRoPSI2IiBoZWlnaHQ9IjEyIiByeD0iMyIgdHJhbnNmb3JtPSJyb3RhdGUoLTQ1IDI2LjUgMjkpIi8+CiAgICA8cmVjdCB4PSI2Ni41IiB5PSIyMyIgd2lkdGg9IjYiIGhlaWdodD0iMTIiIHJ4PSIzIiB0cmFuc2Zvcm09InJvdGF0ZSg0NSA2OS41IDI5KSIvPgogIDwvZz4KPC9zdmc+Cg==");
+  mask-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA5NiA5NiIgd2lkdGg9Ijk2IiBoZWlnaHQ9Ijk2Ij4KICA8ZyBmaWxsPSIjRkZGRkZGIj4KICAgIDxwYXRoIGQ9Ik0yNyA1NGEyMSAyMSAwIDAgMSA0MiAweiIvPgogICAgPHJlY3QgeD0iMTAiIHk9IjU0IiB3aWR0aD0iNzYiIGhlaWdodD0iOSIvPgogICAgPHJlY3QgeD0iMjEiIHk9IjcxIiB3aWR0aD0iMzQiIGhlaWdodD0iNiIgcng9IjMiLz4KICAgIDxyZWN0IHg9IjIxIiB5PSI4MSIgd2lkdGg9IjIyIiBoZWlnaHQ9IjYiIHJ4PSIzIi8+CiAgICA8cmVjdCB4PSI0NSIgeT0iMTciIHdpZHRoPSI2IiBoZWlnaHQ9IjEyIiByeD0iMyIvPgogICAgPHJlY3QgeD0iMjMuNSIgeT0iMjMiIHdpZHRoPSI2IiBoZWlnaHQ9IjEyIiByeD0iMyIgdHJhbnNmb3JtPSJyb3RhdGUoLTQ1IDI2LjUgMjkpIi8+CiAgICA8cmVjdCB4PSI2Ni41IiB5PSIyMyIgd2lkdGg9IjYiIGhlaWdodD0iMTIiIHJ4PSIzIiB0cmFuc2Zvcm09InJvdGF0ZSg0NSA2OS41IDI5KSIvPgogIDwvZz4KPC9zdmc+Cg==");
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+}
