@@ -187,6 +187,21 @@ export function createQuestionBankRepo(
     importQuestions(incoming: Question[]): ImportOutcome {
       const doc = readDoc(storage);
       const prepared = incoming.map((q) => ({ ...q, stemHash: stemHash(q.stem) }));
+      /* 2026-12-11：**所有写入口用同一套领域校验**。
+       * add / update 都调 validateQuestion，唯独批量入口没有 —— 只要调用方绕过
+       * importQuestionBank 直接批量写（例如复用别处解析好的数组），学科 / 知识点 /
+       * 考试局就能整批写进闭集外，而且仓库层不会报错。
+       * 这里整批拒绝而不是逐条丢弃：与 add() 一致，绝不给非法行让路，
+       * 也避免「部分写入 + 调用方不知道哪几条没进」的静默缺口。 */
+      for (const q of prepared) {
+        const verdict = validateQuestion(q);
+        if (!verdict.ok) {
+          throw new QuestionBankError(
+            'questionBank.invalid',
+            `批量导入含非法题目（${q.id}）：${verdict.errors.map((e) => e.message).join('；')}`
+          );
+        }
+      }
       // id 撞车不覆盖：同一记录再次导入不是「新题」，也不能悄悄替换内容
       const seen = new Set(doc.questions.map((q) => q.id));
       const idClash: Question[] = [];

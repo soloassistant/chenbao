@@ -65,6 +65,9 @@ assert('每个已登记学科都有大纲闭集', Object.entries(SUBJECTS_BY_EXA
 assert('未登记学科 → subject.unknown', hasField(validateQuestion(q({ subject: '量子力学' })), 'subject', 'subject.unknown'));
 assert('非法 examSystem=gre → field=examSystem', hasField(validateQuestion(q({ examSystem: 'gre' })), 'examSystem', 'examSystem.invalid'));
 assert('level 与 examSystem 不自洽 → field=level', hasField(validateQuestion(q({ level: 'hl' })), 'level', 'level.mismatch'));
+assert('board 与 examSystem 不自洽 → field=board', hasField(validateQuestion(q({ board: 'cie' })), 'board', 'board.mismatch'));
+assert('IB 挂 aqa → field=board', hasField(validateQuestion(q({ examSystem: 'ib', board: 'aqa', subject: 'mathematics-aa', level: 'hl', langCode: 'en', knowledgeTags: ['algebra'] })), 'board', 'board.mismatch'));
+assert('board=other 在各体系放行（考试局待确认的逃生口）', validateQuestion(q({ board: 'other' })).ok === true);
 assert('IB 只允许 hl/sl → field=level', hasField(validateQuestion(q({ examSystem: 'ib', board: 'ibo', subject: 'mathematics-aa', level: 'na', langCode: 'en', knowledgeTags: ['algebra'] })), 'level', 'level.mismatch'));
 assert('IB + zh 只 warning 不 error', (() => {
   const r = validateQuestion(q({ examSystem: 'ib', board: 'ibo', subject: 'mathematics-aa', level: 'hl', langCode: 'zh', knowledgeTags: ['algebra'] }));

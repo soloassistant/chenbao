@@ -126,5 +126,24 @@ assert('修订后旧题干不再是重复（指纹已更新）', (() => {
   return out.added.length === 1 && out.duplicates.length === 0;
 })());
 
+// ── 批量入口同样过领域校验（2026-12-11）──────────────────────────────────
+assert('批量导入拒绝体系外学科且不落库', (() => {
+  const s = fakeStorage(); const r = repoOn(s);
+  const threw = throwsCode(() => r.importQuestions([mk({ id: 'qb_bad00000001', subject: '量子力学' })]), 'questionBank.invalid');
+  return threw && r.list().length === 0 && s.raw('questionBank') === undefined;
+})());
+assert('批量导入拒绝大纲外知识点', throwsCode(
+  () => repoOn(fakeStorage()).importQuestions([mk({ knowledgeTags: ['量子力学'] })]), 'questionBank.invalid'));
+assert('批量导入拒绝跨体系考试局（gaokao + cie）', throwsCode(
+  () => repoOn(fakeStorage()).importQuestions([mk({ board: 'cie' })]), 'questionBank.invalid'));
+assert('整批混一条非法 → 一条都不写（不半写）', (() => {
+  const s = fakeStorage(); const r = repoOn(s);
+  const threw = throwsCode(() => r.importQuestions([
+    mk({ id: 'qb_ok000000001', stem: '合法的第一道题干。' }),
+    mk({ id: 'qb_ok000000002', stem: '合法的第二道题干。', board: 'cie' })
+  ]), 'questionBank.invalid');
+  return threw && r.list().length === 0;
+})());
+
 console.log(`\n结果: ${pass} passed, ${fail} failed`);
 if (fail) process.exitCode = 1;

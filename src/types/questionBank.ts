@@ -27,6 +27,21 @@ export const LEVELS_BY_EXAM: Record<ExamSystem, readonly Level[]> = {
   ap: ['na'], ib: ['hl', 'sl'], other: LEVELS
 };
 
+/**
+ * 每个体系允许的考试局。board 是体系内的子域，**跨体系组合没有意义**：
+ * 高考题不可能由 CAIE 出，IB 题也不可能是 aqa 卷。`other` 在各体系都放行，
+ * 作为「已知体系但考试局待确认」的逃生口（不然录一道题就得先改枚举）。
+ */
+export const BOARDS_BY_EXAM: Record<ExamSystem, readonly Board[]> = {
+  gaokao: ['china_moe', 'other'],
+  zhongkao: ['china_moe', 'other'],
+  igcse: ['cie', 'edexcel', 'aqa', 'ocr', 'other'],
+  alevel: ['cie', 'edexcel', 'aqa', 'ocr', 'other'],
+  ap: ['collegeboard', 'other'],
+  ib: ['ibo', 'other'],
+  other: BOARDS
+};
+
 /** subject 常量表：每个体系先只登记最小可用学科，避免任意字符串。 */
 export const SUBJECTS_BY_EXAM: Record<ExamSystem, readonly string[]> = {
   gaokao: ['数学', '物理', '化学', '生物', '英语', '语文', '历史', '思想政治', '地理'],

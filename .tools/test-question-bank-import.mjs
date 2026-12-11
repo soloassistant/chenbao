@@ -65,6 +65,8 @@ const cases = [
   ['知识点为空', { knowledgeTags: [] }, 'knowledgeTags.empty', 'knowledgeTags', 'semantic'],
   ['知识点越界', { knowledgeTags: ['牛顿力学'] }, 'knowledgeTags.unknown', 'knowledgeTags', 'semantic'],
   ['学科不在体系', { subject: 'physics' }, 'subject.unknown', 'subject', 'semantic'],
+  // 2026-12-11：board 是体系内子域，高考题挂 cie 属于「跨体系」而不是「枚举不认识」
+  ['考试局跨体系', { board: 'cie' }, 'board.mismatch', 'board', 'semantic'],
   ['层级不自洽', { examSystem: 'ib', board: 'ibo', subject: 'mathematics-aa', level: 'na', langCode: 'en', knowledgeTags: ['algebra'] }, 'level.mismatch', 'level', 'semantic'],
   ['年份越界', { year: 1800 }, 'year.invalid', 'year', 'semantic'],
   ['填空题带选项', { type: 'fill', options: [{ key: 'A', text: '4' }], answerKey: ['4'] }, 'options.notApplicable', 'options', 'semantic']
