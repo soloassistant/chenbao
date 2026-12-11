@@ -29,6 +29,7 @@ import type { CollectionItem, HistoryEntry, HotspotNews } from '@/types';
 import { useT, useLanguageStore } from '@/store/language';
 import { useVirtualNewsList } from '@/hooks/useVirtualNewsList';
 import { readPrefs } from '@/utils/prefs';
+import { isAbroadDevice } from '@/utils/region';
 import { getPersonalization, setPersonalization } from '@/utils/permission';
 import { categoryOf, categoryLabel } from '@/utils/categoryLabel';
 import {
@@ -100,11 +101,26 @@ const isWeapp = process.env.TARO_ENV === 'weapp';
 /** 竞品分析 X11：未成年人模式屏蔽的话题关键词（命中任一 tag 即过滤） */
 const MINOR_BLOCK_KEYWORDS = ['财经', '股票', '投资', '社会'];
 
-/** 实时热榜板块的展示优先级（2026-12-09）。
+/** 实时热榜板块的展示优先级（2026-12-09；2026-12-10 补三个国内源）。
  *  为什么不按服务端顺序：boards-core 的 ROUTES 顺序是**取数实现的顺序**（垂类榜在前），
  *  而用户点开「今日热点」要的是综合热搜 —— 主源（百度热搜）必须排在第一个，
- *  备源（知乎/头条）紧随，垂类榜（开源/科学/数码/影视）排后面。 */
-const HOT_BOARD_PRIORITY = ['baidu', 'zhihu', 'toutiao', 'bilibili', 'github', 'hellogithub', 'guokr', 'dgtle', 'douban-movie'];
+ *  备源（知乎/头条/腾讯/澎湃）紧随，垂类榜（开源/科学/数码/影视）排后面。
+ *  ★ 国外组不在这张表里：它由 group='world' 单独成组、只在境外渲染，
+ *    混进同一个排序就会在国内的正常顺序里"占位"（哪怕不渲染，排序与索引也会漂）。 */
+const HOT_BOARD_PRIORITY = [
+  'baidu',
+  'zhihu',
+  'toutiao',
+  'qq-news',
+  'thepaper',
+  'bilibili',
+  'juejin',
+  'github',
+  'hellogithub',
+  'guokr',
+  'dgtle',
+  'douban-movie'
+];
 
 /** 热度数值的显示形态：7904494 → 790万；知乎的「1782 万热度」这种已经是人话，原样用。
  *  不做千分位：热榜一列宽度有限，数字越短越不挤掉标题。 */
@@ -243,6 +259,12 @@ function LibraryPage() {
   const [boardsFailed, setBoardsFailed] = useState(false);
   /** 当前选中的热榜板块。默认主源（百度热搜）；用户点了别的就一直停在那儿。 */
   const [boardTab, setBoardTab] = useState<string>('');
+  /** 国外组（2026-12-10）：独立选中态 —— 两组各有各的选项卡，互不干扰。
+   *  只在 abroad=true 时渲染，所以国内用户看不到这一组，也看不到这些 tab。 */
+  const [worldTab, setWorldTab] = useState<string>('');
+  /** 设备是否在境外：只认设备时区（utils/region.ts），取不到/异常一律按国内。
+   *  这是**展示开关**，不影响抓取 —— 国外源照样由服务端抓、照样进快照。 */
+  const [abroad, setAbroad] = useState<boolean>(() => isAbroadDevice());
   const [hotspotRefreshing, setHotspotRefreshing] = useState(false);
   /** 刷新结果留痕（2026-11-27）：toast ~2 秒就没了，用户眼里"点了没反应" ⇒
    *  结果另存一份常驻在页面上，直到下一次刷新。kind: updated / same / fail */
@@ -675,6 +697,9 @@ function LibraryPage() {
     // 最近浏览不受新鲜窗口限制：本页自己写的记录（点击资讯卡）与外部入口的展开标记都要即时反映
     refreshRecent();
     consumeOpenHistoryFlag();
+    // 时区可能变了（人真的飞了/改了系统时区）：每次回到本页重判一次。
+    // setState 传同一个布尔值时 React 会 bail out，不会引发无意义重渲染。
+    setAbroad(isAbroadDevice());
     // 60s 新鲜窗口：页面没卸载时数据仍在，每次切回都重拉只会闪骨架 + 白耗一次热点请求。
     // 首次进入 lastLoadedAt=0，必然加载；失败不更新时间，下次切回会重试。
     if (Date.now() - lastLoadedAt.current < LOAD_FRESH_MS) return;
@@ -1456,24 +1481,39 @@ function LibraryPage() {
     `${searchMode ? 's' : 'n'}|${searchMode ? keyword : activeNewsTag}|${activeNewsList.length}|${activeNewsList[0]?.id || ''}`
   );
 
-  /** 热榜板块：只留**有条目**的（抓取失败且没有上次成功的板块不占位），按展示优先级排。 */
+  /** 热榜板块：只留**有条目**的（抓取失败且没有上次成功的板块不占位），按展示优先级排。
+   *  2026-12-10：国外组（group='world'）单独拎出来 —— 不与国内榜混排，且只在境外展示。 */
   const rankBoards = useMemo(() => {
     if (!hotBoards) return [];
     const order = (id: string) => {
       const i = HOT_BOARD_PRIORITY.indexOf(id);
       return i < 0 ? HOT_BOARD_PRIORITY.length : i;
     };
-    return hotBoards.boards.filter((b) => b.items.length > 0).sort((a, b) => order(a.id) - order(b.id));
+    return hotBoards.boards
+      .filter((b) => b.items.length > 0 && b.group !== 'world')
+      .sort((a, b) => order(a.id) - order(b.id));
   }, [hotBoards]);
+  /** 国外组：**只有境外才取**（不是「取了不渲染」—— 不渲染就不该进这层计算）。
+   *  旧快照没有 group 键 ⇒ 这一组天然为空，不会凭空多出一块。 */
+  const worldBoards = useMemo(() => {
+    if (!hotBoards || !abroad) return [];
+    return hotBoards.boards.filter((b) => b.items.length > 0 && b.group === 'world');
+  }, [hotBoards, abroad]);
   /** 热榜降级（2026-12-10）：请求失败，或云函数回来了却一个可用板块都没有（源站全挂）。
-   *  两者对用户是同一件事 —— 此刻没有实时榜，必须说出来，不许整块静默消失。 */
-  const boardsDegraded = boardsFailed || (!!hotBoards && rankBoards.length === 0);
+   *  2026-12-10（国外组）：境外设备上「国内榜全挂但国际榜还在」不算整块降级 ——
+   *  这时该照实显示国际榜，而不是盖一条「这次没拿到」。 */
+  const boardsDegraded =
+    boardsFailed || (!!hotBoards && rankBoards.length === 0 && worldBoards.length === 0);
   /** 选中的板块：用户点过就用它，否则主源；点过的板块这次没数据就自动回落到第一个可用的。 */
   const activeBoard = rankBoards.find((b) => b.id === boardTab) || rankBoards[0] || null;
+  const activeWorldBoard = worldBoards.find((b) => b.id === worldTab) || worldBoards[0] || null;
   /** 「数据截至」用的时间：取**当前板块自己的** fetchedAt（不是整包 updatedAt）——
    *  百度 22:10 抓到、知乎 21:30 抓到，两个板块的截至时间本来就不同，混用就是给用户假时间。 */
   const boardAsOf = activeBoard?.fetchedAt
     ? formatDate(activeBoard.fetchedAt, true)
+    : t('library.dataUpdatedUnknown');
+  const worldAsOf = activeWorldBoard?.fetchedAt
+    ? formatDate(activeWorldBoard.fetchedAt, true)
     : t('library.dataUpdatedUnknown');
 
   return (
@@ -1581,6 +1621,52 @@ function LibraryPage() {
               ) : (
                 <Text className={styles.rankStale}>{t('library.rankUnavailable')}</Text>
               )}
+            </View>
+          ) : null}
+
+          {/* 国外组（2026-12-10）：只有设备时区判定为境外才渲染 —— 国内默认整块不存在。
+              复用同一套 rankCard/rankTabs/rankRow 版式（不改版式结构），只多一个分组标题
+              「国际热点 / World」。服务端照样抓：这里只是显示开关，藏起来不代表没数据。
+              条目的时间用 publishedAt（RSS/HN 自带的发布时间），取不到才退回热度列。 */}
+          {!searchMode && activeWorldBoard ? (
+            <View className={styles.rankCard}>
+              <View className={styles.rankHead}>
+                <Text className={styles.rankTitle}>{t('library.rankWorldTitle')}</Text>
+                <Text className={styles.rankAsOf}>
+                  {t('library.rankAsOf').replace('{t}', worldAsOf)}
+                </Text>
+              </View>
+              <ScrollView scrollX className={styles.rankTabs}>
+                {worldBoards.map((b) => (
+                  <Text
+                    key={b.id}
+                    className={classnames(styles.rankTab, b.id === activeWorldBoard.id && styles.rankTabActive)}
+                    onClick={() => setWorldTab(b.id)}
+                  >
+                    {b.label}
+                  </Text>
+                ))}
+              </ScrollView>
+              <View className={styles.rankList}>
+                {activeWorldBoard.items.map((it) => (
+                  <View
+                    key={`${activeWorldBoard.id}-${it.rank}`}
+                    className={styles.rankRow}
+                    onClick={() => handleOpenBoardItem(it.url)}
+                  >
+                    <Text className={classnames(styles.rankNo, it.rank <= 3 && styles.rankNoTop)}>{it.rank}</Text>
+                    <Text className={styles.rankName}>{it.title}</Text>
+                    {it.publishedAt ? (
+                      <Text className={styles.rankHot}>{fromNow(it.publishedAt)}</Text>
+                    ) : it.hot ? (
+                      <Text className={styles.rankHot}>{hotText(it.hot)}</Text>
+                    ) : null}
+                  </View>
+                ))}
+              </View>
+              {boardsFailed || activeWorldBoard.stale ? (
+                <Text className={styles.rankStale}>{t('library.rankStale')}</Text>
+              ) : null}
             </View>
           ) : null}
 

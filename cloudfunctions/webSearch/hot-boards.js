@@ -25,6 +25,20 @@ const DEFAULT_LIMIT = 10;
 
 const ACCEPT_JSON = 'application/json, text/plain, */*';
 const ACCEPT_HTML = 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8';
+/** RSS 2.0 的 Accept。三个国外源里 TechCrunch / NPR 走 RSS：
+ *  只给 JSON 的 Accept 会被部分 CDN 判成「不认的内容类型」直接 406/空体。 */
+const ACCEPT_XML = 'application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.8';
+
+/** 板块分组：**只在境外展示**的一组（2026-12-10）。
+ *
+ *  ★ 分组只影响**展示**，不影响抓取：这三个源照样由服务端定时抓取、照样进快照/缓存，
+ *    失败照样按板块降级。前端按设备时区决定要不要渲染这一组（见 src/utils/region.ts），
+ *    国内默认不显示，人到境外才出现 —— 这样国内用户不会在中文榜里突然看到一排外文标题，
+ *    而国外用户可以拿到同一份快照里的国际榜。
+ *
+ *  ★ 为什么必须「服务端抓、客户端只做显示开关」：H5 是静态快照 + 小程序走云函数，
+ *    两端都不直连源站（CORS 与一致性），所以「境外才显示」不能靠客户端直接去抓。 */
+const GROUP_WORLD = 'world';
 
 /** 文本归一：解码常见实体 → 剥标签 → 折叠空白 → trim。
  *  这不是洁癖：数字尾巴的 title 实测带回车换行前缀（"\r\n智美新境，越级而来。智能…"），
@@ -36,6 +50,18 @@ function wash(s) {
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
+    // 2026-12-10：RSS 源（NPR 实测）用 &apos; 表示撇号，不补这一条标题里就会带字面量
+    .replace(/&apos;/g, "'")
+    // 数字实体：TechCrunch 的 RSS 实测有 &#8217;（右单引号）。
+    // 不还原就会把「原文标题」变成一串 &#8217;，等于篡改了标题原文。
+    .replace(/&#(\d{2,6});/g, (m, d) => {
+      const n = Number(d);
+      return n > 0 && n < 0x110000 ? String.fromCodePoint(n) : m;
+    })
+    .replace(/&#x([0-9a-f]{2,6});/gi, (m, h) => {
+      const n = parseInt(h, 16);
+      return n > 0 && n < 0x110000 ? String.fromCodePoint(n) : m;
+    })
     .replace(/&amp;/g, '&')
     .replace(/<[^>]*>/g, ' ')
     .replace(/\s+/g, ' ')
@@ -268,8 +294,162 @@ function parseDouban(text) {
 }
 
 // ---------------------------------------------------------------------------
-// 板块注册表 —— **唯一事实源**
+// 2026-12-10 新增的六个源（国内 3 + 国外 3）
 //
+// 每个源一个独立解析函数，原因不是洁癖：上游结构各不一样（右侧栏 JSON / 榜单 JSON /
+// 文章榜 JSON / Algolia 检索 JSON / RSS 2.0），而且**一个源改坏不许影响别的源** ——
+// 单源解析抛错在 fetchBoardRaw 里只会记成该板块的 reason，其他板块照跑。
+//
+// 所有新源都在 2026-12-10 用**不带 cookie、不带 key 的裸请求**实测过（两台口径见
+// .tools/fixtures/hot-boards/meta.json 的 fetchedAt / http / 首两条标题），
+// 没拿到 200 + 可解析条目的候选一律没进这张表（被拒清单见任务报告）。
+// ---------------------------------------------------------------------------
+
+/** 澎湃热榜：右侧栏 JSON 的 data.hotNews[]（实测 20 条）。
+ *  链接优先用上游 link（外链时非空），否则用 contId 拼规范页。
+ *  hot 取 **interactionNum（互动数）**：澎湃没有单一「热度」字段，praiseTimes 是点赞数，
+ *  拿点赞冒充热度就会比别的榜低一个量级 —— 这里只用互动数，且 0 视作无热度。
+ *  pubTime 是「14小时前」这种相对串，**不转绝对时间**（转了就是伪造），故不带 publishedAt。 */
+function parseThepaper(text) {
+  const d = JSON.parse(text);
+  const arr = Array.isArray(d && d.data && d.data.hotNews) ? d.data.hotNews : [];
+  return arr.map((it) => {
+    const id = it && it.contId != null ? String(it.contId) : '';
+    const link = it && typeof it.link === 'string' ? it.link : '';
+    const url = /^https?:\/\//.test(link) ? link : id ? 'https://www.thepaper.cn/newsDetail_forward_' + id : '';
+    const hot = Number(it && it.interactionNum);
+    return {
+      title: it && it.name,
+      url,
+      mobileUrl: url,
+      hot: Number.isFinite(hot) && hot > 0 ? String(hot) : '',
+      desc: (it && it.nodeInfo && it.nodeInfo.name) || ''
+    };
+  });
+}
+
+/** 腾讯新闻热榜：idlist[0].newslist[]（实测 51 条，接口自称每 10 分钟更新）。
+ *
+ *  ★ 首条是**没有链接的说明项**（"腾讯新闻用户最关注的热点，每10分钟更新一次"），
+ *    必须跳过：否则榜首位是一条永远打不开的提示，且会挤掉真正的第 10 名。
+ *  ★ hot 留空：该接口只有 comments（评论数），不是热度，不硬凑。
+ *  publishedAt 用 **timestamp（unix 秒）**，不用 time 字符串 —— "2026-12-10 20:48:57"
+ *  不带时区，在云函数（UTC）与浏览器（+08）里 Date.parse 会差 8 小时。 */
+function parseQqNews(text) {
+  const d = JSON.parse(text);
+  const groups = Array.isArray(d && d.idlist) ? d.idlist : [];
+  const out = [];
+  for (const g of groups) {
+    const list = Array.isArray(g && g.newslist) ? g.newslist : [];
+    for (const it of list) {
+      const url = (it && (it.url || it.surl || it.short_url)) || '';
+      if (!it || !url) continue; // 说明项 / 残缺项
+      const sec = Number(it.timestamp);
+      const publishedAt = Number.isFinite(sec) && sec > 0 ? new Date(sec * 1000).toISOString() : '';
+      out.push({
+        title: it.title || it.longtitle,
+        url,
+        mobileUrl: url,
+        hot: '',
+        desc: it.chlname || it.source || '',
+        publishedAt
+      });
+    }
+  }
+  return out;
+}
+
+/** 掘金热榜：data[].content + content_counter.hot_rank（掘金自己的热度分）。
+ *  链接用 content_id 拼 https://juejin.cn/post/<id>（接口不返回可点链接）。
+ *  接口不返回发布时间（ctime 实测为 0），故不带 publishedAt。 */
+function parseJuejin(text) {
+  const d = JSON.parse(text);
+  const arr = Array.isArray(d && d.data) ? d.data : [];
+  return arr.map((it) => {
+    const c = (it && it.content) || {};
+    const id = c.content_id != null ? String(c.content_id) : '';
+    const url = id ? 'https://juejin.cn/post/' + id : '';
+    const rank = Number(it && it.content_counter && it.content_counter.hot_rank);
+    return {
+      title: c.title,
+      url,
+      mobileUrl: url,
+      hot: Number.isFinite(rank) && rank > 0 ? String(rank) : '',
+      desc: (it && it.author && it.author.name) || ''
+    };
+  });
+}
+
+/** RSS 2.0 的条目抽取（TechCrunch / NPR 共用）—— **不是第二份实现**：
+ *  两个源的上游都是标准 RSS 2.0（<item><title><link><pubDate>），差异只在源名，
+ *  所以由各自的解析函数传入源名，条目抽取只有这一份。
+ *
+ *  为什么不用 xml2js / cheerio：本文件「不 require 任何外部模块」是硬约束（云函数打包与
+ *  H5/CI 两端共用），而 RSS 是机器生成的规整结构，定长窗口正则足够。
+ *  抽不到就返回 []，由 fetchBoardRaw 记 empty-parse —— 解析器不抛「看不懂」。 */
+function parseRssItems(text, sourceName) {
+  const chunks = String(text).split(/<item[\s>]/).slice(1);
+  const out = [];
+  for (const chunk of chunks) {
+    const seg = chunk.slice(0, 4000); // 条目内定长窗口，避免跨条目误抓
+    const t = seg.match(/<title[^>]*>([\s\S]*?)<\/title>/);
+    const l = seg.match(/<link[^>]*>([\s\S]*?)<\/link>/);
+    const p = seg.match(/<pubDate[^>]*>([\s\S]*?)<\/pubDate>/);
+    const title = t ? wash(t[1].replace(/^<!\[CDATA\[/, '').replace(/\]\]>$/, '')) : '';
+    const url = l ? wash(l[1].replace(/^<!\[CDATA\[/, '').replace(/\]\]>$/, '')) : '';
+    const ts = p ? Date.parse(wash(p[1])) : NaN;
+    out.push({
+      title,
+      url,
+      mobileUrl: url,
+      hot: '',
+      desc: sourceName,
+      publishedAt: Number.isFinite(ts) ? new Date(ts).toISOString() : ''
+    });
+  }
+  return out;
+}
+
+/** TechCrunch（科技媒体）：标准 RSS 2.0。hot 留空 —— RSS 里没有热度，只有发布时间。 */
+function parseTechCrunch(text) {
+  return parseRssItems(text, 'TechCrunch');
+}
+
+/** NPR（美国公共广播，综合新闻）：标准 RSS 2.0，字段与 TechCrunch 同构。 */
+function parseNpr(text) {
+  return parseRssItems(text, 'NPR');
+}
+
+/** Hacker News 首页（Algolia 的 front_page 快照，一次请求拿全）。
+ *
+ *  ★ 为什么不走官方 firebase（hacker-news.firebaseio.com/v0/topstories.json）：
+ *    它只返回 500 个 id，取 10 条要 1+10 次请求 —— 对定时快照是 11 倍放大。
+ *  ★ 为什么不走 news.ycombinator.com：2026-12-10 从国内实测 **8s 超时**（被墙），
+ *    firebase / Algolia 两个接口反而 200（见 fixtures meta 的实测记录）。
+ *  hot 用 points（HN 分数，本身就是热度）；publishedAt 用 created_at。 */
+function parseHackerNews(text) {
+  const d = JSON.parse(text);
+  const arr = Array.isArray(d && d.hits) ? d.hits : [];
+  return arr.map((it) => {
+    const id = it && it.objectID != null ? String(it.objectID) : '';
+    const ext = it && typeof it.url === 'string' ? it.url : '';
+    // 纯文本帖（Ask HN 等）没有外链，落到 HN 讨论页
+    const url = ext || (id ? 'https://news.ycombinator.com/item?id=' + id : '');
+    const points = Number(it && it.points);
+    const ts = it && it.created_at ? Date.parse(it.created_at) : NaN;
+    return {
+      title: it && (it.title || it.story_title),
+      url,
+      mobileUrl: url,
+      hot: Number.isFinite(points) && points > 0 ? String(points) : '',
+      desc: it && it.author ? 'by ' + it.author : '',
+      publishedAt: Number.isFinite(ts) ? new Date(ts).toISOString() : ''
+    };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 板块注册表 —— **唯一事实源**
 // BOARD_DEFS 是唯一的板块注册表（.tools/boards-core.js 只从它派生 {id,label,tag}）
 // 免得「公开清单」与「真实注册表」各自维护而发散（这仓库已经为此吃过两次亏）。
 //
@@ -361,6 +541,69 @@ const BOARD_DEFS = [
     accept: ACCEPT_HTML,
     kind: 'html',
     parse: parseDouban
+  },
+  // ── 2026-12-10 新增 · 国内榜 ───────────────────────────────────────────────
+  // 三家都是「有排序的热榜」，不是文章流；均实测 200 且可解析（见 fixtures/meta.json）。
+  {
+    id: 'thepaper',
+    label: '澎湃热榜',
+    tag: '', // 综合榜
+    url: 'https://cache.thepaper.cn/contentapi/wwwIndex/rightSidebar',
+    accept: ACCEPT_JSON,
+    kind: 'json',
+    parse: parseThepaper
+  },
+  {
+    id: 'qq-news',
+    label: '腾讯新闻热榜',
+    tag: '', // 综合榜
+    url: 'https://r.inews.qq.com/gw/event/hot_ranking_list?page_size=50',
+    accept: ACCEPT_JSON,
+    kind: 'json',
+    parse: parseQqNews
+  },
+  {
+    id: 'juejin',
+    label: '掘金热榜',
+    tag: '', // 综合榜（开发者内容，但排序是站内综合热度）
+    url: 'https://api.juejin.cn/content_api/v1/content/article_rank?category_id=1&type=hot',
+    accept: ACCEPT_JSON,
+    kind: 'json',
+    parse: parseJuejin
+  },
+  // ── 2026-12-10 新增 · 国外榜（group=world ⇒ 只在境外展示） ─────────────────
+  // 抓取位置**仍是服务端**（H5 烘焙快照 / 小程序云函数），客户端只决定渲不渲染。
+  // 三家都是「在国内实测 200 的国外源」：被墙的 BBC / Reuters / Guardian / Google Trends
+  // 等一律没进表 —— 服务端在国内云，接一个永远超时的源等于给页面加一条永远红的降级。
+  {
+    id: 'hackernews',
+    label: 'Hacker News',
+    tag: '',
+    group: GROUP_WORLD,
+    url: 'https://hn.algolia.com/api/v1/search?tags=front_page',
+    accept: ACCEPT_JSON,
+    kind: 'json',
+    parse: parseHackerNews
+  },
+  {
+    id: 'techcrunch',
+    label: 'TechCrunch',
+    tag: '',
+    group: GROUP_WORLD,
+    url: 'https://techcrunch.com/feed/',
+    accept: ACCEPT_XML,
+    kind: 'xml',
+    parse: parseTechCrunch
+  },
+  {
+    id: 'npr',
+    label: 'NPR',
+    tag: '',
+    group: GROUP_WORLD,
+    url: 'https://feeds.npr.org/1001/rss.xml',
+    accept: ACCEPT_XML,
+    kind: 'xml',
+    parse: parseNpr
   }
 ];
 
@@ -474,10 +717,11 @@ async function fetchBoards(opts) {
   const skip = new Set(Array.isArray(o.skipIds) ? o.skipIds : []);
   const results = await Promise.all(
     defs.map(async (def) => {
-      if (skip.has(def.id)) return { id: def.id, label: def.label, tag: def.tag, ok: false, reason: 'backoff', ms: 0, list: [] };
+      const group = def.group || '';
+      if (skip.has(def.id)) return { id: def.id, label: def.label, tag: def.tag, group, ok: false, reason: 'backoff', ms: 0, list: [] };
       const url = (o.urlOverride && o.urlOverride[def.id]) || undefined;
       const r = await fetchBoardRaw(def, { fetchText: o.fetchText, limitPerBoard: o.limitPerBoard, timeoutMs: o.timeoutMs, url });
-      return { id: def.id, label: def.label, tag: def.tag, ok: r.list.length > 0, reason: r.reason, ms: r.ms, list: r.list };
+      return { id: def.id, label: def.label, tag: def.tag, group, ok: r.list.length > 0, reason: r.reason, ms: r.ms, list: r.list };
     })
   );
   return { boards: results };
@@ -517,11 +761,13 @@ function mergeBoards(prevBoards, results, nowIso) {
     const prevStreak =
       prevB && Number.isFinite(Number(prevB.failStreak)) ? Number(prevB.failStreak) : 0;
     const fresh = b.ok && Array.isArray(b.list) && b.list.length > 0;
+    const group = b.group || (prevB && prevB.group) || '';
     let entry;
     if (fresh) {
       entry = {
         id: b.id,
         label: b.label,
+        ...(group ? { group } : {}),
         ok: true,
         reason: '',
         stale: false,
@@ -532,7 +778,10 @@ function mergeBoards(prevBoards, results, nowIso) {
           rank: i + 1,
           title: it.title,
           hot: it.hot || '',
-          url: it.mobileUrl || it.url || ''
+          url: it.mobileUrl || it.url || '',
+          // 发布时间（2026-12-10）：国外 RSS / HN 条目自带，供页面标「时间」。
+          // 国内旧板块没有这个字段 ⇒ 键不存在，形状与旧快照一致。
+          ...(it.publishedAt ? { publishedAt: it.publishedAt } : {})
         }))
       };
     } else {
@@ -541,6 +790,7 @@ function mergeBoards(prevBoards, results, nowIso) {
       entry = {
         id: b.id,
         label: b.label,
+        ...(group ? { group } : {}),
         ok: false,
         reason: b.reason || 'unknown',
         stale: prevItems.length > 0,

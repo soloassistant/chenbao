@@ -993,6 +993,8 @@ export const en: Record<LangKey, string> = {
   'library.rankAsOf': 'as of {t}',
   'library.rankStale': 'Live source unavailable · showing the last successful fetch',
   'library.rankUnavailable': 'Live hot lists unavailable this time · try again later',
+  // 国外组的分组标题，与 zh 的「国际热点」同键（2026-12-10）
+  'library.rankWorldTitle': 'World',
 
   'library.searchGo': 'Search',
   'library.searchOnlineTitle': 'Web search',

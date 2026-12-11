@@ -145,6 +145,7 @@
     "verify:boot-skeleton": "node .tools/verify-boot-skeleton.mjs",
     "verify:boot-path": "node .tools/verify-boot-path.mjs",
     "verify:live-bridge": "node .tools/verify-live-bridge.mjs",
+    "verify:hot-boards": "node .tools/verify-hot-boards.mjs",
     "verify:h5-coverage": "node .tools/verify-h5-coverage.mjs",
     "verify:db-contract": "node .tools/verify-db-contract.mjs",
     "verify:db-live": "node .tools/verify-db-contract.mjs --live",

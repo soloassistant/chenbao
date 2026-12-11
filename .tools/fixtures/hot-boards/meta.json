@@ -1,0 +1,174 @@
+{
+  "at": "2026-12-10T22:50:24.577Z",
+  "note": "真实响应样本（2026-12-10 上海/中国移动 裸请求）；qq-news 为节省体积截取前 6 条",
+  "sources": [
+    {
+      "id": "thepaper",
+      "label": "澎湃热榜",
+      "group": "cn",
+      "url": "https://cache.thepaper.cn/contentapi/wwwIndex/rightSidebar",
+      "fixture": ".tools/fixtures/hot-boards/thepaper.json",
+      "fetchedAt": "2026-12-10T14:10:58.770Z",
+      "http": 200,
+      "ms": 319,
+      "originalBytes": 101247,
+      "fixtureBytes": 101247,
+      "trimmed": false,
+      "first2": [
+        {
+          "title": "美联储如期加息25个基点，点阵图预计明年或再加息两次（附声明全文）",
+          "url": "https://www.thepaper.cn/newsDetail_forward_34661854",
+          "hot": "43",
+          "publishedAt": ""
+        },
+        {
+          "title": "大学应有的模样｜二十年前的大学，不必怀旧",
+          "url": "https://www.thepaper.cn/newsDetail_forward_34510335",
+          "hot": "53",
+          "publishedAt": ""
+        }
+      ],
+      "parsedCountAt10": 10
+    },
+    {
+      "id": "qq-news",
+      "label": "腾讯新闻热榜",
+      "group": "cn",
+      "url": "https://r.inews.qq.com/gw/event/hot_ranking_list?page_size=50",
+      "fixture": ".tools/fixtures/hot-boards/qq-news.json",
+      "fetchedAt": "2026-12-10T14:10:59.372Z",
+      "http": 200,
+      "ms": 343,
+      "originalBytes": 473734,
+      "fixtureBytes": 41731,
+      "trimmed": "keep 6 of idlist[0].newslist",
+      "first2": [
+        {
+          "title": "中央经济工作会议在北京举行 习近平发表重要讲话",
+          "url": "https://news.cctv.com/2026/12/10/ARTISX3IQ3xbVU5WVk7dobhD261210.shtml",
+          "hot": "",
+          "publishedAt": "2026-12-10T12:48:57.000Z"
+        },
+        {
+          "title": "中央经济工作会议，极简版要点来了",
+          "url": "https://view.inews.qq.com/a/20261210A0DUSR00",
+          "hot": "",
+          "publishedAt": "2026-12-10T11:40:38.000Z"
+        }
+      ],
+      "parsedCountAt10": 5
+    },
+    {
+      "id": "juejin",
+      "label": "掘金热榜",
+      "group": "cn",
+      "url": "https://api.juejin.cn/content_api/v1/content/article_rank?category_id=1&type=hot",
+      "fixture": ".tools/fixtures/hot-boards/juejin.json",
+      "fetchedAt": "2026-12-10T14:11:00.221Z",
+      "http": 200,
+      "ms": 116,
+      "originalBytes": 40909,
+      "fixtureBytes": 40909,
+      "trimmed": false,
+      "first2": [
+        {
+          "title": "前端html转pdf分页问题终极解决方案，已开源",
+          "url": "https://juejin.cn/post/7716747988887453747",
+          "hot": "1485",
+          "publishedAt": ""
+        },
+        {
+          "title": "🎯 Prompt 里明明写了 “只输出 JSON” 为什么大模型还是总翻车？",
+          "url": "https://juejin.cn/post/7716471871487901711",
+          "hot": "423",
+          "publishedAt": ""
+        }
+      ],
+      "parsedCountAt10": 10
+    },
+    {
+      "id": "hackernews",
+      "label": "Hacker News",
+      "group": "world",
+      "url": "https://hn.algolia.com/api/v1/search?tags=front_page",
+      "fixture": ".tools/fixtures/hot-boards/hackernews.json",
+      "fetchedAt": "2026-12-10T14:11:00.554Z",
+      "http": 200,
+      "ms": 768,
+      "originalBytes": 21328,
+      "fixtureBytes": 21328,
+      "trimmed": false,
+      "first2": [
+        {
+          "title": "The internet needs new locks. Don't let NSA pick them",
+          "url": "https://soghoian.net/blog/internet-needs-new-locks/",
+          "hot": "1193",
+          "publishedAt": "2026-12-09T18:16:47.000Z"
+        },
+        {
+          "title": "GitHub Sponsors took a $1k fee on a $1k donation",
+          "url": "https://hyperknot.com/blog/github-sponsors-fee-bug/",
+          "hot": "886",
+          "publishedAt": "2026-12-10T12:11:35.000Z"
+        }
+      ],
+      "parsedCountAt10": 10
+    },
+    {
+      "id": "techcrunch",
+      "label": "TechCrunch",
+      "group": "world",
+      "url": "https://techcrunch.com/feed/",
+      "fixture": ".tools/fixtures/hot-boards/techcrunch.xml",
+      "fetchedAt": "2026-12-10T14:11:03.157Z",
+      "http": 200,
+      "ms": 2169,
+      "originalBytes": 16838,
+      "fixtureBytes": 16838,
+      "trimmed": false,
+      "first2": [
+        {
+          "title": "Tesla Supercharging veterans raise $20M to power EVs, robotaxis and AI data centers",
+          "url": "https://techcrunch.com/2026/12/10/tesla-supercharging-veterans-raise-20m-to-power-evs-robotaxis-and-ai/",
+          "hot": "",
+          "publishedAt": "2026-12-10T14:00:00.000Z"
+        },
+        {
+          "title": "Government immigration systems around the world exposed millions of people’s passports and travel data",
+          "url": "https://techcrunch.com/2026/12/10/government-immigration-systems-around-the-world-exposed-millions-of-peoples-passports-and-travel-data/",
+          "hot": "",
+          "publishedAt": "2026-12-10T13:00:08.000Z"
+        }
+      ],
+      "parsedCountAt10": 10
+    },
+    {
+      "id": "npr",
+      "label": "NPR",
+      "group": "world",
+      "url": "https://feeds.npr.org/1001/rss.xml",
+      "fixture": ".tools/fixtures/hot-boards/npr.xml",
+      "fetchedAt": "2026-12-10T14:11:06.802Z",
+      "http": 200,
+      "ms": 307,
+      "originalBytes": 14526,
+      "fixtureBytes": 14526,
+      "trimmed": false,
+      "first2": [
+        {
+          "title": "Inflation stays high at 3.7% in November even as gas prices fall",
+          "url": "https://www.npr.org/2026/12/10/nx-s1-6068281/inflation-consumer-prices-economy-federal-reserve",
+          "hot": "",
+          "publishedAt": "2026-12-10T13:40:28.000Z"
+        },
+        {
+          "title": "Putin boasts about Russia's position in Ukraine, nuclear arsenal in year-end news conference",
+          "url": "https://www.npr.org/2026/12/10/g-s1-158613/russia-putin-end-of-year-news-conference",
+          "hot": "",
+          "publishedAt": "2026-12-10T13:18:59.000Z"
+        }
+      ],
+      "parsedCountAt10": 10
+    }
+  ]
+}
