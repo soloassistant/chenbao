@@ -1,0 +1,298 @@
+@use '@/styles/variables.scss' as *;
+
+/**
+ * 天气线稿图标（24px 基准）。
+ *
+ * 几何：画布 24×24，描边 1.5px，圆角一律 50% / 与尺寸相称的半径。
+ * 尺寸：20 的那档用 transform 等比缩（几何只维护一份），wrapper 同步缩到 20，
+ *       否则父容器按 24 排版、视觉重心会偏。
+ * 颜色：线走 currentColor（`$color-text-primary`，深色模式自动跟随），
+ *       云的内缩层走 `--glyph-bg`（卡片底色 token），不是写死的白。
+ *
+ * ⚠️ 尺寸一律大写 PX：小写 px 在 H5 会被 pxtransform 当 rpx 缩小一倍（AGENTS.md §3.3）。
+ */
+
+.glyph {
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+  width: 24PX;
+  height: 24PX;
+  color: $color-text-primary;
+  --glyph-bg: var(--dm-bg-card, #ffffff);
+}
+
+.s20 {
+  width: 20PX;
+  height: 20PX;
+
+  .canvas {
+    transform: scale(0.8333);
+  }
+}
+
+.canvas {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 24PX;
+  height: 24PX;
+  margin: -12PX 0 0 -12PX;
+  transform-origin: center;
+}
+
+/* ---------- 太阳 ---------- */
+.sunSun {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 24PX;
+  height: 24PX;
+  display: none;
+}
+
+.sunDisc {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 9PX;
+  height: 9PX;
+  margin: -4.5PX 0 0 -4.5PX;
+  border: 1.5PX solid currentColor;
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+
+/* 光：一根 1.5×3.2 的短线，transform-origin 落在画布中心（相对自身盒 = 0.75, 10.4） */
+.ray {
+  position: absolute;
+  left: 11.25PX;
+  top: 1.6PX;
+  width: 1.5PX;
+  height: 3.2PX;
+  border-radius: 1PX;
+  background: currentColor;
+  transform-origin: 0.75PX 10.4PX;
+}
+
+/* ---------- 云（墨色剪影 + 内缩底色剪影 = 1.5px 描边） ---------- */
+.cloud,
+.cloudFill,
+.gap {
+  position: absolute;
+  left: 3PX;
+  top: 10PX;
+  width: 18PX;
+  height: 8PX;
+  border-radius: 4PX;
+}
+
+/* 左肩 */
+.cloud::before,
+.cloudFill::before,
+.gap::before {
+  content: '';
+  position: absolute;
+  left: 1PX;
+  top: -5PX;
+  width: 8PX;
+  height: 8PX;
+  border-radius: 50%;
+  background: inherit;
+}
+
+/* 右肩（比左肩高、大，云才有「鼓」的形状而不是一条面包） */
+.cloud::after,
+.cloudFill::after,
+.gap::after {
+  content: '';
+  position: absolute;
+  left: 8PX;
+  top: -7PX;
+  width: 9.5PX;
+  height: 9.5PX;
+  border-radius: 50%;
+  background: inherit;
+}
+
+.cloud {
+  background: currentColor;
+}
+
+/* 内缩层：同心缩到 0.8，四周各留 ~1.5px 墨边；填充用卡片底色 */
+.cloudFill {
+  z-index: 2;
+  background: var(--glyph-bg);
+  transform: scale(0.8);
+  transform-origin: 50% 62%;
+}
+
+/* 多云：太阳被云压住的地方要断开，否则两条线黏成一团 */
+.gap {
+  z-index: 1;
+  display: none;
+  background: var(--glyph-bg);
+  transform: scale(1.16);
+  transform-origin: 50% 62%;
+}
+
+/* ---------- 降水/雾/雷的附加符号（默认全隐） ---------- */
+.fall,
+.hline,
+.bolt {
+  position: absolute;
+  display: none;
+  background: currentColor;
+}
+
+.fall {
+  top: 16PX;
+  width: 1.5PX;
+  height: 3.6PX;
+  border-radius: 1PX;
+  transform: rotate(18deg);
+}
+
+.fallA {
+  left: 6PX;
+}
+
+.fallB {
+  left: 11PX;
+}
+
+.fallC {
+  left: 16PX;
+}
+
+.hline {
+  left: 6PX;
+  height: 1.5PX;
+  border-radius: 1PX;
+}
+
+.hlineA {
+  top: 17PX;
+  width: 12PX;
+}
+
+.hlineB {
+  top: 20.5PX;
+  width: 8PX;
+  left: 9PX;
+}
+
+.bolt {
+  width: 1.8PX;
+  height: 3.4PX;
+  border-radius: 1PX;
+}
+
+.boltA {
+  top: 15.5PX;
+  left: 11PX;
+  transform: rotate(32deg);
+}
+
+.boltB {
+  top: 18.4PX;
+  left: 13.4PX;
+  transform: rotate(32deg);
+}
+
+/* ---------- 形状族：谁出现、谁挪位 ---------- */
+/* 晴：只有太阳 */
+.famSun {
+  .sunSun {
+    display: block;
+  }
+
+  .cloud,
+  .cloudFill {
+    display: none;
+  }
+}
+
+/* 多云：太阳缩到左上，云挪到右下，中间留一圈底色间隙 */
+.famPartly {
+  .sunSun {
+    display: block;
+    transform: scale(0.6) translate(-3.6PX, -4.4PX);
+  }
+
+  .gap,
+  .cloud,
+  .cloudFill {
+    top: 12PX;
+    left: 4PX;
+  }
+
+  .gap {
+    display: block;
+  }
+}
+
+/* 阴：只有云（默认态） */
+.famCloud {
+  .cloud,
+  .cloudFill {
+    display: block;
+  }
+}
+
+/* 雾：云上移 + 两条横线 */
+.famFog {
+  .cloud,
+  .cloudFill,
+  .gap {
+    top: 7PX;
+  }
+
+  .hline {
+    display: block;
+  }
+}
+
+/* 雨：云上移 + 三根斜雨丝 */
+.famRain {
+  .cloud,
+  .cloudFill,
+  .gap {
+    top: 7PX;
+  }
+
+  .fall {
+    display: block;
+  }
+}
+
+/* 雪：雨丝改圆点（雪的形态是「落」，不是「斜划」） */
+.famSnow {
+  .cloud,
+  .cloudFill,
+  .gap {
+    top: 7PX;
+  }
+
+  .fall {
+    display: block;
+    width: 2.6PX;
+    height: 2.6PX;
+    top: 16.4PX;
+    border-radius: 50%;
+    transform: none;
+  }
+}
+
+/* 雷：云上移 + 折线闪电 */
+.famStorm {
+  .cloud,
+  .cloudFill,
+  .gap {
+    top: 6PX;
+  }
+
+  .bolt {
+    display: block;
+  }
+}

@@ -769,6 +769,8 @@ async function fetchWeather(city) {
       // 2026-12-03：与 src/utils/weather.ts、cloudfunctions/webSearch 同口径 —— 用 current= 新接口，
       // 取齐 体感/风速/降水概率，供前端生成图标与穿衣建议（旧 current_weather 没有这些字段）
       '&current=temperature_2m,weather_code,apparent_temperature,wind_speed_10m' +
+      // 2026-12-09：逐小时（12 个偶数整点）与前两款取同口径，本地预览也要能画出曲线
+      '&hourly=temperature_2m,precipitation_probability' +
       '&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=1'
     );
     const fc = JSON.parse(fcRaw);
@@ -781,6 +783,20 @@ async function fetchWeather(city) {
     const max = daily.temperature_2m_max ? Math.round(daily.temperature_2m_max[0]) : '?';
     const text = loc.name + ' ' + desc + '，当前 ' + Math.round(cur.temperature_2m) + '°C，今日 ' + min + '~' + max + '°C';
     const precipRaw = daily.precipitation_probability_max ? daily.precipitation_probability_max[0] : null;
+    // 逐小时 → 12 个偶数整点；少于 6 个点给 null（渲染层退回「区间条 + 现在的位置」）
+    const hourly = [];
+    const hs = fc.hourly || {};
+    if (Array.isArray(hs.time) && Array.isArray(hs.temperature_2m)) {
+      for (let i = 0; i < hs.time.length; i += 1) {
+        const stamp = hs.time[i];
+        if (typeof stamp !== 'string' || stamp.length < 13) continue;
+        const hh = Number(stamp.slice(11, 13));
+        const tv = hs.temperature_2m[i];
+        if (!Number.isFinite(hh) || hh % 2 !== 0 || typeof tv !== 'number') continue;
+        const pv = hs.precipitation_probability ? hs.precipitation_probability[i] : null;
+        hourly.push({ h: hh, t: Math.round(tv * 10) / 10, p: typeof pv === 'number' ? Math.round(pv) : null });
+      }
+    }
     const payload = {
       weather: {
         text,
@@ -793,7 +809,8 @@ async function fetchWeather(city) {
         max: typeof max === 'number' ? max : null,
         precip: typeof precipRaw === 'number' ? Math.round(precipRaw) : null,
         apparent: typeof cur.apparent_temperature === 'number' ? Math.round(cur.apparent_temperature) : null,
-        wind: typeof cur.wind_speed_10m === 'number' ? Math.round(cur.wind_speed_10m) : null
+        wind: typeof cur.wind_speed_10m === 'number' ? Math.round(cur.wind_speed_10m) : null,
+        hourly: hourly.length >= 6 ? hourly : null
       },
       stale: false
     };

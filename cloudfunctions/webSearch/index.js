@@ -1208,6 +1208,28 @@ function sanitizeCity(raw) {
     .slice(0, 12);
 }
 
+/**
+ * 逐小时 → 12 个偶数整点（0,2,…,22 时）。
+ *
+ * 与 `src/utils/weather.ts` 的 mapHourly 同口径（两端各自一份：云函数不能 import 前端 ts）。
+ * 为什么隔一小时取一个点：24 个点在 300px 宽的卡上每点间距 12px，折线全是细碎抖动，
+ * 反而看不出「几点最高」；少于 6 个点返回 null，渲染层会退回「区间条 + 现在的位置」。
+ */
+function mapHourly(h) {
+  if (!h || !Array.isArray(h.time) || !Array.isArray(h.temperature_2m)) return null;
+  const out = [];
+  for (let i = 0; i < h.time.length; i += 1) {
+    const stamp = h.time[i];
+    if (typeof stamp !== 'string' || stamp.length < 13) continue;
+    const hour = Number(stamp.slice(11, 13));
+    const t = h.temperature_2m[i];
+    if (!Number.isFinite(hour) || hour % 2 !== 0 || typeof t !== 'number' || !Number.isFinite(t)) continue;
+    const p = h.precipitation_probability ? h.precipitation_probability[i] : null;
+    out.push({ h: hour, t: Math.round(t * 10) / 10, p: typeof p === 'number' ? Math.round(p) : null });
+  }
+  return out.length >= 6 ? out : null;
+}
+
 async function getWeather(tripCity, city) {
   try {
     // 城市优先级：次日外地行程（服务端算出的 tripCity）> 用户设置的城市 > 北京。
@@ -1240,6 +1262,9 @@ async function getWeather(tripCity, city) {
       `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}` +
         '&current=temperature_2m,weather_code,apparent_temperature,wind_speed_10m' +
         '&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max' +
+        // 逐小时（2026-12-09）：晨报卡画「今天怎么变」要曲线，只要今天的 24 个点。
+        // 与 H5 直连（src/utils/weather.ts）取同一组字段 —— 两端同一份形状，渲染层只写一次。
+        '&hourly=temperature_2m,precipitation_probability' +
         '&timezone=auto&forecast_days=1'
     );
     const data = JSON.parse(raw);
@@ -1268,7 +1293,10 @@ async function getWeather(tripCity, city) {
       max: typeof max === 'number' ? max : null,
       precip: typeof precipRaw === 'number' ? Math.round(precipRaw) : null,
       apparent: typeof cur.apparent_temperature === 'number' ? Math.round(cur.apparent_temperature) : null,
-      wind: typeof cur.wind_speed_10m === 'number' ? Math.round(cur.wind_speed_10m) : null
+      wind: typeof cur.wind_speed_10m === 'number' ? Math.round(cur.wind_speed_10m) : null,
+      // 逐小时温度：12 个偶数整点（0,2,…,22 时），与 H5 直连同一口径。
+      // 旧客户端不认这个字段（多余字段无副作用）；取不到给 null，渲染层退回区间条。
+      hourly: mapHourly(data.hourly)
     };
   } catch (err) {
     console.warn('[webSearch] weather failed:', err && err.message);
