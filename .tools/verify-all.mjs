@@ -75,7 +75,12 @@ const BROWSER = new Map([
   // 2026-11-27：全量命中区扫描（26 页 × 6 档，含桌面 768/1280/1440）。
   // 同样需要真 Chrome，且**耗时约 20 分钟**（156 次探针，每次要拉起一次 Chrome）
   // ⇒ 放在 BROWSER 组（默认套件不带 --with-browser 时跳过），并登记 CI 豁免。
-  ['verify:touch-target:all', 'cdp-probe 驱动真 Chrome，量 26 页 × 6 档视口（含桌面 768/1280/1440）的有效命中区与命中区相交；约 20 分钟，默认套件不带']
+  ['verify:touch-target:all', 'cdp-probe 驱动真 Chrome，量 26 页 × 6 档视口（含桌面 768/1280/1440）的有效命中区与命中区相交；约 20 分钟，默认套件不带'],
+  // 2026-12-08：把「全路由巡检 + 六条闭环 e2e」固化成两条命令（审计每次都现场写脚本、现场判读）。
+  // 两者都在 dist 上起真 Chrome 逐页整页加载，单次约 6~7 分钟，且需要登录态桩
+  // ⇒ 与 verify:routes 同类，按「发布前/审计时单独跑」登记，不进默认套件。
+  ['verify:routes:all', 'cdp-probe 驱动真 Chrome，31 路由 × 390/640 两档整页加载并落盘 routes.json；约 6~7 分钟'],
+  ['verify:flows', 'cdp-probe 驱动真 Chrome，六条关键闭环真实点击/填写 + 失败截图；约 1 分钟']
 ]);
 // 会临时改写源码，必须排在所有只读门禁之后（否则后面的门禁验的是被变异过的代码）。
 const MUTATING = new Map([['verify:mutation', '临时改写源码跑变异测试']]);
@@ -198,6 +203,12 @@ const CI_EXEMPT = new Map([
     // 2026-12-05：IA 真源漂移检查。仓库侧 docs/ia-target.json 是唯一真源，工作区那份只是镜像；
     // 检查需要外部镜像路径（IA_MIRROR），CI 上没有该路径 ⇒ 未设置时脚本 SKIP，不阻塞 CI。
     ['verify:ia-drift', '需外部工作区镜像路径 IA_MIRROR；未设置时 SKIP，不阻塞 CI'],
+    // 2026-12-08：全路由巡检 + 六条闭环 e2e（两条新命令）。不接 CI 的理由可核查：
+    //   两者都要「先 build:h5 出 dist，再起真 Chrome 做 60+ 次整页加载」——
+    //   checks 工作流不构建产物、也不跑浏览器门禁（与 verify:layout / verify:routes:all 同类）；
+    //   执行位置是审计时/发布前本机：npm run verify:routes:all / npm run verify:flows。
+    ['verify:routes:all', '需 dist 真产物 + 真 Chrome（31 路由 × 2 档，约 6~7 分钟），CI 不构建不跑浏览器；审计/发布前本机执行'],
+    ['verify:flows', '需 dist 真产物 + 真 Chrome（六条闭环真实点击，约 1 分钟），CI 不构建不跑浏览器；审计/发布前本机执行'],
   ]);
 
 export function checkCiParity(ciText, scripts, exempt = CI_EXEMPT) {

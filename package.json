@@ -131,6 +131,8 @@
     "verify:memory-injection": "node .tools/verify-memory-injection.mjs",
     "verify:layout": "node .tools/verify-layout.mjs",
     "verify:routes": "node .tools/verify-routes.mjs",
+    "verify:routes:all": "node .tools/verify-routes-all.mjs",
+    "verify:flows": "node .tools/verify-flows.mjs",
     "verify:theme-dark": "node .tools/verify-routes.mjs --theme=dark",
     "verify:inputs": "node .tools/verify-inputs.mjs",
     "verify:dark-selftest": "node .tools/verify-routes.mjs --selftest-dark",
