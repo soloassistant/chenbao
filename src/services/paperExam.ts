@@ -52,6 +52,7 @@
 
 import rawStore from '@/data/paperStructures.json';
 import type { QuestionBankStorage } from '@/data/questionBankRepo';
+import { mergePaperImageQuestions, PAPER_IMAGE_INDEX, type PaperImagePaper } from '@/services/paperImageQuestions';
 
 export type PaperQuestionKind = 'mc' | 'multi' | 'numeric' | 'written';
 
@@ -75,6 +76,13 @@ export interface PaperQuestion {
   command: string;
   /** qp PDF 的 0 基页号 */
   pageIndex: number;
+  /**
+   * 题面图（站内相对路径，`papers/<key>/img/q-<no>.png`）。
+   * 有它 ⇒ 题面在**官方原件的图**上（文本层抽不出题面，见 paperImageQuestions）。
+   */
+  image?: string;
+  /** 官方作废题（ms 写明 Discounted）⇒ 分值 0、不计分 */
+  discounted?: boolean;
 }
 
 export interface PaperMarkPoint {
@@ -202,7 +210,9 @@ function parseQuestion(raw: unknown): PaperQuestion | null {
     options: asStringArray(raw.options),
     answer: asStringArray(raw.answer),
     command: typeof raw.command === 'string' ? raw.command : '',
-    pageIndex: typeof raw.pageIndex === 'number' && Number.isFinite(raw.pageIndex) ? raw.pageIndex : 0
+    pageIndex: typeof raw.pageIndex === 'number' && Number.isFinite(raw.pageIndex) ? raw.pageIndex : 0,
+    ...(typeof raw.image === 'string' && raw.image ? { image: raw.image } : {}),
+    ...(raw.discounted === true ? { discounted: true } : {})
   };
 }
 
@@ -289,7 +299,43 @@ export function parsePaperStructures(raw: unknown): Record<string, PaperStructur
   return out;
 }
 
-const STRUCTURE_INDEX: Record<string, PaperStructure> = parsePaperStructures(rawStore as unknown);
+const STRUCTURE_INDEX_BASE: Record<string, PaperStructure> = parsePaperStructures(rawStore as unknown);
+
+/**
+ * 把「题面图」合并进卷面（2026-12-13）。
+ *
+ * ## 为什么是合并而不是「另开一套卷」
+ *
+ * 同一份卷子里，有的题能从文本层抽出题面（文字题），有的题只能看官方原件的图（图题）。
+ * 分成两套卷 ⇒ 用户要点两次、成绩还要自己合 ⇒ 不做。
+ * ⇒ 合并成**一份卷面**：图题按题号插进文字题之间，卷面顺序 = 原卷顺序。
+ *
+ * ## 合并后总分重算
+ *
+ * 官方声明 40 题、文本层只抽到 32 题 ⇒ 合并后才是 40 题 40 分。
+ * 官方作废题（ms 写明 Discounted）分值记 0 ⇒ 不计入总分。
+ */
+function mergeImagePapers(index: Record<string, PaperStructure>): Record<string, PaperStructure> {
+  const out: Record<string, PaperStructure> = {};
+  for (const key of Object.keys(index)) {
+    const structure = index[key];
+    const imagePaper: PaperImagePaper | undefined = PAPER_IMAGE_INDEX[key];
+    if (!structure || !imagePaper || !imagePaper.questions.length) {
+      out[key] = structure;
+      continue;
+    }
+    const questions = mergePaperImageQuestions(structure.questions, imagePaper);
+    const marks = questions.reduce((s, q) => s + (Number.isFinite(q.mark) ? q.mark : 0), 0);
+    out[key] = {
+      ...structure,
+      questions,
+      totalMarks: marks > 0 ? marks : structure.totalMarks
+    };
+  }
+  return out;
+}
+
+const STRUCTURE_INDEX: Record<string, PaperStructure> = mergeImagePapers(STRUCTURE_INDEX_BASE);
 
 /** 查表用的候选 key：原串 + 解码后的串（路由参数在 H5/小程序上解码行为不一致）。 */
 function lookupKeys(qp: string): string[] {
@@ -371,13 +417,17 @@ export interface PaperQuestionView {
   inputType: PaperInputType;
   /** 官方给分点（written 才有） */
   points: PaperMarkPoint[];
+  /** 题面图（站内相对路径）；题面在官方原件的图上时才有 */
+  image: string;
+  /** 官方作废题（不计分） */
+  discounted: boolean;
 }
 
 /**
  * 把结构化卷面转成「页面怎么渲染」的纯视图模型。
  *
  * 为什么要单独一层：页面是 tsx（引 Taro ⇒ 离线打包跑不起来），把"哪题用什么控件、
- * 有哪些选项、哪些给分点"放进纯函数，门禁就能**真的跑**它做行为级断言，
+ * 有哪些选项、哪些给分点、有没有题面图"放进纯函数，门禁就能**真的跑**它做行为级断言，
  * 而不是查源码里有没有某个符号。
  */
 export function buildPaperQuestionViews(structure: PaperStructure | null): PaperQuestionView[] {
@@ -397,7 +447,9 @@ export function buildPaperQuestionViews(structure: PaperStructure | null): Paper
           : q.kind === 'numeric'
             ? 'number'
             : 'text',
-    points: getPaperMarkPoints(structure, q.no)
+    points: getPaperMarkPoints(structure, q.no),
+    image: q.image || '',
+    discounted: q.discounted === true
   }));
 }
 
