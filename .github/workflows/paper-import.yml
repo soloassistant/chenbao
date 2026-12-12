@@ -1,0 +1,64 @@
+# 真题入库复现（联网层）：抓源站 → 重新抽取 → 与仓库里的题面逐字段比对。
+#
+# 为什么单独一个 workflow（而不是塞进 checks.yml）：
+#   · 这一层要**外网**（抓源站 PDF）+ **python**（pdfplumber：按字级坐标重建视觉行）；
+#     checks.yml 是「离线静态段」—— 把联网的东西塞进去，CI 会因源站抖动而红。
+#   · 仓库里已有的联网步骤（fetch:paper-assets）本来就在 checks.yml 里，但那一步
+#     只核 sha256、不重抽内容；本 workflow 核的是**内容**。
+#
+# 它抓的是什么：
+#   `src/data/paperStructures.json` 里的题面是从 PDF 文本层抽出来的。
+#   源站换了文件、抽取器改了逻辑、卷面改版 ⇒ 仓库里的题面**悄悄过期**：
+#   症状是「用户在站内做的题和卷子对不上」，而所有静态门禁都还是绿的
+#   （结构合法、答案在选项里、双源核验记录也在 —— 只是内容已经不是源站现在的那份）。
+#
+# 失败口径（fail-closed，与 checks.yml 里的 fetch:paper-assets 同口径）：
+#   · 源站不可达 / 抓取失败 ⇒ 本 job 红（**不允许「没跑也绿」**）；
+#   · 抓到了但重抽结果与仓库不一致 ⇒ 红（这才是本 workflow 真正要抓的漂移）。
+#
+# 手动触发：Actions 页 → paper-import → Run workflow（改完抽取器想当场验证时用）。
+name: paper-import
+
+on:
+  schedule:
+    # 每天一次（源站可能悄悄换文件；错开整点，避开 GH Actions 的 cron 排队高峰）
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: paper-import
+  cancel-in-progress: true
+
+jobs:
+  paper-import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: 安装依赖
+        run: yarn install --frozen-lockfile
+
+      - name: 安装 pdfplumber（按**字级坐标**重建 PDF 视觉行要用）
+        # ⚠️ 2026-12-10：引擎从 pypdf 换成 pdfplumber。
+        #   pypdf 的 visitor 是**每个 show_text 操作**调一次，同一文本对象里的多个 run
+        #   共享同一个文本矩阵 ⇒ 行内排序退化成内容流顺序 ⇒ 对**重排版**的转载版
+        #   （dynamicpapers）选项字母会跑到行中间 ⇒ 题面对不上（实测 9701 只对上 0/34）。
+        #   pdfplumber 给的是每个 word 的真实 x0/top ⇒ 才是读者看到的顺序。
+        run: python -m pip install --upgrade pdfplumber
+
+      - name: 抓源站文件并核 sha256（两个 host 各一份）
+        # 只从 src/data/paperSourcePairs.json 的登记里取；逐份核 sha256，对不上就退出。
+        run: node .tools/fetch-paper-sources.mjs
+
+      - name: 重新抽取并与仓库里的题面逐字段比对
+        # 离线层（含行为断言）也会跑；--online 才做真正的「抓 → 重抽 → 比对」。
+        run: node .tools/verify-paper-import-reproducible.mjs --online

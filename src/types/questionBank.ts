@@ -1,7 +1,14 @@
 /**
  * 题库领域模型（PR-1）—— 纯类型与闭集常量，零 UI、零 I/O。
- * 硬边界：只做「对齐大纲的自编题」，不复制任何真题。`source='official'` 指用户自己持有的
- * 正版材料录入，不是我们抓取的真题；CAIE / College Board / IBO 真题版权严格，禁止抓取、转载或入库。
+ *
+ * 边界（2026-12-08 调整）：本站**允许**收录真题正文，准入线是**双源核验** ——
+ * 同一道真题要有两个**互相独立**的来源，在「年份 / 卷别 / 科目 / 题号 / 题干开头」
+ * 上都一致才入库；单源不算已核验、两源对不上退回重核、取不到记未取得。
+ * 判定逻辑只有一份：`src/data/paperDualSource.ts`（门禁直接调用它）。
+ *
+ * 本题库池以**自编题**为主。`source='official'` 指正版真题材料：
+ * 用户自己持有的材料录入，或本站按双源核验通过后入库的真题
+ * （后者必须带核验记录，见 `src/data/paperStructures.json` 的 `verification`）。
  */
 export type ExamSystem = 'gaokao' | 'zhongkao' | 'igcse' | 'alevel' | 'ap' | 'ib' | 'other';
 export type Board = 'cie' | 'edexcel' | 'aqa' | 'ocr' | 'collegeboard' | 'ibo' | 'china_moe' | 'other';
