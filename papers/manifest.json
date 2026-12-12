@@ -1,0 +1,991 @@
+{
+  "assets": {
+    "0500_s24_ms_11": {
+      "file": "papers/0500_s24_ms_11/ms.pdf",
+      "bytes": 226933,
+      "sha256": "6123bf7bc150c6fc7ab39e7f4d942001a6fb0e3e8059df9ab603fc528385728f",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/521328-june-2024-mark-scheme-paper-11.pdf",
+      "role": "ms"
+    },
+    "0500_s24_ms_21": {
+      "file": "papers/0500_s24_ms_21/ms.pdf",
+      "bytes": 148798,
+      "sha256": "8215e83b7fa2f3a986dc50f69d6cdacea155695b1829f8e29c87801cef3fada2",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/521329-june-2024-mark-scheme-paper-21.pdf",
+      "role": "ms"
+    },
+    "0500_s24_qp_11": {
+      "file": "papers/0500_s24_qp_11/qp.pdf",
+      "bytes": 773019,
+      "sha256": "624b1fa85c3e53b04a044b28b15501922a08f0bc59b02fce40f2e5c52263caa5",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/521350-june-2024-question-paper-11.pdf",
+      "role": "qp"
+    },
+    "0500_s24_qp_21": {
+      "file": "papers/0500_s24_qp_21/qp.pdf",
+      "bytes": 723140,
+      "sha256": "4f39bf920b53fa1b1cdad44a8bbb03b67ac9fea2bbf624e93a44e6e13c8b5d23",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/521351-june-2024-question-paper-21.pdf",
+      "role": "qp"
+    },
+    "0580_s24_ms_11": {
+      "file": "papers/0580_s24_ms_11/ms.pdf",
+      "bytes": 230684,
+      "sha256": "294c8a019d1249a4cfb450b6d01b3d0aedd09013f4e277691e6ca9f28023ef71",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/569919-june-2024-mark-scheme-paper-11.pdf",
+      "role": "ms"
+    },
+    "0580_s24_ms_21": {
+      "file": "papers/0580_s24_ms_21/ms.pdf",
+      "bytes": 271793,
+      "sha256": "53f9c7756a8baa38b8806febb46335e200cd3e6508a270a402425bb12abd9129",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/569920-june-2024-mark-scheme-paper-21.pdf",
+      "role": "ms"
+    },
+    "0580_s24_ms_31": {
+      "file": "papers/0580_s24_ms_31/ms.pdf",
+      "bytes": 238144,
+      "sha256": "db27489b930599273c2ab7e2da25cc6963f2f052a73f5be04beb0ea006bd9f08",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/569921-june-2024-mark-scheme-paper-31.pdf",
+      "role": "ms"
+    },
+    "0580_s24_ms_41": {
+      "file": "papers/0580_s24_ms_41/ms.pdf",
+      "bytes": 306412,
+      "sha256": "0b56d7f0b1b86f939e83fd6cd548e9ec6a6d6c6ed4adb74d7b943dc4765c69d3",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/671437-june-2024-mark-scheme-paper-41.pdf",
+      "role": "ms"
+    },
+    "0580_s24_qp_11": {
+      "file": "papers/0580_s24_qp_11/qp.pdf",
+      "bytes": 1083360,
+      "sha256": "ee7659468b52a0d970025557953442788fc078381d11978b4021f0c2927c4dfc",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/569923-june-2024-question-paper-11.pdf",
+      "role": "qp"
+    },
+    "0580_s24_qp_21": {
+      "file": "papers/0580_s24_qp_21/qp.pdf",
+      "bytes": 1183904,
+      "sha256": "bd0ab9f5ad42eddb932a4267d1f9a0df785ad2d488be3ea8435ed7209c1d73f8",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/569924-june-2024-question-paper-21.pdf",
+      "role": "qp"
+    },
+    "0580_s24_qp_31": {
+      "file": "papers/0580_s24_qp_31/qp.pdf",
+      "bytes": 1151911,
+      "sha256": "f4bf075368fb7a03eea5cb3e809373e4bb2391cd7a9e4ec7caf664692ea3a5dd",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/569925-june-2024-question-paper-31.pdf",
+      "role": "qp"
+    },
+    "0580_s24_qp_41": {
+      "file": "papers/0580_s24_qp_41/qp.pdf",
+      "bytes": 1235413,
+      "sha256": "b9492fd8664548eb42053f3649fe59022d9531dfe2b227e9512904977b7e0045",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/671439-june-2024-question-paper-41.pdf",
+      "role": "qp"
+    },
+    "0610_s24_ms_11": {
+      "file": "papers/0610_s24_ms_11/ms.pdf",
+      "bytes": 96746,
+      "sha256": "493c2199799618e6687ea2c37e5a1c6e4da01d4d2de7bd8dbf77159fdd01b117",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/520429-june-2024-mark-scheme-paper-11.pdf",
+      "role": "ms"
+    },
+    "0610_s24_ms_21": {
+      "file": "papers/0610_s24_ms_21/ms.pdf",
+      "bytes": 96704,
+      "sha256": "4828ec055f49da9b49ae86b6da60e6cc6bce2123436fadd3bc7261a9c2942e88",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/520430-june-2024-mark-scheme-paper-21.pdf",
+      "role": "ms"
+    },
+    "0610_s24_ms_31": {
+      "file": "papers/0610_s24_ms_31/ms.pdf",
+      "bytes": 179528,
+      "sha256": "b09fd13e0df2cf73916edadaea1a127f2f956babdf6208c0c1f81411057f356e",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/520431-june-2024-mark-scheme-paper-31.pdf",
+      "role": "ms"
+    },
+    "0610_s24_ms_41": {
+      "file": "papers/0610_s24_ms_41/ms.pdf",
+      "bytes": 221714,
+      "sha256": "7c91a864ecb01a1ca3c90143090075980ff9c473aad8cfc0ad35a8fb0a552118",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/649816-june-2024-mark-scheme-paper-41.pdf",
+      "role": "ms"
+    },
+    "0610_s24_ms_51": {
+      "file": "papers/0610_s24_ms_51/ms.pdf",
+      "bytes": 169624,
+      "sha256": "ed7c21df678f863ff535ecb623e12edc07515a7bb31b0ae9aa007d5383769420",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/649817-june-2024-mark-scheme-paper-51.pdf",
+      "role": "ms"
+    },
+    "0610_s24_ms_61": {
+      "file": "papers/0610_s24_ms_61/ms.pdf",
+      "bytes": 170790,
+      "sha256": "26dfdc3b4a066d41ca2422dcfc38ec1c9672c52f372a7fa24e81ea637f078202",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/649818-june-2024-mark-scheme-paper-61.pdf",
+      "role": "ms"
+    },
+    "0610_s24_qp_11": {
+      "file": "papers/0610_s24_qp_11/qp.pdf",
+      "bytes": 1584458,
+      "sha256": "6d08afd8a72af954e6761ce9b39713a2f98a377521897f0ec7dc254a4229f32d",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/520441-june-2024-question-paper-11.pdf",
+      "role": "qp"
+    },
+    "0610_s24_qp_21": {
+      "file": "papers/0610_s24_qp_21/qp.pdf",
+      "bytes": 1330037,
+      "sha256": "3cf62648a2d315d22ac652051ce5c16ac082328e92eea267ee942895880e53eb",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/520442-june-2024-question-paper-21.pdf",
+      "role": "qp"
+    },
+    "0610_s24_qp_31": {
+      "file": "papers/0610_s24_qp_31/qp.pdf",
+      "bytes": 4500974,
+      "sha256": "e0e378b8cde19f8e870487a71063561e6e6e4e39d9d5b0ab302e910bf4f91453",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/520443-june-2024-question-paper-31.pdf",
+      "role": "qp"
+    },
+    "0610_s24_qp_41": {
+      "file": "papers/0610_s24_qp_41/qp.pdf",
+      "bytes": 2247326,
+      "sha256": "eb485797e1cb553149a322327435d0adf7bfe5c637ffa9f2f134db0358e9acac",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/649822-june-2024-question-paper-41.pdf",
+      "role": "qp"
+    },
+    "0610_s24_qp_51": {
+      "file": "papers/0610_s24_qp_51/qp.pdf",
+      "bytes": 1713623,
+      "sha256": "db79f02218dcacce144c06ad9cc438db2f2e6e3978df7978229497b65b0b96a3",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/649823-june-2024-question-paper-51.pdf",
+      "role": "qp"
+    },
+    "0610_s24_qp_61": {
+      "file": "papers/0610_s24_qp_61/qp.pdf",
+      "bytes": 1723509,
+      "sha256": "62808e590b312f02b4297c99d9061c9b13027ad5fa1d19159691d141f11437a4",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/649824-june-2024-question-paper-61.pdf",
+      "role": "qp"
+    },
+    "0620_s24_ms_11": {
+      "file": "papers/0620_s24_ms_11/ms.pdf",
+      "bytes": 96829,
+      "sha256": "136b55e1c7993adc96139c8084c3713fce4cf849767d9e259572d2db65a29111",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/520492-june-2024-mark-scheme-paper-11.pdf",
+      "role": "ms"
+    },
+    "0620_s24_ms_21": {
+      "file": "papers/0620_s24_ms_21/ms.pdf",
+      "bytes": 96793,
+      "sha256": "8a6433f8cd8d6fcb0040bc39b796e0a863cad65c8debc2b8b4feb161849ea557",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/520494-june-2024-mark-scheme-paper-21.pdf",
+      "role": "ms"
+    },
+    "0620_s24_ms_31": {
+      "file": "papers/0620_s24_ms_31/ms.pdf",
+      "bytes": 182962,
+      "sha256": "7ec4993733d6242b133ff36072a1443e941a8c2180b8aa4a273f2fdf7a531676",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/520495-june-2024-mark-scheme-paper-31.pdf",
+      "role": "ms"
+    },
+    "0620_s24_ms_41": {
+      "file": "papers/0620_s24_ms_41/ms.pdf",
+      "bytes": 196953,
+      "sha256": "180a7633736b5061cb9469695b7561b757a38b908a9960cd2fadfb3f20c4687f",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/671413-june-2024-mark-scheme-paper-41.pdf",
+      "role": "ms"
+    },
+    "0620_s24_ms_51": {
+      "file": "papers/0620_s24_ms_51/ms.pdf",
+      "bytes": 174896,
+      "sha256": "46c97e3c4e08078432d501edc39aa769f4319122607d683dcc3bc6a2a0cc2cc2",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/671414-june-2024-mark-scheme-paper-51.pdf",
+      "role": "ms"
+    },
+    "0620_s24_ms_61": {
+      "file": "papers/0620_s24_ms_61/ms.pdf",
+      "bytes": 191352,
+      "sha256": "527f67d02634a3398c8d1cffca6e80ce042e1e50e62c44c893e7f855bba1026c",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/671415-june-2024-mark-scheme-paper-61.pdf",
+      "role": "ms"
+    },
+    "0620_s24_qp_11": {
+      "file": "papers/0620_s24_qp_11/qp.pdf",
+      "bytes": 1184491,
+      "sha256": "95228e2a1a8351d4ec53295e8f1c49a77dae2ebdd0ccee61780c201661aa82b4",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/520511-june-2024-question-paper-11.pdf",
+      "role": "qp"
+    },
+    "0620_s24_qp_21": {
+      "file": "papers/0620_s24_qp_21/qp.pdf",
+      "bytes": 1294807,
+      "sha256": "70d1207436c7da2de5964799349facb903e0669320785c6da9e71d67616e2284",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/520512-june-2024-question-paper-21.pdf",
+      "role": "qp"
+    },
+    "0620_s24_qp_31": {
+      "file": "papers/0620_s24_qp_31/qp.pdf",
+      "bytes": 1462265,
+      "sha256": "dca1fb432633c4337661f77b5297e8b8b593653ed4b291a5929579da615f236d",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/520513-june-2024-question-paper-31.pdf",
+      "role": "qp"
+    },
+    "0620_s24_qp_41": {
+      "file": "papers/0620_s24_qp_41/qp.pdf",
+      "bytes": 1290304,
+      "sha256": "ef85f8b65fbd07496af0583dd8f4bd68bddc92a82a89344c6c10fa81b596e2cc",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/671419-june-2024-question-paper-41.pdf",
+      "role": "qp"
+    },
+    "0620_s24_qp_51": {
+      "file": "papers/0620_s24_qp_51/qp.pdf",
+      "bytes": 1122375,
+      "sha256": "36464a18f10ef79d6641eeb726aedfd2e7ce990140272231f47955437bfd2de7",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/671420-june-2024-question-paper-51.pdf",
+      "role": "qp"
+    },
+    "0620_s24_qp_61": {
+      "file": "papers/0620_s24_qp_61/qp.pdf",
+      "bytes": 1399840,
+      "sha256": "f9a96b0183cf4d3659bce593674ee15d5349f6efcb558bc687796f1d501063b4",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/671421-june-2024-question-paper-61.pdf",
+      "role": "qp"
+    },
+    "0625_s24_ms_11": {
+      "file": "papers/0625_s24_ms_11/ms.pdf",
+      "bytes": 96801,
+      "sha256": "464ecd1df09caaae2ea793434b783d60de46bfe6f422d2753380430e66ae6bf6",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/570004-june-2024-mark-scheme-paper-11.pdf",
+      "role": "ms"
+    },
+    "0625_s24_ms_21": {
+      "file": "papers/0625_s24_ms_21/ms.pdf",
+      "bytes": 97312,
+      "sha256": "88f069c4ff9354150294d6ea086ec19e2902b999d712f81d1c6a17b8a5100f60",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/570005-june-2024-mark-scheme-paper-21.pdf",
+      "role": "ms"
+    },
+    "0625_s24_ms_31": {
+      "file": "papers/0625_s24_ms_31/ms.pdf",
+      "bytes": 201419,
+      "sha256": "2fd301c44773ccd56dd0ec98525d05c51036ab99f25369901156c614675e9d4c",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/570006-june-2024-mark-scheme-paper-31.pdf",
+      "role": "ms"
+    },
+    "0625_s24_ms_41": {
+      "file": "papers/0625_s24_ms_41/ms.pdf",
+      "bytes": 264482,
+      "sha256": "da8e9321efe157a07c191baa315d08ed0a58158e7fc3e31791d6661eebd173a5",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/671373-june-2024-mark-scheme-paper-41.pdf",
+      "role": "ms"
+    },
+    "0625_s24_ms_51": {
+      "file": "papers/0625_s24_ms_51/ms.pdf",
+      "bytes": 215379,
+      "sha256": "97f6ca2d6d9f3872bb46c5da6dc6e3bd65ae123b1e8d2a515edc53bce2cc06d0",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/671374-june-2024-mark-scheme-paper-51.pdf",
+      "role": "ms"
+    },
+    "0625_s24_ms_61": {
+      "file": "papers/0625_s24_ms_61/ms.pdf",
+      "bytes": 188094,
+      "sha256": "00336e22f942f8ab209daa610b609a4213b3f4c011a1f2e398db353864438773",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/671375-june-2024-mark-scheme-paper-61.pdf",
+      "role": "ms"
+    },
+    "0625_s24_qp_11": {
+      "file": "papers/0625_s24_qp_11/qp.pdf",
+      "bytes": 396901,
+      "sha256": "4779076c7ba3b00de397b1cd928c6b797f67ca2c2b0e35897d65d171ea2bfb1a",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/570010-june-2024-question-paper-11.pdf",
+      "role": "qp"
+    },
+    "0625_s24_qp_21": {
+      "file": "papers/0625_s24_qp_21/qp.pdf",
+      "bytes": 344851,
+      "sha256": "f0beace935cc99cf4127b5c0c4dcdedc96c9815d082501537459d8511267a623",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/570011-june-2024-question-paper-21.pdf",
+      "role": "qp"
+    },
+    "0625_s24_qp_31": {
+      "file": "papers/0625_s24_qp_31/qp.pdf",
+      "bytes": 1101441,
+      "sha256": "d778888e574385389cdec3c757497789ced1f546e9a4700bb1a3190c8f11009a",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/570012-june-2024-question-paper-31.pdf",
+      "role": "qp"
+    },
+    "0625_s24_qp_41": {
+      "file": "papers/0625_s24_qp_41/qp.pdf",
+      "bytes": 926633,
+      "sha256": "0ffe264ff0481207479414ccb9ff1dc46d466d7831f7454bc990119c34702690",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/671385-june-2024-question-paper-41.pdf",
+      "role": "qp"
+    },
+    "0625_s24_qp_51": {
+      "file": "papers/0625_s24_qp_51/qp.pdf",
+      "bytes": 2013402,
+      "sha256": "c9132b642818231abcd884346b727dba203fbffdaedce5b27c84916fcaa10744",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/671386-june-2024-question-paper-51.pdf",
+      "role": "qp"
+    },
+    "0625_s24_qp_61": {
+      "file": "papers/0625_s24_qp_61/qp.pdf",
+      "bytes": 941227,
+      "sha256": "24db63986c99bac8aa8185d4b1664fa1c16fde977280e5720dd34fa39c061c4b",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/671387-june-2024-question-paper-61.pdf",
+      "role": "qp"
+    },
+    "9093_s24_ms_11": {
+      "file": "papers/9093_s24_ms_11/ms.pdf",
+      "bytes": 154844,
+      "sha256": "97cc84f8c8c10cf030aa8bb462aee7f6cf55150d844499d2de1b189e7f0dc878",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/567370-june-2024-mark-scheme-paper-11.pdf",
+      "role": "ms"
+    },
+    "9093_s24_ms_21": {
+      "file": "papers/9093_s24_ms_21/ms.pdf",
+      "bytes": 132309,
+      "sha256": "5f8d62918f3251a59b2427dc011c29d45a8cbc77f5d97e87d015698ec46d9dae",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/567371-june-2024-mark-scheme-paper-21.pdf",
+      "role": "ms"
+    },
+    "9093_s24_ms_31": {
+      "file": "papers/9093_s24_ms_31/ms.pdf",
+      "bytes": 230231,
+      "sha256": "b668795a59f2c3132f5c8310b7354de663b4409018a671355b67685d76f4af77",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/567372-june-2024-mark-scheme-paper-31.pdf",
+      "role": "ms"
+    },
+    "9093_s24_qp_11": {
+      "file": "papers/9093_s24_qp_11/qp.pdf",
+      "bytes": 807961,
+      "sha256": "60c12f95ecf466b9b238fbbc400b6df463beb4ba04e763b45345f733c5dcacb1",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/567374-june-2024-question-paper-11.pdf",
+      "role": "qp"
+    },
+    "9093_s24_qp_21": {
+      "file": "papers/9093_s24_qp_21/qp.pdf",
+      "bytes": 717147,
+      "sha256": "a5203b75d8242cf5bf56961e43527e711b4e2130906394b1c32823e6b586685d",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/567375-june-2024-question-paper-21.pdf",
+      "role": "qp"
+    },
+    "9093_s24_qp_31": {
+      "file": "papers/9093_s24_qp_31/qp.pdf",
+      "bytes": 901520,
+      "sha256": "32230622804dae7d631602b06c447866b292838a4b9c6cb99c0908cbe2bfcced",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/567376-june-2024-question-paper-31.pdf",
+      "role": "qp"
+    },
+    "9700_s24_ms_11": {
+      "file": "papers/9700_s24_ms_11/ms.pdf",
+      "bytes": 96724,
+      "sha256": "bdb0a44d22074057140dfed74b41f5831b18e5b17591e20e7362e437937e7417",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/566825-june-2024-mark-scheme-paper-11.pdf",
+      "role": "ms"
+    },
+    "9700_s24_ms_21": {
+      "file": "papers/9700_s24_ms_21/ms.pdf",
+      "bytes": 227991,
+      "sha256": "c4a86312da33ee84f1456ad340108ba7fa3224a9c7e9fe1ec73a552b3a6d6214",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/566823-june-2024-mark-scheme-paper-21.pdf",
+      "role": "ms"
+    },
+    "9700_s24_ms_31": {
+      "file": "papers/9700_s24_ms_31/ms.pdf",
+      "bytes": 277835,
+      "sha256": "627bab36f116055502830669b64f5067edcb18bcd5348c160f4221fed7b6ac84",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/566824-june-2024-mark-scheme-paper-31.pdf",
+      "role": "ms"
+    },
+    "9700_s24_ms_41": {
+      "file": "papers/9700_s24_ms_41/ms.pdf",
+      "bytes": 234678,
+      "sha256": "ea92c11ab7aaf064eeefbd68748c3ede8b7514a1c89ab5c95e7f7ca6578fbb01",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/566826-june-2024-mark-scheme-paper-41.pdf",
+      "role": "ms"
+    },
+    "9700_s24_ms_51": {
+      "file": "papers/9700_s24_ms_51/ms.pdf",
+      "bytes": 274665,
+      "sha256": "28631d3914ba8ca71142bc6374c884e88ae5cd08dad9b778370ce45cbf8303ad",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/606601-june-2024-mark-scheme-paper-51.pdf",
+      "role": "ms"
+    },
+    "9700_s24_qp_11": {
+      "file": "papers/9700_s24_qp_11/qp.pdf",
+      "bytes": 1749493,
+      "sha256": "245a2373b7dbf6b32df0c9a6c5a8de36067e7144efd0990c531411514cc56886",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/566829-june-2024-question-paper-11.pdf",
+      "role": "qp"
+    },
+    "9700_s24_qp_21": {
+      "file": "papers/9700_s24_qp_21/qp.pdf",
+      "bytes": 4997029,
+      "sha256": "1acaf923892a7837e41de174f6eab6a3c126921ee3176ddf2f120917416e573b",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/566827-june-2024-question-paper-21.pdf",
+      "role": "qp"
+    },
+    "9700_s24_qp_31": {
+      "file": "papers/9700_s24_qp_31/qp.pdf",
+      "bytes": 4382505,
+      "sha256": "30407c432eede7ef5502ac05215bbf9384db050fff9ad245c292b08d665bfc5e",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/566828-june-2024-question-paper-31.pdf",
+      "role": "qp"
+    },
+    "9700_s24_qp_41": {
+      "file": "papers/9700_s24_qp_41/qp.pdf",
+      "bytes": 3285958,
+      "sha256": "11148ca80bc1312c8cbd82d2b225754e7ad0d575e4f4a6da1e825e25f894b097",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/606626-june-2024-question-paper-41.pdf",
+      "role": "qp"
+    },
+    "9700_s24_qp_51": {
+      "file": "papers/9700_s24_qp_51/qp.pdf",
+      "bytes": 2835830,
+      "sha256": "1d034a52cd7204787428e400720d1eb669aadb1df78e818a76c43f037384d2b5",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/566831-june-2024-question-paper-51.pdf",
+      "role": "qp"
+    },
+    "9701_s24_ms_11": {
+      "file": "papers/9701_s24_ms_11/ms.pdf",
+      "bytes": 96503,
+      "sha256": "03cd159c24464f12e7f4904caf41cf522bad346462a1d7acbee86f85b25ebf06",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/567193-june-2024-mark-scheme-paper-11.pdf",
+      "role": "ms"
+    },
+    "9701_s24_ms_21": {
+      "file": "papers/9701_s24_ms_21/ms.pdf",
+      "bytes": 267358,
+      "sha256": "006f032b534b6c1102a585436e90516fc3f70d4a450970b0fa39f1ceb4387956",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/567189-june-2024-mark-scheme-paper-21.pdf",
+      "role": "ms"
+    },
+    "9701_s24_ms_31": {
+      "file": "papers/9701_s24_ms_31/ms.pdf",
+      "bytes": 241015,
+      "sha256": "d44f8b8e1cb01fc1d0824c9b268f1555841eb009c877d8923e862df606edeb51",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/567190-june-2024-mark-scheme-paper-31.pdf",
+      "role": "ms"
+    },
+    "9701_s24_ms_41": {
+      "file": "papers/9701_s24_ms_41/ms.pdf",
+      "bytes": 285408,
+      "sha256": "7a68e1620e3452c2f5badf20425c1d61ee763f861adb750a2ed9a06b1b6270c5",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/606629-june-2024-mark-scheme-paper-41.pdf",
+      "role": "ms"
+    },
+    "9701_s24_ms_51": {
+      "file": "papers/9701_s24_ms_51/ms.pdf",
+      "bytes": 186251,
+      "sha256": "a4608d3e4f7f04a951def4c8bed60b6b8c0affdccccd55caa8ede3d1eaff8b1d",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/606630-june-2024-mark-scheme-paper-51.pdf",
+      "role": "ms"
+    },
+    "9701_s24_qp_11": {
+      "file": "papers/9701_s24_qp_11/qp.pdf",
+      "bytes": 420638,
+      "sha256": "eb17d7aebceb5b1fc0a388ecf74ca77620545e59c4454cc38ad2e785f7e94f48",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/567201-june-2024-question-paper-11.pdf",
+      "role": "qp"
+    },
+    "9701_s24_qp_21": {
+      "file": "papers/9701_s24_qp_21/qp.pdf",
+      "bytes": 2692062,
+      "sha256": "bd6b3ed374e5d666616b7733fea2f26486e21764cf568258356c7108d864e7d7",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/567197-june-2024-question-paper-21.pdf",
+      "role": "qp"
+    },
+    "9701_s24_qp_31": {
+      "file": "papers/9701_s24_qp_31/qp.pdf",
+      "bytes": 853182,
+      "sha256": "81eaccce5f5d3e6c7a5e949aa7c53f5593ee3df0e848ba4713e80a6e671d92aa",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/567199-june-2024-question-paper-31.pdf",
+      "role": "qp"
+    },
+    "9701_s24_qp_41": {
+      "file": "papers/9701_s24_qp_41/qp.pdf",
+      "bytes": 1270392,
+      "sha256": "da854e90c9c7b07610f6b4ac4f4a52a5f0fef38468e3b719f7428b3d0906eefa",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/606634-june-2024-question-paper-41.pdf",
+      "role": "qp"
+    },
+    "9701_s24_qp_51": {
+      "file": "papers/9701_s24_qp_51/qp.pdf",
+      "bytes": 2316765,
+      "sha256": "84eda3ca4ea6ff5cb64e5965cf39dbf143ae65a13e7145e9e5212c3190d985d3",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/606635-june-2024-question-paper-51.pdf",
+      "role": "qp"
+    },
+    "9702_s23_ms_31": {
+      "file": "papers/9702_s23_ms_31/ms.pdf",
+      "bytes": 214294,
+      "sha256": "3e2b8ca5b55f0f345a68dd3fa1a446729f4a13ced8a7ce776278aa3dd2a76426",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/567864-june-2023-mark-scheme-paper-31.pdf",
+      "role": "ms"
+    },
+    "9702_s24_ms_11": {
+      "file": "papers/9702_s24_ms_11/ms.pdf",
+      "bytes": 96260,
+      "sha256": "c3286c39a87917085f1a25092645afeb34cf1316d706ff8696d8814c61587903",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/567865-june-2024-mark-scheme-paper-11.pdf",
+      "role": "ms"
+    },
+    "9702_s24_ms_21": {
+      "file": "papers/9702_s24_ms_21/ms.pdf",
+      "bytes": 220190,
+      "sha256": "d1fcbe3c3775cdeaadd185343cd264c3911a172c1b08c5fcb086b5881809f3c7",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/567863-june-2024-mark-scheme-paper-21.pdf",
+      "role": "ms"
+    },
+    "9702_s24_ms_41": {
+      "file": "papers/9702_s24_ms_41/ms.pdf",
+      "bytes": 223994,
+      "sha256": "c5f4d93da31156331ac2acb31e927ae431f2596cd2fe60ed9dab9c02201c2ca5",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/567866-june-2024-mark-scheme-paper-41.pdf",
+      "role": "ms"
+    },
+    "9702_s24_ms_51": {
+      "file": "papers/9702_s24_ms_51/ms.pdf",
+      "bytes": 191159,
+      "sha256": "8e7d621da2cd8ab7a6632178c6043fdf9c9847a77c9732712f045b9ce8242ddc",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/567867-june-2024-mark-scheme-paper-51.pdf",
+      "role": "ms"
+    },
+    "9702_s24_qp_11": {
+      "file": "papers/9702_s24_qp_11/qp.pdf",
+      "bytes": 383194,
+      "sha256": "7887f00a08230707e441629a9fde4c0b66837abfde59bcb612a719ee47ad83e3",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/567870-june-2024-question-paper-11.pdf",
+      "role": "qp"
+    },
+    "9702_s24_qp_21": {
+      "file": "papers/9702_s24_qp_21/qp.pdf",
+      "bytes": 2632949,
+      "sha256": "e675035c867a62c3648bad19d182d14a8a8614927f6ccc7aaa4b575405ca4346",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/567868-june-2024-question-paper-21.pdf",
+      "role": "qp"
+    },
+    "9702_s24_qp_31": {
+      "file": "papers/9702_s24_qp_31/qp.pdf",
+      "bytes": 967797,
+      "sha256": "9c5ef6208e4e85ee3f8875274e4f29b1f159ebcadb5ed1ff4f6b1e63686a6859",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/567869-june-2024-question-paper-31.pdf",
+      "role": "qp"
+    },
+    "9702_s24_qp_41": {
+      "file": "papers/9702_s24_qp_41/qp.pdf",
+      "bytes": 3497896,
+      "sha256": "75b24a18266c202aa92244d93ac859c27576ad5542ac7ae2a6ea97e7e0c12b4d",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/567871-june-2024-question-paper-41.pdf",
+      "role": "qp"
+    },
+    "9702_s24_qp_51": {
+      "file": "papers/9702_s24_qp_51/qp.pdf",
+      "bytes": 1771440,
+      "sha256": "004a9bcdaa49cf87b038cba604101bb03132ca54cf33ca690b3dd4dd4ba82957",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/567872-june-2024-question-paper-51.pdf",
+      "role": "qp"
+    },
+    "9709_s24_ms_11": {
+      "file": "papers/9709_s24_ms_11/ms.pdf",
+      "bytes": 336328,
+      "sha256": "e85474937a9560c6485020eee375593f006d888f8d1e321575744e6f6e4e7a01",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/567738-june-2024-mark-scheme-paper-11.pdf",
+      "role": "ms"
+    },
+    "9709_s24_ms_21": {
+      "file": "papers/9709_s24_ms_21/ms.pdf",
+      "bytes": 251098,
+      "sha256": "b20197787d3ebc8e3594dc5b59b2046d76475f3c2c94a262a5f81b11d6307253",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/567739-june-2024-mark-scheme-paper-21.pdf",
+      "role": "ms"
+    },
+    "9709_s24_ms_31": {
+      "file": "papers/9709_s24_ms_31/ms.pdf",
+      "bytes": 429992,
+      "sha256": "e5c85de6c6a6d9d81a8d44601c78fdb6a044aa0ce2a515ac95982586c807bd59",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/567740-june-2024-mark-scheme-paper-31.pdf",
+      "role": "ms"
+    },
+    "9709_s24_ms_41": {
+      "file": "papers/9709_s24_ms_41/ms.pdf",
+      "bytes": 516795,
+      "sha256": "67ed583021c6654bb1f35331489584c2d84054d4a70de6d1ea786f32c7cd4c25",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/673787-june-2024-mark-scheme-paper-41.pdf",
+      "role": "ms"
+    },
+    "9709_s24_ms_51": {
+      "file": "papers/9709_s24_ms_51/ms.pdf",
+      "bytes": 343776,
+      "sha256": "6d73178cb40bcc2f7376fd5ba2d110defe3d41d673d0a93e4cc5e56883e2fd6a",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/673789-june-2024-mark-scheme-paper-51.pdf",
+      "role": "ms"
+    },
+    "9709_s24_ms_61": {
+      "file": "papers/9709_s24_ms_61/ms.pdf",
+      "bytes": 311435,
+      "sha256": "eb332e8ee247445b9ff9f75e360a73e7c038ed31ac570cd7a7f178c0b5a3a9b5",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/673791-june-2024-mark-scheme-paper-61.pdf",
+      "role": "ms"
+    },
+    "9709_s24_qp_11": {
+      "file": "papers/9709_s24_qp_11/qp.pdf",
+      "bytes": 1132137,
+      "sha256": "3f974ef05f6a3d262370fa46ac91adc9039f600c65a2c343d22ec3e85689bf47",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/567744-june-2024-question-paper-11.pdf",
+      "role": "qp"
+    },
+    "9709_s24_qp_21": {
+      "file": "papers/9709_s24_qp_21/qp.pdf",
+      "bytes": 2772377,
+      "sha256": "1bd9ae63af82c790a4fcf4b82a1d5169b6602d4c3fdeaf217d041214057d88ed",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/567745-june-2024-question-paper-21.pdf",
+      "role": "qp"
+    },
+    "9709_s24_qp_31": {
+      "file": "papers/9709_s24_qp_31/qp.pdf",
+      "bytes": 3465621,
+      "sha256": "919b6eaa18a542c8bea2ed3a46cdf3d2ab04cd684e46cf3b5d6bdf906187e157",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/567746-june-2024-question-paper-31.pdf",
+      "role": "qp"
+    },
+    "9709_s24_qp_41": {
+      "file": "papers/9709_s24_qp_41/qp.pdf",
+      "bytes": 911521,
+      "sha256": "a8a4b18c9461c2fe1620d7c7ca8bedda414161ad8cf0be43ad4d45a5297d80c4",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/673793-june-2024-question-paper-41.pdf",
+      "role": "qp"
+    },
+    "9709_s24_qp_51": {
+      "file": "papers/9709_s24_qp_51/qp.pdf",
+      "bytes": 919690,
+      "sha256": "484452deeb4ff81c0052283007d2c45af014bb8b907ed7275d79be0832233b13",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/673795-june-2024-question-paper-51.pdf",
+      "role": "qp"
+    },
+    "9709_s24_qp_61": {
+      "file": "papers/9709_s24_qp_61/qp.pdf",
+      "bytes": 923117,
+      "sha256": "581898426279cce9485e87e79c7fe95b4f6ac320a95821d6a8a0b01802f941bc",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceUrl": "https://www.cambridgeinternational.org/Images/673797-june-2024-question-paper-61.pdf",
+      "role": "qp"
+    },
+    "9709_s26_11_qp": {
+      "qp": {
+        "file": "9709_s26_11_qp/qp.pdf",
+        "bytes": 119163,
+        "sha256": "ec79869627835e4c73a540286e0cb142985fe2597f30a3e8fe876bca9c130d9f",
+        "sourceHost": "dynamicpapers.com",
+        "sourceUrl": "https://dynamicpapers.com/wp-content/uploads/2026/11/9709%20Mathematics%20June%202026%20Question%20Paper%20%2011.pdf"
+      }
+    },
+    "9709_s26_11_ms": {
+      "ms": {
+        "file": "9709_s26_11_ms/ms.pdf",
+        "bytes": 622663,
+        "sha256": "7203bd291797fa23029c496505dc668aeef3afb82c43253de4b0fa81a8419df0",
+        "sourceHost": "dynamicpapers.com",
+        "sourceUrl": "https://dynamicpapers.com/wp-content/uploads/2026/11/9709%20Mathematics%20June%202026%20Mark%20Scheme%20%2011.pdf"
+      }
+    },
+    "9702_s26_11_qp": {
+      "qp": {
+        "file": "9702_s26_11_qp/qp.pdf",
+        "bytes": 379237,
+        "sha256": "3164439174f61118a5bd4c97516ef6bd1f9f1deefebdb321adf40a04938d1179",
+        "sourceHost": "dynamicpapers.com",
+        "sourceUrl": "https://dynamicpapers.com/wp-content/uploads/2026/11/9702%20Physics%20June%202026%20Question%20Paper%20%2011.pdf"
+      }
+    },
+    "9702_s26_11_ms": {
+      "ms": {
+        "file": "9702_s26_11_ms/ms.pdf",
+        "bytes": 202216,
+        "sha256": "85e5cc471e2831c04821a0ee1da33c55aa135a269d0552a0b5d7b470ed1c2ce9",
+        "sourceHost": "dynamicpapers.com",
+        "sourceUrl": "https://dynamicpapers.com/wp-content/uploads/2026/11/9702%20Physics%20June%202026%20Mark%20Scheme%20%2011.pdf"
+      }
+    },
+    "9701_s26_11_qp": {
+      "qp": {
+        "file": "9701_s26_11_qp/qp.pdf",
+        "bytes": 927993,
+        "sha256": "9ac25d8a4e8024dea562cf8938722538d1d2c27d24cea4713d78f0f17c7e5c4d",
+        "sourceHost": "dynamicpapers.com",
+        "sourceUrl": "https://dynamicpapers.com/wp-content/uploads/2026/11/9701%20Chemistry%20June%202026%20Question%20Paper%20%2011.pdf"
+      }
+    },
+    "9701_s26_11_ms": {
+      "ms": {
+        "file": "9701_s26_11_ms/ms.pdf",
+        "bytes": 202226,
+        "sha256": "3969db640dedb1b4b1dc1b596d323b9c4c33eb7851d47f5e60637ab3699cf72f",
+        "sourceHost": "dynamicpapers.com",
+        "sourceUrl": "https://dynamicpapers.com/wp-content/uploads/2026/11/9701%20Chemistry%20June%202026%20Mark%20Scheme%20%2011.pdf"
+      }
+    },
+    "0610_s26_11_qp": {
+      "qp": {
+        "file": "0610_s26_11_qp/qp.pdf",
+        "bytes": 2045705,
+        "sha256": "16d18e18bfeabcf3a0e7a0b517796e233093f213bc9e84b01e8e48443cf06182",
+        "sourceHost": "dynamicpapers.com",
+        "sourceUrl": "https://dynamicpapers.com/wp-content/uploads/2015/09/0610%20Biology%20June%202026%20Question%20Paper%20%2011.pdf"
+      }
+    },
+    "0610_s26_11_ms": {
+      "ms": {
+        "file": "0610_s26_11_ms/ms.pdf",
+        "bytes": 202674,
+        "sha256": "a060f21a3e328334dabf7f1571780e7dbc2d93392010a688d7915d851a5e5250",
+        "sourceHost": "dynamicpapers.com",
+        "sourceUrl": "https://dynamicpapers.com/wp-content/uploads/2015/09/0610%20Biology%20June%202026%20Mark%20Scheme%20%2011.pdf"
+      }
+    },
+    "0500_s26_11_qp": {
+      "qp": {
+        "file": "0500_s26_11_qp/qp.pdf",
+        "bytes": 98934,
+        "sha256": "39ea47811f1dfd7295fb4fd8453855cb148d1662638b1d1eca7325539012f62a",
+        "sourceHost": "dynamicpapers.com",
+        "sourceUrl": "https://dynamicpapers.com/wp-content/uploads/2015/09/0500%20English%20-%20First%20Language%20June%202026%20Question%20Paper%20%2011.pdf"
+      }
+    },
+    "0500_s26_11_ms": {
+      "ms": {
+        "file": "0500_s26_11_ms/ms.pdf",
+        "bytes": 525634,
+        "sha256": "b34a7e5bb7e240d6547068ca6b8d7e6ce29311f9ce3a8d61494017fe7b8bfafe",
+        "sourceHost": "dynamicpapers.com",
+        "sourceUrl": "https://dynamicpapers.com/wp-content/uploads/2015/09/0500%20English%20-%20First%20Language%20June%202026%20Mark%20Scheme%20%2011.pdf"
+      }
+    },
+    "0620_s24_11_qp": {
+      "qp": {
+        "file": "0620_s24_11_qp/qp.pdf",
+        "bytes": 1937277,
+        "sha256": "12a22e07f1250c5f5f1d9ff28a031278832032230de579a8ed166ef18f7a68c3",
+        "sourceHost": "dynamicpapers.com",
+        "sourceUrl": "https://dynamicpapers.com/wp-content/uploads/2015/09/0620_s24_qp_11.pdf?dl=1"
+      }
+    },
+    "0620_s24_11_ms": {
+      "ms": {
+        "file": "0620_s24_11_ms/ms.pdf",
+        "bytes": 672856,
+        "sha256": "ad4b4ba118bb843f55851286ff5809b7d6a2e0bf69dbc9a521f8e36b53114614",
+        "sourceHost": "dynamicpapers.com",
+        "sourceUrl": "https://dynamicpapers.com/wp-content/uploads/2015/09/0620_s24_ms_11.pdf?dl=1"
+      }
+    },
+    "0620_s24_21_qp": {
+      "qp": {
+        "file": "0620_s24_21_qp/qp.pdf",
+        "bytes": 1928313,
+        "sha256": "3d02f23e018a0b040191d500c9ee92418566096129850df628738db218ac47f1",
+        "sourceHost": "dynamicpapers.com",
+        "sourceUrl": "https://dynamicpapers.com/wp-content/uploads/2015/09/0620_s24_qp_21.pdf?dl=1"
+      }
+    },
+    "0620_s24_21_ms": {
+      "ms": {
+        "file": "0620_s24_21_ms/ms.pdf",
+        "bytes": 672854,
+        "sha256": "ac8d22a7539e761408e0738b8f1a308e9e5a54110060475021c6fcc38b29e242",
+        "sourceHost": "dynamicpapers.com",
+        "sourceUrl": "https://dynamicpapers.com/wp-content/uploads/2015/09/0620_s24_ms_21.pdf?dl=1"
+      }
+    },
+    "0625_s24_11_qp": {
+      "qp": {
+        "file": "0625_s24_11_qp/qp.pdf",
+        "bytes": 1555446,
+        "sha256": "78799a87b2db84f1471d89602d1b768e2b82c1ee6f0f2b3becbf4854e97f6d0e",
+        "sourceHost": "dynamicpapers.com",
+        "sourceUrl": "https://dynamicpapers.com/wp-content/uploads/2015/09/0625_s24_qp_11.pdf?dl=1"
+      }
+    },
+    "0625_s24_11_ms": {
+      "ms": {
+        "file": "0625_s24_11_ms/ms.pdf",
+        "bytes": 672841,
+        "sha256": "8f354d1dc711e34ceda204359e820341cd27dd857a8099f47c68b287681907cf",
+        "sourceHost": "dynamicpapers.com",
+        "sourceUrl": "https://dynamicpapers.com/wp-content/uploads/2015/09/0625_s24_ms_11.pdf?dl=1"
+      }
+    },
+    "0625_s24_21_qp": {
+      "qp": {
+        "file": "0625_s24_21_qp/qp.pdf",
+        "bytes": 1453177,
+        "sha256": "0e38925a5157d59b4a60e0213c7f283c40d74e8c48b033075b60047042002a42",
+        "sourceHost": "dynamicpapers.com",
+        "sourceUrl": "https://dynamicpapers.com/wp-content/uploads/2015/09/0625_s24_qp_21.pdf?dl=1"
+      }
+    },
+    "0625_s24_21_ms": {
+      "ms": {
+        "file": "0625_s24_21_ms/ms.pdf",
+        "bytes": 673403,
+        "sha256": "b6e7af7f075621dbe63db9154030070d2d8d369fba609b0f09dacb88fac1082e",
+        "sourceHost": "dynamicpapers.com",
+        "sourceUrl": "https://dynamicpapers.com/wp-content/uploads/2015/09/0625_s24_ms_21.pdf?dl=1"
+      }
+    },
+    "9700_s24_11_qp": {
+      "qp": {
+        "file": "9700_s24_11_qp/qp.pdf",
+        "bytes": 2834857,
+        "sha256": "69e9c66a99b0b81f7e4ec20d60d9180c84eafea6609007b3c97e623ae7cb14a4",
+        "sourceHost": "dynamicpapers.com",
+        "sourceUrl": "https://dynamicpapers.com/wp-content/uploads/2015/09/9700_s24_qp_11.pdf?dl=1"
+      }
+    },
+    "9700_s24_11_ms": {
+      "ms": {
+        "file": "9700_s24_11_ms/ms.pdf",
+        "bytes": 672844,
+        "sha256": "c7b6a63acd6bae3675d527b682089041eff593e90a566470ac846f3e715f27b7",
+        "sourceHost": "dynamicpapers.com",
+        "sourceUrl": "https://dynamicpapers.com/wp-content/uploads/2015/09/9700_s24_ms_11.pdf?dl=1"
+      }
+    },
+    "9701_s24_11_qp": {
+      "qp": {
+        "file": "9701_s24_11_qp/qp.pdf",
+        "bytes": 1727660,
+        "sha256": "b3dd2484297912095567c22ae7bd77600e4a848b292f7daed38fc6019935b95c",
+        "sourceHost": "dynamicpapers.com",
+        "sourceUrl": "https://dynamicpapers.com/wp-content/uploads/2015/09/9701_s24_qp_11.pdf?dl=1"
+      }
+    },
+    "9701_s24_11_ms": {
+      "ms": {
+        "file": "9701_s24_11_ms/ms.pdf",
+        "bytes": 672649,
+        "sha256": "1ef821e6ec00ed3d8d92cbe6126b19274988b63d67e8010412effa1cf2ee7223",
+        "sourceHost": "dynamicpapers.com",
+        "sourceUrl": "https://dynamicpapers.com/wp-content/uploads/2015/09/9701_s24_ms_11.pdf?dl=1"
+      }
+    },
+    "9702_s24_11_qp": {
+      "qp": {
+        "file": "9702_s24_11_qp/qp.pdf",
+        "bytes": 1588166,
+        "sha256": "249b69c5c02c6b2e04bf3aece42f48e6debfbf8d42218324ccf4efecd85bf669",
+        "sourceHost": "dynamicpapers.com",
+        "sourceUrl": "https://dynamicpapers.com/wp-content/uploads/2015/09/9702_s24_qp_11.pdf?dl=1"
+      }
+    },
+    "9702_s24_11_ms": {
+      "ms": {
+        "file": "9702_s24_11_ms/ms.pdf",
+        "bytes": 672386,
+        "sha256": "39223977871a49ab2e7858449a4ef05ff7f978f7fe01773168c35655b1a5c8d9",
+        "sourceHost": "dynamicpapers.com",
+        "sourceUrl": "https://dynamicpapers.com/wp-content/uploads/2015/09/9702_s24_ms_11.pdf?dl=1"
+      }
+    }
+  },
+  "version": 1,
+  "runId": "2026-12-10T12-35-56-378Z",
+  "generatedAt": "2026-12-10T12:38:22.274Z"
+}
