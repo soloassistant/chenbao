@@ -419,6 +419,8 @@ const zh = {
   'mock.paperProgress': '已答 {done} / {total} 题',
   'mock.paperQuestion': '第 {no} 题',
   'mock.paperMarks': '{n} 分',
+  'mock.paperImageBroken': '题面图加载失败，请点「打开原卷（PDF）」查看该题。',
+  'mock.paperDiscounted': '官方已作废本题 · 不计分',
   'mock.paperCommand': '作答要求：{text}',
   'mock.paperNumericPlaceholder': '在这里输入答案',
   'mock.paperWrittenPlaceholder': '在这里写下你的解答过程',

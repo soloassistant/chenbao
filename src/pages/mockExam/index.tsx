@@ -19,7 +19,7 @@
  *   站内只负责按数据出题与判分。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Input, Textarea } from '@tarojs/components';
+import { View, Text, Input, Textarea, Image } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import classnames from 'classnames';
 import { useT } from '@/store/language';
@@ -53,6 +53,7 @@ import {
   type PaperStructure
 } from '@/services/paperExam';
 import { gradeWrittenWithAi, type AiGradeQuestion } from '@/services/paperAiGrading';
+import { paperImageUrl } from '@/services/paperImageQuestions';
 import {
   gradeSelfAssess,
   planSelfAssess,
@@ -175,6 +176,8 @@ export default function MockExamPage() {
   const [paperPhase, setPaperPhase] = useState<'exam' | 'graded'>('exam');
   /** 真题作答（题号 → 作答） */
   const [paperAnswers, setPaperAnswers] = useState<PaperResponses>({});
+  /** 题面图加载失败（题号 → true）：如实告诉用户图没出来，不留空白 */
+  const [paperImgBroken, setPaperImgBroken] = useState<Record<string, boolean>>({});
   /** 客观题本地判分结果 */
   const [paperObjective, setPaperObjective] = useState<PaperObjectiveGrade[]>([]);
   /** 解答题 AI 批改结果（题号 → 判定） */
@@ -840,6 +843,24 @@ export default function MockExamPage() {
       return String(r).trim() !== '';
     }).length;
 
+    /* 题面图（2026-12-13）：含图 / 选项在图上的题，文本层抽不出题面
+       ⇒ 题面用**官方原件渲染的图**；图加载失败要出声，不留空白。 */
+    const renderQuestionImage = (v: (typeof paperViews)[number]) => {
+      if (!v.image) return null;
+      if (paperImgBroken[v.no]) {
+        return <Text className={styles.stateDesc}>{t('mock.paperImageBroken')}</Text>;
+      }
+      return (
+        <Image
+          className={styles.questionImage}
+          src={paperImageUrl(v.image)}
+          mode='widthFix'
+          lazyLoad
+          onError={() => setPaperImgBroken((prev) => ({ ...prev, [v.no]: true }))}
+        />
+      );
+    };
+
     const renderQuestionInput = (v: (typeof paperViews)[number]) => {
       const current = paperAnswers[v.no];
       if (v.inputType === 'single' || v.inputType === 'multiple') {
@@ -924,7 +945,9 @@ export default function MockExamPage() {
                   <Text className={styles.badge}>{t('mock.paperQuestion', { no: v.no })}</Text>
                   <Text className={styles.badge}>{t('mock.paperMarks', { n: String(v.mark) })}</Text>
                 </View>
+                {renderQuestionImage(v)}
                 <Text className={styles.questionStem}>{v.stem}</Text>
+                {v.discounted ? <Text className={styles.stateDesc}>{t('mock.paperDiscounted')}</Text> : null}
                 {v.command ? (
                   <Text className={styles.stateDesc}>{t('mock.paperCommand', { text: v.command })}</Text>
                 ) : null}
@@ -1015,7 +1038,9 @@ export default function MockExamPage() {
                       </Text>
                     ) : null}
                   </View>
+                  {renderQuestionImage(v)}
                   <Text className={styles.stem}>{v.stem}</Text>
+                  {v.discounted ? <Text className={styles.detailRow}>{t('mock.paperDiscounted')}</Text> : null}
                   {objective ? (
                     <Text className={styles.detailRow}>
                       {t('mock.mine')}：{paperAnswers[v.no] ? String(paperAnswers[v.no]) : t('mock.unanswered')}

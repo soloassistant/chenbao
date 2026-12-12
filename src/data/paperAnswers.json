@@ -1,0 +1,2200 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-12T18:49:46.020Z",
+  "note": "**完整答案表**：只依赖官方 ms（评分标准）的文本层，与题面抽取**解耦** ⇒ 含图题、以及英语/数学这类文本层抽不出 MC 的卷，**照样有答案可判分**。sha256 与字节数由 .tools/build-paper-image-questions.mjs 实测核对，不手写。",
+  "papers": [
+    {
+      "key": "a3afcaf39b1caa905ef594cba0d29ef42da3c68a",
+      "qpUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s26_qp_11.pdf",
+      "msUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s26_ms_11.pdf",
+      "title": "CAIE 物理 9702/11 · 2026-06 · 客观题（文本层入库 32/40 题）",
+      "declaredTotal": 40,
+      "answers": [
+        {
+          "no": 1,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 2,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 3,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 4,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 5,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 6,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 7,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 8,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 9,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 10,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 11,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 12,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 13,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 14,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 15,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 16,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 17,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 18,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 19,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 20,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 21,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 22,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 23,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 24,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 25,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 26,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 27,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 28,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 29,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 30,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 31,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 32,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 33,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 34,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 35,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 36,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 37,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 38,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 39,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 40,
+          "answer": "D",
+          "marks": 1
+        }
+      ],
+      "answerCount": 40,
+      "discounted": [],
+      "rejectedLines": [],
+      "source": {
+        "host": "dynamicpapers.com",
+        "url": "https://dynamicpapers.com/wp-content/uploads/2026/11/9702%20Physics%20June%202026%20Mark%20Scheme%20%2011.pdf",
+        "sha256": "85e5cc471e2831c04821a0ee1da33c55aa135a269d0552a0b5d7b470ed1c2ce9",
+        "path": "papers\\9702_s26_11_ms\\ms.pdf",
+        "kind": "mirror"
+      }
+    },
+    {
+      "key": "dec49f89dbfd334fcf3f1a36a13f4d0c38c50069",
+      "qpUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0610_s26_qp_11.pdf",
+      "msUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0610_s26_ms_11.pdf",
+      "title": "CAIE 生物 0610/11 · 2026-06 · 客观题（文本层入库 35/40 题）",
+      "declaredTotal": 40,
+      "answers": [
+        {
+          "no": 1,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 2,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 3,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 4,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 5,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 6,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 7,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 8,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 9,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 10,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 11,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 12,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 13,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 14,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 15,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 16,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 17,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 18,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 19,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 20,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 21,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 22,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 23,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 24,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 25,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 26,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 27,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 28,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 29,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 30,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 31,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 32,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 33,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 34,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 35,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 36,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 37,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 38,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 39,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 40,
+          "answer": "B",
+          "marks": 1
+        }
+      ],
+      "answerCount": 40,
+      "discounted": [],
+      "rejectedLines": [],
+      "source": {
+        "host": "dynamicpapers.com",
+        "url": "https://dynamicpapers.com/wp-content/uploads/2015/09/0610%20Biology%20June%202026%20Mark%20Scheme%20%2011.pdf",
+        "sha256": "a060f21a3e328334dabf7f1571780e7dbc2d93392010a688d7915d851a5e5250",
+        "path": "papers\\0610_s26_11_ms\\ms.pdf",
+        "kind": "mirror"
+      }
+    },
+    {
+      "key": "e7d7ed7684b0ad03a69316a2c36e309d5eb0c28d",
+      "qpUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9701_s26_qp_11.pdf",
+      "msUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9701_s26_ms_11.pdf",
+      "title": "CAIE 化学 9701/11 · 2026-06 · 客观题（文本层入库 32/40 题）",
+      "declaredTotal": 40,
+      "answers": [
+        {
+          "no": 1,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 2,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 3,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 4,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 5,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 6,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 7,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 8,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 9,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 10,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 11,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 12,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 13,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 14,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 15,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 16,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 17,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 18,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 19,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 20,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 21,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 22,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 23,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 24,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 25,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 26,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 27,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 28,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 29,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 30,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 31,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 32,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 33,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 34,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 35,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 36,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 37,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 38,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 39,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 40,
+          "answer": "C",
+          "marks": 1
+        }
+      ],
+      "answerCount": 40,
+      "discounted": [],
+      "rejectedLines": [],
+      "source": {
+        "host": "dynamicpapers.com",
+        "url": "https://dynamicpapers.com/wp-content/uploads/2026/11/9701%20Chemistry%20June%202026%20Mark%20Scheme%20%2011.pdf",
+        "sha256": "3969db640dedb1b4b1dc1b596d323b9c4c33eb7851d47f5e60637ab3699cf72f",
+        "path": "papers\\9701_s26_11_ms\\ms.pdf",
+        "kind": "mirror"
+      }
+    },
+    {
+      "key": "28eea4b86e978ed597653516560d16012aa04df1",
+      "qpUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0620_s24_qp_11.pdf",
+      "msUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0620_s24_ms_11.pdf",
+      "title": "CAIE 化学 0620/11 · 2024-06 · 客观题（文本层入库 37/40 题）",
+      "declaredTotal": 40,
+      "answers": [
+        {
+          "no": 1,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 2,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 3,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 4,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 5,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 6,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 7,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 8,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 9,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 10,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 11,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 12,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 13,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 14,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 15,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 16,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 17,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 18,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 19,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 20,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 21,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 22,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 23,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 24,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 25,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 26,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 27,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 28,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 29,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 30,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 31,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 32,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 33,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 34,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 35,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 36,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 37,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 38,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 39,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 40,
+          "answer": "D",
+          "marks": 1
+        }
+      ],
+      "answerCount": 40,
+      "discounted": [],
+      "rejectedLines": [],
+      "source": {
+        "host": "www.cambridgeinternational.org",
+        "url": "https://www.cambridgeinternational.org/Images/520492-june-2024-mark-scheme-paper-11.pdf",
+        "sha256": "136b55e1c7993adc96139c8084c3713fce4cf849767d9e259572d2db65a29111",
+        "path": "papers\\0620_s24_ms_11\\ms.pdf",
+        "kind": "official"
+      }
+    },
+    {
+      "key": "b2c3e7f860729478b79af3d9fbcf48fe5380876f",
+      "qpUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0620_s24_qp_21.pdf",
+      "msUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0620_s24_ms_21.pdf",
+      "title": "CAIE 化学 0620/21 · 2024-06 · 客观题（文本层入库 39/40 题）",
+      "declaredTotal": 40,
+      "answers": [
+        {
+          "no": 1,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 2,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 3,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 4,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 5,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 6,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 7,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 8,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 9,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 10,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 11,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 12,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 13,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 14,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 15,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 16,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 17,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 18,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 19,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 20,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 21,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 22,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 23,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 24,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 25,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 26,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 27,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 28,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 29,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 30,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 31,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 32,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 33,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 34,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 35,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 36,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 37,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 38,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 39,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 40,
+          "answer": "C",
+          "marks": 1
+        }
+      ],
+      "answerCount": 40,
+      "discounted": [],
+      "rejectedLines": [],
+      "source": {
+        "host": "www.cambridgeinternational.org",
+        "url": "https://www.cambridgeinternational.org/Images/520494-june-2024-mark-scheme-paper-21.pdf",
+        "sha256": "8a6433f8cd8d6fcb0040bc39b796e0a863cad65c8debc2b8b4feb161849ea557",
+        "path": "papers\\0620_s24_ms_21\\ms.pdf",
+        "kind": "official"
+      }
+    },
+    {
+      "key": "9fdf324fc776c924bc96bb4a020934ae86b0d454",
+      "qpUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s24_qp_11.pdf",
+      "msUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s24_ms_11.pdf",
+      "title": "CAIE 物理 0625/11 · 2024-06 · 客观题（文本层入库 37/40 题）",
+      "declaredTotal": 40,
+      "answers": [
+        {
+          "no": 1,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 2,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 3,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 4,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 5,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 6,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 7,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 8,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 9,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 10,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 11,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 12,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 13,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 14,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 15,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 16,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 17,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 18,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 19,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 20,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 21,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 22,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 23,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 24,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 25,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 26,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 27,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 28,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 29,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 30,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 31,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 32,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 33,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 34,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 35,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 36,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 37,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 38,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 39,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 40,
+          "answer": "C",
+          "marks": 1
+        }
+      ],
+      "answerCount": 40,
+      "discounted": [],
+      "rejectedLines": [],
+      "source": {
+        "host": "www.cambridgeinternational.org",
+        "url": "https://www.cambridgeinternational.org/Images/570004-june-2024-mark-scheme-paper-11.pdf",
+        "sha256": "464ecd1df09caaae2ea793434b783d60de46bfe6f422d2753380430e66ae6bf6",
+        "path": "papers\\0625_s24_ms_11\\ms.pdf",
+        "kind": "official"
+      }
+    },
+    {
+      "key": "45ea7503386881af749f687ffe7e115e491076fe",
+      "qpUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s24_qp_21.pdf",
+      "msUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s24_ms_21.pdf",
+      "title": "CAIE 物理 0625/21 · 2024-06 · 客观题（文本层入库 33/40 题）",
+      "declaredTotal": 40,
+      "answers": [
+        {
+          "no": 1,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 2,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 3,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 4,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 5,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 6,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 7,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 8,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 9,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 10,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 11,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 12,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 13,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 14,
+          "answer": "DISCOUNTED",
+          "marks": 1,
+          "discounted": true
+        },
+        {
+          "no": 15,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 16,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 17,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 18,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 19,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 20,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 21,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 22,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 23,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 24,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 25,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 26,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 27,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 28,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 29,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 30,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 31,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 32,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 33,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 34,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 35,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 36,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 37,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 38,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 39,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 40,
+          "answer": "A",
+          "marks": 1
+        }
+      ],
+      "answerCount": 40,
+      "discounted": [
+        14
+      ],
+      "rejectedLines": [],
+      "source": {
+        "host": "www.cambridgeinternational.org",
+        "url": "https://www.cambridgeinternational.org/Images/570005-june-2024-mark-scheme-paper-21.pdf",
+        "sha256": "88f069c4ff9354150294d6ea086ec19e2902b999d712f81d1c6a17b8a5100f60",
+        "path": "papers\\0625_s24_ms_21\\ms.pdf",
+        "kind": "official"
+      }
+    },
+    {
+      "key": "3c2f30ea8da29fed5a44d7ab373d0ba9ad6a893a",
+      "qpUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9700_s24_qp_11.pdf",
+      "msUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9700_s24_ms_11.pdf",
+      "title": "CAIE 生物 9700/11 · 2024-06 · 客观题（文本层入库 38/40 题）",
+      "declaredTotal": 40,
+      "answers": [
+        {
+          "no": 1,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 2,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 3,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 4,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 5,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 6,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 7,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 8,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 9,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 10,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 11,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 12,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 13,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 14,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 15,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 16,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 17,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 18,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 19,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 20,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 21,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 22,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 23,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 24,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 25,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 26,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 27,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 28,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 29,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 30,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 31,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 32,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 33,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 34,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 35,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 36,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 37,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 38,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 39,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 40,
+          "answer": "D",
+          "marks": 1
+        }
+      ],
+      "answerCount": 40,
+      "discounted": [],
+      "rejectedLines": [],
+      "source": {
+        "host": "www.cambridgeinternational.org",
+        "url": "https://www.cambridgeinternational.org/Images/566825-june-2024-mark-scheme-paper-11.pdf",
+        "sha256": "bdb0a44d22074057140dfed74b41f5831b18e5b17591e20e7362e437937e7417",
+        "path": "papers\\9700_s24_ms_11\\ms.pdf",
+        "kind": "official"
+      }
+    },
+    {
+      "key": "b96ca8397e38be181a9f7b38e6f51feccd772a9a",
+      "qpUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9701_s24_qp_11.pdf",
+      "msUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9701_s24_ms_11.pdf",
+      "title": "CAIE 化学 9701/11 · 2024-06 · 客观题（文本层入库 33/40 题）",
+      "declaredTotal": 40,
+      "answers": [
+        {
+          "no": 1,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 2,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 3,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 4,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 5,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 6,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 7,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 8,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 9,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 10,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 11,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 12,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 13,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 14,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 15,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 16,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 17,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 18,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 19,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 20,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 21,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 22,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 23,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 24,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 25,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 26,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 27,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 28,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 29,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 30,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 31,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 32,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 33,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 34,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 35,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 36,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 37,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 38,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 39,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 40,
+          "answer": "B",
+          "marks": 1
+        }
+      ],
+      "answerCount": 40,
+      "discounted": [],
+      "rejectedLines": [],
+      "source": {
+        "host": "www.cambridgeinternational.org",
+        "url": "https://www.cambridgeinternational.org/Images/567193-june-2024-mark-scheme-paper-11.pdf",
+        "sha256": "03cd159c24464f12e7f4904caf41cf522bad346462a1d7acbee86f85b25ebf06",
+        "path": "papers\\9701_s24_ms_11\\ms.pdf",
+        "kind": "official"
+      }
+    },
+    {
+      "key": "2b8bb3ba28221436f75a1021d318a257f6f000a6",
+      "qpUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s24_qp_11.pdf",
+      "msUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s24_ms_11.pdf",
+      "title": "CAIE 物理 9702/11 · 2024-06 · 客观题（文本层入库 31/40 题）",
+      "declaredTotal": 40,
+      "answers": [
+        {
+          "no": 1,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 2,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 3,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 4,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 5,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 6,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 7,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 8,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 9,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 10,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 11,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 12,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 13,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 14,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 15,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 16,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 17,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 18,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 19,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 20,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 21,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 22,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 23,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 24,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 25,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 26,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 27,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 28,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 29,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 30,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 31,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 32,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 33,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 34,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 35,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 36,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 37,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 38,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 39,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 40,
+          "answer": "A",
+          "marks": 1
+        }
+      ],
+      "answerCount": 40,
+      "discounted": [],
+      "rejectedLines": [],
+      "source": {
+        "host": "www.cambridgeinternational.org",
+        "url": "https://www.cambridgeinternational.org/Images/567865-june-2024-mark-scheme-paper-11.pdf",
+        "sha256": "c3286c39a87917085f1a25092645afeb34cf1316d706ff8696d8814c61587903",
+        "path": "papers\\9702_s24_ms_11\\ms.pdf",
+        "kind": "official"
+      }
+    }
+  ]
+}
