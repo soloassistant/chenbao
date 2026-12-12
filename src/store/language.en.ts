@@ -382,6 +382,8 @@ export const en: Record<LangKey, string> = {
   'mock.paperProgress': 'Answered {done} / {total}',
   'mock.paperQuestion': 'Q{no}',
   'mock.paperMarks': '{n} marks',
+  'mock.paperImageBroken': 'Question image failed to load. Open the original paper (PDF) to see this question.',
+  'mock.paperDiscounted': 'Withdrawn by the exam board · not marked',
   'mock.paperCommand': 'Requirement: {text}',
   'mock.paperNumericPlaceholder': 'Type your answer here',
   'mock.paperWrittenPlaceholder': 'Write your working here',

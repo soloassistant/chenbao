@@ -1,0 +1,1025 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-12T18:49:46.019Z",
+  "note": "**题面图**登记：把官方原件的题面区域渲染成 PNG（pypdfium2 裁剪），补上「含图 / 选项在图上」的题。`image` 是**站内相对路径**（同源 ⇒ 无 CORS；小程序端由客户端补绝对域名）。本文件只登记**源 PDF 能派生的事实**（页码 / bbox / 答案 / 源 PDF 的 sha256）；PNG 的字节数与 sha256 写在构建期产物 `papers/<key>/img/manifest.json` 里（渲染结果依赖 pdfium 版本 ⇒ 不钉进版本库）。答案来自官方 ms 的完整答案表（paperAnswers.json）。",
+  "papers": [
+    {
+      "key": "a3afcaf39b1caa905ef594cba0d29ef42da3c68a",
+      "qpUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s26_qp_11.pdf",
+      "msUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s26_ms_11.pdf",
+      "title": "CAIE 物理 9702/11 · 2026-06 · 客观题（文本层入库 32/40 题）",
+      "declaredTotal": 40,
+      "mode": "image-for-missing",
+      "source": {
+        "host": "dynamicpapers.com",
+        "url": "https://dynamicpapers.com/wp-content/uploads/2026/11/9702%20Physics%20June%202026%20Question%20Paper%20%2011.pdf",
+        "sha256": "3164439174f61118a5bd4c97516ef6bd1f9f1deefebdb321adf40a04938d1179",
+        "path": "papers\\9702_s26_11_qp\\qp.pdf",
+        "kind": "mirror"
+      },
+      "questions": [
+        {
+          "no": "10",
+          "image": "papers/9702_s26_11_qp/img/q-10.png",
+          "page": 5,
+          "bbox": {
+            "x0": 10,
+            "x1": 585,
+            "top": 240.9,
+            "bottom": 434
+          },
+          "pageWidth": 595,
+          "pageHeight": 842,
+          "answer": "B",
+          "marks": 1,
+          "discounted": false
+        },
+        {
+          "no": "15",
+          "image": "papers/9702_s26_11_qp/img/q-15.png",
+          "page": 7,
+          "bbox": {
+            "x0": 10,
+            "x1": 585,
+            "top": 63.8,
+            "bottom": 412.1
+          },
+          "pageWidth": 595,
+          "pageHeight": 842,
+          "answer": "B",
+          "marks": 1,
+          "discounted": false
+        },
+        {
+          "no": "22",
+          "image": "papers/9702_s26_11_qp/img/q-22.png",
+          "page": 9,
+          "bbox": {
+            "x0": 10,
+            "x1": 585,
+            "top": 294.9,
+            "bottom": 515.8
+          },
+          "pageWidth": 595,
+          "pageHeight": 842,
+          "answer": "C",
+          "marks": 1,
+          "discounted": false
+        },
+        {
+          "no": "24",
+          "image": "papers/9702_s26_11_qp/img/q-24.png",
+          "page": 10,
+          "bbox": {
+            "x0": 10,
+            "x1": 585,
+            "top": 63.8,
+            "bottom": 301.2
+          },
+          "pageWidth": 595,
+          "pageHeight": 842,
+          "answer": "C",
+          "marks": 1,
+          "discounted": false
+        },
+        {
+          "no": "27",
+          "image": "papers/9702_s26_11_qp/img/q-27.png",
+          "page": 11,
+          "bbox": {
+            "x0": 10,
+            "x1": 585,
+            "top": 63.8,
+            "bottom": 318
+          },
+          "pageWidth": 595,
+          "pageHeight": 842,
+          "answer": "A",
+          "marks": 1,
+          "discounted": false
+        },
+        {
+          "no": "32",
+          "image": "papers/9702_s26_11_qp/img/q-32.png",
+          "page": 12,
+          "bbox": {
+            "x0": 10,
+            "x1": 585,
+            "top": 524.8,
+            "bottom": 709
+          },
+          "pageWidth": 595,
+          "pageHeight": 842,
+          "answer": "B",
+          "marks": 1,
+          "discounted": false
+        },
+        {
+          "no": "33",
+          "image": "papers/9702_s26_11_qp/img/q-33.png",
+          "page": 13,
+          "bbox": {
+            "x0": 10,
+            "x1": 585,
+            "top": 63.8,
+            "bottom": 289.6
+          },
+          "pageWidth": 595,
+          "pageHeight": 842,
+          "answer": "B",
+          "marks": 1,
+          "discounted": false
+        },
+        {
+          "no": "35",
+          "image": "papers/9702_s26_11_qp/img/q-35.png",
+          "page": 13,
+          "bbox": {
+            "x0": 10,
+            "x1": 585,
+            "top": 376.5,
+            "bottom": 716.9
+          },
+          "pageWidth": 595,
+          "pageHeight": 842,
+          "answer": "A",
+          "marks": 1,
+          "discounted": false
+        }
+      ]
+    },
+    {
+      "key": "dec49f89dbfd334fcf3f1a36a13f4d0c38c50069",
+      "qpUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0610_s26_qp_11.pdf",
+      "msUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0610_s26_ms_11.pdf",
+      "title": "CAIE 生物 0610/11 · 2026-06 · 客观题（文本层入库 35/40 题）",
+      "declaredTotal": 40,
+      "mode": "image-for-missing",
+      "source": {
+        "host": "dynamicpapers.com",
+        "url": "https://dynamicpapers.com/wp-content/uploads/2015/09/0610%20Biology%20June%202026%20Question%20Paper%20%2011.pdf",
+        "sha256": "16d18e18bfeabcf3a0e7a0b517796e233093f213bc9e84b01e8e48443cf06182",
+        "path": "papers\\0610_s26_11_qp\\qp.pdf",
+        "kind": "mirror"
+      },
+      "questions": [
+        {
+          "no": "5",
+          "image": "papers/0610_s26_11_qp/img/q-5.png",
+          "page": 4,
+          "bbox": {
+            "x0": 10,
+            "x1": 585.3,
+            "top": 63.2,
+            "bottom": 365.1
+          },
+          "pageWidth": 595.3,
+          "pageHeight": 841.9,
+          "answer": "B",
+          "marks": 1,
+          "discounted": false
+        },
+        {
+          "no": "11",
+          "image": "papers/0610_s26_11_qp/img/q-11.png",
+          "page": 6,
+          "bbox": {
+            "x0": 10,
+            "x1": 585.3,
+            "top": 63.2,
+            "bottom": 343.5
+          },
+          "pageWidth": 595.3,
+          "pageHeight": 841.9,
+          "answer": "A",
+          "marks": 1,
+          "discounted": false
+        },
+        {
+          "no": "14",
+          "image": "papers/0610_s26_11_qp/img/q-14.png",
+          "page": 7,
+          "bbox": {
+            "x0": 10,
+            "x1": 585.3,
+            "top": 205.7,
+            "bottom": 791.386
+          },
+          "pageWidth": 595.3,
+          "pageHeight": 841.9,
+          "answer": "C",
+          "marks": 1,
+          "discounted": false
+        },
+        {
+          "no": "24",
+          "image": "papers/0610_s26_11_qp/img/q-24.png",
+          "page": 11,
+          "bbox": {
+            "x0": 10,
+            "x1": 585.3,
+            "top": 63.2,
+            "bottom": 359.7
+          },
+          "pageWidth": 595.3,
+          "pageHeight": 841.9,
+          "answer": "A",
+          "marks": 1,
+          "discounted": false
+        },
+        {
+          "no": "30",
+          "image": "papers/0610_s26_11_qp/img/q-30.png",
+          "page": 13,
+          "bbox": {
+            "x0": 10,
+            "x1": 585.3,
+            "top": 63.2,
+            "bottom": 348
+          },
+          "pageWidth": 595.3,
+          "pageHeight": 841.9,
+          "answer": "C",
+          "marks": 1,
+          "discounted": false
+        }
+      ]
+    },
+    {
+      "key": "e7d7ed7684b0ad03a69316a2c36e309d5eb0c28d",
+      "qpUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9701_s26_qp_11.pdf",
+      "msUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9701_s26_ms_11.pdf",
+      "title": "CAIE 化学 9701/11 · 2026-06 · 客观题（文本层入库 32/40 题）",
+      "declaredTotal": 40,
+      "mode": "image-for-missing",
+      "source": {
+        "host": "dynamicpapers.com",
+        "url": "https://dynamicpapers.com/wp-content/uploads/2026/11/9701%20Chemistry%20June%202026%20Question%20Paper%20%2011.pdf",
+        "sha256": "9ac25d8a4e8024dea562cf8938722538d1d2c27d24cea4713d78f0f17c7e5c4d",
+        "path": "papers\\9701_s26_11_qp\\qp.pdf",
+        "kind": "mirror"
+      },
+      "questions": [
+        {
+          "no": "1",
+          "image": "papers/9701_s26_11_qp/img/q-1.png",
+          "page": 2,
+          "bbox": {
+            "x0": 10,
+            "x1": 585,
+            "top": 63.3,
+            "bottom": 421.7
+          },
+          "pageWidth": 595,
+          "pageHeight": 842,
+          "answer": "A",
+          "marks": 1,
+          "discounted": false
+        },
+        {
+          "no": "6",
+          "image": "papers/9701_s26_11_qp/img/q-6.png",
+          "page": 3,
+          "bbox": {
+            "x0": 10,
+            "x1": 585,
+            "top": 337,
+            "bottom": 791.4799999999999
+          },
+          "pageWidth": 595,
+          "pageHeight": 842,
+          "answer": "B",
+          "marks": 1,
+          "discounted": false
+        },
+        {
+          "no": "9",
+          "image": "papers/9701_s26_11_qp/img/q-9.png",
+          "page": 5,
+          "bbox": {
+            "x0": 10,
+            "x1": 585,
+            "top": 63.3,
+            "bottom": 222.3
+          },
+          "pageWidth": 595,
+          "pageHeight": 842,
+          "answer": "A",
+          "marks": 1,
+          "discounted": false
+        },
+        {
+          "no": "13",
+          "image": "papers/9701_s26_11_qp/img/q-13.png",
+          "page": 6,
+          "bbox": {
+            "x0": 10,
+            "x1": 585,
+            "top": 63.3,
+            "bottom": 430.8
+          },
+          "pageWidth": 595,
+          "pageHeight": 842,
+          "answer": "A",
+          "marks": 1,
+          "discounted": false
+        },
+        {
+          "no": "27",
+          "image": "papers/9701_s26_11_qp/img/q-27.png",
+          "page": 12,
+          "bbox": {
+            "x0": 10,
+            "x1": 585,
+            "top": 63.3,
+            "bottom": 576
+          },
+          "pageWidth": 595,
+          "pageHeight": 842,
+          "answer": "B",
+          "marks": 1,
+          "discounted": false
+        },
+        {
+          "no": "30",
+          "image": "papers/9701_s26_11_qp/img/q-30.png",
+          "page": 13,
+          "bbox": {
+            "x0": 10,
+            "x1": 585,
+            "top": 193.4,
+            "bottom": 558.8
+          },
+          "pageWidth": 595,
+          "pageHeight": 842,
+          "answer": "A",
+          "marks": 1,
+          "discounted": false
+        },
+        {
+          "no": "33",
+          "image": "papers/9701_s26_11_qp/img/q-33.png",
+          "page": 14,
+          "bbox": {
+            "x0": 10,
+            "x1": 585,
+            "top": 197,
+            "bottom": 388
+          },
+          "pageWidth": 595,
+          "pageHeight": 842,
+          "answer": "D",
+          "marks": 1,
+          "discounted": false
+        },
+        {
+          "no": "40",
+          "image": "papers/9701_s26_11_qp/img/q-40.png",
+          "page": 16,
+          "bbox": {
+            "x0": 10,
+            "x1": 585,
+            "top": 205.7,
+            "bottom": 791.4799999999999
+          },
+          "pageWidth": 595,
+          "pageHeight": 842,
+          "answer": "C",
+          "marks": 1,
+          "discounted": false
+        }
+      ]
+    },
+    {
+      "key": "28eea4b86e978ed597653516560d16012aa04df1",
+      "qpUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0620_s24_qp_11.pdf",
+      "msUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0620_s24_ms_11.pdf",
+      "title": "CAIE 化学 0620/11 · 2024-06 · 客观题（文本层入库 37/40 题）",
+      "declaredTotal": 40,
+      "mode": "image-for-missing",
+      "source": {
+        "host": "www.cambridgeinternational.org",
+        "url": "https://www.cambridgeinternational.org/Images/520511-june-2024-question-paper-11.pdf",
+        "sha256": "95228e2a1a8351d4ec53295e8f1c49a77dae2ebdd0ccee61780c201661aa82b4",
+        "path": "papers\\0620_s24_qp_11\\qp.pdf",
+        "kind": "official"
+      },
+      "questions": [
+        {
+          "no": "3",
+          "image": "papers/0620_s24_qp_11/img/q-3.png",
+          "page": 4,
+          "bbox": {
+            "x0": 10,
+            "x1": 585.3,
+            "top": 645.2,
+            "bottom": 666.9
+          },
+          "pageWidth": 595.3,
+          "pageHeight": 841.9,
+          "answer": "B",
+          "marks": 1,
+          "discounted": false
+        },
+        {
+          "no": "13",
+          "image": "papers/0620_s24_qp_11/img/q-13.png",
+          "page": 5,
+          "bbox": {
+            "x0": 10,
+            "x1": 585.3,
+            "top": 243.8,
+            "bottom": 437.6
+          },
+          "pageWidth": 595.3,
+          "pageHeight": 841.9,
+          "answer": "B",
+          "marks": 1,
+          "discounted": false
+        },
+        {
+          "no": "33",
+          "image": "papers/0620_s24_qp_11/img/q-33.png",
+          "page": 13,
+          "bbox": {
+            "x0": 10,
+            "x1": 585.3,
+            "top": 63.1,
+            "bottom": 128.2
+          },
+          "pageWidth": 595.3,
+          "pageHeight": 841.9,
+          "answer": "D",
+          "marks": 1,
+          "discounted": false
+        }
+      ]
+    },
+    {
+      "key": "b2c3e7f860729478b79af3d9fbcf48fe5380876f",
+      "qpUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0620_s24_qp_21.pdf",
+      "msUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0620_s24_ms_21.pdf",
+      "title": "CAIE 化学 0620/21 · 2024-06 · 客观题（文本层入库 39/40 题）",
+      "declaredTotal": 40,
+      "mode": "image-for-missing",
+      "source": {
+        "host": "www.cambridgeinternational.org",
+        "url": "https://www.cambridgeinternational.org/Images/520512-june-2024-question-paper-21.pdf",
+        "sha256": "70d1207436c7da2de5964799349facb903e0669320785c6da9e71d67616e2284",
+        "path": "papers\\0620_s24_qp_21\\qp.pdf",
+        "kind": "official"
+      },
+      "questions": [
+        {
+          "no": "16",
+          "image": "papers/0620_s24_qp_21/img/q-16.png",
+          "page": 6,
+          "bbox": {
+            "x0": 10,
+            "x1": 585.3,
+            "top": 274.7,
+            "bottom": 683.8
+          },
+          "pageWidth": 595.3,
+          "pageHeight": 841.9,
+          "answer": "A",
+          "marks": 1,
+          "discounted": false
+        }
+      ]
+    },
+    {
+      "key": "9fdf324fc776c924bc96bb4a020934ae86b0d454",
+      "qpUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s24_qp_11.pdf",
+      "msUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s24_ms_11.pdf",
+      "title": "CAIE 物理 0625/11 · 2024-06 · 客观题（文本层入库 37/40 题）",
+      "declaredTotal": 40,
+      "mode": "image-for-missing",
+      "source": {
+        "host": "www.cambridgeinternational.org",
+        "url": "https://www.cambridgeinternational.org/Images/570010-june-2024-question-paper-11.pdf",
+        "sha256": "4779076c7ba3b00de397b1cd928c6b797f67ca2c2b0e35897d65d171ea2bfb1a",
+        "path": "papers\\0625_s24_qp_11\\qp.pdf",
+        "kind": "official"
+      },
+      "questions": [
+        {
+          "no": "16",
+          "image": "papers/0625_s24_qp_11/img/q-16.png",
+          "page": 8,
+          "bbox": {
+            "x0": 10,
+            "x1": 585,
+            "top": 63.9,
+            "bottom": 366.8
+          },
+          "pageWidth": 595,
+          "pageHeight": 842,
+          "answer": "D",
+          "marks": 1,
+          "discounted": false
+        },
+        {
+          "no": "18",
+          "image": "papers/0625_s24_qp_11/img/q-18.png",
+          "page": 9,
+          "bbox": {
+            "x0": 10,
+            "x1": 585,
+            "top": 63.9,
+            "bottom": 383.5
+          },
+          "pageWidth": 595,
+          "pageHeight": 842,
+          "answer": "D",
+          "marks": 1,
+          "discounted": false
+        },
+        {
+          "no": "24",
+          "image": "papers/0625_s24_qp_11/img/q-24.png",
+          "page": 11,
+          "bbox": {
+            "x0": 10,
+            "x1": 585,
+            "top": 63.9,
+            "bottom": 414.2
+          },
+          "pageWidth": 595,
+          "pageHeight": 842,
+          "answer": "A",
+          "marks": 1,
+          "discounted": false
+        }
+      ]
+    },
+    {
+      "key": "45ea7503386881af749f687ffe7e115e491076fe",
+      "qpUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s24_qp_21.pdf",
+      "msUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s24_ms_21.pdf",
+      "title": "CAIE 物理 0625/21 · 2024-06 · 客观题（文本层入库 33/40 题）",
+      "declaredTotal": 40,
+      "mode": "image-for-missing",
+      "source": {
+        "host": "www.cambridgeinternational.org",
+        "url": "https://www.cambridgeinternational.org/Images/570011-june-2024-question-paper-21.pdf",
+        "sha256": "f0beace935cc99cf4127b5c0c4dcdedc96c9815d082501537459d8511267a623",
+        "path": "papers\\0625_s24_qp_21\\qp.pdf",
+        "kind": "official"
+      },
+      "questions": [
+        {
+          "no": "4",
+          "image": "papers/0625_s24_qp_21/img/q-4.png",
+          "page": 2,
+          "bbox": {
+            "x0": 10,
+            "x1": 585,
+            "top": 525.6,
+            "bottom": 660.1
+          },
+          "pageWidth": 595,
+          "pageHeight": 842,
+          "answer": "B",
+          "marks": 1,
+          "discounted": false
+        },
+        {
+          "no": "5",
+          "image": "papers/0625_s24_qp_21/img/q-5.png",
+          "page": 3,
+          "bbox": {
+            "x0": 10,
+            "x1": 585,
+            "top": 63.8,
+            "bottom": 222.6
+          },
+          "pageWidth": 595,
+          "pageHeight": 842,
+          "answer": "A",
+          "marks": 1,
+          "discounted": false
+        },
+        {
+          "no": "11",
+          "image": "papers/0625_s24_qp_21/img/q-11.png",
+          "page": 5,
+          "bbox": {
+            "x0": 10,
+            "x1": 585,
+            "top": 63.8,
+            "bottom": 434.9
+          },
+          "pageWidth": 595,
+          "pageHeight": 842,
+          "answer": "D",
+          "marks": 1,
+          "discounted": false
+        },
+        {
+          "no": "14",
+          "image": "papers/0625_s24_qp_21/img/q-14.png",
+          "page": 6,
+          "bbox": {
+            "x0": 10,
+            "x1": 585,
+            "top": 63.8,
+            "bottom": 101.7
+          },
+          "pageWidth": 595,
+          "pageHeight": 842,
+          "answer": null,
+          "marks": 1,
+          "discounted": true
+        },
+        {
+          "no": "25",
+          "image": "papers/0625_s24_qp_21/img/q-25.png",
+          "page": 8,
+          "bbox": {
+            "x0": 10,
+            "x1": 585,
+            "top": 373,
+            "bottom": 623.7
+          },
+          "pageWidth": 595,
+          "pageHeight": 842,
+          "answer": "A",
+          "marks": 1,
+          "discounted": false
+        },
+        {
+          "no": "26",
+          "image": "papers/0625_s24_qp_21/img/q-26.png",
+          "page": 9,
+          "bbox": {
+            "x0": 10,
+            "x1": 585,
+            "top": 63.8,
+            "bottom": 300.3
+          },
+          "pageWidth": 595,
+          "pageHeight": 842,
+          "answer": "D",
+          "marks": 1,
+          "discounted": false
+        },
+        {
+          "no": "27",
+          "image": "papers/0625_s24_qp_21/img/q-27.png",
+          "page": 9,
+          "bbox": {
+            "x0": 10,
+            "x1": 585,
+            "top": 300.3,
+            "bottom": 741.8
+          },
+          "pageWidth": 595,
+          "pageHeight": 842,
+          "answer": "D",
+          "marks": 1,
+          "discounted": false
+        }
+      ]
+    },
+    {
+      "key": "3c2f30ea8da29fed5a44d7ab373d0ba9ad6a893a",
+      "qpUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9700_s24_qp_11.pdf",
+      "msUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9700_s24_ms_11.pdf",
+      "title": "CAIE 生物 9700/11 · 2024-06 · 客观题（文本层入库 38/40 题）",
+      "declaredTotal": 40,
+      "mode": "image-for-missing",
+      "source": {
+        "host": "www.cambridgeinternational.org",
+        "url": "https://www.cambridgeinternational.org/Images/566829-june-2024-question-paper-11.pdf",
+        "sha256": "245a2373b7dbf6b32df0c9a6c5a8de36067e7144efd0990c531411514cc56886",
+        "path": "papers\\9700_s24_qp_11\\qp.pdf",
+        "kind": "official"
+      },
+      "questions": [
+        {
+          "no": "2",
+          "image": "papers/9700_s24_qp_11/img/q-2.png",
+          "page": 2,
+          "bbox": {
+            "x0": 10,
+            "x1": 585,
+            "top": 503.5,
+            "bottom": 612.4
+          },
+          "pageWidth": 595,
+          "pageHeight": 842,
+          "answer": "B",
+          "marks": 1,
+          "discounted": false
+        },
+        {
+          "no": "26",
+          "image": "papers/9700_s24_qp_11/img/q-26.png",
+          "page": 14,
+          "bbox": {
+            "x0": 10,
+            "x1": 585,
+            "top": 63.9,
+            "bottom": 309.3
+          },
+          "pageWidth": 595,
+          "pageHeight": 842,
+          "answer": "C",
+          "marks": 1,
+          "discounted": false
+        }
+      ]
+    },
+    {
+      "key": "b96ca8397e38be181a9f7b38e6f51feccd772a9a",
+      "qpUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9701_s24_qp_11.pdf",
+      "msUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9701_s24_ms_11.pdf",
+      "title": "CAIE 化学 9701/11 · 2024-06 · 客观题（文本层入库 33/40 题）",
+      "declaredTotal": 40,
+      "mode": "image-for-missing",
+      "source": {
+        "host": "www.cambridgeinternational.org",
+        "url": "https://www.cambridgeinternational.org/Images/567201-june-2024-question-paper-11.pdf",
+        "sha256": "eb17d7aebceb5b1fc0a388ecf74ca77620545e59c4454cc38ad2e785f7e94f48",
+        "path": "papers\\9701_s24_qp_11\\qp.pdf",
+        "kind": "official"
+      },
+      "questions": [
+        {
+          "no": "10",
+          "image": "papers/9701_s24_qp_11/img/q-10.png",
+          "page": 5,
+          "bbox": {
+            "x0": 10,
+            "x1": 585,
+            "top": 63.9,
+            "bottom": 411.6
+          },
+          "pageWidth": 595,
+          "pageHeight": 842,
+          "answer": "B",
+          "marks": 1,
+          "discounted": false
+        },
+        {
+          "no": "14",
+          "image": "papers/9701_s24_qp_11/img/q-14.png",
+          "page": 6,
+          "bbox": {
+            "x0": 10,
+            "x1": 585,
+            "top": 214,
+            "bottom": 573.4
+          },
+          "pageWidth": 595,
+          "pageHeight": 842,
+          "answer": "D",
+          "marks": 1,
+          "discounted": false
+        },
+        {
+          "no": "27",
+          "image": "papers/9701_s24_qp_11/img/q-27.png",
+          "page": 11,
+          "bbox": {
+            "x0": 10,
+            "x1": 585,
+            "top": 63.9,
+            "bottom": 247.5
+          },
+          "pageWidth": 595,
+          "pageHeight": 842,
+          "answer": "A",
+          "marks": 1,
+          "discounted": false
+        },
+        {
+          "no": "29",
+          "image": "papers/9701_s24_qp_11/img/q-29.png",
+          "page": 11,
+          "bbox": {
+            "x0": 10,
+            "x1": 585,
+            "top": 374,
+            "bottom": 695.2
+          },
+          "pageWidth": 595,
+          "pageHeight": 842,
+          "answer": "A",
+          "marks": 1,
+          "discounted": false
+        },
+        {
+          "no": "32",
+          "image": "papers/9701_s24_qp_11/img/q-32.png",
+          "page": 12,
+          "bbox": {
+            "x0": 10,
+            "x1": 585,
+            "top": 501,
+            "bottom": 676.6
+          },
+          "pageWidth": 595,
+          "pageHeight": 842,
+          "answer": "D",
+          "marks": 1,
+          "discounted": false
+        },
+        {
+          "no": "35",
+          "image": "papers/9701_s24_qp_11/img/q-35.png",
+          "page": 13,
+          "bbox": {
+            "x0": 10,
+            "x1": 585,
+            "top": 223.8,
+            "bottom": 434.3
+          },
+          "pageWidth": 595,
+          "pageHeight": 842,
+          "answer": "C",
+          "marks": 1,
+          "discounted": false
+        },
+        {
+          "no": "38",
+          "image": "papers/9701_s24_qp_11/img/q-38.png",
+          "page": 14,
+          "bbox": {
+            "x0": 10,
+            "x1": 585,
+            "top": 275,
+            "bottom": 589.6
+          },
+          "pageWidth": 595,
+          "pageHeight": 842,
+          "answer": "A",
+          "marks": 1,
+          "discounted": false
+        }
+      ]
+    },
+    {
+      "key": "2b8bb3ba28221436f75a1021d318a257f6f000a6",
+      "qpUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s24_qp_11.pdf",
+      "msUrl": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s24_ms_11.pdf",
+      "title": "CAIE 物理 9702/11 · 2024-06 · 客观题（文本层入库 31/40 题）",
+      "declaredTotal": 40,
+      "mode": "image-for-missing",
+      "source": {
+        "host": "www.cambridgeinternational.org",
+        "url": "https://www.cambridgeinternational.org/Images/567870-june-2024-question-paper-11.pdf",
+        "sha256": "7887f00a08230707e441629a9fde4c0b66837abfde59bcb612a719ee47ad83e3",
+        "path": "papers\\9702_s24_qp_11\\qp.pdf",
+        "kind": "official"
+      },
+      "questions": [
+        {
+          "no": "2",
+          "image": "papers/9702_s24_qp_11/img/q-2.png",
+          "page": 3,
+          "bbox": {
+            "x0": 10,
+            "x1": 585,
+            "top": 191.3,
+            "bottom": 356.1
+          },
+          "pageWidth": 595,
+          "pageHeight": 842,
+          "answer": "A",
+          "marks": 1,
+          "discounted": false
+        },
+        {
+          "no": "3",
+          "image": "papers/9702_s24_qp_11/img/q-3.png",
+          "page": 3,
+          "bbox": {
+            "x0": 10,
+            "x1": 585,
+            "top": 356.1,
+            "bottom": 598.2
+          },
+          "pageWidth": 595,
+          "pageHeight": 842,
+          "answer": "C",
+          "marks": 1,
+          "discounted": false
+        },
+        {
+          "no": "5",
+          "image": "papers/9702_s24_qp_11/img/q-5.png",
+          "page": 4,
+          "bbox": {
+            "x0": 10,
+            "x1": 585,
+            "top": 63.9,
+            "bottom": 228.8
+          },
+          "pageWidth": 595,
+          "pageHeight": 842,
+          "answer": "B",
+          "marks": 1,
+          "discounted": false
+        },
+        {
+          "no": "9",
+          "image": "papers/9702_s24_qp_11/img/q-9.png",
+          "page": 5,
+          "bbox": {
+            "x0": 10,
+            "x1": 585,
+            "top": 63.9,
+            "bottom": 580.4
+          },
+          "pageWidth": 595,
+          "pageHeight": 842,
+          "answer": "B",
+          "marks": 1,
+          "discounted": false
+        },
+        {
+          "no": "14",
+          "image": "papers/9702_s24_qp_11/img/q-14.png",
+          "page": 7,
+          "bbox": {
+            "x0": 10,
+            "x1": 585,
+            "top": 63.9,
+            "bottom": 279.8
+          },
+          "pageWidth": 595,
+          "pageHeight": 842,
+          "answer": "A",
+          "marks": 1,
+          "discounted": false
+        },
+        {
+          "no": "20",
+          "image": "papers/9702_s24_qp_11/img/q-20.png",
+          "page": 9,
+          "bbox": {
+            "x0": 10,
+            "x1": 585,
+            "top": 63.9,
+            "bottom": 451.4
+          },
+          "pageWidth": 595,
+          "pageHeight": 842,
+          "answer": "B",
+          "marks": 1,
+          "discounted": false
+        },
+        {
+          "no": "22",
+          "image": "papers/9702_s24_qp_11/img/q-22.png",
+          "page": 10,
+          "bbox": {
+            "x0": 10,
+            "x1": 585,
+            "top": 63.9,
+            "bottom": 440.4
+          },
+          "pageWidth": 595,
+          "pageHeight": 842,
+          "answer": "C",
+          "marks": 1,
+          "discounted": false
+        },
+        {
+          "no": "28",
+          "image": "papers/9702_s24_qp_11/img/q-28.png",
+          "page": 11,
+          "bbox": {
+            "x0": 10,
+            "x1": 585,
+            "top": 511.7,
+            "bottom": 758
+          },
+          "pageWidth": 595,
+          "pageHeight": 842,
+          "answer": "D",
+          "marks": 1,
+          "discounted": false
+        },
+        {
+          "no": "33",
+          "image": "papers/9702_s24_qp_11/img/q-33.png",
+          "page": 13,
+          "bbox": {
+            "x0": 10,
+            "x1": 585,
+            "top": 63.9,
+            "bottom": 440.5
+          },
+          "pageWidth": 595,
+          "pageHeight": 842,
+          "answer": "C",
+          "marks": 1,
+          "discounted": false
+        }
+      ]
+    }
+  ]
+}
