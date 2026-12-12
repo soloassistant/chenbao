@@ -806,8 +806,10 @@
 }
 
 /* 要带伞才上色 —— 三态里只有它是「需要行动」的 */
+/* 2026-12-12：$color-info #165dff 压在深色卡 rgb(35,43,51) 只有 2.76:1（contrast-render 实测），
+   改用 secondary-strong（浅色 #3560b8 / 深色 --dm-secondary-strong #a8c4ff），两端都过 AA */
 .umbrellaYes {
-  color: $color-info;
+  color: $color-secondary-strong;
   background: rgba(52, 145, 250, 0.12);
   font-weight: 600;
 }
