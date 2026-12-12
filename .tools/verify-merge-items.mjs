@@ -25,6 +25,14 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const STUBS = path.join(REPO, '.tools', 'stubs');
 const require = createRequire(import.meta.url);
 
+/**
+ * 记账账本在同步层里的**分片键**（2026-12-02：账本改成按月分片）。
+ *
+ * 旧的单键 'ledgerEntries' 已不再是同步键（它会把整个账本挤成一个超限的大值），
+ * 分片键属于键族（utils/syncKeyFamily.ts）⇒ 走基键的条目级合并规则。
+ */
+const LEDGER_SHARD = 'ledgerEntries#2026-12';
+
 const cases = [];
 const t = (name, ok, detail) => cases.push({ name, ok: ok === true, detail: String(detail ?? '') });
 const read = (rel) => fs.readFileSync(path.join(REPO, rel), 'utf8');
@@ -359,7 +367,8 @@ t('本地写入钩子也用扩展后的空值判定（对象型键删空 ⇒ 记
 /* ───────────────────────── 4. cloudSync 接线（静态） ───────────────────────── */
 
 t('applyRemoteData 对集合型键走条目级合并（不再整键 overwrite）',
-  /hasMergeSpec\(row\.key\)/.test(syncCode) && /applyItemMerge\(/.test(syncCode),
+  // 2026-12-02：键族成员（记账分片）按基键取规则 ⇒ 判定函数是 hasMergeSpecFor
+  /hasMergeSpecFor\(row\.key\)/.test(syncCode) && /applyItemMerge\(/.test(syncCode),
   'applyRemoteData');
 t('条目级合并的规格表在纯模块里（单一事实源）',
   /SYNC_MERGE_SPECS/.test(syncCode) && /from '\.\.\/utils\/mergeItems'/.test(syncCode), 'import');
@@ -442,7 +451,11 @@ if (cloudText) {
           getItem: (k) => (store.has(k) ? store.get(k) : null),
           setItem: (k, v) => store.set(k, String(v)),
           removeItem: (k) => store.delete(k),
-          clear: () => store.clear()
+          clear: () => store.clear(),
+          // 真实 Storage 有 length + key(i)（浏览器按标准实现）——
+          // 同步层枚举键族成员（记账分片键）时要用到，别只实现 get/set。
+          get length() { return store.size; },
+          key: (i) => Array.from(store.keys())[i] ?? null
         },
         addEventListener: () => {}
       },
@@ -489,47 +502,47 @@ if (cloudText) {
   const A = createDevice(db);
   await A.init();
   // A 端先推一条账（云端有 A 的条目）
-  A.seed('ledgerEntries', [{ id: 'a1', amount: 10, updatedAt: 1000 }]);
-  A.setMeta({ ledgerEntries: 1000 });
-  await A.mod.syncNow(['ledgerEntries']);
+  A.seed(LEDGER_SHARD, [{ id: 'a1', amount: 10, updatedAt: 1000 }]);
+  A.setMeta({ [LEDGER_SHARD]: 1000 });
+  await A.mod.syncNow([LEDGER_SHARD]);
   await tick();
 
   // B 端本机有另一条账（尚未推送），然后拉取
   const B = createDevice(db);
   await B.init();
-  B.seed('ledgerEntries', [{ id: 'b1', amount: 20, updatedAt: 2000 }]);
-  B.setMeta({ ledgerEntries: 500 });
+  B.seed(LEDGER_SHARD, [{ id: 'b1', amount: 20, updatedAt: 2000 }]);
+  B.setMeta({ [LEDGER_SHARD]: 500 });
   await B.tick();
 
-  const merged = B.read('ledgerEntries');
+  const merged = B.read(LEDGER_SHARD);
   const ids = Array.isArray(merged) ? merged.map((e) => e.id).sort() : [];
   t('★两台设备各加一条账 ⇒ 拉取后**两条都在**（不再是整键覆盖）',
     ids.join(',') === 'a1,b1', JSON.stringify(merged));
   t('条目级合并后没有产生冲突（不同 id 不算冲突）',
-    B.mod.getSyncConflicts().filter((c) => c.key === 'ledgerEntries').length === 0,
+    B.mod.getSyncConflicts().filter((c) => c.key === LEDGER_SHARD).length === 0,
     JSON.stringify(B.mod.getSyncConflicts()));
 
   // 条目级冲突：同 id、内容不同、时间相同 ⇒ 进冲突队列（不静默丢）
   const C = createDevice(db);
   await C.init();
-  C.seed('ledgerEntries', [{ id: 'x', amount: 1, updatedAt: 3000 }]);
-  C.setMeta({ ledgerEntries: 500 });
+  C.seed(LEDGER_SHARD, [{ id: 'x', amount: 1, updatedAt: 3000 }]);
+  C.setMeta({ [LEDGER_SHARD]: 500 });
   db.rows[OWNER] = db.rows[OWNER] || {};
-  db.rows[OWNER].ledgerEntries = {
-    key: 'ledgerEntries',
+  db.rows[OWNER][LEDGER_SHARD] = {
+    key: LEDGER_SHARD,
     value: [{ id: 'x', amount: 999, updatedAt: 3000 }],
     clientTs: 3000
   };
   await C.tick();
-  const conflicts = C.mod.getSyncConflicts().filter((c) => c.key === 'ledgerEntries');
+  const conflicts = C.mod.getSyncConflicts().filter((c) => c.key === LEDGER_SHARD);
   t('★同 id 内容不同且时间相同 ⇒ 条目级冲突进队列（不静默丢弃）',
     conflicts.length === 1 && !!conflicts[0].itemId, JSON.stringify(conflicts));
   t('冲突条目保留了云端那一版（可交给用户裁决）',
     conflicts.length === 1 && JSON.stringify(conflicts[0].remoteValue).includes('999'),
     JSON.stringify(conflicts));
   t('冲突期间该键不推送（collectLocal 跳过未裁决的键）',
-    !(db.rows[OWNER].ledgerEntries.value || []).some((e) => e.id === 'x' && e.amount === 1),
-    JSON.stringify(db.rows[OWNER].ledgerEntries));
+    !(db.rows[OWNER][LEDGER_SHARD].value || []).some((e) => e.id === 'x' && e.amount === 1),
+    JSON.stringify(db.rows[OWNER][LEDGER_SHARD]));
 
   // 对象型键的空值保护：learnStore 删空 ⇒ 推空 + 推墓碑行（删除能跨设备生效）
   const D = createDevice(db);

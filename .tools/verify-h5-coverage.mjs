@@ -263,10 +263,26 @@ const syncKeys = [...syncBlock.matchAll(/^\s*'([^']+)'/gm)].map((m) => m[1]);
 const syncSet = new Set(syncKeys);
 
 // A1 权威清单里的键必须真的在 SYNC_KEYS 里
+// 2026-12-02：记账账本改成**按月分片**（ledgerEntries#2026-12）⇒ 它不再是 SYNC_KEYS
+//   里的固定字面量，而是**键族**成员（utils/syncKeyFamily.ts）。
+//   判据相应放宽为「在 SYNC_KEYS 里，或属于某个已登记的键族」——
+//   族前缀从源码里解析，避免这里再写一份前缀导致漂移。
 {
-  const missing = CROSS_DEVICE_KEYS.filter((k) => !syncSet.has(k));
+  const familySrc = read('src/utils/syncKeyFamily.ts');
+  const familyBlock = familySrc.slice(
+    familySrc.indexOf('export const SYNC_KEY_FAMILIES'),
+    familySrc.indexOf('];', familySrc.indexOf('export const SYNC_KEY_FAMILIES')) + 2
+  );
+  const families = [...familyBlock.matchAll(/prefix:\s*'([^']+)',\s*base:\s*'([^']+)'/g)]
+    .map((m) => ({ prefix: m[1], base: m[2] }));
+  // 「在同步范围内」= ① SYNC_KEYS 的精确键；② 键族成员（前缀命中）；
+  //   ③ 某个键族的**基键**（记账账本的老单键 'ledgerEntries'：它的数据现在住在分片里）。
+  const inSyncScope = (k) =>
+    syncSet.has(k) ||
+    families.some((f) => k.startsWith(f.prefix) || f.base === k);
+  const missing = CROSS_DEVICE_KEYS.filter((k) => !inSyncScope(k));
   assert(
-    `A1 ${CROSS_DEVICE_KEYS.length} 个「应跨设备」的用户数据键全部在 SYNC_KEYS 里（否则换设备失忆）`,
+    `A1 ${CROSS_DEVICE_KEYS.length} 个「应跨设备」的用户数据键全部在同步范围内（否则换设备失忆）`,
     missing.length === 0,
     missing.join(', ')
   );

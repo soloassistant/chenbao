@@ -58,6 +58,60 @@
   @include text-tertiary-sm;
 }
 
+/* 月份导航（2026-12-03）：‹ 2026-12 › + 「回到本月」。
+   命中区按实尺寸 44PX（320 下 88rpx 只有 37.5px）。 */
+.monthNavRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-sm;
+}
+
+.monthNav {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-xs;
+}
+
+.monthArrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44PX;
+  min-height: 44PX;
+  font-size: $font-size-xl;
+  line-height: 1;
+  color: $color-text-secondary;
+  cursor: pointer;
+  user-select: none;
+
+  &:active {
+    opacity: 0.6;
+  }
+}
+
+/* 已在本月：› 不该能翻到未来（没有数据，点了像坏了） */
+.monthArrowOff {
+  color: $color-text-tertiary;
+  opacity: 0.35;
+  cursor: default;
+
+  &:active {
+    opacity: 0.35;
+  }
+}
+
+.backThisMonth {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44PX;
+  min-height: 44PX;
+  font-size: $font-size-sm;
+  /* 与 .dataToolLink 同口径：深色下品牌实色不达 AA，用 --brand-strong */
+  color: var(--brand-strong, #{$color-brand-solid});
+  cursor: pointer;
+}
+
 .monthAmount {
   font-size: $font-size-xxl;
   font-weight: $font-weight-bold;
@@ -300,6 +354,13 @@
 
 /* 首屏录入区（2026-11-03）：金额 + 分类在页面顶部，不再固定在底部。
    原来固定底条把首屏让给 AI 点评，用户必须先看点评才够得着输入框。 */
+.entryBlock {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+  margin-bottom: $spacing-md;
+}
+
 .entryCard {
   display: flex;
   flex-wrap: wrap;
@@ -308,8 +369,10 @@
   padding: $spacing-md;
   /* 2026-12-10 实测：原来没有左右 margin ⇒ 卡片满宽贴屏幕两边（390 档卡片 x=0，
      其它内容左缘 16.64；768 档 256 vs 273.07），卡内输入框比正文左移 4.2px。
-     与 .catBlock / 列表同用 $page-padding，左右缘才和「AI 月度点评」「导入账单」对齐。 */
-  margin: 0 $page-padding $spacing-md;
+     与 .catBlock / 列表同用 $page-padding，左右缘才和「AI 月度点评」「导入账单」对齐。
+     2026-12-12：纵向间距交给外层 .entryBlock（它已有 margin-bottom:$spacing-md），
+     这里置 0，否则两处叠加成双倍行距。 */
+  margin: 0 $page-padding 0;
   background: $color-bg-card;
   border-radius: $radius-lg;
   box-shadow: $shadow-card;
@@ -322,6 +385,75 @@
   /* basis 必须是 0：auto 会让字段按「内层 input 的固有宽度」占位，
      放大字号后固有宽度 > 行宽 − 分类按钮，flex-wrap 会把「选分类」挤到下一行
      （2026-12-10 实测：catBtn y=112.94 掉行）。 */
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  height: 44PX;
+  padding: 0 $spacing-sm;
+  border: 1rpx solid $color-border;
+  border-radius: $radius-button;
+  background: $color-bg-card;
+  box-sizing: border-box;
+
+  /* 焦点环从内层 input 挪到容器：内层是直角矩形，会在胶囊字段上套一个方角红框
+     （2026-12-10 截图 before-02-typed-12.5.png）。容器描边跟随 24.96px 圆角。 */
+  &:focus-within {
+    outline: 2PX solid var(--brand-strong, #{$color-primary-strong});
+    outline-offset: 2PX;
+  }
+}
+
+/* 「备注与日期」展开开关：可点区域必须够 44px（2026-11-21 起统一 44PX 实尺寸） */
+.entryMoreToggle {
+  align-self: flex-start;
+  min-height: 44PX;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 $spacing-sm;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.entryExtraRow {
+  display: flex;
+  gap: $spacing-sm;
+  align-items: center;
+}
+
+.entryNoteInput {
+  flex: 1;
+  min-width: 0;
+  height: 44PX;
+  min-height: 44PX;
+  padding: 0 $spacing-sm;
+  border-radius: $radius-button;
+  background: $color-bg-card;
+  border: 1rpx solid $color-border;
+  font-size: $font-size-md;
+  box-sizing: border-box;
+}
+
+/* 2026-12-03：日期从输入框换成 Picker 胶囊（手打 YYYY-MM-DD 在移动端必错）。
+   命中区按实尺寸 44PX；不设固定宽度，标签（今天/昨天/12/05）自适应。 */
+.dateChip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 96PX;
+  min-height: 44PX;
+  padding: 0 $spacing-sm;
+  border-radius: $radius-button;
+  background: $color-bg-card;
+  border: 1rpx solid $color-border;
+  font-size: $font-size-md;
+  color: $color-text-secondary;
+  box-sizing: border-box;
+  cursor: pointer;
+  user-select: none;
+}
+
+.entryInput {
   flex: 1;
   min-width: 0;
   display: flex;
@@ -687,6 +819,44 @@ $fab-right-1200: max(48PX, calc((100vw - 1408PX) / 2)); // = max(32+16, (100vw-1
   font-size: $font-size-sm;
   color: $color-error;
   padding: 6rpx $spacing-xs;
+}
+
+/* 分类管理行的操作区（改名 / 换图标 / 删除）—— 2026-12-02 */
+.manageActions {
+  display: flex;
+  gap: $spacing-xs;
+  align-items: center;
+  margin-left: auto;
+}
+
+.manageAction {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+  padding: 6rpx $spacing-xs;
+  /* 可点区域 ≥44px（2026-11-21 起统一口径） */
+  min-height: 44PX;
+  display: inline-flex;
+  align-items: center;
+}
+
+.iconGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-xs;
+  padding: $spacing-xs 0;
+}
+
+.iconCell {
+  font-size: 28PX;
+  line-height: 1;
+  width: 44PX;
+  height: 44PX;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: $radius-button;
+  background: $color-bg-card;
+  border: 1rpx solid $color-border;
 }
 
 .addCatRow {

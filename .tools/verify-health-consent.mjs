@@ -66,8 +66,10 @@ ok('A4 撤回最后删除云端副本并返回结果', purgeIdx > 0);
 
 // ── B. 同步侧四道闸：漏一处就还有一条出网/回流路径 ──
 ok(
+  // 2026-12-02：collectLocal 的遍历改成 listSyncKeys()（要把键族成员也带上），
+  //   判据随之放宽为「遍历固定键或键族枚举」，但**排除键的短路必须仍在循环体里**。
   'B1 collectLocal 不打包被排除键（forceEmptyKeys 也绕不过）',
-  /for \(const k of SYNC_KEYS\)[\s\S]{0,220}if \(runtimeExcludedKeys\.has\(k\)\) continue;/.test(sync)
+  /for \(const k of (SYNC_KEYS|listSyncKeys\(\))\)[\s\S]{0,260}if \(runtimeExcludedKeys\.has\(k\)\) continue;/.test(sync)
 );
 ok(
   'B2 撤回后写入不再排推送（markDirty 短路）',

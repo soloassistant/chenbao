@@ -6,14 +6,18 @@ import {
   addEntryFromBill as ledgerAddEntryFromBill,
   ensureCategories as ledgerEnsureCategories,
   exportLedgerData as ledgerExportData,
+  isBuiltinCategory as ledgerIsBuiltinCategory,
   loadBudget as ledgerLoadBudget,
   loadCategories as ledgerLoadCategories,
   loadEntries as ledgerLoadEntries,
+  pruneLedgerTombstones as ledgerPruneTombstones,
   removeCategory as ledgerRemoveCategory,
   removeEntry as ledgerRemoveEntry,
   saveBudget as ledgerSaveBudget,
+  updateCategory as ledgerUpdateCategory,
   updateEntry as ledgerUpdateEntry
 } from '@/data/ledger';
+import { getKeySyncTs } from './cloudSync';
 /** 导出结果四态（H5 真下载 / weapp 剪贴板降级 / 空数据 / 失败），
  *  双端能力差异的依据见 data/ledger.ts 的导出段注释 */
 import type { LedgerExportResult } from '@/data/ledger';
@@ -739,6 +743,16 @@ export interface LedgerAddPayload {
 
 export function apiLedgerInit(): void {
   ledgerEnsureCategories();
+  /**
+   * 2026-12-03：清理过期墓碑（>90 天且本机确认过同步）。
+   * 尽力而为 —— 清理失败绝不能把用户挡在记账页外面。
+   */
+  try {
+    const dropped = ledgerPruneTombstones(Date.now(), (key) => getKeySyncTs(key));
+    if (dropped > 0) console.warn(`[ledger] 清理过期墓碑 ${dropped} 条`);
+  } catch (e) {
+    console.warn('[ledger] 墓碑清理失败（不影响记账）', e);
+  }
 }
 export function apiLedgerEntries(): Promise<LedgerEntry[]> {
   return Promise.resolve(ledgerLoadEntries());
@@ -763,7 +777,8 @@ export function apiLedgerAddBill(bill: {
 }
 export function apiLedgerUpdate(
   id: string,
-  patch: Partial<Pick<LedgerEntry, 'amount' | 'categoryId' | 'note' | 'date'>>
+  // 2026-12-03：支持 kind（编辑时改收支方向，否则只能删了重记）
+  patch: Partial<Pick<LedgerEntry, 'amount' | 'categoryId' | 'note' | 'date' | 'kind'>>
 ): Promise<LedgerEntry | null> {
   return Promise.resolve(ledgerUpdateEntry(id, patch));
 }
@@ -782,6 +797,18 @@ export function apiLedgerAddCategory(
 }
 export function apiLedgerRemoveCategory(id: string): Promise<boolean> {
   return Promise.resolve(ledgerRemoveCategory(id));
+}
+/** 该分类是否内置（内置分类不可删除）—— 页面据此**不渲染**删除入口，
+ *  避免给用户一个点了必然失败的按钮。数据层另有兜底（removeCategory 拒绝内置）。 */
+export function apiLedgerIsBuiltinCategory(id: string): boolean {
+  return ledgerIsBuiltinCategory(id);
+}
+/** 改分类（改名 / 换图标）。内置分类不可改 ⇒ 返回 null；失败也返回 null，调用方必须提示。 */
+export function apiLedgerUpdateCategory(
+  id: string,
+  patch: { name?: string; icon?: string }
+): Promise<LedgerCategory | null> {
+  return Promise.resolve(ledgerUpdateCategory(id, patch));
 }
 /** 导出记账数据（CSV/JSON）。四态语义与双端能力差异见 data/ledger.ts。 */
 export function apiLedgerExport(format: 'csv' | 'json'): Promise<LedgerExportResult> {

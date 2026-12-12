@@ -24,6 +24,7 @@ import type { LangKey } from '@/store/language';
 import { pressableProps } from '@/utils/a11y';
 import { describeConflictItem, formatConflictBytes, formatConflictTime } from '@/utils/syncConflict';
 import type { ConflictSideDescription, SyncConflict } from '@/utils/syncConflict';
+import { syncKeyFamilyBase, syncKeyFamilySuffix } from '@/utils/syncKeyFamily';
 import { LEDGER_KEYS } from '@/data/ledger';
 import styles from './index.module.scss';
 
@@ -89,7 +90,15 @@ function readCategoryNames(): Record<string, string> {
   }
 }
 
-function SyncConflictHint() {
+/**
+ * @param only 可选的**同步键前缀白名单**（如 ['ledger']）——
+ *   只显示这些键的冲突条目。
+ *   2026-12-02：冲突提示此前只挂「我的」页 ⇒ 记账页里出冲突，用户不打开「我的」就看不到
+ *   （未裁决 = 该键同步暂停）。现在记账页也挂，但**只显示记账相关的冲突**，
+ *   免得在记账页冒出计划/购物/设置的冲突（「全部裁决」也只裁决这些键）。
+ *   不传 = 显示全部（「我的」页保持原样）。
+ */
+function SyncConflictHint({ only }: { only?: string[] } = {}) {
   const t = useT();
   const [conflicts, setConflicts] = useState<SyncConflict[]>(() => getSyncConflicts());
   const [ownerNotice, setOwnerNotice] = useState<SyncOwnerNotice | null>(() => getSyncOwnerNotice());
@@ -125,18 +134,31 @@ function SyncConflictHint() {
   // 时钟偏差：必须可见（否则用户的数据会被反复静默覆盖）
   useEffect(() => subscribeSyncClockSkew(setClockSkew), []);
 
-  if (conflicts.length === 0 && !ownerNotice && !sizeNotice && !disabledState.disabled && !clockSkew) return null;
+  /** 白名单过滤后的冲突（only 为空 ⇒ 全部，与改前一致） */
+  const scoped = only && only.length > 0 ? conflicts.filter((c) => only.some((p) => c.key.startsWith(p))) : conflicts;
+
+  if (scoped.length === 0 && !ownerNotice && !sizeNotice && !disabledState.disabled && !clockSkew) return null;
 
   const categoryNames = readCategoryNames();
 
   /** 同步键 → 可读标签（2026-12-09）。
    *  缺词时 t() 会**原样返回 i18n key**（`sync.key.briefingChatLog`），
    *  用户看到的就是一串内部标识 ⇒ 这里做最后一道兜底，绝不把内部键名当标题。
-   *  门禁 verify:sync 负责保证 SYNC_KEYS ∪ LEGACY_SYNC_KEYS 全集都有中英标签。 */
+   *  门禁 verify:sync 负责保证 SYNC_KEYS ∪ LEGACY_SYNC_KEYS 全集都有中英标签。
+   *
+   *  2026-12-02（分片）：分片键（`ledgerEntries#2026-12`）没有自己的 i18n 条目
+   *  ⇒ 用**基键**的名 + 月份后缀，显示成「记账条目（2026-12）」而不是裸键名。 */
   const syncKeyLabel = (key: string): string => {
-    const labelKey = `sync.key.${key}` as LangKey;
+    const familyBase = syncKeyFamilyBase(key);
+    const base = familyBase || key;
+    const labelKey = `sync.key.${base}` as LangKey;
     const label = t(labelKey);
-    return !label || label === labelKey ? t('syncConflict.item.unknownKey') : label;
+    const suffix = familyBase ? syncKeyFamilySuffix(key) : '';
+    if (!label || label === labelKey) {
+      const unknown = t('syncConflict.item.unknownKey');
+      return suffix ? `${unknown}（${suffix}）` : unknown;
+    }
+    return suffix ? `${label}（${suffix}）` : label;
   };
 
   /** 结构类文案（列表/对象/文本…）：全部走词典，英文界面不出现中文兜底。 */
@@ -225,7 +247,7 @@ function SyncConflictHint() {
     }
   };
 
-  const grouped = conflicts.reduce<Record<string, SyncConflict[]>>((acc, c) => {
+  const grouped = scoped.reduce<Record<string, SyncConflict[]>>((acc, c) => {
     const g = moduleOf(c.key);
     (acc[g] = acc[g] || []).push(c);
     return acc;
@@ -246,8 +268,8 @@ function SyncConflictHint() {
     // 「较新者为准」= 每条各自比 remoteTs/localTs，而不是一刀切用云端。
     // 2026-11-29（G15）：批量同样**逐条**——每条只裁决它自己，
     // 不会因为同键还有别的条目就把它们一起改掉。
-    const remoteItems = conflicts.filter((c) => c.remoteTs >= c.localTs).map((c) => ({ key: c.key, itemId: c.itemId }));
-    const localItems = conflicts.filter((c) => c.remoteTs < c.localTs).map((c) => ({ key: c.key, itemId: c.itemId }));
+    const remoteItems = scoped.filter((c) => c.remoteTs >= c.localTs).map((c) => ({ key: c.key, itemId: c.itemId }));
+    const localItems = scoped.filter((c) => c.remoteTs < c.localTs).map((c) => ({ key: c.key, itemId: c.itemId }));
     try {
       if (remoteItems.length) await resolveSyncConflicts('remote', remoteItems);
       if (localItems.length) await resolveSyncConflicts('local', localItems);

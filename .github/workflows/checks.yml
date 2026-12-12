@@ -227,6 +227,36 @@ jobs:
         # ② externalId 真的落库 —— 不然重复导入把同一笔全量再写一遍。
         # 判别力自证：改动前版本跑同一脚本必须 FAIL。
         run: npm run verify:ledger-import-p0
+      - name: 记账数据层不变量回归（内置分类不可删 / 墓碑 / 备注可清空）
+        # 守的是记账里「用户看得见但很难自查」的几类坏：① 分类「删了又回来」
+        # （内置分类被删光 ⇒ ensureCategories 的「空表 ⇒ 写回默认」分支被触发，
+        # 与 data/ledger.ts 自己的注释承诺相反）；② 删除必须写墓碑（跨端不复活）；
+        # ③ updateEntry 的备注必须能清空（改前是展开顺序 bug，清空无效）。
+        # 行为级断言：esbuild 编译 src 后在 vm 里真跑 data/ledger.ts（不是 grep 源码）。
+        run: npm run verify:ledger-invariants
+      - name: 记账录入输入归一化回归（补记 / 备注 / 日期口径）
+        # 守的是补记与备注这条链路：① 日期必须是真的 'YYYY-MM-DD'（2026-02-30 拒收）；
+        # ② 日期**留空**的语义分两种 —— 新增=今天、编辑=保持原日期（清空输入框不能把账目改到今天）；
+        # ③ 备注 ≤100 字、空备注不写进载荷；④ 金额 > 0 且四舍五入到分。
+        # 行为级断言：esbuild 编译 src/utils/ledgerInput.ts 后在 vm 里真调纯函数。
+        run: npm run verify:ledger-input
+      - name: 记账分片回归（按月分片 / 旧键迁移 / 键族同步）
+        # 守的是「账本按月分片」这条链路：① 写哪个月分片、跨月改日期要搬条目、
+        # ② 墓碑留在同一分片且带 date（否则跨端删除复活）、③ 旧单键一次性迁移（老用户不丢账）、
+        # ④ 同步层认领键族（分片键真的上云/拉回）、⑤ 条目级合并规则与删除占位按基键取。
+        # 行为级断言：esbuild 编译 src 后在 vm 里真跑数据层，并真连云端桩跑上行/下行。
+        run: npm run verify:ledger-shards
+      - name: 记账页面接线回归（不许绕过统一读侧 / 不许给内置分类渲染删除入口）
+        # 守的是两条「调用方式」约定：① 报告页不许直读 storage 取记账 —— 直读会拿到
+        # 墓碑（删除标记 {id, deletedAt}）与未校验的脏数据，眼下只是「恰好没算错」；
+        # ② 记账页不许给不可删除的内置分类渲染删除入口（点了必然失败）。
+        # 判别力由 .tools/mutations-ledger-pages.mjs 的变异用例保证。
+        run: npm run verify:ledger-pages
+      - name: 导出列提示与 CSV 表头逐列对齐
+        # 守的是「文案与数据各说各话」：改前提示说「含 id 与创建时间两列」，
+        # 实际 CSV 是 9 列（多出 categoryId / externalId）⇒ 用户按提示找不到列。
+        # 判据：把提示文案里的列名经显式映射后，与 CSV_HEADER 做双向集合比对（不多不少）。
+        run: npm run verify:ledger-export-hint
       - name: 晨报课堂自有化回归
         # 守的是「课堂是本仓自有的」：副本无外部品牌、云环境指向晨报自己的、
         # 四个入口都走本地副本、三张表有 DDL 交付。
@@ -763,14 +793,6 @@ jobs:
         # C 文档里的数字必须等于现查值。新增「踩过的错话」直接加进 B 组。
         run: npm run verify:docs
 
-      - name: 上下文包（生成 + 校验，7 条）
-        # 只证明「生成器 + 校验器」是活的：CI 上先 pack 再 verify，HEAD 必然一致。
-        # 提交进库的 STATE 是否新鲜，由发布前 `npm run verify:context` 看（发布机才有 dist）。
-        # 生成到 .tmp-verify（git 忽略），避免把工作区弄脏导致变异任务拒绝执行。
-        run: |
-          node .tools/context-pack.mjs --out .tmp-verify/context/STATE.md
-          CONTEXT_STATE=.tmp-verify/context/STATE.md node .tools/verify-context-pack.mjs
-
       - name: 学习模块整合（静态，3 条）
         run: npm run verify:learn-sources
 
@@ -991,6 +1013,46 @@ jobs:
           code=$?
           if [ "$code" -eq 2 ]; then
             echo "::warning::旅行规划门禁 harness 出错（exit=2），非代码缺陷，按 SKIP 处理"
+            exit 0
+          fi
+          exit "$code"
+
+      - name: 记账页真浏览器端到端（无头 Chrome）
+        # 2026-12-02：此前 verify-ledger-page.mjs 写好了却既不在 package.json 也不在 CI
+        # ⇒ 记账页的真浏览器判据从未跑过（死门禁）。现在接进来。
+        # 断言：页面真的加载 / 录入卡可见 / 金额框没被挤没 / 按钮非零宽 / i18n 无漏翻 / 空态渲染。
+        run: |
+          set +e
+          node .tools/verify-ledger-page.mjs
+          code=$?
+          if [ "$code" -eq 2 ]; then
+            echo "::warning::记账页浏览器门禁 harness 出错（exit=2），按 SKIP 处理"
+            exit 0
+          fi
+          exit "$code"
+
+      - name: 晨报「今日账单」卡片真浏览器端到端（无头 Chrome）
+        # 记账功能的核心呈报位：今日合计 / 较昨日差值 / 分类 Top / 超日预算提示 / 查看全部入口。
+        # 用 .tools/seed-ledger.js 的冻结种子（只对本进程静态服务生效，不污染 dist）。
+        run: |
+          set +e
+          node .tools/verify-ledger-briefing.mjs
+          code=$?
+          if [ "$code" -eq 2 ]; then
+            echo "::warning::晨报账单卡片浏览器门禁 harness 出错（exit=2），按 SKIP 处理"
+            exit 0
+          fi
+          exit "$code"
+
+      - name: 分类改名／换图标（真点击 + 落库断言，Chrome）
+        # 2026-12-02 新增：源码级断言只能证明「页面里写了入口」，
+        # 这里用真 Chrome 点一遍（开面板 → 改名 → 换图标）并回读 localStorage。
+        run: |
+          set +e
+          node .tools/verify-ledger-category.mjs
+          code=$?
+          if [ "$code" -eq 2 ]; then
+            echo "::warning::分类改名门禁 harness 不可用（exit=2），按 SKIP 处理"
             exit 0
           fi
           exit "$code"

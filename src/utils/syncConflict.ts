@@ -18,6 +18,7 @@
  * 且 JSONB 回包的对象键序与本地写入序不一定一致，故用**规范化序列化**后再哈希，
  * 「内容相同、键序不同」视为未修改，避免把正常同步误报成冲突。
  */
+import { syncKeyFamilyBase } from './syncKeyFamily';
 
 /** 待裁决的同步冲突（持久化在 localStorage，刷新页面不丢提示） */
 export interface SyncConflict {
@@ -626,9 +627,12 @@ function summarizeByKey(
     return scalarSummary(value);
   }
   if (typeof value !== 'object') return '';
-  if (key === 'ledgerEntries') return ledgerSummary(value, opts);
-  if (key === 'collectionStore') return collectionSummary(value);
-  if (key === 'dailyPlanStore') {
+  // 键族成员（2026-12-02）：分片键按**基键**取摘要规则 ——
+  //   记账条目分片后每个分片仍是同一套摘要（金额+分类+日期），否则用户看到的是裸字段。
+  const summaryKey = syncKeyFamilyBase(key) || key;
+  if (summaryKey === 'ledgerEntries') return ledgerSummary(value, opts);
+  if (summaryKey === 'collectionStore') return collectionSummary(value);
+  if (summaryKey === 'dailyPlanStore') {
     // 定位串形如 'events#evt-1' / 'todos#todo-1'：第一段是集合名
     const segs = String(itemId).split('#');
     const kind = segs.length > 1 ? segs[0] : '';

@@ -136,7 +136,17 @@ const PAGE_EXPR = `(() => {
     }),
     // 空态：记账页第一次进来必然是空的，必须能看到引导而不是白屏
     emptyStateVisible: visible(byMod('container')) || visible(byMod('head')),
-    headRect: rect(byMod('head'))
+    headRect: rect(byMod('head')),
+    // 2026-12-03：录入区第二行（日期 / 备注）。改前没有这两项，
+    // 补记的账只能落到今天；这里保证它们在真浏览器里真的渲染出来了。
+    // 备注/日期在「备注与日期」折叠区里（默认收起）⇒ 首次渲染看不到 dateChip，
+    // 这里量的是那个折叠开关本身。
+    moreToggleRect: rect(byMod('entryMoreToggle')),
+    moreToggleText: (byMod('entryMoreToggle') && byMod('entryMoreToggle').textContent) || '',
+    // 2026-12-03：月份导航（‹ 2026-12 ›）。改前只有「本月」，翻不了历史月份。
+    monthNavRect: rect(byMod('monthNav')),
+    monthArrowRects: byModAll('monthArrow').map(rect),
+    hasBackToThisMonth: !!byMod('backThisMonth')
   });
 })()`;
 
@@ -183,7 +193,17 @@ async function main() {
     { name: '录入按钮非零宽（防 taro-button-core width:100% 回归）', pass: !d.anyZeroWidthBtn, got: d.anyZeroWidthBtn ? '有按钮宽度为 0' : 'ok' },
     { name: '两个录入按钮都在且可见', pass: d.addBtnCount >= 2 && d.addBtnsAllVisible, got: `count=${d.addBtnCount} allVisible=${d.addBtnsAllVisible}` },
     { name: 'i18n 无 key 漏翻（正文无 ledger.* 字面量）', pass: Array.isArray(d.i18nLeak) && d.i18nLeak.length === 0, got: JSON.stringify(d.i18nLeak || []) },
-    { name: '空态/概览区已渲染', pass: !!d.emptyStateVisible, got: String(d.emptyStateVisible) }
+    { name: '空态/概览区已渲染', pass: !!d.emptyStateVisible, got: String(d.emptyStateVisible) },
+    // 2026-12-03：日期入口必须真的渲染（改前没有它 ⇒ 补记只能落今天）
+    { name: '「备注与日期」开关可见且命中区 44×44', pass: !!d.moreToggleRect && d.moreToggleRect.h >= 44 && d.moreToggleRect.w >= 44, got: `${JSON.stringify(d.moreToggleRect)} "${String(d.moreToggleText).trim()}"` },
+    // 2026-12-03：翻月入口（改前只有「本月」，核对上月明细必须导出）
+    { name: '月份导航可见（‹ 2026-12 ›）', pass: !!d.monthNavRect && d.monthNavRect.h > 0 && d.monthNavRect.w > 0, got: JSON.stringify(d.monthNavRect) },
+    {
+      name: '翻月箭头命中区 44×44（本月时 › 是禁用态，也要够大）',
+      pass: Array.isArray(d.monthArrowRects) && d.monthArrowRects.length === 2 && d.monthArrowRects.every((r) => r && r.h >= 44 && r.w >= 44),
+      got: JSON.stringify(d.monthArrowRects)
+    },
+    { name: '已在本月时不出「回到本月」（多出来的按钮会让人以为还有别的视图）', pass: d.hasBackToThisMonth === false, got: String(d.hasBackToThisMonth) }
   ];
 
   const pass = checks.every((c) => c.pass);

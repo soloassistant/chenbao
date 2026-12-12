@@ -16,6 +16,7 @@
  *     一致（src/pages/ledger/index.tsx:198-206），用户导出的顺序就是他看到的顺序。
  */
 import type { LedgerBudget, LedgerCategory, LedgerEntry } from '../types';
+import { toCents } from './money';
 
 /**
  * CSV 表头（固定，勿改 —— 下游脚本/Excel 可能按列名取数）
@@ -26,6 +27,16 @@ import type { LedgerBudget, LedgerCategory, LedgerEntry } from '../types';
  *   只能退回「同日同额」这种会误删真实消费的去重。
  *   为什么**加在末尾**：已有列的下标不能动（下游脚本按列名/下标取数）。
  */
+
+/** 元 → 两位小数字符串，按**分**四舍五入（与 summarize / 界面同一口径）。
+ *  纯整数运算，不经过浮点格式化，避免 toFixed 的银行家式意外。 */
+function formatCents(amount: number): string {
+  const cents = toCents(amount);
+  const abs = Math.abs(cents);
+  const body = `${Math.floor(abs / 100)}.${String(abs % 100).padStart(2, '0')}`;
+  return cents < 0 ? `-${body}` : body;
+}
+
 const CSV_HEADER = 'id,date,kind,categoryId,categoryName,amount,note,createdAt,externalId';
 
 /** 分类解析不到时的兜底名（用户自建分类也可能被删，不能不兜） */
@@ -93,7 +104,10 @@ export function buildLedgerCsv(entries: LedgerEntry[], categories: LedgerCategor
       escapeCsvField(e.categoryId),
       csvTextField(resolveCategoryName(categories, e.categoryId)),
       // 机器口径：两位小数纯数字。amount 恒正（types/index.ts:223），不会出现 '-'
-      e.amount.toFixed(2),
+      // 2026-12-03：按**分**格式化，不用 toFixed —— (1.005).toFixed(2) 是 "1.00"
+      // （1.005 的二进制表示略小于 1.005），而界面与汇总按分四舍五入显示 ¥1.01，
+      // 导出与界面差 1 分，用户对不上账。
+      formatCents(e.amount),
       // note 缺省 → 空串（不出 'undefined'）
       csvTextField(typeof e.note === 'string' ? e.note : ''),
       escapeCsvField(e.createdAt),

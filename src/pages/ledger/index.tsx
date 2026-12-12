@@ -15,23 +15,30 @@ import {
   apiLedgerEntries,
   apiLedgerExport,
   apiLedgerInit,
+  apiLedgerIsBuiltinCategory,
   apiLedgerRemove,
   apiLedgerRemoveCategory,
   apiLedgerSaveBudget,
-  apiLedgerUpdate
+  apiLedgerUpdate,
+  apiLedgerUpdateCategory
 } from '@/services/api';
 import type { LedgerBudget, LedgerCategory, LedgerEntry, LedgerKind } from '@/types';
 import { syncNow } from '@/services/cloudSync';
 import {
   currentMonthStr,
+  entriesInMonth,
   filterByRange,
-  prevMonthStr,
   resolveCategory,
+  shiftMonthStr,
   summarize,
-  todayStr
+  todayStr,
+  yesterdayStr
 } from '@/utils/ledgerAggregate';
+import { buildLedgerEntryPatch, buildLedgerEntryPayload, LEDGER_NOTE_MAX } from '@/utils/ledgerInput';
+import type { LedgerEntryPayload } from '@/utils/ledgerInput';
 import FlowNextSteps from '@/components/FlowNextSteps';
-import { groupEntriesByDateDesc, LEDGER_NOTE_MAX, toAddEntryPayload, toUpdateEntryPatch } from '@/utils/ledgerEntryForm';
+import SyncConflictHint from '@/components/SyncConflictHint';
+import { groupEntriesByDateDesc } from '@/utils/ledgerEntryForm';
 import MonthReview from './MonthReview';
 import styles from './index.module.scss';
 
@@ -55,7 +62,7 @@ function budgetRatio(used: number, limit?: number): number {
  * 金额输入框的**显示口径**（2026-12-10 实测修复）：
  * 只保留数字与一个小数点、最多两位小数；首字符是点时补 0（".5" → "0.5"）。
  *
- * 只管输入/显示层 —— 落库精度仍由 `data/ledger.ts` 的 `Math.round(amount * 100) / 100`
+ * 只管输入/显示层 —— 落库精度由 `utils/money.ts` 的 `roundMoney`（toCents/取整）
  * 决定，这里不参与任何换算。原来允许输到 3 位小数（12.345），保存后落库 12.35，
  * 界面上「看到的数」和「存下的数」不是同一个，属于用户对不上账的来源。
  */
@@ -78,6 +85,18 @@ function amountForInput(n: number): string {
 }
 
 /**
+ * 分类图标候选（2026-12-02）。
+ * 改前自建分类的图标永远是默认的 📦/📥（addCategory 硬编码）⇒ 用户没法区分
+ * 「自己建的餐饮」和「自己建的另一个分类」。
+ * 选一组覆盖常见消费/收入场景的 emoji；不引第三方图标库（一个 emoji 字体就够，
+ * 免得多几 MB 的首屏体积）。
+ */
+const CATEGORY_ICONS = [
+  '🍜', '🍚', '☕', '🍺', '🛒', '🚌', '🚇', '🚗', '⛽', '🏠',
+  '🔁', '🎮', '🎬', '💊', '📚', '✈️', '🏋️', '🎁', '💰', '📈'
+] as const;
+
+/**
  * 记账页。
  *
  * 设计取向：**首笔账只要两步**（金额 + 分类），日期默认记今天。
@@ -96,6 +115,12 @@ function LedgerPage() {
   /** 金额字段级错误（2026-12-10）：原来的校验只有屏幕中央 toast，距输入框 300px 且不标记字段。
    *  现在错误直接挂在金额行下方，并给输入框红边；仍复用同一个 i18n 键，不新增 key。 */
   const [amountError, setAmountError] = useState(false);
+  /** 备注（选填，≤100 字）—— 2026-12-02 补上：原先 note 只有导入/收件箱/购物三条外部链路会写 */
+  const [note, setNote] = useState('');
+  /** 记账日期（选填，留空 = 今天）—— 2026-12-02 补上：类型注释承诺「支持补记」但 UI 一直没有入口 */
+  const [date, setDate] = useState('');
+  /** 「备注与日期」是否展开（默认收起：首笔账仍然只要金额+分类两步） */
+  const [moreOpen, setMoreOpen] = useState(false);
   const [tab, setTab] = useState<LedgerKind>('expense');
   const [pickedCategory, setPickedCategory] = useState('');
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -104,11 +129,18 @@ function LedgerPage() {
   const [exportBusy, setExportBusy] = useState(false);
   /** 预算编辑弹窗：记录正在编辑哪一档，null = 关闭 */
   const [budgetEdit, setBudgetEdit] = useState<'daily' | 'monthly' | null>(null);
+  /** 正在改名的分类（2026-12-02）；null = 没在改名 */
+  const [renameTarget, setRenameTarget] = useState<LedgerCategory | null>(null);
+  /** 正在换图标的分类 id（2026-12-02）；null = 没在换图标 */
+  const [iconTarget, setIconTarget] = useState<string | null>(null);
   /** 2026-11-03：正在编辑的账目 id。点行进入编辑，金额/分类回填到首屏录入区，FAB 变成「保存」。 */
   const [editingId, setEditingId] = useState<string | null>(null);
-  /** 记账日期（默认今天，可回填修改做补记）；备注可选，上限与落库口径一致 */
-  const [entryDate, setEntryDate] = useState(() => todayStr());
-  const [entryNote, setEntryNote] = useState('');
+  /**
+   * 2026-12-03：正在查看的月份（默认本月，可往前翻）。
+   * 改前只有「本月」+ 一个上月总额，核对上个月的具体账目只能导出 —— 对账是记账
+   * 最常用的动作之一。窗口只在 entriesInMonth 里构造。
+   */
+  const [viewMonth, setViewMonth] = useState<string>(() => currentMonthStr());
 
   const reload = useCallback(async () => {
     apiLedgerInit();
@@ -124,24 +156,53 @@ function LedgerPage() {
 
   // 另一台设备增删改账目/分类/预算 → 非编辑态直接重读；
   // 正在编辑既有账目时延后，退出编辑后由 useDidShow 补上，避免把编辑目标抽走。
-  useSyncRefresh(['ledgerEntries', 'ledger-categories', 'ledgerBudget'], () => void reload(), {
+  // 2026-12-02：账本条目改成**按月分片**（ledgerEntries#2026-12）⇒ 订阅要带通配前缀，
+  //   否则另一台设备改了账目、本机页面不重读（用户看到的是旧数据）。
+  useSyncRefresh(['ledgerEntries*', 'ledger-categories', 'ledgerBudget'], () => void reload(), {
     editing: () => editingId !== null
   });
 
   const today = todayStr();
-  const month = currentMonthStr();
   /** 输入框渲染用的金额：规范化只影响显示，不影响 state 里用户敲的原始串 */
   const amountValue = normalizeAmountInput(amount);
+  const thisMonth = currentMonthStr();
+  /** 是否在看本月：日预算、「今天」相关的提示只在看本月时才有意义 */
+  const isThisMonth = viewMonth === thisMonth;
   /** 正在编辑那一档的当前上限（用于回填与是否展示「清除上限」） */
   const budgetEditValue = budgetEdit ? budget[budgetEdit] : undefined;
+  /** 日期标签：今天/昨天用词，更早的显示 M/D（同一年内年份没有信息量） */
+  const entryDateLabel = useMemo(() => {
+    const d = date || today;
+    if (d === today) return t('ledger.dateToday');
+    if (d === yesterdayStr()) return t('ledger.dateYesterday');
+    return d.slice(5).replace('-', '/');
+  }, [date, today, t]);
 
-  const monthList = useMemo(() => filterByRange(entries, `${month}-01`, `${month}-31`), [entries, month]);
+  /**
+   * 「本月」= **正在查看的那个自然月的整月**（2026-12-03 统一）。
+   *
+   * 改前：页面用 `-01`~`-31`（整月），MonthReview 用 monthEntries（上限=今天）
+   * ⇒ 账本里一旦有晚于今天的日期（导入的预约扣款），同一屏就显示两个数。
+   * 现在两边都走 entriesInMonth（同一份实现、同一份整月口径），翻月也用它。
+   */
+  const monthList = useMemo(() => entriesInMonth(entries, viewMonth), [entries, viewMonth]);
   const monthSum = useMemo(() => summarize(monthList, budget), [monthList, budget]);
   const todaySum = useMemo(() => summarize(filterByRange(entries, today, today), budget), [entries, today, budget]);
-  const prevSum = useMemo(() => {
-    const pm = prevMonthStr();
-    return summarize(filterByRange(entries, `${pm}-01`, `${pm}-31`), {});
-  }, [entries]);
+  /** 上一自然月（相对「正在查看的月份」，不是相对今天）—— 翻到 11 月时它应是 10 月 */
+  const prevMonth = useMemo(() => shiftMonthStr(viewMonth, -1) ?? '', [viewMonth]);
+  const prevSum = useMemo(
+    () => summarize(prevMonth ? entriesInMonth(entries, prevMonth) : [], {}),
+    [entries, prevMonth]
+  );
+  /** 翻月：非法结果保持原值，且不允许翻到未来（未来没有数据，点了像坏了） */
+  const goMonth = useCallback(
+    (delta: number) => {
+      const next = shiftMonthStr(viewMonth, delta);
+      if (!next || next > currentMonthStr()) return;
+      setViewMonth(next);
+    },
+    [viewMonth]
+  );
 
   const tabCategories = useMemo(
     () => categories.filter((c) => c.kind === tab),
@@ -165,8 +226,13 @@ function LedgerPage() {
     setAmountError(false);
     setTab(e.kind);
     setPickedCategory(e.categoryId);
-    setEntryDate(e.date);
-    setEntryNote(e.note ?? '');
+    // 2026-12-02：备注与日期也要回填 —— 否则用户点「编辑」看不到原来写的内容，
+    // 一保存就把备注清空、日期改成今天。
+    setNote(e.note ?? '');
+    setDate(e.date);
+    // 回填目标在页面顶部，从列表点行时录入区常常已滚出视口 ——
+    // 不滚回去用户看到的是「点了没反应」。
+    void Taro.pageScrollTo({ scrollTop: 0, duration: 200 });
   }, []);
 
   const cancelEdit = useCallback(() => {
@@ -174,28 +240,55 @@ function LedgerPage() {
     setAmount('');
     setAmountError(false);
     setPickedCategory('');
-    setEntryDate(todayStr());
-    setEntryNote('');
-  }, []);
-
-  const handlePickDate = useCallback((e: { detail: { value: string } }) => {
-    setEntryDate(e.detail.value);
+    setNote('');
+    setDate('');
   }, []);
 
   const submit = useCallback(async () => {
-    const n = Number(amountValue);
-    if (!amountValue || !Number.isFinite(n) || n <= 0) {
-      // 字段级错误（2026-12-10）：提示就贴在金额行下面，不再只靠屏幕中央的 toast
-      setAmountError(true);
+    const editing = editingId ? entries.find((e) => e.id === editingId) : undefined;
+    // 2026-12-02：载荷构造走纯函数（utils/ledgerInput.ts）——
+    // 页面与数据层用同一套日期/备注判定，避免「页面以为合法、数据层拒绝 ⇒ 只看到『保存失败』」。
+    let reason: 'amount' | 'date' | null = null;
+    // 2026-12-03：patch 带上 kind（编辑时改方向），note 无条件带（空串=清空备注）
+    let patch: {
+      amount: number;
+      kind: 'expense' | 'income';
+      categoryId: string;
+      note: string;
+      date?: string;
+    } | null = null;
+    let payload: LedgerEntryPayload | null = null;
+    if (editingId) {
+      const r = buildLedgerEntryPatch(
+        { amount, kind: tab, categoryId: pickedCategory, note, date },
+        editing?.date ?? today
+      );
+      if (r.ok) patch = r.patch;
+      else reason = r.reason;
+    } else {
+      const r = buildLedgerEntryPayload(
+        { amount, kind: tab, categoryId: pickedCategory, note, date },
+        today
+      );
+      if (r.ok) payload = r.payload;
+      else reason = r.reason;
+    }
+    if (reason) {
+      // 2026-12-10：金额错误落到字段级（贴在金额行下方 + 输入框红边），
+      // 仍然是同一个 i18n 键；日期错误没有字段可挂，继续用 toast。
+      if (reason === 'amount') {
+        setAmountError(true);
+      } else {
+        Taro.showToast({ title: t('ledger.dateInvalid'), icon: 'none' });
+      }
       return;
     }
     if (!pickedCategory) {
       Taro.showToast({ title: t('ledger.pickCategory'), icon: 'none' });
       return;
     }
-    const form = { amount: n, kind: tab, categoryId: pickedCategory, date: entryDate, note: entryNote };
-    if (editingId) {
-      const updated = await apiLedgerUpdate(editingId, toUpdateEntryPatch(form));
+    if (editingId && patch) {
+      const updated = await apiLedgerUpdate(editingId, patch);
       if (!updated) {
         Taro.showToast({ title: t('common.saveFailed'), icon: 'none' });
         return;
@@ -204,21 +297,27 @@ function LedgerPage() {
       setAmount('');
       setAmountError(false);
       setPickedCategory('');
-      setEntryDate(todayStr());
-      setEntryNote('');
+      setNote('');
+      setDate('');
+      // 2026-12-03：改完日期可能跨月 ⇒ 跟新增一样跳到这条账所在月份。
+      // 不跳的话，用户在 12 月视图把某笔改成 11 月，保存后它就「消失」了。
+      setViewMonth(updated.date.slice(0, 7));
       await reload();
       Taro.showToast({ title: t('ledger.edited'), icon: 'success' });
       return;
     }
-    const created = await apiLedgerAdd(toAddEntryPayload(form));
+    const created = payload ? await apiLedgerAdd(payload) : null;
     if (!created) {
       Taro.showToast({ title: t('ledger.addFailed'), icon: 'none' });
       return;
     }
     setAmount('');
     setAmountError(false);
-    setEntryDate(todayStr());
-    setEntryNote('');
+    setNote('');
+    setDate('');
+    // 2026-12-03：跳到这笔账所在的月份。在历史月份视图里记账（默认日期是今天），
+    // 不跳过去的话新账立刻从当前列表里「消失」，用户会以为没记上。
+    setViewMonth(created.date.slice(0, 7));
     await reload();
     // 超预算即时提示：晨报卡片是「事后呈报」，这里给「当场反馈」，
     // 避免用户记完超支了却要等到第二天才知道。
@@ -228,7 +327,7 @@ function LedgerPage() {
     } else {
       Taro.showToast({ title: t('ledger.added'), icon: 'success' });
     }
-  }, [amountValue, pickedCategory, tab, today, reload, t, editingId, entryDate, entryNote]);
+  }, [amount, pickedCategory, tab, today, reload, t, editingId, note, date, entries]);
 
   const remove = useCallback(
     (id: string) => {
@@ -245,9 +344,11 @@ function LedgerPage() {
           const ok = await apiLedgerRemove(id);
           if (ok) {
             await reload();
-            // 缺陷 B3：删掉最后一条时账目变成 []，默认的空数组策略不会上推；
-            // 这里显式声明「这是删除」，让远端拿到墓碑标记（否则换端会复活）。
-            void syncNow(['ledgerEntries']);
+            // 缺陷 B3：删掉最后一条时该月分片变成空，默认的空数组策略不会上推。
+            // 2026-12-02（分片）：空分片由同步层的「自动强制删除」路径处理
+            //   （写盘钩子把被清空的键登记进 autoForceEmptyKeys ⇒ 推空 + 推墓碑），
+            //   这里仍显式推一次，保证删除**立刻**上行而不是等防抖。
+            void syncNow();
             Taro.showToast({ title: t('ledger.deleted'), icon: 'success' });
           } else {
             Taro.showToast({ title: t('common.saveFailed'), icon: 'none' });
@@ -328,6 +429,42 @@ function LedgerPage() {
       setCategories(await apiLedgerCategories());
     },
     [t]
+  );
+
+  /** 改名 / 换图标的入口（2026-12-02）：只对自建分类开放 */
+  const openRename = useCallback((c: LedgerCategory) => {
+    setRenameTarget(c);
+  }, []);
+
+  const confirmRename = useCallback(
+    async (value: string) => {
+      if (!renameTarget) return;
+      const updated = await apiLedgerUpdateCategory(renameTarget.id, { name: value });
+      if (!updated) {
+        Taro.showToast({
+          title: value.trim() ? t('ledger.catNameDuplicate') : t('ledger.catUpdateFailed'),
+          icon: 'none'
+        });
+        return;
+      }
+      setRenameTarget(null);
+      setCategories(await apiLedgerCategories());
+    },
+    [renameTarget, t]
+  );
+
+  const pickIcon = useCallback(
+    async (icon: string) => {
+      if (!iconTarget) return;
+      const updated = await apiLedgerUpdateCategory(iconTarget, { icon });
+      setIconTarget(null);
+      if (!updated) {
+        Taro.showToast({ title: t('ledger.catUpdateFailed'), icon: 'none' });
+        return;
+      }
+      setCategories(await apiLedgerCategories());
+    },
+    [iconTarget, t]
   );
 
   // 导出：ActionSheet 选 CSV / JSON → apiLedgerExport → 四态各自 toast。
@@ -453,56 +590,73 @@ function LedgerPage() {
           原顺序把 198px 高的 AI 月度点评放在最上面，录入区固定在底部，
           用户打开记账页看到的第一屏是点评而不是输入框。
           现在把「金额输入 + 分类」提到点评卡之前，记账按钮固定在右下拇指区。 */}
-      <View className={styles.entryCard}>
-        {/* 金额行（2026-12-10）：原来是裸 Input，没有货币符号、字号与正文同级（实测 14.56px/400），
-            左侧还比页面正文左缘左移 4px。现在 ¥ 符号 + 放大字重数字装进同一枚字段容器。 */}
-        <View className={amountError ? `${styles.amountField} ${styles.amountFieldError}` : styles.amountField}>
-          <Text className={styles.amountSymbol}>¥</Text>
-          <Input
-            className={styles.entryInput}
-            type='digit'
-            value={amountValue}
-            placeholder={t('ledger.amountPlaceholder')}
-            focus={false}
-            // step 缺省=1 ⇒ 任何小数金额在浏览器里都是 :invalid（实测 12.5/12.50 validity.valid=false）
-            nativeProps={{ inputMode: 'decimal', step: '0.01' }}
-            onInput={(e) => {
-              setAmount(e.detail.value);
-              if (amountError) setAmountError(false);
-            }}
-          />
+      <View className={styles.entryBlock}>
+        <View className={styles.entryCard}>
+          {/* 金额行（2026-12-10）：原来是裸 Input，没有货币符号、字号与正文同级（实测 14.56px/400），
+              左侧还比页面正文左缘左移 4px。现在 ¥ 符号 + 放大字重数字装进同一枚字段容器。 */}
+          <View className={amountError ? `${styles.amountField} ${styles.amountFieldError}` : styles.amountField}>
+            <Text className={styles.amountSymbol}>¥</Text>
+            <Input
+              className={styles.entryInput}
+              type='digit'
+              value={amountValue}
+              placeholder={t('ledger.amountPlaceholder')}
+              focus={false}
+              // step 缺省=1 ⇒ 任何小数金额在浏览器里都是 :invalid（实测 12.5/12.50 validity.valid=false）
+              nativeProps={{ inputMode: 'decimal', step: '0.01' }}
+              onInput={(e) => {
+                setAmount(e.detail.value);
+                if (amountError) setAmountError(false);
+              }}
+            />
+          </View>
+          <Button className={styles.entryCatBtn} onClick={() => setSheetOpen(true)}>
+            {pickedCategory ? resolveCategory(categories, pickedCategory).name : t('ledger.pickCategory')}
+          </Button>
+          {editingId ? (
+            <Text className={styles.editCancel} onClick={cancelEdit}>
+              {t('ledger.editCancel')}
+            </Text>
+          ) : null}
         </View>
-        <Button className={styles.entryCatBtn} onClick={() => setSheetOpen(true)}>
-          {pickedCategory ? resolveCategory(categories, pickedCategory).name : t('ledger.pickCategory')}
-        </Button>
-        {editingId ? (
-          <Text className={styles.editCancel} onClick={cancelEdit}>
-            {t('ledger.editCancel')}
-          </Text>
+        {/* 2026-12-02：备注与日期入口。
+            设计取舍：**默认收起** —— 首笔账仍然只要「金额+分类」两步（记账最大的失败模式
+            是录入太麻烦所以没人用）；需要补记或写备注时再展开。
+            编辑既有账目时**强制展开**：否则用户看不到原来的备注与日期，一保存就被清空/改成今天。 */}
+        <Text className={styles.entryMoreToggle} onClick={() => setMoreOpen((v) => !v)}>
+          {moreOpen || editingId ? t('ledger.moreHide') : t('ledger.more')}
+        </Text>
+        {moreOpen || editingId ? (
+          <View className={styles.entryExtraRow}>
+            <Input
+              className={styles.entryNoteInput}
+              value={note}
+              maxlength={LEDGER_NOTE_MAX}
+              placeholder={t('ledger.notePlaceholder')}
+              onInput={(e) => setNote(e.detail.value)}
+            />
+            {/* 2026-12-03：日期从「手打 YYYY-MM-DD」换成 Picker。
+                手打在移动端必错（漏零、月日颠倒），错了只得到一句「日期不合法」；
+                Picker 还顺手禁掉了未来日期。 */}
+            <Picker mode='date' value={date || today} end={today} onChange={(e) => setDate(String(e.detail.value))}>
+              <Text className={styles.dateChip}>📅 {entryDateLabel}</Text>
+            </Picker>
+          </View>
         ) : null}
         {amountError ? (
           <Text className={styles.amountError}>{t('ledger.invalidAmount')}</Text>
         ) : null}
-        {/* 日期 + 备注：不占首行，但必须可录入 —— 否则补记/改日期/写备注都做不到 */}
-        <View className={styles.entryMeta}>
-          <Picker mode='date' value={entryDate} onChange={handlePickDate}>
-            <View className={styles.datePicker}>
-              <Text className={styles.dateLabel}>{t('ledger.date')}</Text>
-              <Text className={styles.dateValue}>{entryDate === today ? t('ledger.today') : entryDate}</Text>
-            </View>
-          </Picker>
-          <Input
-            className={styles.noteInput}
-            value={entryNote}
-            maxlength={LEDGER_NOTE_MAX}
-            placeholder={t('ledger.notePlaceholder')}
-            onInput={(e) => setEntryNote(e.detail.value)}
-          />
-        </View>
       </View>
 
+      {/* 同步冲突提示（2026-12-02）：此前只挂「我的」页 ⇒ 记账页里出冲突，
+          用户不打开「我的」就看不到（未裁决 = 该键同步暂停，本机与云端继续分叉）。
+          这里挂上并**只显示记账相关的冲突**（only=['ledger']），
+          免得在记账页冒出计划/购物/设置的冲突。 */}
+      <SyncConflictHint only={['ledger']} />
       {/* AI 月度消费点评（2026-10-31，产品评估 §7.2 D）：自包含组件，吃当前 entries */}
-      <MonthReview entries={entries} />
+      {/* AI 月度消费点评（2026-10-31）：点评跟着「正在查看的月份」走 ——
+          翻到 11 月时点评的就是 11 月，否则列表是 11 月、点评在讲 12 月。 */}
+      <MonthReview entries={entries} month={viewMonth} />
       {/* 导入入口（2026-11-27）：记账支持导入账单文件 + 授权数据来源。
           放在录入区之后、月度汇总之前 —— 不占首屏最上面的位置（首屏第一眼仍是"能记账"）。 */}
       <View className={styles.dataTools}>
@@ -511,10 +665,29 @@ function LedgerPage() {
         </Text>
       </View>
       <View className={styles.head}>
+        {/* 2026-12-03：月份可往前翻。翻月与「支出」拆两行 —— 320 宽下把
+            ‹ 2026-12 › 和 ¥12,345.67 塞进同一行会挤爆。 */}
+        <View className={styles.monthNavRow}>
+          <View className={styles.monthNav}>
+            <Text className={styles.monthArrow} onClick={() => goMonth(-1)}>
+              ‹
+            </Text>
+            <Text className={styles.monthLabel}>{viewMonth}</Text>
+            <Text
+              className={isThisMonth ? `${styles.monthArrow} ${styles.monthArrowOff}` : styles.monthArrow}
+              onClick={() => goMonth(1)}
+            >
+              ›
+            </Text>
+          </View>
+          {isThisMonth ? null : (
+            <Text className={styles.backThisMonth} onClick={() => setViewMonth(thisMonth)}>
+              {t('ledger.backToThisMonth')}
+            </Text>
+          )}
+        </View>
         <View className={styles.monthRow}>
-          <Text className={styles.monthLabel}>
-            {month} · {t('ledger.monthExpense')}
-          </Text>
+          <Text className={styles.monthLabel}>{t('ledger.monthExpense')}</Text>
           <View>
             <Text className={styles.monthAmount}>{formatMoney(monthSum.expense)}</Text>
             {monthSum.income > 0 ? (
@@ -527,23 +700,27 @@ function LedgerPage() {
         </Text>
 
         <View className={styles.budgetRow}>
-          <View
-            className={budget.daily !== undefined && todaySum.overDaily ? `${styles.budgetChip} ${styles.budgetChipOver}` : styles.budgetChip}
-            onClick={() => setBudgetEdit('daily')}
-          >
-            <Text className={styles.budgetCap}>{t('ledger.dailyBudget')}</Text>
-            <Text className={styles.budgetVal}>
-              {budget.daily !== undefined ? formatMoney(budget.daily) : t('ledger.budgetUnset')}
-            </Text>
-            {budget.daily !== undefined ? (
-              <View className={styles.bar}>
-                <View
-                  className={todaySum.overDaily ? `${styles.barFill} ${styles.barFillOver}` : styles.barFill}
-                  style={{ width: `${budgetRatio(todaySum.expense, budget.daily) * 100}%` }}
-                />
-              </View>
-            ) : null}
-          </View>
+          {/* 日预算只对「今天」有意义：翻到历史月份时隐藏，避免把今天的进度
+              摆在历史月份标题下面（用户会误读成那个月的日预算）。 */}
+          {isThisMonth ? (
+            <View
+              className={budget.daily !== undefined && todaySum.overDaily ? `${styles.budgetChip} ${styles.budgetChipOver}` : styles.budgetChip}
+              onClick={() => setBudgetEdit('daily')}
+            >
+              <Text className={styles.budgetCap}>{t('ledger.dailyBudget')}</Text>
+              <Text className={styles.budgetVal}>
+                {budget.daily !== undefined ? formatMoney(budget.daily) : t('ledger.budgetUnset')}
+              </Text>
+              {budget.daily !== undefined ? (
+                <View className={styles.bar}>
+                  <View
+                    className={todaySum.overDaily ? `${styles.barFill} ${styles.barFillOver}` : styles.barFill}
+                    style={{ width: `${budgetRatio(todaySum.expense, budget.daily) * 100}%` }}
+                  />
+                </View>
+              ) : null}
+            </View>
+          ) : null}
 
           <View
             className={budget.monthly !== undefined && monthSum.overMonthly ? `${styles.budgetChip} ${styles.budgetChipOver}` : styles.budgetChip}
@@ -564,11 +741,11 @@ function LedgerPage() {
           </View>
         </View>
 
-        {todaySum.overDaily || monthSum.overMonthly ? (
+        {(isThisMonth && todaySum.overDaily) || monthSum.overMonthly ? (
           <View className={styles.overHint}>
             <Text>⚠️</Text>
             <Text>
-              {todaySum.overDaily && budget.daily !== undefined
+              {isThisMonth && todaySum.overDaily && budget.daily !== undefined
                 ? t('ledger.overDaily', {
                     amount: formatMoney(Math.max(0, todaySum.expense - budget.daily))
                   })
@@ -714,9 +891,21 @@ function LedgerPage() {
                       <Text className={styles.manageName}>
                         {c.icon} {c.name}
                       </Text>
-                      <Text className={styles.delBtn} onClick={() => void delCat(c.id)}>
-                        {t('ledger.delete')}
-                      </Text>
+                      {/* 内置分类不可删除（data/ledger.ts removeCategory）⇒ 不给一个
+                          点了必然失败的按钮；想整理分类的用户删的是自己建的分类。 */}
+                      {apiLedgerIsBuiltinCategory(c.id) ? null : (
+                        <View className={styles.manageActions}>
+                          <Text className={styles.manageAction} onClick={() => openRename(c)}>
+                            {t('ledger.renameCat')}
+                          </Text>
+                          <Text className={styles.manageAction} onClick={() => setIconTarget(c.id)}>
+                            {t('ledger.catIcon')}
+                          </Text>
+                          <Text className={styles.delBtn} onClick={() => void delCat(c.id)}>
+                            {t('ledger.delete')}
+                          </Text>
+                        </View>
+                      )}
                     </View>
                   ))}
                   <View className={styles.addCatRow}>
@@ -791,6 +980,38 @@ function LedgerPage() {
         onConfirm={(value) => void saveBudget(value)}
         onCancel={() => setBudgetEdit(null)}
       />
+
+      {/* 分类改名（2026-12-02）：只对**自建分类**开放（内置分类名是冲突摘要的事实源）。
+          说明里提醒一句：导出用 JSON 才能保留分类对应关系（CSV 按分类名匹配）。 */}
+      <PromptModal
+        visible={renameTarget !== null}
+        title={t('ledger.renameCatTitle')}
+        description={t('ledger.renameCatDesc')}
+        placeholder={t('ledger.newCatPlaceholder')}
+        initialValue={renameTarget ? renameTarget.name : ''}
+        confirmText={t('ledger.renameCat')}
+        cancelText={t('cancel')}
+        onConfirm={(value) => void confirmRename(value)}
+        onCancel={() => setRenameTarget(null)}
+      />
+
+      {/* 分类图标选择（2026-12-02）：自建分类的图标此前永远是默认的 📦/📥 */}
+      {iconTarget ? (
+        <View className={styles.mask} onClick={() => setIconTarget(null)}>
+          <View className={styles.sheet} onClick={(e) => e.stopPropagation()}>
+            <Text className={styles.sheetTitle}>{t('ledger.catIconTitle')}</Text>
+            <ScrollView className={styles.catGrid} scrollY>
+              <View className={styles.iconGrid}>
+                {CATEGORY_ICONS.map((ic) => (
+                  <Text key={ic} className={styles.iconCell} onClick={() => void pickIcon(ic)}>
+                    {ic}
+                  </Text>
+                ))}
+              </View>
+            </ScrollView>
+          </View>
+        </View>
+      ) : null}
       <FlowNextSteps from='ledger' avoidFab />
     </View>
   );
