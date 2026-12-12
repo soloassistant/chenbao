@@ -4185,7 +4185,7 @@
         "status": "dual-verified",
         "checkedAt": "2026-12-10",
         "headLength": 160,
-        "note": "题面由两个**不同 host** 的 s26 PDF 文本层抽取后逐题比对（32/32 题对上）；主来源题面片段为 PDF 文本层原文（headKind=text-layer）。另有 9 道题因含图/选项无法从文本层还原，未入库。",
+        "note": "题面由两个**不同 host** 的 s26 PDF 文本层抽取后逐题比对（32/32 题对上）；主来源题面片段为 PDF 文本层原文（headKind=text-layer）。另有 8 道题因含图/选项无法从文本层还原，未入库。",
         "sources": [
           {
             "sourceId": "pastpapers.papacambridge.com",
@@ -5517,7 +5517,7 @@
         "status": "dual-verified",
         "checkedAt": "2026-12-10",
         "headLength": 160,
-        "note": "题面抽自**考试局官方原件**（www.cambridgeinternational.org，自托管副本 sha256 与 paperBuiltin 登记一致）；与 dynamicpapers 转载版（字节不同 ⇒ 独立源）逐题比对题面 37/37 题一致；两份 ms 的答案表逐题一致（40 题，差异 0 条）。另有 4 道题因含图/选项无法从文本层还原，未入库。",
+        "note": "题面抽自**考试局官方原件**（www.cambridgeinternational.org，自托管副本 sha256 与 paperBuiltin 登记一致）；与 dynamicpapers 转载版（字节不同 ⇒ 独立源）逐题比对题面 37/37 题一致；两份 ms 的答案表逐题一致（40 题，差异 0 条）。另有 3 道题因含图/选项无法从文本层还原，未入库。",
         "sources": [
           {
             "sourceId": "www.cambridgeinternational.org",
@@ -6945,7 +6945,7 @@
         "status": "dual-verified",
         "checkedAt": "2026-12-10",
         "headLength": 160,
-        "note": "题面抽自**考试局官方原件**（www.cambridgeinternational.org，自托管副本 sha256 与 paperBuiltin 登记一致）；与 dynamicpapers 转载版（字节不同 ⇒ 独立源）逐题比对题面 39/39 题一致；两份 ms 的答案表逐题一致（40 题，差异 0 条）。另有 2 道题因含图/选项无法从文本层还原，未入库。",
+        "note": "题面抽自**考试局官方原件**（www.cambridgeinternational.org，自托管副本 sha256 与 paperBuiltin 登记一致）；与 dynamicpapers 转载版（字节不同 ⇒ 独立源）逐题比对题面 39/39 题一致；两份 ms 的答案表逐题一致（40 题，差异 0 条）。另有 1 道题因含图/选项无法从文本层还原，未入库。",
         "sources": [
           {
             "sourceId": "www.cambridgeinternational.org",

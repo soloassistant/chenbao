@@ -233,6 +233,31 @@ if (!ONLY_FILE) {
   }
 }
 
+// ── J. note 的「未入库题数」= 声明题数 − 入库题面数（2026-12-13）────────────
+// 为什么：note 曾另算一份 `excluded.length`（解析失败条数，可能含重复/错号），
+// 与标题的声明题数不同源 ⇒ 3 份卷 note 写 9/4/2，按「声明 − 入库」实际是 8/3/1。
+// 生成侧已收敛到 `declaredQuestions` 单一来源；这里守数据本身不再漂移。
+if (!ONLY_FILE && store && Array.isArray(store.papers)) {
+  console.log('\n── J. note 的未入库题数 = 声明题数 − 入库题面数 ──');
+  let notePapers = 0;
+  for (const p of store.papers) {
+    const note = (p.verification && p.verification.note) || '';
+    const noteN = /另有\s*(\d+)\s*道题/.exec(note);
+    if (!noteN) continue;
+    const titleM = /文本层入库\s*(\d+)\/(\d+)\s*题/.exec(p.title || '');
+    ok(!!titleM, `${p.title || p.key}: 写了「另有未入库题」就必须在标题声明「入库 X/Y 题」`);
+    if (!titleM) continue;
+    notePapers++;
+    const embedded = (p.questions || []).length;
+    const declared = Number(titleM[2]);
+    ok(Number(titleM[1]) === embedded,
+      `${p.title}: 标题的入库题数(${titleM[1]}) == 实际题面数(${embedded})`);
+    ok(Number(noteN[1]) === declared - embedded,
+      `${p.title}: note 的未入库题数(${noteN[1]}) == 声明题数(${declared}) − 入库题面数(${embedded}) = ${declared - embedded}`);
+  }
+  ok(notePapers > 0, `至少校验 1 份带「另有 N 道题」note 的卷（实有 ${notePapers}）`);
+}
+
 // ── H. 夹具自检（门禁自己有判别力，不是恒真）—— 仅默认模式 ─────────────────
 if (!ONLY_FILE) {
   console.log('\n── H. 夹具自检（门禁自己有判别力，不是恒真）──');

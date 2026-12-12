@@ -40,4 +40,11 @@ export default [
     to: '"code": "",',
     cmd: 'node .tools/verify-paper-structures.mjs',
   },
+  {
+    label: '把 note 的未入库题数改大（与「声明 − 入库」对不上）',
+    file: 'src/data/paperStructures.json',
+    from: '39/39 题一致；两份 ms 的答案表逐题一致（40 题，差异 0 条）。另有 1 道题',
+    to: '39/39 题一致；两份 ms 的答案表逐题一致（40 题，差异 0 条）。另有 2 道题',
+    cmd: 'node .tools/verify-paper-structures.mjs',
+  },
 ];

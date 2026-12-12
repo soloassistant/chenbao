@@ -370,6 +370,10 @@ async function extractOne(spec) {
   if (cover.declaredTotalMark && cover.declaredTotalMark !== msTotal) {
     console.warn(`  ! ${key}：卷首声明总分 ${cover.declaredTotalMark} 与 ms 答案表分数和 ${msTotal} 不一致 ⇒ 以卷首为准`);
   }
+  /* 声明题数：标题分母与 note 的「另有 N 道题」必须由**同一个值**派生（2026-12-13）。
+   * 此前 note 另算一份 `excluded.length`（解析失败条数，可能含重复/错号），与标题不同源：
+   * 3 份卷 note 写 9/4/2，按「声明 − 入库」实际是 8/3/1。 */
+  const declaredQuestions = cover.declaredQuestions ?? officialTotal;
   const indexQpUrl = indexByKey.get(qpKey)?.qp || '';
   const indexMsUrl = indexByKey.get(msKey)?.ms || '';
   if (!indexQpUrl) return { key, ok: false, error: '索引里没有这条卷（站内作答入口点不到）' };
@@ -378,7 +382,7 @@ async function extractOne(spec) {
     key: crypto.createHash('sha1').update(indexQpUrl).digest('hex'),
     qpUrl: indexQpUrl,
     msUrl: indexMsUrl,
-    title: `${spec.title}（文本层入库 ${included.length}/${officialTotal} 题）`,
+    title: `${spec.title}（文本层入库 ${included.length}/${declaredQuestions} 题）`,
     totalMarks,
     durationMin: cover.durationMin || 75,
     questions,
@@ -391,7 +395,9 @@ async function extractOne(spec) {
         `题面抽自**考试局官方原件**（www.cambridgeinternational.org，自托管副本 sha256 与 paperBuiltin 登记一致）；` +
         `与 dynamicpapers 转载版（字节不同 ⇒ 独立源）逐题比对题面 ${verdict.matched}/${verdict.total} 题一致；` +
         `两份 ms 的答案表逐题一致（${Object.keys(officialAnswers).length} 题，差异 ${answerDiff.length} 条）。` +
-        (excluded.length ? `另有 ${excluded.length} 道题因含图/选项无法从文本层还原，未入库。` : ''),
+        (declaredQuestions > included.length
+          ? `另有 ${declaredQuestions - included.length} 道题因含图/选项无法从文本层还原，未入库。`
+          : ''),
       sources: [
         {
           sourceId: 'www.cambridgeinternational.org',
