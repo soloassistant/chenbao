@@ -6,7 +6,8 @@
  * 「两处副本逐字一致」的亏（static-server 的旧副本），所以这里只留一份实现，
  * 两个页面都渲染它。样式也直接复用 pages/papers 的 module.scss，不复制第二份。
  *
- * 只做「索引 + 跳转原站」：试卷与评分标准都在第三方站点上，本组件不存副本、不解析题目。
+ * 只做「索引 + 站内副本」：**不把用户送到第三方站点** —— 站内有副本就走同源地址（自托管、哈希校验），
+ * 没有副本就明说「站内暂无副本」；站内可作答的卷由 paperStructures.json 提供题面，本组件不解析题目。
  * 版权归各考试局（Pearson Edexcel / AQA / Cambridge International / College Board / 中国教育在线），
  * 来源与版权说明必须保留 —— 这不是装饰，删了就等于把别人的卷子包装成自己的。
  */
@@ -14,25 +15,19 @@ import { useCallback, useMemo, useState } from 'react';
 import { View, Text, ScrollView } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import classnames from 'classnames';
-import { useT } from '@/store/language';
+import { useT, type LangKey } from '@/store/language';
 import { brandVars, themeModeClass, useThemeMode, useThemeStore } from '@/store/theme';
-import { PAPER_BOARDS, PAPERS_SOURCE, groupUnits, totalPapers, type SessionRow } from '@/data/papers';
+import { PAPER_BOARDS, groupUnits, totalPapers, type SessionRow } from '@/data/papers';
 import { bindingForSubject, bindingForUnit, type PaperExamBinding } from '@/data/paperExamMap';
 import { hasPaperStructure } from '@/services/paperExam';
+import { downloadPaperToDevice } from '@/services/paperCache';
+import { paperAssetFileName, resolvePaperUrl } from '@/services/paperAssets';
+import { resourceFileName, resolveResourceUrl, resourceItemsForSubject, resourceRoleLabelKey } from '@/services/resourceLibrary';
+import PaperReader, { type PaperReaderPaper } from '@/components/PaperReader';
 import type { Board, Level } from '@/types/questionBank';
-import { openExternalPage } from '@/utils/externalLink';
 import { pressableProps } from '@/utils/a11y';
 import styles from '@/pages/papers/index.module.scss';
 
-/** 各来源的落地页：页脚「前往源站」按当前考试局走，避免把人送到不相干的站点 */
-const BOARD_SOURCE: Record<string, string> = {
-  edexcel: 'https://alevelclouds.com',
-  aqa: 'https://alevelclouds.com',
-  gaokao: 'https://gaokao.eol.cn/e_html/gk/gkst/',
-  ap: 'https://apcentral.collegeboard.org/',
-  // CAIE：落到 pastpapers.papacambridge.com 的 CAIE 索引页（直链本身在该站的 download 目录）
-  cie: 'https://pastpapers.papacambridge.com/caie/cambridge-advanced'
-};
 
 export interface PaperLibraryProps {
   /** 是否自带页头（并入题库页时由外层统一页头，这里不重复渲染） */
@@ -76,6 +71,10 @@ export default function PaperLibrary({ showHeader = true, onStartMock, onStartPa
   const groups = useMemo(() => groupUnits(subject), [subject]);
 
   const [unitBase, setUnitBase] = useState(groups[0].base);
+  /** 应用内阅读浮层：打开哪套卷、默认看哪一栏（null = 不显示） */
+  const [reader, setReader] = useState<PaperReaderPaper | null>(null);
+  /** 正在下载的直链（同一时刻只允许一个，避免连点触发多次下载） */
+  const [downloading, setDownloading] = useState('');
   // 已知考试局/层级就往下传；不认识的值不猜，交给 resolveGenMetadata 兜底
   const boardMeta = (['cie', 'edexcel', 'aqa', 'ocr', 'collegeboard', 'ibo', 'china_moe'].includes(board.id)
     ? board.id
@@ -111,18 +110,66 @@ export default function PaperLibrary({ showHeader = true, onStartMock, onStartPa
     Taro.reLaunch({ url: '/pages/learn/index' });
   }, []);
 
-  const open = useCallback(
-    async (url: string) => {
-      if (!url) return;
-      const res = await openExternalPage(url);
-      if (res === 'copied') {
-        Taro.showToast({ title: t('papers.copiedHint'), icon: 'none', duration: 2500 });
-      } else if (res === 'failed') {
-        // 静默失败＝用户以为点坏了，必须出声音
-        Taro.showToast({ title: t('papers.openFailed'), icon: 'none' });
+
+  /**
+   * 在应用内打开这套卷（正文）。
+   *
+   * 为什么要「应用内」而不是跳外链：真题卷子对考生是**要反复看**的内容，
+   * 跳到第三方站点等于把使用流中断在别人的页面上（还要再找回来）。
+   * 这里用 PaperReader 浮层：H5 用浏览器 PDF 阅读器内嵌，小程序用微信原生文档预览。
+   */
+  const openReader = useCallback(
+    (row: SessionRow, tab: 'qp' | 'ms') => {
+      const url = tab === 'ms' ? row.ms : row.qp;
+      if (!url) {
+        Taro.showToast({ title: t('papers.reader.noLink'), icon: 'none' });
+        return;
       }
+      setReader({
+        title: `${board.nameCn} ${subject.name} · ${row.code} · ${row.y}-${row.m}`,
+        qp: row.qp || '',
+        ms: row.ms || '',
+        initialTab: tab
+      });
     },
-    [t]
+    [board.nameCn, subject.name, t]
+  );
+
+  /**
+   * 下载原卷到**用户自己的设备**。
+   *
+   * 失败必须出声：CAIE 源站不开放跨域读取（实测没有 ACAO 头）⇒ 浏览器里做不到，
+   * 这时要如实说「这个来源下载不了」，而不是让按钮点了没反应。
+   */
+  const onDownload = useCallback(
+    async (row: SessionRow) => {
+      if (!row.qp || downloading) return;
+      setDownloading(row.qp);
+      /* 优先本站托管副本（同源 ⇒ 一定能下成）；没有副本才用源站直链 */
+      const resolved = resolvePaperUrl(row.qp);
+      /* 没有站内副本 ⇒ 如实说「站内暂无副本」，**不外跳**（2026-12-10 用户指令：外链取消） */
+      if (!resolved.url) {
+        setDownloading('');
+        Taro.showToast({ title: t('papers.downloadNoCopy'), icon: 'none', duration: 2500 });
+        return;
+      }
+      const r = await downloadPaperToDevice(resolved.url, paperAssetFileName(row.qp) || undefined);
+      setDownloading('');
+      if (r.ok) {
+        Taro.showToast({ title: t('papers.reader.downloaded'), icon: 'none', duration: 2500 });
+        return;
+      }
+      const msg =
+        r.reason === 'cors-blocked'
+          ? t('papers.reader.downloadFailedCors')
+          : r.reason === 'too-large'
+            ? t('papers.reader.downloadFailedTooLarge')
+            : r.reason === 'network'
+              ? t('papers.reader.downloadFailedNetwork')
+              : t('papers.reader.downloadFailedGeneric');
+      Taro.showToast({ title: msg, icon: 'none', duration: 3000 });
+    },
+    [downloading, t]
   );
 
   /**
@@ -140,6 +187,40 @@ export default function PaperLibrary({ showHeader = true, onStartMock, onStartPa
       )}&subject=${encodeURIComponent(mockBinding.subject)}&tag=${encodeURIComponent(tag)}`
     }).catch((err) => console.warn('[PaperLibrary] openTagPractice failed:', err));
   };
+
+  /** 图书库：考试局官方原件（大纲 / 等级描述 / 考官报告 …），站内自托管副本。
+   *  只有 CAIE 官方公开了这些文件 ⇒ 其它考试局这一块为空（不编造内容）。 */
+  const resources = useMemo(
+    () => (board.id === 'cie' ? resourceItemsForSubject(subject.id) : []),
+    [board.id, subject.id]
+  );
+  /** 正在下载的资料（同一时刻只允许一个） */
+  const [resDownloading, setResDownloading] = useState('');
+
+  /** 下载一份资料到用户设备（优先本站副本 ⇒ 同源 ⇒ 一定能下成） */
+  const onDownloadResource = useCallback(
+    async (item: { url: string; title: string }) => {
+      if (!item.url || resDownloading) return;
+      setResDownloading(item.url);
+      const resolved = resolveResourceUrl(item.url);
+      const r = await downloadPaperToDevice(resolved.url, resourceFileName(item.url) || undefined);
+      setResDownloading('');
+      if (r.ok) {
+        Taro.showToast({ title: t('resource.downloaded'), icon: 'none', duration: 2500 });
+        return;
+      }
+      const msg =
+        r.reason === 'cors-blocked'
+          ? t('papers.reader.downloadFailedCors')
+          : r.reason === 'too-large'
+            ? t('papers.reader.downloadFailedTooLarge')
+            : r.reason === 'network'
+              ? t('papers.reader.downloadFailedNetwork')
+              : t('papers.reader.downloadFailedGeneric');
+      Taro.showToast({ title: msg, icon: 'none', duration: 3000 });
+    },
+    [resDownloading, t]
+  );
 
   const pickBoard = (id: string) => {    if (id === boardId) return;
     const next = PAPER_BOARDS.find((b) => b.id === id);
@@ -316,17 +397,24 @@ export default function PaperLibrary({ showHeader = true, onStartMock, onStartPa
                   ) : null}
                   <View
                     className={classnames(styles.action, !row.qp && styles.actionDisabled)}
-                    onClick={() => void open(row.qp)}
-                    {...pressableProps(`${t('papers.qp')}：${row.code} ${row.y}-${row.m}`)}
+                    onClick={() => openReader(row, 'qp')}
+                    {...pressableProps(`${t('papers.read')}：${row.code} ${row.y}-${row.m}`)}
                   >
-                    <Text className={styles.actionText}>{t('papers.qp')}</Text>
+                    <Text className={styles.actionText}>{t('papers.read')}</Text>
                   </View>
                   <View
                     className={classnames(styles.actionGhost, !row.ms && styles.actionDisabled)}
-                    onClick={() => void open(row.ms)}
+                    onClick={() => openReader(row, 'ms')}
                     {...pressableProps(`${t('papers.ms')}：${row.code} ${row.y}-${row.m}`)}
                   >
                     <Text className={styles.actionGhostText}>{t('papers.ms')}</Text>
+                  </View>
+                  <View
+                    className={classnames(styles.actionGhost, (!row.qp || downloading) && styles.actionDisabled)}
+                    onClick={() => void onDownload(row)}
+                    {...pressableProps(`${t('papers.reader.download')}：${row.code} ${row.y}-${row.m}`)}
+                  >
+                    <Text className={styles.actionGhostText}>{t('papers.reader.download')}</Text>
                   </View>
                 </View>
               </View>
@@ -335,16 +423,47 @@ export default function PaperLibrary({ showHeader = true, onStartMock, onStartPa
         ))}
       </View>
 
+      {/* 图书库：考试局官方原件（站内自托管副本）—— 只对 CAIE 有内容 */}
+      {board.id === 'cie' ? (
+        <View className={styles.tagBlock}>
+          <Text className={styles.tagBlockTitle}>{t('resource.sectionTitle')}</Text>
+          {resources.length === 0 ? (
+            <Text className={styles.noteText}>{t('resource.empty')}</Text>
+          ) : (
+            <View className={styles.list}>
+              {resources.map((item) => (
+                <View key={item.id} className={styles.row}>
+                  <View className={styles.rowLeft}>
+                    <Text className={styles.rowDate}>
+                      {t(resourceRoleLabelKey(item.role) as LangKey)}
+                    </Text>
+                    <Text className={styles.variantTag}>{item.title}</Text>
+                  </View>
+                  <View className={styles.rowActions}>
+                    <View
+                      className={classnames(styles.actionGhost, !!resDownloading && styles.actionDisabled)}
+                      onClick={() => void onDownloadResource(item)}
+                      {...pressableProps(`${t('resource.download')}：${item.title}`)}
+                    >
+                      <Text className={styles.actionGhostText}>{t('resource.download')}</Text>
+                    </View>
+                  </View>
+                </View>
+              ))}
+            </View>
+          )}
+          <Text className={styles.noteText}>{t('resource.note')}</Text>
+        </View>
+      ) : null}
+
+      {/* 外链已取消（2026-12-10）：这里只说清「哪些卷在站内、哪些还没有」，不提供任何站外出口 */}
       <View className={styles.note}>
         <Text className={styles.noteText}>{t('papers.sourceNote')}</Text>
-        <View
-          className={styles.noteLink}
-          onClick={() => void open(BOARD_SOURCE[board.id] || PAPERS_SOURCE)}
-          {...pressableProps(t('papers.sourceVisit'))}
-        >
-          <Text className={styles.noteLinkText}>{t('papers.sourceVisit')} ↗</Text>
-        </View>
+        <Text className={styles.noteText}>{t('papers.builtinNote')}</Text>
       </View>
+
+      {/* 应用内阅读浮层：正文 / 下载 / 离线缓存都在这里（不是新页面，IA 页数不变） */}
+      {reader ? <PaperReader paper={reader} onClose={() => setReader(null)} /> : null}
     </View>
   );
 }

@@ -157,6 +157,96 @@ const CAIE_IGCSE_BIO_ALL = [
   'inheritance'
 ];
 
+/* ── 2026-12-08 新收录的 CAIE 科目（索引由实测存在性派生，见 .tools/build-papers-index.mjs）
+ *
+ * 每个常量的取值 = src/types/questionBank.ts 里该 (体系, 学科) 的 SYLLABUS_TOPICS 闭集，
+ * **逐字复制**，不是手抄近似：闭集变了这里会立刻被门禁 H4 打红。
+ */
+const CAIE_ALEVEL_ECON_ALL = [
+  'demand and supply',
+  'elasticity',
+  'market failure',
+  'macroeconomic objectives',
+  'fiscal and monetary policy',
+  'exchange rates'
+];
+const CAIE_ALEVEL_GEO_ALL = [
+  'tectonics',
+  'coasts',
+  'hydrology',
+  'population change',
+  'globalisation',
+  'urban environments'
+];
+const CAIE_ALEVEL_PSY_ALL = [
+  'memory',
+  'attachment',
+  'social influence',
+  'research methods',
+  'cognition',
+  'psychopathology',
+  'learning'
+];
+const CAIE_ALEVEL_CS_ALL = [
+  'data structures',
+  'algorithms',
+  'programming',
+  'computer architecture',
+  'databases',
+  'networks'
+];
+const CAIE_ALEVEL_ENG_ALL = [
+  'text analysis',
+  'language and gender',
+  'child language acquisition',
+  'discourse',
+  'phonetics'
+];
+const CAIE_IGCSE_ECON_ALL = [
+  'basic economic problem',
+  'demand and supply',
+  'market equilibrium',
+  'elasticity',
+  'money and banking',
+  'international trade'
+];
+const CAIE_IGCSE_EFL_ALL = [
+  'reading comprehension',
+  'summary',
+  'directed writing',
+  'composition',
+  'grammar and punctuation'
+];
+const CAIE_IGCSE_GEO_ALL = [
+  'map skills',
+  'rivers and coasts',
+  'weather and climate',
+  'population',
+  'urbanisation',
+  'economic development'
+];
+const CAIE_IGCSE_HIST_ALL = [
+  'source analysis',
+  'the twentieth century',
+  'international relations',
+  'cause and consequence'
+];
+const CAIE_IGCSE_CS_ALL = [
+  'algorithms',
+  'programming',
+  'data representation',
+  'computer systems',
+  'networks',
+  'databases'
+];
+const CAIE_IGCSE_BUS_ALL = [
+  'business activity',
+  'marketing',
+  'operations',
+  'finance',
+  'human resources'
+];
+
 /* ── IB（2026-12-03）──
    数据来源：pastpaperprep.com 的页面索引（不是 PDF 直链，papers.json 里 ms 刻意留空）。
    IB 的考纲颗粒度和别家不一样：Paper 1/2 覆盖整门课，Paper 3 只出高阶拓展题，
@@ -406,6 +496,48 @@ export const PAPER_EXAM_BINDINGS: Record<string, PaperExamBinding> = {  /* ─�
   'cie/igcse-biology/P2': { examSystem: 'igcse', subject: 'biology', tags: CAIE_IGCSE_BIO_ALL },
   'cie/igcse-biology/P3': { examSystem: 'igcse', subject: 'biology', tags: CAIE_IGCSE_BIO_ALL },
   'cie/igcse-biology/P4': { examSystem: 'igcse', subject: 'biology', tags: CAIE_IGCSE_BIO_ALL },
+
+  /* ── 2026-12-08 新收录的 CAIE 科目 ──
+   *
+   * 映射依据：CAIE 每科 Paper 1/2/3 的**卷名能唯一确定科目**，
+   * 但题库闭集的粒度是「一科一桶」，拆不到卷内 ⇒ 同一科目的几张卷共用一组考点。
+   * 这与既有 IGCSE 条目是同一口径（见文件头「闭集粒度的限制」那段）。
+   * ⚠️ 这些学科在内置题库里目前**各只有 1 道自编示例题** ⇒ 组出来的模拟卷很短，
+   *    卷面会如实显示缺口（shortage）。这是题库存量事实，不是映射错���。 */
+  'cie/economics/P1': { examSystem: 'alevel', subject: 'economics', tags: CAIE_ALEVEL_ECON_ALL },
+  'cie/economics/P2': { examSystem: 'alevel', subject: 'economics', tags: CAIE_ALEVEL_ECON_ALL },
+  'cie/economics/P3': { examSystem: 'alevel', subject: 'economics', tags: CAIE_ALEVEL_ECON_ALL },
+  'cie/geography/P1': { examSystem: 'alevel', subject: 'geography', tags: CAIE_ALEVEL_GEO_ALL },
+  'cie/geography/P2': { examSystem: 'alevel', subject: 'geography', tags: CAIE_ALEVEL_GEO_ALL },
+  'cie/geography/P3': { examSystem: 'alevel', subject: 'geography', tags: CAIE_ALEVEL_GEO_ALL },
+  'cie/psychology/P1': { examSystem: 'alevel', subject: 'psychology', tags: CAIE_ALEVEL_PSY_ALL },
+  'cie/psychology/P2': { examSystem: 'alevel', subject: 'psychology', tags: CAIE_ALEVEL_PSY_ALL },
+  'cie/psychology/P3': { examSystem: 'alevel', subject: 'psychology', tags: CAIE_ALEVEL_PSY_ALL },
+  'cie/computer-science/P1': { examSystem: 'alevel', subject: 'computer-science', tags: CAIE_ALEVEL_CS_ALL },
+  'cie/computer-science/P2': { examSystem: 'alevel', subject: 'computer-science', tags: CAIE_ALEVEL_CS_ALL },
+  'cie/english-language/P1': { examSystem: 'alevel', subject: 'english-language', tags: CAIE_ALEVEL_ENG_ALL },
+  'cie/english-language/P2': { examSystem: 'alevel', subject: 'english-language', tags: CAIE_ALEVEL_ENG_ALL },
+  'cie/english-language/P3': { examSystem: 'alevel', subject: 'english-language', tags: CAIE_ALEVEL_ENG_ALL },
+  /* 8693 = 2002–2013 的旧 syllabus（A Level 英语语言），2014 起由 9093 取代。
+     闭集是**同一学科**（alevel:english-language）⇒ 用同一组 tags；
+     旧大纲与现大纲的卷面差异不体现在闭集粒度上（闭集只有 5 个 topic）。 */
+  'cie/english-language-legacy/P1': { examSystem: 'alevel', subject: 'english-language', tags: CAIE_ALEVEL_ENG_ALL },
+  'cie/english-language-legacy/P2': { examSystem: 'alevel', subject: 'english-language', tags: CAIE_ALEVEL_ENG_ALL },
+  'cie/igcse-economics/P1': { examSystem: 'igcse', subject: 'economics', tags: CAIE_IGCSE_ECON_ALL },
+  'cie/igcse-economics/P2': { examSystem: 'igcse', subject: 'economics', tags: CAIE_IGCSE_ECON_ALL },
+  'cie/igcse-english-first-language/P1': { examSystem: 'igcse', subject: 'english-first-language', tags: CAIE_IGCSE_EFL_ALL },
+  'cie/igcse-english-first-language/P2': { examSystem: 'igcse', subject: 'english-first-language', tags: CAIE_IGCSE_EFL_ALL },
+  /* 0500 的组件号 31/32/33（只有 s19 有）落在卷组 P3（十位=卷号、个位=变体号）
+   * ⇒ 不登记 P3 的话，这 3 份卷在索引里点得开、但组不出卷。 */
+  'cie/igcse-english-first-language/P3': { examSystem: 'igcse', subject: 'english-first-language', tags: CAIE_IGCSE_EFL_ALL },
+  'cie/igcse-geography/P1': { examSystem: 'igcse', subject: 'geography', tags: CAIE_IGCSE_GEO_ALL },
+  'cie/igcse-geography/P2': { examSystem: 'igcse', subject: 'geography', tags: CAIE_IGCSE_GEO_ALL },
+  'cie/igcse-history/P1': { examSystem: 'igcse', subject: 'history', tags: CAIE_IGCSE_HIST_ALL },
+  'cie/igcse-history/P2': { examSystem: 'igcse', subject: 'history', tags: CAIE_IGCSE_HIST_ALL },
+  'cie/igcse-computer-science/P1': { examSystem: 'igcse', subject: 'computer-science', tags: CAIE_IGCSE_CS_ALL },
+  'cie/igcse-computer-science/P2': { examSystem: 'igcse', subject: 'computer-science', tags: CAIE_IGCSE_CS_ALL },
+  'cie/igcse-business-studies/P1': { examSystem: 'igcse', subject: 'business-studies', tags: CAIE_IGCSE_BUS_ALL },
+  'cie/igcse-business-studies/P2': { examSystem: 'igcse', subject: 'business-studies', tags: CAIE_IGCSE_BUS_ALL },
 
   /* ── IB：数学 AA HL ──
      ⚠️ 题库里 IB 的题很少（math-aa 现仅 1 道），组卷会因题量不足而截断 ——

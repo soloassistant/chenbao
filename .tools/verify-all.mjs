@@ -154,51 +154,65 @@ function parseCounts(out) {
 //   CI 里 `verify:intel` 是用冻结夹具直调 `node .tools/analyze-intel.js .tools/fixtures/...` 的，
 //   只认 npm run 会把它误判成"没接"。判据宽一点换来零误报，但**不能宽到认不出来**：
 //   只认「npm run <gate>」或「该 gate 脚本的真实路径」，不含通配、不做子串模糊。
+// ── 豁免表纪律（2026-12-06 证据边界加固）──────────────────────────────
+// 豁免 = 「这个门禁 CI 跑不了」。它必须是一笔**有期限、有追踪的欠账**，不是一句解释：
+//   ① 每条豁免必须带 `until`（YYYY-MM-DD 复核到期日）—— 缺日期即判红；
+//   ② 到期即判红（today > until）—— 过期债务自动暴露，不靠人记得；
+//   ③ 理由里若提到别的门禁名（verify:/audit:/test:），那个门禁必须**真的在 CI 里跑**
+//      —— 堵住「由 verify:all 覆盖」这类在 CI 里根本不成立的话术。
+//      实测（2026-12-06）：verify:watchlist-sync 一直靠这句话豁免，而 CI 从不跑 verify:all
+//      ⇒ 该门禁自 58544d8（2026-12-04）起恒红，坏了整整两天没人看见。
+//   ④ 每条豁免必须在 `docs/gate-exemption-debt.md` 里有对应追踪条目（同一个到期日）。
+// ①②③④ 全部由 `checkExemptPolicy()` 机器判（--parity 路径，CI 跑的就是它）。
 const CI_EXEMPT = new Map([
-  ['verify:all', '自身，CI 里没有递归跑的必要'],
-  ['verify:layout', '需真 Chrome，CI 不跑浏览器门禁'],
-  ['verify:visual', '同上'],
-  ['verify:compress', '同上（真 Chrome 验 canvas 压缩）'],
-  ['verify:hotkeys-live', '同上（真 Chrome 在 dist 上按快捷键）'],
-  ['verify:site-live', '同上（真 Chrome 量落地页计算样式）'],
-  ['verify:boards', '需外网（9 个热榜源），CI 明确不跑'],
+  ['verify:all', { why: '自身，CI 里没有递归跑的必要', until: '2027-01-06' }],
+  // 2026-12-07：这 5 条原来写着「需真 Chrome，CI 不跑浏览器门禁」——**该理由不成立**：
+  //   checks.yml 的 contrast-render job 已在跑 6 条浏览器门禁（contrast-render / layout-pages /
+  //   touch-target / overlap / inputs / theme-dark），且该 job 已构建 dist。
+  //   实测耗时合计 246.1s ≈ 4.1 分钟 ⇒ 已真接进该 job，不再豁免。
+  //   ⇒ 教训：豁免理由必须能被机器核对（覆盖声明已由规则③查），
+  //     「环境不具备」这类断言至少要在改动 CI 时被重新读一遍。
+  ['verify:boards', { why: '需外网（9 个热榜源），CI 明确不跑', until: '2027-01-06' }],
   // 2026-10-29 新增：读 dist 产物 + git 历史（指纹是否过期、入口引用是否齐全、SDK 是否被复制）。
   // checks 工作流**不构建产物**，所以它在这里既没法跑也不该跑；它的执行位置是发布前
   // （`npm run verify:deploy-fresh`，见该脚本头注释的 A/B/C/D 四查）。
-  ['verify:deploy-fresh', '需 dist 产物，checks 不构建产物；发布前手动执行'],
+  ['verify:deploy-fresh', { why: '需 dist 产物，checks 不构建产物；发布前手动执行', until: '2026-12-31' }],
   // 2026-10-29 审计复检新增：验发布目录（D:\Agent\dist）—— checks 跑在 CI 上，
   // 那里根本没有这个目录（它是本机 WorkBuddy 面板的发布目录），所以只能发布前本地跑。
-  ['verify:publish-preflight', '需本机发布目录 D:\\Agent\\dist（面板按目录认 app），CI 上不存在；发布前本地执行'],
-  // 2026-11-03/04 新增的两条专项回归：都由 `verify:all` 默认执行，但 checks 工作流尚未接入。
-  // 不接入不是遗漏 —— 它们依赖本仓库的 esbuild + .tools/stubs，CI 里另有全量静态门禁，
-  // 重复接入只会让 CI 时间翻倍。登记为可核查的豁免。
-  // 2026-12-06：verify:watchlist-sync 不在此列 —— 原先「由 verify:all 覆盖」的豁免不成立：
-  //   CI 从不跑 verify:all，而该门禁的 4 条交互断言曾钉在晨报页，自 58544d8 起恒红却没人看见。
-  //   现断言已改指 pages/trade，并在 checks.yml 里真实执行（纯静态、零网络）。
-    ['verify:account', '专项行为回归（换账号隔离，esbuild + stubs），由 verify:all 覆盖'],
-    ['verify:sync-delete', '专项行为回归（删除墓碑跨端生效，esbuild + stubs），由 verify:all 覆盖'],
-    ['verify:calendar-edit', '专项行为回归（日程编辑落库 + 回读校验，esbuild + stubs），由 verify:all 覆盖'],
-    // 2026-12-05：基点即存在的欠账（verify-trial.mjs 未接 CI），合并 P0 批次时如实登记，
-    // 不改它的行为；判别力由 .tools/mutations-p0-batch.mjs 的试用变异用例守住。
-        ['verify:local-write', '专项行为回归（账本/购物/收藏写盘失败必须显式失败，stubs），由 verify:all 覆盖'],
-    ['verify:account-purge', '专项静态回归（v2 匿名收紧 / v3 注销清偿 SQL 与客户端接线），由 verify:all 覆盖'],
-    ['verify:content-safety', '专项行为回归（H5 AI 红线护栏 + 输入输出接线），由 verify:all 覆盖'],
-    // 2026-12-01：真题的三条新门禁**已接入** checks.yml 静态段
-    // （verify:papers-links / verify:paper-structures / verify:paper-exam）⇒ 不再豁免。
-    // 原先登记的豁免带「到期条件」，条件已在本分支内满足（checks.yml 本分支已在改），
-    // 若留着就是豁免表里躺着失效条目 ⇒ verify:parity 会判红。故此处删除。
+  ['verify:publish-preflight', { why: '需本机发布目录 D:\\Agent\\dist（面板按目录认 app），CI 上不存在；发布前本地执行', until: '2026-12-31' }],
+  // 2026-11-27 新增：命中区**全量**扫描（26 页 × 6 档）。不接 CI 的理由是可核查的：
+  //   一次 156 次探针、每次拉起一次真 Chrome ⇒ 实测约 20 分钟（2026-11-27 实测 19 分钟），
+  //   远超 CI 单作业可接受的时长；checks 工作流里跑的是**默认集**
+  //   `npm run verify:touch-target`（13 页 × 4 档，含桌面 1280，几分钟内完成），
+  //   它与全量共用同一份基线 `.tools/fixtures/touch-target-baseline.json`
+  //   ⇒ 默认集覆盖不到的那几页，靠本地 `npm run verify:touch-target:all` 定期扫。
+  ['verify:touch-target:all', { why: '全量命中区扫描约 20 分钟（156 次真 Chrome 探针），CI 只跑默认集 verify:touch-target（共用同一基线）', until: '2027-01-06' }],
+  // 2026-12-05：IA 真源漂移检查。仓库侧 docs/ia-target.json 是唯一真源，工作区那份只是镜像；
+  // 检查需要外部镜像路径（IA_MIRROR），CI 上没有该路径 ⇒ 未设置时脚本 SKIP，不阻塞 CI。
+  ['verify:ia-drift', { why: '需外部工作区镜像路径 IA_MIRROR；未设置时 SKIP，不阻塞 CI', until: '2026-12-20' }],
+  // 2026-12-06：这 6 条专项回归（verify:account / sync-delete / calendar-edit / local-write /
+  //   account-purge / content-safety）原先也挂在「由 verify:all 覆盖」的名下 —— 而 CI 从不跑
+  //   verify:all ⇒ 它们在 CI 里同样是 0 次执行。实测这 6 条都是**本地毫秒级**纯静态/esbuild 门禁
+  //   （account 0.5s / sync-delete 0.7s / calendar-edit 0.4s / local-write 0.5s /
+  //     account-purge 0.1s / content-safety 0.4s）⇒ 接进 CI 的成本可忽略，理由不成立。
+  //   ⇒ 已全部接进 checks.yml 并从本表移除。豁免表现在只登记「CI 物理上跑不了」的门禁。
+]);
 
-    // 2026-11-27 新增：命中区**全量**扫描（26 页 × 6 档）。不接 CI 的理由是可核查的：
-    //   一次 156 次探针、每次拉起一次真 Chrome ⇒ 实测约 20 分钟（2026-11-27 实测 19 分钟），
-    //   远超 CI 单作业可接受的时长；checks 工作流里跑的是**默认集**
-    //   `npm run verify:touch-target`（13 页 × 4 档，含桌面 1280，几分钟内完成），
-    //   它与全量共用同一份基线 `.tools/fixtures/touch-target-baseline.json`
-    //   ⇒ 默认集覆盖不到的那几页，靠本地 `npm run verify:touch-target:all` 定期扫。
-    ['verify:touch-target:all', '全量命中区扫描约 20 分钟（156 次真 Chrome 探针），CI 只跑默认集 verify:touch-target（共用同一基线）'],
-    // 2026-12-05：IA 真源漂移检查。仓库侧 docs/ia-target.json 是唯一真源，工作区那份只是镜像；
-    // 检查需要外部镜像路径（IA_MIRROR），CI 上没有该路径 ⇒ 未设置时脚本 SKIP，不阻塞 CI。
-    ['verify:ia-drift', '需外部工作区镜像路径 IA_MIRROR；未设置时 SKIP，不阻塞 CI'],
-  ]);
+// ── 豁免摘要（2026-12-06）：把「CI 跑不了哪些门禁、为什么、到哪天」变成可打印、可断言的文本 ──
+// 「跑了哪些、跳过哪些、为什么」必须一次说全。豁免是第三类「跳过」（CI 物理上跑不了），
+// 它以前只活在 --parity 里 ⇒ 日常跑门禁的人看不到自己没跑的东西，这正是「沉默通道」的形状。
+export function formatExemptSummary(exempt = CI_EXEMPT) {
+  const lines = [];
+  for (const [gate, meta] of exempt) {
+    const why = typeof meta === 'string' ? meta : (meta && meta.why) || '（理由缺失）';
+    const until = typeof meta === 'object' && meta ? meta.until : undefined;
+    // 缺到期日要**显式写出来**，不能因为「没日期」就少打一个字段 ——
+    // 「少一个字段」正是豁免表能长期藏红门禁的形状。
+    const untilText = until && /^\d{4}-\d{2}-\d{2}$/.test(String(until)) ? String(until) : '无到期日（违规）';
+    lines.push(`${gate} —— ${why}（复核到期 ${untilText}）`);
+  }
+  return lines;
+}
 
 export function checkCiParity(ciText, scripts, exempt = CI_EXEMPT) {
   // ⚠️ 必须先剥掉 YAML 注释再匹配。checks.yml 顶部有一整段「**故意不放进这里**」的说明，
@@ -243,6 +257,45 @@ export function checkCiParity(ciText, scripts, exempt = CI_EXEMPT) {
   const entryOf = (p) => Object.keys(scripts).find((k) => String(scripts[k] || '').includes(p)) || null;
   const ciOnly = ciPaths.filter((p) => !entryOf(p));
   return { gates, missing, orphan, stale, ciOnly };
+}
+
+// ── 豁免表纪律（机器判）：到期日 / 到期自动红 / 覆盖声明必须成立 / 追踪条目 ──
+//
+// 2026-12-06：豁免表是本仓库最沉默的一条通道 ——
+//   旧判据只查「豁免的门禁是否还存在」，**不查理由是否成立**；理由是自由文本。
+//   于是「由 verify:all 覆盖」这种在 CI 里根本不成立的话术，可以永久挂着一个红门禁：
+//   实测 verify:watchlist-sync 自 58544d8（2026-12-04）起恒红，坏了整整两天没人看见。
+//
+// 四条硬规则（缺一即判红）：
+//   ① 每条豁免必须带 until（YYYY-MM-DD）—— 漏写的新豁免会直接红；
+//   ② today > until 即红 —— 过期债务自动暴露，不靠人记得；
+//   ③ 理由里提到的门禁必须真的在 CI 步骤里（`npm run <gate>`）—— 堵住空头覆盖声明；
+//   ④ 每条豁免必须在 docs/gate-exemption-debt.md 里有条目且带同一个到期日 —— 欠账要能追踪。
+export function checkExemptPolicy(ciText, exempt, today, debtDoc) {
+  const body = ciText.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
+  const referenced = new Set([...body.matchAll(/npm run ((?:verify|audit|test):[\w-]+)/g)].map((m) => m[1]));
+  const missingUntil = [];
+  const expired = [];
+  const unsupported = [];
+  const noTracking = [];
+  for (const [gate, meta] of exempt) {
+    const why = typeof meta === 'string' ? meta : (meta && meta.why) || '';
+    const until = typeof meta === 'object' && meta ? meta.until : undefined;
+    if (!until || !/^\d{4}-\d{2}-\d{2}$/.test(String(until))) {
+      missingUntil.push(gate);
+      continue;
+    }
+    if (String(until) < today) expired.push(`${gate}（到期 ${until}，今天 ${today}）`);
+    for (const m of why.matchAll(/\b((?:verify|audit|test):[\w-]+)\b/g)) {
+      if (!referenced.has(m[1])) unsupported.push(`${gate} → 声称由 ${m[1]} 覆盖，但 ${m[1]} 不在 CI 步骤里`);
+    }
+    if (typeof debtDoc === 'string') {
+      const esc = gate.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const line = new RegExp(`^[^\\n]*${esc}[^\\n]*${until}`, 'm');
+      if (!line.test(debtDoc)) noTracking.push(`${gate}（需在 docs/gate-exemption-debt.md 里带同一个到期日 ${until}）`);
+    }
+  }
+  return { missingUntil, expired, unsupported, noTracking };
 }
 
 // ── 自查：判定规则的真值表 ──────────────────────────────────────────────────
@@ -311,6 +364,57 @@ if (process.argv.includes('--self-test')) {
     console.log(
       `  ${okc ? '✓' : '✗'} parity[${desc}] → missing=${JSON.stringify(r.missing)} orphan=${JSON.stringify(r.orphan)} stale=${JSON.stringify(r.stale)}`
     );
+  }
+
+  // ── 豁免表纪律的真值表（2026-12-06）──────────────────────────────────────
+  // 缺这一组，「豁免必须带到期日 / 到期自动红 / 覆盖声明成立 / 有追踪条目」就只是注释里的
+  // 愿望，判据本身抓不抓得住没人知道 —— 与本文件既有做法一致：**判据必须有判别力自测**。
+  const TODAY = '2026-12-06';
+  const CI_TXT = '  - run: npm run verify:aa\n  - run: npm run verify:touch-target';
+  const DEBT = [
+    '| verify:aa | 需外网 | 2099-01-01 | 季度复核 |',
+    '| verify:exp | 已过期样例 | 2000-01-01 | 已续期 |'
+  ].join('\n');
+  const ep = [
+    ['豁免带到期日且未过期', new Map([['verify:aa', { why: '需外网', until: '2099-01-01' }]]), [], [], [], []],
+    ['豁免缺到期日 ⇒ 判红', new Map([['verify:aa', { why: '需外网' }]]), ['verify:aa'], [], [], []],
+    ['豁免已到期 ⇒ 判红', new Map([['verify:exp', { why: '需外网', until: '2000-01-01' }]]), [], ['verify:exp（到期 2000-01-01，今天 2026-12-06）'], [], []],
+    ['覆盖声明里的门禁不在 CI ⇒ 判红', new Map([['verify:aa', { why: '由 verify:zz 覆盖', until: '2099-01-01' }]]), [], [], ['verify:aa → 声称由 verify:zz 覆盖，但 verify:zz 不在 CI 步骤里'], []],
+    ['覆盖声明里的门禁在 CI ⇒ 不判红', new Map([['verify:aa', { why: '由 verify:touch-target 覆盖', until: '2099-01-01' }]]), [], [], [], []],
+    ['缺追踪条目 ⇒ 判红', new Map([['verify:zz', { why: '需外网', until: '2099-01-01' }]]), [], [], [], ['verify:zz（需在 docs/gate-exemption-debt.md 里带同一个到期日 2099-01-01）']]
+  ];
+  for (const [desc, ex, wMissingUntil, wExpired, wUnsupported, wNoTracking] of ep) {
+    const r = checkExemptPolicy(CI_TXT, ex, TODAY, DEBT);
+    const okc =
+      JSON.stringify(r.missingUntil) === JSON.stringify(wMissingUntil) &&
+      JSON.stringify(r.expired) === JSON.stringify(wExpired) &&
+      JSON.stringify(r.unsupported) === JSON.stringify(wUnsupported) &&
+      JSON.stringify(r.noTracking) === JSON.stringify(wNoTracking);
+    if (!okc) bad++;
+    console.log(
+      `  ${okc ? '✓' : '✗'} exempt[${desc}] → missingUntil=${JSON.stringify(r.missingUntil)} expired=${JSON.stringify(r.expired)} unsupported=${JSON.stringify(r.unsupported)} noTracking=${JSON.stringify(r.noTracking)}`
+    );
+  }
+
+  // ── 豁免摘要的判别力（2026-12-06）──────────────────────────────────────
+  // 「跑了哪些、跳过哪些、为什么」里少了「豁免」这一类，等于把 CI 跑不了的门禁从证据范围里抹掉。
+  // 这两条把摘要文本本身钉住：门禁名 / 理由 / 到期日缺一不可，缺到期日还要显式标成违规。
+  {
+    const lines = formatExemptSummary(new Map([['verify:aa', { why: '需外网', until: '2099-01-01' }]]));
+    const ok1 = lines.length === 1 && lines[0].includes('verify:aa') && lines[0].includes('需外网') && lines[0].includes('2099-01-01');
+    if (!ok1) bad++;
+    console.log(`  ${ok1 ? '✓' : '✗'} 豁免摘要含门禁名/理由/到期日 → ${JSON.stringify(lines)}`);
+    const noUntil = formatExemptSummary(new Map([['verify:bb', { why: '缺到期日' }]]));
+    const ok2 = noUntil.length === 1 && noUntil[0].includes('verify:bb') && noUntil[0].includes('无到期日');
+    if (!ok2) bad++;
+    console.log(`  ${ok2 ? '✓' : '✗'} 豁免缺到期日 ⇒ 摘要必须显式标出（不得静默省略） → ${JSON.stringify(noUntil)}`);
+    // 「摘要里真的打印了豁免表」不能只靠注释保证：读自己的实现，
+    // 打印块被删掉 ⇒ 这条判红（否则「必须打印」就只是一句注释）。
+    const selfSrc = fs.readFileSync(fileURLToPath(import.meta.url), 'utf8');
+    const printed = /formatExemptSummary\(CI_EXEMPT\)/.test(selfSrc) && /exemptLines\.length/.test(selfSrc);
+    if (!printed) bad++;
+    console.log(`  ${printed ? '✓' : '✗'} 运行摘要必须真的打印 CI 豁免表（读实现，不靠注释）`);
+    extraCases += 3;
   }
 
   // ★ 2026-10-29 新增：命名空间盲区必须有判别力 —— `audit:` 前缀的脚本过去完全不在
@@ -415,6 +519,42 @@ if (process.argv.includes('--parity')) {
     console.log(`✗ 例外表腐烂：以下门禁在 package.json 里已不存在 → ${staleTables.join('、')}`);
   } else {
     console.log('  ✓ 例外表（BROWSER/MUTATING/EXTERNAL/ARTIFACT/SELF）没有失效条目');
+  }
+  // ★ 2026-12-06 新增：豁免表纪律（到期日 / 到期自动红 / 覆盖声明 / 追踪条目）。
+  //   豁免是「CI 跑不了这个门禁」，必须是一笔**有期限、有追踪**的欠账。
+  //   旧判据只查「门禁还在不在」，不查理由是否成立 ⇒ 「由 verify:all 覆盖」这类
+  //   在 CI 里根本不成立的话术能永久挂着一个红门禁（实测坏了整整两天没人看见）。
+  const debtDocPath = path.join(ROOT, 'docs', 'gate-exemption-debt.md');
+  const debtDoc = fs.existsSync(debtDocPath) ? fs.readFileSync(debtDocPath, 'utf8') : '';
+  const today = new Date().toISOString().slice(0, 10);
+  const pol = checkExemptPolicy(fs.readFileSync(ciPath, 'utf8'), CI_EXEMPT, today, debtDoc);
+  if (pol.missingUntil.length) {
+    bad++;
+    console.log(`✗ ${pol.missingUntil.length} 条豁免缺到期日（until）：${pol.missingUntil.join('、')}`);
+  } else {
+    console.log('  ✓ 每条豁免都带到期日（until）');
+  }
+  if (pol.expired.length) {
+    bad++;
+    console.log(`✗ ${pol.expired.length} 条豁免已到期（要么处理掉，要么显式续期并更新追踪条目）：`);
+    for (const e of pol.expired) console.log(`      · ${e}`);
+  } else {
+    console.log(`  ✓ 没有过期的豁免（今天 ${today}）`);
+  }
+  if (pol.unsupported.length) {
+    bad++;
+    console.log(`✗ ${pol.unsupported.length} 条豁免的「覆盖声明」在 CI 里不成立：`);
+    for (const e of pol.unsupported) console.log(`      · ${e}`);
+    console.log('    要么把它声称覆盖的门禁真的接进 CI，要么改写理由（不许写「由 verify:all 覆盖」这类空头声明）。');
+  } else {
+    console.log('  ✓ 豁免理由里提到的覆盖门禁都在 CI 里');
+  }
+  if (pol.noTracking.length) {
+    bad++;
+    console.log(`✗ ${pol.noTracking.length} 条豁免缺追踪条目：`);
+    for (const e of pol.noTracking) console.log(`      · ${e}`);
+  } else {
+    console.log('  ✓ 每条豁免在 docs/gate-exemption-debt.md 都有追踪条目');
   }
   console.log(`\nPARITY ${bad === 0 ? 'PASS' : `FAIL ${bad}`}`);
   process.exit(bad === 0 ? 0 : 1);
@@ -558,6 +698,13 @@ if (skippedLive.length) {
 }
 // 产物类门禁也必须在"未跑"里显式出现，否则会从摘要里静默消失（等于假装跑过）
 for (const [k, why] of ARTIFACT) console.log(`未跑（需新鲜产物，--only=${k.replace('verify:', '')} 可单独跑）：${k} —— ${why}`);
+// ★ 2026-12-06：豁免是第三类「跳过」（CI 物理上跑不了）。以前它只出现在 --parity 里，
+//   日常跑门禁的人看不到自己没跑的东西 ⇒ 每次运行都必须把它打进摘要。
+const exemptLines = formatExemptSummary(CI_EXEMPT);
+if (exemptLines.length) {
+  console.log(`CI 豁免 ${exemptLines.length} 条（CI 物理上跑不了；在册欠账，到期自动红）:`);
+  for (const l of exemptLines) console.log('  · ' + l);
+}
 // 入口普查用「实际执行数」而不是 allVerify 全集：--only 与默认排除组（浏览器/变异/外网/产物）
 // 都不在本次跑，之前写全集会让摘要与实跑对不上（实测 142 vs 113）。
 console.log(`入口普查：package.json 里 ${allVerify.length} 个门禁入口（verify:*/audit:*/无前缀，本次实际执行 ${total} 个，自身 1 个）`);

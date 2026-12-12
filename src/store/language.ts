@@ -420,6 +420,12 @@ const zh = {
   'mock.paperPointMiss': '没命中',
   'mock.paperComment': '评语',
   'mock.paperNotGraded': '这道解答题还没批改',
+  /* 主观题「参考答案 + 自评勾分」2026-12-08：过程分不自动判，只给评分标准让用户自己勾 */
+  'mock.paperSelfAssess': '自评（按评分标准勾你拿到的给分点）',
+  'mock.paperSelfPoint': '{code}（{mark} 分）{text}',
+  'mock.paperSelfScore': '自评得分 {awarded} / {max} 分（这是你自己勾的，最终给分以正式评分为准）',
+  'mock.paperSelfNoScheme': '这份卷没有评分标准，没法自评',
+  'mock.paperSelfMismatch': '这份卷的评分标准分值和题目分值对不上，先不给自评分数（免得给你一个错的分数）',
   'qb.practiceHint': '共 {total} 题，优先抽错题与没做过的题',
   'qb.practiceEmpty': '先载入示例题或导入自己的题目',
   'qb.classroomCta': '去晨报课堂学这个考点',
@@ -1768,10 +1774,64 @@ const zh = {
   'papers.sessionLabel': '{m} 月',
   'papers.qp': '试卷',
   'papers.ms': '答案',
-  'papers.copiedHint': '链接已复制，去浏览器打开即可',
-  'papers.openFailed': '打不开这个链接，稍后再试',
-  'papers.sourceNote': '试卷与答案都存放在第三方站点（Edexcel/AQA 见 alevelclouds.com，高考见中国教育在线 gaokao.eol.cn，AP 见 College Board 官网），本应用只提供链接索引、不保存副本。版权归各考试局与考试机构所有，仅供个人备考参考，请勿转载或商用。',
-  'papers.sourceVisit': '前往源站',
+  'papers.sourceNote': '索引里的试卷与答案由第三方站点发布（Edexcel/AQA 见 alevelclouds.com，高考见中国教育在线 gaokao.eol.cn，AP 见 College Board 官网）。**本站不再把用户送到第三方站点**：已内置的卷走本站同源地址（考试局官方原件的自托管副本，经哈希校验），可在站内阅读、下载与作答；未内置的卷站内读不了也下不了。站内可作答的题面只收录**通过双源核验**的卷（两个独立来源在题号与题干开头上一致才入库，核验状态逐卷标注）。版权归各考试局与考试机构所有，仅供个人备考参考。',
+  /* 外链已取消（2026-12-10）：站内没有副本就明说，不把人送到第三方站点 */
+  'papers.downloadNoCopy': '站内还没有这份卷的副本，暂时下不了',
+  'papers.builtinNote': '站内只提供**已内置**的卷子（考试局官方原件的自托管副本，经哈希校验）。索引里其余卷子暂时没有站内副本 —— 站内读不了、也下不了，不会把你送到第三方站点。',
+  'papers.entryTitle': '历年真题库',
+  'papers.entryDesc': '高考 / AP / Edexcel / AQA 试卷与答案',
+  /* 「阅读」= 在应用内看卷子正文（浮层），不是跳到第三方站点 */
+  'papers.read': '阅读',
+
+  /* ---- 真题「应用内阅读」浮层（正文 / 下载 / 离线缓存）2026-12-08 ---- */
+  'papers.reader.close': '关闭',
+  'papers.reader.tabPaper': '试卷',
+  'papers.reader.tabMark': '答案 / 评分标准',
+  'papers.reader.download': '下载',
+  'papers.reader.downloading': '正在下载…',
+  'papers.reader.downloaded': '已开始下载，请查看浏览器的下载列表',
+  'papers.reader.downloadedWeapp': '已下载到小程序本地并打开，可从右上角菜单保存到手机',
+  'papers.reader.downloadFailedCors': '这个来源不支持在应用内下载（源站不开放跨域读取），可点「阅读」用浏览器看并自行保存',
+  'papers.reader.downloadFailedTooLarge': '文件太大，下载已取消',
+  'papers.reader.downloadFailedNetwork': '下载失败，检查网络后重试',
+  'papers.reader.downloadFailedNotPdf': '拿到的不是 PDF 文件，可能源站已失效',
+  'papers.reader.downloadFailedGeneric': '下载失败，稍后再试',
+  'papers.reader.cache': '缓存到本地',
+  'papers.reader.cacheRemove': '取消缓存',
+  'papers.reader.caching': '正在缓存…',
+  'papers.reader.cached': '已缓存到本地，断网也能读',
+  'papers.reader.cachedTag': '已缓存',
+  'papers.reader.cacheRemoved': '已删除本地缓存',
+  'papers.reader.cacheFailedCors': '这个来源不支持离线缓存（源站不开放跨域读取）',
+  'papers.reader.cacheFailedTooLarge': '文件太大，缓存已取消',
+  'papers.reader.cacheFailedNetwork': '缓存失败，检查网络后重试',
+  'papers.reader.cacheFailedNotPdf': '拿到的不是 PDF 文件，可能源站已失效',
+  'papers.reader.cacheFailedGeneric': '缓存失败，稍后再试',
+  'papers.reader.opening': '正在打开…',
+  'papers.reader.opened': '已打开',
+  'papers.reader.openFailed': '打不开这份文件，检查网络后重试',
+  'papers.reader.unsupported': '当前端不支持在应用内打开这个文件',
+  'papers.reader.weappHint': '小程序端用微信原生文档预览打开卷子，右上角菜单可保存到手机',
+  'papers.reader.noLink': '这套卷没有可用的链接',
+  'papers.reader.embedBlocked': '这个来源不允许在应用内直接读卷（实测该站点拒绝被内嵌，强行嵌入只会得到一个错误页）。站内不提供站外跳转 —— 等副本内置后就能在这里直接读和做。',
+
+  'papers.reader.noLocalCopy': '站内还没有这份卷的副本，暂时读不了。站内不提供站外跳转 —— 等副本内置后就能在这里直接读和做。',
+  'papers.reader.sourceNote': '卷子原文由第三方站点发布，版权归各考试局所有。站内读的是**本站托管、经哈希校验的官方原件副本**，原文不改写；站内可作答的题面另经**双源核验**后单独收录（核验状态逐卷标注）。仅供个人备考，请勿转载或商用。',
+  'papers.reader.selfHosted': '本卷已由本站托管副本提供：应用内可直接阅读与下载。',
+
+
+  /* ---- 图书库（考试局官方原件）2026-12-09 ---- */
+  'resource.sectionTitle': '官方资料（考试局原件）',
+  'resource.download': '下载',
+  'resource.downloaded': '已开始下载，请查看浏览器的下载列表',
+  'resource.empty': '这个科目暂时没有收录官方资料',
+  'resource.note': '这里列的是剑桥国际官方发布的教材性质资料（考试大纲 / 大纲更新 / 等级描述 / 考官报告 / 教学说明 / 通知），已由本站托管一份经哈希校验的副本，应用内下载走本站地址（同源）。试卷与评分标准属于历年真题库，不在这里重复。版权归剑桥国际所有，仅供个人备考参考。',
+  'resource.role.syllabus': '考试大纲',
+  'resource.role.syllabusUpdate': '大纲更新',
+  'resource.role.gradeDescriptions': '等级描述',
+  'resource.role.examinerReport': '考官报告',
+  'resource.role.guidance': '教学说明',
+  'resource.role.notice': '通知',
 
   // 资讯类目的展示名（唯一来源见 src/utils/categoryLabel.ts）。
   // 为什么要单独做一套键：类目 tag 是**数据层写入的中文串**（RSS 源的 tag / 垂类热榜的 tag），
@@ -1920,9 +1980,14 @@ const zh = {
   'auth.privacyNotice': '手机号仅用于账号登录与账号找回，订阅消息仅用于晨报提醒；位置信息只在你为天气功能主动授权后采集，不用于广告，坐标会发送至第三方境外地图服务解析城市名（不存储）。数据存放在你的账号下：可在「我的 - 清除云端数据」清理本地与云端同步数据；账号本身可通过客服另行申请删除。',
   'auth.privacyAgree': '我已阅读并同意上述隐私说明',
   'auth.errPrivacy': '请先勾选同意隐私说明',
-  'auth.bindPhoneTitle': '绑定手机号',
-  'auth.bindPhoneSubtitle': '为了账号安全与接收短信提醒，建议绑定手机号',
-  'auth.bindPhoneConfirm': '验证并绑定',
+  // ★ 2026-12-06 诚实性校正（面向外部真实用户）：这**不是**「绑定手机号」。
+  //   实现上这一步是「用手机号登录」——SDK 没有绑定接口，验证通过后会话切到该手机号对应的账号，
+  //   再把旧账号的同步数据尽量搬过去（会员订单不搬，留 migrated-from 标记）。
+  //   旧文案写「绑定 / 建议绑定手机号」，外部用户会理解成「给当前账号加一个联系方式」，
+  //   实际却被切到另一个账号 ⇒ 假承诺。按真实行为改写。
+  'auth.bindPhoneTitle': '用手机号登录',
+  'auth.bindPhoneSubtitle': '手机号已有账号就登录那个账号；旧账号的同步数据会尽量搬过来',
+  'auth.bindPhoneConfirm': '验证并登录',
   'auth.rememberLogin': '下次自动登录',
   'auth.rememberLoginHint': '在本机保持登录；取消勾选会立即退出登录',
   'auth.rememberLoggedOut': '已退出登录，下次需重新验证',

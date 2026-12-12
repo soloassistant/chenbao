@@ -343,6 +343,21 @@ assert(
   JSON.stringify(h5Probe.res && h5Probe.res.error)
 );
 
+/* ───────────── G. 绑定手机号弹窗的诚实性（2026-12-06）───────────── */
+/* 实现上这一步是「用手机号登录」——SDK 没有绑定接口，验证通过后会话切到该手机号对应的账号，
+   再把旧账号的同步数据尽量搬过去（login/index.tsx:750-752 的注释原文）。
+   对外部真实用户说「绑定」＝假承诺：用户以为在给当前账号加联系方式，实际被切到另一个账号。
+   ⇒ 标题（zh/en）都不得声称「绑定 / link」。 */
+{
+  const titleZh = /'auth\.bindPhoneTitle':\s*'([^']*)'/.exec(lang)?.[1] || '';
+  const titleEn = /'auth\.bindPhoneTitle':\s*'([^']*)'/.exec(langEn)?.[1] || '';
+  assert(
+    'G1 绑定手机号弹窗的标题不得声称「绑定/link」（实现是用手机号登录另一个账号）',
+    titleZh !== '' && titleEn !== '' && !/绑定/.test(titleZh) && !/\blink\b/i.test(titleEn),
+    `zh="${titleZh}" en="${titleEn}"`
+  );
+}
+
 console.log('\n登录错误分流门禁');
 for (const r of rows) console.log(`  ${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.ok ? '' : '  → ' + r.detail}`);
 console.log(`\n${fail === 0 ? `PASS ${pass} / FAIL 0（共 ${rows.length} 条）` : `PASS ${pass} / FAIL ${fail}（共 ${rows.length} 条）`}`);
