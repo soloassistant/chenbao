@@ -20,8 +20,11 @@ import VaultImportModal from '@/components/VaultImportModal';
 import { collectVault, buildVaultFilename, pickVaultKeys, type VaultPayload } from '@/utils/dataVault';
 import { screenVaultContent } from '@/utils/vaultContentGuard';
 import { guardUserText } from '@/utils/userTextGuard';
-import { SYNC_KEYS, isKeyUnchangedSinceSync, reportSyncConflicts } from '@/services/cloudSync';
+import { SYNC_KEYS, isKeyUnchangedSinceSync, listSyncKeys, mergeSpecsForKeys, reportSyncConflicts } from '@/services/cloudSync';
+import { LEDGER_LEGACY_ENTRIES_KEY } from '@/data/ledgerShards';
+import { filterSyncFamilyKeys } from '@/utils/syncKeyFamily';
 import { planVaultImport, type VaultImportReportItem } from '@/utils/mergeItems';
+import { SYNC_MERGE_SPECS } from '@/utils/mergeItems';
 import { readWatchKeywords, saveWatchKeywords } from '@/utils/intelWatchStore';
 import { getHotspotPayload, resetHotspotCache, apiSavePrefs, apiGetPrefs } from '@/services/cloud';
 import { readDisabledSources, setSourceEnabled } from '@/utils/sourcePrefs';
@@ -366,11 +369,22 @@ function PrefsPage() {
 
   const handleVaultExport = async () => {
     const entries: Record<string, unknown> = {};
-    for (const k of SYNC_KEYS) {
+    // 2026-12-02：键族成员（记账账本的按月分片）是**动态键**，不在 SYNC_KEYS 里 ⇒
+    //   只遍历 SYNC_KEYS 会把整个账本漏出备份（用户以为备份了，换机后账没了）。
+    for (const k of listSyncKeys()) {
       try {
         entries[k] = Taro.getStorageSync(k);
       } catch {
         entries[k] = null;
+      }
+    }
+    // 旧版备份里的账本是单键 'ledgerEntries'：本机迁移后这个键通常已不存在，
+    //   但**别处**的旧备份里可能有 ⇒ 导出时带上（值为空也无害）。
+    if (entries[LEDGER_LEGACY_ENTRIES_KEY] === undefined) {
+      try {
+        entries[LEDGER_LEGACY_ENTRIES_KEY] = Taro.getStorageSync(LEDGER_LEGACY_ENTRIES_KEY);
+      } catch {
+        entries[LEDGER_LEGACY_ENTRIES_KEY] = null;
       }
     }
     const { payload, dropped } = collectVault(entries);
@@ -402,7 +416,16 @@ function PrefsPage() {
     /* 缺陷 X4：只写白名单（SYNC_KEYS）。备份是唯一会覆盖用户数据的入口，
        手工编辑过的 JSON 不得借此写入 `cloud-sync-owner` / `cloud-sync-meta` /
        合规同意 / 订阅缓存等业务外键。跳过多少条必须如实告诉用户。 */
-    const { accepted, skipped } = pickVaultKeys(payload.keys, SYNC_KEYS);
+    /* 2026-12-02（按月分片）：白名单不再只有 SYNC_KEYS —— 还要放行
+       ① 旧版备份里的账本单键（导入后由数据层迁移成分片）；
+       ② 备份里自带的**分片键**（动态键，本机可能还没有 ⇒ 不能只按本机现有键放行）。 */
+    const { accepted, skipped } = pickVaultKeys(payload.keys, [
+      ...SYNC_KEYS,
+      // 旧版备份的账本单键：导入后由数据层一次性迁移成分片 ✓
+      LEDGER_LEGACY_ENTRIES_KEY,
+      // 备份里自带的分片键（动态键，本机可能还没有 ⇒ 不能只按本机现有键放行）
+      ...filterSyncFamilyKeys(Object.keys(payload.keys || {}))
+    ]);
     if (Object.keys(accepted).length === 0) {
       const msg = t('prefs.vaultImportNothing').replace('{m}', String(skipped.length));
       Taro.showToast({ title: msg, icon: 'none', duration: 2600 });
@@ -449,7 +472,10 @@ function PrefsPage() {
     const plan = planVaultImport({
       backup: acceptedClean,
       locals,
-      untouched: (key) => isKeyUnchangedSinceSync(key)
+      untouched: (key) => isKeyUnchangedSinceSync(key),
+      // 2026-12-02：分片键（ledgerEntries#2026-12）要按**基键**的规则做条目级合并 ——
+      //   否则导入一次备份就把本机该月的账目**整键覆盖**掉（= 丢账）。
+      specs: { ...SYNC_MERGE_SPECS, ...mergeSpecsForKeys(Object.keys(accepted)) }
     });
     // 逐键写入并**真实计数**：失败不许计进「已恢复」，也不许仍报整单成功
     const written: string[] = [];

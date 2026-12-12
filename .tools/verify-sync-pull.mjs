@@ -26,6 +26,8 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 const STUBS = path.join(ROOT, '.tools', 'stubs');
 const require = createRequire(import.meta.url);
 const OWNER = 'A';
+// 2026-12-02（按月分片）：记账账本的同步键是**分片键**，旧的单键不再参与同步。
+const LEDGER_SHARD = 'ledgerEntries#2026-12';
 
 let pass = 0;
 let fail = 0;
@@ -108,7 +110,10 @@ async function createDevice(sharedDb) {
         getItem: (k) => (store.has(k) ? store.get(k) : null),
         setItem: (k, v) => store.set(k, String(v)),
         removeItem: (k) => store.delete(k),
-        clear: () => store.clear()
+        clear: () => store.clear(),
+        // 真实 Storage 有 length + key(i)：同步层枚举键族成员（记账分片键）时要用到
+        get length() { return store.size; },
+        key: (i) => Array.from(store.keys())[i] ?? null
       },
       addEventListener: () => {}
     },
@@ -182,19 +187,19 @@ assert('B 注册了轮询定时器', !!B.timer);
 assert('轮询间隔为 30000ms（≤30s）', A.timer.ms === 30_000);
 
 section('断言 1：A 删除 → B 触发一次轮询 tick → 本地变空 + 收到 apply 通知');
-A.seedConfirmed('ledgerEntries', [{ id: 'l-1', amount: 20 }], 1000);
-await A.mod.syncNow(['ledgerEntries']);
+A.seedConfirmed(LEDGER_SHARD, [{ id: 'l-1', amount: 20 }], 1000);
+await A.mod.syncNow([LEDGER_SHARD]);
 await tick(20);
-B.seedConfirmed('ledgerEntries', [{ id: 'l-1', amount: 20 }], 1000);
+B.seedConfirmed(LEDGER_SHARD, [{ id: 'l-1', amount: 20 }], 1000);
 
 const applied = [];
 B.mod.subscribeSyncApplied((keys) => applied.push(...keys));
 
-A.seedConfirmed('ledgerEntries', [], 2000);
-await A.mod.syncNow(['ledgerEntries']);
+A.seedConfirmed(LEDGER_SHARD, [], 2000);
+await A.mod.syncNow([LEDGER_SHARD]);
 await tick(20);
-const tombstone = db.rows[OWNER]['ledgerEntries#deletedAt'];
-const emptyRow = db.rows[OWNER].ledgerEntries;
+const tombstone = db.rows[OWNER][LEDGER_SHARD + '#deletedAt'];
+const emptyRow = db.rows[OWNER][LEDGER_SHARD];
 assert('A 端墓碑存在', !!tombstone);
 assert('墓碑 ts 与空数组行 ts 一致', Number(tombstone.clientTs) === Number(emptyRow.clientTs));
 assert('云端 ledgerEntries 已是空数组', Array.isArray(emptyRow.value) && emptyRow.value.length === 0);
@@ -202,9 +207,9 @@ assert('云端 ledgerEntries 已是空数组', Array.isArray(emptyRow.value) && 
 const t0 = Date.now();
 await B.runPollTick();
 const elapsed = Date.now() - t0;
-assert('轮询 tick（≤30s）后 B 本地变空', Array.isArray(B.read('ledgerEntries')) && B.read('ledgerEntries').length === 0);
-assert('B 收到 apply 通知且含 ledgerEntries', applied.includes('ledgerEntries'));
-assert('B 的 meta 已对齐墓碑 ts', Number(B.meta().ledgerEntries) === Number(tombstone.clientTs));
+assert('轮询 tick（≤30s）后 B 本地变空', Array.isArray(B.read(LEDGER_SHARD)) && B.read(LEDGER_SHARD).length === 0);
+assert('B 收到 apply 通知且含 ledgerEntries', applied.includes(LEDGER_SHARD));
+assert('B 的 meta 已对齐墓碑 ts', Number(B.meta()[LEDGER_SHARD]) === Number(tombstone.clientTs));
 assert('本次 tick 耗时 < 30s（不含等待下一个周期）', elapsed < 30_000);
 
 section('断言 2：B 本地有未推送改动 + 远端较新 → 不被静默覆盖');

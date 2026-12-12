@@ -40,6 +40,7 @@ const BROWSER = new Map([
   ['verify-search-back.mjs', 'CDP 测返回栈'],
   ['verify-ledger-briefing.mjs', 'CDP 渲染后断言'],
   ['verify-ledger-page.mjs', 'CDP 渲染后断言'],
+  ['verify-ledger-category.mjs', 'CDP 真点击改名/换图标后断言落库'],
   ['verify-login-consent.mjs', 'CDP 走同意弹窗'],
   ['verify-remember-login.mjs', 'CDP 走登录开关'],
   // 2026-10-30 新增：发布后的**浏览器级**核验（`npm run publish:check`）。

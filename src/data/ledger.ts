@@ -7,24 +7,45 @@
  *   **返回的就是用户自己的真实记录，不是演示数据**，所以按 cloud.ts 的
  *   REAL_LOCAL_ACTIONS 处理：不登记降级（标成「演示数据」是反向不诚实）。
  *
- * 三个 storage key（都要进 cloudSync.SYNC_KEYS，见 services/cloudSync.ts）：
- *   ledgerEntries    一笔记账（LedgerEntry[]）
- *   ledgerCategories 自定义分类（LedgerCategory[]，含用户改动）
- *   ledgerBudget     预算（LedgerBudget）
- *   —— 刻意**分三个 key**而不是塞一个对象：分类/预算的写入频率远低于条目，
+ * 三个 storage key（后两个要进 cloudSync.SYNC_KEYS，见 services/cloudSync.ts）：
+ *   ledgerEntries#YYYY-MM  一笔记账**按月分片**（LedgerRecord[]，一个键一个月）
+ *   ledger-categories       自定义分类（LedgerCategory[]，含用户改动）
+ *   ledgerBudget            预算（LedgerBudget）
+ *   —— 刻意**分几个 key**而不是塞一个对象：分类/预算的写入频率远低于条目，
  *   分开才能让 cloudSync 的 per-key「新者赢」互不干扰
  *   （否则在别的设备加一笔账，会把另一端的预算设置一起覆盖掉）。
  *
- * 所有读��写都 try/catch + console.warn，**失败降级为默认值而不抛错** ——
+ *   ⚠️ 2026-12-02：条目从「一个 `ledgerEntries` 键」改成**按月分片**。
+ *   原因：云端 KV 单值上限 512KB，整个账本挤一个键 ⇒ 记到几千条后超限、
+ *   服务端静默丢弃该行 ⇒ 账本**静默分叉**（本地与云端不是同一份，用户只看到
+ *   「已跳过同步」）。分片后单键只装一个月 ⇒ 同步恢复。
+ *   布局细节见 `data/ledgerShards.ts`；旧的单键会被**一次性迁移**成分片后删除。
+ *
+ * 所有读写都 try/catch + console.warn，**失败降级为默认值而不抛错** ——
  * 与 shopping.ts 一致：记账失败不该把用户从记账页踢走。
  */
 import Taro from '@tarojs/taro';
 import dayjs from 'dayjs';
 import type { LedgerCategory, LedgerEntry, LedgerKind, LedgerBudget, LedgerRecord, SyncTombstone } from '../types';
+import { isValidLedgerDate } from '../utils/ledgerDate';
 import { buildLedgerCsv, buildLedgerExportJson, buildExportFilename } from '../utils/ledgerExport';
+import { roundMoney } from '../utils/money';
+import {
+  LEDGER_LEGACY_ENTRIES_KEY,
+  filterLedgerShardKeys,
+  ledgerShardKeyForDate,
+  ledgerShardKeyForRecord
+} from './ledgerShards';
 
 export const LEDGER_KEYS = {
-  entries: 'ledgerEntries',
+  /**
+   * 旧版单键（已停用，仅用于一次性迁移）。
+   *
+   * ⚠️ 它**不在** cloudSync.SYNC_KEYS 里：迁移后本机不再写它，
+   *   云端那份旧行也应被忽略 —— 否则「超大的旧键」会一直触发 512KB 跳过提示，
+   *   让用户以为同步坏了（而实际上分片后的同步是好的）。
+   */
+  legacyEntries: LEDGER_LEGACY_ENTRIES_KEY,
   categories: 'ledger-categories',
   budget: 'ledgerBudget'
 } as const;
@@ -37,6 +58,8 @@ export const LEDGER_KEYS = {
  *
  * ⚠️ 覆盖式写入的取舍：`ensureCategories` 只在 storage 为空时写入，
  *   所以用户删掉某分类后重启 App **不会**被重新塞回来 —— 这个行为是对的。
+ *   2026-12-02 起更稳了一层：**内置分类不可删除**（见 removeCategory），
+ *   ⇒ 分类表永远不会空 ⇒ 「空表 ⇒ 写回默认」这条复活路径不可达。
  */
 export const DEFAULT_CATEGORIES: LedgerCategory[] = [
   // 支出
@@ -131,6 +154,21 @@ export function addEntryFromBill(bill: {
   });
 }
 
+/**
+ * 内置分类的 id 集合（**按 id 判定，不改数据形状**）。
+ *
+ * 为什么按 id 而不是给 LedgerCategory 加 `builtin` 字段：
+ *   `ledger-categories` 是**跨设备同步**的键（cloudSync.SYNC_KEYS），加字段会牵动
+ *   条目级/整键合并与旧设备数据的兼容；按 id 判定零迁移成本，
+ *   行为对两台设备一致（两台机器的默认 id 相同）。
+ */
+export const BUILTIN_CATEGORY_IDS: ReadonlySet<string> = new Set(DEFAULT_CATEGORIES.map((c) => c.id));
+
+/** 是否内置分类（内置分类**不可删除**，见 removeCategory）。 */
+export function isBuiltinCategory(id: string): boolean {
+  return BUILTIN_CATEGORY_IDS.has(id);
+}
+
 function readRaw<T>(key: string, fallback: T): T {
   try {
     const v = Taro.getStorageSync(key);
@@ -152,17 +190,92 @@ function writeRaw(key: string, value: unknown): boolean {
   }
 }
 
-/** 日期校验：只接受 'YYYY-MM-DD'，且必须是真实存在的日期。
- *  理由：date 是日/月聚合的唯一依据，放进 '2026-1-5' 或 'abc' 会静默算错账。 */
-export function isValidLedgerDate(v: unknown): v is string {
-  if (typeof v !== 'string') return false;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
-  const [y, m, d] = v.split('-').map(Number);
-  if (m < 1 || m > 12 || d < 1 || d > 31) return false;
-  // 用 Date 复核「日历上真的存在这一天」——挡掉 2026-02-30 这类
-  const dt = new Date(y, m - 1, d);
-  return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+function removeRaw(key: string): boolean {
+  try {
+    Taro.removeStorageSync(key);
+    return true;
+  } catch (err) {
+    console.warn('[ledger] remove failed:', key, err);
+    return false;
+  }
 }
+
+/* ---------------- 分片（按月）读写原语 ---------------- */
+
+/** 本机已存在的记账分片键（按月份倒序：新月份在前） */
+function listShardKeys(): string[] {
+  try {
+    const info = Taro.getStorageInfoSync();
+    const keys = info && Array.isArray(info.keys) ? (info.keys as string[]) : [];
+    return filterLedgerShardKeys(keys);
+  } catch (err) {
+    console.warn('[ledger] list shards failed:', err);
+    return [];
+  }
+}
+
+/** 读某个分片的原始记录（含墓碑） */
+function readShard(key: string): LedgerRecord[] {
+  const list = readRaw<LedgerRecord[]>(key, []);
+  return Array.isArray(list) ? list : [];
+}
+
+/**
+ * 写某个分片。**空分片直接删键**：
+ *   留一个空数组键在云端会被当成「这个月被删空了」的信号去覆盖别人，
+ *   而删键让同步层走「键被删除 → 写占位 + 墓碑行」的既有语义（见 cloudSync 的 hookStorage）。
+ */
+function writeShard(key: string, list: LedgerRecord[]): boolean {
+  if (!list || list.length === 0) return removeRaw(key);
+  return writeRaw(key, list);
+}
+
+/** 当前月份（分片兜底用：旧墓碑没有日期） */
+function currentMonth(): string {
+  return dayjs().format('YYYY-MM');
+}
+
+/**
+ * 一次性迁移：旧单键 `ledgerEntries` → 按月分片。
+ *
+ * 幂等：迁移完就把旧键删掉 ⇒ 第二次调用直接返回。
+ * 分片里已有的 id 优先（分片是新的事实源）⇒ 迁移不会把用户改过的条目改回去。
+ */
+function migrateLegacyEntries(): void {
+  const legacy = readRaw<LedgerRecord[]>(LEDGER_KEYS.legacyEntries, []);
+  if (!Array.isArray(legacy) || legacy.length === 0) return;
+  const existing = new Set<string>();
+  for (const key of listShardKeys()) {
+    for (const r of readShard(key)) {
+      const id = r && typeof r === 'object' ? (r as { id?: unknown }).id : undefined;
+      if (typeof id === 'string') existing.add(id);
+    }
+  }
+  const buckets = new Map<string, LedgerRecord[]>();
+  for (const r of legacy) {
+    if (!r || typeof r !== 'object') continue;
+    const id = (r as { id?: unknown }).id;
+    if (typeof id !== 'string' || !id) continue;
+    if (existing.has(id)) continue;
+    const key = ledgerShardKeyForRecord(r as { date?: unknown }, currentMonth());
+    const arr = buckets.get(key) || [];
+    arr.push(r);
+    buckets.set(key, arr);
+  }
+  for (const [key, recs] of buckets) {
+    const cur = readShard(key);
+    if (!writeShard(key, [...recs, ...cur])) return; // 写失败就**保留旧键**，下轮再试
+  }
+  removeRaw(LEDGER_KEYS.legacyEntries);
+}
+
+/**
+ * 日期校验：只接受 'YYYY-MM-DD'，且必须是真实存在的日期。
+ *
+ * 2026-12-02：实现搬到 `src/utils/ledgerDate.ts`（纯函数，不拖 Taro），
+ * 这里只做**再导出**，对外 API 不变 —— 页面层的输入校验要复用同一套判定。
+ */
+export { isValidLedgerDate };
 
 /** 首次进入时写入内置分类（storage 为空才写，不覆盖用户改动） */
 export function ensureCategories(): LedgerCategory[] {
@@ -192,20 +305,65 @@ export function loadCategories(): LedgerCategory[] {
 
 /** 活条目（不含墓碑）—— 页面/统计/导出都只看这些 */
 export function loadEntries(): LedgerEntry[] {
-  const list = readRaw<LedgerRecord[]>(LEDGER_KEYS.entries, []);
-  if (!Array.isArray(list)) return [];
+  const list = loadRecords();
   return list.filter((e): e is LedgerEntry => isValidEntry(e));
 }
 
 /**
- * 原始数组（**含墓碑**）—— 写路径必须用它，否则下一次写入会把删除记录抹掉。
+ * 同一条 id 只保留一份（2026-12-03）。
+ *
+ * 为什么需要：跨分片搬条目**必须**写两个分片（新片 + 旧片），两次写入之间失败，
+ * 同一个 id 就会同时留在两个月里。改前的顺序是「先删旧片、再写新片」——
+ * 失败时**账目直接消失**（用户只看到「保存失败」，但那笔账已经没了）；
+ * 改成「先写新片」后，最坏结果是短暂重复，而读侧按 id 去重 ⇒ 不会变成金额翻倍。
+ *
+ * 取舍：墓碑（deletedAt）与条目按时间戳比，谁新取谁 —— 删除必须胜过更早的更新，
+ * 否则被删的账会从另一份里复活。
+ */
+function dedupeRecords(records: LedgerRecord[]): LedgerRecord[] {
+  const isTomb = (r: LedgerRecord): boolean => typeof (r as { deletedAt?: unknown }).deletedAt === 'number';
+  const stampOf = (r: LedgerRecord): number => {
+    const o = r as { deletedAt?: unknown; updatedAt?: unknown };
+    if (typeof o.deletedAt === 'number') return o.deletedAt;
+    return typeof o.updatedAt === 'number' ? o.updatedAt : 0;
+  };
+  const byId = new Map<string, LedgerRecord>();
+  for (const r of records) {
+    const id = r && typeof r === 'object' ? (r as { id?: unknown }).id : undefined;
+    if (typeof id !== 'string' || !id) continue;
+    const prev = byId.get(id);
+    if (!prev) {
+      byId.set(id, r);
+      continue;
+    }
+    // 墓碑**永远**压过条目：本应用没有「恢复已删」路径，删除是终态。
+    // 这与云端条目级合并的口径一致（cloudSync：「删除胜过更新」）——
+    // 若这里改成比时间戳，一次同毫秒的「改完就删」就会让账目复活。
+    if (isTomb(prev) && !isTomb(r)) continue;
+    if (!isTomb(prev) && isTomb(r)) {
+      byId.set(id, r);
+      continue;
+    }
+    if (stampOf(r) > stampOf(prev)) byId.set(id, r);
+  }
+  return [...byId.values()];
+}
+
+/**
+ * 原始记录（**含墓碑**）—— 写路径必须用它，否则下一次写入会把删除记录抹掉。
  *
  * 2026-11-29（G14）：条目级合并是「两边取并集」，删除必须能传过去，
  * 所以删除一条不是「从数组里去掉」，而是「换成一条墓碑 `{ id, deletedAt }`」。
+ *
+ * 2026-12-02：改成**按月分片**后，这里把所有分片拼起来返回
+ * （月份倒序 ⇒ 新月份在前；片内保持「新条目在前」的写入顺序）。
+ * 2026-12-03：拼接后按 id 去重 —— 跨片搬移的失败路径会短暂留下两份。
  */
 export function loadRecords(): LedgerRecord[] {
-  const list = readRaw<LedgerRecord[]>(LEDGER_KEYS.entries, []);
-  return Array.isArray(list) ? list : [];
+  migrateLegacyEntries();
+  const out: LedgerRecord[] = [];
+  for (const key of listShardKeys()) out.push(...readShard(key));
+  return dedupeRecords(out);
 }
 
 /** 是否是墓碑（删除标记） */
@@ -216,6 +374,10 @@ function isTombstoneRecord(e: unknown): e is SyncTombstone {
 /**
  * 把「本次删除掉的条目」写成墓碑，其余条目（含历史墓碑）原样保留。
  * 为什么不直接 filter 掉：另一台设备还留着这条，直接删会让它在合并时**复活**。
+ *
+ * 2026-12-02（分片）：墓碑**保留 `date`** ——
+ *   删除标记必须跟着「被删的那条」所在的分片走，否则它会被扔进别的月份，
+ *   而另一台设备合并时按分片取并集 ⇒ 拿不到这条删除记录 ⇒ **删除复活**。
  */
 function withTombstone(records: LedgerRecord[], id: string, deletedAt: number): LedgerRecord[] {
   const out: LedgerRecord[] = [];
@@ -223,7 +385,8 @@ function withTombstone(records: LedgerRecord[], id: string, deletedAt: number): 
   for (const r of records) {
     const rid = r && typeof r === 'object' ? (r as { id?: unknown }).id : undefined;
     if (rid === id && !isTombstoneRecord(r)) {
-      out.push({ id, deletedAt });
+      const date = (r as { date?: unknown }).date;
+      out.push(typeof date === 'string' ? { id, deletedAt, date } : { id, deletedAt });
       marked = true;
       continue;
     }
@@ -309,7 +472,8 @@ export function addEntry(payload: AddEntryPayload): LedgerEntry | null {
   const externalId = typeof payload.externalId === 'string' ? payload.externalId.trim().slice(0, 64) : '';
   const entry: LedgerEntry = {
     id: newId('lg'),
-    amount: Math.round(amount * 100) / 100,
+    // 2026-12-03：取整收口到 utils/money（Math.round(x*100)/100 会把 1.005 记成 1.00）
+    amount: roundMoney(amount),
     kind: payload.kind,
     categoryId: cat.id,
     ...(note ? { note } : {}),
@@ -320,44 +484,111 @@ export function addEntry(payload: AddEntryPayload): LedgerEntry | null {
     // 于是另一台设备记一笔账就会把本机整个账本换掉。
     updatedAt: Date.now()
   };
-  const list = loadRecords();
-  if (!writeRaw(LEDGER_KEYS.entries, [entry, ...list])) return null;
+  // 2026-12-02（分片）：只写**这个月**那一个分片，不再重写整个账本
+  //   （改前每次记一笔都要把整个账本数组读出来再写回去 ⇒ 账本越大越慢，
+  //    而且云端那个键迟早撞上 512KB 上限）。
+  const shardKey = ledgerShardKeyForDate(date);
+  if (!shardKey) return null;
+  const list = readShard(shardKey);
+  if (!writeShard(shardKey, [entry, ...list])) return null;
   return entry;
 }
 
 export function updateEntry(
   id: string,
-  patch: Partial<Pick<LedgerEntry, 'amount' | 'categoryId' | 'note' | 'date'>>
+  // 2026-12-03：patch 支持 kind —— 记错收支要能就地改方向，否则只能删了重记（备注/日期一起丢）
+  patch: Partial<Pick<LedgerEntry, 'amount' | 'categoryId' | 'note' | 'date' | 'kind'>>
 ): LedgerEntry | null {
   // 2026-11-29（G14）：用**原始数组**（含墓碑）改，不能用 loadEntries() ——
   // 后者过滤掉了墓碑，一改就把删除记录抹了（删除会复活）。
-  const list = loadRecords();
-  const idx = list.findIndex((e) => e.id === id && !isTombstoneRecord(e));
-  if (idx < 0) return null;
-  const prev = list[idx] as LedgerEntry;
+  // 2026-12-02（分片）：先定位「这条在哪个分片」，改完只写那一个（必要时两个）分片。
+  migrateLegacyEntries();
+  let foundKey = '';
+  let foundIdx = -1;
+  let prev: LedgerEntry | null = null;
+  for (const key of listShardKeys()) {
+    const recs = readShard(key);
+    const idx = recs.findIndex((e) => e.id === id && !isTombstoneRecord(e));
+    if (idx >= 0) {
+      foundKey = key;
+      foundIdx = idx;
+      prev = recs[idx] as LedgerEntry;
+      break;
+    }
+  }
+  if (foundIdx < 0 || !prev) return null;
   const amount = patch.amount === undefined ? prev.amount : Number(patch.amount);
   if (!Number.isFinite(amount) || amount <= 0) return null;
   if (patch.date !== undefined && !isValidLedgerDate(patch.date)) return null;
-  let categoryId = patch.categoryId === undefined ? prev.categoryId : patch.categoryId;
-  if (patch.categoryId !== undefined) {
-    // 换分类时同样要校验方向，避免改着改着把支出改成收入
+  /**
+   * 2026-12-03：**方向可改**。改前 patch 里没有 kind，而页面允许编辑时切「支出/收入」——
+   * 用户切成收入、选了收入分类、点保存 ⇒ 分类方向与旧 kind 冲突 ⇒ 返回 null
+   * ⇒ 页面只弹一句「保存失败」，用户完全不知道是"方向不能改"。
+   */
+  const kind: LedgerKind = patch.kind === undefined ? prev.kind : patch.kind;
+  if (kind !== 'expense' && kind !== 'income') return null;
+  const categoryId = patch.categoryId === undefined ? prev.categoryId : patch.categoryId;
+  /**
+   * 2026-12-03（审计 B）：只在**真的改了**分类/方向时才校验。
+   *
+   * 改前是「patch 里带了 categoryId 就校验」，而页面编辑时**每次都带**
+   * ⇒ 分类在另一台设备被删掉后，这条旧账连改个金额都「保存失败」，
+   * 用户只能删掉重记（备注和日期一起丢）。
+   * 现在：值没变就不校验（条目保留原分类，界面回落成「未分类」）；
+   * 值变了则必须存在且与新方向同向 —— 这条约束一点没松。
+   */
+  const categoryChanged = categoryId !== prev.categoryId;
+  const kindChanged = kind !== prev.kind;
+  if (categoryChanged || kindChanged) {
     const cat = loadCategories().find((c) => c.id === categoryId);
-    if (!cat || cat.kind !== prev.kind) return null;
+    if (!cat || cat.kind !== kind) return null;
   }
   const note =
     patch.note === undefined ? prev.note : String(patch.note).trim().slice(0, 100) || undefined;
   const next: LedgerEntry = {
     ...prev,
-    amount: Math.round(amount * 100) / 100,
+    // 2026-12-03：取整收口到 utils/money（1.005 元必须落 1.01）
+    amount: roundMoney(amount),
+    kind,
     categoryId,
     date: patch.date === undefined ? prev.date : patch.date,
-    ...(note ? { note } : {}),
-    // 2026-11-29（G14）：改动即刷新条目时间戳，条目级合并才知道「这一条更新了」
-    updatedAt: Date.now()
+    // 2026-12-02：备注必须**能被清空**。
+    // 改前是 `...(note ? { note } : {})` —— `...prev` 已经把旧备注带过来了，
+    // 条件展开在 note 为空时**不覆盖** ⇒ 清空备注无效（旧备注留在 next 里）。
+    // 现在显式赋值：note 为空时该字段是 undefined ⇒ 落盘 JSON 里没有这个键。
+    note,
+    // 2026-12-03：**必须严格大于原值**。同一毫秒内连续改两次（或与首次写入同毫秒）时，
+    // 「按 updatedAt 取最新」会退化成「看谁先被读到」，跨片去重就可能留下旧副本。
+    updatedAt: Math.max(Date.now(), typeof prev.updatedAt === 'number' ? prev.updatedAt + 1 : 0)
   };
-  const out = [...list];
-  out[idx] = next;
-  if (!writeRaw(LEDGER_KEYS.entries, out)) return null;
+  // 2026-12-02（分片）：改日期可能**跨月** ⇒ 条目要从旧月分片搬到新月分片，
+  //   否则同一条 id 会同时存在于两个分片（合并时取决于顺序，看起来像重复条目）。
+  const newKey = ledgerShardKeyForDate(next.date);
+  if (!newKey) return null;
+  if (newKey === foundKey) {
+    const recs = readShard(foundKey);
+    recs[foundIdx] = next;
+    if (!writeShard(foundKey, recs)) return null;
+  } else {
+    /**
+     * ★ 2026-12-03（P0）：顺序必须是**先写新片、再删旧片**。
+     *   改前是先删旧片、再写新片 ⇒ 新片写失败（配额满/存储异常）时，
+     *   条目已经从旧片删掉、新片又没有 ⇒ 账目**直接消失**，而页面只弹「保存失败」。
+     *   实测：强制新片写失败后 loadEntries 里已经没有这条。
+     *   现在最坏结果是「两片各留一份」，读侧 dedupeRecords 按 updatedAt 取新的 ⇒ 不丢也不重。
+     */
+    const newRecs = readShard(newKey);
+    // 同片内不该有同 id：上次跨片失败可能在这片留下旧副本，顺手清掉，
+    // 否则每改一次就多一份（读侧去重挡住了统计错误，但存储会一直长）。
+    if (!writeShard(newKey, [next, ...newRecs.filter((r) => (r as { id?: unknown }).id !== id)])) return null;
+    const oldRecs = readShard(foundKey);
+    oldRecs.splice(foundIdx, 1);
+    if (!writeShard(foundKey, oldRecs)) {
+      // 新片已经生效 ⇒ 对用户是成功的；旧片的残留由读侧去重兜住。
+      // 不返回 null 是因为「改成功却提示失败」比留一条隐藏副本更误导。
+      console.warn('[ledger] 跨月搬移：旧分片清理失败，读完按 id 去重（不丢账）', id, foundKey);
+    }
+  }
   return next;
 }
 
@@ -369,19 +600,77 @@ export function updateEntry(
  * 读侧（loadEntries）会过滤掉墓碑 ⇒ 界面照常看不到它。
  */
 export function removeEntry(id: string): boolean {
-  const list = loadRecords();
-  if (!list.some((e) => e.id === id && !isTombstoneRecord(e))) return false;
-  return writeRaw(LEDGER_KEYS.entries, withTombstone(list, id, Date.now()));
+  // 2026-12-02（分片）：墓碑写进**这条所在的那个分片**（删记录的归属跟着条目走）
+  migrateLegacyEntries();
+  let hit = false;
+  for (const key of listShardKeys()) {
+    const recs = readShard(key);
+    if (!recs.some((e) => e.id === id && !isTombstoneRecord(e))) continue;
+    /**
+     * 2026-12-03（审计 C）：**每一片**都写墓碑，不在第一片就 return。
+     * 同一 id 可能因为跨片搬移失败而残留两份；只墓碑第一片的话，另一片的活副本
+     * 虽被读侧去重挡住，却仍会随同步传出去 —— 老客户端（没有去重）会看到它复活。
+     */
+    if (!writeShard(key, withTombstone(recs, id, Date.now()))) return hit;
+    hit = true;
+  }
+  return hit;
+}
+
+/**
+ * 墓碑保留期：90 天（2026-12-03）。
+ *
+ * 参照：Cassandra 的 `gc_grace_seconds` 默认 10 天 —— 那是「副本持续在线、由 repair
+ * 在窗口内补齐」的前提。我们的设备可能长期不开 App，所以取 90 天：超过 90 天没同步过的
+ * 设备本来也不该被当成权威副本（它连这 90 天里发生的删除都没见过）。
+ *
+ * 不清理的代价：墓碑永久累积，还会随分片同步传给别人（老客户端没有去重，就会看到复活）；
+ * 清理的代价：超期设备回来可能把已删的账推回来。Cassandra 拿同一个赌注换「删除最终生效」。
+ */
+export const LEDGER_TOMBSTONE_TTL_MS = 90 * 24 * 60 * 60 * 1000;
+
+/**
+ * 清理过期墓碑，返回丢弃条数。
+ *
+ * 两个条件**同时**满足才丢：
+ *   ① `now - deletedAt > ttlMs`；
+ *   ② `keySyncTs(分片键) >= deletedAt` —— 本机确认过这片在删除之后同步成功过。
+ * 只满足①就是纯拿时间赌运气；②把「这条删除已经离开本机、云端有」这件事钉死。
+ *
+ * 调用方负责传 `keySyncTs`（同步层的 `getKeySyncTs`）—— 数据层不 import 同步层，
+ * 否则云同步那套浏览器钩子会被拖进数据层，weapp 端也跟着变重。
+ */
+export function pruneLedgerTombstones(
+  now: number,
+  keySyncTs: (shardKey: string) => number,
+  ttlMs: number = LEDGER_TOMBSTONE_TTL_MS
+): number {
+  migrateLegacyEntries();
+  let dropped = 0;
+  for (const key of listShardKeys()) {
+    const recs = readShard(key);
+    if (!recs.some(isTombstoneRecord)) continue;
+    const confirmedAt = keySyncTs(key) || 0;
+    const kept = recs.filter((r) => {
+      if (!isTombstoneRecord(r)) return true;
+      if (now - r.deletedAt <= ttlMs) return true;
+      if (confirmedAt < r.deletedAt) return true;
+      dropped += 1;
+      return false;
+    });
+    if (kept.length !== recs.length) writeShard(key, kept);
+  }
+  return dropped;
 }
 
 /** 保存预算；storage 写失败返回 null（调用方必须提示，不能假装已保存）。 */
 export function saveBudget(budget: LedgerBudget): LedgerBudget | null {
   const out: LedgerBudget = {};
   if (typeof budget.monthly === 'number' && Number.isFinite(budget.monthly) && budget.monthly > 0) {
-    out.monthly = Math.round(budget.monthly * 100) / 100;
+    out.monthly = roundMoney(budget.monthly);
   }
   if (typeof budget.daily === 'number' && Number.isFinite(budget.daily) && budget.daily > 0) {
-    out.daily = Math.round(budget.daily * 100) / 100;
+    out.daily = roundMoney(budget.daily);
   }
   if (!writeRaw(LEDGER_KEYS.budget, out)) return null;
   return out;
@@ -406,6 +695,14 @@ export function addCategory(name: string, kind: LedgerKind, icon?: string): Ledg
 }
 
 export function removeCategory(id: string): boolean {
+  // 2026-12-02：内置分类**不可删除**。
+  // 改前用户能把 10 个内置分类逐个删光，于是：
+  //   ① `ensureCategories` 的「storage 为空 ⇒ 写回默认分类」分支被触发
+  //      ⇒ 用户删掉的分类**全部复活**（同一个文件上方注释承诺的恰恰相反）；
+  //   ② 分类表空 ⇒ 冲突摘要（utils/syncConflict.ts 的内置分类名表）与
+  //      `verify-conflict-item-ui` 的「内置分类表不漂移」断言失去前提。
+  // 内置分类是「首笔账只需金额+分类」这条零成本路径的保证，不该被用户删掉。
+  if (isBuiltinCategory(id)) return false;
   const list = loadCategories();
   if (!list.some((c) => c.id === id)) return false;
   const used = loadEntries().some((e) => e.categoryId === id);
@@ -413,6 +710,48 @@ export function removeCategory(id: string): boolean {
   // 统计时按「其他」兜底会让用户以为金额算错了。
   if (used) return false;
   return writeRaw(LEDGER_KEYS.categories, list.filter((c) => c.id !== id));
+}
+
+/**
+ * 改分类（改名 / 换图标）。2026-12-02 新增。
+ *
+ * 为什么**内置分类不许改**：
+ *   内置分类的 id+名字是「冲突摘要」（utils/syncConflict.ts 的 LEDGER_CATEGORY_NAMES）
+ *   与 `verify-conflict-item-ui` 的「内置分类表不漂移」断言的**事实源** ——
+ *   内置分类名一改，冲突摘要就会显示错的名字（用户看到的是 id 原文）。
+ *   用户想整理的是**自己建的**分类，所以只开放自建分类的改名/换图标。
+ *
+ * 失败一律返回 null（调用方必须提示，不能假装改成功）：
+ *   · 分类不存在 / 是内置分类
+ *   · 新名字为空、超 8 字、或与**同向**已有分类重名（防手滑建出两个「餐饮」）
+ *   · 图标超 4 字（与 addCategory 的截断口径一致）
+ *   · 写盘失败
+ */
+export function updateCategory(
+  id: string,
+  patch: { name?: string; icon?: string }
+): LedgerCategory | null {
+  if (isBuiltinCategory(id)) return null;
+  const list = loadCategories();
+  const cur = list.find((c) => c.id === id);
+  if (!cur) return null;
+  let name = cur.name;
+  if (patch.name !== undefined) {
+    const trimmed = String(patch.name || '').trim().slice(0, 8);
+    if (!trimmed) return null;
+    if (list.some((c) => c.id !== id && c.name === trimmed && c.kind === cur.kind)) return null;
+    name = trimmed;
+  }
+  let icon = cur.icon;
+  if (patch.icon !== undefined) {
+    const trimmed = String(patch.icon || '').trim().slice(0, 4);
+    if (!trimmed) return null;
+    icon = trimmed;
+  }
+  if (name === cur.name && icon === cur.icon) return cur;
+  const next = list.map((c) => (c.id === id ? { ...c, name, icon } : c));
+  if (!writeRaw(LEDGER_KEYS.categories, next)) return null;
+  return next.find((c) => c.id === id) ?? null;
 }
 
 /* ---------------- 导出（CSV / JSON） ----------------

@@ -225,12 +225,23 @@ const dv = await loadUtil('dataVault.ts', ['collectVault', 'validateVault', 'bui
     dv.pickVaultKeys({}, ['shoppingList']).skipped.length === 0);
 
   // 调用点必须真的用白名单，而不是又回到 Object.keys(payload.keys) 全量写。
-  // 2026-12-07：校验/读取已前移到 VaultImportModal（readVaultText），页面收到的是已校验 payload，
-  // 断言随之改为 payload.keys —— 白名单这一步仍必须在写盘前发生。
+  // 2026-12-07：校验/读取已前移到 VaultImportModal（readVaultText），页面收到的是已校验 payload。
+  // 2026-12-02（按月分片）：白名单不再只有 SYNC_KEYS —— 还要放行
+  //   ① 旧版备份里的账本单键（导入后由数据层迁移成分片）；
+  //   ② 备份里自带的**分片键**（动态键，本机可能还没有 ⇒ 不能只按本机现有键放行）。
+  // 两条口径都要在：白名单调用发生在写盘前，且分片键进得来。
   const prefsSrc = readFileSync(path.join(ROOT, 'src', 'pages', 'prefs', 'index.tsx'), 'utf8');
-  check('DV9', '保存入口调用 pickVaultKeys(payload.keys, SYNC_KEYS)，禁止全量写回',
-    /pickVaultKeys\(\s*(?:res\.)?payload\.keys,\s*SYNC_KEYS\)/.test(prefsSrc) &&
-    !/Object\.keys\(res\.payload\.keys\)/.test(prefsSrc));
+  check('DV9', '保存入口调用 pickVaultKeys(payload.keys, 白名单)，禁止全量写回',
+    /pickVaultKeys\(\s*(?:res\.)?payload\.keys\s*,/.test(prefsSrc) &&
+    /SYNC_KEYS/.test(prefsSrc) &&
+    !/for \(const k of Object\.keys\(res\.payload\.keys\)\)/.test(prefsSrc));
+  check('DV9b', '白名单放行分片键与旧版账本单键（否则备份里的账本导不进来）',
+    /filterSyncFamilyKeys/.test(prefsSrc) &&
+    /LEDGER_LEGACY_ENTRIES_KEY/.test(prefsSrc));
+  // 2026-12-02（按月分片）：只放行还不够 —— 分片键不在 SYNC_MERGE_SPECS 里，
+  //   planVaultImport 拿不到规格就会**整键覆盖**（导一次备份抹掉这个月的账目）。
+  check('DV9c', '导入计划按基键补分片键的合并规格（mergeSpecsForKeys 真的传进 planVaultImport）',
+    /planVaultImport\(\{[\s\S]{0,600}?mergeSpecsForKeys\(/.test(prefsSrc));
 }
 
 // ---------- 汇总 ----------

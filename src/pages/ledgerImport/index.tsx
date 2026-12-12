@@ -49,8 +49,8 @@ export interface LedgerPreviewRow {
   key: string;
   /** 记账日期 */
   date: string;
-  /** 方向文案（收入/支出） */
-  kindText: string;
+  /** 收支方向（2026-12-02：原先是中文「收入/支出」字面量 ⇒ 英文界面露中文；现在给数据，文案由页面 t() 渲染） */
+  kind: 'income' | 'expense';
   /** 金额文案（¥x.xx） */
   amountText: string;
   /** 分类名（本机没有的用导出里带回来的名字） */
@@ -81,7 +81,9 @@ export function buildLedgerPreviewRows(
   return result.entries.slice(0, LEDGER_PREVIEW_LIMIT).map((e, i) => ({
     key: `${e.id}-${i}`,
     date: e.date,
-    kindText: e.kind === 'income' ? '收入' : '支出',
+    // 2026-12-02：原先这里塞的是中文「收入/支出」⇒ 英文界面直接露中文。
+    // 现在只给**数据**（income/expense），文案由页面用 t() 渲染。
+    kind: e.kind,
     amountText: `¥${e.amount.toFixed(2)}`,
     categoryName: categoryNameOf(e.categoryId, categories, result),
     inferred: inferred.has(e.id)
@@ -452,7 +454,7 @@ function LedgerImportPage() {
               <ScrollView className={styles.rejectList} scrollY>
                 {buildLedgerPreviewRows(phase.result, phase.categories).map((row) => (
                   <Text key={row.key} className={styles.statLine}>
-                    {`${row.date} · ${row.kindText} · ${row.amountText} · ${row.categoryName}${
+                    {`${row.date} · ${t(row.kind === 'income' ? 'ledger.kindIncome' : 'ledger.kindExpense')} · ${row.amountText} · ${row.categoryName}${
                       row.inferred ? ` · ${t('ledgerImport.inferredMark')}` : ''
                     }`}
                   </Text>

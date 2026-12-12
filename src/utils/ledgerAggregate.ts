@@ -10,6 +10,7 @@
  * （.tools/verify-ledger-aggregate.mjs）。
  */
 import type { LedgerBudget, LedgerCategory, LedgerEntry, LedgerSummary } from '../types';
+import { roundMoney, toCents } from './money';
 
 /** 今天的 'YYYY-MM-DD'。口径与 utils/date.ts / getBriefing.ts 的 date 一致。 */
 export function todayStr(now: Date = new Date()): string {
@@ -39,10 +40,38 @@ export function todayEntries(entries: LedgerEntry[], now: Date = new Date()): Le
   return filterByRange(entries, todayStr(now), todayStr(now));
 }
 
-/** 本月条目 */
+/**
+ * 一个自然月的闭区间窗口（**月份窗口的唯一构造点**）。
+ *
+ * 上界用 `${month}-31` 而不是「真月末」：date 恒为合法的 'YYYY-MM-DD'，
+ * 日部分最大 31 ⇒ '-31' 一定是安全上界，字符串比较即可。
+ * 用 `new Date(y, m, 0)` 算月末反而多引入一次时区/闰年风险（本文件刻意不碰时区）。
+ *
+ * ★ 2026-12-03：改前窗口在两处各拼一遍 —— 记账页拼 `${month}-01`~`${month}-31`（整月），
+ *   monthEntries 拼「月初 → 今天」（月内至今）。两处口径不同 ⇒ 一旦账本里存在
+ *   晚于今天的日期（导入的预约扣款、跨时区导出的账单），同一屏上「本月支出」
+ *   与 AI 月度点评就会显示两个数。现在统一走这里，且**只认整月**。
+ */
+export function monthRange(month: string): { from: string; to: string } | null {
+  if (!/^\d{4}-\d{2}$/.test(month)) return null;
+  return { from: `${month}-01`, to: `${month}-31` };
+}
+
+/** 指定自然月的条目（整月，含尚未到来的日期） */
+export function entriesInMonth(entries: LedgerEntry[], month: string): LedgerEntry[] {
+  const range = monthRange(month);
+  if (!range) return [];
+  return filterByRange(entries, range.from, range.to);
+}
+
+/**
+ * 本月条目（**整月**，与页面「本月支出」同一口径）。
+ *
+ * 改前是「月初 → 今天」。对「本月花了多少」这个问题，整月才是用户脑子里的答案；
+ * 月内至今只是统计实现细节，不该泄漏成两个不同的数字。
+ */
 export function monthEntries(entries: LedgerEntry[], now: Date = new Date()): LedgerEntry[] {
-  const d = todayStr(now);
-  return filterByRange(entries, `${d.slice(0, 7)}-01`, d);
+  return entriesInMonth(entries, todayStr(now).slice(0, 7));
 }
 
 /** 上一自然月的 'YYYY-MM'。跨年边界（1月 → 上一年12月）必须正确。 */
@@ -50,6 +79,20 @@ export function prevMonthStr(now: Date = new Date()): string {
   const y = now.getFullYear();
   const m = now.getMonth() + 1; // 1-12
   return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
+}
+
+/**
+ * 月份平移（2026-12-03，历史月份切换用）：'2026-01' 往前 1 个月 = '2025-12'。
+ * 用 Date 只做「年月」运算（day 固定 1 日，不进夏令时/时区边界），
+ * 手写字符串减法在跨年时必错（1 月减 1 得 '2026-00'）。
+ * 非法输入返回 null（调用方保持原值，不跳到不存在的月份）。
+ */
+export function shiftMonthStr(month: string, delta: number): string | null {
+  if (!/^\d{4}-\d{2}$/.test(month)) return null;
+  const [y, m] = month.split('-').map(Number);
+  if (m < 1 || m > 12 || !Number.isInteger(delta)) return null;
+  const d = new Date(y, m - 1 + delta, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
 /**
@@ -70,7 +113,8 @@ export function summarize(entries: LedgerEntry[], budget?: LedgerBudget): Ledger
 
   for (const e of entries) {
     if (!e || typeof e.amount !== 'number' || !Number.isFinite(e.amount) || e.amount <= 0) continue;
-    const cents = Math.round(e.amount * 100);
+    // 2026-12-03：取整收口到 utils/money（1.005 元必须算 101 分，不是 100 分）
+    const cents = toCents(e.amount);
     if (cents <= 0) continue; // 四舍五入到分后变 0（记 0.001 元）视为无效
     if (e.kind === 'income') {
       incomeCents += cents;
@@ -137,7 +181,7 @@ export function buildTodayBrief(
   const y = yesterdayStr(now);
   const ySum = summarize(filterByRange(entries, y, y), {});
   // 昨日支出为 0 时不报 delta：除零/百分比失真，且「昨日 0 元」本身不是可比基准
-  const deltaFromYesterday = ySum.expense > 0 ? Math.round((todaySum.expense - ySum.expense) * 100) / 100 : null;
+  const deltaFromYesterday = ySum.expense > 0 ? roundMoney(todaySum.expense - ySum.expense) : null;
   return {
     expense: todaySum.expense,
     income: todaySum.income,

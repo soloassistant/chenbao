@@ -37,7 +37,11 @@ const taro = {
   setStorageSync: (k, v) => {
     if (taro.fail) throw new Error('QuotaExceededError');
     mem.set(k, JSON.stringify(v));
-  }
+  },
+  // 2026-12-02（按月分片）：数据层要枚举本机已有的分片键 ⇒ 真实 Taro 有这个 API，
+  // 桩里也必须有（否则桩比真 Taro 少能力 ⇒ 门禁自己假失败）。
+  getStorageInfoSync: () => ({ keys: Array.from(mem.keys()), currentSize: 0, limitSize: 0 }),
+  removeStorageSync: (k) => mem.delete(k)
 };
 global.__TARO_STUB__ = taro;
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'localwrite-'));
@@ -51,10 +55,23 @@ function transpile(rel) {
   }).outputText;
 }
 fs.writeFileSync(path.join(tmp, 'ledgerExport.js'), transpile('src/utils/ledgerExport.ts'), 'utf8');
+// 2026-12-02：data/ledger.ts 现在还 import 了 ../utils/ledgerDate（日期校验搬成了纯函数），
+// 这个 harness 是「手工转译 + 手工映射 require」的，必须跟着补一条映射，
+// 否则 require 找不到模块 ⇒ **基线直接红**（不是产品缺陷，是门禁自身被改坏）。
+fs.writeFileSync(path.join(tmp, 'ledgerDate.js'), transpile('src/utils/ledgerDate.ts'), 'utf8');
+// 2026-12-02（按月分片）：data/ledger.ts 又 import 了 ./ledgerShards（分片布局纯函数），
+// 它自己 import ../utils/syncKeyFamily（键族登记表）⇒ 这个「手工转译 + 手工映射 require」
+// 的 harness 必须跟着补两条映射，否则 require 找不到模块 ⇒ **基线直接红**
+// （不是产品缺陷，是门禁自身被改坏）。
+fs.writeFileSync(path.join(tmp, 'ledgerShards.js'), transpile('src/data/ledgerShards.ts'), 'utf8');
+fs.writeFileSync(path.join(tmp, 'syncKeyFamily.js'), transpile('src/utils/syncKeyFamily.ts'), 'utf8');
 const origResolve = Module._resolveFilename;
 Module._resolveFilename = function (request, parent, ...rest) {
   if (request === '@tarojs/taro') return stubFile;
   if (request === '../utils/ledgerExport') return path.join(tmp, 'ledgerExport.js');
+  if (request === '../utils/ledgerDate') return path.join(tmp, 'ledgerDate.js');
+  if (request === '../utils/syncKeyFamily') return path.join(tmp, 'syncKeyFamily.js');
+  if (request === './ledgerShards') return path.join(tmp, 'ledgerShards.js');
   if (request === 'dayjs') return require.resolve(path.join(ROOT, 'node_modules', 'dayjs'));
   return origResolve.call(this, request, parent, ...rest);
 };
@@ -72,7 +89,9 @@ const collection = loadModule('src/data/collectionStore.ts', 'collection.js');
 console.log('\n── 1. 账本写失败必须如实返回失败 ──');
 taro.fail = false;
 mem.set(ledger.LEDGER_KEYS.categories, JSON.stringify([{ id: 'c-food', name: '餐饮', kind: 'expense', icon: '🍜', builtin: true }]));
-mem.set(ledger.LEDGER_KEYS.entries, JSON.stringify([
+// 2026-12-02（按月分片）：条目不再挤在一个键里 ⇒ 桩数据要按分片放。
+// 顺带用**旧单键**放一条：数据层首次读会把它迁移成分片（老用户路径）。
+mem.set(ledger.LEDGER_KEYS.legacyEntries, JSON.stringify([
   { id: 'old-1', kind: 'expense', amount: 10, categoryId: 'c-food', note: '', date: '2026-11-04', createdAt: '2026-11-04T02:00:00.000Z' }
 ]));
 const addedOk = ledger.addEntry({ kind: 'expense', amount: 20, categoryId: 'c-food', note: '', date: '2026-11-04' });

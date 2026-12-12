@@ -92,12 +92,20 @@ const PAGE_EXPR = `(() => {
     isBriefing: location.hash.indexOf('briefing') >= 0,
     bodyLen: txt.length,
     // 种子数据是否被 Taro 正确读出（验证格式对不对，别把种子问题误判成代码问题）
+    // 2026-12-02（按月分片）：种子仍写在旧单键里，但应用首次读会把它**迁移**到
+    //   'ledgerEntries#YYYY-MM' 分片 ⇒ 判据改成「旧键或任一分片里有这 4 条」。
     seedReadable: (() => {
       try {
-        const raw = localStorage.getItem('ledgerEntries');
-        if (!raw) return false;
-        const o = JSON.parse(raw);
-        return !!(o && o.data && o.data.length === 4);
+        const unwrap = (raw) => {
+          if (!raw) return [];
+          const o = JSON.parse(raw);
+          return o && o.data && Array.isArray(o.data) ? o.data : [];
+        };
+        if (unwrap(localStorage.getItem('ledgerEntries')).length === 4) return true;
+        const shardKeys = Object.keys(localStorage).filter((k) => k.indexOf('ledgerEntries#') === 0);
+        let total = 0;
+        for (const k of shardKeys) total += unwrap(localStorage.getItem(k)).length;
+        return total === 4;
       } catch (e) { return false; }
     })(),
     hasCardTitle: has('今日账单'),

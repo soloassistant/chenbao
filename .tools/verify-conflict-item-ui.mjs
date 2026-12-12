@@ -38,6 +38,14 @@ const esbuild = require('esbuild');
  */
 const SRC_ROOT = path.resolve(process.env.CONFLICT_UI_SRC || path.join(REPO, 'src'));
 
+/**
+ * 记账账本在同步层里的**分片键**（2026-12-02：账本改成按月分片）。
+ *
+ * 旧的单键 'ledgerEntries' 已不再是同步键（它会把整个账本挤成一个超限的大值）；
+ * 分片键属于键族 ⇒ 走基键的条目级合并规则与冲突摘要。
+ */
+const LEDGER_SHARD = 'ledgerEntries#2026-12';
+
 const cases = [];
 const t = (name, ok, detail) => cases.push({ name, ok: ok === true, detail: String(detail ?? '') });
 const read = (rel) => fs.readFileSync(path.join(SRC_ROOT, rel), 'utf8');
@@ -154,7 +162,7 @@ if (SC) {
     date: '2026-11-29',
     updatedAt: 1000
   };
-  const d1 = describeConflictItem('ledgerEntries', 'lg-1', ledgerEntry, { ...ledgerEntry, amount: 20 });
+  const d1 = describeConflictItem(LEDGER_SHARD, 'lg-1', ledgerEntry, { ...ledgerEntry, amount: 20 });
   t('① 记账摘要含金额', d1.local.includes('12.50'), JSON.stringify(d1));
   t('① 记账摘要含分类', d1.local.includes('餐饮'), JSON.stringify(d1));
   t('① 记账摘要含日期', d1.local.includes('11-29'), JSON.stringify(d1));
@@ -165,7 +173,7 @@ if (SC) {
 
   // 用户自建分类：调用方传入的名字要生效（内置表里没有）
   const d1b = describeConflictItem(
-    'ledgerEntries',
+    LEDGER_SHARD,
     'lg-1',
     { ...ledgerEntry, categoryId: 'cat_pet' },
     { ...ledgerEntry, categoryId: 'cat_pet', amount: 20 },
@@ -210,10 +218,10 @@ if (SC) {
     d7.itemLevel === false && d7.local === '' && d7.remote === '', JSON.stringify(d7));
 
   // ── missing 语义 ──
-  const d8 = describeConflictItem('ledgerEntries', 'lg-9', undefined, ledgerEntry);
+  const d8 = describeConflictItem(LEDGER_SHARD, 'lg-9', undefined, ledgerEntry);
   t('① 本机没有这一条时 localMissing=true', d8.localMissing === true, JSON.stringify(d8));
   t('① 云端没有这一条时 remoteMissing=true',
-    describeConflictItem('ledgerEntries', 'lg-9', ledgerEntry, undefined).remoteMissing === true, JSON.stringify(d8));
+    describeConflictItem(LEDGER_SHARD, 'lg-9', ledgerEntry, undefined).remoteMissing === true, JSON.stringify(d8));
 
   // ── 2026-12-09：内容读不出来时的可区分降级 ──
   // 改前：键级对象/数组摘要一律空串 ⇒ 组件只剩「内容无法读取」；
@@ -322,7 +330,7 @@ if (SC) {
   const defaults = [...ledgerSrc.matchAll(/\{\s*id:\s*'(cat_[a-z_]+)',\s*name:\s*'([^']+)'/g)];
   t('内置分类表能被 data/ledger.ts 的 DEFAULT_CATEGORIES 佐证', defaults.length >= 8, `n=${defaults.length}`);
   const missingCat = defaults.filter((m) => !describeConflictItem(
-    'ledgerEntries',
+    LEDGER_SHARD,
     'lg-x',
     { id: 'lg-x', amount: 1, categoryId: m[1], date: '2026-11-29' },
     { id: 'lg-x', amount: 2, categoryId: m[1], date: '2026-11-29' }
@@ -352,7 +360,7 @@ if (cloudText) {
     return {
       rows: {
         [OWNER]: {
-          ledgerEntries: { key: 'ledgerEntries', value: ledgerValue, clientTs: 3000 }
+          [LEDGER_SHARD]: { key: LEDGER_SHARD, value: ledgerValue, clientTs: 3000 }
         }
       },
       calls: []
@@ -388,7 +396,11 @@ if (cloudText) {
           getItem: (k) => (store.has(k) ? store.get(k) : null),
           setItem: (k, v) => store.set(k, String(v)),
           removeItem: (k) => store.delete(k),
-          clear: () => store.clear()
+          clear: () => store.clear(),
+          // 真实 Storage 有 length + key(i)（浏览器按标准实现）——
+          // 同步层枚举键族成员（记账分片键）时要用到，别只实现 get/set。
+          get length() { return store.size; },
+          key: (i) => Array.from(store.keys())[i] ?? null
         },
         addEventListener: () => {}
       },
@@ -429,7 +441,7 @@ if (cloudText) {
   }
 
   const find = (dev, itemId) => {
-    const list = dev.read('ledgerEntries');
+    const list = dev.read(LEDGER_SHARD);
     const arr = Array.isArray(list) ? list : [];
     return arr.find((e) => e && e.id === itemId);
   };
@@ -441,14 +453,14 @@ if (cloudText) {
   ]);
   const B = createDevice(dbA);
   await B.init();
-  B.seed('ledgerEntries', [
+  B.seed(LEDGER_SHARD, [
     { id: 'x', amount: 11, updatedAt: 3000 },
     { id: 'y', amount: 22, updatedAt: 3000 }
   ]);
-  B.setMeta({ ledgerEntries: 500 });
+  B.setMeta({ [LEDGER_SHARD]: 500 });
   await B.tick();
 
-  const conflicts = B.mod.getSyncConflicts().filter((c) => c.key === 'ledgerEntries');
+  const conflicts = B.mod.getSyncConflicts().filter((c) => c.key === LEDGER_SHARD);
   t('★同键的两条冲突都在队列里（不会互相吞掉）',
     conflicts.length === 2 && conflicts.some((c) => c.itemId === 'x') && conflicts.some((c) => c.itemId === 'y'),
     JSON.stringify(conflicts.map((c) => c.itemId)));
@@ -466,8 +478,8 @@ if (cloudText) {
   t('★② 冲突记录能给出云端那条的摘要', dx.remote.length > 0, JSON.stringify(dx));
 
   // ── ② 逐条裁决：只处理那一条，同键其它条目不受影响 ──
-  await B.mod.resolveSyncConflicts('local', [{ key: 'ledgerEntries', itemId: 'x' }]);
-  const after = B.mod.getSyncConflicts().filter((c) => c.key === 'ledgerEntries');
+  await B.mod.resolveSyncConflicts('local', [{ key: LEDGER_SHARD, itemId: 'x' }]);
+  const after = B.mod.getSyncConflicts().filter((c) => c.key === LEDGER_SHARD);
   t('★② 逐条裁决后，被裁决的那条冲突从队列消失',
     !after.some((c) => c.itemId === 'x'), JSON.stringify(after.map((c) => c.itemId)));
   t('★② 逐条裁决后，**同键另一条冲突仍然在队列里**（不会被一起清掉）',
@@ -482,13 +494,13 @@ if (cloudText) {
     yAfter && yAfter.amount === 22 && Number(yAfter.updatedAt) === 3000, JSON.stringify(yAfter));
 
   // ── ② 采用云端：也只替换那一条 ──
-  await B.mod.resolveSyncConflicts('remote', [{ key: 'ledgerEntries', itemId: 'y' }]);
+  await B.mod.resolveSyncConflicts('remote', [{ key: LEDGER_SHARD, itemId: 'y' }]);
   const yRemote = find(B, 'y');
   const xRemote = find(B, 'x');
   t('② 采用云端只替换被选中的那一条', yRemote && yRemote.amount === 888, JSON.stringify(yRemote));
   t('② 采用云端不动同键其它条目', xRemote && xRemote.amount === 11, JSON.stringify(xRemote));
   t('② 全部裁决后冲突队列清空',
-    B.mod.getSyncConflicts().filter((c) => c.key === 'ledgerEntries').length === 0,
+    B.mod.getSyncConflicts().filter((c) => c.key === LEDGER_SHARD).length === 0,
     JSON.stringify(B.mod.getSyncConflicts()));
 
   /* ── 场景 B：向后兼容（只传 key = 整键裁决） ── */
@@ -498,17 +510,17 @@ if (cloudText) {
   ]);
   const B2 = createDevice(dbB);
   await B2.init();
-  B2.seed('ledgerEntries', [
+  B2.seed(LEDGER_SHARD, [
     { id: 'x', amount: 11, updatedAt: 3000 },
     { id: 'y', amount: 22, updatedAt: 3000 }
   ]);
-  B2.setMeta({ ledgerEntries: 500 });
+  B2.setMeta({ [LEDGER_SHARD]: 500 });
   await B2.tick();
-  const before2 = B2.mod.getSyncConflicts().filter((c) => c.key === 'ledgerEntries');
+  const before2 = B2.mod.getSyncConflicts().filter((c) => c.key === LEDGER_SHARD);
   t('② 兼容：只传 key 时该键下的冲突都会进队列', before2.length === 2, JSON.stringify(before2.map((c) => c.itemId)));
-  await B2.mod.resolveSyncConflicts('remote', ['ledgerEntries']);
+  await B2.mod.resolveSyncConflicts('remote', [LEDGER_SHARD]);
   t('② 兼容：只传 key = 整键裁决（该键下所有条目冲突一并清掉）',
-    B2.mod.getSyncConflicts().filter((c) => c.key === 'ledgerEntries').length === 0,
+    B2.mod.getSyncConflicts().filter((c) => c.key === LEDGER_SHARD).length === 0,
     JSON.stringify(B2.mod.getSyncConflicts()));
   const x2 = find(B2, 'x');
   const y2 = find(B2, 'y');
@@ -519,14 +531,14 @@ if (cloudText) {
   const dbC = freshDb([{ id: 'z', amount: 77, updatedAt: 3000 }]);
   const B3 = createDevice(dbC);
   await B3.init();
-  B3.seed('ledgerEntries', [{ id: 'z', amount: 7, updatedAt: 3000 }]);
-  B3.setMeta({ ledgerEntries: 500 });
+  B3.seed(LEDGER_SHARD, [{ id: 'z', amount: 7, updatedAt: 3000 }]);
+  B3.setMeta({ [LEDGER_SHARD]: 500 });
   await B3.tick();
-  const c3 = B3.mod.getSyncConflicts().filter((c) => c.key === 'ledgerEntries');
+  const c3 = B3.mod.getSyncConflicts().filter((c) => c.key === LEDGER_SHARD);
   t('② 单条冲突也能进队列', c3.length === 1 && c3[0].itemId === 'z', JSON.stringify(c3.map((c) => c.itemId)));
-  await B3.mod.resolveSyncConflicts('local', [{ key: 'ledgerEntries', itemId: 'z' }]);
+  await B3.mod.resolveSyncConflicts('local', [{ key: LEDGER_SHARD, itemId: 'z' }]);
   await B3.tick(); // 等防抖推送
-  const pushed = dbC.rows[OWNER].ledgerEntries;
+  const pushed = dbC.rows[OWNER][LEDGER_SHARD];
   const pushedZ = (pushed && pushed.value || []).find((e) => e && e.id === 'z');
   t('★② 保留本机后，那一条带抬高的时间戳推回云端',
     !!pushedZ && pushedZ.amount === 7 && Number(pushedZ.updatedAt) > 3000, JSON.stringify(pushed));
@@ -534,12 +546,12 @@ if (cloudText) {
   // 另一台设备拉取：本地那条时间戳更旧 ⇒ 取云端的新版本，**不再产生冲突**
   const A = createDevice(dbC);
   await A.init();
-  A.seed('ledgerEntries', [{ id: 'z', amount: 77, updatedAt: 3000 }]);
-  A.setMeta({ ledgerEntries: 500 });
+  A.seed(LEDGER_SHARD, [{ id: 'z', amount: 77, updatedAt: 3000 }]);
+  A.setMeta({ [LEDGER_SHARD]: 500 });
   await A.tick();
   const aZ = find(A, 'z');
   t('★② 抬高时间戳后，另一台设备拉取**不再冲突**（同一条不再反复弹）',
-    A.mod.getSyncConflicts().filter((c) => c.key === 'ledgerEntries').length === 0,
+    A.mod.getSyncConflicts().filter((c) => c.key === LEDGER_SHARD).length === 0,
     JSON.stringify(A.mod.getSyncConflicts()));
   t('② 另一台设备收到了保留本机后的版本', aZ && aZ.amount === 7, JSON.stringify(aZ));
 }
@@ -571,13 +583,20 @@ t('★③ 每条动作绑定了**这一条**的 itemId（闭包捕获，不是�
 t('★③ 裁决调用按 key + itemId 传（不是只传 key ⇒ 不会整键覆盖）',
   /resolveSyncConflicts\(choice, \[\{ key, itemId \}\]\)/.test(compSrc), 'resolveSyncConflicts 未按条目传');
 t('③ 批量操作作用于**每一条**（逐条 map 出 key+itemId，而不是按 key 聚合）',
-  /conflicts\.filter\(\(c\) => c\.remoteTs >= c\.localTs\)\.map\(\(c\) => \(\{ key: c\.key, itemId: c\.itemId \}\)\)/.test(compSrc) &&
-    /conflicts\.filter\(\(c\) => c\.remoteTs < c\.localTs\)\.map\(\(c\) => \(\{ key: c\.key, itemId: c\.itemId \}\)\)/.test(compSrc),
+  // 2026-12-02：批量操作作用的集合变量名从 conflicts 改成 scoped（组件新增 only 过滤，
+  // 「我的」页不传 only ⇒ scoped === conflicts，行为不变）。
+  // 判据因此放宽为「集合变量名不限，但必须**逐条** map 出 key+itemId」——
+  // 行为要求没变（不能按 key 聚合），变的只是变量名。
+  /(?:scoped|conflicts)\.filter\(\(c\) => c\.remoteTs >= c\.localTs\)\.map\(\(c\) => \(\{ key: c\.key, itemId: c\.itemId \}\)\)/.test(compSrc) &&
+    /(?:scoped|conflicts)\.filter\(\(c\) => c\.remoteTs < c\.localTs\)\.map\(\(c\) => \(\{ key: c\.key, itemId: c\.itemId \}\)\)/.test(compSrc),
   '批量操作未逐条');
 t('③ 计数区分「几条冲突」（按条数而不是按键数）',
   /syncConflict\.itemCount/.test(compSrc), '未见 itemCount');
 t('③ 分组标题仍用 sync.key.<键>（可读的键名，不是 storageKey 原文）',
-  /sync\.key\.\$\{key\}/.test(compSrc), '未见 sync.key 分组标题');
+  // 2026-12-12（合并）：标题改走 syncKeyLabel(key) —— 同一个 helper 还要负责键族的
+  //   「基键名 + 月份后缀」（分片键 ledgerEntries#2026-12）。判据落在「组件确实用
+  //   sync.key.<键> 拼标签」这层，而不是钉在某个内联表达式上。
+  /sync\.key\.\$\{/.test(compSrc) && /syncKeyLabel\(key\)/.test(compSrc), '未见 sync.key 分组标题');
 t('★③ 每条冲突有含摘要的 aria-label',
   /aria-label=\{aria\}/.test(compSrc) && /syncConflict\.item\.aria/.test(compSrc), '未见含摘要的 aria-label');
 t('③ 摘要行也各自带 aria-label（读屏念得出本机/云端各是什么）',

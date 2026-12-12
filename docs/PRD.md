@@ -508,7 +508,7 @@ A05 词库门禁、C10 出境合规条目。首屏 325.3KB，双语与深色覆�
 | 日程待办 | `dailyPlanStore` | 是 |
 | 收藏 | `collectionStore` | 是 |
 | 购物 | `shoppingList` | 是 |
-| 记账 | `ledgerEntries`、`ledger-categories`、`ledgerBudget` | 是 |
+| 记账 | `ledgerEntries#YYYY-MM`（按月分片）、`ledger-categories`、`ledgerBudget` | 是 |
 | 偏好 | `app-lang`、`user-city`、`brand-theme` | 是 |
 | AI 记忆 | `ai-memory` | 是 |
 | 合规同意 | `privacy-consent`、`sxm-privacy-consent` | **否**（设备级） |

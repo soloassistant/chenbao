@@ -195,7 +195,8 @@ export function readVaultText(raw: string, opts: { maxBytes?: number } = {}): Va
  * `cloud-sync-meta:<uid>`（伪造同步确认时间）、`sxm-privacy-consent`（伪造合规同意）、
  * `h5-subscription`（伪造订阅缓存）…… 这是唯一会覆盖用户数据的路径，必须按白名单收口。
  *
- * 白名单 = 导出时收集的键集合（调用方传 `SYNC_KEYS`）：正常备份只可能包含这些键；
+ * 白名单 = 导出时收集的键集合（调用方传同步键清单：SYNC_KEYS + 本机已有的键族成员
+ * + 旧版账本单键，见 pages/prefs 的保险箱导出/导入）：正常备份只可能包含这些键；
  * 其余一律**跳过并在 UI 如实计数**（不静默吞）。
  */
 export function pickVaultKeys(

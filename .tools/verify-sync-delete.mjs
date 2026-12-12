@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env node
+#!/usr/bin/env node
 /**
  * verify-sync-delete.mjs —— 缺陷 B3 回归（删除永不同步，含健康轨迹）。
  *
@@ -28,6 +28,11 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 const STUBS = path.join(ROOT, '.tools', 'stubs');
 const require = createRequire(import.meta.url);
 const OWNER = 'A';
+/**
+ * 记账账本在同步层里的**分片键**（2026-12-02：账本改成按月分片）。
+ * 旧的单键 'ledgerEntries' 已不再是同步键（它会把整个账本挤成一个超限的大值）。
+ */
+const LEDGER_SHARD = 'ledgerEntries#2026-12';
 
 let pass = 0;
 let fail = 0;
@@ -100,7 +105,10 @@ async function createDevice(sharedDb) {
         getItem: (k) => (store.has(k) ? store.get(k) : null),
         setItem: (k, v) => store.set(k, String(v)),
         removeItem: (k) => store.delete(k),
-        clear: () => store.clear()
+        clear: () => store.clear(),
+        // 真实 Storage 有 length + key(i)：同步层枚举键族成员（记账分片键）时要用到
+        get length() { return store.size; },
+        key: (i) => Array.from(store.keys())[i] ?? null
       },
       addEventListener: () => {}
     },
@@ -162,30 +170,30 @@ await other.mod.initCloudSync();
 section('1. 设备1 写入账目/运动记录并推送，设备2 拉取到位');
 const LEDGER = [{ id: 'l-1', amount: 20, categoryId: 'food' }];
 const RUNS = [{ id: 'r-1', km: 5, at: '2026-11-03' }];
-devices.seed('ledgerEntries', LEDGER, 1000);
+devices.seed(LEDGER_SHARD, LEDGER, 1000);
 devices.seed('sportRuns', RUNS, 1000);
 await devices.mod.syncNow();
 await tick(10);
-assert('设备1 已把账目推上云', JSON.stringify(db.rows.A.ledgerEntries.value) === JSON.stringify(LEDGER));
+assert('设备1 已把账目推上云', JSON.stringify(db.rows.A[LEDGER_SHARD].value) === JSON.stringify(LEDGER));
 assert('设备1 已把运动记录推上云', JSON.stringify(db.rows.A.sportRuns.value) === JSON.stringify(RUNS));
 
 await other.login(OWNER);
 await tick(10);
-assert('设备2 拉到账目', JSON.stringify(other.read('ledgerEntries')) === JSON.stringify(LEDGER));
+assert('设备2 拉到账目', JSON.stringify(other.read(LEDGER_SHARD)) === JSON.stringify(LEDGER));
 assert('设备2 拉到运动记录', JSON.stringify(other.read('sportRuns')) === JSON.stringify(RUNS));
 
 section('2. 设备1 删除最后一条账目 → 墓碑 → 设备2 刷新后不再复活');
-devices.seed('ledgerEntries', [], 2000);
-await devices.mod.syncNow(['ledgerEntries']);
+devices.seed(LEDGER_SHARD, [], 2000);
+await devices.mod.syncNow([LEDGER_SHARD]);
 await tick(10);
-const tomb = db.rows.A['ledgerEntries#deletedAt'];
+const tomb = db.rows.A[LEDGER_SHARD + '#deletedAt'];
 assert('云端存在账目墓碑行', !!tomb);
 assert('墓碑携带删除时间 ts=2000', Number(tomb.clientTs) === 2000);
-assert('云端账目值已变为空数组', Array.isArray(db.rows.A.ledgerEntries.value) && db.rows.A.ledgerEntries.value.length === 0);
+assert('云端账目值已变为空数组', Array.isArray(db.rows.A[LEDGER_SHARD].value) && db.rows.A[LEDGER_SHARD].value.length === 0);
 
 await other.login(OWNER);
 await tick(10);
-assert('设备2 的账目被清空（删除跨端生效）', Array.isArray(other.read('ledgerEntries')) && other.read('ledgerEntries').length === 0);
+assert('设备2 的账目被清空（删除跨端生效）', Array.isArray(other.read(LEDGER_SHARD)) && other.read(LEDGER_SHARD).length === 0);
 
 section('3. 非删除场景：远端空数组（无墓碑）不覆盖本地非空');
 // 先让设备2 有一份「已确认」的非空购物清单（从云端正常拉取）

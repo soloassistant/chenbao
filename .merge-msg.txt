@@ -1,0 +1,50 @@
+merge: 记账分片线（fix/ledger-month-nav）重放到 batch5 集成线
+
+为什么整支合：分片是**新增能力**（按月分片绕开云端 512KB 单值上限 + 键族同步），
+而 `src/data/ledger.ts` / `src/pages/ledger/*` 与 12-10 已合入的账单导入、
+12-08 的 P2/P3 必然重叠 ⇒ cherry-pick 只会得到一堆「看起来干净、实际丢一半」的补丁。
+
+## 冲突怎么解的（口径：两边能力都不许删）
+
+- **分片（新增能力，必须保留）**：`ledgerShards.ts` / `syncKeyFamily.ts` 整份进来；
+  `cloudSync.ts` 的 `isSyncKey` / `listSyncKeys` / `mergeSpecsForKeys` 与 HEAD 的
+  `LEGACY_SYNC_KEYS` 合并共存；`SYNC_KEYS` 保留分片形态（旧单键 `ledgerEntries`
+  不再同步，但仍列进 `LEGACY_SYNC_KEYS`——持久化冲突记录里还可能出现它，缺标签会露出内部键名）。
+- **12-10 账单导入（必须保留）**：`ledgerImport/index.tsx` 四处冲突全部取 HEAD
+  （`rejected` 拒收行 / `missingCats` / `previewRows` / `inferredMark`），
+  `guessExpenseCategory` + `addEntryFromBill` 留在数据层；`inbox` 取 HEAD 的
+  `billsPartial/billsAll`（部分失败只移除成功的行）。
+- **录入区**：HEAD 的金额字段（¥ 符号 + 字段级 `amountError`）与分片线的
+  「备注与日期」折叠行合成一个 `entryBlock`；HEAD 原先的第二组日期/备注输入删掉
+  ——两份输入框会渲染成两个日期控件（真 bug，不是取舍）。载荷仍走
+  `utils/ledgerInput.ts` 的纯函数（`buildLedgerEntryPayload/Patch`）。
+- **`SyncConflictHint`**：自动合并把「按同步键分组」的渲染块**复制了两份**，
+  手工去掉重复块；键族标签能力并入 HEAD 的 `syncKeyLabel`（基键名 + 月份后缀）。
+- **`prefs` 保险箱导入**：保留 HEAD 的 `VaultImportModal` 校验前移，白名单扩成
+  `SYNC_KEYS + 旧账本单键 + 备份自带分片键`，并把 `mergeSpecsForKeys` 传给
+  `planVaultImport` —— 否则分片键走整键覆盖，导一次备份就抹掉这个月的账。
+
+## 四处缺陷的落点（都已存在，本轮确认与导入逻辑兼容）
+
+1. **丢账**：`updateEntry` 跨月搬移改成「先写新片、再删旧片」+ 读侧
+   `dedupeRecords` 按 id 去重（墓碑优先，其余比 `updatedAt`）；
+   `updatedAt` 改成严格递增（同毫秒连续改两次会留下旧副本）。
+2. **备注清空**：`buildLedgerEntryPatch` **无条件**带 `note`（空串=清空），
+   数据层 `note` 显式赋值而非条件展开。
+3. **方向不可改**：`patch` 携带 `kind`，`updateEntry` 接受 `kind` 并只在
+   「分类/方向真的变了」时才校验同向。
+4. **1.005 少一分**：`utils/money.ts` 的 `roundMoney`/`toCents` 收口
+   `addEntry` / `updateEntry` / `saveBudget` / `ledgerInput`。
+
+## 门禁
+
+`tsc --noEmit` 0；ledger 7 门 + 其余 ledger/sync 门逐条通过（明细见回复）。
+修了三处「门禁钉在旧接线/旧实现上」的假红，并补回两个失效的变异锚点
+（`ledgerInput` 的取整、`dataVault` 的版本校验被 12-10 改成多行）——
+都不是删断言，是让断言重新咬住合并后的实现。
+
+## 兼容性备注
+
+`progress`/`README` 无关。**唯一需要后端确认的点**：分片键是动态键名
+（`ledgerEntries#YYYY-MM`），云端 KV 与冲突记录都按「键族」处理；
+若后端对键名有长度/字符白名单限制，需要放行 `#`。
