@@ -41,8 +41,8 @@ export default [
   {
     label: '穿衣建议不分档，永远给最热那一档（0°C 也推荐短袖短裤）',
     file: 'src/utils/weatherView.ts',
-    from: '  const band = DRESS_BANDS.find((b) => t >= b.min) || DRESS_BANDS[DRESS_BANDS.length - 1];',
-    to: '  const band = DRESS_BANDS[0];',
+    from: '  const at = idx >= 0 ? idx : DRESS_BANDS.length - 1;',
+    to: '  const at = 0;',
     cmd: 'node .tools/verify-weather-view.mjs'
   },
   {

@@ -40,8 +40,26 @@ export interface WeatherFacts {
   apparent?: number | null;
   /** 当前风速 km/h */
   wind?: number | null;
+  /**
+   * 今日逐小时温度（本地时刻 0–23 时，偶数点 12 条）。
+   *
+   * 存在的理由：`今日 11~18°C` 只是一对孤立数字，回答不了「今天怎么变」——
+   * 15 时最高和 3 时最高，穿衣服的决定完全不同。曲线要两端可比，必须与高低温同源
+   * （`todayRange` 优先用本序列的极值，避免曲线刻度与文字数字差 1° 自相矛盾）。
+   *
+   * ⚠️ 可选：旧云函数 / 旧缓存 / 未重新部署的小程序端都没有它 —— 渲染层必须降级成
+   * 「区间条 + 现在的位置」，不能假设它存在（否则老数据整块天气卡空白）。
+   */
+  hourly?: WeatherHour[] | null;
   /** true = 兜底缓存而不是刚取到的实时值（本地预览的磁盘缓存等），渲染层须标注 */
   stale?: boolean;
+}
+
+/** 一个整点的温度（h=0..23 本地时刻；p=该时降水概率%，取不到为 null） */
+export interface WeatherHour {
+  h: number;
+  t: number;
+  p: number | null;
 }
 
 interface WeatherMeta {
@@ -97,6 +115,27 @@ function meta(code?: number): WeatherMeta | null {
 /** 天气图标：无结构化 code（旧数据）时给中性图标，与旧界面一致 */
 export function weatherIcon(code?: number): string {
   return meta(code)?.icon || '🌤';
+}
+
+/**
+ * 线稿图标的形状族（`components/WeatherGlyph` 消费）。
+ *
+ * 为什么单独一层而不是直接给 code：WMO 码有 30 多个，形状只有 7 个 ——
+ * 组件按「族」画，码表仍只有这一份。分族依据是**要传达的信息**（出不出太阳、
+ * 下的是雨还是雪、有没有雷），不是码的相近程度。
+ */
+export type GlyphFamily = 'sun' | 'partly' | 'cloud' | 'fog' | 'rain' | 'snow' | 'storm';
+
+export function weatherGlyph(code?: number): GlyphFamily {
+  if (typeof code !== 'number') return 'cloud';
+  if (code === 0) return 'sun';
+  if (code === 1 || code === 2) return 'partly';
+  if (code === 45 || code === 48) return 'fog';
+  if (code >= 95) return 'storm';
+  if (code >= 71 && code <= 77) return 'snow';
+  if (code === 85 || code === 86) return 'snow';
+  if (code >= 51) return 'rain';
+  return 'cloud';
 }
 
 /** 天气现象名 */
@@ -166,14 +205,249 @@ const DRESS_BANDS: Array<{ min: number; zh: string; en: string }> = [
 ];
 
 /**
+ * 小人换装档位：**下标与 DRESS_BANDS 一一对应**。
+ * 改分段顺序/条数必须同时改这里 —— 否则文案与形象会各说一套。
+ * 类型收窄到字面量联合，`DressingBuddy` 的映射表会在编译期查漏。
+ */
+export type DressTier =
+  | 'hot'
+  | 'tee'
+  | 'lightLayer'
+  | 'jacket'
+  | 'trench'
+  | 'warmCoat'
+  | 'down'
+  | 'heavyDown';
+
+const DRESS_TIERS: DressTier[] = ['hot', 'tee', 'lightLayer', 'jacket', 'trench', 'warmCoat', 'down', 'heavyDown'];
+
+/**
+ * 穿衣档位（穿衣小人换装用）。与 `dressAdvice` 共用 `feelsLike` 与 `DRESS_BANDS`：
+ * 文案说「夹克」时小人必定穿夹克。数据不足返回 null，调用方整行不渲染。
+ */
+export function dressTier(w: WeatherFacts): DressTier | null {
+  const hit = bandAt(w);
+  return hit ? DRESS_TIERS[hit.idx] : null;
+}
+
+/** 命中档位（降序表里第一个 t >= min）；温度缺失返回 null */
+function bandAt(w: WeatherFacts): { band: (typeof DRESS_BANDS)[number]; idx: number } | null {
+  const t = feelsLike(w);
+  if (t == null) return null;
+  const idx = DRESS_BANDS.findIndex((b) => t >= b.min);
+  const at = idx >= 0 ? idx : DRESS_BANDS.length - 1;
+  return { band: DRESS_BANDS[at], idx: at };
+}
+
+/**
+ * 档位的温度区间文案：`10–14°` / `≥30°` / `<0°`。
+ * 为什么要有：只写「夹克」用户没法核对这档是按几度判的；写了区间，因果链才闭合。
+ * 表是降序的 ⇒ 第 i 档的区间是 [min_i, min_{i-1} − 1]。
+ */
+export function dressBandRange(w: WeatherFacts): string | null {
+  const hit = bandAt(w);
+  if (!hit) return null;
+  const { idx } = hit;
+  if (idx === 0) return `≥${DRESS_BANDS[0].min}°`;
+  const lo = DRESS_BANDS[idx].min;
+  const hi = DRESS_BANDS[idx - 1].min - 1;
+  if (lo < -90) return `<${hi + 1}°`;
+  return `${lo}–${hi}°`;
+}
+
+/**
+ * 穿衣因果链（渲染用）。每一环都是**真数据**，不是替用户编的理由：
+ *   气温 → （风/湿造成的）体感偏差 → 体感 → 落在哪个温度档 → 该档的穿法
+ * `apparent` 缺失时链子自然变短（只剩气温 → 档），而不是编一个「风寒 −3°」。
+ */
+export interface DressExplain {
+  /** 定档用的体感温度 */
+  feels: number;
+  /** 接口真的给了体感温度（false 时 feels 是回退到气温的值，界面不该标「体感」） */
+  hasFeels: boolean;
+  /** 当前气温（拿不到为 null） */
+  air: number | null;
+  /** 气温 − 体感：正数 = 风/湿让体感更冷；|delta| < 1 视为无偏差 */
+  delta: number | null;
+  wind: number | null;
+  /** 命中档位的温度区间，如 `10–14°` */
+  range: string | null;
+  /** 昼夜温差（max − min），<10 时为 null（阈值与 dressAdvice 一致） */
+  swing: number | null;
+}
+
+export function dressExplain(w: WeatherFacts): DressExplain | null {
+  const feels = feelsLike(w);
+  if (feels == null) return null;
+  const hasFeels = round(w.apparent) != null;
+  const air = round(w.temp);
+  const wind = round(w.wind);
+  const delta = air == null || !hasFeels ? null : air - feels;
+  const min = round(w.min);
+  const max = round(w.max);
+  const swing = min != null && max != null && max - min >= 10 ? max - min : null;
+  return { feels, hasFeels, air, delta, wind, range: dressBandRange(w), swing };
+}
+
+/**
+ * 要不要带伞：三态，**必须给结论**。
+ *
+ * 原实现只在「要带伞」时才说话，其余情况整句消失 —— 用户问的是「要不要带伞」，
+ * 沉默既不等于「不用」，也不等于「数据没了」。三态的分界：
+ *   ≥50% 或天气码本身是降水类 → 带伞
+ *   20–49%                      → 备把折叠伞（够不上带伞，又不该当晴天）
+ *   <20%                        → 不用带伞
+ */
+export type UmbrellaVerdict = 'yes' | 'maybe' | 'no';
+
+export function umbrellaVerdict(w: WeatherFacts): UmbrellaVerdict | null {
+  const precip = round(w.precip);
+  const wet = !!meta(w.code)?.wet;
+  if (wet || (precip != null && precip >= 50)) return 'yes';
+  if (precip == null) return null;
+  if (precip >= 20) return 'maybe';
+  return 'no';
+}
+
+/** 今日高低温 + 各自的整点。优先用逐小时序列（与曲线同源），没有就用 daily 的极值。 */
+export interface TodayRange {
+  lo: number;
+  hi: number;
+  /** 最低/最高出现的整点（0–23）；来自 daily 时为 null（只知道数值不知道时刻） */
+  loH: number | null;
+  hiH: number | null;
+  /** 数值来源：hourly = 与曲线同一组数；daily = 只有日极值 */
+  from: 'hourly' | 'daily';
+}
+
+/** 逐小时序列：丢掉非法点、按时刻排序，少于 6 个点当作没有（半个白天的曲线没有形状可言） */
+export function hourlySeries(w: WeatherFacts): WeatherHour[] | null {
+  const raw = w.hourly;
+  if (!Array.isArray(raw)) return null;
+  const seen = new Set<number>();
+  const out: WeatherHour[] = [];
+  for (const p of raw) {
+    if (!p || typeof p.h !== 'number' || typeof p.t !== 'number') continue;
+    if (!Number.isFinite(p.t) || p.h < 0 || p.h > 23 || seen.has(p.h)) continue;
+    seen.add(p.h);
+    out.push({ h: p.h, t: p.t, p: typeof p.p === 'number' && Number.isFinite(p.p) ? p.p : null });
+  }
+  if (out.length < 6) return null;
+  return out.sort((a, b) => a.h - b.h);
+}
+
+export function todayRange(w: WeatherFacts): TodayRange | null {
+  const series = hourlySeries(w);
+  if (series) {
+    let lo = series[0];
+    let hi = series[0];
+    for (const p of series) {
+      if (p.t < lo.t) lo = p;
+      if (p.t > hi.t) hi = p;
+    }
+    return { lo: Math.round(lo.t), hi: Math.round(hi.t), loH: lo.h, hiH: hi.h, from: 'hourly' };
+  }
+  const min = round(w.min);
+  const max = round(w.max);
+  if (min == null || max == null) return null;
+  return { lo: min, hi: max, loH: null, hiH: null, from: 'daily' };
+}
+
+/** 现在落在今日区间的哪个位置（0=最低，1=最高）；区间退化或当前温度缺失返回 null */
+export function nowPosition(w: WeatherFacts): number | null {
+  const now = round(w.temp);
+  const range = todayRange(w);
+  if (now == null || !range || range.hi <= range.lo) return null;
+  const pos = (now - range.lo) / (range.hi - range.lo);
+  return Math.min(1, Math.max(0, pos));
+}
+
+/* ---------------- 逐小时折线（「今天怎么变」那块） ----------------
+ * 为什么几何要在这里算：CSS 画折线需要每段的**角度**，而角度取决于宽高比 ——
+ * 百分比宽度 + 百分比高度的斜线，在纯 CSS 里算不出角度。这里把容器高度定义为
+ * 「宽度的 aspect 倍」（外层 padding-top 撑开），于是所有角度都只与 aspect 有关、
+ * 与屏幕宽度无关 ⇒ 一次算好，任何宽度都成立，不用测量 DOM。
+ */
+export interface CurvePoint {
+  /** 0–100（相对容器宽度） */
+  x: number;
+  /** 0–100（相对容器高度） */
+  y: number;
+  /** 整点 0–23 */
+  h: number;
+  /** 该点温度（整） */
+  t: number;
+}
+
+export interface CurveSeg {
+  x: number;
+  y: number;
+  /** 段长，单位 = 容器宽度的百分比 */
+  len: number;
+  /** 段角度（度） */
+  angle: number;
+}
+
+/** 折线两端各留 12% 余量：最高点不能贴顶、最低点不能贴底，否则线被裁掉 */
+const CURVE_PAD = 12;
+
+export function curveGeometry(
+  hours: WeatherHour[],
+  aspect = 0.18
+): { points: CurvePoint[]; segs: CurveSeg[] } | null {
+  if (!Array.isArray(hours) || hours.length < 6) return null;
+  const ts = hours.map((p) => p.t);
+  let lo = Math.min(...ts);
+  let hi = Math.max(...ts);
+  if (hi - lo < 2) {
+    // 全天一条直线：把刻度撑开 2°，否则所有点挤在中间一行，看不出「没变化」
+    lo -= 1;
+    hi += 1;
+  }
+  const usable = 100 - CURVE_PAD * 2;
+  const points: CurvePoint[] = hours.map((p) => ({
+    // x 按**真实时钟**取位（24 时 = 100%），不把首末点拉满：
+    // 序列只到 22 时，若强行铺满右端，「0–24 时」的刻度就成了假的
+    x: (p.h / 24) * 100,
+    y: CURVE_PAD + (1 - (p.t - lo) / (hi - lo)) * usable,
+    h: p.h,
+    t: p.t
+  }));
+  const segs: CurveSeg[] = [];
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const a = points[i];
+    const b = points[i + 1];
+    const dx = b.x - a.x;
+    const dy = (b.y - a.y) * aspect;
+    segs.push({
+      x: a.x,
+      y: a.y,
+      len: Math.sqrt(dx * dx + dy * dy),
+      angle: (Math.atan2(dy, dx) * 180) / Math.PI
+    });
+  }
+  return { points, segs };
+}
+
+/**
+ * 穿衣建议的**分档那一句**（不含带伞/温差）。
+ * 拆出来是因为晨报卡把「带伞」放进了天气区（那是「要不要带伞」的答案，不是穿衣结论），
+ * 同一张卡里说两遍就是啰嗦。播报稿仍用完整的 `dressAdvice`。
+ */
+export function dressBandText(w: WeatherFacts, lang: WeatherLang): string {
+  const hit = bandAt(w);
+  if (!hit) return '';
+  return lang === 'en' ? hit.band.en : hit.band.zh;
+}
+
+/**
  * 穿衣建议：体感温度分段 + 两条现实约束（降水带伞、昼夜温差）。
  * 返回空串表示数据不足 —— 调用方整行不渲染，而不是显示「穿衣：多穿点」这种废话。
  */
 export function dressAdvice(w: WeatherFacts, lang: WeatherLang): string {
-  const t = feelsLike(w);
-  if (t == null) return '';
-  const band = DRESS_BANDS.find((b) => t >= b.min) || DRESS_BANDS[DRESS_BANDS.length - 1];
-  const parts = [lang === 'en' ? band.en : band.zh];
+  const band = dressBandText(w, lang);
+  if (!band) return '';
+  const parts = [band];
 
   const precip = round(w.precip);
   const isWet = !!meta(w.code)?.wet;

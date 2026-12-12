@@ -554,33 +554,45 @@
   }
 }
 
-/* 天气行：文字 + 定位授权按钮（H5 浏览器授权，weapp 走 wx.getLocation） */
-.weatherRow {
+/* ============================================================
+ * 天气卡（2026-12-09 改版）
+ * 阅读顺序：城市/现象 → 现在多少度 → 今天怎么变 → 要不要带伞 → 穿衣
+ * 层次只靠**字号 + 留白**：读数 40px，其余 12/11px，中间用 8–10px 间距分段。
+ * 颜色不参与分层（对比度门禁：小字用 secondary 5.02:1 起，不用 tertiary 以下）
+ * ============================================================ */
+.weatherHead {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: $spacing-sm;
 }
 
-/* 天气文字可伸缩：英文文案比中文长，窄屏下要能正常换行，
-   而不是把 flex-shrink:0 的定位按钮挤出容器或自己溢出（2026-12-03 实测 390px 折行） */
-.weatherRow .digestText {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-/* 天气文字是「点开 15 天预报」的入口 —— 命中区抬到 44PX（对比度/命中区门禁实测 23px）。
-   display:flex 让 min-height 真正生效，同时保持文字垂直居中。 */
-.weatherTap {
+.weatherCityRow {
   display: flex;
   align-items: center;
-  min-height: 44PX;
-  cursor: pointer;
+  gap: 6PX;
+  min-width: 0;
+  flex: 1 1 auto;
 }
 
+.weatherCity {
+  font-size: $font-size-sm;
+  font-weight: 600;
+  color: $color-text-primary;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.weatherCond {
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+  white-space: nowrap;
+}
+
+/* 定位入口：2026-11-28 命中区门禁实测只有 25.6px 高 ⇒ 抬到 44PX */
 .locateBtn {
   flex-shrink: 0;
-  // 2026-11-28（命中区门禁）：实测只有 25.6px 高 ⇒ 抬到 44PX
   display: inline-flex;
   align-items: center;
   min-height: 44PX;
@@ -591,26 +603,258 @@
   border-radius: $radius-round;
 }
 
-/* 穿衣建议：图标 + 文字一行（图标只做视觉锚点，档位信息在文字里） */
-.weatherDress {
+/* 读数区整块可点（44PX 命中区），右侧挂「15 天 ›」作为可点的可见线索 */
+.weatherNow {
   display: flex;
-  align-items: center;
-  gap: 4PX;
-  margin-top: $spacing-xs;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: $spacing-sm;
+  min-height: 56PX;
+  padding-top: 2PX;
+  cursor: pointer;
 }
 
-/* 衣服图标：14px 与 11.4px 小字同高，flex-shrink:0 防止被长文案压扁
-   （PNG 由 #7b8798 单色线条栅格化，浅底 3.6:1 / 深底 4.75:1，均过图形 3:1 门槛） */
-.dressIcon {
-  width: 14PX;
-  height: 14PX;
-  flex-shrink: 0;
+.weatherNowLeft {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 
-.weatherDressText {
+.weatherTempRow {
+  display: flex;
+  align-items: flex-start;
+}
+
+/* 现在多少度：全卡最大的一处，一眼先落这里 */
+.weatherTemp {
+  font-size: 40PX;
+  line-height: 40PX;
+  font-weight: 600;
+  color: $color-text-primary;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.5PX;
+}
+
+.weatherUnit {
+  margin: 4PX 0 0 2PX;
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
+.weatherFeels {
   font-size: $font-size-xs;
   color: $color-text-secondary;
   line-height: $line-height-loose;
+}
+
+/* 旧数据（只有 text）兜底：没有大数字可排，就把原句排成首行 */
+.weatherLegacyText {
+  font-size: $font-size-sm;
+  color: $color-text-primary;
+  line-height: $line-height-loose;
+}
+
+.weatherDetailLink {
+  flex-shrink: 0;
+  padding-bottom: 2PX;
+  font-size: $font-size-xs;
+  color: $color-primary-strong;
+}
+
+/* ---------- 今天怎么变 ---------- */
+.trend {
+  margin-top: 10PX;
+}
+
+.trendHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: $spacing-sm;
+}
+
+.trendTitle {
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}
+
+.trendAxisLabel {
+  font-size: 10PX;
+  color: $color-text-tertiary;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 曲线容器：高度 = 宽度 × 0.18（padding-top 撑开）。
+   固定宽高比才能把「百分比坐标」换算成角度 —— 角度只与宽高比有关，
+   所以任何屏宽下曲线形状都一致，不需要测量 DOM（见 weatherView.curveGeometry） */
+.curveBox {
+  position: relative;
+  width: 100%;
+  padding-top: 18%;
+  margin-top: 2PX;
+}
+
+.curveInner {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+}
+
+/* 折线的一段：1.5px 高的小条，从起点旋转到终点。transform-origin 在左端中点 */
+.curveSeg {
+  position: absolute;
+  height: 1.5PX;
+  margin-top: -0.75PX;
+  border-radius: 1PX;
+  background: $color-text-secondary;
+  transform-origin: 0 50%;
+}
+
+.curveDot {
+  position: absolute;
+  width: 3PX;
+  height: 3PX;
+  margin: -1.5PX 0 0 -1.5PX;
+  border-radius: 50%;
+  background: $color-text-secondary;
+}
+
+/* 「你在这里」：当前整点那颗点实心放大 + 品牌色 */
+.curveDotNow {
+  width: 5PX;
+  height: 5PX;
+  margin: -2.5PX 0 0 -2.5PX;
+  background: $color-primary-strong;
+}
+
+.trendFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 2PX;
+}
+
+.trendFootItem {
+  font-size: 10PX;
+  color: $color-text-tertiary;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 无逐小时数据的兜底：今日区间条 + 现在的位置（同样是比较基准，不是孤立数字） */
+.rangeBar {
+  position: relative;
+  height: 26PX;
+  margin-top: 6PX;
+}
+
+.rangeTrack {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 12PX;
+  height: 3PX;
+  border-radius: 2PX;
+  background: rgba(78, 89, 105, 0.18);
+}
+
+.rangeNow {
+  position: absolute;
+  top: 0;
+  margin-left: -1PX;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.rangeNowDot {
+  width: 7PX;
+  height: 7PX;
+  margin-top: 10PX;
+  border-radius: 50%;
+  background: $color-primary-strong;
+}
+
+.rangeNowText {
+  margin-top: 1PX;
+  font-size: 10PX;
+  color: $color-text-secondary;
+  white-space: nowrap;
+}
+
+/* ---------- 要不要带伞 ---------- */
+.umbrellaRow {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  margin-top: 8PX;
+}
+
+.umbrellaPrecip {
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+  font-variant-numeric: tabular-nums;
+}
+
+.umbrellaVerdict {
+  padding: 1PX 8PX;
+  border-radius: $radius-round;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+  background: rgba(78, 89, 105, 0.08);
+}
+
+/* 要带伞才上色 —— 三态里只有它是「需要行动」的 */
+/* 2026-12-12：$color-info #165dff 压在深色卡 rgb(35,43,51) 只有 2.76:1（contrast-render 实测），
+   改用 secondary-strong（浅色 #3560b8 / 深色 --dm-secondary-strong #a8c4ff），两端都过 AA */
+.umbrellaYes {
+  color: $color-secondary-strong;
+  background: rgba(52, 145, 250, 0.12);
+  font-weight: 600;
+}
+
+/* ---------- 穿衣 ---------- */
+.weatherDress {
+  display: flex;
+  align-items: flex-start;
+  gap: 8PX;
+  margin-top: 10PX;
+}
+
+.dressBody {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.dressAdvice {
+  font-size: $font-size-sm;
+  color: $color-text-primary;
+  line-height: $line-height-loose;
+}
+
+.dressLabel {
+  margin-right: 6PX;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}
+
+/* 因果链：小一号、次要色 —— 它是「为什么」，不该比结论更响 */
+.dressChain {
+  margin-top: 1PX;
+  font-size: 10PX;
+  color: $color-text-secondary;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.dressNote {
+  margin-top: 1PX;
+  font-size: 10PX;
+  color: $color-text-secondary;
+  line-height: 1.5;
 }
 
 /* 天气过期提示：说明这是缓存数据，不是实时值。
@@ -1516,7 +1760,9 @@
 
 .dayIcon {
   width: 42rpx;
-  font-size: $font-size-md;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
 }
 
 .dayLabel {

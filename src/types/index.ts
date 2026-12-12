@@ -106,6 +106,10 @@ export interface BriefingIntel {
     apparent?: number | null;
     /** 当前风速 km/h */
     wind?: number | null;
+    /** 今日逐小时温度（本地时刻偶数点 12 条，2026-12-09 加）。
+     *  ⚠️ 可选：旧云函数/旧缓存没有它 ⇒ 晨报卡退回「区间条 + 现在的位置」，不能假设存在。
+     *  形状与 `utils/weatherView.WeatherHour` 一致。 */
+    hourly?: Array<{ h: number; t: number; p: number | null }> | null;
     /** true = 来自兜底缓存而不是刚取到的实时值（本地预览的磁盘缓存等）。
      *  渲染层必须明确标注「可能已过期」—— 把隔夜天气当实时展示属于静默失败。 */
     stale?: boolean;
