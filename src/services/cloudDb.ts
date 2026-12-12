@@ -366,7 +366,7 @@ export async function supportTicketListMine(limit = 10): Promise<MySupportTicket
  * 读当前用户自己的工单回复（2026-12-09）。
  *
  * RLS 判据是 `ticket_owner = auth.uid() AND ticket_owner <> 'anon'`
- * （见 .tools/sql/v22-support-tickets-console.sql），所以这里不需要再传 owner。
+ * （见 .tools/sql/v24-support-tickets-console.sql），所以这里不需要再传 owner。
  * feedback 与 support 两种来源共表，按 source + ticket_id 归并到列表行上。
  * 返回 null 表示读不到（v22 未执行 / 网络），界面必须退回「只看 feedback.reply」。
  */

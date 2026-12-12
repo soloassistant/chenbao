@@ -956,7 +956,7 @@ assert(
  * 行为层另有一份执行级对照（交付物里的 pgsandbox.mjs）：在 WASM Postgres 上跑同一份
  * SQL，断言管理员 / 客服 / 普通用户 / 匿名四种身份的读写边界 31 条。本组管静态形状。
  */
-const V22_REL = '.tools/sql/v22-support-tickets-console.sql';
+const V22_REL = '.tools/sql/v24-support-tickets-console.sql';
 const v22Raw = fs.existsSync(path.join(ROOT, V22_REL)) ? read(V22_REL) : '';
 const v22 = stripSqlComments(v22Raw);
 

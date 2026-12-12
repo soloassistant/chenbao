@@ -1,4 +1,4 @@
--- v22-support-tickets-console.sql —— 客服工单台：工单统一读取 + 回复留存 + 最小权限客服角色（2026-12-09）
+-- v24-support-tickets-console.sql —— 客服工单台：工单统一读取 + 回复留存 + 最小权限客服角色（2026-12-09）
 --
 -- 背景（为什么要这一份）：
 --   客服此前只能进数据库控制台用 service role 手翻 feedback / support_tickets 两张表。
