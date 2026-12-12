@@ -1,0 +1,42 @@
+name: mutation-nightly
+
+# 变异套件的夜间全量（2026-12-06 新增）。
+#
+# 为什么要有它：PR 触发的那次 `verify:mutation` 走的是同一套脚本，但它与 PR 并行、
+# 且失败只重试 2 次 ⇒ 判别力会随锚点漂移慢慢腐化，而**腐化过程完全静默**
+# （用例变成 NOT-CAUGHT 时 CI 不会红，只会在某天真的回退了才暴露）。
+# 夜间作业把整套变异用例固定跑一遍，把「哪些用例已经抓不住了」变成每天可见的事实。
+#
+# 与 checks.yml 的关系：checks.yml 仍保留 PR/push 触发的那一步（快速反馈），
+# 本作业是**兜底**——它跑全量、允许长时间、失败即红（不做重试掩盖）。
+on:
+  schedule:
+    # UTC 03:17（避开整点，减少与其它定时任务撞车）
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: mutation-nightly
+  cancel-in-progress: false
+
+jobs:
+  mutation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # 变异器需要完整历史（它用 git 检查工作树是否干净）
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: 安装依赖
+        run: npm ci
+
+      - name: 变异套件（全量）
+        # 每条用例都要求「基线绿 + 变异后红」；NOT-CAUGHT / MISS-ANCHOR 同样算失败
+        # —— 判别力退化必须在这里变红，而不是等到真实回退那天。
+        run: npm run verify:mutation

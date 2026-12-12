@@ -70,5 +70,69 @@ export default [
     from: '    (g) => !gates.includes(g) || referenced.has(g) || (pathOf(g) && body.includes(pathOf(g)))',
     to: '    (g) => !gates.includes(g) || (pathOf(g) && body.includes(pathOf(g)))',
     cmd: 'node .tools/verify-all.mjs --self-test'
+  },
+  // ── 2026-12-06：豁免表纪律（到期日 / 到期自动红 / 覆盖声明 / 追踪条目）────────
+  // 这四条是「豁免不能再当沉默通道」的机器判据。它们的失效形态都是**静默放行**：
+  // 门禁照跑、照绿，而一条本该被抓住的红门禁继续挂在豁免表里。
+  {
+    // 行为后果：新加的豁免不写到期日也能过 ⇒ 「先欠着」变成「永久欠着」。
+    // 哪条变红：self-test「豁免缺到期日 ⇒ 判红」期望 missingUntil 含 verify:aa。
+    label: '豁免缺到期日的判据失效（新豁免可以不写 until）',
+    file: '.tools/verify-all.mjs',
+    from: 'if (!until || !/^\\d{4}-\\d{2}-\\d{2}$/.test(String(until))) {',
+    to: 'if (false) {',
+    cmd: 'node .tools/verify-all.mjs --self-test'
+  },
+  {
+    // 行为后果：过期豁免不会自动红 ⇒ 债务靠人记得还。
+    // 哪条变红：self-test「豁免已到期 ⇒ 判红」期望 expired 含 verify:exp。
+    label: '豁免到期不再自动判红（过期债务静默继续）',
+    file: '.tools/verify-all.mjs',
+    from: 'if (String(until) < today) expired.push(',
+    to: 'if (false) expired.push(',
+    cmd: 'node .tools/verify-all.mjs --self-test'
+  },
+  {
+    // 行为后果：可以写「由 verify:all 覆盖」这种在 CI 里根本不成立的话术来藏红门禁
+    //          —— 这正是 verify:watchlist-sync 坏了两天没人看见的机制。
+    // 哪条变红：self-test「覆盖声明里的门禁不在 CI ⇒ 判红」期望 unsupported 非空。
+    label: '豁免理由里的空头覆盖声明不再判红（由 verify:all 覆盖可用）',
+    file: '.tools/verify-all.mjs',
+    from: 'if (!referenced.has(m[1])) unsupported.push(',
+    to: 'if (false) unsupported.push(',
+    cmd: 'node .tools/verify-all.mjs --self-test'
+  },
+  {
+    // 行为后果：豁免可以没有追踪条目 ⇒ 欠账没人认领、也没人复核。
+    // 哪条变红：self-test「缺追踪条目 ⇒ 判红」期望 noTracking 含 verify:zz。
+    label: '豁免缺追踪条目不再判红（台账可以漏）',
+    file: '.tools/verify-all.mjs',
+    from: 'if (!line.test(debtDoc)) noTracking.push(',
+    to: 'if (false) noTracking.push(',
+    cmd: 'node .tools/verify-all.mjs --self-test'
+  },
+  {
+    // 行为后果：豁免摘要里不再显示到期日 ⇒ 「欠账到哪天」在输出里消失，
+    //           摘要又变成「有解释但没有期限」，正是豁免表能长期藏红门禁的形状。
+    // 哪条变红：self-test「豁免缺到期日 ⇒ 摘要必须显式标出」期望含「无到期日」。
+    label: '豁免摘要不再显示到期日（缺日期时静默省略）',
+    file: '.tools/verify-all.mjs',
+    from: "    const untilText = until && /^\\d{4}-\\d{2}-\\d{2}$/.test(String(until)) ? String(until) : '无到期日（违规）';",
+    to: "    const untilText = until && /^\\d{4}-\\d{2}-\\d{2}$/.test(String(until)) ? String(until) : '';",
+    cmd: 'node .tools/verify-all.mjs --self-test'
+  },
+  {
+    // 行为后果：运行摘要里不再打印豁免表 ⇒ 「跑了哪些、跳过哪些、为什么」少了第三类跳过，
+    //           日常跑门禁的人看不到自己没跑的东西（用户第 1 步的硬要求）。
+    // 哪条变红：self-test「运行摘要必须真的打印 CI 豁免表（读实现，不靠注释）」。
+    label: '运行摘要不再打印 CI 豁免表（证据范围少一类跳过）',
+    file: '.tools/verify-all.mjs',
+    from: `const exemptLines = formatExemptSummary(CI_EXEMPT);
+if (exemptLines.length) {
+  console.log(\`CI 豁免 \${exemptLines.length} 条（CI 物理上跑不了；在册欠账，到期自动红）:\`);
+  for (const l of exemptLines) console.log('  · ' + l);
+}`,
+    to: `const exemptLines = [];`,
+    cmd: 'node .tools/verify-all.mjs --self-test'
   }
 ];

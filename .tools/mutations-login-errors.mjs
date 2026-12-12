@@ -16,6 +16,16 @@
  */
 export default [
   {
+    // 行为后果：弹窗标题又变回「绑定手机号」⇒ 外部用户以为在给当前账号加联系方式，
+    //           实际会被切到另一个账号（假承诺回归）。
+    // 哪条变红：verify-login-errors 的 G1 断言。
+    label: '绑定手机号标题退回「绑定」（对外部用户又变成假承诺）',
+    file: 'src/store/language.ts',
+    from: "'auth.bindPhoneTitle': '用手机号登录',",
+    to: "'auth.bindPhoneTitle': '绑定手机号',",
+    cmd: 'node .tools/verify-login-errors.mjs'
+  },
+  {
     label: '限流分支被改掉（rate-limited 落回兜底文案 → 用户被告知「网络抖了一下」并连续重试）',
     file: 'src/pages/login/index.tsx',
     from: "    case 'rate-limited':",

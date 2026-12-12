@@ -18,10 +18,13 @@
  */
 export default [
   {
-    label: '塞爆 library 首屏可点（+20）仍判达标',
+    // ★ 2026-12-06 换靶：夹具/演示基线页已退出判定集（见 ⑪）⇒ 改 library（夹具页）的数字
+    //   不再影响判定，这条变异会失去判别力（实测 NOT_CAUGHT）。
+    //   改打真实采集页 inbox：首屏可点 7 → 27，超默认预算 12 且 inbox 没有存量登记 ⇒ 必须判红。
+    label: '塞爆 inbox 首屏可点（7 → 27）仍判达标',
     file: 'docs/ia-target.json',
-    from: '"pages/library/index": { "chars390": 411, "clickables390": 22',
-    to: '"pages/library/index": { "chars390": 411, "clickables390": 42',
+    from: '"pages/inbox/index": { "chars390": 157, "clickables390": 7',
+    to: '"pages/inbox/index": { "chars390": 157, "clickables390": 27',
     cmd: 'node .tools/verify-page-density.mjs'
   },
   {
@@ -71,5 +74,44 @@ export default [
     from: '"current": [\n      "pages/briefing/index",\n      "pages/learn/index",',
     to: '"current": [\n      "pages/briefing/index",\n      "pages/inbox/index",',
     cmd: 'node .tools/verify-page-density.mjs'
+  },
+  {
+    // ⑨ 页间重复检测被改坏：真实采集页之间度量完全相同也不再判红。
+    // 真实事故：已入库采集件里 login ≡ briefing（注入登录态后 /pages/login 被重定向到晨报）
+    // ⇒ 登录页基线是脏的，却没人报出来。这条判据就是堵这个洞的。
+    label: '⑨ 页间重复检测被改坏（真实采集页度量相同不再判红）',
+    file: '.tools/verify-page-density.mjs',
+    from: "    if (group.every((g) => g.source === 'real-capture')) realDup.push(line);",
+    to: "    if (false) realDup.push(line);",
+    cmd: 'node .tools/verify-page-density.mjs --self-test --capture .tools/fixtures/density-capture-390x844.json'
+  },
+  {
+    // ⑩ 覆盖检查不再对「已上线判定目标缺路由」判红。
+    // 旧判据对所有未注册路由的判定目标一律只报告 ⇒ 一个已上线页面若没进覆盖基线会被静默放过。
+    label: '⑩ 覆盖检查不再对已上线判定目标缺路由判红（静默放过）',
+    file: '.tools/verify-page-density.mjs',
+    from: '  for (const r of uncoveredLive) failures.push(',
+    to: '  for (const r of []) failures.push(',
+    cmd: 'node .tools/verify-page-density.mjs --self-test --capture .tools/fixtures/density-capture-390x844.json'
+  },
+  {
+    // 行为后果：夹具/演示基线页又被拉回判定集 ⇒ 26 页里 21 页重新拿「反推数字」当实测比，
+    //           又回到「看上去像实测、其实是自己编的」那个最危险的状态。
+    // 哪条变红：self-test「夹具基线页不参与判定」期望 judged 只含真实采集页。
+    label: '⑪ 夹具基线页又被拉回判定集（反推值当实测比）',
+    file: '.tools/verify-page-density.mjs',
+    from: "      if (src !== 'real-capture') {",
+    to: "      if (false) {",
+    cmd: 'node .tools/verify-page-density.mjs --self-test --capture .tools/fixtures/density-capture-390x844.json'
+  },
+  {
+    // 行为后果：判定页数下限失效 ⇒ 把真实采集页标成 fixture 就能让门禁少判页、不再判红，
+    //           「剔除夹具页」立刻变成一条新的沉默通道。
+    // 哪条变红：self-test「判定页数低于下限 ⇒ 判红」。
+    label: '⑫ 判定页数下限不再判红（标成夹具就能缩小判定集）',
+    file: '.tools/verify-page-density.mjs',
+    from: '  if (judgedCount < floor) {',
+    to: '  if (false) {',
+    cmd: 'node .tools/verify-page-density.mjs --self-test --capture .tools/fixtures/density-capture-390x844.json'
   }
 ];

@@ -237,6 +237,11 @@ const PAPER_EXAM_STUB = `
 export const buildPaperQuestionViews = () => [];
 export const getPaperDurationMin = () => 90;
 export const getPaperStructure = () => null;
+/* 自评区要「按题号取给分点」；桩给空数组 ⇒ 页面走「没有给分点就不自评」那条路。
+   ⚠️ 这个导出必须留着：少了它，esbuild 打桩会直接报
+   「No matching export in "pstub:@/services/paperExam"」，
+   D 组（jsdom 真渲染）整组连页面都构建不出来 ⇒ 断言形同虚设。 */
+export const getPaperMarkPoints = () => [];
 export const gradePaperObjective = () => [];
 export const loadPaperExamSession = () => ({ status: 'missing' });
 export const resolvePaperTiming = () => ({ startedAt: Date.now(), left: 5400, phase: 'exam' });

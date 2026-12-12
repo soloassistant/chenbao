@@ -199,8 +199,10 @@ async function loginInputValues() {
       await shot(`02-after-login-a${attempt}.png`);
 
       const h = await hash();
-      // 邮箱登录成功后会强弹「绑定手机号」，hash 仍停在 login 页；不能只看 hash
-      const bindNow = await findText('绑定手机号', false);
+      // 邮箱登录成功后会强弹手机号弹窗，hash 仍停在 login 页；不能只看 hash。
+      // 2026-12-06：弹窗标题已从「绑定手机号」改为如实说明的「用手机号登录」（实现是登录另一个账号），
+      // 这里跟着改；保留旧文案作兜底，探针在两种文案下都能识别弹窗。
+      const bindNow = (await findText('用手机号登录', false)) || (await findText('绑定手机号', false));
       const bindPhonePresent = !!(bindNow && !bindNow.__err);
       RESULTS.login['bindPhone_a' + attempt] = bindPhonePresent;
       if (String(h || '').includes('briefing') || bindPhonePresent) { loggedIn = true; RESULTS.login.otpAttempts = attempt; }
@@ -218,7 +220,7 @@ async function loginInputValues() {
     //    a) 发送失败 → 稍后再说 → 点它跳过（原假设，已过时）
     //    b) 发送成功 → 显示「验证码已发送」+ 重发倒计时 → 没有跳过入口，
     //       只能等外部把真机收到的短信码写进 OTP 文件（BIND_SMS_REQUESTED）。
-    const bindHit = (await findText('稍后再说', false)) || (await findText('绑定手机', false));
+    const bindHit = (await findText('稍后再说', false)) || (await findText('用手机号登录', false)) || (await findText('绑定手机', false));
     RESULTS.login.bindModal = !!(bindHit && !bindHit.__err);
     log('bind modal present', RESULTS.login.bindModal);
     if (RESULTS.login.bindModal) {

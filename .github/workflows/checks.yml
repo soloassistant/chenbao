@@ -468,11 +468,93 @@ jobs:
         # 直接进 CI 静态段；配套变异用例在 verify:mutation 里证明它能抓到回归。
         run: npm run verify:paper-structures
 
+      - name: 真题双源核验门禁（四态判定 / 行为级断言 / 变异打靶）
+        # 站内真题正文的准入线是**双源**：两个互相独立的来源在题号与题干开头上一致
+        # 才算已核验；单源 / 分歧 / 未取得都必须显式记录。
+        # 判定逻辑只有一份（src/data/paperDualSource.ts），本门禁 esbuild 打包后
+        # **直接调用**它并用构造输入断言行为（不复刻一份判定逻辑）。
+        # 零网络、零 python ⇒ 直接进 CI 静态段。
+        run: npm run verify:paper-dual-source
+
+      - name: 主观题自评门禁（给分点求和 / 不自评守卫 / 数据一致性）
+        # 解答题是过程分，我们**不自动判**（自动判必然误判），只做「参考答案 + 自评勾分」。
+        # 这条门禁守求和逻辑与守卫：给分点分值合计与题面标称分值对不上时**不许**给
+        # 自评分数（宁可不给分，也不给一个看起来确定的错分数）。
+        # 零网络、零 python ⇒ 直接进 CI 静态段。
+        run: npm run verify:paper-self-assess
+
+      - name: 真题双源来源登记门禁（两个 host / 字节不同 / 镜像不算双源）
+        # src/data/paperSourcePairs.json 是「哪道题的真题能从哪两个**独立**站点取到」的登记。
+        # 写坏的症状很安静：入库流水线会去下载一个 403 的链接，或把**同一份文件的两个镜像**
+        # 当成双源（那不叫核验，叫左手打右手）。
+        # 这条门禁**零网络**：只守登记自身不自相矛盾（外网那半由 fetch-paper-sources.mjs 跑）。
+        run: npm run verify:paper-source-pairs
+
+      - name: CAIE 双源客观题入库门禁（抽取行为 / 题号齐全 / 答案在选项里 / 索引可达）
+        # 站内真题正文的第一条入库链路：两个 host 的 PDF 文本层 → 抽取 → 双源核验 → 写进
+        # src/data/paperStructures.json。写坏的症状很安静：题干里的大写字母被当成选项、
+        # 卷首常量表被当成题号、答案不在选项里、qpUrl 不在索引里（写进去了也查不到）。
+        # 零网络、零 python ⇒ 直接进 CI 静态段（抽取器本身在 .tools/lib/caie-mc-extract.mjs）。
+        run: npm run verify:caie-import
+
+      - name: 真题入库复现门禁（仓库里的题面 == 重新抽取的那份；离线层）
+        # 仓库里的题面是从 PDF 文本层抽出来的。源站换文件、抽取器改逻辑、卷面改版，
+        # 都会让它**悄悄过期** —— 症状是「站内做的题和卷子对不上」，而所有静态门禁都还是绿的。
+        # 判定逻辑只有一份（.tools/lib/paper-import-check.mjs，纯函数），本门禁直接调用它、
+        # 用构造输入断言行为；「图见原卷第 N 页」这类入库时追加的内容必须被归一化掉。
+        # **零网络、零 python** ⇒ 进 CI 静态段；联网那一层（抓源站 → 重抽 → 比对）
+        # 在 .github/workflows/paper-import.yml 里单独跑。
+        run: npm run verify:paper-import
+
+      - name: 真题自托管副本抓取（只从白名单来源取 + 逐份核 sha256）
+        # 「站内提供下载」的前提：文件得由我们自己托管（实测两个源站都不给浏览器跨域读，
+        # papacambridge 还对浏览器式请求直接 403 ⇒ 前端直连下不到）。
+        # 本步骤**要外网**：从 src/data/paperSourcePairs.json 的自托管白名单里取副本，
+        # 逐份核 sha256（对不上就不写、整轮作废）。白名单默认不许可 ⇒ fail-closed。
+        # 失败（源站挂、哈希变了、没网络）⇒ 本 job 红（fail-closed，不允许「没跑也绿」）。
+        run: npm run fetch:paper-assets
+
+      - name: 考试局官方原件抓取（官方站原件 / 逐份核 sha256 / 白名单与体积上限 fail-closed）
+        # 真题库的自托管语料有**两种来源**，两者都必须落到 dist/papers：
+        #   ① 考试局**官方原件**（paperBuiltin.json 登记的 96 份）—— 权威、授权链最短；
+        #   ② 许可镜像站的重排版（fetch:paper-assets 那一步）。
+        # 只抓 ② 时，「站内阅读/下载」会指向不存在的文件（404），而静态门禁全绿
+        # （落盘那组断言按设计 SKIP）⇒ 「没跑也绿」。
+        # 本步骤**要外网**：逐份下载并核 sha256（对不上就不写、整轮作废）；
+        # 失败（源站挂、哈希变了、没网络）⇒ 本 job 红（fail-closed）。
+        run: npm run fetch:paper-builtin
+
+      - name: 真题自托管副本门禁（副本优先寻址 / 映射表与登记一致 / 白名单 fail-closed）
+        # 守「下载到底走不走本站副本」：客户端若直连源站，CAIE 就又下载不了；
+        # 映射表少一条 / path 漂移 / 哈希对不上，都会变成「点了没反应」。
+        # 零网络（只读本地文件与 dist/papers）⇒ 可直接进 CI 静态段。
+        run: npm run verify:paper-assets
+
+      - name: 图书库官方原件抓取（考试局原件 / 逐份核 sha256 / 白名单与体积上限 fail-closed）
+        # 图书库 = 教材性质资料（大纲 / 大纲更新 / 等级描述 / 考官报告 / 教学说明 / 通知），
+        # 只收考试局官方 host 的原件；第三方转存站一律不许（授权口径不同）。
+        # 本步骤**要外网**：逐份下载并核 sha256（对不上就不写、整轮作废）；
+        # 失败（源站挂、哈希变了、没网络）⇒ 本 job 红（fail-closed）。
+        run: npm run fetch:library-assets
+
+      - name: 图书库门禁（角色闭集 / 体积上限 / 登记与副本一致 / 副本优先寻址）
+        # 守三道闸：只许官方 host（白名单）、只许闭集内的资料角色（试卷/评分标准不许混进来）、
+        # 单份与总体积都有上限（站点会被撑爆）。零网络（只读本地文件与 dist/library）。
+        run: npm run verify:resource-library
+
       - name: 真题站内作答与 AI 批改 行为门禁（解析 / 组卷 / 判分 / 越权拦截）
         # esbuild 打包 src/services/paperExam.ts + paperAiGrading.ts 并**真的跑**一遍：
         # 答题解析、得分汇总、AI 批改的分数与评分标准是否对得上、AI 返回不可用时的降级。
         # 模型调用被桩掉 ⇒ 零网络、零额度；桩里的假结果与真实结果不一致时门禁必须红。
         run: npm run verify:paper-exam
+
+      - name: 真题「应用内阅读 / 下载 / 离线缓存」门禁（失败原因 / 缓存状态 / 两端接线）
+        # 这条功能的失败模式全是安静的：源站不给跨域读（CAIE 实测无 ACAO 头）会被当成
+        # 「网络问题」反复重试；下载失败却写成「已缓存」；拿到错误页也当卷子缓存。
+        # 门禁用 fetch / IndexedDB 替身把失败与成功路径各走一遍，断言**失败原因**与
+        # **缓存状态**都如实；再守两端接线（H5 挂 iframe / 小程序 openDocument）与文案键齐全。
+        # 零网络、零浏览器 ⇒ 可直接进 CI 静态段；配套 9 条变异用例证明它有判别力。
+        run: npm run verify:paper-reader
 
       - name: 键盘快捷键门禁（真值表 + 表自洽 + 接线）
         # 快捷键的缺陷不报错、不崩溃，只是「按了没反应」或「按了干别的事」：
@@ -677,6 +759,20 @@ jobs:
         # 全网搜索失败≠空态、意见反馈不谎报成功、天气城市先校验后落库、突发横幅不冒充推送。
         # 其中 I 组是**运行时**断言（esbuild 编译 src/utils/burst.ts 后真调 pickBurst）。
         run: npm run verify:interaction
+
+      - name: 专项行为回归门禁（6 条）
+        # 2026-12-06：这 6 条原先登记在 CI_EXEMPT 里，理由是「由 verify:all 覆盖」——
+        # 而 CI 从不跑 verify:all ⇒ 它们在 CI 里同样是 0 次执行（沉默通道）。
+        # 实测 6 条全是本地毫秒级纯静态 / esbuild 门禁（account 0.5s / sync-delete 0.7s /
+        # calendar-edit 0.4s / local-write 0.5s / account-purge 0.1s / content-safety 0.4s）
+        # ⇒ 接进 CI 的成本可忽略，豁免理由不成立。已接进并从豁免表移除。
+        run: |
+          npm run verify:account
+          npm run verify:sync-delete
+          npm run verify:calendar-edit
+          npm run verify:local-write
+          npm run verify:account-purge
+          npm run verify:content-safety
 
       - name: 首屏密度门禁（G-density）
         # 读仓库根 docs/ia-target.json 判定首屏字数 / 可点数与登记例外，
@@ -944,6 +1040,55 @@ jobs:
             exit 0
           fi
           exit "$code"
+      - name: 其余浏览器门禁（布局 / 视觉巡检 / 头像压缩 / 快捷键 / 落地页）
+        # 2026-12-07：这 5 条此前以「CI 不跑浏览器门禁」为由登记豁免 —— 该理由不成立：
+        #   本 job 已经在跑 contrast-render / layout-pages / touch-target / overlap / inputs /
+        #   theme-dark（verify-routes），且本 job 已构建 dist。
+        # 本机三次实测（同一批门禁，不同轮次）：合计 235.7s / 246.1s / 289.4s ⇒ **约 4–4.8 分钟**。
+        #   （单轮拆分：layout 93.6~96.5s / visual 114.0~119.6s / compress 2.4~2.8s /
+        #    hotkeys-live 17.5~18.0s / site-live 8.2~9.2s。）成本可接受。
+        # ⚠️ 必须写成字面量 `npm run verify:xxx`：verify-all 的 --parity 用
+        #   /npm run ((?:verify|audit|test):[\w-]+)/ 提取 CI 里跑了哪些门禁，
+        #   写成 `for g in …; npm run "$g"` 会被判成「没接进 CI」⇒ parity 直接红。
+        # 退出码约定**不统一**（逐条读过实现）：
+        #   hotkeys-live / site-live：0 全绿 / 1 断言失败 / 2 harness 出错（含缺 Chrome）
+        #   layout / visual：只有 0 与 1；**缺 Chrome 时 exit 0 并打 SKIP** ⇒ 退出码查不出来，
+        #     所以下面按**输出里的 "SKIP verify:xxx"** 额外判红（fail-closed），
+        #     不只靠前面那步「确认 Chrome 可用」兜底
+        #   compress：process.exit(code) 透传子进程退出码
+        # ⇒ 这里 2 按 SKIP 处理，其余非 0 一律判红（fail-closed）。
+        run: |
+          set +e
+          npm run verify:layout        > /tmp/g_layout.log  2>&1; c_layout=$?
+          npm run verify:visual       > /tmp/g_visual.log  2>&1; c_visual=$?
+          npm run verify:compress     > /tmp/g_compress.log 2>&1; c_compress=$?
+          npm run verify:hotkeys-live > /tmp/g_hotkeys.log 2>&1; c_hotkeys=$?
+          npm run verify:site-live    > /tmp/g_site.log    2>&1; c_site=$?
+          set -e
+          fail=0
+          for pair in "verify:layout=$c_layout" "verify:visual=$c_visual" \
+                      "verify:compress=$c_compress" "verify:hotkeys-live=$c_hotkeys" \
+                      "verify:site-live=$c_site"; do
+            g="${pair%%=*}"; code="${pair##*=}"
+            if [ "$code" -eq 2 ]; then
+              echo "::warning::$g harness 出错（exit=2），按 SKIP 处理"
+            elif [ "$code" -ne 0 ]; then
+              echo "::error::$g 判红（exit=$code）"
+              fail=1
+            fi
+          done
+          # layout / visual 缺 Chrome 时会 exit 0 并打印 SKIP ⇒「没跑也绿」必须显式判红
+          for g in layout visual; do
+            if grep -q "SKIP verify:$g" "/tmp/g_$g.log"; then
+              echo "::error::verify:$g 打印 SKIP（环境不足，没跑却会被记成通过）"
+              fail=1
+            fi
+          done
+          for f in /tmp/g_layout.log /tmp/g_visual.log /tmp/g_compress.log /tmp/g_hotkeys.log /tmp/g_site.log; do
+            echo "----- $f -----"
+            tail -n 15 "$f" || true
+          done
+          exit "$fail"
 
       - name: 旅行规划页门禁（真浏览器）
         # 上面这个 job 已经构建了 H5 产物且 runner 有 Chrome —— 正好用来跑旅行页的

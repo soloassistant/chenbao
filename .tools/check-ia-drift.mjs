@@ -9,10 +9,17 @@
  * 约定：发现不一致只报告并 exit 1，绝不自动覆盖镜像；没有提供镜像路径时 SKIP（不阻塞 CI）。
  */
 import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const repoPath = 'docs/ia-target.json';
-const coveragePath = 'docs/ia-coverage.json';
-const appConfigPath = 'src/app.config.ts';
+// 2026-12-06：默认路径由**脚本自身位置**推导，不依赖 cwd。
+// 旧版用相对路径（'docs/ia-coverage.json'）⇒ 在错误 cwd 下跑会报
+// 「DRIFT(覆盖): 覆盖基线不存在」—— 看起来像真源坏了，实际只是 cwd 不对。
+// 误导性报错比没有报错更糟：它会把排查方向引到「真源被删了」上。
+const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const repoPath = path.join(HERE, 'docs', 'ia-target.json');
+const coveragePath = path.join(HERE, 'docs', 'ia-coverage.json');
+const appConfigPath = path.join(HERE, 'src', 'app.config.ts');
 const mirrorPath = process.env.IA_MIRROR || process.argv[2] || '';
 
 // ── 覆盖口径（31 路由）：与 app.config.ts 实际注册集合比对，独立于 26 页判定真源 ──
