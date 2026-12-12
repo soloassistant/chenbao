@@ -420,7 +420,7 @@ function mkLayout(pages) {
       '4 6 8 10'
     ]
   ]);
-  const { blocks, problems } = locateQuestionBlocks(layout, [3], { validNos: [1, 2, 3] });
+  const { blocks, problems } = locateQuestionBlocks(layout, [3], { validNos: [1, 2, 3, 4] });
   const b3 = blocks.find((b) => b.no === 3);
   ok(
     problems.length === 0 && !!b3 && /Z is a compound/.test(b3.startLine),
