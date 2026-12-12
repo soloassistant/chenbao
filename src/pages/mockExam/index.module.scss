@@ -1,0 +1,69 @@
+@use '@/styles/variables.scss' as *;
+
+/* pages/mockExam 组卷页（2026-12-09）
+   题库三页的公共样式仍走 questionBank/shared.module.scss；这里只放组卷页独有的块。
+   为什么单独一份：组卷页是「选范围 → 选题量 → 开考」的表单，和题库列表/答题卡的版式不同，
+   塞进共享文件会让三个页面互相牵连。 */
+
+.intro {
+  display: block;
+  margin-bottom: $spacing-sm;
+  font-size: $font-size-sm;
+  line-height: $line-height-normal;
+  color: $color-text-secondary;
+}
+
+.paperName {
+  display: block;
+  margin-bottom: $spacing-sm;
+  font-size: $font-size-sm;
+  color: $color-text-tertiary;
+}
+
+/* 组卷卡：与题库的 .card 视觉一致，但**不可点**（题库的 .card 带 cursor:pointer，
+   放在这里会让用户以为整块能点开）。 */
+.card {
+  margin-bottom: $spacing-md;
+  padding: $spacing-md;
+  background: $color-bg-card;
+  border: 1rpx solid $color-card-border;
+  border-radius: $radius-lg;
+}
+
+.cardTitle {
+  display: block;
+  margin-bottom: $spacing-sm;
+  font-size: $font-size-md;
+  font-weight: $font-weight-medium;
+  color: $color-text-primary;
+}
+
+.fieldLabel {
+  display: block;
+  margin: $spacing-xs 0 6rpx;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+/* 题量档：装不下的档位置灰且不可点（原因由下方 stateDesc 说明，不做「点了才知道」） */
+.chipDisabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+/* 「N 题 · M 分钟 · 及格 x/y 分」：这是开考前用户唯一需要确认的卷面口径 */
+.planLine {
+  display: block;
+  margin: $spacing-sm 0 0;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-medium;
+  color: $color-text-primary;
+}
+
+.warn {
+  display: block;
+  margin-top: $spacing-xs;
+  font-size: $font-size-sm;
+  line-height: $line-height-normal;
+  color: $color-error-strong;
+}

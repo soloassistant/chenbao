@@ -1,11 +1,11 @@
 {
   "_meta": {
     "role": "覆盖基线 —— 与判定基线分开存（docs/ia-target.json 是 26 页判定口径）",
-    "source": "src/app.config.ts（31 个实际注册路由）",
-    "why": "判定只对「有可见首屏」的 26 页做；覆盖/漂移检测必须看全部 31 路由，否则删路由、把壳换成实现、新增未登记路由都不会被发现。",
+    "source": "src/app.config.ts（32 个实际注册路由）",
+    "why": "判定只对「有可见首屏」的目标页做；覆盖/漂移检测必须看全部 32 路由，否则删路由、把壳换成实现、新增未登记路由都不会被发现。",
     "generatedAt": "2026-12-06"
   },
-  "routeCount": 31,
+  "routeCount": 32,
   "routes": [
     "pages/login/index",
     "pages/briefing/index",
@@ -37,7 +37,8 @@
     "pages/mockExamResult/index",
     "pages/trade/index",
     "pages/sport/index",
-    "pages/notify/index"
+    "pages/notify/index",
+    "pages/bookLibrary/index"
   ],
   "nonTarget": [
     {
@@ -69,6 +70,11 @@
       "route": "pages/learnPlacement/index",
       "kind": "notInFlowMap",
       "why": "分级测试页不在 flowMap 的 11 页导航基线内，且没有稳定首屏，按非目标登记。"
+    },
+    {
+      "route": "pages/bookLibrary/index",
+      "kind": "notInFlowMap",
+      "why": "图书库接入预留（2026-12-09）：入口开关默认关闭，书目数据尚未接入，无 flowMap 节点与首屏基线；接入后转为判定目标并真实采集。"
     }
   ]
 }

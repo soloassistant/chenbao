@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 292 96" width="292" height="96" role="img" aria-label="晨报：标记与字标锁定版">
+  <rect width="96" height="96" rx="28" fill="#C7371A"/>
+  <g fill="#FFFFFF">
+    <path d="M27 54a21 21 0 0 1 42 0z"/>
+    <rect x="10" y="54" width="76" height="9"/>
+    <rect x="21" y="71" width="34" height="6" rx="3"/>
+    <rect x="21" y="81" width="22" height="6" rx="3"/>
+    <rect x="45" y="17" width="6" height="12" rx="3"/>
+    <rect x="23.5" y="23" width="6" height="12" rx="3" transform="rotate(-45 26.5 29)"/>
+    <rect x="66.5" y="23" width="6" height="12" rx="3" transform="rotate(45 69.5 29)"/>
+  </g>
+  <g stroke="#1D2129" stroke-width="5" stroke-linecap="butt" fill="none">
+    <path d="M136 20.5h26"/>
+    <path d="M136 27.5h26"/>
+    <path d="M136 34.5h26"/>
+    <path d="M138.5 18v19"/>
+    <path d="M159.5 18v19"/>
+    <path d="M122 44.5h50"/>
+    <path d="M124.5 44.5v33.5"/>
+    <path d="M136 53.5h40"/>
+    <path d="M136 61.5h24"/>
+    <path d="M154.5 64v8l8-4"/>
+    <path d="M156 70l-9 9"/>
+    <path d="M160 72l19 5"/>
+    <path d="M196 26.5h17"/>
+    <path d="M204.5 18v38"/>
+    <path d="M196 58l17-8"/>
+    <path d="M218.5 24.5h32"/>
+    <path d="M247.5 24.5v13"/>
+    <path d="M221 24.5v16"/>
+    <path d="M224 48.5h27"/>
+    <path d="M246 50.5l-18 19"/>
+    <path d="M234 62l20 10"/>
+  </g>
+</svg>

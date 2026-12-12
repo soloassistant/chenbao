@@ -557,6 +557,9 @@
 /* 窗口尾部「载入更多」：键盘/读屏的分段入口 */
 .loadMore {
   display: block;
+  /* 2026-12-08 视觉走查（P0）：Taro Button 默认 width:100% + 左右 margin
+     ⇒ 右缘 407px，390 视口整页横向溢出 17px。按块级 auto 宽填满「可用宽度」。 */
+  width: auto;
   margin: 0 $page-padding $spacing-md;
   padding: 0 $spacing-lg;
   height: $button-height-md;

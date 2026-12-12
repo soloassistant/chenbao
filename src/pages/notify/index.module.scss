@@ -138,6 +138,40 @@
   color: $color-text-tertiary;
 }
 
+/* 2026-12-09：条目可点（打开对应内容）——给可点态加指针与按下反馈，
+   右侧补一个「›」，让「点开看看」有看得见的去向；无去向的条目不加箭头。 */
+.rowActionable {
+  cursor: pointer;
+
+  &:active {
+    background: $color-bg-hover;
+  }
+}
+
+/* 时间 + 合并计数（×N）纵向排，避免和右侧箭头挤在一行 */
+.rowSide {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4rpx;
+}
+
+.rowMerged {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  opacity: 0.8;
+}
+
+.rowChevron {
+  flex: 0 0 auto;
+  align-self: center;
+  margin-left: 4rpx;
+  font-size: $font-size-md;
+  line-height: 1;
+  color: $color-text-tertiary;
+}
+
 .emptyBox {
   display: flex;
   flex-direction: column;

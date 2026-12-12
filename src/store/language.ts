@@ -350,6 +350,25 @@ const zh = {
   'mock.loadFailed': '题库读取失败',
   'mock.noQuestions': '本地题库里没有落在该考范围内的题目',
   'mock.cannotStart': '无法开始模拟考试',
+  /* 组卷页（2026-12-09 旅程审计 P1-3）：开考之前先选范围与题量，题不够在开考前拦住 */
+  'mock.setupIntro': '先组卷：选考试范围与题量，题量不够会在开考前拦住，不会先开一场 1 道题的考试。',
+  'mock.setupFrom': '卷面：{name}',
+  'mock.setupScope': '考试范围',
+  'mock.setupSystem': '体系',
+  'mock.setupSubject': '学科',
+  'mock.setupTags': '考点',
+  'mock.setupPaperScope': '本卷考点（{n} 题）',
+  'mock.setupSubjectScope': '整科范围（{n} 题）',
+  'mock.setupCount': '题量',
+  'mock.setupCountUnit': '{n} 题',
+  'mock.setupCountHint': '该范围可用 {n} 题',
+  'mock.setupPlan': '{n} 题 · {min} 分钟 · 及格 {pass}/{total} 分',
+  'mock.setupStart': '开始考试',
+  'mock.setupShortage': '该范围只有 {n} 题，不够 {want} 题：换个范围，或让 AI 按这个范围出一套。',
+  'mock.setupEmptyTitle': '本地题库是空的',
+  'mock.setupEmptyDesc': '先去题库载入内置示例题或导入自己的题目，回来就能组卷。',
+  'mock.setupToBank': '去题库',
+  'mock.setupGen': 'AI 按该范围出一套',
   'mock.paperHint': '这是历年真题原卷。站内只负责计时，卷面在 PDF 里作答。',
   'mock.paperOpen': '打开原卷（PDF）',
   'mock.paperAnswer': '查看评分标准',
@@ -898,12 +917,20 @@ const zh = {
   'briefing.weatherDetailHint': '点天气看 15 天预报',
   'briefing.weatherSource': '数据来源 Open-Meteo（境外服务），城市名与目的地坐标会发给它',
   'briefing.weatherEmpty': '详情暂不可用，请稍后再试',
-  // 天气卡的三层读数（2026-12-09）：现在多少度 / 今天怎么变 / 要不要带伞
+  // 天气卡读数（2026-12-09 三层 → 2026-12-10 首屏四项 + 折叠第二层）
   'briefing.weatherNow': '现在',
   'briefing.weatherFeels': '体感',
   'briefing.weatherAir': '气温',
   'briefing.weatherWind': '风',
   'briefing.weatherTrend': '今天怎么变',
+  // 体感与气温的差：差值比「体感 2°」单独一个数可核对（风冷/湿度大都能解释）
+  'briefing.weatherFeelsColder': '比气温低 {n}°',
+  'briefing.weatherFeelsWarmer': '比气温高 {n}°',
+  // 第二层入口：走势 + 穿衣依据默认收起
+  'briefing.weatherFoldTitle': '今日走势与穿衣依据',
+  'briefing.weatherFoldShow': '展开',
+  'briefing.weatherFoldHide': '收起',
+  'briefing.weatherDressWhy': '穿衣依据：',
   'briefing.weatherLow': '最低',
   'briefing.weatherHigh': '最高',
   'briefing.weatherPrecip': '降水',
@@ -1401,8 +1428,10 @@ const zh = {
   'ledger.delete': '删除',
   'ledger.catDuplicate': '同名分类已存在',
   'ledger.catInUse': '该分类下已有账目，不能删除',
-  'ledger.overDaily': '今日支出已超日预算（¥{amount}）',
-  'ledger.overMonthly': '本月支出已超月预算（¥{amount}）',
+  /* 金额一律由 formatMoney 渲染（自带 ¥ 与千分位）——这里不能再写 ¥，
+     否则出现「¥¥12.34」（2026-12-09 旅程审计 P3-1）。 */
+  'ledger.overDaily': '今日支出已超日预算（{amount}）',
+  'ledger.overMonthly': '本月支出已超月预算（{amount}）',
   /* 2026-11-27：记账导入；2026-12-10 去掉「数据来源授权」（那条通道对个人不存在） */
   'ledgerImport.title': '导入账单',
   'ledgerImport.intro': '把支付宝 / 微信支付 / 银行导出的账单文件选进来，或直接粘贴内容。文件只在本机解析，不会上传。',
@@ -2370,6 +2399,14 @@ const zh = {
   'notify.reminderDescNow': '{time} 开始 · 就是现在',
   'notify.briefingDesc': '今天 {n} 条日程，点开看看',
   'notify.briefingDescEmpty': '今天没有日程，晨报已更新',
+  /* 点条目要真的打开对应内容（2026-12-09 旅程审计 P2-7）；没有去向时也要说清 */
+  'notify.noTarget': '这条通知没有可打开的页面',
+  'notify.openFailed': '打开失败，请稍后重试',
+  'bookLibrary.title': '图书库',
+  'bookLibrary.desc': '按索书号排列书目，并标出作者、分类与馆藏状态。',
+  'bookLibrary.emptyTitle': '还没有书目',
+  'bookLibrary.emptyHint': '书目与馆藏状态会列在这里。',
+  'bookLibrary.entryHint': '书目与馆藏',
   'sync.key.user-avatar': '头像',
 
   /* ---- 行情与测算（2026-10-28，pages/trade，模拟行情）----

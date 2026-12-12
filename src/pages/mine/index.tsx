@@ -10,7 +10,7 @@ import { brandVars, useThemeStore, useThemeMode, themeModeClass } from '@/store/
 import { useT, useLanguageStore } from '@/store/language';
 import { apiDeleteAccount, apiApplyPlan, apiSubmitFeedback } from '@/services/api';
 import { signOut, resetPasswordForOld, getSession } from '@/services/cloudAuth';
-import { feedbackListMine, kvClear, purgeMyH5Data, closureTicketInsert, supportTicketInsert, type MyFeedbackRow } from '@/services/cloudDb';
+import { feedbackListMine, kvClear, purgeMyH5Data, closureTicketInsert, supportTicketInsert, supportTicketListMine, ticketRepliesMine, type MyFeedbackRow, type MySupportTicketRow, type MyTicketReplyRow } from '@/services/cloudDb';
 import { TERMS_TEXT, PRIVACY_TEXT, AI_SERVICES_TEXT } from '@/data/legal';
 // 「最近登录」取数层 + 本地双语字典（2026-11-29 新增）。
 // ⚠️ 文案**不走** src/store/language.ts —— 那个文件正被另一条会话占用（并行改动），
@@ -32,6 +32,8 @@ import { pressableProps } from '@/utils/a11y';
 import { guardUserText } from '@/utils/userTextGuard';
 import { AVATAR_CLOUD_PREFIX, deleteAvatar, resolveAvatarUrl, uploadAvatar } from '@/services/cloudStorage';
 import { SXM_ENTRY_URL } from '@/config/partners';
+// 图书库接入预留（2026-12-09）：入口是否渲染由开关决定，默认关闭（线上看不到）。
+import { BOOK_LIBRARY_ENTRY_ENABLED, BOOK_LIBRARY_ROUTE } from '@/config/bookLibrary';
 import { fromNow, dayKey } from '@/utils/date';
 import { getActivityLogs } from '@/utils/activityLog';
 import type { ActivityLogItem } from '@/utils/activityLog';
@@ -112,17 +114,25 @@ const readTicketHistory = (): TicketHistoryItem[] => {
 };
 const ticketDeletedAtLabel = (at: string) =>
   at && !Number.isNaN(new Date(at).getTime()) ? new Date(at).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }) : '';
-interface CloseOutcome { no: string; ok: boolean; }
+interface TicketOutcome {
+  no: string;
+  /** 完成页是否允许展示单号：只有「插入成功 **且** 回读核到这一行」才为 true */
+  ok: boolean;
+}
+interface CloseOutcome extends TicketOutcome {
+  /** 云端是否真的清干净了（purge=ok 且 kvClear 有结果）；false 时完成页必须如实说未清完 */
+  cleared: boolean;
+}
 
 /**
  * 注销时自动提单（2026-11-05）。
  * ⚠️ 顺序铁律：必须在 `signOut()` 之前调用 —— 工单写入依赖当前 `auth.uid()`，
  *    会话销毁后插入必失败；也不能把「用户重新登录再补提」当成默认路径。
- * 返回 ok=false 时**不许**吞掉：完成页据此显示「工单未提交成功」，
+ * 单号由调用方**在 purge 之前**生成并交给 purge 排除（v23），两处必须是同一个号，
+ * 否则排除的不是这张单。返回 ok=false 时**不许**吞掉：完成页据此显示「工单未提交成功」，
  * 失败不阻断注销本身（数据该清的照清，登出照做）。
  */
-const autoClosureTicket = async (): Promise<CloseOutcome> => {
-  const no = makeTicketNo();
+const autoClosureTicket = async (no: string): Promise<TicketOutcome> => {
   try {
     // 注销回执只写 ticket_no / request_type；owner_id、created_at 由表默认值填。
     // 不传 userRef / note / contact —— 工单不是客服对话，不携带正文或 PII。
@@ -201,6 +211,8 @@ function MinePage() {
   const [tkHistory, setTkHistory] = useState<TicketHistoryItem[]>([]);
   /** H5 注销完成页（含自动提单结果）；null = 未注销 */
   const [closeDone, setCloseDone] = useState<CloseOutcome | null>(null);
+  /** 注销流程重入锁（useRef 而非 state：同一 tick 内连按两次，state 还没重渲染就已经进了第二轮） */
+  const deleteBusyRef = useRef(false);
   // v2.2（2026-10-24）：续费提醒
   // 额度 / 功能记账 / 连续阅读已移入「会员中心」—— 同类信息只在一个地方出现
   const [remindOn, setRemindOn] = useState(true);
@@ -773,6 +785,11 @@ function MinePage() {
       Taro.showToast({ title: t('mine.deleteInputMismatch'), icon: 'none' });
       return;
     }
+    // 重入锁（2026-12-09）：确认弹窗能挡双击，挡不住回车连按 / 弹窗刚关又点一次。
+    // 两轮并发注销时，后一轮的 purge 会把前一轮刚落库的回执一起删掉 —— 单号又对不上。
+    // 锁只在本次页面会话内，跨标签仍需服务端排除（v23 的 p_keep_ticket）兜底。
+    if (deleteBusyRef.current) return;
+    deleteBusyRef.current = true;
     setDeleteOpen(false);
     // 删除后的收尾：H5 带自动提单结果 → 完成页；weapp 沿用 toast + 回首页
     const finishDelete = (close?: CloseOutcome) => {
@@ -828,23 +845,31 @@ function MinePage() {
       // anon 发出，属灰度态（完成页走工单补删）；'denied-authenticated' = 带有效会话
       // 仍被拒，说明 authenticated 的 EXECUTE 被改坏，**所有用户都清不掉数据** ——
       // 必须走 console.error，绝不能和灰度态一起静默。
-      // 顺序铁律（2026-12-09 改）：先 await 清云端 8 表 → 清 kv → 提单 → 登出。
-      // 旧写法是 void purge，purge 与 autoClosureTicket 存在竞态：工单可能刚插就被
-      // purge 删掉，且无法从界面复现。现在必须等 purge 有结果再提单。
+      // 顺序铁律（2026-12-09 定稿）：先 await 清云端 8 表 → 清 kv → 提单 → 登出。
+      // 旧写法是 void purge，purge 与 autoClosureTicket 存在竞态：工单刚插就被 purge
+      // 删掉（purge 自己会清 support_tickets），而完成页照旧显示单号。
+      // 现在两道闸：① 必须等 purge 返回再提单；② 单号提前生成并随 purge 下发，
+      // 服务端清 support_tickets 时排除它（v23 的 p_keep_ticket）—— 就算这次请求在
+      // 客户端超时、服务端还在跑，本轮回执也不在删除范围里。
+      // 为什么不合成「清表 + 提单」一个服务端函数：那样客户端只剩一次调用，
+      // 「清表 / 清 kv / 提单」三个结果就没法分别如实汇报（哪一步失败、要不要提示
+      // 人工核查都失去了依据），与既定口径不符。这里保留四步、逐步 await + 回读。
       void (async () => {
-        const status = await purgeMyH5Data().catch((err) => {
+        // 本轮回执号：**必须在 purge 之前定下来**。purge 拿它做删除排除（v23 的
+        // p_keep_ticket），提单再用同一个号；分两次 makeTicketNo 等于「排除了一张、
+        // 提交了另一张」，排除就白做了。
+        const closureNo = makeTicketNo();
+        const status = await purgeMyH5Data(closureNo).catch((err) => {
           console.error('[MinePage] purgeMyH5Data threw:', err);
           return 'failed' as const;
         });
-        if (status === 'failed' || status === 'no-db' || status === 'denied-authenticated') {
+        // 流程中途不再弹「已自动提交删除工单」的 toast：那一刻工单还没写，
+        // 文案等于替尚未发生的事背书。清没清干净、单有没有落库，统一由完成页
+        // 按 cleared / ok 如实分流（失败不谎报成功）。
+        if (status !== 'ok') {
           console.error(`[MinePage] purgeMyH5Data = ${status} — 云端数据未清偿，需人工核查`);
-          Taro.showToast({ title: t('mine.deleteCloudWarn'), icon: 'none', duration: 4000 });
-        } else if (status === 'not-deployed') {
-          // N5：函数未部署时数据不清，用户此前完全无感知；至少给一次性提示
-          console.error('[MinePage] purgeMyH5Data = not-deployed — 云端数据未清除');
-          Taro.showToast({ title: t('mine.deleteCloudWarn'), icon: 'none', duration: 4000 });
         } else {
-          console.info('[MinePage] purgeMyH5Data =', status);
+          console.info('[MinePage] purgeMyH5Data = ok');
         }
 
         const kvN = await kvClear().catch((err) => {
@@ -860,23 +885,32 @@ function MinePage() {
 
         // 2026-11-05：注销即自动提单 —— 顺序 = 清云端 → 清同步键 → 提单 → 登出 → 完成页。
         // 前三步都依赖当前 auth.uid()，必须在 signOut 之前；提单失败不阻断注销。
-        const ticket = await autoClosureTicket();
+        // autoClosureTicket 内部会回读核对：ok=true 才代表这张单真的能在库里核到。
+        const ticket = await autoClosureTicket(closureNo);
+        const cleared = status === 'ok' && kvN !== null;
         try {
           await signOut();
         } catch (err) {
           console.error('[MinePage] signOut failed:', err);
         }
-        finishDelete(ticket);
-      })().catch(async (err) => {
-        console.error('[MinePage] delete flow failed:', err);
-        finishDelete({ no: '', ok: false });
-      });
+        finishDelete({ ...ticket, cleared });
+      })()
+        .catch(async (err) => {
+          console.error('[MinePage] delete flow failed:', err);
+          finishDelete({ no: '', ok: false, cleared: false });
+        })
+        .finally(() => {
+          deleteBusyRef.current = false;
+        });
     } else {
       apiDeleteAccount()
         .then(() => finishDelete())
         .catch((err) => {
           console.error('[MinePage] deleteAccount failed:', err);
           Taro.showToast({ title: t('mine.deleteFailed'), icon: 'none', duration: 3000 });
+        })
+        .finally(() => {
+          deleteBusyRef.current = false;
         });
     }
   };
@@ -948,28 +982,99 @@ function MinePage() {
    * 关闭反馈弹层：**不清草稿**。
    * 误触遮罩就丢掉刚打完的一段字，是最容易让人放弃反馈的那种细节。
    */
-  /* 「我提交过的反馈」（2026-11-15）。
-   * 为什么必须有：后台 2026-11-15 起能给 feedback.reply 写答复，但用户侧没有入口
+  /* 「我提交过的反馈与工单」（2026-11-15 起，2026-12-09 扩到删除工单）。
+   * 为什么必须有：后台能给 feedback.reply 写答复、能给工单改状态，但用户侧没有入口
    * 就等于没回 —— 提交完再也找不到自己那条，也不知道有人处理过。
-   * 读取靠 feedback_select_own（RLS 早就有），不需要新后端能力。
-   * null = 还没加载/读失败，必须与「真的没有」分开渲染。 */
+   * 读取靠 RLS（feedback_select_own / support_tickets_select_own / ticket_replies 的
+   * own 策略），不需要新后端能力。
+   * null = 还没加载/读失败，必须与「真的没有」分开渲染。
+   * 三种数据分开存：删除工单表和回复表都是 v22 才有的，任何一个读不到都不该
+   * 把已经能读到的反馈一起变成「空」。 */
   const [fbHistory, setFbHistory] = useState<MyFeedbackRow[] | null>(null);
   const [fbHistoryErr, setFbHistoryErr] = useState(false);
+  const [stHistory, setStHistory] = useState<MySupportTicketRow[] | null>(null);
+  const [stHistoryErr, setStHistoryErr] = useState(false);
+  const [ticketReplies, setTicketReplies] = useState<MyTicketReplyRow[] | null>(null);
   const loadFbHistory = async () => {
-    const rows = await feedbackListMine(10);
+    const [rows, tickets, replies] = await Promise.all([
+      feedbackListMine(10),
+      supportTicketListMine(10),
+      ticketRepliesMine(30)
+    ]);
     if (rows === null) {
       setFbHistoryErr(true);
       setFbHistory([]);
-      return;
+    } else {
+      setFbHistoryErr(false);
+      setFbHistory(rows);
     }
-    setFbHistoryErr(false);
-    setFbHistory(rows);
+    if (tickets === null) {
+      setStHistoryErr(true);
+      setStHistory([]);
+    } else {
+      setStHistoryErr(false);
+      setStHistory(tickets);
+    }
+    setTicketReplies(replies || []);
   };
   // 打开反馈弹层时拉一次（弹层关闭期间提交的记录，下次打开会看到）
   useEffect(() => {
     if (fbOpen) void loadFbHistory();
   }, [fbOpen]);
   const closeFeedback = () => setFbOpen(false);
+
+  /* 工单状态口径：库里存 open/processing/done/rejected（feedback 老数据可能是中文），
+   * 两种都归一后再显示 —— 用户不该看到英文枚举，也不该看到两种叫法。 */
+  const ticketStatusText = (s: string) => {
+    const v = String(s || '').trim().toLowerCase();
+    if (v === 'processing' || v === '处理中') return lang === 'zh' ? '处理中' : 'In progress';
+    if (v === 'done' || v === '已闭环' || v === 'closed') return lang === 'zh' ? '已处理' : 'Resolved';
+    if (v === 'rejected' || v === '已驳回') return lang === 'zh' ? '未采纳' : 'Closed';
+    return lang === 'zh' ? '待处理' : 'Pending';
+  };
+
+  /* 把两种工单 + 回复串成一张列表。feedback 有历史单条 reply（镜像列），
+   * 没有线程时退回它 —— 老数据也能看到答复，不会因为上 v22 而失联。 */
+  type MineHistoryItem = {
+    key: string;
+    tag: string;
+    status: string;
+    at: string;
+    summary: string;
+    replies: Array<{ body: string; at: string }>;
+  };
+  const historyItems: MineHistoryItem[] = (() => {
+    const out: MineHistoryItem[] = [];
+    const repliesOf = (source: string, id: string) =>
+      (ticketReplies || [])
+        .filter((r) => r.source === source && String(r.ticket_id) === String(id))
+        .slice()
+        .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+    (fbHistory || []).forEach((f) => {
+      const thread = repliesOf('feedback', String(f.id));
+      out.push({
+        key: 'fb:' + f.id,
+        tag: lang === 'zh' ? '反馈' : 'Report',
+        status: ticketStatusText(f.status),
+        at: String(f.created_at || ''),
+        summary: String(f.content || '').slice(0, 40),
+        replies: thread.length
+          ? thread.map((r) => ({ body: r.body, at: r.created_at }))
+          : (f.reply ? [{ body: f.reply, at: '' }] : [])
+      });
+    });
+    (stHistory || []).forEach((t) => {
+      out.push({
+        key: 'st:' + t.id,
+        tag: lang === 'zh' ? '删除工单' : 'Deletion',
+        status: ticketStatusText(t.status),
+        at: String(t.created_at || ''),
+        summary: `${t.ticket_no} · ${lang === 'zh' ? '清除云端数据' : 'Clear cloud data'}`,
+        replies: repliesOf('support', String(t.id)).map((r) => ({ body: r.body, at: r.created_at }))
+      });
+    });
+    return out.sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 10);
+  })();
 
   /**
    * 提交意见反馈。
@@ -1048,6 +1153,13 @@ function MinePage() {
   const handleOpenAssistant = () => {
     Taro.navigateTo({ url: '/pages/assistant/index' }).catch((err) => {
       console.error('[MinePage] open assistant failed:', err);
+    });
+  };
+
+  /** 图书库（接入预留）：入口只在 BOOK_LIBRARY_ENTRY_ENABLED 为 true 时渲染。 */
+  const handleOpenBookLibrary = () => {
+    Taro.navigateTo({ url: BOOK_LIBRARY_ROUTE }).catch((err) => {
+      console.error('[MinePage] open book library failed:', err);
     });
   };
 
@@ -1320,6 +1432,22 @@ function MinePage() {
           </View>
         </View>
       </View>
+
+      {/* ===== 图书库（接入预留，2026-12-09）=====
+          开关 BOOK_LIBRARY_ENTRY_ENABLED 默认 false ⇒ 线上不渲染这张卡；
+          改成 true 才出现入口，点击进 pages/bookLibrary/index。
+          与上面的 AI 助手卡同形同级：一行标题 + 右侧提示 + 箭头。 */}
+      {BOOK_LIBRARY_ENTRY_ENABLED ? (
+        <View className={styles.card} onClick={handleOpenBookLibrary}>
+          <View className={styles.row}>
+            <Text className={styles.rowLabel}>{t('bookLibrary.title')}</Text>
+            <View className={styles.rowValue}>
+              <Text className={styles.valueHint}>{t('bookLibrary.entryHint')}</Text>
+              <Text className={styles.arrow}>›</Text>
+            </View>
+          </View>
+        </View>
+      ) : null}
 
       <Text className={styles.groupLabel}>{t('mine.groupSettings')}</Text>
 
@@ -1640,42 +1768,47 @@ function MinePage() {
               {fbCopy.service}
             </Text>
 
-            {/* 我提交过的反馈 + 后台答复。没有这个区块，后台写了 reply 用户也看不见。 */}
+            {/* 我提交过的反馈与工单 + 后台答复/状态（2026-12-09 扩到删除工单）。
+                没有这个区块，后台写了回复用户也看不见；只显示反馈则注销申请像没提交过。 */}
             <View style={{ marginTop: '20PX' }}>
               <Text className={styles.fbLabel}>
-                {lang === 'zh' ? '我提交过的反馈' : 'My reports'}
+                {lang === 'zh' ? '我提交过的反馈与工单' : 'My reports & requests'}
               </Text>
-              {fbHistory === null ? (
+              {fbHistory === null || stHistory === null ? (
                 <Text className={styles.fbIntro}>{lang === 'zh' ? '加载中…' : 'Loading…'}</Text>
-              ) : fbHistoryErr ? (
+              ) : historyItems.length === 0 ? (
                 <Text className={styles.fbIntro}>
-                  {lang === 'zh' ? '读取失败，稍后再试' : 'Could not load, try again later'}
-                </Text>
-              ) : fbHistory.length === 0 ? (
-                <Text className={styles.fbIntro}>
-                  {lang === 'zh' ? '还没有提交过反馈' : 'No reports yet'}
+                  {fbHistoryErr || stHistoryErr
+                    ? (lang === 'zh' ? '读取失败，稍后再试' : 'Could not load, try again later')
+                    : (lang === 'zh' ? '还没有提交过反馈或工单' : 'Nothing submitted yet')}
                 </Text>
               ) : (
-                fbHistory.map((f) => (
-                  <View
-                    key={f.id}
-                    style={{ padding: '10PX 0', borderTop: '1PX solid rgba(0,0,0,0.06)' }}
-                  >
-                    <Text className={styles.fbIntro} style={{ fontSize: '13PX' }}>
-                      {`${f.status || (lang === 'zh' ? '待处理' : 'Pending')} · ${String(
-                        f.created_at || ''
-                      ).slice(0, 10)} · ${String(f.content || '').slice(0, 40)}`}
+                <>
+                  {fbHistoryErr || stHistoryErr ? (
+                    <Text className={styles.fbIntro} style={{ fontSize: '12PX' }}>
+                      {lang === 'zh' ? '有一部分没读出来，下面是能读到的' : 'Some items could not be loaded'}
                     </Text>
-                    {f.reply ? (
-                      <Text
-                        className={styles.fbIntro}
-                        style={{ marginTop: '6PX', fontSize: '13PX' }}
-                      >
-                        {`${lang === 'zh' ? '答复：' : 'Reply: '}${f.reply}`}
+                  ) : null}
+                  {historyItems.map((it) => (
+                    <View
+                      key={it.key}
+                      style={{ padding: '10PX 0', borderTop: '1PX solid rgba(0,0,0,0.06)' }}
+                    >
+                      <Text className={styles.fbIntro} style={{ fontSize: '13PX' }}>
+                        {`[${it.tag}] ${it.status} · ${it.at.slice(0, 10)} · ${it.summary}`}
                       </Text>
-                    ) : null}
-                  </View>
-                ))
+                      {it.replies.map((r, i) => (
+                        <Text
+                          key={i}
+                          className={styles.fbIntro}
+                          style={{ marginTop: '6PX', fontSize: '13PX' }}
+                        >
+                          {`${lang === 'zh' ? '答复' : 'Reply'}${it.replies.length > 1 ? ' ' + (i + 1) : ''}：${r.body}`}
+                        </Text>
+                      ))}
+                    </View>
+                  ))}
+                </>
               )}
             </View>
           </View>
@@ -1735,6 +1868,9 @@ function MinePage() {
               <>
                 <Text className={styles.fbLabel}>{t('mine.closureTicketNo')}</Text>
                 <Text className={styles.valueText}>{closeDone.no}</Text>
+                {/* 清没清干净必须单独说：单号只代表「这张回执在库里」，不代表数据已删干净。
+                    清表/purge 或清 kv 任一步失败都不能让完成页只显示成功。 */}
+                {closeDone.cleared ? null : <Text className={styles.fbError}>{t('mine.deleteCloudWarn')}</Text>}
                 <Text className={styles.fbNote}>{t('mine.closureEta')}</Text>
               </>
             ) : (

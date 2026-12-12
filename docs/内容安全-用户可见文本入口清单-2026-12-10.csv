@@ -1,0 +1,59 @@
+id,surface,category,file,line_start,line_end,limit,persist_to,visibility,current_filter,filter_side,decision,notes
+A01,账号昵称,自由文本,src/pages/prefs/index.tsx,471,478,12,user-settings -> cloudSync -> user_kv (H5) / updateSettings (weapp),自见（晨报/我的）,无,无,Phase 1 软拦,保存处理在 141-152
+A02,学习昵称,自由文本,src/pages/learnCommunity/index.tsx,200,207,12,learnNickname + cloudSync.ts:99,自见（社区头部/帖子作者）,无,无,Phase 1 软拦,保存处理在 183-187
+A03,社区帖子,自由文本,src/pages/learnCommunity/index.tsx,244,250,200,learnCommunityStore + cloudSync.ts:97,自见；本人账号同步；无他人可见路径/无评论,无,无,Phase 1 软拦,提交在 149-173；写入 108-112
+A04,反馈正文,自由文本,src/pages/mine/index.tsx,2323,2329,500,feedback 表（H5 直插） / cloudfunctions/feedback（小程序）,客服 + 本人历史,无,无,Phase 1 只标记不阻断,提交在 1337-1348；历史 2375-2394
+A05,反馈联系方式,自由文本,src/pages/mine/index.tsx,2332,2338,80,同上,客服,无,无,不拦,用户主动留的联系方式；不得按 PII 拦
+A06,注销工单备注,自由文本,src/pages/mine/index.tsx,2428,2428,500,support_tickets（H5 only）,客服 + 本人历史,无,无,Phase 1 只标记,提交在 1268-1281
+A07,注销工单联系方式,自由文本,src/pages/mine/index.tsx,2429,2429,80,同上,客服,无,无,不拦,同上
+A08,收件箱提取文本,自由文本,src/pages/inbox/index.tsx,687,697,2000,H5 extractViaCloudLlm / 小程序 extract 云函数,自见（提取结果）,H5 无；小程序仅输入 msgSecCheck（未生效）,H5 无；小程序云函数,Phase 1 复用 6 条正则,提取在 248-272；输出无检查
+A09,收件箱工作助手,自由文本,src/pages/inbox/index.tsx,687,697,2000,H5 chatViaCloudLlm / 小程序 chat 云函数,自见,H5 6 条正则；小程序输入+输出 msgSecCheck（未生效）,H5 本地；小程序云函数,保持现状,运行在 371-388
+A10,收件箱草稿标题/时间,自由文本,src/pages/inbox/index.tsx,856,878,无,apiConfirmItem -> 日程/待办/收藏,自见,无,无,Phase 1 复用 6 条正则,确认在 464-489；A08 的二次编辑旁路
+A11,日程快速添加标题,自由文本,src/pages/calendar/index.tsx,644,652,24,apiConfirmItem,自见,无,无,本轮不扫（私有）,提交 241-260
+A12,日程编辑标题/地点/备注,自由文本,src/pages/calendar/index.tsx,672,692,30/30/60,apiUpdateEvent,自见,无,无,本轮不扫（私有）,保存 304-311
+A13,记账备注,自由文本,src/pages/ledger/index.tsx,446,452,100,账本 storage/云,自见,无,无,本轮不扫（私有）,保存 178
+A14,记账自定义分类名,自由文本,src/pages/ledger/index.tsx,662,667,无,apiLedgerAddCategory,自见,无,无,本轮不扫（私有）,保存 274
+A15,购物物品名,自由文本,src/pages/shopping/index.tsx,594,601,无,购物清单 storage/云,自见,无,无,本轮不扫（私有）,保存 227
+A16,购物比价查询,查询词,src/pages/shopping/index.tsx,634,641,无,联网检索；不落原文,自见/外发,无,webSearch 无 msgSecCheck,记录不接词库,仅小程序端
+A17,旅行起点/终点,约束文本,src/pages/travel/index.tsx,629,657,20,travel-recent-v1（仅解析出的城市）,自见,白名单约束,前端解析,不接词库,认不出不落；304 写入
+A18,省钱起点/终点/比价关键词,约束文本,src/pages/sxm/index.tsx,185,201,无,本地计算/跳转；未见持久化,自见,无,无,不接词库,347-352 为比价关键词
+A19,模拟考主观题/填空,自由文本,src/pages/mockExam/index.tsx,515,529,无,模拟考作答 session,自见,无,无,本轮不扫（私有）,持久化 228-251；填空 825-836
+A20,题库搜索,查询词,src/pages/questionBank/index.tsx,548,553,无,本地过滤；不落原文,自见,无,无,不接词库,
+A21,题库作答填空,自由文本,src/pages/questionBankAnswer/index.tsx,139,145,无,判分；答案不落库,自见,无,无,不接词库,
+A22,题库导入,自由文本,src/pages/questionBankImport/index.tsx,131,136,-1,本地题库,自见,无,无,本轮不扫（私有）,
+A23,全局搜索,查询词,src/pages/search/index.tsx,181,191,无,本地/全网搜索；web 分支外发,自见/外发,无,无,记录不接词库,webSearch 无 msgSecCheck
+A24,资讯库搜索,查询词,src/pages/library/index.tsx,1495,1505,无,本地/全网；最近搜索 storage:916,自见,无,无,记录不接词库,webSearch 无 msgSecCheck
+A25,资讯库自定义兴趣,自由文本,src/pages/library/index.tsx,1728,1734,无,aiInterests storage:400,自见,无,无,本轮不扫,
+A26,单词拼写,自由文本,src/pages/wordDrill/index.tsx,860,871,无,判分；答案不落库,自见,无,无,不接词库,
+A27,交易自选股代码,约束文本,src/pages/trade/index.tsx,1093,1099,12,校验后的 symbol,自见,格式/白名单,前端校验,不接词库,
+A28,促销码,凭据/枚举,src/pages/membership/index.tsx,1285,1295,14,服务端校验,自见,服务端校验,服务端,不接词库,
+A29,账单导入粘贴,自由文本,src/pages/ledgerImport/index.tsx,372,378,-1,解析成记账条目,自见,无,无,本轮不扫（私有）,
+A30,账单导入来源名,自由文本,src/pages/ledgerImport/index.tsx,533,538,无,source/备注,自见,无,无,本轮不扫（私有）,
+A31,账单文件内容,批量文本,src/data/ledger.ts,123,128,无,交易描述 -> 记账 note,自见,无,无,本轮不扫（私有）,解析入口在 ledgerImport 页面；文件选择/解析不在单一 Input 行
+A32,写作练习,自由文本,src/pages/learnDetail/WritingDrill.tsx,104,111,无,仅本地 state + 分数；不落原文,自见,无,无,不接词库,
+A33,AI 对话文本,自由文本,src/components/AiAssistant/index.tsx,903,913,无,本地 AI_LOG_KEY（143-158）,自见,H5 6 条正则；小程序 msgSecCheck 输入+输出（未生效）,H5 本地；小程序云函数,保持现状,发送 280-332
+A34,语音转写,语音转写,src/components/AiAssistant/index.tsx,502,515,无,转写进 A33；H5 无语音,自见,同 A33；小程序云函数未部署,小程序云函数,保持现状,不假装 H5 有语音
+A35,课堂课程目标,自由文本,src/classroom/index.html,232,232,无,课程对象 -> localStorage chenbao_courses_v1（app.js:2051）,自见,无,无,Phase 2,读取 app.js:3266/3307
+A36,课堂 AI 对话,自由文本,src/classroom/index.html,433,433,无,课程回放/localStorage,自见,无,无,Phase 2,发送 app.js:4845/4760-4774
+A37,课堂诊断作答,自由文本,src/classroom/js/app.js,3566,3566,无,diagState/课程,自见,无,无,Phase 2,收集 3600-3605
+A38,课堂学习记忆,自由文本,src/classroom/js/app.js,3042,3046,无,saveFacts 写云端 student_facts,自见,无,无,Phase 2,prompt 输入
+B01,登录手机号/邮箱/验证码/密码,凭据,src/pages/login/index.tsx,870,1090,无,认证服务,不可见,无,无,不接词库,凭据不做词库匹配/不写日志
+B02,修改密码,凭据,src/pages/mine/index.tsx,2476,2499,64,认证服务,不可见,无,无,不接词库,
+B03,家长 PIN,凭据,src/pages/mine/index.tsx,2276,2284,4,本地,不可见,无,无,不接词库,
+B04,预算,数字,src/pages/ledger/index.tsx,719,719,无,账本设置,自见,无,无,不接词库,PromptModal
+B05,购物心理价位,数字,src/pages/shopping/index.tsx,813,813,无,购物清单,自见,无,无,不接词库,PromptModal
+B06,保险箱导入,批量文本,src/pages/prefs/index.tsx,677,677,2MB,写入 SYNC_KEYS（含 learnCommunityStore/learnNickname）,自见,无,无,见 C01,JSON 备份；280-341 处理
+B07,关注/自选保存,约束文本,src/pages/prefs/index.tsx,687,687,无,自选/关注,自见,代码/名单,前端,不接词库,PromptModal
+B08,注销确认,固定短语,src/pages/mine/index.tsx,2519,2530,无,注销流程,不可见,固定短语匹配,前端,不接词库,
+B09,交易计算数字,数字,src/pages/trade/index.tsx,1220,1278,无,本地计算,自见,无,无,不接词库,
+B10,运动数字/坐标,数字,src/pages/sport/index.tsx,1313,1397,无,运动记录,自见,无,无,不接词库,
+B11,日期/时间,约束文本,src/pages/calendar/index.tsx,676,684,10/5,日程,自见,格式校验,前端,不接词库,
+B12,旅行开始日期,约束文本,src/pages/travel/index.tsx,1232,1238,10,旅行计划,自见,格式校验,前端,不接词库,
+B13,管理端兑换码页,内部管理,src/assets/admin.html,197,199,无,兑换码后台,管理员,无,无,不属终端用户入口,非产品页
+B14,课堂登录手机号/邮箱/验证码/密码,凭据,src/classroom/index.html,568,644,无,认证服务,不可见,无,无,不接词库,课堂子应用有自己的登录/注册弹层
+B15,课堂注销确认,固定短语,src/classroom/js/app.js,1440,1440,无,注销流程,不可见,固定短语匹配,前端,不接词库,window.prompt 固定四字确认
+C01,保险箱导入旁路,旁路,src/pages/prefs/index.tsx,280,341,2MB,写入 SYNC_KEYS（cloudSync.ts:97-99）,自见,无,无,Phase 1 导入后扫描,可写入 learnCommunityStore/learnNickname
+C02,云同步拉取旁路,旁路,src/services/cloudSync.ts,1418,1500,无,applyRemoteData 写本地,自见,无,无,Phase 2 渲染前只读兜底,旧客户端/另一设备可写未校验内容
+C03,账单导入旁路,旁路,src/pages/ledgerImport/index.tsx,372,378,无,记账 note（ledger.ts:123-128）,自见,无,无,本轮不扫,批量文本绕过单条表单
+C04,题库导入旁路,旁路,src/pages/questionBankImport/index.tsx,131,136,-1,本地题库,自见,无,无,本轮不扫,批量文本绕过单条表单
+C05,旧版本/改包客户端,旁路,n/a,0,0,无,任意,自见/他人（未来）,无,无,服务端/平台审核,客户端校验永远可绕过

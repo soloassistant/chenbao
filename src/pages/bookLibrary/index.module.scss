@@ -1,0 +1,53 @@
+@use '@/styles/variables.scss' as *;
+
+/* 图书库（接入预留）：非 tabBar 二级页，靠 SubPageHeader 返回。
+   颜色全部取令牌，别在这里写死色值 —— 深色主题与对比度门禁都读令牌。 */
+.page {
+  min-height: 100vh;
+  padding: $spacing-md $page-padding $spacing-xl;
+  background: $color-bg-page;
+  box-sizing: border-box;
+  color: $color-text-primary;
+}
+
+.head {
+  margin-bottom: $spacing-lg;
+}
+
+.title {
+  display: block;
+  font-size: 40rpx;
+  font-weight: $font-weight-semibold;
+}
+
+.desc {
+  display: block;
+  margin-top: $spacing-xs;
+  font-size: $font-size-sm;
+  line-height: 1.6;
+  color: $color-text-secondary;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: $spacing-xs;
+  padding: $spacing-xl $spacing-md;
+  background: $color-bg-card;
+  border: 1rpx solid $color-card-border;
+  border-radius: $radius-lg;
+}
+
+.emptyTitle {
+  font-size: $font-size-md;
+  font-weight: $font-weight-medium;
+  color: $color-text-primary;
+}
+
+.emptyHint {
+  font-size: $font-size-sm;
+  line-height: 1.6;
+  color: $color-text-tertiary;
+  text-align: center;
+}

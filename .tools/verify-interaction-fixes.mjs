@@ -1142,8 +1142,15 @@ if (typeof feedMod.feedRetryDelay === 'function') {
   ok('M57b 云函数接收并校验该字段（只认真 true）',
     upd.includes('payload.subscribeAccepted === true') && upd.includes('update.subscribeAccepted = true'));
   const mine = read('src/pages/mine/index.tsx');
-  ok('M58a 云端清除未执行时给用户可见提示，不再只 console.info',
-    mine.includes("t('mine.deleteCloudWarn')") && /not-deployed[\s\S]{0,300}deleteCloudWarn/.test(mine));
+  // 2026-12-09：提示位置从「流程中途 toast」搬到「完成页」。原因：原 toast 文案是
+  // 「云端数据清除未执行，**已自动提交删除工单**」，而那一刻工单还没写 —— 文案替
+  // 尚未发生的事背书。现在完成页按 cleared 如实分流：只要清表/清 kv 任一步没成功，
+  // 显示单号的同时必须显示「云端数据清除未执行」。判据锚结构，不锚某一句 toast。
+  ok('M58a 云端清除未执行时给用户可见提示（完成页按 cleared 如实显示，不再只 console.info）',
+    mine.includes("t('mine.deleteCloudWarn')") &&
+      /closeDone\.cleared \? null :[\s\S]{0,160}deleteCloudWarn/.test(mine) &&
+      /const cleared = status === 'ok' && kvN !== null;/.test(mine) &&
+      /purgeMyH5Data = \$\{status\} — 云端数据未清偿/.test(mine));
   const all = read('.tools/verify-all.mjs');
   ok('M59a 门禁普查包含 test: 命名空间',
     all.includes("k.startsWith('test:')") && /verify\|audit\|test/.test(all));
@@ -1615,11 +1622,19 @@ if (typeof feedMod.feedRetryDelay === 'function') {
     cal.includes('dayEvents.length === 0 && dayTodos.length === 0') && cal.includes("t('calendar.icsFailed')"));
 }
 
-/* M96（2026-11-26）：我的页宫格不得再用 7 等分 flex 挤一行。 */
+/* M96（2026-11-26）：我的页宫格不得再用 7 等分 flex 挤一行。
+   2026-12-09（视觉审计 V-08）：入口已是 8 个，宽屏若仍写 7 列 ⇒ 第 8 个「通知」孤零零
+   占第二行、右边大片空白。列数必须与入口数对齐：宽屏 8 列一行。 */
 {
   const m = read('src/pages/mine/index.module.scss');
-  const grid = m.slice(m.indexOf('.featureGrid'), m.indexOf('.featureGrid') + 400);
-  ok('M96 宫格用 grid + 窄屏 4 列', grid.includes('display: grid') && grid.includes('repeat(4, minmax(0, 1fr))'));
+  const grid = m.slice(m.indexOf('.featureGrid'), m.indexOf('.featureGrid') + 1200);
+  const page = read('src/pages/mine/index.tsx');
+  const gStart = page.indexOf('className={styles.featureGrid}');
+  const gBlock = gStart >= 0 ? page.slice(gStart, gStart + 2000) : '';
+  const entries = [...gBlock.matchAll(/label:\s*t\('mine\.grid/g)].length;
+  ok('M96a 宫格用 grid + 窄屏 4 列', grid.includes('display: grid') && grid.includes('repeat(4, minmax(0, 1fr))'));
+  ok('M96b 宽屏列数 = 入口数（8 个入口 8 列，不再 7+1 孤行）',
+    entries === 8 && /repeat\(8, minmax\(0, 1fr\)\)/.test(grid));
 }
 
 /* M97（2026-11-26）：走查 P1 批次（F-03/F-11/F-12/F-20）。 */

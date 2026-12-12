@@ -67,6 +67,52 @@ export const MOCK_EXAM_SOURCE_NOTE =
 
 export const MOCK_EXAM_DEFAULT_COUNT = 20;
 export const MOCK_EXAM_DEFAULT_SCORE = 5;
+/** 组卷页可选题量。小卷用来快速自测，大卷贴近真题节奏。 */
+export const MOCK_EXAM_COUNT_OPTIONS = [5, 10, 20] as const;
+/**
+ * 每题时长（分钟）。卷面时长按**实际入卷题量**换算，不再写死 10 分钟下限 + 不设下限：
+ * 旧实现 `max(10, ceil(n*1.5))` 让「1 题」也考 10 分钟（2026-12-09 旅程审计：点模拟考场
+ * 直接进 10 分钟、1 道题的考试，页面自己写「目标 20 题，少 19 题」）。
+ * 现在题量不足由组卷页在开考前阻断；能开考的卷至少 5 题，时长与题量同步变化。
+ */
+export const MOCK_EXAM_MINUTES_PER_QUESTION = 1.5;
+export const MOCK_EXAM_MIN_DURATION = 10;
+export const MOCK_EXAM_MAX_DURATION = 120;
+
+/** 题量 → 时长（分钟）。组卷页展示与组卷引擎共用同一个函数，口径不会分叉。 */
+export function mockExamDurationMin(count: number): number {
+  const n = Math.max(1, Math.floor(Number.isFinite(count) ? count : 1));
+  return Math.min(MOCK_EXAM_MAX_DURATION, Math.max(MOCK_EXAM_MIN_DURATION, Math.ceil(n * MOCK_EXAM_MINUTES_PER_QUESTION)));
+}
+
+export interface MockExamScope {
+  examSystem: ExamSystem;
+  subject: string;
+  /** 该卷覆盖的考点；传空数组表示不按考点收窄 */
+  tags: string[];
+  includeTypes?: QuestionType[];
+}
+
+/**
+ * 某范围下本地题库能组出多少题。
+ * 组卷页用它**在开考前**回答「这个范围够不够 N 题」——引擎与页面共用同一过滤条件，
+ * 不会出现「页面说够、开考只有 1 题」。buildMockExam 的候选筛选也走这里。
+ */
+export function mockExamCandidates(questions: Question[], scope: MockExamScope): Question[] {
+  const types = scope.includeTypes ?? (['single', 'multi', 'fill', 'judge'] as QuestionType[]);
+  const tagSet = new Set(scope.tags);
+  return questions.filter(
+    (q) =>
+      q.examSystem === scope.examSystem &&
+      q.subject === scope.subject &&
+      types.includes(q.type) &&
+      (tagSet.size === 0 || q.knowledgeTags.some((t) => tagSet.has(t)))
+  );
+}
+
+export function countMockExamCandidates(questions: Question[], scope: MockExamScope): number {
+  return mockExamCandidates(questions, scope).length;
+}
 
 /** Fisher–Yates；给了 seed 就可复现 */
 function shuffle<T>(list: T[], seed?: number): T[] {
@@ -97,21 +143,20 @@ export function buildMockExam(questions: Question[], opts: MockExamOptions): Moc
   const target = opts.targetCount ?? MOCK_EXAM_DEFAULT_COUNT;
   const scorePerQuestion = opts.scorePerQuestion ?? MOCK_EXAM_DEFAULT_SCORE;
   // 默认四种题型都抽：作答页对多选/填空都有对应控件，判分也走同一条 gradeAnswer。
-  const types = opts.includeTypes ?? (['single', 'multi', 'fill', 'judge'] as QuestionType[]);
-  const tagSet = new Set(opts.tags);
-
-  const cands = questions.filter(
-    (q) =>
-      q.examSystem === opts.examSystem &&
-      q.subject === opts.subject &&
-      types.includes(q.type) &&
-      q.knowledgeTags.some((t) => tagSet.has(t))
-  );
+  // 候选筛选与「够不够 N 题」的判定共用 mockExamCandidates —— 页面说够几题，这里就是几题。
+  const cands = mockExamCandidates(questions, {
+    examSystem: opts.examSystem,
+    subject: opts.subject,
+    tags: opts.tags,
+    includeTypes: opts.includeTypes
+  });
   if (!cands.length) return null;
+  /* 考点范围留空 = 整个学科：从候选里反推考点，避免「空 tags ⇒ 0 题入卷」的假成功。 */
+  const scopeTags = opts.tags.length ? opts.tags : [...new Set(cands.flatMap((q) => q.knowledgeTags))];
 
   // 按考点分桶（一个题可落多个桶）
   const buckets = new Map<string, Question[]>();
-  for (const tag of opts.tags) buckets.set(tag, []);
+  for (const tag of scopeTags) buckets.set(tag, []);
   for (const q of cands) {
     for (const t of q.knowledgeTags) {
       const bucket = buckets.get(t);
@@ -126,12 +171,12 @@ export function buildMockExam(questions: Question[], opts: MockExamOptions): Moc
    * 于是「AI 出一套」生成了 6 道却只考 4 道（2026-11-16 实测）。
    * 每轮每个考点各抽 1 题，所以轮数 = target / 标签数 就够；取两者较大值兼容标签多的场景。 */
   const maxRounds = Math.max(
-    opts.tags.length * 4,
-    Math.ceil(target / Math.max(1, opts.tags.length)) + 1
+    scopeTags.length * 4,
+    Math.ceil(target / Math.max(1, scopeTags.length)) + 1
   );
   for (let round = 0; round < maxRounds && picked.length < target; round++) {
     let progressed = false;
-    for (const tag of opts.tags) {
+    for (const tag of scopeTags) {
       if (picked.length >= target) break;
       const bucket = buckets.get(tag);
       if (!bucket) continue;
@@ -146,7 +191,7 @@ export function buildMockExam(questions: Question[], opts: MockExamOptions): Moc
   }
 
   const ordered = shuffle(picked, opts.seed);
-  const coverage = opts.tags.map((tag) => ({
+  const coverage = scopeTags.map((tag) => ({
     tag,
     count: ordered.filter((q) => q.knowledgeTags.includes(tag)).length
   }));
@@ -161,7 +206,7 @@ export function buildMockExam(questions: Question[], opts: MockExamOptions): Moc
     scorePerQuestion,
     totalScore,
     passScore: Math.ceil(totalScore * 0.6),
-    durationMin: Math.min(120, Math.max(10, Math.ceil(ordered.length * 1.5))),
+    durationMin: mockExamDurationMin(ordered.length),
     coverage,
     targetCount: target,
     shortage: Math.max(0, target - ordered.length),

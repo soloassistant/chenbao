@@ -90,7 +90,7 @@ export default defineConfig<'webpack5'>(async (merge) => {
           // TabBar PNG（微信 tabBar 仅支持 PNG，F30）+ 品牌 Logo/分享封面：H5 端 config 引用不会被自动打包，需显式拷贝
           { from: 'src/assets/tabbar-png/', to: 'assets/tabbar-png/', ignore: ['*.svg'] },
           { from: 'src/assets/logo.png', to: 'assets/logo.png' },
-          { from: 'src/assets/share-cover.png', to: 'assets/share-cover.png' },
+          { from: 'src/assets/share-cover.jpg', to: 'assets/share-cover.jpg' },
           // 词汇闯关（2026-12-10）：词图与词书正文**不放进 config.copy**。
           //   · H5 端 Taro 不执行 config.copy，统一由 .tools/copy-assets.js 拷（那里已加 job）；
           //   · 小程序端主包有 2 MB 硬上限，24 张 WebP（约 0.8 MB）+ 六本词书（5.8 MB）会把主包顶爆。
@@ -215,3 +215,4 @@ export default defineConfig<'webpack5'>(async (merge) => {
   // 生产构建配置（默认开启压缩混淆等）
   return merge({}, baseConfig, prodConfig);
 });
+
