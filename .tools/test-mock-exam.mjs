@@ -212,7 +212,16 @@ const field = (tag) => (p) => h(tag, {
 });
 export const Input = field('input');
 export const Textarea = field('textarea');
-export default { View, Text, Input, Textarea };
+/* 题面图（2026-12-13）：mockExam 页会 import Image。
+   ⚠️ 这个导出必须留着：少了它，esbuild 打桩会报
+   「No matching export in "pstub:@tarojs/components"」⇒ 页面构建不出来、整组断言形同虚设。 */
+export const Image = (p) => h('img', {
+  className: p.className,
+  src: p.src,
+  alt: p.alt || '',
+  onError: p.onError
+});
+export default { View, Text, Input, Textarea, Image };
 `;
 const LANGUAGE_STUB = `
 const t = (k, params) => {
