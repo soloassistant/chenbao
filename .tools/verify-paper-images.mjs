@@ -408,14 +408,16 @@ function mkLayout(pages) {
 }
 
 {
-  /* E1 化学卷场景：坐标轴刻度 / 化学式系数这类**假题号**不能打断定位 */
+  /* E1 化学卷场景：坐标轴刻度 / 化学式系数这类**假题号**不能打断定位，
+     也不能把本题的**区域**截断（在目标题之后各放一条假行）。 */
   const layout = mkLayout([
     [
       '1 Sample X is added to water and made up to a total volume of 200 cm3.',
       '2 A mixture of 10 cm3 of methane and 10 cm3 of ethane was sparked.',
       '2 5 4 10 6',
       '400 (cid:1) C 500 (cid:1) C',
-      '3 Z is a compound of two elements, X and Y.'
+      '3 Z is a compound of two elements, X and Y.',
+      '4 6 8 10'
     ]
   ]);
   const { blocks, problems } = locateQuestionBlocks(layout, [3], { validNos: [1, 2, 3] });
@@ -424,6 +426,12 @@ function mkLayout(pages) {
     problems.length === 0 && !!b3 && /Z is a compound/.test(b3.startLine),
     'E1 假题号（坐标轴/化学式）不打断定位',
     problems.join(';') || (b3 ? b3.startLine.slice(0, 40) : '没定位到')
+  );
+  const contentBottom = layout.pages[0].contentBottom;
+  ok(
+    !!b3 && b3.bbox.bottom >= contentBottom - 0.5 && b3.bbox.bottom <= contentBottom + 7,
+    'E1 假题号不截断本题区域（区域一直盖到本页内容底边）',
+    `实际 ${b3?.bbox.bottom} / 内容底 ${contentBottom}`
   );
 }
 
@@ -446,15 +454,22 @@ function mkLayout(pages) {
 }
 
 {
-  /* E3 题号不在官方题号集合里 ⇒ 不算候选 */
+  /* E3 题号不在官方题号集合里 ⇒ 不算候选（否则它会把本题的区域截断） */
   const layout = mkLayout([
-    ['99 Something that is not a question at all.', '5 Which statement about iodine is correct?']
+    ['5 Which statement about iodine is correct?', '99 Something that is not a question at all.']
   ]);
   const { blocks, problems } = locateQuestionBlocks(layout, [5], { validNos: [5] });
+  const b5 = blocks.find((b) => b.no === 5);
   ok(
-    problems.length === 0 && blocks.length === 1 && /iodine/.test(blocks[0].startLine),
+    problems.length === 0 && !!b5 && /iodine/.test(b5.startLine),
     'E3 题号集合外的候选被剔除',
     problems.join(';')
+  );
+  const contentBottom = layout.pages[0].contentBottom;
+  ok(
+    !!b5 && b5.bbox.bottom >= contentBottom - 0.5 && b5.bbox.bottom <= contentBottom + 7,
+    'E3 题号集合外的候选不截断本题区域（区域一直盖到本页内容底边）',
+    `实际 ${b5?.bbox.bottom} / 内容底 ${contentBottom}`
   );
 }
 
