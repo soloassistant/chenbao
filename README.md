@@ -14,7 +14,7 @@
 - **前端**：Taro 4 + React 18 + TypeScript（H5 为主，微信小程序为次），产物在 `dist/`
 - **后端**：微信云开发，28 个云函数（`cloudfunctions/`，Node.js）
 - **同步**：44 个 SYNC_KEYS → 云数据库 `user_kv` 表（RLS 按 owner 隔离）
-- **页面**：31 个（`src/pages/`）
+- **页面**：32 个（`src/pages/`，含 1 个手写卷面原型页 `paperWrite`，未接产品流）
 
 ## 目录导览
 
