@@ -259,7 +259,7 @@ for (const src of SOURCES.papers || []) {
 
   /* ───────── 英语：给分说明 + 等级描述 ───────── */
   if (src.mode === 'manual' && !src.partLevel) {
-    const ms = extractEnglishMs(msLines);
+    const ms = extractEnglishMs(msLines, { officialTotal: src.maxMark });
     for (const p of ms.problems) problems.push(`${src.title}：${p}`);
     const qp = extractEnglishQpItems(qpLines);
     for (const p of qp.problems) problems.push(`${src.title}：${p}`);
@@ -364,7 +364,7 @@ for (const src of SOURCES.papers || []) {
    * 「你这一步拿了几分」。
    */
   if (src.partLevel) {
-    const ems = extractEnglishMs(msLines);
+    const ems = extractEnglishMs(msLines, { officialTotal: src.maxMark });
     for (const p of ems.problems) problems.push(`${src.title}：${p}`);
     if (!ems.items.length) {
       problems.push(`${src.title}：ms 表 0 项 ⇒ 跳过`);
