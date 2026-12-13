@@ -1,0 +1,1599 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-13T01:03:01.745Z",
+  "note": "**看题 + 自评**链路的数据：主观题（开放题 / 过程分题）**不能自动判分** ⇒ 站内摊开官方评分标准，让用户自己评。`mode: points`（数学）按**给分点勾选求和**，守卫 = 给分点合计 == 官方印刷总分；`mode: manual`（英语）按**手工给分**，守卫 = 自评分 ∈ [0, 官方分值]。所有分值均由 .tools/build-paper-subjective-papers.mjs 从官方 qp/ms 实测派生，并做**三方互证**（qp 标称 ↔ ms 印刷总分 ↔ 给分点合计）。",
+  "papers": [
+    {
+      "key": "9709_s24_qp_11",
+      "mode": "points",
+      "title": "数学 9709/11 纯数 1（2024 年 5/6 月）",
+      "subjectCode": "9709",
+      "subjectName": "数学",
+      "level": "A Level",
+      "season": "s24",
+      "component": "11",
+      "qpUrl": "https://www.cambridgeinternational.org/Images/567744-june-2024-question-paper-11.pdf",
+      "msUrl": "https://www.cambridgeinternational.org/Images/567738-june-2024-mark-scheme-paper-11.pdf",
+      "maxMark": 75,
+      "durationMin": 120,
+      "source": {
+        "qp": {
+          "host": "www.cambridgeinternational.org",
+          "url": "https://www.cambridgeinternational.org/Images/567744-june-2024-question-paper-11.pdf",
+          "sha256": "3f974ef05f6a3d262370fa46ac91adc9039f600c65a2c343d22ec3e85689bf47",
+          "path": "papers\\9709_s24_qp_11\\qp.pdf"
+        },
+        "ms": {
+          "host": "www.cambridgeinternational.org",
+          "url": "https://www.cambridgeinternational.org/Images/567738-june-2024-mark-scheme-paper-11.pdf",
+          "sha256": "e85474937a9560c6485020eee375593f006d888f8d1e321575744e6f6e4e7a01",
+          "path": "papers\\9709_s24_ms_11\\ms.pdf"
+        }
+      },
+      "questions": [
+        {
+          "no": "1",
+          "mark": 5,
+          "pointSum": 5,
+          "image": "papers/9709_s24_qp_11/img/q-1.png",
+          "page": 2,
+          "bbox": {
+            "x0": 10,
+            "x1": 585.3,
+            "top": 65.6,
+            "bottom": 787.9
+          },
+          "msImages": [
+            {
+              "page": 6,
+              "image": "papers/9709_s24_ms_11/img/ms-1.png",
+              "bbox": {
+                "x0": 40,
+                "x1": 800,
+                "top": 78.8,
+                "bottom": 225.9
+              }
+            }
+          ],
+          "parts": [
+            {
+              "no": "1(a)",
+              "totalMark": 2,
+              "pointSum": 2,
+              "points": [
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "3 22 y 27 or a  2, b  27"
+                },
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "3 22 y 27 or a  2, b  27"
+                }
+              ]
+            },
+            {
+              "no": "1(b)",
+              "totalMark": 3,
+              "pointSum": 3,
+              "points": [
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Must be x 2 unless substitution is clear.",
+                  "answer": " 2 x2 x2  2  9 leading to  2  3"
+                },
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Allow omission of -1 if ±3 seen.",
+                  "answer": "x2  1 or x2  5"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "B1 SC if M1M1 not awarded. Ignore ± i, i, –i, √–1. Use of calculator with no working scores 0/3.",
+                  "answer": "x   5"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "no": "2",
+          "mark": 6,
+          "pointSum": 6,
+          "image": "papers/9709_s24_qp_11/img/q-2.png",
+          "page": 3,
+          "bbox": {
+            "x0": 10,
+            "x1": 585.3,
+            "top": 64.4,
+            "bottom": 788
+          },
+          "msImages": [
+            {
+              "page": 7,
+              "image": "papers/9709_s24_ms_11/img/ms-2.png",
+              "bbox": {
+                "x0": 40,
+                "x1": 800,
+                "top": 78.8,
+                "bottom": 311.7
+              }
+            }
+          ],
+          "parts": [
+            {
+              "no": "2(a)",
+              "totalMark": 4,
+              "pointSum": 4,
+              "points": [
+                {
+                  "code": "B2",
+                  "mark": 2,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "2 out of 3 scores B1.",
+                  "answer": "{Stretch}{factor 3}{ in y-direction}"
+                },
+                {
+                  "code": "B2",
+                  "mark": 2,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Accept shift.",
+                  "answer": " 0  {Translation}   2  "
+                }
+              ]
+            },
+            {
+              "no": "2(b)",
+              "totalMark": 2,
+              "pointSum": 2,
+              "points": [
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "No marks awarded if extra terms seen.",
+                  "answer": "f x {3sin x}{2}   "
+                },
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "No marks awarded if extra terms seen.",
+                  "answer": "f x {3sin x}{2}   "
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "no": "3",
+          "mark": 5,
+          "pointSum": 5,
+          "image": "papers/9709_s24_qp_11/img/q-3.png",
+          "page": 4,
+          "bbox": {
+            "x0": 10,
+            "x1": 585.3,
+            "top": 65.6,
+            "bottom": 787.9
+          },
+          "msImages": [
+            {
+              "page": 7,
+              "image": "papers/9709_s24_ms_11/img/ms-3.png",
+              "bbox": {
+                "x0": 40,
+                "x1": 800,
+                "top": 380.3,
+                "bottom": 472.2
+              }
+            },
+            {
+              "page": 8,
+              "image": "papers/9709_s24_ms_11/img/ms-3.png",
+              "bbox": {
+                "x0": 40,
+                "x1": 800,
+                "top": 77.4,
+                "bottom": 171.1
+              }
+            }
+          ],
+          "parts": [
+            {
+              "no": "3(a)",
+              "totalMark": 2,
+              "pointSum": 2,
+              "points": [
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "3  Allow 6C3 33 a 160 .  Accept 540a3 with no other working for M1.",
+                  "answer": "3  2027a 160"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Allow 0.667 AWRT. 2 SC B1 is a = with no other working. 3",
+                  "answer": "2  a   3"
+                }
+              ]
+            },
+            {
+              "no": "3(b)",
+              "totalMark": 3,
+              "pointSum": 3,
+              "points": [
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "May be in a list. 6C2 and 34 must be evaluated but may be implied by later work. Condone 540 with no working.",
+                  "answer": "2  2  2 1581 their   540  Coefficient of x is    3 "
+                },
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "16012their 540"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Condone 920x3 .",
+                  "answer": " 920"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "no": "4",
+          "mark": 3,
+          "pointSum": 3,
+          "image": "papers/9709_s24_qp_11/img/q-4.png",
+          "page": 5,
+          "bbox": {
+            "x0": 10,
+            "x1": 585.3,
+            "top": 66.1,
+            "bottom": 787.1
+          },
+          "msImages": [
+            {
+              "page": 8,
+              "image": "papers/9709_s24_ms_11/img/ms-4.png",
+              "bbox": {
+                "x0": 40,
+                "x1": 800,
+                "top": 239.3,
+                "bottom": 362.2
+              }
+            }
+          ],
+          "parts": [
+            {
+              "no": "4(a)",
+              "totalMark": 1,
+              "pointSum": 1,
+              "points": [
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "CAO",
+                  "answer": "[k] = 4.00063"
+                }
+              ]
+            },
+            {
+              "no": "4(b)",
+              "totalMark": 1,
+              "pointSum": 1,
+              "points": [
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "CAO",
+                  "answer": "[Gradient AE] = 6.3566"
+                }
+              ]
+            },
+            {
+              "no": "4(c)",
+              "totalMark": 1,
+              "pointSum": 1,
+              "points": [
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "CAO",
+                  "answer": "f'2 Suggests that   6.25  "
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "no": "5",
+          "mark": 6,
+          "pointSum": 6,
+          "image": "papers/9709_s24_qp_11/img/q-5.png",
+          "page": 6,
+          "bbox": {
+            "x0": 10,
+            "x1": 585.3,
+            "top": 65.6,
+            "bottom": 791.4799999999999
+          },
+          "msImages": [
+            {
+              "page": 9,
+              "image": "papers/9709_s24_ms_11/img/ms-5.png",
+              "bbox": {
+                "x0": 40,
+                "x1": 800,
+                "top": 78.8,
+                "bottom": 323.5
+              }
+            }
+          ],
+          "parts": [
+            {
+              "no": "5(a)",
+              "totalMark": 3,
+              "pointSum": 3,
+              "points": [
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "For use of sin2 x  cos2 x  1 . Allow use of s, c, t or omission of x throughout.",
+                  "answer": "sin2 x  cos x 1 1  cos2 x  cos x 1  cos2 x  cos x  or 1 cos x 1 cos x 1  cos x"
+                },
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "For factorising.",
+                  "answer": " cos x1 cos x = 1 cos x"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "cosx ="
+                }
+              ]
+            },
+            {
+              "no": "5(b)",
+              "totalMark": 3,
+              "pointSum": 3,
+              "points": [
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "1 1  1   cos x  ⇒ x  cos1    2 4  2 "
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "x 120 or x  240"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "FT for 360 – their answer. A1 A0 if extra solution(s) in 2π 4π range. SC B1 if answer in radians for both , . 3 3",
+                  "answer": ""
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "no": "6",
+          "mark": 7,
+          "pointSum": 7,
+          "image": "papers/9709_s24_qp_11/img/q-6.png",
+          "page": 7,
+          "bbox": {
+            "x0": 10,
+            "x1": 585.3,
+            "top": 64.6,
+            "bottom": 781.3
+          },
+          "msImages": [
+            {
+              "page": 9,
+              "image": "papers/9709_s24_ms_11/img/ms-6.png",
+              "bbox": {
+                "x0": 40,
+                "x1": 800,
+                "top": 391.2,
+                "bottom": 460.6
+              }
+            },
+            {
+              "page": 10,
+              "image": "papers/9709_s24_ms_11/img/ms-6.png",
+              "bbox": {
+                "x0": 40,
+                "x1": 800,
+                "top": 78.8,
+                "bottom": 353.3
+              }
+            }
+          ],
+          "parts": [
+            {
+              "no": "6(a)",
+              "totalMark": 2,
+              "pointSum": 2,
+              "points": [
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "For curve in correct quadrant.",
+                  "answer": ""
+                },
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Fully correct including line y  x . Horizontal asymptote closer to x axis than vertical asymptote is to y axis.",
+                  "answer": ""
+                }
+              ]
+            },
+            {
+              "no": "6(b)",
+              "totalMark": 3,
+              "pointSum": 3,
+              "points": [
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Allow x and y swapped around.",
+                  "answer": "2 2 y 2  x 4   2 y2  x   4 leading to or  x  4  y2"
+                },
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "2 2 y2  2 x     leading to y   or  x  4  y 4 x  4"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "2 f 1  x     x  4"
+                }
+              ]
+            },
+            {
+              "no": "6(c)",
+              "totalMark": 1,
+              "pointSum": 1,
+              "points": [
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": " x  2"
+                }
+              ]
+            },
+            {
+              "no": "6(d)",
+              "totalMark": 1,
+              "pointSum": 1,
+              "points": [
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Accept other correct answers e.g. ‘f is only defined for positive values of x and f–1 is only defined for negative values of x’ or ‘domains do not overlap’ or ‘the y values cannot be the same’ or ‘the x values cannot be the same’.",
+                  "answer": "Because f 1 is always negative and f is always positive or curves do not intersect"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "no": "7",
+          "mark": 8,
+          "pointSum": 8,
+          "image": "papers/9709_s24_qp_11/img/q-7.png",
+          "page": 8,
+          "bbox": {
+            "x0": 10,
+            "x1": 585.3,
+            "top": 64.4,
+            "bottom": 769.6
+          },
+          "msImages": [
+            {
+              "page": 10,
+              "image": "papers/9709_s24_ms_11/img/ms-7.png",
+              "bbox": {
+                "x0": 40,
+                "x1": 800,
+                "top": 421,
+                "bottom": 463.2
+              }
+            },
+            {
+              "page": 11,
+              "image": "papers/9709_s24_ms_11/img/ms-7.png",
+              "bbox": {
+                "x0": 40,
+                "x1": 800,
+                "top": 78.8,
+                "bottom": 294.5
+              }
+            }
+          ],
+          "parts": [
+            {
+              "no": "7(a)",
+              "totalMark": 1,
+              "pointSum": 1,
+              "points": [
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Condone working in degrees if converted to radians at the end. AG",
+                  "answer": "π 10 10 Angle  =  cos1 or sin1  0.7297 2 15 15"
+                }
+              ]
+            },
+            {
+              "no": "7(b)",
+              "totalMark": 7,
+              "pointSum": 7,
+              "points": [
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "152 102 BC =  11.18... or 5 5  "
+                },
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "150.7297  10.9455  Arc AB ="
+                },
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "Perimeter = their BC + their arc AB + 25 + 5π"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "AWRT",
+                  "answer": "Perimeter = 62.8"
+                },
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "1 Area sector AOB = 152  0.7297   82.09  2"
+                },
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "1 π Area = 10 their BC + their sector AOB + 102 2 4"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "AWRT",
+                  "answer": "Area = 217"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "no": "8",
+          "mark": 8,
+          "pointSum": 8,
+          "image": "papers/9709_s24_qp_11/img/q-8.png",
+          "page": 10,
+          "bbox": {
+            "x0": 10,
+            "x1": 585.3,
+            "top": 64.2,
+            "bottom": 785.1
+          },
+          "msImages": [
+            {
+              "page": 12,
+              "image": "papers/9709_s24_ms_11/img/ms-8.png",
+              "bbox": {
+                "x0": 40,
+                "x1": 800,
+                "top": 78.8,
+                "bottom": 211.5
+              }
+            },
+            {
+              "page": 13,
+              "image": "papers/9709_s24_ms_11/img/ms-8.png",
+              "bbox": {
+                "x0": 40,
+                "x1": 800,
+                "top": 78.8,
+                "bottom": 233.6
+              }
+            }
+          ],
+          "parts": [
+            {
+              "no": "8(a)",
+              "totalMark": 4,
+              "pointSum": 4,
+              "points": [
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": true,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "2  4p1  2513 p"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "40 p  9"
+                },
+                {
+                  "code": "DM1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Using their p to find d.",
+                  "answer": " 40   74  d   4  1   25      9   9 "
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "10th term = 259d  49"
+                }
+              ]
+            },
+            {
+              "no": "8(b)",
+              "totalMark": 4,
+              "pointSum": 4,
+              "points": [
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "4q 12 2513 q 2    ⇒ 16q 17q 324  0"
+                },
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Solve 3 term quadratic with real solutions.",
+                  "answer": " q4  16q81  0   q4  leading to"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "17 Ignore . 20",
+                  "answer": "3  r   5"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Ignore extra solution. SC B1 if no method shown for solving quadratic.",
+                  "answer": "25 125 Sum to infinity =  3 2 1 5"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "no": "9",
+          "mark": 6,
+          "pointSum": 6,
+          "image": "papers/9709_s24_qp_11/img/q-9.png",
+          "page": 12,
+          "bbox": {
+            "x0": 10,
+            "x1": 585.3,
+            "top": 64.4,
+            "bottom": 791.4799999999999
+          },
+          "msImages": [
+            {
+              "page": 14,
+              "image": "papers/9709_s24_ms_11/img/ms-9.png",
+              "bbox": {
+                "x0": 40,
+                "x1": 800,
+                "top": 78.8,
+                "bottom": 308.7
+              }
+            }
+          ],
+          "parts": [
+            {
+              "no": "9",
+              "totalMark": 6,
+              "pointSum": 6,
+              "points": [
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "2.4  1. May be done using This would be the only mark 1 available if candidate integrates y.",
+                  "answer": "7 7 Volume of cylinder = π 12   π 5 5"
+                },
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "No further marks available if  y .",
+                  "answer": "1 Volume under curve =  π  dx 5x 4 2  3"
+                },
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Calculator used for integration scores no further marks.",
+                  "answer": "3 1   π  5x 4 =   3  5 "
+                },
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Calculator used for integration scores no further marks.",
+                  "answer": "3 1   π  5x 4 =   3  5 "
+                },
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Uses limits 1, 2.4 in an integral of y2.",
+                  "answer": "1 3    3  = π  83 1  π     5  5   "
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "SC B1 if the only error is not showing substitution.",
+                  "answer": "7 3 4 Volume = π  π = π 5 5 5"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "no": "10",
+          "mark": 8,
+          "pointSum": 8,
+          "image": "papers/9709_s24_qp_11/img/q-10.png",
+          "page": 14,
+          "bbox": {
+            "x0": 10,
+            "x1": 585.3,
+            "top": 65.6,
+            "bottom": 787.9
+          },
+          "msImages": [
+            {
+              "page": 15,
+              "image": "papers/9709_s24_ms_11/img/ms-10.png",
+              "bbox": {
+                "x0": 40,
+                "x1": 800,
+                "top": 78.8,
+                "bottom": 379.9
+              }
+            }
+          ],
+          "parts": [
+            {
+              "no": "10",
+              "totalMark": 8,
+              "pointSum": 8,
+              "points": [
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Finding equation of tangent and substituting into circle equation. Must be mx9.",
+                  "answer": "x 32 y2 x 32 mx 92  18 y  mx 9 leading to  18"
+                },
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Brackets expanded and all terms collected on one side of the equation. May be implied in the discriminant. m cannot be numeric.",
+                  "answer": "x2  6x  9  m2x2 18mx  81  18 leading to   m2 1 x2  6 18m x  72   0 "
+                },
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": true,
+                  "ft": false,
+                  "guidance": "Use of b2  4ac . Not in quadratic formula. m cannot be numeric, c must be numeric.",
+                  "answer": "6 18m2  m2     4 1  72  0"
+                },
+                {
+                  "code": "DM1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Simplifies to 3 term quadratic.",
+                  "answer": "2   36m 216m252 0 leading to m2  6m  7  0  "
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Condone no method for solving quadratic shown.",
+                  "answer": "m1 or m 7"
+                },
+                {
+                  "code": "DM1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Must be correct x for their quadratic.",
+                  "answer": "m 1 leading to 2x2  24x  72  0 leading to x  6"
+                },
+                {
+                  "code": "DM1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Must be correct x for their quadratic.",
+                  "answer": "6 m  7 leading to 50x2  120x  72  0 leading to x   5"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": " 6 3  6, 3,  ,     5 5 "
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "no": "11",
+          "mark": 13,
+          "pointSum": 13,
+          "image": "papers/9709_s24_qp_11/img/q-11.png",
+          "page": 16,
+          "bbox": {
+            "x0": 10,
+            "x1": 585.3,
+            "top": 64.6,
+            "bottom": 769.9
+          },
+          "msImages": [
+            {
+              "page": 17,
+              "image": "papers/9709_s24_ms_11/img/ms-11.png",
+              "bbox": {
+                "x0": 40,
+                "x1": 800,
+                "top": 78.8,
+                "bottom": 360
+              }
+            },
+            {
+              "page": 18,
+              "image": "papers/9709_s24_ms_11/img/ms-11.png",
+              "bbox": {
+                "x0": 40,
+                "x1": 800,
+                "top": 78.8,
+                "bottom": 371.9
+              }
+            }
+          ],
+          "parts": [
+            {
+              "no": "11(a)",
+              "totalMark": 5,
+              "pointSum": 5,
+              "points": [
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "dy 12 3    dx x4 x2"
+                },
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Set = 0 or uses , ⩽ and simplifies.  dy A B Must be from   . dx x4 x2",
+                  "answer": "dy 12 3 3x4 12x2 3x2     0 leading to  0 or -12 + = 0 dx x4 x2"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "SC B1 for x2 if M0 scored.",
+                  "answer": "3x2  x2  x2  4  0 leading to only"
+                },
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": true,
+                  "guidance": "Allow and/or.",
+                  "answer": "2  x  0 and 0  x  2 or (-2, 0) and (0, 2) or 2  x  2 and x  0"
+                },
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": true,
+                  "guidance": "Allow 2  x  0 and / or 0  x  2 but only B1B0 if 0 included in either or both. Allow [–2, 0) and (0, 2]. Allow B1B0 for 2  x  2 or (–2, 2). dy A B Must be from   . dx x4 x2 B marks only available if   . dx x4 x2",
+                  "answer": ""
+                }
+              ]
+            },
+            {
+              "no": "11(b)",
+              "totalMark": 8,
+              "pointSum": 8,
+              "points": [
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": true,
+                  "ft": false,
+                  "guidance": "dy Using their . dx",
+                  "answer": "[At x  1] y  3 and m tan  9"
+                },
+                {
+                  "code": "DM1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "1 1 m norm    9 9"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "1  1 26  Equation of normal is y  3  x  1 leading to y  x    9  9 9 "
+                },
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "At x  1, y 1,m  9"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "y19  x1   leading to y 9x8  Equation of tangent is"
+                },
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Equates their tangent and their normal.",
+                  "answer": "1 26  49  Meet when x   9x  8 leading to x  1.19512,   9 9  41 "
+                },
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "If  y  y is used integration must be correct and 2 1 substitution shown.",
+                  "answer": "1  26  Area =  their1 .19512  their  8   2  9 "
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "AWRT Accept fraction wrt 6.51",
+                  "answer": "6.51"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "0500_s24_qp_11",
+      "mode": "manual",
+      "title": "英语 0500/11 阅读（2024 年 5/6 月）",
+      "subjectCode": "0500",
+      "subjectName": "英语",
+      "level": "IGCSE",
+      "season": "s24",
+      "component": "11",
+      "qpUrl": "https://www.cambridgeinternational.org/Images/521350-june-2024-question-paper-11.pdf",
+      "msUrl": "https://www.cambridgeinternational.org/Images/521328-june-2024-mark-scheme-paper-11.pdf",
+      "maxMark": 80,
+      "durationMin": 120,
+      "source": {
+        "qp": {
+          "host": "www.cambridgeinternational.org",
+          "url": "https://www.cambridgeinternational.org/Images/521350-june-2024-question-paper-11.pdf",
+          "sha256": "624b1fa85c3e53b04a044b28b15501922a08f0bc59b02fce40f2e5c52263caa5",
+          "path": "papers\\0500_s24_qp_11\\qp.pdf"
+        },
+        "ms": {
+          "host": "www.cambridgeinternational.org",
+          "url": "https://www.cambridgeinternational.org/Images/521328-june-2024-mark-scheme-paper-11.pdf",
+          "sha256": "6123bf7bc150c6fc7ab39e7f4d942001a6fb0e3e8059df9ab603fc528385728f",
+          "path": "papers\\0500_s24_ms_11\\ms.pdf"
+        }
+      },
+      "reading": {
+        "key": "0500_s24_insert_11",
+        "pages": [
+          {
+            "page": 1,
+            "image": "papers/0500_s24_insert_11/img/insert-1.png",
+            "bbox": {
+              "x0": 0,
+              "x1": 595.3,
+              "top": 0,
+              "bottom": 841.9
+            }
+          },
+          {
+            "page": 2,
+            "image": "papers/0500_s24_insert_11/img/insert-2.png",
+            "bbox": {
+              "x0": 0,
+              "x1": 595.3,
+              "top": 0,
+              "bottom": 841.9
+            }
+          },
+          {
+            "page": 3,
+            "image": "papers/0500_s24_insert_11/img/insert-3.png",
+            "bbox": {
+              "x0": 0,
+              "x1": 595.3,
+              "top": 0,
+              "bottom": 841.9
+            }
+          },
+          {
+            "page": 4,
+            "image": "papers/0500_s24_insert_11/img/insert-4.png",
+            "bbox": {
+              "x0": 0,
+              "x1": 595.3,
+              "top": 0,
+              "bottom": 841.9
+            }
+          },
+          {
+            "page": 5,
+            "image": "papers/0500_s24_insert_11/img/insert-5.png",
+            "bbox": {
+              "x0": 0,
+              "x1": 595.3,
+              "top": 0,
+              "bottom": 841.9
+            }
+          },
+          {
+            "page": 6,
+            "image": "papers/0500_s24_insert_11/img/insert-6.png",
+            "bbox": {
+              "x0": 0,
+              "x1": 595.3,
+              "top": 0,
+              "bottom": 841.9
+            }
+          },
+          {
+            "page": 7,
+            "image": "papers/0500_s24_insert_11/img/insert-7.png",
+            "bbox": {
+              "x0": 0,
+              "x1": 595.3,
+              "top": 0,
+              "bottom": 841.9
+            }
+          },
+          {
+            "page": 8,
+            "image": "papers/0500_s24_insert_11/img/insert-8.png",
+            "bbox": {
+              "x0": 0,
+              "x1": 595.3,
+              "top": 0,
+              "bottom": 841.9
+            }
+          }
+        ],
+        "texts": [
+          {
+            "label": "Text A",
+            "page": 2
+          },
+          {
+            "label": "Text B",
+            "page": 3
+          },
+          {
+            "label": "Text C",
+            "page": 4
+          }
+        ]
+      },
+      "questions": [
+        {
+          "no": "1(a)",
+          "question": "1",
+          "mark": 1,
+          "qpMark": 1,
+          "text": "Give the three ways to travel that we might find ‘more interesting’ according to the text.\n•\n•\n•",
+          "criteria": "Award 1 mark for any combination of three from: • bamboo train(s) • dog sled(s) • toboggan(s) / Monte Toboggan • Coco taxi / tricycle(s) • DUKW / amphibious truck(s)",
+          "bands": [],
+          "readingText": "Text A",
+          "page": 2
+        },
+        {
+          "no": "1(b)(i)",
+          "question": "1",
+          "mark": 2,
+          "qpMark": 2,
+          "text": "Using your own words, explain what the text means by:\n‘unusual types’ (line 3)",
+          "criteria": "Award 2 marks for full explanation (both strands). Award 1 mark for partial explanation. • strange / curious / different to what is expected / not normal / bizarre / uncommon / unordinary / unconventional • forms / kinds / modes / ways / options / varieties / methods / means / versions (needs a sense of plural) Credit alternatives explaining the whole phrase.",
+          "bands": [],
+          "readingText": "Text A",
+          "page": 2
+        },
+        {
+          "no": "1(b)(ii)",
+          "question": "1",
+          "mark": 2,
+          "qpMark": 2,
+          "text": "Using your own words, explain what the text means by:\n‘unforgettable experience’ (lines 3 and 4)",
+          "criteria": "Award 2 marks for full explanation (both strands). Award 1 mark for partial explanation. • memorable / memory / something you would remember / stay with you • activity / thing to do / adventure / exploit / event (in your life) Credit alternatives explaining the whole phrase.",
+          "bands": [],
+          "readingText": "Text A",
+          "page": 2
+        },
+        {
+          "no": "1(c)",
+          "question": "1",
+          "mark": 2,
+          "qpMark": 2,
+          "text": "Re-read paragraph 3 (‘Coco Taxi ’ tourists.’).\nGive two different reasons why Coco Taxi might appeal to tourists.\n•\n•",
+          "criteria": "Award 1 mark for each idea, up to a maximum of 2. • look(s): yellow / cute / shaped like coconuts • worked by pedal power / ‘greener’ option • faster than regular taxis / better in traffic Cambridge IGCSE – Mark Scheme",
+          "bands": [],
+          "readingText": "Text A",
+          "page": 2
+        },
+        {
+          "no": "1(d)(i)",
+          "question": "1",
+          "mark": 2,
+          "qpMark": 2,
+          "text": "Re-read paragraph 4 (‘Monte Toboggan ’ to Monte.’).\nIdentify two features of the Monte Toboggan ride that might particularly appeal to tourists\nlooking for a traditional transport experience.\n•\n•",
+          "criteria": "Award 1 mark for each idea, up to a maximum of 2. • clothes worn by men operating them / white cotton clothes / straw hats / (old-fashioned) costume • been in use since 1850 / still used by locals today • natural materials / wicker sled / wooden runners / simple / rustic",
+          "bands": [],
+          "readingText": "Text A",
+          "page": 2
+        },
+        {
+          "no": "1(d)(ii)",
+          "question": "1",
+          "mark": 3,
+          "qpMark": 3,
+          "text": "Re-read paragraph 4 (‘Monte Toboggan ’ to Monte.’).\nExplain why the Monte Toboggan ride might be of concern to more cautious tourists.\n© UCLES 2024 06_0500_11_2024_1.19\n3",
+          "criteria": "Award 1 mark for each idea, up to a maximum of 3. • high speed / extremely fast / speed of 48 km per hour • only brakes are the men’s boots / no proper brake(s) / basic method for braking • down windy streets / narrow streets / nature of streets used • thousands of other tourists / very busy",
+          "bands": [],
+          "readingText": "Text A",
+          "page": 2
+        },
+        {
+          "no": "1(e)",
+          "question": "1",
+          "mark": 3,
+          "qpMark": 3,
+          "text": "Re-read paragraphs 5 and 6 (‘DUKW ’ disappointment.’).\nUsing your own words, explain why some tourists might prefer to avoid using unusual modes\nof transport such as DUKWs while travelling.\n© UCLES 2024 06_0500_11_2024_1.19 [Turn over\n4\nRead Text B, The Hyperloop high-speed transport system, in the insert and then answer Question 1(f)\non this question paper.",
+          "criteria": "Award 1 mark for each idea, predominantly in own words, up to a maximum of 3. • military associations (in past) • might not be safe / may be dangerous • may not be reliable • prices can be variable / can be exploited / could be expensive • might have to wait a long time / may not be able to get a place on one Answers which are entirely in the words of the text should not be credited. Cambridge IGCSE – Mark Scheme",
+          "bands": [],
+          "readingText": "Text A",
+          "page": 3
+        },
+        {
+          "no": "1(f)",
+          "question": "1",
+          "mark": 15,
+          "qpMark": 15,
+          "text": "According to Text B, what might supporters of the Hyperloop consider to be its advantages\nand appeal?\nYou must use continuous writing (not note form) and use your own words as far as possible.\nYour summary should not be more than 120 words.\nUp to 10 marks are available for the content of your answer and up to 5 marks for the\nquality of your writing.\n© UCLES 2024 06_0500_11_2024_1.19\n5\n© UCLES 2024 06_0500_11_2024_1.19 [Turn over\n6\nRead Text C, Riding the rails: learning how to drive a dog-sled, in the insert and then answer\nQuestions 2(a)–(d) on this question paper.\nQuestion 2\n(a) Identify a word or phrase from the text which suggests the same idea as the words\nunderlined:\n(i) One of Lyn’s dog-team was distracted by what it found to be an overpoweringly attractive\nsmell.\n(ii) The lead dog did not listen to Lyn’s commands because its natural urges were to follow\nthe smell.\n(iii) Using the brake did not help Lyn to control the excited rush forwards of the dogs pulling\nher sled.\n(iv) Lyn’s hosts organised their lives to have the smallest possible impact on the environment.\n(b) Using your own words, explain what the writer means by each of the words underlined:\nAs the sky gradually turned indigo in the fading light, the scraping of ice and frantic unheeded\ncommands to my sled dog-team broke the stillness. Thundering down the frozen waterway, I\nsnatched anxious glimpses over my shoulder. Where was Mike, my guide? Would his tracker\nstill pick up my signal with the gap between us increasing by the minute?\n(i) gradually ................................................................................................................\n(ii) unheeded ..............................................................................................................\n(iii) glimpses ................................................................................................................\n© UCLES 2024 06_0500_11_2024_1.19\n7\n(c) Use one example from the text below to explain how the writer suggests her feelings when\nshe first arrived in Eagle.\nUse your own words in your explanation.\nStill spellbound from gazing at the enormity of the Alaskan wilderness, I’d stepped down from\nthe mail-plane into the miniature perfection of Eagle, a fascinating, history-packed hamlet of\ntimber dwellings, home to just 85 residents. I was immediately wrapped in the customary bear\nhug by Mike’s wife, Scarlett, and cocooned in layers of Arctic-grade outerwear.\n© UCLES 2024 06_0500_11_2024_1.19 [Turn over\n8\n(d) Re-read paragraphs 8 and 11.\n• Paragraph 8 begins ‘In theory lessons, ...’ and is about riding on the snow and ice.\n• Paragraph 11 begins ‘The most memorable ’’ and is about the writer’s feelings that night.\nExplain how the writer uses language to convey meaning and to create effect in these\nparagraphs. Choose three examples of words or phrases from each paragraph to support\nyour answer. Your choices should include the use of imagery.\nWrite about 200 to 300 words.\nUp to 15 marks are available for the content of your answer.\n© UCLES 2024 06_0500_11_2024_1.19\n9\n© UCLES 2024 06_0500_11_2024_1.19 [Turn over\n10\nRe-read Text C, Riding the rails: learning how to drive a dog-sled, in the insert and then answer\nQuestion 3 on this question paper.\nQuestion 3\nYou are Mike. The Ultimate Experience Travel Company which advertises your expeditions has seen\nLyn Marshall’s article reviewing her holiday in Alaska and has some concerns about the expedition and\nabout using dogs to pull sleds. The company has asked you for a formal report.\nIn your report you should:\n• explain exactly what happened during the evening exploration and the measures you take to ensure\nthe safety and comfort of tourists\n• remind the company of the different things tourists enjoy about the holiday you offer and why\n• reassure the company that its various concerns about using dogs to pull sleds are unfounded and\nexplain why you think that this form of transport is important to protect.\nWrite the words of the report.\nWrite about 250 to 350 words.\nUp to 15 marks are available for the content of your answer and up to 10 marks for the quality\nof your writing.\n© UCLES 2024 06_0500_11_2024_1.19\n11\n© UCLES 2024 06_0500_11_2024_1.19 [Turn over\n12\nAdditional Page\nIf you use the following lined page to complete the answer(s) to any question(s), the question number(s)\nmust be clearly shown.\n© UCLES 2024 06_0500_11_2024_1.19\n13\nAdditional Page\nIf you use the following lined page to complete the answer(s) to any question(s), the question number(s)\nmust be clearly shown.\n© UCLES 2024 06_0500_11_2024_1.19\n14\nBLANK PAGE\n© UCLES 2024 06_0500_11_2024_1.19\n15\nBLANK PAGE\n© UCLES 2024 06_0500_11_2024_1.19\n16\nBLANK PAGE\nPermission to reproduce items where third-party owned material protected by copyright is included has been sought and cleared where possible. Every\nreasonable effort has been made by the publisher (UCLES) to trace copyright holders, but if any items requiring clearance have unwittingly been included, the\npublisher will be pleased to make amends at the earliest possible opportunity.\nTo avoid the issue of disclosure of answer-related information to candidates, all copyright acknowledgements are reproduced online in the Cambridge\nAssessment International Education Copyright Acknowledgements Booklet. This is produced for each series of examinations and is freely available to download\nat www.cambridgeinternational.org after the live examination series.\nCambridge Assessment International Education is part of Cambridge Assessment. Cambridge Assessment is the brand name of the University of Cambridge\nLocal Examinations Syndicate (UCLES), which is a department of the University of Cambridge.\n© UCLES 2024 06_0500_11_2024_1.19",
+          "criteria": "You must use continuous writing (not note form) and use your own words as far as possible. Your summary should not be more than 120 words. Up to 10 marks are available for the content of your answer and up to 5 marks for the quality of your writing.",
+          "bands": [
+            {
+              "level": 5,
+              "marks": "9–10",
+              "text": " A very effective response that demonstrates a thorough understanding of the"
+            },
+            {
+              "level": 4,
+              "marks": "7–8",
+              "text": " An effective response that demonstrates a competent understanding of the"
+            },
+            {
+              "level": 3,
+              "marks": "5–6",
+              "text": " A partially effective response that demonstrates a reasonable understanding of"
+            },
+            {
+              "level": 2,
+              "marks": "3–4",
+              "text": " A basic response that demonstrates some understanding of the requirements of"
+            },
+            {
+              "level": 1,
+              "marks": "1–2",
+              "text": " A response that demonstrates a limited understanding of the task."
+            },
+            {
+              "level": 0,
+              "marks": "0",
+              "text": " No creditable content."
+            },
+            {
+              "level": 3,
+              "marks": "4–5",
+              "text": " A relevant response that is expressed clearly, fluently and mostly with concision."
+            },
+            {
+              "level": 2,
+              "marks": "3–2",
+              "text": " A relevant response that is generally expressed clearly, with some evidence of"
+            },
+            {
+              "level": 1,
+              "marks": "1",
+              "text": " A relevant response that lacks clarity and concision."
+            },
+            {
+              "level": 0,
+              "marks": "0",
+              "text": " No creditable content."
+            }
+          ],
+          "readingText": "Text B",
+          "page": 4
+        },
+        {
+          "no": "2(a)(i)",
+          "question": "2",
+          "mark": 1,
+          "qpMark": 1,
+          "text": "Identify a word or phrase from the text which suggests the same idea as the words\nOne of Lyn’s dog-team was distracted by what it found to be an overpoweringly attractive\nsmell.",
+          "criteria": "Accept cloze responses that repeat all / some of the question stem with the correct answer.",
+          "bands": [],
+          "readingText": "Text C",
+          "page": 6
+        },
+        {
+          "no": "2(a)(ii)",
+          "question": "2",
+          "mark": 1,
+          "qpMark": 1,
+          "text": "Identify a word or phrase from the text which suggests the same idea as the words\nThe lead dog did not listen to Lyn’s commands because its natural urges were to follow\nthe smell.",
+          "criteria": "Accept cloze responses that repeat all / some of the question stem with the correct answer.",
+          "bands": [],
+          "readingText": "Text C",
+          "page": 6
+        },
+        {
+          "no": "2(a)(iii)",
+          "question": "2",
+          "mark": 1,
+          "qpMark": 1,
+          "text": "Identify a word or phrase from the text which suggests the same idea as the words\nUsing the brake did not help Lyn to control the excited rush forwards of the dogs pulling\nher sled.",
+          "criteria": "Accept cloze responses that repeat all / some of the question stem with the correct answer.",
+          "bands": [],
+          "readingText": "Text C",
+          "page": 6
+        },
+        {
+          "no": "2(a)(iv)",
+          "question": "2",
+          "mark": 1,
+          "qpMark": 1,
+          "text": "Identify a word or phrase from the text which suggests the same idea as the words\nLyn’s hosts organised their lives to have the smallest possible impact on the environment.",
+          "criteria": "Accept cloze responses that repeat all / some of the question stem with the correct answer. Cambridge IGCSE – Mark Scheme",
+          "bands": [],
+          "readingText": "Text C",
+          "page": 6
+        },
+        {
+          "no": "2(b)(i)",
+          "question": "2",
+          "mark": 1,
+          "qpMark": 1,
+          "text": "Using your own words, explain what the writer means by each of the words underlined:\ngradually",
+          "criteria": "Using your own words, explain what the writer means by each of the words underlined: As the sky gradually turned indigo in the fading light, the scraping of ice and frantic unheeded commands to my sled dog-team broke the stillness. Thundering down the frozen waterway, I snatched anxious glimpses over my shoulder. Where was Mike, my guide? Would his tracker still pick up my signal with the gap between us increasing by the minute? • gradually: bit by bit, progressively, little by little, increasingly, slowly, over time",
+          "bands": [],
+          "readingText": "Text C",
+          "page": 6
+        },
+        {
+          "no": "2(b)(ii)",
+          "question": "2",
+          "mark": 1,
+          "qpMark": 1,
+          "text": "Using your own words, explain what the writer means by each of the words underlined:\nunheeded",
+          "criteria": "Using your own words, explain what the writer means by each of the words underlined: • unheeded: ignored, disobeyed, neglected, unobserved, taken no notice of, not listened to, not followed",
+          "bands": [],
+          "readingText": "Text C",
+          "page": 6
+        },
+        {
+          "no": "2(b)(iii)",
+          "question": "2",
+          "mark": 1,
+          "qpMark": 1,
+          "text": "Using your own words, explain what the writer means by each of the words underlined:\nglimpses\n© UCLES 2024 06_0500_11_2024_1.19\n7",
+          "criteria": "Using your own words, explain what the writer means by each of the words underlined: • glimpses: glance(s), quick look(s), peek(s), small look(s) Cambridge IGCSE – Mark Scheme",
+          "bands": [],
+          "readingText": "Text C",
+          "page": 6
+        },
+        {
+          "no": "2(c)",
+          "question": "2",
+          "mark": 3,
+          "qpMark": 3,
+          "text": "Use one example from the text below to explain how the writer suggests her feelings when\nshe first arrived in Eagle.\nUse your own words in your explanation.\nStill spellbound from gazing at the enormity of the Alaskan wilderness, I’d stepped down from\nthe mail-plane into the miniature perfection of Eagle, a fascinating, history-packed hamlet of\ntimber dwellings, home to just 85 residents. I was immediately wrapped in the customary bear\nhug by Mike’s wife, Scarlett, and cocooned in layers of Arctic-grade outerwear.\n© UCLES 2024 06_0500_11_2024_1.19 [Turn over\n8",
+          "criteria": "Award 3 marks for an appropriate example with a comprehensive explanation which shows understanding of how the writer suggests her feelings. Award 2 marks for an appropriate example and attempt at an explanation which shows some understanding of how the writer suggests her feelings. Award 1 mark for an example with an attempt at an explanation which shows awareness of the writer’s feelings. The explanation may be partial. The explanation must be predominantly in the candidate’s own words. Responses might use the following: • Still spellbound from gazing at the enormity of the Alaskan wilderness: lingering impact; vast landscape; captivating / awe, mystical / magical • miniature perfection of Eagle, a fascinating, history-packed hamlet of timber dwellings: village / collection of a few homes, peaceful; intensely interested; as if a tiny model or copy; unflawed; sense of mystery / past intrigue • immediately wrapped in the customary bear hug: usual warm welcome; made to feel at home; huge cuddle / fully encompassed • cocooned in layers of Arctic-grade outerwear: comfortable and shielded from the cold; thick, swathes of protection; reminiscent of a caterpillar / transformation; good quality garments Cambridge IGCSE – Mark Scheme",
+          "bands": [],
+          "readingText": "Text C",
+          "page": 7
+        },
+        {
+          "no": "2(d)",
+          "question": "2",
+          "mark": 15,
+          "qpMark": 15,
+          "text": "Re-read paragraphs 8 and 11.\n• Paragraph 8 begins ‘In theory lessons, ...’ and is about riding on the snow and ice.\n• Paragraph 11 begins ‘The most memorable ’’ and is about the writer’s feelings that night.\nExplain how the writer uses language to convey meaning and to create effect in these\nparagraphs. Choose three examples of words or phrases from each paragraph to support\nyour answer. Your choices should include the use of imagery.\nWrite about 200 to 300 words.\nUp to 15 marks are available for the content of your answer.\n© UCLES 2024 06_0500_11_2024_1.19\n9\n© UCLES 2024 06_0500_11_2024_1.19 [Turn over\n10\nRe-read Text C, Riding the rails: learning how to drive a dog-sled, in the insert and then answer\nQuestion 3 on this question paper.\nQuestion 3\nYou are Mike. The Ultimate Experience Travel Company which advertises your expeditions has seen\nLyn Marshall’s article reviewing her holiday in Alaska and has some concerns about the expedition and\nabout using dogs to pull sleds. The company has asked you for a formal report.\nIn your report you should:\n• explain exactly what happened during the evening exploration and the measures you take to ensure\nthe safety and comfort of tourists\n• remind the company of the different things tourists enjoy about the holiday you offer and why\n• reassure the company that its various concerns about using dogs to pull sleds are unfounded and\nexplain why you think that this form of transport is important to protect.\nWrite the words of the report.\nWrite about 250 to 350 words.\nUp to 15 marks are available for the content of your answer and up to 10 marks for the quality\nof your writing.\n© UCLES 2024 06_0500_11_2024_1.19\n11\n© UCLES 2024 06_0500_11_2024_1.19 [Turn over\n12\nAdditional Page\nIf you use the following lined page to complete the answer(s) to any question(s), the question number(s)\nmust be clearly shown.\n© UCLES 2024 06_0500_11_2024_1.19\n13\nAdditional Page\nIf you use the following lined page to complete the answer(s) to any question(s), the question number(s)\nmust be clearly shown.\n© UCLES 2024 06_0500_11_2024_1.19\n14\nBLANK PAGE\n© UCLES 2024 06_0500_11_2024_1.19\n15\nBLANK PAGE\n© UCLES 2024 06_0500_11_2024_1.19\n16\nBLANK PAGE\nPermission to reproduce items where third-party owned material protected by copyright is included has been sought and cleared where possible. Every\nreasonable effort has been made by the publisher (UCLES) to trace copyright holders, but if any items requiring clearance have unwittingly been included, the\npublisher will be pleased to make amends at the earliest possible opportunity.\nTo avoid the issue of disclosure of answer-related information to candidates, all copyright acknowledgements are reproduced online in the Cambridge\nAssessment International Education Copyright Acknowledgements Booklet. This is produced for each series of examinations and is freely available to download\nat www.cambridgeinternational.org after the live examination series.\nCambridge Assessment International Education is part of Cambridge Assessment. Cambridge Assessment is the brand name of the University of Cambridge\nLocal Examinations Syndicate (UCLES), which is a department of the University of Cambridge.\n© UCLES 2024 06_0500_11_2024_1.19",
+          "criteria": "Re-read paragraphs 8 and 11. • Paragraph 8 begins ‘In theory lessons, ...’ and is about riding on the snow and ice. • Paragraph 11 begins ‘The most memorable …’ and is about the writer’s feelings that night. Explain how the writer uses language to convey meaning and to create effect in these paragraphs. Choose three examples of words or phrases from each paragraph to support your answer. Your choices should include the use of imagery. Write about 200 to 300 words. Up to 15 marks are available for the content of your answer. Paragraph 8 begins ‘In theory lessons, ...’ and is about riding on the snow and ice. Overview might include: intricate beauty of the trail; continuously changing conditions convey a sense of the unpredictability of nature • “ice highway”: route across the ice; frozen ‘road’, wide channel; suggests a main commuter route / fast moving traffic; impressive • (from) porcelain smooth: (areas where there are) no bumps, (expensive) type of material / pottery / china; perfect finish; as if crafted/shaped; glossy; delicate/strong • (to) oversized ice-cubes: big regular-shaped blocks; out of proportion; unexpected / out of place / extreme; as if positioned there deliberately • slam: smash, bump into; dangerous / risk of serious injury; violent, extreme force • winding through spruce forests: twisting, turning; following a trail between trees; meandering; enjoying the ride • tracing soft, snow-covered lines: gentle movement, delicate; little impact on snow, shallow mark only where they have been; as if following / leaving a slight path / suggestion only; soothing/affectionate • precious delight: extremely enjoyable, special experience; something to savour / not take for granted; a memory to guard / protect • criss-crossing a small lake's glassy surface: zigzagging (along); frictionless; transparent, reflective, shiny surface; lattice effect, whimsical • exquisite designs: delicate, beautiful patterns; complex, intricate, finely detailed; skilfully crafted • crystal bubbles of all shapes and sizes suspended in time: frozen spheres of air, variety of dimensions, perfectly clear; potentially fragile; captured mid movement; magical power, fairytale/sci fi transformation • cascading into the dark depths: as though descending, appearing to be falling away though not moving; intrigue, mystery of the waters below that can never be reached Only credit comments on stylistic effect where these are explicitly linked to choices. Cambridge IGCSE – Mark Scheme Paragraph 11 begins ‘The most memorable …’ and is about the writer’s feelings that night. Overview might include: contrast between human achievements and nature’s craft. • using only nature’s materials, we shovelled and hacked: resources provided by nature; heavy digging; indiscriminate cutting; rough, unsophisticated actions of humans • a reflective wall of logs threw the pit-fire’s heat under our makeshift roof: the warmth from the flames bounces back; temporary, basic shelter; cosy / elemental • passion about life out here, the joy of relative freedom: strong beliefs, conviction about approach to living; unrestricted deep emotion • nature’s artwork: picture / painting / canvas; deliberately designed for effect; masterpiece; immense beauty • a ceiling of stars on dark nights: so many stars they form a roof; homely, protective • flooded with rippling, emerald, green curtains: full of bright, vibrant colour; beautiful jewel, valuable; rolling, flowing motion; covering / spectacle / framed • (as I) burrowed down (for the night): huddled safely; cosy, comfortable; animal digging a shelter • fire crackling in the stillness: sounds from the sparks as the wood burns; breaking the silence; calming, peaceful • the howling of wolves drifted to us: noises of wild animals in the distance carried gently on the air; unthreatening, calming • (it was a) moment of complete and utter contentment: brief point in her life, total satisfaction, peace, tranquillity; unspoilt Only credit comments on stylistic effect where these are explicitly linked to choices. Cambridge IGCSE – Mark Scheme",
+          "bands": [
+            {
+              "level": 5,
+              "marks": "13–15",
+              "text": " Wide-ranging discussion of judiciously selected language with some high-quality"
+            },
+            {
+              "level": 4,
+              "marks": "10–12",
+              "text": " Explanations are given of carefully selected words and phrases."
+            },
+            {
+              "level": 3,
+              "marks": "7–9",
+              "text": " A satisfactory attempt is made to select appropriate words and phrases."
+            },
+            {
+              "level": 2,
+              "marks": "4–6",
+              "text": " The response provides a mixture of appropriate choices and words that"
+            },
+            {
+              "level": 1,
+              "marks": "1–3",
+              "text": " The choice of words is sparse or rarely relevant."
+            },
+            {
+              "level": 0,
+              "marks": "0",
+              "text": " The response does not relate to the question."
+            }
+          ],
+          "readingText": "Text C",
+          "page": 8
+        },
+        {
+          "no": "3",
+          "question": "3",
+          "mark": 25,
+          "qpMark": 25,
+          "text": "You are Mike. The Ultimate Experience Travel Company which advertises your expeditions has seen\nLyn Marshall’s article reviewing her holiday in Alaska and has some concerns about the expedition and\nabout using dogs to pull sleds. The company has asked you for a formal report.\nIn your report you should:\n• explain exactly what happened during the evening exploration and the measures you take to ensure\nthe safety and comfort of tourists\n• remind the company of the different things tourists enjoy about the holiday you offer and why\n• reassure the company that its various concerns about using dogs to pull sleds are unfounded and\nexplain why you think that this form of transport is important to protect.\nWrite the words of the report.\nWrite about 250 to 350 words.\nUp to 15 marks are available for the content of your answer and up to 10 marks for the quality\nof your writing.\n© UCLES 2024 06_0500_11_2024_1.19\n11\n© UCLES 2024 06_0500_11_2024_1.19 [Turn over\n12\nAdditional Page\nIf you use the following lined page to complete the answer(s) to any question(s), the question number(s)\nmust be clearly shown.\n© UCLES 2024 06_0500_11_2024_1.19\n13\nAdditional Page\nIf you use the following lined page to complete the answer(s) to any question(s), the question number(s)\nmust be clearly shown.\n© UCLES 2024 06_0500_11_2024_1.19\n14\nBLANK PAGE\n© UCLES 2024 06_0500_11_2024_1.19\n15\nBLANK PAGE\n© UCLES 2024 06_0500_11_2024_1.19\n16\nBLANK PAGE\nPermission to reproduce items where third-party owned material protected by copyright is included has been sought and cleared where possible. Every\nreasonable effort has been made by the publisher (UCLES) to trace copyright holders, but if any items requiring clearance have unwittingly been included, the\npublisher will be pleased to make amends at the earliest possible opportunity.\nTo avoid the issue of disclosure of answer-related information to candidates, all copyright acknowledgements are reproduced online in the Cambridge\nAssessment International Education Copyright Acknowledgements Booklet. This is produced for each series of examinations and is freely available to download\nat www.cambridgeinternational.org after the live examination series.\nCambridge Assessment International Education is part of Cambridge Assessment. Cambridge Assessment is the brand name of the University of Cambridge\nLocal Examinations Syndicate (UCLES), which is a department of the University of Cambridge.\n© UCLES 2024 06_0500_11_2024_1.19",
+          "criteria": "A1: explain exactly what happened during the evening exploration and the measures you take to ensure the safety and comfort of tourists • lead dog distracted from job (det. irresistible scent, primal instinct) [dev. enjoy the chase / suggestion of the odour] • pack suddenly went off the wrong way (det. full speed) [dev. Lyn didn't have the experience to hold their attention / lost control] • team slowed (det. once they were tired they stopped, Mike caught up with her) [dev. knew they would stop so wasn't overly concerned] • friendly support / supervision (det. always accompany tourists on drives, evening chats to talk through essentials, taken out as a passenger) [dev. build up experience / (make) potential dangers (clear to them)] • provide special clothing (det. arctic grade gear, padded trousers) [dev. protect against the extreme cold and falls] • carry supplies (det. spare clothes, matches / flints to start fire) [dev. controlling weight in sleds is difficult so Mike carries the extra weight himself / Lyn should have been carrying supplies too / keeping wolves away] • technology / equipment (det. tracker / emergency messaging device) [dev. used to locate anyone in trouble / can’t really get lost] Cambridge IGCSE – Mark Scheme A2: remind the company of the different things tourists enjoy about the holiday you offer and why • staying in Eagle (det. hamlet, history-packed, only 85 residents) [dev. picturesque, everyone knows each other / welcomes visitors (bear hugs) / tranquil / travelling back in time] • beautiful scenery / beautiful landscape by day (det. Alaskan wilderness, spruce forests, glassy lake) [dev. awe-inspiring / immersive experience] • experiencing sustainable / eco lifestyle (det. fishing, hunting, gathering, nature’s materials) [dev. contrast with their home / sharing their passion / authenticity] • evenings / nights on the trail (det. stopped in different locations, miner’s cabin, pit-fire, Aurora Borealis) [dev. comfortable / life affirming] • adventure (det. adrenalin of downhill rides, spills and thrills) [dev. appeals as a contrast to modern, comfortable working lives / stories to share later about exploits] • learning the skills of dog sledding (det. harder than it looks to dog sled, theory lessons, corrective manoeuvres, anticipating) [dev. challenge / takes time to master / well prepared] A3: reassure the company that their various concerns about using dogs to pull sleds are unfounded and explain to them why you think that this form of transport is important to protect. • traditional form of transport (det. used for years by locals, ice highway) [dev. attracts tourists / iconic / culturally valuable] • may be needed in emergencies (det. limited other transport options, roads closed, rivers frozen, escape route) [dev. only practical way to get about over distances] • environmentally friendly mode of travel (det. leave little impact on the snow) [dev. not desirable or possible to rely on the mail plane / no need for fossil fuel] • dogs are trained / enjoy it (det. happy, yappy; primal instinct (to run)) [dev. can't force a dog pack to do what it doesn't want to] • dogs are well cared for (det. health and wellbeing paramount, secured each night) [dev. their needs get seen to before those of the human riders] • dogs are in their natural environment / suited to the task (det. wolves in the area) [dev. dogs similar to wolves that exist there in the wild / wildlife are not disturbed by dog sleds] Cambridge IGCSE – Mark Scheme",
+          "bands": [
+            {
+              "level": 5,
+              "marks": "13–15",
+              "text": " The response reveals a thorough evaluation and analysis of the text."
+            },
+            {
+              "level": 4,
+              "marks": "10–12",
+              "text": " The response demonstrates a competent reading of the text with some"
+            },
+            {
+              "level": 3,
+              "marks": "7–9",
+              "text": " The text has been read reasonably well."
+            },
+            {
+              "level": 2,
+              "marks": "4–6",
+              "text": " There is some evidence of general understanding of the main ideas, although"
+            },
+            {
+              "level": 1,
+              "marks": "1–3",
+              "text": " The response is either very general, with little reference to the text, or a"
+            },
+            {
+              "level": 0,
+              "marks": "0",
+              "text": " There is very little or no relevance to the question or to the text."
+            },
+            {
+              "level": 5,
+              "marks": "9–10",
+              "text": " Effective register for audience and purpose."
+            },
+            {
+              "level": 4,
+              "marks": "7–8",
+              "text": " Some awareness of an appropriate register for audience and purpose."
+            },
+            {
+              "level": 3,
+              "marks": "5–6",
+              "text": " Language is clear but comparatively plain and/or factual, expressing little"
+            },
+            {
+              "level": 2,
+              "marks": "3–4",
+              "text": " There may be some awkwardness of expression and some inconsistency of"
+            },
+            {
+              "level": 1,
+              "marks": "1–2",
+              "text": " Expression and structure lack clarity."
+            },
+            {
+              "level": 0,
+              "marks": "0",
+              "text": " The response cannot be understood."
+            }
+          ],
+          "readingText": "Text C",
+          "page": 10
+        }
+      ]
+    }
+  ]
+}

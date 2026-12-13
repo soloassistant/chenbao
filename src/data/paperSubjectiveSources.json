@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "note": "「看题 + 自评」链路的卷源登记：只登记**不能自动判分**的主观题卷（开放题 / 过程分题）。`qpKey` / `msKey` / `insertKey` 必须能在 src/data/paperBuiltin.json 里查到（自托管官方原件），否则构建期直接跳过并报错。`maxMark` 是官方声明的卷面总分，构建期会与派生值互证，不一致就不写盘。",
+  "papers": [
+    {
+      "qpKey": "9709_s24_qp_11",
+      "msKey": "9709_s24_ms_11",
+      "mode": "points",
+      "subjectCode": "9709",
+      "subjectName": "数学",
+      "level": "A Level",
+      "season": "s24",
+      "component": "11",
+      "title": "数学 9709/11 纯数 1（2024 年 5/6 月）",
+      "maxMark": 75,
+      "durationMin": 120
+    },
+    {
+      "qpKey": "0500_s24_qp_11",
+      "msKey": "0500_s24_ms_11",
+      "insertKey": "0500_s24_insert_11",
+      "mode": "manual",
+      "subjectCode": "0500",
+      "subjectName": "英语",
+      "level": "IGCSE",
+      "season": "s24",
+      "component": "11",
+      "title": "英语 0500/11 阅读（2024 年 5/6 月）",
+      "maxMark": 80,
+      "durationMin": 120
+    }
+  ]
+}

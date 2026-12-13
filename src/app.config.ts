@@ -63,6 +63,8 @@ export default defineAppConfig({
     'pages/papers/index',
     // 模拟考试：卷面结构来自历年真题库，题目来自本地题库（见 data/mockExam.ts）
     'pages/mockExam/index',
+    // 2026-12-13：看题 + 自评（开放题 / 过程分题）：摊开官方评分标准，用户自己评
+    'pages/paperSelfAssess/index',
     // 2026-12-05 v4 IA（M-5）：成绩单已并入 mockExam?view=result；本路由降为兼容转发壳。
     'pages/mockExamResult/index',
     // 2026-10-28：行情与测算（黄金/外汇，模拟行情）。仅 H5 渲染终端 UI，

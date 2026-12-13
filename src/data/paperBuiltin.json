@@ -73,6 +73,23 @@
       "sourceFile": "library/None/521351-june-2024-question-paper-21.pdf"
     },
     {
+      "key": "0500_s24_insert_11",
+      "code": "0500",
+      "subjectId": "igcse-english-first-language",
+      "subjectName": "英语",
+      "level": "IGCSE",
+      "season": "s24",
+      "component": "11",
+      "role": "insert",
+      "title": "521344 june 2024 insert paper 11.pdf",
+      "url": "https://www.cambridgeinternational.org/Images/521344-june-2024-insert-paper-11.pdf",
+      "bytes": 729122,
+      "sha256": "8366ea0d84297957f33c9d8495e3889364d93b686841132d4e32644af4c6eab0",
+      "path": "papers/0500_s24_insert_11/insert.pdf",
+      "sourceHost": "www.cambridgeinternational.org",
+      "sourceFile": "library/None/521344-june-2024-insert-paper-11.pdf"
+    },
+    {
       "key": "0580_s24_ms_11",
       "code": "0580",
       "subjectId": "igcse-maths",

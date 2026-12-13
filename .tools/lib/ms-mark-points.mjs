@@ -1,0 +1,306 @@
+/**
+ * ms-mark-points.mjs —— 从**官方 ms（评分标准）**里抽出「给分点」（纯函数，不读文件、不联网）。
+ *
+ * ## 为什么需要
+ *
+ * 客观题能自动判分；解答题/过程分题**不能**（官方给的是 M1/A1/B2 这类**给分点**，
+ * 而不是唯一答案）⇒ 站内只能「摊开官方给分点 + 用户自己勾」。
+ *
+ * ## 真实的版式（实测 9709/11 s24，2026-12-13）
+ *
+ * ms 的表格是 **Question | Answer | Marks | Guidance** 四列。
+ * 两个坑：
+ *
+ * ① **表头标签是「居中」在各自列上方的**，不是列的左边界：
+ *    `Question` 标签在 x=71.3–113.4（题号列实际 83–101），
+ *    `Guidance` 标签在 x=622.5–667.7（**指导语正文实际从 x=515.9 开始**），
+ *    `Answer` 标签在 x=274.2–310.2（答案正文实际从 x=127.6 开始）。
+ *    ⇒ **不能拿表头标签当列边界**。实测踩过：用 Guidance 标签切列 ⇒
+ *      所有指导语正文都被当成「Marks 列」，给分码一个都读不到。
+ *    ⇒ 正解：**只信 `Marks` 标签**（它几乎等于 Marks 列本身：标签 470.8–501.9，
+ *      而给分码右缘恒在 505.1），其余三列用「相对 Marks 列」的偏移切：
+ *      Marks 列 = [marksLabel.x0-6, marksLabel.x1+6]
+ *      Guidance 列 = x0 ≥ marksLabel.x1+6（实测指导语起点 515.9，无一例外）
+ *      Question 列 = x1 ≤ questionLabel.x1+2（题号 83–101，标签右缘 113.4）
+ *      Answer   列 = 其余落在 [questionRight, marksLeft) 的词
+ *
+ * ② **小问号与答案文字在同一行**（不是独占一行）：
+ *    `1(a) 3( (−2)2 B1 B1` —— 一行里同时有小问号、答案、两个给分码。
+ *    ⇒ 小问检测必须看「Question 列里有没有小问号」，而不是「整行是不是只有小问号」。
+ *
+ * ## 行（row）的切法
+ *
+ *   · 一行**带给分码** ⇒ **新开一行**（这些码属于它）；
+ *   · 一行**不带给分码**但有答案/指导语 ⇒ **续上一行**（数学式的换行）。
+ *
+ * ## 「Alternative method」块
+ *
+ * ms 常给同一小问列**另一套解法**（Alternative method for Question 1(b)），
+ * 它的给分码**不能**和小问的主解法相加（否则总分翻倍）
+ * ⇒ 遇到 Alternative 标题后的行**只作参考、不计入给分点**。
+ *
+ * ## 输出
+ *
+ * { parts: [{ no, totalMark, points: [{code, mark, answer, guidance, page, top, bottom}], problems }], problems: [] }
+ *   · `no`        小问号（'1' / '1(a)'）
+ *   · `totalMark` 官方印刷的总分（**权威**，不是我们自己加出来的）
+ *   · `points`    给分点：code（如 'M1'）、mark（该码分值）、answer（答案列原文）、
+ *                 guidance（指导语原文，**可读**——数学的答案列是乱码，指导语才是人话）
+ *
+ * ⚠️ **不给分点求和**：官方一行里可能有多个码、也可能是「二选一」（B2,1,0 这类）。
+ *   到底给几分由**官方印刷的总分**说了算 ⇒ 求和与总分对不上时，
+ *   调用方（自评守卫）必须**拒绝给分**，而不是猜。
+ */
+
+const HEADER_QUESTION = /^question$/i;
+const HEADER_ANSWER = /^answer$/i;
+const HEADER_MARKS = /^marks$/i;
+const HEADER_GUIDANCE = /^guidance$/i;
+
+/**
+ * 给分码：B1 / M1 / A1 / E1 / (B2) / B2,1,0（graduated：2/1/0 递降）
+ *
+ * 实测还有两种**变体**（2026-12-13，9709/11）：
+ *   · `*M1` —— 星号：同一分值可由**另一种等价方法**取得（实测 8(a)、10、11(b)）。
+ *   · `B1FT` —— FT（follow through）：该分**依赖前面错了的中间结果**仍给（实测 11(a) 给 2 个 B1FT）。
+ * ⇒ 少认这两种 ⇒ 8(a) 少 1 分、11(a) 少 2 分、11(b) 少 1 分。
+ */
+const CODE_TOKEN = /^\*?\(?([A-Z]{1,2})(\d)(?:,\d+,\d+)?\)?(FT)?$/;
+/** 小问号：1 / 1(a) / 12(b) */
+const PART_NO = /^(\d{1,2})(\([a-z]\))?$/;
+/** 「Alternative method for Question 1(b)」这类标题 */
+const ALTERNATIVE_HEADING = /alternative\s+method/i;
+/** 跑页眉 / 页脚 / 版权行 / 说明段落（不属于表格体） */
+const NOISE = [
+  /^©/,
+  /Cambridge University Press/,
+  /PUBLISHED/i,
+  /Page\s+\d+\s+of\s+\d+/i,
+  /^\s*This mark scheme is published/i,
+  /Maximum Mark/i
+];
+
+function wordsOf(line) {
+  if (Array.isArray(line.words) && line.words.length) return line.words;
+  return [{ text: line.text || '', x0: line.x0 || 0, x1: line.x1 || 0 }];
+}
+
+function isHeaderLine(ws) {
+  return (
+    ws.some((w) => HEADER_QUESTION.test(w.text)) &&
+    ws.some((w) => HEADER_ANSWER.test(w.text)) &&
+    ws.some((w) => HEADER_MARKS.test(w.text)) &&
+    ws.some((w) => HEADER_GUIDANCE.test(w.text))
+  );
+}
+
+/**
+ * 从 ms 的行序列里抽给分点。
+ *
+ * @param {Array<{text?:string,x0?:number,x1?:number,top?:number,bottom?:number,page?:number,words?:Array}>} lines
+ * @returns {{parts: Array, problems: Array<string>}}
+ */
+export function extractMarkPoints(lines) {
+  const problems = [];
+  const all = (Array.isArray(lines) ? lines : []).filter(Boolean);
+
+  /* ── ① 找表头行（第一个），推 Marks 列边界 ── */
+  let header = null;
+  let firstHeaderIndex = -1;
+  for (let i = 0; i < all.length; i++) {
+    const ws = wordsOf(all[i]);
+    if (!isHeaderLine(ws)) continue;
+    const q = ws.find((w) => HEADER_QUESTION.test(w.text));
+    const m = ws.find((w) => HEADER_MARKS.test(w.text));
+    header = {
+      questionRight: q.x1 + 2,
+      marksLeft: m.x0 - 6,
+      marksRight: m.x1 + 6
+    };
+    header.answerLeft = header.questionRight + 2;
+    header.guidanceLeft = header.marksRight + 2;
+    firstHeaderIndex = i;
+    break;
+  }
+  if (!header) {
+    problems.push('ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列');
+    return { parts: [], problems };
+  }
+
+  /* ── ② 逐行扫描（只扫第一个表头之后） ── */
+  const parts = [];
+  let current = null; // 当前小问
+  let row = null; // 当前行
+  let inAlternative = false;
+
+  const flushRow = () => {
+    if (!current || !row) return;
+    if (!inAlternative && row.codes.length) {
+      for (const code of row.codes) {
+        current.points.push({
+          code: code.code,
+          mark: code.mark,
+          raw: code.raw,
+          starred: code.starred,
+          ft: code.ft,
+          answer: row.answer.trim(),
+          guidance: row.guidance.trim(),
+          page: row.page,
+          top: row.top,
+          bottom: row.bottom
+        });
+      }
+    }
+    row = null;
+  };
+
+  for (let i = firstHeaderIndex; i < all.length; i++) {
+    const line = all[i];
+    const ws = wordsOf(line);
+    if (!ws.length) continue;
+    if (isHeaderLine(ws)) continue; // 表头重复出现（换表/续表）
+    const text = (line.text || ws.map((w) => w.text).join(' ')).trim();
+
+    /* 跑页眉/页脚/版权/说明段落 */
+    if (NOISE.some((re) => re.test(text))) continue;
+    if (/Mark Scheme/i.test(text) && /May\/June/i.test(text)) continue;
+
+    /* 分列 */
+    const qWords = ws.filter((w) => w.x1 <= header.questionRight);
+    const aWords = ws.filter(
+      (w) => w.x0 >= header.answerLeft && w.x1 <= header.marksLeft
+    );
+    const mWords = ws.filter((w) => w.x0 >= header.marksLeft && w.x1 <= header.marksRight);
+    const gWords = ws.filter((w) => w.x0 >= header.guidanceLeft);
+
+    /* 「Alternative method for Question 1(b)」⇒ 之后的行只作参考。
+     * ⚠️ 实测：这种标题行**自己也带题号**（如第 16 页 t=81.8：
+     *   Question 列有「10」，Answer 列是「Alternative Method 1 for first 4 marks of Question 10」）
+     *   ⇒ 必须**先判 Alternative、再判题号**，否则会把同一道题劈成两半，
+     *      而且 Alternative 那一半的给分码会被算进总分（实测 10 题 8 分被算成 4+7）。
+     */
+    if (ALTERNATIVE_HEADING.test(text)) {
+      flushRow();
+      inAlternative = true;
+      continue;
+    }
+
+    /* 小问号：Question 列里的小问号（题号与答案同行也算） */
+    const partWord = qWords.find((w) => PART_NO.test(w.text.trim()));
+    if (partWord) {
+      flushRow();
+      const no = partWord.text.trim();
+      /* 同一个题号再次出现 = **同一道题跨页续表**（实测第 10 题跨第 15/16 页）
+       * ⇒ 合并进已有小问，不新开一个（否则题被劈成两半、总分对不上）。 */
+      const existing = parts.find((p) => p.no === no);
+      current = existing || { no, totalMark: null, totalTop: null, totalBottom: null, totalPage: null, points: [] };
+      if (!existing) parts.push(current);
+      inAlternative = false;
+    }
+
+    /* Marks 列里的给分码 */
+    const codes = [];
+    for (const w of mWords) {
+      const mm = CODE_TOKEN.exec(w.text.trim());
+      if (!mm) continue;
+      codes.push({
+        code: `${mm[1]}${mm[2]}`,
+        mark: Number(mm[2]),
+        raw: w.text.trim(),
+        starred: w.text.trim().startsWith('*'),
+        ft: mm[3] === 'FT'
+      });
+    }
+
+    /* Marks 列里的裸数字 ⇒ 这一小问的官方总分（独占一行时） */
+    const bareNumbers = mWords.filter((w) => /^\d{1,2}$/.test(w.text.trim()));
+    if (bareNumbers.length && !codes.length && !aWords.length && !qWords.length) {
+      if (current) {
+        if (current.totalMark === null) {
+          current.totalMark = Number(bareNumbers[0].text.trim());
+          /* 总分那一行的位置：用来裁「官方评分标准」的区域图。 */
+          current.totalTop = line.top;
+          current.totalBottom = line.bottom;
+          current.totalPage = line.page;
+        } else problems.push(`第 ${current.no} 小问：读到第二个总分（${bareNumbers[0].text}）`);
+      }
+      continue;
+    }
+    if (bareNumbers.length && codes.length) {
+      problems.push(
+        `第 ${current ? current.no : '?'} 小问：给分码与裸数字同行（${bareNumbers
+          .map((w) => w.text)
+          .join(',')}）⇒ 总分口径需人工确认`
+      );
+    }
+
+    if (!current) continue;
+
+    if (codes.length) {
+      flushRow();
+      row = {
+        answer: aWords.map((w) => w.text).join(' '),
+        guidance: gWords.map((w) => w.text).join(' '),
+        codes,
+        page: line.page,
+        top: line.top,
+        bottom: line.bottom
+      };
+    } else if (row) {
+      if (aWords.length) row.answer = `${row.answer} ${aWords.map((w) => w.text).join(' ')}`.trim();
+      if (gWords.length)
+        row.guidance = `${row.guidance} ${gWords.map((w) => w.text).join(' ')}`.trim();
+      /* 续行也可能比上一行更靠下 ⇒ 行的下边界要跟着长（裁图区域要用） */
+      if (Number.isFinite(line.top) && line.top < row.top) row.top = line.top;
+      if (Number.isFinite(line.bottom) && line.bottom > row.bottom) row.bottom = line.bottom;
+    }
+  }
+  flushRow();
+
+  /* ── ③ 汇总与体检 ── */
+  for (const p of parts) {
+    if (p.totalMark === null) {
+      problems.push(`第 ${p.no} 小问：没读到官方印刷的总分`);
+      continue;
+    }
+    if (!p.points.length) problems.push(`第 ${p.no} 小问：没读到给分点`);
+  }
+  const withTotal = parts.filter((p) => p.totalMark !== null);
+  if (!withTotal.length && parts.length) problems.push('所有小问都没读到总分 ⇒ 版式切列可能失效');
+
+  return { parts, problems };
+}
+
+/**
+ * 给分点的分值合计 vs 官方印刷总分：**对不上就说明「哪些码是二选一」没解析出来**。
+ *
+ * 这不是错误（官方一行里可能有多个码、也可能是二选一），
+ * 而是**判据**：对不上时**不许**自动求和给分（自评守卫会拒绝），只能让用户自己对照 ms 勾。
+ *
+ * @returns {number}
+ */
+export function sumPointMarks(points) {
+  let total = 0;
+  for (const p of points || []) total += Number.isFinite(p.mark) ? p.mark : 0;
+  return total;
+}
+
+/**
+ * 每个小问：给分点分值合计 vs 官方印刷总分。
+ *
+ * @returns {{ no:string, totalMark:number|null, sum:number, match:boolean, pointCount:number }[]}
+ */
+export function summarizeParts(parts) {
+  return (parts || []).map((p) => {
+    const sum = sumPointMarks(p.points);
+    return {
+      no: p.no,
+      totalMark: p.totalMark,
+      sum,
+      pointCount: p.points.length,
+      match: p.totalMark !== null && sum === p.totalMark
+    };
+  });
+}
+
+export default { extractMarkPoints, sumPointMarks, summarizeParts };
