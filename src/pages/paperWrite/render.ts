@@ -59,7 +59,13 @@ export function drawSegment(
   ctx.restore();
 }
 
-/** 整笔画（载入/撤销/擦除后重绘用）。 */
+/**
+ * 整笔画（载入/撤销/擦除后重绘用）。
+ *
+ * 性能取舍：**按线宽分组**画成尽量少的折线，而不是「每段一次 save/restore」。
+ * 后者在 5 万点量级（≈900 KB 的单页）会卡到几十秒 —— 实测过一次 60s 超时。
+ * 线宽只差 0.6px 以内就并进同一条路径，肉眼无差。
+ */
 export function drawStroke(
   ctx: CanvasRenderingContext2D,
   stroke: InkStroke,
@@ -70,18 +76,36 @@ export function drawStroke(
   const n = pts.length / 3;
   if (!n) return;
   const base = stroke.width * tiltFactor(stroke);
+  ctx.save();
+  ctx.strokeStyle = stroke.color;
+  ctx.fillStyle = stroke.color;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
   if (n === 1) {
-    ctx.save();
-    ctx.fillStyle = stroke.color;
     ctx.beginPath();
     ctx.arc(pts[0], pts[1], Math.max(MIN_WIDTH / 2, (base * widthFactor(pts[2])) / 2), 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
     return;
   }
-  for (let i = 1; i < n; i += 1) drawSegment(ctx, stroke, i, pageW, pageH);
+  let groupW = Math.max(MIN_WIDTH, base * widthFactor(pts[2]));
+  ctx.lineWidth = groupW;
+  ctx.beginPath();
+  ctx.moveTo(pts[0], pts[1]);
+  for (let i = 1; i < n; i += 1) {
+    const w = Math.max(MIN_WIDTH, base * widthFactor(pts[i * 3 + 2]));
+    if (Math.abs(w - groupW) > 0.6) {
+      ctx.stroke();
+      groupW = w;
+      ctx.lineWidth = w;
+      ctx.beginPath();
+      ctx.moveTo(pts[(i - 1) * 3], pts[(i - 1) * 3 + 1]);
+    }
+    ctx.lineTo(pts[i * 3], pts[i * 3 + 1]);
+  }
+  ctx.stroke();
+  ctx.restore();
 }
-
 export function drawAll(
   ctx: CanvasRenderingContext2D,
   doc: PageDoc,

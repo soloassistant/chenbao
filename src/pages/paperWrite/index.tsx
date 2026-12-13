@@ -1002,6 +1002,8 @@ function PaperSheet() {
           {/* 底图 = 原卷整页（题干/图表/留白横线都在原位）；ink canvas 覆盖其上 */}
           <img className={styles.base} id="paper-base" alt="卷面" draggable={false} src={pageImageSrc(page.no)} />
           <canvas className={styles.canvas} id="paper-canvas" />
+          {banner ? <Text className={styles.banner}>{banner}</Text> : null}
+          {exportInfo ? <Text className={styles.exportInfo}>{exportInfo}</Text> : null}
           {highlight ? (
             <div
               className={styles.anchorHi}
@@ -1045,8 +1047,6 @@ function PaperSheet() {
         </View>
       </View>
 
-      {banner ? <Text className={styles.banner}>{banner}</Text> : null}
-      {exportInfo ? <Text className={styles.exportInfo}>{exportInfo}</Text> : null}
 
       {panelOpen ? (
         <View className={styles.panel}>
