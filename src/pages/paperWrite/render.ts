@@ -9,6 +9,8 @@ import type { InkStroke, PageDoc } from './ink';
 import { denormalize } from './ink';
 
 export const INK_DEFAULT_COLOR = '#1b2432';
+/** 荧光笔不透明度：够看清底色，又不遮题干 */
+export const HIGHLIGHT_ALPHA = 0.32;
 
 /** 压力 → 线宽倍率：p=128/255 时正好是设定笔宽。 */
 export function widthFactor(pressure: number): number {
@@ -36,6 +38,7 @@ export function drawSegment(
   pageW: number,
   pageH: number
 ): void {
+  const highlight = stroke.tool === 'highlighter';
   const pts = denormalize(stroke, pageW, pageH);
   const n = pts.length / 3;
   if (n < 2 || i < 1 || i >= n) return;
@@ -47,9 +50,14 @@ export function drawSegment(
   const wa = Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, base * widthFactor(pts[(i - 1) * 3 + 2])));
   const wb = Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, base * widthFactor(pts[i * 3 + 2])));
   ctx.save();
+  if (highlight) {
+    // 荧光笔：半透明 + multiply ⇒ 压在题干/公式上也不遮字（只把底色加深）
+    ctx.globalAlpha = HIGHLIGHT_ALPHA;
+    ctx.globalCompositeOperation = 'multiply';
+  }
   ctx.strokeStyle = stroke.color;
   ctx.fillStyle = stroke.color;
-  ctx.lineCap = 'round';
+  ctx.lineCap = highlight ? 'butt' : 'round';
   ctx.lineJoin = 'round';
   ctx.lineWidth = Math.max(MIN_WIDTH, (wa + wb) / 2);
   ctx.beginPath();
@@ -75,11 +83,16 @@ export function drawStroke(
   const pts = denormalize(stroke, pageW, pageH);
   const n = pts.length / 3;
   if (!n) return;
-  const base = stroke.width * tiltFactor(stroke);
+  const highlight = stroke.tool === 'highlighter';
+  const base = highlight ? stroke.width : stroke.width * tiltFactor(stroke);
   ctx.save();
+  if (highlight) {
+    ctx.globalAlpha = HIGHLIGHT_ALPHA;
+    ctx.globalCompositeOperation = 'multiply';
+  }
   ctx.strokeStyle = stroke.color;
   ctx.fillStyle = stroke.color;
-  ctx.lineCap = 'round';
+  ctx.lineCap = highlight ? 'butt' : 'round';
   ctx.lineJoin = 'round';
   if (n === 1) {
     ctx.beginPath();
@@ -88,12 +101,12 @@ export function drawStroke(
     ctx.restore();
     return;
   }
-  let groupW = Math.max(MIN_WIDTH, base * widthFactor(pts[2]));
+  let groupW = Math.max(MIN_WIDTH, highlight ? base : base * widthFactor(pts[2]));
   ctx.lineWidth = groupW;
   ctx.beginPath();
   ctx.moveTo(pts[0], pts[1]);
   for (let i = 1; i < n; i += 1) {
-    const w = Math.max(MIN_WIDTH, base * widthFactor(pts[i * 3 + 2]));
+    const w = Math.max(MIN_WIDTH, highlight ? base : base * widthFactor(pts[i * 3 + 2]));
     if (Math.abs(w - groupW) > 0.6) {
       ctx.stroke();
       groupW = w;
@@ -112,5 +125,7 @@ export function drawAll(
   pageW: number,
   pageH: number
 ): void {
-  for (const stroke of doc.strokes) drawStroke(ctx, stroke, pageW, pageH);
+  // 荧光笔永远压在普通笔下面（先画），否则会把手写字一起蒙住
+  for (const stroke of doc.strokes) if (stroke.tool === 'highlighter') drawStroke(ctx, stroke, pageW, pageH);
+  for (const stroke of doc.strokes) if (stroke.tool !== 'highlighter') drawStroke(ctx, stroke, pageW, pageH);
 }

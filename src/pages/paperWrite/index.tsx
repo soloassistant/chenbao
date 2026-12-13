@@ -33,7 +33,7 @@ import {
   readPage,
   savePage
 } from './ink';
-import { INK_DEFAULT_COLOR, drawAll, drawSegment, drawStroke } from './render';
+import { drawAll, drawSegment, drawStroke } from './render';
 import { PAGE_MAX_ZOOM, PAPER, anchorBox, pageImageSrc } from './paperPages';
 import { downloadUrl, exportSheet } from './exportSheet';
 import styles from './index.module.scss';
@@ -48,7 +48,15 @@ const ERASE_SCREEN_PX = 14;
 const DOUBLE_TAP_MS = 320;
 const DOUBLE_TAP_SLOP = 26;
 
-type Tool = 'pen' | 'eraser';
+type Tool = 'pen' | 'highlighter' | 'eraser' | 'lasso';
+
+/** 普通笔可选颜色（黑/蓝/红）；荧光笔固定一支黄色半透明 */
+const PEN_COLORS = [
+  { id: 'black', name: '黑', value: '#1b2432' },
+  { id: 'blue', name: '蓝', value: '#2f6df6' },
+  { id: 'red', name: '红', value: '#d92b2b' }
+] as const;
+const HIGHLIGHT_COLOR = '#ffd93d';
 type SavedState = 'idle' | 'dirty' | 'saved' | 'over' | 'error';
 
 interface InkOpAdd {
@@ -64,7 +72,16 @@ interface InkOpClear {
   kind: 'clear';
   strokes: InkStroke[];
 }
-type InkOp = InkOpAdd | InkOpErase | InkOpClear;
+/** 套索：一次移动/缩放 = 一个 op（撤销回退整次变换） */
+interface InkOpTransform {
+  kind: 'transform';
+  items: { stroke: InkStroke; before: number[]; after: number[] }[];
+}
+interface InkOpRemove {
+  kind: 'remove';
+  items: { stroke: InkStroke; index: number }[];
+}
+type InkOp = InkOpAdd | InkOpErase | InkOpClear | InkOpTransform | InkOpRemove;
 interface History {
   undo: InkOp[];
   redo: InkOp[];
@@ -167,6 +184,12 @@ function PaperSheet() {
   const [exportInfo, setExportInfo] = useState('');
   const [zoomLabel, setZoomLabel] = useState('100%');
   const [panelOpen, setPanelOpen] = useState(false);
+  const [panelTab, setPanelTab] = useState<'thumbs' | 'anchors'>('thumbs');
+  const [inkColor, setInkColorState] = useState<string>('#1b2432');
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [selectionBox, setSelectionBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const [selectionCount, setSelectionCount] = useState(0);
+  const [marquee, setMarquee] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [highlight, setHighlight] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const [, setTick] = useState(0);
@@ -190,6 +213,7 @@ function PaperSheet() {
   const bannerRef = useRef('');
   const penWidthRef = useRef(2.2);
   const toolRef = useRef<Tool>('pen');
+  const inkColorRef = useRef<string>('#1b2432');
   const pressureRef = useRef(0);
   const pointerTypeRef = useRef('none');
   const corruptRef = useRef<number[]>([]);
@@ -203,6 +227,21 @@ function PaperSheet() {
     null
   );
   const lastTiltRef = useRef<{ altitudeAngle: number; twist: number | null } | null>(null);
+  /** 套索选中：哪些笔 + 选中框（页面像素） */
+  const selRef = useRef<{ indices: number[]; box: { x0: number; y0: number; x1: number; y1: number } } | null>(null);
+  /** 套索拖拽：move 平移 / scale 缩放 / marquee 新框选 */
+  const selDragRef = useRef<{
+    mode: 'move' | 'scale' | 'marquee';
+    startX: number;
+    startY: number;
+    lastX: number;
+    lastY: number;
+    cx: number;
+    cy: number;
+    dx: number;
+    dy: number;
+    k: number;
+  } | null>(null);
 
   const palmGuard = () => penActiveRef.current || performance.now() < penUntilRef.current;
 
@@ -401,6 +440,9 @@ function PaperSheet() {
     setPageIdx(next);
     setConfirmClear(false);
     setHighlight(null);
+    setSelection(null);
+    setMarquee(null);
+    selDragRef.current = null;
     setBanner(corruptRef.current.includes(target.no) ? '本页存档损坏，已按空白页打开' : '');
     liveRef.current = null;
     liveDrawnRef.current = 0;
@@ -455,10 +497,16 @@ function PaperSheet() {
     const py = ((clientY - rect.top) / rect.height) * base.h;
     const tol = ERASE_SCREEN_PX / Math.max(0.2, viewRef.current.scale);
     const doc = loadDoc(pageNoRef.current);
-    let removed = 0;
+    const hits: number[] = [];
     for (let i = doc.strokes.length - 1; i >= 0; i -= 1) {
+      if (hitStroke(doc.strokes[i], px, py, tol, base.w, base.h)) hits.push(i);
+    }
+    // 笔优先：这一下碰到普通笔，就只擦普通笔，不连带擦掉压在下面的荧光笔（反之才擦荧光笔）
+    const penHits = hits.filter((i) => doc.strokes[i].tool !== 'highlighter');
+    const group = penHits.length ? penHits : hits;
+    let removed = 0;
+    for (const i of group) {
       const stroke = doc.strokes[i];
-      if (!hitStroke(stroke, px, py, tol, base.w, base.h)) continue;
       doc.strokes.splice(i, 1);
       pushOp({ kind: 'erase', stroke, index: i });
       removed += 1;
@@ -470,6 +518,130 @@ function PaperSheet() {
     }
   };
 
+  /* ---------------- 套索（框选 / 移动 / 缩放 / 删除） ---------------- */
+
+  const toPagePoint = (clientX: number, clientY: number): { x: number; y: number } | null => {
+    const rect = rectRef.current;
+    if (!rect) return null;
+    const base = pageRect();
+    return { x: ((clientX - rect.left) / rect.width) * base.w, y: ((clientY - rect.top) / rect.height) * base.h };
+  };
+
+  const setSelection = (sel: { indices: number[]; box: { x0: number; y0: number; x1: number; y1: number } } | null) => {
+    selRef.current = sel;
+    setSelectionCount(sel ? sel.indices.length : 0);
+    setSelectionBox(
+      sel
+        ? { x: sel.box.x0, y: sel.box.y0, w: Math.max(1, sel.box.x1 - sel.box.x0), h: Math.max(1, sel.box.y1 - sel.box.y0) }
+        : null
+    );
+  };
+
+  const boxOf = (doc: PageDoc, indices: number[]) => {
+    const base = pageRect();
+    let x0 = Infinity;
+    let y0 = Infinity;
+    let x1 = -Infinity;
+    let y1 = -Infinity;
+    for (const i of indices) {
+      const pts = doc.strokes[i]?.points || [];
+      for (let k = 0; k < pts.length; k += 4) {
+        const px = (pts[k] / INK_UNIT) * base.w;
+        const py = (pts[k + 1] / INK_UNIT) * base.h;
+        x0 = Math.min(x0, px);
+        y0 = Math.min(y0, py);
+        x1 = Math.max(x1, px);
+        y1 = Math.max(y1, py);
+      }
+    }
+    if (!Number.isFinite(x0)) return { x0: 0, y0: 0, x1: 0, y1: 0 };
+    return { x0, y0, x1, y1 };
+  };
+
+  /** 框选：只要有一笔的任一采样点落在矩形内就算选中（页面像素坐标）。探测/UI 共用。 */
+  const selectRect = (x0: number, y0: number, x1: number, y1: number): number => {
+    const doc = loadDoc(pageNoRef.current);
+    const base = pageRect();
+    const minX = Math.min(x0, x1);
+    const maxX = Math.max(x0, x1);
+    const minY = Math.min(y0, y1);
+    const maxY = Math.max(y0, y1);
+    const indices: number[] = [];
+    doc.strokes.forEach((stroke, i) => {
+      const pts = stroke.points;
+      for (let k = 0; k < pts.length; k += 4) {
+        const px = (pts[k] / INK_UNIT) * base.w;
+        const py = (pts[k + 1] / INK_UNIT) * base.h;
+        if (px >= minX && px <= maxX && py >= minY && py <= maxY) {
+          indices.push(i);
+          return;
+        }
+      }
+    });
+    if (!indices.length) {
+      setSelection(null);
+      return 0;
+    }
+    setSelection({ indices, box: boxOf(doc, indices) });
+    return indices.length;
+  };
+
+  /** 平移 + 统一缩放（围绕选中框中心），一次调用 = 一个可撤销 op。 */
+  const transformSelection = (dx: number, dy: number, k: number): number => {
+    const sel = selRef.current;
+    if (!sel) return 0;
+    const doc = loadDoc(pageNoRef.current);
+    const base = pageRect();
+    const cx = (sel.box.x0 + sel.box.x1) / 2;
+    const cy = (sel.box.y0 + sel.box.y1) / 2;
+    const factor = Math.min(8, Math.max(0.1, k || 1));
+    const items: { stroke: InkStroke; before: number[]; after: number[] }[] = [];
+    for (const i of sel.indices) {
+      const stroke = doc.strokes[i];
+      if (!stroke) continue;
+      const before = stroke.points.slice();
+      const pts = stroke.points.slice();
+      for (let j = 0; j + 3 < pts.length; j += 4) {
+        const px = (pts[j] / INK_UNIT) * base.w;
+        const py = (pts[j + 1] / INK_UNIT) * base.h;
+        const nx = cx + (px - cx) * factor + dx;
+        const ny = cy + (py - cy) * factor + dy;
+        pts[j] = Math.min(INK_UNIT, Math.max(0, Math.round((nx / base.w) * INK_UNIT)));
+        pts[j + 1] = Math.min(INK_UNIT, Math.max(0, Math.round((ny / base.h) * INK_UNIT)));
+      }
+      stroke.points = pts;
+      items.push({ stroke, before, after: pts.slice() });
+    }
+    if (!items.length) return 0;
+    pushOp({ kind: 'transform', items });
+    markDirty();
+    paintPage();
+    setSelection({ indices: sel.indices, box: boxOf(doc, sel.indices) });
+    syncUi();
+    return items.length;
+  };
+
+  const deleteSelection = (): number => {
+    const sel = selRef.current;
+    if (!sel) return 0;
+    const doc = loadDoc(pageNoRef.current);
+    const items: { stroke: InkStroke; index: number }[] = [];
+    const indices = sel.indices.slice().sort((a, b) => a - b);
+    for (let i = indices.length - 1; i >= 0; i -= 1) {
+      const idx = indices[i];
+      const stroke = doc.strokes[idx];
+      if (!stroke) continue;
+      doc.strokes.splice(idx, 1);
+      items.push({ stroke, index: idx });
+    }
+    if (!items.length) return 0;
+    pushOp({ kind: 'remove', items });
+    setSelection(null);
+    markDirty();
+    paintPage();
+    syncUi();
+    return items.length;
+  };
   const undo = (): boolean => {
     const h = historyOf(pageNoRef.current);
     const op = h.undo.pop();
@@ -480,11 +652,18 @@ function PaperSheet() {
       if (i >= 0) doc.strokes.splice(i, 1);
     } else if (op.kind === 'erase') {
       doc.strokes.splice(Math.min(op.index, doc.strokes.length), 0, op.stroke);
+    } else if (op.kind === 'transform') {
+      for (const item of op.items) item.stroke.points = item.before.slice();
+    } else if (op.kind === 'remove') {
+      for (const item of op.items.slice().sort((a, b) => a.index - b.index)) {
+        doc.strokes.splice(Math.min(item.index, doc.strokes.length), 0, item.stroke);
+      }
     } else {
       doc.strokes = op.strokes.slice();
     }
     h.redo.push(op);
     markDirty();
+    setSelection(null);
     paintPage();
     syncUi();
     return true;
@@ -500,11 +679,19 @@ function PaperSheet() {
     } else if (op.kind === 'erase') {
       const i = doc.strokes.indexOf(op.stroke);
       if (i >= 0) doc.strokes.splice(i, 1);
+    } else if (op.kind === 'transform') {
+      for (const item of op.items) item.stroke.points = item.after.slice();
+    } else if (op.kind === 'remove') {
+      for (const item of op.items.slice().sort((a, b) => b.index - a.index)) {
+        const i = doc.strokes.indexOf(item.stroke);
+        if (i >= 0) doc.strokes.splice(i, 1);
+      }
     } else {
       doc.strokes = [];
     }
     h.undo.push(op);
     markDirty();
+    setSelection(null);
     paintPage();
     syncUi();
     return true;
@@ -530,8 +717,11 @@ function PaperSheet() {
     setPenWidthState(next);
   };
 
-  /** 屏幕笔宽 → 页面单位（存页面尺度；缩放不改变已写笔迹的粗细）。 */
-  const pageWidthOfPen = () => penWidthRef.current / Math.max(0.05, viewRef.current.scale);
+  /** 屏幕笔宽 → 页面单位（存页面尺度；缩放不改变已写笔迹的粗细）。荧光笔按屏幕 7 倍宽。 */
+  const pageWidthOfPen = () => {
+    const screen = toolRef.current === 'highlighter' ? Math.max(10, penWidthRef.current * 7) : penWidthRef.current;
+    return screen / Math.max(0.05, viewRef.current.scale);
+  };
 
   /* ---------------- 导出 ---------------- */
 
@@ -694,13 +884,42 @@ function PaperSheet() {
       } catch {
         /* 捕获失败不影响书写 */
       }
+      if (toolRef.current === 'lasso') {
+        const p = toPagePoint(e.clientX, e.clientY);
+        if (!p) return;
+        const sel = selRef.current;
+        const hitScale =
+          sel &&
+          Math.hypot(p.x - sel.box.x1, p.y - sel.box.y1) < 22 / Math.max(0.2, viewRef.current.scale);
+        if (sel && hitScale) {
+          selDragRef.current = { mode: 'scale', startX: p.x, startY: p.y, lastX: p.x, lastY: p.y, cx: (sel.box.x0 + sel.box.x1) / 2, cy: (sel.box.y0 + sel.box.y1) / 2, dx: 0, dy: 0, k: 1 };
+        } else if (sel && p.x >= sel.box.x0 && p.x <= sel.box.x1 && p.y >= sel.box.y0 && p.y <= sel.box.y1) {
+          selDragRef.current = { mode: 'move', startX: p.x, startY: p.y, lastX: p.x, lastY: p.y, cx: 0, cy: 0, dx: 0, dy: 0, k: 1 };
+        } else {
+          selDragRef.current = { mode: 'marquee', startX: p.x, startY: p.y, lastX: p.x, lastY: p.y, cx: 0, cy: 0, dx: 0, dy: 0, k: 1 };
+          setSelection(null);
+          setMarquee({ x: p.x, y: p.y, w: 0, h: 0 });
+        }
+        try {
+          canvas.setPointerCapture(e.pointerId);
+        } catch {
+          /* 忽略 */
+        }
+        return;
+      }
       if (toolRef.current === 'eraser') {
         erasingRef.current = true;
         eraseAt(e.clientX, e.clientY);
         return;
       }
       liveStartRef.current = performance.now();
-      liveRef.current = { tool: 'pen', color: INK_DEFAULT_COLOR, width: pageWidthOfPen(), points: [] };
+      const strokeTool = toolRef.current === 'highlighter' ? 'highlighter' : 'pen';
+      liveRef.current = {
+        tool: strokeTool,
+        color: strokeTool === 'highlighter' ? HIGHLIGHT_COLOR : inkColorRef.current,
+        width: pageWidthOfPen(),
+        points: []
+      };
       liveDrawnRef.current = 0;
       addPoint(e);
       schedulePaint();
@@ -731,6 +950,30 @@ function PaperSheet() {
         applyTransform();
         return;
       }
+      const lassoDrag = selDragRef.current;
+      if (lassoDrag) {
+        const p = toPagePoint(e.clientX, e.clientY);
+        if (p) {
+          if (lassoDrag.mode === 'marquee') {
+            setMarquee({
+              x: Math.min(lassoDrag.startX, p.x),
+              y: Math.min(lassoDrag.startY, p.y),
+              w: Math.abs(p.x - lassoDrag.startX),
+              h: Math.abs(p.y - lassoDrag.startY)
+            });
+          } else if (lassoDrag.mode === 'move') {
+            lassoDrag.dx = p.x - lassoDrag.startX;
+            lassoDrag.dy = p.y - lassoDrag.startY;
+          } else {
+            const d0 = Math.hypot(lassoDrag.startX - lassoDrag.cx, lassoDrag.startY - lassoDrag.cy) || 1;
+            lassoDrag.k = Math.min(5, Math.max(0.2, Math.hypot(p.x - lassoDrag.cx, p.y - lassoDrag.cy) / d0));
+          }
+          lassoDrag.lastX = p.x;
+          lassoDrag.lastY = p.y;
+        }
+        e.preventDefault();
+        return;
+      }
       if (erasingRef.current) {
         eraseAt(e.clientX, e.clientY);
         return;
@@ -745,6 +988,20 @@ function PaperSheet() {
 
     const endPointer = (e: PointerEvent) => {
       pointersRef.current.delete(e.pointerId);
+      const lassoEnd = selDragRef.current;
+      if (lassoEnd) {
+        selDragRef.current = null;
+        if (lassoEnd.mode === 'marquee') {
+          setMarquee(null);
+          selectRect(lassoEnd.startX, lassoEnd.startY, lassoEnd.lastX, lassoEnd.lastY);
+        } else if (lassoEnd.mode === 'move') {
+          if (Math.abs(lassoEnd.dx) > 0.5 || Math.abs(lassoEnd.dy) > 0.5) transformSelection(lassoEnd.dx, lassoEnd.dy, 1);
+        } else if (Math.abs(lassoEnd.k - 1) > 0.01) {
+          transformSelection(0, 0, lassoEnd.k);
+        }
+        rectRef.current = null;
+        return;
+      }
       if (e.pointerType === 'pen') {
         penActiveRef.current = false;
         penUntilRef.current = performance.now() + PALM_COOLDOWN_MS;
@@ -815,6 +1072,12 @@ function PaperSheet() {
       if (e.key === 'Escape') {
         setPanelOpen(false);
         setConfirmClear(false);
+        setPaletteOpen(false);
+        setSelection(null);
+      }
+      if ((e.key === 'Delete' || e.key === 'Backspace') && selRef.current) {
+        e.preventDefault();
+        deleteSelection();
       }
     };
 
@@ -896,6 +1159,21 @@ function PaperSheet() {
         window.setTimeout(() => setHighlight(null), 2500);
         return true;
       },
+      setColor: (value: string) => {
+        inkColorRef.current = value;
+        setInkColorState(value);
+        setTool('pen');
+      },
+      selection: () => (selRef.current ? { count: selRef.current.indices.length, box: selRef.current.box } : null),
+      selectRect,
+      moveSelection: (dx: number, dy: number) => transformSelection(dx, dy, 1),
+      scaleSelection: (k: number) => transformSelection(0, 0, k),
+      deleteSelection,
+      thumbnails: () => {
+        setPanelTab('thumbs');
+        setPanelOpen(true);
+        return paper.pages.map((p) => ({ no: p.no, current: p.no === pageNoRef.current }));
+      },
       inkKeys: () => {
         const keys: string[] = [];
         try {
@@ -951,6 +1229,18 @@ function PaperSheet() {
           <Text className={styles.btnText}>笔</Text>
         </View>
         <View
+          className={`${styles.btn} ${tool === 'highlighter' ? styles.btnOn : ''}`}
+          onClick={tap(() => setTool('highlighter'))}
+        >
+          <Text className={styles.btnText}>高亮</Text>
+        </View>
+        <View
+          className={`${styles.btn} ${tool === 'lasso' ? styles.btnOn : ''}`}
+          onClick={tap(() => setTool('lasso'))}
+        >
+          <Text className={styles.btnText}>套索</Text>
+        </View>
+        <View
           className={`${styles.btn} ${tool === 'eraser' ? styles.btnOn : ''}`}
           onClick={tap(() => setTool('eraser'))}
         >
@@ -975,8 +1265,22 @@ function PaperSheet() {
         >
           <Text className={styles.btnText}>{confirmClear ? '确认清空' : '清空'}</Text>
         </View>
-        <View className={styles.btn} onClick={tap(() => setPanelOpen(true))}>
-          <Text className={styles.btnText}>题</Text>
+        <View
+          className={`${styles.btn} ${paletteOpen ? styles.btnOn : ''}`}
+          onClick={tap(() => setPaletteOpen((v) => !v))}
+        >
+          <Text className={styles.colorDot} style={{ background: inkColor }} />
+          <Text className={styles.btnText}>色</Text>
+        </View>
+        <View
+          className={styles.btn}
+          onClick={tap(() => {
+            setSelection(null);
+            setPanelTab('thumbs');
+            setPanelOpen(true);
+          })}
+        >
+          <Text className={styles.btnText}>页</Text>
         </View>
         <View className={styles.widthBox}>
           <Text className={styles.widthLabel}>粗细</Text>
@@ -997,6 +1301,26 @@ function PaperSheet() {
         </View>
       </View>
 
+      {paletteOpen ? (
+        <View className={styles.palette}>
+          {PEN_COLORS.map((c) => (
+            <View
+              key={c.id}
+              className={`${styles.swatch} ${inkColor === c.value ? styles.swatchOn : ''}`}
+              onClick={tap(() => {
+                inkColorRef.current = c.value;
+                setInkColorState(c.value);
+                setTool('pen');
+                setPaletteOpen(false);
+              })}
+            >
+              <Text className={styles.swatchDot} style={{ background: c.value }} />
+              <Text className={styles.swatchText}>{c.name}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+
       <div className={styles.stage} id="paper-stage">
         <div className={styles.sheet} id="paper-sheet" style={{ width: `${page.w}px`, height: `${page.h}px` }}>
           {/* 底图 = 原卷整页（题干/图表/留白横线都在原位）；ink canvas 覆盖其上 */}
@@ -1004,6 +1328,25 @@ function PaperSheet() {
           <canvas className={styles.canvas} id="paper-canvas" />
           {banner ? <Text className={styles.banner}>{banner}</Text> : null}
           {exportInfo ? <Text className={styles.exportInfo}>{exportInfo}</Text> : null}
+          {marquee ? (
+            <div
+              className={styles.marquee}
+              style={{ left: `${marquee.x}px`, top: `${marquee.y}px`, width: `${marquee.w}px`, height: `${marquee.h}px` }}
+            />
+          ) : null}
+          {selectionBox ? (
+            <div
+              className={styles.selection}
+              style={{
+                left: `${selectionBox.x}px`,
+                top: `${selectionBox.y}px`,
+                width: `${selectionBox.w}px`,
+                height: `${selectionBox.h}px`
+              }}
+            >
+              <div className={styles.selHandle} />
+            </div>
+          ) : null}
           {highlight ? (
             <div
               className={styles.anchorHi}
@@ -1016,6 +1359,13 @@ function PaperSheet() {
             />
           ) : null}
         </div>
+        {selectionCount > 0 ? (
+          <View className={styles.selBar}>
+            <Text className={styles.selText}>选中 {selectionCount} 笔</Text>
+            <Text className={styles.selBtn} onClick={tap(() => deleteSelection())}>删除</Text>
+            <Text className={styles.selBtn} onClick={tap(() => setSelection(null))}>取消</Text>
+          </View>
+        ) : null}
       </div>
 
       <View className={styles.foot}>
@@ -1051,30 +1401,59 @@ function PaperSheet() {
       {panelOpen ? (
         <View className={styles.panel}>
           <View className={styles.panelHead}>
-            <Text className={styles.panelTitle}>题目锚点（只定位，不切页）</Text>
+            <View
+              className={`${styles.tab} ${panelTab === 'thumbs' ? styles.tabOn : ''}`}
+              onClick={tap(() => setPanelTab('thumbs'))}
+            >
+              <Text className={styles.tabText}>缩略图</Text>
+            </View>
+            <View
+              className={`${styles.tab} ${panelTab === 'anchors' ? styles.tabOn : ''}`}
+              onClick={tap(() => setPanelTab('anchors'))}
+            >
+              <Text className={styles.tabText}>题目</Text>
+            </View>
             <Text className={styles.panelClose} onClick={tap(() => setPanelOpen(false))}>
               关闭
             </Text>
           </View>
-          <View className={styles.anchors}>
-            {paper.anchors.map((a) => (
-              <View
-                key={`${a.page}-${a.no}`}
-                className={`${styles.anchorRow} ${a.page === page.no ? styles.anchorRowOn : ''}`}
-                onClick={tap(() => {
-                  const box = anchorBox(a, paper.pages[0].w, paper.pages[0].h);
-                  goPage(a.page - 1);
-                  setHighlight(box);
-                  setPanelOpen(false);
-                  window.setTimeout(() => setHighlight(null), 2500);
-                })}
-              >
-                <Text className={styles.anchorText}>
-                  第 {a.page} 页 · 第 {a.no} 题
-                </Text>
-              </View>
-            ))}
-          </View>
+          {panelTab === 'thumbs' ? (
+            <View className={styles.thumbs}>
+              {paper.pages.map((p) => (
+                <View
+                  key={p.no}
+                  className={`${styles.thumbCell} ${p.no === page.no ? styles.thumbOn : ''}`}
+                  onClick={tap(() => {
+                    goPage(p.no - 1);
+                    setPanelOpen(false);
+                  })}
+                >
+                  <img className={styles.thumbImg} src={pageImageSrc(p.no)} alt={`第 ${p.no} 页`} draggable={false} />
+                  <Text className={styles.thumbText}>{p.no}</Text>
+                </View>
+              ))}
+            </View>
+          ) : (
+            <View className={styles.anchors}>
+              {paper.anchors.map((a) => (
+                <View
+                  key={`${a.page}-${a.no}`}
+                  className={`${styles.anchorRow} ${a.page === page.no ? styles.anchorRowOn : ''}`}
+                  onClick={tap(() => {
+                    const box = anchorBox(a, paper.pages[0].w, paper.pages[0].h);
+                    goPage(a.page - 1);
+                    setHighlight(box);
+                    setPanelOpen(false);
+                    window.setTimeout(() => setHighlight(null), 2500);
+                  })}
+                >
+                  <Text className={styles.anchorText}>
+                    第 {a.page} 页 · 第 {a.no} 题
+                  </Text>
+                </View>
+              ))}
+            </View>
+          )}
         </View>
       ) : null}
     </View>
