@@ -4,22 +4,32 @@
  * ## 这条链路是什么
  *
  * 客观题能自动判分；**开放题 / 过程分题**不能：
- *   · 数学 9709/11：官方给的是 **M1 / A1 / B2** 这类**给分点**（判「这一步写对了没有」），
- *     不是唯一答案 ⇒ 让程序自动判过程分，写对了但步骤不同会被误判为错。
- *   · 英语 0500/11：官方给的是**等级描述 + 给分说明** ⇒ 只能让用户对照官方标准自己评。
+ * 官方给的是 **M1 / A1 / B2** 这类**给分点**（判「这一步写对了没有」），
+ * 或者等级描述 / 分档标准 ⇒ 都不是唯一答案 ⇒ 让程序自动判过程分，
+ * 写对了但步骤不同会被误判为错。
  *
  * 所以站内对这类卷只做两件事：
- *   ① **摊开官方评分标准**（数学：官方评分标准图 + 逐条给分点；英语：官方给分说明 + 分档）；
- *   ② **用户自己评**，本地按给分点求和 / 手工给分算出**自评得分**。
+ *   ① **摊开官方评分标准**（官方给分点 + 官方给分说明 + 等级档位）；
+ *   ② **用户自己评**，本地按**给分点求和**算出**自评得分**。
  *
- * ## 两种自评形态与各自的守卫
+ * ## 自评粒度：统一为「按给分点」（2026-12-13）
  *
- *   · `mode: 'points'`（数学）：勾选拿到的给分点 ⇒ 分数 = 勾到的分值之和。
- *     守卫：**给分点分值合计必须等于官方印刷总分**，否则**拒绝给分**
- *     （复用 `services/paperSelfAssess.ts` 的 `planSelfAssess`，判定逻辑只写一份）。
- *   · `mode: 'manual'`（英语）：直接给这道小题打几分 ⇒ 守卫：**自评分必须落在 [0, 官方分值]**。
+ * 22 份卷全部收敛成同一套模型：
  *
- * ⚠️ 页面上的措辞必须写清这是**自评**，不是「系统判分」。
+ *   · `paper.groups[]`   —— **大题**（题面图挂在这里，只渲一次）
+ *   · `paper.questions[]` —— **自评单元**（= 官方一个小问 / 一道小题），
+ *     每个单元带 `points[]`（**官方给分点**）、`pointGroups[]`（官方分组）
+ *     与 `cap`（封顶 = 官方分值）
+ *
+ * ⇒ **分数 = 勾中的给分点分值之和，按官方分组封顶**。
+ *
+ * ⚠️ **两种交互，按官方有没有逐点分值决定**（不是按卷决定）：
+ *
+ *   · 官方**给了**逐点分值（码型 / 内嵌码 / 括注 / 清单 / 要素）⇒
+ *     **逐给分点勾选**，分数 = 勾中给分点之和。
+ *   · 官方**没给**逐点分值（分档题 / 表格题 / 开放题）⇒ 官方根本没定义「几分一分」，
+ *     拆点会给出**比官方更细的假分值** ⇒ 整题一个给分点（`pointKind: 'single'`），
+ *     页面给**整题给分**输入框，并把「为什么没能逐点拆」写给用户看。
  *
  * ## 为什么判定逻辑是纯函数
  *
@@ -39,25 +49,30 @@ import {
  * 类型
  * ------------------------------------------------------------------ */
 
-/** 官方给分点（数学）。 */
+/** 官方给分点。 */
 export interface SubjectivePoint {
+  /** 官方给分码（B1 / M1 / A1…）；官方没给码时为空 */
   code: string;
+  /** 该点分值 */
   mark: number;
+  /** 给分点正文（官方答案要点 / 官方指导语） */
+  text: string;
+  /** 所属分组（缺省 `g0`） */
+  group?: string;
+  /** 数学：官方说明这一分也可以用另一种等价方法取得 */
   starred?: boolean;
+  /** 数学：follow through */
   ft?: boolean;
-  guidance: string;
-  answer: string;
 }
 
-/** 小问（数学）。 */
-export interface SubjectivePart {
-  no: string;
-  totalMark: number;
-  pointSum: number;
-  points: SubjectivePoint[];
+/** 给分点的**分组**（官方把要点分组时才有意义）。 */
+export interface SubjectivePointGroup {
+  id: string;
+  /** 这一组最多能拿几分 */
+  cap: number;
 }
 
-/** 官方评分标准的一张图（数学 ms 区域图）。 */
+/** 官方评分标准的一张图（ms 区域图）。 */
 export interface SubjectiveMsImage {
   page: number;
   image: string;
@@ -71,25 +86,45 @@ export interface SubjectiveBand {
   text: string;
 }
 
-/** 一道题（数学=整题；英语=一道小题）。 */
-export interface SubjectiveQuestion {
+/** **大题**（题面图挂在这里）。 */
+export interface SubjectiveGroup {
   no: string;
+  /** 这一大题的总分 */
   mark: number;
-  /* 数学 */
-  pointSum?: number;
+  /** 题面图（大题区域图） */
   image?: string;
   page?: number | null;
   bbox?: { x0: number; x1: number; top: number; bottom: number } | null;
   msImages?: SubjectiveMsImage[];
-  parts?: SubjectivePart[];
-  /* 英语 */
-  question?: string;
-  qpMark?: number | null;
+}
+
+/** **自评单元**（= 官方一个小问 / 一道小题）。 */
+export interface SubjectiveUnit {
+  /** 单元号（`1(a)(i)` / `1(a)` / `3`） */
+  no: string;
+  /** 所属大题号 */
+  group?: string;
+  /** 官方分值 */
+  mark: number;
+  /** 得分封顶（= 官方分值） */
+  cap: number;
+  /** 给分点来源：`code` / `inline` / `paren` / `list` / `strand` / `single` */
+  pointKind: string;
+  /** 官方没逐点给分时的原因（要能直接给用户看） */
+  pointReason: string;
+  /** 分组（每组各自封顶） */
+  pointGroups: SubjectivePointGroup[];
+  /** 官方给分点 */
+  points: SubjectivePoint[];
+  /** 题干（英语卷有文本题面） */
   text?: string;
+  /** 官方给分说明（措辞 / 前提条件） */
   criteria?: string;
-  restated?: string;
+  /** 等级档位 */
   bands?: SubjectiveBand[];
+  /** 阅读文本出处 */
   readingText?: string | null;
+  page?: number | null;
 }
 
 /** 阅读文本（英语 insert）。 */
@@ -101,13 +136,8 @@ export interface SubjectiveReading {
 
 export interface SubjectivePaper {
   key: string;
-  mode: 'points' | 'manual';
-  /**
-   * `manual` 的细分：`true` 表示自评单元是**小问**（结构题卷 —— 生物/化学/物理/数学）。
-   * 题面按**大题**渲染一张区域图（小问级文本层抽不准），每个小问只带
-   * 「题号 + 官方分值 + 官方答案」，自评就是「你这一步拿了几分」。
-   */
-  partLevel?: boolean;
+  /** 题面形态：`image`（大题区域图）/ `text`（文本题面） */
+  layout: 'image' | 'text';
   title: string;
   subjectCode: string;
   subjectName: string;
@@ -120,7 +150,8 @@ export interface SubjectivePaper {
   durationMin: number;
   source?: { qp?: { host?: string; url?: string; sha256?: string; path?: string }; ms?: { host?: string; url?: string; sha256?: string; path?: string } };
   reading?: SubjectiveReading | null;
-  questions: SubjectiveQuestion[];
+  groups: SubjectiveGroup[];
+  questions: SubjectiveUnit[];
 }
 
 interface SubjectiveStore {
@@ -172,10 +203,10 @@ export function hasSubjectivePaperUrl(url: string | null | undefined): boolean {
 }
 
 /* ------------------------------------------------------------------ *
- * 自评：数学（勾给分点）
+ * 自评：按给分点
  * ------------------------------------------------------------------ */
 
-/** 一道题的自评计划。 */
+/** 一个自评单元的自评计划。 */
 export interface SubjectivePlan {
   usable: boolean;
   /** 不能自评的原因（要能直接给用户看） */
@@ -189,25 +220,24 @@ export interface SubjectivePlan {
 }
 
 /**
- * 出一道题（数学）的自评计划。
+ * 出一个自评单元的自评计划。
  *
- * 给分点分值合计 **不等于** 官方印刷总分 ⇒ **不可自评**。
- * （实测 9709/11 23/23 小问都相等；不等就说明「哪些码是二选一」没解析出来，
- *   这种情况下求和给分是不确定的 ⇒ 不给一个假分数。）
+ * 守卫：给分点分值合计与官方分值对不上 ⇒ **不可自评**。
+ * （不给一个「看起来很确定、其实并不确定」的分数。）
  */
-export function planSubjectivePoints(question: SubjectiveQuestion | null | undefined): SubjectivePlan {
-  const q = question || null;
-  /* `paperSelfAssess` 的 `SelfAssessPoint` 用 `text` 字段 ⇒ 这里把
-     **官方指导语**（可读文本）映射成它；数学 ms 的「答案列」是 PDF 残缺字符，不做展示。 */
-  const points = (q?.parts || []).flatMap((p) =>
-    (p.points || []).map((pt) => ({
-      code: pt.code,
-      mark: pt.mark,
-      text: pt.guidance || ''
-    }))
-  );
-  const questionMark = Number(q?.mark ?? 0);
-  const plan = planSelfAssess(points, questionMark);
+export function planSubjectivePoints(unit: SubjectiveUnit | null | undefined): SubjectivePlan {
+  const u = unit || null;
+  const points = (u?.points || []).map((p) => ({
+    code: p.code,
+    mark: p.mark,
+    text: p.text || '',
+    group: p.group || 'g0'
+  }));
+  const questionMark = Number(u?.mark ?? 0);
+  const plan = planSelfAssess(points, questionMark, {
+    groups: u?.pointGroups || null,
+    kind: u?.pointKind || ''
+  });
   const items = plan.items.length ? plan.items : buildSelfAssessItems(points);
   return {
     usable: plan.usable,
@@ -218,19 +248,19 @@ export function planSubjectivePoints(question: SubjectiveQuestion | null | undef
   };
 }
 
-/** 勾选后算分（数学）。 */
+/** 勾选后算分（按给分点求和，按官方分组封顶）。 */
 export function gradeSubjectivePoints(
-  question: SubjectiveQuestion | null | undefined,
+  unit: SubjectiveUnit | null | undefined,
   ticked: readonly string[] | null | undefined
 ): { awarded: number; max: number } {
-  const plan = planSubjectivePoints(question);
+  const plan = planSubjectivePoints(unit);
   if (!plan.usable) return { awarded: 0, max: plan.schemeMax };
-  const res = gradeSelfAssess(plan.items, ticked);
+  const res = gradeSelfAssess(plan.items, ticked, unit?.pointGroups || null, unit?.cap ?? null);
   return { awarded: res.awarded, max: res.max };
 }
 
 /* ------------------------------------------------------------------ *
- * 自评：英语（手工给分）
+ * 自评：整题给分（官方没逐点分值的小问）
  * ------------------------------------------------------------------ */
 
 export interface ManualScoreResult {
@@ -238,20 +268,20 @@ export interface ManualScoreResult {
   ok: boolean;
   /** 实际计入的分数 */
   awarded: number;
-  /** 这道小题的满分 */
+  /** 这一小问的满分 */
   max: number;
   /** 不合法的原因 */
   reason: string;
 }
 
 /**
- * 手工给分（英语）。
+ * 整题给分（官方**没有**逐点分值的小问：分档题 / 表格题 / 开放题）。
  *
  * 守卫：分数必须是**整数**且落在 **[0, 官方分值]** 内。
  * 空 = 未作答（0 分，不是「错」）。
  */
-export function scoreManual(question: SubjectiveQuestion | null | undefined, raw: unknown): ManualScoreResult {
-  const max = Number(question?.mark ?? 0);
+export function scoreManual(unit: SubjectiveUnit | null | undefined, raw: unknown): ManualScoreResult {
+  const max = Number(unit?.mark ?? 0);
   if (!Number.isFinite(max) || max < 0) {
     return { ok: false, awarded: 0, max: 0, reason: '这道小题没有官方分值 ⇒ 不能自评' };
   }
@@ -265,6 +295,11 @@ export function scoreManual(question: SubjectiveQuestion | null | undefined, raw
     return { ok: false, awarded: 0, max, reason: `自评分必须在 0 到 ${max} 分之间` };
   }
   return { ok: true, awarded: n, max, reason: '' };
+}
+
+/** 这个单元是「按给分点勾选」还是「整题给分」。 */
+export function isPointUnit(unit: SubjectiveUnit | null | undefined): boolean {
+  return String(unit?.pointKind || '') !== 'single';
 }
 
 /* ------------------------------------------------------------------ *
@@ -286,34 +321,38 @@ export interface SubjectiveTotal {
  */
 export function sumSubjective(
   paper: SubjectivePaper | null | undefined,
-  scores: Record<string, string | number> | null | undefined
+  scores: Record<string, unknown> | null | undefined
 ): SubjectiveTotal {
   const rows: SubjectiveTotal['rows'] = [];
   let awarded = 0;
   let max = 0;
-  const map = scores && typeof scores === 'object' ? scores : {};
+  const map = scores && typeof scores === 'object' ? (scores as Record<string, unknown>) : {};
+
   for (const q of paper?.questions || []) {
-    if (paper?.mode === 'points') {
-      const plan = planSubjectivePoints(q);
-      if (!plan.usable) {
-        rows.push({ no: q.no, awarded: 0, max: 0, usable: false, reason: plan.reason });
+    /* 官方没逐点分值 ⇒ 整题给分 */
+    if (!isPointUnit(q)) {
+      const res = scoreManual(q, map[q.no]);
+      if (!res.ok) {
+        rows.push({ no: q.no, awarded: 0, max: 0, usable: false, reason: res.reason });
         continue;
       }
-      const ticked = Array.isArray(map[q.no]) ? (map[q.no] as unknown as string[]) : [];
-      const g = gradeSubjectivePoints(q, ticked);
-      awarded += g.awarded;
-      max += g.max;
-      rows.push({ no: q.no, awarded: g.awarded, max: g.max, usable: true, reason: '' });
+      awarded += res.awarded;
+      max += res.max;
+      rows.push({ no: q.no, awarded: res.awarded, max: res.max, usable: true, reason: '' });
       continue;
     }
-    const res = scoreManual(q, map[q.no]);
-    if (!res.ok) {
-      rows.push({ no: q.no, awarded: 0, max: 0, usable: false, reason: res.reason });
+
+    /* 按给分点勾选 */
+    const plan = planSubjectivePoints(q);
+    if (!plan.usable) {
+      rows.push({ no: q.no, awarded: 0, max: 0, usable: false, reason: plan.reason });
       continue;
     }
-    awarded += res.awarded;
-    max += res.max;
-    rows.push({ no: q.no, awarded: res.awarded, max: res.max, usable: true, reason: '' });
+    const ticked = Array.isArray(map[q.no]) ? (map[q.no] as string[]) : [];
+    const g = gradeSubjectivePoints(q, ticked);
+    awarded += g.awarded;
+    max += g.max;
+    rows.push({ no: q.no, awarded: g.awarded, max: g.max, usable: true, reason: '' });
   }
   return { awarded, max, rows };
 }
@@ -327,5 +366,6 @@ export default {
   planSubjectivePoints,
   gradeSubjectivePoints,
   scoreManual,
+  isPointUnit,
   sumSubjective
 };
