@@ -297,6 +297,92 @@ export default function PaperSelfAssessPage() {
     );
   };
 
+  /* ---------------- 结构题卷：大题图 + 逐小问给分 ----------------
+   *
+   * 为什么按大题分组渲染：一份卷 41 个小问若各渲一张图 = 41 张重复图，
+   * 既拖慢加载，也让用户看不出「这几小问属于同一道题」。所以：
+   *   ① 图挂在**大题**上，只渲一次；
+   *   ② 小问只显示「题号 + 官方分值 + 官方答案 + 输入框」。
+   */
+  const renderPartLevelPaper = (questions: SubjectiveQuestion[]) => {
+    const byBig = new Map<string, SubjectiveQuestion[]>();
+    for (const q of questions) {
+      const big = String(q.question || q.no).trim();
+      if (!byBig.has(big)) byBig.set(big, []);
+      byBig.get(big)!.push(q);
+    }
+    return [...byBig.entries()].map(([big, qs]) => {
+      const image = qs.find((x) => x.image)?.image || '';
+      const bigMark = qs.reduce((s, x) => s + (Number(x.mark) || 0), 0);
+      return (
+        <View key={`big-${big}`} className={styles.card}>
+          <View className={styles.meta}>
+            <Text className={styles.badge}>{t('paperSelf.bigQuestion', { no: big })}</Text>
+            <Text className={styles.badge}>{t('paperSelf.maxMark', { n: String(bigMark) })}</Text>
+          </View>
+
+          {image ? renderImage(image, 'question') : null}
+
+          {qs.map((q) => {
+            const raw = manual[q.no] === undefined ? '' : manual[q.no];
+            const res = scoreManual(q, raw);
+            return (
+              <View key={q.no} className={styles.part}>
+                <Text className={styles.partTitle}>
+                  {t('paperSelf.partNo', { no: q.no, mark: String(q.mark) })}
+                </Text>
+
+                {q.criteria ? (
+                  <View>
+                    <Text className={styles.sectionTitle}>{t('paperSelf.criteriaTitle')}</Text>
+                    <Text className={styles.criteria}>{q.criteria}</Text>
+                  </View>
+                ) : null}
+
+                {(q.bands || []).length ? (
+                  <View>
+                    <Text className={styles.sectionTitle}>{t('paperSelf.bandsTitle')}</Text>
+                    {(q.bands || []).map((b, i) => (
+                      <Text key={`${q.no}-band-${i}`} className={styles.bandRow}>
+                        {t('paperSelf.bandRow', { level: String(b.level), marks: b.marks, text: b.text })}
+                      </Text>
+                    ))}
+                  </View>
+                ) : null}
+
+                <View className={styles.manualRow}>
+                  <Text className={styles.manualLabel}>
+                    {t('paperSelf.manualLabel', { max: String(q.mark) })}
+                  </Text>
+                  <Input
+                    className={styles.manualInput}
+                    type='number'
+                    value={raw}
+                    placeholder={t('paperSelf.manualPlaceholder', { max: String(q.mark) })}
+                    onInput={(e) => setManualScore(q.no, e.detail.value)}
+                  />
+                </View>
+
+                {res.ok ? (
+                  raw.trim() === '' ? null : (
+                    <Text className={styles.scoreLine}>
+                      {t('paperSelf.selfScore', { awarded: String(res.awarded), max: String(res.max) })}
+                    </Text>
+                  )
+                ) : (
+                  <View>
+                    <Text className={styles.warn}>{t('paperSelf.manualInvalid')}</Text>
+                    <Text className={styles.warn}>{manualReasonText(res.reason)}</Text>
+                  </View>
+                )}
+              </View>
+            );
+          })}
+        </View>
+      );
+    });
+  };
+
   /* ---------------- 空状态：key 缺失 / 未知 ---------------- */
   if (!paper) {
     return (
@@ -387,7 +473,9 @@ export default function PaperSelfAssessPage() {
       <View>
         {paper.mode === 'points'
           ? paper.questions.map((q) => renderPointsQuestion(q))
-          : paper.questions.map((q) => renderManualQuestion(q))}
+          : paper.partLevel
+            ? renderPartLevelPaper(paper.questions)
+            : paper.questions.map((q) => renderManualQuestion(q))}
       </View>
 
       {/* 底部汇总 */}

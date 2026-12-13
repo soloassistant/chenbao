@@ -2638,6 +2638,7 @@ const zh = {
   'paperSelf.emptyDesc': '站内暂时没有这一卷的题面与官方评分标准，不能自评。可以回历年真题列表看看别的卷。',
   'paperSelf.emptyBack': '返回历年真题',
   'paperSelf.questionNo': '第 {no} 题',
+  'paperSelf.bigQuestion': '第 {no} 题',
   'paperSelf.partNo': '小问 {no}（{mark} 分）',
   'paperSelf.pointHead': '{code}（{mark} 分）',
   'paperSelf.starred': '* 官方说明这一分也可以用另一种等价方法取得',

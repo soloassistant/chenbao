@@ -415,7 +415,15 @@ section('C. 真实数据一致性（src/data/paperSubjectivePapers.json）');
 const store = readJson('src/data/paperSubjectivePapers.json');
 ok('C 登记表可读', !!store && Array.isArray(store.papers));
 const papers = (store?.papers || []).filter((p) => p && p.key);
-ok('C 有 2 份卷', papers.length === 2, `实际 ${papers.length}`);
+/* 卷数必须与**卷源登记**一致：登记了几份，生成物就得有几份（少一份 = 构建静默跳过）。
+   ⚠️ 不能写死数字 —— 2026-12-13 从 2 份扩到 18 份时这条写死的断言直接红了。 */
+const sourcesReg = readJson('src/data/paperSubjectiveSources.json');
+const registered = (sourcesReg?.papers || []).filter((p) => p && p.qpKey).length;
+ok(
+  'C 卷数 == paperSubjectiveSources 登记数',
+  papers.length === registered,
+  `生成 ${papers.length} / 登记 ${registered}`
+);
 
 const mathPaper = papers.find((p) => p.mode === 'points');
 const engPaper = papers.find((p) => p.mode === 'manual');
@@ -462,6 +470,50 @@ if (engPaper) {
   const noText = engPaper.questions.filter((q) => !q.text || !q.text.trim());
   ok('C 英语：每道小题都有题干文本', noText.length === 0, noText.map((q) => q.no).join(','));
   ok('C 英语：阅读文本（insert）页已登记', !!(engPaper.reading && engPaper.reading.pages.length >= 1));
+}
+
+/* ── C2. 结构题卷（partLevel）：题面按大题挂图、逐小问给分 ──────────
+ *
+ * 为什么单独守：这类卷的小问级文本层抽不准（题号与题干同行、页脚页码混入），
+ * 所以题面只能按**大题**渲染区域图。三条不变量：
+ *   ① 小问分值合计 == 官方 maxMark（少一分就是抽取漏了）
+ *   ② 每个小问都挂着它**所属大题**的图（不许空图、不许挂别题的图）
+ *   ③ 图数量 == 大题数（**不是**小问数 —— 41 个小问答一份卷只该有 7 张图）
+ */
+const partPapers = papers.filter((p) => p.partLevel);
+if (partPapers.length) {
+  section(`C2. 结构题卷（partLevel × ${partPapers.length}）`);
+
+  const badSum = [];
+  const badMark = [];
+  const badImg = [];
+  const badCount = [];
+  for (const p of partPapers) {
+    const qs = p.questions || [];
+    const sum = qs.reduce((s, q) => s + (Number(q.mark) || 0), 0);
+    if (sum !== p.maxMark) badSum.push(`${p.key}: ${sum}≠${p.maxMark}`);
+    const zero = qs.filter((q) => !Number.isFinite(Number(q.mark)) || Number(q.mark) <= 0);
+    if (zero.length) badMark.push(`${p.key}: ${zero.slice(0, 3).map((q) => q.no).join(',')}`);
+
+    /* 每个小问必须有图，且图必须是**它所属大题**的那一张 */
+    const wrong = [];
+    for (const q of qs) {
+      const big = String(q.question || q.no).trim();
+      if (!q.image) { wrong.push(`${q.no}=无图`); continue; }
+      if (!q.image.endsWith(`q-${big}.png`)) wrong.push(`${q.no}→${q.image}`);
+    }
+    if (wrong.length) badImg.push(`${p.key}: ${wrong.slice(0, 3).join(' ')}`);
+
+    /* 去重后的图数必须等于大题数 */
+    const bigs = new Set(qs.map((q) => String(q.question || q.no).trim()));
+    const imgs = new Set(qs.map((q) => q.image).filter(Boolean));
+    if (imgs.size !== bigs.size) badCount.push(`${p.key}: 图 ${imgs.size} ≠ 大题 ${bigs.size}`);
+  }
+
+  ok('C2 每份结构题卷：小问分值合计 == 官方 maxMark', badSum.length === 0, badSum.join('; '));
+  ok('C2 每份结构题卷：每个小问都有正的官方分值', badMark.length === 0, badMark.join('; '));
+  ok('C2 每个小问都挂着所属大题的题面图', badImg.length === 0, badImg.join('; '));
+  ok('C2 图数量 == 大题数（没有按小问重复渲图）', badCount.length === 0, badCount.join('; '));
 }
 
 /* ── D. 产物核对（--dist） ───────────────────────────────────────── */

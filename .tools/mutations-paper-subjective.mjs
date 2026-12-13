@@ -165,5 +165,43 @@ export default [
     from: 'const GUIDANCE_ANCHOR = /\\b(Award|You must|Accept|Mark with|Indicative|Note|A[12])\\b/;',
     to: 'const GUIDANCE_ANCHOR = /\\bZZZ_NEVER_MATCH\\b/;',
     cmd: 'node .tools/verify-paper-subjective.mjs'
+  },
+
+  /* ── 结构题卷（partLevel）：C2 组的四条不变量 ───────────────────
+   *
+   * 打靶点在**生成物**（src/data/paperSubjectivePapers.json）：
+   * 这四条断言守的都是「数据落地后长什么样」；改生成器只会让它整份不写盘
+   * （那时 C 组先红，C2 到不了）⇒ 直接改数据才是能区分判据的靶子。
+   *
+   * ⚠️ 字面量必须唯一命中：`q-1.png` 这类在多份卷里重复出现，
+   *    所以靶只在**只出现 1 次**的位置（`0610_s24_qp_51/img/q-2.png` 等）。
+   */
+  {
+    label: '结构题卷的一个小问写成 0 分（小问合计 ≠ 官方 maxMark）⇒ C2 必须红',
+    file: 'src/data/paperSubjectivePapers.json',
+    from: '"no": "1(a)(i)",\n          "question": "1",\n          "mark": 1,',
+    to: '"no": "1(a)(i)",\n          "question": "1",\n          "mark": 0,',
+    cmd: 'node .tools/verify-paper-subjective.mjs'
+  },
+  {
+    label: '结构题卷的小问图挂错（挂成别的大题的图）⇒ C2 必须红',
+    file: 'src/data/paperSubjectivePapers.json',
+    from: '"image": "papers/0610_s24_qp_51/img/q-2.png"',
+    to: '"image": "papers/0610_s24_qp_51/img/q-3.png"',
+    cmd: 'node .tools/verify-paper-subjective.mjs'
+  },
+  {
+    label: '结构题卷部分小问没挂题面图（用户看不到题）⇒ C2 必须红',
+    file: 'src/data/paperSubjectivePapers.json',
+    from: '"image": "papers/0610_s24_qp_61/img/q-2.png"',
+    to: '"image": ""',
+    cmd: 'node .tools/verify-paper-subjective.mjs'
+  },
+  {
+    label: '结构题卷小问归错大题（图与题号对不上、图数 ≠ 大题数）⇒ C2 必须红',
+    file: 'src/data/paperSubjectivePapers.json',
+    from: '"no": "1(b)(i)",\n          "question": "1",',
+    to: '"no": "1(b)(i)",\n          "question": "99",',
+    cmd: 'node .tools/verify-paper-subjective.mjs'
   }
 ];

@@ -102,6 +102,12 @@ export interface SubjectiveReading {
 export interface SubjectivePaper {
   key: string;
   mode: 'points' | 'manual';
+  /**
+   * `manual` 的细分：`true` 表示自评单元是**小问**（结构题卷 —— 生物/化学/物理/数学）。
+   * 题面按**大题**渲染一张区域图（小问级文本层抽不准），每个小问只带
+   * 「题号 + 官方分值 + 官方答案」，自评就是「你这一步拿了几分」。
+   */
+  partLevel?: boolean;
   title: string;
   subjectCode: string;
   subjectName: string;
