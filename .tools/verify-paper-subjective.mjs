@@ -31,7 +31,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { extractMarkPoints, sumPointMarks } from './lib/ms-mark-points.mjs';
-import { extractEnglishMs } from './lib/en-ms-items.mjs';
+import { extractEnglishMs, markFromToken, isMarkCode } from './lib/en-ms-items.mjs';
 import { extractEnglishQpItems } from './lib/en-qp-items.mjs';
 import { cleanPdfText, splitCriteria } from './lib/paper-text.mjs';
 
@@ -316,6 +316,30 @@ ok('B3 1(a) 题干 = 题目本身', (qa?.text || '').startsWith('Give the three 
 ok('B3 1(b)(i) 题干补上了引子', (qbi?.text || '').startsWith('Using your own words, explain:'), qbi?.text);
 ok('B3 1(b)(i) 题干里的答题线被剔除', !(qbi?.text || '').includes('..........'), qbi?.text);
 ok('B3 1(b)(i) 题干里的分值标记被剔除', !(qbi?.text || '').includes('[2]'), qbi?.text);
+
+/* ── B6. Marks 列的给分码解析（构造输入） ───────────────────────────
+ *
+ * 为什么单独守：物理/化学的 structured 卷 Marks 列写的是 `B1` / `A3` 这类给分码，
+ * 不是数字。`Number('B1')` 是 NaN ⇒ 那批卷的小题分值全 null、合计 0 ⇒ 整卷被拒收
+ * （实测 0625/31、9702/21 等）。这两个纯函数就是那批卷能不能用的关口。
+ */
+section('B6. Marks 列给分码解析（构造输入）');
+ok('B6 B1 → 1', markFromToken('B1') === 1, String(markFromToken('B1')));
+ok('B6 A3 → 3', markFromToken('A3') === 3, String(markFromToken('A3')));
+ok('B6 M2 → 2', markFromToken('M2') === 2, String(markFromToken('M2')));
+ok('B6 B2FT（follow through）→ 2', markFromToken('B2FT') === 2, String(markFromToken('B2FT')));
+ok('B6 *M1（星号等价方法）→ 1', markFromToken('*M1') === 1, String(markFromToken('*M1')));
+ok('B6 纯数字 7 → 7', markFromToken('7') === 7, String(markFromToken('7')));
+/* ⚠️ `(C2)` 是 communication mark 的**说明**，已含在主码里；算成独立分值会把卷面总分抬高
+ *  （实测 0625/31：不排除时 106 分，排除后 80）。 */
+ok('B6 (C2) 不当独立分值（→ null）', markFromToken('(C2)') === null, String(markFromToken('(C2)')));
+ok('B6 空串 → null', markFromToken('') === null);
+ok('B6 认不出的 → null（不猜）', markFromToken('N/A') === null, String(markFromToken('N/A')));
+/* `isMarkCode` 决定续行要不要累加：给分码多行 = 多个得分点（要累加）；
+ * 纯数字多行 = 跨页重复（累加会把卷面总分抬高，实测 0500/11 从 80 涨到 110）。 */
+ok('B6 isMarkCode(B1) = true', isMarkCode('B1') === true);
+ok('B6 isMarkCode(7) = false（纯数字不累加）', isMarkCode('7') === false);
+ok('B6 isMarkCode(空) = false', isMarkCode('') === false);
 
 /* ── B4. PDF 文本层清洗 ─────────────────────────────────────────── */
 section('B4. PDF 文本层清洗（构造输入）');
