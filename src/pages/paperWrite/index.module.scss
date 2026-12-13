@@ -498,3 +498,131 @@
   font-size: 9.5PX;
   color: #5b6472;
 }
+// 自评面板（默认收起）：放在卷面**下方的正常流**里，卷面靠 ResizeObserver 重新适配 ⇒ 不遮卷面。
+.self {
+  flex: 0 0 auto;
+  max-height: 46vh;
+  overflow-y: auto;
+  margin: 6PX 10PX 0;
+  padding: 10PX 12PX;
+  border-radius: 12PX;
+  background: #ffffff;
+  border: 1PX solid #dbe2ec;
+  box-shadow: 0 6PX 18px rgba(27, 36, 50, 0.12);
+}
+
+.selfHead {
+  display: flex;
+  align-items: center;
+  gap: 8PX;
+  margin-bottom: 6PX;
+}
+
+.selfTitle {
+  flex: 1 1 auto;
+  font-size: 12.5PX;
+  font-weight: 600;
+  color: #1b2432;
+}
+
+.selfTag {
+  flex: 0 0 auto;
+  font-size: 11PX;
+  color: #7b8494;
+}
+
+.selfClose {
+  flex: 0 0 auto;
+  padding: 3PX 9PX;
+  font-size: 11PX;
+  color: #2f6df6;
+  border: 1PX solid #c9d9f7;
+  border-radius: 6PX;
+}
+
+.selfRow {
+  display: flex;
+  align-items: center;
+  gap: 8PX;
+  min-height: 26PX;
+}
+
+.selfLabel {
+  flex: 0 0 46PX;
+  font-size: 11.5PX;
+  color: #7b8494;
+}
+
+.selfValue {
+  flex: 1 1 auto;
+  font-size: 11.5PX;
+  color: #1b2432;
+}
+
+.selfHint {
+  flex: 0 0 auto;
+  font-size: 11PX;
+  color: #7b8494;
+}
+
+.selfWarn {
+  flex: 1 1 auto;
+  font-size: 11PX;
+  line-height: 1.4;
+  color: #b26b00;
+}
+
+.selfInput {
+  flex: 0 0 68PX;
+  box-sizing: border-box;
+  width: 68PX;
+  height: 26PX;
+  padding: 0 6PX;
+  font-size: 12PX;
+  text-align: center;
+  color: #1b2432;
+  background: #f7f9fc;
+  border: 1PX solid #dbe2ec;
+  border-radius: 6PX;
+}
+
+.selfPoints {
+  display: flex;
+  flex-direction: column;
+  gap: 6PX;
+  margin: 4PX 0 6PX;
+}
+
+.selfPoint {
+  display: flex;
+  align-items: flex-start;
+  gap: 8PX;
+  padding: 6PX 8PX;
+  border-radius: 8PX;
+  background: #f7f9fc;
+  border: 1PX solid #e4e9f1;
+}
+
+.selfPointOn {
+  background: #eaf1ff;
+  border-color: #c9d9f7;
+}
+
+.selfPointCode {
+  flex: 0 0 32PX;
+  font-size: 11PX;
+  font-weight: 600;
+  color: #2f6df6;
+}
+
+.selfPointText {
+  flex: 1 1 auto;
+  font-size: 11PX;
+  color: #1b2432;
+}
+
+.selfPointMark {
+  flex: 0 0 auto;
+  font-size: 11PX;
+  color: #7b8494;
+}
