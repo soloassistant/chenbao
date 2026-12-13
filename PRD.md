@@ -21,7 +21,7 @@
 |---|---|---|---|
 | 形态 | 微信小程序（海外版 3-6 个月后评估） | **H5 为主**（Taro 4 + React 18 + TS），小程序为次 | 形态已漂移，需产品确认是否正式改口径 |
 | 端上能力 | 小程序为唯一形态 | H5 走 **WorkBuddy 云库**（Postgres，RLS 按 owner 隔离）+ `cloud.llm` 直连；小程序走微信云开发 | 双通道并存，各有各的云 |
-| 页面 | 5 Tab + 若干独立页 | **页面：32 个**（`src/pages/`），5 Tab = 晨报 / 收件箱 / 热点 / 日历 / 我的 | 长尾页面增多，需收敛（见 §4 边界） |
+| 页面 | 5 Tab + 若干独立页 | **页面：33 个**（`src/pages/`），5 Tab = 晨报 / 收件箱 / 热点 / 日历 / 我的 | 长尾页面增多，需收敛（见 §4 边界） |
 | 后端 | 微信云开发（原定 11 个，现 28 个云函数） | **云函数（28 个）**（`cloudfunctions/`）+ WorkBuddy 云库（3 张表 + RPC 白名单） | 云函数一个都部署不了（见 §11 阻塞） |
 | LLM | DeepSeek / 通义 | 三家：对话 **DeepSeek**、联网 **通义 DashScope**（enable_search）、看图 **智谱** | 已接真数据 |
 | 同步 | 云开发集合 | **SYNC_KEYS 118 项** → 云库 `user_kv`（RLS 按 owner 隔离） | 已上线 |
@@ -75,11 +75,15 @@
 ### B. 学习闭环（已成体系，但属邻接场景）
 
 `learn` / `learnDetail` / `learnCommunity` / `questionBank` / `questionBankAnswer` /
-`questionBankMistakes` / `questionBankImport` / `papers` / `mockExam` / `mockExamResult`
+`questionBankMistakes` / `questionBankImport` / `papers` / `mockExam` / `mockExamResult` /
+`paperSelfAssess`
 
 > 题库 + 历年真题库 + 解析 + 去灵犀课堂，这条链已经跑通（含每日一题、错题本、113 道内置示例题、
 > 7 个考试体系）；2026-11-11 又把**真题库并进了题库页**（同一个入口下两个 tab），
 > 并按真题的考卷结构自动组模拟卷（卷面结构来自真题、题目来自本地题库，卷面写明「不是原卷真题」）。
+> 2026-12-13 另起一条**「看题 + 自评」**链路（`src/pages/paperSelfAssess`）：
+> 主观题卷（英语 0500/11、数学 9709/11）给题面 + 官方评分标准，由用户对照自评并出分；
+> 数学按官方给分点勾选求和、英语按官方档位手工给分，口径门禁见 `npm run verify:paper-subjective`。
 > 它服务「学习」而不是「安排好一天」，按红线属实验模块。
 > 但它**不是玩具**：要走通「做题 → 判分 → 解析 → 去上课」的闭环，需要同一条链路上
 > （记忆回灌、AI 入口、灵犀课堂）都不退化 —— 所以它与核心共享大量底层能力。
@@ -167,7 +171,7 @@ F25 截图提取强化 / F26 浏览历史与记忆 / F29 热点页资讯流增�
 Taro 4 + React 18 + TypeScript
   ├── 5 Tab：晨报 / 收件箱 / 热点 / 日历 / 我的
   ├── 桌面端：自绘 DesktopNav（≥600px 接管，10 项分组；TabBar 上限 5 故不能靠 TabBar 分组）
-  └── 页面：32 个（src/pages/）
+  └── 页面：33 个（src/pages/）
 
 H5 主链路
   ├── 数据：WorkBuddy 云库（Postgres）—— RPC 白名单 + RLS 按 owner 隔离
@@ -188,7 +192,7 @@ H5 主链路
 - Taro 而非原生：海外版预留；H5 兼作预览通道
 - LLM JSON Mode + 规则兜底：结构化可校验，LLM 挂了核心指令可用
 - 日历数据同库同源：晨报/日历/待办/收件箱读同一集合，无同步代码
-- **门禁即工程纪律**：149 个 verify-* 脚本 + 121 个变异用例文件接进 CI。
+- **门禁即工程纪律**：150 个 verify-* 脚本 + 122 个变异用例文件接进 CI。
   变异测试的判据是「一条从没变红过的断言等于没写」——每个门禁都要能证明自己抓得住错误。
 
 ## 9. 合规清单（当前状态）
@@ -265,4 +269,4 @@ H5 主链路
 - CI：`checks` / `contrast-render` / `deploy-h5` / `pages` 四条流水线全绿
   - 此前 `checks` 连红三次（文档门禁页面数过期、变异脚本漏接、真实渲染对比度假红）
   - `deploy-h5` **从未绿过**：`node-version: 20` 与 `engines.node: >=22` 冲突，依赖都装不上
-- 门禁规模：149 个 verify-* 脚本、121 个变异用例文件、云函数离线门禁（verify:cloudfunctions）
+- 门禁规模：150 个 verify-* 脚本、122 个变异用例文件、云函数离线门禁（verify:cloudfunctions）
