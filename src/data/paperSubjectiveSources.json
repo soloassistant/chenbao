@@ -236,6 +236,76 @@
       "maxMark": 50,
       "durationMin": 75,
       "partLevel": true
+    },
+    {
+      "qpKey": "0580_s24_qp_11",
+      "msKey": "0580_s24_ms_11",
+      "mode": "manual",
+      "partLevel": true,
+      "subjectCode": "0580",
+      "subjectName": "数学",
+      "level": "IGCSE",
+      "season": "s24",
+      "component": "11",
+      "title": "数学 0580/11（2024 年 5/6 月）",
+      "maxMark": 56,
+      "durationMin": 60
+    },
+    {
+      "qpKey": "0580_s24_qp_21",
+      "msKey": "0580_s24_ms_21",
+      "mode": "manual",
+      "partLevel": true,
+      "subjectCode": "0580",
+      "subjectName": "数学",
+      "level": "IGCSE",
+      "season": "s24",
+      "component": "21",
+      "title": "数学 0580/21（2024 年 5/6 月）",
+      "maxMark": 70,
+      "durationMin": 90
+    },
+    {
+      "qpKey": "0625_s24_qp_31",
+      "msKey": "0625_s24_ms_31",
+      "mode": "manual",
+      "partLevel": true,
+      "subjectCode": "0625",
+      "subjectName": "物理",
+      "level": "IGCSE",
+      "season": "s24",
+      "component": "31",
+      "title": "物理 0625/31（2024 年 5/6 月）",
+      "maxMark": 80,
+      "durationMin": 75
+    },
+    {
+      "qpKey": "9702_s24_qp_21",
+      "msKey": "9702_s24_ms_21",
+      "mode": "manual",
+      "partLevel": true,
+      "subjectCode": "9702",
+      "subjectName": "物理",
+      "level": "A Level",
+      "season": "s24",
+      "component": "21",
+      "title": "物理 9702/21（2024 年 5/6 月）",
+      "maxMark": 60,
+      "durationMin": 75
+    },
+    {
+      "qpKey": "9702_s24_qp_41",
+      "msKey": "9702_s24_ms_41",
+      "mode": "manual",
+      "partLevel": true,
+      "subjectCode": "9702",
+      "subjectName": "物理",
+      "level": "A Level",
+      "season": "s24",
+      "component": "41",
+      "title": "物理 9702/41（2024 年 5/6 月）",
+      "maxMark": 100,
+      "durationMin": 120
     }
   ]
 }
