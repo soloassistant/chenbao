@@ -35,7 +35,15 @@ import {
 } from './ink';
 import { drawAll, drawSegment, drawStroke } from './render';
 import { PAGE_MAX_ZOOM, PAPER, anchorBox, pageImageSrc, type PaperAnchor } from './paperPages';
-import { extractQuestionInk, restoreAnswerBook, type AnswerBook } from '../../services/paperAnswer';
+import { extractQuestionInk, normalizeAnswerText, restoreAnswerBook, TEXT_MAX_CHARS, type AnswerBook } from '../../services/paperAnswer';
+import {
+  SPEECH_LANG_EN,
+  SPEECH_LANG_ZH,
+  createSpeechSession,
+  detectSpeech,
+  mergeTranscript,
+  type SpeechSession
+} from '../../services/paperSpeech';
 import type { PaperStructure } from '../../services/paperExam';
 import { downloadUrl, exportSheet } from './exportSheet';
 import styles from './index.module.scss';
@@ -71,6 +79,20 @@ const PAPER_ANSWER_KEY_PREFIX = 'paperAnswer:';
 function selfKey(paperId: string, qpHash: string): string {
   return PAPER_ANSWER_KEY_PREFIX + paperId + ':' + (qpHash || '~');
 }
+
+/** 页面对话文案：服务层只给稳定 code，人话归这里。 */
+const SPEECH_COPY: Record<string, string> = {
+  keyboard: '这个浏览器没有语音识别接口。点一下文字框，用键盘右下角的麦克风（系统听写）说话。',
+  'no-question': '先在「题目」里选一道题，再开始说话。',
+  'start-failed': '麦克风没能启动（可能被浏览器策略拦了），文字框里没有替你编内容。',
+  'not-allowed': '麦克风权限被拒绝：在地址栏的权限设置里允许麦克风后重试，或改用键盘听写。',
+  'service-not-allowed': '浏览器禁止了语音识别服务，改用键盘右下角的麦克风听写。',
+  'audio-capture': '没找到可用的麦克风。',
+  'no-speech': '没听到声音，再说一次。',
+  network: '浏览器自带的识别服务连不上网，可改用键盘听写。',
+  'language-not-supported': '这个浏览器不支持所选语言，换一个再试。',
+  'unknown-error': '识别失败（浏览器没给具体原因）；文字框里是你自己说的内容，没有代你编。'
+};
 
 /** 自评落盘的信封：服务层快照 + 用户自填的满分（缺评分标准时用）。 */
 interface SelfRecord {
@@ -213,7 +235,7 @@ function PaperSheet() {
   const [panelOpen, setPanelOpen] = useState(false);
   const [panelTab, setPanelTab] = useState<'thumbs' | 'anchors'>('thumbs');
   const [inkColor, setInkColorState] = useState<string>('#1b2432');
-  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [selectionBox, setSelectionBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const [selectionCount, setSelectionCount] = useState(0);
   const [marquee, setMarquee] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
@@ -221,6 +243,13 @@ function PaperSheet() {
   const [highlight, setHighlight] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const [selfNo, setSelfNo] = useState<string | null>(null);
   const [selfOpen, setSelfOpen] = useState(false);
+  /** 文字作答面板（语音/文字，默认收起；不占卷面） */
+  const [answerOpen, setAnswerOpen] = useState(false);
+  const [answerNo, setAnswerNo] = useState<string | null>(null);
+  const [answerText, setAnswerTextState] = useState('');
+  const [speechOn, setSpeechOn] = useState(false);
+  const [speechHint, setSpeechHint] = useState('');
+  const [speechLang, setSpeechLang] = useState<string>(SPEECH_LANG_ZH);
   const [, setTick] = useState(0);
 
   const page = paper.pages[Math.min(pageIdx, pageCount - 1)];
@@ -278,6 +307,17 @@ function PaperSheet() {
   const selfNoRef = useRef<string | null>(null);
   const selfOpenRef = useRef(false);
   const selfKeyRef = selfKey(paper.paperId, paper.qpHash || '');
+  /** 文字作答（与笔迹同一份答卷快照，键仍是 paperAnswer:<paperId>:<qpHash>） */
+  const answerOpenRef = useRef(false);
+  const answerNoRef = useRef<string | null>(null);
+  const answerTextRef = useRef('');
+  const speechRef = useRef<SpeechSession | null>(null);
+  const speechBaseRef = useRef('');
+  const speechOnRef = useRef(false);
+  const speechHintRef = useRef('');
+  const speechLangRef = useRef<string>(SPEECH_LANG_ZH);
+  /** 只能问一次：这个宿主到底有没有浏览器自带语音识别（iPad Safari 没有） */
+  const speechCap = useMemo(() => detectSpeech(typeof window === 'undefined' ? null : window), []);
 
   const palmGuard = () => penActiveRef.current || performance.now() < penUntilRef.current;
   const markSaved = (next: SavedState) => {
@@ -344,7 +384,13 @@ function PaperSheet() {
   const persistSelf = () => {
     const book = selfBook();
     try {
-      store.storage.setStorageSync(selfKeyRef, { snap: book.snapshot(), max: maxRef.current });
+      /* 键在这里**直接由 selfKey(...) 产生**（不经过中间变量）：`verify:h5-coverage` 的 A3 组
+         沿 `setStorageSync(<函数调用>)` 反查常量前缀，写成 `setStorageSync(someRef, …)` 它扫不到，
+         会把已登记的 `paperAnswer:` 判成「已不存在」（A4 假红，2026-12-13 实测）。 */
+      store.storage.setStorageSync(selfKey(paper.paperId, paper.qpHash || ''), {
+        snap: book.snapshot(),
+        max: maxRef.current
+      });
     } catch {
       showBanner('自评没能写进本机存储（笔迹不受影响）');
     }
@@ -412,8 +458,35 @@ function PaperSheet() {
     };
   };
 
-  /* ---------------- 视图（适配 / 缩放 / 平移） ---------------- */
+  /** 取证用：文字作答面板 + 语音能力（`stored` 是本机快照里的值，可与输入框对照）。 */
+  const answerSnapshot = () => {
+    const book = selfBook();
+    const no = answerNoRef.current;
+    const texts = book
+      .summary()
+      .rows.filter((r) => r.text.hasText)
+      .map((r) => ({ no: r.no, chars: r.text.chars }));
+    return {
+      open: answerOpenRef.current,
+      no,
+      key: selfKeyRef,
+      text: answerTextRef.current,
+      chars: answerTextRef.current.length,
+      stored: no ? book.text(no) : '',
+      maxChars: TEXT_MAX_CHARS,
+      texts,
+      speech: {
+        supported: speechCap.supported,
+        ctor: speechCap.ctor,
+        reason: speechCap.reason,
+        listening: speechOnRef.current,
+        lang: speechLangRef.current,
+        hint: speechHintRef.current
+      }
+    };
+  };
 
+  /* ---------------- 视图（适配 / 缩放 / 平移） ---------------- */
   const pageRect = () => paper.pages[0];
 
   const applyTransform = () => {
@@ -421,6 +494,13 @@ function PaperSheet() {
     if (!sheet) return;
     const v = viewRef.current;
     sheet.style.transform = `translate(${v.tx}px, ${v.ty}px) scale(${v.scale})`;
+    // 翻页浮层贴着卷面下沿（跟着平移/缩放走）；卷面比视口高时贴到视口底部，永远不跑到视口外
+    const pager = document.getElementById('paper-pager');
+    if (pager) {
+      const paperBottom = v.ty + pageRect().h * v.scale;
+      const top = Math.min(stageSizeRef.current.h - 52, Math.max(4, paperBottom + 6));
+      pager.style.top = `${Math.round(top)}px`;
+    }
     setZoomLabel(`${Math.round((v.scale / (v.fit || 1)) * 100)}%`);
   };
 
@@ -433,7 +513,8 @@ function PaperSheet() {
     let ty = v.ty;
     if (pw <= sw) tx = (sw - pw) / 2;
     else tx = Math.min(0, Math.max(sw - pw, tx));
-    if (ph <= sh) ty = (sh - ph) / 2;
+    // 竖排放不下时才允许上下平移；放得下就贴顶，不把卷面浮在视口中段（卷面优先）
+    if (ph <= sh) ty = 0;
     else ty = Math.min(0, Math.max(sh - ph, ty));
     return { ...v, tx, ty };
   };
@@ -460,6 +541,27 @@ function PaperSheet() {
       tx: cx - (cx - v.tx) * k,
       ty: cy - (cy - v.ty) * k
     });
+    applyTransform();
+  };
+
+  /**
+   * 把某个题目锚点挪进视口：自评面板展开会压缩卷面视口，
+   * 当前题在页面下半部分时会被裁到视口外 —— 这里把它平移回来（只动 ty，不改缩放）。
+   */
+  const panToBox = (anchor: PaperAnchor) => {
+    const base = pageRect();
+    const box = anchorBox(anchor, base.w, base.h);
+    const { w: sw, h: sh } = stageSizeRef.current;
+    if (!sw || !sh) return;
+    const v = viewRef.current;
+    const margin = 10;
+    const top = box.y * v.scale + v.ty;
+    const bottom = top + box.h * v.scale;
+    let ty = v.ty;
+    if (bottom > sh - margin) ty -= Math.min(bottom - (sh - margin), Math.max(0, top - margin));
+    if (top + (ty - v.ty) < margin) ty = margin - top;
+    if (ty === v.ty) return;
+    viewRef.current = clampView({ ...v, ty });
     applyTransform();
   };
 
@@ -628,7 +730,264 @@ function PaperSheet() {
     setHighlight(box);
     window.setTimeout(() => setHighlight(null), 2500);
     openSelf(a.no, true);
+    /* 文字面板开着时，换题要跟着换（不然会把 A 题的答案写到 B 题上） */
+    if (answerOpenRef.current) syncAnswerTarget(a.no);
+    // 面板展开后视口变矮 ⇒ 再挪一次（此时 ResizeObserver 的 fit 已跑过）
+    window.setTimeout(() => panToBox(a), 180);
     return true;
+  };
+
+  /**
+   * 当前页里离视口中心最近的锚点（= 用户正在看/正在写的那道题）。
+   * 本页没有锚点 ⇒ -1，如实说，不打开一个别的页的面板。
+   */
+  const nearestAnchorIdx = (): number => {
+    const pageNo = pageNoRef.current;
+    const onPage = paper.anchors
+      .map((a, idx) => ({ a, idx }))
+      .filter((it) => it.a.page === pageNo);
+    if (!onPage.length) return -1;
+    const base = pageRect();
+    const v = viewRef.current;
+    const { w: sw, h: sh } = stageSizeRef.current;
+    const cx = ((sw / 2 - v.tx) / v.scale / base.w) * INK_UNIT;
+    const cy = ((sh / 2 - v.ty) / v.scale / base.h) * INK_UNIT;
+    let best = onPage[0].idx;
+    let bestD = Infinity;
+    for (const it of onPage) {
+      const d = Math.hypot(it.a.x + it.a.w / 2 - cx, it.a.y + it.a.h / 2 - cy);
+      if (d < bestD) {
+        bestD = d;
+        best = it.idx;
+      }
+    }
+    return best;
+  };
+
+  /**
+   * 底部「自评」胶囊：一次点击打开当前这道题的自评面板。
+   */
+  const selfEntry = () => {
+    if (selfOpenRef.current) {
+      openSelf(selfNoRef.current, false);
+      return;
+    }
+    const best = nearestAnchorIdx();
+    if (best < 0) {
+      setBanner('本页没有题目锚点，翻到有题的页再自评');
+      return;
+    }
+    openAnchor(best);
+  };
+
+  /* ---------------- 文字作答 / 语音输入 ----------------
+   *
+   * 每题一层文字：与笔迹**并存**（笔迹在 `paperInk:*`，文字在 `paperAnswer:*` 快照里），
+   * 互不覆盖。语音只拿浏览器回调里的字符串：不抓音频、不落盘、不上传。
+   */
+
+  const setSpeech = (on: boolean) => {
+    speechOnRef.current = on;
+    setSpeechOn(on);
+  };
+
+  const setHint = (code: string) => {
+    speechHintRef.current = code;
+    setSpeechHint(code);
+  };
+
+  const setAnswerText = (value: string) => {
+    answerTextRef.current = value;
+    setAnswerTextState(value);
+  };
+
+  const focusAnswerInput = () => {
+    const el = document.getElementById('answer-text') as HTMLTextAreaElement | null;
+    el?.focus();
+  };
+
+  /** 写某题文字并落盘（清空 = 传 ''，服务层不写空值）。 */
+  const commitAnswer = (no: string, text: string) => {
+    if (!no) return false;
+    const ok = selfBook().setText(no, text);
+    if (ok) persistSelf();
+    syncUi();
+    return ok;
+  };
+
+  /** 把面板切到某题（题号不认识就什么都不做，不静默换题）。 */
+  const syncAnswerTarget = (no: string) => {
+    if (!paper.anchors.some((a) => a.no === no)) return false;
+    answerNoRef.current = no;
+    setAnswerNo(no);
+    setAnswerText(selfBook().text(no));
+    setHint('');
+    return true;
+  };
+
+  /**
+   * 本页没有锚点时退到「页码最近的那道题」。
+   * 锚点表只有 11 题（20 页卷面），大多数页确实没有锚点 —— 不该让「语音」在那几页变成死按钮，
+   * 但也不能假装本页有题：切页 + 明确横幅说清楚跳到了哪一题。
+   */
+  const nearestAnchorByPage = (): number => {
+    if (!paper.anchors.length) return -1;
+    const pageNo = pageNoRef.current;
+    let best = 0;
+    let bestD = Infinity;
+    for (let i = 0; i < paper.anchors.length; i += 1) {
+      const d = Math.abs(paper.anchors[i].page - pageNo);
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    }
+    return best;
+  };
+
+  /** 打开文字面板：优先「已选中的题」，否则本页离视口中心最近的那道，再否则页码最近的那道。 */
+  const openAnswer = (no?: string | null) => {
+    let target = String(no ?? selfNoRef.current ?? '').trim();
+    if (!target) {
+      let idx = nearestAnchorIdx();
+      let moved = false;
+      if (idx < 0) {
+        idx = nearestAnchorByPage();
+        moved = idx >= 0;
+      }
+      if (idx >= 0) {
+        const a = paper.anchors[idx];
+        target = a.no;
+        if (moved) {
+          goPage(a.page - 1);
+          setBanner(`本页没有题目锚点，已切到第 ${a.no} 题（第 ${a.page} 页）再作答`);
+        }
+      }
+    }
+    if (!target) {
+      setBanner('这份卷面还没有题目锚点，暂时没有题可以写文字答案');
+      return false;
+    }
+    /* 面板说的是「第 N 题（第 X 页）」，卷面就得停在那页 —— 否则会出现「面板讲第 2 页、卷面在第 1 页」。 */
+    const anchor = paper.anchors.find((a) => a.no === target) || null;
+    if (anchor && anchor.page !== pageNoRef.current) goPage(anchor.page - 1);
+    answerOpenRef.current = true;
+    setAnswerOpen(true);
+    setMoreOpen(false);
+    openSelf(target, true);
+    syncAnswerTarget(target);
+    return true;
+  };
+
+  const closeAnswer = () => {
+    speechRef.current?.abort();
+    speechRef.current = null;
+    setSpeech(false);
+    setHint('');
+    answerOpenRef.current = false;
+    setAnswerOpen(false);
+  };
+
+  /** 上一题 / 下一题：按锚点表顺序走，跳到对应的页。 */
+  const answerStep = (dir: number) => {
+    const cur = answerNoRef.current;
+    const at = paper.anchors.findIndex((a) => a.no === cur);
+    const next = at < 0 ? 0 : at + dir;
+    if (next < 0 || next >= paper.anchors.length) return;
+    const a = paper.anchors[next];
+    speechRef.current?.abort();
+    speechRef.current = null;
+    setSpeech(false);
+    goPage(a.page - 1);
+    syncAnswerTarget(a.no);
+    openSelf(a.no, true);
+  };
+
+  const onAnswerInput = (value: string) => {
+    setAnswerText(value);
+    const no = answerNoRef.current;
+    if (no) commitAnswer(no, value);
+  };
+
+  const clearAnswer = () => {
+    const no = answerNoRef.current;
+    speechRef.current?.abort();
+    speechRef.current = null;
+    setSpeech(false);
+    setHint('');
+    setAnswerText('');
+    if (no) commitAnswer(no, '');
+  };
+
+  /**
+   * 点麦克风。
+   * 有 API ⇒ 真识别（连续、实时进文字框）；没有 API ⇒ **只聚焦文字框 + 提示键盘听写**，
+   * 不申请麦克风权限、不产生任何文字（iPad Safari 走这条）。
+   */
+  const toggleMic = () => {
+    const no = answerNoRef.current;
+    if (!no) {
+      setHint('no-question');
+      return;
+    }
+    if (speechOnRef.current) {
+      speechRef.current?.stop();
+      setSpeech(false);
+      return;
+    }
+    if (!speechCap.supported) {
+      focusAnswerInput();
+      setHint('keyboard');
+      return;
+    }
+    speechRef.current?.abort();
+    speechBaseRef.current = answerTextRef.current;
+    const session = createSpeechSession(window, {
+      lang: speechLangRef.current,
+      onStart: () => {
+        setSpeech(true);
+        setHint('');
+      },
+      onFinal: (text) => {
+        const merged = normalizeAnswerText(mergeTranscript(speechBaseRef.current, text));
+        speechBaseRef.current = merged;
+        setAnswerText(merged);
+        commitAnswer(no, merged);
+      },
+      onInterim: (text) => {
+        /* 中间结果只进输入框（还没说完的话不该落盘） */
+        setAnswerText(mergeTranscript(speechBaseRef.current, text));
+      },
+      onError: (code) => {
+        setSpeech(false);
+        setHint(code);
+      },
+      onEnd: () => {
+        setSpeech(false);
+      }
+    });
+    if (!session) {
+      focusAnswerInput();
+      setHint('keyboard');
+      return;
+    }
+    speechRef.current = session;
+    if (!session.start()) {
+      setSpeech(false);
+      setHint('start-failed');
+    }
+  };
+
+  /** 语言：构造器只认构造时设的 lang ⇒ 换语言要重开一次识别。 */
+  const toggleLang = () => {
+    const next = speechLangRef.current === SPEECH_LANG_ZH ? SPEECH_LANG_EN : SPEECH_LANG_ZH;
+    speechLangRef.current = next;
+    setSpeechLang(next);
+    if (speechOnRef.current) {
+      speechRef.current?.stop();
+      setSpeech(false);
+      setHint('');
+    }
   };
 
   /* ---------------- 笔 / 橡皮 ---------------- */
@@ -956,7 +1315,8 @@ function PaperSheet() {
       },
       base: base ? { loaded: base.complete, w: base.naturalWidth, h: base.naturalHeight } : null,
       canvas: canvas ? { w: canvas.width, h: canvas.height } : null,
-      self: selfSnapshot()
+      self: selfSnapshot(),
+      answer: answerSnapshot()
     };
   };
 
@@ -1003,6 +1363,9 @@ function PaperSheet() {
 
     const onDown = (e: PointerEvent) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
+      // 卷面上浮着的控件（翻页、选中操作条、更多抽屉）不吃笔：否则点按钮会顺手落一个墨点
+      const target = e.target as Element | null;
+      if (target && typeof target.closest === 'function' && target.closest('[data-ui="1"]')) return;
       if (e.pointerType === 'touch' && palmGuard()) {
         palmBlockedRef.current += 1;
         return;
@@ -1244,7 +1607,7 @@ function PaperSheet() {
       if (e.key === 'Escape') {
         setPanelOpen(false);
         setConfirmClear(false);
-        setPaletteOpen(false);
+        setMoreOpen(false);
         setSelection(null);
       }
       if ((e.key === 'Delete' || e.key === 'Backspace') && selRef.current) {
@@ -1290,6 +1653,8 @@ function PaperSheet() {
       window.removeEventListener('resize', measure);
       for (const t of navTimers) window.clearTimeout(t);
       if (rafRef.current) window.cancelAnimationFrame(rafRef.current);
+      speechRef.current?.abort();
+      speechRef.current = null;
     };
     // 只挂一次：内部一律读 ref
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1329,6 +1694,16 @@ function PaperSheet() {
         setTool('pen');
       },
       selection: () => (selRef.current ? { count: selRef.current.indices.length, box: selRef.current.box } : null),
+      /* 文字作答 / 语音：给探针一条真路径（与「更多」里的按钮同一批函数） */
+      answer: answerSnapshot,
+      openAnswer: (no?: string | null) => openAnswer(no),
+      closeAnswer,
+      setAnswer: (no: string, text: string) => commitAnswer(no, text),
+      answerStep,
+      mic: toggleMic,
+      micLang: toggleLang,
+      answerInput: (value: string) => onAnswerInput(value),
+      clearAnswer,
       selectRect,
       moveSelection: (dx: number, dy: number) => transformSelection(dx, dy, 1),
       scaleSelection: (k: number) => transformSelection(0, 0, k),
@@ -1362,6 +1737,9 @@ function PaperSheet() {
 
   const doc = loadDoc(page.no);
   const bytes = pageBytes(doc);
+  const hist = histRef.current[page.no];
+  const undoDepth = hist ? hist.undo.length : 0;
+  const redoDepth = hist ? hist.redo.length : 0;
   const savedLabel =
     saved === 'saved'
       ? '已存本机'
@@ -1391,112 +1769,80 @@ function PaperSheet() {
   const selfMax = selfAnchor ? markOf(selfAnchor) : 0;
   const selfManualRaw = selfAnchor ? selfBookNow.entry(selfAnchor.no)?.manual ?? '' : '';
 
+  /* 文字作答面板要显示的东西 */
+  const answerAnchor = answerNo ? paper.anchors.find((a) => a.no === answerNo) || null : null;
+  const answerIdx = answerAnchor ? paper.anchors.findIndex((a) => a.no === answerAnchor.no) : -1;
+  const answerHint =
+    speechHint !== ''
+      ? SPEECH_COPY[speechHint] || `识别失败：${speechHint}`
+      : speechCap.supported
+        ? '音频不保存、不上传，只存转写后的文字'
+        : '这个浏览器没有语音识别接口：点麦克风会聚焦文字框，请用键盘右下角的麦克风听写';
+
   return (
     <View className={styles.page} id="paper-write-root">
+      {/* 一行标题：标题 + 页码 + 缩放（不再单独占一行大按钮） */}
       <View className={styles.top}>
         <Text className={styles.title}>{paper.title}</Text>
-        <Text className={styles.tag}>
-          {pageIdx + 1}/{pageCount} 页
+        <Text className={styles.tag} id="paper-page-tag">
+          {pageIdx + 1}/{pageCount}
         </Text>
         <Text className={styles.zoom}>{zoomLabel}</Text>
       </View>
 
-      <View className={styles.tools}>
-        <View className={`${styles.btn} ${tool === 'pen' ? styles.btnOn : ''}`} onClick={tap(() => setTool('pen'))}>
+      {/* 主工具栏：固定 7 个主操作，一行放下（390 宽也不换行、不横向滚动），其余进「更多」 */}
+      <View className={styles.tools} id="paper-toolbar">
+        <View
+          className={`${styles.btn} ${tool === 'pen' ? styles.btnOn : ''}`}
+          id="tool-pen"
+          onClick={tap(() => setTool('pen'))}
+        >
+          <Text className={styles.colorDot} style={{ background: inkColor }} />
           <Text className={styles.btnText}>笔</Text>
         </View>
         <View
           className={`${styles.btn} ${tool === 'highlighter' ? styles.btnOn : ''}`}
+          id="tool-highlighter"
           onClick={tap(() => setTool('highlighter'))}
         >
           <Text className={styles.btnText}>高亮</Text>
         </View>
         <View
           className={`${styles.btn} ${tool === 'lasso' ? styles.btnOn : ''}`}
+          id="tool-lasso"
           onClick={tap(() => setTool('lasso'))}
         >
           <Text className={styles.btnText}>套索</Text>
         </View>
         <View
           className={`${styles.btn} ${tool === 'eraser' ? styles.btnOn : ''}`}
+          id="tool-eraser"
           onClick={tap(() => setTool('eraser'))}
         >
           <Text className={styles.btnText}>橡皮</Text>
         </View>
-        <View className={styles.btn} onClick={tap(() => undo())}>
+        <View
+          className={`${styles.btn} ${undoDepth ? '' : styles.btnOff}`}
+          id="tool-undo"
+          onClick={tap(() => undo())}
+        >
           <Text className={styles.btnText}>撤销</Text>
         </View>
-        <View className={styles.btn} onClick={tap(() => redo())}>
+        <View
+          className={`${styles.btn} ${redoDepth ? '' : styles.btnOff}`}
+          id="tool-redo"
+          onClick={tap(() => redo())}
+        >
           <Text className={styles.btnText}>重做</Text>
         </View>
         <View
-          className={`${styles.btn} ${confirmClear ? styles.btnDanger : ''}`}
-          onClick={tap(() => {
-            if (!confirmClear) {
-              setConfirmClear(true);
-              return;
-            }
-            clearPage();
-            setConfirmClear(false);
-          })}
+          className={`${styles.btn} ${moreOpen ? styles.btnOn : ''}`}
+          id="tool-more"
+          onClick={tap(() => setMoreOpen((v) => !v))}
         >
-          <Text className={styles.btnText}>{confirmClear ? '确认清空' : '清空'}</Text>
-        </View>
-        <View
-          className={`${styles.btn} ${paletteOpen ? styles.btnOn : ''}`}
-          onClick={tap(() => setPaletteOpen((v) => !v))}
-        >
-          <Text className={styles.colorDot} style={{ background: inkColor }} />
-          <Text className={styles.btnText}>色</Text>
-        </View>
-        <View
-          className={styles.btn}
-          onClick={tap(() => {
-            setSelection(null);
-            setPanelTab('thumbs');
-            setPanelOpen(true);
-          })}
-        >
-          <Text className={styles.btnText}>页</Text>
-        </View>
-        <View className={styles.widthBox}>
-          <Text className={styles.widthLabel}>粗细</Text>
-          <Slider
-            className={styles.widthSlider}
-            min={1}
-            max={8}
-            step={0.2}
-            value={penWidth}
-            activeColor="#2f6df6"
-            backgroundColor="#dfe3ea"
-            blockSize={16}
-            onChange={(e) => {
-              if (palmGuard()) return;
-              setPenWidth(Number(e.detail.value) || 2.2);
-            }}
-          />
+          <Text className={styles.btnText}>更多</Text>
         </View>
       </View>
-
-      {paletteOpen ? (
-        <View className={styles.palette}>
-          {PEN_COLORS.map((c) => (
-            <View
-              key={c.id}
-              className={`${styles.swatch} ${inkColor === c.value ? styles.swatchOn : ''}`}
-              onClick={tap(() => {
-                inkColorRef.current = c.value;
-                setInkColorState(c.value);
-                setTool('pen');
-                setPaletteOpen(false);
-              })}
-            >
-              <Text className={styles.swatchDot} style={{ background: c.value }} />
-              <Text className={styles.swatchText}>{c.name}</Text>
-            </View>
-          ))}
-        </View>
-      ) : null}
 
       <div className={styles.stage} id="paper-stage">
         <div className={styles.sheet} id="paper-sheet" style={{ width: `${page.w}px`, height: `${page.h}px` }}>
@@ -1537,44 +1883,35 @@ function PaperSheet() {
           ) : null}
         </div>
         {selectionCount > 0 ? (
-          <View className={styles.selBar}>
+          <View className={styles.selBar} data-ui="1">
             <Text className={styles.selText}>选中 {selectionCount} 笔</Text>
             <Text className={styles.selBtn} onClick={tap(() => deleteSelection())}>删除</Text>
             <Text className={styles.selBtn} onClick={tap(() => setSelection(null))}>取消</Text>
           </View>
         ) : null}
+        {/* 翻页回到卷面下沿：浮在卷面外的灰边上，不再单独占一行 */}
+        <View className={styles.pager} id="paper-pager" data-ui="1">
+          <View
+            className={`${styles.pageBtn} ${pageIdx <= 0 ? styles.pageOff : ''}`}
+            id="page-prev"
+            onClick={tap(() => goPage(pageIdx - 1))}
+          >
+            <Text className={styles.pageArrow}>‹</Text>
+          </View>
+          <Text className={styles.pageNum}>
+            {pageIdx + 1}/{pageCount}
+          </Text>
+          <View
+            className={`${styles.pageBtn} ${pageIdx >= pageCount - 1 ? styles.pageOff : ''}`}
+            id="page-next"
+            onClick={tap(() => goPage(pageIdx + 1))}
+          >
+            <Text className={styles.pageArrow}>›</Text>
+          </View>
+        </View>
       </div>
 
-      <View className={styles.foot}>
-        <View
-          className={`${styles.pagerBtn} ${pageIdx <= 0 ? styles.pagerDisabled : ''}`}
-          onClick={tap(() => goPage(pageIdx - 1))}
-        >
-          <Text className={styles.pagerText}>‹</Text>
-        </View>
-        <Text className={styles.footItem}>
-          {doc.strokes.length} 笔 · {pointCount(doc)} 点 · {formatBytes(bytes)}/{formatBytes(PAGE_MAX_BYTES)}
-        </Text>
-        <Text className={`${styles.footItem} ${saved === 'over' || saved === 'error' ? styles.footBad : ''}`}>
-          {savedLabel}
-        </Text>
-        <View
-          className={`${styles.pagerBtn} ${pageIdx >= pageCount - 1 ? styles.pagerDisabled : ''}`}
-          onClick={tap(() => goPage(pageIdx + 1))}
-        >
-          <Text className={styles.pagerText}>›</Text>
-        </View>
-        <View
-          className={styles.exportBtn}
-          onClick={tap(() => {
-            exportPage().catch((err: Error) => setExportInfo(`导出失败：${err.message}`));
-          })}
-        >
-          <Text className={styles.exportText}>导出 PNG</Text>
-        </View>
-      </View>
-
-      {/* 自评面板：默认收起；在卷面下方的正常流里（不是浮层），所以不盖住卷面 */}
+      {/* 自评面板：默认收起；在状态条上方的正常流里（不是浮层），所以不盖住当前题 */}
       {selfOpen && selfAnchor ? (
         <View className={styles.self} id="paper-self-panel">
           <View className={styles.selfHead}>
@@ -1681,8 +2018,63 @@ function PaperSheet() {
         </View>
       ) : null}
 
-      {panelOpen ? (
-        <View className={styles.panel}>
+      {/* 文字作答面板：每题一段文字（与笔迹并存），默认收起。放在正常流里，不盖卷面。 */}
+      {answerOpen && answerAnchor ? (
+        <View className={styles.self} id="paper-answer-panel">
+          <View className={styles.selfHead}>
+            <Text className={styles.selfTitle} id="answer-title">
+              第 {answerAnchor.no} 题 · 文字作答
+            </Text>
+            <Text className={styles.selfTag}>第 {answerAnchor.page} 页</Text>
+            <Text className={styles.selfClose} id="answer-close" onClick={tap(closeAnswer)}>
+              关闭
+            </Text>
+          </View>
+          <View className={styles.selfRow}>
+            <View className={styles.answerNav} id="answer-prev" onClick={tap(() => answerStep(-1))}>
+              <Text className={styles.answerNavText}>‹ 上一题</Text>
+            </View>
+            <Text className={styles.selfValue} id="answer-progress">
+              {answerIdx + 1}/{paper.anchors.length} 题
+            </Text>
+            <View className={styles.answerNav} id="answer-next" onClick={tap(() => answerStep(1))}>
+              <Text className={styles.answerNavText}>下一题 ›</Text>
+            </View>
+          </View>
+          <textarea
+            id="answer-text"
+            className={styles.answerText}
+            placeholder="写或说这道题的答案（与卷面笔迹并存，互不覆盖）"
+            value={answerText}
+            onChange={(e) => onAnswerInput(e.target.value)}
+          />
+          <View className={styles.answerBar}>
+            <View
+              className={`${styles.answerMic} ${speechOn ? styles.answerMicOn : ''} ${
+                speechCap.supported ? '' : styles.answerMicFlat
+              }`}
+              id="answer-mic"
+              onClick={tap(toggleMic)}
+            >
+              <Text className={styles.answerMicText}>{speechOn ? '停止' : speechCap.supported ? '麦克风' : '键盘听写'}</Text>
+            </View>
+            <View className={styles.answerLang} id="answer-lang" onClick={tap(toggleLang)}>
+              <Text className={styles.answerLangText}>{speechLang === SPEECH_LANG_ZH ? '中文' : 'EN'}</Text>
+            </View>
+            <View className={styles.answerClear} id="answer-clear" onClick={tap(clearAnswer)}>
+              <Text className={styles.answerClearText}>清空</Text>
+            </View>
+            <Text className={styles.selfHint} id="answer-chars">
+              {answerText.length}/{TEXT_MAX_CHARS}
+            </Text>
+          </View>
+          <Text className={speechHint ? styles.selfWarn : styles.selfHint} id="answer-hint">
+            {answerHint}
+          </Text>
+        </View>
+      ) : null}
+
+      {panelOpen ? (        <View className={styles.panel}>
           <View className={styles.panelHead}>
             <View
               className={`${styles.tab} ${panelTab === 'thumbs' ? styles.tabOn : ''}`}
@@ -1736,6 +2128,138 @@ function PaperSheet() {
           )}
         </View>
       ) : null}
+
+      {/* 「更多」抽屉：颜色 / 粗细 / 适应宽度 / 缩略图 / 题目 / 清空（浮在状态条上方，不改卷面视口高度） */}
+      {moreOpen ? (
+        <View className={styles.more} id="paper-more" data-ui="1">
+          <View className={styles.moreHead}>
+            <Text className={styles.moreTitle}>更多</Text>
+            <Text className={styles.moreClose} id="more-close" onClick={tap(() => setMoreOpen(false))}>
+              收起
+            </Text>
+          </View>
+          <View className={styles.moreRow}>
+            <Text className={styles.moreLabel}>颜色</Text>
+            {PEN_COLORS.map((c) => (
+              <View
+                key={c.id}
+                className={`${styles.swatch} ${inkColor === c.value ? styles.swatchOn : ''}`}
+                id={`color-${c.id}`}
+                onClick={tap(() => {
+                  inkColorRef.current = c.value;
+                  setInkColorState(c.value);
+                  setTool('pen');
+                })}
+              >
+                <Text className={styles.swatchDot} style={{ background: c.value }} />
+                <Text className={styles.swatchText}>{c.name}</Text>
+              </View>
+            ))}
+          </View>
+          <View className={styles.moreRow}>
+            <Text className={styles.moreLabel}>粗细</Text>
+            <Slider
+              className={styles.moreSlider}
+              min={1}
+              max={8}
+              step={0.2}
+              value={penWidth}
+              activeColor="#2f6df6"
+              backgroundColor="#dfe3ea"
+              blockSize={18}
+              onChange={(e) => {
+                if (palmGuard()) return;
+                setPenWidth(Number(e.detail.value) || 2.2);
+              }}
+            />
+          </View>
+          <View className={styles.moreGrid}>
+            <View className={styles.moreBtn} id="more-fit" onClick={tap(() => fitPage())}>
+              <Text className={styles.moreBtnText}>适应宽度</Text>
+            </View>
+            <View
+              className={styles.moreBtn}
+              id="more-thumbs"
+              onClick={tap(() => {
+                setSelection(null);
+                setPanelTab('thumbs');
+                setPanelOpen(true);
+                setMoreOpen(false);
+              })}
+            >
+              <Text className={styles.moreBtnText}>缩略图</Text>
+            </View>
+            <View
+              className={styles.moreBtn}
+              id="more-anchors"
+              onClick={tap(() => {
+                setPanelTab('anchors');
+                setPanelOpen(true);
+                setMoreOpen(false);
+              })}
+            >
+              <Text className={styles.moreBtnText}>题目</Text>
+            </View>
+            {/* 语音/文字作答：放进「更多」，默认不占卷面、不多占首屏可点数 */}
+            <View
+              className={`${styles.moreBtn} ${answerOpen ? styles.moreBtnOn : ''}`}
+              id="more-answer"
+              onClick={tap(() => {
+                if (answerOpenRef.current) closeAnswer();
+                else openAnswer();
+              })}
+            >
+              <Text className={styles.moreBtnText}>语音</Text>
+            </View>
+            <View
+              className={`${styles.moreBtn} ${confirmClear ? styles.moreBtnDanger : ''}`}
+              id="more-clear"
+              onClick={tap(() => {
+                if (!confirmClear) {
+                  setConfirmClear(true);
+                  return;
+                }
+                clearPage();
+                setConfirmClear(false);
+              })}
+            >
+              <Text className={styles.moreBtnText}>{confirmClear ? '确认清空' : '清空本页'}</Text>
+            </View>
+          </View>
+        </View>
+      ) : null}
+
+      {/* 底部状态：一行 —— 笔数/点数、存储量、保存态、自评、导出 */}
+      <View className={styles.foot} id="paper-status">
+        <Text className={styles.footItem} id="paper-stat">
+          {doc.strokes.length} 笔 · {pointCount(doc)} 点
+        </Text>
+        <Text className={styles.footBytes} id="paper-bytes">
+          {formatBytes(bytes)}/{formatBytes(PAGE_MAX_BYTES)}
+        </Text>
+        <Text
+          className={`${styles.footItem} ${saved === 'over' || saved === 'error' ? styles.footBad : ''}`}
+          id="paper-save"
+        >
+          {savedLabel}
+        </Text>
+        <View
+          className={`${styles.selfEntry} ${selfOpen ? styles.selfEntryOn : ''}`}
+          id="self-entry"
+          onClick={tap(selfEntry)}
+        >
+          <Text className={styles.selfEntryText}>自评</Text>
+        </View>
+        <View
+          className={styles.footBtn}
+          id="paper-export"
+          onClick={tap(() => {
+            exportPage().catch((err: Error) => setExportInfo(`导出失败：${err.message}`));
+          })}
+        >
+          <Text className={styles.footBtnText}>导出</Text>
+        </View>
+      </View>
     </View>
   );
 }
