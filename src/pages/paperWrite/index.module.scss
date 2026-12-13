@@ -62,11 +62,12 @@
 .tools {
   flex: 0 0 auto;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 5PX;
   padding: 0 10PX 6PX;
   min-width: 0;
-  overflow-x: auto;
+  // 工具补齐后 9 个按钮在 390px 一行放不下：换行而不是横向滚动（滚动会把「页」藏到屏幕外）
 }
 
 .btn {
@@ -340,5 +341,160 @@
 .noticeBody {
   font-size: 12.5PX;
   line-height: 1.6;
+  color: #5b6472;
+}
+
+// ---- 多色笔 / 荧光笔 / 套索 / 缩略图（2026-12-13 GoodNotes 工具补齐） ----
+.colorDot {
+  width: 12PX;
+  height: 12PX;
+  border-radius: 50%;
+  border: 1PX solid rgba(0, 0, 0, 0.18);
+  display: inline-block;
+  margin-right: 4PX;
+}
+
+.palette {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 8PX;
+  padding: 0 10PX 6PX;
+}
+
+.swatch {
+  display: flex;
+  align-items: center;
+  gap: 5PX;
+  height: 30PX;
+  padding: 0 10PX;
+  border-radius: 8PX;
+  border: 1PX solid #dfe3ea;
+  background: #ffffff;
+}
+
+.swatchOn {
+  box-shadow: 0 0 0 2PX #2f6df6;
+}
+
+.swatchDot {
+  width: 14PX;
+  height: 14PX;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.swatchText {
+  font-size: 12PX;
+  color: #2a3342;
+}
+
+// 套索：临时框选与已选中的框（页面坐标，随卷面缩放）
+.marquee {
+  position: absolute;
+  border: 1PX dashed #2f6df6;
+  background: rgba(47, 109, 246, 0.06);
+  pointer-events: none;
+}
+
+.selection {
+  position: absolute;
+  border: 1.5PX solid #2f6df6;
+  background: rgba(47, 109, 246, 0.05);
+  pointer-events: none;
+}
+
+// 右下角缩放手柄（命中判定在 index.tsx：22 屏幕 px 换算页面 px）
+.selHandle {
+  position: absolute;
+  right: -7PX;
+  bottom: -7PX;
+  width: 14PX;
+  height: 14PX;
+  border-radius: 3PX;
+  background: #2f6df6;
+  border: 2PX solid #ffffff;
+}
+
+.selBar {
+  position: absolute;
+  right: 10PX;
+  top: 10PX;
+  display: flex;
+  align-items: center;
+  gap: 8PX;
+  padding: 6PX 10PX;
+  border-radius: 10PX;
+  background: rgba(24, 34, 52, 0.86);
+  z-index: 12;
+}
+
+.selText {
+  font-size: 11PX;
+  color: #ffffff;
+}
+
+.selBtn {
+  font-size: 11PX;
+  color: #ffffff;
+  padding: 3PX 8PX;
+  border-radius: 6PX;
+  border: 1PX solid rgba(255, 255, 255, 0.55);
+}
+
+// 面板页签 + 缩略图
+.tab {
+  padding: 4PX 10PX;
+  border-radius: 6PX;
+  border: 1PX solid rgba(255, 255, 255, 0.5);
+  margin-right: 6PX;
+}
+
+.tabOn {
+  background: #ffffff;
+}
+
+.tabOn .tabText {
+  color: #1b2432;
+}
+
+.tabText {
+  font-size: 11PX;
+  color: #ffffff;
+}
+
+.thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8PX;
+  overflow-y: auto;
+  align-content: flex-start;
+}
+
+.thumbCell {
+  width: 74PX;
+  padding: 4PX;
+  border-radius: 8PX;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2PX;
+}
+
+.thumbOn {
+  box-shadow: 0 0 0 2PX #2f6df6;
+}
+
+.thumbImg {
+  width: 66PX;
+  height: 93PX;
+  object-fit: cover;
+  border: 1PX solid #e2ded3;
+  border-radius: 4PX;
+  display: block;
+}
+
+.thumbText {
+  font-size: 9.5PX;
   color: #5b6472;
 }

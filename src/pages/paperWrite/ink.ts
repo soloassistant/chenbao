@@ -20,7 +20,8 @@ export const PAGE_MAX_BYTES = 800 * 1024;
 export const PAPER_INK_KEY_PREFIX = 'paperInk:';
 
 export interface InkStroke {
-  tool: 'pen';
+  /** 普通笔 vs 荧光笔（分开存：渲染层叠顺序、橡皮优先级、后续筛选都靠它） */
+  tool: 'pen' | 'highlighter';
   color: string;
   /** 笔宽，单位是**页面像素**（与底图同尺度）。屏幕宽度 ÷ 当前适配比例得到它。 */
   width: number;
@@ -81,7 +82,7 @@ export function decodePage(raw: unknown): PageDoc | null {
     }
     if (points.length < 4) continue;
     const stroke: InkStroke = {
-      tool: 'pen',
+      tool: s.tool === 'highlighter' ? 'highlighter' : 'pen',
       color: typeof s.color === 'string' && /^#[0-9a-f]{6}$/i.test(s.color) ? s.color : '#1b2432',
       width: Math.min(400, Math.max(0.2, s.width)),
       points
