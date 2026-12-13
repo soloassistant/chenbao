@@ -20,6 +20,7 @@ import { brandVars, themeModeClass, useThemeMode, useThemeStore } from '@/store/
 import { PAPER_BOARDS, groupUnits, totalPapers, type SessionRow } from '@/data/papers';
 import { bindingForSubject, bindingForUnit, type PaperExamBinding } from '@/data/paperExamMap';
 import { hasPaperStructure } from '@/services/paperExam';
+import { hasSubjectivePaperUrl, subjectiveKeyFromUrl } from '@/services/paperSubjective';
 import { downloadPaperToDevice } from '@/services/paperCache';
 import { paperAssetFileName, resolvePaperUrl } from '@/services/paperAssets';
 import { resourceFileName, resolveResourceUrl, resourceItemsForSubject, resourceRoleLabelKey } from '@/services/resourceLibrary';
@@ -134,6 +135,21 @@ export default function PaperLibrary({ showHeader = true, onStartMock, onStartPa
     },
     [board.nameCn, subject.name, t]
   );
+
+  /**
+   * 「看题 + 自评」：开放题 / 过程分题**不能自动判分**（官方给的是给分点 / 等级描述，
+   * 不是唯一答案）⇒ 站内这条链路只做两件事：摊开官方评分标准 + 用户自己评
+   * （见 `pages/paperSelfAssess`）。
+   *
+   * 只有真的做过自评链路的卷才给这个入口 —— 不给假按钮。
+   */
+  const openSelfAssess = useCallback((row: SessionRow) => {
+    const key = subjectiveKeyFromUrl(row.qp);
+    if (!key) return;
+    Taro.navigateTo({
+      url: `/pages/paperSelfAssess/index?key=${encodeURIComponent(key)}`
+    }).catch((err) => console.warn('[PaperLibrary] openSelfAssess failed:', err));
+  }, []);
 
   /**
    * 下载原卷到**用户自己的设备**。
@@ -394,6 +410,17 @@ export default function PaperLibrary({ showHeader = true, onStartMock, onStartPa
                        * 再被告知「这套卷还没有站内题目」；PDF 本来就由旁边的「试卷」按钮直达。 */
                       <Text className={styles.pdfOnlyTag}>{t('papers.pdfOnlyTag')}</Text>
                     )
+                  ) : null}
+                  {/* 2026-12-13：自评链路入口（只在真的做过自评的卷上出现）——
+                      既有按钮的行为一个都没改，这里只多一个入口。 */}
+                  {hasSubjectivePaperUrl(row.qp) ? (
+                    <View
+                      className={styles.actionGhost}
+                      onClick={() => openSelfAssess(row)}
+                      {...pressableProps(`${t('paperSelf.entry')}：${row.code} ${row.y}-${row.m}`)}
+                    >
+                      <Text className={styles.actionGhostText}>{t('paperSelf.entry')}</Text>
+                    </View>
                   ) : null}
                   <View
                     className={classnames(styles.action, !row.qp && styles.actionDisabled)}
