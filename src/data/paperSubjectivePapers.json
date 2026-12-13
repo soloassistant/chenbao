@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-13T06:37:54.351Z",
+  "generatedAt": "2026-12-13T06:59:09.473Z",
   "note": "**看题 + 自评**链路的数据：主观题（开放题 / 过程分题）**不能自动判分** ⇒ 站内摊开官方评分标准，让用户自己评。`mode: points`（数学）按**给分点勾选求和**，守卫 = 给分点合计 == 官方印刷总分；`mode: manual`（英语）按**手工给分**，守卫 = 自评分 ∈ [0, 官方分值]。所有分值均由 .tools/build-paper-subjective-papers.mjs 从官方 qp/ms 实测派生，并做**三方互证**（qp 标称 ↔ ms 印刷总分 ↔ 给分点合计）。",
   "papers": [
     {
@@ -6325,8 +6325,7 @@
     },
     {
       "key": "9709_s24_qp_21",
-      "mode": "manual",
-      "partLevel": true,
+      "mode": "points",
       "title": "数学 9709/21（2024 年 5/6 月）",
       "subjectCode": "9709",
       "subjectName": "数学",
@@ -6351,182 +6350,729 @@
           "path": "papers\\9709_s24_ms_21\\ms.pdf"
         }
       },
-      "reading": null,
       "questions": [
         {
           "no": "1",
-          "question": "1",
           "mark": 3,
-          "qpMark": 3,
-          "text": "",
-          "criteria": "Differentiate to obtain 2sec 2 x • 5cos x Equate first derivative to zero and solve correctly at least as far as cos x • ... Obtain cos x • 3 0.4 and hence x • 0.742",
-          "bands": [],
-          "readingText": null,
+          "pointSum": 3,
+          "image": "papers/9709_s24_qp_21/img/q-1.png",
           "page": 2,
-          "image": "papers/9709_s24_qp_21/img/q-1.png"
+          "bbox": {
+            "x0": 10,
+            "x1": 585.3,
+            "top": 65.6,
+            "bottom": 74.8
+          },
+          "msImages": [
+            {
+              "page": 6,
+              "image": "papers/9709_s24_ms_21/img/ms-1.png",
+              "bbox": {
+                "x0": 40,
+                "x1": 800,
+                "top": 78.8,
+                "bottom": 153.2
+              }
+            }
+          ],
+          "parts": [
+            {
+              "no": "1",
+              "totalMark": 3,
+              "pointSum": 3,
+              "points": [
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "Differentiate to obtain 2sec 2 x  5cos x"
+                },
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "B1 M1 for x  42.5o .",
+                  "answer": "Equate first derivative to zero and solve correctly at least as far as cos x  ..."
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Or greater accuracy (0.74261…).",
+                  "answer": "Obtain cos x  3 0.4 and hence x  0.742"
+                }
+              ]
+            }
+          ]
         },
         {
           "no": "2",
-          "question": "2",
           "mark": 5,
-          "qpMark": 5,
-          "text": "",
-          "criteria": "Attempt use of product rule for differentiating x 2 ln y x 2 dy Obtain 2xln y • y dx dy Obtain • 2y dx dy Substitute x • 2, y • 1 in equation equal to 0 involving at least one and solve for dx dy dx Obtain • 2 3 Cambridge International AS Level – Mark",
-          "bands": [],
-          "readingText": null,
+          "pointSum": 5,
+          "image": "papers/9709_s24_qp_21/img/q-2.png",
           "page": 2,
-          "image": "papers/9709_s24_qp_21/img/q-2.png"
+          "bbox": {
+            "x0": 10,
+            "x1": 585.3,
+            "top": 74.8,
+            "bottom": 791.4799999999999
+          },
+          "msImages": [
+            {
+              "page": 6,
+              "image": "papers/9709_s24_ms_21/img/ms-2.png",
+              "bbox": {
+                "x0": 40,
+                "x1": 800,
+                "top": 222.5,
+                "bottom": 451.6
+              }
+            }
+          ],
+          "parts": [
+            {
+              "no": "2",
+              "totalMark": 5,
+              "pointSum": 5,
+              "points": [
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "dy Allow if missing. dx",
+                  "answer": "Attempt use of product rule for differentiating x 2 ln y"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "x 2 dy Obtain 2xln y  y dx"
+                },
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "dy Obtain  2y dx"
+                },
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Correct equation: x 2 dy dy 2xln y   2y  4  0 y dx dx",
+                  "answer": "dy Substitute x  2, y 1 in equation equal to 0 involving at least one and solve for dx dy dx"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Or exact equivalent. Not from wrong working.",
+                  "answer": "Obtain  2 3"
+                }
+              ]
+            }
+          ]
         },
         {
-          "no": "3(a)",
-          "question": "3",
-          "mark": 2,
-          "qpMark": 2,
-          "text": "",
-          "criteria": "Draw V-shaped graph with vertex on positive x-axis in the first quadrant. Draw correct graph of y • 5 • x correctly positioned with respect to modulus graph.",
-          "bands": [],
-          "readingText": null,
+          "no": "3",
+          "mark": 8,
+          "pointSum": 8,
+          "image": "papers/9709_s24_qp_21/img/q-3.png",
           "page": 4,
-          "image": "papers/9709_s24_qp_21/img/q-3.png"
+          "bbox": {
+            "x0": 10,
+            "x1": 585.3,
+            "top": 65.7,
+            "bottom": 787.4
+          },
+          "msImages": [
+            {
+              "page": 7,
+              "image": "papers/9709_s24_ms_21/img/ms-3.png",
+              "bbox": {
+                "x0": 40,
+                "x1": 800,
+                "top": 78.8,
+                "bottom": 481.6
+              }
+            }
+          ],
+          "parts": [
+            {
+              "no": "3(a)",
+              "totalMark": 2,
+              "pointSum": 2,
+              "points": [
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "Draw V-shaped graph with vertex on positive x-axis in the first quadrant."
+                },
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Two points of intersection.",
+                  "answer": "Draw correct graph of y  5  x correctly positioned with respect to modulus graph."
+                }
+              ]
+            },
+            {
+              "no": "3(b)",
+              "totalMark": 4,
+              "pointSum": 4,
+              "points": [
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Or inequality.",
+                  "answer": "Solve 3x 8  5  x to obtain 13 4"
+                },
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "Solve linear equation or inequality with signs of 3x and x the same"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "Obtain 3 2"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Allow alternative notation e.g.  3 , 13 . 2 4",
+                  "answer": "Conclude 3  x  13 or x  3 and x  13 2 4 2 4"
+                }
+              ]
+            },
+            {
+              "no": "3(c)",
+              "totalMark": 2,
+              "pointSum": 2,
+              "points": [
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "e 0.1N  their 13 Allow (or inequality). 4",
+                  "answer": "e 0.1N  their 13 Attempt value of N (maybe non-integer at this stage) for 4"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "Conclude with single integer 11"
+                }
+              ]
+            }
+          ]
         },
         {
-          "no": "3(b)",
-          "question": "3",
-          "mark": 4,
-          "qpMark": 4,
-          "text": "",
-          "criteria": "Solve 3x • 8 • 5 • x to obtain 13 4 Solve linear equation or inequality with signs of 3x and x the same Obtain 3 2 Conclude 3 • x • 13 or x • 3 and x • 13 2 4 2 4 Alternative Method for Question 3(b) State or imply non-modulus equation (or inequality) (3x • 8) 2 • (5 • x) 2 Attempt solution of three-term equation (or inequality) Obtain 3 and 13 2 4 Conclude 3 • x • 13 or x • 3 and x • 13 2 4 2 4",
-          "bands": [],
-          "readingText": null,
-          "page": 4,
-          "image": "papers/9709_s24_qp_21/img/q-3.png"
-        },
-        {
-          "no": "3(c)",
-          "question": "3",
-          "mark": 2,
-          "qpMark": 2,
-          "text": "",
-          "criteria": "e 0.1N • their 13 Attempt value of N (maybe non-integer at this stage) for 4 Conclude with single integer 11 Cambridge International AS Level – Mark",
-          "bands": [],
-          "readingText": null,
-          "page": 4,
-          "image": "papers/9709_s24_qp_21/img/q-3.png"
-        },
-        {
-          "no": "4(a)",
-          "question": "4",
-          "mark": 4,
-          "qpMark": 4,
-          "text": "",
-          "criteria": "6tan• State 3tan 2• • 1• tan 2 • tan• • 1 State tan(• • 45• ) • 1• tan• Attempt to express left-hand side in terms of tan• as a single fraction tan 2 • • 8tan• • 1 Confirm 1• tan 2 •",
-          "bands": [],
-          "readingText": null,
+          "no": "4",
+          "mark": 7,
+          "pointSum": 7,
+          "image": "papers/9709_s24_qp_21/img/q-4.png",
           "page": 6,
-          "image": "papers/9709_s24_qp_21/img/q-4.png"
+          "bbox": {
+            "x0": 10,
+            "x1": 585.3,
+            "top": 65.6,
+            "bottom": 791.4799999999999
+          },
+          "msImages": [
+            {
+              "page": 8,
+              "image": "papers/9709_s24_ms_21/img/ms-4.png",
+              "bbox": {
+                "x0": 40,
+                "x1": 800,
+                "top": 78.3,
+                "bottom": 380.3
+              }
+            }
+          ],
+          "parts": [
+            {
+              "no": "4(a)",
+              "totalMark": 4,
+              "pointSum": 4,
+              "points": [
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": " 2tan  Allow for 3tan 2 3 .   2 1 tan ",
+                  "answer": "6tan State 3tan 2 1 tan 2 "
+                },
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "tan1 State tan( 45)  1 tan"
+                },
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Condone sign errors in identities. Allow if tan 45o is not evaluated. Allow if 2 separate terms with a common denominator.",
+                  "answer": "Attempt to express left-hand side in terms of tan as a single fraction"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Answer given – necessary detail needed.",
+                  "answer": "tan 2  8tan1 Confirm 1 tan 2 "
+                }
+              ]
+            },
+            {
+              "no": "4(b)",
+              "totalMark": 3,
+              "pointSum": 3,
+              "points": [
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Must be using a correct method.",
+                  "answer": "Solve quadratic equation 5tan 2  8tan 3  0 to obtain at least one value of "
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Or greater accuracy.",
+                  "answer": "Obtain 17.4"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Or greater accuracy; and no others between 0 and 180 .",
+                  "answer": "Obtain 117.6"
+                }
+              ]
+            }
+          ]
         },
         {
-          "no": "4(b)",
-          "question": "4",
-          "mark": 3,
-          "qpMark": 3,
-          "text": "",
-          "criteria": "Solve quadratic equation 5tan 2 • • 8tan• • 3 • 0 to obtain at least one value of • Obtain 17.4 Obtain 117.6 Cambridge International AS Level – Mark",
-          "bands": [],
-          "readingText": null,
-          "page": 6,
-          "image": "papers/9709_s24_qp_21/img/q-4.png"
-        },
-        {
-          "no": "5(a)",
-          "question": "5",
-          "mark": 4,
-          "qpMark": 4,
-          "text": "",
-          "criteria": "Differentiate using quotient rule (1• 3x) 2e 2x • (1• e 2x ) 3 Obtain (1• 3x) 2 Equate first derivative to zero and arrange as far as x • ... x • 1 • 1 e • 2x Confirm 6 2",
-          "bands": [],
-          "readingText": null,
+          "no": "5",
+          "mark": 9,
+          "pointSum": 9,
+          "image": "papers/9709_s24_qp_21/img/q-5.png",
           "page": 8,
-          "image": "papers/9709_s24_qp_21/img/q-5.png"
+          "bbox": {
+            "x0": 10,
+            "x1": 585.3,
+            "top": 65.6,
+            "bottom": 791.4799999999999
+          },
+          "msImages": [
+            {
+              "page": 9,
+              "image": "papers/9709_s24_ms_21/img/ms-5.png",
+              "bbox": {
+                "x0": 40,
+                "x1": 800,
+                "top": 78.8,
+                "bottom": 298
+              }
+            },
+            {
+              "page": 10,
+              "image": "papers/9709_s24_ms_21/img/ms-5.png",
+              "bbox": {
+                "x0": 40,
+                "x1": 800,
+                "top": 78.8,
+                "bottom": 157.1
+              }
+            }
+          ],
+          "parts": [
+            {
+              "no": "5(a)",
+              "totalMark": 4,
+              "pointSum": 4,
+              "points": [
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": true,
+                  "ft": false,
+                  "guidance": "OE",
+                  "answer": "Differentiate using quotient rule"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "OE",
+                  "answer": "(1 3x) 2e 2x  (1 e 2x ) 3 Obtain (1 3x) 2"
+                },
+                {
+                  "code": "DM1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "Equate first derivative to zero and arrange as far as x  ..."
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Answer given – necessary detail needed. Must have exact terms.",
+                  "answer": "x  1  1 e 2x Confirm 6 2"
+                }
+              ]
+            },
+            {
+              "no": "5(b)",
+              "totalMark": 2,
+              "pointSum": 2,
+              "points": [
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "OE",
+                  "answer": "x 1 1 e 2x Consider sign of   6 2"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Answer given – necessary detail needed.",
+                  "answer": "Obtain 0.06... (– 0.064959...) and 0.08... (0.0800…) or equivalents and justify conclusion"
+                }
+              ]
+            },
+            {
+              "no": "5(c)",
+              "totalMark": 3,
+              "pointSum": 3,
+              "points": [
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "Use iterative process correctly at least once"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Answer required to exactly 3sf.",
+                  "answer": "Obtain final answer 0.394"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "Show sufficient iterations to 5 sf to justify answer or show sign change in interval [0.3935, 0.3945]"
+                }
+              ]
+            }
+          ]
         },
         {
-          "no": "5(b)",
-          "question": "5",
-          "mark": 2,
-          "qpMark": 2,
-          "text": "",
-          "criteria": "x 1 1 e • 2x Consider sign of • • 6 2 Obtain • 0.06... (– 0.064959...) and 0.08... (0.0800…) or equivalents and justify conclusion Alternative Method 1 for Question 5(b) f • x• • 1 • 1 e • 2x • 0.35• • 0.45• Consider and obtain f • 0.42 (0.4149…) and f • 0.37 6 2 (0.36995….) Conclude f • 0.35• • 0.45 and f • 0.45• • 0.35 so root lies in given interval. Alternative Method 2 for Question 5(b) dy Consider the sign of their from part (a) dx Obtain • 0.19... (– 0.187...) and 0.21... (0.2139…) or equivalents and justify conclusion Cambridge International AS Level – Mark",
-          "bands": [],
-          "readingText": null,
-          "page": 8,
-          "image": "papers/9709_s24_qp_21/img/q-5.png"
-        },
-        {
-          "no": "5(c)",
-          "question": "5",
-          "mark": 3,
-          "qpMark": 3,
-          "text": "",
-          "criteria": "Use iterative process correctly at least once Obtain final answer 0.394 Show sufficient iterations to 5 sf to justify answer or show sign change in interval [0.3935, 0.3945]",
-          "bands": [],
-          "readingText": null,
-          "page": 8,
-          "image": "papers/9709_s24_qp_21/img/q-5.png"
-        },
-        {
-          "no": "6(a)",
-          "question": "6",
-          "mark": 3,
-          "qpMark": 3,
-          "text": "",
-          "criteria": "Use y-values (0), sin 1 π • sin 2 1 π, sin 1 π • sin 2 1 π or decimal equivalents 6 6 3 3 Use correct formula, or equivalent, with h • 1 π 12 Obtain 0.39 Cambridge International AS Level – Mark",
-          "bands": [],
-          "readingText": null,
+          "no": "6",
+          "mark": 9,
+          "pointSum": 9,
+          "image": "papers/9709_s24_qp_21/img/q-6.png",
           "page": 10,
-          "image": "papers/9709_s24_qp_21/img/q-6.png"
+          "bbox": {
+            "x0": 10,
+            "x1": 585.3,
+            "top": 64.4,
+            "bottom": 791.4799999999999
+          },
+          "msImages": [
+            {
+              "page": 10,
+              "image": "papers/9709_s24_ms_21/img/ms-6.png",
+              "bbox": {
+                "x0": 40,
+                "x1": 800,
+                "top": 227.4,
+                "bottom": 330
+              }
+            },
+            {
+              "page": 11,
+              "image": "papers/9709_s24_ms_21/img/ms-6.png",
+              "bbox": {
+                "x0": 40,
+                "x1": 800,
+                "top": 78.8,
+                "bottom": 254.7
+              }
+            }
+          ],
+          "parts": [
+            {
+              "no": "6(a)",
+              "totalMark": 3,
+              "pointSum": 3,
+              "points": [
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "0, 0.75 or 0.866, 1.616 or 1.271.",
+                  "answer": "Use y-values (0), sin 1 π  sin 2 1 π, sin 1 π  sin 2 1 π or decimal equivalents 6 6 3 3"
+                },
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Must be using ‘y’ values. May do as 2 separate trapezia (0.113359 + 0.27976).",
+                  "answer": "Use correct formula, or equivalent, with h  1 π 12"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Allow 0.393 but not greater accuracy.",
+                  "answer": "Obtain 0.39"
+                }
+              ]
+            },
+            {
+              "no": "6(b)",
+              "totalMark": 6,
+              "pointSum": 6,
+              "points": [
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "OE",
+                  "answer": "π(sin2x  sin 2 2x) dx Use"
+                },
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": true,
+                  "ft": false,
+                  "guidance": "Where k k k  0 . 1 2 3",
+                  "answer": "Express integrand in the form k sin 2x  k  k cos4x 1 2 3"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Or π times this.",
+                  "answer": "Obtain correct sin 2x  1  1 cos 4x 2 2"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Following their integrand only if of correct form.",
+                  "answer": "Integrate to obtain  1 cos 2x  1 x  1 sin 4x 2 2 8"
+                },
+                {
+                  "code": "DM1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "Apply limits correctly to obtain exact value"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Or exact equivalent.",
+                  "answer": "1 π  1 π 2  1 π 3 Obtain volume = 4 12 16"
+                }
+              ]
+            }
+          ]
         },
         {
-          "no": "6(b)",
-          "question": "6",
-          "mark": 6,
-          "qpMark": 6,
-          "text": "",
-          "criteria": "• π• • (sin2x • sin 2 2x) dx Use Express integrand in the form k sin 2x • k • k cos4x 1 2 3 Obtain correct sin 2x • 1 • 1 cos 4x 2 2 Integrate to obtain • 1 cos 2x • 1 x • 1 sin 4x 2 2 8 Apply limits correctly to obtain exact value 1 π • 1 π 2 • 1 π 3 Obtain volume = 4 12 16 Cambridge International AS Level – Mark",
-          "bands": [],
-          "readingText": null,
-          "page": 10,
-          "image": "papers/9709_s24_qp_21/img/q-6.png"
-        },
-        {
-          "no": "7(a)",
-          "question": "7",
-          "mark": 3,
-          "qpMark": 3,
-          "text": "",
-          "criteria": "Carry out division at least as far as 3x 2 • n 1 Obtain quotient 3x 2 • 4 Confirm remainder is k • 8 Alternative Method for Question 7(a) Synthetic division –2/3 9 6 12 k –6 0 –8 9 0 12 k • 8 Obtain quotient 3x 2 • 4 Confirm remainder is k • 8 Cambridge International AS Level – Mark",
-          "bands": [],
-          "readingText": null,
+          "no": "7",
+          "mark": 9,
+          "pointSum": 9,
+          "image": "papers/9709_s24_qp_21/img/q-7.png",
           "page": 12,
-          "image": "papers/9709_s24_qp_21/img/q-7.png"
-        },
-        {
-          "no": "7(b)",
-          "question": "7",
-          "mark": 6,
-          "qpMark": 6,
-          "text": "",
-          "criteria": "Integrate to obtain at least a term in x 3 and term of form n ln(3x • 2) 2 x 3 • 4x • 1 (k • 8)ln(3x • 2) Obtain 3 Apply limits correctly to expression with three terms Obtain a • 235 Equate logarithm term to ln64 and apply appropriate logarithm properties Obtain k • 17",
-          "bands": [],
-          "readingText": null,
-          "page": 12,
-          "image": "papers/9709_s24_qp_21/img/q-7.png"
+          "bbox": {
+            "x0": 10,
+            "x1": 585.3,
+            "top": 65.8,
+            "bottom": 785.3
+          },
+          "msImages": [
+            {
+              "page": 12,
+              "image": "papers/9709_s24_ms_21/img/ms-7.png",
+              "bbox": {
+                "x0": 40,
+                "x1": 800,
+                "top": 78.8,
+                "bottom": 191.4
+              }
+            },
+            {
+              "page": 13,
+              "image": "papers/9709_s24_ms_21/img/ms-7.png",
+              "bbox": {
+                "x0": 40,
+                "x1": 800,
+                "top": 78.8,
+                "bottom": 290.7
+              }
+            }
+          ],
+          "parts": [
+            {
+              "no": "7(a)",
+              "totalMark": 3,
+              "pointSum": 3,
+              "points": [
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Or equivalent (inspection, …).",
+                  "answer": "Carry out division at least as far as 3x 2  n 1"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "Obtain quotient 3x 2  4"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Answer given – necessary detail needed. SC B1 for correct use of factor theorem to show remainder is k 8 .",
+                  "answer": "Confirm remainder is k 8"
+                }
+              ]
+            },
+            {
+              "no": "7(b)",
+              "totalMark": 6,
+              "pointSum": 6,
+              "points": [
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": true,
+                  "ft": false,
+                  "guidance": "Need to be using their answer to part (a).",
+                  "answer": "Integrate to obtain at least a term in x 3 and term of form n ln(3x  2) 2"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "FT on a quotient of 9x2 12 .",
+                  "answer": "x 3  4x  1 (k 8)ln(3x  2) Obtain 3"
+                },
+                {
+                  "code": "DM1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "Apply limits correctly to expression with three terms"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "FT on a quotient of 9x2 12 .",
+                  "answer": "Obtain a  235"
+                },
+                {
+                  "code": "DM1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "Equate logarithm term to ln64 and apply appropriate logarithm properties"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "9x2 12 to obtain either 235 or 705 if no other marks are available.",
+                  "answer": "Obtain k 17"
+                }
+              ]
+            }
+          ]
         }
       ]
     },
     {
       "key": "9709_s24_qp_31",
-      "mode": "manual",
-      "partLevel": true,
+      "mode": "points",
       "title": "数学 9709/31（2024 年 5/6 月）",
       "subjectCode": "9709",
       "subjectName": "数学",
@@ -6551,471 +7097,1077 @@
           "path": "papers\\9709_s24_ms_31\\ms.pdf"
         }
       },
-      "reading": null,
       "questions": [
         {
           "no": "1",
-          "question": "1",
           "mark": 4,
-          "qpMark": 4,
-          "text": "",
-          "criteria": "1 State correct unsimplified first two terms of the expansion of ( 1− 2x ) , 2 1 e.g. 1+ (−2x ) 2 1 • 1 • −1• (−2x )2 • 2 • 2 • x2, State correct unsimplified term in e.g. 2! Obtain sufficient terms of the product of (3 + x) and the expansion up to the term in x2 5 Obtain final answer 3 – 2x – x 2 2",
-          "bands": [],
-          "readingText": null,
+          "pointSum": 4,
+          "image": "papers/9709_s24_qp_31/img/q-1.png",
           "page": 2,
-          "image": "papers/9709_s24_qp_31/img/q-1.png"
+          "bbox": {
+            "x0": 10,
+            "x1": 585.3,
+            "top": 65.1,
+            "bottom": 776.8
+          },
+          "msImages": [
+            {
+              "page": 6,
+              "image": "papers/9709_s24_ms_31/img/ms-1.png",
+              "bbox": {
+                "x0": 40,
+                "x1": 800,
+                "top": 79.8,
+                "bottom": 270.2
+              }
+            }
+          ],
+          "parts": [
+            {
+              "no": "1",
+              "totalMark": 4,
+              "pointSum": 4,
+              "points": [
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Symbolic coefficients are not sufficient. 1 – x",
+                  "answer": "1 State correct unsimplified first two terms of the expansion of ( 1− 2x ) , 2 1 e.g. 1+ (−2x ) 2"
+                },
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Symbolic coefficients are not sufficient. 1 − x 2 2",
+                  "answer": "1  1  −1 (−2x )2  2  2  x2, State correct unsimplified term in e.g. 2!"
+                },
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "Obtain sufficient terms of the product of (3 + x) and the expansion up to the term in x2"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "5 Obtain final answer 3 – 2x – x 2 2"
+                }
+              ]
+            }
+          ]
         },
         {
           "no": "2",
-          "question": "2",
           "mark": 4,
-          "qpMark": 4,
-          "text": "",
-          "criteria": "Use law of logarithm of a product (or quotient) on correct terms Use correct method to eliminate logarithm Obtain a correct quadratic in x, e.g. x 2 − 5x − e 7 = 0 (allow decimals) Obtain answer x = 35.71 only Cambridge International A Level –",
-          "bands": [],
-          "readingText": null,
+          "pointSum": 4,
+          "image": "papers/9709_s24_qp_31/img/q-2.png",
           "page": 3,
-          "image": "papers/9709_s24_qp_31/img/q-2.png"
+          "bbox": {
+            "x0": 10,
+            "x1": 585.3,
+            "top": 64.4,
+            "bottom": 785.3
+          },
+          "msImages": [
+            {
+              "page": 6,
+              "image": "papers/9709_s24_ms_31/img/ms-2.png",
+              "bbox": {
+                "x0": 40,
+                "x1": 800,
+                "top": 337.9,
+                "bottom": 432.2
+              }
+            }
+          ],
+          "parts": [
+            {
+              "no": "2",
+              "totalMark": 4,
+              "pointSum": 4,
+              "points": [
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": true,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "Use law of logarithm of a product (or quotient) on correct terms"
+                },
+                {
+                  "code": "DM1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "Use correct method to eliminate logarithm"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "Obtain a correct quadratic in x, e.g. x 2 − 5x − e 7 = 0 (allow decimals)"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "Obtain answer x = 35.71 only"
+                }
+              ]
+            }
+          ]
         },
         {
           "no": "3",
-          "question": "3",
           "mark": 4,
-          "qpMark": 4,
-          "text": "",
-          "criteria": "State or imply that yln a = lnb + ln x Carry out a completely correct method for finding ln a or lnb Obtain value a = 7 Obtain value b = 5",
-          "bands": [],
-          "readingText": null,
+          "pointSum": 4,
+          "image": "papers/9709_s24_qp_31/img/q-3.png",
           "page": 4,
-          "image": "papers/9709_s24_qp_31/img/q-3.png"
-        },
-        {
-          "no": "4(a)",
-          "question": "4",
-          "mark": 2,
-          "qpMark": 2,
-          "text": "",
-          "criteria": "State or imply r = 2 State or imply θ = – 2 π 3",
-          "bands": [],
-          "readingText": null,
-          "page": 5,
-          "image": "papers/9709_s24_qp_31/img/q-4.png"
-        },
-        {
-          "no": "4(b)",
-          "question": "4",
-          "mark": 2,
-          "qpMark": 2,
-          "text": "",
-          "criteria": "State or imply r = 5 2 State or imply θ = 5 π 6 Cambridge International A Level –",
-          "bands": [],
-          "readingText": null,
-          "page": 5,
-          "image": "papers/9709_s24_qp_31/img/q-4.png"
-        },
-        {
-          "no": "5",
-          "question": "5",
-          "mark": 7,
-          "qpMark": 7,
-          "text": "",
-          "criteria": "Use correct quotient (or product) rule e sinx cos 3 x − (−2e sinx sin xcos x) Obtain correct derivative or equivalent ( )2 cos 2 x Equate numerator to zero Obtain equation in one unknown Solve a 3 term quadratic in sin x to find a value for x Obtain a correct solution to the quadratic equation, e.g. 3.57 Obtain a further correct solution, e.g. x = 5.86 and no others in the interval Alternative Method for the first 3 marks: Take logarithms of both sides and simplify 1 dy sin x Obtain = cos x + 2 y dx cos x dy Equate to zero dx Continue as for the original Cambridge International A Level –",
-          "bands": [],
-          "readingText": null,
-          "page": 6,
-          "image": "papers/9709_s24_qp_31/img/q-5.png"
-        },
-        {
-          "no": "6(a)",
-          "question": "6",
-          "mark": 2,
-          "qpMark": 2,
-          "text": "",
-          "criteria": "Sketch a relevant graph, e.g. y = ex – 3 Correct shape, correct vertical intercept x Sketch a second relevant graph, e.g. y = cosec (correct shape, minimum above 2 the axis) and justify the given statement. Need to mark intersection with a dot, a cross, or say root at points of intersection, or equivalent",
-          "bands": [],
-          "readingText": null,
-          "page": 8,
-          "image": "papers/9709_s24_qp_31/img/q-6.png"
-        },
-        {
-          "no": "6(b)",
-          "question": "6",
-          "mark": 2,
-          "qpMark": 2,
-          "text": "",
-          "criteria": "Calculate the values of a relevant expression or pair of expressions at x = 1 and x = 2 Complete the argument correctly with correct calculated values",
-          "bands": [],
-          "readingText": null,
-          "page": 8,
-          "image": "papers/9709_s24_qp_31/img/q-6.png"
-        },
-        {
-          "no": "6(c)",
-          "question": "6",
-          "mark": 1,
-          "qpMark": 1,
-          "text": "",
-          "criteria": "• 1 • x State x = ln cosec x + 3 and rearrange to the given equation cosec = e x − 3 • • • 2 • 2",
-          "bands": [],
-          "readingText": null,
-          "page": 8,
-          "image": "papers/9709_s24_qp_31/img/q-6.png"
-        },
-        {
-          "no": "6(d)",
-          "question": "6",
-          "mark": 3,
-          "qpMark": 3,
-          "text": "",
-          "criteria": "Use the iterative formula correctly at least twice Obtain final answer 1.50 Show sufficient iterations to 4 dp to justify 1.50 to 4 dp or show there is a sign change in the interval (1.495, 1.505) Cambridge International A Level –",
-          "bands": [],
-          "readingText": null,
-          "page": 8,
-          "image": "papers/9709_s24_qp_31/img/q-6.png"
-        },
-        {
-          "no": "6(e)",
-          "question": "6",
-          "mark": 1,
-          "qpMark": 1,
-          "text": "",
-          "criteria": "4",
-          "bands": [],
-          "readingText": null,
-          "page": 8,
-          "image": "papers/9709_s24_qp_31/img/q-6.png"
-        },
-        {
-          "no": "7(a)",
-          "question": "7",
-          "mark": 4,
-          "qpMark": 4,
-          "text": "",
-          "criteria": "Show a circle centre (3, –2) Show a circle with radius 2 FT centre not at the origin Show the point representing (–3, 4) or the midpoint (0, 1) Show the perpendicular bisector of the line joining (–3, 4) and centre of the circle FT is on the position of (–3, 4) and centre of the circle",
-          "bands": [],
-          "readingText": null,
-          "page": 11,
-          "image": "papers/9709_s24_qp_31/img/q-7.png"
-        },
-        {
-          "no": "7(b)",
-          "question": "7",
-          "mark": 2,
-          "qpMark": 2,
-          "text": "",
-          "criteria": "Carry out a correct method for finding the least value of |z – w| Obtain answer 18 − 2 or 3 2 − 2 Cambridge International A Level –",
-          "bands": [],
-          "readingText": null,
-          "page": 11,
-          "image": "papers/9709_s24_qp_31/img/q-7.png"
-        },
-        {
-          "no": "8",
-          "question": "8",
-          "mark": 7,
-          "qpMark": 7,
-          "text": "",
-          "criteria": "State or imply du = – cosx dx Use sin 2x = 2sinxcosx and write the integral in terms of u (1− u) Obtain ±2∫ du or equivalent u 1 3 Integrate correctly to obtain au2 + bu2 1 3 4 Obtain correct −4u2 + u2 3 1 3 Correctly use limits u = 2 and 0 in an expression of the form au2 + bu2 OR limits x = 3 π and 1 π in an expression of the form 2 2 1 3 a(1− sin x)2 + b(1− sin x)2 8 − 4 2 Obtain 3 3 Cambridge International A Level –",
-          "bands": [],
-          "readingText": null,
-          "page": 12,
-          "image": "papers/9709_s24_qp_31/img/q-8.png"
-        },
-        {
-          "no": "9(a)",
-          "question": "9",
-          "mark": 1,
-          "qpMark": 1,
-          "text": "",
-          "criteria": "Carry out correct process for evaluating the scalar product of direction vectors, equate the result to zero and obtain given value of a = 4",
-          "bands": [],
-          "readingText": null,
-          "page": 14,
-          "image": "papers/9709_s24_qp_31/img/q-9.png"
-        },
-        {
-          "no": "9(b)",
-          "question": "9",
-          "mark": 4,
-          "qpMark": 4,
-          "text": "",
-          "criteria": "Express general point of at least one line correctly in component form, i.e. (1 + 2λ, –2 – λ, 3 + 4λ) or (–1 + 3µ, –1 – 2µ, –1 – 2µ) Equate at least two pairs of corresponding components and solve for λ or for µ Obtain λ = –1 or µ = 0 Obtain position vector of point of intersection is – i – j – k",
-          "bands": [],
-          "readingText": null,
-          "page": 14,
-          "image": "papers/9709_s24_qp_31/img/q-9.png"
-        },
-        {
-          "no": "9(c)",
-          "question": "9",
-          "mark": 2,
-          "qpMark": 2,
-          "text": "",
-          "criteria": "Equate one component of l to matching component of A and solve to find λ 1 Use λ = –3 in equation of l and show this gives position vector of A 1",
-          "bands": [],
-          "readingText": null,
-          "page": 14,
-          "image": "papers/9709_s24_qp_31/img/q-9.png"
-        },
-        {
-          "no": "9(d)",
-          "question": "9",
-          "mark": 2,
-          "qpMark": 2,
-          "text": "",
-          "criteria": "Method to find position vector of B Obtain position vector of B is 3i – 3j + 7k Cambridge International A Level –",
-          "bands": [],
-          "readingText": null,
-          "page": 14,
-          "image": "papers/9709_s24_qp_31/img/q-9.png"
-        },
-        {
-          "no": "10(a)",
-          "question": "10",
-          "mark": 3,
-          "qpMark": 3,
-          "text": "",
-          "criteria": "dy Obtain 2 = sec2y or equivalent dx Use sec2y = 1 + tan2 y dy 2 Replace tan y with 2x and rearrange to obtain given answer = dx 1+ 4x 2",
-          "bands": [],
-          "readingText": null,
-          "page": 16,
-          "image": "papers/9709_s24_qp_31/img/q-10.png"
-        },
-        {
-          "no": "10(b)",
-          "question": "10",
-          "mark": 7,
-          "qpMark": 7,
-          "text": "",
-          "criteria": "x 2 Integrate by parts and reach ax 2 tan −1 2x + b∫ dx 1+ 4x 2 x 2 Obtain 1 x 2 tan −1 2x − ∫ dx 2 1+ 4x 2 n Reduce integral to expression of the form ∫ m + dx 1+ 4x 2 Complete integration and reach px 2 tan −1 2x + qx + r tan −1 2x 1 x 2 tan −1 2x − 1 x + 1 tan −1 2x Obtain 2 4 8 x = 1 x = 1 3 Use limits of and in the correct order, having integrated twice 2 2 5 π − 1 3 + 1 Obtain answer or exact equivalent 48 8 8 Cambridge International A Level –",
-          "bands": [],
-          "readingText": null,
-          "page": 16,
-          "image": "papers/9709_s24_qp_31/img/q-10.png"
-        },
-        {
-          "no": "11(a)",
-          "question": "11",
-          "mark": 2,
-          "qpMark": 2,
-          "text": "",
-          "criteria": "dx dx State or imply equation of the form = kx(300 − x) and use = 0.2 and x =1 dt dt 1 Obtain k = and rearrange to the given answer 1495 Cambridge International A Level –",
-          "bands": [],
-          "readingText": null,
-          "page": 18,
-          "image": "papers/9709_s24_qp_31/img/q-11.png"
-        },
-        {
-          "no": "11(b)",
-          "question": "11",
-          "mark": 9,
-          "qpMark": 9,
-          "text": "",
-          "criteria": "Separate variables correctly Correct integration of t term A B State or imply partial fractions of the form + x 300 − x Correct method to find A or B 1495 1495 Obtain terms ln x − ln(300 − x) 300 300 Use t = 0, x = 1 to evaluate a constant or as limits in a solution containing terms of the form ln x, ln(300 − x) and t. Obtain correct answer in any form Use law of logarithms twice to obtain an expression for t 299 299x Obtain final answer t = ln or equivalent single logarithm 60 300 − x",
-          "bands": [],
-          "readingText": null,
-          "page": 18,
-          "image": "papers/9709_s24_qp_31/img/q-11.png"
-        }
-      ]
-    },
-    {
-      "key": "9709_s24_qp_41",
-      "mode": "manual",
-      "partLevel": true,
-      "title": "数学 9709/41（2024 年 5/6 月）",
-      "subjectCode": "9709",
-      "subjectName": "数学",
-      "level": "A Level",
-      "season": "s24",
-      "component": "41",
-      "qpUrl": "https://www.cambridgeinternational.org/Images/673793-june-2024-question-paper-41.pdf",
-      "msUrl": "https://www.cambridgeinternational.org/Images/673787-june-2024-mark-scheme-paper-41.pdf",
-      "maxMark": 50,
-      "durationMin": 75,
-      "source": {
-        "qp": {
-          "host": "www.cambridgeinternational.org",
-          "url": "https://www.cambridgeinternational.org/Images/673793-june-2024-question-paper-41.pdf",
-          "sha256": "a8a4b18c9461c2fe1620d7c7ca8bedda414161ad8cf0be43ad4d45a5297d80c4",
-          "path": "papers\\9709_s24_qp_41\\qp.pdf"
-        },
-        "ms": {
-          "host": "www.cambridgeinternational.org",
-          "url": "https://www.cambridgeinternational.org/Images/673787-june-2024-mark-scheme-paper-41.pdf",
-          "sha256": "67ed583021c6654bb1f35331489584c2d84054d4a70de6d1ea786f32c7cd4c25",
-          "path": "papers\\9709_s24_ms_41\\ms.pdf"
-        }
-      },
-      "reading": null,
-      "questions": [
-        {
-          "no": "1(a)",
-          "question": "1",
-          "mark": 2,
-          "qpMark": 2,
-          "text": "",
-          "criteria": "Trapezium on the t-axis starting at (0, 0) Fully correct with correct labels",
-          "bands": [],
-          "readingText": null,
-          "page": 3,
-          "image": "papers/9709_s24_qp_41/img/q-1.png"
-        },
-        {
-          "no": "1(b)",
-          "question": "1",
-          "mark": 2,
-          "qpMark": 2,
-          "text": "",
-          "criteria": "1 Area = ( 30 + 60 )× 20 2 or 1 1 Area = ×10× 20 + 30× 20 + × 20× 20 2 2 = 900 m",
-          "bands": [],
-          "readingText": null,
-          "page": 3,
-          "image": "papers/9709_s24_qp_41/img/q-1.png"
-        },
-        {
-          "no": "2(a)",
-          "question": "2",
-          "mark": 2,
-          "qpMark": 2,
-          "text": "",
-          "criteria": "F = 20sin 60 = 17.3N Cambridge",
-          "bands": [],
-          "readingText": null,
-          "page": 4,
-          "image": "papers/9709_s24_qp_41/img/q-2.png"
-        },
-        {
-          "no": "2(b)",
-          "question": "2",
-          "mark": 5,
-          "qpMark": 5,
-          "text": "",
-          "criteria": "For resolving in any direction (Horizontal component = X = Rcosθ) = ±( 20cos60 ) [ ±10 ] (Vertical component = Y = Rsinθ) = ±( 20sin 60 −10 ) [= ±7.3205…] ( −10 )2 + ( )2 Magnitude = 20sin 60 20cos60 [=12.393136…] • 20sin 60 −10 • Angle = tan −1 [=36.206023…] • • • 20cos60 • Magnitude = 12.4 N and Direction = 36.2° above (positive) x-axis Cambridge",
-          "bands": [],
-          "readingText": null,
-          "page": 4,
-          "image": "papers/9709_s24_qp_41/img/q-2.png"
-        },
-        {
-          "no": "3",
-          "question": "3",
-          "mark": 4,
-          "qpMark": 4,
-          "text": "",
-          "criteria": "PE gained = 180000g ×1500sin1.5 [= 70677760.4…] 1 KE = ×180000× 45 2 [ = 182 250 000] Initial 2 1 KE = ×180000× 40 2 [= 144 000 000] Final 2 For work energy equation: WD =180000g ×1500sin1.5 +12000 000 ( 2 2 ) − 1 ×180000× 45 − 1 ×180000× 40 2 2 = 44400 kJ [44427.7604…] Alternative Method for Question 3: Newton’s second law a = −0.142 [= − 0.141666…] − 12 000 000 −180000g =180000× − 17 ×1500 1500(D sin1.5) 1500 120 WD (=1500D) = 44400 kJ [44427.7604…] Cambridge",
-          "bands": [],
-          "readingText": null,
-          "page": 6,
-          "image": "papers/9709_s24_qp_41/img/q-3.png"
+          "bbox": {
+            "x0": 10,
+            "x1": 585.3,
+            "top": 64.4,
+            "bottom": 791.4799999999999
+          },
+          "msImages": [
+            {
+              "page": 7,
+              "image": "papers/9709_s24_ms_31/img/ms-3.png",
+              "bbox": {
+                "x0": 40,
+                "x1": 800,
+                "top": 78.9,
+                "bottom": 200.1
+              }
+            }
+          ],
+          "parts": [
+            {
+              "no": "3",
+              "totalMark": 4,
+              "pointSum": 4,
+              "points": [
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "State or imply that yln a = lnb + ln x"
+                },
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "E.g., from ln a = lnb + 0.336 1.5ln a = lnb +1.31.",
+                  "answer": "Carry out a completely correct method for finding ln a or lnb"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "Obtain value a = 7"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "Obtain value b = 5"
+                }
+              ]
+            }
+          ]
         },
         {
           "no": "4",
-          "question": "4",
-          "mark": 6,
-          "qpMark": 6,
-          "text": "",
-          "criteria": "14000 Driving force = [ = 700 ] 20 Attempt at Newton’s second law on car or trailer or system 700 − 400 −T =1700a T −150 = 300a − −150 = ( + ) 700 400 1700 300 a Solving for a or T 3 Acceleration = = 0.075 m s-2 40 Tension = 172.5 N Cambridge",
-          "bands": [],
-          "readingText": null,
-          "page": 7,
-          "image": "papers/9709_s24_qp_41/img/q-4.png"
+          "mark": 4,
+          "pointSum": 4,
+          "image": "papers/9709_s24_qp_31/img/q-4.png",
+          "page": 5,
+          "bbox": {
+            "x0": 10,
+            "x1": 585.3,
+            "top": 66.1,
+            "bottom": 791.4799999999999
+          },
+          "msImages": [
+            {
+              "page": 7,
+              "image": "papers/9709_s24_ms_31/img/ms-4.png",
+              "bbox": {
+                "x0": 40,
+                "x1": 800,
+                "top": 267.6,
+                "bottom": 419.7
+              }
+            }
+          ],
+          "parts": [
+            {
+              "no": "4(a)",
+              "totalMark": 2,
+              "pointSum": 2,
+              "points": [
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "State or imply r = 2"
+                },
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "State or imply θ = – 2 π 3"
+                }
+              ]
+            },
+            {
+              "no": "4(b)",
+              "totalMark": 2,
+              "pointSum": 2,
+              "points": [
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": true,
+                  "guidance": "5 FT . their 2",
+                  "answer": "State or imply r = 5 2"
+                },
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": true,
+                  "guidance": "1 2 FT π – their – π. 6 3",
+                  "answer": "State or imply θ = 5 π 6"
+                }
+              ]
+            }
+          ]
         },
         {
-          "no": "5(a)",
-          "question": "5",
-          "mark": 3,
-          "qpMark": 3,
-          "text": "",
-          "criteria": "= [ 2.07911… ] a 2.08 v 2 = 5 2 + 2a × 60 Speed = 16.6 m s−1 [16.567861…] Alternative Method for Q5(a) For attempt at work energy equation 1 1 mv 2 = m×5 2 + mg × 60sin12 2 2 Speed = 16.6 m s−1 [16.567861…] Cambridge",
-          "bands": [],
-          "readingText": null,
+          "no": "5",
+          "mark": 7,
+          "pointSum": 7,
+          "image": "papers/9709_s24_qp_31/img/q-5.png",
+          "page": 6,
+          "bbox": {
+            "x0": 10,
+            "x1": 585.3,
+            "top": 65.7,
+            "bottom": 781.1
+          },
+          "msImages": [
+            {
+              "page": 8,
+              "image": "papers/9709_s24_ms_31/img/ms-5.png",
+              "bbox": {
+                "x0": 40,
+                "x1": 800,
+                "top": 79.8,
+                "bottom": 308.7
+              }
+            }
+          ],
+          "parts": [
+            {
+              "no": "5",
+              "totalMark": 7,
+              "pointSum": 7,
+              "points": [
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": true,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "Use correct quotient (or product) rule"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "e sinx cos 3 x − (−2e sinx sin xcos x) Obtain correct derivative or equivalent ( )2 cos 2 x"
+                },
+                {
+                  "code": "DM1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "Equate numerator to zero"
+                },
+                {
+                  "code": "DM1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "E.g. sin2x – 2sinx – 1 = 0.",
+                  "answer": "Obtain equation in one unknown"
+                },
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "Solve a 3 term quadratic in sin x to find a value for x"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "At least 3sf.",
+                  "answer": "Obtain a correct solution to the quadratic equation, e.g. 3.57"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": true,
+                  "guidance": "At least 3sf. FT 3π – their 3.57.",
+                  "answer": "Obtain a further correct solution, e.g. x = 5.86 and no others in the interval"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "no": "6",
+          "mark": 9,
+          "pointSum": 9,
+          "image": "papers/9709_s24_qp_31/img/q-6.png",
           "page": 8,
-          "image": "papers/9709_s24_qp_41/img/q-5.png"
+          "bbox": {
+            "x0": 10,
+            "x1": 585.3,
+            "top": 65.6,
+            "bottom": 777.1
+          },
+          "msImages": [
+            {
+              "page": 9,
+              "image": "papers/9709_s24_ms_31/img/ms-6.png",
+              "bbox": {
+                "x0": 40,
+                "x1": 800,
+                "top": 78.1,
+                "bottom": 496.2
+              }
+            },
+            {
+              "page": 10,
+              "image": "papers/9709_s24_ms_31/img/ms-6.png",
+              "bbox": {
+                "x0": 40,
+                "x1": 800,
+                "top": 79.8,
+                "bottom": 97
+              }
+            }
+          ],
+          "parts": [
+            {
+              "no": "6(a)",
+              "totalMark": 2,
+              "pointSum": 2,
+              "points": [
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "y",
+                  "answer": "Sketch a relevant graph, e.g. y = ex – 3 Correct shape, correct vertical intercept"
+                },
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "1 O π x -2",
+                  "answer": "x Sketch a second relevant graph, e.g. y = cosec (correct shape, minimum above 2 the axis) and justify the given statement. Need to mark intersection with a dot, a cross, or say root at points of intersection, or equivalent"
+                }
+              ]
+            },
+            {
+              "no": "6(b)",
+              "totalMark": 2,
+              "pointSum": 2,
+              "points": [
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Use of degrees is M0.",
+                  "answer": "Calculate the values of a relevant expression or pair of expressions at x = 1 and x = 2"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "E.g. −0.282 < 2.086, 4.389 >1.188 1 < 1.626, 2 > 1.432 2.36 > 0, –3.2 < 0 At least 2sf. Condone truncation.",
+                  "answer": "Complete the argument correctly with correct calculated values"
+                }
+              ]
+            },
+            {
+              "no": "6(c)",
+              "totalMark": 1,
+              "pointSum": 1,
+              "points": [
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "AG. Or vice versa and obtain the iterative formula.",
+                  "answer": " 1  x State x = ln cosec x + 3 and rearrange to the given equation cosec = e x − 3    2  2"
+                }
+              ]
+            },
+            {
+              "no": "6(d)",
+              "totalMark": 3,
+              "pointSum": 3,
+              "points": [
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Use of degrees in M0 (might see 1.38….).",
+                  "answer": "Use the iterative formula correctly at least twice"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "Obtain final answer 1.50"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "1.5156, 1.4940, 1.4978, 1.4971.",
+                  "answer": "Show sufficient iterations to 4 dp to justify 1.50 to 4 dp or show there is a sign change in the interval (1.495, 1.505)"
+                }
+              ]
+            },
+            {
+              "no": "6(e)",
+              "totalMark": 1,
+              "pointSum": 1,
+              "points": [
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "4"
+                }
+              ]
+            }
+          ]
         },
         {
-          "no": "5(b)",
-          "question": "5",
-          "mark": 5,
-          "qpMark": 5,
-          "text": "",
-          "criteria": "R = mg cos12 mg sin12 − F = ma For use of F = 0.03R to get equation in a (and m) only 1 60 = 5t + at 2 and solve for t 2 Time = 5.86 s [5.86260…] Cambridge Alternative method for Question 5(b): Using energy R = mg cos12 1 mv 2 − 1 m×5 2 = 60× mg sin12 − 60× F 2 2 For use of F = 0.03R to get equation in v (and m) only 1 60 = ( 5 + v ) t and solve for t 2 Time = 5.86 s [5.86260…] Cambridge",
-          "bands": [],
-          "readingText": null,
-          "page": 8,
-          "image": "papers/9709_s24_qp_41/img/q-5.png"
-        },
-        {
-          "no": "6(a)",
-          "question": "6",
-          "mark": 5,
-          "qpMark": 5,
-          "text": "",
-          "criteria": "For an attempt at differentiation 1 1 1 −1 1 − a = kt 2 − 2t 1−1 + 0 = kt 2 − 2 2 2 1 • 2 • 1 − k 1 a = 0 ⇒ kt 2 − 2 = 0 • t = • or k = 4t 2 2 • 16 • 1 • k 2 • 2 k 2 ( =) v k • • − 2 − 8 = 4.5 • 16 • 16 k 2 ⇒ =12.5 ⇒ k =10 8 Alternative method for last two marks of Question 6(a): 1 (Let x = t2 ) • k • • k k 2 • k 2 v = −2• x 2 − x + 4• = −2• x 2 − x + • + − 8 • • • 2 • • 2 16 • 8 k 2 so − 8 = 4.5 8 so k =10 Cambridge",
-          "bands": [],
-          "readingText": null,
-          "page": 10,
-          "image": "papers/9709_s24_qp_41/img/q-6.png"
-        },
-        {
-          "no": "6(b)(i)",
-          "question": "6",
-          "mark": 1,
-          "qpMark": 1,
-          "text": "",
-          "criteria": "1 1 10×12 − 2×1− 8 = 0 and 10×162 − 2×16 − 8 = 0 Or equate v = 0 and solve for t to get t =1 and t = 16.",
-          "bands": [],
-          "readingText": null,
-          "page": 10,
-          "image": "papers/9709_s24_qp_41/img/q-6.png"
-        },
-        {
-          "no": "6(b)(ii)",
-          "question": "6",
-          "mark": 5,
-          "qpMark": 5,
-          "text": "",
-          "criteria": "For integration (do not penalise missing c) 3 2 3 10 2t 20 ( =) t2 − − [ +c ] = t2 − 2 − [ +c ] s 8t t 8t 3 2 3 2 3 2 3 k 2t 2k ( =) t2 − − [ +c ] = 2 − 2 − [ +c ] or s 8t t t 8t 3 2 3 2 • 3 • 20 • 7• • 12 −1 2 − 8×1• − 0 = − and • • • • 3 • 3• • • • 3 • • 3 • 20 20 • 162 −16 2 − 8×16• − • 12 −1 2 − 8×1• = • • • • 3 3 • • • • • 128 7 • − − = 45 • • • 3 3 • For both set of limits applied correctly 142 m 3 Cambridge",
-          "bands": [],
-          "readingText": null,
-          "page": 10,
-          "image": "papers/9709_s24_qp_41/img/q-6.png"
-        },
-        {
-          "no": "7(a)",
-          "question": "7",
-          "mark": 2,
-          "qpMark": 2,
-          "text": "",
-          "criteria": "v 2 = 25 2 − 2g × 20 speed = 15 ms–1 ⇒ Alternative method for Question 7(a): 1 1 0.2g × 20 = × 0.2× 25 2 − × 0.2× v 2 2 2 speed = 15 m s-1 ⇒",
-          "bands": [],
-          "readingText": null,
-          "page": 12,
-          "image": "papers/9709_s24_qp_41/img/q-7.png"
-        },
-        {
-          "no": "7(b)",
-          "question": "7",
-          "mark": 2,
-          "qpMark": 2,
-          "text": "",
-          "criteria": "0.2×15 − 0.1× 20 = 0 + 0.1v or 0.2×15 − 0.1× 20 = 0 − 0.1V v =10 m s-1 upwards Cambridge",
-          "bands": [],
-          "readingText": null,
-          "page": 12,
-          "image": "papers/9709_s24_qp_41/img/q-7.png"
-        },
-        {
-          "no": "7(c)",
-          "question": "7",
+          "no": "7",
           "mark": 6,
-          "qpMark": 6,
-          "text": "",
-          "criteria": "Speed of P at impact is 20 m s–1 Time to when P reaches ground = 2 s s =10t + 1 × −g ×t 2 P 2 s =10t + 1 × g ×t 2 Q 2 s + s = 20 ⇒ t =1 P Q Height = 5 m Cambridge Alternative Method for last 4 marks: s =10t + 1 × −g ×t 2 Q 2 s =10× (t − 2) + 1 × −g × (t − 2) 2 P 2 s + 20 = s ⇒ t = 3 Q P Height = 5 m",
-          "bands": [],
-          "readingText": null,
+          "pointSum": 6,
+          "image": "papers/9709_s24_qp_31/img/q-7.png",
+          "page": 11,
+          "bbox": {
+            "x0": 10,
+            "x1": 585.3,
+            "top": 65.7,
+            "bottom": 789.4
+          },
+          "msImages": [
+            {
+              "page": 10,
+              "image": "papers/9709_s24_ms_31/img/ms-7.png",
+              "bbox": {
+                "x0": 40,
+                "x1": 800,
+                "top": 164.5,
+                "bottom": 389.3
+              }
+            }
+          ],
+          "parts": [
+            {
+              "no": "7(a)",
+              "totalMark": 4,
+              "pointSum": 4,
+              "points": [
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "Im 4",
+                  "answer": "Show a circle centre (3, –2)"
+                },
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": true,
+                  "guidance": "",
+                  "answer": "Show a circle with radius 2 FT centre not at the origin"
+                },
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "3",
+                  "answer": "Show the point representing (–3, 4) or the midpoint (0, 1)"
+                },
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": true,
+                  "guidance": "-3 Re -2",
+                  "answer": "Show the perpendicular bisector of the line joining (–3, 4) and centre of the circle FT is on the position of (–3, 4) and centre of the circle"
+                }
+              ]
+            },
+            {
+              "no": "7(b)",
+              "totalMark": 2,
+              "pointSum": 2,
+              "points": [
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "(Distance (3, –2) to (0, 1)) – 2.",
+                  "answer": "Carry out a correct method for finding the least value of |z – w|"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "Obtain answer 18 − 2 or 3 2 − 2"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "no": "8",
+          "mark": 7,
+          "pointSum": 7,
+          "image": "papers/9709_s24_qp_31/img/q-8.png",
           "page": 12,
-          "image": "papers/9709_s24_qp_41/img/q-7.png"
+          "bbox": {
+            "x0": 10,
+            "x1": 585.3,
+            "top": 64.4,
+            "bottom": 791.4799999999999
+          },
+          "msImages": [
+            {
+              "page": 11,
+              "image": "papers/9709_s24_ms_31/img/ms-8.png",
+              "bbox": {
+                "x0": 40,
+                "x1": 800,
+                "top": 79.8,
+                "bottom": 379.9
+              }
+            }
+          ],
+          "parts": [
+            {
+              "no": "8",
+              "totalMark": 7,
+              "pointSum": 7,
+              "points": [
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "State or imply du = – cosx dx"
+                },
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": true,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "Use sin 2x = 2sinxcosx and write the integral in terms of u"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "(1− u) Obtain ±2∫ du or equivalent u"
+                },
+                {
+                  "code": "DM1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "1 3 Integrate correctly to obtain au2 + bu2"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "1 3 4 Obtain correct −4u2 + u2 3"
+                },
+                {
+                  "code": "DM1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "1 3 Correctly use limits u = 2 and 0 in an expression of the form au2 + bu2 OR limits x = 3 π and 1 π in an expression of the form 2 2 1 3 a(1− sin x)2 + b(1− sin x)2"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "8 − 4 2 Obtain 3 3"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "no": "9",
+          "mark": 9,
+          "pointSum": 9,
+          "image": "papers/9709_s24_qp_31/img/q-9.png",
+          "page": 14,
+          "bbox": {
+            "x0": 10,
+            "x1": 585.3,
+            "top": 65.8,
+            "bottom": 785.3
+          },
+          "msImages": [
+            {
+              "page": 12,
+              "image": "papers/9709_s24_ms_31/img/ms-9.png",
+              "bbox": {
+                "x0": 40,
+                "x1": 800,
+                "top": 79.8,
+                "bottom": 403.9
+              }
+            }
+          ],
+          "parts": [
+            {
+              "no": "9(a)",
+              "totalMark": 1,
+              "pointSum": 1,
+              "points": [
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "E.g. 2(3) + (–1)(–2) + a(–2) = 0.",
+                  "answer": "Carry out correct process for evaluating the scalar product of direction vectors, equate the result to zero and obtain given value of a = 4"
+                }
+              ]
+            },
+            {
+              "no": "9(b)",
+              "totalMark": 4,
+              "pointSum": 4,
+              "points": [
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "The third component could be implied by a correct final answer.",
+                  "answer": "Express general point of at least one line correctly in component form, i.e. (1 + 2λ, –2 – λ, 3 + 4λ) or (–1 + 3µ, –1 – 2µ, –1 – 2µ)"
+                },
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "Equate at least two pairs of corresponding components and solve for λ or for µ"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "Obtain λ = –1 or µ = 0"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "Obtain position vector of point of intersection is – i – j – k"
+                }
+              ]
+            },
+            {
+              "no": "9(c)",
+              "totalMark": 2,
+              "pointSum": 2,
+              "points": [
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "Equate one component of l to matching component of A and solve to find λ 1"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "AG Or show λ = –3 for all three components equated.",
+                  "answer": "Use λ = –3 in equation of l and show this gives position vector of A 1"
+                }
+              ]
+            },
+            {
+              "no": "9(d)",
+              "totalMark": 2,
+              "pointSum": 2,
+              "points": [
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "E.g. ± 2×their (– i – j – k) ± (–5i + j – 9k)",
+                  "answer": "Method to find position vector of B"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "Obtain position vector of B is 3i – 3j + 7k"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "no": "10",
+          "mark": 10,
+          "pointSum": 10,
+          "image": "papers/9709_s24_qp_31/img/q-10.png",
+          "page": 16,
+          "bbox": {
+            "x0": 10,
+            "x1": 585.3,
+            "top": 65.8,
+            "bottom": 791.4799999999999
+          },
+          "msImages": [
+            {
+              "page": 13,
+              "image": "papers/9709_s24_ms_31/img/ms-10.png",
+              "bbox": {
+                "x0": 40,
+                "x1": 800,
+                "top": 79.8,
+                "bottom": 460.1
+              }
+            }
+          ],
+          "parts": [
+            {
+              "no": "10(a)",
+              "totalMark": 3,
+              "pointSum": 3,
+              "points": [
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "dx E.g. 2 = sec2y by differentiation with respect to y. dy",
+                  "answer": "dy Obtain 2 = sec2y or equivalent dx"
+                },
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "Use sec2y = 1 + tan2 y"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "dy 2 Replace tan y with 2x and rearrange to obtain given answer = dx 1+ 4x 2"
+                }
+              ]
+            },
+            {
+              "no": "10(b)",
+              "totalMark": 7,
+              "pointSum": 7,
+              "points": [
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": true,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "x 2 Integrate by parts and reach ax 2 tan −1 2x + b∫ dx 1+ 4x 2"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "OE",
+                  "answer": "x 2 Obtain 1 x 2 tan −1 2x − ∫ dx 2 1+ 4x 2"
+                },
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "n Reduce integral to expression of the form ∫ m + dx 1+ 4x 2"
+                },
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "Complete integration and reach px 2 tan −1 2x + qx + r tan −1 2x"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "OE",
+                  "answer": "1 x 2 tan −1 2x − 1 x + 1 tan −1 2x Obtain 2 4 8"
+                },
+                {
+                  "code": "DM1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "x = 1 x = 1 3 Use limits of and in the correct order, having integrated twice 2 2"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "5 π − 1 3 + 1 Obtain answer or exact equivalent 48 8 8"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "no": "11",
+          "mark": 11,
+          "pointSum": 11,
+          "image": "papers/9709_s24_qp_31/img/q-11.png",
+          "page": 18,
+          "bbox": {
+            "x0": 10,
+            "x1": 585.3,
+            "top": 64.6,
+            "bottom": 788.1
+          },
+          "msImages": [
+            {
+              "page": 14,
+              "image": "papers/9709_s24_ms_31/img/ms-11.png",
+              "bbox": {
+                "x0": 40,
+                "x1": 800,
+                "top": 79.8,
+                "bottom": 153
+              }
+            },
+            {
+              "page": 15,
+              "image": "papers/9709_s24_ms_31/img/ms-11.png",
+              "bbox": {
+                "x0": 40,
+                "x1": 800,
+                "top": 79.8,
+                "bottom": 453.4
+              }
+            }
+          ],
+          "parts": [
+            {
+              "no": "11(a)",
+              "totalMark": 2,
+              "pointSum": 2,
+              "points": [
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "M0 for verification.",
+                  "answer": "dx dx State or imply equation of the form = kx(300 − x) and use = 0.2 and x =1 dt dt"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "dx 1495 = x(300 − x). dt",
+                  "answer": "1 Obtain k = and rearrange to the given answer 1495"
+                }
+              ]
+            },
+            {
+              "no": "11(b)",
+              "totalMark": 9,
+              "pointSum": 9,
+              "points": [
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "⌠ 1 1 ⌠  dx =  dt ⌡ x ( 300 − x ) ⌡ 1495",
+                  "answer": "Separate variables correctly"
+                },
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "t E.g. obtain t or . 1495",
+                  "answer": "Correct integration of t term"
+                },
+                {
+                  "code": "B1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "A B State or imply partial fractions of the form + x 300 − x"
+                },
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "1 1 A = and B = . 300 300 1495 299 May see A = B = = . 300 60",
+                  "answer": "Correct method to find A or B"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "1 1 OE. May see lnx − ln ( 300 − x ) . 300 300",
+                  "answer": "1495 1495 Obtain terms ln x − ln(300 − x) 300 300"
+                },
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "Use t = 0, x = 1 to evaluate a constant or as limits in a solution containing terms of the form ln x, ln(300 − x) and t."
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "1495 1495 E.g. [ − − ] = − ln x ln(300 x) t ln 299. 300 300",
+                  "answer": "Obtain correct answer in any form"
+                },
+                {
+                  "code": "M1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "Use law of logarithms twice to obtain an expression for t"
+                },
+                {
+                  "code": "A1",
+                  "mark": 1,
+                  "starred": false,
+                  "ft": false,
+                  "guidance": "",
+                  "answer": "299 299x Obtain final answer t = ln or equivalent single logarithm 60 300 − x"
+                }
+              ]
+            }
+          ]
         }
       ]
     },

@@ -200,8 +200,7 @@
     {
       "qpKey": "9709_s24_qp_21",
       "msKey": "9709_s24_ms_21",
-      "mode": "manual",
-      "partLevel": true,
+      "mode": "points",
       "subjectCode": "9709",
       "subjectName": "数学",
       "level": "A Level",
@@ -214,8 +213,7 @@
     {
       "qpKey": "9709_s24_qp_31",
       "msKey": "9709_s24_ms_31",
-      "mode": "manual",
-      "partLevel": true,
+      "mode": "points",
       "subjectCode": "9709",
       "subjectName": "数学",
       "level": "A Level",
@@ -226,24 +224,9 @@
       "durationMin": 110
     },
     {
-      "qpKey": "9709_s24_qp_41",
-      "msKey": "9709_s24_ms_41",
-      "mode": "manual",
-      "partLevel": true,
-      "subjectCode": "9709",
-      "subjectName": "数学",
-      "level": "A Level",
-      "season": "s24",
-      "component": "41",
-      "title": "数学 9709/41（2024 年 5/6 月）",
-      "maxMark": 50,
-      "durationMin": 75
-    },
-    {
       "qpKey": "9709_s24_qp_61",
       "msKey": "9709_s24_ms_61",
       "mode": "manual",
-      "partLevel": true,
       "subjectCode": "9709",
       "subjectName": "数学",
       "level": "A Level",
@@ -251,7 +234,8 @@
       "component": "61",
       "title": "数学 9709/61（2024 年 5/6 月）",
       "maxMark": 50,
-      "durationMin": 75
+      "durationMin": 75,
+      "partLevel": true
     }
   ]
 }
