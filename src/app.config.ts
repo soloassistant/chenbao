@@ -70,7 +70,10 @@ export default defineAppConfig({
     // 用单页内的视图切换实现，不拆路由 —— 它们是"同一条记录的四个视角"。
     'pages/sport/index',
     // 2026-10-28：通知中心（设计稿 p17），只展示真实发生过的事件
-    'pages/notify/index'
+    'pages/notify/index',
+    // 2026-12-13：大题「纸面作答」H5 原型（GoodNotes 式手写）。新页 + 新路由，
+    // 不改任何既有页面与路由行为；非 H5 环境只渲染说明卡（小程序 canvas 无压感）。
+    'pages/paperWrite/index'
   ],
   // 定位权限（weapp 生效，H5 忽略）：晨报天气城市自动定位
   // ⚠️ 文案必须与 location.ts 的真实行为一致（2026-10-12 合规修正）：
