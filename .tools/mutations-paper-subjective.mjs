@@ -203,5 +203,32 @@ export default [
     from: '"question": "1",\n          "mark": 1,\n          "qpMark": 1,\n          "text": "",\n          "criteria": "carbon dioxide ;",',
     to: '"question": "99",\n          "mark": 1,\n          "qpMark": 1,\n          "text": "",\n          "criteria": "carbon dioxide ;",',
     cmd: 'node .tools/verify-paper-subjective.mjs'
+  },
+
+  /* ── B6 组：Marks 列的给分码解析 ─────────────────────────────────
+   *
+   * 这三个纯函数决定「物理/化学那批用给分码写分的卷能不能用」。
+   * 打靶点必须是**函数实现**（门禁直接调用它们、用构造输入断言）。
+   */
+  {
+    label: '给分码不再解析（B1/A3 全部读成 null）⇒ B6 必须红',
+    file: '.tools/lib/en-ms-items.mjs',
+    from: '  const m = /\\(?\\*?([BMAC])(\\d{1,2})(?:FT)?\\)?/.exec(t);',
+    to: '  const m = null;',
+    cmd: 'node .tools/verify-paper-subjective.mjs'
+  },
+  {
+    label: '(C2) 被当成独立分值（卷面总分虚高）⇒ B6 必须红',
+    file: '.tools/lib/en-ms-items.mjs',
+    from: '  if (/^\\(C\\d{1,2}\\)$/.test(t)) return null;',
+    to: '  if (false) return null;',
+    cmd: 'node .tools/verify-paper-subjective.mjs'
+  },
+  {
+    label: 'isMarkCode 恒 false（给分码续行不再累加，分值少一半）⇒ B6 必须红',
+    file: '.tools/lib/en-ms-items.mjs',
+    from: '  return /^\\*?[BMAC]\\d{1,2}(?:FT)?$/.test(t);',
+    to: '  return false;',
+    cmd: 'node .tools/verify-paper-subjective.mjs'
   }
 ];
