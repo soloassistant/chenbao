@@ -1,0 +1,1082 @@
+/**
+ * pages/paperWrite —— 手写卷面 H5 原型（2026-12-13 按新 PRD 重写：整页卷面即纸）。
+ *
+ * 与上一版的差别（旧布局已废弃，不在本文件保留）：
+ *   · 底图是**原卷整页图**（官方 QP PDF 逐页渲染：题干/图表/留白横线都在原位），
+ *     不是「题干 DOM 页眉 + 下面另开一块空白画布」；
+ *   · ink canvas 覆盖整页、与底图同尺寸同变换；笔直接写在题目下方的横线上；
+ *   · 笔迹**按页**存：`paperInk:<paperId>:<pageNo>`；坐标归一化 0–10000；
+ *   · 题目只做**锚点** `{page,x,y,w,h}`（回看/错题定位用），不切割页面；
+ *   · 单页上限 800 KB；空页不写空 key；第一阶段只存本机。
+ *
+ * 小程序不做（canvas 无压感、最大 1365×1365）；非 H5 环境只渲染说明卡。
+ * 本文件只跑 H5，所以直接用 `<canvas>` / `<div>`（Taro 组件模型里没有画布与 DOM 克隆）。
+ */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { View, Text, Slider } from '@tarojs/components';
+import Taro, { useDidHide } from '@tarojs/taro';
+import {
+  type InkStorage,
+  type InkStroke,
+  type PageDoc,
+  INK_UNIT,
+  PAGE_MAX_BYTES,
+  byteLength,
+  clearPageKey,
+  decodePage,
+  emptyDoc,
+  encodePage,
+  hitStroke,
+  pageBytes,
+  pageInkKey,
+  pointCount,
+  readPage,
+  savePage
+} from './ink';
+import { INK_DEFAULT_COLOR, drawAll, drawSegment, drawStroke } from './render';
+import { PAGE_MAX_ZOOM, PAPER, anchorBox, pageImageSrc } from './paperPages';
+import { downloadUrl, exportSheet } from './exportSheet';
+import styles from './index.module.scss';
+
+/** 抬笔后整页写入的防抖（PRD：300–500ms） */
+const SAVE_DEBOUNCE_MS = 420;
+/** 掌托冷却：抬笔后这段时间的触摸不落笔、不点按钮（PRD：300ms） */
+const PALM_COOLDOWN_MS = 380;
+/** 橡皮命中半径（屏幕 px，换算页面 px 用） */
+const ERASE_SCREEN_PX = 14;
+/** 双击复位 */
+const DOUBLE_TAP_MS = 320;
+const DOUBLE_TAP_SLOP = 26;
+
+type Tool = 'pen' | 'eraser';
+type SavedState = 'idle' | 'dirty' | 'saved' | 'over' | 'error';
+
+interface InkOpAdd {
+  kind: 'add';
+  stroke: InkStroke;
+}
+interface InkOpErase {
+  kind: 'erase';
+  stroke: InkStroke;
+  index: number;
+}
+interface InkOpClear {
+  kind: 'clear';
+  strokes: InkStroke[];
+}
+type InkOp = InkOpAdd | InkOpErase | InkOpClear;
+interface History {
+  undo: InkOp[];
+  redo: InkOp[];
+}
+
+interface ViewState {
+  scale: number;
+  tx: number;
+  ty: number;
+  fit: number;
+}
+
+function formatBytes(n: number): string {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / 1024 / 1024).toFixed(2)} MB`;
+}
+
+function pressureOf(e: PointerEvent): number {
+  const p = typeof e.pressure === 'number' && Number.isFinite(e.pressure) ? e.pressure : 0;
+  if (p > 0) return Math.min(1, Math.max(0.02, p));
+  return 0.5;
+}
+
+function tiltOf(e: PointerEvent): { a?: number; tw?: number } {
+  const p = e as PointerEvent & { altitudeAngle?: number; twist?: number };
+  const out: { a?: number; tw?: number } = {};
+  if (typeof p.altitudeAngle === 'number' && Number.isFinite(p.altitudeAngle) && p.altitudeAngle > 0) {
+    out.a = Math.round(p.altitudeAngle * 1000);
+  }
+  if (typeof p.twist === 'number' && Number.isFinite(p.twist)) {
+    out.tw = Math.round((((p.twist % 360) + 360) % 360) * (Math.PI / 180) * 1000);
+  }
+  return out;
+}
+
+/**
+ * 存储后端（实测：本页产物里 `Taro.setStorageSync` 不存在，报
+ * `e.setStorageSync is not a function`；Taro H5 的存储本来就是 localStorage + `{data}` 包装，
+ * 所以按能力探测：有 Taro 用 Taro，没有就直写同样格式的 localStorage）。
+ * 用了哪条由 `state().storageBackend` 如实暴露。
+ */
+function makeStorage(): { backend: 'taro' | 'localStorage'; storage: InkStorage } {
+  const taro = Taro as unknown as {
+    setStorageSync?: (key: string, value: unknown) => void;
+    getStorageSync?: (key: string) => unknown;
+  };
+  if (typeof taro.setStorageSync === 'function' && typeof taro.getStorageSync === 'function') {
+    return {
+      backend: 'taro',
+      storage: {
+        getStorageSync: (key) => taro.getStorageSync?.(key),
+        setStorageSync: (key, value) => taro.setStorageSync?.(key, value)
+      }
+    };
+  }
+  return {
+    backend: 'localStorage',
+    storage: {
+      getStorageSync: (key) => {
+        const raw = localStorage.getItem(key);
+        if (!raw) return '';
+        try {
+          return (JSON.parse(raw) as { data?: unknown }).data;
+        } catch {
+          return '';
+        }
+      },
+      setStorageSync: (key, value) => {
+        localStorage.setItem(key, JSON.stringify({ data: value }));
+      }
+    }
+  };
+}
+
+export default function PaperWritePage() {
+  if (process.env.TARO_ENV !== 'h5') {
+    return (
+      <View className={styles.page}>
+        <View className={styles.notice}>
+          <Text className={styles.noticeTitle}>手写卷面原型仅 H5 可用</Text>
+          <Text className={styles.noticeBody}>
+            微信小程序 canvas 无压感、最大 1365×1365，本原型不做小程序端。请在浏览器里打开本页。
+          </Text>
+        </View>
+      </View>
+    );
+  }
+  return <PaperSheet />;
+}
+
+function PaperSheet() {
+  const paper = PAPER;
+  const pageCount = paper.pages.length;
+  const [pageIdx, setPageIdx] = useState(0);
+  const [tool, setToolState] = useState<Tool>('pen');
+  const [penWidth, setPenWidthState] = useState(2.2);
+  const [saved, setSaved] = useState<SavedState>('idle');
+  const [banner, setBanner] = useState('');
+  const [exportInfo, setExportInfo] = useState('');
+  const [zoomLabel, setZoomLabel] = useState('100%');
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [highlight, setHighlight] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const [, setTick] = useState(0);
+
+  const page = paper.pages[Math.min(pageIdx, pageCount - 1)];
+  const store = useMemo(makeStorage, []);
+
+  const pageNoRef = useRef(page.no);
+  const docsRef = useRef<Record<number, PageDoc>>({});
+  const histRef = useRef<Record<number, History>>({});
+  const viewRef = useRef<ViewState>({ scale: 1, tx: 0, ty: 0, fit: 1 });
+  const stageSizeRef = useRef({ w: 0, h: 0 });
+  const rectRef = useRef<{ left: number; top: number; width: number; height: number } | null>(null);
+  const liveRef = useRef<InkStroke | null>(null);
+  const liveDrawnRef = useRef(0);
+  const liveStartRef = useRef(0);
+  const erasingRef = useRef(false);
+  const saveTimerRef = useRef(0);
+  const dirtyRef = useRef(false);
+  const savedRef = useRef<SavedState>('idle');
+  const bannerRef = useRef('');
+  const penWidthRef = useRef(2.2);
+  const toolRef = useRef<Tool>('pen');
+  const pressureRef = useRef(0);
+  const pointerTypeRef = useRef('none');
+  const corruptRef = useRef<number[]>([]);
+  const rafRef = useRef(0);
+  const penActiveRef = useRef(false);
+  const penUntilRef = useRef(0);
+  const palmBlockedRef = useRef(0);
+  const lastTapRef = useRef({ t: 0, x: 0, y: 0 });
+  const pointersRef = useRef<Map<number, { x: number; y: number; type: string }>>(new Map());
+  const pinchRef = useRef<{ dist: number; midX: number; midY: number; scale: number; tx: number; ty: number } | null>(
+    null
+  );
+  const lastTiltRef = useRef<{ altitudeAngle: number; twist: number | null } | null>(null);
+
+  const palmGuard = () => penActiveRef.current || performance.now() < penUntilRef.current;
+
+  const markSaved = (next: SavedState) => {
+    savedRef.current = next;
+    setSaved(next);
+  };
+
+  const showBanner = (text: string) => {
+    bannerRef.current = text;
+    setBanner(text);
+  };
+
+  const syncUi = () => setTick((n) => n + 1);
+
+  /* ---------------- 视图（适配 / 缩放 / 平移） ---------------- */
+
+  const pageRect = () => paper.pages[0];
+
+  const applyTransform = () => {
+    const sheet = document.getElementById('paper-sheet');
+    if (!sheet) return;
+    const v = viewRef.current;
+    sheet.style.transform = `translate(${v.tx}px, ${v.ty}px) scale(${v.scale})`;
+    setZoomLabel(`${Math.round((v.scale / (v.fit || 1)) * 100)}%`);
+  };
+
+  const clampView = (v: ViewState): ViewState => {
+    const { w: sw, h: sh } = stageSizeRef.current;
+    const base = pageRect();
+    const pw = base.w * v.scale;
+    const ph = base.h * v.scale;
+    let tx = v.tx;
+    let ty = v.ty;
+    if (pw <= sw) tx = (sw - pw) / 2;
+    else tx = Math.min(0, Math.max(sw - pw, tx));
+    if (ph <= sh) ty = (sh - ph) / 2;
+    else ty = Math.min(0, Math.max(sh - ph, ty));
+    return { ...v, tx, ty };
+  };
+
+  const fitPage = () => {
+    const { w: sw } = stageSizeRef.current;
+    if (!sw) return;
+    const base = pageRect();
+    const fit = sw / base.w;
+    const v = clampView({ scale: fit, tx: 0, ty: 0, fit });
+    viewRef.current = v;
+    applyTransform();
+  };
+
+  const zoomAt = (factor: number, cx: number, cy: number) => {
+    const v = viewRef.current;
+    const minScale = v.fit * 0.85;
+    const maxScale = v.fit * PAGE_MAX_ZOOM;
+    const next = Math.min(maxScale, Math.max(minScale, v.scale * factor));
+    const k = next / v.scale;
+    viewRef.current = clampView({
+      ...v,
+      scale: next,
+      tx: cx - (cx - v.tx) * k,
+      ty: cy - (cy - v.ty) * k
+    });
+    applyTransform();
+  };
+
+  /* ---------------- 文档 / 存储 ---------------- */
+
+  const loadDoc = (no: number): PageDoc => {
+    const cached = docsRef.current[no];
+    if (cached) return cached;
+    let raw: unknown = undefined;
+    try {
+      raw = readPage(store.storage, paper.paperId, no);
+    } catch {
+      raw = undefined;
+    }
+    let doc = emptyDoc();
+    if (raw !== undefined && raw !== null && raw !== '') {
+      const decoded = decodePage(raw);
+      if (decoded) doc = decoded;
+      else if (!corruptRef.current.includes(no)) corruptRef.current.push(no);
+    }
+    docsRef.current[no] = doc;
+    return doc;
+  };
+
+  const historyOf = (no: number): History => {
+    if (!histRef.current[no]) histRef.current[no] = { undo: [], redo: [] };
+    return histRef.current[no];
+  };
+
+  const pushOp = (op: InkOp) => {
+    const h = historyOf(pageNoRef.current);
+    h.undo.push(op);
+    h.redo.length = 0;
+  };
+
+  const paintPage = () => {
+    const canvas = document.getElementById('paper-canvas') as HTMLCanvasElement | null;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    drawAll(ctx, loadDoc(pageNoRef.current), canvas.width, canvas.height);
+    if (liveRef.current) drawStroke(ctx, liveRef.current, canvas.width, canvas.height);
+    liveDrawnRef.current = liveRef.current ? liveRef.current.points.length / 4 : 0;
+  };
+
+  const schedulePaint = () => {
+    if (rafRef.current) return;
+    rafRef.current = window.requestAnimationFrame(() => {
+      rafRef.current = 0;
+      const canvas = document.getElementById('paper-canvas') as HTMLCanvasElement | null;
+      const ctx = canvas ? canvas.getContext('2d') : null;
+      const live = liveRef.current;
+      if (!canvas || !ctx || !live) return;
+      const n = live.points.length / 4;
+      for (let i = Math.max(1, liveDrawnRef.current); i < n; i += 1) {
+        drawSegment(ctx, live, i, canvas.width, canvas.height);
+      }
+      liveDrawnRef.current = n;
+    });
+  };
+
+  const scheduleSave = () => {
+    if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = window.setTimeout(() => {
+      saveTimerRef.current = 0;
+      persistCurrent();
+    }, SAVE_DEBOUNCE_MS);
+  };
+
+  const markDirty = () => {
+    dirtyRef.current = true;
+    markSaved('dirty');
+    scheduleSave();
+  };
+
+  /** 立即写盘（切页 / 离开 / 手动 flush）。空页删 key，超限提示且不写。 */
+  const persistCurrent = (): boolean => {
+    if (!dirtyRef.current) return true;
+    const no = pageNoRef.current;
+    const doc = loadDoc(no);
+    doc.updatedAt = Date.now();
+    if (!doc.strokes.length) {
+      try {
+        clearPageKey(store.storage, paper.paperId, no);
+      } catch {
+        /* 删不掉不阻塞 */
+      }
+      dirtyRef.current = false;
+      markSaved('saved');
+      syncUi();
+      return true;
+    }
+    const bytes = byteLength(encodePage(doc));
+    if (bytes > PAGE_MAX_BYTES) {
+      markSaved('over');
+      showBanner(
+        `本页笔迹 ${formatBytes(bytes)} 已超过单页上限 ${formatBytes(PAGE_MAX_BYTES)}，最后一次改动没有写入本机。擦掉/撤销一部分后会自动重试保存。`
+      );
+      syncUi();
+      return false;
+    }
+    try {
+      savePage(store.storage, paper.paperId, no, doc);
+      dirtyRef.current = false;
+      markSaved('saved');
+      showBanner('');
+      syncUi();
+      return true;
+    } catch (err) {
+      markSaved('error');
+      showBanner(`写入本机失败（${err instanceof Error ? err.message : String(err)}）。笔迹还在，请别刷新。`);
+      syncUi();
+      return false;
+    }
+  };
+
+  const flush = () => {
+    if (saveTimerRef.current) {
+      window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = 0;
+    }
+    persistCurrent();
+  };
+
+  const goPage = (idx: number) => {
+    const next = Math.max(0, Math.min(pageCount - 1, idx));
+    const target = paper.pages[next];
+    if (target.no === pageNoRef.current) return;
+    flush();
+    pageNoRef.current = target.no;
+    setPageIdx(next);
+    setConfirmClear(false);
+    setHighlight(null);
+    setBanner(corruptRef.current.includes(target.no) ? '本页存档损坏，已按空白页打开' : '');
+    liveRef.current = null;
+    liveDrawnRef.current = 0;
+    window.requestAnimationFrame(() => {
+      const canvas = document.getElementById('paper-canvas') as HTMLCanvasElement | null;
+      if (canvas) {
+        canvas.width = target.w;
+        canvas.height = target.h;
+      }
+      const img = document.getElementById('paper-base') as HTMLImageElement | null;
+      if (img) img.src = pageImageSrc(target.no);
+      paintPage();
+      fitPage();
+      syncUi();
+    });
+  };
+
+  /* ---------------- 笔 / 橡皮 ---------------- */
+
+  const addPoint = (e: PointerEvent) => {
+    const live = liveRef.current;
+    const rect = rectRef.current;
+    if (!live || !rect) return;
+    const x = Math.min(INK_UNIT, Math.max(0, Math.round(((e.clientX - rect.left) / rect.width) * INK_UNIT)));
+    const y = Math.min(INK_UNIT, Math.max(0, Math.round(((e.clientY - rect.top) / rect.height) * INK_UNIT)));
+    const n = live.points.length;
+    if (n >= 4) {
+      const lx = (live.points[n - 4] / INK_UNIT) * rect.width;
+      const ly = (live.points[n - 3] / INK_UNIT) * rect.height;
+      if (Math.hypot((x / INK_UNIT) * rect.width - lx, (y / INK_UNIT) * rect.height - ly) < 0.8) return;
+    }
+    const p = Math.round(pressureOf(e) * 255);
+    pressureRef.current = p / 255;
+    pointerTypeRef.current = e.pointerType;
+    if (e.pointerType === 'pen') {
+      const tilt = tiltOf(e);
+      if (tilt.a && !live.a) live.a = tilt.a;
+      if (tilt.tw !== undefined) live.tw = tilt.tw;
+      lastTiltRef.current = {
+        altitudeAngle: (tilt.a || 0) / 1000,
+        twist: tilt.tw !== undefined ? tilt.tw / 1000 : null
+      };
+    }
+    live.points.push(x, y, p, Math.max(0, Math.round(performance.now() - liveStartRef.current)));
+  };
+
+  const eraseAt = (clientX: number, clientY: number) => {
+    const rect = rectRef.current;
+    if (!rect) return;
+    const base = pageRect();
+    const px = ((clientX - rect.left) / rect.width) * base.w;
+    const py = ((clientY - rect.top) / rect.height) * base.h;
+    const tol = ERASE_SCREEN_PX / Math.max(0.2, viewRef.current.scale);
+    const doc = loadDoc(pageNoRef.current);
+    let removed = 0;
+    for (let i = doc.strokes.length - 1; i >= 0; i -= 1) {
+      const stroke = doc.strokes[i];
+      if (!hitStroke(stroke, px, py, tol, base.w, base.h)) continue;
+      doc.strokes.splice(i, 1);
+      pushOp({ kind: 'erase', stroke, index: i });
+      removed += 1;
+    }
+    if (removed) {
+      markDirty();
+      paintPage();
+      syncUi();
+    }
+  };
+
+  const undo = (): boolean => {
+    const h = historyOf(pageNoRef.current);
+    const op = h.undo.pop();
+    if (!op) return false;
+    const doc = loadDoc(pageNoRef.current);
+    if (op.kind === 'add') {
+      const i = doc.strokes.indexOf(op.stroke);
+      if (i >= 0) doc.strokes.splice(i, 1);
+    } else if (op.kind === 'erase') {
+      doc.strokes.splice(Math.min(op.index, doc.strokes.length), 0, op.stroke);
+    } else {
+      doc.strokes = op.strokes.slice();
+    }
+    h.redo.push(op);
+    markDirty();
+    paintPage();
+    syncUi();
+    return true;
+  };
+
+  const redo = (): boolean => {
+    const h = historyOf(pageNoRef.current);
+    const op = h.redo.pop();
+    if (!op) return false;
+    const doc = loadDoc(pageNoRef.current);
+    if (op.kind === 'add') {
+      doc.strokes.push(op.stroke);
+    } else if (op.kind === 'erase') {
+      const i = doc.strokes.indexOf(op.stroke);
+      if (i >= 0) doc.strokes.splice(i, 1);
+    } else {
+      doc.strokes = [];
+    }
+    h.undo.push(op);
+    markDirty();
+    paintPage();
+    syncUi();
+    return true;
+  };
+
+  const clearPage = () => {
+    const doc = loadDoc(pageNoRef.current);
+    if (!doc.strokes.length) return;
+    pushOp({ kind: 'clear', strokes: doc.strokes.slice() });
+    doc.strokes = [];
+    markDirty();
+    paintPage();
+    syncUi();
+  };
+
+  const setTool = (next: Tool) => {
+    toolRef.current = next;
+    setToolState(next);
+  };
+
+  const setPenWidth = (next: number) => {
+    penWidthRef.current = next;
+    setPenWidthState(next);
+  };
+
+  /** 屏幕笔宽 → 页面单位（存页面尺度；缩放不改变已写笔迹的粗细）。 */
+  const pageWidthOfPen = () => penWidthRef.current / Math.max(0.05, viewRef.current.scale);
+
+  /* ---------------- 导出 ---------------- */
+
+  const exportPage = async (opts?: { download?: boolean }) => {
+    const img = document.getElementById('paper-base') as HTMLImageElement | null;
+    if (!img || !img.complete || !img.naturalWidth) throw new Error('底图还没加载完');
+    const no = pageNoRef.current;
+    const result = await exportSheet(img, loadDoc(no), `${paper.title} · 第 ${no} 页`);
+    if (opts?.download !== false) {
+      downloadUrl(result.url, `paper-${paper.paperId}-p${String(no).padStart(2, '0')}.png`);
+    }
+    setExportInfo(
+      `已导出 ${result.width}×${result.height} · ${formatBytes(result.bytes)} · 笔迹像素 ${result.inkPixels}`
+    );
+    return result as unknown as Record<string, unknown>;
+  };
+
+  /* ---------------- 状态快照（取证用） ---------------- */
+
+  const stateSnapshot = (): Record<string, unknown> => {
+    const no = pageNoRef.current;
+    const doc = loadDoc(no);
+    const h = histRef.current[no];
+    let stored = 0;
+    try {
+      stored = (localStorage.getItem(pageInkKey(paper.paperId, no)) ?? '').length;
+    } catch {
+      stored = 0;
+    }
+    const base = document.getElementById('paper-base') as HTMLImageElement | null;
+    const canvas = document.getElementById('paper-canvas') as HTMLCanvasElement | null;
+    return {
+      ready: true,
+      paperId: paper.paperId,
+      pageNo: no,
+      pageIndex: paper.pages.findIndex((p) => p.no === no),
+      pageCount,
+      key: pageInkKey(paper.paperId, no),
+      storageBackend: store.backend,
+      strokes: doc.strokes.length,
+      points: pointCount(doc),
+      docBytes: pageBytes(doc),
+      storedBytes: stored,
+      saved: savedRef.current,
+      tool: toolRef.current,
+      penWidth: penWidthRef.current,
+      lastPressure: pressureRef.current,
+      lastPointerType: pointerTypeRef.current,
+      lastTilt: lastTiltRef.current,
+      palmBlocked: palmBlockedRef.current,
+      penActive: penActiveRef.current,
+      cooldownLeft: Math.max(0, Math.round(penUntilRef.current - performance.now())),
+      undoDepth: h ? h.undo.length : 0,
+      redoDepth: h ? h.redo.length : 0,
+      banner: bannerRef.current,
+      corrupt: corruptRef.current.slice(),
+      view: {
+        scale: Number(viewRef.current.scale.toFixed(4)),
+        fit: Number(viewRef.current.fit.toFixed(4)),
+        zoomPct: Math.round((viewRef.current.scale / (viewRef.current.fit || 1)) * 100)
+      },
+      base: base ? { loaded: base.complete, w: base.naturalWidth, h: base.naturalHeight } : null,
+      canvas: canvas ? { w: canvas.width, h: canvas.height } : null
+    };
+  };
+
+  /* ---------------- 生命周期 ---------------- */
+
+  const syncNavOffset = () => {
+    const root = document.getElementById('paper-write-root');
+    if (!root) return;
+    let width = 0;
+    for (const node of Array.from(document.querySelectorAll('[class*="__nav"]'))) {
+      const el = node as HTMLElement;
+      const cs = window.getComputedStyle(el);
+      if (cs.position !== 'fixed' || cs.display === 'none') continue;
+      const box = el.getBoundingClientRect();
+      if (box.left <= 1 && box.width > 40 && box.width < 420 && box.height > window.innerHeight * 0.6) {
+        width = Math.max(width, Math.round(box.width));
+      }
+    }
+    if (width) root.style.paddingLeft = `${width}px`;
+    else if (window.innerWidth < 600) root.style.paddingLeft = '';
+  };
+
+  useEffect(() => {
+    const stage = document.getElementById('paper-stage');
+    const sheet = document.getElementById('paper-sheet');
+    const canvas = document.getElementById('paper-canvas') as HTMLCanvasElement | null;
+    if (!stage || !sheet || !canvas) return undefined;
+
+    canvas.width = paper.pages[0].w;
+    canvas.height = paper.pages[0].h;
+    const img0 = document.getElementById('paper-base') as HTMLImageElement | null;
+    if (img0) img0.src = pageImageSrc(paper.pages[0].no);
+    paintPage();
+
+    const measure = () => {
+      const r = stage.getBoundingClientRect();
+      stageSizeRef.current = { w: r.width, h: r.height };
+      fitPage();
+      syncNavOffset();
+    };
+    measure();
+    // 左侧全局导航可能比本页晚挂载（页面自己的 z-index 越不过外层层叠上下文）⇒ 前 2 秒补几次
+    const navTimers = [0, 120, 320, 700, 1200, 2000].map((ms) => window.setTimeout(syncNavOffset, ms));
+
+    const onDown = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (e.pointerType === 'touch' && palmGuard()) {
+        palmBlockedRef.current += 1;
+        return;
+      }
+      pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType });
+      const sheetRect = sheet.getBoundingClientRect();
+      rectRef.current = { left: sheetRect.left, top: sheetRect.top, width: sheetRect.width, height: sheetRect.height };
+
+      if (pointersRef.current.size === 2) {
+        // 进入双指缩放前，把手里的半笔提交掉（不丢墨）
+        const live = liveRef.current;
+        liveRef.current = null;
+        if (live && live.points.length >= 4) {
+          const doc = loadDoc(pageNoRef.current);
+          doc.strokes.push(live);
+          pushOp({ kind: 'add', stroke: live });
+          markDirty();
+          paintPage();
+          syncUi();
+        }
+        const pts = Array.from(pointersRef.current.values());
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        const v = viewRef.current;
+        pinchRef.current = {
+          dist: Math.max(1, dist),
+          midX: (pts[0].x + pts[1].x) / 2,
+          midY: (pts[0].y + pts[1].y) / 2,
+          scale: v.scale,
+          tx: v.tx,
+          ty: v.ty
+        };
+        return;
+      }
+      if (pointersRef.current.size > 2) return;
+
+      const inside =
+        e.clientX >= sheetRect.left &&
+        e.clientX <= sheetRect.right &&
+        e.clientY >= sheetRect.top &&
+        e.clientY <= sheetRect.bottom;
+      if (!inside) return;
+
+      e.preventDefault();
+      if (e.pointerType === 'pen') {
+        penActiveRef.current = true;
+        const tilt = tiltOf(e);
+        if (tilt.a) lastTiltRef.current = { altitudeAngle: tilt.a / 1000, twist: tilt.tw !== undefined ? tilt.tw / 1000 : null };
+      }
+      try {
+        canvas.setPointerCapture(e.pointerId);
+      } catch {
+        /* 捕获失败不影响书写 */
+      }
+      if (toolRef.current === 'eraser') {
+        erasingRef.current = true;
+        eraseAt(e.clientX, e.clientY);
+        return;
+      }
+      liveStartRef.current = performance.now();
+      liveRef.current = { tool: 'pen', color: INK_DEFAULT_COLOR, width: pageWidthOfPen(), points: [] };
+      liveDrawnRef.current = 0;
+      addPoint(e);
+      schedulePaint();
+      setConfirmClear(false);
+    };
+
+    const onMove = (e: PointerEvent) => {
+      const tracked = pointersRef.current.get(e.pointerId);
+      if (tracked) {
+        tracked.x = e.clientX;
+        tracked.y = e.clientY;
+      }
+      if (pinchRef.current && pointersRef.current.size >= 2) {
+        const pts = Array.from(pointersRef.current.values()).slice(0, 2);
+        const dist = Math.max(1, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y));
+        const midX = (pts[0].x + pts[1].x) / 2;
+        const midY = (pts[0].y + pts[1].y) / 2;
+        const start = pinchRef.current;
+        const v = viewRef.current;
+        const nextScale = Math.min(v.fit * PAGE_MAX_ZOOM, Math.max(v.fit * 0.85, start.scale * (dist / start.dist)));
+        const k = nextScale / start.scale;
+        viewRef.current = clampView({
+          scale: nextScale,
+          tx: midX - (start.midX - start.tx) * k,
+          ty: midY - (start.midY - start.ty) * k,
+          fit: v.fit
+        });
+        applyTransform();
+        return;
+      }
+      if (erasingRef.current) {
+        eraseAt(e.clientX, e.clientY);
+        return;
+      }
+      if (!liveRef.current) return;
+      e.preventDefault();
+      const coalesced = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [];
+      if (coalesced && coalesced.length) for (const ev of coalesced) addPoint(ev);
+      else addPoint(e);
+      schedulePaint();
+    };
+
+    const endPointer = (e: PointerEvent) => {
+      pointersRef.current.delete(e.pointerId);
+      if (e.pointerType === 'pen') {
+        penActiveRef.current = false;
+        penUntilRef.current = performance.now() + PALM_COOLDOWN_MS;
+      }
+      if (pinchRef.current) {
+        if (pointersRef.current.size < 2) pinchRef.current = null;
+        return;
+      }
+      const live = liveRef.current;
+      liveRef.current = null;
+      if (live) {
+        if (live.points.length >= 4) {
+          const doc = loadDoc(pageNoRef.current);
+          doc.strokes.push(live);
+          pushOp({ kind: 'add', stroke: live });
+          markDirty();
+        }
+        paintPage();
+        syncUi();
+      }
+      erasingRef.current = false;
+      rectRef.current = null;
+      try {
+        canvas.releasePointerCapture(e.pointerId);
+      } catch {
+        /* 没捕获成功时 release 会抛 */
+      }
+    };
+
+    const onUp = (e: PointerEvent) => {
+      const now = performance.now();
+      const last = lastTapRef.current;
+      if (now - last.t < DOUBLE_TAP_MS && Math.hypot(e.clientX - last.x, e.clientY - last.y) < DOUBLE_TAP_SLOP) {
+        lastTapRef.current = { t: 0, x: 0, y: 0 };
+        fitPage();
+        endPointer(e);
+        return;
+      }
+      lastTapRef.current = { t: now, x: e.clientX, y: e.clientY };
+      endPointer(e);
+    };
+
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      if (e.ctrlKey || e.metaKey) {
+        const stageRect = stage.getBoundingClientRect();
+        zoomAt(e.deltaY < 0 ? 1.08 : 0.92, e.clientX - stageRect.left, e.clientY - stageRect.top);
+        return;
+      }
+      const v = viewRef.current;
+      viewRef.current = clampView({ ...v, ty: v.ty - e.deltaY });
+      applyTransform();
+    };
+
+    const onKey = (e: KeyboardEvent) => {
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+        return;
+      }
+      if (mod && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        redo();
+        return;
+      }
+      if (e.key === 'Escape') {
+        setPanelOpen(false);
+        setConfirmClear(false);
+      }
+    };
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+
+    const onRootPalm = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch' || !palmGuard()) return;
+      palmBlockedRef.current += 1;
+      e.stopPropagation();
+    };
+
+    document.addEventListener('pointerdown', onDown, true);
+    document.addEventListener('pointermove', onMove, true);
+    document.addEventListener('pointerup', onUp, true);
+    document.addEventListener('pointercancel', onUp, true);
+    window.addEventListener('keydown', onKey);
+    document.addEventListener('visibilitychange', onVisibility);
+    stage.addEventListener('wheel', onWheel, { passive: false });
+    const root = document.getElementById('paper-write-root');
+    if (root) root.addEventListener('pointerdown', onRootPalm, true);
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    ro?.observe(stage);
+    window.addEventListener('resize', measure);
+
+    return () => {
+      flush();
+      document.removeEventListener('pointerdown', onDown, true);
+      document.removeEventListener('pointermove', onMove, true);
+      document.removeEventListener('pointerup', onUp, true);
+      document.removeEventListener('pointercancel', onUp, true);
+      window.removeEventListener('keydown', onKey);
+      document.removeEventListener('visibilitychange', onVisibility);
+      stage.removeEventListener('wheel', onWheel);
+      if (root) root.removeEventListener('pointerdown', onRootPalm, true);
+      ro?.disconnect();
+      window.removeEventListener('resize', measure);
+      for (const t of navTimers) window.clearTimeout(t);
+      if (rafRef.current) window.cancelAnimationFrame(rafRef.current);
+    };
+    // 只挂一次：内部一律读 ref
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useDidHide(() => flush());
+
+  useEffect(() => {
+    if (!exportInfo) return undefined;
+    const timer = window.setTimeout(() => setExportInfo(''), 6000);
+    return () => window.clearTimeout(timer);
+  }, [exportInfo]);
+
+  // 测试/取证钩子（H5 only）
+  useEffect(() => {
+    const api = {
+      version: 2,
+      state: stateSnapshot,
+      flush,
+      undo,
+      redo,
+      clear: clearPage,
+      setTool,
+      setPenWidth,
+      goPage,
+      exportPng: exportPage,
+      fit: fitPage,
+      zoom: (factor: number) => {
+        const { w, h } = stageSizeRef.current;
+        zoomAt(factor, w / 2, h / 2);
+      },
+      anchors: () => paper.anchors,
+      showAnchor: (anchorIdx: number) => {
+        const a = paper.anchors[anchorIdx];
+        if (!a) return false;
+        const box = anchorBox(a, paper.pages[0].w, paper.pages[0].h);
+        goPage(a.page - 1);
+        setHighlight(box);
+        window.setTimeout(() => setHighlight(null), 2500);
+        return true;
+      },
+      inkKeys: () => {
+        const keys: string[] = [];
+        try {
+          for (let i = 0; i < localStorage.length; i += 1) {
+            const k = localStorage.key(i);
+            if (k && k.indexOf('paperInk:') === 0) keys.push(k);
+          }
+        } catch {
+          /* 无存储 */
+        }
+        return keys;
+      }
+    };
+    (window as unknown as { __paperWrite?: typeof api }).__paperWrite = api;
+    return () => {
+      delete (window as unknown as { __paperWrite?: typeof api }).__paperWrite;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /* ---------------- 渲染 ---------------- */
+
+  const doc = loadDoc(page.no);
+  const bytes = pageBytes(doc);
+  const savedLabel =
+    saved === 'saved'
+      ? '已存本机'
+      : saved === 'dirty'
+        ? '保存中…'
+        : saved === 'over'
+          ? '超上限未存'
+          : saved === 'error'
+            ? '写入失败'
+            : '本页空白';
+
+  const tap = (fn: () => void) => () => {
+    if (palmGuard()) return;
+    fn();
+  };
+
+  return (
+    <View className={styles.page} id="paper-write-root">
+      <View className={styles.top}>
+        <Text className={styles.title}>{paper.title}</Text>
+        <Text className={styles.tag}>
+          {pageIdx + 1}/{pageCount} 页
+        </Text>
+        <Text className={styles.zoom}>{zoomLabel}</Text>
+      </View>
+
+      <View className={styles.tools}>
+        <View className={`${styles.btn} ${tool === 'pen' ? styles.btnOn : ''}`} onClick={tap(() => setTool('pen'))}>
+          <Text className={styles.btnText}>笔</Text>
+        </View>
+        <View
+          className={`${styles.btn} ${tool === 'eraser' ? styles.btnOn : ''}`}
+          onClick={tap(() => setTool('eraser'))}
+        >
+          <Text className={styles.btnText}>橡皮</Text>
+        </View>
+        <View className={styles.btn} onClick={tap(() => undo())}>
+          <Text className={styles.btnText}>撤销</Text>
+        </View>
+        <View className={styles.btn} onClick={tap(() => redo())}>
+          <Text className={styles.btnText}>重做</Text>
+        </View>
+        <View
+          className={`${styles.btn} ${confirmClear ? styles.btnDanger : ''}`}
+          onClick={tap(() => {
+            if (!confirmClear) {
+              setConfirmClear(true);
+              return;
+            }
+            clearPage();
+            setConfirmClear(false);
+          })}
+        >
+          <Text className={styles.btnText}>{confirmClear ? '确认清空' : '清空'}</Text>
+        </View>
+        <View className={styles.btn} onClick={tap(() => setPanelOpen(true))}>
+          <Text className={styles.btnText}>题</Text>
+        </View>
+        <View className={styles.widthBox}>
+          <Text className={styles.widthLabel}>粗细</Text>
+          <Slider
+            className={styles.widthSlider}
+            min={1}
+            max={8}
+            step={0.2}
+            value={penWidth}
+            activeColor="#2f6df6"
+            backgroundColor="#dfe3ea"
+            blockSize={16}
+            onChange={(e) => {
+              if (palmGuard()) return;
+              setPenWidth(Number(e.detail.value) || 2.2);
+            }}
+          />
+        </View>
+      </View>
+
+      <div className={styles.stage} id="paper-stage">
+        <div className={styles.sheet} id="paper-sheet" style={{ width: `${page.w}px`, height: `${page.h}px` }}>
+          {/* 底图 = 原卷整页（题干/图表/留白横线都在原位）；ink canvas 覆盖其上 */}
+          <img className={styles.base} id="paper-base" alt="卷面" draggable={false} src={pageImageSrc(page.no)} />
+          <canvas className={styles.canvas} id="paper-canvas" />
+          {highlight ? (
+            <div
+              className={styles.anchorHi}
+              style={{
+                left: `${highlight.x}px`,
+                top: `${highlight.y}px`,
+                width: `${highlight.w}px`,
+                height: `${highlight.h}px`
+              }}
+            />
+          ) : null}
+        </div>
+      </div>
+
+      <View className={styles.foot}>
+        <View
+          className={`${styles.pagerBtn} ${pageIdx <= 0 ? styles.pagerDisabled : ''}`}
+          onClick={tap(() => goPage(pageIdx - 1))}
+        >
+          <Text className={styles.pagerText}>‹</Text>
+        </View>
+        <Text className={styles.footItem}>
+          {doc.strokes.length} 笔 · {pointCount(doc)} 点 · {formatBytes(bytes)}/{formatBytes(PAGE_MAX_BYTES)}
+        </Text>
+        <Text className={`${styles.footItem} ${saved === 'over' || saved === 'error' ? styles.footBad : ''}`}>
+          {savedLabel}
+        </Text>
+        <View
+          className={`${styles.pagerBtn} ${pageIdx >= pageCount - 1 ? styles.pagerDisabled : ''}`}
+          onClick={tap(() => goPage(pageIdx + 1))}
+        >
+          <Text className={styles.pagerText}>›</Text>
+        </View>
+        <View
+          className={styles.exportBtn}
+          onClick={tap(() => {
+            exportPage().catch((err: Error) => setExportInfo(`导出失败：${err.message}`));
+          })}
+        >
+          <Text className={styles.exportText}>导出 PNG</Text>
+        </View>
+      </View>
+
+      {banner ? <Text className={styles.banner}>{banner}</Text> : null}
+      {exportInfo ? <Text className={styles.exportInfo}>{exportInfo}</Text> : null}
+
+      {panelOpen ? (
+        <View className={styles.panel}>
+          <View className={styles.panelHead}>
+            <Text className={styles.panelTitle}>题目锚点（只定位，不切页）</Text>
+            <Text className={styles.panelClose} onClick={tap(() => setPanelOpen(false))}>
+              关闭
+            </Text>
+          </View>
+          <View className={styles.anchors}>
+            {paper.anchors.map((a) => (
+              <View
+                key={`${a.page}-${a.no}`}
+                className={`${styles.anchorRow} ${a.page === page.no ? styles.anchorRowOn : ''}`}
+                onClick={tap(() => {
+                  const box = anchorBox(a, paper.pages[0].w, paper.pages[0].h);
+                  goPage(a.page - 1);
+                  setHighlight(box);
+                  setPanelOpen(false);
+                  window.setTimeout(() => setHighlight(null), 2500);
+                })}
+              >
+                <Text className={styles.anchorText}>
+                  第 {a.page} 页 · 第 {a.no} 题
+                </Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      ) : null}
+    </View>
+  );
+}

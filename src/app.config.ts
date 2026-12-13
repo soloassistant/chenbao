@@ -76,7 +76,10 @@ export default defineAppConfig({
     // 图书库接入预留（2026-12-09）：路由始终注册，但不是 tabBar；「我的」页入口由
     // src/config/bookLibrary.ts 的 BOOK_LIBRARY_ENTRY_ENABLED 控制（默认 false）。
     // 数据层见 src/services/bookLibrary.ts（当前返回空数组，不迁数据）。
-    'pages/bookLibrary/index'
+    'pages/bookLibrary/index',
+    // 2026-12-13：大题「纸面作答」H5 原型（GoodNotes 式手写）。新页 + 新路由，
+    // 不改任何既有页面与路由行为；非 H5 环境只渲染说明卡（小程序 canvas 无压感）。
+    'pages/paperWrite/index'
   ],
   // 定位权限（weapp 生效，H5 忽略）：晨报天气城市自动定位 + 运动轨迹记录
   // ⚠️ 文案必须与 location.ts / sportLocation.ts 的真实行为一致（2026-10-12 合规修正）：
