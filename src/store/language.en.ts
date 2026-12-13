@@ -2668,6 +2668,7 @@ export const en: Record<LangKey, string> = {
   'paperSelf.emptyDesc': 'The question text and the official mark scheme for this paper are not on this site yet, so it cannot be self-assessed. Go back to the past-paper list and try another one.',
   'paperSelf.emptyBack': 'Back to past papers',
   'paperSelf.questionNo': 'Question {no}',
+  'paperSelf.bigQuestion': 'Question {no}',
   'paperSelf.partNo': 'Part {no} ({mark} marks)',
   'paperSelf.pointHead': '{code} ({mark} marks)',
   'paperSelf.starred': '* the official scheme allows an alternative method for this mark',

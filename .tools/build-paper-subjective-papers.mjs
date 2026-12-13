@@ -258,7 +258,7 @@ for (const src of SOURCES.papers || []) {
   }
 
   /* ───────── 英语：给分说明 + 等级描述 ───────── */
-  if (src.mode === 'manual') {
+  if (src.mode === 'manual' && !src.partLevel) {
     const ms = extractEnglishMs(msLines);
     for (const p of ms.problems) problems.push(`${src.title}：${p}`);
     const qp = extractEnglishQpItems(qpLines);
@@ -350,6 +350,97 @@ for (const src of SOURCES.papers || []) {
       questions
     });
     console.log(`${src.title}：小题 ${questions.length} 道 / 分值合计 ${total}`);
+    continue;
+  }
+
+  /* ───────── 结构题卷（partLevel）：题面用大题区域图，小问按官方答案手工给分 ─────────
+   *
+   * 形态（实测 2026-12-13）：ms 是 `Question | Answer | Marks` 表，行是**小问**
+   * （`1(a)(i)`），Answer 列就是官方标准答案；qp 的题号与题干**同行**
+   * （`1 (a) Fig. 1.1 is a photograph…`），小问标记更细（`(a)(i)`）。
+   *
+   * 所以：题面按**大题**定位并渲染整块区域图（小问级文本层抽不准，也没必要 ——
+   * 用户看图就够），每个小问只带「题号 + 官方分值 + 官方答案」，自评就是
+   * 「你这一步拿了几分」。
+   */
+  if (src.partLevel) {
+    const ems = extractEnglishMs(msLines);
+    for (const p of ems.problems) problems.push(`${src.title}：${p}`);
+    if (!ems.items.length) {
+      problems.push(`${src.title}：ms 表 0 项 ⇒ 跳过`);
+      continue;
+    }
+
+    /* 官方总分互证：ms 封面写的 Maximum Mark 必须等于登记值 */
+    const msMax = (() => {
+      for (const l of msLines) {
+        const m = /^\s*Maximum\s+Mark\s*[:\-]\s*(\d{1,4})\s*$/i.exec((l.text || '').trim());
+        if (m) return Number(m[1]);
+      }
+      return null;
+    })();
+    if (msMax === null) problems.push(`${src.title}：ms 封面读不到 Maximum Mark ⇒ 无法互证`);
+    else if (msMax !== src.maxMark) problems.push(`${src.title}：ms 封面 ${msMax} ≠ 登记 ${src.maxMark}`);
+    const partSum = ems.items.reduce((s, i) => s + (i.mark || 0), 0);
+    if (partSum !== src.maxMark) {
+      problems.push(`${src.title}：小问分值合计 ${partSum} ≠ 官方 ${src.maxMark} ⇒ 不写盘`);
+      continue;
+    }
+
+    /* 按大题分组 → 定位 → 渲染题面图 */
+    const bigNos = [...new Set(ems.items.map((i) => String(i.no).match(/^(\d{1,2})/)?.[1]).filter(Boolean))]
+      .map(Number)
+      .sort((a, b) => a - b);
+    const { blocks, problems: locProblems } = locateSubjectiveBlocks(qpLayout, bigNos, { validNos: bigNos });
+    for (const p of locProblems) problems.push(`${src.title}：${p}`);
+    if (blocks.length !== bigNos.length) {
+      problems.push(`${src.title}：题面定位 ${blocks.length}/${bigNos.length} ⇒ 不写盘`);
+      continue;
+    }
+    const imgDir = path.join(DIST, 'papers', qpCopy.key, 'img');
+    if (!DRY) renderBlocks(qpPath, blocks, imgDir, 'q');
+    const blockByNo = new Map(blocks.map((b) => [String(b.no), b]));
+
+    const questions = ems.items.map((it) => {
+      const big = String(it.no).match(/^(\d{1,2})/)?.[1] || '';
+      const b = blockByNo.get(big);
+      if (!b) problems.push(`${src.title}：小问 ${it.no} 的大题 ${big} 没有题面块`);
+      return {
+        no: it.no,
+        question: big,
+        mark: it.mark,
+        qpMark: it.mark,
+        text: '',
+        criteria: it.criteria || '',
+        bands: it.bands || [],
+        readingText: null,
+        page: b ? b.page : null,
+        image: b ? `papers/${qpCopy.key}/img/q-${big}.png` : ''
+      };
+    });
+
+    papers.push({
+      key: qpCopy.key,
+      mode: 'manual',
+      partLevel: true,
+      title: src.title,
+      subjectCode: src.subjectCode,
+      subjectName: src.subjectName,
+      level: src.level,
+      season: src.season,
+      component: src.component,
+      qpUrl: qpCopy.url,
+      msUrl: msCopy.url,
+      maxMark: src.maxMark,
+      durationMin: src.durationMin,
+      source: {
+        qp: { host: qpCopy.host, url: qpCopy.url, sha256: qpCopy.sha256, path: qpCopy.path },
+        ms: { host: msCopy.host, url: msCopy.url, sha256: msCopy.sha256, path: msCopy.path }
+      },
+      reading: null,
+      questions
+    });
+    console.log(`${src.title}：小问 ${questions.length} 道 / 大题 ${blocks.length} 块 / 分值合计 ${partSum}`);
   }
 }
 
