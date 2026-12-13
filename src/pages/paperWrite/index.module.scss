@@ -1,0 +1,628 @@
+// pages/paperWrite —— 手写卷面原型（H5，2026-12-13 按新 PRD：整页卷面即纸）。
+//
+// ⚠️ 单位：本页写的是**真 CSS px**，一律用大写 `PX` 逃过 pxtransform（见 AGENTS.md §3.3）。
+// 卷面尺寸由数据（底图像素）决定，写 inline style；这里只管外壳与工具栏。
+
+.page {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0PX);
+  padding-bottom: env(safe-area-inset-bottom, 0PX);
+  background: #eceff3;
+  color: #1b2432;
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  overflow: hidden;
+  overscroll-behavior: none;
+  // 双击缩放：只在这一页关掉（不改全局 viewport，别影响其他页的无障碍缩放）
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  // 盖住桌面端左侧全局导航（z-index:20）；窄屏没有导航，这条无副作用
+  z-index: 30;
+}
+
+.top {
+  flex: 0 0 auto;
+  height: 40PX;
+  display: flex;
+  align-items: center;
+  gap: 8PX;
+  padding: 0 12PX;
+}
+
+.title {
+  min-width: 0;
+  flex: 1 1 auto;
+  font-size: 12.5PX;
+  font-weight: 600;
+  color: #1b2432;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tag {
+  flex: 0 0 auto;
+  font-size: 11.5PX;
+  color: #4a5361;
+  font-variant-numeric: tabular-nums;
+}
+
+.zoom {
+  flex: 0 0 auto;
+  min-width: 42PX;
+  text-align: right;
+  font-size: 11PX;
+  color: #7b8494;
+  font-variant-numeric: tabular-nums;
+}
+
+.tools {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5PX;
+  padding: 0 10PX 6PX;
+  min-width: 0;
+  // 工具补齐后 9 个按钮在 390px 一行放不下：换行而不是横向滚动（滚动会把「页」藏到屏幕外）
+}
+
+.btn {
+  flex: 0 0 auto;
+  height: 32PX;
+  padding: 0 9PX;
+  border-radius: 8PX;
+  border: 1PX solid #dfe3ea;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btnOn {
+  background: #2f6df6;
+  border-color: #2f6df6;
+}
+
+.btnOn .btnText {
+  color: #ffffff;
+}
+
+.btnDanger {
+  background: #c7371a;
+  border-color: #c7371a;
+}
+
+.btnDanger .btnText {
+  color: #ffffff;
+}
+
+.btnText {
+  font-size: 12PX;
+  line-height: 1;
+  color: #2a3342;
+}
+
+.widthBox {
+  flex: 0 0 auto;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 4PX;
+}
+
+.widthLabel {
+  font-size: 11PX;
+  color: #7b8494;
+}
+
+.widthSlider {
+  width: 88PX;
+}
+
+// 卷面视口：整块可书写区就是这一块，里面没有第二个「答题框」
+.stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  background: #e4e7ec;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+// 一页卷面（尺寸 = 底图像素，由 inline style 给）；缩放/平移只加 transform
+.sheet {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  background: #ffffff;
+  box-shadow: 0 8PX 28PX rgba(24, 34, 52, 0.16);
+  will-change: transform;
+}
+
+.base {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  -webkit-user-drag: none;
+  user-select: none;
+}
+
+// ink canvas：与底图同尺寸同位置，覆盖整页
+.canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+// 锚点高亮（只做定位提示，不切页）
+.anchorHi {
+  position: absolute;
+  border: 2PX dashed #2f6df6;
+  background: rgba(47, 109, 246, 0.08);
+  pointer-events: none;
+}
+
+.foot {
+  flex: 0 0 auto;
+  height: 40PX;
+  display: flex;
+  align-items: center;
+  gap: 8PX;
+  padding: 0 10PX;
+  font-size: 10.5PX;
+  color: #7b8494;
+  font-variant-numeric: tabular-nums;
+}
+
+.pagerBtn {
+  flex: 0 0 auto;
+  width: 30PX;
+  height: 28PX;
+  border-radius: 8PX;
+  border: 1PX solid #dfe3ea;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pagerDisabled {
+  opacity: 0.38;
+}
+
+.pagerText {
+  font-size: 16PX;
+  line-height: 1;
+  color: #2a3342;
+}
+
+.footItem {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.footBad {
+  color: #c7371a;
+}
+
+.exportBtn {
+  flex: 0 0 auto;
+  margin-left: auto;
+  height: 28PX;
+  padding: 0 10PX;
+  border-radius: 8PX;
+  background: #2f6df6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.exportText {
+  font-size: 11PX;
+  line-height: 1;
+  color: #ffffff;
+}
+
+.banner,
+.exportInfo {
+  position: absolute;
+  left: 10PX;
+  right: 10PX;
+  padding: 7PX 10PX;
+  border-radius: 8PX;
+  font-size: 11PX;
+  line-height: 1.45;
+  z-index: 20;
+  // 通知条不能挡住书写
+  pointer-events: none;
+}
+
+.banner {
+  bottom: 54PX;
+  background: #fff3ec;
+  color: #8a3a14;
+  border: 1PX solid #f3d0b8;
+}
+
+.exportInfo {
+  bottom: 10PX;
+  background: #eef4ff;
+  color: #1f3f7a;
+  border: 1PX solid #c9d9f7;
+}
+
+.panel {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  padding: 18PX 12PX calc(18PX + env(safe-area-inset-bottom, 0PX));
+  background: rgba(18, 28, 42, 0.46);
+}
+
+.panelHead {
+  display: flex;
+  align-items: center;
+  margin-bottom: 10PX;
+}
+
+.panelTitle {
+  font-size: 12PX;
+  color: #ffffff;
+}
+
+.panelClose {
+  margin-left: auto;
+  padding: 4PX 9PX;
+  font-size: 11PX;
+  color: #ffffff;
+  border: 1PX solid rgba(255, 255, 255, 0.62);
+  border-radius: 6PX;
+}
+
+.anchors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8PX;
+  overflow-y: auto;
+  align-content: flex-start;
+}
+
+.anchorRow {
+  padding: 8PX 12PX;
+  border-radius: 8PX;
+  background: #ffffff;
+}
+
+.anchorRowOn {
+  box-shadow: 0 0 0 2PX #2f6df6;
+}
+
+.anchorText {
+  font-size: 12PX;
+  color: #2a3342;
+}
+
+.notice {
+  margin: 40PX 20PX;
+  padding: 16PX;
+  background: #ffffff;
+  border-radius: 12PX;
+  border: 1PX solid #e9e6de;
+  display: flex;
+  flex-direction: column;
+  gap: 8PX;
+}
+
+.noticeTitle {
+  font-size: 15PX;
+  font-weight: 600;
+  color: #1b2432;
+}
+
+.noticeBody {
+  font-size: 12.5PX;
+  line-height: 1.6;
+  color: #5b6472;
+}
+
+// ---- 多色笔 / 荧光笔 / 套索 / 缩略图（2026-12-13 GoodNotes 工具补齐） ----
+.colorDot {
+  width: 12PX;
+  height: 12PX;
+  border-radius: 50%;
+  border: 1PX solid rgba(0, 0, 0, 0.18);
+  display: inline-block;
+  margin-right: 4PX;
+}
+
+.palette {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 8PX;
+  padding: 0 10PX 6PX;
+}
+
+.swatch {
+  display: flex;
+  align-items: center;
+  gap: 5PX;
+  height: 30PX;
+  padding: 0 10PX;
+  border-radius: 8PX;
+  border: 1PX solid #dfe3ea;
+  background: #ffffff;
+}
+
+.swatchOn {
+  box-shadow: 0 0 0 2PX #2f6df6;
+}
+
+.swatchDot {
+  width: 14PX;
+  height: 14PX;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.swatchText {
+  font-size: 12PX;
+  color: #2a3342;
+}
+
+// 套索：临时框选与已选中的框（页面坐标，随卷面缩放）
+.marquee {
+  position: absolute;
+  border: 1PX dashed #2f6df6;
+  background: rgba(47, 109, 246, 0.06);
+  pointer-events: none;
+}
+
+.selection {
+  position: absolute;
+  border: 1.5PX solid #2f6df6;
+  background: rgba(47, 109, 246, 0.05);
+  pointer-events: none;
+}
+
+// 右下角缩放手柄（命中判定在 index.tsx：22 屏幕 px 换算页面 px）
+.selHandle {
+  position: absolute;
+  right: -7PX;
+  bottom: -7PX;
+  width: 14PX;
+  height: 14PX;
+  border-radius: 3PX;
+  background: #2f6df6;
+  border: 2PX solid #ffffff;
+}
+
+.selBar {
+  position: absolute;
+  right: 10PX;
+  top: 10PX;
+  display: flex;
+  align-items: center;
+  gap: 8PX;
+  padding: 6PX 10PX;
+  border-radius: 10PX;
+  background: rgba(24, 34, 52, 0.86);
+  z-index: 12;
+}
+
+.selText {
+  font-size: 11PX;
+  color: #ffffff;
+}
+
+.selBtn {
+  font-size: 11PX;
+  color: #ffffff;
+  padding: 3PX 8PX;
+  border-radius: 6PX;
+  border: 1PX solid rgba(255, 255, 255, 0.55);
+}
+
+// 面板页签 + 缩略图
+.tab {
+  padding: 4PX 10PX;
+  border-radius: 6PX;
+  border: 1PX solid rgba(255, 255, 255, 0.5);
+  margin-right: 6PX;
+}
+
+.tabOn {
+  background: #ffffff;
+}
+
+.tabOn .tabText {
+  color: #1b2432;
+}
+
+.tabText {
+  font-size: 11PX;
+  color: #ffffff;
+}
+
+.thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8PX;
+  overflow-y: auto;
+  align-content: flex-start;
+}
+
+.thumbCell {
+  width: 74PX;
+  padding: 4PX;
+  border-radius: 8PX;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2PX;
+}
+
+.thumbOn {
+  box-shadow: 0 0 0 2PX #2f6df6;
+}
+
+.thumbImg {
+  width: 66PX;
+  height: 93PX;
+  object-fit: cover;
+  border: 1PX solid #e2ded3;
+  border-radius: 4PX;
+  display: block;
+}
+
+.thumbText {
+  font-size: 9.5PX;
+  color: #5b6472;
+}
+// 自评面板（默认收起）：放在卷面**下方的正常流**里，卷面靠 ResizeObserver 重新适配 ⇒ 不遮卷面。
+.self {
+  flex: 0 0 auto;
+  max-height: 46vh;
+  overflow-y: auto;
+  margin: 6PX 10PX 0;
+  padding: 10PX 12PX;
+  border-radius: 12PX;
+  background: #ffffff;
+  border: 1PX solid #dbe2ec;
+  box-shadow: 0 6PX 18px rgba(27, 36, 50, 0.12);
+}
+
+.selfHead {
+  display: flex;
+  align-items: center;
+  gap: 8PX;
+  margin-bottom: 6PX;
+}
+
+.selfTitle {
+  flex: 1 1 auto;
+  font-size: 12.5PX;
+  font-weight: 600;
+  color: #1b2432;
+}
+
+.selfTag {
+  flex: 0 0 auto;
+  font-size: 11PX;
+  color: #7b8494;
+}
+
+.selfClose {
+  flex: 0 0 auto;
+  padding: 3PX 9PX;
+  font-size: 11PX;
+  color: #2f6df6;
+  border: 1PX solid #c9d9f7;
+  border-radius: 6PX;
+}
+
+.selfRow {
+  display: flex;
+  align-items: center;
+  gap: 8PX;
+  min-height: 26PX;
+}
+
+.selfLabel {
+  flex: 0 0 46PX;
+  font-size: 11.5PX;
+  color: #7b8494;
+}
+
+.selfValue {
+  flex: 1 1 auto;
+  font-size: 11.5PX;
+  color: #1b2432;
+}
+
+.selfHint {
+  flex: 0 0 auto;
+  font-size: 11PX;
+  color: #7b8494;
+}
+
+.selfWarn {
+  flex: 1 1 auto;
+  font-size: 11PX;
+  line-height: 1.4;
+  color: #b26b00;
+}
+
+.selfInput {
+  flex: 0 0 68PX;
+  box-sizing: border-box;
+  width: 68PX;
+  height: 26PX;
+  padding: 0 6PX;
+  font-size: 12PX;
+  text-align: center;
+  color: #1b2432;
+  background: #f7f9fc;
+  border: 1PX solid #dbe2ec;
+  border-radius: 6PX;
+}
+
+.selfPoints {
+  display: flex;
+  flex-direction: column;
+  gap: 6PX;
+  margin: 4PX 0 6PX;
+}
+
+.selfPoint {
+  display: flex;
+  align-items: flex-start;
+  gap: 8PX;
+  padding: 6PX 8PX;
+  border-radius: 8PX;
+  background: #f7f9fc;
+  border: 1PX solid #e4e9f1;
+}
+
+.selfPointOn {
+  background: #eaf1ff;
+  border-color: #c9d9f7;
+}
+
+.selfPointCode {
+  flex: 0 0 32PX;
+  font-size: 11PX;
+  font-weight: 600;
+  color: #2f6df6;
+}
+
+.selfPointText {
+  flex: 1 1 auto;
+  font-size: 11PX;
+  color: #1b2432;
+}
+
+.selfPointMark {
+  flex: 0 0 auto;
+  font-size: 11PX;
+  color: #7b8494;
+}
