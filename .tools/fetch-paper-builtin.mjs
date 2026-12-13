@@ -43,6 +43,13 @@ const DRY_RUN = !!arg('dry-run');
 const FORCE = !!arg('force');
 /** 首次登记：把**实测**的 sha256 与字节数写回登记（官方原件的哈希此前只测过状态码与文件头） */
 const RECORD = !!arg('record');
+/**
+ * `--allow-missing`：**只给构建路径用**（与 fetch-paper-assets 同一口径）。
+ * 只降级网络层缺口（fetch failed / 传输中断），HTTP 非 2xx、不是 PDF、哈希或字节数不符照样红。
+ */
+const ALLOW_MISSING = !!arg('allow-missing');
+const FETCH_TIMEOUT_MS = Number(arg('timeout', 15000)) || 15000;
+const BREAK_AFTER = 5;
 
 const REG_FILE = path.join(ROOT, 'src', 'data', 'paperBuiltin.json');
 const registry = JSON.parse(fs.readFileSync(REG_FILE, 'utf8').replace(/^\uFEFF/, ''));
@@ -123,7 +130,10 @@ let skipped = 0;
 const failed = [];
 const assets = {};
 
-for (const it of plan) {
+let netStreak = 0;
+let abortedAt = -1;
+for (let pi = 0; pi < plan.length; pi += 1) {
+  const it = plan[pi];
   const dest = path.join(OUT_DIR, it.path.replace(/\//g, path.sep));
   if (!FORCE && fs.existsSync(dest)) {
     const got = crypto.createHash('sha256').update(fs.readFileSync(dest)).digest('hex');
@@ -139,7 +149,7 @@ for (const it of plan) {
   let lastError = '';
   for (let attempt = 1; attempt <= 3; attempt += 1) {
     try {
-      res = await fetch(it.url, { headers: { 'User-Agent': UA }, redirect: 'follow' });
+      res = await fetch(it.url, { headers: { 'User-Agent': UA }, redirect: 'follow', signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
       if (res.ok) break;
       lastError = `HTTP ${res.status}`;
       res = null;
@@ -154,9 +164,22 @@ for (const it of plan) {
   }
   if (!res) {
     failed.push(`${it.key}: 网络失败 ${lastError}`);
+    netStreak += 1;
+    if (ALLOW_MISSING && netStreak >= BREAK_AFTER) {
+      abortedAt = pi;
+      console.warn(`· 连续 ${netStreak} 份网络失败 ⇒ 判定源站整体不可达，停止继续扫（构建路径 --allow-missing）`);
+      break;
+    }
     continue;
   }
-  const buf = Buffer.from(await res.arrayBuffer());
+  netStreak = 0;
+  let buf;
+  try {
+    buf = Buffer.from(await res.arrayBuffer());
+  } catch (e) {
+    failed.push(`${it.key}: 网络失败（传输中断）${String(e.message || e)}`);
+    continue;
+  }
   if (buf.subarray(0, 5).toString('latin1') !== '%PDF-') {
     failed.push(`${it.key}: 不是 PDF（头 ${buf.subarray(0, 8).toString('latin1')}）`);
     continue;
@@ -202,7 +225,28 @@ fs.writeFileSync(
   'utf8'
 );
 
+if (abortedAt >= 0) {
+  for (const it of plan.slice(abortedAt + 1)) failed.push(`${it.key}: 网络失败（源站不可达，提前中止未尝试）`);
+}
+
 releaseLock();
 console.log(`\nPASS ${ok} / FAIL ${failed.length}（跳过 ${skipped}，plan ${plan.length}）`);
 for (const f of failed) console.log(`  ✗ ${f}`);
+
+const netFailed = failed.filter((f) => f.includes('网络失败')).length;
+const dataFailed = failed.length - netFailed;
+if (failed.length) {
+  fs.writeFileSync(
+    path.join(OUT_DIR, 'papers', 'builtin-missing.json'),
+    JSON.stringify({ version: 1, runId, generatedAt: new Date().toISOString(), ok, skipped, plan: plan.length, network: netFailed, data: dataFailed, failed }, null, 2) + '\n',
+    'utf8'
+  );
+}
+if (failed.length && ALLOW_MISSING && dataFailed === 0) {
+  console.warn(
+    `\n⚠ 缺件降级（--allow-missing）：${netFailed} 份内置卷因网络未取到，构建继续 —— 产物**不完整**，` +
+      `清单见 ${path.join(OUT_DIR, 'papers', 'builtin-missing.json')}；发布前必须重跑本步取齐。`
+  );
+  process.exit(0);
+}
 process.exit(failed.length === 0 ? 0 : 1);
