@@ -35,6 +35,7 @@ import { extractEnglishMs, markFromToken, isMarkCode } from './lib/en-ms-items.m
 import { extractEnglishQpItems } from './lib/en-qp-items.mjs';
 import { cleanPdfText, splitCriteria } from './lib/paper-text.mjs';
 import {
+  isBulletWord,
   awardCodeFromToken,
   awardInlineCodes,
   awardCandidates,
@@ -635,6 +636,11 @@ function unitOf(lines, no, qpMark) {
 {
   /* ⑥ 分档措辞 ⇒ 官方没给逐点分值 ⇒ 整题一个点 */
   ok('B7 分档措辞被认出来', hasBandedWording([{ text: '3 marks if all four letters are correct' }]) === true);
+  /* ⚠️ 这一条必须只有「N marks if」一种写法能命中 —— 否则那条正则被删掉也照样绿 */
+  ok(
+    'B7 分档措辞：`2 marks if three letters are correct` 也算（不靠 all/any 兜底）',
+    hasBandedWording([{ text: '2 marks if three letters are correct' }]) === true
+  );
   ok('B7 普通措辞不算分档', hasBandedWording([{ text: 'carbon dioxide ;' }]) === false);
   const u = unitOf(
     [
@@ -689,6 +695,18 @@ function unitOf(lines, no, qpMark) {
   ok('B7 英语 each idea ⇒ 清单型（封顶 2）', eachIdea.kind === 'list' && eachIdea.points.length === 3, JSON.stringify(eachIdea));
   ok('B7 英语 each idea ⇒ 封顶 2 分', awardUnitMax({ points: eachIdea.points, groups: eachIdea.groups, cap: 2 }) === 2);
 
+  /* ⚠️ 「上限 N」这条规则只有在**要点数不足**时才与兜底分支分得开 ⇒ 必须单独守一次 */
+  const eachIdeaShort = englishAwardPoints({
+    mark: 2,
+    criteria: 'Award 1 mark for each idea, up to a maximum of 2.',
+    bulletGroups: ['idea one']
+  });
+  ok(
+    'B7 英语 each idea：要点不够时按「上限 N」这条规则判（不是走兜底）',
+    eachIdeaShort.kind === 'single' && eachIdeaShort.reason.indexOf('每个要点 1 分') >= 0,
+    JSON.stringify(eachIdeaShort.reason)
+  );
+
   const strands = englishAwardPoints({
     mark: 2,
     criteria: 'Award 2 marks for full explanation (both strands). Award 1 mark for partial explanation.',
@@ -708,7 +726,74 @@ function unitOf(lines, no, qpMark) {
     criteria: 'Up to 10 marks are available for the content of your answer and up to 5 marks for the quality of your writing.',
     bulletGroups: []
   });
-  ok('B7 英语 分档/开放题 ⇒ 整题一个点', banded.kind === 'single' && banded.points[0].mark === 15, JSON.stringify(banded));
+  ok(
+    'B7 英语 分档/开放题 ⇒ 整题一个点',
+    banded.kind === 'single' && banded.points[0].mark === 15,
+    JSON.stringify(banded)
+  );
+}
+
+{
+  /* ⑪ 项目符号：符号字体的字形落在**私用区**（实测 U+F0B7），
+   *   文本层里看着像一个空词 ⇒ 必须靠码位判定，不能靠「文本为空」。 */
+  ok('B7 项目符号词被判出来（私用区码位 U+F0B7）', isBulletWord({ text: '\uF0B7' }) === true);
+  ok('B7 普通词不算项目符号', isBulletWord({ text: 'bamboo' }) === false);
+
+  /* 走**真实消费者**（ms 表的 Answer 列）：行首是项目符号 ⇒ 那一行是一个要点 */
+  const bulletLines = [
+    AW_HEADER,
+    line([
+      { text: '1(a)', x0: 45, x1: 92 },
+      { text: '\uF0B7', x0: 104, x1: 109 },
+      { text: 'bamboo', x0: 125.2, x1: 164.9 },
+      { text: '1', x0: 544, x1: 552 }
+    ])
+  ];
+  const parsedBullet = parseAwardUnits(bulletLines);
+  ok(
+    'B7 项目符号行被标成要点（Answer 列首词是私用区字形）',
+    parsedBullet.units[0]?.rows[0]?.bullet === true,
+    JSON.stringify(parsedBullet.units[0]?.rows)
+  );
+
+  /* 英语 ms 的要领分组也依赖它 ⇒ 再守一次真实入口 */
+  const enBulletLines = [
+    line([
+      { text: 'Question', x0: 45, x1: 92.6 },
+      { text: 'Answer', x0: 282.7, x1: 322.4 },
+      { text: 'Marks', x0: 515.5, x1: 547.3 }
+    ]),
+    line([
+      { text: '1(a)', x0: 45, x1: 92 },
+      { text: 'Award', x0: 104, x1: 135 },
+      { text: '1', x0: 138, x1: 144 },
+      { text: 'mark', x0: 147, x1: 171 },
+      { text: 'for', x0: 174, x1: 187 },
+      { text: 'each', x0: 190, x1: 208 },
+      { text: 'idea,', x0: 211, x1: 240 },
+      { text: 'up', x0: 243, x1: 258 },
+      { text: 'to', x0: 261, x1: 274 },
+      { text: 'a', x0: 277, x1: 285 },
+      { text: 'maximum', x0: 288, x1: 340 },
+      { text: 'of', x0: 343, x1: 355 },
+      { text: '2.', x0: 358, x1: 370 },
+      { text: '2', x0: 544, x1: 552 }
+    ]),
+    line([
+      { text: '\uF0B7', x0: 104, x1: 109 },
+      { text: 'bamboo', x0: 125.2, x1: 164.9 }
+    ]),
+    line([
+      { text: '\uF0B7', x0: 104, x1: 109 },
+      { text: 'dog', x0: 125.2, x1: 143.6 }
+    ])
+  ];
+  const enBullet = extractEnglishMs(enBulletLines, { officialTotal: 2 });
+  ok(
+    'B7 英语 ms：项目符号要点被分成 2 组（分组丢了 ⇒ 要素/清单判据全歪）',
+    (enBullet.items[0]?.groups || []).length === 2,
+    JSON.stringify((enBullet.items[0]?.groups || []).map((g) => g.text))
+  );
 }
 
 {
