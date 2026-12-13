@@ -23,20 +23,22 @@
   z-index: 30;
 }
 
+// 一行标题（标题 + 页码 + 缩放）：只占 26PX，把高度留给卷面
 .top {
   flex: 0 0 auto;
-  height: 40PX;
+  height: 26PX;
   display: flex;
   align-items: center;
   gap: 8PX;
-  padding: 0 12PX;
+  padding: 0 10PX;
 }
 
 .title {
   min-width: 0;
   flex: 1 1 auto;
-  font-size: 12.5PX;
+  font-size: 11.5PX;
   font-weight: 600;
+  line-height: 1;
   color: #1b2432;
   white-space: nowrap;
   overflow: hidden;
@@ -45,41 +47,47 @@
 
 .tag {
   flex: 0 0 auto;
-  font-size: 11.5PX;
+  font-size: 11PX;
+  line-height: 1;
   color: #4a5361;
   font-variant-numeric: tabular-nums;
 }
 
 .zoom {
   flex: 0 0 auto;
-  min-width: 42PX;
+  min-width: 34PX;
   text-align: right;
-  font-size: 11PX;
+  font-size: 10.5PX;
+  line-height: 1;
   color: #7b8494;
   font-variant-numeric: tabular-nums;
 }
 
+// 主工具栏：固定 7 个主操作，一行（不换行、不横向滚动）；390 宽：7×44 + 6×6 间隙 = 344 ≤ 374
+// 左对齐（与标题同一列），宽屏不会飘在卷面中间
 .tools {
   flex: 0 0 auto;
+  height: 48PX;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 5PX;
-  padding: 0 10PX 6PX;
+  justify-content: flex-start;
+  gap: 6PX;
+  padding: 2PX 10PX;
   min-width: 0;
-  // 工具补齐后 9 个按钮在 390px 一行放不下：换行而不是横向滚动（滚动会把「页」藏到屏幕外）
 }
 
 .btn {
   flex: 0 0 auto;
-  height: 32PX;
-  padding: 0 9PX;
-  border-radius: 8PX;
+  width: 44PX;
+  height: 44PX;
+  border-radius: 10PX;
   border: 1PX solid #dfe3ea;
   background: #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;
+  box-sizing: border-box;
 }
 
 .btnOn {
@@ -89,6 +97,11 @@
 
 .btnOn .btnText {
   color: #ffffff;
+}
+
+// 撤销 / 重做在没有历史时只做视觉降级（点下去仍是安全的空操作）
+.btnOff {
+  opacity: 0.42;
 }
 
 .btnDanger {
@@ -101,26 +114,19 @@
 }
 
 .btnText {
-  font-size: 12PX;
+  font-size: 11.5PX;
   line-height: 1;
   color: #2a3342;
 }
 
-.widthBox {
+.colorDot {
+  width: 7PX;
+  height: 7PX;
+  border-radius: 50%;
+  border: 1PX solid rgba(0, 0, 0, 0.18);
+  display: inline-block;
+  margin-right: 3PX;
   flex: 0 0 auto;
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 4PX;
-}
-
-.widthLabel {
-  font-size: 11PX;
-  color: #7b8494;
-}
-
-.widthSlider {
-  width: 88PX;
 }
 
 // 卷面视口：整块可书写区就是这一块，里面没有第二个「答题框」
@@ -179,65 +185,127 @@
   pointer-events: none;
 }
 
+// 底部状态：一行 —— 笔数/点数、存储量、保存态、自评、导出
 .foot {
   flex: 0 0 auto;
-  height: 40PX;
+  height: 44PX;
   display: flex;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 8PX;
-  padding: 0 10PX;
+  gap: 6PX;
+  padding: 0 8PX;
   font-size: 10.5PX;
   color: #7b8494;
   font-variant-numeric: tabular-nums;
-}
-
-.pagerBtn {
-  flex: 0 0 auto;
-  width: 30PX;
-  height: 28PX;
-  border-radius: 8PX;
-  border: 1PX solid #dfe3ea;
-  background: #ffffff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.pagerDisabled {
-  opacity: 0.38;
-}
-
-.pagerText {
-  font-size: 16PX;
-  line-height: 1;
-  color: #2a3342;
+  overflow: hidden;
 }
 
 .footItem {
   flex: 0 0 auto;
   white-space: nowrap;
+  line-height: 1;
+}
+
+// 存储量：11.2KB/800.0KB 这类长串按次要信息处理（更小、更淡），不抢笔数
+.footBytes {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  line-height: 1;
+  font-size: 9.5PX;
+  color: #98a1af;
 }
 
 .footBad {
   color: #c7371a;
 }
 
-.exportBtn {
+// 自评入口：底部常驻胶囊，一眼可见、一次点击打开当前题
+.selfEntry {
   flex: 0 0 auto;
   margin-left: auto;
-  height: 28PX;
-  padding: 0 10PX;
-  border-radius: 8PX;
+  height: 44PX;
+  min-width: 56PX;
+  padding: 0 12PX;
+  border-radius: 12PX;
   background: #2f6df6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.selfEntryOn {
+  background: #1b2432;
+}
+
+.selfEntryText {
+  font-size: 12.5PX;
+  font-weight: 600;
+  line-height: 1;
+  color: #ffffff;
+}
+
+.footBtn {
+  flex: 0 0 auto;
+  height: 44PX;
+  padding: 0 12PX;
+  border-radius: 12PX;
+  border: 1PX solid #dfe3ea;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.footBtnText {
+  font-size: 12PX;
+  line-height: 1;
+  color: #2a3342;
+}
+
+// 翻页：贴卷面下沿的浮层（top 由 applyTransform 跟着卷面算），不再单独占一行
+.pager {
+  position: absolute;
+  left: 50%;
+  top: 6PX;
+  transform: translateX(-50%);
+  height: 44PX;
+  padding: 0 2PX;
+  display: flex;
+  align-items: center;
+  border-radius: 14PX;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1PX solid #dfe3ea;
+  box-shadow: 0 4PX 14PX rgba(24, 34, 52, 0.14);
+  box-sizing: border-box;
+}
+
+.pageBtn {
+  width: 44PX;
+  height: 44PX;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.exportText {
+.pageOff {
+  opacity: 0.3;
+}
+
+.pageArrow {
+  font-size: 20PX;
+  line-height: 1;
+  color: #2a3342;
+}
+
+.pageNum {
+  min-width: 36PX;
+  text-align: center;
   font-size: 11PX;
   line-height: 1;
-  color: #ffffff;
+  color: #4a5361;
+  font-variant-numeric: tabular-nums;
 }
 
 .banner,
@@ -255,14 +323,14 @@
 }
 
 .banner {
-  bottom: 54PX;
+  bottom: 58PX;
   background: #fff3ec;
   color: #8a3a14;
   border: 1PX solid #f3d0b8;
 }
 
 .exportInfo {
-  bottom: 10PX;
+  top: 8PX;
   background: #eef4ff;
   color: #1f3f7a;
   border: 1PX solid #c9d9f7;
@@ -345,31 +413,18 @@
 }
 
 // ---- 多色笔 / 荧光笔 / 套索 / 缩略图（2026-12-13 GoodNotes 工具补齐） ----
-.colorDot {
-  width: 12PX;
-  height: 12PX;
-  border-radius: 50%;
-  border: 1PX solid rgba(0, 0, 0, 0.18);
-  display: inline-block;
-  margin-right: 4PX;
-}
 
-.palette {
-  flex: 0 0 auto;
-  display: flex;
-  gap: 8PX;
-  padding: 0 10PX 6PX;
-}
-
+// 色板（在「更多」抽屉里）：44PX 高，够手指点
 .swatch {
   display: flex;
   align-items: center;
   gap: 5PX;
-  height: 30PX;
-  padding: 0 10PX;
-  border-radius: 8PX;
+  height: 44PX;
+  padding: 0 12PX;
+  border-radius: 10PX;
   border: 1PX solid #dfe3ea;
   background: #ffffff;
+  box-sizing: border-box;
 }
 
 .swatchOn {
@@ -498,12 +553,12 @@
   font-size: 9.5PX;
   color: #5b6472;
 }
-// 自评面板（默认收起）：放在卷面**下方的正常流**里，卷面靠 ResizeObserver 重新适配 ⇒ 不遮卷面。
+// 自评面板（默认收起）：放在卷面视口与底部状态条之间的正常流里 ⇒ 不盖住当前题。
 .self {
   flex: 0 0 auto;
-  max-height: 46vh;
+  max-height: 38vh;
   overflow-y: auto;
-  margin: 6PX 10PX 0;
+  margin: 4PX 8PX 0;
   padding: 10PX 12PX;
   border-radius: 12PX;
   background: #ffffff;
@@ -625,4 +680,100 @@
   flex: 0 0 auto;
   font-size: 11PX;
   color: #7b8494;
+}
+
+/* ---------------- 「更多」抽屉 ---------------- */
+// 浮在底部状态条上方：不参与 flex 布局 ⇒ 开关抽屉不会让卷面重新适配、不会跳
+.more {
+  position: absolute;
+  left: 8PX;
+  right: 8PX;
+  bottom: calc(50PX + env(safe-area-inset-bottom, 0PX));
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 8PX;
+  padding: 10PX 12PX 12PX;
+  border-radius: 14PX;
+  background: #ffffff;
+  border: 1PX solid #dbe2ec;
+  box-shadow: 0 10PX 28PX rgba(24, 34, 52, 0.22);
+  box-sizing: border-box;
+}
+
+.moreHead {
+  display: flex;
+  align-items: center;
+  gap: 8PX;
+}
+
+.moreTitle {
+  flex: 1 1 auto;
+  font-size: 12PX;
+  font-weight: 600;
+  line-height: 1;
+  color: #1b2432;
+}
+
+.moreClose {
+  flex: 0 0 auto;
+  padding: 8PX 10PX;
+  margin: -4PX -2PX -4PX 0;
+  font-size: 11.5PX;
+  line-height: 1;
+  color: #2f6df6;
+  border: 1PX solid #c9d9f7;
+  border-radius: 8PX;
+}
+
+.moreRow {
+  display: flex;
+  align-items: center;
+  gap: 8PX;
+}
+
+.moreLabel {
+  flex: 0 0 30PX;
+  font-size: 11PX;
+  color: #7b8494;
+}
+
+.moreSlider {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.moreGrid {
+  display: flex;
+  gap: 8PX;
+}
+
+.moreBtn {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 44PX;
+  padding: 0 4PX;
+  border-radius: 10PX;
+  border: 1PX solid #dfe3ea;
+  background: #f7f9fc;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.moreBtnDanger {
+  background: #c7371a;
+  border-color: #c7371a;
+}
+
+.moreBtnDanger .moreBtnText {
+  color: #ffffff;
+}
+
+.moreBtnText {
+  font-size: 11.5PX;
+  line-height: 1;
+  color: #2a3342;
+  text-align: center;
 }

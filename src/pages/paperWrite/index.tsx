@@ -213,7 +213,7 @@ function PaperSheet() {
   const [panelOpen, setPanelOpen] = useState(false);
   const [panelTab, setPanelTab] = useState<'thumbs' | 'anchors'>('thumbs');
   const [inkColor, setInkColorState] = useState<string>('#1b2432');
-  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [selectionBox, setSelectionBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const [selectionCount, setSelectionCount] = useState(0);
   const [marquee, setMarquee] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
@@ -421,6 +421,13 @@ function PaperSheet() {
     if (!sheet) return;
     const v = viewRef.current;
     sheet.style.transform = `translate(${v.tx}px, ${v.ty}px) scale(${v.scale})`;
+    // 翻页浮层贴着卷面下沿（跟着平移/缩放走）；卷面比视口高时贴到视口底部，永远不跑到视口外
+    const pager = document.getElementById('paper-pager');
+    if (pager) {
+      const paperBottom = v.ty + pageRect().h * v.scale;
+      const top = Math.min(stageSizeRef.current.h - 52, Math.max(4, paperBottom + 6));
+      pager.style.top = `${Math.round(top)}px`;
+    }
     setZoomLabel(`${Math.round((v.scale / (v.fit || 1)) * 100)}%`);
   };
 
@@ -433,7 +440,8 @@ function PaperSheet() {
     let ty = v.ty;
     if (pw <= sw) tx = (sw - pw) / 2;
     else tx = Math.min(0, Math.max(sw - pw, tx));
-    if (ph <= sh) ty = (sh - ph) / 2;
+    // 竖排放不下时才允许上下平移；放得下就贴顶，不把卷面浮在视口中段（卷面优先）
+    if (ph <= sh) ty = 0;
     else ty = Math.min(0, Math.max(sh - ph, ty));
     return { ...v, tx, ty };
   };
@@ -460,6 +468,27 @@ function PaperSheet() {
       tx: cx - (cx - v.tx) * k,
       ty: cy - (cy - v.ty) * k
     });
+    applyTransform();
+  };
+
+  /**
+   * 把某个题目锚点挪进视口：自评面板展开会压缩卷面视口，
+   * 当前题在页面下半部分时会被裁到视口外 —— 这里把它平移回来（只动 ty，不改缩放）。
+   */
+  const panToBox = (anchor: PaperAnchor) => {
+    const base = pageRect();
+    const box = anchorBox(anchor, base.w, base.h);
+    const { w: sw, h: sh } = stageSizeRef.current;
+    if (!sw || !sh) return;
+    const v = viewRef.current;
+    const margin = 10;
+    const top = box.y * v.scale + v.ty;
+    const bottom = top + box.h * v.scale;
+    let ty = v.ty;
+    if (bottom > sh - margin) ty -= Math.min(bottom - (sh - margin), Math.max(0, top - margin));
+    if (top + (ty - v.ty) < margin) ty = margin - top;
+    if (ty === v.ty) return;
+    viewRef.current = clampView({ ...v, ty });
     applyTransform();
   };
 
@@ -628,7 +657,44 @@ function PaperSheet() {
     setHighlight(box);
     window.setTimeout(() => setHighlight(null), 2500);
     openSelf(a.no, true);
+    // 面板展开后视口变矮 ⇒ 再挪一次（此时 ResizeObserver 的 fit 已跑过）
+    window.setTimeout(() => panToBox(a), 180);
     return true;
+  };
+
+  /**
+   * 底部「自评」胶囊：一次点击打开当前这道题的自评面板。
+   * 题 = 当前页里离视口中心最近的那个锚点（用户正在看/正在写的那道）；
+   * 本页没有锚点就如实说，不打开一个别的页的面板。
+   */
+  const selfEntry = () => {
+    if (selfOpenRef.current) {
+      openSelf(selfNoRef.current, false);
+      return;
+    }
+    const pageNo = pageNoRef.current;
+    const onPage = paper.anchors
+      .map((a, idx) => ({ a, idx }))
+      .filter((it) => it.a.page === pageNo);
+    if (!onPage.length) {
+      setBanner('本页没有题目锚点，翻到有题的页再自评');
+      return;
+    }
+    const base = pageRect();
+    const v = viewRef.current;
+    const { w: sw, h: sh } = stageSizeRef.current;
+    const cx = ((sw / 2 - v.tx) / v.scale / base.w) * INK_UNIT;
+    const cy = ((sh / 2 - v.ty) / v.scale / base.h) * INK_UNIT;
+    let best = onPage[0].idx;
+    let bestD = Infinity;
+    for (const it of onPage) {
+      const d = Math.hypot(it.a.x + it.a.w / 2 - cx, it.a.y + it.a.h / 2 - cy);
+      if (d < bestD) {
+        bestD = d;
+        best = it.idx;
+      }
+    }
+    openAnchor(best);
   };
 
   /* ---------------- 笔 / 橡皮 ---------------- */
@@ -1003,6 +1069,9 @@ function PaperSheet() {
 
     const onDown = (e: PointerEvent) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
+      // 卷面上浮着的控件（翻页、选中操作条、更多抽屉）不吃笔：否则点按钮会顺手落一个墨点
+      const target = e.target as Element | null;
+      if (target && typeof target.closest === 'function' && target.closest('[data-ui="1"]')) return;
       if (e.pointerType === 'touch' && palmGuard()) {
         palmBlockedRef.current += 1;
         return;
@@ -1244,7 +1313,7 @@ function PaperSheet() {
       if (e.key === 'Escape') {
         setPanelOpen(false);
         setConfirmClear(false);
-        setPaletteOpen(false);
+        setMoreOpen(false);
         setSelection(null);
       }
       if ((e.key === 'Delete' || e.key === 'Backspace') && selRef.current) {
@@ -1362,6 +1431,9 @@ function PaperSheet() {
 
   const doc = loadDoc(page.no);
   const bytes = pageBytes(doc);
+  const hist = histRef.current[page.no];
+  const undoDepth = hist ? hist.undo.length : 0;
+  const redoDepth = hist ? hist.redo.length : 0;
   const savedLabel =
     saved === 'saved'
       ? '已存本机'
@@ -1393,110 +1465,68 @@ function PaperSheet() {
 
   return (
     <View className={styles.page} id="paper-write-root">
+      {/* 一行标题：标题 + 页码 + 缩放（不再单独占一行大按钮） */}
       <View className={styles.top}>
         <Text className={styles.title}>{paper.title}</Text>
-        <Text className={styles.tag}>
-          {pageIdx + 1}/{pageCount} 页
+        <Text className={styles.tag} id="paper-page-tag">
+          {pageIdx + 1}/{pageCount}
         </Text>
         <Text className={styles.zoom}>{zoomLabel}</Text>
       </View>
 
-      <View className={styles.tools}>
-        <View className={`${styles.btn} ${tool === 'pen' ? styles.btnOn : ''}`} onClick={tap(() => setTool('pen'))}>
+      {/* 主工具栏：固定 7 个主操作，一行放下（390 宽也不换行、不横向滚动），其余进「更多」 */}
+      <View className={styles.tools} id="paper-toolbar">
+        <View
+          className={`${styles.btn} ${tool === 'pen' ? styles.btnOn : ''}`}
+          id="tool-pen"
+          onClick={tap(() => setTool('pen'))}
+        >
+          <Text className={styles.colorDot} style={{ background: inkColor }} />
           <Text className={styles.btnText}>笔</Text>
         </View>
         <View
           className={`${styles.btn} ${tool === 'highlighter' ? styles.btnOn : ''}`}
+          id="tool-highlighter"
           onClick={tap(() => setTool('highlighter'))}
         >
           <Text className={styles.btnText}>高亮</Text>
         </View>
         <View
           className={`${styles.btn} ${tool === 'lasso' ? styles.btnOn : ''}`}
+          id="tool-lasso"
           onClick={tap(() => setTool('lasso'))}
         >
           <Text className={styles.btnText}>套索</Text>
         </View>
         <View
           className={`${styles.btn} ${tool === 'eraser' ? styles.btnOn : ''}`}
+          id="tool-eraser"
           onClick={tap(() => setTool('eraser'))}
         >
           <Text className={styles.btnText}>橡皮</Text>
         </View>
-        <View className={styles.btn} onClick={tap(() => undo())}>
+        <View
+          className={`${styles.btn} ${undoDepth ? '' : styles.btnOff}`}
+          id="tool-undo"
+          onClick={tap(() => undo())}
+        >
           <Text className={styles.btnText}>撤销</Text>
         </View>
-        <View className={styles.btn} onClick={tap(() => redo())}>
+        <View
+          className={`${styles.btn} ${redoDepth ? '' : styles.btnOff}`}
+          id="tool-redo"
+          onClick={tap(() => redo())}
+        >
           <Text className={styles.btnText}>重做</Text>
         </View>
         <View
-          className={`${styles.btn} ${confirmClear ? styles.btnDanger : ''}`}
-          onClick={tap(() => {
-            if (!confirmClear) {
-              setConfirmClear(true);
-              return;
-            }
-            clearPage();
-            setConfirmClear(false);
-          })}
+          className={`${styles.btn} ${moreOpen ? styles.btnOn : ''}`}
+          id="tool-more"
+          onClick={tap(() => setMoreOpen((v) => !v))}
         >
-          <Text className={styles.btnText}>{confirmClear ? '确认清空' : '清空'}</Text>
-        </View>
-        <View
-          className={`${styles.btn} ${paletteOpen ? styles.btnOn : ''}`}
-          onClick={tap(() => setPaletteOpen((v) => !v))}
-        >
-          <Text className={styles.colorDot} style={{ background: inkColor }} />
-          <Text className={styles.btnText}>色</Text>
-        </View>
-        <View
-          className={styles.btn}
-          onClick={tap(() => {
-            setSelection(null);
-            setPanelTab('thumbs');
-            setPanelOpen(true);
-          })}
-        >
-          <Text className={styles.btnText}>页</Text>
-        </View>
-        <View className={styles.widthBox}>
-          <Text className={styles.widthLabel}>粗细</Text>
-          <Slider
-            className={styles.widthSlider}
-            min={1}
-            max={8}
-            step={0.2}
-            value={penWidth}
-            activeColor="#2f6df6"
-            backgroundColor="#dfe3ea"
-            blockSize={16}
-            onChange={(e) => {
-              if (palmGuard()) return;
-              setPenWidth(Number(e.detail.value) || 2.2);
-            }}
-          />
+          <Text className={styles.btnText}>更多</Text>
         </View>
       </View>
-
-      {paletteOpen ? (
-        <View className={styles.palette}>
-          {PEN_COLORS.map((c) => (
-            <View
-              key={c.id}
-              className={`${styles.swatch} ${inkColor === c.value ? styles.swatchOn : ''}`}
-              onClick={tap(() => {
-                inkColorRef.current = c.value;
-                setInkColorState(c.value);
-                setTool('pen');
-                setPaletteOpen(false);
-              })}
-            >
-              <Text className={styles.swatchDot} style={{ background: c.value }} />
-              <Text className={styles.swatchText}>{c.name}</Text>
-            </View>
-          ))}
-        </View>
-      ) : null}
 
       <div className={styles.stage} id="paper-stage">
         <div className={styles.sheet} id="paper-sheet" style={{ width: `${page.w}px`, height: `${page.h}px` }}>
@@ -1537,44 +1567,35 @@ function PaperSheet() {
           ) : null}
         </div>
         {selectionCount > 0 ? (
-          <View className={styles.selBar}>
+          <View className={styles.selBar} data-ui="1">
             <Text className={styles.selText}>选中 {selectionCount} 笔</Text>
             <Text className={styles.selBtn} onClick={tap(() => deleteSelection())}>删除</Text>
             <Text className={styles.selBtn} onClick={tap(() => setSelection(null))}>取消</Text>
           </View>
         ) : null}
+        {/* 翻页回到卷面下沿：浮在卷面外的灰边上，不再单独占一行 */}
+        <View className={styles.pager} id="paper-pager" data-ui="1">
+          <View
+            className={`${styles.pageBtn} ${pageIdx <= 0 ? styles.pageOff : ''}`}
+            id="page-prev"
+            onClick={tap(() => goPage(pageIdx - 1))}
+          >
+            <Text className={styles.pageArrow}>‹</Text>
+          </View>
+          <Text className={styles.pageNum}>
+            {pageIdx + 1}/{pageCount}
+          </Text>
+          <View
+            className={`${styles.pageBtn} ${pageIdx >= pageCount - 1 ? styles.pageOff : ''}`}
+            id="page-next"
+            onClick={tap(() => goPage(pageIdx + 1))}
+          >
+            <Text className={styles.pageArrow}>›</Text>
+          </View>
+        </View>
       </div>
 
-      <View className={styles.foot}>
-        <View
-          className={`${styles.pagerBtn} ${pageIdx <= 0 ? styles.pagerDisabled : ''}`}
-          onClick={tap(() => goPage(pageIdx - 1))}
-        >
-          <Text className={styles.pagerText}>‹</Text>
-        </View>
-        <Text className={styles.footItem}>
-          {doc.strokes.length} 笔 · {pointCount(doc)} 点 · {formatBytes(bytes)}/{formatBytes(PAGE_MAX_BYTES)}
-        </Text>
-        <Text className={`${styles.footItem} ${saved === 'over' || saved === 'error' ? styles.footBad : ''}`}>
-          {savedLabel}
-        </Text>
-        <View
-          className={`${styles.pagerBtn} ${pageIdx >= pageCount - 1 ? styles.pagerDisabled : ''}`}
-          onClick={tap(() => goPage(pageIdx + 1))}
-        >
-          <Text className={styles.pagerText}>›</Text>
-        </View>
-        <View
-          className={styles.exportBtn}
-          onClick={tap(() => {
-            exportPage().catch((err: Error) => setExportInfo(`导出失败：${err.message}`));
-          })}
-        >
-          <Text className={styles.exportText}>导出 PNG</Text>
-        </View>
-      </View>
-
-      {/* 自评面板：默认收起；在卷面下方的正常流里（不是浮层），所以不盖住卷面 */}
+      {/* 自评面板：默认收起；在状态条上方的正常流里（不是浮层），所以不盖住当前题 */}
       {selfOpen && selfAnchor ? (
         <View className={styles.self} id="paper-self-panel">
           <View className={styles.selfHead}>
@@ -1736,6 +1757,127 @@ function PaperSheet() {
           )}
         </View>
       ) : null}
+
+      {/* 「更多」抽屉：颜色 / 粗细 / 适应宽度 / 缩略图 / 题目 / 清空（浮在状态条上方，不改卷面视口高度） */}
+      {moreOpen ? (
+        <View className={styles.more} id="paper-more" data-ui="1">
+          <View className={styles.moreHead}>
+            <Text className={styles.moreTitle}>更多</Text>
+            <Text className={styles.moreClose} id="more-close" onClick={tap(() => setMoreOpen(false))}>
+              收起
+            </Text>
+          </View>
+          <View className={styles.moreRow}>
+            <Text className={styles.moreLabel}>颜色</Text>
+            {PEN_COLORS.map((c) => (
+              <View
+                key={c.id}
+                className={`${styles.swatch} ${inkColor === c.value ? styles.swatchOn : ''}`}
+                id={`color-${c.id}`}
+                onClick={tap(() => {
+                  inkColorRef.current = c.value;
+                  setInkColorState(c.value);
+                  setTool('pen');
+                })}
+              >
+                <Text className={styles.swatchDot} style={{ background: c.value }} />
+                <Text className={styles.swatchText}>{c.name}</Text>
+              </View>
+            ))}
+          </View>
+          <View className={styles.moreRow}>
+            <Text className={styles.moreLabel}>粗细</Text>
+            <Slider
+              className={styles.moreSlider}
+              min={1}
+              max={8}
+              step={0.2}
+              value={penWidth}
+              activeColor="#2f6df6"
+              backgroundColor="#dfe3ea"
+              blockSize={18}
+              onChange={(e) => {
+                if (palmGuard()) return;
+                setPenWidth(Number(e.detail.value) || 2.2);
+              }}
+            />
+          </View>
+          <View className={styles.moreGrid}>
+            <View className={styles.moreBtn} id="more-fit" onClick={tap(() => fitPage())}>
+              <Text className={styles.moreBtnText}>适应宽度</Text>
+            </View>
+            <View
+              className={styles.moreBtn}
+              id="more-thumbs"
+              onClick={tap(() => {
+                setSelection(null);
+                setPanelTab('thumbs');
+                setPanelOpen(true);
+                setMoreOpen(false);
+              })}
+            >
+              <Text className={styles.moreBtnText}>缩略图</Text>
+            </View>
+            <View
+              className={styles.moreBtn}
+              id="more-anchors"
+              onClick={tap(() => {
+                setPanelTab('anchors');
+                setPanelOpen(true);
+                setMoreOpen(false);
+              })}
+            >
+              <Text className={styles.moreBtnText}>题目</Text>
+            </View>
+            <View
+              className={`${styles.moreBtn} ${confirmClear ? styles.moreBtnDanger : ''}`}
+              id="more-clear"
+              onClick={tap(() => {
+                if (!confirmClear) {
+                  setConfirmClear(true);
+                  return;
+                }
+                clearPage();
+                setConfirmClear(false);
+              })}
+            >
+              <Text className={styles.moreBtnText}>{confirmClear ? '确认清空' : '清空本页'}</Text>
+            </View>
+          </View>
+        </View>
+      ) : null}
+
+      {/* 底部状态：一行 —— 笔数/点数、存储量、保存态、自评、导出 */}
+      <View className={styles.foot} id="paper-status">
+        <Text className={styles.footItem} id="paper-stat">
+          {doc.strokes.length} 笔 · {pointCount(doc)} 点
+        </Text>
+        <Text className={styles.footBytes} id="paper-bytes">
+          {formatBytes(bytes)}/{formatBytes(PAGE_MAX_BYTES)}
+        </Text>
+        <Text
+          className={`${styles.footItem} ${saved === 'over' || saved === 'error' ? styles.footBad : ''}`}
+          id="paper-save"
+        >
+          {savedLabel}
+        </Text>
+        <View
+          className={`${styles.selfEntry} ${selfOpen ? styles.selfEntryOn : ''}`}
+          id="self-entry"
+          onClick={tap(selfEntry)}
+        >
+          <Text className={styles.selfEntryText}>自评</Text>
+        </View>
+        <View
+          className={styles.footBtn}
+          id="paper-export"
+          onClick={tap(() => {
+            exportPage().catch((err: Error) => setExportInfo(`导出失败：${err.message}`));
+          })}
+        >
+          <Text className={styles.footBtnText}>导出</Text>
+        </View>
+      </View>
     </View>
   );
 }
