@@ -54,6 +54,13 @@ const FORCE = !!arg('force');
  * （那是数据/登记本身有问题，放过就会把错文件当对的发出去）。
  */
 const ALLOW_MISSING = !!arg('allow-missing');
+/** 单请求上限：源站半死不活时不能让一次 fetch 把构建挂住（实测有请求卡在响应体上不下来） */
+const FETCH_TIMEOUT_MS = Number(arg('timeout', 15000)) || 15000;
+/**
+ * 熔断：`--allow-missing` 下连续这么多次网络失败就认定「源站整体不可达」，
+ * 停止继续扫，剩下的按缺口记账 —— 否则 60 份 × 3 次 × 超时会把 build 拖到几十分钟。
+ */
+const BREAK_AFTER = 5;
 
 const REGISTRY = path.join(ROOT, 'src', 'data', 'paperSourcePairs.json');
 const registry = JSON.parse(fs.readFileSync(REGISTRY, 'utf8').replace(/^\uFEFF/, ''));
@@ -145,7 +152,10 @@ let ok = 0;
 let skipped = 0;
 const failed = [];
 
-for (const p of plan) {
+let netStreak = 0;
+let abortedAt = -1;
+for (let pi = 0; pi < plan.length; pi += 1) {
+  const p = plan[pi];
   const dir = path.join(ASSET_ROOT, p.key);
   const dest = path.join(dir, `${p.role}.pdf`);
   fs.mkdirSync(dir, { recursive: true });
@@ -171,7 +181,7 @@ for (const p of plan) {
    * 网络层失败属「不确定」，重试后再判；只有拿到文件才算成功。 */
   for (let attempt = 1; attempt <= 3; attempt += 1) {
     try {
-      res = await fetch(p.url, { headers: { 'User-Agent': UA }, redirect: 'follow' });
+      res = await fetch(p.url, { headers: { 'User-Agent': UA }, redirect: 'follow', signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
       if (res.ok) break;
       lastError = `HTTP ${res.status}`;
       res = null;
@@ -186,8 +196,15 @@ for (const p of plan) {
   }
   if (!res) {
     failed.push(`${p.key}/${p.role}: 网络失败 ${lastError}`);
+    netStreak += 1;
+    if (ALLOW_MISSING && netStreak >= BREAK_AFTER) {
+      abortedAt = pi;
+      console.warn(`· 连续 ${netStreak} 份网络失败 ⇒ 判定源站整体不可达，停止继续扫（构建路径 --allow-missing）`);
+      break;
+    }
     continue;
   }
+  netStreak = 0;
   if (!res.ok) {
     failed.push(`${p.key}/${p.role}: HTTP ${res.status}`);
     continue;
@@ -217,6 +234,10 @@ for (const p of plan) {
     [p.role]: { file: `${p.key}/${p.role}.pdf`, bytes: buf.length, sha256: got, sourceHost: p.host, sourceUrl: p.url }
   };
   console.log(`✓ ${p.key}/${p.role} ${buf.length} B（sha256 一致）`);
+}
+
+if (abortedAt >= 0) {
+  for (const p of plan.slice(abortedAt + 1)) failed.push(`${p.key}/${p.role}: 网络失败（源站不可达，提前中止未尝试）`);
 }
 
 /* manifest 每写一次都带 runId ⇒ 中断也不丢已抓部分 */
