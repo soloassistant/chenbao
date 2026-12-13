@@ -825,14 +825,47 @@ function PaperSheet() {
     return true;
   };
 
-  /** 打开文字面板：优先「已选中的题」，否则本页离视口中心最近的那道。 */
+  /**
+   * 本页没有锚点时退到「页码最近的那道题」。
+   * 锚点表只有 11 题（20 页卷面），大多数页确实没有锚点 —— 不该让「语音」在那几页变成死按钮，
+   * 但也不能假装本页有题：切页 + 明确横幅说清楚跳到了哪一题。
+   */
+  const nearestAnchorByPage = (): number => {
+    if (!paper.anchors.length) return -1;
+    const pageNo = pageNoRef.current;
+    let best = 0;
+    let bestD = Infinity;
+    for (let i = 0; i < paper.anchors.length; i += 1) {
+      const d = Math.abs(paper.anchors[i].page - pageNo);
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    }
+    return best;
+  };
+
+  /** 打开文字面板：优先「已选中的题」，否则本页离视口中心最近的那道，再否则页码最近的那道。 */
   const openAnswer = (no?: string | null) => {
-    const target = String(no ?? selfNoRef.current ?? '').trim() || (() => {
-      const idx = nearestAnchorIdx();
-      return idx >= 0 ? paper.anchors[idx].no : '';
-    })();
+    let target = String(no ?? selfNoRef.current ?? '').trim();
     if (!target) {
-      setBanner('本页没有题目锚点，翻到有题的页再作答');
+      let idx = nearestAnchorIdx();
+      let moved = false;
+      if (idx < 0) {
+        idx = nearestAnchorByPage();
+        moved = idx >= 0;
+      }
+      if (idx >= 0) {
+        const a = paper.anchors[idx];
+        target = a.no;
+        if (moved) {
+          goPage(a.page - 1);
+          setBanner(`本页没有题目锚点，已切到第 ${a.no} 题（第 ${a.page} 页）再作答`);
+        }
+      }
+    }
+    if (!target) {
+      setBanner('这份卷面还没有题目锚点，暂时没有题可以写文字答案');
       return false;
     }
     answerOpenRef.current = true;
