@@ -65,8 +65,13 @@ export function isBulletWord(word) {
 }
 
 /**
- * Marks 列的给分码：`B1` / `A3` / `C1` / `M1` / `B2FT` / `*M1`（**括注码一律不计分**） */
-const CODE_TOKEN = /^\*?([BMAC])(\d{1,2})(?:FT)?$/;
+ * Marks 列的给分码：`B1` / `A3` / `C1` / `M1` / `B2FT` / `*M1` / `(C1)`
+ *
+ * ⚠️ **故意把括号也收进来**，再由 `awardCodeFromToken` 里的守卫把括注码判成「不计分」——
+ *   两处任意一处坏掉都会让括注码变成独立分值（实测 9702/21 多算 4 分）。
+ *   若这里直接拒绝括号，那道守卫就是**死代码**，删掉也没人发现（变异会 NOT-CAUGHT）。
+ */
+const CODE_TOKEN = /^\*?\(?([BMAC])(\d{1,2})(?:FT)?\)?$/;
 /** Answer 文本**行首**的内嵌码：`M1 sodium chloride`（只认 M + 数字，序号不是分值） */
 const INLINE_CODE = /^M(\d{1,2})(?![A-Za-z0-9])/;
 /** 小问号 */
