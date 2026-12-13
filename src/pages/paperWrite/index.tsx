@@ -1371,7 +1371,11 @@ function PaperSheet() {
           ? '超上限未存'
           : saved === 'error'
             ? '写入失败'
-            : '本页空白';
+            : // idle：本页没动过。只有真的 0 笔才是「空白」，否则是「已从本机载入」——
+              // 旧实现把「未修改」和「空白页」混成一句话，6 笔 134 点仍写「本页空白」。
+              doc.strokes.length === 0
+              ? '本页空白'
+              : '已载入';
 
   const tap = (fn: () => void) => () => {
     if (palmGuard()) return;
