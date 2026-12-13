@@ -179,8 +179,8 @@ export default [
   {
     label: '结构题卷的一个小问写成 0 分（小问合计 ≠ 官方 maxMark）⇒ C2 必须红',
     file: 'src/data/paperSubjectivePapers.json',
-    from: '"no": "1(a)(i)",\n          "question": "1",\n          "mark": 1,',
-    to: '"no": "1(a)(i)",\n          "question": "1",\n          "mark": 0,',
+    from: '"mark": 1,\n          "qpMark": 1,\n          "text": "",\n          "criteria": "carbon dioxide ;",',
+    to: '"mark": 0,\n          "qpMark": 1,\n          "text": "",\n          "criteria": "carbon dioxide ;",',
     cmd: 'node .tools/verify-paper-subjective.mjs'
   },
   {
@@ -200,8 +200,8 @@ export default [
   {
     label: '结构题卷小问归错大题（图与题号对不上、图数 ≠ 大题数）⇒ C2 必须红',
     file: 'src/data/paperSubjectivePapers.json',
-    from: '"no": "1(b)(i)",\n          "question": "1",',
-    to: '"no": "1(b)(i)",\n          "question": "99",',
+    from: '"question": "1",\n          "mark": 1,\n          "qpMark": 1,\n          "text": "",\n          "criteria": "carbon dioxide ;",',
+    to: '"question": "99",\n          "mark": 1,\n          "qpMark": 1,\n          "text": "",\n          "criteria": "carbon dioxide ;",',
     cmd: 'node .tools/verify-paper-subjective.mjs'
   }
 ];
