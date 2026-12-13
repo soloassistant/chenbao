@@ -326,10 +326,34 @@ if (DRY) {
 }
 
 fs.mkdirSync(path.dirname(OUT_IMAGES), { recursive: true });
-fs.writeFileSync(
+/**
+ * 输入缺失时**不许**用空结果覆盖已入库的登记：源 PDF 取不到（网络/限流/缺副本）时
+ * 本轮会算出 0 份，如果照写，会把 2000+ 行已提交的答案与题面登记清空成 4 行。
+ * 判据：本轮 0 份 且 盘上原有 ≥1 份 ⇒ 保留原文件、打警告、继续构建（发布前的
+ * verify-paper-images --dist 仍会按缺失拦发布）。
+ */
+function writeOrKeep(file, payload, freshCount, label) {
+  let onDisk = 0;
+  try {
+    const raw = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '');
+    const prev = JSON.parse(raw);
+    onDisk = Array.isArray(prev && prev.papers) ? prev.papers.length : 0;
+  } catch {
+    onDisk = 0;
+  }
+  if (freshCount === 0 && onDisk > 0) {
+    console.warn(
+      `⚠ 本轮 ${label} 算出 0 份（源 PDF 取不到？）⇒ **不覆盖**已入库的 ${onDisk} 份 ${path.relative(ROOT, file)}。`
+    );
+    return false;
+  }
+  fs.writeFileSync(file, JSON.stringify(payload, null, 2) + '\n', 'utf8');
+  return true;
+}
+
+const wroteImages = writeOrKeep(
   OUT_IMAGES,
-  JSON.stringify(
-    {
+  {
       version: 1,
       generatedAt: new Date().toISOString(),
       note:
@@ -340,16 +364,13 @@ fs.writeFileSync(
         '（渲染结果依赖 pdfium 版本 ⇒ 不钉进版本库）。' +
         '答案来自官方 ms 的完整答案表（paperAnswers.json）。',
       papers: imagePapers
-    },
-    null,
-    2
-  ) + '\n',
-  'utf8'
+  },
+  imagePapers.length,
+  '题面图登记'
 );
-fs.writeFileSync(
+const wroteAnswers = writeOrKeep(
   OUT_ANSWERS,
-  JSON.stringify(
-    {
+  {
       version: 1,
       generatedAt: new Date().toISOString(),
       note:
@@ -357,10 +378,11 @@ fs.writeFileSync(
         '以及英语/数学这类文本层抽不出 MC 的卷，**照样有答案可判分**。' +
         'sha256 与字节数由 .tools/build-paper-image-questions.mjs 实测核对，不手写。',
       papers: answerPapers
-    },
-    null,
-    2
-  ) + '\n',
-  'utf8'
+  },
+  answerPapers.length,
+  '完整答案表'
 );
-console.log(`✓ 已写入 ${path.relative(ROOT, OUT_IMAGES)} 与 ${path.relative(ROOT, OUT_ANSWERS)}`);
+console.log(
+  `✓ ${wroteImages ? '已写入' : '保留原文件'} ${path.relative(ROOT, OUT_IMAGES)}；` +
+    `${wroteAnswers ? '已写入' : '保留原文件'} ${path.relative(ROOT, OUT_ANSWERS)}`
+);

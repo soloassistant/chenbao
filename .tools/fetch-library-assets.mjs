@@ -49,6 +49,12 @@ const OUT_DIR = path.resolve(ROOT, String(arg('out', 'dist')));
 const RECORD = !!arg('record');
 const DRY_RUN = !!arg('dry-run');
 const FORCE = !!arg('force');
+/** 构建路径专用（与 fetch-paper-assets 同口径）：只降级网络层缺口，数据问题照样红 */
+const ALLOW_MISSING = !!arg('allow-missing');
+const FETCH_TIMEOUT_MS = Number(arg('timeout', 15000)) || 15000;
+const BREAK_AFTER = 5;
+/** 构建路径少重试：源站整体抖时不让 96 份 × 3 次把 build 拖过二十分钟；人工抓取仍重试 3 次 */
+const MAX_ATTEMPTS = ALLOW_MISSING ? 2 : 3;
 
 const PLAN_FILE = path.join(ROOT, 'src', 'data', 'resourceLibraryPlan.json');
 const REG_FILE = path.join(ROOT, 'src', 'data', 'resourceLibrary.json');
@@ -151,7 +157,10 @@ let ok = 0;
 let skipped = 0;
 const failed = [];
 
-for (const row of planRows) {
+let netStreak = 0;
+let abortedAt = -1;
+for (let pi = 0; pi < planRows.length; pi += 1) {
+  const row = planRows[pi];
   const base = decodeURIComponent(row.url.split('?')[0].split('/').pop() || 'file.pdf');
   const dest = path.join(ASSET_ROOT, row.role, base);
   const rel = path.join('library', row.role, base).replace(/\\/g, '/');
@@ -171,9 +180,9 @@ for (const row of planRows) {
 
   let res = null;
   let lastError = '';
-  for (let attempt = 1; attempt <= 3; attempt += 1) {
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
     try {
-      res = await fetch(row.url, { headers: { 'User-Agent': UA }, redirect: 'follow' });
+      res = await fetch(row.url, { headers: { 'User-Agent': UA }, redirect: 'follow', signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
       if (res.ok) break;
       lastError = `HTTP ${res.status}`;
       res = null;
@@ -181,16 +190,29 @@ for (const row of planRows) {
       lastError = String(e.message || e);
       res = null;
     }
-    if (attempt < 3) {
+    if (attempt < MAX_ATTEMPTS) {
       console.log(`· ${row.code} ${row.role} ${base} 第 ${attempt} 次失败（${lastError}）⇒ 重试`);
       await new Promise((r) => setTimeout(r, 1500 * attempt));
     }
   }
   if (!res) {
     failed.push(`${row.code}/${row.role}/${base}: 网络失败 ${lastError}`);
+    netStreak += 1;
+    if (ALLOW_MISSING && netStreak >= BREAK_AFTER) {
+      abortedAt = pi;
+      console.warn(`· 连续 ${netStreak} 份网络失败 ⇒ 判定源站整体不可达，停止继续扫（构建路径 --allow-missing）`);
+      break;
+    }
     continue;
   }
-  const buf = Buffer.from(await res.arrayBuffer());
+  netStreak = 0;
+  let buf;
+  try {
+    buf = Buffer.from(await res.arrayBuffer());
+  } catch (e) {
+    failed.push(`${row.code}/${row.role}/${base}: 网络失败（传输中断）${String(e.message || e)}`);
+    continue;
+  }
   if (buf.subarray(0, 5).toString('latin1') !== '%PDF-') {
     failed.push(`${row.code}/${row.role}/${base}: 不是 PDF（头 ${buf.subarray(0, 8).toString('latin1')}）`);
     continue;
@@ -261,4 +283,24 @@ fs.writeFileSync(manifestPath, JSON.stringify(merged, null, 2) + '\n', 'utf8');
 releaseLock();
 console.log(`\nPASS ${ok} / FAIL ${failed.length}（跳过 ${skipped}，plan ${planRows.length}）`);
 for (const f of failed) console.log(`  ✗ ${f}`);
+
+if (abortedAt >= 0) {
+  for (const row of planRows.slice(abortedAt + 1)) {
+    const base = decodeURIComponent(row.url.split('?')[0].split('/').pop() || 'file.pdf');
+    failed.push(`${row.code}/${row.role}/${base}: 网络失败（源站不可达，提前中止未尝试）`);
+  }
+}
+const netFailed = failed.filter((f) => f.includes('网络失败')).length;
+const dataFailed = failed.length - netFailed;
+if (failed.length) {
+  fs.writeFileSync(
+    path.join(ASSET_ROOT, 'missing.json'),
+    JSON.stringify({ version: 1, runId, generatedAt: new Date().toISOString(), ok, skipped, plan: planRows.length, network: netFailed, data: dataFailed, failed }, null, 2) + '\n',
+    'utf8'
+  );
+}
+if (failed.length && ALLOW_MISSING && dataFailed === 0) {
+  console.warn(`\n⚠ 缺件降级（--allow-missing）：${netFailed} 份馆藏资源因网络未取到，构建继续 —— 产物**不完整**，发布前必须重跑本步。`);
+  process.exit(0);
+}
 process.exit(failed.length === 0 ? 0 : 1);
