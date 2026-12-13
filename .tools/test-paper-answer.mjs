@@ -33,7 +33,9 @@ const ok = (cond, msg, detail = '') => {
 const HARNESS = `
 import {
   ANSWER_BOOK_KEY_PREFIX,
+  TEXT_MAX_CHARS,
   answerBookKey,
+  normalizeAnswerText,
   createAnswerBook,
   restoreAnswerBook,
   extractQuestionInk,
@@ -43,10 +45,23 @@ import {
   toPageInkRef,
   evaluateSelfAssess
 } from './services/paperAnswer';
+import {
+  SPEECH_LANG_ZH,
+  SPEECH_LANG_EN,
+  detectSpeech,
+  createSpeechSession,
+  mergeTranscript,
+  collectFinalTranscript,
+  collectInterimTranscript
+} from './services/paperSpeech';
 globalThis.__t = {
-  ANSWER_BOOK_KEY_PREFIX, answerBookKey, createAnswerBook, restoreAnswerBook,
+  ANSWER_BOOK_KEY_PREFIX, TEXT_MAX_CHARS, answerBookKey, normalizeAnswerText, createAnswerBook, restoreAnswerBook,
   extractQuestionInk, hitStrokeIndexes, clipStrokesToAnchor, toStrokeRanges, toPageInkRef,
   evaluateSelfAssess
+};
+globalThis.__s = {
+  SPEECH_LANG_ZH, SPEECH_LANG_EN, detectSpeech, createSpeechSession, mergeTranscript,
+  collectFinalTranscript, collectInterimTranscript
 };
 `;
 
@@ -79,6 +94,7 @@ try {
 }
 
 const T = sandbox.__t;
+const S = sandbox.__s;
 
 /* ------------------------------------------------------------------ *
  * 夹具
@@ -421,6 +437,151 @@ console.log('\nE. 空作答不产生假数据');
     null
   );
   ok(direct === null, '客观题不进自评（返回 null，不给一个假的主观分）');
+}
+
+/* ------------------------------------------------------------------ *
+ * F. 文字作答（语音/键盘）：与笔迹并存、互不覆盖
+ * ------------------------------------------------------------------ */
+console.log('\nF. 文字作答与笔迹并存');
+
+/** 假识别器：只用来证明「页面只写 API 真给的字符串」，不代表真识别质量 */
+function makeFakeSpeech() {
+  const instances = [];
+  class FakeRec {
+    constructor() {
+      this.lang = '';
+      this.continuous = false;
+      this.interimResults = false;
+      this.maxAlternatives = 1;
+      this.onstart = null;
+      this.onresult = null;
+      this.onerror = null;
+      this.onend = null;
+      this.started = 0;
+      this.stopped = 0;
+      this.aborted = 0;
+      instances.push(this);
+    }
+    start() {
+      this.started += 1;
+      if (this.onstart) this.onstart();
+    }
+    stop() {
+      this.stopped += 1;
+    }
+    abort() {
+      this.aborted += 1;
+    }
+    emit(text, isFinal) {
+      if (!this.onresult) return;
+      const item = { 0: { transcript: text }, isFinal: !!isFinal, length: 1 };
+      this.onresult({ resultIndex: 0, results: [item] });
+    }
+    fail(code) {
+      if (this.onerror) this.onerror({ error: code });
+    }
+  }
+  return { scope: { SpeechRecognition: FakeRec }, instances };
+}
+
+{
+  const book = mkBook();
+  ok(book.text('1') === '' && book.entry('1') === null, '没写文字的题：text 为空且没有条目');
+
+  /* F1 落盘：文字进条目，并算「有作答」 */
+  ok(book.setText('1', '由勾股定理得 AB² = 3² + 4² = 25') === true, 'setText 对已知题号返回 true');
+  const e1 = book.entry('1');
+  ok(e1.text.indexOf('勾股定理') >= 0 && e1.hasText === true, '文字写进条目（text / hasText）', JSON.stringify(e1.text));
+  ok(e1.answered === true && e1.done === true, '只有文字、没有笔迹也算该题有作答');
+  ok(book.text('1') === e1.text, 'text(no) 与 entry().text 同源');
+  ok(book.setText('9', 'x') === false && book.entry('9') === null, '未知题号拒绝写入（不建幽灵条目）');
+
+  /* F2 快照 / 恢复：刷新、翻页后恢复 */
+  const snap = book.snapshot();
+  ok(snap.entries.find((x) => x.no === '1').text.indexOf('勾股定理') >= 0, '快照里带文字');
+  const back = T.restoreAnswerBook({ paperId: '9709_s24_qp_11', qpHash: 'h1', structure: mkStructure() }, snap);
+  ok(back.text('1') === e1.text, '恢复后文字一字不差');
+  ok(back.entry('1').hasText === true && back.entry('1').answered === true, '恢复后仍算已作答');
+  ok(back.key === book.key && back.key === 'paperAnswer:9709_s24_qp_11:h1', '文字与自评同一身份键（paperId + qpHash）');
+
+  /* F3 清空：不写空值、不留空 key 语义 */
+  book.setText('1', '   \n\n  ');
+  ok(book.text('1') === '' && book.entry('1').text === '', '纯空白 ⇒ 归一化成空（不是「有作答」）');
+  const cleared = book.snapshot().entries.find((x) => x.no === '1');
+  ok(cleared.text === null, '清空后快照里 text 是 null（不写空串）');
+  ok(book.entry('1').answered === false, '清空且无笔迹 ⇒ 回到未作答');
+  book.setText('1', null);
+  ok(book.text('1') === '', 'setText(null) 等价清空');
+
+  /* F4 笔迹与文字互不覆盖 */
+  book.setText('1', '过程已写在卷面上');
+  book.setInk('1', { page: 1, strokeIndexes: [0, 2], ranges: [] });
+  ok(book.entry('1').ink.strokeIndexes.join(',') === '0,2' && book.text('1') === '过程已写在卷面上', '写笔迹不清文字');
+  book.setInk('1', null);
+  ok(book.text('1') === '过程已写在卷面上' && book.entry('1').ink === null, '清笔迹不清文字');
+  book.setInk('1', { page: 1, strokeIndexes: [1], ranges: [] });
+  book.setText('1', '');
+  ok(book.entry('1').ink.strokeIndexes.join(',') === '1' && book.entry('1').answered === true, '清文字不清笔迹（仍有作答）');
+
+  /* F5 归一化与上限 */
+  ok(T.normalizeAnswerText('a\r\nb') === 'a\nb', '统一换行符（\\r\\n → \\n）');
+  ok(T.normalizeAnswerText('  第一行  \n\n\n\n第二行  ') === '第一行\n\n第二行', '去首尾空白、折掉多余空行');
+  ok(T.normalizeAnswerText(123) === '123' && T.normalizeAnswerText(null) === '' && T.normalizeAnswerText({}) === '', '非字符串输入不抛错');
+  const long = 'x'.repeat(T.TEXT_MAX_CHARS + 50);
+  ok(T.normalizeAnswerText(long).length === T.TEXT_MAX_CHARS, `超长截到 ${T.TEXT_MAX_CHARS} 字（不撑爆本地配额）`);
+
+  /* F6 无 Web Speech 的宿主（iPad Safari）：判定为不可用，且不建会话 */
+  const none = S.detectSpeech({});
+  ok(none.supported === false && none.ctor === '' && none.reason === 'no-api', '没有 SpeechRecognition ⇒ supported=false / reason=no-api', JSON.stringify(none));
+  ok(S.createSpeechSession({}) === null, '没有 API ⇒ createSpeechSession 返回 null（不假装在识别）');
+  let fired = 0;
+  const nullSession = S.createSpeechSession(undefined, { onFinal: () => (fired += 1) });
+  ok(nullSession === null && fired === 0, '没有 API 时一个转写回调都不会触发（不产生假文字）');
+
+  /* F7 有 Web Speech 的宿主（Chrome/Edge/安卓）：真回调，不伪造 */
+  const fake = makeFakeSpeech();
+  const cap = S.detectSpeech(fake.scope);
+  ok(cap.supported === true && cap.ctor === 'SpeechRecognition' && cap.reason === '', '有 SpeechRecognition ⇒ supported=true', JSON.stringify(cap));
+  ok(S.detectSpeech({ webkitSpeechRecognition: fake.scope.SpeechRecognition }).ctor === 'webkitSpeechRecognition', '只有 webkit 前缀时也能认出来（旧 Chrome/Safari 写法）');
+
+  const finals = [];
+  const interims = [];
+  const errors = [];
+  let ended = 0;
+  const session = S.createSpeechSession(fake.scope, {
+    lang: S.SPEECH_LANG_EN,
+    onFinal: (t) => finals.push(t),
+    onInterim: (t) => interims.push(t),
+    onError: (c) => errors.push(c),
+    onEnd: () => (ended += 1)
+  });
+  ok(session !== null && session.lang === S.SPEECH_LANG_EN, '会话按传入语言构造（en-GB 可切）');
+  ok(session.start() === true && fake.instances.length === 1, 'start() 真的造了一个识别器（不是空会话）');
+  const rec = fake.instances[0];
+  ok(rec.continuous === true && rec.interimResults === true && rec.lang === 'en-GB', '连续识别 + 中间结果打开 + lang 落到识别器', JSON.stringify({ lang: rec.lang, c: rec.continuous, i: rec.interimResults }));
+  rec.emit('the gradient is', false);
+  ok(interims.join('|') === 'the gradient is' && finals.length === 0, '中间结果只进 onInterim（不落盘）');
+  rec.emit('the gradient is zero', true);
+  ok(finals.join('|') === 'the gradient is zero', 'final 结果原样给 onFinal（不加工、不补字）');
+  rec.fail('not-allowed');
+  ok(errors.join(',') === 'not-allowed', '错误码原样上报（页面据此提示，不编造结果）');
+  rec.fail('aborted');
+  ok(errors.length === 1, '用户自己中止（aborted）不算失败');
+  session.stop();
+  ok(rec.stopped === 1, 'stop() 转发到识别器（收尾当前这句）');
+  session.abort();
+  ok(rec.aborted === 1, 'abort() 丢弃未说完的内容');
+  ok(finals.length === 1 && ended === 0, '会话不自己造 final、也不假装 onend 已到');
+
+  /* F8 转写合并：中文不插空格、英文插一个、重复段不叠加 */
+  ok(S.mergeTranscript('', '你好') === '你好', '空底 + 新段 ⇒ 新段');
+  ok(S.mergeTranscript('你好', '世界') === '你好世界', '中文之间不补空格');
+  ok(S.mergeTranscript('The answer is', 'five') === 'The answer is five', '英文之间补一个空格');
+  ok(S.mergeTranscript('答案五', '') === '答案五', '新段为空 ⇒ 不吃掉已有文字');
+  ok(S.mergeTranscript('结果是 5', '结果是 5') === '结果是 5', '同一句重复回调 ⇒ 不重复追加');
+  ok(S.mergeTranscript('x'.repeat(T.TEXT_MAX_CHARS), 'y').length === T.TEXT_MAX_CHARS, '合并结果也受同一上限约束');
+  const evt = { resultIndex: 0, results: [{ 1: { transcript: 'b' }, isFinal: true, length: 1 }] };
+  ok(S.collectFinalTranscript(evt) === '' && S.collectInterimTranscript(evt) === '', '没有第 0 个候选 ⇒ 空串（不猜内容）');
 }
 
 /* ------------------------------------------------------------------ *

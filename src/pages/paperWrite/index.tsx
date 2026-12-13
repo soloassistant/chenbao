@@ -35,7 +35,15 @@ import {
 } from './ink';
 import { drawAll, drawSegment, drawStroke } from './render';
 import { PAGE_MAX_ZOOM, PAPER, anchorBox, pageImageSrc, type PaperAnchor } from './paperPages';
-import { extractQuestionInk, restoreAnswerBook, type AnswerBook } from '../../services/paperAnswer';
+import { extractQuestionInk, normalizeAnswerText, restoreAnswerBook, TEXT_MAX_CHARS, type AnswerBook } from '../../services/paperAnswer';
+import {
+  SPEECH_LANG_EN,
+  SPEECH_LANG_ZH,
+  createSpeechSession,
+  detectSpeech,
+  mergeTranscript,
+  type SpeechSession
+} from '../../services/paperSpeech';
 import type { PaperStructure } from '../../services/paperExam';
 import { downloadUrl, exportSheet } from './exportSheet';
 import styles from './index.module.scss';
@@ -71,6 +79,20 @@ const PAPER_ANSWER_KEY_PREFIX = 'paperAnswer:';
 function selfKey(paperId: string, qpHash: string): string {
   return PAPER_ANSWER_KEY_PREFIX + paperId + ':' + (qpHash || '~');
 }
+
+/** 页面对话文案：服务层只给稳定 code，人话归这里。 */
+const SPEECH_COPY: Record<string, string> = {
+  keyboard: '这个浏览器没有语音识别接口。点一下文字框，用键盘右下角的麦克风（系统听写）说话。',
+  'no-question': '先在「题目」里选一道题，再开始说话。',
+  'start-failed': '麦克风没能启动（可能被浏览器策略拦了），文字框里没有替你编内容。',
+  'not-allowed': '麦克风权限被拒绝：在地址栏的权限设置里允许麦克风后重试，或改用键盘听写。',
+  'service-not-allowed': '浏览器禁止了语音识别服务，改用键盘右下角的麦克风听写。',
+  'audio-capture': '没找到可用的麦克风。',
+  'no-speech': '没听到声音，再说一次。',
+  network: '浏览器自带的识别服务连不上网，可改用键盘听写。',
+  'language-not-supported': '这个浏览器不支持所选语言，换一个再试。',
+  'unknown-error': '识别失败（浏览器没给具体原因）；文字框里是你自己说的内容，没有代你编。'
+};
 
 /** 自评落盘的信封：服务层快照 + 用户自填的满分（缺评分标准时用）。 */
 interface SelfRecord {
@@ -221,6 +243,13 @@ function PaperSheet() {
   const [highlight, setHighlight] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const [selfNo, setSelfNo] = useState<string | null>(null);
   const [selfOpen, setSelfOpen] = useState(false);
+  /** 文字作答面板（语音/文字，默认收起；不占卷面） */
+  const [answerOpen, setAnswerOpen] = useState(false);
+  const [answerNo, setAnswerNo] = useState<string | null>(null);
+  const [answerText, setAnswerTextState] = useState('');
+  const [speechOn, setSpeechOn] = useState(false);
+  const [speechHint, setSpeechHint] = useState('');
+  const [speechLang, setSpeechLang] = useState<string>(SPEECH_LANG_ZH);
   const [, setTick] = useState(0);
 
   const page = paper.pages[Math.min(pageIdx, pageCount - 1)];
@@ -278,6 +307,17 @@ function PaperSheet() {
   const selfNoRef = useRef<string | null>(null);
   const selfOpenRef = useRef(false);
   const selfKeyRef = selfKey(paper.paperId, paper.qpHash || '');
+  /** 文字作答（与笔迹同一份答卷快照，键仍是 paperAnswer:<paperId>:<qpHash>） */
+  const answerOpenRef = useRef(false);
+  const answerNoRef = useRef<string | null>(null);
+  const answerTextRef = useRef('');
+  const speechRef = useRef<SpeechSession | null>(null);
+  const speechBaseRef = useRef('');
+  const speechOnRef = useRef(false);
+  const speechHintRef = useRef('');
+  const speechLangRef = useRef<string>(SPEECH_LANG_ZH);
+  /** 只能问一次：这个宿主到底有没有浏览器自带语音识别（iPad Safari 没有） */
+  const speechCap = useMemo(() => detectSpeech(typeof window === 'undefined' ? null : window), []);
 
   const palmGuard = () => penActiveRef.current || performance.now() < penUntilRef.current;
   const markSaved = (next: SavedState) => {
@@ -344,7 +384,13 @@ function PaperSheet() {
   const persistSelf = () => {
     const book = selfBook();
     try {
-      store.storage.setStorageSync(selfKeyRef, { snap: book.snapshot(), max: maxRef.current });
+      /* 键在这里**直接由 selfKey(...) 产生**（不经过中间变量）：`verify:h5-coverage` 的 A3 组
+         沿 `setStorageSync(<函数调用>)` 反查常量前缀，写成 `setStorageSync(someRef, …)` 它扫不到，
+         会把已登记的 `paperAnswer:` 判成「已不存在」（A4 假红，2026-12-13 实测）。 */
+      store.storage.setStorageSync(selfKey(paper.paperId, paper.qpHash || ''), {
+        snap: book.snapshot(),
+        max: maxRef.current
+      });
     } catch {
       showBanner('自评没能写进本机存储（笔迹不受影响）');
     }
@@ -412,8 +458,35 @@ function PaperSheet() {
     };
   };
 
-  /* ---------------- 视图（适配 / 缩放 / 平移） ---------------- */
+  /** 取证用：文字作答面板 + 语音能力（`stored` 是本机快照里的值，可与输入框对照）。 */
+  const answerSnapshot = () => {
+    const book = selfBook();
+    const no = answerNoRef.current;
+    const texts = book
+      .summary()
+      .rows.filter((r) => r.text.hasText)
+      .map((r) => ({ no: r.no, chars: r.text.chars }));
+    return {
+      open: answerOpenRef.current,
+      no,
+      key: selfKeyRef,
+      text: answerTextRef.current,
+      chars: answerTextRef.current.length,
+      stored: no ? book.text(no) : '',
+      maxChars: TEXT_MAX_CHARS,
+      texts,
+      speech: {
+        supported: speechCap.supported,
+        ctor: speechCap.ctor,
+        reason: speechCap.reason,
+        listening: speechOnRef.current,
+        lang: speechLangRef.current,
+        hint: speechHintRef.current
+      }
+    };
+  };
 
+  /* ---------------- 视图（适配 / 缩放 / 平移） ---------------- */
   const pageRect = () => paper.pages[0];
 
   const applyTransform = () => {
@@ -657,29 +730,23 @@ function PaperSheet() {
     setHighlight(box);
     window.setTimeout(() => setHighlight(null), 2500);
     openSelf(a.no, true);
+    /* 文字面板开着时，换题要跟着换（不然会把 A 题的答案写到 B 题上） */
+    if (answerOpenRef.current) syncAnswerTarget(a.no);
     // 面板展开后视口变矮 ⇒ 再挪一次（此时 ResizeObserver 的 fit 已跑过）
     window.setTimeout(() => panToBox(a), 180);
     return true;
   };
 
   /**
-   * 底部「自评」胶囊：一次点击打开当前这道题的自评面板。
-   * 题 = 当前页里离视口中心最近的那个锚点（用户正在看/正在写的那道）；
-   * 本页没有锚点就如实说，不打开一个别的页的面板。
+   * 当前页里离视口中心最近的锚点（= 用户正在看/正在写的那道题）。
+   * 本页没有锚点 ⇒ -1，如实说，不打开一个别的页的面板。
    */
-  const selfEntry = () => {
-    if (selfOpenRef.current) {
-      openSelf(selfNoRef.current, false);
-      return;
-    }
+  const nearestAnchorIdx = (): number => {
     const pageNo = pageNoRef.current;
     const onPage = paper.anchors
       .map((a, idx) => ({ a, idx }))
       .filter((it) => it.a.page === pageNo);
-    if (!onPage.length) {
-      setBanner('本页没有题目锚点，翻到有题的页再自评');
-      return;
-    }
+    if (!onPage.length) return -1;
     const base = pageRect();
     const v = viewRef.current;
     const { w: sw, h: sh } = stageSizeRef.current;
@@ -694,7 +761,197 @@ function PaperSheet() {
         best = it.idx;
       }
     }
+    return best;
+  };
+
+  /**
+   * 底部「自评」胶囊：一次点击打开当前这道题的自评面板。
+   */
+  const selfEntry = () => {
+    if (selfOpenRef.current) {
+      openSelf(selfNoRef.current, false);
+      return;
+    }
+    const best = nearestAnchorIdx();
+    if (best < 0) {
+      setBanner('本页没有题目锚点，翻到有题的页再自评');
+      return;
+    }
     openAnchor(best);
+  };
+
+  /* ---------------- 文字作答 / 语音输入 ----------------
+   *
+   * 每题一层文字：与笔迹**并存**（笔迹在 `paperInk:*`，文字在 `paperAnswer:*` 快照里），
+   * 互不覆盖。语音只拿浏览器回调里的字符串：不抓音频、不落盘、不上传。
+   */
+
+  const setSpeech = (on: boolean) => {
+    speechOnRef.current = on;
+    setSpeechOn(on);
+  };
+
+  const setHint = (code: string) => {
+    speechHintRef.current = code;
+    setSpeechHint(code);
+  };
+
+  const setAnswerText = (value: string) => {
+    answerTextRef.current = value;
+    setAnswerTextState(value);
+  };
+
+  const focusAnswerInput = () => {
+    const el = document.getElementById('answer-text') as HTMLTextAreaElement | null;
+    el?.focus();
+  };
+
+  /** 写某题文字并落盘（清空 = 传 ''，服务层不写空值）。 */
+  const commitAnswer = (no: string, text: string) => {
+    if (!no) return false;
+    const ok = selfBook().setText(no, text);
+    if (ok) persistSelf();
+    syncUi();
+    return ok;
+  };
+
+  /** 把面板切到某题（题号不认识就什么都不做，不静默换题）。 */
+  const syncAnswerTarget = (no: string) => {
+    if (!paper.anchors.some((a) => a.no === no)) return false;
+    answerNoRef.current = no;
+    setAnswerNo(no);
+    setAnswerText(selfBook().text(no));
+    setHint('');
+    return true;
+  };
+
+  /** 打开文字面板：优先「已选中的题」，否则本页离视口中心最近的那道。 */
+  const openAnswer = (no?: string | null) => {
+    const target = String(no ?? selfNoRef.current ?? '').trim() || (() => {
+      const idx = nearestAnchorIdx();
+      return idx >= 0 ? paper.anchors[idx].no : '';
+    })();
+    if (!target) {
+      setBanner('本页没有题目锚点，翻到有题的页再作答');
+      return false;
+    }
+    answerOpenRef.current = true;
+    setAnswerOpen(true);
+    setMoreOpen(false);
+    openSelf(target, true);
+    syncAnswerTarget(target);
+    return true;
+  };
+
+  const closeAnswer = () => {
+    speechRef.current?.abort();
+    speechRef.current = null;
+    setSpeech(false);
+    setHint('');
+    answerOpenRef.current = false;
+    setAnswerOpen(false);
+  };
+
+  /** 上一题 / 下一题：按锚点表顺序走，跳到对应的页。 */
+  const answerStep = (dir: number) => {
+    const cur = answerNoRef.current;
+    const at = paper.anchors.findIndex((a) => a.no === cur);
+    const next = at < 0 ? 0 : at + dir;
+    if (next < 0 || next >= paper.anchors.length) return;
+    const a = paper.anchors[next];
+    speechRef.current?.abort();
+    speechRef.current = null;
+    setSpeech(false);
+    goPage(a.page - 1);
+    syncAnswerTarget(a.no);
+    openSelf(a.no, true);
+  };
+
+  const onAnswerInput = (value: string) => {
+    setAnswerText(value);
+    const no = answerNoRef.current;
+    if (no) commitAnswer(no, value);
+  };
+
+  const clearAnswer = () => {
+    const no = answerNoRef.current;
+    speechRef.current?.abort();
+    speechRef.current = null;
+    setSpeech(false);
+    setHint('');
+    setAnswerText('');
+    if (no) commitAnswer(no, '');
+  };
+
+  /**
+   * 点麦克风。
+   * 有 API ⇒ 真识别（连续、实时进文字框）；没有 API ⇒ **只聚焦文字框 + 提示键盘听写**，
+   * 不申请麦克风权限、不产生任何文字（iPad Safari 走这条）。
+   */
+  const toggleMic = () => {
+    const no = answerNoRef.current;
+    if (!no) {
+      setHint('no-question');
+      return;
+    }
+    if (speechOnRef.current) {
+      speechRef.current?.stop();
+      setSpeech(false);
+      return;
+    }
+    if (!speechCap.supported) {
+      focusAnswerInput();
+      setHint('keyboard');
+      return;
+    }
+    speechRef.current?.abort();
+    speechBaseRef.current = answerTextRef.current;
+    const session = createSpeechSession(window, {
+      lang: speechLangRef.current,
+      onStart: () => {
+        setSpeech(true);
+        setHint('');
+      },
+      onFinal: (text) => {
+        const merged = normalizeAnswerText(mergeTranscript(speechBaseRef.current, text));
+        speechBaseRef.current = merged;
+        setAnswerText(merged);
+        commitAnswer(no, merged);
+      },
+      onInterim: (text) => {
+        /* 中间结果只进输入框（还没说完的话不该落盘） */
+        setAnswerText(mergeTranscript(speechBaseRef.current, text));
+      },
+      onError: (code) => {
+        setSpeech(false);
+        setHint(code);
+      },
+      onEnd: () => {
+        setSpeech(false);
+      }
+    });
+    if (!session) {
+      focusAnswerInput();
+      setHint('keyboard');
+      return;
+    }
+    speechRef.current = session;
+    if (!session.start()) {
+      setSpeech(false);
+      setHint('start-failed');
+    }
+  };
+
+  /** 语言：构造器只认构造时设的 lang ⇒ 换语言要重开一次识别。 */
+  const toggleLang = () => {
+    const next = speechLangRef.current === SPEECH_LANG_ZH ? SPEECH_LANG_EN : SPEECH_LANG_ZH;
+    speechLangRef.current = next;
+    setSpeechLang(next);
+    if (speechOnRef.current) {
+      speechRef.current?.stop();
+      setSpeech(false);
+      setHint('');
+    }
   };
 
   /* ---------------- 笔 / 橡皮 ---------------- */
@@ -1022,7 +1279,8 @@ function PaperSheet() {
       },
       base: base ? { loaded: base.complete, w: base.naturalWidth, h: base.naturalHeight } : null,
       canvas: canvas ? { w: canvas.width, h: canvas.height } : null,
-      self: selfSnapshot()
+      self: selfSnapshot(),
+      answer: answerSnapshot()
     };
   };
 
@@ -1359,6 +1617,8 @@ function PaperSheet() {
       window.removeEventListener('resize', measure);
       for (const t of navTimers) window.clearTimeout(t);
       if (rafRef.current) window.cancelAnimationFrame(rafRef.current);
+      speechRef.current?.abort();
+      speechRef.current = null;
     };
     // 只挂一次：内部一律读 ref
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1398,6 +1658,16 @@ function PaperSheet() {
         setTool('pen');
       },
       selection: () => (selRef.current ? { count: selRef.current.indices.length, box: selRef.current.box } : null),
+      /* 文字作答 / 语音：给探针一条真路径（与「更多」里的按钮同一批函数） */
+      answer: answerSnapshot,
+      openAnswer: (no?: string | null) => openAnswer(no),
+      closeAnswer,
+      setAnswer: (no: string, text: string) => commitAnswer(no, text),
+      answerStep,
+      mic: toggleMic,
+      micLang: toggleLang,
+      answerInput: (value: string) => onAnswerInput(value),
+      clearAnswer,
       selectRect,
       moveSelection: (dx: number, dy: number) => transformSelection(dx, dy, 1),
       scaleSelection: (k: number) => transformSelection(0, 0, k),
@@ -1462,6 +1732,16 @@ function PaperSheet() {
   const selfSum = selfBookNow.summary().selfAssess;
   const selfMax = selfAnchor ? markOf(selfAnchor) : 0;
   const selfManualRaw = selfAnchor ? selfBookNow.entry(selfAnchor.no)?.manual ?? '' : '';
+
+  /* 文字作答面板要显示的东西 */
+  const answerAnchor = answerNo ? paper.anchors.find((a) => a.no === answerNo) || null : null;
+  const answerIdx = answerAnchor ? paper.anchors.findIndex((a) => a.no === answerAnchor.no) : -1;
+  const answerHint =
+    speechHint !== ''
+      ? SPEECH_COPY[speechHint] || `识别失败：${speechHint}`
+      : speechCap.supported
+        ? '音频不保存、不上传，只存转写后的文字'
+        : '这个浏览器没有语音识别接口：点麦克风会聚焦文字框，请用键盘右下角的麦克风听写';
 
   return (
     <View className={styles.page} id="paper-write-root">
@@ -1702,8 +1982,63 @@ function PaperSheet() {
         </View>
       ) : null}
 
-      {panelOpen ? (
-        <View className={styles.panel}>
+      {/* 文字作答面板：每题一段文字（与笔迹并存），默认收起。放在正常流里，不盖卷面。 */}
+      {answerOpen && answerAnchor ? (
+        <View className={styles.self} id="paper-answer-panel">
+          <View className={styles.selfHead}>
+            <Text className={styles.selfTitle} id="answer-title">
+              第 {answerAnchor.no} 题 · 文字作答
+            </Text>
+            <Text className={styles.selfTag}>第 {answerAnchor.page} 页</Text>
+            <Text className={styles.selfClose} id="answer-close" onClick={tap(closeAnswer)}>
+              关闭
+            </Text>
+          </View>
+          <View className={styles.selfRow}>
+            <View className={styles.answerNav} id="answer-prev" onClick={tap(() => answerStep(-1))}>
+              <Text className={styles.answerNavText}>‹ 上一题</Text>
+            </View>
+            <Text className={styles.selfValue} id="answer-progress">
+              {answerIdx + 1}/{paper.anchors.length} 题
+            </Text>
+            <View className={styles.answerNav} id="answer-next" onClick={tap(() => answerStep(1))}>
+              <Text className={styles.answerNavText}>下一题 ›</Text>
+            </View>
+          </View>
+          <textarea
+            id="answer-text"
+            className={styles.answerText}
+            placeholder="写或说这道题的答案（与卷面笔迹并存，互不覆盖）"
+            value={answerText}
+            onChange={(e) => onAnswerInput(e.target.value)}
+          />
+          <View className={styles.answerBar}>
+            <View
+              className={`${styles.answerMic} ${speechOn ? styles.answerMicOn : ''} ${
+                speechCap.supported ? '' : styles.answerMicFlat
+              }`}
+              id="answer-mic"
+              onClick={tap(toggleMic)}
+            >
+              <Text className={styles.answerMicText}>{speechOn ? '停止' : speechCap.supported ? '麦克风' : '键盘听写'}</Text>
+            </View>
+            <View className={styles.answerLang} id="answer-lang" onClick={tap(toggleLang)}>
+              <Text className={styles.answerLangText}>{speechLang === SPEECH_LANG_ZH ? '中文' : 'EN'}</Text>
+            </View>
+            <View className={styles.answerClear} id="answer-clear" onClick={tap(clearAnswer)}>
+              <Text className={styles.answerClearText}>清空</Text>
+            </View>
+            <Text className={styles.selfHint} id="answer-chars">
+              {answerText.length}/{TEXT_MAX_CHARS}
+            </Text>
+          </View>
+          <Text className={speechHint ? styles.selfWarn : styles.selfHint} id="answer-hint">
+            {answerHint}
+          </Text>
+        </View>
+      ) : null}
+
+      {panelOpen ? (        <View className={styles.panel}>
           <View className={styles.panelHead}>
             <View
               className={`${styles.tab} ${panelTab === 'thumbs' ? styles.tabOn : ''}`}
@@ -1828,6 +2163,17 @@ function PaperSheet() {
               })}
             >
               <Text className={styles.moreBtnText}>题目</Text>
+            </View>
+            {/* 语音/文字作答：放进「更多」，默认不占卷面、不多占首屏可点数 */}
+            <View
+              className={`${styles.moreBtn} ${answerOpen ? styles.moreBtnOn : ''}`}
+              id="more-answer"
+              onClick={tap(() => {
+                if (answerOpenRef.current) closeAnswer();
+                else openAnswer();
+              })}
+            >
+              <Text className={styles.moreBtnText}>语音</Text>
             </View>
             <View
               className={`${styles.moreBtn} ${confirmClear ? styles.moreBtnDanger : ''}`}

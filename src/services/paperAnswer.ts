@@ -8,9 +8,12 @@
  * 于是「第 1 题写了什么」在存储里**根本不是一个独立对象** —— 它只能从整页笔迹里按锚点筛出来。
  *
  * 这一层负责三件事，**都不碰页面、不碰存储**：
- *   ① 按 `paperId + qpHash` 维护每道题的作答状态（笔迹引用 / 自评分 / 是否完成）；
+ *   ① 按 `paperId + qpHash` 维护每道题的作答状态（笔迹引用 / **文字作答** / 自评分 / 是否完成）；
  *   ② 把整页笔迹适配成「这道题的笔迹」—— 只按锚点筛选/裁剪，**不复制、不改写**原始笔迹；
  *   ③ 选择题：整卷收集 → 提交前不暴露对错 → 提交后统一给答案。
+ *
+ * 文字作答（2026-12-13 补）只存**转写后的字符串**：语音识别在页面 + `services/paperSpeech`，
+ * 音频不经过本层（不抓流、不编码、不落盘）。文字与笔迹各占一个字段，写一个不会清掉另一个。
  *
  * ## 为什么是纯内存态 + 零 I/O
  *
@@ -496,6 +499,26 @@ export function evaluateSelfAssess(
 /** 身份键前缀：给状态分卷用，**不是**本地存储键（本层零 I/O）。 */
 export const ANSWER_BOOK_KEY_PREFIX = 'paperAnswer:';
 
+/**
+ * 单题文字作答上限（字符）。只存转写后的文字，**不存音频**。
+ *
+ * 为什么要上限：文字和自评共用一个本地键，一题塞进几万字会把整卷状态撑爆配额，
+ * 那时连分数都写不进去。超长**截断**到上限（`normalizeAnswerText` 的返回值就是落盘值，
+ * 调用方拿它回填输入框，界面上的字数与落盘的字数因此始终一致）。
+ */
+export const TEXT_MAX_CHARS = 2000;
+
+/** 文字作答归一化：非字符串 ⇒ ''；统一换行、去首尾空白、折掉多余空行、截到上限。 */
+export function normalizeAnswerText(raw: unknown): string {
+  if (typeof raw !== 'string' && typeof raw !== 'number') return '';
+  const text = String(raw)
+    .replace(/\r\n?/g, '\n')
+    .replace(/[ \t]+$/gm, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  return text.length > TEXT_MAX_CHARS ? text.slice(0, TEXT_MAX_CHARS) : text;
+}
+
 /** 锚点表还没带 qpHash 时的占位（此时只能按 paperId 分卷）。 */
 const NO_QP_HASH = '~';
 
@@ -517,13 +540,17 @@ export interface QuestionAnswerEntry {
   mark: number;
   /** 这道题的笔迹引用（只在下标层面存在；null = 没笔迹） */
   ink: PageInkRef | null;
+  /** 文字作答（语音转写 / 键盘输入；'' = 没写）。与笔迹**并存**，互不覆盖。 */
+  text: string;
+  /** 文字是否非空（`text !== ''` 的语义化版本，给 UI 用） */
+  hasText: boolean;
   /** 自评勾选（null = 没动过自评） */
   ticks: string[] | null;
   /** 手工自评分原值（未校验；null = 没填） */
   manual: string | number | null;
   /** 是否完成（显式设置优先；没设置 ⇒ 按作答痕迹推导） */
   done: boolean;
-  /** 有没有作答痕迹（笔迹 / 勾分 / 手工分 / 选项） */
+  /** 有没有作答痕迹（笔迹 / 文字 / 勾分 / 手工分 / 选项） */
   answered: boolean;
   /** 选择题选中的项；非选择题为 null */
   choice: PaperResponse;
@@ -540,6 +567,8 @@ export interface AnswerBookSnapshot {
   entries: {
     no: string;
     ink: PageInkRef | null;
+    /** 文字作答；null / 缺省 = 没写（清空后不写空串，省字节也不含糊） */
+    text: string | null;
     ticks: string[] | null;
     manual: string | number | null;
     done: boolean | null;
@@ -566,6 +595,8 @@ export interface AnswerBookRow {
   answered: boolean;
   /** 笔迹引用：页号 + 笔迹数（0 表示这题没写） */
   ink: { page: number; strokes: number } | null;
+  /** 文字作答：字符数（0 = 没写；与笔迹各算各的，互不覆盖） */
+  text: { chars: number; hasText: boolean };
   self: {
     mode: 'points' | 'manual';
     usable: boolean;
@@ -599,6 +630,14 @@ export interface AnswerBook {
   question(no: string): PaperQuestion | null;
   /** 记录某题在某一页的笔迹引用；null = 这题这页没写（清空） */
   setInk(no: string, ref: PageInkRef | null): boolean;
+  /**
+   * 写某题的文字作答（语音转写 / 键盘输入）。
+   * `''` / `null` = 清空（不写空 key，也不留空字段）；与 `setInk` **互不影响**。
+   * 返回值：题号不认识 ⇒ false。
+   */
+  setText(no: string, text: string | null): boolean;
+  /** 这道题的文字作答（没写 ⇒ ''） */
+  text(no: string): string;
   /** 勾/取消某个给分点；键是 `p0`/`p1`… */
   toggleSelfAssess(no: string, key: string): string[];
   setSelfAssessTicks(no: string, ticks: readonly string[] | null): boolean;
@@ -629,6 +668,7 @@ export interface AnswerBookInit {
 
 interface MutableEntry {
   ink: PageInkRef | null;
+  text: string;
   ticks: string[] | null;
   manual: string | number | null;
   done: boolean | null;
@@ -636,7 +676,7 @@ interface MutableEntry {
 }
 
 function blankEntry(): MutableEntry {
-  return { ink: null, ticks: null, manual: null, done: null, choice: null };
+  return { ink: null, text: '', ticks: null, manual: null, done: null, choice: null };
 }
 
 function cleanTicks(ticks: readonly string[] | null | undefined): string[] | null {
@@ -702,7 +742,8 @@ export function createAnswerBook(init: AnswerBookInit): AnswerBook {
     const e = peek(no);
     if (!q || !e) return false;
     if (isObjectivePaperQuestion(q)) return choiceFilled(e.choice);
-    return inkFilled(e.ink) || (e.ticks?.length ?? 0) > 0 || manualFilled(e.manual);
+    /* 文字与笔迹**任一**为非空即「有作答」：语音/键盘写下的答案也是答案。 */
+    return inkFilled(e.ink) || e.text !== '' || (e.ticks?.length ?? 0) > 0 || manualFilled(e.manual);
   };
 
   const isDone = (no: string): boolean => {
@@ -729,6 +770,8 @@ export function createAnswerBook(init: AnswerBookInit): AnswerBook {
       kind: q.kind,
       mark: questionMarkOf(q),
       ink: e?.ink ? { ...e.ink, strokeIndexes: e.ink.strokeIndexes.slice(), ranges: e.ink.ranges.map((r) => ({ ...r })) } : null,
+      text: e?.text ?? '',
+      hasText: (e?.text ?? '') !== '',
       ticks: e?.ticks ? e.ticks.slice() : null,
       manual: e?.manual ?? null,
       done: isDone(no),
@@ -764,6 +807,14 @@ export function createAnswerBook(init: AnswerBookInit): AnswerBook {
         ranges: toStrokeRanges(strokeIndexes)
       };
       return true;
+    },
+    setText(no, text) {
+      if (!byNo.has(String(no ?? ''))) return false;
+      ensure(no).text = normalizeAnswerText(text);
+      return true;
+    },
+    text(no) {
+      return peek(no)?.text ?? '';
     },
     toggleSelfAssess(no, key2) {
       const e = ensure(no);
@@ -860,6 +911,7 @@ export function createAnswerBook(init: AnswerBookInit): AnswerBook {
       const review = phase === 'graded' ? book.reviewChoices() : null;
       for (const q of structure?.questions || []) {
         const e = peek(q.no);
+        const text = e?.text ?? '';
         const row: AnswerBookRow = {
           no: q.no,
           kind: q.kind,
@@ -867,6 +919,7 @@ export function createAnswerBook(init: AnswerBookInit): AnswerBook {
           done: isDone(q.no),
           answered: answered(q.no),
           ink: inkFilled(e?.ink ?? null) && e?.ink ? { page: e.ink.page, strokes: e.ink.strokeIndexes.length } : null,
+          text: { chars: text.length, hasText: text !== '' },
           self: null,
           choice: null
         };
@@ -923,6 +976,8 @@ export function createAnswerBook(init: AnswerBookInit): AnswerBook {
         entries.push({
           no,
           ink: e.ink ? { page: e.ink.page, strokeIndexes: e.ink.strokeIndexes.slice(), ranges: e.ink.ranges.map((r) => ({ ...r })) } : null,
+          /** 空文字存 null：清空后不写空串（快照里也不留空字段） */
+          text: e.text === '' ? null : e.text,
           ticks: e.ticks ? e.ticks.slice() : null,
           manual: e.manual,
           done: e.done,
@@ -951,6 +1006,8 @@ export function restoreAnswerBook(init: AnswerBookInit, snapshot: unknown): Answ
     const no = String(raw?.no ?? '');
     if (!no || !book.question(no)) continue;
     if (raw.ink && Array.isArray(raw.ink.strokeIndexes)) book.setInk(no, raw.ink);
+    /* 旧快照没有 text 字段 ⇒ 跳过（不把「没这个字段」读成「写了空」）。 */
+    if (typeof raw.text === 'string' && raw.text !== '') book.setText(no, raw.text);
     if (Array.isArray(raw.ticks)) book.setSelfAssessTicks(no, raw.ticks);
     if (raw.manual !== null && raw.manual !== undefined) book.setManualScore(no, raw.manual);
     if (raw.done !== null && raw.done !== undefined) book.setDone(no, raw.done);
@@ -962,7 +1019,9 @@ export function restoreAnswerBook(init: AnswerBookInit, snapshot: unknown): Answ
 
 export default {
   ANSWER_BOOK_KEY_PREFIX,
+  TEXT_MAX_CHARS,
   answerBookKey,
+  normalizeAnswerText,
   createAnswerBook,
   restoreAnswerBook,
   extractQuestionInk,

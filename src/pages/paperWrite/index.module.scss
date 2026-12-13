@@ -767,6 +767,17 @@
   border-color: #c7371a;
 }
 
+/* 「语音」入口打开时的选中态（与工具条的 btnOn 同色系） */
+.moreBtnOn {
+  background: #eaf1ff;
+  border-color: #c9d9f7;
+}
+
+.moreBtnOn .moreBtnText {
+  color: #2f6df6;
+  font-weight: 600;
+}
+
 .moreBtnDanger .moreBtnText {
   color: #ffffff;
 }
@@ -776,4 +787,96 @@
   line-height: 1;
   color: #2a3342;
   text-align: center;
+}
+
+/* ---------- 文字作答 / 语音（每题一层文字，与笔迹并存） ---------- */
+
+.answerNav {
+  flex: 0 0 auto;
+  min-height: 28PX;
+  padding: 0 8PX;
+  display: flex;
+  align-items: center;
+  border-radius: 7PX;
+  border: 1PX solid #dfe3ea;
+  background: #f7f9fc;
+}
+
+.answerNavText {
+  font-size: 11.5PX;
+  color: #2f6df6;
+}
+
+.answerText {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 88PX;
+  margin: 4PX 0;
+  padding: 8PX;
+  font-size: 13PX;
+  line-height: 1.5;
+  color: #1b2432;
+  background: #fbfcfe;
+  border: 1PX solid #dbe2ec;
+  border-radius: 8PX;
+  resize: vertical;
+}
+
+.answerBar {
+  display: flex;
+  align-items: center;
+  gap: 8PX;
+  margin-top: 2PX;
+}
+
+.answerMic,
+.answerLang,
+.answerClear {
+  flex: 0 0 auto;
+  height: 44PX;
+  min-width: 56PX;
+  padding: 0 10PX;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border-radius: 10PX;
+  border: 1PX solid #dfe3ea;
+  background: #f7f9fc;
+}
+
+.answerMicText,
+.answerLangText,
+.answerClearText {
+  font-size: 12PX;
+  line-height: 1;
+  color: #2a3342;
+}
+
+.answerMicOn {
+  background: #c7371a;
+  border-color: #c7371a;
+}
+
+.answerMicOn .answerMicText {
+  color: #ffffff;
+  font-weight: 600;
+}
+
+/* 没有 Web Speech 的宿主（iPad Safari）：不装成录音键，视觉上也退成「聚焦输入框」 */
+.answerMicFlat {
+  background: #eef1f6;
+  border-style: dashed;
+}
+
+.answerMicFlat .answerMicText {
+  color: #4a5464;
+}
+
+.answerLang {
+  min-width: 44PX;
+}
+
+.answerClear {
+  margin-left: auto;
 }

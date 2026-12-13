@@ -604,6 +604,15 @@ jobs:
         # 模型调用被桩掉 ⇒ 零网络、零额度；桩里的假结果与真实结果不一致时门禁必须红。
         run: npm run verify:paper-exam
 
+      - name: 整页卷面「作答状态 + 文字/语音作答」门禁（身份键 / 笔迹与文字并存 / 无 API 不伪造）
+        # 手写卷面的数据层（src/services/paperAnswer.ts）与语音能力层（src/services/paperSpeech.ts）。
+        # 守的四类安静失效：①文字与笔迹互相覆盖（写一处清掉另一处）；
+        # ②清空后留下空串/空 key（看起来有作答、实际是空）；③刷新后文字丢失；
+        # ④没有 Web Speech 的宿主（iPad Safari）被「假装识别」—— 一个转写回调都不许触发。
+        # 识别器与 window 都是桩 ⇒ 零网络、零浏览器、零权限；真浏览器路径由
+        # `.tmp-verify/paperWrite/verify.mjs` 的 CDP 探针打（本机跑，不进 CI）。
+        run: npm run test:paper-answer
+
       - name: 真题「应用内阅读 / 下载 / 离线缓存」门禁（失败原因 / 缓存状态 / 两端接线）
         # 这条功能的失败模式全是安静的：源站不给跨域读（CAIE 实测无 ACAO 头）会被当成
         # 「网络问题」反复重试；下载失败却写成「已缓存」；拿到错误页也当卷子缓存。
