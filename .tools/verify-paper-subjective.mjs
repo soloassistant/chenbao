@@ -897,6 +897,51 @@ ok('C1 每个单元都能自评（给分点合计与官方分值对得上）', b
 ok('C1 官方没逐点给分的单元必须写明原因', badSingleReason.length === 0, badSingleReason.slice(0, 3).join('; '));
 console.log(`  ℹ 自评单元 ${unitCount} 个 / 给分点 ${pointCount} 个 / 形态分布 ${JSON.stringify(kindCount)}`);
 
+/* ── C1b. 页面契约：勾选索引对得上、全勾 = 官方分值 ─────────────────
+ *
+ * 页面按 `plan.items[i]` 与 `q.points[i]` **同一顺序**渲染（点第 i 个给分点 = 勾第 i 个键）。
+ * 一旦服务层把 items 过滤/重排，页面就会「点 A 得 B 的分」——这种错**不会报错**，
+ * 只会安静地把分算到别人头上。所以逐单元断言两件事：
+ *   ① items 与 points 一一对应（长度、顺序、文本都一致）
+ *   ② 全勾 ⇒ 自评得分**恰好等于**官方分值（按组封顶后仍等于）
+ *   ③ 整题给分的单元：给满分 ⇒ 恰好等于官方分值
+ */
+const badItemsAlign = [];
+const badFullTick = [];
+const badManualFull = [];
+let pointUnits = 0;
+let manualUnits = 0;
+for (const p of papers) {
+  for (const q of p.questions || []) {
+    if (impl.isPointUnit(q)) {
+      pointUnits += 1;
+      const pl = impl.planSubjectivePoints(q);
+      const pts = q.points || [];
+      const align =
+        pl.items.length === pts.length &&
+        pts.every((pt, i) => String(pl.items[i]?.text ?? '') === String(pt.text ?? '') && Number(pl.items[i]?.mark) === Number(pt.mark));
+      if (!align) badItemsAlign.push(`${p.key}/${q.no}: items ${pl.items.length} vs points ${pts.length}`);
+      const g = impl.gradeSubjectivePoints(
+        q,
+        pl.items.map((i) => i.key)
+      );
+      if (g.awarded !== Number(q.mark) || g.max !== Number(q.mark)) {
+        badFullTick.push(`${p.key}/${q.no}: 全勾 ${g.awarded}/${g.max} ≠ 官方 ${q.mark}`);
+      }
+    } else {
+      manualUnits += 1;
+      const r = impl.scoreManual(q, q.mark);
+      if (!r.ok || r.awarded !== Number(q.mark) || r.max !== Number(q.mark)) {
+        badManualFull.push(`${p.key}/${q.no}: 给满分 ${r.awarded}/${r.max} ≠ 官方 ${q.mark}`);
+      }
+    }
+  }
+}
+ok('C1b 点式单元：给分点条目与官方给分点一一对应（页面按同一下标渲染）', badItemsAlign.length === 0, badItemsAlign.slice(0, 3).join('; '));
+ok('C1b 点式单元：全勾 ⇒ 自评得分恰好等于官方分值', badFullTick.length === 0, badFullTick.slice(0, 3).join('; '));
+ok('C1b 整题给分单元：给满分 ⇒ 恰好等于官方分值', badManualFull.length === 0, badManualFull.slice(0, 3).join('; '));
+console.log(`  ℹ 点式单元 ${pointUnits} 个（逐点勾选）/ 整题给分单元 ${manualUnits} 个（官方没逐点分值）`);
+
 /* ── C2. 题面图：挂在大题上，只渲一次 ──────────────────────────── */
 section('C2. 题面图（挂大题、只渲一次）');
 

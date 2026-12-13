@@ -67,6 +67,27 @@ export default [
     to: '  const m = /(\\d{4})\\.pdf/i.exec(String(url || \'\'));',
     cmd: 'node .tools/verify-paper-subjective.mjs'
   },
+  {
+    label: '给分点条目被重排（页面「点第 1 个」勾到最后一个的分）⇒ C1b 必须红',
+    file: 'src/services/paperSubjective.ts',
+    from: '  const items = plan.items.length ? plan.items : buildSelfAssessItems(points);',
+    to: '  const items = plan.items.length ? plan.items.slice().reverse() : buildSelfAssessItems(points);',
+    cmd: 'node .tools/verify-paper-subjective.mjs'
+  },
+  {
+    label: '算分时不再按官方分组封顶（互斥选项全勾 ⇒ 超过官方分值）⇒ C1b 必须红',
+    file: 'src/services/paperSubjective.ts',
+    from: '  const res = gradeSelfAssess(plan.items, ticked, unit?.pointGroups || null, unit?.cap ?? null);',
+    to: '  const res = gradeSelfAssess(plan.items, ticked, null, null);',
+    cmd: 'node .tools/verify-paper-subjective.mjs'
+  },
+  {
+    label: '整题给分的满分算错（多 1 分 ⇒ 自评上限超过官方分值）⇒ C1b 必须红',
+    file: 'src/services/paperSubjective.ts',
+    from: '  const max = Number(unit?.mark ?? 0);',
+    to: '  const max = Number(unit?.mark ?? 0) + 1;',
+    cmd: 'node .tools/verify-paper-subjective.mjs'
+  },
 
   /* ── 数学 ms：给分码识别 ─────────────────────────────────────── */
   {
