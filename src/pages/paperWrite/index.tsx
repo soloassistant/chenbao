@@ -868,6 +868,9 @@ function PaperSheet() {
       setBanner('这份卷面还没有题目锚点，暂时没有题可以写文字答案');
       return false;
     }
+    /* 面板说的是「第 N 题（第 X 页）」，卷面就得停在那页 —— 否则会出现「面板讲第 2 页、卷面在第 1 页」。 */
+    const anchor = paper.anchors.find((a) => a.no === target) || null;
+    if (anchor && anchor.page !== pageNoRef.current) goPage(anchor.page - 1);
     answerOpenRef.current = true;
     setAnswerOpen(true);
     setMoreOpen(false);
