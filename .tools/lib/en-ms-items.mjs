@@ -35,6 +35,7 @@
  */
 
 import { splitCriteria } from './paper-text.mjs';
+import { isBulletWord } from './award-points.mjs';
 
 const HEADER_ITEM = /^item$/i;const HEADER_QUESTION = /^question$/i;
 const HEADER_ANSWER = /^answer$/i;
@@ -89,7 +90,7 @@ const OVERVIEW_HEADING = /overview\s+of\s+items\s+for\s+question\s+(\d+)/i;
 /** 「Marking criteria for Question 1(f)」 / 「Marking Criteria for Question 3」 */
 const CRITERIA_HEADING = /marking\s+criteria\s+for\s+question\s+([\d()a-z]+)/i;
 /** 页眉/页脚/说明行 */
-const NOISE = [/^©/, /Cambridge University Press/, /^PUBLISHED$/i, /Page\s+\d+\s+of\s+\d+/i];
+const NOISE = [/^©/, /Cambridge University Press/, /^PUBLISHED$/i, /Page\s+\d+\s+of\s+\d+/i, /Mark Scheme/i];
 
 function wordsOf(line) {
   if (Array.isArray(line.words) && line.words.length) return line.words;
@@ -182,6 +183,18 @@ export function extractEnglishMs(lines, opts = {}) {
         ovRows: 0,
         aoMarks: [],
         criteria: '',
+        /**
+         * 官方给分说明里的**要点分组**（英语写法：行首项目符号）。
+         *
+         * ⚠️ 项目符号的字形被 pdfplumber 抽成了**空文本的词**（宽 ~5pt，x=104），
+         *   真正的文字从 x=125.2 起 ⇒ 「行首有那个空词」= 这一行是一个要点的开头，
+         *   缩进更深的行是它的**续行**（同一个要点）。
+         *
+         * 实测 0500/11 的 1(b)(i)：两组（`strange / curious / …` 与 `forms / kinds / …`）
+         *   ⇒ 官方写「both strands」⇒ 2 个要素点。
+         */
+        groups: [],
+        groupTextX: null,
         page: null,
         top: null,
         bottom: null,
@@ -289,6 +302,31 @@ export function extractEnglishMs(lines, opts = {}) {
       const no = qWords.map((w) => w.text).join('').trim();
       const aWords = ws.filter((w) => w.x0 >= cols.answerLeft && w.x1 <= cols.marksLeft);
       const mWords = ws.filter((w) => w.x0 >= cols.marksLeft && w.x1 <= cols.marksRight);
+      /**
+       * 要点分组的行级判定：
+       *   · 行首第一个词**文本为空** ⇒ 那是项目符号字形 ⇒ 这一行开一个**新要点**
+       *   · 行首 x 不比要点文字起点更靠右 ⇒ 上一要点的**续行**
+       *   · 其余 ⇒ 普通说明行（进 criteria，不进要点）
+       */
+      const noteGroup = (it, words) => {
+        if (!words.length) return;
+        const first = words[0];
+        const isBullet = isBulletWord(first);
+        const body = isBullet ? words.slice(1) : words;
+        const bodyText = body.map((w) => w.text).join(' ').trim();
+        if (isBullet) {
+          if (!bodyText) return;
+          const bx = body.length ? body[0].x0 : first.x1;
+          it.groups.push({ text: bodyText, x: bx });
+          if (it.groupTextX == null) it.groupTextX = bx;
+          return;
+        }
+        const gx = it.groupTextX;
+        if (gx != null && first.x0 >= gx - 1 && it.groups.length) {
+          const last = it.groups[it.groups.length - 1];
+          last.text = `${last.text} ${bodyText}`.trim();
+        }
+      };
       if (ITEM_NO.test(no)) {
         const it = ensureItem(no);
         const mk = mWords.map((w) => w.text).join('').trim();
@@ -298,7 +336,10 @@ export function extractEnglishMs(lines, opts = {}) {
         it.top = line.top ?? it.top;
         it.bottom = line.bottom ?? it.bottom;
         currentItem = it;
-        if (aWords.length) it.criteria = `${it.criteria} ${aWords.map((w) => w.text).join(' ')}`.trim();
+        if (aWords.length) {
+          it.criteria = `${it.criteria} ${aWords.map((w) => w.text).join(' ')}`.trim();
+          noteGroup(it, aWords);
+        }
         continue;
       }
       /* 续行：答案正文 / **追加给分码**
@@ -308,8 +349,10 @@ export function extractEnglishMs(lines, opts = {}) {
        *    但累加只能写进 `qaMark`，不能写 `mark`（见 ensureItem 的注释）。
        */
       if (currentItem) {
-        if (aWords.length)
+        if (aWords.length) {
           currentItem.criteria = `${currentItem.criteria} ${aWords.map((w) => w.text).join(' ')}`.trim();
+          noteGroup(currentItem, aWords);
+        }
         const mk = mWords.map((w) => w.text).join('').trim();
         const m = markFromToken(mk);
         if (m != null && m > 0) {

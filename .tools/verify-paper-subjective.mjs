@@ -34,6 +34,20 @@ import { extractMarkPoints, sumPointMarks } from './lib/ms-mark-points.mjs';
 import { extractEnglishMs, markFromToken, isMarkCode } from './lib/en-ms-items.mjs';
 import { extractEnglishQpItems } from './lib/en-qp-items.mjs';
 import { cleanPdfText, splitCriteria } from './lib/paper-text.mjs';
+import {
+  awardCodeFromToken,
+  awardInlineCodes,
+  awardCandidates,
+  awardPointsOfUnit,
+  parseAwardUnits,
+  sumAwardMarks,
+  awardUnitMax,
+  checkAwardUnit,
+  englishAwardPoints,
+  hasBandedWording,
+  readAnyFromHint
+} from './lib/award-points.mjs';
+import { extractQpPartMarks } from './lib/qp-part-marks.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
@@ -354,47 +368,102 @@ ok(
 /* ── B5. 站内服务层（守卫） ─────────────────────────────────────── */
 section('B5. 站内服务层的守卫行为（构造输入）');
 
-const fakePointsQuestion = {
-  no: 'X1',
+/** 码型单元：官方给分码，每个码就是一分。 */
+const fakePointsUnit = {
+  no: 'X1(a)',
+  group: 'X1',
   mark: 3,
-  parts: [
-    {
-      no: 'X1(a)',
-      totalMark: 3,
-      pointSum: 3,
-      points: [
-        { code: 'M1', mark: 1, guidance: 'g1', answer: 'a1' },
-        { code: 'A1', mark: 2, guidance: 'g2', answer: 'a2' }
-      ]
-    }
+  cap: 3,
+  pointKind: 'code',
+  pointReason: '',
+  pointGroups: [{ id: 'g0', cap: 3 }],
+  points: [
+    { code: 'M1', mark: 1, text: 'g1', group: 'g0' },
+    { code: 'A1', mark: 2, text: 'g2', group: 'g0' }
   ]
 };
-const plan = impl.planSubjectivePoints(fakePointsQuestion);
+const plan = impl.planSubjectivePoints(fakePointsUnit);
 ok('B5 给分点合计 == 官方分值 ⇒ 可自评', plan.usable === true, plan.reason);
 ok('B5 可自评时给分点条目数 = 2', plan.items.length === 2);
-const g = impl.gradeSubjectivePoints(fakePointsQuestion, [plan.items[0].key]);
+const g = impl.gradeSubjectivePoints(fakePointsUnit, [plan.items[0].key]);
 ok('B5 勾 1 个给分点 = 1 分', g.awarded === 1 && g.max === 3, JSON.stringify(g));
 
-const badQuestion = {
-  no: 'X2',
+/** 分值对不上 ⇒ 不自评（不给一个看起来很确定的错分数）。 */
+const badUnit = {
+  no: 'X2(a)',
+  group: 'X2',
   mark: 5,
-  parts: [
-    {
-      no: 'X2(a)',
-      totalMark: 5,
-      pointSum: 3,
-      points: [
-        { code: 'M1', mark: 1, guidance: '', answer: '' },
-        { code: 'A1', mark: 2, guidance: '', answer: '' }
-      ]
-    }
+  cap: 5,
+  pointKind: 'code',
+  pointReason: '',
+  pointGroups: [{ id: 'g0', cap: 5 }],
+  points: [
+    { code: 'M1', mark: 1, text: '', group: 'g0' },
+    { code: 'A1', mark: 2, text: '', group: 'g0' }
   ]
 };
-const badPlan = impl.planSubjectivePoints(badQuestion);
+const badPlan = impl.planSubjectivePoints(badUnit);
 ok('B5 给分点合计 ≠ 官方分值 ⇒ 不可自评', badPlan.usable === false);
 ok('B5 不可自评时给出原因', typeof badPlan.reason === 'string' && badPlan.reason.length > 0);
-const badGrade = impl.gradeSubjectivePoints(badQuestion, ['p0']);
+const badGrade = impl.gradeSubjectivePoints(badUnit, ['p0']);
 ok('B5 不可自评时不产生分数', badGrade.awarded === 0, JSON.stringify(badGrade));
+
+/** 清单型 + 官方分组：`1 分基础分` + `从这 3 条里再选 1 个（最多 1 分）`。 */
+const groupedUnit = {
+  no: 'X3',
+  group: 'X3',
+  mark: 2,
+  cap: 2,
+  pointKind: 'list',
+  pointReason: '',
+  pointGroups: [
+    { id: 'g0', cap: 1 },
+    { id: 'g1', cap: 1 }
+  ],
+  points: [
+    { code: '', mark: 1, text: '基础要点', group: 'g0' },
+    { code: '', mark: 1, text: '备选 a', group: 'g1' },
+    { code: '', mark: 1, text: '备选 b', group: 'g1' }
+  ]
+};
+const groupedPlan = impl.planSubjectivePoints(groupedUnit);
+ok('B5 分组封顶后仍能对上官方分值 ⇒ 可自评', groupedPlan.usable === true, groupedPlan.reason);
+const groupedAll = impl.gradeSubjectivePoints(
+  groupedUnit,
+  groupedPlan.items.map((i) => i.key)
+);
+ok('B5 互斥选项勾满也不超封顶（3 个给分点仍只值 2 分）', groupedAll.awarded === 2 && groupedAll.max === 2, JSON.stringify(groupedAll));
+const groupedOnlyAlt = impl.gradeSubjectivePoints(groupedUnit, [groupedPlan.items[1].key, groupedPlan.items[2].key]);
+ok('B5 没勾基础分 ⇒ 只拿到备选那 1 分', groupedOnlyAlt.awarded === 1, JSON.stringify(groupedOnlyAlt));
+const groupedBase = impl.gradeSubjectivePoints(groupedUnit, [groupedPlan.items[0].key]);
+ok('B5 只勾基础分 = 1 分', groupedBase.awarded === 1, JSON.stringify(groupedBase));
+
+/** 官方没逐点分值 ⇒ 整题给分（不是点式单元）。 */
+const singleUnit = {
+  no: 'X4',
+  group: 'X4',
+  mark: 5,
+  cap: 5,
+  pointKind: 'single',
+  pointReason: '官方评分标准没逐点给分 ⇒ 整小问一个给分点',
+  pointGroups: [{ id: 'g0', cap: 5 }],
+  points: [{ code: '', mark: 5, text: '', group: 'g0' }]
+};
+ok('B5 官方没逐点分值的单元不是点式单元', impl.isPointUnit(singleUnit) === false);
+{
+  /* 整题给分的单元：分数只能走整题通道（勾给分点的键数组在那里是**非法分数**） */
+  const singlePaper = {
+    key: 'TEST3',
+    layout: 'image',
+    maxMark: 5,
+    groups: [{ no: 'X4', mark: 5 }],
+    questions: [singleUnit]
+  };
+  const singleSum = impl.sumSubjective(singlePaper, { X4: ['p0'] });
+  ok('B5 整题给分的单元不能靠勾给分点拿分（数组分数不合法 ⇒ 不计入）', singleSum.awarded === 0 && singleSum.max === 0, JSON.stringify(singleSum));
+  const singleSum2 = impl.sumSubjective(singlePaper, { X4: '3' });
+  ok('B5 整题给分的单元走整题通道（3 分计入）', singleSum2.awarded === 3 && singleSum2.max === 5, JSON.stringify(singleSum2));
+}
 
 ok('B5 手工分：空 = 0 分（未作答，不是错）', impl.scoreManual({ mark: 5 }, '').awarded === 0);
 ok('B5 手工分：合法值原样计入', impl.scoreManual({ mark: 5 }, 3).awarded === 3);
@@ -405,11 +474,15 @@ ok('B5 手工分：非数字 ⇒ 拒绝', impl.scoreManual({ mark: 5 }, 'abc').o
 
 const mixedPaper = {
   key: 'TEST',
-  mode: 'manual',
+  layout: 'image',
   maxMark: 8,
-  questions: [
+  groups: [
     { no: 'A', mark: 3 },
     { no: 'B', mark: 5 }
+  ],
+  questions: [
+    { ...singleUnit, no: 'A', group: 'A', mark: 3, cap: 3, pointGroups: [{ id: 'g0', cap: 3 }], points: [{ code: '', mark: 3, text: '', group: 'g0' }] },
+    { ...singleUnit, no: 'B', group: 'B', mark: 5, cap: 5 }
   ]
 };
 const mixed = impl.sumSubjective(mixedPaper, { A: '2', B: '99' });
@@ -419,11 +492,12 @@ ok('B5 越界的题在明细里被标成不可自评', mixed.rows[1]?.usable ===
 
 const ptsPaper = {
   key: 'TEST2',
-  mode: 'points',
+  layout: 'image',
   maxMark: 5,
-  questions: [fakePointsQuestion, badQuestion]
+  groups: [{ no: 'X1', mark: 3 }, { no: 'X2', mark: 5 }],
+  questions: [fakePointsUnit, badUnit]
 };
-const ptsSum = impl.sumSubjective(ptsPaper, { X1: [plan.items[0].key] });
+const ptsSum = impl.sumSubjective(ptsPaper, { 'X1(a)': [plan.items[0].key] });
 ok('B5 不可自评的题不混进总分', ptsSum.awarded === 1, JSON.stringify(ptsSum));
 ok('B5 不可自评的题不混进满分', ptsSum.max === 3, JSON.stringify(ptsSum));
 
@@ -433,7 +507,240 @@ ok(
 );
 ok('B5 非真题直链 → 空 key', impl.subjectiveKeyFromUrl('https://example.com/a.pdf') === '');
 
-/* ── C. 真实数据一致性 ───────────────────────────────────────────── */
+/* ── B7. 给分点抽取（award-points：五族载体 + 分组封顶） ─────────────
+ *
+ * ⚠️ 这里**直接调用共享纯函数**（不是读源码找符号）——
+ *   判定逻辑只写一份，构建脚本与门禁共用；行为变了这里必红。
+ */
+section('B7. 给分点抽取（构造输入：五族载体 + 分组封顶）');
+
+/* ms 表的几何（实测 0500/11：Question@45-93、Answer@283-322、Marks@516-547） */
+const AW_HEADER = line([
+  { text: 'Question', x0: 45, x1: 92.6 },
+  { text: 'Answer', x0: 282.7, x1: 322.4 },
+  { text: 'Marks', x0: 515.5, x1: 547.3 }
+]);
+/** 造一行：no 在题号列、answer 在答案列、marks 在分值列 */
+function msRow(no, answer, marks) {
+  const words = [];
+  if (no) words.push({ text: no, x0: 45, x1: 92 });
+  if (answer) words.push({ text: answer, x0: 104, x1: 104 + Math.max(12, answer.length * 4) });
+  for (const m of marks || []) words.push({ text: m, x0: 544, x1: 552 });
+  return line(words);
+}
+/** 取某个小问的抽取结果（ctx 里给题面标称分值 = 官方分值的独立外部锚） */
+function unitOf(lines, no, qpMark) {
+  const parsed = parseAwardUnits(lines);
+  const u = parsed.units.find((x) => x.no === no);
+  const ctx = qpMark == null ? {} : { qpMarks: new Map([[no, qpMark]]) };
+  return u ? awardPointsOfUnit(u, ctx) : null;
+}
+
+{
+  /* ① 码型：每个给分码一点，码里的数字 = 分值；**括注码不计分** */
+  const u = unitOf(
+    [
+      AW_HEADER,
+      msRow('1(a)', 'one arrow vertically downward', ['B1']),
+      msRow(null, 'one arrow vertically upwards', ['B1']),
+      msRow(null, 'other methods possible', ['(C1)'])
+    ],
+    '1(a)',
+    2
+  );
+  ok('B7 码型：识别为 code', u?.kind === 'code', u?.kind);
+  ok('B7 码型：2 个给分点（括注码 (C1) 不计分）', u?.points.length === 2, JSON.stringify(u?.points));
+  ok('B7 码型：给分点分值合计 == 官方分值', sumAwardMarks(u?.points) === Number(u?.mark), `${sumAwardMarks(u?.points)} vs ${u?.mark}`);
+  ok('B7 码型：题面标称分值与给分点合计一致 ⇒ 可自评', checkAwardUnit(u).ok === true, JSON.stringify(checkAwardUnit(u)));
+}
+
+{
+  /* ①b 读不到官方分值（题面没有标称、ms 也没有裸数字）⇒ 不自评（不猜） */
+  const u = unitOf(
+    [
+      AW_HEADER,
+      msRow('1(a)', 'one arrow vertically downward', ['B1'])
+    ],
+    '1(a)'
+  );
+  ok('B7 读不到官方分值 ⇒ 封顶为空（不给一个猜出来的分值）', u?.cap === null, String(u?.cap));
+  ok('B7 读不到官方分值 ⇒ checkAwardUnit 拒绝', checkAwardUnit(u).ok === false, JSON.stringify(checkAwardUnit(u)));
+}
+
+{
+  /* ② 内嵌码：只认**行首**的 M + 数字（FA7 / R1 不是给分码） */
+  ok('B7 内嵌码：行首 M1 被认出来', awardInlineCodes('M1 adds Mg to FA7').length === 1);
+  ok('B7 内嵌码：行首 FA7 不算给分码', awardInlineCodes('FA7 records dark grey').length === 0);
+  ok('B7 内嵌码：行首 R1 不算给分码', awardInlineCodes('R1 reversibility').length === 0);
+  const u = unitOf(
+    [
+      AW_HEADER,
+      msRow('3(a)(i)', 'M1 adds Mg to FA7', ['5']),
+      msRow(null, 'M2 adds Mg to FA8 and FA9', []),
+      msRow(null, 'M3 clear indication', []),
+      msRow(null, 'M4 Any one of the following', []),
+      msRow(null, 'M5 all three identities correct', [])
+    ],
+    '3(a)(i)'
+  );
+  ok('B7 内嵌码型：识别为 inline', u?.kind === 'inline', u?.kind);
+  ok('B7 内嵌码型：5 个给分点，各 1 分', u?.points.length === 5 && sumAwardMarks(u?.points) === 5, JSON.stringify(u?.points));
+  ok('B7 内嵌码型：给分点分值合计 == 官方分值', sumAwardMarks(u?.points) === Number(u?.mark));
+}
+
+{
+  /* ③ 括注型：答案要点末尾的 (1) = 1 分 */
+  const u = unitOf(
+    [
+      AW_HEADER,
+      msRow('1(b)', 'bonding pair of electrons between each H and O (1)', ['2']),
+      msRow(null, 'no extra electrons on the H atom(s) (1)', [])
+    ],
+    '1(b)'
+  );
+  ok('B7 括注型：识别为 paren', u?.kind === 'paren', u?.kind);
+  ok('B7 括注型：2 个 (1) = 2 分', u?.points.length === 2 && sumAwardMarks(u?.points) === 2, JSON.stringify(u?.points));
+}
+
+{
+  /* ④ 清单型：候选要点各 1 分，封顶 = 官方分值 */
+  const u = unitOf(
+    [
+      AW_HEADER,
+      msRow('1(c)', 'make complex molecules ticked ;', ['2']),
+      msRow(null, 'rapid reproduction rate ticked ;', [])
+    ],
+    '1(c)'
+  );
+  ok('B7 清单型：识别为 list', u?.kind === 'list', u?.kind);
+  ok('B7 清单型：2 个要点各 1 分', u?.points.length === 2 && sumAwardMarks(u?.points) === 2, JSON.stringify(u?.points));
+  ok('B7 清单型：可自评（封顶后 == 官方分值）', checkAwardUnit(u).ok === true, JSON.stringify(checkAwardUnit(u)));
+}
+
+{
+  /* ⑤ 候选要点数 < 官方分值 ⇒ 不拆点（拆了会给出比官方更细的假分值） */
+  const u = unitOf(
+    [
+      AW_HEADER,
+      msRow('4(d)', 'transmissible', ['2']),
+      msRow(null, 'non-transmissible', [])
+    ],
+    '4(d)'
+  );
+  ok('B7 要点不够 ⇒ 整题一个给分点', u?.kind === 'single', u?.kind);
+  ok('B7 要点不够 ⇒ 写明原因（要能直接给用户看）', String(u?.reason || '').length > 0, u?.reason);
+  ok('B7 要点不够 ⇒ 整题一个点仍与官方分值对得上', sumAwardMarks(u?.points) === Number(u?.mark));
+}
+
+{
+  /* ⑥ 分档措辞 ⇒ 官方没给逐点分值 ⇒ 整题一个点 */
+  ok('B7 分档措辞被认出来', hasBandedWording([{ text: '3 marks if all four letters are correct' }]) === true);
+  ok('B7 普通措辞不算分档', hasBandedWording([{ text: 'carbon dioxide ;' }]) === false);
+  const u = unitOf(
+    [
+      AW_HEADER,
+      msRow('1(a)', 'glycolysis B', ['3']),
+      msRow(null, '3 marks if all four letters are correct', []),
+      msRow(null, '1 mark if one or two letters are correct', [])
+    ],
+    '1(a)'
+  );
+  ok('B7 分档型 ⇒ 整题一个给分点', u?.kind === 'single', u?.kind);
+}
+
+{
+  /* ⑦ 官方分组：1 分基础分 + 「从这些里再选 1 个」（互斥选项） */
+  ok('B7 读得出「any one from」里的 1', readAnyFromHint([{ text: 'plus any one from:' }]) === 1);
+  ok('B7 读不出就没有（不猜）', readAnyFromHint([{ text: 'carbon dioxide ;' }]) === null);
+  const u = unitOf(
+    [
+      AW_HEADER,
+      msRow('1(b)(ii)', 'Golgi body / dictyosome ;', ['2']),
+      msRow(null, 'plus any one from:', []),
+      msRow(null, 'modifies / processes, protein(s) ;', []),
+      msRow(null, 'packaging of proteins into (Golgi) vesicles ;', []),
+      msRow(null, 'AVP ;', [])
+    ],
+    '1(b)(ii)'
+  );
+  ok('B7 分组型：识别为 list', u?.kind === 'list', u?.kind);
+  ok('B7 分组型：两组（基础 1 分 / 备选 1 分）', (u?.groups || []).length === 2, JSON.stringify(u?.groups));
+  ok('B7 分组型：互斥选项不多算（封顶后 == 官方分值 2）', awardUnitMax(u) === 2, String(awardUnitMax(u)));
+  ok('B7 分组型：4 个给分点但只得 2 分', u?.points.length === 4 && sumAwardMarks(u?.points) === 4, JSON.stringify(u?.points));
+  ok('B7 分组型：可自评', checkAwardUnit(u).ok === true, JSON.stringify(checkAwardUnit(u)));
+}
+
+{
+  /* ⑧ 官方说明行（不以 `;` 收尾）不是给分点 */
+  const { candidates } = awardCandidates([
+    { text: 'both units must be used at least once', bullet: false },
+    { text: 'no transpiration when LVPD is 0 kPa ;', bullet: false }
+  ]);
+  ok('B7 说明行不算给分点', candidates.length === 2 && candidates[0].point === false && candidates[1].point === true, JSON.stringify(candidates.map((c) => c.point)));
+}
+
+{
+  /* ⑨ 英语措辞型：官方措辞决定给分点 */
+  const eachIdea = englishAwardPoints({
+    mark: 2,
+    criteria: 'Award 1 mark for each idea, up to a maximum of 2.',
+    bulletGroups: ['idea one', 'idea two', 'idea three']
+  });
+  ok('B7 英语 each idea ⇒ 清单型（封顶 2）', eachIdea.kind === 'list' && eachIdea.points.length === 3, JSON.stringify(eachIdea));
+  ok('B7 英语 each idea ⇒ 封顶 2 分', awardUnitMax({ points: eachIdea.points, groups: eachIdea.groups, cap: 2 }) === 2);
+
+  const strands = englishAwardPoints({
+    mark: 2,
+    criteria: 'Award 2 marks for full explanation (both strands). Award 1 mark for partial explanation.',
+    bulletGroups: ['strange / curious', 'forms / kinds']
+  });
+  ok('B7 英语 both strands ⇒ 要素型（2 个要素）', strands.kind === 'strand' && strands.points.length === 2, JSON.stringify(strands));
+
+  const anyFrom = englishAwardPoints({
+    mark: 1,
+    criteria: 'Award 1 mark for any combination of three from:',
+    bulletGroups: ['bamboo train(s)', 'dog sled(s)']
+  });
+  ok('B7 英语 any … from ⇒ 整题一个点（备选项不是逐点分值）', anyFrom.kind === 'single' && anyFrom.points.length === 1, JSON.stringify(anyFrom));
+
+  const banded = englishAwardPoints({
+    mark: 15,
+    criteria: 'Up to 10 marks are available for the content of your answer and up to 5 marks for the quality of your writing.',
+    bulletGroups: []
+  });
+  ok('B7 英语 分档/开放题 ⇒ 整题一个点', banded.kind === 'single' && banded.points[0].mark === 15, JSON.stringify(banded));
+}
+
+{
+  /* ⑩ Marks 列的给分码解析（括注码不计分） */
+  ok('B7 B1 → 1 分', awardCodeFromToken('B1')?.mark === 1);
+  ok('B7 A3 → 3 分', awardCodeFromToken('A3')?.mark === 3);
+  ok('B7 B2FT → 2 分', awardCodeFromToken('B2FT')?.mark === 2);
+  ok('B7 (C1) 括注码不计分', awardCodeFromToken('(C1)') === null);
+  ok('B7 认不出的 → null（不猜）', awardCodeFromToken('N/A') === null);
+}
+
+/* ── B8. 题面（qp）的小问级标称分值 ─────────────────────────────── */
+section('B8. 题面小问级标称分值（qp `[N]`）');
+{
+  /* 版式：大题号 x<60、字母小问 60–85、罗马小问 85–120、分值标记 x≈533 */
+  const qpLines = [
+    line([{ text: '1', x0: 50, x1: 55 }, { text: 'Fig.', x0: 72, x1: 90 }]),
+    line([{ text: '(a)', x0: 72, x1: 80 }, { text: '(i)', x0: 96, x1: 101 }, { text: 'For', x0: 118, x1: 140 }]),
+    line([{ text: '[2]', x0: 533, x1: 545 }]),
+    line([{ text: '(ii)', x0: 93, x1: 99 }, { text: 'Determine', x0: 118, x1: 160 }]),
+    line([{ text: '[1]', x0: 534, x1: 546 }]),
+    line([{ text: '(b)', x0: 72, x1: 80 }, { text: 'Define', x0: 95, x1: 120 }]),
+    line([{ text: '[1]', x0: 533, x1: 545 }])
+  ];
+  const res = extractQpPartMarks(qpLines);
+  const map = new Map(res.parts.map((p) => [p.no, p.mark]));
+  ok('B8 同一行的字母 + 罗马小问要合成 1(a)(i)', map.get('1(a)(i)') === 2, JSON.stringify([...map]));
+  ok('B8 只有罗马小问时用 1(a)(ii)', map.get('1(a)(ii)') === 1, JSON.stringify([...map]));
+  ok('B8 新的字母小问把罗马层清掉', map.get('1(b)') === 1, JSON.stringify([...map]));
+}
+
+
 section('C. 真实数据一致性（src/data/paperSubjectivePapers.json）');
 
 const store = readJson('src/data/paperSubjectivePapers.json');
@@ -449,95 +756,100 @@ ok(
   `生成 ${papers.length} / 登记 ${registered}`
 );
 
-const mathPaper = papers.find((p) => p.mode === 'points');
-const engPaper = papers.find((p) => p.mode === 'manual');
-ok('C 数学卷在（mode=points）', !!mathPaper);
-ok('C 英语卷在（mode=manual）', !!engPaper);
+/* ── C1. 统一模型的不变量（22 份卷全部适用） ─────────────────────── */
+section(`C1. 统一模型的不变量（${papers.length} 份卷）`);
 
-if (mathPaper) {
-  const total = mathPaper.questions.reduce((s, q) => s + (q.mark || 0), 0);
-  ok('C 数学：各题分值合计 == maxMark', total === mathPaper.maxMark, `${total} vs ${mathPaper.maxMark}`);
-  ok('C 数学：maxMark == 75（官方 Maximum Mark）', mathPaper.maxMark === 75, String(mathPaper.maxMark));
-  let badPart = 0;
-  let badPoint = 0;
-  let missingImg = 0;
-  for (const q of mathPaper.questions) {
-    if (!q.image || !Array.isArray(q.msImages) || !q.msImages.length) missingImg += 1;
-    if (q.pointSum !== q.mark) badPart += 1;
-    for (const part of q.parts || []) {
-      const sum = (part.points || []).reduce((s, p) => s + (Number(p.mark) || 0), 0);
-      if (sum !== part.totalMark) badPoint += 1;
+const KINDS = ['code', 'inline', 'paren', 'list', 'strand', 'single'];
+const badKind = [];
+const badEmpty = [];
+const badMark = [];
+const badGroupRef = [];
+const badUnitPlan = [];
+const badSum = [];
+const badGroupReg = [];
+const badSingleReason = [];
+let unitCount = 0;
+let pointCount = 0;
+const kindCount = {};
+
+for (const p of papers) {
+  const groups = Array.isArray(p.groups) ? p.groups : [];
+  const groupNos = new Set(groups.map((g) => String(g.no)));
+  const sum = (p.questions || []).reduce((s, q) => s + (Number(q.mark) || 0), 0);
+  if (sum !== p.maxMark) badSum.push(`${p.key}: ${sum}≠${p.maxMark}`);
+
+  for (const q of p.questions || []) {
+    unitCount += 1;
+    if (!KINDS.includes(String(q.pointKind))) badKind.push(`${p.key}/${q.no}=${q.pointKind}`);
+    kindCount[q.pointKind] = (kindCount[q.pointKind] || 0) + 1;
+    if (!Array.isArray(q.points) || !q.points.length) badEmpty.push(`${p.key}/${q.no}`);
+    if (!Number.isFinite(Number(q.mark)) || Number(q.mark) <= 0) badMark.push(`${p.key}/${q.no}`);
+    /* 每个给分点的 group 必须能在 pointGroups 里找到 */
+    const gids = new Set((q.pointGroups || []).map((g) => String(g.id)));
+    for (const pt of q.points || []) {
+      pointCount += 1;
+      if (!gids.has(String(pt.group || 'g0'))) badGroupRef.push(`${p.key}/${q.no}/${pt.code}`);
+    }
+    /* 单元必须挂在某个已登记的大题上 */
+    if (!groupNos.has(String(q.group || q.no))) badGroupReg.push(`${p.key}/${q.no}`);
+    /* 服务层必须判它「可自评」（给分点合计与官方分值对得上） */
+    const pl = impl.planSubjectivePoints(q);
+    if (!pl.usable) badUnitPlan.push(`${p.key}/${q.no}: ${pl.reason}`);
+    /* 官方没逐点给分的单元，必须写明原因（不能让人一头雾水） */
+    if (q.pointKind === 'single' && !String(q.pointReason || '').trim()) {
+      badSingleReason.push(`${p.key}/${q.no}`);
     }
   }
-  ok('C 数学：每题 pointSum == mark', badPart === 0, `${badPart} 题对不上`);
-  ok('C 数学：每个小问的给分点合计 == 官方印刷总分', badPoint === 0, `${badPoint} 个小问对不上`);
-  ok('C 数学：每题都有题面图与评分标准图', missingImg === 0, `${missingImg} 题缺图`);
-  const badCode = mathPaper.questions.some((q) =>
-    (q.parts || []).some((part) =>
-      (part.points || []).some((p) => !p.code || !Number.isFinite(p.mark) || p.mark < 0)
-    )
-  );
-  ok('C 数学：给分点的 code/mark 都合法', !badCode);
-  const partCount = mathPaper.questions.reduce((s, q) => s + (q.parts || []).length, 0);
-  ok('C 数学：小问数 = 23（官方 ms 的小问数）', partCount === 23, String(partCount));
 }
+
+ok('C1 每份卷：自评单元分值合计 == 官方 maxMark', badSum.length === 0, badSum.slice(0, 3).join('; '));
+ok('C1 每个单元的 pointKind 都在已知集合里', badKind.length === 0, badKind.slice(0, 3).join('; '));
+ok('C1 每个单元都有给分点（没有给分点就没法按给分点自评）', badEmpty.length === 0, badEmpty.slice(0, 3).join('; '));
+ok('C1 每个单元都有正的官方分值', badMark.length === 0, badMark.slice(0, 3).join('; '));
+ok('C1 每个给分点都挂在已登记的分组上', badGroupRef.length === 0, badGroupRef.slice(0, 3).join('; '));
+ok('C1 每个单元都挂在已登记的大题上', badGroupReg.length === 0, badGroupReg.slice(0, 3).join('; '));
+ok('C1 每个单元都能自评（给分点合计与官方分值对得上）', badUnitPlan.length === 0, badUnitPlan.slice(0, 3).join('; '));
+ok('C1 官方没逐点给分的单元必须写明原因', badSingleReason.length === 0, badSingleReason.slice(0, 3).join('; '));
+console.log(`  ℹ 自评单元 ${unitCount} 个 / 给分点 ${pointCount} 个 / 形态分布 ${JSON.stringify(kindCount)}`);
+
+/* ── C2. 题面图：挂在大题上，只渲一次 ──────────────────────────── */
+section('C2. 题面图（挂大题、只渲一次）');
+
+const badGroupImg = [];
+const badGroupCount = [];
+const badUnitImg = [];
+for (const p of papers) {
+  const groups = Array.isArray(p.groups) ? p.groups : [];
+  if (p.layout === 'image') {
+    for (const g of groups) {
+      if (!g.image) badGroupImg.push(`${p.key}: 第 ${g.no} 题无题面图`);
+      else if (!g.image.endsWith(`q-${g.no}.png`)) badUnitImg.push(`${p.key}: ${g.image}`);
+    }
+  }
+  /* 大题数必须等于单元里出现的大题数（多一个空大题 = 图渲了没人用） */
+  const used = new Set((p.questions || []).map((q) => String(q.group || q.no)));
+  if (used.size !== groups.length) badGroupCount.push(`${p.key}: 大题 ${groups.length} ≠ 用到 ${used.size}`);
+}
+ok('C2 每道大题都有题面图', badGroupImg.length === 0, badGroupImg.slice(0, 3).join('; '));
+ok('C2 题面图的文件名对得上大题号', badUnitImg.length === 0, badUnitImg.slice(0, 3).join('; '));
+ok('C2 大题数 == 单元用到的大题数（没有空大题）', badGroupCount.length === 0, badGroupCount.slice(0, 3).join('; '));
+
+/* ── C3. 英语卷（文本题面） ─────────────────────────────────────── */
+const engPaper = papers.find((p) => p.layout === 'text');
+ok('C3 英语卷在（layout=text）', !!engPaper);
 
 if (engPaper) {
   const total = engPaper.questions.reduce((s, q) => s + (q.mark || 0), 0);
-  ok('C 英语：各小题分值合计 == maxMark', total === engPaper.maxMark, `${total} vs ${engPaper.maxMark}`);
-  ok('C 英语：maxMark == 80（官方 Maximum Mark）', engPaper.maxMark === 80, String(engPaper.maxMark));
-  ok('C 英语：小题数 = 18', engPaper.questions.length === 18, String(engPaper.questions.length));
-  const badMark = engPaper.questions.filter((q) => q.qpMark != null && q.qpMark !== q.mark);
-  ok('C 英语：题面标称分值 == ms 分值（逐题）', badMark.length === 0, badMark.map((q) => q.no).join(','));
+  ok('C3 英语：各小题分值合计 == maxMark', total === engPaper.maxMark, `${total} vs ${engPaper.maxMark}`);
+  ok('C3 英语：maxMark == 80（官方 Maximum Mark）', engPaper.maxMark === 80, String(engPaper.maxMark));
+  ok('C3 英语：小题数 = 18', engPaper.questions.length === 18, String(engPaper.questions.length));
   const noCriteria = engPaper.questions.filter((q) => !q.criteria && !(q.bands || []).length);
-  ok('C 英语：每道小题都有官方给分说明或等级档位', noCriteria.length === 0, noCriteria.map((q) => q.no).join(','));
+  ok('C3 英语：每道小题都有官方给分说明或等级档位', noCriteria.length === 0, noCriteria.map((q) => q.no).join(','));
   const noText = engPaper.questions.filter((q) => !q.text || !q.text.trim());
-  ok('C 英语：每道小题都有题干文本', noText.length === 0, noText.map((q) => q.no).join(','));
-  ok('C 英语：阅读文本（insert）页已登记', !!(engPaper.reading && engPaper.reading.pages.length >= 1));
-}
-
-/* ── C2. 结构题卷（partLevel）：题面按大题挂图、逐小问给分 ──────────
- *
- * 为什么单独守：这类卷的小问级文本层抽不准（题号与题干同行、页脚页码混入），
- * 所以题面只能按**大题**渲染区域图。三条不变量：
- *   ① 小问分值合计 == 官方 maxMark（少一分就是抽取漏了）
- *   ② 每个小问都挂着它**所属大题**的图（不许空图、不许挂别题的图）
- *   ③ 图数量 == 大题数（**不是**小问数 —— 41 个小问答一份卷只该有 7 张图）
- */
-const partPapers = papers.filter((p) => p.partLevel);
-if (partPapers.length) {
-  section(`C2. 结构题卷（partLevel × ${partPapers.length}）`);
-
-  const badSum = [];
-  const badMark = [];
-  const badImg = [];
-  const badCount = [];
-  for (const p of partPapers) {
-    const qs = p.questions || [];
-    const sum = qs.reduce((s, q) => s + (Number(q.mark) || 0), 0);
-    if (sum !== p.maxMark) badSum.push(`${p.key}: ${sum}≠${p.maxMark}`);
-    const zero = qs.filter((q) => !Number.isFinite(Number(q.mark)) || Number(q.mark) <= 0);
-    if (zero.length) badMark.push(`${p.key}: ${zero.slice(0, 3).map((q) => q.no).join(',')}`);
-
-    /* 每个小问必须有图，且图必须是**它所属大题**的那一张 */
-    const wrong = [];
-    for (const q of qs) {
-      const big = String(q.question || q.no).trim();
-      if (!q.image) { wrong.push(`${q.no}=无图`); continue; }
-      if (!q.image.endsWith(`q-${big}.png`)) wrong.push(`${q.no}→${q.image}`);
-    }
-    if (wrong.length) badImg.push(`${p.key}: ${wrong.slice(0, 3).join(' ')}`);
-
-    /* 去重后的图数必须等于大题数 */
-    const bigs = new Set(qs.map((q) => String(q.question || q.no).trim()));
-    const imgs = new Set(qs.map((q) => q.image).filter(Boolean));
-    if (imgs.size !== bigs.size) badCount.push(`${p.key}: 图 ${imgs.size} ≠ 大题 ${bigs.size}`);
-  }
-
-  ok('C2 每份结构题卷：小问分值合计 == 官方 maxMark', badSum.length === 0, badSum.join('; '));
-  ok('C2 每份结构题卷：每个小问都有正的官方分值', badMark.length === 0, badMark.join('; '));
-  ok('C2 每个小问都挂着所属大题的题面图', badImg.length === 0, badImg.join('; '));
-  ok('C2 图数量 == 大题数（没有按小问重复渲图）', badCount.length === 0, badCount.join('; '));
+  ok('C3 英语：每道小题都有题干文本', noText.length === 0, noText.map((q) => q.no).join(','));
+  ok('C3 英语：阅读文本（insert）页已登记', !!(engPaper.reading && engPaper.reading.pages.length >= 1));
+  const badStrand = engPaper.questions.filter((q) => q.pointKind === 'strand' && q.points.length !== Number(q.mark));
+  ok('C3 英语：要素型单元的要素数 == 官方分值', badStrand.length === 0, badStrand.map((q) => q.no).join(','));
 }
 
 /* ── D. 产物核对（--dist） ───────────────────────────────────────── */
@@ -548,9 +860,9 @@ if (DIST) {
   let checked = 0;
   for (const p of papers) {
     const imgs = [];
-    for (const q of p.questions || []) {
-      if (q.image) imgs.push(q.image);
-      for (const m of q.msImages || []) imgs.push(m.image);
+    for (const g of p.groups || []) {
+      if (g.image) imgs.push(g.image);
+      for (const m of g.msImages || []) imgs.push(m.image);
     }
     for (const pg of p.reading?.pages || []) imgs.push(pg.image);
     for (const rel of imgs) {

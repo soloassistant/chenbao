@@ -1,11 +1,10 @@
 {
   "version": 1,
-  "note": "「看题 + 自评」链路的卷源登记：只登记**不能自动判分**的主观题卷（开放题 / 过程分题）。`qpKey` / `msKey` / `insertKey` 必须能在 src/data/paperBuiltin.json 里查到（自托管官方原件），否则构建期直接跳过并报错。`maxMark` 是官方声明的卷面总分 —— **两份独立官方声明**（qp 封面「The total mark for this paper is N」+ ms 封面「Maximum Mark: N」）必须一致，且与派生值三方互证，任一不符就不写盘。`partLevel: true` 表示自评单元是**小问**（结构题卷：题面用大题区域图，每个小问按官方答案手工给分）。",
+  "note": "「看题 + 自评」链路的卷源登记：只登记**不能自动判分**的主观题卷（开放题 / 过程分题）。`qpKey` / `msKey` / `insertKey` 必须能在 src/data/paperBuiltin.json 里查到（自托管官方原件），否则构建期直接跳过并报错。`maxMark` 是官方声明的卷面总分 —— **两份独立官方声明**（qp 封面「The total mark for this paper is N」+ ms 封面「Maximum Mark: N」）必须一致，且与派生值三方互证，任一不符就不写盘。`msShape` 说明**官方 ms 的形态**，决定给分点怎么抽：`codes` = 给分码表（数学 9709/11、9709/21、9709/31）；`table` = Question|Answer|Marks 表（结构题卷 18 份：生物/化学/物理/数学）；`wording` = 官方措辞决定给分点（英语 0500/11）。**三种形态最终都收敛成同一套自评模型：每个小问带 `points[]`（官方给分点）+ `cap`（封顶官方分值）。**",
   "papers": [
     {
       "qpKey": "9709_s24_qp_11",
       "msKey": "9709_s24_ms_11",
-      "mode": "points",
       "subjectCode": "9709",
       "subjectName": "数学",
       "level": "A Level",
@@ -13,13 +12,13 @@
       "component": "11",
       "title": "数学 9709/11 纯数 1（2024 年 5/6 月）",
       "maxMark": 75,
-      "durationMin": 120
+      "durationMin": 120,
+      "msShape": "codes"
     },
     {
       "qpKey": "0500_s24_qp_11",
       "msKey": "0500_s24_ms_11",
       "insertKey": "0500_s24_insert_11",
-      "mode": "manual",
       "subjectCode": "0500",
       "subjectName": "英语",
       "level": "IGCSE",
@@ -27,13 +26,12 @@
       "component": "11",
       "title": "英语 0500/11 阅读（2024 年 5/6 月）",
       "maxMark": 80,
-      "durationMin": 120
+      "durationMin": 120,
+      "msShape": "wording"
     },
     {
       "qpKey": "0610_s24_qp_31",
       "msKey": "0610_s24_ms_31",
-      "mode": "manual",
-      "partLevel": true,
       "subjectCode": "0610",
       "subjectName": "生物",
       "level": "IGCSE",
@@ -41,13 +39,12 @@
       "component": "31",
       "title": "生物 0610/31（2024 年 5/6 月）",
       "maxMark": 80,
-      "durationMin": 75
+      "durationMin": 75,
+      "msShape": "table"
     },
     {
       "qpKey": "0610_s24_qp_41",
       "msKey": "0610_s24_ms_41",
-      "mode": "manual",
-      "partLevel": true,
       "subjectCode": "0610",
       "subjectName": "生物",
       "level": "IGCSE",
@@ -55,13 +52,12 @@
       "component": "41",
       "title": "生物 0610/41（2024 年 5/6 月）",
       "maxMark": 80,
-      "durationMin": 75
+      "durationMin": 75,
+      "msShape": "table"
     },
     {
       "qpKey": "0610_s24_qp_51",
       "msKey": "0610_s24_ms_51",
-      "mode": "manual",
-      "partLevel": true,
       "subjectCode": "0610",
       "subjectName": "生物",
       "level": "IGCSE",
@@ -69,13 +65,12 @@
       "component": "51",
       "title": "生物 0610/51（2024 年 5/6 月）",
       "maxMark": 40,
-      "durationMin": 75
+      "durationMin": 75,
+      "msShape": "table"
     },
     {
       "qpKey": "0610_s24_qp_61",
       "msKey": "0610_s24_ms_61",
-      "mode": "manual",
-      "partLevel": true,
       "subjectCode": "0610",
       "subjectName": "生物",
       "level": "IGCSE",
@@ -83,13 +78,12 @@
       "component": "61",
       "title": "生物 0610/61（2024 年 5/6 月）",
       "maxMark": 40,
-      "durationMin": 60
+      "durationMin": 60,
+      "msShape": "table"
     },
     {
       "qpKey": "0620_s24_qp_31",
       "msKey": "0620_s24_ms_31",
-      "mode": "manual",
-      "partLevel": true,
       "subjectCode": "0620",
       "subjectName": "化学",
       "level": "IGCSE",
@@ -97,13 +91,12 @@
       "component": "31",
       "title": "化学 0620/31（2024 年 5/6 月）",
       "maxMark": 80,
-      "durationMin": 75
+      "durationMin": 75,
+      "msShape": "table"
     },
     {
       "qpKey": "0620_s24_qp_41",
       "msKey": "0620_s24_ms_41",
-      "mode": "manual",
-      "partLevel": true,
       "subjectCode": "0620",
       "subjectName": "化学",
       "level": "IGCSE",
@@ -111,13 +104,12 @@
       "component": "41",
       "title": "化学 0620/41（2024 年 5/6 月）",
       "maxMark": 80,
-      "durationMin": 75
+      "durationMin": 75,
+      "msShape": "table"
     },
     {
       "qpKey": "9700_s24_qp_21",
       "msKey": "9700_s24_ms_21",
-      "mode": "manual",
-      "partLevel": true,
       "subjectCode": "9700",
       "subjectName": "生物",
       "level": "A Level",
@@ -125,13 +117,12 @@
       "component": "21",
       "title": "生物 9700/21（2024 年 5/6 月）",
       "maxMark": 60,
-      "durationMin": 75
+      "durationMin": 75,
+      "msShape": "table"
     },
     {
       "qpKey": "9700_s24_qp_31",
       "msKey": "9700_s24_ms_31",
-      "mode": "manual",
-      "partLevel": true,
       "subjectCode": "9700",
       "subjectName": "生物",
       "level": "A Level",
@@ -139,13 +130,12 @@
       "component": "31",
       "title": "生物 9700/31（2024 年 5/6 月）",
       "maxMark": 40,
-      "durationMin": 120
+      "durationMin": 120,
+      "msShape": "table"
     },
     {
       "qpKey": "9700_s24_qp_41",
       "msKey": "9700_s24_ms_41",
-      "mode": "manual",
-      "partLevel": true,
       "subjectCode": "9700",
       "subjectName": "生物",
       "level": "A Level",
@@ -153,13 +143,12 @@
       "component": "41",
       "title": "生物 9700/41（2024 年 5/6 月）",
       "maxMark": 100,
-      "durationMin": 120
+      "durationMin": 120,
+      "msShape": "table"
     },
     {
       "qpKey": "9700_s24_qp_51",
       "msKey": "9700_s24_ms_51",
-      "mode": "manual",
-      "partLevel": true,
       "subjectCode": "9700",
       "subjectName": "生物",
       "level": "A Level",
@@ -167,13 +156,12 @@
       "component": "51",
       "title": "生物 9700/51（2024 年 5/6 月）",
       "maxMark": 30,
-      "durationMin": 75
+      "durationMin": 75,
+      "msShape": "table"
     },
     {
       "qpKey": "9701_s24_qp_21",
       "msKey": "9701_s24_ms_21",
-      "mode": "manual",
-      "partLevel": true,
       "subjectCode": "9701",
       "subjectName": "化学",
       "level": "A Level",
@@ -181,13 +169,12 @@
       "component": "21",
       "title": "化学 9701/21（2024 年 5/6 月）",
       "maxMark": 60,
-      "durationMin": 75
+      "durationMin": 75,
+      "msShape": "table"
     },
     {
       "qpKey": "9701_s24_qp_31",
       "msKey": "9701_s24_ms_31",
-      "mode": "manual",
-      "partLevel": true,
       "subjectCode": "9701",
       "subjectName": "化学",
       "level": "A Level",
@@ -195,12 +182,12 @@
       "component": "31",
       "title": "化学 9701/31（2024 年 5/6 月）",
       "maxMark": 40,
-      "durationMin": 120
+      "durationMin": 120,
+      "msShape": "table"
     },
     {
       "qpKey": "9709_s24_qp_21",
       "msKey": "9709_s24_ms_21",
-      "mode": "points",
       "subjectCode": "9709",
       "subjectName": "数学",
       "level": "A Level",
@@ -208,12 +195,12 @@
       "component": "21",
       "title": "数学 9709/21（2024 年 5/6 月）",
       "maxMark": 50,
-      "durationMin": 75
+      "durationMin": 75,
+      "msShape": "codes"
     },
     {
       "qpKey": "9709_s24_qp_31",
       "msKey": "9709_s24_ms_31",
-      "mode": "points",
       "subjectCode": "9709",
       "subjectName": "数学",
       "level": "A Level",
@@ -221,12 +208,12 @@
       "component": "31",
       "title": "数学 9709/31（2024 年 5/6 月）",
       "maxMark": 75,
-      "durationMin": 110
+      "durationMin": 110,
+      "msShape": "codes"
     },
     {
       "qpKey": "9709_s24_qp_61",
       "msKey": "9709_s24_ms_61",
-      "mode": "manual",
       "subjectCode": "9709",
       "subjectName": "数学",
       "level": "A Level",
@@ -235,13 +222,11 @@
       "title": "数学 9709/61（2024 年 5/6 月）",
       "maxMark": 50,
       "durationMin": 75,
-      "partLevel": true
+      "msShape": "table"
     },
     {
       "qpKey": "0580_s24_qp_11",
       "msKey": "0580_s24_ms_11",
-      "mode": "manual",
-      "partLevel": true,
       "subjectCode": "0580",
       "subjectName": "数学",
       "level": "IGCSE",
@@ -249,13 +234,12 @@
       "component": "11",
       "title": "数学 0580/11（2024 年 5/6 月）",
       "maxMark": 56,
-      "durationMin": 60
+      "durationMin": 60,
+      "msShape": "table"
     },
     {
       "qpKey": "0580_s24_qp_21",
       "msKey": "0580_s24_ms_21",
-      "mode": "manual",
-      "partLevel": true,
       "subjectCode": "0580",
       "subjectName": "数学",
       "level": "IGCSE",
@@ -263,13 +247,12 @@
       "component": "21",
       "title": "数学 0580/21（2024 年 5/6 月）",
       "maxMark": 70,
-      "durationMin": 90
+      "durationMin": 90,
+      "msShape": "table"
     },
     {
       "qpKey": "0625_s24_qp_31",
       "msKey": "0625_s24_ms_31",
-      "mode": "manual",
-      "partLevel": true,
       "subjectCode": "0625",
       "subjectName": "物理",
       "level": "IGCSE",
@@ -277,13 +260,12 @@
       "component": "31",
       "title": "物理 0625/31（2024 年 5/6 月）",
       "maxMark": 80,
-      "durationMin": 75
+      "durationMin": 75,
+      "msShape": "table"
     },
     {
       "qpKey": "9702_s24_qp_21",
       "msKey": "9702_s24_ms_21",
-      "mode": "manual",
-      "partLevel": true,
       "subjectCode": "9702",
       "subjectName": "物理",
       "level": "A Level",
@@ -291,13 +273,12 @@
       "component": "21",
       "title": "物理 9702/21（2024 年 5/6 月）",
       "maxMark": 60,
-      "durationMin": 75
+      "durationMin": 75,
+      "msShape": "table"
     },
     {
       "qpKey": "9702_s24_qp_41",
       "msKey": "9702_s24_ms_41",
-      "mode": "manual",
-      "partLevel": true,
       "subjectCode": "9702",
       "subjectName": "物理",
       "level": "A Level",
@@ -305,7 +286,8 @@
       "component": "41",
       "title": "物理 9702/41（2024 年 5/6 月）",
       "maxMark": 100,
-      "durationMin": 120
+      "durationMin": 120,
+      "msShape": "table"
     }
   ]
 }
