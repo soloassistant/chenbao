@@ -512,11 +512,21 @@ export function importQuestionBank(repo: QuestionBankRepo, text: string, options
     try {
       const outcome = repo.importQuestions(batch.map((p) => p.question));
       const addedIds = new Set(outcome.added.map((q) => q.id));
+      const domainRejected = new Map((outcome.rejected ?? []).map((r) => [r.id, r]));
       const stored = new Set(repo.list().map((q) => q.id));
       for (const p of batch) {
+        const domainHit = domainRejected.get(p.question.id);
         if (addedIds.has(p.question.id) && stored.has(p.question.id)) {
           result.imported += 1;
           result.importedIds.push(p.question.id);
+        } else if (domainHit) {
+          // 落库口的领域白名单拦住了这行。正常路径上 parseQuestionBank 已经拦过，
+          // 走到这里说明两层规则漂移了 —— 如实报领域原因，绝不误报成「重复」。
+          const first = domainHit.errors[0];
+          result.rejected.push({
+            row: p.row, field: first?.field ?? 'subject', code: first?.code ?? 'domain.rejected', layer: 'semantic',
+            message: `落库前领域校验拒绝：${domainHit.errors.map((e) => e.message).join('；')}`
+          });
         } else {
           const leak = addedIds.has(p.question.id) ? 'batch.notPersisted' : 'batch.duplicateLeak';
           result.rejected.push({

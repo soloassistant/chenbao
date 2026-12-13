@@ -30,5 +30,13 @@ export default [
     from: '  if (input.foreignStemHash !== undefined) {',
     to: '  if (false) { // MUT: 外部 stemHash 直接放行',
     cmd: 'node .tools/test-question-bank-import.mjs'
+  },
+  {
+    // 2026-12-13：批量写入是导入的落库口，改前它只查 id 撞车、不做领域校验。
+    label: '⑤ 落库口跳过领域白名单：大纲外的学科/知识点直接写进题库',
+    file: 'src/data/questionBankRepo.ts',
+    from: '        const verdict = validateQuestion(q);',
+    to: '        const verdict = { ok: true, errors: [] }; // MUT: 落库口不校验',
+    cmd: 'node .tools/test-question-bank-import-domain.mjs'
   }
 ];

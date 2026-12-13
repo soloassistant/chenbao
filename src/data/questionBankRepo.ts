@@ -10,7 +10,7 @@
  * 刻意不 import @tarojs/taro：存储能力由调用方注入（页面层传 Taro 兼容对象），
  * 本层因此是纯逻辑，可用假存储跑断言。不碰 cloudSync / SYNC_KEYS / 任何页面。
  */
-import { validateQuestion } from '@/utils/questionBank';
+import { validateQuestion, type Issue } from '@/utils/questionBank';
 import type { LangCode, Question } from '../types/questionBank';
 import { normalizeStem, stemHash } from '../utils/questionBank';
 
@@ -81,7 +81,9 @@ export interface DuplicateHit {
   langCode: LangCode;
   reason: 'stem' | 'id';
 }
-export interface ImportOutcome { added: Question[]; duplicates: DuplicateHit[] }
+/** 批量写入里被判「领域不合法」而没落盘的行：id + 该题的全部原因（结构/语义同一套码）。 */
+export interface DomainRejectedRow { id: string; errors: Issue[] }
+export interface ImportOutcome { added: Question[]; duplicates: DuplicateHit[]; rejected: DomainRejectedRow[] }
 export interface QuestionBankRepo {
   list(): Question[];
   getById(id: string): Question | null;
@@ -187,11 +189,22 @@ export function createQuestionBankRepo(
     importQuestions(incoming: Question[]): ImportOutcome {
       const doc = readDoc(storage);
       const prepared = incoming.map((q) => ({ ...q, stemHash: stemHash(q.stem) }));
+      /* 2026-12-13：批量写入是导入的**落库口**，之前只查 id 撞车、不做任何领域校验 ——
+       * 直接调它就能把 subject / knowledgeTags 写成大纲闭集外的值（add 与 update 都校验，
+       * 唯独这条路没有），届时筛选、统计、练习全对不上。现在逐条过**同一套** validateQuestion：
+       * 不合格的行不写盘，按 id 放进 rejected 如实返回；合法行照常写入，不因一条坏数据整批失败。 */
+      const rejected: DomainRejectedRow[] = [];
+      const valid: Question[] = [];
+      for (const q of prepared) {
+        const verdict = validateQuestion(q);
+        if (verdict.ok) valid.push(q);
+        else rejected.push({ id: q.id, errors: verdict.errors });
+      }
       // id 撞车不覆盖：同一记录再次导入不是「新题」，也不能悄悄替换内容
       const seen = new Set(doc.questions.map((q) => q.id));
       const idClash: Question[] = [];
       const fresh: Question[] = [];
-      for (const q of prepared) {
+      for (const q of valid) {
         if (seen.has(q.id)) idClash.push(q);
         else {
           seen.add(q.id);
@@ -222,7 +235,7 @@ export function createQuestionBankRepo(
       }
       const added = fresh.filter((q) => !dropped.has(q.id));
       if (added.length) save([...doc.questions, ...added]);
-      return { added, duplicates: hits };
+      return { added, duplicates: hits, rejected };
     }
   };
 }

@@ -55,6 +55,32 @@ export function findDuplicates(questions: Question[]): DuplicateGroup[] {
   return [...groups.values()].filter((g) => g.questionIds.length > 1);
 }
 
+/** 领域字典归一键：NFKC（全角→半角）、折叠空白、大小写不敏感。只判「是不是同一种写法」。 */
+function domainKey(value: string): string {
+  return value.normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+/**
+ * 在闭集里找与 value「归一后相同」的规范值（精确命中优先，多义不猜）。
+ * 只用于给拼写变体（大小写 / 全半角 / 多余空白）指路：**不自动改写、不做同义词映射**，
+ * 否则「Mathematics」被悄悄改成「mathematics」入库，导入者看不到自己填错了什么。
+ */
+function canonicalDomainValue(value: string, allowed: readonly string[]): string | null {
+  if (typeof value !== 'string') return null;
+  if (allowed.includes(value)) return value;
+  const key = domainKey(value);
+  if (!key) return null;
+  const hits = allowed.filter((item) => domainKey(item) === key);
+  return hits.length === 1 ? hits[0] : null;
+}
+
+/** 领域错误的人话补充：能对上规范值就说规范值，对不上就列闭集里的可选值。 */
+function domainHint(value: string, allowed: readonly string[]): string {
+  const canonical = canonicalDomainValue(value, allowed);
+  if (canonical && canonical !== value) return `；规范写法是「${canonical}」`;
+  return `；可选：${allowed.join('、')}`;
+}
+
 export function validateQuestion(q: Question): ValidationResult {
   const errors: Issue[] = [];
   const warnings: Issue[] = [];
@@ -97,15 +123,25 @@ export function validateQuestion(q: Question): ValidationResult {
     err('answerKey', 'answerKey.judgeType', '判断题答案必须是 true/false');
   }
 
+  /* 学科 / 知识点是「领域白名单」，不是自由文本：只认现有题库体系（SUBJECTS_BY_EXAM 与
+   * SYLLABUS_TOPICS）里真实登记的值。一处原因对应一个字段 —— 学科不合法时不再叠一条
+   * `syllabus.unknown`，否则同一行会给导入者两条互相解释的错误。 */
   const subjects = SUBJECTS_BY_EXAM[q.examSystem];
-  if (!subjects?.includes(q.subject)) err('subject', 'subject.unknown', `subject「${q.subject}」不属于 ${q.examSystem}`);
+  const subjectKnown = Array.isArray(subjects) ? subjects.includes(q.subject) : false;
+  // examSystem 自身非法（没有学科表）时不叠 subject 噪音：下面 examSystem.invalid 会单独报
+  if (Array.isArray(subjects) && !subjectKnown) {
+    err('subject', 'subject.unknown', `subject「${q.subject}」不属于 ${q.examSystem}${domainHint(q.subject, subjects)}`);
+  }
   const syllabusKey = `${q.examSystem}:${q.subject}`;
-  const syllabus = SYLLABUS_TOPICS[syllabusKey];
-  if (!syllabus) err('subject', 'syllabus.unknown', `没有 ${syllabusKey} 的大纲闭集`);
+  const syllabus = subjectKnown ? SYLLABUS_TOPICS[syllabusKey] : undefined;
+  // 学科合法却没有大纲闭集 = 题库体系缺登记，必须报出来（不能让知识点检查静默跳过）
+  if (subjectKnown && !syllabus) err('subject', 'syllabus.unknown', `没有 ${syllabusKey} 的大纲闭集`);
   const tags = Array.isArray(q.knowledgeTags) ? q.knowledgeTags : [];
   if (tags.length === 0) err('knowledgeTags', 'knowledgeTags.empty', '至少 1 个知识点');
   else if (syllabus) tags.forEach((tag) => {
-    if (!syllabus.includes(tag)) err('knowledgeTags', 'knowledgeTags.unknown', `知识点「${tag}」不在 ${syllabusKey} 闭集内`);
+    if (!syllabus.includes(tag)) {
+      err('knowledgeTags', 'knowledgeTags.unknown', `知识点「${tag}」不在 ${syllabusKey} 闭集内${domainHint(tag, syllabus)}`);
+    }
   });
 
   if (!Number.isInteger(q.difficulty) || q.difficulty < 1 || q.difficulty > 5) err('difficulty', 'difficulty.range', '难度必须是 1–5 的整数');

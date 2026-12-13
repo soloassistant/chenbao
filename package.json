@@ -93,6 +93,7 @@
     "test:question-bank-grading": "node .tools/test-question-bank-grading.mjs",
     "test:question-bank-progress": "node .tools/test-question-bank-progress.mjs",
     "test:question-bank-import": "node .tools/test-question-bank-import.mjs",
+    "test:question-bank-import-domain": "node .tools/test-question-bank-import-domain.mjs",
     "test:mock-exam": "node .tools/test-mock-exam.mjs",
     "verify:interaction": "node .tools/verify-interaction-fixes.mjs",
     "verify:page-density": "node .tools/verify-page-density.mjs --capture .tools/fixtures/density-capture-390x844.json",
