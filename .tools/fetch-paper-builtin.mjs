@@ -50,6 +50,8 @@ const RECORD = !!arg('record');
 const ALLOW_MISSING = !!arg('allow-missing');
 const FETCH_TIMEOUT_MS = Number(arg('timeout', 15000)) || 15000;
 const BREAK_AFTER = 5;
+/** 构建路径少重试：源站整体抖时不让 96 份 × 3 次把 build 拖过二十分钟；人工抓取仍重试 3 次 */
+const MAX_ATTEMPTS = ALLOW_MISSING ? 2 : 3;
 
 const REG_FILE = path.join(ROOT, 'src', 'data', 'paperBuiltin.json');
 const registry = JSON.parse(fs.readFileSync(REG_FILE, 'utf8').replace(/^\uFEFF/, ''));
@@ -147,7 +149,7 @@ for (let pi = 0; pi < plan.length; pi += 1) {
   }
   let res = null;
   let lastError = '';
-  for (let attempt = 1; attempt <= 3; attempt += 1) {
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
     try {
       res = await fetch(it.url, { headers: { 'User-Agent': UA }, redirect: 'follow', signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
       if (res.ok) break;
@@ -157,7 +159,7 @@ for (let pi = 0; pi < plan.length; pi += 1) {
       lastError = String(e.message || e);
       res = null;
     }
-    if (attempt < 3) {
+    if (attempt < MAX_ATTEMPTS) {
       console.log(`· ${it.key} 第 ${attempt} 次失败（${lastError}）⇒ 重试`);
       await new Promise((r) => setTimeout(r, 1500 * attempt));
     }

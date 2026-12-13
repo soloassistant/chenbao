@@ -61,6 +61,8 @@ const FETCH_TIMEOUT_MS = Number(arg('timeout', 15000)) || 15000;
  * 停止继续扫，剩下的按缺口记账 —— 否则 60 份 × 3 次 × 超时会把 build 拖到几十分钟。
  */
 const BREAK_AFTER = 5;
+/** 构建路径少重试：源站整体抖时不让 96 份 × 3 次把 build 拖过二十分钟；人工抓取仍重试 3 次 */
+const MAX_ATTEMPTS = ALLOW_MISSING ? 2 : 3;
 
 const REGISTRY = path.join(ROOT, 'src', 'data', 'paperSourcePairs.json');
 const registry = JSON.parse(fs.readFileSync(REGISTRY, 'utf8').replace(/^\uFEFF/, ''));
@@ -179,7 +181,7 @@ for (let pi = 0; pi < plan.length; pi += 1) {
   let lastError = '';
   /* 重试 3 次：源站会限流（实测连抓两轮各有几份「fetch failed」）⇒
    * 网络层失败属「不确定」，重试后再判；只有拿到文件才算成功。 */
-  for (let attempt = 1; attempt <= 3; attempt += 1) {
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
     try {
       res = await fetch(p.url, { headers: { 'User-Agent': UA }, redirect: 'follow', signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
       if (res.ok) break;
@@ -189,7 +191,7 @@ for (let pi = 0; pi < plan.length; pi += 1) {
       lastError = String(e.message || e);
       res = null;
     }
-    if (attempt < 3) {
+    if (attempt < MAX_ATTEMPTS) {
       console.log(`· ${p.key}/${p.role} 第 ${attempt} 次失败（${lastError}）⇒ 重试`);
       await new Promise((r) => setTimeout(r, 1500 * attempt));
     }
