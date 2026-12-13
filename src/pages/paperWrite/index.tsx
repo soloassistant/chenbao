@@ -34,7 +34,9 @@ import {
   savePage
 } from './ink';
 import { drawAll, drawSegment, drawStroke } from './render';
-import { PAGE_MAX_ZOOM, PAPER, anchorBox, pageImageSrc } from './paperPages';
+import { PAGE_MAX_ZOOM, PAPER, anchorBox, pageImageSrc, type PaperAnchor } from './paperPages';
+import { extractQuestionInk, restoreAnswerBook, type AnswerBook } from '../../services/paperAnswer';
+import type { PaperStructure } from '../../services/paperExam';
 import { downloadUrl, exportSheet } from './exportSheet';
 import styles from './index.module.scss';
 
@@ -58,6 +60,31 @@ const PEN_COLORS = [
 ] as const;
 const HIGHLIGHT_COLOR = '#ffd93d';
 type SavedState = 'idle' | 'dirty' | 'saved' | 'over' | 'error';
+
+/**
+ * 自评 / 作答状态的本机键前缀（与 `services/paperAnswer` 的 `answerBookKey` 同格式：
+ * `paperAnswer:<paperId>:<qpHash|~>`）。前缀写成常量直拼，`verify:h5-coverage` 的 A3 组
+ * 靠这个写法扫本地键，换成函数调用它会扫不到 —— 条目已登记在该脚本里。
+ */
+const PAPER_ANSWER_KEY_PREFIX = 'paperAnswer:';
+
+function selfKey(paperId: string, qpHash: string): string {
+  return PAPER_ANSWER_KEY_PREFIX + paperId + ':' + (qpHash || '~');
+}
+
+/** 自评落盘的信封：服务层快照 + 用户自填的满分（缺评分标准时用）。 */
+interface SelfRecord {
+  snap?: unknown;
+  max?: Record<string, number>;
+}
+
+/** 服务层只给稳定 code（页面不许硬编码中文的旧门禁），文案归页面。 */
+const SCORE_REASON: Record<string, string> = {
+  'no-mark': '先填满分',
+  'not-a-number': '请填数字',
+  'not-integer': '请填整数',
+  'out-of-range': '超出 0–满分'
+};
 
 interface InkOpAdd {
   kind: 'add';
@@ -192,6 +219,8 @@ function PaperSheet() {
   const [marquee, setMarquee] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [highlight, setHighlight] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const [selfNo, setSelfNo] = useState<string | null>(null);
+  const [selfOpen, setSelfOpen] = useState(false);
   const [, setTick] = useState(0);
 
   const page = paper.pages[Math.min(pageIdx, pageCount - 1)];
@@ -243,8 +272,14 @@ function PaperSheet() {
     k: number;
   } | null>(null);
 
-  const palmGuard = () => penActiveRef.current || performance.now() < penUntilRef.current;
+  /** 自评：用户自填满分（缺评分标准时）+ 答卷实例 + 面板开合（ref 供取证钩子读实时值） */
+  const maxRef = useRef<Record<string, number>>({});
+  const bookRef = useRef<AnswerBook | null>(null);
+  const selfNoRef = useRef<string | null>(null);
+  const selfOpenRef = useRef(false);
+  const selfKeyRef = selfKey(paper.paperId, paper.qpHash || '');
 
+  const palmGuard = () => penActiveRef.current || performance.now() < penUntilRef.current;
   const markSaved = (next: SavedState) => {
     savedRef.current = next;
     setSaved(next);
@@ -256,6 +291,126 @@ function PaperSheet() {
   };
 
   const syncUi = () => setTick((n) => n + 1);
+
+  /* ---------------- 自评 / 作答状态（services/paperAnswer 提供服务层，落盘归本页） ---------------- */
+
+  /** 一题的满分：用户自填优先，其次锚点自带的卷面分值，都没有 ⇒ 0（不是「0 分」，是「没有分值数据」）。 */
+  const markOf = (a: PaperAnchor): number => {
+    const own = maxRef.current[a.no];
+    if (typeof own === 'number' && Number.isFinite(own) && own > 0) return own;
+    const fromData = Number(a.mark);
+    return Number.isFinite(fromData) && fromData > 0 ? fromData : 0;
+  };
+
+  /** 锚点 → `PaperStructure`。缺评分标准时 `markScheme` 如实为空 ⇒ 自评自动降级成手动总分。 */
+  const selfStructure = (): PaperStructure => ({
+    title: paper.title,
+    totalMarks: paper.anchors.reduce((sum, a) => sum + markOf(a), 0),
+    durationMin: 0,
+    questions: paper.anchors.map((a) => ({
+      no: a.no,
+      mark: markOf(a),
+      kind: 'written' as const,
+      stem: '',
+      options: [],
+      answer: [],
+      command: '',
+      pageIndex: a.page - 1
+    })),
+    markScheme: (paper.markScheme || []).map((m) => {
+      const points = m.points.map((p) => ({ code: p.code, mark: p.mark, text: p.text }));
+      return { no: m.no, totalMark: points.reduce((s, p) => s + (Number(p.mark) || 0), 0), points };
+    })
+  });
+
+  /** 答卷是懒建的：第一次渲染才读本机（服务层零 I/O，读写都在页面）。 */
+  const selfBook = (): AnswerBook => {
+    if (bookRef.current) return bookRef.current;
+    let rec: SelfRecord = {};
+    try {
+      const raw = store.storage.getStorageSync(selfKeyRef);
+      if (raw && typeof raw === 'object') rec = raw as SelfRecord;
+    } catch {
+      rec = {};
+    }
+    if (rec.max && typeof rec.max === 'object') maxRef.current = { ...rec.max };
+    bookRef.current = restoreAnswerBook(
+      { paperId: paper.paperId, qpHash: paper.qpHash, structure: selfStructure() },
+      rec.snap
+    );
+    return bookRef.current;
+  };
+
+  const persistSelf = () => {
+    const book = selfBook();
+    try {
+      store.storage.setStorageSync(selfKeyRef, { snap: book.snapshot(), max: maxRef.current });
+    } catch {
+      showBanner('自评没能写进本机存储（笔迹不受影响）');
+    }
+  };
+
+  /** 自填满分：重建答卷（身份键不变），已勾/已填的分数原样带过去。 */
+  const setSelfMax = (no: string, value: number) => {
+    const before = selfBook().snapshot();
+    const next = Math.max(0, Math.min(1000, Math.round(Number(value) || 0)));
+    maxRef.current = { ...maxRef.current, [no]: next };
+    bookRef.current = restoreAnswerBook(
+      { paperId: paper.paperId, qpHash: paper.qpHash, structure: selfStructure() },
+      before
+    );
+    persistSelf();
+    syncUi();
+  };
+
+  const setSelfScore = (no: string, raw: string) => {
+    selfBook().setManualScore(no, raw);
+    persistSelf();
+    syncUi();
+  };
+
+  const toggleSelfPoint = (no: string, key: string) => {
+    selfBook().toggleSelfAssess(no, key);
+    persistSelf();
+    syncUi();
+  };
+
+  const openSelf = (no: string | null, open: boolean) => {
+    selfNoRef.current = no;
+    selfOpenRef.current = open;
+    setSelfNo(no);
+    setSelfOpen(open);
+  };
+
+  /** 取证用：面板状态 + 当前题的自评 + 整卷合计（不缓存，按需现算）。 */
+  const selfSnapshot = () => {
+    const book = selfBook();
+    const no = selfNoRef.current;
+    const anchor = no ? paper.anchors.find((a) => a.no === no) || null : null;
+    const ink = anchor ? extractQuestionInk(loadDoc(anchor.page), anchor, paper.pages[0]) : null;
+    const out = no ? book.selfAssess(no) : null;
+    const sum = book.summary();
+    return {
+      open: selfOpenRef.current,
+      no,
+      key: selfKeyRef,
+      page: anchor ? anchor.page : 0,
+      inkTouched: !!ink && ink.touched,
+      inkStrokes: ink ? ink.strokeIndexes.length : 0,
+      mode: out ? out.mode : '',
+      scored: out ? out.evaluated : false,
+      awarded: out ? out.awarded : 0,
+      max: out ? out.max : 0,
+      reason: out ? out.reason : '',
+      total: {
+        evaluated: sum.selfAssess.evaluated,
+        awarded: sum.selfAssess.awarded,
+        max: sum.selfAssess.max,
+        pending: sum.selfAssess.pending.length,
+        unusable: sum.selfAssess.unusable.length
+      }
+    };
+  };
 
   /* ---------------- 视图（适配 / 缩放 / 平移） ---------------- */
 
@@ -440,6 +595,7 @@ function PaperSheet() {
     setPageIdx(next);
     setConfirmClear(false);
     setHighlight(null);
+    openSelf(null, false);
     setSelection(null);
     setMarquee(null);
     selDragRef.current = null;
@@ -458,6 +614,21 @@ function PaperSheet() {
       fitPage();
       syncUi();
     });
+  };
+
+  /**
+   * 点题目锚点：跳页 + 高亮 + 打开该题自评面板（三个入口共用这一条路径：
+   * 取证钩子 `showAnchor`、「题目」页签的行、以后的错题回看）。
+   */
+  const openAnchor = (anchorIdx: number): boolean => {
+    const a = paper.anchors[anchorIdx];
+    if (!a) return false;
+    const box = anchorBox(a, paper.pages[0].w, paper.pages[0].h);
+    goPage(a.page - 1);
+    setHighlight(box);
+    window.setTimeout(() => setHighlight(null), 2500);
+    openSelf(a.no, true);
+    return true;
   };
 
   /* ---------------- 笔 / 橡皮 ---------------- */
@@ -784,7 +955,8 @@ function PaperSheet() {
         zoomPct: Math.round((viewRef.current.scale / (viewRef.current.fit || 1)) * 100)
       },
       base: base ? { loaded: base.complete, w: base.naturalWidth, h: base.naturalHeight } : null,
-      canvas: canvas ? { w: canvas.width, h: canvas.height } : null
+      canvas: canvas ? { w: canvas.width, h: canvas.height } : null,
+      self: selfSnapshot()
     };
   };
 
@@ -1150,15 +1322,7 @@ function PaperSheet() {
         zoomAt(factor, w / 2, h / 2);
       },
       anchors: () => paper.anchors,
-      showAnchor: (anchorIdx: number) => {
-        const a = paper.anchors[anchorIdx];
-        if (!a) return false;
-        const box = anchorBox(a, paper.pages[0].w, paper.pages[0].h);
-        goPage(a.page - 1);
-        setHighlight(box);
-        window.setTimeout(() => setHighlight(null), 2500);
-        return true;
-      },
+      showAnchor: (anchorIdx: number) => openAnchor(anchorIdx),
       setColor: (value: string) => {
         inkColorRef.current = value;
         setInkColorState(value);
@@ -1213,6 +1377,15 @@ function PaperSheet() {
     if (palmGuard()) return;
     fn();
   };
+
+  /* 自评面板要显示的东西（每题现算：笔迹有无来自 extractQuestionInk，分数来自 answerBook） */
+  const selfAnchor = selfNo ? paper.anchors.find((a) => a.no === selfNo) || null : null;
+  const selfInk = selfAnchor ? extractQuestionInk(loadDoc(selfAnchor.page), selfAnchor, paper.pages[0]) : null;
+  const selfBookNow = selfBook();
+  const selfOut = selfAnchor ? selfBookNow.selfAssess(selfAnchor.no) : null;
+  const selfSum = selfBookNow.summary().selfAssess;
+  const selfMax = selfAnchor ? markOf(selfAnchor) : 0;
+  const selfManualRaw = selfAnchor ? selfBookNow.entry(selfAnchor.no)?.manual ?? '' : '';
 
   return (
     <View className={styles.page} id="paper-write-root">
@@ -1397,6 +1570,112 @@ function PaperSheet() {
         </View>
       </View>
 
+      {/* 自评面板：默认收起；在卷面下方的正常流里（不是浮层），所以不盖住卷面 */}
+      {selfOpen && selfAnchor ? (
+        <View className={styles.self} id="paper-self-panel">
+          <View className={styles.selfHead}>
+            <Text className={styles.selfTitle} id="self-title">
+              第 {selfAnchor.no} 题 · 自评
+            </Text>
+            <Text className={styles.selfTag}>第 {selfAnchor.page} 页</Text>
+            <Text className={styles.selfClose} id="self-collapse" onClick={tap(() => openSelf(selfAnchor.no, false))}>
+              收起
+            </Text>
+          </View>
+
+          <View className={styles.selfRow}>
+            <Text className={styles.selfLabel}>笔迹</Text>
+            <Text className={styles.selfValue} id="self-ink">
+              {selfInk && selfInk.touched ? `有笔迹 · ${selfInk.strokeIndexes.length} 笔` : '无笔迹（这题还没写）'}
+            </Text>
+          </View>
+
+          {selfOut && selfOut.mode === 'points' ? (
+            <>
+              <View className={styles.selfRow}>
+                <Text className={styles.selfLabel}>给分点</Text>
+                <Text className={styles.selfValue} id="self-points-count">
+                  {selfOut.points.length} 个 · 满分 {selfOut.max}
+                </Text>
+              </View>
+              <View className={styles.selfPoints}>
+                {selfOut.points.map((p) => (
+                  <View
+                    key={p.key}
+                    className={`${styles.selfPoint} ${p.hit ? styles.selfPointOn : ''}`}
+                    onClick={tap(() => toggleSelfPoint(selfAnchor.no, p.key))}
+                  >
+                    <Text className={styles.selfPointCode}>{p.code}</Text>
+                    <Text className={styles.selfPointText}>{p.text}</Text>
+                    <Text className={styles.selfPointMark}>{p.hit ? `+${p.mark}` : `${p.mark} 分`}</Text>
+                  </View>
+                ))}
+              </View>
+              {selfOut.usable ? null : (
+                <Text className={styles.selfWarn} id="self-unusable">
+                  给分点合计与该题分值不符：本题不可勾分（不给你一个看起来很确定的假分数）。
+                </Text>
+              )}
+            </>
+          ) : (
+            <>
+              <View className={styles.selfRow}>
+                <Text className={styles.selfLabel}>评分标准</Text>
+                <Text className={styles.selfWarn} id="self-rubric-gap">
+                  缺评分标准：本题没有给分点数据，只能手动给总分（不编造给分点）
+                </Text>
+              </View>
+              <View className={styles.selfRow}>
+                <Text className={styles.selfLabel}>满分</Text>
+                <input
+                  id="self-max"
+                  className={styles.selfInput}
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={1000}
+                  placeholder="—"
+                  value={selfMax > 0 ? String(selfMax) : ''}
+                  onChange={(e) => setSelfMax(selfAnchor.no, Number(e.target.value) || 0)}
+                />
+                <Text className={styles.selfHint}>{selfAnchor.mark ? '卷面分值' : '自填（卷面没有分值数据）'}</Text>
+              </View>
+              <View className={styles.selfRow}>
+                <Text className={styles.selfLabel}>自评</Text>
+                <input
+                  id="self-score"
+                  className={styles.selfInput}
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  placeholder="—"
+                  value={String(selfManualRaw)}
+                  onChange={(e) => setSelfScore(selfAnchor.no, e.target.value)}
+                />
+                <Text className={styles.selfHint} id="self-score-hint">
+                  / {selfMax > 0 ? selfMax : '—'} 分
+                  {selfOut && selfOut.reason ? ` · ${SCORE_REASON[selfOut.reason] || selfOut.reason}` : ''}
+                </Text>
+              </View>
+            </>
+          )}
+
+          <View className={styles.selfRow}>
+            <Text className={styles.selfLabel}>本题</Text>
+            <Text className={styles.selfValue} id="self-score-view">
+              {selfOut ? (selfOut.evaluated ? `${selfOut.awarded} / ${selfOut.max} 分` : '未自评') : '—'}
+            </Text>
+          </View>
+          <View className={styles.selfRow}>
+            <Text className={styles.selfLabel}>合计</Text>
+            <Text className={styles.selfValue} id="self-total">
+              {selfSum.evaluated} 题已评 · {selfSum.awarded}/{selfSum.max} 分
+              {selfSum.pending.length ? ` · ${selfSum.pending.length} 题未评` : ''}
+              {selfSum.unusable.length ? ` · ${selfSum.unusable.length} 题不可评` : ''}
+            </Text>
+          </View>
+        </View>
+      ) : null}
 
       {panelOpen ? (
         <View className={styles.panel}>
@@ -1435,16 +1714,13 @@ function PaperSheet() {
             </View>
           ) : (
             <View className={styles.anchors}>
-              {paper.anchors.map((a) => (
+              {paper.anchors.map((a, idx) => (
                 <View
                   key={`${a.page}-${a.no}`}
                   className={`${styles.anchorRow} ${a.page === page.no ? styles.anchorRowOn : ''}`}
                   onClick={tap(() => {
-                    const box = anchorBox(a, paper.pages[0].w, paper.pages[0].h);
-                    goPage(a.page - 1);
-                    setHighlight(box);
+                    openAnchor(idx);
                     setPanelOpen(false);
-                    window.setTimeout(() => setHighlight(null), 2500);
                   })}
                 >
                   <Text className={styles.anchorText}>

@@ -25,14 +25,31 @@ export interface PaperAnchor {
   y: number;
   w: number;
   h: number;
+  /** 该题卷面分值。**缺省 = 没有分值数据**（面板不显示满分，也不编一个） */
+  mark?: number;
+}
+
+/** 给分点（来自官方 mark scheme；本批卷面图还没有 ⇒ 空数组，自评自动降级手动总分） */
+export interface PaperMarkPointData {
+  code: string;
+  mark: number;
+  text: string;
+}
+
+export interface PaperMarkSchemeData {
+  no: string;
+  points: PaperMarkPointData[];
 }
 
 export interface PaperMeta {
   paperId: string;
+  /** 锚点表版本；缺省时答卷按 paperId 分卷（`answerBookKey` 的 `~`） */
+  qpHash?: string;
   qpUrl: string;
   title: string;
   pages: PaperPage[];
   anchors: PaperAnchor[];
+  markScheme?: PaperMarkSchemeData[];
 }
 
 export const PAPER = manifest as unknown as PaperMeta;
