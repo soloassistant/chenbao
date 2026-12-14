@@ -29,11 +29,31 @@
  *
  *   单实例锁（锁文件记 pid）· 断点续跑（盘上哈希一致就跳过）· 落盘带 runId
  *
+ * ## 缺口与进度（2026-12-14 新增）
+ *
+ * 此前这个脚本的失败**只进内存数组**：抓不到的东西在磁盘上没有任何痕迹，
+ * 发布预检（`deploy-gh-pages.mjs` 的 `GAP_FILES`）也只认 CAIE 那两份缺口清单
+ * ⇒ 多体系有缺口时，发布可以「门禁全绿」地推上去。
+ *
+ * 现在补上两个产物：
+ *
+ *   · `dist/papers/multi-missing.json` —— **本轮抓不到的东西**（字段与两个兄弟脚本
+ *     `missing.json` / `builtin-missing.json` 对齐：runId / ok / skipped / plan / network / data / failed）。
+ *     `failed` 的每一条是结构化对象：`{key, role, board, sourceUrl, stage, error}`，
+ *     其中 `stage` 说明**失败发生在哪一步**（http / parse / magic / size / license-scan / hash / write），
+ *     `network` = 超时/连接失败/非 2xx，`data` = 魔数/许可扫描/解析/写盘/体积/哈希。
+ *   · `dist/papers/multi-progress.json` —— **增量落盘**的进度账本（AGENTS.md 硬约束 #14：
+ *     长跑必须增量落盘，否则中断即全丢）。每抓完 N 条（默认 10）写一次。
+ *
+ * ⚠️ `runId` 在**进程启动时生成一次、全轮复用**（AGENTS.md #17）：
+ * `manifest-multi.json` 与 `multi-missing.json` 用的是**同一个** runId（不是两个）。
+ *
  * ## 用法
  *
  *   node .tools/fetch-paper-builtin-multi.mjs --out dist --dry-run
  *   node .tools/fetch-paper-builtin-multi.mjs --out dist --record   # 首次登记（写 src/data/paperBuiltinMulti.json）
  *   node .tools/fetch-paper-builtin-multi.mjs --out dist             # 按登记抓取并核 sha256
+ *   node .tools/fetch-paper-builtin-multi.mjs --plan <file>          # 自检用：换一份计划（极小样本）
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -55,13 +75,62 @@ const FORCE = !!arg('force');
 const RECORD = !!arg('record');
 const ONLY = argv.reduce((acc, v, i) => (argv[i - 1] === '--only' ? [...acc, v] : acc), []);
 
-const PLAN_FILE = path.join(ROOT, 'src', 'data', 'paperBuiltinMultiPlan.json');
+const PLAN_FILE = path.resolve(
+  ROOT,
+  String(arg('plan', path.join('src', 'data', 'paperBuiltinMultiPlan.json')))
+);
 const REG_FILE = path.join(ROOT, 'src', 'data', 'paperBuiltinMulti.json');
 const plan = JSON.parse(fs.readFileSync(PLAN_FILE, 'utf8').replace(/^\uFEFF/, ''));
 const policy = plan.policy || {};
 
 const MAX_FILE_BYTES = Number(arg('max-file-bytes', 8 * 1024 * 1024));
 const MAX_TOTAL_BYTES = Number(arg('max-total-bytes', 400 * 1024 * 1024));
+/** 进度账本每写一条的间隔（AGENTS.md #14：长跑必须增量落盘） */
+const PROGRESS_EVERY = Math.max(1, Number(arg('progress-every', 10)));
+
+/* ── 本轮标识 ─────────────────────────────────────────────────────── */
+/**
+ * runId **进程启动时生成一次、全轮复用**（AGENTS.md #17）。
+ * `manifest-multi.json` / `multi-missing.json` / `multi-progress.json` 用的是同一个值
+ * ⇒ 三个文件能对上「是哪一轮」。
+ */
+const runId = new Date().toISOString().replace(/[:.]/g, '-');
+const startedAt = new Date().toISOString();
+
+/* ── 失败阶段（stage）───────────────────────────────────────────────── */
+/**
+ * 「失败发生在哪一步」——只有一句 error 文本时，看不出是**网络**挂了还是**这份文件本身**不合格。
+ *
+ * 分类口径（与兄弟脚本 `missing.json` 的 network/data 对齐）：
+ *   · **网络类** = 超时 / 连接失败 / 非 2xx；
+ *   · **数据类** = 魔数不对 / 许可扫描命中 / 解析不出 / 写盘失败 / 超体积 / 哈希不符。
+ */
+const STAGE_HTTP = 'http';           // 网络类：超时、连接失败、非 2xx、404
+const STAGE_PARSE = 'parse';         // 数据类：页面里解析不出题面图 / 唯一 PDF 直链
+const STAGE_MAGIC = 'magic';         // 数据类：魔数不对（不是 PDF/PNG/JPEG）
+const STAGE_SIZE = 'size';           // 数据类：超过单份/总体积上限
+const STAGE_LICENSE = 'license-scan';// 数据类：许可扫描命中「禁止再托管」
+const STAGE_HASH = 'hash';           // 数据类：sha256 与登记不符
+const STAGE_WRITE = 'write';         // 数据类：写盘失败
+const STAGES = new Set([
+  STAGE_HTTP, STAGE_PARSE, STAGE_MAGIC, STAGE_SIZE, STAGE_LICENSE, STAGE_HASH, STAGE_WRITE
+]);
+
+/** 带阶段标记的错误：抛出点知道失败在哪一步，catch 处不必再猜。 */
+class StageError extends Error {
+  constructor(stage, message) {
+    super(message);
+    this.stage = stage;
+  }
+}
+function stageOf(e) {
+  const s = e && e.stage;
+  return STAGES.has(s) ? s : 'unknown';
+}
+/** 网络类只有 http；其余都是数据类。 */
+function isNetworkStage(stage) {
+  return stage === STAGE_HTTP;
+}
 
 /* ── 单实例锁 ─────────────────────────────────────────────────────── */
 const ASSET_ROOT = path.join(OUT_DIR, 'papers');
@@ -85,6 +154,23 @@ if (fs.existsSync(LOCK)) {
   console.log(`· 发现旧锁（pid=${pid}，进程已不在）⇒ 继续。`);
 }
 fs.mkdirSync(ASSET_ROOT, { recursive: true });
+/**
+ * 清理上一轮被杀掉时留下的许可扫描临时件（`.scan-*.pdf`）。
+ *
+ * 为什么：许可扫描是「先落临时文件 → 扫全文 → 再删」，进程中途被杀就会把这份临时 PDF
+ * 留在产物目录里 ⇒ 产物里混着**半成品**（而且它长得像一份原件）。
+ * 单实例锁已经保证此刻没有第二个抓取进程，所以这里删是安全的。
+ */
+for (const name of fs.readdirSync(ASSET_ROOT)) {
+  if (/^\.scan-.*\.pdf$/.test(name)) {
+    try {
+      fs.unlinkSync(path.join(ASSET_ROOT, name));
+      console.log(`· 清掉上一轮遗留的扫描临时件 ${name}`);
+    } catch {
+      /* 删不掉就留着，不影响判定 */
+    }
+  }
+}
 fs.writeFileSync(LOCK, `pid=${process.pid}\nstartedAt=${new Date().toISOString()}\n`, 'utf8');
 function releaseLock() {
   try {
@@ -205,7 +291,8 @@ async function grab(url, tries = 3) {
     }
     if (attempt < tries) await new Promise((r) => setTimeout(r, 1500 * attempt));
   }
-  throw new Error(lastError);
+  /* 超时 / 连接失败 / 非 2xx ⇒ 一律是**网络类**失败（stage=http） */
+  throw new StageError(STAGE_HTTP, lastError);
 }
 
 /** 魔数校验。 */
@@ -300,12 +387,93 @@ if (DRY_RUN) {
   process.exit(0);
 }
 
-const runId = new Date().toISOString().replace(/[:.]/g, '-');
 let ok = 0;
 let skipped = 0;
+/** 失败明细（结构化）：每条 `{key, role, board, sourceUrl, stage, error}` */
 const failed = [];
 const assets = {};
 let totalBytes = 0;
+/** 已处理条目的 key（进度账本用） */
+const doneKeys = [];
+
+/* ── 增量落盘：进度账本 ───────────────────────────────────────────── */
+/**
+ * 每处理完 N 条（默认 10）写一次 `dist/papers/multi-progress.json`（AGENTS.md 硬约束 #14：
+ * 长跑探测必须增量落盘，否则中断即全丢 —— 本脚本此前只在最后写登记与 manifest，中断全丢）。
+ *
+ * ⚠️ **断点续跑的判据没变**：仍然是「盘上文件 sha256 == 登记 sha256 ⇒ 跳过」。
+ * 本文件**不参与**跳过判定，只是**记账与可观测**（重跑时能一眼看出上一轮做到哪）。
+ * 刻意不引入第二套跳过语义 —— 两套语义打架时，坏的是「跳过」这一侧。
+ */
+const PROGRESS_FILE = path.join(ASSET_ROOT, 'multi-progress.json');
+function writeProgress(status) {
+  const p = {
+    version: 1,
+    runId,
+    startedAt,
+    updatedAt: new Date().toISOString(),
+    status, // running | finished
+    plan: todo.length,
+    done: doneKeys.length,
+    ok,
+    skipped,
+    failed: failed.length,
+    keys: doneKeys.slice()
+  };
+  try {
+    fs.writeFileSync(PROGRESS_FILE, JSON.stringify(p, null, 2) + '\n', 'utf8');
+  } catch (e) {
+    console.warn(`⚠ 进度账本写盘失败：${String((e && e.message) || e)}`);
+  }
+}
+/** 处理完一条 ⇒ 记账 + 按间隔落盘 */
+function markDone(key) {
+  doneKeys.push(key);
+  if (doneKeys.length % PROGRESS_EVERY === 0 || doneKeys.length === todo.length) {
+    writeProgress('running');
+  }
+}
+
+/* ── 写盘 / 清理小工具（失败不留半成品）───────────────────────────── */
+/** 写盘失败 ⇒ stage=write（数据类） */
+function writeFileChecked(file, data) {
+  try {
+    fs.writeFileSync(file, data);
+  } catch (e) {
+    throw new StageError(STAGE_WRITE, `写盘失败 ${file}：${String((e && e.message) || e)}`);
+  }
+}
+/** 删掉目录里的文件并尝试删目录本身（非递归） */
+function removeDirFiles(dir) {
+  let names = [];
+  try {
+    names = fs.readdirSync(dir);
+  } catch {
+    return;
+  }
+  for (const n of names) {
+    try {
+      fs.unlinkSync(path.join(dir, n));
+    } catch {
+      /* ignore */
+    }
+  }
+  try {
+    fs.rmdirSync(dir);
+  } catch {
+    /* ignore */
+  }
+}
+/** 目录空了才删（不留空壳目录） */
+function removeDirIfEmpty(dir) {
+  try {
+    if (fs.readdirSync(dir).length === 0) fs.rmdirSync(dir);
+  } catch {
+    /* ignore */
+  }
+}
+
+writeProgress('running');
 
 for (const it of todo) {
   const dest = path.join(OUT_DIR, it.path.replace(/\//g, path.sep));
@@ -319,6 +487,7 @@ for (const it of todo) {
       totalBytes += Number(known.bytes || fs.statSync(dest).size);
       assets[it.key] = { file: it.path, bytes: Number(known.bytes), sha256: known.sha256, sourceHost: it.sourceHost, sourceUrl: it.sourceUrl, role: it.role };
       console.log(`= ${it.key} 已存在且哈希一致 ⇒ 跳过`);
+      markDone(it.key);
       continue;
     }
   }
@@ -327,24 +496,40 @@ for (const it of todo) {
     if (it.kind === 'image') {
       /* 高考：页面 → 题面图片直链 → 抓图 */
       const htmlBuf = await grab(it.sourceUrl);
-      if (!htmlBuf) throw new Error('页面不可达（404）');
+      if (!htmlBuf) throw new StageError(STAGE_HTTP, '页面不可达（404）');
       const html = htmlBuf.toString('utf8');
       const imgUrls = parsePaperImages(html);
-      if (!imgUrls.length) throw new Error('页面里没解析出题面图片');
+      if (!imgUrls.length) throw new StageError(STAGE_PARSE, '页面里没解析出题面图片');
+      /**
+       * ⚠️ 先抓到**暂存目录**，全部抓齐再搬进正式目录。
+       * 为什么：此前是「抓到一张写一张」⇒ 中途失败会留下**半份题面图**——
+       * 登记说 pending、盘上却有图，下一轮 `--record` 还会把这些残图当成完整副本登记进去。
+       * ⇒ 失败必须**不落盘**（本任务 W4 的硬要求）。
+       */
+      const stageDir = path.join(OUT_DIR, 'papers', it.key, '.staging');
       const dir = path.join(OUT_DIR, 'papers', it.key, 'img');
-      fs.mkdirSync(dir, { recursive: true });
+      fs.mkdirSync(stageDir, { recursive: true });
       const pages = [];
       let pageBytes = 0;
-      for (let i = 0; i < imgUrls.length; i += 1) {
-        const buf = await grab(imgUrls[i]);
-        if (!buf) throw new Error(`题面图不可达：${imgUrls[i]}`);
-        const magic = magicOf(buf);
-        if (magic === 'unknown') throw new Error(`题面图魔数不对：${imgUrls[i]}`);
-        const name = `p-${String(i + 1).padStart(2, '0')}.${magic === 'jpeg' ? 'jpg' : magic}`;
-        fs.writeFileSync(path.join(dir, name), buf);
-        const sha = crypto.createHash('sha256').update(buf).digest('hex');
-        pages.push({ page: i + 1, file: `papers/${it.key}/img/${name}`, bytes: buf.length, sha256: sha, sourceUrl: imgUrls[i] });
-        pageBytes += buf.length;
+      try {
+        for (let i = 0; i < imgUrls.length; i += 1) {
+          const buf = await grab(imgUrls[i]);
+          if (!buf) throw new StageError(STAGE_HTTP, `题面图不可达：${imgUrls[i]}`);
+          const magic = magicOf(buf);
+          if (magic === 'unknown') throw new StageError(STAGE_MAGIC, `题面图魔数不对：${imgUrls[i]}`);
+          const name = `p-${String(i + 1).padStart(2, '0')}.${magic === 'jpeg' ? 'jpg' : magic}`;
+          writeFileChecked(path.join(stageDir, name), buf);
+          const sha = crypto.createHash('sha256').update(buf).digest('hex');
+          pages.push({ page: i + 1, file: `papers/${it.key}/img/${name}`, bytes: buf.length, sha256: sha, sourceUrl: imgUrls[i] });
+          pageBytes += buf.length;
+        }
+        /* 全部抓齐 ⇒ 搬进正式目录（先清掉上一轮的旧目录，避免 rename 撞车） */
+        if (fs.existsSync(dir)) removeDirFiles(dir);
+        fs.renameSync(stageDir, dir);
+      } catch (e) {
+        removeDirFiles(stageDir);
+        removeDirIfEmpty(path.join(OUT_DIR, 'papers', it.key));
+        throw e;
       }
       totalBytes += pageBytes;
       assets[it.key] = { file: it.path, pages, bytes: pageBytes, sourceHost: it.sourceHost, sourceUrl: it.sourceUrl, role: it.role };
@@ -359,27 +544,27 @@ for (const it of todo) {
     } else if (it.kind === 'html-pdf') {
       /* IB：HTML 卷页 → 唯一的 PDF 直链 → 抓 PDF */
       const htmlBuf = await grab(it.sourceUrl);
-      if (!htmlBuf) throw new Error('页面不可达（404）');
+      if (!htmlBuf) throw new StageError(STAGE_HTTP, '页面不可达（404）');
       const pdfUrl = parseSinglePdfLink(htmlBuf.toString('utf8'));
-      if (!pdfUrl) throw new Error('页面里没解析出唯一的 PDF 直链');
+      if (!pdfUrl) throw new StageError(STAGE_PARSE, '页面里没解析出唯一的 PDF 直链');
       const buf = await grab(pdfUrl);
-      if (!buf) throw new Error(`PDF 直链不可达：${pdfUrl}`);
-      if (magicOf(buf) !== 'pdf') throw new Error('解析到的直链不是 PDF');
-      if (buf.length > MAX_FILE_BYTES) throw new Error(`超过单份体积上限 ${MAX_FILE_BYTES}B`);
-      if (totalBytes + buf.length > MAX_TOTAL_BYTES) throw new Error('超过总体积上限');
+      if (!buf) throw new StageError(STAGE_HTTP, `PDF 直链不可达：${pdfUrl}`);
+      if (magicOf(buf) !== 'pdf') throw new StageError(STAGE_MAGIC, '解析到的直链不是 PDF');
+      if (buf.length > MAX_FILE_BYTES) throw new StageError(STAGE_SIZE, `超过单份体积上限 ${MAX_FILE_BYTES}B`);
+      if (totalBytes + buf.length > MAX_TOTAL_BYTES) throw new StageError(STAGE_SIZE, '超过总体积上限');
 
       const tmpScan = path.join(ASSET_ROOT, `.scan-${it.key}.pdf`);
       fs.mkdirSync(ASSET_ROOT, { recursive: true });
-      fs.writeFileSync(tmpScan, buf);
+      writeFileChecked(tmpScan, buf);
       const lic = await licenseClean(tmpScan);
       try { fs.unlinkSync(tmpScan); } catch { /* ignore */ }
       if (lic.checked && (lic.hits || []).length) {
-        throw new Error(`许可扫描命中「禁止再托管」声明 ⇒ 不落盘：${lic.hits[0].slice(0, 120)}`);
+        throw new StageError(STAGE_LICENSE, `许可扫描命中「禁止再托管」声明 ⇒ 不落盘：${lic.hits[0].slice(0, 120)}`);
       }
 
       const sha = crypto.createHash('sha256').update(buf).digest('hex');
       fs.mkdirSync(path.dirname(dest), { recursive: true });
-      fs.writeFileSync(dest, buf);
+      writeFileChecked(dest, buf);
       totalBytes += buf.length;
       assets[it.key] = { file: it.path, bytes: buf.length, sha256: sha, sourceHost: hostOf(pdfUrl), sourceUrl: pdfUrl, role: it.role, pageUrl: it.sourceUrl };
       const rec = REG_BY_KEY.get(it.key) || { ...it };
@@ -408,28 +593,28 @@ for (const it of todo) {
       }
       if (!buf) {
         buf = await grab(it.sourceUrl);
-        if (!buf) throw new Error('不可达（404）');
+        if (!buf) throw new StageError(STAGE_HTTP, '不可达（404）');
       }
-      if (magicOf(buf) !== 'pdf') throw new Error(`不是 PDF（头 ${buf.subarray(0, 8).toString('latin1')}）`);
-      if (buf.length > MAX_FILE_BYTES) throw new Error(`超过单份体积上限 ${MAX_FILE_BYTES}B`);
-      if (totalBytes + buf.length > MAX_TOTAL_BYTES) throw new Error('超过总体积上限');
+      if (magicOf(buf) !== 'pdf') throw new StageError(STAGE_MAGIC, `不是 PDF（头 ${buf.subarray(0, 8).toString('latin1')}）`);
+      if (buf.length > MAX_FILE_BYTES) throw new StageError(STAGE_SIZE, `超过单份体积上限 ${MAX_FILE_BYTES}B`);
+      if (totalBytes + buf.length > MAX_TOTAL_BYTES) throw new StageError(STAGE_SIZE, '超过总体积上限');
 
       /* 许可扫描：落盘**前**扫全文，命中 ⇒ 不落盘 */
       const tmpScan = path.join(ASSET_ROOT, `.scan-${it.key}.pdf`);
       fs.mkdirSync(ASSET_ROOT, { recursive: true });
-      fs.writeFileSync(tmpScan, buf);
+      writeFileChecked(tmpScan, buf);
       const lic = await licenseClean(tmpScan);
       try { fs.unlinkSync(tmpScan); } catch { /* ignore */ }
       if (lic.checked && (lic.hits || []).length) {
-        throw new Error(`许可扫描命中「禁止再托管」声明 ⇒ 不落盘：${lic.hits[0].slice(0, 120)}`);
+        throw new StageError(STAGE_LICENSE, `许可扫描命中「禁止再托管」声明 ⇒ 不落盘：${lic.hits[0].slice(0, 120)}`);
       }
 
       const sha = crypto.createHash('sha256').update(buf).digest('hex');
       if (!RECORD && known && known.sha256 && known.sha256 !== sha) {
-        throw new Error(`sha256 与登记不符（实测 ${sha.slice(0, 12)}… 登记 ${String(known.sha256).slice(0, 12)}…）`);
+        throw new StageError(STAGE_HASH, `sha256 与登记不符（实测 ${sha.slice(0, 12)}… 登记 ${String(known.sha256).slice(0, 12)}…）`);
       }
       fs.mkdirSync(path.dirname(dest), { recursive: true });
-      fs.writeFileSync(dest, buf);
+      writeFileChecked(dest, buf);
       totalBytes += buf.length;
       assets[it.key] = { file: it.path, bytes: buf.length, sha256: sha, sourceHost: it.sourceHost, sourceUrl: it.sourceUrl, role: it.role };
       const rec = known || { ...it };
@@ -442,12 +627,90 @@ for (const it of todo) {
       console.log(`✓ ${it.key} ${buf.length} B（sha256 ${sha.slice(0, 12)}…）`);
     }
   } catch (e) {
-    failed.push(`${it.key}: ${e.message}`);
-    console.log(`✗ ${it.key}：${e.message}`);
+    const stage = stageOf(e);
+    failed.push({
+      key: it.key,
+      role: it.role,
+      board: it.board,
+      sourceUrl: it.sourceUrl,
+      stage,
+      error: String((e && e.message) || e)
+    });
+    console.log(`✗ ${it.key}：${(e && e.message) || e}`);
   }
+  markDone(it.key);
 }
 
-/* ── 落盘登记 ─────────────────────────────────────────────────────── */
+/* ── 缺口清单（multi-missing.json）─────────────────────────────────── */
+/**
+ * 为什么要有它：此前失败只进内存数组 ⇒ **抓不到的东西在磁盘上没有任何痕迹**，
+ * 发布预检也看不见多体系的缺口 ⇒ 可能发布一份「部分缺件」的产物而门禁全绿。
+ *
+ * 写盘口径与兄弟脚本（`missing.json` / `builtin-missing.json`）一致：
+ *   · **有缺口才写**（没有缺口就不写这个文件）；
+ *   · 字段对齐：runId / ok / skipped / plan / network / data / failed。
+ *   · `failed` 的每条是结构化对象（兄弟脚本是字符串），多了 `stage` ——
+ *     「失败发生在哪一步」比一句错误文本有用得多。
+ *
+ * ⚠️ 与兄弟脚本的**一处必要差异**：本脚本不在 `build:h5` 流程里（多体系是独立一步），
+ * 所以 `dist/` **不会**被 `taro build` 清空 ⇒ 上一轮的缺口清单会一直留在盘上。
+ * ⇒ 本轮**没有缺口时必须把旧清单删掉**，否则「已经补齐了」也永远过不了发布预检。
+ */
+const GAP_FILE = path.join(ASSET_ROOT, 'multi-missing.json');
+const netFailed = failed.filter((f) => isNetworkStage(f.stage)).length;
+const dataFailed = failed.length - netFailed;
+if (failed.length) {
+  try {
+    writeFileChecked(
+      GAP_FILE,
+      JSON.stringify(
+        {
+          version: 1,
+          runId,
+          startedAt,
+          finishedAt: new Date().toISOString(),
+          plan: todo.length,
+          ok,
+          skipped,
+          network: netFailed,
+          data: dataFailed,
+          failed,
+          note:
+            '多体系（Edexcel / AQA / AP / IB / 高考）本轮抓取缺口清单。' +
+            'failed[].stage 说明失败发生在哪一步：http=超时/连接失败/非 2xx（网络类），' +
+            'parse/magic/size/license-scan/hash/write=数据类（这份文件本身不合格）。' +
+            'runId 与 manifest-multi.json 相同 ⇒ 同一轮。'
+        },
+        null,
+        2
+      ) + '\n'
+    );
+  } catch (e) {
+    /* 缺口清单写不下去 ⇒ fail-closed：宁可本轮红，也不让「有缺口」这件事在盘上消失 */
+    console.error(`✗ 缺口清单写盘失败：${String((e && e.message) || e)}`);
+    process.exit(1);
+  }
+  console.log(`缺口清单已写入 ${GAP_FILE}（网络 ${netFailed} / 数据 ${dataFailed}）`);
+} else if (fs.existsSync(GAP_FILE)) {
+  /* 本轮没有缺口 ⇒ 旧清单作废（否则发布预检会被一份过期的缺口清单永远拦住） */
+  try {
+    fs.unlinkSync(GAP_FILE);
+    console.log('· 本轮无缺口 ⇒ 已删除上一轮的 multi-missing.json');
+  } catch {
+    /* 删不掉就留着（发布预检会拦，属于 fail-closed） */
+  }
+}
+writeProgress('finished');
+
+/* ── 落盘登记（只在全部跑完后写一次，见下）─────────────────────────── */
+/**
+ * ⚠️ **登记的写盘时机不变：只在全部跑完后写一次**（`src/data/paperBuiltinMulti.json` 是 committed 文件）。
+ *
+ * 为什么不增量写登记：中途写进去的是**半成品登记**（status 可能还是 pending、sha256 只覆盖一部分），
+ * 一旦这个中间态被提交、或被门禁读到，登记与盘上产物就对不上了。
+ * ⇒ 增量落盘的职责交给 `multi-progress.json`（记账 + 可观测），
+ *   **既不改变登记的写盘时机，也不改变既有跳过语义**（盘上 sha256 == 登记 sha256 ⇒ 跳过）。
+ */
 if (RECORD) {
   /* 收齐**计划里全部项**（不是只有本次抓到的）⇒ `--only` 不会把登记覆盖掉。 */
   const all = [];
@@ -526,6 +789,10 @@ if (RECORD) {
 }
 
 /* ── manifest ─────────────────────────────────────────────────────── */
+/**
+ * manifest 里的 runId 与 `multi-missing.json` / `multi-progress.json` 是**同一个**
+ * （进程启动时生成一次、全轮复用）⇒ 三个文件能对上「是哪一轮」。
+ */
 const manifestPath = path.join(ASSET_ROOT, 'manifest-multi.json');
 const prev = fs.existsSync(manifestPath)
   ? JSON.parse(fs.readFileSync(manifestPath, 'utf8').replace(/^\uFEFF/, ''))
@@ -538,5 +805,5 @@ fs.writeFileSync(
 
 releaseLock();
 console.log(`\nPASS ${ok} / FAIL ${failed.length}（跳过 ${skipped}，plan ${todo.length}，合计 ${(totalBytes / 1048576).toFixed(1)} MB）`);
-for (const f of failed) console.log(`  ✗ ${f}`);
+for (const f of failed) console.log(`  ✗ ${f.key}（${f.stage}）：${f.error}`);
 process.exit(failed.length === 0 ? 0 : 1);
