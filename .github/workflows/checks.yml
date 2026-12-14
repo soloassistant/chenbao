@@ -966,6 +966,13 @@ jobs:
       - name: 页面三态门禁（失败不伪装空数据 / 图片固定尺寸 / 英文不漏中文）
         run: npm run verify:ui-states
 
+      - name: 自适应练习门禁（出题顺序 / 诚实降级 / 接线，54 条）
+        # 「点一个科目就直接开练、下一题按错题与连对数自动排」的判定逻辑只有一份
+        # （src/utils/questionBankAdaptive.ts）。门禁**直接调用那个纯函数**、用构造输入
+        # 断言行为，不读源码正则守行为。配套 14 条变异用例（mutations-question-adaptive.mjs）
+        # 在 verify:mutation 里证明这些断言抓得住回归。
+        run: npm run verify:question-adaptive
+
 
       - name: 门禁入口与 CI 的一致性（静态，3 条）
         # 2026-10-24 新增。上面这三十来步是**手写清单**，而 verify:contrast 与 verify:util

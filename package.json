@@ -110,6 +110,7 @@
     "test:question-bank-import": "node .tools/test-question-bank-import.mjs",
     "test:mock-exam": "node .tools/test-mock-exam.mjs",
     "verify:interaction": "node .tools/verify-interaction-fixes.mjs",
+    "verify:question-adaptive": "node .tools/verify-question-adaptive.mjs",
     "verify:page-density": "node .tools/verify-page-density.mjs --capture .tools/fixtures/density-capture-390x844.json",
     "verify:ia-drift": "node .tools/check-ia-drift.mjs",
     "verify:flow-links": "node .tools/verify-flow-links.mjs",
