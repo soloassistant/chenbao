@@ -162,14 +162,14 @@ export default function PaperLibrary({ showHeader = true, onStartMock, onStartPa
       if (!row.qp || downloading) return;
       setDownloading(row.qp);
       /* 优先本站托管副本（同源 ⇒ 一定能下成）；没有副本才用源站直链 */
-      const resolved = resolvePaperUrl(row.qp);
+      const resolvedPaper = resolvePaperUrl(row.qp);
       /* 没有站内副本 ⇒ 如实说「站内暂无副本」，**不外跳**（2026-12-10 用户指令：外链取消） */
-      if (!resolved.url) {
+      if (!resolvedPaper.url) {
         setDownloading('');
         Taro.showToast({ title: t('papers.downloadNoCopy'), icon: 'none', duration: 2500 });
         return;
       }
-      const r = await downloadPaperToDevice(resolved.url, paperAssetFileName(row.qp) || undefined);
+      const r = await downloadPaperToDevice(resolvedPaper.url, paperAssetFileName(row.qp) || undefined);
       setDownloading('');
       if (r.ok) {
         Taro.showToast({ title: t('papers.reader.downloaded'), icon: 'none', duration: 2500 });
@@ -218,8 +218,8 @@ export default function PaperLibrary({ showHeader = true, onStartMock, onStartPa
     async (item: { url: string; title: string }) => {
       if (!item.url || resDownloading) return;
       setResDownloading(item.url);
-      const resolved = resolveResourceUrl(item.url);
-      const r = await downloadPaperToDevice(resolved.url, resourceFileName(item.url) || undefined);
+      const resolvedResource = resolveResourceUrl(item.url);
+      const r = await downloadPaperToDevice(resolvedResource.url, resourceFileName(item.url) || undefined);
       setResDownloading('');
       if (r.ok) {
         Taro.showToast({ title: t('resource.downloaded'), icon: 'none', duration: 2500 });

@@ -395,8 +395,6 @@ export function findColumnBounds(
 
 /** ── 给分点代码 ────────────────────────────────────────────────────────── */
 
-/** Edexcel/AQA 的给分点代码（M1 / A1 / A1ft / B2…）。 */
-const CODE_RE = /^([A-Z]{1,2}\d{1,2}(?:ft)?)$/;
 /** 纯数字（= 该小问的总分）。 */
 const BARE_NUMBER_RE = /^\d{1,3}$/;
 /**

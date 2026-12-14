@@ -119,6 +119,33 @@ export default function PaperSelfAssessPage() {
   /** 没结论的题（不可自评 / 分数非法）：单独列，不混进总分 */
   const unrated = useMemo(() => total.rows.filter((r) => !r.usable), [total.rows]);
 
+  /**
+   * 按大题分组（题面图挂在大题上，只渲一次）。
+   *
+   * 必须放在「空状态早退」**之前**：hook 的调用顺序在每次渲染中必须一致，
+   * 早退之后再调 hook 会在两次渲染之间改变 hook 数量（react-hooks/rules-of-hooks 红）。
+   */
+  const groupUnits = useMemo(() => {
+    const byGroup = new Map<string, SubjectiveUnit[]>();
+    for (const q of paper?.questions || []) {
+      const key = String(q.group || q.no).trim();
+      if (!byGroup.has(key)) byGroup.set(key, []);
+      byGroup.get(key)!.push(q);
+    }
+    const groups = paper?.groups || [];
+    const known = new Set(groups.map((g) => String(g.no)));
+    const out: { group: SubjectiveGroup; units: SubjectiveUnit[] }[] = [];
+    for (const g of groups) {
+      out.push({ group: g, units: byGroup.get(String(g.no)) || [] });
+    }
+    /* 大题登记里没有的单元（兜底：不能悄悄丢） */
+    for (const [k, units] of byGroup.entries()) {
+      if (known.has(k)) continue;
+      out.push({ group: { no: k, mark: units.reduce((s, u) => s + (Number(u.mark) || 0), 0) }, units });
+    }
+    return out;
+  }, [paper]);
+
   /** 图片渲染：加载失败必须出声（不留空白，也不假装有图）。 */
   const renderImage = useCallback(
     (path: string, kind: ImageKind) => {
@@ -373,28 +400,6 @@ export default function PaperSelfAssessPage() {
   const reading = paper.reading || null;
   const readingPages = reading ? reading.pages || [] : [];
   const readingTexts = reading ? reading.texts || [] : [];
-
-  /* 按大题分组（题面图挂在大题上，只渲一次） */
-  const groupUnits = useMemo(() => {
-    const byGroup = new Map<string, SubjectiveUnit[]>();
-    for (const q of paper?.questions || []) {
-      const key = String(q.group || q.no).trim();
-      if (!byGroup.has(key)) byGroup.set(key, []);
-      byGroup.get(key)!.push(q);
-    }
-    const groups = paper?.groups || [];
-    const known = new Set(groups.map((g) => String(g.no)));
-    const out: { group: SubjectiveGroup; units: SubjectiveUnit[] }[] = [];
-    for (const g of groups) {
-      out.push({ group: g, units: byGroup.get(String(g.no)) || [] });
-    }
-    /* 大题登记里没有的单元（兜底：不能悄悄丢） */
-    for (const [k, units] of byGroup.entries()) {
-      if (known.has(k)) continue;
-      out.push({ group: { no: k, mark: units.reduce((s, u) => s + (Number(u.mark) || 0), 0) }, units });
-    }
-    return out;
-  }, [paper]);
 
   return (
     <View className={classnames(styles.page, themeModeClass(resolved))} style={brandVars(theme, resolved)}>

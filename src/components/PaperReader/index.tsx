@@ -348,7 +348,7 @@ export default function PaperReader({ paper, onClose }: PaperReaderProps) {
         <View className={styles.imagePages}>
           {imagePages.map((src, i) => (
             <View key={`${src}-${i}`} className={styles.imagePage}>
-              <Image className={styles.imageFrame} src={src} mode="widthFix" />
+              <Image className={styles.imageFrame} src={src} mode='widthFix' />
             </View>
           ))}
         </View>

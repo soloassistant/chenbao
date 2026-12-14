@@ -59,8 +59,13 @@ export const PAPER_GAP_REASONS: readonly PaperGapReason[] = [
   'source-not-found'
 ];
 
-/** 一个槽位（一条 session 的一个角色） */
-export interface PaperSlot {
+/**
+ * 槽位身份（**槽位**与**逐条缺口登记**共有的字段）。
+ *
+ * 为什么单独抽一个类型：缺口登记条目不需要 `url`（它登记的是「这个槽位没链接」这件事本身），
+ * 但两者的**连接键**必须完全一致 ⇒ 键的入参用这个窄类型，两边都能传。
+ */
+export interface PaperSlotIdentity {
   board: string;
   subjectId: string;
   unit: string;
@@ -69,6 +74,10 @@ export interface PaperSlot {
   month: number;
   tag: string | null;
   role: PaperRole;
+}
+
+/** 一个槽位（一条 session 的一个角色） */
+export interface PaperSlot extends PaperSlotIdentity {
   /** 索引里的外链；`null` = 索引里就没有这个角色的链接 */
   url: string | null;
 }
@@ -92,15 +101,7 @@ export interface HostedCopy {
 }
 
 /** 逐条登记的缺口 */
-export interface PaperGapEntry {
-  board: string;
-  subjectId: string;
-  unit: string;
-  unitBase: string;
-  year: number;
-  month: number;
-  tag: string | null;
-  role: PaperRole;
+export interface PaperGapEntry extends PaperSlotIdentity {
   reason: PaperGapReason;
   /** 人读的说明（缺口为什么存在） */
   detail: string;
@@ -191,17 +192,17 @@ export interface PaperSelfhostReport {
 }
 
 /** 同一场 session 的连接键（不含角色） */
-export function sessionKeyOf(slot: PaperSlot): string {
+export function sessionKeyOf(slot: PaperSlotIdentity): string {
   return `${slot.board}|${slot.subjectId}|${slot.unit}|${slot.unitBase}|${slot.year}|${slot.month}|${slot.tag ?? ''}`;
 }
 
 /** 槽位的连接键（含角色） */
-export function slotKeyOf(slot: PaperSlot): string {
+export function slotKeyOf(slot: PaperSlotIdentity): string {
   return `${sessionKeyOf(slot)}|${slot.role}`;
 }
 
 /** 逐条缺口的连接键（入参可以是缺口条目本身） */
-export function gapKeyOf(entry: PaperSlot): string {
+export function gapKeyOf(entry: PaperSlotIdentity): string {
   return slotKeyOf(entry);
 }
 
