@@ -1,0 +1,247 @@
+/**
+ * verify-paper-mark-schemes.mjs —— 「按格式分治解析评分标准」的门禁。
+ *
+ * ## 守什么
+ *
+ *   ① **三种格式必须分治**：Edexcel 三列 / AQA 四列 / AP Point N(PN)
+ *      —— 用**真实 ms 的文字几何夹具**喂给共享纯函数，断言它认得对格式、抽得出给分点；
+ *   ② **Edexcel 的题号竖排/垂直居中不许错位**（本题最初就是被这个坑住的）；
+ *   ③ **AQA 的 Guidance 列不计分**；
+ *   ④ **格式判定失败必须走显式降级路径**，不许硬套另一种格式；
+ *   ⑤ 解析产物里的数字必须与明细**派生一致**（不手写）。
+ *
+ * ## 为什么判定走共享纯函数（AGENTS.md 规则 18）
+ *
+ * 判定逻辑只在 `src/utils/paperMarkSchemeFormat.ts` 一份，本门禁**直接调用**它
+ * （用真实夹具与构造输入），不读源码、不用正则守行为。
+ *
+ * ## 用法
+ *
+ *   node .tools/verify-paper-mark-schemes.mjs
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { loadTsImpl } from './lib/ts-shared.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const FIXTURES = path.join(ROOT, '.tools/fixtures/mark-scheme');
+const SCHEMES = path.join(ROOT, 'src/data/paperMarkSchemes.json');
+const GAPS = path.join(ROOT, 'src/data/paperMarkSchemeGaps.json');
+const REGISTRY = path.join(ROOT, 'src/data/paperBuiltinMulti.json');
+
+let pass = 0;
+let fail = 0;
+const failures = [];
+function check(label, ok, detail) {
+  if (ok) {
+    pass += 1;
+    console.log(`PASS ${label}${detail ? ' — ' + detail : ''}`);
+  } else {
+    fail += 1;
+    failures.push(label);
+    console.log(`FAIL ${label}${detail ? ' — ' + detail : ''}`);
+  }
+}
+
+const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, ''));
+const sha1 = (s) => crypto.createHash('sha1').update(s).digest('hex');
+
+const impl = await loadTsImpl('src/utils/paperMarkSchemeFormat.ts');
+
+/* ── A 组：构造输入断言共享纯函数的行为 ─────────────────────────── */
+
+check('A1 缺口原因闭集存在且为 4 项', Array.isArray(impl.GAP_REASONS) && impl.GAP_REASONS.length === 4, JSON.stringify(impl.GAP_REASONS));
+check('A2 缺口原因归一化：闭集内的原样返回', impl.normalizeGapReason('no-points-in-source') === 'no-points-in-source', String(impl.normalizeGapReason('no-points-in-source')));
+check('A3 缺口原因归一化：闭集外返回 null', impl.normalizeGapReason('随便写的原因') === null, String(impl.normalizeGapReason('随便写的原因')));
+{
+  const r = impl.splitMarkColumn('M1 A1 (2)');
+  check('A4 Marks 列切分：代码与括号总分分离', r.codes.join(',') === 'M1,A1' && r.total === 2, JSON.stringify(r));
+}
+{
+  const r = impl.splitMarkColumn('A1(3)');
+  check('A5 `A1(3)` 不被误认成代码 A13（括号先分）', r.codes.join(',') === 'A1' && r.total === 3, JSON.stringify(r));
+}
+{
+  const r = impl.splitMarkColumn('3');
+  check('A6 裸数字总分', r.codes.length === 0 && r.total === 3, JSON.stringify(r));
+}
+check('A7 括号总分取最后一个', impl.extractParenTotal('M1 A1 A1(3)') === 3, String(impl.extractParenTotal('M1 A1 A1(3)')));
+check('A8 没有括号时括号总分为 null', impl.extractParenTotal('M1 A1') === null, String(impl.extractParenTotal('M1 A1')));
+check('A9 给分点分值求和', impl.sumPointMarks([{ code: 'A1', mark: 2, text: '' }, { code: 'A2', mark: 3, text: '' }]) === 5, String(impl.sumPointMarks([{ code: 'A1', mark: 2, text: '' }, { code: 'A2', mark: 3, text: '' }])));
+{
+  const det = impl.detectMarkSchemeFormat(null);
+  check('A10 空文档判定为 unknown（⇒ 必须走降级）', det.format === 'unknown', det.reason);
+}
+{
+  const parse = impl.parseMarkScheme(null);
+  check('A11 空文档走显式降级路径', parse.degraded === true && parse.format === 'unknown', `degraded=${parse.degraded} format=${parse.format}`);
+}
+
+/* ── B 组：真实 ms 几何夹具（三种格式各一份） ─────────────────── */
+
+const FIXTURE_CASES = [
+  { key: 'ap_math-cs_AB_2505', expect: 'ap' },
+  { key: 'aqa_maths_M2_2601', expect: 'aqa' },
+  { key: 'edexcel_maths_D1_2606', expect: 'edexcel' }
+];
+
+for (const c of FIXTURE_CASES) {
+  const f = path.join(FIXTURES, `${c.key}-ms.json`);
+  if (!fs.existsSync(f)) {
+    check(`B 夹具存在 ${c.key}`, false, f);
+    continue;
+  }
+  const doc = readJson(f);
+  const det = impl.detectMarkSchemeFormat(doc);
+  check(`B1 ${c.key}：格式判定为 ${c.expect}`, det.format === c.expect, `${det.format}｜${det.reason}`);
+
+  const parse = impl.parseMarkScheme(doc);
+  check(
+    `B2 ${c.key}：未走降级路径且抽出了给分点`,
+    parse.degraded === false && parse.pointCount > 0 && parse.questions.length > 0,
+    `degraded=${parse.degraded} 题=${parse.questions.length} 给分点=${parse.pointCount}`
+  );
+  check(
+    `B3 ${c.key}：每道题的分值合计等于该题 totalMark`,
+    parse.questions.every((q) => impl.sumPointMarks(q.points) === q.totalMark),
+    parse.questions.map((q) => `${q.no}:${impl.sumPointMarks(q.points)}/${q.totalMark}`).join(' ')
+  );
+  check(
+    `B4 ${c.key}：整卷总分等于各题之和`,
+    parse.totalMark === parse.questions.reduce((a, q) => a + q.totalMark, 0),
+    `${parse.totalMark} vs ${parse.questions.reduce((a, q) => a + q.totalMark, 0)}`
+  );
+  check(
+    `B5 ${c.key}：每道题都有给分点编号`,
+    parse.questions.every((q) => q.points.every((p) => !!p.code)),
+    ''
+  );
+}
+
+/* Edexcel 的题号竖排/垂直居中：解析出的题号必须是**真实题号**，
+   且每题的分值合计与官方声明一致（错位会让某一题吞掉邻题的分值）。 */
+{
+  const f = path.join(FIXTURES, 'edexcel_maths_D1_2606-ms.json');
+  if (fs.existsSync(f)) {
+    const doc = readJson(f);
+    const parse = impl.parseMarkScheme(doc);
+    const nos = parse.questions.map((q) => q.no);
+    const dup = nos.filter((n, i) => nos.indexOf(n) !== i);
+    const allNumeric = nos.every((n) => /^\d{1,2}$/.test(n));
+    check('B6 Edexcel：题号无重复（竖排题号没有被当成两题）', dup.length === 0, `题号 ${nos.join(',')}`);
+    check('B7 Edexcel：题号都是纯数字（没有把标签拼进题号）', allNumeric, `题号 ${nos.join(',')}`);
+    check(
+      'B8 Edexcel：题号单调递增（按垂直位置顺序）',
+      nos.every((n, i) => i === 0 || Number(n) > Number(nos[i - 1])),
+      `题号 ${nos.join(',')}`
+    );
+  }
+}
+
+/* AQA 的 Guidance 列不计分：Guidance 只出现在 block.guidance，不进 points */
+{
+  const f = path.join(FIXTURES, 'aqa_maths_M2_2601-ms.json');
+  if (fs.existsSync(f)) {
+    const doc = readJson(f);
+    const parse = impl.parseMarkScheme(doc);
+    const withGuidance = parse.blocks.filter((b) => b.guidance);
+    check(
+      'B9 AQA：Guidance 被单独保留，且不给它算分',
+      withGuidance.length > 0 &&
+        withGuidance.every((b) => b.points.every((p) => !/guidance/i.test(p.text || ''))),
+      `带 Guidance 的块 ${withGuidance.length} 个`
+    );
+  }
+}
+
+/* AP 的 Point N 编号：给分点编号应形如 PN / Point N 归并后的序号 */
+{
+  const f = path.join(FIXTURES, 'ap_math-cs_AB_2505-ms.json');
+  if (fs.existsSync(f)) {
+    const doc = readJson(f);
+    const parse = impl.parseMarkScheme(doc);
+    const codes = parse.questions.flatMap((q) => q.points.map((p) => p.code));
+    const looksPn = codes.filter((c) => /^(p|point|pn)?\s*\d+[a-z]?$/i.test(c)).length;
+    check(
+      'B10 AP：给分点编号是 Point N 形式',
+      codes.length > 0 && looksPn / codes.length > 0.5,
+      `编号样例 ${codes.slice(0, 6).join(',')}（可识别 ${looksPn}/${codes.length}）`
+    );
+  }
+}
+
+/* ── C 组：解析产物与缺口登记 ─────────────────────────────────── */
+
+if (!fs.existsSync(SCHEMES)) {
+  check('C1 解析产物存在', false, SCHEMES);
+} else {
+  check('C1 解析产物存在', true, path.relative(ROOT, SCHEMES));
+  const schemes = readJson(SCHEMES);
+  const gapsFile = readJson(GAPS);
+  const registry = readJson(REGISTRY);
+
+  /* PDF 卷（qp+ms 都在）总数 */
+  const pdfPapers = new Set();
+  for (const it of registry.items || []) {
+    if (it.status !== 'ready' || it.kind !== 'pdf') continue;
+    if (!/_qp$/.test(it.key) && !/_ms$/.test(it.key)) continue;
+    pdfPapers.add(it.key.replace(/_(qp|ms)$/, ''));
+  }
+  const parsed = schemes.papers || [];
+  const degradedGaps = (gapsFile.gaps || []).filter(
+    (g) => g.reason === 'no-points-in-source' || g.reason === 'extraction-failed'
+  );
+
+  check(
+    'C2 解析成功的卷 + 登记的缺口 = 全部 PDF 卷（没有卷被静默丢掉）',
+    parsed.length + degradedGaps.length === pdfPapers.size,
+    `成功 ${parsed.length} + 缺口 ${degradedGaps.length} vs PDF 卷 ${pdfPapers.size}`
+  );
+
+  const c = schemes.counts || {};
+  check(
+    'C3 产物里的计数与明细派生一致（数字不许手写）',
+    c.papers === parsed.length &&
+      c.questions === parsed.reduce((a, p) => a + p.questionCount, 0) &&
+      c.points === parsed.reduce((a, p) => a + p.pointCount, 0) &&
+      c.gaps === (gapsFile.gaps || []).length,
+    `声明 ${JSON.stringify({ papers: c.papers, questions: c.questions, points: c.points, gaps: c.gaps })}`
+  );
+
+  check(
+    'C4 每份成功卷的 key = sha1(索引 URL)（与既有约定一致）',
+    parsed.every((p) => p.key === sha1(p.qpUrl)),
+    ''
+  );
+  check('C5 成功卷的 key 唯一', new Set(parsed.map((p) => p.key)).size === parsed.length, `${parsed.length} 份`);
+  check(
+    'C6 每份成功卷都至少有一题、一点给分',
+    parsed.every((p) => p.questionCount > 0 && p.pointCount > 0),
+    ''
+  );
+  check(
+    'C7 成功卷的格式必须是三种之一（不许 unknown 混进成功表）',
+    parsed.every((p) => p.format === 'ap' || p.format === 'aqa' || p.format === 'edexcel'),
+    JSON.stringify(parsed.reduce((a, p) => ((a[p.format] = (a[p.format] || 0) + 1), a), {}))
+  );
+
+  /* 缺口登记：原因在闭集内 + 有未来的复核到期日 */
+  const badReason = (gapsFile.gaps || []).filter((g) => !impl.GAP_REASONS.includes(g.reason));
+  check('C8 缺口原因都在闭集内', badReason.length === 0, `越界 ${badReason.length} 条`);
+  const today = new Date().toISOString().slice(0, 10);
+  const expired = (gapsFile.gaps || []).filter((g) => !g.until || g.until < today);
+  check('C9 每条缺口都有未来的复核到期日', expired.length === 0, `过期 ${expired.length} 条（今天 ${today}）`);
+  check(
+    'C10 缺口条目都写明了原因说明',
+    (gapsFile.gaps || []).every((g) => !!g.detail && g.detail.length >= 8),
+    ''
+  );
+}
+
+console.log(`\nPASS ${pass} / FAIL ${fail}`);
+if (fail) {
+  for (const f of failures) console.log(`  ✗ ${f}`);
+  process.exit(1);
+}

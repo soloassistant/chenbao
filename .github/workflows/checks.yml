@@ -610,6 +610,9 @@ jobs:
         # 外链自托管台账：索引里每条站外真题链接必须「已内置」或「已登记缺口」，
         # 既没副本也没登记 ⇒ 判红；已内置却登记成缺口 ⇒ 判红（台账腐烂）。
         run: npm run verify:paper-selfhost
+        # 评分标准按格式分治解析（Edexcel 三列 / AQA 四列 / AP Point N）：
+        # 用真实 ms 的几何夹具直接调共享纯函数，断言格式判定、给分点分值、Guidance 不计分。
+        run: npm run verify:paper-mark-schemes
 
       - name: 图书库官方原件抓取（考试局原件 / 逐份核 sha256 / 白名单与体积上限 fail-closed）
         # 图书库 = 教材性质资料（大纲 / 大纲更新 / 等级描述 / 考官报告 / 教学说明 / 通知），
