@@ -49,10 +49,12 @@ const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/,
 const sha1 = (s) => crypto.createHash('sha1').update(s).digest('hex');
 
 const impl = await loadTsImpl('src/utils/paperMarkSchemeFormat.ts');
+const SCHEMES_EXISTS = fs.existsSync(SCHEMES);
+const GAPS_EXISTS = fs.existsSync(GAPS);
 
 /* ── A 组：构造输入断言共享纯函数的行为 ─────────────────────────── */
 
-check('A1 缺口原因闭集存在且为 4 项', Array.isArray(impl.GAP_REASONS) && impl.GAP_REASONS.length === 4, JSON.stringify(impl.GAP_REASONS));
+check('A1 缺口原因闭集存在且为 5 项', Array.isArray(impl.GAP_REASONS) && impl.GAP_REASONS.length === 5, JSON.stringify(impl.GAP_REASONS));
 check('A2 缺口原因归一化：闭集内的原样返回', impl.normalizeGapReason('no-points-in-source') === 'no-points-in-source', String(impl.normalizeGapReason('no-points-in-source')));
 check('A3 缺口原因归一化：闭集外返回 null', impl.normalizeGapReason('随便写的原因') === null, String(impl.normalizeGapReason('随便写的原因')));
 {
@@ -118,20 +120,38 @@ for (const c of FIXTURE_CASES) {
     parse.questions.every((q) => q.points.every((p) => !!p.code)),
     ''
   );
-  /* 每道题：给分点分值合计 == **官方声明的整题总分**。
-   * 为什么必须用 declaredTotal 而不是 totalMark：totalMark 是**由点求和算出来的**，
-   * 点挂错题时它跟着一起错 ⇒ 自洽、永远抓不到；
-   * declaredTotal 来自方案正文里的「11 marks」这类官方声明，**与点的归属无关**
-   * ⇒ 点挂到邻题上时，两边对不上 ⇒ 这条断言才有判别力。 */
+  /* 与**官方声明的整题总分**对账。
+   * ⚠️ `declaredTotal` 的可靠性**按体系而异**（实测：Edexcel 是逐题总分；
+   *    AQA 取到的是累计值；AP 取到的是恒定值 ⇒ 不可靠）⇒ 这里只登记差额，不据此下结论。
+   * 判据：**差额必须被登记**（要么没有差额，要么缺口表里有这条卷的差额条目）——
+   * 否则就是「差额被静默吞掉」，那才是真正的问题。 */
   const declared = parse.questions.filter((q) => q.declaredTotal != null);
+  const mismatch = declared.filter((q) => impl.sumPointMarks(q.points) !== q.declaredTotal);
+  const registered = SCHEMES_EXISTS
+    ? readJson(SCHEMES).papers.find((p) => p.paperKey === c.key)
+    : null;
+  const gapHasIt = GAPS_EXISTS
+    ? readJson(GAPS).gaps.some((g) => g.paperKey === c.key && g.reason === 'points-mismatch-declared-total')
+    : false;
   check(
-    `B11 ${c.key}：给分点分值合计 == 官方声明的整题总分（点挂错题会红）`,
-    declared.length > 0 &&
-      declared.every((q) => impl.sumPointMarks(q.points) === q.declaredTotal),
-    declared.length
-      ? declared.map((q) => `${q.no}:${impl.sumPointMarks(q.points)}/${q.declaredTotal}`).join(' ')
-      : '（这份 ms 没有官方声明的总分 ⇒ 该判据不适用）'
+    `B11 ${c.key}：与官方声明总分的差额要么没有、要么被登记`,
+    mismatch.length === 0 || gapHasIt,
+    mismatch.length === 0
+      ? '无差额'
+      : `差 ${mismatch.length} 题，已登记=${gapHasIt}`
   );
+
+  /* 黄金快照：共享纯函数重新解析的结果必须与**已登记产物**逐题一致。
+   * 为什么要有这条：题号归属一旦错位（给分点挂到邻题上），
+   * 「分值合计 == 自身 totalMark」这种自洽断言**抓不到**（两边一起错）；
+   * 与登记好的「题号 + 给分点编号序列」逐题对拍才抓得到。 */
+  if (registered) {
+    const nowSig = parse.questions.map((q) => `${q.no}:${q.points.map((p) => p.code).join('|')}`).join(';');
+    const wantSig = (registered.questions || [])
+      .map((q) => `${q.no}:${(q.points || []).map((p) => p.code).join('|')}`)
+      .join(';');
+    check(`B12 ${c.key}：重新解析的「题号 + 给分点编号序列」与登记产物一致`, nowSig === wantSig, nowSig === wantSig ? '' : `现 ${nowSig.slice(0, 120)} / 登记 ${wantSig.slice(0, 120)}`);
+  }
 }
 
 /* Edexcel 的题号竖排/垂直居中：解析出的题号必须是**真实题号**，

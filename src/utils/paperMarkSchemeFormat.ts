@@ -97,13 +97,16 @@ export type GapReason =
   | 'kind-not-pdf-table'
   | 'no-points-in-source'
   | 'extraction-failed'
-  | 'not-attempted-this-round';
+  | 'not-attempted-this-round'
+  /** 抽出的给分点分值合计与**官方声明的整题总分**对不上（解析还不完整） */
+  | 'points-mismatch-declared-total';
 
 export const GAP_REASONS: readonly GapReason[] = [
   'kind-not-pdf-table',
   'no-points-in-source',
   'extraction-failed',
-  'not-attempted-this-round'
+  'not-attempted-this-round',
+  'points-mismatch-declared-total'
 ];
 
 /** 一个给分点。 */

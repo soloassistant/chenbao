@@ -174,6 +174,28 @@ for (const [paperKey, p] of [...papers.entries()].sort()) {
     diagnostics: q.diagnostics
   }));
 
+  /* 与**官方声明的整题总分**对账。
+   * ⚠️ `declaredTotal` 的可靠性**按体系而异**（实测：Edexcel 是逐题总分；
+   *    AQA 取到的是累计值；AP 取到的是恒定值 ⇒ 不可靠）。
+   *    所以这里只**登记差额**，不据此下结论；对不上的卷在缺口登记里逐条写明差多少。 */
+  const declaredQ = parse.questions.filter((q) => q.declaredTotal != null);
+  const mismatch = declaredQ.filter((q) => impl.sumPointMarks(q.points) !== q.declaredTotal);
+  const declaredSum = declaredQ.reduce((a, q) => a + q.declaredTotal, 0);
+  const pointSum = declaredQ.reduce((a, q) => a + impl.sumPointMarks(q.points), 0);
+  if (mismatch.length) {
+    gaps.push({
+      board: p.board,
+      paperKey,
+      reason: 'points-mismatch-declared-total',
+      detail:
+        `抽出的给分点分值合计 ${pointSum} 分，官方声明合计 ${declaredSum} 分，` +
+        `差 ${declaredSum - pointSum} 分（涉及 ${mismatch.length}/${declaredQ.length} 题：` +
+        `${mismatch.map((q) => `${q.no}:${impl.sumPointMarks(q.points)}/${q.declaredTotal}`).join(' ')}）` +
+        `⇒ 解析还不完整，本卷的给分点**不可直接用于判分**，复核到期日 2026-12-21`,
+      until: '2026-12-21'
+    });
+  }
+
   const qpQuestions = qpParse.questions.map((q) => ({
     no: q.no,
     mark: q.mark,

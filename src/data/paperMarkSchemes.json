@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-14T16:04:14.091Z",
+  "generatedAt": "2026-12-14T16:08:02.170Z",
   "note": "多体系卷的评分标准给分点与题面结构（本文件由 .tools/parse-paper-mark-schemes.mjs 生成，勿手改）。判定逻辑在 src/utils/paperMarkSchemeFormat.ts（共享纯函数），门禁与产品侧共用。",
   "counts": {
     "papers": 4,
@@ -12,7 +12,7 @@
       "aqa": 1,
       "edexcel": 1
     },
-    "gaps": 30
+    "gaps": 34
   },
   "papers": [
     {
