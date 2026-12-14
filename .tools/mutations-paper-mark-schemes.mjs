@@ -86,8 +86,8 @@ export default [
   {
     label: '结构层缺口的��因被换成闭集外的说法 ⇒ C8 必须红',
     file: 'src/data/paperMarkSchemeGaps.json',
-    from: '"reason": "no-points-in-source"',
-    to: '"reason": "not-attempted-this-round"',
+    from: '"paperKey": "ap_arts_ART-H_2505",\n      "reason": "no-points-in-source",',
+    to: '"paperKey": "ap_arts_ART-H_2505",\n      "reason": "not-attempted-this-round",',
     cmd: 'node .tools/verify-paper-mark-schemes.mjs'
   }
 ];

@@ -118,6 +118,20 @@ for (const c of FIXTURE_CASES) {
     parse.questions.every((q) => q.points.every((p) => !!p.code)),
     ''
   );
+  /* 每道题：给分点分值合计 == **官方声明的整题总分**。
+   * 为什么必须用 declaredTotal 而不是 totalMark：totalMark 是**由点求和算出来的**，
+   * 点挂错题时它跟着一起错 ⇒ 自洽、永远抓不到；
+   * declaredTotal 来自方案正文里的「11 marks」这类官方声明，**与点的归属无关**
+   * ⇒ 点挂到邻题上时，两边对不上 ⇒ 这条断言才有判别力。 */
+  const declared = parse.questions.filter((q) => q.declaredTotal != null);
+  check(
+    `B11 ${c.key}：给分点分值合计 == 官方声明的整题总分（点挂错题会红）`,
+    declared.length > 0 &&
+      declared.every((q) => impl.sumPointMarks(q.points) === q.declaredTotal),
+    declared.length
+      ? declared.map((q) => `${q.no}:${impl.sumPointMarks(q.points)}/${q.declaredTotal}`).join(' ')
+      : '（这份 ms 没有官方声明的总分 ⇒ 该判据不适用）'
+  );
 }
 
 /* Edexcel 的题号竖排/垂直居中：解析出的题号必须是**真实题号**，
