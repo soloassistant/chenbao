@@ -1796,6 +1796,7 @@ export const en: Record<LangKey, string> = {
   'papers.reader.embedBlocked': 'This source does not allow the paper to be read inside the app (measured: the site refuses to be embedded, so forcing it only shows an error page). This site does not link out to other sites — once the copy is built in, you can read and answer it right here.',
 
   'papers.reader.noLocalCopy': 'This paper has no copy on this site yet, so it cannot be read here. This site does not link out to other sites — once the copy is built in, you can read and answer it right here.',
+  'papers.reader.imagePages': 'The original of this paper is a set of full-page images (not a PDF), so it is shown page by page below. There is no single file to download.',
   'papers.reader.sourceNote': 'Papers are published by third-party sites; copyright belongs to the respective exam boards. What you read here is a **copy hosted by this site** — the hash-checked official original, reproduced without alteration. Answerable question text is admitted separately, after **dual-source verification** (status shown per paper). For personal study. Do not redistribute or use commercially.',
   'papers.reader.selfHosted': 'This paper is served from a copy hosted by this site: you can read and download it in the app.',
 

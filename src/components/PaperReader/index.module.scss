@@ -180,6 +180,23 @@
   line-height: 1.6;
 }
 
+/* 图片型卷（高考：原件是整卷拼图，不是 PDF）—— 按页渲染，同源地址一定能显示。 */
+.imagePages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 0;
+}
+
+.imagePage {
+  margin-bottom: 8px;
+}
+
+.imageFrame {
+  width: 100%;
+  background: #ffffff;
+  border-radius: 4px;
+}
+
 .overlay:global(.theme-dark) {
   .tab {
     background: $color-bg-card;

@@ -541,6 +541,17 @@ jobs:
         # 零网络、零 python ⇒ 直接进 CI 静态段。
         run: npm run verify:paper-subjective
 
+      - name: 多体系内置副本门禁（登记与产物一致 / 寻址行为 / 许可扫描）
+        # 站内已有的 CAIE 官方原件走 `paperBuiltin.json`；Edexcel / AQA / AP / IB / 高考核
+        # `paperBuiltinMulti.json`。这条门禁守五件事：
+        #   ① 登记与产物**一致**：每份 ready 的副本真实存在、字节数与 sha256 对得上；
+        #   ② **key 命名空间隔离**：多体系的 key 不得与 CAIE 的 key 形态撞上（撞了客户端会张冠李戴）；
+        #   ③ 查找键必须是**索引 URL**（IB 的 PDF 直链每次都变，拿它当键 ⇒ 站内永远寻址不到）；
+        #   ④ 图片型（高考整卷拼图）不许给出「单一 PDF 地址」，页序必须从第 1 页连续；
+        #   ⑤ **许可扫描**：副本 PDF 全文不得含「禁止再托管 / 可追溯」声明（与 CAIE 那批同一标准）。
+        # ⑤ 需要 python + pdfplumber；CI 装了它的步骤在上面（题面图门禁已依赖 python）。
+        run: npm run verify:paper-builtin-multi -- --dist dist
+
       - name: 题面图门禁（图题差集 / 答案互证 / 合并与排序行为）
         # 含图 / 选项在图上的题，文本层抽不出题面 ⇒ 题面用官方原件渲染的 PNG，
         # 答案只依赖官方 ms 的答案表。这条门禁守三件事：

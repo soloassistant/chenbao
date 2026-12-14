@@ -20,7 +20,7 @@
  * 每一种失败都有对应的人话文案，**不允许**出现「点了没反应」或假装成功。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text } from '@tarojs/components';
+import { View, Text, Image } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import classnames from 'classnames';
 import { useT } from '@/store/language';
@@ -34,6 +34,7 @@ import {
 } from '@/services/paperCache';
 import { canEmbedInApp } from '@/data/paperEmbed';
 import { paperAssetFileName, resolvePaperUrl } from '@/services/paperAssets';
+import { findMultiPaperAsset, multiPaperImageUrls } from '@/services/paperMultiAssets';
 import { pressableProps } from '@/utils/a11y';
 import styles from './index.module.scss';
 
@@ -105,8 +106,22 @@ export default function PaperReader({ paper, onClose }: PaperReaderProps) {
     () => resolvePaperUrl(currentUrl),
     [currentUrl]
   );
-  /** 是否走了本站副本（用于界面如实说明「这份从哪儿来」） */
-  const selfHosted = paperTarget.selfHosted;
+  /**
+   * **图片型卷**（高考：原件是整卷拼图，不是 PDF）。
+   *
+   * 站内自托管的高考卷，其「原件」是若干张 PNG（实测每个卷 4~7 张）
+   * ⇒ 不能挂 iframe（浏览器 PDF 阅读器读不了 PNG），也不能假装「没有副本」。
+   * ⇒ 这里按页渲染成图（同源地址 ⇒ 一定能显示）。
+   */
+  const multiAsset = useMemo(() => findMultiPaperAsset(currentUrl), [currentUrl]);
+  const isImagePaper = !!multiAsset && multiAsset.kind === 'image';
+  const imagePages = useMemo(
+    () => (isImagePaper ? multiPaperImageUrls(currentUrl, isH5 ? 'h5' : 'weapp') : []),
+    [isImagePaper, currentUrl]
+  );
+
+  /** 是否走了本站副本（用于界面如实说明「这份从哪儿来」；图片型也是本站副本） */
+  const selfHosted = paperTarget.selfHosted || isImagePaper;
 
   /* 换卷 / 换 tab ⇒ 重置状态 */
   useEffect(() => {
@@ -126,6 +141,8 @@ export default function PaperReader({ paper, onClose }: PaperReaderProps) {
   /* H5：把 PDF 挂进 iframe；优先读本地副本（离线可用），没有再读网络源 */
   useEffect(() => {
     if (!paper || !isH5) return;
+    /* 图片型卷（高考）：渲染成页图，不挂 iframe。 */
+    if (isImagePaper) return;
     let disposed = false;
     const url = paperTarget.url;
     if (!url) return;
@@ -162,7 +179,7 @@ export default function PaperReader({ paper, onClose }: PaperReaderProps) {
     return () => {
       disposed = true;
     };
-  }, [paper, paperTarget.url, selfHosted]);
+  }, [paper, paperTarget.url, selfHosted, isImagePaper]);
 
   /* 卸载时把 iframe 与 blob URL 收干净 */
   useEffect(
@@ -320,10 +337,20 @@ export default function PaperReader({ paper, onClose }: PaperReaderProps) {
           <Text className={styles.blockedText}>{t('papers.reader.embedBlocked')}</Text>
         </View>
       ) : null}
-      {isH5 && !paperTarget.url ? (
+      {isH5 && !paperTarget.url && !isImagePaper ? (
         /* 站内还没有这份卷的副本 ⇒ 明说读不了（**不外跳**） */
         <View className={styles.blockedBox}>
           <Text className={styles.blockedText}>{t('papers.reader.noLocalCopy')}</Text>
+        </View>
+      ) : null}
+      {/* 图片型卷（高考）：原件是整卷拼图 ⇒ 按页渲染（同源地址 ⇒ 一定能显示） */}
+      {isImagePaper ? (
+        <View className={styles.imagePages}>
+          {imagePages.map((src, i) => (
+            <View key={`${src}-${i}`} className={styles.imagePage}>
+              <Image className={styles.imageFrame} src={src} mode="widthFix" />
+            </View>
+          ))}
         </View>
       ) : null}
       {!isH5 ? (
@@ -340,22 +367,31 @@ export default function PaperReader({ paper, onClose }: PaperReaderProps) {
       ) : null}
 
       <View className={styles.actions}>
-        <View
-          className={styles.action}
-          onClick={() => void onDownload()}
-          {...pressableProps(t('papers.reader.download'))}
-        >
-          <Text className={styles.actionText}>{t('papers.reader.download')}</Text>
-        </View>
-        <View
-          className={styles.actionGhost}
-          onClick={() => void onCache()}
-          {...pressableProps(t('papers.reader.cache'))}
-        >
-          <Text className={styles.actionGhostText}>
-            {cached ? t('papers.reader.cacheRemove') : t('papers.reader.cache')}
-          </Text>
-        </View>
+        {isImagePaper ? (
+          /* 图片型卷没有「单个文件」可下载/缓存 ⇒ 不给这两个按钮（不给点了没反应的假入口）。 */
+          <View className={styles.hint}>
+            <Text className={styles.hintText}>{t('papers.reader.imagePages')}</Text>
+          </View>
+        ) : (
+          <>
+            <View
+              className={styles.action}
+              onClick={() => void onDownload()}
+              {...pressableProps(t('papers.reader.download'))}
+            >
+              <Text className={styles.actionText}>{t('papers.reader.download')}</Text>
+            </View>
+            <View
+              className={styles.actionGhost}
+              onClick={() => void onCache()}
+              {...pressableProps(t('papers.reader.cache'))}
+            >
+              <Text className={styles.actionGhostText}>
+                {cached ? t('papers.reader.cacheRemove') : t('papers.reader.cache')}
+              </Text>
+            </View>
+          </>
+        )}
       </View>
 
       {msg ? (
