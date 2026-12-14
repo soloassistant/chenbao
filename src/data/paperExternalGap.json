@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "generatedAt": "2026-12-14T15:16:18.177Z",
+  "generatedAt": "2026-12-14T15:19:08.697Z",
   "note": "外链自托管台账（本文件由 .tools/make-paper-gap-registry.mjs 生成，勿手改）。口径：索引里的每一条站外真题链接，必须是「已内置」或「已登记缺口」；两者都没有就是缺陷，由 .tools/verify-paper-selfhost.mjs 判红。",
   "policy": {
     "reviewUntil": "2026-12-21",
@@ -8,6 +8,7 @@
     "gapReasons": [
       "no-source-url",
       "same-url-as-qp",
+      "license-forbids-rehosting",
       "volume-over-budget",
       "fetch-failed",
       "source-not-found"
@@ -21,11 +22,13 @@
     "staleGaps": 0,
     "hostedUrls": 164,
     "gapEntries": 134,
-    "gapRules": 6,
+    "gapRules": 9,
     "byReason": {
-      "volume-over-budget": 9976,
+      "fetch-failed": 1746,
+      "volume-over-budget": 537,
       "same-url-as-qp": 42,
-      "no-source-url": 92
+      "no-source-url": 92,
+      "license-forbids-rehosting": 7693
     },
     "byBoard": {
       "edexcel": {
@@ -3291,44 +3294,74 @@
   "rules": [
     {
       "board": "ap",
+      "host": "apcentral.collegeboard.org",
       "roles": [],
-      "reason": "volume-over-budget",
-      "detail": "本板索引外链 82 个唯一 URL，站内已内置 22 个；余 60 个若全量内置，按已内置样本均值 1180.5 KB/份 估算需约 69.2 MB，超出静态发布预算（当前发布目录约 201 MB）⇒ 本轮不内置，逐条登记为缺口",
+      "reason": "fetch-failed",
+      "detail": "该 host 在索引里有 58 个唯一 URL，站内已内置 22 个；余 36 个本轮未内置 ⇒ 本轮实测源站抓不到：抽样 2 条，0 条可达、2 条失败（fetch failed）",
       "until": "2026-12-21"
     },
     {
       "board": "aqa",
+      "host": "aqamat.alevelclouds.com",
       "roles": [],
-      "reason": "volume-over-budget",
-      "detail": "本板索引外链 390 个唯一 URL，站内已内置 4 个；余 386 个若全量内置，按已内置样本均值 776.3 KB/份 估算需约 292.6 MB，超出静态发布预算（当前发布目录约 201 MB）⇒ 本轮不内置，逐条登记为缺口",
+      "reason": "fetch-failed",
+      "detail": "该 host 在索引里有 256 个唯一 URL，站内已内置 2 个；余 254 个本轮未内置 ⇒ 本轮实测源站抓不到：抽样 2 条，0 条可达、2 条失败（fetch failed）",
       "until": "2026-12-21"
     },
     {
-      "board": "cie",
+      "board": "aqa",
+      "host": "aqaphy.alevelclouds.com",
       "roles": [],
-      "reason": "volume-over-budget",
-      "detail": "本板索引外链 7799 个唯一 URL，站内已内置 106 个；余 7693 个若全量内置，按已内置样本均值 874 KB/份 估算需约 6566 MB，超出静态发布预算（当前发布目录约 201 MB）⇒ 本轮不内置，逐条登记为缺口",
+      "reason": "fetch-failed",
+      "detail": "该 host 在索引里有 134 个唯一 URL，站内已内置 2 个；余 132 个本轮未内置 ⇒ 本轮实测源站抓不到：抽样 2 条，0 条可达、2 条失败（fetch failed）",
       "until": "2026-12-21"
     },
     {
       "board": "edexcel",
+      "host": "edemat.alevelclouds.com",
       "roles": [],
-      "reason": "volume-over-budget",
-      "detail": "本板索引外链 1304 个唯一 URL，站内已内置 4 个；余 1300 个若全量内置，按已内置样本均值 867.6 KB/份 估算需约 1101.4 MB，超出静态发布预算（当前发布目录约 201 MB）⇒ 本轮不内置，逐条登记为缺口",
+      "reason": "fetch-failed",
+      "detail": "该 host 在索引里有 880 个唯一 URL，站内已内置 2 个；余 878 个本轮未内置 ⇒ 本轮实测源站抓不到：抽样 2 条，0 条可达、2 条失败（fetch failed）",
+      "until": "2026-12-21"
+    },
+    {
+      "board": "edexcel",
+      "host": "edephy.alevelclouds.com",
+      "roles": [],
+      "reason": "fetch-failed",
+      "detail": "该 host 在索引里有 424 个唯一 URL，站内已内置 2 个；余 422 个本轮未内置 ⇒ 本轮实测源站抓不到：抽样 2 条，0 条可达、2 条失败（fetch failed）",
       "until": "2026-12-21"
     },
     {
       "board": "gaokao",
+      "host": "gaokao.eol.cn",
       "roles": [],
       "reason": "volume-over-budget",
-      "detail": "本板索引外链 349 个唯一 URL，站内已内置 20 个；余 329 个若全量内置，按已内置样本均值 1404.5 KB/份 估算需约 451.2 MB，超出静态发布预算（当前发布目录约 201 MB）⇒ 本轮不内置，逐条登记为缺口",
+      "detail": "该 host 在索引里有 349 个唯一 URL，站内已内置 20 个；余 329 个本轮未内置 ⇒ 按已内置样本均值 1404.5 KB/份 估算，全量内置需约 451.2 MB，超出静态发布预算（当前发布目录约 201 MB）",
       "until": "2026-12-21"
     },
     {
       "board": "ib",
+      "host": "pastpaperprep.com",
       "roles": [],
       "reason": "volume-over-budget",
-      "detail": "本板索引外链 53 个唯一 URL，站内已内置 8 个；余 45 个若全量内置，按已内置样本均值 1141.1 KB/份 估算需约 50.1 MB，超出静态发布预算（当前发布目录约 201 MB）⇒ 本轮不内置，逐条登记为缺口",
+      "detail": "该 host 在索引里有 53 个唯一 URL，站内已内置 8 个；余 45 个本轮未内置 ⇒ 按已内置样本均值 1141.1 KB/份 估算，全量内置需约 50.1 MB，超出静态发布预算（当前发布目录约 201 MB）",
+      "until": "2026-12-21"
+    },
+    {
+      "board": "ap",
+      "host": "pastpapers.cognitoedu.org",
+      "roles": [],
+      "reason": "fetch-failed",
+      "detail": "该 host 在索引里有 24 个唯一 URL，站内已内置 0 个；余 24 个本轮未内置 ⇒ 本轮实测源站抓不到：抽样 2 条，0 条可达、2 条失败（timeout）",
+      "until": "2026-12-21"
+    },
+    {
+      "board": "cie",
+      "host": "pastpapers.papacambridge.com",
+      "roles": [],
+      "reason": "license-forbids-rehosting",
+      "detail": "该 host 在索引里有 7799 个唯一 URL，站内已内置 106 个；余 7693 个本轮未内置 ⇒ 源站明文禁止再托管：副本内含「Re-uploading, mirroring or re-hosting this file on any other website or domain is unauthorised and traceable.」且每页带 Trace ID（2026-12-08 实测）⇒ **禁止再托管**，只作双源核验用的取数来源。",
       "until": "2026-12-21"
     }
   ],

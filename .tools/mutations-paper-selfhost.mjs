@@ -27,8 +27,8 @@ export default [
   {
     label: '逐条缺口登记不再生效（只靠整板规则兜底）⇒ A2/B5 必须红',
     file: 'src/data/paperSelfhost.ts',
-    from: '    const g = gapByKey.get(slotKeyOf(slot));',
-    to: '    const g = undefined as never;',
+    from: '    const g = gapByKey.get(slotKeyOf(slot));\n    if (g) {\n      gap += 1;',
+    to: '    const g = undefined as never;\n    if (g) {\n      gap += 1;',
     cmd: 'node .tools/verify-paper-selfhost.mjs'
   },
   {
@@ -85,6 +85,20 @@ export default [
     file: 'src/data/paperExternalGap.json',
     from: '"url": "https://edemat.alevelclouds.com/26_06_QP_D1.pdf",',
     to: '"url": "https://edemat.alevelclouds.com/26_06_QP_D1.pdf-mutated",',
+    cmd: 'node .tools/verify-paper-selfhost.mjs'
+  },
+  {
+    label: '整 host 规则退化成整板兜底（host 维度失效）⇒ A13 必须红',
+    file: 'src/data/paperSelfhost.ts',
+    from: '  if (rule.host) {',
+    to: '  if (false) {',
+    cmd: 'node .tools/verify-paper-selfhost.mjs'
+  },
+  {
+    label: '许可禁止再托管的源站被写成「体量超预算」（把合规问题伪装成资源问题）⇒ B15 必须红',
+    file: 'src/data/paperExternalGap.json',
+    from: '"reason": "license-forbids-rehosting",',
+    to: '"reason": "volume-over-budget",',
     cmd: 'node .tools/verify-paper-selfhost.mjs'
   }
 ];

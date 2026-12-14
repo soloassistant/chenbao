@@ -144,43 +144,74 @@ for (const slot of slots) {
   });
 }
 
-/* ── 3. 整板规则（体量超预算） ───────────────────────────────────── */
+/* ── 3. 整 host 规则（逐 host 一条，原因按证据派生） ─────────────── */
 
-const uniqueUrlsByBoard = new Map();
+/* 3a. 许可政策（仓库已登记的证据：`src/data/paperSourcePairs.json`） */
+const pairs = readJson(path.join(ROOT, 'src', 'data', 'paperSourcePairs.json'));
+const selfHostPolicy = pairs.selfHostPolicy || {};
+
+const uniqueUrlsByHost = new Map();
+const hostBoard = new Map();
 for (const s of slots) {
   if (!s.url) continue;
-  if (!uniqueUrlsByBoard.has(s.board)) uniqueUrlsByBoard.set(s.board, new Set());
-  uniqueUrlsByBoard.get(s.board).add(s.url);
+  const host = selfhost.hostOf(s.url);
+  if (!host) continue;
+  if (!uniqueUrlsByHost.has(host)) uniqueUrlsByHost.set(host, new Set());
+  uniqueUrlsByHost.get(host).add(s.url);
+  if (!hostBoard.has(host)) hostBoard.set(host, s.board);
 }
-const hostedBytesByBoard = new Map();
+
+const hostedCountByHost = new Map();
+const hostedBytesByHost = new Map();
 for (const h of hostedByUrl.values()) {
-  if (!h.board) continue;
-  hostedBytesByBoard.set(h.board, (hostedBytesByBoard.get(h.board) || 0) + h.bytes);
+  const host = selfhost.hostOf(h.url);
+  if (!host) continue;
+  hostedCountByHost.set(host, (hostedCountByHost.get(host) || 0) + 1);
+  hostedBytesByHost.set(host, (hostedBytesByHost.get(host) || 0) + h.bytes);
 }
-const hostedCountByBoard = new Map();
-for (const h of hostedByUrl.values()) {
-  hostedCountByBoard.set(h.board, (hostedCountByBoard.get(h.board) || 0) + 1);
+
+const probeByHost = new Map();
+if (fs.existsSync(PROBES)) {
+  const raw = readJson(PROBES);
+  for (const h of raw.hosts || []) probeByHost.set(h.host, h);
 }
+
 const globalAvg = hostedByUrl.size
   ? [...hostedByUrl.values()].reduce((a, h) => a + h.bytes, 0) / hostedByUrl.size
   : 0;
 
 const rules = [];
-for (const [board, urls] of [...uniqueUrlsByBoard.entries()].sort()) {
-  const hostedCount = hostedCountByBoard.get(board) || 0;
+for (const [host, urls] of [...uniqueUrlsByHost.entries()].sort()) {
+  const hostedCount = hostedCountByHost.get(host) || 0;
   const remain = urls.size - hostedCount;
   if (remain <= 0) continue;
-  const sampleBytes = hostedBytesByBoard.get(board) || 0;
-  const avg = hostedCount > 0 ? sampleBytes / hostedCount : globalAvg;
+  const board = hostBoard.get(host) || '';
+  const policy = selfHostPolicy[host];
+  const probe = probeByHost.get(host);
+  const avg = hostedCount > 0 ? (hostedBytesByHost.get(host) || 0) / hostedCount : globalAvg;
   const projected = avg > 0 ? Math.round(avg * remain) : 0;
+
+  let reason;
+  let why;
+  if (policy && policy.allowed === false) {
+    reason = 'license-forbids-rehosting';
+    why = `源站明文禁止再托管：${policy.reason}`;
+  } else if (probe && probe.failed > 0) {
+    reason = 'fetch-failed';
+    why = `本轮实测源站抓不到：${probe.note}`;
+  } else {
+    reason = 'volume-over-budget';
+    why = `按已内置样本均值 ${kb(avg)} KB/份 估算，全量内置需约 ${mb(projected)} MB，超出静态发布预算（当前发布目录约 201 MB）`;
+  }
+
   rules.push({
     board,
+    host,
     roles: [],
-    reason: 'volume-over-budget',
+    reason,
     detail:
-      `本板索引外链 ${urls.size} 个唯一 URL，站内已内置 ${hostedCount} 个；` +
-      `余 ${remain} 个若全量内置，按已内置样本均值 ${kb(avg)} KB/份 估算需约 ${mb(projected)} MB，` +
-      `超出静态发布预算（当前发布目录约 201 MB）⇒ 本轮不内置，逐条登记为缺口`,
+      `该 host 在索引里有 ${urls.size} 个唯一 URL，站内已内置 ${hostedCount} 个；` +
+      `余 ${remain} 个本轮未内置 ⇒ ${why}`,
     until: UNTIL
   });
 }

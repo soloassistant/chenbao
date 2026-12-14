@@ -40,6 +40,8 @@ export type PaperGapReason =
   | 'no-source-url'
   /** qp 与 ms 指向同一个 URL（登记内容重复，不是两份材料） */
   | 'same-url-as-qp'
+  /** 源站明文禁止再托管（副本里写着「禁止镜像/再托管」且可追溯）⇒ 内置本身不合规 */
+  | 'license-forbids-rehosting'
   /** 体量超出发布预算（整板/整角色的量级问题，不是逐条抓取失败） */
   | 'volume-over-budget'
   /** 抓取失败：源站拒绝 / 超时 / 返回非 PDF */
@@ -51,6 +53,7 @@ export type PaperGapReason =
 export const PAPER_GAP_REASONS: readonly PaperGapReason[] = [
   'no-source-url',
   'same-url-as-qp',
+  'license-forbids-rehosting',
   'volume-over-budget',
   'fetch-failed',
   'source-not-found'
@@ -108,7 +111,12 @@ export interface PaperGapEntry {
 /** 整板/整角色的系统性缺口规则（量级问题，逐条登记反而淹没台账） */
 export interface PaperGapRule {
   board: string;
-  /** 空数组 = 该板全部角色 */
+  /**
+   * 精确到 host 时按「索引 URL 的 host」匹配（比整板更细）。
+   * 空 = 按 board + roles 匹配。
+   */
+  host?: string;
+  /** 空数组 = 该板/该 host 的全部角色 */
   roles: PaperRole[];
   reason: PaperGapReason;
   detail: string;
@@ -195,6 +203,31 @@ export function slotKeyOf(slot: PaperSlot): string {
 /** 逐条缺口的连接键（入参可以是缺口条目本身） */
 export function gapKeyOf(entry: PaperSlot): string {
   return slotKeyOf(entry);
+}
+
+/** 取 URL 的 host（取不到返回空串；不抛） */
+export function hostOf(url: string | null): string {
+  if (!url) return '';
+  try {
+    return new URL(url).host;
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * 一条整板/整 host 规则是否命中某个槽位。
+ *
+ * 规则优先按 `host` 精确匹配（比整板细），没写 host 才按 board 匹配；
+ * `roles` 为空 = 该范围的全部角色。
+ */
+export function ruleMatchesSlot(rule: PaperGapRule, slot: PaperSlot): boolean {
+  if (rule.host) {
+    if (hostOf(slot.url) !== rule.host) return false;
+  } else if (rule.board !== slot.board) {
+    return false;
+  }
+  return rule.roles.length === 0 || rule.roles.indexOf(slot.role) >= 0;
 }
 
 /**
@@ -332,10 +365,8 @@ export function classifyPaperSlots(
       }
     }
 
-    /* 4. 整板规则 */
-    const rule = (ledger.rules || []).find(
-      (r) => r.board === slot.board && (r.roles.length === 0 || r.roles.indexOf(slot.role) >= 0)
-    );
+    /* 4. 整板/整 host 规则 */
+    const rule = (ledger.rules || []).find((r) => ruleMatchesSlot(r, slot));
     if (rule) {
       gap += 1;
       stat.gap += 1;
@@ -377,9 +408,7 @@ export function canReadOnSite(
   }
   const g = (ledger.gaps || []).find((x) => slotKeyOf(x) === slotKeyOf(slot));
   if (g) return { ok: false, reason: g.reason, detail: g.detail, until: g.until };
-  const rule = (ledger.rules || []).find(
-    (r) => r.board === slot.board && (r.roles.length === 0 || r.roles.index(slot.role) >= 0)
-  );
+  const rule = (ledger.rules || []).find((r) => ruleMatchesSlot(r, slot));
   if (rule) return { ok: false, reason: rule.reason, detail: rule.detail, until: rule.until };
   return { ok: false, reason: 'fetch-failed', detail: '未登记（台账缺一条）' };
 }

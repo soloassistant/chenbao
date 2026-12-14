@@ -152,8 +152,21 @@ const emptyLedger = { hosted: [], gaps: [], rules: [] };
 }
 {
   /* A9 缺口原因必须在闭集内 */
-  const ok = Array.isArray(selfhost.PAPER_GAP_REASONS) && selfhost.PAPER_GAP_REASONS.length === 5;
-  check('A9 缺口原因闭集存在且为 5 项', ok, JSON.stringify(selfhost.PAPER_GAP_REASONS));
+  const ok = Array.isArray(selfhost.PAPER_GAP_REASONS) && selfhost.PAPER_GAP_REASONS.length === 6;
+  check('A9 缺口原因闭集存在且为 6 项', ok, JSON.stringify(selfhost.PAPER_GAP_REASONS));
+}
+{
+  /* A13 整 host 规则必须按 host 精确匹配（不许退化成整板兜底） */
+  const slot = mkSlot({ board: 'edexcel', url: 'https://edemat.alevelclouds.com/x.pdf' });
+  const other = mkSlot({ board: 'edexcel', url: 'https://edephy.alevelclouds.com/y.pdf' });
+  const rule = { board: 'edexcel', host: 'edemat.alevelclouds.com', roles: [], reason: 'fetch-failed', detail: 'd', until: '2099-01-01' };
+  const hit = selfhost.ruleMatchesSlot(rule, slot);
+  const miss = selfhost.ruleMatchesSlot(rule, other);
+  check('A13 整 host 规则只命中同 host 的槽位', hit === true && miss === false, `hit=${hit} miss=${miss}`);
+}
+{
+  /* A14 许可原因必须在闭集内（源站禁止再托管是一种「做不到」，不是「不想做」） */
+  check('A14 缺口原因闭集包含「许可禁止再托管」', selfhost.PAPER_GAP_REASONS.includes('license-forbids-rehosting'), JSON.stringify(selfhost.PAPER_GAP_REASONS));
 }
 {
   /* A10 产品侧：没有副本时必须说「读不了」，不许假装有 */
@@ -257,6 +270,19 @@ if (!fs.existsSync(LEDGER_FILE)) {
   /* B11 每条探测都必须真的抽样过（不许空证据） */
   const emptyProbe = (ledger.probes || []).filter((p) => !p.sampleSize || p.sampleSize <= 0);
   check('B11 每条抓取探测都有实际抽样', emptyProbe.length === 0, `空证据 ${emptyProbe.length} 条`);
+
+  /* B14 索引里的每个 host 都必须有一条整 host 规则（否则它的缺口没有归属依据） */
+  const ruleHosts = new Set((ledger.rules || []).map((r) => r.host).filter(Boolean));
+  const hostWithoutRule = [...hosts].filter((h) => !ruleHosts.has(h));
+  check('B14 索引里的每个 host 都有整 host 规则', hostWithoutRule.length === 0, `缺 ${hostWithoutRule.length} 个：${hostWithoutRule.slice(0, 4).join(',')}`);
+
+  /* B15 缺口原因必须按证据挑对：许可禁止的源站不许写成「体量超预算」 */
+  const pairsFile = readJson(path.join(ROOT, 'src', 'data', 'paperSourcePairs.json'));
+  const policy = pairsFile.selfHostPolicy || {};
+  const wrongLicense = (ledger.rules || []).filter(
+    (r) => policy[r.host] && policy[r.host].allowed === false && r.reason !== 'license-forbids-rehosting'
+  );
+  check('B15 许可禁止再托管的源站，原因必须是 license-forbids-rehosting', wrongLicense.length === 0, `写错 ${wrongLicense.length} 条`);
 
   /* B12 副本实体在盘上（--dist 时）；缺 dist ⇒ SKIP */
   const distPapers = path.join(DIST, 'papers');
