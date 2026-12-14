@@ -374,3 +374,68 @@
   color: $color-text-secondary;
   line-height: 1.5;
 }
+
+/* ── 按科目开始练习（2026-12-14）──────────────────────────────────────────
+   题库页新增的入口：点一个科目直接开练，不用再一道一道点。
+   科目 chip 复用 .chip（命中区实尺寸 44PX），只多一个体系小标题和一行说明。 */
+.subjectBlock {
+  margin: $spacing-sm 0;
+}
+.subjectNote {
+  display: block;
+  margin-bottom: 4rpx;
+  font-size: $font-size-xs;
+  line-height: 1.5;
+  color: $color-text-tertiary;
+}
+.subjectGroupBlock {
+  margin-top: $spacing-xs;
+}
+.subjectGroup {
+  display: block;
+  margin-bottom: 2rpx;
+  font-size: $font-size-xs;
+  font-weight: $font-weight-medium;
+  color: $color-text-secondary;
+}
+
+/* ── 自适应练习抬头（2026-12-14）──────────────────────────────────────────
+   进度 + 「这一题为什么给你」+ 降级说明（做不到的事照实说，不假装）。 */
+.sessionBar {
+  margin-bottom: $spacing-md;
+  padding: $spacing-md;
+  background: $color-bg-card;
+  border: 1rpx solid $color-card-border;
+  border-radius: $radius-md;
+}
+.sessionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-sm;
+}
+.sessionTitle {
+  flex: 1;
+  min-width: 0;
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+.sessionMeta {
+  display: block;
+  margin-top: 4rpx;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+.sessionReason {
+  display: block;
+  margin-top: 2rpx;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}
+.sessionWarn {
+  display: block;
+  margin-top: 2rpx;
+  font-size: $font-size-xs;
+  color: $color-error-strong;
+}

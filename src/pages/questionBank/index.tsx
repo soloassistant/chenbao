@@ -21,6 +21,18 @@ import { filterQuestions, examSystemsOf, loadQuestionBank, subjectsOf, knowledge
 import { createQuestionBankRepo } from '@/data/questionBankRepo';
 import { createQuestionBankProgress, type ProgressEntry } from '@/data/questionBankProgress';
 import { tagMastery, MASTERY_TEXT } from '@/utils/questionBankMastery';
+import {
+  createAdaptiveSession,
+  planNextQuestion,
+  applyAnswer,
+  subjectOptions,
+  singleTypeSubjectCount,
+  type AdaptiveDowngrade,
+  type AdaptivePlan,
+  type AdaptiveReason,
+  type AdaptiveSession,
+  type SubjectOption
+} from '@/utils/questionBankAdaptive';
 import { SEED_QUESTIONS } from '@/data/questionBankSeed';
 import { openClassroom } from '@/utils/openClassroom';
 import { pressableProps } from '@/utils/a11y';
@@ -82,20 +94,98 @@ export const QB_PAGE_TEXT: Record<'zh' | 'en', {
   /** 知识点筛选（2026-12-03）：折叠入口与「全部」 */
   byTag: string;
   allTags: string;
+  /** 自适应练习（2026-12-14）：按科目开始练习 */
+  bySubject: string;
+  subjectHint: string;
+  singleTypeHint: string;
+  startSubject: string;
+  dueBadge: string;
+  sessionTitle: string;
+  sessionProgress: string;
+  sessionReason: string;
+  sessionDone: string;
+  sessionDoneHint: string;
+  sessionAgain: string;
+  sessionBack: string;
+  nextQuestion: string;
 }> = {
   zh: {
     deleteTitle: '删除这道题？',
     deleteBody: '删除后这道题会从本机题库移除，无法恢复（已产生的答题记录仍会保留）。',
     deleted: '已删除',
     byTag: '按知识点',
-    allTags: '全部知识点'
+    allTags: '全部知识点',
+    bySubject: '按科目开始练习',
+    subjectHint: '点一个科目直接开练，下一题由系统按你的错题与掌握情况自动排。',
+    singleTypeHint: '其中 {n} 个科目只有单一题型 ⇒ 连对后改为推进难度，不假装换型。',
+    startSubject: '开始练习',
+    dueBadge: '{n} 错',
+    sessionTitle: '自适应练习 · {subject}',
+    sessionProgress: '第 {done}/{total} 题 · 连对 {streak}',
+    sessionReason: '这一题为什么给你：{reason}',
+    sessionDone: '这个科目的题都练完了',
+    sessionDoneHint: '这一轮 {total} 道题都做过了。可以再来一轮，或回题库换别的科目。',
+    sessionAgain: '再来一轮',
+    sessionBack: '回题库',
+    nextQuestion: '下一题'
   },
   en: {
     deleteTitle: 'Delete this question?',
     deleteBody: 'It will be removed from your local question bank and cannot be restored (answer history is kept).',
     deleted: 'Deleted',
     byTag: 'By topic',
-    allTags: 'All topics'
+    allTags: 'All topics',
+    bySubject: 'Practise by subject',
+    subjectHint: 'Tap a subject to start; the next question is planned from your mistakes and mastery.',
+    singleTypeHint: '{n} subject(s) have a single question type only ⇒ after a streak we raise difficulty instead of pretending to switch type.',
+    startSubject: 'Start practising',
+    dueBadge: '{n} wrong',
+    sessionTitle: 'Adaptive practice · {subject}',
+    sessionProgress: 'Question {done}/{total} · streak {streak}',
+    sessionReason: 'Why this question: {reason}',
+    sessionDone: 'Every question in this subject is done',
+    sessionDoneHint: 'All {total} questions in this round are finished. Start another round, or go back and pick another subject.',
+    sessionAgain: 'Another round',
+    sessionBack: 'Back to bank',
+    nextQuestion: 'Next question'
+  }
+};
+
+/** 这一题为什么被选中（照实显示，不做营销） */
+export const ADAPTIVE_REASON_TEXT: Record<'zh' | 'en', Record<AdaptiveReason, string>> = {
+  zh: {
+    'wrong-followup': '刚答错 · 同知识点补练',
+    'weak-point': '错题优先',
+    'type-switch': '连对 · 换题型',
+    'difficulty-up': '连对 · 升难度',
+    unseen: '新题',
+    spaced: '掌握度最低',
+    'pool-exhausted': '本轮已练完'
+  },
+  en: {
+    'wrong-followup': 'Just missed it · same topic, easier',
+    'weak-point': 'Your mistake comes first',
+    'type-switch': 'Streak · switching question type',
+    'difficulty-up': 'Streak · harder question',
+    unseen: 'New question',
+    spaced: 'Lowest mastery',
+    'pool-exhausted': 'Round finished'
+  }
+};
+
+/** 想做的升级做不到 —— 如实说明（内置题库目前全是单选，绝大多数科目换不了型） */
+export const ADAPTIVE_DOWNGRADE_TEXT: Record<'zh' | 'en', Record<AdaptiveDowngrade, string>> = {
+  zh: {
+    'no-other-type': '这个科目只有这一种题型 ⇒ 连对后改为推进难度',
+    'no-higher-difficulty': '这个科目没有更难的题了 ⇒ 保持当前难度',
+    'no-related-question': '没有同知识点的题可补练 ⇒ 已按错题优先重排',
+    'no-lower-difficulty': '同知识点没有更简单的题 ⇒ 先把同知识点练熟'
+  },
+  en: {
+    'no-other-type': 'This subject only has one question type ⇒ raising difficulty instead',
+    'no-higher-difficulty': 'No harder question left in this subject ⇒ keeping the current level',
+    'no-related-question': 'No question shares the topic ⇒ replanned by mistake priority',
+    'no-lower-difficulty': 'Nothing easier on this topic ⇒ drilling the same topic first'
   }
 };
 
@@ -143,9 +233,20 @@ export default function QuestionBankPage() {
   const [answerFrom, setAnswerFrom] = useState<AnswerFrom>(
     router.params?.from === 'mistakes' ? 'mistakes' : 'mine'
   );
+  /**
+   * 自适应练习会话（2026-12-14）：点了「按科目开始练习」里的某个科目才激活。
+   * null = 没在练习（此时答题视图就是普通单题答题，行为与改前完全一致）。
+   */
+  const [adaptive, setAdaptive] = useState<AdaptiveSession | null>(null);
+  /** 当前这一题的出题理由（界面照实显示「为什么给你这道题」） */
+  const [adaptivePlan, setAdaptivePlan] = useState<AdaptivePlan | null>(null);
+  /** 科目练习区是否展开（默认展开：这是本次改动的入口，不该藏在二级里） */
+  const [subjectOpen, setSubjectOpen] = useState(true);
   /** 进入答题前列表的滚动位置（返回时还原） */
   const listScrollTop = useRef(0);
   const copy = QB_PAGE_TEXT[runtimeIsEn() ? 'en' : 'zh'];
+  const reasonText = ADAPTIVE_REASON_TEXT[runtimeIsEn() ? 'en' : 'zh'];
+  const downgradeText = ADAPTIVE_DOWNGRADE_TEXT[runtimeIsEn() ? 'en' : 'zh'];
 
   /* 从模考报告跳进来时带筛选（2026-12-03）。
      参数只做**首次**初始化，之后用户自己的点击不被覆盖（ref 锁，不要用 effect 依赖去追）。
@@ -239,6 +340,9 @@ export default function QuestionBankPage() {
   /** 从答题返回列表：回到来源段，并还原进入前的滚动位置 */
   const backFromAnswer = useCallback(() => {
     setTab(answerFrom);
+    // 离开答题视图 ⇒ 自适应会话结束（下次点科目重新开始，不留半截状态）
+    setAdaptive(null);
+    setAdaptivePlan(null);
     // 停靠点只记练习视图内的段（papers 不是练习视图的段）
     if (answerFrom !== 'papers') lastPracticeTab.current = answerFrom;
     try {
@@ -350,6 +454,16 @@ export default function QuestionBankPage() {
     [questions, system, subject, tag, keyword]
   );
 
+  /* 自适应练习的派生量：本科目一共几题、这一轮是否已练完 */
+  const adaptivePoolSize = useMemo(
+    () =>
+      adaptive
+        ? questions.filter((q) => q.examSystem === adaptive.examSystem && q.subject === adaptive.subject).length
+        : 0,
+    [questions, adaptive]
+  );
+  const adaptiveDone = !!adaptive && !!adaptivePlan && adaptivePlan.question === null;
+
   const handleBack = useCallback(() => {
     const pages = Taro.getCurrentPages();
     if (pages.length > 1) {
@@ -443,6 +557,86 @@ export default function QuestionBankPage() {
     }
     const picked = pool[Math.floor(Math.random() * pool.length)];
     enterAnswer(picked.id, 'mine');
+  };
+
+  /* ── 自适应练习（2026-12-14）：点科目直接开练，下一题由系统排 ── */
+
+  /** 读答题记录；读失败就当没有历史（不崩、不假装有错题） */
+  const readProgressEntries = useCallback((): ProgressEntry[] => {
+    try {
+      return createQuestionBankProgress(appStorage()).list();
+    } catch (err) {
+      console.warn('[QuestionBank] progress read failed, adaptive practice uses empty history:', err);
+      return [];
+    }
+  }, []);
+
+  /** 科目入口清单（题数/错题数全部派生，不手写） */
+  const subjectList = useMemo<SubjectOption[]>(
+    () => subjectOptions(questions, readProgressEntries()),
+    [questions, readProgressEntries]
+  );
+  /** 按体系分组（subjectOptions 已按体系既定顺序排好，这里只做相邻归组） */
+  const subjectGroups = useMemo(() => {
+    const groups: { system: ExamSystem; options: SubjectOption[] }[] = [];
+    for (const opt of subjectList) {
+      const last = groups[groups.length - 1];
+      if (last && last.system === opt.examSystem) last.options.push(opt);
+      else groups.push({ system: opt.examSystem, options: [opt] });
+    }
+    return groups;
+  }, [subjectList]);
+  /** 只有单一题型的科目数（界面据此如实说明「换不了型」） */
+  const singleTypeCount = useMemo(() => singleTypeSubjectCount(subjectList), [subjectList]);
+
+  /** 开始一次自适应练习（点一个科目就直接开练） */
+  const startAdaptive = (opt: SubjectOption) => {
+    const pool = questions.filter((q) => q.examSystem === opt.examSystem && q.subject === opt.subject);
+    if (pool.length === 0) {
+      Taro.showToast({ title: t('qb.practiceEmpty'), icon: 'none' });
+      return;
+    }
+    const session = createAdaptiveSession(opt.examSystem, opt.subject);
+    const plan = planNextQuestion({ session, questions: pool, entries: readProgressEntries() });
+    setAdaptive(session);
+    setAdaptivePlan(plan);
+    if (!plan.question) return;
+    enterAnswer(plan.question.id, 'mine');
+  };
+
+  /**
+   * 答完一题 → 推进会话。
+   * 连对 ⇒ 换题型/升难度；答错 ⇒ 同知识点补练；错题 ⇒ 优先清错题。
+   * 判定全在 `planNextQuestion` 里（纯函数），这里只负责把结果接到界面上。
+   */
+  const advanceAdaptive = (info: { questionId: string; correct: boolean }) => {
+    if (!adaptive) return;
+    const pool = questions.filter((q) => q.examSystem === adaptive.examSystem && q.subject === adaptive.subject);
+    const answered = pool.find((q) => q.id === info.questionId);
+    if (!answered) return;
+    const nextSession = applyAnswer(adaptive, answered, info.correct);
+    const plan = planNextQuestion({ session: nextSession, questions: pool, entries: readProgressEntries() });
+    setAdaptive(nextSession);
+    setAdaptivePlan(plan);
+    if (!plan.question) return;
+    setAnswerId(plan.question.id);
+    try {
+      void Taro.pageScrollTo({ scrollTop: 0, duration: 0 });
+    } catch {
+      /* 滚动复位失败不影响推进 */
+    }
+  };
+
+  /** 再来一轮（同一个科目，已出过的题重新进池） */
+  const restartAdaptive = () => {
+    if (!adaptive) return;
+    const pool = questions.filter((q) => q.examSystem === adaptive.examSystem && q.subject === adaptive.subject);
+    const session = createAdaptiveSession(adaptive.examSystem, adaptive.subject);
+    const plan = planNextQuestion({ session, questions: pool, entries: readProgressEntries() });
+    setAdaptive(session);
+    setAdaptivePlan(plan);
+    if (!plan.question) return;
+    setAnswerId(plan.question.id);
   };
 
   const goClassroom = () => {
@@ -605,6 +799,51 @@ export default function QuestionBankPage() {
         </View>
       ) : null}
 
+      {/* 按科目开始练习（2026-12-14）：点一个科目直接开练 —— 不用再一道一道点。
+          下一题由 `planNextQuestion` 按「错题优先 / 连对换型升难度 / 答错补练」排，
+          判定逻辑只有一份（src/utils/questionBankAdaptive.ts，门禁直接调用它）。
+          题数、错题数、单一题型科目数全部派生，不手写。 */}
+      {subjectList.length > 0 ? (
+        <View className={styles.subjectBlock}>
+          <View
+            className={styles.tagToggle}
+            onClick={() => setSubjectOpen((v) => !v)}
+            {...pressableProps(copy.bySubject)}
+          >
+            <Text className={styles.tagToggleText}>{copy.bySubject}（{subjectList.length}）</Text>
+            <Text className={styles.tagToggleIcon}>{subjectOpen ? '▾' : '▸'}</Text>
+          </View>
+          {subjectOpen ? (
+            <>
+              <Text className={styles.subjectNote}>{copy.subjectHint}</Text>
+              {singleTypeCount > 0 ? (
+                <Text className={styles.subjectNote}>
+                  {copy.singleTypeHint.replace('{n}', String(singleTypeCount))}
+                </Text>
+              ) : null}
+              {subjectGroups.map((group) => (
+                <View key={group.system} className={styles.subjectGroupBlock}>
+                  <Text className={styles.subjectGroup}>{t(`qb.system.${group.system}`)}</Text>
+                  <View className={styles.chips}>
+                    {group.options.map((opt) => (
+                      <Text
+                        key={`${group.system}:${opt.subject}`}
+                        className={styles.chip}
+                        onClick={() => startAdaptive(opt)}
+                        {...pressableProps(`${copy.startSubject} ${opt.subject}`)}
+                      >
+                        {opt.subject} · {opt.total}
+                        {opt.due > 0 ? ` · ${copy.dueBadge.replace('{n}', String(opt.due))}` : ''} ▶
+                      </Text>
+                    ))}
+                  </View>
+                </View>
+              ))}
+            </>
+          ) : null}
+        </View>
+      ) : null}
+
       {/* 课堂常驻入口（2026-12-10）：此前只在「空题库」与「选中知识点」两种状态出现，
           用户一旦有题、又没选知识点，整页就找不到课堂（实测 113 题时为 0 个入口）。
           放在开始练习之后：它回答的是「练完了想听课怎么办」，不抢主 CTA。
@@ -747,7 +986,72 @@ export default function QuestionBankPage() {
       ) : tab === 'import' ? (
         <QuestionBankImportView onImported={load} />
       ) : (
-        <QuestionBankAnswerView id={answerId} onBack={backFromAnswer} />
+        <>
+          {/* 自适应练习抬头：进度 + 这一题为什么给你（照实显示，不做营销）。
+              没在练习时（adaptive 为 null）整块不渲染 ⇒ 单题答题行为与改前一致。 */}
+          {adaptive ? (
+            <View className={styles.sessionBar}>
+              <View className={styles.sessionHead}>
+                <Text className={styles.sessionTitle}>
+                  {copy.sessionTitle.replace('{subject}', adaptive.subject)}
+                </Text>
+                <Text
+                  className={styles.headerAction}
+                  onClick={backFromAnswer}
+                  {...pressableProps(copy.sessionBack)}
+                >
+                  {copy.sessionBack}
+                </Text>
+              </View>
+              <Text className={styles.sessionMeta}>
+                {copy.sessionProgress
+                  .replace('{done}', String(adaptive.served.length))
+                  .replace('{total}', String(adaptivePoolSize))
+                  .replace('{streak}', String(adaptive.streak))}
+              </Text>
+              {adaptivePlan ? (
+                <Text className={styles.sessionReason}>
+                  {copy.sessionReason.replace('{reason}', reasonText[adaptivePlan.reason])}
+                </Text>
+              ) : null}
+              {adaptivePlan && adaptivePlan.downgrades.length > 0 ? (
+                <Text className={styles.sessionWarn}>{downgradeText[adaptivePlan.downgrades[0]]}</Text>
+              ) : null}
+            </View>
+          ) : null}
+          {adaptiveDone ? (
+            <View className={styles.state}>
+              <Text className={styles.stateIcon}>✅</Text>
+              <Text className={styles.stateTitle}>{copy.sessionDone}</Text>
+              <Text className={styles.stateDesc}>
+                {copy.sessionDoneHint.replace('{total}', String(adaptivePoolSize))}
+              </Text>
+              <View className={styles.actions}>
+                <View
+                  className={styles.secondaryBtn}
+                  onClick={restartAdaptive}
+                  {...pressableProps(copy.sessionAgain)}
+                >
+                  <Text>{copy.sessionAgain}</Text>
+                </View>
+                <View
+                  className={styles.primaryBtn}
+                  onClick={backFromAnswer}
+                  {...pressableProps(t('qb.backToList'))}
+                >
+                  <Text className={styles.primaryText}>{t('qb.backToList')}</Text>
+                </View>
+              </View>
+            </View>
+          ) : (
+            <QuestionBankAnswerView
+              id={answerId}
+              onBack={backFromAnswer}
+              onNext={adaptive ? advanceAdaptive : undefined}
+              nextLabel={copy.nextQuestion}
+            />
+          )}
+        </>
       )}
     </View>
   );

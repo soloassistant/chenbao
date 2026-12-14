@@ -33,7 +33,26 @@ function initialResponse(q: Question): UserResponse {
   return null;
 }
 
-export function QuestionBankAnswerView({ id, onBack }: { id: string; onBack: () => void }) {
+/**
+ * 题库页内的答题视图。
+ *
+ * ★ 2026-12-14（自适应练习）：新增两个**可选** prop ——
+ *   `onNext`   ：答完后的「下一题」出口。自适应练习用它把这一题的对错交回题库页，
+ *               由题库页排下一题（判定逻辑在 `utils/questionBankAdaptive.ts`）。
+ *   `nextLabel`：按钮文案（由宿主页给，避免在两个页面各写一份词典）。
+ * 不传 `onNext` 时行为与改前**完全一致**（主按钮仍是「返回列表」）。
+ */
+export function QuestionBankAnswerView({
+  id,
+  onBack,
+  onNext,
+  nextLabel
+}: {
+  id: string;
+  onBack: () => void;
+  onNext?: (info: { questionId: string; correct: boolean }) => void;
+  nextLabel?: string;
+}) {
   const t = useT();
   const [view, setView] = useState<LoadState>({ status: 'loading' });
   const [response, setResponse] = useState<UserResponse>(null);
@@ -191,9 +210,21 @@ export function QuestionBankAnswerView({ id, onBack }: { id: string; onBack: () 
           <View className={styles.secondaryBtn} onClick={() => { setResponse(initialResponse(question)); setResult(null); settledRef.current = false; }}>
             <Text>{t('qb.tryAgain')}</Text>
           </View>
-          <View className={styles.primaryBtn} onClick={onBack}>
-            <Text className={styles.primaryText}>{t('qb.backToList')}</Text>
-          </View>
+          {/* 自适应练习：主按钮变成「下一题」，把对错交回宿主页排下一题。
+              不传 onNext 时仍是原来的「返回列表」（行为与改前一致）。 */}
+          {onNext ? (
+            <View
+              className={styles.primaryBtn}
+              onClick={() => onNext({ questionId: question.id, correct: result })}
+              {...pressableProps(nextLabel || t('qb.backToList'))}
+            >
+              <Text className={styles.primaryText}>{nextLabel || t('qb.backToList')}</Text>
+            </View>
+          ) : (
+            <View className={styles.primaryBtn} onClick={onBack}>
+              <Text className={styles.primaryText}>{t('qb.backToList')}</Text>
+            </View>
+          )}
         </View>
       </View>
     );
