@@ -84,5 +84,19 @@ export default [
     from: 'const PART_NO = /^(\\d{1,2})((?:\\([a-z]+\\))*)$/i;',
     to: 'const PART_NO = /^(\\d{1,2})((?:\\([a-z]\\)){0,2})$/i;',
     cmd: CMD
+  },
+  {
+    label: '连写给分码不再拆分（M1A1 整词丢掉）⇒ A11 必须红（给分点合计对不上官方小问总分）',
+    file: '.tools/lib/ms-mark-points.mjs',
+    from: '  if (!atoms.length || covered !== t.length) return [];\n  return atoms;',
+    to: '  if (!atoms.length || covered !== t.length) return [];\n  return [];',
+    cmd: CMD
+  },
+  {
+    label: 'ft 退回大小写敏感（A1A1ft 整词丢掉）⇒ A11 必须红',
+    file: '.tools/lib/ms-mark-points.mjs',
+    from: 'const CODE_ATOM = /\\*?\\(?([A-Z]{1,2})(\\d)(?:,\\d+,\\d+)?\\)?([Ff][Tt])?/g;',
+    to: 'const CODE_ATOM = /\\*?\\(?([A-Z]{1,2})(\\d)(?:,\\d+,\\d+)?\\)?(FT)?/g;',
+    cmd: CMD
   }
 ];

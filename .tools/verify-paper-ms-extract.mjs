@@ -272,6 +272,45 @@ function lineMarkFixture() {
   );
 }
 
+{
+  /* 连写给分码（`M1A1`、`A1A1ft`）必须拆成多个码。
+   * 实测 9709/12 m19：Marks 列里一个词就是两个码（值 2 分）——
+   * 旧实现整词不匹配 ⇒ 丢掉 ⇒ 给分点合计少于官方小问总分 ⇒ 整卷被判不可答题。 */
+  const hdr = line({ text: 'Question Answer Marks Guidance', words: [
+    { text: 'Question', x0: 63, x1: 105 },
+    { text: 'Answer', x0: 282, x1: 318 },
+    { text: 'Marks', x0: 494, x1: 525 },
+    { text: 'Guidance', x0: 639, x1: 685 }
+  ] });
+  const ls = [
+    hdr,
+    line({ text: '2 y = kx3 − x2 M1A1 Attempt integration', words: [
+      { text: '2', x0: 82, x1: 87 },
+      { text: 'y', x0: 124, x1: 129 },
+      { text: 'M1A1', x0: 500, x1: 529 },
+      { text: 'Attempt', x0: 540, x1: 576 }
+    ] }),
+    line({ text: '2', words: [{ text: '2', x0: 523, x1: 529 }] }),
+    line({ text: '7(a) θ = 54.7º A1A1ft Ft for other solution', words: [
+      { text: '7(a)', x0: 76, x1: 93 },
+      { text: 'θ', x0: 130, x1: 136 },
+      { text: 'A1A1ft', x0: 495, x1: 529 },
+      { text: 'Ft', x0: 540, x1: 549 }
+    ] }),
+    line({ text: '2', words: [{ text: '2', x0: 523, x1: 529 }] })
+  ];
+  const r = extractMarkPoints(ls);
+  const p1 = r.parts.find((p) => p.no === '2');
+  const p2 = r.parts.find((p) => p.no === '7(a)');
+  const codesOf = (p) => (p ? p.points.map((x) => x.code).join(',') : '');
+  const ftOf = (p) => (p ? p.points.some((x) => x.ft) : false);
+  check(
+    'A11 连写给分码（M1A1 / A1A1ft）必须拆成多个码且 ft 大小写不敏感',
+    codesOf(p1) === 'M1,A1' && codesOf(p2) === 'A1,A1' && ftOf(p2) === true,
+    `part2=${codesOf(p1)} part7a=${codesOf(p2)} ft=${ftOf(p2)}`
+  );
+}
+
 /* ── B 组：真实产物 ──────────────────────────────────────────────── */
 
 if (!fs.existsSync(OUT)) {
