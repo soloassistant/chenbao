@@ -363,7 +363,7 @@ for (let i = 0; i < target.length; i += CONCURRENCY) {
   if (done.size % FLUSH_EVERY < CONCURRENCY || i + CONCURRENCY >= target.length) {
     writeOut();
     console.log(
-      `· 已抽 ${done.size}/${unique.length}（本轮成功 ${ok} / 失败 ${failed}）｜可答题 ${Object.values(done).filter((p) => p.ok).length}`
+      `· 已抽 ${done.size}/${unique.length}（本轮成功 ${ok} / 失败 ${failed}）｜可答题 ${[...done.values()].filter((p) => p.ok).length}`
     );
   }
 }
