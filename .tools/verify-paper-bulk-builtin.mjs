@@ -188,6 +188,20 @@ const validate = (items, root, allowedHosts = allowed) =>
   const r = validate(items, root);
   check('A9 副本不是 PDF（错误页）被报出', r.magicBad.length === 1, `magicBad=${JSON.stringify(r.magicBad)}`);
 }
+{
+  /* 「被别的登记覆盖」的识别必须**自己就有判别力**：
+   * 真实数据里此刻没有重复条目 ⇒ 只靠 B15 的话，判据在干净态永远通过（变异打不红）。 */
+  const items = [mkItem({})];
+  const bySourceUrl = { [items[0].url]: { path: 'papers/9709_s26_11_qp/qp.pdf' } };
+  const shadowed = findShadowedBulkItems(items, bySourceUrl);
+  check('A10 被别的登记覆盖的条目被识别出来', shadowed.length === 1, `shadowed=${shadowed.length}`);
+}
+{
+  /* 反面：没被覆盖的条目不许被误报 */
+  const items = [mkItem({})];
+  const shadowed = findShadowedBulkItems(items, { 'https://other/x.pdf': {} });
+  check('A11 未被覆盖的条目不被误报', shadowed.length === 0, `shadowed=${shadowed.length}`);
+}
 
 /* ── B 组：真实登记 ────────────────────────────────────────────────── */
 
