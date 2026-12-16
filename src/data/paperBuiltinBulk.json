@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-16T10:45:08.960Z",
+  "generatedAt": "2026-12-16T10:52:27.522Z",
   "note": "CAIE 索引外链批量自托管登记（2026-12-16 产品授权；源站 papacambridge）。sha256 与字节数**均为抓取时实测**，不手写。key 与客户端 parseBuiltinKey() 同一形态。",
   "items": [
     {
@@ -16330,6 +16330,936 @@
       "path": "papers/9702_w23_ms_42/ms.pdf",
       "bytes": 355980,
       "sha256": "b7bce2bcefad06ccdb4c410acb3e06079d3de4859090651834315525735a5756",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_s23_qp_42",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s23_qp_42.pdf",
+      "path": "papers/9702_s23_qp_42/qp.pdf",
+      "bytes": 1227032,
+      "sha256": "b41d6a4694e3484ca1bd8d558a879d0ad43352b86fceb564076343fcab504e7c",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_s23_ms_42",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s23_ms_42.pdf",
+      "path": "papers/9702_s23_ms_42/ms.pdf",
+      "bytes": 288390,
+      "sha256": "49e6c9bf3425ca998d725f9f20d8d9171f149c5e240d4a66dfd62cf06610b4ad",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_m23_qp_42",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_m23_qp_42.pdf",
+      "path": "papers/9702_m23_qp_42/qp.pdf",
+      "bytes": 1130436,
+      "sha256": "4da4235d577c8859f95ba1444f16828d28028f2086db47ee9a456c1639cef6f6",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_m23_ms_42",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_m23_ms_42.pdf",
+      "path": "papers/9702_m23_ms_42/ms.pdf",
+      "bytes": 332092,
+      "sha256": "10a80e522b705d67708e5f2b039d23881e657b24c66f2bf3e97afc53dd889af9",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_w22_qp_42",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_w22_qp_42.pdf",
+      "path": "papers/9702_w22_qp_42/qp.pdf",
+      "bytes": 1538260,
+      "sha256": "10807f6279476338c180c859f5ae95e11fbb7fe3b5b6b4da4d6122dc98081427",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_w22_ms_42",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_w22_ms_42.pdf",
+      "path": "papers/9702_w22_ms_42/ms.pdf",
+      "bytes": 291750,
+      "sha256": "0e57a70d5075497654aa71e4468c81dd7f07e690daca5d01c439ad2096220dc7",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_s22_qp_42",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s22_qp_42.pdf",
+      "path": "papers/9702_s22_qp_42/qp.pdf",
+      "bytes": 1500213,
+      "sha256": "600de30efd96440975e3f3e8c147b885ed8c44b9c4707baa57ddb400bd667a8b",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_s22_ms_42",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s22_ms_42.pdf",
+      "path": "papers/9702_s22_ms_42/ms.pdf",
+      "bytes": 296404,
+      "sha256": "5b9a4cdfef30e05ab6ec723bcd81d4b0bd3018ede2acde886293701926e3882c",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_m22_qp_42",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_m22_qp_42.pdf",
+      "path": "papers/9702_m22_qp_42/qp.pdf",
+      "bytes": 1536947,
+      "sha256": "15504e642f410bb554fbb80d86f29769a217e6419e1c09d258c5f329df6481ec",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_m22_ms_42",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_m22_ms_42.pdf",
+      "path": "papers/9702_m22_ms_42/ms.pdf",
+      "bytes": 336702,
+      "sha256": "824a06298e756482ea49111b8156f0408cecd4f8139cbd87eacd20c8fb9f530a",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_w21_qp_42",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_w21_qp_42.pdf",
+      "path": "papers/9702_w21_qp_42/qp.pdf",
+      "bytes": 1398498,
+      "sha256": "13df4afdb4f6a4a72e6076240d3a056ff9c66b277d910d6be3c9b30f2a0b6615",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_w21_ms_42",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_w21_ms_42.pdf",
+      "path": "papers/9702_w21_ms_42/ms.pdf",
+      "bytes": 320545,
+      "sha256": "f441c874c3dc751958e1b722708a10f54532499aa93de1c4c114ac1af320c551",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_s21_qp_42",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s21_qp_42.pdf",
+      "path": "papers/9702_s21_qp_42/qp.pdf",
+      "bytes": 582972,
+      "sha256": "f49013c784b4314f22ca335edfcd5bbf35af9ca99fdaee528ab65ff70cb0317c",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_s21_ms_42",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s21_ms_42.pdf",
+      "path": "papers/9702_s21_ms_42/ms.pdf",
+      "bytes": 290476,
+      "sha256": "d24f04912ebfc9d5c36c081c5536f2b98a957c54371162cd8abda760b94266d0",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_m21_qp_42",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_m21_qp_42.pdf",
+      "path": "papers/9702_m21_qp_42/qp.pdf",
+      "bytes": 1539685,
+      "sha256": "1f07f599d68beab2d706fa9b0d4f4747a7beda563edd926fb22c5376d535b908",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_m21_ms_42",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_m21_ms_42.pdf",
+      "path": "papers/9702_m21_ms_42/ms.pdf",
+      "bytes": 354385,
+      "sha256": "47a78c5dfcc5ff366e542efc7829b7006583d16d4659bc59f07bb20d0a9499fd",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_w20_qp_42",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_w20_qp_42.pdf",
+      "path": "papers/9702_w20_qp_42/qp.pdf",
+      "bytes": 1458418,
+      "sha256": "7679d5c43adab93523954f1533cf65759f7832c9c3591bce0e77ba0a24714826",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_w20_ms_42",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_w20_ms_42.pdf",
+      "path": "papers/9702_w20_ms_42/ms.pdf",
+      "bytes": 273502,
+      "sha256": "d5f3c43976370e632dab3e0bd756c1602c528685ae9c80c588a893068a247358",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_s20_qp_42",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s20_qp_42.pdf",
+      "path": "papers/9702_s20_qp_42/qp.pdf",
+      "bytes": 2956755,
+      "sha256": "6eacf5dd8ae53c06bfb2f7402407e5146146af2acaff8bf4094b57bd2f2c0b2a",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_s20_ms_42",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s20_ms_42.pdf",
+      "path": "papers/9702_s20_ms_42/ms.pdf",
+      "bytes": 252754,
+      "sha256": "062ec79de3d07adf9a5889296cc7656de39a10aaf2f7e942a0a2374027da8c53",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_m20_qp_42",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_m20_qp_42.pdf",
+      "path": "papers/9702_m20_qp_42/qp.pdf",
+      "bytes": 3456213,
+      "sha256": "e70eaa77348fe212fd6d8a43be56b8dac498ee709d05a8200e97d275d7c211ad",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_m20_ms_42",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_m20_ms_42.pdf",
+      "path": "papers/9702_m20_ms_42/ms.pdf",
+      "bytes": 289091,
+      "sha256": "97f912392417f9c9ffc3a60c6c878bef2af35aa3f465cb4cddcb3ddca4fe72c4",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_w19_qp_42",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_w19_qp_42.pdf",
+      "path": "papers/9702_w19_qp_42/qp.pdf",
+      "bytes": 952844,
+      "sha256": "ba2ba8ab1eff36b016333267af0b9024485b7583097d2a870735723fb9b8bc33",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_w19_ms_42",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_w19_ms_42.pdf",
+      "path": "papers/9702_w19_ms_42/ms.pdf",
+      "bytes": 190992,
+      "sha256": "18852aafca94bc0226e35e6f670c36b066de5e46676f6b9aef58d9a770acb1e4",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_s19_qp_42",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s19_qp_42.pdf",
+      "path": "papers/9702_s19_qp_42/qp.pdf",
+      "bytes": 3973367,
+      "sha256": "81df55b31599caca4c312fa8070f4382e6bd7ed42bc06c7f84ba331ebaa26cba",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_s19_ms_42",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s19_ms_42.pdf",
+      "path": "papers/9702_s19_ms_42/ms.pdf",
+      "bytes": 211301,
+      "sha256": "bcfbfb3ade49a6bc12cc5168dc010b7bf815a6fcf65caf84e76d83c4e60c1eb6",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_m19_qp_42",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_m19_qp_42.pdf",
+      "path": "papers/9702_m19_qp_42/qp.pdf",
+      "bytes": 3228712,
+      "sha256": "e56f2371f24bd1ebfbb7a1a38ce1febc256c5fafd42d78cfed3f69b8c03e70cf",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_m19_ms_42",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_m19_ms_42.pdf",
+      "path": "papers/9702_m19_ms_42/ms.pdf",
+      "bytes": 182253,
+      "sha256": "a013f44d5794271810e0222967af490bcd9388571b80f76a25401dc6c0752287",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_w18_qp_42",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_w18_qp_42.pdf",
+      "path": "papers/9702_w18_qp_42/qp.pdf",
+      "bytes": 4028434,
+      "sha256": "916a0a072756b7f803107179505c5a4458fb2cf938aae3ef3f24c9a9c51cba4d",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_w18_ms_42",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_w18_ms_42.pdf",
+      "path": "papers/9702_w18_ms_42/ms.pdf",
+      "bytes": 179324,
+      "sha256": "3e5fb9a61cbb31833b31f7c99f7ace26e8a83f67e536ae0b07bdc67a72f175aa",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_s18_ms_42",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s18_ms_42.pdf",
+      "path": "papers/9702_s18_ms_42/ms.pdf",
+      "bytes": 188441,
+      "sha256": "9bca3f3c0b062b4376b3ba376c563d2eb4e7ef6265643b1460b749e61205d981",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_m18_ms_42",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_m18_ms_42.pdf",
+      "path": "papers/9702_m18_ms_42/ms.pdf",
+      "bytes": 186261,
+      "sha256": "4e5964df0173c546761e7473046d119cb165d4ca5c2d4d43c830085c4a63ebc1",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_w17_qp_42",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_w17_qp_42.pdf",
+      "path": "papers/9702_w17_qp_42/qp.pdf",
+      "bytes": 3706141,
+      "sha256": "9b5fd21e419d57f7a4aad0a1a557ec36c3e9ddb33bea08ce97b402ea7ca7a292",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_w17_ms_42",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_w17_ms_42.pdf",
+      "path": "papers/9702_w17_ms_42/ms.pdf",
+      "bytes": 176599,
+      "sha256": "c654d7f20050224d1f46dc70c17361107d1e64e1730cff0d19c284048cc5d796",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_s17_qp_42",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s17_qp_42.pdf",
+      "path": "papers/9702_s17_qp_42/qp.pdf",
+      "bytes": 3251270,
+      "sha256": "a3729c0da43c0cbfbdea2053a46799828a22c32f17d92a1591714e202958d516",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_s17_ms_42",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s17_ms_42.pdf",
+      "path": "papers/9702_s17_ms_42/ms.pdf",
+      "bytes": 269240,
+      "sha256": "c3449c0ff5963316bed26ccfb11a32ec828b2182dcabd4f00bd201bea23075b1",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_m17_qp_42",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_m17_qp_42.pdf",
+      "path": "papers/9702_m17_qp_42/qp.pdf",
+      "bytes": 3626140,
+      "sha256": "a317e0b5c2eeac9afc6c13f37ccfed49fc259ba4095b189f69a64c564f09f822",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_m17_ms_42",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_m17_ms_42.pdf",
+      "path": "papers/9702_m17_ms_42/ms.pdf",
+      "bytes": 214248,
+      "sha256": "dab22727218be7258e92c2e04b7b7d79ce0d0e90793bab7e1ce58c04acda0be2",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_w16_qp_42",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_w16_qp_42.pdf",
+      "path": "papers/9702_w16_qp_42/qp.pdf",
+      "bytes": 3081049,
+      "sha256": "53e6e722a0dedaf1304f6abe8d9d1b95677fd0d57f98d8e82b30371542d960c1",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_w16_ms_42",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_w16_ms_42.pdf",
+      "path": "papers/9702_w16_ms_42/ms.pdf",
+      "bytes": 264537,
+      "sha256": "cddd09da7c46abadb4e699843c325d980d749734943a33eb31f17fd02351e5ad",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_s16_qp_42",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s16_qp_42.pdf",
+      "path": "papers/9702_s16_qp_42/qp.pdf",
+      "bytes": 753188,
+      "sha256": "1528ca6e5861f0dde4da49dd9eb2a30f1cbcb4785000fddc4926716b3cbbf6f0",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_s16_ms_42",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s16_ms_42.pdf",
+      "path": "papers/9702_s16_ms_42/ms.pdf",
+      "bytes": 147759,
+      "sha256": "cabc1ef1a50c5c50002667cb3655077bfaa3134eae8e004a4549c7ed49b16203",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_m16_qp_42",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_m16_qp_42.pdf",
+      "path": "papers/9702_m16_qp_42/qp.pdf",
+      "bytes": 564102,
+      "sha256": "0bbcf025e1f9419d5dfa4afe6a5184170d387d144cc5608989075c2b7d49ee09",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_m16_ms_42",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_m16_ms_42.pdf",
+      "path": "papers/9702_m16_ms_42/ms.pdf",
+      "bytes": 145772,
+      "sha256": "54c85ec251922cb51dbcb26eabc59a096250d35da576691f092f6108da81ac30",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_w15_qp_42",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_w15_qp_42.pdf",
+      "path": "papers/9702_w15_qp_42/qp.pdf",
+      "bytes": 542542,
+      "sha256": "c535545117a1b4165b297ada08d3ab2345dc0cbc71d6a5d62c1f960d9c303522",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_w15_ms_42",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_w15_ms_42.pdf",
+      "path": "papers/9702_w15_ms_42/ms.pdf",
+      "bytes": 133673,
+      "sha256": "ae2fec35807879ce2f90b72f46496d36a8e314c3d0f28881c4362a1f3e6ac339",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_s15_qp_42",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s15_qp_42.pdf",
+      "path": "papers/9702_s15_qp_42/qp.pdf",
+      "bytes": 549081,
+      "sha256": "b1d1deb963371e4b2f403954d0a4a350976a9dcaf9de5c70b1c9933183f09fe2",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_s15_ms_42",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s15_ms_42.pdf",
+      "path": "papers/9702_s15_ms_42/ms.pdf",
+      "bytes": 139952,
+      "sha256": "3caeb615776fa4a5630a9d98cb550a51a03f156341cfb4178d8f7a52a96fb9d7",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_s26_qp_43",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s26_qp_43.pdf",
+      "path": "papers/9702_s26_qp_43/qp.pdf",
+      "bytes": 799797,
+      "sha256": "ceaad2c279460befc8273bb40e88e3c69652fe6c00030627ab5f234fb02ed43a",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_s26_ms_43",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s26_ms_43.pdf",
+      "path": "papers/9702_s26_ms_43/ms.pdf",
+      "bytes": 1609414,
+      "sha256": "37d581145f4fe4d0be6b8c280cc5d0841c630f2720b0a7e62f97fd2822b818f5",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_w25_qp_43",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_w25_qp_43.pdf",
+      "path": "papers/9702_w25_qp_43/qp.pdf",
+      "bytes": 158634,
+      "sha256": "fcd5d8371b5bef438733a72ee42fa6aaef52cbf6674e710e0b523beda329e093",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_w25_ms_43",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_w25_ms_43.pdf",
+      "path": "papers/9702_w25_ms_43/ms.pdf",
+      "bytes": 340366,
+      "sha256": "b267cff9627a8218e59f50fe9d1e5b3a08af00e631ce14e52df48386cf5ccc6e",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_s25_qp_43",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s25_qp_43.pdf",
+      "path": "papers/9702_s25_qp_43/qp.pdf",
+      "bytes": 160547,
+      "sha256": "47ec8cfa9a7700e50a321d85d64fe8805be2dc0b5077b7a7ba96f36f3e5495a1",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_s25_ms_43",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s25_ms_43.pdf",
+      "path": "papers/9702_s25_ms_43/ms.pdf",
+      "bytes": 372973,
+      "sha256": "82582de6dbf060a32152386e4de76ef75eaef4ef3904e0be22b99e5f8ecec45c",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_w24_qp_43",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_w24_qp_43.pdf",
+      "path": "papers/9702_w24_qp_43/qp.pdf",
+      "bytes": 151258,
+      "sha256": "a257e265f294fc2d486961d0fb41ce205aaad0c29274c29e55421c9625e40ecd",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_w24_ms_43",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_w24_ms_43.pdf",
+      "path": "papers/9702_w24_ms_43/ms.pdf",
+      "bytes": 260459,
+      "sha256": "152438affd7b4c62cb66636cb47e9557d919831ee9c2ba5543f32b33749506b5",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_s24_qp_43",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s24_qp_43.pdf",
+      "path": "papers/9702_s24_qp_43/qp.pdf",
+      "bytes": 3504001,
+      "sha256": "7f8023de33392a1d35f0426aff4b6ef3dc8d0de66fad3bb69fb26f6334bd4a19",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_s24_ms_43",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s24_ms_43.pdf",
+      "path": "papers/9702_s24_ms_43/ms.pdf",
+      "bytes": 224002,
+      "sha256": "3cf57a7c81c46c381148f6220ff7d9efd4ec8f09f4ff12a981b04ed89c44b243",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_w23_qp_43",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_w23_qp_43.pdf",
+      "path": "papers/9702_w23_qp_43/qp.pdf",
+      "bytes": 1183388,
+      "sha256": "922027dc61e8583a798b190a6f786323cddcc265e52bcfd0086349cb273bbb3d",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_w23_ms_43",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_w23_ms_43.pdf",
+      "path": "papers/9702_w23_ms_43/ms.pdf",
+      "bytes": 310684,
+      "sha256": "f6aafd5d4bbaf369be59ff7958af837ea9f32059bb8ca5097a9e93e12e1875f6",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_s23_qp_43",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s23_qp_43.pdf",
+      "path": "papers/9702_s23_qp_43/qp.pdf",
+      "bytes": 1488833,
+      "sha256": "3a5e888185ccbabb6bc84e8112f888b0f57eb13755247a55b306dc6c62460785",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_s23_ms_43",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s23_ms_43.pdf",
+      "path": "papers/9702_s23_ms_43/ms.pdf",
+      "bytes": 288301,
+      "sha256": "c5beb6ad212d1927fcd99301bf1c31cb09959131ff666cd35af3847f64d23e3a",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_w22_qp_43",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_w22_qp_43.pdf",
+      "path": "papers/9702_w22_qp_43/qp.pdf",
+      "bytes": 1430987,
+      "sha256": "51ab764eb6192fb564db9e1d7990bc0352158635d356b6779bfdcc43f99d2bc2",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_w22_ms_43",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_w22_ms_43.pdf",
+      "path": "papers/9702_w22_ms_43/ms.pdf",
+      "bytes": 227944,
+      "sha256": "9aa3b6f9c51327549e7bf113308adb85e6c10a3696b6fb11d4cd30ea7ea7b15b",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_s22_qp_43",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s22_qp_43.pdf",
+      "path": "papers/9702_s22_qp_43/qp.pdf",
+      "bytes": 1563523,
+      "sha256": "307297315919e03aba948e44b50da762fe30b39996f3e04ecec62d34ef31e5ba",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_s22_ms_43",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s22_ms_43.pdf",
+      "path": "papers/9702_s22_ms_43/ms.pdf",
+      "bytes": 289788,
+      "sha256": "716bed2e5e888adfabccfabe86b68aef3d837fede171047040d64b105ac613ef",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_w21_qp_43",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_w21_qp_43.pdf",
+      "path": "papers/9702_w21_qp_43/qp.pdf",
+      "bytes": 1415088,
+      "sha256": "207977130a75d36e3bb7df584b368d9f165a2cec37c976540caba8d0ccefd092",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_w21_ms_43",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_w21_ms_43.pdf",
+      "path": "papers/9702_w21_ms_43/ms.pdf",
+      "bytes": 324724,
+      "sha256": "1a38655aa82af768435bd6e484a4de9b1d2efcd5c0e60df05b0c91dea605c767",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_s21_qp_43",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s21_qp_43.pdf",
+      "path": "papers/9702_s21_qp_43/qp.pdf",
+      "bytes": 577557,
+      "sha256": "1c637d15a57a859afe6e5c158f6951668cc55842e7e6da41f810f349f4b58314",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_s21_ms_43",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s21_ms_43.pdf",
+      "path": "papers/9702_s21_ms_43/ms.pdf",
+      "bytes": 311097,
+      "sha256": "1df17d56c77cd8dd2bfd1203bbfcfdd459e6e53c9b80fe7dd8c93e03016e1a37",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_w20_qp_43",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_w20_qp_43.pdf",
+      "path": "papers/9702_w20_qp_43/qp.pdf",
+      "bytes": 1357767,
+      "sha256": "3d7390e9fa51e5dcfb94643ef2a12fd30349554681c693dc903c65f064e7fb4f",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_w20_ms_43",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_w20_ms_43.pdf",
+      "path": "papers/9702_w20_ms_43/ms.pdf",
+      "bytes": 280039,
+      "sha256": "fb96d762df412cd1a0911b74e38af8c486673c910e2c25f761dea5ed3d9423a7",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_s20_qp_43",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s20_qp_43.pdf",
+      "path": "papers/9702_s20_qp_43/qp.pdf",
+      "bytes": 1474595,
+      "sha256": "5658023c3abe68ae0824cb91661875a8a9e913cf3562ad52cdfdde8d77e0359c",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_s20_ms_43",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s20_ms_43.pdf",
+      "path": "papers/9702_s20_ms_43/ms.pdf",
+      "bytes": 261600,
+      "sha256": "a81f5259a99160a2283555558be37521162fd9cd4d80339ad4583a8b9edadbf0",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_w19_qp_43",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_w19_qp_43.pdf",
+      "path": "papers/9702_w19_qp_43/qp.pdf",
+      "bytes": 3655763,
+      "sha256": "f669ca7a94ad1e32457bf68e21b4f282532d7de0190ee4c9dde713e386625280",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_w19_ms_43",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_w19_ms_43.pdf",
+      "path": "papers/9702_w19_ms_43/ms.pdf",
+      "bytes": 213206,
+      "sha256": "4cd6e8de2e4b0aa013049b1f03e1c94561d61609f82b5393fb4d99b16b89e55a",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_s19_qp_43",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s19_qp_43.pdf",
+      "path": "papers/9702_s19_qp_43/qp.pdf",
+      "bytes": 3755102,
+      "sha256": "bb48f8095a0acd38e94fa5d3c5c92feaad1a92285c51f79e35b4eb839dbd8aa9",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_s19_ms_43",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s19_ms_43.pdf",
+      "path": "papers/9702_s19_ms_43/ms.pdf",
+      "bytes": 187094,
+      "sha256": "cb1dbea0aa263ee243fa9af246243166686e6df0e2468119c74402123b50b7dc",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_w18_ms_43",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_w18_ms_43.pdf",
+      "path": "papers/9702_w18_ms_43/ms.pdf",
+      "bytes": 192890,
+      "sha256": "7dbd22560c6183341475cea13c9a80d1e5b20766a8da098679985bebfaf65b43",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_s18_qp_43",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s18_qp_43.pdf",
+      "path": "papers/9702_s18_qp_43/qp.pdf",
+      "bytes": 3487762,
+      "sha256": "00619d2622ff713b3fdab533ee1010bcb0941f64f5484a8d19fdd68434b714b4",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_s18_ms_43",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s18_ms_43.pdf",
+      "path": "papers/9702_s18_ms_43/ms.pdf",
+      "bytes": 181592,
+      "sha256": "1b7995ae0f5765d4dcd9dbebf0b1c8d269f1df3f823323fb3787a95445ecfa11",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_w17_qp_43",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_w17_qp_43.pdf",
+      "path": "papers/9702_w17_qp_43/qp.pdf",
+      "bytes": 3561411,
+      "sha256": "ac75642a98d60d933295c106d9ef25665741289e95922c16c1d5be33b6a21676",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_w17_ms_43",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_w17_ms_43.pdf",
+      "path": "papers/9702_w17_ms_43/ms.pdf",
+      "bytes": 182881,
+      "sha256": "7180dd6dbefa7f8a925c7a29ee83045d32e9655bd99900ac5b728b1ca03565ba",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_s17_qp_43",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s17_qp_43.pdf",
+      "path": "papers/9702_s17_qp_43/qp.pdf",
+      "bytes": 2975470,
+      "sha256": "030fb549ac9d2fb9d5b5b108ad1bd908a4e97e5bc5016f97e4c63795aee7dfb3",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_s17_ms_43",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s17_ms_43.pdf",
+      "path": "papers/9702_s17_ms_43/ms.pdf",
+      "bytes": 230440,
+      "sha256": "e583170ffef20d85129ead880b876ad5f965d99b5405cd1a004c53c04cedec89",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_w16_qp_43",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_w16_qp_43.pdf",
+      "path": "papers/9702_w16_qp_43/qp.pdf",
+      "bytes": 3196210,
+      "sha256": "23919a4b7e36b692366616455bd32a670f6ee55713b3a7045a2cd906f4a77ff1",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_w16_ms_43",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_w16_ms_43.pdf",
+      "path": "papers/9702_w16_ms_43/ms.pdf",
+      "bytes": 189676,
+      "sha256": "3c4e5d9a828017df4e36285a570988fe6e0d729220e305abc6acc11c99418f12",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_s16_qp_43",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s16_qp_43.pdf",
+      "path": "papers/9702_s16_qp_43/qp.pdf",
+      "bytes": 565278,
+      "sha256": "fc1b8e0cf8acd8e6bac711e6c8dca07bb51cda8b0caaf16a1de7466199324424",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_s16_ms_43",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s16_ms_43.pdf",
+      "path": "papers/9702_s16_ms_43/ms.pdf",
+      "bytes": 149593,
+      "sha256": "3a83e01e5276e21f52258d2a463e935370db8121f50ef65b687067d5abe154b7",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_w15_qp_43",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_w15_qp_43.pdf",
+      "path": "papers/9702_w15_qp_43/qp.pdf",
+      "bytes": 563335,
+      "sha256": "03cd8ee4591f686d0fde2eeb6418b07b78735683d62c01e9fa279c151785bc35",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_w15_ms_43",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_w15_ms_43.pdf",
+      "path": "papers/9702_w15_ms_43/ms.pdf",
+      "bytes": 140373,
+      "sha256": "f2995c7a92f33d79942750f9450de9f70caf0fd4ad70b2786cfcf2143ca93992",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_s15_qp_43",
+      "role": "qp",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s15_qp_43.pdf",
+      "path": "papers/9702_s15_qp_43/qp.pdf",
+      "bytes": 567645,
+      "sha256": "e3ac7e690f986522b98a250d760372ed4a175f1a1f6c9343e9aac2f0b0730d5a",
+      "sourceHost": "pastpapers.papacambridge.com",
+      "runId": "2026-12-16T10-27-46-438Z"
+    },
+    {
+      "key": "9702_s15_ms_43",
+      "role": "ms",
+      "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s15_ms_43.pdf",
+      "path": "papers/9702_s15_ms_43/ms.pdf",
+      "bytes": 144114,
+      "sha256": "ce108e98eb1ea6ba6c9d930dc1a4d46c256341d7c798cf05cb2625a3e1b62738",
       "sourceHost": "pastpapers.papacambridge.com",
       "runId": "2026-12-16T10-27-46-438Z"
     }

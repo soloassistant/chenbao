@@ -1,0 +1,214 @@
+#!/usr/bin/env node
+/**
+ * verify-paper-ms-extract.mjs —— 「已自托管 ms ⇒ 官方给分点」这条链路的门禁。
+ *
+ * ## 守什么
+ *
+ * 「站内可答题」的产品承诺由这条链路兑现：
+ *   已自托管的 ms 原件 → 抽官方给分点 → 与官方封面总分对账 → 进可答题集合。
+ *
+ * 它的失败症状极安静：
+ *   · 版式分派失效 ⇒ 本该可答题的卷被判成「抽不出」（覆盖率悄悄掉）；
+ *   · 对账失效 ⇒ 分值对不上的卷也进了可答题集合（界面按错的总分给分）；
+ *   · 计数与明细脱节 ⇒ 报告里的「可答题 N 份」与实际对不上。
+ *
+ * ## 判定逻辑只有一份（AGENTS.md 规则 18）
+ *
+ * · `extractLineMarkPoints()` / `checkPaperTotal()`：`.tools/lib/ms-line-marks.mjs`（共享纯函数）；
+ * · 产物：`src/data/paperBulkMarkPoints.json` + `src/data/paperBulkMarkPointsGaps.json`
+ *   （由 `.tools/extract-ms-mark-points-bulk.mjs` 派生，**数字不许手写**）。
+ *
+ * ## 用法
+ *
+ *   node .tools/verify-paper-ms-extract.mjs
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const OUT = path.join(ROOT, 'src', 'data', 'paperBulkMarkPoints.json');
+const GAPS = path.join(ROOT, 'src', 'data', 'paperBulkMarkPointsGaps.json');
+
+const { extractLineMarkPoints, checkPaperTotal, summarizeExtraction, gapsMatchPapers } = await import(
+  pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-line-marks.mjs')).href
+);
+
+const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, ''));
+
+let pass = 0;
+let fail = 0;
+const failures = [];
+function check(label, ok, detail) {
+  if (ok) {
+    pass += 1;
+    console.log(`PASS ${label}${detail ? ' — ' + detail : ''}`);
+  } else {
+    fail += 1;
+    failures.push(label);
+    console.log(`FAIL ${label}${detail ? ' — ' + detail : ''}`);
+  }
+}
+
+/* ── A 组：构造输入断言共享纯函数的行为（与本机有没有语料无关） ──── */
+
+/** 造一行：{ text, words:[{text,x0,x1}] }（x1 显式给了就照用 —— 列边界全靠它算）。 */
+function line(spec) {
+  const words = spec.words.map((w, i) => {
+    const x0 = w.x0 !== undefined ? w.x0 : 60 + i * 40;
+    const x1 = w.x1 !== undefined ? w.x1 : x0 + Math.max(6, w.text.length * 5);
+    return { text: w.text, x0, x1 };
+  });
+  return { text: spec.text || words.map((w) => w.text).join(' '), words, page: spec.page || 1, top: 0, bottom: 0 };
+}
+
+/** 标准「每行分值」版式的表头 + 三行。 */
+function lineMarkFixture() {
+  return [
+    line({ text: 'Question Answer Marks Guidance', words: [
+      { text: 'Question', x0: 69, x1: 116 },
+      { text: 'Answer', x0: 255, x1: 295 },
+      { text: 'Marks', x0: 435, x1: 467 },
+      { text: 'Guidance', x0: 602, x1: 652 }
+    ] }),
+    line({ text: '1(a)(i) carbon dioxide ; 1', words: [
+      { text: '1(a)(i)', x0: 78, x1: 107 },
+      { text: 'carbon', x0: 128, x1: 161 },
+      { text: 'dioxide', x0: 164, x1: 199 },
+      { text: ';', x0: 202, x1: 206 },
+      { text: '1', x0: 462, x1: 468 }
+    ] }),
+    line({ text: '1(b) respiration ; 2', words: [
+      { text: '1(b)', x0: 83, x1: 102 },
+      { text: 'respiration', x0: 128, x1: 179 },
+      { text: ';', x0: 182, x1: 186 },
+      { text: '2', x0: 462, x1: 468 }
+    ] }),
+    line({ text: '2 photosynthesis ; 3', words: [
+      { text: '2', x0: 83, x1: 90 },
+      { text: 'photosynthesis', x0: 128, x1: 200 },
+      { text: ';', x0: 202, x1: 206 },
+      { text: '3', x0: 462, x1: 468 }
+    ] })
+  ];
+}
+
+{
+  const r = extractLineMarkPoints(lineMarkFixture());
+  const nos = r.parts.map((p) => p.no);
+  const totals = r.parts.map((p) => p.totalMark);
+  check(
+    'A1 「每行分值」版式：按小问归属，且小问总分 = 该小问各行分值之和',
+    nos.join(',') === '1(a)(i),1(b),2' && totals.join(',') === '1,2,3',
+    `小问=${nos.join(',')} 总分=${totals.join(',')}`
+  );
+}
+{
+  /* 独占一行的裸数字（没有答案文字）⇒ 官方小问总分，不进给分点 */
+  const ls = lineMarkFixture();
+  ls.splice(3, 0, line({ text: '1(b) 2', words: [
+    { text: '1(b)', x0: 83, x1: 102 },
+    { text: '2', x0: 462, x1: 468 }
+  ] }));
+  const r = extractLineMarkPoints(ls);
+  const p1b = r.parts.find((p) => p.no === '1(b)');
+  check(
+    'A2 独占一行的裸数字记为官方小问总分（不是给分点）',
+    !!p1b && p1b.totalMark === 2 && p1b.points.length === 1,
+    JSON.stringify(p1b)
+  );
+}
+{
+  const r = extractLineMarkPoints([line({ text: '没有任何表头的一行', words: [{ text: 'x', x0: 10, x1: 20 }] })]);
+  check(
+    'A3 没有表头 ⇒ 判红且不产出小问（不许瞎猜）',
+    r.parts.length === 0 && r.problems.length > 0,
+    JSON.stringify(r.problems[0] || '')
+  );
+}
+{
+  const r = extractLineMarkPoints(lineMarkFixture());
+  const c = checkPaperTotal(r.parts, 6);
+  const bad = checkPaperTotal(r.parts, 80);
+  check(
+    'A4 卷级对账：之和等于封面总分才算通过，对不上必须写出差多少',
+    c.ok === true && c.sum === 6 && bad.ok === false && /80/.test(bad.problems.join()),
+    `对=${c.problems.join('；')} 不对=${bad.problems.join('；')}`
+  );
+}
+{
+  /* 有分值但没有小问号（出现在任何小问之前）⇒ 必须报出来（版式切列失效） */
+  const ls = lineMarkFixture();
+  ls.splice(1, 0, line({ text: '无题号的分值行 5', words: [
+    { text: '无题号的分值行', x0: 128, x1: 220 },
+    { text: '5', x0: 462, x1: 468 }
+  ] }));
+  const r = extractLineMarkPoints(ls);
+  check(
+    'A5 分值行找不到所属小问 ⇒ 报出来',
+    r.problems.some((p) => p.includes('所属小问')),
+    JSON.stringify(r.problems.slice(0, 2))
+  );
+}
+
+/* ── B 组：真实产物 ──────────────────────────────────────────────── */
+
+if (!fs.existsSync(OUT)) {
+  check('B1 抽取产物存在', false, OUT);
+} else {
+  check('B1 抽取产物存在', true, path.relative(ROOT, OUT));
+  const doc = readJson(OUT);
+  const papers = Array.isArray(doc.papers) ? doc.papers : [];
+  const okOnes = papers.filter((p) => p.ok);
+  const badOnes = papers.filter((p) => !p.ok);
+
+  check('B2 产物形状正确（version + papers 数组）', doc.version === 1 && Array.isArray(doc.papers), `papers=${papers.length}`);
+  check('B3 产物非空（空产物 = 什么都没解析出来）', papers.length > 0, `papers=${papers.length}`);
+
+  /* B4 计数必须由明细派生（判定走共享纯函数，变异打在那份纯函数上） */
+  const c = doc.counts || {};
+  const sum = summarizeExtraction(papers);
+  check(
+    'B4 产物里的计数与明细派生一致（数字不许手写）',
+    c.total === sum.total &&
+      c.answerable === sum.answerable &&
+      c.failed === sum.failed &&
+      JSON.stringify(c.byReason) === JSON.stringify(sum.byReason),
+    `声明 ${JSON.stringify({ total: c.total, answerable: c.answerable, failed: c.failed })} / 派生 ${JSON.stringify({ total: sum.total, answerable: sum.answerable, failed: sum.failed })}`
+  );
+
+  /* B5 每条可答题都必须有官方总分声明，且明细对账通过 */
+  const badOk = okOnes.filter(
+    (p) => !Number.isFinite(Number(p.declaredTotal)) || Number(p.declaredTotal) <= 0 || Number(p.sumPartTotals) !== Number(p.declaredTotal)
+  );
+  check(
+    'B5 每条可答题都过了官方总分对账（声明总分 == 明细合计）',
+    badOk.length === 0,
+    `不过 ${badOk.length} 条：${badOk.slice(0, 3).map((p) => p.key).join(',')}`
+  );
+
+  /* B6 缺口台账与失败明细一致（判定走共享纯函数） */
+  if (!fs.existsSync(GAPS)) {
+    check('B6 缺口台账存在', false, GAPS);
+  } else {
+    const gapDoc = readJson(GAPS);
+    const gaps = Array.isArray(gapDoc.gaps) ? gapDoc.gaps : [];
+    const m = gapsMatchPapers(papers, gaps);
+    check(
+      'B6 不可答的每一份都在缺口台账里（不许静默丢弃）',
+      m.ok,
+      `台账 ${m.gapCount} 条 / 失败 ${m.failedCount} 条｜漏登 ${m.missing.length} 条｜多登 ${m.extra.length} 条`
+    );
+  }
+
+  /* B7 缺口原因必须在闭集内 */
+  const REASONS = ['no-points-in-source', 'paper-total-mismatch', 'part-total-mismatch', 'part-without-marks', 'not-on-disk', 'pdf-parse-failed'];
+  const badReason = badOnes.filter((p) => !REASONS.includes(p.reason));
+  check('B7 缺口原因都在闭集内', badReason.length === 0, `越界 ${badReason.length} 条：${badReason.slice(0, 3).map((p) => p.reason).join(',')}`);
+}
+
+console.log(`\nPASS ${pass} / FAIL ${fail}`);
+if (fail) {
+  for (const f of failures) console.log(`  ✗ ${f}`);
+  process.exit(1);
+}

@@ -1,0 +1,67 @@
+/**
+ * mutations-paper-ms-extract.mjs —— `verify:paper-ms-extract` 的变异用例。
+ *
+ * 打靶对象：`.tools/lib/ms-line-marks.mjs`（**判定逻辑**的共享纯函数）。
+ *
+ * 改坏它 ⇒ 门禁必须红。
+ *
+ * ## 为什么必须打这些点
+ *
+ * 「站内可答题」这条链路的失败症状极安静：
+ *   · 小问号识别放宽/收紧 ⇒ 同一份卷被切成不一样的题（用户按错的题自评）；
+ *   · 官方总分那一行被当成给分点 ⇒ 小问总分翻倍；
+ *   · 表头找不到却照样产出 ⇒ 抽出的是错的列；
+ *   · 卷级对账失效 ⇒ 分值对不上的卷也进了可答题集合；
+ *   · 计数与明细脱节 ⇒ 报告里的「可答题 N 份」与实际对不上。
+ *
+ * ⚠ 判定逻辑**不许**打在产物 JSON 上：那份文件正被长跑抽取器持续改写
+ *   ⇒ 变异会被写盘覆盖、还原也会被覆盖（RESTORE_MISMATCH）⇒ 判别力静默归零。
+ *   ⇒ 全部打在共享纯函数上。
+ */
+
+const CMD = 'node .tools/verify-paper-ms-extract.mjs';
+
+export default [
+  {
+    label: '小问号只认纯数字（1(a)(i) 这种带后缀的不认）⇒ A1 必须红（题被切成不一样的）',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: 'const PART_NO = /^(\\d{1,2})((?:\\([a-z]\\)){0,2})$/i;',
+    to: 'const PART_NO = /^(\\d{1,2})$/i;',
+    cmd: CMD
+  },
+  {
+    label: '「独占一行的裸数字 = 官方小问总分」被关掉 ⇒ A2 必须红（总分被当成给分点）',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: '    if (!aWords.length && bare.length === 1) {',
+    to: '    if (false && !aWords.length && bare.length === 1) {',
+    cmd: CMD
+  },
+  {
+    label: '表头找不到也照样往下走 ⇒ A1 必须红（抽出的是错的列）',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: '    if (!q || !a || !m) continue;',
+    to: '    if (true) continue;',
+    cmd: CMD
+  },
+  {
+    label: '卷级对账失效（永远算通过）⇒ A4 必须红（总分对不上也进可答题集合）',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: '  } else if (sum !== declared) {',
+    to: '  } else if (false) {',
+    cmd: CMD
+  },
+  {
+    label: '产物计数与明细脱节（可答题数直接抄总数）⇒ B4 必须红',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: '    answerable: okOnes.length,',
+    to: '    answerable: list.length,',
+    cmd: CMD
+  },
+  {
+    label: '缺口台账核对恒真（漏登也不报）⇒ B6 必须红',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: '    ok: gapList.length === badOnes.length && missing.length === 0 && extra.length === 0,',
+    to: '    ok: true,',
+    cmd: CMD
+  }
+];

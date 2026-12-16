@@ -58,6 +58,8 @@ const GAPS = path.resolve(ROOT, String(arg('gaps-file', 'src/data/paperBulkMarkP
 const LIMIT = Number(arg('limit', 0)) || 0;
 const CONCURRENCY = Math.max(1, Math.min(16, Number(arg('concurrency', 6)) || 6));
 const FLUSH_EVERY = Number(arg('flush-every', 25)) || 25;
+/** `--require-all`：存在缺口就退 1（给「必须全部可答题」的验收场景）。 */
+const REQUIRE_ALL = !!arg('require-all');
 const PYTHON = process.env.PYTHON || 'python';
 
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, ''));
@@ -83,6 +85,9 @@ const { extractMarkPoints, summarizeParts } = await import(
 );
 const { parseMsAnswerTable } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-answers.mjs')).href
+);
+const { extractLineMarkPoints, checkPaperTotal } = await import(
+  pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-line-marks.mjs')).href
 );
 
 /* ── 锁 ─────────────────────────────────────────────────────────────── */
@@ -228,15 +233,15 @@ function extractOne(it) {
   const lines = layout.pages.flatMap((pg) => pg.lines || []);
   const declared = declaredTotalOf(lines.map((l) => l.text || ''));
 
-  /* ── 版式 A：Question | Answer | Marks | Guidance（给分点） ── */
+  /* ── 版式 A：Question | Answer | Marks | Guidance（给分码） ── */
   const mp = extractMarkPoints(lines);
-  if (mp.parts.length) {
+  if (mp.parts.length && mp.parts.every((p) => p.totalMark !== null)) {
     const summary = summarizeParts(mp.parts);
     const withTotal = summary.filter((p) => p.totalMark !== null);
     const matched = summary.filter((p) => p.match).length;
     const sumTotals = withTotal.reduce((a, p) => a + Number(p.totalMark || 0), 0);
     const totalMatch = declared !== null && sumTotals === declared;
-    const ok = totalMatch && withTotal.length === mp.parts.length && matched === mp.parts.length;
+    const ok = totalMatch && matched === mp.parts.length;
     return {
       key: it.key,
       ok,
@@ -279,13 +284,39 @@ function extractOne(it) {
     };
   }
 
-  /* ── 两个版式都不认 ⇒ 如实记缺口 ── */
+  /* ── 版式 C：Marks 列是**每行分值**（结构题卷，如 0610/0620 Paper 3） ── */
+  const lm = extractLineMarkPoints(lines);
+  if (lm.parts.length) {
+    const chk = checkPaperTotal(lm.parts, declared);
+    const noPoints = lm.parts.filter((p) => !p.points.length).length;
+    const ok = chk.ok && noPoints === 0;
+    return {
+      key: it.key,
+      ok,
+      mode: 'line-marks',
+      reason: ok ? '' : chk.ok ? 'part-without-marks' : 'paper-total-mismatch',
+      detail: ok
+        ? ''
+        : `${chk.problems.join('；')}${noPoints ? `；${noPoints} 个小问没读到分值` : ''}`,
+      declaredTotal: declared,
+      sumPartTotals: chk.sum,
+      parts: lm.parts.length,
+      matchedParts: lm.parts.length - noPoints,
+      partTotals: lm.parts.map((p) => ({ no: p.no, totalMark: p.totalMark, points: p.points.length })),
+      problems: lm.problems.slice(0, 10),
+      extractedAt: new Date().toISOString(),
+      runId,
+      source
+    };
+  }
+
+  /* ── 三个版式都不认 ⇒ 如实记缺口 ── */
   return {
     key: it.key,
     ok: false,
     mode: 'none',
     reason: 'no-points-in-source',
-    detail: mp.problems[0] || 'ms 里没抽到任何给分点或答案表',
+    detail: mp.problems[0] || lm.problems[0] || 'ms 里没抽到任何给分点或答案表',
     declaredTotal: declared,
     problems: mp.problems.slice(0, 5),
     extractedAt: new Date().toISOString(),
@@ -370,8 +401,14 @@ for (let i = 0; i < target.length; i += CONCURRENCY) {
 
 writeOut();
 releaseLock();
-const finalOk = Object.values(done).filter((p) => p.ok).length;
+const finalOk = [...done.values()].filter((p) => p.ok).length;
 console.log(
   `✔ 抽取结束：登记 ${done.size} 份｜可答题 ${finalOk}｜不可答 ${done.size - finalOk}｜写入 ${path.relative(ROOT, OUT)}`
 );
-process.exit(failed ? 1 : 0);
+/**
+ * 退出码：
+ *   0 = 本轮跑完（缺口已如实登记进台账 —— 「有缺口」是**数据**，不是运行失败）；
+ *   1 = `--require-all` 且存在缺口（给「必须全部可答题」的场景用）；
+ *   2 = 硬失败（写盘失败等）。
+ */
+process.exit(REQUIRE_ALL && done.size - finalOk > 0 ? 1 : 0);

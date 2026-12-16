@@ -207,6 +207,7 @@
     "verify:paper-builtin-multi": "node .tools/verify-paper-builtin-multi.mjs",
     "verify:paper-selfhost": "node .tools/verify-paper-selfhost.mjs",
     "verify:paper-bulk-builtin": "node .tools/verify-paper-bulk-builtin.mjs",
+    "verify:paper-ms-extract": "node .tools/verify-paper-ms-extract.mjs",
     "verify:paper-mark-schemes": "node .tools/verify-paper-mark-schemes.mjs",
     "parse:paper-mark-schemes": "node .tools/parse-paper-mark-schemes.mjs",
     "make:ms-geometry-fixtures": "node .tools/make-ms-geometry-fixtures.mjs",

@@ -622,6 +622,9 @@ jobs:
         # 零网络（登记层断言 + 抓取器 fail-closed 契约）⇒ 可直接进 CI 静态段。
         # ⚠ 盘上实体那一半要 --dist dist（副本要真在产物里）⇒ 跑在 fetch 步骤之后。
         run: npm run verify:paper-bulk-builtin -- --dist dist
+        # 「站内可答题」链路：官方 ms ⇒ 给分点 ⇒ 与封面总分对账。
+        # 零网络（只读已提交的抽取产物 + 共享纯函数）⇒ 可直接进 CI 静态段。
+        run: npm run verify:paper-ms-extract
         # 评分标准按格式分治解析（Edexcel 三列 / AQA 四列 / AP Point N）：
         # 用真实 ms 的几何夹具直接调共享纯函数，断言格式判定、给分点分值、Guidance 不计分。
         run: npm run verify:paper-mark-schemes

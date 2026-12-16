@@ -1,0 +1,233 @@
+#!/usr/bin/env node
+/**
+ * ms-line-marks.mjs —— 官方 ms 的**第三种版式**：「Marks 列里是每一行的分值」（纯函数）。
+ *
+ * ## 为什么要有第三个解析器（2026-12-16 实测）
+ *
+ * 已有的两个解析器覆盖的是：
+ *   · `ms-mark-points.mjs`（给分码版式）：Marks 列里是 `M1` / `B2` / `*M1` / `B1FT` 这种**给分码**，
+ *     每个小问的官方总分是**另外单独印**的一行（数学 9709 的版式）；
+ *   · `ms-answers.mjs`（答案表版式）：三列 `题号 | 答案字母 | 分值`（客观题卷的版式）。
+ *
+ * 但**结构题卷**（实测 0610 物理、0620 化学的 Paper 3）是第三种：
+ *
+ *     Question | Answer | Marks | Guidance
+ *     1(a)(i)  carbon dioxide ;   1
+ *     1(a)(ii) respiration ;       1   A fermentation
+ *     1(e)     any two from:       2
+ *     cell wall ;
+ *     ...
+ *
+ * ⇒ Marks 列里是**这一行答案值几分**（裸数字），**不是**给分码；
+ *   而**每个小问的官方总分并没有单独印一行** ⇒ 小问总分只能由该小问各行的分值累加得到。
+ *
+ * ## 凭什么相信「累加出来的总分」是对的
+ *
+ * 因为**卷级总分**是官方自己印的（封面 `Maximum Mark: 80`），而本卷所有行的分值之和
+ * **实测等于**它（实测 0610/0620 的 Paper 3 与 Paper 1/2 四份样本全部相等）。
+ * ⇒ 判据是**卷级对账**：小问总分之和 == 封面声明的总分。
+ *   对不上 ⇒ 这份卷**不进可答题集合**（口径：官方自己写的总分说了算，不许我们自己猜）。
+ *
+ * ## 与给分码版式的区分
+ *
+ * 同一份 ms 里两种版式可能并存（数学：Marks 列是给分码；物理：Marks 列是分值）。
+ * ⇒ 本函数只在「Marks 列里出现裸数字、且该行**有答案文字**」时才把它当分值；
+ *   「独占一行的裸数字」（没有答案文字）按**官方小问总分**处理（给分码版式的写法）。
+ *
+ * 纯函数：不读文件、不联网、不依赖本机状态。
+ */
+
+/** 表头词（Guidance 可缺 —— 客观题卷的三列表）。 */
+const HEADER_QUESTION = /^question$/i;
+const HEADER_ANSWER = /^answer$/i;
+const HEADER_MARKS = /^marks$/i;
+/** 小问号：1 / 1(a) / 1(a)(i) */
+const PART_NO = /^(\d{1,2})((?:\([a-z]\)){0,2})$/i;
+/** Marks 列里的裸数字（分值或官方总分）。 */
+const BARE_NUM = /^\d{1,2}$/;
+/** 跑页眉 / 页脚 / 版权行。 */
+const NOISE = [
+  /^©/,
+  /Cambridge University Press/,
+  /PUBLISHED/i,
+  /Page\s+\d+\s+of\s+\d+/i,
+  /Maximum Mark/i,
+  /^\s*This mark scheme/i,
+  /^\s*$/
+];
+
+function wordsOf(line) {
+  if (Array.isArray(line.words) && line.words.length) return line.words;
+  return [{ text: line.text || '', x0: line.x0 || 0, x1: line.x1 || 0 }];
+}
+
+/**
+ * 抽「每行分值」版式的给分点。
+ *
+ * @param {Array<{text?:string,x0?:number,x1?:number,top?:number,bottom?:number,page?:number,words?:Array}>} lines
+ * @returns {{parts: Array<{no:string,totalMark:number|null,points:Array}>, problems: Array<string>}}
+ */
+export function extractLineMarkPoints(lines) {
+  const problems = [];
+  const all = (Array.isArray(lines) ? lines : []).filter(Boolean);
+
+  /* ── ① 找表头行（Question + Answer + Marks） ── */
+  let header = null;
+  let firstHeaderIndex = -1;
+  for (let i = 0; i < all.length; i += 1) {
+    const ws = wordsOf(all[i]);
+    const q = ws.find((w) => HEADER_QUESTION.test(w.text.trim()));
+    const a = ws.find((w) => HEADER_ANSWER.test(w.text.trim()));
+    const m = ws.find((w) => HEADER_MARKS.test(w.text.trim()));
+    if (!q || !a || !m) continue;
+    header = {
+      questionRight: q.x1 + 2,
+      answerLeft: q.x1 + 4,
+      marksLeft: m.x0 - 6,
+      marksRight: m.x1 + 6
+    };
+    header.guidanceLeft = header.marksRight + 2;
+    firstHeaderIndex = i;
+    break;
+  }
+  if (!header) {
+    problems.push('ms 里找不到表头行（Question/Answer/Marks）⇒ 无法切列');
+    return { parts: [], problems };
+  }
+
+  /* ── ② 逐行扫描 ── */
+  const parts = [];
+  const byNo = new Map();
+  let current = null;
+
+  for (let i = firstHeaderIndex + 1; i < all.length; i += 1) {
+    const line = all[i];
+    const ws = wordsOf(line);
+    if (!ws.length) continue;
+    const text = (line.text || ws.map((w) => w.text).join(' ')).trim();
+    if (NOISE.some((re) => re.test(text))) continue;
+
+    const qWords = ws.filter((w) => w.x1 <= header.questionRight);
+    const aWords = ws.filter((w) => w.x0 >= header.answerLeft && w.x1 <= header.marksLeft);
+    const mWords = ws.filter((w) => w.x0 >= header.marksLeft && w.x1 <= header.marksRight);
+    const gWords = ws.filter((w) => w.x0 >= header.guidanceLeft);
+
+    /* 小问号：Question 列里的 1 / 1(a) / 1(a)(i) */
+    const partWord = qWords.find((w) => PART_NO.test(w.text.trim()));
+    if (partWord) {
+      const no = partWord.text.trim();
+      current = byNo.get(no);
+      if (!current) {
+        current = { no, totalMark: null, points: [], officialTotal: null };
+        byNo.set(no, current);
+        parts.push(current);
+      }
+    }
+
+    const bare = mWords.filter((w) => BARE_NUM.test(w.text.trim())).map((w) => Number(w.text.trim()));
+    if (!bare.length) continue;
+    if (!current) {
+      problems.push('有分值但找不到所属小问（版式切列可能失效）');
+      continue;
+    }
+
+    /* 独占一行的裸数字（没有答案文字）⇒ 官方**小问总分**（给分码版式的写法） */
+    if (!aWords.length && bare.length === 1) {
+      if (current.officialTotal === null) current.officialTotal = bare[0];
+      else problems.push(`第 ${current.no} 小问：读到第二个官方总分（${bare[0]}）`);
+      continue;
+    }
+
+    for (const v of bare) {
+      current.points.push({
+        mark: v,
+        answer: aWords.map((w) => w.text).join(' ').trim(),
+        guidance: gWords.map((w) => w.text).join(' ').trim(),
+        page: line.page,
+        top: line.top,
+        bottom: line.bottom
+      });
+    }
+  }
+
+  /* ── ③ 小问总分：官方印的优先，否则按该小问各行分值累加 ── */
+  for (const p of parts) {
+    p.totalMark = p.officialTotal !== null ? p.officialTotal : p.points.reduce((a, x) => a + x.mark, 0);
+    if (!p.points.length) problems.push(`第 ${p.no} 小问：没读到分值`);
+  }
+
+  return { parts, problems };
+}
+
+/**
+ * 卷级对账：**各小问官方总分之和**必须等于封面声明的总分。
+ * （给分点分值合计 ≠ 官方总分 这件事由 `ms-mark-points.mjs` 的 `summarizeParts` 负责，
+ *   这里对的是「小问总分之和」这一层。）
+ *
+ * @param {Array<{totalMark:number|null}>} parts
+ * @param {number|null} declaredTotal 封面声明的总分（`Maximum Mark: N`）
+ */
+export function checkPaperTotal(parts, declaredTotal) {
+  const sum = (parts || []).reduce((a, p) => a + (Number(p.totalMark) || 0), 0);
+  const declared = Number(declaredTotal);
+  const problems = [];
+  if (!Number.isFinite(declared) || declared <= 0) {
+    problems.push(`封面总分读不到：${declaredTotal}`);
+  } else if (sum !== declared) {
+    problems.push(`各小问总分之和 ${sum} ≠ 封面总分 ${declared}`);
+  }
+  return { ok: problems.length === 0, sum, declared, problems };
+}
+
+export default { extractLineMarkPoints, checkPaperTotal };
+
+/**
+ * 抽取产物的**计数汇总**（纯函数：门禁与报告共用一份口径）。
+ *
+ * ⚠ 数字必须由明细派生 —— 产物文件里若手写了 counts，与明细就会分叉
+ *   （实测过：「一页结论」与「逐条判定表」两套数）。
+ *
+ * @param {Array<{ok?:boolean, reason?:string}>} papers
+ */
+export function summarizeExtraction(papers) {
+  const list = Array.isArray(papers) ? papers : [];
+  const okOnes = list.filter((p) => p.ok);
+  const badOnes = list.filter((p) => !p.ok);
+  const byReason = badOnes.reduce((acc, p) => {
+    const k = String(p.reason || 'unknown');
+    acc[k] = (acc[k] || 0) + 1;
+    return acc;
+  }, {});
+  return {
+    total: list.length,
+    answerable: okOnes.length,
+    failed: badOnes.length,
+    byReason
+  };
+}
+
+/**
+ * 缺口台账与失败明细是否**逐条对得上**（纯函数）。
+ *
+ * 判据：① 台账条数 == 失败份数；② 每一份失败都在台账里（不许静默丢弃）；
+ *       ③ 台账里不许出现「其实可答题」的条目。
+ *
+ * @param {Array<{key:string, ok?:boolean}>} papers
+ * @param {Array<{key:string}>} gaps
+ */
+export function gapsMatchPapers(papers, gaps) {
+  const list = Array.isArray(papers) ? papers : [];
+  const gapList = Array.isArray(gaps) ? gaps : [];
+  const badOnes = list.filter((p) => !p.ok);
+  const gapKeys = new Set(gapList.map((g) => g.key));
+  const missing = badOnes.filter((p) => !gapKeys.has(p.key)).map((p) => p.key);
+  const okKeys = new Set(list.filter((p) => p.ok).map((p) => p.key));
+  const extra = gapList.filter((g) => okKeys.has(g.key)).map((g) => g.key);
+  return {
+    ok: gapList.length === badOnes.length && missing.length === 0 && extra.length === 0,
+    missing,
+    extra,
+    gapCount: gapList.length,
+    failedCount: badOnes.length
+  };
+}
