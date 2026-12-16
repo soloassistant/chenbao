@@ -183,6 +183,24 @@ function lineMarkFixture() {
     JSON.stringify(extraOne)
   );
 }
+{
+  /* 已登记 ms 的收集必须**自己就有判别力**：
+   * 覆盖率判定（B8）在抓取未跑完时是 SKIP ⇒ 只靠 B8 的话判据此刻永远通过（变异打不红）。 */
+  const keys = collectRegisteredMsKeys([
+    {
+      items: [
+        { key: '0610_s24_qp_11', role: 'qp' },
+        { key: '0610_s24_ms_12', role: 'ms' },
+        { key: '0500_s24_ms_11', role: 'ms' }
+      ]
+    }
+  ]);
+  check(
+    'A8 已登记 ms 的收集只收 ms（不收 qp）且一条不漏',
+    keys.size === 2 && keys.has('0610_s24_ms_12') && keys.has('0500_s24_ms_11') && !keys.has('0610_s24_qp_11'),
+    [...keys].join(',')
+  );
+}
 
 /* ── B 组：真实产物 ──────────────────────────────────────────────── */
 
