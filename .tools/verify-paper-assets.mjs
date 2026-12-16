@@ -178,13 +178,16 @@ section('C. 真实数据（登记 / 映射表 / 落盘副本）');
 
   const blocked = Object.keys(policy).filter((h) => policy[h]?.allowed === false);
   /* ★ 2026-12-16 起口径变了：能不能托管**不再由源站声明决定**，
-   * 而由产品授权决定 ⇒ 「许可」这件事必须**写进数据**（授权依据 + 生效日期），
-   * 门禁查的是「每个许可的 host 都有授权依据」，而不是「papacambridge 必须被禁」。 */
+   * 而由产品授权决定 ⇒ 「许可」这件事必须**写进数据**，
+   * 而且写成**结构化字段**（authorizedBy 授权人 + authorizedAt 生效日期），
+   * 不靠 reason 里有没有「授权」两个字（说明文字里偶然出现也算 ⇒ 判据会失灵）。 */
   const noBasis = allowedHosts.filter((h) => {
-    const r = String(policy[h]?.reason || '');
-    return !/授权/.test(r) || !/\d{4}-\d{2}-\d{2}/.test(r);
+    const p = policy[h] || {};
+    const by = String(p.authorizedBy || '').trim();
+    const at = String(p.authorizedAt || '').trim();
+    return !by || !/^\d{4}-\d{2}-\d{2}$/.test(at);
   });
-  ok('C2 每个许可自托管的源站都必须有授权依据（reason 里写明「授权」+ 生效日期）',
+  ok('C2 每个许可自托管的源站都必须写明授权人与生效日期（authorizedBy / authorizedAt）',
     noBasis.length === 0,
     `缺依据：${noBasis.join(',') || '（无）'}｜禁止清单：${blocked.join(',') || '（无）'}`);
 

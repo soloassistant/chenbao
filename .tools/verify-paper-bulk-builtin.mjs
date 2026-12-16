@@ -310,15 +310,18 @@ if (!fs.existsSync(BULK_FILE)) {
   check('C2 当前白名单下抓取器 dry-run 必须退出 0', r.status === 0, `exit=${r.status} ${(r.stderr || '').slice(0, 120)}`);
 }
 {
-  /* 白名单里的每个 host 都必须有授权依据（否则「允许」是个没有来源的口头结论） */
+  /* 白名单里的每个 host 都必须有**结构化**授权依据（授权人 + 生效日期）。
+   * ⚠ 不查 reason 里有没有「授权」两个字：说明文字里偶然出现也会让判据失灵。 */
   const pairs = readJson(PAIRS_FILE);
   const policy = pairs.selfHostPolicy || {};
   const allowedHosts = allowedHostsFromPolicy(policy);
   const noBasis = [...allowedHosts].filter((h) => {
-    const r = String(policy[h]?.reason || '');
-    return !r.includes('授权') || !/\d{4}-\d{2}-\d{2}/.test(r);
+    const p = policy[h] || {};
+    const by = String(p.authorizedBy || '').trim();
+    const at = String(p.authorizedAt || '').trim();
+    return !by || !/^\d{4}-\d{2}-\d{2}$/.test(at);
   });
-  check('C3 白名单里每个 host 都写明了授权依据与日期', noBasis.length === 0, `缺依据 ${noBasis.length} 个：${noBasis.join(',')}`);
+  check('C3 白名单里每个 host 都写明了授权人与生效日期', noBasis.length === 0, `缺依据 ${noBasis.length} 个：${noBasis.join(',')}`);
 }
 
 try {

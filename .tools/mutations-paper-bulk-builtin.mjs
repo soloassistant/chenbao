@@ -86,5 +86,14 @@ export default [
     from: '    "pastpapers.papacambridge.com": {\n      "allowed": true,',
     to: '    "pastpapers.papacambridge.com": {\n      "allowed": false,',
     cmd: CMD
+  },
+  {
+    label: '许可口径把授权人（authorizedBy）抹掉 ⇒ C3 必须红（许可没有可核对的授权依据）',
+    file: 'src/data/paperSourcePairs.json',
+    from:
+      '      "authorizedBy": "产品负责人",\n      "authorizedAt": "2026-12-16",\n      "reason": "2026-12-16 产品负责人授权：CAIE 外链',
+    to:
+      '      "authorizedBy": "",\n      "authorizedAt": "2026-12-16",\n      "reason": "2026-12-16 产品负责人授权：CAIE 外链',
+    cmd: CMD
   }
 ];

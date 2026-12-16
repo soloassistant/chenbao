@@ -42,8 +42,8 @@ export default [
   {
     label: '接线：列表下载改回直连源站（不再走 resolvePaperUrl）⇒ C8 必须红',
     file: 'src/components/PaperLibrary/index.tsx',
-    from: '      const resolved = resolvePaperUrl(row.qp);',
-    to: '      const resolved = { url: row.qp, selfHosted: false };',
+    from: '  const resolvedPaper = resolvePaperUrl(row.qp);',
+    to: '  const resolvedPaper = { url: row.qp, selfHosted: false };',
     cmd: 'node .tools/verify-paper-assets.mjs'
   },
   {
@@ -95,10 +95,10 @@ export default [
     cmd: 'node .tools/verify-paper-assets.mjs'
   },
   {
-    label: '数据：把白名单里的「授权依据」抹掉 ⇒ C2 必须红（许可必须有依据可查）',
+    label: '数据：把白名单里的「授权人」抹掉 ⇒ C2 必须红（许可必须有可核对的授权依据）',
     file: 'src/data/paperSourcePairs.json',
-    from: '2026-12-16 产品负责人授权：CAIE 外链',
-    to: '2026-12-16 CAIE 外链',
+    from: '      "authorizedBy": "产品负责人",\n      "authorizedAt": "2026-12-16",\n      "reason": "2026-12-16 产品负责人授权：CAIE 外链',
+    to: '      "authorizedBy": "",\n      "authorizedAt": "2026-12-16",\n      "reason": "2026-12-16 产品负责人授权：CAIE 外链',
     cmd: 'node .tools/verify-paper-assets.mjs'
   },
   {
