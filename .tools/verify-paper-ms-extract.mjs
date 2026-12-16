@@ -27,6 +27,14 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const argv = process.argv.slice(2);
+const arg = (name, fallback = null) => {
+  const i = argv.indexOf(`--${name}`);
+  if (i < 0) return fallback;
+  const v = argv[i + 1];
+  return v === undefined || v.startsWith('--') ? true : v;
+};
+const DIST = path.resolve(ROOT, String(arg('dist', 'dist')));
 const OUT = path.join(ROOT, 'src', 'data', 'paperBulkMarkPoints.json');
 const GAPS = path.join(ROOT, 'src', 'data', 'paperBulkMarkPointsGaps.json');
 
@@ -232,7 +240,19 @@ if (!fs.existsSync(OUT)) {
   check('B7 缺口原因都在闭集内', badReason.length === 0, `越界 ${badReason.length} 条：${badReason.slice(0, 3).map((p) => p.reason).join(',')}`);
 
   /* B8 覆盖率：每份**已登记的 ms** 都必须有一条抽取记录
-   * （漏抽的卷没人知道 ⇒ 「可答题 N 份」会静默少算） */
+   * （漏抽的卷没人知道 ⇒ 「可答题 N 份」会静默少算）。
+   * ⚠ 抓取**还没跑完**时登记仍在增长 ⇒ 覆盖率是暂态，不当缺陷判红（显式 SKIP）。
+   *   抓取跑完后（manifest.complete === true）本条强制生效 ⇒ CI 里是 fail-closed。 */
+  const manifestFile = path.join(DIST, 'papers', '.fetch-caie-bulk.manifest.json');
+  /* 抓取跑完（manifest.complete === true）才强制判覆盖率。
+   * manifest 缺失 ⇒ 抓取没跑过 ⇒ 本条暂不判定（SKIP）。
+   * ⚠ CI 里这一条必须是**强制**的：CI 的抓取步骤就在本门禁前面，跑完必写 manifest；
+   *   万一没跑成，批量门禁的盘上实体那几条会先判红（产物目录是空的）⇒ 不会「没跑也绿」。 */
+  let fetchComplete = false;
+  if (fs.existsSync(manifestFile)) {
+    const mf = readJson(manifestFile);
+    fetchComplete = mf.complete === true;
+  }
   const registries = [
     readJson(path.join(ROOT, 'src', 'data', 'paperBuiltin.json')),
     readJson(path.join(ROOT, 'src', 'data', 'paperBuiltinBulk.json')),
@@ -241,11 +261,17 @@ if (!fs.existsSync(OUT)) {
   const registered = collectRegisteredMsKeys(registries);
   const doneKeys = new Set(papers.map((p) => p.key));
   const notExtracted = [...registered].filter((k) => !doneKeys.has(k));
-  check(
-    'B8 每份已登记的 ms 都有抽取记录（覆盖率不许静默漏算）',
-    notExtracted.length === 0,
-    `已登记 ${registered.size} 份 / 已抽 ${doneKeys.size} 份｜漏抽 ${notExtracted.length} 份：${notExtracted.slice(0, 3).join(',')}`
-  );
+  if (!fetchComplete) {
+    console.log(
+      `SKIP B8 覆盖率判定 — 批量抓取尚未跑完（manifest.complete ≠ true）：已登记 ${registered.size} 份 / 已抽 ${doneKeys.size} 份`
+    );
+  } else {
+    check(
+      'B8 每份已登记的 ms 都有抽取记录（覆盖率不许静默漏算）',
+      notExtracted.length === 0,
+      `已登记 ${registered.size} 份 / 已抽 ${doneKeys.size} 份｜漏抽 ${notExtracted.length} 份：${notExtracted.slice(0, 3).join(',')}`
+    );
+  }
 }
 
 console.log(`\nPASS ${pass} / FAIL ${fail}`);

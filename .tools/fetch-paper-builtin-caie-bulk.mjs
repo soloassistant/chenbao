@@ -260,6 +260,8 @@ let skipped = 0;
 let failed = 0;
 let bytesThisRun = 0;
 const failures = [];
+/** 整轮是否已跑完（写 manifest 时用；下游门禁据此判断登记是否稳定）。 */
+let manifestComplete = false;
 
 /** 并发度（默认 8）：单线程实测约 0.5 份/秒 ⇒ 全量 7703 份要 4 小时以上；并发后按批推进。 */
 const CONCURRENCY = Math.max(1, Math.min(16, Number(arg('concurrency', 8)) || 8));
@@ -281,6 +283,10 @@ function writeManifest(extra = {}) {
         runId,
         startedAt: runId,
         finishedAt: new Date().toISOString(),
+        /* ⚠ complete 只在**整轮跑完**时为 true。
+         *   下游门禁（如 ms 抽取覆盖率）据此判断「登记是否已稳定」——
+         *   抓取还在跑时，覆盖率是暂态，不该当缺陷判红。 */
+        complete: manifestComplete,
         out: OUT_DIR,
         allowedHosts: [...ALLOWED_HOSTS],
         concurrency: CONCURRENCY,
@@ -397,6 +403,7 @@ for (let i = 0; i < target.length && !aborted; i += CONCURRENCY) {
 }
 
 writeBulk();
+manifestComplete = true;
 writeManifest();
 releaseLock();
 console.log(
