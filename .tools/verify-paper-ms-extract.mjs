@@ -41,7 +41,7 @@ const GAPS = path.join(ROOT, 'src', 'data', 'paperBulkMarkPointsGaps.json');
 const { extractLineMarkPoints, checkPaperTotal, summarizeExtraction, gapsMatchPapers, collectRegisteredMsKeys } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-line-marks.mjs')).href
 );
-const { extractMarkPoints, summarizeParts, alternativesMatchTotal } = await import(
+const { extractMarkPoints, summarizeParts, alternativesMatchTotal, parseMarksColumn } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-mark-points.mjs')).href
 );
 const { resolveMsFile } = await import(
@@ -618,6 +618,33 @@ function lineMarkFixture() {
     'A24 所有根都没命中 ⇒ null（⇒ not-on-disk）',
     resolveMsFile(roots, rel, () => false) === null,
     String(resolveMsFile(roots, rel, () => false))
+  );
+}
+
+{
+  /* 递降给分码 `B2, 1, 0`（全对 2 / 部分对 1 / 错 0）：
+   * 官方在**文本层把它拆成三个词**（实测 9709/12 m20 第 1 题）⇒ 必须拼回一个码。 */
+  const g = parseMarksColumn(['B2,', '1,', '0']);
+  check(
+    'A25 递降给分码（B2, 1, 0）要拼回一个码，分值取最高分',
+    g.length === 1 && g[0].code === 'B2' && g[0].mark === 2,
+    JSON.stringify(g.map((x) => ({ code: x.code, mark: x.mark })))
+  );
+  const mix = parseMarksColumn(['B1', 'B2,', '1,', '0']);
+  check(
+    'A26 递降码与普通码混排时都要认出来（B1 + B2,1,0）',
+    mix.length === 2 &&
+      mix[0].code === 'B1' &&
+      mix[0].mark === 1 &&
+      mix[1].code === 'B2' &&
+      mix[1].mark === 2,
+    JSON.stringify(mix.map((x) => ({ code: x.code, mark: x.mark })))
+  );
+  const plain = parseMarksColumn(['B1', 'M1', 'A1f']);
+  check(
+    'A27 普通码不受递降码拼接影响（B1 / M1 / A1f）',
+    plain.length === 3 && plain.map((x) => x.code).join(',') === 'B1,M1,A1',
+    JSON.stringify(plain.map((x) => ({ code: x.code, mark: x.mark, ft: x.ft })))
   );
 }
 

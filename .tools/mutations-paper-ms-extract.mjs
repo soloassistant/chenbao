@@ -175,5 +175,19 @@ export default [
     from: '    if (exists(abs)) return abs;',
     to: '    if (false && exists(abs)) return abs;',
     cmd: CMD
+  },
+  {
+    label: '递降给分码（B2, 1, 0）不再拼接（官方拆成三个词 ⇒ 整行被丢）⇒ A25/A26 必须红',
+    file: '.tools/lib/ms-mark-points.mjs',
+    from: '      const m = GRADUATED.exec(joined);',
+    to: '      const m = null;',
+    cmd: CMD
+  },
+  {
+    label: '递降给分码取最小值（0）而不是最高分 ⇒ A25/A26 必须红（给分点合计对不上官方总分）',
+    file: '.tools/lib/ms-mark-points.mjs',
+    from: '          mark: Number(m[2]),\n          raw: joined,',
+    to: '          mark: Number(m[4]),\n          raw: joined,',
+    cmd: CMD
   }
 ];

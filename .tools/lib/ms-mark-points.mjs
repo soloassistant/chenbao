@@ -128,6 +128,69 @@ function parseCodeTokens(raw) {
   if (!atoms.length || covered !== t.length) return [];
   return atoms;
 }
+
+/**
+ * 递降给分码（graduated）：`B2, 1, 0` —— 全对 2 分 / 部分对 1 分 / 错 0 分。
+ *
+ * ⚠ 官方在**文本层把它拆成三个词**（实测 9709/12 m20 第 1 题，2026-12-16）：
+ *   `B2,`(x 433–449) `1,`(x 452–460) `0`(x 463–468) —— 三个词都在 Marks 列。
+ *   单看每个词都**不是**合法码（`B2,` 带尾逗号、`1,` 不是码、`0` 是裸数字）
+ *   ⇒ 整行被判成「这一行没有给分码」⇒ 该小问少 2 分 ⇒ part-total-mismatch
+ *   （实测 9709/12 m20 第 1 小问：官方总分 3，只抽出 1 分）。
+ *
+ * 分值取**第一个数**（最高分）：对账口径是「给分点合计 == 官方印刷的小问总分」，
+ * 而官方印刷的总分按最高分算。
+ */
+const GRADUATED = /^([A-Z]{1,2})(\d),\s*(\d+),\s*(\d+)$/;
+
+/**
+ * Marks 列一行的**词序列** ⇒ 给分码列表（共享纯函数，门禁直接调用）。
+ *
+ * 认三种形态：
+ *   ① 单码：`B1` / `*M1` / `A1f` / `B1FT`
+ *   ② 连写（一个词里塞了多个码）：`M1A1` / `A1A1ft` ⇒ 拆成多个码
+ *   ③ 递降（官方把一个码拆成几个词）：`B2,` `1,` `0` ⇒ 拼回**一个**码
+ *
+ * @param {string[]} tokens Marks 列的词（按阅读顺序）
+ * @returns {Array<{code:string, mark:number, raw:string, starred:boolean, ft:boolean}>}
+ */
+export function parseMarksColumn(tokens) {
+  const words = (tokens || [])
+    .map((t) => String(t === null || t === undefined ? '' : t).trim())
+    .filter(Boolean);
+  const codes = [];
+  for (let i = 0; i < words.length; i += 1) {
+    /* ③ 递降码：从以逗号结尾的词起，向后收最多 3 个词 */
+    if (words[i].endsWith(',')) {
+      const parts = [words[i]];
+      let j = i + 1;
+      while (j < words.length && parts.length < 3) {
+        parts.push(words[j]);
+        j += 1;
+        if (!parts[parts.length - 1].endsWith(',')) break;
+      }
+      const joined = parts.join(' ').replace(/\s+/g, ' ').trim();
+      const m = GRADUATED.exec(joined);
+      if (m) {
+        codes.push({
+          code: `${m[1]}${m[2]}`,
+          mark: Number(m[2]),
+          raw: joined,
+          starred: false,
+          ft: false,
+          graduated: [Number(m[2]), Number(m[3]), Number(m[4])],
+          /* 被这个递降码吃掉的词（调用方用它把 `0` 从「裸数字」里排除掉） */
+          consumed: parts.slice()
+        });
+        i += parts.length - 1;
+        continue;
+      }
+    }
+    /* ① 单码 / ② 连写 */
+    for (const c of parseCodeTokens(words[i])) codes.push(c);
+  }
+  return codes;
+}
 /**
  * 小问号：`1` / `1(a)` / `3(i)` / `3(ii)` / `1(a)(i)`。
  *
@@ -280,14 +343,18 @@ export function extractMarkPoints(lines) {
       if (/\bMethod\s+[2-9]\b/i.test(text)) pendingBranch = true;
     }
 
-    /* Marks 列里的给分码（含连写：`M1A1` 拆成两个码） */
-    const codes = [];
-    for (const w of mWords) {
-      for (const c of parseCodeTokens(w.text.trim())) codes.push(c);
-    }
+    /* Marks 列里的给分码（含连写 `M1A1` 拆成两个码、递降码 `B2, 1, 0` 拼回一个码） */
+    const codes = parseMarksColumn(mWords.map((w) => w.text));
 
-    /* Marks 列里的裸数字 ⇒ 这一小问的官方总分（独占一行时） */
-    const bareNumbers = mWords.filter((w) => /^\d{1,2}$/.test(w.text.trim()));
+    /* Marks 列里的裸数字 ⇒ 这一小问的官方总分（独占一行时）
+     * ⚠ 递降码 `B2, 1, 0` 里的 `0` **不是**总分 ⇒ 要把它排除掉
+     *   （否则误报「给分码与裸数字同行」，实测 9709/12 m20 第 1 题）。 */
+    const graduatedWords = new Set(
+      codes.filter((c) => Array.isArray(c.consumed)).flatMap((c) => c.consumed)
+    );
+    const bareNumbers = mWords.filter(
+      (w) => !graduatedWords.has(String(w.text || '').trim()) && /^\d{1,2}$/.test(String(w.text || '').trim())
+    );
     if (bareNumbers.length && !codes.length && !aWords.length && !qWords.length) {
       if (current) {
         if (current.totalMark === null) {
@@ -444,5 +511,6 @@ export default {
   sumPointMarks,
   summarizeParts,
   splitAlternativeBranches,
-  alternativesMatchTotal
+  alternativesMatchTotal,
+  parseMarksColumn
 };
