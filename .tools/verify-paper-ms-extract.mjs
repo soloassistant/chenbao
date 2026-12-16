@@ -149,6 +149,7 @@ function lineMarkFixture() {
     r.problems.some((p) => p.includes('所属小问')),
     JSON.stringify(r.problems.slice(0, 2))
   );
+}
 {
   /* 缺口台账核对必须**自己就有判别力**：
    * 真实数据此刻台账与失败明细恰好一致 ⇒ 只靠 B6 的话判据永远通过（变异打不红）。 */
