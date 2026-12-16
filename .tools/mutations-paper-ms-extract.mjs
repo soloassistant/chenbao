@@ -189,5 +189,26 @@ export default [
     from: '          mark: Number(m[2]),\n          raw: joined,',
     to: '          mark: Number(m[4]),\n          raw: joined,',
     cmd: CMD
+  },
+  {
+    label: '`Total: N` 行不再识别（当成给分点 ⇒ 各小问之和翻倍）⇒ A28/A29/A30 必须红',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: '    if (totalWithNumber || totalBare) {',
+    to: '    if (false) {',
+    cmd: CMD
+  },
+  {
+    label: '大题级对账恒真（给分点对不上官方总分也放行）⇒ A30 必须红',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: '  return { ok: problems.length === 0, problems, sum: sumTotals, sumTotals, declared };',
+    to: '  return { ok: true, problems, sum: sumTotals, sumTotals, declared };',
+    cmd: CMD
+  },
+  {
+    label: 'Marks 列左缘放宽到 −12（答案列里的数字被当成给分点）⇒ A31 必须红',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: '      marksLeft: m.x0 - 6,',
+    to: '      marksLeft: m.x0 - 12,',
+    cmd: CMD
   }
 ];

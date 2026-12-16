@@ -45,6 +45,24 @@ const HEADER_MARKS = /^marks$/i;
 const PART_NO = /^(\d{1,2})((?:\([a-z]+\))*)$/i;
 /** Marks 列里的裸数字（分值或官方总分）。 */
 const BARE_NUM = /^\d{1,2}$/;
+/**
+ * `Total: N` 行 = **该大题的官方总分**（不是给分点）。
+ *
+ * 实测（9702/33 m17，2026-12-16）：卷里两道大题各自有一行 `Total: 20`，
+ *   两行之和 40 **恰好等于**封面 `Maximum Mark: 40`；
+ *   而把这两行当成给分点算进去 ⇒ 各小问之和变成 80（正好翻倍）⇒ 整卷被判不可答。
+ * ⇒ 这一行要**单独记账**，且**不计入给分点**。
+ *
+ * ⚠ 官方把标签 `Total:` 印在**答案列**、数字印在 **Marks 列**
+ *   （实测 `Total:`@690.3、`20`@764.7，同一行）⇒ 标签与数字要**分开取**。
+ */
+const QUESTION_TOTAL_LABEL = /^\s*total\s*:\s*(\d{1,3})\s*$/i;
+const QUESTION_TOTAL_BARE = /^\s*total\s*:\s*$/i;
+/** 小问号的大题号（`1(a)(iii)` → `1`）。 */
+function majorOf(no) {
+  const m = String(no || '').match(/^\d{1,2}/);
+  return m ? m[0] : null;
+}
 /** 跑页眉 / 页脚 / 版权行。 */
 const NOISE = [
   /^©/,
@@ -84,8 +102,12 @@ export function extractLineMarkPoints(lines) {
       questionRight: q.x1 + 2,
       answerLeft: q.x1 + 4,
       /* ⚠ 余量必须足够：实测 9701 化学 ms 的 Marks 表头右缘 540，而分值词在 `541-547`
-       * （超出 +6 的边界 1pt）⇒ 31 个小问的分值全部读不到。+12 覆盖这种右对齐差。 */
-      marksLeft: m.x0 - 12,
+       * （超出 +6 的边界 1pt）⇒ 31 个小问的分值全部读不到。**右缘 +12** 覆盖这种右对齐差。
+       *
+       * ⚠ **左缘只留 −6**（实测 9701/22 m17：左缘放宽到 −12 会把**答案列**里的数字
+       *   也圈进 Marks 列 ⇒ 「any 2 from:」里的 2 被当成给分点 ⇒ 各小问之和多出 7 分
+       *   ⇒ 67 ≠ 封面 60 ⇒ 整卷被误判不可答）。 */
+      marksLeft: m.x0 - 6,
       marksRight: m.x1 + 12
     };
     header.guidanceLeft = header.marksRight + 2;
@@ -100,6 +122,8 @@ export function extractLineMarkPoints(lines) {
   /* ── ② 逐行扫描 ── */
   const parts = [];
   const byNo = new Map();
+  /** `Total: N` 行 → 该大题的官方总分（不算给分点）。 */
+  const questionTotals = [];
   let current = null;
 
   for (let i = firstHeaderIndex + 1; i < all.length; i += 1) {
@@ -133,6 +157,22 @@ export function extractLineMarkPoints(lines) {
       continue;
     }
 
+    /* `Total: N` 行 = 该大题的官方总分 ⇒ 单独记账，不当给分点 */
+    const answerText = aWords.map((w) => w.text).join(' ').trim();
+    const totalWithNumber = QUESTION_TOTAL_LABEL.exec(answerText);
+    const totalBare = totalWithNumber ? null : QUESTION_TOTAL_BARE.exec(answerText);
+    if (totalWithNumber || totalBare) {
+      const total = totalWithNumber
+        ? Number(totalWithNumber[1])
+        : bare.reduce((a, b) => a + b, 0);
+      questionTotals.push({
+        question: majorOf(current.no),
+        total,
+        part: current.no
+      });
+      continue;
+    }
+
     /* ⚠ 曾经把「独占一行的裸数字（没有答案文字）」当成**官方小问总分**（给分码版式的写法）。
      *   实测 9701/9702 化学/物理（这一版式）里这种行很常见：
      *   `1(a)(i) 1` —— 分值 1 在这一行，而答案文字在**后续行**（「max」「O.N.」…）
@@ -158,7 +198,51 @@ export function extractLineMarkPoints(lines) {
     if (!p.points.length) problems.push(`第 ${p.no} 小问：没读到分值`);
   }
 
-  return { parts, problems };
+  return { parts, problems, questionTotals };
+}
+
+/**
+ * 「实操卷」口径的卷级对账（共享纯函数，门禁直接调用）。
+ *
+ * 适用场景：ms 里**每个大题有一行 `Total: N`**（该大题的官方总分），
+ *   而小问总分不是印出来的、只能由给分点累加得到（实测 9702/33 m17、9701/22 m17）。
+ *
+ * 判据两条都要成立：
+ *   ① Σ(各大题官方总分) == 封面声明的总分
+ *   ② 每个大题：该大题各小问给分点之和 == 该大题官方总分
+ *
+ * @param {Array<{no:string, points:Array<{mark:number}>}>} parts
+ * @param {Array<{question:string|null, total:number}>} questionTotals
+ * @param {number|null} declaredTotal
+ */
+export function checkQuestionTotals(parts, questionTotals, declaredTotal) {
+  const declared = Number(declaredTotal);
+  const problems = [];
+  const totals = (questionTotals || []).filter((q) => q && Number.isFinite(Number(q.total)));
+  const sumTotals = totals.reduce((a, q) => a + Number(q.total), 0);
+  if (!Number.isFinite(declared) || declared <= 0) {
+    problems.push(`封面总分读不到：${declaredTotal}`);
+  } else if (sumTotals !== declared) {
+    problems.push(`各大题官方总分之和 ${sumTotals} ≠ 封面总分 ${declared}`);
+  }
+  /* 每个大题：该大题各小问给分点之和 == 官方总分 */
+  const byQuestion = new Map();
+  for (const p of parts || []) {
+    const q = majorOf(p.no);
+    const sum = (p.points || []).reduce((a, x) => a + (Number(x.mark) || 0), 0);
+    byQuestion.set(q, (byQuestion.get(q) || 0) + sum);
+  }
+  for (const t of totals) {
+    const got = byQuestion.get(t.question);
+    if (got === undefined) {
+      problems.push(`第 ${t.question} 大题：没读到给分点`);
+      continue;
+    }
+    if (got !== Number(t.total)) {
+      problems.push(`第 ${t.question} 大题：给分点合计 ${got} ≠ 官方总分 ${t.total}`);
+    }
+  }
+  return { ok: problems.length === 0, problems, sum: sumTotals, sumTotals, declared };
 }
 
 /**
@@ -203,6 +287,7 @@ export function collectRegisteredMsKeys(registries) {
 export default {
   extractLineMarkPoints,
   checkPaperTotal,
+  checkQuestionTotals,
   summarizeExtraction,
   gapsMatchPapers,
   collectRegisteredMsKeys

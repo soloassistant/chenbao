@@ -38,7 +38,7 @@ const DIST = path.resolve(ROOT, String(arg('dist', 'dist')));
 const OUT = path.join(ROOT, 'src', 'data', 'paperBulkMarkPoints.json');
 const GAPS = path.join(ROOT, 'src', 'data', 'paperBulkMarkPointsGaps.json');
 
-const { extractLineMarkPoints, checkPaperTotal, summarizeExtraction, gapsMatchPapers, collectRegisteredMsKeys } = await import(
+const { extractLineMarkPoints, checkPaperTotal, checkQuestionTotals, summarizeExtraction, gapsMatchPapers, collectRegisteredMsKeys } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-line-marks.mjs')).href
 );
 const { extractMarkPoints, summarizeParts, alternativesMatchTotal, parseMarksColumn } = await import(
@@ -645,6 +645,85 @@ function lineMarkFixture() {
     'A27 普通码不受递降码拼接影响（B1 / M1 / A1f）',
     plain.length === 3 && plain.map((x) => x.code).join(',') === 'B1,M1,A1',
     JSON.stringify(plain.map((x) => ({ code: x.code, mark: x.mark, ft: x.ft })))
+  );
+}
+
+{
+  /* `Total: N` 行 = 该大题的官方总分 ⇒ 单独记账，**不算给分点**
+   * （实测 9702/33 m17：Q1 Total 20 + Q2 Total 20 = 封面 40；
+   *   当成给分点 ⇒ 各小问之和正好翻倍成 80 ⇒ 整卷被误判不可答）。 */
+  const ls = [
+    line({ text: 'Question Answer Marks Guidance', words: [
+      { text: 'Question', x0: 69, x1: 116 },
+      { text: 'Answer', x0: 255, x1: 295 },
+      { text: 'Marks', x0: 435, x1: 467 },
+      { text: 'Guidance', x0: 602, x1: 652 }
+    ] }),
+    line({ text: '1(a) carbon dioxide ; 1', words: [
+      { text: '1(a)', x0: 83, x1: 102 },
+      { text: 'carbon', x0: 128, x1: 161 },
+      { text: 'dioxide', x0: 164, x1: 199 },
+      { text: ';', x0: 202, x1: 206 },
+      { text: '1', x0: 462, x1: 468 }
+    ] }),
+    line({ text: 'Total: 1', words: [
+      { text: 'Total:', x0: 380, x1: 410 },
+      { text: '1', x0: 462, x1: 468 }
+    ] })
+  ];
+  const r = extractLineMarkPoints(ls);
+  const p = r.parts.find((x) => x.no === '1(a)');
+  check(
+    'A28 `Total: N` 行记成大题官方总分，且不算给分点',
+    r.questionTotals.length === 1 &&
+      r.questionTotals[0].question === '1' &&
+      r.questionTotals[0].total === 1 &&
+      !!p &&
+      p.points.length === 1 &&
+      p.totalMark === 1,
+    JSON.stringify({ qt: r.questionTotals, points: p ? p.points.length : null, total: p ? p.totalMark : null })
+  );
+}
+
+{
+  /* 大题级对账：两条判据都成立才算过 */
+  const ok = checkQuestionTotals([{ no: '1(a)', points: [{ mark: 1 }, { mark: 2 }] }], [{ question: '1', total: 3 }], 3);
+  check(
+    'A29 大题级对账：Σ大题总分 == 封面总分 且 每个大题给分点合计 == 官方总分 ⇒ 通过',
+    ok.ok === true,
+    JSON.stringify(ok.problems)
+  );
+  const bad = checkQuestionTotals([{ no: '1(a)', points: [{ mark: 1 }] }], [{ question: '1', total: 3 }], 3);
+  check(
+    'A30 大题级对账：给分点合计对不上官方总分 ⇒ 不通过',
+    bad.ok === false && bad.problems.length > 0,
+    JSON.stringify(bad.problems)
+  );
+}
+
+{
+  /* Marks 列**左缘只留 −6**：答案列里的数字（如 `any 2 from:` 的 2）不能被当成给分点
+   * （实测 9701/22 m17：左缘放宽到 −12 ⇒ 各小问之和多 7 分 ⇒ 67 ≠ 封面 60）。 */
+  const ls = [
+    line({ text: 'Question Answer Marks Guidance', words: [
+      { text: 'Question', x0: 69, x1: 116 },
+      { text: 'Answer', x0: 255, x1: 295 },
+      { text: 'Marks', x0: 435, x1: 467 },
+      { text: 'Guidance', x0: 602, x1: 652 }
+    ] }),
+    line({ text: '1(a) any 2 1', words: [
+      { text: '1(a)', x0: 83, x1: 102 },
+      { text: 'any', x0: 380, x1: 400 },
+      { text: '2', x0: 424, x1: 428 },
+      { text: '1', x0: 462, x1: 468 }
+    ] })
+  ];
+  const r = extractLineMarkPoints(ls);
+  const p = r.parts.find((x) => x.no === '1(a)');
+  check(
+    'A31 Marks 列左缘只留 −6 ⇒ 答案列里的数字不被当成给分点',
+    !!p && p.points.length === 1 && p.totalMark === 1,
+    JSON.stringify(p ? { points: p.points.map((x) => x.mark), total: p.totalMark } : null)
   );
 }
 

@@ -108,7 +108,7 @@ const { extractMarkPoints, summarizeParts } = await import(
 const { parseMsAnswerTable } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-answers.mjs')).href
 );
-const { extractLineMarkPoints, checkPaperTotal } = await import(
+const { extractLineMarkPoints, checkPaperTotal, checkQuestionTotals } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-line-marks.mjs')).href
 );
 const { resolveMsFile } = await import(
@@ -322,7 +322,16 @@ function extractOne(it) {
   /* ── 版式 C：Marks 列是**每行分值**（结构题卷，如 0610/0620 Paper 3） ── */
   const lm = extractLineMarkPoints(lines);
   if (lm.parts.length) {
-    const chk = checkPaperTotal(lm.parts, declared);
+    /**
+     * 实操卷（9701/9702 的 Paper 22/33 等）：ms 里**每个大题有一行 `Total: N`**
+     * ⇒ 判据改成「大题级对账」（Σ各大题官方总分 == 封面总分，且每个大题给分点合计 == 官方总分）。
+     * ⚠ 不做这一步 ⇒ `Total: N` 会被当成给分点 ⇒ 各小问之和**正好翻倍**（实测 80 ≠ 40）
+     *   ⇒ 这一族卷全部被判不可答题。
+     */
+    const hasQuestionTotals = Array.isArray(lm.questionTotals) && lm.questionTotals.length > 0;
+    const chk = hasQuestionTotals
+      ? checkQuestionTotals(lm.parts, lm.questionTotals, declared)
+      : checkPaperTotal(lm.parts, declared);
     const noPoints = lm.parts.filter((p) => !p.points.length).length;
     const ok = chk.ok && noPoints === 0;
     return {
