@@ -70,5 +70,19 @@ export default [
     from: '      if (it && it.role === \'ms\' && it.key) keys.add(it.key);',
     to: '      if (it && it.role === \'ms\' && it.key && it.key.endsWith(\'_11\')) keys.add(it.key);',
     cmd: CMD
+  },
+  {
+    label: '小问号退回单字母（3(ii) 不再被当成新小问）⇒ A9 必须红（2018 数学卷整卷被误判不可答）',
+    file: '.tools/lib/ms-mark-points.mjs',
+    from: 'const PART_NO = /^(\\d{1,2})((?:\\([a-z]+\\))*)$/;',
+    to: 'const PART_NO = /^(\\d{1,2})(\\([a-z]\\))?$/;',
+    cmd: CMD
+  },
+  {
+    label: '每行分值版式的小问号退回单字母（2(ii)/2(iii) 不认）⇒ A10 必须红',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: 'const PART_NO = /^(\\d{1,2})((?:\\([a-z]+\\))*)$/i;',
+    to: 'const PART_NO = /^(\\d{1,2})((?:\\([a-z]\\)){0,2})$/i;',
+    cmd: CMD
   }
 ];

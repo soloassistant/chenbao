@@ -41,6 +41,9 @@ const GAPS = path.join(ROOT, 'src', 'data', 'paperBulkMarkPointsGaps.json');
 const { extractLineMarkPoints, checkPaperTotal, summarizeExtraction, gapsMatchPapers, collectRegisteredMsKeys } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-line-marks.mjs')).href
 );
+const { extractMarkPoints } = await import(
+  pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-mark-points.mjs')).href
+);
 
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, ''));
 
@@ -199,6 +202,73 @@ function lineMarkFixture() {
     'A8 已登记 ms 的收集只收 ms（不收 qp）且一条不漏',
     keys.size === 2 && keys.has('0610_s24_ms_12') && keys.has('0500_s24_ms_11') && !keys.has('0610_s24_qp_11'),
     [...keys].join(',')
+  );
+}
+{
+  /* 罗马数字小问号（`3(i)` / `3(ii)` / `4(iii)`）必须被当成**独立小问**。
+   * 2018 年数学卷就是这个写法（实测 9709/22 m18）：
+   * 若 `3(ii)` 不被识别成新小问 ⇒ 它整段并入 `3(i)` ⇒ 总分裸数字变成「第二个总分」
+   * ⇒ 总分对不上 ⇒ 整卷被误判不可答题。 */
+  const hdr = line({ text: 'Question Answer Marks Guidance', words: [
+    { text: 'Question', x0: 63, x1: 105 },
+    { text: 'Answer', x0: 268, x1: 304 },
+    { text: 'Marks', x0: 466, x1: 497 },
+    { text: 'Guidance', x0: 625, x1: 670 }
+  ] });
+  const roman = [
+    hdr,
+    line({ text: '3(i) Use y-values B1', words: [
+      { text: '3(i)', x0: 76, x1: 92 },
+      { text: 'Use', x0: 122, x1: 139 },
+      { text: 'y-values', x0: 141, x1: 178 },
+      { text: 'B1', x0: 488, x1: 501 }
+    ] }),
+    line({ text: '3', words: [{ text: '3', x0: 495, x1: 501 }] }),
+    line({ text: '3(ii) Recognise integrand B1', words: [
+      { text: '3(ii)', x0: 75, x1: 94 },
+      { text: 'Recognise', x0: 122, x1: 167 },
+      { text: 'integrand', x0: 170, x1: 212 },
+      { text: 'B1', x0: 488, x1: 501 }
+    ] }),
+    line({ text: '2', words: [{ text: '2', x0: 495, x1: 501 }] })
+  ];
+  const r = extractMarkPoints(roman);
+  check(
+    'A9 罗马数字小问号（3(i)/3(ii)）必须被识别为独立小问',
+    r.parts.map((p) => p.no).join(',') === '3(i),3(ii)' &&
+      r.parts.map((p) => p.totalMark).join(',') === '3,2' &&
+      r.problems.length === 0,
+    `小问=${r.parts.map((p) => p.no).join(',')} 总分=${r.parts.map((p) => p.totalMark).join(',')} 问题=${r.problems.length}`
+  );
+}
+{
+  /* 每行分值版式（line-marks）同样要认多字母/多段小问号 */
+  const ls = [
+    line({ text: 'Question Answer Marks Guidance', words: [
+      { text: 'Question', x0: 69, x1: 116 },
+      { text: 'Answer', x0: 255, x1: 295 },
+      { text: 'Marks', x0: 435, x1: 467 },
+      { text: 'Guidance', x0: 602, x1: 652 }
+    ] }),
+    line({ text: '2(ii) respiration ; 1', words: [
+      { text: '2(ii)', x0: 78, x1: 100 },
+      { text: 'respiration', x0: 128, x1: 179 },
+      { text: ';', x0: 182, x1: 186 },
+      { text: '1', x0: 462, x1: 468 }
+    ] }),
+    line({ text: '2(iii) photosynthesis ; 2', words: [
+      { text: '2(iii)', x0: 78, x1: 105 },
+      { text: 'photosynthesis', x0: 128, x1: 200 },
+      { text: ';', x0: 202, x1: 206 },
+      { text: '2', x0: 462, x1: 468 }
+    ] })
+  ];
+  const r = extractLineMarkPoints(ls);
+  check(
+    'A10 每行分值版式也认多字母小问号（2(ii)/2(iii)）',
+    r.parts.map((p) => p.no).join(',') === '2(ii),2(iii)' &&
+      r.parts.map((p) => p.totalMark).join(',') === '1,2',
+    `小问=${r.parts.map((p) => p.no).join(',')} 总分=${r.parts.map((p) => p.totalMark).join(',')}`
   );
 }
 

@@ -41,8 +41,8 @@
 const HEADER_QUESTION = /^question$/i;
 const HEADER_ANSWER = /^answer$/i;
 const HEADER_MARKS = /^marks$/i;
-/** 小问号：1 / 1(a) / 1(a)(i) */
-const PART_NO = /^(\d{1,2})((?:\([a-z]\)){0,2})$/i;
+/** 小问号：1 / 1(a) / 1(a)(i) / 2(ii) / 2(iii)（多字母与多段后缀都要认）。 */
+const PART_NO = /^(\d{1,2})((?:\([a-z]+\))*)$/i;
 /** Marks 列里的裸数字（分值或官方总分）。 */
 const BARE_NUM = /^\d{1,2}$/;
 /** 跑页眉 / 页脚 / 版权行。 */
