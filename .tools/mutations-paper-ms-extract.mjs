@@ -25,7 +25,7 @@ export default [
   {
     label: '小问号只认纯数字（1(a)(i) 这种带后缀的不认）⇒ A1 必须红（题被切成不一样的）',
     file: '.tools/lib/ms-line-marks.mjs',
-    from: 'const PART_NO = /^(\\d{1,2})((?:\\([a-z]\\)){0,2})$/i;',
+    from: 'const PART_NO = /^(\\d{1,2})((?:\\([a-z]+\\))*)$/i;',
     to: 'const PART_NO = /^(\\d{1,2})$/i;',
     cmd: CMD
   },
