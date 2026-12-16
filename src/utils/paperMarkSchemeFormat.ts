@@ -1083,7 +1083,7 @@ export function parseApMarkScheme(doc: GeometryDoc | null | undefined): MarkSche
       const tag = findApPointTag(scoring, columnStart);
       if (tag) {
         flushPoint();
-        const target = block ?? newBlock();
+        if (!block) newBlock();
         const desc = scoring
           .slice(0, tag.index)
           .map((w) => w.t)
