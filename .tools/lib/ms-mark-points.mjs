@@ -231,8 +231,13 @@ export function extractMarkPoints(lines) {
      *   Question 列有「10」，Answer 列是「Alternative Method 1 for first 4 marks of Question 10」）
      *   ⇒ 必须**先判 Alternative、再判题号**，否则会把同一道题劈成两半，
      *      而且 Alternative 那一半的给分码会被算进总分（实测 10 题 8 分被算成 4+7）。
+     * ⚠ 但标题必须出现在 **Answer 列**才算分支标题：
+     *   实测 9709/12 m19 10(ii)：同一行 Guidance 列写着「Alternative method without calculus:」
+     *   （是在说另有解法），而这一行**主解法自己的 A1 码**就在 Marks 列 ——
+     *   按整行判断会把整行跳过 ⇒ 丢掉主解法的 1 分 ⇒ 小问总分对不上。
      */
-    if (ALTERNATIVE_HEADING.test(text)) {
+    const answerText = aWords.map((w) => w.text).join(' ');
+    if (ALTERNATIVE_HEADING.test(answerText)) {
       flushRow();
       inAlternative = true;
       continue;

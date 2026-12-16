@@ -311,6 +311,78 @@ function lineMarkFixture() {
   );
 }
 
+{
+  /* 「Alternative method」出现在 **Guidance 列** 时**不是**分支标题（实测 9709/12 m19 10(ii)）：
+   * 同一行主解法自己的 A1 码就在 Marks 列 ⇒ 按整行判会把这一行整行跳过、丢分。 */
+  const hdr = line({ text: 'Question Answer Marks Guidance', words: [
+    { text: 'Question', x0: 63, x1: 105 },
+    { text: 'Answer', x0: 282, x1: 318 },
+    { text: 'Marks', x0: 494, x1: 525 },
+    { text: 'Guidance', x0: 639, x1: 685 }
+  ] });
+  const ls = [
+    hdr,
+    line({ text: '10(ii) dy/dx B1', words: [
+      { text: '10(ii)', x0: 72, x1: 97 },
+      { text: 'dy/dx', x0: 122, x1: 145 },
+      { text: 'B1', x0: 516, x1: 529 }
+    ] }),
+    line({ text: '(4, 8) A1 Alternative method without calculus:', words: [
+      { text: '(4,', x0: 122, x1: 134 },
+      { text: '8)', x0: 136, x1: 146 },
+      { text: 'A1', x0: 516, x1: 529 },
+      { text: 'Alternative', x0: 540, x1: 589 },
+      { text: 'method', x0: 592, x1: 625 },
+      { text: 'without', x0: 628, x1: 661 },
+      { text: 'calculus:', x0: 664, x1: 703 }
+    ] }),
+    line({ text: '3', words: [{ text: '3', x0: 523, x1: 529 }] })
+  ];
+  const r = extractMarkPoints(ls);
+  const p = r.parts[0];
+  check(
+    'A12 Guidance 列的「Alternative method」注释不丢主解法的分（A1 仍计入）',
+    !!p && p.points.map((x) => x.code).join(',') === 'B1,A1' && p.totalMark === 3,
+    `codes=${p ? p.points.map((x) => x.code).join(',') : ''} total=${p ? p.totalMark : ''}`
+  );
+}
+{
+  /* 反面：标题出现在 **Answer 列** 时才是真正的分支标题 ⇒ 之后那一支的码不计入总分。 */
+  const hdr = line({ text: 'Question Answer Marks Guidance', words: [
+    { text: 'Question', x0: 63, x1: 105 },
+    { text: 'Answer', x0: 282, x1: 318 },
+    { text: 'Marks', x0: 494, x1: 525 },
+    { text: 'Guidance', x0: 639, x1: 685 }
+  ] });
+  const ls = [
+    hdr,
+    line({ text: '1(a) xxx B1', words: [
+      { text: '1(a)', x0: 82, x1: 95 },
+      { text: 'xxx', x0: 122, x1: 140 },
+      { text: 'B1', x0: 516, x1: 529 }
+    ] }),
+    line({ text: 'Alternative method for Question 1(a)', words: [
+      { text: 'Alternative', x0: 122, x1: 170 },
+      { text: 'method', x0: 173, x1: 205 },
+      { text: 'for', x0: 208, x1: 222 },
+      { text: 'Question', x0: 225, x1: 265 },
+      { text: '1(a)', x0: 268, x1: 280 }
+    ] }),
+    line({ text: 'yyy A1', words: [
+      { text: 'yyy', x0: 122, x1: 140 },
+      { text: 'A1', x0: 516, x1: 529 }
+    ] }),
+    line({ text: '1', words: [{ text: '1', x0: 523, x1: 529 }] })
+  ];
+  const r = extractMarkPoints(ls);
+  const p = r.parts.find((x) => x.no === '1(a)');
+  check(
+    'A13 Answer 列的「Alternative method」标题后才不计分（分支码不进总分）',
+    !!p && p.points.map((x) => x.code).join(',') === 'B1' && p.totalMark === 1,
+    `codes=${p ? p.points.map((x) => x.code).join(',') : ''} total=${p ? p.totalMark : ''}`
+  );
+}
+
 /* ── B 组：真实产物 ──────────────────────────────────────────────── */
 
 if (!fs.existsSync(OUT)) {

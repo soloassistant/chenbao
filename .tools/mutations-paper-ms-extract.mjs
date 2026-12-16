@@ -98,5 +98,19 @@ export default [
     from: 'const CODE_ATOM = /\\*?\\(?([A-Z]{1,2})(\\d)(?:,\\d+,\\d+)?\\)?([Ff][Tt])?/g;',
     to: 'const CODE_ATOM = /\\*?\\(?([A-Z]{1,2})(\\d)(?:,\\d+,\\d+)?\\)?(FT)?/g;',
     cmd: CMD
+  },
+  {
+    label: '「Alternative method」改回按整行判（Guidance 列的注释也把主解法的分吞掉）⇒ A12 必须红',
+    file: '.tools/lib/ms-mark-points.mjs',
+    from: '    if (ALTERNATIVE_HEADING.test(answerText)) {',
+    to: '    if (ALTERNATIVE_HEADING.test(text)) {',
+    cmd: CMD
+  },
+  {
+    label: '「Alternative method」标题不再生效（分支码被算进总分）⇒ A13 必须红',
+    file: '.tools/lib/ms-mark-points.mjs',
+    from: '    if (ALTERNATIVE_HEADING.test(answerText)) {',
+    to: '    if (false) {',
+    cmd: CMD
   }
 ];
