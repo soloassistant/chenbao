@@ -129,6 +129,20 @@ export default [
     cmd: 'node .tools/verify-paper-mark-schemes.mjs'
   },
   {
+    label: '多体系自评链路：对账检查恒通过（总分对不上的单元也放行）⇒ D6 必须红',
+    file: 'src/services/paperMultiSelfAssess.ts',
+    from: '  return declared > 0 && sum === declared;',
+    to: '  return declared > 0;',
+    cmd: 'node .tools/verify-paper-mark-schemes.mjs'
+  },
+  {
+    label: '多体系自评链路：满分数值被手写改大（与明细脱节）⇒ D4 必须红',
+    file: 'src/services/paperMultiSelfAssess.ts',
+    from: '      maxMark += unit.mark;',
+    to: '      maxMark += unit.mark + 1;',
+    cmd: 'node .tools/verify-paper-mark-schemes.mjs'
+  },
+  {
     label: '解析产物里的计数被手写改大（数字与明细脱节）⇒ C3 必须红',
     file: 'src/data/paperMarkSchemes.json',
     from: '"papers": 4,',

@@ -419,7 +419,10 @@ export default function PaperSelfAssessPage() {
           <Text className={styles.badge}>{paper.level}</Text>
           <Text className={styles.badge}>{`${paper.season}/${paper.component}`}</Text>
           <Text className={styles.badge}>{t('paperSelf.maxMark', { n: String(paper.maxMark) })}</Text>
-          <Text className={styles.badge}>{t('paperSelf.duration', { n: String(paper.durationMin) })}</Text>
+          {/* 时长：多体系卷的官方时长**未能核实** ⇒ 不显示（显示「0 分钟」是假信息）。 */}
+          {paper.durationMin > 0 ? (
+            <Text className={styles.badge}>{t('paperSelf.duration', { n: String(paper.durationMin) })}</Text>
+          ) : null}
         </View>
         {/* 这一句必须显式出现：这是自评，不是系统判分。 */}
         <Text className={styles.notice}>{t('paperSelf.notice')}</Text>

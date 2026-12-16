@@ -136,6 +136,46 @@ check('A9 给分点分值求和', impl.sumPointMarks([{ code: 'A1', mark: 2, tex
   check('A22 AP 右栏起点：本页没有表头就沿用上一页', impl.findScoringColumnStart({ page: 2, width: 552, height: 842, words: [], tables: [] }, 400) === 400, '');
 }
 
+/* ── D 组：多体系卷接入「自评」链路（2026-12-16） ─────────────────── */
+
+const multiImpl = await loadTsImpl('src/services/paperMultiSelfAssess.ts');
+{
+  const papers = multiImpl.listMultiSelfAssessPapers();
+  check('D1 多体系卷进了自评链路（≥4 份）', papers.length >= 4, `卷数 ${papers.length}`);
+  check(
+    'D2 每份卷逐题对账（单元分值 == 给分点数 == 封顶）',
+    papers.every((p) => p.questions.every((q) => q.points.length === q.mark && q.mark === q.cap)),
+    papers
+      .map((p) => `${p.key}:${p.questions.filter((q) => q.points.length !== q.mark).length}`)
+      .join(' ')
+  );
+  check(
+    'D3 每份卷都有本地题面副本（qpUrl / msUrl 非空）',
+    papers.every((p) => !!p.qpUrl && !!p.msUrl),
+    ''
+  );
+  check(
+    'D4 整卷满分 == 各单元分值之和',
+    papers.every((p) => p.maxMark === p.questions.reduce((s, q) => s + q.mark, 0)),
+    ''
+  );
+  check(
+    'D5 源站直链能反推多体系卷 key',
+    multiImpl.multiSelfAssessKeyFromSourceUrl('https://aqamat.alevelclouds.com/26_01_QP_M2.pdf') === 'aqa_maths_M2_2601',
+    multiImpl.multiSelfAssessKeyFromSourceUrl('https://aqamat.alevelclouds.com/26_01_QP_M2.pdf')
+  );
+  check(
+    'D6 对不上官方总分的单元不进自评链路（宁可少给入口）',
+    multiImpl.multiUnitOf({ no: '1', totalMark: 3, declaredTotal: 5, points: [{ code: 'M1', mark: 1, text: '' }] }) === null,
+    ''
+  );
+  check(
+    'D7 每个单元都带「自动解析、未人工校对」的说明（不可当判分依据）',
+    papers.every((p) => p.questions.every((q) => String(q.criteria || '').includes('自动解析'))),
+    ''
+  );
+}
+
 /* ── B 组：真实 ms 几何夹具（三种格式各一份） ─────────────────── */
 
 const FIXTURE_CASES = [

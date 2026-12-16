@@ -39,6 +39,11 @@
 
 import rawPapers from '@/data/paperSubjectivePapers.json';
 import {
+  getMultiSelfAssessPaper,
+  listMultiSelfAssessPapers,
+  multiSelfAssessKeyFromSourceUrl
+} from '@/services/paperMultiSelfAssess';
+import {
   buildSelfAssessItems,
   gradeSelfAssess,
   planSelfAssess,
@@ -170,13 +175,17 @@ export function getSubjectivePaper(key: string | null | undefined): SubjectivePa
   const k = String(key ?? '').trim();
   if (!k) return null;
   const list = Array.isArray(STORE.papers) ? STORE.papers : [];
-  return list.find((p) => p && p.key === k) || null;
+  const hit = list.find((p) => p && p.key === k);
+  if (hit) return hit;
+  /* 多体系卷（AP / Edexcel / AQA…）：评分标准是**自动解析**出来的（见 paperMultiSelfAssess） */
+  return getMultiSelfAssessPaper(k);
 }
 
 /** 全部已做自评链路的卷（真题库入口用）。 */
 export function listSubjectivePapers(): SubjectivePaper[] {
   const list = Array.isArray(STORE.papers) ? STORE.papers : [];
-  return list.filter((p) => p && typeof p.key === 'string');
+  const caie = list.filter((p) => p && typeof p.key === 'string');
+  return [...caie, ...listMultiSelfAssessPapers()];
 }
 
 /** 某份卷是否在自评链路里（真题库入口据此显示按钮）。 */
@@ -190,10 +199,17 @@ export function hasSubjectivePaper(key: string | null | undefined): boolean {
  * 真题库（`src/data/papers.json`）里 CAIE 的直链形如
  * `https://pastpapers.papacambridge.com/.../9709_s24_qp_11.pdf`
  * ⇒ key = `9709_s24_qp_11`（与 `paperBuiltin.json` 的 key 同一套命名）。
+ *
+ * 多体系卷（AP / Edexcel / AQA…）的直链是**源站**地址（如
+ * `https://aqamat.alevelclouds.com/26_01_QP_M2.pdf`）⇒ key 取站内副本的
+ * 纸卷 key（`aqa_maths_M2_2601`）—— 两套命名空间不同，这里**各走各的**，
+ * 不硬套 CAIE 的形态（那会造出假卷号）。
  */
 export function subjectiveKeyFromUrl(url: string | null | undefined): string {
-  const m = /(\d{4}_[smw]\d{2}_qp_\d{1,2})\.pdf/i.exec(String(url || ''));
-  return m ? m[1] : '';
+  const raw = String(url || '');
+  const m = /(\d{4}_[smw]\d{2}_qp_\d{1,2})\.pdf/i.exec(raw);
+  if (m) return m[1];
+  return multiSelfAssessKeyFromSourceUrl(raw);
 }
 
 /** 这条直链对应的卷是否在自评链路里（真题库入口据此显示「看题 + 自评」按钮）。 */
