@@ -133,5 +133,19 @@ export default [
     from: '    else if (/\\bMethod\\s+[2-9]\\b/i.test(a) && i + 1 < list.length) starts.add(i + 1);',
     to: '    else if (false) starts.add(i + 1);',
     cmd: CMD
+  },
+  {
+    label: '独立一行的 Method N 不再打分支起点标记 ⇒ A18 必须红',
+    file: '.tools/lib/ms-mark-points.mjs',
+    from: '      if (/\\bMethod\\s+[2-9]\\b/i.test(text)) pendingBranch = true;',
+    to: '      if (false) pendingBranch = true;',
+    cmd: CMD
+  },
+  {
+    label: 'branchStart 标记不再被分支切分识别 ⇒ A19 必须红',
+    file: '.tools/lib/ms-mark-points.mjs',
+    from: '    if (list[i].branchStart === true) {',
+    to: '    if (false) {',
+    cmd: CMD
   }
 ];

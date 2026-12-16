@@ -458,6 +458,58 @@ function lineMarkFixture() {
   );
 }
 
+{
+  /* 独立一行的 `Method 3`（题号行上，实测 9709/62 m19 7(iii) 行 301）
+   * ⇒ 下一个给分点要带「分支起点」标记（那句话不在给分点文本里）。 */
+  const hdr = line({ text: 'Question Answer Marks Guidance', words: [
+    { text: 'Question', x0: 63, x1: 105 },
+    { text: 'Answer', x0: 282, x1: 318 },
+    { text: 'Marks', x0: 494, x1: 525 },
+    { text: 'Guidance', x0: 639, x1: 685 }
+  ] });
+  const ls = [
+    hdr,
+    line({ text: '7(iii) x y M1', words: [
+      { text: '7(iii)', x0: 76, x1: 93 },
+      { text: 'x', x0: 122, x1: 130 },
+      { text: 'y', x0: 132, x1: 140 },
+      { text: 'M1', x0: 516, x1: 529 }
+    ] }),
+    line({ text: '7(iii) Method 3', words: [
+      { text: '7(iii)', x0: 76, x1: 93 },
+      { text: 'Method', x0: 122, x1: 160 },
+      { text: '3', x0: 162, x1: 170 }
+    ] }),
+    line({ text: 'z w A1', words: [
+      { text: 'z', x0: 122, x1: 130 },
+      { text: 'w', x0: 132, x1: 140 },
+      { text: 'A1', x0: 516, x1: 529 }
+    ] })
+  ];
+  const r = extractMarkPoints(ls);
+  const p = r.parts.find((x) => x.no === '7(iii)');
+  check(
+    'A18 独立一行的 Method 3 ⇒ 下一个给分点带分支起点标记',
+    !!p &&
+      p.points.length === 2 &&
+      p.points[0].branchStart === false &&
+      p.points[1].branchStart === true,
+    JSON.stringify(p ? p.points.map((x) => x.branchStart) : null)
+  );
+}
+{
+  /* branchStart 标记也要被分支切分认到（各支 1 分 ⇒ 对得上） */
+  const pts = [
+    { mark: 1, answer: 'a' },
+    { mark: 1, answer: 'b', branchStart: true }
+  ];
+  check(
+    'A19 branchStart 标记被分支切分识别',
+    alternativesMatchTotal(pts, 1) === true,
+    JSON.stringify(alternativesMatchTotal(pts, 1))
+  );
+}
+
 /* ── B 组：真实产物 ──────────────────────────────────────────────── */
 if (!fs.existsSync(OUT)) {
   check('B1 抽取产物存在', false, OUT);

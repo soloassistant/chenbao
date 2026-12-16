@@ -185,6 +185,9 @@ export function extractMarkPoints(lines) {
   let current = null; // 当前小问
   let row = null; // 当前行
   let inAlternative = false;
+  /* 「Method 2 / Method 3」写在**独立一行**（题号行上，如 `7(iii) Method 3`）时，
+   * 那句话不是给分点文本 ⇒ 分支切分看不到它 ⇒ 下一个给分点要打「分支起点」标记。 */
+  let pendingBranch = false;
 
   const flushRow = () => {
     if (!current || !row) return;
@@ -196,6 +199,7 @@ export function extractMarkPoints(lines) {
           raw: code.raw,
           starred: code.starred,
           ft: code.ft,
+          branchStart: !!row.branchStart,
           answer: row.answer.trim(),
           guidance: row.guidance.trim(),
           page: row.page,
@@ -254,6 +258,8 @@ export function extractMarkPoints(lines) {
       current = existing || { no, totalMark: null, totalTop: null, totalBottom: null, totalPage: null, points: [] };
       if (!existing) parts.push(current);
       inAlternative = false;
+      /* 独立一行的 `Method 2/3`（题号行上，实测 9709/62 m19 7(iii) 行 301）⇒ 下一个给分点开新支 */
+      if (/\bMethod\s+[2-9]\b/i.test(text)) pendingBranch = true;
     }
 
     /* Marks 列里的给分码（含连写：`M1A1` 拆成两个码） */
@@ -292,10 +298,12 @@ export function extractMarkPoints(lines) {
         answer: aWords.map((w) => w.text).join(' '),
         guidance: gWords.map((w) => w.text).join(' '),
         codes,
+        branchStart: pendingBranch,
         page: line.page,
         top: line.top,
         bottom: line.bottom
       };
+      pendingBranch = false;
     } else if (row) {
       if (aWords.length) row.answer = `${row.answer} ${aWords.map((w) => w.text).join(' ')}`.trim();
       if (gWords.length)
@@ -359,6 +367,11 @@ export function splitAlternativeBranches(points) {
   if (!list.length) return [];
   const starts = new Set();
   for (let i = 0; i < list.length; i += 1) {
+    /* ④ 解析阶段打在给分点上的「分支起点」标记（独立一行的 `Method 3` 等） */
+    if (list[i].branchStart === true) {
+      starts.add(i);
+      continue;
+    }
     const a = String(list[i].answer || '');
     /* ① 行首标记：`EITHER:` / `OR:` / `OR1:` */
     if (/^\s*(?:EITHER|OR\d*)\s*[:.]/i.test(a)) starts.add(i);
