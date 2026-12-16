@@ -364,6 +364,8 @@ export function splitAlternativeBranches(points) {
     if (/^\s*(?:EITHER|OR\d*)\s*[:.]/i.test(a)) starts.add(i);
     /* ② 行尾标记：`… V = 7.21 m s–1 OR`（实测 9709/52 m19 3(ii)）⇒ 下一个点开新支 */
     else if (/\bOR\s*$/i.test(a) && i + 1 < list.length) starts.add(i + 1);
+    /* ③ `Method 2` / `Method 3`（实测 9709/62 m19 1(ii)、4(ii)）⇒ 下一个点开新支 */
+    else if (/\bMethod\s+[2-9]\b/i.test(a) && i + 1 < list.length) starts.add(i + 1);
   }
   if (!starts.size) return [];
   const sorted = [...starts].sort((x, y) => x - y);

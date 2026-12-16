@@ -440,6 +440,24 @@ function lineMarkFixture() {
   );
 }
 
+{
+  /* Method 2 / Method 3 也切分支（实测 9709/62 m19 1(ii)、4(ii)，每支 3 分） */
+  const pts = [
+    { mark: 1, answer: 'a' },
+    { mark: 1, answer: 'b' },
+    { mark: 1, answer: '17 = 0.362, 47 Method 2' },
+    { mark: 1, answer: 'd' },
+    { mark: 1, answer: 'e' },
+    { mark: 1, answer: 'f' }
+  ];
+  const s = summarizeParts([{ no: '1(ii)', totalMark: 3, points: pts }])[0];
+  check(
+    'A17 Method N 也切分支（两支各 3 分 ⇒ 对得上）',
+    s.alternatives === true && s.match === false,
+    JSON.stringify({ sum: s.sum, alternatives: s.alternatives })
+  );
+}
+
 /* ── B 组：真实产物 ──────────────────────────────────────────────── */
 if (!fs.existsSync(OUT)) {
   check('B1 抽取产物存在', false, OUT);

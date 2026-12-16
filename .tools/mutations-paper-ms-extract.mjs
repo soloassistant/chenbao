@@ -126,5 +126,12 @@ export default [
     from: '    else if (/\\bOR\\s*$/i.test(a) && i + 1 < list.length) starts.add(i + 1);',
     to: '    else if (false) starts.add(i + 1);',
     cmd: CMD
+  },
+  {
+    label: 'Method N 不再切分支 ⇒ A17 必须红',
+    file: '.tools/lib/ms-mark-points.mjs',
+    from: '    else if (/\\bMethod\\s+[2-9]\\b/i.test(a) && i + 1 < list.length) starts.add(i + 1);',
+    to: '    else if (false) starts.add(i + 1);',
+    cmd: CMD
   }
 ];
