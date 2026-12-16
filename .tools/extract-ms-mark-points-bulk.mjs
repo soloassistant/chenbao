@@ -51,8 +51,30 @@ const arg = (name, fallback = null) => {
   return v === undefined || v.startsWith('--') ? true : v;
 };
 
-/* 产物目录（--dist；也接受仓库里其它脚本惯用的 --out） */
-const DIST = path.resolve(ROOT, String(arg('dist', arg('out', 'dist'))));
+/* 产物目录（--dist；也接受仓库里其它脚本惯用的 --out）
+ *
+ * ⚠ 允许**多个根**（`--dist` 可重复，或 `--dist-also <dir>`）：
+ *   本机把「批量自托管副本」（暂存目录）与「考试局官方原件」（已发布目录）分开放，
+ *   只查一个根 ⇒ **在盘上的**文件被误报成 `not-on-disk` ⇒ 缺口台账出现假缺口
+ *   （实测 13 条，sha256 与登记完全一致、文件就在盘上）。
+ *   CI 上只有一个根（dist）⇒ 行为不变。
+ */
+const DIST_ROOTS = (() => {
+  const roots = [];
+  for (let i = 0; i < argv.length; i += 1) {
+    if ((argv[i] === '--dist' || argv[i] === '--dist-also') && argv[i + 1] && !argv[i + 1].startsWith('--')) {
+      roots.push(argv[i + 1]);
+    }
+  }
+  if (!roots.length) roots.push(String(arg('dist', arg('out', 'dist'))));
+  const abs = [];
+  for (const r of roots) {
+    const p = path.resolve(ROOT, r);
+    if (!abs.includes(p)) abs.push(p);
+  }
+  return abs;
+})();
+const DIST = DIST_ROOTS[0];
 const OUT = path.resolve(ROOT, String(arg('out-file', 'src/data/paperBulkMarkPoints.json')));
 const GAPS = path.resolve(ROOT, String(arg('gaps-file', 'src/data/paperBulkMarkPointsGaps.json')));
 const LIMIT = Number(arg('limit', 0)) || 0;
@@ -88,6 +110,9 @@ const { parseMsAnswerTable } = await import(
 );
 const { extractLineMarkPoints, checkPaperTotal } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-line-marks.mjs')).href
+);
+const { resolveMsFile } = await import(
+  pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-file-roots.mjs')).href
 );
 
 /* ── 锁 ─────────────────────────────────────────────────────────────── */
@@ -219,10 +244,16 @@ function layoutOf(pdf) {
 }
 
 function extractOne(it) {
-  const abs = path.join(DIST, it.path.replace(/\//g, path.sep));
+  const abs = resolveMsFile(DIST_ROOTS, it.path);
   const source = { url: it.url, path: it.path, sha256: it.sha256, bytes: it.bytes, host: it.sourceHost, registry: it.registry };
-  if (!fs.existsSync(abs)) {
-    return { key: it.key, ok: false, reason: 'not-on-disk', detail: `本机没有 ${it.path}（还没抓或已清）`, source };
+  if (!abs) {
+    return {
+      key: it.key,
+      ok: false,
+      reason: 'not-on-disk',
+      detail: `本机没有 ${it.path}（所有根目录都没找到：${DIST_ROOTS.join(' / ')}）`,
+      source
+    };
   }
   let layout;
   try {

@@ -161,5 +161,19 @@ export default [
     from: '    if (list[i].branchStart === true) {',
     to: '    if (false) {',
     cmd: CMD
+  },
+  {
+    label: '多根定位只看第一个根（官方原件在第二个根 ⇒ 被误报 not-on-disk）⇒ A23 必须红',
+    file: '.tools/lib/ms-file-roots.mjs',
+    from: '  for (const root of list) {',
+    to: '  for (const root of list.slice(0, 1)) {',
+    cmd: CMD
+  },
+  {
+    label: '多根定位永远返回 null（在盘上的文件全被当成缺失）⇒ A22 必须红',
+    file: '.tools/lib/ms-file-roots.mjs',
+    from: '    if (exists(abs)) return abs;',
+    to: '    if (false && exists(abs)) return abs;',
+    cmd: CMD
   }
 ];

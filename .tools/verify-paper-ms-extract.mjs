@@ -44,6 +44,9 @@ const { extractLineMarkPoints, checkPaperTotal, summarizeExtraction, gapsMatchPa
 const { extractMarkPoints, summarizeParts, alternativesMatchTotal } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-mark-points.mjs')).href
 );
+const { resolveMsFile } = await import(
+  pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-file-roots.mjs')).href
+);
 
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, ''));
 
@@ -591,6 +594,30 @@ function lineMarkFixture() {
       p.points[0].ft === true &&
       p.points[1].code === 'M1',
     JSON.stringify(p ? p.points.map((x) => `${x.code}${x.ft ? '(ft)' : ''}`) : null)
+  );
+}
+
+{
+  /* 多根定位：官方原件在已发布目录、批量副本在暂存目录
+   * ⇒ 只查一个根会把**在盘上的**文件误报成 `not-on-disk`（实测 13 条假缺口）。 */
+  const roots = ['D:\\a', 'D:\\b'];
+  const rel = 'papers/9709_m19_ms_72/ms.pdf';
+  const hit = (p) => p === 'D:\\b\\papers\\9709_m19_ms_72\\ms.pdf';
+  check(
+    'A22 第一个根命中就返回（不往后找）',
+    resolveMsFile(roots, rel, (p) => p === 'D:\\a\\papers\\9709_m19_ms_72\\ms.pdf') ===
+      'D:\\a\\papers\\9709_m19_ms_72\\ms.pdf',
+    String(resolveMsFile(roots, rel, (p) => p === 'D:\\a\\papers\\9709_m19_ms_72\\ms.pdf'))
+  );
+  check(
+    'A23 第一个根没命中 ⇒ 落到第二个根',
+    resolveMsFile(roots, rel, hit) === 'D:\\b\\papers\\9709_m19_ms_72\\ms.pdf',
+    String(resolveMsFile(roots, rel, hit))
+  );
+  check(
+    'A24 所有根都没命中 ⇒ null（⇒ not-on-disk）',
+    resolveMsFile(roots, rel, () => false) === null,
+    String(resolveMsFile(roots, rel, () => false))
   );
 }
 
