@@ -1,0 +1,272 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-16T10:32:22.885Z",
+  "note": "批量 ms 抽取的**缺口台账**：抽不出给分点 / 官方总分对不上的份数，逐条写明原因。「未能核实」与「确定做不到」分开：版式不认识记 no-points-in-source（待取证），总分对不上记 paper-total-mismatch / part-total-mismatch（口径待确认）。",
+  "counts": {
+    "gaps": 12
+  },
+  "gaps": [
+    {
+      "key": "0500_s24_ms_11",
+      "reason": "no-points-in-source",
+      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
+      "declaredTotal": 80,
+      "sumPartTotals": null,
+      "parts": null,
+      "matchedParts": null,
+      "problems": [
+        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
+      ],
+      "source": {
+        "url": "https://www.cambridgeinternational.org/Images/521328-june-2024-mark-scheme-paper-11.pdf",
+        "path": "papers/0500_s24_ms_11/ms.pdf",
+        "sha256": "6123bf7bc150c6fc7ab39e7f4d942001a6fb0e3e8059df9ab603fc528385728f",
+        "bytes": 226933,
+        "host": "www.cambridgeinternational.org",
+        "registry": "paperBuiltin（考试局官方原件）"
+      },
+      "until": "2026-12-21"
+    },
+    {
+      "key": "0500_s24_ms_21",
+      "reason": "no-points-in-source",
+      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
+      "declaredTotal": 80,
+      "sumPartTotals": null,
+      "parts": null,
+      "matchedParts": null,
+      "problems": [
+        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
+      ],
+      "source": {
+        "url": "https://www.cambridgeinternational.org/Images/521329-june-2024-mark-scheme-paper-21.pdf",
+        "path": "papers/0500_s24_ms_21/ms.pdf",
+        "sha256": "8215e83b7fa2f3a986dc50f69d6cdacea155695b1829f8e29c87801cef3fada2",
+        "bytes": 148798,
+        "host": "www.cambridgeinternational.org",
+        "registry": "paperBuiltin（考试局官方原件）"
+      },
+      "until": "2026-12-21"
+    },
+    {
+      "key": "0580_s24_ms_11",
+      "reason": "no-points-in-source",
+      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
+      "declaredTotal": 56,
+      "sumPartTotals": null,
+      "parts": null,
+      "matchedParts": null,
+      "problems": [
+        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
+      ],
+      "source": {
+        "url": "https://www.cambridgeinternational.org/Images/569919-june-2024-mark-scheme-paper-11.pdf",
+        "path": "papers/0580_s24_ms_11/ms.pdf",
+        "sha256": "294c8a019d1249a4cfb450b6d01b3d0aedd09013f4e277691e6ca9f28023ef71",
+        "bytes": 230684,
+        "host": "www.cambridgeinternational.org",
+        "registry": "paperBuiltin（考试局官方原件）"
+      },
+      "until": "2026-12-21"
+    },
+    {
+      "key": "0580_s24_ms_21",
+      "reason": "no-points-in-source",
+      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
+      "declaredTotal": 70,
+      "sumPartTotals": null,
+      "parts": null,
+      "matchedParts": null,
+      "problems": [
+        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
+      ],
+      "source": {
+        "url": "https://www.cambridgeinternational.org/Images/569920-june-2024-mark-scheme-paper-21.pdf",
+        "path": "papers/0580_s24_ms_21/ms.pdf",
+        "sha256": "53f9c7756a8baa38b8806febb46335e200cd3e6508a270a402425bb12abd9129",
+        "bytes": 271793,
+        "host": "www.cambridgeinternational.org",
+        "registry": "paperBuiltin（考试局官方原件）"
+      },
+      "until": "2026-12-21"
+    },
+    {
+      "key": "0580_s24_ms_31",
+      "reason": "no-points-in-source",
+      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
+      "declaredTotal": 104,
+      "sumPartTotals": null,
+      "parts": null,
+      "matchedParts": null,
+      "problems": [
+        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
+      ],
+      "source": {
+        "url": "https://www.cambridgeinternational.org/Images/569921-june-2024-mark-scheme-paper-31.pdf",
+        "path": "papers/0580_s24_ms_31/ms.pdf",
+        "sha256": "db27489b930599273c2ab7e2da25cc6963f2f052a73f5be04beb0ea006bd9f08",
+        "bytes": 238144,
+        "host": "www.cambridgeinternational.org",
+        "registry": "paperBuiltin（考试局官方原件）"
+      },
+      "until": "2026-12-21"
+    },
+    {
+      "key": "0580_s24_ms_41",
+      "reason": "no-points-in-source",
+      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
+      "declaredTotal": 130,
+      "sumPartTotals": null,
+      "parts": null,
+      "matchedParts": null,
+      "problems": [
+        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
+      ],
+      "source": {
+        "url": "https://www.cambridgeinternational.org/Images/671437-june-2024-mark-scheme-paper-41.pdf",
+        "path": "papers/0580_s24_ms_41/ms.pdf",
+        "sha256": "0b56d7f0b1b86f939e83fd6cd548e9ec6a6d6c6ed4adb74d7b943dc4765c69d3",
+        "bytes": 306412,
+        "host": "www.cambridgeinternational.org",
+        "registry": "paperBuiltin（考试局官方原件）"
+      },
+      "until": "2026-12-21"
+    },
+    {
+      "key": "0610_s24_ms_31",
+      "reason": "paper-total-mismatch",
+      "detail": "官方封面总分 80；小问总分合计 0；逐小问对得上 0/22",
+      "declaredTotal": 80,
+      "sumPartTotals": 0,
+      "parts": 22,
+      "matchedParts": 0,
+      "problems": [
+        "第 1(b) 小问：没读到官方印刷的总分",
+        "第 1(c) 小问：没读到官方印刷的总分",
+        "第 1(d) 小问：没读到官方印刷的总分",
+        "第 1(e) 小问：没读到官方印刷的总分",
+        "第 2(a) 小问：没读到官方印刷的总分"
+      ],
+      "source": {
+        "url": "https://www.cambridgeinternational.org/Images/520431-june-2024-mark-scheme-paper-31.pdf",
+        "path": "papers/0610_s24_ms_31/ms.pdf",
+        "sha256": "b09fd13e0df2cf73916edadaea1a127f2f956babdf6208c0c1f81411057f356e",
+        "bytes": 179528,
+        "host": "www.cambridgeinternational.org",
+        "registry": "paperBuiltin（考试局官方原件）"
+      },
+      "until": "2026-12-21"
+    },
+    {
+      "key": "0610_s24_ms_41",
+      "reason": "paper-total-mismatch",
+      "detail": "官方封面总分 80；小问总分合计 0；逐小问对得上 0/14",
+      "declaredTotal": 80,
+      "sumPartTotals": 0,
+      "parts": 14,
+      "matchedParts": 0,
+      "problems": [
+        "第 1(a) 小问：没读到官方印刷的总分",
+        "第 1(b) 小问：没读到官方印刷的总分",
+        "第 1(c) 小问：没读到官方印刷的总分",
+        "第 1(d) 小问：没读到官方印刷的总分",
+        "第 1(e) 小问：没读到官方印刷的总分"
+      ],
+      "source": {
+        "url": "https://www.cambridgeinternational.org/Images/649816-june-2024-mark-scheme-paper-41.pdf",
+        "path": "papers/0610_s24_ms_41/ms.pdf",
+        "sha256": "7c91a864ecb01a1ca3c90143090075980ff9c473aad8cfc0ad35a8fb0a552118",
+        "bytes": 221714,
+        "host": "www.cambridgeinternational.org",
+        "registry": "paperBuiltin（考试局官方原件）"
+      },
+      "until": "2026-12-21"
+    },
+    {
+      "key": "0610_s24_ms_51",
+      "reason": "paper-total-mismatch",
+      "detail": "官方封面总分 40；小问总分合计 0；逐小问对得上 0/1",
+      "declaredTotal": 40,
+      "sumPartTotals": 0,
+      "parts": 1,
+      "matchedParts": 0,
+      "problems": [
+        "第 2 小问：没读到官方印刷的总分",
+        "所有小问都没读到总分 ⇒ 版式切列可能失效"
+      ],
+      "source": {
+        "url": "https://www.cambridgeinternational.org/Images/649817-june-2024-mark-scheme-paper-51.pdf",
+        "path": "papers/0610_s24_ms_51/ms.pdf",
+        "sha256": "ed7c21df678f863ff535ecb623e12edc07515a7bb31b0ae9aa007d5383769420",
+        "bytes": 169624,
+        "host": "www.cambridgeinternational.org",
+        "registry": "paperBuiltin（考试局官方原件）"
+      },
+      "until": "2026-12-21"
+    },
+    {
+      "key": "0610_s24_ms_61",
+      "reason": "paper-total-mismatch",
+      "detail": "官方封面总分 40；小问总分合计 0；逐小问对得上 0/1",
+      "declaredTotal": 40,
+      "sumPartTotals": 0,
+      "parts": 1,
+      "matchedParts": 0,
+      "problems": [
+        "第 2 小问：没读到官方印刷的总分",
+        "所有小问都没读到总分 ⇒ 版式切列可能失效"
+      ],
+      "source": {
+        "url": "https://www.cambridgeinternational.org/Images/649818-june-2024-mark-scheme-paper-61.pdf",
+        "path": "papers/0610_s24_ms_61/ms.pdf",
+        "sha256": "26dfdc3b4a066d41ca2422dcfc38ec1c9672c52f372a7fa24e81ea637f078202",
+        "bytes": 170790,
+        "host": "www.cambridgeinternational.org",
+        "registry": "paperBuiltin（考试局官方原件）"
+      },
+      "until": "2026-12-21"
+    },
+    {
+      "key": "0620_s24_ms_31",
+      "reason": "no-points-in-source",
+      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
+      "declaredTotal": 80,
+      "sumPartTotals": null,
+      "parts": null,
+      "matchedParts": null,
+      "problems": [
+        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
+      ],
+      "source": {
+        "url": "https://www.cambridgeinternational.org/Images/520495-june-2024-mark-scheme-paper-31.pdf",
+        "path": "papers/0620_s24_ms_31/ms.pdf",
+        "sha256": "7ec4993733d6242b133ff36072a1443e941a8c2180b8aa4a273f2fdf7a531676",
+        "bytes": 182962,
+        "host": "www.cambridgeinternational.org",
+        "registry": "paperBuiltin（考试局官方原件）"
+      },
+      "until": "2026-12-21"
+    },
+    {
+      "key": "0620_s24_ms_41",
+      "reason": "no-points-in-source",
+      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
+      "declaredTotal": 80,
+      "sumPartTotals": null,
+      "parts": null,
+      "matchedParts": null,
+      "problems": [
+        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
+      ],
+      "source": {
+        "url": "https://www.cambridgeinternational.org/Images/671413-june-2024-mark-scheme-paper-41.pdf",
+        "path": "papers/0620_s24_ms_41/ms.pdf",
+        "sha256": "180a7633736b5061cb9469695b7561b757a38b908a9960cd2fadfb3f20c4687f",
+        "bytes": 196953,
+        "host": "www.cambridgeinternational.org",
+        "registry": "paperBuiltin（考试局官方原件）"
+      },
+      "until": "2026-12-21"
+    }
+  ]
+}

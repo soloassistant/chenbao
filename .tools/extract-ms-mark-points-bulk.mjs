@@ -1,0 +1,377 @@
+#!/usr/bin/env node
+/**
+ * extract-ms-mark-points-bulk.mjs —— 把**已自托管的 ms 原件**批量抽成「给分点」，让每一份卷都能自评。
+ *
+ * ## 为什么要有这个脚本（2026-12-16）
+ *
+ * 「全部内置」之后，站内有几千份 CAIE 卷（qp + ms）。但**能读 ≠ 能答**：
+ *   · `paperSubjectivePapers.json` 只有 22 份 CAIE 自评卷；
+ *   · `paperMarkSchemes.json` 只有 4 份多体系卷。
+ * ⇒ 剩下的卷「站内能打开 PDF，但点开没有可作答的自评」。
+ *
+ * 本脚本把「官方 ms 的给分点」批量抽出来：
+ *   · 逐份用 `.tools/lib/pdf_layout.py` 取文本层（词 + 坐标）；
+ *   · 用 `.tools/lib/ms-mark-points.mjs` 的 `extractMarkPoints()` 切
+ *     Question/Answer/Marks/Guidance 四列，抽出**每个小问的官方总分与给分点**；
+ *   · 与 ms 封面声明的 `Maximum Mark: N` **对账**：对不上 ⇒ 该份**不进可答题集合**
+ *     （口径与上一轮多体系一致：官方总分对不上就不许进自评链路）。
+ *
+ * ## 版式覆盖（实测）
+ *
+ *   · `Question|Answer|Marks|Guidance` 四列表（数学 9709/11、/12、/13、/21、/22 …）
+ *     ⇒ `extractMarkPoints` 直接能抽（实测抽样 5 份里 3 份成功）。
+ *   · 另一种版式（实测 9709/31、/33 2018：表头不是这四个词）
+ *     ⇒ 抽不出 ⇒ 如实记进缺口台账，**不猜、不用常识补全**。
+ *
+ * ## 三件套（长跑写文件的硬要求）
+ *
+ *   ① 单实例锁（锁文件记 pid）
+ *   ② 断点续跑（输出里已有的 key 直接跳过）
+ *   ③ 落盘带 runId + 每 N 条增量落盘
+ *
+ * ## 用法
+ *
+ *   node .tools/extract-ms-mark-points-bulk.mjs --out dist
+ *   node .tools/extract-ms-mark-points-bulk.mjs --out dist --limit 50
+ *   node .tools/extract-ms-mark-points-bulk.mjs --out dist --concurrency 8
+ */
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const argv = process.argv.slice(2);
+const arg = (name, fallback = null) => {
+  const i = argv.indexOf(`--${name}`);
+  if (i < 0) return fallback;
+  const v = argv[i + 1];
+  return v === undefined || v.startsWith('--') ? true : v;
+};
+
+/* 产物目录（--dist；也接受仓库里其它脚本惯用的 --out） */
+const DIST = path.resolve(ROOT, String(arg('dist', arg('out', 'dist'))));
+const OUT = path.resolve(ROOT, String(arg('out-file', 'src/data/paperBulkMarkPoints.json')));
+const GAPS = path.resolve(ROOT, String(arg('gaps-file', 'src/data/paperBulkMarkPointsGaps.json')));
+const LIMIT = Number(arg('limit', 0)) || 0;
+const CONCURRENCY = Math.max(1, Math.min(16, Number(arg('concurrency', 6)) || 6));
+const FLUSH_EVERY = Number(arg('flush-every', 25)) || 25;
+const PYTHON = process.env.PYTHON || 'python';
+
+const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, ''));
+/**
+ * 读一个**可能正被另一个进程写**的 JSON（批量抓取器每 50 条重写一次登记）。
+ * ⇒ 解析失败时重试几次；实在读不出来就当「本轮没有这一份」，不许崩。
+ */
+function readJsonStable(p, attempts = 5) {
+  for (let i = 0; i < attempts; i += 1) {
+    try {
+      return readJson(p);
+    } catch {
+      const until = Date.now() + 400;
+      while (Date.now() < until) {
+        /* 忙等 400ms：写方通常就在这几毫秒内写完 */
+      }
+    }
+  }
+  return null;
+}
+const { extractMarkPoints, summarizeParts } = await import(
+  pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-mark-points.mjs')).href
+);
+const { parseMsAnswerTable } = await import(
+  pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-answers.mjs')).href
+);
+
+/* ── 锁 ─────────────────────────────────────────────────────────────── */
+
+/* 锁放在**产物文件旁边**（不是文件里面 —— 那会把产物路径变成目录） */
+const LOCK = path.join(path.dirname(OUT), '.extract-ms-bulk.lock');
+function pidAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e && e.code === 'EPERM';
+  }
+}
+if (fs.existsSync(LOCK)) {
+  const raw = fs.readFileSync(LOCK, 'utf8');
+  const pid = Number((raw.match(/pid=(\d+)/) || [])[1]);
+  if (pid && pid !== process.pid && pidAlive(pid)) {
+    console.error(`✗ 已有另一个抽取进程在跑（pid=${pid}）⇒ 不重复跑。`);
+    process.exit(4);
+  }
+  console.log(`· 发现旧锁（pid=${pid}，进程已不在）⇒ 继续。`);
+}
+fs.mkdirSync(path.dirname(LOCK), { recursive: true });
+fs.writeFileSync(LOCK, `pid=${process.pid}\nstartedAt=${new Date().toISOString()}\n`, 'utf8');
+const releaseLock = () => {
+  try {
+    fs.unlinkSync(LOCK);
+  } catch {
+    /* 已经没了就算了 */
+  }
+};
+process.on('exit', releaseLock);
+
+/* ── 计划：所有已自托管的 ms 原件 ───────────────────────────────────── */
+
+const BULK_FILE = path.join(ROOT, 'src', 'data', 'paperBuiltinBulk.json');
+const BUILTIN_FILE = path.join(ROOT, 'src', 'data', 'paperBuiltin.json');
+
+/** 三份登记里的 ms 原件（官方原件 + 批量自托管 + 多体系原件）。 */
+function collectMs() {
+  const list = [];
+  const push = (it, registry) => {
+    if (!it || it.role !== 'ms') return;
+    const p = String(it.path || '');
+    if (!p) return;
+    list.push({
+      key: it.key,
+      role: 'ms',
+      url: it.url || it.sourceUrl || '',
+      path: p,
+      sha256: it.sha256 || '',
+      bytes: Number(it.bytes || 0),
+      sourceHost: it.sourceHost || '',
+      registry
+    });
+  };
+  if (fs.existsSync(BUILTIN_FILE)) {
+    const d = readJsonStable(BUILTIN_FILE);
+    for (const it of (d && d.items) || []) push(it, 'paperBuiltin（考试局官方原件）');
+  }
+  if (fs.existsSync(BULK_FILE)) {
+    const d = readJsonStable(BULK_FILE);
+    for (const it of (d && d.items) || []) push(it, 'paperBuiltinBulk（索引外链批量自托管）');
+  }
+  const MULTI_FILE = path.join(ROOT, 'src', 'data', 'paperBuiltinMulti.json');
+  if (fs.existsSync(MULTI_FILE)) {
+    const d = readJsonStable(MULTI_FILE);
+    for (const it of (d && d.items) || []) {
+      if (it.role !== 'ms') continue;
+      if (it.kind === 'image') continue; /* 图片型没有单一文件 */
+      push({ ...it, url: it.sourceUrl, path: it.path }, 'paperBuiltinMulti（多体系原件）');
+    }
+  }
+  return list;
+}
+
+const all = collectMs();
+const seenKeys = new Set();
+const unique = [];
+for (const it of all) {
+  if (seenKeys.has(it.key)) continue;
+  seenKeys.add(it.key);
+  unique.push(it);
+}
+
+let out = { version: 1, generatedAt: null, note: '', runId: null, papers: [] };
+if (fs.existsSync(OUT)) out = readJson(OUT);
+/**
+ * `--retry-failed`：把**之前抽不出来的**再抽一遍。
+ * 解析器改进后必须能重跑失败项（否则失败就是终局 ⇒ 版式永远补不上）。
+ */
+const RETRY_FAILED = !!arg('retry-failed');
+const done = new Map((out.papers || []).map((p) => [p.key, p]));
+if (RETRY_FAILED) {
+  for (const [k, v] of [...done.entries()]) if (!v.ok) done.delete(k);
+}
+
+const todo = unique.filter((it) => !done.has(it.key));
+const target = LIMIT > 0 ? todo.slice(0, LIMIT) : todo;
+console.log(
+  `· 已自托管的 ms 原件 ${unique.length} 份；已抽取 ${done.size} 份；本次待抽 ${target.length} 份（并发 ${CONCURRENCY}）`
+);
+
+const runId = new Date().toISOString().replace(/[:.]/g, '-');
+out.runId = runId;
+
+/* ── 抽取 ───────────────────────────────────────────────────────────── */
+
+/** ms 封面声明的总分（`Maximum Mark: 75`）。 */
+function declaredTotalOf(lines) {
+  for (const raw of lines) {
+    const m = /Maximum\s+Mark\s*[:：]\s*(\d{1,3})/i.exec(String(raw || ''));
+    if (m) return Number(m[1]);
+  }
+  return null;
+}
+
+function layoutOf(pdf) {
+  const tmp = path.join(os.tmpdir(), `pdf-layout-${crypto.randomBytes(6).toString('hex')}.json`);
+  try {
+    execFileSync(PYTHON, [path.join(ROOT, '.tools/lib/pdf_layout.py'), pdf, tmp], {
+      stdio: ['ignore', 'ignore', 'ignore']
+    });
+    return readJson(tmp);
+  } finally {
+    fs.rmSync(tmp, { force: true });
+  }
+}
+
+function extractOne(it) {
+  const abs = path.join(DIST, it.path.replace(/\//g, path.sep));
+  const source = { url: it.url, path: it.path, sha256: it.sha256, bytes: it.bytes, host: it.sourceHost, registry: it.registry };
+  if (!fs.existsSync(abs)) {
+    return { key: it.key, ok: false, reason: 'not-on-disk', detail: `本机没有 ${it.path}（还没抓或已清）`, source };
+  }
+  let layout;
+  try {
+    layout = layoutOf(abs);
+  } catch (e) {
+    return { key: it.key, ok: false, reason: 'pdf-parse-failed', detail: String((e && e.message) || e).slice(0, 200), source };
+  }
+  const lines = layout.pages.flatMap((pg) => pg.lines || []);
+  const declared = declaredTotalOf(lines.map((l) => l.text || ''));
+
+  /* ── 版式 A：Question | Answer | Marks | Guidance（给分点） ── */
+  const mp = extractMarkPoints(lines);
+  if (mp.parts.length) {
+    const summary = summarizeParts(mp.parts);
+    const withTotal = summary.filter((p) => p.totalMark !== null);
+    const matched = summary.filter((p) => p.match).length;
+    const sumTotals = withTotal.reduce((a, p) => a + Number(p.totalMark || 0), 0);
+    const totalMatch = declared !== null && sumTotals === declared;
+    const ok = totalMatch && withTotal.length === mp.parts.length && matched === mp.parts.length;
+    return {
+      key: it.key,
+      ok,
+      mode: 'mark-points',
+      reason: ok ? '' : totalMatch ? 'part-total-mismatch' : 'paper-total-mismatch',
+      detail: ok
+        ? ''
+        : `官方封面总分 ${declared ?? '未能核实'}；小问总分合计 ${sumTotals}；逐小问对得上 ${matched}/${mp.parts.length}`,
+      declaredTotal: declared,
+      sumPartTotals: sumTotals,
+      parts: summary.length,
+      matchedParts: matched,
+      problems: mp.problems.slice(0, 10),
+      extractedAt: new Date().toISOString(),
+      runId,
+      source
+    };
+  }
+
+  /* ── 版式 B：Question | Answer | Marks（客观题答案表） ── */
+  const at = parseMsAnswerTable(lines.map((l) => l.text || ''));
+  if (at.answers.length) {
+    const sumMarks = at.answers.reduce((a, x) => a + Number(x.marks || 0), 0);
+    const totalMatch = declared !== null && sumMarks === declared;
+    const ok = totalMatch;
+    return {
+      key: it.key,
+      ok,
+      mode: 'answer-table',
+      reason: ok ? '' : 'paper-total-mismatch',
+      detail: ok ? '' : `官方封面总分 ${declared ?? '未能核实'}；答案表分值合计 ${sumMarks}`,
+      declaredTotal: declared,
+      sumPartTotals: sumMarks,
+      answerCount: at.answers.length,
+      answers: at.answers,
+      problems: at.rejected.slice(0, 10).map((r) => `${r.reason}：${String(r.line).slice(0, 60)}`),
+      extractedAt: new Date().toISOString(),
+      runId,
+      source
+    };
+  }
+
+  /* ── 两个版式都不认 ⇒ 如实记缺口 ── */
+  return {
+    key: it.key,
+    ok: false,
+    mode: 'none',
+    reason: 'no-points-in-source',
+    detail: mp.problems[0] || 'ms 里没抽到任何给分点或答案表',
+    declaredTotal: declared,
+    problems: mp.problems.slice(0, 5),
+    extractedAt: new Date().toISOString(),
+    runId,
+    source
+  };
+}
+
+function writeOut() {
+  out.generatedAt = new Date().toISOString();
+  out.note =
+    '已自托管 ms 原件的**官方给分点**（批量抽取）。每份都过两道官方对账：' +
+    '① ms 封面声明的 Maximum Mark == 各小问官方总分之和；② 每个小问的给分码分值合计 == 该小问官方总分。' +
+    '任一不过 ⇒ 该份**不进可答题集合**，只在缺口台账里如实登记。';
+  const papers = [...done.values()].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  out.papers = papers;
+  const okCount = papers.filter((p) => p.ok).length;
+  out.counts = {
+    total: papers.length,
+    answerable: okCount,
+    failed: papers.length - okCount,
+    byReason: papers.filter((p) => !p.ok).reduce((acc, p) => {
+      acc[p.reason] = (acc[p.reason] || 0) + 1;
+      return acc;
+    }, {})
+  };
+  fs.mkdirSync(path.dirname(OUT), { recursive: true });
+  fs.writeFileSync(OUT, JSON.stringify(out, null, 2) + '\n', 'utf8');
+
+  const gaps = papers
+    .filter((p) => !p.ok)
+    .map((p) => ({
+      key: p.key,
+      reason: p.reason,
+      detail: p.detail,
+      declaredTotal: p.declaredTotal ?? null,
+      sumPartTotals: p.sumPartTotals ?? null,
+      parts: p.parts ?? null,
+      matchedParts: p.matchedParts ?? null,
+      problems: (p.problems || []).slice(0, 5),
+      source: p.source || null,
+      until: '2026-12-21'
+    }));
+  fs.writeFileSync(
+    GAPS,
+    JSON.stringify(
+      {
+        version: 1,
+        generatedAt: new Date().toISOString(),
+        note:
+          '批量 ms 抽取的**缺口台账**：抽不出给分点 / 官方总分对不上的份数，逐条写明原因。' +
+          '「未能核实」与「确定做不到」分开：版式不认识记 no-points-in-source（待取证），' +
+          '总分对不上记 paper-total-mismatch / part-total-mismatch（口径待确认）。',
+        counts: { gaps: gaps.length },
+        gaps
+      },
+      null,
+      2
+    ) + '\n',
+    'utf8'
+  );
+}
+
+/* 并发跑一批 */
+let ok = 0;
+let failed = 0;
+for (let i = 0; i < target.length; i += CONCURRENCY) {
+  const chunk = target.slice(i, i + CONCURRENCY);
+  const results = await Promise.all(chunk.map((it) => extractOne(it)));
+  for (const r of results) {
+    done.set(r.key, r);
+    if (r.ok) ok += 1;
+    else failed += 1;
+  }
+  if (done.size % FLUSH_EVERY < CONCURRENCY || i + CONCURRENCY >= target.length) {
+    writeOut();
+    console.log(
+      `· 已抽 ${done.size}/${unique.length}（本轮成功 ${ok} / 失败 ${failed}）｜可答题 ${Object.values(done).filter((p) => p.ok).length}`
+    );
+  }
+}
+
+writeOut();
+releaseLock();
+const finalOk = Object.values(done).filter((p) => p.ok).length;
+console.log(
+  `✔ 抽取结束：登记 ${done.size} 份｜可答题 ${finalOk}｜不可答 ${done.size - finalOk}｜写入 ${path.relative(ROOT, OUT)}`
+);
+process.exit(failed ? 1 : 0);

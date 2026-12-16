@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "generatedAt": "2026-12-14T15:19:08.697Z",
+  "generatedAt": "2026-12-16T10:13:33.302Z",
   "note": "外链自托管台账（本文件由 .tools/make-paper-gap-registry.mjs 生成，勿手改）。口径：索引里的每一条站外真题链接，必须是「已内置」或「已登记缺口」；两者都没有就是缺陷，由 .tools/verify-paper-selfhost.mjs 判红。",
   "policy": {
     "reviewUntil": "2026-12-21",
@@ -25,10 +25,9 @@
     "gapRules": 9,
     "byReason": {
       "fetch-failed": 1746,
-      "volume-over-budget": 537,
+      "volume-over-budget": 8230,
       "same-url-as-qp": 42,
-      "no-source-url": 92,
-      "license-forbids-rehosting": 7693
+      "no-source-url": 92
     },
     "byBoard": {
       "edexcel": {
@@ -3360,8 +3359,8 @@
       "board": "cie",
       "host": "pastpapers.papacambridge.com",
       "roles": [],
-      "reason": "license-forbids-rehosting",
-      "detail": "该 host 在索引里有 7799 个唯一 URL，站内已内置 106 个；余 7693 个本轮未内置 ⇒ 源站明文禁止再托管：副本内含「Re-uploading, mirroring or re-hosting this file on any other website or domain is unauthorised and traceable.」且每页带 Trace ID（2026-12-08 实测）⇒ **禁止再托管**，只作双源核验用的取数来源。",
+      "reason": "volume-over-budget",
+      "detail": "该 host 在索引里有 7799 个唯一 URL，站内已内置 106 个；余 7693 个本轮未内置 ⇒ 按已内置样本均值 874 KB/份 估算，全量内置需约 6566 MB，超出静态发布预算（当前发布目录约 201 MB）",
       "until": "2026-12-21"
     }
   ],

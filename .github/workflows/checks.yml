@@ -610,6 +610,18 @@ jobs:
         # 外链自托管台账：索引里每条站外真题链接必须「已内置」或「已登记缺口」，
         # 既没副本也没登记 ⇒ 判红；已内置却登记成缺口 ⇒ 判红（台账腐烂）。
         run: npm run verify:paper-selfhost
+      - name: 真题索引外链批量自托管（papacambridge 授权范围 / 实测 sha256 / 断点续跑）
+        # 2026-12-16 起按产品授权，索引里的 CAIE 外链（papacambridge）**全部**自托管到站内。
+        # 本步骤**要外网**：逐份下载、校验 `%PDF-` 文件头、**实测** sha256 与字节数。
+        # 体量约 2.7 GB / 7600 份 ⇒ 本 job 会明显变长（源站按**文件数**限速，不是按带宽）。
+        # `--allow-partial`：个别份抓不到时抓取步骤不自己红 —— fail-closed 由下面的
+        # `verify:paper-bulk-builtin --dist dist` 承担（登记了却没落盘 ⇒ 判红）。
+        run: npm run fetch:paper-builtin-bulk -- --allow-partial
+        # 批量自托管登记（2026-12-16 起 papacambridge 授权纳入）：
+        # 守「登记的每一份都真在站内、客户端寻址得到、源站在许可白名单内」。
+        # 零网络（登记层断言 + 抓取器 fail-closed 契约）⇒ 可直接进 CI 静态段。
+        # ⚠ 盘上实体那一半要 --dist dist（副本要真在产物里）⇒ 跑在 fetch 步骤之后。
+        run: npm run verify:paper-bulk-builtin -- --dist dist
         # 评分标准按格式分治解析（Edexcel 三列 / AQA 四列 / AP Point N）：
         # 用真实 ms 的几何夹具直接调共享纯函数，断言格式判定、给分点分值、Guidance 不计分。
         run: npm run verify:paper-mark-schemes

@@ -177,9 +177,17 @@ section('C. 真实数据（登记 / 映射表 / 落盘副本）');
     allowedHosts.length > 0, `许可：${allowedHosts.join(',') || '（无）'}`);
 
   const blocked = Object.keys(policy).filter((h) => policy[h]?.allowed === false);
-  ok('C2 禁止再托管的源站必须显式标成 allowed:false（papacambridge 实测有禁止声明）',
-    blocked.includes('pastpapers.papacambridge.com'),
-    `禁止清单：${blocked.join(',') || '（无）'}`);
+  /* ★ 2026-12-16 起口径变了：能不能托管**不再由源站声明决定**，
+   * 而由产品授权决定 ⇒ 「许可」这件事必须**写进数据**（授权依据 + 生效日期），
+   * 门禁查的是「每个许可的 host 都有授权依据」，而不是「papacambridge 必须被禁」。 */
+  const allowedHosts = Object.keys(policy).filter((h) => policy[h]?.allowed === true);
+  const noBasis = allowedHosts.filter((h) => {
+    const r = String(policy[h]?.reason || '');
+    return !/授权/.test(r) || !/\d{4}-\d{2}-\d{2}/.test(r);
+  });
+  ok('C2 每个许可自托管的源站都必须有授权依据（reason 里写明「授权」+ 生效日期）',
+    noBasis.length === 0,
+    `缺依据：${noBasis.join(',') || '（无）'}｜禁止清单：${blocked.join(',') || '（无）'}`);
 
   /* 有许可的配对 ⇒ 站内必须有一份**本地副本**能落到这份卷上。
    *

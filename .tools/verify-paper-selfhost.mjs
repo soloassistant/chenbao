@@ -276,13 +276,24 @@ if (!fs.existsSync(LEDGER_FILE)) {
   const hostWithoutRule = [...hosts].filter((h) => !ruleHosts.has(h));
   check('B14 索引里的每个 host 都有整 host 规则', hostWithoutRule.length === 0, `缺 ${hostWithoutRule.length} 个：${hostWithoutRule.slice(0, 4).join(',')}`);
 
-  /* B15 缺口原因必须按证据挑对：许可禁止的源站不许写成「体量超预算」 */
+  /* B15 缺口原因必须按证据挑对，且**台账与自托管 policy 双向一致**：
+   *   · policy.allowed === false 的 host ⇒ 原因必须是 license-forbids-rehosting；
+   *   · policy.allowed === true  的 host ⇒ 原因**不能**是 license-forbids-rehosting
+   *     （已授权却还写成「许可禁止」= 台账没跟上口径 ⇒ 那批缺口被静默吞掉）。
+   * 2026-12-16 起 papacambridge 已由产品负责人授权 ⇒ 后半句才是有效的那一半。 */
   const pairsFile = readJson(path.join(ROOT, 'src', 'data', 'paperSourcePairs.json'));
   const policy = pairsFile.selfHostPolicy || {};
   const wrongLicense = (ledger.rules || []).filter(
     (r) => policy[r.host] && policy[r.host].allowed === false && r.reason !== 'license-forbids-rehosting'
   );
-  check('B15 许可禁止再托管的源站，原因必须是 license-forbids-rehosting', wrongLicense.length === 0, `写错 ${wrongLicense.length} 条`);
+  const staleLicense = (ledger.rules || []).filter(
+    (r) => policy[r.host] && policy[r.host].allowed === true && r.reason === 'license-forbids-rehosting'
+  );
+  check(
+    'B15 台账原因与自托管 policy 双向一致（许可禁止 ⇔ 原因 license-forbids-rehosting）',
+    wrongLicense.length === 0 && staleLicense.length === 0,
+    `写错 ${wrongLicense.length} 条 / 过期 ${staleLicense.length} 条`
+  );
 
   /* B12 副本实体在盘上（--dist 时）；缺 dist ⇒ SKIP */
   const distPapers = path.join(DIST, 'papers');

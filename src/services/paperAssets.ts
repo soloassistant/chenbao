@@ -26,6 +26,7 @@
  */
 import assetMap from '@/data/paperAssetMap.json';
 import builtinRegistry from '@/data/paperBuiltin.json';
+import bulkRegistry from '@/data/paperBuiltinBulk.json';
 import { findMultiPaperAsset, multiPaperFileName } from '@/services/paperMultiAssets';
 
 export interface PaperAsset {
@@ -58,6 +59,16 @@ interface BuiltinItem {
 
 const BUILTIN = (builtinRegistry as { items?: BuiltinItem[] }).items || [];
 const BUILTIN_BY_KEY = new Map(BUILTIN.map((it) => [it.key, it]));
+
+/**
+ * **索引外链批量自托管**登记（`paperBuiltinBulk.json`）。
+ *
+ * 2026-12-16 起按产品授权，把真题索引里的 CAIE 外链（papacambridge）批量自托管：
+ * 抓取器实测 sha256/字节数并写盘 ⇒ 这里只按 **key** 命中（key 与 `parseBuiltinKey()`
+ * 同一形态 ⇒ 索引直链能被寻址到本站副本）。
+ */
+const BULK = (bulkRegistry as { items?: BuiltinItem[] }).items || [];
+const BULK_BY_KEY = new Map(BULK.map((it) => [it.key, it]));
 
 /** 本站静态托管的绝对地址前缀（小程序端 `downloadFile` 必须给绝对地址）。 */
 export const PAPER_ASSET_ORIGIN = 'https://soloassistant.github.io/chenbao';
@@ -130,10 +141,11 @@ export function findPaperAsset(url: string): PaperAsset | null {
   if (!url) return null;
   const hit = BY_URL[url];
   if (hit) return hit;
-  /* 站内真题副本登记（官方原件）：按 key 命中 */
+  /* 站内真题副本登记：按 key 命中
+   * （① 考试局官方原件 `paperBuiltin.json`；② 索引外链批量自托管 `paperBuiltinBulk.json`） */
   const key = parseBuiltinKey(url);
   if (key) {
-    const item = BUILTIN_BY_KEY.get(key);
+    const item = BUILTIN_BY_KEY.get(key) || BULK_BY_KEY.get(key);
     if (item) {
       return {
         key: item.key,

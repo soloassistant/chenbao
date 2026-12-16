@@ -95,10 +95,10 @@ export default [
     cmd: 'node .tools/verify-paper-assets.mjs'
   },
   {
-    label: '数据：把「明文禁止再托管」的 papacambridge 放进白名单 ⇒ C2 必须红',
+    label: '数据：把白名单里的「授权依据」抹掉 ⇒ C2 必须红（许可必须有依据可查）',
     file: 'src/data/paperSourcePairs.json',
-    from: '    "pastpapers.papacambridge.com": {\n      "allowed": false,',
-    to: '    "pastpapers.papacambridge.com": {\n      "allowed": true,',
+    from: '2026-12-16 产品负责人授权：CAIE 外链',
+    to: '2026-12-16 CAIE 外链',
     cmd: 'node .tools/verify-paper-assets.mjs'
   },
   {

@@ -95,10 +95,10 @@ export default [
     cmd: 'node .tools/verify-paper-selfhost.mjs'
   },
   {
-    label: '许可禁止再托管的源站被写成「体量超预算」（把合规问题伪装成资源问题）⇒ B15 必须红',
-    file: 'src/data/paperExternalGap.json',
-    from: '"reason": "license-forbids-rehosting",',
-    to: '"reason": "volume-over-budget",',
+    label: '数据：把已授权的 papacambridge 改回「禁止再托管」⇒ 台账与 policy 不一致 ⇒ B15 必须红',
+    file: 'src/data/paperSourcePairs.json',
+    from: '    "pastpapers.papacambridge.com": {\n      "allowed": true,',
+    to: '    "pastpapers.papacambridge.com": {\n      "allowed": false,',
     cmd: 'node .tools/verify-paper-selfhost.mjs'
   }
 ];

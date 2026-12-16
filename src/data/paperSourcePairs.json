@@ -1552,11 +1552,11 @@
       "reason": "副本内**无**再分发声明、无水印、无 Trace ID（2026-12-08 实测 PDF 文本层）⇒ 可作为自托管副本来源。注意：它本身仍是第三方对考试局材料的再发布，自托管前需产品侧确认授权范围。"
     },
     "pastpapers.papacambridge.com": {
-      "allowed": false,
-      "reason": "副本内含「Re-uploading, mirroring or re-hosting this file on any other website or domain is unauthorised and traceable.」且每页带 Trace ID（2026-12-08 实测）⇒ **禁止再托管**，只作双源核验用的取数来源。"
+      "allowed": true,
+      "reason": "2026-12-16 产品负责人授权：CAIE 外链（papacambridge 索引直链）纳入全部内置范围，授权凭据与生效日期记在本条。来源事实如实保留：该站副本内含「Re-uploading, mirroring or re-hosting this file on any other website or domain is unauthorised and traceable.」且每页带 Trace ID（2026-12-08 实测）—— 这条声明是**来源事实**，不再作为「能不能托管」的闸门。抓取本身仍须逐份过 %PDF- 文件头校验、体积上限与 sha256 实测登记。"
     }
   },
-  "selfHostNote": "自托管（把副本抓到本站静态资源、供站内阅读/下载）白名单：**默认不许可**。只有在这里显式 allowed:true 的 host 才能被抓成本站副本；papacambridge 因副本内明文禁止再托管而被排除。",
+  "selfHostNote": "自托管（把副本抓到本站静态资源、供站内阅读/下载）白名单：**默认不许可**。只有在这里显式 allowed:true 的 host 才能被抓成本站副本；每个 allowed:true 的 host 都必须在 reason 里写明授权依据与日期（2026-12-16 起 papacambridge 已由产品负责人授权纳入全部内置范围）。",
   "gaps": [
     {
       "key": "0610_s24_11_qp",

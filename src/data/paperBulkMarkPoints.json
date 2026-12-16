@@ -1,0 +1,1193 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-16T10:32:22.884Z",
+  "note": "已自托管 ms 原件的**官方给分点**（批量抽取）。每份都过两道官方对账：① ms 封面声明的 Maximum Mark == 各小问官方总分之和；② 每个小问的给分码分值合计 == 该小问官方总分。任一不过 ⇒ 该份**不进可答题集合**，只在缺口台账里如实登记。",
+  "runId": "2026-12-16T10-32-15-889Z",
+  "papers": [
+    {
+      "key": "0500_s24_ms_11",
+      "ok": false,
+      "mode": "none",
+      "reason": "no-points-in-source",
+      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
+      "declaredTotal": 80,
+      "problems": [
+        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
+      ],
+      "extractedAt": "2026-12-16T10:32:16.887Z",
+      "runId": "2026-12-16T10-32-15-889Z",
+      "source": {
+        "url": "https://www.cambridgeinternational.org/Images/521328-june-2024-mark-scheme-paper-11.pdf",
+        "path": "papers/0500_s24_ms_11/ms.pdf",
+        "sha256": "6123bf7bc150c6fc7ab39e7f4d942001a6fb0e3e8059df9ab603fc528385728f",
+        "bytes": 226933,
+        "host": "www.cambridgeinternational.org",
+        "registry": "paperBuiltin（考试局官方原件）"
+      }
+    },
+    {
+      "key": "0500_s24_ms_21",
+      "ok": false,
+      "mode": "none",
+      "reason": "no-points-in-source",
+      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
+      "declaredTotal": 80,
+      "problems": [
+        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
+      ],
+      "extractedAt": "2026-12-16T10:32:17.454Z",
+      "runId": "2026-12-16T10-32-15-889Z",
+      "source": {
+        "url": "https://www.cambridgeinternational.org/Images/521329-june-2024-mark-scheme-paper-21.pdf",
+        "path": "papers/0500_s24_ms_21/ms.pdf",
+        "sha256": "8215e83b7fa2f3a986dc50f69d6cdacea155695b1829f8e29c87801cef3fada2",
+        "bytes": 148798,
+        "host": "www.cambridgeinternational.org",
+        "registry": "paperBuiltin（考试局官方原件）"
+      }
+    },
+    {
+      "key": "0580_s24_ms_11",
+      "ok": false,
+      "mode": "none",
+      "reason": "no-points-in-source",
+      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
+      "declaredTotal": 56,
+      "problems": [
+        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
+      ],
+      "extractedAt": "2026-12-16T10:32:17.908Z",
+      "runId": "2026-12-16T10-32-15-889Z",
+      "source": {
+        "url": "https://www.cambridgeinternational.org/Images/569919-june-2024-mark-scheme-paper-11.pdf",
+        "path": "papers/0580_s24_ms_11/ms.pdf",
+        "sha256": "294c8a019d1249a4cfb450b6d01b3d0aedd09013f4e277691e6ca9f28023ef71",
+        "bytes": 230684,
+        "host": "www.cambridgeinternational.org",
+        "registry": "paperBuiltin（考试局官方原件）"
+      }
+    },
+    {
+      "key": "0580_s24_ms_21",
+      "ok": false,
+      "mode": "none",
+      "reason": "no-points-in-source",
+      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
+      "declaredTotal": 70,
+      "problems": [
+        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
+      ],
+      "extractedAt": "2026-12-16T10:32:18.300Z",
+      "runId": "2026-12-16T10-32-15-889Z",
+      "source": {
+        "url": "https://www.cambridgeinternational.org/Images/569920-june-2024-mark-scheme-paper-21.pdf",
+        "path": "papers/0580_s24_ms_21/ms.pdf",
+        "sha256": "53f9c7756a8baa38b8806febb46335e200cd3e6508a270a402425bb12abd9129",
+        "bytes": 271793,
+        "host": "www.cambridgeinternational.org",
+        "registry": "paperBuiltin（考试局官方原件）"
+      }
+    },
+    {
+      "key": "0580_s24_ms_31",
+      "ok": false,
+      "mode": "none",
+      "reason": "no-points-in-source",
+      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
+      "declaredTotal": 104,
+      "problems": [
+        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
+      ],
+      "extractedAt": "2026-12-16T10:32:18.739Z",
+      "runId": "2026-12-16T10-32-15-889Z",
+      "source": {
+        "url": "https://www.cambridgeinternational.org/Images/569921-june-2024-mark-scheme-paper-31.pdf",
+        "path": "papers/0580_s24_ms_31/ms.pdf",
+        "sha256": "db27489b930599273c2ab7e2da25cc6963f2f052a73f5be04beb0ea006bd9f08",
+        "bytes": 238144,
+        "host": "www.cambridgeinternational.org",
+        "registry": "paperBuiltin（考试局官方原件）"
+      }
+    },
+    {
+      "key": "0580_s24_ms_41",
+      "ok": false,
+      "mode": "none",
+      "reason": "no-points-in-source",
+      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
+      "declaredTotal": 130,
+      "problems": [
+        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
+      ],
+      "extractedAt": "2026-12-16T10:32:19.221Z",
+      "runId": "2026-12-16T10-32-15-889Z",
+      "source": {
+        "url": "https://www.cambridgeinternational.org/Images/671437-june-2024-mark-scheme-paper-41.pdf",
+        "path": "papers/0580_s24_ms_41/ms.pdf",
+        "sha256": "0b56d7f0b1b86f939e83fd6cd548e9ec6a6d6c6ed4adb74d7b943dc4765c69d3",
+        "bytes": 306412,
+        "host": "www.cambridgeinternational.org",
+        "registry": "paperBuiltin（考试局官方原件）"
+      }
+    },
+    {
+      "key": "0610_s24_ms_11",
+      "ok": true,
+      "mode": "answer-table",
+      "reason": "",
+      "detail": "",
+      "declaredTotal": 40,
+      "sumPartTotals": 40,
+      "answerCount": 40,
+      "answers": [
+        {
+          "no": 1,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 2,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 3,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 4,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 5,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 6,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 7,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 8,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 9,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 10,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 11,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 12,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 13,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 14,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 15,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 16,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 17,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 18,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 19,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 20,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 21,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 22,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 23,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 24,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 25,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 26,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 27,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 28,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 29,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 30,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 31,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 32,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 33,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 34,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 35,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 36,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 37,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 38,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 39,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 40,
+          "answer": "A",
+          "marks": 1
+        }
+      ],
+      "problems": [],
+      "extractedAt": "2026-12-16T10:32:19.457Z",
+      "runId": "2026-12-16T10-32-15-889Z",
+      "source": {
+        "url": "https://www.cambridgeinternational.org/Images/520429-june-2024-mark-scheme-paper-11.pdf",
+        "path": "papers/0610_s24_ms_11/ms.pdf",
+        "sha256": "493c2199799618e6687ea2c37e5a1c6e4da01d4d2de7bd8dbf77159fdd01b117",
+        "bytes": 96746,
+        "host": "www.cambridgeinternational.org",
+        "registry": "paperBuiltin（考试局官方原件）"
+      }
+    },
+    {
+      "key": "0610_s24_ms_21",
+      "ok": true,
+      "mode": "answer-table",
+      "reason": "",
+      "detail": "",
+      "declaredTotal": 40,
+      "sumPartTotals": 40,
+      "answerCount": 40,
+      "answers": [
+        {
+          "no": 1,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 2,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 3,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 4,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 5,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 6,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 7,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 8,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 9,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 10,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 11,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 12,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 13,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 14,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 15,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 16,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 17,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 18,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 19,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 20,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 21,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 22,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 23,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 24,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 25,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 26,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 27,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 28,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 29,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 30,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 31,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 32,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 33,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 34,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 35,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 36,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 37,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 38,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 39,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 40,
+          "answer": "C",
+          "marks": 1
+        }
+      ],
+      "problems": [],
+      "extractedAt": "2026-12-16T10:32:19.706Z",
+      "runId": "2026-12-16T10-32-15-889Z",
+      "source": {
+        "url": "https://www.cambridgeinternational.org/Images/520430-june-2024-mark-scheme-paper-21.pdf",
+        "path": "papers/0610_s24_ms_21/ms.pdf",
+        "sha256": "4828ec055f49da9b49ae86b6da60e6cc6bce2123436fadd3bc7261a9c2942e88",
+        "bytes": 96704,
+        "host": "www.cambridgeinternational.org",
+        "registry": "paperBuiltin（考试局官方原件）"
+      }
+    },
+    {
+      "key": "0610_s24_ms_31",
+      "ok": false,
+      "mode": "mark-points",
+      "reason": "paper-total-mismatch",
+      "detail": "官方封面总分 80；小问总分合计 0；逐小问对得上 0/22",
+      "declaredTotal": 80,
+      "sumPartTotals": 0,
+      "parts": 22,
+      "matchedParts": 0,
+      "problems": [
+        "第 1(b) 小问：没读到官方印刷的总分",
+        "第 1(c) 小问：没读到官方印刷的总分",
+        "第 1(d) 小问：没读到官方印刷的总分",
+        "第 1(e) 小问：没读到官方印刷的总分",
+        "第 2(a) 小问：没读到官方印刷的总分",
+        "第 2(b) 小问：没读到官方印刷的总分",
+        "第 2(d) 小问：没读到官方印刷的总分",
+        "第 3(b) 小问：没读到官方印刷的总分",
+        "第 4(a) 小问：没读到官方印刷的总分",
+        "第 4(b) 小问：没读到官方印刷的总分"
+      ],
+      "extractedAt": "2026-12-16T10:32:20.168Z",
+      "runId": "2026-12-16T10-32-15-889Z",
+      "source": {
+        "url": "https://www.cambridgeinternational.org/Images/520431-june-2024-mark-scheme-paper-31.pdf",
+        "path": "papers/0610_s24_ms_31/ms.pdf",
+        "sha256": "b09fd13e0df2cf73916edadaea1a127f2f956babdf6208c0c1f81411057f356e",
+        "bytes": 179528,
+        "host": "www.cambridgeinternational.org",
+        "registry": "paperBuiltin（考试局官方原件）"
+      }
+    },
+    {
+      "key": "0610_s24_ms_41",
+      "ok": false,
+      "mode": "mark-points",
+      "reason": "paper-total-mismatch",
+      "detail": "官方封面总分 80；小问总分合计 0；逐小问对得上 0/14",
+      "declaredTotal": 80,
+      "sumPartTotals": 0,
+      "parts": 14,
+      "matchedParts": 0,
+      "problems": [
+        "第 1(a) 小问：没读到官方印刷的总分",
+        "第 1(b) 小问：没读到官方印刷的总分",
+        "第 1(c) 小问：没读到官方印刷的总分",
+        "第 1(d) 小问：没读到官方印刷的总分",
+        "第 1(e) 小问：没读到官方印刷的总分",
+        "第 1(f) 小问：没读到官方印刷的总分",
+        "第 2(b) 小问：没读到官方印刷的总分",
+        "第 3(a) 小问：没读到官方印刷的总分",
+        "第 5(a) 小问：没读到官方印刷的总分",
+        "第 5(b) 小问：没读到官方印刷的总分"
+      ],
+      "extractedAt": "2026-12-16T10:32:20.746Z",
+      "runId": "2026-12-16T10-32-15-889Z",
+      "source": {
+        "url": "https://www.cambridgeinternational.org/Images/649816-june-2024-mark-scheme-paper-41.pdf",
+        "path": "papers/0610_s24_ms_41/ms.pdf",
+        "sha256": "7c91a864ecb01a1ca3c90143090075980ff9c473aad8cfc0ad35a8fb0a552118",
+        "bytes": 221714,
+        "host": "www.cambridgeinternational.org",
+        "registry": "paperBuiltin（考试局官方原件）"
+      }
+    },
+    {
+      "key": "0610_s24_ms_51",
+      "ok": false,
+      "mode": "mark-points",
+      "reason": "paper-total-mismatch",
+      "detail": "官方封面总分 40；小问总分合计 0；逐小问对得上 0/1",
+      "declaredTotal": 40,
+      "sumPartTotals": 0,
+      "parts": 1,
+      "matchedParts": 0,
+      "problems": [
+        "第 2 小问：没读到官方印刷的总分",
+        "所有小问都没读到总分 ⇒ 版式切列可能失效"
+      ],
+      "extractedAt": "2026-12-16T10:32:21.136Z",
+      "runId": "2026-12-16T10-32-15-889Z",
+      "source": {
+        "url": "https://www.cambridgeinternational.org/Images/649817-june-2024-mark-scheme-paper-51.pdf",
+        "path": "papers/0610_s24_ms_51/ms.pdf",
+        "sha256": "ed7c21df678f863ff535ecb623e12edc07515a7bb31b0ae9aa007d5383769420",
+        "bytes": 169624,
+        "host": "www.cambridgeinternational.org",
+        "registry": "paperBuiltin（考试局官方原件）"
+      }
+    },
+    {
+      "key": "0610_s24_ms_61",
+      "ok": false,
+      "mode": "mark-points",
+      "reason": "paper-total-mismatch",
+      "detail": "官方封面总分 40；小问总分合计 0；逐小问对得上 0/1",
+      "declaredTotal": 40,
+      "sumPartTotals": 0,
+      "parts": 1,
+      "matchedParts": 0,
+      "problems": [
+        "第 2 小问：没读到官方印刷的总分",
+        "所有小问都没读到总分 ⇒ 版式切列可能失效"
+      ],
+      "extractedAt": "2026-12-16T10:32:21.524Z",
+      "runId": "2026-12-16T10-32-15-889Z",
+      "source": {
+        "url": "https://www.cambridgeinternational.org/Images/649818-june-2024-mark-scheme-paper-61.pdf",
+        "path": "papers/0610_s24_ms_61/ms.pdf",
+        "sha256": "26dfdc3b4a066d41ca2422dcfc38ec1c9672c52f372a7fa24e81ea637f078202",
+        "bytes": 170790,
+        "host": "www.cambridgeinternational.org",
+        "registry": "paperBuiltin（考试局官方原件）"
+      }
+    },
+    {
+      "key": "0620_s24_ms_11",
+      "ok": true,
+      "mode": "answer-table",
+      "reason": "",
+      "detail": "",
+      "declaredTotal": 40,
+      "sumPartTotals": 40,
+      "answerCount": 40,
+      "answers": [
+        {
+          "no": 1,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 2,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 3,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 4,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 5,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 6,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 7,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 8,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 9,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 10,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 11,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 12,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 13,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 14,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 15,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 16,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 17,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 18,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 19,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 20,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 21,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 22,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 23,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 24,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 25,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 26,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 27,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 28,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 29,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 30,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 31,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 32,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 33,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 34,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 35,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 36,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 37,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 38,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 39,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 40,
+          "answer": "D",
+          "marks": 1
+        }
+      ],
+      "problems": [],
+      "extractedAt": "2026-12-16T10:32:21.780Z",
+      "runId": "2026-12-16T10-32-15-889Z",
+      "source": {
+        "url": "https://www.cambridgeinternational.org/Images/520492-june-2024-mark-scheme-paper-11.pdf",
+        "path": "papers/0620_s24_ms_11/ms.pdf",
+        "sha256": "136b55e1c7993adc96139c8084c3713fce4cf849767d9e259572d2db65a29111",
+        "bytes": 96829,
+        "host": "www.cambridgeinternational.org",
+        "registry": "paperBuiltin（考试局官方原件）"
+      }
+    },
+    {
+      "key": "0620_s24_ms_21",
+      "ok": true,
+      "mode": "answer-table",
+      "reason": "",
+      "detail": "",
+      "declaredTotal": 40,
+      "sumPartTotals": 40,
+      "answerCount": 40,
+      "answers": [
+        {
+          "no": 1,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 2,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 3,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 4,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 5,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 6,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 7,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 8,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 9,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 10,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 11,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 12,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 13,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 14,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 15,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 16,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 17,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 18,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 19,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 20,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 21,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 22,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 23,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 24,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 25,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 26,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 27,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 28,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 29,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 30,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 31,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 32,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 33,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 34,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 35,
+          "answer": "D",
+          "marks": 1
+        },
+        {
+          "no": 36,
+          "answer": "C",
+          "marks": 1
+        },
+        {
+          "no": 37,
+          "answer": "A",
+          "marks": 1
+        },
+        {
+          "no": 38,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 39,
+          "answer": "B",
+          "marks": 1
+        },
+        {
+          "no": 40,
+          "answer": "C",
+          "marks": 1
+        }
+      ],
+      "problems": [],
+      "extractedAt": "2026-12-16T10:32:22.035Z",
+      "runId": "2026-12-16T10-32-15-889Z",
+      "source": {
+        "url": "https://www.cambridgeinternational.org/Images/520494-june-2024-mark-scheme-paper-21.pdf",
+        "path": "papers/0620_s24_ms_21/ms.pdf",
+        "sha256": "8a6433f8cd8d6fcb0040bc39b796e0a863cad65c8debc2b8b4feb161849ea557",
+        "bytes": 96793,
+        "host": "www.cambridgeinternational.org",
+        "registry": "paperBuiltin（考试局官方原件）"
+      }
+    },
+    {
+      "key": "0620_s24_ms_31",
+      "ok": false,
+      "mode": "none",
+      "reason": "no-points-in-source",
+      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
+      "declaredTotal": 80,
+      "problems": [
+        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
+      ],
+      "extractedAt": "2026-12-16T10:32:22.447Z",
+      "runId": "2026-12-16T10-32-15-889Z",
+      "source": {
+        "url": "https://www.cambridgeinternational.org/Images/520495-june-2024-mark-scheme-paper-31.pdf",
+        "path": "papers/0620_s24_ms_31/ms.pdf",
+        "sha256": "7ec4993733d6242b133ff36072a1443e941a8c2180b8aa4a273f2fdf7a531676",
+        "bytes": 182962,
+        "host": "www.cambridgeinternational.org",
+        "registry": "paperBuiltin（考试局官方原件）"
+      }
+    },
+    {
+      "key": "0620_s24_ms_41",
+      "ok": false,
+      "mode": "none",
+      "reason": "no-points-in-source",
+      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
+      "declaredTotal": 80,
+      "problems": [
+        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
+      ],
+      "extractedAt": "2026-12-16T10:32:22.882Z",
+      "runId": "2026-12-16T10-32-15-889Z",
+      "source": {
+        "url": "https://www.cambridgeinternational.org/Images/671413-june-2024-mark-scheme-paper-41.pdf",
+        "path": "papers/0620_s24_ms_41/ms.pdf",
+        "sha256": "180a7633736b5061cb9469695b7561b757a38b908a9960cd2fadfb3f20c4687f",
+        "bytes": 196953,
+        "host": "www.cambridgeinternational.org",
+        "registry": "paperBuiltin（考试局官方原件）"
+      }
+    }
+  ],
+  "counts": {
+    "total": 16,
+    "answerable": 4,
+    "failed": 12,
+    "byReason": {
+      "no-points-in-source": 8,
+      "paper-total-mismatch": 4
+    }
+  }
+}
