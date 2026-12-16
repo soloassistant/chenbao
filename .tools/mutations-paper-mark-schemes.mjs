@@ -13,7 +13,12 @@
  * 评分标准解析的危险不是「抽不出来」，而是**抽错且看起来很像对的**：
  *   · `A1(3)` 被当成代码 `A13`（一个不存在的给分点）⇒ 判分错；
  *   · Edexcel 题号格竖排居中 ⇒ 给分点挂到**邻题**上（本题最初就踩这个）；
+ *   · Edexcel 的 `Notes for Question N` 段**跨页**延续 ⇒ 下一题的第一个
+ *     给分点代码（排在题号标签**之前**）被当成 Notes 丢掉 ⇒ 少 1 分；
  *   · AQA 的 Guidance（Comments）列被当成给分点 ⇒ 分值凭空多出来；
+ *   · AQA 的小写代码 `m1` 不认 ⇒ 题级总分对不上；
+ *   · AQA 同一个小问的两套解法**重复计分** ⇒ 题级总分凭空多一倍；
+ *   · AP 的散文里的 `point` 被当成给分点抬头 ⇒ 每题 13 个点（官方 9 个）；
  *   · 格式判定失败却硬套另一种格式 ⇒ 抽出一堆看似合理的错答案。
  */
 
@@ -68,12 +73,59 @@ export default [
     cmd: 'node .tools/verify-paper-mark-schemes.mjs'
   },
   {
-    label: 'Edexcel 给分点的题号归属从「最近标签」改成「最远标签」⇒ 题号错位 ⇒ B3/B6/B8 必须红',
+    label: 'Edexcel 的「新表 ⇒ Notes 段结束」被去掉 ⇒ 下一题首个代码丢失 ⇒ B13 必须红',
     file: 'src/utils/paperMarkSchemeFormat.ts',
-    from:
-      '          let bestDist = Number.POSITIVE_INFINITY;\n          for (const label of pageLabels) {\n            const dist = Math.abs(label.y - mid);\n            if (dist < bestDist) {',
-    to:
-      '          let bestDist = Number.POSITIVE_INFINITY;\n          for (const label of pageLabels) {\n            const dist = Math.abs(label.y - mid);\n            if (dist > bestDist) {',
+    from: '      bounds = own;\n      notesMode = false;',
+    to: '      bounds = own;',
+    cmd: 'node .tools/verify-paper-mark-schemes.mjs'
+  },
+  {
+    label: 'Edexcel 的括号总分不再收组 ⇒ 代码全堆到最后一题 ⇒ B13 必须红',
+    file: 'src/utils/paperMarkSchemeFormat.ts',
+    from: '      if (total != null) {\n        const group = groupCodes;',
+    to: '      if (false) {\n        const group = groupCodes;',
+    cmd: 'node .tools/verify-paper-mark-schemes.mjs'
+  },
+  {
+    label: 'AQA 的「Question N total」总分行不再识别 ⇒ 没有官方总分 ⇒ B13 必须红',
+    file: 'src/utils/paperMarkSchemeFormat.ts',
+    from: String.raw`      const totalRow = /question\s+(\d{1,2})\s+total/i.exec(answerText);`,
+    to: String.raw`      const totalRow = /zzznevermatch/i.exec(answerText);`,
+    cmd: 'node .tools/verify-paper-mark-schemes.mjs'
+  },
+  {
+    label: 'AQA 重复小问的去重口径改成「全都留」⇒ Q4 重复计分 ⇒ B13 必须红',
+    file: 'src/utils/paperMarkSchemeFormat.ts',
+    from: "    if (sumOf(unique) === declaredTotal) return { chosen: unique, variant: 'unique', diagnostics };",
+    to: "    if (sumOf(unique) === declaredTotal) return { chosen: list, variant: 'all', diagnostics };",
+    cmd: 'node .tools/verify-paper-mark-schemes.mjs'
+  },
+  {
+    label: '给分点代码不认小写（AQA 的 m1 漏抽）⇒ A12/B13 必须红',
+    file: 'src/utils/paperMarkSchemeFormat.ts',
+    from: String.raw`([A-Za-z]{1,2}\\d{1,2}(?:ft)?)`,
+    to: String.raw`([A-Z]{1,2}\\d{1,2}(?:ft)?)`,
+    cmd: 'node .tools/verify-paper-mark-schemes.mjs'
+  },
+  {
+    label: 'AP 的给分点抬头识别失效 ⇒ AP 给分点归零 ⇒ B2/B13 必须红',
+    file: 'src/utils/paperMarkSchemeFormat.ts',
+    from: '    return { code: pm[1].toUpperCase(), index: i };',
+    to: '    return null;',
+    cmd: 'node .tools/verify-paper-mark-schemes.mjs'
+  },
+  {
+    label: 'AP 的题号抬头识别失效 ⇒ 没有官方题分 ⇒ B13 必须红',
+    file: 'src/utils/paperMarkSchemeFormat.ts',
+    from: String.raw`      const qHead = /^question\s+(\d{1,2})\b/i.exec(line.text.trim());`,
+    to: '      const qHead = null;',
+    cmd: 'node .tools/verify-paper-mark-schemes.mjs'
+  },
+  {
+    label: 'AQA 的小问标签不再识别 ⇒ 给分点无处归属 ⇒ B2/B13 必须红',
+    file: 'src/utils/paperMarkSchemeFormat.ts',
+    from: '      if (qm && qm[2]) {',
+    to: '      if (false) {',
     cmd: 'node .tools/verify-paper-mark-schemes.mjs'
   },
   {

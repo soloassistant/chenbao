@@ -80,6 +80,61 @@ check('A9 给分点分值求和', impl.sumPointMarks([{ code: 'A1', mark: 2, tex
   const parse = impl.parseMarkScheme(null);
   check('A11 空文档走显式降级路径', parse.degraded === true && parse.format === 'unknown', `degraded=${parse.degraded} format=${parse.format}`);
 }
+{
+  const r = impl.splitMarkColumn('m1');
+  check('A12 小写给分点代码也要认（AQA 实测有 m1）', r.codes.join(',') === 'm1', JSON.stringify(r));
+}
+{
+  const r = impl.splitMarkColumn('105', { allowBareNumber: false });
+  check('A13 Edexcel 不认裸数字（方案正文会串进分值列）', r.codes.length === 0 && r.total === null, JSON.stringify(r));
+}
+{
+  const w = (t, x0) => ({ t, x0, x1: x0 + 10, top: 0, bottom: 10 });
+  const tag = impl.findApPointTag([w('Point', 496), w('3', 524), w('(P3)', 532)], 387);
+  check('A14 AP 给分点抬头：Point N (PN) 三个词相邻才算', !!tag && tag.code === 'P3' && tag.index === 0, JSON.stringify(tag));
+}
+{
+  const w = (t, x0) => ({ t, x0, x1: x0 + 10, top: 0, bottom: 10 });
+  check('A15 AP 给分点抬头：孤零零的 point 单词不算抬头', impl.findApPointTag([w('Point', 496)], 387) === null, '');
+  check(
+    'A16 AP 给分点抬头：不在右栏的不算（散文里的 point）',
+    impl.findApPointTag([w('Point', 100), w('3', 120), w('(P3)', 140)], 387) === null,
+    ''
+  );
+}
+{
+  const w = (t, x0) => ({ t, x0, x1: x0 + 10, top: 0, bottom: 10 });
+  const line = { top: 0, bottom: 10, text: 'x Point 1 (P1)', words: [w('x', 90), w('Point', 496), w('1', 524), w('(P1)', 532)] };
+  const scoring = impl.apScoringWords(line, 387);
+  check('A17 AP 右栏取词：按 x 起点分栏（字高/间隙都没判别力）', scoring.map((x) => x.t).join(',') === 'Point,1,(P1)', scoring.map((x) => x.t).join(','));
+}
+{
+  const p = (label, n) => ({
+    question: '4',
+    part: label,
+    label: `4${label}`,
+    points: Array.from({ length: n }, (_, i) => ({ code: `M${i + 1}`, mark: 1, text: '' })),
+    declaredTotal: n
+  });
+  const parts = [p('(a)', 1), p('(b)', 2), p('(b)', 2)];
+  const r1 = impl.reconcileRepeatedParts(parts, 3);
+  check('A18 AQA 重复小问：官方总分对得上「只留第一次」就用它', r1.variant === 'unique' && r1.chosen.length === 2, JSON.stringify(r1.variant));
+  const r2 = impl.reconcileRepeatedParts(parts, 5);
+  check('A19 AQA 重复小问：官方总分对得上「全都留」就用它', r2.variant === 'all' && r2.chosen.length === 3, JSON.stringify(r2.variant));
+  const r3 = impl.reconcileRepeatedParts(parts, 99);
+  check('A20 AQA 重复小问：两种口径都对不上时如实记差额（不猜）', r3.variant === 'unknown' && r3.diagnostics.length === 1, JSON.stringify(r3.variant));
+}
+{
+  const page = {
+    page: 1,
+    width: 552,
+    height: 842,
+    words: [],
+    tables: [{ bbox: [0, 0, 552, 842], cols: [], row0: [{ x0: 89, x1: 376, top: 0, bottom: 10, text: 'Model Solution' }, { x0: 387, x1: 551, top: 0, bottom: 10, text: 'Scoring' }] }]
+  };
+  check('A21 AP 右栏起点：从表头 Scoring 单元格取', impl.findScoringColumnStart(page, null) === 387, String(impl.findScoringColumnStart(page, null)));
+  check('A22 AP 右栏起点：本页没有表头就沿用上一页', impl.findScoringColumnStart({ page: 2, width: 552, height: 842, words: [], tables: [] }, 400) === 400, '');
+}
 
 /* ── B 组：真实 ms 几何夹具（三种格式各一份） ─────────────────── */
 
@@ -139,6 +194,17 @@ for (const c of FIXTURE_CASES) {
     mismatch.length === 0
       ? '无差额'
       : `差 ${mismatch.length} 题，已登记=${gapHasIt}`
+  );
+  /* ★ 强判据（B13）：**每一题**都必须有官方声明总分，且给分点合计 == 它。
+   *   B11 允许「差额已被登记」当免罪符 —— 那是**兜底**，不是**目标**。
+   *   2026-12-16 实测：三套版式修好后（AP 每题 9 / AQA 9 题 / Edexcel 8 题）
+   *   全部逐题对得上 ⇒ 这里的差额必须是 0，不许再靠登记兜底。 */
+  check(
+    `B13 ${c.key}：每一题都有官方总分，且给分点合计 == 官方总分（零差额）`,
+    parse.questions.every(
+      (q) => q.declaredTotal != null && impl.sumPointMarks(q.points) === q.declaredTotal
+    ),
+    parse.questions.map((q) => `${q.no}:${impl.sumPointMarks(q.points)}/${q.declaredTotal}`).join(' ')
   );
 
   /* 黄金快照：共享纯函数重新解析的结果必须与**已登记产物**逐题一致。
@@ -202,6 +268,18 @@ for (const c of FIXTURE_CASES) {
       'B10 AP：给分点编号是 Point N 形式',
       codes.length > 0 && looksPn / codes.length > 0.5,
       `编号样例 ${codes.slice(0, 6).join(',')}（可识别 ${looksPn}/${codes.length}）`
+    );
+    /* ★ 连续性（B14）：每题的编号必须是 P1..Pn **连续无缺口**。
+     *   只查「编号像 PN」抓不到**漏抽一个点**（实测漏 P5 时仍是 8 个 P 编号，
+     *   看着很整齐，但少了 1 分）⇒ 必须查连续性。 */
+    const broken = parse.questions.filter((q) => {
+      const nums = q.points.map((p) => Number(String(p.code).replace(/^P/i, '')));
+      return nums.some((n, i) => n !== i + 1);
+    });
+    check(
+      'B14 AP：每题的给分点编号连续（P1..Pn，无缺口）',
+      broken.length === 0,
+      broken.map((q) => `${q.no}:${q.points.map((p) => p.code).join(',')}`).join(' | ')
     );
   }
 }

@@ -402,26 +402,61 @@ const BARE_NUMBER_RE = /^\d{1,3}$/;
  *
  * ⚠️ 必须**先分出括号**再认代码：`A1(3)` 是「代码 A1 + 总分 3」，
  * 直接去括号会变成 `A13` —— 一个**不存在的给分点代码**（实测踩过）。
+ *
+ * 代码允许**小写**：AQA 实测有 `m1`（page 8/9），Edexcel 实测有 `dB1`（page 14）。
+ * 只认大写会漏抽这些点（实测 AQA 的 `m1` 全被漏掉 ⇒ 题级总分对不上）。
  */
-const MARK_TOKEN_SOURCE = '\\(\\s*(\\d{1,3})\\s*\\)|([A-Z]{1,2}\\d{1,2}(?:ft)?)|(\\d{1,3})';
+const MARK_TOKEN_SOURCE =
+  '\\(\\s*(\\d{1,3})\\s*\\)|([A-Za-z]{1,2}\\d{1,2}(?:ft)?)|(\\d{1,3})';
+
+/** 切 Marks 列的选项。 */
+export interface SplitMarkOptions {
+  /**
+   * 是否把**裸数字**当成总分。
+   *
+   * AQA 要（表格末行的裸数字就是该小问总分，实测 `1` / `4` / `9`）；
+   * Edexcel **不要** —— 方案正文会串进分值列，实测 `H is not 105`
+   * 会被读成「105 分」，把整题总分带偏。
+   */
+  allowBareNumber?: boolean;
+}
 
 /** 把一段 Marks 列文本切成「代码」与「总分」。 */
-export function splitMarkColumn(text: string): { codes: string[]; total: number | null } {
+export function splitMarkColumn(
+  text: string,
+  opts?: SplitMarkOptions | null
+): { codes: string[]; total: number | null } {
   const codes: string[] = [];
   let total: number | null = null;
   const raw = String(text || '').trim();
   if (!raw) return { codes, total };
-  if (BARE_NUMBER_RE.test(raw)) return { codes, total: Number(raw) };
+  const allowBare = !opts || opts.allowBareNumber !== false;
+  if (BARE_NUMBER_RE.test(raw)) {
+    return allowBare ? { codes, total: Number(raw) } : { codes, total: null };
+  }
   const re = new RegExp(MARK_TOKEN_SOURCE, 'g');
   let m = re.exec(raw);
   while (m) {
     if (m[2]) codes.push(m[2]);
     else if (m[1] != null) total = Number(m[1]);
-    else if (m[3] != null) total = Number(m[3]);
+    else if (m[3] != null && allowBare) total = Number(m[3]);
     m = re.exec(raw);
   }
   return { codes, total };
 }
+
+/* ── 左右栏切分（AP 用） ──────────────────────────────────────────────── */
+
+/**
+ * ⚠ **不要**按「左右两栏之间的横向间隙」分栏（实测踩过）：
+ *
+ * AP 同一行上两栏之间的间隙实测只有 **16pt**，而右栏**内部**两个词之间的
+ * 间隙实测有 **36pt**（`Analysis for one` | `Point 4 (P4)`）⇒
+ * 「取最大间隙」会把右栏从中间切开，**漏掉 `Point 5 (P5)` 抬头**。
+ *
+ * ⇒ 分栏只能按 **x 起点**（右栏起点从表头 `Scoring` 单元格取），
+ * 不能按字高（左右两栏字高完全相同）、也不能按间隙。
+ */
 
 /**
  * 从 Marks 列文本里取**括号里的总分**（Edexcel 用来标该小问的总分）。
@@ -458,10 +493,16 @@ const EDEXCEL_PART_RE = /^\(([a-z]{1,2})\)/i;
  *
  * 关键处理（根因见文件头）：
  *   · 列边界来自**表头单元格**（每页自己找，找不到沿用上一页）；
- *   · 题号只认「带数字的标签」（`3.`），小问标签 `(a)` **不带题号** ——
- *     这样「最近的带题号标签」就等于「当前题」，**不受竖排居中影响**；
- *   · 官方整题总分写在 Marks 列的 `11 marks` ⇒ 拿来与给分点代码数**交叉校验**；
- *   · `Notes for Question N` 段里的代码**不计入**给分点。
+ *   · 题号只认「带数字的标签」（`3.`），小问标签 `(a)` **不带题号**；
+ *   · ★ **给分点按「组」归属**：Marks 列里一个**括号总分** `(N)` 收掉一组，
+ *     组内代码数应当 **等于 N**（实测 page 6 的 Q1：(a) 2 个、(b) 3 个、
+ *     (c) 4 个、(d) 2 个 = 11，与官方 `11 marks` 一致）。
+ *     **不能**按「最近的题号标签」归属 —— 题号格是**竖排居中**的，
+ *     实测 Q1(c) 的 4 个代码排在标签**之前**，按最近标签会全部错位到 (b)；
+ *   · 官方整题总分写在 Marks 列的 `11 marks` ⇒ 与给分点代码数**交叉校验**；
+ *   · `Notes for Question N` 段里的内容**不计分**；
+ *   · Marks 列里的**裸数字不认**（方案正文会串进分值列，实测 `H is not 105`
+ *     会被读成 105 分）。
  */
 export function parseEdexcelMarkScheme(doc: GeometryDoc | null | undefined): MarkSchemeParse {
   const diagnostics: string[] = [];
@@ -472,8 +513,10 @@ export function parseEdexcelMarkScheme(doc: GeometryDoc | null | undefined): Mar
   let notesMode = false;
   /** 每题最后看到的小问号（只作诊断用）。 */
   const partLabels = new Map<string, string>();
-  /** 当前题的方案正文行（按垂直位置），用来给代码配说明文字。 */
-  let schemeLines: { top: number; bottom: number; text: string }[] = [];
+  /** 当前这一组还没被括号总分收掉的给分点代码。 */
+  let groupCodes: { code: string; text: string }[] = [];
+  /** 标签还没出现时的组（先攒着，标签一来就挂上去）。 */
+  let orphanGroup: { code: string; text: string }[] = [];
 
   const ensure = (no: string): MarkQuestion => {
     let q = questions.get(no);
@@ -485,27 +528,32 @@ export function parseEdexcelMarkScheme(doc: GeometryDoc | null | undefined): Mar
   };
 
   for (const page of pages) {
-    const found = findColumnBounds(page, ['scheme', 'marks'], bounds);
-    if (found) bounds = found;
+    /* 本页自己有没有表头？有 ⇒ 这是**新的一张表** ⇒ 上一题的 Notes 段结束。
+     * ⚠ Notes 段会**跨页**延续（实测 Q3 的 Notes 在 page 9 开头、page 10 继续），
+     * 而下一题的**第一个给分点代码**可能排在该题标签**之前**
+     * （题号格竖排居中）⇒ 只靠「看到题号标签」来解 Notes 会漏掉那一个代码。 */
+    const own = findColumnBounds(page, ['scheme', 'marks'], null);
+    if (own) {
+      bounds = own;
+      notesMode = false;
+    }
     if (!bounds) {
       diagnostics.push(`第 ${page?.page} 页：找不到表头（Scheme/Marks）⇒ 该页不解析`);
       continue;
     }
     const lines = buildLines(page?.words);
-
-    /* 本页带题号的标签（题号 + 垂直位置）—— 代码按**最近的题号标签**归属 */
-    const pageLabels: { no: string; y: number }[] = [];
-    for (const line of lines) {
-      const qText = line.words
-        .filter((w) => w.x1 <= bounds!.qEnd)
-        .map((w) => w.t)
-        .join(' ')
-        .trim()
-        .replace(/^(question|number)\s+/i, '')
-        .trim();
-      const m = EDEXCEL_QNUM_RE.exec(qText);
-      if (m) pageLabels.push({ no: m[1], y: (line.top + line.bottom) / 2 });
-    }
+    /* 本页方案正文行（给代码配说明文字） */
+    const schemeLines = lines
+      .map((l) => ({
+        top: l.top,
+        bottom: l.bottom,
+        text: l.words
+          .filter((w) => w.x0 >= bounds!.schemeStart && w.x1 <= bounds!.schemeEnd)
+          .map((w) => w.t)
+          .join(' ')
+          .trim()
+      }))
+      .filter((x) => !!x.text);
 
     for (const line of lines) {
       const qWords = line.words.filter((w) => w.x1 <= bounds!.qEnd);
@@ -524,6 +572,12 @@ export function parseEdexcelMarkScheme(doc: GeometryDoc | null | undefined): Mar
         currentNo = qNumMatch[1];
         notesMode = false;
         ensure(currentNo);
+        /* 之前攒下、还没归属的组 ⇒ 挂到这道题上 */
+        if (orphanGroup.length) {
+          const q = ensure(currentNo);
+          for (const g of orphanGroup) q.points.push({ code: g.code, mark: 1, text: g.text });
+          orphanGroup = [];
+        }
       } else {
         /* 小问标签 `(b)` / `(b) (i)`：不带题号 ⇒ 只记小问号，不改当前题 */
         const partMatch = EDEXCEL_PART_RE.exec(qClean);
@@ -537,45 +591,47 @@ export function parseEdexcelMarkScheme(doc: GeometryDoc | null | undefined): Mar
       }
 
       /* 官方整题总分：`11 marks` */
-      const marksTotal = /(\d{1,3})\s*marks?\b/i.exec(markText);
+      const marksTotal = /^(\d{1,3})\s*marks?$/i.exec(markText);
       if (marksTotal) {
         if (currentNo) ensure(currentNo).declaredTotal = Number(marksTotal[1]);
         continue;
       }
 
-      /* 给分点代码：归属**最近的带题号标签**（题号格竖排居中 ⇒ 代码可能排在标签之前） */
-      if (markText && !notesMode) {
-        const { codes } = splitMarkColumn(markText);
-        if (codes.length) {
-          const mid = (line.top + line.bottom) / 2;
-          let owner = '';
-          let bestDist = Number.POSITIVE_INFINITY;
-          for (const label of pageLabels) {
-            const dist = Math.abs(label.y - mid);
-            if (dist < bestDist) {
-              bestDist = dist;
-              owner = label.no;
-            }
-          }
-          if (!owner) owner = currentNo;
-          if (!owner) {
-            diagnostics.push(`第 ${page?.page} 页：给分点代码 ${codes.join(',')} 找不到题号归属`);
-          } else {
-            const q = ensure(owner);
-            const text = nearestSchemeLine(schemeLines, line);
-            for (const code of codes) {
-              q.points.push({ code, mark: 1, text });
-            }
-          }
+      if (notesMode) continue;
+
+      /* 给分点代码：裸数字**不认** */
+      const { codes, total } = splitMarkColumn(markText, { allowBareNumber: false });
+      if (!codes.length && total == null) continue;
+      const text = nearestSchemeLine(schemeLines, line);
+      for (const code of codes) groupCodes.push({ code, text });
+
+      /* 一个括号总分 = 一组结束 */
+      if (total != null) {
+        const group = groupCodes;
+        groupCodes = [];
+        if (group.length !== total) {
+          diagnostics.push(
+            `第 ${page?.page} 页：给分点组代码数(${group.length}) ≠ 组总分(${total})`
+          );
+        }
+        if (!currentNo) {
+          orphanGroup = orphanGroup.concat(group);
+        } else {
+          const q = ensure(currentNo);
+          for (const g of group) q.points.push({ code: g.code, mark: 1, text: g.text });
         }
       }
-      if (!currentNo) continue;
-
-      /* 方案正文 */
-      if (schemeText && !notesMode) {
-        schemeLines.push({ top: line.top, bottom: line.bottom, text: schemeText });
-      }
     }
+  }
+
+  /* 文档结束还没被组总分收掉的代码 ⇒ 挂到当前题，并记一条诊断 */
+  if (groupCodes.length) {
+    if (currentNo) {
+      const q = ensure(currentNo);
+      for (const g of groupCodes) q.points.push({ code: g.code, mark: 1, text: g.text });
+    }
+    diagnostics.push(`有 ${groupCodes.length} 个给分点代码没有组总分收尾`);
+    groupCodes = [];
   }
 
   const list = [...questions.values()].sort((a, b) => Number(a.no) - Number(b.no));
@@ -631,30 +687,94 @@ function blocksOfEdexcel(
 /** AQA 题号 + 小问：`1(a)` / `1(b)(i)`。 */
 const AQA_Q_RE = /^(\d{1,2})\s*(\([a-z]{1,2}\)(?:\s*\([a-z]{1,2}\))?)?/i;
 
+/** AQA 的一个小问（含它的给分点）。 */
+export interface AqaPartRec {
+  question: string;
+  part: string;
+  label: string;
+  points: MarkPoint[];
+  declaredTotal: number | null;
+}
+
+/**
+ * AQA 小问去重裁决：**同一小问重复出现**（= 另一套解法）时留哪一份？
+ *
+ * 判据用**官方题级总分**（`Question N total` 行）裁决，而不是猜：
+ *   · 「每个小问只留第一次」合计 == 官方总分 ⇒ 用它；
+ *   · 「重复的也都留」合计 == 官方总分 ⇒ 用它；
+ *   · 都不匹配 ⇒ 用「只留第一次」，并记一条差额诊断（**不猜**）。
+ */
+export function reconcileRepeatedParts(
+  parts: readonly AqaPartRec[],
+  declaredTotal: number | null
+): {
+  chosen: AqaPartRec[];
+  variant: 'unique' | 'all' | 'unknown';
+  diagnostics: string[];
+} {
+  const list = Array.isArray(parts) ? parts : [];
+  const diagnostics: string[] = [];
+  const seen = new Set<string>();
+  const unique = list.filter((p) => {
+    const key = `${p.question}|${p.part}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  const sumOf = (arr: readonly AqaPartRec[]) =>
+    arr.reduce((s, p) => s + sumPointMarks(p.points), 0);
+  if (declaredTotal != null) {
+    if (sumOf(unique) === declaredTotal) return { chosen: unique, variant: 'unique', diagnostics };
+    if (sumOf(list) === declaredTotal) return { chosen: list, variant: 'all', diagnostics };
+    diagnostics.push(
+      `官方题总分(${declaredTotal}) 与两种去重口径(${sumOf(unique)} / ${sumOf(list)}) 都不匹配 ⇒ 保留首次出现并记差额`
+    );
+    return { chosen: unique, variant: 'unknown', diagnostics };
+  }
+  return { chosen: unique, variant: 'unique', diagnostics };
+}
+
 /**
  * 解析 AQA 评分标准（**题级**汇总）。
  *
  * 四列：Q / Answer / Marks / Comments。
  * **Comments 列 = Guidance，不计分** —— 它是「阅卷老师的话」，不是给分点；
  * 这里只作为 `guidance` 留档，绝不进入 `points`。
+ *
+ * ★ 实测口径（2026-12-14，`aqa_maths_M2_2601` 18 页）：
+ *   · Marks 列里既有**代码**（`B1` / `M1` / `A1ft`，也有**小写** `m1`），
+ *     也有**裸数字** —— 裸数字是**该小问的总分**（`1` / `4` / `9`…）；
+ *   · **官方整题总分**在每页最后一张表的 `Question N total` 行里
+ *     （Answer 列写着 `Question 1 total`，Marks 列写着 `9`）⇒ 那里才是题级总分；
+ *     旧实现把「各小问总分累加」当题级总分 ⇒ 每一题都算错。
+ *   · Q 列底部那个**孤零零的数字是页码**（实测 `4` / `8` / `10` / `12` / `14` /
+ *     `16` / `18`）⇒ 不能当题号；
+ *   · 同一个小问可能在**两页**重复出现（实测 `4(b)`：page 10 是主解法，
+ *     page 11 是**另一套解法**）⇒ 重复的不能重复计分，
+ *     用**官方题级总分**裁决留哪一份；
+ *   · 小问的代码与标签**不一定同行**（Q 列标签竖排居中，实测 `9(b)` 的第一个
+ *     代码 `M1` 排在标签之前）⇒ 代码先攒着，收尾时按**垂直范围**归到标签上。
  */
 export function parseAqaMarkScheme(doc: GeometryDoc | null | undefined): MarkSchemeParse {
   const diagnostics: string[] = [];
-  const questions = new Map<string, MarkQuestion>();
   const guidance = new Map<string, string[]>();
-  const partTotals = new Map<string, number>();
+  const parts: AqaPartRec[] = [];
+  /** 官方题级总分（`Question N total` 行） */
+  const declared = new Map<string, number>();
   const pages = Array.isArray(doc?.pages) ? (doc as GeometryDoc).pages : [];
   let bounds: ColumnBounds | null = null;
-  let currentNo = '';
+  let current: AqaPartRec | null = null;
+  /** 还没归到小问上的代码（等标签/小问总分来收） */
+  let pending: { code: string; text: string; y: number }[] = [];
   let pendingText = '';
 
-  const ensure = (no: string): MarkQuestion => {
-    let q = questions.get(no);
-    if (!q) {
-      q = { no, totalMark: 0, declaredTotal: null, points: [], diagnostics: [] };
-      questions.set(no, q);
+  const flushPending = (target: AqaPartRec | null) => {
+    if (!target) {
+      pending = [];
+      return;
     }
-    return q;
+    for (const p of pending) target.points.push({ code: p.code, mark: 1, text: p.text });
+    pending = [];
   };
 
   for (const page of pages) {
@@ -684,57 +804,101 @@ export function parseAqaMarkScheme(doc: GeometryDoc | null | undefined): MarkSch
       const markText = markWords.map((w) => w.t).join(' ').trim();
       const guidanceText = guidanceWords.map((w) => w.t).join(' ').trim();
 
-      /* Q 列：`1(a)` */
-      const qm = AQA_Q_RE.exec(qText);
-      if (qm) {
-        currentNo = qm[1];
-        ensure(currentNo);
-      }
-      if (!currentNo) continue;
-
       /* Guidance（Comments 列）：留档但**绝不计分** */
-      if (guidanceText) {
-        const list = guidance.get(currentNo) || [];
+      if (guidanceText && current) {
+        const list = guidance.get(current.question) || [];
         list.push(guidanceText);
-        guidance.set(currentNo, list);
+        guidance.set(current.question, list);
       }
 
-      const q = ensure(currentNo);
-      if (markText) {
-        const { codes, total } = splitMarkColumn(markText);
-        if (codes.length) {
-          /* 给分点的说明 = 与它同一行的 Answer 列正文 */
-          const text = (pendingText + ' ' + answerText).trim();
-          pendingText = '';
-          for (const code of codes) {
-            q.points.push({ code, mark: 1, text });
-          }
-        } else if (answerText) {
-          pendingText = `${pendingText} ${answerText}`.trim();
-        }
+      /* 官方题级总分行：`Question 1 total` + Marks 列的裸数字 */
+      const totalRow = /question\s+(\d{1,2})\s+total/i.exec(answerText);
+      if (totalRow) {
+        const no = totalRow[1];
+        const { total } = splitMarkColumn(markText, { allowBareNumber: true });
         if (total != null) {
-          partTotals.set(currentNo, (partTotals.get(currentNo) || 0) + total);
+          const prev = declared.get(no);
+          if (prev == null) declared.set(no, total);
+          else if (prev !== total) {
+            diagnostics.push(`题 ${no} 的官方总分出现两个值（${prev} / ${total}）`);
+          }
         }
+        continue;
+      }
+
+      /* 题号 + 小问标签：`1(a)` / `4(b)(ii)`。
+       * ⚠ Q 列底部的**页码**是孤零零的数字 ⇒ 没有小问括号的一律不认。 */
+      const qm = AQA_Q_RE.exec(qText);
+      if (qm && qm[2]) {
+        const no = qm[1];
+        const part = String(qm[2]).replace(/\s+/g, '');
+        /* 攒着的代码到底属于上一个标签还是这个标签？按**垂直范围**判：
+         * 标签落在攒着的代码的上下 40pt 内 ⇒ 属于这个标签（竖排居中）。 */
+        if (pending.length) {
+          const minY = pending[0].y;
+          const maxY = pending[pending.length - 1].y;
+          const inRange = line.top >= minY - 40 && line.top <= maxY + 40;
+          if (!inRange) flushPending(current);
+        }
+        current = { question: no, part, label: `${no}${part}`, points: [], declaredTotal: null };
+        parts.push(current);
+      }
+
+      const { codes, total } = splitMarkColumn(markText, { allowBareNumber: true });
+      if (codes.length) {
+        /* 给分点的说明 = 与它同一行的 Answer 列正文 */
+        const text = (pendingText + ' ' + answerText).trim();
+        pendingText = '';
+        for (const code of codes) pending.push({ code, text, y: line.top });
       } else if (answerText) {
         pendingText = `${pendingText} ${answerText}`.trim();
       }
-    }
-  }
-
-  const list = [...questions.values()].sort((a, b) => Number(a.no) - Number(b.no));
-  for (const q of list) {
-    q.totalMark = sumPointMarks(q.points);
-    const declared = partTotals.get(q.no);
-    if (declared != null) {
-      q.declaredTotal = declared;
-      if (declared !== q.totalMark) {
-        q.diagnostics.push(
-          `官方各小问总分之和(${declared}) ≠ 给分点代码数(${q.points.length})`
-        );
+      /* Marks 列里的裸数字 = 该小问的总分 ⇒ 收掉这组代码 */
+      if (total != null && !codes.length) {
+        flushPending(current);
+        if (current) current.declaredTotal = total;
       }
     }
   }
-  const blocks: SchemeBlock[] = list.map((q) => ({
+  flushPending(current);
+
+  /* 题级汇总 */
+  const byQuestion = new Map<string, AqaPartRec[]>();
+  for (const p of parts) {
+    const list = byQuestion.get(p.question) || [];
+    list.push(p);
+    byQuestion.set(p.question, list);
+  }
+  const questions: MarkQuestion[] = [];
+  for (const no of [...byQuestion.keys()].sort((a, b) => Number(a) - Number(b))) {
+    const list = byQuestion.get(no) || [];
+    const declaredTotal = declared.has(no) ? (declared.get(no) as number) : null;
+    const { chosen, variant, diagnostics: ds } = reconcileRepeatedParts(list, declaredTotal);
+    const points: MarkPoint[] = [];
+    for (const p of chosen) points.push(...p.points);
+    const q: MarkQuestion = {
+      no,
+      totalMark: sumPointMarks(points),
+      declaredTotal,
+      points,
+      diagnostics: ds.slice()
+    };
+    for (const p of chosen) {
+      if (p.declaredTotal != null && p.declaredTotal !== p.points.length) {
+        q.diagnostics.push(
+          `小问 ${p.label}：官方小问总分(${p.declaredTotal}) ≠ 给分点数(${p.points.length})`
+        );
+      }
+    }
+    if (declaredTotal != null && declaredTotal !== q.totalMark) {
+      q.diagnostics.push(
+        `官方题总分(${declaredTotal}) ≠ 给分点数(${q.totalMark})（去重口径 ${variant}）`
+      );
+    }
+    questions.push(q);
+  }
+
+  const blocks: SchemeBlock[] = questions.map((q) => ({
     question: q.no,
     part: '',
     label: q.no,
@@ -744,10 +908,71 @@ export function parseAqaMarkScheme(doc: GeometryDoc | null | undefined): MarkSch
     guidance: (guidance.get(q.no) || []).join('\n') || undefined,
     diagnostics: q.diagnostics.slice()
   }));
-  return assembleParse('aqa', list, blocks, diagnostics);
+  return assembleParse('aqa', questions, blocks, diagnostics);
 }
 
 /** ── AP ────────────────────────────────────────────────────────────────── */
+
+/**
+ * AP 评分标准右栏（Scoring）的起点：表头 `Scoring` 单元格的 x0。
+ *
+ * 找不到就沿用上一页（实测：题号页有表头，其余页没有）。
+ */
+export function findScoringColumnStart(
+  page: GeometryPage | null | undefined,
+  carry: number | null
+): number | null {
+  const tables = Array.isArray(page?.tables) ? (page as GeometryPage).tables : [];
+  let best: number | null = null;
+  for (const table of tables) {
+    const row0 = Array.isArray(table?.row0) ? table.row0 : [];
+    for (const c of row0.filter(Boolean)) {
+      if (/^scoring$/i.test(normalizeText(c?.text))) {
+        const x = Number(c?.x0);
+        if (Number.isFinite(x) && (best == null || x > best)) best = x;
+      }
+    }
+  }
+  return best != null ? best : carry;
+}
+
+/**
+ * AP 一行里属于**右栏（Scoring）**的词：`x0 >= 右栏起点`。
+ *
+ * 为什么不能按「字高」分栏：实测左右两栏的**字高完全相同**（≈11.0）⇒
+ * 字高没有判别力；只能按 x 分栏。
+ */
+export function apScoringWords(
+  line: TextLine | null | undefined,
+  columnStart: number
+): GeometryWord[] {
+  const ws = Array.isArray(line?.words) ? line.words : [];
+  if (!ws.length) return [];
+  return ws.filter((w) => w.x0 >= columnStart);
+}
+
+/**
+ * AP 给分点抬头：右栏里的 `Point N (PN)`。
+ *
+ * 判据是**三个词相邻**（`Point` / 数字 / `(PN)`）且 `Point` 落在右栏 ——
+ * 旧实现只找「单独一个 point 单词」，于是散文里的 point 也被当成抬头
+ * （实测每题抽出 13 个点、合计 78 分，而官方是 9 分）。
+ */
+export function findApPointTag(
+  words: readonly GeometryWord[] | null | undefined,
+  columnStart: number | null = null
+): { code: string; index: number } | null {
+  const ws = Array.isArray(words) ? words : [];
+  for (let i = 0; i + 2 < ws.length; i++) {
+    if (!/^point$/i.test(String(ws[i]?.t || ''))) continue;
+    if (columnStart != null && Number(ws[i]?.x0) < columnStart) continue;
+    if (!/^\d{1,2}$/.test(String(ws[i + 1]?.t || ''))) continue;
+    const pm = /^\(\s*(p\d{1,2})\s*\)$/i.exec(String(ws[i + 2]?.t || ''));
+    if (!pm) continue;
+    return { code: pm[1].toUpperCase(), index: i };
+  }
+  return null;
+}
 
 /**
  * 解析 AP 评分标准（Scoring Guidelines）。
@@ -756,8 +981,17 @@ export function parseAqaMarkScheme(doc: GeometryDoc | null | undefined): MarkSch
  * 给分点以 `Point N (PN)` 抬头；**Scoring Notes 段**（`• P1 is earned for …`）
  * 是给分说明，**不是**给分点 —— 只认 `Point N (PN)` 抬头。
  *
- * 每个**小问**（A / B / C…）一个块：块里带该小问的给分点 + 小问正文，
- * 用来和题面里的同一道题对上（两边印的是同一份原题）。
+ * ★ 实测口径（2026-12-14，`ap_math-cs_AB_2505` 27 页）：
+ *   · 题号抬头在**页首**：`Question N 9 points`（`Question`@63、`9 points`@505）；
+ *   · 给分点抬头恒为 `Point N (PN)`（`Point`@496、`(PN)`@532），全篇 54 条
+ *     = 6 题 × 9 点；
+ *   · 右栏起点逐页不同（p2=387 / p7=400 / p11=392 / p16=387 / p20=387 / p24=382）
+ *     ⇒ 从表头 `Scoring` 单元格取，取不到沿用上一页；
+ *   · 给分点说明 = **右栏**文字（不能整页累积；也不能靠「左右栏之间的间隙」
+ *     分栏 —— 实测同一行两栏之间的间隙只有 16pt，而右栏**内部**的间隙有 36pt，
+ *     按间隙切会漏掉 `Point 5 (P5)`）；
+ *   · `Scoring Notes` 的 bullet 说明按（题号, 给分点编号）补充，
+ *     覆盖不全（实测 Q1 8/9、Q4 8/9、Q5 8/9）⇒ **只能作补充**。
  */
 export function parseApMarkScheme(doc: GeometryDoc | null | undefined): MarkSchemeParse {
   const diagnostics: string[] = [];
@@ -769,6 +1003,10 @@ export function parseApMarkScheme(doc: GeometryDoc | null | undefined): MarkSche
   let partText = '';
   let block: SchemeBlock | null = null;
   let pending: { code: string; text: string[] } | null = null;
+  /** 评分说明（Scoring Notes 的 bullet）：题号 → 给分点编号 → 说明 */
+  const notes = new Map<string, Map<string, string>>();
+  /** 右栏（Scoring）起点；找不到就沿用上一页 */
+  let columnStart: number | null = null;
 
   const flushPoint = () => {
     if (pending && block) {
@@ -800,7 +1038,33 @@ export function parseApMarkScheme(doc: GeometryDoc | null | undefined): MarkSche
   };
 
   for (const page of pages) {
+    columnStart = findScoringColumnStart(page, columnStart);
+    if (columnStart == null) {
+      diagnostics.push(`第 ${page?.page} 页：找不到 Scoring 栏起点 ⇒ 该页不解析`);
+      continue;
+    }
     for (const line of buildLines(page?.words)) {
+      /* 页脚版权行（`© 2025 College Board`）不是给分点说明 ⇒ 跳过 */
+      if (/©/.test(line.text)) continue;
+
+      /* 评分说明 bullet：`• P1 is earned for …`（题号由最近的题号抬头携带） */
+      const bullet = line.words.find((w) => w.t === '•' || w.t === '·');
+      if (bullet) {
+        const txt = line.words
+          .filter((w) => w.x0 > bullet.x0)
+          .map((w) => w.t)
+          .join(' ')
+          .trim();
+        const m = /\bP(\d{1,2})\b/i.exec(txt);
+        if (m && currentQuestion) {
+          const map = notes.get(currentQuestion) || new Map<string, string>();
+          const code = `P${m[1]}`;
+          if (!map.has(code)) map.set(code, txt);
+          notes.set(currentQuestion, map);
+        }
+        continue;
+      }
+
       /* 题号抬头：`Question 1`（同一行右侧还有 `9 points` = 该题总分） */
       const qHead = /^question\s+(\d{1,2})\b/i.exec(line.text.trim());
       if (qHead) {
@@ -813,31 +1077,29 @@ export function parseApMarkScheme(doc: GeometryDoc | null | undefined): MarkSche
         continue;
       }
 
-      /* 给分点抬头：`Point 1 (P1)` */
-      const pointWord = line.words.find((w) => /^point$/i.test(w.t));
-      if (pointWord) {
+      const scoring = apScoringWords(line, columnStart);
+
+      /* 给分点抬头：右栏里的 `Point N (PN)` */
+      const tag = findApPointTag(scoring, columnStart);
+      if (tag) {
         flushPoint();
-        const codeMatch = /\(\s*(p\d{1,2})\s*\)/i.exec(line.text);
         const target = block ?? newBlock();
-        const code = codeMatch
-          ? codeMatch[1].toUpperCase()
-          : `P${target.points.length + 1}`;
-        const desc = line.words
-          .filter((w) => w.x1 <= pointWord.x0)
+        const desc = scoring
+          .slice(0, tag.index)
           .map((w) => w.t)
           .join(' ')
           .trim();
-        pending = { code, text: desc ? [desc] : [] };
+        pending = { code: tag.code, text: desc ? [desc] : [] };
         continue;
       }
 
-      /* 左栏小问标签：`A` / `B` / `C`（单个大写字母，且在左边界） */
-      const partWord = line.words.find((w) => /^[A-Z]$/.test(w.t) && w.x0 < 90);
-      if (partWord) {
+      /* 左栏小问标签：行首单个大写字母（在左边界） */
+      const first = line.words[0];
+      if (first && /^[A-Z]$/.test(String(first.t || '')) && first.x0 <= 70) {
         flushBlock();
-        partLabel = partWord.t;
+        partLabel = String(first.t);
         partText = line.words
-          .filter((w) => w.x1 > partWord.x1)
+          .slice(1)
           .map((w) => w.t)
           .join(' ')
           .trim();
@@ -845,8 +1107,10 @@ export function parseApMarkScheme(doc: GeometryDoc | null | undefined): MarkSche
         continue;
       }
 
-      if (pending) {
-        pending.text.push(line.text.trim());
+      /* 续行：**整行都在右栏**才算给分点说明的续行
+       * （左栏的题面文字会偶尔越过右栏起点，不能整行照抄）。 */
+      if (pending && scoring.length && line.words[0] && line.words[0].x0 >= columnStart - 10) {
+        pending.text.push(scoring.map((w) => w.t).join(' ').trim());
       }
     }
   }
@@ -870,6 +1134,14 @@ export function parseApMarkScheme(doc: GeometryDoc | null | undefined): MarkSche
   for (const q of questions) {
     const declared = questionTotals.get(q.no);
     q.declaredTotal = declared == null ? null : declared;
+    /* 评分说明回填（bullet 覆盖不全 ⇒ 有就用 bullet，没有才用右栏原说明） */
+    const map = notes.get(q.no);
+    if (map) {
+      for (const p of q.points) {
+        const note = map.get(p.code);
+        if (note) p.text = note;
+      }
+    }
     if (declared != null && declared !== q.totalMark) {
       q.diagnostics.push(
         `官方题分(${declared}) ≠ 给分点数(${q.points.length})`

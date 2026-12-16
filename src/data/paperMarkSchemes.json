@@ -1,18 +1,18 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-14T16:08:02.170Z",
+  "generatedAt": "2026-12-16T04:38:50.134Z",
   "note": "多体系卷的评分标准给分点与题面结构（本文件由 .tools/parse-paper-mark-schemes.mjs 生成，勿手改）。判定逻辑在 src/utils/paperMarkSchemeFormat.ts（共享纯函数），门禁与产品侧共用。",
   "counts": {
     "papers": 4,
-    "questions": 34,
-    "points": 307,
+    "questions": 29,
+    "points": 263,
     "degraded": 0,
     "byFormat": {
       "ap": 2,
       "aqa": 1,
       "edexcel": 1
     },
-    "gaps": 34
+    "gaps": 30
   },
   "papers": [
     {
@@ -38,461 +38,329 @@
           "ap": 54
         }
       },
-      "totalMarks": 78,
+      "totalMarks": 54,
       "qpTotalMark": 0,
       "questionCount": 6,
-      "pointCount": 78,
-      "blockCount": 31,
+      "pointCount": 54,
+      "blockCount": 25,
       "questions": [
         {
           "no": "1",
-          "totalMark": 13,
+          "totalMark": 9,
           "declaredTotal": 9,
           "points": [
             {
               "code": "P1",
               "mark": 1,
-              "text": "one An invasive species of plant appears in a fruit grove at time t = 0 and begins to spread. The function C defined by C(t) = 7.6arctan(0.2 )t models the number of acres in the fruit grove affected by the species t 38 weeks after the species appears. It can be shown that C′(t) = . 25+ t2 (Note: Your calculator should be in radian mode.) Model Solution Scoring"
-            },
-            {
-              "code": "P1",
-              "mark": 1,
-              "text": "1 4 Average value ∫ C(t) dt −4 0 0 formula"
+              "text": "P1 is earned for the correct integral, with or without the differential, along with evidence of division"
             },
             {
               "code": "P2",
               "mark": 1,
-              "text": "1 Answer = (11.112896) = 2.778224 4 From time t = 0 to t = 4 weeks, the average number of acres affected by the invasive species was 2.778 acres. © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines Scoring Notes for Part A • P1 is earned for the correct integral, with or without the differential, along with evidence of division by 4. In the presence of the correct integral, the correct answer will suffice as evidence of division by 4. These may appear all in one step, as in the model solution, or in multiple steps. • P2 is earned for the correct answer, with or without supporting work. A reported answer should be accurate to three places after the decimal point, rounded or truncated. An inappropriately rounded answer does not earn the point. • Incorrect or unclear communication between the correct integral and the correct answer is treated as scratch work and is not considered in scoring. For example: 4 o ∫ C(t) dt =11.112896 so the average velocity is 2.778224. 0 Note: This response earns P1 for the correct integral with the correct answer as evidence of division by 4. It also earns P2 for the correct answer. 4 11.112896 o ∫ C(t) dt = = 2.778224 0 4 Note: This response earns P1 for the correct integral with the correct answer as evidence of division by 4. It also earns P2 for the correct answer. (In this instance, incorrect linkage is not considered in scoring.) 4 o ∫ C(t) dt = 2.778224 0 Note: This response earns P1 for the correct integral with the correct answer as evidence of division by 4. It also earns P2 for the correct answer. (In this instance, incorrect linkage is not considered in scoring.) 1 1 • Note that the values (11.112) and (11.113) are accurate to three digits after the decimal and 4 4 therefore earn P2. © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines"
+              "text": "P2 is earned for the correct answer, with or without supporting work. A reported answer should be"
             },
             {
               "code": "P3",
               "mark": 1,
-              "text": "C(4) −C(0) Uses average rate of =1.282008 4 − 0 change"
+              "text": "P3 may be earned by presenting the expression or value for the average rate of change. Note that"
             },
             {
               "code": "P4",
               "mark": 1,
-              "text": "38 Answer with C′(t) = =1.282008 ⇒ t = 2.154298 25+ t2 supporting work The instantaneous rate of change of C equals the average rate of change of C over the interval 0 ≤ t ≤ 4 at time t = 2.154. Scoring Notes for Part B • P3 may be earned by presenting the expression or value for the average rate of change. Note that 4 ∫ C′(t) dt because = 0 and the interval is 0 ≤ t ≤ 4, any of the following will earn P3: 0 , C(0) 4 C(4) −C(0) C(4) 5.128− 0 5.128 , , , , or 1.282. However, neither P3 nor P4 is earned by just 4 − 0 4 4 − 0 4 presenting t =1.282. • P4 is earned for the correct answer supported by the appropriate equation. A reported answer should be accurate to three places after the decimal point, rounded or truncated. An inappropriately rounded"
-            },
-            {
-              "code": "P3",
-              "mark": 1,
-              "text": "answer does not earn the point, unless an earlier C(4) −C(0) The following response, for example, earns both P3 and P4: C′(t) = when t = 2.154. 4"
+              "text": "P4 is earned for the correct answer supported by the appropriate equation. A reported answer should"
             },
             {
               "code": "P5",
               "mark": 1,
-              "text": "38 Limit expression lim C′( )t= lim t→∞ t→∞25+ t2"
+              "text": "P5 can be earned for either lim C′(t) or lim C(t)."
             },
             {
               "code": "P6",
               "mark": 1,
-              "text": "= 0 Value Scoring Notes for Part C • P5 can be earned for either lim C′(t) or lim C(t). t→∞ t→∞ • A response that includes lim C(t) is not eligible to earn P6. t→∞ 38 • For P6, arithmetic with infinity, e.g., = 0, will be considered as scratch work and will not 25+ ∞2 be considered in scoring. © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines"
+              "text": "A response that includes lim C(t) is not eligible to earn P6."
             },
             {
               "code": "P7",
               "mark": 1,
-              "text": "A′(t) = C′(t) − 0.1⋅lnt Considers A′(t) = 0 For 4 ≤ t ≤ 36, the maximum value of A(t) occurs when A′(t) = 0 or at an endpoint. A′(t) = C′(t) − 0.1⋅lnt = 0 ⇒ C′(t) = 0.1⋅lnt"
+              "text": "P7 is earned for considering A′(t) = 0, C′(t) − 0.1⋅lnt = 0, or C′(t) = 0.1⋅lnt. P7 is not earned"
             },
             {
               "code": "P8",
               "mark": 1,
-              "text": "⇒ t =11.441700 Justification t A(t) 4 5.128031 11.441700 7.316978 36 1.743056"
+              "text": "To earn P8 using a candidates test, a response must make a global argument by correctly evaluating"
             },
             {
               "code": "P9",
               "mark": 1,
-              "text": "Therefore, the number of acres affected by the species is a Answer with maximum at time t =11.442 (or 11.441) weeks. supporting work Scoring Notes for Part D • P7 is earned for considering A′(t) = 0, C′(t) − 0.1⋅lnt = 0, or C′(t) = 0.1⋅lnt. P7 is not earned by just presenting t =11.441700. A response that discusses the sign of A′(t) changing or uses the phrase “critical points of A” also earns P7. • To earn P8 using a candidates test, a response must make a global argument by correctly evaluating A(t) at t = 4, t =11.441700, and t = 36. The evaluations must be correct to the first digit after the decimal, rounded or truncated. • Alternate justifications: A′(t) > 0 for 4 < t <11.442, and A′(t) < 0 for 11.442 < t < 36. Therefore, t =11.442 is the o location of the absolute maximum for A on the interval 4 ≤ t ≤ 36. Because A′(t) changes sign from positive to negative at t =11.442 (this might be presented as o “A′(t) > 0 for t <11.442, and A′(t) < 0 for t >11.442”), it is the location of a relative"
-            },
-            {
-              "code": "P4",
-              "mark": 1,
-              "text": "maximum for A. And because t =11.442 is the only critical 4 ≤ t ≤ 36, it is the location of the absolute maximum for A on the interval. • A response that presents a local argument (such as a First Derivative Test or a Second Derivative Test) or an incorrect global argument does not earn P8 but is eligible for P9 with the correct answer. A reported answer should be accurate to three places after the decimal point, rounded or truncated."
-            },
-            {
-              "code": "P5",
-              "mark": 1,
-              "text": "An inappropriately rounded answer does not earn the point, unless an earlier due to inappropriate rounding. © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines Part A (AB): Graphing calculator required"
+              "text": "with"
             }
           ],
-          "diagnostics": [
-            "官方题分(9) ≠ 给分点数(13)"
-          ]
+          "diagnostics": []
         },
         {
           "no": "2",
-          "totalMark": 12,
+          "totalMark": 9,
           "declaredTotal": 9,
           "points": [
             {
               "code": "P1",
               "mark": 1,
-              "text": "one The shaded region R is bounded by the graphs of the functions f and g, where f(x) = 2x− 2 xand g(x) = x+ sin(πx), as shown in the figure. (Note: Your calculator should be in radian mode.) © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines Model Solution Scoring"
-            },
-            {
-              "code": "P1",
-              "mark": 1,
-              "text": "3 Form of integrand ∫ (g(x) − f(x)) dx 0"
+              "text": "P1 is earned for a response that presents an integrand of g(x) − f(x), g(x) − f(x) , f(x) − g(x),"
             },
             {
               "code": "P2",
               "mark": 1,
-              "text": "= 5.136620 Answer The area is 5.137 (or 5.136). Scoring Notes for Part A • P1 is earned for a response that presents an integrand of g(x) − f(x), g(x) − f(x) , f(x) − g(x), or f(x) − g(x) in a definite integral, with or without the differential dx. • P1 could also be earned for a difference of definite integrals with integrands g(x) and f(x). • P2 is earned for the correct answer, with or without supporting work. A reported answer should be accurate to three places after the decimal point, rounded or truncated. An inappropriately rounded answer does not earn the point. • Incorrect communication between the integral and the correct answer is treated as scratch work and is not considered in scoring. 3 o ∫ (f(x) − g(x)) dx = −5.137 so the area is 5.137. 0 Note: This response earns P1 for the integral. It also earns P2 for the correct answer. 3 o ∫ (f(x) − g(x)) dx = 5.137 0 Note: This response earns P1 for the integral. It also earns P2 for the correct answer. (In this instance, incorrect linkage is not considered in scoring.) 4 + 9π • The exact answer is . 2π © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines"
+              "text": "P2 is earned for the correct answer, with or without supporting work. A reported answer should be"
             },
             {
               "code": "P3",
               "mark": 1,
-              "text": "3 Form of integrand ∫ x(g(x) − f(x)) dx 0"
+              "text": "P3 is earned for a definite integral with an integrand presented as a product of two nonconstant"
             },
             {
               "code": "P4",
               "mark": 1,
-              "text": "= 7.704930 Answer The volume of the solid is 7.705 (or 7.704). Scoring Notes for Part B • P3 is earned for a definite integral with an integrand presented as a product of two nonconstant factors, with one of the factors equal to x, g(x) − f(x), or f(x) − g(x). • The presence or absence of the differential dx will not be considered in scoring P3 or P4. • P4 is earned for the correct answer, with or without supporting work. A reported answer should be accurate to three places after the decimal point, rounded or truncated. An inappropriately rounded"
-            },
-            {
-              "code": "P3",
-              "mark": 1,
-              "text": "answer does not earn the point, unless an earlier • Incorrect or unclear communication between the integral and the correct answer is treated as scratch work and is not considered in scoring. For example: 3 o ∫ x(f(x) − g(x)) dx = −7.705 so the volume is 7.705. 0 Note: This response earns P3 for the integral. It also earns P4 for the correct answer. 3 o ∫ x(f(x) − g(x)) dx = 7.705 0 Note: This response earns P3 for the integral. It also earns P4 for the correct answer. (In this instance, incorrect linkage is not considered in scoring.) 12 + 27π • The exact answer is . 4π © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines"
+              "text": "P4 is earned for the correct answer, with or without supporting work. A reported answer should be"
             },
             {
               "code": "P5",
               "mark": 1,
-              "text": "Form of integrand Volume 3( (g(x) − (−2))2 −(f(x) −(−2))2) dx =π∫ 0"
+              "text": "P5 is earned for a definite integral with an integrand of R2 − r2 or R2 − r2 , where one of {R, r}"
             },
             {
               "code": "P6",
               "mark": 1,
-              "text": "Integrand"
+              "text": "P6 is earned for the integral 3( (g(x) + 2)2 −(f(x) + 2)2) dx, 3( (f(x) + 2)2 −(g(x) + 2)2) dx,"
             },
             {
               "code": "P7",
               "mark": 1,
-              "text": "Limits, constant, and differential Scoring Notes for Part C • P5 is earned for a definite integral with an integrand of R2 − r2 or R2 − r2 , where one of {R, r} is correct or a difference between g and a nonzero constant, and the other is correct or a difference between f and a nonzero constant. • P6 is earned for the integral 3( (g(x) + 2)2 −(f(x) + 2)2) dx, 3( (f(x) + 2)2 −(g(x) + 2)2) dx, ∫ ∫ 0 0 or a mathematically equivalent expression. • Note P5 and P6 could be earned for a difference of definite integrals. • A response that presents an integral expression that does not include the constant π is eligible for P5 and P6 but does not earn P7. • To be eligible for P7, a response must have earned P5. • A response that reverses the difference of squares must resolve the reversal with either the constant or the limits of integration AND include the differential to earn P7. For example: A response of 3( (f(x) + 2)2 −(g(x) + 2)2) dx or 0( (f(x) + 2)2 −(g(x) + 2)2) dx o −π∫ π∫ 0 3 earns P5, P6, and P7. A response of 3( (f(x) + 2)2 −(g(x) + 2)2) dx earns P5 and P6 but does not earn P7. o π∫ 0 • A response of only 3( (g(x) − (−2))2 −(f(x) −(−2))2) dx earns P5, P6, and P7. π∫ 0 © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines"
+              "text": "To be eligible for P7, a response must have earned P5."
             },
             {
               "code": "P8",
               "mark": 1,
-              "text": "f′(x) =g ′(x ) ⇒2 x 2− 1= +πcos(πx) f′(x) = ′g( )x"
+              "text": "P8 is earned for a general statement, such as f′(x) = ′g(x), or for any correct equation formed by"
             },
             {
               "code": "P9",
               "mark": 1,
-              "text": "⇒x 0.=675819 Answer The lines tangent to the graphs of f and g are parallel at x = 0.676 (or 0.675). Scoring Notes for Part D • P8 is earned for a general statement, such as f′(x) = ′g(x), or for any correct equation formed by substitutinxg −2 2 for f′(x), 1+πcos(πx) for g′(x), or both. • P9 is earned for the correct answer, with or without supporting work. A reported answer should be accurate to three places after the decimal point, rounded or truncated. An inappropriately rounded"
-            },
-            {
-              "code": "P3",
-              "mark": 1,
-              "text": "answer does not earn the point, unless an earlier © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines Part B (AB or BC): Graphing calculator not allowed"
+              "text": "P9 is earned for the correct answer, with or without supporting work. A reported answer should be"
             }
           ],
-          "diagnostics": [
-            "官方题分(9) ≠ 给分点数(12)"
-          ]
+          "diagnostics": []
         },
         {
           "no": "3",
-          "totalMark": 10,
+          "totalMark": 9,
           "declaredTotal": 9,
           "points": [
             {
               "code": "P1",
               "mark": 1,
-              "text": "one"
-            },
-            {
-              "code": "P1",
-              "mark": 1,
-              "text": "R(2) − R(0) Answer with setup R′(1) ≈ 2 − 0"
+              "text": "To earn P1, a response must present the answer along with the supporting work of a difference and a"
             },
             {
               "code": "P2",
               "mark": 1,
-              "text": "Units 100 −90 10 = = = 5 words per minute per minute 2 2 Scoring Notes for Part A • To earn P1, a response must present the answer along with the supporting work of a difference and a quotient using values from the table. 100 −90 10 100 −90 R(2) − R(0) , , , or = 5 is sufficient to earn P1. o 2 − 0 2 − 0 2 2 − 0 R(2) − R(0) by itself is not sufficient to earn P1. o 2 − 0 • P2 is earned for correct units, whether or not they are attached to a numerical value for the average rate of change. • P2 is also earned for the units “words minute2 .” © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines"
+              "text": "P2 is earned for correct units, whether or not they are attached to a numerical value for the average"
             },
             {
               "code": "P3",
               "mark": 1,
-              "text": "R is differentiable implies R is continuous. Differentiable implies continuous"
+              "text": "To earn P3, a response must state that R is continuous because R is differentiable (or equivalent). A"
             },
             {
               "code": "P4",
               "mark": 1,
-              "text": "R(0) = 90 <155 < R(10) =162 Answer with justification Therefore, by the Intermediate Value Theorem, there must be a value c, with 0 < c <10, such that R(c) =155. Scoring Notes for Part B • To earn P3, a response must state that R is continuous because R is differentiable (or equivalent). A response that simply states “R is continuous” without justification does not earn P3. • A response does not need to earn P3 to be eligible for P4. • To earn P4, a response must indicate that R(0) <155 (or R(2) <155 or R(8) <155) and R(10) >155, state that “R is continuous,” and answer “yes” in some way. • To earn P4, a response need not explicitly name the Intermediate Value Theorem, but if a theorem is named, it must be correct. © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines"
+              "text": "To earn P4, a response must indicate that R(0) <155 (or R(2) <155 or R(8) <155) and"
             },
             {
               "code": "P5",
               "mark": 1,
-              "text": "10 Form of trapezoidal ∫ R(t) dt 0 sum R(0) + R(2) R(2) + R(8) ≈ (2 − 0) + (8− 2) 2 2 R(8) + R(10) + (10 −8) 2"
+              "text": "Read “=” as “≈” for P5."
             },
             {
               "code": "P6",
               "mark": 1,
-              "text": "90 +100 100 +150 150 +162 Answer with = (2 − 0) + (8− 2) + (10 −8) 2 2 2 supporting work 190 250 312 = (2) + (6) + (2) =190 + 750 + 312 =1252 2 2 2 Scoring Notes for Part C • Read “=” as “≈” for P5. • The form of a trapezoidal sum includes three terms, each of which includes a product of two factors, 1 where one of the factors incorporates the as part of the product. To earn P5, at least five of the six 2 factors must be correct. If any of the six factors is incorrect, the response does not earn P6. Consider the following examples: 90 +100 100 +150 150 +162 (2 − 0) + (8− 2) + (10 −8) earns P5 and is sufficient to earn P6. o 2 2 2 190 250 312 (2) + (6) + (2) earns P5 and is sufficient to earn P6. o 2 2 2 1 ((R(0) + R(2))(2) + (R(2) + R(8))(6) + (R(8) + R(10))(2)) earns P5 and is eligible for P6. o 2 90 +100 100 +150 150 +162 (2) + (2) + (2) earns P5 but is not eligible for P6. o 2 2 2 (Note that the factor of 2 in the second term of this expression is incorrect.) • Special case: A response of (90 +100) + (100 +150)3+ (150 +162) earns both P5 and P6. • To be eligible for P6, a response must have earned P5. Special case: A response of 95⋅2 +125⋅6 +156⋅2 earns P6 but does not earn P5. 90 +100 100 +150 150 +162 • A response of (2 − 0) + (8− 2) + (10 −8) or equivalent banks P6 2 2 2 (i.e., subsequent errors in simplification will not be considered in scoring for P6). (90⋅2 +100⋅6 +150⋅2) + (100⋅2 +150⋅6 +162⋅2) • A response of or equivalent earns both P5 2 and P6. (Note that the average of the left Riemann sum and right Riemann sum is equivalent to the trapezoidal sum.) • A completely correct left Riemann sum (e.g., 90⋅2 +100⋅6 +150⋅2 =1080) or a completely correct right Riemann sum (e.g., 100⋅2 +150⋅6 +162⋅2 =1424) earns P5 but does not earn P6. © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines"
+              "text": "To be eligible for P6, a response must have earned P5."
             },
             {
               "code": "P7",
               "mark": 1,
-              "text": "10 Integrand W(t) dt = ⌠  10( − t2 +8t +100 ) dt 3 ∫ 0 ⌡ 10 0"
+              "text": "P7 is earned for an indefinite or definite integral with integrand W(t), with or without the"
             },
             {
               "code": "P8",
               "mark": 1,
-              "text": "10 Antiderivative = ( − t3 + 4t2 +100t ) 1 10 0 = ( − ⋅1000 + 4⋅100 +100⋅10 ) − ( − ⋅0 + 4⋅0 +100⋅0 )"
+              "text": "P8 is earned for the correct antiderivative, with or without the constant of integration."
             },
             {
               "code": "P9",
               "mark": 1,
-              "text": "1 1 Answer 10 10 =1300 Based on the model, the teacher has read 1300 words by the end of the 10 minutes. Scoring Notes for Part D • P7 is earned for an indefinite or definite integral with integrand W(t), with or without the differential dt. • P8 is earned for the correct antiderivative, with or without the constant of integration. • To be eligible for P9, a response must have earned P8. • A response of ( − 10⋅00 4+ 10⋅0 1+00 10⋅ ) − ( − 0⋅ 4+ 0⋅ 1+00 0⋅ ) or equivalent banks P9 1 1 10 10 (i.e., subsequent errors in simplification will not be considered in scoring for P9). © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines Part A (AB or BC): Graphing calculator not allowed"
+              "text": "To be eligible for P9, a response must have earned P8."
             }
           ],
-          "diagnostics": [
-            "官方题分(9) ≠ 给分点数(10)"
-          ]
+          "diagnostics": []
         },
         {
           "no": "4",
-          "totalMark": 17,
+          "totalMark": 9,
           "declaredTotal": 9,
           "points": [
             {
               "code": "P1",
               "mark": 1,
-              "text": "one The continuous function f is defined on the closed interval 6− ≤x 1≤2 . The graph of f, consisting of two semicircles and one line segment, is shown in the figure. x Let g be the function defined by g(x) = ∫ f(t) dt. 6 © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines Model Solution Scoring"
-            },
-            {
-              "code": "P1",
-              "mark": 1,
-              "text": "g′(x) = f(x) Considers g′(x) = f(x)"
+              "text": "P1 is earned for g′ = f , g′(x) = f(x), or g′(8) = f(8) in part A."
             },
             {
               "code": "P2",
               "mark": 1,
-              "text": "g′(8) = f(8) =1 Answer Scoring Notes for Part A • P1 is earned for g′ = f , g′(x) = f(x), or g′(8) = f(8) in part A. • A response of g′(8) = f(8) =1 earns both P1 and P2. • A response that does not earn P1 can earn P2 with an implied application of the Fundamental Theorem of Calculus (e.g., g′(8) =1 or f(8) =1). • A response of g′(8) = f(8) − f(6) =1 earns P2 but not P1. © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines"
+              "text": "A response of g′(8) = f(8) − f(6) =1 earns P2 but not P1."
             },
             {
               "code": "P3",
               "mark": 1,
-              "text": "B Find all values of x in the open interval −6 < x <12 at which the graph of g has a Give a reason for your answer."
-            },
-            {
-              "code": "P3",
-              "mark": 1,
-              "text": "The graph of g has a sign, which is where g′ = f changes from decreasing to"
+              "text": "P3 is earned only for an answer of x = −3, x = 3, and x = 6. If any other/additional values of x in"
             },
             {
               "code": "P4",
               "mark": 1,
-              "text": "Reason increasing or vice versa. The graph of g has points of inflection at x = −3 and x = 6 because f changes from decreasing to increasing there."
-            },
-            {
-              "code": "P6",
-              "mark": 1,
-              "text": "The graph of g also has a changes from increasing to decreasing there. Scoring Notes for Part B • P3 is earned only for an answer of x = −3, x = 3, and x = 6. If any other/additional values of x in −6 < x <12 are declared to be points of inflection, the response does not earn either P3 or P4. Consideration of x = −6 or of x =12 does not impact scoring. • To earn P4, a response must tie the reason to the given graph of f."
-            },
-            {
-              "code": "P7",
-              "mark": 1,
-              "text": "A response of “g has a o increasing to decreasing or decreasing to increasing there” earns both P3 and P4."
-            },
-            {
-              "code": "P8",
-              "mark": 1,
-              "text": "A response of “g has a o changes sign there” earns both P3 and P4."
-            },
-            {
-              "code": "P9",
-              "mark": 1,
-              "text": "A response of “g has a o extrema there” earns both P3 and P4."
-            },
-            {
-              "code": "P10",
-              "mark": 1,
-              "text": "A response of “g has a o concavity there” earns P3 but not P4."
-            },
-            {
-              "code": "P11",
-              "mark": 1,
-              "text": "A response of “g has a o changes sign there” earns P3 but not P4. A response that relies upon an ambiguous term such as “the function” or “the graph” does not o earn P4. • Special case: A response with two of the three correct x-values with correct reasoning and no other/additional values of x declared to be points of inflection earns P4 but not P3. © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines"
+              "text": "To earn P4, a response must tie the reason to the given graph of f."
             },
             {
               "code": "P5",
               "mark": 1,
-              "text": "12 1 g(12) g(12) = ∫ f(t) dt = ⋅ 6 3⋅ =9 6 2"
+              "text": "Unlabeled values do not earn either P5 or P6."
             },
             {
               "code": "P6",
               "mark": 1,
-              "text": "0 6 π 9π g(0) g( ) f=(x) dx =f(−x) dx 0=2− = − 3 ∫ ∫ 6 0 2 2 Scoring Notes for Part C • Unlabeled values do not earn either P5 or P6. • P5 is earned for a response of g(12) = 9, with or without supporting work. 9π • P6 is earned for a response of g(0) = − , with or without supporting work. 2 Note: Incorrect communication between the label “g(0)” and the answer will be treated as scratch 6 9π work and will not impact scoring. For example, g(0) = ∫ f(x) dx = − earns P6. 0 2 © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines"
+              "text": "P6 is earned for a response of g(0) = − , with or without supporting work."
             },
             {
               "code": "P7",
               "mark": 1,
-              "text": "For −6 ≤ x ≤12, g attains a minimum either when Considers g′(x) = 0 g′(x) = f(x) = 0 or at an endpoint. g′(x) = f(x) = 0"
+              "text": "P7 is earned for considering g′(x) = 0 or f(x) = 0. P7 is not earned by just presenting x = 0 and"
             },
             {
               "code": "P8",
               "mark": 1,
-              "text": "⇒ x = 0, x = 6 Justification x g(x) −60 9π 0 − 2 60 12 9"
+              "text": "To earn P8 using a candidates test, a response must make a global argument by providing"
             },
             {
               "code": "P9",
               "mark": 1,
-              "text": "Therefore, on the closed interval −6 ≤ x ≤12, g attains an Answer absolute minimum value at x = 0. Scoring Notes for Part D • P7 is earned for considering g′(x) = 0 or f(x) = 0. P7 is not earned by just presenting x = 0 and x = 6. A response that discusses the sign of g′(x) or f(x) changing OR uses the phrase “critical points of g” also earns P7. • To earn P8 using a candidates test, a response must make a global argument by providing evaluations or reasoning for each of g(−6), g(0), g(6), and g(12) (and no other x-values). • Alternate justification and answer: Because g′(x) ≤ 0 (or f(x) ≤ 0) for −6 ≤ x < 0 and g′(x) ≥ 0 (or f(x) ≥ 0) for 0 < x ≤12, the absolute minimum of g occurs at x = 0. • A response that presents a local argument (such as a First Derivative Test or a Second Derivative Test) or an incorrect global argument does not earn P8 but is eligible for P9 with the correct answer of x = 0. • For P8, values of g(0) and g(12) can be imported from part C. A response can earn P9 with an answer that is consistent with the imported values. © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines Part B (AB): Graphing calculator not allowed"
+              "text": ""
             }
           ],
-          "diagnostics": [
-            "官方题分(9) ≠ 给分点数(17)"
-          ]
+          "diagnostics": []
         },
         {
           "no": "5",
-          "totalMark": 10,
+          "totalMark": 9,
           "declaredTotal": 9,
           "points": [
             {
               "code": "P1",
               "mark": 1,
-              "text": "one Two particles, H and J, are moving along the x-axis. Fot≤r 0≤ 5, the position of particle H at time t is given by x (t) = e t and the velocity of particle J at time t is given by v (t)= 2t ( t2− 1 )3 . 4t2 −"
-            },
-            {
-              "code": "P1",
-              "mark": 1,
-              "text": "x ′(=t) v (=t) (−2t 4)− e4t2 t Considers x ′ H H H"
+              "text": "P1 can be earned by presenting x ′(t), x ′(1), x ′(t), x ′(1), (−2 t 4)−4te t, or (2 ⋅1 −4)e12 −4 ⋅1."
             },
             {
               "code": "P2",
               "mark": 1,
-              "text": "x = (1) =v−2 −3 e Answer ′(1) H H Scoring Notes for Part A 2 • P1 can be earned by presenting x ′(t), x ′(1), x ′(t), x ′(1), (−2 t 4)−4te t, or (2 ⋅1 −4)e12 −4 ⋅1. H H −3 • An unsupported answer of −2e earns P2 but not P1. © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines"
+              "text": "An unsupported answer of −2e earns P2 but not P1."
             },
             {
               "code": "P3",
               "mark": 1,
-              "text": "From part A, x ′(t) = v (t) = (2t − 4)et2−4t. Considers sign of H H x ′(t) or v (t) H J x ′(t) = (2t − 4)et2−4t = 0 ⇒ t = 2 H"
+              "text": "To earn P3, a response can do one of the following:"
             },
             {
               "code": "P4",
               "mark": 1,
-              "text": "Analysis for one x ′(t) < 0 for 0 < t < 2, and x ′(t) > 0 for 2 < t < 5. particle H H"
+              "text": "To earn P4, a response can provide an analysis of signs of velocity or direction of motion on the"
             },
             {
               "code": "P5",
               "mark": 1,
-              "text": "Thus, particle H is moving to the left for 0 < t < 2 and moving Answer with reason to the right for 2 < t < 5. v (t) = 2t ( t2 −1 )3 = 0 for 0 < t < 5 ⇒ t =1 J v (t) < 0 for 0 < t <1, and v (t) > 0 for 1< t < 5. J J Thus, particle J is moving to the left for 0 < t <1 and moving to the right for 1< t < 5. Therefore, particles H and J are moving in opposite directions for 1< t < 2. Scoring Notes for Part B • To earn P3, a response can do one of the following: Set x ′(t) = 0, v (t) = 0, or (2t − 4)et2−4t = 0 o H H Set v (t) = 0 or 2t ( t2 −1 )3 = 0 o J Identify t = 2 for particle H and no other values in the interval 0 < t < 5 o Identify t =1 for particle J and no other values in the interval 0 < t < 5 o Identify the interval 1< t < 2 o • To earn P4, a response can provide an analysis of signs of velocity or direction of motion on the interval 0 < t < 5 for either particle H or particle J. • To be eligible for P5, a response must provide correct analyses of signs of velocity or direction of motion on the interval 0 < t < 5 for both particles. • Only analysis within the interval 0 < t < 5 will be considered in scoring. © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines"
+              "text": "To be eligible for P5, a response must provide correct analyses of signs of velocity or direction of"
             },
             {
               "code": "P6",
               "mark": 1,
-              "text": "Answer with reason v (2) > 0 and v ′(2) > 0. J J Because v (2) and v ′(2) have the same sign, the speed of J J particle J is increasing at t = 2. Scoring Notes for Part C • An evaluation of v (2) is not necessary, but if a value is presented, it must be correct. The correct J value is v (2) =108. J • An evaluation of v ′(2) is not necessary, but if a value is presented, it must be correct. The correct J value is v ′(2) = 486. J • A response can either import the analysis for the sign of v (2) from part B or restart. J • A response that stated “v (t) > 0 fot<r 1< 5” in part B does not need to restate v (2) > 0 and J J earns P6 for “v (2) and v ′(2) have the same sign, so the speed is increasing.” J J"
+              "text": "Answer with reason"
             },
             {
               "code": "P7",
               "mark": 1,
-              "text": "2 2 Integrand xx (2) = (0) + v (t) dt =t ( t2+2 )3 dt1 − J J ∫ J ∫7 0 0"
+              "text": "To earn P7, a response must present an indefinite or definite integral with an integrand of v (t) or"
             },
             {
               "code": "P8",
               "mark": 1,
-              "text": "Antiderivative 2 = t +7 1( 2 − )4 1"
+              "text": "P8 is earned for an antiderivative of the form k ( t2 −1 )4 or equivalent, for k > 0. If k ≠ , then"
             },
             {
               "code": "P9",
               "mark": 1,
-              "text": "4  Answer 0 = 7 + 1( (3)4 −(−1)4) = 7 + (80) = 27 1 4 4 Scoring Notes for Part D • To earn P7, a response must present an indefinite or definite integral with an integrand of v (t) or J 2t ( t2 −1 )3 . (See below for notes on how to handle a missing differential dt.) 1 • P8 is earned for an antiderivative of the form k ( t2 −1 )4 or equivalent, for k > 0. If k ≠ , then 4 the response is not eligible to earn P9. • A response of 7 + 1( (3)4 −(1− )4) or equivalent banks P9 (i.e., subsequent errors in simplification 4 will not be considered in scoring for P9). Note: An ambiguous response, such as 7 + 1( (3)4 −(1− )4 , does not bank P9 and therefore must go 4 1 on to resolve the ambiguity with a correct final answer (e.g., 7 + (80) or 27) to earn P9. 4 © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines • If the differential dt is missing: 2 o Writing ∫ v J (t) earns P7 and is eligible to earn P8 and P9. 0 2 o Writing 7 + ∫ v J (t) earns P7 and is eligible to earn P8 and P9. 0 2 o Writing ∫ v J (t) + 7 introduces an ambiguity for the intended integrand. 0 2 2  v (t) + 7 = 1( t2 −1 )4 + 7 resolves the ambiguity. ∫ J 0 4  0 Therefore, this earns P7 and P8 and is eligible for P9. 2 2  v (t) + 7 = 1( t2 −1 )4 + 7t confirms that an incorrect integrand was used.  ∫ J 0 4  0 Therefore, this does not earn P7, earns P8, and is not eligible for P9.  If the ambiguity is not resolved, this does not earn P7, P8, or P9. • Alternate solution using u-substitution: Let u = t2 −1, then du = 2t dt . t = 0 ⇒ u = −1 t = 2 ⇒ u = 3 2 2 x (2) = x (0) + v (t) dt = 7 + 2t ( t2 −1 )3 dt J J ∫ J ∫ 0 0 3 3 = 7 + u3du = 7 + 1 u4 ∫ −1 4  −1 = 7 + 1( (3)4 −(−1)4) = 7 + (80) = 27 1 4 4 • Alternate solution using indefinite integral: ( t2 1 )3 −dt 1( =t2 −1 )4 + C ∫2t 4 x (0) = 7 = 1( 02 −1 )4 + C ⇒ C = 27 J 4 4 x (t) = 1( t2 −1 )4 + 27 J 4 4 x (2) = 1( 22 −1 )4 + = = 27 27 108 J 4 4 4 © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines Part B (AB): Graphing calculator not allowed"
+              "text": "A response of 7 + 1( (3)4 −(1− )4) or equivalent banks P9 (i.e., subsequent errors in simplification"
             }
           ],
-          "diagnostics": [
-            "官方题分(9) ≠ 给分点数(10)"
-          ]
+          "diagnostics": []
         },
         {
           "no": "6",
-          "totalMark": 16,
+          "totalMark": 9,
           "declaredTotal": 9,
           "points": [
             {
               "code": "P1",
               "mark": 1,
-              "text": "one 1 Consider the curve G defined by the equation y3 − y2 − y+ 2x0= . 4 Model Solution Scoring"
-            },
-            {
-              "code": "P1",
-              "mark": 1,
-              "text": "d 1 d Implicit dx 4 dx differentiation dy dy dy x ⇒ 3y2 ⋅ − 2y⋅ − + = 0 dx dx dx 2"
+              "text": "P1 is earned only for the correct implicit differentiation of y3 − y2 − y+ 2x = 0. Responses may"
             },
             {
               "code": "P2",
               "mark": 1,
-              "text": "x Verification ⇒ ( 3y2− 2y− 1 )dy = − dx 2 dy −x ⇒ = dx 2 ( 3y22− y1− ) Scoring Notes for Part A 1 • P1 is earned only for the correct implicit differentiation of y3 − y2 − y+ 2x = 0. Responses may 4 dy use alternative notations for , such as y′. dx • To be eligible for P2, a response must have earned P1. • It is sufficient to present ( 3y2− 2y− 1 )dy = − to earn P2, provided there are no subsequent x dx 2 errors. © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines"
+              "text": "To be eligible for P2, a response must have earned P1."
             },
             {
               "code": "P3",
               "mark": 1,
-              "text": "B There is a"
+              "text": "A response can earn P3 with = − , = − , “slope is − ,” or equivalent."
             },
             {
               "code": "P4",
               "mark": 1,
-              "text": "(2, −1) to approximate the y-coordinate of"
-            },
-            {
-              "code": "P3",
-              "mark": 1,
-              "text": "dy − 2 1 Slope of tangent line = = − dx 2(3+ 2 −1) 4 (,x y)=(2,−1)"
-            },
-            {
-              "code": "P4",
-              "mark": 1,
-              "text": "1 Tangent line y ≈ −1 − (1.6 −2) = −0.9 4 approximation Scoring Notes for Part B dy 1 dy 1 1 • A response can earn P3 with = − , = − , “slope is − ,” or equivalent. dx 4 dx 4 4 (,x y)=(2,−1) 1 • A response that presents a linear approximation with a slope of − also earns P3. 4 dy 1 • A response that declares (or the slope) equal to any nonzero value k ≠ − does not dx 4 (,x y)=(2,−1) earn P3. Such a response earns P4 for a presented approximation mathematically equivalent to 1− +k (0−.4 ). 1 • P4 cannot be earned with a linear approximation using a slope other than − if that slope has not 4 dy been declared to be the value of . dx (,x y)=(2,−1) • A response does not have to present the tangent line equation but must clearly demonstrate its use at x =1.6 in finding the requested approximation to be eligible for P4. 1 • A response of 1− − (0−.4 ) earns both P3 and P4. 4 1 • A response of 1− − (1.6 −2) or equivalent banks P4 (i.e., subsequent errors in simplification will 4 not be considered in scoring for P4). 1 Note: An ambiguous response, such as 1− − (1.6 −2, does not bank P4 and therefore must go on 4 to resolve the ambiguity with a correct final answer (e.g., −0.9) to earn P4. © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines"
-            },
-            {
-              "code": "P7",
-              "mark": 1,
-              "text": "C For x > 0 and y > 0, there is a"
-            },
-            {
-              "code": "P8",
-              "mark": 1,
-              "text": ""
+              "text": "P4 cannot be earned with a linear approximation using a slope other than − if that slope has not"
             },
             {
               "code": "P5",
               "mark": 1,
-              "text": "For x > 0, the curve G has a vertical tangent line when Sets denominator equal to 0 2 ( 3y2 − 2y −1 ) = 0."
+              "text": "P5 is earned with any of 2 ( 3y2 − 2y −1 ) = 0, 3y2 − 2y −1= 0, 2(3y ±1)(y ±1) = 0, or"
             },
             {
               "code": "P6",
               "mark": 1,
-              "text": "2 ( 3y2 − 2y −1 ) = 0 ⇒ 2(3y +1)(y −1) = 0 Answer Because y > 0, it follows that y =1."
-            },
-            {
-              "code": "P11",
-              "mark": 1,
-              "text": "The line tangent to the curve is vertical at the curve where y =1. Scoring Notes for Part C • P5 is earned with any of 2 ( 3y2 − 2y −1 ) = 0, 3y2 − 2y −1= 0, 2(3y ±1)(y ±1) = 0, or (3y ±1)(y ±1) = 0. • To be eligible for P6, a response must have earned P5. dy −x • A response does not need to consider the numerator of = to earn P5 or P6; dx 2 ( 3y2 − 2y −1 ) considering the denominator is sufficient. 1 • A response that states solutions of y = − and y =1, but does not clearly identify that y =1 is the 3 only solution to the prompt, does not earn P6. • In the presence of algebraic work to find the value of y, P6 is earned only if the algebraic work is correct. • A response of “2 ( 3y2 − 2y −1 ) = 0, y =1” earns both P5 and P6. © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines"
-            },
-            {
-              "code": "P1",
-              "mark": 1,
-              "text": "particle is at the dt dt"
+              "text": "To be eligible for P6, a response must have earned P5."
             },
             {
               "code": "P7",
               "mark": 1,
-              "text": "d d Attempts implicit (2xy + ln y) = (8) dt dt differentiation with respect to t dx dy 1 dy 2y +x 2 + = 0 dt dt y dt"
+              "text": "P7 is earned for implicitly differentiating 2xy + ln y = 8 with respect to t with at most one error."
             },
             {
               "code": "P8",
               "mark": 1,
-              "text": "dx dy 1 dy 2y +x 2 + = 0 dt dt y dt"
+              "text": "P8 is earned for an equation equivalent to 2y +x 2 + = 0."
             },
             {
               "code": "P9",
               "mark": 1,
-              "text": "dy 1dy Answer 2(3)(1) + 2(4) + = 0 dt 1 dt dy dy 2 ⇒ 6 + 9 = 0 ⇒ = − dt dt 3 Scoring Notes for Part D • P7 is earned for implicitly differentiating 2xy + ln y = 8 with respect to t with at most one error. dx dy 1 dy • P8 is earned for an equation equivalent to 2y +x 2 + = 0. dt dt y dt • To be eligible for P9, a response must have earned P7 and P8, with no errors in implicit differentiation. 2 • P9 is earned only for the value of − . 3 • Alternate solution: dy dy dx = ⋅ dt dx dt d d dy 1 dy dy −2y (2xy + ln y) = (8) ⇒ 2y + 2x + = 0 ⇒ = dx dx dx y dx dx 1 2x + y dy − 2( 1) 2 = = − dx 1 9 (x, y)=(4,1) 2(4) + 1 dy dy dx 2 2 = ⋅ = − 3⋅ = − dt dx dt 9 3 (x, y)=(4,1) (x, y)=(4,1) P7 is earned for an implicit differentiation with respect to x with at most one error, as long as o dy dx is eventually correctly linked to . dx dt dy dx P8 is earned for finding and multiplying the result by = 3. o dx dt dy P8 can be earned for a stated incorrect , as long as it is multiplied by 3. o dx 2 P9 is only earned for a correct value of − or equivalent. o 3 dy dy dx Stating = ⋅ alone does not earn any points. o dt dx dt © 2025 College Board"
+              "text": "To be eligible for P9, a response must have earned P7 and P8, with no errors in implicit"
             }
           ],
-          "diagnostics": [
-            "官方题分(9) ≠ 给分点数(16)"
-          ]
+          "diagnostics": []
         }
       ],
       "qpQuestions": [
@@ -660,7 +528,8 @@
         }
       ],
       "diagnostics": [
-        "格式判定：ap 命中 54 条证据（{\"edexcel\":0,\"aqa\":0,\"ap\":54}）"
+        "格式判定：ap 命中 54 条证据（{\"edexcel\":0,\"aqa\":0,\"ap\":54}）",
+        "第 1 页：找不到 Scoring 栏起点 ⇒ 该页不解析"
       ]
     },
     {
@@ -686,481 +555,329 @@
           "ap": 54
         }
       },
-      "totalMarks": 82,
+      "totalMarks": 54,
       "qpTotalMark": 0,
       "questionCount": 6,
-      "pointCount": 82,
-      "blockCount": 31,
+      "pointCount": 54,
+      "blockCount": 26,
       "questions": [
         {
           "no": "1",
-          "totalMark": 13,
+          "totalMark": 9,
           "declaredTotal": 9,
           "points": [
             {
               "code": "P1",
               "mark": 1,
-              "text": "one An invasive species of plant appears in a fruit grove at time t = 0 and begins to spread. The function C defined by C(t) = 7.6arctan(0.2 )t models the number of acres in the fruit grove affected by the species t 38 weeks after the species appears. It can be shown that C′(t) = . 25+ t2 (Note: Your calculator should be in radian mode.) Model Solution Scoring"
-            },
-            {
-              "code": "P1",
-              "mark": 1,
-              "text": "1 4 Average value ∫ C(t) dt −4 0 0 formula"
+              "text": "P1 is earned for the correct integral, with or without the differential, along with evidence of division"
             },
             {
               "code": "P2",
               "mark": 1,
-              "text": "1 Answer = (11.112896) = 2.778224 4 From time t = 0 to t = 4 weeks, the average number of acres affected by the invasive species was 2.778 acres. © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines Scoring Notes for Part A • P1 is earned for the correct integral, with or without the differential, along with evidence of division by 4. In the presence of the correct integral, the correct answer will suffice as evidence of division by 4. These may appear all in one step, as in the model solution, or in multiple steps. • P2 is earned for the correct answer, with or without supporting work. A reported answer should be accurate to three places after the decimal point, rounded or truncated. An inappropriately rounded answer does not earn the point. • Incorrect or unclear communication between the correct integral and the correct answer is treated as scratch work and is not considered in scoring. For example: 4 o ∫ C(t) dt =11.112896 so the average velocity is 2.778224. 0 Note: This response earns P1 for the correct integral with the correct answer as evidence of division by 4. It also earns P2 for the correct answer. 4 11.112896 o ∫ C(t) dt = = 2.72784 2 0 4 Note: This response earns P1 for the correct integral with the correct answer as evidence of division by 4. It also earns P2 for the correct answer. (In this instance, incorrect linkage is not considered in scoring.) 4 o ∫ C(t) dt = 2.778224 0 Note: This response earns P1 for the correct integral with the correct answer as evidence of division by 4. It also earns P2 for the correct answer. (In this instance, incorrect linkage is not considered in scoring.) 1 1 • Note that the values (11.112) and (11.113) are accurate to three digits after the decimal and 4 4 therefore earn P2. © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines"
+              "text": "P2 is earned for the correct answer, with or without supporting work. A reported answer should be"
             },
             {
               "code": "P3",
               "mark": 1,
-              "text": "C(4) −C(0) Uses average rate of =1.282008 4 − 0 change"
+              "text": "P3 may be earned by presenting the expression or value for the average rate of change. Note that"
             },
             {
               "code": "P4",
               "mark": 1,
-              "text": "38 Answer with C′(t) = =1.282008 ⇒ t = 2.154298 25+ t2 supporting work The instantaneous rate of change of C equals the average rate of change of C over the interval 0 ≤ t ≤ 4 at time t = 2.154. Scoring Notes for Part B • P3 may be earned by presenting the expression or value for the average rate of change. Note that 4 ∫ C′(t) dt because = 0 and the interval is 0 ≤ t ≤ 4, any of the following will earn P3: 0 , C(0) 4 C(4) −C(0) C(4) 5.128− 0 5.128 , , , , or 1.282. However, neither P3 nor P4 is earned by just 4 − 0 4 4 − 0 4 presenting t =1.282. • P4 is earned for the correct answer supported by the appropriate equation. A reported answer should be accurate to three places after the decimal point, rounded or truncated. An inappropriately rounded"
-            },
-            {
-              "code": "P3",
-              "mark": 1,
-              "text": "answer does not earn the point, unless an earlier C(4) −C(0) The following response, for example, earns both P3 and P4: C′(t) = when t = 2.154. 4"
+              "text": "P4 is earned for the correct answer supported by the appropriate equation. A reported answer should"
             },
             {
               "code": "P5",
               "mark": 1,
-              "text": "38 Limit expression lim C′( )t= lim t→∞ t→∞25+ t2"
+              "text": "P5 can be earned for either lim C′(t) or lim C(t)."
             },
             {
               "code": "P6",
               "mark": 1,
-              "text": "= 0 Value Scoring Notes for Part C • P5 can be earned for either lim C′(t) or lim C(t). t→∞ t→∞ • A response that includes lim C(t) is not eligible to earn P6. t→∞ 38 • For P6, arithmetic with infinity, e.g., = 0, will be considered as scratch work and will not 25+ ∞2 be considered in scoring. © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines"
+              "text": "A response that includes lim C(t) is not eligible to earn P6."
             },
             {
               "code": "P7",
               "mark": 1,
-              "text": "A′(t) = C′(t) − 0.1⋅lnt Considers A′(t) = 0 For 4 ≤ t ≤ 36, the maximum value of A(t) occurs when A′(t) = 0 or at an endpoint. A′(t) = C′(t) − 0.1⋅lnt = 0 ⇒ C′(t) = 0.1⋅lnt"
+              "text": "P7 is earned for considering A′(t) = 0, C′(t) − 0.1⋅lnt = 0, or C′(t) = 0.1⋅lnt. P7 is not earned"
             },
             {
               "code": "P8",
               "mark": 1,
-              "text": "⇒ t =11.441700 Justification t A(t) 4 5.128031 11.441700 7.316978 36 1.743056"
+              "text": "To earn P8 using a candidates test, a response must make a global argument by correctly evaluating"
             },
             {
               "code": "P9",
               "mark": 1,
-              "text": "Therefore, the number of acres affected by the species is a Answer with maximum at time t =11.442 (or 11.441) weeks. supporting work Scoring Notes for Part D • P7 is earned for considering A′(t) = 0, C′(t) − 0.1⋅lnt = 0, or C′(t) = 0.1⋅lnt. P7 is not earned by just presenting t =11.441700. A response that discusses the sign of A′(t) changing or uses the phrase “critical points of A” also earns P7. • To earn P8 using a candidates test, a response must make a global argument by correctly evaluating A(t) at t = 4, t =11.441700, and t = 36. The evaluations must be correct to the first digit after the decimal, rounded or truncated. • Alternate justifications: A′(t) > 0 for 4 < t <11.442, and A′(t) < 0 for 11.442 < t < 36. Therefore, t =11.442 is the o location of the absolute maximum for A on the interval 4 ≤ t ≤ 36. Because A′(t) changes sign from positive to negative at t =11.442 (this might be presented as o “A′(t) > 0 for t <11.442, and A′(t) < 0 for t >11.442”), it is the location of a relative"
-            },
-            {
-              "code": "P4",
-              "mark": 1,
-              "text": "maximum for A. And because t =11.442 is the only critical 4 ≤ t ≤ 36, it is the location of the absolute maximum for A on the interval. • A response that presents a local argument (such as a First Derivative Test or a Second Derivative Test) or an incorrect global argument does not earn P8 but is eligible for P9 with the correct answer. A reported answer should be accurate to three places after the decimal point, rounded or truncated."
-            },
-            {
-              "code": "P5",
-              "mark": 1,
-              "text": "An inappropriately rounded answer does not earn the point, unless an earlier due to inappropriate rounding. © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines Part A (BC): Graphing calculator required"
+              "text": "with"
             }
           ],
-          "diagnostics": [
-            "官方题分(9) ≠ 给分点数(13)"
-          ]
+          "diagnostics": []
         },
         {
           "no": "2",
-          "totalMark": 20,
+          "totalMark": 9,
           "declaredTotal": 9,
           "points": [
             {
               "code": "P1",
               "mark": 1,
-              "text": "one 1 Curve C is defined by the polar equation r(θ) = 2sin2θ for 0 θ≤≤π. Curve C and the semicircle r = 2 for 0 θ≤ π≤ are shown in the xy-plane. (Note: Your calculator should be in radian mode.) Model Solution Scoring"
+              "text": "An exact answer of = 4sin(1.3)cos(1.3) earns P1."
             },
             {
               "code": "P2",
               "mark": 1,
-              "text": "A Find the rate of change of r with respect to θ at the your calculations."
-            },
-            {
-              "code": "P1",
-              "mark": 1,
-              "text": "dr Answer with setup =1.031003 dθ θ=1.3"
-            },
-            {
-              "code": "P4",
-              "mark": 1,
-              "text": "The rate of change of r with respect to θ at the C where θ=1.3 is 1.031. © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines Scoring Notes for Part A dr • An exact answer of = 4sin(1.3)cos(1.3) earns P1. dθ θ=1.3 • To earn P1, a response must indicate differentiation of r and provide the correct answer. A reported answer should be accurate to three places after the decimal point, rounded or truncated. An inappropriately rounded answer does not earn the point. dr Examples of responses with correct communication include =1.031 and o dθ θ=1.3 r′(1.3) =1.031. dr Responses with incorrect communication, such as r′(θ) =1.031, r′ =1.031, or =1.031, o dθ are sufficient to earn P1."
-            },
-            {
-              "code": "P2",
-              "mark": 1,
-              "text": "1 π Integrand including For 0 θ≤≤π, r(θ) = for θ=θ = = 0.523599 and 1 2 6 (r(θ))2 5π θ=θ = = 2.617994."
+              "text": "P2 is earned for a definite integral including (r(θ))2 , such as (r(θ))2 − (1 )2 dθ or"
             },
             {
               "code": "P3",
               "mark": 1,
-              "text": "2 6 Integrand θ 1⌠ 2 (r(θ))2 − (1 )2 dθ    2⌡  2  θ 1"
+              "text": "P3 is earned for a definite integral (or integrals) with a correct integrand, such as"
             },
             {
               "code": "P4",
               "mark": 1,
-              "text": "= 2.066769 Answer The area is 2.067 (or 2.066). Scoring Notes for Part B b • P2 is earned for a definite integral including (r(θ))2 , such as (r(θ))2 − (1 )2 dθ or ⌠     ⌡  2  a b (r(θ))2 dθ, with or without the differential dθ. ∫ a • P3 is earned for a definite integral (or integrals) with a correct integrand, such as b (r(θ))2 − (1 )2 dθ or (r(θ))2 dθ−  d(1 )2 dθ, with or without the differential dθ. ⌠  b ⌠    ∫ ⌡  2  a ⌡ 2 a c π 5π 1 • The limits θ = = 0.523599 and θ = = 2.617994 and the factor are assessed in P4, not 1 2 6 6 2 in P2 or P3. • P4 is earned for the correct answer, with or without supporting work. A reported answer should be accurate to three places after the decimal point, rounded or truncated. An inappropriately rounded"
-            },
-            {
-              "code": "P4",
-              "mark": 1,
-              "text": "answer does not earn the point, unless an earlier © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines • Incorrect or unclear communication between the correct integral and the correct answer is treated as scratch work and is not considered in scoring. For example: 5π6 (r(θ))2 − (1 )2 dθ= 4.133538 so the area is 2.067. ⌠  o    ⌡  2  π6 Note: This response earns P2 and P3 for the integral. It also earns P4 for the correct answer. 5π6 (r(θ))2 − (1 )2 dθ= 2.067 ⌠  o    ⌡  2  π6 Note: This response earns P2 and P3 for the integral. It also earns P4 for the correct answer. (In this instance, incorrect linkage is not considered in scoring.) • Special case: An indefinite integral with a correct integrand does not earn P2, earns P3, and is eligible to earn P4 with a correct answer. π 2 • A response of (r(θ))2 − (1)2 dθ= 2.067, using the symmetry of the region, earns P2, P3, ⌠     ⌡  2  π 6 and P4."
-            },
-            {
-              "code": "P1",
-              "mark": 1,
-              "text": "corresponds to the"
+              "text": "The limits θ = = 0.523599 and θ = = 2.617994 and the factor are assessed in P4, not"
             },
             {
               "code": "P5",
               "mark": 1,
-              "text": "π dx For 0 ≤θ≤ , the curve C is in the first quadrant. Thus, a Considers = 0 2 dθ"
-            },
-            {
-              "code": "P3",
-              "mark": 1,
-              "text": "the x-coordinate attains its maximum value. This will either dx occur when = 0 or at an endpoint of the interval dθ π 0 ≤θ≤ . 2 dx = 0 dθ"
+              "text": "P5 is earned for considering = 0. P5 is not earned by just presenting θ= 0.955317."
             },
             {
               "code": "P6",
               "mark": 1,
-              "text": "⇒ θ= 0.955317 Justification θ x(θ) = r(θ)cosθ 00 0.955317 0.769800 π 0 2"
+              "text": "To earn P6 using a candidates test, a response must make a global argument by correctly evaluating"
             },
             {
               "code": "P7",
               "mark": 1,
-              "text": "Therefore, the value of θ for which the farthest from the y-axis is 0.955. supporting work © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines Scoring Notes for Part C dx • P5 is earned for considering = 0. P5 is not earned by just presenting θ= 0.955317. dθ dx A response that discusses the sign of changing or uses the phrase “critical points of x(θ)” also dθ earns P5. • The value θ= 0.955317 might be presented as arccos ( ) , arcsin   , or arctan ( 2 ) . 1  2  3  3  • To earn P6 using a candidates test, a response must make a global argument by correctly evaluating π x(θ) at θ= 0, θ= 0.955317, and θ= . The evaluations must be correct to the first digit after 2 the decimal, rounded or truncated. • Alternate justifications: dx dx π > 0 for 0 <θ< 0.955, and < 0 for 0.955 <θ< . Therefore, θ= 0.955 is the o dθ dθ 2 π location of the absolute maximum for x(θ) on the interval 0 ≤θ≤ . 2 dx Because changes sign from positive to negative at θ= 0.955 (this might be presented as o dθ dx dx “ > 0 for θ< 0.955, and < 0 for θ> 0.955”), it is the location of a relative maximum dθ dθ π"
-            },
-            {
-              "code": "P6",
-              "mark": 1,
-              "text": "for x(θ). And because θ= 0.955 is the only critical 2 it is the location of the absolute maximum for x(θ) on the interval. dx d2x Because = 0 and < 0, θ= 0.955 is the location of a relative o dθ dθ2 θ=0.955 θ=0.955"
-            },
-            {
-              "code": "P7",
-              "mark": 1,
-              "text": "maximum for x(θ). And because θ= 0.955 is the only critical π 0 ≤θ≤ , it is the location of the absolute maximum for x(θ) on the interval. 2 • A response that presents only a local argument (such as a First Derivative Test or a Second Derivative Test) or an incorrect global argument does not earn P6 but is eligible for P7 with the correct answer. A reported answer should be accurate to three places after the decimal point, rounded or truncated. An inappropriately rounded answer does not earn the point, unless an earlier"
+              "text": "with π 2 π 2"
             },
             {
               "code": "P8",
               "mark": 1,
-              "text": "© 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines"
-            },
-            {
-              "code": "P1",
-              "mark": 1,
-              "text": "distance from the origin changes with respect to time when the particle is at the Show the setup for your calculations. = ( dθ) ⋅ =1.03100135⋅ 15=.465041 ⋅"
-            },
-            {
-              "code": "P8",
-              "mark": 1,
-              "text": "dr dr dr dθ dt dθ dt dθ dt θ=1.3 θ=1.3"
+              "text": "To earn P8, ⋅ can be presented either symbolically or numerically."
             },
             {
               "code": "P9",
               "mark": 1,
-              "text": "Answer The particle’s distance from the origin changes at a rate of 15.465. Scoring Notes for Part D dr dθ • To earn P8, ⋅ can be presented either symbolically or numerically. dθ dt • P8 might be earned in one or more steps. • A response of 1.031⋅15 or [answer from part A]⋅15 earns both P8 and P9. • P9 is earned for the correct answer, with or without supporting work. A reported answer should be accurate to three places after the decimal point, rounded or truncated. An inappropriately rounded"
-            },
-            {
-              "code": "P4",
-              "mark": 1,
-              "text": "answer does not earn the point, unless an earlier © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines Part B (AB or BC): Graphing calculator not allowed"
+              "text": "P9 is earned for the correct answer, with or without supporting work. A reported answer should be"
             }
           ],
-          "diagnostics": [
-            "官方题分(9) ≠ 给分点数(20)"
-          ]
+          "diagnostics": []
         },
         {
           "no": "3",
-          "totalMark": 10,
+          "totalMark": 9,
           "declaredTotal": 9,
           "points": [
             {
               "code": "P1",
               "mark": 1,
-              "text": "one"
-            },
-            {
-              "code": "P1",
-              "mark": 1,
-              "text": "R(2) − (0) R Answer with setup R′(1) ≈ 2 − 0"
+              "text": "To earn P1, a response must present the answer along with the supporting work of a difference and a"
             },
             {
               "code": "P2",
               "mark": 1,
-              "text": "Units 100 −90 10 = = = 5 words per minute per minute 2 2 Scoring Notes for Part A • To earn P1, a response must present the answer along with the supporting work of a difference and a quotient using values from the table. 100 −90 10 100 −90 R(2) − (0) R , , , or = 5 is sufficient to earn P1. o −2 0 −2 0 2 −2 0 R(2) − (0) R by itself is not sufficient to earn P1. o −2 0 • P2 is earned for correct units, whether or not they are attached to a numerical value for the average rate of change. • P2 is also earned for the units “words minute2 .” © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines"
+              "text": "P2 is earned for correct units, whether or not they are attached to a numerical value for the average"
             },
             {
               "code": "P3",
               "mark": 1,
-              "text": "R is differentiable implies R is continuous. Differentiable implies continuous"
+              "text": "To earn P3, a response must state that R is continuous because R is differentiable (or equivalent). A"
             },
             {
               "code": "P4",
               "mark": 1,
-              "text": "R(0) = 90 <155 < R(10) =162 Answer with justification Therefore, by the Intermediate Value Theorem, there must be a value c, with 0 < c <10, such that R(c) =155. Scoring Notes for Part B • To earn P3, a response must state that R is continuous because R is differentiable (or equivalent). A response that simply states “R is continuous” without justification does not earn P3. • A response does not need to earn P3 to be eligible for P4. • To earn P4, a response must indicate that R(0) <155 (or R(2) <155 or R(8) <155) and R(10) >155, state that “R is continuous,” and answer “yes” in some way. • To earn P4, a response need not explicitly name the Intermediate Value Theorem, but if a theorem is named, it must be correct. © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines"
+              "text": "To earn P4, a response must indicate that R(0) <155 (or R(2) <155 or R(8) <155) and"
             },
             {
               "code": "P5",
               "mark": 1,
-              "text": "10 Form of trapezoidal ∫ R(t) dt 0 sum"
+              "text": "Read “=” as “≈” for P5."
             },
             {
               "code": "P6",
               "mark": 1,
-              "text": "90 +100 100 +150 150 +162 Answer with = (2 − 0) + (8− 2) + (10 −8) 2 2 2 supporting work 190 250 312 = (2) + (6) + (129)0= 750+ 312+ 125=2 2 2 2 Scoring Notes for Part C • Read “=” as “≈” for P5. • The form of a trapezoidal sum includes three terms, each of which includes a product of two factors, 1 where one of the factors incorporates the as part of the product. To earn P5, at least five of the six 2 factors must be correct. If any of the six factors is incorrect, the response does not earn P6. Consider the following examples: 90 100 100+ 150 150+ 162 + (2 0)− + (8 2)−+ (10 8)− earns P5 and is sufficient to earn P6. o 2 2 2 190 250 312 (2) + (6) + (2) earns P5 and is sufficient to earn P6. o 2 2 2 1 ((R(0) +R (2))(2) + (R(2) +R (8))(6) + (R(8) + R(10))(2)) earns P5 and is eligible for P6. o 2 90 100 100+ 150 150++162 (2) + (2) + (2) earns P5 but is not eligible for P6. o 2 2 2 (Note that the factor of 2 in the second term of this expression is incorrect.) • Special case: A response of (90 100)++ (100 +150)3 (150++162) earns both P5 and P6. • To be eligible for P6, a response must have earned P5. Special case: A response of 95 2⋅ 1+25 6⋅ 1+56 2⋅ earns P6 but does not earn P5. 90 100 100+ 150 150++162 • A response of (2 0)− + (8 2)−+ (10 −8) or equivalent banks P6 2 2 2 (i.e., subsequent errors in simplification will not be considered in scoring for P6). (90 2 ⋅100+ 6 ⋅150+ 2) +⋅ (100 2 ⋅150+ 6 ⋅162+ 2) ⋅ • A response of or equivalent earns both P5 2 and P6. (Note that the average of the left Riemann sum and right Riemann sum is equivalent to the trapezoidal sum.) • A completely correct left Riemann sum (e.g., 90 2 ⋅100+ 6 ⋅150+ 2 ⋅108=0) or a completely correct right Riemann sum (e.g., 100 2 ⋅150+ 6 ⋅162+ 2 ⋅142=4) earns P5 but does not earn P6. © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines"
+              "text": "To be eligible for P6, a response must have earned P5."
             },
             {
               "code": "P7",
               "mark": 1,
-              "text": "10 Integrand W(t) dt ⌠ = 10( −t 28t+ 10+0 dt ) 3 ∫ 0 ⌡ 10 0"
+              "text": "P7 is earned for an indefinite or definite integral with integrand W(t), with or without the"
             },
             {
               "code": "P8",
               "mark": 1,
-              "text": "10 Antiderivative = ( − 4t3 + 1t200+ t ) 1 10 0 = ( − ⋅1000 + 4⋅100 +100⋅10 ) − ( − ⋅0 + 4⋅0 +100⋅0 )"
+              "text": "P8 is earned for the correct antiderivative, with or without the constant of integration."
             },
             {
               "code": "P9",
               "mark": 1,
-              "text": "1 1 Answer 10 10 =1300 Based on the model, the teacher has read 1300 words by the end of the 10 minutes. Scoring Notes for Part D • P7 is earned for an indefinite or definite integral with integrand W(t), with or without the differential dt. • P8 is earned for the correct antiderivative, with or without the constant of integration. • To be eligible for P9, a response must have earned P8. • A response of ( − 10⋅00 4+ 10⋅0 1+00 10⋅ ) − ( − 0⋅ 4+ 0⋅ 1+00 0⋅ ) or equivalent banks P9 1 1 10 10 (i.e., subsequent errors in simplification will not be considered in scoring for P9). © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines Part A (AB or BC): Graphing calculator not allowed"
+              "text": "To be eligible for P9, a response must have earned P8."
             }
           ],
-          "diagnostics": [
-            "官方题分(9) ≠ 给分点数(10)"
-          ]
+          "diagnostics": []
         },
         {
           "no": "4",
-          "totalMark": 17,
+          "totalMark": 9,
           "declaredTotal": 9,
           "points": [
             {
               "code": "P1",
               "mark": 1,
-              "text": "one The continuous function f is defined on the closed interval 6− ≤x 1≤2 . The graph of f, consisting of two semicircles and one line segment, is shown in the figure. x Let g be the function defined by g(x) = ∫ f(t) dt. 6 © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines Model Solution Scoring"
-            },
-            {
-              "code": "P1",
-              "mark": 1,
-              "text": "g′(x) = f(x) Considers g′(x) = f(x)"
+              "text": "P1 is earned for g′ = f , g′(x) = f(x), or g′(8) = f(8) in part A."
             },
             {
               "code": "P2",
               "mark": 1,
-              "text": "g′(8) = f(8) =1 Answer Scoring Notes for Part A • P1 is earned for g′ = f , g′(x) = f(x), or g′(8) = f(8) in part A. • A response of g′(8) = f(8) =1 earns both P1 and P2. • A response that does not earn P1 can earn P2 with an implied application of the Fundamental Theorem of Calculus (e.g., g′(8) =1 or f(8) =1). • A response of g′(8) = f(8) − f(6) =1 earns P2 but not P1. © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines"
+              "text": "A response of g′(8) = f(8) − f(6) =1 earns P2 but not P1."
             },
             {
               "code": "P3",
               "mark": 1,
-              "text": "B Find all values of x in the open interval 6− <x 1<2 at which the graph of g has a Give a reason for your answer."
-            },
-            {
-              "code": "P3",
-              "mark": 1,
-              "text": "The graph of g has a sign, which is where g′ = f changes from decreasing to"
+              "text": "P3 is earned only for an answer of x = −3, x = 3, and x = 6. If any other/additional values of x in"
             },
             {
               "code": "P4",
               "mark": 1,
-              "text": "Reason increasing or vice versa. The graph of g has points of inflection at x = −3 and x = 6 because f changes from decreasing to increasing there."
-            },
-            {
-              "code": "P6",
-              "mark": 1,
-              "text": "The graph of g also has a changes from increasing to decreasing there. Scoring Notes for Part B • P3 is earned only for an answer of x = −3, x = 3, and x = 6. If any other/additional values of x in 6− <x 1<2 are declared to be points of inflection, the response does not earn either P3 or P4. Consideration of x = −6 or of x =12 does not impact scoring. • To earn P4, a response must tie the reason to the given graph of f."
-            },
-            {
-              "code": "P7",
-              "mark": 1,
-              "text": "A response of “g has a o increasing to decreasing or decreasing to increasing there” earns both P3 and P4."
-            },
-            {
-              "code": "P8",
-              "mark": 1,
-              "text": "A response of “g has a o changes sign there” earns both P3 and P4."
-            },
-            {
-              "code": "P9",
-              "mark": 1,
-              "text": "A response of “g has a o extrema there” earns both P3 and P4."
-            },
-            {
-              "code": "P10",
-              "mark": 1,
-              "text": "A response of “g has a o concavity there” earns P3 but not P4."
-            },
-            {
-              "code": "P11",
-              "mark": 1,
-              "text": "A response of “g has a o changes sign there” earns P3 but not P4. A response that relies upon an ambiguous term such as “the function” or “the graph” does not o earn P4. • Special case: A response with two of the three correct x-values with correct reasoning and no other/additional values of x declared to be points of inflection earns P4 but not P3. © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines"
+              "text": "To earn P4, a response must tie the reason to the given graph of f."
             },
             {
               "code": "P5",
               "mark": 1,
-              "text": "12 1 g(12) g(12) = ∫ f(t) dt = ⋅ 6 3⋅ =9 6 2"
+              "text": "Unlabeled values do not earn either P5 or P6."
             },
             {
               "code": "P6",
               "mark": 1,
-              "text": "0 6 π 9π g(0) g( ) f=(x) dx =f(−x) dx 0=2− = − 3 ∫ ∫ 6 0 2 2 Scoring Notes for Part C • Unlabeled values do not earn either P5 or P6. • P5 is earned for a response of g(12) = 9, with or without supporting work. 9π • P6 is earned for a response of g(0) = − , with or without supporting work. 2 Note: Incorrect communication between the label “g(0)” and the answer will be treated as scratch 6 9π work and will not impact scoring. For example, g(0) = ∫ f(x) dx = − earns P6. 0 2 © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines"
+              "text": "P6 is earned for a response of g(0) = − , with or without supporting work."
             },
             {
               "code": "P7",
               "mark": 1,
-              "text": "For −6 ≤ x ≤12, g attains a minimum either when Considers g′(x) = 0 g′(x) = f(x) = 0 or at an endpoint. g′(x) = f(x) = 0"
+              "text": "P7 is earned for considering g′(x) = 0 or f(x) = 0. P7 is not earned by just presenting x = 0 and"
             },
             {
               "code": "P8",
               "mark": 1,
-              "text": "⇒ x = 0, x = 6 Justification x g(x) −60 9π 0 − 2 60 12 9"
+              "text": "To earn P8 using a candidates test, a response must make a global argument by providing"
             },
             {
               "code": "P9",
               "mark": 1,
-              "text": "Therefore, on the closed interval −6 ≤ x ≤12, g attains an Answer absolute minimum value at x = 0. Scoring Notes for Part D • P7 is earned for considering g′(x) = 0 or f(x) = 0. P7 is not earned by just presenting x = 0 and x = 6. A response that discusses the sign of g′(x) or f(x) changing OR uses the phrase “critical points of g” also earns P7. • To earn P8 using a candidates test, a response must make a global argument by providing evaluations or reasoning for each of g(−6), g(0), g(6), and g(12) (and no other x-values). • Alternate justification and answer: Because g′(x) ≤ 0 (or f(x) ≤ 0) for −6 ≤ x < 0 and g′(x) ≥ 0 (or f(x) ≥ 0) for 0 < x ≤12, the absolute minimum of g occurs at x = 0. • A response that presents a local argument (such as a First Derivative Test or a Second Derivative Test) or an incorrect global argument does not earn P8 but is eligible for P9 with the correct answer of x = 0. • For P8, values of g(0) and g(12) can be imported from part C. A response can earn P9 with an answer that is consistent with the imported values. © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines Part B (BC): Graphing calculator not allowed"
+              "text": ""
             }
           ],
-          "diagnostics": [
-            "官方题分(9) ≠ 给分点数(17)"
-          ]
+          "diagnostics": []
         },
         {
           "no": "5",
-          "totalMark": 12,
+          "totalMark": 9,
           "declaredTotal": 9,
           "points": [
             {
               "code": "P1",
               "mark": 1,
-              "text": "one dy Let y = f(x) be the particular solution to the differential equation = (3− x)y2 with initial condition dx f(1) = −1. Model Solution Scoring"
-            },
-            {
-              "code": "P1",
-              "mark": 1,
-              "text": "Find f′′(1), the value of at the dx2"
-            },
-            {
-              "code": "P1",
-              "mark": 1,
-              "text": "d2y dy Product rule = −y2 + (3− x)2y"
+              "text": "The expression = −y 2 + (3−x )y2 or = y − y2 −6 xy earns2 P1 but not P2. Such a"
             },
             {
               "code": "P2",
               "mark": 1,
-              "text": "dx2 dx Chain rule"
+              "text": "The expression = −2y or =   −6y   e2ayrns P2 but not P1. Such a"
             },
             {
               "code": "P3",
               "mark": 1,
-              "text": "dy f′′(1) f′(1) = = (3−1)(−1)2 = 2 dx (x,y)=(1,−1) d2y f′′(1) = = −(−1)2 + (3−1)(2)(−1)(2) = −9 dx2 (x,y)=(1,−1) © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines Scoring Notes for Part A d2y d2y • The expression = −y 2 + (3−x )y2 or = y − y2 −6 xy earns2 P1 but not P2. Such a dx2 dx2 response is not eligible for P3. d2y dy d2y dy dy • The expression = −2y or =   −6y   e2ayrns P2 but not P1. Such a dx2 dx dx2 dx dx  response is eligible for P3 for a consistent answer of f′′(1) = 4 or f′′(1) = −8, respectively, which dy is found by correctly substituting correct values for x, y, and . dx • A response of −(−1)2 + (3− 1)(2)(− 1)(2) earns P1, P2, and P3 regardless of any subsequent errors in simplification. • Alternate approach (using separation of variables):"
-            },
-            {
-              "code": "P5",
-              "mark": 1,
-              "text": "The particular solution for the differential equation that passes through the 2 dy 2 − (2x − 6) y = . Therefore, = . x2 − 6 x+ 3 ( x2 − 6 x+ 3 )2 dx This response has not yet earned P1, P2, or P3. A response that correctly applies the quotient rule (or product rule) and the chain rule to find o −4 ( 2x− 6 x+ 3 )2 + 4(2 x− 6) ( x2 − 6 x+ 3 ) (2 x− 6) d2y that = earns P1 and P2 and is dx2 ( x2 − 6x+ 3 )4 eligible to earn P3 for the correct answer of f′′(1) = −9. A response that correctly applies the quotient rule (or product rule) but does not correctly apply o −4 ( x2 − 6 x+ 3 )2 + 4(2 x− 6) ( x2− 6 x+ 3 ) d2y the chain rule (e.g., = ) earns P1, does not dx2 ( x2 − 6 x+ 3 )4 earn P2, and is not eligible to earn P3. A response that does not correctly apply the quotient rule (or product rule) but does correctly o d2y −4 apply the chain rule (e.g., = ) does not earn P1, earns P2, and is dx2 2 ( x2 −6 x+3 ) 2( x − 6) eligible to earn P3 for a consistent answer. © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines"
+              "text": "f′′(1)"
             },
             {
               "code": "P4",
               "mark": 1,
-              "text": "f′(1) = 2 and f′′(1) = −9 Two terms"
+              "text": "P4 and P5 can be earned with an answer consistent with incorrect values of f′(1) and f′′(1)"
             },
             {
               "code": "P5",
               "mark": 1,
-              "text": "9 Remaining term P (x) = −1+ 2(x −1) − (x −1)2 2 2 Scoring Notes for Part B • P4 and P5 can be earned with an answer consistent with incorrect values of f′(1) and f′′(1) imported from part A. • Any terms of degree greater than two or “+” does not earn P5. 9 • A response of − 1+ 2(x −1) − (x −1)2 earns P4 and P5, regardless of any subsequent algebraic 2 simplification. • A response that does not present the polynomial as powers of (x −1) but instead presents a correct 9 15 expanded/simplified form of the polynomial (e.g., − 121x+ x− ) earns P4 but not P5. 2 2"
+              "text": "Any terms of degree greater than two or “+” does not earn P5."
             },
             {
               "code": "P6",
               "mark": 1,
-              "text": "max f′′′(x) Form of error 1≤x≤1.1 3 60 f(1.1) − P (1.1) ≤ 1.1−1 ≤ (0.1)3 = 0.01 2 bound 3! 6"
+              "text": "P6 is earned for presenting either 1.1−1 or (0.1)3 . Subsequent errors in"
             },
             {
               "code": "P7",
               "mark": 1,
-              "text": "Analysis Scoring Notes for Part C max f′′′(x) 1≤x≤1.1 3 60 • P6 is earned for presenting either 1.1−1 or (0.1)3 . Subsequent errors in 3! 6 simplification will not earn P7. • To earn P7, a response must have earned P6 and must explicitly connect the error bound with 0.01; for example by communicating Error ≤ 0.01, Error Bound = 0.01, or equivalent. • A response that declares the error is equal to 0.01 (or any equivalent form of this value) does not earn P7. © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines"
+              "text": "To earn P7, a response must have earned P6 and must explicitly connect the error bound with 0.01;"
             },
             {
               "code": "P8",
               "mark": 1,
-              "text": "dy First step of f(1.2) ≈ f(1) + (1.2 −1)⋅ dx Euler’s method (1,−1) = −1+ 0.2(2) = −0.6"
+              "text": "To earn P8, a response must demonstrate the first step of Euler’s method, with the correct initial"
             },
             {
               "code": "P9",
               "mark": 1,
-              "text": "Answer with supporting work dy f(1.4) ≈ f(1.2) + (1.4 −1.2)⋅ dx (1.2,−0.6) ≈ −0.6 + 0.2(3−1.2)(−0.6)2 = −0.4704 An approximation of f(1.4) is −0.47. Scoring Notes for Part D • To earn P8, a response must demonstrate the first step of Euler’s method, with the correct initial condition, correct step size, and correct (or imported) expression for the derivative. Note: Any subsequent error in simplification or rounding will not affect the scoring for P8. • The two steps of Euler’s method may be explicit expressions or may be presented in a table. For example: dy dy xy ⋅∆x (or ⋅0.2) dx dx 1 −1 0.4 1.2 −0.6 0.1296 1.4 −0.4704 Note: In the presence of a correct answer, a table does not need to be labeled to earn both P8 and P9. In the presence of no answer or an incorrect answer, such a table must be correctly labeled to earn P8. • A response of −0.6 + 0.2(3−1.2)(−0.6)2 earns P9, regardless of any subsequent errors in simplification or rounding. • A response that imports an incorrect value for f′(1) from part A or part B is eligible to earn P9 with a consistent answer. 294 • A response may report the final answer as −0.47, (1.4, −0.47), − , or equivalent. 625 © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines Part B (BC): Graphing calculator not allowed"
+              "text": "A response of −0.6 + 0.2(3−1.2)(−0.6)2 earns P9, regardless of any subsequent errors in"
             }
           ],
-          "diagnostics": [
-            "官方题分(9) ≠ 给分点数(12)"
-          ]
+          "diagnostics": []
         },
         {
           "no": "6",
-          "totalMark": 10,
+          "totalMark": 9,
           "declaredTotal": 9,
           "points": [
             {
               "code": "P1",
               "mark": 1,
-              "text": "one The Taylor series for a function f about x = 4 is given by 1 ∞ (x − 4)n+ (x − 4)2 (x− 4)3 (x− 4)4 (x− 4)n+1 ∑ = + + + +  + and converges to f(x) on its 1 3 + (n )1n3 +2⋅ 3 3 32 4⋅ 33 ⋅ (n ) n n=1 interval of convergence. Model Solution Scoring"
-            },
-            {
-              "code": "P1",
-              "mark": 1,
-              "text": "4(x− )n+2 1(n3+ ) n 4(x− )(n+1) Sets up ratio ⋅ = (n + 2) 3n+1 (x − 4)n+1 3(n + 2)"
+              "text": "P1 is earned by presenting a correct ratio with or without absolute values. Once earned, P1 is banked"
             },
             {
               "code": "P2",
               "mark": 1,
-              "text": "(x−4)(n +1) x− 4 n+ 1 x− 4 Limit of ratio lim = lim = n→ ∞ 3(n + 2) 3 nn→+ ∞ 2 3"
+              "text": "A response that does not present a ratio is not eligible for P2."
             },
             {
               "code": "P3",
               "mark": 1,
-              "text": "x − 4 Interior of interval of <1 when − 3<x − 4< 3. 3 convergence Thus, the series converges whex<n 1 < 7."
+              "text": "A response that does not use absolute value in computing the limit is eligible for P3 if the expression"
             },
             {
               "code": "P4",
               "mark": 1,
-              "text": "∞ Considers both 1 (− )n+1⋅3 When x =1, the series is ∑ , which converges by n +1 endpoints n=1"
+              "text": "P4 is earned for considering both endpoints of the correct interval or both endpoints of an incorrect"
             },
             {
               "code": "P5",
               "mark": 1,
-              "text": "the alternating series test. Analysis and interval of convergence ∞ 3 When x = 7, the series is ∑ , which diverges by limit n +1 n=1 comparison to the harmonic series. Therefore, the series converges fxo≤r 1 < 7. © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines Scoring Notes for Part A • P1 is earned by presenting a correct ratio with or without absolute values. Once earned, P1 is banked (i.e., subsequent errors in simplification or evaluation do not impact scoring for P1). P2 is not earned if there are any errors in simplification or evaluation of the limit. • P1 is earned for ratios mathematically equivalent to any of the following: (x − 4)n+2 (x − 4)n+1 (x − 4)n+2 (n +1)3n (n + 2)3n+1 (x − 4)n+1 n3n−1 (n +1)3n ⋅ , , ⋅ , or . (n + 2)3n+1 (x − 4)n+1 (x − 4)n+1 (n +1)3n (x − 4)n (x − 4)n (n +1)3n n3n−1 • P1 is also earned for ratios mathematically equivalent to the following reciprocal ratios: (x − 4)n+1 (x − 4)n (x − 4)n+1 (n + 2)3n+1 (n +1)3n (x − 4)n (n +1)3n n3n−1 ⋅ , , ⋅ , or . (n +1)3n (x − 4)n+2 (x − 4)n+2 n3n−1 (x − 4)n+1 (x − 4)n+1 (n + 2)3n+1 (n +1)3n A response that presents any of these reciprocal ratios earns P1 and is eligible for P2, P3, and P4, but not P5. • A response that does not present a ratio is not eligible for P2. • A response that does not use the absolute value of a ratio can earn both P1 and P2. • A response that does not use absolute value in computing the limit is eligible for P3 if the expression x − 4 −1< <1 or an equivalent inequality is presented. 3 x − 4 • A response that presents an incorrect limit of form , where b > 0, is eligible for P3. b P3 is then earned for correctly finding an interval with interior (1,7) or (4− b, 4+ b). Note: x − 4 < b is not sufficient to earn P3. x − 4 < b can earn P3 if this is resolved to −b + 4 < x < b + 4 . • P4 is earned for considering both endpoints of the correct interval or both endpoints of an incorrect interval that has earned P3. • To earn P5, a response must correctly analyze the series at x =1 and x = 7, and present the correct interval of convergence. Naming of an appropriate test is sufficient for the analysis at each endpoint. In addition to the tests listed in the model solution, the direct comparison test to an appropriate series or the integral test may also be used. © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines"
+              "text": "To earn P5, a response must correctly analyze the series at x =1 and x = 7, and present the correct"
             },
             {
               "code": "P6",
               "mark": 1,
-              "text": "(x − 4) (x − 4)2 (x − 4)3 (x − 4)n First three terms f′(x) = + + + +  + "
+              "text": "P6 is earned by presenting the first three nonzero terms in a list or as part of a polynomial or series."
             },
             {
               "code": "P7",
               "mark": 1,
-              "text": "3 9 27 3n General term Scoring Notes for Part B • P6 is earned by presenting the first three nonzero terms in a list or as part of a polynomial or series. • P7 is earned by identifying the correct general term (either individually or as part of a polynomial or series)."
+              "text": "P7 is earned by identifying the correct general term (either individually or as part of a polynomial or"
             },
             {
               "code": "P8",
               "mark": 1,
-              "text": "The Taylor series for f′ is a geometric series with first term Verification x − 4 x − 4 and common ratio . 3 3 x − 4 3 x− 4 x− 4 f′(x) = = = 4− x − 3 −(x 74) − x 1− 3 Scoring Notes for Part C x − 4 3 • A response of f′(x=) is sufficient to earn P8. x − 4 1− 3 © 2025 College Board AP® Calculus AB/BC 2025 Scoring Guidelines"
+              "text": "A response of f′(x=) is sufficient to earn P8."
             },
             {
               "code": "P9",
               "mark": 1,
-              "text": "It follows from the work in part A that the interior of the interval Answer with reason of convergence of the Taylor series for f′ is 1< x < 7. Therefore, x = 8 would be outside the interval of convergence of f′, and the Taylor series for f′ would not converge to x − 4 f′(x) = at x = 8. 7 − x Scoring Notes for Part D • A response of “no, x = 8 is outside the interval of convergence” is sufficient to earn P9. • P9 can be earned with a response consistent with an incorrect interval of convergence imported from part A. • Alternate solutions: Because the series for f′(x) is geometric, this converges to f (x) for all values of x such that o x − 4 the common ratio is between −1 and 1. 3 x − 4 − 1< < 1⇒ − 3< − 4< 3⇒ 1x< < 7 x 3 Because x = 8 is outside the interval 1< x < 7, the series for f′ does not converge to o x − 4 f′(x) = at x = 8. 7 − x ∞ For x = 8 , the series is given by ∑ ( )n , which is a geometric series with r = >1. 4 4 o 3 3 n=1 Therefore, the series diverges for x = 8 . © 2025 College Board"
+              "text": "A response of “no, x = 8 is outside the interval of convergence” is sufficient to earn P9."
             }
           ],
-          "diagnostics": [
-            "官方题分(9) ≠ 给分点数(10)"
-          ]
+          "diagnostics": []
         }
       ],
       "qpQuestions": [
@@ -1328,7 +1045,8 @@
         }
       ],
       "diagnostics": [
-        "格式判定：ap 命中 54 条证据（{\"edexcel\":0,\"aqa\":0,\"ap\":54}）"
+        "格式判定：ap 命中 54 条证据（{\"edexcel\":0,\"aqa\":0,\"ap\":54}）",
+        "第 1 页：找不到 Scoring 栏起点 ⇒ 该页不解析"
       ]
     },
     {
@@ -1354,21 +1072,21 @@
           "ap": 0
         }
       },
-      "totalMarks": 78,
+      "totalMarks": 80,
       "qpTotalMark": 80,
-      "questionCount": 14,
-      "pointCount": 78,
-      "blockCount": 14,
+      "questionCount": 9,
+      "pointCount": 80,
+      "blockCount": 9,
       "questions": [
         {
           "no": "1",
           "totalMark": 9,
-          "declaredTotal": 18,
+          "declaredTotal": 9,
           "points": [
             {
               "code": "B1",
               "mark": 1,
-              "text": "Frictionless"
+              "text": "SCHEME – INTERNATIONAL Answer Frictionless"
             },
             {
               "code": "B1",
@@ -1411,19 +1129,17 @@
               "text": "Friction= 4.1 [ N ]"
             }
           ],
-          "diagnostics": [
-            "官方各小问总分之和(18) ≠ 给分点代码数(9)"
-          ]
+          "diagnostics": []
         },
         {
           "no": "2",
           "totalMark": 10,
-          "declaredTotal": 20,
+          "declaredTotal": 10,
           "points": [
             {
               "code": "B1",
               "mark": 1,
-              "text": "Question 1 total SCHEME – INTERNATIONAL Answer v–u v=u+at ⇒ a = t 5.2–0 a= 0.55 a=9.45  s–2"
+              "text": "SCHEME – INTERNATIONAL Answer v–u v=u+at ⇒ a = t 5.2–0 a= 0.55 a=9.45  s–2"
             },
             {
               "code": "M1",
@@ -1471,29 +1187,32 @@
               "text": "=0.22  m s–1"
             }
           ],
-          "diagnostics": [
-            "官方各小问总分之和(20) ≠ 给分点代码数(10)"
-          ]
+          "diagnostics": []
         },
         {
           "no": "3",
-          "totalMark": 5,
-          "declaredTotal": 16,
+          "totalMark": 7,
+          "declaredTotal": 7,
           "points": [
             {
               "code": "M1",
               "mark": 1,
-              "text": "kg  Question 2 total SCHEME – INTERNATIONAL Answer P k –3v =ma"
+              "text": "kg  SCHEME – INTERNATIONAL Answer P k –3v =ma"
             },
             {
               "code": "A1",
               "mark": 1,
-              "text": "kg  Question 2 total SCHEME – INTERNATIONAL Answer P k –3v =ma"
+              "text": "kg  SCHEME – INTERNATIONAL Answer P k –3v =ma"
+            },
+            {
+              "code": "m1",
+              "mark": 1,
+              "text": "v 250 –42 k 4 41"
             },
             {
               "code": "A1",
               "mark": 1,
-              "text": "v 250 –42 k 4 41 4 = = 3 6 41 ln   6  k = ln ( 4 ) 41 or k =log   4  6  or k =1.3862... k =1.386 [ to 4 sf ]"
+              "text": "4 = = 3 6 41 ln   6  k = ln ( 4 ) 41 or k =log   4  6  or k =1.3862... k =1.386 [ to 4 sf ]"
             },
             {
               "code": "M1",
@@ -1501,24 +1220,27 @@
               "text": "Answer 250 1.386 –3v =0"
             },
             {
+              "code": "m1",
+              "mark": 1,
+              "text": "v 2.386 250 v ="
+            },
+            {
               "code": "A1",
               "mark": 1,
-              "text": "v 2.386 250 v = 3 1 2502.386 v=   3  v=6.38  s–1"
+              "text": "3 1 2502.386 v=   3  v=6.38  s–1"
             }
           ],
-          "diagnostics": [
-            "官方各小问总分之和(16) ≠ 给分点代码数(5)"
-          ]
+          "diagnostics": []
         },
         {
           "no": "4",
-          "totalMark": 13,
-          "declaredTotal": 22,
+          "totalMark": 9,
+          "declaredTotal": 9,
           "points": [
             {
               "code": "M1",
               "mark": 1,
-              "text": "m  Question 3 total SCHEME – INTERNATIONAL Answer Clockwise moments about A = d×219×9.8"
+              "text": "m  SCHEME – INTERNATIONAL Answer Clockwise moments about A = d×219×9.8"
             },
             {
               "code": "M1",
@@ -1559,41 +1281,19 @@
               "code": "A1",
               "mark": 1,
               "text": "=2146.2+mg 2158.019...+717.57...–2146.2 m= 9.8 m=74.427... Hence, 0≤m<74"
-            },
-            {
-              "code": "M1",
-              "mark": 1,
-              "text": "SCHEME – INTERNATIONAL Answer String A will break (before string B)"
-            },
-            {
-              "code": "M1",
-              "mark": 1,
-              "text": "Clockwise moments about B =6.5×3000sin ( 46 °) [ =14027.12611 ]"
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "Anticlockwise moments about B =( 6.5–1.622 )×m×9.8 +( 6.5–1.622 )×219×9.8 [ = 47.8044m+10469.1636 ] Principle of Moments 14027.12611= 47.8044m+10469.1636"
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "m=74.427... Hence, 0≤m<74"
             }
           ],
-          "diagnostics": [
-            "官方各小问总分之和(22) ≠ 给分点代码数(13)"
-          ]
+          "diagnostics": []
         },
         {
           "no": "5",
           "totalMark": 11,
-          "declaredTotal": 22,
+          "declaredTotal": 11,
           "points": [
             {
               "code": "B1",
               "mark": 1,
-              "text": "Question 4 total SCHEME – INTERNATIONAL Answer x= ( ucosθ) t"
+              "text": "SCHEME – INTERNATIONAL Answer x= ( ucosθ) t"
             },
             {
               "code": "M1",
@@ -1646,24 +1346,22 @@
               "text": "20cos ( 25°) T =0.39 [ s ]"
             }
           ],
-          "diagnostics": [
-            "官方各小问总分之和(22) ≠ 给分点代码数(11)"
-          ]
+          "diagnostics": []
         },
         {
           "no": "6",
-          "totalMark": 10,
-          "declaredTotal": 23,
+          "totalMark": 11,
+          "declaredTotal": 11,
           "points": [
             {
               "code": "M1",
               "mark": 1,
-              "text": "Question 5 total SCHEME – INTERNATIONAL Answer –24sin4t v =  "
+              "text": "SCHEME – INTERNATIONAL Answer –24sin4t v =  "
             },
             {
               "code": "A1",
               "mark": 1,
-              "text": "Question 5 total SCHEME – INTERNATIONAL Answer –24sin4t v =  "
+              "text": "SCHEME – INTERNATIONAL Answer –24sin4t v =  "
             },
             {
               "code": "B1",
@@ -1686,9 +1384,14 @@
               "text": "v⋅r = –24"
             },
             {
+              "code": "m1",
+              "mark": 1,
+              "text": "cosθ –24 ="
+            },
+            {
               "code": "A1",
               "mark": 1,
-              "text": "cosθ –24 = ( 12 3 )2 + ( –12 )2 × ( –3 )2 + ( 2–3 3 )2 –1 cosθ= 40–12 3 ° θ=103"
+              "text": "( 12 3 )2 + ( –12 )2 × ( –3 )2 + ( 2–3 3 )2 –1 cosθ= 40–12 3 ° θ=103"
             },
             {
               "code": "B1ft",
@@ -1706,19 +1409,17 @@
               "text": "–336sin4t F =336 ⇒ k =336"
             }
           ],
-          "diagnostics": [
-            "官方各小问总分之和(23) ≠ 给分点代码数(10)"
-          ]
+          "diagnostics": []
         },
         {
           "no": "7",
           "totalMark": 7,
-          "declaredTotal": 14,
+          "declaredTotal": 7,
           "points": [
             {
               "code": "B1",
               "mark": 1,
-              "text": "Question 6 total SCHEME – INTERNATIONAL Answer  3d 3 cos ( OPC ) = =  "
+              "text": "SCHEME – INTERNATIONAL Answer  3d 3 cos ( OPC ) = =  "
             },
             {
               "code": "M1",
@@ -1751,22 +1452,25 @@
               "text": "9d 8mg R=mg – 9 mg R="
             }
           ],
-          "diagnostics": [
-            "官方各小问总分之和(14) ≠ 给分点代码数(7)"
-          ]
+          "diagnostics": []
         },
         {
           "no": "8",
-          "totalMark": 7,
-          "declaredTotal": 20,
+          "totalMark": 9,
+          "declaredTotal": 9,
           "points": [
             {
               "code": "E1",
               "mark": 1,
-              "text": "9 Question 7 total SCHEME – INTERNATIONAL Answer The lamina is symmetric about the line OX"
+              "text": "9 SCHEME – INTERNATIONAL Answer The lamina is symmetric about the line OX"
             },
             {
               "code": "M1",
+              "mark": 1,
+              "text": "Answer πr2 4r πk2r2 4kr ρ× × =ρ× × 2 3π 2 3π"
+            },
+            {
+              "code": "m1",
               "mark": 1,
               "text": "Answer πr2 4r πk2r2 4kr ρ× × =ρ× × 2 3π 2 3π"
             },
@@ -1791,24 +1495,27 @@
               "text": "  3π ( 1–k2 ) Answer 4r ( 1–k3 ) 3π ( 1–k2 )"
             },
             {
+              "code": "m1",
+              "mark": 1,
+              "text": "tanθ= r When k = 0.5 14 tanθ="
+            },
+            {
               "code": "A1",
               "mark": 1,
-              "text": "tanθ= r When k = 0.5 14 tanθ= 9π θ=26 °"
+              "text": "9π θ=26 °"
             }
           ],
-          "diagnostics": [
-            "官方各小问总分之和(20) ≠ 给分点代码数(7)"
-          ]
+          "diagnostics": []
         },
         {
           "no": "9",
-          "totalMark": 6,
-          "declaredTotal": 15,
+          "totalMark": 7,
+          "declaredTotal": 7,
           "points": [
             {
               "code": "M1",
               "mark": 1,
-              "text": "Question 8 total SCHEME – INTERNATIONAL Answer ω=2πf"
+              "text": "SCHEME – INTERNATIONAL Answer ω=2πf"
             },
             {
               "code": "A1",
@@ -1821,9 +1528,14 @@
               "text": "  rad   25 25 Answer 2 5π =mω2r"
             },
             {
+              "code": "m1",
+              "mark": 1,
+              "text": "3 r 2 5π r4 ="
+            },
+            {
               "code": "A1",
               "mark": 1,
-              "text": "3 r 2 5π r4 = mω2 16π When ω= 25 2 5π 5 r = = [ m ] 2 4 16π 4"
+              "text": "mω2 16π When ω= 25 2 5π 5 r = = [ m ] 2 4 16π 4"
             },
             {
               "code": "M1",
@@ -1836,43 +1548,6 @@
               "text": "2 2  25 4 KE =16 [ J ]"
             }
           ],
-          "diagnostics": [
-            "官方各小问总分之和(15) ≠ 给分点代码数(6)"
-          ]
-        },
-        {
-          "no": "10",
-          "totalMark": 0,
-          "declaredTotal": null,
-          "points": [],
-          "diagnostics": []
-        },
-        {
-          "no": "12",
-          "totalMark": 0,
-          "declaredTotal": null,
-          "points": [],
-          "diagnostics": []
-        },
-        {
-          "no": "14",
-          "totalMark": 0,
-          "declaredTotal": null,
-          "points": [],
-          "diagnostics": []
-        },
-        {
-          "no": "16",
-          "totalMark": 0,
-          "declaredTotal": null,
-          "points": [],
-          "diagnostics": []
-        },
-        {
-          "no": "18",
-          "totalMark": 0,
-          "declaredTotal": null,
-          "points": [],
           "diagnostics": []
         }
       ],
@@ -3046,10 +2721,10 @@
           "ap": 0
         }
       },
-      "totalMarks": 69,
+      "totalMarks": 75,
       "qpTotalMark": 127,
       "questionCount": 8,
-      "pointCount": 69,
+      "pointCount": 75,
       "blockCount": 8,
       "questions": [
         {
@@ -3060,7 +2735,7 @@
             {
               "code": "M1",
               "mark": 1,
-              "text": ""
+              "text": "therefore 4 bins"
             },
             {
               "code": "A1",
@@ -3070,17 +2745,17 @@
             {
               "code": "M1",
               "mark": 1,
-              "text": "Bin 2: 34 21"
+              "text": "Bin 3: 38 9"
             },
             {
               "code": "A1",
               "mark": 1,
-              "text": "Bin 2: 34 21"
+              "text": "Bin 3: 38 9"
             },
             {
               "code": "A1",
               "mark": 1,
-              "text": "Bin 2: 34 21"
+              "text": "Bin 3: 38 9"
             },
             {
               "code": "M1",
@@ -3090,12 +2765,12 @@
             {
               "code": "A1",
               "mark": 1,
-              "text": "24 34 21 38 16 31 12 9 14 23 5"
+              "text": "34 24 38 21 31 16 12 14 23 9 5"
             },
             {
               "code": "A1ft",
               "mark": 1,
-              "text": "34 38 24 31 21 16 14 23 12 9 5"
+              "text": "38 34 31 24 21 16 23 14 12 9 5"
             },
             {
               "code": "A1",
@@ -3123,27 +2798,27 @@
             {
               "code": "M1",
               "mark": 1,
-              "text": "therefore 4 bins"
+              "text": "A B C D Is ?"
             },
             {
               "code": "A1",
               "mark": 1,
-              "text": "therefore 4 bins"
+              "text": "67.5 43.009 24.491 no"
             },
             {
               "code": "A1ft",
               "mark": 1,
-              "text": "Bin 1: 24 16 12 5"
+              "text": "36.036 35.362 0.675 no"
             },
             {
               "code": "A1",
               "mark": 1,
-              "text": "Bin 3: 38 9"
+              "text": "Output 35.355"
             },
             {
               "code": "B1",
               "mark": 1,
-              "text": "Bin 4: 31 14"
+              "text": "Calculates the square root of a number or states"
             }
           ],
           "diagnostics": []
@@ -3156,140 +2831,65 @@
             {
               "code": "B1",
               "mark": 1,
-              "text": "A B C D Is ?"
+              "text": "Semi-Eulerian as there are (exactly) two odd nodes"
             },
             {
               "code": "M1",
               "mark": 1,
-              "text": "Calculates the square root of a number or states"
+              "text": "Semi-Eulerian as there are (exactly) two odd nodes"
             },
             {
               "code": "A1",
               "mark": 1,
-              "text": "24 16 34 21 38 12 31 5 9 14 23"
+              "text": "Semi-Eulerian as there are (exactly) two odd nodes"
             },
             {
               "code": "A1",
               "mark": 1,
-              "text": "34 24 38 21 31 16 12 14 23 9 5"
+              "text": "Semi-Eulerian as there are (exactly) two odd nodes"
             },
             {
               "code": "A1ft",
               "mark": 1,
-              "text": "38 34 31 24 21 16 23 14 12 9 5"
+              "text": "Shortest time from A to H is 105 (minutes)"
             },
             {
               "code": "A1ft",
               "mark": 1,
-              "text": "38 34 31 24 23 21 16 14 12 9 5"
+              "text": "Shortest time from A to H is 105 (minutes)"
             },
             {
               "code": "A1",
               "mark": 1,
-              "text": "38 34 31 24 23 21 16 14 12 9 5"
+              "text": "Quickest route is ADBCFGIH"
             },
             {
               "code": "M1",
               "mark": 1,
-              "text": "Bin 1: 38 21"
+              "text": "New route is ADBEFGIH (106)"
             },
             {
               "code": "A1ft",
               "mark": 1,
-              "text": "Bin 1: 38 21"
+              "text": "Increase is 106 – 105 = 1 (minute)"
             }
           ],
           "diagnostics": []
         },
         {
           "no": "4",
-          "totalMark": 9,
+          "totalMark": 10,
           "declaredTotal": 10,
           "points": [
             {
-              "code": "A1",
-              "mark": 1,
-              "text": "A B C D Is ?"
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "1250 125 67.5 57.5 no"
-            },
-            {
-              "code": "B1",
-              "mark": 1,
-              "text": "43.009 36.036 6.973 no"
-            },
-            {
               "code": "M1",
               "mark": 1,
-              "text": "Bin 1: 24 16 12 5"
+              "text": "AGFEDCBHA"
             },
             {
               "code": "A1",
               "mark": 1,
-              "text": "Bin 2: 34 21"
-            },
-            {
-              "code": "B1",
-              "mark": 1,
-              "text": "Bin 4: 31 14"
-            },
-            {
-              "code": "M1",
-              "mark": 1,
-              "text": "Bin 5: 23"
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "24 16 34 21 38 12 31 5 9 14 23"
-            },
-            {
-              "code": "B1",
-              "mark": 1,
-              "text": "34 24 38 21 31 16 12 14 23 9 5"
-            }
-          ],
-          "diagnostics": [
-            "官方整题总分(10) ≠ 给分点代码数(9)"
-          ]
-        },
-        {
-          "no": "5",
-          "totalMark": 3,
-          "declaredTotal": 6,
-          "points": [
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "Lower bound 232 (miles)"
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "24 34 21 38 16 31 12 9 14 23 5"
-            },
-            {
-              "code": "B1",
-              "mark": 1,
-              "text": "24 16 34 21 38 12 31 5 9 14 23"
-            }
-          ],
-          "diagnostics": [
-            "官方整题总分(6) ≠ 给分点代码数(3)"
-          ]
-        },
-        {
-          "no": "6",
-          "totalMark": 8,
-          "declaredTotal": 9,
-          "points": [
-            {
-              "code": "M1",
-              "mark": 1,
-              "text": "A B C D Is ?"
+              "text": "14x + 177"
             },
             {
               "code": "A1",
@@ -3299,47 +2899,27 @@
             {
               "code": "B1",
               "mark": 1,
-              "text": "38 34 31 24 21 23 16 14 12 9 5"
-            },
-            {
-              "code": "B1",
-              "mark": 1,
-              "text": "38 34 31 24 23 21 16 14 12 9 5"
+              "text": "(accept ) ( )"
             },
             {
               "code": "M1",
               "mark": 1,
-              "text": "Bin 4: 16 14 12 9"
+              "text": "( )"
             },
             {
               "code": "A1",
               "mark": 1,
-              "text": "Objective line drawn"
-            },
-            {
-              "code": "A1",
-              "mark": 1,
-              "text": "Optimal vertex at identified"
+              "text": "6𝑥𝑥 +7 > 34 𝑜𝑜𝑜𝑜 8𝑥𝑥−2 > 34 ≥ ⇒ 𝑥𝑥 > 4.5"
             },
             {
               "code": "B1",
               "mark": 1,
-              "text": "minutes"
-            }
-          ],
-          "diagnostics": [
-            "官方整题总分(9) ≠ 给分点代码数(8)"
-          ]
-        },
-        {
-          "no": "7",
-          "totalMark": 15,
-          "declaredTotal": 15,
-          "points": [
+              "text": "𝑥𝑥RM=S5T"
+            },
             {
               "code": "M1",
               "mark": 1,
-              "text": "Bin 4: 31 14"
+              "text": "Plus two shortest from A (28 and 29)"
             },
             {
               "code": "A1",
@@ -3347,37 +2927,83 @@
               "text": "Lower bound 232 (miles)"
             },
             {
+              "code": "B1",
+              "mark": 1,
+              "text": "Lower bound 232 (miles)"
+            }
+          ],
+          "diagnostics": []
+        },
+        {
+          "no": "5",
+          "totalMark": 6,
+          "declaredTotal": 6,
+          "points": [
+            {
               "code": "M1",
               "mark": 1,
-              "text": "24 34 21 38 16 31 12 9 14 23 5"
+              "text": "e.g."
             },
             {
               "code": "A1",
               "mark": 1,
-              "text": "34 38 24 31 21 16 14 23 12 9 5"
+              "text": "e.g."
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "e.g."
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "Activities A, B, E, I, K and L are critical"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "Activities A, B, E, I, K and L are critical"
             },
             {
               "code": "B1",
               "mark": 1,
-              "text": "38 34 24 16 31 21 23 12 14 5 9"
+              "text": "Activities A, B, E, I, K and L are critical"
+            }
+          ],
+          "diagnostics": []
+        },
+        {
+          "no": "6",
+          "totalMark": 9,
+          "declaredTotal": 9,
+          "points": [
+            {
+              "code": "B1",
+              "mark": 1,
+              "text": "Scheme"
             },
             {
               "code": "M1",
               "mark": 1,
-              "text": "38 34 31 24 16 23 21 14 12 9 5"
+              "text": "Scheme"
             },
             {
               "code": "A1",
               "mark": 1,
-              "text": "Shortest time from A to H is 105 (minutes)"
+              "text": "Scheme"
+            },
+            {
+              "code": "B1",
+              "mark": 1,
+              "text": "Objective line drawn"
+            },
+            {
+              "code": "dB1",
+              "mark": 1,
+              "text": "Objective line drawn"
             },
             {
               "code": "M1",
-              "mark": 1,
-              "text": "Bin 3: 31 23 5"
-            },
-            {
-              "code": "A1",
               "mark": 1,
               "text": "Objective line drawn"
             },
@@ -3392,9 +3018,67 @@
               "text": "17 small clocks and 17 large clocks"
             },
             {
-              "code": "M1",
+              "code": "B1",
               "mark": 1,
               "text": "minutes"
+            }
+          ],
+          "diagnostics": []
+        },
+        {
+          "no": "7",
+          "totalMark": 15,
+          "declaredTotal": 15,
+          "points": [
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "Scheme"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "Scheme"
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "Float"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "Float"
+            },
+            {
+              "code": "B1",
+              "mark": 1,
+              "text": "Float"
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "..."
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "22 22"
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "4 workers required"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "4 workers required"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "At time activities D, E, F, G and H must be happening. Therefore five"
             },
             {
               "code": "A1",
@@ -3404,70 +3088,83 @@
             {
               "code": "M1",
               "mark": 1,
-              "text": "workers required"
+              "text": "At time activities D, E, F, G and H must be happening. Therefore five"
             },
             {
               "code": "A1",
               "mark": 1,
+              "text": "workers required"
+            },
+            {
+              "code": "M1",
+              "mark": 1,
               "text": "e.g. H will now finish at time 17, which is the start time for L and M. M will"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "finish at time 24 delaying the project by 2 days."
             }
           ],
           "diagnostics": []
         },
         {
           "no": "8",
-          "totalMark": 9,
+          "totalMark": 10,
           "declaredTotal": 10,
           "points": [
             {
               "code": "B1",
               "mark": 1,
-              "text": "therefore 4 bins"
+              "text": "Yes – it is a finite sequence of edges, with the end vertex of one edge the"
             },
             {
               "code": "B1",
               "mark": 1,
-              "text": "Bin 3: 38 9"
+              "text": "is a walk with no vertex repeated."
+            },
+            {
+              "code": "B1",
+              "mark": 1,
+              "text": "QR + ST (either 2 or 3 arcs)"
             },
             {
               "code": "M1",
               "mark": 1,
-              "text": "Lower bound 232 (miles)"
+              "text": "(x + 8) + (2x + 1) < 4x + 4 or 3x + 9 < 4x + 4 or 3x + 34 < 4x + 29"
             },
             {
               "code": "A1",
               "mark": 1,
-              "text": "24 16 34 21 38 12 31 5 9 14 23"
+              "text": "x > 5"
             },
             {
               "code": "M1",
               "mark": 1,
-              "text": "34 24 38 21 31 16 12 14 23 9 5"
+              "text": "(3x + 1) + (2x – 1) < 4x + 8 or 5x < 4x + 8 or 5x + 22 < 4x + 30"
             },
             {
               "code": "A1",
               "mark": 1,
-              "text": "34 38 24 31 21 16 14 23 12 9 5"
+              "text": "x < 8"
             },
             {
               "code": "M1",
               "mark": 1,
-              "text": "Activities A, B, E, I, K and L are critical"
+              "text": "or 21x + 257 = 19x + 269"
             },
             {
               "code": "A1",
               "mark": 1,
-              "text": "24 16 34 21 38 12 31 5 9 14 23"
+              "text": "or 21x + 257 = 19x + 269"
             },
             {
               "code": "A1",
               "mark": 1,
-              "text": "38 34 24 16 31 21 23 12 14 5 9"
+              "text": "Length = 383 (m)"
             }
           ],
-          "diagnostics": [
-            "官方整题总分(10) ≠ 给分点代码数(9)"
-          ]
+          "diagnostics": []
         }
       ],
       "qpQuestions": [
