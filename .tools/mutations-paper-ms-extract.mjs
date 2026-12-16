@@ -63,5 +63,12 @@ export default [
     from: '    ok: gapList.length === badOnes.length && missing.length === 0 && extra.length === 0,',
     to: '    ok: true,',
     cmd: CMD
+  },
+  {
+    label: '已登记 ms 的收集漏掉一份登记（覆盖率静默少算）⇒ B8 必须红',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: '      if (it && it.role === \'ms\' && it.key) keys.add(it.key);',
+    to: '      if (it && it.role === \'ms\' && it.key && it.key.endsWith(\'_11\')) keys.add(it.key);',
+    cmd: CMD
   }
 ];

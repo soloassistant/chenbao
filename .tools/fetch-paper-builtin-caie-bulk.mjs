@@ -63,6 +63,14 @@ const MAX_ATTEMPTS = Number(arg('attempts', 3)) || 3;
 const FLUSH_EVERY = Number(arg('flush-every', 25)) || 25;
 /** 个别份抓不到时不因抓取步骤自己红（fail-closed 交给门禁；见文件末尾）。 */
 const ALLOW_PARTIAL = !!arg('allow-partial');
+/**
+ * `--ignore-registry`：**不**因为「登记里已有这个 key」就跳过。
+ *
+ * 用途：CI 的产物目录是空的（构建产物不进 git）⇒ 登记虽在、盘上却没有 ⇒
+ *   按 key 跳过就等于「什么都没抓」⇒ 盘上实体那一半门禁必然红。
+ *   ⇒ CI 用这个开关重抓一遍（写回登记时按 key 覆盖，不产生重复条目）。
+ */
+const IGNORE_REGISTRY = !!arg('ignore-registry');
 
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, ''));
 const INDEX_FILE = path.resolve(ROOT, String(arg('index', 'src/data/papers.json')));
@@ -222,10 +230,10 @@ for (const board of index.boards || []) {
   }
 }
 
-/* 已内置的（key 已在登记里）⇒ 跳过 */
+/* 已内置的（key 已在登记里）⇒ 跳过（--ignore-registry 时不跳过：CI 要把盘上补齐） */
 const todo = [];
 for (const it of plan) {
-  if (existing.has(it.key)) continue;
+  if (!IGNORE_REGISTRY && existing.has(it.key)) continue;
   todo.push(it);
 }
 const target = LIMIT > 0 ? todo.slice(0, LIMIT) : todo;
@@ -357,7 +365,8 @@ for (let i = 0; i < target.length && !aborted; i += CONCURRENCY) {
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.writeFileSync(dest, r.buf);
     const sha256 = crypto.createHash('sha256').update(r.buf).digest('hex');
-    items.push({
+    /* 按 key 覆盖（不追加）：--ignore-registry 重抓时同一份会再登记一次 ⇒ 追加会产生重复条目 */
+    const record = {
       key: it.key,
       role: it.role,
       url: it.url,
@@ -366,7 +375,10 @@ for (let i = 0; i < target.length && !aborted; i += CONCURRENCY) {
       sha256,
       sourceHost: it.host,
       runId
-    });
+    };
+    const at = items.findIndex((x) => x.key === it.key);
+    if (at >= 0) items[at] = record;
+    else items.push(record);
     ok += 1;
     bytesThisRun += r.buf.length;
   }

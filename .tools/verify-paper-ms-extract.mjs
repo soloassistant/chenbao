@@ -30,7 +30,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'src', 'data', 'paperBulkMarkPoints.json');
 const GAPS = path.join(ROOT, 'src', 'data', 'paperBulkMarkPointsGaps.json');
 
-const { extractLineMarkPoints, checkPaperTotal, summarizeExtraction, gapsMatchPapers } = await import(
+const { extractLineMarkPoints, checkPaperTotal, summarizeExtraction, gapsMatchPapers, collectRegisteredMsKeys } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-line-marks.mjs')).href
 );
 
@@ -230,6 +230,22 @@ if (!fs.existsSync(OUT)) {
   const REASONS = ['no-points-in-source', 'paper-total-mismatch', 'part-total-mismatch', 'part-without-marks', 'not-on-disk', 'pdf-parse-failed'];
   const badReason = badOnes.filter((p) => !REASONS.includes(p.reason));
   check('B7 缺口原因都在闭集内', badReason.length === 0, `越界 ${badReason.length} 条：${badReason.slice(0, 3).map((p) => p.reason).join(',')}`);
+
+  /* B8 覆盖率：每份**已登记的 ms** 都必须有一条抽取记录
+   * （漏抽的卷没人知道 ⇒ 「可答题 N 份」会静默少算） */
+  const registries = [
+    readJson(path.join(ROOT, 'src', 'data', 'paperBuiltin.json')),
+    readJson(path.join(ROOT, 'src', 'data', 'paperBuiltinBulk.json')),
+    readJson(path.join(ROOT, 'src', 'data', 'paperBuiltinMulti.json'))
+  ];
+  const registered = collectRegisteredMsKeys(registries);
+  const doneKeys = new Set(papers.map((p) => p.key));
+  const notExtracted = [...registered].filter((k) => !doneKeys.has(k));
+  check(
+    'B8 每份已登记的 ms 都有抽取记录（覆盖率不许静默漏算）',
+    notExtracted.length === 0,
+    `已登记 ${registered.size} 份 / 已抽 ${doneKeys.size} 份｜漏抽 ${notExtracted.length} 份：${notExtracted.slice(0, 3).join(',')}`
+  );
 }
 
 console.log(`\nPASS ${pass} / FAIL ${fail}`);

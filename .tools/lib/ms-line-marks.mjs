@@ -179,7 +179,32 @@ export function checkPaperTotal(parts, declaredTotal) {
   return { ok: problems.length === 0, sum, declared, problems };
 }
 
-export default { extractLineMarkPoints, checkPaperTotal };
+/**
+ * 收集「三份登记里所有 ms 原件的 key」（纯函数）。
+ *
+ * 用途：抽取产物的**覆盖率**判据 —— 每份已登记的 ms 都必须有一条抽取记录，
+ * 否则「可答题 N 份」这个数字会**静默地少算**（漏抽的卷没人知道）。
+ *
+ * @param {Array<{items?: Array<{key?:string, role?:string}>}>} registries
+ * @returns {Set<string>}
+ */
+export function collectRegisteredMsKeys(registries) {
+  const keys = new Set();
+  for (const reg of Array.isArray(registries) ? registries : []) {
+    for (const it of (reg && reg.items) || []) {
+      if (it && it.role === 'ms' && it.key) keys.add(it.key);
+    }
+  }
+  return keys;
+}
+
+export default {
+  extractLineMarkPoints,
+  checkPaperTotal,
+  summarizeExtraction,
+  gapsMatchPapers,
+  collectRegisteredMsKeys
+};
 
 /**
  * 抽取产物的**计数汇总**（纯函数：门禁与报告共用一份口径）。
