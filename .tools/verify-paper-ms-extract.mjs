@@ -510,6 +510,90 @@ function lineMarkFixture() {
   );
 }
 
+{
+  /* 单个小写 f 的 follow-through 后缀（官方主流写法 `A1f`，实测 9709/72 m19 第 3 小问）。
+   * ⚠ 旧正则要求 f 后面还有 t（`([Ff][Tt])?`）⇒ `A1f` 整词匹配失败
+   *   ⇒ 该行 Marks 列被丢 ⇒ 整行并进上一条答案文本 ⇒ **每份卷恰好少 1 分**
+   *   ⇒ part-total-mismatch 的大头（实测第 3 小问 5≠6）。 */
+  const hdr = line({ text: 'Question Answer Marks Guidance', words: [
+    { text: 'Question', x0: 63, x1: 105 },
+    { text: 'Answer', x0: 282, x1: 318 },
+    { text: 'Marks', x0: 494, x1: 525 },
+    { text: 'Guidance', x0: 639, x1: 685 }
+  ] });
+  const ls = [
+    hdr,
+    line({ text: '3 H : λ = 32 B1', words: [
+      { text: '3', x0: 76, x1: 93 },
+      { text: 'H', x0: 122, x1: 130 },
+      { text: ':', x0: 131, x1: 134 },
+      { text: 'λ', x0: 135, x1: 142 },
+      { text: '=', x0: 143, x1: 150 },
+      { text: '32', x0: 151, x1: 165 },
+      { text: 'B1', x0: 516, x1: 529 }
+    ] }),
+    line({ text: 'No evidence that fewer accidents at B than at A A1f No contradictions', words: [
+      { text: 'No', x0: 122, x1: 135 },
+      { text: 'evidence', x0: 136, x1: 180 },
+      { text: 'that', x0: 181, x1: 200 },
+      { text: 'fewer', x0: 201, x1: 225 },
+      { text: 'accidents', x0: 226, x1: 270 },
+      { text: 'at', x0: 271, x1: 280 },
+      { text: 'B', x0: 281, x1: 290 },
+      { text: 'than', x0: 291, x1: 310 },
+      { text: 'at', x0: 311, x1: 320 },
+      { text: 'A', x0: 321, x1: 330 },
+      { text: 'A1f', x0: 516, x1: 530 },
+      { text: 'No', x0: 639, x1: 652 },
+      { text: 'contradictions', x0: 653, x1: 720 }
+    ] }),
+    line({ text: '2', words: [{ text: '2', x0: 495, x1: 502 }] })
+  ];
+  const r = extractMarkPoints(ls);
+  const p = r.parts.find((x) => x.no === '3');
+  const s = summarizeParts(p ? [p] : [])[0];
+  check(
+    'A20 Marks 列的单个小写 f 后缀（A1f）必须认成给分点',
+    !!p &&
+      p.points.length === 2 &&
+      p.points[1].code === 'A1' &&
+      p.points[1].ft === true &&
+      p.totalMark === 2 &&
+      s.match === true,
+    JSON.stringify(p ? { points: p.points.map((x) => `${x.code}${x.ft ? '(ft)' : ''}`), total: p.totalMark, sum: s.sum } : null)
+  );
+}
+
+{
+  /* 连写给分码里的**单个 f**（`A1fM1`）也要拆成两个码（CODE_ATOM 路径）。 */
+  const hdr = line({ text: 'Question Answer Marks Guidance', words: [
+    { text: 'Question', x0: 63, x1: 105 },
+    { text: 'Answer', x0: 282, x1: 318 },
+    { text: 'Marks', x0: 494, x1: 525 },
+    { text: 'Guidance', x0: 639, x1: 685 }
+  ] });
+  const ls = [
+    hdr,
+    line({ text: '1(a) x y A1fM1', words: [
+      { text: '1(a)', x0: 76, x1: 96 },
+      { text: 'x', x0: 122, x1: 130 },
+      { text: 'y', x0: 132, x1: 140 },
+      { text: 'A1fM1', x0: 495, x1: 529 }
+    ] })
+  ];
+  const r = extractMarkPoints(ls);
+  const p = r.parts.find((x) => x.no === '1(a)');
+  check(
+    'A21 连写给分码里的单个小写 f（A1fM1）也要拆成多个码',
+    !!p &&
+      p.points.length === 2 &&
+      p.points[0].code === 'A1' &&
+      p.points[0].ft === true &&
+      p.points[1].code === 'M1',
+    JSON.stringify(p ? p.points.map((x) => `${x.code}${x.ft ? '(ft)' : ''}`) : null)
+  );
+}
+
 /* ── B 组：真实产物 ──────────────────────────────────────────────── */
 if (!fs.existsSync(OUT)) {
   check('B1 抽取产物存在', false, OUT);
