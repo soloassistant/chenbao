@@ -95,22 +95,22 @@ export default [
   {
     label: 'ft 退回大小写敏感（A1A1ft 整词丢掉）⇒ A11 必须红',
     file: '.tools/lib/ms-mark-points.mjs',
-    from: 'const CODE_ATOM = /\\*?\\(?([A-Z]{1,2})(\\d)(?:,\\d+,\\d+)?\\)?([Ff](?:[Tt])?)?/g;',
-    to: 'const CODE_ATOM = /\\*?\\(?([A-Z]{1,2})(\\d)(?:,\\d+,\\d+)?\\)?(FT)?/g;',
+    from: "const FT_SUFFIX = '([Ff](?:[Tt])?)?';",
+    to: "const FT_SUFFIX = '([FT][Tt])?';",
     cmd: CMD
   },
   {
-    label: '单个小写 f 后缀不认（A1f 整词丢掉）⇒ A20 必须红（每份卷恰好少 1 分）',
+    label: '单个小写 f 后缀不认（A1f 整词丢掉）⇒ A20/A21 必须红（每份卷恰好少 1 分）',
     file: '.tools/lib/ms-mark-points.mjs',
-    from: 'const CODE_TOKEN = /^\\*?\\(?([A-Z]{1,2})(\\d)(?:,\\d+,\\d+)?\\)?([Ff](?:[Tt])?)?$/;',
-    to: 'const CODE_TOKEN = /^\\*?\\(?([A-Z]{1,2})(\\d)(?:,\\d+,\\d+)?\\)?([Ff][Tt])?$/;',
+    from: "const FT_SUFFIX = '([Ff](?:[Tt])?)?';",
+    to: "const FT_SUFFIX = '([Ff][Tt])?';",
     cmd: CMD
   },
   {
-    label: '连写码里的单个小写 f 不认（A1fM1 整词丢掉）⇒ A21 必须红',
+    label: '连写路径不拆多原子（A1fM1 只认第一个码）⇒ A21 必须红',
     file: '.tools/lib/ms-mark-points.mjs',
-    from: 'const CODE_ATOM = /\\*?\\(?([A-Z]{1,2})(\\d)(?:,\\d+,\\d+)?\\)?([Ff](?:[Tt])?)?/g;',
-    to: 'const CODE_ATOM = /\\*?\\(?([A-Z]{1,2})(\\d)(?:,\\d+,\\d+)?\\)?([Ff][Tt])?/g;',
+    from: '    covered = m.index + m[0].length;',
+    to: '    covered = t.length;',
     cmd: CMD
   },
   {
