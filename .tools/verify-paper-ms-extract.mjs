@@ -41,7 +41,7 @@ const GAPS = path.join(ROOT, 'src', 'data', 'paperBulkMarkPointsGaps.json');
 const { extractLineMarkPoints, checkPaperTotal, summarizeExtraction, gapsMatchPapers, collectRegisteredMsKeys } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-line-marks.mjs')).href
 );
-const { extractMarkPoints } = await import(
+const { extractMarkPoints, summarizeParts, alternativesMatchTotal } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-mark-points.mjs')).href
 );
 
@@ -389,8 +389,58 @@ function lineMarkFixture() {
   );
 }
 
-/* ── B 组：真实产物 ──────────────────────────────────────────────── */
+{
+  /* 多套可选解法（EITHER / OR / OR1 / OR2）：每支各自等于官方总分 ⇒ 算对得上。
+   * 直加会是官方分值的 2–3 倍（实测 9709/42 m18 第 2 小问 12/4）。 */
+  const pts = [
+    { code: 'M1', mark: 1, answer: 'EITHER: xxx' },
+    { code: 'A1', mark: 1, answer: 'yyy' },
+    { code: 'M1', mark: 1, answer: 'OR1: zzz' },
+    { code: 'A1', mark: 1, answer: 'www' },
+    { code: 'M1', mark: 1, answer: 'OR2: uuu' },
+    { code: 'A1', mark: 1, answer: 'vvv' }
+  ];
+  const s = summarizeParts([{ no: '2', totalMark: 2, points: pts }])[0];
+  check(
+    'A14 EITHER/OR1/OR2 三支各自满分 ⇒ 判对得上（直加 6 分 ≠ 总分 2）',
+    s.match === false && s.alternatives === true && alternativesMatchTotal(pts, 2) === true,
+    JSON.stringify({ sum: s.sum, alternatives: s.alternatives })
+  );
+}
+{
+  /* 行尾 OR（`… V = 7.21 m s–1 OR`）⇒ 下一个点开新支 */
+  const pts = [
+    { code: 'M1', mark: 1, answer: 'tanθ = 1.5' },
+    { code: 'A1', mark: 1, answer: 'θ = 56.3° OR' },
+    { code: 'M1', mark: 1, answer: 'another way' },
+    { code: 'A1', mark: 1, answer: 'result' }
+  ];
+  const s = summarizeParts([{ no: '3(ii)', totalMark: 2, points: pts }])[0];
+  check(
+    'A15 行尾 OR 也切分支（各支 2 分 ⇒ 对得上）',
+    s.alternatives === true,
+    JSON.stringify({ sum: s.sum, alternatives: s.alternatives })
+  );
+}
+{
+  /* 反面：只有一支或各支分不对 ⇒ 不许判对得上（不能拿这个当兜底） */
+  const only = [
+    { code: 'M1', mark: 1, answer: 'no markers here' },
+    { code: 'A1', mark: 1, answer: 'also none' }
+  ];
+  const mismatch = [
+    { code: 'M1', mark: 1, answer: 'EITHER: xxx' },
+    { code: 'A1', mark: 1, answer: 'yyy' },
+    { code: 'M1', mark: 1, answer: 'OR: zzz' }
+  ];
+  check(
+    'A16 没有分支或某支分值对不上 ⇒ 不许判 alternatives',
+    alternativesMatchTotal(only, 2) === false && alternativesMatchTotal(mismatch, 2) === false,
+    JSON.stringify([alternativesMatchTotal(only, 2), alternativesMatchTotal(mismatch, 2)])
+  );
+}
 
+/* ── B 组：真实产物 ──────────────────────────────────────────────── */
 if (!fs.existsSync(OUT)) {
   check('B1 抽取产物存在', false, OUT);
 } else {

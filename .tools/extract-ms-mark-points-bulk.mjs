@@ -238,7 +238,10 @@ function extractOne(it) {
   if (mp.parts.length && mp.parts.every((p) => p.totalMark !== null)) {
     const summary = summarizeParts(mp.parts);
     const withTotal = summary.filter((p) => p.totalMark !== null);
-    const matched = summary.filter((p) => p.match).length;
+    /* 对得上 = 给分点合计 == 官方总分，**或** 多套可选解法每支各自等于官方总分
+     * （EITHER / OR / OR1 / OR2 分支；直加会是官方分值的若干倍） */
+    const matched = summary.filter((p) => p.match || p.alternatives).length;
+    const alternatives = summary.filter((p) => p.alternatives).length;
     const sumTotals = withTotal.reduce((a, p) => a + Number(p.totalMark || 0), 0);
     const totalMatch = declared !== null && sumTotals === declared;
     const ok = totalMatch && matched === mp.parts.length;
@@ -254,6 +257,7 @@ function extractOne(it) {
       sumPartTotals: sumTotals,
       parts: summary.length,
       matchedParts: matched,
+      alternativeParts: alternatives,
       problems: mp.problems.slice(0, 10),
       extractedAt: new Date().toISOString(),
       runId,

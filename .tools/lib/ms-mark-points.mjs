@@ -340,17 +340,76 @@ export function sumPointMarks(points) {
  *
  * @returns {{ no:string, totalMark:number|null, sum:number, match:boolean, pointCount:number }[]}
  */
+/**
+ * 「同一小问给了多套可选解法」的分支切分（实测 9709/42 m18 第 2 小问）：
+ *
+ *   EITHER: 2P sin θ = P sin 60   （M1, A1, M1, A1 = 4 分）
+ *   OR1:    Lami's theorem …      （M1, A1, M1, A1 = 4 分）
+ *   OR2:    sine / cosine rule …  （M1, A1, M1, A1 = 4 分）
+ *
+ * 官方小问总分只算**一套**（4 分），而直加会把三套相加 = 12 分 ⇒ 判「对不上」。
+ * ⇒ 判据：按 `EITHER:` / `OR:` / `OR1:` / `OR2:` 起头的点切分支，
+ *   如果**每一支各自合计都等于官方总分** ⇒ 这是可选解法（不是加错），该小问对得上。
+ *
+ * @param {Array<{answer?:string, mark?:number}>} points
+ * @returns {Array<Array<object>>} 分支（每支 = 一段点）；识别不出 ⇒ 空数组
+ */
+export function splitAlternativeBranches(points) {
+  const list = Array.isArray(points) ? points : [];
+  if (!list.length) return [];
+  const starts = new Set();
+  for (let i = 0; i < list.length; i += 1) {
+    const a = String(list[i].answer || '');
+    /* ① 行首标记：`EITHER:` / `OR:` / `OR1:` */
+    if (/^\s*(?:EITHER|OR\d*)\s*[:.]/i.test(a)) starts.add(i);
+    /* ② 行尾标记：`… V = 7.21 m s–1 OR`（实测 9709/52 m19 3(ii)）⇒ 下一个点开新支 */
+    else if (/\bOR\s*$/i.test(a) && i + 1 < list.length) starts.add(i + 1);
+  }
+  if (!starts.size) return [];
+  const sorted = [...starts].sort((x, y) => x - y);
+  if (sorted[0] !== 0) sorted.unshift(0);
+  const branches = [];
+  for (let k = 0; k < sorted.length; k += 1) {
+    const from = sorted[k];
+    const to = k + 1 < sorted.length ? sorted[k + 1] : list.length;
+    branches.push(list.slice(from, to));
+  }
+  return branches;
+}
+
+/**
+ * 多分支可选解法是否每条分支都等于官方小问总分（纯函数）。
+ * 分支不足 2 支 ⇒ false（不是「可选解法」，就是加错了）。
+ */
+export function alternativesMatchTotal(points, totalMark) {
+  const total = Number(totalMark);
+  if (!Number.isFinite(total) || total <= 0) return false;
+  const branches = splitAlternativeBranches(points);
+  if (branches.length < 2) return false;
+  return branches.every(
+    (b) => b.reduce((a, x) => a + Number(x.mark || 0), 0) === total
+  );
+}
+
 export function summarizeParts(parts) {
   return (parts || []).map((p) => {
     const sum = sumPointMarks(p.points);
+    const match = p.totalMark !== null && sum === p.totalMark;
     return {
       no: p.no,
       totalMark: p.totalMark,
       sum,
       pointCount: p.points.length,
-      match: p.totalMark !== null && sum === p.totalMark
+      match,
+      alternatives: !match && alternativesMatchTotal(p.points, p.totalMark)
     };
   });
 }
 
-export default { extractMarkPoints, sumPointMarks, summarizeParts };
+export default {
+  extractMarkPoints,
+  sumPointMarks,
+  summarizeParts,
+  splitAlternativeBranches,
+  alternativesMatchTotal
+};

@@ -112,5 +112,19 @@ export default [
     from: '    if (ALTERNATIVE_HEADING.test(answerText)) {',
     to: '    if (false) {',
     cmd: CMD
+  },
+  {
+    label: '可选解法（EITHER/OR 分支）不再判对得上 ⇒ A14/A15 必须红',
+    file: '.tools/lib/ms-mark-points.mjs',
+    from: '      alternatives: !match && alternativesMatchTotal(p.points, p.totalMark)',
+    to: '      alternatives: false',
+    cmd: CMD
+  },
+  {
+    label: '行尾 OR 不再切分支 ⇒ A15 必须红',
+    file: '.tools/lib/ms-mark-points.mjs',
+    from: '    else if (/\\bOR\\s*$/i.test(a) && i + 1 < list.length) starts.add(i + 1);',
+    to: '    else if (false) starts.add(i + 1);',
+    cmd: CMD
   }
 ];
