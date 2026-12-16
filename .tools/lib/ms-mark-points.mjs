@@ -65,7 +65,51 @@ const HEADER_GUIDANCE = /^guidance$/i;
  *   · `B1FT` —— FT（follow through）：该分**依赖前面错了的中间结果**仍给（实测 11(a) 给 2 个 B1FT）。
  * ⇒ 少认这两种 ⇒ 8(a) 少 1 分、11(a) 少 2 分、11(b) 少 1 分。
  */
-const CODE_TOKEN = /^\*?\(?([A-Z]{1,2})(\d)(?:,\d+,\d+)?\)?(FT)?$/;
+const CODE_TOKEN = /^\*?\(?([A-Z]{1,2})(\d)(?:,\d+,\d+)?\)?([Ff][Tt])?$/;
+/**
+ * 连写给分码（实测 9709/12 m19：Marks 列里是 `M1A1`、`A1A1ft` 一个词、值 2 分）⇒ 拆成**多个码**。
+ *
+ * ⚠ 旧实现只认「单个码整词」⇒ `M1A1` 被整个丢掉 ⇒ 该小问少 2 分
+ *   ⇒ 给分点合计 ≠ 官方总分 ⇒ 整卷被判不可答题（实测 part-total-mismatch 167 里的大头）。
+ * ⚠ 连写里 `ft` 实测是**小写**（`A1A1ft`，9709/12 m19 7(a)）⇒ 必须大小写不敏感。
+ * 判据：一个词**必须整词由给分码原子拼成**才拆 —— 不许从普通单词里随便抓字母（否则 `A1` 会满屏命中）。
+ */
+const CODE_ATOM = /\*?\(?([A-Z]{1,2})(\d)(?:,\d+,\d+)?\)?([Ff][Tt])?/g;
+function parseCodeTokens(raw) {
+  const t = String(raw || '').trim();
+  if (!t) return [];
+  /* 快路径：单码（绝大多数） */
+  const one = CODE_TOKEN.exec(t);
+  if (one) {
+    return [
+      {
+        code: `${one[1]}${one[2]}`,
+        mark: Number(one[2]),
+        raw: t,
+        starred: t.startsWith('*'),
+        ft: !!one[3]
+      }
+    ];
+  }
+  /* 连写：整词由给分码原子拼成 ⇒ 拆开 */
+  const atoms = [];
+  CODE_ATOM.lastIndex = 0;
+  let m;
+  let covered = 0;
+  while ((m = CODE_ATOM.exec(t)) !== null) {
+    if (m.index !== covered) return [];
+    covered = m.index + m[0].length;
+    atoms.push({
+      code: `${m[1]}${m[2]}`,
+      mark: Number(m[2]),
+      raw: t,
+      starred: t.startsWith('*'),
+      ft: !!m[3]
+    });
+  }
+  if (!atoms.length || covered !== t.length) return [];
+  return atoms;
+}
 /**
  * 小问号：`1` / `1(a)` / `3(i)` / `3(ii)` / `1(a)(i)`。
  *
@@ -207,18 +251,10 @@ export function extractMarkPoints(lines) {
       inAlternative = false;
     }
 
-    /* Marks 列里的给分码 */
+    /* Marks 列里的给分码（含连写：`M1A1` 拆成两个码） */
     const codes = [];
     for (const w of mWords) {
-      const mm = CODE_TOKEN.exec(w.text.trim());
-      if (!mm) continue;
-      codes.push({
-        code: `${mm[1]}${mm[2]}`,
-        mark: Number(mm[2]),
-        raw: w.text.trim(),
-        starred: w.text.trim().startsWith('*'),
-        ft: mm[3] === 'FT'
-      });
+      for (const c of parseCodeTokens(w.text.trim())) codes.push(c);
     }
 
     /* Marks 列里的裸数字 ⇒ 这一小问的官方总分（独占一行时） */
