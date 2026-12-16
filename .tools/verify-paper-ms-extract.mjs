@@ -149,6 +149,30 @@ function lineMarkFixture() {
     r.problems.some((p) => p.includes('所属小问')),
     JSON.stringify(r.problems.slice(0, 2))
   );
+{
+  /* 缺口台账核对必须**自己就有判别力**：
+   * 真实数据此刻台账与失败明细恰好一致 ⇒ 只靠 B6 的话判据永远通过（变异打不红）。 */
+  const papers = [
+    { key: 'a', ok: true },
+    { key: 'b', ok: false, reason: 'no-points-in-source' },
+    { key: 'c', ok: false, reason: 'paper-total-mismatch' }
+  ];
+  const missingOne = gapsMatchPapers(papers, [{ key: 'b' }]);
+  const extraOne = gapsMatchPapers(papers, [
+    { key: 'b' },
+    { key: 'c' },
+    { key: 'a' }
+  ]);
+  check(
+    'A6 漏登的失败份必须被报出来（不许静默丢弃）',
+    missingOne.ok === false && missingOne.missing.join(',') === 'c',
+    JSON.stringify(missingOne)
+  );
+  check(
+    'A7 台账里「其实可答题」的条目必须被报出来',
+    extraOne.ok === false && extraOne.extra.join(',') === 'a',
+    JSON.stringify(extraOne)
+  );
 }
 
 /* ── B 组：真实产物 ──────────────────────────────────────────────── */
