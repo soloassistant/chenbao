@@ -115,7 +115,9 @@ function lineMarkFixture() {
   );
 }
 {
-  /* 独占一行的裸数字（没有答案文字）⇒ 官方小问总分，不进给分点 */
+  /* 独占一行的裸数字（没有答案文字）**也算给分点**（answer 为空）：
+   * 实测 9701/9702 化学/物理里 `1(a)(i) 1` 这种行，答案文字在后续行，
+   * 把裸数字当「小问总分」会让该小问 0 个给分点（空点）⇒ 整卷对不上。 */
   const ls = lineMarkFixture();
   ls.splice(3, 0, line({ text: '1(b) 2', words: [
     { text: '1(b)', x0: 83, x1: 102 },
@@ -124,9 +126,13 @@ function lineMarkFixture() {
   const r = extractLineMarkPoints(ls);
   const p1b = r.parts.find((p) => p.no === '1(b)');
   check(
-    'A2 独占一行的裸数字记为官方小问总分（不是给分点）',
-    !!p1b && p1b.totalMark === 2 && p1b.points.length === 1,
-    JSON.stringify(p1b)
+    'A2 独占一行的裸数字也记为给分点（answer 为空），小问总分仍等于各行分值之和',
+    !!p1b &&
+      p1b.points.length === 2 &&
+      p1b.totalMark === 4 &&
+      p1b.points[1].answer === '' &&
+      p1b.points[1].mark === 2,
+    JSON.stringify({ points: p1b && p1b.points.length, total: p1b && p1b.totalMark })
   );
 }
 {

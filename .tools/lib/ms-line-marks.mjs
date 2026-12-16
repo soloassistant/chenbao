@@ -83,8 +83,10 @@ export function extractLineMarkPoints(lines) {
     header = {
       questionRight: q.x1 + 2,
       answerLeft: q.x1 + 4,
-      marksLeft: m.x0 - 6,
-      marksRight: m.x1 + 6
+      /* ⚠ 余量必须足够：实测 9701 化学 ms 的 Marks 表头右缘 540，而分值词在 `541-547`
+       * （超出 +6 的边界 1pt）⇒ 31 个小问的分值全部读不到。+12 覆盖这种右对齐差。 */
+      marksLeft: m.x0 - 12,
+      marksRight: m.x1 + 12
     };
     header.guidanceLeft = header.marksRight + 2;
     firstHeaderIndex = i;
@@ -118,7 +120,7 @@ export function extractLineMarkPoints(lines) {
       const no = partWord.text.trim();
       current = byNo.get(no);
       if (!current) {
-        current = { no, totalMark: null, points: [], officialTotal: null };
+        current = { no, totalMark: null, points: [] };
         byNo.set(no, current);
         parts.push(current);
       }
@@ -131,13 +133,13 @@ export function extractLineMarkPoints(lines) {
       continue;
     }
 
-    /* 独占一行的裸数字（没有答案文字）⇒ 官方**小问总分**（给分码版式的写法） */
-    if (!aWords.length && bare.length === 1) {
-      if (current.officialTotal === null) current.officialTotal = bare[0];
-      else problems.push(`第 ${current.no} 小问：读到第二个官方总分（${bare[0]}）`);
-      continue;
-    }
-
+    /* ⚠ 曾经把「独占一行的裸数字（没有答案文字）」当成**官方小问总分**（给分码版式的写法）。
+     *   实测 9701/9702 化学/物理（这一版式）里这种行很常见：
+     *   `1(a)(i) 1` —— 分值 1 在这一行，而答案文字在**后续行**（「max」「O.N.」…）
+     *   ⇒ 那一行是**给分点**，不是小问总分。当成总分 ⇒ 该小问 0 个给分点（空点）
+     *   ⇒ 整卷对不上（实测 9701/9702 大面积失败）。
+     *   ⇒ 本版式里裸数字**一律算给分点**（answer 可以为空）。
+     */
     for (const v of bare) {
       current.points.push({
         mark: v,
@@ -150,9 +152,9 @@ export function extractLineMarkPoints(lines) {
     }
   }
 
-  /* ── ③ 小问总分：官方印的优先，否则按该小问各行分值累加 ── */
+  /* ── ③ 小问总分 = 该小问各行分值之和 ── */
   for (const p of parts) {
-    p.totalMark = p.officialTotal !== null ? p.officialTotal : p.points.reduce((a, x) => a + x.mark, 0);
+    p.totalMark = p.points.reduce((a, x) => a + x.mark, 0);
     if (!p.points.length) problems.push(`第 ${p.no} 小问：没读到分值`);
   }
 

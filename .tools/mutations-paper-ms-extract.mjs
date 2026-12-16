@@ -30,10 +30,10 @@ export default [
     cmd: CMD
   },
   {
-    label: '「独占一行的裸数字 = 官方小问总分」被关掉 ⇒ A2 必须红（总分被当成给分点）',
+    label: '独占一行的裸数字被丢掉（没给分点）⇒ A2 必须红',
     file: '.tools/lib/ms-line-marks.mjs',
-    from: '    if (!aWords.length && bare.length === 1) {',
-    to: '    if (false && !aWords.length && bare.length === 1) {',
+    from: '    for (const v of bare) {',
+    to: '    for (const v of aWords.length ? bare : []) {',
     cmd: CMD
   },
   {
