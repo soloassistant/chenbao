@@ -215,9 +215,30 @@ if (fs.existsSync(OUT)) out = readJson(OUT);
  * 解析器改进后必须能重跑失败项（否则失败就是终局 ⇒ 版式永远补不上）。
  */
 const RETRY_FAILED = !!arg('retry-failed');
+/**
+ * `--recompute <k1,k2,...>`：**定点重算**指定的 key（产物里已有记录的也重抽）。
+ *
+ * ⚠ 为什么需要它：解析器改了某条**判据**（而不是某份卷的读法）时，
+ *   受影响的卷**事先不知道是哪几份** ⇒ 要么全量重跑（~1 小时），
+ *   要么先跑一遍再按「走了这条判据的卷」定向重算（几分钟）。
+ *   本项目实测：改「`Total:` 小问级求和口径」时，受影响的就是**所有走 line-marks 的卷**。
+ */
+const RECOMPUTE = new Set(
+  String(arg('recompute', '') || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+);
 const done = new Map((out.papers || []).map((p) => [p.key, p]));
 if (RETRY_FAILED) {
   for (const [k, v] of [...done.entries()]) if (!v.ok) done.delete(k);
+}
+if (RECOMPUTE.size) {
+  let hit = 0;
+  for (const k of RECOMPUTE) {
+    if (done.delete(k)) hit += 1;
+  }
+  console.log(`· 定点重算：指定 ${RECOMPUTE.size} 个 key，其中 ${hit} 个在产物里已有记录 ⇒ 本轮重抽`);
 }
 
 const todo = unique.filter((it) => !done.has(it.key));
@@ -300,7 +321,7 @@ function extractOne(it) {
       parts: summary.length,
       matchedParts: matched,
       alternativeParts: alternatives,
-      partTotals: summary.map((p) => ({ no: p.no, totalMark: p.totalMark, points: p.points.length })),
+      partTotals: summary.map((p) => ({ no: p.no, totalMark: p.totalMark, points: p.pointCount })),
       problems: mp.problems.slice(0, 10)
     });
   }

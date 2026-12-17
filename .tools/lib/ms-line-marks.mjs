@@ -307,29 +307,38 @@ export function checkQuestionTotals(parts, questionTotals, declaredTotal) {
   const granularity = totalGranularity(totals);
 
   if (granularity === 'part') {
-    /* 小问级：每个小问的官方总分 = 它的 `Total:`；同一小问多行（多套解法）取唯一值 */
-    const byPart = new Map();
+    /* 小问级：官方总分优先取该小问的 `Total:`；
+     * ⚠ **同一卷里两种写法会混用**（实测 9709/21 m21：大题 4 的 4(i) 用 `Total: 3`，
+     *   4(ii) 却用**裸数字**印 3 分 ⇒ 只累加 `Total` 会得 47 ≠ 封面 50）
+     *   ⇒ 合计必须按**所有小问**的官方总分求和（有 `Total` 的用 `Total`，
+     *     没有的用它自己的给分点合计）。 */
+    const officialByPart = new Map();
     for (const t of totals) {
       const part = t.part || String(t.question);
-      if (!byPart.has(part)) byPart.set(part, []);
-      byPart.get(part).push(Number(t.total));
+      if (!officialByPart.has(part)) officialByPart.set(part, []);
+      officialByPart.get(part).push(Number(t.total));
     }
-    let sumTotals = 0;
-    for (const [part, vals] of byPart) {
+    const official = new Map();
+    for (const [part, vals] of officialByPart) {
       const uniq = [...new Set(vals)];
       if (uniq.length > 1) {
         problems.push(`第 ${part} 小问：官方总分互相冲突 ${uniq.join(' / ')}`);
         continue;
       }
-      sumTotals += uniq[0];
-      const p = (parts || []).find((x) => x.no === part);
-      if (!p) {
-        problems.push(`第 ${part} 小问：没读到给分点`);
-        continue;
+      official.set(part, uniq[0]);
+    }
+    let sumTotals = 0;
+    for (const p of parts || []) {
+      const sum = (p.points || []).reduce((a, x) => a + (Number(x.mark) || 0), 0);
+      sumTotals += sum;
+      const off = official.get(p.no);
+      if (off !== undefined && sum !== off) {
+        problems.push(`第 ${p.no} 小问：给分点合计 ${sum} ≠ 官方总分 ${off}`);
       }
-      const got = (p.points || []).reduce((a, x) => a + (Number(x.mark) || 0), 0);
-      if (got !== uniq[0]) {
-        problems.push(`第 ${part} 小问：给分点合计 ${got} ≠ 官方总分 ${uniq[0]}`);
+    }
+    for (const [part] of official) {
+      if (!(parts || []).some((p) => p.no === part)) {
+        problems.push(`第 ${part} 小问：没读到给分点`);
       }
     }
     if (!Number.isFinite(declared) || declared <= 0) {
