@@ -47,6 +47,9 @@ const { extractMarkPoints, summarizeParts, alternativesMatchTotal, parseMarksCol
 const { resolveMsFile } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-file-roots.mjs')).href
 );
+const { selectExtraction, candidateReason } = await import(
+  pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-extract-select.mjs')).href
+);
 const {
   detectOldLayout,
   extractOldStyleMarkPoints,
@@ -971,6 +974,92 @@ function lineMarkFixture() {
     'A41 端到端：分支标题之后的解法码不进该小问总分（直加会翻倍）',
     !!p && p.points.map((x) => x.code).join(',') === 'M1' && s[0].sum === 1 && s[0].match === true,
     JSON.stringify({ codes: p ? p.points.map((x) => x.code) : null, sum: s[0] ? s[0].sum : null, total: p ? p.totalMark : null })
+  );
+}
+
+/* ── A42–A46：候选择优（共享纯函数 `selectExtraction`）────────────────
+ * ⚠ 这些是**行为**断言：直接调用实现、用构造输入验行为（不是读源码正则）。
+ * ⚠ 背景（实测 2026-12-17）：各版式都有「读得准 / 读不准」的样本，一刀切必然翻车：
+ *   · old-style 误接管现代卷（38 份）且失败即 return ⇒ 把本可解出的卷判负；
+ *   · line-marks 的 Marks 左缘收到 6 能挡住「答案里的数字被当给分点」，
+ *     但同一把尺子让 9709_s17 族**一个分值都读不到**（22 个小问全空）。
+ *   ⇒ 判据不变（官方总分对账），改的是「多个候选 + 对账择优」。 */
+{
+  /* A42：第一个通过对账的候选胜出（失败的候选不许抢占地毯） */
+  const picked42 = selectExtraction([
+    { mode: 'old-style', ok: false, sum: 95, declared: 104, parts: 52 },
+    { mode: 'line-marks', ok: true, sum: 104, declared: 104, parts: 52 }
+  ]);
+  check(
+    'A42 候选择优：第一个通过对账的候选胜出（失败候选不许抢占地毯）',
+    picked42 && picked42.mode === 'line-marks',
+    JSON.stringify(picked42)
+  );
+
+  /* A43：全不过 ⇒ 取**最接近**的（|sum − declared| 最小） */
+  const picked43 = selectExtraction([
+    { mode: 'old-style', ok: false, sum: 95, declared: 104, parts: 52 },
+    { mode: 'line-marks', ok: false, sum: 100, declared: 104, parts: 52 }
+  ]);
+  check(
+    'A43 候选择优：全不过时取最接近官方总分的那份',
+    picked43 && picked43.mode === 'line-marks',
+    JSON.stringify(picked43)
+  );
+
+  /* A44：差值并列 ⇒ 小问数多者优先；再并列 ⇒ 顺序靠前者优先（结果确定） */
+  const picked44a = selectExtraction([
+    { mode: 'a', ok: false, sum: 100, declared: 104, parts: 10 },
+    { mode: 'b', ok: false, sum: 100, declared: 104, parts: 30 }
+  ]);
+  const picked44b = selectExtraction([
+    { mode: 'a', ok: false, sum: 100, declared: 104, parts: 10 },
+    { mode: 'b', ok: false, sum: 100, declared: 104, parts: 10 }
+  ]);
+  check(
+    'A44 候选择优：差值并列取小问数多的；再并列取顺序靠前的（确定性）',
+    picked44a && picked44a.mode === 'b' && picked44b && picked44b.mode === 'a',
+    JSON.stringify([picked44a, picked44b])
+  );
+
+  /* A45：失败原因分类（「读不到」与「对不上」必须分开） */
+  check(
+    'A45 失败原因分类：读不到 ≠ 对不上',
+    candidateReason({ ok: false, sum: 10, declared: 10 }) === 'paper-total-mismatch' &&
+      candidateReason({ ok: false, sum: null, declared: 10 }) === 'no-points-in-source' &&
+      candidateReason({ ok: false, reason: 'part-without-marks' }) === 'part-without-marks' &&
+      candidateReason({ ok: true }) === '',
+    JSON.stringify([
+      candidateReason({ ok: false, sum: 10, declared: 10 }),
+      candidateReason({ ok: false, sum: null, declared: 10 }),
+      candidateReason({ ok: false, reason: 'part-without-marks' }),
+      candidateReason({ ok: true })
+    ])
+  );
+
+  /* A46：line-marks 的 Marks 左缘**可参数化** ⇒ 两个边界能给出不同结果
+   * （分值词 x=490，表头 Marks x0=500 ⇒ 收到 6 读不到、放到 12 读得到）。 */
+  const gapLs = [
+    line({ text: 'Question Answer Marks', words: [
+      { text: 'Question', x0: 60, x1: 110 },
+      { text: 'Answer', x0: 130, x1: 175 },
+      { text: 'Marks', x0: 500, x1: 540 }
+    ] }),
+    line({ text: '1 5', words: [
+      { text: '1', x0: 60, x1: 66 },
+      { text: '5', x0: 490, x1: 496 }
+    ] })
+  ];
+  const g6 = extractLineMarkPoints(gapLs, { marksLeftGap: 6 });
+  const g12 = extractLineMarkPoints(gapLs, { marksLeftGap: 12 });
+  check(
+    'A46 line-marks 的 Marks 左缘可参数化（两个边界给出不同结果 ⇒ 候选策略不是死代码）',
+    g6.parts.length === 1 && g6.parts[0].points.length === 0 &&
+      g12.parts.length === 1 && g12.parts[0].points.length === 1,
+    JSON.stringify({
+      gap6: g6.parts.map((p) => p.points.length),
+      gap12: g12.parts.map((p) => p.points.length)
+    })
   );
 }
 

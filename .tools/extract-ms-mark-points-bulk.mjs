@@ -111,6 +111,9 @@ const { parseMsAnswerTable } = await import(
 const { extractLineMarkPoints, checkPaperTotal, checkQuestionTotals } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-line-marks.mjs')).href
 );
+const { selectExtraction, candidateReason } = await import(
+  pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-extract-select.mjs')).href
+);
 const { resolveMsFile } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-file-roots.mjs')).href
 );
@@ -267,6 +270,12 @@ function extractOne(it) {
   const lines = layout.pages.flatMap((pg) => pg.lines || []);
   const declared = declaredTotalOf(lines.map((l) => l.text || ''));
 
+  /* ── 候选收集（实测 2026-12-17）：各版式**并行**产出候选，由 `selectExtraction()` 择优 ──
+   * ⚠ 以前是「命中第一个版式就 return」⇒ 一刀切必然同时造成假阴（读不到）与假阳（抢占地毯）。
+   *   现在：**所有版式都当候选**，取**第一个通过对账的**；全不过 ⇒ 取最接近的并如实登记。
+   *   对账判据本身**没有放松**（官方总分对账仍是唯一判据），变的只是「怎么读」。 */
+  const candidates = [];
+
   /* ── 版式 A：Question | Answer | Marks | Guidance（给分码） ── */
   const mp = extractMarkPoints(lines);
   if (mp.parts.length && mp.parts.every((p) => p.totalMark !== null)) {
@@ -279,24 +288,21 @@ function extractOne(it) {
     const sumTotals = withTotal.reduce((a, p) => a + Number(p.totalMark || 0), 0);
     const totalMatch = declared !== null && sumTotals === declared;
     const ok = totalMatch && matched === mp.parts.length;
-    return {
-      key: it.key,
-      ok,
+    candidates.push({
       mode: 'mark-points',
+      ok,
       reason: ok ? '' : totalMatch ? 'part-total-mismatch' : 'paper-total-mismatch',
       detail: ok
         ? ''
         : `官方封面总分 ${declared ?? '未能核实'}；小问总分合计 ${sumTotals}；逐小问对得上 ${matched}/${mp.parts.length}`,
-      declaredTotal: declared,
-      sumPartTotals: sumTotals,
+      declared,
+      sum: sumTotals,
       parts: summary.length,
       matchedParts: matched,
       alternativeParts: alternatives,
-      problems: mp.problems.slice(0, 10),
-      extractedAt: new Date().toISOString(),
-      runId,
-      source
-    };
+      partTotals: summary.map((p) => ({ no: p.no, totalMark: p.totalMark, points: p.points.length })),
+      problems: mp.problems.slice(0, 10)
+    });
   }
 
   /* ── 版式 B：Question | Answer | Marks（客观题答案表） ── */
@@ -305,21 +311,18 @@ function extractOne(it) {
     const sumMarks = at.answers.reduce((a, x) => a + Number(x.marks || 0), 0);
     const totalMatch = declared !== null && sumMarks === declared;
     const ok = totalMatch;
-    return {
-      key: it.key,
-      ok,
+    candidates.push({
       mode: 'answer-table',
+      ok,
       reason: ok ? '' : 'paper-total-mismatch',
       detail: ok ? '' : `官方封面总分 ${declared ?? '未能核实'}；答案表分值合计 ${sumMarks}`,
-      declaredTotal: declared,
-      sumPartTotals: sumMarks,
-      answerCount: at.answers.length,
+      declared,
+      sum: sumMarks,
+      parts: at.answers.length,
+      matchedParts: ok ? at.answers.length : 0,
       answers: at.answers,
-      problems: at.rejected.slice(0, 10).map((r) => `${r.reason}：${String(r.line).slice(0, 60)}`),
-      extractedAt: new Date().toISOString(),
-      runId,
-      source
-    };
+      problems: at.rejected.slice(0, 10).map((r) => `${r.reason}：${String(r.line).slice(0, 60)}`)
+    });
   }
 
   /* ── 版式 D：老版式（2015–2017：可能**没有列头**、列头变体、方括号或给分码记法） ──
@@ -327,7 +330,10 @@ function extractOne(it) {
    *   会被 line-marks 认成表头（Question+Answer+Marks 都在）⇒ 它读到的 Marks 列里
    *   是 `[1]` 这种方括号（不是裸数字）⇒ 读不到任何分值 ⇒ 变成「part-without-marks」。
    * ⚠ 带 **Guidance** 列的一律不归它管（那是现代四列表，归 mark-points / line-marks）。
-   */
+   * ⚠⚠ **失败不许独占**（实测 2026-12-17）：老版式判据对**现代卷**会误接管
+   *   （实测 0620/9700/9701/9702/9709 m20/w17 等 38 份），而它一旦接管就 return
+   *   ⇒ 本可由 line-marks 解出的卷被抢走判负 ⇒ 越修越少。
+   *   ⇒ 这里**只登记候选**，由 `selectExtraction()` 统一择优。 */
   const oldLayout = detectOldLayout(lines);
   if (oldLayout.kind !== 'unknown' && !oldLayout.hasGuidance) {
     const oldEx = extractOldStyleMarkPoints(lines, oldLayout);
@@ -335,16 +341,15 @@ function extractOne(it) {
       const oldChk = checkOldPaperTotal(oldEx, declared);
       const oldNoPoints = oldEx.parts.filter((p) => !p.points.length).length;
       const oldOk = oldChk.ok && oldNoPoints === 0;
-      return {
-        key: it.key,
-        ok: oldOk,
+      candidates.push({
         mode: 'old-style',
+        ok: oldOk,
         reason: oldOk ? '' : oldChk.ok ? 'part-without-marks' : 'paper-total-mismatch',
         detail: oldOk
           ? ''
           : `${oldChk.problems.join('；')}${oldNoPoints ? `；${oldNoPoints} 个小问没读到给分点` : ''}`,
-        declaredTotal: declared,
-        sumPartTotals: oldChk.sum,
+        declared,
+        sum: oldChk.sum,
         parts: oldEx.parts.length,
         matchedParts: oldEx.parts.length - oldNoPoints,
         notation: oldEx.notation,
@@ -354,17 +359,19 @@ function extractOne(it) {
           totalMark: p.totalMark,
           points: p.points.length
         })),
-        problems: oldEx.problems.slice(0, 10),
-        extractedAt: new Date().toISOString(),
-        runId,
-        source
-      };
+        problems: oldEx.problems.slice(0, 10)
+      });
     }
   }
 
-  /* ── 版式 C：Marks 列是**每行分值**（结构题卷，如 0610/0620 Paper 3） ── */
-  const lm = extractLineMarkPoints(lines);
-  if (lm.parts.length) {
+  /* ── 版式 C：Marks 列是**每行分值**（结构题卷，如 0610/0620 Paper 3） ──
+   * ⚠ Marks 左缘**两个边界都试**（实测 2026-12-17）：
+   *   收到 6  ⇒ 9701/22 m17 不会把答案里的数字当给分点（否则多算 7 分）；
+   *   放到 12 ⇒ 9709_s17 族的分值才读得到（收到 6 时 22 个小问全空 ⇒ 整卷判负）。
+   *   一刀切必然一边翻车 ⇒ 两个候选都跑，靠**官方总分对账**挑对的那个。 */
+  for (const gap of [6, 12]) {
+    const lm = extractLineMarkPoints(lines, { marksLeftGap: gap });
+    if (!lm.parts.length) continue;
     /**
      * 实操卷（9701/9702 的 Paper 22/33 等）：ms 里**每个大题有一行 `Total: N`**
      * ⇒ 判据改成「大题级对账」（Σ各大题官方总分 == 封面总分，且每个大题给分点合计 == 官方总分）。
@@ -377,35 +384,59 @@ function extractOne(it) {
       : checkPaperTotal(lm.parts, declared);
     const noPoints = lm.parts.filter((p) => !p.points.length).length;
     const ok = chk.ok && noPoints === 0;
-    return {
-      key: it.key,
-      ok,
+    candidates.push({
       mode: 'line-marks',
+      variant: `marksLeftGap=${gap}`,
+      ok,
       reason: ok ? '' : chk.ok ? 'part-without-marks' : 'paper-total-mismatch',
       detail: ok
         ? ''
         : `${chk.problems.join('；')}${noPoints ? `；${noPoints} 个小问没读到分值` : ''}`,
-      declaredTotal: declared,
-      sumPartTotals: chk.sum,
+      declared,
+      sum: chk.sum,
       parts: lm.parts.length,
       matchedParts: lm.parts.length - noPoints,
       partTotals: lm.parts.map((p) => ({ no: p.no, totalMark: p.totalMark, points: p.points.length })),
-      problems: lm.problems.slice(0, 10),
+      problems: lm.problems.slice(0, 10)
+    });
+    /* 第一个边界就对上了 ⇒ 不用试第二个（省一半时间，且结果确定） */
+    if (ok) break;
+  }
+
+  /* ── 择优：第一个通过对账的候选胜出；全不过 ⇒ 取最接近的并如实登记 ── */
+  const picked = selectExtraction(candidates);
+  if (!picked) {
+    return {
+      key: it.key,
+      ok: false,
+      mode: 'none',
+      reason: 'no-points-in-source',
+      detail: mp.problems[0] || 'ms 里没抽到任何给分点或答案表',
+      declaredTotal: declared,
+      problems: mp.problems.slice(0, 5),
       extractedAt: new Date().toISOString(),
       runId,
       source
     };
   }
-
-  /* ── 三个版式都不认 ⇒ 如实记缺口 ── */
   return {
     key: it.key,
-    ok: false,
-    mode: 'none',
-    reason: 'no-points-in-source',
-    detail: mp.problems[0] || lm.problems[0] || 'ms 里没抽到任何给分点或答案表',
-    declaredTotal: declared,
-    problems: mp.problems.slice(0, 5),
+    ok: picked.ok === true,
+    mode: picked.mode,
+    ...(picked.variant ? { variant: picked.variant } : {}),
+    reason: picked.reason,
+    detail: picked.detail,
+    declaredTotal: picked.declared ?? declared,
+    sumPartTotals: picked.sum,
+    parts: picked.parts,
+    matchedParts: picked.matchedParts,
+    ...(picked.alternativeParts !== undefined ? { alternativeParts: picked.alternativeParts } : {}),
+    ...(picked.notation !== undefined ? { notation: picked.notation } : {}),
+    ...(picked.layoutKind !== undefined ? { layoutKind: picked.layoutKind } : {}),
+    ...(picked.answers !== undefined ? { answers: picked.answers } : {}),
+    ...(picked.partTotals !== undefined ? { partTotals: picked.partTotals } : {}),
+    problems: picked.problems || [],
+    triedModes: candidates.map((c) => `${c.mode}${c.variant ? `(${c.variant})` : ''}:${c.ok ? 'ok' : 'fail'}`),
     extractedAt: new Date().toISOString(),
     runId,
     source

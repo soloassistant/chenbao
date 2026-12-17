@@ -83,9 +83,15 @@ function wordsOf(line) {
  * 抽「每行分值」版式的给分点。
  *
  * @param {Array<{text?:string,x0?:number,x1?:number,top?:number,bottom?:number,page?:number,words?:Array}>} lines
+ * @param {{marksLeftGap?:number}} [opts]
+ *   `marksLeftGap` = Marks 列**左缘**相对表头 `Marks` 词 x0 的**收缩量**（默认 6）。
+ *   ⚠ **不能一刀切**：收紧到 6 能挡住「答案列里的数字被当成给分点」
+ *     （实测 9701/22 m17：多算 7 分），但同一把尺子会让**分值词落在 6~12 之间**的卷
+ *     一个分值都读不到（实测 9709_s17 族：22 个小问全空 ⇒ 整卷判负）。
+ *   ⇒ 左右两个边界都**当候选**试，最终用**官方总分对账**挑对的那个。
  * @returns {{parts: Array<{no:string,totalMark:number|null,points:Array}>, problems: Array<string>}}
  */
-export function extractLineMarkPoints(lines) {
+export function extractLineMarkPoints(lines, opts = {}) {
   const problems = [];
   const all = (Array.isArray(lines) ? lines : []).filter(Boolean);
 
@@ -104,10 +110,14 @@ export function extractLineMarkPoints(lines) {
       /* ⚠ 余量必须足够：实测 9701 化学 ms 的 Marks 表头右缘 540，而分值词在 `541-547`
        * （超出 +6 的边界 1pt）⇒ 31 个小问的分值全部读不到。**右缘 +12** 覆盖这种右对齐差。
        *
-       * ⚠ **左缘只留 −6**（实测 9701/22 m17：左缘放宽到 −12 会把**答案列**里的数字
-       *   也圈进 Marks 列 ⇒ 「any 2 from:」里的 2 被当成给分点 ⇒ 各小问之和多出 7 分
-       *   ⇒ 67 ≠ 封面 60 ⇒ 整卷被误判不可答）。 */
-      marksLeft: m.x0 - 6,
+       * ⚠ **左缘不能一刀切**：
+       *   · 收到 6（实测 9701/22 m17）：左缘放宽到 −12 会把**答案列**里的数字
+       *     也圈进 Marks 列 ⇒ 「any 2 from:」里的 2 被当成给分点 ⇒ 各小问之和多出 7 分
+       *     ⇒ 67 ≠ 封面 60 ⇒ 整卷被误判不可答。
+       *   · 收到 12：同一把尺子会让**分值词落在 6~12 之间**的卷一个分值都读不到
+       *     （实测 9709_s17 族：22 个小问全空 ⇒ 整卷判负）。
+       *   ⇒ 两个边界都试，最终用**官方总分对账**挑对的那个。 */
+      marksLeft: m.x0 - (Number(opts.marksLeftGap) || 6),
       marksRight: m.x1 + 12
     };
     header.guidanceLeft = header.marksRight + 2;

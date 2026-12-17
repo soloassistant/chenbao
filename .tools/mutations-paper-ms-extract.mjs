@@ -228,8 +228,50 @@ export default [
   {
     label: 'Marks 列左缘放宽到 −12（答案列里的数字被当成给分点）⇒ A31 必须红',
     file: '.tools/lib/ms-line-marks.mjs',
-    from: '      marksLeft: m.x0 - 6,',
-    to: '      marksLeft: m.x0 - 12,',
+    from: '      marksLeft: m.x0 - (Number(opts.marksLeftGap) || 6),',
+    to: '      marksLeft: m.x0 - (Number(opts.marksLeftGap) || 12),',
+    cmd: CMD
+  },
+  {
+    label: 'Marks 列左缘不再可参数化（恒为 −6）⇒ A46 必须红（候选策略变成死代码）',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: '      marksLeft: m.x0 - (Number(opts.marksLeftGap) || 6),',
+    to: '      marksLeft: m.x0 - 6,',
+    cmd: CMD
+  },
+  {
+    label: '候选择优改成取**最后一个**通过对账的候选 ⇒ A42 必须红',
+    file: '.tools/lib/ms-extract-select.mjs',
+    from: '  const okOne = list.find((c) => c.ok === true);',
+    to: '  const okOne = list.filter((c) => c.ok === true).pop();',
+    cmd: CMD
+  },
+  {
+    label: '候选择优改成取**最不接近**官方总分的那份 ⇒ A43/A44 必须红',
+    file: '.tools/lib/ms-extract-select.mjs',
+    from: '    if (g < bestGap) {',
+    to: '    if (g > bestGap) {',
+    cmd: CMD
+  },
+  {
+    label: '候选择优并列时取小问数**少**的 ⇒ A44 必须红',
+    file: '.tools/lib/ms-extract-select.mjs',
+    from: '      if (Number(c.parts || 0) > Number(best.parts || 0)) best = c;',
+    to: '      if (Number(c.parts || 0) < Number(best.parts || 0)) best = c;',
+    cmd: CMD
+  },
+  {
+    label: '失败原因不再认候选自带的 reason ⇒ A45 必须红',
+    file: '.tools/lib/ms-extract-select.mjs',
+    from: '  if (c.reason) return c.reason;',
+    to: '  if (false) return c.reason;',
+    cmd: CMD
+  },
+  {
+    label: '缺失的合计不再先判空（Number(null)=0 被当成「读到 0 分」）⇒ A45 必须红',
+    file: '.tools/lib/ms-extract-select.mjs',
+    from: "    if (c.sum === null || c.sum === undefined || c.sum === '') return Number.POSITIVE_INFINITY;",
+    to: '    /* 空值不再特殊处理 */',
     cmd: CMD
   },
   {
