@@ -221,8 +221,8 @@ export default [
   {
     label: '大题级对账恒真（给分点对不上官方总分也放行）⇒ A30 必须红',
     file: '.tools/lib/ms-line-marks.mjs',
-    from: '  return { ok: problems.length === 0, problems, sum: sumTotals, sumTotals, declared };',
-    to: '  return { ok: true, problems, sum: sumTotals, sumTotals, declared };',
+    from: "  return { ok: problems.length === 0, problems, sum: sumTotals, sumTotals, declared, granularity };",
+    to: "  return { ok: true, problems, sum: sumTotals, sumTotals, declared, granularity };",
     cmd: CMD
   },
   {
