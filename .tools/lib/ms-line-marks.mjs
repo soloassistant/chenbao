@@ -337,7 +337,7 @@ export function checkQuestionTotals(parts, questionTotals, declaredTotal) {
     } else if (sumTotals !== declared) {
       problems.push(`各小问官方总分之和 ${sumTotals} ≠ 封面总分 ${declared}`);
     }
-    return { ok: problems.length === 0, problems, sum: sumTotals, sumTotals, declared, granularity };
+    return { ok: problems.length === 0, problems, sum: sumTotals, sumTotals, declared, granularity, level: 'part' };
   }
 
   const sumTotals = totals.reduce((a, q) => a + Number(q.total), 0);
