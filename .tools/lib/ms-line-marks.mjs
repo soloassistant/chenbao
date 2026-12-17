@@ -63,6 +63,33 @@ function majorOf(no) {
   const m = String(no || '').match(/^\d{1,2}/);
   return m ? m[0] : null;
 }
+
+/**
+ * `Total:` 行的**粒度**（共享纯函数，门禁直接调用）。
+ *
+ * ⚠ 官方有两种写法（实测 2026-12-17），判错会**整族翻转**：
+ *   · `part`（小问级，数学卷 9709/s17、9709/m17）：每个小问各一行 `Total: N`
+ *     ⇒ 同一大题下出现**多个** `Total:`。
+ *   · `question`（大题级，实操卷 9701/s17）：每道大题一行 `Total: N`
+ *     ⇒ 每个大题只有**一个** `Total:`。
+ *   ⇒ 判据：**任一大题出现多于一个 `Total:` ⇒ 整份按小问级**。
+ *
+ * @param {Array<{question:string|null,total:number,part?:string}>} questionTotals
+ * @returns {'part'|'question'|'none'}
+ */
+export function totalGranularity(questionTotals) {
+  const list = (questionTotals || []).filter((t) => t && t.total !== null && t.total !== undefined);
+  if (!list.length) return 'none';
+  const byQuestion = new Map();
+  for (const t of list) {
+    const q = String(t.question);
+    byQuestion.set(q, (byQuestion.get(q) || 0) + 1);
+  }
+  for (const n of byQuestion.values()) {
+    if (n > 1) return 'part';
+  }
+  return 'question';
+}
 /** 跑页眉 / 页脚 / 版权行。 */
 const NOISE = [
   /^©/,
@@ -132,7 +159,7 @@ export function extractLineMarkPoints(lines, opts = {}) {
   /* ── ② 逐行扫描 ── */
   const parts = [];
   const byNo = new Map();
-  /** `Total: N` 行 → 该大题的官方总分（不算给分点）。 */
+  /** `Total: N` 行 → 该大题（或该小问）的官方总分；**粒度**由 `totalGranularity()` 判定。 */
   const questionTotals = [];
   let current = null;
 
@@ -167,7 +194,8 @@ export function extractLineMarkPoints(lines, opts = {}) {
       continue;
     }
 
-    /* `Total: N` 行 = 该大题的官方总分 ⇒ 单独记账，不当给分点 */
+    /* `Total: N` 行 = 官方总分 ⇒ 单独记账；**粒度**（小问级 / 大题级）由
+     *   `totalGranularity()` 判定后再决定它算不算给分点（见下方 ③ 之前的处理）。 */
     const answerText = aWords.map((w) => w.text).join(' ').trim();
     const totalWithNumber = QUESTION_TOTAL_LABEL.exec(answerText);
     const totalBare = totalWithNumber ? null : QUESTION_TOTAL_BARE.exec(answerText);
@@ -178,7 +206,10 @@ export function extractLineMarkPoints(lines, opts = {}) {
       questionTotals.push({
         question: majorOf(current.no),
         total,
-        part: current.no
+        part: current.no,
+        page: line.page,
+        top: line.top,
+        bottom: line.bottom
       });
       continue;
     }
@@ -202,13 +233,52 @@ export function extractLineMarkPoints(lines, opts = {}) {
     }
   }
 
-  /* ── ③ 小问总分 = 该小问各行分值之和 ── */
+  /* ── ③ `Total:` 的**粒度**：小问级还是大题级？（可机器核对，不靠猜） ──
+   * ⚠ 实测两种官方写法（2026-12-17）：
+   *   · **小问级**（数学卷，如 9709/s17、9709/m17）：**每个小问各一行 `Total: N`**
+   *     ⇒ 同一大题下出现**多个** `Total:`（实测 9709/12 s17：22 个小问 22 行；
+   *        9709/17 m17：大题 1 有 1(i)=1 与 1(ii)=3 两行）
+   *     ⇒ 这一族**没有更细的给分码** ⇒ `Total: N` 就是该小问的**唯一给分点**。
+   *   · **大题级**（实操卷，如 9701/s17）：**每道大题一行 `Total: N`**
+   *     ⇒ 实测 9701/17 m21：3 个 Total 分属大题 1 / 2 / 3
+   *     ⇒ 若把它当给分点 ⇒ 各小问之和**正好翻倍**（实测 80 ≠ 40）⇒ 整族判不可答。
+   *   ⇒ 判据：**任一大题出现多于一个 `Total:` ⇒ 整份按小问级**（官方两族不混用）。
+   *   ⇒ 粒度判错的后果是**整族翻转**（数学卷丢分 / 实操卷翻倍）⇒ 必须单独钉住（见门禁 A48–A51）。 */
+  const granularity = totalGranularity(questionTotals);
+  if (granularity === 'part') {
+    const byPart = new Map();
+    for (const t of questionTotals) {
+      if (!byPart.has(t.part)) byPart.set(t.part, []);
+      byPart.get(t.part).push(t);
+    }
+    for (const [partNo, list] of byPart) {
+      const p = byNo.get(partNo);
+      if (!p) continue;
+      const uniq = [...new Set(list.map((t) => t.total))];
+      if (uniq.length > 1) {
+        /* 同一小问出现**不同**的官方总分 ⇒ 官方口径冲突，如实登记（不许猜） */
+        problems.push(`第 ${partNo} 小问：读到互相冲突的官方总分 ${uniq.join(' / ')}`);
+        continue;
+      }
+      p.officialTotal = uniq[0];
+      p.points.push({
+        mark: uniq[0],
+        answer: '',
+        guidance: `Total: ${uniq[0]}（官方只给到小问总分）`,
+        page: list[0].page,
+        top: list[0].top,
+        bottom: list[0].bottom
+      });
+    }
+  }
+
+  /* ── ④ 小问总分 = 该小问各行分值之和 ── */
   for (const p of parts) {
     p.totalMark = p.points.reduce((a, x) => a + x.mark, 0);
     if (!p.points.length) problems.push(`第 ${p.no} 小问：没读到分值`);
   }
 
-  return { parts, problems, questionTotals };
+  return { parts, problems, questionTotals, totalGranularity: granularity };
 }
 
 /**
@@ -229,6 +299,47 @@ export function checkQuestionTotals(parts, questionTotals, declaredTotal) {
   const declared = Number(declaredTotal);
   const problems = [];
   const totals = (questionTotals || []).filter((q) => q && Number.isFinite(Number(q.total)));
+
+  /* ⚠ 粒度自适应（实测 2026-12-17）：
+   *   · 小问级（数学卷 9709/s17）：每个小问一行 `Total: N` ⇒ 对账按**小问**做；
+   *   · 大题级（实操卷 9701/s17）：每道大题一行 `Total: N` ⇒ 对账按**大题**做。
+   *   判错的后果是**整族翻转**（数学卷丢分 / 实操卷翻倍）⇒ 两种分支都要钉住。 */
+  const granularity = totalGranularity(totals);
+
+  if (granularity === 'part') {
+    /* 小问级：每个小问的官方总分 = 它的 `Total:`；同一小问多行（多套解法）取唯一值 */
+    const byPart = new Map();
+    for (const t of totals) {
+      const part = t.part || String(t.question);
+      if (!byPart.has(part)) byPart.set(part, []);
+      byPart.get(part).push(Number(t.total));
+    }
+    let sumTotals = 0;
+    for (const [part, vals] of byPart) {
+      const uniq = [...new Set(vals)];
+      if (uniq.length > 1) {
+        problems.push(`第 ${part} 小问：官方总分互相冲突 ${uniq.join(' / ')}`);
+        continue;
+      }
+      sumTotals += uniq[0];
+      const p = (parts || []).find((x) => x.no === part);
+      if (!p) {
+        problems.push(`第 ${part} 小问：没读到给分点`);
+        continue;
+      }
+      const got = (p.points || []).reduce((a, x) => a + (Number(x.mark) || 0), 0);
+      if (got !== uniq[0]) {
+        problems.push(`第 ${part} 小问：给分点合计 ${got} ≠ 官方总分 ${uniq[0]}`);
+      }
+    }
+    if (!Number.isFinite(declared) || declared <= 0) {
+      problems.push(`封面总分读不到：${declaredTotal}`);
+    } else if (sumTotals !== declared) {
+      problems.push(`各小问官方总分之和 ${sumTotals} ≠ 封面总分 ${declared}`);
+    }
+    return { ok: problems.length === 0, problems, sum: sumTotals, sumTotals, declared, granularity };
+  }
+
   const sumTotals = totals.reduce((a, q) => a + Number(q.total), 0);
   if (!Number.isFinite(declared) || declared <= 0) {
     problems.push(`封面总分读不到：${declaredTotal}`);
@@ -252,7 +363,7 @@ export function checkQuestionTotals(parts, questionTotals, declaredTotal) {
       problems.push(`第 ${t.question} 大题：给分点合计 ${got} ≠ 官方总分 ${t.total}`);
     }
   }
-  return { ok: problems.length === 0, problems, sum: sumTotals, sumTotals, declared };
+  return { ok: problems.length === 0, problems, sum: sumTotals, sumTotals, declared, granularity };
 }
 
 /**
@@ -298,6 +409,7 @@ export default {
   extractLineMarkPoints,
   checkPaperTotal,
   checkQuestionTotals,
+  totalGranularity,
   summarizeExtraction,
   gapsMatchPapers,
   collectRegisteredMsKeys

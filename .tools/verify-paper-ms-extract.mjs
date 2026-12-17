@@ -38,7 +38,7 @@ const DIST = path.resolve(ROOT, String(arg('dist', 'dist')));
 const OUT = path.join(ROOT, 'src', 'data', 'paperBulkMarkPoints.json');
 const GAPS = path.join(ROOT, 'src', 'data', 'paperBulkMarkPointsGaps.json');
 
-const { extractLineMarkPoints, checkPaperTotal, checkQuestionTotals, summarizeExtraction, gapsMatchPapers, collectRegisteredMsKeys } = await import(
+const { extractLineMarkPoints, checkPaperTotal, checkQuestionTotals, totalGranularity, summarizeExtraction, gapsMatchPapers, collectRegisteredMsKeys } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-line-marks.mjs')).href
 );
 const { extractMarkPoints, summarizeParts, alternativesMatchTotal, parseMarksColumn, isAlternativeHeading } = await import(
@@ -1076,6 +1076,88 @@ function lineMarkFixture() {
       gap12: g12.parts.map((p) => p.points.length)
     })
   );
+}
+
+/* ── A48–A51：`Total:` 的粒度（小问级 vs 大题级）—— 判错会**整族翻转** ── */
+{
+  const totalHeader = line({ text: 'Question Answer Marks', words: [
+    { text: 'Question', x0: 60, x1: 110 },
+    { text: 'Answer', x0: 130, x1: 175 },
+    { text: 'Marks', x0: 500, x1: 540 }
+  ] });
+  /** 一行「小问号 + Total: 标签 + Marks 列数字」 */
+  const totalRow = (no, value) => line({ text: `${no} Total: ${value}`, words: [
+    { text: no, x0: 60, x1: 60 + String(no).length * 6 },
+    { text: 'Total:', x0: 300, x1: 340 },
+    { text: String(value), x0: 500, x1: 506 }
+  ] });
+
+  /* A48：粒度判定（同大题多 Total ⇒ 小问级；每大题一个 ⇒ 大题级） */
+  check(
+    'A48 `Total:` 粒度判定：同大题多 Total ⇒ 小问级；每大题一个 ⇒ 大题级',
+    totalGranularity([{ question: '1', total: 1, part: '1(i)' }, { question: '1', total: 3, part: '1(ii)' }]) === 'part' &&
+      totalGranularity([{ question: '1', total: 10, part: '1(b)(v)' }, { question: '2', total: 15, part: '2(c)(iii)' }]) === 'question' &&
+      totalGranularity([]) === 'none',
+    JSON.stringify([
+      totalGranularity([{ question: '1', total: 1, part: '1(i)' }, { question: '1', total: 3, part: '1(ii)' }]),
+      totalGranularity([{ question: '1', total: 10, part: '1(b)(v)' }, { question: '2', total: 15, part: '2(c)(iii)' }]),
+      totalGranularity([])
+    ])
+  );
+
+  /* A49：小问级（数学卷 9709/s17 形态）⇒ `Total:` 就是该小问的唯一给分点，逐小问对账通过 */
+  {
+    const ls = [totalHeader, totalRow('1(i)', 2), totalRow('1(ii)', 3)];
+    const r = extractLineMarkPoints(ls);
+    const chk = checkQuestionTotals(r.parts, r.questionTotals, 5);
+    check(
+      'A49 小问级 `Total:`（同大题多行）⇒ 每个小问的官方总分即其唯一给分点，逐小问对账通过',
+      r.totalGranularity === 'part' &&
+        r.parts.length === 2 &&
+        r.parts.every((p) => p.points.length === 1) &&
+        r.parts.map((p) => p.totalMark).join(',') === '2,3' &&
+        chk.ok === true,
+      JSON.stringify({
+        granularity: r.totalGranularity,
+        parts: r.parts.map((p) => ({ no: p.no, total: p.totalMark, pts: p.points.length })),
+        chk: chk.ok,
+        problems: chk.problems
+      })
+    );
+  }
+
+  /* A50：大题级（实操卷 9701/s17 形态）⇒ `Total:` **不**当给分点（否则各小问之和正好翻倍） */
+  {
+    const ls = [totalHeader, totalRow('1', 4), totalRow('2', 6)];
+    const r = extractLineMarkPoints(ls);
+    const chk = checkQuestionTotals(r.parts, r.questionTotals, 10);
+    check(
+      'A50 大题级 `Total:`（每大题一行）⇒ 不当给分点（防翻倍），且对账如实判负',
+      r.totalGranularity === 'question' &&
+        r.parts.every((p) => p.points.length === 0) &&
+        r.questionTotals.length === 2 &&
+        chk.ok === false &&
+        chk.problems.some((x) => /给分点合计 0 ≠ 官方总分/.test(x)),
+      JSON.stringify({
+        granularity: r.totalGranularity,
+        pts: r.parts.map((p) => p.points.length),
+        chk: chk.ok,
+        problems: chk.problems
+      })
+    );
+  }
+
+  /* A51：小问级下同一小问出现**冲突**的官方总分 ⇒ 如实判负（不许猜） */
+  {
+    const ls = [totalHeader, totalRow('1(i)', 2), totalRow('1(i)', 5)];
+    const r = extractLineMarkPoints(ls);
+    const chk = checkQuestionTotals(r.parts, r.questionTotals, 7);
+    check(
+      'A51 小问级 `Total:` 冲突（同一小问两个不同总分）⇒ 如实判负',
+      r.totalGranularity === 'part' && chk.ok === false && chk.problems.some((x) => /冲突/.test(x)),
+      JSON.stringify({ granularity: r.totalGranularity, ok: chk.ok, problems: chk.problems })
+    );
+  }
 }
 
 /* ── B 组：真实产物 ──────────────────────────────────────────────── */

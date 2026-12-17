@@ -275,6 +275,34 @@ export default [
     cmd: CMD
   },
   {
+    label: '`Total:` 粒度恒判大题级（数学卷整族丢分）⇒ A48/A49 必须红',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: "    if (n > 1) return 'part';",
+    to: "    if (false) return 'part';",
+    cmd: CMD
+  },
+  {
+    label: '`Total:` 粒度恒判小问级（实操卷整族翻倍）⇒ A48/A50 必须红',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: "  return 'question';",
+    to: "  return 'part';",
+    cmd: CMD
+  },
+  {
+    label: '小问级 `Total:` 不再当成该小问的给分点 ⇒ A49 必须红',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: "  if (granularity === 'part') {\n    const byPart = new Map();",
+    to: "  if (false) {\n    const byPart = new Map();",
+    cmd: CMD
+  },
+  {
+    label: '对账不再按小问级粒度（只按大题级对账）⇒ A49 必须红',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: "  if (granularity === 'part') {\n    /* 小问级",
+    to: "  if (false) {\n    /* 小问级",
+    cmd: CMD
+  },
+  {
     label: '老版式卷级对账恒真（给分点对不上封面总分也放行）⇒ A34 必须红',
     file: '.tools/lib/ms-old-style.mjs',
     from: '  return { ok: problems.length === 0, problems, sum, declared };',
