@@ -210,5 +210,33 @@ export default [
     from: '      marksLeft: m.x0 - 6,',
     to: '      marksLeft: m.x0 - 12,',
     cmd: CMD
+  },
+  {
+    label: '老版式卷级对账恒真（给分点对不上封面总分也放行）⇒ A34 必须红',
+    file: '.tools/lib/ms-old-style.mjs',
+    from: '  return { ok: problems.length === 0, problems, sum, declared };',
+    to: '  return { ok: true, problems, sum, declared };',
+    cmd: CMD
+  },
+  {
+    label: '兄弟小问段不再替换（(b) 被接在 (a) 后面 ⇒ 1(a)(b)(i)）⇒ A36 必须红',
+    file: '.tools/lib/ms-old-style.mjs',
+    from: '      st = { num: st ? st.num : null, letter: seg, roman: st ? st.roman : null };',
+    to: '      st = { num: st ? st.num : null, letter: st ? st.letter : null, roman: st ? st.roman : null };',
+    cmd: CMD
+  },
+  {
+    label: '带 Guidance 列的现代四列表也被当成老版式 ⇒ A32 必须红',
+    file: '.tools/lib/ms-old-style.mjs',
+    from: "    const hasGuidance = ws.some((w) => /^guidance$/i.test(String(w.text || '').trim()));",
+    to: '    const hasGuidance = false;',
+    cmd: CMD
+  },
+  {
+    label: '无列头时 Marks 列右缘收紧（给分码被切在边界外）⇒ A35 必须红',
+    file: '.tools/lib/ms-old-style.mjs',
+    from: '    marksRight: mx + 34,',
+    to: '    marksRight: mx + 6,',
+    cmd: CMD
   }
 ];

@@ -114,6 +114,12 @@ const { extractLineMarkPoints, checkPaperTotal, checkQuestionTotals } = await im
 const { resolveMsFile } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-file-roots.mjs')).href
 );
+const {
+  detectOldLayout,
+  extractOldStyleMarkPoints,
+  checkOldPaperTotal,
+  declaredTotalOf: declaredTotalOfOldStyle
+} = await import(pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-old-style.mjs')).href);
 
 /* ── 锁 ─────────────────────────────────────────────────────────────── */
 
@@ -222,14 +228,11 @@ out.runId = runId;
 
 /* ── 抽取 ───────────────────────────────────────────────────────────── */
 
-/** ms 封面声明的总分（`Maximum Mark: 75`）。 */
-function declaredTotalOf(lines) {
-  for (const raw of lines) {
-    const m = /Maximum\s+Mark\s*[:：]\s*(\d{1,3})/i.exec(String(raw || ''));
-    if (m) return Number(m[1]);
-  }
-  return null;
-}
+/**
+ * ms 封面声明的总分 —— 取自共享纯函数（唯一事实源）。
+ * ⚠ 老卷（2015–2017）写的是「maximum raw mark 75」（**无冒号**）⇒ 两种写法都要认。
+ */
+const declaredTotalOf = declaredTotalOfOldStyle;
 
 function layoutOf(pdf) {
   const tmp = path.join(os.tmpdir(), `pdf-layout-${crypto.randomBytes(6).toString('hex')}.json`);
@@ -317,6 +320,46 @@ function extractOne(it) {
       runId,
       source
     };
+  }
+
+  /* ── 版式 D：老版式（2015–2017：可能**没有列头**、列头变体、方括号或给分码记法） ──
+   * ⚠ 必须排在「每行分值」版式**之前**：老卷的 `Question｜Answer｜Mark｜Total` 表头
+   *   会被 line-marks 认成表头（Question+Answer+Marks 都在）⇒ 它读到的 Marks 列里
+   *   是 `[1]` 这种方括号（不是裸数字）⇒ 读不到任何分值 ⇒ 变成「part-without-marks」。
+   * ⚠ 带 **Guidance** 列的一律不归它管（那是现代四列表，归 mark-points / line-marks）。
+   */
+  const oldLayout = detectOldLayout(lines);
+  if (oldLayout.kind !== 'unknown' && !oldLayout.hasGuidance) {
+    const oldEx = extractOldStyleMarkPoints(lines, oldLayout);
+    if (oldEx.parts.length) {
+      const oldChk = checkOldPaperTotal(oldEx, declared);
+      const oldNoPoints = oldEx.parts.filter((p) => !p.points.length).length;
+      const oldOk = oldChk.ok && oldNoPoints === 0;
+      return {
+        key: it.key,
+        ok: oldOk,
+        mode: 'old-style',
+        reason: oldOk ? '' : oldChk.ok ? 'part-without-marks' : 'paper-total-mismatch',
+        detail: oldOk
+          ? ''
+          : `${oldChk.problems.join('；')}${oldNoPoints ? `；${oldNoPoints} 个小问没读到给分点` : ''}`,
+        declaredTotal: declared,
+        sumPartTotals: oldChk.sum,
+        parts: oldEx.parts.length,
+        matchedParts: oldEx.parts.length - oldNoPoints,
+        notation: oldEx.notation,
+        layoutKind: oldLayout.kind,
+        partTotals: oldEx.parts.map((p) => ({
+          no: p.no,
+          totalMark: p.totalMark,
+          points: p.points.length
+        })),
+        problems: oldEx.problems.slice(0, 10),
+        extractedAt: new Date().toISOString(),
+        runId,
+        source
+      };
+    }
   }
 
   /* ── 版式 C：Marks 列是**每行分值**（结构题卷，如 0610/0620 Paper 3） ── */

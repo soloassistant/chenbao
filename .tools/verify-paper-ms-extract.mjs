@@ -47,6 +47,13 @@ const { extractMarkPoints, summarizeParts, alternativesMatchTotal, parseMarksCol
 const { resolveMsFile } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-file-roots.mjs')).href
 );
+const {
+  detectOldLayout,
+  extractOldStyleMarkPoints,
+  checkOldPaperTotal,
+  declaredTotalOf: declaredTotalOfOldStyle,
+  mergePartTokens
+} = await import(pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-old-style.mjs')).href);
 
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, ''));
 
@@ -724,6 +731,141 @@ function lineMarkFixture() {
     'A31 Marks 列左缘只留 −6 ⇒ 答案列里的数字不被当成给分点',
     !!p && p.points.length === 1 && p.totalMark === 1,
     JSON.stringify(p ? { points: p.points.map((x) => x.mark), total: p.totalMark } : null)
+  );
+}
+
+{
+  /* 老版式（2015–2017）：列头变体 `Question｜Answer｜Mark｜Total`（第四列叫 Total 不是 Guidance） */
+  const hdrLine = line({ text: 'Question Answer Mark Total', words: [
+    { text: 'Question', x0: 70, x1: 118 },
+    { text: 'Answer', x0: 384, x1: 424 },
+    { text: 'Mark', x0: 690, x1: 716 },
+    { text: 'Total', x0: 744, x1: 771 }
+  ] });
+  const ls = [
+    hdrLine,
+    line({ text: '1 (a) (i) greater attractive force [1]', words: [
+      { text: '1', x0: 62, x1: 68 },
+      { text: '(a)', x0: 83, x1: 97 },
+      { text: '(i)', x0: 105, x1: 116 },
+      { text: 'greater', x0: 138, x1: 172 },
+      { text: 'attractive', x0: 175, x1: 220 },
+      { text: 'force', x0: 223, x1: 248 },
+      { text: '[1]', x0: 697, x1: 709 }
+    ] }),
+    line({ text: '1 (a) (ii) two electrons same orbital [2]', words: [
+      { text: '1', x0: 62, x1: 68 },
+      { text: '(a)', x0: 83, x1: 97 },
+      { text: '(ii)', x0: 102, x1: 116 },
+      { text: 'two', x0: 138, x1: 160 },
+      { text: 'electrons', x0: 162, x1: 215 },
+      { text: 'same', x0: 217, x1: 245 },
+      { text: 'orbital', x0: 247, x1: 285 },
+      { text: '[2]', x0: 697, x1: 709 }
+    ] })
+  ];
+  const layout = detectOldLayout(ls);
+  check(
+    'A32 老卷列头变体（Question|Answer|Mark|Total）要认出来，且**不是** Guidance 版式',
+    layout.kind === 'header-bracket' &&
+      layout.hasGuidance === false &&
+      layout.hasHeader === true &&
+      layout.marksLeft === 684 &&
+      layout.marksRight === 728,
+    JSON.stringify({ kind: layout.kind, hasGuidance: layout.hasGuidance, marks: [layout.marksLeft, layout.marksRight] })
+  );
+  const ex = extractOldStyleMarkPoints(ls, layout);
+  const chk = checkOldPaperTotal(ex, 3);
+  check(
+    'A33 老版式判据：Σ给分点分值 == 封面总分 ⇒ 对账通过（方括号记法）',
+    ex.notation === 'bracket' &&
+      ex.sum === 3 &&
+      chk.ok === true &&
+      ex.parts.length === 2,
+    JSON.stringify({ notation: ex.notation, sum: ex.sum, parts: ex.parts.length, problems: chk.problems })
+  );
+  const bad = checkOldPaperTotal(ex, 75);
+  check(
+    'A34 老版式判据：对不上封面总分 ⇒ 不通过',
+    bad.ok === false && bad.problems.length > 0,
+    JSON.stringify(bad.problems)
+  );
+}
+
+{
+  /* 没有列头 ⇒ 靠**给分码的 x 众数**反推 Marks 列（实测 9702/22 m16：给分码在 x≈532） */
+  const ls = [
+    line({ text: '1 (a) metre rule / tape measure B1', words: [
+      { text: '1', x0: 49, x1: 68 },
+      { text: '(a)', x0: 70, x1: 97 },
+      { text: 'metre', x0: 92, x1: 122 },
+      { text: 'rule', x0: 123, x1: 143 },
+      { text: 'B1', x0: 532, x1: 545 }
+    ] }),
+    line({ text: '(b) (i) v = 21.1 A1', words: [
+      { text: '(b)', x0: 70, x1: 90 },
+      { text: '(i)', x0: 93, x1: 105 },
+      { text: 'v', x0: 113, x1: 122 },
+      { text: '=', x0: 122, x1: 131 },
+      { text: '21.1', x0: 131, x1: 160 },
+      { text: 'A1', x0: 531, x1: 545 }
+    ] })
+  ];
+  const layout = detectOldLayout(ls);
+  const ex = extractOldStyleMarkPoints(ls, layout);
+  const chk = checkOldPaperTotal(ex, 2);
+  check(
+    'A35 没有列头时按给分码 x 众数反推 Marks 列 ⇒ Σ给分点 == 封面总分',
+    layout.kind === 'no-header' &&
+      layout.marksLeft === 520 &&
+      layout.marksRight === 564 &&
+      ex.sum === 2 &&
+      chk.ok === true,
+    JSON.stringify({
+      kind: layout.kind,
+      marks: [layout.marksLeft, layout.marksRight],
+      sum: ex.sum,
+      nos: ex.parts.map((p) => p.no)
+    })
+  );
+}
+
+{
+  /* 行首小问号片段的拼装：`1` + `(a)` + `(i)` ⇒ `1(a)(i)`；裸数字重开新题 */
+  check(
+    'A36 行首小问号片段拼装（1 → 1(a) → 1(a)(i)；(b) 是兄弟替换、(ii) 是罗马替换）',
+    mergePartTokens(null, ['1']) === '1' &&
+      mergePartTokens('1', ['(a)']) === '1(a)' &&
+      mergePartTokens('1(a)', ['(i)']) === '1(a)(i)' &&
+      mergePartTokens('1(a)', ['(b)']) === '1(b)' &&
+      mergePartTokens('1(b)', ['(i)']) === '1(b)(i)' &&
+      mergePartTokens('1(a)(i)', ['(ii)']) === '1(a)(ii)' &&
+      mergePartTokens('1(a)(i)', ['2']) === '2',
+    JSON.stringify([
+      mergePartTokens(null, ['1']),
+      mergePartTokens('1', ['(a)']),
+      mergePartTokens('1(a)', ['(i)']),
+      mergePartTokens('1(a)', ['(b)']),
+      mergePartTokens('1(b)', ['(i)']),
+      mergePartTokens('1(a)(i)', ['(ii)']),
+      mergePartTokens('1(a)(i)', ['2'])
+    ])
+  );
+}
+
+{
+  /* 封面总分的两种写法：`Maximum Mark: 80` 与 `maximum raw mark 80`（**无冒号**） */
+  check(
+    'A37 封面总分两种写法都要认（Maximum Mark: N / maximum raw mark N）',
+    declaredTotalOfOldStyle(['Maximum Mark: 80']) === 80 &&
+      declaredTotalOfOldStyle(['maximum raw mark 60']) === 60 &&
+      declaredTotalOfOldStyle(['9709/12 Paper 1, maximum raw mark 75']) === 75 &&
+      declaredTotalOfOldStyle(['nothing here']) === null,
+    JSON.stringify([
+      declaredTotalOfOldStyle(['Maximum Mark: 80']),
+      declaredTotalOfOldStyle(['maximum raw mark 60']),
+      declaredTotalOfOldStyle(['9709/12 Paper 1, maximum raw mark 75'])
+    ])
   );
 }
 

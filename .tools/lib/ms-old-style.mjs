@@ -1,0 +1,345 @@
+#!/usr/bin/env node
+/**
+ * ms-old-style.mjs —— **老版式**官方 ms 的解析（2015–2017 的卷，纯函数）。
+ *
+ * ## 为什么要有第四个解析器（2026-12-17 实测）
+ *
+ * 已有的三个解析器都假设「表里有列头」：
+ *   · `ms-mark-points.mjs`：四列表 `Question｜Answer｜Marks｜Guidance`，Marks 列是给分码；
+ *   · `ms-answers.mjs`：客观题答案表；
+ *   · `ms-line-marks.mjs`：Marks 列是每行分值（裸数字）。
+ *
+ * 但 2015–2017 的卷是**另一个世界**（实测 9702/22 m16、9709/12 m16、9701/22 m16）：
+ *   ① **可能根本没有列头**（9702/22 m16：表里没有任何列头行，只有正文 + 右侧一列给分码）；
+ *   ② 列头词也会**变体**：`Question｜Answer｜Mark｜Total`（第四列叫 Total 不是 Guidance）、
+ *      `Qu｜Answer｜Mark`（Qu = Question 缩写、Mark 单数）；
+ *   ③ Marks 列的记法有三种：**给分码**（`B1`/`A1`）、**裸数字**、**方括号**（`[1]`）；
+ *   ④ **小问总分有时不印** ⇒ 只能做**卷级对账**（Σ 给分点 == 封面总分）。
+ *
+ * ## 本族的判据（实测口径）
+ *
+ *   · 封面总分有两种写法：`Maximum Mark: N` 与 `maximum raw mark N`（**无冒号**）；
+ *   · 若 Marks 列右侧还有一列 `[N]` ⇒ 那是**小问官方总分**（可做小问级对账）；
+ *   · 若没有 ⇒ 只能**卷级对账**：Σ(Marks 列各行分值) == 封面总分。
+ *
+ * ⚠ 对账不过 ⇒ 这份卷**不进可答题集合**（口径：官方自己写的总分说了算，不许我们自己猜）。
+ *
+ * 纯函数：不读文件、不联网、不依赖本机状态。
+ */
+
+/** 给分码：`B1` / `*M1` / `A1f` / `B1FT`。 */
+const CODE = /^\*?\(?([A-Z]{1,2})(\d)(?:,\d+,\d+)?\)?([Ff](?:[Tt])?)?$/;
+/** 方括号记法：`[1]`。 */
+const BRACKET = /^\[(\d{1,2})\]$/;
+/** 裸数字：`1`。 */
+const BARE = /^\d{1,2}$/;
+/** 列头词（老卷的变体都在这里）。 */
+const H_QUESTION = /^(question|qu)$/i;
+const H_ANSWER = /^answer$/i;
+const H_MARKS = /^marks?$/i;
+/** 小问号片段：`1` / `(a)` / `(i)` / `(ii)`。 */
+const PART_TOKEN = /^(?:\d{1,2}|\([a-z]{1,3}\))$/;
+
+function wordsOf(line) {
+  if (Array.isArray(line.words) && line.words.length) return line.words;
+  return [{ text: line.text || '', x0: line.x0 || 0, x1: line.x1 || 0 }];
+}
+
+/**
+ * 给分码的 x 众数（没有列头时用它反推 Marks 列）。
+ *
+ * @param {Array} lines
+ * @returns {number|null} x（取整到 10）
+ */
+export function modalCodeX(lines) {
+  const xs = new Map();
+  for (const l of lines || []) {
+    for (const w of wordsOf(l)) {
+      if (!CODE.test(String(w.text || '').trim())) continue;
+      const k = Math.round(w.x0 / 10) * 10;
+      xs.set(k, (xs.get(k) || 0) + 1);
+    }
+  }
+  let best = null;
+  let bestN = 0;
+  for (const [x, n] of xs) {
+    if (n > bestN) { best = x; bestN = n; }
+  }
+  return best;
+}
+
+/**
+ * 判定这一份 ms 属于**哪一档**老版式，并给出列边界（纯函数）。
+ *
+ * @param {Array} lines
+ * @returns {{kind:string, marksLeft:number, marksRight:number, questionRight:number|null,
+ *            answerLeft:number|null, hasHeader:boolean, headerWords:string[]}}
+ *   kind：`header-code`（有列头、Marks 列是给分码）｜`header-bracket`（有列头、Marks 列是方括号）
+ *         ｜`no-header`（没有列头，靠给分码 x 众数反推）
+ */
+export function detectOldLayout(lines) {
+  const all = (Array.isArray(lines) ? lines : []).filter(Boolean);
+  /* ── ① 有列头？ ── */
+  for (let i = 0; i < all.length; i += 1) {
+    const ws = wordsOf(all[i]);
+    const q = ws.find((w) => H_QUESTION.test(String(w.text || '').trim()));
+    const a = ws.find((w) => H_ANSWER.test(String(w.text || '').trim()));
+    const m = ws.find((w) => H_MARKS.test(String(w.text || '').trim()));
+    if (!q || !a || !m) continue;
+    const headerWords = ws.map((w) => String(w.text || '').trim());
+    /* ⚠ 有没有 **Guidance** 列？—— 有 ⇒ 这是**现代四列表**（Marks 列是给分码/裸数字），
+     *   归 `ms-mark-points.mjs` / `ms-line-marks.mjs` 管，**不归老版式**管
+     *   （实测 0610/0620 的 Paper 3：Question｜Answer｜Marks｜Guidance + 裸数字）。
+     *   老卷的第四列叫 `Total` / `Part marks` / 干脆没有 ⇒ 才是老版式。 */
+    const hasGuidance = ws.some((w) => /^guidance$/i.test(String(w.text || '').trim()));
+    /* Marks 列的记法：先看有没有方括号、再看有没有给分码 */
+    let bracket = false;
+    let code = false;
+    for (let k = i + 1; k < all.length; k += 1) {
+      const kws = wordsOf(all[k]);
+      const mw = kws.filter((w) => w.x0 >= m.x0 - 6 && w.x1 <= m.x1 + 12);
+      for (const w of mw) {
+        const t = String(w.text || '').trim();
+        if (BRACKET.test(t)) bracket = true;
+        else if (CODE.test(t)) code = true;
+      }
+      if (bracket || code) break;
+    }
+    return {
+      kind: bracket ? 'header-bracket' : 'header-code',
+      marksLeft: m.x0 - 6,
+      marksRight: m.x1 + 12,
+      questionRight: q.x1 + 2,
+      answerLeft: q.x1 + 4,
+      hasHeader: true,
+      hasGuidance,
+      headerIndex: i,
+      headerWords
+    };
+  }
+
+  /* ── ② 没有列头 ⇒ 用给分码的 x 众数反推 Marks 列 ── */
+  const mx = modalCodeX(all);
+  if (mx === null) {
+    return {
+      kind: 'unknown',
+      marksLeft: 0,
+      marksRight: 0,
+      questionRight: null,
+      answerLeft: null,
+      hasHeader: false,
+      headerWords: []
+    };
+  }
+  return {
+    kind: 'no-header',
+    marksLeft: mx - 10,
+    marksRight: mx + 34,
+    questionRight: null,
+    answerLeft: null,
+    hasHeader: false,
+    hasGuidance: false,
+    headerWords: []
+  };
+}
+
+/**
+ * 小问号：由**行首**的片段拼出来（`1` + `(a)` + `(i)` ⇒ `1(a)(i)`）。
+ *
+ * ⚠ 不能用 x 边界切 Question 列：老卷的**答案文字会挤进列头右缘**
+ *   （实测 9702/22 m16：`1`@49.6、`(a)`@70.9–97.1，而答案 `metre`@92.1 —— 两者 x 重叠）。
+ * ⇒ 只能用「行首连续的小问号片段」。
+ *
+ * @param {Array<{text:string}>} ws 行的词
+ * @returns {{no:string|null, rest:Array}} no = 拼出的小问号；rest = 剩下的词（答案文字）
+ */
+export function splitPartTokens(ws) {
+  const list = Array.isArray(ws) ? ws : [];
+  let i = 0;
+  const tokens = [];
+  while (i < list.length && PART_TOKEN.test(String(list[i].text || '').trim())) {
+    tokens.push(String(list[i].text || '').trim());
+    i += 1;
+  }
+  return { tokens, rest: list.slice(i) };
+}
+
+/**
+ * 把小问号片段拼成完整小问号（跨行延续）。
+ *
+ * 结构是 **题号 + 字母段? + 罗马段?**（实测 9702/22 m16：`1 (a)` ⇒ `1(a)`；
+ * 下一行 `(b) (i)` ⇒ `1(b)(i)` —— **`(b)` 是兄弟小问、`(i)` 才是它的子级**）。
+ * ⇒ 三段各**替换**本段（不是追加）：`(a)` 后再来 `(b)` ⇒ `1(b)`；`(i)` 后再来 `(ii)` ⇒ `1(a)(ii)`。
+ *
+ * @param {string|null} current 当前小问号
+ * @param {string[]} tokens 本行取到的片段
+ * @returns {string|null} 新的当前小问号
+ */
+export function mergePartTokens(current, tokens) {
+  let st = parsePartNo(current);
+  for (const t of tokens || []) {
+    if (/^\d{1,2}$/.test(t)) {
+      st = { num: t, letter: null, roman: null };
+      continue;
+    }
+    const m = /^\(([a-z]{1,3})\)$/i.exec(t);
+    if (!m) {
+      st = null;
+      continue;
+    }
+    const seg = m[1].toLowerCase();
+    if (ROMAN_SEG.test(seg)) {
+      st = { num: st ? st.num : null, letter: st ? st.letter : null, roman: seg };
+    } else {
+      st = { num: st ? st.num : null, letter: seg, roman: st ? st.roman : null };
+    }
+  }
+  return formatPartNo(st);
+}
+
+/** 罗马段：`i` / `ii` / `iii` / `iv` / `v` …（老卷里 `i` 留给子级，兄弟段用 a–h、j–z）。 */
+const ROMAN_SEG = /^(?:i|ii|iii|iv|vi{0,3}|ix|x)$/;
+
+/**
+ * 小问号字符串 ⇒ 结构（题号 / 字母段 / 罗马段）。
+ *
+ * @param {string|null} no
+ * @returns {{num:string|null, letter:string|null, roman:string|null}|null}
+ */
+export function parsePartNo(no) {
+  if (!no) return null;
+  const m = /^(\d{1,2})?(?:\(([a-z]{1,3})\))?(?:\(([a-z]{1,3})\))?$/i.exec(String(no));
+  if (!m) return null;
+  const letter = m[2] ? m[2].toLowerCase() : null;
+  const roman = m[3] ? m[3].toLowerCase() : null;
+  return { num: m[1] || null, letter, roman };
+}
+
+/**
+ * 结构 ⇒ 小问号字符串。
+ *
+ * @param {{num:string|null, letter:string|null, roman:string|null}|null} st
+ * @returns {string|null}
+ */
+export function formatPartNo(st) {
+  if (!st || !st.num) return null;
+  return `${st.num}${st.letter ? `(${st.letter})` : ''}${st.roman ? `(${st.roman})` : ''}`;
+}
+
+/**
+ * 抽老版式的给分点（纯函数）。
+ *
+ * @param {Array} lines
+ * @param {object} layout `detectOldLayout()` 的结果
+ * @returns {{parts:Array, problems:Array, sum:number, notation:string}}
+ *   parts[i] = { no, points:[{code,mark,answer}], totalMark:number|null }
+ */
+export function extractOldStyleMarkPoints(lines, layout) {
+  const all = (Array.isArray(lines) ? lines : []).filter(Boolean);
+  const problems = [];
+  const parts = [];
+  const byNo = new Map();
+  let current = null;
+  let sum = 0;
+  let notation = 'none';
+  const start = layout && layout.hasHeader ? layout.headerIndex + 1 : 0;
+
+  for (let i = start; i < all.length; i += 1) {
+    const l = all[i];
+    const ws = wordsOf(l);
+    if (!ws.length) continue;
+    const text = String(l.text || ws.map((w) => w.text).join(' ')).trim();
+    if (!text) continue;
+    if (/^©/.test(text) || /PUBLISHED/i.test(text)) continue;
+    if (/Cambridge University Press/i.test(text)) continue;
+    if (/Maximum\s+Mark|maximum\s+raw\s+mark/i.test(text)) continue;
+
+    /* Marks 列里的记法 */
+    const mw = ws.filter((w) => w.x0 >= layout.marksLeft && w.x1 <= layout.marksRight);
+    const hits = [];
+    for (const w of mw) {
+      const t = String(w.text || '').trim();
+      if (CODE.test(t)) hits.push({ code: `${CODE.exec(t)[1]}${CODE.exec(t)[2]}`, mark: Number(CODE.exec(t)[2]), raw: t });
+      else if (BRACKET.test(t)) hits.push({ code: t, mark: Number(BRACKET.exec(t)[1]), raw: t });
+      else if (BARE.test(t)) hits.push({ code: t, mark: Number(t), raw: t });
+    }
+
+    /* 小问号：行首片段 */
+    const { tokens, rest } = splitPartTokens(ws);
+    const merged = mergePartTokens(current, tokens);
+    const answerText = (rest.length ? rest.map((w) => String(w.text || '')).join(' ') : text).trim();
+
+    if (merged && merged !== current) {
+      current = merged;
+      if (!byNo.has(current)) {
+        const p = { no: current, points: [], totalMark: null };
+        byNo.set(current, p);
+        parts.push(p);
+      }
+    }
+    if (!hits.length) continue;
+    if (!current) {
+      problems.push('有给分点但认不出所属小问（版式切列可能失效）');
+      continue;
+    }
+    const p = byNo.get(current);
+    if (!p) continue;
+    if (!notation || notation === 'none') {
+      notation = hits[0].raw.startsWith('[') ? 'bracket' : (CODE.test(hits[0].raw) ? 'code' : 'bare');
+    }
+    for (const h of hits) {
+      p.points.push({ code: h.code, mark: h.mark, answer: answerText });
+      sum += h.mark;
+    }
+  }
+
+  for (const p of parts) {
+    p.totalMark = p.points.reduce((a, x) => a + x.mark, 0);
+    if (!p.points.length) problems.push(`第 ${p.no} 小问：没读到给分点`);
+  }
+  return { parts, problems, sum, notation };
+}
+
+/**
+ * 卷级对账（共享纯函数）：Σ 给分点分值 == 封面声明的总分。
+ *
+ * @param {{parts:Array, sum:number}} extracted
+ * @param {number|null} declaredTotal
+ * @returns {{ok:boolean, problems:string[], sum:number, declared:number|null}}
+ */
+export function checkOldPaperTotal(extracted, declaredTotal) {
+  const declared = Number(declaredTotal);
+  const sum = Number((extracted && extracted.sum) || 0);
+  const problems = [];
+  if (!Number.isFinite(declared) || declared <= 0) {
+    problems.push(`封面总分读不到：${declaredTotal}`);
+  } else if (sum !== declared) {
+    problems.push(`各给分点分值之和 ${sum} ≠ 封面总分 ${declared}`);
+  }
+  return { ok: problems.length === 0, problems, sum, declared };
+}
+
+/**
+ * 封面总分（两种写法）：`Maximum Mark: N` / `maximum raw mark N`（**无冒号**）。
+ *
+ * @param {Array} lines
+ * @returns {number|null}
+ */
+export function declaredTotalOf(lines) {
+  for (const raw of lines || []) {
+    const text = typeof raw === 'string' ? raw : String((raw && raw.text) || '');
+    const m = /(?:Maximum\s+Mark|maximum\s+raw\s+mark)\s*[:：]?\s*(\d{1,3})/i.exec(text);
+    if (m) return Number(m[1]);
+  }
+  return null;
+}
+
+export default {
+  detectOldLayout,
+  extractOldStyleMarkPoints,
+  checkOldPaperTotal,
+  declaredTotalOf,
+  modalCodeX,
+  splitPartTokens,
+  mergePartTokens
+};
