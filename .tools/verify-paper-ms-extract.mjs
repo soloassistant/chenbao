@@ -41,7 +41,7 @@ const GAPS = path.join(ROOT, 'src', 'data', 'paperBulkMarkPointsGaps.json');
 const { extractLineMarkPoints, checkPaperTotal, checkQuestionTotals, summarizeExtraction, gapsMatchPapers, collectRegisteredMsKeys } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-line-marks.mjs')).href
 );
-const { extractMarkPoints, summarizeParts, alternativesMatchTotal, parseMarksColumn } = await import(
+const { extractMarkPoints, summarizeParts, alternativesMatchTotal, parseMarksColumn, isAlternativeHeading } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-mark-points.mjs')).href
 );
 const { resolveMsFile } = await import(
@@ -885,6 +885,87 @@ function lineMarkFixture() {
     'A38 现代四列表（带 Guidance 列）要认出 Guidance ⇒ 不归老版式管',
     layout.hasGuidance === true && layout.hasHeader === true,
     JSON.stringify({ hasGuidance: layout.hasGuidance, kind: layout.kind })
+  );
+}
+
+{
+  /* 分支标题的三种官方写法（实测 2026-12-17）都要认：
+   *   ① `Alternative method for Question 1(a)`（9709/72 m19）
+   *   ② `Alternative scheme for question 7(a)`（9709/42 m22）—— 没有 method
+   *   ③ `Alternative for question 4(b)`（9709/52 m20）—— 连 scheme/method 都没有
+   * ⇒ 旧正则只认 ① ⇒ ②③ 的两套解法给分码被直加 ⇒ 小问分正好翻倍。 */
+  check(
+    'A39 分支标题三种官方写法都要认（method / scheme / 无修饰）',
+    isAlternativeHeading('Alternative method for Question 1(a)', false) === true &&
+      isAlternativeHeading('Alternative scheme for question 7(a)', false) === true &&
+      isAlternativeHeading('Alternative for question 4(b)', false) === true,
+    JSON.stringify([
+      isAlternativeHeading('Alternative method for Question 1(a)', false),
+      isAlternativeHeading('Alternative scheme for question 7(a)', false),
+      isAlternativeHeading('Alternative for question 4(b)', false)
+    ])
+  );
+}
+{
+  /* 排除条件（两条都必须挡住，否则会丢主解法的分）：
+   *   ① 这一行**自己带给分码** ⇒ 不是标题行（是「主解法的码 + 注释」）；
+   *   ② 散文里的 "alternative"（`Allow alternative conventions…`）不是标题。 */
+  check(
+    'A40 分支标题排除条件：标题行自己带码 / 散文里的 alternative ⇒ 都不算标题',
+    isAlternativeHeading('Alternative method without calculus:', true) === false &&
+      isAlternativeHeading('Alternative scheme for question 7(a)', true) === false &&
+      isAlternativeHeading('Allow alternative conventions for notation', false) === false &&
+      isAlternativeHeading('considered the acceptability of alternative answers.', false) === false &&
+      isAlternativeHeading('', false) === false,
+    JSON.stringify([
+      isAlternativeHeading('Alternative method without calculus:', true),
+      isAlternativeHeading('Alternative scheme for question 7(a)', true),
+      isAlternativeHeading('Allow alternative conventions for notation', false),
+      isAlternativeHeading('considered the acceptability of alternative answers.', false),
+      isAlternativeHeading('', false)
+    ])
+  );
+}
+{
+  /* 端到端：`Alternative scheme for question 7(a)` 标题之后的码**不计入**该小问总分
+   * ⇒ 两套解法直加会变成 12 分（官方 6）⇒ 修好后回到 6 分。 */
+  const hdr = line({ text: 'Question Answer Marks Guidance', words: [
+    { text: 'Question', x0: 72, x1: 114 },
+    { text: 'Answer', x0: 291, x1: 327 },
+    { text: 'Marks', x0: 502, x1: 534 },
+    { text: 'Guidance', x0: 639, x1: 684 }
+  ] });
+  const ls = [
+    hdr,
+    line({ text: '7(a) first method M1', words: [
+      { text: '7(a)', x0: 84, x1: 102 },
+      { text: 'first', x0: 130, x1: 158 },
+      { text: 'method', x0: 161, x1: 197 },
+      { text: 'M1', x0: 522, x1: 537 }
+    ] }),
+    line({ text: '7(a) Alternative scheme for question 7(a)', words: [
+      { text: '7(a)', x0: 84, x1: 102 },
+      { text: 'Alternative', x0: 130, x1: 183 },
+      { text: 'scheme', x0: 186, x1: 220 },
+      { text: 'for', x0: 223, x1: 237 },
+      { text: 'question', x0: 240, x1: 280 },
+      { text: '7(a)', x0: 282, x1: 301 }
+    ] }),
+    line({ text: 'second method M1 A1', words: [
+      { text: 'second', x0: 130, x1: 166 },
+      { text: 'method', x0: 169, x1: 205 },
+      { text: 'M1', x0: 522, x1: 537 },
+      { text: 'A1', x0: 540, x1: 553 }
+    ] }),
+    line({ text: '1', words: [{ text: '1', x0: 523, x1: 529 }] })
+  ];
+  const r = extractMarkPoints(ls);
+  const p = r.parts.find((x) => x.no === '7(a)');
+  const s = summarizeParts([p]);
+  check(
+    'A41 端到端：分支标题之后的解法码不进该小问总分（直加会翻倍）',
+    !!p && p.points.map((x) => x.code).join(',') === 'M1' && s[0].sum === 1 && s[0].match === true,
+    JSON.stringify({ codes: p ? p.points.map((x) => x.code) : null, sum: s[0] ? s[0].sum : null, total: p ? p.totalMark : null })
   );
 }
 

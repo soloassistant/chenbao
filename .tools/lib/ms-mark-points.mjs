@@ -202,8 +202,49 @@ export function parseMarksColumn(tokens) {
  * ⇒ 允许**任意长度的字母段**且可多段（`1(a)(i)`）。
  */
 const PART_NO = /^(\d{1,2})((?:\([a-z]+\))*)$/;
-/** 「Alternative method for Question 1(b)」这类标题 */
-const ALTERNATIVE_HEADING = /alternative\s+method/i;
+/**
+ * 「Alternative … for question X」这类**分支标题**（共享纯函数，门禁直接调用）。
+ *
+ * ⚠ **官方有三种写法**（实测 2026-12-17）：
+ *   ① `Alternative method for Question 1(a)`（9709/72 m19 2(a)）
+ *   ② `Alternative scheme for question 7(a)`（9709/42 m22 7(a)）—— **没有 method**
+ *   ③ `Alternative for question 4(b)`（9709/52 m20 4(b)）—— **连 scheme/method 都没有**
+ *   ⇒ 旧正则 `/alternative\s+method/i` 只认第 ① 种 ⇒ ②③ 被当成普通行
+ *     ⇒ **两套解法的给分码被直加** ⇒ 小问分正好翻倍（实测 9709/42 m22 7(a)：Σ=12 vs 官方 6；
+ *       9709/52 m20 4(b)：Σ=8 vs 官方 4）⇒ 这两卷被判不可答题。
+ *
+ * ⚠ 判据必须**同时**满足三条，否则会误伤：
+ *   ① Answer 列文字**以 `alternative` 开头**（标题独占一整行 ⇒ 从行首开始）；
+ *   ② 标题里**指明是给哪道题的**（`for question X`）—— 否则像 Guidance 列的
+ *      「Alternative method without calculus:」（**只是注释**，不是标题）会被误判；
+ *   ③ **这一行自己没有给分码**（标题行不带码；带码的行是「主解法自己的码 + 注释」）。
+ *
+ * ⚠ 为什么必须看 **Answer 列**而不是 Guidance 列：
+ *   实测 9709/12 m19 10(ii)：同一行 Guidance 列写着「Alternative method without calculus:」，
+ *   而这一行**主解法自己的 A1 码**就在 Marks 列 ⇒ 按整行/整篇判会把这一行整行跳过、丢 1 分。
+ *   ⇒ 标题只认 Answer 列（`extractMarkPoints` 里的 `answerText`），Guidance 列的同名注释不认。
+ *
+ * @param {string} answerText Answer 列的原文（可为空）
+ * @param {boolean} rowHasCodes 这一行自己有没有给分码（Marks 列命中）
+ * @returns {boolean}
+ */
+export function isAlternativeHeading(answerText, rowHasCodes) {
+  const t = String(answerText || '').trim();
+  if (!t) return false;
+  if (rowHasCodes) return false;
+  if (!/^alternative\b/i.test(t)) return false;
+  return /\bfor\s+question\s*\d/i.test(t);
+}
+
+/**
+ * 官方分支标题的三种写法（实测 2026-12-17）：
+ *   ① `Alternative method for Question 1(a)`
+ *   ② `Alternative scheme for question 7(a)`（**没有 method**）
+ *   ③ `Alternative for question 4(b)`（**连 scheme/method 都没有**）
+ * ⇒ 旧正则 `/alternative\s+method/i` 只认第 ① 种 ⇒ ②③ 的两套解法给分码被**直加**
+ *   ⇒ 小问分正好翻倍（实测 9709/42 m22 7(a)：Σ=12 vs 官方 6；9709/52 m20 4(b)：Σ=8 vs 官方 4）
+ *   ⇒ 这两卷被判不可答题。
+ */
 /** 跑页眉 / 页脚 / 版权行 / 说明段落（不属于表格体） */
 const NOISE = [
   /^©/,
@@ -311,7 +352,12 @@ export function extractMarkPoints(lines) {
     const mWords = ws.filter((w) => w.x0 >= header.marksLeft && w.x1 <= header.marksRight);
     const gWords = ws.filter((w) => w.x0 >= header.guidanceLeft);
 
-    /* 「Alternative method for Question 1(b)」⇒ 之后的行只作参考。
+    const answerText = aWords.map((w) => w.text).join(' ');
+    /* Marks 列里的给分码（含连写 `M1A1` 拆成两个码、递降码 `B2, 1, 0` 拼回一个码）
+     * ⚠ 必须**先算码、再判分支标题**：判据之一是「标题行自己没有给分码」。 */
+    const codes = parseMarksColumn(mWords.map((w) => w.text));
+
+    /* 「Alternative … for question X」⇒ 之后的行只作参考。
      * ⚠️ 实测：这种标题行**自己也带题号**（如第 16 页 t=81.8：
      *   Question 列有「10」，Answer 列是「Alternative Method 1 for first 4 marks of Question 10」）
      *   ⇒ 必须**先判 Alternative、再判题号**，否则会把同一道题劈成两半，
@@ -320,9 +366,10 @@ export function extractMarkPoints(lines) {
      *   实测 9709/12 m19 10(ii)：同一行 Guidance 列写着「Alternative method without calculus:」
      *   （是在说另有解法），而这一行**主解法自己的 A1 码**就在 Marks 列 ——
      *   按整行判断会把整行跳过 ⇒ 丢掉主解法的 1 分 ⇒ 小问总分对不上。
+     * ⚠ 官方三种写法都要认（实测 2026-12-17）：`Alternative method for Question 1(a)` /
+     *   `Alternative scheme for question 7(a)` / `Alternative for question 4(b)`。
      */
-    const answerText = aWords.map((w) => w.text).join(' ');
-    if (ALTERNATIVE_HEADING.test(answerText)) {
+    if (isAlternativeHeading(answerText, codes.length > 0)) {
       flushRow();
       inAlternative = true;
       continue;
@@ -342,9 +389,6 @@ export function extractMarkPoints(lines) {
       /* 独立一行的 `Method 2/3`（题号行上，实测 9709/62 m19 7(iii) 行 301）⇒ 下一个给分点开新支 */
       if (/\bMethod\s+[2-9]\b/i.test(text)) pendingBranch = true;
     }
-
-    /* Marks 列里的给分码（含连写 `M1A1` 拆成两个码、递降码 `B2, 1, 0` 拼回一个码） */
-    const codes = parseMarksColumn(mWords.map((w) => w.text));
 
     /* Marks 列里的裸数字 ⇒ 这一小问的官方总分（独占一行时）
      * ⚠ 递降码 `B2, 1, 0` 里的 `0` **不是**总分 ⇒ 要把它排除掉

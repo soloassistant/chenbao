@@ -114,17 +114,38 @@ export default [
     cmd: CMD
   },
   {
-    label: '「Alternative method」改回按整行判（Guidance 列的注释也把主解法的分吞掉）⇒ A12 必须红',
+    label: '「Alternative」标题改回按整行判（Guidance 列的注释也把主解法的分吞掉）⇒ A12 必须红',
     file: '.tools/lib/ms-mark-points.mjs',
-    from: '    if (ALTERNATIVE_HEADING.test(answerText)) {',
-    to: '    if (ALTERNATIVE_HEADING.test(text)) {',
+    from: '    if (isAlternativeHeading(answerText, codes.length > 0)) {',
+    to: '    if (isAlternativeHeading(text, codes.length > 0)) {',
     cmd: CMD
   },
   {
-    label: '「Alternative method」标题不再生效（分支码被算进总分）⇒ A13 必须红',
+    label: '「Alternative」标题不再生效（分支码被算进总分）⇒ A13/A41 必须红',
     file: '.tools/lib/ms-mark-points.mjs',
-    from: '    if (ALTERNATIVE_HEADING.test(answerText)) {',
+    from: '    if (isAlternativeHeading(answerText, codes.length > 0)) {',
     to: '    if (false) {',
+    cmd: CMD
+  },
+  {
+    label: '分支标题只认 `alternative method`（漏掉 scheme / 无修饰两种官方写法）⇒ A39/A41 必须红',
+    file: '.tools/lib/ms-mark-points.mjs',
+    from: '  if (!/^alternative\\b/i.test(t)) return false;',
+    to: '  if (!/^alternative\\s+method\\b/i.test(t)) return false;',
+    cmd: CMD
+  },
+  {
+    label: '分支标题不再要求「指明是给哪道题的」（`for question N`）⇒ A40 必须红（散文被误判成标题）',
+    file: '.tools/lib/ms-mark-points.mjs',
+    from: '  return /\\bfor\\s+question\\s*\\d/i.test(t);',
+    to: '  return true;',
+    cmd: CMD
+  },
+  {
+    label: '分支标题不再要求「这一行自己没有给分码」⇒ A40 必须红（主解法的分被吞掉）',
+    file: '.tools/lib/ms-mark-points.mjs',
+    from: '  if (rowHasCodes) return false;',
+    to: '  if (false) return false;',
     cmd: CMD
   },
   {
