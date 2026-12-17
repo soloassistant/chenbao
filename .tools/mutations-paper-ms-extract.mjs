@@ -303,6 +303,13 @@ export default [
     cmd: CMD
   },
   {
+    label: '空壳小问不再可丢弃（水印行碎片切出的空壳 ⇒ 整卷判负）⇒ A52 必须红',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: '  if (dropShellParts) {',
+    to: '  if (false) {',
+    cmd: CMD
+  },
+  {
     label: '老版式卷级对账恒真（给分点对不上封面总分也放行）⇒ A34 必须红',
     file: '.tools/lib/ms-old-style.mjs',
     from: '  return { ok: problems.length === 0, problems, sum, declared };',

@@ -278,7 +278,30 @@ export function extractLineMarkPoints(lines, opts = {}) {
     if (!p.points.length) problems.push(`第 ${p.no} 小问：没读到分值`);
   }
 
-  return { parts, problems, questionTotals, totalGranularity: granularity };
+  /* ── ⑤ 空壳小问（可选丢弃）────────────────────────────────────────
+   * ⚠ **空壳小问** = 既没有给分点、也没有自己的官方总分（`Total:`）的小问。
+   *   实测它来自**水印/版权行**（2026-12-17，9702/33 m26）：
+   *   papacambridge 的水印层与正文层文字重叠 ⇒ 词层被拆成碎片，
+   *   其中一个碎片恰好是 `2`（实测 @90）⇒ 被当成题号 ⇒ 切出一个**空壳小问**
+   *   ⇒ 官方对账时「该小问没读到分值」⇒ 整卷判负（实测 9702_m26_ms_33
+   *   基线可答题、新版判负）。
+   *
+   * ⚠ **不能一律丢弃**（否则切列真的失效时会被静默放过）：
+   *   ⇒ 这里只提供**一个变体**，由调用方当**候选**提交，
+   *     用**官方总分对账**择优：丢弃后仍对得上才采纳，对不上就照旧判负。 */
+  const dropShellParts = !!opts.dropShellParts;
+  let kept = parts;
+  if (dropShellParts) {
+    kept = parts.filter((p) => p.points.length > 0 || p.officialTotal !== null && p.officialTotal !== undefined);
+    if (kept.length !== parts.length) {
+      problems.push(
+        `丢弃 ${parts.length - kept.length} 个空壳小问（既无给分点也无官方总分）：` +
+          parts.filter((p) => !kept.includes(p)).map((p) => p.no).join('、')
+      );
+    }
+  }
+
+  return { parts: kept, problems, questionTotals, totalGranularity: granularity, droppedShellParts: parts.length - kept.length };
 }
 
 /**

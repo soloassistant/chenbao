@@ -441,39 +441,43 @@ function extractOne(it) {
    * ⚠ Marks 左缘**两个边界都试**（实测 2026-12-17）：
    *   收到 6  ⇒ 9701/22 m17 不会把答案里的数字当给分点（否则多算 7 分）；
    *   放到 12 ⇒ 9709_s17 族的分值才读得到（收到 6 时 22 个小问全空 ⇒ 整卷判负）。
-   *   一刀切必然一边翻车 ⇒ 两个候选都跑，靠**官方总分对账**挑对的那个。 */
+   *   一刀切必然一边翻车 ⇒ 两个候选都跑，靠**官方总分对账**挑对的那个。
+   * ⚠ 另加**丢弃空壳小问**的变体（实测 9702/33 m26：水印行碎片被当成题号
+   *   ⇒ 切出空壳小问 ⇒ 整卷判负）⇒ 也是候选，靠对账择优。 */
   for (const gap of [6, 12]) {
-    const lm = extractLineMarkPoints(lines, { marksLeftGap: gap });
-    if (!lm.parts.length) continue;
-    /**
-     * 实操卷（9701/9702 的 Paper 22/33 等）：ms 里**每个大题有一行 `Total: N`**
-     * ⇒ 判据改成「大题级对账」（Σ各大题官方总分 == 封面总分，且每个大题给分点合计 == 官方总分）。
-     * ⚠ 不做这一步 ⇒ `Total: N` 会被当成给分点 ⇒ 各小问之和**正好翻倍**（实测 80 ≠ 40）
-     *   ⇒ 这一族卷全部被判不可答题。
-     */
-    const hasQuestionTotals = Array.isArray(lm.questionTotals) && lm.questionTotals.length > 0;
-    const chk = hasQuestionTotals
-      ? checkQuestionTotals(lm.parts, lm.questionTotals, declared)
-      : checkPaperTotal(lm.parts, declared);
-    const noPoints = lm.parts.filter((p) => !p.points.length).length;
-    const ok = chk.ok && noPoints === 0;
-    candidates.push({
-      mode: 'line-marks',
-      variant: `marksLeftGap=${gap}`,
-      ok,
-      reason: ok ? '' : chk.ok ? 'part-without-marks' : 'paper-total-mismatch',
-      detail: ok
-        ? ''
-        : `${chk.problems.join('；')}${noPoints ? `；${noPoints} 个小问没读到分值` : ''}`,
-      declared,
-      sum: chk.sum,
-      parts: lm.parts.length,
-      matchedParts: lm.parts.length - noPoints,
-      partTotals: lm.parts.map((p) => ({ no: p.no, totalMark: p.totalMark, points: p.points.length })),
-      problems: lm.problems.slice(0, 10)
-    });
-    /* 第一个边界就对上了 ⇒ 不用试第二个（省一半时间，且结果确定） */
-    if (ok) return finalize();
+    for (const dropShell of [false, true]) {
+      const lm = extractLineMarkPoints(lines, { marksLeftGap: gap, dropShellParts: dropShell });
+      if (!lm.parts.length) continue;
+      /**
+       * 实操卷（9701/9702 的 Paper 22/33 等）：ms 里**每个大题有一行 `Total: N`**
+       * ⇒ 判据改成「大题级对账」（Σ各大题官方总分 == 封面总分，且每个大题给分点合计 == 官方总分）。
+       * ⚠ 不做这一步 ⇒ `Total: N` 会被当成给分点 ⇒ 各小问之和**正好翻倍**（实测 80 ≠ 40）
+       *   ⇒ 这一族卷全部被判不可答题。
+       */
+      const hasQuestionTotals = Array.isArray(lm.questionTotals) && lm.questionTotals.length > 0;
+      const chk = hasQuestionTotals
+        ? checkQuestionTotals(lm.parts, lm.questionTotals, declared)
+        : checkPaperTotal(lm.parts, declared);
+      const noPoints = lm.parts.filter((p) => !p.points.length).length;
+      const ok = chk.ok && noPoints === 0;
+      candidates.push({
+        mode: 'line-marks',
+        variant: `marksLeftGap=${gap}${dropShell ? ',dropShell' : ''}`,
+        ok,
+        reason: ok ? '' : chk.ok ? 'part-without-marks' : 'paper-total-mismatch',
+        detail: ok
+          ? ''
+          : `${chk.problems.join('；')}${noPoints ? `；${noPoints} 个小问没读到分值` : ''}`,
+        declared,
+        sum: chk.sum,
+        parts: lm.parts.length,
+        matchedParts: lm.parts.length - noPoints,
+        partTotals: lm.parts.map((p) => ({ no: p.no, totalMark: p.totalMark, points: p.points.length })),
+        problems: lm.problems.slice(0, 10)
+      });
+      /* 优先级最高的候选已通过对账 ⇒ 后面不用再算 */
+      if (ok) return finalize();
+    }
   }
 
   /* ── 择优：第一个通过对账的候选胜出；全不过 ⇒ 取最接近的并如实登记 ── */

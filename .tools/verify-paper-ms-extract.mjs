@@ -1160,7 +1160,50 @@ function lineMarkFixture() {
   }
 }
 
-/* ── B 组：真实产物 ──────────────────────────────────────────────── */
+  /* A52：空壳小问（既无给分点、也无官方总分）⇒ 作为**候选变体**可丢弃；
+   * ⚠ 丢弃**不是**无条件生效：只有丢弃后官方对账仍然通过才可采纳（否则照旧判负）。
+   * 实测 9702/33 m26：papacambridge 水印行碎片 `2`@90 被当成题号 ⇒ 切出空壳小问。 */
+  {
+    const shellHeader = line({ text: 'Question Answer Marks', words: [
+      { text: 'Question', x0: 60, x1: 110 },
+      { text: 'Answer', x0: 130, x1: 175 },
+      { text: 'Marks', x0: 500, x1: 540 }
+    ] });
+    const shellLs = [
+      shellHeader,
+      line({ text: '1(a) 2', words: [
+        { text: '1(a)', x0: 60, x1: 82 },
+        { text: '2', x0: 500, x1: 506 }
+      ] }),
+      /* 水印行：碎片 `2` 落在 Question 列右界内 ⇒ 被当成题号 ⇒ 切出空壳小问 */
+      line({ text: 'P97a02p/3a3 CMaarkm 2', words: [
+        { text: 'P97a02p/3a3', x0: 36, x1: 90 },
+        { text: '2', x0: 90, x1: 96 },
+        { text: 'CMaarkm', x0: 120, x1: 180 }
+      ] })
+    ];
+    const keep = extractLineMarkPoints(shellLs);
+    const drop = extractLineMarkPoints(shellLs, { dropShellParts: true });
+    const keepShells = keep.parts.filter((p) => !p.points.length).length;
+    const dropShells = drop.parts.filter((p) => !p.points.length).length;
+    check(
+      'A52 空壳小问（既无给分点也无官方总分）可作为候选变体丢弃；丢弃后对账仍通过才可采纳',
+      keep.parts.length === 2 &&
+        keepShells === 1 &&
+        drop.parts.length === 1 &&
+        dropShells === 0 &&
+        drop.droppedShellParts === 1 &&
+        checkPaperTotal(drop.parts, 2).ok === true,
+      JSON.stringify({
+        keep: keep.parts.map((p) => ({ no: p.no, pts: p.points.length })),
+        drop: drop.parts.map((p) => ({ no: p.no, pts: p.points.length })),
+        dropped: drop.droppedShellParts,
+        chk: checkPaperTotal(drop.parts, 2).ok
+      })
+    );
+  }
+
+  /* ── B 组：真实产物 ──────────────────────────────────────────────── */
 if (!fs.existsSync(OUT)) {
   check('B1 抽取产物存在', false, OUT);
 } else {
