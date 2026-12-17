@@ -297,6 +297,54 @@ function extractOne(it) {
    *   对账判据本身**没有放松**（官方总分对账仍是唯一判据），变的只是「怎么读」。 */
   const candidates = [];
 
+  /**
+   * 组装最终结果：候选优先级 = 数组顺序，**第一个通过对账的胜出**。
+   *
+   * ⚠ **短路**：某个候选一旦通过对账就立刻返回 ⇒ 优先级更低的候选不必再算。
+   *   这**不改变结果**（优先级更高的都已试过，剩下的只会更差），
+   *   但实测省掉大量重复解析：绝大多数卷走第一个候选就对了，
+   *   而不短路时每份要跑 4–5 遍（mark-points / answer-table / old-style / line-marks×2）。
+   */
+  const finalize = () => {
+    const picked = selectExtraction(candidates);
+    if (!picked) {
+      return {
+        key: it.key,
+        ok: false,
+        mode: 'none',
+        reason: 'no-points-in-source',
+        detail: mp.problems[0] || 'ms 里没抽到任何给分点或答案表',
+        declaredTotal: declared,
+        problems: mp.problems.slice(0, 5),
+        extractedAt: new Date().toISOString(),
+        runId,
+        source
+      };
+    }
+    return {
+      key: it.key,
+      ok: picked.ok === true,
+      mode: picked.mode,
+      ...(picked.variant ? { variant: picked.variant } : {}),
+      reason: picked.reason,
+      detail: picked.detail,
+      declaredTotal: picked.declared ?? declared,
+      sumPartTotals: picked.sum,
+      parts: picked.parts,
+      matchedParts: picked.matchedParts,
+      ...(picked.alternativeParts !== undefined ? { alternativeParts: picked.alternativeParts } : {}),
+      ...(picked.notation !== undefined ? { notation: picked.notation } : {}),
+      ...(picked.layoutKind !== undefined ? { layoutKind: picked.layoutKind } : {}),
+      ...(picked.answers !== undefined ? { answers: picked.answers } : {}),
+      ...(picked.partTotals !== undefined ? { partTotals: picked.partTotals } : {}),
+      problems: picked.problems || [],
+      triedModes: candidates.map((c) => `${c.mode}${c.variant ? `(${c.variant})` : ''}:${c.ok ? 'ok' : 'fail'}`),
+      extractedAt: new Date().toISOString(),
+      runId,
+      source
+    };
+  };
+
   /* ── 版式 A：Question | Answer | Marks | Guidance（给分码） ── */
   const mp = extractMarkPoints(lines);
   if (mp.parts.length && mp.parts.every((p) => p.totalMark !== null)) {
@@ -324,6 +372,8 @@ function extractOne(it) {
       partTotals: summary.map((p) => ({ no: p.no, totalMark: p.totalMark, points: p.pointCount })),
       problems: mp.problems.slice(0, 10)
     });
+    /* 优先级最高的候选已通过对账 ⇒ 后面不用再算 */
+    if (ok) return finalize();
   }
 
   /* ── 版式 B：Question | Answer | Marks（客观题答案表） ── */
@@ -344,6 +394,7 @@ function extractOne(it) {
       answers: at.answers,
       problems: at.rejected.slice(0, 10).map((r) => `${r.reason}：${String(r.line).slice(0, 60)}`)
     });
+    if (ok) return finalize();
   }
 
   /* ── 版式 D：老版式（2015–2017：可能**没有列头**、列头变体、方括号或给分码记法） ──
@@ -382,6 +433,7 @@ function extractOne(it) {
         })),
         problems: oldEx.problems.slice(0, 10)
       });
+      if (oldOk) return finalize();
     }
   }
 
@@ -421,47 +473,11 @@ function extractOne(it) {
       problems: lm.problems.slice(0, 10)
     });
     /* 第一个边界就对上了 ⇒ 不用试第二个（省一半时间，且结果确定） */
-    if (ok) break;
+    if (ok) return finalize();
   }
 
   /* ── 择优：第一个通过对账的候选胜出；全不过 ⇒ 取最接近的并如实登记 ── */
-  const picked = selectExtraction(candidates);
-  if (!picked) {
-    return {
-      key: it.key,
-      ok: false,
-      mode: 'none',
-      reason: 'no-points-in-source',
-      detail: mp.problems[0] || 'ms 里没抽到任何给分点或答案表',
-      declaredTotal: declared,
-      problems: mp.problems.slice(0, 5),
-      extractedAt: new Date().toISOString(),
-      runId,
-      source
-    };
-  }
-  return {
-    key: it.key,
-    ok: picked.ok === true,
-    mode: picked.mode,
-    ...(picked.variant ? { variant: picked.variant } : {}),
-    reason: picked.reason,
-    detail: picked.detail,
-    declaredTotal: picked.declared ?? declared,
-    sumPartTotals: picked.sum,
-    parts: picked.parts,
-    matchedParts: picked.matchedParts,
-    ...(picked.alternativeParts !== undefined ? { alternativeParts: picked.alternativeParts } : {}),
-    ...(picked.notation !== undefined ? { notation: picked.notation } : {}),
-    ...(picked.layoutKind !== undefined ? { layoutKind: picked.layoutKind } : {}),
-    ...(picked.answers !== undefined ? { answers: picked.answers } : {}),
-    ...(picked.partTotals !== undefined ? { partTotals: picked.partTotals } : {}),
-    problems: picked.problems || [],
-    triedModes: candidates.map((c) => `${c.mode}${c.variant ? `(${c.variant})` : ''}:${c.ok ? 'ok' : 'fail'}`),
-    extractedAt: new Date().toISOString(),
-    runId,
-    source
-  };
+  return finalize();
 }
 
 function writeOut() {
