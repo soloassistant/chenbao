@@ -226,7 +226,7 @@ export default [
     cmd: CMD
   },
   {
-    label: '带 Guidance 列的现代四列表也被当成老版式 ⇒ A32 必须红',
+    label: '带 Guidance 列的现代四列表也被当成老版式 ⇒ A38 必须红',
     file: '.tools/lib/ms-old-style.mjs',
     from: "    const hasGuidance = ws.some((w) => /^guidance$/i.test(String(w.text || '').trim()));",
     to: '    const hasGuidance = false;',

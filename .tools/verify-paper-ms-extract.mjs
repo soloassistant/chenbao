@@ -869,6 +869,25 @@ function lineMarkFixture() {
   );
 }
 
+{
+  /* 现代四列表（Question｜Answer｜Marks｜Guidance）**不是**老版式
+   * ⇒ 必须认出 Guidance 列，否则会把 0610/0620 那种「每行分值」卷抢过来。 */
+  const ls = [
+    line({ text: 'Question Answer Marks Guidance', words: [
+      { text: 'Question', x0: 69, x1: 116 },
+      { text: 'Answer', x0: 255, x1: 295 },
+      { text: 'Marks', x0: 435, x1: 467 },
+      { text: 'Guidance', x0: 602, x1: 652 }
+    ] })
+  ];
+  const layout = detectOldLayout(ls);
+  check(
+    'A38 现代四列表（带 Guidance 列）要认出 Guidance ⇒ 不归老版式管',
+    layout.hasGuidance === true && layout.hasHeader === true,
+    JSON.stringify({ hasGuidance: layout.hasGuidance, kind: layout.kind })
+  );
+}
+
 /* ── B 组：真实产物 ──────────────────────────────────────────────── */
 if (!fs.existsSync(OUT)) {
   check('B1 抽取产物存在', false, OUT);
