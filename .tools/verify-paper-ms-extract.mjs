@@ -985,13 +985,15 @@ function lineMarkFixture() {
  *     但同一把尺子让 9709_s17 族**一个分值都读不到**（22 个小问全空）。
  *   ⇒ 判据不变（官方总分对账），改的是「多个候选 + 对账择优」。 */
 {
-  /* A42：第一个通过对账的候选胜出（失败的候选不许抢占地毯） */
+  /* A42：第一个通过对账的候选胜出（失败的候选不许抢占地毯）
+   * ⚠ 必须构造**两个都 ok** 的候选 ⇒ 才能区分「取第一个」与「取最后一个」。 */
   const picked42 = selectExtraction([
     { mode: 'old-style', ok: false, sum: 95, declared: 104, parts: 52 },
-    { mode: 'line-marks', ok: true, sum: 104, declared: 104, parts: 52 }
+    { mode: 'line-marks', ok: true, sum: 104, declared: 104, parts: 52 },
+    { mode: 'line-marks-gap12', ok: true, sum: 104, declared: 104, parts: 52 }
   ]);
   check(
-    'A42 候选择优：第一个通过对账的候选胜出（失败候选不许抢占地毯）',
+    'A42 候选择优：第一个通过对账的候选胜出（失败候选不许抢地毯；多个 ok 取先来者）',
     picked42 && picked42.mode === 'line-marks',
     JSON.stringify(picked42)
   );
@@ -1035,6 +1037,19 @@ function lineMarkFixture() {
       candidateReason({ ok: false, reason: 'part-without-marks' }),
       candidateReason({ ok: true })
     ])
+  );
+
+  /* A47：读不到分值的候选（合计缺失）差值视为**无穷大** ⇒ 不得靠「刚好接近 0 分」抢名额
+   * ⚠ 坑：`Number(null)` 是 **0**（不是 NaN）⇒ 若不先判空，缺失会被当成「读到 0 分」，
+   *   差值算成 |0 − 104| = 104，比真读到 300 分的候选（差 196）更「近」⇒ 挑错候选。 */
+  const picked47 = selectExtraction([
+    { mode: 'missing', ok: false, sum: null, declared: 104, parts: 50 },
+    { mode: 'skewed', ok: false, sum: 300, declared: 104, parts: 10 }
+  ]);
+  check(
+    'A47 候选择优：合计读不到的候选差值视为无穷大（不得被当成 0 分抢走名额）',
+    picked47 && picked47.mode === 'skewed',
+    JSON.stringify(picked47)
   );
 
   /* A46：line-marks 的 Marks 左缘**可参数化** ⇒ 两个边界能给出不同结果
