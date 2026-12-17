@@ -909,17 +909,22 @@ function lineMarkFixture() {
 {
   /* 排除条件（两条都必须挡住，否则会丢主解法的分）：
    *   ① 这一行**自己带给分码** ⇒ 不是标题行（是「主解法的码 + 注释」）；
-   *   ② 散文里的 "alternative"（`Allow alternative conventions…`）不是标题。 */
+   *   ② 标题必须**指明是给哪道题的**（`for question N`）——
+   *      否则 `Alternative method without calculus:`（实测 9709/12 m19 10(ii)）
+   *      这种「说明另有解法」的措辞会被当成标题 ⇒ 后面主解法的码全被吞掉；
+   *   ③ 散文里的 "alternative"（`Allow alternative conventions…`）不是标题。 */
   check(
-    'A40 分支标题排除条件：标题行自己带码 / 散文里的 alternative ⇒ 都不算标题',
+    'A40 分支标题排除条件：标题行自己带码 / 未指明题号 / 散文里的 alternative ⇒ 都不算标题',
     isAlternativeHeading('Alternative method without calculus:', true) === false &&
       isAlternativeHeading('Alternative scheme for question 7(a)', true) === false &&
+      isAlternativeHeading('Alternative method without calculus:', false) === false &&
       isAlternativeHeading('Allow alternative conventions for notation', false) === false &&
       isAlternativeHeading('considered the acceptability of alternative answers.', false) === false &&
       isAlternativeHeading('', false) === false,
     JSON.stringify([
       isAlternativeHeading('Alternative method without calculus:', true),
       isAlternativeHeading('Alternative scheme for question 7(a)', true),
+      isAlternativeHeading('Alternative method without calculus:', false),
       isAlternativeHeading('Allow alternative conventions for notation', false),
       isAlternativeHeading('considered the acceptability of alternative answers.', false),
       isAlternativeHeading('', false)
