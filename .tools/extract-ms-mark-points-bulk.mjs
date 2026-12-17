@@ -167,7 +167,10 @@ function collectMs() {
   const push = (it, registry) => {
     if (!it || it.role !== 'ms') return;
     const p = String(it.path || '');
-    if (!p) return;
+    /* ⚠ **path 可以为空**：多体系里有「图片型 ms」（kind=image，没有单一 PDF），
+     *   以前这类条目被直接跳过 ⇒ 既不在抽取产物、也不在缺口台账
+     *   ⇒ 「已登记但没抽」被**静默吞掉**（实测多体系 11 份）。
+     *   ⇒ 现在照样登记，让抽取器如实记一条 `not-on-disk`。 */
     list.push({
       key: it.key,
       role: 'ms',
@@ -176,6 +179,7 @@ function collectMs() {
       sha256: it.sha256 || '',
       bytes: Number(it.bytes || 0),
       sourceHost: it.sourceHost || '',
+      kind: it.kind || '',
       registry
     });
   };
@@ -192,7 +196,9 @@ function collectMs() {
     const d = readJsonStable(MULTI_FILE);
     for (const it of (d && d.items) || []) {
       if (it.role !== 'ms') continue;
-      if (it.kind === 'image') continue; /* 图片型没有单一文件 */
+      /* ⚠ 图片型 ms（kind=image）**也要登记**：以前被 `continue` 跳过
+       *   ⇒ 既不在抽取产物、也不在缺口台账 ⇒ 「已登记但没抽」被静默吞掉
+       *   （实测多体系 11 份）。现在由抽取器如实记一条 `not-on-disk`。 */
       push({ ...it, url: it.sourceUrl, path: it.path }, 'paperBuiltinMulti（多体系原件）');
     }
   }
@@ -278,7 +284,10 @@ function extractOne(it) {
       key: it.key,
       ok: false,
       reason: 'not-on-disk',
-      detail: `本机没有 ${it.path}（所有根目录都没找到：${DIST_ROOTS.join(' / ')}）`,
+      detail:
+        it.kind === 'image'
+          ? `图片型 ms（${it.path || '无路径'}）：没有单一 PDF 可解析 ⇒ 不进可答题集合`
+          : `本机没有 ${it.path}（所有根目录都没找到：${DIST_ROOTS.join(' / ')}）`,
       source
     };
   }
