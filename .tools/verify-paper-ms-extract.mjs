@@ -62,7 +62,8 @@ const {
   extractOldStyleMarkPoints,
   checkOldPaperTotal,
   declaredTotalOf: declaredTotalOfOldStyle,
-  mergePartTokens
+  mergePartTokens,
+  splitPartTokens
 } = await import(pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-old-style.mjs')).href);
 
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, ''));
@@ -1467,6 +1468,40 @@ check('A62 没有官方编号的给分点保留（code 留空，不许编编号�
     && detailNoCode[0].points[0].code === ''
     && detailNoCode[0].points[0].mark === 1,
   JSON.stringify(detailNoCode));
+
+/* ── A63：连写小问号（1(a) / 1(b)(ii)）—— 9702/0625 等卷的三列表 ──
+ * ⚠ 2026-12-18 实测：这族卷把小问号与答案同行印成连写形态（`1(a) scalars ... A1`）
+ *   ⇒ 老版式切词只认独立成词的 `1` / `(a)` ⇒ 同族 467 份全落「认不出所属小问」。 */
+{
+  const sp = splitPartTokens([{ text: '1(b)(ii)' }, { text: 'mass' }]);
+  const ls = [
+    line({ text: 'Question Answer Marks', words: [
+      { text: 'Question', x0: 71, x1: 119 },
+      { text: 'Answer', x0: 408, x1: 448 },
+      { text: 'Marks', x0: 738, x1: 770 }
+    ] }),
+    line({ text: '1(a) scalars: kinetic energy A1', words: [
+      { text: '1(a)', x0: 85, x1: 120 },
+      { text: 'scalars:', x0: 136, x1: 200 },
+      { text: 'kinetic', x0: 205, x1: 260 },
+      { text: 'A1', x0: 763, x1: 777 }
+    ] }),
+    line({ text: '1(b)(i) mass = volume C1', words: [
+      { text: '1(b)(i)', x0: 80, x1: 140 },
+      { text: 'mass', x0: 150, x1: 190 },
+      { text: 'C1', x0: 763, x1: 777 }
+    ] })
+  ];
+  const layout = detectOldLayout(ls);
+  const ex = extractOldStyleMarkPoints(ls, layout);
+  const chk = checkOldPaperTotal(ex, 2);
+  check('A63 连写小问号（1(a) / 1(b)(i)）要拆开认：三列表老版式 Σ给分点 == 封面总分',
+    sp.tokens.length === 3 && sp.tokens[0] === '1' && sp.tokens[1] === '(b)' && sp.tokens[2] === '(ii)'
+      && ex.parts.length === 2
+      && ex.parts[0].no === '1(a)' && ex.parts[1].no === '1(b)(i)'
+      && ex.sum === 2 && chk.ok === true,
+    JSON.stringify({ tokens: sp.tokens, nos: ex.parts.map((p) => p.no), sum: ex.sum, layoutKind: layout.kind }));
+}
 
 console.log(`\nPASS ${pass} / FAIL ${fail}`);
 if (fail) {

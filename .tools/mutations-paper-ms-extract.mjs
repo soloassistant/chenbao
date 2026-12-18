@@ -406,5 +406,12 @@ export default [
     from: "      : [point.answer, point.guidance]\n          .filter((s) => typeof s === 'string' && s.trim())\n          .join(' ')\n          .trim();",
     to: "      : '';",
     cmd: CMD
+  },
+  {
+    label: '连写小问号不再拆开（1(a) / 1(b)(i) 认不出）⇒ A63 必须红（同族 467 份落「认不出所属小问」）',
+    file: '.tools/lib/ms-old-style.mjs',
+    from: '  if (i === 0 && list.length) {',
+    to: '  if (false) {',
+    cmd: CMD
   }
 ];

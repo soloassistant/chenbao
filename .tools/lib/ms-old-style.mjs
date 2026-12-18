@@ -39,6 +39,16 @@ const H_ANSWER = /^answer$/i;
 const H_MARKS = /^marks?$/i;
 /** 小问号片段：`1` / `(a)` / `(i)` / `(ii)`。 */
 const PART_TOKEN = /^(?:\d{1,2}|\([a-z]{1,3}\))$/;
+/**
+ * 连写小问号：`1(a)` / `1(b)(ii)` —— 一整词就是「题号 + 字母段(+罗马段)」。
+ *
+ * ⚠ 2026-12-18 实测：9702/0625 等卷把小问号**与答案同行印成连写形态**
+ *   （`1(a) scalars: kinetic energy, power, work A1`），
+ *   而老版式的切词只认「独立成词的 `1` 或 `(a)`」⇒ 这些卷全部落进
+ *   `有给分点但认不出所属小问`（实测 467 份同族）⇒ 整族被判不可答题。
+ *   ⇒ 连写形态也要拆成「词片段」（`1(a)` ⇒ `1` + `(a)`）再走 mergePartTokens。
+ */
+const GLUED_PART = /^(\d{1,2})((?:\([a-z]{1,3}\)){1,2})$/i;
 
 function wordsOf(line) {
   if (Array.isArray(line.words) && line.words.length) return line.words;
@@ -160,6 +170,15 @@ export function splitPartTokens(ws) {
   while (i < list.length && PART_TOKEN.test(String(list[i].text || '').trim())) {
     tokens.push(String(list[i].text || '').trim());
     i += 1;
+  }
+  /* 连写小问号：行首整词 `1(a)` / `1(b)(ii)` ⇒ 拆成 `1` + `(a)`…（一个片段都没取到时才试） */
+  if (i === 0 && list.length) {
+    const m = GLUED_PART.exec(String(list[0].text || '').trim());
+    if (m) {
+      tokens.push(m[1]);
+      for (const g of m[2].matchAll(/\(([a-z]{1,3})\)/gi)) tokens.push(`(${g[1].toLowerCase()})`);
+      i = 1;
+    }
   }
   return { tokens, rest: list.slice(i) };
 }
