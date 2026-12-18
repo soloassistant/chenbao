@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-18T14:55:55.247Z",
+  "generatedAt": "2026-12-18T15:20:25.250Z",
   "note": "已自托管 ms 原件的**官方给分点**（批量抽取）。每份都过两道官方对账：① ms 封面声明的 Maximum Mark == 各小问官方总分之和；② 每个小问的给分码分值合计 == 该小问官方总分。任一不过 ⇒ 该份**不进可答题集合**，只在缺口台账里如实登记。",
-  "runId": "2026-12-18T14-54-42-538Z",
+  "runId": "2026-12-18T15-20-20-873Z",
   "papers": [
     {
       "key": "0500_m21_ms_12",
@@ -36962,15 +36962,15 @@
     },
     {
       "key": "0580_m26_ms_12",
-      "ok": false,
+      "ok": true,
       "mode": "line-marks",
-      "variant": "marksLeftGap=6",
-      "reason": "paper-total-mismatch",
-      "detail": "各小问总分之和 78 ≠ 封面总分 80；2 个小问没读到分值",
+      "variant": "marksLeftGap=6,codesAsMarks,dropShell",
+      "reason": "",
+      "detail": "",
       "declaredTotal": 80,
-      "sumPartTotals": 78,
-      "parts": 45,
-      "matchedParts": 43,
+      "sumPartTotals": 80,
+      "parts": 44,
+      "matchedParts": 44,
       "partTotals": [
         {
           "no": "1(a)",
@@ -37021,11 +37021,6 @@
           "no": "5(a)",
           "totalMark": 1,
           "points": 1
-        },
-        {
-          "no": "2",
-          "totalMark": 0,
-          "points": 0
         },
         {
           "no": "5(b)",
@@ -37179,8 +37174,8 @@
         },
         {
           "no": "25",
-          "totalMark": 0,
-          "points": 0
+          "totalMark": 2,
+          "points": 2
         },
         {
           "no": "26",
@@ -37198,20 +37193,514 @@
           "points": 1
         }
       ],
+      "pointsDetail": [
+        {
+          "no": "1(a)",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "1312"
+            }
+          ]
+        },
+        {
+          "no": "1(b)",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "407"
+            }
+          ]
+        },
+        {
+          "no": "1(c)",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "18 cao"
+            }
+          ]
+        },
+        {
+          "no": "2(a)",
+          "totalMark": 2,
+          "points": [
+            {
+              "code": "",
+              "mark": 2,
+              "text": "Bar height 8 drawn with correct width for 2 5 − ( 7 + 1 0 ) oe seen"
+            }
+          ]
+        },
+        {
+          "no": "2(b)",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "3 cao"
+            }
+          ]
+        },
+        {
+          "no": "3(a)",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "47"
+            }
+          ]
+        },
+        {
+          "no": "3(b)",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "0.09"
+            }
+          ]
+        },
+        {
+          "no": "4(a)",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "12 squares shaded"
+            }
+          ]
+        },
+        {
+          "no": "4(b)",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "2 regions shaded in 3rd largest ring and 1 extra"
+            }
+          ]
+        },
+        {
+          "no": "5(a)",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "Divide by 10 oe"
+            }
+          ]
+        },
+        {
+          "no": "5(b)",
+          "totalMark": 2,
+          "points": [
+            {
+              "code": "",
+              "mark": 2,
+              "text": "3 − 3 in this order for each"
+            }
+          ]
+        },
+        {
+          "no": "6",
+          "totalMark": 4,
+          "points": [
+            {
+              "code": "",
+              "mark": 4,
+              "text": "Two accurately ruled isosceles triangles with 2 for correct ruled 4 cm, 4 cm and"
+            }
+          ]
+        },
+        {
+          "no": "7(a)",
+          "totalMark": 2,
+          "points": [
+            {
+              "code": "",
+              "mark": 2,
+              "text": "5 x + 1 3 final answer for  +  5 x or  +  1 3 in final"
+            }
+          ]
+        },
+        {
+          "no": "7(b)",
+          "totalMark": 2,
+          "points": [
+            {
+              "code": "",
+              "mark": 2,
+              "text": "7 x − 5 final answer for  +  7 x or − 5 in final"
+            }
+          ]
+        },
+        {
+          "no": "8",
+          "totalMark": 2,
+          "points": [
+            {
+              "code": "",
+              "mark": 2,
+              "text": "23 29 for each"
+            }
+          ]
+        },
+        {
+          "no": "9(a)",
+          "totalMark": 2,
+          "points": [
+            {
+              "code": "",
+              "mark": 2,
+              "text": "17 for 25 or 8 seen"
+            }
+          ]
+        },
+        {
+          "no": "9(b)",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "1"
+            }
+          ]
+        },
+        {
+          "no": "9(c)",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "any irrational number between 4 and 5"
+            }
+          ]
+        },
+        {
+          "no": "10",
+          "totalMark": 3,
+          "points": [
+            {
+              "code": "",
+              "mark": 3,
+              "text": "[a =] 60 for each"
+            }
+          ]
+        },
+        {
+          "no": "11(a)",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "6(5 − 3 + 5) = 42"
+            }
+          ]
+        },
+        {
+          "no": "11(b)",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "4 − ( 8 0 + 2 0 )  1 0 = − 6"
+            }
+          ]
+        },
+        {
+          "no": "12",
+          "totalMark": 2,
+          "points": [
+            {
+              "code": "",
+              "mark": 2,
+              "text": "3 5 final answer for 3 2 a n d 3 3 seen or 3 5 seen"
+            }
+          ]
+        },
+        {
+          "no": "13",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "0.05 oe"
+            }
+          ]
+        },
+        {
+          "no": "14",
+          "totalMark": 2,
+          "points": [
+            {
+              "code": "",
+              "mark": 2,
+              "text": "for 1 row correct or for fully"
+            }
+          ]
+        },
+        {
+          "no": "15(a)",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "0.3 oe"
+            }
+          ]
+        },
+        {
+          "no": "15(b)",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "35"
+            }
+          ]
+        },
+        {
+          "no": "16",
+          "totalMark": 3,
+          "points": [
+            {
+              "code": "",
+              "mark": 3,
+              "text": "Fully correct net for 4 correct faces drawn in"
+            }
+          ]
+        },
+        {
+          "no": "17",
+          "totalMark": 3,
+          "points": [
+            {
+              "code": "",
+              "mark": 3,
+              "text": "84π cao 2 2"
+            }
+          ]
+        },
+        {
+          "no": "18",
+          "totalMark": 2,
+          "points": [
+            {
+              "code": "",
+              "mark": 2,
+              "text": "( 3x2 ) ( 3 )"
+            }
+          ]
+        },
+        {
+          "no": "19(a)",
+          "totalMark": 2,
+          "points": [
+            {
+              "code": "",
+              "mark": 2,
+              "text": "for 3 regions correct"
+            }
+          ]
+        },
+        {
+          "no": "19(b)",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "1 their n(A∩B), provided the"
+            }
+          ]
+        },
+        {
+          "no": "20",
+          "totalMark": 4,
+          "points": [
+            {
+              "code": "",
+              "mark": 4,
+              "text": " x =  − 3 for correctly equating one set"
+            }
+          ]
+        },
+        {
+          "no": "21(a)",
+          "totalMark": 3,
+          "points": [
+            {
+              "code": "",
+              "mark": 3,
+              "text": "Enlargement for each"
+            }
+          ]
+        },
+        {
+          "no": "21(b)",
+          "totalMark": 2,
+          "points": [
+            {
+              "code": "",
+              "mark": 2,
+              "text": "Vertices at (–3,6) (–2,4) (0,7) for 180˚ rotation about the"
+            }
+          ]
+        },
+        {
+          "no": "21(c)",
+          "totalMark": 3,
+          "points": [
+            {
+              "code": "",
+              "mark": 3,
+              "text": "( 7 , 4 ) ( 1 6 , 1 ) ( 1 0 , 1 0 ) for each"
+            }
+          ]
+        },
+        {
+          "no": "22(a)",
+          "totalMark": 2,
+          "points": [
+            {
+              "code": "",
+              "mark": 2,
+              "text": "2x2 +11x +15 2 x 2 + 5 x + 6 x + 1 5"
+            }
+          ]
+        },
+        {
+          "no": "22(b)",
+          "totalMark": 3,
+          "points": [
+            {
+              "code": "",
+              "mark": 3,
+              "text": "9x +15 or 3(3x + 5) final answer for 3 marks"
+            }
+          ]
+        },
+        {
+          "no": "23",
+          "totalMark": 2,
+          "points": [
+            {
+              "code": "",
+              "mark": 2,
+              "text": "37.35 37.45 for each"
+            }
+          ]
+        },
+        {
+          "no": "24(a)",
+          "totalMark": 2,
+          "points": [
+            {
+              "code": "",
+              "mark": 2,
+              "text": "2 . 5  1 0 5 for 250000 oe"
+            }
+          ]
+        },
+        {
+          "no": "24(b)",
+          "totalMark": 2,
+          "points": [
+            {
+              "code": "",
+              "mark": 2,
+              "text": "3  1 0 − 2 for 0.03 oe"
+            }
+          ]
+        },
+        {
+          "no": "25",
+          "totalMark": 2,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "0 . 4  2 0"
+            },
+            {
+              "code": "",
+              "mark": 1,
+              "text": "0.8 0 scored SC1 for 2 correct"
+            }
+          ]
+        },
+        {
+          "no": "26",
+          "totalMark": 3,
+          "points": [
+            {
+              "code": "",
+              "mark": 3,
+              "text": "8 cao 360"
+            }
+          ]
+        },
+        {
+          "no": "27(a)",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "B"
+            }
+          ]
+        },
+        {
+          "no": "27(b)",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "A"
+            }
+          ]
+        }
+      ],
       "problems": [
         "第 2 小问：没读到分值",
-        "第 25 小问：没读到分值"
+        "丢弃 1 个空壳小问（既无给分点也无官方总分）：2"
       ],
       "triedModes": [
         "mcq-key:fail",
         "old-style:fail",
+        "bracket-inline:fail",
         "line-marks(marksLeftGap=6):fail",
         "line-marks(marksLeftGap=6,dropShell):fail",
         "line-marks(marksLeftGap=12):fail",
-        "line-marks(marksLeftGap=12,dropShell):fail"
+        "line-marks(marksLeftGap=12,dropShell):fail",
+        "line-marks(marksLeftGap=6,codesAsMarks):fail",
+        "line-marks(marksLeftGap=6,codesAsMarks,dropShell):ok"
       ],
-      "extractedAt": "2026-12-18T10:06:39.826Z",
-      "runId": "2026-12-18T09-59-28-785Z",
+      "extractedAt": "2026-12-18T15:20:25.075Z",
+      "runId": "2026-12-18T15-20-20-873Z",
       "source": {
         "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0580_m26_ms_12.pdf",
         "path": "papers/0580_m26_ms_12/ms.pdf",
@@ -55440,15 +55929,15 @@
     },
     {
       "key": "0580_s20_ms_11",
-      "ok": false,
+      "ok": true,
       "mode": "line-marks",
-      "variant": "marksLeftGap=6",
-      "reason": "paper-total-mismatch",
-      "detail": "各小问总分之和 47 ≠ 封面总分 56；4 个小问没读到分值",
+      "variant": "marksLeftGap=6,codesAsMarks,dropShell",
+      "reason": "",
+      "detail": "",
       "declaredTotal": 56,
-      "sumPartTotals": 47,
-      "parts": 33,
-      "matchedParts": 29,
+      "sumPartTotals": 56,
+      "parts": 32,
+      "matchedParts": 32,
       "partTotals": [
         {
           "no": "1",
@@ -55467,8 +55956,8 @@
         },
         {
           "no": "4(a)",
-          "totalMark": 0,
-          "points": 0
+          "totalMark": 3,
+          "points": 2
         },
         {
           "no": "4(b)",
@@ -55586,14 +56075,9 @@
           "points": 2
         },
         {
-          "no": "19",
-          "totalMark": 0,
-          "points": 0
-        },
-        {
           "no": "20",
-          "totalMark": 0,
-          "points": 0
+          "totalMark": 4,
+          "points": 3
         },
         {
           "no": "21",
@@ -55612,25 +56096,405 @@
         },
         {
           "no": "23",
-          "totalMark": 0,
-          "points": 0
+          "totalMark": 2,
+          "points": 2
+        }
+      ],
+      "pointsDetail": [
+        {
+          "no": "1",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "70000"
+            }
+          ]
+        },
+        {
+          "no": "2",
+          "totalMark": 2,
+          "points": [
+            {
+              "code": "",
+              "mark": 2,
+              "text": "19.25 M1 for sum of 12 numbers ÷ 12"
+            }
+          ]
+        },
+        {
+          "no": "3",
+          "totalMark": 2,
+          "points": [
+            {
+              "code": "",
+              "mark": 2,
+              "text": "5 13 B1 for 3 in correct order"
+            }
+          ]
+        },
+        {
+          "no": "4(a)",
+          "totalMark": 3,
+          "points": [
+            {
+              "code": "",
+              "mark": 2,
+              "text": "Three correct lines B1 for one or more correct lines and no wrong"
+            },
+            {
+              "code": "",
+              "mark": 1,
+              "text": "One correct line"
+            }
+          ]
+        },
+        {
+          "no": "4(b)",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "2"
+            }
+          ]
+        },
+        {
+          "no": "5",
+          "totalMark": 3,
+          "points": [
+            {
+              "code": "",
+              "mark": 3,
+              "text": "109 M1 for (180 – 38) ÷ 2 oe"
+            }
+          ]
+        },
+        {
+          "no": "6(a)",
+          "totalMark": 2,
+          "points": [
+            {
+              "code": "",
+              "mark": 2,
+              "text": "11[h] 55[min] B1 for 0850 or 15 55 or 6[h] 55[min] seen"
+            }
+          ]
+        },
+        {
+          "no": "6(b)",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "4960"
+            }
+          ]
+        },
+        {
+          "no": "6(c)",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "804"
+            }
+          ]
+        },
+        {
+          "no": "7",
+          "totalMark": 2,
+          "points": [
+            {
+              "code": "",
+              "mark": 2,
+              "text": "86 M1 for correct method to find the perimeter"
+            }
+          ]
+        },
+        {
+          "no": "8",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "15"
+            }
+          ]
+        },
+        {
+          "no": "9(a)",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "− 5"
+            }
+          ]
+        },
+        {
+          "no": "9(b)",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "− 15 FT their (a)"
+            }
+          ]
+        },
+        {
+          "no": "10",
+          "totalMark": 2,
+          "points": [
+            {
+              "code": "",
+              "mark": 2,
+              "text": "140 M1 for 360 ÷ 9"
+            }
+          ]
+        },
+        {
+          "no": "11",
+          "totalMark": 2,
+          "points": [
+            {
+              "code": "",
+              "mark": 2,
+              "text": "70.2π 1"
+            }
+          ]
+        },
+        {
+          "no": "12(a)",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "52"
+            }
+          ]
+        },
+        {
+          "no": "12(b)",
+          "totalMark": 2,
+          "points": [
+            {
+              "code": "",
+              "mark": 2,
+              "text": "7n + 5 oe final answer B1 for 7n + a or bn + 5 b ≠ 0"
+            }
+          ]
+        },
+        {
+          "no": "13",
+          "totalMark": 2,
+          "points": [
+            {
+              "code": "",
+              "mark": 2,
+              "text": "7a(3a + 4b) final answer B1 for partial factorisation"
+            }
+          ]
+        },
+        {
+          "no": "14",
+          "totalMark": 3,
+          "points": [
+            {
+              "code": "",
+              "mark": 3,
+              "text": "7 M2 for 166 + 2x = 180 or better"
+            }
+          ]
+        },
+        {
+          "no": "15",
+          "totalMark": 2,
+          "points": [
+            {
+              "code": "",
+              "mark": 2,
+              "text": "4p7q−1 4pb"
+            }
+          ]
+        },
+        {
+          "no": "16(a)",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "6.05 × 10−2"
+            }
+          ]
+        },
+        {
+          "no": "16(b)",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "4.0261 × 1011"
+            }
+          ]
+        },
+        {
+          "no": "17",
+          "totalMark": 2,
+          "points": [
+            {
+              "code": "",
+              "mark": 2,
+              "text": "x2 – 12x + 35 B1 for any three of x2, –5x, –7x, +35"
+            }
+          ]
+        },
+        {
+          "no": "18(a)",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "66"
+            }
+          ]
+        },
+        {
+          "no": "18(b)",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "Positive"
+            }
+          ]
+        },
+        {
+          "no": "18(c)",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "Ruled line of best fit"
+            }
+          ]
+        },
+        {
+          "no": "18(d)",
+          "totalMark": 3,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "46 to 50 FT their line of best fit if a positive gradient"
+            },
+            {
+              "code": "",
+              "mark": 2,
+              "text": "B1 for each"
+            }
+          ]
+        },
+        {
+          "no": "20",
+          "totalMark": 4,
+          "points": [
+            {
+              "code": "",
+              "mark": 2,
+              "text": "M2 for correct method for common denominator"
+            },
+            {
+              "code": "",
+              "mark": 1,
+              "text": "35 6"
+            },
+            {
+              "code": "",
+              "mark": 1,
+              "text": "7"
+            }
+          ]
+        },
+        {
+          "no": "21",
+          "totalMark": 2,
+          "points": [
+            {
+              "code": "",
+              "mark": 2,
+              "text": "7"
+            }
+          ]
+        },
+        {
+          "no": "22(a)",
+          "totalMark": 2,
+          "points": [
+            {
+              "code": "",
+              "mark": 2,
+              "text": "2x − 3 B1 for kx – 3 or 2x + k k ≠ −3"
+            }
+          ]
+        },
+        {
+          "no": "22(b)",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "Ruled line perpendicular to L"
+            }
+          ]
+        },
+        {
+          "no": "23",
+          "totalMark": 2,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "Angle ACB = 65˚ or"
+            },
+            {
+              "code": "",
+              "mark": 1,
+              "text": "2 pairs of equal angles oe"
+            }
+          ]
         }
       ],
       "problems": [
-        "第 4(a) 小问：没读到分值",
         "第 19 小问：没读到分值",
-        "第 20 小问：没读到分值",
-        "第 23 小问：没读到分值"
+        "丢弃 1 个空壳小问（既无给分点也无官方总分）：19"
       ],
       "triedModes": [
         "old-style:fail",
+        "bracket-inline:fail",
         "line-marks(marksLeftGap=6):fail",
         "line-marks(marksLeftGap=6,dropShell):fail",
         "line-marks(marksLeftGap=12):fail",
-        "line-marks(marksLeftGap=12,dropShell):fail"
+        "line-marks(marksLeftGap=12,dropShell):fail",
+        "line-marks(marksLeftGap=6,codesAsMarks):fail",
+        "line-marks(marksLeftGap=6,codesAsMarks,dropShell):ok"
       ],
-      "extractedAt": "2026-12-18T10:06:33.435Z",
-      "runId": "2026-12-18T09-59-28-785Z",
+      "extractedAt": "2026-12-18T15:20:21.508Z",
+      "runId": "2026-12-18T15-20-20-873Z",
       "source": {
         "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0580_s20_ms_11.pdf",
         "path": "papers/0580_s20_ms_11/ms.pdf",
@@ -65811,31 +66675,65 @@
     },
     {
       "key": "0580_s21_ms_21",
-      "ok": false,
-      "mode": "old-style",
-      "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 67 ≠ 封面总分 70；3 个小问没读到给分点",
+      "ok": true,
+      "mode": "line-marks",
+      "variant": "marksLeftGap=6,codesAsMarks,dropShell",
+      "reason": "",
+      "detail": "",
       "declaredTotal": 70,
-      "sumPartTotals": 67,
-      "parts": 16,
-      "matchedParts": 13,
-      "notation": "bare",
-      "layoutKind": "header-code",
+      "sumPartTotals": 70,
+      "parts": 32,
+      "matchedParts": 32,
       "partTotals": [
         {
+          "no": "1(a)",
+          "totalMark": 1,
+          "points": 1
+        },
+        {
+          "no": "1(b)",
+          "totalMark": 2,
+          "points": 1
+        },
+        {
           "no": "2",
-          "totalMark": 4,
-          "points": 4
+          "totalMark": 1,
+          "points": 1
+        },
+        {
+          "no": "3(a)",
+          "totalMark": 1,
+          "points": 1
+        },
+        {
+          "no": "3(b)",
+          "totalMark": 1,
+          "points": 1
+        },
+        {
+          "no": "3(c)",
+          "totalMark": 1,
+          "points": 1
         },
         {
           "no": "4",
-          "totalMark": 16,
-          "points": 8
+          "totalMark": 3,
+          "points": 1
         },
         {
-          "no": "32",
-          "totalMark": 2,
+          "no": "5(a)",
+          "totalMark": 1,
           "points": 1
+        },
+        {
+          "no": "5(b)",
+          "totalMark": 1,
+          "points": 1
+        },
+        {
+          "no": "6(a)",
+          "totalMark": 4,
+          "points": 2
         },
         {
           "no": "7",
@@ -65843,34 +66741,49 @@
           "points": 3
         },
         {
-          "no": "1",
+          "no": "8",
+          "totalMark": 3,
+          "points": 3
+        },
+        {
+          "no": "9(a)",
+          "totalMark": 2,
+          "points": 1
+        },
+        {
+          "no": "9(b)",
+          "totalMark": 3,
+          "points": 1
+        },
+        {
+          "no": "10(a)(i)",
+          "totalMark": 3,
+          "points": 1
+        },
+        {
+          "no": "10(a)(ii)",
+          "totalMark": 3,
+          "points": 1
+        },
+        {
+          "no": "10(b)",
+          "totalMark": 2,
+          "points": 1
+        },
+        {
+          "no": "11(a)",
+          "totalMark": 2,
+          "points": 1
+        },
+        {
+          "no": "11(b)",
           "totalMark": 1,
           "points": 1
         },
         {
-          "no": "6",
-          "totalMark": 0,
-          "points": 0
-        },
-        {
-          "no": "24",
-          "totalMark": 11,
-          "points": 4
-        },
-        {
-          "no": "20",
-          "totalMark": 0,
-          "points": 0
-        },
-        {
-          "no": "13",
-          "totalMark": 3,
-          "points": 2
-        },
-        {
-          "no": "3",
-          "totalMark": 10,
-          "points": 5
+          "no": "11(c)",
+          "totalMark": 2,
+          "points": 1
         },
         {
           "no": "12",
@@ -65878,47 +66791,456 @@
           "points": 1
         },
         {
-          "no": "15",
-          "totalMark": 6,
-          "points": 2
-        },
-        {
-          "no": "89",
-          "totalMark": 0,
-          "points": 0
-        },
-        {
-          "no": "5",
+          "no": "13",
           "totalMark": 2,
           "points": 1
         },
         {
-          "no": "9",
-          "totalMark": 4,
-          "points": 2
+          "no": "14",
+          "totalMark": 3,
+          "points": 1
         },
         {
-          "no": "68",
+          "no": "15",
+          "totalMark": 4,
+          "points": 1
+        },
+        {
+          "no": "16(a)",
+          "totalMark": 2,
+          "points": 1
+        },
+        {
+          "no": "16(b)",
+          "totalMark": 2,
+          "points": 1
+        },
+        {
+          "no": "16(c)",
+          "totalMark": 3,
+          "points": 1
+        },
+        {
+          "no": "17",
+          "totalMark": 3,
+          "points": 1
+        },
+        {
+          "no": "18",
+          "totalMark": 2,
+          "points": 1
+        },
+        {
+          "no": "19(a)",
+          "totalMark": 2,
+          "points": 1
+        },
+        {
+          "no": "19(b)",
+          "totalMark": 2,
+          "points": 1
+        },
+        {
+          "no": "20",
           "totalMark": 3,
           "points": 1
         }
       ],
+      "pointsDetail": [
+        {
+          "no": "1(a)",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "4"
+            }
+          ]
+        },
+        {
+          "no": "1(b)",
+          "totalMark": 2,
+          "points": [
+            {
+              "code": "",
+              "mark": 2,
+              "text": "for 2 or 3 correct lines drawn"
+            }
+          ]
+        },
+        {
+          "no": "2",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "0.85 oe"
+            }
+          ]
+        },
+        {
+          "no": "3(a)",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "28"
+            }
+          ]
+        },
+        {
+          "no": "3(b)",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "21"
+            }
+          ]
+        },
+        {
+          "no": "3(c)",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "35"
+            }
+          ]
+        },
+        {
+          "no": "4",
+          "totalMark": 3,
+          "points": [
+            {
+              "code": "",
+              "mark": 3,
+              "text": "[a =] 59 for each"
+            }
+          ]
+        },
+        {
+          "no": "5(a)",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "14 "
+            }
+          ]
+        },
+        {
+          "no": "5(b)",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "− 12"
+            }
+          ]
+        },
+        {
+          "no": "6(a)",
+          "totalMark": 4,
+          "points": [
+            {
+              "code": "",
+              "mark": 2,
+              "text": "4 10 18 for 2 correct"
+            },
+            {
+              "code": "",
+              "mark": 2,
+              "text": "32 − 7n oe final answer for 32 – kn oe k ≠ 0 or j – 7n oe"
+            }
+          ]
+        },
+        {
+          "no": "7",
+          "totalMark": 3,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "correctly eliminating 1 variable"
+            },
+            {
+              "code": "",
+              "mark": 1,
+              "text": "x = 5"
+            },
+            {
+              "code": "",
+              "mark": 1,
+              "text": "y = − 7 M0 scored SC1 for two values satisfying"
+            }
+          ]
+        },
+        {
+          "no": "8",
+          "totalMark": 3,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "11 5 3 1 step for dealing with mixed"
+            },
+            {
+              "code": "",
+              "mark": 1,
+              "text": "33 20 9 4 method to find common"
+            },
+            {
+              "code": "",
+              "mark": 1,
+              "text": "13"
+            }
+          ]
+        },
+        {
+          "no": "9(a)",
+          "totalMark": 2,
+          "points": [
+            {
+              "code": "",
+              "mark": 2,
+              "text": "(7, − 1) for each"
+            }
+          ]
+        },
+        {
+          "no": "9(b)",
+          "totalMark": 3,
+          "points": [
+            {
+              "code": "",
+              "mark": 3,
+              "text": "8.94 or 8.944… ( )2 ( )2"
+            }
+          ]
+        },
+        {
+          "no": "10(a)(i)",
+          "totalMark": 3,
+          "points": [
+            {
+              "code": "",
+              "mark": 3,
+              "text": "Rotation for each"
+            }
+          ]
+        },
+        {
+          "no": "10(a)(ii)",
+          "totalMark": 3,
+          "points": [
+            {
+              "code": "",
+              "mark": 3,
+              "text": "enlargement for each"
+            }
+          ]
+        },
+        {
+          "no": "10(b)",
+          "totalMark": 2,
+          "points": [
+            {
+              "code": "",
+              "mark": 2,
+              "text": "triangle at (− 4, 7) (− 4, 1) (− 1, 1)  k   2"
+            }
+          ]
+        },
+        {
+          "no": "11(a)",
+          "totalMark": 2,
+          "points": [
+            {
+              "code": "",
+              "mark": 2,
+              "text": "256a4b20 final answer for two correct elements in final"
+            }
+          ]
+        },
+        {
+          "no": "11(b)",
+          "totalMark": 1,
+          "points": [
+            {
+              "code": "",
+              "mark": 1,
+              "text": "27"
+            }
+          ]
+        },
+        {
+          "no": "11(c)",
+          "totalMark": 2,
+          "points": [
+            {
+              "code": "",
+              "mark": 2,
+              "text": "6 for 3k ÷ 3t = 32 or 38 ÷ 3t = 3 k oe or"
+            }
+          ]
+        },
+        {
+          "no": "12",
+          "totalMark": 2,
+          "points": [
+            {
+              "code": "",
+              "mark": 2,
+              "text": "9080 or 9080.13 5"
+            }
+          ]
+        },
+        {
+          "no": "13",
+          "totalMark": 2,
+          "points": [
+            {
+              "code": "",
+              "mark": 2,
+              "text": "1.8432 32 × 24000 × 24000"
+            }
+          ]
+        },
+        {
+          "no": "14",
+          "totalMark": 3,
+          "points": [
+            {
+              "code": "",
+              "mark": 3,
+              "text": "24 for y = k x − 3 oe"
+            }
+          ]
+        },
+        {
+          "no": "15",
+          "totalMark": 4,
+          "points": [
+            {
+              "code": "",
+              "mark": 4,
+              "text": "g for expanding brackets or ÷g"
+            }
+          ]
+        },
+        {
+          "no": "16(a)",
+          "totalMark": 2,
+          "points": [
+            {
+              "code": "",
+              "mark": 2,
+              "text": "3 for correct rise over run"
+            }
+          ]
+        },
+        {
+          "no": "16(b)",
+          "totalMark": 2,
+          "points": [
+            {
+              "code": "",
+              "mark": 2,
+              "text": "[ ] 3 y their (a)x 2 oe"
+            }
+          ]
+        },
+        {
+          "no": "16(c)",
+          "totalMark": 3,
+          "points": [
+            {
+              "code": "",
+              "mark": 3,
+              "text": "4 − 1"
+            }
+          ]
+        },
+        {
+          "no": "17",
+          "totalMark": 3,
+          "points": [
+            {
+              "code": "",
+              "mark": 3,
+              "text": "19 8 7 5 4"
+            }
+          ]
+        },
+        {
+          "no": "18",
+          "totalMark": 2,
+          "points": [
+            {
+              "code": "",
+              "mark": 2,
+              "text": "5 4 4 5"
+            }
+          ]
+        },
+        {
+          "no": "19(a)",
+          "totalMark": 2,
+          "points": [
+            {
+              "code": "",
+              "mark": 2,
+              "text": "Correct sketch for one correct branch"
+            }
+          ]
+        },
+        {
+          "no": "19(b)",
+          "totalMark": 2,
+          "points": [
+            {
+              "code": "",
+              "mark": 2,
+              "text": "11.3 or 11.30 to 11.31 for each"
+            }
+          ]
+        },
+        {
+          "no": "20",
+          "totalMark": 3,
+          "points": [
+            {
+              "code": "",
+              "mark": 3,
+              "text": "68 nfww 600 − 5 590 to 600"
+            }
+          ]
+        }
+      ],
       "problems": [
-        "有给分点但认不出所属小问（版式切列可能失效）",
-        "有给分点但认不出所属小问（版式切列可能失效）",
-        "第 6 小问：没读到给分点",
-        "第 20 小问：没读到给分点",
-        "第 89 小问：没读到给分点"
+        "第 6(b) 小问：没读到分值",
+        "丢弃 1 个空壳小问（既无给分点也无官方总分）：6(b)"
       ],
       "triedModes": [
         "old-style:fail",
+        "bracket-inline:fail",
         "line-marks(marksLeftGap=6):fail",
         "line-marks(marksLeftGap=6,dropShell):fail",
         "line-marks(marksLeftGap=12):fail",
-        "line-marks(marksLeftGap=12,dropShell):fail"
+        "line-marks(marksLeftGap=12,dropShell):fail",
+        "line-marks(marksLeftGap=6,codesAsMarks):fail",
+        "line-marks(marksLeftGap=6,codesAsMarks,dropShell):ok"
       ],
-      "extractedAt": "2026-12-18T10:07:13.742Z",
-      "runId": "2026-12-18T09-59-28-785Z",
+      "extractedAt": "2026-12-18T15:20:21.527Z",
+      "runId": "2026-12-18T15-20-20-873Z",
       "source": {
         "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0580_s21_ms_21.pdf",
         "path": "papers/0580_s21_ms_21/ms.pdf",
@@ -1371816,10 +1373138,10 @@
   ],
   "counts": {
     "total": 3907,
-    "answerable": 2798,
-    "failed": 1109,
+    "answerable": 2801,
+    "failed": 1106,
     "byReason": {
-      "paper-total-mismatch": 790,
+      "paper-total-mismatch": 787,
       "part-without-marks": 29,
       "pdf-parse-failed": 1,
       "no-points-in-source": 264,
