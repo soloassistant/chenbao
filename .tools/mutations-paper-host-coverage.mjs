@@ -16,7 +16,9 @@
  *   · A17 缺规则的 host 能被找出来、给了规则就不算缺；
  *   · A18 已全内置 / 已不存在的 host 上的规则是过期声明；
  *   · A19 多根查找命中第二根即算存在；发布根缺它时**单独**报出来；
- *   · A20 内容指纹不符被报出。
+ *   · A20 内容指纹不符被报出；
+ *   · A21 许可禁止的源站不许被算成「已内置」（许可口径改了，台账不许悄悄说谎）；
+ *   · A22 许可允许的源站不许被误报。
  *
  * ⇒ 把纯函数改坏 ⇒ 对应断言必须转红。
  *
@@ -98,6 +100,20 @@ export default [
     file: '.tools/lib/paper-hosted-roots.mjs',
     from: '    if (!hit) {\n      missing.push(rel);',
     to: '    if (!hit) {\n      /* 漏报：缺文件也算在盘上 */',
+    cmd: 'node .tools/verify-paper-selfhost.mjs --dist .mutation-no-dist'
+  },
+  {
+    label: '「许可禁止的源站不许算已内置」判据被关掉 ⇒ A21 必须红（许可口径改了台账悄悄说谎）',
+    file: '.tools/lib/paper-host-coverage.mjs',
+    from: '    if (rule && rule.allowed === false) counts.set(h, (counts.get(h) || 0) + 1);',
+    to: '    if (false) counts.set(h, (counts.get(h) || 0) + 1);',
+    cmd: 'node .tools/verify-paper-selfhost.mjs --dist .mutation-no-dist'
+  },
+  {
+    label: '「许可禁止」判据写成 allowed===true（把授权源站误判成违禁）⇒ A21/A22 必须红',
+    file: '.tools/lib/paper-host-coverage.mjs',
+    from: '    if (rule && rule.allowed === false) counts.set(h, (counts.get(h) || 0) + 1);',
+    to: '    if (rule && rule.allowed === true) counts.set(h, (counts.get(h) || 0) + 1);',
     cmd: 'node .tools/verify-paper-selfhost.mjs --dist .mutation-no-dist'
   }
 ];

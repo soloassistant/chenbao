@@ -18,8 +18,8 @@
  *
  * ## 用法
  *
- *   node .tools/verify-paper-selfhost.mjs
- *   node .tools/verify-paper-selfhost.mjs --dist dist
+ *   node .tools/verify-paper-selfhost.mjs              # 登记层（盘上实体那组 SKIP）
+ *   node .tools/verify-paper-selfhost.mjs --dist dist   # 追加盘上实体核对（发布前/CI 用）
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -30,7 +30,8 @@ import {
   computeHostCoverage,
   hostsNeedingRule,
   findHostsWithoutRule,
-  findStaleRuleHosts
+  findStaleRuleHosts,
+  findHostedForbiddenHosts
 } from './lib/paper-host-coverage.mjs';
 import { checkHostedOnDisk } from './lib/paper-hosted-roots.mjs';
 
@@ -43,6 +44,17 @@ const arg = (name, fallback) => {
   return v === undefined || v.startsWith('--') ? true : v;
 };
 const DIST = path.resolve(ROOT, String(arg('dist', 'dist')));
+/**
+ * 盘上实体那一组**只在显式给了根目录时**才跑。
+ *
+ * ⚠ 2026-12-17 实测踩过：默认根 = 仓库自己的 `dist/`（一次旧构建产物）。
+ *   批量自托管副本（7693 份）落在发布根/暂存目录，不在仓库 `dist/` 里
+ *   ⇒ 不带 `--dist` 跑时 B12/B12b 必然判红 7693 条 ⇒
+ *     ① `npm run verify:paper-selfhost` 常态红；
+ *     ② `mutations-paper-selfhost` 的**基线就是红的** ⇒ 整组判别力静默归零。
+ *   ⇒ 不给根 = 只跑登记层（并显式打 SKIP，让 CI 的 fail-closed 判红能看见）。
+ */
+const DIST_EXPLICIT = argv.some((a) => a === '--dist' || a === '--dist-also');
 /**
  * 追加根目录（`--dist-also <dir>`，可重复；`--dist` 也可重复）。
  * 本机把「批量自托管副本」（暂存目录）与「考试局官方原件」（已发布目录）分开放，
@@ -305,6 +317,32 @@ const emptyLedger = { hosted: [], gaps: [], rules: [] };
   });
   check('A20 内容指纹不符被报出', r.hashBad.length === 1 && r.missing.length === 0, JSON.stringify(r.hashBad));
 }
+{
+  /* A21 「许可禁止」的源站不许被算成「已内置」（许可口径改了，台账不许悄悄说谎）。
+   * 判定走共享纯函数 `findHostedForbiddenHosts`（AGENTS.md 规则 18）。 */
+  const hosted = [
+    { url: 'https://forbidden.example/x.pdf' },
+    { url: 'https://forbidden.example/y.pdf' },
+    { url: 'https://allowed.example/z.pdf' }
+  ];
+  const policy = {
+    'forbidden.example': { allowed: false },
+    'allowed.example': { allowed: true }
+  };
+  const bad = findHostedForbiddenHosts(hosted, policy);
+  check(
+    'A21 许可禁止的源站不许被算成已内置',
+    bad.length === 1 && bad[0].host === 'forbidden.example' && bad[0].count === 2,
+    JSON.stringify(bad)
+  );
+}
+{
+  /* A22 反面：许可允许的源站不许被误报 */
+  const bad = findHostedForbiddenHosts([{ url: 'https://allowed.example/z.pdf' }], {
+    'allowed.example': { allowed: true }
+  });
+  check('A22 许可允许的源站不被误报', bad.length === 0, JSON.stringify(bad));
+}
 
 /* ── B 组：真实数据一致性 ───────────────────────────────────────── */
 
@@ -433,6 +471,20 @@ if (!fs.existsSync(LEDGER_FILE)) {
     `写错 ${wrongLicense.length} 条 / 过期 ${staleLicense.length} 条`
   );
 
+  /* B15b 台账「已内置」的源站不得在「许可禁止」名单里。
+   * ⚠ 旧 B15 只看**整 host 规则** ⇒ 已全内置的 host（本来就没规则）改回「许可禁止」时
+   *   台账仍把 7799 份算成「已内置」而无人报警（实测：mutations-paper-selfhost 判 NOT-CAUGHT）。
+   *   判定走共享纯函数 `findHostedForbiddenHosts`（AGENTS.md 规则 18）。 */
+  const forbiddenHosted = findHostedForbiddenHosts(ledger.hosted || [], policy);
+  check(
+    'B15b 台账已内置副本的源站不在「许可禁止」名单里',
+    forbiddenHosted.length === 0,
+    `违禁 ${forbiddenHosted.length} 个 host：${forbiddenHosted
+      .slice(0, 3)
+      .map((x) => `${x.host}×${x.count}`)
+      .join(',')}`
+  );
+
   /* B12 副本实体在盘上（--dist 时）；缺 dist ⇒ SKIP
    *
    * ⚠ 支持**多个根**（`--dist` 可重复 / `--dist-also`）：
@@ -445,7 +497,11 @@ if (!fs.existsSync(LEDGER_FILE)) {
    * B12b = 副本实体在**发布根**上存在（站内真能下载）
    *        —— 暂存目录里有副本 ≠ 站点能读到它，两件事必须分开说。 */
   const distPapers = path.join(DIST, 'papers');
-  if (!fs.existsSync(distPapers) && !DIST_ALSO.some((r) => fs.existsSync(path.join(r, 'papers')))) {
+  if (!DIST_EXPLICIT) {
+    console.log(
+      'SKIP B12/B12b 盘上实体核对 — 未传 --dist/--dist-also（登记层断言已跑；盘上实体请带 --dist dist）'
+    );
+  } else if (!fs.existsSync(distPapers) && !DIST_ALSO.some((r) => fs.existsSync(path.join(r, 'papers')))) {
     console.log(`SKIP B12 副本实体核对 — ${distPapers} 不存在`);
   } else {
     const roots = [DIST, ...DIST_ALSO];

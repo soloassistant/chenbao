@@ -117,3 +117,31 @@ export function findStaleRuleHosts(coverage, rules) {
   }
   return [...new Set(out)].sort();
 }
+
+/**
+ * 台账里「已内置」条目的源站**不得**落在「显式禁止再托管」的 host 上。
+ *
+ * 语义：许可口径把某 host 标成 `allowed === false` ⇒ 它的材料不能被算成「已内置」
+ * （要么撤下副本、要么改登记成 `license-forbids-rehosting` 缺口）。
+ *
+ * ⚠ 2026-12-17 实测：把 papacambridge 改回禁止时，台账仍把 7799 份算成「已内置」，
+ *   而**没有任何断言报出来**（旧 B15 只看整 host 规则，而已全内置的 host 本来就没有规则）
+ *   ⇒ 许可口径改了，台账悄悄说谎。
+ *
+ * @param {Array<{url?:string}>} hosted 台账里已内置的条目
+ * @param {Record<string, {allowed?:boolean}>} policy 自托管许可口径
+ * @returns {Array<{host:string, count:number}>} 违禁的 host（按条目数降序）
+ */
+export function findHostedForbiddenHosts(hosted, policy) {
+  const p = policy || {};
+  const counts = new Map();
+  for (const it of Array.isArray(hosted) ? hosted : []) {
+    const h = hostOf(it && it.url);
+    if (!h) continue;
+    const rule = p[h];
+    if (rule && rule.allowed === false) counts.set(h, (counts.get(h) || 0) + 1);
+  }
+  return [...counts.entries()]
+    .map(([host, count]) => ({ host, count }))
+    .sort((a, b) => b.count - a.count);
+}
