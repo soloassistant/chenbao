@@ -52,10 +52,10 @@
  *   调用方（自评守卫）必须**拒绝给分**，而不是猜。
  */
 
-const HEADER_QUESTION = /^question$/i;
-const HEADER_ANSWER = /^answer$/i;
-const HEADER_MARKS = /^marks$/i;
-const HEADER_GUIDANCE = /^guidance$/i;
+/* ⚠ 表头识别已抽到**共享纯函数** `ms-header.mjs`（2026-12-19）：
+ *   列头别名（`Mark scheme` / `Part Marks` / `Notes`…）+ 「整行都是列标签」判据。
+ *   取列边界与判续表行一律走共享层，本文件不再自带列头正则。 */
+import { detectHeaderRepeated, isHeaderRow } from './ms-header.mjs';
 
 /**
  * 给分码：B1 / M1 / A1 / E1 / (B2) / B2,1,0（graduated：2/1/0 递降）
@@ -261,12 +261,12 @@ function wordsOf(line) {
 }
 
 function isHeaderLine(ws) {
-  return (
-    ws.some((w) => HEADER_QUESTION.test(w.text)) &&
-    ws.some((w) => HEADER_ANSWER.test(w.text)) &&
-    ws.some((w) => HEADER_MARKS.test(w.text)) &&
-    ws.some((w) => HEADER_GUIDANCE.test(w.text))
-  );
+  /* ⚠ 走**共享纯函数**（2026-12-19）：表头列名有多种变体，
+   *   旧判据要求 `Question+Answer+Marks+Guidance` 四个词全齐 ⇒ 0610/0620/0580 等卷
+   *   的续表行识别不出来（续表行会被当成数据行 ⇒ 给分码被算进错误的小问）。
+   *   共享层的 `isHeaderRow` 判据是「题号列 + Marks 列 + 至少一个其它列标签」。
+   *   ⚠ 只用于**跳过续表行**；取列边界用 `detectHeaderRepeated`（带跨页重复校验）。 */
+  return isHeaderRow(ws);
 }
 
 /**
@@ -282,24 +282,26 @@ export function extractMarkPoints(lines) {
   /* ── ① 找表头行（第一个），推 Marks 列边界 ── */
   let header = null;
   let firstHeaderIndex = -1;
-  for (let i = 0; i < all.length; i++) {
-    const ws = wordsOf(all[i]);
-    if (!isHeaderLine(ws)) continue;
-    const q = ws.find((w) => HEADER_QUESTION.test(w.text));
-    const m = ws.find((w) => HEADER_MARKS.test(w.text));
+  {
+    /* ⚠ 表头识别走**共享纯函数** `ms-header.mjs`（2026-12-19）：
+     *   旧判据要求 `Question + Answer + Marks + Guidance` **四个词全齐**，
+     *   而 CAIE 实际印的列头有多种变体（0610 的 `Mark scheme` 代替 `Answer`、
+     *   0620 的三列版没有 `Guidance`、0580 的 `Part Marks` 代替 `Guidance`…）
+     *   ⇒ 旧判据让这批卷**在第一步就放弃**（实测 264 份缺口卷卡在这里）。
+     *   共享层已把别名与「`Mark scheme` 的第一个 `Mark` 不算 Marks 列」处理掉。 */
+    const hdr = detectHeaderRepeated(all, { marksLeftGap: 6, marksRightGap: 6 });
+    if (!hdr) {
+      problems.push('ms 里找不到表头行（Question + Marks + 至少一个列标签）⇒ 无法切列');
+      return { parts: [], problems };
+    }
     header = {
-      questionRight: q.x1 + 2,
-      marksLeft: m.x0 - 6,
-      marksRight: m.x1 + 6
+      questionRight: hdr.questionRight,
+      marksLeft: hdr.marksLeft,
+      marksRight: hdr.marksRight,
+      answerLeft: hdr.answerLeft,
+      guidanceLeft: hdr.guidanceLeft
     };
-    header.answerLeft = header.questionRight + 2;
-    header.guidanceLeft = header.marksRight + 2;
-    firstHeaderIndex = i;
-    break;
-  }
-  if (!header) {
-    problems.push('ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列');
-    return { parts: [], problems };
+    firstHeaderIndex = hdr.index;
   }
 
   /* ── ② 逐行扫描（只扫第一个表头之后） ── */

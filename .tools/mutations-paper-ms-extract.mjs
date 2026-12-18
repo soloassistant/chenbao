@@ -434,5 +434,34 @@ export default [
     from: '    const codeNums = opts.codesAsMarks',
     to: '    const codeNums = false',
     cmd: CMD
+  },
+  {
+    /* ── 2026-12-19：共享表头层（ms-header.mjs）── */
+    label: '表头：`Mark scheme` 不再当答案列（第一个 `Mark` 被当成 Marks 列 ⇒ 列边界错）⇒ A66 必须红',
+    file: '.tools/lib/ms-header.mjs',
+    from: "  { text: 'mark scheme', re: /^mark\\s+scheme$/i, role: 'answer' },",
+    to: "  { text: 'mark scheme', re: /^mark\\s+scheme$/i, role: 'marks' },",
+    cmd: CMD
+  },
+  {
+    label: '表头：不再要求「整行都是列标签」（说明段落被当成表头 ⇒ 列边界全错）⇒ A67 必须红',
+    file: '.tools/lib/ms-header.mjs',
+    from: '  if (!f.allLabels) return false;\n  if (!f.question || !f.marks) return null;',
+    to: '  if (!f.question || !f.marks) return null;',
+    cmd: CMD
+  },
+  {
+    label: '表头：不再要求「Marks 列必须有」⇒ A68 必须红（列头缺 Marks 也被当表头 ⇒ 切列全错）',
+    file: '.tools/lib/ms-header.mjs',
+    from: '  if (!f.question || !f.marks) return false;\n  return !!(f.answer || f.guidance);',
+    to: '  if (!f.question) return false;\n  return !!(f.answer || f.guidance);',
+    cmd: CMD
+  },
+  {
+    label: '表头：多个候选时改成取**最靠前**的（不再按重复次数择优）⇒ A69 必须红',
+    file: '.tools/lib/ms-header.mjs',
+    from: '    if (!bestList || list.length > bestList.length) bestList = list;',
+    to: '    if (!bestList) bestList = list;',
+    cmd: CMD
   }
 ];

@@ -37,10 +37,10 @@
  * 纯函数：不读文件、不联网、不依赖本机状态。
  */
 
-/** 表头词（Guidance 可缺 —— 客观题卷的三列表）。 */
-const HEADER_QUESTION = /^question$/i;
-const HEADER_ANSWER = /^answer$/i;
-const HEADER_MARKS = /^marks$/i;
+/* ⚠ 表头识别已抽到**共享纯函数** `ms-header.mjs`（2026-12-19）：
+ *   列头别名（`Mark scheme` / `Part Marks` / `Notes`…）+ 「整行都是列标签」判据。
+ *   取列边界一律走共享层，本文件不再自带列头正则。 */
+import { detectHeaderRepeated } from './ms-header.mjs';
 /** 小问号：1 / 1(a) / 1(a)(i) / 2(ii) / 2(iii)（多字母与多段后缀都要认）。 */
 const PART_NO = /^(\d{1,2})((?:\([a-z]+\))*)$/i;
 /** Marks 列里的裸数字（分值或官方总分）。 */
@@ -128,39 +128,38 @@ export function extractLineMarkPoints(lines, opts = {}) {
   const problems = [];
   const all = (Array.isArray(lines) ? lines : []).filter(Boolean);
 
-  /* ── ① 找表头行（Question + Answer + Marks） ── */
-  let header = null;
-  let firstHeaderIndex = -1;
-  for (let i = 0; i < all.length; i += 1) {
-    const ws = wordsOf(all[i]);
-    const q = ws.find((w) => HEADER_QUESTION.test(w.text.trim()));
-    const a = ws.find((w) => HEADER_ANSWER.test(w.text.trim()));
-    const m = ws.find((w) => HEADER_MARKS.test(w.text.trim()));
-    if (!q || !a || !m) continue;
-    header = {
-      questionRight: q.x1 + 2,
-      answerLeft: q.x1 + 4,
-      /* ⚠ 余量必须足够：实测 9701 化学 ms 的 Marks 表头右缘 540，而分值词在 `541-547`
-       * （超出 +6 的边界 1pt）⇒ 31 个小问的分值全部读不到。**右缘 +12** 覆盖这种右对齐差。
-       *
-       * ⚠ **左缘不能一刀切**：
-       *   · 收到 6（实测 9701/22 m17）：左缘放宽到 −12 会把**答案列**里的数字
-       *     也圈进 Marks 列 ⇒ 「any 2 from:」里的 2 被当成给分点 ⇒ 各小问之和多出 7 分
-       *     ⇒ 67 ≠ 封面 60 ⇒ 整卷被误判不可答。
-       *   · 收到 12：同一把尺子会让**分值词落在 6~12 之间**的卷一个分值都读不到
-       *     （实测 9709_s17 族：22 个小问全空 ⇒ 整卷判负）。
-       *   ⇒ 两个边界都试，最终用**官方总分对账**挑对的那个。 */
-      marksLeft: m.x0 - (Number(opts.marksLeftGap) || 6),
-      marksRight: m.x1 + 12
-    };
-    header.guidanceLeft = header.marksRight + 2;
-    firstHeaderIndex = i;
-    break;
-  }
-  if (!header) {
-    problems.push('ms 里找不到表头行（Question/Answer/Marks）⇒ 无法切列');
+  /* ── ① 找表头行（Question + Marks + 至少一个其它列标签） ──
+   * ⚠ 表头识别走**共享纯函数** `ms-header.mjs`（2026-12-19）：
+   *   旧判据要求 `Question + Answer + Marks` **三个词全齐**，
+   *   而 CAIE 实际印的列头有变体（0610 的 `Mark scheme` 代替 `Answer` 等）
+   *   ⇒ 这批卷**在第一步就放弃**（实测 264 份缺口卷卡在这里）。
+   *   共享层还带**跨页重复校验**（说明段落里的同名词不算表头）。 */
+  const hdr = detectHeaderRepeated(all, {
+    marksLeftGap: Number(opts.marksLeftGap) || 6,
+    marksRightGap: 12
+  });
+  if (!hdr) {
+    problems.push('ms 里找不到表头行（Question + Marks + 至少一个列标签）⇒ 无法切列');
     return { parts: [], problems };
   }
+  const header = {
+    questionRight: hdr.questionRight,
+    answerLeft: hdr.answerLeft,
+    /* ⚠ 余量必须足够：实测 9701 化学 ms 的 Marks 表头右缘 540，而分值词在 `541-547`
+     * （超出 +6 的边界 1pt）⇒ 31 个小问的分值全部读不到。**右缘 +12** 覆盖这种右对齐差。
+     *
+     * ⚠ **左缘不能一刀切**：
+     *   · 收到 6（实测 9701/22 m17）：左缘放宽到 −12 会把**答案列**里的数字
+     *     也圈进 Marks 列 ⇒ 「any 2 from:」里的 2 被当成给分点 ⇒ 各小问之和多出 7 分
+     *     ⇒ 67 ≠ 封面 60 ⇒ 整卷被误判不可答。
+     *   · 收到 12：同一把尺子会让**分值词落在 6~12 之间**的卷一个分值都读不到
+     *     （实测 9709_s17 族：22 个小问全空 ⇒ 整卷判负）。
+     *   ⇒ 两个边界都试，最终用**官方总分对账**挑对的那个。 */
+    marksLeft: hdr.marksLeft,
+    marksRight: hdr.marksRight
+  };
+  header.guidanceLeft = header.marksRight + 2;
+  const firstHeaderIndex = hdr.index;
 
   /* ── ② 逐行扫描 ── */
   const parts = [];

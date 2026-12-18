@@ -27,16 +27,18 @@
  * 纯函数：不读文件、不联网、不依赖本机状态。
  */
 
+/* ⚠ 表头识别已抽到**共享纯函数** `ms-header.mjs`（2026-12-19）：
+ *   本文件里的 H_* 列头常量保留给内部老用途；取列边界一律走共享层
+ *   （别名 + 跨页重复校验 ⇒ 说明段落里的同名词不会被误当成表头）。 */
+import { detectHeaderRepeated } from './ms-header.mjs';
+
 /** 给分码：`B1` / `*M1` / `A1f` / `B1FT`。 */
 const CODE = /^\*?\(?([A-Z]{1,2})(\d)(?:,\d+,\d+)?\)?([Ff](?:[Tt])?)?$/;
 /** 方括号记法：`[1]`。 */
 const BRACKET = /^\[(\d{1,2})\]$/;
 /** 裸数字：`1`。 */
 const BARE = /^\d{1,2}$/;
-/** 列头词（老卷的变体都在这里）。 */
-const H_QUESTION = /^(question|qu)$/i;
-const H_ANSWER = /^answer$/i;
-const H_MARKS = /^marks?$/i;
+/** 列头词已抽到共享层 `ms-header.mjs`（2026-12-19）：别名 + 「整行都是列标签」判据。 */
 /** 小问号片段：`1` / `(a)` / `(i)` / `(ii)`。 */
 const PART_TOKEN = /^(?:\d{1,2}|\([a-z]{1,3}\))$/;
 /**
@@ -89,13 +91,16 @@ export function modalCodeX(lines) {
  */
 export function detectOldLayout(lines) {
   const all = (Array.isArray(lines) ? lines : []).filter(Boolean);
-  /* ── ① 有列头？ ── */
-  for (let i = 0; i < all.length; i += 1) {
+  /* ── ① 有列头？ ──
+   * ⚠ 表头识别走**共享纯函数** `ms-header.mjs`（2026-12-19）：
+   *   旧判据要求 `Question + Answer + Marks` 三个词全齐，
+   *   而 CAIE 实际印的列头有变体（0610 的 `Mark scheme` 代替 `Answer` 等）
+   *   ⇒ 这批卷在第一步就被放弃。共享层带**跨页重复校验**（说明段落不算表头）。 */
+  const hdr = detectHeaderRepeated(all, { marksLeftGap: 6, marksRightGap: 12 });
+  if (hdr) {
+    const i = hdr.index;
     const ws = wordsOf(all[i]);
-    const q = ws.find((w) => H_QUESTION.test(String(w.text || '').trim()));
-    const a = ws.find((w) => H_ANSWER.test(String(w.text || '').trim()));
-    const m = ws.find((w) => H_MARKS.test(String(w.text || '').trim()));
-    if (!q || !a || !m) continue;
+    const m = { x0: hdr.marksLeft + 6, x1: hdr.marksRight - 12 };
     const headerWords = ws.map((w) => String(w.text || '').trim());
     /* ⚠ 有没有 **Guidance** 列？—— 有 ⇒ 这是**现代四列表**（Marks 列是给分码/裸数字），
      *   归 `ms-mark-points.mjs` / `ms-line-marks.mjs` 管，**不归老版式**管
@@ -107,7 +112,7 @@ export function detectOldLayout(lines) {
     let code = false;
     for (let k = i + 1; k < all.length; k += 1) {
       const kws = wordsOf(all[k]);
-      const mw = kws.filter((w) => w.x0 >= m.x0 - 6 && w.x1 <= m.x1 + 12);
+      const mw = kws.filter((w) => w.x0 >= hdr.marksLeft && w.x1 <= hdr.marksRight);
       for (const w of mw) {
         const t = String(w.text || '').trim();
         if (BRACKET.test(t)) bracket = true;
@@ -117,10 +122,10 @@ export function detectOldLayout(lines) {
     }
     return {
       kind: bracket ? 'header-bracket' : 'header-code',
-      marksLeft: m.x0 - 6,
-      marksRight: m.x1 + 12,
-      questionRight: q.x1 + 2,
-      answerLeft: q.x1 + 4,
+      marksLeft: hdr.marksLeft,
+      marksRight: hdr.marksRight,
+      questionRight: hdr.questionRight,
+      answerLeft: hdr.answerLeft,
       hasHeader: true,
       hasGuidance,
       headerIndex: i,

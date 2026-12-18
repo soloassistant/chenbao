@@ -69,6 +69,10 @@ const {
 const { parseBracketInline, acceptPartChange, bracketMarksOf } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-bracket-inline.mjs')).href
 );
+/* 2026-12-19：共享表头层（列头别名 + 「整行都是列标签」判据） */
+const { detectHeaderRepeated, isHeaderRow, headerWordsOf, headerFingerprint } = await import(
+  pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-header.mjs')).href
+);
 
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, ''));
 
@@ -1611,6 +1615,90 @@ check('A62 没有官方编号的给分点保留（code 留空，不许编编号�
       sumOf(on) === 5 &&
       on.parts.map((p) => p.totalMark).join(',') === '1,1,3',
     JSON.stringify({ off: sumOf(off), on: sumOf(on), totals: on.parts.map((p) => p.totalMark) }));
+}
+
+/* ── A66–A69：共享表头层（2026-12-19）───────────────────────────────
+ * 背景：CAIE 的列头有多种变体，旧判据要求 `Question+Answer+Marks+Guidance`
+ * **四个词全齐** ⇒ 0610（`Mark scheme` 代替 `Answer`）、0620（三列，无 `Guidance`）
+ * 等卷**在第一步就放弃**（实测 264 份缺口卷卡在这里）。 */
+{
+  /* A66：`Mark scheme` 代替 `Answer`（0610 的真实表头）必须认，且**第一个 `Mark` 不算 Marks 列** */
+  const ws0610 = [
+    { text: 'Question', x0: 46, x1: 105 },
+    { text: 'Mark', x0: 240, x1: 275 },
+    { text: 'scheme', x0: 279, x1: 320 },
+    { text: 'Mark', x0: 465, x1: 500 },
+    { text: 'Guidance', x0: 634, x1: 690 }
+  ];
+  const f0610 = headerWordsOf(ws0610);
+  check('A66 表头别名：`Mark scheme` 归**答案列**、第二个 `Mark` 才是 Marks 列（0610 真实表头）',
+    f0610.answer && f0610.answer.text === 'mark scheme' &&
+      f0610.marks && Math.round(f0610.marks.x0) === 465 &&
+      f0610.question && Math.round(f0610.question.x0) === 46 &&
+      f0610.guidance && Math.round(f0610.guidance.x0) === 634,
+    JSON.stringify({ answer: f0610.answer && f0610.answer.text, marksX: f0610.marks && f0610.marks.x0, leftover: f0610.leftover }));
+
+  /* A67：整行都是列标签才算表头；**散文行不算**（说明段落里到处是 mark scheme） */
+  const prose = headerWordsOf([
+    { text: 'This', x0: 60, x1: 90 },
+    { text: 'mark', x0: 95, x1: 120 },
+    { text: 'scheme', x0: 125, x1: 165 },
+    { text: 'is', x0: 170, x1: 180 },
+    { text: 'published', x0: 185, x1: 250 }
+  ]);
+  const realHdr = headerWordsOf([
+    { text: 'Question', x0: 62, x1: 116 },
+    { text: 'Expected', x0: 132, x1: 190 },
+    { text: 'Answers', x0: 184, x1: 235 },
+    { text: 'Marks', x0: 498, x1: 538 },
+    { text: 'Additional', x0: 544, x1: 600 },
+    { text: 'Guidance', x0: 601, x1: 660 }
+  ]);
+  check('A67 表头判据：整行都是列标签才算；散文行（This mark scheme is published…）不算',
+    prose.allLabels === false && prose.leftover.length > 0 &&
+      realHdr.allLabels === true && realHdr.question && realHdr.marks && realHdr.guidance,
+    JSON.stringify({ proseLeftover: prose.leftover, realAllLabels: realHdr.allLabels }));
+
+  /* A68：三列版（`Question | Answer | Marks`，没有 Guidance）也要认 */
+  const three = headerWordsOf([
+    { text: 'Question', x0: 72, x1: 120 },
+    { text: 'Answer', x0: 390, x1: 440 },
+    { text: 'Marks', x0: 699, x1: 740 }
+  ]);
+  check('A68 三列版式（Question|Answer|Marks，没有 Guidance）必须认成表头',
+    three.allLabels === true && three.question && three.answer && three.marks && !three.guidance &&
+      isHeaderRow([
+        { text: 'Question', x0: 72, x1: 120 },
+        { text: 'Answer', x0: 390, x1: 440 },
+        { text: 'Marks', x0: 699, x1: 740 }
+      ]),
+    JSON.stringify({ allLabels: three.allLabels, hasGuidance: !!three.guidance }));
+
+  /* A69：多个候选表头时取**重复次数最多**的；且列边界按 Marks 标签算 */
+  const hdrLines = [
+    line({ text: 'Question Answer Marks Guidance', words: [
+      { text: 'Question', x0: 63, x1: 105 }, { text: 'Answer', x0: 268, x1: 304 },
+      { text: 'Marks', x0: 435, x1: 467 }, { text: 'Guidance', x0: 602, x1: 652 }
+    ] }),
+    line({ text: 'Question Answer Marks Guidance', words: [
+      { text: 'Question', x0: 63, x1: 105 }, { text: 'Answer', x0: 268, x1: 304 },
+      { text: 'Marks', x0: 435, x1: 467 }, { text: 'Guidance', x0: 602, x1: 652 }
+    ] }),
+    line({ text: 'This mark scheme is published as an aid', words: [
+      { text: 'This', x0: 60, x1: 90 }, { text: 'mark', x0: 95, x1: 120 },
+      { text: 'scheme', x0: 125, x1: 165 }, { text: 'is', x0: 170, x1: 180 },
+      { text: 'published', x0: 185, x1: 250 }
+    ] }),
+    line({ text: '1 Positive 1', words: [
+      { text: '1', x0: 83, x1: 90 }, { text: 'Positive', x0: 128, x1: 190 }, { text: '1', x0: 462, x1: 468 }
+    ] })
+  ];
+  const h = detectHeaderRepeated(hdrLines, { marksLeftGap: 6, marksRightGap: 12 });
+  check('A69 表头定位：取重复次数最多的表头；列边界按 Marks 标签算；散文行不影响',
+    !!h && h.index === 0 && h.repeat === 2 &&
+      h.marksLeft === 435 - 6 && h.marksRight === 467 + 12 &&
+      h.questionRight === 105 + 2 && h.answerLeft === 107 + 2,
+    JSON.stringify(h && { index: h.index, repeat: h.repeat, marksLeft: h.marksLeft, marksRight: h.marksRight, words: h.words }));
 }
 
 console.log(`\nPASS ${pass} / FAIL ${fail}`);
