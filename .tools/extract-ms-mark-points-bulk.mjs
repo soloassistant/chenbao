@@ -39,7 +39,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -264,12 +264,14 @@ const RECOMPUTE_OK = !!arg('recompute-ok');
 if (RECOMPUTE_OK) {
   let hit = 0;
   for (const [k, v] of [...done.entries()]) {
-    if (v && v.ok) {
+    /* ⚠ 只重抽**缺明细**的那些（已有明细的不动）⇒ 天然断点续跑：
+     *   中途停掉再跑，已抽完的那批不会白跑一遍。 */
+    if (v && v.ok && !(Array.isArray(v.pointsDetail) && v.pointsDetail.length)) {
       done.delete(k);
       hit += 1;
     }
   }
-  console.log(`· 重抽已成功项：${hit} 份（产物落盘形态变了 ⇒ 已有记录缺给分点明细）`);
+  console.log(`· 重抽缺明细的已成功项：${hit} 份（落盘形态变了 ⇒ 已有记录缺给分点明细；已有明细的不重抽 ⇒ 断点续跑）`);
 }
 
 const todo = unique.filter((it) => !done.has(it.key));
@@ -301,7 +303,41 @@ function layoutOf(pdf) {
   }
 }
 
-function extractOne(it) {
+/**
+ * 取文本层（**异步**版）。
+ *
+ * ⚠ 为什么必须有异步版（2026-12-18 实测）：原实现用 `execFileSync` ⇒ **同步阻塞事件循环**
+ *   ⇒ 外层的 `Promise.all(chunk.map(...))` 其实是**串行**的 ⇒ `--concurrency` 形同虚设。
+ *   实测：14 并发参数下只有 1 个 python 进程在跑，2463 份要跑 ~2 小时。
+ *   ⇒ 改成异步 execFile 后，python 进程才真正并行（本机 14 核 ⇒ 12 并发 ≈ 10 分钟）。
+ *
+ * 判定逻辑一个字没改：只改**执行方式**（解析器仍是同一批共享纯函数）。
+ */
+function layoutOfAsync(pdf) {
+  const tmp = path.join(os.tmpdir(), `pdf-layout-${crypto.randomBytes(6).toString('hex')}.json`);
+  return new Promise((resolve, reject) => {
+    execFile(
+      PYTHON,
+      [path.join(ROOT, '.tools/lib/pdf_layout.py'), pdf, tmp],
+      { stdio: ['ignore', 'ignore', 'ignore'] },
+      (err) => {
+        try {
+          if (err) {
+            reject(err);
+            return;
+          }
+          resolve(readJson(tmp));
+        } catch (e) {
+          reject(e);
+        } finally {
+          fs.rmSync(tmp, { force: true });
+        }
+      }
+    );
+  });
+}
+
+async function extractOne(it) {
   const abs = resolveMsFile(DIST_ROOTS, it.path);
   const source = { url: it.url, path: it.path, sha256: it.sha256, bytes: it.bytes, host: it.sourceHost, registry: it.registry };
   if (!abs) {
@@ -318,7 +354,7 @@ function extractOne(it) {
   }
   let layout;
   try {
-    layout = layoutOf(abs);
+    layout = await layoutOfAsync(abs);
   } catch (e) {
     return { key: it.key, ok: false, reason: 'pdf-parse-failed', detail: String((e && e.message) || e).slice(0, 200), source };
   }
