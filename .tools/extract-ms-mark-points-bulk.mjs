@@ -105,6 +105,10 @@ function readJsonStable(p, attempts = 5) {
 const { extractMarkPoints, summarizeParts } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-mark-points.mjs')).href
 );
+/* 2026-12-18：给分点**明细**落盘（站内逐点自评要用）；判据只有一份（ms-points-detail.mjs）。 */
+const { toPointsDetail } = await import(
+  pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-points-detail.mjs')).href
+);
 const { parseMsAnswerTable } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-answers.mjs')).href
 );
@@ -249,6 +253,24 @@ if (RECOMPUTE.size) {
   }
   console.log(`· 定点重算：指定 ${RECOMPUTE.size} 个 key，其中 ${hit} 个在产物里已有记录 ⇒ 本轮重抽`);
 }
+/**
+ * `--recompute-ok`：把产物里**已经抽成功**的记录全部重抽一遍。
+ *
+ * ⚠ 用途（2026-12-18 接线）：抽取器的**落盘形态**变了（多落一份给分点明细）
+ *   ⇒ 已有记录里没有那份明细 ⇒ 站内接上了也只能整题给分，拿不到逐点给分点。
+ *   只重抽 ok 的（失败的那些份不差明细，重抽纯属浪费机时）。
+ */
+const RECOMPUTE_OK = !!arg('recompute-ok');
+if (RECOMPUTE_OK) {
+  let hit = 0;
+  for (const [k, v] of [...done.entries()]) {
+    if (v && v.ok) {
+      done.delete(k);
+      hit += 1;
+    }
+  }
+  console.log(`· 重抽已成功项：${hit} 份（产物落盘形态变了 ⇒ 已有记录缺给分点明细）`);
+}
 
 const todo = unique.filter((it) => !done.has(it.key));
 const target = LIMIT > 0 ? todo.slice(0, LIMIT) : todo;
@@ -349,6 +371,7 @@ function extractOne(it) {
       ...(picked.layoutKind !== undefined ? { layoutKind: picked.layoutKind } : {}),
       ...(picked.answers !== undefined ? { answers: picked.answers } : {}),
       ...(picked.partTotals !== undefined ? { partTotals: picked.partTotals } : {}),
+      ...(picked.detailParts !== undefined ? { pointsDetail: picked.detailParts } : {}),
       problems: picked.problems || [],
       triedModes: candidates.map((c) => `${c.mode}${c.variant ? `(${c.variant})` : ''}:${c.ok ? 'ok' : 'fail'}`),
       extractedAt: new Date().toISOString(),
@@ -382,6 +405,7 @@ function extractOne(it) {
       matchedParts: matched,
       alternativeParts: alternatives,
       partTotals: summary.map((p) => ({ no: p.no, totalMark: p.totalMark, points: p.pointCount })),
+      detailParts: toPointsDetail(mp.parts),
       problems: mp.problems.slice(0, 10)
     });
     /* 优先级最高的候选已通过对账 ⇒ 后面不用再算 */
@@ -433,6 +457,7 @@ function extractOne(it) {
         parts: mcqEx.parts.length,
         matchedParts: mcqEx.parts.length,
         partTotals: mcqEx.parts.map((p) => ({ no: p.no, totalMark: p.totalMark, points: p.points.length })),
+        detailParts: toPointsDetail(mcqEx.parts),
         problems: mcqChk.problems.slice(0, 10)
       });
       if (mcqOk) return finalize();
@@ -473,6 +498,7 @@ function extractOne(it) {
           totalMark: p.totalMark,
           points: p.points.length
         })),
+        detailParts: toPointsDetail(oldEx.parts),
         problems: oldEx.problems.slice(0, 10)
       });
       if (oldOk) return finalize();
@@ -515,6 +541,7 @@ function extractOne(it) {
         parts: lm.parts.length,
         matchedParts: lm.parts.length - noPoints,
         partTotals: lm.parts.map((p) => ({ no: p.no, totalMark: p.totalMark, points: p.points.length })),
+        detailParts: toPointsDetail(lm.parts),
         problems: lm.problems.slice(0, 10)
       });
       /* 优先级最高的候选已通过对账 ⇒ 后面不用再算 */

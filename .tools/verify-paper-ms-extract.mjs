@@ -53,6 +53,10 @@ const { resolveMsFile } = await import(
 const { selectExtraction, candidateReason } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-extract-select.mjs')).href
 );
+/* 2026-12-18：给分点**明细**的落盘形态（站内逐点自评要用） */
+const { toPointsDetail, pickMarkBranch, pointTextOf, MAX_POINT_TEXT } = await import(
+  pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-points-detail.mjs')).href
+);
 const {
   detectOldLayout,
   extractOldStyleMarkPoints,
@@ -1399,6 +1403,70 @@ if (!fs.existsSync(OUT)) {
     );
   }
 }
+
+/* ── A58–A62：给分点**明细**的落盘形态（2026-12-18 接线用） ────────────────
+ * ⚠ 为什么单独一组：接线要靠明细做「逐给分点勾选」；
+ *   明细落错（编号丢 / 分值丢 / 说明被截断没标记 / 多套解法直加）
+ *   ⇒ 站内会给出「看起来能逐点打分、其实分值翻倍或缺码」的分数。
+ */
+console.log('\n--- A58–A62：给分点明细落盘形态 ---');
+
+const detail1 = toPointsDetail([
+  {
+    no: '1(a)',
+    totalMark: 2,
+    points: [
+      { code: 'M1', mark: 1, answer: 'y = 3', guidance: '正确展开' },
+      { code: 'A1', mark: 1, answer: 'x = 2' }
+    ]
+  }
+]);
+check('A58 明细归一：no / totalMark / code / mark / text', detail1.length === 1
+  && detail1[0].no === '1(a)'
+  && detail1[0].totalMark === 2
+  && detail1[0].points.length === 2
+  && detail1[0].points[0].code === 'M1'
+  && detail1[0].points[0].mark === 1
+  && detail1[0].points[0].text.includes('y = 3'),
+  JSON.stringify(detail1));
+
+check('A59 说明文字 = 官方答案要点 + 官方指导', detail1.length === 1
+  && detail1[0].points[0].text.includes('正确展开'),
+  detail1.length ? detail1[0].points[0].text : '(空)');
+
+const detailTextFirst = toPointsDetail([
+  { no: '1', totalMark: 1, points: [{ code: 'B1', mark: 1, text: '直接给的说明', answer: '不该出现' }] }
+]);
+check('A59b 解析器已给 text 时用它（不与 answer 混拼）',
+  detailTextFirst[0].points[0].text === '直接给的说明',
+  detailTextFirst[0].points[0].text);
+
+const longText = 'x'.repeat(MAX_POINT_TEXT + 50);
+const detailLong = toPointsDetail([{ no: '1', totalMark: 1, points: [{ code: 'B1', mark: 1, text: longText }] }]);
+check('A60 超长说明被截断且**显式标记**（不许悄悄截断）',
+  detailLong[0].points[0].text.length < longText.length
+    && detailLong[0].points[0].text.includes('已截断'),
+  `长度 ${detailLong[0].points[0].text.length}`);
+
+const branchPoints = [
+  { code: 'M1', mark: 6, answer: '方法一', branchStart: true },
+  { code: 'M2', mark: 6, answer: '方法一续' },
+  { code: 'M1', mark: 6, answer: '方法二', branchStart: true },
+  { code: 'M2', mark: 6, answer: '方法二续' }
+];
+const picked = pickMarkBranch(branchPoints, 12);
+check('A61 多套解法只留与官方分值对得上的一套（直加会翻倍）',
+  picked.length === 2 && picked[0].answer === '方法一',
+  `留下 ${picked.length} 个：${picked.map((p) => p.answer).join('/')}`);
+
+const detailNoCode = toPointsDetail([
+  { no: '1', totalMark: 1, points: [{ mark: 1, answer: '每行分值版式：没有官方编号' }] }
+]);
+check('A62 没有官方编号的给分点保留（code 留空，不许编编号）',
+  detailNoCode[0].points.length === 1
+    && detailNoCode[0].points[0].code === ''
+    && detailNoCode[0].points[0].mark === 1,
+  JSON.stringify(detailNoCode));
 
 console.log(`\nPASS ${pass} / FAIL ${fail}`);
 if (fail) {

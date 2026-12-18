@@ -371,5 +371,40 @@ export default [
     from: 'const H_KEY = /^key$/i;',
     to: 'const H_KEY = /^(key|answer)$/i;',
     cmd: CMD
+  },
+  {
+    label: '明细：说明文字不再截断 ⇒ A60 必须红（悄悄截断，用户看不出来）',
+    file: '.tools/lib/ms-points-detail.mjs',
+    from: '  if (raw.length <= MAX_POINT_TEXT) return raw;',
+    to: '  return raw;',
+    cmd: CMD
+  },
+  {
+    label: '明细：多套解法不再只留对得上的一套 ⇒ A61 必须红（直加 ⇒ 分值翻倍）',
+    file: '.tools/lib/ms-points-detail.mjs',
+    from: '  const hit = branches.find((b) => sum(b) === total);\n  return hit || list;',
+    to: '  return list;',
+    cmd: CMD
+  },
+  {
+    label: '明细：每小问的官方总分被写成 0 ⇒ A58 必须红（自评上限归零）',
+    file: '.tools/lib/ms-points-detail.mjs',
+    from: '      totalMark: Number.isFinite(totalMark) ? totalMark : 0,',
+    to: '      totalMark: 0,',
+    cmd: CMD
+  },
+  {
+    label: '明细：给分点说明被丢掉 ⇒ A59 必须红（用户看不到官方答案要点）',
+    file: '.tools/lib/ms-points-detail.mjs',
+    from: '          text: pointTextOf(x)',
+    to: "          text: ''",
+    cmd: CMD
+  },
+  {
+    label: '明细：说明文字不再合并「官方答案要点 + 官方指导」⇒ A59 必须红（指导语丢失）',
+    file: '.tools/lib/ms-points-detail.mjs',
+    from: "      : [point.answer, point.guidance]\n          .filter((s) => typeof s === 'string' && s.trim())\n          .join(' ')\n          .trim();",
+    to: "      : '';",
+    cmd: CMD
   }
 ];
