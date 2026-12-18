@@ -302,7 +302,7 @@ ok('G2 接线的卷数 > 0（接线没断）', realPapers.length > 0, `实际 ${
 
 /* ⚠ 接线产物是**精简**的：审计字段不许混进来（混进来 = 完整产物进 bundle = 首屏背十几 MB） */
 const ALLOWED_WIRE_FIELDS = new Set([
-  'key', 'msKey', 'declaredTotal', 'partTotals', 'pointsDetail', 'qpUrl', 'msUrl'
+  'key', 'declaredTotal', 'partTotals', 'pointsDetail', 'qpUrl', 'msUrl'
 ]);
 let strayField = 0;
 let strayExample = '';

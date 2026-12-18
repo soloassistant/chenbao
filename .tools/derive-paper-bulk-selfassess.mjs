@@ -89,7 +89,6 @@ for (const rec of products.papers || []) {
   const detail = Array.isArray(rec.pointsDetail) ? rec.pointsDetail : [];
   papers.push({
     key: qpKey,
-    msKey: rec.key,
     declaredTotal: Number(rec.declaredTotal) || 0,
     partTotals: (rec.partTotals || []).map((t) => ({
       no: String(t.no),
@@ -98,11 +97,16 @@ for (const rec of products.papers || []) {
     pointsDetail: detail.map((d) => ({
       no: String(d.no),
       totalMark: Number(d.totalMark) || 0,
-      points: (d.points || []).map((x) => ({
-        code: String(x.code || ''),
-        mark: Number(x.mark) || 0,
-        text: clip(x.text)
-      }))
+      points: (d.points || []).map((x) => {
+        const code = String(x.code || '');
+        /* 没有官方编号的给分点（「每行一个分值」型，实测 46642 个）⇒ 不写 `code` 字段
+         * （空串也占 `"code":""` 10 字节 ⇒ 全量 466 KB）；客户端读 `p.code || ''` 同口径。 */
+        return {
+          ...(code ? { code } : {}),
+          mark: Number(x.mark) || 0,
+          text: clip(x.text)
+        };
+      })
     })),
     qpUrl: String(qp.url || ''),
     msUrl: String((ms && ms.url) || rec.source?.url || '')

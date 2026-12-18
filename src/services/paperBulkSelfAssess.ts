@@ -53,7 +53,8 @@ import type {
  * ------------------------------------------------------------------ */
 
 interface WirePoint {
-  code: string;
+  /** 官方给分点编号（M1/A1/B2…）；「每行一个分值」型官方没有编号 ⇒ 字段缺省 */
+  code?: string;
   mark: number;
   text?: string;
 }
@@ -66,7 +67,6 @@ interface WirePart {
 
 interface WireRecord {
   key: string;
-  msKey?: string;
   declaredTotal?: number;
   /** 每小问的官方总分 */
   partTotals?: { no: string; totalMark: number }[];
@@ -196,7 +196,7 @@ export function bulkUnitOf(record: WireRecord, no: string, totalMark: number): S
       : '本站自动抽取还没拿到这一小问的**逐点分值** ⇒ 只能整题给分（官方 ms 是逐点给分的）。',
     pointGroups: [{ id: 'g0', cap: mark }],
     points: points.map((p) => ({
-      code: p.code,
+      code: p.code || '',
       mark: p.mark,
       text: String(p.text || ''),
       group: 'g0'
