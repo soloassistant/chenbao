@@ -1574,6 +1574,45 @@ check('A62 没有官方编号的给分点保留（code 留空，不许编编号�
     }));
 }
 
+/* ── A65：line-marks 的 `codesAsMarks` 变体（0580 现代卷的 Marks 列混用裸数字 + 给分码）── */
+{
+  const ls = [
+    line({ text: 'Question Answer Marks Guidance', words: [
+      { text: 'Question', x0: 69, x1: 116 },
+      { text: 'Answer', x0: 255, x1: 295 },
+      { text: 'Marks', x0: 435, x1: 467 },
+      { text: 'Guidance', x0: 602, x1: 652 }
+    ] }),
+    line({ text: '1 Positive 1', words: [
+      { text: '1', x0: 83, x1: 90 },
+      { text: 'Positive', x0: 128, x1: 190 },
+      { text: '1', x0: 462, x1: 468 }
+    ] }),
+    line({ text: '2 2q + p M1', words: [
+      { text: '2', x0: 83, x1: 90 },
+      { text: '2q', x0: 128, x1: 150 },
+      { text: '+', x0: 152, x1: 158 },
+      { text: 'p', x0: 160, x1: 170 },
+      { text: 'M1', x0: 455, x1: 475 }
+    ] }),
+    line({ text: '3 12 B2 A1FT', words: [
+      { text: '3', x0: 83, x1: 90 },
+      { text: '12', x0: 128, x1: 150 },
+      { text: 'B2', x0: 438, x1: 454 },
+      { text: 'A1FT', x0: 456, x1: 478 }
+    ] })
+  ];
+  const off = extractLineMarkPoints(ls);
+  const on = extractLineMarkPoints(ls, { codesAsMarks: true });
+  const sumOf = (r) => r.parts.reduce((a, p) => a + Number(p.totalMark || 0), 0);
+  check('A65 line-marks 的 codesAsMarks 变体：Marks 列混用给分码也当分值（默认关，开后才读）',
+    sumOf(off) === 1 &&
+      off.parts.filter((p) => !p.points.length).length === 2 &&
+      sumOf(on) === 5 &&
+      on.parts.map((p) => p.totalMark).join(',') === '1,1,3',
+    JSON.stringify({ off: sumOf(off), on: sumOf(on), totals: on.parts.map((p) => p.totalMark) }));
+}
+
 console.log(`\nPASS ${pass} / FAIL ${fail}`);
 if (fail) {
   for (const f of failures) console.log(`  ✗ ${f}`);

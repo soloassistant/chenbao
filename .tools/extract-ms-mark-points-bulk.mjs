@@ -625,6 +625,38 @@ async function extractOne(it) {
     }
   }
 
+  /* ── 版式 C2：line-marks 的**给分码也当分值**变体（0580 现代卷混列）──
+   * 0580 的 Marks 列（表头 `Question Answer Marks Partial Marks`）是**裸数字 + 给分码**混用
+   * （`1` / `M1` / `A1` / `B1`…）⇒ 上面的 line-marks 只认裸数字 ⇒ 给分码行全丢 ⇒ 该小问没分值。
+   * 缓存实测可救回 230 份（0580 187 / 9702 43 / 0625 40…）。 */
+  for (const gap of [6, 12]) {
+    const lm = extractLineMarkPoints(lines, { marksLeftGap: gap, dropShellParts: false, codesAsMarks: true });
+    if (!lm.parts.length) continue;
+    const hasQuestionTotals = Array.isArray(lm.questionTotals) && lm.questionTotals.length > 0;
+    const chk = hasQuestionTotals
+      ? checkQuestionTotals(lm.parts, lm.questionTotals, declared)
+      : checkPaperTotal(lm.parts, declared);
+    const noPoints = lm.parts.filter((p) => !p.points.length).length;
+    const ok = chk.ok && noPoints === 0;
+    candidates.push({
+      mode: 'line-marks',
+      variant: `marksLeftGap=${gap},codesAsMarks`,
+      ok,
+      reason: ok ? '' : chk.ok ? 'part-without-marks' : 'paper-total-mismatch',
+      detail: ok
+        ? ''
+        : `${chk.problems.join('；')}${noPoints ? `；${noPoints} 个小问没读到分值` : ''}`,
+      declared,
+      sum: chk.sum,
+      parts: lm.parts.length,
+      matchedParts: lm.parts.length - noPoints,
+      partTotals: lm.parts.map((p) => ({ no: p.no, totalMark: p.totalMark, points: p.points.length })),
+      detailParts: toPointsDetail(lm.parts),
+      problems: lm.problems.slice(0, 10)
+    });
+    if (ok) return finalize();
+  }
+
   /* ── 择优：第一个通过对账的候选胜出；全不过 ⇒ 取最接近的并如实登记 ── */
   return finalize();
 }

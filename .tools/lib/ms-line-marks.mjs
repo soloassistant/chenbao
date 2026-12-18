@@ -46,6 +46,12 @@ const PART_NO = /^(\d{1,2})((?:\([a-z]+\))*)$/i;
 /** Marks 列里的裸数字（分值或官方总分）。 */
 const BARE_NUM = /^\d{1,2}$/;
 /**
+ * 给分码（`M1` / `A1` / `B1` …，含 `*M1` / `A1f` / `B1FT` 变体）。
+ * ⚠ 0580 等现代卷的 Marks 列是**混用**的：有的行是裸数字，有的行是给分码
+ *   （表头 `Question Answer Marks Partial Marks`）⇒ 只认裸数字会把给分码行全丢掉。
+ */
+const CODE_MARK = /^\*?\(?([A-Z]{1,2})(\d)(?:,\d+,\d+)?\)?([Ff](?:[Tt])?)?$/;
+/**
  * `Total: N` 行 = **该大题的官方总分**（不是给分点）。
  *
  * 实测（9702/33 m17，2026-12-16）：卷里两道大题各自有一行 `Total: 20`，
@@ -187,7 +193,16 @@ export function extractLineMarkPoints(lines, opts = {}) {
       }
     }
 
-    const bare = mWords.filter((w) => BARE_NUM.test(w.text.trim())).map((w) => Number(w.text.trim()));
+    const bareNum = mWords.filter((w) => BARE_NUM.test(w.text.trim())).map((w) => Number(w.text.trim()));
+    /* ⚠ `codesAsMarks: true` 是**候选变体**（默认关）：给分码的数字当分值。
+     *   0580 现代卷（`Question Answer Marks Partial Marks`）的 Marks 列是裸数字 + 给分码混用。 */
+    const codeNums = opts.codesAsMarks
+      ? mWords
+          .map((w) => CODE_MARK.exec(String(w.text || '').trim()))
+          .filter(Boolean)
+          .map((m) => Number(m[2]))
+      : [];
+    const bare = bareNum.concat(codeNums);
     if (!bare.length) continue;
     if (!current) {
       problems.push('有分值但找不到所属小问（版式切列可能失效）');

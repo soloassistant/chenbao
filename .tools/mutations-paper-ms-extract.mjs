@@ -427,5 +427,12 @@ export default [
     from: "  const m = /^(\\d{1,2})/.exec(String(no || ''));\n  return m ? Number(m[1]) : null;",
     to: '  return null;',
     cmd: CMD
+  },
+  {
+    label: 'line-marks 的 codesAsMarks 变体失效（给分码永远不算分值）⇒ A65 必须红（0580 混列 230 份丢）',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: '    const codeNums = opts.codesAsMarks',
+    to: '    const codeNums = false',
+    cmd: CMD
   }
 ];
