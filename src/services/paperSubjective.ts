@@ -44,6 +44,10 @@ import {
   multiSelfAssessKeyFromSourceUrl
 } from '@/services/paperMultiSelfAssess';
 import {
+  getBulkSelfAssessPaper,
+  listBulkSelfAssessPapers
+} from '@/services/paperBulkSelfAssess';
+import {
   buildSelfAssessItems,
   gradeSelfAssess,
   planSelfAssess,
@@ -178,14 +182,31 @@ export function getSubjectivePaper(key: string | null | undefined): SubjectivePa
   const hit = list.find((p) => p && p.key === k);
   if (hit) return hit;
   /* 多体系卷（AP / Edexcel / AQA…）：评分标准是**自动解析**出来的（见 paperMultiSelfAssess） */
-  return getMultiSelfAssessPaper(k);
+  const multi = getMultiSelfAssessPaper(k);
+  if (multi) return multi;
+  /* 批量自托管的 CAIE 卷（2026-12-18 接线）：ms 给分点是**自动批量抽取**出来的
+   * ⇒ 官方总分对账通过 + 站内有题面副本的卷都在链路里（见 paperBulkSelfAssess）。 */
+  return getBulkSelfAssessPaper(k);
 }
 
-/** 全部已做自评链路的卷（真题库入口用）。 */
+/**
+ * 全部已做自评链路的卷（真题库入口用）。
+ *
+ * ⚠ 三路来源**按 key 去重**（同一卷可能既有人工转写、又有批量抽取的版本）：
+ * 人工转写（`paperSubjectivePapers.json`）优先 ⇒ 多体系 ⇒ 批量抽取。
+ */
 export function listSubjectivePapers(): SubjectivePaper[] {
   const list = Array.isArray(STORE.papers) ? STORE.papers : [];
   const caie = list.filter((p) => p && typeof p.key === 'string');
-  return [...caie, ...listMultiSelfAssessPapers()];
+  const seen = new Set<string>();
+  const out: SubjectivePaper[] = [];
+  for (const p of [...caie, ...listMultiSelfAssessPapers(), ...listBulkSelfAssessPapers()]) {
+    const key = String(p?.key || '');
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(p);
+  }
+  return out;
 }
 
 /** 某份卷是否在自评链路里（真题库入口据此显示按钮）。 */
