@@ -336,5 +336,40 @@ export default [
     from: '    marksRight: mx + 34,',
     to: '    marksRight: mx + 6,',
     cmd: CMD
+  },
+  {
+    label: '答案键表只认第一组列（并排两列只读一半 ⇒ 题数少一半）⇒ A53 必须红',
+    file: '.tools/lib/ms-mcq-key.mjs',
+    from: '    if (best !== null) columns.push({ questionX: qx, keyX: best });',
+    to: '    if (best !== null && columns.length === 0) columns.push({ questionX: qx, keyX: best });',
+    cmd: CMD
+  },
+  {
+    label: '答案键表的答案字母不归一（大写变小写）⇒ A54 必须红',
+    file: '.tools/lib/ms-mcq-key.mjs',
+    from: "      const letter = String(keyWord.text || '').trim().toUpperCase();",
+    to: "      const letter = String(keyWord.text || '').trim().toLowerCase();",
+    cmd: CMD
+  },
+  {
+    label: '答案键表不再核对题数与封面总分 ⇒ A55 必须红（没对账也放行）',
+    file: '.tools/lib/ms-mcq-key.mjs',
+    from: '  } else if (count !== declared) {',
+    to: '  } else if (false) {',
+    cmd: CMD
+  },
+  {
+    label: '答案键表缺题号不再报出 ⇒ A56 必须红（表没读全也静默通过）',
+    file: '.tools/lib/ms-mcq-key.mjs',
+    from: '    if (!seen.has(i)) {',
+    to: '    if (false) {',
+    cmd: CMD
+  },
+  {
+    label: '「key」表头放宽成「key 或 answer」⇒ A57 必须红（现代四列表被误当成答案键表）',
+    file: '.tools/lib/ms-mcq-key.mjs',
+    from: 'const H_KEY = /^key$/i;',
+    to: 'const H_KEY = /^(key|answer)$/i;',
+    cmd: CMD
   }
 ];

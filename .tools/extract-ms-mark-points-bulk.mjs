@@ -123,6 +123,9 @@ const {
   checkOldPaperTotal,
   declaredTotalOf: declaredTotalOfOldStyle
 } = await import(pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-old-style.mjs')).href);
+const { detectMcqKeyLayout, extractMcqKeyAnswers, checkMcqKeyTotal } = await import(
+  pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-mcq-key.mjs')).href
+);
 
 /* ── 锁 ─────────────────────────────────────────────────────────────── */
 
@@ -404,6 +407,36 @@ function extractOne(it) {
       problems: at.rejected.slice(0, 10).map((r) => `${r.reason}：${String(r.line).slice(0, 60)}`)
     });
     if (ok) return finalize();
+  }
+
+  /* ── 版式 B2：客观题**答案键表**（`Question Number | Key`，每题 1 分） ──
+   * ⚠ 2026-12-18 实测：0610/0620/0625/9700/9701/9702 的**客观题卷** ms 只有一张答案键表，
+   *   **没有 Marks 列**（每题固定 1 分）⇒ 前三个版式都读不到任何给分点
+   *   ⇒ 这族卷全部落在 `no-points-in-source`（实测 98 份已对账通过）。
+   *   判据：题号连续覆盖 1..N 且 **N == 封面总分**（每题 1 分 ⇒ 官方对账）。
+   *   判定走共享纯函数 `.tools/lib/ms-mcq-key.mjs`（AGENTS.md 规则 18）。 */
+  const mcqLayout = detectMcqKeyLayout(lines);
+  if (mcqLayout) {
+    const mcqEx = extractMcqKeyAnswers(lines, mcqLayout);
+    if (mcqEx.parts.length) {
+      const mcqChk = checkMcqKeyTotal(mcqEx, declared);
+      const mcqOk = mcqChk.ok;
+      candidates.push({
+        mode: 'mcq-key',
+        ok: mcqOk,
+        reason: mcqOk ? '' : 'paper-total-mismatch',
+        detail: mcqOk
+          ? ''
+          : `答案键表题数 ${mcqEx.count} ≠ 封面总分 ${declared ?? '未能核实'}（每题 1 分）`,
+        declared,
+        sum: mcqEx.count,
+        parts: mcqEx.parts.length,
+        matchedParts: mcqEx.parts.length,
+        partTotals: mcqEx.parts.map((p) => ({ no: p.no, totalMark: p.totalMark, points: p.points.length })),
+        problems: mcqChk.problems.slice(0, 10)
+      });
+      if (mcqOk) return finalize();
+    }
   }
 
   /* ── 版式 D：老版式（2015–2017：可能**没有列头**、列头变体、方括号或给分码记法） ──

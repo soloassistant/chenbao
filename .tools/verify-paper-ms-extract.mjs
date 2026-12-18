@@ -44,6 +44,9 @@ const { extractLineMarkPoints, checkPaperTotal, checkQuestionTotals, totalGranul
 const { extractMarkPoints, summarizeParts, alternativesMatchTotal, parseMarksColumn, isAlternativeHeading } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-mark-points.mjs')).href
 );
+const { detectMcqKeyLayout, extractMcqKeyAnswers, checkMcqKeyTotal } = await import(
+  pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-mcq-key.mjs')).href
+);
 const { resolveMsFile } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-file-roots.mjs')).href
 );
@@ -1201,6 +1204,111 @@ function lineMarkFixture() {
         chk: checkPaperTotal(drop.parts, 2).ok
       })
     );
+  }
+
+  /* ── A53–A57：客观题**答案键表**版式（`Question Number | Key`，每题 1 分） ──
+   * ⚠ 2026-12-18 实测：0610/0620/0625/9700/9701/9702 的客观题卷 ms 只有一张答案键表，
+   *   **没有 Marks 列** ⇒ 前三个版式都读不到任何给分点 ⇒ 整族落在 `no-points-in-source`。
+   *   判据：题号连续覆盖 1..N 且 **N == 封面总分**（每题 1 分 ⇒ 官方对账）。
+   *   判定走共享纯函数 `.tools/lib/ms-mcq-key.mjs`（AGENTS.md 规则 18）。 */
+  {
+    /* 夹具：表头**占三行**（Question / Key / Number），数据行是「题号 + 答案字母」，
+     * 两组列并排（左 1~2，右 21~22）—— 与实测 0610/12 m15 版式同形。 */
+    const mcqLines = [
+      line({ text: 'Question Question', words: [
+        { text: 'Question', x0: 148.1, x1: 192.1 },
+        { text: 'Question', x0: 346.5, x1: 390.5 }
+      ] }),
+      line({ text: 'Key Key', words: [
+        { text: 'Key', x0: 231.5, x1: 250.4 },
+        { text: 'Key', x0: 429.9, x1: 448.9 }
+      ] }),
+      line({ text: 'Number Number', words: [
+        { text: 'Number', x0: 150.5, x1: 189.6 },
+        { text: 'Number', x0: 348.9, x1: 388.1 }
+      ] }),
+      line({ text: '1 B 21 A', words: [
+        { text: '1', x0: 167.0, x1: 173.1 },
+        { text: 'B', x0: 237.0, x1: 244.9 },
+        { text: '21', x0: 362.4, x1: 374.6 },
+        { text: 'A', x0: 435.4, x1: 443.3 }
+      ] }),
+      line({ text: '2 C 22 D', words: [
+        { text: '2', x0: 167.0, x1: 173.1 },
+        { text: 'C', x0: 237.0, x1: 244.9 },
+        { text: '22', x0: 362.4, x1: 374.6 },
+        { text: 'D', x0: 435.4, x1: 443.3 }
+      ] })
+    ];
+    const layout = detectMcqKeyLayout(mcqLines);
+    const ex = layout ? extractMcqKeyAnswers(mcqLines, layout) : { parts: [], count: 0, problems: ['没检出'] };
+
+    /* A53：表头跨三行 + 两组列 ⇒ 都要认出来（漏一组 ⇒ 题数少一半 ⇒ 对不上） */
+    check(
+      'A53 答案键表：表头跨三行、两组列都能认出来',
+      !!layout && layout.columns.length === 2,
+      JSON.stringify({ columns: layout ? layout.columns.length : 0 })
+    );
+
+    /* A54：题号与答案配对正确（每题 1 分） */
+    check(
+      'A54 答案键表：题号 ↔ 答案字母配对正确（每题 1 分）',
+      ex.parts.length === 4 &&
+        ex.parts.map((p) => `${p.no}:${p.points[0].answer}`).join(',') === '1:B,2:C,21:A,22:D' &&
+        ex.parts.every((p) => p.totalMark === 1 && p.points[0].mark === 1),
+      JSON.stringify(ex.parts.map((p) => `${p.no}:${p.points[0] ? p.points[0].answer : '?'}`))
+    );
+
+    /* A55：卷级对账 —— 题数 == 封面总分（每题 1 分）才算通过。
+     * ⚠ 用**连续题号**的夹具（真实卷是 1..N 连续；上面那组是并排两列 ⇒ 1,2,21,22 不连续）。 */
+    const contHeader = [
+      line({ text: 'Question', words: [{ text: 'Question', x0: 148.1, x1: 192.1 }] }),
+      line({ text: 'Key', words: [{ text: 'Key', x0: 231.5, x1: 250.4 }] }),
+      line({ text: 'Number', words: [{ text: 'Number', x0: 150.5, x1: 189.6 }] })
+    ];
+    const contRows = [1, 2, 3, 4].map((n, i) =>
+      line({ text: `${n} ${'ABCD'[i]}`, words: [
+        { text: String(n), x0: 167.0, x1: 173.1 },
+        { text: 'ABCD'[i], x0: 237.0, x1: 244.9 }
+      ] })
+    );
+    const contLayout = detectMcqKeyLayout([...contHeader, ...contRows]);
+    const contEx = contLayout ? extractMcqKeyAnswers([...contHeader, ...contRows], contLayout) : { parts: [], count: 0 };
+    const chk55 = checkMcqKeyTotal(contEx, 4);
+    const chk55bad = checkMcqKeyTotal(contEx, 5);
+    check(
+      'A55 答案键表对账：题数 == 封面总分才算通过（对不上 ⇒ 如实判负）',
+      contEx.parts.length === 4 && chk55.ok === true && chk55bad.ok === false && chk55bad.problems.some((x) => /≠ 封面总分/.test(x)),
+      JSON.stringify({ count: contEx.count, ok: chk55.ok, bad: chk55bad.problems })
+    );
+
+    /* A56：缺题号必须被报出来（表没读全 ⇒ 不许静默通过） */
+    const gapLines = [...contHeader, contRows[1], contRows[2], contRows[3]];
+    const layoutGap = detectMcqKeyLayout(gapLines);
+    const exGap = layoutGap ? extractMcqKeyAnswers(gapLines, layoutGap) : { parts: [], count: 0 };
+    const chkGap = checkMcqKeyTotal(exGap, 4);
+    check(
+      'A56 答案键表缺题号 ⇒ 必须报出来（不许静默通过）',
+      exGap.parts.length === 3 && chkGap.ok === false && chkGap.problems.some((x) => /缺题号/.test(x)),
+      JSON.stringify({ count: exGap.count, problems: chkGap.problems })
+    );
+
+    /* A57：没有 `key` 表头的卷（现代四列表）不许被误当成答案键表 */
+    const notMcq = detectMcqKeyLayout([
+      line({ text: 'Question Answer Marks Guidance', words: [
+        { text: 'Question', x0: 60, x1: 110 },
+        { text: 'Answer', x0: 130, x1: 175 },
+        { text: 'Marks', x0: 200, x1: 240 },
+        { text: 'Guidance', x0: 260, x1: 320 }
+      ] }),
+      line({ text: '1(a) 42 1 A', words: [
+        { text: '1(a)', x0: 60, x1: 95 },
+        { text: '42', x0: 130, x1: 150 },
+        { text: '1', x0: 200, x1: 206 },
+        { text: 'A', x0: 260, x1: 266 }
+      ] })
+    ]);
+    check('A57 没有 key 表头的卷不许被误当成答案键表', notMcq === null, JSON.stringify(notMcq));
   }
 
   /* ── B 组：真实产物 ──────────────────────────────────────────────── */
