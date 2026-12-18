@@ -1,9 +1,9 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-17T13:46:20.409Z",
+  "generatedAt": "2026-12-18T10:17:21.940Z",
   "note": "批量 ms 抽取的**缺口台账**：抽不出给分点 / 官方总分对不上的份数，逐条写明原因。「未能核实」与「确定做不到」分开：版式不认识记 no-points-in-source（待取证），总分对不上记 paper-total-mismatch / part-total-mismatch（口径待确认）。",
   "counts": {
-    "gaps": 1542
+    "gaps": 1444
   },
   "gaps": [
     {
@@ -1254,7 +1254,7 @@
     {
       "key": "0580_m16_ms_12",
       "reason": "pdf-parse-failed",
-      "detail": "Command failed: C:\\Users\\geral\\AppData\\Local\\Programs\\Python\\Python315\\python.exe D:\\Agent\\_wt\\paper-selfhost-20261214\\.tools\\lib\\pdf_layout.py D:\\Agent\\papers-bulk-staging\\papers\\0580_m16_ms_12\\ms.pd",
+      "detail": "Command failed: python D:\\Agent\\_wt\\paper-selfhost-20261214\\.tools\\lib\\pdf_layout.py D:\\Agent\\papers-bulk-staging\\papers\\0580_m16_ms_12\\ms.pdf C:\\Users\\geral\\AppData\\Local\\Temp\\pdf-layout-303844702367",
       "declaredTotal": null,
       "sumPartTotals": null,
       "parts": null,
@@ -7526,27 +7526,6 @@
       "until": "2026-12-21"
     },
     {
-      "key": "0610_m15_ms_12",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0610_m15_ms_12.pdf",
-        "path": "papers/0610_m15_ms_12/ms.pdf",
-        "sha256": "900876da265cc3dbb8968c7f09499a0410a0c340edbca04c1c0dc385e46f443e",
-        "bytes": 106069,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
       "key": "0610_m15_ms_22",
       "reason": "no-points-in-source",
       "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
@@ -7630,48 +7609,6 @@
         "path": "papers/0610_m15_ms_62/ms.pdf",
         "sha256": "d22223a527638d9b0b31e750a617f70fa3aa29b30f2b3c7de50ce1d714272ecd",
         "bytes": 136880,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0610_m16_ms_12",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0610_m16_ms_12.pdf",
-        "path": "papers/0610_m16_ms_12/ms.pdf",
-        "sha256": "701fb519bb81eec3c7b9b951571e4b9c6f972e95183c060350998c93ee4aa565",
-        "bytes": 88388,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0610_m16_ms_22",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0610_m16_ms_22.pdf",
-        "path": "papers/0610_m16_ms_22/ms.pdf",
-        "sha256": "998e8172ad9753620de8e489ce8d5045994e623bb7c5203462bb9b057b52b895",
-        "bytes": 88778,
         "host": "pastpapers.papacambridge.com",
         "registry": "paperBuiltinBulk（索引外链批量自托管）"
       },
@@ -7817,69 +7754,6 @@
         "path": "papers/0610_m25_ms_32/ms.pdf",
         "sha256": "850a6a64d8e1abc5d92b2d5d3c60b0e1ede9e0838ad77c3882f1d4671e848d10",
         "bytes": 349426,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0610_s15_ms_11",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0610_s15_ms_11.pdf",
-        "path": "papers/0610_s15_ms_11/ms.pdf",
-        "sha256": "d444735d3c81f4fb38ea3cd2499ec6962954457fa7cdfd3cfb010258b9df43ba",
-        "bytes": 88884,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0610_s15_ms_12",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0610_s15_ms_12.pdf",
-        "path": "papers/0610_s15_ms_12/ms.pdf",
-        "sha256": "a8eb0aa3660003fb854ffd3a57523ec8233427f84b312863ab39b08d4bfd0301",
-        "bytes": 89059,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0610_s15_ms_13",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0610_s15_ms_13.pdf",
-        "path": "papers/0610_s15_ms_13/ms.pdf",
-        "sha256": "905d1b75c7c6ccd0ecdfbf605f9d8c1eb695538187392140b5119261c6963c8a",
-        "bytes": 89310,
         "host": "pastpapers.papacambridge.com",
         "registry": "paperBuiltinBulk（索引外链批量自托管）"
       },
@@ -8140,132 +8014,6 @@
         "path": "papers/0610_s15_ms_63/ms.pdf",
         "sha256": "e3ffd03fa829b8ced3a4ff99323a2ac650ba7c5fde54970e97e91085b4293260",
         "bytes": 128554,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0610_s16_ms_11",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0610_s16_ms_11.pdf",
-        "path": "papers/0610_s16_ms_11/ms.pdf",
-        "sha256": "c14132f5d7128c2b46a4cc16f1e294ed484266420635a6f6fb2109c1b6ec4a38",
-        "bytes": 105982,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0610_s16_ms_12",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0610_s16_ms_12.pdf",
-        "path": "papers/0610_s16_ms_12/ms.pdf",
-        "sha256": "943de69872394a6e89d3a86fa60b0e64e6ec98c1517d7c65492517c955408929",
-        "bytes": 105980,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0610_s16_ms_13",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0610_s16_ms_13.pdf",
-        "path": "papers/0610_s16_ms_13/ms.pdf",
-        "sha256": "ab9607629952fbe6c808b3d0c26b1415480ee534b28e1f16054dd3394c393ed5",
-        "bytes": 106329,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0610_s16_ms_21",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0610_s16_ms_21.pdf",
-        "path": "papers/0610_s16_ms_21/ms.pdf",
-        "sha256": "596436ddc60f9cdc348e09eca19b3bf3ab6b9778d1aa527263d90b0add117bee",
-        "bytes": 105981,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0610_s16_ms_22",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0610_s16_ms_22.pdf",
-        "path": "papers/0610_s16_ms_22/ms.pdf",
-        "sha256": "8219b5a19db879dbdd8c7549673498ee1863ea220665f05c6ac7fb5618c47266",
-        "bytes": 105988,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0610_s16_ms_23",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0610_s16_ms_23.pdf",
-        "path": "papers/0610_s16_ms_23/ms.pdf",
-        "sha256": "397656403beeb209888102300983aba343a64dde4d820e1e067b130f7d3e2472",
-        "bytes": 106369,
         "host": "pastpapers.papacambridge.com",
         "registry": "paperBuiltinBulk（索引外链批量自托管）"
       },
@@ -8578,69 +8326,6 @@
       "until": "2026-12-21"
     },
     {
-      "key": "0610_w15_ms_11",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0610_w15_ms_11.pdf",
-        "path": "papers/0610_w15_ms_11/ms.pdf",
-        "sha256": "366107f2371365dc5043a7d71c69c2640c3c39724759565ddb2a1e0c30853ca9",
-        "bytes": 89167,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0610_w15_ms_12",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0610_w15_ms_12.pdf",
-        "path": "papers/0610_w15_ms_12/ms.pdf",
-        "sha256": "21fe0667dc5db8e79555ad93a8195567fa8d8455ca2ebb13c5b0f8900f070e37",
-        "bytes": 89325,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0610_w15_ms_13",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0610_w15_ms_13.pdf",
-        "path": "papers/0610_w15_ms_13/ms.pdf",
-        "sha256": "e4d1ea15431926a01cbee06cf329028052badc7e4b3add3a76822b7b54ff1a15",
-        "bytes": 89595,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
       "key": "0610_w15_ms_21",
       "reason": "paper-total-mismatch",
       "detail": "各小问总分之和 0 ≠ 封面总分 80；10 个小问没读到分值",
@@ -8882,132 +8567,6 @@
         "path": "papers/0610_w15_ms_63/ms.pdf",
         "sha256": "d1986429268a8ae16fc6d0c6cee947e1e5061b7df8ba0f8176a4305447431f23",
         "bytes": 132315,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0610_w16_ms_11",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0610_w16_ms_11.pdf",
-        "path": "papers/0610_w16_ms_11/ms.pdf",
-        "sha256": "4f74565e186f673edcd48555d8e7306bb1e871b2b1a15473d814eecf1c3bc8f6",
-        "bytes": 130686,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0610_w16_ms_12",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0610_w16_ms_12.pdf",
-        "path": "papers/0610_w16_ms_12/ms.pdf",
-        "sha256": "a43c7e6ea9f4a5b2c7f73f36136e00431f126c6564e1e6756edec36d3c0de1c8",
-        "bytes": 130689,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0610_w16_ms_13",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0610_w16_ms_13.pdf",
-        "path": "papers/0610_w16_ms_13/ms.pdf",
-        "sha256": "6aa0e8c0a2279e267fd9c429233e0681b40000c7bd09e28c9ca5bd1e19d559c5",
-        "bytes": 130954,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0610_w16_ms_21",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0610_w16_ms_21.pdf",
-        "path": "papers/0610_w16_ms_21/ms.pdf",
-        "sha256": "a2cc9b772c879ac09ffbc2a33a7abe677c667dc68066e6675823eb51dfdcd77b",
-        "bytes": 130693,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0610_w16_ms_22",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0610_w16_ms_22.pdf",
-        "path": "papers/0610_w16_ms_22/ms.pdf",
-        "sha256": "055e10fec26721ab5bc6b4aa14b179db3af72281d54fe049993f30f676ea2d37",
-        "bytes": 130701,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0610_w16_ms_23",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0610_w16_ms_23.pdf",
-        "path": "papers/0610_w16_ms_23/ms.pdf",
-        "sha256": "fa9596150bd2d76c560e890672ef48396dc7fb26d9a7093e9217efa2c843a543",
-        "bytes": 130959,
         "host": "pastpapers.papacambridge.com",
         "registry": "paperBuiltinBulk（索引外链批量自托管）"
       },
@@ -9451,27 +9010,6 @@
       "until": "2026-12-21"
     },
     {
-      "key": "0620_m15_ms_12",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0620_m15_ms_12.pdf",
-        "path": "papers/0620_m15_ms_12/ms.pdf",
-        "sha256": "ff7dbc07a8996e2b48bff17910657849a140b98e3836d95c217f88e980fef50f",
-        "bytes": 113357,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
       "key": "0620_m15_ms_22",
       "reason": "no-points-in-source",
       "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
@@ -9550,48 +9088,6 @@
         "path": "papers/0620_m15_ms_62/ms.pdf",
         "sha256": "64be0e0fee7b7708ec3d6bee96f44bf49060bc28ea32918164722ed512823ef0",
         "bytes": 137881,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0620_m16_ms_12",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0620_m16_ms_12.pdf",
-        "path": "papers/0620_m16_ms_12/ms.pdf",
-        "sha256": "a07e5c1b15b93c4057cb7ceb28322653686714a115266d3363b9901ae3dfe01b",
-        "bytes": 87880,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0620_m16_ms_22",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0620_m16_ms_22.pdf",
-        "path": "papers/0620_m16_ms_22/ms.pdf",
-        "sha256": "4525a2054024678282d0bf2035487eef146862e0a9a98c876f8e26a90b3f76be",
-        "bytes": 88211,
         "host": "pastpapers.papacambridge.com",
         "registry": "paperBuiltinBulk（索引外链批量自托管）"
       },
@@ -9680,69 +9176,6 @@
       "until": "2026-12-21"
     },
     {
-      "key": "0620_s15_ms_11",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0620_s15_ms_11.pdf",
-        "path": "papers/0620_s15_ms_11/ms.pdf",
-        "sha256": "a267f58cc2d17e3a26a0ef944f344d109b5f20b1038f6d834ddf7f360f843d87",
-        "bytes": 88585,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0620_s15_ms_12",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0620_s15_ms_12.pdf",
-        "path": "papers/0620_s15_ms_12/ms.pdf",
-        "sha256": "303fc0ed9eb3fb8e2e75bec133e901fd5db2bd2047bf8137e26cd809cfdeb488",
-        "bytes": 88584,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0620_s15_ms_13",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0620_s15_ms_13.pdf",
-        "path": "papers/0620_s15_ms_13/ms.pdf",
-        "sha256": "5482674123efd17caa026e66c40b647143e10112e868f933d0212932ba64347d",
-        "bytes": 88959,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
       "key": "0620_s15_ms_31",
       "reason": "paper-total-mismatch",
       "detail": "各小问总分之和 81 ≠ 封面总分 80",
@@ -9756,132 +9189,6 @@
         "path": "papers/0620_s15_ms_31/ms.pdf",
         "sha256": "c4c345dc874cb0ad088d6ece4c70eb8c1854e6d3454e7452c1154bffa4d07ec5",
         "bytes": 149813,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0620_s16_ms_11",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0620_s16_ms_11.pdf",
-        "path": "papers/0620_s16_ms_11/ms.pdf",
-        "sha256": "ecda35a5c028473ad9b5dc9c6f7b6ccb9364c6251221eb0558c338844bba5e2a",
-        "bytes": 106099,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0620_s16_ms_12",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0620_s16_ms_12.pdf",
-        "path": "papers/0620_s16_ms_12/ms.pdf",
-        "sha256": "f3b99591f2ef7918c169f54375ea1fbe9fc6f994c56994c46de408da056729a3",
-        "bytes": 106075,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0620_s16_ms_13",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0620_s16_ms_13.pdf",
-        "path": "papers/0620_s16_ms_13/ms.pdf",
-        "sha256": "424782c4b5823818df58ce7f41a88027230d4fc3c4acf5bfe76e5b06575db5b7",
-        "bytes": 106496,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0620_s16_ms_21",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0620_s16_ms_21.pdf",
-        "path": "papers/0620_s16_ms_21/ms.pdf",
-        "sha256": "0de2df86c68844551a48e77b5be67a2e5f4bd55575db40984a6e3eb91e9344a9",
-        "bytes": 106091,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0620_s16_ms_22",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0620_s16_ms_22.pdf",
-        "path": "papers/0620_s16_ms_22/ms.pdf",
-        "sha256": "8d6c416c951cc62c19b8b7310d4a78871502daeb3f53a0edfd6e9d4a2789f13b",
-        "bytes": 106097,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0620_s16_ms_23",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0620_s16_ms_23.pdf",
-        "path": "papers/0620_s16_ms_23/ms.pdf",
-        "sha256": "e503d675159839b6235e3685e06fb8cefcb64959ba8fdec22e1da6382b67b81c",
-        "bytes": 106479,
         "host": "pastpapers.papacambridge.com",
         "registry": "paperBuiltinBulk（索引外链批量自托管）"
       },
@@ -10447,69 +9754,6 @@
       "until": "2026-12-21"
     },
     {
-      "key": "0620_w15_ms_11",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0620_w15_ms_11.pdf",
-        "path": "papers/0620_w15_ms_11/ms.pdf",
-        "sha256": "cb1412a2807bc76811cdb45c89a5d2d16f33245ee1ddcb8b72bdde54a1516453",
-        "bytes": 135354,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0620_w15_ms_12",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0620_w15_ms_12.pdf",
-        "path": "papers/0620_w15_ms_12/ms.pdf",
-        "sha256": "8ee61e32c45a4ba4d44d4ade79884b44216745c0519f0084b3d02ceafc4a1863",
-        "bytes": 116215,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0620_w15_ms_13",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0620_w15_ms_13.pdf",
-        "path": "papers/0620_w15_ms_13/ms.pdf",
-        "sha256": "bf212379c73cce8b0403dc4670aa63c4f1c77535a90c9ab2ae62e8dfba5e5935",
-        "bytes": 117544,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
       "key": "0620_w15_ms_63",
       "reason": "paper-total-mismatch",
       "detail": "各小问总分之和 59 ≠ 封面总分 60",
@@ -10523,132 +9767,6 @@
         "path": "papers/0620_w15_ms_63/ms.pdf",
         "sha256": "6cb036e75a573e578cacd85e43b1702666ede312eaf5923ef3e874bb383c9f21",
         "bytes": 224187,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0620_w16_ms_11",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0620_w16_ms_11.pdf",
-        "path": "papers/0620_w16_ms_11/ms.pdf",
-        "sha256": "2a46fd719d207ac4d670edfa4e84c7cf2e15b291f031496859dbd3c5f52dfa36",
-        "bytes": 130767,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0620_w16_ms_12",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0620_w16_ms_12.pdf",
-        "path": "papers/0620_w16_ms_12/ms.pdf",
-        "sha256": "699c73080240770307526aad59cc357e400e827c80a524a29acc77c1f898295a",
-        "bytes": 130763,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0620_w16_ms_13",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0620_w16_ms_13.pdf",
-        "path": "papers/0620_w16_ms_13/ms.pdf",
-        "sha256": "cb2722eb2df7b0890d1265c628ee11f7e16e926fe60e975e120e84e1bf0beb4f",
-        "bytes": 131069,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0620_w16_ms_21",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0620_w16_ms_21.pdf",
-        "path": "papers/0620_w16_ms_21/ms.pdf",
-        "sha256": "2ce6835b4d1f6fb3669853ac0745edad96a4f4418b5e3816d95726f510daa672",
-        "bytes": 130769,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0620_w16_ms_22",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0620_w16_ms_22.pdf",
-        "path": "papers/0620_w16_ms_22/ms.pdf",
-        "sha256": "d970381837da58debe716ebd4a99e7412b2e2846177c069ed1fcff00518c62d1",
-        "bytes": 130771,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0620_w16_ms_23",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0620_w16_ms_23.pdf",
-        "path": "papers/0620_w16_ms_23/ms.pdf",
-        "sha256": "c69d842d526a2657acdd118088e8a14ebee71132ed2237e8d5ea4ae69ac2fe5e",
-        "bytes": 131073,
         "host": "pastpapers.papacambridge.com",
         "registry": "paperBuiltinBulk（索引外链批量自托管）"
       },
@@ -10984,48 +10102,6 @@
         "path": "papers/0620_w25_ms_63/ms.pdf",
         "sha256": "f2afef827dd9acc2456b826b499de56ac6128cc8bec6bf477600120f1191be80",
         "bytes": 306771,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_m16_ms_12",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_m16_ms_12.pdf",
-        "path": "papers/0625_m16_ms_12/ms.pdf",
-        "sha256": "f6f7636c4ad684e66ebcd90ce7527263d2e01cc7b94fc84966389404ba35233e",
-        "bytes": 88405,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_m16_ms_22",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_m16_ms_22.pdf",
-        "path": "papers/0625_m16_ms_22/ms.pdf",
-        "sha256": "4395d8ab1291fc6ee2a98cf1d95e0b9208703f4f5a22aa051fccbbd5a59ba8f8",
-        "bytes": 88741,
         "host": "pastpapers.papacambridge.com",
         "registry": "paperBuiltinBulk（索引外链批量自托管）"
       },
@@ -11588,90 +10664,6 @@
       "until": "2026-12-21"
     },
     {
-      "key": "0625_s15_ms_11",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s15_ms_11.pdf",
-        "path": "papers/0625_s15_ms_11/ms.pdf",
-        "sha256": "298eb96eafdddf722a2aa99f88afce031de74baef953a9690422d8ee02e9723a",
-        "bytes": 88798,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_s15_ms_12",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s15_ms_12.pdf",
-        "path": "papers/0625_s15_ms_12/ms.pdf",
-        "sha256": "c78b8afccc5c1f8cfc6e65adef15521e27cd4b3c42b58ee4d8ab6c1eff79af0d",
-        "bytes": 88795,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_s15_ms_13",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s15_ms_13.pdf",
-        "path": "papers/0625_s15_ms_13/ms.pdf",
-        "sha256": "2fbda67d64dd4b85941de3e7b50288dace0d7c1a318521255c90eb15c0e8145e",
-        "bytes": 89177,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_s15_ms_14",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s15_ms_14.pdf",
-        "path": "papers/0625_s15_ms_14/ms.pdf",
-        "sha256": "af4561abe057bdcce74091f6bb0b51cbf2474300e303ccf03e63008591c27948",
-        "bytes": 88914,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
       "key": "0625_s15_ms_33",
       "reason": "part-without-marks",
       "detail": "；1 个小问没读到给分点",
@@ -11819,145 +10811,15 @@
       "until": "2026-12-21"
     },
     {
-      "key": "0625_s16_ms_11",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s16_ms_11.pdf",
-        "path": "papers/0625_s16_ms_11/ms.pdf",
-        "sha256": "890f190b4407039a0919ed4e264b688bf68e85f18c253420c9aef82105cdc2b1",
-        "bytes": 106266,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_s16_ms_12",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s16_ms_12.pdf",
-        "path": "papers/0625_s16_ms_12/ms.pdf",
-        "sha256": "4e97f04e371870f429b69f593673aab3c89d5202b04f38cb77420c5dbcba4200",
-        "bytes": 106265,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_s16_ms_13",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s16_ms_13.pdf",
-        "path": "papers/0625_s16_ms_13/ms.pdf",
-        "sha256": "4a886a3c47f8cf1c20444c6245298493a8275087fe7549647f90c4175a7ebc0e",
-        "bytes": 106626,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_s16_ms_21",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s16_ms_21.pdf",
-        "path": "papers/0625_s16_ms_21/ms.pdf",
-        "sha256": "6555adc537b77660389c8cb038810ac00e63e2f01031393df3edd4bef0d1c4bb",
-        "bytes": 106275,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_s16_ms_22",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s16_ms_22.pdf",
-        "path": "papers/0625_s16_ms_22/ms.pdf",
-        "sha256": "80b09f57ac0ce598651fac4121edcfe051f094619515f3619bb54a244072a715",
-        "bytes": 106276,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_s16_ms_23",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s16_ms_23.pdf",
-        "path": "papers/0625_s16_ms_23/ms.pdf",
-        "sha256": "e32543a47c530e549d8c67cdc8f39a0233c2002b0147099bd949b65d0fa1def5",
-        "bytes": 106647,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
       "key": "0625_s16_ms_31",
       "reason": "paper-total-mismatch",
-      "detail": "各小问总分之和 0 ≠ 封面总分 80；44 个小问没读到分值",
+      "detail": "答案键表题数 1 ≠ 封面总分 80（每题 1 分）",
       "declaredTotal": 80,
-      "sumPartTotals": 0,
-      "parts": 44,
-      "matchedParts": 0,
+      "sumPartTotals": 1,
+      "parts": 1,
+      "matchedParts": 1,
       "problems": [
-        "第 1(a) 小问：没读到分值",
-        "第 1(b) 小问：没读到分值",
-        "第 1(c) 小问：没读到分值",
-        "第 1(d) 小问：没读到分值",
-        "第 2(a) 小问：没读到分值"
+        "答案键表题数 1 ≠ 封面总分 80（每题 1 分）"
       ],
       "source": {
         "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s16_ms_31.pdf",
@@ -12022,17 +10884,14 @@
     {
       "key": "0625_s16_ms_41",
       "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 164 ≠ 封面总分 80；1 个小问没读到给分点",
+      "detail": "答案键表题数 2 ≠ 封面总分 80（每题 1 分）",
       "declaredTotal": 80,
-      "sumPartTotals": 164,
-      "parts": 11,
-      "matchedParts": 10,
+      "sumPartTotals": 2,
+      "parts": 2,
+      "matchedParts": 2,
       "problems": [
-        "有给分点但认不出所属小问（版式切列可能失效）",
-        "有给分点但认不出所属小问（版式切列可能失效）",
-        "有给分点但认不出所属小问（版式切列可能失效）",
-        "有给分点但认不出所属小问（版式切列可能失效）",
-        "有给分点但认不出所属小问（版式切列可能失效）"
+        "答案键表题数 2 ≠ 封面总分 80（每题 1 分）",
+        "答案键表缺题号 1"
       ],
       "source": {
         "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s16_ms_41.pdf",
@@ -12047,17 +10906,14 @@
     {
       "key": "0625_s16_ms_43",
       "reason": "paper-total-mismatch",
-      "detail": "各小问总分之和 0 ≠ 封面总分 80；42 个小问没读到分值",
+      "detail": "答案键表题数 3 ≠ 封面总分 80（每题 1 分）",
       "declaredTotal": 80,
-      "sumPartTotals": 0,
-      "parts": 42,
-      "matchedParts": 0,
+      "sumPartTotals": 3,
+      "parts": 3,
+      "matchedParts": 3,
       "problems": [
-        "第 1(a) 小问：没读到分值",
-        "第 1(b)(i) 小问：没读到分值",
-        "第 1(b)(ii) 小问：没读到分值",
-        "第 1(c) 小问：没读到分值",
-        "第 2(a) 小问：没读到分值"
+        "答案键表题数 3 ≠ 封面总分 80（每题 1 分）",
+        "答案键表缺题号 1"
       ],
       "source": {
         "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s16_ms_43.pdf",
@@ -13404,17 +12260,14 @@
     {
       "key": "0625_s26_ms_41",
       "reason": "paper-total-mismatch",
-      "detail": "各小问总分之和 0 ≠ 封面总分 80；43 个小问没读到分值",
+      "detail": "答案键表题数 1 ≠ 封面总分 80（每题 1 分）",
       "declaredTotal": 80,
-      "sumPartTotals": 0,
-      "parts": 43,
-      "matchedParts": 0,
+      "sumPartTotals": 1,
+      "parts": 1,
+      "matchedParts": 1,
       "problems": [
-        "第 1(a) 小问：没读到分值",
-        "第 1(b)(i) 小问：没读到分值",
-        "第 1(b)(ii) 小问：没读到分值",
-        "第 1(b)(iii) 小问：没读到分值",
-        "第 1(b)(iv) 小问：没读到分值"
+        "答案键表题数 1 ≠ 封面总分 80（每题 1 分）",
+        "答案键表缺题号 1"
       ],
       "source": {
         "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s26_ms_41.pdf",
@@ -13490,69 +12343,6 @@
         "path": "papers/0625_s26_ms_63/ms.pdf",
         "sha256": "87485abfb91a80a65d87ad23b1cbc59eaf13ba3ad9ae2ece43feb557e0e97b5f",
         "bytes": 970866,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_w15_ms_11",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_w15_ms_11.pdf",
-        "path": "papers/0625_w15_ms_11/ms.pdf",
-        "sha256": "7f7408299ad097872ee89152f67e3381ad42fae7ba472eaa1a5f46096339d1e2",
-        "bytes": 89213,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_w15_ms_12",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_w15_ms_12.pdf",
-        "path": "papers/0625_w15_ms_12/ms.pdf",
-        "sha256": "9470952acb67109af92902056ce19dc995b2ffe98c4f89a82b7fc25453c26150",
-        "bytes": 89211,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_w15_ms_13",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_w15_ms_13.pdf",
-        "path": "papers/0625_w15_ms_13/ms.pdf",
-        "sha256": "db5c9be55cc52d3165a59eff3d74278f92295a32cb97e7d7bd71280d012272e3",
-        "bytes": 89632,
         "host": "pastpapers.papacambridge.com",
         "registry": "paperBuiltinBulk（索引外链批量自托管）"
       },
@@ -13779,132 +12569,6 @@
         "path": "papers/0625_w15_ms_63/ms.pdf",
         "sha256": "caf16a2e8c4ec546b1daf20eaad53b5d5085e0937b2194e7406dfc16cbe58f7e",
         "bytes": 107317,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_w16_ms_11",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_w16_ms_11.pdf",
-        "path": "papers/0625_w16_ms_11/ms.pdf",
-        "sha256": "19160f1771a6c745ddf07ccdf0091db5f08144a8cfb4b68479c88aa1a22cd963",
-        "bytes": 130771,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_w16_ms_12",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_w16_ms_12.pdf",
-        "path": "papers/0625_w16_ms_12/ms.pdf",
-        "sha256": "1c308071e0723fc2ddc6a8437e3f05e1aeedba43b4c131000fd6f83a5ff15100",
-        "bytes": 130767,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_w16_ms_13",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_w16_ms_13.pdf",
-        "path": "papers/0625_w16_ms_13/ms.pdf",
-        "sha256": "06d21486f4b299abd9b8d075a7ea82c5d0b5fa60881d289b3beeaf9d39f75163",
-        "bytes": 131068,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_w16_ms_21",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_w16_ms_21.pdf",
-        "path": "papers/0625_w16_ms_21/ms.pdf",
-        "sha256": "36f36c6a7b365af2c38724de4cd1e1a3b239b83f72de12ef397f7d1578664cf0",
-        "bytes": 130770,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_w16_ms_22",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_w16_ms_22.pdf",
-        "path": "papers/0625_w16_ms_22/ms.pdf",
-        "sha256": "2bec45409d8388591ff40e889766a7dd11fde94a078871c8bf9bd49bc27f1762",
-        "bytes": 130770,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_w16_ms_23",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_w16_ms_23.pdf",
-        "path": "papers/0625_w16_ms_23/ms.pdf",
-        "sha256": "b4424bb8c236e8383b4d6f195a209a9d40ab6ddce0fbda9322dc465c7c205d97",
-        "bytes": 131066,
         "host": "pastpapers.papacambridge.com",
         "registry": "paperBuiltinBulk（索引外链批量自托管）"
       },
@@ -15188,17 +13852,14 @@
     {
       "key": "0625_w23_ms_41",
       "reason": "paper-total-mismatch",
-      "detail": "各小问总分之和 0 ≠ 封面总分 80；40 个小问没读到分值",
+      "detail": "答案键表题数 4 ≠ 封面总分 80（每题 1 分）",
       "declaredTotal": 80,
-      "sumPartTotals": 0,
-      "parts": 40,
-      "matchedParts": 0,
+      "sumPartTotals": 4,
+      "parts": 4,
+      "matchedParts": 4,
       "problems": [
-        "第 1(a) 小问：没读到分值",
-        "第 1(b)(i) 小问：没读到分值",
-        "第 1(b)(ii) 小问：没读到分值",
-        "第 1(b)(iii) 小问：没读到分值",
-        "第 2(a) 小问：没读到分值"
+        "答案键表题数 4 ≠ 封面总分 80（每题 1 分）",
+        "答案键表缺题号 1"
       ],
       "source": {
         "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_w23_ms_41.pdf",
@@ -15213,17 +13874,14 @@
     {
       "key": "0625_w23_ms_42",
       "reason": "paper-total-mismatch",
-      "detail": "各小问总分之和 0 ≠ 封面总分 80；43 个小问没读到分值",
+      "detail": "答案键表题数 1 ≠ 封面总分 80（每题 1 分）",
       "declaredTotal": 80,
-      "sumPartTotals": 0,
-      "parts": 43,
-      "matchedParts": 0,
+      "sumPartTotals": 1,
+      "parts": 1,
+      "matchedParts": 1,
       "problems": [
-        "第 1(a)(i) 小问：没读到分值",
-        "第 1(a)(ii) 小问：没读到分值",
-        "第 1(b)(i) 小问：没读到分值",
-        "第 1(b)(ii) 小问：没读到分值",
-        "第 1(c) 小问：没读到分值"
+        "答案键表题数 1 ≠ 封面总分 80（每题 1 分）",
+        "答案键表缺题号 1"
       ],
       "source": {
         "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_w23_ms_42.pdf",
@@ -15238,17 +13896,14 @@
     {
       "key": "0625_w23_ms_43",
       "reason": "paper-total-mismatch",
-      "detail": "各小问总分之和 0 ≠ 封面总分 80；40 个小问没读到分值",
+      "detail": "答案键表题数 3 ≠ 封面总分 80（每题 1 分）",
       "declaredTotal": 80,
-      "sumPartTotals": 0,
-      "parts": 40,
-      "matchedParts": 0,
+      "sumPartTotals": 3,
+      "parts": 3,
+      "matchedParts": 3,
       "problems": [
-        "第 1(a) 小问：没读到分值",
-        "第 1(b)(i) 小问：没读到分值",
-        "第 1(b)(ii) 小问：没读到分值",
-        "第 2(a)(i) 小问：没读到分值",
-        "第 2(a)(ii) 小问：没读到分值"
+        "答案键表题数 3 ≠ 封面总分 80（每题 1 分）",
+        "答案键表缺题号 1"
       ],
       "source": {
         "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_w23_ms_43.pdf",
@@ -15363,17 +14018,14 @@
     {
       "key": "0625_w24_ms_42",
       "reason": "paper-total-mismatch",
-      "detail": "各小问总分之和 0 ≠ 封面总分 80；43 个小问没读到分值",
+      "detail": "答案键表题数 1 ≠ 封面总分 80（每题 1 分）",
       "declaredTotal": 80,
-      "sumPartTotals": 0,
-      "parts": 43,
-      "matchedParts": 0,
+      "sumPartTotals": 1,
+      "parts": 1,
+      "matchedParts": 1,
       "problems": [
-        "第 1(a)(i) 小问：没读到分值",
-        "第 1(a)(ii) 小问：没读到分值",
-        "第 1(b)(i) 小问：没读到分值",
-        "第 1(b)(ii) 小问：没读到分值",
-        "第 1(c) 小问：没读到分值"
+        "答案键表题数 1 ≠ 封面总分 80（每题 1 分）",
+        "答案键表缺题号 1"
       ],
       "source": {
         "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_w24_ms_42.pdf",
@@ -15504,17 +14156,14 @@
     {
       "key": "0625_w25_ms_41",
       "reason": "paper-total-mismatch",
-      "detail": "各小问总分之和 0 ≠ 封面总分 80；40 个小问没读到分值",
+      "detail": "答案键表题数 1 ≠ 封面总分 80（每题 1 分）",
       "declaredTotal": 80,
-      "sumPartTotals": 0,
-      "parts": 40,
-      "matchedParts": 0,
+      "sumPartTotals": 1,
+      "parts": 1,
+      "matchedParts": 1,
       "problems": [
-        "第 1(a) 小问：没读到分值",
-        "第 1(b) 小问：没读到分值",
-        "第 1(c)(i) 小问：没读到分值",
-        "第 1(c)(ii) 小问：没读到分值",
-        "第 2(a) 小问：没读到分值"
+        "答案键表题数 1 ≠ 封面总分 80（每题 1 分）",
+        "答案键表缺题号 1"
       ],
       "source": {
         "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_w25_ms_41.pdf",
@@ -15529,17 +14178,13 @@
     {
       "key": "0625_w25_ms_42",
       "reason": "paper-total-mismatch",
-      "detail": "各小问总分之和 0 ≠ 封面总分 80；39 个小问没读到分值",
+      "detail": "答案键表题数 1 ≠ 封面总分 80（每题 1 分）",
       "declaredTotal": 80,
-      "sumPartTotals": 0,
-      "parts": 39,
-      "matchedParts": 0,
+      "sumPartTotals": 1,
+      "parts": 1,
+      "matchedParts": 1,
       "problems": [
-        "第 1(a)(i) 小问：没读到分值",
-        "第 1(a)(ii) 小问：没读到分值",
-        "第 1(b)(i) 小问：没读到分值",
-        "第 1(b)(ii) 小问：没读到分值",
-        "第 2(a)(i) 小问：没读到分值"
+        "答案键表题数 1 ≠ 封面总分 80（每题 1 分）"
       ],
       "source": {
         "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_w25_ms_42.pdf",
@@ -15554,17 +14199,14 @@
     {
       "key": "0625_w25_ms_43",
       "reason": "paper-total-mismatch",
-      "detail": "各小问总分之和 0 ≠ 封面总分 80；42 个小问没读到分值",
+      "detail": "答案键表题数 1 ≠ 封面总分 80（每题 1 分）",
       "declaredTotal": 80,
-      "sumPartTotals": 0,
-      "parts": 42,
-      "matchedParts": 0,
+      "sumPartTotals": 1,
+      "parts": 1,
+      "matchedParts": 1,
       "problems": [
-        "第 1(a)(i) 小问：没读到分值",
-        "第 1(a)(ii) 小问：没读到分值",
-        "第 1(a)(iii) 小问：没读到分值",
-        "第 1(a)(iv) 小问：没读到分值",
-        "第 1(b) 小问：没读到分值"
+        "答案键表题数 1 ≠ 封面总分 80（每题 1 分）",
+        "答案键表缺题号 1"
       ],
       "source": {
         "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_w25_ms_43.pdf",
@@ -21132,27 +19774,6 @@
       "until": "2026-12-21"
     },
     {
-      "key": "9700_m16_ms_12",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9700_m16_ms_12.pdf",
-        "path": "papers/9700_m16_ms_12/ms.pdf",
-        "sha256": "8a38499f9ecc7b1072966d38d71345784c5f1f99ae583dc93f524d2ad9c8b6da",
-        "bytes": 89336,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
       "key": "9700_m16_ms_22",
       "reason": "no-points-in-source",
       "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
@@ -21314,69 +19935,6 @@
         "path": "papers/9700_m21_ms_42/ms.pdf",
         "sha256": "89e142de7727407d00de7063c37ff5cb83f87c17c7e49fc65cf133a6debcb3c1",
         "bytes": 278371,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "9700_s15_ms_11",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9700_s15_ms_11.pdf",
-        "path": "papers/9700_s15_ms_11/ms.pdf",
-        "sha256": "5dbec3eb8db050112db6507dbc2cf46c1519e7aa061ff0d256155f3548f25bd3",
-        "bytes": 107050,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "9700_s15_ms_12",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9700_s15_ms_12.pdf",
-        "path": "papers/9700_s15_ms_12/ms.pdf",
-        "sha256": "f3769ef20e043e96dbfdc242d1b99f60a0a0a3db72e3a7666868bf4297e65800",
-        "bytes": 109770,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "9700_s15_ms_13",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9700_s15_ms_13.pdf",
-        "path": "papers/9700_s15_ms_13/ms.pdf",
-        "sha256": "be13b0bc4d5d6e2eb480ef127f4f2778aa201e7ea32a4d2ae91281fdb5a0daaa",
-        "bytes": 107441,
         "host": "pastpapers.papacambridge.com",
         "registry": "paperBuiltinBulk（索引外链批量自托管）"
       },
@@ -21705,57 +20263,16 @@
       "until": "2026-12-21"
     },
     {
-      "key": "9700_s16_ms_11",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9700_s16_ms_11.pdf",
-        "path": "papers/9700_s16_ms_11/ms.pdf",
-        "sha256": "63b829e6cccd376f27a51e6976935480f72825809922840d02fd5769cec625f7",
-        "bytes": 109709,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "9700_s16_ms_12",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9700_s16_ms_12.pdf",
-        "path": "papers/9700_s16_ms_12/ms.pdf",
-        "sha256": "4118458e4e245fc6c8699875ed33e0eba783a4b8416abadb4294ffea6bfcefcd",
-        "bytes": 109723,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
       "key": "9700_s16_ms_13",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
+      "reason": "paper-total-mismatch",
+      "detail": "答案键表题数 39 ≠ 封面总分 40（每题 1 分）",
       "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
+      "sumPartTotals": 39,
+      "parts": 39,
+      "matchedParts": 39,
       "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
+        "答案键表题数 39 ≠ 封面总分 40（每题 1 分）",
+        "答案键表缺题号 13"
       ],
       "source": {
         "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9700_s16_ms_13.pdf",
@@ -22649,69 +21166,6 @@
       "until": "2026-12-21"
     },
     {
-      "key": "9700_w15_ms_11",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9700_w15_ms_11.pdf",
-        "path": "papers/9700_w15_ms_11/ms.pdf",
-        "sha256": "d3464bddaaae622fa7154d9e613139a41f89b2feda973b1bb92ee9ec8a35eedd",
-        "bytes": 94326,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "9700_w15_ms_12",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9700_w15_ms_12.pdf",
-        "path": "papers/9700_w15_ms_12/ms.pdf",
-        "sha256": "55e697c1cfc5e97bfcb274c6cf9190bf710447d193e6e86653d57fc7832bd914",
-        "bytes": 102255,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "9700_w15_ms_13",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9700_w15_ms_13.pdf",
-        "path": "papers/9700_w15_ms_13/ms.pdf",
-        "sha256": "6fc78cd456b19e256805bdde79cc691e2e0b0c45fdaa4eddcd21d455d83b941b",
-        "bytes": 92113,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
       "key": "9700_w15_ms_21",
       "reason": "no-points-in-source",
       "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
@@ -22734,14 +21188,15 @@
     },
     {
       "key": "9700_w15_ms_22",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
+      "reason": "paper-total-mismatch",
+      "detail": "答案键表题数 6 ≠ 封面总分 60（每题 1 分）",
       "declaredTotal": 60,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
+      "sumPartTotals": 6,
+      "parts": 6,
+      "matchedParts": 6,
       "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
+        "答案键表题数 6 ≠ 封面总分 60（每题 1 分）",
+        "答案键表缺题号 4"
       ],
       "source": {
         "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9700_w15_ms_22.pdf",
@@ -23024,69 +21479,6 @@
         "path": "papers/9700_w15_ms_53/ms.pdf",
         "sha256": "20548f02b8e9eb7d4add95c2f1d2b02b2a1b87f5d044ab2ccddee4dfaef58329",
         "bytes": 141942,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "9700_w16_ms_11",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9700_w16_ms_11.pdf",
-        "path": "papers/9700_w16_ms_11/ms.pdf",
-        "sha256": "523341ecf42d8b392fe74deaa1db8d8c7ddd4924323086e8a519bc761297facc",
-        "bytes": 134687,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "9700_w16_ms_12",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9700_w16_ms_12.pdf",
-        "path": "papers/9700_w16_ms_12/ms.pdf",
-        "sha256": "597c5bdf7e74ac8e915c99b6aa40f99de6ece0c38d3368b9918cfb86c406fcbe",
-        "bytes": 134683,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "9700_w16_ms_13",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9700_w16_ms_13.pdf",
-        "path": "papers/9700_w16_ms_13/ms.pdf",
-        "sha256": "8c829ab7cc0b098a71ac213c4846a1619f81c002725bfb97dfd8acc985607e56",
-        "bytes": 134992,
         "host": "pastpapers.papacambridge.com",
         "registry": "paperBuiltinBulk（索引外链批量自托管）"
       },
@@ -23863,27 +22255,6 @@
       "until": "2026-12-21"
     },
     {
-      "key": "9701_m16_ms_12",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9701_m16_ms_12.pdf",
-        "path": "papers/9701_m16_ms_12/ms.pdf",
-        "sha256": "b4581a2f57a82a239d34aa2f4887406a78d0312cdf023bdfcbffedd11e9b7a35",
-        "bytes": 88848,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
       "key": "9701_m16_ms_22",
       "reason": "part-without-marks",
       "detail": "；4 个小问没读到给分点",
@@ -24039,69 +22410,6 @@
         "path": "papers/9701_m20_ms_42/ms.pdf",
         "sha256": "38f623c00a13d44ed3fd4d920594c2167b5364798c239077e1e46b88d3c36c7c",
         "bytes": 306963,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "9701_s15_ms_11",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9701_s15_ms_11.pdf",
-        "path": "papers/9701_s15_ms_11/ms.pdf",
-        "sha256": "bf92e8e41a0bdb16c1048ba0e0b99f708ea56ff383cac0eb2e9115fb522b5450",
-        "bytes": 88355,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "9701_s15_ms_12",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9701_s15_ms_12.pdf",
-        "path": "papers/9701_s15_ms_12/ms.pdf",
-        "sha256": "e98460f56886ecac5df724a8040dc0e7914bf971a3f7108294fd4eb5115b5373",
-        "bytes": 88451,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "9701_s15_ms_13",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9701_s15_ms_13.pdf",
-        "path": "papers/9701_s15_ms_13/ms.pdf",
-        "sha256": "9ff59d7752904f49b0efcdfc1d2059e6b586a97f5e3c5f4808f93dac0db455b7",
-        "bytes": 88748,
         "host": "pastpapers.papacambridge.com",
         "registry": "paperBuiltinBulk（索引外链批量自托管）"
       },
@@ -24408,69 +22716,6 @@
         "path": "papers/9701_s15_ms_53/ms.pdf",
         "sha256": "e7f32340345c734f3a53966bd154c594d4b996003b45bad5eee51a5d38923ed4",
         "bytes": 119135,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "9701_s16_ms_11",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9701_s16_ms_11.pdf",
-        "path": "papers/9701_s16_ms_11/ms.pdf",
-        "sha256": "2ca97f3bb063c7a5405f98dff0d5f774255f87c65331fc7de91cafa4b733d806",
-        "bytes": 109868,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "9701_s16_ms_12",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9701_s16_ms_12.pdf",
-        "path": "papers/9701_s16_ms_12/ms.pdf",
-        "sha256": "761022cf3f934280a45cf2eb4d9561210c1c3c80ce5da0a7335eb127997df8b2",
-        "bytes": 109822,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "9701_s16_ms_13",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9701_s16_ms_13.pdf",
-        "path": "papers/9701_s16_ms_13/ms.pdf",
-        "sha256": "d39274c343679a972025e176a2cde6f535f3574f423e3e81998792ee4ce17bd5",
-        "bytes": 110203,
         "host": "pastpapers.papacambridge.com",
         "registry": "paperBuiltinBulk（索引外链批量自托管）"
       },
@@ -25388,69 +23633,6 @@
       "until": "2026-12-21"
     },
     {
-      "key": "9701_w15_ms_11",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9701_w15_ms_11.pdf",
-        "path": "papers/9701_w15_ms_11/ms.pdf",
-        "sha256": "4a539109fa25580268d4e739fc10d766ffc1d02e71ec79a58c7db7067210c39a",
-        "bytes": 89197,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "9701_w15_ms_12",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9701_w15_ms_12.pdf",
-        "path": "papers/9701_w15_ms_12/ms.pdf",
-        "sha256": "ca8dbbf446fdabe99553eecf47f87a8431e0f325b825096cb4705e83f1a7d16e",
-        "bytes": 89350,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "9701_w15_ms_13",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9701_w15_ms_13.pdf",
-        "path": "papers/9701_w15_ms_13/ms.pdf",
-        "sha256": "3a1a7574b1d182aaaa7c018c9dbbf7832275ecfc161213ef4caf32dfe4d1f4b6",
-        "bytes": 89612,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
       "key": "9701_w15_ms_21",
       "reason": "no-points-in-source",
       "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
@@ -26213,27 +24395,6 @@
       "until": "2026-12-21"
     },
     {
-      "key": "9702_m16_ms_12",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_m16_ms_12.pdf",
-        "path": "papers/9702_m16_ms_12/ms.pdf",
-        "sha256": "cb887603ccfbc52f66822761495890b7328039cce1bd910fbd376269cc8f08b9",
-        "bytes": 88970,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
       "key": "9702_m16_ms_22",
       "reason": "part-without-marks",
       "detail": "；1 个小问没读到给分点",
@@ -26797,69 +24958,6 @@
       "until": "2026-12-21"
     },
     {
-      "key": "9702_s15_ms_11",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s15_ms_11.pdf",
-        "path": "papers/9702_s15_ms_11/ms.pdf",
-        "sha256": "9a9205b7e326286feb192c5fa0fcde7aef7407aebbd199a5a58b5a3381ed37b6",
-        "bytes": 88583,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "9702_s15_ms_12",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s15_ms_12.pdf",
-        "path": "papers/9702_s15_ms_12/ms.pdf",
-        "sha256": "f97d249abf145147bae552428c0e909dba230588a626d044baa64fcddfb79ce2",
-        "bytes": 88537,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "9702_s15_ms_13",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s15_ms_13.pdf",
-        "path": "papers/9702_s15_ms_13/ms.pdf",
-        "sha256": "cb34a567d705a5fff81876181f1d42197b026f3def3a9bcfe4008ddafbbccc70",
-        "bytes": 88984,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
       "key": "9702_s15_ms_21",
       "reason": "paper-total-mismatch",
       "detail": "各给分点分值之和 105 ≠ 封面总分 60；1 个小问没读到给分点",
@@ -27151,69 +25249,6 @@
         "path": "papers/9702_s15_ms_53/ms.pdf",
         "sha256": "5220986529d3e1102da11797e569a730f5168dcb70654dd536c5a8750966e844",
         "bytes": 167151,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "9702_s16_ms_11",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s16_ms_11.pdf",
-        "path": "papers/9702_s16_ms_11/ms.pdf",
-        "sha256": "1cc771dba73547b20e1595b54ac5387b9251acb72688dc784be3bfc37c10eaf1",
-        "bytes": 109744,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "9702_s16_ms_12",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s16_ms_12.pdf",
-        "path": "papers/9702_s16_ms_12/ms.pdf",
-        "sha256": "b56a6a85d83195c81ef7802117f06d80b7f15e81bcdb2b22820a02c9124c01a5",
-        "bytes": 109736,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "9702_s16_ms_13",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_s16_ms_13.pdf",
-        "path": "papers/9702_s16_ms_13/ms.pdf",
-        "sha256": "f8f70ff09e6fe4cec1eb43b235c4e267383e11200803113e8b0981275226f6ea",
-        "bytes": 110126,
         "host": "pastpapers.papacambridge.com",
         "registry": "paperBuiltinBulk（索引外链批量自托管）"
       },
@@ -29027,69 +27062,6 @@
       "until": "2026-12-21"
     },
     {
-      "key": "9702_w15_ms_11",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_w15_ms_11.pdf",
-        "path": "papers/9702_w15_ms_11/ms.pdf",
-        "sha256": "aec49168bb24f9d165d45d92e2fb851c47b094f79f9567426e464da7f388d822",
-        "bytes": 89418,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "9702_w15_ms_12",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_w15_ms_12.pdf",
-        "path": "papers/9702_w15_ms_12/ms.pdf",
-        "sha256": "96f0e69924ec9797e44d10901348790785ae50d818ffc57b840d61cc4e78e65b",
-        "bytes": 89422,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "9702_w15_ms_13",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_w15_ms_13.pdf",
-        "path": "papers/9702_w15_ms_13/ms.pdf",
-        "sha256": "47a0700d24f74c015b3a31ee54c03d9a873942f3c3cfe202e49f5fd8e8519894",
-        "bytes": 89851,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
       "key": "9702_w15_ms_21",
       "reason": "paper-total-mismatch",
       "detail": "各给分点分值之和 123 ≠ 封面总分 60；1 个小问没读到给分点",
@@ -29405,69 +27377,6 @@
         "path": "papers/9702_w15_ms_53/ms.pdf",
         "sha256": "d4b81a612a71a1faacfc3093a756c29961e57ebc9994319baca4c0f945b58448",
         "bytes": 132696,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "9702_w16_ms_11",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_w16_ms_11.pdf",
-        "path": "papers/9702_w16_ms_11/ms.pdf",
-        "sha256": "2648ccb0a5a7a5f33fb0a1bb35c77e506fa8e78feaf1aa8adcc7bc9c908488d3",
-        "bytes": 134520,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "9702_w16_ms_12",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_w16_ms_12.pdf",
-        "path": "papers/9702_w16_ms_12/ms.pdf",
-        "sha256": "baa3f714ad784a035adcb5f0d71e9ca64ae67a4228aecc5f034fcf88f1bc5dff",
-        "bytes": 134527,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "9702_w16_ms_13",
-      "reason": "no-points-in-source",
-      "detail": "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列",
-      "declaredTotal": 40,
-      "sumPartTotals": null,
-      "parts": null,
-      "matchedParts": null,
-      "problems": [
-        "ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9702_w16_ms_13.pdf",
-        "path": "papers/9702_w16_ms_13/ms.pdf",
-        "sha256": "294ec4c21020624b0979182e19005eec16e62d65d4bf93563cd636ae650a27c9",
-        "bytes": 134809,
         "host": "pastpapers.papacambridge.com",
         "registry": "paperBuiltinBulk（索引外链批量自托管）"
       },
@@ -32320,14 +30229,14 @@
     {
       "key": "9709_s16_ms_62",
       "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 100 ≠ 封面总分 50；2 个小问没读到给分点",
+      "detail": "答案键表题数 2 ≠ 封面总分 50（每题 1 分）",
       "declaredTotal": 50,
-      "sumPartTotals": 100,
-      "parts": 26,
-      "matchedParts": 24,
+      "sumPartTotals": 2,
+      "parts": 2,
+      "matchedParts": 2,
       "problems": [
-        "第 6 小问：没读到给分点",
-        "第 2 小问：没读到给分点"
+        "答案键表题数 2 ≠ 封面总分 50（每题 1 分）",
+        "答案键表缺题号 1"
       ],
       "source": {
         "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9709_s16_ms_62.pdf",
