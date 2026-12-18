@@ -99,6 +99,26 @@ export function candidatePlan() {
     }
   }
 
+  /* ── 阶段 3：official-totals（**新增**候选，排在 legacy / shared 之后 ⇒ 零回归） ──
+   * ⚠ 2026-12-19 新增：官方 ms 的**大题级总分**印在 `Total: N` 行里，
+   *   旧解析器没读它 ⇒ `Total:` 的数字被当给分点重复累加（实测 0610/w16/s31：Σ=160=2×80）
+   *   ⇒ 整族判负。本候选专治这一族，且**只排在最后** ⇒ 旧判据仍优先。
+   *
+   * ⚠ **小问总分的两个载体各做一个候选**（实测 9700/s15/ms21）：
+   *   · `column` = Marks 列裸数字（0610 族）；
+   *   · `bracket` = 行内方括号 `[5]` / `[max 2]`（9700/9709 族）。
+   *   ⇒ 二者**不混用**，由官方总分对账择优。 */
+  for (const source of ['column', 'bracket']) {
+    for (const headerMode of ['legacy', 'shared']) {
+      plan.push({
+        parser: 'official-totals',
+        headerMode,
+        variant: `official-totals,${source}${headerMode === 'shared' ? ',shared-header' : ''}`,
+        partMarkSource: source
+      });
+    }
+  }
+
   return plan;
 }
 

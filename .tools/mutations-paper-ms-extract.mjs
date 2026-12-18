@@ -533,5 +533,47 @@ export default [
     from: '    if (!bestList || list.length > bestList.length) bestList = list;',
     to: '    if (!bestList) bestList = list;',
     cmd: CMD
+  },
+  {
+    label: '官方总分行：`Total:` 的数字被当成给分点（不再单独记账）⇒ A79 必须红（小问 Σ 翻倍 ⇒ 对不上封面）',
+    file: '.tools/lib/ms-official-totals.mjs',
+    from: '      continue;\n    }\n\n    /* ② 当前小问 */',
+    to: '    }\n\n    /* ② 当前小问 */',
+    cmd: CMD
+  },
+  {
+    label: '官方总分行：`Total:` 只认「标签后**紧邻**的数字」放宽成「任意含数字的词」⇒ A83 必须红（`Total internal reflection…` 被误当成官方总分）',
+    file: '.tools/lib/ms-official-totals.mjs',
+    from: '  if (labelIndex + 1 >= list.length) return null;\n  const n = numberInWord(list[labelIndex + 1].text);\n  if (n === null || n <= 0) return null;\n  return { total: n, labelIndex };',
+    to: '  for (let i = labelIndex + 1; i < list.length; i += 1) {\n    const n = numberInWord(list[i].text);\n    if (n !== null && n > 0) return { total: n, labelIndex };\n  }\n  return null;',
+    cmd: CMD
+  },
+  {
+    label: '官方总分行：卷级对账失效（永远算通过）⇒ A81 必须红（总分对不上也进可答题集合）',
+    file: '.tools/lib/ms-official-totals.mjs',
+    from: '  if (!problems.length && !pointProblems.length) {',
+    to: '  if (true) {',
+    cmd: CMD
+  },
+  {
+    label: '官方总分行：大题级交叉核对失效（不再比对小问合计与官方 Total）⇒ A80 必须红',
+    file: '.tools/lib/ms-official-totals.mjs',
+    from: '    if (got !== Number(off)) {\n      pointProblems.push(`第 ${q} 大题：小问给分点合计 ${got} ≠ 官方总分 ${off}`);\n    }',
+    to: '    if (false) {\n      pointProblems.push(`第 ${q} 大题：小问给分点合计 ${got} ≠ 官方总分 ${off}`);\n    }',
+    cmd: CMD
+  },
+  {
+    label: '候选计划：official-totals 段被提到 legacy / shared **之前** ⇒ A82 必须红（新判据抢在旧判据前面 ⇒ 回归）',
+    file: '.tools/lib/ms-header-plan.mjs',
+    from: "  for (const source of ['column', 'bracket']) {",
+    to: "  plan.push({ parser: 'official-totals', headerMode: 'legacy', variant: 'official-totals,column', partMarkSource: 'column' });\n  for (const source of ['column', 'bracket']) {",
+    cmd: CMD
+  },
+  {
+    label: '官方总分行：小问总分的两个载体被合并成一个（bracket 载体消失）⇒ A84 必须红',
+    file: '.tools/lib/ms-header-plan.mjs',
+    from: "  for (const source of ['column', 'bracket']) {",
+    to: "  for (const source of ['column']) {",
+    cmd: CMD
   }
 ];

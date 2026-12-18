@@ -20,6 +20,7 @@ import { extractLineMarkPoints, checkPaperTotal, checkQuestionTotals } from './m
 import { detectOldLayout, extractOldStyleMarkPoints, checkOldPaperTotal } from './ms-old-style.mjs';
 import { detectMcqKeyLayout, extractMcqKeyAnswers, checkMcqKeyTotal } from './ms-mcq-key.mjs';
 import { parseBracketInline } from './ms-bracket-inline.mjs';
+import { extractOfficialTotals, checkOfficialTotals } from './ms-official-totals.mjs';
 import { candidatePlan } from './ms-header-plan.mjs';
 
 /**
@@ -205,6 +206,56 @@ export function buildCandidate(step, lines, declared) {
           points: p.points.length
         })),
         detailParts: toPointsDetail(brEx.parts),
+        problems
+      },
+      problems
+    };
+  }
+
+  /* ── 版式 F：**官方总分三层对账**（2026-12-19 新增）──
+   * ⚠ 这是**新增候选**，排在 legacy / shared 之后 ⇒ 旧判据仍优先 ⇒ 零回归。
+   *
+   * ## 它解决什么（实测）
+   *   · 官方 ms 的**大题级总分**印在 `Total: N` 行里，而现在三个解析器都**没读它**
+   *     ⇒ `Total:` 标签与数字落在 Marks 列内时，被当成**普通给分点重复累加**
+   *     （实测 0610/w16/s31：46 个小问全部读到分值，却因多算 80 分而判负）。
+   *   · `Total:` 的数字也可能落在 Marks 列**右侧越界**（实测 9709/m17/s12：越界 2.3pt）
+   *     ⇒ 判据只能依赖「`Total:` 标签后紧邻的数字」，不能依赖 x 坐标。
+   *
+   * ## 两种可答形态
+   *   · `points`（逐点可答）：小问级分值齐全 ⇒ 每小问逐点给分；
+   *   · `question`（整题可答）：只有大题级官方总分 ⇒ 整题给分
+   *     （客户端 `pointKind: 'single'` 形态：官方没逐点给分就整题一个给分点）。
+   */
+  if (step.parser === 'official-totals') {
+    const ot = extractOfficialTotals(lines, {
+      headerMode: step.headerMode,
+      partMarkSource: step.partMarkSource
+    });
+    if (!ot.parts.length) return { candidate: null, problems: [] };
+    const chk = checkOfficialTotals(ot, declared);
+    const problems = chk.problems.slice(0, 10);
+    /* 形态 `points` ⇒ 每小问有给分点；形态 `question` ⇒ 以**大题**为自评单元 */
+    const units =
+      chk.level === 'points'
+        ? ot.parts.map((p) => ({ no: p.no, totalMark: p.totalMark, points: p.points }))
+        : [...ot.qTotalMap.entries()].map(([q, total]) => ({ no: q, totalMark: total, points: [] }));
+    return {
+      candidate: {
+        mode: 'official-totals',
+        ...(step.variant ? { variant: step.variant } : {}),
+        ok: chk.ok,
+        reason: chk.ok ? '' : 'paper-total-mismatch',
+        detail: chk.ok
+          ? ''
+          : chk.problems.join('；'),
+        declared,
+        sum: chk.sum,
+        parts: units.length,
+        matchedParts: chk.level === 'points' ? units.length : 0,
+        unitLevel: chk.level,
+        partTotals: units.map((p) => ({ no: p.no, totalMark: p.totalMark, points: p.points.length })),
+        ...(chk.level === 'points' ? { detailParts: toPointsDetail(ot.parts) } : {}),
         problems
       },
       problems

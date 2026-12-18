@@ -95,6 +95,17 @@ const { candidatePlan, firstIndexOf } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-header-plan.mjs')).href
 );
 /* 2026-12-19：候选构造（抽取器与门禁共用同一份实现） */
+/* 2026-12-19：官方总分行版式（大题级 `Total: N` + 小问级官方总分双载体） */
+const {
+  extractOfficialTotals,
+  checkOfficialTotals,
+  officialTotalOfRow,
+  bracketMarksOf: officialBracketMarksOf,
+  numberInWord: officialNumberInWord,
+  majorOf: officialMajorOf
+} = await import(
+  pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-official-totals.mjs')).href
+);
 const { collectCandidates, buildCandidate } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-candidates.mjs')).href
 );
@@ -1891,13 +1902,18 @@ check('A62 没有官方编号的给分点保留（code 留空，不许编编号�
       oldShared.marksLeft === 465 - 6,
     JSON.stringify({ legacyKind: oldLegacy.kind, legacyHasHeader: oldLegacy.hasHeader, sharedKind: oldShared.kind, sharedMarksLeft: oldShared.marksLeft }));
 
-  /* A75：候选计划 —— **legacy 全部排在 shared 之前**（零回归的结构性保证） */
+  /* A75：候选计划 —— **三个表头解析器的 legacy 全部排在 shared 之前**（零回归的结构性保证）
+   * ⚠ 2026-12-19：口径**收紧为「表头三解析器」** ——
+   *   新增的 `official-totals` 段自带 legacy / shared 两套，但它**整体排在最后**（A82 钉住）
+   *   ⇒ 旧判据仍优先 ⇒ 不构成回归。
+   *   若按「所有 headerMode==='legacy' 的条目」判定，会把新段的 legacy 条目也算进去 ⇒ 假红。 */
   const plan = candidatePlan();
-  const sharedIdx = plan.map((s, i) => ({ s, i })).filter((x) => x.s.headerMode === 'shared').map((x) => x.i);
-  const legacyIdx = plan.map((s, i) => ({ s, i })).filter((x) => x.s.headerMode === 'legacy').map((x) => x.i);
+  const HEADER_PARSERS = ['mark-points', 'old-style', 'line-marks'];
+  const legacyIdx = plan.map((s, i) => ({ s, i })).filter((x) => x.s.headerMode === 'legacy' && HEADER_PARSERS.includes(x.s.parser)).map((x) => x.i);
+  const sharedIdx = plan.map((s, i) => ({ s, i })).filter((x) => x.s.headerMode === 'shared' && HEADER_PARSERS.includes(x.s.parser)).map((x) => x.i);
   const maxLegacy = legacyIdx.length ? Math.max(...legacyIdx) : -1;
   const minShared = sharedIdx.length ? Math.min(...sharedIdx) : Infinity;
-  check('A75 候选计划：legacy 全部排在 shared 之前（判据只能新增、不能替换）',
+  check('A75 候选计划：三个表头解析器的 legacy 全部排在 shared 之前（判据只能新增、不能替换）',
     legacyIdx.length > 0 && sharedIdx.length > 0 && maxLegacy < minShared &&
       firstIndexOf(plan, 'mark-points', 'legacy') === 0 &&
       firstIndexOf(plan, 'mark-points', 'shared') > maxLegacy,
@@ -1996,6 +2012,183 @@ check('A62 没有官方编号的给分点保留（code 留空，不许编编号�
       gap12: { parts: gap12.parts.length, points: ptsOf(gap12), total: gap12.parts[0] && gap12.parts[0].totalMark },
       gap6: { parts: gap6.parts.length, points: ptsOf(gap6) }
     }));
+/* ── A79–A84：官方总分行版式（2026-12-19 新增）─────────────────────────
+ *
+ * ⚠ 这一族解决的是**官方总分被漏读 / 被重复累加**：
+ *   · 官方 ms 的大题级总分印在 `Total: N` 行里，旧解析器**没读它**
+ *     ⇒ `Total:` 的数字落在 Marks 列内时被当成**普通给分点重复累加**
+ *       （实测 0610/w16/s31：46 个小问全部读到分值，却因多算 80 分而整卷判负）。
+ *   · `Total:` 的数字也可能落在 Marks 列**右侧越界**（实测 9709/m17/s12：越界 2.3pt）
+ *     ⇒ 判据只能依赖「`Total:` 标签后紧邻的数字」，不能依赖 x 坐标。
+ *
+ * ⚠ 判据**只增不改**：新候选排在 legacy / shared **之后**（A82 钉住）⇒ 零回归。 */
+
+{
+  /* 夹具：**0610/w16/s31 的真实形态**（实测数据）——
+   *   · Marks 列裸数字 = 小问级官方总分（1(a)=6、1(b)=3、1(c)=2、1(d)(i)=1、1(d)(ii)=1）；
+   *   · `Total: 13` 行 = 大题级官方总分（标签与数字**都在 Marks 列内**：486-516 / 513-525）。
+   *   · 小问 Σ = 6+3+2+1+1 = 13 == 大题官方 Total 13 == 封面 13。
+   * ⚠ 若把 `Total:` 的数字当给分点 ⇒ 小问 Σ 会变成 13+13 = 26（翻倍）⇒ 对不上 ⇒ 整卷判负。 */
+  const otFixture = [
+    line({ text: 'Question Answer Mark Guidance', words: [
+      { text: 'Question', x0: 68, x1: 100 },
+      { text: 'Answer', x0: 117, x1: 160 },
+      { text: 'Mark', x0: 489, x1: 514 },
+      { text: 'Guidance', x0: 530, x1: 590 }
+    ] }),
+    line({ text: '1(a) arthropods; 6', words: [
+      { text: '1(a)', x0: 68, x1: 88 },
+      { text: 'arthropods;', x0: 117, x1: 172 },
+      { text: '6', x0: 519, x1: 525 }
+    ] }),
+    line({ text: '1(b) observed size 3', words: [
+      { text: '1(b)', x0: 68, x1: 88 },
+      { text: 'observed', x0: 180, x1: 226 },
+      { text: 'size', x0: 229, x1: 248 },
+      { text: '3', x0: 519, x1: 525 }
+    ] }),
+    line({ text: '1(c) to avoid predators; 2', words: [
+      { text: '1(c)', x0: 69, x1: 87 },
+      { text: 'to', x0: 117, x1: 126 },
+      { text: 'avoid', x0: 129, x1: 155 },
+      { text: 'predators;', x0: 158, x1: 205 },
+      { text: '2', x0: 519, x1: 525 }
+    ] }),
+    line({ text: '1(d) 1', words: [
+      { text: '1(d)', x0: 69, x1: 88 },
+      { text: '1', x0: 519, x1: 525 }
+    ] }),
+    line({ text: '1(e) 1', words: [
+      { text: '1(e)', x0: 69, x1: 88 },
+      { text: '1', x0: 519, x1: 525 }
+    ] }),
+    line({ text: 'Total: 13', words: [
+      { text: 'Total:', x0: 486, x1: 516 },
+      { text: '13', x0: 513, x1: 525 }
+    ] })
+  ];
+  const ot = extractOfficialTotals(otFixture, { headerMode: 'legacy', partMarkSource: 'column' });
+  const otChk = checkOfficialTotals(ot, 13);
+
+  /* A79：`Total:` 行的数字**不能**被当成给分点（否则小问 Σ 翻倍 ⇒ 对不上） */
+  check(
+    'A79 官方总分行：Total: 13 的数字不计入给分点（小问 Σ = 13，不是 26）',
+    ot.sumPoints === 13 && ot.parts.length === 5 && ot.sumQuestionTotals === 13,
+    JSON.stringify({
+      parts: ot.parts.map((p) => `${p.no}=${p.totalMark}`),
+      sumPoints: ot.sumPoints,
+      sumQuestionTotals: ot.sumQuestionTotals
+    })
+  );
+
+  /* A80：大题级交叉核对 —— Σ(小问给分点) == 大题官方 Total == 封面总分 ⇒ 逐点可答 */
+  check(
+    'A80 官方总分行：Σ小问给分点 == 大题官方 Total == 封面总分 ⇒ 逐点可答（points）',
+    otChk.ok === true && otChk.level === 'points' && otChk.sum === 13,
+    JSON.stringify({ ok: otChk.ok, level: otChk.level, sum: otChk.sum, problems: otChk.problems })
+  );
+
+  /* A81：对不上封面总分 ⇒ 不可答（判据没有放松） */
+  const otBad = checkOfficialTotals(ot, 80);
+  check(
+    'A81 官方总分行：对不上封面总分 ⇒ 判负（不许猜）',
+    otBad.ok === false && otBad.level === 'none' && otBad.problems.length > 0,
+    JSON.stringify({ ok: otBad.ok, level: otBad.level, problems: otBad.problems })
+  );
+}
+
+{
+  /* A82：候选计划里 official-totals 段**必须排在 legacy / shared 之后**
+   * ⇒ 旧判据仍优先 ⇒ 结构上不可能引入回归。 */
+  const plan = candidatePlan();
+  const idxOt = firstIndexOf(plan, 'official-totals', 'legacy');
+  const idxMpLegacy = firstIndexOf(plan, 'mark-points', 'legacy');
+  const idxLmLegacy = firstIndexOf(plan, 'line-marks', 'legacy');
+  const idxMpShared = firstIndexOf(plan, 'mark-points', 'shared');
+  const otIdx = plan.map((s, i) => (s.parser === 'official-totals' ? i : -1)).filter((i) => i >= 0);
+  const lastNonOt = plan.map((s, i) => (s.parser === 'official-totals' ? -1 : i)).filter((i) => i >= 0).pop();
+  check(
+    'A82 候选计划：official-totals 段必须排在所有 legacy / shared 候选之后（零回归的结构保证）',
+    idxOt > idxMpLegacy && idxOt > idxLmLegacy && idxOt > idxMpShared &&
+      otIdx.length > 0 && otIdx.every((i) => i > lastNonOt),
+    JSON.stringify({ idxOt, idxMpLegacy, idxLmLegacy, idxMpShared, otIdx, lastNonOt })
+  );
+}
+
+{
+  /* A83：`Total:` 的数字**必须紧邻标签** ——
+   * ⚠ 官方正文里到处是 `Total internal reflection at hypotenuse…`（实测 0625/m16/ms42）
+   *   ⇒ 若往后找任意含数字的词，会把 `Total for question 5` 误当成官方总分 5
+   *   ⇒ 判据只看**紧邻**的那一个词。 */
+  const labelRow = line({ text: 'Total: 13', words: [
+    { text: 'Total:', x0: 486, x1: 516 },
+    { text: '13', x0: 519, x1: 525 }
+  ] });
+  const farRow = line({ text: 'Total for question 5', words: [
+    { text: 'Total', x0: 486, x1: 510 },
+    { text: 'for', x0: 515, x1: 528 },
+    { text: 'question', x0: 532, x1: 570 },
+    { text: '5', x0: 574, x1: 580 }
+  ] });
+  const closeRow = line({ text: 'Total internal reflection 5', words: [
+    { text: 'Total', x0: 113, x1: 138 },
+    { text: 'internal', x0: 141, x1: 177 },
+    { text: 'reflection', x0: 180, x1: 225 },
+    { text: '5', x0: 229, x1: 234 }
+  ] });
+  check(
+    'A83 官方总分行：只认「Total: 标签后紧邻的数字」，正文里的 Total internal… / Total for question 5 不算',
+    (officialTotalOfRow(labelRow.words) || {}).total === 13 &&
+      officialTotalOfRow(farRow.words) === null &&
+      officialTotalOfRow(closeRow.words) === null,
+    JSON.stringify({
+      label: officialTotalOfRow(labelRow.words),
+      far: officialTotalOfRow(farRow.words),
+      close: officialTotalOfRow(closeRow.words)
+    })
+  );
+}
+
+{
+  /* A84：小问总分的**两个载体**必须各做候选（column 裸数字 / bracket 方括号），
+   *   而不是合并成一个启发式（合并会把两种都读到的卷**重复累加**）。 */
+  const plan = candidatePlan();
+  const otSteps = plan.filter((s) => s.parser === 'official-totals');
+  const sources = new Set(otSteps.map((s) => s.partMarkSource));
+  check(
+    'A84 官方总分行：小问总分的两个载体（column 裸数字 / bracket 方括号）各做候选',
+    sources.has('column') && sources.has('bracket') && otSteps.length >= 2,
+    JSON.stringify({ count: otSteps.length, sources: [...sources] })
+  );
+}
+
+{
+  /* A85：整题可答形态（`level: 'question'`）——
+   *   官方只印了大题级总分、没印小问级 ⇒ 仍可进自评链路（整题给分）。 */
+  const qFixture = [
+    line({ text: 'Question Answer Mark Guidance', words: [
+      { text: 'Question', x0: 68, x1: 100 },
+      { text: 'Answer', x0: 117, x1: 160 },
+      { text: 'Mark', x0: 489, x1: 514 },
+      { text: 'Guidance', x0: 530, x1: 590 }
+    ] }),
+    line({ text: '1(a) arthropods;', words: [
+      { text: '1(a)', x0: 68, x1: 88 },
+      { text: 'arthropods;', x0: 117, x1: 172 }
+    ] }),
+    line({ text: 'Total: 13', words: [
+      { text: 'Total:', x0: 486, x1: 516 },
+      { text: '13', x0: 519, x1: 525 }
+    ] })
+  ];
+  const qEx = extractOfficialTotals(qFixture, { headerMode: 'legacy', partMarkSource: 'column' });
+  const qChk = checkOfficialTotals(qEx, 13);
+  check(
+    'A85 官方总分行：只有大题级官方总分（没印小问级）⇒ 整题可答（question）',
+    qChk.ok === true && qChk.level === 'question' && qChk.sum === 13,
+    JSON.stringify({ ok: qChk.ok, level: qChk.level, sum: qChk.sum, problems: qChk.problems })
+  );
+}
 console.log(`\nPASS ${pass} / FAIL ${fail}`);
 if (fail) {
   for (const f of failures) console.log(`  ✗ ${f}`);
