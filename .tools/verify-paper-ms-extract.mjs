@@ -2099,7 +2099,8 @@ check('A62 没有官方编号的给分点保留（code 留空，不许编编号�
 
 {
   /* A82：候选计划里 official-totals 段**必须排在 legacy / shared 之后**
-   * ⇒ 旧判据仍优先 ⇒ 结构上不可能引入回归。 */
+   * ⇒ 旧判据仍优先 ⇒ 结构上不可能引入回归。
+   * ⚠ 且**恰好 4 个候选**（2 载体 × 2 表头模式）⇒ 多登记一个也算破结构。 */
   const plan = candidatePlan();
   const idxOt = firstIndexOf(plan, 'official-totals', 'legacy');
   const idxMpLegacy = firstIndexOf(plan, 'mark-points', 'legacy');
@@ -2108,10 +2109,10 @@ check('A62 没有官方编号的给分点保留（code 留空，不许编编号�
   const otIdx = plan.map((s, i) => (s.parser === 'official-totals' ? i : -1)).filter((i) => i >= 0);
   const lastNonOt = plan.map((s, i) => (s.parser === 'official-totals' ? -1 : i)).filter((i) => i >= 0).pop();
   check(
-    'A82 候选计划：official-totals 段必须排在所有 legacy / shared 候选之后（零回归的结构保证）',
+    'A82 候选计划：official-totals 段必须排在所有 legacy / shared 候选之后，且恰好 4 个候选（零回归的结构保证）',
     idxOt > idxMpLegacy && idxOt > idxLmLegacy && idxOt > idxMpShared &&
-      otIdx.length > 0 && otIdx.every((i) => i > lastNonOt),
-    JSON.stringify({ idxOt, idxMpLegacy, idxLmLegacy, idxMpShared, otIdx, lastNonOt })
+      otIdx.length === 4 && otIdx.every((i) => i > lastNonOt),
+    JSON.stringify({ idxOt, idxMpLegacy, idxLmLegacy, idxMpShared, otCount: otIdx.length, otIdx, lastNonOt })
   );
 }
 

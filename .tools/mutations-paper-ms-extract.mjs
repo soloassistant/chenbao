@@ -551,19 +551,19 @@ export default [
   {
     label: '官方总分行：卷级对账失效（永远算通过）⇒ A81 必须红（总分对不上也进可答题集合）',
     file: '.tools/lib/ms-official-totals.mjs',
-    from: '  if (!problems.length && !pointProblems.length) {',
-    to: '  if (true) {',
+    from: '  if (Number.isFinite(declared) && declared > 0 && sumPoints !== declared) {',
+    to: '  if (false) {',
     cmd: CMD
   },
   {
-    label: '官方总分行：大题级交叉核对失效（不再比对小问合计与官方 Total）⇒ A80 必须红',
+    label: '官方总分行：大题级交叉核对失效（不再比对小问合计与官方 Total）⇒ A86 必须红',
     file: '.tools/lib/ms-official-totals.mjs',
-    from: '    if (got !== Number(off)) {\n      pointProblems.push(`第 ${q} 大题：小问给分点合计 ${got} ≠ 官方总分 ${off}`);\n    }',
-    to: '    if (false) {\n      pointProblems.push(`第 ${q} 大题：小问给分点合计 ${got} ≠ 官方总分 ${off}`);\n    }',
+    from: '    if (got > 0 && got !== Number(off)) {',
+    to: '    if (false) {',
     cmd: CMD
   },
   {
-    label: '候选计划：official-totals 段被提到 legacy / shared **之前** ⇒ A82 必须红（新判据抢在旧判据前面 ⇒ 回归）',
+    label: '候选计划：official-totals 候选被**重复登记**（同一判据在计划里跑两遍）⇒ A82 必须红（候选计划结构被污染）',
     file: '.tools/lib/ms-header-plan.mjs',
     from: "  for (const source of ['column', 'bracket']) {",
     to: "  plan.push({ parser: 'official-totals', headerMode: 'legacy', variant: 'official-totals,column', partMarkSource: 'column' });\n  for (const source of ['column', 'bracket']) {",
@@ -576,4 +576,11 @@ export default [
     to: "  for (const source of ['column']) {",
     cmd: CMD
   }
+  {
+    label: '候选计划：official-totals 段被提到 legacy / shared **之前** ⇒ A82 必须红（新判据抢在旧判据前面 ⇒ 回归）',
+    file: '.tools/lib/ms-header-plan.mjs',
+    from: "  const plan = [];\n\n  /* ── 阶段 1：legacy（与历史抽取逐字一致） ── */",
+    to: "  const plan = [];\n\n  /* ⚠ 变异：official-totals 段被提到最前 */\n  for (const source of ['column', 'bracket']) {\n    for (const headerMode of ['legacy', 'shared']) {\n      plan.push({\n        parser: 'official-totals',\n        headerMode,\n        variant: `official-totals,${source}${headerMode === 'shared' ? ',shared-header' : ''}`,\n        partMarkSource: source\n      });\n    }\n  }\n\n  /* ── 阶段 1：legacy（与历史抽取逐字一致） ── */",
+    cmd: CMD
+  },
 ];
