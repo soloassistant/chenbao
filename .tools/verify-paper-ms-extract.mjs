@@ -1996,6 +1996,7 @@ check('A62 没有官方编号的给分点保留（code 留空，不许编编号�
       gap12: { parts: gap12.parts.length, points: ptsOf(gap12), total: gap12.parts[0] && gap12.parts[0].totalMark },
       gap6: { parts: gap6.parts.length, points: ptsOf(gap6) }
     }));
+console.log(`\nPASS ${pass} / FAIL ${fail}`);
 if (fail) {
   for (const f of failures) console.log(`  ✗ ${f}`);
   process.exit(1);
