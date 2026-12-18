@@ -87,27 +87,31 @@ for (const rec of products.papers || []) {
   }
   const ms = msByKey.get(rec.key);
   const detail = Array.isArray(rec.pointsDetail) ? rec.pointsDetail : [];
+  const pointsDetail = detail.map((d) => ({
+    no: String(d.no),
+    totalMark: Number(d.totalMark) || 0,
+    points: (d.points || []).map((x) => {
+      const code = String(x.code || '');
+      /* 没有官方编号的给分点（「每行一个分值」型，实测 46642 个）⇒ 不写 `code` 字段
+       * （空串也占 `"code":""` 10 字节 ⇒ 全量 466 KB）；客户端读 `p.code || ''` 同口径。 */
+      return {
+        ...(code ? { code } : {}),
+        mark: Number(x.mark) || 0,
+        text: clip(x.text)
+      };
+    })
+  }));
+  const partTotals = (rec.partTotals || []).map((t) => ({
+    no: String(t.no),
+    totalMark: Number(t.totalMark) || 0
+  }));
   papers.push({
     key: qpKey,
     declaredTotal: Number(rec.declaredTotal) || 0,
-    partTotals: (rec.partTotals || []).map((t) => ({
-      no: String(t.no),
-      totalMark: Number(t.totalMark) || 0
-    })),
-    pointsDetail: detail.map((d) => ({
-      no: String(d.no),
-      totalMark: Number(d.totalMark) || 0,
-      points: (d.points || []).map((x) => {
-        const code = String(x.code || '');
-        /* 没有官方编号的给分点（「每行一个分值」型，实测 46642 个）⇒ 不写 `code` 字段
-         * （空串也占 `"code":""` 10 字节 ⇒ 全量 466 KB）；客户端读 `p.code || ''` 同口径。 */
-        return {
-          ...(code ? { code } : {}),
-          mark: Number(x.mark) || 0,
-          text: clip(x.text)
-        };
-      })
-    })),
+    /* ⚠ 有给分点明细时 `partTotals` 是 `pointsDetail` 的逐项投影（no/totalMark 完全一致，实测 0 冲突）
+     *   ⇒ 不再重复写一份（实测省 1.8 MB）；客户端 `bulkPartTotals()` 缺省时从 `pointsDetail` 取。 */
+    ...(pointsDetail.length || !partTotals.length ? {} : { partTotals }),
+    pointsDetail,
     qpUrl: String(qp.url || ''),
     msUrl: String((ms && ms.url) || rec.source?.url || '')
   });

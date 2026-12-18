@@ -28,7 +28,7 @@ export default [
   {
     label: '判定：对账判据不再看小问级官方总分（所有卷都判成对账通过）',
     file: 'src/services/paperBulkSelfAssess.ts',
-    from: '  const parts = Array.isArray(record.partTotals) ? record.partTotals : [];\n  if (!parts.length) return false;',
+    from: '  const parts = bulkPartTotals(record);\n  if (!parts.length) return false;',
     to: '  const parts = [];\n  if (!parts.length) return false;',
     cmd: 'node .tools/verify-paper-bulk-selfassess.mjs'
   },

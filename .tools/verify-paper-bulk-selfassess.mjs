@@ -363,8 +363,10 @@ let conflict = 0;
 let conflictExample = '';
 for (const p of realPapers) {
   const rec = wireByKey.get(p.key);
-  if (!rec || !Array.isArray(rec.partTotals)) continue;
-  const byNo = new Map(rec.partTotals.map((t) => [String(t.no), Number(t.totalMark) || 0]));
+  if (!rec) continue;
+  const recParts = bulk.bulkPartTotals(rec);
+  if (!recParts.length) continue;
+  const byNo = new Map(recParts.map((t) => [String(t.no), Number(t.totalMark) || 0]));
   for (const q of p.questions || []) {
     const t = byNo.get(String(q.no));
     if (t === undefined) continue;

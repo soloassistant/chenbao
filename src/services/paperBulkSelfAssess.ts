@@ -123,11 +123,25 @@ const SEASON_MONTHS: Record<string, string> = {
  * ⚠ 为什么要重算：产物里的 `sumPartTotals` 是抽取器自己写的，
  *   万一抽取器算错，这里就跟着错 ⇒ 站内会给出「看起来能打分、其实不准」的分数。
  */
+/**
+ * 每小问官方总分的投影（纯函数）。
+ *
+ * ⚠ 接线产物在**有给分点明细**时不再重复写 `partTotals`
+ *   （它与 `pointsDetail` 的 no/totalMark 完全一致，实测 0 冲突；省 ~1.8 MB bundle 体积）
+ *   ⇒ 缺省时从 `pointsDetail` 取。
+ */
+export function bulkPartTotals(record: WireRecord | null | undefined): { no: string; totalMark: number }[] {
+  if (!record) return [];
+  if (Array.isArray(record.partTotals) && record.partTotals.length) return record.partTotals;
+  const detail = Array.isArray(record.pointsDetail) ? record.pointsDetail : [];
+  return detail.map((p) => ({ no: String(p.no), totalMark: Number(p.totalMark) || 0 }));
+}
+
 export function bulkPaperUsable(record: WireRecord | null | undefined): boolean {
   if (!record) return false;
   const declared = Number(record.declaredTotal);
   if (!Number.isFinite(declared) || declared <= 0) return false;
-  const parts = Array.isArray(record.partTotals) ? record.partTotals : [];
+  const parts = bulkPartTotals(record);
   if (!parts.length) return false;
   const sum = parts.reduce((a, p) => a + (Number(p && p.totalMark) || 0), 0);
   return sum === declared;
@@ -243,7 +257,7 @@ export function buildBulkSelfAssessPapers(records: WireRecord[]): SubjectivePape
     if (!rec.qpUrl) continue;
 
     const units: SubjectiveUnit[] = [];
-    for (const p of rec.partTotals || []) {
+    for (const p of bulkPartTotals(rec)) {
       const unit = bulkUnitOf(rec, p.no, p.totalMark);
       if (unit) units.push(unit);
     }
