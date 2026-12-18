@@ -64,11 +64,30 @@ export function expectedBulkPath(item) {
 }
 
 /**
+ * 副本根 = `<产物根>/papers`。
+ *
+ * ⚠ **调用方一律传「产物根」（如 `dist`），不要传副本根** ——
+ *   2026-12-17 实测踩过：门禁把 `dist/papers` 当产物根传进来，判定逻辑内部又拼一层
+ *   `papers/` ⇒ 实际查的是 `dist/papers/papers/` ⇒ 7693 份副本全部判成「不在盘上」。
+ *   这类错误极安静（只红一条断言，像语料没抓完），所以路径解析必须只有这一份。
+ */
+export function bulkAssetRoot(outRoot) {
+  return path.join(String(outRoot || ''), 'papers');
+}
+
+/** 某条登记在盘上的绝对路径（`''` = 路径字段为空，判不了）。 */
+export function bulkCopyAbsPath(outRoot, item) {
+  const rel = String((item && item.path) || '').replace(/^papers\//, '');
+  if (!rel) return '';
+  return path.join(bulkAssetRoot(outRoot), rel);
+}
+
+/**
  * 登记完整性判定（**纯函数**：盘上 I/O 通过注入的 hashFile / statFile 完成）。
  *
  * @param {Array<object>} items 登记条目
  * @param {object} opts
- * @param {string} opts.assetRoot 副本根目录（`<out>/papers`）
+ * @param {string} opts.outRoot **产物根**（如 `dist`），不是副本根
  * @param {(abs:string)=>string} opts.hashFile 哈希函数（注入 ⇒ 可测）
  * @param {(abs:string)=>number} opts.statFile 文件大小（注入 ⇒ 可测）
  * @param {(abs:string)=>boolean} [opts.isPdf] 是不是 PDF
@@ -80,6 +99,7 @@ export function validateBulkRegistry(items, opts) {
   const list = Array.isArray(items) ? items : [];
   const allowedHosts = opts.allowedHosts instanceof Set ? opts.allowedHosts : new Set();
   const statFile = typeof opts.statFile === 'function' ? opts.statFile : defaultStatFile;
+  const outRoot = String(opts.outRoot || '');
 
   const dupKeys = [];
   const badKey = [];
@@ -112,9 +132,8 @@ export function validateBulkRegistry(items, opts) {
     }
 
     /* 登记的字节数必须与盘上实测一致 */
-    const rel = String(it.path || '').replace(/^papers\//, '');
-    if (rel) {
-      const abs = path.join(opts.assetRoot, rel);
+    const abs = bulkCopyAbsPath(outRoot, it);
+    if (abs) {
       let size = -1;
       try {
         size = statFile(abs);
@@ -127,7 +146,7 @@ export function validateBulkRegistry(items, opts) {
     }
   }
 
-  const disk = checkBuiltinFilesOnDisk(list, opts.assetRoot, opts.hashFile, opts.isPdf);
+  const disk = checkBuiltinFilesOnDisk(list, bulkAssetRoot(outRoot), opts.hashFile, opts.isPdf);
 
   return {
     total: list.length,
@@ -146,6 +165,24 @@ export function validateBulkRegistry(items, opts) {
 /** 默认的「文件多大」。 */
 export function defaultStatFile(abs) {
   return fs.statSync(abs).size;
+}
+
+/**
+ * 「站内副本真的在盘上」的**唯一入口**（门禁的构造夹具与真实盘上核对走同一条路径）。
+ *
+ * @param {Array<object>} items 批量登记条目
+ * @param {string} outRoot **产物根**（如 `dist`）——不是副本根
+ * @param {object} opts 透传给 `validateBulkRegistry`（hashFile / statFile / isPdf / allowedHosts）
+ * @returns {{skipped:boolean, copyRoot:string, result:object|null}}
+ *          `skipped=true` = 该产物根下没有 `papers/` 目录（环境不具备，不是通过）
+ */
+export function checkBulkCopiesOnDisk(items, outRoot, opts = {}) {
+  const copyRoot = bulkAssetRoot(outRoot);
+  if (!fs.existsSync(copyRoot)) {
+    return { skipped: true, copyRoot, result: null };
+  }
+  const result = validateBulkRegistry(items, { ...opts, outRoot });
+  return { skipped: false, copyRoot, result };
 }
 
 /**

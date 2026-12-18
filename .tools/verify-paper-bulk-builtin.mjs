@@ -35,7 +35,8 @@ import {
   bulkKeyOf,
   validateBulkRegistry,
   expectedBulkPath,
-  findShadowedBulkItems
+  findShadowedBulkItems,
+  checkBulkCopiesOnDisk
 } from './lib/paper-bulk-registry.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -109,12 +110,15 @@ function buildFixture(items, opts = {}) {
 
 const allowed = new Set(['pastpapers.papacambridge.com']);
 /**
- * `assetRoot` 语义 = `<out>/papers`（登记里的 path 是 `papers/<key>/<role>.pdf`，
- * 共享函数会剥掉 `papers/` 前缀再拼到 assetRoot 上）⇒ 构造夹具时根目录要带这一层。
+ * `outRoot` 语义 = **产物根**（如 `dist`）；副本根由共享纯函数自己拼成 `<outRoot>/papers`。
+ *
+ * ⚠ 2026-12-17 实测踩过：这里曾把 `dist/papers` 当产物根传进来，纯函数内部再拼一层
+ *   `papers/` ⇒ 实际查 `dist/papers/papers/` ⇒ 7693 份副本全判「不在盘上」。
+ *   现在根解析只有共享纯函数一份，本地 wrapper 不许再拼 `papers`。
  */
-const validate = (items, root, allowedHosts = allowed) =>
+const validate = (items, outRoot, allowedHosts = allowed) =>
   validateBulkRegistry(items, {
-    assetRoot: path.join(root, 'papers'),
+    outRoot,
     hashFile: hashOf,
     statFile: (abs) => fs.statSync(abs).size,
     allowedHosts
@@ -202,6 +206,40 @@ const validate = (items, root, allowedHosts = allowed) =>
   const shadowed = findShadowedBulkItems(items, { 'https://other/x.pdf': {} });
   check('A11 未被覆盖的条目不被误报', shadowed.length === 0, `shadowed=${shadowed.length}`);
 }
+{
+  /* 「盘上副本核对」这条链路（根解析 + 文件存在 + 哈希 + 体积 + 文件头）必须自己就有判别力。
+   * 用**构造夹具**走与真实盘上核对**同一条**入口（`checkBulkCopiesOnDisk`），
+   * 于是「副本根多拼一层 papers/」这类错误会被这条断言打红，而不是等真实语料来暴露。 */
+  const items = [mkItem({})];
+  const root = buildFixture(items);
+  const c = checkBulkCopiesOnDisk(items, root, {
+    hashFile: hashOf,
+    statFile: (abs) => fs.statSync(abs).size,
+    allowedHosts: allowed
+  });
+  const r = c.result;
+  const clean =
+    !c.skipped &&
+    r &&
+    r.missing.length === 0 &&
+    r.hashBad.length === 0 &&
+    r.bytesBad.length === 0 &&
+    r.magicBad.length === 0;
+  check('A12 盘上副本核对（构造夹具）全项通过', clean, `skipped=${c.skipped} copyRoot=${c.copyRoot}`);
+}
+{
+  /* 反面：把**副本根**当产物根传进来（历史 B11 红项的根因）⇒ 必须被判成「查不到」，
+   * 不许静默通过。 */
+  const items = [mkItem({})];
+  const root = buildFixture(items);
+  const c = checkBulkCopiesOnDisk(items, path.join(root, 'papers'), {
+    hashFile: hashOf,
+    statFile: (abs) => fs.statSync(abs).size,
+    allowedHosts: allowed
+  });
+  const detected = c.skipped || (c.result && c.result.missing.length === items.length);
+  check('A13 产物根传错时必须判出「查不到」而不是静默通过', detected, `skipped=${c.skipped} copyRoot=${c.copyRoot}`);
+}
 
 /* ── B 组：真实登记 ────────────────────────────────────────────────── */
 
@@ -270,11 +308,15 @@ if (!fs.existsSync(BULK_FILE)) {
   if (!DIST) {
     console.log('SKIP B11 盘上实体核对 — 未传 --dist（CI 跑登记层；发布前请加 --dist dist）');
   } else {
-    const assetRoot = path.join(DIST, 'papers');
-    if (!fs.existsSync(assetRoot)) {
-      console.log(`SKIP B11 盘上实体核对 — ${assetRoot} 不存在`);
+    const c = checkBulkCopiesOnDisk(items, DIST, {
+      hashFile: hashOf,
+      statFile: (abs) => fs.statSync(abs).size,
+      allowedHosts
+    });
+    if (c.skipped) {
+      console.log(`SKIP B11 盘上实体核对 — ${c.copyRoot} 不存在`);
     } else {
-      const r = validate(items, assetRoot);
+      const r = c.result;
       check('B11 副本文件全部在盘上', r.missing.length === 0, `缺 ${r.missing.length} 份`);
       check('B12 副本内容指纹与登记一致', r.hashBad.length === 0, `不符 ${r.hashBad.length} 份`);
       check('B13 副本字节数与登记一致', r.bytesBad.length === 0, `不符 ${r.bytesBad.length} 份`);

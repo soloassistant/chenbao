@@ -95,5 +95,26 @@ export default [
     to:
       '      "authorizedBy": "",\n      "authorizedAt": "2026-12-16",\n      "reason": "2026-12-16 产品负责人授权：CAIE 外链',
     cmd: CMD
+  },
+  {
+    label: '副本根多拼一层 papers/ ⇒ A1/A12 必须红（查的是 papers/papers/，副本全判不在盘上）',
+    file: '.tools/lib/paper-bulk-registry.mjs',
+    from: "  return path.join(String(outRoot || ''), 'papers');",
+    to: "  return path.join(String(outRoot || ''), 'papers', 'papers');",
+    cmd: CMD
+  },
+  {
+    label: '盘上绝对路径不再剥 papers/ 前缀 ⇒ A6 必须红（体积核对打在错的文件上 ⇒ 静默失效）',
+    file: '.tools/lib/paper-bulk-registry.mjs',
+    from: "  const rel = String((item && item.path) || '').replace(/^papers\\//, '');",
+    to: "  const rel = String((item && item.path) || '');",
+    cmd: CMD
+  },
+  {
+    label: '盘上核对的产物根被换成副本根（2026-12-17 B11 红项的根因）⇒ A12 必须红',
+    file: '.tools/lib/paper-bulk-registry.mjs',
+    from: '  const result = validateBulkRegistry(items, { ...opts, outRoot });',
+    to: '  const result = validateBulkRegistry(items, { ...opts, outRoot: copyRoot });',
+    cmd: CMD
   }
 ];
