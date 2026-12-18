@@ -413,5 +413,19 @@ export default [
     from: '  if (i === 0 && list.length) {',
     to: '  if (false) {',
     cmd: CMD
+  },
+  {
+    label: '行内方括号版式：小问号不再做顺序约束（`1 mark …` / 裸数字被当成新小问）⇒ A64 必须红',
+    file: '.tools/lib/ms-bracket-inline.mjs',
+    from: '  if (a === b) return /\\(/.test(merged);\n  return a === b + 1;',
+    to: '  return true;',
+    cmd: CMD
+  },
+  {
+    label: '行内方括号版式：顶号读不出（顺序约束永远拒接 ⇒ 整族只留第一个小问）⇒ A64 必须红',
+    file: '.tools/lib/ms-bracket-inline.mjs',
+    from: "  const m = /^(\\d{1,2})/.exec(String(no || ''));\n  return m ? Number(m[1]) : null;",
+    to: '  return null;',
+    cmd: CMD
   }
 ];

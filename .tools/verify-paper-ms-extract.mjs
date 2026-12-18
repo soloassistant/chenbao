@@ -65,6 +65,10 @@ const {
   mergePartTokens,
   splitPartTokens
 } = await import(pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-old-style.mjs')).href);
+/* 2026-12-18：行内方括号分值版式（2015 旧卷 `… ; [1]`） */
+const { parseBracketInline, acceptPartChange, bracketMarksOf } = await import(
+  pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-bracket-inline.mjs')).href
+);
 
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, ''));
 
@@ -1501,6 +1505,73 @@ check('A62 没有官方编号的给分点保留（code 留空，不许编编号�
       && ex.parts[0].no === '1(a)' && ex.parts[1].no === '1(b)(i)'
       && ex.sum === 2 && chk.ok === true,
     JSON.stringify({ tokens: sp.tokens, nos: ex.parts.map((p) => p.no), sum: ex.sum, layoutKind: layout.kind }));
+}
+
+/* ── A64：行内方括号分值版式（2015 旧卷 `… ; [1]`）──
+ * ⚠ 这族卷（0610/9702/9700/9709 的 s15/w15/s16 等）分值写在行尾方括号里，
+ *   且到处是 `1 mark if YES / NO column correct` 这种以数字开头的普通行
+ *   ⇒ 小问号必须**顺序推进**才认（否则 [5] 会被算进假小问）。 */
+{
+  const ls = [
+    line({ text: 'Question Answers Marks Guidance for examiners', words: [
+      { text: 'Question', x0: 62, x1: 105 },
+      { text: 'Answers', x0: 110, x1: 160 },
+      { text: 'Marks', x0: 170, x1: 205 },
+      { text: 'Guidance', x0: 210, x1: 265 }
+    ] }),
+    line({ text: '1 (a) backbone ; [1]', words: [
+      { text: '1', x0: 62, x1: 70 },
+      { text: '(a)', x0: 74, x1: 90 },
+      { text: 'backbone', x0: 100, x1: 150 },
+      { text: ';', x0: 152, x1: 156 },
+      { text: '[1]', x0: 435, x1: 448 }
+    ] }),
+    line({ text: '1 mark if YES / NO column correct', words: [
+      { text: '1', x0: 479, x1: 486 },
+      { text: 'mark', x0: 488, x1: 510 },
+      { text: 'if', x0: 512, x1: 520 },
+      { text: 'YES', x0: 522, x1: 545 }
+    ] }),
+    line({ text: '(b) (i) fish ;', words: [
+      { text: '(b)', x0: 84, x1: 100 },
+      { text: '(i)', x0: 102, x1: 116 },
+      { text: 'fish', x0: 120, x1: 145 },
+      { text: ';', x0: 146, x1: 150 }
+    ] }),
+    line({ text: 'reptile ; [2]', words: [
+      { text: 'reptile', x0: 134, x1: 190 },
+      { text: ';', x0: 192, x1: 196 },
+      { text: '[2]', x0: 435, x1: 448 }
+    ] }),
+    line({ text: '2 (a) next part ; [3]', words: [
+      { text: '2', x0: 62, x1: 70 },
+      { text: '(a)', x0: 74, x1: 90 },
+      { text: 'next', x0: 100, x1: 130 },
+      { text: 'part', x0: 132, x1: 160 },
+      { text: ';', x0: 162, x1: 166 },
+      { text: '[3]', x0: 435, x1: 448 }
+    ] })
+  ];
+  const ex = parseBracketInline(ls);
+  const marks = bracketMarksOf('[1] test [2] [Total: 4]');
+  check('A64 行内方括号分值版式：… ; [1] 按小问归并 + 顺序约束挡住 1 mark / 裸数字噪声 + Σ 对账',
+    marks.length === 2 && marks[0] === 1 && marks[1] === 2 &&
+      acceptPartChange('1(a)', '1') === false &&
+      acceptPartChange('1(a)', '1(b)') === true &&
+      acceptPartChange('1', '2') === true &&
+      acceptPartChange('2', '4') === false &&
+      ex.parts.length === 3 &&
+      ex.parts[0].no === '1(a)' && ex.parts[0].totalMark === 1 &&
+      ex.parts[1].no === '1(b)(i)' && ex.parts[1].totalMark === 2 &&
+      ex.parts[2].no === '2(a)' && ex.parts[2].totalMark === 3 &&
+      ex.sum === 6 && ex.problems.length === 0,
+    JSON.stringify({
+      marks,
+      nos: ex.parts.map((p) => p.no),
+      totals: ex.parts.map((p) => p.totalMark),
+      sum: ex.sum,
+      problems: ex.problems
+    }));
 }
 
 console.log(`\nPASS ${pass} / FAIL ${fail}`);

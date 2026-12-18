@@ -130,6 +130,10 @@ const {
 const { detectMcqKeyLayout, extractMcqKeyAnswers, checkMcqKeyTotal } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-mcq-key.mjs')).href
 );
+/* 2026-12-18：行内方括号分值版式（2015 年前后的 CAIE 旧卷 `… ; [1]`）。 */
+const { parseBracketInline } = await import(
+  pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-bracket-inline.mjs')).href
+);
 
 /* ── 锁 ─────────────────────────────────────────────────────────────── */
 
@@ -539,6 +543,42 @@ async function extractOne(it) {
       });
       if (oldOk) return finalize();
     }
+  }
+
+  /* ── 版式 E：**行内方括号分值**（2015 年前后的 CAIE 旧卷）
+   * 形态（实测 0610_s15_ms_22、9702_s16_ms_22）：
+   *   表头 `Question Answers Marks Guidance for examiners`；分值不在单列里，而是写在行尾的 `[1]`；
+   *   小问总分 = 该小问所有 `[N]` 之和；另有 `[Total: N]` 大题行。
+   * ⚠ 旧卷到处是以数字开头的普通句（`1 mark if YES / NO column correct`）⇒
+   *   小问号必须**顺序推进**才认（共享纯函数 `acceptPartChange`，见 ms-bracket-inline.mjs）。
+   * ⚠ 放在 old-style 之后、line-marks 之前：old-style 已判 ok 的卷会提前 return（优先级更高）。 */
+  const brEx = parseBracketInline(lines);
+  if (brEx.parts.length) {
+    const brNoPoints = brEx.parts.filter((p) => !p.points.length).length;
+    const brSumOk = declared !== null && brEx.sum === declared;
+    const brOk = brSumOk && brNoPoints === 0;
+    candidates.push({
+      mode: 'bracket-inline',
+      ok: brOk,
+      reason: brOk ? '' : brSumOk ? 'part-without-marks' : 'paper-total-mismatch',
+      detail: brOk
+        ? ''
+        : `${brSumOk ? '' : `官方封面总分 ${declared ?? '未能核实'}；方括号分值合计 ${brEx.sum}`}${
+            brNoPoints ? `${brSumOk ? '' : '；'}${brNoPoints} 个小问没读到 [N] 分值` : ''
+          }`,
+      declared,
+      sum: brEx.sum,
+      parts: brEx.parts.length,
+      matchedParts: brEx.parts.length - brNoPoints,
+      partTotals: brEx.parts.map((p) => ({
+        no: p.no,
+        totalMark: p.totalMark,
+        points: p.points.length
+      })),
+      detailParts: toPointsDetail(brEx.parts),
+      problems: brEx.problems.slice(0, 10)
+    });
+    if (brOk) return finalize();
   }
 
   /* ── 版式 C：Marks 列是**每行分值**（结构题卷，如 0610/0620 Paper 3） ──
