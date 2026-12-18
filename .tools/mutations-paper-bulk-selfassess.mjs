@@ -20,16 +20,16 @@
 export default [
   {
     label: '接线：ms key 不再换成 qp key（站内取不到卷）',
-    file: 'src/services/paperBulkSelfAssess.ts',
+    file: '.tools/lib/paper-bulk-selfassess.mjs',
     from: "return raw.replace('_ms_', '_qp_');",
     to: 'return raw;',
     cmd: 'node .tools/verify-paper-bulk-selfassess.mjs'
   },
   {
-    label: '判定：不再看抽取器自报的 ok 标志',
+    label: '判定：对账判据不再看小问级官方总分（所有卷都判成对账通过）',
     file: 'src/services/paperBulkSelfAssess.ts',
-    from: "if (!record || record.ok !== true) return false;",
-    to: 'if (!record) return false;',
+    from: '  const parts = Array.isArray(record.partTotals) ? record.partTotals : [];\n  if (!parts.length) return false;',
+    to: '  const parts = [];\n  if (!parts.length) return false;',
     cmd: 'node .tools/verify-paper-bulk-selfassess.mjs'
   },
   {
@@ -78,7 +78,7 @@ export default [
   {
     label: '过滤：不再要求站内有题面副本',
     file: 'src/services/paperBulkSelfAssess.ts',
-    from: '    if (!qp) continue;',
+    from: '    if (!rec.qpUrl) continue;',
     to: '    /* 变异：不再检查题面副本 */',
     cmd: 'node .tools/verify-paper-bulk-selfassess.mjs'
   },

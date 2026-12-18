@@ -31,7 +31,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -100,7 +100,6 @@ if (!bulk || !subject) {
 }
 
 for (const fn of [
-  'bulkQpKey',
   'bulkPaperUsable',
   'bulkGroupOf',
   'bulkUnitOf',
@@ -114,12 +113,18 @@ for (const fn of [
   ok(`A3 导出 ${fn} 存在且是函数`, typeof bulk[fn] === 'function');
 }
 
+/* key 映射住共享纯函数（.mjs）—— 派生脚本与客户端的产物口径靠它对齐 */
+const keyMap = await import(pathToFileURL(path.join(ROOT, '.tools/lib/paper-bulk-selfassess.mjs')).href);
+for (const fn of ['bulkQpKey', 'parseBulkKey']) {
+  ok(`A4 共享纯函数导出 ${fn} 存在且是函数`, typeof keyMap[fn] === 'function');
+}
+
 /* ── B. ms key → qp key ─────────────────────────────────────────── */
 section('B. bulkQpKey：ms key → qp key（构造输入）');
-ok('B1 ms key 的角色段换成 qp', bulk.bulkQpKey('0500_m23_ms_12') === '0500_m23_qp_12');
-ok('B2 空串返回空串', bulk.bulkQpKey('') === '');
-ok('B3 不含 _ms_ 的原样返回', bulk.bulkQpKey('9709_s24_qp_11') === '9709_s24_qp_11');
-ok('B4 只换第一处角色段', bulk.bulkQpKey('a_ms_b_ms_c') === 'a_qp_b_ms_c');
+ok('B1 ms key 的角色段换成 qp', keyMap.bulkQpKey('0500_m23_ms_12') === '0500_m23_qp_12');
+ok('B2 空串返回空串', keyMap.bulkQpKey('') === '');
+ok('B3 不含 _ms_ 的原样返回', keyMap.bulkQpKey('9709_s24_qp_11') === '9709_s24_qp_11');
+ok('B4 只换第一处角色段', keyMap.bulkQpKey('a_ms_b_ms_c') === 'a_qp_b_ms_c');
 
 /* ── C. 官方总分对账判据 ────────────────────────────────────────── */
 section('C. bulkPaperUsable：官方总分对账（构造输入）');
@@ -131,8 +136,8 @@ ok(
   ] }) === true
 );
 ok(
-  'C2 抽取器自己标了失败 ⇒ 不可用',
-  bulk.bulkPaperUsable({ key: 'k', ok: false, declaredTotal: 6, partTotals: [{ no: '1', totalMark: 6, points: 1 }] }) === false
+  'C2 封面总分读不到（缺失）⇒ 不可用',
+  bulk.bulkPaperUsable({ key: 'k', partTotals: [{ no: '1', totalMark: 6, points: 1 }] }) === false
 );
 ok(
   'C3 各小问之和 ≠ 封面总分 ⇒ 不可用',
@@ -196,40 +201,35 @@ ok('E7 大题号取自小问号', !!uWith && uWith.group === '1');
 
 /* ── F. 三道过滤 ───────────────────────────────────────────────── */
 section('F. buildBulkSelfAssessPapers：三道过滤（构造输入）');
-const REG = [
-  { key: '0500_m23_qp_12', role: 'qp', url: 'https://x/0500_m23_qp_12.pdf', path: 'papers/0500_m23_qp_12/qp.pdf' },
-  { key: '0500_m23_ms_12', role: 'ms', url: 'https://x/0500_m23_ms_12.pdf', path: 'papers/0500_m23_ms_12/ms.pdf' }
-];
 const REC = [
   {
-    key: '0500_m23_ms_12',
-    ok: true,
+    key: '0500_m23_qp_12',
     declaredTotal: 3,
-    partTotals: [{ no: '1(a)', totalMark: 3, points: 1 }]
+    partTotals: [{ no: '1(a)', totalMark: 3 }],
+    qpUrl: 'https://x/0500_m23_qp_12.pdf',
+    msUrl: 'https://x/0500_m23_ms_12.pdf'
   }
 ];
-const built = bulk.buildBulkSelfAssessPapers(REC, REG);
+const built = bulk.buildBulkSelfAssessPapers(REC);
 ok('F1 对账通过 + 有题面副本 ⇒ 进得来', built.length === 1);
 ok('F2 卷 key = qp key', built.length === 1 && built[0].key === '0500_m23_qp_12');
-ok('F3 题面 URL 取自站内副本登记', built.length === 1 && built[0].qpUrl === 'https://x/0500_m23_qp_12.pdf');
-ok('F4 评分标准 URL 取自 ms 原件', built.length === 1 && built[0].msUrl === 'https://x/0500_m23_ms_12.pdf');
+ok('F3 题面 URL 取自接线产物', built.length === 1 && built[0].qpUrl === 'https://x/0500_m23_qp_12.pdf');
+ok('F4 评分标准 URL 取自接线产物', built.length === 1 && built[0].msUrl === 'https://x/0500_m23_ms_12.pdf');
 ok(
   'F5 没有题面副本 ⇒ 不进（用户点进来啥也看不到）',
-  bulk.buildBulkSelfAssessPapers(REC, [{ key: '0500_m23_ms_12', role: 'ms' }]).length === 0
+  bulk.buildBulkSelfAssessPapers([{ ...REC[0], qpUrl: '' }]).length === 0
 );
 ok(
   'F6 对账不过 ⇒ 不进',
-  bulk.buildBulkSelfAssessPapers(
-    [{ key: '0500_m23_ms_12', ok: true, declaredTotal: 9, partTotals: [{ no: '1(a)', totalMark: 3, points: 1 }] }],
-    REG
-  ).length === 0
+  bulk.buildBulkSelfAssessPapers([
+    { ...REC[0], declaredTotal: 9 }
+  ]).length === 0
 );
 ok(
   'F7 key 形态非法 ⇒ 不进',
-  bulk.buildBulkSelfAssessPapers(
-    [{ key: 'weird_ms_x', ok: true, declaredTotal: 3, partTotals: [{ no: '1(a)', totalMark: 3, points: 1 }] }],
-    REG
-  ).length === 0
+  bulk.buildBulkSelfAssessPapers([
+    { ...REC[0], key: 'weird_qp_x' }
+  ]).length === 0
 );
 ok(
   'F8 大题按小问号数字前缀聚合（不是每个小问一个大题）',
@@ -246,9 +246,12 @@ ok(
 
 /* ── G. 真实数据一致性 ─────────────────────────────────────────── */
 section('G. 真实数据一致性（逐份核对，不许静默少算）');
+const wirePath = path.join(ROOT, 'src/data/paperBulkSelfAssess.json');
+const wireDoc = readJson(wirePath);
 const pointsDoc = readJson(path.join(ROOT, 'src/data/paperBulkMarkPoints.json'));
 const registryDoc = readJson(path.join(ROOT, 'src/data/paperBuiltinBulk.json'));
 const builtinDoc = readJson(path.join(ROOT, 'src/data/paperBuiltin.json'));
+const realWire = wireDoc.papers || [];
 const realRecords = pointsDoc.papers || [];
 const realRegistry = [
   ...(registryDoc.items || []),
@@ -256,20 +259,43 @@ const realRegistry = [
 ];
 const realPapers = bulk.listBulkSelfAssessPapers();
 
-/* 站内能取到的卷数 ⇄ 产物里「对账通过 + 有题面副本 + key 合法」的份数 */
+/* 客户端能取到的卷数 ⇄ 接线产物里「对账通过 + 有题面副本」的份数 */
 const qpKeys = new Set(realRegistry.filter((i) => i.role === 'qp').map((i) => i.key));
 const expected = realRecords.filter((r) => {
-  if (!bulk.bulkPaperUsable(r)) return false;
-  const qpKey = bulk.bulkQpKey(r.key);
-  if (!bulk.parseBulkKey(qpKey)) return false;
-  return qpKeys.has(qpKey);
+  if (r.ok !== true) return false;
+  if (!qpKeys.has(keyMap.bulkQpKey(r.key))) return false;
+  return bulk.bulkPaperUsable({ declaredTotal: r.declaredTotal, partTotals: r.partTotals });
 }).length;
 ok(
-  `G1 站内能取到的卷数 == 产物里符合条件的份数（${realPapers.length} / ${expected}）`,
+  `G1 客户端能取到的卷数 == 接线产物里符合条件的份数（${realPapers.length} / ${expected}）`,
   realPapers.length === expected,
   `实际 ${realPapers.length}，期望 ${expected}`
 );
 ok('G2 接线的卷数 > 0（接线没断）', realPapers.length > 0, `实际 ${realPapers.length}`);
+
+/* ⚠ 接线产物是**精简**的：审计字段不许混进来（混进来 = 完整产物进 bundle = 首屏背十几 MB） */
+const ALLOWED_WIRE_FIELDS = new Set([
+  'key', 'msKey', 'declaredTotal', 'partTotals', 'pointsDetail', 'qpUrl', 'msUrl'
+]);
+let strayField = 0;
+let strayExample = '';
+for (const rec of realWire) {
+  for (const k of Object.keys(rec || {})) {
+    if (ALLOWED_WIRE_FIELDS.has(k)) continue;
+    strayField += 1;
+    if (!strayExample) strayExample = `${rec.key}.${k}`;
+  }
+}
+ok('G3 接线产物只含白名单字段（审计字段不许混进来）', strayField === 0, `${strayField} 个多余字段（例：${strayExample}）`);
+
+/* ⚠ 接线产物要进 H5 bundle ⇒ 体积必须有上限（否则首屏背十几 MB） */
+const wireBytes = fs.statSync(wirePath).size;
+const WIRE_MAX_BYTES = 8 * 1024 * 1024;
+ok(
+  `G4 接线产物体积 ≤ 8 MB（进 bundle 的量；实测 ${(wireBytes / 1024 / 1024).toFixed(2)} MB）`,
+  wireBytes <= WIRE_MAX_BYTES,
+  `实测 ${(wireBytes / 1024 / 1024).toFixed(2)} MB`
+);
 
 /* 逐份核对：每份卷的各小问官方分值之和 == 封面声明总分 */
 let badSum = 0;
@@ -281,35 +307,35 @@ for (const p of realPapers) {
     if (!badExample) badExample = `${p.key}: Σ${sum} ≠ ${p.maxMark}`;
   }
 }
-ok('G3 每份卷的小问分值之和 == 封面总分', badSum === 0, `${badSum} 份对不上（例：${badExample}）`);
+ok('G5 每份卷的小问分值之和 == 封面总分', badSum === 0, `${badSum} 份对不上（例：${badExample}）`);
 
 /* 每份卷都要有题面 URL（站内副本登记里的原始直链） */
 const noQpUrl = realPapers.filter((p) => !p.qpUrl).length;
-ok('G4 每份卷都有题面 URL', noQpUrl === 0, `${noQpUrl} 份缺`);
+ok('G6 每份卷都有题面 URL', noQpUrl === 0, `${noQpUrl} 份缺`);
 
 /* key 唯一 */
 const keyList = realPapers.map((p) => p.key);
-ok('G5 卷 key 不重复', new Set(keyList).size === keyList.length);
+ok('G7 卷 key 不重复', new Set(keyList).size === keyList.length);
 
-/* ── G6–G10：给分点**明细**与产物的自报口径必须一致 ─────────────────── */
+/* ── G8–G12：给分点**明细**与产物的自报口径必须一致 ─────────────────── */
 const withDetail = realPapers.filter((p) => (p.questions || []).some((q) => q.pointKind === 'code'));
 ok(
-  `G6 有逐点给分点明细的卷，其自评单元必须是 pointKind='code'（${withDetail.length} 份）`,
+  `G8 有逐点给分点明细的卷，其自评单元必须是 pointKind='code'（${withDetail.length} 份）`,
   withDetail.every((p) => (p.questions || []).filter((q) => q.pointKind === 'code').length > 0)
 );
 const wholeOnly = realPapers.filter((p) => !(p.questions || []).some((q) => q.pointKind === 'code'));
 ok(
-  `G7 没有明细的卷必须是 pointKind='single' 且写明原因（${wholeOnly.length} 份）`,
+  `G9 没有明细的卷必须是 pointKind='single' 且写明原因（${wholeOnly.length} 份）`,
   wholeOnly.every((p) =>
     (p.questions || []).every((q) => q.pointKind === 'single' && String(q.pointReason || '').length > 0)
   )
 );
-/* 明细里每个小问的官方总分，必须与产物的 partTotals 一致（两处口径不许分叉） */
-const recByKey = new Map(realRecords.map((r) => [r.key, r]));
+/* 明细里每个小问的官方总分，必须与接线产物的 partTotals 一致（两处口径不许分叉） */
+const wireByKey = new Map(realWire.map((r) => [r.key, r]));
 let conflict = 0;
 let conflictExample = '';
 for (const p of realPapers) {
-  const rec = recByKey.get(p.key.replace('_qp_', '_ms_'));
+  const rec = wireByKey.get(p.key);
   if (!rec || !Array.isArray(rec.partTotals)) continue;
   const byNo = new Map(rec.partTotals.map((t) => [String(t.no), Number(t.totalMark) || 0]));
   for (const q of p.questions || []) {
@@ -321,7 +347,7 @@ for (const p of realPapers) {
     }
   }
 }
-ok('G8 明细的小问官方总分与产物 partTotals 逐条一致', conflict === 0, `${conflict} 条冲突（例：${conflictExample}）`);
+ok('G10 明细的小问官方总分与产物 partTotals 逐条一致', conflict === 0, `${conflict} 条冲突（例：${conflictExample}）`);
 
 /* 明细里每个小问的给分点分值之和，必须等于该小问的官方总分（对账落到明细层） */
 let badPointSum = 0;
@@ -337,7 +363,7 @@ for (const p of realPapers) {
   }
 }
 ok(
-  'G9 明细的给分点分值之和 == 该小问官方总分（逐点自评的分才对得上）',
+  'G11 明细的给分点分值之和 == 该小问官方总分（逐点自评的分才对得上）',
   badPointSum === 0,
   `${badPointSum} 条对不上（例：${badPointExample}）`
 );
@@ -351,7 +377,7 @@ for (const p of withDetail) {
     }
   }
 }
-ok('G10 每个给分点都有官方编号或说明文字（不许是空白行）', emptyPoint === 0, `${emptyPoint} 个空白给分点`);
+ok('G12 每个给分点都有官方编号或说明文字（不许是空白行）', emptyPoint === 0, `${emptyPoint} 个空白给分点`);
 
 /* ── H. 入口链路 ───────────────────────────────────────────────── */
 section('H. 入口链路：索引里的 qp 直链 ⇒ 能出「看题 + 自评」入口');
