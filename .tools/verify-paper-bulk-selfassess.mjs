@@ -291,6 +291,68 @@ ok('G4 每份卷都有题面 URL', noQpUrl === 0, `${noQpUrl} 份缺`);
 const keyList = realPapers.map((p) => p.key);
 ok('G5 卷 key 不重复', new Set(keyList).size === keyList.length);
 
+/* ── G6–G10：给分点**明细**与产物的自报口径必须一致 ─────────────────── */
+const withDetail = realPapers.filter((p) => (p.questions || []).some((q) => q.pointKind === 'code'));
+ok(
+  `G6 有逐点给分点明细的卷，其自评单元必须是 pointKind='code'（${withDetail.length} 份）`,
+  withDetail.every((p) => (p.questions || []).filter((q) => q.pointKind === 'code').length > 0)
+);
+const wholeOnly = realPapers.filter((p) => !(p.questions || []).some((q) => q.pointKind === 'code'));
+ok(
+  `G7 没有明细的卷必须是 pointKind='single' 且写明原因（${wholeOnly.length} 份）`,
+  wholeOnly.every((p) =>
+    (p.questions || []).every((q) => q.pointKind === 'single' && String(q.pointReason || '').length > 0)
+  )
+);
+/* 明细里每个小问的官方总分，必须与产物的 partTotals 一致（两处口径不许分叉） */
+const recByKey = new Map(realRecords.map((r) => [r.key, r]));
+let conflict = 0;
+let conflictExample = '';
+for (const p of realPapers) {
+  const rec = recByKey.get(p.key.replace('_qp_', '_ms_'));
+  if (!rec || !Array.isArray(rec.partTotals)) continue;
+  const byNo = new Map(rec.partTotals.map((t) => [String(t.no), Number(t.totalMark) || 0]));
+  for (const q of p.questions || []) {
+    const t = byNo.get(String(q.no));
+    if (t === undefined) continue;
+    if (t !== Number(q.mark)) {
+      conflict += 1;
+      if (!conflictExample) conflictExample = `${p.key} ${q.no}: 产物 ${t} vs 明细 ${q.mark}`;
+    }
+  }
+}
+ok('G8 明细的小问官方总分与产物 partTotals 逐条一致', conflict === 0, `${conflict} 条冲突（例：${conflictExample}）`);
+
+/* 明细里每个小问的给分点分值之和，必须等于该小问的官方总分（对账落到明细层） */
+let badPointSum = 0;
+let badPointExample = '';
+for (const p of realPapers) {
+  for (const q of p.questions || []) {
+    if (q.pointKind !== 'code') continue;
+    const sum = (q.points || []).reduce((a, x) => a + (Number(x.mark) || 0), 0);
+    if (sum !== Number(q.mark)) {
+      badPointSum += 1;
+      if (!badPointExample) badPointExample = `${p.key} ${q.no}: Σ${sum} ≠ ${q.mark}`;
+    }
+  }
+}
+ok(
+  'G9 明细的给分点分值之和 == 该小问官方总分（逐点自评的分才对得上）',
+  badPointSum === 0,
+  `${badPointSum} 条对不上（例：${badPointExample}）`
+);
+/* 明细的给分点必须带官方编号或有说明文字（不许出现「空白给分点」） */
+let emptyPoint = 0;
+for (const p of withDetail) {
+  for (const q of p.questions || []) {
+    if (q.pointKind !== 'code') continue;
+    for (const pt of q.points || []) {
+      if (!String(pt.code || '').trim() && !String(pt.text || '').trim()) emptyPoint += 1;
+    }
+  }
+}
+ok('G10 每个给分点都有官方编号或说明文字（不许是空白行）', emptyPoint === 0, `${emptyPoint} 个空白给分点`);
+
 /* ── H. 入口链路 ───────────────────────────────────────────────── */
 section('H. 入口链路：索引里的 qp 直链 ⇒ 能出「看题 + 自评」入口');
 const papersDoc = readJson(path.join(ROOT, 'src/data/papers.json'));
@@ -348,7 +410,7 @@ ok(
 );
 
 /* ── 汇总 ──────────────────────────────────────────────────────── */
-console.log(`\n_RESULT pass=${pass} fail=${fail}`);
+console.log(`\nPASS ${pass} / FAIL ${fail}`);
 if (fail) {
   console.log('失败断言：');
   for (const f of failures) console.log(`  - ${f}`);
