@@ -192,12 +192,39 @@ ok('E1 有明细 ⇒ pointKind=code', !!uWith && uWith.pointKind === 'code');
 ok('E2 有明细 ⇒ 给分点带官方码与分值', !!uWith && uWith.points.length === 1 && uWith.points[0].code === 'M1' && uWith.points[0].mark === 2);
 ok('E3 无明细 ⇒ pointKind=single', !!uWithout && uWithout.pointKind === 'single');
 ok(
-  'E4 无明细 ⇒ 必须写明「没拿到逐点给分点」（不许说官方没给分点）',
-  !!uWithout && /没拿到逐点给分点/.test(uWithout.pointReason || '') && /官方是给了逐点分的/.test(uWithout.pointReason || '')
+  'E4 无明细 ⇒ 必须写明「还没拿到逐点分值」（不许说官方没逐点给分）',
+  !!uWithout && /逐点分值/.test(uWithout.pointReason || '') && /官方 ms 是逐点给分的/.test(uWithout.pointReason || '')
 );
 ok('E5 官方分值 ≤ 0 ⇒ 不出单元', bulk.bulkUnitOf(recNoDetail, '1(a)', 0) === null);
 ok('E6 cap = 官方分值', !!uWith && uWith.cap === 3 && uWith.mark === 3);
 ok('E7 大题号取自小问号', !!uWith && uWith.group === '1');
+
+/* ⚠ 官方 ms 的第二类逐点形态：「每行一个分值」（Marks 列是裸数字，**没有给分点编号**）。
+ *   官方同样是逐点给分 ⇒ 这些点必须保留（按编号过滤会把 1524 份卷退化成整题给分）。 */
+const recNoCode = {
+  key: '0500_m23_ms_13',
+  ok: true,
+  declaredTotal: 2,
+  partTotals: [{ no: '1(a)', totalMark: 2, points: 2 }],
+  pointsDetail: [
+    { no: '1(a)', totalMark: 2, points: [{ code: '', mark: 1, text: 'x = 2' }, { code: '', mark: 1, text: 'y = 3' }] }
+  ]
+};
+const uNoCode = bulk.bulkUnitOf(recNoCode, '1(a)', 2);
+ok(
+  'E8 官方没给编号但逐点给了分值 ⇒ 给分点必须保留（不许按编号过滤掉）',
+  !!uNoCode && uNoCode.points.length === 2 && uNoCode.pointKind === 'code',
+  JSON.stringify(uNoCode && uNoCode.points)
+);
+ok(
+  'E9 官方没给编号 ⇒ 界面上要说明「官方逐点给分，只是没有编号」',
+  !!uNoCode && /逐点给分/.test(uNoCode.criteria || '') && /没有给分点编号/.test(uNoCode.criteria || ''),
+  uNoCode ? uNoCode.criteria : '(空)'
+);
+ok(
+  'E10 官方给了编号 ⇒ 不加「没有编号」的说明',
+  !!uWith && !/没有给分点编号/.test(uWith.criteria || '')
+);
 
 /* ── F. 三道过滤 ───────────────────────────────────────────────── */
 section('F. buildBulkSelfAssessPapers：三道过滤（构造输入）');
@@ -367,17 +394,18 @@ ok(
   badPointSum === 0,
   `${badPointSum} 条对不上（例：${badPointExample}）`
 );
-/* 明细的给分点必须带官方编号或有说明文字（不许出现「空白给分点」） */
-let emptyPoint = 0;
+/* 给分点必须带官方分值：没有分值的点勾了也不得分 ⇒ 不该出现在清单里
+ * ⚠ 判据不是「必须有编号」—— 官方「每行一个分值」型**没有编号**（见 E8）。 */
+let zeroPoint = 0;
 for (const p of withDetail) {
   for (const q of p.questions || []) {
     if (q.pointKind !== 'code') continue;
     for (const pt of q.points || []) {
-      if (!String(pt.code || '').trim() && !String(pt.text || '').trim()) emptyPoint += 1;
+      if (!(Number(pt.mark) > 0)) zeroPoint += 1;
     }
   }
 }
-ok('G12 每个给分点都有官方编号或说明文字（不许是空白行）', emptyPoint === 0, `${emptyPoint} 个空白给分点`);
+ok('G12 每个给分点都有官方分值（分值为 0 的点不许出现在清单里）', zeroPoint === 0, `${zeroPoint} 个零分给分点`);
 
 /* ── H. 入口链路 ───────────────────────────────────────────────── */
 section('H. 入口链路：索引里的 qp 直链 ⇒ 能出「看题 + 自评」入口');
@@ -434,6 +462,50 @@ ok(
   listPapers.length >= realPapers.length,
   `列表 ${listPapers.length} / bulk ${realPapers.length}`
 );
+
+/* ── K. 多套解法（EITHER / OR）只留与官方分值对得上的一套 ────────────
+ * ⚠ 2026-12-18 实测：官方给了两套解法时，两套的给分点**直加**就是官方分值的若干倍
+ *   （9709/22 m18 1(a)：Σ=8 vs 官方 4）⇒ 站内逐点勾选会算出翻倍的假分。
+ */
+section('K. 多套解法：明细不得把两套解法直加');
+const detailLib = await import(pathToFileURL(path.join(ROOT, '.tools/lib/ms-points-detail.mjs')).href);
+ok('K0 明细纯函数可加载', typeof detailLib.toPointsDetail === 'function');
+const altDetail = detailLib.toPointsDetail([
+  {
+    no: '1(a)',
+    totalMark: 4,
+    /* ⚠ 形状照**真实** ms（实测 9709/22 m18 1(a)）：只有**分支首行**的答案是
+     *   `EITHER:` / `OR:` 开头，后续行是普通说明 ⇒ 分支起点只有两个。 */
+    points: [
+      { code: 'B1', mark: 1, answer: 'EITHER: State or imply non-modular inequality' },
+      { code: 'M1', mark: 1, answer: 'Attempt solution of 3-term quadratic equation' },
+      { code: 'A1', mark: 1, answer: 'Obtain critical values and no others' },
+      { code: 'A1', mark: 1, answer: 'State answer' },
+      { code: 'B1', mark: 1, answer: 'OR: Obtain critical value from graph' },
+      { code: 'B2', mark: 2, answer: 'Obtain critical value similarly' },
+      { code: 'B1', mark: 1, answer: 'State answer' }
+    ]
+  }
+]);
+const altSum = altDetail[0].points.reduce((a, x) => a + (Number(x.mark) || 0), 0);
+ok(
+  `K1 两套解法只留一套（直加会翻倍；本例直加=8，官方=4，实测留=${altSum}）`,
+  altSum === 4,
+  `留 ${altSum}`
+);
+/* 行尾 `… OR` 写法（实测 9709/52 m19 3(ii)）也要切 */
+const altDetail2 = detailLib.toPointsDetail([
+  {
+    no: '3(ii)',
+    totalMark: 3,
+    points: [
+      { code: 'B1', mark: 3, answer: 'Obtain 7.21 m s-1 OR' },
+      { code: 'B1', mark: 3, answer: 'Obtain 7.2 m s-1' }
+    ]
+  }
+]);
+const altSum2 = altDetail2[0].points.reduce((a, x) => a + (Number(x.mark) || 0), 0);
+ok(`K2 行尾 OR 写法也要切分支（留=${altSum2}，官方=3）`, altSum2 === 3, `留 ${altSum2}`);
 
 /* ── 汇总 ──────────────────────────────────────────────────────── */
 console.log(`\nPASS ${pass} / FAIL ${fail}`);

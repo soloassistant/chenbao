@@ -88,5 +88,27 @@ export default [
     from: 'const g = u.group || u.no;',
     to: 'const g = u.no;',
     cmd: 'node .tools/verify-paper-bulk-selfassess.mjs'
+  },
+  {
+    label: '明细：多套解法不再切分支（EITHER/OR 直加 ⇒ 分值翻倍）',
+    file: '.tools/lib/ms-points-detail.mjs',
+    from: '  const branches = splitAlternativeBranches(list);',
+    to: '  const branches = [];',
+    cmd: 'node .tools/verify-paper-bulk-selfassess.mjs'
+  },
+  {
+    label: '单元：零分给分点不再过滤（表头噪声混进勾选清单）',
+    file: 'src/services/paperBulkSelfAssess.ts',
+    from:
+      "    .filter((p) => p && Number(p.mark) > 0)\n    .map((p) => ({ code: String(p.code || '').trim(), mark: Number(p.mark) || 0, text: String(p.text || '') }));",
+    to: "    .filter((p) => p)\n    .map((p) => ({ code: String(p.code || '').trim(), mark: Number(p.mark) || 0, text: String(p.text || '') }));",
+    cmd: 'node .tools/verify-paper-bulk-selfassess.mjs'
+  },
+  {
+    label: '单元：官方没给编号的给分点又被过滤掉（1524 份退化成整题给分）',
+    file: 'src/services/paperBulkSelfAssess.ts',
+    from: "    .filter((p) => p && Number(p.mark) > 0)\n    .map((p) => ({ code: String(p.code || '').trim(),",
+    to: "    .filter((p) => p && String(p.code || '').trim())\n    .map((p) => ({ code: String(p.code || '').trim(),",
+    cmd: 'node .tools/verify-paper-bulk-selfassess.mjs'
   }
 ];

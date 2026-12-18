@@ -17,6 +17,8 @@
  * ⇒ 这里统一成 `{code, mark, text}`，**判据只有一份**，门禁与抽取器共用。
  */
 
+import { splitAlternativeBranches } from './ms-mark-points.mjs';
+
 /** 说明文字的截断上限（字符）。超了要**显式标记**，不许悄悄截断。 */
 export const MAX_POINT_TEXT = 200;
 
@@ -39,10 +41,16 @@ export function pointTextOf(point) {
 }
 
 /**
- * 多套解法（Alternative method / scheme / branch）时，只留**与官方分值对得上**的那一套。
+ * 多套解法（EITHER / OR / Method 2…）时，只留**与官方分值对得上**的那一套。
  *
  * ⚠ 为什么必须选：官方给了两套解法时，两套的给分点**直加**就是官方分值的若干倍
- *   （实测 9709/42 m22 7(a)：Σ=12 vs 官方 6）⇒ 站内逐点勾选会算出翻倍的假分。
+ *   （实测 9709/42 m22 7(a)：Σ=12 vs 官方 6；9709/22 m18 1(a)：Σ=8 vs 官方 4）
+ *   ⇒ 站内逐点勾选会算出翻倍的假分。
+ *
+ * ⚠ 2026-12-18 实测修正：原来只按 `branchStart` 标记切分支，
+ *   而**大多数多套解法是写在答案文本里的**（`EITHER:` / `OR:` / 行尾 `… OR` / `Method 2`）
+ *   ⇒ 没切 ⇒ 直加 ⇒ 80 条小问级对不上。
+ *   ⇒ 改用共享纯函数 `splitAlternativeBranches()`（它认这四种写法）。
  *
  * @param {Array} points 原始给分点
  * @param {number|null} totalMark 该小问的官方总分
@@ -56,16 +64,7 @@ export function pickMarkBranch(points, totalMark) {
   const sum = (arr) => arr.reduce((a, p) => a + (Number(p.mark) || 0), 0);
   if (sum(list) === total) return list;
 
-  /* 按 `branchStart` 切分支；没有 branchStart ⇒ 切不动 ⇒ 原样返回 */
-  const branches = [];
-  let cur = null;
-  for (const p of list) {
-    if (p.branchStart || !cur) {
-      cur = [];
-      branches.push(cur);
-    }
-    cur.push(p);
-  }
+  const branches = splitAlternativeBranches(list);
   if (branches.length < 2) return list;
   const hit = branches.find((b) => sum(b) === total);
   return hit || list;
