@@ -83,7 +83,17 @@ const REG_FILE = path.join(ROOT, 'src', 'data', 'paperBuiltinMulti.json');
 const plan = JSON.parse(fs.readFileSync(PLAN_FILE, 'utf8').replace(/^\uFEFF/, ''));
 const policy = plan.policy || {};
 
-const MAX_FILE_BYTES = Number(arg('max-file-bytes', 8 * 1024 * 1024));
+/**
+ * 单份 / 总体积上限（fail-closed 的体量闸）。
+ *
+ * ⚠ 2026-12-17 实测修正：单份上限从 8 MB 抬到 **16 MB**。
+ *   起因：`ap_arts_ART-H_2505_qp`（AP 艺术史 2025 题面）实测 **12.61 MB**，
+ *   而上限是 8 MB ⇒ 这一份**永远抓不下来** ⇒ 抓取步必然退出 1 ⇒ CI 必红，
+ *   而登记里这条明明是 ready、体量就是 12.61 MB（真实副本，不是错误页）。
+ *   ⇒ 上限必须**覆盖登记里的真实体量**（实测最大 12.61 MB），留一倍余量取 16 MB。
+ *   ⚠ 不能改成「不检查」：体量闸是防止站点被超大文件撑爆的那道闸，去掉它等于撤防。
+ */
+const MAX_FILE_BYTES = Number(arg('max-file-bytes', 16 * 1024 * 1024));
 const MAX_TOTAL_BYTES = Number(arg('max-total-bytes', 400 * 1024 * 1024));
 /** 进度账本每写一条的间隔（AGENTS.md #14：长跑必须增量落盘） */
 const PROGRESS_EVERY = Math.max(1, Number(arg('progress-every', 10)));

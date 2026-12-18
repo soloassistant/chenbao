@@ -34,6 +34,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadTsImpl } from './lib/ts-shared.mjs';
+import { computeHostCoverage, hostsNeedingRule } from './lib/paper-host-coverage.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
@@ -181,10 +182,18 @@ const globalAvg = hostedByUrl.size
   : 0;
 
 const rules = [];
-for (const [host, urls] of [...uniqueUrlsByHost.entries()].sort()) {
+/**
+ * 「哪些 host 仍有缺口」走**共享纯函数**（`.tools/lib/paper-host-coverage.mjs`）——
+ * 与门禁 `verify-paper-selfhost.mjs` 判据同源（AGENTS.md 规则 18）。
+ * 之前两边各写各的：生成器按「URL 数 − 已内置数」判，门禁按「每个 host 都得有规则」判
+ * ⇒ 某个 host 被全部内置后，生成器认为「不用写规则了」，门禁仍要求「必须有规则」⇒ 无端判红。
+ */
+const coverage = computeHostCoverage(slots, [...hostedByUrl.values()]);
+const needingRule = hostsNeedingRule(coverage);
+for (const host of needingRule) {
+  const urls = uniqueUrlsByHost.get(host) || new Set();
   const hostedCount = hostedCountByHost.get(host) || 0;
   const remain = urls.size - hostedCount;
-  if (remain <= 0) continue;
   const board = hostBoard.get(host) || '';
   const policy = selfHostPolicy[host];
   const probe = probeByHost.get(host);

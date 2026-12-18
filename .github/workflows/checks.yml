@@ -71,6 +71,19 @@ jobs:
         # frozen-lockfile 可用性已核对过：45 个依赖全部被锁文件覆盖。
         run: yarn install --frozen-lockfile
 
+      - name: 安装 python 与 pdfplumber（真题副本的许可扫描要读 PDF **全文**）
+        # 2026-12-17 新增：`verify:paper-builtin-multi` 的 I 组要**逐份扫副本 PDF 全文**
+        # （不许只扫前几页），扫描器是 `.tools/lib/scan-license.py`（依赖 pdfplumber）。
+        # 没有 python ⇒ 扫描器跑不起来 ⇒ 门禁的 I2「每份副本都真的扫过」必然判红，
+        # 而**多体系抓取**那一步的许可扫描也会静默失效（拿不到扫描结果就当「干净」）。
+        # ⚠ 与 paper-import.yml 用同一个 python 版本，避免两处行为漂移。
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: 安装 pdfplumber（按**字级坐标**重建 PDF 视觉行要用）
+        run: python -m pip install --upgrade pdfplumber
+
       - name: 类型检查
         run: npm run typecheck
 
@@ -541,17 +554,6 @@ jobs:
         # 零网络、零 python ⇒ 直接进 CI 静态段。
         run: npm run verify:paper-subjective
 
-      - name: 多体系内置副本门禁（登记与产物一致 / 寻址行为 / 许可扫描）
-        # 站内已有的 CAIE 官方原件走 `paperBuiltin.json`；Edexcel / AQA / AP / IB / 高考核
-        # `paperBuiltinMulti.json`。这条门禁守五件事：
-        #   ① 登记与产物**一致**：每份 ready 的副本真实存在、字节数与 sha256 对得上；
-        #   ② **key 命名空间隔离**：多体系的 key 不得与 CAIE 的 key 形态撞上（撞了客户端会张冠李戴）；
-        #   ③ 查找键必须是**索引 URL**（IB 的 PDF 直链每次都变，拿它当键 ⇒ 站内永远寻址不到）；
-        #   ④ 图片型（高考整卷拼图）不许给出「单一 PDF 地址」，页序必须从第 1 页连续；
-        #   ⑤ **许可扫描**：副本 PDF 全文不得含「禁止再托管 / 可追溯」声明（与 CAIE 那批同一标准）。
-        # ⑤ 需要 python + pdfplumber；CI 装了它的步骤在上面（题面图门禁已依赖 python）。
-        run: npm run verify:paper-builtin-multi -- --dist dist
-
       - name: 题面图门禁（图题差集 / 答案互证 / 合并与排序行为）
         # 含图 / 选项在图上的题，文本层抽不出题面 ⇒ 题面用官方原件渲染的 PNG，
         # 答案只依赖官方 ms 的答案表。这条门禁守三件事：
@@ -607,9 +609,6 @@ jobs:
         # 映射表少一条 / path 漂移 / 哈希对不上，都会变成「点了没反应」。
         # 零网络（只读本地文件与 dist/papers）⇒ 可直接进 CI 静态段。
         run: npm run verify:paper-assets
-        # 外链自托管台账：索引里每条站外真题链接必须「已内置」或「已登记缺口」，
-        # 既没副本也没登记 ⇒ 判红；已内置却登记成缺口 ⇒ 判红（台账腐烂）。
-        run: npm run verify:paper-selfhost
       - name: 真题索引外链批量自托管（papacambridge 授权范围 / 实测 sha256 / 断点续跑）
         # 2026-12-16 起按产品授权，索引里的 CAIE 外链（papacambridge）**全部**自托管到站内。
         # 本步骤**要外网**：逐份下载、校验 `%PDF-` 文件头、**实测** sha256 与字节数。
@@ -624,6 +623,39 @@ jobs:
         # 零网络（登记层断言 + 抓取器 fail-closed 契约）⇒ 可直接进 CI 静态段。
         # ⚠ 盘上实体那一半要 --dist dist（副本要真在产物里）⇒ 跑在 fetch 步骤之后。
         run: npm run verify:paper-bulk-builtin -- --dist dist
+
+      - name: 多体系内置副本抓取（Edexcel / AQA / AP / IB / 高考 / 逐份核 sha256 / 许可扫描）
+        # 2026-12-17 新增：多体系副本（`paperBuiltinMulti.json` 的 60 份）原先在 CI 里**没有产出方**
+        # ⇒ 「多体系内置副本门禁」在 CI 里必然判红（盘上缺 192 个文件），而台账却已把它们
+        # 记成「已内置」⇒ 台账在 CI 里是假的。
+        # ⇒ 这里补上产出方：**先抓、后验**，门禁才有意义。
+        # 本步骤要外网：逐份下载、核 `%PDF-`/图片魔数、逐份核 sha256（对不上就不写）。
+        # 源站实测（本机 2026-12-17）：7 个 host 全部可达；并发探测时 29/60 被断连，
+        # 而本脚本**串行 + 3 次重试 + 60s 死线**下 60/60 全部成功 ⇒ 走脚本而非并发探测。
+        # 抓取失败 ⇒ 本 job 红（fail-closed，不允许「没跑也绿」）。
+        run: npm run fetch:paper-builtin-multi
+        # 多体系内置副本门禁（登记与产物一致 / 寻址行为 / 许可扫描）
+        # 站内已有的 CAIE 官方原件走 `paperBuiltin.json`；Edexcel / AQA / AP / IB / 高考核
+        # `paperBuiltinMulti.json`。这条门禁守五件事：
+        #   ① 登记与产物**一致**：每份 ready 的副本真实存在、字节数与 sha256 对得上；
+        #   ② **key 命名空间隔离**：多体系的 key 不得与 CAIE 的 key 形态撞上（撞了客户端会张冠李戴）；
+        #   ③ 查找键必须是**索引 URL**（IB 的 PDF 直链每次都变，拿它当键 ⇒ 站内永远寻址不到）；
+        #   ④ 图片型（高考整卷拼图）不许给出「单一 PDF 地址」，页序必须从第 1 页连续；
+        #   ⑤ **许可扫描**：副本 PDF 全文不得含「禁止再托管 / 可追溯」声明（与 CAIE 那批同一标准）。
+        # ⑤ 需要 python + pdfplumber（上面「安装 python 与 pdfplumber」那一步已装）。
+        # ⚠ 必须跑在抓取步骤**之后**：它要核的是盘上实体，dist/papers 里没有副本时必红。
+        run: npm run verify:paper-builtin-multi -- --dist dist
+
+      - name: 外链自托管台账门禁（已内置 / 已登记缺口 / 副本真在产物目录里）
+        # 外链自托管台账：索引里每条站外真题链接必须「已内置」或「已登记缺口」，
+        # 既没副本也没登记 ⇒ 判红；已内置却登记成缺口 ⇒ 判红（台账腐烂）。
+        # ⚠ 2026-12-17 修正顺序：本门禁**必须跑在全部抓取步骤之后**。
+        #   之前它排在 bulk 抓取之前 ⇒ CI 里台账已登记 7693 份 bulk 副本、盘上却一份都没有
+        #   ⇒ 「已内置」在 CI 里是假的（门禁要 --dist 才核盘上实体，不带 --dist 时只查登记层）。
+        # 现在它带 `--dist dist`：核的是**产物目录**里真能下载到的文件（站内真能下载，
+        # 不只是在暂存目录）。
+        # 零网络（只读本地文件与 dist/papers）⇒ 可直接进 CI 静态段。
+        run: npm run verify:paper-selfhost -- --dist dist
         # 「站内可答题」链路：官方 ms ⇒ 给分点 ⇒ 与封面总分对账。
         # 零网络（只读已提交的抽取产物 + 共享纯函数）⇒ 可直接进 CI 静态段。
         run: npm run verify:paper-ms-extract

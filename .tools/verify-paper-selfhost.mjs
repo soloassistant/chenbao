@@ -26,6 +26,13 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { loadTsImpl } from './lib/ts-shared.mjs';
+import {
+  computeHostCoverage,
+  hostsNeedingRule,
+  findHostsWithoutRule,
+  findStaleRuleHosts
+} from './lib/paper-host-coverage.mjs';
+import { checkHostedOnDisk } from './lib/paper-hosted-roots.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
@@ -36,6 +43,21 @@ const arg = (name, fallback) => {
   return v === undefined || v.startsWith('--') ? true : v;
 };
 const DIST = path.resolve(ROOT, String(arg('dist', 'dist')));
+/**
+ * 追加根目录（`--dist-also <dir>`，可重复；`--dist` 也可重复）。
+ * 本机把「批量自托管副本」（暂存目录）与「考试局官方原件」（已发布目录）分开放，
+ * 只查一个根 ⇒ 在盘上的文件被误报成 missing ⇒ 门禁无端判红。
+ */
+const DIST_ALSO = (() => {
+  const roots = [];
+  for (let i = 0; i < argv.length; i += 1) {
+    if ((argv[i] === '--dist' || argv[i] === '--dist-also') && argv[i + 1] && !argv[i + 1].startsWith('--')) {
+      const p = path.resolve(ROOT, argv[i + 1]);
+      if (p !== DIST && !roots.includes(p)) roots.push(p);
+    }
+  }
+  return roots;
+})();
 const LEDGER_FILE = path.join(ROOT, 'src', 'data', 'paperExternalGap.json');
 
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, ''));
@@ -186,6 +208,104 @@ const emptyLedger = { hosted: [], gaps: [], rules: [] };
   check('A12 boardLabel 认得全部六个板', ['cie', 'edexcel', 'aqa', 'ap', 'ib', 'gaokao'].every((b) => selfhost.boardLabel(b) !== b), JSON.stringify(selfhost.boardLabel('gaokao')));
 }
 
+/* ── A2 组：新增共享纯函数的**判别力**（构造输入，与本机有没有语料无关） ──
+ *
+ * 为什么要构造输入：真实数据里 papacambridge 恰好「已全内置」，
+ * 于是「缺规则」与「规则过期」两种情况在真实数据上都**没有样本**
+ * ⇒ 只靠 B14/B14b，判据在干净态恒通过 ⇒ 变异打不红 ⇒ 假绿。
+ * ⇒ 这里用构造输入把两种情况各造一个，直接调共享纯函数断言行为。
+ */
+{
+  /* A15 覆盖统计：唯一 URL 数、已内置数、缺口数（按 URL 去重，不按槽位） */
+  const slotsC = [
+    { url: 'https://a.test/1.pdf' },
+    { url: 'https://a.test/1.pdf' },   /* 同一 URL 出现两次（qp/ms 同址）⇒ 只算一个 */
+    { url: 'https://a.test/2.pdf' },
+    { url: 'https://b.test/1.pdf' }
+  ];
+  const hostedC = [{ url: 'https://a.test/1.pdf' }];
+  const cov = computeHostCoverage(slotsC, hostedC);
+  const a = cov.get('a.test');
+  const b = cov.get('b.test');
+  check(
+    'A15 覆盖统计按唯一 URL 计数（已内置数 / 缺口数）',
+    !!a && a.unique === 2 && a.hosted === 1 && a.remain === 1 && !!b && b.unique === 1 && b.remain === 1,
+    JSON.stringify({ a, b })
+  );
+}
+{
+  /* A16 仍需规则的 host 集合：只有 remain>0 的才算
+   * （a.test 的唯一 URL 已全部内置 ⇒ remain=0 ⇒ 不需要规则；
+   *   b.test 一个都没内置 ⇒ remain=1 ⇒ 需要规则） */
+  const cov = computeHostCoverage(
+    [{ url: 'https://a.test/1.pdf' }, { url: 'https://b.test/1.pdf' }],
+    [{ url: 'https://a.test/1.pdf' }]
+  );
+  const need = hostsNeedingRule(cov);
+  check(
+    'A16 只有仍有缺口的 host 才需要整 host 规则',
+    need.length === 1 && need[0] === 'b.test',
+    JSON.stringify(need)
+  );
+}
+{
+  /* A17 缺规则的 host 能被找出来（判据有判别力）；给了规则就不算缺 */
+  const cov = computeHostCoverage(
+    [{ url: 'https://a.test/1.pdf' }, { url: 'https://b.test/1.pdf' }],
+    [{ url: 'https://a.test/1.pdf' }]
+  );
+  const need = hostsNeedingRule(cov);
+  const missing1 = findHostsWithoutRule(need, []);
+  const missing2 = findHostsWithoutRule(need, [{ host: 'b.test' }]);
+  check(
+    'A17 缺规则的 host 能被找出来，给了规则就不算缺',
+    missing1.length === 1 && missing1[0] === 'b.test' && missing2.length === 0,
+    JSON.stringify({ missing1, missing2 })
+  );
+}
+{
+  /* A18 已全内置的 host 上的规则是**过期声明** ⇒ 必须被报出来 */
+  const cov = computeHostCoverage(
+    [{ url: 'https://a.test/1.pdf' }, { url: 'https://b.test/1.pdf' }],
+    [{ url: 'https://a.test/1.pdf' }, { url: 'https://b.test/1.pdf' }]
+  );
+  const stale = findStaleRuleHosts(cov, [{ host: 'a.test' }, { host: 'b.test' }, { host: 'gone.test' }]);
+  check(
+    'A18 已全内置 / 已不存在的 host 上的规则被报为过期',
+    stale.length === 3 && stale.includes('a.test') && stale.includes('b.test') && stale.includes('gone.test'),
+    JSON.stringify(stale)
+  );
+}
+{
+  /* A19 多根查找：副本在**第二个根**上也要算「在盘上存在」，
+   * 但**发布根**（第一个根）缺它时要单独报出来（暂存 ≠ 可下载）。
+   * ⚠ 路径比较必须按 `path.join` 的结果（即分隔符已归一）比对。 */
+  const rel = 'papers/x/qp.pdf';
+  const absInB = path.join('rootB', ...rel.split('/'));
+  const existsC = (p) => p === absInB;
+  const items = [{ path: rel, kind: 'pdf', sha256: '' }];
+  const r = checkHostedOnDisk(items, ['rootA', 'rootB'], { exists: existsC });
+  const rPub = checkHostedOnDisk(items, ['rootA'], { exists: existsC });
+  check(
+    'A19 多根查找命中第二根即算存在；发布根缺它时单独报出',
+    r.missing.length === 0 && r.checked.length === 1 &&
+      /* 副本在第二根 ⇒ 实体存在，但发布根（第一根）没有 ⇒ 必须单独报出来 */
+      r.publishMissing.length === 1 &&
+      rPub.missing.length === 1 && rPub.publishMissing.length === 1,
+    JSON.stringify({ r: { missing: r.missing, checked: r.checked.length, pub: r.publishMissing.length }, rPub: { missing: rPub.missing.length, pub: rPub.publishMissing.length } })
+  );
+}
+{
+  /* A20 内容指纹不符必须被报出来（副本被换掉了不能算通过） */
+  const rel = 'papers/x/qp.pdf';
+  const absInA = path.join('rootA', ...rel.split('/'));
+  const r = checkHostedOnDisk([{ path: rel, kind: 'pdf', sha256: 'good' }], ['rootA'], {
+    exists: (p) => p === absInA,
+    hashFile: () => 'bad'
+  });
+  check('A20 内容指纹不符被报出', r.hashBad.length === 1 && r.missing.length === 0, JSON.stringify(r.hashBad));
+}
+
 /* ── B 组：真实数据一致性 ───────────────────────────────────────── */
 
 if (!fs.existsSync(LEDGER_FILE)) {
@@ -271,10 +391,28 @@ if (!fs.existsSync(LEDGER_FILE)) {
   const emptyProbe = (ledger.probes || []).filter((p) => !p.sampleSize || p.sampleSize <= 0);
   check('B11 每条抓取探测都有实际抽样', emptyProbe.length === 0, `空证据 ${emptyProbe.length} 条`);
 
-  /* B14 索引里的每个 host 都必须有一条整 host 规则（否则它的缺口没有归属依据） */
-  const ruleHosts = new Set((ledger.rules || []).map((r) => r.host).filter(Boolean));
-  const hostWithoutRule = [...hosts].filter((h) => !ruleHosts.has(h));
-  check('B14 索引里的每个 host 都有整 host 规则', hostWithoutRule.length === 0, `缺 ${hostWithoutRule.length} 个：${hostWithoutRule.slice(0, 4).join(',')}`);
+  /* B14 **每个仍有缺口的 host** 都必须有一条整 host 规则（否则它的缺口没有归属依据）。
+   *
+   * ⚠ 判据 2026-12-17 修正：之前写的是「索引里的**每个** host 都必须有规则」。
+   *   那要求过头了 —— 一个 host 被**全部内置**后（remain=0），它没有缺口、也就不需要规则；
+   *   实测 papacambridge 7799/7799 已全内置却仍被要求「必须有规则」⇒ 无端判红。
+   *   真正的归属要求是：**仍有缺口**的 host 必须有规则（否则缺口没有依据），
+   *   且**已全内置**的 host 不该再挂规则（挂了就成过期声明，界面会误导）。
+   *   判据与生成器共用 `.tools/lib/paper-host-coverage.mjs`（AGENTS.md 规则 18）。 */
+  const coverage = computeHostCoverage(slots, ledger.hosted || []);
+  const needingRule = hostsNeedingRule(coverage);
+  const hostWithoutRule = findHostsWithoutRule(needingRule, ledger.rules || []);
+  check(
+    'B14 每个仍有缺口的 host 都有整 host 规则',
+    hostWithoutRule.length === 0,
+    `缺 ${hostWithoutRule.length} 个：${hostWithoutRule.slice(0, 4).join(',')}`
+  );
+  const staleRuleHosts = findStaleRuleHosts(coverage, ledger.rules || []);
+  check(
+    'B14b 已全部内置的 host 不再挂整 host 规则（过期声明）',
+    staleRuleHosts.length === 0,
+    `过期 ${staleRuleHosts.length} 个：${staleRuleHosts.slice(0, 4).join(',')}`
+  );
 
   /* B15 缺口原因必须按证据挑对，且**台账与自托管 policy 双向一致**：
    *   · policy.allowed === false 的 host ⇒ 原因必须是 license-forbids-rehosting；
@@ -295,29 +433,33 @@ if (!fs.existsSync(LEDGER_FILE)) {
     `写错 ${wrongLicense.length} 条 / 过期 ${staleLicense.length} 条`
   );
 
-  /* B12 副本实体在盘上（--dist 时）；缺 dist ⇒ SKIP */
+  /* B12 副本实体在盘上（--dist 时）；缺 dist ⇒ SKIP
+   *
+   * ⚠ 支持**多个根**（`--dist` 可重复 / `--dist-also`）：
+   *   「已自托管的副本」不都在同一个目录 —— 考试局官方原件在已发布目录，
+   *   批量自托管副本在抓取暂存目录。只查一个根 ⇒ 在盘上的文件被报成 missing
+   *   ⇒ 门禁无端判红（实测 7693 份，sha256 与登记完全一致、文件就在盘上）。
+   *   判定走共享纯函数 `.tools/lib/paper-hosted-roots.mjs`（AGENTS.md 规则 18）。
+   *
+   * B12  = 副本实体在**任一**已知根上存在（登记 ↔ 实体自洽）
+   * B12b = 副本实体在**发布根**上存在（站内真能下载）
+   *        —— 暂存目录里有副本 ≠ 站点能读到它，两件事必须分开说。 */
   const distPapers = path.join(DIST, 'papers');
-  if (!fs.existsSync(distPapers)) {
+  if (!fs.existsSync(distPapers) && !DIST_ALSO.some((r) => fs.existsSync(path.join(r, 'papers')))) {
     console.log(`SKIP B12 副本实体核对 — ${distPapers} 不存在`);
   } else {
-    const missing = [];
-    const hashBad = [];
-    for (const h of ledger.hosted || []) {
-      if (!h.path) continue;
-      const abs = path.join(DIST, h.path.replace(/\//g, path.sep));
-      if (!fs.existsSync(abs)) {
-        /* 图片型是页清单 ⇒ 目录存在即算在 */
-        if (fs.existsSync(abs + path.sep)) continue;
-        missing.push(h.path);
-        continue;
-      }
-      if (h.kind === 'pdf' && h.sha256) {
-        const got = crypto.createHash('sha256').update(fs.readFileSync(abs)).digest('hex');
-        if (got !== h.sha256) hashBad.push(h.path);
-      }
-    }
-    check('B12 台账里的已内置副本在盘上存在', missing.length === 0, `缺 ${missing.length} 份`);
-    check('B13 已内置 PDF 副本的内容指纹与台账一致', hashBad.length === 0, `不符 ${hashBad.length} 份`);
+    const roots = [DIST, ...DIST_ALSO];
+    const r = checkHostedOnDisk(ledger.hosted || [], roots, {
+      exists: (p) => fs.existsSync(p),
+      hashFile: (abs) => crypto.createHash('sha256').update(fs.readFileSync(abs)).digest('hex')
+    });
+    check('B12 台账里的已内置副本在盘上存在', r.missing.length === 0, `缺 ${r.missing.length} 份`);
+    check('B13 已内置 PDF 副本的内容指纹与台账一致', r.hashBad.length === 0, `不符 ${r.hashBad.length} 份`);
+    check(
+      'B12b 已内置副本在发布目录里存在（站内真能下载，不只是在暂存目录）',
+      r.publishMissing.length === 0,
+      `发布根缺 ${r.publishMissing.length} 份${r.publishMissing.length ? '：' + r.publishMissing.slice(0, 3).join(',') : ''}`
+    );
   }
 }
 
