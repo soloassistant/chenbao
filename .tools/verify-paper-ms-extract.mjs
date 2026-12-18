@@ -2189,6 +2189,55 @@ check('A62 没有官方编号的给分点保留（code 留空，不许编编号�
     JSON.stringify({ ok: qChk.ok, level: qChk.level, sum: qChk.sum, problems: qChk.problems })
   );
 }
+
+{
+  /* A86：大题级交叉核对是**硬判负** ——
+   *   夹具刻意让「卷级对账通过、但某个大题的小问合计与官方 Total 矛盾」：
+   *     大题 1：小问 1(a)=6，官方 `Total: 7` ⇒ 矛盾（我们的小问切分错了）
+   *     大题 2：小问 2(a)=6，官方 `Total: 6` ⇒ 对得上
+   *     Σ小问 = 12 == 封面 12（卷级对账**通过**）；Σ大题官方 = 13 ≠ 12
+   *   ⇒ 若没有大题级交叉核对，这卷会被当成「逐点可答」放进去（判据被放松）⇒ 必须红。 */
+  const contraFixture = [
+    line({ text: 'Question Answer Mark Guidance', words: [
+      { text: 'Question', x0: 68, x1: 100 },
+      { text: 'Answer', x0: 117, x1: 160 },
+      { text: 'Mark', x0: 489, x1: 514 },
+      { text: 'Guidance', x0: 530, x1: 590 }
+    ] }),
+    line({ text: '1(a) arthropods; 6', words: [
+      { text: '1(a)', x0: 68, x1: 88 },
+      { text: 'arthropods;', x0: 117, x1: 172 },
+      { text: '6', x0: 519, x1: 525 }
+    ] }),
+    line({ text: 'Total: 7', words: [
+      { text: 'Total:', x0: 486, x1: 516 },
+      { text: '7', x0: 519, x1: 525 }
+    ] }),
+    line({ text: '2(a) insects; 6', words: [
+      { text: '2(a)', x0: 68, x1: 88 },
+      { text: 'insects;', x0: 117, x1: 172 },
+      { text: '6', x0: 519, x1: 525 }
+    ] }),
+    line({ text: 'Total: 6', words: [
+      { text: 'Total:', x0: 486, x1: 516 },
+      { text: '6', x0: 519, x1: 525 }
+    ] })
+  ];
+  const contraEx = extractOfficialTotals(contraFixture, { headerMode: 'legacy', partMarkSource: 'column' });
+  const contraChk = checkOfficialTotals(contraEx, 12);
+  check(
+    'A86 官方总分行：大题级交叉核对是硬判负（卷级对账过、但某大题与官方 Total 矛盾 ⇒ 判负）',
+    contraChk.ok === false && contraChk.level === 'none' &&
+      contraChk.problems.some((p) => /大题/.test(p) && /≠/.test(p)),
+    JSON.stringify({
+      sumPoints: contraEx.sumPoints,
+      sumQuestionTotals: contraEx.sumQuestionTotals,
+      ok: contraChk.ok,
+      level: contraChk.level,
+      problems: contraChk.problems
+    })
+  );
+}
 console.log(`\nPASS ${pass} / FAIL ${fail}`);
 if (fail) {
   for (const f of failures) console.log(`  ✗ ${f}`);

@@ -325,17 +325,21 @@ export function checkOfficialTotals(extracted, declaredTotal) {
   if (Number.isFinite(declared) && declared > 0 && sumPoints !== declared) {
     pointProblems.push(`Σ小问给分点 ${sumPoints} ≠ 封面总分 ${declared}`);
   }
+  /* 大题级交叉核对：**只对「读到分值的大题」生效**。
+   * ⚠ 读到分值却与官方 Total 对不上 ⇒ **矛盾**（我们的小问切分错了）⇒ 硬判负；
+   *   而「没读到分值的大题」不是矛盾（只是没读出来）⇒ 仍可走整题形态。 */
+  const contradictions = [];
   for (const [q, off] of qTotalMap) {
     const got = parts
       .filter((p) => majorOf(p.no) === q)
       .reduce((a, p) => a + (Number(p.totalMark) || 0), 0);
-    if (got !== Number(off)) {
-      pointProblems.push(`第 ${q} 大题：小问给分点合计 ${got} ≠ 官方总分 ${off}`);
+    if (got > 0 && got !== Number(off)) {
+      contradictions.push(`第 ${q} 大题：小问给分点合计 ${got} ≠ 官方总分 ${off}`);
     }
   }
   const noPoints = parts.filter((p) => !p.points.length).length;
   if (noPoints) pointProblems.push(`${noPoints} 个小问没读到给分点`);
-  if (!problems.length && !pointProblems.length) {
+  if (!problems.length && !pointProblems.length && !contradictions.length) {
     return { ok: true, level: 'points', problems: [], sum: sumPoints, declared };
   }
 
@@ -352,14 +356,14 @@ export function checkOfficialTotals(extracted, declaredTotal) {
       if (!qTotalMap.has(q)) questionProblems.push(`第 ${q} 大题：没读到官方 Total`);
     }
   }
-  if (!problems.length && !questionProblems.length) {
+  if (!problems.length && !questionProblems.length && !contradictions.length) {
     return { ok: true, level: 'question', problems: [], sum: sumQuestionTotals, declared };
   }
 
   return {
     ok: false,
     level: 'none',
-    problems: [...problems, ...pointProblems, ...questionProblems].slice(0, 6),
+    problems: [...problems, ...pointProblems, ...questionProblems, ...contradictions].slice(0, 6),
     sum: sumPoints,
     declared: Number.isFinite(declared) ? declared : null
   };
