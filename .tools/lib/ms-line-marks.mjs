@@ -40,7 +40,23 @@
 /* ⚠ 表头识别已抽到**共享纯函数** `ms-header.mjs`（2026-12-19）：
  *   列头别名（`Mark scheme` / `Part Marks` / `Notes`…）+ 「整行都是列标签」判据。
  *   取列边界一律走共享层，本文件不再自带列头正则。 */
-import { detectHeaderRepeated } from './ms-header.mjs';
+import { detectHeaderRepeated, detectHeaderStrict } from './ms-header.mjs';
+
+/**
+ * 本解析器**当年的旧表头口径**（2026-12-19 之前，逐字还原）。
+ *
+ * ⚠ 当年：题号词 `question`、答案词 `answer`、Marks 词 `marks`（三个词全齐），
+ *   **要 trim** 词文本，answerLeft = q.x1+4，marksRight = m.x1+12。
+ *   ⇒ 这份 spec 必须原样保留，否则 legacy 路径会与历史抽取结果不一致 ⇒ 出现回归。
+ */
+export const LEGACY_HEADER_SPEC = {
+  questionRe: /^question$/i,
+  answerRe: /^answer$/i,
+  marksRe: /^marks$/i,
+  answerLeftOffset: 4,
+  marksRightGap: 12,
+  trim: true
+};
 /** 小问号：1 / 1(a) / 1(a)(i) / 2(ii) / 2(iii)（多字母与多段后缀都要认）。 */
 const PART_NO = /^(\d{1,2})((?:\([a-z]+\))*)$/i;
 /** Marks 列里的裸数字（分值或官方总分）。 */
@@ -128,18 +144,32 @@ export function extractLineMarkPoints(lines, opts = {}) {
   const problems = [];
   const all = (Array.isArray(lines) ? lines : []).filter(Boolean);
 
-  /* ── ① 找表头行（Question + Marks + 至少一个其它列标签） ──
-   * ⚠ 表头识别走**共享纯函数** `ms-header.mjs`（2026-12-19）：
-   *   旧判据要求 `Question + Answer + Marks` **三个词全齐**，
-   *   而 CAIE 实际印的列头有变体（0610 的 `Mark scheme` 代替 `Answer` 等）
-   *   ⇒ 这批卷**在第一步就放弃**（实测 264 份缺口卷卡在这里）。
-   *   共享层还带**跨页重复校验**（说明段落里的同名词不算表头）。 */
-  const hdr = detectHeaderRepeated(all, {
-    marksLeftGap: Number(opts.marksLeftGap) || 6,
-    marksRightGap: 12
-  });
+  /* ── ① 找表头行 ──
+   * ⚠ **两种表头判据都试**（2026-12-19）：
+   *   · `legacy`：旧判据（`Question + Answer + Marks` 三个词全齐）—— **首选**。
+   *   · `shared`：共享层（`ms-header.mjs`，别名 + 「整行都是列标签」）—— 补充候选。
+   *
+   *   ⚠ 为什么不能直接换成共享层（实测）：换过去后有 **19 份原本可答题的卷变成不可答**
+   *     （列边界不同 ⇒ 切出的列不一样 ⇒ Σ 对不上）。
+   *   ⇒ 旧判据保留为首选，新判据作为**候选**提交，
+   *     最终由**官方总分对账择优**（`ms-extract-select.mjs`）决定谁胜出。 */
+  const headerMode = opts.headerMode === 'shared' ? 'shared' : 'legacy';
+  const hdr =
+    headerMode === 'shared'
+      ? detectHeaderRepeated(all, {
+          marksLeftGap: Number(opts.marksLeftGap) || 6,
+          marksRightGap: 12
+        })
+      : detectHeaderStrict(all, {
+          ...LEGACY_HEADER_SPEC,
+          marksLeftGap: Number(opts.marksLeftGap) || 6
+        });
   if (!hdr) {
-    problems.push('ms 里找不到表头行（Question + Marks + 至少一个列标签）⇒ 无法切列');
+    problems.push(
+      headerMode === 'shared'
+        ? 'ms 里找不到表头行（Question + Marks + 至少一个列标签）⇒ 无法切列'
+        : 'ms 里找不到表头行（Question/Answer/Marks）⇒ 无法切列'
+    );
     return { parts: [], problems };
   }
   const header = {

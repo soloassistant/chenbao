@@ -102,38 +102,24 @@ function readJsonStable(p, attempts = 5) {
   }
   return null;
 }
-const { extractMarkPoints, summarizeParts } = await import(
-  pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-mark-points.mjs')).href
-);
-/* 2026-12-18：给分点**明细**落盘（站内逐点自评要用）；判据只有一份（ms-points-detail.mjs）。 */
-const { toPointsDetail } = await import(
-  pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-points-detail.mjs')).href
-);
-const { parseMsAnswerTable } = await import(
-  pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-answers.mjs')).href
-);
-const { extractLineMarkPoints, checkPaperTotal, checkQuestionTotals } = await import(
-  pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-line-marks.mjs')).href
+/* ⚠ 候选的**构造**在共享纯函数 `ms-candidates.mjs` 里（AGENTS.md 规则 18：
+ *   判定逻辑必须住在共享纯函数里，门禁才能直接调用它、用构造输入断言行为）。 */
+const { collectCandidates } = await import(
+  pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-candidates.mjs')).href
 );
 const { selectExtraction, candidateReason } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-extract-select.mjs')).href
+);
+/* 2026-12-19：候选计划（legacy 旧判据在前、shared 共享表头层在后 ⇒ 零回归）。 */
+const { candidatePlan } = await import(
+  pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-header-plan.mjs')).href
 );
 const { resolveMsFile } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-file-roots.mjs')).href
 );
 const {
-  detectOldLayout,
-  extractOldStyleMarkPoints,
-  checkOldPaperTotal,
   declaredTotalOf: declaredTotalOfOldStyle
 } = await import(pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-old-style.mjs')).href);
-const { detectMcqKeyLayout, extractMcqKeyAnswers, checkMcqKeyTotal } = await import(
-  pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-mcq-key.mjs')).href
-);
-/* 2026-12-18：行内方括号分值版式（2015 年前后的 CAIE 旧卷 `… ; [1]`）。 */
-const { parseBracketInline } = await import(
-  pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-bracket-inline.mjs')).href
-);
 
 /* ── 锁 ─────────────────────────────────────────────────────────────── */
 
@@ -365,10 +351,13 @@ async function extractOne(it) {
   const lines = layout.pages.flatMap((pg) => pg.lines || []);
   const declared = declaredTotalOf(lines.map((l) => l.text || ''));
 
-  /* ── 候选收集（实测 2026-12-17）：各版式**并行**产出候选，由 `selectExtraction()` 择优 ──
-   * ⚠ 以前是「命中第一个版式就 return」⇒ 一刀切必然同时造成假阴（读不到）与假阳（抢占地毯）。
-   *   现在：**所有版式都当候选**，取**第一个通过对账的**；全不过 ⇒ 取最接近的并如实登记。
-   *   对账判据本身**没有放松**（官方总分对账仍是唯一判据），变的只是「怎么读」。 */
+  /* ── 候选收集：按**候选计划**（`.tools/lib/ms-header-plan.mjs`）逐个试 ──
+   * ⚠ 计划把「旧判据」与「共享表头层」分成两段：
+   *   · 阶段 1（legacy）与 2026-12-19 之前的抽取顺序**逐字一致**
+   *     ⇒ 当时能答题的卷现在还能答题（**零回归**；实测直接替换判据会 regressed 19）。
+   *   · 阶段 2（shared）是**新增候选**，只在阶段 1 全不过时才有机会。
+   *   ⇒ 官方总分对账判据**没有放松**，变的只是「怎么读」。
+   * ⚠ 候选的**构造**在共享纯函数 `ms-candidates.mjs` 里（门禁直接调用同一份实现）。 */
   const candidates = [];
 
   /**
@@ -387,9 +376,9 @@ async function extractOne(it) {
         ok: false,
         mode: 'none',
         reason: 'no-points-in-source',
-        detail: mp.problems[0] || 'ms 里没抽到任何给分点或答案表',
+        detail: mpProblems[0] || 'ms 里没抽到任何给分点或答案表',
         declaredTotal: declared,
-        problems: mp.problems.slice(0, 5),
+        problems: mpProblems.slice(0, 5),
         extractedAt: new Date().toISOString(),
         runId,
         source
@@ -420,246 +409,10 @@ async function extractOne(it) {
     };
   };
 
-  /* ── 版式 A：Question | Answer | Marks | Guidance（给分码） ── */
-  const mp = extractMarkPoints(lines);
-  if (mp.parts.length && mp.parts.every((p) => p.totalMark !== null)) {
-    const summary = summarizeParts(mp.parts);
-    const withTotal = summary.filter((p) => p.totalMark !== null);
-    /* 对得上 = 给分点合计 == 官方总分，**或** 多套可选解法每支各自等于官方总分
-     * （EITHER / OR / OR1 / OR2 分支；直加会是官方分值的若干倍） */
-    const matched = summary.filter((p) => p.match || p.alternatives).length;
-    const alternatives = summary.filter((p) => p.alternatives).length;
-    const sumTotals = withTotal.reduce((a, p) => a + Number(p.totalMark || 0), 0);
-    const totalMatch = declared !== null && sumTotals === declared;
-    const ok = totalMatch && matched === mp.parts.length;
-    candidates.push({
-      mode: 'mark-points',
-      ok,
-      reason: ok ? '' : totalMatch ? 'part-total-mismatch' : 'paper-total-mismatch',
-      detail: ok
-        ? ''
-        : `官方封面总分 ${declared ?? '未能核实'}；小问总分合计 ${sumTotals}；逐小问对得上 ${matched}/${mp.parts.length}`,
-      declared,
-      sum: sumTotals,
-      parts: summary.length,
-      matchedParts: matched,
-      alternativeParts: alternatives,
-      partTotals: summary.map((p) => ({ no: p.no, totalMark: p.totalMark, points: p.pointCount })),
-      detailParts: toPointsDetail(mp.parts),
-      problems: mp.problems.slice(0, 10)
-    });
-    /* 优先级最高的候选已通过对账 ⇒ 后面不用再算 */
-    if (ok) return finalize();
-  }
-
-  /* ── 版式 B：Question | Answer | Marks（客观题答案表） ── */
-  const at = parseMsAnswerTable(lines.map((l) => l.text || ''));
-  if (at.answers.length) {
-    const sumMarks = at.answers.reduce((a, x) => a + Number(x.marks || 0), 0);
-    const totalMatch = declared !== null && sumMarks === declared;
-    const ok = totalMatch;
-    candidates.push({
-      mode: 'answer-table',
-      ok,
-      reason: ok ? '' : 'paper-total-mismatch',
-      detail: ok ? '' : `官方封面总分 ${declared ?? '未能核实'}；答案表分值合计 ${sumMarks}`,
-      declared,
-      sum: sumMarks,
-      parts: at.answers.length,
-      matchedParts: ok ? at.answers.length : 0,
-      answers: at.answers,
-      problems: at.rejected.slice(0, 10).map((r) => `${r.reason}：${String(r.line).slice(0, 60)}`)
-    });
-    if (ok) return finalize();
-  }
-
-  /* ── 版式 B2：客观题**答案键表**（`Question Number | Key`，每题 1 分） ──
-   * ⚠ 2026-12-18 实测：0610/0620/0625/9700/9701/9702 的**客观题卷** ms 只有一张答案键表，
-   *   **没有 Marks 列**（每题固定 1 分）⇒ 前三个版式都读不到任何给分点
-   *   ⇒ 这族卷全部落在 `no-points-in-source`（实测 98 份已对账通过）。
-   *   判据：题号连续覆盖 1..N 且 **N == 封面总分**（每题 1 分 ⇒ 官方对账）。
-   *   判定走共享纯函数 `.tools/lib/ms-mcq-key.mjs`（AGENTS.md 规则 18）。 */
-  const mcqLayout = detectMcqKeyLayout(lines);
-  if (mcqLayout) {
-    const mcqEx = extractMcqKeyAnswers(lines, mcqLayout);
-    if (mcqEx.parts.length) {
-      const mcqChk = checkMcqKeyTotal(mcqEx, declared);
-      const mcqOk = mcqChk.ok;
-      candidates.push({
-        mode: 'mcq-key',
-        ok: mcqOk,
-        reason: mcqOk ? '' : 'paper-total-mismatch',
-        detail: mcqOk
-          ? ''
-          : `答案键表题数 ${mcqEx.count} ≠ 封面总分 ${declared ?? '未能核实'}（每题 1 分）`,
-        declared,
-        sum: mcqEx.count,
-        parts: mcqEx.parts.length,
-        matchedParts: mcqEx.parts.length,
-        partTotals: mcqEx.parts.map((p) => ({ no: p.no, totalMark: p.totalMark, points: p.points.length })),
-        detailParts: toPointsDetail(mcqEx.parts),
-        problems: mcqChk.problems.slice(0, 10)
-      });
-      if (mcqOk) return finalize();
-    }
-  }
-
-  /* ── 版式 D：老版式（2015–2017：可能**没有列头**、列头变体、方括号或给分码记法） ──
-   * ⚠ 必须排在「每行分值」版式**之前**：老卷的 `Question｜Answer｜Mark｜Total` 表头
-   *   会被 line-marks 认成表头（Question+Answer+Marks 都在）⇒ 它读到的 Marks 列里
-   *   是 `[1]` 这种方括号（不是裸数字）⇒ 读不到任何分值 ⇒ 变成「part-without-marks」。
-   * ⚠ 带 **Guidance** 列的一律不归它管（那是现代四列表，归 mark-points / line-marks）。
-   * ⚠⚠ **失败不许独占**（实测 2026-12-17）：老版式判据对**现代卷**会误接管
-   *   （实测 0620/9700/9701/9702/9709 m20/w17 等 38 份），而它一旦接管就 return
-   *   ⇒ 本可由 line-marks 解出的卷被抢走判负 ⇒ 越修越少。
-   *   ⇒ 这里**只登记候选**，由 `selectExtraction()` 统一择优。 */
-  const oldLayout = detectOldLayout(lines);
-  if (oldLayout.kind !== 'unknown' && !oldLayout.hasGuidance) {
-    const oldEx = extractOldStyleMarkPoints(lines, oldLayout);
-    if (oldEx.parts.length) {
-      const oldChk = checkOldPaperTotal(oldEx, declared);
-      const oldNoPoints = oldEx.parts.filter((p) => !p.points.length).length;
-      const oldOk = oldChk.ok && oldNoPoints === 0;
-      candidates.push({
-        mode: 'old-style',
-        ok: oldOk,
-        reason: oldOk ? '' : oldChk.ok ? 'part-without-marks' : 'paper-total-mismatch',
-        detail: oldOk
-          ? ''
-          : `${oldChk.problems.join('；')}${oldNoPoints ? `；${oldNoPoints} 个小问没读到给分点` : ''}`,
-        declared,
-        sum: oldChk.sum,
-        parts: oldEx.parts.length,
-        matchedParts: oldEx.parts.length - oldNoPoints,
-        notation: oldEx.notation,
-        layoutKind: oldLayout.kind,
-        partTotals: oldEx.parts.map((p) => ({
-          no: p.no,
-          totalMark: p.totalMark,
-          points: p.points.length
-        })),
-        detailParts: toPointsDetail(oldEx.parts),
-        problems: oldEx.problems.slice(0, 10)
-      });
-      if (oldOk) return finalize();
-    }
-  }
-
-  /* ── 版式 E：**行内方括号分值**（2015 年前后的 CAIE 旧卷）
-   * 形态（实测 0610_s15_ms_22、9702_s16_ms_22）：
-   *   表头 `Question Answers Marks Guidance for examiners`；分值不在单列里，而是写在行尾的 `[1]`；
-   *   小问总分 = 该小问所有 `[N]` 之和；另有 `[Total: N]` 大题行。
-   * ⚠ 旧卷到处是以数字开头的普通句（`1 mark if YES / NO column correct`）⇒
-   *   小问号必须**顺序推进**才认（共享纯函数 `acceptPartChange`，见 ms-bracket-inline.mjs）。
-   * ⚠ 放在 old-style 之后、line-marks 之前：old-style 已判 ok 的卷会提前 return（优先级更高）。 */
-  const brEx = parseBracketInline(lines);
-  if (brEx.parts.length) {
-    const brNoPoints = brEx.parts.filter((p) => !p.points.length).length;
-    const brSumOk = declared !== null && brEx.sum === declared;
-    const brOk = brSumOk && brNoPoints === 0;
-    candidates.push({
-      mode: 'bracket-inline',
-      ok: brOk,
-      reason: brOk ? '' : brSumOk ? 'part-without-marks' : 'paper-total-mismatch',
-      detail: brOk
-        ? ''
-        : `${brSumOk ? '' : `官方封面总分 ${declared ?? '未能核实'}；方括号分值合计 ${brEx.sum}`}${
-            brNoPoints ? `${brSumOk ? '' : '；'}${brNoPoints} 个小问没读到 [N] 分值` : ''
-          }`,
-      declared,
-      sum: brEx.sum,
-      parts: brEx.parts.length,
-      matchedParts: brEx.parts.length - brNoPoints,
-      partTotals: brEx.parts.map((p) => ({
-        no: p.no,
-        totalMark: p.totalMark,
-        points: p.points.length
-      })),
-      detailParts: toPointsDetail(brEx.parts),
-      problems: brEx.problems.slice(0, 10)
-    });
-    if (brOk) return finalize();
-  }
-
-  /* ── 版式 C：Marks 列是**每行分值**（结构题卷，如 0610/0620 Paper 3） ──
-   * ⚠ Marks 左缘**两个边界都试**（实测 2026-12-17）：
-   *   收到 6  ⇒ 9701/22 m17 不会把答案里的数字当给分点（否则多算 7 分）；
-   *   放到 12 ⇒ 9709_s17 族的分值才读得到（收到 6 时 22 个小问全空 ⇒ 整卷判负）。
-   *   一刀切必然一边翻车 ⇒ 两个候选都跑，靠**官方总分对账**挑对的那个。
-   * ⚠ 另加**丢弃空壳小问**的变体（实测 9702/33 m26：水印行碎片被当成题号
-   *   ⇒ 切出空壳小问 ⇒ 整卷判负）⇒ 也是候选，靠对账择优。 */
-  for (const gap of [6, 12]) {
-    for (const dropShell of [false, true]) {
-      const lm = extractLineMarkPoints(lines, { marksLeftGap: gap, dropShellParts: dropShell });
-      if (!lm.parts.length) continue;
-      /**
-       * 实操卷（9701/9702 的 Paper 22/33 等）：ms 里**每个大题有一行 `Total: N`**
-       * ⇒ 判据改成「大题级对账」（Σ各大题官方总分 == 封面总分，且每个大题给分点合计 == 官方总分）。
-       * ⚠ 不做这一步 ⇒ `Total: N` 会被当成给分点 ⇒ 各小问之和**正好翻倍**（实测 80 ≠ 40）
-       *   ⇒ 这一族卷全部被判不可答题。
-       */
-      const hasQuestionTotals = Array.isArray(lm.questionTotals) && lm.questionTotals.length > 0;
-      const chk = hasQuestionTotals
-        ? checkQuestionTotals(lm.parts, lm.questionTotals, declared)
-        : checkPaperTotal(lm.parts, declared);
-      const noPoints = lm.parts.filter((p) => !p.points.length).length;
-      const ok = chk.ok && noPoints === 0;
-      candidates.push({
-        mode: 'line-marks',
-        variant: `marksLeftGap=${gap}${dropShell ? ',dropShell' : ''}`,
-        ok,
-        reason: ok ? '' : chk.ok ? 'part-without-marks' : 'paper-total-mismatch',
-        detail: ok
-          ? ''
-          : `${chk.problems.join('；')}${noPoints ? `；${noPoints} 个小问没读到分值` : ''}`,
-        declared,
-        sum: chk.sum,
-        parts: lm.parts.length,
-        matchedParts: lm.parts.length - noPoints,
-        partTotals: lm.parts.map((p) => ({ no: p.no, totalMark: p.totalMark, points: p.points.length })),
-        detailParts: toPointsDetail(lm.parts),
-        problems: lm.problems.slice(0, 10)
-      });
-      /* 优先级最高的候选已通过对账 ⇒ 后面不用再算 */
-      if (ok) return finalize();
-    }
-  }
-
-  /* ── 版式 C2：line-marks 的**给分码也当分值**变体（0580 现代卷混列）──
-   * 0580 的 Marks 列（表头 `Question Answer Marks Partial Marks`）是**裸数字 + 给分码**混用
-   * （`1` / `M1` / `A1` / `B1`…）⇒ 上面的 line-marks 只认裸数字 ⇒ 给分码行全丢 ⇒ 该小问没分值。
-   * 缓存实测可救回 230 份（0580 187 / 9702 43 / 0625 40…）。 */
-  for (const gap of [6, 12]) {
-    for (const dropShell of [false, true]) {
-    const lm = extractLineMarkPoints(lines, { marksLeftGap: gap, dropShellParts: dropShell, codesAsMarks: true });
-    if (!lm.parts.length) continue;
-    const hasQuestionTotals = Array.isArray(lm.questionTotals) && lm.questionTotals.length > 0;
-    const chk = hasQuestionTotals
-      ? checkQuestionTotals(lm.parts, lm.questionTotals, declared)
-      : checkPaperTotal(lm.parts, declared);
-    const noPoints = lm.parts.filter((p) => !p.points.length).length;
-    const ok = chk.ok && noPoints === 0;
-    candidates.push({
-      mode: 'line-marks',
-      variant: `marksLeftGap=${gap},codesAsMarks${dropShell ? ',dropShell' : ''}`,
-      ok,
-      reason: ok ? '' : chk.ok ? 'part-without-marks' : 'paper-total-mismatch',
-      detail: ok
-        ? ''
-        : `${chk.problems.join('；')}${noPoints ? `；${noPoints} 个小问没读到分值` : ''}`,
-      declared,
-      sum: chk.sum,
-      parts: lm.parts.length,
-      matchedParts: lm.parts.length - noPoints,
-      partTotals: lm.parts.map((p) => ({ no: p.no, totalMark: p.totalMark, points: p.points.length })),
-      detailParts: toPointsDetail(lm.parts),
-      problems: lm.problems.slice(0, 10)
-    });
-    if (ok) return finalize();
-    }
-  }
-
-  /* ── 择优：第一个通过对账的候选胜出；全不过 ⇒ 取最接近的并如实登记 ── */
+  /* ── 逐个候选试：第一个通过对账的胜出（构造逻辑在共享纯函数里） ── */
+  const collected = collectCandidates(lines, declared, candidatePlan());
+  candidates.push(...collected.candidates);
+  const mpProblems = collected.mpProblems;
   return finalize();
 }
 

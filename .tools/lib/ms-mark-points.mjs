@@ -54,8 +54,27 @@
 
 /* ⚠ 表头识别已抽到**共享纯函数** `ms-header.mjs`（2026-12-19）：
  *   列头别名（`Mark scheme` / `Part Marks` / `Notes`…）+ 「整行都是列标签」判据。
- *   取列边界与判续表行一律走共享层，本文件不再自带列头正则。 */
-import { detectHeaderRepeated, isHeaderRow } from './ms-header.mjs';
+ *   取列边界与判续表行一律走共享层，本文件不再自带列头正则。
+ *   ⚠ **两种口径都在**（`headerMode`）：`legacy`（旧四词判据，**首选**）/ `shared`（新增候选）。 */
+import { detectHeaderRepeated, detectHeaderStrict, isHeaderRow } from './ms-header.mjs';
+
+/**
+ * 本解析器**当年的旧表头口径**（2026-12-19 之前，逐字还原）。
+ *
+ * ⚠ 当年是「`Question + Answer + Marks + Guidance` **四个词全齐**」，
+ *   且**不 trim** 词文本（`mark-points` 与 `line-marks` 当年 trim 与否都不同）。
+ *   ⇒ 这份 spec 必须原样保留，否则 legacy 路径会与历史抽取结果不一致 ⇒ 出现回归。
+ */
+export const LEGACY_HEADER_SPEC = {
+  questionRe: /^question$/i,
+  answerRe: /^answer$/i,
+  marksRe: /^marks$/i,
+  guidanceRe: /^guidance$/i,
+  answerLeftOffset: 4,
+  marksLeftGap: 6,
+  marksRightGap: 6,
+  trim: false
+};
 
 /**
  * 给分码：B1 / M1 / A1 / E1 / (B2) / B2,1,0（graduated：2/1/0 递降）
@@ -260,38 +279,55 @@ function wordsOf(line) {
   return [{ text: line.text || '', x0: line.x0 || 0, x1: line.x1 || 0 }];
 }
 
-function isHeaderLine(ws) {
-  /* ⚠ 走**共享纯函数**（2026-12-19）：表头列名有多种变体，
-   *   旧判据要求 `Question+Answer+Marks+Guidance` 四个词全齐 ⇒ 0610/0620/0580 等卷
-   *   的续表行识别不出来（续表行会被当成数据行 ⇒ 给分码被算进错误的小问）。
-   *   共享层的 `isHeaderRow` 判据是「题号列 + Marks 列 + 至少一个其它列标签」。
-   *   ⚠ 只用于**跳过续表行**；取列边界用 `detectHeaderRepeated`（带跨页重复校验）。 */
-  return isHeaderRow(ws);
+function isHeaderLine(ws, mode = 'legacy') {
+  /* ⚠ 两种口径都在（2026-12-19）：
+   *   · `legacy`：旧判据（`Question+Answer+Marks+Guidance` 四个词**全齐**）—— **首选**。
+   *   · `shared`：共享层（`ms-header.mjs`，别名 + 「整行都是列标签」）—— 补充候选。
+   *
+   * ⚠ **为什么不能直接换成共享层**（实测）：换过去后有 **19 份原本可答题的卷变成不可答**
+   *   （列边界不同 ⇒ 切出的列不一样 ⇒ Σ 对不上）。
+   *   ⇒ 旧判据保留为首选，新判据作为**候选**提交，
+   *     最终由**官方总分对账择优**（`ms-extract-select.mjs`）决定谁胜出。 */
+  if (mode === 'shared') {
+    /* 共享层：`isHeaderRow` 判据是「题号列 + Marks 列 + 至少一个其它列标签」。
+     * ⚠ 只用于**跳过续表行**；取列边界用 `detectHeaderRepeated`（带跨页重复校验）。 */
+    return isHeaderRow(ws);
+  }
+  /* ⚠ legacy：逐字还原 2026-12-19 之前的四词判据（当年**不 trim** 词文本）。 */
+  return (
+    ws.some((w) => LEGACY_HEADER_SPEC.questionRe.test(String(w.text || ''))) &&
+    ws.some((w) => LEGACY_HEADER_SPEC.answerRe.test(String(w.text || ''))) &&
+    ws.some((w) => LEGACY_HEADER_SPEC.marksRe.test(String(w.text || ''))) &&
+    ws.some((w) => LEGACY_HEADER_SPEC.guidanceRe.test(String(w.text || '')))
+  );
 }
 
-/**
- * 从 ms 的行序列里抽给分点。
- *
- * @param {Array<{text?:string,x0?:number,x1?:number,top?:number,bottom?:number,page?:number,words?:Array}>} lines
- * @returns {{parts: Array, problems: Array<string>}}
- */
-export function extractMarkPoints(lines) {
+export function extractMarkPoints(lines, opts = {}) {
   const problems = [];
   const all = (Array.isArray(lines) ? lines : []).filter(Boolean);
+  /* ⚠ **两种表头口径都在**（2026-12-19）：
+   *   · `legacy`（默认）：旧判据（`Question+Answer+Marks+Guidance` 四词全齐）—— **首选**。
+   *   · `shared`：共享层（列头别名 + 「整行都是列标签」+ 跨页重复择优）—— **新增候选**。
+   *
+   * ⚠ **不能只留 shared**（实测）：换过去后有 **19 份原本可答题的卷变成不可答**
+   *   （列边界不同 ⇒ 切出的列不一样 ⇒ Σ 对不上）
+   *   ⇒ legacy 必须保留为首选，shared 只能当**候选**（由官方总分对账择优）。 */
+  const headerMode = opts.headerMode === 'shared' ? 'shared' : 'legacy';
 
   /* ── ① 找表头行（第一个），推 Marks 列边界 ── */
   let header = null;
   let firstHeaderIndex = -1;
   {
-    /* ⚠ 表头识别走**共享纯函数** `ms-header.mjs`（2026-12-19）：
-     *   旧判据要求 `Question + Answer + Marks + Guidance` **四个词全齐**，
-     *   而 CAIE 实际印的列头有多种变体（0610 的 `Mark scheme` 代替 `Answer`、
-     *   0620 的三列版没有 `Guidance`、0580 的 `Part Marks` 代替 `Guidance`…）
-     *   ⇒ 旧判据让这批卷**在第一步就放弃**（实测 264 份缺口卷卡在这里）。
-     *   共享层已把别名与「`Mark scheme` 的第一个 `Mark` 不算 Marks 列」处理掉。 */
-    const hdr = detectHeaderRepeated(all, { marksLeftGap: 6, marksRightGap: 6 });
+    const hdr =
+      headerMode === 'shared'
+        ? detectHeaderRepeated(all, { marksLeftGap: 6, marksRightGap: 6 })
+        : detectHeaderStrict(all, LEGACY_HEADER_SPEC);
     if (!hdr) {
-      problems.push('ms 里找不到表头行（Question + Marks + 至少一个列标签）⇒ 无法切列');
+      problems.push(
+        headerMode === 'shared'
+          ? 'ms 里找不到表头行（Question + Marks + 至少一个列标签）⇒ 无法切列'
+          : 'ms 里找不到表头行（Question/Answer/Marks/Guidance）⇒ 无法切列'
+      );
       return { parts: [], problems };
     }
     header = {
@@ -339,7 +375,7 @@ export function extractMarkPoints(lines) {
     const line = all[i];
     const ws = wordsOf(line);
     if (!ws.length) continue;
-    if (isHeaderLine(ws)) continue; // 表头重复出现（换表/续表）
+    if (isHeaderLine(ws, headerMode)) continue; // 表头重复出现（换表/续表）
     const text = (line.text || ws.map((w) => w.text).join(' ')).trim();
 
     /* 跑页眉/页脚/版权/说明段落 */

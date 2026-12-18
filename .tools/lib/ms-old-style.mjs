@@ -30,7 +30,23 @@
 /* ⚠ 表头识别已抽到**共享纯函数** `ms-header.mjs`（2026-12-19）：
  *   本文件里的 H_* 列头常量保留给内部老用途；取列边界一律走共享层
  *   （别名 + 跨页重复校验 ⇒ 说明段落里的同名词不会被误当成表头）。 */
-import { detectHeaderRepeated } from './ms-header.mjs';
+import { detectHeaderRepeated, detectHeaderStrict } from './ms-header.mjs';
+
+/**
+ * 老版式**当年的旧表头口径**（2026-12-19 之前，逐字还原）。
+ *
+ * ⚠ 当年：题号词认 `question` / `qu`，Marks 词认 `mark` / `marks`（单数也算），
+ *   答案词只认 `answer`，且**要 trim** 词文本。
+ */
+export const LEGACY_HEADER_SPEC = {
+  questionRe: /^(question|qu)$/i,
+  answerRe: /^answer$/i,
+  marksRe: /^marks?$/i,
+  answerLeftOffset: 4,
+  marksLeftGap: 6,
+  marksRightGap: 12,
+  trim: true
+};
 
 /** 给分码：`B1` / `*M1` / `A1f` / `B1FT`。 */
 const CODE = /^\*?\(?([A-Z]{1,2})(\d)(?:,\d+,\d+)?\)?([Ff](?:[Tt])?)?$/;
@@ -89,14 +105,18 @@ export function modalCodeX(lines) {
  *   kind：`header-code`（有列头、Marks 列是给分码）｜`header-bracket`（有列头、Marks 列是方括号）
  *         ｜`no-header`（没有列头，靠给分码 x 众数反推）
  */
-export function detectOldLayout(lines) {
+export function detectOldLayout(lines, opts = {}) {
   const all = (Array.isArray(lines) ? lines : []).filter(Boolean);
   /* ── ① 有列头？ ──
-   * ⚠ 表头识别走**共享纯函数** `ms-header.mjs`（2026-12-19）：
-   *   旧判据要求 `Question + Answer + Marks` 三个词全齐，
-   *   而 CAIE 实际印的列头有变体（0610 的 `Mark scheme` 代替 `Answer` 等）
-   *   ⇒ 这批卷在第一步就被放弃。共享层带**跨页重复校验**（说明段落不算表头）。 */
-  const hdr = detectHeaderRepeated(all, { marksLeftGap: 6, marksRightGap: 12 });
+   * ⚠ **两种口径都在**（2026-12-19）：
+   *   · `legacy`（默认）：旧判据（`Question/Qu + Answer + Mark(s)`）—— **首选**。
+   *   · `shared`：共享层（列头别名 + 「整行都是列标签」+ 跨页重复择优）—— **新增候选**。
+   * ⚠ **不能只留 shared**（实测）：换过去后有 19 份原本可答题的卷变成不可答。 */
+  const headerMode = opts.headerMode === 'shared' ? 'shared' : 'legacy';
+  const hdr =
+    headerMode === 'shared'
+      ? detectHeaderRepeated(all, { marksLeftGap: 6, marksRightGap: 12 })
+      : detectHeaderStrict(all, LEGACY_HEADER_SPEC);
   if (hdr) {
     const i = hdr.index;
     const ws = wordsOf(all[i]);

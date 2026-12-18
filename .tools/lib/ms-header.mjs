@@ -223,4 +223,90 @@ export function detectHeaderRepeated(lines, opts = {}) {
   };
 }
 
-export default { headerWordsOf, isHeaderRow, headerFingerprint, detectHeaderRepeated };
+/**
+ * **旧（严格）表头判据** —— 保留为**首选候选**（纯函数）。
+ *
+ * ⚠ 为什么保留（2026-12-19 实测）：
+ *   换成宽松的共享层后，实测有 **19 份原本可答题的卷变成不可答**
+ *   （新判据给的列边界与旧的不同 ⇒ 切出的列不一样 ⇒ Σ 对不上）。
+ *   ⇒ 新判据**不能替换**旧判据，只能作为**新增候选**，
+ *     由「官方总分对账择优」决定谁胜出（`ms-extract-select.mjs`）。
+ *
+ * ⚠ **逐解析器参数化**：`spec` 把三个解析器当年的**各自口径**原样搬进来，
+ *   保证「legacy 路径」与 2026-12-19 之前的抽取结果**逐字一致** ⇒ 零回归。
+ *
+ *   | 解析器          | 题号词 | 答案词 | Marks 词 | 另需 Guidance | answerLeft | 左/右余量 |
+ *   |-----------------|--------|--------|----------|---------------|------------|-----------|
+ *   | `mark-points`   | question| answer | marks    | **是**        | q.x1+4     | 6 / 6    |
+ *   | `line-marks`    | question| answer | marks    | 否            | q.x1+4     | gap / 12 |
+ *   | `old-style`     | question| answer | mark(s)  | 否            | q.x1+4     | 6 / 12   |
+ *   |                 | / qu   |        |          |              |            |           |
+ *
+ *   ⚠ `trim` 也要还原当年的差异：`mark-points` 当年**不 trim**，
+ *     `line-marks` / `old-style` **trim** ⇒ 用 `spec.trim` 区分。
+ *
+ * @param {Array} lines
+ * @param {{questionRe?:RegExp, answerRe?:RegExp, marksRe?:RegExp, guidanceRe?:RegExp|null,
+ *          answerLeftOffset?:number, marksLeftGap?:number, marksRightGap?:number, trim?:boolean}} [spec]
+ * @returns {{index:number, questionRight:number, answerLeft:number, marksLeft:number,
+ *            marksRight:number, guidanceLeft:number}|null}
+ */
+export function detectHeaderStrict(lines, spec = {}) {
+  const all = (Array.isArray(lines) ? lines : []).filter(Boolean);
+  const qRe = spec.questionRe || /^question$/i;
+  const aRe = spec.answerRe || /^answer$/i;
+  const mRe = spec.marksRe || /^marks$/i;
+  const gRe = spec.guidanceRe || null;
+  const trim = spec.trim === true;
+  const txt = (w) => (trim ? String(w.text || '').trim() : String(w.text || ''));
+  const answerLeftOffset = Number.isFinite(Number(spec.answerLeftOffset)) ? Number(spec.answerLeftOffset) : 4;
+  const marksLeftGap = Number.isFinite(Number(spec.marksLeftGap)) ? Number(spec.marksLeftGap) : 6;
+  const marksRightGap = Number.isFinite(Number(spec.marksRightGap)) ? Number(spec.marksRightGap) : 12;
+  for (let i = 0; i < all.length; i += 1) {
+    const ws = wordsOf(all[i]);
+    const q = ws.find((w) => qRe.test(txt(w)));
+    const a = ws.find((w) => aRe.test(txt(w)));
+    const m = ws.find((w) => mRe.test(txt(w)));
+    if (!q || !a || !m) continue;
+    /* ⚠ `guidanceRe` 非空 ⇒ 该行**必须**还有一个 Guidance 列标签（mark-points 当年的四词判据） */
+    if (gRe && !ws.some((w) => gRe.test(txt(w)))) continue;
+    const questionRight = q.x1 + 2;
+    const marksLeft = m.x0 - marksLeftGap;
+    const marksRight = m.x1 + marksRightGap;
+    return {
+      index: i,
+      questionRight,
+      answerLeft: q.x1 + answerLeftOffset,
+      marksLeft,
+      marksRight,
+      guidanceLeft: marksRight + 2
+    };
+  }
+  return null;
+}
+
+/**
+ * **旧**表头判据的默认口径（= `line-marks` 当年的那一套）—— 保留为**首选候选**（纯函数）。
+ *
+ * @param {Array} lines
+ * @param {{marksLeftGap?:number, marksRightGap?:number}} [opts]
+ * @returns {{index:number, questionRight:number, answerLeft:number, marksLeft:number,
+ *            marksRight:number, guidanceLeft:number}|null}
+ */
+export function detectHeaderLegacy(lines, opts = {}) {
+  return detectHeaderStrict(lines, {
+    trim: true,
+    answerLeftOffset: 4,
+    marksLeftGap: Number.isFinite(Number(opts.marksLeftGap)) ? Number(opts.marksLeftGap) : 6,
+    marksRightGap: Number.isFinite(Number(opts.marksRightGap)) ? Number(opts.marksRightGap) : 12
+  });
+}
+
+export default {
+  headerWordsOf,
+  isHeaderRow,
+  headerFingerprint,
+  detectHeaderRepeated,
+  detectHeaderStrict,
+  detectHeaderLegacy
+};

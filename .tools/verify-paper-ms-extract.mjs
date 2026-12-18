@@ -38,10 +38,26 @@ const DIST = path.resolve(ROOT, String(arg('dist', 'dist')));
 const OUT = path.join(ROOT, 'src', 'data', 'paperBulkMarkPoints.json');
 const GAPS = path.join(ROOT, 'src', 'data', 'paperBulkMarkPointsGaps.json');
 
-const { extractLineMarkPoints, checkPaperTotal, checkQuestionTotals, totalGranularity, summarizeExtraction, gapsMatchPapers, collectRegisteredMsKeys } = await import(
+const {
+  extractLineMarkPoints,
+  checkPaperTotal,
+  checkQuestionTotals,
+  totalGranularity,
+  summarizeExtraction,
+  gapsMatchPapers,
+  collectRegisteredMsKeys,
+  LEGACY_HEADER_SPEC: LEGACY_LM_SPEC
+} = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-line-marks.mjs')).href
 );
-const { extractMarkPoints, summarizeParts, alternativesMatchTotal, parseMarksColumn, isAlternativeHeading } = await import(
+const {
+  extractMarkPoints,
+  summarizeParts,
+  alternativesMatchTotal,
+  parseMarksColumn,
+  isAlternativeHeading,
+  LEGACY_HEADER_SPEC: LEGACY_MP_SPEC
+} = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-mark-points.mjs')).href
 );
 const { detectMcqKeyLayout, extractMcqKeyAnswers, checkMcqKeyTotal } = await import(
@@ -63,15 +79,24 @@ const {
   checkOldPaperTotal,
   declaredTotalOf: declaredTotalOfOldStyle,
   mergePartTokens,
-  splitPartTokens
+  splitPartTokens,
+  LEGACY_HEADER_SPEC: LEGACY_OLD_SPEC
 } = await import(pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-old-style.mjs')).href);
 /* 2026-12-18：行内方括号分值版式（2015 旧卷 `… ; [1]`） */
 const { parseBracketInline, acceptPartChange, bracketMarksOf } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-bracket-inline.mjs')).href
 );
 /* 2026-12-19：共享表头层（列头别名 + 「整行都是列标签」判据） */
-const { detectHeaderRepeated, isHeaderRow, headerWordsOf, headerFingerprint } = await import(
+const { detectHeaderRepeated, detectHeaderStrict, isHeaderRow, headerWordsOf, headerFingerprint } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-header.mjs')).href
+);
+/* 2026-12-19：候选计划（legacy 旧判据优先、shared 共享表头层作新增候选 ⇒ 零回归） */
+const { candidatePlan, firstIndexOf } = await import(
+  pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-header-plan.mjs')).href
+);
+/* 2026-12-19：候选构造（抽取器与门禁共用同一份实现） */
+const { collectCandidates, buildCandidate } = await import(
+  pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-candidates.mjs')).href
 );
 
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, ''));
@@ -1638,44 +1663,71 @@ check('A62 没有官方编号的给分点保留（code 留空，不许编编号�
       f0610.guidance && Math.round(f0610.guidance.x0) === 634,
     JSON.stringify({ answer: f0610.answer && f0610.answer.text, marksX: f0610.marks && f0610.marks.x0, leftover: f0610.leftover }));
 
-  /* A67：整行都是列标签才算表头；**散文行不算**（说明段落里到处是 mark scheme） */
-  const prose = headerWordsOf([
-    { text: 'This', x0: 60, x1: 90 },
-    { text: 'mark', x0: 95, x1: 120 },
-    { text: 'scheme', x0: 125, x1: 165 },
-    { text: 'is', x0: 170, x1: 180 },
-    { text: 'published', x0: 185, x1: 250 }
-  ]);
-  const realHdr = headerWordsOf([
+  /* A67：整行都是列标签才算表头；**散文行不算**（说明段落里到处是 mark scheme）
+   * ⚠ 夹具必须是「**含 question + marks + 另一个列标签（answer/guidance），但整行不是标签**」那种行
+   *   （实测 ms 说明段落：`Guidance Marks for the question should be awarded …`）
+   *   ⇒ 这种行在**去掉 allLabels 判据后**会通过其余全部条件 ⇒ 只有「整行都是标签」能挡住它
+   *     （否则散文被当成表头 ⇒ 列边界全错 ⇒ 满盘错账）。 */
+  const proseWs = [
+    { text: 'Guidance', x0: 60, x1: 115 },
+    { text: 'Marks', x0: 120, x1: 160 },
+    { text: 'for', x0: 165, x1: 185 },
+    { text: 'the', x0: 190, x1: 210 },
+    { text: 'question', x0: 215, x1: 270 },
+    { text: 'should', x0: 275, x1: 315 },
+    { text: 'be', x0: 320, x1: 340 },
+    { text: 'awarded', x0: 345, x1: 395 }
+  ];
+  const prose = headerWordsOf(proseWs);
+  const realHdrWs = [
     { text: 'Question', x0: 62, x1: 116 },
     { text: 'Expected', x0: 132, x1: 190 },
     { text: 'Answers', x0: 184, x1: 235 },
     { text: 'Marks', x0: 498, x1: 538 },
     { text: 'Additional', x0: 544, x1: 600 },
     { text: 'Guidance', x0: 601, x1: 660 }
-  ]);
-  check('A67 表头判据：整行都是列标签才算；散文行（This mark scheme is published…）不算',
+  ];
+  const realHdr = headerWordsOf(realHdrWs);
+  check('A67 表头判据：整行都是列标签才算；含 question/marks/guidance 词的**散文行**不算表头候选',
     prose.allLabels === false && prose.leftover.length > 0 &&
-      realHdr.allLabels === true && realHdr.question && realHdr.marks && realHdr.guidance,
-    JSON.stringify({ proseLeftover: prose.leftover, realAllLabels: realHdr.allLabels }));
+      prose.question && prose.marks && prose.guidance &&
+      isHeaderRow(proseWs) === false &&
+      headerFingerprint(proseWs) === null &&
+      realHdr.allLabels === true && realHdr.question && realHdr.marks && realHdr.guidance &&
+      isHeaderRow(realHdrWs) === true &&
+      typeof headerFingerprint(realHdrWs) === 'string',
+    JSON.stringify({ proseLeftover: prose.leftover, proseHasAllThree: !!(prose.question && prose.marks && prose.guidance), proseIsHeader: isHeaderRow(proseWs), proseFp: headerFingerprint(proseWs), realIsHeader: isHeaderRow(realHdrWs) }));
 
-  /* A68：三列版（`Question | Answer | Marks`，没有 Guidance）也要认 */
-  const three = headerWordsOf([
+  /* A68：三列版（`Question | Answer | Marks`，没有 Guidance）也要认；
+   *      且**缺 Marks 列的行不许被当成表头**（否则切列全错）。 */
+  const threeWs = [
     { text: 'Question', x0: 72, x1: 120 },
     { text: 'Answer', x0: 390, x1: 440 },
     { text: 'Marks', x0: 699, x1: 740 }
-  ]);
-  check('A68 三列版式（Question|Answer|Marks，没有 Guidance）必须认成表头',
+  ];
+  const three = headerWordsOf(threeWs);
+  /* 缺 Marks 列的表头样例（0610 的 `Question | Mark scheme | Guidance`） */
+  const noMarksWs = [
+    { text: 'Question', x0: 46, x1: 105 },
+    { text: 'Mark', x0: 240, x1: 275 },
+    { text: 'scheme', x0: 279, x1: 320 },
+    { text: 'Guidance', x0: 634, x1: 690 }
+  ];
+  const noMarks = headerWordsOf(noMarksWs);
+  check('A68 三列版式（Question|Answer|Marks，没有 Guidance）必须认成表头；但**缺 Marks 列**的行不许被认',
     three.allLabels === true && three.question && three.answer && three.marks && !three.guidance &&
-      isHeaderRow([
-        { text: 'Question', x0: 72, x1: 120 },
-        { text: 'Answer', x0: 390, x1: 440 },
-        { text: 'Marks', x0: 699, x1: 740 }
-      ]),
-    JSON.stringify({ allLabels: three.allLabels, hasGuidance: !!three.guidance }));
+      isHeaderRow(threeWs) === true &&
+      noMarks.marks === null && isHeaderRow(noMarksWs) === false,
+    JSON.stringify({ threeAllLabels: three.allLabels, threeIsHeader: isHeaderRow(threeWs), noMarksHasMarks: !!noMarks.marks, noMarksIsHeader: isHeaderRow(noMarksWs) }));
 
   /* A69：多个候选表头时取**重复次数最多**的；且列边界按 Marks 标签算 */
   const hdrLines = [
+    /* ⚠ 只出现**一次**的表头候选，且**排在最前**（x 完全不同 ⇒ 另一个版式）
+     *   ⇒ 「取最靠前的」与「取重复最多的」在这份输入上**结果不同**（断言才有判别力）。 */
+    line({ text: 'Question Answer Marks', words: [
+      { text: 'Question', x0: 200, x1: 240 }, { text: 'Answer', x0: 320, x1: 360 },
+      { text: 'Marks', x0: 500, x1: 535 }
+    ] }),
     line({ text: 'Question Answer Marks Guidance', words: [
       { text: 'Question', x0: 63, x1: 105 }, { text: 'Answer', x0: 268, x1: 304 },
       { text: 'Marks', x0: 435, x1: 467 }, { text: 'Guidance', x0: 602, x1: 652 }
@@ -1694,13 +1746,226 @@ check('A62 没有官方编号的给分点保留（code 留空，不许编编号�
     ] })
   ];
   const h = detectHeaderRepeated(hdrLines, { marksLeftGap: 6, marksRightGap: 12 });
-  check('A69 表头定位：取重复次数最多的表头；列边界按 Marks 标签算；散文行不影响',
-    !!h && h.index === 0 && h.repeat === 2 &&
+  check('A69 表头定位：取**重复次数最多**的表头（不是最靠前的）；列边界按 Marks 标签算；散文行不影响',
+    !!h && h.index === 1 && h.repeat === 2 &&
       h.marksLeft === 435 - 6 && h.marksRight === 467 + 12 &&
       h.questionRight === 105 + 2 && h.answerLeft === 107 + 2,
     JSON.stringify(h && { index: h.index, repeat: h.repeat, marksLeft: h.marksLeft, marksRight: h.marksRight, words: h.words }));
 }
 
+/* ── A70–A77：**零回归**改造（legacy 旧判据优先 + shared 作新增候选）──────
+ * ⚠ 背景（2026-12-19 实测）：共享表头层**直接替换**旧判据时，全量重抽
+ *   gained 50 / **regressed 19** —— 19 份原本可答题的卷变成不可答。
+ *   ⇒ 正解：**旧判据保留为首选**，新判据只作**新增候选**，
+ *     由「官方总分对账择优」决定谁胜出（`ms-extract-select.mjs`）。
+ * ⚠ 这些断言全部**直接调用共享纯函数**（AGENTS.md 规则 18：不许用「读源码正则」守行为）。 */
+{
+  /* A70：legacy 表头口径**逐字还原**旧实现
+   * ⚠ 判据直接取三个解析器**自己导出**的 spec（不许在门禁里抄一份 ⇒ 会与实现脱钩） */
+  const legacySpec = LEGACY_MP_SPEC;
+  const fourCol = [
+    line({ text: 'Question Answer Marks Guidance', words: [
+      { text: 'Question', x0: 63, x1: 105 },
+      { text: 'Answer', x0: 268, x1: 304 },
+      { text: 'Marks', x0: 435, x1: 467 },
+      { text: 'Guidance', x0: 602, x1: 652 }
+    ] })
+  ];
+  const legacyHdr = detectHeaderStrict(fourCol, legacySpec);
+  /* 三列版（没有 Guidance）⇒ legacy 认不出（mark-points 当年要求四词全齐） */
+  const threeColLegacy = detectHeaderStrict(
+    [
+      line({ text: 'Question Answer Marks', words: [
+        { text: 'Question', x0: 72, x1: 120 },
+        { text: 'Answer', x0: 390, x1: 440 },
+        { text: 'Marks', x0: 699, x1: 740 }
+      ] })
+    ],
+    legacySpec
+  );
+  check('A70 legacy 表头口径逐字还原旧实现：mark-points 四词全齐+不trim+m.x1+6；line-marks 三词+trim+m.x1+12；old-style 认 qu/mark',
+    /* mark-points 当年：四词全齐 + 不 trim + m.x1+6 */
+    !!legacySpec.guidanceRe &&
+      legacySpec.guidanceRe.test('Guidance') &&
+      !legacySpec.guidanceRe.test('Notes') &&
+      legacySpec.marksRightGap === 6 &&
+      legacySpec.marksLeftGap === 6 &&
+      legacySpec.answerLeftOffset === 4 &&
+      legacySpec.trim === false &&
+      /* line-marks 当年：三词全齐 + trim + m.x1+12 */
+      LEGACY_LM_SPEC.marksRightGap === 12 &&
+      LEGACY_LM_SPEC.answerLeftOffset === 4 &&
+      LEGACY_LM_SPEC.trim === true &&
+      !LEGACY_LM_SPEC.guidanceRe &&
+      /* old-style 当年：题号词认 `qu`、Marks 词认 `mark`（单数）+ trim + m.x1+12 */
+      LEGACY_OLD_SPEC.questionRe.test('qu') &&
+      LEGACY_OLD_SPEC.marksRe.test('Mark') &&
+      LEGACY_OLD_SPEC.marksRe.test('Marks') &&
+      LEGACY_OLD_SPEC.trim === true &&
+      LEGACY_OLD_SPEC.marksRightGap === 12 &&
+      LEGACY_OLD_SPEC.answerLeftOffset === 4 &&
+      /* 列边界逐字还原 */
+      !!legacyHdr &&
+      legacyHdr.questionRight === 107 &&
+      legacyHdr.answerLeft === 109 &&
+      legacyHdr.marksLeft === 429 &&
+      legacyHdr.marksRight === 473 &&
+      legacyHdr.guidanceLeft === 475 &&
+      threeColLegacy === null,
+    JSON.stringify({ legacyHdr, threeColLegacy, mpSpec: legacySpec, lmSpec: LEGACY_LM_SPEC, oldSpec: LEGACY_OLD_SPEC }));
+
+  /* A71：0610 的真实表头（`Mark scheme` 代替 `Answer`）⇒ legacy 认不出、shared 认得出 */
+  const caie0610 = [
+    line({ text: 'Question Mark scheme Mark Guidance', words: [
+      { text: 'Question', x0: 46, x1: 105 },
+      { text: 'Mark', x0: 240, x1: 275 },
+      { text: 'scheme', x0: 279, x1: 320 },
+      { text: 'Mark', x0: 465, x1: 500 },
+      { text: 'Guidance', x0: 634, x1: 690 }
+    ] })
+  ];
+  const legacy0610 = detectHeaderStrict(caie0610, legacySpec);
+  const shared0610 = detectHeaderRepeated(caie0610, { marksLeftGap: 6, marksRightGap: 12 });
+  check('A71 同一份表头：legacy 认不出（没有 Answer 词）、shared 认得出（Marks 列 = 第二个 Mark）',
+    legacy0610 === null &&
+      !!shared0610 &&
+      shared0610.marksLeft === 465 - 6 &&
+      shared0610.marksRight === 500 + 12,
+    JSON.stringify({ legacy0610, shared0610 }));
+
+  /* A72–A74：三个解析器的 `headerMode` 分派（legacy 放弃 / shared 读出） */
+  const lmFixture = [
+    caie0610[0],
+    line({ text: '1 carbon dioxide ; 1', words: [
+      { text: '1', x0: 46, x1: 55 },
+      { text: 'carbon', x0: 120, x1: 170 },
+      { text: 'dioxide', x0: 175, x1: 260 },
+      { text: ';', x0: 262, x1: 266 },
+      { text: '1', x0: 465, x1: 472 }
+    ] })
+  ];
+  const lmLegacy = extractLineMarkPoints(lmFixture, { headerMode: 'legacy' });
+  const lmShared = extractLineMarkPoints(lmFixture, { headerMode: 'shared' });
+  check('A72 line-marks 的 headerMode 分派：legacy 找不到表头就放弃，shared 能读出小问与分值',
+    lmLegacy.parts.length === 0 &&
+      lmLegacy.problems.some((p) => String(p).includes('找不到表头行')) &&
+      lmShared.parts.length === 1 &&
+      lmShared.parts[0].no === '1' &&
+      lmShared.parts[0].totalMark === 1 &&
+      lmShared.parts[0].points.length === 1,
+    JSON.stringify({
+      legacyProblems: lmLegacy.problems,
+      sharedParts: lmShared.parts.map((p) => ({ no: p.no, totalMark: p.totalMark, points: p.points.length }))
+    }));
+
+  const mpFixture = [
+    caie0610[0],
+    line({ text: '1 carbon dioxide B2', words: [
+      { text: '1', x0: 46, x1: 55 },
+      { text: 'carbon', x0: 120, x1: 170 },
+      { text: 'dioxide', x0: 175, x1: 260 },
+      { text: 'B2', x0: 465, x1: 480 }
+    ] }),
+    line({ text: '2', words: [{ text: '2', x0: 465, x1: 472 }] })
+  ];
+  const mpLegacy = extractMarkPoints(mpFixture, { headerMode: 'legacy' });
+  const mpShared = extractMarkPoints(mpFixture, { headerMode: 'shared' });
+  check('A73 mark-points 的 headerMode 分派：legacy 找不到表头就放弃，shared 能读出给分点与官方总分',
+    mpLegacy.parts.length === 0 &&
+      mpLegacy.problems.some((p) => String(p).includes('找不到表头行')) &&
+      mpShared.parts.length === 1 &&
+      mpShared.parts[0].no === '1' &&
+      mpShared.parts[0].totalMark === 2 &&
+      mpShared.parts[0].points.length === 1,
+    JSON.stringify({
+      legacyProblems: mpLegacy.problems,
+      sharedParts: mpShared.parts.map((p) => ({ no: p.no, totalMark: p.totalMark, points: p.points.length }))
+    }));
+
+  const oldLegacy = detectOldLayout(mpFixture, { headerMode: 'legacy' });
+  const oldShared = detectOldLayout(mpFixture, { headerMode: 'shared' });
+  check('A74 old-style 的 headerMode 分派：legacy 认不出 `Mark scheme` 表头（无 Answer 词），shared 认得出',
+    oldLegacy.hasHeader === false &&
+      oldShared.hasHeader === true &&
+      oldShared.kind === 'header-code' &&
+      oldShared.marksLeft === 465 - 6,
+    JSON.stringify({ legacyKind: oldLegacy.kind, legacyHasHeader: oldLegacy.hasHeader, sharedKind: oldShared.kind, sharedMarksLeft: oldShared.marksLeft }));
+
+  /* A75：候选计划 —— **legacy 全部排在 shared 之前**（零回归的结构性保证） */
+  const plan = candidatePlan();
+  const sharedIdx = plan.map((s, i) => ({ s, i })).filter((x) => x.s.headerMode === 'shared').map((x) => x.i);
+  const legacyIdx = plan.map((s, i) => ({ s, i })).filter((x) => x.s.headerMode === 'legacy').map((x) => x.i);
+  const maxLegacy = legacyIdx.length ? Math.max(...legacyIdx) : -1;
+  const minShared = sharedIdx.length ? Math.min(...sharedIdx) : Infinity;
+  check('A75 候选计划：legacy 全部排在 shared 之前（判据只能新增、不能替换）',
+    legacyIdx.length > 0 && sharedIdx.length > 0 && maxLegacy < minShared &&
+      firstIndexOf(plan, 'mark-points', 'legacy') === 0 &&
+      firstIndexOf(plan, 'mark-points', 'shared') > maxLegacy,
+    JSON.stringify({ maxLegacy, minShared, total: plan.length }));
+
+  /* A76：候选计划完整性 —— 三个表头解析器都有 legacy + shared 两套；line-marks 的 8 组余量/开关没丢 */
+  const headerParsers = ['mark-points', 'old-style', 'line-marks'];
+  const bothModes = headerParsers.every(
+    (p) => firstIndexOf(plan, p, 'legacy') >= 0 && firstIndexOf(plan, p, 'shared') >= 0
+  );
+  const lmLegacySteps = plan.filter((s) => s.parser === 'line-marks' && s.headerMode === 'legacy');
+  const lmSharedSteps = plan.filter((s) => s.parser === 'line-marks' && s.headerMode === 'shared');
+  const lmShape = (list) =>
+    list.length === 8 &&
+      new Set(list.map((s) => s.gap)).size === 2 &&
+      list.filter((s) => s.gap === 6).length === 4 &&
+      list.filter((s) => s.gap === 12).length === 4 &&
+      list.filter((s) => s.dropShell).length === 4 &&
+      list.filter((s) => s.codesAsMarks).length === 4;
+  check('A76 候选计划完整性：三个表头解析器都有 legacy+shared；line-marks 仍是 8 组（gap 6/12 × dropShell × codesAsMarks）',
+    bothModes && lmShape(lmLegacySteps) && lmShape(lmSharedSteps),
+    JSON.stringify({
+      bothModes,
+      legacyLm: lmLegacySteps.length,
+      gaps: [...new Set(lmLegacySteps.map((s) => s.gap))],
+      dropShell: lmLegacySteps.filter((s) => s.dropShell).length,
+      codesAsMarks: lmLegacySteps.filter((s) => s.codesAsMarks).length
+    }));
+  /* A77：计划真的**驱动**候选（不是死代码）——
+   * ① 旧表头（legacy 认得出）⇒ 走 legacy 候选并**直接短路**（shared 根本没被试）；
+   * ② 新表头（legacy 认不出）⇒ 走 shared 候选并通过对账。 */
+  const legacyFixture = [
+    line({ text: 'Question Answer Marks Guidance', words: [
+      { text: 'Question', x0: 69, x1: 116 },
+      { text: 'Answer', x0: 255, x1: 295 },
+      { text: 'Marks', x0: 435, x1: 467 },
+      { text: 'Guidance', x0: 602, x1: 652 }
+    ] }),
+    line({ text: '1(a)(i) carbon dioxide B2', words: [
+      { text: '1(a)(i)', x0: 78, x1: 107 },
+      { text: 'carbon', x0: 128, x1: 161 },
+      { text: 'dioxide', x0: 164, x1: 199 },
+      { text: 'B2', x0: 435, x1: 448 }
+    ] }),
+    line({ text: '2', words: [{ text: '2', x0: 435, x1: 441 }] })
+  ];
+  const pickedLegacy = collectCandidates(legacyFixture, 2);
+  const pickedShared = collectCandidates(lmFixture, 1);
+  const legacyFirst = pickedLegacy.candidates[0];
+  const legacyHasShared = pickedLegacy.candidates.some((c) => String(c.variant || '').includes('shared-header'));
+  const sharedHit = pickedShared.candidates.find((c) => c.ok === true);
+  check('A77 候选计划真的驱动抽取：旧表头走 legacy 并短路（shared 根本没被试）；新表头走 shared 候选并通过对账',
+    pickedLegacy.candidates.length === 1 &&
+      legacyFirst &&
+      legacyFirst.mode === 'mark-points' &&
+      legacyFirst.ok === true &&
+      !legacyFirst.variant &&
+      legacyHasShared === false &&
+      pickedShared.candidates.length > 1 &&
+      !!sharedHit &&
+      sharedHit.ok === true &&
+      String(sharedHit.variant || '').includes('shared-header'),
+    JSON.stringify({
+      legacySteps: pickedLegacy.candidates.map((c) => `${c.mode}${c.variant ? `(${c.variant})` : ''}:${c.ok ? 'ok' : 'fail'}`),
+      sharedSteps: pickedShared.candidates.map((c) => `${c.mode}${c.variant ? `(${c.variant})` : ''}:${c.ok ? 'ok' : 'fail'}`),
+      sharedHit: sharedHit && { mode: sharedHit.mode, variant: sharedHit.variant, sum: sharedHit.sum }
+    }));
+}
 console.log(`\nPASS ${pass} / FAIL ${fail}`);
 if (fail) {
   for (const f of failures) console.log(`  ✗ ${f}`);

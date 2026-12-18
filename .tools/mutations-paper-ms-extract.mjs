@@ -39,8 +39,8 @@ export default [
   {
     label: '表头找不到也照样往下走 ⇒ A1 必须红（抽出的是错的列）',
     file: '.tools/lib/ms-line-marks.mjs',
-    from: '    if (!q || !a || !m) continue;',
-    to: '    if (true) continue;',
+    from: '  if (!hdr) {\n    problems.push(\'ms 里找不到表头行（Question + Marks + 至少一个列标签）⇒ 无法切列\');',
+    to: '  if (false) {\n    problems.push(\'ms 里找不到表头行（Question + Marks + 至少一个列标签）⇒ 无法切列\');',
     cmd: CMD
   },
   {
@@ -228,15 +228,15 @@ export default [
   {
     label: 'Marks 列左缘放宽到 −12（答案列里的数字被当成给分点）⇒ A31 必须红',
     file: '.tools/lib/ms-line-marks.mjs',
-    from: '      marksLeft: m.x0 - (Number(opts.marksLeftGap) || 6),',
-    to: '      marksLeft: m.x0 - (Number(opts.marksLeftGap) || 12),',
+    from: '    marksLeftGap: Number(opts.marksLeftGap) || 6,',
+    to: '    marksLeftGap: Number(opts.marksLeftGap) || 12,',
     cmd: CMD
   },
   {
     label: 'Marks 列左缘不再可参数化（恒为 −6）⇒ A46 必须红（候选策略变成死代码）',
     file: '.tools/lib/ms-line-marks.mjs',
-    from: '      marksLeft: m.x0 - (Number(opts.marksLeftGap) || 6),',
-    to: '      marksLeft: m.x0 - 6,',
+    from: '    marksLeftGap: Number(opts.marksLeftGap) || 6,',
+    to: '    marksLeftGap: 6,',
     cmd: CMD
   },
   {
@@ -444,9 +444,9 @@ export default [
     cmd: CMD
   },
   {
-    label: '表头：不再要求「整行都是列标签」（说明段落被当成表头 ⇒ 列边界全错）⇒ A67 必须红',
+    label: '表头指纹：不再要求「整行都是列标签」（说明段落被当成表头候选 ⇒ 列边界全错）⇒ A67 必须红',
     file: '.tools/lib/ms-header.mjs',
-    from: '  if (!f.allLabels) return false;\n  if (!f.question || !f.marks) return null;',
+    from: '  if (!f.allLabels) return null;\n  if (!f.question || !f.marks) return null;',
     to: '  if (!f.question || !f.marks) return null;',
     cmd: CMD
   },
@@ -455,6 +455,76 @@ export default [
     file: '.tools/lib/ms-header.mjs',
     from: '  if (!f.question || !f.marks) return false;\n  return !!(f.answer || f.guidance);',
     to: '  if (!f.question) return false;\n  return !!(f.answer || f.guidance);',
+    cmd: CMD
+  },
+  {
+    label: '候选计划：Marks 左缘候选只留 6（丢掉 12）⇒ A76 必须红（候选被悄悄删掉 ⇒ 9709_s17 族整族判负）',
+    file: '.tools/lib/ms-header-plan.mjs',
+    from: 'export const MARKS_LEFT_GAPS = [6, 12];',
+    to: 'export const MARKS_LEFT_GAPS = [6];',
+    cmd: CMD
+  },
+  {
+    label: '候选计划：legacy 的 mark-points 被换成 shared ⇒ A76 必须红（判据被替换 ⇒ 19 份回归复发）',
+    file: '.tools/lib/ms-header-plan.mjs',
+    from: "  plan.push({ parser: 'mark-points', headerMode: 'legacy', variant: '' });",
+    to: "  plan.push({ parser: 'mark-points', headerMode: 'shared', variant: 'shared-header' });",
+    cmd: CMD
+  },
+  {
+    label: '候选计划：共享表头层候选被删掉 ⇒ A76 必须红（0610/0620 的新表头卷又读不出来了）',
+    file: '.tools/lib/ms-header-plan.mjs',
+    from: "  plan.push({ parser: 'mark-points', headerMode: 'shared', variant: 'shared-header' });",
+    to: "  /* 共享表头层候选被删掉了 */",
+    cmd: CMD
+  },
+  {
+    label: '候选收集：短路失效（第一个 ok 之后仍继续试 shared）⇒ A77 必须红（legacy 优先被打破）',
+    file: '.tools/lib/ms-candidates.mjs',
+    from: '    if (candidate.ok) break;',
+    to: '    if (false) break;',
+    cmd: CMD
+  },
+  {
+    label: 'legacy 表头口径：mark-points 的 Marks 右缘余量改成 12 ⇒ A70 必须红（列边界与旧实现不一致 ⇒ 回归）',
+    file: '.tools/lib/ms-mark-points.mjs',
+    from: '  marksRightGap: 6,',
+    to: '  marksRightGap: 12,',
+    cmd: CMD
+  },
+  {
+    label: 'legacy 表头口径：old-style 不再认 `Mark`（单数）⇒ A70 必须红（老卷的列头变体读不出来）',
+    file: '.tools/lib/ms-old-style.mjs',
+    from: '  marksRe: /^marks?$/i,',
+    to: '  marksRe: /^marks$/i,',
+    cmd: CMD
+  },
+  {
+    label: 'legacy 表头口径：答案列左缘从 q.x1+4 改成 q.x1+2 ⇒ A70 必须红（切列偏移与旧实现不一致）',
+    file: '.tools/lib/ms-header.mjs',
+    from: '      answerLeft: q.x1 + answerLeftOffset,',
+    to: '      answerLeft: q.x1 + 2,',
+    cmd: CMD
+  },
+  {
+    label: 'mark-points：headerMode 分派失效（永远走 shared）⇒ A73 必须红（legacy 优先被打破）',
+    file: '.tools/lib/ms-mark-points.mjs',
+    from: "  const headerMode = opts.headerMode === 'shared' ? 'shared' : 'legacy';",
+    to: "  const headerMode = 'shared';",
+    cmd: CMD
+  },
+  {
+    label: 'line-marks：headerMode 分派失效（永远走 shared）⇒ A72 必须红（legacy 优先被打破）',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: "  const headerMode = opts.headerMode === 'shared' ? 'shared' : 'legacy';",
+    to: "  const headerMode = 'shared';",
+    cmd: CMD
+  },
+  {
+    label: 'old-style：headerMode 分派失效（永远走 shared）⇒ A74 必须红（legacy 优先被打破）',
+    file: '.tools/lib/ms-old-style.mjs',
+    from: "  const headerMode = opts.headerMode === 'shared' ? 'shared' : 'legacy';",
+    to: "  const headerMode = 'shared';",
     cmd: CMD
   },
   {
