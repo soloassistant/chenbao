@@ -61,10 +61,10 @@ export default [
     cmd: 'node .tools/verify-paper-bulk-selfassess.mjs'
   },
   {
-    label: '单元：把「我们没抽到」谎报成「官方没给逐点分值」',
+    label: '单元：把「我们还没抽到」谎报成「官方没给逐点分值」',
     file: 'src/services/paperBulkSelfAssess.ts',
     from:
-      "'本站自动抽取只拿到了这一小问的官方总分，**没拿到逐点给分点** ⇒ 只能整题给分（官方是给了逐点分的）。'",
+      "'本站自动抽取还没拿到这一小问的**逐点分值** ⇒ 只能整题给分（官方 ms 是逐点给分的）。'",
     to: "'官方未给逐点分值 ⇒ 整题给分。'",
     cmd: 'node .tools/verify-paper-bulk-selfassess.mjs'
   },
