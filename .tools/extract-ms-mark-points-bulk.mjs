@@ -630,7 +630,8 @@ async function extractOne(it) {
    * （`1` / `M1` / `A1` / `B1`…）⇒ 上面的 line-marks 只认裸数字 ⇒ 给分码行全丢 ⇒ 该小问没分值。
    * 缓存实测可救回 230 份（0580 187 / 9702 43 / 0625 40…）。 */
   for (const gap of [6, 12]) {
-    const lm = extractLineMarkPoints(lines, { marksLeftGap: gap, dropShellParts: false, codesAsMarks: true });
+    for (const dropShell of [false, true]) {
+    const lm = extractLineMarkPoints(lines, { marksLeftGap: gap, dropShellParts: dropShell, codesAsMarks: true });
     if (!lm.parts.length) continue;
     const hasQuestionTotals = Array.isArray(lm.questionTotals) && lm.questionTotals.length > 0;
     const chk = hasQuestionTotals
@@ -640,7 +641,7 @@ async function extractOne(it) {
     const ok = chk.ok && noPoints === 0;
     candidates.push({
       mode: 'line-marks',
-      variant: `marksLeftGap=${gap},codesAsMarks`,
+      variant: `marksLeftGap=${gap},codesAsMarks${dropShell ? ',dropShell' : ''}`,
       ok,
       reason: ok ? '' : chk.ok ? 'part-without-marks' : 'paper-total-mismatch',
       detail: ok
@@ -655,6 +656,7 @@ async function extractOne(it) {
       problems: lm.problems.slice(0, 10)
     });
     if (ok) return finalize();
+    }
   }
 
   /* ── 择优：第一个通过对账的候选胜出；全不过 ⇒ 取最接近的并如实登记 ── */
