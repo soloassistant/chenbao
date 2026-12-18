@@ -575,7 +575,7 @@ export default [
     from: "  for (const source of ['column', 'bracket']) {",
     to: "  for (const source of ['column']) {",
     cmd: CMD
-  }
+  },
   {
     label: '候选计划：official-totals 段被提到 legacy / shared **之前** ⇒ A82 必须红（新判据抢在旧判据前面 ⇒ 回归）',
     file: '.tools/lib/ms-header-plan.mjs',
