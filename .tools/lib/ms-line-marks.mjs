@@ -154,15 +154,19 @@ export function extractLineMarkPoints(lines, opts = {}) {
    *   ⇒ 旧判据保留为首选，新判据作为**候选**提交，
    *     最终由**官方总分对账择优**（`ms-extract-select.mjs`）决定谁胜出。 */
   const headerMode = opts.headerMode === 'shared' ? 'shared' : 'legacy';
+  /* ⚠ Marks 列**左缘余量**：候选计划会把它当**两个候选**试（6 与 12）——
+   *   收到 6 ⇒ 不会把答案列里的数字当给分点；放到 12 ⇒ 分值词落在 6~12 之间的卷也读得到。
+   *   ⇒ 这个旋钮**必须真的按参数生效**（门禁 A78 钉住）。 */
+  const legacyGap = Number(opts.marksLeftGap) || 6;
   const hdr =
     headerMode === 'shared'
       ? detectHeaderRepeated(all, {
-          marksLeftGap: Number(opts.marksLeftGap) || 6,
+          marksLeftGap: legacyGap,
           marksRightGap: 12
         })
       : detectHeaderStrict(all, {
           ...LEGACY_HEADER_SPEC,
-          marksLeftGap: Number(opts.marksLeftGap) || 6
+          marksLeftGap: legacyGap
         });
   if (!hdr) {
     problems.push(

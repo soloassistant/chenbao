@@ -1966,7 +1966,36 @@ check('A62 没有官方编号的给分点保留（code 留空，不许编编号�
       sharedHit: sharedHit && { mode: sharedHit.mode, variant: sharedHit.variant, sum: sharedHit.sum }
     }));
 }
-console.log(`\nPASS ${pass} / FAIL ${fail}`);
+
+  /* A78：Marks 列**左缘余量**必须真的按参数生效（候选计划把它当两个候选试：6 与 12）
+   * ⚠ 夹具：分值词**左缘**落在 428（表头 `Marks` 标签 x0=435 左边 7pt）
+   *   · 左缘余量 12 ⇒ marksLeft = 435-12 = 423 ⇒ 该词**读得到**
+   *   · 左缘余量 6  ⇒ marksLeft = 435-6  = 429 ⇒ 该词**读不到**
+   * ⇒ 断言两档余量的行为**不同** ⇒ 余量旋钮被钉死、坏掉即红。 */
+  const gapFixture = [
+    line({ text: 'Question Answer Marks Guidance', words: [
+      { text: 'Question', x0: 69, x1: 116 },
+      { text: 'Answer', x0: 255, x1: 295 },
+      { text: 'Marks', x0: 435, x1: 467 },
+      { text: 'Guidance', x0: 602, x1: 652 }
+    ] }),
+    line({ text: '1 carbon dioxide 1', words: [
+      { text: '1', x0: 78, x1: 85 },
+      { text: 'carbon', x0: 128, x1: 161 },
+      { text: 'dioxide', x0: 164, x1: 199 },
+      { text: '1', x0: 428, x1: 434 }
+    ] })
+  ];
+  const gap12 = extractLineMarkPoints(gapFixture, { marksLeftGap: 12 });
+  const gap6 = extractLineMarkPoints(gapFixture, { marksLeftGap: 6 });
+  const ptsOf = (r) => r.parts.reduce((a, p) => a + p.points.length, 0);
+  check('A78 Marks 列左缘余量真的按参数生效：余量 12 读得到落在 429 左边的分值词、余量 6 读不到（两个候选都必须有效）',
+    ptsOf(gap12) === 1 && gap12.parts[0] && gap12.parts[0].totalMark === 1 &&
+      ptsOf(gap6) === 0,
+    JSON.stringify({
+      gap12: { parts: gap12.parts.length, points: ptsOf(gap12), total: gap12.parts[0] && gap12.parts[0].totalMark },
+      gap6: { parts: gap6.parts.length, points: ptsOf(gap6) }
+    }));
 if (fail) {
   for (const f of failures) console.log(`  ✗ ${f}`);
   process.exit(1);

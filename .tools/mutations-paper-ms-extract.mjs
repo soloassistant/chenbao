@@ -39,8 +39,8 @@ export default [
   {
     label: '表头找不到也照样往下走 ⇒ A1 必须红（抽出的是错的列）',
     file: '.tools/lib/ms-line-marks.mjs',
-    from: '  if (!hdr) {\n    problems.push(\'ms 里找不到表头行（Question + Marks + 至少一个列标签）⇒ 无法切列\');',
-    to: '  if (false) {\n    problems.push(\'ms 里找不到表头行（Question + Marks + 至少一个列标签）⇒ 无法切列\');',
+    from: '  if (!hdr) {',
+    to: '  if (false) {',
     cmd: CMD
   },
   {
@@ -226,17 +226,17 @@ export default [
     cmd: CMD
   },
   {
-    label: 'Marks 列左缘放宽到 −12（答案列里的数字被当成给分点）⇒ A31 必须红',
+    label: 'Marks 列左缘余量：只认 12（丢掉 6 这一档候选）⇒ A78 必须红（答案列里的数字被当成给分点 ⇒ 整族错账）',
     file: '.tools/lib/ms-line-marks.mjs',
-    from: '    marksLeftGap: Number(opts.marksLeftGap) || 6,',
-    to: '    marksLeftGap: Number(opts.marksLeftGap) || 12,',
+    from: '  const legacyGap = Number(opts.marksLeftGap) || 6;',
+    to: '  const legacyGap = Number(opts.marksLeftGap) || 12;',
     cmd: CMD
   },
   {
-    label: 'Marks 列左缘不再可参数化（恒为 −6）⇒ A46 必须红（候选策略变成死代码）',
+    label: 'Marks 列左缘余量：固定 6（丢掉 12 这一档候选）⇒ A78 必须红（分值词落在 6~12 之间的卷一个分值都读不到）',
     file: '.tools/lib/ms-line-marks.mjs',
-    from: '    marksLeftGap: Number(opts.marksLeftGap) || 6,',
-    to: '    marksLeftGap: 6,',
+    from: '  const legacyGap = Number(opts.marksLeftGap) || 6;',
+    to: '  const legacyGap = 6;',
     cmd: CMD
   },
   {
