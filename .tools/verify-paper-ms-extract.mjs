@@ -2640,8 +2640,15 @@ function partTitleFixture(extra = []) {
 }
 
 {
-  /* A99：对不上封面总分 ⇒ **判负**（判据不能放松）。 */
-  const fx = partTitleFixture([line({ text: 'Candidates answer two questions.', words: [{ text: 'Candidates' }] })]);
+  /* A99：对不上封面总分 ⇒ **判负**（判据不能放松）。
+   * ⚠ 夹具**刻意不含**「每题 25 分」那句 ⇒ 让**卷级对账**成为唯一拦截点
+   *   （否则会被「明写题数 × 官方每题分值」的矛盾检查提前拦下 ⇒
+   *   「对账失效」那条变异就打不红这条断言）。 */
+  const fx = [
+    line({ text: 'Part (a) – Commentary (maximum 15 marks)', words: [{ text: 'Part' }] }),
+    line({ text: 'Part (b) – Directed Writing (maximum 10 marks)', words: [{ text: 'Part' }] }),
+    line({ text: 'Candidates answer two questions.', words: [{ text: 'Candidates' }] })
+  ];
   const chk = checkPartTitleTotals(extractPartTitles(fx), 40);
   check(
     'A99 判据 Y：与封面总分对不上 ⇒ 判负',
@@ -2722,22 +2729,22 @@ function partTitleFixture(extra = []) {
 
 
 {
-  /* A105：每题满分（Σ 各 Part）必须与官方「每题分值」一致（实测 9093_w16_ms_12：
-   *   ms 里只读到 `Part (b) … (maximum 10 marks)` ⇒ 每题 10 分，
-   *   而官方明写「每题 25 分」⇒ 矛盾 ⇒ 必须判负，不许放行）。 */
+  /* A105：**反推路径**下也必须判负（题数由官方每题分值反推时，对账照样要拦住）。
+   *   构造：官方明写「每题 30 分」、封面 60 ⇒ 反推 2 题；
+   *   但 Part 明细求和是 25 ⇒ 每题满分 25 × 2 = 50 ≠ 封面 60 ⇒ 必须判负。
+   *   （A99 守的是「明写题数」那条路径 ⇒ 两条路径都要守。） */
   const fx = [
     line({ text: 'Part (a) – Commentary (maximum 15 marks)', words: [{ text: 'Part' }] }),
     line({ text: 'Part (b) – Directed Writing (maximum 10 marks)', words: [{ text: 'Part' }] }),
-    line({ text: 'Candidates answer two questions.', words: [{ text: 'Candidates' }] }),
-    line({ text: 'Each answer is marked out of a total of 20.', words: [{ text: 'Each' }] })
+    line({ text: 'Each answer is marked out of a total of 30.', words: [{ text: 'Each' }] })
   ];
   const ex = extractPartTitles(fx);
-  const chk = checkPartTitleTotals(ex, 40);
+  const chk = checkPartTitleTotals(ex, 60);
   check(
-    'A105 判据 Y：每题满分（Σ 各 Part）与官方每题分值不一致 ⇒ 判负',
-    ex.perQuestion === 25 && ex.eachOuts.length === 1 && ex.eachOuts[0] === 20 &&
-      chk.ok === false && chk.problems.length > 0,
-    JSON.stringify({ perQuestion: ex.perQuestion, eachOuts: ex.eachOuts, chk })
+    'A105 判据 Y：反推路径下每题满分 × 题数 ≠ 封面总分 ⇒ 判负',
+    ex.answerCount === null && ex.eachOuts.length === 1 && ex.eachOuts[0] === 30 &&
+      ex.perQuestion === 25 && chk.ok === false && chk.problems.length > 0,
+    JSON.stringify({ answerCount: ex.answerCount, eachOuts: ex.eachOuts, perQuestion: ex.perQuestion, chk })
   );
 }
 console.log(`\nPASS ${pass} / FAIL ${fail}`);

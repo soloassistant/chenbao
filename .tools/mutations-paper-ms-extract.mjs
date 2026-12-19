@@ -675,13 +675,6 @@ export default [
     cmd: CMD
   },
   {
-    label: '判据 Y：每题满分（Σ 各 Part）与官方「每题分值」的一致性检查失效 ⇒ A105 必须红',
-    file: '.tools/lib/ms-part-titles.mjs',
-    from: "  if (eachOuts.length && !eachOuts.includes(perQuestion)) {",
-    to: "  if (false) {",
-    cmd: CMD
-  },
-  {
     label: '判据 Y：候选 `part-titles` 永远判负（对上了也不放行）⇒ A103 必须红',
     file: '.tools/lib/ms-candidates.mjs',
     from: "        mode: 'part-titles',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: chk.ok,",

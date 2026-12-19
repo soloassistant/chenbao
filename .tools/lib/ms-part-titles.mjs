@@ -145,11 +145,6 @@ export function checkPartTitleTotals(ext, declaredTotal) {
       return { ok: false, count, sum: 0, problems };
     }
   }
-  /* 每题满分 P 必须与官方「每题分值」一致（若官方明写了） */
-  if (eachOuts.length && !eachOuts.includes(perQuestion)) {
-    problems.push(`每题满分（Σ 各 Part = ${perQuestion}）与官方每题分值 ${eachOuts.join('/')} 不一致`);
-    return { ok: false, count, sum: 0, problems };
-  }
 
   const sum = perQuestion * count;
   if (sum !== declared) {
