@@ -21,6 +21,7 @@ import { detectOldLayout, extractOldStyleMarkPoints, checkOldPaperTotal } from '
 import { detectMcqKeyLayout, extractMcqKeyAnswers, checkMcqKeyTotal } from './ms-mcq-key.mjs';
 import { parseBracketInline } from './ms-bracket-inline.mjs';
 import { extractOfficialTotals, checkOfficialTotals } from './ms-official-totals.mjs';
+import { extractLevelBands, checkLevelBandTotals } from './ms-level-bands.mjs';
 import { candidatePlan } from './ms-header-plan.mjs';
 
 /**
@@ -262,6 +263,50 @@ export function buildCandidate(step, lines, declared) {
     };
   }
 
+  /* ── 版式 G：**等级档形态**（Level descriptors）（2026-12-19 新增）──
+   * ⚠ 这是**新增候选**，排在 legacy / shared / official-totals 之后 ⇒ 旧判据仍优先 ⇒ 零回归。
+   *
+   * ## 它解决什么（实测）
+   *   官方 ms 对**写作 / 阅读 / 长篇分析**这类卷**不印逐点分值**，只印**等级档**：
+   *     `Marking criteria for Section A Question 1(a)` + `Level | Marks | Description`
+   *   ⇒ 前面所有解析器都读不到任何分值 ⇒ 这一族卷全部落在缺口里（实测 9093/22、0500/22 共 74 份）。
+   *
+   * ## 形态
+   *   · **单元** = 一个 `Marking criteria for …` 块；单元满分 = 块内各档表满分之和；
+   *   · **档表满分** = 表内所有档位行分值**上界**的最大值；
+   *   · **对账** = Σ(各单元满分) == 封面声明的总分。
+   *
+   * ⚠ 官方只印到**档位**、没印逐点分值 ⇒ 自评形态是**整题给分**（`pointKind: 'single'`）。 */
+  if (step.parser === 'level-bands') {
+    const lb = extractLevelBands(lines);
+    if (!lb.blocks.length) return { candidate: null, problems: lb.problems.slice(0, 10) };
+    const chk = checkLevelBandTotals(lb, declared);
+    const problems = chk.problems.slice(0, 10);
+    const units = lb.blocks.map((b, i) => ({
+      no: b.label || `档${i + 1}`,
+      totalMark: b.max,
+      points: []
+    }));
+    return {
+      candidate: {
+        mode: 'level-bands',
+        ...(step.variant ? { variant: step.variant } : {}),
+        ok: chk.ok,
+        reason: chk.ok ? '' : 'paper-total-mismatch',
+        detail: chk.ok ? '' : chk.problems.join('；'),
+        declared,
+        sum: chk.sum,
+        parts: units.length,
+        matchedParts: 0,
+        unitLevel: 'question',
+        partTotals: units.map((p) => ({ no: p.no, totalMark: p.totalMark, points: 0 })),
+        detailParts: units.map((p) => ({ no: p.no, totalMark: p.totalMark, points: [] })),
+        problems
+      },
+      problems
+    };
+  }
+
   /* ── 版式 C：Marks 列是**每行分值**（结构题卷，如 0610/0620 Paper 3） ──
    * ⚠ Marks 左缘**两个边界都试**（实测 2026-12-17）：
    *   收到 6  ⇒ 9701/22 m17 不会把答案里的数字当给分点（否则多算 7 分）；
@@ -275,7 +320,9 @@ export function buildCandidate(step, lines, declared) {
       marksLeftGap: step.gap,
       dropShellParts: step.dropShell,
       codesAsMarks: step.codesAsMarks,
-      headerMode: step.headerMode
+      headerMode: step.headerMode,
+      excludeMarkWord: step.excludeMarkWord,
+      noisePublishedExact: step.noisePublishedExact
     });
     if (!lm.parts.length) return { candidate: null, problems: lm.problems.slice(0, 10) };
     /**

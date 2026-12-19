@@ -67,6 +67,35 @@ const BARE_NUM = /^\d{1,2}$/;
  *   （表头 `Question Answer Marks Partial Marks`）⇒ 只认裸数字会把给分码行全丢掉。
  */
 const CODE_MARK = /^\*?\(?([A-Z]{1,2})(\d)(?:,\d+,\d+)?\)?([Ff](?:[Tt])?)?$/;
+
+/**
+ * 「Marks 列里的这个 token 是不是**档位分值**（而不是小问分值）」（共享纯函数，门禁直接调用）。
+ *
+ * ## 为什么需要（2026-12-19 实测）
+ *   官方 ms 的**等级档表**（Level | Marks | Description）里的档位分值印在 Marks 列上，
+ *   但写法是 **`5 marks` / `0 marks` / `17–20 marks`**
+ *   —— **数字后面跟 `mark`/`marks`**，或者干脆是**区间**。
+ *   而主表里的小问满分是**裸数字**（`10` / `15` / `25`）。
+ *   ⇒ 判据：**Marks 列里的裸数字，后面紧跟 `mark`/`marks` ⇒ 是档位分值，不是小问分值**。
+ *
+ * ⚠ 只排除「紧跟 mark/marks」这一种；**区间**（`17–20`）本来就不是裸数字
+ *   （裸数字正则不匹配），不需要额外处理 ⇒ 本函数对区间 token 返回 false。
+ *
+ * @param {Array<{text?:string}>} ws 一行的词（**整行**，含 Marks 列以外的词）
+ * @param {number} index 该 token 在 `ws` 里的下标
+ * @returns {boolean} true = 是档位分值（应当排除）
+ */
+export function isBandMarkToken(ws, index) {
+  const list = Array.isArray(ws) ? ws : [];
+  const cur = list[index];
+  if (!cur) return false;
+  if (!/^\d{1,3}$/.test(String(cur.text || '').trim())) return false;
+  const next = list[index + 1];
+  if (!next) return false;
+  const t = String(next.text || '').trim().toLowerCase();
+  return t === 'mark' || t === 'marks';
+}
+
 /**
  * `Total: N` 行 = **该大题的官方总分**（不是给分点）。
  *
@@ -123,6 +152,27 @@ const NOISE = [
   /^\s*$/
 ];
 
+/**
+ * 噪声规则的**精确化版本**（**新增候选变体**，默认关 ⇒ legacy 路径逐字不变）。
+ *
+ * ## 为什么需要（2026-12-19 实测）
+ *   旧规则 `/PUBLISHED/i` 匹配的是「行里**含有** PUBLISHED」，
+ *   于是**任何正文行只要提到 published 就被整行丢掉** ——
+ *   实测 9093/12 的 `1(a)` 行是
+ *   `1(a) Read the following text, which is an extract from an article about child prodigies,
+ *    published in The Sydney Morning 10`
+ *   ⇒ 该行被丢掉 ⇒ 小问 `1(a)`（满分 10）整题读不到 ⇒ Σ 少 10 分（55 ≠ 封面 50）。
+ *
+ *   ⇒ 精确化：**水印那一行**本身就是单独一行 `PUBLISHED` ⇒ 只匹配整行即可。
+ *
+ * @param {boolean} exact true = 用精确化版本
+ * @returns {RegExp[]}
+ */
+export function noiseRules(exact) {
+  if (!exact) return NOISE;
+  return NOISE.map((re) => (re.source === 'PUBLISHED' ? /^PUBLISHED$/i : re));
+}
+
 function wordsOf(line) {
   if (Array.isArray(line.words) && line.words.length) return line.words;
   return [{ text: line.text || '', x0: line.x0 || 0, x1: line.x1 || 0 }];
@@ -132,7 +182,7 @@ function wordsOf(line) {
  * 抽「每行分值」版式的给分点。
  *
  * @param {Array<{text?:string,x0?:number,x1?:number,top?:number,bottom?:number,page?:number,words?:Array}>} lines
- * @param {{marksLeftGap?:number}} [opts]
+ * @param {{marksLeftGap?:number, excludeMarkWord?:boolean}} [opts]
  *   `marksLeftGap` = Marks 列**左缘**相对表头 `Marks` 词 x0 的**收缩量**（默认 6）。
  *   ⚠ **不能一刀切**：收紧到 6 能挡住「答案列里的数字被当成给分点」
  *     （实测 9701/22 m17：多算 7 分），但同一把尺子会让**分值词落在 6~12 之间**的卷
@@ -194,6 +244,9 @@ export function extractLineMarkPoints(lines, opts = {}) {
   };
   header.guidanceLeft = header.marksRight + 2;
   const firstHeaderIndex = hdr.index;
+  /* ⚠ `noisePublishedExact: true`（**新增候选变体**，默认关）——
+   *   旧规则 `/PUBLISHED/i` 会把**正文里提到 published 的行**整行丢掉（见 `noiseRules()`）。 */
+  const noise = noiseRules(opts.noisePublishedExact === true);
 
   /* ── ② 逐行扫描 ── */
   const parts = [];
@@ -207,11 +260,19 @@ export function extractLineMarkPoints(lines, opts = {}) {
     const ws = wordsOf(line);
     if (!ws.length) continue;
     const text = (line.text || ws.map((w) => w.text).join(' ')).trim();
-    if (NOISE.some((re) => re.test(text))) continue;
+    if (noise.some((re) => re.test(text))) continue;
 
     const qWords = ws.filter((w) => w.x1 <= header.questionRight);
     const aWords = ws.filter((w) => w.x0 >= header.answerLeft && w.x1 <= header.marksLeft);
-    const mWords = ws.filter((w) => w.x0 >= header.marksLeft && w.x1 <= header.marksRight);
+    const mWordsAll = ws.filter((w) => w.x0 >= header.marksLeft && w.x1 <= header.marksRight);
+    /* ⚠ `excludeMarkWord: true`（**新增候选变体**，默认关 ⇒ legacy 路径逐字不变）：
+     *   Marks 列里写成 `5 marks` / `0 marks` 的 token **不是**小问分值，
+     *   而是**等级档表**里的档位分值 ⇒ 必须排除，否则档表噪声被当成给分点。
+     *   实测 9093/12（2026-12-19）：3 张档表共 21 个档位分值混进主表
+     *   ⇒ Σ 55 ≠ 封面 50 ⇒ 整卷判负；排除档位分值后 Σ = 10+15+25 = 50 ✔ */
+    const mWords = opts.excludeMarkWord
+      ? mWordsAll.filter((w) => !isBandMarkToken(ws, ws.indexOf(w)))
+      : mWordsAll;
     const gWords = ws.filter((w) => w.x0 >= header.guidanceLeft);
 
     /* 小问号：Question 列里的 1 / 1(a) / 1(a)(i) */

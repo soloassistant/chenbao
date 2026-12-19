@@ -91,7 +91,7 @@ const { detectHeaderRepeated, detectHeaderStrict, isHeaderRow, headerWordsOf, he
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-header.mjs')).href
 );
 /* 2026-12-19：候选计划（legacy 旧判据优先、shared 共享表头层作新增候选 ⇒ 零回归） */
-const { candidatePlan, firstIndexOf } = await import(
+const { candidatePlan, firstIndexOf, STAGES, stageRange, stageOrderOk } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-header-plan.mjs')).href
 );
 /* 2026-12-19：候选构造（抽取器与门禁共用同一份实现） */
@@ -109,6 +109,17 @@ const {
 const { collectCandidates, buildCandidate } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-candidates.mjs')).href
 );
+/* 2026-12-19：判据 X —— 等级档形态 + Marks 列裸数字 + 噪声精确化 */
+const { isBandMarkToken, noiseRules } = await import(
+  pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-line-marks.mjs')).href
+);
+const {
+  extractLevelBands,
+  checkLevelBandTotals,
+  questionLabelOf,
+  bandUpper,
+  bandLower
+} = await import(pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-level-bands.mjs')).href);
 
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, ''));
 
@@ -1902,30 +1913,35 @@ check('A62 没有官方编号的给分点保留（code 留空，不许编编号�
       oldShared.marksLeft === 465 - 6,
     JSON.stringify({ legacyKind: oldLegacy.kind, legacyHasHeader: oldLegacy.hasHeader, sharedKind: oldShared.kind, sharedMarksLeft: oldShared.marksLeft }));
 
-  /* A75：候选计划 —— **三个表头解析器的 legacy 全部排在 shared 之前**（零回归的结构性保证）
-   * ⚠ 2026-12-19：口径**收紧为「表头三解析器」** ——
-   *   新增的 `official-totals` 段自带 legacy / shared 两套，但它**整体排在最后**（A82 钉住）
-   *   ⇒ 旧判据仍优先 ⇒ 不构成回归。
-   *   若按「所有 headerMode==='legacy' 的条目」判定，会把新段的 legacy 条目也算进去 ⇒ 假红。 */
+  /* A75：候选计划 —— **判据代际严格递增**（零回归的结构性保证）
+   * ⚠ 2026-12-19 口径**升级为「按代际（stage）核对」** ——
+   *   计划里现在有四代：`legacy` → `shared` → `official-totals` → `level-bands`（判据 X）。
+   *   每一代都**整体**排在上一代之后（`stageOrderOk()` 机器核对连续性），
+   *   且**三个表头解析器的 legacy 全部排在 shared 之前**（原始那条性质仍然要守住）。
+   *   ⇒ 旧代永远优先 ⇒ 结构上不可能回归。 */
   const plan = candidatePlan();
   const HEADER_PARSERS = ['mark-points', 'old-style', 'line-marks'];
-  const legacyIdx = plan.map((s, i) => ({ s, i })).filter((x) => x.s.headerMode === 'legacy' && HEADER_PARSERS.includes(x.s.parser)).map((x) => x.i);
-  const sharedIdx = plan.map((s, i) => ({ s, i })).filter((x) => x.s.headerMode === 'shared' && HEADER_PARSERS.includes(x.s.parser)).map((x) => x.i);
+  const legacyIdx = plan.map((s, i) => ({ s, i })).filter((x) => x.s.headerMode === 'legacy' && HEADER_PARSERS.includes(x.s.parser) && x.s.stage === 'legacy').map((x) => x.i);
+  const sharedIdx = plan.map((s, i) => ({ s, i })).filter((x) => x.s.headerMode === 'shared' && HEADER_PARSERS.includes(x.s.parser) && x.s.stage === 'shared').map((x) => x.i);
   const maxLegacy = legacyIdx.length ? Math.max(...legacyIdx) : -1;
   const minShared = sharedIdx.length ? Math.min(...sharedIdx) : Infinity;
-  check('A75 候选计划：三个表头解析器的 legacy 全部排在 shared 之前（判据只能新增、不能替换）',
-    legacyIdx.length > 0 && sharedIdx.length > 0 && maxLegacy < minShared &&
+  const order = stageOrderOk(plan, STAGES);
+  check('A75 候选计划：判据代际严格递增（legacy → shared → official-totals → level-bands），且表头三解析器的 legacy 全在 shared 之前',
+    order.ok &&
+      legacyIdx.length > 0 && sharedIdx.length > 0 && maxLegacy < minShared &&
       firstIndexOf(plan, 'mark-points', 'legacy') === 0 &&
       firstIndexOf(plan, 'mark-points', 'shared') > maxLegacy,
-    JSON.stringify({ maxLegacy, minShared, total: plan.length }));
+    JSON.stringify({ maxLegacy, minShared, total: plan.length, orderOk: order.ok, ranges: order.ranges }));
 
-  /* A76：候选计划完整性 —— 三个表头解析器都有 legacy + shared 两套；line-marks 的 8 组余量/开关没丢 */
+  /* A76：候选计划完整性 —— 三个表头解析器都有 legacy + shared 两套；line-marks 的 8 组余量/开关没丢
+   * ⚠ 只数**原代际**（stage === 'legacy' / 'shared'）的 line-marks 变体：
+   *   判据 X 那一代也用 line-marks，但它是**另一代**（A75 钉住顺序），不算进这 8 组。 */
   const headerParsers = ['mark-points', 'old-style', 'line-marks'];
   const bothModes = headerParsers.every(
     (p) => firstIndexOf(plan, p, 'legacy') >= 0 && firstIndexOf(plan, p, 'shared') >= 0
   );
-  const lmLegacySteps = plan.filter((s) => s.parser === 'line-marks' && s.headerMode === 'legacy');
-  const lmSharedSteps = plan.filter((s) => s.parser === 'line-marks' && s.headerMode === 'shared');
+  const lmLegacySteps = plan.filter((s) => s.parser === 'line-marks' && s.headerMode === 'legacy' && s.stage === 'legacy');
+  const lmSharedSteps = plan.filter((s) => s.parser === 'line-marks' && s.headerMode === 'shared' && s.stage === 'shared');
   const lmShape = (list) =>
     list.length === 8 &&
       new Set(list.map((s) => s.gap)).size === 2 &&
@@ -2107,12 +2123,24 @@ check('A62 没有官方编号的给分点保留（code 留空，不许编编号�
   const idxLmLegacy = firstIndexOf(plan, 'line-marks', 'legacy');
   const idxMpShared = firstIndexOf(plan, 'mark-points', 'shared');
   const otIdx = plan.map((s, i) => (s.parser === 'official-totals' ? i : -1)).filter((i) => i >= 0);
-  const lastNonOt = plan.map((s, i) => (s.parser === 'official-totals' ? -1 : i)).filter((i) => i >= 0).pop();
+  /* ⚠ 2026-12-19：判据 X 那一代（stage `level-bands`）排在 official-totals **之后** ⇒
+   *   「official-totals 之后不许有别的候选」这条旧口径不再成立；
+   *   改成按**代际**核对：official-totals 段恰好 4 个、且整体排在 legacy/shared 两代之后、
+   *   同时它自己排在判据 X 那一代之前（代际顺序由 A75 的 `stageOrderOk()` 钉住）。 */
+  const otRange = stageRange(plan, 'official-totals');
+  const lbRange = stageRange(plan, 'level-bands');
+  const legacyRange = stageRange(plan, 'legacy');
+  const sharedRange = stageRange(plan, 'shared');
   check(
-    'A82 候选计划：official-totals 段必须排在所有 legacy / shared 候选之后，且恰好 4 个候选（零回归的结构保证）',
+    'A82 候选计划：official-totals 段恰好 4 个候选，且整体排在 legacy / shared 两代之后、判据 X 那一代之前（零回归的结构保证）',
     idxOt > idxMpLegacy && idxOt > idxLmLegacy && idxOt > idxMpShared &&
-      otIdx.length === 4 && otIdx.every((i) => i > lastNonOt),
-    JSON.stringify({ idxOt, idxMpLegacy, idxLmLegacy, idxMpShared, otCount: otIdx.length, otIdx, lastNonOt })
+      otIdx.length === 4 && otRange.count === 4 &&
+      otRange.first > legacyRange.last && otRange.first > sharedRange.last &&
+      (lbRange.count === 0 || otRange.last < lbRange.first),
+    JSON.stringify({
+      idxOt, idxMpLegacy, idxLmLegacy, idxMpShared,
+      otCount: otIdx.length, otIdx, otRange, legacyRange, sharedRange, lbRange
+    })
   );
 }
 
@@ -2237,6 +2265,331 @@ check('A62 没有官方编号的给分点保留（code 留空，不许编编号�
       level: contraChk.level,
       problems: contraChk.problems
     })
+  );
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+ * A87–A95：判据 X（2026-12-19 新增）
+ *   · 等级档形态（官方 ms 只印等级档、不印逐点分值）；
+ *   · Marks 列「裸数字」判据（档位分值写成 `5 marks` ⇒ 要排除）；
+ *   · 噪声规则精确化（`/PUBLISHED/i` 会把正文里提到 published 的行整行丢掉）。
+ * ══════════════════════════════════════════════════════════════════════ */
+
+{
+  /* A87：Marks 列里「后面紧跟 mark/marks 的裸数字」= **档位分值**，不是小问分值。
+   * ⚠ 这是判据 X 的核心开关：`5 marks`（档表）必须被排除，裸 `10`（主表小问满分）必须保留。 */
+  const bandRow = line({ text: '5 marks', words: [
+    { text: '5', x0: 740, x1: 748 },
+    { text: 'marks', x0: 752, x1: 780 }
+  ] });
+  const plainRow = line({ text: '10', words: [{ text: '10', x0: 765, x1: 777 }] });
+  const rangeRow = line({ text: '17–20 marks', words: [
+    { text: '17–20', x0: 740, x1: 772 },
+    { text: 'marks', x0: 774, x1: 780 }
+  ] });
+  const markWordRow = line({ text: '5 marks', words: [
+    { text: '5', x0: 740, x1: 748 },
+    { text: 'marks', x0: 752, x1: 780 }
+  ] });
+  check(
+    'A87 判据 X：Marks 列里后面紧跟 mark/marks 的裸数字是档位分值（要排除）；裸整数保留；区间不算',
+    isBandMarkToken(bandRow.words, 0) === true &&
+      isBandMarkToken(plainRow.words, 0) === false &&
+      isBandMarkToken(rangeRow.words, 0) === false &&
+      isBandMarkToken(markWordRow.words, 0) === true,
+    JSON.stringify({
+      band: isBandMarkToken(bandRow.words, 0),
+      plain: isBandMarkToken(plainRow.words, 0),
+      range: isBandMarkToken(rangeRow.words, 0),
+      last: isBandMarkToken(markWordRow.words, 1)
+    })
+  );
+}
+
+{
+  /* A88：噪声规则精确化 —— 默认版把**正文里提到 published 的行**也当噪声丢掉；
+   *   精确版只丢**单独一行** `PUBLISHED` 的水印。
+   * ⚠ 实测 9093/12 的 `1(a)` 行含 `published in The Sydney Morning` ⇒ 整题读不到。 */
+  const loose = noiseRules(false);
+  const exact = noiseRules(true);
+  const publishedRe = (rules) => rules.find((re) => re.source.toLowerCase().includes('published'));
+  const looseRe = publishedRe(loose);
+  const exactRe = publishedRe(exact);
+  const prose = '1(a) Read the following text, published in The Sydney Morning 10';
+  const stamp = 'PUBLISHED';
+  check(
+    'A88 判据 X：噪声规则精确化 —— 默认版会丢掉正文里提到 published 的行；精确版只丢单独一行 PUBLISHED',
+    !!looseRe && !!exactRe &&
+      looseRe.test(prose) === true &&
+      exactRe.test(prose) === false &&
+      exactRe.test(stamp) === true &&
+      looseRe.test(stamp) === true,
+    JSON.stringify({
+      looseProse: looseRe.test(prose),
+      exactProse: exactRe.test(prose),
+      exactStamp: exactRe.test(stamp),
+      looseStamp: looseRe.test(stamp)
+    })
+  );
+}
+
+{
+  /* A89：等级档表抽取 —— 档位行的分值上界 = 该档最高分；**档表满分 = 表内上界的最大值**；
+   *   **跨页断开的同一张表要合并**（实测 0500/22：Table A 被切成 16 / 7 ⇒ 合并后 16）。 */
+  const bandFixture = [
+    line({ text: 'Marking criteria for Section A Question 1(a)', words: [
+      { text: 'Marking', x0: 62, x1: 105 },
+      { text: 'criteria', x0: 108, x1: 144 },
+      { text: 'for', x0: 147, x1: 162 },
+      { text: 'Section', x0: 165, x1: 205 },
+      { text: 'A', x0: 208, x1: 216 },
+      { text: 'Question', x0: 219, x1: 267 },
+      { text: '1(a)', x0: 270, x1: 289 }
+    ] }),
+    line({ text: 'marks', words: [{ text: 'marks', x0: 742, x1: 774 }] }),
+    line({ text: '5 • Sophisticated expression 13–15', words: [
+      { text: '5', x0: 80, x1: 86 },
+      { text: '•', x0: 108, x1: 113 },
+      { text: 'Sophisticated', x0: 129, x1: 195 },
+      { text: 'expression', x0: 198, x1: 255 },
+      { text: '13–15', x0: 742, x1: 773 }
+    ] }),
+    line({ text: '4 • Effective expression 10–12', words: [
+      { text: '4', x0: 80, x1: 86 },
+      { text: '•', x0: 108, x1: 113 },
+      { text: 'Effective', x0: 129, x1: 172 },
+      { text: 'expression', x0: 175, x1: 231 },
+      { text: '10–12', x0: 742, x1: 773 }
+    ] }),
+    /* ⚠ **跨页断开**：同一张表被页眉重复印切成两段（第二段只剩低档位） */
+    line({ text: 'marks', words: [{ text: 'marks', x0: 742, x1: 774 }], page: 2 }),
+    line({ text: '1 • Basic expression 1–3', words: [
+      { text: '1', x0: 80, x1: 86 },
+      { text: '•', x0: 108, x1: 113 },
+      { text: 'Basic', x0: 129, x1: 166 },
+      { text: 'expression', x0: 169, x1: 225 },
+      { text: '1–3', x0: 742, x1: 773 }
+    ], page: 2 }),
+    line({ text: '0 • No creditable response 0', words: [
+      { text: '0', x0: 80, x1: 86 },
+      { text: '•', x0: 108, x1: 113 },
+      { text: 'No', x0: 129, x1: 143 },
+      { text: 'creditable', x0: 146, x1: 194 },
+      { text: 'response', x0: 197, x1: 242 },
+      { text: '0', x0: 755, x1: 761 }
+    ], page: 2 })
+  ];
+  const lb = extractLevelBands(bandFixture);
+  check(
+    'A89 判据 X：等级档表抽取 —— 档表满分 = 档位上界最大值；跨页断开的同一张表要合并',
+    lb.blocks.length === 1 &&
+      lb.blocks[0].label === '1(a)' &&
+      lb.blocks[0].max === 15 &&
+      lb.tables.length === 1 &&
+      lb.tables[0].rows.length === 4,
+    JSON.stringify({
+      blocks: lb.blocks.map((b) => ({ label: b.label, max: b.max })),
+      tables: lb.tables.map((t) => ({ max: t.max, rows: t.rows.length }))
+    })
+  );
+}
+
+{
+  /* A90：等级档卷的**卷级对账** —— Σ(各块满分) == 封面总分 ⇒ 通过；≠ ⇒ 判负（不许猜）。 */
+  const lb = extractLevelBands([
+    line({ text: 'Marking criteria for Section A Question 1', words: [
+      { text: 'Marking', x0: 50, x1: 92 },
+      { text: 'criteria', x0: 95, x1: 132 },
+      { text: 'for', x0: 135, x1: 149 },
+      { text: 'Section', x0: 152, x1: 192 },
+      { text: 'A', x0: 195, x1: 203 },
+      { text: 'Question', x0: 206, x1: 254 },
+      { text: '1', x0: 257, x1: 263 }
+    ] }),
+    line({ text: 'Level Marks Description', words: [
+      { text: 'Level', x0: 78, x1: 106 },
+      { text: 'Marks', x0: 133, x1: 165 },
+      { text: 'Description', x0: 338, x1: 399 }
+    ] }),
+    line({ text: '6 22–25 Highly effective style', words: [
+      { text: '6', x0: 89, x1: 95 },
+      { text: '22–25', x0: 134, x1: 164 },
+      { text: 'Highly', x0: 183, x1: 220 }
+    ] }),
+    line({ text: '0 0 No creditable content.', words: [
+      { text: '0', x0: 89, x1: 95 },
+      { text: '0', x0: 111, x1: 117 },
+      { text: 'No', x0: 133, x1: 147 }
+    ] })
+  ]);
+  const okChk = checkLevelBandTotals(lb, 25);
+  const badChk = checkLevelBandTotals(lb, 80);
+  check(
+    'A90 判据 X：等级档卷的卷级对账 —— Σ(各块满分) == 封面总分才放行；≠ 一律判负',
+    okChk.ok === true && okChk.sum === 25 &&
+      badChk.ok === false && badChk.problems.some((p) => /≠/.test(p)),
+    JSON.stringify({ ok: okChk.ok, sum: okChk.sum, badOk: badChk.ok, badProblems: badChk.problems })
+  );
+}
+
+{
+  /* A91：块标题里的**题号**抽取 —— `1(a)` / `2,3,4`（多题共用一套档、任选一题）。 */
+  check(
+    'A91 判据 X：块标题里的题号抽取（1(a) / 多题 2,3,4）',
+    questionLabelOf('Section A Question 1(a)') === '1(a)' &&
+      questionLabelOf('Section B Question 2, Question 3 and Question 4') === '2,3,4' &&
+      questionLabelOf('Section B') === '',
+    JSON.stringify({
+      a: questionLabelOf('Section A Question 1(a)'),
+      b: questionLabelOf('Section B Question 2, Question 3 and Question 4'),
+      c: questionLabelOf('Section B')
+    })
+  );
+}
+
+{
+  /* A92：档位分值 token 的上下界 —— `13–15` ⇒ 上界 15；`0` ⇒ 0。 */
+  check(
+    'A92 判据 X：档位分值 token 的上下界（区间取上界）',
+    bandUpper('13–15') === 15 && bandLower('13–15') === 13 &&
+      bandUpper('0') === 0 && bandLower('0') === 0 &&
+      bandUpper('5 marks') === 5,
+    JSON.stringify({ hi: bandUpper('13–15'), lo: bandLower('13–15'), zero: bandUpper('0'), m: bandUpper('5 marks') })
+  );
+}
+
+{
+  /* A93：`bare-marks` 候选真的**排除档位分值** —— 主表小问满分 10 + 档表 `5 marks`
+   *   ⇒ Σ 必须是 10（不是 15）。默认（不开开关）⇒ 15。 */
+  const bareFixture = [
+    line({ text: 'Question Answer Marks', words: [
+      { text: 'Question', x0: 68, x1: 115 },
+      { text: 'Answer', x0: 408, x1: 448 },
+      { text: 'Marks', x0: 742, x1: 773 }
+    ] }),
+    line({ text: '1(a) some answer 10', words: [
+      { text: '1(a)', x0: 82, x1: 101 },
+      { text: 'some', x0: 129, x1: 160 },
+      { text: 'answer', x0: 163, x1: 200 },
+      { text: '10', x0: 765, x1: 777 }
+    ] }),
+    line({ text: '5 marks', words: [
+      { text: '5', x0: 738, x1: 746 },
+      { text: 'marks', x0: 750, x1: 777 }
+    ] })
+  ];
+  const withBand = extractLineMarkPoints(bareFixture, { headerMode: 'legacy', marksLeftGap: 6 });
+  const withoutBand = extractLineMarkPoints(bareFixture, {
+    headerMode: 'legacy',
+    marksLeftGap: 6,
+    excludeMarkWord: true
+  });
+  const sumOf = (ex) => ex.parts.reduce((a, p) => a + (p.totalMark || 0), 0);
+  check(
+    'A93 判据 X：bare-marks 开关真的排除档位分值（Σ 从 15 变 10）',
+    sumOf(withBand) === 15 && sumOf(withoutBand) === 10,
+    JSON.stringify({ withBand: sumOf(withBand), withoutBand: sumOf(withoutBand) })
+  );
+}
+
+{
+  /* A94：等级档候选真的能**产出 ok 的候选**（单元满分之和 == 封面总分），
+   *   且自评形态是**整题给分**（官方只印到档位、没印逐点分值 ⇒ 不许编给分点）。 */
+  const lbFixture = [
+    line({ text: 'Marking criteria for Section A Question 1', words: [
+      { text: 'Marking', x0: 50, x1: 92 },
+      { text: 'criteria', x0: 95, x1: 132 },
+      { text: 'for', x0: 135, x1: 149 },
+      { text: 'Section', x0: 152, x1: 192 },
+      { text: 'A', x0: 195, x1: 203 },
+      { text: 'Question', x0: 206, x1: 254 },
+      { text: '1', x0: 257, x1: 263 }
+    ] }),
+    line({ text: 'Level Marks Description', words: [
+      { text: 'Level', x0: 78, x1: 106 },
+      { text: 'Marks', x0: 133, x1: 165 },
+      { text: 'Description', x0: 338, x1: 399 }
+    ] }),
+    line({ text: '6 22–25 Highly effective style', words: [
+      { text: '6', x0: 89, x1: 95 },
+      { text: '22–25', x0: 134, x1: 164 },
+      { text: 'Highly', x0: 183, x1: 220 }
+    ] }),
+    line({ text: '0 0 No creditable content.', words: [
+      { text: '0', x0: 89, x1: 95 },
+      { text: '0', x0: 111, x1: 117 },
+      { text: 'No', x0: 133, x1: 147 }
+    ] })
+  ];
+  const lbCand = buildCandidate(
+    { parser: 'level-bands', headerMode: null, variant: 'level-bands' },
+    lbFixture,
+    25
+  );
+  const c = lbCand.candidate;
+  check(
+    'A94 判据 X：等级档候选能产出 ok 的候选（整题给分形态，不编给分点）',
+    !!c && c.ok === true && c.mode === 'level-bands' && c.sum === 25 &&
+      c.parts === 1 && c.unitLevel === 'question' &&
+      Array.isArray(c.detailParts) && c.detailParts.length === 1 &&
+      c.detailParts[0].points.length === 0,
+    JSON.stringify({
+      ok: c && c.ok, mode: c && c.mode, sum: c && c.sum, parts: c && c.parts,
+      unitLevel: c && c.unitLevel,
+      detailPoints: c && c.detailParts ? c.detailParts[0].points.length : null
+    })
+  );
+}
+
+{
+  /* A95：判据 X 那一代必须**整体排在最后**（零回归的结构保证）。 */
+  const plan = candidatePlan();
+  const lbRange = stageRange(plan, 'level-bands');
+  const otRange = stageRange(plan, 'official-totals');
+  const order = stageOrderOk(plan, STAGES);
+  const lastStage = STAGES[STAGES.length - 1];
+  const allLast = plan.filter((s) => s.stage === lastStage);
+  check(
+    'A95 判据 X：判据 X 那一代整体排在最后，且排在 official-totals 之后',
+    order.ok && lbRange.count > 0 && lbRange.last === plan.length - 1 &&
+      otRange.last < lbRange.first && allLast.length === lbRange.count,
+    JSON.stringify({ lbRange, otRange, total: plan.length, orderOk: order.ok })
+  );
+}
+
+{
+  /* A96：噪声精确化**真的接进抽取器**（不只是 `noiseRules()` 这个纯函数本身）——
+   *   夹具的正文行里含 `published`（实测 9093/12 的 `1(a)` 行）：
+   *   默认口径整行被丢 ⇒ 小问读不到；精确化后读得到。 */
+  const pubFixture = [
+    line({ text: 'Question Answer Marks', words: [
+      { text: 'Question', x0: 68, x1: 115 },
+      { text: 'Answer', x0: 408, x1: 448 },
+      { text: 'Marks', x0: 742, x1: 773 }
+    ] }),
+    line({ text: '1(a) an article published in The Sydney Morning 10', words: [
+      { text: '1(a)', x0: 82, x1: 101 },
+      { text: 'an', x0: 129, x1: 145 },
+      { text: 'article', x0: 148, x1: 185 },
+      { text: 'published', x0: 188, x1: 245 },
+      { text: 'in', x0: 248, x1: 258 },
+      { text: 'The', x0: 261, x1: 281 },
+      { text: 'Sydney', x0: 284, x1: 323 },
+      { text: 'Morning', x0: 326, x1: 370 },
+      { text: '10', x0: 765, x1: 777 }
+    ] })
+  ];
+  const looseEx = extractLineMarkPoints(pubFixture, { headerMode: 'legacy', marksLeftGap: 6 });
+  const exactEx = extractLineMarkPoints(pubFixture, {
+    headerMode: 'legacy',
+    marksLeftGap: 6,
+    noisePublishedExact: true
+  });
+  const sumOf = (ex) => ex.parts.reduce((a, p) => a + (p.totalMark || 0), 0);
+  check(
+    'A96 判据 X：噪声精确化真的接进抽取器（含 published 的正文行，默认丢 / 精确化后读得到）',
+    sumOf(looseEx) === 0 && sumOf(exactEx) === 10,
+    JSON.stringify({ loose: sumOf(looseEx), exact: sumOf(exactEx) })
   );
 }
 console.log(`\nPASS ${pass} / FAIL ${fail}`);

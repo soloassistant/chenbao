@@ -566,7 +566,7 @@ export default [
     label: '候选计划：official-totals 候选被**重复登记**（同一判据在计划里跑两遍）⇒ A82 必须红（候选计划结构被污染）',
     file: '.tools/lib/ms-header-plan.mjs',
     from: "  for (const source of ['column', 'bracket']) {",
-    to: "  plan.push({ parser: 'official-totals', headerMode: 'legacy', variant: 'official-totals,column', partMarkSource: 'column' });\n  for (const source of ['column', 'bracket']) {",
+    to: "  push({ parser: 'official-totals', headerMode: 'legacy', variant: 'official-totals,column', partMarkSource: 'column' });\n  for (const source of ['column', 'bracket']) {",
     cmd: CMD
   },
   {
@@ -577,10 +577,66 @@ export default [
     cmd: CMD
   },
   {
-    label: '候选计划：official-totals 段被提到 legacy / shared **之前** ⇒ A82 必须红（新判据抢在旧判据前面 ⇒ 回归）',
+    label: '候选计划：判据 X 那一代的**代际标记被降级**（混进 legacy 那一代）⇒ A75/A95 必须红（代际顺序被破坏 ⇒ 可能抢在旧判据前面）',
     file: '.tools/lib/ms-header-plan.mjs',
-    from: "  const plan = [];\n\n  /* ── 阶段 1：legacy（与历史抽取逐字一致） ── */",
-    to: "  const plan = [];\n\n  /* ⚠ 变异：official-totals 段被提到最前 */\n  for (const source of ['column', 'bracket']) {\n    for (const headerMode of ['legacy', 'shared']) {\n      plan.push({\n        parser: 'official-totals',\n        headerMode,\n        variant: `official-totals,${source}${headerMode === 'shared' ? ',shared-header' : ''}`,\n        partMarkSource: source\n      });\n    }\n  }\n\n  /* ── 阶段 1：legacy（与历史抽取逐字一致） ── */",
+    from: '  stage = STAGES[3];',
+    to: '  stage = STAGES[0];',
+    cmd: CMD
+  },
+  {
+    label: '判据 X：Marks 列的「裸数字 + 紧跟 mark/marks」判据失效（不再排除档位分值）⇒ A87/A93 必须红',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: "  const t = String(next.text || '').trim().toLowerCase();\n  return t === 'mark' || t === 'marks';",
+    to: '  return false;',
+    cmd: CMD
+  },
+  {
+    label: '判据 X：噪声规则精确化失效（精确版退回宽松版）⇒ A88 必须红（正文里提到 published 的行被整行丢掉）',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: "  return NOISE.map((re) => (re.source === 'PUBLISHED' ? /^PUBLISHED$/i : re));",
+    to: '  return NOISE;',
+    cmd: CMD
+  },
+  {
+    label: '判据 X：噪声精确化**没接进抽取器**（抽取时永远用宽松规则）⇒ A96 必须红',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: '  const noise = noiseRules(opts.noisePublishedExact === true);',
+    to: '  const noise = noiseRules(false);',
+    cmd: CMD
+  },
+  {
+    label: '判据 X：`excludeMarkWord` 开关失效（档位分值又被当成给分点）⇒ A93 必须红',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: '    const mWords = opts.excludeMarkWord\n      ? mWordsAll.filter((w) => !isBandMarkToken(ws, ws.indexOf(w)))\n      : mWordsAll;',
+    to: '    const mWords = mWordsAll;',
+    cmd: CMD
+  },
+  {
+    label: '判据 X：等级档表**跨页断开不再合并**（同一张表被当成两张）⇒ A89 必须红',
+    file: '.tools/lib/ms-level-bands.mjs',
+    from: '    if (prev && `${prev.title}|${prev.tableName}` === key) {',
+    to: '    if (false) {',
+    cmd: CMD
+  },
+  {
+    label: '判据 X：等级档卷的**卷级对账失效**（Σ 对不上封面也放行）⇒ A90 必须红',
+    file: '.tools/lib/ms-level-bands.mjs',
+    from: '  if (sum !== declaredTotal) {',
+    to: '  if (false) {',
+    cmd: CMD
+  },
+  {
+    label: '判据 X：块标题里的**题号抽不出来**（单元标签退化成「档N」）⇒ A91 必须红',
+    file: '.tools/lib/ms-level-bands.mjs',
+    from: '  const re = /Question\\s*\\(?([0-9]+(?:\\([a-z]+\\))*)\\)?/gi;',
+    to: '  const re = /(?!)/g;',
+    cmd: CMD
+  },
+  {
+    label: '判据 X：等级档候选**永远判负**（官方总分对上了也不放行）⇒ A94 必须红',
+    file: '.tools/lib/ms-candidates.mjs',
+    from: "        mode: 'level-bands',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: chk.ok,",
+    to: "        mode: 'level-bands',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: false,",
     cmd: CMD
   },
 ];

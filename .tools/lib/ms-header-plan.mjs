@@ -27,6 +27,18 @@ export const HEADER_MODES = ['legacy', 'shared'];
 export const MARKS_LEFT_GAPS = [6, 12];
 
 /**
+ * **判据代际**（顺序即优先级；门禁按它核对「判据只能新增、不能替换」）。
+ *
+ * · `legacy`         —— 2026-12-19 之前的原判据（顺序与当时**逐字一致**）；
+ * · `shared`         —— 共享表头层；
+ * · `official-totals`—— 官方总分三层对账；
+ * · `level-bands`    —— 判据 X（等级档形态 + 主表裸数字 + 噪声精确化）。
+ *
+ * ⚠ 每一代都必须**整体排在上一代之后** ⇒ 旧判据永远优先 ⇒ 结构上不可能回归。
+ */
+export const STAGES = ['legacy', 'shared', 'official-totals', 'level-bands'];
+
+/**
  * 候选计划（纯函数）：**顺序即优先级**。
  *
  * ⚠ 阶段 1 的条目与 2026-12-19 之前的抽取顺序**逐条一致**
@@ -34,21 +46,26 @@ export const MARKS_LEFT_GAPS = [6, 12];
  *     → line-marks(gap×dropShell) → line-marks(codesAsMarks)）
  *   ⇒ 当时能答题的卷现在还能答题（零回归）。
  *
- * @returns {Array<{parser:string, headerMode:string|null, variant:string,
- *                  gap?:number, dropShell?:boolean, codesAsMarks?:boolean}>}
+ * @returns {Array<{parser:string, headerMode:string|null, variant:string, stage:string,
+ *                  gap?:number, dropShell?:boolean, codesAsMarks?:boolean,
+ *                  excludeMarkWord?:boolean, noisePublishedExact?:boolean}>}
  */
 export function candidatePlan() {
   const plan = [];
+  /** 当前代际（每换一代就把 `stage` 换掉）。 */
+  let stage = STAGES[0];
+  /** 压入一个候选（自动带上代际标记）。 */
+  const push = (step) => { plan.push({ stage, ...step }); };
 
   /* ── 阶段 1：legacy（与历史抽取逐字一致） ── */
-  plan.push({ parser: 'mark-points', headerMode: 'legacy', variant: '' });
-  plan.push({ parser: 'answer-table', headerMode: null, variant: '' });
-  plan.push({ parser: 'mcq-key', headerMode: null, variant: '' });
-  plan.push({ parser: 'old-style', headerMode: 'legacy', variant: '' });
-  plan.push({ parser: 'bracket-inline', headerMode: null, variant: '' });
+  push({ parser: 'mark-points', headerMode: 'legacy', variant: '' });
+  push({ parser: 'answer-table', headerMode: null, variant: '' });
+  push({ parser: 'mcq-key', headerMode: null, variant: '' });
+  push({ parser: 'old-style', headerMode: 'legacy', variant: '' });
+  push({ parser: 'bracket-inline', headerMode: null, variant: '' });
   for (const gap of MARKS_LEFT_GAPS) {
     for (const dropShell of [false, true]) {
-      plan.push({
+      push({
         parser: 'line-marks',
         headerMode: 'legacy',
         variant: `marksLeftGap=${gap}${dropShell ? ',dropShell' : ''}`,
@@ -60,7 +77,7 @@ export function candidatePlan() {
   }
   for (const gap of MARKS_LEFT_GAPS) {
     for (const dropShell of [false, true]) {
-      plan.push({
+      push({
         parser: 'line-marks',
         headerMode: 'legacy',
         variant: `marksLeftGap=${gap},codesAsMarks${dropShell ? ',dropShell' : ''}`,
@@ -72,11 +89,12 @@ export function candidatePlan() {
   }
 
   /* ── 阶段 2：shared（**新增**候选，排在 legacy 之后 ⇒ legacy 优先 ⇒ 零回归） ── */
-  plan.push({ parser: 'mark-points', headerMode: 'shared', variant: 'shared-header' });
-  plan.push({ parser: 'old-style', headerMode: 'shared', variant: 'shared-header' });
+  stage = STAGES[1];
+  push({ parser: 'mark-points', headerMode: 'shared', variant: 'shared-header' });
+  push({ parser: 'old-style', headerMode: 'shared', variant: 'shared-header' });
   for (const gap of MARKS_LEFT_GAPS) {
     for (const dropShell of [false, true]) {
-      plan.push({
+      push({
         parser: 'line-marks',
         headerMode: 'shared',
         variant: `shared-header,marksLeftGap=${gap}${dropShell ? ',dropShell' : ''}`,
@@ -88,7 +106,7 @@ export function candidatePlan() {
   }
   for (const gap of MARKS_LEFT_GAPS) {
     for (const dropShell of [false, true]) {
-      plan.push({
+      push({
         parser: 'line-marks',
         headerMode: 'shared',
         variant: `shared-header,marksLeftGap=${gap},codesAsMarks${dropShell ? ',dropShell' : ''}`,
@@ -108,9 +126,10 @@ export function candidatePlan() {
    *   · `column` = Marks 列裸数字（0610 族）；
    *   · `bracket` = 行内方括号 `[5]` / `[max 2]`（9700/9709 族）。
    *   ⇒ 二者**不混用**，由官方总分对账择优。 */
+  stage = STAGES[2];
   for (const source of ['column', 'bracket']) {
     for (const headerMode of ['legacy', 'shared']) {
-      plan.push({
+      push({
         parser: 'official-totals',
         headerMode,
         variant: `official-totals,${source}${headerMode === 'shared' ? ',shared-header' : ''}`,
@@ -118,6 +137,49 @@ export function candidatePlan() {
       });
     }
   }
+
+  /* ── 阶段 4：判据 X（**新增**候选，排在 legacy / shared / official-totals 之后 ⇒ 零回归）──
+   * ⚠ 2026-12-19 新增：**等级档形态**（官方 ms 对写作/阅读卷只印等级档，不印逐点分值）
+   *   + **主表裸数字**（Marks 列里的档位分值写成 `5 marks` ⇒ 要排除掉）
+   *   + **噪声精确化**（旧规则 `/PUBLISHED/i` 会把正文里提到 published 的行整行丢掉）。
+   *
+   * · `bare-marks` = `line-marks` 变体：Marks 列只认**裸整数**（后面紧跟 `mark`/`marks` 的一律排除
+   *   —— 那是等级档表的档位分值）+ 噪声规则精确化。
+   *   实测 9093/12：3 张档表共 21 个档位分值混进主表 ⇒ Σ 55 ≠ 封面 50；排除后 10+15+25 = 50 ✔
+   * · `exact-noise` = 只做噪声精确化（不动 Marks 列读法）。
+   * · `level-bands` = **等级档表**形态：每个 `Marking criteria for …` 块 = 一个自评单元，
+   *   单元满分 = 块内各档表满分之和（档表满分 = 表内档位分值上界的最大值）。
+   *   实测 0500/22：Writing 25 + Reading 15 + Content&structure 16 + Style&accuracy 24 = 80 ✔
+   *
+   * ⚠ 排在**最后** ⇒ 旧判据仍优先 ⇒ 结构上不可能回归。 */
+  stage = STAGES[3];
+  for (const headerMode of ['legacy', 'shared']) {
+    for (const gap of MARKS_LEFT_GAPS) {
+      for (const dropShell of [false, true]) {
+        push({
+          parser: 'line-marks',
+          headerMode,
+          variant: `bare-marks,marksLeftGap=${gap}${dropShell ? ',dropShell' : ''}`,
+          gap,
+          dropShell,
+          codesAsMarks: false,
+          excludeMarkWord: true,
+          noisePublishedExact: true
+        });
+        push({
+          parser: 'line-marks',
+          headerMode,
+          variant: `exact-noise,marksLeftGap=${gap}${dropShell ? ',dropShell' : ''}`,
+          gap,
+          dropShell,
+          codesAsMarks: false,
+          excludeMarkWord: false,
+          noisePublishedExact: true
+        });
+      }
+    }
+  }
+  push({ parser: 'level-bands', headerMode: null, variant: 'level-bands' });
 
   return plan;
 }
@@ -139,4 +201,55 @@ export function firstIndexOf(plan, parser, headerMode) {
   return -1;
 }
 
-export default { HEADER_MODES, MARKS_LEFT_GAPS, candidatePlan, firstIndexOf };
+/**
+ * 计划里某一**代际**（stage）的下标区间（纯函数；门禁直接调用）。
+ *
+ * @param {Array} plan
+ * @param {string} stage
+ * @returns {{first:number, last:number, count:number}} 没有 ⇒ first=-1
+ */
+export function stageRange(plan, stage) {
+  const list = Array.isArray(plan) ? plan : [];
+  let first = -1;
+  let last = -1;
+  let count = 0;
+  for (let i = 0; i < list.length; i += 1) {
+    if (list[i] && list[i].stage === stage) {
+      if (first < 0) first = i;
+      last = i;
+      count += 1;
+    }
+  }
+  return { first, last, count };
+}
+
+/**
+ * 计划的**代际顺序**是不是严格递增（纯函数；门禁直接调用）。
+ *
+ * 判据：每一代的候选都**整体**排在上一代之后（中间不许夹别的代际）。
+ * ⇒ 这就是「判据只能新增、不能替换」的**结构保证**：旧代永远优先 ⇒ 零回归。
+ *
+ * @param {Array} plan
+ * @param {string[]} stages 代际顺序
+ * @returns {{ok:boolean, order:number[], ranges:Array}}
+ */
+export function stageOrderOk(plan, stages = STAGES) {
+  const list = Array.isArray(plan) ? plan : [];
+  const order = list.map((s) => stages.indexOf(s && s.stage));
+  const ranges = stages.map((st) => stageRange(list, st));
+  let ok = true;
+  let seen = -1;
+  for (const o of order) {
+    if (o < 0) { ok = false; break; }
+    if (o < seen) { ok = false; break; }
+    seen = o;
+  }
+  /* 每一代必须**连续**（不能被后面的代际插队） */
+  for (let k = 0; k < stages.length; k += 1) {
+    const r = ranges[k];
+    if (r.count && r.last - r.first + 1 !== r.count) ok = false;
+  }
+  return { ok, order, ranges };
+}
+
+export default { HEADER_MODES, MARKS_LEFT_GAPS, STAGES, candidatePlan, firstIndexOf, stageRange, stageOrderOk };
