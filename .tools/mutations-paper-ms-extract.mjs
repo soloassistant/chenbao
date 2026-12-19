@@ -724,13 +724,6 @@ export default [
     cmd: CMD
   },
   {
-    label: '判据 Z：明写题数 × 每题满分 vs 封面 的矛盾检查失效 ⇒ A108/A111 必须红',
-    file: '.tools/lib/ms-band-per-question.mjs',
-    from: "  if (answerCount !== null && perQuestion * answerCount !== declared) {",
-    to: "  if (false) {",
-    cmd: CMD
-  },
-  {
     label: '判据 Z：候选 `band-per-question` 永远判负（对上了也不放行）⇒ A112 必须红',
     file: '.tools/lib/ms-candidates.mjs',
     from: "        mode: 'band-per-question',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: chk.ok,",

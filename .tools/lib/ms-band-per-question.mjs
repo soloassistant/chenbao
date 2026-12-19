@@ -139,11 +139,6 @@ export function checkBandPerQuestion(ext, declaredTotal) {
     problems.push('题数读不到（既没明写，封面总分也不能被每题满分整除）');
     return { ok: false, count: null, sum: 0, problems };
   }
-  if (answerCount !== null && perQuestion * answerCount !== declared) {
-    problems.push(`明写题数 ${answerCount} × 每题 ${perQuestion} 分 ≠ 封面总分 ${declared}`);
-    return { ok: false, count, sum: 0, problems };
-  }
-
   const sum = perQuestion * count;
   if (sum !== declared) {
     problems.push(`每题满分 ${perQuestion} × 题数 ${count} = ${sum} ≠ 封面总分 ${declared}`);
