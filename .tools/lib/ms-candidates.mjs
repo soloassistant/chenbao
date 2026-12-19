@@ -22,6 +22,7 @@ import { detectMcqKeyLayout, extractMcqKeyAnswers, checkMcqKeyTotal } from './ms
 import { parseBracketInline } from './ms-bracket-inline.mjs';
 import { extractOfficialTotals, checkOfficialTotals } from './ms-official-totals.mjs';
 import { extractLevelBands, checkLevelBandTotals } from './ms-level-bands.mjs';
+import { extractPartTitles, checkPartTitleTotals } from './ms-part-titles.mjs';
 import { candidatePlan } from './ms-header-plan.mjs';
 
 /**
@@ -290,6 +291,52 @@ export function buildCandidate(step, lines, declared) {
     return {
       candidate: {
         mode: 'level-bands',
+        ...(step.variant ? { variant: step.variant } : {}),
+        ok: chk.ok,
+        reason: chk.ok ? '' : 'paper-total-mismatch',
+        detail: chk.ok ? '' : chk.problems.join('；'),
+        declared,
+        sum: chk.sum,
+        parts: units.length,
+        matchedParts: 0,
+        unitLevel: 'question',
+        partTotals: units.map((p) => ({ no: p.no, totalMark: p.totalMark, points: 0 })),
+        detailParts: units.map((p) => ({ no: p.no, totalMark: p.totalMark, points: [] })),
+        problems
+      },
+      problems
+    };
+  }
+
+  /* ── 版式 H：**Part 明写满分**形态（2026-12-19 新增，判据 Y）──
+   * ⚠ 这是**新增候选**，排在 legacy / shared / official-totals / level-bands 之后
+   *   ⇒ 旧判据仍优先 ⇒ 零回归。
+   *
+   * ## 它解决什么（实测）
+   *   官方 ms 既没有 `Question/Answer/Marks` 表头，也没有逐点分值，而是把
+   *   **每个 Part 的满分直接印在标题里**：
+   *     `Part (a) – Commentary (maximum 15 marks)` / `Part (b) – Directed Writing (maximum 10 marks)`
+   *   ⇒ 前面所有解析器都读不到任何分值 ⇒ 整族落在缺口里（实测 8693/11–13、9093/11–13）。
+   *
+   * ## 判据（共享纯函数 `ms-part-titles.mjs`）
+   *   · 每题满分 P = Σ(各 Part 满分)；
+   *   · 题数 N = ms **明写**的题数，或由**官方每题分值**反推（`Each answer is marked out of a total of 25`）；
+   *   · **对账**：P × N == 封面官方总分 ⇒ 才放行。
+   *
+   * ⚠ 这族 ms 里**没有任何题号** ⇒ 单元标签用**顺序号** `1`…`N`（顺序即对应题面题序）。
+   * ⚠ 官方只印到 Part 级 ⇒ 自评形态是**整题给分**（`pointKind: 'single'`）。 */
+  if (step.parser === 'part-titles') {
+    const pt = extractPartTitles(lines);
+    if (!pt.parts.length) return { candidate: null, problems: pt.problems.slice(0, 10) };
+    const chk = checkPartTitleTotals(pt, declared);
+    const problems = chk.problems.slice(0, 10);
+    const units = [];
+    for (let i = 0; i < (chk.count || 0); i += 1) {
+      units.push({ no: String(i + 1), totalMark: pt.perQuestion, points: [] });
+    }
+    return {
+      candidate: {
+        mode: 'part-titles',
         ...(step.variant ? { variant: step.variant } : {}),
         ok: chk.ok,
         reason: chk.ok ? '' : 'paper-total-mismatch',

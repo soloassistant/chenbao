@@ -36,7 +36,7 @@ export const MARKS_LEFT_GAPS = [6, 12];
  *
  * ⚠ 每一代都必须**整体排在上一代之后** ⇒ 旧判据永远优先 ⇒ 结构上不可能回归。
  */
-export const STAGES = ['legacy', 'shared', 'official-totals', 'level-bands'];
+export const STAGES = ['legacy', 'shared', 'official-totals', 'level-bands', 'part-titles'];
 
 /**
  * 候选计划（纯函数）：**顺序即优先级**。
@@ -180,6 +180,19 @@ export function candidatePlan() {
     }
   }
   push({ parser: 'level-bands', headerMode: null, variant: 'level-bands' });
+
+  /* ── 阶段 5：判据 Y（**新增**候选，排在所有旧代之后 ⇒ 零回归）──
+   * ⚠ 2026-12-19 新增：**Part 明写满分**形态 ——
+   *   官方 ms 把每个 Part 的满分直接印在标题里（`Part (a) – Commentary (maximum 15 marks)`），
+   *   既没有 `Question/Answer/Marks` 表头，也没有逐点分值
+   *   ⇒ 前面所有解析器都读不到任何分值 ⇒ 整族落在缺口里。
+   *
+   * · 判据：每题满分 P = Σ(各 Part 满分)；题数 N = ms 明写的题数
+   *   （或由官方每题分值反推）；**对账** P × N == 封面官方总分。
+   * · 实测 8693/11–13、9093/11–13 共 57 份可由此放行。
+   * · ⚠ 排在**最后** ⇒ 旧判据仍优先 ⇒ 结构上不可能回归。 */
+  stage = STAGES[4];
+  push({ parser: 'part-titles', headerMode: null, variant: 'part-titles' });
 
   return plan;
 }

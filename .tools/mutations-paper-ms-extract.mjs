@@ -639,4 +639,67 @@ export default [
     to: "        mode: 'level-bands',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: false,",
     cmd: CMD
   },
+  {
+    label: '判据 Y：Part 明写满分的标题正则失效（读不到 `maximum N marks`）⇒ A97/A98 必须红',
+    file: '.tools/lib/ms-part-titles.mjs',
+    from: "export const PART_TITLE_RE = /^Part\\s*\\(([a-z])\\)\\s*[–—-]?\\s*.*?\\(maximum\\s+(\\d{1,3})\\s*marks?\\)/i;",
+    to: "export const PART_TITLE_RE = /^Part\\s*\\(([a-z])\\)\\s*[–—-]?\\s*.*?\\(max\\s+(\\d{1,3})\\s*marks?\\)/i;",
+    cmd: CMD
+  },
+  {
+    label: '判据 Y：每题满分改成「只取最后一个 Part」（不再求和）⇒ A97 必须红',
+    file: '.tools/lib/ms-part-titles.mjs',
+    from: "  const perQuestion = parts.reduce((a, p) => a + p.max, 0);",
+    to: "  const perQuestion = parts.length ? parts[parts.length - 1].max : 0;",
+    cmd: CMD
+  },
+  {
+    label: '判据 Y：卷级对账失效（每题满分 × 题数 ≠ 封面总分也放行）⇒ A99 必须红',
+    file: '.tools/lib/ms-part-titles.mjs',
+    from: "  if (sum !== declared) {",
+    to: "  if (false) {",
+    cmd: CMD
+  },
+  {
+    label: '判据 Y：明写题数与官方每题分值矛盾的检查失效（只挑一个信）⇒ A101 必须红',
+    file: '.tools/lib/ms-part-titles.mjs',
+    from: "    const bad = eachOuts.filter((v) => answerCount * v !== declared);",
+    to: "    const bad = [];",
+    cmd: CMD
+  },
+  {
+    label: '判据 Y：官方「每题分值」只取第一句（后面的矛盾句被忽略）⇒ A101 必须红',
+    file: '.tools/lib/ms-part-titles.mjs',
+    from: "      if (Number.isFinite(n) && n > 0 && !eachOuts.includes(n)) eachOuts.push(n);",
+    to: "      if (Number.isFinite(n) && n > 0 && eachOuts.length === 0) eachOuts.push(n);",
+    cmd: CMD
+  },
+  {
+    label: '判据 Y：每题满分（Σ 各 Part）与官方「每题分值」的一致性检查失效 ⇒ A105 必须红',
+    file: '.tools/lib/ms-part-titles.mjs',
+    from: "  if (eachOuts.length && !eachOuts.includes(perQuestion)) {",
+    to: "  if (false) {",
+    cmd: CMD
+  },
+  {
+    label: '判据 Y：候选 `part-titles` 永远判负（对上了也不放行）⇒ A103 必须红',
+    file: '.tools/lib/ms-candidates.mjs',
+    from: "        mode: 'part-titles',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: chk.ok,",
+    to: "        mode: 'part-titles',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: false,",
+    cmd: CMD
+  },
+  {
+    label: '判据 Y：自评单元满分写成 0（官方 Part 满分没落进产物）⇒ A103 必须红',
+    file: '.tools/lib/ms-candidates.mjs',
+    from: "      units.push({ no: String(i + 1), totalMark: pt.perQuestion, points: [] });",
+    to: "      units.push({ no: String(i + 1), totalMark: 0, points: [] });",
+    cmd: CMD
+  },
+  {
+    label: '候选计划：判据 Y 那一代的**代际标记被降级**（混进 legacy 那一代）⇒ A104 必须红',
+    file: '.tools/lib/ms-header-plan.mjs',
+    from: '  stage = STAGES[4];',
+    to: '  stage = STAGES[0];',
+    cmd: CMD
+  },
 ];

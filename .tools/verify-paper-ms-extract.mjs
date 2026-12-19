@@ -109,6 +109,10 @@ const {
 const { collectCandidates, buildCandidate } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-candidates.mjs')).href
 );
+/* 2026-12-19：判据 Y —— Part 明写满分形态（`Part (a) – … (maximum 15 marks)`） */
+const { extractPartTitles, checkPartTitleTotals } = await import(
+  pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-part-titles.mjs')).href
+);
 /* 2026-12-19：判据 X —— 等级档形态 + Marks 列裸数字 + 噪声精确化 */
 const { isBandMarkToken, noiseRules } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-line-marks.mjs')).href
@@ -2542,17 +2546,17 @@ check('A62 没有官方编号的给分点保留（code 留空，不许编编号�
 }
 
 {
-  /* A95：判据 X 那一代必须**整体排在最后**（零回归的结构保证）。 */
+  /* A95：判据 X 那一代必须**整体排在 official-totals 之后**（零回归的结构保证）。
+   * ⚠ 2026-12-19（判据 Y）：新增了更靠后的一代（part-titles）⇒
+   *   「level-bands 必须是最后一代」这条**不再成立**
+   *   ⇒ 断言改成盯**代际相对顺序**这个不变量（谁在前谁在后），而不是盯「谁是最后」。 */
   const plan = candidatePlan();
   const lbRange = stageRange(plan, 'level-bands');
   const otRange = stageRange(plan, 'official-totals');
   const order = stageOrderOk(plan, STAGES);
-  const lastStage = STAGES[STAGES.length - 1];
-  const allLast = plan.filter((s) => s.stage === lastStage);
   check(
-    'A95 判据 X：判据 X 那一代整体排在最后，且排在 official-totals 之后',
-    order.ok && lbRange.count > 0 && lbRange.last === plan.length - 1 &&
-      otRange.last < lbRange.first && allLast.length === lbRange.count,
+    'A95 判据 X：判据 X 那一代整体排在 official-totals 之后（代际顺序不变量）',
+    order.ok && lbRange.count > 0 && otRange.last < lbRange.first,
     JSON.stringify({ lbRange, otRange, total: plan.length, orderOk: order.ok })
   );
 }
@@ -2590,6 +2594,150 @@ check('A62 没有官方编号的给分点保留（code 留空，不许编编号�
     'A96 判据 X：噪声精确化真的接进抽取器（含 published 的正文行，默认丢 / 精确化后读得到）',
     sumOf(looseEx) === 0 && sumOf(exactEx) === 10,
     JSON.stringify({ loose: sumOf(looseEx), exact: sumOf(exactEx) })
+  );
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+ * A97–A104：判据 Y（2026-12-19 新增）—— **Part 明写满分**形态
+ *   · 官方 ms 把每个 Part 的满分直接印在标题里（`Part (a) – Commentary (maximum 15 marks)`），
+ *     既没有 `Question/Answer/Marks` 表头，也没有逐点分值
+ *     ⇒ 前面所有解析器都读不到任何分值 ⇒ 整族落在缺口里。
+ *   · 判据：每题满分 P = Σ(各 Part 满分)；题数 N = ms 明写的题数，或由**官方每题分值**反推；
+ *     **对账**：P × N == 封面官方总分。
+ * ══════════════════════════════════════════════════════════════════════ */
+
+/** Part 明写满分形态的夹具（两栏交错也要能用 ⇒ 只看行文本）。 */
+function partTitleFixture(extra = []) {
+  return [
+    line({ text: 'Each question is marked out of 25 using the following tables.', words: [{ text: 'Each' }] }),
+    line({ text: 'Part (a) – Commentary (maximum 15 marks)', words: [{ text: 'Part' }] }),
+    line({ text: 'Part (b) – Directed Writing (maximum 10 marks)', words: [{ text: 'Part' }] }),
+    ...extra
+  ];
+}
+
+{
+  /* A97：Part 明细 + 每题满分 + **明写题数**。 */
+  const fx = partTitleFixture([line({ text: 'Candidates answer two questions.', words: [{ text: 'Candidates' }] })]);
+  const ex = extractPartTitles(fx);
+  check(
+    'A97 判据 Y：Part 明写满分读得到（每题满分 = Σ 各 Part；明写题数也读得到）',
+    ex.parts.length === 2 && ex.perQuestion === 25 && ex.answerCount === 2 &&
+      ex.parts[0].label === 'Part (a)' && ex.parts[0].max === 15 && ex.parts[1].max === 10,
+    JSON.stringify({ parts: ex.parts, perQuestion: ex.perQuestion, answerCount: ex.answerCount })
+  );
+}
+
+{
+  /* A98：对账通过才放行（Σ == 封面总分）。 */
+  const fx = partTitleFixture([line({ text: 'Candidates answer two questions.', words: [{ text: 'Candidates' }] })]);
+  const chk = checkPartTitleTotals(extractPartTitles(fx), 50);
+  check(
+    'A98 判据 Y：每题满分 × 题数 == 封面总分 ⇒ 放行',
+    chk.ok === true && chk.count === 2 && chk.sum === 50 && chk.problems.length === 0,
+    JSON.stringify(chk)
+  );
+}
+
+{
+  /* A99：对不上封面总分 ⇒ **判负**（判据不能放松）。 */
+  const fx = partTitleFixture([line({ text: 'Candidates answer two questions.', words: [{ text: 'Candidates' }] })]);
+  const chk = checkPartTitleTotals(extractPartTitles(fx), 40);
+  check(
+    'A99 判据 Y：与封面总分对不上 ⇒ 判负',
+    chk.ok === false && chk.problems.length > 0,
+    JSON.stringify(chk)
+  );
+}
+
+{
+  /* A100：题数可由**官方每题分值**反推（没有明写题数时）。 */
+  const fx = partTitleFixture([line({ text: 'Each answer is marked out of a total of 25.', words: [{ text: 'Each' }] })]);
+  const ex = extractPartTitles(fx);
+  const chk = checkPartTitleTotals(ex, 50);
+  check(
+    'A100 判据 Y：题数可由官方每题分值反推（封面 50 ÷ 每题 25 = 2 题）',
+    ex.answerCount === null && ex.eachOut === 25 && chk.ok === true && chk.count === 2,
+    JSON.stringify({ eachOut: ex.eachOut, answerCount: ex.answerCount, chk })
+  );
+}
+
+{
+  /* A101：明写题数与官方每题分值**互相矛盾** ⇒ 判负（不能挑一个信）。 */
+  const fx = partTitleFixture([
+    line({ text: 'Candidates answer two questions.', words: [{ text: 'Candidates' }] }),
+    line({ text: 'Each answer is marked out of a total of 20.', words: [{ text: 'Each' }] })
+  ]);
+  const chk = checkPartTitleTotals(extractPartTitles(fx), 50);
+  check(
+    'A101 判据 Y：明写题数与官方每题分值矛盾 ⇒ 判负',
+    chk.ok === false && chk.problems.length > 0,
+    JSON.stringify(chk)
+  );
+}
+
+{
+  /* A102：没有 Part 明细 ⇒ 判负（不许拿别的形态凑）。 */
+  const chk = checkPartTitleTotals(extractPartTitles([line({ text: 'nothing here', words: [{ text: 'nothing' }] })]), 50);
+  check(
+    'A102 判据 Y：读不到 Part 明细 ⇒ 判负',
+    chk.ok === false && chk.problems.length > 0,
+    JSON.stringify(chk)
+  );
+}
+
+{
+  /* A103：候选 `part-titles` 真的能产出 ok 的候选（**整题给分**形态，不编给分点）。 */
+  const fx = partTitleFixture([line({ text: 'Candidates answer two questions.', words: [{ text: 'Candidates' }] })]);
+  const cand = buildCandidate({ parser: 'part-titles', headerMode: null, variant: 'part-titles' }, fx, 50).candidate;
+  check(
+    'A103 判据 Y：part-titles 候选能产出 ok 的候选（整题给分形态：单元 2 个、各 25 分、无给分点）',
+    !!cand && cand.ok === true && cand.mode === 'part-titles' && cand.sum === 50 &&
+      cand.parts === 2 && cand.unitLevel === 'question' &&
+      Array.isArray(cand.detailParts) && cand.detailParts.length === 2 &&
+      cand.detailParts.every((p) => p.points.length === 0) &&
+      cand.detailParts[0].totalMark === 25 && cand.detailParts[1].totalMark === 25,
+    JSON.stringify({
+      ok: cand && cand.ok, mode: cand && cand.mode, sum: cand && cand.sum, parts: cand && cand.parts,
+      unitLevel: cand && cand.unitLevel,
+      detail: cand && cand.detailParts ? cand.detailParts.map((p) => ({ no: p.no, totalMark: p.totalMark, pts: p.points.length })) : null
+    })
+  );
+}
+
+{
+  /* A104：判据 Y 那一代必须**整体排在最后**（旧判据永远优先 ⇒ 零回归）。 */
+  const plan = candidatePlan();
+  const yRange = stageRange(plan, 'part-titles');
+  const lbRange = stageRange(plan, 'level-bands');
+  const order = stageOrderOk(plan, STAGES);
+  const allLast = plan.filter((s) => s.stage === STAGES[STAGES.length - 1]);
+  check(
+    'A104 判据 Y：判据 Y 那一代整体排在最后，且排在 level-bands 之后',
+    order.ok && yRange.count > 0 && yRange.last === plan.length - 1 &&
+      lbRange.last < yRange.first && allLast.length === yRange.count,
+    JSON.stringify({ yRange, lbRange, total: plan.length, orderOk: order.ok })
+  );
+}
+
+
+{
+  /* A105：每题满分（Σ 各 Part）必须与官方「每题分值」一致（实测 9093_w16_ms_12：
+   *   ms 里只读到 `Part (b) … (maximum 10 marks)` ⇒ 每题 10 分，
+   *   而官方明写「每题 25 分」⇒ 矛盾 ⇒ 必须判负，不许放行）。 */
+  const fx = [
+    line({ text: 'Part (a) – Commentary (maximum 15 marks)', words: [{ text: 'Part' }] }),
+    line({ text: 'Part (b) – Directed Writing (maximum 10 marks)', words: [{ text: 'Part' }] }),
+    line({ text: 'Candidates answer two questions.', words: [{ text: 'Candidates' }] }),
+    line({ text: 'Each answer is marked out of a total of 20.', words: [{ text: 'Each' }] })
+  ];
+  const ex = extractPartTitles(fx);
+  const chk = checkPartTitleTotals(ex, 40);
+  check(
+    'A105 判据 Y：每题满分（Σ 各 Part）与官方每题分值不一致 ⇒ 判负',
+    ex.perQuestion === 25 && ex.eachOuts.length === 1 && ex.eachOuts[0] === 20 &&
+      chk.ok === false && chk.problems.length > 0,
+    JSON.stringify({ perQuestion: ex.perQuestion, eachOuts: ex.eachOuts, chk })
   );
 }
 console.log(`\nPASS ${pass} / FAIL ${fail}`);
