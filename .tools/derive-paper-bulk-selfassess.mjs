@@ -1,0 +1,153 @@
+#!/usr/bin/env node
+/**
+ * derive-paper-bulk-selfassess.mjs —— 从**完整抽取产物**派生「**接线专用精简产物**」。
+ *
+ * ## 为什么要有这个派生层（2026-12-18 实测）
+ *
+ * 完整产物 `paperBulkMarkPoints.json`（已 12.75 MB，加明细后更大）里大部分字段是**审计用**的：
+ * `problems` / `triedModes` / `source` 明细 / `extractedAt` / `runId` / `partTotals` ……
+ *
+ * ⚠ 但客户端一旦 `import` 它，**整份 JSON 会被打进 H5 bundle**（12 MB ⇒ 每个用户首屏都背）。
+ *   ⇒ 接线侧只 import 一份**只保留接线所需字段**的精简产物。
+ *   （未被 import 的 JSON **不进 bundle** —— 这也是之前 12 MB 产物放在 src/data 却没拖慢包体的原因。）
+ *
+ * ## 判定只有一份
+ *
+ * 「能不能进自评链路」的三道过滤在这里判（对账通过 / 站内有题面副本 / key 形态合法），
+ * 与客户端 service 用的是**同一套口径**（`.tools/lib/paper-bulk-selfassess.mjs` 的纯函数），
+ * 门禁两侧都直接调用它。
+ *
+ * ## 用法
+ *
+ *   node .tools/derive-paper-bulk-selfassess.mjs [--out src/data/paperBulkSelfAssess.json]
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const argv = process.argv.slice(2);
+const argOf = (name, fallback) => {
+  const i = argv.indexOf(`--${name}`);
+  if (i < 0) return fallback;
+  const v = argv[i + 1];
+  return v === undefined || v.startsWith('--') ? true : v;
+};
+const OUT = path.resolve(ROOT, String(argOf('out', 'src/data/paperBulkSelfAssess.json')));
+const MAX_TEXT = Number(argOf('max-text', 60)) || 60;
+
+const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, ''));
+
+const { bulkQpKey } = await import(
+  pathToFileURL(path.join(ROOT, '.tools', 'lib', 'paper-bulk-selfassess.mjs')).href
+);
+
+const products = readJson(path.join(ROOT, 'src/data/paperBulkMarkPoints.json'));
+const registry = [
+  ...readJson(path.join(ROOT, 'src/data/paperBuiltinBulk.json')).items || [],
+  ...readJson(path.join(ROOT, 'src/data/paperBuiltin.json')).items || []
+];
+const qpByKey = new Map();
+const msByKey = new Map();
+for (const it of registry) {
+  if (!it || !it.key) continue;
+  if (it.role === 'qp') qpByKey.set(it.key, it);
+  if (it.role === 'ms') msByKey.set(it.key, it);
+}
+
+/** 说明文字截断（精简产物的体积大头就是它）。 */
+function clip(text) {
+  const s = String(text || '');
+  if (s.length <= MAX_TEXT) return s;
+  return `${s.slice(0, MAX_TEXT)}…`;
+}
+
+/**
+ * ⚠ 本脚本**只做裁字段，不做判定**。
+ *   「能不能进自评链路」（官方总分对账 / 有题面副本 / key 合法）的判定住在客户端
+ *   （`src/services/paperBulkSelfAssess.ts` 的 `bulkPaperUsable` 等）——
+ *   客户端才是真正用它判卷的地方；这里再判一遍就是**两套口径**（迟早分叉）。
+ *   ⇒ 本脚本只负责：① ms key → qp key 的映射（`.tools/lib/paper-bulk-selfassess.mjs`）；
+ *   ② 从副本登记里**搬运**题面/评分标准直链；③ 裁掉审计字段、把说明文字截短。
+ */
+const papers = [];
+const dropped = { notOk: 0, noQp: 0 };
+for (const rec of products.papers || []) {
+  /* 信任抽取器的 ok 标志（它是权威事实）；真正的对账判定在客户端做 */
+  if (!rec || rec.ok !== true) {
+    dropped.notOk += 1;
+    continue;
+  }
+  const qpKey = bulkQpKey(rec.key);
+  const qp = qpByKey.get(qpKey);
+  if (!qp) {
+    /* 站内没有题面副本 ⇒ 客户端会挡掉；这里记一笔，便于报告如实登记 */
+    dropped.noQp += 1;
+    continue;
+  }
+  const ms = msByKey.get(rec.key);
+  const detail = Array.isArray(rec.pointsDetail) ? rec.pointsDetail : [];
+  const pointsDetail = detail.map((d) => ({
+    no: String(d.no),
+    totalMark: Number(d.totalMark) || 0,
+    points: (d.points || []).map((x) => {
+      const code = String(x.code || '');
+      /* 没有官方编号的给分点（「每行一个分值」型，实测 46642 个）⇒ 不写 `code` 字段
+       * （空串也占 `"code":""` 10 字节 ⇒ 全量 466 KB）；客户端读 `p.code || ''` 同口径。 */
+      return {
+        ...(code ? { code } : {}),
+        mark: Number(x.mark) || 0,
+        text: clip(x.text)
+      };
+    })
+  }));
+  const partTotals = (rec.partTotals || []).map((t) => ({
+    no: String(t.no),
+    totalMark: Number(t.totalMark) || 0
+  }));
+  papers.push({
+    key: qpKey,
+    declaredTotal: Number(rec.declaredTotal) || 0,
+    /* ⚠ 有给分点明细时 `partTotals` 是 `pointsDetail` 的逐项投影（no/totalMark 完全一致，实测 0 冲突）
+     *   ⇒ 不再重复写一份（实测省 1.8 MB）；客户端 `bulkPartTotals()` 缺省时从 `pointsDetail` 取。 */
+    ...(pointsDetail.length || !partTotals.length ? {} : { partTotals }),
+    pointsDetail,
+    qpUrl: String(qp.url || ''),
+    msUrl: String((ms && ms.url) || rec.source?.url || '')
+  });
+}
+
+papers.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+
+const withPoints = papers.filter((p) => p.pointsDetail.some((d) => (d.points || []).length));
+const doc = {
+  version: 2,
+  generatedAt: new Date().toISOString(),
+  note:
+    '**接线专用精简产物**（由 .tools/derive-paper-bulk-selfassess.mjs 从完整抽取产物派生）。' +
+    '只保留客户端自评链路需要的字段：卷 key、每小问官方总分、给分点明细、题面/评分标准直链。' +
+    '审计字段（problems / triedModes / source 明细 / 抽取时间）留在完整产物 paperBulkMarkPoints.json 里，' +
+    '**不 import 客户端** ⇒ 不进 H5 bundle。' +
+    '⚠ 本产物**不做判定**（判定在客户端 service 与门禁里），只裁字段。',
+  source: {
+    products: 'src/data/paperBulkMarkPoints.json',
+    registry: ['src/data/paperBuiltinBulk.json', 'src/data/paperBuiltin.json'],
+    maxText: MAX_TEXT
+  },
+  counts: {
+    total: papers.length,
+    withPoints: withPoints.length,
+    wholePaperOnly: papers.length - withPoints.length
+  },
+  dropped,
+  papers
+};
+
+fs.mkdirSync(path.dirname(OUT), { recursive: true });
+fs.writeFileSync(OUT, JSON.stringify(doc) + '\n', 'utf8');
+const bytes = fs.statSync(OUT).size;
+console.log(
+  `✔ 已写出 ${path.relative(ROOT, OUT)}：${papers.length} 份（其中有逐点给分点 ${withPoints.length} 份）｜` +
+    `${(bytes / 1024 / 1024).toFixed(2)} MB｜` +
+    `未进产物：抽取失败 ${dropped.notOk}、站内无题面副本 ${dropped.noQp}`
+);

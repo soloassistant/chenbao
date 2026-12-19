@@ -13,6 +13,11 @@
  *   ② 用户自己勾「拿到了哪几点」，本地按给分点求和算出**自评得分**。
  * 自动判分不在本模块的能力范围里 —— 页面上的措辞也必须说清这是**自评**。
  *
+ * ## 分组封顶（2026-12-13 新增）
+ *
+ * 官方有时把给分点**分组**：`plus any one from:` 里的要点是**互斥选项**
+ * （选 3 个也只能拿那 1 分）⇒ 每组各有封顶，分数 = Σ 各组封顶后的分。
+ *
  * 纯函数化的原因同其它真题逻辑：判定逻辑只写一份，
  * 门禁 `.tools/verify-paper-self-assess.mjs` 直接调用它打靶，
  * 避免「页面算一套、门禁验另一套」这种假绿。
@@ -25,17 +30,26 @@ export interface SelfAssessPoint {
   mark: number;
   /** 给分点说明（参考答案正文） */
   text: string;
+  /** 所属分组（官方把要点分组时才有意义；缺省 = `g0`） */
+  group?: string;
+}
+
+/** 给分点的**分组**（组内封顶）。 */
+export interface SelfAssessGroup {
+  id: string;
+  /** 这一组最多能拿几分 */
+  cap: number;
 }
 
 export interface SelfAssessItem extends SelfAssessPoint {
-  /** 内部唯一键：给分点编号可能重复（M1 出现两次），所以带上下标 */
+  /** 内部唯一键：给分点编号可能重复（M1 出现两次），所以带下标 */
   key: string;
 }
 
 export interface SelfAssessResult {
-  /** 自评得分（用户勾到的给分点分值之和） */
+  /** 自评得分（勾到的给分点分值之和，按组封顶） */
   awarded: number;
-  /** 可得满分（所有给分点分值之和） */
+  /** 可得满分（所有给分点分值之和，按组封顶） */
   max: number;
   /** 勾到的给分点 */
   hit: SelfAssessItem[];
@@ -63,15 +77,34 @@ export function buildSelfAssessItems(points: readonly SelfAssessPoint[] | null |
     key: `p${i}`,
     code: String(p?.code ?? ''),
     mark: normalizeMark(p?.mark),
-    text: String(p?.text ?? '')
+    text: String(p?.text ?? ''),
+    group: String(p?.group ?? 'g0')
   }));
 }
 
+/** 一组的「原始合计」与「封顶后」各是多少。 */
+function groupTotals(items: SelfAssessItem[], picked: Set<string>, groupId: string, cap: number) {
+  const inGroup = items.filter((it) => (it.group || 'g0') === groupId);
+  const rawMax = inGroup.reduce((s, it) => s + normalizeMark(it.mark), 0);
+  const rawHit = inGroup
+    .filter((it) => picked.has(it.key))
+    .reduce((s, it) => s + normalizeMark(it.mark), 0);
+  return { max: Math.min(cap, rawMax), awarded: Math.min(cap, rawHit) };
+}
+
 /**
- * 按用户勾选的给分点求和。
+ * 按用户勾选的给分点求和（**按组封顶**）。
  * 勾了不存在的键 ⇒ 进 `unknown`（不加分、不静默丢弃）。
+ *
+ * @param groups 官方给的分组（不给 ⇒ 全部算一组，封顶 = 整题满分）
+ * @param cap 整题封顶（不给 ⇒ 不额外封顶）
  */
-export function gradeSelfAssess(items: readonly SelfAssessItem[], ticked: readonly string[] | null | undefined): SelfAssessResult {
+export function gradeSelfAssess(
+  items: readonly SelfAssessItem[],
+  ticked: readonly string[] | null | undefined,
+  groups?: readonly SelfAssessGroup[] | null,
+  cap?: number | null
+): SelfAssessResult {
   const list = Array.isArray(items) ? items : [];
   const picked = Array.isArray(ticked) ? ticked : [];
   const byKey = new Map(list.map((it) => [it.key, it]));
@@ -86,8 +119,24 @@ export function gradeSelfAssess(items: readonly SelfAssessItem[], ticked: readon
     if (item) hit.push(item);
     else unknown.push(key);
   }
-  const awarded = hit.reduce((s, it) => s + normalizeMark(it.mark), 0);
-  const max = list.reduce((s, it) => s + normalizeMark(it.mark), 0);
+
+  const rawMax = list.reduce((s, it) => s + normalizeMark(it.mark), 0);
+  const grpList =
+    Array.isArray(groups) && groups.length ? groups.map((g) => ({ id: String(g.id), cap: Number(g.cap) })) : [{ id: 'g0', cap: rawMax }];
+
+  let awarded = 0;
+  let max = 0;
+  for (const g of grpList) {
+    const t = groupTotals(list, seen, g.id, Number.isFinite(g.cap) ? g.cap : 0);
+    awarded += t.awarded;
+    max += t.max;
+  }
+  if (cap != null && Number.isFinite(Number(cap))) {
+    const c = Number(cap);
+    awarded = Math.min(awarded, c);
+    max = Math.min(max, c);
+  }
+
   const missed = list.filter((it) => !seen.has(it.key));
   return { awarded, max, hit, missed, unknown };
 }
@@ -123,16 +172,35 @@ export interface SelfAssessPlan {
  *
  * 所以：给分点合计与题面标称分值对不上时，**不自评**，并把原因说清楚。
  * 「不给一个假分数」优先于「给一个分数」。
+ *
+ * @param kind `list` 时按**分组封顶**判（要点可以多于分值）；其余按**原始合计**判。
  */
 export function planSelfAssess(
   points: readonly SelfAssessPoint[] | null | undefined,
-  questionMark: number
+  questionMark: number,
+  options?: { groups?: readonly SelfAssessGroup[] | null; kind?: string } | null
 ): SelfAssessPlan {
   const items = buildSelfAssessItems(points);
   const schemeMax = items.reduce((s, it) => s + normalizeMark(it.mark), 0);
   const qm = normalizeMark(questionMark);
+  const kind = String(options?.kind || '');
   if (items.length === 0) {
     return { usable: false, items, schemeMax, questionMark: qm, reason: 'no-scheme' };
+  }
+  if (kind === 'list') {
+    /* 清单型：要点可以多于分值 ⇒ 看**分组封顶后**的可得满分 */
+    const grpList =
+      Array.isArray(options?.groups) && options.groups.length
+        ? options.groups.map((g) => ({ id: String(g.id), cap: Number(g.cap) }))
+        : [{ id: 'g0', cap: schemeMax }];
+    let max = 0;
+    for (const g of grpList) {
+      const inGroup = items.filter((it) => (it.group || 'g0') === g.id);
+      const raw = inGroup.reduce((s, it) => s + normalizeMark(it.mark), 0);
+      max += Math.min(Number.isFinite(g.cap) ? g.cap : 0, raw);
+    }
+    if (max === qm) return { usable: true, items, schemeMax, questionMark: qm, reason: '' };
+    return { usable: false, items, schemeMax, questionMark: qm, reason: 'mark-mismatch' };
   }
   if (schemeMax !== qm) {
     return { usable: false, items, schemeMax, questionMark: qm, reason: 'mark-mismatch' };

@@ -1,0 +1,242 @@
+{
+  "version": 1,
+  "probedAt": "2026-12-14",
+  "timeoutMs": 15000,
+  "note": "外链源站可达性探测证据。每个 host 一条；失败样本保留原始状态码/错误。只有 404 是确定不存在，其余失败均为「不确定」。",
+  "hosts": [
+    {
+      "host": "apcentral.collegeboard.org",
+      "indexUrlCount": 58,
+      "sampleSize": 2,
+      "ok": 0,
+      "failed": 2,
+      "note": "抽样 2 条，0 条可达、2 条失败（fetch failed）",
+      "results": [
+        {
+          "url": "https://apcentral.collegeboard.org/media/pdf/ap23-frq-art-history.pdf",
+          "status": 0,
+          "ok": false,
+          "bytes": 0,
+          "ms": 10067,
+          "error": "fetch failed"
+        },
+        {
+          "url": "https://apcentral.collegeboard.org/media/pdf/ap25-sg-statistics.pdf",
+          "status": 0,
+          "ok": false,
+          "bytes": 0,
+          "ms": 10008,
+          "error": "fetch failed"
+        }
+      ]
+    },
+    {
+      "host": "aqamat.alevelclouds.com",
+      "indexUrlCount": 256,
+      "sampleSize": 2,
+      "ok": 0,
+      "failed": 2,
+      "note": "抽样 2 条，0 条可达、2 条失败（fetch failed）",
+      "results": [
+        {
+          "url": "https://aqamat.alevelclouds.com/18_06_MS_FP1.pdf",
+          "status": 0,
+          "ok": false,
+          "bytes": 0,
+          "ms": 10012,
+          "error": "fetch failed"
+        },
+        {
+          "url": "https://aqamat.alevelclouds.com/26_01_QP_S2.pdf",
+          "status": 0,
+          "ok": false,
+          "bytes": 0,
+          "ms": 10011,
+          "error": "fetch failed"
+        }
+      ]
+    },
+    {
+      "host": "aqaphy.alevelclouds.com",
+      "indexUrlCount": 134,
+      "sampleSize": 2,
+      "ok": 0,
+      "failed": 2,
+      "note": "抽样 2 条，0 条可达、2 条失败（fetch failed）",
+      "results": [
+        {
+          "url": "https://aqaphy.alevelclouds.com/18_01_MS_U1.pdf",
+          "status": 0,
+          "ok": false,
+          "bytes": 0,
+          "ms": 10007,
+          "error": "fetch failed"
+        },
+        {
+          "url": "https://aqaphy.alevelclouds.com/26_01_QP_U5.pdf",
+          "status": 0,
+          "ok": false,
+          "bytes": 0,
+          "ms": 10007,
+          "error": "fetch failed"
+        }
+      ]
+    },
+    {
+      "host": "edemat.alevelclouds.com",
+      "indexUrlCount": 880,
+      "sampleSize": 2,
+      "ok": 0,
+      "failed": 2,
+      "note": "抽样 2 条，0 条可达、2 条失败（fetch failed）",
+      "results": [
+        {
+          "url": "https://edemat.alevelclouds.com/14_01_MS_C12.pdf",
+          "status": 0,
+          "ok": false,
+          "bytes": 0,
+          "ms": 10010,
+          "error": "fetch failed"
+        },
+        {
+          "url": "https://edemat.alevelclouds.com/26_06_QP_S3A.pdf",
+          "status": 0,
+          "ok": false,
+          "bytes": 0,
+          "ms": 10004,
+          "error": "fetch failed"
+        }
+      ]
+    },
+    {
+      "host": "edephy.alevelclouds.com",
+      "indexUrlCount": 424,
+      "sampleSize": 2,
+      "ok": 0,
+      "failed": 2,
+      "note": "抽样 2 条，0 条可达、2 条失败（fetch failed）",
+      "results": [
+        {
+          "url": "https://edephy.alevelclouds.com/14_01_MS_U1.pdf",
+          "status": 0,
+          "ok": false,
+          "bytes": 0,
+          "ms": 10004,
+          "error": "fetch failed"
+        },
+        {
+          "url": "https://edephy.alevelclouds.com/26_06_QP_U6A.pdf",
+          "status": 0,
+          "ok": false,
+          "bytes": 0,
+          "ms": 10004,
+          "error": "fetch failed"
+        }
+      ]
+    },
+    {
+      "host": "gaokao.eol.cn",
+      "indexUrlCount": 349,
+      "sampleSize": 2,
+      "ok": 2,
+      "failed": 0,
+      "note": "抽样 2 条全部可达（HTTP 2xx）",
+      "results": [
+        {
+          "url": "https://gaokao.eol.cn/shiti/dl/202208/t20220819_2242103.shtml",
+          "status": 200,
+          "ok": true,
+          "bytes": 165782,
+          "ms": 8199,
+          "contentType": "text/html"
+        },
+        {
+          "url": "https://gaokao.eol.cn/shiti/zz/202407/t20240711_2623150_8.shtml",
+          "status": 200,
+          "ok": true,
+          "bytes": 168543,
+          "ms": 239,
+          "contentType": "text/html"
+        }
+      ]
+    },
+    {
+      "host": "pastpaperprep.com",
+      "indexUrlCount": 53,
+      "sampleSize": 2,
+      "ok": 2,
+      "failed": 0,
+      "note": "抽样 2 条全部可达（HTTP 2xx）",
+      "results": [
+        {
+          "url": "https://pastpaperprep.com/past-papers/ib-math-aa-hl/2018-may-paper-1-tz1",
+          "status": 200,
+          "ok": true,
+          "bytes": 105013,
+          "ms": 6502,
+          "contentType": "text/html; charset=utf-8"
+        },
+        {
+          "url": "https://pastpaperprep.com/past-papers/ib-physics-hl/2026-may-paper-1b-tz1",
+          "status": 200,
+          "ok": true,
+          "bytes": 90678,
+          "ms": 770,
+          "contentType": "text/html; charset=utf-8"
+        }
+      ]
+    },
+    {
+      "host": "pastpapers.cognitoedu.org",
+      "indexUrlCount": 24,
+      "sampleSize": 2,
+      "ok": 0,
+      "failed": 2,
+      "note": "抽样 2 条，0 条可达、2 条失败（timeout）",
+      "results": [
+        {
+          "url": "https://pastpapers.cognitoedu.org/files/6%20-%20AP/1%20-%20Past%20papers/10%20-%20Statistics/AP-STATISTICS-M18-MS.pdf",
+          "status": 0,
+          "ok": false,
+          "bytes": 0,
+          "ms": 15010,
+          "error": "timeout"
+        },
+        {
+          "url": "https://pastpapers.cognitoedu.org/files/6%20-%20AP/1%20-%20Past%20papers/8%20-%20Calculus%20AB/AP-CALCAB-M22-QP.pdf",
+          "status": 0,
+          "ok": false,
+          "bytes": 0,
+          "ms": 15005,
+          "error": "timeout"
+        }
+      ]
+    },
+    {
+      "host": "pastpapers.papacambridge.com",
+      "indexUrlCount": 7799,
+      "sampleSize": 2,
+      "ok": 2,
+      "failed": 0,
+      "note": "抽样 2 条全部可达（HTTP 2xx）",
+      "results": [
+        {
+          "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0500_m21_ms_12.pdf",
+          "status": 200,
+          "ok": true,
+          "bytes": 266204,
+          "ms": 9417,
+          "contentType": "application/pdf"
+        },
+        {
+          "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9709_w25_qp_63.pdf",
+          "status": 200,
+          "ok": true,
+          "bytes": 110118,
+          "ms": 5777,
+          "contentType": "application/pdf"
+        }
+      ]
+    }
+  ]
+}

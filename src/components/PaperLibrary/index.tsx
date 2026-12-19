@@ -20,6 +20,7 @@ import { brandVars, themeModeClass, useThemeMode, useThemeStore } from '@/store/
 import { PAPER_BOARDS, groupUnits, totalPapers, type SessionRow } from '@/data/papers';
 import { bindingForSubject, bindingForUnit, type PaperExamBinding } from '@/data/paperExamMap';
 import { hasPaperStructure } from '@/services/paperExam';
+import { hasSubjectivePaperUrl, subjectiveKeyFromUrl } from '@/services/paperSubjective';
 import { downloadPaperToDevice } from '@/services/paperCache';
 import { paperAssetFileName, resolvePaperUrl } from '@/services/paperAssets';
 import { resourceFileName, resolveResourceUrl, resourceItemsForSubject, resourceRoleLabelKey } from '@/services/resourceLibrary';
@@ -136,6 +137,21 @@ export default function PaperLibrary({ showHeader = true, onStartMock, onStartPa
   );
 
   /**
+   * 「看题 + 自评」：开放题 / 过程分题**不能自动判分**（官方给的是给分点 / 等级描述，
+   * 不是唯一答案）⇒ 站内这条链路只做两件事：摊开官方评分标准 + 用户自己评
+   * （见 `pages/paperSelfAssess`）。
+   *
+   * 只有真的做过自评链路的卷才给这个入口 —— 不给假按钮。
+   */
+  const openSelfAssess = useCallback((row: SessionRow) => {
+    const key = subjectiveKeyFromUrl(row.qp);
+    if (!key) return;
+    Taro.navigateTo({
+      url: `/pages/paperSelfAssess/index?key=${encodeURIComponent(key)}`
+    }).catch((err) => console.warn('[PaperLibrary] openSelfAssess failed:', err));
+  }, []);
+
+  /**
    * 下载原卷到**用户自己的设备**。
    *
    * 失败必须出声：CAIE 源站不开放跨域读取（实测没有 ACAO 头）⇒ 浏览器里做不到，
@@ -146,14 +162,14 @@ export default function PaperLibrary({ showHeader = true, onStartMock, onStartPa
       if (!row.qp || downloading) return;
       setDownloading(row.qp);
       /* 优先本站托管副本（同源 ⇒ 一定能下成）；没有副本才用源站直链 */
-      const resolved = resolvePaperUrl(row.qp);
+      const resolvedPaper = resolvePaperUrl(row.qp);
       /* 没有站内副本 ⇒ 如实说「站内暂无副本」，**不外跳**（2026-12-10 用户指令：外链取消） */
-      if (!resolved.url) {
+      if (!resolvedPaper.url) {
         setDownloading('');
         Taro.showToast({ title: t('papers.downloadNoCopy'), icon: 'none', duration: 2500 });
         return;
       }
-      const r = await downloadPaperToDevice(resolved.url, paperAssetFileName(row.qp) || undefined);
+      const r = await downloadPaperToDevice(resolvedPaper.url, paperAssetFileName(row.qp) || undefined);
       setDownloading('');
       if (r.ok) {
         Taro.showToast({ title: t('papers.reader.downloaded'), icon: 'none', duration: 2500 });
@@ -202,8 +218,8 @@ export default function PaperLibrary({ showHeader = true, onStartMock, onStartPa
     async (item: { url: string; title: string }) => {
       if (!item.url || resDownloading) return;
       setResDownloading(item.url);
-      const resolved = resolveResourceUrl(item.url);
-      const r = await downloadPaperToDevice(resolved.url, resourceFileName(item.url) || undefined);
+      const resolvedResource = resolveResourceUrl(item.url);
+      const r = await downloadPaperToDevice(resolvedResource.url, resourceFileName(item.url) || undefined);
       setResDownloading('');
       if (r.ok) {
         Taro.showToast({ title: t('resource.downloaded'), icon: 'none', duration: 2500 });
@@ -394,6 +410,17 @@ export default function PaperLibrary({ showHeader = true, onStartMock, onStartPa
                        * 再被告知「这套卷还没有站内题目」；PDF 本来就由旁边的「试卷」按钮直达。 */
                       <Text className={styles.pdfOnlyTag}>{t('papers.pdfOnlyTag')}</Text>
                     )
+                  ) : null}
+                  {/* 2026-12-13：自评链路入口（只在真的做过自评的卷上出现）——
+                      既有按钮的行为一个都没改，这里只多一个入口。 */}
+                  {hasSubjectivePaperUrl(row.qp) ? (
+                    <View
+                      className={styles.actionGhost}
+                      onClick={() => openSelfAssess(row)}
+                      {...pressableProps(`${t('paperSelf.entry')}：${row.code} ${row.y}-${row.m}`)}
+                    >
+                      <Text className={styles.actionGhostText}>{t('paperSelf.entry')}</Text>
+                    </View>
                   ) : null}
                   <View
                     className={classnames(styles.action, !row.qp && styles.actionDisabled)}

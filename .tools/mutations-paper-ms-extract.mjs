@@ -1,0 +1,698 @@
+/**
+ * mutations-paper-ms-extract.mjs —— `verify:paper-ms-extract` 的变异用例。
+ *
+ * 打靶对象：`.tools/lib/ms-line-marks.mjs`（**判定逻辑**的共享纯函数）。
+ *
+ * 改坏它 ⇒ 门禁必须红。
+ *
+ * ## 为什么必须打这些点
+ *
+ * 「站内可答题」这条链路的失败症状极安静：
+ *   · 小问号识别放宽/收紧 ⇒ 同一份卷被切成不一样的题（用户按错的题自评）；
+ *   · 官方总分那一行被当成给分点 ⇒ 小问总分翻倍；
+ *   · 表头找不到却照样产出 ⇒ 抽出的是错的列；
+ *   · 卷级对账失效 ⇒ 分值对不上的卷也进了可答题集合；
+ *   · 计数与明细脱节 ⇒ 报告里的「可答题 N 份」与实际对不上。
+ *
+ * ⚠ 判定逻辑**不许**打在产物 JSON 上：那份文件正被长跑抽取器持续改写
+ *   ⇒ 变异会被写盘覆盖、还原也会被覆盖（RESTORE_MISMATCH）⇒ 判别力静默归零。
+ *   ⇒ 全部打在共享纯函数上。
+ */
+
+const CMD = 'node .tools/verify-paper-ms-extract.mjs';
+
+export default [
+  {
+    label: '小问号只认纯数字（1(a)(i) 这种带后缀的不认）⇒ A1 必须红（题被切成不一样的）',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: 'const PART_NO = /^(\\d{1,2})((?:\\([a-z]+\\))*)$/i;',
+    to: 'const PART_NO = /^(\\d{1,2})$/i;',
+    cmd: CMD
+  },
+  {
+    label: '独占一行的裸数字被丢掉（没给分点）⇒ A2 必须红',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: '    for (const v of bare) {',
+    to: '    for (const v of aWords.length ? bare : []) {',
+    cmd: CMD
+  },
+  {
+    label: '表头找不到也照样往下走 ⇒ A1 必须红（抽出的是错的列）',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: '  if (!hdr) {',
+    to: '  if (false) {',
+    cmd: CMD
+  },
+  {
+    label: '卷级对账失效（永远算通过）⇒ A4 必须红（总分对不上也进可答题集合）',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: '  } else if (sum !== declared) {',
+    to: '  } else if (false) {',
+    cmd: CMD
+  },
+  {
+    label: '产物计数与明细脱节（可答题数直接抄总数）⇒ B4 必须红',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: '    answerable: okOnes.length,',
+    to: '    answerable: list.length,',
+    cmd: CMD
+  },
+  {
+    label: '缺口台账核对恒真（漏登也不报）⇒ B6 必须红',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: '    ok: gapList.length === badOnes.length && missing.length === 0 && extra.length === 0,',
+    to: '    ok: true,',
+    cmd: CMD
+  },
+  {
+    label: '已登记 ms 的收集漏掉一份登记（覆盖率静默少算）⇒ B8 必须红',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: '      if (it && it.role === \'ms\' && it.key) keys.add(it.key);',
+    to: '      if (it && it.role === \'ms\' && it.key && it.key.endsWith(\'_11\')) keys.add(it.key);',
+    cmd: CMD
+  },
+  {
+    label: '小问号退回单字母（3(ii) 不再被当成新小问）⇒ A9 必须红（2018 数学卷整卷被误判不可答）',
+    file: '.tools/lib/ms-mark-points.mjs',
+    from: 'const PART_NO = /^(\\d{1,2})((?:\\([a-z]+\\))*)$/;',
+    to: 'const PART_NO = /^(\\d{1,2})(\\([a-z]\\))?$/;',
+    cmd: CMD
+  },
+  {
+    label: '每行分值版式的小问号退回单字母（2(ii)/2(iii) 不认）⇒ A10 必须红',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: 'const PART_NO = /^(\\d{1,2})((?:\\([a-z]+\\))*)$/i;',
+    to: 'const PART_NO = /^(\\d{1,2})((?:\\([a-z]\\)){0,2})$/i;',
+    cmd: CMD
+  },
+  {
+    label: '连写给分码不再拆分（M1A1 整词丢掉）⇒ A11 必须红（给分点合计对不上官方小问总分）',
+    file: '.tools/lib/ms-mark-points.mjs',
+    from: '  if (!atoms.length || covered !== t.length) return [];\n  return atoms;',
+    to: '  if (!atoms.length || covered !== t.length) return [];\n  return [];',
+    cmd: CMD
+  },
+  {
+    label: 'ft 退回大小写敏感（A1A1ft 整词丢掉）⇒ A11 必须红',
+    file: '.tools/lib/ms-mark-points.mjs',
+    from: "const FT_SUFFIX = '([Ff](?:[Tt])?)?';",
+    to: "const FT_SUFFIX = '([FT][Tt])?';",
+    cmd: CMD
+  },
+  {
+    label: '单个小写 f 后缀不认（A1f 整词丢掉）⇒ A20/A21 必须红（每份卷恰好少 1 分）',
+    file: '.tools/lib/ms-mark-points.mjs',
+    from: "const FT_SUFFIX = '([Ff](?:[Tt])?)?';",
+    to: "const FT_SUFFIX = '([Ff][Tt])?';",
+    cmd: CMD
+  },
+  {
+    label: '连写路径不拆多原子（A1fM1 只认第一个码）⇒ A21 必须红',
+    file: '.tools/lib/ms-mark-points.mjs',
+    from: '    covered = m.index + m[0].length;',
+    to: '    covered = t.length;',
+    cmd: CMD
+  },
+  {
+    label: '「Alternative」标题改回按整行判（Guidance 列的注释也把主解法的分吞掉）⇒ A12 必须红',
+    file: '.tools/lib/ms-mark-points.mjs',
+    from: '    if (isAlternativeHeading(answerText, codes.length > 0)) {',
+    to: '    if (isAlternativeHeading(text, codes.length > 0)) {',
+    cmd: CMD
+  },
+  {
+    label: '「Alternative」标题不再生效（分支码被算进总分）⇒ A13/A41 必须红',
+    file: '.tools/lib/ms-mark-points.mjs',
+    from: '    if (isAlternativeHeading(answerText, codes.length > 0)) {',
+    to: '    if (false) {',
+    cmd: CMD
+  },
+  {
+    label: '分支标题只认 `alternative method`（漏掉 scheme / 无修饰两种官方写法）⇒ A39/A41 必须红',
+    file: '.tools/lib/ms-mark-points.mjs',
+    from: '  if (!/^alternative\\b/i.test(t)) return false;',
+    to: '  if (!/^alternative\\s+method\\b/i.test(t)) return false;',
+    cmd: CMD
+  },
+  {
+    label: '分支标题不再要求「指明是给哪道题的」（`for question N`）⇒ A40 必须红（散文被误判成标题）',
+    file: '.tools/lib/ms-mark-points.mjs',
+    from: '  return /\\bfor\\s+question\\s*\\d/i.test(t);',
+    to: '  return true;',
+    cmd: CMD
+  },
+  {
+    label: '分支标题不再要求「这一行自己没有给分码」⇒ A40 必须红（主解法的分被吞掉）',
+    file: '.tools/lib/ms-mark-points.mjs',
+    from: '  if (rowHasCodes) return false;',
+    to: '  if (false) return false;',
+    cmd: CMD
+  },
+  {
+    label: '可选解法（EITHER/OR 分支）不再判对得上 ⇒ A14/A15 必须红',
+    file: '.tools/lib/ms-mark-points.mjs',
+    from: '      alternatives: !match && alternativesMatchTotal(p.points, p.totalMark)',
+    to: '      alternatives: false',
+    cmd: CMD
+  },
+  {
+    label: '行尾 OR 不再切分支 ⇒ A15 必须红',
+    file: '.tools/lib/ms-mark-points.mjs',
+    from: '    else if (/\\bOR\\s*$/i.test(a) && i + 1 < list.length) starts.add(i + 1);',
+    to: '    else if (false) starts.add(i + 1);',
+    cmd: CMD
+  },
+  {
+    label: 'Method N 不再切分支 ⇒ A17 必须红',
+    file: '.tools/lib/ms-mark-points.mjs',
+    from: '    else if (/\\bMethod\\s+[2-9]\\b/i.test(a) && i + 1 < list.length) starts.add(i + 1);',
+    to: '    else if (false) starts.add(i + 1);',
+    cmd: CMD
+  },
+  {
+    label: '独立一行的 Method N 不再打分支起点标记 ⇒ A18 必须红',
+    file: '.tools/lib/ms-mark-points.mjs',
+    from: '      if (/\\bMethod\\s+[2-9]\\b/i.test(text)) pendingBranch = true;',
+    to: '      if (false) pendingBranch = true;',
+    cmd: CMD
+  },
+  {
+    label: 'branchStart 标记不再被分支切分识别 ⇒ A19 必须红',
+    file: '.tools/lib/ms-mark-points.mjs',
+    from: '    if (list[i].branchStart === true) {',
+    to: '    if (false) {',
+    cmd: CMD
+  },
+  {
+    label: '多根定位只看第一个根（官方原件在第二个根 ⇒ 被误报 not-on-disk）⇒ A23 必须红',
+    file: '.tools/lib/ms-file-roots.mjs',
+    from: '  for (const root of list) {',
+    to: '  for (const root of list.slice(0, 1)) {',
+    cmd: CMD
+  },
+  {
+    label: '多根定位永远返回 null（在盘上的文件全被当成缺失）⇒ A22 必须红',
+    file: '.tools/lib/ms-file-roots.mjs',
+    from: '    if (exists(abs)) return abs;',
+    to: '    if (false && exists(abs)) return abs;',
+    cmd: CMD
+  },
+  {
+    label: '递降给分码（B2, 1, 0）不再拼接（官方拆成三个词 ⇒ 整行被丢）⇒ A25/A26 必须红',
+    file: '.tools/lib/ms-mark-points.mjs',
+    from: '      const m = GRADUATED.exec(joined);',
+    to: '      const m = null;',
+    cmd: CMD
+  },
+  {
+    label: '递降给分码取最小值（0）而不是最高分 ⇒ A25/A26 必须红（给分点合计对不上官方总分）',
+    file: '.tools/lib/ms-mark-points.mjs',
+    from: '          mark: Number(m[2]),\n          raw: joined,',
+    to: '          mark: Number(m[4]),\n          raw: joined,',
+    cmd: CMD
+  },
+  {
+    label: '`Total: N` 行不再识别（当成给分点 ⇒ 各小问之和翻倍）⇒ A28/A29/A30 必须红',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: '    if (totalWithNumber || totalBare) {',
+    to: '    if (false) {',
+    cmd: CMD
+  },
+  {
+    label: '大题级对账恒真（给分点对不上官方总分也放行）⇒ A30 必须红',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: "  return { ok: problems.length === 0, problems, sum: sumTotals, sumTotals, declared, granularity };",
+    to: "  return { ok: true, problems, sum: sumTotals, sumTotals, declared, granularity };",
+    cmd: CMD
+  },
+  {
+    label: 'Marks 列左缘余量：只认 12（丢掉 6 这一档候选）⇒ A78 必须红（答案列里的数字被当成给分点 ⇒ 整族错账）',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: '  const legacyGap = Number(opts.marksLeftGap) || 6;',
+    to: '  const legacyGap = Number(opts.marksLeftGap) || 12;',
+    cmd: CMD
+  },
+  {
+    label: 'Marks 列左缘余量：固定 6（丢掉 12 这一档候选）⇒ A78 必须红（分值词落在 6~12 之间的卷一个分值都读不到）',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: '  const legacyGap = Number(opts.marksLeftGap) || 6;',
+    to: '  const legacyGap = 6;',
+    cmd: CMD
+  },
+  {
+    label: '候选择优改成取**最后一个**通过对账的候选 ⇒ A42 必须红',
+    file: '.tools/lib/ms-extract-select.mjs',
+    from: '  const okOne = list.find((c) => c.ok === true);',
+    to: '  const okOne = list.filter((c) => c.ok === true).pop();',
+    cmd: CMD
+  },
+  {
+    label: '候选择优改成取**最不接近**官方总分的那份 ⇒ A43/A44 必须红',
+    file: '.tools/lib/ms-extract-select.mjs',
+    from: '    if (g < bestGap) {',
+    to: '    if (g > bestGap) {',
+    cmd: CMD
+  },
+  {
+    label: '候选择优并列时取小问数**少**的 ⇒ A44 必须红',
+    file: '.tools/lib/ms-extract-select.mjs',
+    from: '      if (Number(c.parts || 0) > Number(best.parts || 0)) best = c;',
+    to: '      if (Number(c.parts || 0) < Number(best.parts || 0)) best = c;',
+    cmd: CMD
+  },
+  {
+    label: '失败原因不再认候选自带的 reason ⇒ A45 必须红',
+    file: '.tools/lib/ms-extract-select.mjs',
+    from: '  if (c.reason) return c.reason;',
+    to: '  if (false) return c.reason;',
+    cmd: CMD
+  },
+  {
+    label: '缺失的合计不再先判空（Number(null)=0 被当成「读到 0 分」）⇒ A45 必须红',
+    file: '.tools/lib/ms-extract-select.mjs',
+    from: "    if (c.sum === null || c.sum === undefined || c.sum === '') return Number.POSITIVE_INFINITY;",
+    to: '    /* 空值不再特殊处理 */',
+    cmd: CMD
+  },
+  {
+    label: '`Total:` 粒度恒判大题级（数学卷整族丢分）⇒ A48/A49 必须红',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: "    if (n > 1) return 'part';",
+    to: "    if (false) return 'part';",
+    cmd: CMD
+  },
+  {
+    label: '`Total:` 粒度恒判小问级（实操卷整族翻倍）⇒ A48/A50 必须红',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: "  return 'question';",
+    to: "  return 'part';",
+    cmd: CMD
+  },
+  {
+    label: '小问级 `Total:` 不再当成该小问的给分点 ⇒ A49 必须红',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: "  if (granularity === 'part') {\n    const byPart = new Map();",
+    to: "  if (false) {\n    const byPart = new Map();",
+    cmd: CMD
+  },
+  {
+    label: '对账不再按小问级粒度（只按大题级对账）⇒ A49 必须红',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: "  if (granularity === 'part') {\n    /* 小问级",
+    to: "  if (false) {\n    /* 小问级",
+    cmd: CMD
+  },
+  {
+    label: '空壳小问不再可丢弃（水印行碎片切出的空壳 ⇒ 整卷判负）⇒ A52 必须红',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: '  if (dropShellParts) {',
+    to: '  if (false) {',
+    cmd: CMD
+  },
+  {
+    label: '老版式卷级对账恒真（给分点对不上封面总分也放行）⇒ A34 必须红',
+    file: '.tools/lib/ms-old-style.mjs',
+    from: '  return { ok: problems.length === 0, problems, sum, declared };',
+    to: '  return { ok: true, problems, sum, declared };',
+    cmd: CMD
+  },
+  {
+    label: '兄弟小问段不再替换（(b) 被接在 (a) 后面 ⇒ 1(a)(b)(i)）⇒ A36 必须红',
+    file: '.tools/lib/ms-old-style.mjs',
+    from: '      st = { num: st ? st.num : null, letter: seg, roman: st ? st.roman : null };',
+    to: '      st = { num: st ? st.num : null, letter: st ? st.letter : null, roman: st ? st.roman : null };',
+    cmd: CMD
+  },
+  {
+    label: '带 Guidance 列的现代四列表也被当成老版式 ⇒ A38 必须红',
+    file: '.tools/lib/ms-old-style.mjs',
+    from: "    const hasGuidance = ws.some((w) => /^guidance$/i.test(String(w.text || '').trim()));",
+    to: '    const hasGuidance = false;',
+    cmd: CMD
+  },
+  {
+    label: '无列头时 Marks 列右缘收紧（给分码被切在边界外）⇒ A35 必须红',
+    file: '.tools/lib/ms-old-style.mjs',
+    from: '    marksRight: mx + 34,',
+    to: '    marksRight: mx + 6,',
+    cmd: CMD
+  },
+  {
+    label: '答案键表只认第一组列（并排两列只读一半 ⇒ 题数少一半）⇒ A53 必须红',
+    file: '.tools/lib/ms-mcq-key.mjs',
+    from: '    if (best !== null) columns.push({ questionX: qx, keyX: best });',
+    to: '    if (best !== null && columns.length === 0) columns.push({ questionX: qx, keyX: best });',
+    cmd: CMD
+  },
+  {
+    label: '答案键表的答案字母不归一（大写变小写）⇒ A54 必须红',
+    file: '.tools/lib/ms-mcq-key.mjs',
+    from: "      const letter = String(keyWord.text || '').trim().toUpperCase();",
+    to: "      const letter = String(keyWord.text || '').trim().toLowerCase();",
+    cmd: CMD
+  },
+  {
+    label: '答案键表不再核对题数与封面总分 ⇒ A55 必须红（没对账也放行）',
+    file: '.tools/lib/ms-mcq-key.mjs',
+    from: '  } else if (count !== declared) {',
+    to: '  } else if (false) {',
+    cmd: CMD
+  },
+  {
+    label: '答案键表缺题号不再报出 ⇒ A56 必须红（表没读全也静默通过）',
+    file: '.tools/lib/ms-mcq-key.mjs',
+    from: '    if (!seen.has(i)) {',
+    to: '    if (false) {',
+    cmd: CMD
+  },
+  {
+    label: '「key」表头放宽成「key 或 answer」⇒ A57 必须红（现代四列表被误当成答案键表）',
+    file: '.tools/lib/ms-mcq-key.mjs',
+    from: 'const H_KEY = /^key$/i;',
+    to: 'const H_KEY = /^(key|answer)$/i;',
+    cmd: CMD
+  },
+  {
+    label: '明细：说明文字不再截断 ⇒ A60 必须红（悄悄截断，用户看不出来）',
+    file: '.tools/lib/ms-points-detail.mjs',
+    from: '  if (raw.length <= MAX_POINT_TEXT) return raw;',
+    to: '  return raw;',
+    cmd: CMD
+  },
+  {
+    label: '明细：多套解法不再只留对得上的一套 ⇒ A61 必须红（直加 ⇒ 分值翻倍）',
+    file: '.tools/lib/ms-points-detail.mjs',
+    from: '  const hit = branches.find((b) => sum(b) === total);\n  return hit || list;',
+    to: '  return list;',
+    cmd: CMD
+  },
+  {
+    label: '明细：每小问的官方总分被写成 0 ⇒ A58 必须红（自评上限归零）',
+    file: '.tools/lib/ms-points-detail.mjs',
+    from: '      totalMark: Number.isFinite(totalMark) ? totalMark : 0,',
+    to: '      totalMark: 0,',
+    cmd: CMD
+  },
+  {
+    label: '明细：给分点说明被丢掉 ⇒ A59 必须红（用户看不到官方答案要点）',
+    file: '.tools/lib/ms-points-detail.mjs',
+    from: '          text: pointTextOf(x)',
+    to: "          text: ''",
+    cmd: CMD
+  },
+  {
+    label: '明细：说明文字不再合并「官方答案要点 + 官方指导」⇒ A59 必须红（指导语丢失）',
+    file: '.tools/lib/ms-points-detail.mjs',
+    from: "      : [point.answer, point.guidance]\n          .filter((s) => typeof s === 'string' && s.trim())\n          .join(' ')\n          .trim();",
+    to: "      : '';",
+    cmd: CMD
+  },
+  {
+    label: '连写小问号不再拆开（1(a) / 1(b)(i) 认不出）⇒ A63 必须红（同族 467 份落「认不出所属小问」）',
+    file: '.tools/lib/ms-old-style.mjs',
+    from: '  if (i === 0 && list.length) {',
+    to: '  if (false) {',
+    cmd: CMD
+  },
+  {
+    label: '行内方括号版式：小问号不再做顺序约束（`1 mark …` / 裸数字被当成新小问）⇒ A64 必须红',
+    file: '.tools/lib/ms-bracket-inline.mjs',
+    from: '  if (a === b) return /\\(/.test(merged);\n  return a === b + 1;',
+    to: '  return true;',
+    cmd: CMD
+  },
+  {
+    label: '行内方括号版式：顶号读不出（顺序约束永远拒接 ⇒ 整族只留第一个小问）⇒ A64 必须红',
+    file: '.tools/lib/ms-bracket-inline.mjs',
+    from: "  const m = /^(\\d{1,2})/.exec(String(no || ''));\n  return m ? Number(m[1]) : null;",
+    to: '  return null;',
+    cmd: CMD
+  },
+  {
+    label: 'line-marks 的 codesAsMarks 变体失效（给分码永远不算分值）⇒ A65 必须红（0580 混列 230 份丢）',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: '    const codeNums = opts.codesAsMarks',
+    to: '    const codeNums = false',
+    cmd: CMD
+  },
+  {
+    /* ── 2026-12-19：共享表头层（ms-header.mjs）── */
+    label: '表头：`Mark scheme` 不再当答案列（第一个 `Mark` 被当成 Marks 列 ⇒ 列边界错）⇒ A66 必须红',
+    file: '.tools/lib/ms-header.mjs',
+    from: "  { text: 'mark scheme', re: /^mark\\s+scheme$/i, role: 'answer' },",
+    to: "  { text: 'mark scheme', re: /^mark\\s+scheme$/i, role: 'marks' },",
+    cmd: CMD
+  },
+  {
+    label: '表头指纹：不再要求「整行都是列标签」（说明段落被当成表头候选 ⇒ 列边界全错）⇒ A67 必须红',
+    file: '.tools/lib/ms-header.mjs',
+    from: '  if (!f.allLabels) return null;\n  if (!f.question || !f.marks) return null;',
+    to: '  if (!f.question || !f.marks) return null;',
+    cmd: CMD
+  },
+  {
+    label: '表头：不再要求「Marks 列必须有」⇒ A68 必须红（列头缺 Marks 也被当表头 ⇒ 切列全错）',
+    file: '.tools/lib/ms-header.mjs',
+    from: '  if (!f.question || !f.marks) return false;\n  return !!(f.answer || f.guidance);',
+    to: '  if (!f.question) return false;\n  return !!(f.answer || f.guidance);',
+    cmd: CMD
+  },
+  {
+    label: '候选计划：Marks 左缘候选只留 6（丢掉 12）⇒ A76 必须红（候选被悄悄删掉 ⇒ 9709_s17 族整族判负）',
+    file: '.tools/lib/ms-header-plan.mjs',
+    from: 'export const MARKS_LEFT_GAPS = [6, 12];',
+    to: 'export const MARKS_LEFT_GAPS = [6];',
+    cmd: CMD
+  },
+  {
+    label: '候选计划：legacy 的 mark-points 被换成 shared ⇒ A76 必须红（判据被替换 ⇒ 19 份回归复发）',
+    file: '.tools/lib/ms-header-plan.mjs',
+    from: "  push({ parser: 'mark-points', headerMode: 'legacy', variant: '' });",
+    to: "  push({ parser: 'mark-points', headerMode: 'shared', variant: 'shared-header' });",
+    cmd: CMD
+  },
+  {
+    label: '候选计划：共享表头层候选被删掉 ⇒ A76 必须红（0610/0620 的新表头卷又读不出来了）',
+    file: '.tools/lib/ms-header-plan.mjs',
+    from: "  push({ parser: 'mark-points', headerMode: 'shared', variant: 'shared-header' });",
+    to: "  /* 共享表头层候选被删掉了 */",
+    cmd: CMD
+  },
+  {
+    label: '候选收集：短路失效（第一个 ok 之后仍继续试 shared）⇒ A77 必须红（legacy 优先被打破）',
+    file: '.tools/lib/ms-candidates.mjs',
+    from: '    if (candidate.ok) break;',
+    to: '    if (false) break;',
+    cmd: CMD
+  },
+  {
+    label: 'legacy 表头口径：mark-points 的 Marks 右缘余量改成 12 ⇒ A70 必须红（列边界与旧实现不一致 ⇒ 回归）',
+    file: '.tools/lib/ms-mark-points.mjs',
+    from: '  marksRightGap: 6,',
+    to: '  marksRightGap: 12,',
+    cmd: CMD
+  },
+  {
+    label: 'legacy 表头口径：old-style 不再认 `Mark`（单数）⇒ A70 必须红（老卷的列头变体读不出来）',
+    file: '.tools/lib/ms-old-style.mjs',
+    from: '  marksRe: /^marks?$/i,',
+    to: '  marksRe: /^marks$/i,',
+    cmd: CMD
+  },
+  {
+    label: 'legacy 表头口径：答案列左缘从 q.x1+4 改成 q.x1+2 ⇒ A70 必须红（切列偏移与旧实现不一致）',
+    file: '.tools/lib/ms-header.mjs',
+    from: '      answerLeft: q.x1 + answerLeftOffset,',
+    to: '      answerLeft: q.x1 + 2,',
+    cmd: CMD
+  },
+  {
+    label: 'mark-points：headerMode 分派失效（永远走 shared）⇒ A73 必须红（legacy 优先被打破）',
+    file: '.tools/lib/ms-mark-points.mjs',
+    from: "  const headerMode = opts.headerMode === 'shared' ? 'shared' : 'legacy';",
+    to: "  const headerMode = 'shared';",
+    cmd: CMD
+  },
+  {
+    label: 'line-marks：headerMode 分派失效（永远走 shared）⇒ A72 必须红（legacy 优先被打破）',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: "  const headerMode = opts.headerMode === 'shared' ? 'shared' : 'legacy';",
+    to: "  const headerMode = 'shared';",
+    cmd: CMD
+  },
+  {
+    label: 'old-style：headerMode 分派失效（永远走 shared）⇒ A74 必须红（legacy 优先被打破）',
+    file: '.tools/lib/ms-old-style.mjs',
+    from: "  const headerMode = opts.headerMode === 'shared' ? 'shared' : 'legacy';",
+    to: "  const headerMode = 'shared';",
+    cmd: CMD
+  },
+  {
+    label: '表头：多个候选时改成取**最靠前**的（不再按重复次数择优）⇒ A69 必须红',
+    file: '.tools/lib/ms-header.mjs',
+    from: '    if (!bestList || list.length > bestList.length) bestList = list;',
+    to: '    if (!bestList) bestList = list;',
+    cmd: CMD
+  },
+  {
+    label: '官方总分行：`Total:` 的数字被当成给分点（不再单独记账）⇒ A79 必须红（小问 Σ 翻倍 ⇒ 对不上封面）',
+    file: '.tools/lib/ms-official-totals.mjs',
+    from: '      continue;\n    }\n\n    /* ② 当前小问 */',
+    to: '    }\n\n    /* ② 当前小问 */',
+    cmd: CMD
+  },
+  {
+    label: '官方总分行：`Total:` 只认「标签后**紧邻**的数字」放宽成「任意含数字的词」⇒ A83 必须红（`Total internal reflection…` 被误当成官方总分）',
+    file: '.tools/lib/ms-official-totals.mjs',
+    from: '  if (labelIndex + 1 >= list.length) return null;\n  const n = numberInWord(list[labelIndex + 1].text);\n  if (n === null || n <= 0) return null;\n  return { total: n, labelIndex };',
+    to: '  for (let i = labelIndex + 1; i < list.length; i += 1) {\n    const n = numberInWord(list[i].text);\n    if (n !== null && n > 0) return { total: n, labelIndex };\n  }\n  return null;',
+    cmd: CMD
+  },
+  {
+    label: '官方总分行：卷级对账失效（永远算通过）⇒ A81 必须红（总分对不上也进可答题集合）',
+    file: '.tools/lib/ms-official-totals.mjs',
+    from: '  if (Number.isFinite(declared) && declared > 0 && sumPoints !== declared) {',
+    to: '  if (false) {',
+    cmd: CMD
+  },
+  {
+    label: '官方总分行：大题级交叉核对失效（不再比对小问合计与官方 Total）⇒ A86 必须红',
+    file: '.tools/lib/ms-official-totals.mjs',
+    from: '    if (got > 0 && got !== Number(off)) {',
+    to: '    if (false) {',
+    cmd: CMD
+  },
+  {
+    label: '候选计划：official-totals 候选被**重复登记**（同一判据在计划里跑两遍）⇒ A82 必须红（候选计划结构被污染）',
+    file: '.tools/lib/ms-header-plan.mjs',
+    from: "  for (const source of ['column', 'bracket']) {",
+    to: "  push({ parser: 'official-totals', headerMode: 'legacy', variant: 'official-totals,column', partMarkSource: 'column' });\n  for (const source of ['column', 'bracket']) {",
+    cmd: CMD
+  },
+  {
+    label: '官方总分行：小问总分的两个载体被合并成一个（bracket 载体消失）⇒ A84 必须红',
+    file: '.tools/lib/ms-header-plan.mjs',
+    from: "  for (const source of ['column', 'bracket']) {",
+    to: "  for (const source of ['column']) {",
+    cmd: CMD
+  },
+  {
+    label: '候选计划：判据 X 那一代的**代际标记被降级**（混进 legacy 那一代）⇒ A75/A95 必须红（代际顺序被破坏 ⇒ 可能抢在旧判据前面）',
+    file: '.tools/lib/ms-header-plan.mjs',
+    from: '  stage = STAGES[3];',
+    to: '  stage = STAGES[0];',
+    cmd: CMD
+  },
+  {
+    label: '判据 X：Marks 列的「裸数字 + 紧跟 mark/marks」判据失效（不再排除档位分值）⇒ A87/A93 必须红',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: "  const t = String(next.text || '').trim().toLowerCase();\n  return t === 'mark' || t === 'marks';",
+    to: '  return false;',
+    cmd: CMD
+  },
+  {
+    label: '判据 X：噪声规则精确化失效（精确版退回宽松版）⇒ A88 必须红（正文里提到 published 的行被整行丢掉）',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: "  return NOISE.map((re) => (re.source === 'PUBLISHED' ? /^PUBLISHED$/i : re));",
+    to: '  return NOISE;',
+    cmd: CMD
+  },
+  {
+    label: '判据 X：噪声精确化**没接进抽取器**（抽取时永远用宽松规则）⇒ A96 必须红',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: '  const noise = noiseRules(opts.noisePublishedExact === true);',
+    to: '  const noise = noiseRules(false);',
+    cmd: CMD
+  },
+  {
+    label: '判据 X：`excludeMarkWord` 开关失效（档位分值又被当成给分点）⇒ A93 必须红',
+    file: '.tools/lib/ms-line-marks.mjs',
+    from: '    const mWords = opts.excludeMarkWord\n      ? mWordsAll.filter((w) => !isBandMarkToken(ws, ws.indexOf(w)))\n      : mWordsAll;',
+    to: '    const mWords = mWordsAll;',
+    cmd: CMD
+  },
+  {
+    label: '判据 X：等级档表**跨页断开不再合并**（同一张表被当成两张）⇒ A89 必须红',
+    file: '.tools/lib/ms-level-bands.mjs',
+    from: '    if (prev && `${prev.title}|${prev.tableName}` === key) {',
+    to: '    if (false) {',
+    cmd: CMD
+  },
+  {
+    label: '判据 X：等级档卷的**卷级对账失效**（Σ 对不上封面也放行）⇒ A90 必须红',
+    file: '.tools/lib/ms-level-bands.mjs',
+    from: '  if (sum !== declaredTotal) {',
+    to: '  if (false) {',
+    cmd: CMD
+  },
+  {
+    label: '判据 X：块标题里的**题号抽不出来**（单元标签退化成「档N」）⇒ A91 必须红',
+    file: '.tools/lib/ms-level-bands.mjs',
+    from: '  const re = /Question\\s*\\(?([0-9]+(?:\\([a-z]+\\))*)\\)?/gi;',
+    to: '  const re = /(?!)/g;',
+    cmd: CMD
+  },
+  {
+    label: '判据 X：等级档候选**永远判负**（官方总分对上了也不放行）⇒ A94 必须红',
+    file: '.tools/lib/ms-candidates.mjs',
+    from: "        mode: 'level-bands',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: chk.ok,",
+    to: "        mode: 'level-bands',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: false,",
+    cmd: CMD
+  },
+  {
+    label: '判据 Y：Part 明写满分的标题正则失效（读不到 `maximum N marks`）⇒ A97/A98 必须红',
+    file: '.tools/lib/ms-part-titles.mjs',
+    from: "export const PART_TITLE_RE = /^Part\\s*\\(([a-z])\\)\\s*[–—-]?\\s*.*?\\(maximum\\s+(\\d{1,3})\\s*marks?\\)/i;",
+    to: "export const PART_TITLE_RE = /^Part\\s*\\(([a-z])\\)\\s*[–—-]?\\s*.*?\\(max\\s+(\\d{1,3})\\s*marks?\\)/i;",
+    cmd: CMD
+  },
+  {
+    label: '判据 Y：每题满分改成「只取最后一个 Part」（不再求和）⇒ A97 必须红',
+    file: '.tools/lib/ms-part-titles.mjs',
+    from: "  const perQuestion = parts.reduce((a, p) => a + p.max, 0);",
+    to: "  const perQuestion = parts.length ? parts[parts.length - 1].max : 0;",
+    cmd: CMD
+  },
+  {
+    label: '判据 Y：卷级对账失效（每题满分 × 题数 ≠ 封面总分也放行）⇒ A99 必须红',
+    file: '.tools/lib/ms-part-titles.mjs',
+    from: "  if (sum !== declared) {",
+    to: "  if (false) {",
+    cmd: CMD
+  },
+  {
+    label: '判据 Y：明写题数与官方每题分值矛盾的检查失效（只挑一个信）⇒ A101 必须红',
+    file: '.tools/lib/ms-part-titles.mjs',
+    from: "    const bad = eachOuts.filter((v) => answerCount * v !== declared);",
+    to: "    const bad = [];",
+    cmd: CMD
+  },
+  {
+    label: '判据 Y：官方「每题分值」只取第一句（后面的矛盾句被忽略）⇒ A101 必须红',
+    file: '.tools/lib/ms-part-titles.mjs',
+    from: "      if (Number.isFinite(n) && n > 0 && !eachOuts.includes(n)) eachOuts.push(n);",
+    to: "      if (Number.isFinite(n) && n > 0 && eachOuts.length === 0) eachOuts.push(n);",
+    cmd: CMD
+  },
+  {
+    label: '判据 Y：候选 `part-titles` 永远判负（对上了也不放行）⇒ A103 必须红',
+    file: '.tools/lib/ms-candidates.mjs',
+    from: "        mode: 'part-titles',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: chk.ok,",
+    to: "        mode: 'part-titles',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: false,",
+    cmd: CMD
+  },
+  {
+    label: '判据 Y：自评单元满分写成 0（官方 Part 满分没落进产物）⇒ A103 必须红',
+    file: '.tools/lib/ms-candidates.mjs',
+    from: "      units.push({ no: String(i + 1), totalMark: pt.perQuestion, points: [] });",
+    to: "      units.push({ no: String(i + 1), totalMark: 0, points: [] });",
+    cmd: CMD
+  },
+  {
+    label: '候选计划：判据 Y 那一代的**代际标记被降级**（混进 legacy 那一代）⇒ A104 必须红',
+    file: '.tools/lib/ms-header-plan.mjs',
+    from: '  stage = STAGES[4];',
+    to: '  stage = STAGES[0];',
+    cmd: CMD
+  },
+];

@@ -1,0 +1,3412 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-16T04:38:50.134Z",
+  "note": "多体系卷的评分标准给分点与题面结构（本文件由 .tools/parse-paper-mark-schemes.mjs 生成，勿手改）。判定逻辑在 src/utils/paperMarkSchemeFormat.ts（共享纯函数），门禁与产品侧共用。",
+  "counts": {
+    "papers": 4,
+    "questions": 29,
+    "points": 263,
+    "degraded": 0,
+    "byFormat": {
+      "ap": 2,
+      "aqa": 1,
+      "edexcel": 1
+    },
+    "gaps": 30
+  },
+  "papers": [
+    {
+      "key": "2de34e20c70e4b5f9d103d8edc5efc52235ce999",
+      "paperKey": "ap_math-cs_AB_2505",
+      "board": "ap",
+      "subjectId": "math-cs",
+      "unit": "AB",
+      "year": 2025,
+      "month": 5,
+      "qpUrl": "https://apcentral.collegeboard.org/media/pdf/ap25-frq-calculus-ab.pdf",
+      "msUrl": "https://apcentral.collegeboard.org/media/pdf/ap25-sg-calculus-ab.pdf",
+      "qpSourceUrl": "https://apcentral.collegeboard.org/media/pdf/ap25-frq-calculus-ab.pdf",
+      "msSourceUrl": "https://apcentral.collegeboard.org/media/pdf/ap25-sg-calculus-ab.pdf",
+      "format": "ap",
+      "degraded": false,
+      "detection": {
+        "format": "ap",
+        "reason": "ap 命中 54 条证据（{\"edexcel\":0,\"aqa\":0,\"ap\":54}）",
+        "evidence": {
+          "edexcel": 0,
+          "aqa": 0,
+          "ap": 54
+        }
+      },
+      "totalMarks": 54,
+      "qpTotalMark": 0,
+      "questionCount": 6,
+      "pointCount": 54,
+      "blockCount": 25,
+      "questions": [
+        {
+          "no": "1",
+          "totalMark": 9,
+          "declaredTotal": 9,
+          "points": [
+            {
+              "code": "P1",
+              "mark": 1,
+              "text": "P1 is earned for the correct integral, with or without the differential, along with evidence of division"
+            },
+            {
+              "code": "P2",
+              "mark": 1,
+              "text": "P2 is earned for the correct answer, with or without supporting work. A reported answer should be"
+            },
+            {
+              "code": "P3",
+              "mark": 1,
+              "text": "P3 may be earned by presenting the expression or value for the average rate of change. Note that"
+            },
+            {
+              "code": "P4",
+              "mark": 1,
+              "text": "P4 is earned for the correct answer supported by the appropriate equation. A reported answer should"
+            },
+            {
+              "code": "P5",
+              "mark": 1,
+              "text": "P5 can be earned for either lim C′(t) or lim C(t)."
+            },
+            {
+              "code": "P6",
+              "mark": 1,
+              "text": "A response that includes lim C(t) is not eligible to earn P6."
+            },
+            {
+              "code": "P7",
+              "mark": 1,
+              "text": "P7 is earned for considering A′(t) = 0, C′(t) − 0.1⋅lnt = 0, or C′(t) = 0.1⋅lnt. P7 is not earned"
+            },
+            {
+              "code": "P8",
+              "mark": 1,
+              "text": "To earn P8 using a candidates test, a response must make a global argument by correctly evaluating"
+            },
+            {
+              "code": "P9",
+              "mark": 1,
+              "text": "with"
+            }
+          ],
+          "diagnostics": []
+        },
+        {
+          "no": "2",
+          "totalMark": 9,
+          "declaredTotal": 9,
+          "points": [
+            {
+              "code": "P1",
+              "mark": 1,
+              "text": "P1 is earned for a response that presents an integrand of g(x) − f(x), g(x) − f(x) , f(x) − g(x),"
+            },
+            {
+              "code": "P2",
+              "mark": 1,
+              "text": "P2 is earned for the correct answer, with or without supporting work. A reported answer should be"
+            },
+            {
+              "code": "P3",
+              "mark": 1,
+              "text": "P3 is earned for a definite integral with an integrand presented as a product of two nonconstant"
+            },
+            {
+              "code": "P4",
+              "mark": 1,
+              "text": "P4 is earned for the correct answer, with or without supporting work. A reported answer should be"
+            },
+            {
+              "code": "P5",
+              "mark": 1,
+              "text": "P5 is earned for a definite integral with an integrand of R2 − r2 or R2 − r2 , where one of {R, r}"
+            },
+            {
+              "code": "P6",
+              "mark": 1,
+              "text": "P6 is earned for the integral 3( (g(x) + 2)2 −(f(x) + 2)2) dx, 3( (f(x) + 2)2 −(g(x) + 2)2) dx,"
+            },
+            {
+              "code": "P7",
+              "mark": 1,
+              "text": "To be eligible for P7, a response must have earned P5."
+            },
+            {
+              "code": "P8",
+              "mark": 1,
+              "text": "P8 is earned for a general statement, such as f′(x) = ′g(x), or for any correct equation formed by"
+            },
+            {
+              "code": "P9",
+              "mark": 1,
+              "text": "P9 is earned for the correct answer, with or without supporting work. A reported answer should be"
+            }
+          ],
+          "diagnostics": []
+        },
+        {
+          "no": "3",
+          "totalMark": 9,
+          "declaredTotal": 9,
+          "points": [
+            {
+              "code": "P1",
+              "mark": 1,
+              "text": "To earn P1, a response must present the answer along with the supporting work of a difference and a"
+            },
+            {
+              "code": "P2",
+              "mark": 1,
+              "text": "P2 is earned for correct units, whether or not they are attached to a numerical value for the average"
+            },
+            {
+              "code": "P3",
+              "mark": 1,
+              "text": "To earn P3, a response must state that R is continuous because R is differentiable (or equivalent). A"
+            },
+            {
+              "code": "P4",
+              "mark": 1,
+              "text": "To earn P4, a response must indicate that R(0) <155 (or R(2) <155 or R(8) <155) and"
+            },
+            {
+              "code": "P5",
+              "mark": 1,
+              "text": "Read “=” as “≈” for P5."
+            },
+            {
+              "code": "P6",
+              "mark": 1,
+              "text": "To be eligible for P6, a response must have earned P5."
+            },
+            {
+              "code": "P7",
+              "mark": 1,
+              "text": "P7 is earned for an indefinite or definite integral with integrand W(t), with or without the"
+            },
+            {
+              "code": "P8",
+              "mark": 1,
+              "text": "P8 is earned for the correct antiderivative, with or without the constant of integration."
+            },
+            {
+              "code": "P9",
+              "mark": 1,
+              "text": "To be eligible for P9, a response must have earned P8."
+            }
+          ],
+          "diagnostics": []
+        },
+        {
+          "no": "4",
+          "totalMark": 9,
+          "declaredTotal": 9,
+          "points": [
+            {
+              "code": "P1",
+              "mark": 1,
+              "text": "P1 is earned for g′ = f , g′(x) = f(x), or g′(8) = f(8) in part A."
+            },
+            {
+              "code": "P2",
+              "mark": 1,
+              "text": "A response of g′(8) = f(8) − f(6) =1 earns P2 but not P1."
+            },
+            {
+              "code": "P3",
+              "mark": 1,
+              "text": "P3 is earned only for an answer of x = −3, x = 3, and x = 6. If any other/additional values of x in"
+            },
+            {
+              "code": "P4",
+              "mark": 1,
+              "text": "To earn P4, a response must tie the reason to the given graph of f."
+            },
+            {
+              "code": "P5",
+              "mark": 1,
+              "text": "Unlabeled values do not earn either P5 or P6."
+            },
+            {
+              "code": "P6",
+              "mark": 1,
+              "text": "P6 is earned for a response of g(0) = − , with or without supporting work."
+            },
+            {
+              "code": "P7",
+              "mark": 1,
+              "text": "P7 is earned for considering g′(x) = 0 or f(x) = 0. P7 is not earned by just presenting x = 0 and"
+            },
+            {
+              "code": "P8",
+              "mark": 1,
+              "text": "To earn P8 using a candidates test, a response must make a global argument by providing"
+            },
+            {
+              "code": "P9",
+              "mark": 1,
+              "text": ""
+            }
+          ],
+          "diagnostics": []
+        },
+        {
+          "no": "5",
+          "totalMark": 9,
+          "declaredTotal": 9,
+          "points": [
+            {
+              "code": "P1",
+              "mark": 1,
+              "text": "P1 can be earned by presenting x ′(t), x ′(1), x ′(t), x ′(1), (−2 t 4)−4te t, or (2 ⋅1 −4)e12 −4 ⋅1."
+            },
+            {
+              "code": "P2",
+              "mark": 1,
+              "text": "An unsupported answer of −2e earns P2 but not P1."
+            },
+            {
+              "code": "P3",
+              "mark": 1,
+              "text": "To earn P3, a response can do one of the following:"
+            },
+            {
+              "code": "P4",
+              "mark": 1,
+              "text": "To earn P4, a response can provide an analysis of signs of velocity or direction of motion on the"
+            },
+            {
+              "code": "P5",
+              "mark": 1,
+              "text": "To be eligible for P5, a response must provide correct analyses of signs of velocity or direction of"
+            },
+            {
+              "code": "P6",
+              "mark": 1,
+              "text": "Answer with reason"
+            },
+            {
+              "code": "P7",
+              "mark": 1,
+              "text": "To earn P7, a response must present an indefinite or definite integral with an integrand of v (t) or"
+            },
+            {
+              "code": "P8",
+              "mark": 1,
+              "text": "P8 is earned for an antiderivative of the form k ( t2 −1 )4 or equivalent, for k > 0. If k ≠ , then"
+            },
+            {
+              "code": "P9",
+              "mark": 1,
+              "text": "A response of 7 + 1( (3)4 −(1− )4) or equivalent banks P9 (i.e., subsequent errors in simplification"
+            }
+          ],
+          "diagnostics": []
+        },
+        {
+          "no": "6",
+          "totalMark": 9,
+          "declaredTotal": 9,
+          "points": [
+            {
+              "code": "P1",
+              "mark": 1,
+              "text": "P1 is earned only for the correct implicit differentiation of y3 − y2 − y+ 2x = 0. Responses may"
+            },
+            {
+              "code": "P2",
+              "mark": 1,
+              "text": "To be eligible for P2, a response must have earned P1."
+            },
+            {
+              "code": "P3",
+              "mark": 1,
+              "text": "A response can earn P3 with = − , = − , “slope is − ,” or equivalent."
+            },
+            {
+              "code": "P4",
+              "mark": 1,
+              "text": "P4 cannot be earned with a linear approximation using a slope other than − if that slope has not"
+            },
+            {
+              "code": "P5",
+              "mark": 1,
+              "text": "P5 is earned with any of 2 ( 3y2 − 2y −1 ) = 0, 3y2 − 2y −1= 0, 2(3y ±1)(y ±1) = 0, or"
+            },
+            {
+              "code": "P6",
+              "mark": 1,
+              "text": "To be eligible for P6, a response must have earned P5."
+            },
+            {
+              "code": "P7",
+              "mark": 1,
+              "text": "P7 is earned for implicitly differentiating 2xy + ln y = 8 with respect to t with at most one error."
+            },
+            {
+              "code": "P8",
+              "mark": 1,
+              "text": "P8 is earned for an equation equivalent to 2y +x 2 + = 0."
+            },
+            {
+              "code": "P9",
+              "mark": 1,
+              "text": "To be eligible for P9, a response must have earned P7 and P8, with no errors in implicit"
+            }
+          ],
+          "diagnostics": []
+        }
+      ],
+      "qpQuestions": [
+        {
+          "no": "1",
+          "mark": 0,
+          "stem": "An invasive species of plant appears in a fruit grove at time t = 0 and begins to spread. The\nfunction C defined by C t = 7.6arctan 0.2 t models the number of acres in the fruit grove\n_ i _ i 38\naffected by the species t weeks after the species appears. It can be shown that Cl t = .\n2\n_ i 25+ t\n(Note: Your calculator should be in radian mode.)",
+          "parts": [
+            {
+              "label": "A",
+              "mark": 0,
+              "text": "Find the average number of acres affected by the invasive species from time t = 0 to time\nt = 4 weeks. Show the setup for your calculations."
+            },
+            {
+              "label": "B",
+              "mark": 0,
+              "text": "Find the time t when the instantaneous rate of change of C equals the average rate of change\nof C over the time interval 0 # t # 4 . Show the setup for your calculations."
+            },
+            {
+              "label": "C",
+              "mark": 0,
+              "text": "Assume that the invasive species continues to spread according to the given model for all\ntimes t > 0. Write a limit expression that describes the end behavior of the rate of change in\nthe number of acres affected by the species. Evaluate this limit expression."
+            },
+            {
+              "label": "D",
+              "mark": 0,
+              "text": "At time t = 4 weeks after the invasive species appears in the fruit grove, measures are taken\nt\nto counter the spread of the species. The function A, defined by A t = C t - y 0.1·ln x dx,\n_ i _ i 4 _ i\nmodels the number of acres affected by the species over the time interval 4 # t # 36 . At what\ntime t, for 4 # t # 36 , does A attain its maximum value? Justify your answer.\n© 2025 College Board.\nVisit College Board on the web: collegeboard.org 3\nn\nAP CALCULUS AB 2025 FREE-RESPONSE QUESTIONS"
+            }
+          ]
+        },
+        {
+          "no": "2",
+          "mark": 0,
+          "stem": "The shaded region R is bounded by the graphs of the functions f and g, where f x = x 2- 2x\n_ i\nand g x = x+sin rx , as shown in the figure.\n_ i _ i\n(Note: Your calculator should be in radian mode.)",
+          "parts": [
+            {
+              "label": "A",
+              "mark": 0,
+              "text": "Find the area of R. Show the setup for your calculations."
+            },
+            {
+              "label": "B",
+              "mark": 0,
+              "text": "Region R is the base of a solid. For this solid, at each x the cross section perpendicular to the\nx-axis is a rectangle with height x and base in region R. Find the volume of the solid. Show\nthe setup for your calculations."
+            },
+            {
+              "label": "C",
+              "mark": 0,
+              "text": "Write, but do not evaluate, an integral expression for the volume of the solid generated when\nthe region R is rotated about the horizontal line y = -2."
+            },
+            {
+              "label": "D",
+              "mark": 0,
+              "text": "It can be shown that gl x = 1+r cos rx . Find the value of x, for 0 < x < 1 , at which the line\n_ i _ i\ntangent to the graph of f is parallel to the line tangent to the graph of g.\nEND OF PART A\n© 2025 College Board.\nVisit College Board on the web: collegeboard.org 4\nn\nAP CALCULUS AB 2025 FREE-RESPONSE QUESTIONS\nCALCULUS AB\nSECTION II PART B\nTIME – 1 HOUR\nDirections:\nSection II, Part B has 4 free-response questions and lasts 1 hour.\nA calculator is not allowed for this part of the exam.\nYou may use the available paper for scratch work, but you must write your answers in the free-\nresponse booklet. In the free-response booklet, write your solution to each part of each question in\nthe space provided for that part. For questions that have sub-parts, be sure to label those clearly in\nyour solution. Use a pencil or a pen with black or dark blue ink.\nShow all of your work, even though a question may not explicitly remind you to do so. Clearly label\nany functions, graphs, tables, or other objects that you use. Justifications require that you give\nmathematical reasons and that you verify the needed conditions under which relevant theorems,\nproperties, definitions, or tests are applied. Your work will be scored on the correctness and\ncompleteness of your methods as well as your answers. Answers without supporting work will\nusually not receive credit.\nYour work must be expressed in standard mathematical notation rather than calculator syntax. For\n5\nexample, y x dx may not be written as fnInt X2,X,1,5 .\n2\n1 _ i\nUnless otherwise specified, answers (numeric or algebraic) need not be simplified. If you use\ndecimal approximations in calculations, your work will be scored on accuracy. Unless otherwise\nspecified, your final answers should be accurate to three places after the decimal point.\nUnless otherwise specified, the domain of a function f is assumed to be the set of all real numbers x\nfor which f x is a real number.\n_ i\nYou can go back and forth between questions in this part until time expires. The clock will turn red\nwhen 5 minutes remain—the proctor will not give you any time updates or warnings.\n© 2025 College Board.\nVisit College Board on the web: collegeboard.org 5\nn\nAP CALCULUS AB 2025 FREE-RESPONSE QUESTIONS"
+            }
+          ]
+        },
+        {
+          "no": "3",
+          "mark": 0,
+          "stem": "A student starts reading a book at time t = 0 minutes and continues reading for the next 10\nminutes. The rate at which the student reads is modeled by the differentiable function R, where\nR t is measured in words per minute. Selected values of R t are given in the table shown.\n_ i _ i\nt (minutes) 0 2 8 10\nR t (words per minute) 90 100 150 162\n_ i",
+          "parts": [
+            {
+              "label": "A",
+              "mark": 0,
+              "text": "Approximate Rl 1 using the average rate of change of R over the interval 0 # t # 2 . Show\n_ i\nthe work that leads to your answer. Indicate units of measure."
+            },
+            {
+              "label": "B",
+              "mark": 0,
+              "text": "Must there be a value c, for 0 < c < 10 , such that R c = 155 ? Justify your answer.\n_ i"
+            },
+            {
+              "label": "C",
+              "mark": 0,
+              "text": "Use a trapezoidal sum with the three subintervals indicated by the data in the table to\n10\napproximate the value of y R t dt. Show the work that leads to your answer.\n0 _ i"
+            },
+            {
+              "label": "D",
+              "mark": 0,
+              "text": "A teacher also starts reading at time t = 0 minutes and continues reading for the next 10\nminutes. The rate at which the teacher reads is modeled by the function W defined by\n3\nW t = -10t 2+ 8 t + 100 , where W t is measured in words per minute. Based on the model,\n_ i _ i\nhow many words has the teacher read by the end of the 10 minutes? Show the work that\nleads to your answer.\n© 2025 College Board.\nVisit College Board on the web: collegeboard.org 6\nn\nAP CALCULUS AB 2025 FREE-RESPONSE QUESTIONS"
+            }
+          ]
+        },
+        {
+          "no": "4",
+          "mark": 0,
+          "stem": "The continuous function f is defined on the closed interval -6 # x # 12 . The graph of f,\nconsisting of two semicircles and one line segment, is shown in the figure.\ng x = yx f t dt.\nLet g be the function defined by\n_ i 6 _ i",
+          "parts": [
+            {
+              "label": "A",
+              "mark": 0,
+              "text": "Find gl 8 . Give a reason for your answer.\n_ i"
+            },
+            {
+              "label": "B",
+              "mark": 0,
+              "text": "Find all values of x in the open interval -6 < x < 12 at which the graph of g has a point of\ninflection. Give a reason for your answer.\n12"
+            },
+            {
+              "label": "C",
+              "mark": 0,
+              "text": "Find g and g 0 . Label your answers.\n_ i _ i"
+            },
+            {
+              "label": "D",
+              "mark": 0,
+              "text": "Find the value of x at which g attains an absolute minimum on the closed interval\n-6 # x # 12 . Justify your answer.\n© 2025 College Board.\nVisit College Board on the web: collegeboard.org 7\nn\nAP CALCULUS AB 2025 FREE-RESPONSE QUESTIONS"
+            }
+          ]
+        },
+        {
+          "no": "5",
+          "mark": 0,
+          "stem": "Two particles, H and J, are moving along the x-axis. For 0 # t # 5 , the position of particle H at\n2\nt -4t\ntime t is given by x H t = e and the velocity of particle J at time t is given by\n_ i\n3\nv t = 2 t t 2- 1 .\nJ\n_ i _ i",
+          "parts": [
+            {
+              "label": "A",
+              "mark": 0,
+              "text": "Find the velocity of particle H at time t = 1. Show the work that leads to your answer."
+            },
+            {
+              "label": "B",
+              "mark": 0,
+              "text": "During what open intervals of time t, for 0 < t < 5 , are particles H and J moving in opposite\ndirections? Give a reason for your answer."
+            },
+            {
+              "label": "C",
+              "mark": 0,
+              "text": "It can be shown that v l 2 > 0 . Is the speed of particle J increasing, decreasing, or neither at\nJ\n_ i\ntime t = 2? Give a reason for your answer."
+            },
+            {
+              "label": "D",
+              "mark": 0,
+              "text": "Particle J is at position x = 7 at time t = 0. Find the position of particle J at time t = 2. Show\nthe work that leads to your answer.\n© 2025 College Board.\nVisit College Board on the web: collegeboard.org 8\nn\nAP CALCULUS AB 2025 FREE-RESPONSE QUESTIONS\n1"
+            }
+          ]
+        },
+        {
+          "no": "6",
+          "mark": 0,
+          "stem": "Consider the curve G defined by the equation y 3- y 2- y+ 4x = 0 .\n2\ndy -x",
+          "parts": [
+            {
+              "label": "A",
+              "mark": 0,
+              "text": "Show that = .\ndx 2 3 2 1\ny 2- y-\n` j\n2,-1"
+            },
+            {
+              "label": "B",
+              "mark": 0,
+              "text": "There is a point P on the curve G near with x-coordinate 1.6. Use the line tangent to\n_ i\n2,-1\nthe curve at to approximate the y-coordinate of point P.\n_ i"
+            },
+            {
+              "label": "C",
+              "mark": 0,
+              "text": "For x > 0 and y > 0, there is a point S on the curve G at which the line tangent to the curve\nat that point is vertical. Find the y-coordinate of point S. Show the work that leads to your\nanswer."
+            },
+            {
+              "label": "D",
+              "mark": 0,
+              "text": "A particle moves along the curve H defined by the equation 2 xy+ln y = 8 . At the instant\ndx dy\nwhen the particle is at the point 4,1 , = 3. Find at that instant. Show the work that\n_ i dt dt\nleads to your answer.\nSTOP\nEND OF EXAM\n© 2025 College Board.\nVisit College Board on the web: collegeboard.org 9"
+            }
+          ]
+        }
+      ],
+      "diagnostics": [
+        "格式判定：ap 命中 54 条证据（{\"edexcel\":0,\"aqa\":0,\"ap\":54}）",
+        "第 1 页：找不到 Scoring 栏起点 ⇒ 该页不解析"
+      ]
+    },
+    {
+      "key": "7c84e0eda9f9ff5aaa5d8f4fd3593d6da13c6714",
+      "paperKey": "ap_math-cs_BC_2505",
+      "board": "ap",
+      "subjectId": "math-cs",
+      "unit": "BC",
+      "year": 2025,
+      "month": 5,
+      "qpUrl": "https://apcentral.collegeboard.org/media/pdf/ap25-frq-calculus-bc.pdf",
+      "msUrl": "https://apcentral.collegeboard.org/media/pdf/ap25-sg-calculus-bc.pdf",
+      "qpSourceUrl": "https://apcentral.collegeboard.org/media/pdf/ap25-frq-calculus-bc.pdf",
+      "msSourceUrl": "https://apcentral.collegeboard.org/media/pdf/ap25-sg-calculus-bc.pdf",
+      "format": "ap",
+      "degraded": false,
+      "detection": {
+        "format": "ap",
+        "reason": "ap 命中 54 条证据（{\"edexcel\":0,\"aqa\":0,\"ap\":54}）",
+        "evidence": {
+          "edexcel": 0,
+          "aqa": 0,
+          "ap": 54
+        }
+      },
+      "totalMarks": 54,
+      "qpTotalMark": 0,
+      "questionCount": 6,
+      "pointCount": 54,
+      "blockCount": 26,
+      "questions": [
+        {
+          "no": "1",
+          "totalMark": 9,
+          "declaredTotal": 9,
+          "points": [
+            {
+              "code": "P1",
+              "mark": 1,
+              "text": "P1 is earned for the correct integral, with or without the differential, along with evidence of division"
+            },
+            {
+              "code": "P2",
+              "mark": 1,
+              "text": "P2 is earned for the correct answer, with or without supporting work. A reported answer should be"
+            },
+            {
+              "code": "P3",
+              "mark": 1,
+              "text": "P3 may be earned by presenting the expression or value for the average rate of change. Note that"
+            },
+            {
+              "code": "P4",
+              "mark": 1,
+              "text": "P4 is earned for the correct answer supported by the appropriate equation. A reported answer should"
+            },
+            {
+              "code": "P5",
+              "mark": 1,
+              "text": "P5 can be earned for either lim C′(t) or lim C(t)."
+            },
+            {
+              "code": "P6",
+              "mark": 1,
+              "text": "A response that includes lim C(t) is not eligible to earn P6."
+            },
+            {
+              "code": "P7",
+              "mark": 1,
+              "text": "P7 is earned for considering A′(t) = 0, C′(t) − 0.1⋅lnt = 0, or C′(t) = 0.1⋅lnt. P7 is not earned"
+            },
+            {
+              "code": "P8",
+              "mark": 1,
+              "text": "To earn P8 using a candidates test, a response must make a global argument by correctly evaluating"
+            },
+            {
+              "code": "P9",
+              "mark": 1,
+              "text": "with"
+            }
+          ],
+          "diagnostics": []
+        },
+        {
+          "no": "2",
+          "totalMark": 9,
+          "declaredTotal": 9,
+          "points": [
+            {
+              "code": "P1",
+              "mark": 1,
+              "text": "An exact answer of = 4sin(1.3)cos(1.3) earns P1."
+            },
+            {
+              "code": "P2",
+              "mark": 1,
+              "text": "P2 is earned for a definite integral including (r(θ))2 , such as (r(θ))2 − (1 )2 dθ or"
+            },
+            {
+              "code": "P3",
+              "mark": 1,
+              "text": "P3 is earned for a definite integral (or integrals) with a correct integrand, such as"
+            },
+            {
+              "code": "P4",
+              "mark": 1,
+              "text": "The limits θ = = 0.523599 and θ = = 2.617994 and the factor are assessed in P4, not"
+            },
+            {
+              "code": "P5",
+              "mark": 1,
+              "text": "P5 is earned for considering = 0. P5 is not earned by just presenting θ= 0.955317."
+            },
+            {
+              "code": "P6",
+              "mark": 1,
+              "text": "To earn P6 using a candidates test, a response must make a global argument by correctly evaluating"
+            },
+            {
+              "code": "P7",
+              "mark": 1,
+              "text": "with π 2 π 2"
+            },
+            {
+              "code": "P8",
+              "mark": 1,
+              "text": "To earn P8, ⋅ can be presented either symbolically or numerically."
+            },
+            {
+              "code": "P9",
+              "mark": 1,
+              "text": "P9 is earned for the correct answer, with or without supporting work. A reported answer should be"
+            }
+          ],
+          "diagnostics": []
+        },
+        {
+          "no": "3",
+          "totalMark": 9,
+          "declaredTotal": 9,
+          "points": [
+            {
+              "code": "P1",
+              "mark": 1,
+              "text": "To earn P1, a response must present the answer along with the supporting work of a difference and a"
+            },
+            {
+              "code": "P2",
+              "mark": 1,
+              "text": "P2 is earned for correct units, whether or not they are attached to a numerical value for the average"
+            },
+            {
+              "code": "P3",
+              "mark": 1,
+              "text": "To earn P3, a response must state that R is continuous because R is differentiable (or equivalent). A"
+            },
+            {
+              "code": "P4",
+              "mark": 1,
+              "text": "To earn P4, a response must indicate that R(0) <155 (or R(2) <155 or R(8) <155) and"
+            },
+            {
+              "code": "P5",
+              "mark": 1,
+              "text": "Read “=” as “≈” for P5."
+            },
+            {
+              "code": "P6",
+              "mark": 1,
+              "text": "To be eligible for P6, a response must have earned P5."
+            },
+            {
+              "code": "P7",
+              "mark": 1,
+              "text": "P7 is earned for an indefinite or definite integral with integrand W(t), with or without the"
+            },
+            {
+              "code": "P8",
+              "mark": 1,
+              "text": "P8 is earned for the correct antiderivative, with or without the constant of integration."
+            },
+            {
+              "code": "P9",
+              "mark": 1,
+              "text": "To be eligible for P9, a response must have earned P8."
+            }
+          ],
+          "diagnostics": []
+        },
+        {
+          "no": "4",
+          "totalMark": 9,
+          "declaredTotal": 9,
+          "points": [
+            {
+              "code": "P1",
+              "mark": 1,
+              "text": "P1 is earned for g′ = f , g′(x) = f(x), or g′(8) = f(8) in part A."
+            },
+            {
+              "code": "P2",
+              "mark": 1,
+              "text": "A response of g′(8) = f(8) − f(6) =1 earns P2 but not P1."
+            },
+            {
+              "code": "P3",
+              "mark": 1,
+              "text": "P3 is earned only for an answer of x = −3, x = 3, and x = 6. If any other/additional values of x in"
+            },
+            {
+              "code": "P4",
+              "mark": 1,
+              "text": "To earn P4, a response must tie the reason to the given graph of f."
+            },
+            {
+              "code": "P5",
+              "mark": 1,
+              "text": "Unlabeled values do not earn either P5 or P6."
+            },
+            {
+              "code": "P6",
+              "mark": 1,
+              "text": "P6 is earned for a response of g(0) = − , with or without supporting work."
+            },
+            {
+              "code": "P7",
+              "mark": 1,
+              "text": "P7 is earned for considering g′(x) = 0 or f(x) = 0. P7 is not earned by just presenting x = 0 and"
+            },
+            {
+              "code": "P8",
+              "mark": 1,
+              "text": "To earn P8 using a candidates test, a response must make a global argument by providing"
+            },
+            {
+              "code": "P9",
+              "mark": 1,
+              "text": ""
+            }
+          ],
+          "diagnostics": []
+        },
+        {
+          "no": "5",
+          "totalMark": 9,
+          "declaredTotal": 9,
+          "points": [
+            {
+              "code": "P1",
+              "mark": 1,
+              "text": "The expression = −y 2 + (3−x )y2 or = y − y2 −6 xy earns2 P1 but not P2. Such a"
+            },
+            {
+              "code": "P2",
+              "mark": 1,
+              "text": "The expression = −2y or =   −6y   e2ayrns P2 but not P1. Such a"
+            },
+            {
+              "code": "P3",
+              "mark": 1,
+              "text": "f′′(1)"
+            },
+            {
+              "code": "P4",
+              "mark": 1,
+              "text": "P4 and P5 can be earned with an answer consistent with incorrect values of f′(1) and f′′(1)"
+            },
+            {
+              "code": "P5",
+              "mark": 1,
+              "text": "Any terms of degree greater than two or “+” does not earn P5."
+            },
+            {
+              "code": "P6",
+              "mark": 1,
+              "text": "P6 is earned for presenting either 1.1−1 or (0.1)3 . Subsequent errors in"
+            },
+            {
+              "code": "P7",
+              "mark": 1,
+              "text": "To earn P7, a response must have earned P6 and must explicitly connect the error bound with 0.01;"
+            },
+            {
+              "code": "P8",
+              "mark": 1,
+              "text": "To earn P8, a response must demonstrate the first step of Euler’s method, with the correct initial"
+            },
+            {
+              "code": "P9",
+              "mark": 1,
+              "text": "A response of −0.6 + 0.2(3−1.2)(−0.6)2 earns P9, regardless of any subsequent errors in"
+            }
+          ],
+          "diagnostics": []
+        },
+        {
+          "no": "6",
+          "totalMark": 9,
+          "declaredTotal": 9,
+          "points": [
+            {
+              "code": "P1",
+              "mark": 1,
+              "text": "P1 is earned by presenting a correct ratio with or without absolute values. Once earned, P1 is banked"
+            },
+            {
+              "code": "P2",
+              "mark": 1,
+              "text": "A response that does not present a ratio is not eligible for P2."
+            },
+            {
+              "code": "P3",
+              "mark": 1,
+              "text": "A response that does not use absolute value in computing the limit is eligible for P3 if the expression"
+            },
+            {
+              "code": "P4",
+              "mark": 1,
+              "text": "P4 is earned for considering both endpoints of the correct interval or both endpoints of an incorrect"
+            },
+            {
+              "code": "P5",
+              "mark": 1,
+              "text": "To earn P5, a response must correctly analyze the series at x =1 and x = 7, and present the correct"
+            },
+            {
+              "code": "P6",
+              "mark": 1,
+              "text": "P6 is earned by presenting the first three nonzero terms in a list or as part of a polynomial or series."
+            },
+            {
+              "code": "P7",
+              "mark": 1,
+              "text": "P7 is earned by identifying the correct general term (either individually or as part of a polynomial or"
+            },
+            {
+              "code": "P8",
+              "mark": 1,
+              "text": "A response of f′(x=) is sufficient to earn P8."
+            },
+            {
+              "code": "P9",
+              "mark": 1,
+              "text": "A response of “no, x = 8 is outside the interval of convergence” is sufficient to earn P9."
+            }
+          ],
+          "diagnostics": []
+        }
+      ],
+      "qpQuestions": [
+        {
+          "no": "1",
+          "mark": 0,
+          "stem": "An invasive species of plant appears in a fruit grove at time t = 0 and begins to spread. The\nfunction C defined by C t = 7.6arctan 0.2 t models the number of acres in the fruit grove\n_ i _ i 38\naffected by the species t weeks after the species appears. It can be shown that Cl t = .\n2\n_ i 25+ t\n(Note: Your calculator should be in radian mode.)",
+          "parts": [
+            {
+              "label": "A",
+              "mark": 0,
+              "text": "Find the average number of acres affected by the invasive species from time t = 0 to time\nt = 4 weeks. Show the setup for your calculations."
+            },
+            {
+              "label": "B",
+              "mark": 0,
+              "text": "Find the time t when the instantaneous rate of change of C equals the average rate of change\nof C over the time interval 0 # t # 4 . Show the setup for your calculations."
+            },
+            {
+              "label": "C",
+              "mark": 0,
+              "text": "Assume that the invasive species continues to spread according to the given model for all\ntimes t > 0. Write a limit expression that describes the end behavior of the rate of change in\nthe number of acres affected by the species. Evaluate this limit expression."
+            },
+            {
+              "label": "D",
+              "mark": 0,
+              "text": "At time t = 4 weeks after the invasive species appears in the fruit grove, measures are taken\nt\nto counter the spread of the species. The function A, defined by A t = C t - y 0.1·ln x dx,\n_ i _ i 4 _ i\nmodels the number of acres affected by the species over the time interval 4 # t # 36 . At what\ntime t, for 4 # t # 36 , does A attain its maximum value? Justify your answer.\n© 2025 College Board.\nVisit College Board on the web: collegeboard.org 3\nn\nAP CALCULUS BC 2025 FREE-RESPONSE QUESTIONS"
+            }
+          ]
+        },
+        {
+          "no": "2",
+          "mark": 0,
+          "stem": "Curve C is defined by the polar equation r i = 2sin2 i for 0 # i # r. Curve C and the semicircle\n1 ^ h\nr = 2 for 0 # i # r are shown in the xy-plane.\n(Note: Your calculator should be in radian mode.)\ni i = 1.3",
+          "parts": [
+            {
+              "label": "A",
+              "mark": 0,
+              "text": "Find the rate of change of r with respect to at the point on curve C where . Show the\nsetup for your calculations."
+            },
+            {
+              "label": "B",
+              "mark": 0,
+              "text": "Find the area of the region that lies inside curve C but outside the graph of the polar equation\n1\nr = 2. Show the setup for your calculations.\ndx 2sin3 0 r\n= 4sinicos2 i - i # i #"
+            },
+            {
+              "label": "C",
+              "mark": 0,
+              "text": "It can be shown that for curve C. For 2 , find the value\ndi\nof i that corresponds to the point on curve C that is farthest from the y-axis. Justify your\nanswer.\ndi\n= 15"
+            },
+            {
+              "label": "D",
+              "mark": 0,
+              "text": "A particle travels along curve C so that for all times t. Find the rate at which the\ndt\nparticle’s distance from the origin changes with respect to time when the particle is at the\ni = 1.3\npoint where . Show the setup for your calculations.\nEND OF PART A\n© 2025 College Board.\nVisit College Board on the web: collegeboard.org 4\nn\nAP CALCULUS BC 2025 FREE-RESPONSE QUESTIONS\nCALCULUS BC\nSECTION II PART B\nTIME – 1 HOUR\nDirections:\nSection II, Part B has 4 free-response questions and lasts 1 hour.\nA calculator is not allowed for this part of the exam.\nYou may use the available paper for scratch work, but you must write your answers in the free-\nresponse booklet. In the free-response booklet, write your solution to each part of each question in\nthe space provided for that part. For questions that have sub-parts, be sure to label those clearly in\nyour solution. Use a pencil or a pen with black or dark blue ink.\nShow all of your work, even though a question may not explicitly remind you to do so. Clearly label\nany functions, graphs, tables, or other objects that you use. Justifications require that you give\nmathematical reasons and that you verify the needed conditions under which relevant theorems,\nproperties, definitions, or tests are applied. Your work will be scored on the correctness and\ncompleteness of your methods as well as your answers. Answers without supporting work will\nusually not receive credit.\nYour work must be expressed in standard mathematical notation rather than calculator syntax. For\n5\nexample, y x dx may not be written as fnInt X2,X,1,5 .\n2\n1 _ i\nUnless otherwise specified, answers (numeric or algebraic) need not be simplified. If you use\ndecimal approximations in calculations, your work will be scored on accuracy. Unless otherwise\nspecified, your final answers should be accurate to three places after the decimal point.\nUnless otherwise specified, the domain of a function f is assumed to be the set of all real numbers x\nfor which f x is a real number.\n_ i\nYou can go back and forth between questions in this part until time expires. The clock will turn red\nwhen 5 minutes remain—the proctor will not give you any time updates or warnings.\n© 2025 College Board.\nVisit College Board on the web: collegeboard.org 5\nn\nAP CALCULUS BC 2025 FREE-RESPONSE QUESTIONS"
+            }
+          ]
+        },
+        {
+          "no": "3",
+          "mark": 0,
+          "stem": "A student starts reading a book at time t = 0 minutes and continues reading for the next 10\nminutes. The rate at which the student reads is modeled by the differentiable function R, where\nR t is measured in words per minute. Selected values of R t are given in the table shown.\n_ i _ i\nt (minutes) 0 2 8 10\nR t (words per minute) 90 100 150 162\n_ i",
+          "parts": [
+            {
+              "label": "A",
+              "mark": 0,
+              "text": "Approximate Rl 1 using the average rate of change of R over the interval 0 # t # 2 . Show\n_ i\nthe work that leads to your answer. Indicate units of measure."
+            },
+            {
+              "label": "B",
+              "mark": 0,
+              "text": "Must there be a value c, for 0 < c < 10 , such that R c = 155 ? Justify your answer.\n_ i"
+            },
+            {
+              "label": "C",
+              "mark": 0,
+              "text": "Use a trapezoidal sum with the three subintervals indicated by the data in the table to\n10\napproximate the value of y R t dt. Show the work that leads to your answer.\n0 _ i"
+            },
+            {
+              "label": "D",
+              "mark": 0,
+              "text": "A teacher also starts reading at time t = 0 minutes and continues reading for the next 10\nminutes. The rate at which the teacher reads is modeled by the function W defined by\n3\nW t = -10t 2+ 8 t + 100 , where W t is measured in words per minute. Based on the model,\n_ i _ i\nhow many words has the teacher read by the end of the 10 minutes? Show the work that\nleads to your answer.\n© 2025 College Board.\nVisit College Board on the web: collegeboard.org 6\nn\nAP CALCULUS BC 2025 FREE-RESPONSE QUESTIONS"
+            }
+          ]
+        },
+        {
+          "no": "4",
+          "mark": 0,
+          "stem": "The continuous function f is defined on the closed interval -6 # x # 12 . The graph of f,\nconsisting of two semicircles and one line segment, is shown in the figure.\ng x = yx f t dt.\nLet g be the function defined by\n_ i 6 _ i",
+          "parts": [
+            {
+              "label": "A",
+              "mark": 0,
+              "text": "Find gl 8 . Give a reason for your answer.\n_ i"
+            },
+            {
+              "label": "B",
+              "mark": 0,
+              "text": "Find all values of x in the open interval -6 < x < 12 at which the graph of g has a point of\ninflection. Give a reason for your answer.\n12"
+            },
+            {
+              "label": "C",
+              "mark": 0,
+              "text": "Find g and g 0 . Label your answers.\n_ i _ i"
+            },
+            {
+              "label": "D",
+              "mark": 0,
+              "text": "Find the value of x at which g attains an absolute minimum on the closed interval\n-6 # x # 12 . Justify your answer.\n© 2025 College Board.\nVisit College Board on the web: collegeboard.org 7\nn\nAP CALCULUS BC 2025 FREE-RESPONSE QUESTIONS\ndy 2"
+            }
+          ]
+        },
+        {
+          "no": "5",
+          "mark": 0,
+          "stem": "Let y = f x be the particular solution to the differential equation = 3- x y with initial\n_ i dx _ i\ncondition f 1 = -1.\n_ i\n2\nd y",
+          "parts": [
+            {
+              "label": "A",
+              "mark": 0,
+              "text": "Find fll 1 , the value of at the point 1,-1 . Show the work that leads to your answer.\n2\n_ i dx _ i"
+            },
+            {
+              "label": "B",
+              "mark": 0,
+              "text": "Write the second-degree Taylor polynomial for f about x = 1."
+            },
+            {
+              "label": "C",
+              "mark": 0,
+              "text": "The second-degree Taylor polynomial for f about x = 1 is used to approximate f 1.1 . Given\n_ i\nthat flll x # 60 for all x in the interval 1 # x # 1.1, use the Lagrange error bound to show\n_ i\nthat this approximation differs from f 1.1 by at most 0.01.\n_ i"
+            },
+            {
+              "label": "D",
+              "mark": 0,
+              "text": "Use Euler’s method, starting at x = 1 with two steps of equal size, to approximate f 1.4 .\n_ i\nShow the work that leads to your answer.\n© 2025 College Board.\nVisit College Board on the web: collegeboard.org 8\nn\nAP CALCULUS BC 2025 FREE-RESPONSE QUESTIONS"
+            }
+          ]
+        },
+        {
+          "no": "6",
+          "mark": 0,
+          "stem": "The Taylor series for a function f about x = 4 is given by\n3 4 n+1 4 2 4 3 4 4 4 n+1\nx- x- x- x- x-\nR _ i = _ i +_ i +_ i + g +_ i + g and converges to f x on\n1 3n 2·3 3·32 4·33 1 3n\nn =1 n+ n+ _ i\n_ i _ i\nits interval of convergence.",
+          "parts": [
+            {
+              "label": "A",
+              "mark": 0,
+              "text": "Using the ratio test, find the interval of convergence of the Taylor series for f about x = 4.\nJustify your answer."
+            },
+            {
+              "label": "B",
+              "mark": 0,
+              "text": "Find the first three nonzero terms and the general term of the Taylor series for fl , the\nderivative of f, about x = 4."
+            },
+            {
+              "label": "C",
+              "mark": 0,
+              "text": "The Taylor series for fl described in part B is a geometric series. For all x in the interval of\nx-4\nconvergence of the Taylor series for fl , show that fl x = .\n7-x\n_ i"
+            },
+            {
+              "label": "D",
+              "mark": 0,
+              "text": "It is known that the radius of convergence of the Taylor series for f about x = 4 is the same as\nthe radius of convergence of the Taylor series for fl about x = 4. Does the Taylor series for\nx-4\nfl described in part B converge to fl x = at x = 8? Give a reason for your answer.\n7-x\n_ i\nSTOP\nEND OF EXAM\n© 2025 College Board.\nVisit College Board on the web: collegeboard.org 9"
+            }
+          ]
+        }
+      ],
+      "diagnostics": [
+        "格式判定：ap 命中 54 条证据（{\"edexcel\":0,\"aqa\":0,\"ap\":54}）",
+        "第 1 页：找不到 Scoring 栏起点 ⇒ 该页不解析"
+      ]
+    },
+    {
+      "key": "6f606096eb101a8684e80a383bd1523e2eb7db2c",
+      "paperKey": "aqa_maths_M2_2601",
+      "board": "aqa",
+      "subjectId": "maths",
+      "unit": "M2",
+      "year": 2026,
+      "month": 1,
+      "qpUrl": "https://aqamat.alevelclouds.com/26_01_QP_M2.pdf",
+      "msUrl": "https://aqamat.alevelclouds.com/26_01_MS_M2.pdf",
+      "qpSourceUrl": "https://aqamat.alevelclouds.com/26_01_QP_M2.pdf",
+      "msSourceUrl": "https://aqamat.alevelclouds.com/26_01_MS_M2.pdf",
+      "format": "aqa",
+      "degraded": false,
+      "detection": {
+        "format": "aqa",
+        "reason": "aqa 命中 30 条证据（{\"edexcel\":0,\"aqa\":30,\"ap\":0}）",
+        "evidence": {
+          "edexcel": 0,
+          "aqa": 30,
+          "ap": 0
+        }
+      },
+      "totalMarks": 80,
+      "qpTotalMark": 80,
+      "questionCount": 9,
+      "pointCount": 80,
+      "blockCount": 9,
+      "questions": [
+        {
+          "no": "1",
+          "totalMark": 9,
+          "declaredTotal": 9,
+          "points": [
+            {
+              "code": "B1",
+              "mark": 1,
+              "text": "SCHEME – INTERNATIONAL Answer Frictionless"
+            },
+            {
+              "code": "B1",
+              "mark": 1,
+              "text": "Answer [Tension = Weight of P] T = [ mg = ] 3×9.8 = 29.4 [ N ]"
+            },
+            {
+              "code": "B1",
+              "mark": 1,
+              "text": "Answer Reaction force R acting on B due to contact with slope R= [ mgcos6 °= ] 4×9.8×cos6 ° R=38.985... [ N ]"
+            },
+            {
+              "code": "B1",
+              "mark": 1,
+              "text": "Forces on B acting down the slope =3×9.8 + 4×9.8×sin6 ° =33.497... [ N ]"
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "Forces in equilibrium on B, parallel to the slope µ×38.985...=33.497..."
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "µ=0.86"
+            },
+            {
+              "code": "B1",
+              "mark": 1,
+              "text": "SCHEME – INTERNATIONAL Answer 9.8 [m s–2] Vertically downwards"
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "Answer Forces in equilibrium on B, parallel to the slope Friction= 4×9.8×sin6 °"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "Friction= 4.1 [ N ]"
+            }
+          ],
+          "diagnostics": []
+        },
+        {
+          "no": "2",
+          "totalMark": 10,
+          "declaredTotal": 10,
+          "points": [
+            {
+              "code": "B1",
+              "mark": 1,
+              "text": "SCHEME – INTERNATIONAL Answer v–u v=u+at ⇒ a = t 5.2–0 a= 0.55 a=9.45  s–2"
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "m  Answer Newton’s 2nd Law mg –R=ma"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "R=25×10–3×9.8–25×10–3×9.45 R=8.8×10–3"
+            },
+            {
+              "code": "B1",
+              "mark": 1,
+              "text": "Answer 1 E = mv2 2 1 E = ×25×10–3×5.22 2 E =0.338 [ J ]"
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "SCHEME – INTERNATIONAL Answer Conservation of Energy: Loss in GPE = Gain in KE + Work Done against R mgh=0.338+Rh"
+            },
+            {
+              "code": "A1ft",
+              "mark": 1,
+              "text": "0.338 0.338 h= = mg –R 25×10–3×9.8–8.75×10–3 h=1.43 [ m ]"
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "Answer Conservation of Energy: Gain in GPE + Work Done against R = Loss in KE 1 mg∆y+R∆y = mv2 2 25×10–3×9.8×0.65+8.8×10–3×0.65 1"
+            },
+            {
+              "code": "A1ft",
+              "mark": 1,
+              "text": "= mv2 2 v=3.63...  s–1"
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "m  Magnitude of impulse exerted on the pebble =25×10–3×3.63...–25×10–3× ( –5.2 )"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "=0.22  m s–1"
+            }
+          ],
+          "diagnostics": []
+        },
+        {
+          "no": "3",
+          "totalMark": 7,
+          "declaredTotal": 7,
+          "points": [
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "kg  SCHEME – INTERNATIONAL Answer P k –3v =ma"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "kg  SCHEME – INTERNATIONAL Answer P k –3v =ma"
+            },
+            {
+              "code": "m1",
+              "mark": 1,
+              "text": "v 250 –42 k 4 41"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "4 = = 3 6 41 ln   6  k = ln ( 4 ) 41 or k =log   4  6  or k =1.3862... k =1.386 [ to 4 sf ]"
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "Answer 250 1.386 –3v =0"
+            },
+            {
+              "code": "m1",
+              "mark": 1,
+              "text": "v 2.386 250 v ="
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "3 1 2502.386 v=   3  v=6.38  s–1"
+            }
+          ],
+          "diagnostics": []
+        },
+        {
+          "no": "4",
+          "totalMark": 9,
+          "declaredTotal": 9,
+          "points": [
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "m  SCHEME – INTERNATIONAL Answer Clockwise moments about A = d×219×9.8"
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "Anticlockwise moments about A =6.5×1645sin ( 19 °) [ =3481.137... ]"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "Equilibrium 2146.2d =3481.137... 3481.137... d = 2146.2 or d =1.6220... d =1.622 [ to 4 sf ]"
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "Answer Forces horizontally on rod T cos ( 46 °) =T cos ( 19 °) A B"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "1645cos ( 19 °) T = cos ( 46 °) A T =2239"
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "A SCHEME – INTERNATIONAL Answer String A will break (before string B)"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "Equilibrium of forces in the horizontal direction when T =3000 A 3000cos ( 46 °) =T cos ( 19 °) B T =2204.055..."
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "B Equilibrium of forces in the vertical direction 3000×sin ( 46 °) +2204.055...×sin ( 19 °)"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "=2146.2+mg 2158.019...+717.57...–2146.2 m= 9.8 m=74.427... Hence, 0≤m<74"
+            }
+          ],
+          "diagnostics": []
+        },
+        {
+          "no": "5",
+          "totalMark": 11,
+          "declaredTotal": 11,
+          "points": [
+            {
+              "code": "B1",
+              "mark": 1,
+              "text": "SCHEME – INTERNATIONAL Answer x= ( ucosθ) t"
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "1 y = – ( usinθ) t – gt2 +h"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "1 y = – ( usinθ) t – gt2 +h"
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "2 x t = ucosθ x y = h– ( usinθ) × ucosθ 2"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "2 x t = ucosθ x y = h– ( usinθ) × ucosθ 2"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "1  x  – g×  2 ucosθ x ( usinθ) × = xtanθ ucosθ 2 1  x  gx2 1 – g×  = – × 2 ucosθ 2u2 cos2θ gx2 1 gx2 − × =− sec2θ 2u2 cos2θ 2u2 gx2 y = h−xtanθ− sec 2θ"
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "2u2 SCHEME – INTERNATIONAL Answer 0= 4– xtan ( 25°)"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "9.8 – x2× sec 2( 25°) 2 2×20 x =7.0075..., x= –38.274..."
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "7.0 [ m ] , reject –38 [ m ]"
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "Answer 7.0 T ="
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "20cos ( 25°) T =0.39 [ s ]"
+            }
+          ],
+          "diagnostics": []
+        },
+        {
+          "no": "6",
+          "totalMark": 11,
+          "declaredTotal": 11,
+          "points": [
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "SCHEME – INTERNATIONAL Answer –24sin4t v =  "
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "SCHEME – INTERNATIONAL Answer –24sin4t v =  "
+            },
+            {
+              "code": "B1",
+              "mark": 1,
+              "text": "24cos4t Answer   π 12 3 When t = , v =  "
+            },
+            {
+              "code": "B1",
+              "mark": 1,
+              "text": "3  –12   –3  π When t = , r =  "
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "3 2–3 3 v⋅r = ( 12 3 ) × ( –3 ) + ( –12 ) × ( 2–3 3 )"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "v⋅r = –24"
+            },
+            {
+              "code": "m1",
+              "mark": 1,
+              "text": "cosθ –24 ="
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "( 12 3 )2 + ( –12 )2 × ( –3 )2 + ( 2–3 3 )2 –1 cosθ= 40–12 3 ° θ=103"
+            },
+            {
+              "code": "B1ft",
+              "mark": 1,
+              "text": "SCHEME – INTERNATIONAL Answer –96cos4t a =  "
+            },
+            {
+              "code": "B1ft",
+              "mark": 1,
+              "text": "–96sin4t –336cos4t a = 96  m s–1  or F=  "
+            },
+            {
+              "code": "B1",
+              "mark": 1,
+              "text": "–336sin4t F =336 ⇒ k =336"
+            }
+          ],
+          "diagnostics": []
+        },
+        {
+          "no": "7",
+          "totalMark": 7,
+          "declaredTotal": 7,
+          "points": [
+            {
+              "code": "B1",
+              "mark": 1,
+              "text": "SCHEME – INTERNATIONAL Answer  3d 3 cos ( OPC ) = =  "
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": " 5d 5 Resultant force towards C mv2 T cos ( OPC ) ="
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "r 3 mv2 T× = 5 3d 5mv2 T ="
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "9d Answer Equilibrium in the vertical direction R+T sin ( OPC ) =mg"
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "5mv2 4d R=mg – ×"
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "9d 5d 4m R=mg – × ( 2gd )2"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "9d 8mg R=mg – 9 mg R="
+            }
+          ],
+          "diagnostics": []
+        },
+        {
+          "no": "8",
+          "totalMark": 9,
+          "declaredTotal": 9,
+          "points": [
+            {
+              "code": "E1",
+              "mark": 1,
+              "text": "9 SCHEME – INTERNATIONAL Answer The lamina is symmetric about the line OX"
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "Answer πr2 4r πk2r2 4kr ρ× × =ρ× × 2 3π 2 3π"
+            },
+            {
+              "code": "m1",
+              "mark": 1,
+              "text": "Answer πr2 4r πk2r2 4kr ρ× × =ρ× × 2 3π 2 3π"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": ""
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "πr2 πk2r2  + ρ× – X  2 2  2r3 2k3r3 – 3 3 X ="
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "πr2 πk2r2 – 2 2 4r ( 1–k3 )  X ="
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "  3π ( 1–k2 ) Answer 4r ( 1–k3 ) 3π ( 1–k2 )"
+            },
+            {
+              "code": "m1",
+              "mark": 1,
+              "text": "tanθ= r When k = 0.5 14 tanθ="
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "9π θ=26 °"
+            }
+          ],
+          "diagnostics": []
+        },
+        {
+          "no": "9",
+          "totalMark": 7,
+          "declaredTotal": 7,
+          "points": [
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "SCHEME – INTERNATIONAL Answer ω=2πf"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "8 complete revolutions in 25 second  8  16π ω =2π× =  s–1"
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "  rad   25 25 Answer 2 5π =mω2r"
+            },
+            {
+              "code": "m1",
+              "mark": 1,
+              "text": "3 r 2 5π r4 ="
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "mω2 16π When ω= 25 2 5π 5 r = = [ m ] 2 4 16π 4"
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "5×   25  Answer 16π 5 When ω= and r = 25 4 2 1 1 16π 5 KE = mv2 = ×5× × "
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "2 2  25 4 KE =16 [ J ]"
+            }
+          ],
+          "diagnostics": []
+        }
+      ],
+      "qpQuestions": [
+        {
+          "no": "1",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "• You may use a graphical calculator."
+            }
+          ]
+        },
+        {
+          "no": "2",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "Instructions\n• Use black ink or black ball-point pen. Pencil should only be used for drawing. 3\n• Fill in the boxes at the top of this page. 4\n• Answer all questions."
+            }
+          ]
+        },
+        {
+          "no": "5",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "• You must answer the questions in the spaces provided. Do not write outside"
+            }
+          ]
+        },
+        {
+          "no": "6",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "the box around each page or on blank pages.\n• If you need extra space for your answer(s), use the lined pages at the end of 7\nthis book. Write the question number against your answer(s). 8\n• Do all rough work in this book. Cross through any work you do not want to be"
+            }
+          ]
+        },
+        {
+          "no": "9",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "marked.\n• The final answer to questions requiring the use of calculators should be given TOTAL\nto two significant figures, unless stated otherwise.\n• Unless stated otherwise, the acceleration due to gravity, g, should be taken as 9.8 m s–2\nInformation\n• The marks for questions are shown in brackets.\n• The maximum mark for this paper is 80.\nAdvice\n• Unless stated otherwise, you may quote formulae, without proof, from the booklet.\n• Show all necessary working; otherwise marks may be lost.\n* *\njAn26MA0501\nIB/M/Jan26/G4005/V4 MA05"
+            }
+          ]
+        },
+        {
+          "no": "2",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "Do not write\noutside the\nAnswer all questions in the spaces provided. box"
+            }
+          ]
+        },
+        {
+          "no": "1",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "A block B of mass of 4 kg is placed on a rough plane which is inclined at an angle of"
+            }
+          ]
+        },
+        {
+          "no": "6",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "° to the horizontal.\nThe coefficient of friction between B and the plane is μ\nA light, inextensible string is attached to the block so that the string is parallel to the line\nof greatest slope of the plane.\nThe string passes over a smooth peg.\nThe other end of the string is attached to a particle P of mass 3 kg\nWhen the block B is on the point of slipping down the plane, the particle P hangs in\nequilibrium vertically below the peg, as shown in Figure 1\nFigure 1"
+            }
+          ]
+        },
+        {
+          "no": "1",
+          "mark": 1,
+          "stem": "",
+          "parts": [
+            {
+              "label": "(a)",
+              "mark": 1,
+              "text": "The peg is described as being smooth.\nExplain what is meant by smooth.\n* *"
+            }
+          ]
+        },
+        {
+          "no": "02",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "IB/M/Jan26/MA05"
+            }
+          ]
+        },
+        {
+          "no": "3",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "Do not write\noutside the"
+            }
+          ]
+        },
+        {
+          "no": "1",
+          "mark": 8,
+          "stem": "",
+          "parts": [
+            {
+              "label": "(b) (i)",
+              "mark": 1,
+              "text": "Find the tension in the string. box\nGive your answer to three significant figures.\nAnswer"
+            },
+            {
+              "label": "(b) (ii)",
+              "mark": 4,
+              "text": "Find the value of μ\nμ ="
+            },
+            {
+              "label": "(c)",
+              "mark": 0,
+              "text": "The string is cut so that B and P are no longer connected."
+            },
+            {
+              "label": "(c) (i)",
+              "mark": 1,
+              "text": "Write down the magnitude and direction of the acceleration of P\nMagnitude\nDirection"
+            },
+            {
+              "label": "(c) (ii)",
+              "mark": 2,
+              "text": "Find the magnitude of the friction force which acts on B"
+            }
+          ]
+        },
+        {
+          "no": "9",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "Answer\nTurn over ►\n* *"
+            }
+          ]
+        },
+        {
+          "no": "03",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "IB/M/Jan26/MA05"
+            }
+          ]
+        },
+        {
+          "no": "4",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "Do not write\noutside the"
+            }
+          ]
+        },
+        {
+          "no": "2",
+          "mark": 3,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "A pebble of mass 25 grams is released from rest at a height h metres above box\nhorizontal ground.\nA student models the pebble as experiencing a constant air resistance force of\nmagnitude R newtons when it is moving through the air.\nThe pebble collides with the ground for the first time 0.55 seconds after it was released.\nThe pebble collides with the ground for the first time with a speed of 5.2 m s–1"
+            },
+            {
+              "label": "(a)",
+              "mark": 1,
+              "text": "Find the magnitude of the acceleration of the pebble as it moves through the air towards\nthe ground according to the student’s model.\nGive your answer to three significant figures.\nAnswer"
+            },
+            {
+              "label": "(b)",
+              "mark": 2,
+              "text": "Find the value of R\nR =\n* *"
+            }
+          ]
+        },
+        {
+          "no": "04",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "IB/M/Jan26/MA05"
+            }
+          ]
+        },
+        {
+          "no": "5",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "Do not write\noutside the"
+            }
+          ]
+        },
+        {
+          "no": "2",
+          "mark": 7,
+          "stem": "",
+          "parts": [
+            {
+              "label": "(c) (i)",
+              "mark": 1,
+              "text": "Show that the kinetic energy of the pebble as it collides with the ground for the first time box\nis 0.338 J"
+            },
+            {
+              "label": "(c) (ii)",
+              "mark": 2,
+              "text": "Hence use an energy method to find the value of h according to the student’s model.\nGive your answer to three significant figures.\nh ="
+            },
+            {
+              "label": "(d)",
+              "mark": 4,
+              "text": "After its first collision with the ground, the pebble rebounds vertically to a maximum\nheight of 0.65 metres above the ground.\nFind the magnitude of the impulse exerted on the pebble due to its first collision with the\nground according to the student’s model."
+            }
+          ]
+        },
+        {
+          "no": "10",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "Answer\nTurn over ►\n* *"
+            }
+          ]
+        },
+        {
+          "no": "05",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "IB/M/Jan26/MA05"
+            }
+          ]
+        },
+        {
+          "no": "6",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "Do not write\noutside the"
+            }
+          ]
+        },
+        {
+          "no": "3",
+          "mark": 4,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "An electric scooter and rider of total mass 70 kg move along a straight horizontal track. box\nWhen the speed of the scooter and rider is v m s–1, the total resistance force\nR newtons experienced by the scooter and rider is given by\nk\nR = 3v\nwhere k is a positive constant.\nThe maximum power output of the scooter’s electric motor is 250 W"
+            },
+            {
+              "label": "(a)",
+              "mark": 4,
+              "text": "When the scooter and rider move with a speed of 4 m s–1 the maximum magnitude of\ntheir acceleration is 0.6 m s–2\nShow that k = 1.386 correct to four significant figures.\n* *"
+            }
+          ]
+        },
+        {
+          "no": "06",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "IB/M/Jan26/MA05"
+            }
+          ]
+        },
+        {
+          "no": "7",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "Do not write\noutside the"
+            }
+          ]
+        },
+        {
+          "no": "3",
+          "mark": 3,
+          "stem": "",
+          "parts": [
+            {
+              "label": "(b)",
+              "mark": 3,
+              "text": "Find the maximum possible speed of the scooter and rider on the straight box\nhorizontal track.\nGive your answer to three significant figures."
+            }
+          ]
+        },
+        {
+          "no": "7",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "Answer\nTurn over for the next question\nTurn over ►\n* *"
+            }
+          ]
+        },
+        {
+          "no": "07",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "IB/M/Jan26/MA05"
+            }
+          ]
+        },
+        {
+          "no": "8",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "Do not write\noutside the"
+            }
+          ]
+        },
+        {
+          "no": "4",
+          "mark": 3,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "A non-uniform rod AB of mass 219 kg and length 6.5 metres is held in equilibrium in box\na horizontal position by two light inextensible strings S and S\nA B\nThe centre of mass of the rod is located at the point C which is d metres from A\nString S is attached to the rod at A, and the other end of this string is attached to a\nA\nfixed point. This string makes an angle of 46° with the horizontal.\nString S is attached to the rod at B, and the other end of this string is attached to a\nB\ndifferent fixed point. This string makes an angle of 19° with the horizontal.\nThe rod and strings are shown in Figure 2\nFigure 2"
+            },
+            {
+              "label": "(a) (i)",
+              "mark": 3,
+              "text": "The tension in string S is 1645 newtons.\nB\nBy taking moments about A show that the value of d is 1.622 correct to four\nsignificant figures.\n* *"
+            }
+          ]
+        },
+        {
+          "no": "08",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "IB/M/Jan26/MA05"
+            }
+          ]
+        },
+        {
+          "no": "9",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "Do not write\noutside the"
+            }
+          ]
+        },
+        {
+          "no": "4",
+          "mark": 6,
+          "stem": "",
+          "parts": [
+            {
+              "label": "(a) (ii)",
+              "mark": 2,
+              "text": "The tension in string S is T newtons. box\nA A\nFind the value of T\nA\nGive your answer to four significant figures.\nT =\nA"
+            },
+            {
+              "label": "(b)",
+              "mark": 4,
+              "text": "A particle P of mass m kg is placed on the rod at C to form a system that is in\nequilibrium, as shown in Figure 3\nFigure 3\nIf the tension in either string exceeds 3000 newtons, that string will break.\nFind the range of values of m for which the system will remain in equilibrium."
+            }
+          ]
+        },
+        {
+          "no": "9",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "Answer\nTurn over ►\n* *"
+            }
+          ]
+        },
+        {
+          "no": "09",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "IB/M/Jan26/MA05"
+            }
+          ]
+        },
+        {
+          "no": "10",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "Do not write\noutside the"
+            }
+          ]
+        },
+        {
+          "no": "5",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "A particle is projected with a speed of u m s–1 at an angle θ below the horizontal from box\na point O which is at a height of h metres above the horizontal ground, as shown in\nFigure 4\nFigure 4\nThe horizontal displacement of the particle from O at time t seconds is x metres.\nThe vertical displacement of the particle above the horizontal ground at time t seconds\nis y metres.\nAssume that the only force that the particle experiences whilst it is in the air is its weight."
+            },
+            {
+              "label": "(a)",
+              "mark": 0,
+              "text": "Show that\ngx2\ny = h – taxnθ – sec 2θ"
+            }
+          ]
+        },
+        {
+          "no": "2",
+          "mark": 6,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 6,
+              "text": "u2\n* *"
+            }
+          ]
+        },
+        {
+          "no": "10",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "IB/M/Jan26/MA05"
+            }
+          ]
+        },
+        {
+          "no": "11",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "Do not write\noutside the"
+            }
+          ]
+        },
+        {
+          "no": "5",
+          "mark": 5,
+          "stem": "",
+          "parts": [
+            {
+              "label": "(b)",
+              "mark": 0,
+              "text": "A particle is projected with a speed of 20 m s–1 at an angle 25° below the horizontal box\nfrom a point O which is at a height of 4 metres above the horizontal ground."
+            },
+            {
+              "label": "(b) (i)",
+              "mark": 3,
+              "text": "Use the result in part (a) to find the horizontal displacement of the particle from O when\nthe particle collides with the horizontal ground for the first time.\nAnswer"
+            },
+            {
+              "label": "(b) (ii)",
+              "mark": 2,
+              "text": "The time taken for the particle to move from O to the horizontal ground for the first time\nis T seconds.\nFind the value of T"
+            }
+          ]
+        },
+        {
+          "no": "11",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "T =\nTurn over ►\n* *"
+            },
+            {
+              "label": "",
+              "mark": 0,
+              "text": "IB/M/Jan26/MA05"
+            }
+          ]
+        },
+        {
+          "no": "12",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "Do not write\noutside the"
+            }
+          ]
+        },
+        {
+          "no": "6",
+          "mark": 2,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "A body of mass 3.5 kg is acted upon by the force F newtons. box\nThe position vector r metres of the body relative to a fixed origin at time t seconds is\ngiven by\n 6 cos4t \nr =  \n2+6 sin4t"
+            },
+            {
+              "label": "(a) (i)",
+              "mark": 2,
+              "text": "The velocity of the body at time t seconds is v m s–1\nFind v in terms of t\nAnswer\nπ"
+            },
+            {
+              "label": "(a) (ii)",
+              "mark": 0,
+              "text": "Hence find the angle between the body’s velocity and position vector when t ="
+            }
+          ]
+        },
+        {
+          "no": "3",
+          "mark": 6,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 6,
+              "text": "Give your answer to the nearest degree.\n* *"
+            }
+          ]
+        },
+        {
+          "no": "12",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "IB/M/Jan26/MA05"
+            }
+          ]
+        },
+        {
+          "no": "13",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "Do not write\noutside the\nbox\nAnswer"
+            }
+          ]
+        },
+        {
+          "no": "6",
+          "mark": 3,
+          "stem": "",
+          "parts": [
+            {
+              "label": "(b)",
+              "mark": 3,
+              "text": "It is given that F = k for all values of t\nFind the value of k"
+            }
+          ]
+        },
+        {
+          "no": "11",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "k =\nTurn over for the next question\nTurn over ►\n* *"
+            }
+          ]
+        },
+        {
+          "no": "13",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "IB/M/Jan26/MA05"
+            }
+          ]
+        },
+        {
+          "no": "14",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "Do not write\noutside the"
+            }
+          ]
+        },
+        {
+          "no": "7",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "A light inextensible string of length 5d metres has one end attached to a fixed point O box\nThe other end of the string is attached to a particle P of mass m kg\nThe point C is on the surface of a smooth horizontal table.\nThe point O is vertically above the point C\nThe particle P is set into motion so that it moves with constant speed around the\ncircumference of a horizontal circle of radius 3d metres and centre C on the table, as\nshown in Figure 5\nFigure 5\nThe string is taut throughout the motion."
+            },
+            {
+              "label": "(a)",
+              "mark": 0,
+              "text": "It is given that the particle’s constant speed is v m s–1"
+            }
+          ]
+        },
+        {
+          "no": "5",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "mv2\nShow that the tension in the string is given by"
+            }
+          ]
+        },
+        {
+          "no": "9",
+          "mark": 3,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 3,
+              "text": "d\n* *"
+            }
+          ]
+        },
+        {
+          "no": "14",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "IB/M/Jan26/MA05"
+            }
+          ]
+        },
+        {
+          "no": "15",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "Do not write\noutside the\nbox"
+            }
+          ]
+        },
+        {
+          "no": "7",
+          "mark": 4,
+          "stem": "",
+          "parts": [
+            {
+              "label": "(b)",
+              "mark": 4,
+              "text": "In the case when v = 2gd , find an expression for the magnitude of the normal reaction\nforce exerted on P due to its contact with the table.\nGive your answer in terms of m and g"
+            },
+            {
+              "label": "",
+              "mark": 0,
+              "text": "Answer\nTurn over for the next question\nTurn over ►\n* *"
+            }
+          ]
+        },
+        {
+          "no": "15",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "IB/M/Jan26/MA05"
+            }
+          ]
+        },
+        {
+          "no": "16",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "Do not write\noutside the"
+            }
+          ]
+        },
+        {
+          "no": "8",
+          "mark": 1,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "Figure 6 shows the semi-circular uniform lamina S and the points O, X, Y and Z, box\nwhere\n• the arc of the semi-circle is YXZ and the straight edge of the semi-circle is YZ\n• the point O is the mid-point of YZ\n• the radius OY has length r metres and the angle YOX is 90°\nFigure 6"
+            },
+            {
+              "label": "(a)",
+              "mark": 1,
+              "text": "Explain why the centre of mass of the lamina lies on the straight line OX"
+            },
+            {
+              "label": "(b)",
+              "mark": 0,
+              "text": "Figure 7 shows the uniform lamina T which is made by removing a semi-circular region\nfrom S whose straight edge lies on YZ and O is the midpoint of its straight edge.\nThe radius of the semi-circular region that has been removed is kr where 0 < k < 1\nFigure 7\n* *"
+            }
+          ]
+        },
+        {
+          "no": "16",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "IB/M/Jan26/MA05"
+            }
+          ]
+        },
+        {
+          "no": "17",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "Do not write\noutside the"
+            }
+          ]
+        },
+        {
+          "no": "8",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "(b) (i)",
+              "mark": 0,
+              "text": "You are given that the centre of mass of a uniform semi-circular lamina with radius r is box"
+            }
+          ]
+        },
+        {
+          "no": "4",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "r\nlocated at a distance of from the straight edge, along the radius perpendicular to"
+            }
+          ]
+        },
+        {
+          "no": "3",
+          "mark": 5,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 5,
+              "text": "π\nthe straight edge.\nFind the distance of the centre of mass of T from O\nar ( 1–k b)\nGive your answer in the form where a, b, c and d are integers.\ncπ ( 1–k d)\nAnswer"
+            }
+          ]
+        },
+        {
+          "no": "8",
+          "mark": 3,
+          "stem": "",
+          "parts": [
+            {
+              "label": "(b) (ii)",
+              "mark": 3,
+              "text": "In the case when k =0.5 the uniform lamina T is freely suspended from Y and hangs\nin equilibrium.\nFind the angle between the straight line YZ and the vertical.\nGive your answer to the nearest degree."
+            }
+          ]
+        },
+        {
+          "no": "9",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "Answer\nTurn over ►\n* *"
+            }
+          ]
+        },
+        {
+          "no": "17",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "IB/M/Jan26/MA05"
+            }
+          ]
+        },
+        {
+          "no": "18",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "Do not write\noutside the"
+            }
+          ]
+        },
+        {
+          "no": "9",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "A body of mass 5 kg is moving around the circumference of a circle of radius r metres box\nand centre O\nA force with magnitude F newtons acts on the body towards O where"
+            }
+          ]
+        },
+        {
+          "no": "5",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "π2\nF =\nr3\nAssume that the body experiences no other forces.\nIt is given that the body moves around the circumference of the circle exactly 8 times\nevery 25 seconds."
+            }
+          ]
+        },
+        {
+          "no": "9",
+          "mark": 5,
+          "stem": "",
+          "parts": [
+            {
+              "label": "(a)",
+              "mark": 2,
+              "text": "Find the angular speed of the body.\nGive your answer in an exact form.\nAnswer"
+            },
+            {
+              "label": "(b)",
+              "mark": 3,
+              "text": "Find the value of r\nGive your answer as a fraction.\nAnswer\n* *"
+            }
+          ]
+        },
+        {
+          "no": "18",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "IB/M/Jan26/MA05"
+            }
+          ]
+        },
+        {
+          "no": "19",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "Do not write\noutside the"
+            }
+          ]
+        },
+        {
+          "no": "9",
+          "mark": 2,
+          "stem": "",
+          "parts": [
+            {
+              "label": "(c)",
+              "mark": 2,
+              "text": "Find the kinetic energy of the body. box"
+            }
+          ]
+        },
+        {
+          "no": "7",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "Answer\nEND OF QUESTIONS\n* *"
+            }
+          ]
+        },
+        {
+          "no": "19",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "IB/M/Jan26/MA05"
+            }
+          ]
+        },
+        {
+          "no": "20",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "Do not write\noutside the\nThere are no questions printed on this page box\nDO NOT WRITE ON THIS PAGE\nANSWER IN THE SPACES PROVIDED\n* *"
+            },
+            {
+              "label": "",
+              "mark": 0,
+              "text": "IB/M/Jan26/MA05"
+            }
+          ]
+        },
+        {
+          "no": "21",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "Do not write\noutside the\nbox\nQuestion Additional page, if required.\nnumber Write the question numbers in the left-hand margin.\n* *"
+            },
+            {
+              "label": "",
+              "mark": 0,
+              "text": "IB/M/Jan26/MA05"
+            }
+          ]
+        },
+        {
+          "no": "22",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "Do not write\noutside the\nbox\nQuestion Additional page, if required.\nnumber Write the question numbers in the left-hand margin.\n* *"
+            },
+            {
+              "label": "",
+              "mark": 0,
+              "text": "IB/M/Jan26/MA05"
+            }
+          ]
+        },
+        {
+          "no": "23",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "Do not write\noutside the\nbox\nQuestion Additional page, if required.\nnumber Write the question numbers in the left-hand margin.\n* *"
+            },
+            {
+              "label": "",
+              "mark": 0,
+              "text": "IB/M/Jan26/MA05"
+            }
+          ]
+        },
+        {
+          "no": "24",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "Do not write\noutside the\nbox\nThere are no questions printed on this page\nDO NOT WRITE ON THIS PAGE\nANSWER IN THE SPACES PROVIDED\nCopyright information\nFor confidentiality purposes, all acknowledgements of third-party copyright material are published in a separate booklet. This booklet is published after\neach live examination series and is available for free download from www.oxfordaqa.com\nPermission to reproduce all copyright material has been applied for. In some cases, efforts to contact copyright-holders may have been unsuccessful and\nOxfordAQA will be happy to rectify any omissions of acknowledgements. If you have any queries please contact the Copyright Team.\nCopyright © 2026 OxfordAQA International Examinations and its licensors. All rights reserved.\n* *"
+            }
+          ]
+        },
+        {
+          "no": "26",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "1xMA05\n* *"
+            }
+          ]
+        },
+        {
+          "no": "24",
+          "mark": 0,
+          "stem": "",
+          "parts": [
+            {
+              "label": "",
+              "mark": 0,
+              "text": "IB/M/Jan26/MA05"
+            }
+          ]
+        }
+      ],
+      "diagnostics": [
+        "格式判定：aqa 命中 30 条证据（{\"edexcel\":0,\"aqa\":30,\"ap\":0}）",
+        "第 1 页：找不到表头（Answer/Marks/Comments）⇒ 该页不解析",
+        "第 2 页：找不到表头（Answer/Marks/Comments）⇒ 该页不解析",
+        "第 3 页：找不到表头（Answer/Marks/Comments）⇒ 该页不解析"
+      ]
+    },
+    {
+      "key": "9e1cb6a795acc7480a6871361d30445785c73cbc",
+      "paperKey": "edexcel_maths_D1_2606",
+      "board": "edexcel",
+      "subjectId": "maths",
+      "unit": "D1",
+      "year": 2026,
+      "month": 6,
+      "qpUrl": "https://edemat.alevelclouds.com/26_06_QP_D1.pdf",
+      "msUrl": "https://edemat.alevelclouds.com/26_06_MS_D1.pdf",
+      "qpSourceUrl": "https://edemat.alevelclouds.com/26_06_QP_D1.pdf",
+      "msSourceUrl": "https://edemat.alevelclouds.com/26_06_MS_D1.pdf",
+      "format": "edexcel",
+      "degraded": false,
+      "detection": {
+        "format": "edexcel",
+        "reason": "edexcel 命中 1 条证据（{\"edexcel\":1,\"aqa\":0,\"ap\":0}）",
+        "evidence": {
+          "edexcel": 1,
+          "aqa": 0,
+          "ap": 0
+        }
+      },
+      "totalMarks": 75,
+      "qpTotalMark": 127,
+      "questionCount": 8,
+      "pointCount": 75,
+      "blockCount": 8,
+      "questions": [
+        {
+          "no": "1",
+          "totalMark": 11,
+          "declaredTotal": 11,
+          "points": [
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "therefore 4 bins"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "therefore 4 bins"
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "Bin 3: 38 9"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "Bin 3: 38 9"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "Bin 3: 38 9"
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "24 16 34 21 38 12 31 5 9 14 23"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "34 24 38 21 31 16 12 14 23 9 5"
+            },
+            {
+              "code": "A1ft",
+              "mark": 1,
+              "text": "38 34 31 24 21 16 23 14 12 9 5"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "38 34 31 24 23 21 16 14 12 9 5"
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "Bin 2: 34 24"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "Bin 2: 34 24"
+            }
+          ],
+          "diagnostics": []
+        },
+        {
+          "no": "2",
+          "totalMark": 5,
+          "declaredTotal": 5,
+          "points": [
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "A B C D Is ?"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "67.5 43.009 24.491 no"
+            },
+            {
+              "code": "A1ft",
+              "mark": 1,
+              "text": "36.036 35.362 0.675 no"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "Output 35.355"
+            },
+            {
+              "code": "B1",
+              "mark": 1,
+              "text": "Calculates the square root of a number or states"
+            }
+          ],
+          "diagnostics": []
+        },
+        {
+          "no": "3",
+          "totalMark": 9,
+          "declaredTotal": 9,
+          "points": [
+            {
+              "code": "B1",
+              "mark": 1,
+              "text": "Semi-Eulerian as there are (exactly) two odd nodes"
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "Semi-Eulerian as there are (exactly) two odd nodes"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "Semi-Eulerian as there are (exactly) two odd nodes"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "Semi-Eulerian as there are (exactly) two odd nodes"
+            },
+            {
+              "code": "A1ft",
+              "mark": 1,
+              "text": "Shortest time from A to H is 105 (minutes)"
+            },
+            {
+              "code": "A1ft",
+              "mark": 1,
+              "text": "Shortest time from A to H is 105 (minutes)"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "Quickest route is ADBCFGIH"
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "New route is ADBEFGIH (106)"
+            },
+            {
+              "code": "A1ft",
+              "mark": 1,
+              "text": "Increase is 106 – 105 = 1 (minute)"
+            }
+          ],
+          "diagnostics": []
+        },
+        {
+          "no": "4",
+          "totalMark": 10,
+          "declaredTotal": 10,
+          "points": [
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "AGFEDCBHA"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "14x + 177"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "14x + 177"
+            },
+            {
+              "code": "B1",
+              "mark": 1,
+              "text": "(accept ) ( )"
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "( )"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "6𝑥𝑥 +7 > 34 𝑜𝑜𝑜𝑜 8𝑥𝑥−2 > 34 ≥ ⇒ 𝑥𝑥 > 4.5"
+            },
+            {
+              "code": "B1",
+              "mark": 1,
+              "text": "𝑥𝑥RM=S5T"
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "Plus two shortest from A (28 and 29)"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "Lower bound 232 (miles)"
+            },
+            {
+              "code": "B1",
+              "mark": 1,
+              "text": "Lower bound 232 (miles)"
+            }
+          ],
+          "diagnostics": []
+        },
+        {
+          "no": "5",
+          "totalMark": 6,
+          "declaredTotal": 6,
+          "points": [
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "e.g."
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "e.g."
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "e.g."
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "Activities A, B, E, I, K and L are critical"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "Activities A, B, E, I, K and L are critical"
+            },
+            {
+              "code": "B1",
+              "mark": 1,
+              "text": "Activities A, B, E, I, K and L are critical"
+            }
+          ],
+          "diagnostics": []
+        },
+        {
+          "no": "6",
+          "totalMark": 9,
+          "declaredTotal": 9,
+          "points": [
+            {
+              "code": "B1",
+              "mark": 1,
+              "text": "Scheme"
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "Scheme"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "Scheme"
+            },
+            {
+              "code": "B1",
+              "mark": 1,
+              "text": "Objective line drawn"
+            },
+            {
+              "code": "dB1",
+              "mark": 1,
+              "text": "Objective line drawn"
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "Objective line drawn"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "Optimal vertex at identified"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "17 small clocks and 17 large clocks"
+            },
+            {
+              "code": "B1",
+              "mark": 1,
+              "text": "minutes"
+            }
+          ],
+          "diagnostics": []
+        },
+        {
+          "no": "7",
+          "totalMark": 15,
+          "declaredTotal": 15,
+          "points": [
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "Scheme"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "Scheme"
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "Float"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "Float"
+            },
+            {
+              "code": "B1",
+              "mark": 1,
+              "text": "Float"
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "..."
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "22 22"
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "4 workers required"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "4 workers required"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "At time activities D, E, F, G and H must be happening. Therefore five"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "At time activities D, E, F, G and H must be happening. Therefore five"
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "At time activities D, E, F, G and H must be happening. Therefore five"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "workers required"
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "e.g. H will now finish at time 17, which is the start time for L and M. M will"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "finish at time 24 delaying the project by 2 days."
+            }
+          ],
+          "diagnostics": []
+        },
+        {
+          "no": "8",
+          "totalMark": 10,
+          "declaredTotal": 10,
+          "points": [
+            {
+              "code": "B1",
+              "mark": 1,
+              "text": "Yes – it is a finite sequence of edges, with the end vertex of one edge the"
+            },
+            {
+              "code": "B1",
+              "mark": 1,
+              "text": "is a walk with no vertex repeated."
+            },
+            {
+              "code": "B1",
+              "mark": 1,
+              "text": "QR + ST (either 2 or 3 arcs)"
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "(x + 8) + (2x + 1) < 4x + 4 or 3x + 9 < 4x + 4 or 3x + 34 < 4x + 29"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "x > 5"
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "(3x + 1) + (2x – 1) < 4x + 8 or 5x < 4x + 8 or 5x + 22 < 4x + 30"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "x < 8"
+            },
+            {
+              "code": "M1",
+              "mark": 1,
+              "text": "or 21x + 257 = 19x + 269"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "or 21x + 257 = 19x + 269"
+            },
+            {
+              "code": "A1",
+              "mark": 1,
+              "text": "Length = 383 (m)"
+            }
+          ],
+          "diagnostics": []
+        }
+      ],
+      "qpQuestions": [
+        {
+          "no": "1",
+          "mark": 11,
+          "stem": "24 16 34 21 38 12 31 5 9 14 23\nThe eleven numbers above are to be packed into bins of size 60",
+          "parts": [
+            {
+              "label": "(a)",
+              "mark": 2,
+              "text": "Calculate a lower bound for the minimum number of bins required."
+            },
+            {
+              "label": "(b)",
+              "mark": 3,
+              "text": "Use the first‑fit bin packing algorithm to pack the numbers into bins of size 60"
+            },
+            {
+              "label": "(c)",
+              "mark": 4,
+              "text": "Use bubble sort to sort the list of numbers into descending order, showing the result\nafter each pass."
+            },
+            {
+              "label": "(d)",
+              "mark": 2,
+              "text": "Use the first‑fit decreasing bin packing algorithm to pack the numbers into bins of\nsize 60\n2 P79478A\n"
+            }
+          ]
+        },
+        {
+          "no": "2",
+          "mark": 5,
+          "stem": "START\nINPUT A\nA\nLet B (cid:31)\n10\n1 A\nLet C (cid:31) (B(cid:30) )\n2 B\nLet D = B – C\nIs Yes\nOUTPUT C\n–0.1 < D < 0.1?\nNo\nSTOP\nLet B = C\nFigure 1\nThe flowchart for an algorithm is shown above.\nThe input for the algorithm is a positive number.",
+          "parts": [
+            {
+              "label": "(a)",
+              "mark": 4,
+              "text": "Apply the algorithm using A = 1250. You must complete the table in the answer\nbook, showing the results at each step of the algorithm. Give your values to\n3 decimal places where necessary."
+            },
+            {
+              "label": "(b)",
+              "mark": 1,
+              "text": "State how the output, C, relates to the input, A\nP79478A 3\n Turn over"
+            }
+          ]
+        },
+        {
+          "no": "3",
+          "mark": 9,
+          "stem": "H\nC 20 F 40\n33 14\n17 24\n9\n48\n5\n12\nE G\nB\n22 I\n15\n81\n34 D 51\n18\nJ\n46\nA\nFigure 2\n[The total length of the network is 489]\nFigure 2 represents a network of cycle paths between ten locations, A, B, C. D, E, F,\nG, H, I and J. The number on each arc is the time, in minutes, to cycle between the\ncorresponding locations.",
+          "parts": [
+            {
+              "label": "(a)",
+              "mark": 1,
+              "text": "State, with a reason, whether the network is Eulerian, semi‑Eulerian or neither."
+            },
+            {
+              "label": "(b) (i)",
+              "mark": 0,
+              "text": "Use Dijkstra’s algorithm to determine the shortest time to cycle from A to H"
+            },
+            {
+              "label": "(ii)",
+              "mark": 6,
+              "text": "State the quickest cycle route from A to H\nThe paths from A to B, A to J and B to C become blocked and cannot be used."
+            },
+            {
+              "label": "(c)",
+              "mark": 2,
+              "text": "Determine the increase in the shortest time to cycle from A to H. You must justify\nyour answer.\n4 P79478A\n"
+            }
+          ]
+        },
+        {
+          "no": "4",
+          "mark": 10,
+          "stem": "A B C D E F G H\nA – 34 42 29 36 43 28 6x + 7\nB 34 – 27 40 28 51 43 8x – 2\nC 42 27 – 31 41 37 32 46\nD 29 40 31 – 25 34 43 39\nE 36 28 41 25 – 30 38 52\nF 43 51 37 34 30 – 31 48\nG 28 43 32 43 38 31 – 34\nH 6x + 7 8x – 2 46 39 52 48 34 –\nThe table shows the shortest distances, in miles, between eight towns, A, B, C, D, E, F,\nG and H, where x is an unknown positive integer.\nRaphael wants to visit all eight towns and needs to find a route that minimises the total\ndistance travelled returning to the starting point.\nAn initial upper bound for the length of Raphael’s route, obtained using the nearest\nneighbour algorithm starting at H, is 256 miles. This nearest neighbour route starts with\narc HG.",
+          "parts": [
+            {
+              "label": "(a)",
+              "mark": 3,
+              "text": "Use the nearest neighbour algorithm starting at A, to obtain an expression for a\nsecond upper bound for the length of Raphael’s route. You must state the route and\nits length in terms of x.\nGiven that the upper bound obtained by starting at A is better than the initial\nupper bound,"
+            },
+            {
+              "label": "(b)",
+              "mark": 3,
+              "text": "use the answer to part (a) to calculate the value of x"
+            },
+            {
+              "label": "(c)",
+              "mark": 3,
+              "text": "By deleting A and all its arcs, obtain a lower bound for the length of\nRaphael’s route."
+            },
+            {
+              "label": "(d)",
+              "mark": 1,
+              "text": "Write down the smallest interval that must contain the length of Raphael’s route.\nP79478A 5\n Turn over"
+            }
+          ]
+        },
+        {
+          "no": "5",
+          "mark": 6,
+          "stem": "Activity Immediately preceding activities\nA –\nB –\nC A\nD A\nE A, B\nF A, B\nG C, D\nH E\nI E\nJ F, G, H, I\nK F, I\nL K",
+          "parts": [
+            {
+              "label": "(a)",
+              "mark": 5,
+              "text": "Draw the activity network described in the precedence table, using activity on arc\nand the minimum number of dummies."
+            },
+            {
+              "label": "(b)",
+              "mark": 1,
+              "text": "Given that all activities have the same duration, state the critical activities.\n6 P79478A\n\n6. A clock manufacturer makes two sizes of clock, small and large. The profit on a small\nclock is £8 and the profit on a large clock is £18. The manufacturer wants to maximise\nthe total profit on the clocks and formulates this as a linear programming problem,\nincluding two constraints which are already known.\nLet x represent the number of small clocks.\nLet y represent the number of large clocks.\nMaximise P = 8x + 18y\nsubject to 3y  x\ny  4x\nThe manufacturer also knows that\n• the total number of clocks made must be at most 34\n• small clocks take 12 minutes to assemble\n• large clocks take 30 minutes to assemble\n• there is a maximum of 12 hours available to assemble the clocks"
+            },
+            {
+              "label": "(a)",
+              "mark": 3,
+              "text": "Formulate this information as additional constraints written as inequalities, with\nfully simplified integer coefficients."
+            },
+            {
+              "label": "(b)",
+              "mark": 2,
+              "text": "Represent these additional constraints on the graph in the answer book. Hence\ndetermine, and label, the feasible region, R"
+            },
+            {
+              "label": "(c)",
+              "mark": 3,
+              "text": "Use the objective line method to determine the optimal number of each type of\nclock to be made."
+            },
+            {
+              "label": "(d)",
+              "mark": 1,
+              "text": "Hence determine how much available assembly time is not used.\nP79478A 7\n Turn over"
+            }
+          ]
+        },
+        {
+          "no": "7",
+          "mark": 15,
+          "stem": "D(4)\nA(7) E(6) J(9)\nB(6) F(5) K(7)\nG(5) L(6)\nC(8)\nH(6) M(7)\nFigure 3\nA project is modelled by the activity network shown in Figure 3. The activities are\nrepresented by the arcs. The number in brackets on each arc gives the time, in days, to\ncomplete the activity. Each activity requires exactly one worker. The project is to be\ncompleted in the shortest possible time.",
+          "parts": [
+            {
+              "label": "(a)",
+              "mark": 4,
+              "text": "Complete the diagram in the answer book to show the early event times and the late\nevent times."
+            },
+            {
+              "label": "(b)",
+              "mark": 1,
+              "text": "Calculate the total float for activity M"
+            },
+            {
+              "label": "(c)",
+              "mark": 2,
+              "text": "Calculate a lower bound for the minimum number of workers required to complete\nthe project in the minimum time."
+            },
+            {
+              "label": "(d)",
+              "mark": 4,
+              "text": "Draw a Gantt (cascade) chart on the grid in the answer book.\n8 P79478A\n"
+            },
+            {
+              "label": "(e)",
+              "mark": 2,
+              "text": "Use the Gantt chart to determine the minimum number of workers required to\ncomplete the project in the minimum time. You must make specific reference to the\nnumber of workers, activities and times.\nThe start of activity H is now delayed by 3 days."
+            },
+            {
+              "label": "(f)",
+              "mark": 2,
+              "text": "Determine what effect this has on the completion time for the project, justifying\nyour answer.\nP79478A 9\n Turn over"
+            }
+          ]
+        },
+        {
+          "no": "8",
+          "mark": 10,
+          "stem": "M x + 8 Q\n2x + 1\n28 22\n4x + 4\n27\n32 N\nL R T\n25\n4x + 8\n29\n25\n26 3x + 1\nP 2x – 1 S\nFigure 4\n[The total length of the network is 16x + 235]\nFigure 4 shows a network of cables between eight computer stations, L, M, N, P, Q, R,\nS and T. The number on each arc is the distance, in metres, between the corresponding\nnodes, where x is an unknown value less than 12",
+          "parts": [
+            {
+              "label": "(a)",
+              "mark": 2,
+              "text": "State whether LMNPRST is an example of a path, giving reasons for your answer.\nAn engineer must check every cable for damage. She must find a route of minimum\nlength, which travels along every cable at least once, starting at L and finishing at T.\nGiven that each of the two possible routes repeats exactly 3 arcs,"
+            },
+            {
+              "label": "(b)",
+              "mark": 5,
+              "text": "determine the range of possible values of x\nGiven that the two possible routes have the same length,"
+            },
+            {
+              "label": "(c)",
+              "mark": 3,
+              "text": "calculate the length of the route, justifying your answer.\nTOTAL FOR PAPER IS 75 MARKS\n10 P79478A\n\nBLANK PAGE\nP79478A 11\n\nBLANK PAGE\n12 P79478A\n\nPlease check the examination details below before entering your candidate information\nCandidate surname Other names\nCentre Number Candidate Number\nPearson Edexcel International Advanced Level\nThursday 14 May 2026\nPaper\nMorning (Time: 1 hour 30 minutes) WDM11/01\nreference\n \nMathematics\nInternational Advanced Subsidiary/Advanced Level\nDecision Mathematics D1\nAnswer Book Total Marks\nDo not return the question paper with the answer book.\nTurn over\nP79478A\n*P79478A0120*\n©2026 Pearson Education Ltd.\nP:1/1/1/1/"
+            }
+          ]
+        },
+        {
+          "no": "1",
+          "mark": 11,
+          "stem": "24 16 34 21 38 12 31 5 9 14 23\nAERA\nDO\n_____________________________________________________________________________________ NOT\nSIHT\n_____________________________________________________________________________________\nWRITE NI\n_____________________________________________________________________________________\n_____________________________________________________________________________________ IN ETIRW\n_____________________________________________________________________________________ THIS\nTON\n_____________________________________________________________________________________\nAREA\n_____________________________________________________________________________________ OD\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\nDO\nAERA\n_____________________________________________________________________________________\nNOT\nSIHT\n_____________________________________________________________________________________\n_____________________________________________________________________________________ WRITE\nNI\n_____________________________________________________________________________________\nETIRW\nIN\nTHIS\n_____________________________________________________________________________________\nTON\n_____________________________________________________________________________________\nAREA\n_____________________________________________________________________________________\nOD\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________ O AERA\nD\nNOT\n_____________________________________________________________________________________\nSIHT\nWRITE NI\n_____________________________________________________________________________________\n_____________________________________________________________________________________\nIN ETIRW\n_____________________________________________________________________________________\nTHIS\n_____________________________________________________________________________________\nTON\nAREA\n_____________________________________________________________________________________\nOD\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n2\n*P79478A0220* \nQuestion 1 continued\n24 16 34 21 38 12 31 5 9 14 23\nAERA\nDO\nNOT _____________________________________________________________________________________\nSIHT\n_____________________________________________________________________________________\nWRITE NI\n_____________________________________________________________________________________\nIN ETIRW _____________________________________________________________________________________\nTHIS _____________________________________________________________________________________\nTON\n_____________________________________________________________________________________\nAREA\nOD _____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\nDO\nAERA\n_____________________________________________________________________________________\nNOT\nSIHT\n_____________________________________________________________________________________\nWRITE _____________________________________________________________________________________\nNI\n_____________________________________________________________________________________\nETIRW\nIN\nTHIS\n_____________________________________________________________________________________\nTON\n_____________________________________________________________________________________\nAREA\n_____________________________________________________________________________________\nOD\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\nO AERA _____________________________________________________________________________________\nD\nNOT\n_____________________________________________________________________________________\nSIHT\nWRITE NI\n_____________________________________________________________________________________\n_____________________________________________________________________________________\nIN ETIRW\n_____________________________________________________________________________________\nTHIS\n_____________________________________________________________________________________\nTON\nAREA\n_____________________________________________________________________________________\nOD\n_____________________________________________________________________________________\n3\n *P79478A0320* Turn over\n2. You may not need to use all the rows in this table.\nAERA\nIs\nDO\nA B C D –0.1 < D < 0.1\n? NOT\nSIHT\nWRITE NI\nIN ETIRW\nTHIS\nTON\nAREA\nOD\nDO\nAERA\nNOT\nSIHT\nWRITE\nNI\nETIRW\nIN\nTHIS\nTON\nAREA\nOD\nO AERA\nD\nNOT\nSIHT\nWRITE NI\nIN ETIRW\nTHIS\nTON\nAREA\nOD\n4\n*P79478A0420* \nQuestion 2 continued\nAERA\nIs\nDO\nA B C D –0.1 < D < 0.1\nNOT ?\nSIHT\nWRITE NI\nIN ETIRW\nTHIS\nTON\nAREA\nOD\nDO\nAERA\nNOT\nSIHT Output ______________________________\nWRITE\nNI\n_____________________________________________________________________________________\nETIRW\nIN\n_____________________________________________________________________________________\nTHIS _____________________________________________________________________________________\nTON\nAREA\n_____________________________________________________________________________________\nOD _____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\nD _____________________________________________________________________________________\nO AERA\n_____________________________________________________________________________________\nNOT\nSIHT _____________________________________________________________________________________\nWRITE NI _____________________________________________________________________________________\nIN ETIRW\n_____________________________________________________________________________________\nTHIS\n_____________________________________________________________________________________\nTON _____________________________________________________________________________________\nAREA\nOD _____________________________________________________________________________________\n_____________________________________________________________________________________\n5\n *P79478A0520* Turn over\n________________________________________________________________________________________________________________________ ________________________________________________________________________________________________________________________ IN\nlaniF eulav\nAERA\nDO\nseulav NOT\nSIHT\n:yeK gnillebal\nfo\nredrO WRITE NI\ngnikroW\nIN ETIRW\nxetreV THIS\n9\nTON\nH AREA\nI\nOD\n15\n42\n21\n04\n18\n______________________________________ ______________________________________ ETIRW\nDO\nJ\nAERA\nNOT\nG\n41\nSIHT\nWRITE\nNI\n84\n64 THIS\nTON\nF\nAREA\n22 D\nOD\n33\n81\n02\nE\n:H\n:H\not\not\nA\nA D\n51 morf O AERA\nmorf\nNOT\nelcyc SIHT\nA\netuor\not WRITE NI\nC 5\nelcyc\n43 emit\nIN ETIRW\n71\ntsekciuQ THIS\ntsetrohS\nTON\nAREA\nB OD\n)i( )ii(\n)a( )b(\n.3\n6\n*P79478A0620* \nQuestion 3 continued\n_____________________________________________________________________________________\nAERA _____________________________________________________________________________________\nDO\nNOT\n_____________________________________________________________________________________\nSIHT\nWRITE NI\n_____________________________________________________________________________________\n_____________________________________________________________________________________\nIN ETIRW\n_____________________________________________________________________________________\nTHIS\n_____________________________________________________________________________________\nTON\nAREA\n_____________________________________________________________________________________\nOD\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\nDO\nAERA\n_____________________________________________________________________________________\nNOT _____________________________________________________________________________________\nSIHT _____________________________________________________________________________________\nWRITE\nNI _____________________________________________________________________________________\nETIRW\nIN _____________________________________________________________________________________\nTHIS _____________________________________________________________________________________\nTON\n_____________________________________________________________________________________\nAREA\nOD _____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\nD _____________________________________________________________________________________\nO AERA\n_____________________________________________________________________________________\nNOT\nSIHT _____________________________________________________________________________________\nWRITE NI _____________________________________________________________________________________\nIN ETIRW\n_____________________________________________________________________________________\n_____________________________________________________________________________________\nTHIS\nTON _____________________________________________________________________________________\nAREA _____________________________________________________________________________________\nOD\n_____________________________________________________________________________________\n7\n *P79478A0720* Turn over",
+          "parts": []
+        },
+        {
+          "no": "4",
+          "mark": 10,
+          "stem": "A B C D E F G H\nAERA\nDO\nNOT\nA – 34 42 29 36 43 28 6x + 7\nSIHT\nWRITE NI\nB 34 – 27 40 28 51 43 8x – 2\nIN ETIRW\nC 42 27 – 31 41 37 32 46\nD 29 40 31 – 25 34 43 39 THIS\nTON\nE 36 28 41 25 – 30 38 52 AREA\nOD\nF 43 51 37 34 30 – 31 48\nG 28 43 32 43 38 31 – 34\nH 6x + 7 8x – 2 46 39 52 48 34 –\nDO\nAERA\n_____________________________________________________________________________________\n_____________________________________________________________________________________ NOT\n_____________________________________________________________________________________ SIHT\nWRITE\n_____________________________________________________________________________________ NI\nETIRW\n_____________________________________________________________________________________ IN\n_____________________________________________________________________________________ THIS\nTON\nAREA\n_____________________________________________________________________________________\n_____________________________________________________________________________________ OD\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________ D\nO AERA\n_____________________________________________________________________________________\nNOT\n_____________________________________________________________________________________ SIHT\n_____________________________________________________________________________________ WRITE NI\nIN ETIRW\n_____________________________________________________________________________________\n_____________________________________________________________________________________\nTHIS\n_____________________________________________________________________________________ TON\n_____________________________________________________________________________________ AREA\nOD\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n8\n*P79478A0820* \nQuestion 4 continued\nAERA\nDO A B C D E F G H\nNOT\nSIHT\nA – 34 42 29 36 43 28 6x + 7\nWRITE NI\nB 34 – 27 40 28 51 43 8x – 2\nIN ETIRW\nC 42 27 – 31 41 37 32 46\nTHIS\nTON D 29 40 31 – 25 34 43 39\nAREA\nOD\nE 36 28 41 25 – 30 38 52\nF 43 51 37 34 30 – 31 48\nG 28 43 32 43 38 31 – 34\nH 6x + 7 8x – 2 46 39 52 48 34 –\nDO\nAERA\n_____________________________________________________________________________________\nNOT\nSIHT\n_____________________________________________________________________________________\nWRITE _____________________________________________________________________________________\nNI\n_____________________________________________________________________________________\nETIRW\nIN\nTHIS\n_____________________________________________________________________________________\nTON\n_____________________________________________________________________________________\nAREA _____________________________________________________________________________________\nOD\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\nO AERA _____________________________________________________________________________________\nD\nNOT _____________________________________________________________________________________\nSIHT\nWRITE NI\n_____________________________________________________________________________________\n_____________________________________________________________________________________\nIN ETIRW\n_____________________________________________________________________________________\nTHIS\n_____________________________________________________________________________________\nTON\nAREA\n_____________________________________________________________________________________\nOD\n_____________________________________________________________________________________\n9\n *P79478A0920* Turn over",
+          "parts": []
+        },
+        {
+          "no": "5",
+          "mark": 6,
+          "stem": "AERA\nDO\nNOT\nSIHT\nWRITE NI\nIN ETIRW\nTHIS\nTON\nAREA\nOD\nDO\nAERA\nNOT\nSIHT\nWRITE\nNI\nETIRW\nIN\nTHIS\nTON\nAREA\nOD\nO AERA\nD\nNOT\nSIHT\nWRITE NI\nIN ETIRW\nTHIS\nTON\nAREA\nOD\n10\n*P79478A01020* \nQuestion 5 continued\nAERA\nDO\nNOT\nSIHT\nWRITE NI\nIN ETIRW\nTHIS\nTON\nAREA\nOD\nDO\nAERA\nNOT\nSIHT\nWRITE\nNI\nETIRW\nIN\nTHIS\n_____________________________________________________________________________________\nTON\nAREA _____________________________________________________________________________________\nOD\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\nO AERA _____________________________________________________________________________________\nD\nNOT _____________________________________________________________________________________\nSIHT\n_____________________________________________________________________________________\nWRITE NI\n_____________________________________________________________________________________\nIN ETIRW _____________________________________________________________________________________\nTHIS _____________________________________________________________________________________\nTON\n_____________________________________________________________________________________\nAREA\nOD\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n11\n *P79478A01120* Turn over",
+          "parts": []
+        },
+        {
+          "no": "6",
+          "mark": 9,
+          "stem": "y\nAERA\n35\nDO\nNOT\nSIHT\n30 WRITE NI\nIN ETIRW\nTHIS\nTON\n25\nAREA\nOD\n20\n15\nDO\nAERA\nNOT\nSIHT\n10\nWRITE\nNI\nETIRW\nIN\n5\nTHIS\nTON\nAREA\nOD\n0\nx\n0 5 10 15 20 25 30 35\nTurn over for a spare copy of the graph if you need to redraw your answer to part (b).\n_____________________________________________________________________________________\nO AERA\nD\n_____________________________________________________________________________________\n_____________________________________________________________________________________ NOT\nSIHT\n_____________________________________________________________________________________\nWRITE NI\n_____________________________________________________________________________________\n_____________________________________________________________________________________ IN ETIRW\n_____________________________________________________________________________________ THIS\nTON\n_____________________________________________________________________________________\nAREA\n_____________________________________________________________________________________ OD\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n12\n*P79478A01220* \nQuestion 6 continued\n_____________________________________________________________________________________\nAERA _____________________________________________________________________________________\nDO\nNOT\n_____________________________________________________________________________________\nSIHT\nWRITE NI\n_____________________________________________________________________________________\n_____________________________________________________________________________________\nIN ETIRW\n_____________________________________________________________________________________\nTHIS\n_____________________________________________________________________________________\nTON\nAREA\n_____________________________________________________________________________________\nOD\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\nDO\nAERA\n_____________________________________________________________________________________\nNOT _____________________________________________________________________________________\nSIHT _____________________________________________________________________________________\nWRITE\nNI _____________________________________________________________________________________\nETIRW\nIN _____________________________________________________________________________________\nTHIS _____________________________________________________________________________________\nTON\n_____________________________________________________________________________________\nAREA\nOD _____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\nD _____________________________________________________________________________________\nO AERA\n_____________________________________________________________________________________\nNOT\nSIHT _____________________________________________________________________________________\nWRITE NI _____________________________________________________________________________________\nIN ETIRW\n_____________________________________________________________________________________\n_____________________________________________________________________________________\nTHIS\nTON _____________________________________________________________________________________\nAREA _____________________________________________________________________________________\nOD\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n13\n *P79478A01320* Turn over\nQuestion 6 continued\n_____________________________________________________________________________________\n_____________________________________________________________________________________ AERA\nDO\nNOT\n_____________________________________________________________________________________\nSIHT\nWRITE NI\n_____________________________________________________________________________________\n_____________________________________________________________________________________\nIN ETIRW\n_____________________________________________________________________________________\nTHIS\n_____________________________________________________________________________________\nTON\nAREA\n_____________________________________________________________________________________\nOD\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\nDO\nAERA\n_____________________________________________________________________________________\n_____________________________________________________________________________________ NOT\n_____________________________________________________________________________________ SIHT\nWRITE\n_____________________________________________________________________________________ NI\nETIRW\n_____________________________________________________________________________________ IN\n_____________________________________________________________________________________ THIS\nTON\n_____________________________________________________________________________________\nAREA\n_____________________________________________________________________________________ OD\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________ D\nO AERA\n_____________________________________________________________________________________\nNOT\n_____________________________________________________________________________________ SIHT\n_____________________________________________________________________________________ WRITE NI\nIN ETIRW\n_____________________________________________________________________________________\n_____________________________________________________________________________________\nTHIS\n_____________________________________________________________________________________ TON\n_____________________________________________________________________________________ AREA\nOD\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n14\n*P79478A01420* \nQuestion 6 continued\n_____________________________________________________________________________________\nAERA _____________________________________________________________________________________\nDO\nNOT\n_____________________________________________________________________________________\nSIHT\nWRITE NI\n_____________________________________________________________________________________\n_____________________________________________________________________________________\nIN ETIRW\n_____________________________________________________________________________________\nTHIS\n_____________________________________________________________________________________\nTON\nAREA\n_____________________________________________________________________________________\nOD\n_____________________________________________________________________________________\n_____________________________________________________________________________________\nUse this graph only if you need to redraw your answer to part (b).\ny\n35\nDO\nAERA\nNOT\nSIHT 30\nWRITE\nNI\nETIRW\nIN\nTHIS\n25\nTON\nAREA\nOD\n20\n15\nO AERA\nD\nNOT\n10\nSIHT\nWRITE NI\nIN ETIRW\n5\nTHIS\nTON\nAREA 0\nOD x\n0 5 10 15 20 25 30 35\n15\n *P79478A01520* Turn over",
+          "parts": []
+        },
+        {
+          "no": "7",
+          "mark": 15,
+          "stem": "D(4)\nAERA\nDO\nNOT\nSIHT\nWRITE NI\nE(6) J(9)\nA(7)\nIN ETIRW\nTHIS\nB(6) F(5) K(7)\nTON\nAREA\nKey:\nOD\nearly\nG(5) event\nC(8) L(6)\ntime\nlate\nevent\ntime\nH(6) M(7) DO\nAERA\nNOT\n_____________________________________________________________________________________\nSIHT\n_____________________________________________________________________________________ WRITE\nNI\n_____________________________________________________________________________________\nETIRW\nIN\n_____________________________________________________________________________________\nTHIS\n_____________________________________________________________________________________\nTON\n_____________________________________________________________________________________ AREA\nOD\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________ O AERA\nD\n_____________________________________________________________________________________ NOT\nSIHT\nWRITE NI\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________ IN ETIRW\n_____________________________________________________________________________________ THIS\nTON\nAREA\n_____________________________________________________________________________________\nOD\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n16\n*P79478A01620* \nQuestion 7 continued\n0 2 4 6 8 10 12 14 16 18 20 22 24\nAERA\nDO\nNOT\nSIHT\nWRITE NI\nIN ETIRW\nTHIS\nTON\nAREA\nOD\nDO\nAERA\nNOT\nSIHT\nWRITE\nNI\nETIRW\nIN\nTHIS\nTON\nAREA\nOD\nO AERA\nD\nNOT\nSIHT\n_____________________________________________________________________________________\nWRITE NI\n_____________________________________________________________________________________\n_____________________________________________________________________________________\nIN ETIRW\n_____________________________________________________________________________________\nTHIS\nTON\n_____________________________________________________________________________________\nAREA _____________________________________________________________________________________\nOD\n_____________________________________________________________________________________\n17\n *P79478A01720* Turn over",
+          "parts": []
+        },
+        {
+          "no": "8",
+          "mark": 10,
+          "stem": "M x + 8 Q\nAERA\nDO\nNOT\n2x + 1 SIHT\n28 22\n27 + 4 WRITE NI\n4x\nIN ETIRW\n32 N\nL R T THIS\n25\nTON\nAREA\nOD\n4x + 8\n29\n25\n26 3x + 1\nP 2x – 1 S\n_____________________________________________________________________________________ DO\nAERA\nNOT\n_____________________________________________________________________________________\nSIHT\n_____________________________________________________________________________________\n_____________________________________________________________________________________ WRITE\nNI\nETIRW\n_____________________________________________________________________________________\nIN\nTHIS\n_____________________________________________________________________________________\n_____________________________________________________________________________________ TON\nAREA\n_____________________________________________________________________________________\nOD\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\nO AERA\nD\n_____________________________________________________________________________________\nNOT\n_____________________________________________________________________________________\nSIHT\nWRITE NI\n_____________________________________________________________________________________\n_____________________________________________________________________________________\nIN ETIRW\n_____________________________________________________________________________________\nTHIS\n_____________________________________________________________________________________\nTON\nAREA\n_____________________________________________________________________________________\nOD\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n18\n*P79478A01820* \nQuestion 8 continued\n_____________________________________________________________________________________\nAERA _____________________________________________________________________________________\nDO\nNOT\n_____________________________________________________________________________________\nSIHT\nWRITE NI\n_____________________________________________________________________________________\n_____________________________________________________________________________________\nIN ETIRW\n_____________________________________________________________________________________\nTHIS\n_____________________________________________________________________________________\nTON\nAREA\n_____________________________________________________________________________________\nOD\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\nDO\nAERA\n_____________________________________________________________________________________\nNOT _____________________________________________________________________________________\nSIHT _____________________________________________________________________________________\nWRITE\nNI _____________________________________________________________________________________\nETIRW\nIN _____________________________________________________________________________________\nTHIS _____________________________________________________________________________________\nTON\n_____________________________________________________________________________________\nAREA\nOD _____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\nD _____________________________________________________________________________________\nO AERA\n_____________________________________________________________________________________\nNOT\nSIHT _____________________________________________________________________________________\nWRITE NI _____________________________________________________________________________________\nIN ETIRW\n_____________________________________________________________________________________\n_____________________________________________________________________________________\nTHIS\nTON _____________________________________________________________________________________\nAREA _____________________________________________________________________________________\nOD\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n19\n *P79478A01920* Turn over\nQuestion 8 continued\n_____________________________________________________________________________________\nDO\n_____________________________________________________________________________________\nNOT\n_____________________________________________________________________________________\nWRITE\n_____________________________________________________________________________________\n_____________________________________________________________________________________\nIN\n_____________________________________________________________________________________\nTHIS\n_____________________________________________________________________________________\nAREA\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\nDO\n_____________________________________________________________________________________\n_____________________________________________________________________________________ NOT\nWRITE\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________ IN\n_____________________________________________________________________________________ THIS\n_____________________________________________________________________________________\nAREA\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________\n_____________________________________________________________________________________ D\nO\n_____________________________________________________________________________________\nNOT\n_____________________________________________________________________________________\n_____________________________________________________________________________________ WRITE\n_____________________________________________________________________________________\nIN\n_____________________________________________________________________________________\nTHIS\n_____________________________________________________________________________________\nAREA\nTOTAL FOR PAPER IS 75 MARKS\n20\n*P79478A02020* ",
+          "parts": []
+        }
+      ],
+      "diagnostics": [
+        "格式判定：edexcel 命中 1 条证据（{\"edexcel\":1,\"aqa\":0,\"ap\":0}）",
+        "第 1 页：找不到表头（Scheme/Marks）⇒ 该页不解析",
+        "第 2 页：找不到表头（Scheme/Marks）⇒ 该页不解析",
+        "第 3 页：找不到表头（Scheme/Marks）⇒ 该页不解析",
+        "第 4 页：找不到表头（Scheme/Marks）⇒ 该页不解析",
+        "第 5 页：找不到表头（Scheme/Marks）⇒ 该页不解析"
+      ]
+    }
+  ]
+}

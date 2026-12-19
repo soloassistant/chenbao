@@ -1,0 +1,268 @@
+#!/usr/bin/env node
+/**
+ * ms-header-plan.mjs —— **抽取候选计划**（共享纯函数；抽取器与门禁共用同一份实现）。
+ *
+ * ## 为什么要有它（2026-12-19 实测）
+ *
+ * 共享表头层（`ms-header.mjs`）落地时**直接替换**了三个解析器的旧表头判据，
+ * 全量重抽实测 **gained 50 / regressed 19** —— 那 19 份原本可答题的卷变成不可答
+ * （新判据给的**列边界**与旧的不同 ⇒ 切出的列不一样 ⇒ Σ 对不上封面总分）。
+ *
+ * ⇒ **判据改动不得替换旧判据，只能作为新增候选**：
+ *   · 阶段 1 = **legacy**（旧判据，顺序与 2026-12-19 之前**逐字一致**）⇒ 零回归；
+ *   · 阶段 2 = **shared**（共享表头层）—— 只在阶段 1 全不过时才有机会。
+ *   最终仍由**官方总分对账**择优（`ms-extract-select.mjs`）⇒ 判据本身没有放松。
+ *
+ * ⚠ 计划顺序 = **候选优先级**（`selectExtraction()` 取第一个 `ok` 的）。
+ *   所以「legacy 全部排在 shared 之前」这条性质必须**可机器核对**（门禁 A75），
+ *   否则有人把 shared 提到前面 ⇒ 又会引入 19 份回归而没人发现。
+ *
+ * 纯函数：不读文件、不联网、不依赖本机状态。
+ */
+
+/** 表头口径：`legacy` = 旧判据（首选）；`shared` = 共享表头层（新增候选）。 */
+export const HEADER_MODES = ['legacy', 'shared'];
+
+/** Marks 列左缘的两个候选余量（实测：收到 6 与放到 12 各对一半的卷）。 */
+export const MARKS_LEFT_GAPS = [6, 12];
+
+/**
+ * **判据代际**（顺序即优先级；门禁按它核对「判据只能新增、不能替换」）。
+ *
+ * · `legacy`         —— 2026-12-19 之前的原判据（顺序与当时**逐字一致**）；
+ * · `shared`         —— 共享表头层；
+ * · `official-totals`—— 官方总分三层对账；
+ * · `level-bands`    —— 判据 X（等级档形态 + 主表裸数字 + 噪声精确化）。
+ *
+ * ⚠ 每一代都必须**整体排在上一代之后** ⇒ 旧判据永远优先 ⇒ 结构上不可能回归。
+ */
+export const STAGES = ['legacy', 'shared', 'official-totals', 'level-bands', 'part-titles'];
+
+/**
+ * 候选计划（纯函数）：**顺序即优先级**。
+ *
+ * ⚠ 阶段 1 的条目与 2026-12-19 之前的抽取顺序**逐条一致**
+ *   （mark-points → answer-table → mcq-key → old-style → bracket-inline
+ *     → line-marks(gap×dropShell) → line-marks(codesAsMarks)）
+ *   ⇒ 当时能答题的卷现在还能答题（零回归）。
+ *
+ * @returns {Array<{parser:string, headerMode:string|null, variant:string, stage:string,
+ *                  gap?:number, dropShell?:boolean, codesAsMarks?:boolean,
+ *                  excludeMarkWord?:boolean, noisePublishedExact?:boolean}>}
+ */
+export function candidatePlan() {
+  const plan = [];
+  /** 当前代际（每换一代就把 `stage` 换掉）。 */
+  let stage = STAGES[0];
+  /** 压入一个候选（自动带上代际标记）。 */
+  const push = (step) => { plan.push({ stage, ...step }); };
+
+  /* ── 阶段 1：legacy（与历史抽取逐字一致） ── */
+  push({ parser: 'mark-points', headerMode: 'legacy', variant: '' });
+  push({ parser: 'answer-table', headerMode: null, variant: '' });
+  push({ parser: 'mcq-key', headerMode: null, variant: '' });
+  push({ parser: 'old-style', headerMode: 'legacy', variant: '' });
+  push({ parser: 'bracket-inline', headerMode: null, variant: '' });
+  for (const gap of MARKS_LEFT_GAPS) {
+    for (const dropShell of [false, true]) {
+      push({
+        parser: 'line-marks',
+        headerMode: 'legacy',
+        variant: `marksLeftGap=${gap}${dropShell ? ',dropShell' : ''}`,
+        gap,
+        dropShell,
+        codesAsMarks: false
+      });
+    }
+  }
+  for (const gap of MARKS_LEFT_GAPS) {
+    for (const dropShell of [false, true]) {
+      push({
+        parser: 'line-marks',
+        headerMode: 'legacy',
+        variant: `marksLeftGap=${gap},codesAsMarks${dropShell ? ',dropShell' : ''}`,
+        gap,
+        dropShell,
+        codesAsMarks: true
+      });
+    }
+  }
+
+  /* ── 阶段 2：shared（**新增**候选，排在 legacy 之后 ⇒ legacy 优先 ⇒ 零回归） ── */
+  stage = STAGES[1];
+  push({ parser: 'mark-points', headerMode: 'shared', variant: 'shared-header' });
+  push({ parser: 'old-style', headerMode: 'shared', variant: 'shared-header' });
+  for (const gap of MARKS_LEFT_GAPS) {
+    for (const dropShell of [false, true]) {
+      push({
+        parser: 'line-marks',
+        headerMode: 'shared',
+        variant: `shared-header,marksLeftGap=${gap}${dropShell ? ',dropShell' : ''}`,
+        gap,
+        dropShell,
+        codesAsMarks: false
+      });
+    }
+  }
+  for (const gap of MARKS_LEFT_GAPS) {
+    for (const dropShell of [false, true]) {
+      push({
+        parser: 'line-marks',
+        headerMode: 'shared',
+        variant: `shared-header,marksLeftGap=${gap},codesAsMarks${dropShell ? ',dropShell' : ''}`,
+        gap,
+        dropShell,
+        codesAsMarks: true
+      });
+    }
+  }
+
+  /* ── 阶段 3：official-totals（**新增**候选，排在 legacy / shared 之后 ⇒ 零回归） ──
+   * ⚠ 2026-12-19 新增：官方 ms 的**大题级总分**印在 `Total: N` 行里，
+   *   旧解析器没读它 ⇒ `Total:` 的数字被当给分点重复累加（实测 0610/w16/s31：Σ=160=2×80）
+   *   ⇒ 整族判负。本候选专治这一族，且**只排在最后** ⇒ 旧判据仍优先。
+   *
+   * ⚠ **小问总分的两个载体各做一个候选**（实测 9700/s15/ms21）：
+   *   · `column` = Marks 列裸数字（0610 族）；
+   *   · `bracket` = 行内方括号 `[5]` / `[max 2]`（9700/9709 族）。
+   *   ⇒ 二者**不混用**，由官方总分对账择优。 */
+  stage = STAGES[2];
+  for (const source of ['column', 'bracket']) {
+    for (const headerMode of ['legacy', 'shared']) {
+      push({
+        parser: 'official-totals',
+        headerMode,
+        variant: `official-totals,${source}${headerMode === 'shared' ? ',shared-header' : ''}`,
+        partMarkSource: source
+      });
+    }
+  }
+
+  /* ── 阶段 4：判据 X（**新增**候选，排在 legacy / shared / official-totals 之后 ⇒ 零回归）──
+   * ⚠ 2026-12-19 新增：**等级档形态**（官方 ms 对写作/阅读卷只印等级档，不印逐点分值）
+   *   + **主表裸数字**（Marks 列里的档位分值写成 `5 marks` ⇒ 要排除掉）
+   *   + **噪声精确化**（旧规则 `/PUBLISHED/i` 会把正文里提到 published 的行整行丢掉）。
+   *
+   * · `bare-marks` = `line-marks` 变体：Marks 列只认**裸整数**（后面紧跟 `mark`/`marks` 的一律排除
+   *   —— 那是等级档表的档位分值）+ 噪声规则精确化。
+   *   实测 9093/12：3 张档表共 21 个档位分值混进主表 ⇒ Σ 55 ≠ 封面 50；排除后 10+15+25 = 50 ✔
+   * · `exact-noise` = 只做噪声精确化（不动 Marks 列读法）。
+   * · `level-bands` = **等级档表**形态：每个 `Marking criteria for …` 块 = 一个自评单元，
+   *   单元满分 = 块内各档表满分之和（档表满分 = 表内档位分值上界的最大值）。
+   *   实测 0500/22：Writing 25 + Reading 15 + Content&structure 16 + Style&accuracy 24 = 80 ✔
+   *
+   * ⚠ 排在**最后** ⇒ 旧判据仍优先 ⇒ 结构上不可能回归。 */
+  stage = STAGES[3];
+  for (const headerMode of ['legacy', 'shared']) {
+    for (const gap of MARKS_LEFT_GAPS) {
+      for (const dropShell of [false, true]) {
+        push({
+          parser: 'line-marks',
+          headerMode,
+          variant: `bare-marks,marksLeftGap=${gap}${dropShell ? ',dropShell' : ''}`,
+          gap,
+          dropShell,
+          codesAsMarks: false,
+          excludeMarkWord: true,
+          noisePublishedExact: true
+        });
+        push({
+          parser: 'line-marks',
+          headerMode,
+          variant: `exact-noise,marksLeftGap=${gap}${dropShell ? ',dropShell' : ''}`,
+          gap,
+          dropShell,
+          codesAsMarks: false,
+          excludeMarkWord: false,
+          noisePublishedExact: true
+        });
+      }
+    }
+  }
+  push({ parser: 'level-bands', headerMode: null, variant: 'level-bands' });
+
+  /* ── 阶段 5：判据 Y（**新增**候选，排在所有旧代之后 ⇒ 零回归）──
+   * ⚠ 2026-12-19 新增：**Part 明写满分**形态 ——
+   *   官方 ms 把每个 Part 的满分直接印在标题里（`Part (a) – Commentary (maximum 15 marks)`），
+   *   既没有 `Question/Answer/Marks` 表头，也没有逐点分值
+   *   ⇒ 前面所有解析器都读不到任何分值 ⇒ 整族落在缺口里。
+   *
+   * · 判据：每题满分 P = Σ(各 Part 满分)；题数 N = ms 明写的题数
+   *   （或由官方每题分值反推）；**对账** P × N == 封面官方总分。
+   * · 实测 8693/11–13、9093/11–13 共 57 份可由此放行。
+   * · ⚠ 排在**最后** ⇒ 旧判据仍优先 ⇒ 结构上不可能回归。 */
+  stage = STAGES[4];
+  push({ parser: 'part-titles', headerMode: null, variant: 'part-titles' });
+
+  return plan;
+}
+
+/**
+ * 计划里某个解析器的第一个候选在哪个位置（纯函数）。
+ *
+ * @param {Array} plan
+ * @param {string} parser
+ * @param {string} headerMode
+ * @returns {number} 下标；找不到 ⇒ -1
+ */
+export function firstIndexOf(plan, parser, headerMode) {
+  const list = Array.isArray(plan) ? plan : [];
+  for (let i = 0; i < list.length; i += 1) {
+    const s = list[i];
+    if (s && s.parser === parser && s.headerMode === headerMode) return i;
+  }
+  return -1;
+}
+
+/**
+ * 计划里某一**代际**（stage）的下标区间（纯函数；门禁直接调用）。
+ *
+ * @param {Array} plan
+ * @param {string} stage
+ * @returns {{first:number, last:number, count:number}} 没有 ⇒ first=-1
+ */
+export function stageRange(plan, stage) {
+  const list = Array.isArray(plan) ? plan : [];
+  let first = -1;
+  let last = -1;
+  let count = 0;
+  for (let i = 0; i < list.length; i += 1) {
+    if (list[i] && list[i].stage === stage) {
+      if (first < 0) first = i;
+      last = i;
+      count += 1;
+    }
+  }
+  return { first, last, count };
+}
+
+/**
+ * 计划的**代际顺序**是不是严格递增（纯函数；门禁直接调用）。
+ *
+ * 判据：每一代的候选都**整体**排在上一代之后（中间不许夹别的代际）。
+ * ⇒ 这就是「判据只能新增、不能替换」的**结构保证**：旧代永远优先 ⇒ 零回归。
+ *
+ * @param {Array} plan
+ * @param {string[]} stages 代际顺序
+ * @returns {{ok:boolean, order:number[], ranges:Array}}
+ */
+export function stageOrderOk(plan, stages = STAGES) {
+  const list = Array.isArray(plan) ? plan : [];
+  const order = list.map((s) => stages.indexOf(s && s.stage));
+  const ranges = stages.map((st) => stageRange(list, st));
+  let ok = true;
+  let seen = -1;
+  for (const o of order) {
+    if (o < 0) { ok = false; break; }
+    if (o < seen) { ok = false; break; }
+    seen = o;
+  }
+  /* 每一代必须**连续**（不能被后面的代际插队） */
+  for (let k = 0; k < stages.length; k += 1) {
+    const r = ranges[k];
+    if (r.count && r.last - r.first + 1 !== r.count) ok = false;
+  }
+  return { ok, order, ranges };
+}
+
+export default { HEADER_MODES, MARKS_LEFT_GAPS, STAGES, candidatePlan, firstIndexOf, stageRange, stageOrderOk };

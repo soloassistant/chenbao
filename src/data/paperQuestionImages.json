@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-12T18:49:46.019Z",
+  "generatedAt": "2026-12-14T15:23:27.058Z",
   "note": "**题面图**登记：把官方原件的题面区域渲染成 PNG（pypdfium2 裁剪），补上「含图 / 选项在图上」的题。`image` 是**站内相对路径**（同源 ⇒ 无 CORS；小程序端由客户端补绝对域名）。本文件只登记**源 PDF 能派生的事实**（页码 / bbox / 答案 / 源 PDF 的 sha256）；PNG 的字节数与 sha256 写在构建期产物 `papers/<key>/img/manifest.json` 里（渲染结果依赖 pdfium 版本 ⇒ 不钉进版本库）。答案来自官方 ms 的完整答案表（paperAnswers.json）。",
   "papers": [
     {

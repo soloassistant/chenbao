@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-12T18:49:46.020Z",
+  "generatedAt": "2026-12-14T15:23:27.068Z",
   "note": "**完整答案表**：只依赖官方 ms（评分标准）的文本层，与题面抽取**解耦** ⇒ 含图题、以及英语/数学这类文本层抽不出 MC 的卷，**照样有答案可判分**。sha256 与字节数由 .tools/build-paper-image-questions.mjs 实测核对，不手写。",
   "papers": [
     {
