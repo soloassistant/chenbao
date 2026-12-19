@@ -113,6 +113,10 @@ const { collectCandidates, buildCandidate } = await import(
 const { extractPartTitles, checkPartTitleTotals } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-part-titles.mjs')).href
 );
+/* 2026-12-19：判据 Z —— Band 档表 + 官方每题满分明写（`Each piece of writing is marked out of 25 marks`） */
+const { extractBandPerQuestion, checkBandPerQuestion } = await import(
+  pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-band-per-question.mjs')).href
+);
 /* 2026-12-19：判据 X —— 等级档形态 + Marks 列裸数字 + 噪声精确化 */
 const { isBandMarkToken, noiseRules } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-line-marks.mjs')).href
@@ -2713,16 +2717,16 @@ function partTitleFixture(extra = []) {
 }
 
 {
-  /* A104：判据 Y 那一代必须**整体排在最后**（旧判据永远优先 ⇒ 零回归）。 */
+  /* A104：判据 Y 那一代必须**整体排在 level-bands 之后**（代际相对顺序不变量）。
+   * ⚠ 2026-12-19（判据 Z）：又新增了更靠后的一代（band-per-question）⇒
+   *   「判别 Y 必须是最后一代」不再成立 ⇒ 断言改成盯**相对顺序**。 */
   const plan = candidatePlan();
   const yRange = stageRange(plan, 'part-titles');
   const lbRange = stageRange(plan, 'level-bands');
   const order = stageOrderOk(plan, STAGES);
-  const allLast = plan.filter((s) => s.stage === STAGES[STAGES.length - 1]);
   check(
-    'A104 判据 Y：判据 Y 那一代整体排在最后，且排在 level-bands 之后',
-    order.ok && yRange.count > 0 && yRange.last === plan.length - 1 &&
-      lbRange.last < yRange.first && allLast.length === yRange.count,
+    'A104 判据 Y：判据 Y 那一代整体排在 level-bands 之后（代际顺序不变量）',
+    order.ok && yRange.count > 0 && lbRange.last < yRange.first,
     JSON.stringify({ yRange, lbRange, total: plan.length, orderOk: order.ok })
   );
 }
@@ -2747,6 +2751,137 @@ function partTitleFixture(extra = []) {
     JSON.stringify({ answerCount: ex.answerCount, eachOuts: ex.eachOuts, perQuestion: ex.perQuestion, chk })
   );
 }
+
+/* ══════════════════════════════════════════════════════════════════════
+ * A106–A113：判据 Z（2026-12-19 新增）—— **Band 档表 + 官方每题满分明写**
+ *   · 官方 ms 只有档位表（`Band 1 22–25` …）+ 一句 `Each piece of writing is marked out of 25 marks`
+ *     （句子**跨行断开**），既没有 `Marking criteria for …` 块标题（判据 X 不认），
+ *     也没有 Part 标题（判据 Y 不认）。
+ *   · 判据：每题满分 P = 官方满分句；档表上界 == P；题数 = 明写或 封面 ÷ P；对账 P × N == 封面总分。
+ * ══════════════════════════════════════════════════════════════════════ */
+
+/** 判据 Z 的夹具：满分句**刻意跨两行断开**（与实测一致）。 */
+function bandPerQuestionFixture(extra = []) {
+  return [
+    line({ text: 'Band 1 22–25 Band 1 22–25 Wide range of language', words: [{ text: 'Band' }, { text: '1' }, { text: '22–25' }] }),
+    line({ text: 'Band 2 18–21', words: [{ text: 'Band' }, { text: '2' }, { text: '18–21' }] }),
+    line({ text: 'Band 7 0–1', words: [{ text: 'Band' }, { text: '7' }, { text: '0–1' }] }),
+    line({ text: 'Candidates answer two questions: one from Section A and one from Section B. Each piece of writing', words: [{ text: 'Candidates' }] }),
+    line({ text: 'is marked out of 25 marks, in accordance with the general marking criteria.', words: [{ text: 'is' }] }),
+    ...extra
+  ];
+}
+
+{
+  /* A106：跨行断开的官方满分句 / 明写题数要能读到；档表上界 = 25。 */
+  const ex = extractBandPerQuestion(bandPerQuestionFixture());
+  check(
+    'A106 判据 Z：跨行断开的官方满分句与明写题数读得到（perQuestion 25 / answerCount 2 / bandMax 25）',
+    ex.perQuestion === 25 && ex.answerCount === 2 && ex.bandMax === 25 && ex.bandRows === 3,
+    JSON.stringify({ perQuestion: ex.perQuestion, answerCount: ex.answerCount, bandMax: ex.bandMax, bandRows: ex.bandRows })
+  );
+}
+
+{
+  /* A107：对账通过（25 × 2 == 50）⇒ 放行。 */
+  const chk = checkBandPerQuestion(extractBandPerQuestion(bandPerQuestionFixture()), 50);
+  check(
+    'A107 判据 Z：每题满分 × 题数 == 封面总分 ⇒ 放行',
+    chk.ok === true && chk.count === 2 && chk.sum === 50 && chk.problems.length === 0,
+    JSON.stringify(chk)
+  );
+}
+
+{
+  /* A108：对不上封面总分 ⇒ 判负。 */
+  const chk = checkBandPerQuestion(extractBandPerQuestion(bandPerQuestionFixture()), 40);
+  check(
+    'A108 判据 Z：与封面总分对不上 ⇒ 判负',
+    chk.ok === false && chk.problems.length > 0,
+    JSON.stringify(chk)
+  );
+}
+
+{
+  /* A109：档表上界与官方每题满分矛盾 ⇒ 判负（不挑一个信）。 */
+  const fx = [
+    line({ text: 'Band 1 13–15', words: [{ text: 'Band' }] }),
+    line({ text: 'Band 2 10–12', words: [{ text: 'Band' }] }),
+    line({ text: 'Each piece of writing is marked out of 25 marks.', words: [{ text: 'Each' }] }),
+    line({ text: 'Candidates answer two questions.', words: [{ text: 'Candidates' }] })
+  ];
+  const ex = extractBandPerQuestion(fx);
+  const chk = checkBandPerQuestion(ex, 50);
+  check(
+    'A109 判据 Z：档表上界（15）与官方每题满分（25）矛盾 ⇒ 判负',
+    ex.bandMax === 15 && ex.perQuestion === 25 && chk.ok === false && chk.problems.length > 0,
+    JSON.stringify({ bandMax: ex.bandMax, perQuestion: ex.perQuestion, chk })
+  );
+}
+
+{
+  /* A110：没有官方满分句 ⇒ 判负。 */
+  const fx = [
+    line({ text: 'Band 1 22–25', words: [{ text: 'Band' }] }),
+    line({ text: 'Candidates answer two questions.', words: [{ text: 'Candidates' }] })
+  ];
+  const ex = extractBandPerQuestion(fx);
+  const chk = checkBandPerQuestion(ex, 50);
+  check(
+    'A110 判据 Z：读不到官方满分句 ⇒ 判负',
+    ex.perQuestion === null && chk.ok === false && chk.problems.length > 0,
+    JSON.stringify({ perQuestion: ex.perQuestion, chk })
+  );
+}
+
+{
+  /* A111：题数没有明写 ⇒ 由每题满分反推（封面 50 ÷ 25 = 2）。 */
+  const fx = [
+    line({ text: 'Band 1 22–25', words: [{ text: 'Band' }] }),
+    line({ text: 'Band 7 0–1', words: [{ text: 'Band' }] }),
+    line({ text: 'Each composition is marked out of 25 marks, in accordance with the following general marking', words: [{ text: 'Each' }] })
+  ];
+  const ex = extractBandPerQuestion(fx);
+  const chk = checkBandPerQuestion(ex, 50);
+  check(
+    'A111 判据 Z：题数没有明写 ⇒ 由官方每题满分反推（50 ÷ 25 = 2）',
+    ex.answerCount === null && ex.perQuestion === 25 && chk.ok === true && chk.count === 2,
+    JSON.stringify({ answerCount: ex.answerCount, perQuestion: ex.perQuestion, chk })
+  );
+}
+
+{
+  /* A112：候选 `band-per-question` 真的能产出 ok 的候选（整题给分形态，不编给分点）。 */
+  const cand = buildCandidate({ parser: 'band-per-question', headerMode: null, variant: 'band-per-question' }, bandPerQuestionFixture(), 50).candidate;
+  check(
+    'A112 判据 Z：band-per-question 候选产出 ok 的候选（整题给分：2 单元 × 25 分、无给分点）',
+    !!cand && cand.ok === true && cand.mode === 'band-per-question' && cand.sum === 50 &&
+      cand.parts === 2 && cand.unitLevel === 'question' &&
+      Array.isArray(cand.detailParts) && cand.detailParts.length === 2 &&
+      cand.detailParts.every((p) => p.points.length === 0 && p.totalMark === 25),
+    JSON.stringify({
+      ok: cand && cand.ok, mode: cand && cand.mode, sum: cand && cand.sum, parts: cand && cand.parts,
+      unitLevel: cand && cand.unitLevel,
+      detail: cand && cand.detailParts ? cand.detailParts.map((p) => ({ no: p.no, totalMark: p.totalMark, pts: p.points.length })) : null
+    })
+  );
+}
+
+{
+  /* A113：判据 Z 那一代必须**整体排在最后**（旧判据永远优先 ⇒ 零回归）。 */
+  const plan = candidatePlan();
+  const zRange = stageRange(plan, 'band-per-question');
+  const yRange = stageRange(plan, 'part-titles');
+  const order = stageOrderOk(plan, STAGES);
+  const allLast = plan.filter((s) => s.stage === STAGES[STAGES.length - 1]);
+  check(
+    'A113 判据 Z：判据 Z 那一代整体排在最后，且排在 part-titles 之后',
+    order.ok && zRange.count > 0 && zRange.last === plan.length - 1 &&
+      yRange.last < zRange.first && allLast.length === zRange.count,
+    JSON.stringify({ zRange, yRange, total: plan.length, orderOk: order.ok })
+  );
+}
+
 console.log(`\nPASS ${pass} / FAIL ${fail}`);
 if (fail) {
   for (const f of failures) console.log(`  ✗ ${f}`);

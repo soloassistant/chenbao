@@ -23,6 +23,7 @@ import { parseBracketInline } from './ms-bracket-inline.mjs';
 import { extractOfficialTotals, checkOfficialTotals } from './ms-official-totals.mjs';
 import { extractLevelBands, checkLevelBandTotals } from './ms-level-bands.mjs';
 import { extractPartTitles, checkPartTitleTotals } from './ms-part-titles.mjs';
+import { extractBandPerQuestion, checkBandPerQuestion } from './ms-band-per-question.mjs';
 import { candidatePlan } from './ms-header-plan.mjs';
 
 /**
@@ -337,6 +338,56 @@ export function buildCandidate(step, lines, declared) {
     return {
       candidate: {
         mode: 'part-titles',
+        ...(step.variant ? { variant: step.variant } : {}),
+        ok: chk.ok,
+        reason: chk.ok ? '' : 'paper-total-mismatch',
+        detail: chk.ok ? '' : chk.problems.join('；'),
+        declared,
+        sum: chk.sum,
+        parts: units.length,
+        matchedParts: 0,
+        unitLevel: 'question',
+        partTotals: units.map((p) => ({ no: p.no, totalMark: p.totalMark, points: 0 })),
+        detailParts: units.map((p) => ({ no: p.no, totalMark: p.totalMark, points: [] })),
+        problems
+      },
+      problems
+    };
+  }
+
+  /* ── 版式 I：**Band 档表 + 官方每题满分明写**（2026-12-19 新增，判据 Z）──
+   * ⚠ 这是**新增候选**，排在 legacy / shared / official-totals / level-bands / part-titles 之后
+   *   ⇒ 旧判据仍优先 ⇒ 零回归。
+   *
+   * ## 它解决什么（实测）
+   *   有一族写作卷的官方 ms **没有 Question/Answer/Marks 表头，也没有逐点分值**，
+   *   只有**档位表**（`Band 1 22–25` …）与一句**官方满分句**：
+   *     `Each piece of writing is marked out of 25 marks`（这句**会跨行断开**）
+   *   ⇒ 判据 X（要 `Marking criteria for …` 块标题）与判据 Y（要 `Part (a) – … (maximum N marks)`）
+   *     都不认 ⇒ 仍落在缺口里（实测 8693/21–23、9093/22 共 61 份）。
+   *
+   * ## 判据（共享纯函数 `ms-band-per-question.mjs`）
+   *   · 每题满分 P = 官方句 `Each … is marked out of N marks` 的 N（跨行拼接后匹配）；
+   *   · 档表上界必须 == P（官方自洽）；
+   *   · 题数 N = ms 明写（`Candidates answer two questions`），或由 P 反推（封面 ÷ P）；
+   *   · **对账**：P × N == 封面官方总分 ⇒ 才放行。
+   *
+   * ⚠ 单元标签用**顺序号** `1`…`N`（这族 ms 也没有题号）；
+   *   官方只印到档位 ⇒ 自评形态是**整题给分**（`pointKind: 'single'`）。 */
+  if (step.parser === 'band-per-question') {
+    const bz = extractBandPerQuestion(lines);
+    const chk = checkBandPerQuestion(bz, declared);
+    const problems = chk.problems.slice(0, 10);
+    if (!(chk.count > 0)) {
+      return { candidate: null, problems };
+    }
+    const units = [];
+    for (let i = 0; i < chk.count; i += 1) {
+      units.push({ no: String(i + 1), totalMark: bz.perQuestion, points: [] });
+    }
+    return {
+      candidate: {
+        mode: 'band-per-question',
         ...(step.variant ? { variant: step.variant } : {}),
         ok: chk.ok,
         reason: chk.ok ? '' : 'paper-total-mismatch',

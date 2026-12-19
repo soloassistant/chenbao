@@ -695,4 +695,60 @@ export default [
     to: '  stage = STAGES[0];',
     cmd: CMD
   },
+  {
+    label: '判据 Z：官方满分句正则失效（读不到 `is marked out of N marks`）⇒ A106/A107 必须红',
+    file: '.tools/lib/ms-band-per-question.mjs',
+    from: "export const EACH_MARKED_OUT_RE = /Each\\s+[^.]{0,80}?\\bis\\s+marked\\s+out\\s+of\\s+(\\d{1,3})\\s*marks?/i;",
+    to: "export const EACH_MARKED_OUT_RE = /Each\\s+[^.]{0,80}?\\bis\\s+noted\\s+out\\s+of\\s+(\\d{1,3})\\s*marks?/i;",
+    cmd: CMD
+  },
+  {
+    label: '判据 Z：满分句**跨行断开**不拼接（只用单行匹配）⇒ A106 必须红',
+    file: '.tools/lib/ms-band-per-question.mjs',
+    from: '    const pair = i + 1 < texts.length && texts[i + 1] ? `${t} ${texts[i + 1]}` : t;',
+    to: '    const pair = t;',
+    cmd: CMD
+  },
+  {
+    label: '判据 Z：档表上界与官方每题满分的一致性检查失效 ⇒ A109 必须红',
+    file: '.tools/lib/ms-band-per-question.mjs',
+    from: "  if (!(bandMax > 0) || bandMax !== perQuestion) {",
+    to: "  if (false) {",
+    cmd: CMD
+  },
+  {
+    label: '判据 Z：卷级对账失效（每题满分 × 题数 ≠ 封面总分也放行）⇒ A108 必须红',
+    file: '.tools/lib/ms-band-per-question.mjs',
+    from: "  const sum = perQuestion * count;\n  if (sum !== declared) {",
+    to: "  const sum = perQuestion * count;\n  if (false) {",
+    cmd: CMD
+  },
+  {
+    label: '判据 Z：明写题数 × 每题满分 vs 封面 的矛盾检查失效 ⇒ A108/A111 必须红',
+    file: '.tools/lib/ms-band-per-question.mjs',
+    from: "  if (answerCount !== null && perQuestion * answerCount !== declared) {",
+    to: "  if (false) {",
+    cmd: CMD
+  },
+  {
+    label: '判据 Z：候选 `band-per-question` 永远判负（对上了也不放行）⇒ A112 必须红',
+    file: '.tools/lib/ms-candidates.mjs',
+    from: "        mode: 'band-per-question',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: chk.ok,",
+    to: "        mode: 'band-per-question',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: false,",
+    cmd: CMD
+  },
+  {
+    label: '判据 Z：自评单元满分写成 0（官方每题满分没落进产物）⇒ A112 必须红',
+    file: '.tools/lib/ms-candidates.mjs',
+    from: '      units.push({ no: String(i + 1), totalMark: bz.perQuestion, points: [] });',
+    to: '      units.push({ no: String(i + 1), totalMark: 0, points: [] });',
+    cmd: CMD
+  },
+  {
+    label: '候选计划：判据 Z 那一代的**代际标记被降级**（混进 legacy 那一代）⇒ A113 必须红',
+    file: '.tools/lib/ms-header-plan.mjs',
+    from: '  stage = STAGES[5];',
+    to: '  stage = STAGES[0];',
+    cmd: CMD
+  },
 ];

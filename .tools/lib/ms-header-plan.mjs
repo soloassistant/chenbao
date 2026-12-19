@@ -36,7 +36,7 @@ export const MARKS_LEFT_GAPS = [6, 12];
  *
  * ⚠ 每一代都必须**整体排在上一代之后** ⇒ 旧判据永远优先 ⇒ 结构上不可能回归。
  */
-export const STAGES = ['legacy', 'shared', 'official-totals', 'level-bands', 'part-titles'];
+export const STAGES = ['legacy', 'shared', 'official-totals', 'level-bands', 'part-titles', 'band-per-question'];
 
 /**
  * 候选计划（纯函数）：**顺序即优先级**。
@@ -193,6 +193,17 @@ export function candidatePlan() {
    * · ⚠ 排在**最后** ⇒ 旧判据仍优先 ⇒ 结构上不可能回归。 */
   stage = STAGES[4];
   push({ parser: 'part-titles', headerMode: null, variant: 'part-titles' });
+
+  /* ── 阶段 6：判据 Z（**新增**候选，排在所有旧代之后 ⇒ 零回归）──
+   * ⚠ 2026-12-19 新增：**Band 档表 + 官方每题满分明写** ——
+   *   官方 ms 只有档位表（`Band 1 22–25` …）+ 一句 `Each piece of writing is marked out of 25 marks`
+   *   （句子**跨行断开**），既没有 `Marking criteria for …` 块标题，也没有 Part 标题
+   *   ⇒ 判据 X 与判据 Y 都不认。
+   * · 判据：每题满分 P = 官方满分句；档表上界 == P；题数 = 明写或 封面 ÷ P；对账 P × N == 封面总分。
+   * · 实测 8693/21–23、9093/22 共 61 份可由此放行。
+   * · ⚠ 排在**最后** ⇒ 旧判据仍优先 ⇒ 结构上不可能回归。 */
+  stage = STAGES[5];
+  push({ parser: 'band-per-question', headerMode: null, variant: 'band-per-question' });
 
   return plan;
 }
