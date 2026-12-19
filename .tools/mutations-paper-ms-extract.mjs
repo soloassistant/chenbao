@@ -467,14 +467,14 @@ export default [
   {
     label: '候选计划：legacy 的 mark-points 被换成 shared ⇒ A76 必须红（判据被替换 ⇒ 19 份回归复发）',
     file: '.tools/lib/ms-header-plan.mjs',
-    from: "  plan.push({ parser: 'mark-points', headerMode: 'legacy', variant: '' });",
-    to: "  plan.push({ parser: 'mark-points', headerMode: 'shared', variant: 'shared-header' });",
+    from: "  push({ parser: 'mark-points', headerMode: 'legacy', variant: '' });",
+    to: "  push({ parser: 'mark-points', headerMode: 'shared', variant: 'shared-header' });",
     cmd: CMD
   },
   {
     label: '候选计划：共享表头层候选被删掉 ⇒ A76 必须红（0610/0620 的新表头卷又读不出来了）',
     file: '.tools/lib/ms-header-plan.mjs',
-    from: "  plan.push({ parser: 'mark-points', headerMode: 'shared', variant: 'shared-header' });",
+    from: "  push({ parser: 'mark-points', headerMode: 'shared', variant: 'shared-header' });",
     to: "  /* 共享表头层候选被删掉了 */",
     cmd: CMD
   },
