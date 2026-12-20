@@ -3574,6 +3574,21 @@ function qpMajorMsFixture() {
   );
 }
 
+{
+  /* A151：Σ 对不上时**候选**必须判负（ok=false）⇒ 不是「永远判正」。 */
+  const cand = buildCandidate(
+    { parser: 'qp-choice-major', headerMode: 'legacy', variant: 'qp-choice-major,legacy' },
+    qpMajorMsFixture(),
+    95,
+    { qpLines: qpChoiceQpFixture() }
+  ).candidate;
+  check(
+    'A151 判据 T：Σ(必答 + 选答组之一) ≠ 封面时，qp-choice-major 候选判负（ok=false）',
+    !!cand && cand.ok === false && cand.sum === 100 && cand.parts === 9,
+    JSON.stringify({ ok: cand && cand.ok, sum: cand && cand.sum, parts: cand && cand.parts, problems: cand && cand.problems })
+  );
+}
+
 console.log(`\nPASS ${pass} / FAIL ${fail}`);
 if (fail) {
   for (const f of failures) console.log(`  ✗ ${f}`);

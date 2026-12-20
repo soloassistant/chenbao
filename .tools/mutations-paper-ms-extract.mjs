@@ -929,8 +929,8 @@ export default [
   {
     label: '判据 U：没有 qp 版式也照样产出候选（不猜选答组失效）⇒ A138 必须红',
     file: '.tools/lib/ms-candidates.mjs',
-    from: "    if (!qpLines || !qpLines.length) return { candidate: null, problems: ['qp 版式不可得'] };",
-    to: "    if (false) return { candidate: null, problems: ['qp 版式不可得'] };",
+    from: "    if (!qpLines || !qpLines.length) return { candidate: null, problems: ['qp 版式不可得'] };\n    const tr = extractOfficialTotalRows(lines);",
+    to: "    if (false) return { candidate: null, problems: ['qp 版式不可得'] };\n    const tr = extractOfficialTotalRows(lines);",
     cmd: CMD
   },
   {
@@ -986,12 +986,12 @@ export default [
   {
     label: '判据 T：qp 没给出选答组也照样往下走（不许猜选答组失效）⇒ A147 必须红',
     file: '.tools/lib/ms-qp-choice-major.mjs',
-    from: '  const groups = choice && Array.isArray(choice.groups) ? choice.groups : [];',
-    to: '  const groups = choice && Array.isArray(choice.groups) ? choice.groups : [[9, 10]];',
+    from: '  if (!groups.length) {\n    problems.push(',
+    to: '  if (false) {\n    problems.push(',
     cmd: CMD
   },
   {
-    label: '判据 T：候选 `qp-choice-major` 永远判正（对不上也放行）⇒ A148 必须红',
+    label: '判据 T：候选 `qp-choice-major` 永远判正（对不上也放行）⇒ A151 必须红',
     file: '.tools/lib/ms-candidates.mjs',
     from: "        mode: 'qp-choice-major',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: chk.ok,",
     to: "        mode: 'qp-choice-major',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: true,",
