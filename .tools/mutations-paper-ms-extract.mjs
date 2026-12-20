@@ -877,4 +877,67 @@ export default [
     to: '  stage = STAGES[0];',
     cmd: CMD
   },
+  {
+    label: '判据 U：选答说明正则失效（读不到 `Answer one question`）⇒ A131/A132 必须红',
+    file: '.tools/lib/ms-qp-choice.mjs',
+    from: 'export const ONE_QUESTION_RE = /^\\s*Answer\\s+(?:one|any\\s+one)\\b/i;',
+    to: 'export const ONE_QUESTION_RE = /^\\s*Answer\\s+(?:onee|any\\s+one)\\b/i;',
+    cmd: CMD
+  },
+  {
+    label: '判据 U：取**第一条**选答说明（封面页那条）而不是最后一条 ⇒ A131 必须红',
+    file: '.tools/lib/ms-qp-choice.mjs',
+    from: '  const last = instr[instr.length - 1];',
+    to: '  const last = instr[0];',
+    cmd: CMD
+  },
+  {
+    label: '判据 U：选答组内分值不等的检查失效 ⇒ A134 必须红（二选一的总分不唯一也放行）',
+    file: '.tools/lib/ms-qp-choice.mjs',
+    from: '    if (!marks.every((m) => Number.isFinite(m) && m === marks[0])) {',
+    to: '    if (false) {',
+    cmd: CMD
+  },
+  {
+    label: '判据 U：选答题号越界检查失效 ⇒ A135 必须红',
+    file: '.tools/lib/ms-qp-choice.mjs',
+    from: '    const missing = nums.filter((n) => !byNo.has(n));',
+    to: '    const missing = [];',
+    cmd: CMD
+  },
+  {
+    label: '判据 U：选答组**不再合并成一个单元**（两题都计入 ⇒ Σ=115 ≠ 100）⇒ A132 必须红',
+    file: '.tools/lib/ms-qp-choice.mjs',
+    from: '    if (units.some((u) => u.no === grp.no)) continue;',
+    to: '    if (false) continue;',
+    cmd: CMD
+  },
+  {
+    label: '判据 U：卷级对账失效（Σ(必答 + 选答组之一) ≠ 封面也放行）⇒ A133 必须红',
+    file: '.tools/lib/ms-qp-choice.mjs',
+    from: '  if (sum !== declared) {\n    problems.push(`Σ(必答 + 选答组之一) ${sum} ≠ 封面总分 ${declared}`);',
+    to: '  if (false) {\n    problems.push(`Σ(必答 + 选答组之一) ${sum} ≠ 封面总分 ${declared}`);',
+    cmd: CMD
+  },
+  {
+    label: '判据 U：候选 `qp-choice` 永远判正（对不上也放行）⇒ A141 必须红',
+    file: '.tools/lib/ms-candidates.mjs',
+    from: "        mode: 'qp-choice',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: chk.ok,",
+    to: "        mode: 'qp-choice',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: true,",
+    cmd: CMD
+  },
+  {
+    label: '判据 U：没有 qp 版式也照样产出候选（不猜选答组失效）⇒ A138 必须红',
+    file: '.tools/lib/ms-candidates.mjs',
+    from: "    if (!qpLines || !qpLines.length) return { candidate: null, problems: ['qp 版式不可得'] };",
+    to: "    if (false) return { candidate: null, problems: ['qp 版式不可得'] };",
+    cmd: CMD
+  },
+  {
+    label: '候选计划：判据 U 那一代的**代际标记被降级**（混进 legacy 那一代）⇒ A139 必须红',
+    file: '.tools/lib/ms-header-plan.mjs',
+    from: '  stage = STAGES[8];',
+    to: '  stage = STAGES[0];',
+    cmd: CMD
+  },
 ];

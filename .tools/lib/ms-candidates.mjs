@@ -26,6 +26,7 @@ import { extractPartTitles, checkPartTitleTotals } from './ms-part-titles.mjs';
 import { extractBandPerQuestion, checkBandPerQuestion } from './ms-band-per-question.mjs';
 import { extractOfficialTotalRows, checkOfficialTotalRows } from './ms-official-total-rows.mjs';
 import { parseBracketInlineV2, checkBracketInlineV2 } from './ms-bracket-inline-v2.mjs';
+import { parseQpChoice, checkQpChoice } from './ms-qp-choice.mjs';
 import { candidatePlan } from './ms-header-plan.mjs';
 
 /**
@@ -37,7 +38,7 @@ import { candidatePlan } from './ms-header-plan.mjs';
  * @param {number|null} declared 封面声明的总分
  * @returns {{candidate:Object|null, problems:string[]}}
  */
-export function buildCandidate(step, lines, declared) {
+export function buildCandidate(step, lines, declared, opts = {}) {
   /* ── 版式 A：Question | Answer | Marks | Guidance（给分码） ── */
   if (step.parser === 'mark-points') {
     const mp = extractMarkPoints(lines, { headerMode: step.headerMode });
@@ -494,6 +495,52 @@ export function buildCandidate(step, lines, declared) {
     };
   }
 
+  /* ── 版式 L：**官方 qp 交叉核对：选答组（二选一）**（2026-12-20 新增，判据 U）──
+   * ⚠ 这是**新增候选**，排在所有旧代之后 ⇒ 旧判据仍优先 ⇒ 零回归。
+   *
+   * ## 它解决什么（实测）
+   *   9700/41–43 有一族官方 ms 印的**题级总分之和 = 115**，封面 = **100** ⇒ 判据 W 判负。
+   *   但官方题面 qp 写明「Section A — Answer all questions」+「Section B — Answer one question」
+   *   ⇒ 最后两题**二选一**（各 15 分）⇒ 85 + 15 = 100 ✔。
+   *
+   * ## 判据（共享纯函数 `ms-qp-choice.mjs`）
+   *   · qp 里最后一条「Answer one question」之后的题号 = 选答组（≥ 2 题）；
+   *   · 选答组题号都在 ms 的题级总分行范围内，且**组内分值相等**；
+   *   · Σ(必答) + Σ(每个选答组只算一个) == 封面官方总分；
+   *   · 自评单元：必答题各自成单元；**一个选答组 = 一个单元**（`no` 用 `9/10`）。
+   *
+   * ⚠ qp 行序列由调用方传入（`opts.qpLines`）；抽不到 ⇒ 本候选不产生（不猜）。
+   * ⚠ 官方只印到题级 ⇒ 整题给分（`pointKind: 'single'`）。 */
+  if (step.parser === 'qp-choice') {
+    const qpLines = opts && Array.isArray(opts.qpLines) ? opts.qpLines : null;
+    if (!qpLines || !qpLines.length) return { candidate: null, problems: ['qp 版式不可得'] };
+    const tr = extractOfficialTotalRows(lines);
+    if (!tr.rows.length) return { candidate: null, problems: [] };
+    const base = checkOfficialTotalRows(tr, declared);
+    const choice = parseQpChoice(qpLines);
+    const chk = checkQpChoice(base.units, declared, choice);
+    const problems = chk.problems.slice(0, 10);
+    const qpUnits = chk.units.map((u) => ({ no: u.no, totalMark: u.totalMark, points: [] }));
+    return {
+      candidate: {
+        mode: 'qp-choice',
+        ...(step.variant ? { variant: step.variant } : {}),
+        ok: chk.ok,
+        reason: chk.ok ? '' : 'paper-total-mismatch',
+        detail: chk.ok ? '' : chk.problems.join('；'),
+        declared,
+        sum: chk.sum,
+        parts: qpUnits.length,
+        matchedParts: 0,
+        unitLevel: 'question',
+        partTotals: qpUnits.map((p) => ({ no: p.no, totalMark: p.totalMark, points: 0 })),
+        detailParts: qpUnits.map((p) => ({ no: p.no, totalMark: p.totalMark, points: [] })),
+        problems
+      },
+      problems
+    };
+  }
+
   /* ── 版式 C：Marks 列是**每行分值**（结构题卷，如 0610/0620 Paper 3） ──
    * ⚠ Marks 左缘**两个边界都试**（实测 2026-12-17）：
    *   收到 6  ⇒ 9701/22 m17 不会把答案里的数字当给分点（否则多算 7 分）；
@@ -559,11 +606,11 @@ export function buildCandidate(step, lines, declared) {
  * @param {Array} [plan] 默认用 `candidatePlan()`
  * @returns {{candidates:Array, mpProblems:string[]}}
  */
-export function collectCandidates(lines, declared, plan = candidatePlan()) {
+export function collectCandidates(lines, declared, plan = candidatePlan(), opts = {}) {
   const candidates = [];
   let mpProblems = [];
   for (const step of plan || []) {
-    const { candidate, problems } = buildCandidate(step, lines, declared);
+    const { candidate, problems } = buildCandidate(step, lines, declared, opts);
     if (step.parser === 'mark-points' && !mpProblems.length) mpProblems = problems;
     if (!candidate) continue;
     candidates.push(candidate);

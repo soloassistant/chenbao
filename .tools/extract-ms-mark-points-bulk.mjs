@@ -410,9 +410,34 @@ async function extractOne(it) {
   };
 
   /* ── 逐个候选试：第一个通过对账的胜出（构造逻辑在共享纯函数里） ── */
-  const collected = collectCandidates(lines, declared, candidatePlan());
+  const plan = candidatePlan();
+  /* ⚠ 判据 U（qp 交叉核对）那一步需要 **qp 版式**（多一次 PDF 解析）⇒ 先把它从计划里摘掉，
+   *   等其它候选全不过时才去读 qp（懒加载）⇒ 对绝大多数卷零额外开销。 */
+  const basePlan = plan.filter((s) => s.parser !== 'qp-choice');
+  const collected = collectCandidates(lines, declared, basePlan);
   candidates.push(...collected.candidates);
   const mpProblems = collected.mpProblems;
+  if (!candidates.some((c) => c && c.ok === true)) {
+    const qpStep = plan.find((s) => s.parser === 'qp-choice');
+    if (qpStep) {
+      const rel = String(it.path || '');
+      const qpRel = rel.replace('_ms_', '_qp_').replace(/ms\.pdf$/i, 'qp.pdf');
+      const qpAbs = qpRel && qpRel !== rel ? resolveMsFile(DIST_ROOTS, qpRel) : null;
+      let qpLines = null;
+      if (qpAbs) {
+        try {
+          const qpLayout = await layoutOfAsync(qpAbs);
+          qpLines = (qpLayout.pages || []).flatMap((pg) => pg.lines || []);
+        } catch {
+          qpLines = null;
+        }
+      }
+      if (qpLines && qpLines.length) {
+        const extra = collectCandidates(lines, declared, [qpStep], { qpLines });
+        candidates.push(...extra.candidates);
+      }
+    }
+  }
   return finalize();
 }
 

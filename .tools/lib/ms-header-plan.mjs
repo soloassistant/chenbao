@@ -36,7 +36,7 @@ export const MARKS_LEFT_GAPS = [6, 12];
  *
  * ⚠ 每一代都必须**整体排在上一代之后** ⇒ 旧判据永远优先 ⇒ 结构上不可能回归。
  */
-export const STAGES = ['legacy', 'shared', 'official-totals', 'level-bands', 'part-titles', 'band-per-question', 'official-total-rows', 'bracket-inline-v2'];
+export const STAGES = ['legacy', 'shared', 'official-totals', 'level-bands', 'part-titles', 'band-per-question', 'official-total-rows', 'bracket-inline-v2', 'qp-choice'];
 
 /**
  * 候选计划（纯函数）：**顺序即优先级**。
@@ -227,6 +227,18 @@ export function candidatePlan() {
    * · ⚠ 排在**最后** ⇒ 旧判据仍优先 ⇒ 结构上不可能回归。 */
   stage = STAGES[7];
   push({ parser: 'bracket-inline-v2', headerMode: null, variant: 'bracket-inline-v2' });
+
+  /* ── 阶段 9：判据 U（**新增**候选，排在所有旧代之后 ⇒ 零回归）──
+   * ⚠ 2026-12-20 新增：**官方 qp 交叉核对：选答组（二选一）** ——
+   *   9700/41–43 有一族官方 ms 印的题级总分之和 = 115，封面 = 100 ⇒ 判据 W 判负；
+   *   但官方 qp 写明「Answer all questions（Section A）」+「Answer one question（Section B）」
+   *   ⇒ 最后两题**二选一**（各 15 分）⇒ 85 + 15 = 100 ✔。
+   * · 判据：选答组 = qp 最后一条「Answer one question」之后的题号（≥ 2）；组内分值相等；
+   *   Σ(必答) + Σ(每个选答组只算一个) == 封面官方总分。
+   * · ⚠ 这一个候选**需要 qp 行序列**（`opts.qpLines`）⇒ 抽取器只在别的候选全不过时才读 qp。
+   * · ⚠ 排在**最后** ⇒ 旧判据仍优先 ⇒ 结构上不可能回归。 */
+  stage = STAGES[8];
+  push({ parser: 'qp-choice', headerMode: null, variant: 'qp-choice' });
 
   return plan;
 }

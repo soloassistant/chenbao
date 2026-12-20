@@ -125,6 +125,10 @@ const { extractOfficialTotalRows, checkOfficialTotalRows } = await import(
 const { mergePartTokensV2, parseBracketInlineV2, checkBracketInlineV2 } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-bracket-inline-v2.mjs')).href
 );
+/* 2026-12-20：判据 U —— 官方 qp 交叉核对：选答组（二选一） */
+const { parseQpChoice, checkQpChoice } = await import(
+  pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-qp-choice.mjs')).href
+);
 /* 2026-12-19：判据 X —— 等级档形态 + Marks 列裸数字 + 噪声精确化 */
 const { isBandMarkToken, noiseRules } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-line-marks.mjs')).href
@@ -3170,17 +3174,207 @@ function bracketV2Fixture() {
 }
 
 {
-  /* A130：判据 V 那一代必须**整体排在最后**（旧判据永远优先 ⇒ 零回归）。 */
+  /* A130：判据 V 那一代必须**整体排在 official-total-rows 之后**（代际相对顺序不变量）。
+   * ⚠ 2026-12-20（判据 U）：又新增了更靠后的一代（qp-choice）⇒
+   *   「判据 V 必须是最后一代」这条**不再成立**
+   *   ⇒ 断言改成盯**代际相对顺序**这个不变量（谁在前谁在后），而不是盯「谁是最后」。 */
   const plan = candidatePlan();
   const vRange = stageRange(plan, 'bracket-inline-v2');
   const wRange = stageRange(plan, 'official-total-rows');
   const order = stageOrderOk(plan, STAGES);
+  check(
+    'A130 判据 V：判据 V 那一代整体排在 official-total-rows 之后（代际相对顺序）',
+    order.ok && vRange.count > 0 && wRange.last < vRange.first,
+    JSON.stringify({ vRange, wRange, total: plan.length, orderOk: order.ok })
+  );
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+ * A131–A141：判据 U（2026-12-20 新增）—— **官方 qp 交叉核对：选答组（二选一）**
+ *   9700/41–43 有一族官方 ms 印的题级总分之和 = 115，封面 = 100 ⇒ 判据 W 判负；
+ *   但官方题面 qp 写明「Section A — Answer all questions」+「Section B — Answer one question」
+ *   ⇒ 最后两题**二选一**（各 15 分）⇒ 85 + 15 = 100 ✔。
+ *   判据：选答组 = qp 最后一条「Answer one question」之后的题号（≥ 2）；
+ *         组内分值相等；Σ(必答) + Σ(每个选答组只算一个) == 封面官方总分。
+ * ══════════════════════════════════════════════════════════════════════ */
+
+/** 判据 U 的 qp 行（parseQpChoice 只读 text）。 */
+function qpLine(text) {
+  return { text, words: [{ text }] };
+}
+
+/** 判据 U 的 ms 夹具：10 条 `[Total: N]`，Σ = 115（与实测 9700/42 同形）。 */
+function qpChoiceMsFixture(marks = [9, 16, 8, 14, 7, 8, 15, 8, 15, 15]) {
+  return marks.map((m) =>
+    line({ text: `[Total: ${m}]`, words: [{ text: '[Total:' }, { text: `${m}]` }] })
+  );
+}
+
+/** 判据 U 的 qp 夹具：封面页先印一遍「Answer one question」（其后跟着题号 1）⇒ 必须认**最后**那条。 */
+function qpChoiceQpFixture() {
+  return [
+    qpLine('Answer all questions. Section A'),
+    qpLine('Answer one question.'),
+    qpLine('Section A'),
+    qpLine('Answer all the questions.'),
+    qpLine('1 (a) Fig. 1.1 shows a leaf.'),
+    qpLine('Section B'),
+    qpLine('Answer one question.'),
+    qpLine('9 (a) Describe how electrophoresis is used. [9]'),
+    qpLine('10 (a) Explain how an enzyme can be immobilised. [9]')
+  ];
+}
+
+{
+  /* A131：只认**最后一条**「Answer one question」⇒ 选答组 = [9, 10]（不是封面页那条之后的 [1,9,10]）。 */
+  const choice = parseQpChoice(qpChoiceQpFixture());
+  check(
+    'A131 判据 U：选答组 = qp **最后一条**「Answer one question」之后的题号（[9,10]，不是封面页那条）',
+    choice.ok === true && choice.groups.length === 1 &&
+      choice.groups[0].length === 2 && choice.groups[0][0] === 9 && choice.groups[0][1] === 10,
+    JSON.stringify({ groups: choice.groups, instr: choice.instructionLine, all: choice.allQuestions })
+  );
+}
+
+{
+  /* A132：Σ(必答) + 选答组只算一个 == 封面 100 ⇒ 判正；单元数 9，选答组单元 no=9/10 满分 15。 */
+  const tr = extractOfficialTotalRows(qpChoiceMsFixture());
+  const base = checkOfficialTotalRows(tr, 100);
+  const chk = checkQpChoice(base.units, 100, parseQpChoice(qpChoiceQpFixture()));
+  const grp = chk.units.find((u) => u.no === '9/10');
+  check(
+    'A132 判据 U：Σ(必答) + 选答组之一 == 封面 100 ⇒ 判正（9 单元；选答组单元 9/10=15）',
+    chk.ok === true && chk.sum === 100 && chk.units.length === 9 && !!grp && grp.totalMark === 15 &&
+      chk.units.filter((u) => u.no === '9' || u.no === '10').length === 0,
+    JSON.stringify({ sum: chk.sum, ok: chk.ok, units: chk.units, problems: chk.problems })
+  );
+}
+
+{
+  /* A133：Σ(必答) + 选答组之一 ≠ 封面总分 ⇒ 判负。 */
+  const tr = extractOfficialTotalRows(qpChoiceMsFixture());
+  const base = checkOfficialTotalRows(tr, 95);
+  const chk = checkQpChoice(base.units, 95, parseQpChoice(qpChoiceQpFixture()));
+  check(
+    'A133 判据 U：Σ(必答 + 选答组之一) ≠ 封面总分 ⇒ 判负',
+    chk.ok === false && chk.problems.some((p) => p.includes('≠ 封面总分')),
+    JSON.stringify({ ok: chk.ok, problems: chk.problems })
+  );
+}
+
+{
+  /* A134：选答组内分值不等（二选一的总分不唯一）⇒ 判负。 */
+  const ms = qpChoiceMsFixture([9, 16, 8, 14, 7, 8, 15, 8, 15, 12]);
+  const base = checkOfficialTotalRows(extractOfficialTotalRows(ms), 100);
+  const chk = checkQpChoice(base.units, 100, parseQpChoice(qpChoiceQpFixture()));
+  check(
+    'A134 判据 U：选答组内分值不等（15 vs 12）⇒ 判负（二选一的总分不唯一）',
+    chk.ok === false && chk.problems.some((p) => p.includes('选答组内分值不等')),
+    JSON.stringify({ ok: chk.ok, problems: chk.problems })
+  );
+}
+
+{
+  /* A135：选答题号越界（ms 只有 5 道题，选答组是 9/10）⇒ 判负。 */
+  const ms = qpChoiceMsFixture([9, 16, 8, 14, 7]);
+  const base = checkOfficialTotalRows(extractOfficialTotalRows(ms), 100);
+  const chk = checkQpChoice(base.units, 100, parseQpChoice(qpChoiceQpFixture()));
+  check(
+    'A135 判据 U：选答题号越界（ms 只有 5 题）⇒ 判负',
+    chk.ok === false && chk.problems.some((p) => p.includes('越界')),
+    JSON.stringify({ ok: chk.ok, problems: chk.problems })
+  );
+}
+
+{
+  /* A136：qp 里没有「Answer one question」选答说明 ⇒ 组为空 ⇒ 判负（不许猜）。 */
+  const qp = [qpLine('Answer all questions.'), qpLine('1 (a) Show that …')];
+  const choice = parseQpChoice(qp);
+  const base = checkOfficialTotalRows(extractOfficialTotalRows(qpChoiceMsFixture()), 100);
+  const chk = checkQpChoice(base.units, 100, choice);
+  check(
+    'A136 判据 U：qp 没有选答说明 ⇒ 判负（不猜选答组）',
+    choice.ok === false && choice.groups.length === 0 && chk.ok === false &&
+      chk.problems.some((p) => p.includes('选答组')),
+    JSON.stringify({ choiceOk: choice.ok, groups: choice.groups, ok: chk.ok, problems: chk.problems })
+  );
+}
+
+{
+  /* A137：候选 `qp-choice` 真的产出 ok 的候选（9 单元、Σ=100、选答组单元 9/10=15、无给分点）。 */
+  const cand = buildCandidate(
+    { parser: 'qp-choice', headerMode: null, variant: 'qp-choice' },
+    qpChoiceMsFixture(),
+    100,
+    { qpLines: qpChoiceQpFixture() }
+  ).candidate;
+  const grp = cand && Array.isArray(cand.detailParts) ? cand.detailParts.find((p) => p.no === '9/10') : null;
+  check(
+    'A137 判据 U：qp-choice 候选产出 ok 的候选（9 单元、Σ=100、选答组 9/10=15）',
+    !!cand && cand.ok === true && cand.mode === 'qp-choice' && cand.sum === 100 &&
+      cand.parts === 9 && Array.isArray(cand.detailParts) && cand.detailParts.length === 9 &&
+      !!grp && grp.totalMark === 15 && grp.points.length === 0,
+    JSON.stringify({
+      ok: cand && cand.ok, mode: cand && cand.mode, sum: cand && cand.sum, parts: cand && cand.parts,
+      detail: cand && cand.detailParts ? cand.detailParts.map((p) => ({ no: p.no, totalMark: p.totalMark })) : null
+    })
+  );
+}
+
+{
+  /* A138：没有 qp 版式 ⇒ 本候选不产生（不猜）。 */
+  const res = buildCandidate(
+    { parser: 'qp-choice', headerMode: null, variant: 'qp-choice' },
+    qpChoiceMsFixture(),
+    100
+  );
+  check(
+    'A138 判据 U：没有 qp 版式 ⇒ 本候选不产生（不猜选答组）',
+    res.candidate === null,
+    JSON.stringify({ candidate: res.candidate, problems: res.problems })
+  );
+}
+
+{
+  /* A139：判据 U 那一代整体排在**最后**，且排在 bracket-inline-v2 之后。 */
+  const plan = candidatePlan();
+  const uRange = stageRange(plan, 'qp-choice');
+  const vRange = stageRange(plan, 'bracket-inline-v2');
+  const order = stageOrderOk(plan, STAGES);
   const allLast = plan.filter((s) => s.stage === STAGES[STAGES.length - 1]);
   check(
-    'A130 判据 V：判据 V 那一代整体排在最后，且排在 official-total-rows 之后',
-    order.ok && vRange.count > 0 && vRange.last === plan.length - 1 &&
-      wRange.last < vRange.first && allLast.length === vRange.count,
-    JSON.stringify({ vRange, wRange, total: plan.length, orderOk: order.ok })
+    'A139 判据 U：判据 U 那一代整体排在最后，且排在 bracket-inline-v2 之后',
+    order.ok && uRange.count > 0 && uRange.last === plan.length - 1 &&
+      vRange.last < uRange.first && allLast.length === uRange.count,
+    JSON.stringify({ uRange, vRange, total: plan.length, orderOk: order.ok })
+  );
+}
+
+{
+  /* A140：候选计划真的驱动抽取（按计划跑 collectCandidates + opts.qpLines ⇒ 命中 qp-choice）。 */
+  const got = collectCandidates(qpChoiceMsFixture(), 100, candidatePlan(), {
+    qpLines: qpChoiceQpFixture()
+  });
+  const okOne = got.candidates.find((c) => c && c.ok === true);
+  check(
+    'A140 判据 U：按候选计划跑，qp-choice 真的能被选中（计划驱动抽取）',
+    !!okOne && okOne.mode === 'qp-choice' && okOne.sum === 100,
+    JSON.stringify({ okMode: okOne && okOne.mode, sum: okOne && okOne.sum, tried: got.candidates.map((c) => c.mode) })
+  );
+}
+
+{
+  /* A141：Σ 对不上时**候选**必须判负（ok=false）⇒ 不是「永远判正」。 */
+  const cand = buildCandidate(
+    { parser: 'qp-choice', headerMode: null, variant: 'qp-choice' },
+    qpChoiceMsFixture(),
+    95,
+    { qpLines: qpChoiceQpFixture() }
+  ).candidate;
+  check(
+    'A141 判据 U：Σ(必答 + 选答组之一) ≠ 封面时，qp-choice 候选判负（ok=false）',
+    !!cand && cand.ok === false && cand.sum === 100 && cand.parts === 9,
+    JSON.stringify({ ok: cand && cand.ok, sum: cand && cand.sum, parts: cand && cand.parts, problems: cand && cand.problems })
   );
 }
 
