@@ -36,7 +36,7 @@ export const MARKS_LEFT_GAPS = [6, 12];
  *
  * ⚠ 每一代都必须**整体排在上一代之后** ⇒ 旧判据永远优先 ⇒ 结构上不可能回归。
  */
-export const STAGES = ['legacy', 'shared', 'official-totals', 'level-bands', 'part-titles', 'band-per-question', 'official-total-rows', 'bracket-inline-v2', 'qp-choice'];
+export const STAGES = ['legacy', 'shared', 'official-totals', 'level-bands', 'part-titles', 'band-per-question', 'official-total-rows', 'bracket-inline-v2', 'qp-choice', 'qp-choice-major'];
 
 /**
  * 候选计划（纯函数）：**顺序即优先级**。
@@ -239,6 +239,24 @@ export function candidatePlan() {
    * · ⚠ 排在**最后** ⇒ 旧判据仍优先 ⇒ 结构上不可能回归。 */
   stage = STAGES[8];
   push({ parser: 'qp-choice', headerMode: null, variant: 'qp-choice' });
+
+  /* ── 阶段 10：判据 T（**新增**候选，排在所有旧代之后 ⇒ 零回归）──
+   * ⚠ 2026-12-20 新增：**官方 qp 交叉核对（按大题号归并的选答组二选一）** ——
+   *   9700/4x 有一族官方 ms 是**三列**（`Question | Answer | Marks`）、
+   *   **没有 `[Total: N]` 行** ⇒ 判据 U 读到 0 行 ⇒ 完全无效；
+   *   这一族 Marks 列的**裸数字 = 各小问官方总分** ⇒ 按**大题号**归并即可得题级总分。
+   * · 判据：Σ(必答大题) + Σ(每个选答组只算一个) == 封面官方总分；
+   *   选答组来自 qp（与判据 U 共用 `parseQpChoice()`），但按**大题号**匹配。
+   * · ⚠ 这一个候选**需要 qp 行序列**（`opts.qpLines`）⇒ 抽取器只在别的候选全不过时才读 qp。
+   * · ⚠ 排在**最后** ⇒ 旧判据仍优先 ⇒ 结构上不可能回归。 */
+  stage = STAGES[9];
+  for (const headerMode of ['legacy', 'shared']) {
+    push({
+      parser: 'qp-choice-major',
+      headerMode,
+      variant: `qp-choice-major,${headerMode}`
+    });
+  }
 
   return plan;
 }

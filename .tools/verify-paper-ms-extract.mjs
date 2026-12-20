@@ -129,6 +129,10 @@ const { mergePartTokensV2, parseBracketInlineV2, checkBracketInlineV2 } = await 
 const { parseQpChoice, checkQpChoice } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-qp-choice.mjs')).href
 );
+/* 2026-12-20：判据 T —— 官方 qp 交叉核对（按**大题号**归并的选答组二选一） */
+const { majorOfNo, groupTotalsByMajor, checkQpChoiceMajor } = await import(
+  pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-qp-choice-major.mjs')).href
+);
 /* 2026-12-19：判据 X —— 等级档形态 + Marks 列裸数字 + 噪声精确化 */
 const { isBandMarkToken, noiseRules } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-line-marks.mjs')).href
@@ -3336,17 +3340,19 @@ function qpChoiceQpFixture() {
 }
 
 {
-  /* A139：判据 U 那一代整体排在**最后**，且排在 bracket-inline-v2 之后。 */
+  /* A139：判据 U 那一代排在 bracket-inline-v2 之后、且在判据 T 之前（**代际相对顺序**）。
+   * ⚠ 2026-12-20（判据 T）：又新增了更靠后的一代（qp-choice-major）
+   *   ⇒ 「判据 U 必须是最后一代」这条**不再成立**
+   *   ⇒ 断言改成盯**代际相对顺序**这个不变量（谁在前谁在后），而不是盯「谁是最后」。 */
   const plan = candidatePlan();
   const uRange = stageRange(plan, 'qp-choice');
   const vRange = stageRange(plan, 'bracket-inline-v2');
+  const tRange = stageRange(plan, 'qp-choice-major');
   const order = stageOrderOk(plan, STAGES);
-  const allLast = plan.filter((s) => s.stage === STAGES[STAGES.length - 1]);
   check(
-    'A139 判据 U：判据 U 那一代整体排在最后，且排在 bracket-inline-v2 之后',
-    order.ok && uRange.count > 0 && uRange.last === plan.length - 1 &&
-      vRange.last < uRange.first && allLast.length === uRange.count,
-    JSON.stringify({ uRange, vRange, total: plan.length, orderOk: order.ok })
+    'A139 判据 U：判据 U 那一代排在 bracket-inline-v2 之后、判据 T 之前（代际相对顺序）',
+    order.ok && uRange.count > 0 && vRange.last < uRange.first && uRange.last < tRange.first,
+    JSON.stringify({ uRange, vRange, tRange, total: plan.length, orderOk: order.ok })
   );
 }
 
@@ -3375,6 +3381,196 @@ function qpChoiceQpFixture() {
     'A141 判据 U：Σ(必答 + 选答组之一) ≠ 封面时，qp-choice 候选判负（ok=false）',
     !!cand && cand.ok === false && cand.sum === 100 && cand.parts === 9,
     JSON.stringify({ ok: cand && cand.ok, sum: cand && cand.sum, parts: cand && cand.parts, problems: cand && cand.problems })
+  );
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+ * A142–A150：判据 T（2026-12-20 新增）—— **官方 qp 交叉核对（按大题号归并的选答组二选一）**
+ *   9700/4x 有一族官方 ms 是**三列**（`Question | Answer | Marks`）、**没有 `[Total: N]` 行**
+ *   ⇒ 判据 U 读到 0 行 ⇒ 对这族完全无效；这一族 Marks 列的**裸数字 = 各小问官方总分**
+ *   ⇒ 按**大题号**归并即可得题级总分；这族 Σ 恒为 115、封面 100 ⇒ 差 15 分
+ *   ⇒ 根因：Section B 的 9 与 10 **二选一**（qp 明写「Answer one question」）⇒ 85 + 15 = 100 ✔。
+ * ══════════════════════════════════════════════════════════════════════ */
+
+/**
+ * 判据 T 的 ms 夹具：**三列**版式，Marks 列裸数字 = 各小问官方总分。
+ * 大题 1..10，其中 9/10 各 15 分 ⇒ Σ(全部) = 115，二选一后 = 100。
+ */
+function qpMajorMsFixture() {
+  /* Σ(全部) = 115；大题 1..8 = 85；9 与 10 各 15 ⇒ 二选一后 = 100 */
+  const marks = [11, 9, 14, 7, 13, 10, 9, 12, 15, 15];
+  const rows = [
+    line({ text: 'Question Answer Marks', words: [
+      { text: 'Question', x0: 71, x1: 119 },
+      { text: 'Answer', x0: 408, x1: 448 },
+      { text: 'Marks', x0: 738, x1: 770 }
+    ] })
+  ];
+  marks.forEach((m, i) => {
+    const q = i + 1;
+    /* 大题 1 拆成两个小问（6 + 5 = 11）⇒ 归并这一步必须真的按**大题号**做 */
+    const subs = q === 1 ? [['(a)', 6], ['(b)', 5]] : [['(a)', m]];
+    for (const [seg, mk] of subs) {
+      const no = `${q}${seg}`;
+      rows.push(line({
+        text: `${no} answer ${mk}`,
+        words: [
+          { text: no, x0: 71, x1: 71 + no.length * 8 },
+          { text: 'answer', x0: 200, x1: 260 },
+          { text: String(mk), x0: 738, x1: 760 }
+        ]
+      }));
+    }
+  });
+  return rows;
+}
+
+{
+  /* A142：大题号归并：`1(a)` 与 `1(b)` 归到同一大题 1。 */
+  const byMajor = groupTotalsByMajor([
+    { no: '1(a)', totalMark: 6 },
+    { no: '1(b)', totalMark: 5 },
+    { no: '2(a)', totalMark: 9 }
+  ]);
+  check(
+    'A142 判据 T：小问按**大题号**归并（1(a)+1(b) ⇒ 大题 1 = 11）',
+    byMajor.get(1) === 11 && byMajor.get(2) === 9 && byMajor.size === 2,
+    JSON.stringify([...byMajor.entries()])
+  );
+}
+
+{
+  /* A142b：大题号提取：只认开头的数字（`1(a)(i)` → 1；`4(so)` → 4）。 */
+  check(
+    'A142b 判据 T：大题号提取（`1(a)(i)`→1、`4(so)`→4、无数字→null）',
+    majorOfNo('1(a)(i)') === 1 && majorOfNo('4(so)') === 4 && majorOfNo('(a)') === null,
+    JSON.stringify({ a: majorOfNo('1(a)(i)'), b: majorOfNo('4(so)'), c: majorOfNo('(a)') })
+  );
+}
+
+{
+  /* A143：Σ(必答) + 选答组之一 == 封面 100 ⇒ 判正；9 单元；选答组单元 9/10=15。 */
+  const ot = extractOfficialTotals(qpMajorMsFixture(), {
+    headerMode: 'legacy',
+    partMarkSource: 'column'
+  });
+  const byMajor = groupTotalsByMajor(ot.parts);
+  const chk = checkQpChoiceMajor(byMajor, 100, parseQpChoice(qpChoiceQpFixture()));
+  const grp = chk.units.find((u) => u.no === '9/10');
+  check(
+    'A143 判据 T：Σ(必答) + 选答组之一 == 封面 100 ⇒ 判正（9 单元；选答组单元 9/10=15）',
+    chk.ok === true && chk.sum === 100 && chk.units.length === 9 && !!grp && grp.totalMark === 15 &&
+      chk.units.filter((u) => u.no === '9' || u.no === '10').length === 0,
+    JSON.stringify({ sum: chk.sum, ok: chk.ok, units: chk.units, problems: chk.problems })
+  );
+}
+
+{
+  /* A144：Σ ≠ 封面 ⇒ 判负。 */
+  const ot = extractOfficialTotals(qpMajorMsFixture(), {
+    headerMode: 'legacy',
+    partMarkSource: 'column'
+  });
+  const chk = checkQpChoiceMajor(groupTotalsByMajor(ot.parts), 95, parseQpChoice(qpChoiceQpFixture()));
+  check(
+    'A144 判据 T：Σ(必答 + 选答组之一) ≠ 封面总分 ⇒ 判负',
+    chk.ok === false && chk.problems.some((p) => p.includes('≠ 封面总分')),
+    JSON.stringify({ ok: chk.ok, problems: chk.problems })
+  );
+}
+
+{
+  /* A145：选答组内分值不等 ⇒ 判负。 */
+  const ms = qpMajorMsFixture();
+  /* 把大题 10 的 15 改成 12 ⇒ 组内 15 vs 12 */
+  const last = ms[ms.length - 1];
+  last.words[2] = { text: '12', x0: 738, x1: 760 };
+  last.text = '10 answer 12';
+  const ot = extractOfficialTotals(ms, { headerMode: 'legacy', partMarkSource: 'column' });
+  const chk = checkQpChoiceMajor(groupTotalsByMajor(ot.parts), 100, parseQpChoice(qpChoiceQpFixture()));
+  check(
+    'A145 判据 T：选答组内分值不等（15 vs 12）⇒ 判负（二选一的总分不唯一）',
+    chk.ok === false && chk.problems.some((p) => p.includes('选答组内分值不等')),
+    JSON.stringify({ ok: chk.ok, problems: chk.problems })
+  );
+}
+
+{
+  /* A146：选答题号越界（ms 只有大题 1..5）⇒ 判负。 */
+  const ot = extractOfficialTotals(qpMajorMsFixture().slice(0, 6), {
+    headerMode: 'legacy',
+    partMarkSource: 'column'
+  });
+  const chk = checkQpChoiceMajor(groupTotalsByMajor(ot.parts), 100, parseQpChoice(qpChoiceQpFixture()));
+  check(
+    'A146 判据 T：选答题号越界（ms 只有大题 1..5）⇒ 判负',
+    chk.ok === false && chk.problems.some((p) => p.includes('越界')),
+    JSON.stringify({ ok: chk.ok, problems: chk.problems })
+  );
+}
+
+{
+  /* A147：qp 里没有选答说明 ⇒ 组为空 ⇒ 判负（不许猜）。 */
+  const qp = [qpLine('Answer all questions.'), qpLine('1 (a) Show that …')];
+  const ot = extractOfficialTotals(qpMajorMsFixture(), {
+    headerMode: 'legacy',
+    partMarkSource: 'column'
+  });
+  const chk = checkQpChoiceMajor(groupTotalsByMajor(ot.parts), 100, parseQpChoice(qp));
+  check(
+    'A147 判据 T：qp 里没有「Answer one question」⇒ 判负（不许猜选答组）',
+    chk.ok === false && chk.problems.some((p) => p.includes('qp 没给出选答组')),
+    JSON.stringify({ ok: chk.ok, problems: chk.problems })
+  );
+}
+
+{
+  /* A148：候选 `qp-choice-major` 真的产出 ok 的候选（9 单元、Σ=100、选答组 9/10=15）。 */
+  const cand = buildCandidate(
+    { parser: 'qp-choice-major', headerMode: 'legacy', variant: 'qp-choice-major,legacy' },
+    qpMajorMsFixture(),
+    100,
+    { qpLines: qpChoiceQpFixture() }
+  ).candidate;
+  const grp = cand && Array.isArray(cand.detailParts) ? cand.detailParts.find((p) => p.no === '9/10') : null;
+  check(
+    'A148 判据 T：qp-choice-major 候选产出 ok 的候选（9 单元、Σ=100、选答组 9/10=15）',
+    !!cand && cand.ok === true && cand.mode === 'qp-choice-major' && cand.sum === 100 &&
+      cand.parts === 9 && Array.isArray(cand.detailParts) && cand.detailParts.length === 9 &&
+      !!grp && grp.totalMark === 15 && grp.points.length === 0,
+    JSON.stringify({
+      ok: cand && cand.ok, mode: cand && cand.mode, sum: cand && cand.sum, parts: cand && cand.parts,
+      detail: cand && cand.detailParts ? cand.detailParts.map((p) => ({ no: p.no, totalMark: p.totalMark, pts: p.points.length })) : null
+    })
+  );
+}
+
+{
+  /* A149：没有 qp 版式 ⇒ 本候选不产生（不猜）。 */
+  const res = buildCandidate(
+    { parser: 'qp-choice-major', headerMode: 'legacy', variant: 'qp-choice-major,legacy' },
+    qpMajorMsFixture(),
+    100
+  );
+  check(
+    'A149 判据 T：没有 qp 版式 ⇒ 本候选不产生（不猜选答组）',
+    res.candidate === null,
+    JSON.stringify({ candidate: res.candidate, problems: res.problems })
+  );
+}
+
+{
+  /* A150：判据 T 那一代整体排在**最后**（第十代），且排在判据 U 之后。 */
+  const plan = candidatePlan();
+  const tRange = stageRange(plan, 'qp-choice-major');
+  const uRange = stageRange(plan, 'qp-choice');
+  const order = stageOrderOk(plan, STAGES);
+  const allLast = plan.filter((s) => s.stage === STAGES[STAGES.length - 1]);
+  check(
+    'A150 判据 T：判据 T 那一代整体排在最后（第十代），且排在判据 U 之后',
+    order.ok && tRange.count > 0 && tRange.last === plan.length - 1 &&
+      uRange.last < tRange.first && allLast.length === tRange.count,
+    JSON.stringify({ tRange, uRange, total: plan.length, orderOk: order.ok })
   );
 }
 

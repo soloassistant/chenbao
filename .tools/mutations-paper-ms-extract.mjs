@@ -940,4 +940,75 @@ export default [
     to: '  stage = STAGES[0];',
     cmd: CMD
   },
+  /* ── 判据 T（2026-12-20 新增）：官方 qp 交叉核对（按大题号归并的选答组二选一）── */
+  {
+    label: '判据 T：大题号提取失效（只认纯数字，`1(a)` 认不出大题）⇒ A142/A143 必须红',
+    file: '.tools/lib/ms-qp-choice-major.mjs',
+    from: "  const m = String(no === null || no === undefined ? '' : no).match(/^\\s*(\\d{1,2})/);",
+    to: "  const m = String(no === null || no === undefined ? '' : no).match(/^\\s*(\\d{1,2})$/);",
+    cmd: CMD
+  },
+  {
+    label: '判据 T：按大题号归并失效（每个小问各自成一个大题）⇒ A143 必须红',
+    file: '.tools/lib/ms-qp-choice-major.mjs',
+    from: '    map.set(q, (map.get(q) || 0) + v);',
+    to: '    map.set(q, v);',
+    cmd: CMD
+  },
+  {
+    label: '判据 T：选答组内分值不等的检查失效 ⇒ A145 必须红（二选一的总分不唯一也放行）',
+    file: '.tools/lib/ms-qp-choice-major.mjs',
+    from: '    if (!marks.every((m) => Number.isFinite(m) && m === marks[0])) {',
+    to: '    if (false) {',
+    cmd: CMD
+  },
+  {
+    label: '判据 T：选答题号越界检查失效 ⇒ A146 必须红',
+    file: '.tools/lib/ms-qp-choice-major.mjs',
+    from: '    const missing = nums.filter((n) => !map.has(n));',
+    to: '    const missing = [];',
+    cmd: CMD
+  },
+  {
+    label: '判据 T：选答组**不再合并成一个单元**（两题都计入 ⇒ Σ=115 ≠ 100）⇒ A143 必须红',
+    file: '.tools/lib/ms-qp-choice-major.mjs',
+    from: '    if (units.some((u) => u.no === grp.no)) continue;',
+    to: '    if (false) continue;',
+    cmd: CMD
+  },
+  {
+    label: '判据 T：卷级对账失效（Σ(必答 + 选答组之一) ≠ 封面也放行）⇒ A144 必须红',
+    file: '.tools/lib/ms-qp-choice-major.mjs',
+    from: '  if (sum !== declared) {\n    problems.push(`Σ(必答 + 选答组之一) ${sum} ≠ 封面总分 ${declared}`);',
+    to: '  if (false) {\n    problems.push(`Σ(必答 + 选答组之一) ${sum} ≠ 封面总分 ${declared}`);',
+    cmd: CMD
+  },
+  {
+    label: '判据 T：qp 没给出选答组也照样往下走（不许猜选答组失效）⇒ A147 必须红',
+    file: '.tools/lib/ms-qp-choice-major.mjs',
+    from: '  const groups = choice && Array.isArray(choice.groups) ? choice.groups : [];',
+    to: '  const groups = choice && Array.isArray(choice.groups) ? choice.groups : [[9, 10]];',
+    cmd: CMD
+  },
+  {
+    label: '判据 T：候选 `qp-choice-major` 永远判正（对不上也放行）⇒ A148 必须红',
+    file: '.tools/lib/ms-candidates.mjs',
+    from: "        mode: 'qp-choice-major',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: chk.ok,",
+    to: "        mode: 'qp-choice-major',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: true,",
+    cmd: CMD
+  },
+  {
+    label: '判据 T：没有 qp 版式也照样产出候选（不猜选答组失效）⇒ A149 必须红',
+    file: '.tools/lib/ms-candidates.mjs',
+    from: "    if (!qpLines || !qpLines.length) return { candidate: null, problems: ['qp 版式不可得'] };\n    const headerMode = step.headerMode === 'shared' ? 'shared' : 'legacy';",
+    to: "    if (false) return { candidate: null, problems: ['qp 版式不可得'] };\n    const headerMode = step.headerMode === 'shared' ? 'shared' : 'legacy';",
+    cmd: CMD
+  },
+  {
+    label: '候选计划：判据 T 那一代的**代际标记被降级**（混进 legacy 那一代）⇒ A150 必须红',
+    file: '.tools/lib/ms-header-plan.mjs',
+    from: '  stage = STAGES[9];',
+    to: '  stage = STAGES[0];',
+    cmd: CMD
+  },
 ];

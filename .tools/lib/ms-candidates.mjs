@@ -27,6 +27,7 @@ import { extractBandPerQuestion, checkBandPerQuestion } from './ms-band-per-ques
 import { extractOfficialTotalRows, checkOfficialTotalRows } from './ms-official-total-rows.mjs';
 import { parseBracketInlineV2, checkBracketInlineV2 } from './ms-bracket-inline-v2.mjs';
 import { parseQpChoice, checkQpChoice } from './ms-qp-choice.mjs';
+import { groupTotalsByMajor, checkQpChoiceMajor } from './ms-qp-choice-major.mjs';
 import { candidatePlan } from './ms-header-plan.mjs';
 
 /**
@@ -535,6 +536,59 @@ export function buildCandidate(step, lines, declared, opts = {}) {
         unitLevel: 'question',
         partTotals: qpUnits.map((p) => ({ no: p.no, totalMark: p.totalMark, points: 0 })),
         detailParts: qpUnits.map((p) => ({ no: p.no, totalMark: p.totalMark, points: [] })),
+        problems
+      },
+      problems
+    };
+  }
+
+  /* ── 版式 M：**官方 qp 交叉核对（按大题号归并的选答组二选一）**（2026-12-20 新增，判据 T）──
+   * ⚠ 这是**新增候选**，排在所有旧代之后 ⇒ 旧判据仍优先 ⇒ 零回归。
+   *
+   * ## 它解决什么（实测 2026-12-20）
+   *   9700/4x 有一族官方 ms 是**三列**（`Question | Answer | Marks`）、**没有 `[Total: N]` 行**，
+   *   而 **Marks 列的裸数字 = 该小问的官方总分**（实测 `1(a)(i) … 1`、`1(b) … 6`）。
+   *   ⇒ 判据 U（依赖 `[Total: N]` 行）读到 **0 行** ⇒ 对这族**完全无效**。
+   *   这族 Σ 恒为 **115**、封面 **100** ⇒ 差 15 分；根因（实测 qp 原文）：
+   *     `Section A — Answer all questions.` / `Section B — Answer one question.` / `9 (a) …` / `10 (a) …`
+   *   ⇒ Section B 的 9 与 10 **二选一**（各 15 分）⇒ 85 + 15 = 100 ✔。
+   *
+   * ## 判据（共享纯函数 `ms-qp-choice-major.mjs`）
+   *   · ms 侧：Marks 列裸数字 → 小问级官方总分 → **按大题号归并** ⇒ 大题级官方总分；
+   *   · qp 侧：与判据 U **共用** `parseQpChoice()`（最后一条「Answer one question」之后的题号）；
+   *   · 选答组按**大题号**匹配（判据 U 按题级总分的**顺序号**匹配）；
+   *   · 组内各题分值相等；组内大题号必须在 ms 的大题号集合里；
+   *   · Σ(必答大题) + Σ(每个选答组只算一个) == 封面官方总分。
+   *   · 自评单元：必答题各自成单元；**一个选答组 = 一个单元**（`no` 用 `9/10`）。
+   *
+   * ⚠ qp 行序列由调用方传入（`opts.qpLines`）；抽不到 ⇒ 本候选不产生（不猜）。
+   * ⚠ 官方只印到题级 ⇒ 整题给分（`pointKind: 'single'`）。 */
+  if (step.parser === 'qp-choice-major') {
+    const qpLines = opts && Array.isArray(opts.qpLines) ? opts.qpLines : null;
+    if (!qpLines || !qpLines.length) return { candidate: null, problems: ['qp 版式不可得'] };
+    const headerMode = step.headerMode === 'shared' ? 'shared' : 'legacy';
+    const ot = extractOfficialTotals(lines, { headerMode, partMarkSource: 'column' });
+    if (!ot.parts.length) return { candidate: null, problems: [] };
+    const byMajor = groupTotalsByMajor(ot.parts);
+    if (!byMajor.size) return { candidate: null, problems: [] };
+    const choice = parseQpChoice(qpLines);
+    const chk = checkQpChoiceMajor(byMajor, declared, choice);
+    const problems = chk.problems.slice(0, 10);
+    const majorUnits = chk.units.map((u) => ({ no: u.no, totalMark: u.totalMark, points: [] }));
+    return {
+      candidate: {
+        mode: 'qp-choice-major',
+        ...(step.variant ? { variant: step.variant } : {}),
+        ok: chk.ok,
+        reason: chk.ok ? '' : 'paper-total-mismatch',
+        detail: chk.ok ? '' : chk.problems.join('；'),
+        declared,
+        sum: chk.sum,
+        parts: majorUnits.length,
+        matchedParts: 0,
+        unitLevel: 'question',
+        partTotals: majorUnits.map((p) => ({ no: p.no, totalMark: p.totalMark, points: 0 })),
+        detailParts: majorUnits.map((p) => ({ no: p.no, totalMark: p.totalMark, points: [] })),
         problems
       },
       problems
