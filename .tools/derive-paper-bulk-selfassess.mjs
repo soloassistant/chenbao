@@ -36,6 +36,22 @@ const argOf = (name, fallback) => {
 const OUT = path.resolve(ROOT, String(argOf('out', 'src/data/paperBulkSelfAssess.json')));
 const MAX_TEXT = Number(argOf('max-text', 60)) || 60;
 
+/**
+ * 整卷「整题给分形态」：官方 ms **本身只印到某一级**（不是我们没抽到）按它分说法。
+ * ⚠ 只认**已核实**的模式（与报告里 WHOLE_NON_POINT_MODES 同口径）：
+ *   `question` 只印到题级｜`part` 只印到 Part 级｜`band` 只印到档级｜`answer-table` 官方答案表。
+ */
+const WHOLE_FORM_BY_MODE = {
+  'official-totals': 'question',
+  'official-total-rows': 'question',
+  'qp-choice': 'question',
+  'qp-choice-major': 'question',
+  'part-titles': 'part',
+  'level-bands': 'band',
+  'band-per-question': 'band',
+  'answer-table': 'answer-table'
+};
+
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, ''));
 
 const { bulkQpKey } = await import(
@@ -113,12 +129,15 @@ for (const rec of products.papers || []) {
     no: String(t.no),
     totalMark: Number(t.totalMark) || 0
   }));
+  /* 整题给分形态：整卷一个给分点都没有、且官方 ms 只印到某一级（或答案表）时才写 */
+  const wholeForm = !pointsDetail.some((d) => (d.points || []).length) && WHOLE_FORM_BY_MODE[rec.mode] ? WHOLE_FORM_BY_MODE[rec.mode] : null;
   papers.push({
     key: qpKey,
     declaredTotal: Number(rec.declaredTotal) || 0,
     /* ⚠ 有给分点明细时 `partTotals` 是 `pointsDetail` 的逐项投影（no/totalMark 完全一致，实测 0 冲突）
      *   ⇒ 不再重复写一份（实测省 1.8 MB）；客户端 `bulkPartTotals()` 缺省时从 `pointsDetail` 取。 */
     ...(pointsDetail.length || !partTotals.length ? {} : { partTotals }),
+    ...(wholeForm ? { wholeForm } : {}),
     pointsDetail,
     qpUrl: String(qp.url || ''),
     msUrl: String((ms && ms.url) || rec.source?.url || '')

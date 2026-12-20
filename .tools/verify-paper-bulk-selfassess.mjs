@@ -195,6 +195,30 @@ ok(
   'E4 无明细 ⇒ 必须写明「还没拿到逐点分值」（不许说官方没逐点给分）',
   !!uWithout && /逐点分值/.test(uWithout.pointReason || '') && /官方 ms 是逐点给分的/.test(uWithout.pointReason || '')
 );
+/* ⚠ 2026-12-20 文案修正：整题给分的**原因**要按官方形态分说法 ——
+ *   官方 ms **本来就只印到** 题级 / Part 级 / 档级（或答案表）时，不许说「官方 ms 是逐点给分的」
+ *   （实测 334 份整题形态不准确）；门禁 E4b–E4d 钉住。 */
+const reasonWith = (wholeForm) =>
+  String((bulk.bulkUnitOf({ ...recNoDetail, wholeForm }, '1(a)', 3) || {}).pointReason || '');
+const rQuestion = reasonWith('question');
+const rPart = reasonWith('part');
+const rBand = reasonWith('band');
+const rAnswer = reasonWith('answer-table');
+ok(
+  'E4b wholeForm=question ⇒ 说「只印到题级」、不许说逐点给分',
+  /题级/.test(rQuestion) && !/官方 ms 是逐点给分的/.test(rQuestion) && !/没拿到/.test(rQuestion),
+  rQuestion
+);
+ok(
+  'E4c wholeForm=part ⇒ 说「Part 级」；band ⇒ 说「档级」；都不许说逐点给分',
+  /Part 级/.test(rPart) && !/逐点给分/.test(rPart) && /档级/.test(rBand) && !/逐点给分/.test(rBand),
+  JSON.stringify([rPart, rBand])
+);
+ok(
+  'E4d wholeForm=answer-table ⇒ 说「答案表（客观题）」；四种形态文案互不相同',
+  /答案表/.test(rAnswer) && new Set([rQuestion, rPart, rBand, rAnswer]).size === 4,
+  rAnswer
+);
 ok('E5 官方分值 ≤ 0 ⇒ 不出单元', bulk.bulkUnitOf(recNoDetail, '1(a)', 0) === null);
 ok('E6 cap = 官方分值', !!uWith && uWith.cap === 3 && uWith.mark === 3);
 ok('E7 大题号取自小问号', !!uWith && uWith.group === '1');
@@ -302,7 +326,7 @@ ok('G2 接线的卷数 > 0（接线没断）', realPapers.length > 0, `实际 ${
 
 /* ⚠ 接线产物是**精简**的：审计字段不许混进来（混进来 = 完整产物进 bundle = 首屏背十几 MB） */
 const ALLOWED_WIRE_FIELDS = new Set([
-  'key', 'declaredTotal', 'partTotals', 'pointsDetail', 'qpUrl', 'msUrl'
+  'key', 'declaredTotal', 'partTotals', 'pointsDetail', 'wholeForm', 'qpUrl', 'msUrl'
 ]);
 let strayField = 0;
 let strayExample = '';
@@ -436,6 +460,20 @@ ok('G12 每个给分点都有官方分值（分值为 0 的点不许出现在清
     'G14 接线产物：有给分点的单元省略 totalMark（不重复写「各给分点之和」）',
     stillWrites === 0,
     `${stillWrites} 个单元仍重复写 totalMark`
+  );
+}
+{
+  /* 真实产物：官方只印到某一级的卷必须带 wholeForm（整题给分文案按它分说法）；
+   *   有逐点给分的卷不得带 wholeForm（不许把「我们抽到了」标成「官方只印到题级」）。 */
+  const WF = ['question', 'part', 'band', 'answer-table'];
+  const withForm = realWire.filter((r) => r.wholeForm);
+  const badForm = withForm.filter(
+    (r) => !WF.includes(r.wholeForm) || (r.pointsDetail || []).some((d) => (d.points || []).length > 0)
+  );
+  ok(
+    'G15 整题形态的卷带 wholeForm（官方只印到某一级 ⇒ 文案分说法）；有逐点给分的卷不得带 wholeForm',
+    withForm.length > 0 && badForm.length === 0,
+    `${withForm.length} 份带 wholeForm，形状不对 ${badForm.length} 份`
   );
 }
 

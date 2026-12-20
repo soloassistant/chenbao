@@ -117,5 +117,19 @@ export default [
     from: '      : (p.points || []).reduce((a, x) => a + (Number(x.mark) || 0), 0)',
     to: '      : 0',
     cmd: 'node .tools/verify-paper-bulk-selfassess.mjs'
+  },
+  {
+    label: '文案：wholeForm=question 也照说「官方 ms 是逐点给分的」（334 份不准）',
+    file: 'src/services/paperBulkSelfAssess.ts',
+    from: "  if (form === 'question') return '这份卷的官方 ms 只印到**题级**总分 ⇒ 只能整题给分。';",
+    to: "  if (form === 'question') return '本站自动抽取还没拿到这一小问的**逐点分值** ⇒ 只能整题给分（官方 ms 是逐点给分的）。';",
+    cmd: 'node .tools/verify-paper-bulk-selfassess.mjs'
+  },
+  {
+    label: '文案：不再读 wholeForm（官方只印到题级的卷又照说「逐点给分」）',
+    file: 'src/services/paperBulkSelfAssess.ts',
+    from: '  const form = record ? record.wholeForm : undefined;',
+    to: '  const form = undefined;',
+    cmd: 'node .tools/verify-paper-bulk-selfassess.mjs'
   }
 ];

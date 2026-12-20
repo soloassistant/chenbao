@@ -77,6 +77,11 @@ interface WireRecord {
   partTotals?: { no: string; totalMark: number }[];
   /** 每小问的给分点**明细**（没有 ⇒ 该小问只能整题给分） */
   pointsDetail?: WirePart[];
+  /**
+   * 整卷的「整题给分形态」（官方 ms **本身**只印到某一级 ⇒ 按它分说法；缺省 ⇒ 是我们没抽到逐点）：
+   *   `question` 只印到题级｜`part` 只印到 Part 级｜`band` 只印到档级（等级档）｜`answer-table` 官方答案表。
+   */
+  wholeForm?: 'question' | 'part' | 'band' | 'answer-table';
   qpUrl?: string;
   msUrl?: string;
 }
@@ -199,10 +204,28 @@ export function bulkPartPoints(record: WireRecord | null | undefined, no: string
 }
 
 /**
+ * 整题给分的**原因文案**（纯函数；门禁直接调用）。
+ *
+ * ⚠ 不是所有整题给分都因为「我们没抽到逐点」：
+ *   · 官方 ms **本来就只印到** 题级（`[Total: N]` / qp 选答组）/ Part 级 / 档级（等级档）
+ *   · 或官方是**答案表**（客观题）
+ * ⇒ 按 `record.wholeForm` 分说法；没有该字段才说「还没拿到逐点分值」。
+ * ⚠ 不许说「官方没给逐点分值」（门禁 E4 钉住）。
+ */
+export function bulkWholeReason(record: WireRecord | null | undefined): string {
+  const form = record ? record.wholeForm : undefined;
+  if (form === 'question') return '这份卷的官方 ms 只印到**题级**总分 ⇒ 只能整题给分。';
+  if (form === 'part') return '这份卷的官方 ms 只印到 **Part 级**满分 ⇒ 只能整题给分。';
+  if (form === 'band') return '这份卷的官方 ms 只印到**档级**（等级档）⇒ 只能整题给分。';
+  if (form === 'answer-table') return '这份卷的官方 ms 是**答案表**（客观题）⇒ 整题给分。';
+  return '本站自动抽取还没拿到这一小问的**逐点分值** ⇒ 只能整题给分（官方 ms 是逐点给分的）。';
+}
+
+/**
  * 自评单元：一个小问 = 一个单元。
  *
  * 纯函数。官方给了逐点分值 ⇒ `pointKind: 'code'`（页面逐点勾选）；
- * 没给（我们没抽到）⇒ `pointKind: 'single'`（页面整题给分）并**写明原因**。
+ * 没给（我们没抽到 / 官方只印到某一级）⇒ `pointKind: 'single'`（页面整题给分）并**写明原因**。
  */
 export function bulkUnitOf(record: WireRecord, no: string, totalMark: number): SubjectiveUnit | null {
   const mark = Number(totalMark) || 0;
@@ -217,9 +240,7 @@ export function bulkUnitOf(record: WireRecord, no: string, totalMark: number): S
     mark,
     cap: mark,
     pointKind: hasPoints ? 'code' : 'single',
-    pointReason: hasPoints
-      ? ''
-      : '本站自动抽取还没拿到这一小问的**逐点分值** ⇒ 只能整题给分（官方 ms 是逐点给分的）。',
+    pointReason: hasPoints ? '' : bulkWholeReason(record),
     pointGroups: [{ id: 'g0', cap: mark }],
     points: points.map((p) => ({
       code: p.code || '',
