@@ -744,4 +744,67 @@ export default [
     to: '  stage = STAGES[0];',
     cmd: CMD
   },
+{
+    label: '判据 W：`[Total: N]` 正则失效（读不到官方题级总分）⇒ A114/A115 必须红',
+    file: '.tools/lib/ms-official-total-rows.mjs',
+    from: "export const TOTAL_ROW_RE = /\\[\\s*Total\\s*[:：]?\\s*(\\d{1,3})\\s*\\]/gi;",
+    to: "export const TOTAL_ROW_RE = /\\[\\s*Totals\\s*[:：]?\\s*(\\d{1,3})\\s*\\]/gi;",
+    cmd: CMD
+  },
+  {
+    label: '判据 W：题级总分的**数值上限**被收紧（一个都读不到）⇒ A114 必须红',
+    file: '.tools/lib/ms-official-total-rows.mjs',
+    from: '      if (Number.isFinite(n) && n > 0 && n <= MAX_UNIT_MARK) {',
+    to: '      if (Number.isFinite(n) && n > 0 && n <= 0) {',
+    cmd: CMD
+  },
+  {
+    label: '判据 W：**卷级总分不再剔除**（等于封面总分的那条也当题级）⇒ A116 必须红',
+    file: '.tools/lib/ms-official-total-rows.mjs',
+    from: '  const kept = rows.filter((r) => r.totalMark !== declared);',
+    to: '  const kept = rows.slice();',
+    cmd: CMD
+  },
+  {
+    label: '判据 W：卷级对账失效（Σ ≠ 封面总分也放行）⇒ A117 必须红',
+    file: '.tools/lib/ms-official-total-rows.mjs',
+    from: '  } else if (sum !== declared) {',
+    to: '  } else if (false) {',
+    cmd: CMD
+  },
+  {
+    label: '判据 W：读不到任何题级总分时**照样判正** ⇒ A119 必须红',
+    file: '.tools/lib/ms-official-total-rows.mjs',
+    from: '    ok: problems.length === 0,',
+    to: '    ok: problems.length === 0 || units.length === 0,',
+    cmd: CMD
+  },
+  {
+    label: '判据 W：单元标签不按**顺序号**（`1`…`N` 退化成 `0`…）⇒ A115 必须红',
+    file: '.tools/lib/ms-official-total-rows.mjs',
+    from: '  const units = kept.map((r, i) => ({ no: String(i + 1), totalMark: r.totalMark }));',
+    to: '  const units = kept.map((r, i) => ({ no: String(i), totalMark: r.totalMark }));',
+    cmd: CMD
+  },
+  {
+    label: '判据 W：候选 `official-total-rows` 永远判负（对上了也不放行）⇒ A120 必须红',
+    file: '.tools/lib/ms-candidates.mjs',
+    from: "        mode: 'official-total-rows',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: chk.ok,",
+    to: "        mode: 'official-total-rows',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: false,",
+    cmd: CMD
+  },
+  {
+    label: '判据 W：自评单元满分写成 0（官方题级总分没落进产物）⇒ A120 必须红',
+    file: '.tools/lib/ms-candidates.mjs',
+    from: '    const units = chk.units.map((u) => ({ no: u.no, totalMark: u.totalMark, points: [] }));',
+    to: '    const units = chk.units.map((u) => ({ no: u.no, totalMark: 0, points: [] }));',
+    cmd: CMD
+  },
+  {
+    label: '候选计划：判据 W 那一代的**代际标记被降级**（混进 legacy 那一代）⇒ A121 必须红',
+    file: '.tools/lib/ms-header-plan.mjs',
+    from: '  stage = STAGES[6];',
+    to: '  stage = STAGES[0];',
+    cmd: CMD
+  },
 ];

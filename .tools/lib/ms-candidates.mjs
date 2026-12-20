@@ -24,6 +24,7 @@ import { extractOfficialTotals, checkOfficialTotals } from './ms-official-totals
 import { extractLevelBands, checkLevelBandTotals } from './ms-level-bands.mjs';
 import { extractPartTitles, checkPartTitleTotals } from './ms-part-titles.mjs';
 import { extractBandPerQuestion, checkBandPerQuestion } from './ms-band-per-question.mjs';
+import { extractOfficialTotalRows, checkOfficialTotalRows } from './ms-official-total-rows.mjs';
 import { candidatePlan } from './ms-header-plan.mjs';
 
 /**
@@ -388,6 +389,50 @@ export function buildCandidate(step, lines, declared) {
     return {
       candidate: {
         mode: 'band-per-question',
+        ...(step.variant ? { variant: step.variant } : {}),
+        ok: chk.ok,
+        reason: chk.ok ? '' : 'paper-total-mismatch',
+        detail: chk.ok ? '' : chk.problems.join('；'),
+        declared,
+        sum: chk.sum,
+        parts: units.length,
+        matchedParts: 0,
+        unitLevel: 'question',
+        partTotals: units.map((p) => ({ no: p.no, totalMark: p.totalMark, points: 0 })),
+        detailParts: units.map((p) => ({ no: p.no, totalMark: p.totalMark, points: [] })),
+        problems
+      },
+      problems
+    };
+  }
+
+  /* ── 版式 J：**官方题级总分**（`[Total: N]`）（2026-12-20 新增，判据 W）──
+   * ⚠ 这是**新增候选**，排在 legacy / shared / official-totals / level-bands /
+   *   part-titles / band-per-question 之后 ⇒ 旧判据仍优先 ⇒ 零回归。
+   *
+   * ## 它解决什么（实测）
+   *   有一族 2015–2016 年的 CAIE ms 把**每个大题的官方总分直接印成一行**：
+   *     `1 (a) (i) light intensity ; [1]` … `[Total: 9]` … `[Total: 16]`
+   *   ⇒ 行内 `[N]` 是**小问分值**、`[Total: N]` 是**大题级官方总分**，两者被前面的解析器
+   *     当成同一种给分点累加 ⇒ Σ 翻倍 / 归属错 ⇒ 整族判负
+   *     （实测 0610/s15/ms23：行内 Σ=160 = 2×80；9700/s15/ms32：题级 Σ=40 ✔ 但小问归属全错）。
+   *
+   * ## 判据（共享纯函数 `ms-official-total-rows.mjs`）
+   *   · 官方题级总分 = `[Total: N]` 行的 N；
+   *   · 等于**封面总分**的那一条是**卷级总分** ⇒ 剔除；
+   *   · 剩余条数 ≥ 2，且 **Σ(题级总分) == 封面官方总分** ⇒ 才放行。
+   *
+   * ⚠ 官方只印到题级 ⇒ 自评形态是**整题给分**（`pointKind: 'single'`）；
+   * ⚠ 单元标签用**顺序号** `1`…`N`（`[Total: N]` 行本身不带题号）。 */
+  if (step.parser === 'official-total-rows') {
+    const tr = extractOfficialTotalRows(lines);
+    if (!tr.rows.length) return { candidate: null, problems: [] };
+    const chk = checkOfficialTotalRows(tr, declared);
+    const problems = chk.problems.slice(0, 10);
+    const units = chk.units.map((u) => ({ no: u.no, totalMark: u.totalMark, points: [] }));
+    return {
+      candidate: {
+        mode: 'official-total-rows',
         ...(step.variant ? { variant: step.variant } : {}),
         ok: chk.ok,
         reason: chk.ok ? '' : 'paper-total-mismatch',

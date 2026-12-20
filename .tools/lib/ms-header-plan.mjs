@@ -36,7 +36,7 @@ export const MARKS_LEFT_GAPS = [6, 12];
  *
  * ⚠ 每一代都必须**整体排在上一代之后** ⇒ 旧判据永远优先 ⇒ 结构上不可能回归。
  */
-export const STAGES = ['legacy', 'shared', 'official-totals', 'level-bands', 'part-titles', 'band-per-question'];
+export const STAGES = ['legacy', 'shared', 'official-totals', 'level-bands', 'part-titles', 'band-per-question', 'official-total-rows'];
 
 /**
  * 候选计划（纯函数）：**顺序即优先级**。
@@ -204,6 +204,17 @@ export function candidatePlan() {
    * · ⚠ 排在**最后** ⇒ 旧判据仍优先 ⇒ 结构上不可能回归。 */
   stage = STAGES[5];
   push({ parser: 'band-per-question', headerMode: null, variant: 'band-per-question' });
+
+  /* ── 阶段 7：判据 W（**新增**候选，排在所有旧代之后 ⇒ 零回归）──
+   * ⚠ 2026-12-20 新增：**官方题级总分**形态 ——
+   *   官方 ms 把**每个大题的官方总分直接印成一行**（`[Total: 9]` / `[Total: 16]` …），
+   *   行内的 `[N]` 是**小问分值** ⇒ 两者被前面的解析器当成同一种给分点累加
+   *   ⇒ Σ 翻倍（实测 0610/s15/ms23：行内 Σ=160 = 2×80）或小问归属全错
+   *   ⇒ 整族判负（实测 9700/42、0610/62、0625/32 等 42 份可由此放行）。
+   * · 判据：剔除等于封面总分的那条（卷级总分）后，Σ(题级总分) == 封面官方总分，且至少两大题。
+   * · ⚠ 排在**最后** ⇒ 旧判据仍优先 ⇒ 结构上不可能回归。 */
+  stage = STAGES[6];
+  push({ parser: 'official-total-rows', headerMode: null, variant: 'official-total-rows' });
 
   return plan;
 }

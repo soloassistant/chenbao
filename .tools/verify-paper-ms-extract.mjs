@@ -117,6 +117,10 @@ const { extractPartTitles, checkPartTitleTotals } = await import(
 const { extractBandPerQuestion, checkBandPerQuestion } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-band-per-question.mjs')).href
 );
+/* 2026-12-20：判据 W —— 官方题级总分（`[Total: N]`） */
+const { extractOfficialTotalRows, checkOfficialTotalRows } = await import(
+  pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-official-total-rows.mjs')).href
+);
 /* 2026-12-19：判据 X —— 等级档形态 + Marks 列裸数字 + 噪声精确化 */
 const { isBandMarkToken, noiseRules } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-line-marks.mjs')).href
@@ -2868,17 +2872,140 @@ function bandPerQuestionFixture(extra = []) {
 }
 
 {
-  /* A113：判据 Z 那一代必须**整体排在最后**（旧判据永远优先 ⇒ 零回归）。 */
+  /* A113：判据 Z 那一代必须**整体排在 part-titles 之后**（代际相对顺序不变量）。
+   * ⚠ 2026-12-20（判据 W）：又新增了更靠后的一代（official-total-rows）⇒
+   *   「判据 Z 必须是最后一代」这条**不再成立**
+   *   ⇒ 断言改成盯**代际相对顺序**这个不变量（谁在前谁在后），而不是盯「谁是最后」。 */
   const plan = candidatePlan();
   const zRange = stageRange(plan, 'band-per-question');
   const yRange = stageRange(plan, 'part-titles');
   const order = stageOrderOk(plan, STAGES);
+  check(
+    'A113 判据 Z：判据 Z 那一代整体排在 part-titles 之后',
+    order.ok && zRange.count > 0 && yRange.last < zRange.first,
+    JSON.stringify({ zRange, yRange, total: plan.length, orderOk: order.ok })
+  );
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+ * A114–A121：判据 W（2026-12-20 新增）—— **官方题级总分**（`[Total: N]`）
+ *   · 官方 ms 把**每个大题的官方总分直接印成一行**（`[Total: 9]` / `[Total: 16]` …），
+ *     而行内的 `[N]` 是**小问分值** ⇒ 前面所有解析器把两者混算
+ *     ⇒ Σ 翻倍（实测 0610/s15/ms23：行内 Σ=160 = 2×80）或小问归属全错
+ *     ⇒ 整族判负（实测 9700/42、0610/62、0625/32 等 42 份可由此放行）。
+ *   · 判据：剔除等于**封面总分**的那一条（卷级总分）后，
+ *     Σ(题级总分) == 封面官方总分，且题级总分至少 2 条（凑得出可评分单元集）。
+ * ══════════════════════════════════════════════════════════════════════ */
+
+/** 判据 W 的夹具：官方 ms 印 `[Total: N]` 题级总分，行内 `[N]` 是小问分值。 */
+function officialTotalRowsFixture() {
+  return [
+    line({ text: '1 (a) (i) light intensity ; [1]', words: [{ text: '1' }, { text: '(a)' }] }),
+    line({ text: '[Total: 9]', words: [{ text: '[Total:' }] }),
+    line({ text: '2 (a) 1 ferrets feed on, prairie dogs', words: [{ text: '2' }] }),
+    line({ text: '[Total: 16]', words: [{ text: '[Total:' }] })
+  ];
+}
+
+{
+  /* A114：`[Total: N]` 行读得到（条数、顺序、数字都对）。 */
+  const ex = extractOfficialTotalRows(officialTotalRowsFixture());
+  check(
+    'A114 判据 W：官方题级总分行读得到（2 条：9 / 16，Σ=25）',
+    ex.rows.length === 2 && ex.rows[0].totalMark === 9 && ex.rows[1].totalMark === 16 && ex.sum === 25,
+    JSON.stringify({ rows: ex.rows, sum: ex.sum })
+  );
+}
+
+{
+  /* A115：Σ(题级总分) == 封面总分 ⇒ 放行；单元标签是**顺序号** `1`…`N`。 */
+  const chk = checkOfficialTotalRows(extractOfficialTotalRows(officialTotalRowsFixture()), 25);
+  check(
+    'A115 判据 W：Σ(官方题级总分) == 封面总分 ⇒ 放行（单元标签 1…N）',
+    chk.ok === true && chk.sum === 25 && chk.units.length === 2 &&
+      chk.units[0].no === '1' && chk.units[1].no === '2' && chk.problems.length === 0,
+    JSON.stringify(chk)
+  );
+}
+
+{
+  /* A116：等于**封面总分**的那一条是**卷级总分** ⇒ 剔除（实测 0610/s15/ms23 末尾的 `[Total: 80]`）。 */
+  const fx = [...officialTotalRowsFixture(), line({ text: '[Total: 25]', words: [{ text: '[Total:' }] })];
+  const chk = checkOfficialTotalRows(extractOfficialTotalRows(fx), 25);
+  check(
+    'A116 判据 W：等于封面总分的那条判为卷级总分并剔除（其余仍放行）',
+    chk.ok === true && chk.droppedPaperTotals === 1 && chk.units.length === 2 && chk.sum === 25,
+    JSON.stringify(chk)
+  );
+}
+
+{
+  /* A117：Σ 对不上封面总分 ⇒ 判负。 */
+  const chk = checkOfficialTotalRows(extractOfficialTotalRows(officialTotalRowsFixture()), 40);
+  check(
+    'A117 判据 W：Σ(官方题级总分) ≠ 封面总分 ⇒ 判负',
+    chk.ok === false && chk.problems.length > 0,
+    JSON.stringify(chk)
+  );
+}
+
+{
+  /* A118：唯一那条题级总分**等于封面总分** ⇒ 判为**卷级总分**剔除 ⇒ 没有可评分单元 ⇒ 判负。 */
+  const fx = [line({ text: '[Total: 40]', words: [{ text: '[Total:' }] })];
+  const chk = checkOfficialTotalRows(extractOfficialTotalRows(fx), 40);
+  check(
+    'A118 判据 W：唯一那条题级总分等于封面总分 ⇒ 判为卷级总分剔除 ⇒ 无可评分单元 ⇒ 判负',
+    chk.ok === false && chk.units.length === 0 && chk.droppedPaperTotals === 1 && chk.problems.length > 0,
+    JSON.stringify(chk)
+  );
+}
+
+{
+  /* A119：读不到任何 `[Total: N]` ⇒ 判负。 */
+  const fx = [line({ text: 'no official totals in this mark scheme', words: [{ text: 'no' }] })];
+  const chk = checkOfficialTotalRows(extractOfficialTotalRows(fx), 40);
+  check(
+    'A119 判据 W：读不到官方题级总分 ⇒ 判负',
+    chk.ok === false && chk.units.length === 0 && chk.problems.length > 0,
+    JSON.stringify(chk)
+  );
+}
+
+{
+  /* A120：候选 `official-total-rows` 真的能产出 ok 的候选（整题给分形态，不编给分点）。 */
+  const cand = buildCandidate(
+    { parser: 'official-total-rows', headerMode: null, variant: 'official-total-rows' },
+    officialTotalRowsFixture(),
+    25
+  ).candidate;
+  check(
+    'A120 判据 W：official-total-rows 候选产出 ok 的候选（整题给分：2 单元、无给分点）',
+    !!cand && cand.ok === true && cand.mode === 'official-total-rows' && cand.sum === 25 &&
+      cand.parts === 2 && cand.unitLevel === 'question' &&
+      Array.isArray(cand.detailParts) && cand.detailParts.length === 2 &&
+      cand.detailParts.every((p) => p.points.length === 0 && p.totalMark > 0),
+    JSON.stringify({
+      ok: cand && cand.ok,
+      mode: cand && cand.mode,
+      sum: cand && cand.sum,
+      parts: cand && cand.parts,
+      detail: cand && cand.detailParts ? cand.detailParts.map((p) => ({ no: p.no, totalMark: p.totalMark, pts: p.points.length })) : null
+    })
+  );
+}
+
+{
+  /* A121：判据 W 那一代必须**整体排在最后**（旧判据永远优先 ⇒ 零回归）。 */
+  const plan = candidatePlan();
+  const wRange = stageRange(plan, 'official-total-rows');
+  const zRange = stageRange(plan, 'band-per-question');
+  const order = stageOrderOk(plan, STAGES);
   const allLast = plan.filter((s) => s.stage === STAGES[STAGES.length - 1]);
   check(
-    'A113 判据 Z：判据 Z 那一代整体排在最后，且排在 part-titles 之后',
-    order.ok && zRange.count > 0 && zRange.last === plan.length - 1 &&
-      yRange.last < zRange.first && allLast.length === zRange.count,
-    JSON.stringify({ zRange, yRange, total: plan.length, orderOk: order.ok })
+    'A121 判据 W：判据 W 那一代整体排在最后，且排在 band-per-question 之后',
+    order.ok && wRange.count > 0 && wRange.last === plan.length - 1 &&
+      zRange.last < wRange.first && allLast.length === wRange.count,
+    JSON.stringify({ wRange, zRange, total: plan.length, orderOk: order.ok })
   );
 }
 
