@@ -25,6 +25,7 @@ import { extractLevelBands, checkLevelBandTotals } from './ms-level-bands.mjs';
 import { extractPartTitles, checkPartTitleTotals } from './ms-part-titles.mjs';
 import { extractBandPerQuestion, checkBandPerQuestion } from './ms-band-per-question.mjs';
 import { extractOfficialTotalRows, checkOfficialTotalRows } from './ms-official-total-rows.mjs';
+import { parseBracketInlineV2, checkBracketInlineV2 } from './ms-bracket-inline-v2.mjs';
 import { candidatePlan } from './ms-header-plan.mjs';
 
 /**
@@ -444,6 +445,49 @@ export function buildCandidate(step, lines, declared) {
         unitLevel: 'question',
         partTotals: units.map((p) => ({ no: p.no, totalMark: p.totalMark, points: 0 })),
         detailParts: units.map((p) => ({ no: p.no, totalMark: p.totalMark, points: [] })),
+        problems
+      },
+      problems
+    };
+  }
+
+  /* ── 版式 K：**行内方括号分值（v2 修正版）**（2026-12-20 新增，判据 V）──
+   * ⚠ 这是**新增候选**，排在所有旧代之后 ⇒ 旧判据仍优先 ⇒ 零回归。
+   *
+   * ## 它解决什么（实测）
+   *   bracket-inline 族（2015–2016 旧卷）大量「小问没读到分值」，但**分值其实读到了**
+   *   （卷级 Σ 已等于封面总分）⇒ 是**归属错**。三处根因：
+   *     ① **字母段没有重置罗马段** ⇒ `(b)` 跟在 `1(a)(iii)` 之后被拼成 `1(b)(iii)`；
+   *     ② **多字母括号组是噪声**（官方笔误 `(so)`）⇒ 造出假小问并吃掉分值；
+   *     ③ **题头行自己不带分值** ⇒ 它是**分组标题**（容器），不是独立给分单元；
+   *     ④ **`[Total: N]` 是题级总分**，不是小问分值 ⇒ 累加会让 Σ 翻倍。
+   *
+   * ## 判据（共享纯函数 `ms-bracket-inline-v2.mjs`）
+   *   · 小问号按 v2 规则合并（字母重置罗马段 / 多字母噪声忽略）；
+   *   · 容器小问（自身无分值且是别的小问号的前缀）不算独立单元；
+   *   · Σ(各小问分值) == 封面官方总分，且**每个小问都读到了分值**。
+   *
+   * ⚠ 官方只印到小问级分值、没有给分点编号 ⇒ 逐行一个分值（`code` 为空）。 */
+  if (step.parser === 'bracket-inline-v2') {
+    const bv = parseBracketInlineV2(lines);
+    if (!bv.parts.length) return { candidate: null, problems: bv.problems.slice(0, 10) };
+    const chk = checkBracketInlineV2(bv, declared);
+    const problems = chk.problems.slice(0, 10);
+    const units = bv.parts.map((p) => ({ no: p.no, totalMark: p.totalMark, points: p.points }));
+    return {
+      candidate: {
+        mode: 'bracket-inline-v2',
+        ...(step.variant ? { variant: step.variant } : {}),
+        ok: chk.ok,
+        reason: chk.ok ? '' : 'paper-total-mismatch',
+        detail: chk.ok ? '' : chk.problems.join('；'),
+        declared,
+        sum: chk.sum,
+        parts: units.length,
+        matchedParts: units.length,
+        unitLevel: 'points',
+        partTotals: units.map((p) => ({ no: p.no, totalMark: p.totalMark, points: p.points.length })),
+        detailParts: toPointsDetail(bv.parts),
         problems
       },
       problems

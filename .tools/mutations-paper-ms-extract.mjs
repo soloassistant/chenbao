@@ -807,4 +807,74 @@ export default [
     to: '  stage = STAGES[0];',
     cmd: CMD
   },
+{
+    label: '判据 V：字母段**不再重置**罗马段（`(b)` 又被拼成 `1(b)(iii)`）⇒ A122/A125 必须红',
+    file: '.tools/lib/ms-bracket-inline-v2.mjs',
+    from: '      st = { num: st ? st.num : null, letter: seg, roman: null };',
+    to: '      st = { num: st ? st.num : null, letter: seg, roman: st ? st.roman : null };',
+    cmd: CMD
+  },
+  {
+    label: '判据 V：多字母噪声 `(so)` 不再忽略（又造出假小问）⇒ A123/A125 必须红',
+    file: '.tools/lib/ms-bracket-inline-v2.mjs',
+    from: '    if (seg.length > 1 && !ROMAN_SEG.test(seg)) continue; /* 多字母非罗马段 ⇒ 噪声，忽略 */',
+    to: '    if (false) continue;',
+    cmd: CMD
+  },
+  {
+    label: '判据 V：容器小问不再剔除（题头行也当独立给分单元）⇒ A124/A125 必须红',
+    file: '.tools/lib/ms-bracket-inline-v2.mjs',
+    from: '    if (!p.points.length && isContainerPart(p.no, nos)) {',
+    to: '    if (false) {',
+    cmd: CMD
+  },
+  {
+    label: '判据 V：容器判定失效（**任何**小问号都是容器）⇒ A124/A125 必须红',
+    file: '.tools/lib/ms-bracket-inline-v2.mjs',
+    from: '  return (allNos || []).some((n) => n !== A && String(n).startsWith(`${A}(`));',
+    to: '  return (allNos || []).some((n) => n !== A);',
+    cmd: CMD
+  },
+  {
+    label: '判据 V：官方题级总分行 `[Total: N]` 被当成小问分值（Σ 翻倍）⇒ A128 必须红',
+    file: '.tools/lib/ms-bracket-inline-v2.mjs',
+    from: 'const BRACKET_MARK = /\\[\\s*(\\d{1,2})\\s*\\]/g;',
+    to: 'const BRACKET_MARK = /\\[\\s*(?:Total\\s*:?\\s*)?(\\d{1,2})\\s*\\]/gi;',
+    cmd: CMD
+  },
+  {
+    label: '判据 V：卷级对账失效（Σ ≠ 封面总分也放行）⇒ A126 必须红',
+    file: '.tools/lib/ms-bracket-inline-v2.mjs',
+    from: '    if (sum !== declared) problems.push(`各小问分值之和 ${sum} ≠ 封面总分 ${declared}`);',
+    to: '    if (false) problems.push(`各小问分值之和 ${sum} ≠ 封面总分 ${declared}`);',
+    cmd: CMD
+  },
+  {
+    label: '判据 V：「有问没读到分值」的检查失效 ⇒ A127 必须红',
+    file: '.tools/lib/ms-bracket-inline-v2.mjs',
+    from: '    if (empty.length) problems.push(`${empty.length} 个小问没读到 [N] 分值：${empty.slice(0, 5).join(\' \')}`);',
+    to: '    if (false) problems.push(`${empty.length} 个小问没读到 [N] 分值：${empty.slice(0, 5).join(\' \')}`);',
+    cmd: CMD
+  },
+  {
+    label: '判据 V：候选 `bracket-inline-v2` 永远判负（对上了也不放行）⇒ A129 必须红',
+    file: '.tools/lib/ms-candidates.mjs',
+    from: "        mode: 'bracket-inline-v2',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: chk.ok,",
+    to: "        mode: 'bracket-inline-v2',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: false,",
+    cmd: CMD
+  },
+  {
+    label: '判据 V：自评单元满分写成 0（官方小问分值没落进产物）⇒ A129 必须红',
+    file: '.tools/lib/ms-candidates.mjs',
+    from: '        detailParts: toPointsDetail(bv.parts),',
+    to: '        detailParts: toPointsDetail(bv.parts).map((d) => ({ ...d, totalMark: 0 })),',
+    cmd: CMD
+  },
+  {
+    label: '候选计划：判据 V 那一代的**代际标记被降级**（混进 legacy 那一代）⇒ A130 必须红',
+    file: '.tools/lib/ms-header-plan.mjs',
+    from: '  stage = STAGES[7];',
+    to: '  stage = STAGES[0];',
+    cmd: CMD
+  },
 ];

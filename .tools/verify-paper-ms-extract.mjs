@@ -121,6 +121,10 @@ const { extractBandPerQuestion, checkBandPerQuestion } = await import(
 const { extractOfficialTotalRows, checkOfficialTotalRows } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-official-total-rows.mjs')).href
 );
+/* 2026-12-20：判据 V —— 行内方括号分值（v2 修正版：字母重置罗马段 / 多字母噪声 / 容器小问 / [Total: N] 不是小问分值） */
+const { mergePartTokensV2, parseBracketInlineV2, checkBracketInlineV2 } = await import(
+  pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-bracket-inline-v2.mjs')).href
+);
 /* 2026-12-19：判据 X —— 等级档形态 + Marks 列裸数字 + 噪声精确化 */
 const { isBandMarkToken, noiseRules } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-line-marks.mjs')).href
@@ -2995,17 +2999,188 @@ function officialTotalRowsFixture() {
 }
 
 {
-  /* A121：判据 W 那一代必须**整体排在最后**（旧判据永远优先 ⇒ 零回归）。 */
+  /* A121：判据 W 那一代必须**整体排在 band-per-question 之后**（代际相对顺序不变量）。
+   * ⚠ 2026-12-20（判据 V）：又新增了更靠后的一代（bracket-inline-v2）⇒
+   *   「判据 W 必须是最后一代」这条**不再成立**
+   *   ⇒ 断言改成盯**代际相对顺序**这个不变量（谁在前谁在后），而不是盯「谁是最后」。 */
   const plan = candidatePlan();
   const wRange = stageRange(plan, 'official-total-rows');
   const zRange = stageRange(plan, 'band-per-question');
   const order = stageOrderOk(plan, STAGES);
+  check(
+    'A121 判据 W：判据 W 那一代整体排在 band-per-question 之后',
+    order.ok && wRange.count > 0 && zRange.last < wRange.first,
+    JSON.stringify({ wRange, zRange, total: plan.length, orderOk: order.ok })
+  );
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+ * A122–A130：判据 V（2026-12-20 新增）—— **行内方括号分值（v2 修正版）**
+ *   bracket-inline 族的「小问没读到分值」多为**归属错**：分值读到了（卷级 Σ 已等于封面总分），
+ *   却挂到了错的小问上。三处根因：
+ *     ① 字母段没有重置罗马段（`(b)` 跟在 `1(a)(iii)` 之后 ⇒ 被拼成 `1(b)(iii)`）；
+ *     ② 多字母括号组（官方笔误 `(so)`）是噪声 ⇒ 造出假小问并吃掉分值；
+ *     ③ 题头行自己不带分值 ⇒ 它是**分组标题**（容器），不是独立给分单元；
+ *     ④ `[Total: N]` 是题级总分，不是小问分值 ⇒ 累加会让 Σ 翻倍。
+ * ══════════════════════════════════════════════════════════════════════ */
+
+/** 判据 V 的夹具（按实测 0610/s15/ms62 的形态造）。 */
+function bracketV2Fixture() {
+  return [
+    line({
+      text: '1 (a) (i) table drawn ; [4]',
+      words: [{ text: '1' }, { text: '(a)' }, { text: '(i)' }, { text: 'table' }, { text: 'drawn' }, { text: ';' }, { text: '[4]' }]
+    }),
+    line({
+      text: '(ii) (mean 10mm) 72 (s) ; [1]',
+      words: [{ text: '(ii)' }, { text: '(mean' }, { text: '10mm)' }, { text: '72' }, { text: '(s)' }, { text: ';' }, { text: '[1]' }]
+    }),
+    line({
+      text: '(iii) larger leaf size is faster ; [1]',
+      words: [{ text: '(iii)' }, { text: 'larger' }, { text: 'leaf' }, { text: 'is' }, { text: 'faster' }, { text: ';' }, { text: '[1]' }]
+    }),
+    line({
+      text: '(b) oxygen is produced ; max [2]',
+      words: [{ text: '(b)' }, { text: 'oxygen' }, { text: 'is' }, { text: 'produced' }, { text: ';' }, { text: 'max' }, { text: '[2]' }]
+    }),
+    line({
+      text: '(c) either: quicker as there is more cut edge ;',
+      words: [{ text: '(c)' }, { text: 'either:' }, { text: 'quicker' }, { text: ';' }]
+    }),
+    line({
+      text: '(so) has more catalase exposed to peroxide ;',
+      words: [{ text: '(so)' }, { text: 'has' }, { text: 'more' }, { text: 'catalase' }, { text: ';' }]
+    }),
+    line({
+      text: 'max [2]',
+      words: [{ text: 'max' }, { text: '[2]' }]
+    }),
+    line({
+      text: '(d) (i) amount of hydrogen ; max [1]',
+      words: [{ text: '(d)' }, { text: '(i)' }, { text: 'amount' }, { text: 'of' }, { text: 'hydrogen' }, { text: ';' }, { text: 'max' }, { text: '[1]' }]
+    }),
+    line({ text: '2', words: [{ text: '2' }] }),
+    line({
+      text: '2(a) any value ; [3]',
+      words: [{ text: '2(a)' }, { text: 'any' }, { text: 'value' }, { text: ';' }, { text: '[3]' }]
+    })
+  ];
+}
+
+{
+  /* A122：字母段**重置**罗马段 ⇒ `(b)` 跟在 `1(a)(iii)` 之后得到 `1(b)`（不是 `1(b)(iii)`）。 */
+  const merged = mergePartTokensV2('1(a)(iii)', ['(b)']);
+  check(
+    'A122 判据 V：字母段重置罗马段（`(b)` 跟在 `1(a)(iii)` 之后 ⇒ `1(b)`）',
+    merged === '1(b)',
+    JSON.stringify({ merged })
+  );
+}
+
+{
+  /* A123：多字母且非罗马段的括号组（官方笔误 `(so)`）是**噪声** ⇒ 忽略（当前小问不变）。 */
+  const merged = mergePartTokensV2('1(c)', ['(so)']);
+  check(
+    'A123 判据 V：多字母噪声 `(so)` 被忽略（当前小问不变）',
+    merged === '1(c)',
+    JSON.stringify({ merged })
+  );
+}
+
+{
+  /* A124：容器小问（自身无分值且是别的小问号的前缀）不算独立给分单元。 */
+  const ex = parseBracketInlineV2(bracketV2Fixture());
+  const nos = ex.parts.map((p) => p.no);
+  check(
+    'A124 判据 V：容器小问（无分值的题头行）被剔除，其余小问都在',
+    ex.containers.length === 1 && ex.containers[0] === '2' && !nos.includes('2') &&
+      nos.includes('2(a)') && nos.includes('1(b)'),
+    JSON.stringify({ containers: ex.containers, nos })
+  );
+}
+
+{
+  /* A125：v2 解析出的分值归属正确 + Σ 对得上封面 ⇒ 判正。 */
+  const ex = parseBracketInlineV2(bracketV2Fixture());
+  const chk = checkBracketInlineV2(ex, 14);
+  const byNo = new Map(ex.parts.map((p) => [p.no, p.totalMark]));
+  check(
+    'A125 判据 V：分值归属正确（`1(b)`=2、`1(c)`=2、`2(a)`=3）且 Σ == 封面 ⇒ 判正',
+    chk.ok === true && chk.sum === 14 && ex.parts.length === 7 &&
+      byNo.get('1(b)') === 2 && byNo.get('1(c)') === 2 && byNo.get('2(a)') === 3 &&
+      !byNo.has('1(b)(iii)') && !byNo.has('1(so)(iii)'),
+    JSON.stringify({ sum: chk.sum, parts: ex.parts.map((p) => ({ no: p.no, totalMark: p.totalMark })), chk })
+  );
+}
+
+{
+  /* A126：Σ 对不上封面总分 ⇒ 判负。 */
+  const chk = checkBracketInlineV2(parseBracketInlineV2(bracketV2Fixture()), 20);
+  check(
+    'A126 判据 V：Σ ≠ 封面总分 ⇒ 判负',
+    chk.ok === false && chk.problems.length > 0,
+    JSON.stringify(chk)
+  );
+}
+
+{
+  /* A127：有小问没读到分值 ⇒ 判负。 */
+  const fx = bracketV2Fixture().filter((l) => !String(l.text).includes('[3]'));
+  const chk = checkBracketInlineV2(parseBracketInlineV2(fx), 11);
+  check(
+    'A127 判据 V：有小问没读到分值 ⇒ 判负',
+    chk.ok === false && chk.problems.length > 0,
+    JSON.stringify(chk)
+  );
+}
+
+{
+  /* A128：`[Total: N]` 是**题级总分**，不是小问分值 ⇒ 不计入 Σ。
+   * ⚠ 2026-12-20：保证来自**方括号分值模式本身**（`[` 后必须紧跟数字 ⇒ `[Total: 14]` 匹配不上），
+   *   解析器里那条显式跳过分支已被证明是数学上冗余的 ⇒ 已删除（行为不变）。
+   *   ⇒ 对应变异改成「方括号模式放宽到也认 `[Total: 14]`」⇒ 本断言必须红。 */
+  const fx = [...bracketV2Fixture(), line({ text: '[Total: 14]', words: [{ text: '[Total:' }, { text: '14]' }] })];
+  const ex = parseBracketInlineV2(fx);
+  const chk = checkBracketInlineV2(ex, 14);
+  check(
+    'A128 判据 V：`[Total: N]` 行不计入小问分值（Σ 仍是 14，不是 28）',
+    chk.sum === 14 && chk.ok === true,
+    JSON.stringify({ sum: chk.sum, ok: chk.ok, problems: chk.problems })
+  );
+}
+
+{
+  /* A129：候选 `bracket-inline-v2` 真的能产出 ok 的候选（逐行一个分值、code 为空）。 */
+  const cand = buildCandidate(
+    { parser: 'bracket-inline-v2', headerMode: null, variant: 'bracket-inline-v2' },
+    bracketV2Fixture(),
+    14
+  ).candidate;
+  check(
+    'A129 判据 V：bracket-inline-v2 候选产出 ok 的候选（逐点给分：7 单元、Σ=14）',
+    !!cand && cand.ok === true && cand.mode === 'bracket-inline-v2' && cand.sum === 14 &&
+      cand.parts === 7 && cand.unitLevel === 'points' &&
+      Array.isArray(cand.detailParts) && cand.detailParts.length === 7 &&
+      cand.detailParts.every((p) => p.points.length >= 1 && p.totalMark > 0),
+    JSON.stringify({
+      ok: cand && cand.ok, mode: cand && cand.mode, sum: cand && cand.sum, parts: cand && cand.parts,
+      detail: cand && cand.detailParts ? cand.detailParts.map((p) => ({ no: p.no, totalMark: p.totalMark, pts: p.points.length })) : null
+    })
+  );
+}
+
+{
+  /* A130：判据 V 那一代必须**整体排在最后**（旧判据永远优先 ⇒ 零回归）。 */
+  const plan = candidatePlan();
+  const vRange = stageRange(plan, 'bracket-inline-v2');
+  const wRange = stageRange(plan, 'official-total-rows');
+  const order = stageOrderOk(plan, STAGES);
   const allLast = plan.filter((s) => s.stage === STAGES[STAGES.length - 1]);
   check(
-    'A121 判据 W：判据 W 那一代整体排在最后，且排在 band-per-question 之后',
-    order.ok && wRange.count > 0 && wRange.last === plan.length - 1 &&
-      zRange.last < wRange.first && allLast.length === wRange.count,
-    JSON.stringify({ wRange, zRange, total: plan.length, orderOk: order.ok })
+    'A130 判据 V：判据 V 那一代整体排在最后，且排在 official-total-rows 之后',
+    order.ok && vRange.count > 0 && vRange.last === plan.length - 1 &&
+      wRange.last < vRange.first && allLast.length === vRange.count,
+    JSON.stringify({ vRange, wRange, total: plan.length, orderOk: order.ok })
   );
 }
 

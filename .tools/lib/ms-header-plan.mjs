@@ -36,7 +36,7 @@ export const MARKS_LEFT_GAPS = [6, 12];
  *
  * ⚠ 每一代都必须**整体排在上一代之后** ⇒ 旧判据永远优先 ⇒ 结构上不可能回归。
  */
-export const STAGES = ['legacy', 'shared', 'official-totals', 'level-bands', 'part-titles', 'band-per-question', 'official-total-rows'];
+export const STAGES = ['legacy', 'shared', 'official-totals', 'level-bands', 'part-titles', 'band-per-question', 'official-total-rows', 'bracket-inline-v2'];
 
 /**
  * 候选计划（纯函数）：**顺序即优先级**。
@@ -215,6 +215,18 @@ export function candidatePlan() {
    * · ⚠ 排在**最后** ⇒ 旧判据仍优先 ⇒ 结构上不可能回归。 */
   stage = STAGES[6];
   push({ parser: 'official-total-rows', headerMode: null, variant: 'official-total-rows' });
+
+  /* ── 阶段 8：判据 V（**新增**候选，排在所有旧代之后 ⇒ 零回归）──
+   * ⚠ 2026-12-20 新增：**行内方括号分值（v2 修正版）** ——
+   *   bracket-inline 族（2015–2016 旧卷）大量「小问没读到分值」，但**分值其实读到了**
+   *   （卷级 Σ 已等于封面总分）⇒ 是**归属错**，三处根因：
+   *     ① 字母段没有重置罗马段（`(b)` 跟在 `1(a)(iii)` 之后 ⇒ 被拼成 `1(b)(iii)`）；
+   *     ② 多字母括号组（官方笔误 `(so)`）是噪声 ⇒ 造出假小问并吃掉分值；
+   *     ③ 题头行自己不带分值 ⇒ 它是**分组标题**（容器），不是独立给分单元；
+   *     ④ `[Total: N]` 是题级总分，不是小问分值 ⇒ 累加会让 Σ 翻倍。
+   * · ⚠ 排在**最后** ⇒ 旧判据仍优先 ⇒ 结构上不可能回归。 */
+  stage = STAGES[7];
+  push({ parser: 'bracket-inline-v2', headerMode: null, variant: 'bracket-inline-v2' });
 
   return plan;
 }
