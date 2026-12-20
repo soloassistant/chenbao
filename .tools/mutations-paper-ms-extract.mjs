@@ -1151,4 +1151,67 @@ export default [
     to: '  stage = STAGES[0];',
     cmd: CMD
   },
+  {
+    label: '判据 Q：Band 区间取**下界**而不是上界（块满分算错）⇒ A168/A169 必须红',
+    file: '.tools/lib/ms-band-old.mjs',
+    from: '        rows.push({ upper: Number(rm[2]), idx: i });',
+    to: '        rows.push({ upper: Number(rm[1]), idx: i });',
+    cmd: CMD
+  },
+  {
+    label: '判据 Q：版式 B 的「下一行行首区间」不再认（`Band` 单词行的区间漏掉）⇒ A168 必须红',
+    file: '.tools/lib/ms-band-old.mjs',
+    from: '      const lm = RANGE_LEAD.exec(txt);',
+    to: '      const lm = null;',
+    cmd: CMD
+  },
+  {
+    label: '判据 Q：`Section X` 标题认不出（8693 的两段并成一块）⇒ A168 必须红',
+    file: '.tools/lib/ms-band-old.mjs',
+    from: '    if ((m = HEAD_SECTION.exec(txt)) && txt.length <= 80) {',
+    to: '    if (false) {',
+    cmd: CMD
+  },
+  {
+    label: '判据 Q：标题重名不再加后缀（官方笔误 (a)/(a) 会撞标签）⇒ A171 必须红',
+    file: '.tools/lib/ms-band-old.mjs',
+    from: '      if (seen > 0) label = `${label}-${seen + 1}`;',
+    to: '      if (false) label = `${label}-${seen + 1}`;',
+    cmd: CMD
+  },
+  {
+    label: '判据 Q：页左裸数字标题的 x 上限放宽到 500（Band 编号列被当成段落标题）⇒ A168 必须红',
+    file: '.tools/lib/ms-band-old.mjs',
+    from: 'const HEAD_BARE_X = 56;',
+    to: 'const HEAD_BARE_X = 500;',
+    cmd: CMD
+  },
+  {
+    label: '判据 Q：没有 Band 行也照样产出候选（candidate null 守卫失效）⇒ A172 必须红',
+    file: '.tools/lib/ms-candidates.mjs',
+    from: '    if (!bo.blocks.length) return { candidate: null, problems: bo.problems.slice(0, 10) };',
+    to: '    if (false) return { candidate: null, problems: bo.problems.slice(0, 10) };',
+    cmd: CMD
+  },
+  {
+    label: '判据 Q：候选 `band-old` 永远判正（对不上也放行）⇒ A170 必须红',
+    file: '.tools/lib/ms-candidates.mjs',
+    from: "        mode: 'band-old',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: chk.ok,",
+    to: "        mode: 'band-old',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: true,",
+    cmd: CMD
+  },
+  {
+    label: '判据 Q：候选 `band-old` 永远判负（对上了也不放行）⇒ A169 必须红',
+    file: '.tools/lib/ms-candidates.mjs',
+    from: "        mode: 'band-old',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: chk.ok,",
+    to: "        mode: 'band-old',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: false,",
+    cmd: CMD
+  },
+  {
+    label: '候选计划：判据 Q 那一代的**代际标记被降级**（混进 legacy 那一代）⇒ A174/A167 必须红',
+    file: '.tools/lib/ms-header-plan.mjs',
+    from: '  stage = STAGES[12];',
+    to: '  stage = STAGES[0];',
+    cmd: CMD
+  },
 ];

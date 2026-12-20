@@ -147,6 +147,10 @@ const {
   bandUpper,
   bandLower
 } = await import(pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-level-bands.mjs')).href);
+/* 2026-12-20：判据 Q —— 老写作卷的 Band 档表（`Band N x–y`，无 `Marking criteria for` 块标题） */
+const { extractBandOld, checkBandOldTotal } = await import(
+  pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-band-old.mjs')).href
+);
 
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, ''));
 
@@ -3937,17 +3941,144 @@ function oldStyleV3Fixture() {
 }
 
 {
-  /* A167：判据 R 那一代整体排在 old-style-v2 之后，且是当前最后一代（代际顺序不变量）。 */
+  /* A167：判据 R 那一代在 old-style-v2 之后、判据 Q 之前（**代际相对顺序**）。
+   * ⚠ 2026-12-20（判据 Q）：又新增了更靠后的一代（band-old）
+   *   ⇒ 「判据 R 必须是最后一代」不再成立 ⇒ 改成盯相对顺序不变量。 */
   const plan = candidatePlan();
   const rRange = stageRange(plan, 'old-style-v3');
   const sRange = stageRange(plan, 'old-style-v2');
+  const qRange = stageRange(plan, 'band-old');
+  const order = stageOrderOk(plan, STAGES);
+  check(
+    'A167 判据 R：判据 R 那一代整体排在 old-style-v2 之后、判据 Q 之前（代际相对顺序）',
+    order.ok && rRange.count > 0 && sRange.last < rRange.first && rRange.last < qRange.first && qRange.count > 0,
+    JSON.stringify({ rRange, sRange, qRange, total: plan.length, orderOk: order.ok })
+  );
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+ * A168–A174：判据 Q（2026-12-20 新增）—— 老写作卷的 Band 档表
+ *   `Band N x–y`（无 `Marking criteria for` 块标题）⇒ 判据 X 读不到（Δ+50 桶 24 份）。
+ * ══════════════════════════════════════════════════════════════════════ */
+
+/**
+ * 判据 Q 的夹具：两种版式各一段 ——
+ *   · Section A（版式 B）：`Band` 单独一行 + 下一行行首区间 `22–25 …`；
+ *   · Section B（版式 A）：`Band 1 9–10 …` 同行带区间。
+ *   ⇒ 块满分 Section A = 25、Section B = 10 ⇒ Σ = 35。
+ */
+function bandOldFixture() {
+  return [
+    line({ text: 'Section A: Narrative Writing', words: [{ text: 'Section', x0: 160, x1: 215 }, { text: 'A:', x0: 218, x1: 232 }, { text: 'Narrative', x0: 236, x1: 300 }, { text: 'Writing', x0: 304, x1: 360 }] }),
+    line({ text: 'Band', words: [{ text: 'Band', x0: 58, x1: 88 }] }),
+    line({ text: '22–25 top band', words: [{ text: '22–25', x0: 102, x1: 130 }, { text: 'top', x0: 134, x1: 160 }, { text: 'band', x0: 164, x1: 196 }] }),
+    line({ text: '1', words: [{ text: '1', x0: 69, x1: 75 }] }),
+    line({ text: 'Band', words: [{ text: 'Band', x0: 58, x1: 88 }] }),
+    line({ text: '10–15 middle band', words: [{ text: '10–15', x0: 102, x1: 130 }, { text: 'middle', x0: 134, x1: 176 }] }),
+    line({ text: 'Section B: Discursive Writing', words: [{ text: 'Section', x0: 160, x1: 215 }, { text: 'B:', x0: 218, x1: 232 }, { text: 'Discursive', x0: 236, x1: 300 }, { text: 'Writing', x0: 304, x1: 360 }] }),
+    line({ text: 'Band 1 9–10 high', words: [{ text: 'Band', x0: 58, x1: 88 }, { text: '1', x0: 90, x1: 96 }, { text: '9–10', x0: 100, x1: 128 }, { text: 'high', x0: 132, x1: 160 }] }),
+    line({ text: 'Band 2 0–5 low', words: [{ text: 'Band', x0: 58, x1: 88 }, { text: '2', x0: 90, x1: 96 }, { text: '0–5', x0: 100, x1: 122 }, { text: 'low', x0: 126, x1: 148 }] })
+  ];
+}
+
+{
+  /* A168：extractBandOld：两种版式都读到；块满分 25 / 10、Σ=35、标签 Section A / Section B。 */
+  const ex = extractBandOld(bandOldFixture());
+  const labels = ex.blocks.map((b) => b.label).join(',');
+  const maxes = ex.blocks.map((b) => b.max).join(',');
+  check(
+    'A168 判据 Q：Band 档表两种版式都读到（块满分 25 / 10、Σ=35）',
+    ex.blocks.length === 2 && maxes === '25,10' && ex.sum === 35 && labels === 'Section A,Section B',
+    JSON.stringify({ blocks: ex.blocks, sum: ex.sum })
+  );
+}
+
+{
+  /* A169：候选 `band-old` 在夹具上判正（封面 35 ⇒ 2 单元 25/10）。 */
+  const cand = buildCandidate(
+    { parser: 'band-old', headerMode: null, variant: 'band-old' },
+    bandOldFixture(),
+    35
+  ).candidate;
+  const totals = cand && Array.isArray(cand.detailParts) ? cand.detailParts.map((p) => `${p.no}:${p.totalMark}`).join(',') : '';
+  check(
+    'A169 判据 Q：band-old 候选在夹具上判正（Σ=35、2 单元 Section A=25 / Section B=10）',
+    !!cand && cand.ok === true && cand.mode === 'band-old' && cand.sum === 35 && cand.parts === 2 &&
+      cand.unitLevel === 'question' && totals === 'Section A:25,Section B:10',
+    JSON.stringify({ ok: cand && cand.ok, sum: cand && cand.sum, parts: cand && cand.parts, totals, problems: cand && cand.problems })
+  );
+}
+
+{
+  /* A170：同夹具、封面 50（Σ=35 ≠ 50）⇒ 候选判负（不是「永远判正」）。 */
+  const cand = buildCandidate(
+    { parser: 'band-old', headerMode: null, variant: 'band-old' },
+    bandOldFixture(),
+    50
+  ).candidate;
+  check(
+    'A170 判据 Q：Σ ≠ 封面（封面 50、Σ=35）⇒ band-old 候选判负（ok=false）',
+    !!cand && cand.ok === false && cand.sum === 35 && String(cand.detail || '').includes('≠ 封面总分'),
+    JSON.stringify({ ok: cand && cand.ok, sum: cand && cand.sum, detail: cand && cand.detail })
+  );
+}
+
+{
+  /* A171：标题重名要加后缀（官方偶有笔误把 (b) 印成 (a)）：两块都叫 "(a)" ⇒ 标签 (a) / (a)-2。 */
+  const ls = [
+    line({ text: '(a) Directed Writing', words: [{ text: '(a)', x0: 71, x1: 93 }, { text: 'Directed', x0: 97, x1: 150 }, { text: 'Writing', x0: 154, x1: 200 }] }),
+    line({ text: 'Band 1 9–10 x', words: [{ text: 'Band', x0: 92, x1: 122 }, { text: '1', x0: 124, x1: 130 }, { text: '9–10', x0: 134, x1: 160 }] }),
+    line({ text: '(a) Commentary', words: [{ text: '(a)', x0: 71, x1: 93 }, { text: 'Commentary', x0: 97, x1: 170 }] }),
+    line({ text: 'Band 1 13–15 y', words: [{ text: 'Band', x0: 92, x1: 122 }, { text: '1', x0: 124, x1: 130 }, { text: '13–15', x0: 134, x1: 160 }] })
+  ];
+  const ex = extractBandOld(ls);
+  check(
+    'A171 判据 Q：标题重名加后缀（(a) / (a)-2；官方笔误把 (b) 印成 (a) 也不会撞标签）',
+    ex.blocks.map((b) => b.label).join(',') === '(a),(a)-2' && ex.sum === 25,
+    JSON.stringify({ labels: ex.blocks.map((b) => b.label), sum: ex.sum })
+  );
+}
+
+{
+  /* A172：没有任何 Band 行 ⇒ 候选不产生（不许瞎猜）。 */
+  const ls = [
+    line({ text: 'Section A: Narrative', words: [{ text: 'Section', x0: 160, x1: 215 }, { text: 'A:', x0: 218, x1: 232 }, { text: 'Narrative', x0: 236, x1: 300 }] }),
+    line({ text: 'some body text', words: [{ text: 'some', x0: 100, x1: 130 }, { text: 'body', x0: 134, x1: 160 }, { text: 'text', x0: 164, x1: 190 }] })
+  ];
+  const res = buildCandidate({ parser: 'band-old', headerMode: null, variant: 'band-old' }, ls, 50);
+  check(
+    'A172 判据 Q：没有 Band 行 ⇒ 候选不产生（candidate === null）',
+    res.candidate === null,
+    JSON.stringify({ candidate: res.candidate, problems: res.problems })
+  );
+}
+
+{
+  /* A173：Band 行在**没有标题**时不计入任何块 ⇒ 块为空 ⇒ 候选不产生。 */
+  const ls = [
+    line({ text: 'Band 1 9–10 x', words: [{ text: 'Band', x0: 58, x1: 88 }, { text: '1', x0: 90, x1: 96 }, { text: '9–10', x0: 100, x1: 128 }] })
+  ];
+  const ex = extractBandOld(ls);
+  const res = buildCandidate({ parser: 'band-old', headerMode: null, variant: 'band-old' }, ls, 10);
+  check(
+    'A173 判据 Q：Band 行没有标题 ⇒ 不归属任何块 ⇒ 候选不产生',
+    ex.blocks.length === 0 && res.candidate === null,
+    JSON.stringify({ blocks: ex.blocks, candidate: res.candidate })
+  );
+}
+
+{
+  /* A174：判据 Q 那一代整体排在 old-style-v3 之后，且是当前最后一代（代际顺序不变量）。 */
+  const plan = candidatePlan();
+  const qRange = stageRange(plan, 'band-old');
+  const rRange = stageRange(plan, 'old-style-v3');
   const order = stageOrderOk(plan, STAGES);
   const allLast = plan.filter((s) => s.stage === STAGES[STAGES.length - 1]);
   check(
-    'A167 判据 R：判据 R 那一代整体排在 old-style-v2 之后，且是当前最后一代',
-    order.ok && rRange.count > 0 && sRange.last < rRange.first && rRange.last === plan.length - 1 &&
-      allLast.length === rRange.count && STAGES[STAGES.length - 1] === 'old-style-v3',
-    JSON.stringify({ rRange, sRange, total: plan.length, orderOk: order.ok })
+    'A174 判据 Q：判据 Q 那一代整体排在 old-style-v3 之后，且是当前最后一代',
+    order.ok && qRange.count > 0 && rRange.last < qRange.first && qRange.last === plan.length - 1 &&
+      allLast.length === qRange.count && STAGES[STAGES.length - 1] === 'band-old',
+    JSON.stringify({ qRange, rRange, total: plan.length, orderOk: order.ok })
   );
 }
 

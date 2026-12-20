@@ -24,6 +24,7 @@ import { extractOfficialTotals, checkOfficialTotals } from './ms-official-totals
 import { extractLevelBands, checkLevelBandTotals } from './ms-level-bands.mjs';
 import { extractPartTitles, checkPartTitleTotals } from './ms-part-titles.mjs';
 import { extractBandPerQuestion, checkBandPerQuestion } from './ms-band-per-question.mjs';
+import { extractBandOld, checkBandOldTotal } from './ms-band-old.mjs';
 import { extractOfficialTotalRows, checkOfficialTotalRows } from './ms-official-total-rows.mjs';
 import { parseBracketInlineV2, checkBracketInlineV2 } from './ms-bracket-inline-v2.mjs';
 import { parseQpChoice, checkQpChoice } from './ms-qp-choice.mjs';
@@ -387,6 +388,43 @@ export function buildCandidate(step, lines, declared, opts = {}) {
     return {
       candidate: {
         mode: 'level-bands',
+        ...(step.variant ? { variant: step.variant } : {}),
+        ok: chk.ok,
+        reason: chk.ok ? '' : 'paper-total-mismatch',
+        detail: chk.ok ? '' : chk.problems.join('；'),
+        declared,
+        sum: chk.sum,
+        parts: units.length,
+        matchedParts: 0,
+        unitLevel: 'question',
+        partTotals: units.map((p) => ({ no: p.no, totalMark: p.totalMark, points: 0 })),
+        detailParts: units.map((p) => ({ no: p.no, totalMark: p.totalMark, points: [] })),
+        problems
+      },
+      problems
+    };
+  }
+
+  /* ── 版式 G2：**老写作卷的 Band 档表**（2026-12-20 新增，判据 Q）──
+   *   `Band 1 9–10 …` 的档级形态，但**没有** `Marking criteria for` 块标题 / `Level | Marks` 表头
+   *   ⇒ 判据 X 读不到（Δ+50 桶 24 份：9093 ×21、8693 ×3）。
+   *   判据：① 行首 `Band` 行的区间上界（无区间 ⇒ 下一行行首区间行）；
+   *         ② 块 = 标题之后、下一个标题之前的 Band 行；块满分 = 块内区间上界最大值；
+   *         ③ Σ(各块满分) == 封面官方总分 且 每块都有标题、有 Band 行 ⇒ 才放行。
+   *   自评单元 = 一个块（整块给分，`pointKind: 'single'`）；标签用标题（`1(a)` / `(b)` / `2` / `Section A`），重名加 `-2` 后缀。 */
+  if (step.parser === 'band-old') {
+    const bo = extractBandOld(lines);
+    if (!bo.blocks.length) return { candidate: null, problems: bo.problems.slice(0, 10) };
+    const chk = checkBandOldTotal(bo, declared);
+    const problems = chk.problems.slice(0, 10);
+    const units = bo.blocks.map((b, i) => ({
+      no: b.label || `档${i + 1}`,
+      totalMark: b.max,
+      points: []
+    }));
+    return {
+      candidate: {
+        mode: 'band-old',
         ...(step.variant ? { variant: step.variant } : {}),
         ok: chk.ok,
         reason: chk.ok ? '' : 'paper-total-mismatch',

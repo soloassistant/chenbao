@@ -36,7 +36,7 @@ export const MARKS_LEFT_GAPS = [6, 12];
  *
  * ⚠ 每一代都必须**整体排在上一代之后** ⇒ 旧判据永远优先 ⇒ 结构上不可能回归。
  */
-export const STAGES = ['legacy', 'shared', 'official-totals', 'level-bands', 'part-titles', 'band-per-question', 'official-total-rows', 'bracket-inline-v2', 'qp-choice', 'qp-choice-major', 'old-style-v2', 'old-style-v3'];
+export const STAGES = ['legacy', 'shared', 'official-totals', 'level-bands', 'part-titles', 'band-per-question', 'official-total-rows', 'bracket-inline-v2', 'qp-choice', 'qp-choice-major', 'old-style-v2', 'old-style-v3', 'band-old'];
 
 /**
  * 候选计划（纯函数）：**顺序即优先级**。
@@ -291,6 +291,14 @@ export function candidatePlan() {
       variant: `old-style-v3,${headerMode}`
     });
   }
+
+  /* ── 阶段 13：判据 Q（**新增**候选，排在所有旧代之后 ⇒ 零回归）──
+   * ⚠ 2026-12-20 新增：**老写作卷的 Band 档表**（`Band N x–y`，没有 `Marking criteria for` 块标题）
+   *   —— 判据 X（level-bands）只认 0500 那种带块标题的；9093 / 8693 的写作卷整族读不到（Δ+50 桶 24 份）。
+   * · 判据：Band 行区间上界 → 按标题分块 → 块满分 = 块内上界最大值 → Σ(块满分) == 封面总分。
+   * · ⚠ 排在**最后** ⇒ 旧判据仍优先 ⇒ 结构上不可能回归。 */
+  stage = STAGES[12];
+  push({ parser: 'band-old', headerMode: null, variant: 'band-old' });
 
   return plan;
 }
