@@ -83,6 +83,7 @@ const {
   splitPartTokensInColumn,
   glueParenWords,
   PAREN_CODE,
+  commaBareMarks,
   LEGACY_HEADER_SPEC: LEGACY_OLD_SPEC
 } = await import(pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-old-style.mjs')).href);
 /* 2026-12-18：行内方括号分值版式（2015 旧卷 `… ; [1]`） */
@@ -127,6 +128,10 @@ const { extractOfficialTotalRows, checkOfficialTotalRows } = await import(
 /* 2026-12-20：判据 V —— 行内方括号分值（v2 修正版：字母重置罗马段 / 多字母噪声 / 容器小问 / [Total: N] 不是小问分值） */
 const { mergePartTokensV2, parseBracketInlineV2, checkBracketInlineV2 } = await import(
   pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-bracket-inline-v2.mjs')).href
+);
+/* 2026-12-20：判据 O —— 行内方括号分值（v3 归属修正：行首裸数字必须跟括号） */
+const { parseBracketInlineV3, checkBracketInlineV3 } = await import(
+  pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-bracket-inline-v3.mjs')).href
 );
 /* 2026-12-20：判据 U —— 官方 qp 交叉核对：选答组（二选一） */
 const { parseQpChoice, checkQpChoice } = await import(
@@ -4068,17 +4073,318 @@ function bandOldFixture() {
 }
 
 {
-  /* A174：判据 Q 那一代整体排在 old-style-v3 之后，且是当前最后一代（代际顺序不变量）。 */
+  /* A174：判据 Q 那一代整体排在 old-style-v3 之后（**代际相对顺序**不变量）。
+   * ⚠ 2026-12-20（判据 P / O）：又新增了更靠后的两代（old-style-v4 / bracket-inline-v3）
+   *   ⇒ 「判据 Q 必须是最后一代」不再成立 ⇒ 改成盯相对顺序不变量。 */
   const plan = candidatePlan();
   const qRange = stageRange(plan, 'band-old');
   const rRange = stageRange(plan, 'old-style-v3');
+  const pRange = stageRange(plan, 'old-style-v4');
+  const order = stageOrderOk(plan, STAGES);
+  check(
+    'A174 判据 Q：判据 Q 那一代整体排在 old-style-v3 之后、old-style-v4 之前（代际相对顺序）',
+    order.ok && qRange.count > 0 && rRange.last < qRange.first && qRange.last < pRange.first && pRange.count > 0,
+    JSON.stringify({ qRange, rRange, pRange, total: plan.length, orderOk: order.ok })
+  );
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+ * A175–A180：判据 P（2026-12-20 新增）—— 老版式 · 官方记法 v4
+ *   Marks 列里的**逗号分隔分值**（`1,` / `1,1`）。
+ *   官方一行印多个给分点时写成 `1, 1, 1` ⇒ PDF 切词成 `1,` `1,` `1`
+ *   ⇒ 旧的裸数字正则认不出 `1,` ⇒ 每行少记 1 分 ⇒ 与封面总分对不上。
+ * ══════════════════════════════════════════════════════════════════════ */
+
+/**
+ * 判据 P 的 ms 夹具：老版式三列表（`Question | Answer | Marks`），题号列右缘 = 120。
+ *   · `1(a)` 的 `C1`（1 分）；
+ *   · `2` 的 Marks 列是 `1,` + `1`（官方写成 `1, 1` ⇒ 切词成两个词）
+ *     ⇒ 不开逗号开关只记 **1** 分；开了记 **2** 分。
+ *   ⇒ v3（判据 R）Σ=2；v4（判据 P）Σ=3。
+ */
+function oldStyleV4Fixture() {
+  return [
+    line({ text: 'Question Answer Marks', words: [
+      { text: 'Question', x0: 70, x1: 118 },
+      { text: 'Answer', x0: 380, x1: 420 },
+      { text: 'Marks', x0: 690, x1: 716 }
+    ] }),
+    line({ text: '1(a) value C1', words: [
+      { text: '1(a)', x0: 70, x1: 100 },
+      { text: 'value', x0: 380, x1: 430 },
+      { text: 'C1', x0: 695, x1: 715 }
+    ] }),
+    line({ text: '2 value 1, 1', words: [
+      { text: '2', x0: 70, x1: 78 },
+      { text: 'value', x0: 380, x1: 430 },
+      { text: '1,', x0: 690, x1: 700 },
+      { text: '1', x0: 702, x1: 712 }
+    ] })
+  ];
+}
+
+{
+  /* A175：`commaBareMarks`：按逗号切开，每个纯数字片段各记 1 分；非数字片段丢掉。 */
+  check(
+    'A175 判据 P：逗号分隔分值（`1,` ⇒ 1 分；`1,1` ⇒ 2 分；`M1,` ⇒ 不认）',
+    commaBareMarks('1,').join(',') === '1' &&
+      commaBareMarks('1,1').join(',') === '1,1' &&
+      commaBareMarks('1, 2').join(',') === '1,2' &&
+      commaBareMarks('1').length === 0 &&
+      commaBareMarks('M1,').length === 0 &&
+      commaBareMarks('').length === 0,
+    JSON.stringify({
+      one: commaBareMarks('1,'), two: commaBareMarks('1,1'), mixed: commaBareMarks('1, 2'),
+      plain: commaBareMarks('1'), code: commaBareMarks('M1,'), empty: commaBareMarks('')
+    })
+  );
+}
+
+{
+  /* A176：开关默认关 ⇒ 旧判据逐字不动（Σ=2）；开 `splitCommaMarks` ⇒ Σ=3。 */
+  const ls = oldStyleV4Fixture();
+  const layout = detectOldLayout(ls);
+  const v3Ex = extractOldStyleMarkPoints(ls, layout, {
+    questionInColumn: true, skipParenCodes: true, questionColumnSlack: 2, followThroughMarks: true, glueParenTokens: true
+  });
+  const v4Ex = extractOldStyleMarkPoints(ls, layout, {
+    questionInColumn: true, skipParenCodes: true, questionColumnSlack: 2, followThroughMarks: true,
+    glueParenTokens: true, splitCommaMarks: true
+  });
+  check(
+    'A176 判据 P：开关默认关 ⇒ 旧判据逐字不动（Σ=2）；开逗号开关 ⇒ Σ=3',
+    v3Ex.sum === 2 && v4Ex.sum === 3 && v4Ex.parts.length === 2 &&
+      v4Ex.parts.map((p) => `${p.no}:${p.totalMark}`).join(',') === '1(a):1,2:2',
+    JSON.stringify({
+      v3: { sum: v3Ex.sum, parts: v3Ex.parts.map((p) => `${p.no}:${p.totalMark}`) },
+      v4: { sum: v4Ex.sum, parts: v4Ex.parts.map((p) => `${p.no}:${p.totalMark}`) }
+    })
+  );
+}
+
+{
+  /* A177：候选 `old-style-v4` 在夹具（封面 3）上判正（Σ=3、2 单元）。 */
+  const cand = buildCandidate(
+    { parser: 'old-style-v4', headerMode: 'legacy', variant: 'old-style-v4,legacy' },
+    oldStyleV4Fixture(),
+    3
+  ).candidate;
+  const totals = cand && Array.isArray(cand.detailParts) ? cand.detailParts.map((p) => `${p.no}:${p.totalMark}`).join(',') : '';
+  check(
+    'A177 判据 P：old-style-v4 候选在夹具上判正（Σ=3、2 单元 1(a)=1 / 2=2）',
+    !!cand && cand.ok === true && cand.mode === 'old-style-v4' && cand.sum === 3 && cand.parts === 2 &&
+      cand.matchedParts === 2 && totals === '1(a):1,2:2',
+    JSON.stringify({ ok: cand && cand.ok, sum: cand && cand.sum, parts: cand && cand.parts, totals, problems: cand && cand.problems })
+  );
+}
+
+{
+  /* A178：同夹具、封面 4（Σ=3 ≠ 4）⇒ 候选必须判负（不是「永远判正」）。 */
+  const cand = buildCandidate(
+    { parser: 'old-style-v4', headerMode: 'legacy', variant: 'old-style-v4,legacy' },
+    oldStyleV4Fixture(),
+    4
+  ).candidate;
+  check(
+    'A178 判据 P：Σ ≠ 封面（封面 4、Σ=3）⇒ old-style-v4 候选判负（ok=false）',
+    !!cand && cand.ok === false && cand.sum === 3 && String(cand.detail || '').includes('≠ 封面总分'),
+    JSON.stringify({ ok: cand && cand.ok, sum: cand && cand.sum, detail: cand && cand.detail })
+  );
+}
+
+{
+  /* A179：同一夹具上**旧候选 old-style-v3 判负**（它不认 `1,` ⇒ Σ=2 ≠ 3）⇒ 判据 P 是新增候选、不是替换。 */
+  const cand = buildCandidate(
+    { parser: 'old-style-v3', headerMode: 'legacy', variant: 'old-style-v3,legacy' },
+    oldStyleV4Fixture(),
+    3
+  ).candidate;
+  check(
+    'A179 判据 P：同一夹具上 old-style-v3 判负（不认 `1,` ⇒ Σ=2 ≠ 3）⇒ 判据 P 是新增候选',
+    !!cand && cand.ok === false && cand.sum === 2,
+    JSON.stringify({ ok: cand && cand.ok, sum: cand && cand.sum, detail: cand && cand.detail })
+  );
+}
+
+{
+  /* A187：Σ 对得上但有一个小问没读到给分点 ⇒ 候选必须判负（part-without-marks 检查还在）。 */
+  const ls = oldStyleV4Fixture();
+  ls.push(line({ text: '3 value', words: [
+    { text: '3', x0: 70, x1: 78 },
+    { text: 'value', x0: 380, x1: 430 }
+  ] }));
+  const cand = buildCandidate(
+    { parser: 'old-style-v4', headerMode: 'legacy', variant: 'old-style-v4,legacy' },
+    ls,
+    3
+  ).candidate;
+  check(
+    'A187 判据 P：Σ 对得上但有小问没读到给分点 ⇒ old-style-v4 候选判负（part-without-marks）',
+    !!cand && cand.ok === false && cand.reason === 'part-without-marks' && cand.sum === 3,
+    JSON.stringify({ ok: cand && cand.ok, reason: cand && cand.reason, sum: cand && cand.sum, problems: cand && cand.problems })
+  );
+}
+
+{
+  /* A180：判据 P 那一代整体排在 band-old 之后、bracket-inline-v3 之前（**代际相对顺序**）。 */
+  const plan = candidatePlan();
+  const pRange = stageRange(plan, 'old-style-v4');
+  const qRange = stageRange(plan, 'band-old');
+  const oRange = stageRange(plan, 'bracket-inline-v3');
+  const order = stageOrderOk(plan, STAGES);
+  check(
+    'A180 判据 P：判据 P 那一代整体排在 band-old 之后、bracket-inline-v3 之前（代际相对顺序）',
+    order.ok && pRange.count > 0 && qRange.last < pRange.first && pRange.last < oRange.first && oRange.count > 0,
+    JSON.stringify({ pRange, qRange, oRange, total: plan.length, orderOk: order.ok })
+  );
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+ * A181–A186：判据 O（2026-12-20 新增）—— 行内方括号分值 v3（归属修正）
+ *   行首**裸数字**片段只有在**下一个词以 `(` 开头**时才算新小问。
+ *   官方答案行常以裸数字开头（`2 correct (1)`）⇒ 被当成新题号 ⇒ 抢走 `[N]`。
+ * ══════════════════════════════════════════════════════════════════════ */
+
+/**
+ * 判据 O 的 ms 夹具（实测 0620_m15_ms_52 的版式）：
+ *   · `1 (e) …` ⇒ 小问 1(e)；
+ *   · `2 correct (1)` ⇒ **评分行**（v1/v2 当成新小问 `2`；v3 不认）；
+ *   · `smooth line graph (1) [5]` ⇒ `[5]` 是 1(e) 的官方小问总分
+ *     （v1/v2 挂到假小问 `2` 上；v3 挂到 1(e) 上）。
+ */
+function bracketInlineV3Fixture() {
+  return [
+    line({ text: '1 (e) appropriate scale for y axis (1)', words: [
+      { text: '1', x0: 50, x1: 56 },
+      { text: '(e)', x0: 71, x1: 84 },
+      { text: 'appropriate', x0: 92, x1: 148 },
+      { text: 'scale', x0: 151, x1: 177 },
+      { text: 'for', x0: 180, x1: 192 },
+      { text: 'y', x0: 196, x1: 201 },
+      { text: 'axis', x0: 204, x1: 224 },
+      { text: '(1)', x0: 227, x1: 240 }
+    ] }),
+    line({ text: '2 correct (1)', words: [
+      { text: '2', x0: 92, x1: 98 },
+      { text: 'correct', x0: 101, x1: 135 },
+      { text: '(1)', x0: 138, x1: 152 }
+    ] }),
+    line({ text: 'smooth line graph (1) [5]', words: [
+      { text: 'smooth', x0: 92, x1: 128 },
+      { text: 'line', x0: 131, x1: 148 },
+      { text: 'graph', x0: 152, x1: 180 },
+      { text: '(1)', x0: 183, x1: 196 },
+      { text: '[5]', x0: 533, x1: 546 }
+    ] })
+  ];
+}
+
+{
+  /* A181：v1/v2 会把评分行 `2 correct (1)` 当成新小问 `2` 并抢走 `[5]`；v3 不认 ⇒ `[5]` 归 1(e)。 */
+  const ls = bracketInlineV3Fixture();
+  const v2 = parseBracketInlineV2(ls);
+  const v3 = parseBracketInlineV3(ls);
+  check(
+    'A181 判据 O：行首裸数字（下一个词不是 `(`）不当新小问 ⇒ `[5]` 归 1(e)（v2 会挂到假小问 2 上）',
+    v2.parts.map((p) => p.no).join(',') === '1(e),2' && v2.sum === 5 && v2.parts[0].totalMark === null &&
+      v3.parts.map((p) => p.no).join(',') === '1(e)' && v3.sum === 5 && v3.parts[0].totalMark === 5,
+    JSON.stringify({
+      v2: { nos: v2.parts.map((p) => p.no), totals: v2.parts.map((p) => p.totalMark), sum: v2.sum },
+      v3: { nos: v3.parts.map((p) => p.no), totals: v3.parts.map((p) => p.totalMark), sum: v3.sum }
+    })
+  );
+}
+
+{
+  /* A182：开关默认关 ⇒ v2 逐字不动（上面那份夹具上 v2 仍造出假小问 `2`）。 */
+  const ls = bracketInlineV3Fixture();
+  const v2Default = parseBracketInlineV2(ls);
+  const v2On = parseBracketInlineV2(ls, { bareNumberNeedsParen: true });
+  check(
+    'A182 判据 O：开关默认关 ⇒ v2 逐字不动（仍有假小问 2）；开开关 ⇒ 与 v3 一致',
+    v2Default.parts.map((p) => p.no).join(',') === '1(e),2' &&
+      v2On.parts.map((p) => p.no).join(',') === '1(e)' &&
+      v2On.sum === parseBracketInlineV3(ls).sum,
+    JSON.stringify({
+      off: v2Default.parts.map((p) => p.no),
+      on: v2On.parts.map((p) => p.no),
+      v3: parseBracketInlineV3(ls).parts.map((p) => p.no)
+    })
+  );
+}
+
+{
+  /* A183：候选 `bracket-inline-v3` 在夹具（封面 5）上判正（Σ=5、1 单元 1(e)=5）。 */
+  const cand = buildCandidate(
+    { parser: 'bracket-inline-v3', headerMode: null, variant: 'bracket-inline-v3' },
+    bracketInlineV3Fixture(),
+    5
+  ).candidate;
+  const totals = cand && Array.isArray(cand.detailParts) ? cand.detailParts.map((p) => `${p.no}:${p.totalMark}`).join(',') : '';
+  check(
+    'A183 判据 O：bracket-inline-v3 候选在夹具上判正（Σ=5、1 单元 1(e)=5）',
+    !!cand && cand.ok === true && cand.mode === 'bracket-inline-v3' && cand.sum === 5 && cand.parts === 1 &&
+      totals === '1(e):5',
+    JSON.stringify({ ok: cand && cand.ok, sum: cand && cand.sum, parts: cand && cand.parts, totals, problems: cand && cand.problems })
+  );
+}
+
+{
+  /* A184：同夹具、封面 6（Σ=5 ≠ 6）⇒ 候选必须判负（不是「永远判正」）。 */
+  const cand = buildCandidate(
+    { parser: 'bracket-inline-v3', headerMode: null, variant: 'bracket-inline-v3' },
+    bracketInlineV3Fixture(),
+    6
+  ).candidate;
+  check(
+    'A184 判据 O：Σ ≠ 封面（封面 6、Σ=5）⇒ bracket-inline-v3 候选判负（ok=false）',
+    !!cand && cand.ok === false && cand.sum === 5 && String(cand.detail || '').includes('≠ 封面总分'),
+    JSON.stringify({ ok: cand && cand.ok, sum: cand && cand.sum, detail: cand && cand.detail })
+  );
+}
+
+{
+  /* A185：同一夹具上**旧候选 bracket-inline-v2 判负**（它把 `[5]` 挂到假小问 2 上 ⇒ 1(e) 空）⇒ 判据 O 是新增候选。 */
+  const cand = buildCandidate(
+    { parser: 'bracket-inline-v2', headerMode: null, variant: 'bracket-inline-v2' },
+    bracketInlineV3Fixture(),
+    5
+  ).candidate;
+  check(
+    'A185 判据 O：同一夹具上 bracket-inline-v2 判负（1(e) 读不到分值）⇒ 判据 O 是新增候选',
+    !!cand && cand.ok === false && cand.sum === 5 && String(cand.detail || '').includes('没读到 [N] 分值'),
+    JSON.stringify({ ok: cand && cand.ok, sum: cand && cand.sum, detail: cand && cand.detail })
+  );
+}
+
+{
+  /* A188：没有任何小问（ms 里读不到 `[N]`）⇒ 候选不产生（candidate === null，不许瞎猜）。 */
+  const ls = [
+    line({ text: 'some answer text without any bracket mark', words: [
+      { text: 'some', x0: 92, x1: 128 },
+      { text: 'answer', x0: 131, x1: 168 }
+    ] })
+  ];
+  const res = buildCandidate({ parser: 'bracket-inline-v3', headerMode: null, variant: 'bracket-inline-v3' }, ls, 10);
+  check(
+    'A188 判据 O：没有小问 ⇒ 候选不产生（candidate === null）',
+    res.candidate === null,
+    JSON.stringify({ candidate: res.candidate, problems: res.problems })
+  );
+}
+
+{
+  /* A186：判据 O 那一代整体排在 old-style-v4 之后（**代际相对顺序**）。 */
+  const plan = candidatePlan();
+  const oRange = stageRange(plan, 'bracket-inline-v3');
+  const pRange = stageRange(plan, 'old-style-v4');
   const order = stageOrderOk(plan, STAGES);
   const allLast = plan.filter((s) => s.stage === STAGES[STAGES.length - 1]);
   check(
-    'A174 判据 Q：判据 Q 那一代整体排在 old-style-v3 之后，且是当前最后一代',
-    order.ok && qRange.count > 0 && rRange.last < qRange.first && qRange.last === plan.length - 1 &&
-      allLast.length === qRange.count && STAGES[STAGES.length - 1] === 'band-old',
-    JSON.stringify({ qRange, rRange, total: plan.length, orderOk: order.ok })
+    'A186 判据 O：判据 O 那一代整体排在 old-style-v4 之后，且是当前最后一代（代际相对顺序）',
+    order.ok && oRange.count > 0 && pRange.last < oRange.first && oRange.last === plan.length - 1 &&
+      allLast.length === oRange.count && STAGES[STAGES.length - 1] === 'bracket-inline-v3',
+    JSON.stringify({ oRange, pRange, total: plan.length, orderOk: order.ok })
   );
 }
 

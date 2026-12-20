@@ -226,6 +226,33 @@ export const PAREN_CODE = /^\(([A-Z]{1,2})(\d)\)$/;
 const FOLLOW_BARE = /^(\d{1,2})(?:FT|F)$/;
 
 /**
+ * 判据 P（2026-12-20）：Marks 列里的**逗号分隔分值**（纯函数；门禁直接调用）。
+ *
+ * ## 现象（2026-12-20 实测 0580 族）
+ *   官方 ms 在一行上印**多个给分点**时写成 `1, 1, 1` ⇒ PDF 切词后变成
+ *   `1,` @336-345、`1,` @347-356、`1` @358-364（三个词都在 Marks 列里）。
+ *   旧的裸数字正则 `/^\d{1,2}$/` **认不出** `1,` ⇒ 那一行**每个逗号都少记 1 分**
+ *   ⇒ Σ 少 1~3 分 ⇒ 与封面总分对不上 ⇒ 整卷判负（实测 0580 族 Δ−1 / Δ−3）。
+ *
+ * ## 口径
+ *   按逗号切开，**每个纯数字片段各记 1 分**（`1,` ⇒ 1 分；`1,1` ⇒ 2 分）。
+ *   非数字片段一律丢掉（不猜）。
+ *
+ * @param {string} token Marks 列里的一个词
+ * @returns {string[]} 每个逗号分隔出来的裸数字片段
+ */
+export function commaBareMarks(token) {
+  const t = String(token || '').trim();
+  if (!t.includes(',')) return [];
+  const out = [];
+  for (const piece of t.split(',')) {
+    const p = piece.trim();
+    if (BARE.test(p)) out.push(p);
+  }
+  return out;
+}
+
+/**
  * 判据 R（2026-12-20）：**被 PDF 词切开的括号片段拼回**（`(b` + `)` ⇒ `(b)`）。
  *
  * 实测 0580_m17_ms_12 的 `(b ) 7 2`：词表是 `(b`@73-83 + `)`@83-86 ⇒ `PART_TOKEN` 认不出
@@ -355,12 +382,13 @@ export function formatPartNo(st) {
  * @param {Array} lines
  * @param {object} layout `detectOldLayout()` 的结果
  * @param {{questionInColumn?:boolean, skipParenCodes?:boolean, questionColumnSlack?:number,
- *          followThroughMarks?:boolean, glueParenTokens?:boolean}} [opts]
+ *          followThroughMarks?:boolean, glueParenTokens?:boolean, splitCommaMarks?:boolean}} [opts]
  *   `questionInColumn`（判据 S）：小问号片段必须落在题号列内（`splitPartTokensInColumn`）；
  *   `skipParenCodes`（判据 S）：圆括号给分码（备选解法）不单独累加；
  *   `questionColumnSlack`（判据 R）：题号列右缘容差（`+2`：实测 `(i)`@106 vs 列右缘 104.6）；
  *   `followThroughMarks`（判据 R）：认 `1FT` / `1F` 型裸数字分值；
- *   `glueParenTokens`（判据 R）：`(b` + `)` 拼回 `(b)`。
+ *   `glueParenTokens`（判据 R）：`(b` + `)` 拼回 `(b)`；
+ *   `splitCommaMarks`（判据 P）：Marks 列里的**逗号分隔分值**（`1,` / `1,1`）。
  *   **默认全关 ⇒ 旧判据逐字不动**。
  * @returns {{parts:Array, problems:Array, sum:number, notation:string}}
  *   parts[i] = { no, points:[{code,mark,answer}], totalMark:number|null }
@@ -379,6 +407,7 @@ export function extractOldStyleMarkPoints(lines, layout, opts = {}) {
   const columnSlack = Number(opts && opts.questionColumnSlack) || 0;
   const followThroughMarks = !!(opts && opts.followThroughMarks);
   const glueParenTokens = !!(opts && opts.glueParenTokens);
+  const splitCommaMarks = !!(opts && opts.splitCommaMarks);
 
   for (let i = start; i < all.length; i += 1) {
     const l = all[i];
@@ -401,6 +430,9 @@ export function extractOldStyleMarkPoints(lines, layout, opts = {}) {
       else if (BRACKET.test(t)) hits.push({ code: t, mark: Number(BRACKET.exec(t)[1]), raw: t });
       else if (BARE.test(t)) hits.push({ code: t, mark: Number(t), raw: t });
       else if (followThroughMarks && FOLLOW_BARE.test(t)) hits.push({ code: t, mark: Number(FOLLOW_BARE.exec(t)[1]), raw: t });
+      else if (splitCommaMarks) {
+        for (const piece of commaBareMarks(t)) hits.push({ code: piece, mark: Number(piece), raw: piece });
+      }
     }
 
     /* 小问号：行首片段（判据 S 起可选**题号列**约束；判据 R 起可加右缘容差） */
@@ -489,5 +521,6 @@ export default {
   splitPartTokensInColumn,
   glueParenWords,
   PAREN_CODE,
+  commaBareMarks,
   mergePartTokens
 };

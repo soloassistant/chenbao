@@ -1105,22 +1105,22 @@ export default [
   {
     label: '判据 R：候选不传「题号列容差」（slack=0）⇒ A163 必须红',
     file: '.tools/lib/ms-candidates.mjs',
-    from: '      questionColumnSlack: 2,',
-    to: '      questionColumnSlack: 0,',
+    from: '  questionColumnSlack: 2,',
+    to: '  questionColumnSlack: 0,',
     cmd: CMD
   },
   {
     label: '判据 R：候选不传「followThroughMarks」开关 ⇒ A163 必须红',
     file: '.tools/lib/ms-candidates.mjs',
-    from: '      followThroughMarks: true,',
-    to: '      followThroughMarks: false,',
+    from: '  followThroughMarks: true,',
+    to: '  followThroughMarks: false,',
     cmd: CMD
   },
   {
     label: '判据 R：候选不传「glueParenTokens」开关 ⇒ A163 必须红',
     file: '.tools/lib/ms-candidates.mjs',
-    from: '      glueParenTokens: true',
-    to: '      glueParenTokens: false',
+    from: '  glueParenTokens: true',
+    to: '  glueParenTokens: false',
     cmd: CMD
   },
   {
@@ -1211,6 +1211,90 @@ export default [
     label: '候选计划：判据 Q 那一代的**代际标记被降级**（混进 legacy 那一代）⇒ A174/A167 必须红',
     file: '.tools/lib/ms-header-plan.mjs',
     from: '  stage = STAGES[12];',
+    to: '  stage = STAGES[0];',
+    cmd: CMD
+  },
+  {
+    label: '判据 P：逗号不再拆开（`1,` 当成一个整体丢掉）⇒ A175/A176/A177 必须红',
+    file: '.tools/lib/ms-old-style.mjs',
+    from: "  for (const piece of t.split(',')) {",
+    to: "  for (const piece of [t]) {",
+    cmd: CMD
+  },
+  {
+    label: '判据 P：逗号开关不生效（v4 与 v3 行为相同）⇒ A176/A177 必须红',
+    file: '.tools/lib/ms-old-style.mjs',
+    from: '      else if (splitCommaMarks) {',
+    to: '      else if (false) {',
+    cmd: CMD
+  },
+  {
+    label: '判据 P：候选 `old-style-v4` 永远判正（对不上也放行）⇒ A178 必须红',
+    file: '.tools/lib/ms-candidates.mjs',
+    from: "        mode: 'old-style-v4',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: v4Ok,",
+    to: "        mode: 'old-style-v4',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: true,",
+    cmd: CMD
+  },
+  {
+    label: '判据 P：候选 `old-style-v4` 永远判负（对上了也不放行）⇒ A177 必须红',
+    file: '.tools/lib/ms-candidates.mjs',
+    from: "        mode: 'old-style-v4',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: v4Ok,",
+    to: "        mode: 'old-style-v4',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: false,",
+    cmd: CMD
+  },
+  {
+    label: '判据 P：候选 `old-style-v4` 不再检查「每个小问都读到给分点」⇒ A187 必须红',
+    file: '.tools/lib/ms-candidates.mjs',
+    from: '    const v4Ok = v4Chk.ok && v4NoPoints === 0;',
+    to: '    const v4Ok = v4Chk.ok;',
+    cmd: CMD
+  },
+  {
+    label: '候选计划：判据 P 那一代的**代际标记被降级**（混进 legacy 那一代）⇒ A180/A174 必须红',
+    file: '.tools/lib/ms-header-plan.mjs',
+    from: '  stage = STAGES[13];',
+    to: '  stage = STAGES[0];',
+    cmd: CMD
+  },
+  {
+    label: '判据 O：行首裸数字后面是不是 `(` 不再检查（评分行又被当成新小问）⇒ A181/A182 必须红',
+    file: '.tools/lib/ms-bracket-inline-v2.mjs',
+    from: "          allowed = next.startsWith('(');",
+    to: "          allowed = true;",
+    cmd: CMD
+  },
+  {
+    label: '判据 O：开关默认打开（v2 逐字不变被破坏）⇒ A182 必须红',
+    file: '.tools/lib/ms-bracket-inline-v2.mjs',
+    from: '  const bareNumberNeedsParen = !!(opts && opts.bareNumberNeedsParen);',
+    to: '  const bareNumberNeedsParen = true;',
+    cmd: CMD
+  },
+  {
+    label: '判据 O：候选 `bracket-inline-v3` 永远判正（对不上也放行）⇒ A184 必须红',
+    file: '.tools/lib/ms-candidates.mjs',
+    from: "        mode: 'bracket-inline-v3',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: chk.ok,",
+    to: "        mode: 'bracket-inline-v3',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: true,",
+    cmd: CMD
+  },
+  {
+    label: '判据 O：候选 `bracket-inline-v3` 永远判负（对上了也不放行）⇒ A183 必须红',
+    file: '.tools/lib/ms-candidates.mjs',
+    from: "        mode: 'bracket-inline-v3',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: chk.ok,",
+    to: "        mode: 'bracket-inline-v3',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: false,",
+    cmd: CMD
+  },
+  {
+    label: '判据 O：候选 `bracket-inline-v3` 没有小问也照样产出（candidate null 守卫失效）⇒ A183 必须红',
+    file: '.tools/lib/ms-candidates.mjs',
+    from: '    if (!bo.parts.length) return { candidate: null, problems: bo.problems.slice(0, 10) };',
+    to: '    if (false) return { candidate: null, problems: bo.problems.slice(0, 10) };',
+    cmd: CMD
+  },
+  {
+    label: '候选计划：判据 O 那一代的**代际标记被降级**（混进 legacy 那一代）⇒ A186 必须红',
+    file: '.tools/lib/ms-header-plan.mjs',
+    from: '  stage = STAGES[14];',
     to: '  stage = STAGES[0];',
     cmd: CMD
   },

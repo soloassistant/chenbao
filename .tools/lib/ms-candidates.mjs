@@ -27,9 +27,24 @@ import { extractBandPerQuestion, checkBandPerQuestion } from './ms-band-per-ques
 import { extractBandOld, checkBandOldTotal } from './ms-band-old.mjs';
 import { extractOfficialTotalRows, checkOfficialTotalRows } from './ms-official-total-rows.mjs';
 import { parseBracketInlineV2, checkBracketInlineV2 } from './ms-bracket-inline-v2.mjs';
+import { parseBracketInlineV3, checkBracketInlineV3 } from './ms-bracket-inline-v3.mjs';
 import { parseQpChoice, checkQpChoice } from './ms-qp-choice.mjs';
 import { groupTotalsByMajor, checkQpChoiceMajor } from './ms-qp-choice-major.mjs';
 import { candidatePlan } from './ms-header-plan.mjs';
+
+/**
+ * 判据 R（v3）的开关组；判据 P（v4）在它基础上再加**逗号分隔分值**。
+ *
+ * ⚠ 抽成常量是为了让 v4 **不重复同样的字面量** ——
+ *   重复的同一行会让变异用例的锚点命中两次 ⇒ 变异器判 ERROR（判别力静默归零）。
+ */
+const OLD_STYLE_V3_OPTS = {
+  questionInColumn: true,
+  skipParenCodes: true,
+  questionColumnSlack: 2,
+  followThroughMarks: true,
+  glueParenTokens: true
+};
 
 /**
  * 按计划里的一步造出一个候选（纯函数）。
@@ -233,13 +248,7 @@ export function buildCandidate(step, lines, declared, opts = {}) {
   if (step.parser === 'old-style-v3') {
     const v3Layout = detectOldLayout(lines, { headerMode: step.headerMode });
     if (v3Layout.kind === 'unknown' || v3Layout.hasGuidance) return { candidate: null, problems: [] };
-    const v3Ex = extractOldStyleMarkPoints(lines, v3Layout, {
-      questionInColumn: true,
-      skipParenCodes: true,
-      questionColumnSlack: 2,
-      followThroughMarks: true,
-      glueParenTokens: true
-    });
+    const v3Ex = extractOldStyleMarkPoints(lines, v3Layout, OLD_STYLE_V3_OPTS);
     if (!v3Ex.parts.length) return { candidate: null, problems: [] };
     const v3Chk = checkOldPaperTotal(v3Ex, declared);
     const v3NoPoints = v3Ex.parts.filter((p) => !p.points.length).length;
@@ -718,6 +727,84 @@ export function buildCandidate(step, lines, declared, opts = {}) {
         unitLevel: 'question',
         partTotals: majorUnits.map((p) => ({ no: p.no, totalMark: p.totalMark, points: 0 })),
         detailParts: majorUnits.map((p) => ({ no: p.no, totalMark: p.totalMark, points: [] })),
+        problems
+      },
+      problems
+    };
+  }
+
+  /* ── 版式 N：**老版式 · 官方记法 v4**（2026-12-20 新增，判据 P）──
+   *   在判据 R 的 v3 之上再加一处：**Marks 列里的逗号分隔分值**。
+   *   官方 ms 一行印多个给分点时写成 `1, 1, 1` ⇒ PDF 切词成 `1,` `1,` `1`
+   *   ⇒ 旧的裸数字正则认不出 `1,` ⇒ 该行**每个逗号少记 1 分**
+   *   ⇒ 与封面总分对不上 ⇒ 整卷判负（实测 0580 族 Δ−1 / Δ−3）。
+   * ⚠ 旧判据 `old-style` / `old-style-v2` / `old-style-v3` 的开关默认关 ⇒ 逐字不动；
+   * ⚠ 本候选排在计划最后 ⇒ 旧判据仍优先 ⇒ 零回归。 */
+  if (step.parser === 'old-style-v4') {
+    const v4Layout = detectOldLayout(lines, { headerMode: step.headerMode });
+    if (v4Layout.kind === 'unknown' || v4Layout.hasGuidance) return { candidate: null, problems: [] };
+    const v4Ex = extractOldStyleMarkPoints(lines, v4Layout, {
+      ...OLD_STYLE_V3_OPTS,
+      splitCommaMarks: true // 判据 P：**逗号分隔分值**
+    });
+    if (!v4Ex.parts.length) return { candidate: null, problems: [] };
+    const v4Chk = checkOldPaperTotal(v4Ex, declared);
+    const v4NoPoints = v4Ex.parts.filter((p) => !p.points.length).length;
+    const v4Ok = v4Chk.ok && v4NoPoints === 0;
+    const v4Problems = v4Ex.problems.slice(0, 10);
+    return {
+      candidate: {
+        mode: 'old-style-v4',
+        ...(step.variant ? { variant: step.variant } : {}),
+        ok: v4Ok,
+        reason: v4Ok ? '' : v4Chk.ok ? 'part-without-marks' : 'paper-total-mismatch',
+        detail: v4Ok
+          ? ''
+          : `${v4Chk.problems.join('；')}${v4NoPoints ? `；${v4NoPoints} 个小问没读到给分点` : ''}`,
+        declared,
+        sum: v4Chk.sum,
+        parts: v4Ex.parts.length,
+        matchedParts: v4Ex.parts.length - v4NoPoints,
+        notation: v4Ex.notation,
+        layoutKind: v4Layout.kind,
+        partTotals: v4Ex.parts.map((p) => ({
+          no: p.no,
+          totalMark: p.totalMark,
+          points: p.points.length
+        })),
+        detailParts: toPointsDetail(v4Ex.parts),
+        problems: v4Problems
+      },
+      problems: v4Problems
+    };
+  }
+
+  /* ── 版式 O：**行内方括号分值（v3 归属修正）**（2026-12-20 新增，判据 O）──
+   *   官方答案行常以**裸数字**开头（`2 correct (1)` / `1 or fewer correct (0)`），
+   *   被当成新题号 ⇒ 抢走后面 `[N]` 的归属 ⇒ 真小问「没读到 [N] 分值」，
+   *   而卷级 Σ 反而等于封面总分（实测 0620_m15_ms_52：1(e) 的 [5] 被挂到假小问 `2` 上）。
+   *   判据：**行首裸数字片段只有在下一个词以 `(` 开头时才算新小问**。
+   * ⚠ v1 / v2 的行为一个字都没改（开关默认关）⇒ 本候选排在计划最后 ⇒ 零回归。 */
+  if (step.parser === 'bracket-inline-v3') {
+    const bo = parseBracketInlineV3(lines);
+    if (!bo.parts.length) return { candidate: null, problems: bo.problems.slice(0, 10) };
+    const chk = checkBracketInlineV3(bo, declared);
+    const problems = chk.problems.slice(0, 10);
+    const units = bo.parts.map((p) => ({ no: p.no, totalMark: p.totalMark, points: p.points }));
+    return {
+      candidate: {
+        mode: 'bracket-inline-v3',
+        ...(step.variant ? { variant: step.variant } : {}),
+        ok: chk.ok,
+        reason: chk.ok ? '' : 'paper-total-mismatch',
+        detail: chk.ok ? '' : chk.problems.join('；'),
+        declared,
+        sum: chk.sum,
+        parts: units.length,
+        matchedParts: units.length,
+        unitLevel: 'points',
+        partTotals: units.map((p) => ({ no: p.no, totalMark: p.totalMark, points: p.points.length })),
+        detailParts: toPointsDetail(bo.parts),
         problems
       },
       problems

@@ -36,7 +36,7 @@ export const MARKS_LEFT_GAPS = [6, 12];
  *
  * ⚠ 每一代都必须**整体排在上一代之后** ⇒ 旧判据永远优先 ⇒ 结构上不可能回归。
  */
-export const STAGES = ['legacy', 'shared', 'official-totals', 'level-bands', 'part-titles', 'band-per-question', 'official-total-rows', 'bracket-inline-v2', 'qp-choice', 'qp-choice-major', 'old-style-v2', 'old-style-v3', 'band-old'];
+export const STAGES = ['legacy', 'shared', 'official-totals', 'level-bands', 'part-titles', 'band-per-question', 'official-total-rows', 'bracket-inline-v2', 'qp-choice', 'qp-choice-major', 'old-style-v2', 'old-style-v3', 'band-old', 'old-style-v4', 'bracket-inline-v3'];
 
 /**
  * 候选计划（纯函数）：**顺序即优先级**。
@@ -299,6 +299,36 @@ export function candidatePlan() {
    * · ⚠ 排在**最后** ⇒ 旧判据仍优先 ⇒ 结构上不可能回归。 */
   stage = STAGES[12];
   push({ parser: 'band-old', headerMode: null, variant: 'band-old' });
+
+  /* ── 阶段 14：判据 P（**新增**候选，排在所有旧代之后 ⇒ 零回归）──
+   * ⚠ 2026-12-20 新增：**老版式 · 官方记法 v4** —— 在判据 R 的 v3 之上再加一处：
+   *   **Marks 列里的逗号分隔分值**。
+   *   官方 ms 一行印多个给分点时写成 `1, 1, 1` ⇒ PDF 切词成 `1,` `1,` `1`
+   *   ⇒ 旧的裸数字正则认不出 `1,` ⇒ 该行**每个逗号少记 1 分**
+   *   ⇒ 与封面总分对不上 ⇒ 整卷判负（实测 0580 族 Δ−1 / Δ−3）。
+   * · 旧判据 `old-style` / `old-style-v2` / `old-style-v3` 的开关默认关 ⇒ 逐字不动；
+   * · ⚠ 排在**最后** ⇒ 旧判据仍优先 ⇒ 结构上不可能回归。 */
+  stage = STAGES[13];
+  for (const headerMode of ['legacy', 'shared']) {
+    push({
+      parser: 'old-style-v4',
+      headerMode,
+      variant: `old-style-v4,${headerMode}`
+    });
+  }
+
+  /* ── 阶段 15：判据 O（**新增**候选，排在所有旧代之后 ⇒ 零回归）──
+   * ⚠ 2026-12-20 新增：**行内方括号分值（v3 归属修正）** ——
+   *   bracket-inline 族（2015–2016 旧卷）里答案行常以**裸数字**开头
+   *   （`2 correct (1)` / `3 correct (2)` / `1 or fewer correct (0)`），
+   *   它们被当成**新题号**⇒ 抢走后面 `[N]` 的归属 ⇒ 真小问「没读到 [N] 分值」，
+   *   而卷级 Σ 反而等于封面总分（实测 0620_m15_ms_52：1(e) 的 [5] 被挂到假小问 `2` 上）。
+   * · 判据：**行首裸数字片段只有在下一个词以 `(` 开头时才算新小问**
+   *   （真题头都是 `1 (d) …` 这种「数字 + 括号段」形态）。
+   * · 旧判据 `bracket-inline` / `bracket-inline-v2` 的开关默认关 ⇒ 逐字不动；
+   * · ⚠ 排在**最后** ⇒ 旧判据仍优先 ⇒ 结构上不可能回归。 */
+  stage = STAGES[14];
+  push({ parser: 'bracket-inline-v3', headerMode: null, variant: 'bracket-inline-v3' });
 
   return plan;
 }

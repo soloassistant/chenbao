@@ -138,11 +138,17 @@ export function isContainerPart(no, allNos) {
  * 解析「行内方括号分值」版式（v2 口径，纯函数）。
  *
  * @param {Array} lines
+ * @param {{bareNumberNeedsParen?:boolean}} [opts]
+ *   `bareNumberNeedsParen`（判据 O，**默认关** ⇒ v2 逐字不变）：
+ *   行首**裸数字**片段只有在**下一个词以 `(` 开头**时才认作新小问。
+ *   ⚠ 官方答案行常以裸数字开头（`2 correct (1)` / `1 or fewer correct (0)`），
+ *     它们被当成新题号 ⇒ 抢走后面 `[N]` 的归属 ⇒ 真小问「没读到 [N] 分值」。
  * @returns {{parts:Array, containers:Array, problems:string[], sum:number}}
  *   parts = 非容器小问（独立给分单元）；containers = 被判为分组标题的小问号。
  */
-export function parseBracketInlineV2(lines) {
+export function parseBracketInlineV2(lines, opts = {}) {
   const all = (Array.isArray(lines) ? lines : []).filter(Boolean);
+  const bareNumberNeedsParen = !!(opts && opts.bareNumberNeedsParen);
   const raw = [];
   const byNo = new Map();
   let current = null;
@@ -152,10 +158,19 @@ export function parseBracketInlineV2(lines) {
     if (!text) continue;
     if (NOISE.some((re) => re.test(text))) continue;
     const ws = Array.isArray(l.words) && l.words.length ? l.words : [{ text }];
-    const { tokens } = splitPartTokens(ws);
+    const { tokens, rest } = splitPartTokens(ws);
     if (tokens.length) {
+      let allowed = true;
+      if (bareNumberNeedsParen) {
+        /* 行首最后一段是**裸数字** ⇒ 要求下一个词以 `(` 开头（真题头形态） */
+        const last = String(tokens[tokens.length - 1] || '');
+        if (/^\d{1,2}$/.test(last)) {
+          const next = String((rest[0] && rest[0].text) || '').trim();
+          allowed = next.startsWith('(');
+        }
+      }
       const merged = mergePartTokensV2(current, tokens);
-      if (acceptPartChangeV2(current, merged)) {
+      if (allowed && acceptPartChangeV2(current, merged)) {
         current = merged;
         if (!byNo.has(current)) {
           const p = { no: current, totalMark: null, points: [] };
