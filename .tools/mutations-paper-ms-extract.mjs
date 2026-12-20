@@ -1298,4 +1298,67 @@ export default [
     to: '  stage = STAGES[0];',
     cmd: CMD
   },
+  {
+    label: '判据 M：分层过滤不生效（C 码照样累加）⇒ A189/A190/A191 必须红',
+    file: '.tools/lib/ms-old-style.mjs',
+    from: "  const kept = list.filter((x) => !/^C/.test(String((x && x.code) || '')));",
+    to: '  const kept = list;',
+    cmd: CMD
+  },
+  {
+    label: '判据 M：没有多分码的小问也被过滤（单分码小问被吃掉 C 码）⇒ A189/A190 必须红',
+    file: '.tools/lib/ms-old-style.mjs',
+    from: '  const hasMulti = list.some((x) => Number(x && x.mark) >= 2);',
+    to: '  const hasMulti = true;',
+    cmd: CMD
+  },
+  {
+    label: '判据 M：全是 C 码时回退原样的守卫失效 ⇒ A189 必须红',
+    file: '.tools/lib/ms-old-style.mjs',
+    from: '  return kept.length ? kept : list;',
+    to: '  return kept;',
+    cmd: CMD
+  },
+  {
+    label: '判据 M：开关不生效（v5 与 v4 行为相同）⇒ A190/A191 必须红',
+    file: '.tools/lib/ms-old-style.mjs',
+    from: '  const tieredCodes = !!(opts && opts.tieredCodes);',
+    to: '  const tieredCodes = false;',
+    cmd: CMD
+  },
+  {
+    label: '判据 M：分层后 Σ 不重算（仍用过滤前的 sum）⇒ A190/A191 必须红',
+    file: '.tools/lib/ms-old-style.mjs',
+    from: '    sum = parts.reduce((a, p) => a + p.points.reduce((b, x) => b + Number(x.mark || 0), 0), 0);',
+    to: '    /* 变异：不重算 sum */',
+    cmd: CMD
+  },
+  {
+    label: '判据 M：候选 `old-style-v5` 永远判正（对不上也放行）⇒ A192 必须红',
+    file: '.tools/lib/ms-candidates.mjs',
+    from: "        mode: 'old-style-v5',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: v5Ok,",
+    to: "        mode: 'old-style-v5',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: true,",
+    cmd: CMD
+  },
+  {
+    label: '判据 M：候选 `old-style-v5` 永远判负（对上了也不放行）⇒ A191 必须红',
+    file: '.tools/lib/ms-candidates.mjs',
+    from: "        mode: 'old-style-v5',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: v5Ok,",
+    to: "        mode: 'old-style-v5',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: false,",
+    cmd: CMD
+  },
+  {
+    label: '判据 M：候选 `old-style-v5` 不再检查「每个小问都读到给分点」⇒ A194 必须红',
+    file: '.tools/lib/ms-candidates.mjs',
+    from: '    const v5Ok = v5Chk.ok && v5NoPoints === 0;',
+    to: '    const v5Ok = v5Chk.ok;',
+    cmd: CMD
+  },
+  {
+    label: '候选计划：判据 M 那一代的**代际标记被降级**（混进 legacy 那一代）⇒ A195 必须红',
+    file: '.tools/lib/ms-header-plan.mjs',
+    from: '  stage = STAGES[15];',
+    to: '  stage = STAGES[0];',
+    cmd: CMD
+  },
 ];

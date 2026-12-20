@@ -84,6 +84,7 @@ const {
   glueParenWords,
   PAREN_CODE,
   commaBareMarks,
+  tieredPoints,
   LEGACY_HEADER_SPEC: LEGACY_OLD_SPEC
 } = await import(pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-old-style.mjs')).href);
 /* 2026-12-18：行内方括号分值版式（2015 旧卷 `… ; [1]`） */
@@ -4374,17 +4375,190 @@ function bracketInlineV3Fixture() {
 }
 
 {
-  /* A186：判据 O 那一代整体排在 old-style-v4 之后（**代际相对顺序**）。 */
+  /* A186：判据 O 那一代整体排在 old-style-v4 之后、old-style-v5 之前（**代际相对顺序**）。
+   * ⚠ 2026-12-20（判据 M）：又新增了更靠后的一代（old-style-v5）
+   *   ⇒ 「判据 O 必须是最后一代」不再成立 ⇒ 改成盯相对顺序不变量。 */
   const plan = candidatePlan();
   const oRange = stageRange(plan, 'bracket-inline-v3');
   const pRange = stageRange(plan, 'old-style-v4');
+  const mRange = stageRange(plan, 'old-style-v5');
+  const order = stageOrderOk(plan, STAGES);
+  check(
+    'A186 判据 O：判据 O 那一代整体排在 old-style-v4 之后、old-style-v5 之前（代际相对顺序）',
+    order.ok && oRange.count > 0 && pRange.last < oRange.first && oRange.last < mRange.first && mRange.count > 0,
+    JSON.stringify({ oRange, pRange, mRange, total: plan.length, orderOk: order.ok })
+  );
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+ * A189–A196：判据 M（2026-12-20 新增）—— 老版式 · 官方记法 v5（分层给分码）
+ *   多分码小问（`A2` / `A3` / `B4`）后面跟的 `C1` / `C2` 是**部分分备选**
+ *   ⇒ 不能直加（实测 0625_s23_ms_41 三行直加 ⇒ Σ=98 ≠ 80）。
+ *   判据：小问里只要有一个 mark ≥ 2 的给分点 ⇒ 只留**非 C 码**。
+ * ══════════════════════════════════════════════════════════════════════ */
+
+/**
+ * 判据 M 的 ms 夹具：老版式三列表（`Question | Answer | Marks`），题号列右缘 = 120。
+ *   · `1(a)`：`A2`（2 分，多分码）+ `C1`（部分分备选，不累加）⇒ 2 分；
+ *   · `1(b)`：`B1` + `B1`（没有多分码 ⇒ 直加）⇒ 2 分；
+ *   ⇒ 不开开关 Σ = 2+1+1+1 = 5；开 `tieredCodes` Σ = 2+2 = 4。
+ */
+function oldStyleV5Fixture() {
+  return [
+    line({ text: 'Question Answer Marks', words: [
+      { text: 'Question', x0: 70, x1: 118 },
+      { text: 'Answer', x0: 380, x1: 420 },
+      { text: 'Marks', x0: 690, x1: 716 }
+    ] }),
+    line({ text: '1(a) value A2', words: [
+      { text: '1(a)', x0: 70, x1: 100 },
+      { text: 'value', x0: 380, x1: 430 },
+      { text: 'A2', x0: 695, x1: 715 }
+    ] }),
+    line({ text: 'working C1', words: [
+      { text: 'working', x0: 380, x1: 440 },
+      { text: 'C1', x0: 695, x1: 715 }
+    ] }),
+    line({ text: '1(b) value B1', words: [
+      { text: '1(b)', x0: 70, x1: 100 },
+      { text: 'value', x0: 380, x1: 430 },
+      { text: 'B1', x0: 695, x1: 715 }
+    ] }),
+    line({ text: 'more B1', words: [
+      { text: 'more', x0: 380, x1: 410 },
+      { text: 'B1', x0: 695, x1: 715 }
+    ] })
+  ];
+}
+
+{
+  /* A189：`tieredPoints`：多分码小问只留非 C 码；无多分码不动；全是 C 码时回退原样。 */
+  const multi = tieredPoints([{ code: 'A2', mark: 2 }, { code: 'C1', mark: 1 }, { code: 'C1', mark: 1 }]);
+  const plain = tieredPoints([{ code: 'B1', mark: 1 }, { code: 'C1', mark: 1 }]);
+  const mc = tieredPoints([{ code: 'M1', mark: 1 }, { code: 'A2', mark: 2 }, { code: 'C1', mark: 1 }]);
+  const onlyC = tieredPoints([{ code: 'C2', mark: 2 }]);
+  check(
+    'A189 判据 M：多分码小问只留非 C 码（A2/C1/C1 ⇒ A2）；无多分码不动；全是 C 码回退原样',
+    multi.length === 1 && multi[0].code === 'A2' &&
+      plain.length === 2 &&
+      mc.map((x) => x.code).join(',') === 'M1,A2' &&
+      onlyC.length === 1 && onlyC[0].code === 'C2',
+    JSON.stringify({
+      multi: multi.map((x) => x.code), plain: plain.map((x) => x.code),
+      mc: mc.map((x) => x.code), onlyC: onlyC.map((x) => x.code)
+    })
+  );
+}
+
+{
+  /* A190：开关默认关 ⇒ 旧判据逐字不动（v4 Σ=5）；开 `tieredCodes` ⇒ Σ=4。 */
+  const ls = oldStyleV5Fixture();
+  const layout = detectOldLayout(ls);
+  const v4Ex = extractOldStyleMarkPoints(ls, layout, {
+    questionInColumn: true, skipParenCodes: true, questionColumnSlack: 2, followThroughMarks: true,
+    glueParenTokens: true, splitCommaMarks: true
+  });
+  const v5Ex = extractOldStyleMarkPoints(ls, layout, {
+    questionInColumn: true, skipParenCodes: true, questionColumnSlack: 2, followThroughMarks: true,
+    glueParenTokens: true, splitCommaMarks: true, tieredCodes: true
+  });
+  check(
+    'A190 判据 M：开关默认关 ⇒ 旧判据逐字不动（Σ=5）；开分层开关 ⇒ Σ=4',
+    v4Ex.sum === 5 && v5Ex.sum === 4 &&
+      v5Ex.parts.map((p) => `${p.no}:${p.totalMark}`).join(',') === '1(a):2,1(b):2',
+    JSON.stringify({
+      v4: { sum: v4Ex.sum, parts: v4Ex.parts.map((p) => `${p.no}:${p.totalMark}`) },
+      v5: { sum: v5Ex.sum, parts: v5Ex.parts.map((p) => `${p.no}:${p.totalMark}`) }
+    })
+  );
+}
+
+{
+  /* A191：候选 `old-style-v5` 在夹具（封面 4）上判正（Σ=4、2 单元 1(a)=2 / 1(b)=2）。 */
+  const cand = buildCandidate(
+    { parser: 'old-style-v5', headerMode: 'legacy', variant: 'old-style-v5,legacy' },
+    oldStyleV5Fixture(),
+    4
+  ).candidate;
+  const totals = cand && Array.isArray(cand.detailParts) ? cand.detailParts.map((p) => `${p.no}:${p.totalMark}`).join(',') : '';
+  check(
+    'A191 判据 M：old-style-v5 候选在夹具上判正（Σ=4、2 单元 1(a)=2 / 1(b)=2）',
+    !!cand && cand.ok === true && cand.mode === 'old-style-v5' && cand.sum === 4 && cand.parts === 2 &&
+      cand.matchedParts === 2 && totals === '1(a):2,1(b):2',
+    JSON.stringify({ ok: cand && cand.ok, sum: cand && cand.sum, parts: cand && cand.parts, totals, problems: cand && cand.problems })
+  );
+}
+
+{
+  /* A192：同夹具、封面 5（Σ=4 ≠ 5）⇒ 候选必须判负（不是「永远判正」）。 */
+  const cand = buildCandidate(
+    { parser: 'old-style-v5', headerMode: 'legacy', variant: 'old-style-v5,legacy' },
+    oldStyleV5Fixture(),
+    5
+  ).candidate;
+  check(
+    'A192 判据 M：Σ ≠ 封面（封面 5、Σ=4）⇒ old-style-v5 候选判负（ok=false）',
+    !!cand && cand.ok === false && cand.sum === 4 && String(cand.detail || '').includes('≠ 封面总分'),
+    JSON.stringify({ ok: cand && cand.ok, sum: cand && cand.sum, detail: cand && cand.detail })
+  );
+}
+
+{
+  /* A193：同一夹具上**旧候选 old-style-v4 判负**（它直加 ⇒ Σ=5 ≠ 4）⇒ 判据 M 是新增候选、不是替换。 */
+  const cand = buildCandidate(
+    { parser: 'old-style-v4', headerMode: 'legacy', variant: 'old-style-v4,legacy' },
+    oldStyleV5Fixture(),
+    4
+  ).candidate;
+  check(
+    'A193 判据 M：同一夹具上 old-style-v4 判负（直加 ⇒ Σ=5 ≠ 4）⇒ 判据 M 是新增候选',
+    !!cand && cand.ok === false && cand.sum === 5,
+    JSON.stringify({ ok: cand && cand.ok, sum: cand && cand.sum, detail: cand && cand.detail })
+  );
+}
+
+{
+  /* A194：Σ 对得上但有一个小问没读到给分点 ⇒ 候选必须判负（part-without-marks 检查还在）。 */
+  const ls = oldStyleV5Fixture();
+  ls.push(line({ text: '2 value', words: [
+    { text: '2', x0: 70, x1: 78 },
+    { text: 'value', x0: 380, x1: 430 }
+  ] }));
+  const cand = buildCandidate(
+    { parser: 'old-style-v5', headerMode: 'legacy', variant: 'old-style-v5,legacy' },
+    ls,
+    4
+  ).candidate;
+  check(
+    'A194 判据 M：Σ 对得上但有小问没读到给分点 ⇒ old-style-v5 候选判负（part-without-marks）',
+    !!cand && cand.ok === false && cand.reason === 'part-without-marks' && cand.sum === 4,
+    JSON.stringify({ ok: cand && cand.ok, reason: cand && cand.reason, sum: cand && cand.sum, problems: cand && cand.problems })
+  );
+}
+
+{
+  /* A195：判据 M 那一代整体排在 bracket-inline-v3 之后，且是当前最后一代（代际相对顺序）。 */
+  const plan = candidatePlan();
+  const mRange = stageRange(plan, 'old-style-v5');
+  const oRange = stageRange(plan, 'bracket-inline-v3');
   const order = stageOrderOk(plan, STAGES);
   const allLast = plan.filter((s) => s.stage === STAGES[STAGES.length - 1]);
   check(
-    'A186 判据 O：判据 O 那一代整体排在 old-style-v4 之后，且是当前最后一代（代际相对顺序）',
-    order.ok && oRange.count > 0 && pRange.last < oRange.first && oRange.last === plan.length - 1 &&
-      allLast.length === oRange.count && STAGES[STAGES.length - 1] === 'bracket-inline-v3',
-    JSON.stringify({ oRange, pRange, total: plan.length, orderOk: order.ok })
+    'A195 判据 M：判据 M 那一代整体排在 bracket-inline-v3 之后，且是当前最后一代（代际相对顺序）',
+    order.ok && mRange.count > 0 && oRange.last < mRange.first && mRange.last === plan.length - 1 &&
+      allLast.length === mRange.count && STAGES[STAGES.length - 1] === 'old-style-v5',
+    JSON.stringify({ mRange, oRange, total: plan.length, orderOk: order.ok })
+  );
+}
+
+{
+  /* A196：`tieredPoints` 不改原数组（纯函数纪律）。 */
+  const src = [{ code: 'A2', mark: 2 }, { code: 'C1', mark: 1 }];
+  const out = tieredPoints(src);
+  check(
+    'A196 判据 M：`tieredPoints` 不改原数组（纯函数）',
+    src.length === 2 && out.length === 1 && src[1].code === 'C1',
+    JSON.stringify({ srcLen: src.length, outLen: out.length })
   );
 }
 

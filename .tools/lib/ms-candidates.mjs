@@ -779,6 +779,54 @@ export function buildCandidate(step, lines, declared, opts = {}) {
     };
   }
 
+  /* ── 版式 P2：**老版式 · 官方记法 v5（分层给分码）**（2026-12-20 新增，判据 M）──
+   *   官方 ms 对一个**多分小问**写成「答案码 + 部分分备选」：
+   *     `(b) 81 m  A3` / `½ × 20 × 15  C2` / `area under graph  C1`
+   *   旧判据三行直加 ⇒ 3+2+1=6 分 ⇒ Σ 冲高（实测 0625_s23_ms_41 Σ=98 ≠ 80）。
+   *   判据：小问里只要有一个 mark ≥ 2 的给分点 ⇒ 只留**非 C 码**（C 是部分分备选）；
+   *   没有多分码的小问逐字不动；过滤后为空 ⇒ 保留原样（不猜）。
+   * ⚠ 开关 `tieredCodes` 默认关 ⇒ 旧判据（old-style … old-style-v4）逐字不动；
+   * ⚠ 本候选排在计划最后 ⇒ 旧判据仍优先 ⇒ 零回归。 */
+  if (step.parser === 'old-style-v5') {
+    const v5Layout = detectOldLayout(lines, { headerMode: step.headerMode });
+    if (v5Layout.kind === 'unknown' || v5Layout.hasGuidance) return { candidate: null, problems: [] };
+    const v5Ex = extractOldStyleMarkPoints(lines, v5Layout, {
+      ...OLD_STYLE_V3_OPTS,
+      splitCommaMarks: true,
+      tieredCodes: true
+    });
+    if (!v5Ex.parts.length) return { candidate: null, problems: [] };
+    const v5Chk = checkOldPaperTotal(v5Ex, declared);
+    const v5NoPoints = v5Ex.parts.filter((p) => !p.points.length).length;
+    const v5Ok = v5Chk.ok && v5NoPoints === 0;
+    const v5Problems = v5Ex.problems.slice(0, 10);
+    return {
+      candidate: {
+        mode: 'old-style-v5',
+        ...(step.variant ? { variant: step.variant } : {}),
+        ok: v5Ok,
+        reason: v5Ok ? '' : v5Chk.ok ? 'part-without-marks' : 'paper-total-mismatch',
+        detail: v5Ok
+          ? ''
+          : `${v5Chk.problems.join('；')}${v5NoPoints ? `；${v5NoPoints} 个小问没读到给分点` : ''}`,
+        declared,
+        sum: v5Chk.sum,
+        parts: v5Ex.parts.length,
+        matchedParts: v5Ex.parts.length - v5NoPoints,
+        notation: v5Ex.notation,
+        layoutKind: v5Layout.kind,
+        partTotals: v5Ex.parts.map((p) => ({
+          no: p.no,
+          totalMark: p.totalMark,
+          points: p.points.length
+        })),
+        detailParts: toPointsDetail(v5Ex.parts),
+        problems: v5Problems
+      },
+      problems: v5Problems
+    };
+  }
+
   /* ── 版式 O：**行内方括号分值（v3 归属修正）**（2026-12-20 新增，判据 O）──
    *   官方答案行常以**裸数字**开头（`2 correct (1)` / `1 or fewer correct (0)`），
    *   被当成新题号 ⇒ 抢走后面 `[N]` 的归属 ⇒ 真小问「没读到 [N] 分值」，

@@ -36,7 +36,7 @@ export const MARKS_LEFT_GAPS = [6, 12];
  *
  * ⚠ 每一代都必须**整体排在上一代之后** ⇒ 旧判据永远优先 ⇒ 结构上不可能回归。
  */
-export const STAGES = ['legacy', 'shared', 'official-totals', 'level-bands', 'part-titles', 'band-per-question', 'official-total-rows', 'bracket-inline-v2', 'qp-choice', 'qp-choice-major', 'old-style-v2', 'old-style-v3', 'band-old', 'old-style-v4', 'bracket-inline-v3'];
+export const STAGES = ['legacy', 'shared', 'official-totals', 'level-bands', 'part-titles', 'band-per-question', 'official-total-rows', 'bracket-inline-v2', 'qp-choice', 'qp-choice-major', 'old-style-v2', 'old-style-v3', 'band-old', 'old-style-v4', 'bracket-inline-v3', 'old-style-v5'];
 
 /**
  * 候选计划（纯函数）：**顺序即优先级**。
@@ -329,6 +329,24 @@ export function candidatePlan() {
    * · ⚠ 排在**最后** ⇒ 旧判据仍优先 ⇒ 结构上不可能回归。 */
   stage = STAGES[14];
   push({ parser: 'bracket-inline-v3', headerMode: null, variant: 'bracket-inline-v3' });
+
+  /* ── 阶段 16：判据 M（**新增**候选，排在所有旧代之后 ⇒ 零回归）──
+   * ⚠ 2026-12-20 新增：**老版式 · 官方记法 v5（分层给分码）** —— 在判据 P 的 v4 之上再加一处：
+   *   官方 ms 对一个**多分小问**写成「答案码 + 部分分备选」：
+   *     `(b) 81 m  A3` / `½ × 20 × 15  C2` / `area under graph  C1`
+   *   旧判据三行直加 ⇒ 3+2+1=6 分 ⇒ Σ 冲高（实测 0625_s23_ms_41 Σ=98 ≠ 80）。
+   *   判据：小问里只要有一个 mark ≥ 2 的给分点 ⇒ 只留**非 C 码**（C 是部分分备选）；
+   *   没有多分码的小问逐字不动。
+   * · 开关 `tieredCodes` 默认关 ⇒ 旧判据（old-style … old-style-v4）逐字不动；
+   * · ⚠ 排在**最后** ⇒ 旧判据仍优先 ⇒ 结构上不可能回归。 */
+  stage = STAGES[15];
+  for (const headerMode of ['legacy', 'shared']) {
+    push({
+      parser: 'old-style-v5',
+      headerMode,
+      variant: `old-style-v5,${headerMode}`
+    });
+  }
 
   return plan;
 }

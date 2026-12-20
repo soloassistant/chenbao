@@ -253,6 +253,38 @@ export function commaBareMarks(token) {
 }
 
 /**
+ * 判据 M（2026-12-20）：**分层给分码**（一个码带多分：`A2` / `A3` / `B4`，下面跟 `C1`/`C2` 备选）。
+ *
+ * ## 现象（2026-12-20 实测 0625 2023+ 的 Paper 4/6）
+ *   官方 ms 对一个**多分小问**写成「答案码 + 部分分备选」：
+ *
+ *     (b) (distance travelled =) 81 m                     A3     ← 答对拿 3 分
+ *     (distance travelled =) ½ × 20 × 15                 C2     ← 方法对给 2 分（拿不到 A3 时的备选）
+ *     (distance travelled =) area under graph OR ½ × b × h C1    ← 方法对给 1 分
+ *
+ *   旧判据把三行**直加**（3+2+1=6 分）⇒ 一个 3 分小问被记成 6 分
+ *   ⇒ Σ 冲高（实测 0625_s23_ms_41：Σ=98 ≠ 封面 80）。
+ *   实测 0625_s23_ms_41 全部 39 个小问的官方分值（以 qp 的 `[N]` 为准，qp Σ=80）：
+ *   凡**带多分码**的小问，官方总分 = 该小问里**非 C 码之和**（`A2 C1 A2 C1` ⇒ 4、`A3 C1 C1` ⇒ 3、
+ *   `M1 A2 C1` ⇒ 3、`A4 C1 C1 C1` ⇒ 4）；**只有 1 分码**的小问仍按直加（`B1 B1` ⇒ 2、`M1 A1` ⇒ 2）。
+ *
+ * ## 口径
+ *   · 小问里**只要有一个 mark ≥ 2 的给分点** ⇒ 只留**非 C 码**（`C*` 是部分分备选，不累加）；
+ *   · 过滤后一个都不剩（例如整个小问只有 C 码）⇒ **保留原样**（不猜，交给对账判负）；
+ *   · 没有多分码的小问**逐字不动**。
+ *
+ * @param {Array<{code?:string, mark?:number}>} points
+ * @returns {Array} 分层后的小问给分点（不改原数组）
+ */
+export function tieredPoints(points) {
+  const list = Array.isArray(points) ? points : [];
+  const hasMulti = list.some((x) => Number(x && x.mark) >= 2);
+  if (!hasMulti) return list;
+  const kept = list.filter((x) => !/^C/.test(String((x && x.code) || '')));
+  return kept.length ? kept : list;
+}
+
+/**
  * 判据 R（2026-12-20）：**被 PDF 词切开的括号片段拼回**（`(b` + `)` ⇒ `(b)`）。
  *
  * 实测 0580_m17_ms_12 的 `(b ) 7 2`：词表是 `(b`@73-83 + `)`@83-86 ⇒ `PART_TOKEN` 认不出
@@ -382,13 +414,15 @@ export function formatPartNo(st) {
  * @param {Array} lines
  * @param {object} layout `detectOldLayout()` 的结果
  * @param {{questionInColumn?:boolean, skipParenCodes?:boolean, questionColumnSlack?:number,
- *          followThroughMarks?:boolean, glueParenTokens?:boolean, splitCommaMarks?:boolean}} [opts]
+ *          followThroughMarks?:boolean, glueParenTokens?:boolean, splitCommaMarks?:boolean,
+ *          tieredCodes?:boolean}} [opts]
  *   `questionInColumn`（判据 S）：小问号片段必须落在题号列内（`splitPartTokensInColumn`）；
  *   `skipParenCodes`（判据 S）：圆括号给分码（备选解法）不单独累加；
  *   `questionColumnSlack`（判据 R）：题号列右缘容差（`+2`：实测 `(i)`@106 vs 列右缘 104.6）；
  *   `followThroughMarks`（判据 R）：认 `1FT` / `1F` 型裸数字分值；
  *   `glueParenTokens`（判据 R）：`(b` + `)` 拼回 `(b)`；
- *   `splitCommaMarks`（判据 P）：Marks 列里的**逗号分隔分值**（`1,` / `1,1`）。
+ *   `splitCommaMarks`（判据 P）：Marks 列里的**逗号分隔分值**（`1,` / `1,1`）；
+ *   `tieredCodes`（判据 M）：**分层给分码**（小问含多分码 ⇒ 只算非 C 码）。
  *   **默认全关 ⇒ 旧判据逐字不动**。
  * @returns {{parts:Array, problems:Array, sum:number, notation:string}}
  *   parts[i] = { no, points:[{code,mark,answer}], totalMark:number|null }
@@ -408,6 +442,7 @@ export function extractOldStyleMarkPoints(lines, layout, opts = {}) {
   const followThroughMarks = !!(opts && opts.followThroughMarks);
   const glueParenTokens = !!(opts && opts.glueParenTokens);
   const splitCommaMarks = !!(opts && opts.splitCommaMarks);
+  const tieredCodes = !!(opts && opts.tieredCodes);
 
   for (let i = start; i < all.length; i += 1) {
     const l = all[i];
@@ -470,6 +505,12 @@ export function extractOldStyleMarkPoints(lines, layout, opts = {}) {
     }
   }
 
+  /* 判据 M（分层给分码，**开关默认关** ⇒ 旧判据逐字不动）：多分码小问只算非 C 码 */
+  if (tieredCodes) {
+    for (const p of parts) p.points = tieredPoints(p.points);
+    sum = parts.reduce((a, p) => a + p.points.reduce((b, x) => b + Number(x.mark || 0), 0), 0);
+  }
+
   for (const p of parts) {
     p.totalMark = p.points.reduce((a, x) => a + x.mark, 0);
     if (!p.points.length) problems.push(`第 ${p.no} 小问：没读到给分点`);
@@ -522,5 +563,6 @@ export default {
   glueParenWords,
   PAREN_CODE,
   commaBareMarks,
+  tieredPoints,
   mergePartTokens
 };
