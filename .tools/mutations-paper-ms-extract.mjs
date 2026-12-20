@@ -1081,4 +1081,74 @@ export default [
     to: '  stage = STAGES[0];',
     cmd: CMD
   },
+  {
+    label: '判据 R：`(b` + `)` 不再拼回（PDF 词切开的括号片段丢掉小问号）⇒ A160/A163 必须红',
+    file: '.tools/lib/ms-old-style.mjs',
+    from: "    if (/^\\([a-z]{1,3}$/i.test(t) && next === ')') {",
+    to: '    if (false) {',
+    cmd: CMD
+  },
+  {
+    label: '判据 R：`1FT` 型给分码不再计分 ⇒ A161/A163 必须红',
+    file: '.tools/lib/ms-old-style.mjs',
+    from: '      else if (followThroughMarks && FOLLOW_BARE.test(t)) hits.push({ code: t, mark: Number(FOLLOW_BARE.exec(t)[1]), raw: t });',
+    to: '      else if (false) hits.push({ code: t, mark: Number(FOLLOW_BARE.exec(t)[1]), raw: t });',
+    cmd: CMD
+  },
+  {
+    label: '判据 R：题号列右缘容差没接进抽取（恒 0）⇒ A162/A163 必须红',
+    file: '.tools/lib/ms-old-style.mjs',
+    from: '  const columnSlack = Number(opts && opts.questionColumnSlack) || 0;',
+    to: '  const columnSlack = 0;',
+    cmd: CMD
+  },
+  {
+    label: '判据 R：候选不传「题号列容差」（slack=0）⇒ A163 必须红',
+    file: '.tools/lib/ms-candidates.mjs',
+    from: '      questionColumnSlack: 2,',
+    to: '      questionColumnSlack: 0,',
+    cmd: CMD
+  },
+  {
+    label: '判据 R：候选不传「followThroughMarks」开关 ⇒ A163 必须红',
+    file: '.tools/lib/ms-candidates.mjs',
+    from: '      followThroughMarks: true,',
+    to: '      followThroughMarks: false,',
+    cmd: CMD
+  },
+  {
+    label: '判据 R：候选不传「glueParenTokens」开关 ⇒ A163 必须红',
+    file: '.tools/lib/ms-candidates.mjs',
+    from: '      glueParenTokens: true',
+    to: '      glueParenTokens: false',
+    cmd: CMD
+  },
+  {
+    label: '判据 R：候选 `old-style-v3` 永远判正（对不上也放行）⇒ A164 必须红',
+    file: '.tools/lib/ms-candidates.mjs',
+    from: "        mode: 'old-style-v3',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: v3Ok,",
+    to: "        mode: 'old-style-v3',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: true,",
+    cmd: CMD
+  },
+  {
+    label: '判据 R：候选 `old-style-v3` 永远判负（对上了也不放行）⇒ A163 必须红',
+    file: '.tools/lib/ms-candidates.mjs',
+    from: "        mode: 'old-style-v3',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: v3Ok,",
+    to: "        mode: 'old-style-v3',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: false,",
+    cmd: CMD
+  },
+  {
+    label: '判据 R：候选不再检查「每个小问都读到给分点」⇒ A166 必须红（空小问也放行）',
+    file: '.tools/lib/ms-candidates.mjs',
+    from: '    const v3Ok = v3Chk.ok && v3NoPoints === 0;',
+    to: '    const v3Ok = v3Chk.ok;',
+    cmd: CMD
+  },
+  {
+    label: '候选计划：判据 R 那一代的**代际标记被降级**（混进 legacy 那一代）⇒ A167/A159 必须红',
+    file: '.tools/lib/ms-header-plan.mjs',
+    from: '  stage = STAGES[11];',
+    to: '  stage = STAGES[0];',
+    cmd: CMD
+  },
 ];

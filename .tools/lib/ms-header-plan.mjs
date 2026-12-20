@@ -36,7 +36,7 @@ export const MARKS_LEFT_GAPS = [6, 12];
  *
  * ⚠ 每一代都必须**整体排在上一代之后** ⇒ 旧判据永远优先 ⇒ 结构上不可能回归。
  */
-export const STAGES = ['legacy', 'shared', 'official-totals', 'level-bands', 'part-titles', 'band-per-question', 'official-total-rows', 'bracket-inline-v2', 'qp-choice', 'qp-choice-major', 'old-style-v2'];
+export const STAGES = ['legacy', 'shared', 'official-totals', 'level-bands', 'part-titles', 'band-per-question', 'official-total-rows', 'bracket-inline-v2', 'qp-choice', 'qp-choice-major', 'old-style-v2', 'old-style-v3'];
 
 /**
  * 候选计划（纯函数）：**顺序即优先级**。
@@ -273,6 +273,22 @@ export function candidatePlan() {
       parser: 'old-style-v2',
       headerMode,
       variant: `old-style-v2,${headerMode}`
+    });
+  }
+
+  /* ── 阶段 12：判据 R（**新增**候选，排在所有旧代之后 ⇒ 零回归）──
+   * ⚠ 2026-12-20 新增：**老版式 · 官方记法 v3** —— 在判据 S 的 v2 之上再放宽三处：
+   *   ① 题号列右缘**容差 +2**（`(i)`@106 vs 右缘 104.6）；
+   *   ② 认 **`1FT` / `1F`** 型裸数字分值（follow through）；
+   *   ③ **`(b` + `)` 拼回 `(b)`**（PDF 词切开的括号片段）。
+   * · 旧判据 `old-style` / `old-style-v2` 的开关默认关 ⇒ 逐字不动；
+   * · ⚠ 排在**最后** ⇒ 旧判据仍优先 ⇒ 结构上不可能回归。 */
+  stage = STAGES[11];
+  for (const headerMode of ['legacy', 'shared']) {
+    push({
+      parser: 'old-style-v3',
+      headerMode,
+      variant: `old-style-v3,${headerMode}`
     });
   }
 

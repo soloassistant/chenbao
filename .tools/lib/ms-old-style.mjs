@@ -218,6 +218,40 @@ export function splitPartTokens(ws) {
 export const PAREN_CODE = /^\(([A-Z]{1,2})(\d)\)$/;
 
 /**
+ * 判据 R（2026-12-20）：**带 `FT` / `F` 后缀的裸数字分值**（`1FT` / `1F`，follow through 1 分）。
+ *
+ * 实测 0580_m17_ms_12 的 `21(b)(ii)`：Marks 列写的是 `1FT` ⇒ 旧 `BARE=/^\d{1,2}$/` 认不出
+ * ⇒ 这 1 分丢掉（Σ 少 1 → Δ+1 族 61 份的主要成因之一）。
+ */
+const FOLLOW_BARE = /^(\d{1,2})(?:FT|F)$/;
+
+/**
+ * 判据 R（2026-12-20）：**被 PDF 词切开的括号片段拼回**（`(b` + `)` ⇒ `(b)`）。
+ *
+ * 实测 0580_m17_ms_12 的 `(b ) 7 2`：词表是 `(b`@73-83 + `)`@83-86 ⇒ `PART_TOKEN` 认不出
+ * ⇒ 该小问号丢掉、分值并进上一个小问（22(a) 变 3 分、22(b) 消失）。
+ * 只把「`(x` 紧跟 `)`」的相邻词拼回，**不改任何其它词**。
+ *
+ * @param {Array<{text:string}>} ws 行的词
+ * @returns {Array} 拼回后的词序列（新数组；不改原数组）
+ */
+export function glueParenWords(ws) {
+  const list = Array.isArray(ws) ? ws : [];
+  const out = [];
+  for (let j = 0; j < list.length; j += 1) {
+    const t = String((list[j] && list[j].text) || '').trim();
+    const next = list[j + 1] ? String((list[j + 1] && list[j + 1].text) || '').trim() : '';
+    if (/^\([a-z]{1,3}$/i.test(t) && next === ')') {
+      out.push({ ...list[j], text: `${t})` });
+      j += 1;
+      continue;
+    }
+    out.push(list[j]);
+  }
+  return out;
+}
+
+/**
  * 小问号：行首**题号列内**的片段（判据 S；`splitPartTokens()` 的**列约束**版，不改旧判据）。
  *
  * ⚠ 旧口径刻意不用 x（答案解析会挤进列头右缘）⇒ 只能做**新增**候选：
@@ -320,9 +354,14 @@ export function formatPartNo(st) {
  *
  * @param {Array} lines
  * @param {object} layout `detectOldLayout()` 的结果
- * @param {{questionInColumn?:boolean, skipParenCodes?:boolean}} [opts]
+ * @param {{questionInColumn?:boolean, skipParenCodes?:boolean, questionColumnSlack?:number,
+ *          followThroughMarks?:boolean, glueParenTokens?:boolean}} [opts]
  *   `questionInColumn`（判据 S）：小问号片段必须落在题号列内（`splitPartTokensInColumn`）；
- *   `skipParenCodes`（判据 S）：圆括号给分码（备选解法）不单独累加。**默认全关 ⇒ 旧判据逐字不动**。
+ *   `skipParenCodes`（判据 S）：圆括号给分码（备选解法）不单独累加；
+ *   `questionColumnSlack`（判据 R）：题号列右缘容差（`+2`：实测 `(i)`@106 vs 列右缘 104.6）；
+ *   `followThroughMarks`（判据 R）：认 `1FT` / `1F` 型裸数字分值；
+ *   `glueParenTokens`（判据 R）：`(b` + `)` 拼回 `(b)`。
+ *   **默认全关 ⇒ 旧判据逐字不动**。
  * @returns {{parts:Array, problems:Array, sum:number, notation:string}}
  *   parts[i] = { no, points:[{code,mark,answer}], totalMark:number|null }
  */
@@ -337,11 +376,15 @@ export function extractOldStyleMarkPoints(lines, layout, opts = {}) {
   const start = layout && layout.hasHeader ? layout.headerIndex + 1 : 0;
   const questionInColumn = !!(opts && opts.questionInColumn);
   const skipParenCodes = !!(opts && opts.skipParenCodes);
+  const columnSlack = Number(opts && opts.questionColumnSlack) || 0;
+  const followThroughMarks = !!(opts && opts.followThroughMarks);
+  const glueParenTokens = !!(opts && opts.glueParenTokens);
 
   for (let i = start; i < all.length; i += 1) {
     const l = all[i];
-    const ws = wordsOf(l);
-    if (!ws.length) continue;
+    const rawWs = wordsOf(l);
+    if (!rawWs.length) continue;
+    const ws = glueParenTokens ? glueParenWords(rawWs) : rawWs;
     const text = String(l.text || ws.map((w) => w.text).join(' ')).trim();
     if (!text) continue;
     if (/^©/.test(text) || /PUBLISHED/i.test(text)) continue;
@@ -357,11 +400,16 @@ export function extractOldStyleMarkPoints(lines, layout, opts = {}) {
       if (CODE.test(t)) hits.push({ code: `${CODE.exec(t)[1]}${CODE.exec(t)[2]}`, mark: Number(CODE.exec(t)[2]), raw: t });
       else if (BRACKET.test(t)) hits.push({ code: t, mark: Number(BRACKET.exec(t)[1]), raw: t });
       else if (BARE.test(t)) hits.push({ code: t, mark: Number(t), raw: t });
+      else if (followThroughMarks && FOLLOW_BARE.test(t)) hits.push({ code: t, mark: Number(FOLLOW_BARE.exec(t)[1]), raw: t });
     }
 
-    /* 小问号：行首片段（判据 S 起可选**题号列**约束） */
+    /* 小问号：行首片段（判据 S 起可选**题号列**约束；判据 R 起可加右缘容差） */
+    const columnRight =
+      layout.questionRight === null || layout.questionRight === undefined
+        ? layout.questionRight
+        : layout.questionRight + columnSlack;
     const { tokens, rest } = questionInColumn
-      ? splitPartTokensInColumn(ws, layout.questionRight)
+      ? splitPartTokensInColumn(ws, columnRight)
       : splitPartTokens(ws);
     const merged = mergePartTokens(current, tokens);
     const answerText = (rest.length ? rest.map((w) => String(w.text || '')).join(' ') : text).trim();
@@ -439,6 +487,7 @@ export default {
   modalCodeX,
   splitPartTokens,
   splitPartTokensInColumn,
+  glueParenWords,
   PAREN_CODE,
   mergePartTokens
 };

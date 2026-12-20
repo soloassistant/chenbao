@@ -223,6 +223,54 @@ export function buildCandidate(step, lines, declared, opts = {}) {
     };
   }
 
+  /* ── 版式 D3：**老版式 · 官方记法 v3**（判据 R，2026-12-20）──
+   *   在 v2（判据 S：题号列约束 + 圆括号给分码不计分）之上再做三处放宽（实测 0580 Δ+1 族 61 份）：
+   *   ① **题号列右缘容差 +2**：`(i)`@x1=106 vs 列右缘 104.6 ⇒ `(b)(i)` 的 `(i)` 被丢掉、子问号并进上一个；
+   *   ② **`1FT` / `1F` 型给分码**：follow-through 的裸数字分值 ⇒ 旧 `BARE` 认不出 ⇒ 少 1 分；
+   *   ③ **`(b` + `)` 拼回 `(b)`**：PDF 词切开的括号片段 ⇒ 小问号丢掉、分值并进上一个小问。
+   *   对账口径不变：Σ == 封面总分 **且** 每个小问都读到给分点。 */
+  if (step.parser === 'old-style-v3') {
+    const v3Layout = detectOldLayout(lines, { headerMode: step.headerMode });
+    if (v3Layout.kind === 'unknown' || v3Layout.hasGuidance) return { candidate: null, problems: [] };
+    const v3Ex = extractOldStyleMarkPoints(lines, v3Layout, {
+      questionInColumn: true,
+      skipParenCodes: true,
+      questionColumnSlack: 2,
+      followThroughMarks: true,
+      glueParenTokens: true
+    });
+    if (!v3Ex.parts.length) return { candidate: null, problems: [] };
+    const v3Chk = checkOldPaperTotal(v3Ex, declared);
+    const v3NoPoints = v3Ex.parts.filter((p) => !p.points.length).length;
+    const v3Ok = v3Chk.ok && v3NoPoints === 0;
+    const v3Problems = v3Ex.problems.slice(0, 10);
+    return {
+      candidate: {
+        mode: 'old-style-v3',
+        ...(step.variant ? { variant: step.variant } : {}),
+        ok: v3Ok,
+        reason: v3Ok ? '' : v3Chk.ok ? 'part-without-marks' : 'paper-total-mismatch',
+        detail: v3Ok
+          ? ''
+          : `${v3Chk.problems.join('；')}${v3NoPoints ? `；${v3NoPoints} 个小问没读到给分点` : ''}`,
+        declared,
+        sum: v3Chk.sum,
+        parts: v3Ex.parts.length,
+        matchedParts: v3Ex.parts.length - v3NoPoints,
+        notation: v3Ex.notation,
+        layoutKind: v3Layout.kind,
+        partTotals: v3Ex.parts.map((p) => ({
+          no: p.no,
+          totalMark: p.totalMark,
+          points: p.points.length
+        })),
+        detailParts: toPointsDetail(v3Ex.parts),
+        problems: v3Problems
+      },
+      problems: v3Problems
+    };
+  }
+
   /* ── 版式 E：**行内方括号分值**（2015 年前后的 CAIE 旧卷）──
    * 形态（实测 0610_s15_ms_22、9702_s16_ms_22）：
    *   表头 `Question Answers Marks Guidance for examiners`；分值不在单列里，而是写在行尾的 `[1]`；
