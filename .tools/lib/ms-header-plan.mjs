@@ -36,7 +36,7 @@ export const MARKS_LEFT_GAPS = [6, 12];
  *
  * ⚠ 每一代都必须**整体排在上一代之后** ⇒ 旧判据永远优先 ⇒ 结构上不可能回归。
  */
-export const STAGES = ['legacy', 'shared', 'official-totals', 'level-bands', 'part-titles', 'band-per-question', 'official-total-rows', 'bracket-inline-v2', 'qp-choice', 'qp-choice-major'];
+export const STAGES = ['legacy', 'shared', 'official-totals', 'level-bands', 'part-titles', 'band-per-question', 'official-total-rows', 'bracket-inline-v2', 'qp-choice', 'qp-choice-major', 'old-style-v2'];
 
 /**
  * 候选计划（纯函数）：**顺序即优先级**。
@@ -255,6 +255,24 @@ export function candidatePlan() {
       parser: 'qp-choice-major',
       headerMode,
       variant: `qp-choice-major,${headerMode}`
+    });
+  }
+
+  /* ── 阶段 11：判据 S（**新增**候选，排在所有旧代之后 ⇒ 零回归）──
+   * ⚠ 2026-12-20 新增：**老版式 · 官方记法 v2** ——
+   *   ① 题号片段必须落在**题号列** ⇒ 答案续行行首的裸数字（`90 − 40`、`32 / 2n = 1`、
+   *      `1 / R = 1 / R`）不再被当成新题号（造出假小问）；
+   *   ② **圆括号给分码**（`(C1)` / `(A1)` / `(B1)` / `(M1)`）是**备选解法**（`OR` / `Method 2`）
+   *      的给分码 ⇒ 不单独累加（两套解法直加 ⇒ Σ 虚高：实测 9702_m24_ms_42 Σ=102 vs 封面 100）；
+   *   ③ 对账口径不变：Σ == 封面总分 且 每个小问都读到给分点。
+   * · 旧判据 `old-style` 的开关默认关 ⇒ 旧判据逐字不动；
+   * · ⚠ 排在**最后** ⇒ 旧判据仍优先 ⇒ 结构上不可能回归。 */
+  stage = STAGES[10];
+  for (const headerMode of ['legacy', 'shared']) {
+    push({
+      parser: 'old-style-v2',
+      headerMode,
+      variant: `old-style-v2,${headerMode}`
     });
   }
 

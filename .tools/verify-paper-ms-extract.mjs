@@ -80,6 +80,8 @@ const {
   declaredTotalOf: declaredTotalOfOldStyle,
   mergePartTokens,
   splitPartTokens,
+  splitPartTokensInColumn,
+  PAREN_CODE,
   LEGACY_HEADER_SPEC: LEGACY_OLD_SPEC
 } = await import(pathToFileURL(path.join(ROOT, '.tools', 'lib', 'ms-old-style.mjs')).href);
 /* 2026-12-18：行内方括号分值版式（2015 旧卷 `… ; [1]`） */
@@ -3560,17 +3562,18 @@ function qpMajorMsFixture() {
 }
 
 {
-  /* A150：判据 T 那一代整体排在**最后**（第十代），且排在判据 U 之后。 */
+  /* A150：判据 T 那一代在判据 U 之后、且在判据 S 之前（**代际相对顺序**）。
+   * ⚠ 2026-12-20（判据 S）：又新增了更靠后的一代（old-style-v2）
+   *   ⇒ 「判据 T 必须是最后一代」这条**不再成立** ⇒ 改成盯**相对顺序**不变量。 */
   const plan = candidatePlan();
   const tRange = stageRange(plan, 'qp-choice-major');
   const uRange = stageRange(plan, 'qp-choice');
+  const sRange = stageRange(plan, 'old-style-v2');
   const order = stageOrderOk(plan, STAGES);
-  const allLast = plan.filter((s) => s.stage === STAGES[STAGES.length - 1]);
   check(
-    'A150 判据 T：判据 T 那一代整体排在最后（第十代），且排在判据 U 之后',
-    order.ok && tRange.count > 0 && tRange.last === plan.length - 1 &&
-      uRange.last < tRange.first && allLast.length === tRange.count,
-    JSON.stringify({ tRange, uRange, total: plan.length, orderOk: order.ok })
+    'A150 判据 T：判据 T 那一代排在判据 U 之后、判据 S 之前（代际相对顺序）',
+    order.ok && tRange.count > 0 && uRange.last < tRange.first && tRange.last < sRange.first && sRange.count > 0,
+    JSON.stringify({ tRange, uRange, sRange, total: plan.length, orderOk: order.ok })
   );
 }
 
@@ -3586,6 +3589,182 @@ function qpMajorMsFixture() {
     'A151 判据 T：Σ(必答 + 选答组之一) ≠ 封面时，qp-choice-major 候选判负（ok=false）',
     !!cand && cand.ok === false && cand.sum === 100 && cand.parts === 9,
     JSON.stringify({ ok: cand && cand.ok, sum: cand && cand.sum, parts: cand && cand.parts, problems: cand && cand.problems })
+  );
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+ * A152–A159：判据 S（2026-12-20 新增）—— 老版式 · 官方记法 v2
+ *   ① 题号片段必须落在**题号列**（答案续行行首的裸数字不再被当成新题号）；
+ *   ② **圆括号给分码**（`(C1)` / `(A1)` / `(B1)` / `(M1)`）是**备选解法**（`OR` / `Method 2`）
+ *      的给分码 ⇒ 不单独累加（两套解法直加 ⇒ Σ 虚高）；
+ *   ③ 对账口径不变：Σ == 封面总分 **且** 每个小问都读到给分点。
+ * ⚠ 旧判据 `old-style` 一个字都没改（开关默认关）⇒ 这是**新增候选**，排在候选计划最后。
+ * ══════════════════════════════════════════════════════════════════════ */
+
+/**
+ * 判据 S 的 ms 夹具：老版式三列表（`Question | Answer | Marks`）。
+ *   · 题号列右缘 = Question.x1 + 2 = **120**；Marks 列 = [684, 728]；
+ *   · `1(a)` 的 `C1`（1 分）+ 备选路线 `or (C1)`（**圆括号码 ⇒ 不计分**）；
+ *   · `1(b)` 的 `A1`（1 分）+ 答案续行（行首 `90` 在**答案列** x=125 ⇒ 不是题号）；
+ *   · `2` 的 `B1`（1 分）⇒ Σ(非括号给分码) = **3** == 封面 3。
+ *   ⚠ 旧判据（不开开关）在这份夹具上是 **4**（括号码被累加、`90` 还被当小问）⇒ 必须判负。
+ */
+function oldStyleV2Fixture() {
+  return [
+    line({ text: 'Question Answer Marks', words: [
+      { text: 'Question', x0: 70, x1: 118 },
+      { text: 'Answer', x0: 380, x1: 420 },
+      { text: 'Marks', x0: 690, x1: 716 }
+    ] }),
+    line({ text: '1(a) value C1', words: [
+      { text: '1(a)', x0: 70, x1: 100 },
+      { text: 'value', x0: 380, x1: 430 },
+      { text: 'C1', x0: 695, x1: 715 }
+    ] }),
+    line({ text: 'or (C1)', words: [
+      { text: 'or', x0: 380, x1: 396 },
+      { text: '(C1)', x0: 695, x1: 720 }
+    ] }),
+    line({ text: '1(b) value A1', words: [
+      { text: '1(b)', x0: 70, x1: 100 },
+      { text: 'value', x0: 380, x1: 430 },
+      { text: 'A1', x0: 695, x1: 715 }
+    ] }),
+    line({ text: '90 − 40', words: [
+      { text: '90', x0: 125, x1: 140 },
+      { text: '−', x0: 145, x1: 152 },
+      { text: '40', x0: 155, x1: 172 }
+    ] }),
+    line({ text: '2 value B1', words: [
+      { text: '2', x0: 70, x1: 78 },
+      { text: 'value', x0: 380, x1: 430 },
+      { text: 'B1', x0: 695, x1: 715 }
+    ] })
+  ];
+}
+
+{
+  /* A152：列约束的切词：列外 90（x1=140 > 120）不认；列内 1 认；旧 splitPartTokens 仍认 90（不改旧判据）。 */
+  const outside = [{ text: '90', x0: 125, x1: 140 }];
+  const inside = [{ text: '1', x0: 70, x1: 76 }];
+  const a = splitPartTokensInColumn(outside, 120);
+  const b = splitPartTokensInColumn(inside, 120);
+  const legacy = splitPartTokens(outside);
+  check(
+    'A152 判据 S：题号片段必须在**题号列**内（列外裸数字不认；旧 splitPartTokens 仍认 ⇒ 旧判据不动）',
+    a.tokens.length === 0 && b.tokens.length === 1 && b.tokens[0] === '1' &&
+      legacy.tokens.length === 1 && legacy.tokens[0] === '90',
+    JSON.stringify({ out: a.tokens, in: b.tokens, legacy: legacy.tokens })
+  );
+}
+
+{
+  /* A153：圆括号给分码识别（(C1)/(A1)/(B1)/(M1) 是备选解法；无括号的 C1 不是）。 */
+  check(
+    'A153 判据 S：圆括号给分码识别（(C1)/(A1)/(B1)/(M1) 是备选解法；C1 不是）',
+    PAREN_CODE.test('(C1)') && PAREN_CODE.test('(A1)') && PAREN_CODE.test('(B1)') && PAREN_CODE.test('(M1)') &&
+      !PAREN_CODE.test('C1') && !PAREN_CODE.test('(C10)') && !PAREN_CODE.test('C1)'),
+    JSON.stringify({
+      c1: PAREN_CODE.test('(C1)'), a1: PAREN_CODE.test('(A1)'), b1: PAREN_CODE.test('(B1)'), m1: PAREN_CODE.test('(M1)'),
+      bare: PAREN_CODE.test('C1'), two: PAREN_CODE.test('(C10)'), half: PAREN_CODE.test('C1)')
+    })
+  );
+}
+
+{
+  /* A154：开关全关 ⇒ 旧判据逐字不动（Σ=4：括号码被累加、90 成假小问）；开开关 ⇒ Σ=3（括号不计、列外 90 不成小问）。 */
+  const ls = oldStyleV2Fixture();
+  const layout = detectOldLayout(ls);
+  const oldEx = extractOldStyleMarkPoints(ls, layout);
+  const v2Ex = extractOldStyleMarkPoints(ls, layout, { questionInColumn: true, skipParenCodes: true });
+  check(
+    'A154 判据 S：开关全关 ⇒ 旧判据逐字不动（Σ=4、4 小问）；开开关 ⇒ Σ=3、3 小问（括号不计、列外 90 不成小问）',
+    oldEx.sum === 4 && oldEx.parts.length === 4 &&
+      v2Ex.sum === 3 && v2Ex.parts.length === 3 &&
+      v2Ex.parts.map((p) => p.no).join(',') === '1(a),1(b),2',
+    JSON.stringify({
+      old: { sum: oldEx.sum, parts: oldEx.parts.map((p) => p.no) },
+      v2: { sum: v2Ex.sum, parts: v2Ex.parts.map((p) => p.no) }
+    })
+  );
+}
+
+{
+  /* A155：候选 `old-style-v2` 在夹具（封面 3）上确实判正（sum=3、3 单元、逐点 1/1/1）。 */
+  const cand = buildCandidate(
+    { parser: 'old-style-v2', headerMode: 'legacy', variant: 'old-style-v2,legacy' },
+    oldStyleV2Fixture(),
+    3
+  ).candidate;
+  const totals = cand && Array.isArray(cand.detailParts) ? cand.detailParts.map((p) => `${p.no}:${p.totalMark}`).join(',') : '';
+  check(
+    'A155 判据 S：old-style-v2 候选在夹具上判正（Σ=3、3 单元 1(a)=1 / 1(b)=1 / 2=1）',
+    !!cand && cand.ok === true && cand.mode === 'old-style-v2' && cand.sum === 3 && cand.parts === 3 &&
+      cand.matchedParts === 3 && totals === '1(a):1,1(b):1,2:1',
+    JSON.stringify({ ok: cand && cand.ok, sum: cand && cand.sum, parts: cand && cand.parts, totals, problems: cand && cand.problems })
+  );
+}
+
+{
+  /* A156：同夹具、封面改 4（Σ=3 ≠ 4）⇒ 候选必须判负（不是「永远判正」）。 */
+  const cand = buildCandidate(
+    { parser: 'old-style-v2', headerMode: 'legacy', variant: 'old-style-v2,legacy' },
+    oldStyleV2Fixture(),
+    4
+  ).candidate;
+  check(
+    'A156 判据 S：Σ ≠ 封面（封面 4、Σ=3）⇒ old-style-v2 候选判负（ok=false）',
+    !!cand && cand.ok === false && cand.sum === 3 && String(cand.detail || '').includes('≠ 封面总分'),
+    JSON.stringify({ ok: cand && cand.ok, sum: cand && cand.sum, detail: cand && cand.detail, problems: cand && cand.problems })
+  );
+}
+
+{
+  /* A157：Σ 对得上但有一个小问没读到给分点（题号列里多一行 `3`）⇒ 候选必须判负（part-without-marks 检查还在）。 */
+  const ls = oldStyleV2Fixture();
+  ls.push(line({ text: '3 value', words: [
+    { text: '3', x0: 70, x1: 78 },
+    { text: 'value', x0: 380, x1: 430 }
+  ] }));
+  const cand = buildCandidate(
+    { parser: 'old-style-v2', headerMode: 'legacy', variant: 'old-style-v2,legacy' },
+    ls,
+    3
+  ).candidate;
+  check(
+    'A157 判据 S：Σ 对得上但有小问没读到给分点 ⇒ old-style-v2 候选判负（part-without-marks）',
+    !!cand && cand.ok === false && cand.sum === 3 && cand.parts === 4 && cand.matchedParts === 3 &&
+      cand.reason === 'part-without-marks',
+    JSON.stringify({ ok: cand && cand.ok, sum: cand && cand.sum, parts: cand && cand.parts, reason: cand && cand.reason, problems: cand && cand.problems })
+  );
+}
+
+{
+  /* A158：同一夹具上**旧候选 old-style 判负**（Σ=4 ≠ 3）⇒ 判据 S 是**新增**候选，不是替换旧判据。 */
+  const cand = buildCandidate(
+    { parser: 'old-style', headerMode: 'legacy', variant: '' },
+    oldStyleV2Fixture(),
+    3
+  ).candidate;
+  check(
+    'A158 判据 S：同一夹具上旧候选 old-style 判负（Σ=4 ≠ 3）⇒ 判据 S 是新增候选、不是替换',
+    !!cand && cand.ok === false && cand.sum === 4,
+    JSON.stringify({ ok: cand && cand.ok, sum: cand && cand.sum, problems: cand && cand.problems })
+  );
+}
+
+{
+  /* A159：判据 S 那一代整体排在 qp-choice-major 之后，且是当前**最后一代**（代际顺序不变量）。 */
+  const plan = candidatePlan();
+  const sRange = stageRange(plan, 'old-style-v2');
+  const tRange = stageRange(plan, 'qp-choice-major');
+  const order = stageOrderOk(plan, STAGES);
+  const allLast = plan.filter((s) => s.stage === STAGES[STAGES.length - 1]);
+  check(
+    'A159 判据 S：判据 S 那一代整体排在 qp-choice-major 之后，且是当前最后一代',
+    order.ok && sRange.count > 0 && tRange.last < sRange.first && sRange.last === plan.length - 1 &&
+      allLast.length === sRange.count && STAGES[STAGES.length - 1] === 'old-style-v2',
+    JSON.stringify({ sRange, tRange, total: plan.length, orderOk: order.ok })
   );
 }
 

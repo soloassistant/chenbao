@@ -209,6 +209,51 @@ export function splitPartTokens(ws) {
 }
 
 /**
+ * 判据 S（2026-12-20）：**圆括号给分码** = 备选解法（`OR` / `Method 2`）的给分码。
+ *
+ * 实测 9702_m24_ms_42 的 8(b)(iv)：主路线 `C1` + `either C1` + `A1`，
+ * 备选路线 `or (C1)` + `… (A1)` ⇒ 两套**都累加** ⇒ Σ=102 ≠ 封面 100（Δ+2）。
+ * ⇒ 带圆括号的给分码（`(C1)` / `(A1)` / `(B1)` / `(M1)`）**不单独累加**（它标的是备选路线）。
+ */
+export const PAREN_CODE = /^\(([A-Z]{1,2})(\d)\)$/;
+
+/**
+ * 小问号：行首**题号列内**的片段（判据 S；`splitPartTokens()` 的**列约束**版，不改旧判据）。
+ *
+ * ⚠ 旧口径刻意不用 x（答案解析会挤进列头右缘）⇒ 只能做**新增**候选：
+ *   片段右缘 `w.x1 <= questionRight` 才认 ⇒ 答案续行行首的裸数字
+ *   （实测 `90 − 40`、`32 / 2n = 1`、`1 / R = 1 / R`）不再被当成新题号。
+ * ⚠ `questionRight` 为 null（无列头版式）⇒ 不做列约束（与旧口径一致）。
+ *
+ * @param {Array<{text:string,x1?:number}>} ws 行的词
+ * @param {number|null|undefined} questionRight 题号列右缘
+ * @returns {{tokens:string[], rest:Array}}
+ */
+export function splitPartTokensInColumn(ws, questionRight) {
+  const list = Array.isArray(ws) ? ws : [];
+  const limit = Number(questionRight);
+  const hasColumn = questionRight !== null && questionRight !== undefined && Number.isFinite(limit);
+  const inColumn = (w) => !hasColumn || Number(w && w.x1) <= limit;
+  const tokens = [];
+  let k = 0;
+  while (k < list.length) {
+    const t = String((list[k] && list[k].text) || '').trim();
+    if (!PART_TOKEN.test(t) || !inColumn(list[k])) break;
+    tokens.push(t);
+    k += 1;
+  }
+  if (k === 0 && list.length && inColumn(list[0])) {
+    const glued = GLUED_PART.exec(String((list[0] && list[0].text) || '').trim());
+    if (glued) {
+      tokens.push(glued[1]);
+      for (const g of glued[2].matchAll(/\(([a-z]{1,3})\)/gi)) tokens.push(`(${g[1].toLowerCase()})`);
+      k = 1;
+    }
+  }
+  return { tokens, rest: list.slice(k) };
+}
+
+/**
  * 把小问号片段拼成完整小问号（跨行延续）。
  *
  * 结构是 **题号 + 字母段? + 罗马段?**（实测 9702/22 m16：`1 (a)` ⇒ `1(a)`；
@@ -275,10 +320,13 @@ export function formatPartNo(st) {
  *
  * @param {Array} lines
  * @param {object} layout `detectOldLayout()` 的结果
+ * @param {{questionInColumn?:boolean, skipParenCodes?:boolean}} [opts]
+ *   `questionInColumn`（判据 S）：小问号片段必须落在题号列内（`splitPartTokensInColumn`）；
+ *   `skipParenCodes`（判据 S）：圆括号给分码（备选解法）不单独累加。**默认全关 ⇒ 旧判据逐字不动**。
  * @returns {{parts:Array, problems:Array, sum:number, notation:string}}
  *   parts[i] = { no, points:[{code,mark,answer}], totalMark:number|null }
  */
-export function extractOldStyleMarkPoints(lines, layout) {
+export function extractOldStyleMarkPoints(lines, layout, opts = {}) {
   const all = (Array.isArray(lines) ? lines : []).filter(Boolean);
   const problems = [];
   const parts = [];
@@ -287,6 +335,8 @@ export function extractOldStyleMarkPoints(lines, layout) {
   let sum = 0;
   let notation = 'none';
   const start = layout && layout.hasHeader ? layout.headerIndex + 1 : 0;
+  const questionInColumn = !!(opts && opts.questionInColumn);
+  const skipParenCodes = !!(opts && opts.skipParenCodes);
 
   for (let i = start; i < all.length; i += 1) {
     const l = all[i];
@@ -303,13 +353,16 @@ export function extractOldStyleMarkPoints(lines, layout) {
     const hits = [];
     for (const w of mw) {
       const t = String(w.text || '').trim();
+      if (skipParenCodes && PAREN_CODE.test(t)) continue;
       if (CODE.test(t)) hits.push({ code: `${CODE.exec(t)[1]}${CODE.exec(t)[2]}`, mark: Number(CODE.exec(t)[2]), raw: t });
       else if (BRACKET.test(t)) hits.push({ code: t, mark: Number(BRACKET.exec(t)[1]), raw: t });
       else if (BARE.test(t)) hits.push({ code: t, mark: Number(t), raw: t });
     }
 
-    /* 小问号：行首片段 */
-    const { tokens, rest } = splitPartTokens(ws);
+    /* 小问号：行首片段（判据 S 起可选**题号列**约束） */
+    const { tokens, rest } = questionInColumn
+      ? splitPartTokensInColumn(ws, layout.questionRight)
+      : splitPartTokens(ws);
     const merged = mergePartTokens(current, tokens);
     const answerText = (rest.length ? rest.map((w) => String(w.text || '')).join(' ') : text).trim();
 
@@ -385,5 +438,7 @@ export default {
   declaredTotalOf,
   modalCodeX,
   splitPartTokens,
+  splitPartTokensInColumn,
+  PAREN_CODE,
   mergePartTokens
 };

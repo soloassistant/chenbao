@@ -1011,4 +1011,74 @@ export default [
     to: '  stage = STAGES[0];',
     cmd: CMD
   },
+  {
+    label: '判据 S：题号列 x 约束失效（答案续行的裸数字又被当成新题号）⇒ A152/A154 必须红',
+    file: '.tools/lib/ms-old-style.mjs',
+    from: '  const inColumn = (w) => !hasColumn || Number(w && w.x1) <= limit;',
+    to: '  const inColumn = (w) => true;',
+    cmd: CMD
+  },
+  {
+    label: '判据 S：圆括号码放宽成任意位数（`(C10)` 也被当备选路线给分码）⇒ A153 必须红',
+    file: '.tools/lib/ms-old-style.mjs',
+    from: 'export const PAREN_CODE = /^\\(([A-Z]{1,2})(\\d)\\)$/;',
+    to: 'export const PAREN_CODE = /^\\(([A-Z]{1,2})(\\d+)\\)$/;',
+    cmd: CMD
+  },
+  {
+    label: '判据 S：圆括号给分码不再跳过（备选解法的给分码又被累加）⇒ A154/A155 必须红',
+    file: '.tools/lib/ms-old-style.mjs',
+    from: '      if (skipParenCodes && PAREN_CODE.test(t)) continue;',
+    to: '      if (false) continue;',
+    cmd: CMD
+  },
+  {
+    label: '判据 S：`skipParenCodes` 开关没接进抽取（恒关）⇒ A154 必须红',
+    file: '.tools/lib/ms-old-style.mjs',
+    from: '  const skipParenCodes = !!(opts && opts.skipParenCodes);',
+    to: '  const skipParenCodes = false;',
+    cmd: CMD
+  },
+  {
+    label: '判据 S：`questionInColumn` 开关没接进抽取（恒关）⇒ A154 必须红',
+    file: '.tools/lib/ms-old-style.mjs',
+    from: '  const questionInColumn = !!(opts && opts.questionInColumn);',
+    to: '  const questionInColumn = false;',
+    cmd: CMD
+  },
+  {
+    label: '判据 S：候选 `old-style-v2` 永远判正（对不上也放行）⇒ A156 必须红',
+    file: '.tools/lib/ms-candidates.mjs',
+    from: "        mode: 'old-style-v2',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: v2Ok,",
+    to: "        mode: 'old-style-v2',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: true,",
+    cmd: CMD
+  },
+  {
+    label: '判据 S：候选 `old-style-v2` 永远判负（对上了也不放行）⇒ A155 必须红',
+    file: '.tools/lib/ms-candidates.mjs',
+    from: "        mode: 'old-style-v2',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: v2Ok,",
+    to: "        mode: 'old-style-v2',\n        ...(step.variant ? { variant: step.variant } : {}),\n        ok: false,",
+    cmd: CMD
+  },
+  {
+    label: '判据 S：候选不传「题号列约束」开关（只用圆括号规则）⇒ A155 必须红',
+    file: '.tools/lib/ms-candidates.mjs',
+    from: 'extractOldStyleMarkPoints(lines, v2Layout, { questionInColumn: true, skipParenCodes: true })',
+    to: 'extractOldStyleMarkPoints(lines, v2Layout, { questionInColumn: false, skipParenCodes: true })',
+    cmd: CMD
+  },
+  {
+    label: '判据 S：候选不再检查「每个小问都读到给分点」⇒ A157 必须红（空小问也放行）',
+    file: '.tools/lib/ms-candidates.mjs',
+    from: '    const v2Ok = v2Chk.ok && v2NoPoints === 0;',
+    to: '    const v2Ok = v2Chk.ok;',
+    cmd: CMD
+  },
+  {
+    label: '候选计划：判据 S 那一代的**代际标记被降级**（混进 legacy 那一代）⇒ A159 必须红',
+    file: '.tools/lib/ms-header-plan.mjs',
+    from: '  stage = STAGES[10];',
+    to: '  stage = STAGES[0];',
+    cmd: CMD
+  },
 ];
