@@ -87,10 +87,8 @@ for (const rec of products.papers || []) {
   }
   const ms = msByKey.get(rec.key);
   const detail = Array.isArray(rec.pointsDetail) ? rec.pointsDetail : [];
-  const pointsDetail = detail.map((d) => ({
-    no: String(d.no),
-    totalMark: Number(d.totalMark) || 0,
-    points: (d.points || []).map((x) => {
+  const pointsDetail = detail.map((d) => {
+    const pts = (d.points || []).map((x) => {
       const code = String(x.code || '');
       /* 没有官方编号的给分点（「每行一个分值」型，实测 46642 个）⇒ 不写 `code` 字段
        * （空串也占 `"code":""` 10 字节 ⇒ 全量 466 KB）；客户端读 `p.code || ''` 同口径。 */
@@ -99,8 +97,18 @@ for (const rec of products.papers || []) {
         mark: Number(x.mark) || 0,
         text: clip(x.text)
       };
-    })
-  }));
+    });
+    const tm = Number(d.totalMark) || 0;
+    const sum = pts.reduce((a, x) => a + x.mark, 0);
+    /* ⚠ 有给分点明细的单元：`totalMark` **省略**（== Σ各给分点分值，实测 66159/66159 相等）
+     *   ⇒ 客户端 `bulkPartTotals()` 缺省时从 `points` 求和（省 ~0.9 MB bundle 体积）。
+     *   ⚠ 只有 Σ == totalMark 时才省（不等就照写，不许改口径）。 */
+    return {
+      no: String(d.no),
+      ...(pts.length && sum === tm ? {} : { totalMark: tm }),
+      points: pts
+    };
+  });
   const partTotals = (rec.partTotals || []).map((t) => ({
     no: String(t.no),
     totalMark: Number(t.totalMark) || 0

@@ -61,7 +61,12 @@ interface WirePoint {
 
 interface WirePart {
   no: string;
-  totalMark: number;
+  /**
+   * 该小问的官方总分。
+   * ⚠ 有给分点明细（`points.length > 0`）时接线产物会**省略**它（== Σ各给分点分值；
+   *   瘦身 ~0.9 MB bundle）⇒ 缺省时由 `bulkPartTotals()` 从 `points` 求和。
+   */
+  totalMark?: number;
   points: WirePoint[];
 }
 
@@ -129,12 +134,19 @@ const SEASON_MONTHS: Record<string, string> = {
  * ⚠ 接线产物在**有给分点明细**时不再重复写 `partTotals`
  *   （它与 `pointsDetail` 的 no/totalMark 完全一致，实测 0 冲突；省 ~1.8 MB bundle 体积）
  *   ⇒ 缺省时从 `pointsDetail` 取。
+ * ⚠ 有给分点明细的单元**省略** `totalMark`（它就是各给分点分值之和，实测全部相等）
+ *   ⇒ 缺省时从 `points` 求和（省 ~0.9 MB bundle 体积）。
  */
 export function bulkPartTotals(record: WireRecord | null | undefined): { no: string; totalMark: number }[] {
   if (!record) return [];
   if (Array.isArray(record.partTotals) && record.partTotals.length) return record.partTotals;
   const detail = Array.isArray(record.pointsDetail) ? record.pointsDetail : [];
-  return detail.map((p) => ({ no: String(p.no), totalMark: Number(p.totalMark) || 0 }));
+  return detail.map((p) => ({
+    no: String(p.no),
+    totalMark: Number.isFinite(Number(p.totalMark))
+      ? Number(p.totalMark)
+      : (p.points || []).reduce((a, x) => a + (Number(x.mark) || 0), 0)
+  }));
 }
 
 export function bulkPaperUsable(record: WireRecord | null | undefined): boolean {

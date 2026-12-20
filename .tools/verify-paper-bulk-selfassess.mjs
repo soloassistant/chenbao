@@ -409,6 +409,36 @@ for (const p of withDetail) {
 }
 ok('G12 每个给分点都有官方分值（分值为 0 的点不许出现在清单里）', zeroPoint === 0, `${zeroPoint} 个零分给分点`);
 
+/* ── G13–G14：接线产物瘦身 —— 有给分点的单元**省略 `totalMark`**（== Σ各给分点分值）── */
+{
+  /* 构造输入：详情里没写 totalMark ⇒ 必须从 points 求和（不是 0、不是猜）。 */
+  const noTm = {
+    key: 'k',
+    declaredTotal: 3,
+    pointsDetail: [{ no: '1(a)', points: [{ code: 'M1', mark: 2, text: '' }, { code: 'A1', mark: 1, text: '' }] }]
+  };
+  const totals = bulk.bulkPartTotals(noTm);
+  ok(
+    'G13 有给分点明细时省略 totalMark ⇒ 客户端从给分点求和（3 分 → 可进链路）',
+    totals.length === 1 && totals[0].totalMark === 3 && bulk.bulkPaperUsable(noTm) === true,
+    JSON.stringify(totals)
+  );
+}
+{
+  /* 真实产物：有给分点的单元必须都省略了 totalMark（就是各给分点之和 ⇒ 省 ~0.9 MB bundle）。 */
+  let stillWrites = 0;
+  for (const rec of realWire) {
+    for (const d of rec.pointsDetail || []) {
+      if ((d.points || []).length > 0 && d.totalMark !== undefined) stillWrites += 1;
+    }
+  }
+  ok(
+    'G14 接线产物：有给分点的单元省略 totalMark（不重复写「各给分点之和」）',
+    stillWrites === 0,
+    `${stillWrites} 个单元仍重复写 totalMark`
+  );
+}
+
 /* ── H. 入口链路 ───────────────────────────────────────────────── */
 section('H. 入口链路：索引里的 qp 直链 ⇒ 能出「看题 + 自评」入口');
 const papersDoc = readJson(path.join(ROOT, 'src/data/papers.json'));

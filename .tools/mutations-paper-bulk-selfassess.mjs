@@ -110,5 +110,12 @@ export default [
     from: "    .filter((p) => p && Number(p.mark) > 0)\n    .map((p) => ({ code: String(p.code || '').trim(),",
     to: "    .filter((p) => p && String(p.code || '').trim())\n    .map((p) => ({ code: String(p.code || '').trim(),",
     cmd: 'node .tools/verify-paper-bulk-selfassess.mjs'
+  },
+  {
+    label: '瘦身：totalMark 缺省时不再从给分点求和（写成 0 ⇒ 整卷对账崩）',
+    file: 'src/services/paperBulkSelfAssess.ts',
+    from: '      : (p.points || []).reduce((a, x) => a + (Number(x.mark) || 0), 0)',
+    to: '      : 0',
+    cmd: 'node .tools/verify-paper-bulk-selfassess.mjs'
   }
 ];
