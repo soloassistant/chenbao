@@ -1,9 +1,9 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-20T13:43:55.948Z",
+  "generatedAt": "2026-12-21T04:50:27.613Z",
   "note": "批量 ms 抽取的**缺口台账**：抽不出给分点 / 官方总分对不上的份数，逐条写明原因。「未能核实」与「确定做不到」分开：版式不认识记 no-points-in-source（待取证），总分对不上记 paper-total-mismatch / part-total-mismatch（口径待确认）。",
   "counts": {
-    "gaps": 435
+    "gaps": 405
   },
   "gaps": [
     {
@@ -360,7 +360,7 @@
     {
       "key": "0580_m16_ms_12",
       "reason": "pdf-parse-failed",
-      "detail": "Command failed: python D:\\Agent\\_wt\\paper-selfhost-20261214\\.tools\\lib\\pdf_layout.py D:\\Agent\\dist-bulk-20261218-2355\\papers\\0580_m16_ms_12\\ms.pdf C:\\Users\\geral\\AppData\\Local\\Temp\\pdf-layout-21f49dc5",
+      "detail": "Command failed: python D:\\Agent\\_wt\\paper-selfhost-20261214\\.tools\\lib\\pdf_layout.py D:\\Agent\\dist-bulk-20261218-2355\\papers\\0580_m16_ms_12\\ms.pdf C:\\Users\\geral\\AppData\\Local\\Temp\\pdf-layout-2d15cf4a",
       "declaredTotal": null,
       "sumPartTotals": null,
       "parts": null,
@@ -2090,14 +2090,13 @@
     {
       "key": "0625_m21_ms_42",
       "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 94 ≠ 封面总分 80；2 个小问没读到给分点",
+      "detail": "各给分点分值之和 79 ≠ 封面总分 80；1 个小问没读到给分点",
       "declaredTotal": 80,
-      "sumPartTotals": 94,
-      "parts": 41,
-      "matchedParts": 39,
+      "sumPartTotals": 79,
+      "parts": 34,
+      "matchedParts": 33,
       "problems": [
-        "第 9(c)(i) 小问：没读到给分点",
-        "第 10(b) 小问：没读到给分点"
+        "第 9(c)(i) 小问：没读到给分点"
       ],
       "source": {
         "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_m21_ms_42.pdf",
@@ -2125,70 +2124,6 @@
         "path": "papers/0625_m25_ms_32/ms.pdf",
         "sha256": "9322da36ff40eda5303ea2902fb40c23dc0286e6965e31b4cffee1674f4b008b",
         "bytes": 267102,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_m25_ms_42",
-      "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 96 ≠ 封面总分 80；1 个小问没读到给分点",
-      "declaredTotal": 80,
-      "sumPartTotals": 96,
-      "parts": 45,
-      "matchedParts": 44,
-      "problems": [
-        "第 38 小问：没读到给分点"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_m25_ms_42.pdf",
-        "path": "papers/0625_m25_ms_42/ms.pdf",
-        "sha256": "043b129be285c89763de89c065901af505f164727b3da6d807133b4d1dcdb095",
-        "bytes": 393526,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_m26_ms_32",
-      "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 104 ≠ 封面总分 80；2 个小问没读到给分点",
-      "declaredTotal": 80,
-      "sumPartTotals": 104,
-      "parts": 47,
-      "matchedParts": 45,
-      "problems": [
-        "第 4(so) 小问：没读到给分点",
-        "第 3 小问：没读到给分点"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_m26_ms_32.pdf",
-        "path": "papers/0625_m26_ms_32/ms.pdf",
-        "sha256": "5769b6c8de228eede5b178bc16498366650543d4713eaa985b839c89c9b039ed",
-        "bytes": 1154178,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_m26_ms_42",
-      "reason": "paper-total-mismatch",
-      "detail": "各小问总分之和 98 ≠ 封面总分 80；1 个小问没读到分值",
-      "declaredTotal": 80,
-      "sumPartTotals": 98,
-      "parts": 44,
-      "matchedParts": 43,
-      "problems": [
-        "第 2 小问：没读到分值"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_m26_ms_42.pdf",
-        "path": "papers/0625_m26_ms_42/ms.pdf",
-        "sha256": "a19a85119bf6965718772c8e2402f5c6a60d4175c608acaaeb1fdc5715aff2f3",
-        "bytes": 1322089,
         "host": "pastpapers.papacambridge.com",
         "registry": "paperBuiltinBulk（索引外链批量自托管）"
       },
@@ -2316,245 +2251,16 @@
       "until": "2026-12-21"
     },
     {
-      "key": "0625_s21_ms_41",
-      "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 93 ≠ 封面总分 80",
-      "declaredTotal": 80,
-      "sumPartTotals": 93,
-      "parts": 38,
-      "matchedParts": 38,
-      "problems": [],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s21_ms_41.pdf",
-        "path": "papers/0625_s21_ms_41/ms.pdf",
-        "sha256": "4199a40d7c938b14346e6f911397986ce6a3a52ed1ff4c657936853f32ec5de0",
-        "bytes": 269676,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_s21_ms_43",
-      "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 94 ≠ 封面总分 80",
-      "declaredTotal": 80,
-      "sumPartTotals": 94,
-      "parts": 39,
-      "matchedParts": 39,
-      "problems": [],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s21_ms_43.pdf",
-        "path": "papers/0625_s21_ms_43/ms.pdf",
-        "sha256": "1585613769693701361f817131f5cd6f94933145db59a89ff1caf9f153201d3d",
-        "bytes": 253118,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_s22_ms_41",
-      "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 95 ≠ 封面总分 80；1 个小问没读到给分点",
-      "declaredTotal": 80,
-      "sumPartTotals": 95,
-      "parts": 40,
-      "matchedParts": 39,
-      "problems": [
-        "第 0 小问：没读到给分点"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s22_ms_41.pdf",
-        "path": "papers/0625_s22_ms_41/ms.pdf",
-        "sha256": "8b85a842f6c699f85c04f1013079a3a8d9773deffe8675ff95043ad858881344",
-        "bytes": 331337,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_s22_ms_42",
-      "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 100 ≠ 封面总分 80；2 个小问没读到给分点",
-      "declaredTotal": 80,
-      "sumPartTotals": 100,
-      "parts": 41,
-      "matchedParts": 39,
-      "problems": [
-        "第 2 小问：没读到给分点",
-        "第 10(a) 小问：没读到给分点"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s22_ms_42.pdf",
-        "path": "papers/0625_s22_ms_42/ms.pdf",
-        "sha256": "0e89ae17f34fb2c409910ede991ecbb8a91a0b6acd9eb47e6264c6886265d836",
-        "bytes": 252342,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_s22_ms_43",
-      "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 98 ≠ 封面总分 80；1 个小问没读到给分点",
-      "declaredTotal": 80,
-      "sumPartTotals": 98,
-      "parts": 43,
-      "matchedParts": 42,
-      "problems": [
-        "第 10(c) 小问：没读到给分点"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s22_ms_43.pdf",
-        "path": "papers/0625_s22_ms_43/ms.pdf",
-        "sha256": "4f51db7309fdad570ec31218c067cdd741084a86052b95ed884f0e796d1e122f",
-        "bytes": 329355,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_s23_ms_32",
-      "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 81 ≠ 封面总分 80",
-      "declaredTotal": 80,
-      "sumPartTotals": 81,
-      "parts": 39,
-      "matchedParts": 39,
-      "problems": [],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s23_ms_32.pdf",
-        "path": "papers/0625_s23_ms_32/ms.pdf",
-        "sha256": "718134ad5abe15cd92ad325916af8c53f74f4dd8b22974fff9713e4d15ecbce2",
-        "bytes": 271751,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_s23_ms_41",
-      "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 98 ≠ 封面总分 80",
-      "declaredTotal": 80,
-      "sumPartTotals": 98,
-      "parts": 39,
-      "matchedParts": 39,
-      "problems": [],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s23_ms_41.pdf",
-        "path": "papers/0625_s23_ms_41/ms.pdf",
-        "sha256": "dbfff6cde0bbe984ce62e9f128f33e722d69172a035afa4245a1722f71e08f97",
-        "bytes": 328727,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_s23_ms_42",
-      "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 101 ≠ 封面总分 80；1 个小问没读到给分点",
-      "declaredTotal": 80,
-      "sumPartTotals": 101,
-      "parts": 40,
-      "matchedParts": 39,
-      "problems": [
-        "第 0 小问：没读到给分点"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s23_ms_42.pdf",
-        "path": "papers/0625_s23_ms_42/ms.pdf",
-        "sha256": "694afc4b9988abca67a658dc8fdf82436e87757ed9e4d3971defe3a1d1ccc17a",
-        "bytes": 287274,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_s23_ms_43",
-      "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 98 ≠ 封面总分 80；2 个小问没读到给分点",
-      "declaredTotal": 80,
-      "sumPartTotals": 98,
-      "parts": 43,
-      "matchedParts": 41,
-      "problems": [
-        "第 26 小问：没读到给分点",
-        "第 0 小问：没读到给分点"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s23_ms_43.pdf",
-        "path": "papers/0625_s23_ms_43/ms.pdf",
-        "sha256": "e188f161ef859a3ef84d58a9cc15f3e5b7a04c7a5aa049dbd79f4f98185300e2",
-        "bytes": 360476,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_s24_ms_41",
-      "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 99 ≠ 封面总分 80；1 个小问没读到给分点",
-      "declaredTotal": 80,
-      "sumPartTotals": 99,
-      "parts": 39,
-      "matchedParts": 38,
-      "problems": [
-        "第 82 小问：没读到给分点"
-      ],
-      "source": {
-        "url": "https://www.cambridgeinternational.org/Images/671373-june-2024-mark-scheme-paper-41.pdf",
-        "path": "papers/0625_s24_ms_41/ms.pdf",
-        "sha256": "da8e9321efe157a07c191baa315d08ed0a58158e7fc3e31791d6661eebd173a5",
-        "bytes": 264482,
-        "host": "www.cambridgeinternational.org",
-        "registry": "paperBuiltin（考试局官方原件）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_s24_ms_42",
-      "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 93 ≠ 封面总分 80；3 个小问没读到给分点",
-      "declaredTotal": 80,
-      "sumPartTotals": 93,
-      "parts": 43,
-      "matchedParts": 40,
-      "problems": [
-        "第 9(b) 小问：没读到给分点",
-        "第 12 小问：没读到给分点",
-        "第 11 小问：没读到给分点"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s24_ms_42.pdf",
-        "path": "papers/0625_s24_ms_42/ms.pdf",
-        "sha256": "332f3b783bb0690df5a7b395694fc4df9a9e837adb0bb65422f3761656c35573",
-        "bytes": 251167,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
       "key": "0625_s24_ms_43",
       "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 90 ≠ 封面总分 80；4 个小问没读到给分点",
+      "detail": "各给分点分值之和 78 ≠ 封面总分 80；2 个小问没读到给分点",
       "declaredTotal": 80,
-      "sumPartTotals": 90,
-      "parts": 47,
-      "matchedParts": 43,
+      "sumPartTotals": 78,
+      "parts": 44,
+      "matchedParts": 42,
       "problems": [
-        "第 2 小问：没读到给分点",
         "第 10(c)(i) 小问：没读到给分点",
-        "第 10(c)(ii) 小问：没读到给分点",
-        "第 0 小问：没读到给分点"
+        "第 10(c)(ii) 小问：没读到给分点"
       ],
       "source": {
         "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s24_ms_43.pdf",
@@ -2567,130 +2273,19 @@
       "until": "2026-12-21"
     },
     {
-      "key": "0625_s25_ms_31",
-      "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 119 ≠ 封面总分 80",
-      "declaredTotal": 80,
-      "sumPartTotals": 119,
-      "parts": 39,
-      "matchedParts": 39,
-      "problems": [],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s25_ms_31.pdf",
-        "path": "papers/0625_s25_ms_31/ms.pdf",
-        "sha256": "4ccd2030579c05d5d330aa88776635f579d6f6b68ad264c2811eca833086d0ce",
-        "bytes": 330519,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_s25_ms_32",
-      "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 113 ≠ 封面总分 80；3 个小问没读到给分点",
-      "declaredTotal": 80,
-      "sumPartTotals": 113,
-      "parts": 48,
-      "matchedParts": 45,
-      "problems": [
-        "第 4 小问：没读到给分点",
-        "第 2 小问：没读到给分点",
-        "第 1 小问：没读到给分点"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s25_ms_32.pdf",
-        "path": "papers/0625_s25_ms_32/ms.pdf",
-        "sha256": "0bae3dae77b770ca04a128d55793e0df265ea56412906da3f9eadc64078210e8",
-        "bytes": 333053,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_s25_ms_33",
-      "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 113 ≠ 封面总分 80；3 个小问没读到给分点",
-      "declaredTotal": 80,
-      "sumPartTotals": 113,
-      "parts": 48,
-      "matchedParts": 45,
-      "problems": [
-        "第 4 小问：没读到给分点",
-        "第 2 小问：没读到给分点",
-        "第 1 小问：没读到给分点"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s25_ms_33.pdf",
-        "path": "papers/0625_s25_ms_33/ms.pdf",
-        "sha256": "ee141b3962139bd88f9aa84e622e7a02c39130ada2fb4a955f7d48391d5308b0",
-        "bytes": 333057,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_s25_ms_41",
-      "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 97 ≠ 封面总分 80；2 个小问没读到给分点",
-      "declaredTotal": 80,
-      "sumPartTotals": 97,
-      "parts": 49,
-      "matchedParts": 47,
-      "problems": [
-        "第 1 小问：没读到给分点",
-        "第 25 小问：没读到给分点"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s25_ms_41.pdf",
-        "path": "papers/0625_s25_ms_41/ms.pdf",
-        "sha256": "8fc25d5b3b108d16ca8027fbb9eb151af5a1627ea4ca66614c2f55b28508b5d5",
-        "bytes": 427062,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
       "key": "0625_s25_ms_42",
       "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 104 ≠ 封面总分 80；2 个小问没读到给分点",
+      "detail": "各给分点分值之和 90 ≠ 封面总分 80",
       "declaredTotal": 80,
-      "sumPartTotals": 104,
-      "parts": 52,
-      "matchedParts": 50,
-      "problems": [
-        "第 1 小问：没读到给分点",
-        "第 3 小问：没读到给分点"
-      ],
+      "sumPartTotals": 90,
+      "parts": 46,
+      "matchedParts": 46,
+      "problems": [],
       "source": {
         "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s25_ms_42.pdf",
         "path": "papers/0625_s25_ms_42/ms.pdf",
         "sha256": "e17411995f5d2fe202ecc14ff4d50d57769bef3d3efd36dfaad1305961aa221e",
         "bytes": 345359,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_s25_ms_43",
-      "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 104 ≠ 封面总分 80；1 个小问没读到给分点",
-      "declaredTotal": 80,
-      "sumPartTotals": 104,
-      "parts": 43,
-      "matchedParts": 42,
-      "problems": [
-        "第 92 小问：没读到给分点"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s25_ms_43.pdf",
-        "path": "papers/0625_s25_ms_43/ms.pdf",
-        "sha256": "a25530adc02befa5366dd7d3e6396bef103ae71baf493ee79efb99f994af22e1",
-        "bytes": 374889,
         "host": "pastpapers.papacambridge.com",
         "registry": "paperBuiltinBulk（索引外链批量自托管）"
       },
@@ -3120,40 +2715,17 @@
     {
       "key": "0625_w21_ms_43",
       "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 130 ≠ 封面总分 80；3 个小问没读到给分点",
+      "detail": "各给分点分值之和 106 ≠ 封面总分 80",
       "declaredTotal": 80,
-      "sumPartTotals": 130,
-      "parts": 43,
-      "matchedParts": 40,
-      "problems": [
-        "第 60 小问：没读到给分点",
-        "第 18 小问：没读到给分点",
-        "第 2 小问：没读到给分点"
-      ],
+      "sumPartTotals": 106,
+      "parts": 39,
+      "matchedParts": 39,
+      "problems": [],
       "source": {
         "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_w21_ms_43.pdf",
         "path": "papers/0625_w21_ms_43/ms.pdf",
         "sha256": "1249b8d832ab0346bb9c5a2d24b6404bc59552cb9ca8dab4a533013aa735d429",
         "bytes": 325143,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_w22_ms_31",
-      "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 116 ≠ 封面总分 80",
-      "declaredTotal": 80,
-      "sumPartTotals": 116,
-      "parts": 36,
-      "matchedParts": 36,
-      "problems": [],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_w22_ms_31.pdf",
-        "path": "papers/0625_w22_ms_31/ms.pdf",
-        "sha256": "884a97cbc7e7d01c696a4490d3c1964ede5abb207e31d2314b5d30a44f4f0d3d",
-        "bytes": 264422,
         "host": "pastpapers.papacambridge.com",
         "registry": "paperBuiltinBulk（索引外链批量自托管）"
       },
@@ -3181,14 +2753,12 @@
     {
       "key": "0625_w22_ms_41",
       "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 134 ≠ 封面总分 80；1 个小问没读到给分点",
+      "detail": "各给分点分值之和 113 ≠ 封面总分 80",
       "declaredTotal": 80,
-      "sumPartTotals": 134,
-      "parts": 41,
-      "matchedParts": 40,
-      "problems": [
-        "第 12 小问：没读到给分点"
-      ],
+      "sumPartTotals": 113,
+      "parts": 39,
+      "matchedParts": 39,
+      "problems": [],
       "source": {
         "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_w22_ms_41.pdf",
         "path": "papers/0625_w22_ms_41/ms.pdf",
@@ -3202,9 +2772,9 @@
     {
       "key": "0625_w22_ms_42",
       "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 103 ≠ 封面总分 80；1 个小问没读到给分点",
+      "detail": "各给分点分值之和 79 ≠ 封面总分 80；1 个小问没读到给分点",
       "declaredTotal": 80,
-      "sumPartTotals": 103,
+      "sumPartTotals": 79,
       "parts": 34,
       "matchedParts": 33,
       "problems": [
@@ -3215,25 +2785,6 @@
         "path": "papers/0625_w22_ms_42/ms.pdf",
         "sha256": "adc65831c523e511b39bacdcde56ccb97dd93e22770494f3063ea8be1a80603a",
         "bytes": 366753,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_w22_ms_43",
-      "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 94 ≠ 封面总分 80",
-      "declaredTotal": 80,
-      "sumPartTotals": 94,
-      "parts": 38,
-      "matchedParts": 38,
-      "problems": [],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_w22_ms_43.pdf",
-        "path": "papers/0625_w22_ms_43/ms.pdf",
-        "sha256": "be83152b9042d653cba485c21c6bcdb3f839f064e252dcd8d2f0b0ad269563dd",
-        "bytes": 298350,
         "host": "pastpapers.papacambridge.com",
         "registry": "paperBuiltinBulk（索引外链批量自托管）"
       },
@@ -3253,154 +2804,6 @@
         "path": "papers/0625_w23_ms_31/ms.pdf",
         "sha256": "61699aac6f56c5626fa049c3eafd146e1c69bf55b6359081011819b1c587bd45",
         "bytes": 294090,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_w23_ms_32",
-      "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 81 ≠ 封面总分 80",
-      "declaredTotal": 80,
-      "sumPartTotals": 81,
-      "parts": 43,
-      "matchedParts": 43,
-      "problems": [],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_w23_ms_32.pdf",
-        "path": "papers/0625_w23_ms_32/ms.pdf",
-        "sha256": "d1c04da7b19f825741f01711ce05b253f0ff1ebbe12b4d436b893acbf405c1f9",
-        "bytes": 291351,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_w23_ms_41",
-      "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 102 ≠ 封面总分 80；2 个小问没读到给分点",
-      "declaredTotal": 80,
-      "sumPartTotals": 102,
-      "parts": 43,
-      "matchedParts": 41,
-      "problems": [
-        "第 95 小问：没读到给分点",
-        "第 0 小问：没读到给分点"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_w23_ms_41.pdf",
-        "path": "papers/0625_w23_ms_41/ms.pdf",
-        "sha256": "e93089b204c587f84b4a73364846645d94d26245759424ed8c38063d9bbff951",
-        "bytes": 321572,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_w23_ms_42",
-      "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 92 ≠ 封面总分 80；1 个小问没读到给分点",
-      "declaredTotal": 80,
-      "sumPartTotals": 92,
-      "parts": 44,
-      "matchedParts": 43,
-      "problems": [
-        "第 1 小问：没读到给分点"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_w23_ms_42.pdf",
-        "path": "papers/0625_w23_ms_42/ms.pdf",
-        "sha256": "ccc8318ad6c20e205ea3b2a97d81a2f772c811504702d7eabf2d077ba3d60f3e",
-        "bytes": 340875,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_w23_ms_43",
-      "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 96 ≠ 封面总分 80",
-      "declaredTotal": 80,
-      "sumPartTotals": 96,
-      "parts": 40,
-      "matchedParts": 40,
-      "problems": [],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_w23_ms_43.pdf",
-        "path": "papers/0625_w23_ms_43/ms.pdf",
-        "sha256": "30ba03b51847bdbf182a98a96b30d34fc62288c6e4638d919d8fa8d1b19e59f1",
-        "bytes": 292630,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_w24_ms_41",
-      "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 94 ≠ 封面总分 80；9 个小问没读到给分点",
-      "declaredTotal": 80,
-      "sumPartTotals": 94,
-      "parts": 56,
-      "matchedParts": 47,
-      "problems": [
-        "第 4(b) 小问：没读到给分点",
-        "第 4(c) 小问：没读到给分点",
-        "第 4(d) 小问：没读到给分点",
-        "第 2(a) 小问：没读到给分点",
-        "第 2(b) 小问：没读到给分点"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_w24_ms_41.pdf",
-        "path": "papers/0625_w24_ms_41/ms.pdf",
-        "sha256": "fc175bdf9320aa0b58884dcb91f449fb8f6f73e19c5a620e0304718ab92c9f82",
-        "bytes": 337939,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_w24_ms_42",
-      "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 96 ≠ 封面总分 80；3 个小问没读到给分点",
-      "declaredTotal": 80,
-      "sumPartTotals": 96,
-      "parts": 48,
-      "matchedParts": 45,
-      "problems": [
-        "第 1 小问：没读到给分点",
-        "第 4 小问：没读到给分点",
-        "第 5 小问：没读到给分点"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_w24_ms_42.pdf",
-        "path": "papers/0625_w24_ms_42/ms.pdf",
-        "sha256": "bf41455705498ae2c9fd2d19022ab5c4405cc6ff0441b6c32265684facbd3095",
-        "bytes": 352062,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
-      "key": "0625_w24_ms_43",
-      "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 92 ≠ 封面总分 80",
-      "declaredTotal": 80,
-      "sumPartTotals": 92,
-      "parts": 43,
-      "matchedParts": 43,
-      "problems": [],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_w24_ms_43.pdf",
-        "path": "papers/0625_w24_ms_43/ms.pdf",
-        "sha256": "c2071e9dd45eca9ad24bd6fec261664ea6541bb0ce0950f2d20c81a777da15f4",
-        "bytes": 355747,
         "host": "pastpapers.papacambridge.com",
         "registry": "paperBuiltinBulk（索引外链批量自托管）"
       },
@@ -3451,16 +2854,12 @@
     {
       "key": "0625_w25_ms_32",
       "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 118 ≠ 封面总分 80；3 个小问没读到给分点",
+      "detail": "各给分点分值之和 84 ≠ 封面总分 80",
       "declaredTotal": 80,
-      "sumPartTotals": 118,
-      "parts": 41,
-      "matchedParts": 38,
-      "problems": [
-        "第 1 小问：没读到给分点",
-        "第 2 小问：没读到给分点",
-        "第 3 小问：没读到给分点"
-      ],
+      "sumPartTotals": 84,
+      "parts": 37,
+      "matchedParts": 37,
+      "problems": [],
       "source": {
         "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_w25_ms_32.pdf",
         "path": "papers/0625_w25_ms_32/ms.pdf",
@@ -3472,41 +2871,14 @@
       "until": "2026-12-21"
     },
     {
-      "key": "0625_w25_ms_33",
-      "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 106 ≠ 封面总分 80；2 个小问没读到给分点",
-      "declaredTotal": 80,
-      "sumPartTotals": 106,
-      "parts": 38,
-      "matchedParts": 36,
-      "problems": [
-        "第 1 小问：没读到给分点",
-        "第 2 小问：没读到给分点"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_w25_ms_33.pdf",
-        "path": "papers/0625_w25_ms_33/ms.pdf",
-        "sha256": "f370c65c96fe5f3f3ad0fc8149fd65b603932f6d6b8fea13abb94a4b90d45a49",
-        "bytes": 395321,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
       "key": "0625_w25_ms_41",
       "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 101 ≠ 封面总分 80；4 个小问没读到给分点",
+      "detail": "各给分点分值之和 83 ≠ 封面总分 80",
       "declaredTotal": 80,
-      "sumPartTotals": 101,
-      "parts": 45,
-      "matchedParts": 41,
-      "problems": [
-        "第 2 小问：没读到给分点",
-        "第 14 小问：没读到给分点",
-        "第 8 小问：没读到给分点",
-        "第 3 小问：没读到给分点"
-      ],
+      "sumPartTotals": 83,
+      "parts": 40,
+      "matchedParts": 40,
+      "problems": [],
       "source": {
         "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_w25_ms_41.pdf",
         "path": "papers/0625_w25_ms_41/ms.pdf",
@@ -3518,37 +2890,14 @@
       "until": "2026-12-21"
     },
     {
-      "key": "0625_w25_ms_42",
-      "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 98 ≠ 封面总分 80；1 个小问没读到给分点",
-      "declaredTotal": 80,
-      "sumPartTotals": 98,
-      "parts": 42,
-      "matchedParts": 41,
-      "problems": [
-        "第 0 小问：没读到给分点"
-      ],
-      "source": {
-        "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_w25_ms_42.pdf",
-        "path": "papers/0625_w25_ms_42/ms.pdf",
-        "sha256": "c61c48b5dd0a5210e4b99b7a642cfac207d741b91d9321caaf35be5ae2aeb525",
-        "bytes": 407303,
-        "host": "pastpapers.papacambridge.com",
-        "registry": "paperBuiltinBulk（索引外链批量自托管）"
-      },
-      "until": "2026-12-21"
-    },
-    {
       "key": "0625_w25_ms_43",
       "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 101 ≠ 封面总分 80；1 个小问没读到给分点",
+      "detail": "各给分点分值之和 84 ≠ 封面总分 80",
       "declaredTotal": 80,
-      "sumPartTotals": 101,
-      "parts": 45,
-      "matchedParts": 44,
-      "problems": [
-        "第 2 小问：没读到给分点"
-      ],
+      "sumPartTotals": 84,
+      "parts": 42,
+      "matchedParts": 42,
+      "problems": [],
       "source": {
         "url": "https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_w25_ms_43.pdf",
         "path": "papers/0625_w25_ms_43/ms.pdf",
@@ -5944,9 +5293,9 @@
     {
       "key": "9702_m16_ms_52",
       "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 38 ≠ 封面总分 30；12 个小问没读到给分点",
+      "detail": "各给分点分值之和 23 ≠ 封面总分 30；12 个小问没读到给分点",
       "declaredTotal": 30,
-      "sumPartTotals": 38,
+      "sumPartTotals": 23,
       "parts": 17,
       "matchedParts": 5,
       "problems": [
@@ -6098,9 +5447,9 @@
     {
       "key": "9702_s15_ms_51",
       "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 41 ≠ 封面总分 30；7 个小问没读到给分点",
+      "detail": "各给分点分值之和 38 ≠ 封面总分 30；7 个小问没读到给分点",
       "declaredTotal": 30,
-      "sumPartTotals": 41,
+      "sumPartTotals": 38,
       "parts": 16,
       "matchedParts": 9,
       "problems": [
@@ -6122,10 +5471,10 @@
     },
     {
       "key": "9702_s15_ms_52",
-      "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 35 ≠ 封面总分 30；9 个小问没读到给分点",
+      "reason": "part-without-marks",
+      "detail": "；9 个小问没读到给分点",
       "declaredTotal": 30,
-      "sumPartTotals": 35,
+      "sumPartTotals": 30,
       "parts": 17,
       "matchedParts": 8,
       "problems": [
@@ -6148,9 +5497,9 @@
     {
       "key": "9702_s15_ms_53",
       "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 41 ≠ 封面总分 30；7 个小问没读到给分点",
+      "detail": "各给分点分值之和 38 ≠ 封面总分 30；7 个小问没读到给分点",
       "declaredTotal": 30,
-      "sumPartTotals": 41,
+      "sumPartTotals": 38,
       "parts": 16,
       "matchedParts": 9,
       "problems": [
@@ -6173,9 +5522,9 @@
     {
       "key": "9702_s16_ms_51",
       "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 45 ≠ 封面总分 30；8 个小问没读到给分点",
+      "detail": "各给分点分值之和 40 ≠ 封面总分 30；8 个小问没读到给分点",
       "declaredTotal": 30,
-      "sumPartTotals": 45,
+      "sumPartTotals": 40,
       "parts": 19,
       "matchedParts": 11,
       "problems": [
@@ -6198,9 +5547,9 @@
     {
       "key": "9702_s16_ms_52",
       "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 45 ≠ 封面总分 30；9 个小问没读到给分点",
+      "detail": "各给分点分值之和 37 ≠ 封面总分 30；9 个小问没读到给分点",
       "declaredTotal": 30,
-      "sumPartTotals": 45,
+      "sumPartTotals": 37,
       "parts": 21,
       "matchedParts": 12,
       "problems": [
@@ -6223,9 +5572,9 @@
     {
       "key": "9702_s16_ms_53",
       "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 45 ≠ 封面总分 30；8 个小问没读到给分点",
+      "detail": "各给分点分值之和 40 ≠ 封面总分 30；8 个小问没读到给分点",
       "declaredTotal": 30,
-      "sumPartTotals": 45,
+      "sumPartTotals": 40,
       "parts": 19,
       "matchedParts": 11,
       "problems": [
@@ -6481,9 +5830,9 @@
     {
       "key": "9702_w15_ms_51",
       "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 35 ≠ 封面总分 30；7 个小问没读到给分点",
+      "detail": "各给分点分值之和 32 ≠ 封面总分 30；7 个小问没读到给分点",
       "declaredTotal": 30,
-      "sumPartTotals": 35,
+      "sumPartTotals": 32,
       "parts": 15,
       "matchedParts": 8,
       "problems": [
@@ -6506,9 +5855,9 @@
     {
       "key": "9702_w15_ms_52",
       "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 35 ≠ 封面总分 30；7 个小问没读到给分点",
+      "detail": "各给分点分值之和 32 ≠ 封面总分 30；7 个小问没读到给分点",
       "declaredTotal": 30,
-      "sumPartTotals": 35,
+      "sumPartTotals": 32,
       "parts": 15,
       "matchedParts": 8,
       "problems": [
@@ -6531,9 +5880,9 @@
     {
       "key": "9702_w15_ms_53",
       "reason": "paper-total-mismatch",
-      "detail": "各给分点分值之和 35 ≠ 封面总分 30；11 个小问没读到给分点",
+      "detail": "各给分点分值之和 34 ≠ 封面总分 30；11 个小问没读到给分点",
       "declaredTotal": 30,
-      "sumPartTotals": 35,
+      "sumPartTotals": 34,
       "parts": 21,
       "matchedParts": 10,
       "problems": [
