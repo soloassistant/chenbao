@@ -104,18 +104,16 @@ for (const rec of products.papers || []) {
   const ms = msByKey.get(rec.key);
   const detail = Array.isArray(rec.pointsDetail) ? rec.pointsDetail : [];
   const pointsDetail = detail.map((d) => {
-    const pts = (d.points || []).map((x) => {
-      const code = String(x.code || '');
-      /* 没有官方编号的给分点（「每行一个分值」型，实测 46642 个）⇒ 不写 `code` 字段
-       * （空串也占 `"code":""` 10 字节 ⇒ 全量 466 KB）；客户端读 `p.code || ''` 同口径。 */
-      return {
-        ...(code ? { code } : {}),
-        mark: Number(x.mark) || 0,
-        text: clip(x.text)
-      };
-    });
+    /* ⚠ 2026-12-21 瘦身：给分点写成**固定三元组** `[官方码, 分值, 说明]`。
+     *   对象形态 `{code,mark,text}` 的键名在全量 93534 个点上要 1.31 MB（实测产物 7.897 → 6.587 MB）。
+     *   官方码为空时写空串（客户端 `p[0] || ''` 同口径）。 */
+    const pts = (d.points || []).map((x) => [
+      String(x.code || ''),
+      Number(x.mark) || 0,
+      clip(x.text)
+    ]);
     const tm = Number(d.totalMark) || 0;
-    const sum = pts.reduce((a, x) => a + x.mark, 0);
+    const sum = pts.reduce((a, x) => a + (Number(x[1]) || 0), 0);
     /* ⚠ 有给分点明细的单元：`totalMark` **省略**（== Σ各给分点分值，实测 66159/66159 相等）
      *   ⇒ 客户端 `bulkPartTotals()` 缺省时从 `points` 求和（省 ~0.9 MB bundle 体积）。
      *   ⚠ 只有 Σ == totalMark 时才省（不等就照写，不许改口径）。 */
@@ -131,6 +129,14 @@ for (const rec of products.papers || []) {
   }));
   /* 整题给分形态：整卷一个给分点都没有、且官方 ms 只印到某一级（或答案表）时才写 */
   const wholeForm = !pointsDetail.some((d) => (d.points || []).length) && WHOLE_FORM_BY_MODE[rec.mode] ? WHOLE_FORM_BY_MODE[rec.mode] : null;
+  /* ⚠ 2026-12-21 瘦身：`msUrl` 能由 `qpUrl` **无歧义派生**时省略（实测 3456/3502 份，省 0.35 MB）
+   *   ⇒ 客户端 `bulkMsUrl()` 派生。
+   * ⚠ 「没有登记 ms 直链」（msUrl 为空串）时**必须显式写空串**，不许省略 ——
+   *   省略会被客户端当成「可派生」⇒ 派生出没登记过的地址。 */
+  const qpUrl = String(qp.url || '');
+  const msUrl = String((ms && ms.url) || rec.source?.url || '');
+  const derivedMsUrl = qpUrl ? qpUrl.replace('_qp_', '_ms_') : '';
+  const omitMsUrl = !!msUrl && !!derivedMsUrl && derivedMsUrl === msUrl;
   papers.push({
     key: qpKey,
     declaredTotal: Number(rec.declaredTotal) || 0,
@@ -139,8 +145,8 @@ for (const rec of products.papers || []) {
     ...(pointsDetail.length || !partTotals.length ? {} : { partTotals }),
     ...(wholeForm ? { wholeForm } : {}),
     pointsDetail,
-    qpUrl: String(qp.url || ''),
-    msUrl: String((ms && ms.url) || rec.source?.url || '')
+    qpUrl,
+    ...(omitMsUrl ? {} : { msUrl })
   });
 }
 
@@ -148,14 +154,16 @@ papers.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 
 const withPoints = papers.filter((p) => p.pointsDetail.some((d) => (d.points || []).length));
 const doc = {
-  version: 2,
+  version: 3,
   generatedAt: new Date().toISOString(),
   note:
     '**接线专用精简产物**（由 .tools/derive-paper-bulk-selfassess.mjs 从完整抽取产物派生）。' +
     '只保留客户端自评链路需要的字段：卷 key、每小问官方总分、给分点明细、题面/评分标准直链。' +
     '审计字段（problems / triedModes / source 明细 / 抽取时间）留在完整产物 paperBulkMarkPoints.json 里，' +
     '**不 import 客户端** ⇒ 不进 H5 bundle。' +
-    '⚠ 本产物**不做判定**（判定在客户端 service 与门禁里），只裁字段。',
+    '⚠ 本产物**不做判定**（判定在客户端 service 与门禁里），只裁字段。' +
+    '⚠ wire 形态 v3（2026-12-21 瘦身）：给分点是固定三元组 `[官方码, 分值, 说明]`；' +
+    '`msUrl` 能由 `qpUrl` 无歧义派生时省略（客户端 `bulkMsUrl()` 派生）。',
   source: {
     products: 'src/data/paperBulkMarkPoints.json',
     registry: ['src/data/paperBuiltinBulk.json', 'src/data/paperBuiltin.json'],

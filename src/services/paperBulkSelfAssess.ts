@@ -52,8 +52,18 @@ import type {
  * 精简产物（我们只取需要的字段）
  * ------------------------------------------------------------------ */
 
+/**
+ * 接线产物里的**给分点**（wire 形态）：固定三元组 `[官方码, 分值, 说明]`。
+ *
+ * ⚠ 2026-12-21 瘦身（实测）：全量 93534 个给分点写成对象 `{code,mark,text}`
+ *   时，键名本身要 1.31 MB（产物 7.897 → 6.587 MB）⇒ 改紧凑三元组。
+ *   官方码为空时写空串（不再省略字段）—— 三元组里省不下 10 字节，但形状统一好解码。
+ */
+type WirePointTuple = [string, number, string];
+
+/** 解码后的给分点（客户端内部形状）。 */
 interface WirePoint {
-  /** 官方给分点编号（M1/A1/B2…）；「每行一个分值」型官方没有编号 ⇒ 字段缺省 */
+  /** 官方给分点编号（M1/A1/B2…）；「每行一个分值」型官方没有编号 ⇒ 空串 */
   code?: string;
   mark: number;
   text?: string;
@@ -67,7 +77,7 @@ interface WirePart {
    *   瘦身 ~0.9 MB bundle）⇒ 缺省时由 `bulkPartTotals()` 从 `points` 求和。
    */
   totalMark?: number;
-  points: WirePoint[];
+  points: WirePointTuple[];
 }
 
 interface WireRecord {
@@ -83,6 +93,12 @@ interface WireRecord {
    */
   wholeForm?: 'question' | 'part' | 'band' | 'answer-table';
   qpUrl?: string;
+  /**
+   * 评分标准直链。
+   * ⚠ 2026-12-21 瘦身：能由 `qpUrl` **无歧义派生**（`_qp_` → `_ms_`）时产物**省略**这个字段
+   *   （实测 3456/3502 份，省 0.35 MB）⇒ 客户端由 `bulkMsUrl()` 派生。
+   * ⚠ 字段**存在但为空串** = 「这份卷没有 ms 直链」⇒ 不许派生（派生出来的地址没登记过）。
+   */
   msUrl?: string;
 }
 
@@ -150,8 +166,22 @@ export function bulkPartTotals(record: WireRecord | null | undefined): { no: str
     no: String(p.no),
     totalMark: Number.isFinite(Number(p.totalMark))
       ? Number(p.totalMark)
-      : (p.points || []).reduce((a, x) => a + (Number(x.mark) || 0), 0)
+      : (p.points || []).reduce((a, x) => a + (Number(x[1]) || 0), 0)
   }));
+}
+
+/**
+ * 评分标准（ms）直链（纯函数；门禁直接调用）。
+ *
+ * ⚠ 产物里的 `msUrl` **可能缺省**（能由 `qpUrl` 无歧义派生时省略，省 bundle 体积）
+ *   ⇒ 缺省时按 `qpUrl.replace('_qp_','_ms_')` 派生。
+ * ⚠ 产物里 `msUrl` **存在但为空串** = 这份卷没有登记 ms 直链 ⇒ **不许派生**（派生出来的地址没登记过）。
+ */
+export function bulkMsUrl(record: WireRecord | null | undefined): string {
+  if (!record) return '';
+  if (typeof record.msUrl === 'string') return record.msUrl;
+  const qp = String(record.qpUrl || '');
+  return qp ? qp.replace('_qp_', '_ms_') : '';
 }
 
 export function bulkPaperUsable(record: WireRecord | null | undefined): boolean {
@@ -194,13 +224,13 @@ export function bulkPartPoints(record: WireRecord | null | undefined, no: string
   const detail = Array.isArray(record?.pointsDetail) ? (record!.pointsDetail as WirePart[]) : [];
   const hit = detail.find((p) => p && String(p.no) === String(no));
   if (!hit || !Array.isArray(hit.points)) return [];
-  return hit.points
+  return (hit.points as WirePointTuple[])
     /* 只留**有官方分值**的点：
      *   ① 分值 0 的点是**噪声**（实测 9093/12 m24 的表头行 `marks 0 marks` 被当成给分点）
      *      ⇒ 勾了也不得分，留着只会让用户以为漏了点；
      *   ② 分值 > 0 但没有官方编号 ⇒ 官方「每行一个分值」型，**必须保留**（见上方注释）。 */
-    .filter((p) => p && Number(p.mark) > 0)
-    .map((p) => ({ code: String(p.code || '').trim(), mark: Number(p.mark) || 0, text: String(p.text || '') }));
+    .filter((p) => Array.isArray(p) && Number(p[1]) > 0)
+    .map((p) => ({ code: String(p[0] || '').trim(), mark: Number(p[1]) || 0, text: String(p[2] || '') }));
 }
 
 /**
@@ -320,7 +350,7 @@ export function buildBulkSelfAssessPapers(records: WireRecord[]): SubjectivePape
       season: parts.season,
       component: parts.component,
       qpUrl: String(rec.qpUrl || ''),
-      msUrl: String(rec.msUrl || ''),
+      msUrl: bulkMsUrl(rec),
       maxMark: Number(rec.declaredTotal) || 0,
       /* 时长：多体系卷的官方时长**未能核实** ⇒ 不显示（显示「0 分钟」是假信息）。 */
       durationMin: 0,

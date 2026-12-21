@@ -100,22 +100,51 @@ export default [
     label: '单元：零分给分点不再过滤（表头噪声混进勾选清单）',
     file: 'src/services/paperBulkSelfAssess.ts',
     from:
-      "    .filter((p) => p && Number(p.mark) > 0)\n    .map((p) => ({ code: String(p.code || '').trim(), mark: Number(p.mark) || 0, text: String(p.text || '') }));",
-    to: "    .filter((p) => p)\n    .map((p) => ({ code: String(p.code || '').trim(), mark: Number(p.mark) || 0, text: String(p.text || '') }));",
+      "    .filter((p) => Array.isArray(p) && Number(p[1]) > 0)\n    .map((p) => ({ code: String(p[0] || '').trim(), mark: Number(p[1]) || 0, text: String(p[2] || '') }));",
+    to:
+      "    .filter((p) => Array.isArray(p))\n    .map((p) => ({ code: String(p[0] || '').trim(), mark: Number(p[1]) || 0, text: String(p[2] || '') }));",
     cmd: 'node .tools/verify-paper-bulk-selfassess.mjs'
   },
   {
     label: '单元：官方没给编号的给分点又被过滤掉（1524 份退化成整题给分）',
     file: 'src/services/paperBulkSelfAssess.ts',
-    from: "    .filter((p) => p && Number(p.mark) > 0)\n    .map((p) => ({ code: String(p.code || '').trim(),",
-    to: "    .filter((p) => p && String(p.code || '').trim())\n    .map((p) => ({ code: String(p.code || '').trim(),",
+    from: "    .filter((p) => Array.isArray(p) && Number(p[1]) > 0)\n    .map((p) => ({ code: String(p[0] || '').trim(),",
+    to: "    .filter((p) => Array.isArray(p) && String(p[0] || '').trim())\n    .map((p) => ({ code: String(p[0] || '').trim(),",
     cmd: 'node .tools/verify-paper-bulk-selfassess.mjs'
   },
   {
     label: '瘦身：totalMark 缺省时不再从给分点求和（写成 0 ⇒ 整卷对账崩）',
     file: 'src/services/paperBulkSelfAssess.ts',
-    from: '      : (p.points || []).reduce((a, x) => a + (Number(x.mark) || 0), 0)',
+    from: '      : (p.points || []).reduce((a, x) => a + (Number(x[1]) || 0), 0)',
     to: '      : 0',
+    cmd: 'node .tools/verify-paper-bulk-selfassess.mjs'
+  },
+  {
+    label: 'wire：三元组解码错位（官方码读成了分值）',
+    file: 'src/services/paperBulkSelfAssess.ts',
+    from: "    .map((p) => ({ code: String(p[0] || '').trim(), mark: Number(p[1]) || 0, text: String(p[2] || '') }));",
+    to: "    .map((p) => ({ code: String(p[1] || '').trim(), mark: Number(p[1]) || 0, text: String(p[2] || '') }));",
+    cmd: 'node .tools/verify-paper-bulk-selfassess.mjs'
+  },
+  {
+    label: 'wire：小问总分从三元组求和时读错位置（读成官方码）',
+    file: 'src/services/paperBulkSelfAssess.ts',
+    from: '      : (p.points || []).reduce((a, x) => a + (Number(x[1]) || 0), 0)',
+    to: '      : (p.points || []).reduce((a, x) => a + (Number(x[0]) || 0), 0)',
+    cmd: 'node .tools/verify-paper-bulk-selfassess.mjs'
+  },
+  {
+    label: 'wire：msUrl 省略时不再由 qpUrl 派生（3456 份拿不到评分标准直链）',
+    file: 'src/services/paperBulkSelfAssess.ts',
+    from: "  if (typeof record.msUrl === 'string') return record.msUrl;",
+    to: "  if (true) return String(record.msUrl || '');",
+    cmd: 'node .tools/verify-paper-bulk-selfassess.mjs'
+  },
+  {
+    label: 'wire：msUrl 显式空串也去派生（派生出没登记过的地址）',
+    file: 'src/services/paperBulkSelfAssess.ts',
+    from: "  if (typeof record.msUrl === 'string') return record.msUrl;",
+    to: "  if (record.msUrl) return record.msUrl;",
     cmd: 'node .tools/verify-paper-bulk-selfassess.mjs'
   },
   {

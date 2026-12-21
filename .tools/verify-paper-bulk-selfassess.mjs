@@ -104,6 +104,8 @@ for (const fn of [
   'bulkGroupOf',
   'bulkUnitOf',
   'bulkPartPoints',
+  'bulkPartTotals',
+  'bulkMsUrl',
   'buildBulkSelfAssessPapers',
   'listBulkSelfAssessPapers',
   'getBulkSelfAssessPaper',
@@ -176,8 +178,9 @@ const recWithDetail = {
   ok: true,
   declaredTotal: 3,
   partTotals: [{ no: '1(a)', totalMark: 3, points: 2 }],
+  /* ⚠ wire 形态 v3：给分点是固定三元组 `[官方码, 分值, 说明]`（2026-12-21 瘦身）。 */
   pointsDetail: [
-    { no: '1(a)', totalMark: 3, points: [{ code: 'M1', mark: 2, text: '正确展开' }] }
+    { no: '1(a)', totalMark: 3, points: [['M1', 2, '正确展开']] }
   ]
 };
 const recNoDetail = {
@@ -231,7 +234,7 @@ const recNoCode = {
   declaredTotal: 2,
   partTotals: [{ no: '1(a)', totalMark: 2, points: 2 }],
   pointsDetail: [
-    { no: '1(a)', totalMark: 2, points: [{ code: '', mark: 1, text: 'x = 2' }, { code: '', mark: 1, text: 'y = 3' }] }
+    { no: '1(a)', totalMark: 2, points: [['', 1, 'x = 2'], ['', 1, 'y = 3']] }
   ]
 };
 const uNoCode = bulk.bulkUnitOf(recNoCode, '1(a)', 2);
@@ -249,6 +252,54 @@ ok(
   'E10 官方给了编号 ⇒ 不加「没有编号」的说明',
   !!uWith && !/没有给分点编号/.test(uWith.criteria || '')
 );
+
+/* ── E11–E16：wire 形态 v3（三元组 + msUrl 派生）───────────────────── */
+section('E11–E16. wire 形态 v3：给分点三元组 / msUrl 派生（构造输入）');
+{
+  /* 三元组 `[官方码, 分值, 说明]` ⇒ 逐位解码，位置不许错。 */
+  const pts = bulk.bulkPartPoints(
+    { key: 'k', pointsDetail: [{ no: '1(a)', points: [['M1', 2, '正确展开'], ['A1', 1, '']] }] },
+    '1(a)'
+  );
+  ok(
+    'E11 三元组解码：code/mark/text 逐位对应',
+    pts.length === 2 &&
+      pts[0].code === 'M1' && pts[0].mark === 2 && pts[0].text === '正确展开' &&
+      pts[1].code === 'A1' && pts[1].mark === 1 && pts[1].text === '',
+    JSON.stringify(pts)
+  );
+  /* 分值 0 的点（表头噪声）⇒ 过滤掉 */
+  const zero = bulk.bulkPartPoints(
+    { key: 'k', pointsDetail: [{ no: '1(a)', points: [['M1', 0, '表头噪声'], ['A1', 1, 'x']] }] },
+    '1(a)'
+  );
+  ok('E12 三元组分值为 0 ⇒ 过滤掉（表头噪声不进勾选清单）', zero.length === 1 && zero[0].code === 'A1', JSON.stringify(zero));
+  /* 官方码是空串 ⇒ 点仍要保留（官方「每行一个分值」型） */
+  const noCodeTuple = bulk.bulkPartPoints(
+    { key: 'k', pointsDetail: [{ no: '1(a)', points: [['', 1, 'x = 2']] }] },
+    '1(a)'
+  );
+  ok(
+    'E13 三元组官方码为空串 ⇒ 点必须保留（不许按编号过滤）',
+    noCodeTuple.length === 1 && noCodeTuple[0].code === '' && noCodeTuple[0].mark === 1,
+    JSON.stringify(noCodeTuple)
+  );
+  /* 小问总分缺省时从三元组求和 */
+  const totals = bulk.bulkPartTotals({
+    key: 'k',
+    pointsDetail: [{ no: '1(a)', points: [['M1', 2, ''], ['A1', 1, '']] }]
+  });
+  ok('E14 小问总分缺省 ⇒ 从三元组分值求和（不是 0）', totals.length === 1 && totals[0].totalMark === 3, JSON.stringify(totals));
+}
+{
+  /* msUrl 派生：产物能省字段时省，客户端照样拿得到同一个地址 */
+  const explicit = bulk.bulkMsUrl({ key: 'k', qpUrl: 'https://x/0500_m23_qp_12.pdf', msUrl: 'https://x/0500_m23_ms_12.pdf' });
+  ok('E15 msUrl 显式写了 ⇒ 优先用它', explicit === 'https://x/0500_m23_ms_12.pdf', explicit);
+  const derived = bulk.bulkMsUrl({ key: 'k', qpUrl: 'https://x/0500_m23_qp_12.pdf' });
+  ok('E16 msUrl 省略 ⇒ 由 qpUrl 派生（_qp_ → _ms_）', derived === 'https://x/0500_m23_ms_12.pdf', derived);
+  const empty = bulk.bulkMsUrl({ key: 'k', qpUrl: 'https://x/0500_m23_qp_12.pdf', msUrl: '' });
+  ok('E17 msUrl 显式空串 ⇒ 保持空（没有登记 ms 直链，不许派生出没登记的地址）', empty === '', empty);
+}
 
 /* ── F. 三道过滤 ───────────────────────────────────────────────── */
 section('F. buildBulkSelfAssessPapers：三道过滤（构造输入）');
@@ -439,7 +490,7 @@ ok('G12 每个给分点都有官方分值（分值为 0 的点不许出现在清
   const noTm = {
     key: 'k',
     declaredTotal: 3,
-    pointsDetail: [{ no: '1(a)', points: [{ code: 'M1', mark: 2, text: '' }, { code: 'A1', mark: 1, text: '' }] }]
+    pointsDetail: [{ no: '1(a)', points: [['M1', 2, ''], ['A1', 1, '']] }]
   };
   const totals = bulk.bulkPartTotals(noTm);
   ok(
@@ -474,6 +525,65 @@ ok('G12 每个给分点都有官方分值（分值为 0 的点不许出现在清
     'G15 整题形态的卷带 wholeForm（官方只印到某一级 ⇒ 文案分说法）；有逐点给分的卷不得带 wholeForm',
     withForm.length > 0 && badForm.length === 0,
     `${withForm.length} 份带 wholeForm，形状不对 ${badForm.length} 份`
+  );
+}
+
+/* ── G16–G18：wire 形态 v3（真实产物：三元组 + msUrl 派生）────────────── */
+{
+  /* 真实产物：给分点必须全是三元组 `[官方码, 分值, 说明]` */
+  let objForm = 0;
+  let badTuple = 0;
+  let nTuple = 0;
+  for (const rec of realWire) {
+    for (const d of rec.pointsDetail || []) {
+      for (const p of d.points || []) {
+        nTuple += 1;
+        if (!Array.isArray(p)) {
+          objForm += 1;
+          continue;
+        }
+        if (p.length !== 3 || typeof p[0] !== 'string' || typeof p[1] !== 'number' || typeof p[2] !== 'string') {
+          badTuple += 1;
+        }
+      }
+    }
+  }
+  ok(
+    `G16 真实产物的给分点全是三元组 [码,分值,说明]（${nTuple} 个）`,
+    nTuple > 0 && objForm === 0 && badTuple === 0,
+    `对象形态 ${objForm} 个，形状不对 ${badTuple} 个`
+  );
+}
+{
+  /* msUrl：① 省略的份数必须都能**无歧义**派生；② 客户端算出来的地址必须与登记册逐份一致 */
+  const msByKey = new Map(realRegistry.filter((i) => i.role === 'ms').map((i) => [i.key, i]));
+  let omitted = 0;
+  let notDerivable = 0;
+  let mismatch = 0;
+  let mismatchExample = '';
+  for (const rec of realWire) {
+    const ms = msByKey.get(String(rec.key).replace('_qp_', '_ms_'));
+    const registryUrl = ms ? String(ms.url || '') : '';
+    if (rec.msUrl === undefined) {
+      omitted += 1;
+      const derived = String(rec.qpUrl || '').replace('_qp_', '_ms_');
+      if (!derived || derived !== registryUrl) notDerivable += 1;
+    }
+    const clientUrl = bulk.bulkMsUrl(rec);
+    if (clientUrl !== registryUrl) {
+      mismatch += 1;
+      if (!mismatchExample) mismatchExample = `${rec.key}: 客户端 ${clientUrl} vs 登记册 ${registryUrl}`;
+    }
+  }
+  ok(
+    `G17 省略 msUrl 的份数都能无歧义派生（省略 ${omitted} 份，派生不出来 ${notDerivable} 份）`,
+    notDerivable === 0,
+    `${notDerivable} 份派生不出来`
+  );
+  ok(
+    'G18 客户端算出的 msUrl 与登记册的 ms 直链逐份一致',
+    mismatch === 0,
+    `${mismatch} 份不一致（例：${mismatchExample}）`
   );
 }
 
