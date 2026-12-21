@@ -177,9 +177,19 @@ section('C. 真实数据（登记 / 映射表 / 落盘副本）');
     allowedHosts.length > 0, `许可：${allowedHosts.join(',') || '（无）'}`);
 
   const blocked = Object.keys(policy).filter((h) => policy[h]?.allowed === false);
-  ok('C2 禁止再托管的源站必须显式标成 allowed:false（papacambridge 实测有禁止声明）',
-    blocked.includes('pastpapers.papacambridge.com'),
-    `禁止清单：${blocked.join(',') || '（无）'}`);
+  /* ★ 2026-12-16 起口径变了：能不能托管**不再由源站声明决定**，
+   * 而由产品授权决定 ⇒ 「许可」这件事必须**写进数据**，
+   * 而且写成**结构化字段**（authorizedBy 授权人 + authorizedAt 生效日期），
+   * 不靠 reason 里有没有「授权」两个字（说明文字里偶然出现也算 ⇒ 判据会失灵）。 */
+  const noBasis = allowedHosts.filter((h) => {
+    const p = policy[h] || {};
+    const by = String(p.authorizedBy || '').trim();
+    const at = String(p.authorizedAt || '').trim();
+    return !by || !/^\d{4}-\d{2}-\d{2}$/.test(at);
+  });
+  ok('C2 每个许可自托管的源站都必须写明授权人与生效日期（authorizedBy / authorizedAt）',
+    noBasis.length === 0,
+    `缺依据：${noBasis.join(',') || '（无）'}｜禁止清单：${blocked.join(',') || '（无）'}`);
 
   /* 有许可的配对 ⇒ 站内必须有一份**本地副本**能落到这份卷上。
    *
@@ -225,8 +235,22 @@ section('C. 真实数据（登记 / 映射表 / 落盘副本）');
       if (hit.path !== `papers/${pair.key}/${pair.role}.pdf`) {
         badPath.push(`${pair.key}/${pair.role}：path=${hit.path}`);
       }
-      if (hit.sha256 !== selfHosted.sha256 || Number(hit.bytes) !== Number(selfHosted.bytes)) {
-        badHash.push(`${pair.key}/${pair.role}：哈希/字节与登记不符`);
+      /* ★ 2026-12-16 口径变了：**两个源站都许可**了（papacambridge 获授权 + dynamicpapers 原先就许可）。
+       *   站内只有**一份**副本 ⇒ 映射表登记的字节只可能来自其中一个源站。
+       *   ⇒ 判据从「必须等于第一个许可源」改成「必须等于**某一个**许可源的字节，
+       *      且副本来源（copiedFrom）本身必须在许可范围内」（否则映射表可以指向未授权站的字节）。 */
+      const allowedSrcs = (pair.sources || []).filter((x) => policy[x.host]?.allowed === true);
+      if (hit.copiedFrom && !allowedSrcs.some((x) => x.host === hit.copiedFrom)) {
+        badHash.push(`${pair.key}/${pair.role}：副本来源 ${hit.copiedFrom} 不在许可来源里`);
+        continue;
+      }
+      const bytesMatch = allowedSrcs.some(
+        (x) => x.sha256 === hit.sha256 && Number(x.bytes) === Number(hit.bytes)
+      );
+      if (!bytesMatch) {
+        badHash.push(
+          `${pair.key}/${pair.role}：哈希/字节与登记不符（copiedFrom=${hit.copiedFrom || '未标'}）`
+        );
       }
     }
   }
@@ -285,8 +309,18 @@ section('C. 真实数据（登记 / 映射表 / 落盘副本）');
     bBadHost.length === 0, bBadHost.slice(0, 3).map((it) => it.sourceHost).join(' | '));
   const bBadHash = bItems.filter((it) => typeof it.sha256 !== 'string' || it.sha256.length !== 64);
   ok('C12 每条站内副本都有实测 sha256（64 位十六进制）', bBadHash.length === 0, `${bBadHash.length} 条不合格`);
-  const bBadPath = bItems.filter((it) => !/^papers\/(.+_(qp|ms)_\d{1,2})\/(qp|ms)\.pdf$/.test(it.path || ''));
-  ok('C13 站内副本路径形状统一（papers/<key>/<role>.pdf）', bBadPath.length === 0,
+  /* insert（补充页）不是「卷」：它不进索引（索引里只有 qp/ms），
+   * 它由**自评链路的卷源登记**引用（`paperSubjectiveSources.json` 的 insertKey）
+   * ⇒ 单独一套判据，而不是给它开一张空白豁免。 */
+  const subjSrc = readJson('src/data/paperSubjectiveSources.json');
+  const insertKeys = new Set((subjSrc?.papers || []).map((p) => p.insertKey).filter(Boolean));
+  const isInsert = (it) => it.role === 'insert';
+  const bBadPath = bItems.filter(
+    (it) =>
+      !/^papers\/(.+_(qp|ms)_\d{1,2})\/(qp|ms)\.pdf$/.test(it.path || '') &&
+      !(isInsert(it) && /^papers\/(.+_insert_\d{1,2})\/insert\.pdf$/.test(it.path || ''))
+  );
+  ok('C13 站内副本路径形状统一（papers/<key>/<role>.pdf；insert 用 insert.pdf）', bBadPath.length === 0,
     bBadPath.slice(0, 3).map((it) => it.path).join(' | '));
 
   /* 站内副本可达性：**按 key 判**（索引直链在 papacambridge，副本是官方原件 ⇒ URL 不同、key 相同） */
@@ -307,14 +341,23 @@ section('C. 真实数据（登记 / 映射表 / 落盘副本）');
     const k = impl.parseBuiltinKey(url);
     if (k && !indexByKey.has(k)) indexByKey.set(k, url);
   }
-  const unreachable = bItems.filter((it) => !indexByKey.has(it.key));
-  ok('C14 登记里的每份站内副本都能在索引里找到对应卷（不能是点不到的死副本）',
+  const unreachable = bItems.filter(
+    (it) => !indexByKey.has(it.key) && !(isInsert(it) && insertKeys.has(it.key))
+  );
+  ok('C14 登记里的每份站内副本都有消费方（卷在索引里 / insert 被自评卷源引用）',
     unreachable.length === 0, unreachable.slice(0, 3).map((it) => it.key).join(' | '));
+  const missingInsert = [...insertKeys].filter((k) => !bItems.some((it) => it.key === k));
+  ok('C14b 自评卷源引用的 insert 都必须在登记里（不许引用一个没自托管的补充页）',
+    missingInsert.length === 0, missingInsert.slice(0, 3).join(' | '));
   const resolvable = bItems.filter((it) => {
+    if (isInsert(it)) {
+      /* insert 不是索引直链 ⇒ 它的可达性由「自评卷源引用」保证（文件在盘上由 C16 守） */
+      return insertKeys.has(it.key);
+    }
     const url = indexByKey.get(it.key);
     return !!url && impl.findPaperAsset(url) !== null;
   });
-  ok('C15 站内副本必须真的能从索引直链解析到（key 对得上 ⇒ 客户端拿得到本站地址）',
+  ok('C15 站内副本必须真的能被客户端拿到（卷从索引直链解析 / insert 被卷源引用）',
     resolvable.length > 0 && resolvable.length === bItems.length,
     `可达 ${resolvable.length}/${bItems.length}`);
 

@@ -92,6 +92,18 @@ def main() -> int:
                         "x1": round(max(w["x1"] for w in r["words"]), 1),
                         "top": round(min(w["top"] for w in r["words"]), 1),
                         "bottom": round(max(w["bottom"] for w in r["words"]), 1),
+                        # 词级坐标：表格类文档（ms 的 Question/Answer/Marks/Guidance 四列）
+                        # 必须按 x 切列才能抽结构 —— 只给整行的 x0/x1 不够用。
+                        "words": [
+                            {
+                                "text": w["text"],
+                                "x0": round(w["x0"], 1),
+                                "x1": round(w["x1"], 1),
+                                "top": round(w["top"], 1),
+                                "bottom": round(w["bottom"], 1),
+                            }
+                            for w in r["words"]
+                        ],
                     }
                 )
             body = [

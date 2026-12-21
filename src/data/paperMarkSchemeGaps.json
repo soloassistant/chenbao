@@ -1,0 +1,220 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-16T04:38:50.138Z",
+  "note": "题面结构 / 给分点层的缺口登记（每条写明原因与复核到期日）。",
+  "counts": {
+    "gaps": 30
+  },
+  "gaps": [
+    {
+      "board": "ap",
+      "paperKey": "ap_arts_ART-H_2505",
+      "reason": "no-points-in-source",
+      "detail": "本轮未能从这份 ms 抽出给分点（格式判定失败：没有任何格式的表头/给分点证据（{\"edexcel\":0,\"aqa\":0,\"ap\":0}）⇒ 判定失败，走降级路径）。实测源件**有文本层**（6883 词 / 36513 字符）⇒ 不是源站没给答案，而是本轮解析器未覆盖这一版式 ⇒ 登记为缺口，复核到期日 2026-12-21",
+      "until": "2026-12-21"
+    },
+    {
+      "board": "ap",
+      "paperKey": "ap_arts_MUSIC_2505",
+      "reason": "no-points-in-source",
+      "detail": "本轮未能从这份 ms 抽出给分点（格式判定失败：没有任何格式的表头/给分点证据（{\"edexcel\":0,\"aqa\":0,\"ap\":0}）⇒ 判定失败，走降级路径）。实测源件**有文本层**（6605 词 / 31249 字符）⇒ 不是源站没给答案，而是本轮解析器未覆盖这一版式 ⇒ 登记为缺口，复核到期日 2026-12-21",
+      "until": "2026-12-21"
+    },
+    {
+      "board": "ap",
+      "paperKey": "ap_math-cs_CSA_2505",
+      "reason": "no-points-in-source",
+      "detail": "本轮未能从这份 ms 抽出给分点（格式判定失败：没有任何格式的表头/给分点证据（{\"edexcel\":0,\"aqa\":0,\"ap\":0}）⇒ 判定失败，走降级路径）。实测源件**有文本层**（5585 词 / 27815 字符）⇒ 不是源站没给答案，而是本轮解析器未覆盖这一版式 ⇒ 登记为缺口，复核到期日 2026-12-21",
+      "until": "2026-12-21"
+    },
+    {
+      "board": "ap",
+      "paperKey": "ap_math-cs_STAT_2505",
+      "reason": "no-points-in-source",
+      "detail": "本轮未能从这份 ms 抽出给分点（格式判定失败：没有任何格式的表头/给分点证据（{\"edexcel\":0,\"aqa\":0,\"ap\":0}）⇒ 判定失败，走降级路径）。实测源件**有文本层**（10165 词 / 49301 字符）⇒ 不是源站没给答案，而是本轮解析器未覆盖这一版式 ⇒ 登记为缺口，复核到期日 2026-12-21",
+      "until": "2026-12-21"
+    },
+    {
+      "board": "ap",
+      "paperKey": "ap_science_BIO_2505",
+      "reason": "no-points-in-source",
+      "detail": "本轮未能从这份 ms 抽出给分点（格式判定失败：没有任何格式的表头/给分点证据（{\"edexcel\":0,\"aqa\":0,\"ap\":0}）⇒ 判定失败，走降级路径）。实测源件**有文本层**（3293 词 / 17421 字符）⇒ 不是源站没给答案，而是本轮解析器未覆盖这一版式 ⇒ 登记为缺口，复核到期日 2026-12-21",
+      "until": "2026-12-21"
+    },
+    {
+      "board": "ap",
+      "paperKey": "ap_science_CHEM_2505",
+      "reason": "no-points-in-source",
+      "detail": "本轮未能从这份 ms 抽出给分点（格式判定失败：没有任何格式的表头/给分点证据（{\"edexcel\":0,\"aqa\":0,\"ap\":0}）⇒ 判定失败，走降级路径）。实测源件**有文本层**（1963 词 / 7997 字符）⇒ 不是源站没给答案，而是本轮解析器未覆盖这一版式 ⇒ 登记为缺口，复核到期日 2026-12-21",
+      "until": "2026-12-21"
+    },
+    {
+      "board": "ap",
+      "paperKey": "ap_science_PHY-C_2505",
+      "reason": "no-points-in-source",
+      "detail": "本轮未能从这份 ms 抽出给分点（格式判定失败：没有任何格式的表头/给分点证据（{\"edexcel\":0,\"aqa\":0,\"ap\":0}）⇒ 判定失败，走降级路径）。实测源件**有文本层**（1908 词 / 7599 字符）⇒ 不是源站没给答案，而是本轮解析器未覆盖这一版式 ⇒ 登记为缺口，复核到期日 2026-12-21",
+      "until": "2026-12-21"
+    },
+    {
+      "board": "ap",
+      "paperKey": "ap_science_PHY1_2505",
+      "reason": "no-points-in-source",
+      "detail": "本轮未能从这份 ms 抽出给分点（格式判定失败：没有任何格式的表头/给分点证据（{\"edexcel\":0,\"aqa\":0,\"ap\":0}）⇒ 判定失败，走降级路径）。实测源件**有文本层**（2557 词 / 10837 字符）⇒ 不是源站没给答案，而是本轮解析器未覆盖这一版式 ⇒ 登记为缺口，复核到期日 2026-12-21",
+      "until": "2026-12-21"
+    },
+    {
+      "board": "ap",
+      "paperKey": "ap_science_PHY2_2505",
+      "reason": "no-points-in-source",
+      "detail": "本轮未能从这份 ms 抽出给分点（格式判定失败：没有任何格式的表头/给分点证据（{\"edexcel\":0,\"aqa\":0,\"ap\":0}）⇒ 判定失败，走降级路径）。实测源件**有文本层**（3080 词 / 12645 字符）⇒ 不是源站没给答案，而是本轮解析器未覆盖这一版式 ⇒ 登记为缺口，复核到期日 2026-12-21",
+      "until": "2026-12-21"
+    },
+    {
+      "board": "aqa",
+      "paperKey": "aqa_physics_U1_2601",
+      "reason": "no-points-in-source",
+      "detail": "本轮未能从这份 ms 抽出给分点（格式判定失败：没有任何格式的表头/给分点证据（{\"edexcel\":0,\"aqa\":0,\"ap\":0}）⇒ 判定失败，走降级路径）。实测源件**有文本层**（3299 词 / 14830 字符）⇒ 不是源站没给答案，而是本轮解析器未覆盖这一版式 ⇒ 登记为缺口，复核到期日 2026-12-21",
+      "until": "2026-12-21"
+    },
+    {
+      "board": "edexcel",
+      "paperKey": "edexcel_physics_U1_2606",
+      "reason": "no-points-in-source",
+      "detail": "本轮未能从这份 ms 抽出给分点（格式判定失败：没有任何格式的表头/给分点证据（{\"edexcel\":0,\"aqa\":0,\"ap\":0}）⇒ 判定失败，走降级路径）。实测源件**有文本层**（3458 词 / 15313 字符）⇒ 不是源站没给答案，而是本轮解析器未覆盖这一版式 ⇒ 登记为缺口，复核到期日 2026-12-21",
+      "until": "2026-12-21"
+    },
+    {
+      "board": "gaokao",
+      "paperKey": "gaokao_化学_内蒙古_2506",
+      "reason": "kind-not-pdf-table",
+      "detail": "原件形态是 image（不是 PDF 表格）⇒ 本轮不解析给分点",
+      "until": "2026-12-21"
+    },
+    {
+      "board": "gaokao",
+      "paperKey": "gaokao_历史_内蒙古_2506",
+      "reason": "kind-not-pdf-table",
+      "detail": "原件形态是 image（不是 PDF 表格）⇒ 本轮不解析给分点",
+      "until": "2026-12-21"
+    },
+    {
+      "board": "gaokao",
+      "paperKey": "gaokao_地理_内蒙古_2506",
+      "reason": "kind-not-pdf-table",
+      "detail": "原件形态是 image（不是 PDF 表格）⇒ 本轮不解析给分点",
+      "until": "2026-12-21"
+    },
+    {
+      "board": "gaokao",
+      "paperKey": "gaokao_政治_北京_2406",
+      "reason": "kind-not-pdf-table",
+      "detail": "原件形态是 image（不是 PDF 表格）⇒ 本轮不解析给分点",
+      "until": "2026-12-21"
+    },
+    {
+      "board": "gaokao",
+      "paperKey": "gaokao_数学_一卷_2506",
+      "reason": "kind-not-pdf-table",
+      "detail": "原件形态是 image（不是 PDF 表格）⇒ 本轮不解析给分点",
+      "until": "2026-12-21"
+    },
+    {
+      "board": "gaokao",
+      "paperKey": "gaokao_文科综合_新课标-文理综合_2406",
+      "reason": "kind-not-pdf-table",
+      "detail": "原件形态是 image（不是 PDF 表格）⇒ 本轮不解析给分点",
+      "until": "2026-12-21"
+    },
+    {
+      "board": "gaokao",
+      "paperKey": "gaokao_物理_云南_2506",
+      "reason": "kind-not-pdf-table",
+      "detail": "原件形态是 image（不是 PDF 表格）⇒ 本轮不解析给分点",
+      "until": "2026-12-21"
+    },
+    {
+      "board": "gaokao",
+      "paperKey": "gaokao_理科综合_新课标-文理综合_2406",
+      "reason": "kind-not-pdf-table",
+      "detail": "原件形态是 image（不是 PDF 表格）⇒ 本轮不解析给分点",
+      "until": "2026-12-21"
+    },
+    {
+      "board": "gaokao",
+      "paperKey": "gaokao_生物_内蒙古_2506",
+      "reason": "kind-not-pdf-table",
+      "detail": "原件形态是 image（不是 PDF 表格）⇒ 本轮不解析给分点",
+      "until": "2026-12-21"
+    },
+    {
+      "board": "gaokao",
+      "paperKey": "gaokao_英语_一卷_2506",
+      "reason": "kind-not-pdf-table",
+      "detail": "原件形态是 image（不是 PDF 表格）⇒ 本轮不解析给分点",
+      "until": "2026-12-21"
+    },
+    {
+      "board": "gaokao",
+      "paperKey": "gaokao_语文_二卷_2506",
+      "reason": "kind-not-pdf-table",
+      "detail": "原件形态是 image（不是 PDF 表格）⇒ 本轮不解析给分点",
+      "until": "2026-12-21"
+    },
+    {
+      "board": "ib",
+      "paperKey": "ib_math-aa-hl_P1_2605",
+      "reason": "kind-not-pdf-table",
+      "detail": "原件形态是 html-pdf（不是 PDF 表格）⇒ 本轮不解析给分点",
+      "until": "2026-12-21"
+    },
+    {
+      "board": "ib",
+      "paperKey": "ib_math-aa-hl_P2_2605",
+      "reason": "kind-not-pdf-table",
+      "detail": "原件形态是 html-pdf（不是 PDF 表格）⇒ 本轮不解析给分点",
+      "until": "2026-12-21"
+    },
+    {
+      "board": "ib",
+      "paperKey": "ib_math-aa-hl_P3_2605",
+      "reason": "kind-not-pdf-table",
+      "detail": "原件形态是 html-pdf（不是 PDF 表格）⇒ 本轮不解析给分点",
+      "until": "2026-12-21"
+    },
+    {
+      "board": "ib",
+      "paperKey": "ib_physics-hl_P1A_2605",
+      "reason": "kind-not-pdf-table",
+      "detail": "原件形态是 html-pdf（不是 PDF 表格）⇒ 本轮不解析给分点",
+      "until": "2026-12-21"
+    },
+    {
+      "board": "ib",
+      "paperKey": "ib_physics-hl_P1B_2605",
+      "reason": "kind-not-pdf-table",
+      "detail": "原件形态是 html-pdf（不是 PDF 表格）⇒ 本轮不解析给分点",
+      "until": "2026-12-21"
+    },
+    {
+      "board": "ib",
+      "paperKey": "ib_physics-hl_P1_2405",
+      "reason": "kind-not-pdf-table",
+      "detail": "原件形态是 html-pdf（不是 PDF 表格）⇒ 本轮不解析给分点",
+      "until": "2026-12-21"
+    },
+    {
+      "board": "ib",
+      "paperKey": "ib_physics-hl_P2_2405",
+      "reason": "kind-not-pdf-table",
+      "detail": "原件形态是 html-pdf（不是 PDF 表格）⇒ 本轮不解析给分点",
+      "until": "2026-12-21"
+    },
+    {
+      "board": "ib",
+      "paperKey": "ib_physics-hl_P3_2405",
+      "reason": "kind-not-pdf-table",
+      "detail": "原件形态是 html-pdf（不是 PDF 表格）⇒ 本轮不解析给分点",
+      "until": "2026-12-21"
+    }
+  ]
+}

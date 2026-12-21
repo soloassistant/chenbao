@@ -26,6 +26,8 @@
  */
 import assetMap from '@/data/paperAssetMap.json';
 import builtinRegistry from '@/data/paperBuiltin.json';
+import bulkRegistry from '@/data/paperBuiltinBulk.json';
+import { findMultiPaperAsset, multiPaperFileName } from '@/services/paperMultiAssets';
 
 export interface PaperAsset {
   /** 配对 key（如 `9702_s26_11_qp`） */
@@ -57,6 +59,16 @@ interface BuiltinItem {
 
 const BUILTIN = (builtinRegistry as { items?: BuiltinItem[] }).items || [];
 const BUILTIN_BY_KEY = new Map(BUILTIN.map((it) => [it.key, it]));
+
+/**
+ * **索引外链批量自托管**登记（`paperBuiltinBulk.json`）。
+ *
+ * 2026-12-16 起按产品授权，把真题索引里的 CAIE 外链（papacambridge）批量自托管：
+ * 抓取器实测 sha256/字节数并写盘 ⇒ 这里只按 **key** 命中（key 与 `parseBuiltinKey()`
+ * 同一形态 ⇒ 索引直链能被寻址到本站副本）。
+ */
+const BULK = (bulkRegistry as { items?: BuiltinItem[] }).items || [];
+const BULK_BY_KEY = new Map(BULK.map((it) => [it.key, it]));
 
 /** 本站静态托管的绝对地址前缀（小程序端 `downloadFile` 必须给绝对地址）。 */
 export const PAPER_ASSET_ORIGIN = 'https://soloassistant.github.io/chenbao';
@@ -116,24 +128,49 @@ export function parsePaperKey(key: string): PaperKeyParts | null {
   return null;
 }
 
-/** 这个源站直链在本站有没有自托管副本？ */
+/**
+ * 这个源站直链在本站有没有自托管副本？
+ *
+ * ⚠️ **两套登记都要查**（2026-12-13 新增多体系内置后）：
+ *   · CAIE 官方原件（`paperBuiltin.json`）—— 按 **key** 命中；
+ *   · 多体系原件（`paperBuiltinMulti.json`）—— 按 **源 URL** 精确命中。
+ * 顺序有讲究：CAIE 那批在 `paperAssetMap.json` 里已有 `bySourceUrl` 条目（配对来源），
+ * 而多体系的源 URL 与 CAIE 的**不会重叠**（不同 host）⇒ 谁先命中都一样，但保持 CAIE 优先。
+ */
 export function findPaperAsset(url: string): PaperAsset | null {
   if (!url) return null;
   const hit = BY_URL[url];
   if (hit) return hit;
-  /* 站内真题副本登记（官方原件）：按 key 命中 */
+  /* 站内真题副本登记：按 key 命中
+   * （① 考试局官方原件 `paperBuiltin.json`；② 索引外链批量自托管 `paperBuiltinBulk.json`） */
   const key = parseBuiltinKey(url);
-  if (!key) return null;
-  const item = BUILTIN_BY_KEY.get(key);
-  if (!item) return null;
-  return {
-    key: item.key,
-    role: item.role,
-    path: item.path,
-    bytes: Number(item.bytes),
-    sha256: item.sha256,
-    copiedFrom: item.sourceHost
-  };
+  if (key) {
+    const item = BUILTIN_BY_KEY.get(key) || BULK_BY_KEY.get(key);
+    if (item) {
+      return {
+        key: item.key,
+        role: item.role,
+        path: item.path,
+        bytes: Number(item.bytes),
+        sha256: item.sha256,
+        copiedFrom: item.sourceHost
+      };
+    }
+  }
+  /* 多体系自托管副本（Edexcel / AQA / AP / IB / 高考）：按源 URL 命中。
+     ⚠️ 图片型（高考题面长图）**没有单一文件** ⇒ 不能当 PDF 副本返回（否则下载会拿到坏路径）。 */
+  const multi = findMultiPaperAsset(url);
+  if (multi && multi.kind === 'pdf' && multi.path) {
+    return {
+      key: multi.key,
+      role: multi.role,
+      path: multi.path,
+      bytes: multi.bytes,
+      sha256: multi.sha256 || '',
+      copiedFrom: multi.sourceHost
+    };
+  }
+  return null;
 }
 
 /** 本站副本的**相对**路径（`papers/<key>/<role>.pdf`）；没有副本返回空串。 */
@@ -184,14 +221,19 @@ export function resolvePaperUrl(sourceUrl: string): { url: string; selfHosted: b
   return { url: '', selfHosted: false };
 }
 
-/** 下载文件名（人看得懂的卷号，如 `CAIE-9702-11-qp.pdf`）。 */
+/** 下载文件名（人看得懂的卷号，如 `CAIE-9702-11-qp.pdf` / `EDEXCEL-数学-D1-2026-06-qp.pdf`）。 */
 export function paperAssetFileName(sourceUrl: string): string {
   const hit = findPaperAsset(sourceUrl);
   if (!hit) return '';
   /* ⚠️ 不能按 key 的字段顺序取卷号：两套 key 命名顺序不同（见 parsePaperKey）。
    * 统一走共享解析 ⇒ 内置卷（形态 B）不会退化成 `CAIE-0500-qp-qp.pdf`。 */
   const parts = parsePaperKey(hit.key);
-  if (!parts) return '';
-  const role = hit.role;
-  return `CAIE-${parts.code}-${parts.component}-${role}.pdf`;
+  if (parts) {
+    const role = hit.role;
+    return `CAIE-${parts.code}-${parts.component}-${role}.pdf`;
+  }
+  /* 多体系 key（`<board>_<subjectId>_<unit>_<y><m>_<role>`）不是 CAIE 形态 ⇒ 走多体系命名。 */
+  const multiName = multiPaperFileName(sourceUrl);
+  if (multiName) return multiName;
+  return '';
 }
